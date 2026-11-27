@@ -6,6 +6,114 @@ Combined on 2026-10-14 from three chats ("Progress review and planning", "Drakep
 
 ## Next up
 
+- **Decided direction (the designer, 2026-11-28): big goals, few small goals, no handholding.** His words: "What I'm thinking is more of RPG game, where we have big goals and less small goals. so we don't handhold players all the way. they can do whatever they want. They can farm wherever they want and so on." It came as his answer to "which group of holes first" in the bullet below, so that question is closed. The demo workplan stays not agreed.
+  - **The picture of the game against it was shown the same day** (in the chat; numbers read from `src/data` with scratch scripts). The map already has the shape: the Old Road ends in Brindlemoor, and the Thornwood (monsters level 1 to 4, 4 rooms to fight in), Mirewater Fen (6 to 9, 5 rooms), Frostfang Pass (10 to 13, 5 rooms) and the Spire (30 floors, level 6 to 24) all start from that one town.
+  - **Big goals the game already has:** 5 bosses with a Heroic rematch each, the Spire's 30 floors, Guild rank F to S, 3 sets of 5 pieces (one per land), level 50.
+  - **What leads the player by the hand today** (all of it is locks and a fixed order):
+    - 7 story quests in one chain (`requires` in `src/data/quests.ts`), with a Guild rank check before 3 of them (E, D, C).
+    - Brindlemoor's exits to the Fen and to Frostfang are shut until `rising_waters` and `cold_scale` are taken, and the way to every boss is shut until its quest (5 more exits; `requiresQuest` in `src/data/world.ts`, rule `exitOpen` in `src/game/Travel.ts`).
+    - 7 things switch on at a hand-in (`src/data/features.ts`): Elites, chests, the second weapon and the Spire on the Thornheart; the coach on Rising Waters; Sigils and mimics on the Stormcoil. Spire floors 11 to 20 and 21 to 30 wait for the Stormcoil and the Frostbinder (`src/data/tower.ts`).
+  - **What is missing for "farm wherever they want":**
+    - Roaming monsters stop at level 13 and levels go to 50. The story ends near level 16 with about 5% of the XP to level 50 (18,899 of 344,738); the rest is roughly 1,700 wins on the strongest roaming monster (190 XP). XP has no rule by level gap (`Battle.ts`: the monster's XP times the rates).
+    - Every monster in a land drops gear from the same table (`thornwood`, `fen`, `frostfang`; only the Bogmother and Old Snowmaw have their own), so no room is a better spot than the next.
+    - Gold has one real use, rework (hole 3 below).
+  - **What it changes in the nine holes below:** hole 1 (four things on one hand-in) goes away if nothing hangs on hand-ins; holes 2, 3, 7 and 9 become one job, a reason to farm in a place; holes 4, 5, 6 and 8 stand as they are.
+  - **A second read by Gemini (4 Neon High, 2026-11-28; he asked for it: "check in with gemini and see if it has adjustments or smth"). Every point was checked against the rules before it was passed on.** Its main point: open doors make wandering, not a loop. A big goal works as a loop: pick the goal, it asks something of you, you farm the place that has it, you spend, you win and something new opens. The picture of that loop with what breaks each step today was shown the same day.
+    - **Held, and Claude's read above missed it:**
+      - Farming one spot is not possible today. A cleared room stays empty while the hero stands in it; one monster comes back per `BALANCE.respawnSeconds` (45) spent away, up to the room's 1 to 3 (`RoomScene.ts`, Unity `RoomScreen.cs`).
+      - With the doors open, level stops no one. `exitOpen` only knows quests and guards, so a room's exits are open with its monsters alive, they chase at 150 against the hero's 300, and a flee puts the hero back in the room with a few safe seconds. XP has no level-gap rule, so the easiest room always pays in full.
+      - Level 50 has nothing to fight toward: roaming stops at 13, the top Heroic boss is level 17 (`heroic.levels: 3`), and Spire fights pay no XP or gold (`Battle.ts`: tower fights pay only through first clears). Gemini's pick is a cap near the Spire's top (24) with late power in gear and books. **Open, his to decide:** is level 50 a goal or a leftover number.
+      - Guild ranks A and S hang on two monsters. Hunts at rank A are Tough hunts on the Glacier Golem (12) and the Vent Tortoise (13) plus Elite bounties on level 12-13 monsters; hunts at rank S are Elite bounties on those two. At rank A an ordinary rank B hunt pays no points (`huntPoints`).
+    - **Agrees with the holes below:** bosses after the first ask nothing (hole 5), one drop list per land and one gold use (2, 3, 9), Spire repeats pay nothing (6). It would keep a few unlocks, hung on boss wins or Guild rank instead of hand-ins, and not switch all 7 things on at the start.
+    - **Its ideas, not costed and not decided:** a drop target per monster and per boss; a second gold use (a small smith, or targeted gear for sale); levels 14 to 24 from repeatable Spire floors and harder hunts with no new art; XP that falls off by level gap; a room's danger, elements and drops shown on the map.
+    - **Where it disagrees with the next step:** neither the open-doors page nor opening the exits first, but one working loop first, the Thornwood to the Bogmother (one boss that asks for farming and spending, two farm rooms that differ), and the door sheet after.
+  - **Proposed next step, changed after that read (Claude, waits for his yes):** one loop worked out on one page instead of the open doors: one boss as the goal, what it asks of the hero, which rooms have it, what the gold buys, what the win opens. The doors, the level cap and the story's fixed order come after it. Nothing is built before his yes.
+  - **The step proposed before that read, now second:** the open version of the game on one page, before any building: every door open from Brindlemoor with the monsters' level as the only gate, what each big goal pays, what the 7 switched-on things hang on instead of hand-ins, and where monsters above level 13 come from. His to decide on that page: what becomes of the story's fixed order. The other way round (open the two town exits in the running game first and try it) is cheaper to see but leaves those questions open.
+
+- **Open (the designer, 2026-11-27): is the demo the thing to push now?** His words on the workplan in the next bullet: "Are we sure we want to prioritize that now? seems like we still lack items, coherancy, metaloop, so much". So that workplan is not agreed and its February dates do not stand.
+  - **What the game says** (data and the rule sheet's evidence, checked the same day). His doubt holds for the demo itself:
+    - The demo as planned ends on the Thornheart, and that is where the loop begins. Elite monsters, treasure chests, the spare weapon and the Spire all open when the Heart of Thorns is handed in (`src/data/features.ts`: "Chapter 1 has fights, elements, the shop and rolled gear only"). Sigils open after Chapter 2. Crafting and materials are off.
+    - Items in Chapter 1: the Thornwood's table holds 24 pieces and a set (`src/data/loot.ts`), but a run sees few of them. In Claude's run 7 of 34 wins gave gear and 17 gave no item; 5 to 6 of the bag's 30 slots were in use at the end; the bot ended with 340 to 390 gold left over (EVIDENCE.md). Set pieces come from Elites and bosses, so in Chapter 1 only the Thornheart can drop one.
+    - So a clean Chapter 1 would show a simple game and stop before the part that keeps a player.
+  - **Claude's changed pick (proposed, waits for his yes):**
+    - Skip the February fest. A game gets one fest, and this one is not ready to spend it. June 14 to 21 is the date that bounds the work (sign up by April 25, everything in by May 24). Nothing for the designer to do at Steam yet.
+    - The order: the loop first (what the player does again and again, what it pays, what that buys), then the items that feed it, then the demo, cut from a game that has both. The demo steps in the next bullet keep their order for when their turn comes.
+    - "Coherency" is not pinned down yet. Claude's read: the systems (hunts, the Spire, rework, sets, sigils, books) were built one at a time and nothing shows the player how one feeds the next. The picture below is where that would show.
+    - **The picture of the loop was shown on 2026-11-27** (in the chat, on his "Yes, draw it"). Numbers: the Unity bot's full runs (`Playthrough.Run(6, 1234, false, true)`, 6 heroes per class, Spire on; a person plays slower) and the data. The story with the Spire takes the bot about 3 hours (Old Road 3 min, chapters about 38, 73 and 72 min) and ends near level 16 of 50. Every chapter is the same round: fight, gold and XP and sometimes an item, hand in a hunt, rework gear, boss. Gold spent per chapter: about 800, 6,100 and 10,200 g, with rework taking 14%, 79% and 86% of it.
+    - **The nine holes it marks** (numbered as in the picture):
+      1. Elites, chests, the second weapon and the Spire all come on one hand-in, about where the demo would end.
+      2. Half the wins drop nothing; gear comes on about 1 ordinary win in 9.
+      3. Gold has one real use: rework. Shop gear gets about 73 g in Chapter 2 and 43 g in Chapter 3.
+      4. Levels teach their last skill at 7 (mage, rogue) or 9 (warrior); after that a level is 3 stat points.
+      5. Every boss after the Thornheart fell to the bot on the first try (the bot had spent heavily on rework).
+      6. The Spire pays once: a repeat climb gives nothing.
+      7. After the story nothing new opens and there are no new monsters (the top roaming one is level 13); what is left is 5 Heroic rematches and hunts on the same monsters.
+      8. The last three Guild ranks (B, A, S) pay only gold and potions.
+      9. Items in each chapter: 3 to pick from per armor slot, 3 to 5 weapons per fighting style, 1 or 2 necklaces. The forge and its 29 materials are switched off.
+    - **Closed on 2026-11-28:** the question "which group to work out first" (Claude's pick was gold and items: 2, 3, 9). He answered with a direction instead; see the first bullet of this section.
+    - Noted in passing, not fixed: CLAUDE.md says equipment has 8 slots; `EQUIP_SLOTS` has 10.
+- **Proposed (Claude as project manager, 2026-11-27): the road to the demo. Not agreed: see the bullet above.** The designer: "Imagine you are a project manager and setup priorities and wrokplan for the best and fastest results. So we could release demo asap". Nothing below is built.
+  - **This changes an older decision, on his word:** "first make a game the designer enjoys; Steam work (store page, demo, marketing) starts only after that" (2026-10-26, "Steam launch" below). What is kept of it: nothing goes public before he has played the demo himself and said yes (step 4).
+  - **The target:**
+    - December 19: the first outside players, on a private build.
+    - Mid to late January 2027: the demo is public on Steam.
+    - February 22 to March 1, 2027: Steam Next Fest.
+  - **Steam's dates and rules** (Steamworks pages, read 2026-11-27):
+    - December 8: Valve's live question hour for developers.
+    - January 10: sign-up closes. The game's store page must be public by then, with at least one trailer that shows the game being played.
+    - January 18: the demo and its page are in for review, if press are to play it from February 11.
+    - February 1: the last day to hand everything in.
+    - A store page review takes 1 to 5 days, and Steam says to allow 7 working days. So the page goes in by December 28.
+    - 21 days must pass between paying the $100 fee and a release (the older note in this file says 30), and the page must be public for two weeks first. Not checked: whether the 21 days also hold a demo back. The plan assumes they do.
+    - A demo may go public as soon as its review passes; it does not have to wait for the fest.
+    - One fest per game, ever. The next is June 14 to 21 (sign up by April 25, everything in by May 24).
+  - **The rules of the plan:**
+    - The demo is the Old Road and Chapter 1, ending on the Thornheart. Nothing new is added to it.
+    - Work goes in the order a new player meets it: the first minute first.
+    - One step a week. A step's fixes are built together and shown together, as one clip or the running build. This is a change from "one at a time, each shown before the next": the designer looks once a week, not once per fix. His call.
+    - What only the designer can do has waiting times at Steam, so it starts in week 1, beside the building.
+    - Building goes to workers, side by side where they share no files.
+  - **The steps:**
+    1. **By December 4: the first five minutes are clean.**
+       - The first goal on the Old Road is right (the rule sheet's worst five, 4).
+       - The title loses "v0.8 · Chapter 3 · Unity". The class screen loses "Start at Ch 1 / Ch 2 / Ch 3" and marks the Warrior as the class to start with (worst five, 5).
+       - Drawn props replace the flat shapes: the campfire, the old bones, the thorns at the Briar Wall, the box on the post in Woodcutters' Clearing. From the props rated on 2026-11-14 where one fits, drawn new where none does.
+       - A Windows build of the live game is made and starts. It is made this early so build trouble shows now, not in January.
+       - Shown: a clip of the first five minutes, and the build to start.
+    2. **By December 11: the middle and the end.**
+       - The hero meets the Thornheart at level 5 to 6 again (today 4 to 5; "Open: Chapter 1 is short for the test hero" below). How is picked when the step starts.
+       - The demo ends on the Thornheart: the first-kill card, then one closing page with a wishlist button, the feedback link and a line on whether the hero carries over to the full game (Claude's pick: he does). Chapter 2 is shut in the demo build (worst five, 2). This is not the Chapter Complete summary card the designer refused.
+       - Shown: a clip of the ending, with the pace and playthrough numbers.
+    3. **By December 18: sound.**
+       - Music: the title, the town, the road and the wood, a fight, the boss, and short stings. Two volume rows, music and effects.
+       - The feedback link in the menu.
+       - Shown: the build, with sound.
+    4. **December 19 to January 3: people play it.**
+       - The designer plays the demo once, 20 to 30 minutes, with one question written down first (the rule sheet's step 3).
+       - Claude plays the Mage and the Rogue through the screen. Only the bot has played them.
+       - Five to ten people who have never seen the game play the private build (a zip of the Windows build; no page or account is needed). What stops them is fixed. Nothing else is.
+       - Beside it, the store page: screenshots, a trailer cut from the game, the short text and the note on AI art. Claude drafts, the designer signs off. In for review by December 28.
+    5. **January 4: go or wait.** If step 4 went well: sign up for February by January 10 and hand the demo in by January 18. If not: the demo still goes public on Steam when it is ready, and the fest is June.
+  - **Only the designer can do these.** Claude prepares each as far as it can.
+    - This week: open the Steam developer account and pay the fee. The waits start on that day.
+    - By December 4: the game's name. The title screen says "DRAKEPG", the working name. The store page, the logo and the capsule need the real one.
+    - By December 11: where the music comes from. Claude's pick: bought, licensed tracks. They are fast, and AI music would widen the AI note on the store page, which the research says costs reach.
+    - By December 18: who draws the store capsule. By hand, not AI: in the research, capsules named as AI drew the most thumbs down.
+    - December 19: the sit-down, the five to ten players, and a form for their answers (Claude drafts the questions).
+  - **Parked until the demo is out:**
+    - Bigger rooms. The designer on the trial room, 2026-11-27: "Dunno if we should do that." It needs new backgrounds and a following camera, and skipped fights lower the level at the boss. The decision that rooms differ in size stands (below).
+    - His idea of trying each class in a spar before picking (2026-11-23). It rebuilds the first ten minutes.
+    - The menus' layout pass, unless the sit-down or the new players name it.
+    - Chapters 2 and 3, the Spire, and the long game.
+    - The small proposals below ("Hand in all", the rank points a hunt showed, what Defend took off), unless a new player trips on one.
+    - A public itch.io page. It could come weeks sooner, but the designer said "itch.io comes much later" (2026-10-18) and proposed Steam first (2026-10-26). The private build teaches the same.
+    - Hero animation and armor parts stay benched.
+  - **The risks:**
+    - One fest entry, ever. Step 5 is there so February is not spent on a demo new players quit.
+    - The holidays (December 24 to January 1) take review days at Steam and days from the players.
+    - The length is not the worry, the level at the boss is. The Unity bot took 29 to 33 minutes for the Old Road and Chapter 1 before the Ash Imp change (`npm run pace` says about 16, a rougher clock). The rule sheet asks for 20 to 45, and step 2 measures again.
+    - The middle demo player stops at about minute 14, and nobody has checked that the best of the game comes before that. The sit-down and the new players are the check.
+    - No engine move before the demo. The build is made with the editor version in use today, from the live branch.
 - **Now: the rule sheet (2026-11-26). `docs/RULE_SHEET.md` is what the game is checked against.** The designer: "The work on the game did not proceed as much as I would want. Have not tested it for a while as well. Testing it for now takes too long and have no clear target of what we are testing. We should look for some rulesets there are to see where and how we can improve."
   - **What it is:** 29 rules in six groups: the first ten minutes, goals and progress, the fight, screens and controls, feel and world, the demo. They are cut from two checked lists (PLAY, Desurvire and Wiberg 2009; Pinelle's ten, 2008) plus the demo numbers. Each rule says who checks it: a bot, Claude, the designer or a new player.
   - **Why it answers "takes too long":** most rules are checked by Claude and the bots, not by the designer playing. The designer's part is one sit-down of about 20 minutes with one question written down first.
@@ -15,19 +123,23 @@ Combined on 2026-10-14 from three chats ("Progress review and planning", "Drakep
     - **The worst five:**
       1. Handing in hunts: four reward lines land on top of the Guild board, and a level gained there gets no level page. (Fixed, live 2026-11-27.)
       2. Chapter 1's end: "Chapter Complete!" is drawn over a "New!" card after the walk back, with no wishlist ask, and the game carries on.
-      3. A Tough Ash Imp in the first Chapter 1 room kills the Lv 2-3 hero in 2 turns; the loss card has no "Try again", only "Wake up" back in town.
+      3. A Tough Ash Imp in the first Chapter 1 room kills the Lv 2-3 hero in 2 turns; the loss card has no "Try again", only "Wake up" back in town. (Fixed, live 2026-11-27.)
       4. The first goal on screen says "reach Guild Rank E" before the player has met the Guild.
       5. Developer leftovers: the chapter picker on the class screen, "v0.8 · Chapter 3 · Unity" on the title, flat shapes at the campfire.
   - **Proposed, step 3:** the designer's 20-minute sit-down, with the one question the scoring could not answer. Claude's pick: "Does any ordinary fight in Chapter 1 make me press something other than Attack?"
   - **Step 4, started 2026-11-26 (the designer: "Yes, hand-in first"):** fix what the score found, one at a time, each shown before the next.
     - **The first fix, the hunt hand-in, is in the live game since 2026-11-27 (the designer: "Yes, put it in").** It is logged in `docs/IMPROVEMENTS_2026-10.md` ("Hunt hand-in reward cards"). The next fix starts after the designer's yes; the proposed order is in the second read below. What the hand-in left:
+    - **The second fix, the Tough Ash Imp and "Try again" after an ordinary loss (worst five, 3), is in the live game since 2026-11-27 (the designer: "Yes, start it", and after the pictures: "Yeah, put it in").** It is logged in `docs/IMPROVEMENTS_2026-10.md` ("The Ash Imp and Try again"). The next fix starts after the designer's yes. What it left:
+      - **Side effect, Open: Chapter 1 is shorter for the test hero and the Thornheart is met a level lower.** `npm run pace`: Chapter 1 went from 25 / 19 / 23 minutes to 14 / 13 / 13 (target about 35), the hero meets the Thornheart at Lv 4-5 instead of Lv 5-6, and the 60 heroes of the Unity playthrough lost to it 10 times instead of once. The cause is the room change, not the numbers: the test hero used to spend that time looking for the rare imp in Thornwood for its Guild hunt. Not fixed here (one job at a time); it belongs with Chapter 1's level curve.
+      - **Open, small:** after the 3 safe seconds another monster can wander in and start a fight while the player is still in the bag (the number is the knob). Not played: losing to an Elite or a Lucky Impling from the room, and the chest-mimic loss from a real chest (read in the code only). A short loss card has an empty band above its last line (an older layout rule).
+      - **Not in this job:** the web game's loss screen (the Unity game is the one being scored).
     - **Seen in passing, not fixed:** at this stage the board has more places than the pool has hunts, so the hunt just handed in goes straight back up and the footer says "New notices are up." after every hand-in.
     - **Not in this job:** the story quest hand-in uses the same loose lines. It is fixed with Chapter 1's end (the second of the five).
     - **Seen in passing, not fixed:** a hunt taken at "+1 rank pt" pays "+0 rank points" when it is handed in after a promotion (the rule: hunts below your rank give none). The board promised a point when the hunt was taken. The fix is proposed in the second read below.
   - **The second read (2026-11-27; the designer: "i've added gemini cli maybe it would be useful to run a check through it as well and evaluate suggestions it has as well."):** Gemini 4 Neon read the rule sheet, the score and the notes on the new hand-in through `scripts\gemini.cmd`, as text only (no pictures, no game). Claude checked each of its points against the code, the data and the run's pictures. The record is in the sheet under "The second read".
     - **What came of it:** no new problem in the game. The score is corrected in eight places (the count above); one of them was Claude's own mistake: the fight does name weak, resisted and immune hits, and only Defend's saved amount is missing.
     - **Proposed (Claude): the fix order after the hand-in.** Gemini's point holds: the middle demo player stops at about minute 14, so the first minutes weigh more than Chapter 1's ending at minute 30.
-      1. The Tough Ash Imp in the first Chapter 1 room, and "Try again" on the loss card of an ordinary fight (worst five, 3).
+      1. The Tough Ash Imp in the first Chapter 1 room, and "Try again" on the loss card of an ordinary fight (worst five, 3). (In the live game since 2026-11-27, see step 4 above.)
       2. The wrong first goal on the Old Road (worst five, 4). Gemini would drop it; Claude keeps it: every player sees it in the first minute and it is hours of work.
       3. The developer leftovers (worst five, 5).
       4. Chapter 1's end (worst five, 2).
@@ -40,6 +152,20 @@ Combined on 2026-10-14 from three chats ("Progress review and planning", "Drakep
     - **Turned down, reasons in the sheet:** a new rule on purchases, dropping two rules, "end empty drops", cutting the opening talk, and three hand-in worries that the code does not bear out (skipped gifts, a full bag, the board behind the cards).
     - **Gemini as a second reader worked here.** It is worth doing again on a score or a spec, with the limit that it sees only the text it is given, so every point still has to be checked.
   - It takes the place of "Play the first hour by hand and fix" in the roadmap (`docs/HANDOFF_2026-11-23.md`, section 8) as the way the game is tested.
+- **Decided (the designer, 2026-11-27): rooms differ in size, some bigger, some smaller.** Nothing is built.
+  - First: "I feel like maps should be bigger, like here . more space on x and y to move through, better possibility to dodge if wanted. thoughts?" Said with two pictures of another game's wide rooms: a layout reference only, none of its names or art.
+  - Then, after Claude's view below: "I think different maps would be fine. They don't all have to be the same, some could be bigger, some smaller. might add a little of depth and story."
+  - **Proposed (Claude, the designer has not seen it in the game): the size says what the place is.**
+    - Open ground (a clearing, flats, pools) is big: room to go around a monster.
+    - A narrow place (a pass, a ledge, a stair, a hideout) stays small: the monster in the way has to be fought.
+    - Towns and quiet rooms stay as they are.
+    - So only the rooms picked to be big need a new picture, not all 34, and a chapter gets a rhythm of tight and open.
+  - **Today:** every room is nearly the same size (the floor is 110 px deep in the towns and 160-170 px everywhere else). A room is one 1280 x 720 screen. The hero and the monsters share a strip 110-170 px deep at the bottom (`walk` in `src/data/world.ts`, mostly 540-700). A monster notices the hero from 260 px and chases at half the hero's speed; a fight starts within 62 x 34 px (`TouchRange` in `RoomScreen.cs`). So one monster at the far edge of the strip can just be slipped past, and two or three cannot.
+  - **Claude's view: depth gives the dodge, width gives the feeling of travel.**
+    - Depth is the cheap one in code: the `walk` numbers and the size-by-depth rule. But every background has its ground drawn only in the bottom fifth of the picture, so a deeper floor needs the picture redrawn from a higher view.
+    - Width needs a camera that follows the hero, pictures two screens wide, and the exits, the first-visit scenes and the monster placing gone through. The camera follows only in the rooms picked to be wide.
+  - **To weigh:** skipped fights mean a lower level at the boss, and Chapter 1 is already short for the test hero (the Open under step 4 above). Bigger rooms add walking and take fights away.
+  - **Proposed first step (Claude's pick): one trial room, deeper first.** Deep Thornwood with the floor about twice as deep on a new background, shown as the running room. Width is tried second, in the same room, if depth alone is not enough. Which other rooms become big is picked after the designer has walked this one. It is not one of the rule sheet's fixes; it starts after the designer's yes.
 - **Decided (the designer, 2026-11-26): armor parts shown on the hero are still wanted, but benched.** "I mean I still want different armor parts to be shown somehow. We just don't get it to work, seems like it's impossible. So benching it for a bit until we figure out something."
   - The work goes on with today's hero, where the weapon and the body armor show. This settles the handoff's "first decision" for now.
   - Don't propose it again until a way turns up or the designer raises it.
