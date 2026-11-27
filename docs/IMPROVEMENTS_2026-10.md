@@ -736,3 +736,81 @@ The designer's overnight prompt (PLANS "Overnight runs on the hero on bones"): t
 - **How far these checks go:** the harness gives the monster 20x HP, teaches the four element skills for the fight and turns on God mode, so these are not untouched fights. The troll and floors 1-2 were recorded, at about 30 ms a frame while saving pictures; one recorded floor fight had a single 1.1 s frame after the crumple had ended. Floor 3's kill, unrecorded: worst frame 29.3 ms, mean 3.9 ms, 2 frames over 16.7 ms in the 5 s after it, so the 1.1 s frame did not come back.
 - **Fixed in the check (f6eda90):** the floor fights in `PaperCheck` (`Run`'s `floor` and `Sequence`'s "floorN") didn't pass the HP and MP the hero came in with. A floor's finish left the hero at 0 HP, so the next fight opened with "You collapse..." (seen on the first Impling run). They now pass them, as the Warden's panel does.
 - **Not covered:** a long play session; a Unity web build (only the Phaser game deploys from the live branch); GPU cost.
+
+## Rule sheet scored: the Old Road and Chapter 1 (2026-11-26; played in the Unity editor on claude/unity-port 5ad3e78; docs only on live)
+
+- **Decided by the designer:** "okay, if you say so, do that." The scoring is step 2 of the rule sheet. It covers the Old Road and Chapter 1 only, because that is what a demo player sees.
+- **What was done:**
+  - A worker played a new Warrior in the Unity editor, by script through the game's own buttons: New Game, the Old Road, Brindlemoor, Chapter 1 to the Thornheart, the hand-in, save, quit and Continue.
+  - It took pictures and two clips of the running game.
+  - It ran attack-only fights against five ordinary monsters and both bosses.
+  - The Unity bot (`Playthrough.Run(20, 1234, false, false)`) and the two headless checks (`npm run sim`, `npm run pace`) gave the numbers.
+- **The result** is in `docs/RULE_SHEET.md` under "The score": of 29 rules, 8 kept, 8 broken, 6 kept in one part and broken in another, 7 could not be checked by a script (corrected on 2026-11-27 to 8, 7, 7 and 7; see "Rule sheet score, second read" below). The worst five:
+  1. handing in hunts is a pile-up of floating lines, with no level page;
+  2. Chapter 1 ends with "Chapter Complete!" over a "New!" card and no wishlist ask;
+  3. a Tough Ash Imp in the first Chapter 1 room kills the Lv 2-3 hero in 2 turns;
+  4. the first goal on screen is "reach Guild Rank E" before the Guild is met;
+  5. developer leftovers and flat-shape stand-ins.
+- **The old findings of 2026-11-10 were looked at again:** "+95 XP with no XP bar" and the bare level-up line are fixed (the level-up one only for fights); "88% no loot" is no longer true as written; bosses falling on the first try and gold piling up are still true.
+- **Nothing in the game was changed.** The designer's save and settings were backed up before the run and put back after it.
+- **Where the pictures are:** `art/tests/rule_sheet/` on the PC (git-ignored), with the worker's full notes in `EVIDENCE.md` and the five captioned pictures in `worst5/`.
+- **How far it goes:**
+  - It was a script, not a person: it shows what is on the screen, not what a new player understands or feels.
+  - Hover text was never tried, so an "icon with no words" may have a line on hover.
+  - Sound was not listened to.
+  - Two steps went through the game's rules instead of the screen (putting on two body armors, buying five potions), and the boss-kill clip used a boss set to 1 HP.
+  - The build was `claude/unity-port`, which differs from live in the benched hero bone tests and about 60 lines on how the hero's hands are read. Nothing was checked a second time on live.
+- **Not covered:** Chapters 2 and 3; the forge, the coach, the Spire; a new player; the designer's own sit-down.
+
+## Rule sheet score, second read (2026-11-27; docs only, live)
+
+- **Asked by the designer:** "i've added gemini cli maybe it would be useful to run a check through it as well and evaluate suggestions it has as well."
+- **What was done:** Gemini 4 Neon read the rule sheet, the score and the notes on the new hunt hand-in through `scripts\gemini.cmd`, as text only. Claude checked each of its points against the code, the data and the run's pictures before taking any.
+- **The result:**
+  - No new problem in the game.
+  - The score is corrected in eight places, and the count is now 8 kept, 7 broken, 7 part kept, 7 not checked.
+  - One correction was Claude's own mistake: "every result shows its reason" was scored broken, but the fight names weak, resisted and immune hits, and the run's own picture of the gate guard shows "Weak spot!". Only Defend's saved amount is missing.
+  - A new fix order and two hand-in follow-ups are proposed in `docs/PLANS.md`.
+- **Where it is:** `docs/RULE_SHEET.md`, "The second read". Nothing in the game was changed.
+- **How far it goes:** Gemini saw no pictures and no game, so it could only weigh what the brief told it. "Resisted." and "Immune!" are read from the code, not seen.
+
+## Gemini callable from Claude sessions (2026-11-26; PC only, live)
+
+- **Asked by the designer:** "set it up, I'll login when prompted, install what is needed", after proposing Gemini for the writing.
+- **Built:** `scripts\gemini.cmd <brief> [model]` (the work is in `scripts/gemini.mjs`) asks Gemini to do what a brief file says and writes the answer to `<brief>.gemini.txt` next to it. It runs through Google's Antigravity CLI (`agy` 1.5.18) with the designer's Google login. The default model is Gemini 4 Neon (High). How to use it is in CLAUDE.md, Commands.
+- **Changed the same day:** at first it ran in plan mode and had Gemini read the brief file. Gemini 4 Carbon then stalled with no answer, so the brief now goes inside the message, Gemini is told to use no tools, and plan mode is off. Sandboxing and the approval rule ("request-review": a change waits for an approval that can't come in an unattended run) still hold. Carbon still stalled twice after that (high, then medium; cause not confirmed). Gemini 3.8 Flash answered.
+- **Checked:** a one-word brief came back "ready", and the log named the model that answered.
+- **The dead end on the way:** Gemini CLI was installed first (npm, 0.71.1). It stopped serving personal Google accounts on 2026-06-18, so every call failed.
+- **Changed on the PC:** the Unity MCP server that `agy` copied from the old Gemini settings is switched off in `agy` (the designer's yes). `.gitignore` keeps out the script's log files, which hold the account email.
+- **First use:** the blind writing trial, next.
+
+## Blind writing trial: Claude picked both times (2026-11-26; docs only)
+
+- **Why:** the designer proposed Gemini for the game's writing ("I've read it is way better at writing").
+- **How:**
+  - One brief, `docs/writing_trial/brief.md`: Chapter 1's finale quest, "Heart of Thorns" (offer, reminder, thanks), plus three Thornwood notes (torn note, guild sign, old stump).
+  - It was written by Claude (a fresh helper that saw only the brief, not the game's lines) and by Gemini 4 Neon (High). Each side's first try was kept, unedited (`claude.txt`, `gemini.txt`).
+  - The private page https://claude.ai/artifact/9YWc43cq2W9xYjUe8z33UZ showed them as A and B, shuffled per block (`key.txt`).
+- **The designer's picks:** "1 B, 2 A". Both are Claude's versions.
+- **Nothing in the game changed.**
+
+## Hunt hand-in reward cards (2026-11-27; Unity, live)
+
+- **Why:** the first of the rule sheet score's worst five. A hunt handed in at the Guild board threw its rewards, the promotion, the level-up and the new skill as loose lines over the board's own text, and a level gained there got no level page. The designer: "Yes, hand-in first", and after the pictures: "Yes, put it in".
+- **What the player sees:** handing in a hunt opens cards of its own over the dimmed board.
+  - First what the hunt paid (XP, gold, rank points), then one card per promotion with its gifts, then the same level page a fight gives, with the stat points to place.
+  - The button says "Next" while another card follows and "Continue" on the last one. Space, Enter and E turn the cards; 1-4 place points on the level page.
+  - The board behind keeps its old state until the last card closes. A skill the level brought gets its "New!" card after that.
+- **How:**
+  - `unity/Assets/Scripts/Game/Ui/RewardCards.cs` is new: the cards, and the level page that `ResultScreen` used to draw for itself, so a fight and a hand-in show the same page.
+  - `Rules/Guild.cs`: `TurnIn` now also returns what the hunt itself paid and each promotion's own pay (`HuntXp`, `HuntGold`, `Paid`). The pay itself is unchanged.
+  - `RoomScreen.cs` and `GuildPanel.cs` hand the result to the cards and redraw the board once they close.
+  - Built on `claude/unity-port`, brought to live as three commits (`897d6ed`, `3b1f31b`, `247008a`).
+- **Checked:**
+  - Played in the Unity editor on `claude/unity-port`: a hand-in with a promotion and a level, a plain hand-in, a hand-in with no rank points, a hand-in at the top rank, and a fight's level page. Pictures: `art/tests/hunt_hand_in/` (on the PC, not in the repo).
+  - The live tree was not run: the editor is open on `claude/unity-port`. The six files are byte for byte the same on both branches, and the live tree's scripts (rules, game, editor, tests) compile with no errors against the editor's libraries.
+- **How far it goes:**
+  - Three hunts done are three cards in a row; one "Hand in all" button is proposed in `docs/PLANS.md`.
+  - A hunt below the hero's rank says "No rank points" with no reason; the fix (a hunt pays the points it showed when it was taken) is proposed in `docs/PLANS.md`.
+  - The story quest hand-in still uses the loose lines. It goes with Chapter 1's end.
+  - The web game is untouched.
