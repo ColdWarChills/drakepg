@@ -430,7 +430,7 @@
    "xp": 1,
    "gold": 1.2
   },
-  "respawnSeconds": 45,
+  "respawnSeconds": 25,
   "chest": {
    "chance": 0.3,
    "mimicChance": 0.25
