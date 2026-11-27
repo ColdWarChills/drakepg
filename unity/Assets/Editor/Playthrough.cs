@@ -52,7 +52,8 @@ namespace Drakepg.EditorTools
         class RoomState
         {
             public List<(string monster, string elite)> Monsters = new List<(string, string)>();
-            public double LeftAt;
+            /// <summary>The room's refill clock (RoomRefill, bot seconds): when the next monster wanders back. Null while full.</summary>
+            public double? RefillAt;
         }
 
         class Bot
@@ -118,17 +119,11 @@ namespace Drakepg.EditorTools
                 var steps = Route(to) ?? throw new Exception($"No way from {Here} to {to}");
                 foreach (var id in steps)
                 {
-                    Leave();
                     Here = id;
                     Clock += T.Room;
                     Travel.VisitRoom(P, id);
                 }
                 Arrive();
-            }
-
-            void Leave()
-            {
-                if (rooms.TryGetValue(Here, out var prev)) prev.LeftAt = Clock;
             }
 
             /// <summary>Things done in any room on arrival: rest at a campfire, shop in town.</summary>
@@ -145,10 +140,8 @@ namespace Drakepg.EditorTools
             }
 
             /// <summary>Step into a room: first-visit scene, rest or shop, then fight what roams there.</summary>
-            public void Enter(string id, bool farming = false)
+            public void Enter(string id)
             {
-                Leave();
-                if (farming && rooms.TryGetValue(id, out var next)) Clock = Math.Max(Clock, next.LeftAt + Db.B.RespawnSeconds - T.Room);
                 Here = id;
                 Clock += T.Room;
                 Travel.VisitRoom(P, id);
@@ -165,19 +158,53 @@ namespace Drakepg.EditorTools
                 var zone = Db.Zone(room.ZoneId);
                 if (!rooms.TryGetValue(id, out var state))
                 {
-                    state = new RoomState { LeftAt = Clock };
+                    state = new RoomState();
                     for (int i = 0; i < room.MonsterCount; i++) state.Monsters.Add(Spawn(zone, state));
                     rooms[id] = state;
                     if (!Chest(room, true)) return;
                 }
                 else
                 {
+                    // The room's clock ran while the bot was away: what came back, and a chest if it filled up.
                     var missing = room.MonsterCount.Value - state.Monsters.Count;
-                    var back = (int)Math.Floor((Clock - state.LeftAt) / Db.B.RespawnSeconds);
-                    for (int i = Math.Min(back, missing); i > 0; i--) state.Monsters.Add(Spawn(zone, state));
+                    var back = Refill(room, state);
                     if (missing > 0 && back >= missing && !Chest(room, false)) return;
                 }
-                while (state.Monsters.Count > 0)
+                FightHere(room, state);
+            }
+
+            /// <summary>Farm where you stand: wait for the room's next monster (it refills while you are in it), then fight.</summary>
+            void Stay()
+            {
+                var room = Db.Room(Here);
+                if (!rooms.TryGetValue(Here, out var state))
+                {
+                    Enter(Here);
+                    return;
+                }
+                // Ones already standing there (back during the last round's fights) are fought at once; else wait for the next.
+                if (state.Monsters.Count == 0 && state.RefillAt is double due) Clock = Math.Max(Clock, due);
+                Refill(room, state);
+                FightHere(room, state);
+            }
+
+            /// <summary>Run the room's refill clock (RoomRefill) up to now; returns how many monsters came back.</summary>
+            int Refill(RoomDef room, RoomState state)
+            {
+                var add = RoomRefill.Step(ref state.RefillAt, Clock, state.Monsters.Count, room.MonsterCount ?? 0, Db.B.RespawnSeconds);
+                var zone = Db.Zone(room.ZoneId);
+                for (int i = 0; i < add; i++) state.Monsters.Add(Spawn(zone, state));
+                return add;
+            }
+
+            /// <summary>
+            /// Fight the monsters that were roaming when the bot got here. Ones that wander back meanwhile join the room
+            /// (the clock keeps running) but are left for the next visit or farming round, as a player walks past them.
+            /// </summary>
+            void FightHere(RoomDef room, RoomState state)
+            {
+                var id = room.Id;
+                for (var left = state.Monsters.Count; left > 0 && state.Monsters.Count > 0; )
                 {
                     var (monster, elite) = state.Monsters[0];
                     var def = Db.Monster(monster);
@@ -186,15 +213,23 @@ namespace Drakepg.EditorTools
                     var careful = def.Tough || elite != null;
                     if (!ReadyToFight(careful ? 0.8 : 0.5)) Retreat(careful ? 0.8 : 0.5);
                     var b = Battle(def, room.ZoneId);
+                    // The clock ran during the fight (this one still counted until it fell); it starts if the room is now short.
+                    void Gone()
+                    {
+                        Refill(room, state);
+                        state.Monsters.RemoveAt(0);
+                        left--;
+                        Refill(room, state);
+                    }
                     if (b.State == "victory")
                     {
-                        state.Monsters.RemoveAt(0);
+                        Gone();
                         continue;
                     }
                     // Ran from it, or it won twice in a row: a player walks around that one from now on.
                     if (b.State == "fled" || (lostTo == (id, monster, elite) && b.State == "defeat"))
                     {
-                        state.Monsters.RemoveAt(0);
+                        Gone();
                         S.Avoided++;
                         lostTo = default;
                     }
@@ -265,7 +300,6 @@ namespace Drakepg.EditorTools
                         S.Killers[killer] = (S.Killers.TryGetValue(killer, out var k) ? k : 0) + 1;
                         P.RestoreFull();
                         var wake = Db.Room(Here).WakeAt ?? Db.Data.InnSpawn;
-                        Leave();
                         Here = wake.RoomId;
                         Clock += T.Wake;
                         Travel.VisitRoom(P, Here);
@@ -800,11 +834,8 @@ namespace Drakepg.EditorTools
                         WalkTo(spot);
                         continue;
                     }
-                    // Step into a neighbour and back in, so monsters wander back.
-                    var room = Db.Room(spot);
-                    var other = targets.Count > 1 && Distance(targets[1].Id) <= 1 ? targets[1].Id : room.Exits.First(e => Travel.ExitOpen(P, room, e)).To;
-                    Enter(other, true);
-                    if (Here == other) Enter(spot, true);
+                    // Stand in the room: monsters wander back while you wait.
+                    Stay();
                 }
             }
         }

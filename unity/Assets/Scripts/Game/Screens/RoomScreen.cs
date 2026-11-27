@@ -73,6 +73,10 @@ namespace Drakepg
             public string State = "idle";
             public float Timer;
             public Vector2? Target;
+            /// <summary>A monster that just wandered back neither notices nor touches you until then.</summary>
+            public float CalmUntil;
+            /// <summary>0 to 1 while it fades in (its aura and twinkles follow).</summary>
+            public float Fade = 1;
         }
 
         class BossActor : Actor
@@ -140,6 +144,8 @@ namespace Drakepg
         bool leaving;
         float dustTimer;
         int nextUid = 1;
+        /// <summary>This room's refill clock (RoomRefill, real seconds): when the next monster wanders back. Null while full.</summary>
+        double? refillAt;
         float newsAt;
         ChestView chest;
         Hit pressed;
@@ -257,6 +263,9 @@ namespace Drakepg
         {
             if (room.ZoneId == null) return;
             var memory = Session.RoomMemory(room.Id);
+            var count = room.MonsterCount ?? 0;
+            var now = Time.realtimeSinceStartupAsDouble;
+            refillAt = memory?.RefillAt;
             List<RoamingMonster> roaming = null;
             Chest chestData = null;
             if (data.Via == "battle")
@@ -267,8 +276,13 @@ namespace Drakepg
                     // Beaten, or ran away (a Lucky Impling): either way it's gone.
                     var won = data.Outcome == "victory";
                     var gone = won || data.Outcome == "escaped";
-                    roaming = snap.Monsters.Where(m => !(gone && m.Uid == snap.FightingUid)).ToList();
+                    roaming = snap.Monsters.ToList();
                     nextUid = snap.Monsters.Select(m => m.Uid).DefaultIfEmpty(0).Max() + 1;
+                    // The room's clock ran on during the fight (the one you fought still counted until it fell)...
+                    Refill(roaming, now);
+                    // ...and starts now if this fight left the room short.
+                    roaming.RemoveAll(m => gone && m.Uid == snap.FightingUid);
+                    Refill(roaming, now);
                     // A beaten mimic is gone; a chest you didn't touch is still there.
                     chestData = won && snap.FightingUid == Monsters.MimicUid ? null : memory?.Chest;
                     if (data.Outcome == "fled")
@@ -289,21 +303,22 @@ namespace Drakepg
 
             if (roaming == null && memory != null)
             {
-                // Back in a room you cleared: the dead stay dead, and one monster wanders back per `respawnSeconds` away.
+                // Back in a room you cleared: the dead stay dead, and one monster wandered back per `respawnSeconds`
+                // of the room's clock (RoomRefill), which kept running while you were away.
                 roaming = memory.Monsters.Select(m => new RoamingMonster { Uid = m.Uid, MonsterId = m.MonsterId, Elite = m.Elite, X = m.X, Y = m.Y }).ToList();
                 chestData = memory.Chest;
                 nextUid = roaming.Select(m => m.Uid).DefaultIfEmpty(0).Max() + 1;
-                var back = (int)Math.Floor((Time.realtimeSinceStartupAsDouble - memory.LeftAt) / Db.B.RespawnSeconds);
-                var missing = Math.Max(0, (room.MonsterCount ?? 0) - roaming.Count);
-                for (int i = 0; i < Math.Min(back, missing); i++) roaming.Add(NewRoamer(roaming));
-                // Fully refilled: another chance at a chest.
+                var missing = Math.Max(0, count - roaming.Count);
+                var back = Refill(roaming, now);
+                // Fully refilled while you were away: another chance at a chest.
                 if (chestData == null && missing > 0 && back >= missing) chestData = NewChest(roaming);
             }
 
             if (roaming == null)
             {
                 roaming = new List<RoamingMonster>();
-                for (int i = 0; i < (room.MonsterCount ?? 0); i++) roaming.Add(NewRoamer(roaming));
+                refillAt = null;
+                for (int i = 0; i < count; i++) roaming.Add(NewRoamer(roaming));
                 chestData = NewChest(roaming, true);
                 // Testing: a new character's first monster room has a Lucky Impling.
                 if (Session.LuckyNext && roaming.Count > 0 && !roaming.Any(m => Monsters.IsLucky(m.MonsterId)))
@@ -359,6 +374,26 @@ namespace Drakepg
             return new RoamingMonster { Uid = nextUid++, MonsterId = monsterId, Elite = elite, X = pos.x, Y = pos.y };
         }
 
+        /// <summary>Run the room's refill clock (RoomRefill) up to `now`: add the monsters that came back. Returns how many.</summary>
+        int Refill(List<RoamingMonster> roaming, double now)
+        {
+            var add = RoomRefill.Step(ref refillAt, now, roaming.Count, room.MonsterCount ?? 0, Db.B.RespawnSeconds);
+            for (int i = 0; i < add; i++) roaming.Add(NewRoamer(roaming));
+            return add;
+        }
+
+        /// <summary>While you are in the room: a monster due on its clock fades in somewhere away from you (it waits out open menus, like the others).</summary>
+        void RefillWhileHere()
+        {
+            if ((room.MonsterCount ?? 0) <= 0) return;
+            var now = Time.realtimeSinceStartupAsDouble;
+            if (!(refillAt is double due) || due > now) return;
+            var roaming = Roamers();
+            var have = roaming.Count;
+            Refill(roaming, now);
+            for (int i = have; i < roaming.Count; i++) AddMob(roaming[i], true);
+        }
+
         /// <summary>Maybe a treasure chest, placed away from the monsters. A side room's own chest is always there on its first fill.</summary>
         Chest NewChest(List<RoamingMonster> taken, bool first = false)
         {
@@ -377,7 +412,7 @@ namespace Drakepg
         void RememberRoom()
         {
             if (room.ZoneId == null) return;
-            Session.RememberRoom(room.Id, new RoomMemory { Monsters = Roamers(), Chest = chest?.Data, LeftAt = Time.realtimeSinceStartupAsDouble });
+            Session.RememberRoom(room.Id, new RoomMemory { Monsters = Roamers(), Chest = chest?.Data, RefillAt = refillAt });
         }
 
         // --- Treasure chests ---
@@ -748,7 +783,8 @@ namespace Drakepg
             }, Design.Depth(y) + 1, on => npc.Label.style.color = on ? Palette.TextGold : Palette.Text);
         }
 
-        void AddMob(RoamingMonster r)
+        /// <summary>A walking monster. `arriving`: it just wandered back while you are here, so it fades in (name, aura and all) and stays calm a moment.</summary>
+        void AddMob(RoamingMonster r, bool arriving = false)
         {
             var zone = Db.Zone(room.ZoneId);
             var baseDef = Monsters.IsLucky(r.MonsterId) ? Monsters.MakeImpling(zone) : Db.Monster(r.MonsterId);
@@ -769,38 +805,54 @@ namespace Drakepg
             {
                 mob.Elite = r.Elite;
                 mob.Aura = Props.Glow(World, x, y, EliteGlow, 5, 5, Design.Depth(y) - 1);
-                Pulse(mob.Aura, EliteGlow, 0.3f, 0.55f, 5, 5.8f, 0.9f);
+                Pulse(mob.Aura, EliteGlow, 0.3f, 0.55f, 5, 5.8f, 0.9f, () => mob.Fade);
                 mob.Tag = WorldLabel("ELITE", 14, Palette.TextGold);
             }
             if (def.Lucky)
             {
                 mob.Aura = Props.Glow(World, x, y, LuckyGlow, 3.5f, 3.5f, Design.Depth(y) - 1);
-                Pulse(mob.Aura, LuckyGlow, 0.3f, 0.6f, 3.5f, 4.2f, 0.6f);
+                Pulse(mob.Aura, LuckyGlow, 0.3f, 0.6f, 3.5f, 4.2f, 0.6f, () => mob.Fade);
                 mob.Tag = WorldLabel("LUCKY", 14, LuckyText);
-                mob.Sparkle = Twinkles(Design.Depth(y) + 2);
+                mob.Sparkle = Twinkles(Design.Depth(y) + 2, () => mob.Fade);
             }
             mobs.Add(mob);
             Place(mob);
             PlaceEliteMarks(mob);
-            // Pop in.
             fig.SetAlpha(0);
+            if (arriving)
+            {
+                // Wandering back: fade in where you can see it coming, and give you a moment before it notices you.
+                mob.CalmUntil = Now + 1;
+                mob.Fade = 0;
+                void Show(float a)
+                {
+                    mob.Fade = a;
+                    if (fig != null) fig.SetAlpha(a);
+                    mob.Label.style.opacity = a;
+                    if (mob.Tag != null) mob.Tag.style.opacity = a;
+                }
+                Show(0);
+                Anim.Float(0, 1, 0.4f, Show, Ease.Linear);
+                return;
+            }
+            // Pop in.
             Anim.Float(0, 1, 0.3f, a => { if (fig != null) fig.SetAlpha(a); }, Ease.Linear, 0.15f);
         }
 
-        /// <summary>A glow breathing between two alphas and sizes (sizes like the web's fx_soft scale).</summary>
-        static void Pulse(SpriteRenderer glow, Color color, float a0, float a1, float s0, float s1, float seconds)
+        /// <summary>A glow breathing between two alphas and sizes (sizes like the web's fx_soft scale); `fade` dims it (a monster fading in).</summary>
+        static void Pulse(SpriteRenderer glow, Color color, float a0, float a1, float s0, float s1, float seconds, Func<float> fade = null)
         {
             Anim.Float(0, 1, seconds, t =>
             {
                 if (glow == null) return;
-                glow.color = new Color(color.r, color.g, color.b, Mathf.Lerp(a0, a1, t));
+                glow.color = new Color(color.r, color.g, color.b, Mathf.Lerp(a0, a1, t) * (fade?.Invoke() ?? 1));
                 var s = Mathf.Lerp(s0, s1, t) / 2;
                 glow.transform.localScale = new Vector3(s, s, 1);
             }, Ease.SineInOut, repeat: -1, yoyo: true);
         }
 
         /// <summary>Gold twinkles rising around a Lucky Impling (moved with it).</summary>
-        Transform Twinkles(int order)
+        Transform Twinkles(int order, Func<float> fade)
         {
             var root = new GameObject("twinkles").transform;
             root.SetParent(World, false);
@@ -821,7 +873,7 @@ namespace Drakepg
                         rise = Random.Range(10f, 30f);
                     }
                     star.transform.localPosition = new Vector3(ox, -(oy - rise * t), 0) / Design.PixelsPerUnit;
-                    star.color = new Color(tint.r, tint.g, tint.b, 1 - t);
+                    star.color = new Color(tint.r, tint.g, tint.b, (1 - t) * fade());
                     var s = 0.55f * (1 - t) / 2;
                     star.transform.localScale = new Vector3(s, s, 1);
                 }, Ease.Linear, i * 0.11f, -1);
@@ -1182,6 +1234,7 @@ namespace Drakepg
                 if (leaving) return;
             }
             if (!blocked && !leaving) CheckChest();
+            if (!blocked && !leaving) RefillWhileHere();
             if (!blocked && !leaving && Now > newsAt)
             {
                 newsAt = Now + 0.5f;
@@ -1435,7 +1488,7 @@ namespace Drakepg
             var dx = p.X - m.X;
             var dy = p.Y - m.Y;
             var dist = Mathf.Sqrt(dx * dx + dy * 1.6f * dy * 1.6f);
-            var safe = Now < safeUntil;
+            var safe = Now < safeUntil || Now < m.CalmUntil;
             float speed = 0;
             Vector2? target = null;
             var aggro = (float)Db.B.MonsterAggroRange;

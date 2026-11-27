@@ -284,8 +284,11 @@ export const BALANCE = {
   },
 
   // Exploration
-  /** A cleared room refills one monster per this many seconds you spend away from it. */
-  respawnSeconds: 45,
+  /**
+   * A fight room short of its monsters gets one back per this many seconds. Unity: the room's clock runs whether you
+   * stand in it, fight from it or are away (`RoomRefill` in Rules/Session.cs). Web: only while you are away.
+   */
+  respawnSeconds: 25,
   /** Chance a freshly filled monster room has a treasure chest, and that a chest is a mimic. */
   chest: { chance: 0.3, mimicChance: 0.25 },
   /** Player walk speed in px/s (horizontal; vertical is 70% of this). */
