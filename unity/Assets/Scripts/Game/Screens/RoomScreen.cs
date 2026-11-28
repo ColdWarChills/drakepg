@@ -2611,7 +2611,11 @@ namespace Drakepg
             if (q?.status == "available")
             {
                 var quest = q.Value.quest;
-                lines = story ? (intro ? npc.Def.Dialogue.Concat(quest.Offer).ToList() : quest.Offer) : new List<string> { $"New quest: {quest.Name}.  {quest.Reminder}" };
+                var offer = $"New quest: {quest.Name}.  {quest.Reminder}";
+                // Story text off, meeting a quest giver (none of their quests taken yet): their own first line says hello first.
+                var firstMeeting = npc.Def.Dialogue.Count > 0 && !Db.Quests().Any(x => x.Giver == npc.Def.Id && Quests.Started(P, x.Id));
+                if (firstMeeting) offer = $"{npc.Def.Dialogue[0]}\n{offer}";
+                lines = story ? (intro ? npc.Def.Dialogue.Concat(quest.Offer).ToList() : quest.Offer) : new List<string> { offer };
                 actions.Add(new DialogueAction("Accept", close =>
                 {
                     close();
