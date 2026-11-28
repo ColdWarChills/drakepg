@@ -12564,7 +12564,9 @@
    "name": "Elite monsters",
    "text": "Now and then a monster spawns as an Elite: bigger, glowing gold, with one affix. Tougher, but 3x XP and gold and a guaranteed piece of gear.",
    "unlockedByVisit": [
-    "brindlemoor"
+    "brindlemoor",
+    "reedwatch",
+    "hearthold"
    ],
    "picture": {
     "art": "news_elites"
@@ -12575,7 +12577,9 @@
    "name": "Treasure chests",
    "text": "Some monster rooms hide a chest. Walk into it for gold, materials and often gear.",
    "unlockedByVisit": [
-    "brindlemoor"
+    "brindlemoor",
+    "reedwatch",
+    "hearthold"
    ],
    "picture": {
     "art": "news_chests"
