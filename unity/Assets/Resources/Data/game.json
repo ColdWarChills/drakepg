@@ -12689,6 +12689,32 @@
     ],
     "sigil": "dawn"
    }
+  },
+  {
+   "id": "sigils_dusk",
+   "name": "Dusk Sigils",
+   "text": "Dusk Sigils can drop: two extra lines.",
+   "short": "Dusk Sigils can drop: two extra lines.",
+   "unlockedBy": "the_old_one",
+   "picture": {
+    "items": [
+     "iron_sword"
+    ],
+    "sigil": "dusk"
+   }
+  },
+  {
+   "id": "sigils_eclipse",
+   "name": "Eclipse Sigils",
+   "text": "Eclipse Sigils can drop: three extra lines.",
+   "short": "Eclipse Sigils can drop: three extra lines.",
+   "unlockedBy": "the_frozen_roost",
+   "picture": {
+    "items": [
+     "iron_sword"
+    ],
+    "sigil": "eclipse"
+   }
   }
  ],
  "sets": [
