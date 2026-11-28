@@ -2507,7 +2507,7 @@ namespace Drakepg
             // Unspent stat points get a line over the buttons (the card grows to hold it).
             var hint = PointsHint(P);
             var extra = hint != null ? 40 : 0;
-            var modal = new UiModal(760, (heroic ? 390 : 300) + extra, rematch ? $"{def.Name} (rematch)" : def.Name);
+            var modal = new UiModal(760, (heroic ? 350 : 300) + extra, rematch ? $"{def.Name} (rematch)" : def.Name);
             var intro = room.Boss?.Intro ?? "It turns toward you.";
             var text = rematch
                 ? $"It is back. There is no running from this fight.\nRematch: {Math.Round(Db.B.BossRepeatRewards * 100)}% XP and gold, full loot{(Features.On(P, "sigils") ? " (Sigils drop more often from bosses)" : "")}." +
@@ -2516,9 +2516,9 @@ namespace Drakepg
                         $"\nHeroic pays full XP and gold, {h.LootRolls} gear rolls."
                       : "")
                 : $"{intro}\nThere is no running from this fight.";
-            Ui.Text(modal.Content, 380, heroic ? 140 : 110, text, rematch ? 18 : 22, ax: 0.5f, ay: 0.5f, wrap: 700, align: TextAnchor.MiddleCenter);
-            var y = (heroic ? 320 : 230) + extra;
-            if (hint != null) Ui.Text(modal.Content, 380, y - 70, hint, 20, Palette.TextGold, true, 0.5f, 0.5f);
+            Ui.Text(modal.Content, 380, heroic ? 135 : 110, text, rematch ? 18 : 22, ax: 0.5f, ay: 0.5f, wrap: 700, align: TextAnchor.MiddleCenter);
+            var y = (heroic ? 280 : 230) + extra;
+            if (hint != null) Ui.Text(modal.Content, 380, y - 64, hint, 20, Palette.TextGold, true, 0.5f, 0.5f);
             if (heroic)
             {
                 new UiButton(modal.Content, 150, y, "Fight", () => { modal.Close(); StartBossBattle(); }, 200);
