@@ -267,6 +267,9 @@ namespace Drakepg
         void SpawnMonsters()
         {
             if (room.ZoneId == null) return;
+            // The boss or gate guard (drawn after) stands where the room puts it: keep the chest and the monsters off it too.
+            var bossId = room.Boss != null ? Travel.RoomBoss(P, room) : null;
+            if (bossId != null) standing.AddRange(BossBoxes(Db.Monster(bossId), (float)room.Boss.X, (float)room.Boss.Y, Top, Bottom));
             var roaming = LayOut(out var chestData);
             foreach (var r in roaming) AddMob(r);
             if (chestData != null) AddChest(chestData);
@@ -786,6 +789,16 @@ namespace Drakepg
             var lh = LabelHeight + 95;
             var labelBottom = y - size.y - 8;
             return new[] { new Rect(x - half, y - size.y, half * 2, size.y), new Rect(x - lw / 2, labelBottom - lh, lw, lh) };
+        }
+
+        /// <summary>A room boss's boxes (as SpawnBoss draws it): the figure (at least its 260 px click box wide), then its name line.</summary>
+        public static Rect[] BossBoxes(MonsterDef def, float x, float y, float top, float bottom)
+        {
+            var size = FigureSize(def.Look) * ((float)def.Look.Scale * MapScale * DepthScale(y, top, bottom));
+            var half = Math.Max(size.x / 2, 130);
+            var lw = TextWidth($"{def.Name}  Lv {def.Level}  ·  Boss", 18);
+            var labelBottom = y - size.y - 8;
+            return new[] { new Rect(x - half, y - size.y, half * 2, size.y), new Rect(x - lw / 2, labelBottom - LabelHeight, lw, LabelHeight) };
         }
 
         /// <summary>An open exit's boxes: its arrow (all the way through its bob), then its name (as DrawExits places them).</summary>
