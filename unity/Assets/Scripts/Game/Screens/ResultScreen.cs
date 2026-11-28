@@ -679,7 +679,8 @@ namespace Drakepg
             var player = Session.Player;
             if (won)
             {
-                Anim.After(0.25f, () => Fx.Confetti(World));
+                // Behind the sheet, as on the Victory card: it rains around the card, never over its words.
+                Anim.After(0.25f, () => Fx.Confetti(World, BehindSheet));
                 Sfx.Play("victory");
                 Ui.Text(Root, cx, 240, $"Floor {t.Floor} cleared!", 28, Palette.Text, true, 0.5f, 0.5f);
                 if (t.Clear != null)
