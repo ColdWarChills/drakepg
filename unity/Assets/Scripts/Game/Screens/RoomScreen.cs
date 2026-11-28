@@ -2828,7 +2828,20 @@ namespace Drakepg
             // Unspent stat points get a line over the buttons (the card grows to hold it).
             var hint = PointsHint(P);
             var extra = hint != null ? 40 : 0;
-            var modal = new UiModal(760, (heroic ? 350 : 300) + extra, rematch ? $"{def.Name} (rematch)" : def.Name);
+            // Its weak spots and resists under the name, as on the battle's monster sheet (the same icons and hover words),
+            // so the counter is known before the fight starts.
+            var affinities = BattleScreen.AffinityParts(def);
+            var row = affinities.Count > 0 ? 40 : 0;
+            var modal = new UiModal(760, (heroic ? 350 : 300) + extra + row, rematch ? $"{def.Name} (rematch)" : def.Name);
+            if (row > 0)
+            {
+                var icons = new VisualElement { pickingMode = PickingMode.Ignore };
+                Ui.Place(icons, 380, 78, 0.5f, 0.5f);
+                icons.style.flexDirection = FlexDirection.Row;
+                icons.style.alignItems = Align.Center;
+                foreach (var part in affinities) icons.Add(part);
+                modal.Content.Add(icons);
+            }
             var intro = room.Boss?.Intro ?? "It turns toward you.";
             var text = rematch
                 ? $"It is back. There is no running from this fight.\nRematch: {Math.Round(Db.B.BossRepeatRewards * 100)}% XP and gold, full loot{(Features.On(P, "sigils") ? " (Sigils drop more often from bosses)" : "")}." +
@@ -2837,8 +2850,8 @@ namespace Drakepg
                         $"\nHeroic pays full XP and gold, {h.LootRolls} gear rolls."
                       : "")
                 : $"{intro}\nThere is no running from this fight.";
-            Ui.Text(modal.Content, 380, heroic ? 135 : 110, text, rematch ? 18 : 22, ax: 0.5f, ay: 0.5f, wrap: 700, align: TextAnchor.MiddleCenter);
-            var y = (heroic ? 280 : 230) + extra;
+            Ui.Text(modal.Content, 380, (heroic ? 135 : 110) + row, text, rematch ? 18 : 22, ax: 0.5f, ay: 0.5f, wrap: 700, align: TextAnchor.MiddleCenter);
+            var y = (heroic ? 280 : 230) + extra + row;
             if (hint != null) Ui.Text(modal.Content, 380, y - 64, hint, 20, Palette.TextGold, true, 0.5f, 0.5f);
             if (heroic)
             {
