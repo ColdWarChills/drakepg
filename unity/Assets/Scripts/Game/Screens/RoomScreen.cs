@@ -307,7 +307,8 @@ namespace Drakepg
                         safeUntil = Now + (float)Db.B.FleeGraceSeconds;
                         BlinkPlayer((float)Db.B.FleeGraceSeconds);
                     }
-                    if (data.Outcome == "escaped") safeUntil = Now + (float)Db.B.FleeGraceSeconds;
+                    // A win gets the same calm as running away (no blink: the blink means you fled).
+                    if (won || data.Outcome == "escaped") safeUntil = Now + (float)Db.B.FleeGraceSeconds;
                 }
             }
             // Try again after a loss: back where the fight began, the monster still there (it was never beaten).
@@ -350,9 +351,9 @@ namespace Drakepg
                 // A side room's own chest stays where the room puts it; a rolled one may move.
                 Rearrange(roaming, 0, chestData, room.Chest == null);
             }
-            // Give some room: nobody stays right next to you when you arrive or come back from a fight. After Try again
-            // they stand a little past the range they notice you from, so you can get ready and walk in when you choose.
-            var space = retry ? (float)Db.B.MonsterAggroRange + 40 : 260;
+            // Give some room: nobody stays right next to you when you arrive. Back from a fight (won, fled or Try again)
+            // they stand a little past the range they notice you from, so the next fight is one you walk into.
+            var space = data.Via == "battle" ? (float)Db.B.MonsterAggroRange + 40 : 260;
             bool Out(float v) => v < 80 || v > Design.Width - 80;
             bool Clear(RoamingMonster m, float x) => !Out(x) && ClearAt(m, x, (float)m.Y, roaming, chestData) >= ClearGap;
             foreach (var m in roaming)
@@ -1890,6 +1891,8 @@ namespace Drakepg
                             for (int i = 0; i < 10; i++)
                             {
                                 var t = new Vector2(Mathf.Clamp(m.X + Random.Range(-220, 221), 120, Design.Width - 120), Random.Range((int)Top + 5, (int)Bottom - 5 + 1));
+                                // While you're safe (just back from a fight) none wanders into the range it would notice you from.
+                                if (safe && new Vector2(p.X - t.x, (p.Y - t.y) * 1.6f).magnitude < aggro) continue;
                                 var c = Clear(t);
                                 var spaced = mobs.All(o => o == m || Math.Abs(o.X - t.x) >= MobGap.x || Math.Abs(o.Y - t.y) >= MobGap.y);
                                 if (c > pickClear || (c == pickClear && spaced && !pickSpaced))
