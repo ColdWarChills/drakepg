@@ -119,7 +119,7 @@ namespace Drakepg
                 }
                 if (bossesPage)
                 {
-                    RenderBosses(c);
+                    RenderBosses(c, player, 168, 598);
                     return;
                 }
 
@@ -219,47 +219,64 @@ namespace Drakepg
                 Ui.Text(c, 40, 598, message?.Text ?? help, 16, message?.Color ?? Palette.TextDim, message != null, wrap: 1080);
             }
 
-            void RenderBosses(VisualElement c)
-            {
-                const float y0 = 168, step = 68, h = 60;
-                var rows = BossBoard.Rows(player);
-                for (int i = 0; i < rows.Count; i++)
-                {
-                    var row = rows[i];
-                    var m = row.Monster;
-                    var y = y0 + i * step;
-                    RowCard(c, y, h, row.Beaten);
-                    BeatenMark(c, 62, y + h / 2, row.Beaten, row.Beaten ? "Beaten" : "Not beaten yet",
-                        row.Beaten ? "It stays in its room for rematches." : $"It waits in {row.Room}.");
-                    Ui.Text(c, 96, y + 6, m.Name, 20, Palette.Text, true);
-                    Ui.Text(c, 96, y + 34, $"{row.Room}, {row.Land}", 14, Palette.TextDim);
-                    Ui.Text(c, 450, y + h / 2, $"Lv {m.Level}", 20, Palette.TextGold, true, ay: 0.5f);
-                    var icons = new VisualElement { pickingMode = PickingMode.Ignore };
-                    Ui.Place(icons, 560, y + h / 2, 0, 0.5f);
-                    icons.style.flexDirection = FlexDirection.Row;
-                    icons.style.alignItems = Align.Center;
-                    foreach (var part in BattleScreen.AffinityParts(m)) icons.Add(part);
-                    c.Add(icons);
-                }
-
-                // The Spire: highest floor cleared.
-                var s = BossBoard.Spire(player);
-                var sy = y0 + rows.Count * step;
-                RowCard(c, sy, h, s.Done);
-                BeatenMark(c, 62, sy + h / 2, s.Done, s.Done ? "Every floor cleared" : "Highest floor cleared", $"{s.Best} of {s.Last}.");
-                Ui.Text(c, 96, sy + 6, "The Spire", 20, Palette.Text, true);
-                Ui.Text(c, 96, sy + 34, $"{s.Room}, {s.Land}", 14, Palette.TextDim);
-                Felt.Icon(c, 560, sy + h / 2 - 15, 30, "spire");
-                const float barW = 260;
-                Ui.Rect(c, 600, sy + h / 2 - 7, barW, 14, Palette.BarBg, 5);
-                if (s.Best > 0) Ui.Rect(c, 600, sy + h / 2 - 7, Mathf.Max(10, barW * s.Best / s.Last), 14, s.Done ? Beaten : Palette.Xp, 5);
-                Ui.Text(c, 600 + barW + 12, sy + h / 2, $"Floor {s.Best} / {s.Last}", 18, Palette.Text, true, ay: 0.5f);
-
-                Ui.Text(c, 40, 598, "Every boss waits in its room from the start. Hover an icon for what it means.", 16, Palette.TextDim, wrap: 1080);
-            }
-
             Render();
             return modal;
+        }
+
+        const float BossStep = 68;
+
+        /// <summary>
+        /// The Bosses list as a page of its own (the Menu page opens it anywhere): the same rows as the board's Bosses tab.
+        /// It only reads the save: nothing here needs the clerk or starts a fight.
+        /// </summary>
+        public static UiModal OpenBosses(Player player)
+        {
+            const float y0 = 66;
+            var rows = BossBoard.Rows(player).Count + 1;
+            var footY = y0 + rows * BossStep + 6;
+            var modal = new UiModal(1160, footY + 46, "Bosses", () => { });
+            RenderBosses(modal.Content, player, y0, footY);
+            return modal;
+        }
+
+        /// <summary>The Bosses list (rows from BossBoard): every story boss, then the Spire; rows from `y0` down, the help line at `footY`.</summary>
+        static void RenderBosses(VisualElement c, Player player, float y0, float footY)
+        {
+            const float step = BossStep, h = 60;
+            var rows = BossBoard.Rows(player);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var row = rows[i];
+                var m = row.Monster;
+                var y = y0 + i * step;
+                RowCard(c, y, h, row.Beaten);
+                BeatenMark(c, 62, y + h / 2, row.Beaten, row.Beaten ? "Beaten" : "Not beaten yet",
+                    row.Beaten ? "It stays in its room for rematches." : $"It waits in {row.Room}.");
+                Ui.Text(c, 96, y + 6, m.Name, 20, Palette.Text, true);
+                Ui.Text(c, 96, y + 34, $"{row.Room}, {row.Land}", 14, Palette.TextDim);
+                Ui.Text(c, 450, y + h / 2, $"Lv {m.Level}", 20, Palette.TextGold, true, ay: 0.5f);
+                var icons = new VisualElement { pickingMode = PickingMode.Ignore };
+                Ui.Place(icons, 560, y + h / 2, 0, 0.5f);
+                icons.style.flexDirection = FlexDirection.Row;
+                icons.style.alignItems = Align.Center;
+                foreach (var part in BattleScreen.AffinityParts(m)) icons.Add(part);
+                c.Add(icons);
+            }
+
+            // The Spire: highest floor cleared.
+            var s = BossBoard.Spire(player);
+            var sy = y0 + rows.Count * step;
+            RowCard(c, sy, h, s.Done);
+            BeatenMark(c, 62, sy + h / 2, s.Done, s.Done ? "Every floor cleared" : "Highest floor cleared", $"{s.Best} of {s.Last}.");
+            Ui.Text(c, 96, sy + 6, "The Spire", 20, Palette.Text, true);
+            Ui.Text(c, 96, sy + 34, $"{s.Room}, {s.Land}", 14, Palette.TextDim);
+            Felt.Icon(c, 560, sy + h / 2 - 15, 30, "spire");
+            const float barW = 260;
+            Ui.Rect(c, 600, sy + h / 2 - 7, barW, 14, Palette.BarBg, 5);
+            if (s.Best > 0) Ui.Rect(c, 600, sy + h / 2 - 7, Mathf.Max(10, barW * s.Best / s.Last), 14, s.Done ? Beaten : Palette.Xp, 5);
+            Ui.Text(c, 600 + barW + 12, sy + h / 2, $"Floor {s.Best} / {s.Last}", 18, Palette.Text, true, ay: 0.5f);
+
+            Ui.Text(c, 40, footY, "Every boss waits in its room from the start. Hover an icon for what it means.", 16, Palette.TextDim, wrap: 1080);
         }
 
         static readonly Color TabActive = Design.Hex(0x6b5320);

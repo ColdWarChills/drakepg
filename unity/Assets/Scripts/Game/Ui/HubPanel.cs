@@ -105,6 +105,8 @@ namespace Drakepg
             // What opens: the first town, then the bosses in story order.
             var label = Ui.Text(c, Left + 10, 238, "What opens", 24, Palette.Text, false);
             Fonts.Title(label);
+            // The Guild's Bosses list as its own page, anywhere (it only reads the save).
+            new UiButton(c, Left + Inner - 75, 253, "Bosses", () => Then(() => GuildPanel.OpenBosses(player)), 150, 30, 16);
             var steps = Hub.Steps(player);
             var cw = (Inner - CardGap * (steps.Count - 1)) / steps.Count;
             for (int i = 0; i < steps.Count; i++) StepCard(c, Left + i * (cw + CardGap), RowY, cw, steps[i]);
