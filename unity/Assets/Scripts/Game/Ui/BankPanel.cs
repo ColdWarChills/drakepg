@@ -16,7 +16,7 @@ namespace Drakepg
     {
         const float W = 1000, H = 680;
         const float Cell = 56, Gap = 6;
-        const float BagX = 80, BankX = 554, GridY = 96, FootY = 632;
+        const float BagX = 80, BankX = 554, GridY = 96;
         static readonly Color EmptyBorder = Design.Hex(0x4a3f5a);
         static readonly Color Hover = new Color(1, 1, 1, 0.1f);
 
@@ -112,12 +112,15 @@ namespace Drakepg
                 e => e.Gear != null ? Bank.WithdrawGear(player, e.Gear.Uid) : Bank.WithdrawItem(player, e.ItemId));
             var stored = Bank.Used(player);
             var bankFull = stored >= bankSlots;
-            Ui.Text(c, BankX + gridW, FootY, $"Bank {stored} / {bankSlots}", 18, bankFull ? Palette.TextBad : Palette.TextDim, bankFull, 1, 0.5f);
+            // The bank's count and next row sit under its last row, as the bag's count does.
+            int bankRows = Bank.Rows(player);
+            float footY = GridY + bankRows * Cell + (bankRows - 1) * Gap + 26;
+            Ui.Text(c, BankX + gridW, footY, $"Bank {stored} / {bankSlots}", 18, bankFull ? Palette.TextBad : Palette.TextDim, bankFull, 1, 0.5f);
 
             var price = Bank.NextRowPrice(player);
             if (price != null)
             {
-                new UiButton(c, BankX + 100, FootY, $"Add row: {N(price.Value)} g", () =>
+                new UiButton(c, BankX + 100, footY, $"Add row: {N(price.Value)} g", () =>
                 {
                     var refusal = Bank.BuyRow(player);
                     if (refusal != null)
