@@ -156,7 +156,7 @@ function reviewJob() {
     else parts.push(scrub(d));
   }
   if (!parts.length) fail(`nothing small enough to review; left out: ${left.join(', ')}`);
-  const untracked = range ? [] : git(['ls-files', '--others', '--exclude-standard']).split('\n').filter(Boolean);
+  const untracked = range ? [] : git(['ls-files', '--others', '--exclude-standard', '--directory']).split('\n').filter(Boolean);
   const head = [
     `Review this change to drakepg, a turn-based RPG: game rules and data in TypeScript under src/, the Unity C# game under unity/ (it reads src/data through unity/Assets/Resources/Data/game.json).`,
     `Diff: ${range ? `git diff ${range}` : 'uncommitted changes against HEAD'}.`,
