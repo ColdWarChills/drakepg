@@ -2228,8 +2228,22 @@ namespace Drakepg
                 // Keys, screen and sound (OptionsPanel); it opens once the Menu has closed.
                 Options = () => OptionsPanel.Open(),
                 Quit = SaveAndQuit,
+                ServiceHere = ServiceHere,
             });
         }
+
+        /// <summary>
+        /// The Menu page's town entry: the service whose person stands in this room (only present people are in `npcs`),
+        /// opened as talking to them does: the shop's wares (its "Browse wares"), else the talk itself. Null when nobody here.
+        /// </summary>
+        (Action open, string person)? ServiceHere(string kind)
+        {
+            var npc = npcs.FirstOrDefault(n => n.Def.Role?.Kind == kind);
+            if (npc == null) return null;
+            return (kind == "shop" ? () => OpenShop(npc.Def) : (Action)(() => Interact(npc)), npc.Def.Name);
+        }
+
+        void OpenShop(NpcDef def) => InventoryPanel.OpenShop(P, $"{def.Name}'s Shop", Books.ShopStock(P, def.Role), Refresh);
 
         void OpenCharacter()
         {
@@ -2627,7 +2641,7 @@ namespace Drakepg
                 actions.Add(new DialogueAction("Browse wares", close =>
                 {
                     close();
-                    InventoryPanel.OpenShop(P, $"{npc.Def.Name}'s Shop", Books.ShopStock(P, role), Refresh);
+                    OpenShop(npc.Def);
                 }));
             }
             else if (role.Kind == "forge")

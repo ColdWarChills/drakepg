@@ -11,6 +11,8 @@ namespace Drakepg
     public class HubHooks
     {
         public Action Character, Inventory, Skills, Map, Save, Options, Quit;
+        /// <summary>A service kind's person in this room: how talking to them opens it, and their name; null when nobody here.</summary>
+        public Func<string, (Action open, string person)?> ServiceHere;
     }
 
     /// <summary>
@@ -78,7 +80,7 @@ namespace Drakepg
                 new UiButton(c, x, y, h.label, () => Then(h.run), bw, bh, 20, Controls.Label(h.key));
             }
 
-            // In town: where each service's person stands, or what opens it. Plain cards in Part 1 (they open nothing).
+            // In town: where each service's person stands, or what opens it, as a plain card (it opens nothing from here).
             const float tx = 620, tw = 266, th = 56;
             Section(c, tx, 70, "In town");
             var services = Hub.Services(player);
@@ -87,6 +89,13 @@ namespace Drakepg
                 var s = services[i];
                 var x = tx + (i % 2) * (tw + 14);
                 var y = 102 + (i / 2) * (th + 12);
+                // Its person is in this room: a real button that opens it as talking to them does.
+                var here = s.Open ? hooks.ServiceHere?.Invoke(s.Kind) : null;
+                if (here is (Action open, string person))
+                {
+                    new UiButton(c, x + tw / 2, y + th / 2, ServiceTitle(s.Kind), () => Then(open), tw, th, 20, person);
+                    continue;
+                }
                 var card = Ui.Rect(c, x, y, tw, th, CardFill, 8, 2, PanelKit.WithAlpha(Palette.PanelBorder, 0.5f));
                 Ui.Text(card, 14, 7, ServiceTitle(s.Kind), 18, Palette.Text, true);
                 var where = s.Open ? string.Join(", ", s.Rooms.Select(r => r.Name)) : s.Lock;
