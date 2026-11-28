@@ -1616,7 +1616,12 @@ namespace Drakepg
         void HandleKeys()
         {
             if (!InputEnabled) return;
-            if (Keys.Pressed(Key.Escape)) CloseTopModal();
+            // Esc closes what is on top; with nothing open it opens the Menu page (one or the other per press).
+            if (Keys.Pressed(Key.Escape))
+            {
+                if (ModalOpen) CloseTopModal();
+                else OpenMenu();
+            }
             // A hand-in's reward cards take the keys while one is on top (Space, Enter, E; 1-4 on the level page).
             if (RewardCards.HandleKeys()) return;
             // Space and Enter turn the "New!" cards; the same press doesn't also start a talk.
@@ -2212,19 +2217,18 @@ namespace Drakepg
         {
             if (ModalOpen || leaving) return;
             moveTarget = null;
-            var modal = new UiModal(460, 296, "Menu", () => { });
-            var rows = new List<(string label, Action run)>
+            // The Menu page (HubPanel): each entry closes it, then runs the same opener as its HUD button or key.
+            HubPanel.Open(P, new HubHooks
             {
-                ("Save", () => Save(true)),
+                Character = OpenCharacter,
+                Inventory = ToggleInventory,
+                Skills = ToggleSpellbook,
+                Map = ToggleMap,
+                Save = () => Save(true),
                 // Keys, screen and sound (OptionsPanel); it opens once the Menu has closed.
-                ("Options", () => modal.Close(() => OptionsPanel.Open())),
-                ("Save and quit to title", () =>
-                {
-                    modal.Close();
-                    SaveAndQuit();
-                }),
-            };
-            for (int i = 0; i < rows.Count; i++) new UiButton(modal.Content, 230, 100 + i * 66, rows[i].label, rows[i].run, 300, 52, 19);
+                Options = () => OptionsPanel.Open(),
+                Quit = SaveAndQuit,
+            });
         }
 
         void OpenCharacter()

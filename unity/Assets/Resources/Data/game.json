@@ -12570,6 +12570,7 @@
    "id": "elites",
    "name": "Elite monsters",
    "text": "Now and then a monster spawns as an Elite: bigger, glowing gold, with one affix. Tougher, but 3x XP and gold and a guaranteed piece of gear.",
+   "short": "Tougher, 3x XP and gold, always drop gear.",
    "unlockedByVisit": [
     "brindlemoor",
     "reedwatch",
@@ -12583,6 +12584,7 @@
    "id": "chests",
    "name": "Treasure chests",
    "text": "Some monster rooms hide a chest. Walk into it for gold, materials and often gear.",
+   "short": "Some monster rooms hide a chest.",
    "unlockedByVisit": [
     "brindlemoor",
     "reedwatch",
@@ -12596,6 +12598,7 @@
    "id": "weapon_swap",
    "name": "Spare weapon",
    "text": "Carry a second weapon in the Spare slot (Inventory) and swap to it mid-fight with Swap. It costs your turn, so bring one of the element your foe is weak to.",
+   "short": "Swap to a second weapon mid-fight.",
    "unlockedBy": "heart_of_thorns",
    "picture": {
     "items": [
@@ -12608,6 +12611,7 @@
    "id": "tower",
    "name": "The Spire",
    "text": "The Warden has opened the Spire behind Brindlemoor: floor after floor of hard fights, each with a twist. First clears pay marks for his wares.",
+   "short": "Floor after floor of hard fights.",
    "unlockedBy": "heart_of_thorns",
    "picture": {
     "art": "news_spire"
@@ -12624,6 +12628,7 @@
    "id": "coach",
    "name": "Travel between towns",
    "text": "Every town has a driver now. Ride to any town you have walked into, for a few gold. Odo waits by the north gate in Brindlemoor.",
+   "short": "Ride to any town you have walked into.",
    "unlockedByVisit": [
     "reedwatch",
     "hearthold"
@@ -12636,6 +12641,7 @@
    "id": "mimics",
    "name": "Mimics",
    "text": "Some chests bite. Watch for one that breathes, or whose lid twitches when you come near.",
+   "short": "Some chests bite.",
    "unlockedBy": "mother_of_the_mire",
    "picture": {
     "art": "mon_mimic"
@@ -12652,6 +12658,7 @@
    "id": "sigils",
    "name": "Sigils",
    "text": "Dropped gear can now be a rare Sigil version: stronger, glowing, and with extra lines (Dawn +1, Dusk +2, Eclipse +3). Bosses drop them most.",
+   "short": "Rare, stronger gear with extra lines.",
    "unlockedBy": "eye_of_the_storm",
    "picture": {
     "items": [

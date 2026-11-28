@@ -576,6 +576,8 @@ namespace Drakepg.Rules
     public class FeatureDef
     {
         public string Id, Name, Text, UnlockedBy;
+        /// <summary>Its hover line on the Menu page: the effect in a few words (enabled features only).</summary>
+        public string Short;
         /// <summary>Walking into any of these rooms unlocks it (a feature has this or `UnlockedBy`).</summary>
         public List<string> UnlockedByVisit;
         public bool Disabled;

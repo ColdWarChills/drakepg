@@ -623,6 +623,8 @@ export interface FeatureDef {
   name: string;
   /** One or two lines for the "New!" popup. */
   text: string;
+  /** Its hover line on the Menu page (Unity): the effect in under about 8 words, from `text`. Enabled ones only. */
+  short?: string;
   /** Turning in this quest unlocks it. A feature has this or `unlockedByVisit`. */
   unlockedBy?: string;
   /** Walking into any of these rooms unlocks it (`PlayerData.visited`). */
