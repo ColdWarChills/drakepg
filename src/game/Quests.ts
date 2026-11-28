@@ -1,5 +1,6 @@
 import { db } from '../data/db';
 import type { MonsterDef, QuestDef, SkillDef } from '../data/types';
+import { ROOMS } from '../data/world';
 import { bookId } from './Books';
 import { cheats } from './cheats';
 import { hasRank } from './Guild';
@@ -27,9 +28,24 @@ export function questStatus(player: Player, quest: QuestDef): QuestStatus {
   const state = player.data.quests[quest.id];
   if (state?.status === 'done') return 'done';
   if (state?.status === 'active') return questProgress(player, quest) >= quest.objective.count ? 'ready' : 'active';
-  if (quest.requires && player.data.quests[quest.requires]?.status !== 'done') return 'locked';
+  if (quest.requires && !questBeaten(player, quest.requires)) return 'locked';
   if (quest.requiresRank && !hasRank(player, quest.requiresRank)) return 'rank';
   return 'available';
+}
+
+/**
+ * Its objective is met (turned in or not): what a boss quest opens (features, Spire flights, the way on past the boss,
+ * the errand after it) opens on the kill, not at the giver.
+ */
+export function questBeaten(player: Player, questId: string): boolean {
+  const state = player.data.quests[questId];
+  if (state?.status === 'done') return true;
+  return state?.status === 'active' && questProgress(player, db.quest(questId)) >= db.quest(questId).objective.count;
+}
+
+/** A story boss's quest: a room's boss stands for it. Its boss is there from the start, and killing it counts without taking the quest. */
+export function isBossQuest(quest: QuestDef): boolean {
+  return ROOMS.some((r) => r.boss?.questId === quest.id);
 }
 
 /** Accepted or finished: used for exits and bosses that open once a quest starts. */
@@ -37,9 +53,13 @@ export function questStarted(player: Player, questId: string): boolean {
   return player.data.quests[questId] !== undefined;
 }
 
-/** True while an active quest still needs this monster killed. */
+/** True while killing this monster would count for a quest: an active one, or a story boss's quest nobody has taken yet. */
 export function questNeedsKill(player: Player, monsterId: string): boolean {
-  return db.quests().some((q) => q.objective.kind === 'kill' && q.objective.monsterId === monsterId && questStatus(player, q) === 'active');
+  return db.quests().some((q) => {
+    if (q.objective.kind !== 'kill' || q.objective.monsterId !== monsterId) return false;
+    const status = questStatus(player, q);
+    return status === 'active' || (status === 'available' && isBossQuest(q));
+  });
 }
 
 /** True while an active quest asks you to bring this item (so it drops even if its kind is still locked). */
@@ -63,9 +83,22 @@ export function questDone(player: Player, questId: string): boolean {
   return player.data.quests[questId]?.status === 'done';
 }
 
-/** The quest this NPC has something to say about, most urgent first: ready > available > active > waiting on a rank. */
+/** How strong the quest's foe is (0 if it names none): a giver offers the lowest first. */
+function questLevel(quest: QuestDef): number {
+  const o = quest.objective;
+  return o.kind === 'kill' && o.monsterId ? db.monster(o.monsterId).level : 0;
+}
+
+/**
+ * The quest this NPC has something to say about, most urgent first: ready > available > active > waiting on a rank.
+ * With several of one kind (boss quests are all open at once), the one with the lowest-level foe.
+ */
 export function questForNpc(player: Player, npcId: string): { quest: QuestDef; status: QuestStatus } | null {
-  const mine = db.quests().filter((q) => q.giver === npcId).map((quest) => ({ quest, status: questStatus(player, quest) }));
+  const mine = db
+    .quests()
+    .filter((q) => q.giver === npcId)
+    .map((quest) => ({ quest, status: questStatus(player, quest) }))
+    .sort((a, b) => questLevel(a.quest) - questLevel(b.quest));
   for (const wanted of ['ready', 'available', 'active', 'rank'] as const) {
     const hit = mine.find((q) => q.status === wanted);
     if (hit) return hit;
@@ -76,6 +109,18 @@ export function questForNpc(player: Player, npcId: string): { quest: QuestDef; s
 /** The next story quest, if all that stands in its way is a Guild rank. For the tracker and the giver. */
 export function questWaitingOnRank(player: Player): QuestDef | null {
   return db.quests().find((q) => questStatus(player, q) === 'rank') ?? null;
+}
+
+/** The story boss to go for next: the lowest-level one not beaten yet (for the tracker). Null once all are down. */
+export function nextBoss(player: Player): { quest: QuestDef; monster: MonsterDef; roomId: string } | null {
+  const left = db
+    .quests()
+    .filter((q) => isBossQuest(q) && !questBeaten(player, q.id))
+    .sort((a, b) => questLevel(a) - questLevel(b));
+  if (left.length === 0) return null;
+  const quest = left[0];
+  const room = ROOMS.find((r) => r.boss?.questId === quest.id)!;
+  return { quest, monster: db.monster(room.boss!.monsterId), roomId: room.id };
 }
 
 /** Quests in progress, for the on-screen tracker. */
@@ -97,10 +142,16 @@ export interface QuestProgress {
   target: number;
 }
 
-/** Count a defeated monster toward every active quest that wants it. */
+/**
+ * Count a defeated monster toward every active quest that wants it. A story boss beaten before its quest was taken
+ * starts and finishes that quest in one go (its reward waits at the giver); a Heroic rematch never does.
+ */
 export function recordKill(player: Player, monster: MonsterDef): QuestProgress[] {
   const updates: QuestProgress[] = [];
   for (const quest of db.quests()) {
+    if (!monster.isHeroic && isBossQuest(quest) && objectiveMatches(quest, monster) && questStatus(player, quest) === 'available') {
+      player.data.quests[quest.id] = { status: 'active', count: 0 };
+    }
     const state = player.data.quests[quest.id];
     if (state?.status !== 'active' || !objectiveMatches(quest, monster)) continue;
     if (state.count >= quest.objective.count) continue;

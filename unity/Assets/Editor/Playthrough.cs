@@ -88,8 +88,9 @@ namespace Drakepg.EditorTools
                     var room = Db.Room(id);
                     foreach (var e in room.Exits)
                     {
-                        // A guarded exit counts: walking in fights the guard first.
+                        // A gate guard's exit counts: walking in fights the guard first. One held by a story boss is shut until it's killed.
                         if (prev.ContainsKey(e.To) || (e.RequiresQuest != null && !Quests.Started(P, e.RequiresQuest))) continue;
+                        if (e.Guarded && !Travel.IsGuard(room) && !Travel.ExitOpen(P, room, e)) continue;
                         prev[e.To] = id;
                         queue.Enqueue(e.To);
                     }
@@ -751,17 +752,29 @@ namespace Drakepg.EditorTools
 
             // --- Quests and the Guild (pace.ts) ---
 
+            /// <summary>The Guild rank the bot climbs to before a boss: the story's old rank gates, kept as the bots' pacing (as in pace.ts).</summary>
+            static readonly Dictionary<string, string> RankBefore = new Dictionary<string, string>
+            {
+                ["heart_of_thorns"] = "E", ["mother_of_the_mire"] = "D", ["the_old_one"] = "C",
+            };
+
+            /// <summary>Do the job and turn it in. A boss is killed without taking its quest (the kill counts); an errand is taken first.</summary>
             public void Quest(QuestDef q)
             {
-                if (Quests.Status(P, q) == "rank") GuildUntil(q.RequiresRank);
+                var rank = q.RequiresRank ?? (RankBefore.TryGetValue(q.Id, out var r0) ? r0 : null);
+                if (rank != null && !Guild.HasRank(P, rank)) GuildUntil(rank);
                 var giver = Db.Data.Rooms.First(r => r.Npcs.Any(n => n.Id == q.Giver));
-                WalkTo(giver.Id);
-                Quests.Accept(P, q);
-                Clock += T.Offer;
                 var o = q.Objective;
-                var bossRoom = o.Kind == "kill" && o.MonsterId != null ? Db.Data.Rooms.FirstOrDefault(r => r.Boss?.MonsterId == o.MonsterId) : null;
+                var bossRoom = Quests.IsBossQuest(q) ? Db.Data.Rooms.First(r => r.Boss?.QuestId == q.Id) : null;
                 if (bossRoom != null) Boss(bossRoom.Id, bossRoom.Boss.MonsterId);
-                else Farm(q);
+                else
+                {
+                    WalkTo(giver.Id);
+                    Quests.Accept(P, q);
+                    Clock += T.Offer;
+                    Farm(q);
+                }
+                if (Quests.Status(P, q) != "ready") throw new Exception($"{q.Id} is {Quests.Status(P, q)} after its fight");
                 WalkTo(giver.Id);
                 var before = P.Level;
                 if (Quests.TurnIn(P, q, rng) == null) throw new Exception($"Could not turn in {q.Id}");
@@ -809,7 +822,11 @@ namespace Drakepg.EditorTools
                     double Work(Hunt h) => h.Kind == "gather" ? h.Count / Db.B.Guild.GatherChance : h.Kind == "elite" ? 40 : h.Count;
                     var board = P.Data.Guild.Board.Select(Guild.HuntDef).Where(h => h != null)
                         .OrderByDescending(h => Guild.HuntPoints(P, h) * 20 - Work(h)).ToList();
-                    foreach (var h in board) if (Guild.CanTakeHunt(P)) Guild.TakeHunt(P, h.Key);
+                    // Hunts whose foe is far above the hero stay on the board (the Fen and the pass are open from town now).
+                    double Foe(Hunt h) => h.MonsterId != null ? Db.Monster(h.MonsterId).Level : Db.Zone(h.ZoneId).Encounters.Max(e => Db.Monster(e.MonsterId).Level);
+                    var fits = board.Where(h => Foe(h) <= P.Level + 2).ToList();
+                    if (fits.Count == 0) fits = board.OrderBy(Foe).Take(1).ToList();
+                    foreach (var h in fits) if (Guild.CanTakeHunt(P)) Guild.TakeHunt(P, h.Key);
                     foreach (var a in Guild.ActiveHunts(P))
                     {
                         var h = a.Hunt;

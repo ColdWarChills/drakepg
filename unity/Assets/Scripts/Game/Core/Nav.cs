@@ -120,7 +120,7 @@ namespace Drakepg
         /// <summary>A story boss: its quest, who to see and where (null for a gate guard).</summary>
         public QuestDef Quest;
         public string Giver, GiverRoom;
-        /// <summary>What waits at the giver: the next story quest, the features turning it in unlocks.</summary>
+        /// <summary>What the kill opened: the road on, the next quest, the features it unlocks (the reward still waits at the giver).</summary>
         public List<string> Opens = new List<string>();
         /// <summary>A gate guard: the room its gate opens onto.</summary>
         public string Road;

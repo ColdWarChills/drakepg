@@ -186,7 +186,7 @@ export function validateData(): void {
     }
     for (const exit of r.exits) {
       db.room(exit.to);
-      if (exit.guarded && (!r.boss || r.boss.questId)) throw new Error(`Room ${r.id}: guarded exit to ${exit.to} needs a gate guard (a boss with no quest)`);
+      if (exit.guarded && !r.boss) throw new Error(`Room ${r.id}: guarded exit to ${exit.to} needs a boss in the room`);
       if ((exit.side === 'back' || exit.side === 'down') && exit.x === undefined) throw new Error(`Room ${r.id}: ${exit.side} exit to ${exit.to} needs an x`);
       if (exit.requiresQuest) db.quest(exit.requiresQuest);
     }

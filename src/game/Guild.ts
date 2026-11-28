@@ -10,6 +10,7 @@ import { featureOn } from './Features';
 import { grantFor, type ItemGrant } from './Items';
 import type { Player, Rewards } from './Player';
 import { chance, defaultRng, randInt, type Rng } from './rng';
+import { exitOpen } from './Travel';
 
 /**
  * The Adventurers' Guild: ranked hunts from the Guild Clerk's board (one board, a clerk in every town).
@@ -188,7 +189,10 @@ export function reachableZones(player: Player): string[] {
     rooms.add(id);
     // One room past where you've been, like the map's "?" rooms.
     if (!visited.has(id)) continue;
-    for (const e of db.room(id).exits) {
+    const room = db.room(id);
+    for (const e of room.exits) {
+      // A way held by a story boss counts once the boss is down.
+      if (e.guarded && room.boss?.questId && !exitOpen(player, room, e)) continue;
       if (!rooms.has(e.to) && (!e.requiresQuest || player.data.quests[e.requiresQuest] !== undefined)) queue.push(e.to);
     }
   }

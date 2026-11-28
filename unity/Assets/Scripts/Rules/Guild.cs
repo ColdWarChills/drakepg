@@ -143,8 +143,13 @@ namespace Drakepg.Rules
                 roomSet.Add(id);
                 rooms.Add(id);
                 if (!visited.Contains(id)) continue;
-                foreach (var e in Db.Room(id).Exits)
+                var room = Db.Room(id);
+                foreach (var e in room.Exits)
+                {
+                    // A way held by a story boss counts once the boss is down.
+                    if (e.Guarded && room.Boss?.QuestId != null && !Travel.ExitOpen(player, room, e)) continue;
                     if (!roomSet.Contains(e.To) && (e.RequiresQuest == null || player.Data.Quests.ContainsKey(e.RequiresQuest))) queue.Enqueue(e.To);
+                }
             }
             var zones = new List<string>();
             foreach (var id in rooms)

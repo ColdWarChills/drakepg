@@ -41,7 +41,9 @@ namespace Drakepg.Rules
         public static void CompleteQuestChain(Player player, QuestDef quest)
         {
             var guild = player.Data.Guild;
-            for (var q = quest; q != null; q = q.Requires != null ? Db.Quest(q.Requires) : null)
+            // Every quest up to this one in story order (the boss quests no longer chain).
+            var all = Db.Quests();
+            foreach (var q in all.Take(all.IndexOf(quest) + 1))
             {
                 player.Data.Quests[q.Id] = new QuestState { Status = "done", Count = q.Objective.Count };
                 if (q.RequiresRank != null) guild.Rank = Math.Max(guild.Rank, Guild.RankIndex(q.RequiresRank));

@@ -68,10 +68,11 @@ export function cheatGrant(itemId: string, opts: CheatItemOptions, rng: Rng = de
   return grant;
 }
 
-/** Mark a quest done, along with every quest it requires, and give the Guild rank they asked for. */
+/** Mark a quest done, along with every quest before it in the story, and give the Guild rank any of them asked for. */
 export function completeQuestChain(player: Player, quest: QuestDef): void {
   const guild = player.data.guild;
-  for (let q: QuestDef | undefined = quest; q; q = q.requires ? db.quest(q.requires) : undefined) {
+  const all = db.quests();
+  for (const q of all.slice(0, all.indexOf(quest) + 1)) {
     player.data.quests[q.id] = { status: 'done', count: q.objective.count };
     if (q.requiresRank) guild.rank = Math.max(guild.rank, rankIndex(q.requiresRank));
   }

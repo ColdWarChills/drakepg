@@ -1,8 +1,9 @@
 import type { QuestDef } from './types';
 
 /**
- * The story: each quest unlocks the next, and the boss quests also need an Adventurers' Guild rank (`requiresRank`).
- * Errands between them are the Guild's hunts now (src/game/Guild.ts).
+ * The story: five boss quests, all open from the start (each boss stands in its room, and killing it counts even if
+ * the quest was never taken: the reward waits at the giver). The two "kill 4" quests are optional errands that open
+ * once the boss before them is down. Other errands are the Guild's hunts (src/game/Guild.ts).
  * Chapter 1: The Restless Thornwood. Chapter 2: Rising Waters. Chapter 3: The Frozen Roost.
  */
 export const QUESTS: QuestDef[] = [
@@ -10,7 +11,6 @@ export const QUESTS: QuestDef[] = [
     id: 'heart_of_thorns',
     name: 'Heart of Thorns',
     giver: 'elder_maren',
-    requiresRank: 'E',
     objective: { kind: 'kill', monsterId: 'thornheart', count: 1 },
     goal: 'Defeat the Thornheart',
     offer: [
@@ -58,8 +58,6 @@ export const QUESTS: QuestDef[] = [
     id: 'mother_of_the_mire',
     name: 'Mother of the Mire',
     giver: 'captain_hale',
-    requires: 'rising_waters',
-    requiresRank: 'D',
     objective: { kind: 'kill', monsterId: 'bogmother', count: 1 },
     goal: 'Defeat the Bogmother',
     offer: [
@@ -77,7 +75,6 @@ export const QUESTS: QuestDef[] = [
     id: 'eye_of_the_storm',
     name: 'Eye of the Storm',
     giver: 'captain_hale',
-    requires: 'mother_of_the_mire',
     objective: { kind: 'kill', monsterId: 'stormcoil', count: 1 },
     goal: 'Defeat the Stormcoil',
     offer: [
@@ -120,8 +117,6 @@ export const QUESTS: QuestDef[] = [
     id: 'the_old_one',
     name: 'The Old One in the Den',
     giver: 'ranger_sabine',
-    requires: 'cold_scale',
-    requiresRank: 'C',
     objective: { kind: 'kill', monsterId: 'old_snowmaw', count: 1 },
     goal: 'Defeat Old Snowmaw',
     offer: [
@@ -137,7 +132,6 @@ export const QUESTS: QuestDef[] = [
     id: 'the_frozen_roost',
     name: 'The Frozen Roost',
     giver: 'ranger_sabine',
-    requires: 'the_old_one',
     objective: { kind: 'kill', monsterId: 'frostbinder', count: 1 },
     goal: 'Defeat the Frostbinder',
     offer: [

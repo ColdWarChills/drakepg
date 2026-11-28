@@ -48,7 +48,7 @@ namespace Drakepg.Rules
             Db.Data.Flights.FirstOrDefault(x => n >= x.First && n <= x.Last) ?? throw new Exception($"Tower floor {n} is in no flight");
 
         /// <summary>A flight opens with the tower feature and its quest done.</summary>
-        public static bool FlightOpen(Player player, FlightDef flight) => Features.On(player, "tower") && Quests.Done(player, flight.OpensAfter);
+        public static bool FlightOpen(Player player, FlightDef flight) => Features.On(player, "tower") && Quests.Beaten(player, flight.OpensAfter);
 
         /// <summary>Cleared floors (to fight again) and the next one, if its flight is open.</summary>
         public static bool FloorOpen(Player player, int n) =>

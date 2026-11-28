@@ -3,7 +3,7 @@ import { db } from '../data/db';
 import type { RoomDef, RoomExit } from '../data/types';
 import { ROOMS } from '../data/world';
 import type { Player } from './Player';
-import { questStarted } from './Quests';
+import { questBeaten, questStarted } from './Quests';
 
 /**
  * Where you've been, the Recall Scroll and the town drivers. Walking into a town makes it the scroll's destination;
@@ -23,12 +23,12 @@ export function visitRoom(player: Player, roomId: string): boolean {
 
 /**
  * The boss standing in this room right now (the hero's class picks a `byClass` variant), or null.
- * A quest boss shows once its quest is accepted; a gate guard (no quest) until it's beaten.
+ * A quest boss is always there (taken or not, and after for rematches); a gate guard (no quest) until it's beaten.
  */
 export function roomBoss(player: Player, room: RoomDef): string | null {
   const b = room.boss;
   if (!b) return null;
-  if (b.questId ? !questStarted(player, b.questId) : player.data.guardsBeaten.includes(room.id)) return null;
+  if (!b.questId && player.data.guardsBeaten.includes(room.id)) return null;
   return b.byClass?.[player.data.classId] ?? b.monsterId;
 }
 
@@ -37,10 +37,14 @@ export function isGuard(room: RoomDef): boolean {
   return !!room.boss && !room.boss.questId;
 }
 
-/** Can you walk through it: its quest is accepted, and no gate guard stands in front of it. */
+/**
+ * Can you walk through it: its quest (if any) is accepted, and a `guarded` exit's boss is beaten: a gate guard gone,
+ * or a story boss killed once (its quest's objective met; the boss itself stays for rematches).
+ */
 export function exitOpen(player: Player, room: RoomDef, exit: RoomExit): boolean {
   if (exit.requiresQuest && !questStarted(player, exit.requiresQuest)) return false;
-  return !exit.guarded || roomBoss(player, room) === null;
+  if (!exit.guarded) return true;
+  return room.boss?.questId ? questBeaten(player, room.boss.questId) : roomBoss(player, room) === null;
 }
 
 /** After a win: a beaten gate guard is gone for good and its `guarded` exits open. */

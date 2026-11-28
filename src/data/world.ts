@@ -317,10 +317,10 @@ export const ROOMS: RoomDef[] = [
     walk: [590, 700],
     ambient: ['dust'],
     exits: [
-      { side: 'left', to: 'fen_road', label: 'Mirewater Fen', requiresQuest: 'rising_waters', blocker: 'barricade' },
+      { side: 'left', to: 'fen_road', label: 'Mirewater Fen', blocker: 'barricade' },
       { side: 'right', to: 'thornwood_path', label: 'Thornwood' },
       // The north gate to the Frostfangs: the arched door in the town wall at the right of the art.
-      { side: 'back', x: 1108, to: 'frostfang_pass', label: 'Frostfang Pass', requiresQuest: 'cold_scale', blocker: 'snowdrift' },
+      { side: 'back', x: 1108, to: 'frostfang_pass', label: 'Frostfang Pass', blocker: 'snowdrift' },
       // The cottage door at the left of the art leads out to the Spire (its Warden comes with the tower feature).
       { side: 'back', x: 247, to: 'spire_foot', label: 'The Spire' },
     ],
@@ -634,7 +634,7 @@ export const ROOMS: RoomDef[] = [
     ambient: ['fireflies'],
     exits: [
       { side: 'left', to: 'thornwood_deep', label: 'Deep Thornwood' },
-      { side: 'right', to: 'thornheart_hollow', label: 'Thornheart Hollow', requiresQuest: 'heart_of_thorns' },
+      { side: 'right', to: 'thornheart_hollow', label: 'Thornheart Hollow' },
     ],
     npcs: [],
     campfire: { x: 380, y: 640 },
@@ -857,7 +857,7 @@ export const ROOMS: RoomDef[] = [
     ambient: ['mist'],
     exits: [
       { side: 'right', to: 'whispering_reeds', label: 'Whispering Reeds' },
-      { side: 'left', to: 'bog_hollow', label: 'Bog Hollow', requiresQuest: 'mother_of_the_mire', blocker: 'reeds' },
+      { side: 'left', to: 'bog_hollow', label: 'Bog Hollow', blocker: 'reeds' },
     ],
     npcs: [],
     campfire: { x: 900, y: 640 },
@@ -895,7 +895,7 @@ export const ROOMS: RoomDef[] = [
     ambient: ['mist', 'fireflies'],
     exits: [
       { side: 'right', to: 'stilt_village', label: 'Stilt Village' },
-      { side: 'left', to: 'stormlit_flats', label: 'Stormlit Flats', requiresQuest: 'eye_of_the_storm', blocker: 'reeds' },
+      { side: 'left', to: 'stormlit_flats', label: 'Stormlit Flats', guarded: true, blocker: 'reeds' },
     ],
     npcs: [],
     zoneId: 'bog_hollow',
@@ -1197,7 +1197,7 @@ export const ROOMS: RoomDef[] = [
     ambient: ['snow'],
     exits: [
       { side: 'left', to: 'high_trail', label: 'The High Trail' },
-      { side: 'right', to: 'snowmaw_den', label: "Snowmaw's Den", requiresQuest: 'the_old_one', blocker: 'snowdrift' },
+      { side: 'right', to: 'snowmaw_den', label: "Snowmaw's Den", blocker: 'snowdrift' },
     ],
     npcs: [],
     campfire: { x: 420, y: 650 },
@@ -1238,7 +1238,7 @@ export const ROOMS: RoomDef[] = [
     ambient: ['snow'],
     exits: [
       { side: 'left', to: 'rangers_lookout', label: "Ranger's Lookout" },
-      { side: 'right', to: 'whiteout_ledge', label: 'Whiteout Ledge', requiresQuest: 'the_frozen_roost', blocker: 'snowdrift' },
+      { side: 'right', to: 'whiteout_ledge', label: 'Whiteout Ledge', guarded: true, blocker: 'snowdrift' },
     ],
     npcs: [],
     zoneId: 'snowmaw_den',

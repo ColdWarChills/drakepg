@@ -175,8 +175,8 @@ namespace Drakepg
             else ContinueButton("Continue", ToRoom(data.Back), buttonY);
         }
 
-        /// <summary>"Turning it in opens: ..." under a story boss's quest line, or null.</summary>
-        static string OpensText(FirstKill first) => first.Quest != null && first.Opens.Count > 0 ? $"Turning it in opens: {string.Join(", ", first.Opens)}." : null;
+        /// <summary>"Now open: ..." under a story boss's quest line (what the kill opened), or null.</summary>
+        static string OpensText(FirstKill first) => first.Quest != null && first.Opens.Count > 0 ? $"Now open: {string.Join(", ", first.Opens)}." : null;
 
         /// <summary>Lines of the "opens" text at 17 px in 460 px (~7 px a letter).</summary>
         static int OpensLines(string text) => text == null ? 0 : Mathf.CeilToInt(text.Length * 7.4f / 460);
@@ -196,7 +196,7 @@ namespace Drakepg
             lines.Add(Ui.Text(Root, x, y, $"✔  {first.Quest.Name}", 21, Palette.TextGood, true, 0.5f, 0.5f));
             Anim.After(1.1f, () => Sfx.Play("quest"));
             var where = first.GiverRoom != null ? $" in {first.GiverRoom}" : "";
-            lines.Add(Ui.Text(Root, x, y + 30, $"Return to {first.Giver}{where}.", 19, Palette.Text, false, 0.5f, 0.5f));
+            lines.Add(Ui.Text(Root, x, y + 30, $"Reward waiting: return to {first.Giver}{where}.", 19, Palette.Text, false, 0.5f, 0.5f));
             var opens = OpensText(first);
             if (opens != null) lines.Add(Ui.Text(Root, x, y + 46, opens, 17, Palette.TextDim, false, 0.5f, 0, wrap: 460, align: TextAnchor.UpperCenter));
             return y + OpenedHeight(first);

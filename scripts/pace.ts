@@ -32,10 +32,10 @@ import {
 import { rollGear, type Gear, type GearDef } from '../src/game/Items';
 import { emptyEquipment, Player } from '../src/game/Player';
 import { learnBooks, pickLoadout, readAll } from './bookplay';
-import { acceptQuest, questStarted, questStatus, questWantsElite, recordKill, turnInQuest } from '../src/game/Quests';
+import { acceptQuest, isBossQuest, questStarted, questWantsElite, recordKill, turnInQuest } from '../src/game/Quests';
 import { visitRoom } from '../src/game/Travel';
 import { chance, seeded, weightedPick, type Rng } from '../src/game/rng';
-import { isGuard, recordGuard, roomBoss } from '../src/game/Travel';
+import { exitOpen, isGuard, recordGuard, roomBoss } from '../src/game/Travel';
 
 const RUNS = Number(process.argv[2] ?? 10);
 
@@ -117,6 +117,9 @@ const CHAPTERS: Chapter[] = [
     quests: [],
   },
 ];
+/** The Guild rank the bot climbs to before a boss: the story's old rank gates, kept as the bots' pacing. */
+const RANK_BEFORE: Record<string, RankId> = { heart_of_thorns: 'E', mother_of_the_mire: 'D', the_old_one: 'C' };
+
 // Quests in order, split where a chapter ends.
 {
   let i = 1;
@@ -169,8 +172,11 @@ class Run {
     while (queue.length) {
       const id = queue.shift()!;
       if (id === to) break;
-      for (const e of db.room(id).exits) {
+      const room = db.room(id);
+      for (const e of room.exits) {
         if (prev.has(e.to) || (e.requiresQuest && !questStarted(this.p, e.requiresQuest))) continue;
+        // A way held by a story boss is shut until it's killed (a gate guard's is walked through: entering fights it).
+        if (e.guarded && !isGuard(room) && !exitOpen(this.p, room, e)) continue;
         prev.set(e.to, id);
         queue.push(e.to);
       }
@@ -329,17 +335,25 @@ class Run {
     this.weapons = [p.data.equipment.weapon!, ...(spare ? [p.makeGear(spare, { rolls: rollGear(db.item(spare) as GearDef, undefined, 0) })] : [])];
   }
 
-  /** Talk to the giver, do the job, come back. A rank gate first sends it to the Guild. */
+  /**
+   * Do the job and turn it in. Before a boss it climbs the Guild to the rank the story used to ask for there (its own
+   * pacing, so runs compare with the old ones). A boss is killed without taking its quest (the kill counts); an errand
+   * is taken from the giver first.
+   */
   quest(q: QuestDef): void {
-    if (questStatus(this.p, q) === 'rank') this.guild(q.requiresRank!);
+    const rank = q.requiresRank ?? RANK_BEFORE[q.id];
+    if (rank && !hasRank(this.p, rank)) this.guild(rank);
     const giver = ROOMS.find((r) => r.npcs.some((n) => n.id === q.giver))!;
-    this.walkTo(giver.id);
-    acceptQuest(this.p, q);
-    this.clock += TIME.offer;
     const o = q.objective;
-    const bossRoom = o.kind === 'kill' && o.monsterId ? ROOMS.find((r) => r.boss?.monsterId === o.monsterId) : undefined;
+    const bossRoom = isBossQuest(q) ? ROOMS.find((r) => r.boss?.questId === q.id) : undefined;
     if (bossRoom) this.boss(bossRoom.id, bossRoom.boss!.monsterId);
-    else this.farm(q);
+    else {
+      this.walkTo(giver.id);
+      acceptQuest(this.p, q);
+      this.clock += TIME.offer;
+      this.farm(q);
+    }
+    if (o.kind === 'kill' && (this.p.data.quests[q.id]?.count ?? 0) < o.count) throw new Error(`${q.id} not done after its fight`);
     this.walkTo(giver.id);
     if (!turnInQuest(this.p, q)) throw new Error(`Could not turn in ${q.id}`);
     this.clock += TIME.turnIn;
@@ -378,7 +392,11 @@ class Run {
       // Most rank points for the least fighting; Elite bounties only when nothing else is up.
       const work = (h: Hunt) => (h.kind === 'gather' ? h.count / BALANCE.guild.gatherChance : h.kind === 'elite' ? 40 : h.count);
       const board = this.p.data.guild.board.map((k) => huntDef(k)!).sort((a, b) => huntPoints(this.p, b) * 20 - work(b) - (huntPoints(this.p, a) * 20 - work(a)));
-      for (const h of board) if (canTakeHunt(this.p)) takeHunt(this.p, h.key);
+      // Hunts whose foe is far above the hero stay on the board (the Fen and the pass are open from town now).
+      const foe = (h: Hunt) => (h.monsterId ? db.monster(h.monsterId).level : Math.max(...db.zone(h.zoneId!).encounters.map((e) => db.monster(e.monsterId).level)));
+      let fits = board.filter((h) => foe(h) <= this.p.level + 2);
+      if (fits.length === 0) fits = [...board].sort((a, b) => foe(a) - foe(b)).slice(0, 1);
+      for (const h of fits) if (canTakeHunt(this.p)) takeHunt(this.p, h.key);
       for (const a of activeHunts(this.p)) {
         const h = a.hunt;
         const wants = (room: RoomDef) =>

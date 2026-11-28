@@ -18,15 +18,45 @@ namespace Drakepg.Rules
             player.Data.Quests.TryGetValue(quest.Id, out var state);
             if (state?.Status == "done") return "done";
             if (state?.Status == "active") return Progress(player, quest) >= quest.Objective.Count ? "ready" : "active";
-            if (quest.Requires != null && !(player.Data.Quests.TryGetValue(quest.Requires, out var req) && req.Status == "done")) return "locked";
+            if (quest.Requires != null && !Beaten(player, quest.Requires)) return "locked";
             if (quest.RequiresRank != null && !Guild.HasRank(player, quest.RequiresRank)) return "rank";
             return "available";
         }
 
         public static bool Started(Player player, string questId) => player.Data.Quests.ContainsKey(questId);
 
+        /// <summary>Its objective is met (turned in or not): what a boss quest opens (features, Spire flights, the way on, the errand after it) opens on the kill.</summary>
+        public static bool Beaten(Player player, string questId)
+        {
+            if (!player.Data.Quests.TryGetValue(questId, out var state)) return false;
+            if (state.Status == "done") return true;
+            var quest = Db.Quest(questId);
+            return state.Status == "active" && Progress(player, quest) >= quest.Objective.Count;
+        }
+
+        /// <summary>A story boss's quest: a room's boss stands for it. Its boss is there from the start, and killing it counts without taking the quest.</summary>
+        public static bool IsBossQuest(QuestDef quest) => Db.Data.Rooms.Any(r => r.Boss?.QuestId == quest.Id);
+
+        /// <summary>True while killing this monster would count for a quest: an active one, or a story boss's quest nobody has taken yet.</summary>
         public static bool NeedsKill(Player player, string monsterId) =>
-            Db.Quests().Any(q => q.Objective.Kind == "kill" && q.Objective.MonsterId == monsterId && Status(player, q) == "active");
+            Db.Quests().Any(q =>
+            {
+                if (q.Objective.Kind != "kill" || q.Objective.MonsterId != monsterId) return false;
+                var status = Status(player, q);
+                return status == "active" || (status == "available" && IsBossQuest(q));
+            });
+
+        /// <summary>How strong the quest's foe is (0 if it names none): a giver offers the lowest first.</summary>
+        static double Level(QuestDef quest) => quest.Objective.Kind == "kill" && quest.Objective.MonsterId != null ? Db.Monster(quest.Objective.MonsterId).Level : 0;
+
+        /// <summary>The story boss to go for next: the lowest-level one not beaten yet (for the tracker). Null once all are down.</summary>
+        public static (QuestDef quest, MonsterDef monster, RoomDef room)? NextBoss(Player player)
+        {
+            var quest = Db.Quests().Where(q => IsBossQuest(q) && !Beaten(player, q.Id)).OrderBy(Level).FirstOrDefault();
+            if (quest == null) return null;
+            var room = Db.Data.Rooms.First(r => r.Boss?.QuestId == quest.Id);
+            return (quest, Db.Monster(room.Boss.MonsterId), room);
+        }
 
         public static bool QuestWantsItem(Player player, string itemId) =>
             Db.Quests().Any(q => q.Objective.Kind == "collect" && q.Objective.ItemId == itemId && Status(player, q) == "active");
@@ -49,10 +79,14 @@ namespace Drakepg.Rules
         public static string GiverName(QuestDef quest) =>
             GiverRoom(quest)?.Npcs.First(n => n.Id == quest.Giver).Name ?? "the quest giver";
 
-        /// <summary>What turning this quest in opens: the story quest that needs it (who gives it when that is someone else, the Guild rank it needs), then the features it unlocks.</summary>
-        public static List<string> Opens(QuestDef quest) =>
-            Db.Quests().Where(q => q.Requires == quest.Id).Select(q => NextQuest(q, quest))
+        /// <summary>What beating this quest's boss opens: the road on past its room, the quest that needs it (who gives it when that is someone else, the Guild rank it needs), then the features it unlocks.</summary>
+        public static List<string> Opens(QuestDef quest)
+        {
+            var room = Db.Data.Rooms.FirstOrDefault(r => r.Boss?.QuestId == quest.Id);
+            var roads = room?.Exits.Where(e => e.Guarded).Select(e => $"the road to {Db.Room(e.To).Name}") ?? Enumerable.Empty<string>();
+            return roads.Concat(Db.Quests().Where(q => q.Requires == quest.Id).Select(q => NextQuest(q, quest)))
                 .Concat(Db.Data.Features.Where(f => f.UnlockedBy == quest.Id && !f.Disabled).Select(f => f.Name)).ToList();
+        }
 
         static string NextQuest(QuestDef next, QuestDef done)
         {
@@ -66,10 +100,10 @@ namespace Drakepg.Rules
             return $"{next.Name} ({string.Join(", ", notes)})";
         }
 
-        /// <summary>The quest this NPC has something to say about: ready > available > active > rank.</summary>
+        /// <summary>The quest this NPC has something to say about: ready > available > active > rank; with several of one kind, the lowest-level foe first.</summary>
         public static (QuestDef quest, string status)? ForNpc(Player player, string npcId)
         {
-            var mine = Db.Quests().Where(q => q.Giver == npcId).Select(q => (q, Status(player, q))).ToList();
+            var mine = Db.Quests().Where(q => q.Giver == npcId).OrderBy(Level).Select(q => (q, Status(player, q))).ToList();
             foreach (var wanted in new[] { "ready", "available", "active", "rank" })
                 foreach (var hit in mine) if (hit.Item2 == wanted) return hit;
             return null;
@@ -92,11 +126,14 @@ namespace Drakepg.Rules
             public int Count, Target;
         }
 
+        /// <summary>Count a kill toward every active quest that wants it. A story boss beaten before its quest was taken starts and finishes that quest in one go (the reward waits at the giver); a Heroic rematch never does.</summary>
         public static List<Update> RecordKill(Player player, MonsterDef monster)
         {
             var updates = new List<Update>();
             foreach (var quest in Db.Quests())
             {
+                if (!monster.IsHeroic && IsBossQuest(quest) && ObjectiveMatches(quest, monster) && Status(player, quest) == "available")
+                    player.Data.Quests[quest.Id] = new QuestState { Status = "active", Count = 0 };
                 if (!player.Data.Quests.TryGetValue(quest.Id, out var state) || state.Status != "active" || !ObjectiveMatches(quest, monster)) continue;
                 if (state.Count >= quest.Objective.Count) continue;
                 state.Count += 1;
@@ -151,21 +188,23 @@ namespace Drakepg.Rules
             return first;
         }
 
-        /// <summary>The boss standing in this room right now (the class's variant), or null.</summary>
+        /// <summary>The boss standing in this room right now (the class's variant), or null. A quest boss is always there; a gate guard until beaten.</summary>
         public static string RoomBoss(Player player, RoomDef room)
         {
             var b = room.Boss;
             if (b == null) return null;
-            if (b.QuestId != null ? !Quests.Started(player, b.QuestId) : player.Data.GuardsBeaten.Contains(room.Id)) return null;
+            if (b.QuestId == null && player.Data.GuardsBeaten.Contains(room.Id)) return null;
             return b.ByClass != null && b.ByClass.TryGetValue(player.Data.ClassId, out var id) ? id : b.MonsterId;
         }
 
         public static bool IsGuard(RoomDef room) => room.Boss != null && room.Boss.QuestId == null;
 
+        /// <summary>Its quest (if any) is accepted, and a guarded exit's boss is beaten: a gate guard gone, or a story boss killed once (it stays for rematches).</summary>
         public static bool ExitOpen(Player player, RoomDef room, RoomExit exit)
         {
             if (exit.RequiresQuest != null && !Quests.Started(player, exit.RequiresQuest)) return false;
-            return !exit.Guarded || RoomBoss(player, room) == null;
+            if (!exit.Guarded) return true;
+            return room.Boss?.QuestId != null ? Quests.Beaten(player, room.Boss.QuestId) : RoomBoss(player, room) == null;
         }
 
         public static void RecordGuard(Player player, string roomId, string monsterId)

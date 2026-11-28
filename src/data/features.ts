@@ -1,8 +1,8 @@
 import type { FeatureDef } from './types';
 
 /**
- * Systems that open up as the story goes, so the first hour stays simple. Each unlocks when its quest is turned in
- * (`unlockedBy`) or when the hero first walks into one of its rooms (`unlockedByVisit`), and is announced once with a
+ * Systems that open up as the story goes, so the first hour stays simple. Each unlocks when its boss quest's objective
+ * is met, on the kill (`unlockedBy`), or when the hero first walks into one of its rooms (`unlockedByVisit`), and is announced once with a
  * "New!" popup. The opening road has fights, elements, the shop and rolled gear only.
  */
 export const FEATURES: FeatureDef[] = [

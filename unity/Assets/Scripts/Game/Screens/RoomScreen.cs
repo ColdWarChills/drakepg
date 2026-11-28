@@ -1128,7 +1128,7 @@ namespace Drakepg
             boss = MakeActor<BossActor>(fig, x, y, (float)def.Look.Scale);
             boss.Facing = faceLeft ? -1 : 1;
             boss.Def = def;
-            boss.Label = WorldLabel($"{def.Name}  ·  Boss", 18, Palette.TextBad);
+            boss.Label = WorldLabel($"{def.Name}  Lv {def.Level}  ·  Boss", 18, Palette.TextBad);
             Place(boss);
             var aura = Props.Glow(World, x, y - 120, Design.Hex(0x7dff9a, 0.25f), 9, 9, Design.Depth(y) - 1);
             Pulse(aura, Design.Hex(0x7dff9a), 0.25f, 0.45f, 9, 10, 1.4f);
@@ -2278,8 +2278,10 @@ namespace Drakepg
             var quests = Quests.Active(P);
             var hunts = Guild.ActiveHunts(P);
             var waiting = quests.Count == 0 ? Quests.WaitingOnRank(P) : null;
+            // The big goal: the lowest-level story boss still standing, once in town and while no boss quest is on the list.
+            var next = P.Data.LastTown == null || quests.Any(q => Quests.IsBossQuest(q.quest)) ? null : Quests.NextBoss(P);
             tracker.style.display = DisplayStyle.None;
-            if (quests.Count > 0 || hunts.Count > 0 || waiting != null)
+            if (quests.Count > 0 || hunts.Count > 0 || waiting != null || next != null)
             {
                 var rows = new List<string>();
                 foreach (var q in quests)
@@ -2287,6 +2289,7 @@ namespace Drakepg
                 foreach (var h in hunts)
                     rows.Add(h.Ready ? $"Hunt ({Guild.RankId(h.Hunt.Rank)}): done! Return to a Guild Clerk" : $"Hunt ({Guild.RankId(h.Hunt.Rank)}): {Guild.Goal(h.Hunt)} {h.Count}/{h.Hunt.Count}");
                 if (waiting != null) rows.Add($"Next: reach Guild Rank {waiting.RequiresRank} (you are {Guild.RankId(P.Data.Guild.Rank)})");
+                else if (next != null) rows.Add($"Next boss: {StripThe(next.Value.monster.Name)} (Lv {next.Value.monster.Level}) in {next.Value.room.Name}");
                 var text = FlowText(string.Join("\n", rows.Take(5)), 16, Palette.Text, false, 0);
                 text.style.unityParagraphSpacing = 6;
                 tracker.style.display = DisplayStyle.Flex;

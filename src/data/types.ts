@@ -665,7 +665,7 @@ export interface RoomExit {
   label: string;
   /** Exit stays blocked until this quest is accepted (or done). */
   requiresQuest?: string;
-  /** Exit stays blocked while the room's gate guard (a `boss` without a quest) stands. */
+  /** Exit stays blocked until the room's boss is beaten: a gate guard (no quest) gone, or a story boss killed once. */
   guarded?: boolean;
   /** What blocks it until then. Default thorns. */
   blocker?: Blocker;
@@ -695,8 +695,8 @@ export interface RoomDef {
    */
   chest?: { x: number; y: number; book?: string };
   /**
-   * A boss standing in the room. With `questId`: there once that quest is accepted, and it stays after the quest for
-   * rematches (less XP and gold). Without: a gate guard, there from the start and gone for good once beaten
+   * A boss standing in the room. With `questId`: there from the start (killing it counts for that quest, taken or
+   * not), and it stays after for rematches (less XP and gold); `guarded` exits open once it has been killed. Without: a gate guard, there from the start and gone for good once beaten
    * (`PlayerData.guardsBeaten`); exits marked `guarded` stay shut while it stands. `byClass`: a different monster per class.
    */
   boss?: { monsterId: string; byClass?: Partial<Record<ClassId, string>>; x: number; y: number; questId?: string; intro?: string };

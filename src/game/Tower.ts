@@ -8,7 +8,7 @@ import { featureOn } from './Features';
 import { makeHeroic } from './Heroic';
 import { grantFor, isGearDef, modSlots, rollGear, rollMods, type ItemGrant, type SigilTier } from './Items';
 import type { Player } from './Player';
-import { questDone } from './Quests';
+import { questBeaten } from './Quests';
 import { randInt, type Rng } from './rng';
 
 /**
@@ -43,9 +43,9 @@ export function flightOf(n: number): FlightDef {
   return fl;
 }
 
-/** A flight opens with the tower feature and its quest done. */
+/** A flight opens with the tower feature and its boss beaten (quest objective met). */
 export function flightOpen(player: Player, flight: FlightDef): boolean {
-  return featureOn(player, 'tower') && questDone(player, flight.opensAfter);
+  return featureOn(player, 'tower') && questBeaten(player, flight.opensAfter);
 }
 
 /** Cleared floors (to fight again) and the next one, if its flight is open. */

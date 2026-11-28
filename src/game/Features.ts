@@ -2,18 +2,19 @@ import { db } from '../data/db';
 import type { FeatureDef, SkillDef } from '../data/types';
 import { cheats } from './cheats';
 import type { Player } from './Player';
+import { questBeaten } from './Quests';
 
 /**
  * Chapter-by-chapter unlocks (src/data/features.ts) and the "New!" popups that announce them and new skills.
  * What has been announced is kept in `PlayerData.seen` as 'feature:<id>' / 'skill:<id>'.
  */
 
-/** Is this system open yet? (Its unlocking quest has been turned in, or the hero has walked into one of its rooms.) */
+/** Is this system open yet? (Its unlocking quest's objective is met, its boss killed, or the hero has walked into one of its rooms.) */
 export function featureOn(player: Player, id: string): boolean {
   const f = db.feature(id);
   if (f.disabled) return false;
   if (cheats.allFeatures) return true;
-  if (f.unlockedBy && player.data.quests[f.unlockedBy]?.status === 'done') return true;
+  if (f.unlockedBy && questBeaten(player, f.unlockedBy)) return true;
   return !!f.unlockedByVisit?.some((room) => player.data.visited.includes(room));
 }
 
