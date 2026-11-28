@@ -202,9 +202,9 @@
   },
   "loot": {
    "mob": {
-    "rare": 0.01,
-    "uncommon": 0.05,
-    "common": 0.06
+    "rare": 0.015,
+    "uncommon": 0.07,
+    "common": 0.12
    },
    "elite": {
     "rare": 0.05,
@@ -230,7 +230,8 @@
    },
    "pityAfter": 80,
    "pityStep": 0.001,
-   "pityMax": 0.2
+   "pityMax": 0.2,
+   "favour": 0.5
   },
   "sigilChance": {
    "mob": {
@@ -418,7 +419,7 @@
      "toNext": 0
     }
    ],
-   "reach": 2,
+   "reach": 1,
    "boardSize": 5,
    "maxActive": 3,
    "kills": 5,
@@ -6129,6 +6130,7 @@
     7
    ],
    "loot": "thornwood",
+   "favours": "helm",
    "drops": [
     {
      "itemId": "health_potion",
@@ -6204,6 +6206,7 @@
     10
    ],
    "loot": "thornwood",
+   "favours": "boots",
    "drops": [
     {
      "itemId": "health_potion",
@@ -6305,6 +6308,7 @@
     18
    ],
    "loot": "thornwood",
+   "favours": "ring",
    "drops": [
     {
      "itemId": "mana_potion",
@@ -6383,6 +6387,7 @@
     18
    ],
    "loot": "thornwood",
+   "favours": "gloves",
    "drops": [
     {
      "itemId": "health_potion",
@@ -6478,6 +6483,7 @@
     22
    ],
    "loot": "thornwood",
+   "favours": "necklace",
    "drops": [
     {
      "itemId": "health_potion",
@@ -6694,6 +6700,7 @@
     20
    ],
    "loot": "fen",
+   "favours": "boots",
    "drops": [
     {
      "itemId": "health_potion",
@@ -6788,6 +6795,7 @@
     22
    ],
    "loot": "fen",
+   "favours": "gloves",
    "drops": [
     {
      "itemId": "mana_potion",
@@ -6870,6 +6878,7 @@
     24
    ],
    "loot": "fen",
+   "favours": "legs",
    "drops": [
     {
      "itemId": "health_potion",
@@ -6958,6 +6967,7 @@
     28
    ],
    "loot": "fen",
+   "favours": "helm",
    "drops": [
     {
      "itemId": "greater_health_potion",
@@ -7065,6 +7075,7 @@
     32
    ],
    "loot": "fen",
+   "favours": "necklace",
    "drops": [
     {
      "itemId": "greater_health_potion",
@@ -7155,6 +7166,7 @@
     28
    ],
    "loot": "fen",
+   "favours": "ring",
    "drops": [
     {
      "itemId": "mana_potion",
@@ -7190,8 +7202,8 @@
     "end": 14
    },
    "damage": [
-    20,
-    26
+    32,
+    42
    ],
    "element": "water",
    "defense": {
@@ -7207,7 +7219,7 @@
    "immune": [
     "stun"
    ],
-   "trait": "Every 3rd: Drag Under (Defend!). Every 4th: heals 12%.",
+   "trait": "Every 3rd: Drag Under (Defend!). Every 4th: heals 35%.",
    "attacks": [
     {
      "name": "Mire Slap",
@@ -7231,7 +7243,7 @@
     {
      "name": "Drag Under",
      "damageType": "melee",
-     "power": 3.2,
+     "power": 4,
      "weight": 2,
      "every": 3,
      "windup": "The Bogmother sinks into the mire, reaching for your legs... (Defend or heal!)"
@@ -7242,7 +7254,7 @@
      "power": 0,
      "weight": 1,
      "every": 4,
-     "heal": 0.12
+     "heal": 0.35
     }
    ],
    "heroic": {
@@ -7503,6 +7515,7 @@
     30
    ],
    "loot": "frostfang",
+   "favours": "boots",
    "drops": [
     {
      "itemId": "health_potion",
@@ -7578,6 +7591,7 @@
     32
    ],
    "loot": "frostfang",
+   "favours": "helm",
    "drops": [
     {
      "itemId": "health_potion",
@@ -7665,6 +7679,7 @@
     34
    ],
    "loot": "frostfang",
+   "favours": "gloves",
    "drops": [
     {
      "itemId": "mana_potion",
@@ -7745,6 +7760,7 @@
     38
    ],
    "loot": "frostfang",
+   "favours": "body",
    "drops": [
     {
      "itemId": "greater_mana_potion",
@@ -7840,6 +7856,7 @@
     50
    ],
    "loot": "frostfang",
+   "favours": "necklace",
    "drops": [
     {
      "itemId": "rime_shard",
@@ -7922,6 +7939,7 @@
     38
    ],
    "loot": "frostfang",
+   "favours": "legs",
    "drops": [
     {
      "itemId": "health_potion",
@@ -8017,6 +8035,7 @@
     52
    ],
    "loot": "frostfang",
+   "favours": "ring",
    "drops": [
     {
      "itemId": "salamander_scale",
@@ -11210,7 +11229,7 @@
    "goal": "Defeat the Thornheart",
    "offer": [
     "The moss, the bandits, the imps... it all points to one thing.",
-    "An ancient heartwood tree has woken in the hollow past the Deep Thornwood. The Thornheart. The thorn wall that blocks the path will part for you now.",
+    "An ancient heartwood tree has woken in the hollow past the Deep Thornwood. The Thornheart.",
     "Watch it closely. When it gathers its strength, brace yourself: Defend, or heal."
    ],
    "reminder": "The Thornheart waits in the hollow past the Deep Thornwood. Stock up on potions first.",
@@ -11249,11 +11268,11 @@
    "offer": [
     "The Thornheart is gone, yet the land is still uneasy. Last night the river west of town burst its banks.",
     "The Mirewater Fen is creeping toward our fields, and folk say it crackles like a storm that never breaks.",
-    "I've told Garrick to take down the barricade on the west road. Clear the Mire Toads off the Fen Road, four of them, then come back to me."
+    "Clear the Mire Toads off the Fen Road, west of town, four of them, then come back to me."
    ],
    "reminder": "Four Mire Toads on the Fen Road, west of town. Mind their tongues.",
    "complete": [
-    "Good. The road is passable again.",
+    "Good. The road is safer for it.",
     "Past the Fen Road stands Reedwatch, an old outpost. Captain Hale holds it. Tell him I sent you, and take these: the fen is no place to run dry."
    ],
    "rewards": {
@@ -11277,7 +11296,7 @@
    "goal": "Defeat the Bogmother",
    "offer": [
     "The toads, the lurkers... they all crawl out of Bog Hollow, past the causeway. Something huge lives in that pool. We call her the Bogmother.",
-    "My men will cut a path through the reeds for you. She'll sink into the mud before a big strike: brace yourself."
+    "She'll sink into the mud before a big strike: brace yourself."
    ],
    "reminder": "Bog Hollow is past the Sunken Causeway. When she sinks into the mire, defend or heal.",
    "complete": [
@@ -11311,7 +11330,7 @@
    "goal": "Defeat the Stormcoil",
    "offer": [
     "The storms, the wisps, the flood: it all comes from the Drowned Shrine. A great serpent coils there, around something that glows.",
-    "We'll clear the reeds past Bog Hollow. Be warned: my scouts swear it changed color while they watched. Bring more than one trick."
+    "The shrine lies past Bog Hollow. Be warned: my scouts swear it changed color while they watched. Bring more than one trick."
    ],
    "reminder": "The Drowned Shrine lies past Bog Hollow. Lightning first, then water. Bring both, or something neutral.",
    "complete": [
@@ -11349,9 +11368,9 @@
    "offer": [
     "Let me see that scale. Hm. A dragon's scale should be warm, even shed. This one is cold as river ice, and look: frost, in my own kitchen.",
     "The old dragon flew north to the Frostfangs, years ago. If something up there is chilling it, I want to know what.",
-    "I will have Garrick dig out the north gate. Mind the wolves on the pass: four of them, and the road is yours."
+    "Mind the wolves on the pass, north of town: four of them, and the road is yours."
    ],
-   "reminder": "The north gate is open. Four Drift Wolves on the Frostfang Pass, then on to Hearthold.",
+   "reminder": "Four Drift Wolves on the Frostfang Pass, north of town, then on to Hearthold.",
    "complete": [
     "Hearthold is just past the pass. Ask for Sabine; she knows those peaks better than anyone.",
     "And take these. It is colder than it looks."
