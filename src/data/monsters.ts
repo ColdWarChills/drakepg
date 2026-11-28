@@ -480,7 +480,7 @@ export const MONSTERS: MonsterDef[] = [
     resists: { water: 75, energy: -50, earth: 25 },
     immune: ['stun'],
     // Boss test: preparation. Her Wallow out-heals a hero without Energy; bring it (a book or a weapon) and Defend the drag.
-    trait: 'Every 3rd: Drag Under (Defend!). Every 4th: heals 33%.',
+    trait: 'Every 3rd: Drag Under (Defend!). Every 4th: heals 35%.',
     attacks: [
       { name: 'Mire Slap', damageType: 'melee', power: 1, weight: 4 },
       { name: 'Bile Spit', damageType: 'magic', power: 0.9, weight: 2, applies: [{ status: 'weaken', turns: 2, chance: 0.6 }] },
@@ -492,7 +492,7 @@ export const MONSTERS: MonsterDef[] = [
         every: 3,
         windup: 'The Bogmother sinks into the mire, reaching for your legs... (Defend or heal!)',
       },
-      { name: 'Wallow', damageType: 'melee', power: 0, weight: 1, every: 4, heal: 0.33 },
+      { name: 'Wallow', damageType: 'melee', power: 0, weight: 1, every: 4, heal: 0.35 },
     ],
     heroic: {
       text: 'Leech Swarm every 4th move: a long Poison.',

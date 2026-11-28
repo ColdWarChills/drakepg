@@ -224,8 +224,8 @@ function weaponValue(b: Battle, range: [number, number], element: Element | unde
   return ((range[0] + range[1]) / 2) * mult;
 }
 
-/** Pick and perform one action. */
-function act(b: Battle): void {
+/** Pick and perform one action. `careful`: never heal into a shown wind-up that could kill (a crit included); Defend it. */
+function act(b: Battle, careful = false): void {
   const p = b.player;
   const skills = p.carriedSkills.filter((s) => b.canUseSkill(s.id));
   const heal = skills.find((s) => s.kind === 'heal');
@@ -235,7 +235,8 @@ function act(b: Battle): void {
 
   // The enemy's next move is shown: brace for a wound-up blow.
   if (b.charging) {
-    if (heal && hpPct < 0.6) return void b.useSkill(heal.id);
+    const lethal = careful && (b.intentDamage() ?? 0) * BALANCE.critMultiplier >= p.hp;
+    if (heal && hpPct < 0.6 && !lethal) return void b.useSkill(heal.id);
     return void b.defend();
   }
   if (hpPct < 0.35) {
@@ -306,7 +307,7 @@ function fight(row: Row, classId: ClassId, rng: Rng, random = false): Result {
     let turns = 0;
     while (!b.isOver && turns < 60) {
       if (random) actRandom(b, rng);
-      else act(b);
+      else act(b, row.careful);
       turns++;
     }
     if (b.state === 'victory') {
@@ -344,6 +345,8 @@ interface Row {
   tower?: number;
   /** Leave these elements' skills at home (the boss's counter): an unprepared hero. */
   strip?: Strip;
+  /** The bot never heals into a shown wind-up that could kill; it Defends instead (what a player reading the number does). */
+  careful?: boolean;
 }
 
 function table(title: string, all: Row[]): void {
@@ -515,21 +518,24 @@ table('Stormcoil (boss, changes Energy -> Water at half HP, 3 potions)', [
 
 /**
  * Farmed for the Fen bosses: the counter weapon and the Reedwatch body armor as drops at 50%, three of the four kit
- * pieces dropped at 50% too (the last is shop gear), and the books. The Stormcoil's adds the Energy weapon in the spare
- * slot for its Water form and carries the Energy family skill.
+ * pieces dropped at 50% too (the last is shop gear), and the books. The Stormcoil's holds the Water weapon with the
+ * Energy one in the spare slot for its Water form, and carries both family skills.
+ * The target tables use the `careful` bot (Defends a shown hit that could kill instead of healing into it).
  */
-const FARM_BOG: Loadout = { ...ENERGY2, label: 'farm2', quality: 50, rolledKit: 3 };
+// The Mage keeps a dropped Yew Staff: the one-handed Sparkglass Wand hits softer, and its Energy comes from the books.
+const FARM_BOG: Loadout = { ...ENERGY2, weapon: { ...ENERGY2.weapon, mage: 'yew_staff' }, label: 'farm2', quality: 50, rolledKit: 3 };
 /** Packed for both of the Stormcoil's forms: a Water and an Energy skill (the bot otherwise ranks for the first form only). */
-const TIDE_CARRY: Loadout['carry'] = { warrior: ['water_strike', 'energy_strike'], mage: ['tidal_wave', 'thunderstorm'], rogue: ['water_knives', 'energy_knives'] };
+const TIDE_CARRY: Loadout['carry'] = { warrior: ['water_strike', 'energy_strike'], mage: ['water_bolt', 'energy_bolt'], rogue: ['water_knives', 'energy_knives'] };
 const SHOP2_TIDE: Loadout = { ...SHOP2, label: 'shop2we', carry: TIDE_CARRY };
-const FARM_STORM: Loadout = { ...WATER2_SWAP, label: 'farm2we', quality: 50, rolledKit: 3, carry: TIDE_CARRY };
+// The Mage's spare is the Yew Staff (its Energy wand hits softer), for when the Water rod is resisted.
+const FARM_STORM: Loadout = { ...WATER2_SWAP, spare: { ...ENERGY2.weapon, mage: 'yew_staff' }, label: 'farm2we', quality: 50, rolledKit: 3, carry: TIDE_CARRY };
 /** Unprepared: everything a player could have, minus the counter element's skills (`+cls`: the class's own level skills kept). */
 const NO_ENERGY: Strip = { elements: ['energy'] };
 const NO_ENERGY_CLS: Strip = { elements: ['energy'], keepClass: true };
 const NO_TIDE: Strip = { elements: ['water', 'energy'] };
 const NO_TIDE_CLS: Strip = { elements: ['water', 'energy'], keepClass: true };
-const bogPrep = { monster: 'bogmother', potions: 3, potion: GREATER };
-const stormPrep = { monster: 'stormcoil', potions: 3, potion: GREATER };
+const bogPrep = { monster: 'bogmother', potions: 3, potion: GREATER, careful: true };
+const stormPrep = { monster: 'stormcoil', potions: 3, potion: GREATER, careful: true };
 table('Bogmother preparation targets (3 potions): no Energy <=25%, shop gear + Energy books 45-65%, farmed 80-90%, two levels up without Energy <50%', [
   { ...bogPrep, level: 8, gear: SHOP2, strip: NO_ENERGY },
   { ...bogPrep, level: 8, gear: SHOP2, strip: NO_ENERGY_CLS },
