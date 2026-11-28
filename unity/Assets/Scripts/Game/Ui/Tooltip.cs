@@ -54,13 +54,15 @@ namespace Drakepg
             if (!string.IsNullOrEmpty(text.body)) box.Add(Line(text.body, 16, Felt.Text));
             box.style.opacity = 0;
             root.Add(box);
-            // Placed once its height is known: under the anchor, or above it near the bottom edge.
+            // Placed once its height is known: under the anchor, or above it near the bottom edge. Placed again when a
+            // kept-clear thing moves or changes size while it is open (the "Next" tag coming back with the next move).
             var shown = box;
-            box.RegisterCallback<GeometryChangedEvent>(_ =>
+            void Place()
             {
                 if (shown != box || anchor.panel == null) return;
                 var r = root.WorldToLocal(anchor.worldBound);
                 var h = box.resolvedStyle.height;
+                if (float.IsNaN(h)) return;
                 var x = Mathf.Clamp(r.center.x - Width / 2, Margin, Design.Width - Width - Margin);
                 var y = r.yMax + Gap;
                 if (y + h > Design.Height - Margin) y = r.yMin - Gap - h;
@@ -68,8 +70,13 @@ namespace Drakepg
                 box.style.left = spot.x;
                 box.style.top = spot.y;
                 box.style.opacity = 1;
-            });
+            }
+            place = Place;
+            box.RegisterCallback<GeometryChangedEvent>(_ => Place());
         }
+
+        /// <summary>Places the open note again (null when none is open).</summary>
+        static Action place;
 
         /// <summary>Things a tooltip must not cover (the monster's "Next" tag); dropped once they leave the screen.</summary>
         static readonly System.Collections.Generic.List<VisualElement> keepClear = new System.Collections.Generic.List<VisualElement>();
@@ -77,7 +84,9 @@ namespace Drakepg
         /// <summary>Keep tooltips off `e` while it is shown (the battle's "Next" tag).</summary>
         public static void KeepClear(VisualElement e)
         {
-            if (!keepClear.Contains(e)) keepClear.Add(e);
+            if (keepClear.Contains(e)) return;
+            keepClear.Add(e);
+            e.RegisterCallback<GeometryChangedEvent>(_ => { if (box != null) place?.Invoke(); });
         }
 
         /// <summary>Room left around a kept-clear thing (the "Next" tag's paper point sticks out 13 px).</summary>
@@ -92,8 +101,10 @@ namespace Drakepg
             keepClear.RemoveAll(k => k.panel == null);
             var shown = new System.Collections.Generic.List<Rect>();
             foreach (var k in keepClear)
-                if (k.resolvedStyle.display != DisplayStyle.None && k.resolvedStyle.opacity > 0.01f && k.resolvedStyle.visibility == Visibility.Visible)
-                    shown.Add(root.WorldToLocal(k.worldBound));
+                // A tag faded out between turns still counts: it comes back where it is. Only a hidden one is skipped.
+                // Where it rests (its layout), not where a lift, slide or pop has it this frame.
+                if (k.resolvedStyle.display != DisplayStyle.None && k.resolvedStyle.visibility == Visibility.Visible && k.parent != null)
+                    shown.Add(root.WorldToLocal(k.parent.LocalToWorld(k.layout)));
             bool Clear(Rect b) => b.xMin >= Margin && b.xMax <= Design.Width - Margin && b.yMin >= Margin && b.yMax <= Design.Height - Margin &&
                                   shown.TrueForAll(k => !Grown(k).Overlaps(b));
             if (Clear(want)) return want.position;
@@ -132,6 +143,7 @@ namespace Drakepg
             box.RemoveFromHierarchy();
             box = null;
             owner = null;
+            place = null;
         }
     }
 }
