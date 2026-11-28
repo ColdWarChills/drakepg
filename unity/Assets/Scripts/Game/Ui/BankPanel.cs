@@ -32,7 +32,7 @@ namespace Drakepg
 
         public static UiModal Open(Player player, Action onChange)
         {
-            var modal = new UiModal(W, H, "Bank");
+            var modal = new UiModal(W, H, "Bank", () => { });
             var layer = new VisualElement { pickingMode = PickingMode.Ignore, name = "bank" };
             Ui.Place(layer, 0, 0);
             Ui.Size(layer, W, H);
