@@ -262,16 +262,17 @@ namespace Drakepg
                 row.style.flexDirection = FlexDirection.Row;
                 row.style.alignItems = Align.Center;
                 Ui.Place(row, cx, 280, 0.5f, 0.5f);
-                var weak = weapon.Weak.Select(e => ("el_" + e, L(e))).ToList();
-                if (weapon.WeakBlunt) weak.Add(("spot_blunt", "Blunt"));
-                if (weapon.WeakPoison) weak.Add(("spot_poison", "Poison"));
+                // Its weak spots, the hover as on the "Weak to" row (which this line stands in for).
+                var weak = weapon.Weak.Select(e => ("el_" + e, L(e), $"Takes {JsMath.Str(-ResistOf(data.Monster, e))}% more from {L(e)}.")).ToList();
+                if (weapon.WeakBlunt) weak.Add(("spot_blunt", "Blunt", $"Takes {JsMath.Str(data.Monster.WeakTo.Blunt.Value)}% more from Blunt skills."));
+                if (weapon.WeakPoison) weak.Add(("spot_poison", "Poison", $"Poison hurts it {JsMath.Str(data.Monster.WeakTo.Poison.Value)}% more."));
                 var does = weapon.Effect == "absorbed" ? "heal it" : weapon.Effect == "no effect" ? "do nothing to it" : "do less to it";
                 row.Add(Token("el_" + weapon.Element, $"{L(weapon.Element)} weapon", $"Your weapon's {L(weapon.Element)} hits {does}."));
                 row.Add(Word($"{L(weapon.Element)} weapon: {weapon.Effect}.", 21, Palette.TextBad, true, 2, weak.Count > 0 ? 14 : 0));
                 if (weak.Count > 0) row.Add(Word("Weak to", 21, Palette.Text, false, 0, 8));
                 for (int i = 0; i < weak.Count; i++)
                 {
-                    row.Add(Token(weak[i].Item1, $"Weak to {weak[i].Item2}", $"{weak[i].Item2} does more to it."));
+                    row.Add(Token(weak[i].Item1, $"Weak to {weak[i].Item2}", weak[i].Item3));
                     row.Add(Word(weak[i].Item2 + (i < weak.Count - 1 ? "," : ""), 21, Palette.Text, true, 2, 8));
                 }
                 Root.Add(row);
@@ -344,7 +345,8 @@ namespace Drakepg
                 }
                 Row("Resisted", parts);
             }
-            if (data.Monster != null)
+            // The weapon line above already names its weak spots.
+            if (data.Monster != null && WeaponHint() == null)
             {
                 var spots = WeakSpots(data.Monster);
                 Row("Weak to", spots.Count > 0 ? spots : new List<VisualElement> { Word("nothing", 20, Palette.TextDim, false) }, wrap: 410);
@@ -393,7 +395,8 @@ namespace Drakepg
         const float LineStep = 34;
 
         /// <summary>How much taller the loss card's sheet is for its extra lines (unspent stat points).</summary>
-        float DefeatGrow() => (RoomScreen.PointsHint(Session.Player) != null ? LineStep : 0) + (WeaponHint() != null ? LineStep : 0);
+        // (The weapon line takes the "Weak to" row's place, so it needs no more room.)
+        float DefeatGrow() => RoomScreen.PointsHint(Session.Player) != null ? LineStep : 0;
 
         /// <summary>The weapon in hand's element resisted (LossHints), or null.</summary>
         WeaponHint WeaponHint() => LossHints.Weapon(data.Monster, Session.Player?.WeaponElement, Db.Data.Elements);
