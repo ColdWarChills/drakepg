@@ -180,7 +180,7 @@ namespace Drakepg
             return row;
         }
 
-        /// <summary>Top-right of a card: a green disc with a drawn tick when beaten, an empty ring when not.</summary>
+        /// <summary>Top-right of a card: a green disc with a drawn tick when beaten; nothing when not.</summary>
         static void Mark(VisualElement card, float cx, float cy, bool done)
         {
             const float size = 28;
@@ -206,7 +206,7 @@ namespace Drakepg
                     p.Stroke();
                 };
             }
-            else Ui.Border(mark, 2.5f, PanelKit.WithAlpha(Palette.PanelBorder, 0.8f));
+            else return; // Not beaten: no mark (an empty ring would read as a checkbox).
             card.Add(mark);
         }
     }
