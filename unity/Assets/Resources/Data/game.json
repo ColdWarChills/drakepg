@@ -9097,7 +9097,6 @@
      "side": "left",
      "to": "fen_road",
      "label": "Mirewater Fen",
-     "requiresQuest": "rising_waters",
      "blocker": "barricade"
     },
     {
@@ -9110,7 +9109,6 @@
      "x": 1108,
      "to": "frostfang_pass",
      "label": "Frostfang Pass",
-     "requiresQuest": "cold_scale",
      "blocker": "snowdrift"
     },
     {
@@ -9746,8 +9744,7 @@
     {
      "side": "right",
      "to": "thornheart_hollow",
-     "label": "Thornheart Hollow",
-     "requiresQuest": "heart_of_thorns"
+     "label": "Thornheart Hollow"
     }
    ],
    "npcs": [],
@@ -10217,7 +10214,6 @@
      "side": "left",
      "to": "bog_hollow",
      "label": "Bog Hollow",
-     "requiresQuest": "mother_of_the_mire",
      "blocker": "reeds"
     }
    ],
@@ -10297,7 +10293,7 @@
      "side": "left",
      "to": "stormlit_flats",
      "label": "Stormlit Flats",
-     "requiresQuest": "eye_of_the_storm",
+     "guarded": true,
      "blocker": "reeds"
     }
    ],
@@ -10933,7 +10929,6 @@
      "side": "right",
      "to": "snowmaw_den",
      "label": "Snowmaw's Den",
-     "requiresQuest": "the_old_one",
      "blocker": "snowdrift"
     }
    ],
@@ -11012,7 +11007,7 @@
      "side": "right",
      "to": "whiteout_ledge",
      "label": "Whiteout Ledge",
-     "requiresQuest": "the_frozen_roost",
+     "guarded": true,
      "blocker": "snowdrift"
     }
    ],
@@ -11207,7 +11202,6 @@
    "id": "heart_of_thorns",
    "name": "Heart of Thorns",
    "giver": "elder_maren",
-   "requiresRank": "E",
    "objective": {
     "kind": "kill",
     "monsterId": "thornheart",
@@ -11275,8 +11269,6 @@
    "id": "mother_of_the_mire",
    "name": "Mother of the Mire",
    "giver": "captain_hale",
-   "requires": "rising_waters",
-   "requiresRank": "D",
    "objective": {
     "kind": "kill",
     "monsterId": "bogmother",
@@ -11311,7 +11303,6 @@
    "id": "eye_of_the_storm",
    "name": "Eye of the Storm",
    "giver": "captain_hale",
-   "requires": "mother_of_the_mire",
    "objective": {
     "kind": "kill",
     "monsterId": "stormcoil",
@@ -11378,8 +11369,6 @@
    "id": "the_old_one",
    "name": "The Old One in the Den",
    "giver": "ranger_sabine",
-   "requires": "cold_scale",
-   "requiresRank": "C",
    "objective": {
     "kind": "kill",
     "monsterId": "old_snowmaw",
@@ -11415,7 +11404,6 @@
    "id": "the_frozen_roost",
    "name": "The Frozen Roost",
    "giver": "ranger_sabine",
-   "requires": "the_old_one",
    "objective": {
     "kind": "kill",
     "monsterId": "frostbinder",
