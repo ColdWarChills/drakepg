@@ -279,6 +279,10 @@ namespace Drakepg
                     row.Add(Word(weak[i].Item2 + (i < weak.Count - 1 ? "," : ""), 21, Palette.Text, true, 2, 8));
                 }
                 Root.Add(row);
+                // It fades in first, then the rows under it, one after another.
+                row.style.opacity = 0;
+                Anim.Float(0, 1, 0.25f, a => row.style.opacity = a, Ease.Linear, 0.35f + shown * 0.15f);
+                shown++;
                 y += LineStep;
             }
             // `wrap`: parts carry their width (userData, a float) and go on more lines rather than past `wrap` px.
