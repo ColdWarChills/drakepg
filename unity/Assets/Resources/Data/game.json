@@ -1,5 +1,5 @@
 {
- "saveVersion": 20,
+ "saveVersion": 21,
  "balance": {
   "restoreAfterBattle": false,
   "innCost": 5,
@@ -154,6 +154,13 @@
     "boss": 0.2,
     "chest": 0.05
    }
+  },
+  "bank": {
+   "cols": 6,
+   "freeRows": 2,
+   "maxRows": 8,
+   "rowPrice": 100,
+   "rowGrowth": 2
   },
   "statPointsPerLevel": 3,
   "defendDamage": 0.4,
@@ -12592,6 +12599,22 @@
    ],
    "picture": {
     "art": "news_chests"
+   }
+  },
+  {
+   "id": "bank",
+   "name": "Bank",
+   "text": "Your own storage, opened from the Menu in any town. Keep gear and items you are not carrying, and buy more rows for gold.",
+   "short": "Store gear and items in any town.",
+   "unlockedByVisit": [
+    "brindlemoor",
+    "reedwatch",
+    "hearthold"
+   ],
+   "picture": {
+    "items": [
+     "iron_sword"
+    ]
    }
   },
   {
