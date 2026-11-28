@@ -129,6 +129,8 @@ namespace Drakepg
         BossActor boss;
         Hud hud;
         UiButton charBtn, invBtn;
+        VisualElement pointsTag;
+        Label pointsText;
         Anim.Handle charPulse;
         UiModal inventory, mapModal, spellbook;
         VisualElement labels, ui, tracker, prompt;
@@ -1207,6 +1209,22 @@ namespace Drakepg
             var right = Design.Width - 16;
             UiButton Btn(float y, string label, Action run) => new UiButton(ui, right - 70, y, label, run, 140, 48, 19);
             charBtn = Btn(40, "Character", OpenCharacter);
+            // Unspent stat points, in words: a paper tag left of the Character button (clear of its pulse), filled by RefreshQuests.
+            pointsTag = new VisualElement { name = "points tag" };
+            Ui.Place(pointsTag, right - 140 - 14, 40, 1, 0.5f);
+            pointsTag.style.paddingLeft = pointsTag.style.paddingRight = 12;
+            pointsTag.style.paddingTop = pointsTag.style.paddingBottom = 6;
+            Felt.CardBehind(pointsTag, 7);
+            pointsText = new Label { pickingMode = PickingMode.Ignore };
+            pointsText.style.fontSize = 17;
+            pointsText.style.color = Palette.TextGold;
+            pointsText.style.unityFontStyleAndWeight = FontStyle.Bold;
+            pointsText.style.marginLeft = pointsText.style.marginRight = pointsText.style.marginTop = pointsText.style.marginBottom = 0;
+            pointsText.style.paddingLeft = pointsText.style.paddingRight = pointsText.style.paddingTop = pointsText.style.paddingBottom = 0;
+            pointsTag.Add(pointsText);
+            pointsTag.RegisterCallback<ClickEvent>(_ => OpenCharacter());
+            pointsTag.style.display = DisplayStyle.None;
+            ui.Add(pointsTag);
             invBtn = Btn(98, "Inventory", ToggleInventory);
             Btn(156, "Map", ToggleMap);
             Btn(214, "Menu", OpenMenu);
@@ -2377,7 +2395,12 @@ namespace Drakepg
             }
 
             var points = P.Data.StatPoints;
-            charBtn.SetText(points > 0 ? $"Character ({points})" : "Character");
+            charBtn.SetText("Character");
+            if (pointsTag != null)
+            {
+                pointsText.text = PointsToSpend(points);
+                pointsTag.style.display = points > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            }
             var fresh = P.Data.Gear.Count(g => g.IsNew == true);
             invBtn.SetText(fresh > 0 ? $"Inventory ({fresh})" : "Inventory");
             charPulse?.Stop();
@@ -2386,6 +2409,16 @@ namespace Drakepg
         }
 
         static string GiverName(QuestDef quest) => Quests.GiverName(quest);
+
+        /// <summary>The room's tag by the Character button: "9 points to spend".</summary>
+        static string PointsToSpend(int points) => $"{points} point{(points == 1 ? "" : "s")} to spend";
+
+        /// <summary>The line on the boss's ask card and the loss card ("9 stat points to spend - open Character"), or null with none.</summary>
+        public static string PointsHint(Player player)
+        {
+            var points = player?.Data.StatPoints ?? 0;
+            return points > 0 ? $"{points} stat point{(points == 1 ? "" : "s")} to spend - open Character" : null;
+        }
 
         void LevelUpToasts(int levelsGained, IEnumerable<SkillDef> skills, float delay)
         {
@@ -2471,7 +2504,10 @@ namespace Drakepg
             var rematch = !Travel.IsGuard(room) && !Quests.NeedsKill(P, def.Id);
             var heroic = rematch && def.Heroic != null;
             var h = Db.B.Heroic;
-            var modal = new UiModal(760, heroic ? 360 : 300, rematch ? $"{def.Name} (rematch)" : def.Name);
+            // Unspent stat points get a line over the buttons (the card grows to hold it).
+            var hint = PointsHint(P);
+            var extra = hint != null ? 40 : 0;
+            var modal = new UiModal(760, (heroic ? 390 : 300) + extra, rematch ? $"{def.Name} (rematch)" : def.Name);
             var intro = room.Boss?.Intro ?? "It turns toward you.";
             var text = rematch
                 ? $"It is back. There is no running from this fight.\nRematch: {Math.Round(Db.B.BossRepeatRewards * 100)}% XP and gold, full loot{(Features.On(P, "sigils") ? " (Sigils drop more often from bosses)" : "")}." +
@@ -2480,8 +2516,9 @@ namespace Drakepg
                         $"\nHeroic pays full XP and gold, {h.LootRolls} gear rolls."
                       : "")
                 : $"{intro}\nThere is no running from this fight.";
-            Ui.Text(modal.Content, 380, heroic ? 130 : 110, text, rematch ? 18 : 22, ax: 0.5f, ay: 0.5f, wrap: 700, align: TextAnchor.MiddleCenter);
-            var y = heroic ? 290 : 230;
+            Ui.Text(modal.Content, 380, heroic ? 140 : 110, text, rematch ? 18 : 22, ax: 0.5f, ay: 0.5f, wrap: 700, align: TextAnchor.MiddleCenter);
+            var y = (heroic ? 320 : 230) + extra;
+            if (hint != null) Ui.Text(modal.Content, 380, y - 70, hint, 20, Palette.TextGold, true, 0.5f, 0.5f);
             if (heroic)
             {
                 new UiButton(modal.Content, 150, y, "Fight", () => { modal.Close(); StartBossBattle(); }, 200);

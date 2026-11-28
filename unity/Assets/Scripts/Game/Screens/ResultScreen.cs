@@ -48,9 +48,11 @@ namespace Drakepg
             // sits on top.
             var go = new GameObject("panel");
             go.transform.SetParent(World, false);
-            go.transform.position = Design.World(cx, Design.Height / 2, 4);
+            // A loss with extra lines (DefeatGrow) grows the sheet downward; the title stays put.
+            var grow = !won && data.Tower == null ? DefeatGrow() : 0;
+            go.transform.position = Design.World(cx, Design.Height / 2 + grow / 2, 4);
             var panel = go.AddComponent<SpriteRenderer>();
-            panel.sprite = Felt.PatchSprite(first != null ? 860 : 720, first != null ? 600 : 520, 77, Felt.Patch.Menu());
+            panel.sprite = Felt.PatchSprite(first != null ? 860 : 720, (first != null ? 600 : 520) + grow, 77, Felt.Patch.Menu());
             panel.sortingOrder = -30000;
             panel.color = new Color(1, 1, 1, 0);
             Anim.Float(0, 1, 0.3f, t =>
@@ -329,11 +331,20 @@ namespace Drakepg
                 var max = grit >= Db.B.Grit.Max ? " (max)" : "";
                 Row("Grit", new List<VisualElement> { Word($"+{Math.Round(grit * 100)}% damage against it next time{max}", 20, Palette.TextGood, false) });
             }
+            // Unspent stat points: one line, over where you go.
+            if (RoomScreen.PointsHint(Session.Player) is string hint)
+            {
+                var pointsY = Mathf.Max(486, y + 4);
+                var line = Ui.Text(Root, cx, pointsY, hint, 20, Palette.TextGold, true, 0.5f, 0.5f);
+                line.style.opacity = 0;
+                Anim.Float(0, 1, 0.25f, a => line.style.opacity = a, Ease.Linear, 0.35f + shown * 0.15f);
+                y = pointsY + LineStep - 4;
+            }
             var town = Db.Room(data.Wake.RoomId).Name;
             var wake = ToRoom(RoomArrival.Spawn(data.Wake.RoomId, (float)data.Wake.X, (float)data.Wake.Y));
             var lineY = Mathf.Max(486, y + 4);
             // A tall card (a wrapped weak row): the buttons step down rather than crowd the line.
-            var buttonY = Mathf.Max(Mathf.Min(570, lineY + 56), lineY + 46);
+            var buttonY = Mathf.Max(Mathf.Min(570 + DefeatGrow(), lineY + 56), lineY + 46);
             if (data.Door == null)
             {
                 Ui.Text(Root, cx, lineY, $"You wake up in {town}, fully rested.", 21, Palette.TextDim, false, 0.5f, 0.5f);
@@ -354,6 +365,12 @@ namespace Drakepg
             }
             keysFrom = Time.time + 0.7f;
         }
+
+        /// <summary>The height of one extra line on the loss card.</summary>
+        const float LineStep = 34;
+
+        /// <summary>How much taller the loss card's sheet is for its extra lines (unspent stat points).</summary>
+        float DefeatGrow() => RoomScreen.PointsHint(Session.Player) != null ? LineStep : 0;
 
         static Label Word(string text, float size, Color color, bool bold, float marginLeft = 0, float marginRight = 0)
         {
