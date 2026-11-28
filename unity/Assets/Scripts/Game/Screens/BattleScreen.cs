@@ -572,7 +572,15 @@ namespace Drakepg
         {
             public string Icon, Title, Note;
             public Color Ring;
+            /// <summary>A word in place of the icon (the favoured gear slot: there are no slot icons).</summary>
+            public string Word;
         }
+
+        static readonly Dictionary<string, string> FavourWords = new Dictionary<string, string>
+        {
+            ["weapon"] = "Weapon", ["helm"] = "Helm", ["body"] = "Body", ["gloves"] = "Gloves", ["legs"] = "Legs", ["boots"] = "Boots",
+            ["necklace"] = "Necklace", ["ring"] = "Ring",
+        };
 
         /// <summary>The rules this monster plays by, one badge each: Elite affix, tower twists (a Shell is its own line), its signature move, its Heroic move, its loot.</summary>
         List<BadgeInfo> Badges(EliteAffixDef affix, string heroic)
@@ -591,6 +599,12 @@ namespace Drakepg
             if (heroic != "") list.Add(new BadgeInfo { Icon = "star", Title = "Heroic", Note = m.Heroic.Text, Ring = Felt.Gold });
             if (m.Lucky && m.Loot != null) list.Add(new BadgeInfo { Icon = "bag", Title = "Lucky loot", Note = LuckyNote(), Ring = Felt.Readable(Design.Css("#ff9550")) });
             else if (m.Loot != null) list.Add(new BadgeInfo { Icon = "bag", Title = "Loot", Note = LootNote(m.Loot), Ring = Felt.TextDim });
+            // Shown exactly where the rule applies: ordinary and Elite kills (not bosses, mimics, the Impling or Spire floors).
+            if (m.Favours != null && m.Loot != null && m.Tower == null && !m.Boss && !m.ChestLoot && !m.Lucky)
+            {
+                var word = FavourWords.TryGetValue(m.Favours, out var w) ? w : m.Favours;
+                list.Add(new BadgeInfo { Word = word, Title = "Favoured drop", Note = $"Drops {word.ToLowerInvariant()} gear more often", Ring = Felt.TextDim });
+            }
             return list;
         }
 
@@ -604,18 +618,34 @@ namespace Drakepg
             foreach (var info in badges)
             {
                 var b = new VisualElement { pickingMode = PickingMode.Position };
-                b.style.width = 34;
+                if (info.Word == null) b.style.width = 34;
                 b.style.height = 28;
                 b.style.marginRight = 7;
                 b.style.backgroundColor = Design.Hex(0xebdcbd);
                 Ui.Round(b, 7);
                 Ui.Border(b, 1.5f, PanelKit.WithAlpha(info.Ring, 0.8f));
                 b.AddToClassList(FeltPass.Keep);
-                var ic = Felt.Icon(null, 0, 0, 22, info.Icon);
-                ic.style.position = Position.Relative;
-                ic.style.marginLeft = 4.5f;
-                ic.style.marginTop = 1.5f;
-                b.Add(ic);
+                if (info.Word != null)
+                {
+                    var word = new Label(info.Word) { pickingMode = PickingMode.Ignore };
+                    word.style.fontSize = 15;
+                    word.style.color = Felt.Text;
+                    word.style.unityTextAlign = TextAnchor.MiddleCenter;
+                    word.style.height = 25;
+                    word.style.marginLeft = word.style.marginRight = word.style.marginTop = word.style.marginBottom = 0;
+                    word.style.paddingLeft = word.style.paddingRight = 8;
+                    word.style.paddingTop = word.style.paddingBottom = 0;
+                    Fonts.Bold(word);
+                    b.Add(word);
+                }
+                else
+                {
+                    var ic = Felt.Icon(null, 0, 0, 22, info.Icon);
+                    ic.style.position = Position.Relative;
+                    ic.style.marginLeft = 4.5f;
+                    ic.style.marginTop = 1.5f;
+                    b.Add(ic);
+                }
                 Tooltip.Attach(b, info.Title, info.Note);
                 row.Add(b);
             }
