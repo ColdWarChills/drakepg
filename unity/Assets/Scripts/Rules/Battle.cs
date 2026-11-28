@@ -797,7 +797,9 @@ namespace Drakepg.Rules
             if (m.Tower != null) return new Rewards { Xp = 0, Gold = 0 };
             var source = m.Boss ? "boss" : m.Elite != null ? "elite" : m.ChestLoot ? "chest" : "mob";
             var materials = Features.On(Player, "materials");
-            var extras = Features.On(Player, "sigils");
+            // Sigils only up to the rarest tier open yet; none before they unlock.
+            var cap = Features.SigilCap(Player);
+            var extras = cap != null;
             var xp = JsMath.Round(m.Xp * RewardScale * Cheats.Rates);
             double Gold() => JsMath.Round(rng.RandInt((int)m.Gold[0], (int)m.Gold[1]) * RewardScale * Cheats.Rates);
             if (m.Lucky)
@@ -805,7 +807,7 @@ namespace Drakepg.Rules
                 // `{ xp, gold: gold(), items: ... }`: the gold roll comes before the Sigil roll.
                 var luckyGold = Gold();
                 var luckyItems = new List<ItemGrant>();
-                if (m.Loot != null && rng.Chance(Cheats.Boosted(B.Lucky.SigilChance))) luckyItems.Add(Lucky.LuckySigil(m.Loot, rng));
+                if (m.Loot != null && rng.Chance(Cheats.Boosted(B.Lucky.SigilChance))) luckyItems.Add(Lucky.LuckySigil(m.Loot, rng, cap ?? "dawn"));
                 return new Rewards { Xp = xp, Gold = luckyGold, Items = luckyItems };
             }
             // Like the TS filter chain: every drop's chance is rolled first, then the items are granted.
@@ -813,13 +815,13 @@ namespace Drakepg.Rules
             var dropped = allowed.Where(d => rng.Chance(Cheats.Boosted(d.Chance))).ToList();
             var items = new List<ItemGrant>();
             foreach (var d in dropped)
-                for (int i = 0; i < (d.Qty ?? 1); i++) items.Add(Items.GrantFor(d.ItemId, rng, source, extras));
+                for (int i = 0; i < (d.Qty ?? 1); i++) items.Add(Items.GrantFor(d.ItemId, rng, source, extras, cap));
             if (ZoneId != null) items.AddRange(Guild.HuntDrops(Player, ZoneId, rng));
             for (int i = 0; m.Loot != null && i < (m.IsHeroic ? B.Heroic.LootRolls : 1); i++)
             {
                 var pity = Player.Data.LootPity;
                 // A favoured slot only steers ordinary and Elite kills (not bosses, mimics or the Spire).
-                var gear = Loot.RollLoot(m.Loot, source, rng, pity.TryGetValue(m.Loot, out var pm) ? pm : 0, extras, source == "mob" || source == "elite" ? m.Favours : null);
+                var gear = Loot.RollLoot(m.Loot, source, rng, pity.TryGetValue(m.Loot, out var pm) ? pm : 0, extras, source == "mob" || source == "elite" ? m.Favours : null, cap);
                 if (gear?.Tier == "rare") pity.Remove(m.Loot);
                 else pity[m.Loot] = (pity.TryGetValue(m.Loot, out var pv) ? pv : 0) + 1;
                 if (gear != null) items.Add(gear.Grant);
@@ -827,7 +829,7 @@ namespace Drakepg.Rules
                 if (set != null && (source == "elite" || source == "boss") && rng.Chance(Cheats.Boosted(B.SetDrop[source])))
                 {
                     var pieces = Db.Set(set).Pieces;
-                    items.Add(Items.GrantFor(pieces[rng.RandInt(0, pieces.Count - 1)], rng, source, extras));
+                    items.Add(Items.GrantFor(pieces[rng.RandInt(0, pieces.Count - 1)], rng, source, extras, cap));
                 }
             }
             // Skill books: Elites may drop their area's element books; the first Heroic win teaches a class skill.

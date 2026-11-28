@@ -56,6 +56,51 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void LastTwoBossesEachOpenASigilTier()
+        {
+            var player = Player.CreateNew("Hero", "warrior");
+            var steps = Hub.Steps(player);
+            CollectionAssert.AreEqual(new[] { "sigils_dusk" }, steps.First(s => s.Boss?.QuestId == "the_old_one").Features.Select(f => f.Def.Id).ToArray());
+            CollectionAssert.AreEqual(new[] { "sigils_eclipse" }, steps.First(s => s.Boss?.QuestId == "the_frozen_roost").Features.Select(f => f.Def.Id).ToArray());
+            Assert.IsNull(Features.SigilCap(player), "no Sigils before Stormcoil");
+            foreach (var (quest, cap) in new[] { ("eye_of_the_storm", "dawn"), ("the_old_one", "dusk"), ("the_frozen_roost", "eclipse") })
+            {
+                player.Data.Quests[quest] = new QuestState { Status = "done", Count = 0 };
+                Assert.AreEqual(cap, Features.SigilCap(player), quest);
+            }
+        }
+
+        [Test]
+        public void SigilCapLowersTheTierAndKeepsTheCount()
+        {
+            foreach (var source in new[] { "mob", "elite", "boss", "chest" })
+            {
+                var plain = new Mulberry32(77);
+                var dawn = new Mulberry32(77);
+                var dusk = new Mulberry32(77);
+                int any = 0, dawnAny = 0, duskAny = 0;
+                for (int i = 0; i < 10000; i++)
+                {
+                    var a = Items.RollSigil(plain, source);
+                    var b = Items.RollSigil(dawn, source, "dawn");
+                    var c = Items.RollSigil(dusk, source, "dusk");
+                    if (a != null) any++;
+                    if (b != null) dawnAny++;
+                    if (c != null) duskAny++;
+                    Assert.IsTrue(b == null || b == "dawn", source + ": capped at Dawn");
+                    Assert.IsTrue(c == null || c == "dawn" || c == "dusk", source + ": capped at Dusk");
+                    Assert.AreEqual(a == "eclipse" ? "dusk" : a, c, source + ": only Eclipse falls");
+                }
+                Assert.Greater(any, 0, source);
+                Assert.AreEqual(any, dawnAny, source + ": no Sigil lost");
+                Assert.AreEqual(any, duskAny, source + ": no Sigil lost");
+                var e1 = new Mulberry32(5);
+                var e2 = new Mulberry32(5);
+                for (int i = 0; i < 2000; i++) Assert.AreEqual(Items.RollSigil(e1, source), Items.RollSigil(e2, source, "eclipse"), source + ": the Eclipse cap is today's roll");
+            }
+        }
+
+        [Test]
         public void ThornheartBeatenOpensSpareWeaponAndSpire()
         {
             var player = Player.CreateNew("Hero", "warrior");

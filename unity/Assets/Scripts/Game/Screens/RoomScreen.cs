@@ -695,7 +695,7 @@ namespace Drakepg
                 SpringMimic(c);
                 return;
             }
-            var rewards = Monsters.RollChestLoot(Db.Zone(room.ZoneId), Rng, Features.On(P, "sigils"), Features.On(P, "materials"));
+            var rewards = Monsters.RollChestLoot(Db.Zone(room.ZoneId), Rng, Features.SigilCap(P) != null, Features.On(P, "materials"), Features.SigilCap(P) ?? "eclipse");
             var book = c.Data.Book != null ? Books.ChestBook(P, room) : null;
             if (book != null) rewards.Items.Add(new ItemGrant { ItemId = book });
             var (_, lost) = P.GrantRewards(rewards, book != null);

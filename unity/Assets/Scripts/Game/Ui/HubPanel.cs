@@ -44,7 +44,7 @@ namespace Drakepg
                 "coach" => "boot",
                 "bank" => "bag",
                 "mimics" => "claw",
-                "sigils" => "spark",
+                "sigils" or "sigils_dusk" or "sigils_eclipse" => "spark",
                 _ => "star",
             };
             return Felt.HasIcon(name) ? name : "star";

@@ -171,7 +171,7 @@ namespace Drakepg.Rules
             return rng.Chance(B.Chest.MimicChance);
         }
 
-        public static Rewards RollChestLoot(ZoneDef zone, IRng rng, bool extras = true, bool withMaterials = true)
+        public static Rewards RollChestLoot(ZoneDef zone, IRng rng, bool extras = true, bool withMaterials = true, string cap = "eclipse")
         {
             var level = ZoneLevel(zone);
             var items = new List<ItemGrant>();
@@ -185,7 +185,7 @@ namespace Drakepg.Rules
             }
             if (potions.Count > 0 && rng.Chance(Cheats.Boosted(0.35))) items.Add(new ItemGrant { ItemId = potions[rng.RandInt(0, potions.Count - 1)].ItemId });
             var table = ZoneLootTable(zone);
-            var gear = table != null ? Loot.RollLoot(table, "chest", rng, 0, extras) : null;
+            var gear = table != null ? Loot.RollLoot(table, "chest", rng, 0, extras, null, cap) : null;
             if (gear != null) items.Add(gear.Grant);
             return new Rewards { Xp = 0, Gold = rng.RandInt(8, 14) * level * Cheats.Rates, Items = items };
         }
@@ -216,7 +216,7 @@ namespace Drakepg.Rules
     public static class Lucky
     {
         /// <summary>The Impling's jackpot: a piece of the area's gear as a Sigil with its mods.</summary>
-        public static ItemGrant LuckySigil(string tableId, IRng rng)
+        public static ItemGrant LuckySigil(string tableId, IRng rng, string cap = "eclipse")
         {
             var table = Db.LootTable(tableId);
             var itemId = Loot.RollLoot(tableId, "elite", rng, 0, false)?.Grant.ItemId;
@@ -226,7 +226,7 @@ namespace Drakepg.Rules
                 foreach (var t in new[] { "common", "uncommon", "rare" }) if (table.Tiers.TryGetValue(t, out var l)) all.AddRange(l);
                 itemId = rng.WeightedPick(all, e => e.Weight ?? 1).ItemId;
             }
-            var tier = rng.WeightedPick(Items.SigilTiers, t => Db.B.Lucky.SigilTiers[t]);
+            var tier = Items.CapSigil(rng.WeightedPick(Items.SigilTiers, t => Db.B.Lucky.SigilTiers[t]), cap);
             var def = Db.Item(itemId);
             var grant = new ItemGrant { ItemId = itemId, Rolls = Items.RollGear(def, rng, null, tier), Sigil = tier };
             var mods = Items.ModSlots(def, tier);

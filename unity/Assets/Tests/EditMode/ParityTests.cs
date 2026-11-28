@@ -30,7 +30,7 @@ namespace Drakepg.Tests
         {
             var p = Player.CreateNew("Golden", cls);
             if (chapter > 1) DevTools.ApplyChapterStart(p, Db.Data.ChapterStarts.First(s => s.Chapter == chapter));
-            foreach (var f in new[] { "materials", "sigils", "elites", "chests" })
+            foreach (var f in new[] { "materials", "sigils", "sigils_dusk", "sigils_eclipse", "elites", "chests" })
             {
                 var def = Db.Feature(f);
                 var unlock = def.UnlockedBy;

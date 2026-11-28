@@ -168,11 +168,12 @@ namespace Drakepg.Rules
         }
 
         /// <summary>Gear gets rolled (maybe a Sigil and mods), consumables don't.</summary>
-        public static ItemGrant GrantFor(string itemId, IRng rng, string source = "quest", bool extras = true)
+        /// <summary>`cap`: the rarest Sigil tier open yet (`Features.SigilCap`); a rarer roll falls to it.</summary>
+        public static ItemGrant GrantFor(string itemId, IRng rng, string source = "quest", bool extras = true, string cap = "eclipse")
         {
             var def = Db.Item(itemId);
             if (!def.IsGear) return new ItemGrant { ItemId = itemId };
-            var sigil = source == "quest" || !extras ? null : RollSigil(rng, source);
+            var sigil = source == "quest" || !extras ? null : RollSigil(rng, source, cap);
             var grant = new ItemGrant { ItemId = itemId, Rolls = RollGear(def, rng, null, sigil) };
             if (sigil == null) return grant;
             grant.Sigil = sigil;
@@ -181,8 +182,12 @@ namespace Drakepg.Rules
             return grant;
         }
 
-        /// <summary>Rarest tier checked first, so each chance is its own.</summary>
-        public static string RollSigil(IRng rng, string source)
+        /// <summary>A tier above `cap` falls to `cap`, so a drop keeps its Sigil, only a lower one.</summary>
+        public static string CapSigil(string tier, string cap) =>
+            Array.IndexOf(SigilTiers, tier) > Array.IndexOf(SigilTiers, cap) ? cap : tier;
+
+        /// <summary>Rarest tier checked first, so each chance is its own. `cap`: the rarest tier open yet.</summary>
+        public static string RollSigil(IRng rng, string source, string cap = "eclipse")
         {
             var table = B.SigilChance[source];
             var r = rng.Next();
@@ -190,7 +195,7 @@ namespace Drakepg.Rules
             for (int i = SigilTiers.Length - 1; i >= 0; i--)
             {
                 edge += Cheats.Boosted(table[SigilTiers[i]]);
-                if (r < edge) return SigilTiers[i];
+                if (r < edge) return CapSigil(SigilTiers[i], cap);
             }
             return null;
         }

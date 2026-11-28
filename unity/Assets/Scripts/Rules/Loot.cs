@@ -53,7 +53,7 @@ namespace Drakepg.Rules
         /// One kill's gear. `favours` (ordinary and Elite kills only): after the tier cascade, ONE chance call only if
         /// that tier holds a piece of that kind; on a hit the weighted pick is among those pieces. Same calls as Loot.ts.
         /// </summary>
-        public static Drop RollLoot(string tableId, string source, IRng rng, double misses = 0, bool extras = true, string favours = null)
+        public static Drop RollLoot(string tableId, string source, IRng rng, double misses = 0, bool extras = true, string favours = null, string cap = "eclipse")
         {
             var tier = RollLootTier(tableId, source, rng, misses);
             if (tier == null) return null;
@@ -64,7 +64,7 @@ namespace Drakepg.Rules
                 if (favoured.Count > 0 && rng.Chance(Db.B.Loot.Favour)) pool = favoured;
             }
             var entry = rng.WeightedPick(pool, e => e.Weight ?? 1);
-            return new Drop { Tier = tier, Grant = Items.GrantFor(entry.ItemId, rng, source, extras) };
+            return new Drop { Tier = tier, Grant = Items.GrantFor(entry.ItemId, rng, source, extras, cap) };
         }
 
         /// <summary>Exact chance per kill of each tier (and "none").</summary>
@@ -170,6 +170,10 @@ namespace Drakepg.Rules
             if (f.UnlockedBy != null && Quests.Beaten(player, f.UnlockedBy)) return true;
             return f.UnlockedByVisit != null && f.UnlockedByVisit.Any(room => player.Data.Visited.Contains(room));
         }
+
+        /// <summary>The rarest Sigil tier that can drop yet (Stormcoil opens Dawn, Old Snowmaw Dusk, the Frostbinder Eclipse); null before.</summary>
+        public static string SigilCap(Player player) =>
+            On(player, "sigils_eclipse") ? "eclipse" : On(player, "sigils_dusk") ? "dusk" : On(player, "sigils") ? "dawn" : null;
 
         public class News
         {
