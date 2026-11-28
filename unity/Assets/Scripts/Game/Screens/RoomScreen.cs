@@ -389,26 +389,41 @@ namespace Drakepg
         /// <summary>A freshly spawned roaming monster (maybe an Elite, at most `BALANCE.elite.maxPerRoom` per room).</summary>
         RoamingMonster NewRoamer(List<RoamingMonster> taken, Chest chestData, float? minFromPlayer = null)
         {
-            var zone = Db.Zone(room.ZoneId);
             // Which monster first, then a spot that fits it (figure and name clear of the room, the chest and the others).
-            RoamingMonster Placed(RoamingMonster r)
-            {
-                var p = SpotFor(r, taken, chestData, minFromPlayer);
-                r.X = p.x;
-                r.Y = p.y;
-                return r;
-            }
+            var r = RollRoamer(taken);
+            var p = SpotFor(r, taken, chestData, minFromPlayer);
+            r.X = p.x;
+            r.Y = p.y;
+            return r;
+        }
+
+        /// <summary>Which monster comes (not placed yet).</summary>
+        RoamingMonster RollRoamer(List<RoamingMonster> taken)
+        {
+            var zone = Db.Zone(room.ZoneId);
             // Monsters are visible, so tougher ones can appear; their level label warns you.
             // Now and then a Lucky Impling instead (at most one per room).
             if (!taken.Any(m => Monsters.IsLucky(m.MonsterId)) && Monsters.RollLucky(Rng))
-                return Placed(new RoamingMonster { Uid = nextUid++, MonsterId = Monsters.LuckyId });
+                return new RoamingMonster { Uid = nextUid++, MonsterId = Monsters.LuckyId };
             var monsterId = Rng.WeightedPick(zone.Encounters, e => e.Weight).MonsterId;
             var elites = taken.Count(m => m.Elite != null);
             var elitesOn = (Features.On(P, "elites") && Monsters.EliteAllowed(Db.Monster(monsterId), P.Level)) || Cheats.Elites;
             var elite = elitesOn && (elites < Db.B.Elite.MaxPerRoom || Cheats.Elites)
                 ? Monsters.RollElite(Rng, Quests.WantsElite(P) || Guild.HuntWantsElite(P))
                 : null;
-            return Placed(new RoamingMonster { Uid = nextUid++, MonsterId = monsterId, Elite = elite });
+            return new RoamingMonster { Uid = nextUid++, MonsterId = monsterId, Elite = elite };
+        }
+
+        /// <summary>
+        /// A spot where `r` may fade in while you are in the room: clear of everything and outside the range monsters
+        /// notice you from. Null when there is none right now (it waits and tries again).
+        /// </summary>
+        Vector2? SpotWhileHere(RoamingMonster r, List<RoamingMonster> roaming, Chest c)
+        {
+            var aggro = (float)Db.B.MonsterAggroRange;
+            var p = SpotFor(r, roaming, c, aggro);
+            var far = Math.Abs(p.x - player.X) >= aggro;
+            return far && ClearAt(r, p.x, p.y, roaming, c) >= ClearGap ? p : (Vector2?)null;
         }
 
         /// <summary>Run the room's refill clock (RoomRefill) up to `now`: add the monsters that came back (clear of `chestData`). Returns how many.</summary>
@@ -419,17 +434,35 @@ namespace Drakepg
             return add;
         }
 
-        /// <summary>While you are in the room: a monster due on its clock fades in somewhere away from you (it waits out open menus, like the others).</summary>
+        /// <summary>The monster due back while you are here, rolled once and held until it has a spot.</summary>
+        RoamingMonster comingBack;
+        float comingBackTry;
+
+        /// <summary>
+        /// While you are in the room: a monster due on its clock fades in somewhere clear and outside the range it would
+        /// notice you from (it waits out open menus, like the others). No such spot right now: it waits, a few tries a second.
+        /// </summary>
         void RefillWhileHere()
         {
             if ((room.MonsterCount ?? 0) <= 0) return;
             var now = Time.realtimeSinceStartupAsDouble;
-            if (!(refillAt is double due) || due > now) return;
+            if (!(refillAt is double due) || due > now || Now < comingBackTry) return;
+            comingBackTry = Now + 0.25f;
             var roaming = Roamers();
-            var have = roaming.Count;
-            // No arrival push follows (it fades in calm): clear of everything first, then away from you.
-            Refill(roaming, now, chest?.Data, 0);
-            for (int i = have; i < roaming.Count; i++) AddMob(roaming[i], true);
+            if (roaming.Count >= room.MonsterCount)
+            {
+                RoomRefill.Step(ref refillAt, now, roaming.Count, room.MonsterCount ?? 0, Db.B.RespawnSeconds);
+                return;
+            }
+            comingBack ??= RollRoamer(roaming);
+            var spot = SpotWhileHere(comingBack, roaming, chest?.Data);
+            if (!spot.HasValue) return;
+            // One comes back per due time on the room's clock; any others due are placed on the next tries.
+            RoomRefill.Step(ref refillAt, due, roaming.Count, room.MonsterCount ?? 0, Db.B.RespawnSeconds);
+            comingBack.X = spot.Value.x;
+            comingBack.Y = spot.Value.y;
+            AddMob(comingBack, true);
+            comingBack = null;
         }
 
         /// <summary>Maybe a treasure chest, placed away from the monsters. A side room's own chest is always there on its first fill.</summary>
