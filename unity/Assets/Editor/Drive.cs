@@ -485,8 +485,8 @@ namespace Drakepg.EditorTools
 
         /// <summary>
         /// Battle: play it out as a player would, through the menu buttons: finish the monster when one hit surely does,
-        /// against a wind-up or a shown hit that would kill heal or drink if that outlasts it, else Defend if the guarded
-        /// hit leaves him standing; heal or drink under 35%; the best damage skill, else Attack.
+        /// Defend a wind-up the guard survives; against a shown hit that would kill heal or drink if that outlasts it,
+        /// else Defend if the guarded hit leaves him standing; heal or drink under 35%; the best damage skill, else Attack.
         /// Each turn is logged to `log`; a stall (no turn for 20 s) takes a picture and stops.
         /// </summary>
         public static void PlayBattle(string log) => GameRoot.I.StartCoroutine(PlayBattleLoop(log));
@@ -606,6 +606,8 @@ namespace Drakepg.EditorTools
             if (b.Charging != null || (shown.HasValue && shown.Value >= p.Hp))
             {
                 var hit = shown ?? 0;
+                // A wind-up is what Defend is for: brace when the guarded hit leaves him standing.
+                if (b.Charging != null && hit * Db.B.DefendDamage < p.Hp) return "Defend";
                 if (heal != null && p.Hp + System.Math.Round(p.MaxHp * heal.Power + p.Stats.Int) > hit && (b.Charging == null || hpPct < 0.6)) return "Skills>" + heal.Name;
                 var pot = BestPotion();
                 if (pot != null && shown.HasValue && System.Math.Min(p.MaxHp, p.Hp + pot.Restore.Hp.Value) > hit) return "Items>" + pot.Name;
