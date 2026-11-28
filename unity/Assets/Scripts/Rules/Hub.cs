@@ -37,6 +37,8 @@ namespace Drakepg.Rules
         public bool Open;
         /// <summary>What opens it, when it is locked.</summary>
         public string Lock;
+        /// <summary>Where the hero stands with it, in its own panel's words ("Rank F", "Best floor: 12 / 30"), or null.</summary>
+        public string Mark;
     }
 
     /// <summary>
@@ -120,9 +122,27 @@ namespace Drakepg.Rules
                     s.Open = Features.On(player, gate.Id);
                     if (!s.Open) s.Lock = LockLine(gate);
                 }
+                if (s.Open) s.Mark = kind == "guild" ? RankMark(player) : kind == "tower" ? SpireMark(player) : null;
                 list.Add(s);
             }
             return list;
+        }
+
+        /// <summary>The hero's Guild rank as the Guild board writes it: "Rank F".</summary>
+        public static string RankMark(Player player) => $"Rank {Guild.RankId(player.Data.Guild.Rank)}";
+
+        /// <summary>The hero's best Spire floor as the Spire's panel writes it ("Best floor: 12 / 30"); null while he has not climbed.</summary>
+        public static string SpireMark(Player player)
+        {
+            var best = player.Data.Tower?.Best ?? 0;
+            return best > 0 ? $"Best floor: {best} / {Tower.LastFloor}" : null;
+        }
+
+        /// <summary>The next skill this class learns by level ("Lv 6: Sunder"); null when no level skill is left.</summary>
+        public static string NextSkill(Player player)
+        {
+            var next = player.ClassDef.Skills.Where(s => s.Level > player.Level).OrderBy(s => s.Level).FirstOrDefault();
+            return next == null ? null : $"Lv {next.Level}: {Db.Skill(next.SkillId).Name}";
         }
 
         /// <summary>This service's person standing in this room, if any (the first, when a room has two).</summary>

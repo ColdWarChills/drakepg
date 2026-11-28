@@ -70,6 +70,40 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void MarksReadTheSave()
+        {
+            // A fresh hero: the rank a new hero has, no Spire mark, the first level skill still to come.
+            var player = Player.CreateNew("Hero", "warrior");
+            var services = Hub.Services(player);
+            Assert.AreEqual("Rank F", services.First(s => s.Kind == "guild").Mark, "the rank as the Guild board writes it");
+            Assert.IsNull(services.First(s => s.Kind == "tower").Mark, "the Spire is shut: no mark");
+            Assert.IsNull(services.First(s => s.Kind == "shop").Mark);
+            Assert.IsNull(services.First(s => s.Kind == "coach").Mark);
+            var first = player.ClassDef.Skills.Where(s => s.Level > 1).OrderBy(s => s.Level).First();
+            Assert.AreEqual($"Lv {first.Level}: {Db.Skill(first.SkillId).Name}", Hub.NextSkill(player));
+            Assert.AreEqual("Lv 2: Second Wind", Hub.NextSkill(player));
+            Assert.IsFalse(player.KnowsSkill(first.SkillId), "the next skill is one he does not know yet");
+
+            // The Spire open but not climbed: still nothing; climbed: his best floor as the Spire's panel writes it.
+            Quests.RecordKill(player, Db.Monster("thornheart"));
+            Assert.IsNull(Hub.Services(player).First(s => s.Kind == "tower").Mark, "open, not climbed");
+            player.Data.Tower.Best = 12;
+            Assert.AreEqual($"Best floor: 12 / {Tower.LastFloor}", Hub.Services(player).First(s => s.Kind == "tower").Mark);
+            player.Data.Guild.Rank = 2;
+            Assert.AreEqual($"Rank {Guild.RankId(2)}", Hub.Services(player).First(s => s.Kind == "guild").Mark);
+            Assert.AreNotEqual("Rank F", Hub.RankMark(player));
+
+            // The top level: no level skill is left, for any class.
+            foreach (var id in new[] { "warrior", "mage", "rogue" })
+            {
+                var top = Player.CreateNew("Hero", id);
+                Assert.IsNotNull(Hub.NextSkill(top), id);
+                top.Data.Level = Db.B.MaxLevel;
+                Assert.IsNull(Hub.NextSkill(top), id);
+            }
+        }
+
+        [Test]
         public void DisabledFeatureNeverListed()
         {
             var player = Player.CreateNew("Hero", "warrior");

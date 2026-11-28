@@ -77,7 +77,9 @@ namespace Drakepg
                 var h = hero[i];
                 var x = Left + 10 + (i % 2) * (bw + 14) + bw / 2;
                 var y = 102 + (i / 2) * (bh + 12) + bh / 2;
-                new UiButton(c, x, y, h.label, () => Then(h.run), bw, bh, 20, Controls.Label(h.key));
+                // The Skills button also names the next skill the class learns by level.
+                var side = h.key == "spellbook" ? With(Controls.Label(h.key), Hub.NextSkill(player)) : Controls.Label(h.key);
+                new UiButton(c, x, y, h.label, () => Then(h.run), bw, bh, 20, side);
             }
 
             // In town: where each service's person stands, or what opens it, as a plain card (it opens nothing from here).
@@ -93,11 +95,13 @@ namespace Drakepg
                 var here = s.Open ? hooks.ServiceHere?.Invoke(s.Kind) : null;
                 if (here is (Action open, string person))
                 {
-                    new UiButton(c, x + tw / 2, y + th / 2, ServiceTitle(s.Kind), () => Then(open), tw, th, 20, person);
+                    new UiButton(c, x + tw / 2, y + th / 2, ServiceTitle(s.Kind), () => Then(open), tw, th, 20, With(person, s.Mark));
                     continue;
                 }
                 var card = Ui.Rect(c, x, y, tw, th, CardFill, 8, 2, PanelKit.WithAlpha(Palette.PanelBorder, 0.5f));
                 Ui.Text(card, 14, 7, ServiceTitle(s.Kind), 18, Palette.Text, true);
+                // The hero's rank or best floor, right-aligned on the title line.
+                if (s.Mark != null) Ui.Text(card, tw - 14, 9, s.Mark, 15, Palette.TextGold, true, 1);
                 var where = s.Open ? string.Join(", ", s.Rooms.Select(r => r.Name)) : s.Lock;
                 Ui.Text(card, 14, 31, where, 14, s.Open ? Palette.TextDim : Palette.TextBad, !s.Open, wrap: tw - 24);
             }
@@ -122,6 +126,9 @@ namespace Drakepg
         }
 
         static void Section(VisualElement c, float x, float y, string text) => Ui.Text(c, x, y, text, 17, Palette.TextDim, true);
+
+        /// <summary>A button's small second line with a mark after it ("K  ·  Lv 6: Sunder"); just the line when there is no mark.</summary>
+        static string With(string line, string mark) => mark == null ? line : string.IsNullOrEmpty(line) ? mark : $"{line}  ·  {mark}";
 
         /// <summary>A "What opens" card: the boss (picture, name, level, a tick when beaten) or the first town, then what it opens and the class book.</summary>
         static void StepCard(VisualElement c, float x, float y, float w, HubStep step)
