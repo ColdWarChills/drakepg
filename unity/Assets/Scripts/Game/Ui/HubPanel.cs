@@ -124,7 +124,7 @@ namespace Drakepg
         /// <summary>A "What opens" card: the boss (picture, name, level, a tick when beaten) or the first town, then what it opens and the class book.</summary>
         static void StepCard(VisualElement c, float x, float y, float w, HubStep step)
         {
-            var card = Ui.Rect(c, x, y, w, CardH, CardFill, 10, step.Done ? 2.5f : 2, step.Done ? DoneRim : PanelKit.WithAlpha(Palette.PanelBorder, 0.5f));
+            var card = Ui.Rect(c, x, y, w, CardH, CardFill, 10, 2.5f, step.Done ? DoneRim : PanelKit.WithAlpha(Palette.PanelBorder, 0.5f));
             var inner = w - 24;
             if (step.Boss != null)
             {
