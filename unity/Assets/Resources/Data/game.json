@@ -550,12 +550,12 @@
  },
  "townStart": {
   "roomId": "brindlemoor",
-  "x": 620,
+  "x": 124,
   "y": 650
  },
  "innSpawn": {
   "roomId": "brindlemoor",
-  "x": 760,
+  "x": 124,
   "y": 650
  },
  "classes": [
@@ -9097,7 +9097,7 @@
     "y": 1
    },
    "town": {
-    "x": 620,
+    "x": 124,
     "y": 650
    },
    "background": "bg_brindlemoor",
@@ -9142,7 +9142,7 @@
      "id": "elder_maren",
      "name": "Elder Maren",
      "title": "Town Elder",
-     "x": 150,
+     "x": 389,
      "y": 615,
      "look": {
       "shape": "humanoid",
@@ -9164,7 +9164,7 @@
      "id": "tobin",
      "name": "Tobin",
      "title": "Shopkeeper",
-     "x": 500,
+     "x": 538,
      "y": 605,
      "look": {
       "shape": "humanoid",
@@ -9268,7 +9268,7 @@
      "id": "ilsa",
      "name": "Ilsa",
      "title": "Innkeeper",
-     "x": 850,
+     "x": 837,
      "y": 610,
      "look": {
       "shape": "humanoid",
@@ -9288,7 +9288,7 @@
      "id": "guild_tamsin",
      "name": "Tamsin",
      "title": "Guild Clerk",
-     "x": 680,
+     "x": 688,
      "y": 605,
      "look": {
       "shape": "humanoid",
@@ -9308,7 +9308,7 @@
      "id": "odo_coach",
      "name": "Odo",
      "title": "Coach Driver",
-     "x": 985,
+     "x": 986,
      "y": 612,
      "look": {
       "shape": "humanoid",

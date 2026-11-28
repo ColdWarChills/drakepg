@@ -311,7 +311,7 @@ export const ROOMS: RoomDef[] = [
     id: 'brindlemoor',
     name: 'Brindlemoor',
     map: { area: 'thornwood', x: 0, y: 1 },
-    town: { x: 620, y: 650 },
+    town: { x: 124, y: 650 },
     background: 'bg_brindlemoor',
     backdrop: { kind: 'town' },
     walk: [590, 700],
@@ -329,7 +329,7 @@ export const ROOMS: RoomDef[] = [
         id: 'elder_maren',
         name: 'Elder Maren',
         title: 'Town Elder',
-        x: 150,
+        x: 389,
         y: 615,
         look: { shape: 'humanoid', color: 0x7f8c8d, accent: 0xecf0f1, scale: 1, art: 'npc_elder_maren' },
         role: { kind: 'talk' },
@@ -343,7 +343,7 @@ export const ROOMS: RoomDef[] = [
         id: 'tobin',
         name: 'Tobin',
         title: 'Shopkeeper',
-        x: 500,
+        x: 538,
         y: 605,
         look: { shape: 'humanoid', color: 0xb9770e, accent: 0x5d3a0a, scale: 1, art: 'npc_tobin' },
         role: {
@@ -389,7 +389,7 @@ export const ROOMS: RoomDef[] = [
         id: 'ilsa',
         name: 'Ilsa',
         title: 'Innkeeper',
-        x: 850,
+        x: 837,
         y: 610,
         look: { shape: 'humanoid', color: 0xa93226, accent: 0xf5cba7, scale: 1, art: 'npc_ilsa' },
         role: { kind: 'inn' },
@@ -400,7 +400,7 @@ export const ROOMS: RoomDef[] = [
         id: 'guild_tamsin',
         name: 'Tamsin',
         title: 'Guild Clerk',
-        x: 680,
+        x: 688,
         y: 605,
         look: { shape: 'humanoid', color: 0x2e7d5b, accent: 0xf0d9a8, scale: 1, art: 'npc_guild_tamsin' },
         role: { kind: 'guild' },
@@ -411,7 +411,7 @@ export const ROOMS: RoomDef[] = [
         id: 'odo_coach',
         name: 'Odo',
         title: 'Coach Driver',
-        x: 985,
+        x: 986,
         y: 612,
         look: { shape: 'humanoid', color: 0x7d6a4f, accent: 0xd9c7a3, scale: 1, art: 'npc_odo' },
         role: { kind: 'coach' },
@@ -1332,5 +1332,5 @@ export const ROOMS: RoomDef[] = [
 /** Where new characters start: the prologue road. */
 export const START = { roomId: 'road_cart', x: 920, y: 640 };
 /** Brindlemoor's square: where chapter starts (and a lost save location) put you. */
-export const TOWN_START = { roomId: 'brindlemoor', x: 620, y: 650 };
-export const INN_SPAWN = { roomId: 'brindlemoor', x: 760, y: 650 };
+export const TOWN_START = { roomId: 'brindlemoor', x: 124, y: 650 };
+export const INN_SPAWN = { roomId: 'brindlemoor', x: 124, y: 650 };
