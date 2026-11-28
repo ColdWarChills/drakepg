@@ -197,13 +197,14 @@ namespace Drakepg
                 Fx.HealSparkles(World, player.X, player.Y, 0xffe9a8);
                 Ui.Toast($"You arrive in {room.Name}.", Palette.TextGold);
             }
-            if (firstVisit && room.FirstVisit != null && data.Via != "battle")
+            // The visit is counted above either way, so a scene skipped with story text off never plays later.
+            if (PlaysOpening(firstVisit, room, data.Via, Saves.StoryText))
             {
-                // Wait out any popup, then play the room's opening lines.
+                // Wait out any popup, then play the room's opening lines (unless story text was switched off meanwhile).
                 void Play()
                 {
                     if (ModalOpen) Anim.After(0.3f, Play);
-                    else PlayFirstVisit();
+                    else if (Saves.StoryText) PlayFirstVisit();
                 }
                 Anim.After(0.6f, Play);
             }
@@ -2483,6 +2484,13 @@ namespace Drakepg
 
         // --- First visit ---
 
+        /// <summary>
+        /// Whether walking in plays the room's opening scene: only on the first visit, not back from a fight, and only
+        /// with story text on (off, the scene is skipped and the room still counts as visited).
+        /// </summary>
+        public static bool PlaysOpening(bool firstVisit, RoomDef room, string via, bool story) =>
+            story && firstVisit && room?.FirstVisit != null && via != "battle";
+
         /// <summary>A quiet room's opening: dark bars, a low sound, the camera drifts toward what's ahead, and a few lines.</summary>
         void PlayFirstVisit()
         {
@@ -2849,13 +2857,15 @@ namespace Drakepg
                 modal.Content.Add(icons);
             }
             var intro = room.Boss?.Intro ?? "It turns toward you.";
+            // Story text off: the card keeps only what the fight means, not the boss's opening line.
+            var opening = Saves.StoryText ? $"{intro}\n" : "";
             var text = rematch
                 ? $"It is back. There is no running from this fight.\nRematch: {Math.Round(Db.B.BossRepeatRewards * 100)}% XP and gold, full loot{(Features.On(P, "sigils") ? " (Sigils drop more often from bosses)" : "")}." +
                   (heroic
                       ? $"\nHeroic: +{h.Levels} levels, +{Math.Round((h.Damage - 1) * 100)}% damage and a new move ({def.Heroic.Text.TrimEnd('.', ' ')})." +
                         $"\nHeroic pays full XP and gold, {h.LootRolls} gear rolls."
                       : "")
-                : $"{intro}\nThere is no running from this fight.";
+                : $"{opening}There is no running from this fight.";
             Ui.Text(modal.Content, 380, (heroic ? 135 : 110) + row, text, rematch ? 18 : 22, ax: 0.5f, ay: 0.5f, wrap: 700, align: TextAnchor.MiddleCenter);
             var y = (heroic ? 280 : 230) + extra + row;
             if (hint != null) Ui.Text(modal.Content, 380, y - 64, hint, 20, Palette.TextGold, true, 0.5f, 0.5f);
