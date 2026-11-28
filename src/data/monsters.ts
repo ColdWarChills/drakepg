@@ -349,7 +349,7 @@ export const MONSTERS: MonsterDef[] = [
     trait: 'Flickers out of reach every 3rd move (-40% to hit it).',
     attacks: [
       { name: 'Static Bolt', damageType: 'magic', power: 1, weight: 3, applies: [{ status: 'shock', turns: 2, chance: 0.3 }] },
-      { name: 'Flicker', damageType: 'magic', power: 0, weight: 1, every: 3, applies: [{ status: 'evasive', turns: 2, self: true }] },
+      { name: 'Flicker', damageType: 'magic', power: 0, weight: 1, every: 3, applies: [{ status: 'evasive', turns: 1, self: true }] },
       { name: 'Arc', damageType: 'magic', power: 1.3, weight: 1 },
     ],
     xp: 52,
