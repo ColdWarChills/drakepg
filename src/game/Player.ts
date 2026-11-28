@@ -27,6 +27,7 @@ import {
 } from './Items';
 import type { GuildState } from './Guild';
 import { setBonusTotals, type SetBonusTotals } from './Sets';
+import { emptyBank, type BankState } from './Bank';
 import { emptyTower, type TowerState } from './Tower';
 import type {
   ArmorDef,
@@ -124,6 +125,8 @@ export interface PlayerData {
   bookPity: Record<string, number>;
   /** The tower: highest floor cleared and marks (src/game/Tower.ts). Added in save version 17. */
   tower: TowerState;
+  /** The Bank: rows bought, stored gear and stacks (src/game/Bank.ts). Added in save version 21. */
+  bank: BankState;
 }
 
 export interface Rewards {
@@ -183,6 +186,7 @@ export class Player {
       learned: [],
       bookPity: {},
       tower: emptyTower(),
+      bank: emptyBank(),
     });
     player.data.loadout = player.defaultLoadout();
     player.data.equipment.weapon = player.makeGear(cls.weapon);

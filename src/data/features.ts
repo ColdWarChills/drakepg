@@ -24,6 +24,14 @@ export const FEATURES: FeatureDef[] = [
     unlockedByVisit: ['brindlemoor', 'reedwatch', 'hearthold'],
     picture: { art: 'news_chests' },
   },
+  {
+    id: 'bank',
+    name: 'Bank',
+    text: 'Your own storage, opened from the Menu in any town. Keep gear and items you are not carrying, and buy more rows for gold.',
+    short: 'Store gear and items in any town.',
+    unlockedByVisit: ['brindlemoor', 'reedwatch', 'hearthold'],
+    picture: { items: ['iron_sword'] },
+  },
   // After Chapter 1
   {
     id: 'weapon_swap',

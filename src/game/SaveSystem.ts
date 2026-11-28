@@ -3,6 +3,7 @@ import { readableBy } from './Books';
 import { db } from '../data/db';
 import { TOWN_START } from '../data/world';
 import type { EquipSlot } from '../data/types';
+import { bankable, emptyBank, type BankState } from './Bank';
 import { sanitizeGuild } from './Guild';
 import { ALL_SLOTS, fitsSlot, isGearDef, sanitizeTraits, type Gear } from './Items';
 import { emptyEquipment, Player, STAT_KEYS, type PlayerData } from './Player';
@@ -110,6 +111,7 @@ export const SaveSystem = {
  * v18 -> v19: two hands. `equipment.weapon` is now the main hand and `equipment.offhand` is new and starts empty, so
  *             every hero keeps the weapon where it was.
  * v19 -> v20: a legs slot (`equipment.legs`), between gloves and boots; it starts empty.
+ * v20 -> v21: the Bank (`bank`: rows bought, stored gear and stacks); it starts empty.
  */
 /** The roll stones of save v17 and older, paid back at their shop price. */
 const OLD_STONES = ['stone_of_might', 'stone_of_precision', 'stone_of_warding', 'stone_of_vigor'];
@@ -218,6 +220,10 @@ function migrate(file: SaveFile): SaveFile | null {
     if (p.equipment && typeof p.equipment === 'object') (p.equipment as Record<string, unknown>).legs = null;
     file.version = 20;
   }
+  if (file.version < 21) {
+    (file.player as Partial<PlayerData>).bank = emptyBank();
+    file.version = 21;
+  }
   return file;
 }
 
@@ -226,6 +232,33 @@ function sanitizeTower(raw: unknown): TowerState {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<TowerState>;
   const whole = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0);
   return { best: whole(r.best, lastFloor()), marks: whole(r.marks, Number.MAX_SAFE_INTEGER) };
+}
+
+/**
+ * The bank: whole rows within what can be bought, gear whose uid is not already worn or in the bag (`seen` gets the
+ * kept ones, so new uids never collide with banked gear), and one stack per bankable item.
+ */
+function sanitizeBank(raw: unknown, seen: Set<string>): BankState {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<BankState>;
+  const bank = emptyBank();
+  const maxBought = BALANCE.bank.maxRows - BALANCE.bank.freeRows;
+  bank.rows = typeof r.rows === 'number' && Number.isFinite(r.rows) ? Math.max(0, Math.min(maxBought, Math.floor(r.rows))) : 0;
+  for (const g of Array.isArray(r.gear) ? r.gear : []) {
+    const clean = sanitizeGear(g);
+    if (clean && !seen.has(clean.uid)) {
+      seen.add(clean.uid);
+      bank.gear.push(clean);
+    }
+  }
+  for (const e of Array.isArray(r.items) ? r.items : []) {
+    if (!e || typeof e.itemId !== 'string' || !bankable(e.itemId) || isGearDef(db.item(e.itemId))) continue;
+    const qty = typeof e.qty === 'number' && Number.isFinite(e.qty) ? Math.floor(e.qty) : 0;
+    if (qty <= 0) continue;
+    const stack = bank.items.find((s) => s.itemId === e.itemId);
+    if (stack) stack.qty += qty;
+    else bank.items.push({ itemId: e.itemId, qty });
+  }
+  return bank;
 }
 
 /** Kill counters for loot tables that still exist. */
@@ -299,7 +332,8 @@ function sanitize(raw: Partial<PlayerData>): PlayerData {
       gear.push(clean);
     }
   }
-  // New uids must not collide with saved ones.
+  const bank = sanitizeBank(raw.bank, seen);
+  // New uids must not collide with saved ones (worn, in the bag or in the bank).
   const highest = Math.max(0, ...[...seen].map((uid) => Number(uid?.slice(1)) || 0));
 
   const data: PlayerData = {
@@ -338,6 +372,7 @@ function sanitize(raw: Partial<PlayerData>): PlayerData {
       : [],
     bookPity: sanitizePity(raw.bookPity),
     tower: sanitizeTower(raw.tower),
+    bank,
   };
 
   const player = new Player(data);

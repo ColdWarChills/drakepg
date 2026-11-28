@@ -8,7 +8,7 @@ export const DESIGN = { width: GAME_WIDTH, height: GAME_HEIGHT } as const;
 export const FONT = 'Georgia, "Times New Roman", serif';
 
 export const SAVE_KEY = 'drakepg.save';
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 
 /** Design knobs. Tune here instead of hunting through code. */
 export const BALANCE = {
@@ -84,6 +84,12 @@ export const BALANCE = {
    * undoes a worse roll), by kind of monster.
    */
   rework: { base: 30, growth: 1.5, anchorDrop: { mob: 0.02, elite: 0.1, boss: 0.2, chest: 0.05 } },
+  /**
+   * The Bank (src/game/Bank.ts): the hero's own storage, opened from the Menu page in a town. Rows are `cols` slots
+   * wide (the bag grid's width); `freeRows` to start, up to `maxRows` in all. The next row costs `rowPrice` gold x
+   * `rowGrowth` for every row already bought (100, 200, 400, 800, 1600, 3200).
+   */
+  bank: { cols: 6, freeRows: 2, maxRows: 8, rowPrice: 100, rowGrowth: 2 },
   /** Free stat points per level up (class growth is added on top). */
   statPointsPerLevel: 3,
   /** Damage taken while defending is multiplied by this. */
