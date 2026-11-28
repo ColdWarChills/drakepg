@@ -94,7 +94,11 @@ export function validateData(): void {
     m.immune?.forEach((id) => db.status(id));
   }
   for (const s of SKILLS) checkApplies(s.applies);
-  for (const f of FEATURES) db.quest(f.unlockedBy);
+  for (const f of FEATURES) {
+    if (!f.unlockedBy && !f.unlockedByVisit?.length) throw new Error(`Feature ${f.id} has no unlockedBy or unlockedByVisit`);
+    if (f.unlockedBy) db.quest(f.unlockedBy);
+    f.unlockedByVisit?.forEach((id) => db.room(id));
+  }
   for (const table of LOOT_TABLES) {
     for (const entries of Object.values(table.tiers)) {
       for (const e of entries) {

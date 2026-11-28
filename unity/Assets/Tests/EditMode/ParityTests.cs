@@ -32,8 +32,10 @@ namespace Drakepg.Tests
             if (chapter > 1) DevTools.ApplyChapterStart(p, Db.Data.ChapterStarts.First(s => s.Chapter == chapter));
             foreach (var f in new[] { "materials", "sigils", "elites", "chests" })
             {
-                var unlock = Db.Feature(f).UnlockedBy;
-                if (!p.Data.Quests.ContainsKey(unlock)) p.Data.Quests[unlock] = new QuestState { Status = "done", Count = 0 };
+                var def = Db.Feature(f);
+                var unlock = def.UnlockedBy;
+                if (unlock != null && !p.Data.Quests.ContainsKey(unlock)) p.Data.Quests[unlock] = new QuestState { Status = "done", Count = 0 };
+                if (def.UnlockedByVisit != null && def.UnlockedByVisit.Count > 0 && !p.Data.Visited.Contains(def.UnlockedByVisit[0])) p.Data.Visited.Add(def.UnlockedByVisit[0]);
             }
             return p;
         }

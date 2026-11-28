@@ -5,6 +5,7 @@ import type { MonsterDef, RankId, ZoneDef } from '../data/types';
 import { ROOMS, ZONES } from '../data/world';
 import { bookId } from './Books';
 import { boosted, cheats } from './cheats';
+import { eliteAllowed } from './Elites';
 import { featureOn } from './Features';
 import { grantFor, type ItemGrant } from './Items';
 import type { Player, Rewards } from './Player';
@@ -205,7 +206,8 @@ export function huntPool(player: Player): Hunt[] {
   const monsters = [...new Set(zones.flatMap((z) => db.zone(z).encounters.map((e) => e.monsterId)))];
   const keys = [
     ...monsters.map((m) => `kill:${m}`),
-    ...(featureOn(player, 'elites') ? monsters.map((m) => `elite:${m}`) : []),
+    // An Elite bounty is posted once its Elite can spawn for you (a Tough monster's waits for your level).
+    ...(featureOn(player, 'elites') ? monsters.filter((m) => eliteAllowed(db.monster(m), player.level)).map((m) => `elite:${m}`) : []),
     ...zones.map((z) => `gather:${z}`),
   ];
   return keys.map(huntDef).filter((h): h is Hunt => h !== null);

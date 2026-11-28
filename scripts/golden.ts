@@ -96,8 +96,9 @@ function heroFor(cls: ClassId, chapter: number): Player {
   if (chapter > 1) applyChapterStart(p, start);
   // Every system open, so Sigils, materials and Elites drop the way they do late in the game.
   for (const f of ['materials', 'sigils', 'elites', 'chests']) {
-    const unlock = db.feature(f).unlockedBy;
-    if (!p.data.quests[unlock]) p.data.quests[unlock] = { status: 'done', count: 0 };
+    const { unlockedBy: unlock, unlockedByVisit: rooms } = db.feature(f);
+    if (unlock && !p.data.quests[unlock]) p.data.quests[unlock] = { status: 'done', count: 0 };
+    if (rooms?.length && !p.data.visited.includes(rooms[0])) p.data.visited.push(rooms[0]);
   }
   return p;
 }

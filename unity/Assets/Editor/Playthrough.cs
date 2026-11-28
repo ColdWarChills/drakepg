@@ -243,7 +243,7 @@ namespace Drakepg.EditorTools
             {
                 var monsterId = rng.WeightedPick(zone.Encounters, e => e.Weight).MonsterId;
                 var elites = state.Monsters.Count(m => m.elite != null);
-                var elite = Features.On(P, "elites") && elites < Db.B.Elite.MaxPerRoom
+                var elite = Features.On(P, "elites") && Monsters.EliteAllowed(Db.Monster(monsterId), P.Level) && elites < Db.B.Elite.MaxPerRoom
                     ? Monsters.RollElite(rng, Quests.WantsElite(P) || Guild.HuntWantsElite(P))
                     : null;
                 return (monsterId, elite);

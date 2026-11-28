@@ -11,7 +11,7 @@ import { db, validateData } from '../src/data/db';
 import type { ClassId, MonsterDef, QuestDef, RankId, RoomDef, SkillDef, StatKey } from '../src/data/types';
 import { ROOMS } from '../src/data/world';
 import { Battle } from '../src/game/Battle';
-import { makeElite, rollElite } from '../src/game/Elites';
+import { eliteAllowed, makeElite, rollElite } from '../src/game/Elites';
 import { featureOn } from '../src/game/Features';
 import {
   activeHunts,
@@ -236,7 +236,7 @@ class Run {
   spawn(room: RoomDef): Roamer {
     const zone = db.zone(room.zoneId!);
     const monsterId = weightedPick(this.rng, zone.encounters, (e) => e.weight).monsterId;
-    const elite = featureOn(this.p, 'elites') ? rollElite(this.rng, questWantsElite(this.p) || huntWantsElite(this.p)) : undefined;
+    const elite = featureOn(this.p, 'elites') && eliteAllowed(db.monster(monsterId), this.p.level) ? rollElite(this.rng, questWantsElite(this.p) || huntWantsElite(this.p)) : undefined;
     return { monsterId, elite };
   }
 

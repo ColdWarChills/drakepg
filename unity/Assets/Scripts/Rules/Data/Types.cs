@@ -574,6 +574,8 @@ namespace Drakepg.Rules
     public class FeatureDef
     {
         public string Id, Name, Text, UnlockedBy;
+        /// <summary>Walking into any of these rooms unlocks it (a feature has this or `UnlockedBy`).</summary>
+        public List<string> UnlockedByVisit;
         public bool Disabled;
         /// <summary>The picture on its "New!" card.</summary>
         public FeaturePicture Picture;

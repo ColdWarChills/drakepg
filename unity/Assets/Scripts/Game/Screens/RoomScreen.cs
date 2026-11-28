@@ -173,6 +173,8 @@ namespace Drakepg
             if (data.Via != "battle") Session.RestedAt = null;
             DrawThings();
 
+            // Before the people: walking into a room can unlock a feature that brings one (the coach driver in a second town).
+            var firstVisit = Travel.VisitRoom(P, room.Id);
             // Some people only show up once their chapter unlocks them (Hulda and her forge).
             foreach (var def in room.Npcs) if (def.Feature == null || Features.On(P, def.Feature)) AddNpc(def);
             SpawnPlayer();
@@ -183,7 +185,6 @@ namespace Drakepg
             BuildUi(data.Via != "battle");
             RefreshQuests();
 
-            var firstVisit = Travel.VisitRoom(P, room.Id);
             SaveLocation();
             if (data.Via == "spawn" && data.Recalled)
             {
@@ -367,7 +368,7 @@ namespace Drakepg
                 return new RoamingMonster { Uid = nextUid++, MonsterId = Monsters.LuckyId, X = pos.x, Y = pos.y };
             var monsterId = Rng.WeightedPick(zone.Encounters, e => e.Weight).MonsterId;
             var elites = taken.Count(m => m.Elite != null);
-            var elitesOn = Features.On(P, "elites") || Cheats.Elites;
+            var elitesOn = (Features.On(P, "elites") && Monsters.EliteAllowed(Db.Monster(monsterId), P.Level)) || Cheats.Elites;
             var elite = elitesOn && (elites < Db.B.Elite.MaxPerRoom || Cheats.Elites)
                 ? Monsters.RollElite(Rng, Quests.WantsElite(P) || Guild.HuntWantsElite(P))
                 : null;

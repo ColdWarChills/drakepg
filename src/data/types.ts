@@ -618,8 +618,10 @@ export interface FeatureDef {
   name: string;
   /** One or two lines for the "New!" popup. */
   text: string;
-  /** Turning in this quest unlocks it. */
-  unlockedBy: string;
+  /** Turning in this quest unlocks it. A feature has this or `unlockedByVisit`. */
+  unlockedBy?: string;
+  /** Walking into any of these rooms unlocks it (`PlayerData.visited`). */
+  unlockedByVisit?: string[];
   /** Switched off for now: never unlocks or gets announced (the code stays for later). */
   disabled?: boolean;
   /** The picture on its "New!" card (Unity): a picture from the game (`art` key), or items drawn as in the bag. */

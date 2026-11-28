@@ -153,7 +153,8 @@ namespace Drakepg.Rules
             var f = Db.Feature(id);
             if (f.Disabled) return false;
             if (Cheats.AllFeatures) return true;
-            return player.Data.Quests.TryGetValue(f.UnlockedBy, out var q) && q.Status == "done";
+            if (f.UnlockedBy != null && player.Data.Quests.TryGetValue(f.UnlockedBy, out var q) && q.Status == "done") return true;
+            return f.UnlockedByVisit != null && f.UnlockedByVisit.Any(room => player.Data.Visited.Contains(room));
         }
 
         public class News

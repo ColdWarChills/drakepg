@@ -8,12 +8,13 @@ import type { Player } from './Player';
  * What has been announced is kept in `PlayerData.seen` as 'feature:<id>' / 'skill:<id>'.
  */
 
-/** Is this system open yet? (Its unlocking quest has been turned in.) */
+/** Is this system open yet? (Its unlocking quest has been turned in, or the hero has walked into one of its rooms.) */
 export function featureOn(player: Player, id: string): boolean {
   const f = db.feature(id);
   if (f.disabled) return false;
   if (cheats.allFeatures) return true;
-  return player.data.quests[f.unlockedBy]?.status === 'done';
+  if (f.unlockedBy && player.data.quests[f.unlockedBy]?.status === 'done') return true;
+  return !!f.unlockedByVisit?.some((room) => player.data.visited.includes(room));
 }
 
 export interface News {

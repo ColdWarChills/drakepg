@@ -618,7 +618,7 @@ export const ROOMS: RoomDef[] = [
         lines: ["Crates stamped with Tobin's mark. So that is where his spring stock went."],
       },
     ],
-    // The bandits' stash: a sure chest from the return trips on (chests open after Chapter 1, when hunts send you back).
+    // The bandits' stash: a sure chest on the room's first fill (chests open on reaching Brindlemoor).
     chest: { x: 960, y: 668, book: 'play_dead' },
     zoneId: 'bramble_hideout',
     monsterCount: 2,
