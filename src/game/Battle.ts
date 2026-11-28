@@ -4,7 +4,7 @@ import type { Apply, DamageType, Element, MonsterAttack, MonsterDef, Resists, Sk
 import { eliteBook, heroicBook } from './Books';
 import { boosted, cheats } from './cheats';
 import { grantFor } from './Items';
-import { featureOn } from './Features';
+import { featureOn, sigilCap } from './Features';
 import { huntDrops } from './Guild';
 import { questWantsItem } from './Quests';
 import { ANCHOR_STONE, anchorCanDrop } from './Rework';
@@ -740,12 +740,14 @@ export class Battle {
     const source = m.boss ? 'boss' : m.elite ? 'elite' : m.chestLoot ? 'chest' : 'mob';
     // Materials, Sigils and mods only drop once their chapter has unlocked them.
     const materials = featureOn(this.player, 'materials');
-    const extras = featureOn(this.player, 'sigils');
+    // Sigils only up to the rarest tier open yet (`sigilCap`); none before they unlock.
+    const cap = sigilCap(this.player);
+    const extras = cap ?? false;
     // Testing rates (`cheats.rates`) multiply XP, gold and every drop chance.
     const xp = Math.round(m.xp * this.rewardScale * cheats.rates);
     const gold = () => Math.round(randInt(this.rng, m.gold[0], m.gold[1]) * this.rewardScale * cheats.rates);
-    // A Lucky Impling has no normal drops: gold, and a shot at a Sigil (even before Sigils unlock).
-    if (m.lucky) return { xp, gold: gold(), items: m.loot && chance(this.rng, boosted(BALANCE.lucky.sigilChance)) ? [luckySigil(m.loot, this.rng)] : [] };
+    // A Lucky Impling has no normal drops: gold, and a shot at a Sigil (even before Sigils unlock: then a Dawn one).
+    if (m.lucky) return { xp, gold: gold(), items: m.loot && chance(this.rng, boosted(BALANCE.lucky.sigilChance)) ? [luckySigil(m.loot, this.rng, cap ?? 'dawn')] : [] };
     const items = m.drops
       .filter((d) => materials || db.item(d.itemId).type !== 'material' || questWantsItem(this.player, d.itemId))
       .filter((d) => chance(this.rng, boosted(d.chance)))

@@ -92,4 +92,21 @@ export const FEATURES: FeatureDef[] = [
     unlockedBy: 'eye_of_the_storm',
     picture: { items: ['iron_sword'], sigil: 'dawn' },
   },
+  // The last two bosses each open a rarer Sigil tier (until then a rarer roll falls to the best open tier).
+  {
+    id: 'sigils_dusk',
+    name: 'Dusk Sigils',
+    text: 'Dusk Sigils can drop: two extra lines.',
+    short: 'Dusk Sigils can drop: two extra lines.',
+    unlockedBy: 'the_old_one',
+    picture: { items: ['iron_sword'], sigil: 'dusk' },
+  },
+  {
+    id: 'sigils_eclipse',
+    name: 'Eclipse Sigils',
+    text: 'Eclipse Sigils can drop: three extra lines.',
+    short: 'Eclipse Sigils can drop: three extra lines.',
+    unlockedBy: 'the_frozen_roost',
+    picture: { items: ['iron_sword'], sigil: 'eclipse' },
+  },
 ];

@@ -1,6 +1,7 @@
 import { db } from '../data/db';
 import type { FeatureDef, SkillDef } from '../data/types';
 import { cheats } from './cheats';
+import type { SigilTier } from './Items';
 import type { Player } from './Player';
 import { questBeaten } from './Quests';
 
@@ -16,6 +17,13 @@ export function featureOn(player: Player, id: string): boolean {
   if (cheats.allFeatures) return true;
   if (f.unlockedBy && questBeaten(player, f.unlockedBy)) return true;
   return !!f.unlockedByVisit?.some((room) => player.data.visited.includes(room));
+}
+
+/** The rarest Sigil tier that can drop yet (Stormcoil opens Dawn, Old Snowmaw Dusk, the Frostbinder Eclipse); none before. */
+export function sigilCap(player: Player): SigilTier | undefined {
+  if (featureOn(player, 'sigils_eclipse')) return 'eclipse';
+  if (featureOn(player, 'sigils_dusk')) return 'dusk';
+  return featureOn(player, 'sigils') ? 'dawn' : undefined;
 }
 
 export interface News {

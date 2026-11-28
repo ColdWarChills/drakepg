@@ -2,7 +2,7 @@ import { BALANCE } from '../config';
 import { db } from '../data/db';
 import type { MonsterDef, ZoneDef } from '../data/types';
 import { boosted, cheats } from './cheats';
-import type { ItemGrant } from './Items';
+import type { Extras, ItemGrant } from './Items';
 import { rollLoot } from './Loot';
 import type { Rewards } from './Player';
 import { chance, defaultRng, randInt, type Rng } from './rng';
@@ -36,7 +36,7 @@ export function rollChest(rng: Rng = defaultRng): { mimic: boolean } | null {
 }
 
 /** What a chest holds: gold, a material or two from the area's monsters, maybe a potion, often gear. `extras`: Sigils/mods. */
-export function rollChestLoot(zone: ZoneDef, rng: Rng = defaultRng, extras = true, withMaterials = true): Rewards {
+export function rollChestLoot(zone: ZoneDef, rng: Rng = defaultRng, extras: Extras = true, withMaterials = true): Rewards {
   const level = zoneLevel(zone);
   const items: ItemGrant[] = [];
   const drops = zone.encounters.flatMap((e) => db.monster(e.monsterId).drops);

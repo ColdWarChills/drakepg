@@ -194,11 +194,11 @@ export function rollGear(def: GearDef, rng: Rng = defaultRng, quality?: number, 
 }
 
 /** Item grant for a dropped or rewarded item: gear gets rolled (and maybe a Sigil and mods), consumables don't. */
-export function grantFor(itemId: string, rng: Rng = defaultRng, source: DropSource = 'quest', extras = true): ItemGrant {
+export function grantFor(itemId: string, rng: Rng = defaultRng, source: DropSource = 'quest', extras: Extras = true): ItemGrant {
   const def = db.item(itemId);
   if (!isGearDef(def)) return { itemId };
-  // `extras` off: no Sigils or mods yet (they unlock in a later chapter).
-  const sigil = source === 'quest' || !extras ? undefined : rollSigil(rng, source);
+  // `extras` off: no Sigils or mods yet (they unlock in a later chapter); a tier: the rarest one open yet.
+  const sigil = source === 'quest' || !extras ? undefined : rollSigil(rng, source, extras === true ? 'eclipse' : extras);
   const grant: ItemGrant = { itemId, rolls: rollGear(def, rng, undefined, sigil) };
   if (!sigil) return grant;
   // A Sigil's extra lines: first any quality line the tier cap left out, then mods.
@@ -208,14 +208,22 @@ export function grantFor(itemId: string, rng: Rng = defaultRng, source: DropSour
   return grant;
 }
 
-/** Rarest tier is checked first, so each chance in `BALANCE.sigilChance` is its own. */
-export function rollSigil(rng: Rng, source: Exclude<DropSource, 'quest'>): SigilTier | undefined {
+/** What drops may carry: true = Sigils of every tier, false = none, a tier = Sigils up to that tier (`sigilCap`). */
+export type Extras = boolean | SigilTier;
+
+/** A tier above `cap` falls to `cap`, so a drop keeps its Sigil, only a lower one. */
+export function capSigil(tier: SigilTier, cap: SigilTier): SigilTier {
+  return SIGIL_TIERS.indexOf(tier) > SIGIL_TIERS.indexOf(cap) ? cap : tier;
+}
+
+/** Rarest tier is checked first, so each chance in `BALANCE.sigilChance` is its own. `cap`: the rarest tier open yet. */
+export function rollSigil(rng: Rng, source: Exclude<DropSource, 'quest'>, cap: SigilTier = 'eclipse'): SigilTier | undefined {
   const table = BALANCE.sigilChance[source];
   const r = rng.next();
   let edge = 0;
   for (const tier of [...SIGIL_TIERS].reverse()) {
     edge += boosted(table[tier]);
-    if (r < edge) return tier;
+    if (r < edge) return capSigil(tier, cap);
   }
   return undefined;
 }

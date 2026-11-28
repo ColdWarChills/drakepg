@@ -6,7 +6,7 @@ import { ROOMS, START } from '../data/world';
 import type { Blocker, InspectDef, MonsterDef, NpcDef, QuestDef, RoomDef, RoomExit } from '../data/types';
 import { chestBook, shopStock } from '../game/Books';
 import { cheats } from '../game/cheats';
-import { featureOn, markSeen, unseenNews } from '../game/Features';
+import { featureOn, markSeen, sigilCap, unseenNews } from '../game/Features';
 import { eliteAllowed, makeElite, rollElite } from '../game/Elites';
 import { activeHunts, anyHuntReady, huntGoal, huntWantsElite, rankId, type TurnInHunt } from '../game/Guild';
 import { isLucky, makeImpling, rollLucky } from '../game/Lucky';
@@ -445,7 +445,7 @@ export class RoomScene extends Phaser.Scene {
     if (c.data.mimic) return this.springMimic(c.fig, c.data);
 
     const player = session.player;
-    const rewards = rollChestLoot(db.zone(this.room.zoneId!), undefined, featureOn(player, 'sigils'), featureOn(player, 'materials'));
+    const rewards = rollChestLoot(db.zone(this.room.zoneId!), undefined, sigilCap(player) ?? false, featureOn(player, 'materials'));
     const book = c.data.book ? chestBook(player, this.room) : null;
     if (book) rewards.items.push({ itemId: book });
     const { lost } = player.grantRewards(rewards, !!book);

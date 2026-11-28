@@ -3,7 +3,7 @@ import { db } from '../data/db';
 import type { MonsterDef, ZoneDef } from '../data/types';
 import { zoneLevel, zoneLootTable } from './Chests';
 import { cheats } from './cheats';
-import { modSlots, rollGear, rollMods, SIGIL_TIERS, type GearDef, type ItemGrant } from './Items';
+import { capSigil, modSlots, rollGear, rollMods, SIGIL_TIERS, type GearDef, type ItemGrant, type SigilTier } from './Items';
 import { rollLoot } from './Loot';
 import { chance, defaultRng, weightedPick, type Rng } from './rng';
 
@@ -55,12 +55,13 @@ export function makeImpling(zone: ZoneDef): MonsterDef {
 }
 
 /** The Impling's jackpot: a piece of the area's gear (better tiers stay rarer) as a Sigil with its mods. */
-export function luckySigil(tableId: string, rng: Rng = defaultRng): ItemGrant {
+/** `cap`: the rarest Sigil tier open yet (a rarer roll falls to it). */
+export function luckySigil(tableId: string, rng: Rng = defaultRng, cap: SigilTier = 'eclipse'): ItemGrant {
   const table = db.lootTable(tableId);
   const itemId =
     rollLoot(tableId, 'elite', rng, 0, false)?.grant.itemId ??
     weightedPick(rng, [...table.tiers.common, ...table.tiers.uncommon, ...table.tiers.rare], (e) => e.weight ?? 1).itemId;
-  const tier = weightedPick(rng, SIGIL_TIERS, (t) => BALANCE.lucky.sigilTiers[t]);
+  const tier = capSigil(weightedPick(rng, SIGIL_TIERS, (t) => BALANCE.lucky.sigilTiers[t]), cap);
   const def = db.item(itemId) as GearDef;
   const grant: ItemGrant = { itemId, rolls: rollGear(def, rng, undefined, tier), sigil: tier };
   const mods = modSlots(def, tier);

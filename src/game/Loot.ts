@@ -2,7 +2,7 @@ import { BALANCE } from '../config';
 import { db, gearKind } from '../data/db';
 import type { LootTier, MonsterDef } from '../data/types';
 import { boosted } from './cheats';
-import { grantFor, type DropSource, type ItemGrant } from './Items';
+import { grantFor, type DropSource, type Extras, type ItemGrant } from './Items';
 import { chance, defaultRng, weightedPick, type Rng } from './rng';
 
 /** Rarest first: the order tiers are rolled in. */
@@ -42,7 +42,7 @@ export function rollLootTier(tableId: string, source: LootSource, rng: Rng = def
  * 4. the item's own rolls (`grantFor`).
  * Without `favours` this is call for call what it was before favours existed.
  */
-export function rollLoot(tableId: string, source: LootSource, rng: Rng = defaultRng, misses = 0, extras = true, favours?: MonsterDef['favours']): { tier: LootTier; grant: ItemGrant } | null {
+export function rollLoot(tableId: string, source: LootSource, rng: Rng = defaultRng, misses = 0, extras: Extras = true, favours?: MonsterDef['favours']): { tier: LootTier; grant: ItemGrant } | null {
   const tier = rollLootTier(tableId, source, rng, misses);
   if (!tier) return null;
   let pool = db.lootTable(tableId).tiers[tier];
