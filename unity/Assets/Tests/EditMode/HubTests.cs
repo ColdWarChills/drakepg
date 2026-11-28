@@ -23,7 +23,7 @@ namespace Drakepg.Tests
             var steps = Hub.Steps(player);
             Assert.AreEqual(1 + BossBoard.Rows(player).Count, steps.Count, "the first town, then one card per story boss");
             Assert.IsNull(steps[0].Boss);
-            CollectionAssert.AreEqual(new[] { "elites", "chests" }, steps[0].Features.Select(f => f.Def.Id).ToArray());
+            CollectionAssert.AreEqual(new[] { "elites", "chests", "bank" }, steps[0].Features.Select(f => f.Def.Id).ToArray());
             CollectionAssert.AreEqual(BossBoard.Rows(player).Select(r => r.QuestId).ToArray(), steps.Skip(1).Select(s => s.Boss.QuestId).ToArray(), "story order");
             Assert.IsFalse(steps.Any(s => s.Done), "nothing done");
             var all = steps.SelectMany(s => s.Features).ToList();
@@ -36,14 +36,18 @@ namespace Drakepg.Tests
             Assert.AreEqual("meteor", Hub.Steps(Player.CreateNew("Hero", "mage")).First(s => s.Boss?.QuestId == "heart_of_thorns").Book.Id, "a book per class");
 
             var services = Hub.Services(player);
-            CollectionAssert.AreEqual(new[] { "shop", "guild", "coach", "tower" }, services.Select(s => s.Kind).ToArray());
+            CollectionAssert.AreEqual(new[] { "shop", "guild", "bank", "coach", "tower" }, services.Select(s => s.Kind).ToArray());
             var shop = services[0];
             Assert.IsTrue(shop.Open);
             CollectionAssert.AreEquivalent(new[] { "brindlemoor", "reedwatch", "hearthold" }, shop.Rooms.Select(r => r.Id).ToArray());
-            var coach = services[2];
+            var bank = services[2];
+            Assert.IsFalse(bank.Open, "the bank opens with the first town");
+            Assert.AreEqual("Opens in Brindlemoor, Reedwatch or Hearthold", bank.Lock);
+            Assert.IsEmpty(bank.Rooms, "no person: it opens in any town");
+            var coach = services[3];
             Assert.IsFalse(coach.Open);
             Assert.AreEqual("Opens in Reedwatch or Hearthold", coach.Lock);
-            var tower = services[3];
+            var tower = services[4];
             Assert.IsFalse(tower.Open);
             Assert.AreEqual("Opens after The Thornheart", tower.Lock);
             CollectionAssert.AreEqual(new[] { "spire_foot" }, tower.Rooms.Select(r => r.Id).ToArray());

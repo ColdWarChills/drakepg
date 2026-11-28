@@ -48,8 +48,8 @@ namespace Drakepg.Rules
     /// </summary>
     public static class Hub
     {
-        /// <summary>The town services in page order (NPC role kinds).</summary>
-        public static readonly string[] ServiceKinds = { "shop", "guild", "coach", "tower" };
+        /// <summary>The town services in page order (NPC role kinds; "bank" has no person and opens in any town).</summary>
+        public static readonly string[] ServiceKinds = { "shop", "guild", "bank", "coach", "tower" };
 
         /// <summary>The first town: where chapter starts and lost saves land (Brindlemoor).</summary>
         public static string FirstTown => Db.Data.TownStart.RoomId;
@@ -108,8 +108,9 @@ namespace Drakepg.Rules
             foreach (var kind in ServiceKinds)
             {
                 var s = new HubService { Kind = kind, Open = true };
-                FeatureDef gate = null;
-                foreach (var room in Db.Data.Rooms)
+                // The bank has no person: no rooms listed (it opens in any town), gated by its own feature.
+                FeatureDef gate = kind == "bank" ? Db.Feature("bank") : null;
+                foreach (var room in kind == "bank" ? Enumerable.Empty<RoomDef>() : Db.Data.Rooms)
                 {
                     var people = (room.Npcs ?? new List<NpcDef>()).Where(n => n.Role?.Kind == kind).ToList();
                     people = people.Where(n => n.Feature == null || !Db.Feature(n.Feature).Disabled).ToList();

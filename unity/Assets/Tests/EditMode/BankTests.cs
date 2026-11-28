@@ -150,6 +150,17 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void MaterialsStayInTheirPouch()
+        {
+            var player = Hero();
+            player.AddItem("anchor_stone");
+            Assert.IsFalse(Bank.Bankable("anchor_stone"));
+            Assert.AreEqual(Bank.Material, Bank.DepositItem(player, "anchor_stone"));
+            Assert.AreEqual(1, player.CountItem("anchor_stone"), "still carried");
+            Assert.AreEqual(0, Bank.Used(player));
+        }
+
+        [Test]
         public void BuyingARowTakesTheGoldAndAddsARow()
         {
             var player = Hero();

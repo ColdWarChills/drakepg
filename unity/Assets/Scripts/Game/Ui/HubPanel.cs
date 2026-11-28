@@ -24,7 +24,9 @@ namespace Drakepg
     {
         const float W = 1200, H = 680;
         const float Left = 30, Inner = W - 2 * Left;
-        const float RowY = 274, CardH = 270, CardGap = 12;
+        const float RowY = 286, CardH = 270, CardGap = 12;
+        // The top two blocks: two hero columns, three town columns, one row height (two lines fit under a card's title).
+        const float BtnH = 64, HeroW = 200, TownW = 215, ColGap = 14, RowGap = 12;
 
         static readonly Color CardFill = Design.Hex(0x241e2e);
         static readonly Color DoneRim = Design.Hex(0x7ddc7d);
@@ -40,6 +42,7 @@ namespace Drakepg
                 "weapon_swap" => "swap",
                 "tower" => "spire",
                 "coach" => "boot",
+                "bank" => "bag",
                 "mimics" => "claw",
                 "sigils" => "spark",
                 _ => "star",
@@ -52,6 +55,7 @@ namespace Drakepg
             "shop" => "Shop",
             "guild" => "Guild",
             "coach" => "Coach",
+            "bank" => "Bank",
             _ => "The Spire",
         };
 
@@ -71,46 +75,49 @@ namespace Drakepg
                 ("Skills", "spellbook", hooks.Skills),
                 ("Map", "map", hooks.Map),
             };
-            const float bw = 262, bh = 56;
+            const float bw = HeroW, bh = BtnH;
             for (int i = 0; i < hero.Length; i++)
             {
                 var h = hero[i];
-                var x = Left + 10 + (i % 2) * (bw + 14) + bw / 2;
-                var y = 102 + (i / 2) * (bh + 12) + bh / 2;
+                var x = Left + 10 + (i % 2) * (bw + ColGap) + bw / 2;
+                var y = 102 + (i / 2) * (bh + RowGap) + bh / 2;
                 // The Skills button also names the next skill the class learns by level.
                 var side = h.key == "spellbook" ? With(Controls.Label(h.key), Hub.NextSkill(player)) : Controls.Label(h.key);
                 new UiButton(c, x, y, h.label, () => Then(h.run), bw, bh, 20, side);
             }
 
             // In town: where each service's person stands, or what opens it, as a plain card (it opens nothing from here).
-            const float tx = 620, tw = 266, th = 56;
+            // Three columns, right edge on the page's (Shop, Guild, Bank; Coach, The Spire).
+            const float tw = TownW, th = BtnH, tx = Left + Inner - 3 * TownW - 2 * ColGap;
             Section(c, tx, 70, "In town");
             var services = Hub.Services(player);
             for (int i = 0; i < services.Count; i++)
             {
                 var s = services[i];
-                var x = tx + (i % 2) * (tw + 14);
-                var y = 102 + (i / 2) * (th + 12);
-                // Its person is in this room: a real button that opens it as talking to them does.
+                var x = tx + (i % 3) * (tw + ColGap);
+                var y = 102 + (i / 3) * (th + RowGap);
+                // Its person is in this room (the bank: this is a town): a real button that opens it as talking to them does.
                 var here = s.Open ? hooks.ServiceHere?.Invoke(s.Kind) : null;
-                if (here is (Action open, string person))
+                if (here is (Action open, var person))
                 {
                     new UiButton(c, x + tw / 2, y + th / 2, ServiceTitle(s.Kind), () => Then(open), tw, th, 20, With(person, s.Mark));
                     continue;
                 }
                 var card = Ui.Rect(c, x, y, tw, th, CardFill, 8, 2, PanelKit.WithAlpha(Palette.PanelBorder, 0.5f));
-                Ui.Text(card, 14, 7, ServiceTitle(s.Kind), 18, Palette.Text, true);
-                // The hero's rank or best floor, right-aligned on the title line.
-                if (s.Mark != null) Ui.Text(card, tw - 14, 9, s.Mark, 15, Palette.TextGold, true, 1);
-                var where = s.Open ? string.Join(", ", s.Rooms.Select(r => r.Name)) : s.Lock;
-                Ui.Text(card, 14, 31, where, 14, s.Open ? Palette.TextDim : Palette.TextBad, !s.Open, wrap: tw - 24);
+                Ui.Text(card, 14, 6, ServiceTitle(s.Kind), 18, Palette.Text, true);
+                // The Guild rank right-aligned on the title line; the Spire's longer best floor goes under the rooms.
+                var markBelow = s.Kind == "tower";
+                if (s.Mark != null && !markBelow) Ui.Text(card, tw - 14, 8, s.Mark, 15, Palette.TextGold, true, 1);
+                var rooms = s.Rooms.Count == 0 ? "Any town" : string.Join(", ", s.Rooms.Select(r => r.Name));
+                var where = s.Open ? (markBelow ? With(rooms, s.Mark) : rooms) : s.Lock;
+                Ui.Text(card, 14, 29, where, 14, s.Open ? Palette.TextDim : Palette.TextBad, !s.Open, wrap: tw - 24);
             }
 
             // What opens: the first town, then the bosses in story order.
-            var label = Ui.Text(c, Left + 10, 238, "What opens", 24, Palette.Text, false);
+            var label = Ui.Text(c, Left + 10, RowY - 36, "What opens", 24, Palette.Text, false);
             Fonts.Title(label);
             // The Guild's Bosses list as its own page, anywhere (it only reads the save).
-            new UiButton(c, Left + Inner - 75, 248, "Bosses", () => Then(() => GuildPanel.OpenBosses(player)), 150, 30, 16);
+            new UiButton(c, Left + Inner - 75, RowY - 26, "Bosses", () => Then(() => GuildPanel.OpenBosses(player)), 150, 30, 16);
             var steps = Hub.Steps(player);
             var cw = (Inner - CardGap * (steps.Count - 1)) / steps.Count;
             for (int i = 0; i < steps.Count; i++) StepCard(c, Left + i * (cw + CardGap), RowY, cw, steps[i]);

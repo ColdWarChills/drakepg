@@ -2238,6 +2238,8 @@ namespace Drakepg
         /// </summary>
         (Action open, string person)? ServiceHere(string kind)
         {
+            // The bank has no person: it opens from the Menu in any town.
+            if (kind == "bank") return Bank.CanOpen(P, room) ? ((Action)(() => BankPanel.Open(P, Refresh)), (string)null) : null;
             var npc = npcs.FirstOrDefault(n => n.Def.Role?.Kind == kind);
             if (npc == null) return null;
             return (kind == "shop" ? () => OpenShop(npc.Def) : (Action)(() => Interact(npc)), npc.Def.Name);
