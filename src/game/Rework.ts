@@ -1,4 +1,6 @@
 import { BALANCE } from '../config';
+import { db } from '../data/db';
+import { START } from '../data/world';
 import { gearDef, rollKeys, rollQuality, type Gear, type RollKey } from './Items';
 import type { Player } from './Player';
 import { defaultRng, type Rng } from './rng';
@@ -15,6 +17,15 @@ export const REWORK_LINES: RollKey[] = ['damage', 'crit', 'defense', 'hp'];
 
 /** Undoes a worse rework roll. A material: no bag slot. */
 export const ANCHOR_STONE = 'anchor_stone';
+
+/**
+ * Can a kill in this area drop an Anchor Stone? Not on the prologue road (the new hero's starting room's area): the
+ * stone only matters at a shop's Rework tab, which a hero there has never seen. Checked before the roll, so a road
+ * fight makes no Anchor Stone roll at all.
+ */
+export function anchorCanDrop(zoneId: string | undefined): boolean {
+  return zoneId !== db.room(START.roomId).zoneId;
+}
 
 /** Lines of this piece that can be reworked. */
 export function reworkLines(gear: Gear): RollKey[] {

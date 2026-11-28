@@ -136,6 +136,9 @@ for (const cls of ['warrior', 'mage', 'rogue'] as ClassId[]) {
   cases.push({ name: 'books mire_toad', cls, chapter: 2, monster: () => db.monster('mire_toad'), zoneId: 'fen', books: [`water_${family}`, 'play_dead'] });
   // The tower (docs/TOWER_SPEC.md): every kind of twist, Heroic bosses moved up.
   for (const n of [2, 6, 8, 9, 10, 12, 15, 17, 19, 24, 29, 30]) cases.push({ name: `tower ${n}`, cls, chapter: n <= 10 ? 2 : 3, monster: () => floorMonster(n) });
+  // The class's gate guard on the prologue road (no Anchor Stone roll there).
+  const guard = db.room('road_gate').boss!.byClass![cls]!;
+  cases.push({ name: `road ${guard}`, cls, chapter: 1, monster: () => db.monster(guard), zoneId: 'road' });
 }
 
 const fights = [];

@@ -10,13 +10,14 @@ import type { LootTableDef } from './types';
  */
 export const LOOT_TABLES: LootTableDef[] = [
   {
-    // Gate guards on the road (bosses: always drop): the armor the hero set out without.
-    id: 'gate_garb',
-    tiers: { common: [{ itemId: 'travel_garb' }], uncommon: [], rare: [] },
+    // Gate guards on the road (bosses: always drop): a helm for the empty head slot. Never a piece the road's pests
+    // drop (garb, robe, starter weapons) or one a sure reward soon gives again (the Guild's E rank gives Leather Armor).
+    id: 'gate_cap',
+    tiers: { common: [{ itemId: 'leather_cap' }], uncommon: [], rare: [] },
   },
   {
-    id: 'gate_robe',
-    tiers: { common: [{ itemId: 'novice_robe' }], uncommon: [], rare: [] },
+    id: 'gate_hood',
+    tiers: { common: [{ itemId: 'apprentice_hood' }], uncommon: [], rare: [] },
   },
   {
     // The road to Brindlemoor: starter gear, armor most often (heroes set out with only a weapon).

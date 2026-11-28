@@ -51,6 +51,7 @@ namespace Drakepg.Tests
                 case "impling fen": return Monsters.MakeImpling(Db.Zone("fen"));
                 default:
                     if (name.StartsWith("tower ")) return Tower.FloorMonster(int.Parse(name.Substring(6)));
+                    if (name.StartsWith("road ")) return Db.Monster(name.Substring(5));
                     return Db.Monster(name.StartsWith("books ") ? name.Substring(6) : name);
             }
         }

@@ -247,6 +247,13 @@ namespace Drakepg.Rules
         /// <summary>Undoes a worse rework roll. A material: no bag slot.</summary>
         public const string AnchorStone = "anchor_stone";
 
+        /// <summary>
+        /// Can a kill in this area drop an Anchor Stone? Not on the prologue road (the new hero's starting room's area):
+        /// the stone only matters at a shop's Rework tab, which a hero there has never seen. Checked before the roll, so a
+        /// road fight makes no Anchor Stone roll at all.
+        /// </summary>
+        public static bool AnchorCanDrop(string zoneId) => zoneId != Db.Room(Db.Data.Start.RoomId).ZoneId;
+
         public static List<string> ReworkLines(Gear gear) => Items.RollKeys(Items.GearDef(gear), gear.Sigil).Where(k => Lines.Contains(k)).ToList();
 
         /// <summary>Gold for this piece's next rework: base x tier, x growth for every earlier rework.</summary>

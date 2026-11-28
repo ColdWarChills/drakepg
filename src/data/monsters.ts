@@ -75,7 +75,7 @@ export const MONSTERS: MonsterDef[] = [
     ],
     xp: 35,
     gold: [12, 18],
-    loot: 'gate_garb',
+    loot: 'gate_cap',
     drops: [{ itemId: 'health_potion', chance: 1 }],
   },
   {
@@ -98,7 +98,7 @@ export const MONSTERS: MonsterDef[] = [
     ],
     xp: 35,
     gold: [12, 18],
-    loot: 'gate_robe',
+    loot: 'gate_hood',
     drops: [{ itemId: 'mana_potion', chance: 1 }],
   },
   {
@@ -121,7 +121,7 @@ export const MONSTERS: MonsterDef[] = [
     ],
     xp: 35,
     gold: [12, 18],
-    loot: 'gate_garb',
+    loot: 'gate_cap',
     drops: [{ itemId: 'health_potion', chance: 1 }],
   },
   {
