@@ -143,6 +143,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 14,
     gold: [3, 7],
     loot: 'thornwood',
+    favours: 'helm',
     drops: [{ itemId: 'health_potion', chance: 0.2 }, { itemId: 'moss_clump', chance: 0.6 }, { itemId: 'essence_earth', chance: 0.15 }],
   },
   {
@@ -164,6 +165,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 22,
     gold: [5, 10],
     loot: 'thornwood',
+    favours: 'boots',
     drops: [
       { itemId: 'health_potion', chance: 0.15 },
       { itemId: 'boar_tusk', chance: 0.5 },
@@ -196,6 +198,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 38,
     gold: [12, 18],
     loot: 'thornwood',
+    favours: 'ring',
     drops: [
       { itemId: 'mana_potion', chance: 0.25 },
       { itemId: 'essence_fire', chance: 0.5 },
@@ -220,6 +223,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 32,
     gold: [10, 18],
     loot: 'thornwood',
+    favours: 'gloves',
     drops: [
       { itemId: 'health_potion', chance: 0.3 },
       { itemId: 'scrap', chance: 0.5, qty: 2 },
@@ -249,6 +253,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 50,
     gold: [14, 22],
     loot: 'thornwood',
+    favours: 'necklace',
     drops: [
       { itemId: 'health_potion', chance: 0.25 },
       { itemId: 'scrap', chance: 0.4, qty: 2 },
@@ -322,6 +327,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 45,
     gold: [12, 20],
     loot: 'fen',
+    favours: 'boots',
     drops: [
       { itemId: 'health_potion', chance: 0.2 },
       { itemId: 'fen_hide', chance: 0.5 },
@@ -349,6 +355,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 52,
     gold: [14, 22],
     loot: 'fen',
+    favours: 'gloves',
     drops: [
       { itemId: 'mana_potion', chance: 0.25 },
       { itemId: 'essence_energy', chance: 0.5 },
@@ -374,6 +381,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 58,
     gold: [14, 24],
     loot: 'fen',
+    favours: 'legs',
     drops: [
       { itemId: 'health_potion', chance: 0.2 },
       { itemId: 'fen_hide', chance: 0.6 },
@@ -400,6 +408,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 68,
     gold: [18, 28],
     loot: 'fen',
+    favours: 'helm',
     drops: [
       { itemId: 'greater_health_potion', chance: 0.08 },
       { itemId: 'mana_potion', chance: 0.2 },
@@ -432,6 +441,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 80,
     gold: [20, 32],
     loot: 'fen',
+    favours: 'necklace',
     drops: [
       { itemId: 'greater_health_potion', chance: 0.08 },
       { itemId: 'storm_scale', chance: 0.5 },
@@ -460,6 +470,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 72,
     gold: [18, 28],
     loot: 'fen',
+    favours: 'ring',
     drops: [
       { itemId: 'mana_potion', chance: 0.2 },
       { itemId: 'essence_energy', chance: 0.4 },
@@ -587,6 +598,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 95,
     gold: [20, 30],
     loot: 'frostfang',
+    favours: 'boots',
     drops: [
       { itemId: 'health_potion', chance: 0.2 },
       { itemId: 'frost_pelt', chance: 0.5 },
@@ -619,6 +631,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 100,
     gold: [20, 32],
     loot: 'frostfang',
+    favours: 'helm',
     drops: [
       { itemId: 'health_potion', chance: 0.2 },
       { itemId: 'ram_horn', chance: 0.5 },
@@ -645,6 +658,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 110,
     gold: [22, 34],
     loot: 'frostfang',
+    favours: 'gloves',
     drops: [
       { itemId: 'mana_potion', chance: 0.25 },
       { itemId: 'essence_wind', chance: 0.5 },
@@ -670,6 +684,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 125,
     gold: [25, 38],
     loot: 'frostfang',
+    favours: 'body',
     drops: [
       { itemId: 'greater_mana_potion', chance: 0.1 },
       { itemId: 'essence_ice', chance: 0.5 },
@@ -699,6 +714,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 180,
     gold: [35, 50],
     loot: 'frostfang',
+    favours: 'necklace',
     drops: [
       { itemId: 'rime_shard', chance: 0.6 },
       { itemId: 'essence_ice', chance: 1, qty: 2 },
@@ -725,6 +741,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 125,
     gold: [25, 38],
     loot: 'frostfang',
+    favours: 'legs',
     drops: [
       { itemId: 'health_potion', chance: 0.2 },
       { itemId: 'salamander_scale', chance: 0.5 },
@@ -756,6 +773,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 190,
     gold: [38, 52],
     loot: 'frostfang',
+    favours: 'ring',
     drops: [
       { itemId: 'salamander_scale', chance: 0.6 },
       { itemId: 'essence_fire', chance: 1, qty: 2 },

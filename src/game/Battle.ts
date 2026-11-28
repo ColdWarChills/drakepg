@@ -756,7 +756,8 @@ export class Battle {
     // Heroic bosses roll gear more than once.
     for (let i = 0; m.loot && i < (m.isHeroic ? BALANCE.heroic.lootRolls : 1); i++) {
       const pity = this.player.data.lootPity;
-      const gear = rollLoot(m.loot, source, this.rng, pity[m.loot] ?? 0, extras);
+      // A favoured slot only steers ordinary and Elite kills (not bosses, mimics or the Spire).
+      const gear = rollLoot(m.loot, source, this.rng, pity[m.loot] ?? 0, extras, source === 'mob' || source === 'elite' ? m.favours : undefined);
       if (gear?.tier === 'rare') delete pity[m.loot];
       else pity[m.loot] = (pity[m.loot] ?? 0) + 1;
       if (gear) items.push(gear.grant);

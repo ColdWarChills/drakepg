@@ -411,6 +411,11 @@ export interface MonsterDef {
   drops: { itemId: string; chance: number; qty?: number }[];
   /** Loot table id (src/data/loot.ts) for gear: one cascading roll per kill, rarest tier first. */
   loot?: string;
+  /**
+   * The gear slot kind its ordinary and Elite kills drop more often (`BALANCE.loot.favour`, rules in src/game/Loot.ts).
+   * Rings are one kind for both ring slots, weapons one kind for either hand.
+   */
+  favours?: 'weapon' | ArmorSlot | AccessorySlot;
   /** Bosses can't be fled from and get a bigger presence on screen. */
   boss?: boolean;
   /** Stronger than its level suggests; tagged "Tough" so players bring the counter its weaknesses ask for. */

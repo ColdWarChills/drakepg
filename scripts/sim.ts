@@ -18,7 +18,7 @@ import { Battle } from '../src/game/Battle';
 import { makeElite } from '../src/game/Elites';
 import { makeHeroic } from '../src/game/Heroic';
 import { makeImpling } from '../src/game/Lucky';
-import { LOOT_TIERS, rollLootTier, tierOdds, type LootSource } from '../src/game/Loot';
+import { LOOT_TIERS, rollLoot, rollLootTier, tierOdds, type LootSource } from '../src/game/Loot';
 import { LOOT_TABLES } from '../src/data/loot';
 import { rollGear, twoHanded, type GearDef, type SigilTier } from '../src/game/Items';
 import { Player, xpToNext } from '../src/game/Player';
@@ -371,6 +371,44 @@ function table(title: string, all: Row[]): void {
   }
 }
 
+/** Favoured slots (`MonsterDef.favours`): per monster, the share of its gear drops in its slot, with and without the favour. */
+function favourReport(): void {
+  const kind = (id: string): string => {
+    const d = db.item(id);
+    return d.type === 'weapon' ? 'weapon' : d.type === 'armor' ? (d.slot ?? 'body') : d.type === 'accessory' ? d.slot : '';
+  };
+  const N = 100000;
+  console.log(`\nFavoured slot: share of gear drops in the slot, favoured vs plain (${N / 1000}k kills each, favour ${BALANCE.loot.favour * 100}%). gear = drops per kill`);
+  const head = (src: string) => `${src}: gear fav plain, share fav plain, per tier holding the slot`;
+  console.log(`${'monster'.padEnd(20)} ${'slot'.padEnd(8)} | ${head('mob').padEnd(52)} | ${head('elite')}`);
+  for (const m of MONSTERS) {
+    if (!m.favours || !m.loot) continue;
+    const cells = (['mob', 'elite'] as LootSource[]).map((source) => {
+      const fav = seeded(31), plain = seeded(31);
+      let gear = 0, hit = 0, plainGear = 0, plainHit = 0;
+      const per: Partial<Record<string, [number, number]>> = {};
+      for (let i = 0; i < N; i++) {
+        const g = rollLoot(m.loot!, source, fav, 0, true, m.favours);
+        const p = rollLoot(m.loot!, source, plain, 0, true);
+        if (p) plainGear++;
+        if (p && kind(p.grant.itemId) === m.favours) plainHit++;
+        if (!g) continue;
+        gear++;
+        const inSlot = kind(g.grant.itemId) === m.favours;
+        if (inSlot) hit++;
+        if (db.lootTable(m.loot!).tiers[g.tier].some((e) => kind(e.itemId) === m.favours)) {
+          const t = (per[g.tier] ??= [0, 0]);
+          t[1]++;
+          if (inSlot) t[0]++;
+        }
+      }
+      const tiers = LOOT_TIERS.filter((t) => per[t]).map((t) => `${t[0]}${pct(per[t]![0] / per[t]![1])}`).join(' ');
+      return `${(gear / N).toFixed(3)} ${(plainGear / N).toFixed(3)}${pct(hit / Math.max(1, gear))}${pct(plainHit / Math.max(1, plainGear))}  ${tiers}`.padEnd(52);
+    });
+    console.log(`${m.id.padEnd(20)} ${m.favours.padEnd(8)} | ${cells.join(' | ')}`);
+  }
+}
+
 validateData();
 console.log(`${RUNS} battles per cell. win = win rate, hp = HP left after a win, t = turns, pot = potions used, rnd = random-button bot's win rate and HP left.`);
 console.log(`Elements: ${ELEMENTS.join(', ')}`);
@@ -407,6 +445,7 @@ function lootReport(): void {
   console.log(`Normal kills to the first Rare, with protection: ${streaks(true)}  (after ${BALANCE.loot.pityAfter} dry kills +${BALANCE.loot.pityStep * 100}% per kill, max +${BALANCE.loot.pityMax * 100}%)`);
 }
 if (!ONLY && !MONSTER_FILTER) lootReport();
+if (!ONLY && !MONSTER_FILTER) favourReport();
 
 table('Prologue road (should take about 2 turns and cost a few HP)', [
   { monster: 'burrow_rat', level: 1, gear: STARTER, potions: 0 },

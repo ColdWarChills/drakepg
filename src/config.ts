@@ -148,6 +148,11 @@ export const BALANCE = {
     pityAfter: 80,
     pityStep: 0.001,
     pityMax: 0.2,
+    /**
+     * A monster's favoured slot (`MonsterDef.favours`): when its gear drop hits a tier that holds pieces for that slot,
+     * this chance narrows the pick to those pieces. Not a drop chance (cheat rates don't touch it).
+     */
+    favour: 0.5,
   },
   /** Chance that a gear drop is a Sigil, per tier. */
   sigilChance: {

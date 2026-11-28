@@ -18,6 +18,14 @@ import type { Apply, ClassDef, ClassId, EliteAffixDef, FeatureDef, FlightDef, Fl
 const GEAR_TYPES: ItemDef['type'][] = ['weapon', 'armor', 'accessory'];
 const isGearType = (t: ItemDef['type']) => GEAR_TYPES.includes(t);
 
+/** The gear slot kind a piece is for (`MonsterDef.favours`): weapon, an armor slot, ring or necklace. None for non-gear. */
+export function gearKind(def: ItemDef): MonsterDef['favours'] {
+  if (def.type === 'weapon') return 'weapon';
+  if (def.type === 'armor') return def.slot ?? 'body';
+  if (def.type === 'accessory') return def.slot;
+  return undefined;
+}
+
 /** Build an id -> def lookup and fail loudly on duplicate ids. */
 function index<T extends { id: string }>(kind: string, list: T[]): Map<string, T> {
   const map = new Map<string, T>();
@@ -88,6 +96,11 @@ export function validateData(): void {
       if (isGearType(t)) throw new Error(`Monster ${m.id}: gear ${d.itemId} belongs in a loot table, not drops`);
     }
     if (m.loot) db.lootTable(m.loot);
+    if (m.favours) {
+      const tiers = m.loot ? Object.values(db.lootTable(m.loot).tiers) : [];
+      if (!tiers.some((list) => list.some((e) => gearKind(db.item(e.itemId)) === m.favours)))
+        throw new Error(`Monster ${m.id}: favours ${m.favours} but its loot table has no piece for it`);
+    }
     if (m.attacks.length === 0) throw new Error(`Monster ${m.id} has no attacks`);
     m.attacks.forEach((a) => checkApplies(a.applies));
     m.phase?.attacks?.forEach((a) => checkApplies(a.applies));

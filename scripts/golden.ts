@@ -13,6 +13,7 @@ import { makeElite } from '../src/game/Elites';
 import { refreshBoard, takeHunt } from '../src/game/Guild';
 import { makeHeroic } from '../src/game/Heroic';
 import { grantFor } from '../src/game/Items';
+import { rollLoot } from '../src/game/Loot';
 import { makeImpling } from '../src/game/Lucky';
 import { rollChestLoot } from '../src/game/Chests';
 import { hone, reinforce } from '../src/game/Forge';
@@ -217,6 +218,17 @@ const extras: Record<string, unknown> = {};
   });
   extras.rework = { steps, gear: piece, gold: reworker.data.gold, anchors: reworker.countItem(ANCHOR_STONE) };
 }
+// Favoured slots (`MonsterDef.favours`, src/game/Loot.ts): gear rolls of favouring monsters, each case on its own seed.
+// The last case favours weapons at boss odds, so a Rare (all weapons) still makes the favour call.
+extras.favour = [
+  ...['mossling', 'volt_eel', 'rime_acolyte', 'vent_wyrmling'].flatMap((id) =>
+    (['mob', 'elite'] as const).map((source) => ({ table: db.monster(id).loot!, source, favours: db.monster(id).favours })),
+  ),
+  { table: 'fen', source: 'boss' as const, favours: 'weapon' as const },
+].map((c, i) => {
+  const rng = seeded(9100 + i);
+  return { ...c, drops: Array.from({ length: 60 }, () => rollLoot(c.table, c.source, rng, 0, true, c.favours)) };
+});
 
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify({ fights, extras }));
