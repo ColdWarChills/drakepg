@@ -211,7 +211,7 @@ const GATE_WAKE = { roomId: 'road_gate', x: 1120, y: 640 };
 /** After a loss in the fen beyond Reedwatch you wake at its healer instead of walking back from Brindlemoor. */
 const REEDWATCH_WAKE = { roomId: 'reedwatch', x: 707, y: 650 };
 /** Chapter 3: wake at Hearthold's fire. */
-const HEARTHOLD_WAKE = { roomId: 'hearthold', x: 900, y: 650 };
+const HEARTHOLD_WAKE = { roomId: 'hearthold', x: 866, y: 650 };
 
 export const ROOMS: RoomDef[] = [
   // Prologue: three rooms of road walked right to left, one way into Brindlemoor's east gate (the town has no exit back).
@@ -1007,7 +1007,7 @@ export const ROOMS: RoomDef[] = [
     id: 'hearthold',
     name: 'Hearthold',
     map: { area: 'frostfang', x: 1, y: 1 },
-    town: { x: 900, y: 650 },
+    town: { x: 866, y: 650 },
     background: 'bg_hearthold',
     backdrop: { kind: 'village' },
     walk: [590, 700],
@@ -1034,7 +1034,7 @@ export const ROOMS: RoomDef[] = [
         id: 'gunnar',
         name: 'Gunnar',
         title: 'Trader',
-        x: 620,
+        x: 600,
         y: 610,
         look: { shape: 'humanoid', color: 0x8d6e63, accent: 0x3e2723, scale: 1.1, art: 'npc_gunnar' },
         role: {
@@ -1076,7 +1076,7 @@ export const ROOMS: RoomDef[] = [
         id: 'hearthkeeper_moll',
         name: 'Moll',
         title: 'Hearthkeeper',
-        x: 1000,
+        x: 1007,
         y: 610,
         look: { shape: 'humanoid', color: 0xc62828, accent: 0xffe0b2, scale: 1, art: 'npc_hearthkeeper_moll' },
         role: { kind: 'inn' },
@@ -1096,7 +1096,7 @@ export const ROOMS: RoomDef[] = [
         id: 'sled_bram',
         name: 'Bram',
         title: 'Sled Driver',
-        x: 790,
+        x: 742,
         y: 612,
         look: { shape: 'humanoid', color: 0x6b3a2a, accent: 0xe8dcc8, scale: 1, art: 'npc_sled_bram' },
         role: { kind: 'coach' },

@@ -10537,7 +10537,7 @@
    "monsterCount": 3,
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -10550,7 +10550,7 @@
     "y": 1
    },
    "town": {
-    "x": 900,
+    "x": 866,
     "y": 650
    },
    "background": "bg_hearthold",
@@ -10602,7 +10602,7 @@
      "id": "gunnar",
      "name": "Gunnar",
      "title": "Trader",
-     "x": 620,
+     "x": 600,
      "y": 610,
      "look": {
       "shape": "humanoid",
@@ -10653,7 +10653,7 @@
      "id": "hearthkeeper_moll",
      "name": "Moll",
      "title": "Hearthkeeper",
-     "x": 1000,
+     "x": 1007,
      "y": 610,
      "look": {
       "shape": "humanoid",
@@ -10693,7 +10693,7 @@
      "id": "sled_bram",
      "name": "Bram",
      "title": "Sled Driver",
-     "x": 790,
+     "x": 742,
      "y": 612,
      "look": {
       "shape": "humanoid",
@@ -10758,7 +10758,7 @@
    "monsterCount": 3,
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -10803,7 +10803,7 @@
    },
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -10865,7 +10865,7 @@
    },
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -10910,7 +10910,7 @@
    "monsterCount": 2,
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -10988,7 +10988,7 @@
    },
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -11041,7 +11041,7 @@
    },
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -11087,7 +11087,7 @@
    "monsterCount": 3,
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -11164,7 +11164,7 @@
    },
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -11211,7 +11211,7 @@
    },
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   }
