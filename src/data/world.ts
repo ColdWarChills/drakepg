@@ -209,7 +209,7 @@ const ROAD_WAKE = { roomId: 'road_cart', x: 920, y: 640 };
 /** A loss to the gate guard: wake by Pell, at the far side of the gate room (HP is restored after a loss). */
 const GATE_WAKE = { roomId: 'road_gate', x: 1120, y: 640 };
 /** After a loss in the fen beyond Reedwatch you wake at its healer instead of walking back from Brindlemoor. */
-const REEDWATCH_WAKE = { roomId: 'reedwatch', x: 840, y: 650 };
+const REEDWATCH_WAKE = { roomId: 'reedwatch', x: 707, y: 650 };
 /** Chapter 3: wake at Hearthold's fire. */
 const HEARTHOLD_WAKE = { roomId: 'hearthold', x: 900, y: 650 };
 
@@ -696,7 +696,7 @@ export const ROOMS: RoomDef[] = [
     id: 'reedwatch',
     name: 'Reedwatch',
     map: { area: 'fen', x: 7, y: 0 },
-    town: { x: 840, y: 650 },
+    town: { x: 707, y: 650 },
     background: 'bg_reedwatch',
     backdrop: { kind: 'outpost' },
     walk: [590, 700],
@@ -710,7 +710,7 @@ export const ROOMS: RoomDef[] = [
         id: 'captain_hale',
         name: 'Captain Hale',
         title: 'Reedwatch Captain',
-        x: 280,
+        x: 273,
         y: 615,
         look: { shape: 'humanoid', color: 0x2e5e4e, accent: 0xb0bec5, scale: 1.05, art: 'npc_captain_hale' },
         role: { kind: 'talk' },
@@ -723,7 +723,7 @@ export const ROOMS: RoomDef[] = [
         id: 'wren',
         name: 'Wren',
         title: 'Quartermaster',
-        x: 600,
+        x: 583,
         y: 605,
         look: { shape: 'humanoid', color: 0x8d6e63, accent: 0x3e2723, scale: 0.95, art: 'npc_wren' },
         role: {
@@ -756,7 +756,7 @@ export const ROOMS: RoomDef[] = [
         id: 'ottilie',
         name: 'Sister Ottilie',
         title: 'Healer',
-        x: 900,
+        x: 852,
         y: 610,
         look: { shape: 'humanoid', color: 0xe8e2d0, accent: 0x5c7a8a, scale: 1, art: 'npc_ottilie' },
         role: { kind: 'inn' },
@@ -766,7 +766,7 @@ export const ROOMS: RoomDef[] = [
         id: 'guild_ivo',
         name: 'Ivo',
         title: 'Guild Clerk',
-        x: 440,
+        x: 428,
         y: 605,
         look: { shape: 'humanoid', color: 0x2e7d5b, accent: 0x8d6e63, scale: 1, art: 'npc_guild_ivo' },
         role: { kind: 'guild' },
@@ -776,7 +776,7 @@ export const ROOMS: RoomDef[] = [
         id: 'ferry_nell',
         name: 'Nell',
         title: 'Ferrywoman',
-        x: 1090,
+        x: 1007,
         y: 612,
         look: { shape: 'humanoid', color: 0x4f6b4a, accent: 0xc9b98a, scale: 1, art: 'npc_ferry_nell' },
         role: { kind: 'coach' },

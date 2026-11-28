@@ -9888,7 +9888,7 @@
     "y": 0
    },
    "town": {
-    "x": 840,
+    "x": 707,
     "y": 650
    },
    "background": "bg_reedwatch",
@@ -9919,7 +9919,7 @@
      "id": "captain_hale",
      "name": "Captain Hale",
      "title": "Reedwatch Captain",
-     "x": 280,
+     "x": 273,
      "y": 615,
      "look": {
       "shape": "humanoid",
@@ -9940,7 +9940,7 @@
      "id": "wren",
      "name": "Wren",
      "title": "Quartermaster",
-     "x": 600,
+     "x": 583,
      "y": 605,
      "look": {
       "shape": "humanoid",
@@ -9984,7 +9984,7 @@
      "id": "ottilie",
      "name": "Sister Ottilie",
      "title": "Healer",
-     "x": 900,
+     "x": 852,
      "y": 610,
      "look": {
       "shape": "humanoid",
@@ -10004,7 +10004,7 @@
      "id": "guild_ivo",
      "name": "Ivo",
      "title": "Guild Clerk",
-     "x": 440,
+     "x": 428,
      "y": 605,
      "look": {
       "shape": "humanoid",
@@ -10024,7 +10024,7 @@
      "id": "ferry_nell",
      "name": "Nell",
      "title": "Ferrywoman",
-     "x": 1090,
+     "x": 1007,
      "y": 612,
      "look": {
       "shape": "humanoid",
@@ -10090,7 +10090,7 @@
    "monsterCount": 3,
    "wakeAt": {
     "roomId": "reedwatch",
-    "x": 840,
+    "x": 707,
     "y": 650
    }
   },
@@ -10149,7 +10149,7 @@
    },
    "wakeAt": {
     "roomId": "reedwatch",
-    "x": 840,
+    "x": 707,
     "y": 650
    }
   },
@@ -10195,7 +10195,7 @@
    "monsterCount": 2,
    "wakeAt": {
     "roomId": "reedwatch",
-    "x": 840,
+    "x": 707,
     "y": 650
    }
   },
@@ -10273,7 +10273,7 @@
    },
    "wakeAt": {
     "roomId": "reedwatch",
-    "x": 840,
+    "x": 707,
     "y": 650
    }
   },
@@ -10327,7 +10327,7 @@
    },
    "wakeAt": {
     "roomId": "reedwatch",
-    "x": 840,
+    "x": 707,
     "y": 650
    }
   },
@@ -10373,7 +10373,7 @@
    "monsterCount": 3,
    "wakeAt": {
     "roomId": "reedwatch",
-    "x": 840,
+    "x": 707,
     "y": 650
    }
   },
@@ -10450,7 +10450,7 @@
    },
    "wakeAt": {
     "roomId": "reedwatch",
-    "x": 840,
+    "x": 707,
     "y": 650
    }
   },
@@ -10497,7 +10497,7 @@
    },
    "wakeAt": {
     "roomId": "reedwatch",
-    "x": 840,
+    "x": 707,
     "y": 650
    }
   },
