@@ -121,8 +121,8 @@ namespace Drakepg
         Actor player;
         string playerGear = "";
         readonly List<Npc> npcs = new List<Npc>();
-        /// <summary>The people standing here as x and half width (PeopleSpans): monsters keep clear of them.</summary>
-        List<Vector2> people = new List<Vector2>();
+        /// <summary>The boxes of what stands still here (people, exit arrows and names): monsters and chests keep clear of them.</summary>
+        readonly List<Rect> standing = new List<Rect>();
         readonly List<Mob> mobs = new List<Mob>();
         readonly List<Hit> hits = new List<Hit>();
         readonly List<Thing> things = new List<Thing>();
@@ -267,6 +267,14 @@ namespace Drakepg
         void SpawnMonsters()
         {
             if (room.ZoneId == null) return;
+            var roaming = LayOut(out var chestData);
+            foreach (var r in roaming) AddMob(r);
+            if (chestData != null) AddChest(chestData);
+        }
+
+        /// <summary>Who stands where on arrival: the remembered or refilled monsters and chest, or a fresh fill, kept clear of everything.</summary>
+        List<RoamingMonster> LayOut(out Chest chestOut)
+        {
             var memory = Session.RoomMemory(room.Id);
             var count = room.MonsterCount ?? 0;
             var now = Time.realtimeSinceStartupAsDouble;
@@ -283,13 +291,13 @@ namespace Drakepg
                     var gone = won || data.Outcome == "escaped";
                     roaming = snap.Monsters.ToList();
                     nextUid = snap.Monsters.Select(m => m.Uid).DefaultIfEmpty(0).Max() + 1;
-                    // The room's clock ran on during the fight (the one you fought still counted until it fell)...
-                    Refill(roaming, now);
-                    // ...and starts now if this fight left the room short.
-                    roaming.RemoveAll(m => gone && m.Uid == snap.FightingUid);
-                    Refill(roaming, now);
                     // A beaten mimic is gone; a chest you didn't touch is still there.
                     chestData = won && snap.FightingUid == Monsters.MimicUid ? null : memory?.Chest;
+                    // The room's clock ran on during the fight (the one you fought still counted until it fell)...
+                    Refill(roaming, now, chestData);
+                    // ...and starts now if this fight left the room short.
+                    roaming.RemoveAll(m => gone && m.Uid == snap.FightingUid);
+                    Refill(roaming, now, chestData);
                     if (data.Outcome == "fled")
                     {
                         safeUntil = Now + (float)Db.B.FleeGraceSeconds;
@@ -314,16 +322,19 @@ namespace Drakepg
                 chestData = memory.Chest;
                 nextUid = roaming.Select(m => m.Uid).DefaultIfEmpty(0).Max() + 1;
                 var missing = Math.Max(0, count - roaming.Count);
-                var back = Refill(roaming, now);
+                var had = roaming.Count;
+                var back = Refill(roaming, now, chestData);
                 // Fully refilled while you were away: another chance at a chest.
-                if (chestData == null && missing > 0 && back >= missing) chestData = NewChest(roaming);
+                var rolled = chestData == null && missing > 0 && back >= missing;
+                if (rolled) chestData = NewChest(roaming);
+                Rearrange(roaming, had, chestData, rolled);
             }
 
             if (roaming == null)
             {
                 roaming = new List<RoamingMonster>();
                 refillAt = null;
-                for (int i = 0; i < count; i++) roaming.Add(NewRoamer(roaming));
+                for (int i = 0; i < count; i++) roaming.Add(NewRoamer(roaming, null));
                 chestData = NewChest(roaming, true);
                 // Testing: a new character's first monster room has a Lucky Impling.
                 if (Session.LuckyNext && roaming.Count > 0 && !roaming.Any(m => Monsters.IsLucky(m.MonsterId)))
@@ -332,22 +343,28 @@ namespace Drakepg
                     var last = roaming[roaming.Count - 1];
                     roaming[roaming.Count - 1] = new RoamingMonster { Uid = last.Uid, MonsterId = Monsters.LuckyId, X = last.X, Y = last.Y };
                 }
+                // A side room's own chest stays where the room puts it; a rolled one may move.
+                Rearrange(roaming, 0, chestData, room.Chest == null);
             }
             // Give some room: nobody stays right next to you when you arrive or come back from a fight. After Try again
             // they stand a little past the range they notice you from, so you can get ready and walk in when you choose.
             var space = retry ? (float)Db.B.MonsterAggroRange + 40 : 260;
+            bool Out(float v) => v < 80 || v > Design.Width - 80;
+            bool Clear(RoamingMonster m, float x) => !Out(x) && ClearAt(m, x, (float)m.Y, roaming, chestData) >= ClearGap;
             foreach (var m in roaming)
             {
-                if (Math.Abs(m.X - player.X) < space)
+                if (Math.Abs(m.X - player.X) >= space) continue;
+                var away = m.X < player.X ? -1 : 1;
+                float x = player.X + away * space, flip = player.X - away * space;
+                // Straight out (or the other side), clear of everything; after Try again, also off the others' spots
+                // so two pushed alike don't hide each other. Neither clear: a clear spot that far from you elsewhere.
+                float? to = retry ? SpacedX(m, away) ?? SpacedX(m, -away) : Clear(m, x) ? x : Clear(m, flip) ? flip : (float?)null;
+                if (to.HasValue) m.X = to.Value;
+                else
                 {
-                    var away = m.X < player.X ? -1 : 1;
-                    var x = player.X + away * space;
-                    var flip = player.X - away * space;
-                    bool Out(float v) => v < 80 || v > Design.Width - 80;
-                    // The other side when this one is off the walk, or on a person (and the other side isn't).
-                    m.X = Out(x) ? flip : OnPerson(m, x) && !Out(flip) && !OnPerson(m, flip) ? flip : x;
-                    // After Try again, two pushed to the same spot would hide each other: step further out.
-                    if (retry) m.X = SpacedX(m, away) ?? SpacedX(m, -away) ?? m.X;
+                    var p = SpotFor(m, roaming, chestData, space);
+                    m.X = p.x;
+                    m.Y = p.y;
                 }
             }
             float? SpacedX(RoamingMonster m, int away)
@@ -355,43 +372,45 @@ namespace Drakepg
                 for (int k = 0; k < 4; k++)
                 {
                     var x = player.X + away * (space + k * MobGap.x);
-                    if (x < 80 || x > Design.Width - 80) return null;
-                    if (!OnPerson(m, x) && roaming.All(o => o == m || Math.Abs(o.X - x) >= MobGap.x || Math.Abs(o.Y - m.Y) >= MobGap.y)) return x;
+                    if (Out(x)) return null;
+                    if (Clear(m, x) && roaming.All(o => o == m || Math.Abs(o.X - x) >= MobGap.x || Math.Abs(o.Y - m.Y) >= MobGap.y)) return x;
                 }
                 return null;
             }
-            foreach (var r in roaming) AddMob(r);
-            if (chestData != null) AddChest(chestData);
+            chestOut = chestData;
+            return roaming;
         }
 
         /// <summary>A freshly spawned roaming monster (maybe an Elite, at most `BALANCE.elite.maxPerRoom` per room).</summary>
-        RoamingMonster NewRoamer(List<RoamingMonster> taken)
+        RoamingMonster NewRoamer(List<RoamingMonster> taken, Chest chestData)
         {
             var zone = Db.Zone(room.ZoneId);
-            // Which monster first, then a spot that fits its width (clear of the people in the room).
-            Vector2 Spot(string id, string elite) => FindSpawnPoint(taken.Select(m => new Vector2((float)m.X, (float)m.Y)), MobHalfWidth(id, elite));
+            // Which monster first, then a spot that fits it (figure and name clear of the room, the chest and the others).
+            RoamingMonster Placed(RoamingMonster r)
+            {
+                var p = SpotFor(r, taken, chestData);
+                r.X = p.x;
+                r.Y = p.y;
+                return r;
+            }
             // Monsters are visible, so tougher ones can appear; their level label warns you.
             // Now and then a Lucky Impling instead (at most one per room).
             if (!taken.Any(m => Monsters.IsLucky(m.MonsterId)) && Monsters.RollLucky(Rng))
-            {
-                var lucky = Spot(Monsters.LuckyId, null);
-                return new RoamingMonster { Uid = nextUid++, MonsterId = Monsters.LuckyId, X = lucky.x, Y = lucky.y };
-            }
+                return Placed(new RoamingMonster { Uid = nextUid++, MonsterId = Monsters.LuckyId });
             var monsterId = Rng.WeightedPick(zone.Encounters, e => e.Weight).MonsterId;
             var elites = taken.Count(m => m.Elite != null);
             var elitesOn = (Features.On(P, "elites") && Monsters.EliteAllowed(Db.Monster(monsterId), P.Level)) || Cheats.Elites;
             var elite = elitesOn && (elites < Db.B.Elite.MaxPerRoom || Cheats.Elites)
                 ? Monsters.RollElite(Rng, Quests.WantsElite(P) || Guild.HuntWantsElite(P))
                 : null;
-            var pos = Spot(monsterId, elite);
-            return new RoamingMonster { Uid = nextUid++, MonsterId = monsterId, Elite = elite, X = pos.x, Y = pos.y };
+            return Placed(new RoamingMonster { Uid = nextUid++, MonsterId = monsterId, Elite = elite });
         }
 
-        /// <summary>Run the room's refill clock (RoomRefill) up to `now`: add the monsters that came back. Returns how many.</summary>
-        int Refill(List<RoamingMonster> roaming, double now)
+        /// <summary>Run the room's refill clock (RoomRefill) up to `now`: add the monsters that came back (clear of `chestData`). Returns how many.</summary>
+        int Refill(List<RoamingMonster> roaming, double now, Chest chestData)
         {
             var add = RoomRefill.Step(ref refillAt, now, roaming.Count, room.MonsterCount ?? 0, Db.B.RespawnSeconds);
-            for (int i = 0; i < add; i++) roaming.Add(NewRoamer(roaming));
+            for (int i = 0; i < add; i++) roaming.Add(NewRoamer(roaming, chestData));
             return add;
         }
 
@@ -403,7 +422,7 @@ namespace Drakepg
             if (!(refillAt is double due) || due > now) return;
             var roaming = Roamers();
             var have = roaming.Count;
-            Refill(roaming, now);
+            Refill(roaming, now, chest?.Data);
             for (int i = have; i < roaming.Count; i++) AddMob(roaming[i], true);
         }
 
@@ -414,7 +433,7 @@ namespace Drakepg
             if (first && room.Chest != null) return new Chest { X = room.Chest.X, Y = room.Chest.Y, Mimic = false, Book = room.Chest.Book };
             var roll = Monsters.RollChest(Rng);
             if (roll == null) return null;
-            var pos = FindSpawnPoint(taken.Select(m => new Vector2((float)m.X, (float)m.Y)));
+            var pos = ChestSpot(taken);
             return new Chest { X = pos.x, Y = pos.y, Mimic = roll.Value && Features.On(P, "mimics") };
         }
 
@@ -705,36 +724,141 @@ namespace Drakepg
             Anim.After(0.65f, () => GameRoot.I.Go(new BattleScreen(setup), 0.2f));
         }
 
-        /// <summary>
-        /// A spot away from the player and from `taken` (monsters placed so far). A monster `half` wide (half its drawn
-        /// width) also keeps clear of the people in the room; a chest passes no width and only keeps the old rules.
-        /// </summary>
-        Vector2 FindSpawnPoint(IEnumerable<Vector2> takenSeq, float? half = null) =>
-            PickSpot(Top, Bottom, player.X, takenSeq.ToList(), half.HasValue ? people : new List<Vector2>(), half ?? 0);
+        // --- Where things stand: one gap rule for monsters, chests, people and exits ---
 
-        /// <summary>Drawn room (design px) kept between a monster's figure and a person's, edge to edge.</summary>
-        public const float PersonGap = 20;
+        /// <summary>Drawn room (design px) kept between two things in a room, edge to edge.</summary>
+        public const float ClearGap = 20;
+
+        /// <summary>A line of map lettering's width (design px), on the generous side of the drawn text.</summary>
+        public static float TextWidth(string text, float size) => text.Length * size * 0.52f;
+
+        /// <summary>The gap between two boxes, edge to edge: the larger of the across and the up-down gap (negative when they overlap).</summary>
+        public static float Gap(Rect a, Rect b) =>
+            Math.Max(Math.Max(a.xMin - b.xMax, b.xMin - a.xMax), Math.Max(a.yMin - b.yMax, b.yMin - a.yMax));
+
+        static float Gap(IList<Rect> a, IList<Rect> b)
+        {
+            var g = float.PositiveInfinity;
+            foreach (var x in a)
+                foreach (var y in b)
+                    g = Math.Min(g, Gap(x, y));
+            return g;
+        }
+
+        /// <summary>A figure's drawn size before scaling (as Figure draws art without a weapon, or its stand-in shape).</summary>
+        public static Vector2 FigureSize(Look look)
+        {
+            var key = Art.Pick(look.Art);
+            if (key == null) return look.Shape == "humanoid" ? new Vector2(60, 200) : new Vector2(130, 140);
+            var size = Art.Size(Art.Get(key));
+            return size * Mathf.Min(Figure.ArtHeight / size.y, Figure.ArtMaxWidth / size.x);
+        }
+
+        /// <summary>How much bigger things draw lower on screen (as Place sizes them).</summary>
+        static float DepthScale(float y, float top, float bottom) => 0.9f + 0.1f * Mathf.Clamp01((y - top) / (bottom - top));
+
+        /// <summary>A roaming monster's name line. A shape as well as the color, so level vs yours reads without color: ▲▲ much higher, ▲ higher, ▼ much lower.</summary>
+        static string MobLabelText(MonsterDef def, int level)
+        {
+            var diff = def.Level - level;
+            var mark = diff >= 2 ? "▲▲ " : diff == 1 ? "▲ " : diff <= -2 ? "▼ " : "";
+            return $"{def.Name}  {mark}Lv {def.Level}{(def.Tough ? "  ·  Tough" : "")}";
+        }
+
+        /// <summary>A roaming monster's boxes standing at x, y: its figure (with its walk bob), then its name line and any ELITE or LUCKY tag over it.</summary>
+        public static Rect[] MobBoxes(MonsterDef def, bool tagged, int level, float x, float y, float top, float bottom)
+        {
+            var size = FigureSize(def.Look) * ((float)def.Look.Scale * 0.85f * MapScale * DepthScale(y, top, bottom));
+            var lw = TextWidth(MobLabelText(def, level), 15);
+            var lh = LabelHeight * (tagged ? 2 : 1);
+            var labelBottom = y - size.y - 8;
+            return new[] { new Rect(x - size.x / 2, y - size.y - 8, size.x, size.y + 8), new Rect(x - lw / 2, labelBottom - lh, lw, lh) };
+        }
+
+        /// <summary>A person's boxes: the figure (at least the 120 px click box wide), then the name with room for a quest marker over it.</summary>
+        public static Rect[] PersonBoxes(NpcDef d, float top, float bottom)
+        {
+            float x = (float)d.X, y = (float)d.Y;
+            var size = FigureSize(d.Look) * ((float)d.Look.Scale * MapScale * DepthScale(y, top, bottom));
+            var half = Math.Max(size.x / 2, 60);
+            var lw = Math.Max(TextWidth(d.Name, 17), 40);
+            var lh = LabelHeight + 95;
+            var labelBottom = y - size.y - 8;
+            return new[] { new Rect(x - half, y - size.y, half * 2, size.y), new Rect(x - lw / 2, labelBottom - lh, lw, lh) };
+        }
+
+        /// <summary>An open exit's boxes: its arrow (all the way through its bob), then its name (as DrawExits places them).</summary>
+        public static Rect[] ExitBoxes(RoomExit exit, float top, float bottom)
+        {
+            var w = TextWidth(exit.Label, 16);
+            const float h = LabelHeight;
+            if (exit.Side == "back")
+            {
+                float x = (float)exit.X, y = top - 70;
+                return new[] { new Rect(x - 26, y - 28, 52, 42), new Rect(x - w / 2, y - 46 - h / 2, w, h) };
+            }
+            if (exit.Side == "down")
+            {
+                float x = (float)exit.X, y = bottom + 2;
+                return new[] { new Rect(x - 22, y - 12, 44, 32), new Rect(x + 34, y - 2 - h / 2, w, h) };
+            }
+            var right = exit.Side == "right";
+            var ax = right ? Design.Width - 46 : 46;
+            var ay = (top + bottom) / 2 - 70;
+            return new[]
+            {
+                right ? new Rect(ax - 16, ay - 26, 46, 52) : new Rect(ax - 30, ay - 26, 46, 52),
+                right ? new Rect(ax - 10 - w, ay - 48 - h / 2, w, h) : new Rect(ax + 10, ay - 48 - h / 2, w, h),
+            };
+        }
+
+        /// <summary>A chest's box (body, lid and a mimic's twitch).</summary>
+        public static Rect ChestBox(float x, float y) => new Rect(x - 45, y - 72, 90, 81);
 
         /// <summary>
-        /// A spot for a monster `half` wide: away from the hero at `playerX`, from the monsters in `taken` and clear of
-        /// every person (`people`: x and half width; figures are taller than the walk band, so only x counts). 40 random
-        /// tries; when none passes, the try clearest of the people wins, then the roomiest. Never null: no refill is skipped.
+        /// How clear a monster's boxes are of what stands in the room (people, exits), the chest and the other monsters.
+        /// Between monsters only the names count: figures may overlap at different depths, a name must stay readable.
         /// </summary>
-        public static Vector2 PickSpot(float top, float bottom, float playerX, IList<Vector2> taken, IList<Vector2> people, float half)
+        public static float MobClearance(Rect[] mob, IList<Rect> standing, Rect? chest, IEnumerable<Rect[]> others)
+        {
+            var g = Gap(mob, standing);
+            if (chest.HasValue) g = Math.Min(g, Gap(mob, new[] { chest.Value }));
+            foreach (var o in others) g = Math.Min(g, Math.Min(Gap(mob[1], o[0]), Math.Min(Gap(mob[1], o[1]), Gap(mob[0], o[1]))));
+            return g;
+        }
+
+        /// <summary>How clear a chest is of what stands in the room and of the monsters (figures and names).</summary>
+        public static float ChestClearance(Rect chest, IList<Rect> standing, IEnumerable<Rect[]> mobs)
+        {
+            var one = new[] { chest };
+            var g = Gap(one, standing);
+            foreach (var m in mobs) g = Math.Min(g, Gap(one, m));
+            return g;
+        }
+
+        /// <summary>
+        /// A spot in the walk band: clear of everything by ClearGap (`clearAt`) first, at least `minFromPlayer` from the
+        /// hero at `playerX` when that is asked, then away from the hero and from the monsters in `taken`. 80 random
+        /// tries; when none is clear, the clearest wins. Never null: no refill is skipped.
+        /// </summary>
+        public static Vector2 PickSpot(float top, float bottom, float playerX, IList<Vector2> taken, Func<Vector2, float> clearAt, float minFromPlayer = 0)
         {
             var best = new Vector2(640, (top + bottom) / 2);
             float bestClear = float.NegativeInfinity, bestScore = float.NegativeInfinity;
-            for (int i = 0; i < 40; i++)
+            var bestFar = false;
+            for (int i = 0; i < 80; i++)
             {
                 var p = new Vector2(Random.Range(180, (int)Design.Width - 140 + 1), Random.Range((int)top + 10, (int)bottom - 10 + 1));
                 var fromPlayer = Math.Abs(p.x - playerX);
                 var fromOthers = taken.Count == 0 ? float.PositiveInfinity : taken.Min(m => Math.Abs(m.x - p.x));
-                var clear = Math.Min(PersonClearance(p.x, half, people), PersonGap);
-                if (fromPlayer > 320 && fromOthers > MobGap.x && clear >= PersonGap) return p;
+                var far = fromPlayer >= minFromPlayer;
+                var clear = Math.Min(clearAt(p), ClearGap);
+                if (far && clear >= ClearGap && fromPlayer > 320 && fromOthers > MobGap.x) return p;
                 var score = Math.Min(fromPlayer, 320) + Math.Min(fromOthers, MobGap.x * 2);
-                if (clear > bestClear || (clear == bestClear && score > bestScore))
+                if (far != bestFar ? far : clear != bestClear ? clear > bestClear : score > bestScore)
                 {
                     best = p;
+                    bestFar = far;
                     bestClear = clear;
                     bestScore = score;
                 }
@@ -742,37 +866,102 @@ namespace Drakepg
             return best;
         }
 
-        /// <summary>The gap (design px, edge to edge) between a figure `half` wide at `x` and the nearest person; negative when they overlap.</summary>
-        public static float PersonClearance(float x, float half, IList<Vector2> people) =>
-            people.Count == 0 ? float.PositiveInfinity : people.Min(q => Math.Abs(q.x - x) - q.y - half);
-
-        /// <summary>Half a figure's drawn width at map size (as Figure sizes art without a weapon, or its stand-in shape), nearest row.</summary>
-        public static float HalfWidth(Look look, float extra = 1)
+        /// <summary>A roaming monster's def (an Impling sized to the zone, an Elite made bigger), kept per kind while in the room.</summary>
+        MonsterDef MobDef(string monsterId, string elite)
         {
-            float w;
-            var key = Art.Pick(look.Art);
-            if (key != null)
+            var key = monsterId + "|" + elite;
+            if (mobDefs.TryGetValue(key, out var def)) return def;
+            var baseDef = Monsters.IsLucky(monsterId) ? Monsters.MakeImpling(Db.Zone(room.ZoneId)) : Db.Monster(monsterId);
+            def = elite != null ? Monsters.MakeElite(baseDef, elite) : baseDef;
+            mobDefs[key] = def;
+            return def;
+        }
+
+        readonly Dictionary<string, MonsterDef> mobDefs = new Dictionary<string, MonsterDef>();
+
+        Rect[] BoxesAt(RoamingMonster r, float x, float y)
+        {
+            var def = MobDef(r.MonsterId, r.Elite);
+            return MobBoxes(def, r.Elite != null || def.Lucky, P.Level, x, y, Top, Bottom);
+        }
+
+        static Rect? BoxOf(Chest c) => c == null ? (Rect?)null : ChestBox((float)c.X, (float)c.Y);
+
+        /// <summary>How clear `r` would be standing at x, y, with the other monsters where they are.</summary>
+        float ClearAt(RoamingMonster r, float x, float y, IEnumerable<RoamingMonster> all, Chest c) =>
+            MobClearance(BoxesAt(r, x, y), standing, BoxOf(c), all.Where(o => o != r).Select(o => BoxesAt(o, (float)o.X, (float)o.Y)).ToList());
+
+        /// <summary>
+        /// A spot for `r` clear of the room, the chest `c` and the monsters in `others` (see PickSpot), out of the range
+        /// monsters notice you from (or `minFromPlayer`) before anything else, so the arrival push leaves it alone.
+        /// </summary>
+        Vector2 SpotFor(RoamingMonster r, IList<RoamingMonster> others, Chest c, float? minFromPlayer = null)
+        {
+            var rest = others.Where(o => o != r).ToList();
+            var boxes = rest.Select(o => BoxesAt(o, (float)o.X, (float)o.Y)).ToList();
+            var chestBox = BoxOf(c);
+            return PickSpot(Top, Bottom, player.X, rest.Select(o => new Vector2((float)o.X, (float)o.Y)).ToList(),
+                p => MobClearance(BoxesAt(r, p.x, p.y), standing, chestBox, boxes), minFromPlayer ?? (float)Db.B.MonsterAggroRange);
+        }
+
+        /// <summary>The smallest gap in a room's layout: every monster against the room, the chest and each other.</summary>
+        float FillGap(List<RoamingMonster> roaming, Chest c)
+        {
+            var g = float.PositiveInfinity;
+            foreach (var r in roaming) g = Math.Min(g, ClearAt(r, (float)r.X, (float)r.Y, roaming, c));
+            if (c != null) g = Math.Min(g, ChestClearance(BoxOf(c).Value, standing, roaming.Select(o => BoxesAt(o, (float)o.X, (float)o.Y))));
+            return g;
+        }
+
+        /// <summary>
+        /// Placing one at a time can leave no clear strip for the last: when the layout isn't clear, place the monsters
+        /// from `from` on (and the chest, when `moveChest`) again a few times and keep the clearest. Only spots change.
+        /// </summary>
+        void Rearrange(List<RoamingMonster> roaming, int from, Chest c, bool moveChest)
+        {
+            var bestGap = FillGap(roaming, c);
+            if (bestGap >= ClearGap || from >= roaming.Count && !(moveChest && c != null)) return;
+            var best = roaming.Select(r => new Vector2((float)r.X, (float)r.Y)).ToList();
+            var bestChest = c == null ? Vector2.zero : new Vector2((float)c.X, (float)c.Y);
+            for (int k = 0; k < 20 && bestGap < ClearGap; k++)
             {
-                var size = Art.Size(Art.Get(key));
-                w = size.x * Mathf.Min(Figure.ArtHeight / size.y, Figure.ArtMaxWidth / size.x);
+                for (int i = from; i < roaming.Count; i++)
+                {
+                    var p = SpotFor(roaming[i], roaming.Take(i).ToList(), moveChest ? null : c);
+                    roaming[i].X = p.x;
+                    roaming[i].Y = p.y;
+                }
+                if (moveChest && c != null)
+                {
+                    var p = ChestSpot(roaming);
+                    c.X = p.x;
+                    c.Y = p.y;
+                }
+                var g = FillGap(roaming, c);
+                if (g <= bestGap) continue;
+                bestGap = g;
+                best = roaming.Select(r => new Vector2((float)r.X, (float)r.Y)).ToList();
+                if (c != null) bestChest = new Vector2((float)c.X, (float)c.Y);
             }
-            else w = look.Shape == "humanoid" ? 60 : 130;
-            return w * (float)look.Scale * MapScale * extra / 2;
+            for (int i = 0; i < roaming.Count; i++)
+            {
+                roaming[i].X = best[i].x;
+                roaming[i].Y = best[i].y;
+            }
+            if (c != null)
+            {
+                c.X = bestChest.x;
+                c.Y = bestChest.y;
+            }
         }
 
-        /// <summary>The people standing in a room as x and half width (at least half the 120 px click box).</summary>
-        public static List<Vector2> PeopleSpans(IEnumerable<NpcDef> defs) =>
-            defs.Select(d => new Vector2((float)d.X, Math.Max(HalfWidth(d.Look), 60))).ToList();
-
-        /// <summary>Half the drawn width of a roaming monster (mobs are drawn at 0.85 of their look; an Elite is bigger).</summary>
-        public static float MobHalfWidth(string monsterId, string elite)
+        /// <summary>A spot for a rolled chest: clear of the room's people, exits and monsters, then away from the hero and the monsters.</summary>
+        Vector2 ChestSpot(List<RoamingMonster> taken)
         {
-            var def = Db.Monster(monsterId);
-            if (elite != null) def = Monsters.MakeElite(def, elite);
-            return HalfWidth(def.Look, 0.85f);
+            var boxes = taken.Select(o => BoxesAt(o, (float)o.X, (float)o.Y)).ToList();
+            return PickSpot(Top, Bottom, player.X, taken.Select(m => new Vector2((float)m.X, (float)m.Y)).ToList(),
+                p => ChestClearance(ChestBox(p.x, p.y), standing, boxes));
         }
-
-        bool OnPerson(RoamingMonster m, float x) => PersonClearance(x, MobHalfWidth(m.MonsterId, m.Elite), people) < PersonGap;
 
         /// <summary>Push roaming monsters that crowd each other apart, a little each frame.</summary>
         void SeparateMobs(float dt)
@@ -828,7 +1017,7 @@ namespace Drakepg
             npc.Def = def;
             npc.Label = WorldLabel(def.Name, 17, Palette.Text);
             npcs.Add(npc);
-            people = PeopleSpans(npcs.Select(n => n.Def));
+            standing.AddRange(PersonBoxes(def, Top, Bottom));
             Place(npc);
             var h = npc.Height * npc.Scale;
             AddHit(x, y - h * 0.5f, 120, h, () =>
@@ -855,9 +1044,7 @@ namespace Drakepg
             var mob = MakeActor<Mob>(fig, x, y, (float)def.Look.Scale * 0.85f);
             var diff = def.Level - P.Level;
             var color = diff >= 2 ? Palette.TextBad : diff == 1 ? Palette.TextGold : diff <= -2 ? Palette.TextDim : Palette.Text;
-            // A shape as well as the color, so level vs yours reads without color: ▲▲ much higher, ▲ higher, ▼ much lower.
-            var mark = diff >= 2 ? "▲▲ " : diff == 1 ? "▲ " : diff <= -2 ? "▼ " : "";
-            mob.Label = WorldLabel($"{def.Name}  {mark}Lv {def.Level}{(def.Tough ? "  ·  Tough" : "")}", 15, color);
+            mob.Label = WorldLabel(MobLabelText(def, P.Level), 15, color);
             mob.Uid = r.Uid;
             mob.Def = def;
             mob.Timer = Random.Range(0.3f, 1.5f);
@@ -990,6 +1177,7 @@ namespace Drakepg
                     DrawBlocker(exit.Side, exit.Blocker ?? "thorns");
                     continue;
                 }
+                standing.AddRange(ExitBoxes(exit, Top, Bottom));
                 var arrow = Arrow(x, y, new[] { new Vector2(-16 * dir, -26), new Vector2(22 * dir, 0), new Vector2(-16 * dir, 26) });
                 Ui.Text(labels, x - 10 * dir, y - 48, exit.Label, 16, Palette.Text, true, exit.Side == "right" ? 1 : 0, 0.5f, stroke: true,
                     align: exit.Side == "right" ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
@@ -1017,6 +1205,7 @@ namespace Drakepg
                 return;
             }
             var y = Top - 70;
+            standing.AddRange(ExitBoxes(exit, Top, Bottom));
             var arrow = Arrow(x, y, new[] { new Vector2(-26, 14), new Vector2(0, -20), new Vector2(26, 14) });
             Ui.Text(labels, x, y - 46, exit.Label, 16, Palette.Text, true, 0.5f, 0.5f, stroke: true, align: TextAnchor.MiddleCenter);
             Anim.Float(0, -8, 0.5f, v => { if (arrow != null) arrow.SetPosition(x, y + v); }, Ease.SineInOut, repeat: -1, yoyo: true);
@@ -1039,6 +1228,7 @@ namespace Drakepg
             var path = Shapes.Create(World, 0, 0, 1);
             path.Ellipse(Design.Hex(0x3b2a1a, 0.45f), x, Bottom + 14, 170, 40);
             path.Ellipse(Design.Hex(0x3b2a1a, 0.3f), x, Bottom - 14, 120, 26);
+            standing.AddRange(ExitBoxes(exit, Top, Bottom));
             var arrow = Arrow(x, y, new[] { new Vector2(-22, -12), new Vector2(0, 14), new Vector2(22, -12) });
             Ui.Text(labels, x + 34, y - 2, exit.Label, 16, Palette.Text, true, 0, 0.5f, stroke: true);
             Anim.Float(0, 6, 0.5f, v => { if (arrow != null) arrow.SetPosition(x, y + v); }, Ease.SineInOut, repeat: -1, yoyo: true);
@@ -1617,26 +1807,34 @@ namespace Drakepg
                         m.Timer -= dt;
                         if (m.Timer <= 0)
                         {
-                            // Wander somewhere no other monster is standing, never onto a person (none clear: stay a while).
+                            // Wander somewhere clear of the people, the exits, the chest and the others' names (where they
+                            // stand and where they are heading), best where no other monster is standing.
+                            var tagged = m.Tag != null;
+                            var others = mobs.Where(o => o != m).ToList();
+                            var boxes = others.Select(o => MobBoxes(o.Def, o.Tag != null, P.Level, o.X, o.Y, Top, Bottom))
+                                .Concat(others.Where(o => o.State == "wander" && o.Target.HasValue)
+                                    .Select(o => MobBoxes(o.Def, o.Tag != null, P.Level, o.Target.Value.x, o.Target.Value.y, Top, Bottom)))
+                                .ToList();
+                            var chestBox = BoxOf(chest?.Data);
+                            float Clear(Vector2 t) => Math.Min(MobClearance(MobBoxes(m.Def, tagged, P.Level, t.x, t.y, Top, Bottom), standing, chestBox, boxes), ClearGap);
                             Vector2? pick = null;
-                            var half = HalfWidth(m.Def.Look, 0.85f);
-                            for (int i = 0; i < 6; i++)
+                            float pickClear = float.NegativeInfinity;
+                            var pickSpaced = false;
+                            for (int i = 0; i < 10; i++)
                             {
                                 var t = new Vector2(Mathf.Clamp(m.X + Random.Range(-220, 221), 120, Design.Width - 120), Random.Range((int)Top + 5, (int)Bottom - 5 + 1));
-                                if (PersonClearance(t.x, half, people) < PersonGap) continue;
-                                pick = t;
-                                if (mobs.All(o => o == m || Math.Abs(o.X - t.x) >= MobGap.x || Math.Abs(o.Y - t.y) >= MobGap.y)) break;
+                                var c = Clear(t);
+                                var spaced = mobs.All(o => o == m || Math.Abs(o.X - t.x) >= MobGap.x || Math.Abs(o.Y - t.y) >= MobGap.y);
+                                if (c > pickClear || (c == pickClear && spaced && !pickSpaced))
+                                {
+                                    pick = t;
+                                    pickClear = c;
+                                    pickSpaced = spaced;
+                                }
+                                if (c >= ClearGap && spaced) break;
                             }
-                            // Standing on someone already (pushed or chased there) and no roll clear: step straight off them.
-                            if (pick == null && PersonClearance(m.X, half, people) < PersonGap)
-                            {
-                                var q = people.OrderBy(o => Math.Abs(o.x - m.X)).First();
-                                var side = m.X >= q.x ? 1 : -1;
-                                var reach = q.y + half + PersonGap + 1;
-                                var x = q.x + side * reach;
-                                if (x < 120 || x > Design.Width - 120) x = q.x - side * reach;
-                                pick = new Vector2(x, m.Y);
-                            }
+                            // No roll clear: stay a while where it stands, unless a roll is clearer than that (pushed or chased onto something).
+                            if (pickClear < ClearGap && Clear(new Vector2(m.X, m.Y)) >= pickClear) pick = null;
                             if (pick.HasValue)
                             {
                                 m.Target = pick;
