@@ -9984,7 +9984,7 @@
      "id": "ottilie",
      "name": "Sister Ottilie",
      "title": "Healer",
-     "x": 830,
+     "x": 900,
      "y": 610,
      "look": {
       "shape": "humanoid",
@@ -10024,7 +10024,7 @@
      "id": "ferry_nell",
      "name": "Nell",
      "title": "Ferrywoman",
-     "x": 1000,
+     "x": 1090,
      "y": 612,
      "look": {
       "shape": "humanoid",
