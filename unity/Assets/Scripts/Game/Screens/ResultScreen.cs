@@ -266,6 +266,8 @@ namespace Drakepg
                 var weak = weapon.Weak.Select(e => ("el_" + e, L(e), $"Takes {JsMath.Str(-ResistOf(data.Monster, e))}% more from {L(e)}.")).ToList();
                 if (weapon.WeakBlunt) weak.Add(("spot_blunt", "Blunt", $"Takes {JsMath.Str(data.Monster.WeakTo.Blunt.Value)}% more from Blunt skills."));
                 if (weapon.WeakPoison) weak.Add(("spot_poison", "Poison", $"Poison hurts it {JsMath.Str(data.Monster.WeakTo.Poison.Value)}% more."));
+                // More than two weak spots don't fit one line: they stay on the wrapping "Weak to" row below.
+                if (!WeakOnLine(weapon)) weak.Clear();
                 var does = weapon.Effect == "absorbed" ? "heal it" : weapon.Effect == "no effect" ? "do nothing to it" : "do less to it";
                 row.Add(Token("el_" + weapon.Element, $"{L(weapon.Element)} weapon", $"Your weapon's {L(weapon.Element)} hits {does}."));
                 row.Add(Word($"{L(weapon.Element)} weapon: {weapon.Effect}.", 21, Palette.TextBad, true, 2, weak.Count > 0 ? 14 : 0));
@@ -346,7 +348,7 @@ namespace Drakepg
                 Row("Resisted", parts);
             }
             // The weapon line above already names its weak spots.
-            if (data.Monster != null && WeaponHint() == null)
+            if (data.Monster != null && !WeakOnLine(WeaponHint()))
             {
                 var spots = WeakSpots(data.Monster);
                 Row("Weak to", spots.Count > 0 ? spots : new List<VisualElement> { Word("nothing", 20, Palette.TextDim, false) }, wrap: 410);
@@ -395,8 +397,15 @@ namespace Drakepg
         const float LineStep = 34;
 
         /// <summary>How much taller the loss card's sheet is for its extra lines (unspent stat points).</summary>
-        // (The weapon line takes the "Weak to" row's place, so it needs no more room.)
-        float DefeatGrow() => RoomScreen.PointsHint(Session.Player) != null ? LineStep : 0;
+        // (A weapon line that names the weak spots takes the "Weak to" row's place, so only a line without them needs room.)
+        float DefeatGrow()
+        {
+            var weapon = WeaponHint();
+            return (RoomScreen.PointsHint(Session.Player) != null ? LineStep : 0) + (weapon != null && !WeakOnLine(weapon) ? LineStep : 0);
+        }
+
+        /// <summary>The weapon line names the weak spots when there are at most two (more go on the wrapping "Weak to" row).</summary>
+        static bool WeakOnLine(WeaponHint w) => w != null && w.Weak.Count + (w.WeakBlunt ? 1 : 0) + (w.WeakPoison ? 1 : 0) <= 2;
 
         /// <summary>The weapon in hand's element resisted (LossHints), or null.</summary>
         WeaponHint WeaponHint() => LossHints.Weapon(data.Monster, Session.Player?.WeaponElement, Db.Data.Elements);
