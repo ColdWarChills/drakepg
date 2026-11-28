@@ -12563,7 +12563,9 @@
    "id": "elites",
    "name": "Elite monsters",
    "text": "Now and then a monster spawns as an Elite: bigger, glowing gold, with one affix. Tougher, but 3x XP and gold and a guaranteed piece of gear.",
-   "unlockedBy": "heart_of_thorns",
+   "unlockedByVisit": [
+    "brindlemoor"
+   ],
    "picture": {
     "art": "news_elites"
    }
@@ -12572,7 +12574,9 @@
    "id": "chests",
    "name": "Treasure chests",
    "text": "Some monster rooms hide a chest. Walk into it for gold, materials and often gear.",
-   "unlockedBy": "heart_of_thorns",
+   "unlockedByVisit": [
+    "brindlemoor"
+   ],
    "picture": {
     "art": "news_chests"
    }
@@ -12609,9 +12613,21 @@
    "id": "coach",
    "name": "Travel between towns",
    "text": "Every town has a driver now. Ride to any town you have walked into, for a few gold. Odo waits by the north gate in Brindlemoor.",
-   "unlockedBy": "rising_waters",
+   "unlockedByVisit": [
+    "reedwatch",
+    "hearthold"
+   ],
    "picture": {
     "art": "npc_odo"
+   }
+  },
+  {
+   "id": "mimics",
+   "name": "Mimics",
+   "text": "Some chests bite. Watch for one that breathes, or whose lid twitches when you come near.",
+   "unlockedBy": "mother_of_the_mire",
+   "picture": {
+    "art": "mon_mimic"
    }
   },
   {
@@ -12631,15 +12647,6 @@
      "iron_sword"
     ],
     "sigil": "dawn"
-   }
-  },
-  {
-   "id": "mimics",
-   "name": "Mimics",
-   "text": "Some chests bite. Watch for one that breathes, or whose lid twitches when you come near.",
-   "unlockedBy": "eye_of_the_storm",
-   "picture": {
-    "art": "mon_mimic"
    }
   }
  ],
