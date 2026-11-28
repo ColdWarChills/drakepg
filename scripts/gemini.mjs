@@ -24,18 +24,22 @@
 //   --dangerously-skip-permissions; if something only works with one of those, it is not built.
 // - The agy log names the model that answered and holds the account email: it is never written inside the repo
 //   (with --out or a brief inside the repo, it goes to the temp folder instead).
-// - Nothing personal in a message: the home folder is replaced by ~, and the diff comes from `git diff` only
-//   (git show / git log -p would add author names).
+// - Nothing personal in a message: the home folder is replaced by <HOME> (with a note, or Gemini reports it as a bug),
+//   and the diff comes from `git diff` only (git show / git log -p would add author names). The one exception: an
+//   image --ref path goes in as it is (Gemini needs it), so it carries the Windows user folder.
 // - Only Gemini models: agy also serves Claude and GPT ones, so any id not starting with gemini- is refused.
 //   Carbon stalled with no answer three times (2026-11-26).
-// - Review size: one file's diff over FILE_CAP chars is left out (named in the message and the output; golden.json is a
-//   5 MB line); a message over MAX_MESSAGE chars is split by file into several runs.
+// - Size: agy cuts a message off after about 191,000 bytes and Gemini only sees the start (500,000 sent: "truncated
+//   308613 bytes"; 182,000 arrived whole, 2026-11-28). So MAX_MESSAGE is 180,000 bytes: review splits by file into
+//   several runs above it, and ask/tips refuse. One file's diff over FILE_CAP is left out and named (golden.json is a
+//   5 MB line).
 // - Pictures: the answer's last line is the saved file's path under ~\.gemini\antigravity-cli\brain\<conversation_id>\
 //   (1024x1024 JPG, white background, no transparency). --ref works headless: the picture's folder goes in --add-dir and
 //   its absolute path in the message (a .webp potion recoloured as asked, same bottle, 2026-11-28, ~55 s). agy has no
 //   video tool, and its gemini-api plugin is a docs server only, so there is no video command.
 // - agy runs in an empty temp folder (never the repo as its workspace). Times on 2026-11-28: ask 10 s, image 35-60 s,
-//   neon-xhigh review of 13k chars 56-446 s, of 173k chars 598 s, tips of one 16k file 410 s (all under the 900 s cap).
+//   neon-xhigh review of 13 KB 56-446 s, of 173-177 KB 598-664 s, of 27 KB 283 s, tips of one 16 KB file 410 s (all
+//   under the 900 s cap). A review split in two parts runs them one after the other.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -46,7 +50,8 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const AGY = path.join(process.env.LOCALAPPDATA ?? '', 'agy', 'bin', 'agy.exe');
 const HOME = os.homedir();
 const FILE_CAP = 150_000;
-const MAX_MESSAGE = 500_000;
+const MAX_MESSAGE = 180_000; // bytes; agy truncates near 191,000
+const bytes = (s) => Buffer.byteLength(s, 'utf8');
 const DEFAULTS = {
   ask: { model: 'gemini-4-neon-high', timeout: 300 },
   image: { model: 'gemini-4-neon-high', timeout: 300 },
@@ -100,7 +105,8 @@ const repoRoots = () => {
 };
 const insideRepo = (p) => repoRoots().some((r) => `${p.toLowerCase()}${path.sep}`.startsWith(`${r}${path.sep}`));
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const homeRe = new RegExp(escapeRe(HOME).replace(/\\\\/g, '[\\\\/]+'), 'gi'); // also C:/Users/x and C:\\Users\\x
+// C:\Users\x, C:/Users/x, C:\\Users\\x and Git Bash's /c/Users/x
+const homeRe = new RegExp(escapeRe(HOME).replace(/^([A-Za-z]):/, '(?:$1:|/$1)').replace(/\\\\/g, '[\\\\/]+'), 'gi');
 const scrub = (text) => text.replace(homeRe, '<HOME>');
 const HOME_NOTE = '<HOME> stands for a home folder path removed from this message; it is not in the real files, do not report it.';
 const PLAIN_PATHS = 'Write file paths as plain repo-relative text (src/x.ts:12), not links.';
@@ -146,7 +152,7 @@ function reviewJob() {
   const left = [];
   for (const d of raw.split(/^(?=diff --git )/m).filter(Boolean)) {
     const f = d.slice(0, d.indexOf('\n')).replace(/^diff --git a\/.* b\//, '');
-    if (d.length > FILE_CAP) left.push(`${f} (${d.length} chars)`);
+    if (bytes(d) > FILE_CAP) left.push(`${f} (${bytes(d)} bytes)`);
     else parts.push(scrub(d));
   }
   if (!parts.length) fail(`nothing small enough to review; left out: ${left.join(', ')}`);
@@ -163,14 +169,14 @@ function reviewJob() {
   const fixed = `${head}\n\n# Project conventions (from CLAUDE.md)\n\n${scrub(conventions())}\n\n# The diff\n\n`;
   // Split by file when the whole message would be too big.
   const chunks = [[]];
-  let size = fixed.length + tail.length;
+  let size = bytes(fixed) + bytes(tail) + 300; // room for the part line and the <HOME> note
   for (const p of parts) {
-    if (size + p.length > MAX_MESSAGE && chunks.at(-1).length) {
+    if (size + bytes(p) + 1 > MAX_MESSAGE && chunks.at(-1).length) {
       chunks.push([]);
-      size = fixed.length + tail.length;
+      size = bytes(fixed) + bytes(tail) + 300; // room for the part line and the <HOME> note
     }
     chunks.at(-1).push(p);
-    size += p.length;
+    size += bytes(p) + 1;
   }
   const n = chunks.length;
   const jobs = chunks.map((c, i) => ({
@@ -256,18 +262,18 @@ if (opt.dry) {
   job.jobs.forEach(({ message }, i) => {
     const p = path.join(job.out, `prompt${i ? `.${i + 1}` : ''}.txt`);
     writeFileSync(p, message);
-    console.log(`dry: ${message.length} chars -> ${p}`);
+    console.log(`dry: ${bytes(message)} bytes -> ${p}`);
   });
   for (const n of job.notes ?? []) console.log(n);
   process.exit(0);
 }
-for (const j of job.jobs) if (j.message.length > MAX_MESSAGE) fail(`message is ${j.message.length} chars, over ${MAX_MESSAGE}: send fewer files`);
+for (const j of job.jobs) if (bytes(j.message) > MAX_MESSAGE) fail(`message is ${bytes(j.message)} bytes, over ${MAX_MESSAGE} (agy cuts it off): send less`);
 if (!existsSync(AGY)) fail(`agy not found at ${AGY}`);
 let allOk = true;
 for (const { message, suffix = '' } of job.jobs) {
   const name = `${job.name}${suffix}`;
   if (cmd === 'review' || cmd === 'tips') writeFileSync(path.join(job.out, `${name}.prompt.txt`), message);
-  console.log(`${name}: sending ${message.length} chars to ${model}`);
+  console.log(`${name}: sending ${bytes(message)} bytes to ${model}`);
   const r = send({ message, out: job.out, name, addDirs: job.addDirs });
   allOk &&= r.ok;
   if (cmd === 'image') {
