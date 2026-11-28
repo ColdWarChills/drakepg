@@ -998,9 +998,11 @@ namespace Drakepg
         /// "(its element)  Weak (fire)(wind)(hammer)  Resists (water)": the monster's element, weak spots, resists and
         /// absorbs as icons, two short words between them; hover or tap an icon for its number (empty if it has none).
         /// </summary>
-        List<VisualElement> AffinityParts()
+        List<VisualElement> AffinityParts() => AffinityParts(monster);
+
+        /// <summary>The affinity icons of any monster (also the Guild's Bosses page).</summary>
+        public static List<VisualElement> AffinityParts(MonsterDef m)
         {
-            var m = monster;
             var resists = m.Resists ?? new Dictionary<string, double>();
             double R(string e) => resists.TryGetValue(e, out var v) ? v : 0;
             // A bonus to every element (Warded Elites) is shown once as "All +25" instead of listing all eight.

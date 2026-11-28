@@ -68,6 +68,7 @@ namespace Drakepg
             var modal = new UiModal(1160, 650, "Adventurers' Guild", () => { });
             Message message = null;
             string confirmDrop = null;
+            var bossesPage = false;
 
             void Changed()
             {
@@ -102,6 +103,25 @@ namespace Drakepg
                 var line = clerk.Dialogue != null && clerk.Dialogue.Count > 0 ? clerk.Dialogue[0] : "";
                 Ui.Text(c, 1130, 58, $"{clerk.Name}: \"{line}\"", 15, Palette.TextDim, false, 1, 0, 430, align: TextAnchor.UpperRight);
                 Ui.Rect(c, 30, 150, 1100, 2, PanelKit.WithAlpha(Palette.PanelBorder, 0.6f));
+
+                // Pages: the hunts first, then the story's bosses.
+                foreach (var (label, x, isBosses) in new[] { ("Hunts", 912f, false), ("Bosses", 1055f, true) })
+                {
+                    var pick = isBosses;
+                    new UiButton(c, x, 121, label, () =>
+                    {
+                        if (bossesPage == pick) return;
+                        bossesPage = pick;
+                        message = null;
+                        confirmDrop = null;
+                        Render();
+                    }, 135, 38, 17, null, bossesPage == isBosses ? TabActive : Palette.Button);
+                }
+                if (bossesPage)
+                {
+                    RenderBosses(c);
+                    return;
+                }
 
                 // Left: hunts you've taken.
                 var mine = Guild.ActiveHunts(player);
@@ -199,8 +219,86 @@ namespace Drakepg
                 Ui.Text(c, 40, 598, message?.Text ?? help, 16, message?.Color ?? Palette.TextDim, message != null, wrap: 1080);
             }
 
+            void RenderBosses(VisualElement c)
+            {
+                const float y0 = 168, step = 68, h = 60;
+                var rows = BossBoard.Rows(player);
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    var row = rows[i];
+                    var m = row.Monster;
+                    var y = y0 + i * step;
+                    RowCard(c, y, h, row.Beaten);
+                    BeatenMark(c, 62, y + h / 2, row.Beaten, row.Beaten ? "Beaten" : "Not beaten yet",
+                        row.Beaten ? "It stays in its room for rematches." : $"It waits in {row.Room}.");
+                    Ui.Text(c, 96, y + 6, m.Name, 20, Palette.Text, true);
+                    Ui.Text(c, 96, y + 34, $"{row.Room}, {row.Land}", 14, Palette.TextDim);
+                    Ui.Text(c, 450, y + h / 2, $"Lv {m.Level}", 20, Palette.TextGold, true, ay: 0.5f);
+                    var icons = new VisualElement { pickingMode = PickingMode.Ignore };
+                    Ui.Place(icons, 560, y + h / 2, 0, 0.5f);
+                    icons.style.flexDirection = FlexDirection.Row;
+                    icons.style.alignItems = Align.Center;
+                    foreach (var part in BattleScreen.AffinityParts(m)) icons.Add(part);
+                    c.Add(icons);
+                }
+
+                // The Spire: highest floor cleared.
+                var s = BossBoard.Spire(player);
+                var sy = y0 + rows.Count * step;
+                RowCard(c, sy, h, s.Done);
+                BeatenMark(c, 62, sy + h / 2, s.Done, s.Done ? "Every floor cleared" : "Highest floor cleared", $"{s.Best} of {s.Last}.");
+                Ui.Text(c, 96, sy + 6, "The Spire", 20, Palette.Text, true);
+                Ui.Text(c, 96, sy + 34, $"{s.Room}, {s.Land}", 14, Palette.TextDim);
+                Felt.Icon(c, 560, sy + h / 2 - 15, 30, "spire");
+                const float barW = 260;
+                Ui.Rect(c, 600, sy + h / 2 - 7, barW, 14, Palette.BarBg, 5);
+                if (s.Best > 0) Ui.Rect(c, 600, sy + h / 2 - 7, Mathf.Max(10, barW * s.Best / s.Last), 14, s.Done ? Beaten : Palette.Xp, 5);
+                Ui.Text(c, 600 + barW + 12, sy + h / 2, $"Floor {s.Best} / {s.Last}", 18, Palette.Text, true, ay: 0.5f);
+
+                Ui.Text(c, 40, 598, "Every boss waits in its room from the start. Hover an icon for what it means.", 16, Palette.TextDim, wrap: 1080);
+            }
+
             Render();
             return modal;
+        }
+
+        static readonly Color TabActive = Design.Hex(0x6b5320);
+        static readonly Color Beaten = Design.Hex(0x5fae5f);
+
+        /// <summary>A Bosses page row's ground: the ready-hunt green when it's done.</summary>
+        static void RowCard(VisualElement c, float y, float h, bool done) =>
+            Ui.Rect(c, 30, y, 1100, h, Design.Hex(done ? 0x22361f : 0x241e2e), 10, 2,
+                done ? Design.Hex(0x7ddc7d) : PanelKit.WithAlpha(Palette.PanelBorder, 0.5f));
+
+        /// <summary>A round mark centered on (x, y): a green disc with a drawn tick when done, an empty ring when not; the words on hover.</summary>
+        static void BeatenMark(VisualElement c, float x, float y, bool done, string title, string body)
+        {
+            const float size = 34;
+            var mark = new VisualElement();
+            Ui.Place(mark, x - size / 2, y - size / 2);
+            Ui.Size(mark, size, size);
+            Ui.Round(mark, size / 2);
+            if (done)
+            {
+                mark.style.backgroundColor = Beaten;
+                Ui.Border(mark, 2, new Color(0, 0, 0, 0.5f));
+                mark.generateVisualContent += ctx =>
+                {
+                    var p = ctx.painter2D;
+                    p.strokeColor = Color.white;
+                    p.lineWidth = 4.5f;
+                    p.lineCap = LineCap.Round;
+                    p.lineJoin = LineJoin.Round;
+                    p.BeginPath();
+                    p.MoveTo(new Vector2(8.5f, 16.5f));
+                    p.LineTo(new Vector2(14, 22.5f));
+                    p.LineTo(new Vector2(23.5f, 10));
+                    p.Stroke();
+                };
+            }
+            else Ui.Border(mark, 3, PanelKit.WithAlpha(Palette.PanelBorder, 0.8f));
+            Tooltip.Attach(mark, title, body);
+            c.Add(mark);
         }
     }
 }
