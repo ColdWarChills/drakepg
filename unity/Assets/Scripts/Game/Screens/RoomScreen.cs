@@ -1224,22 +1224,24 @@ namespace Drakepg
             return g;
         }
 
-        /// <summary>Open exits' names, with the box each one is drawn in (ExitBoxes).</summary>
-        readonly List<(Label label, Rect box)> exitNames = new List<(Label, Rect)>();
+        /// <summary>Open exits' names and arrows, each with the box it is drawn in (ExitBoxes) and how to set its alpha.</summary>
+        readonly List<(Action<float> set, Rect box)> exitNames = new List<(Action<float>, Rect)>();
         readonly List<float> exitNameAlpha = new List<float>();
 
-        /// <summary>An open exit's boxes join what stands in the room; its name joins the ones that fade under the hero.</summary>
-        void AddExitName(RoomExit exit, Label label)
+        /// <summary>An open exit's boxes join what stands in the room; its name and arrow join the ones that fade under the hero.</summary>
+        void AddExitName(RoomExit exit, Label label, Shapes arrow)
         {
             var boxes = ExitBoxes(exit, Top, Bottom);
             standing.AddRange(boxes);
-            exitNames.Add((label, boxes[1]));
+            exitNames.Add((a => label.style.opacity = a, boxes[1]));
+            exitNameAlpha.Add(1);
+            exitNames.Add((a => { if (arrow != null) arrow.Alpha = a; }, boxes[0]));
             exitNameAlpha.Add(1);
         }
 
         /// <summary>
-        /// The hero stands in front of the names, never on them: an exit's name fades out while his figure covers it
-        /// (walking in at a side exit puts him right there) and comes back once he steps off it. `dt` 1 or more: at once.
+        /// The hero stands in front of the exits, never under them: an exit's name, and its arrow, each fade out while his
+        /// figure covers it (walking in at an exit puts him right there) and come back once he steps off. `dt` 1 or more: at once.
         /// </summary>
         void FadeExitNames(float dt)
         {
@@ -1253,7 +1255,7 @@ namespace Drakepg
                 var to = Gap(hero, exitNames[i].box) < 0 ? 0f : 1f;
                 if (exitNameAlpha[i] == to) continue;
                 exitNameAlpha[i] = Mathf.MoveTowards(exitNameAlpha[i], to, dt / 0.2f);
-                exitNames[i].label.style.opacity = exitNameAlpha[i];
+                exitNames[i].set(exitNameAlpha[i]);
             }
         }
 
@@ -1279,9 +1281,9 @@ namespace Drakepg
                 }
                 ExitPlace(exit, Top, Bottom, out var at, out var nameAt, out var anchor);
                 float x = at.x, y = at.y;
-                AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, exit.Label, 16, Palette.Text, true, anchor, 0.5f, stroke: true,
-                    align: exit.Side == "right" ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft));
                 var arrow = Arrow(x, y, new[] { new Vector2(-16 * dir, -26), new Vector2(22 * dir, 0), new Vector2(-16 * dir, 26) });
+                AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, exit.Label, 16, Palette.Text, true, anchor, 0.5f, stroke: true,
+                    align: exit.Side == "right" ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft), arrow);
                 Anim.Float(0, 8 * dir, 0.5f, v => { if (arrow != null) arrow.SetPosition(x + v, y); }, Ease.SineInOut, repeat: -1, yoyo: true);
                 var e = exit;
                 AddHit(x, y, 90, 90, () =>
@@ -1307,8 +1309,8 @@ namespace Drakepg
             }
             ExitPlace(exit, Top, Bottom, out var at, out var nameAt, out var anchor);
             var y = at.y;
-            AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, exit.Label, 16, Palette.Text, true, anchor, 0.5f, stroke: true, align: TextAnchor.MiddleCenter));
             var arrow = Arrow(x, y, new[] { new Vector2(-26, 14), new Vector2(0, -20), new Vector2(26, 14) });
+            AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, exit.Label, 16, Palette.Text, true, anchor, 0.5f, stroke: true, align: TextAnchor.MiddleCenter), arrow);
             Anim.Float(0, -8, 0.5f, v => { if (arrow != null) arrow.SetPosition(x, y + v); }, Ease.SineInOut, repeat: -1, yoyo: true);
             AddHit(x, y - 10, 120, 100, () =>
             {
@@ -1329,8 +1331,8 @@ namespace Drakepg
             var path = Shapes.Create(World, 0, 0, 1);
             path.Ellipse(Design.Hex(0x3b2a1a, 0.45f), x, Bottom + 14, 170, 40);
             path.Ellipse(Design.Hex(0x3b2a1a, 0.3f), x, Bottom - 14, 120, 26);
-            AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, exit.Label, 16, Palette.Text, true, anchor, 0.5f, stroke: true));
             var arrow = Arrow(x, y, new[] { new Vector2(-22, -12), new Vector2(0, 14), new Vector2(22, -12) });
+            AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, exit.Label, 16, Palette.Text, true, anchor, 0.5f, stroke: true), arrow);
             Anim.Float(0, 6, 0.5f, v => { if (arrow != null) arrow.SetPosition(x, y + v); }, Ease.SineInOut, repeat: -1, yoyo: true);
             AddHit(x, y - 10, 140, 70, () =>
             {
