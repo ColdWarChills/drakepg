@@ -638,7 +638,9 @@ namespace Drakepg
 
                 if (entry.Key == selected) Ui.Rect(s, -4, -4, size + 8, size + 8, Color.clear, 11, 3, Color.white);
                 var iconSize = Mathf.Round(size * 0.75f);
-                var icon = ItemUi.DrawItemIcon(s, size / 2, size / 2, iconSize, entry.Def);
+                // A shop cell lifts its icon (same size) so the price fits under it instead of over its foot.
+                var stock = entry.Kind == EntryKind.Stock;
+                var icon = ItemUi.DrawItemIcon(s, size / 2, stock ? size / 2 - 9 : size / 2, iconSize, entry.Def);
                 if (info.Sigil != null)
                 {
                     ItemUi.AnimateSigilIcon(icon, info.Sigil, iconSize);
@@ -646,8 +648,8 @@ namespace Drakepg
                 }
                 if (entry.Kind == EntryKind.Stack && entry.Qty > 1)
                     Ui.Text(s, size / 2 + Cell / 2 - 6, size / 2 + Cell / 2 - 4, entry.Qty.ToString(), 17, null, true, 1, 1, stroke: true);
-                if (entry.Kind == EntryKind.Stock)
-                    Ui.Text(s, size / 2, size / 2 + Cell / 2 - 3, $"{N(entry.Def.Price)} g", 14, Palette.TextGold, true, 0.5f, 1, stroke: true);
+                if (stock)
+                    Ui.Text(s, size / 2, size - 1, $"{N(entry.Def.Price)} g", 13, Palette.TextGold, true, 0.5f, 1, stroke: true);
                 VisualElement newDot = null;
                 if (entry.IsGear)
                 {
