@@ -105,7 +105,12 @@ namespace Drakepg
         void ConfirmOverwrite()
         {
             var modal = new UiModal(640, 260, "Start over?");
-            Ui.Text(modal.Content, 320, 100, "Your current save is replaced once you begin.", 22, ax: 0.5f, ay: 0.5f);
+            // Name what is lost: the hero in the save, or the old line if it can't be read.
+            var current = Saves.HasSave ? Saves.Load() : null;
+            var lost = current != null
+                ? $"{current.Name}, level {current.Level} {current.ClassDef?.Name ?? "hero"}, is replaced once you begin."
+                : "Your current save is replaced once you begin.";
+            Ui.Text(modal.Content, 320, 100, lost, 22, ax: 0.5f, ay: 0.5f, wrap: 580, align: TextAnchor.MiddleCenter);
             new UiButton(modal.Content, 200, 190, "New character", StartNew, 220);
             new UiButton(modal.Content, 440, 190, "Cancel", () => modal.Close(), 220);
         }
