@@ -481,7 +481,7 @@ namespace Drakepg
 
         /// <summary>
         /// What the hero is levelling toward: the next level that teaches a skill ("Level 9: Cleave"), or else the next
-        /// one that lets a book be read ("Level 11: read Frost Nova"). Null when no level ahead holds anything.
+        /// one that lets a book be read ("Level 11: can read the Frost Nova book"). Null when no level ahead holds anything.
         /// </summary>
         public static string NextUnlock(Rules.Player player)
         {
@@ -493,7 +493,7 @@ namespace Drakepg
                 var level = pool.Min(e => e.Level);
                 var names = pool.Where(e => e.Level == level).Select(e => e.Skill.Name).ToList();
                 if (!books) return $"Level {level}: {string.Join(", ", names)}";
-                return names.Count <= 2 ? $"Level {level}: read {string.Join(", ", names)}" : $"Level {level}: {names.Count} new books to read";
+                return names.Count == 1 ? $"Level {level}: can read the {names[0]} book" : $"Level {level}: can read {names.Count} more skill books";
             }
             return null;
         }

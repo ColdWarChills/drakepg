@@ -2476,7 +2476,8 @@ namespace Drakepg
             var text = rematch
                 ? $"It is back. There is no running from this fight.\nRematch: {Math.Round(Db.B.BossRepeatRewards * 100)}% XP and gold, full loot{(Features.On(P, "sigils") ? " (Sigils drop more often from bosses)" : "")}." +
                   (heroic
-                      ? $"\nHeroic: +{h.Levels} levels, +{Math.Round((h.Damage - 1) * 100)}% damage and a new move ({def.Heroic.Text}) Full XP and gold, {h.LootRolls} gear rolls."
+                      ? $"\nHeroic: +{h.Levels} levels, +{Math.Round((h.Damage - 1) * 100)}% damage and a new move ({def.Heroic.Text.TrimEnd('.', ' ')})." +
+                        $"\nHeroic pays full XP and gold, {h.LootRolls} gear rolls."
                       : "")
                 : $"{intro}\nThere is no running from this fight.";
             Ui.Text(modal.Content, 380, heroic ? 130 : 110, text, rematch ? 18 : 22, ax: 0.5f, ay: 0.5f, wrap: 700, align: TextAnchor.MiddleCenter);
