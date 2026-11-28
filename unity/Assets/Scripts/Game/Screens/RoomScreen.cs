@@ -182,6 +182,7 @@ namespace Drakepg
             // Some people only show up once their chapter unlocks them (Hulda and her forge).
             foreach (var def in room.Npcs) if (def.Feature == null || Features.On(P, def.Feature)) AddNpc(def);
             SpawnPlayer();
+            FadeExitNames(1);
             // A moment of safety on arrival so nothing jumps you mid-fade.
             if (data.Via != "spawn") safeUntil = Now + 1.2f;
             SpawnMonsters();
@@ -801,29 +802,49 @@ namespace Drakepg
             return new[] { new Rect(x - half, y - size.y, half * 2, size.y), new Rect(x - lw / 2, labelBottom - LabelHeight, lw, LabelHeight) };
         }
 
-        /// <summary>An open exit's boxes: its arrow (all the way through its bob), then its name (as DrawExits places them).</summary>
+        /// <summary>
+        /// Where an open exit draws (DrawExits, DrawBackExit and DrawDownExit use this, and so does ExitBoxes): its arrow, and
+        /// its name's anchor point, `anchor` being how far along the name that point is (0 its left end, 0.5 its middle, 1 its right end).
+        /// </summary>
+        public static void ExitPlace(RoomExit exit, float top, float bottom, out Vector2 arrow, out Vector2 name, out float anchor)
+        {
+            if (exit.Side == "back")
+            {
+                arrow = new Vector2((float)exit.X, top - 70);
+                name = new Vector2(arrow.x, arrow.y - 46);
+                anchor = 0.5f;
+                return;
+            }
+            if (exit.Side == "down")
+            {
+                arrow = new Vector2((float)exit.X, bottom + 2);
+                name = new Vector2(arrow.x + 34, arrow.y - 2);
+                anchor = 0;
+                return;
+            }
+            var right = exit.Side == "right";
+            arrow = new Vector2(right ? Design.Width - 46 : 46, (top + bottom) / 2 - 70);
+            name = new Vector2(right ? arrow.x - 10 : arrow.x + 10, arrow.y - 48);
+            anchor = right ? 1 : 0;
+        }
+
+        /// <summary>An open exit's boxes: its arrow (all the way through its bob), then its name (as ExitPlace places them).</summary>
         public static Rect[] ExitBoxes(RoomExit exit, float top, float bottom)
         {
             var w = TextWidth(exit.Label, 16);
             const float h = LabelHeight;
-            if (exit.Side == "back")
-            {
-                float x = (float)exit.X, y = top - 70;
-                return new[] { new Rect(x - 26, y - 28, 52, 42), new Rect(x - w / 2, y - 46 - h / 2, w, h) };
-            }
-            if (exit.Side == "down")
-            {
-                float x = (float)exit.X, y = bottom + 2;
-                return new[] { new Rect(x - 22, y - 12, 44, 32), new Rect(x + 34, y - 2 - h / 2, w, h) };
-            }
-            var right = exit.Side == "right";
-            var ax = right ? Design.Width - 46 : 46;
-            var ay = (top + bottom) / 2 - 70;
-            return new[]
-            {
-                right ? new Rect(ax - 16, ay - 26, 46, 52) : new Rect(ax - 30, ay - 26, 46, 52),
-                right ? new Rect(ax - 10 - w, ay - 48 - h / 2, w, h) : new Rect(ax + 10, ay - 48 - h / 2, w, h),
-            };
+            ExitPlace(exit, top, bottom, out var a, out var n, out var anchor);
+            var label = new Rect(n.x - anchor * w, n.y - h / 2, w, h);
+            if (exit.Side == "back") return new[] { new Rect(a.x - 26, a.y - 28, 52, 42), label };
+            if (exit.Side == "down") return new[] { new Rect(a.x - 22, a.y - 12, 44, 32), label };
+            return new[] { exit.Side == "right" ? new Rect(a.x - 16, a.y - 26, 46, 52) : new Rect(a.x - 30, a.y - 26, 46, 52), label };
+        }
+
+        /// <summary>The hero's figure box standing at x, y on the map (as Place sizes it; the hero has no name line on the map).</summary>
+        public static Rect HeroBox(Look look, float x, float y, float top, float bottom)
+        {
+            var size = FigureSize(look) * ((float)look.Scale * MapScale * DepthScale(y, top, bottom));
+            return new Rect(x - size.x / 2, y - size.y, size.x, size.y);
         }
 
         /// <summary>A chest's box (body, lid and a mimic's twitch).</summary>
@@ -1169,9 +1190,41 @@ namespace Drakepg
             return g;
         }
 
+        /// <summary>Open exits' names, with the box each one is drawn in (ExitBoxes).</summary>
+        readonly List<(Label label, Rect box)> exitNames = new List<(Label, Rect)>();
+        readonly List<float> exitNameAlpha = new List<float>();
+
+        /// <summary>An open exit's boxes join what stands in the room; its name joins the ones that fade under the hero.</summary>
+        void AddExitName(RoomExit exit, Label label)
+        {
+            var boxes = ExitBoxes(exit, Top, Bottom);
+            standing.AddRange(boxes);
+            exitNames.Add((label, boxes[1]));
+            exitNameAlpha.Add(1);
+        }
+
+        /// <summary>
+        /// The hero stands in front of the names, never on them: an exit's name fades out while his figure covers it
+        /// (walking in at a side exit puts him right there) and comes back once he steps off it. `dt` 1 or more: at once.
+        /// </summary>
+        void FadeExitNames(float dt)
+        {
+            if (player == null) return;
+            // HeroBox leaves out the weapon in his hand (up to about 30 px past it, either way he faces).
+            var hero = HeroBox(P.Look, player.X, player.Y, Top, Bottom);
+            hero.xMin -= 30;
+            hero.xMax += 30;
+            for (int i = 0; i < exitNames.Count; i++)
+            {
+                var to = Gap(hero, exitNames[i].box) < 0 ? 0f : 1f;
+                if (exitNameAlpha[i] == to) continue;
+                exitNameAlpha[i] = Mathf.MoveTowards(exitNameAlpha[i], to, dt / 0.2f);
+                exitNames[i].label.style.opacity = exitNameAlpha[i];
+            }
+        }
+
         void DrawExits()
         {
-            var y = (Top + Bottom) / 2 - 70;
             foreach (var exit in room.Exits)
             {
                 if (exit.Side == "back")
@@ -1185,16 +1238,16 @@ namespace Drakepg
                     continue;
                 }
                 var dir = exit.Side == "right" ? 1 : -1;
-                var x = exit.Side == "right" ? Design.Width - 46 : 46;
                 if (!ExitOpen(exit))
                 {
                     DrawBlocker(exit.Side, exit.Blocker ?? "thorns");
                     continue;
                 }
-                standing.AddRange(ExitBoxes(exit, Top, Bottom));
+                ExitPlace(exit, Top, Bottom, out var at, out var nameAt, out var anchor);
+                float x = at.x, y = at.y;
+                AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, exit.Label, 16, Palette.Text, true, anchor, 0.5f, stroke: true,
+                    align: exit.Side == "right" ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft));
                 var arrow = Arrow(x, y, new[] { new Vector2(-16 * dir, -26), new Vector2(22 * dir, 0), new Vector2(-16 * dir, 26) });
-                Ui.Text(labels, x - 10 * dir, y - 48, exit.Label, 16, Palette.Text, true, exit.Side == "right" ? 1 : 0, 0.5f, stroke: true,
-                    align: exit.Side == "right" ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
                 Anim.Float(0, 8 * dir, 0.5f, v => { if (arrow != null) arrow.SetPosition(x + v, y); }, Ease.SineInOut, repeat: -1, yoyo: true);
                 var e = exit;
                 AddHit(x, y, 90, 90, () =>
@@ -1218,10 +1271,10 @@ namespace Drakepg
                 DrawBackBlocker(x, exit.Blocker ?? "barricade");
                 return;
             }
-            var y = Top - 70;
-            standing.AddRange(ExitBoxes(exit, Top, Bottom));
+            ExitPlace(exit, Top, Bottom, out var at, out var nameAt, out var anchor);
+            var y = at.y;
+            AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, exit.Label, 16, Palette.Text, true, anchor, 0.5f, stroke: true, align: TextAnchor.MiddleCenter));
             var arrow = Arrow(x, y, new[] { new Vector2(-26, 14), new Vector2(0, -20), new Vector2(26, 14) });
-            Ui.Text(labels, x, y - 46, exit.Label, 16, Palette.Text, true, 0.5f, 0.5f, stroke: true, align: TextAnchor.MiddleCenter);
             Anim.Float(0, -8, 0.5f, v => { if (arrow != null) arrow.SetPosition(x, y + v); }, Ease.SineInOut, repeat: -1, yoyo: true);
             AddHit(x, y - 10, 120, 100, () =>
             {
@@ -1236,15 +1289,14 @@ namespace Drakepg
         void DrawDownExit(RoomExit exit)
         {
             if (!ExitOpen(exit)) return;
-            var x = (float)exit.X;
-            var y = Bottom + 2;
+            ExitPlace(exit, Top, Bottom, out var at, out var nameAt, out var anchor);
+            float x = at.x, y = at.y;
             // A worn path running off the bottom of the screen.
             var path = Shapes.Create(World, 0, 0, 1);
             path.Ellipse(Design.Hex(0x3b2a1a, 0.45f), x, Bottom + 14, 170, 40);
             path.Ellipse(Design.Hex(0x3b2a1a, 0.3f), x, Bottom - 14, 120, 26);
-            standing.AddRange(ExitBoxes(exit, Top, Bottom));
+            AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, exit.Label, 16, Palette.Text, true, anchor, 0.5f, stroke: true));
             var arrow = Arrow(x, y, new[] { new Vector2(-22, -12), new Vector2(0, 14), new Vector2(22, -12) });
-            Ui.Text(labels, x + 34, y - 2, exit.Label, 16, Palette.Text, true, 0, 0.5f, stroke: true);
             Anim.Float(0, 6, 0.5f, v => { if (arrow != null) arrow.SetPosition(x, y + v); }, Ease.SineInOut, repeat: -1, yoyo: true);
             AddHit(x, y - 10, 140, 70, () =>
             {
@@ -1506,6 +1558,7 @@ namespace Drakepg
             if (leaving) return;
             var blocked = ModalOpen;
             MovePlayer(dt, blocked);
+            FadeExitNames(dt);
             if (leaving) return;
             foreach (var npc in npcs) UpdateNpc(npc);
             if (!blocked) SeparateMobs(dt);
