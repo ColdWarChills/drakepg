@@ -162,30 +162,40 @@ namespace Drakepg
             Mark(card, w - 22, 22, step.Done);
             Ui.Rect(card, 12, 150, w - 24, 1.5f, PanelKit.WithAlpha(Palette.PanelBorder, 0.6f));
 
-            var ly = 160f;
+            // The rows stack by their real height: a name that wraps to two lines gets a taller row.
+            var rows = new VisualElement { pickingMode = PickingMode.Ignore };
+            Ui.Place(rows, 12, 160);
+            rows.style.width = inner;
+            rows.style.flexDirection = FlexDirection.Column;
+            card.Add(rows);
             foreach (var f in step.Features)
             {
-                var row = Line(card, 12, ly, inner, IconOf(f.Def), f.Def.Name);
+                var row = Line(rows, inner, IconOf(f.Def), f.Def.Name);
                 var body = f.Open ? f.Def.Short : $"{f.Def.Short}\n{f.Lock}";
                 Tooltip.Attach(row, f.Def.Name, body);
-                ly += 34;
             }
             if (step.Book != null)
             {
                 var book = Db.Item(Books.BookId(step.Book.Id));
-                Line(card, 12, ly, inner, SkillUi.Icon(step.Book), book.Name);
+                var row = Line(rows, inner, SkillUi.Icon(step.Book), book.Name);
+                // The skill's own line, as the spellbook shows it.
+                Tooltip.Attach(row, book.Name, step.Book.Description ?? "");
             }
         }
 
-        /// <summary>An icon and a name on one row (the name wraps at the card's width), hoverable.</summary>
-        static VisualElement Line(VisualElement card, float x, float y, float w, string icon, string text)
+        /// <summary>An icon and a name on one row of a column (the name wraps at the card's width; the row is as tall as its name), hoverable.</summary>
+        static VisualElement Line(VisualElement rows, float w, string icon, string text)
         {
             var row = new VisualElement { pickingMode = PickingMode.Position };
-            Ui.Place(row, x, y);
-            Ui.Size(row, w, 30);
+            row.style.width = w;
+            row.style.minHeight = 30;
+            row.style.marginBottom = 4;
+            row.style.paddingLeft = 34;
+            row.style.justifyContent = Justify.Center;
             Felt.Icon(row, 0, 2, 26, icon);
-            Ui.Text(row, 34, 15, text, 15, Palette.Text, true, 0, 0.5f, w - 34);
-            card.Add(row);
+            var name = Ui.Text(row, 0, 0, text, 15, Palette.Text, true, wrap: w - 34);
+            name.style.position = Position.Relative;
+            rows.Add(row);
             return row;
         }
 
