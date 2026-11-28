@@ -270,7 +270,7 @@ export const BALANCE = {
       { id: 'A', minLevel: 15, toNext: 10 },
       { id: 'S', minLevel: 20, toNext: 0 },
     ] as { id: RankId; minLevel: number; toNext: number }[],
-    reach: 2,
+    reach: 1,
     boardSize: 5,
     maxActive: 3,
     kills: 5,

@@ -15,7 +15,7 @@ export const QUESTS: QuestDef[] = [
     goal: 'Defeat the Thornheart',
     offer: [
       'The moss, the bandits, the imps... it all points to one thing.',
-      'An ancient heartwood tree has woken in the hollow past the Deep Thornwood. The Thornheart. The thorn wall that blocks the path will part for you now.',
+      'An ancient heartwood tree has woken in the hollow past the Deep Thornwood. The Thornheart.',
       'Watch it closely. When it gathers its strength, brace yourself: Defend, or heal.',
     ],
     reminder: 'The Thornheart waits in the hollow past the Deep Thornwood. Stock up on potions first.',
@@ -45,11 +45,11 @@ export const QUESTS: QuestDef[] = [
     offer: [
       'The Thornheart is gone, yet the land is still uneasy. Last night the river west of town burst its banks.',
       'The Mirewater Fen is creeping toward our fields, and folk say it crackles like a storm that never breaks.',
-      "I've told Garrick to take down the barricade on the west road. Clear the Mire Toads off the Fen Road, four of them, then come back to me.",
+      'Clear the Mire Toads off the Fen Road, west of town, four of them, then come back to me.',
     ],
     reminder: 'Four Mire Toads on the Fen Road, west of town. Mind their tongues.',
     complete: [
-      'Good. The road is passable again.',
+      'Good. The road is safer for it.',
       'Past the Fen Road stands Reedwatch, an old outpost. Captain Hale holds it. Tell him I sent you, and take these: the fen is no place to run dry.',
     ],
     rewards: { xp: 150, gold: 80, items: ['greater_health_potion', 'greater_health_potion'] },
@@ -62,7 +62,7 @@ export const QUESTS: QuestDef[] = [
     goal: 'Defeat the Bogmother',
     offer: [
       'The toads, the lurkers... they all crawl out of Bog Hollow, past the causeway. Something huge lives in that pool. We call her the Bogmother.',
-      "My men will cut a path through the reeds for you. She'll sink into the mud before a big strike: brace yourself.",
+      "She'll sink into the mud before a big strike: brace yourself.",
     ],
     reminder: 'Bog Hollow is past the Sunken Causeway. When she sinks into the mire, defend or heal.',
     complete: [
@@ -79,7 +79,7 @@ export const QUESTS: QuestDef[] = [
     goal: 'Defeat the Stormcoil',
     offer: [
       'The storms, the wisps, the flood: it all comes from the Drowned Shrine. A great serpent coils there, around something that glows.',
-      "We'll clear the reeds past Bog Hollow. Be warned: my scouts swear it changed color while they watched. Bring more than one trick.",
+      "The shrine lies past Bog Hollow. Be warned: my scouts swear it changed color while they watched. Bring more than one trick.",
     ],
     reminder: 'The Drowned Shrine lies past Bog Hollow. Lightning first, then water. Bring both, or something neutral.',
     complete: [
@@ -107,9 +107,9 @@ export const QUESTS: QuestDef[] = [
     offer: [
       'Let me see that scale. Hm. A dragon\'s scale should be warm, even shed. This one is cold as river ice, and look: frost, in my own kitchen.',
       'The old dragon flew north to the Frostfangs, years ago. If something up there is chilling it, I want to know what.',
-      'I will have Garrick dig out the north gate. Mind the wolves on the pass: four of them, and the road is yours.',
+      'Mind the wolves on the pass, north of town: four of them, and the road is yours.',
     ],
-    reminder: 'The north gate is open. Four Drift Wolves on the Frostfang Pass, then on to Hearthold.',
+    reminder: 'Four Drift Wolves on the Frostfang Pass, north of town, then on to Hearthold.',
     complete: ['Hearthold is just past the pass. Ask for Sabine; she knows those peaks better than anyone.', 'And take these. It is colder than it looks.'],
     rewards: { xp: 300, gold: 120, items: ['superior_health_potion', 'superior_health_potion'] },
   },
