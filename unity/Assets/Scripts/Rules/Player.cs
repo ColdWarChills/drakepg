@@ -48,6 +48,8 @@ namespace Drakepg.Rules
         public Dictionary<string, double> BookPity = new Dictionary<string, double>();
         /// <summary>The tower: highest floor cleared and marks (Tower.cs). Save v17.</summary>
         public TowerState Tower = new TowerState();
+        /// <summary>The Bank: rows bought, stored gear and stacks (Bank.cs). Save v21.</summary>
+        public BankState Bank = new BankState();
     }
 
     public class Rewards

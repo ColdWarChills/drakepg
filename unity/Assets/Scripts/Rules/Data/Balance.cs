@@ -22,6 +22,7 @@ namespace Drakepg.Rules
         public FreezeTuning Freeze;
         public TowerTuning Tower;
         public ReworkTuning Rework;
+        public BankTuning Bank;
         public double DefendDamage, DefendMp, MaxPlayerResist, MinResist;
 
         public Dictionary<string, double> GearRolls;
@@ -106,6 +107,13 @@ namespace Drakepg.Rules
         public VeilTuning Veil;
         public ShellTuning Shell;
         public MilestoneTuning Milestone;
+    }
+
+    /// <summary>The Bank (BALANCE.bank): rows as wide as the bag grid, the free rows, the most rows, and the gold for a row (rowPrice x rowGrowth per row already bought).</summary>
+    public class BankTuning
+    {
+        public int Cols, FreeRows, MaxRows;
+        public double RowPrice, RowGrowth;
     }
 
     /// <summary>Rework at the shop counter (BALANCE.rework): base gold x tier, x growth per earlier rework; the Anchor Stone's drop chance by kind of monster.</summary>

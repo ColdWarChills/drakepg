@@ -36,6 +36,7 @@ namespace Drakepg.Rules
                 if (file.Version < 16) MigrateToBooks(file.Player);
                 if (file.Version < 18) RefundStones(file.Player);
                 // v19 -> v20 (the legs slot): Sanitize gives every save the slots it lacks, empty.
+                // v20 -> v21 (the Bank): Sanitize gives every save without a bank an empty one.
                 return new Player(Sanitize(file.Player));
             }
             catch (Exception)
@@ -126,6 +127,8 @@ namespace Drakepg.Rules
                     gear.Add(clean);
                 }
             }
+            // v20 -> v21: the Bank. A save without one gets it empty; banked gear counts for the uids below.
+            var bank = Bank.Sanitize(raw.Bank, seen, g => SanitizeGear(g));
             int highest = 0;
             foreach (var uid in seen) if (uid.Length > 1 && int.TryParse(uid.Substring(1), out var n)) highest = Math.Max(highest, n);
 
@@ -169,6 +172,7 @@ namespace Drakepg.Rules
                 BookPity = (raw.BookPity ?? new Dictionary<string, double>()).Where(kv => Db.HasLootTable(kv.Key) && Finite(kv.Value) && kv.Value > 0).ToDictionary(kv => kv.Key, kv => Math.Floor(kv.Value)),
                 // v16 -> v17: the tower starts empty.
                 Tower = new TowerState { Best = Math.Max(0, Math.Min(Tower.LastFloor, raw.Tower?.Best ?? 0)), Marks = Math.Max(0, raw.Tower?.Marks ?? 0) },
+                Bank = bank,
             };
 
             var player = new Player(data);
