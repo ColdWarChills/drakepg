@@ -5913,7 +5913,7 @@
     12,
     18
    ],
-   "loot": "gate_garb",
+   "loot": "gate_cap",
    "drops": [
     {
      "itemId": "health_potion",
@@ -5981,7 +5981,7 @@
     12,
     18
    ],
-   "loot": "gate_robe",
+   "loot": "gate_hood",
    "drops": [
     {
      "itemId": "mana_potion",
@@ -6043,7 +6043,7 @@
     12,
     18
    ],
-   "loot": "gate_garb",
+   "loot": "gate_cap",
    "drops": [
     {
      "itemId": "health_potion",
@@ -12143,11 +12143,11 @@
  ],
  "lootTables": [
   {
-   "id": "gate_garb",
+   "id": "gate_cap",
    "tiers": {
     "common": [
      {
-      "itemId": "travel_garb"
+      "itemId": "leather_cap"
      }
     ],
     "uncommon": [],
@@ -12155,11 +12155,11 @@
    }
   },
   {
-   "id": "gate_robe",
+   "id": "gate_hood",
    "tiers": {
     "common": [
      {
-      "itemId": "novice_robe"
+      "itemId": "apprentice_hood"
      }
     ],
     "uncommon": [],
