@@ -582,6 +582,13 @@ namespace Drakepg
             ["necklace"] = "Necklace", ["ring"] = "Ring",
         };
 
+        /// <summary>The favoured slot's pieces in the hover line ("Drops rings more often").</summary>
+        static readonly Dictionary<string, string> FavourPieces = new Dictionary<string, string>
+        {
+            ["weapon"] = "weapons", ["helm"] = "helms", ["body"] = "body armor", ["gloves"] = "gloves", ["legs"] = "leg armor", ["boots"] = "boots",
+            ["necklace"] = "necklaces", ["ring"] = "rings",
+        };
+
         /// <summary>The rules this monster plays by, one badge each: Elite affix, tower twists (a Shell is its own line), its signature move, its Heroic move, its loot.</summary>
         List<BadgeInfo> Badges(EliteAffixDef affix, string heroic)
         {
@@ -603,7 +610,7 @@ namespace Drakepg
             if (m.Favours != null && m.Loot != null && m.Tower == null && !m.Boss && !m.ChestLoot && !m.Lucky)
             {
                 var word = FavourWords.TryGetValue(m.Favours, out var w) ? w : m.Favours;
-                list.Add(new BadgeInfo { Word = word, Title = "Favoured drop", Note = $"Drops {word.ToLowerInvariant()} gear more often", Ring = Felt.TextDim });
+                list.Add(new BadgeInfo { Word = word, Title = "Favoured drop", Note = $"Drops {(FavourPieces.TryGetValue(m.Favours, out var pieces) ? pieces : m.Favours)} more often", Ring = Felt.TextDim });
             }
             return list;
         }

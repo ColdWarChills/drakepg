@@ -195,7 +195,7 @@ namespace Drakepg
                     }, 100, 44, 18, full ? $"{G.MaxActive}/{G.MaxActive}" : null).SetEnabled(!full);
                 }
 
-                var help = $"Hunts up to {G.Reach} ranks above yours. Rank points: 1 at your rank, +1 per rank above, none below. Every town's clerk shares this board.";
+                var help = $"Hunts up to {G.Reach} {(G.Reach == 1 ? "rank" : "ranks")} above yours. Rank points: 1 at your rank, +1 per rank above, none below. Every town's clerk shares this board.";
                 Ui.Text(c, 40, 598, message?.Text ?? help, 16, message?.Color ?? Palette.TextDim, message != null, wrap: 1080);
             }
 

@@ -173,7 +173,7 @@ export function openGuild(scene: Phaser.Scene, player: Player, clerk: NpcDef, on
       );
     });
 
-    const help = `Hunts up to ${G.reach} ranks above yours. Rank points: 1 at your rank, +1 per rank above, none below. Every town's clerk shares this board.`;
+    const help = `Hunts up to ${G.reach} ${G.reach === 1 ? 'rank' : 'ranks'} above yours. Rank points: 1 at your rank, +1 per rank above, none below. Every town's clerk shares this board.`;
     c.add(addText(scene, 40, 598, message?.text ?? help, { size: 16, color: message?.color ?? COLORS.textDim, bold: !!message, wrap: 1080 }));
   };
 
