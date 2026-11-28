@@ -484,8 +484,9 @@ namespace Drakepg.EditorTools
             System.IO.File.AppendAllText(path, $"[{Time.realtimeSinceStartup:0.0}] {line}\n");
 
         /// <summary>
-        /// Battle: play it out as a player would, through the menu buttons (Playthrough.Act's choices: brace for a
-        /// wind-up, Defend a shown hit that would kill, heal or drink under 35%, the best damage skill, else Attack).
+        /// Battle: play it out as a player would, through the menu buttons: finish the monster when one hit surely does,
+        /// against a wind-up or a shown hit that would kill heal or drink if that outlasts it, else Defend if the guarded
+        /// hit leaves him standing; heal or drink under 35%; the best damage skill, else Attack.
         /// Each turn is logged to `log`; a stall (no turn for 20 s) takes a picture and stops.
         /// </summary>
         public static void PlayBattle(string log) => GameRoot.I.StartCoroutine(PlayBattleLoop(log));
@@ -551,13 +552,34 @@ namespace Drakepg.EditorTools
             return parts.Count > 0 ? string.Join(", ", parts) : "none";
         }
 
+        /// <summary>
+        /// The least one press of this move deals if it lands (lowest roll, no crit), from the battle's own damage steps:
+        /// power, defense, element (0 when it is resisted to nothing or absorbed), Blunt, the hero's bonuses, a shell.
+        /// </summary>
+        static double LeastHit(Battle b, string type, string element, double power, int hits, bool blunt)
+        {
+            var bt = typeof(Battle);
+            const BindingFlags S = BindingFlags.NonPublic | BindingFlags.Static;
+            var range = (IList<double>)bt.GetMethod("RollOf", Any).Invoke(b, new object[] { "player" });
+            var raw = (range[0] + System.Math.Floor(Player.StatFor(b.Player.Stats, type) * Db.B.StatDamageScale)) * power;
+            var armor = (double)bt.GetMethod("DefenseOf", Any).Invoke(b, new object[] { "enemy", type });
+            var damage = (double)bt.GetMethod("Mitigate", S).Invoke(null, new object[] { raw, armor });
+            var mult = 1 - (element != null ? b.ResistOf("enemy", element) / 100 : 0);
+            if (mult <= 0) return 0;
+            if (blunt) mult *= 1 + (b.Enemy.Def.WeakTo?.Blunt ?? 0) / 100;
+            damage = (double)bt.GetMethod("ScaleHit", Any).Invoke(b, new object[] { "player", "enemy", damage, mult });
+            var shell = b.Enemy.Def.Shell;
+            if (shell != null && b.Shell > 0) damage *= 1 - shell.Reduction;
+            return System.Math.Max(1, System.Math.Round(damage)) * hits;
+        }
+
         static string Decide(Battle b)
         {
             var p = b.Player;
             var skills = System.Linq.Enumerable.ToList(System.Linq.Enumerable.Where(p.CarriedSkills, s => b.CanUseSkill(s.Id)));
             var heal = skills.Find(s => s.Kind == "heal");
             var hpPct = p.Hp / p.MaxHp;
-            string Potion()
+            ItemDef BestPotion()
             {
                 ItemDef best = null;
                 foreach (var e in p.Data.Inventory)
@@ -565,14 +587,29 @@ namespace Drakepg.EditorTools
                     var d = Db.Item(e.ItemId);
                     if (d.Type == "consumable" && d.Restore?.Hp > 0 && b.CanUseItem(d.Id) && (best == null || d.Restore.Hp > best.Restore.Hp)) best = d;
                 }
-                return best != null ? "Items>" + best.Name : null;
+                return best;
             }
-            if (b.Charging != null) return heal != null && hpPct < 0.6 ? "Skills>" + heal.Name : "Defend";
-            var shown = b.IntentDamage();
-            if (shown.HasValue && shown.Value >= p.Hp)
+            string Potion() => BestPotion() is ItemDef pot ? "Items>" + pot.Name : null;
+            // One hit that ends the fight beats any guard: plain Attack first, then the cheapest damage skill that does it.
+            if (LeastHit(b, p.WeaponDamageType, p.WeaponElement, 1, 1, false) >= b.Enemy.Hp) return "Attack";
+            foreach (var s in skills)
             {
-                if (heal != null) return "Skills>" + heal.Name;
-                return "Defend";
+                if (s.Kind != "damage") continue;
+                var type = s.DamageType == null || s.DamageType == "weapon" ? p.WeaponDamageType : s.DamageType;
+                var element = s.Element == null || s.Element == "weapon" ? p.WeaponElement : s.Element;
+                var power = s.Power * (b.Matched(s) ? 1 + Db.B.Books.Match : 1);
+                if (LeastHit(b, type, element, power, s.Hits ?? 1, s.Blunt) >= b.Enemy.Hp) return "Skills>" + s.Name;
+            }
+            var shown = b.IntentDamage();
+            // A wind-up, or a shown hit that would kill: heal or drink if that keeps the hero above it, Defend if the
+            // guarded hit leaves the hero standing, else hit back (the guard would not save him).
+            if (b.Charging != null || (shown.HasValue && shown.Value >= p.Hp))
+            {
+                var hit = shown ?? 0;
+                if (heal != null && p.Hp + System.Math.Round(p.MaxHp * heal.Power + p.Stats.Int) > hit && (b.Charging == null || hpPct < 0.6)) return "Skills>" + heal.Name;
+                var pot = BestPotion();
+                if (pot != null && shown.HasValue && System.Math.Min(p.MaxHp, p.Hp + pot.Restore.Hp.Value) > hit) return "Items>" + pot.Name;
+                if (b.Charging != null || hit * Db.B.DefendDamage < p.Hp) return "Defend";
             }
             if (hpPct < 0.35)
             {
