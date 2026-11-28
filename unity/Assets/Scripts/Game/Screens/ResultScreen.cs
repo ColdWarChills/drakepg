@@ -254,6 +254,29 @@ namespace Drakepg
             const float labelX = 548, valueX = 566;
             float y = 292;
             var shown = 0;
+            // The weapon's element resisted: one line in words with its icon, and what it is weak to (LossHints).
+            if (WeaponHint() is WeaponHint weapon)
+            {
+                string L(string e) => Db.Data.ElementLabels.TryGetValue(e, out var l) ? l : e;
+                var row = new VisualElement { pickingMode = PickingMode.Ignore };
+                row.style.flexDirection = FlexDirection.Row;
+                row.style.alignItems = Align.Center;
+                Ui.Place(row, cx, 280, 0.5f, 0.5f);
+                var weak = weapon.Weak.Select(e => ("el_" + e, L(e))).ToList();
+                if (weapon.WeakBlunt) weak.Add(("spot_blunt", "Blunt"));
+                if (weapon.WeakPoison) weak.Add(("spot_poison", "Poison"));
+                var does = weapon.Effect == "absorbed" ? "heal it" : weapon.Effect == "no effect" ? "do nothing to it" : "do less to it";
+                row.Add(Token("el_" + weapon.Element, $"{L(weapon.Element)} weapon", $"Your weapon's {L(weapon.Element)} hits {does}."));
+                row.Add(Word($"{L(weapon.Element)} weapon: {weapon.Effect}.", 21, Palette.TextBad, true, 2, weak.Count > 0 ? 14 : 0));
+                if (weak.Count > 0) row.Add(Word("Weak to", 21, Palette.Text, false, 0, 8));
+                for (int i = 0; i < weak.Count; i++)
+                {
+                    row.Add(Token(weak[i].Item1, $"Weak to {weak[i].Item2}", $"{weak[i].Item2} does more to it."));
+                    row.Add(Word(weak[i].Item2 + (i < weak.Count - 1 ? "," : ""), 21, Palette.Text, true, 2, 8));
+                }
+                Root.Add(row);
+                y += LineStep;
+            }
             // `wrap`: parts carry their width (userData, a float) and go on more lines rather than past `wrap` px.
             void Row(string label, List<VisualElement> parts, string note = null, float wrap = 0)
             {
@@ -370,7 +393,10 @@ namespace Drakepg
         const float LineStep = 34;
 
         /// <summary>How much taller the loss card's sheet is for its extra lines (unspent stat points).</summary>
-        float DefeatGrow() => RoomScreen.PointsHint(Session.Player) != null ? LineStep : 0;
+        float DefeatGrow() => (RoomScreen.PointsHint(Session.Player) != null ? LineStep : 0) + (WeaponHint() != null ? LineStep : 0);
+
+        /// <summary>The weapon in hand's element resisted (LossHints), or null.</summary>
+        WeaponHint WeaponHint() => LossHints.Weapon(data.Monster, Session.Player?.WeaponElement, Db.Data.Elements);
 
         static Label Word(string text, float size, Color color, bool bold, float marginLeft = 0, float marginRight = 0)
         {
