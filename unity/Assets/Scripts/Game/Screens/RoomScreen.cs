@@ -382,13 +382,13 @@ namespace Drakepg
         }
 
         /// <summary>A freshly spawned roaming monster (maybe an Elite, at most `BALANCE.elite.maxPerRoom` per room).</summary>
-        RoamingMonster NewRoamer(List<RoamingMonster> taken, Chest chestData)
+        RoamingMonster NewRoamer(List<RoamingMonster> taken, Chest chestData, float? minFromPlayer = null)
         {
             var zone = Db.Zone(room.ZoneId);
             // Which monster first, then a spot that fits it (figure and name clear of the room, the chest and the others).
             RoamingMonster Placed(RoamingMonster r)
             {
-                var p = SpotFor(r, taken, chestData);
+                var p = SpotFor(r, taken, chestData, minFromPlayer);
                 r.X = p.x;
                 r.Y = p.y;
                 return r;
@@ -407,10 +407,10 @@ namespace Drakepg
         }
 
         /// <summary>Run the room's refill clock (RoomRefill) up to `now`: add the monsters that came back (clear of `chestData`). Returns how many.</summary>
-        int Refill(List<RoamingMonster> roaming, double now, Chest chestData)
+        int Refill(List<RoamingMonster> roaming, double now, Chest chestData, float? minFromPlayer = null)
         {
             var add = RoomRefill.Step(ref refillAt, now, roaming.Count, room.MonsterCount ?? 0, Db.B.RespawnSeconds);
-            for (int i = 0; i < add; i++) roaming.Add(NewRoamer(roaming, chestData));
+            for (int i = 0; i < add; i++) roaming.Add(NewRoamer(roaming, chestData, minFromPlayer));
             return add;
         }
 
@@ -422,7 +422,8 @@ namespace Drakepg
             if (!(refillAt is double due) || due > now) return;
             var roaming = Roamers();
             var have = roaming.Count;
-            Refill(roaming, now, chest?.Data);
+            // No arrival push follows (it fades in calm): clear of everything first, then away from you.
+            Refill(roaming, now, chest?.Data, 0);
             for (int i = have; i < roaming.Count; i++) AddMob(roaming[i], true);
         }
 
