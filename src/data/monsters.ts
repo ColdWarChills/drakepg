@@ -473,26 +473,26 @@ export const MONSTERS: MonsterDef[] = [
     look: { shape: 'blob', color: 0x4a5d3a, accent: 0x2a3320, scale: 1.5, art: 'mon_bogmother', blood: { kind: 'liquid', color: 0x5f7f3a } },
     hp: 340,
     stats: { str: 12, int: 12, dex: 6, end: 14 },
-    damage: [20, 26],
+    damage: [32, 42],
     element: 'water',
     // Layers of mud soak up spells; blades cut through.
     defense: { melee: 6, pierce: 6, magic: 14 },
     resists: { water: 75, energy: -50, earth: 25 },
     immune: ['stun'],
-    // Boss test: burst damage. Her Regen undoes slow, careful play.
-    trait: 'Every 3rd: Drag Under (Defend!). Every 4th: heals 12%.',
+    // Boss test: preparation. Her Wallow out-heals a hero without Energy; bring it (a book or a weapon) and Defend the drag.
+    trait: 'Every 3rd: Drag Under (Defend!). Every 4th: heals 33%.',
     attacks: [
       { name: 'Mire Slap', damageType: 'melee', power: 1, weight: 4 },
       { name: 'Bile Spit', damageType: 'magic', power: 0.9, weight: 2, applies: [{ status: 'weaken', turns: 2, chance: 0.6 }] },
       {
         name: 'Drag Under',
         damageType: 'melee',
-        power: 3.2,
+        power: 4,
         weight: 2,
         every: 3,
         windup: 'The Bogmother sinks into the mire, reaching for your legs... (Defend or heal!)',
       },
-      { name: 'Wallow', damageType: 'melee', power: 0, weight: 1, every: 4, heal: 0.12 },
+      { name: 'Wallow', damageType: 'melee', power: 0, weight: 1, every: 4, heal: 0.33 },
     ],
     heroic: {
       text: 'Leech Swarm every 4th move: a long Poison.',

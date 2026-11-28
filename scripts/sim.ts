@@ -5,6 +5,9 @@
  * `npm run sim -- 400 stormcoil` to print only the tables whose title or monsters mention a word).
  * `SIM_DUAL=1 npm run sim`: every hero whose weapon is one-handed wears a second one like it in the off hand (to weigh
  * two weapons against a two-handed one, `BALANCE.hands`).
+ * `SIM_MONSTERS=bogmother,stormcoil npm run sim`: only the rows whose label mentions one of these words (Heroic and
+ * tower rows included), and none of the reports: a tuning run in seconds. The numbers jitter a little against a full
+ * run, since each table's dice are shared by its rows.
  */
 import { BALANCE } from '../src/config';
 import { db, validateData } from '../src/data/db';
@@ -21,11 +24,12 @@ import { rollGear, twoHanded, type GearDef, type SigilTier } from '../src/game/I
 import { Player, xpToNext } from '../src/game/Player';
 import { seeded, type Rng } from '../src/game/rng';
 import { flightOf, floorMonster } from '../src/game/Tower';
-import { learnBooks, pickLoadout } from './bookplay';
+import { learnBooks, pickLoadout, skillValueVs } from './bookplay';
 
 const RUNS = Number(process.argv[2] ?? 400);
 const ONLY = process.argv[3]?.toLowerCase();
 const DUAL = !!process.env.SIM_DUAL;
+const MONSTER_FILTER = process.env.SIM_MONSTERS?.toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
 
 /** Where free stat points go, repeating. */
 const STAT_PLAN: Record<ClassId, StatKey[]> = {
@@ -49,6 +53,11 @@ interface Loadout {
   carry?: Partial<Record<ClassId, string[]>>;
   /** A second weapon in the spare slot (same roll quality): the AI swaps to it when it lands clearly better. */
   spare?: Record<ClassId, string>;
+  /**
+   * Only this many of the helm/gloves/legs/boots pieces carry `quality` (dropped gear); the rest are shop gear at 0%.
+   * Unset: every piece carries it.
+   */
+  rolledKit?: number;
 }
 
 const STARTER: Loadout = {
@@ -127,28 +136,59 @@ const KITS: Record<string, string[]> = {
   fleecewool_robe: ['fleecewool_hood', 'fleecewool_mittens', 'fleecewool_leggings', 'fleecewool_boots'],
 };
 
+/** A hero who left some elements at home: no carried skill of these elements (`keepClass`: the class's level skills stay). */
+interface Strip {
+  elements: Element[];
+  keepClass?: boolean;
+}
+
+/** `pickLoadout` ranked without the stripped elements' skills, so the free slots fill with the next best ones. */
+function pickWithout(p: Player, m: MonsterDef, strip: Strip): string[] {
+  const own = new Set(p.classDef.skills.map((s) => s.skillId));
+  const allowed = (s: SkillDef) => !s.element || s.element === 'weapon' || !strip.elements.includes(s.element) || (strip.keepClass && own.has(s.id));
+  const known = p.knownSkills.filter(allowed);
+  const heal = known.filter((s) => s.kind === 'heal').sort((a, b) => b.power - a.power)[0];
+  const damage = known
+    .filter((s) => s.kind === 'damage')
+    .sort((a, b) => skillValueVs(p, b, m) - skillValueVs(p, a, m))
+    .map((s) => s.id);
+  return [...(heal ? [heal.id] : []), ...damage].slice(0, BALANCE.skillSlots);
+}
+
 /**
  * A hero at `level` in this gear. Books: what a player could have read by then (`learnBooks`; before a boss, not that
  * boss's own books), then the class heal and the best damage skills against the monster. `noBooks`: level skills only.
  */
-function makePlayer(classId: ClassId, level: number, gear: Loadout, potions: number, potion: string, monster: MonsterDef, noBooks = false): Player {
+function makePlayer(
+  classId: ClassId,
+  level: number,
+  gear: Loadout,
+  potions: number,
+  potion: string,
+  monster: MonsterDef,
+  noBooks = false,
+  strip?: Strip,
+): Player {
   const p = Player.createNew('Sim', classId);
   while (p.level < level) p.addXp(xpToNext(p.level));
   if (!noBooks) learnBooks(p, monster.boss ? Math.min(level, monster.level - 1) : level);
   // Carry the loadout's picks first (with the class heal), or the best pick against this monster.
   const picks = gear.carry?.[classId] ?? [];
-  const usual = pickLoadout(p, monster);
+  const usual = strip ? pickWithout(p, monster, strip) : pickLoadout(p, monster);
   const heal = usual.filter((id) => db.skill(id).kind === 'heal');
   p.data.loadout = [...heal, ...picks.filter((id) => p.knowsSkill(id)), ...usual.filter((id) => !heal.includes(id) && !picks.includes(id))].slice(0, BALANCE.skillSlots);
   const plan = STAT_PLAN[classId];
   for (let i = 0; p.data.statPoints > 0; i++) p.spendStatPoint(plan[i % plan.length]);
   p.data.inventory = [];
   const armor = gear.armor[classId];
-  for (const id of [gear.weapon[classId], ...(armor ? [armor, ...(gear.kit?.[classId] ?? KITS[armor] ?? [])] : [])]) {
-    const piece = p.makeGear(id, { rolls: rollGear(db.item(id) as GearDef, undefined, gear.quality ?? 0, gear.sigil), sigil: gear.sigil });
+  const worn = [gear.weapon[classId], ...(armor ? [armor, ...(gear.kit?.[classId] ?? KITS[armor] ?? [])] : [])];
+  worn.forEach((id, i) => {
+    // `rolledKit`: weapon, body and the first few kit pieces are dropped gear, the rest shop gear at 0%.
+    const quality = gear.rolledKit !== undefined && i >= 2 + gear.rolledKit ? 0 : (gear.quality ?? 0);
+    const piece = p.makeGear(id, { rolls: rollGear(db.item(id) as GearDef, undefined, quality, gear.sigil), sigil: gear.sigil });
     p.data.gear.push(piece);
     p.equip(piece.uid);
-  }
+  });
   if (DUAL && !twoHanded(db.item(gear.weapon[classId]) as WeaponDef)) {
     const id = gear.weapon[classId];
     const piece = p.makeGear(id, { rolls: rollGear(db.item(id) as GearDef, undefined, gear.quality ?? 0, gear.sigil), sigil: gear.sigil });
@@ -260,7 +300,7 @@ function fight(row: Row, classId: ClassId, rng: Rng, random = false): Result {
   const base = row.tower ? floorMonster(row.tower) : row.zone ? makeImpling(db.zone(row.zone)) : db.monster(monsterId);
   const monster = row.tower ? base : elite ? makeElite(base, elite) : row.heroic ? makeHeroic(base) : base;
   for (let i = 0; i < RUNS; i++) {
-    const p = makePlayer(classId, level, gear, potions, potion, monster, row.noBooks);
+    const p = makePlayer(classId, level, gear, potions, potion, monster, row.noBooks, row.strip);
     if (row.losses) p.data.bossGrit[monster.id] = row.losses;
     const b = new Battle(p, monster, rng);
     let turns = 0;
@@ -302,9 +342,13 @@ interface Row {
   noBooks?: boolean;
   /** A tower floor: its monster with the floor's level and twists (`monster` is just the label). */
   tower?: number;
+  /** Leave these elements' skills at home (the boss's counter): an unprepared hero. */
+  strip?: Strip;
 }
 
-function table(title: string, rows: Row[]): void {
+function table(title: string, all: Row[]): void {
+  const rows = MONSTER_FILTER ? all.filter((r) => MONSTER_FILTER.some((m) => r.monster.toLowerCase().includes(m))) : all;
+  if (!rows.length) return;
   if (ONLY && !title.toLowerCase().includes(ONLY) && !rows.some((r) => r.monster.includes(ONLY))) return;
   const rng = seeded(12345);
   console.log(`\n${title}`);
@@ -318,7 +362,8 @@ function table(title: string, rows: Row[]): void {
       return `win${pct(r.wins / RUNS)} hp${pct(hp)} t${(r.turns / RUNS).toFixed(1).padStart(4)} pot${(r.potions / RUNS).toFixed(1)} rnd${pct(rnd.wins / RUNS)}${pct(rndHp)}`;
     });
     const base = row.zone ? `lucky@${row.zone}` : row.elite ? `${row.elite.slice(0, 4)}.${row.monster}` : row.losses ? `${row.monster} grit${row.losses}` : row.heroic ? `H.${row.monster}` : row.monster;
-    const name = row.noBooks ? `${base} -books` : base;
+    const stripped = row.strip ? ` -${row.strip.elements.map((e) => e.slice(0, 2)).join('')}${row.strip.keepClass ? '+cls' : ''}` : '';
+    const name = `${base}${row.noBooks ? ' -books' : ''}${stripped}`;
     console.log(`${name.padEnd(20)} ${String(row.level).padStart(2)} ${row.gear.label.padEnd(8)} | ${cells.join(' | ')}`);
   }
 }
@@ -358,7 +403,7 @@ function lootReport(): void {
   console.log(`Normal kills to the first Rare, no protection:   ${streaks(false)}`);
   console.log(`Normal kills to the first Rare, with protection: ${streaks(true)}  (after ${BALANCE.loot.pityAfter} dry kills +${BALANCE.loot.pityStep * 100}% per kill, max +${BALANCE.loot.pityMax * 100}%)`);
 }
-if (!ONLY) lootReport();
+if (!ONLY && !MONSTER_FILTER) lootReport();
 
 table('Prologue road (should take about 2 turns and cost a few HP)', [
   { monster: 'burrow_rat', level: 1, gear: STARTER, potions: 0 },
@@ -466,6 +511,52 @@ table('Stormcoil (boss, changes Energy -> Water at half HP, 3 potions)', [
   { monster: 'stormcoil', level: 10, gear: WATER2_SWAP, potions: 3, potion: GREATER },
   { monster: 'stormcoil', level: 11, gear: SHOP2, potions: 3, potion: GREATER },
   { monster: 'stormcoil', level: 10, gear: SHOP2_100, potions: 3, potion: GREATER },
+]);
+
+/**
+ * Farmed for the Fen bosses: the counter weapon and the Reedwatch body armor as drops at 50%, three of the four kit
+ * pieces dropped at 50% too (the last is shop gear), and the books. The Stormcoil's adds the Energy weapon in the spare
+ * slot for its Water form and carries the Energy family skill.
+ */
+const FARM_BOG: Loadout = { ...ENERGY2, label: 'farm2', quality: 50, rolledKit: 3 };
+/** Packed for both of the Stormcoil's forms: a Water and an Energy skill (the bot otherwise ranks for the first form only). */
+const TIDE_CARRY: Loadout['carry'] = { warrior: ['water_strike', 'energy_strike'], mage: ['tidal_wave', 'thunderstorm'], rogue: ['water_knives', 'energy_knives'] };
+const SHOP2_TIDE: Loadout = { ...SHOP2, label: 'shop2we', carry: TIDE_CARRY };
+const FARM_STORM: Loadout = { ...WATER2_SWAP, label: 'farm2we', quality: 50, rolledKit: 3, carry: TIDE_CARRY };
+/** Unprepared: everything a player could have, minus the counter element's skills (`+cls`: the class's own level skills kept). */
+const NO_ENERGY: Strip = { elements: ['energy'] };
+const NO_ENERGY_CLS: Strip = { elements: ['energy'], keepClass: true };
+const NO_TIDE: Strip = { elements: ['water', 'energy'] };
+const NO_TIDE_CLS: Strip = { elements: ['water', 'energy'], keepClass: true };
+const bogPrep = { monster: 'bogmother', potions: 3, potion: GREATER };
+const stormPrep = { monster: 'stormcoil', potions: 3, potion: GREATER };
+table('Bogmother preparation targets (3 potions): no Energy <=25%, shop gear + Energy books 45-65%, farmed 80-90%, two levels up without Energy <50%', [
+  { ...bogPrep, level: 8, gear: SHOP2, strip: NO_ENERGY },
+  { ...bogPrep, level: 8, gear: SHOP2, strip: NO_ENERGY_CLS },
+  { ...bogPrep, level: 8, gear: SHOP2, strip: NO_ENERGY, noBooks: true },
+  { ...bogPrep, level: 8, gear: SHOP2 },
+  { ...bogPrep, level: 8, gear: ENERGY2 },
+  { ...bogPrep, level: 8, gear: FARM_BOG },
+  { ...bogPrep, level: 10, gear: SHOP2, strip: NO_ENERGY },
+  { ...bogPrep, level: 8, gear: SHOP2_100 },
+  { ...bogPrep, level: 6, gear: FARM_BOG },
+  { ...bogPrep, level: 8, gear: SHOP2, strip: NO_ENERGY, losses: 3 },
+  { ...bogPrep, level: 8, gear: SHOP2, losses: 3 },
+]);
+table('Stormcoil preparation targets (3 potions): no Water/Energy <=25%, shop gear + books 45-65%, farmed 80-90%, two levels up without them <50%', [
+  { ...stormPrep, level: 10, gear: SHOP2, strip: NO_TIDE },
+  { ...stormPrep, level: 10, gear: SHOP2, strip: NO_TIDE_CLS },
+  { ...stormPrep, level: 10, gear: SHOP2, strip: NO_TIDE, noBooks: true },
+  { ...stormPrep, level: 10, gear: SHOP2 },
+  { ...stormPrep, level: 10, gear: SHOP2_TIDE },
+  { ...stormPrep, level: 10, gear: WATER2 },
+  { ...stormPrep, level: 10, gear: WATER2_SWAP },
+  { ...stormPrep, level: 10, gear: FARM_STORM },
+  { ...stormPrep, level: 12, gear: SHOP2, strip: NO_TIDE },
+  { ...stormPrep, level: 10, gear: SHOP2_100 },
+  { ...stormPrep, level: 8, gear: FARM_STORM },
+  { ...stormPrep, level: 10, gear: SHOP2, strip: NO_TIDE, losses: 3 },
+  { ...stormPrep, level: 10, gear: SHOP2_TIDE, losses: 3 },
 ]);
 
 table('Chapter 3 trash (full HP each fight, 1 potion)', [
@@ -649,7 +740,7 @@ function fights(make: () => Player, monster: MonsterDef, potions: number, potion
  * bot doesn't use: Wards, Play Dead, Meditate, buffs); carried everywhere = maybe too strong.
  */
 function skillUseReport(): void {
-  if (ONLY && !'variety skill use'.includes(ONLY)) return;
+  if (MONSTER_FILTER || (ONLY && !'variety skill use'.includes(ONLY))) return;
   const rng = seeded(4242);
   const runs = Math.max(40, Math.round(RUNS / 8));
   console.log(`\nSkill use with books (${runs} fights per monster, chapters 1-3 at their shop gear): carried % of fights, uses per fight`);
@@ -683,7 +774,7 @@ function skillUseReport(): void {
  * One element on top in every chapter would mean it's best everywhere.
  */
 function elementReport(): void {
-  if (ONLY && !'variety element'.includes(ONLY)) return;
+  if (MONSTER_FILTER || (ONLY && !'variety element'.includes(ONLY))) return;
   const rng = seeded(4343);
   const runs = Math.max(40, Math.round(RUNS / 8));
   console.log(`\nElement families per chapter (${runs} fights per monster, 1 potion): avg win% / turns; best element marked *`);

@@ -132,7 +132,8 @@ export const BALANCE = {
    * A `common` of 1 means something always drops (Elites, bosses).
    */
   loot: {
-    mob: { rare: 0.01, uncommon: 0.05, common: 0.06 },
+    /** About one ordinary win in five drops gear. */
+    mob: { rare: 0.015, uncommon: 0.07, common: 0.12 },
     elite: { rare: 0.05, uncommon: 0.4, common: 1 },
     boss: { rare: 0.35, uncommon: 0.5, common: 1 },
     /** Treasure chests and mimics: gear about two times in three. */
