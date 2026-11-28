@@ -6,19 +6,20 @@ import type { FeatureDef } from './types';
  * "New!" popup. The opening road has fights, elements, the shop and rolled gear only.
  */
 export const FEATURES: FeatureDef[] = [
-  // On reaching Brindlemoor (the end of the opening road)
+  // On reaching Brindlemoor (the end of the opening road). The later towns are listed too: a save from before the map
+  // (v12) only remembers the town of the area it was in, and the road to them runs through Brindlemoor anyway.
   {
     id: 'elites',
     name: 'Elite monsters',
     text: 'Now and then a monster spawns as an Elite: bigger, glowing gold, with one affix. Tougher, but 3x XP and gold and a guaranteed piece of gear.',
-    unlockedByVisit: ['brindlemoor'],
+    unlockedByVisit: ['brindlemoor', 'reedwatch', 'hearthold'],
     picture: { art: 'news_elites' },
   },
   {
     id: 'chests',
     name: 'Treasure chests',
     text: 'Some monster rooms hide a chest. Walk into it for gold, materials and often gear.',
-    unlockedByVisit: ['brindlemoor'],
+    unlockedByVisit: ['brindlemoor', 'reedwatch', 'hearthold'],
     picture: { art: 'news_chests' },
   },
   // After Chapter 1
