@@ -405,6 +405,8 @@ namespace Drakepg.Rules
         public double[] Gold;
         public List<Drop> Drops = new List<Drop>();
         public string Loot;
+        /// <summary>The gear slot kind its ordinary and Elite kills drop more often (`Loot.RollLoot`): weapon, an armor slot, ring or necklace.</summary>
+        public string Favours;
         public bool Boss, Tough, ChestLoot, Lucky;
         public int? EscapeAfter;
         public EliteInfo Elite;

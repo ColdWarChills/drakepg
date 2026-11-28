@@ -196,6 +196,16 @@ namespace Drakepg.Tests
             Assert.IsTrue(JToken.DeepEquals(rw["gear"], ToJson(piece)), $"reworked gear\nTS {rw["gear"]}\nC# {ToJson(piece)}");
             Assert.AreEqual((double)rw["gold"], reworker.Data.Gold, "gold after reworking");
             Assert.AreEqual((int)rw["anchors"], reworker.CountItem(Rework.AnchorStone), "Anchor Stones left");
+
+            // Favoured slots: each case rolls 60 gear drops on its own seed (scripts/golden.ts `extras.favour`).
+            var cases = (JArray)x["favour"];
+            for (int i = 0; i < cases.Count; i++)
+            {
+                var c = cases[i];
+                var caseRng = new Mulberry32((uint)(9100 + i));
+                var drops = Enumerable.Range(0, 60).Select(_ => Loot.RollLoot((string)c["table"], (string)c["source"], caseRng, 0, true, (string)c["favours"])).ToList();
+                Assert.IsTrue(JToken.DeepEquals(c["drops"], ToJson(drops)), $"favour case {i} ({c["table"]} {c["source"]} {c["favours"]})\nTS {c["drops"]}\nC# {ToJson(drops)}");
+            }
         }
 
         [Test]

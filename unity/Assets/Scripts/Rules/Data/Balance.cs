@@ -147,6 +147,8 @@ namespace Drakepg.Rules
         public Dictionary<string, double> Mob, Elite, Boss, Chest;
         public Dictionary<string, Dictionary<string, double>> TableMob;
         public double PityAfter, PityStep, PityMax;
+        /// <summary>A favoured slot's chance to narrow a gear pick to that slot's pieces (not a drop chance).</summary>
+        public double Favour;
 
         /// <summary>`BALANCE.loot[source]`.</summary>
         public Dictionary<string, double> For(string source) => source switch

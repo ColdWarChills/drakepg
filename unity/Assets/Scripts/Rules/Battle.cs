@@ -818,7 +818,8 @@ namespace Drakepg.Rules
             for (int i = 0; m.Loot != null && i < (m.IsHeroic ? B.Heroic.LootRolls : 1); i++)
             {
                 var pity = Player.Data.LootPity;
-                var gear = Loot.RollLoot(m.Loot, source, rng, pity.TryGetValue(m.Loot, out var pm) ? pm : 0, extras);
+                // A favoured slot only steers ordinary and Elite kills (not bosses, mimics or the Spire).
+                var gear = Loot.RollLoot(m.Loot, source, rng, pity.TryGetValue(m.Loot, out var pm) ? pm : 0, extras, source == "mob" || source == "elite" ? m.Favours : null);
                 if (gear?.Tier == "rare") pity.Remove(m.Loot);
                 else pity[m.Loot] = (pity.TryGetValue(m.Loot, out var pv) ? pv : 0) + 1;
                 if (gear != null) items.Add(gear.Grant);
