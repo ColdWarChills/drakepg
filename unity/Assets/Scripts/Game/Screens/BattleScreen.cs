@@ -697,6 +697,8 @@ namespace Drakepg
             // Hidden until the intro is over; it drops in with the hero's first turn.
             intentTag.style.opacity = 0;
             Root.Add(intentTag);
+            // A badge's hover note opens clear of it.
+            Tooltip.KeepClear(intentTag);
             intentTag.Add(new Felt.PatchView(Felt.Patch.Tag(), 91).Fill());
             // A small paper point on the tag, pointing at the monster.
             intentMarker = intentBeside

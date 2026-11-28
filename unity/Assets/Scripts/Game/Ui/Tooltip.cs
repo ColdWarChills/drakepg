@@ -64,11 +64,54 @@ namespace Drakepg
                 var x = Mathf.Clamp(r.center.x - Width / 2, Margin, Design.Width - Width - Margin);
                 var y = r.yMax + Gap;
                 if (y + h > Design.Height - Margin) y = r.yMin - Gap - h;
-                box.style.left = x;
-                box.style.top = Mathf.Max(Margin, y);
+                var spot = ClearOf(root, new Rect(x, Mathf.Max(Margin, y), Width, h), r);
+                box.style.left = spot.x;
+                box.style.top = spot.y;
                 box.style.opacity = 1;
             });
         }
+
+        /// <summary>Things a tooltip must not cover (the monster's "Next" tag); dropped once they leave the screen.</summary>
+        static readonly System.Collections.Generic.List<VisualElement> keepClear = new System.Collections.Generic.List<VisualElement>();
+
+        /// <summary>Keep tooltips off `e` while it is shown (the battle's "Next" tag).</summary>
+        public static void KeepClear(VisualElement e)
+        {
+            if (!keepClear.Contains(e)) keepClear.Add(e);
+        }
+
+        /// <summary>Room left around a kept-clear thing (the "Next" tag's paper point sticks out 13 px).</summary>
+        const float ClearGap = 16;
+
+        /// <summary>
+        /// The box at `want` unless it covers a kept-clear thing; then the first clear spot of: beside the thing (right,
+        /// then left), under it, above the anchor `anchor`. None clear: `want` as it was.
+        /// </summary>
+        static Vector2 ClearOf(VisualElement root, Rect want, Rect anchor)
+        {
+            keepClear.RemoveAll(k => k.panel == null);
+            var shown = new System.Collections.Generic.List<Rect>();
+            foreach (var k in keepClear)
+                if (k.resolvedStyle.display != DisplayStyle.None && k.resolvedStyle.opacity > 0.01f && k.resolvedStyle.visibility == Visibility.Visible)
+                    shown.Add(root.WorldToLocal(k.worldBound));
+            bool Clear(Rect b) => b.xMin >= Margin && b.xMax <= Design.Width - Margin && b.yMin >= Margin && b.yMax <= Design.Height - Margin &&
+                                  shown.TrueForAll(k => !Grown(k).Overlaps(b));
+            if (Clear(want)) return want.position;
+            var tries = new System.Collections.Generic.List<Vector2>();
+            foreach (var k in shown)
+            {
+                var g = Grown(k);
+                tries.Add(new Vector2(g.xMax, want.y));
+                tries.Add(new Vector2(g.xMin - want.width, want.y));
+                tries.Add(new Vector2(want.x, g.yMax));
+            }
+            tries.Add(new Vector2(want.x, anchor.yMin - Gap - want.height));
+            foreach (var t in tries)
+                if (Clear(new Rect(t, want.size))) return t;
+            return want.position;
+        }
+
+        static Rect Grown(Rect r) => new Rect(r.xMin - ClearGap, r.yMin - ClearGap, r.width + ClearGap * 2, r.height + ClearGap * 2);
 
         static Label Line(string text, float size, Color color)
         {
