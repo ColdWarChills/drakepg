@@ -53,7 +53,7 @@ namespace Drakepg
             go.transform.position = Design.World(cx, Design.Height / 2 + grow / 2, 4);
             var panel = go.AddComponent<SpriteRenderer>();
             panel.sprite = Felt.PatchSprite(first != null ? 860 : 720, (first != null ? 600 : 520) + grow, 77, Felt.Patch.Menu());
-            panel.sortingOrder = -30000;
+            panel.sortingOrder = SheetOrder;
             panel.color = new Color(1, 1, 1, 0);
             Anim.Float(0, 1, 0.3f, t =>
             {
@@ -99,7 +99,8 @@ namespace Drakepg
             var player = Session.Player;
             var rewards = data.Rewards;
             var first = data.FirstKill;
-            Anim.After(0.25f, () => Fx.Confetti(World));
+            // Behind the sheet (over the rays): it rains around the card, never over its words.
+            Anim.After(0.25f, () => Fx.Confetti(World, BehindSheet));
             Sfx.Play("victory");
 
             // The column the rows sit in: the card's middle, or right of the boss on a first kill.
@@ -392,6 +393,9 @@ namespace Drakepg
             }
             keysFrom = Time.time + 0.7f;
         }
+
+        /// <summary>The paper sheet's sorting order; confetti falls just under it, over the rays (-31000).</summary>
+        const int SheetOrder = -30000, BehindSheet = SheetOrder - 500;
 
         /// <summary>The height of one extra line on the loss card.</summary>
         const float LineStep = 34;
