@@ -40,6 +40,8 @@ namespace Drakepg
         int chapter = 1;
         /// <summary>1: the character, 2: the class.</summary>
         int step;
+        /// <summary>The "Start at" picker is on this class step (cheats only).</summary>
+        bool pickerShown;
         NameBox nameInput;
         Transform stepWorld;
         VisualElement stepUi;
@@ -67,6 +69,7 @@ namespace Drakepg
             if (stepWorld != null) Object.Destroy(stepWorld.gameObject);
             cards.Clear();
             nameInput = null;
+            pickerShown = false;
             step = which;
             stepWorld = new GameObject("step " + which).transform;
             stepWorld.SetParent(World, false);
@@ -154,7 +157,7 @@ namespace Drakepg
             Select(selected, false);
 
             new UiButton(stepUi, w / 2, 668, "Begin Adventure", Begin, 300, 60, 24);
-            BuildChapterPicker(40, 668);
+            if (Cheats.Unlocked) ShowChapterPicker();
             new UiButton(stepUi, 80, 40, "Back", () => ShowStep(1), 120, 44, 18);
         }
 
@@ -248,6 +251,14 @@ namespace Drakepg
             c.Fig.SetFeet(c.X, cy + (c.FigY - cy) * c.Scale + hop);
         }
 
+        /// <summary>The picker in the class step's bottom left, once (cheats only: backtick or the cheat menu turns it on).</summary>
+        void ShowChapterPicker()
+        {
+            if (pickerShown || step != 2) return;
+            pickerShown = true;
+            BuildChapterPicker(40, 668);
+        }
+
         /// <summary>"Start at: Ch 1 / Ch 2 / Ch 3": skip ahead to test a later chapter with a fitting level and gear.</summary>
         void BuildChapterPicker(float x, float y)
         {
@@ -274,6 +285,12 @@ namespace Drakepg
         {
             nameInput?.Tick(dt);
             if (!InputEnabled || UiModal.OpenCount > 0) return;
+            // Backtick (the room's cheat menu key) turns cheats on for the session; the class step then shows "Start at".
+            if (Keys.Pressed(Key.Backquote))
+            {
+                Cheats.Unlocked = true;
+                ShowChapterPicker();
+            }
             if (step == 1)
             {
                 if (Keys.Pressed(Key.Enter) || Keys.Pressed(Key.NumpadEnter)) ShowStep(2);
@@ -297,6 +314,8 @@ namespace Drakepg
             if (name.Length > MaxName) name = name.Substring(0, MaxName);
             Saves.Clear();
             var player = Player.CreateNew(name, selected);
+            // Without cheats there is no picker: chapter 1, the prologue road.
+            var chapter = Cheats.StartChapter(this.chapter);
             var start = Db.Data.ChapterStarts.Find(s => s.Chapter == chapter);
             if (start != null && start.Chapter > 1) DevTools.ApplyChapterStart(player, start);
             // A chapter start already knows its skills; a new hero's first skill is tagged NEW.

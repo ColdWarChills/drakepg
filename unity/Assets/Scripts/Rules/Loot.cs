@@ -150,11 +150,20 @@ namespace Drakepg.Rules
         /// <summary>Testing rates: XP, gold and every drop chance are multiplied by this.</summary>
         public static double Rates = 1;
 
+        /// <summary>
+        /// Cheats are on for this session: the cheat menu was opened, or backtick was pressed on the new-hero screen.
+        /// Shows the "Start at" chapter picker there. Until reload, never saved.
+        /// </summary>
+        public static bool Unlocked;
+
         public static double Boosted(double p) => Math.Min(1, p * Rates);
+
+        /// <summary>The chapter a new hero starts in: the picked one with cheats on, else 1 (the prologue road).</summary>
+        public static int StartChapter(int picked) => Unlocked ? picked : 1;
 
         public static void Reset()
         {
-            God = OneHit = Elites = Lucky = AllFeatures = false;
+            God = OneHit = Elites = Lucky = AllFeatures = Unlocked = false;
             Rates = 1;
         }
     }

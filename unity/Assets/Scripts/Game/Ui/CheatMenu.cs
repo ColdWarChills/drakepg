@@ -42,6 +42,8 @@ namespace Drakepg
 
         public static UiModal OpenCheatMenu(Player player, CheatHooks hooks)
         {
+            // Cheats are on from here until reload (the new-hero screen then shows "Start at").
+            Cheats.Unlocked = true;
             var modal = new UiModal(W, H, "Cheats", () => { });
             var c = modal.Content;
             var rng = new SystemRng();
