@@ -170,7 +170,7 @@ namespace Drakepg
             var cd = s.Cooldown > 0 ? $"  ·  cooldown {s.Cooldown}" : "";
             var kind = SkillUi.KindWord(s);
             Ui.Text(c, CardX + 8, CardY + 92, $"{PanelKit.Num(s.MpCost)} MP{cd}{(kind != null ? $"  ·  {kind}" : "")}", 18, Palette.TextGold);
-            Ui.Text(c, CardX + 8, CardY + 124, s.Description, 18, Palette.Text, wrap: CardW - 16);
+            Ui.Text(c, CardX + 8, CardY + 124, s.FullDescription, 18, Palette.Text, wrap: CardW - 16);
 
             var lines = new List<(string text, Color color)>();
             if (entry.Known)

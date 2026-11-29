@@ -725,7 +725,8 @@ namespace Drakepg
         /// The coming hit as a pale chunk at the end of the strip, from (current - damage) to current, pulsing; all that's
         /// left when the hit would kill (pulsing faster). No damage: hidden.
         /// </summary>
-        public void Preview(double current, double max, double? damage)
+        /// <param name="strong">Brighter, numbers in dark ink (a hovered skill on the monster's bar).</param>
+        public void Preview(double current, double max, double? damage, bool strong = false)
         {
             if (preview == null)
             {
@@ -736,15 +737,28 @@ namespace Drakepg
             if (damage == null || damage <= 0 || max <= 0 || current <= 0)
             {
                 preview.style.display = DisplayStyle.None;
+                InkLabel(false);
                 return;
             }
             var hi = Mathf.Clamp01((float)(current / max));
             var lo = Mathf.Clamp01((float)((current - damage.Value) / max));
+            // Cream numbers get lost on the bright chunk: dark ink with a cream rim while it lies under them (the bar's
+            // middle); over the red strip or the empty groove they stay cream.
+            InkLabel(strong && lo < 0.5f && hi > 0.5f);
             preview.style.left = inner * lo;
             preview.style.width = Mathf.Max(6, inner * (hi - lo));
             preview.style.display = DisplayStyle.Flex;
             var lethal = damage.Value >= current;
-            previewPulse = Anim.Float(0.25f, lethal ? 0.8f : 0.6f, lethal ? 0.35f : 0.7f, a => preview.style.opacity = a, Ease.SineInOut, repeat: -1, yoyo: true);
+            var (dim, bright) = strong ? (0.55f, 0.9f) : (0.25f, lethal ? 0.8f : 0.6f);
+            previewPulse = Anim.Float(dim, bright, lethal ? 0.35f : 0.7f, a => preview.style.opacity = a, Ease.SineInOut, repeat: -1, yoyo: true);
+        }
+
+        void InkLabel(bool ink)
+        {
+            label.style.color = ink ? Felt.Groove : Felt.Cream;
+            label.style.unityTextOutlineColor = ink ? Felt.Cream : Design.Hex(0x1a1410);
+            // A wider cream rim keeps the digits clear where they cross the red.
+            label.style.unityTextOutlineWidth = ink ? 0.45f : 0.2f;
         }
 
         public FeltBar SetValue(double current, double max, bool animate = true)

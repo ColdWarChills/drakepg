@@ -25,7 +25,7 @@ function book(skill: SkillDef): BookDef {
     type: 'book',
     skillId: skill.id,
     name: `${skill.name} Book`,
-    description: `Teaches ${skill.name} (${cls ? `${cls.name} only` : 'any class'}, level ${level}): ${skill.description}`,
+    description: `Teaches ${skill.name} (${cls ? `${cls.name} only` : 'any class'}, level ${level}): ${skill.description}${skill.tip ? ` ${skill.tip}` : ''}`,
     price: BALANCE.books.price * level * (classBook ? 2 : 1),
     iconColor: element ? ELEMENT_COLORS[element][1] : 0x8d6e63,
   };

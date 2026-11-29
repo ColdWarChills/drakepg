@@ -200,6 +200,67 @@ namespace Drakepg.Rules
         /// <summary>A family skill with a weapon of its element: +Balance.Books.Match damage. For the skill buttons too.</summary>
         public bool Matched(SkillDef skill) => skill.Family != null && skill.Element != null && skill.Element == Player.WeaponElement;
 
+        /// <summary>The element a skill hits with: its own, else the weapon's in hand (null = neutral).</summary>
+        public string SkillElement(SkillDef skill) => skill.Element == null || skill.Element == "weapon" ? Player.WeaponElement : skill.Element;
+
+        /// <summary>The damage type a skill hits with: its own, else the weapon's in hand.</summary>
+        public string SkillDamageType(SkillDef skill) => skill.DamageType == null || skill.DamageType == "weapon" ? Player.WeaponDamageType : skill.DamageType;
+
+        /// <summary>A damage skill's multiplier on a normal hit, with the weapon-match bonus.</summary>
+        public double SkillPower(SkillDef skill) => skill.Power * (Matched(skill) ? 1 + B.Books.Match : 1);
+
+        /// <summary>HP a heal skill restores before the cap at max HP.</summary>
+        public double HealAmount(SkillDef skill) => JsMath.Round(Player.MaxHp * skill.Power + Player.Stats.Int);
+
+        /// <summary>MP a mana skill restores before the cap at max MP.</summary>
+        public double ManaAmount(SkillDef skill) => JsMath.Round(Player.MaxMp * skill.Power);
+
+        /// <summary>What one hit of a damage skill would do now: average roll, no crit, through the same math as a real hit.</summary>
+        public class HitPreview
+        {
+            /// <summary>Damage of the first landed hit (or, when Absorbed, the HP it would give the monster before its cap).</summary>
+            public double PerHit;
+            public int Hits;
+            public string Element, Effect;
+            public bool Absorbed;
+            /// <summary>The hits don't all do the same (a shell breaks partway through the skill).</summary>
+            public bool Differ;
+            /// <summary>All the hits together (0 when absorbed).</summary>
+            public double Total;
+        }
+
+        /// <summary>
+        /// The expected hits of a damage skill on the monster right now (null for other kinds): every hit landing, average
+        /// roll, no crit. A shell is followed hit by hit as Strike counts it down, so hits after it breaks land unshielded.
+        /// </summary>
+        public HitPreview ExpectedSkillHit(SkillDef skill)
+        {
+            if (skill.Kind != "damage") return null;
+            var type = SkillDamageType(skill);
+            var element = SkillElement(skill);
+            var range = RollOf("player");
+            var roll = ((int)range[0] + (int)range[1]) / 2.0;
+            var raw = RawHit("player", type, roll, SkillPower(skill));
+            var shell = Enemy.Def.Shell;
+            var shellLeft = Shell;
+            var preview = new HitPreview { Hits = skill.Hits ?? 1, Element = element };
+            for (int i = 0; i < preview.Hits; i++)
+            {
+                var land = Land("player", "enemy", type, element, raw, skill.Blunt, shellLeft);
+                if (i == 0)
+                {
+                    preview.PerHit = land.Final;
+                    preview.Effect = land.Effect;
+                    preview.Absorbed = land.Absorbed;
+                }
+                else if (land.Final != preview.PerHit) preview.Differ = true;
+                if (!land.Absorbed) preview.Total += land.Final;
+                // Strike's rule: a shielded, landed (not absorbed) hit of the shell's element takes one off.
+                if (!land.Absorbed && land.Shielded && element == shell.Element) shellLeft--;
+            }
+            return preview;
+        }
+
         public List<BattleEvent> UseSkill(string skillId)
         {
             if (!CanUseSkill(skillId)) return new List<BattleEvent>();
@@ -210,8 +271,8 @@ namespace Drakepg.Rules
             if (skill.Cooldown > 0) SetCooldown(skill.Id, skill.Cooldown + 1);
 
             var events = new List<BattleEvent>();
-            var type = skill.DamageType == null || skill.DamageType == "weapon" ? p.WeaponDamageType : skill.DamageType;
-            var element = skill.Element == null || skill.Element == "weapon" ? p.WeaponElement : skill.Element;
+            var type = SkillDamageType(skill);
+            var element = SkillElement(skill);
             bool landed = false;
 
             if (skill.Kind == "flee")
@@ -222,12 +283,12 @@ namespace Drakepg.Rules
             }
             if (skill.Kind == "heal")
             {
-                var amount = JsMath.Round(p.MaxHp * skill.Power + p.Stats.Int);
+                var amount = HealAmount(skill);
                 events.Add(new BattleEvent { Kind = "heal", Source = "player", Move = skill.Name, MoveId = skill.Id, Hp = p.Heal(amount) });
             }
             else if (skill.Kind == "mana")
             {
-                events.Add(new BattleEvent { Kind = "heal", Source = "player", Move = skill.Name, MoveId = skill.Id, Mp = p.RestoreMp(JsMath.Round(p.MaxMp * skill.Power)) });
+                events.Add(new BattleEvent { Kind = "heal", Source = "player", Move = skill.Name, MoveId = skill.Id, Mp = p.RestoreMp(ManaAmount(skill)) });
             }
             else if (skill.Kind == "buff")
             {
@@ -236,7 +297,7 @@ namespace Drakepg.Rules
             else
             {
                 double dealt = 0;
-                var power = skill.Power * (Matched(skill) ? 1 + B.Books.Match : 1);
+                var power = SkillPower(skill);
                 for (int i = 0; i < (skill.Hits ?? 1) && Enemy.Hp > 0; i++)
                 {
                     var e = Strike("player", skill.Name, skill.Id, type, element, power, skill.CritBonus ?? 0, skill.Blunt);
@@ -307,7 +368,7 @@ namespace Drakepg.Rules
         public string SkillEffect(SkillDef skill)
         {
             if (skill.Kind != "damage") return null;
-            var element = skill.Element == null || skill.Element == "weapon" ? Player.WeaponElement : skill.Element;
+            var element = SkillElement(skill);
             var effect = EffectOn(element);
             if (effect == "absorb" || effect == "immune") return effect;
             var weak = Enemy.Def.WeakTo ?? new WeakTo();
@@ -730,6 +791,44 @@ namespace Drakepg.Rules
             return damage;
         }
 
+        /// <summary>A hit before armor: the roll plus the stat bonus, times the move's power.</summary>
+        double RawHit(string source, string damageType, double roll, double power) =>
+            (roll + Math.Floor(Player.StatFor(StatsOf(source), damageType) * B.StatDamageScale)) * power;
+
+        struct Landing
+        {
+            /// <summary>The damage dealt, or when Absorbed the HP given back to the target (before its cap).</summary>
+            public double Final;
+            public bool Absorbed, Shielded;
+            public string Effect;
+        }
+
+        /// <summary>
+        /// What a rolled hit does on landing: armor, element, Blunt crush, statuses, grit and damage bonuses, Defend, the
+        /// shell and the cheats. Changes nothing (Strike applies it), so the skill preview runs the very same math.
+        /// </summary>
+        /// <param name="shellLeft">The shell's hits left to use instead of the battle's (the preview walking a multi-hit skill).</param>
+        Landing Land(string source, string target, string damageType, string element, double damage, bool blunt, int? shellLeft = null)
+        {
+            damage = Mitigate(damage, DefenseOf(target, damageType));
+            var affinity = ElementMultiplier(target, element);
+            var crush = blunt && target == "enemy" && affinity.mult > 0 ? (Enemy.Def.WeakTo?.Blunt ?? 0) / 100 : 0;
+            var mult = affinity.mult * (1 + crush);
+            var effect = crush > 0 && mult > 1 ? "weak" : affinity.effect;
+            if (mult < 0)
+                return new Landing { Final = Math.Max(1, JsMath.Round(ScaleHit(source, target, damage, -mult))), Absorbed = true, Effect = effect };
+            damage = ScaleHit(source, target, damage, mult);
+            if (target == "player" && defending) damage *= B.DefendDamage;
+            var shell = Enemy.Def.Shell;
+            var shielded = target == "enemy" && shell != null && (shellLeft ?? Shell) > 0;
+            if (shielded) damage *= 1 - shell.Reduction;
+
+            double final = mult > 0 ? Math.Max(1, JsMath.Round(damage)) : 0;
+            if (Cheats.God && target == "player") final = 0;
+            if (Cheats.OneHit && target == "enemy") final = Math.Max(final, Enemy.Hp);
+            return new Landing { Final = final, Shielded = shielded, Effect = effect };
+        }
+
         BattleEvent Strike(string source, string move, string moveId, string damageType, string element, double power, double critBonus = 0, bool blunt = false)
         {
             var target = Other(source);
@@ -742,22 +841,18 @@ namespace Drakepg.Rules
             if (!rng.Chance(hitChance)) return Base("miss");
 
             var range = RollOf(source);
-            double damage = rng.RandInt((int)range[0], (int)range[1]) + Math.Floor(Player.StatFor(atk, damageType) * B.StatDamageScale);
-            damage *= power;
+            double damage = RawHit(source, damageType, rng.RandInt((int)range[0], (int)range[1]), power);
 
             var gearCrit = source == "player" ? Player.CritBonus : 0;
             var critChance = B.BaseCritChance + atk.Dex * B.CritPerDex + Mod(source, "critChance") + critBonus + gearCrit;
             var crit = rng.Chance(critChance);
             if (crit) damage *= B.CritMultiplier;
 
-            damage = Mitigate(damage, DefenseOf(target, damageType));
-            var affinity = ElementMultiplier(target, element);
-            var crush = blunt && target == "enemy" && affinity.mult > 0 ? (Enemy.Def.WeakTo?.Blunt ?? 0) / 100 : 0;
-            var mult = affinity.mult * (1 + crush);
-            var effect = crush > 0 && mult > 1 ? "weak" : affinity.effect;
-            if (mult < 0)
+            var land = Land(source, target, damageType, element, damage, blunt);
+            var effect = land.Effect;
+            if (land.Absorbed)
             {
-                var healed = HealSide(target, Math.Max(1, JsMath.Round(ScaleHit(source, target, damage, -mult))));
+                var healed = HealSide(target, land.Final);
                 if (source == "player") Recap.Dealt(element, "absorb");
                 var ev = Base("hit");
                 ev.Damage = healed;
@@ -766,15 +861,9 @@ namespace Drakepg.Rules
                 ev.Absorbed = true;
                 return ev;
             }
-            damage = ScaleHit(source, target, damage, mult);
-            if (target == "player" && defending) damage *= B.DefendDamage;
             var shell = Enemy.Def.Shell;
-            var shielded = target == "enemy" && shell != null && Shell > 0;
-            if (shielded) damage *= 1 - shell.Reduction;
-
-            double final = mult > 0 ? Math.Max(1, JsMath.Round(damage)) : 0;
-            if (Cheats.God && target == "player") final = 0;
-            if (Cheats.OneHit && target == "enemy") final = Math.Max(final, Enemy.Hp);
+            var shielded = land.Shielded;
+            double final = land.Final;
             DamageSide(target, final);
             if (source == "player") Recap.Dealt(element, effect);
             else Recap.Took(final, move, crit);
