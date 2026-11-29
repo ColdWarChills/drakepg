@@ -51,6 +51,17 @@ export function statFor(stats: Stats, type: DamageType): number {
   return type === 'magic' ? stats.int : type === 'pierce' ? stats.dex : stats.str;
 }
 
+/** The stat a damage type's hits add (the other side of `statFor`). */
+export function damageStat(type: DamageType): StatKey {
+  return type === 'magic' ? 'int' : type === 'pierce' ? 'dex' : 'str';
+}
+
+/** One thing a stat does for the hero (`Player.statUses`); `count` = how many known skills, for `skills`. */
+export interface StatUse {
+  tag: 'damage' | 'skills' | 'heals' | 'mp' | 'hit' | 'crit' | 'dodge' | 'hp';
+  count?: number;
+}
+
 export const STAT_LABELS: Record<StatKey, string> = {
   str: 'STR',
   int: 'INT',
@@ -509,6 +520,77 @@ export class Player {
     if (stat === 'int') this.data.mp += 2;
     this.clampVitals();
     return true;
+  }
+
+  /** A stat with no placed points: the class's start plus its growth for every level up. Placed points sit on top. */
+  statFloor(stat: StatKey): number {
+    const cls = this.classDef;
+    return cls.stats[stat] + (cls.growth[stat] ?? 0) * (this.level - 1);
+  }
+
+  /** Points the hero has placed in a stat (worked out from the floor, so the save needs no record of them). */
+  placedPoints(stat: StatKey): number {
+    return Math.max(0, this.data.baseStats[stat] - this.statFloor(stat));
+  }
+
+  get placedTotal(): number {
+    return STAT_KEYS.reduce((sum, k) => sum + this.placedPoints(k), 0);
+  }
+
+  /** Take `count` placed points out of a stat: the HP and MP they added go too (HP not under 1, MP not under 0). */
+  private takeBack(stat: StatKey, count: number): void {
+    this.data.baseStats[stat] -= count;
+    this.data.statPoints += count;
+    if (stat === 'end') this.data.hp = Math.max(Math.min(this.data.hp, 1), this.data.hp - 4 * count);
+    if (stat === 'int') this.data.mp = Math.max(0, this.data.mp - 2 * count);
+  }
+
+  /** The exact inverse of `spendStatPoint` (the level-up card's free Undo). False when no point is placed in that stat. */
+  refundStatPoint(stat: StatKey): boolean {
+    if (this.placedPoints(stat) < 1) return false;
+    this.takeBack(stat, 1);
+    this.clampVitals();
+    return true;
+  }
+
+  /** Gold to take back every placed point: `BALANCE.statReset.goldPerLevelSq` x level x level. */
+  get statResetPrice(): number {
+    return BALANCE.statReset.goldPerLevelSq * this.level * this.level;
+  }
+
+  /** Every placed point back as a point to place, for `statResetPrice` gold. False with nothing placed or too little gold. */
+  resetStatPoints(): boolean {
+    const price = this.statResetPrice;
+    if (this.placedTotal <= 0 || this.data.gold < price) return false;
+    this.data.gold -= price;
+    for (const k of STAT_KEYS) this.takeBack(k, Math.floor(this.placedPoints(k)));
+    this.clampVitals();
+    return true;
+  }
+
+  /**
+   * What a stat does for this hero right now, from the rules: STR, INT and DEX add to hits of their damage type (melee,
+   * magic, pierce) - `damage` when the weapon's type is it (Attack, weapon skills, procs, their poisons), else `skills`
+   * with how many known damage skills hit with it. INT adds to heal skills (`heals`, when one is known) and max MP; DEX
+   * to hit chance, crit and dodge (every hit, both ways); END to max HP. Empty: placing a point there changes nothing.
+   */
+  statUses(stat: StatKey): StatUse[] {
+    const uses: StatUse[] = [];
+    if (stat !== 'end') {
+      if (damageStat(this.weaponDamageType) === stat) uses.push({ tag: 'damage' });
+      else {
+        const typeOf = (s: SkillDef) => (!s.damageType || s.damageType === 'weapon' ? this.weaponDamageType : s.damageType);
+        const skills = this.knownSkills.filter((s) => s.kind === 'damage' && damageStat(typeOf(s)) === stat);
+        if (skills.length > 0) uses.push({ tag: 'skills', count: skills.length });
+      }
+    }
+    if (stat === 'int') {
+      if (this.knownSkills.some((s) => s.kind === 'heal')) uses.push({ tag: 'heals' });
+      uses.push({ tag: 'mp' });
+    }
+    if (stat === 'dex') uses.push({ tag: 'hit' }, { tag: 'crit' }, { tag: 'dodge' });
+    if (stat === 'end') uses.push({ tag: 'hp' });
+    return uses;
   }
 
   get isDead(): boolean {

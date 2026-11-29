@@ -19,13 +19,57 @@ namespace Drakepg
         /// <summary>Where the hero's feet stand (the level burst goes here).</summary>
         public const float HeroX = Design.Width / 2 - 235, HeroY = 428;
 
-        static readonly Dictionary<string, string> StatHelp = new Dictionary<string, string>
-        {
-            [Stat.Str] = "Melee damage", [Stat.Int] = "Magic, max MP", [Stat.Dex] = "Pierce, hit, crit", [Stat.End] = "Max HP",
-        };
+        /// <summary>The line under a stat that does nothing for the hero right now.</summary>
+        public const string NoUse = "No use right now";
 
-        /// <summary>Draws the page into `root`; returns its "Level Up!" title (for the intro).</summary>
-        public static Label Draw(VisualElement root, Player player, HeroBefore before, List<string> newSkills, Action<string> placePoint)
+        /// <summary>
+        /// What a stat does for this hero, as one short line built from Player.StatUses ("Damage, heals, max MP",
+        /// "Hit, crit, dodge", "2 skills, max MP"); null when it does nothing right now. The level-up card and the
+        /// Character panel both use it.
+        /// </summary>
+        public static string StatPurpose(Player player, string stat)
+        {
+            var parts = player.StatUses(stat).Select(u => u.Tag switch
+            {
+                "damage" => "damage",
+                "skills" => u.Count == 1 ? "1 skill" : $"{u.Count} skills",
+                "mp" => "max MP",
+                "hp" => "max HP",
+                _ => u.Tag,
+            }).ToList();
+            if (parts.Count == 0) return null;
+            var line = string.Join(", ", parts);
+            return char.ToUpperInvariant(line[0]) + line.Substring(1);
+        }
+
+        /// <summary>The gold "Recommended" tag on the class's main stat (centered on x, y), while points wait to be placed.</summary>
+        public static void RecommendedMark(VisualElement root, float x, float y)
+        {
+            const float w = 104, h = 20;
+            Ui.Rect(root, x - w / 2, y - h / 2, w, h, Palette.Gold, 6);
+            Ui.Text(root, x, y, "Recommended", 13, Felt.Brown, true, 0.5f, 0.5f);
+        }
+
+        /// <summary>A layer at half strength for a stat that does nothing right now: what is drawn in it still takes clicks.</summary>
+        public static VisualElement Dimmed(VisualElement root)
+        {
+            var layer = new VisualElement { pickingMode = PickingMode.Ignore, name = "dim stat" };
+            layer.style.position = Position.Absolute;
+            layer.style.left = layer.style.top = 0;
+            layer.style.opacity = 0.5f;
+            root.Add(layer);
+            return layer;
+        }
+
+        /// <summary>Rows in the list above the stat points (HP, MP, restored, the new skills, Coming up).</summary>
+        const int ListRows = 7;
+        const float ListTop = 244, RowStep = 26, PointsY = 432, ButtonY = 492, PurposeY = 534;
+
+        /// <summary>
+        /// Draws the page into `root`; returns its "Level Up!" title (for the intro). `undo` (null: none to take back)
+        /// takes back the last point placed on this card.
+        /// </summary>
+        public static Label Draw(VisualElement root, Player player, HeroBefore before, List<string> newSkills, Action<string> placePoint, Action undo = null)
         {
             const float cx = Design.Width / 2;
             var title = Ui.Text(root, cx, 150, "Level Up!", 56, Palette.TextGold, false, 0.5f, 0.5f, stroke: true);
@@ -33,42 +77,59 @@ namespace Drakepg
             Ui.Text(root, cx, 204, $"Level {before.Level}  →  {player.Level}", 26, bold: true, ax: 0.5f, ay: 0.5f);
             HeroPortrait(root, player, HeroX, HeroY, 190);
 
-            // What grew. Stat points placed here show up at once.
-            var rows = new List<(string label, double from, double to)> { ("Max HP", before.MaxHp, player.MaxHp), ("Max MP", before.MaxMp, player.MaxMp) };
-            var stats = player.Stats;
-            foreach (var k in Stat.Keys)
-                if (stats[k] != before.Stats[k]) rows.Add((Player.StatLabels[k], before.Stats[k], stats[k]));
+            // What grew (each stat's growth shows on its own button below), the new skills and what comes next, in at most
+            // ListRows rows: past that "Coming up" goes, then the skills share one line.
             const float x0 = cx - 100;
-            var y = 244f;
-            foreach (var (label, from, to) in rows)
+            var y = ListTop;
+            foreach (var (label, from, to) in new[] { ("Max HP", before.MaxHp, player.MaxHp), ("Max MP", before.MaxMp, player.MaxMp) })
             {
                 Ui.Text(root, x0, y, label, 20, ay: 0.5f);
                 Ui.Text(root, x0 + 170, y, JsMath.Str(from), 20, Palette.TextDim, false, 1, 0.5f);
                 Ui.Text(root, x0 + 196, y, "→", 20, Palette.TextDim, false, 0.5f, 0.5f);
                 Ui.Text(root, x0 + 222, y, JsMath.Str(to), 20, Palette.TextGood, true, 0, 0.5f);
-                y += 28;
+                y += RowStep;
             }
             Ui.Text(root, x0, y, "HP and MP restored", 18, Palette.TextGood, false, 0, 0.5f);
-            y += 28;
-            foreach (var skill in newSkills)
+            y += RowStep;
+            var skillLines = newSkills.Count <= ListRows - 3 ? newSkills.Select(s => $"New skill: {s}").ToList()
+                : new List<string> { $"New skills: {newSkills[0]}, {newSkills[1]} and {newSkills.Count - 2} more" };
+            foreach (var line in skillLines)
             {
-                Ui.Text(root, x0, y, $"New skill: {skill}", 20, Palette.TextMagic, true, 0, 0.5f);
-                y += 28;
+                Ui.Text(root, x0, y, line, 20, Palette.TextMagic, true, 0, 0.5f);
+                y += RowStep;
             }
-            if (Hud.NextUnlock(player) is string next) Ui.Text(root, x0, y, $"Coming up  ·  {next}", 16, Palette.TextDim, false, 0, 0.5f);
+            if (3 + skillLines.Count < ListRows && Hud.NextUnlock(player) is string next)
+                Ui.Text(root, x0, y, $"Coming up  ·  {next}", 16, Palette.TextDim, false, 0, 0.5f);
 
-            // The stat points, placed right here.
+            // The stat points, placed right here; points placed on this card can be taken back.
             var points = player.Data.StatPoints;
-            Ui.Text(root, cx, 448, points > 0 ? $"{points} stat point{(points > 1 ? "s" : "")} to place" : "All stat points placed", 19,
+            Ui.Text(root, cx, PointsY, points > 0 ? $"{points} stat point{(points > 1 ? "s" : "")} to place" : "All stat points placed", 19,
                 points > 0 ? Palette.TextGold : Palette.TextDim, points > 0, 0.5f, 0.5f);
+            if (undo != null) new UiButton(root, cx + 185, PointsY, "Undo", undo, 84, 30, 16);
+            var stats = player.Stats;
+            var good = ColorUtility.ToHtmlStringRGB(Palette.TextGood);
             for (int i = 0; i < Stat.Keys.Length; i++)
             {
                 var k = Stat.Keys[i];
                 var x = cx + (i - 1.5f) * 158;
-                var text = $"{Player.StatLabels[k]}  {JsMath.Str(stats[k])}";
-                if (points > 0) new UiButton(root, x, 488, $"{text}   +", () => placePoint(k), 146, 44, 19);
-                else Ui.Text(root, x, 488, text, 20, bold: true, ax: 0.5f, ay: 0.5f);
-                Ui.Text(root, x, 529, StatHelp[k], 13, Palette.TextDim, false, 0.5f, 0.5f);
+                var purpose = StatPurpose(player, k);
+                // The stat and, when it grew on this card (level growth and points placed), from -> to with the new value in green.
+                var grew = stats[k] != before.Stats[k];
+                var from = JsMath.Str(before.Stats[k]);
+                var now = JsMath.Str(stats[k]);
+                if (points > 0)
+                {
+                    if (k == player.ClassDef.MainStat) RecommendedMark(root, x, ButtonY - 32);
+                    // On the button's sand paper (which keeps its own colors) the paper's green ink.
+                    var value = grew ? $"{from} → <color=#{ColorUtility.ToHtmlStringRGB(Felt.Good)}>{now}</color>" : now;
+                    new UiButton(purpose == null ? Dimmed(root) : root, x, ButtonY, $"{Player.StatLabels[k]}  {value}   +", () => placePoint(k), 146, 44, 19);
+                }
+                else
+                {
+                    var value = grew ? $"{from} → <color=#{good}>{now}</color>" : now;
+                    Ui.Text(root, x, ButtonY, $"{Player.StatLabels[k]}  {value}", 20, purpose == null ? Palette.TextDim : Palette.Text, true, 0.5f, 0.5f);
+                }
+                Ui.Text(root, x, PurposeY, purpose ?? NoUse, 13, Palette.TextDim, false, 0.5f, 0.5f);
             }
             return title;
         }
@@ -472,11 +533,13 @@ namespace Drakepg
             modal.Content.Insert(0, page);
             var fx = FxLayer(modal);
             var player = Session.Player;
+            // The points placed on this card, last on top: Undo takes them back free while it is open.
+            var placed = new List<string>();
 
             void Draw(bool intro)
             {
                 page.Clear();
-                var title = LevelUpPage.Draw(page, player, run.Before, run.NewSkills, Place);
+                var title = LevelUpPage.Draw(page, player, run.Before, run.NewSkills, Place, placed.Count > 0 ? Undo : (Action)null);
                 if (!intro) return;
                 LevelUpPage.TitleIntro(title);
                 LevelBurst(fx, LevelUpPage.HeroX, LevelUpPage.HeroY);
@@ -486,8 +549,17 @@ namespace Drakepg
             void Place(string stat)
             {
                 if (modal.Closed || !player.SpendStatPoint(stat)) return;
+                placed.Add(stat);
                 save?.Invoke();
                 Sfx.Play("equip");
+                Draw(false);
+            }
+            void Undo()
+            {
+                if (modal.Closed || placed.Count == 0) return;
+                var stat = placed[placed.Count - 1];
+                placed.RemoveAt(placed.Count - 1);
+                if (player.RefundStatPoint(stat)) save?.Invoke();
                 Draw(false);
             }
             c.Place = Place;

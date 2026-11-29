@@ -156,6 +156,9 @@
    }
   },
   "statPointsPerLevel": 3,
+  "statReset": {
+   "goldPerLevelSq": 2
+  },
   "defendDamage": 0.4,
   "defendMp": 4,
   "maxPlayerResist": 80,
@@ -572,6 +575,7 @@
     "str": 2,
     "end": 1
    },
+   "mainStat": "str",
    "weapon": "training_sword",
    "armor": "travel_garb",
    "skills": [
@@ -852,6 +856,7 @@
     "int": 1,
     "end": 1
    },
+   "mainStat": "int",
    "weapon": "worn_staff",
    "armor": "novice_robe",
    "skills": [
@@ -1133,6 +1138,7 @@
     "dex": 1,
     "str": 1
    },
+   "mainStat": "dex",
    "weapon": "rusty_dagger",
    "armor": "travel_garb",
    "skills": [

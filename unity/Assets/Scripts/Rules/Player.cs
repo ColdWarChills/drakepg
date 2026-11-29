@@ -399,6 +399,92 @@ namespace Drakepg.Rules
             return true;
         }
 
+        /// <summary>A stat with no placed points: the class's start plus its growth for every level up. Placed points sit on top.</summary>
+        public double StatFloor(string stat)
+        {
+            var cls = ClassDef;
+            return cls.Stats[stat] + (cls.Growth.TryGetValue(stat, out var g) ? g : 0) * (Level - 1);
+        }
+
+        /// <summary>Points the hero has placed in a stat (worked out from the floor, so the save needs no record of them).</summary>
+        public double PlacedPoints(string stat) => Math.Max(0, Data.BaseStats[stat] - StatFloor(stat));
+
+        public double PlacedTotal => Stat.Keys.Sum(PlacedPoints);
+
+        /// <summary>Take `count` placed points out of a stat: the HP and MP they added go too (HP not under 1, MP not under 0).</summary>
+        void TakeBack(string stat, double count)
+        {
+            Data.BaseStats[stat] -= count;
+            Data.StatPoints += (int)count;
+            if (stat == "end") Data.Hp = Math.Max(Math.Min(Data.Hp, 1), Data.Hp - 4 * count);
+            if (stat == "int") Data.Mp = Math.Max(0, Data.Mp - 2 * count);
+        }
+
+        /// <summary>The exact inverse of SpendStatPoint (the level-up card's free Undo). False when no point is placed in that stat.</summary>
+        public bool RefundStatPoint(string stat)
+        {
+            if (PlacedPoints(stat) < 1) return false;
+            TakeBack(stat, 1);
+            ClampVitals();
+            return true;
+        }
+
+        /// <summary>Gold to take back every placed point: Balance.StatReset.GoldPerLevelSq x level x level.</summary>
+        public double StatResetPrice => B.StatReset.GoldPerLevelSq * Level * Level;
+
+        /// <summary>Every placed point back as a point to place, for StatResetPrice gold. False with nothing placed or too little gold.</summary>
+        public bool ResetStatPoints()
+        {
+            var price = StatResetPrice;
+            if (PlacedTotal <= 0 || Data.Gold < price) return false;
+            Data.Gold -= price;
+            foreach (var k in Stat.Keys) TakeBack(k, Math.Floor(PlacedPoints(k)));
+            ClampVitals();
+            return true;
+        }
+
+        /// <summary>The stat a damage type's hits add (the other side of StatFor).</summary>
+        public static string DamageStat(string type) => type == "magic" ? Stat.Int : type == "pierce" ? Stat.Dex : Stat.Str;
+
+        /// <summary>One thing a stat does for the hero (StatUses); Count = how many known skills, for "skills".</summary>
+        public class StatUse
+        {
+            /// <summary>damage, skills, heals, mp, hit, crit, dodge or hp.</summary>
+            public string Tag;
+            public int Count;
+        }
+
+        /// <summary>
+        /// What a stat does for this hero right now, from the rules (a port of statUses in src/game/Player.ts): STR, INT
+        /// and DEX add to hits of their damage type (melee, magic, pierce) - "damage" when the weapon's type is it (Attack,
+        /// weapon skills, procs, their poisons), else "skills" with how many known damage skills hit with it. INT adds to
+        /// heal skills ("heals", when one is known) and max MP; DEX to hit chance, crit and dodge (every hit, both ways);
+        /// END to max HP. Empty: placing a point there changes nothing.
+        /// </summary>
+        public List<StatUse> StatUses(string stat)
+        {
+            var uses = new List<StatUse>();
+            if (stat != Stat.End)
+            {
+                if (DamageStat(WeaponDamageType) == stat) uses.Add(new StatUse { Tag = "damage" });
+                else
+                {
+                    string TypeOf(SkillDef s) => s.DamageType == null || s.DamageType == "weapon" ? WeaponDamageType : s.DamageType;
+                    var skills = KnownSkills.Count(s => s.Kind == "damage" && DamageStat(TypeOf(s)) == stat);
+                    if (skills > 0) uses.Add(new StatUse { Tag = "skills", Count = skills });
+                }
+            }
+            if (stat == Stat.Int)
+            {
+                if (KnownSkills.Any(s => s.Kind == "heal")) uses.Add(new StatUse { Tag = "heals" });
+                uses.Add(new StatUse { Tag = "mp" });
+            }
+            if (stat == Stat.Dex)
+                foreach (var tag in new[] { "hit", "crit", "dodge" }) uses.Add(new StatUse { Tag = tag });
+            if (stat == Stat.End) uses.Add(new StatUse { Tag = "hp" });
+            return uses;
+        }
+
         public bool IsDead => Data.Hp <= 0;
 
         public void RestoreFull()

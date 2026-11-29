@@ -86,6 +86,11 @@ export const BALANCE = {
   rework: { base: 30, growth: 1.5, anchorDrop: { mob: 0.02, elite: 0.1, boss: 0.2, chest: 0.05 } },
   /** Free stat points per level up (class growth is added on top). */
   statPointsPerLevel: 3,
+  /**
+   * Taking back every placed stat point (Character panel, `Player.resetStatPoints`) costs `goldPerLevelSq` x level x
+   * level gold (8 at level 2, 128 at level 8). Points placed on a level-up card can be taken back free while it is open.
+   */
+  statReset: { goldPerLevelSq: 2 },
   /** Damage taken while defending is multiplied by this. */
   defendDamage: 0.4,
   /** MP regained when defending. */

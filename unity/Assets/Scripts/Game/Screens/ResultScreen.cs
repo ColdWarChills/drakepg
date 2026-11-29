@@ -418,6 +418,9 @@ namespace Drakepg
         /// <summary>1: the fight's rewards. 2: the level-up page.</summary>
         int page = 1;
 
+        /// <summary>The points placed on the level-up page, last on top: Undo takes them back free while it is up.</summary>
+        readonly List<string> placedHere = new List<string>();
+
         /// <summary>
         /// The level-up page (LevelUpPage, shared with a hand-in's cards), with its fanfare when `intro` (the first time;
         /// placing a point redraws it without), then Continue.
@@ -427,7 +430,7 @@ namespace Drakepg
             page = 2;
             go = null;
             Root.Clear();
-            var title = LevelUpPage.Draw(Root, Session.Player, data.Before, data.NewSkills, PlacePoint);
+            var title = LevelUpPage.Draw(Root, Session.Player, data.Before, data.NewSkills, PlacePoint, placedHere.Count > 0 ? UndoPoint : (Action)null);
             if (intro)
             {
                 LevelUpPage.TitleIntro(title);
@@ -442,8 +445,19 @@ namespace Drakepg
         {
             var player = Session.Player;
             if (!player.SpendStatPoint(stat)) return;
+            placedHere.Add(stat);
             Saves.Save(player);
             Sfx.Play("equip");
+            LevelPage(false);
+        }
+
+        void UndoPoint()
+        {
+            if (placedHere.Count == 0) return;
+            var player = Session.Player;
+            var stat = placedHere[placedHere.Count - 1];
+            placedHere.RemoveAt(placedHere.Count - 1);
+            if (player.RefundStatPoint(stat)) Saves.Save(player);
             LevelPage(false);
         }
 

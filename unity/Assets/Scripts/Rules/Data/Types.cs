@@ -165,6 +165,8 @@ namespace Drakepg.Rules
         public string Id, Name, Tagline;
         public Stats Stats;
         public Dictionary<string, double> Growth = new Dictionary<string, double>();
+        /// <summary>The stat its points are best placed in (the "Recommended" mark on the level-up card and Character panel).</summary>
+        public string MainStat;
         public string Weapon, Armor;
         public List<ClassSkill> Skills = new List<ClassSkill>();
         /// <summary>Class skills learned from books, in spellbook order.</summary>

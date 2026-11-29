@@ -179,6 +179,8 @@ export interface ClassDef {
   stats: Stats;
   /** Added automatically on every level up, on top of the free stat points. */
   growth: Partial<Stats>;
+  /** The stat its points are best placed in (the level-up card's and Character panel's "Recommended" mark). */
+  mainStat: StatKey;
   weapon: string;
   armor: string;
   /** Level skills and the level each unlocks at. */
