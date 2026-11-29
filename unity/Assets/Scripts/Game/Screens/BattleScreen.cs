@@ -1288,7 +1288,10 @@ namespace Drakepg
                     var def = Db.Status(a.Status);
                     // Freeze shows its odds on this monster right now (they change with your stat, its Ice resist and Thawed).
                     var chance = def.Freeze ? battle.FreezeChance(type, a.Chance ?? 1) : a.Chance ?? 1;
-                    what += $" + {def.Name}{(a.Self ? " on you" : "")}{(chance < 1 ? $" {JsMath.Round(chance * 100)}%" : "")}";
+                    // A boss that shrugs it off (Battle.PushApply's immune rule): said, no odds.
+                    var immune = battle.Enemy.Def.Immune ?? new List<string>();
+                    if (!a.Self && (immune.Contains(def.Id) || (def.Stun && immune.Contains("stun")))) what += $" + {def.Name}: immune";
+                    else what += $" + {def.Name}{(a.Self ? " on you" : "")}{(chance < 1 ? $" {JsMath.Round(chance * 100)}%" : "")}";
                 }
             }
             else if (skill.Kind == "heal")
