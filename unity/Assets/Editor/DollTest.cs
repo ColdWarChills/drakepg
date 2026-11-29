@@ -48,19 +48,45 @@ namespace Drakepg.EditorTools
         static int IdleOf(string name) => name == "witch" ? WitchIdle : name == "wolfman" ? WolfIdle : Idle;
         /// <summary>The far arm's source: every clip holds the mannequin's left arm as a shield or staff hand (held out
         /// forward), so the far arm takes a free arm's curves instead: the near (sword-side) arm of an idle clip, bent the
-        /// natural way, sampled on a second hidden mannequin and carried by the main one's chest. "wolfman" (default: hung
-        /// back, for balance in the swing), "witch" (hand near the front of the hip), or "" for the clip's own left arm.</summary>
+        /// natural way, sampled on a second hidden mannequin and carried by the main one's chest. "witch" (default: standing,
+        /// the hand hangs at the front of the hip; in a blow it trails back as a counterweight), "wolfman" (standing turned
+        /// to the picked pose's far arm), or "" for the clip's own left arm.</summary>
         static int ArmOf(string name) => name == "witch" ? WitchIdle : name == "wolfman" ? WolfIdle : -1;
-        /// <summary>The one constant turn at the shoulder each source gets (set by eye on the stand-in, degrees, + = forward):
-        /// as it comes, the arm hangs straight behind the torso, unseen.</summary>
-        static float TrimOf(string name) => !float.IsNaN(FarArmTrim) ? FarArmTrim : name == "wolfman" ? -25 : name == "witch" ? 20 : 0;
+        /// <summary>The constant turns at the shoulder each source gets (degrees, + = forward), one while he stands (idle,
+        /// cast, hit) and one through a blow, eased from one to the other over the raise and back over the recovery's end
+        /// (ArmW). As it comes, the wolfman's arm hangs straight behind the torso, unseen.</summary>
+        static (float stand, float attack) TurnsOf(string name)
+        {
+            var t = name == "wolfman" ? (StandTurn, -25f) : name == "witch" ? (20f, -51f) : (0f, 0f);
+            return (float.IsNaN(FarTurnStand) ? t.Item1 : FarTurnStand, float.IsNaN(FarTurnAttack) ? t.Item2 : FarTurnAttack);
+        }
+        /// <summary>The wolfman curve's standing turn: its idle's middle then matches the far arm of the picked standing pose
+        /// (art/tests/doll/check/pose.json: upper arm hanging about 5 degrees forward of the chest's line).</summary>
+        const float StandTurn = 60f;
+        /// <summary>Overrides for TurnsOf (NaN = each source's own); edit mode only (a play run's domain reload resets them).</summary>
+        public static float FarTurnStand = float.NaN, FarTurnAttack = float.NaN;
+
+        /// <summary>How far the far arm has gone over to its attack turn at this clip time: eased in over the raise, held
+        /// through the strike, eased out over the last part of the recovery; 0 for every other clip.</summary>
+        static float ArmW(Puppet pu, int clip, float t)
+        {
+            if (clip != Attack) return 0;
+            if (t < pu.RaiseEnd) return Mathf.SmoothStep(0, 1, t / pu.RaiseEnd);
+            var len = pu.Clips[Attack].length;
+            var outFrom = pu.Contact + (len - pu.Contact) * 0.45f;
+            return t <= outFrom ? 1 : 1 - Mathf.SmoothStep(0, 1, (t - outFrom) / (len - outFrom));
+        }
+
+        /// <summary>Ways to keep the raised sword arm off the face: "head" (the head drawn again over the arm, from its neck
+        /// pin up, while the arm is raised), "remap" (the shoulder's turn past RaiseFrom eased further, so the top of the
+        /// raise lies behind the head), "behind" (the near arm and sword drawn behind head and chest while raised), "" none.</summary>
+        public const string DefaultRaiseFix = "head";
+        const float RaiseOn = 125, RaiseOff = 105, RaiseFrom = 110, RaiseTop = 165, RaiseExtra = 35;
         /// <summary>The far arm's near-arm counterpart (its curve source).</summary>
         static readonly Dictionary<string, string> FarFrom = new Dictionary<string, string>
         {
             ["arm_far_upper"] = "arm_near_upper", ["arm_far_lower"] = "arm_near_lower", ["hand_far"] = "hand_near",
         };
-        /// <summary>Overrides TrimOf when set (degrees; NaN = each source's own).</summary>
-        public static float FarArmTrim = float.NaN;
         const string SaveKey = "drakepg.save";
         const string HeroName = "DollTest";
         const string QueueKey = "drakepg.dolltest.queue";
@@ -82,6 +108,7 @@ namespace Drakepg.EditorTools
             ["leg_far_upper"] = ("thigh_L", "calf_L"), ["leg_far_lower"] = ("calf_L", "foot_01_L"), ["foot_far"] = ("foot_01_L", "foot_L_effector"),
         };
         static readonly string[] Feet = { "foot_near", "foot_far", "leg_near_lower", "leg_far_lower" };
+        static readonly HashSet<string> NearArm = new HashSet<string> { "arm_near_upper", "arm_near_lower", "hand_near", "sword" };
 
         static bool running;
         public static bool Busy => running || SessionState.GetString(QueueKey, "") != "" || SessionState.GetString(RestoreKey, "") != "";
@@ -91,7 +118,7 @@ namespace Drakepg.EditorTools
         [Serializable]
         class Job
         {
-            public string kitRoot, outDir, gear, steps, monster, later, idle, farArm;
+            public string kitRoot, outDir, gear, steps, monster, later, idle, farArm, raiseFix;
             public int fps, width, seed;
             public float swapSeconds;
             public bool flat;
@@ -300,6 +327,9 @@ namespace Drakepg.EditorTools
             // from the clips
             public float LegUnits, Ground0, FeetMid0;
             public float RaiseEnd, HoldEnd, Contact;   // attack clip times
+            /// <summary>Each foot bone's angle in the prefab's own standing pose, where its drawn soles lie flat: the
+            /// foot bone (ankle to toe effector) runs 5-18 degrees below level there, our foot pictures' pin to tip 31.</summary>
+            public readonly Dictionary<string, float> FootFlat = new Dictionary<string, float>();
 
             public static string Missing()
             {
@@ -329,6 +359,8 @@ namespace Drakepg.EditorTools
                     if (!pu.bones.ContainsKey(d.bone)) { pu.Destroy(); throw new Exception("the mannequin has no bone " + d.bone); }
                     if (d.child != null && !pu.bones.ContainsKey(d.child)) { pu.Destroy(); throw new Exception("the mannequin has no bone " + d.child); }
                 }
+                // the feet as the prefab stands them (its own foot drawings flat on the ground): our feet lie flat there
+                foreach (var f in new[] { "foot_near", "foot_far" }) pu.FootFlat[f] = pu.Angle(f);
                 pu.Clips = new AnimationClip[ClipPaths.Length];
                 for (int i = 0; i < ClipPaths.Length; i++) pu.Clips[i] = AssetDatabase.LoadAssetAtPath<AnimationClip>(ClipPaths[i]);
                 var animator = pu.Go.GetComponent<Animator>();
@@ -441,7 +473,23 @@ namespace Drakepg.EditorTools
             public Puppet Pu;
             public Puppet Arm;          // the far arm's source (a second hidden mannequin), or null: the clip's own left arm
             public int ArmClip = -1;
-            public float Trim;          // its constant turn at the shoulder (TrimOf)
+            public float TurnStand, TurnAttack, ArmW;   // its constant turns at the shoulder (TurnsOf) and how far to the attack's
+            public string RaiseFix = "";
+            public bool Raised;         // the near arm raised past RaiseOn (until it drops under RaiseOff)
+
+            /// <summary>The near upper arm's raise from hanging along the chest (0) through forward (90) to straight up (180).</summary>
+            public float NearRaise()
+            {
+                var r = Mathf.DeltaAngle(Pu.Angle("chest") + 180, Pu.Angle("arm_near_upper"));
+                return r < -90 ? r + 360 : r;
+            }
+
+            public void UpdateRaised()
+            {
+                var r = NearRaise();
+                if (!Raised && r > RaiseOn) Raised = true;
+                else if (Raised && r < RaiseOff) Raised = false;
+            }
             public float Dens;         // texels per canvas px (the game's hero picture is 960 canvas px tall)
             public float Unit;          // texels per mannequin unit (by leg length)
             public Vector2 Target;      // where the feet stand: x = the two feet's middle, y = the ground, texels in the doll texture
@@ -460,9 +508,19 @@ namespace Drakepg.EditorTools
                 foreach (var p in Kit.Pieces)
                 {
                     // the far arm: the free arm's curve, kept on the main mannequin's chest (its turn relative to the chest)
-                    p.Angle = (Arm != null && FarFrom.TryGetValue(p.Name, out var src)
-                        ? Arm.Angle(src) + Pu.Angle("chest") - Arm.Angle("chest") + Trim
-                        : Pu.Angle(p.Name)) - p.Rest;
+                    float world;
+                    if (Arm != null && FarFrom.TryGetValue(p.Name, out var src))
+                        world = Arm.Angle(src) + Pu.Angle("chest") - Arm.Angle("chest") + Mathf.Lerp(TurnStand, TurnAttack, ArmW);
+                    else if (p.Name == "arm_near_upper" && RaiseFix == "remap")
+                    {
+                        // one smooth, rising remap of the shoulder past RaiseFrom: the top of the raise goes past upright
+                        var r = NearRaise();
+                        var s = Mathf.Clamp01((r - RaiseFrom) / (RaiseTop - RaiseFrom));
+                        world = Pu.Angle("chest") + 180 + r + RaiseExtra * s * s * (3 - 2 * s);
+                    }
+                    else world = Pu.Angle(p.Name);
+                    // a foot turns from flat by as much as the mannequin's foot turns from its own flat stance
+                    p.Angle = world - (Pu.FootFlat.TryGetValue(p.Name, out var flatAt) ? flatAt : p.Rest);
                     if (p.Parent == null) { p.P = Vector2.zero; continue; }
                     var q = p.Parent;
                     var local = new Vector2(p.At.x - q.Pin.x, -(p.At.y - q.Pin.y)) * S;
@@ -557,13 +615,27 @@ namespace Drakepg.EditorTools
                     Quad(underRect.xMin, underRect.yMin, underRect.xMax, underRect.yMax, Vector2.zero, 0, underUv);
                 }
                 PieceMat.SetFloat("_Alpha", 1);
-                foreach (var p in Kit.Draw)
+                float s = S;
+                void Draw(Piece p, float cut = 1)
                 {
+                    // cut < 1: only the top part of the picture (from that fraction of its height up)
                     PieceMat.mainTexture = p.Tex[Kit.Wear(p.Slot)];
                     PieceMat.SetPass(0);
-                    float s = S;
-                    Quad(-p.Pin.x * s, -(p.Size.y - p.Pin.y) * s, (p.Size.x - p.Pin.x) * s, p.Pin.y * s, p.P, p.Angle, new Rect(0, 0, 1, 1));
+                    float y0 = -(p.Size.y - p.Pin.y) * s, y1 = p.Pin.y * s;
+                    var from = 1 - cut;
+                    Quad(-p.Pin.x * s, Mathf.Lerp(y0, y1, from), (p.Size.x - p.Pin.x) * s, y1, p.P, p.Angle, new Rect(0, from, 1, cut));
                 }
+                var raisedArm = Raised && RaiseFix == "behind";
+                var head = Kit["head"];
+                foreach (var p in Kit.Draw)
+                {
+                    if (raisedArm && NearArm.Contains(p.Name)) continue;
+                    // behind: the raised arm and its sword go in just under the head (and so under the chest too)
+                    if (raisedArm && p == head) foreach (var q in Kit.Draw) if (NearArm.Contains(q.Name)) Draw(q);
+                    Draw(p);
+                }
+                // head: drawn again over the raised arm, from its neck pin up (the neck stays tucked under the chest)
+                if (Raised && RaiseFix == "head" && head != null) Draw(head, head.Pin.y / head.Size.y);
                 GL.PopMatrix();
                 Graphics.SetRenderTarget(Out);
                 GL.Clear(true, true, new Color(0, 0, 0, 0));
@@ -682,9 +754,9 @@ ENDCG } } }";
         /// = where the feet stand in it. `feetX`/`groundY`: the game picture's feet middle and ground row (texels) and
         /// `pivot`: its pivot, so the returned pivot stands the doll where today's hero stands.
         /// </summary>
-        static Doll Build(Kit kit, Puppet pu, Puppet arm, int armClip, float trim, float dens, out string note)
+        static Doll Build(Kit kit, Puppet pu, Puppet arm, int armClip, (float stand, float attack) turns, string raiseFix, float dens, out string note)
         {
-            var d = new Doll { Kit = kit, Pu = pu, Arm = armClip >= 0 ? arm : null, ArmClip = armClip, Trim = trim, Dens = dens };
+            var d = new Doll { Kit = kit, Pu = pu, Arm = armClip >= 0 ? arm : null, ArmClip = armClip, TurnStand = turns.stand, TurnAttack = turns.attack, RaiseFix = raiseFix ?? "", Dens = dens };
             if (d.Arm == null) arm?.Destroy();
             var ourLeg = 0f;
             foreach (var n in new[] { "leg_near_upper", "leg_near_lower" })
@@ -702,11 +774,17 @@ ENDCG } } }";
                     pu.Sample(c, f / 60f);
                     d.SampleArm(f / 60f);
                     d.Target = Vector2.zero;
-                    d.Place();
-                    var b = d.Bounds();
-                    x0 = Mathf.Min(x0, b.xMin); x1 = Mathf.Max(x1, b.xMax); y0 = Mathf.Min(y0, b.yMin); y1 = Mathf.Max(y1, b.yMax);
+                    // the far arm at both its turns (any clip can blend with a blow's)
+                    for (int w = 0; w < 2; w++)
+                    {
+                        d.ArmW = w;
+                        d.Place();
+                        var b = d.Bounds();
+                        x0 = Mathf.Min(x0, b.xMin); x1 = Mathf.Max(x1, b.xMax); y0 = Mathf.Min(y0, b.yMin); y1 = Mathf.Max(y1, b.yMax);
+                    }
                 }
             }
+            d.ArmW = 0;
             var m = 24 * dens;
             d.W = Mathf.CeilToInt(x1 - x0 + 2 * m);
             d.H = Mathf.CeilToInt(y1 - y0 + 2 * m);
@@ -731,7 +809,7 @@ ENDCG } } }";
         /// the far arm's source is sampled at the same seconds. `perRow`: cells per row (0: one row).
         /// </summary>
         public static string Sheet(string kitRoot, string outPng, string gear = "", string frames = "rest idle:0 idle:0.6 attack:0 attack:0.13 attack:0.3 attack:0.47 attack:0.52 attack:0.57 attack:0.62 attack:0.8 cast:0.45",
-            string farArm = "wolfman", int perRow = 0)
+            string farArm = "witch", int perRow = 0, string raiseFix = DefaultRaiseFix)
         {
             if (EditorApplication.isPlaying) return "edit mode only";
             var missing = Puppet.Missing();
@@ -748,7 +826,7 @@ ENDCG } } }";
                 var arm = armClip >= 0 ? Puppet.Make(scene) : null;
                 var ready = Resources.Load<Sprite>("Art/" + HeroArt + "_sword_ready");
                 var dens = ready != null ? ready.rect.height / 960f : 1;
-                d = Build(kit, pu, arm, armClip, TrimOf(farArm), dens, out var note);
+                d = Build(kit, pu, arm, armClip, TurnsOf(farArm), raiseFix, dens, out var note);
                 var cells = frames.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 var cols = perRow > 0 ? Mathf.Min(perRow, cells.Length) : cells.Length;
                 var rows = (cells.Length + cols - 1) / cols;
@@ -786,6 +864,9 @@ ENDCG } } }";
                         var t = spec.Length > 1 ? float.Parse(spec[1], System.Globalization.CultureInfo.InvariantCulture) : 0;
                         pu.Sample(clip, t);
                         d.SampleArm(t);
+                        d.ArmW = ArmW(pu, clip, t);
+                        d.Raised = false;
+                        d.UpdateRaised();
                         d.Place();
                         d.Render();
                         // planted feet: the doll's ankles against the mannequin's (scaled), from the feet spot
@@ -796,7 +877,7 @@ ENDCG } } }";
                         Piece ch = kit["chest"], up = kit["arm_far_upper"], lo = kit["arm_far_lower"], hd = kit["hand_far"];
                         var axis = ch.Angle + ch.Rest;
                         Vector2 E = Rot(lo.P - up.P, -axis + 90), Hd = Rot(hd.P - up.P, -axis + 90);
-                        armLog.Append($" {cells[i]} up {up.Angle + up.Rest - axis:0} bend {Mathf.DeltaAngle(up.Angle + up.Rest, lo.Angle + lo.Rest):0} elbow ({E.x:0},{E.y:0}) wrist ({Hd.x:0},{Hd.y:0});");
+                        armLog.Append($" {cells[i]} up {up.Angle + up.Rest - axis:0} bend {Mathf.DeltaAngle(up.Angle + up.Rest, lo.Angle + lo.Rest):0} elbow ({E.x:0},{E.y:0}) wrist ({Hd.x:0},{Hd.y:0}) feet turned {kit["foot_near"].Angle:0}/{kit["foot_far"].Angle:0} shins {kit["leg_near_lower"].Angle:0}/{kit["leg_far_lower"].Angle:0};");
                     }
                     RenderTexture.active = d.Out;
                     grab.ReadPixels(new Rect(0, 0, d.W, d.H), 0, 0);
@@ -893,11 +974,11 @@ ENDCG } } }";
         /// (lean, crouch, breath) are held off the hero, as the doll moves itself. `later`: more swaps in a later idle
         /// stretch, "slot:kit@step" (after that step of `steps` has played out, 1-based; no @: after the first), e.g.
         /// "body:b@3"; empty (default): none. `idle`: knight (default), witch or wolfman. `farArm`: the far arm's curve
-        /// source (see ArmOf; default wolfman). The hero's hit reaction plays the sample's GetHit when he flashes from a hit.
+        /// source (see ArmOf; default witch). `raiseFix`: see DefaultRaiseFix. The hero's hit reaction plays the sample's GetHit when he flashes from a hit.
         /// </summary>
         public static string Run(string kitRoot, string outDir, string gear = "helm:b gloves:b boots:b", string steps = LookTest.DefaultSteps,
             int fps = 30, int width = 1920, string monster = "hedge_troll", int seed = 1, float swapSeconds = 1f, bool flat = true,
-            string later = "", string idle = "knight", string farArm = "wolfman")
+            string later = "", string idle = "knight", string farArm = "witch", string raiseFix = DefaultRaiseFix)
         {
             if (EditorApplication.isPlaying) return "refused: the editor is already playing";
             if (EditorApplication.isCompiling) return "refused: the editor is compiling";
@@ -910,7 +991,7 @@ ENDCG } } }";
             var job = new Job
             {
                 kitRoot = Path.GetFullPath(kitRoot), outDir = Path.GetFullPath(outDir), gear = gear ?? "", steps = steps, fps = fps, width = width,
-                monster = monster, seed = seed, swapSeconds = swapSeconds, flat = flat, later = later ?? "", idle = idle ?? "knight", farArm = farArm ?? "",
+                monster = monster, seed = seed, swapSeconds = swapSeconds, flat = flat, later = later ?? "", idle = idle ?? "knight", farArm = farArm ?? "", raiseFix = raiseFix ?? "",
             };
             SessionState.SetString(QueueKey, JsonUtility.ToJson(job));
             SessionState.SetBool(EnteredKey, true);
@@ -1098,7 +1179,7 @@ ENDCG } } }";
                 if (Time.realtimeSinceStartup - began > 600) { failure = "fight: over 10 minutes"; yield break; }
                 yield return fight.Current;
             }
-            File.WriteAllText(Path.Combine(job.outDir, "track.csv"), "frame,phase,clip,t,hero_x,time_scale,anim_speed,far_elbow_x,far_elbow_y,far_hand_x,far_hand_y,far_bend,gear_hbgsw\n" + track);
+            File.WriteAllText(Path.Combine(job.outDir, "track.csv"), "frame,phase,clip,t,hero_x,time_scale,anim_speed,far_elbow_x,far_elbow_y,far_hand_x,far_hand_y,far_bend,gear_hbgsw,arm_w,raised\n" + track);
         }
 
         /// <summary>The kit, the hidden mannequin, the doll's texture and its sprite on the ready-stance key; the game's sword made clear.</summary>
@@ -1112,7 +1193,7 @@ ENDCG } } }";
             var armClip = ArmOf(job.farArm);
             var arm = armClip >= 0 ? Puppet.Make(null) : null;
             var dens = original.rect.height / 960f;
-            doll = Build(kit, pu, arm, armClip, TrimOf(job.farArm), dens, out var note);
+            doll = Build(kit, pu, arm, armClip, TurnsOf(job.farArm), job.raiseFix, dens, out var note);
             idleClip = IdleOf(job.idle);
             var feet = FeetOf(original, out _);
             doll.Live = new Texture2D(doll.W, doll.H, TextureFormat.RGBA32, true, true)
@@ -1164,7 +1245,9 @@ ENDCG } } }";
             }
             flat = job.flat;
             GameRoot.I.StartCoroutine(DriveDoll());
-            note += $"; idle {job.idle}, far arm from {(armClip >= 0 ? job.farArm + $"'s idle (its near arm), turned {doll.Trim:0} deg" : "the clips' own left arm")}"
+            var armNote = armClip >= 0 ? $"{job.farArm}'s idle (its near arm), turned {doll.TurnStand:0} deg standing, {doll.TurnAttack:0} in a blow" : "the clips' own left arm";
+            var raiseNote = doll.RaiseFix == "" ? "as the clip" : doll.RaiseFix;
+            note += $"; idle {job.idle}, far arm from {armNote}; raised arm: {raiseNote}"
                 + (later.Count > 0 ? $", later swaps \"{job.later}\"" : "");
             return note + $"; today's feet at {feet.x:0},{feet.y:0} of {o.width}x{o.height}, pivot {original.pivot.x:0},{original.pivot.y:0}";
         }
@@ -1237,6 +1320,10 @@ ENDCG } } }";
                 }
                 pu.Mix(w, ts);
                 doll.SampleArm(idleT);
+                // the far arm's turn follows the clips by the same weights
+                doll.ArmW = 0;
+                for (int i = 0; i < w.Length; i++) if (w[i] > 0) doll.ArmW += w[i] * ArmW(pu, i, ts[i]);
+                doll.UpdateRaised();
                 doll.Place();
                 doll.CheckEdges();
                 doll.Render();
@@ -1267,7 +1354,7 @@ ENDCG } } }";
                     var bend = Mathf.DeltaAngle(up.Angle + up.Rest, lo.Angle + lo.Rest);
                     track.Append($"{recFrame},{phase},{clip},{clipT:0.000},{heroX:0.0},{Anim.TimeScale:0.00},{Anim.Speed:0.00},"
                         + $"{elbow.x:0},{elbow.y:0},{wrist.x:0},{wrist.y:0},{bend:0},"
-                        + $"{k.Wear("helm")}{k.Wear("body")}{k.Wear("gloves")}{k.Wear("boots")}{k.Wear("weapon")}\n");
+                        + $"{k.Wear("helm")}{k.Wear("body")}{k.Wear("gloves")}{k.Wear("boots")}{k.Wear("weapon")},{doll.ArmW:0.00},{(doll.Raised ? 1 : 0)}\n");
                 }
             }
         }
