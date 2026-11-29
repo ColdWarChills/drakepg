@@ -885,7 +885,8 @@ ENDCG } } }";
                     SessionState.EraseString(QueueKey);
                 }
                 running = false;
-                Cheats.God = false;
+                // only after a doll run: the designer's own play sessions are left alone
+                if (SessionState.GetBool(EnteredKey, false) || SessionState.GetString(RestoreKey, "") != "") Cheats.God = false;
                 RestoreSave("edit mode");
                 if (SessionState.GetBool(EnteredKey, false))
                 {
