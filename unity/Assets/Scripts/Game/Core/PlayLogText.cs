@@ -112,24 +112,32 @@ namespace Drakepg
         /// <summary>A session's file name stem from its start time: 20261129-143005.</summary>
         public static string SessionName(DateTime start) => start.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
 
-        static readonly Regex SessionFile = new Regex(@"^\d{8}-\d{6}(-\d+)?\.jsonl$");
-        static readonly Regex NoteFolder = new Regex(@"^\d{8}-\d{6}(-\d+)?_\d+$");
+        static readonly Regex SessionFile = new Regex(@"^(\d{8}-\d{6})(?:-(\d+))?\.jsonl$");
+        static readonly Regex NoteFolder = new Regex(@"^(\d{8}-\d{6})(?:-(\d+))?_(\d+)$");
 
         public static bool IsSessionFile(string name) => SessionFile.IsMatch(name);
         public static bool IsNoteFolder(string name) => NoteFolder.IsMatch(name);
 
         /// <summary>
+        /// How new a session file or note folder is: its start time, then the same-second session's number (none = 1,
+        /// then -2, -3 ... -10), then the note's number (_10 after _9). Null for names that aren't ours.
+        /// </summary>
+        public static (string stamp, long run, long note)? Age(string name, bool folder)
+        {
+            var m = (folder ? NoteFolder : SessionFile).Match(name ?? "");
+            if (!m.Success) return null;
+            long N(Group g, long none) => g.Success && long.TryParse(g.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : none;
+            return (m.Groups[1].Value, N(m.Groups[2], 1), folder ? N(m.Groups[3], 0) : 0);
+        }
+
+        /// <summary>
         /// Which of `names` (session files or note folders, named from their start time) go when only the newest `keep`
         /// stay. Names that aren't ours are never picked.
         /// </summary>
-        public static List<string> PastCap(IEnumerable<string> names, int keep, bool folders)
-        {
-            var ours = names.Where(n => folders ? IsNoteFolder(n) : IsSessionFile(n));
-            // Notes of one session by their number (_10 is newer than _9).
-            int Number(string n) => folders ? int.Parse(n.Substring(n.LastIndexOf('_') + 1), CultureInfo.InvariantCulture) : 0;
-            string Stem(string n) => folders ? n.Substring(0, n.LastIndexOf('_')) : n;
-            return ours.OrderByDescending(Stem, StringComparer.Ordinal).ThenByDescending(Number).Skip(Math.Max(0, keep)).ToList();
-        }
+        public static List<string> PastCap(IEnumerable<string> names, int keep, bool folders) =>
+            names.Select(n => (n, age: Age(n, folders))).Where(x => x.age != null)
+                .OrderByDescending(x => x.age.Value.stamp, StringComparer.Ordinal).ThenByDescending(x => x.age.Value.run).ThenByDescending(x => x.age.Value.note)
+                .Skip(Math.Max(0, keep)).Select(x => x.n).ToList();
 
         /// <summary>The note's text file: the typed line, when, where.</summary>
         public static string NoteText(string text, DateTime at, double t, string room, string hero) =>

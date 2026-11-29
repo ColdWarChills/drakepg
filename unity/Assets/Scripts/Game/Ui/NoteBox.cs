@@ -24,8 +24,14 @@ namespace Drakepg
         static Label textLabel;
         static string value = "";
         static PlayLog.NoteGrab grab;
-        static float prevScale = 1, blink, signUntil;
-        static bool caret, hooked;
+        static float prevScale = 1, blink, signUntil, pressedAt;
+        static bool caret, paused;
+        static int pressId, pressFrame;
+        // The keyboard whose typing the box listens to (the current one can change while it is up).
+        static Keyboard textKb;
+        /// <summary>A capture that never comes back (the frame never finished) gives up after a second and a few frames.</summary>
+        const float CaptureTimeout = 1;
+        const int CaptureFrames = 5;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
@@ -37,7 +43,10 @@ namespace Drakepg
             value = "";
             grab = null;
             prevScale = 1;
-            hooked = false;
+            paused = false;
+            textKb = null;
+            // With domain reload off, the last play's handler would stay on the event.
+            Application.quitting -= OnQuitting;
         }
 
         /// <summary>From the F11 press until the frame after the box closes: no screen sees a key.</summary>
@@ -49,27 +58,61 @@ namespace Drakepg
         public static void Press()
         {
             if (state != State.Idle || !PlayLog.Active || GameRoot.I == null || Keys.Catching) return;
-            if (!hooked)
-            {
-                // Play stopped or the game quit with the box up: the clock runs again.
-                hooked = true;
-                Application.quitting += () => { if (state == State.Open) Close(); };
-            }
+            // Play stopped or the game quit with the box up: the clock runs again.
+            Application.quitting -= OnQuitting;
+            Application.quitting += OnQuitting;
             state = State.Capturing;
-            GameRoot.I.StartCoroutine(Capture());
+            pressedAt = Time.realtimeSinceStartup;
+            pressFrame = Time.frameCount;
+            var id = ++pressId;
+            try
+            {
+                GameRoot.I.StartCoroutine(Capture(id));
+            }
+            catch (System.Exception e)
+            {
+                Fail(e);
+            }
         }
 
-        static IEnumerator Capture()
+        static void OnQuitting()
+        {
+            if (state != State.Idle) Close();
+        }
+
+        static IEnumerator Capture(int id)
         {
             // The finished frame, before the box exists.
             yield return new WaitForEndOfFrame();
-            byte[] png = null;
-            var tex = ScreenCapture.CaptureScreenshotAsTexture();
-            try { png = tex.EncodeToPNG(); }
-            catch (System.Exception e) { Debug.LogWarning("drakepg: note picture failed: " + e.Message); }
-            Object.Destroy(tex);
-            grab = PlayLog.Grab(png);
-            Show();
+            // Given up on (or cancelled) meanwhile: no box.
+            if (id != pressId || state != State.Capturing) yield break;
+            try
+            {
+                byte[] png = null;
+                try
+                {
+                    var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                    try { png = tex.EncodeToPNG(); }
+                    finally { Object.Destroy(tex); }
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogWarning("drakepg: note picture failed: " + e.Message);
+                }
+                grab = PlayLog.Grab(png);
+                Show();
+            }
+            catch (System.Exception e)
+            {
+                Fail(e);
+            }
+        }
+
+        /// <summary>Anything going wrong: the box goes, the keys and the clock come back.</summary>
+        static void Fail(System.Exception e)
+        {
+            Debug.LogException(e);
+            Close();
         }
 
         static void Show()
@@ -98,9 +141,11 @@ namespace Drakepg
             var hint = Ui.Text(sheet, W - 20, H / 2, "Enter saves, Esc cancels", 15, Felt.TextDim, false, 1, 0.5f);
             Fonts.Bold(hint);
             Paint();
-            if (Keyboard.current != null) Keyboard.current.onTextInput += OnText;
+            textKb = Keyboard.current;
+            if (textKb != null) textKb.onTextInput += OnText;
             prevScale = Time.timeScale;
             Time.timeScale = 0;
+            paused = true;
             state = State.Open;
         }
 
@@ -127,10 +172,29 @@ namespace Drakepg
         /// <summary>Every frame from GameRoot.Update, before the screen: the keys while the box is up, the sign's time.</summary>
         public static void Step()
         {
+            try
+            {
+                StepBox();
+            }
+            catch (System.Exception e)
+            {
+                Fail(e);
+            }
+        }
+
+        static void StepBox()
+        {
             if (sign != null && Time.unscaledTime >= signUntil)
             {
-                sign.RemoveFromHierarchy();
+                var s = sign;
                 sign = null;
+                s.RemoveFromHierarchy();
+            }
+            if (state == State.Capturing && Time.frameCount - pressFrame > CaptureFrames && Time.realtimeSinceStartup - pressedAt > CaptureTimeout)
+            {
+                Debug.LogWarning("drakepg: note picture never came; no note.");
+                Close();
+                return;
             }
             if (state != State.Open) return;
             // Above the screen fade and anything opened meanwhile.
@@ -166,21 +230,40 @@ namespace Drakepg
 
         static void Save()
         {
-            var dir = PlayLog.SaveNote(grab, value);
-            Close();
+            string dir = null;
+            try
+            {
+                dir = PlayLog.SaveNote(grab, value);
+            }
+            finally
+            {
+                Close();
+            }
             if (dir != null) ShowSign();
         }
 
+        /// <summary>The clock and the keys come back first, whatever fails after.</summary>
         static void Close()
         {
-            if (Keyboard.current != null) Keyboard.current.onTextInput -= OnText;
-            shade?.RemoveFromHierarchy();
+            if (paused) Time.timeScale = prevScale;
+            paused = false;
+            state = State.Idle;
+            closedFrame = Time.frameCount;
+            var kb = textKb;
+            textKb = null;
+            var s = shade;
             shade = null;
             textLabel = null;
             grab = null;
-            Time.timeScale = prevScale;
-            state = State.Idle;
-            closedFrame = Time.frameCount;
+            try
+            {
+                if (kb != null) kb.onTextInput -= OnText;
+                s?.RemoveFromHierarchy();
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+            }
         }
 
         /// <summary>"Note saved" for about a second (real time, so nothing else's tweens touch it).</summary>

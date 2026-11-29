@@ -12,7 +12,12 @@ const folder = path.join(root, 'unity', 'PlayLogs');
 function pickFile(arg) {
   if (arg && arg !== 'latest') return path.resolve(arg);
   if (!fs.existsSync(folder)) throw new Error(`No play records yet (${folder} is missing).`);
-  const files = fs.readdirSync(folder).filter((f) => /^\d{8}-\d{6}(-\d+)?\.jsonl$/.test(f)).sort();
+  // Newest = latest start time, then the same-second session's number (none = 1, then -2 ... -10).
+  const files = fs.readdirSync(folder)
+    .map((f) => [f, /^(\d{8}-\d{6})(?:-(\d+))?\.jsonl$/.exec(f)])
+    .filter(([, m]) => m)
+    .sort(([, a], [, b]) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : Number(a[2] || 1) - Number(b[2] || 1)))
+    .map(([f]) => f);
   if (files.length === 0) throw new Error(`No play records in ${folder}.`);
   return path.join(folder, files[files.length - 1]);
 }
@@ -71,7 +76,13 @@ const quiet = (to) => {
 };
 let inFight = false;
 for (const l of lines) {
-  if (l.e === 'room') {
+  if (l.e === 'session' && l !== sessions[0]) {
+    // Another hero: the last one's room ends here (its next room line has no "from").
+    if (here != null) room(here).s += l.t - since;
+    if (!inFight) quiet(l.t);
+    here = null;
+    inFight = false;
+  } else if (l.e === 'room') {
     if (here != null) room(here).s += l.t - since;
     if (!inFight) quiet(l.t);
     here = l.to;
@@ -81,8 +92,8 @@ for (const l of lines) {
   } else if (l.e === 'fight_start') {
     if (!inFight) quiet(l.t);
     inFight = true;
-    const r = room(l.room ?? here);
-    r.fights++;
+    l.where = l.room ?? here;
+    room(l.where).fights++;
   } else if (l.e === 'fight_end') {
     inFight = false;
     lastQuiet = l.t;
@@ -115,7 +126,7 @@ for (const l of lines) {
     }
     const used = Object.entries(l.used || {}).filter(([k]) => k.startsWith('item:')).reduce((a, [, v]) => a + v, 0);
     m.potions += used;
-    const r = room(s.room ?? here);
+    const r = room(s.where);
     if (l.result === 'win') r.wins++;
     if (l.result === 'lose') r.losses++;
   }

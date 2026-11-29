@@ -79,6 +79,26 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void CapKeepsTheNewestOfSessionsStartedInTheSameSecond()
+        {
+            // Same second: the plain name came first, then -2, -3 ... -10 (numbers, not letters).
+            var names = new[] { "20261129-100000-10.jsonl", "20261129-100000.jsonl", "20261129-100000-2.jsonl", "20261129-100000-3.jsonl", "20261128-235959-9.jsonl" };
+            CollectionAssert.AreEqual(new[] { "20261129-100000-2.jsonl", "20261129-100000.jsonl", "20261128-235959-9.jsonl" }, PlayLogText.PastCap(names, 2, false));
+            Assert.AreEqual((stamp: "20261129-100000", run: 1L, note: 0L), PlayLogText.Age("20261129-100000.jsonl", false));
+            Assert.AreEqual((stamp: "20261129-100000", run: 10L, note: 0L), PlayLogText.Age("20261129-100000-10.jsonl", false));
+            Assert.IsNull(PlayLogText.Age("summary.jsonl", false));
+        }
+
+        [Test]
+        public void CapOrdersNotesBySessionRunThenNumber()
+        {
+            var names = new[] { "20261129-100000-2_1", "20261129-100000_7", "20261129-100000-10_1", "20261129-100000-2_10", "20261129-100000-2_9" };
+            CollectionAssert.AreEqual(new[] { "20261129-100000-2_9", "20261129-100000-2_1", "20261129-100000_7" }, PlayLogText.PastCap(names, 2, true));
+            // A number too big to read sorts as the plain run, and never breaks the pruning.
+            Assert.AreEqual(1L, PlayLogText.Age("20261129-100000-99999999999999999999.jsonl", false).Value.run);
+        }
+
+        [Test]
         public void SessionNameSortsByTime()
         {
             Assert.AreEqual("20261129-090503", PlayLogText.SessionName(new DateTime(2026, 11, 29, 9, 5, 3)));

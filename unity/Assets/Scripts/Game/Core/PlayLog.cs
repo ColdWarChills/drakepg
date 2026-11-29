@@ -31,11 +31,13 @@ namespace Drakepg
         /// <summary>The session is run by the editor helper Drive (a reader can leave it out).</summary>
         public static bool Driven { get; private set; }
 
-        static bool failed, open, begun, drivenWritten;
+        static bool failed, open, begun, ended, drivenWritten;
         static string session, file;
         static double start;
         static readonly List<(double t, string line)> recent = new List<(double, string)>();
         static int notes;
+        // Note lines from before a hero was loaded: written right after the session line when the file opens.
+        static readonly List<PlayLogText.Line> waiting = new List<PlayLogText.Line>();
 
         // What the watcher compares each frame.
         static Player hero;
@@ -60,10 +62,13 @@ namespace Drakepg
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            failed = open = begun = drivenWritten = Driven = false;
+            // With domain reload off, the last play's handler would stay on the event.
+            Application.quitting -= End;
+            failed = open = begun = ended = drivenWritten = Driven = false;
             session = file = null;
             recent.Clear();
             notes = 0;
+            waiting.Clear();
             hero = null;
             quests.Clear();
             cause = null;
@@ -98,7 +103,20 @@ namespace Drakepg
             if (begun) return;
             begun = true;
             start = Time.realtimeSinceStartupAsDouble;
+            // The name is settled now (a session started in the same second gets -2, -3 ...), so the file and the note
+            // folders made before it opens share it.
             session = PlayLogText.SessionName(DateTime.Now);
+            try
+            {
+                var name = session;
+                for (int n = 2; File.Exists(Path.Combine(Folder, name + ".jsonl")); n++) name = $"{session}-{n}";
+                session = name;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("drakepg: play record name: " + e.Message);
+            }
+            Application.quitting -= End;
             Application.quitting += End;
         }
 
@@ -117,10 +135,16 @@ namespace Drakepg
 
         static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
 
-        static void Emit(PlayLogText.Line line)
+        /// <summary>Write a line. `hold`: if no hero is loaded yet, keep it for when the file opens (notes).</summary>
+        static void Emit(PlayLogText.Line line, bool hold = false)
         {
-            if (!Active || !begun) return;
-            if (!open && !Open()) return;
+            if (!Active || !begun || ended) return;
+            SyncHero();
+            if (!open && !Open())
+            {
+                if (hold && !failed) waiting.Add(line);
+                return;
+            }
             Append(line.ToString());
         }
 
@@ -163,9 +187,26 @@ namespace Drakepg
             }
             Rebase(Session.Player);
             Append(SessionLine(Session.Player).ToString());
+            foreach (var l in waiting) Append(l.ToString());
+            waiting.Clear();
             drivenWritten = Driven;
             Prune();
             return true;
+        }
+
+        /// <summary>
+        /// Another hero is being played (a new game, a loaded save, Start over): a new `session` line, and the last
+        /// hero's room and fight end here. Run first by every entry point, before it notes a room or a fight.
+        /// </summary>
+        static void SyncHero()
+        {
+            if (!Session.HasPlayer) return;
+            var p = Session.Player;
+            if (p == hero) return;
+            Rebase(p);
+            roomId = null;
+            fight = null;
+            if (open) Append(SessionLine(p).ToString());
         }
 
         static PlayLogText.Line SessionLine(Player p) => new PlayLogText.Line(T, "session")
@@ -210,20 +251,21 @@ namespace Drakepg
         /// </summary>
         public static void Cause(string source)
         {
-            if (!Active || !Session.HasPlayer) return;
-            if (Session.Player == hero) CheckGold();
+            if (!Active || !begun || ended || !Session.HasPlayer) return;
+            // A new hero is rebased (no diff against the last one); the same one's waiting change is written first.
+            SyncHero();
+            CheckGold();
             cause = source;
         }
 
         public static void Step()
         {
-            if (!Active || !begun || !Session.HasPlayer) return;
+            if (!Active || !begun || ended || !Session.HasPlayer) return;
             var p = Session.Player;
             if (p != hero)
             {
                 // A new hero (a new game, a loaded save): no diff against the last one.
-                Rebase(p);
-                if (open) Append(SessionLine(p).ToString());
+                SyncHero();
                 return;
             }
             CheckGold();
@@ -270,7 +312,9 @@ namespace Drakepg
         /// <summary>RoomScreen.Enter. Coming back from a fight in the same room is the same visit.</summary>
         public static void EnterRoom(string id, string via)
         {
-            if (!Active || id == roomId) return;
+            if (!Active || !begun || ended) return;
+            SyncHero();
+            if (id == roomId) return;
             var p = Session.HasPlayer ? Session.Player : null;
             var line = new PlayLogText.Line(T, "room").Add("to", id).Add("from", roomId).Add("s", roomId != null ? Math.Round(T - roomSince, 1) : 0).Add("via", via);
             if (p != null) line.Add("hp", Math.Round(p.Hp)).Add("mp", Math.Round(p.Mp)).Add("max_hp", Math.Round(p.MaxHp));
@@ -304,7 +348,8 @@ namespace Drakepg
         /// <summary>BattleScreen.Enter, once the monster is made.</summary>
         public static void FightStart(BattleSetup b, MonsterDef m, Player p)
         {
-            if (!Active) return;
+            if (!Active || !begun || ended) return;
+            SyncHero();
             fight = new Fight { Monster = m.Id, Since = T };
             var line = new PlayLogText.Line(T, "fight_start").Add("room", b.RoomId).Add("mon", m.Id).Add("lv", m.Level).Add("kind", Kind(m, b));
             if (m.Elite != null) line.Add("affix", m.Elite.Affix);
@@ -424,7 +469,8 @@ namespace Drakepg
                 if (g.Save != null) File.WriteAllText(Path.Combine(dir, "save.json"), g.Save, Utf8);
                 File.WriteAllText(Path.Combine(dir, "log_tail.jsonl"), string.Concat(g.Tail.Select(l => l + "\n")), Utf8);
                 File.WriteAllText(Path.Combine(dir, "note.txt"), PlayLogText.NoteText(text, g.At, g.T, g.Room, g.Hero), Utf8);
-                Emit(new PlayLogText.Line(T, "note").Add("n", notes).Add("text", text).Add("room", g.Room).Add("at_t", Math.Round(g.T, 1)).Add("dir", name));
+                // Before a hero is loaded (title, new hero): the line waits for the file to open.
+                Emit(new PlayLogText.Line(T, "note").Add("n", notes).Add("text", text).Add("room", g.Room).Add("at_t", Math.Round(g.T, 1)).Add("dir", name), true);
                 return dir;
             }
             catch (Exception e)
@@ -434,13 +480,41 @@ namespace Drakepg
             }
         }
 
-        /// <summary>Play mode left or the game quit.</summary>
+        /// <summary>
+        /// Play mode left or the game quit: the last changes, a fight still on (its real turn count), open panels, then
+        /// `end`; nothing is written after it. Never throws (the note box's clock restore is on the same event).
+        /// </summary>
         static void End()
         {
-            if (!open) return;
-            FightLeft(0);
-            foreach (var m in panels.Keys.ToList()) PanelClose(m);
-            Emit(new PlayLogText.Line(T, "end").Add("s", Math.Round(T, 1)).Add("room", roomId).Add("room_s", roomId != null ? Math.Round(T - roomSince, 1) : 0));
+            if (!open || ended) return;
+            try
+            {
+                Step();
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+            try
+            {
+                // BattleScreen.Exit only reports the fight as left, with battle.Turn; the screen is still up at quitting.
+                if (fight != null && GameRoot.I != null && GameRoot.I.Screen is BattleScreen bs) bs.Exit();
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+            try
+            {
+                FightLeft(0);
+                foreach (var m in panels.Keys.ToList()) PanelClose(m);
+                Emit(new PlayLogText.Line(T, "end").Add("s", Math.Round(T, 1)).Add("room", roomId).Add("room_s", roomId != null ? Math.Round(T - roomSince, 1) : 0));
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+            ended = true;
         }
     }
 }
