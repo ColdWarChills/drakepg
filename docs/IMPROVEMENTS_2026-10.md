@@ -849,3 +849,15 @@ The designer found a guide to making sound effects on his own PC ("look what I f
 - **His picks:** slash 3, hit 3, miss 1, block 3 and coin 2 from the first batch ("most of them are decent ... Victory ones are all weird ... Crit ones sound like hitting an empty barrel"). After a redo of crit, victory and heal: crit = blade cut 1, whip crack 1, steel ring 3; victory = drums 2, big chord 3; heal = glow 3, harp 1. His word on them in the game: "Good, next job".
 - **Checked:** 13 EditMode tests in `SfxFileTests.cs` (42 of 42 in the whole suite, run on the side branch), and the installed files are byte-equal to the picked takes. The live checkout itself was not compiled in Unity: the commits were cherry-picked onto files that were identical on both branches. Open items are in `docs/PLANS.md`.
 - The web game keeps its synth sounds.
+
+## Battle hover: what the skill will do now (2026-11-29; Unity, live)
+
+The designer played his first recorded session and three of his ten notes pointed at the battle hover: "a lot of text when hovering the bolt", "when hovering a skill it could also highlight enemies hp of how much it would hit", "I have fire wand, but hovering on staff bolt still says neutral staff". He picked it ("Battle hover first") and said "Yes, keep it" to the two pictures.
+
+- **The hover is one line**, written like the enemy line: "Light Bolt: ~46 Light dmg + Focus on you 25%", "Spark Chain: 3 hits, ~21 Energy dmg each + Shock 30%", Mend "heals N HP", Meditate "restores N MP", an absorbing monster "it absorbs Fire: heals it", an immune one "no damage: immune to Fire". A many-hit skill through a shell that breaks partway says "N hits, ~T dmg in all". Nothing is said twice.
+- **The mark:** while a skill is hovered, its expected hit shows as a pale slice on the enemy HP bar, the whole rest when it would kill, gone when the pointer leaves (`FeltBar.Preview` in `Ui/Felt.cs`).
+- **Staff Bolt names the wand in hand:** the button and the hover say Fire with an Ember Wand; a staff with no element says "(neutral weapon)".
+- **The build tip moved out of battle:** "+20% with a X weapon" is the new `SkillDef.tip` (`src/data/types.ts`, `src/data/skills.ts`), shown in the Spellbook, the bag and the character page (`SkillDef.FullDescription` in Unity).
+- **Where the number comes from:** `Battle.ExpectedSkillHit` (`unity/Assets/Scripts/Rules/Battle.cs`) runs the same landing code as a real hit at the average roll, no crit, misses not counted. No damage number changed.
+- **Checked:** 10 new EditMode tests in `ExpectedHitTests.cs` hold the hover number against seeded real hits (68 of 68 in the whole suite, run on the side branch). Gemini read the first two commits and its two points were fixed. On the live tree: type check clean, the data file re-exported identical, the C# compiled with the editor compiler outside the editor; the tests were not run there. Open items are in `docs/PLANS.md`.
+- The web game: skill texts lost the weapon sentence and its panels do not show the new tip.
