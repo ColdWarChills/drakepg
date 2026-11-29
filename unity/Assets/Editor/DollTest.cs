@@ -1098,7 +1098,7 @@ ENDCG } } }";
                 if (Time.realtimeSinceStartup - began > 600) { failure = "fight: over 10 minutes"; yield break; }
                 yield return fight.Current;
             }
-            File.WriteAllText(Path.Combine(job.outDir, "track.csv"), "frame,phase,clip,t,hero_x,time_scale,anim_speed,far_elbow_x,far_elbow_y,far_hand_x,far_hand_y,far_bend\n" + track);
+            File.WriteAllText(Path.Combine(job.outDir, "track.csv"), "frame,phase,clip,t,hero_x,time_scale,anim_speed,far_elbow_x,far_elbow_y,far_hand_x,far_hand_y,far_bend,gear_hbgsw\n" + track);
         }
 
         /// <summary>The kit, the hidden mannequin, the doll's texture and its sprite on the ready-stance key; the game's sword made clear.</summary>
@@ -1266,7 +1266,8 @@ ENDCG } } }";
                     var wrist = hand.P - up.P;
                     var bend = Mathf.DeltaAngle(up.Angle + up.Rest, lo.Angle + lo.Rest);
                     track.Append($"{recFrame},{phase},{clip},{clipT:0.000},{heroX:0.0},{Anim.TimeScale:0.00},{Anim.Speed:0.00},"
-                        + $"{elbow.x:0},{elbow.y:0},{wrist.x:0},{wrist.y:0},{bend:0}\n");
+                        + $"{elbow.x:0},{elbow.y:0},{wrist.x:0},{wrist.y:0},{bend:0},"
+                        + $"{k.Wear("helm")}{k.Wear("body")}{k.Wear("gloves")}{k.Wear("boots")}{k.Wear("weapon")}\n");
                 }
             }
         }
