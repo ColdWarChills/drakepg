@@ -23,6 +23,7 @@ namespace Drakepg.Rules
         public TowerTuning Tower;
         public ReworkTuning Rework;
         public BankTuning Bank;
+        public StatResetTuning StatReset;
         public double DefendDamage, DefendMp, MaxPlayerResist, MinResist;
 
         public Dictionary<string, double> GearRolls;
@@ -49,6 +50,12 @@ namespace Drakepg.Rules
         public double RespawnSeconds;
         public ChestTuning Chest;
         public double WalkSpeed, MonsterWanderSpeed, MonsterChaseSpeed, MonsterAggroRange, FleeGraceSeconds, RetryGraceSeconds;
+    }
+
+    /// <summary>Taking back every placed stat point (Player.ResetStatPoints) costs GoldPerLevelSq x level x level gold.</summary>
+    public class StatResetTuning
+    {
+        public double GoldPerLevelSq;
     }
 
     /// <summary>

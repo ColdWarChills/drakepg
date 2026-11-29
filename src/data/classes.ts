@@ -110,6 +110,7 @@ export const CLASSES: ClassDef[] = [
     tagline: 'Tough and steady. Big HP, heavy hits. Rage: gains MP when hit.',
     stats: { str: 8, int: 2, dex: 5, end: 7 },
     growth: { str: 2, end: 1 },
+    mainStat: 'str',
     weapon: 'training_sword',
     armor: 'travel_garb',
     skills: [
@@ -138,6 +139,7 @@ export const CLASSES: ClassDef[] = [
     tagline: 'Fragile, but burns and freezes everything.',
     stats: { str: 2, int: 9, dex: 5, end: 6 },
     growth: { int: 1, end: 1 },
+    mainStat: 'int',
     weapon: 'worn_staff',
     armor: 'novice_robe',
     skills: [
@@ -166,6 +168,7 @@ export const CLASSES: ClassDef[] = [
     tagline: 'Quick and deadly. Strikes twice, crits often.',
     stats: { str: 6, int: 2, dex: 9, end: 5 },
     growth: { dex: 1, str: 1 },
+    mainStat: 'dex',
     weapon: 'rusty_dagger',
     armor: 'travel_garb',
     skills: [

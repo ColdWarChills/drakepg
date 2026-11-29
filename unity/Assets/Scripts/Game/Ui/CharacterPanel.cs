@@ -10,14 +10,6 @@ namespace Drakepg
     /// <summary>Character sheet, a port of openCharacterPanel in src/ui/panels.ts: stats, stat points and skills.</summary>
     public static class CharacterPanel
     {
-        static readonly Dictionary<string, string> StatHelp = new Dictionary<string, string>
-        {
-            ["str"] = "Melee damage",
-            ["int"] = "Magic damage, max MP",
-            ["dex"] = "Pierce damage, hit, crit",
-            ["end"] = "Max HP",
-        };
-
         /// <summary>
         /// Stats, stat points and the skill loadout. Gear lives in the inventory: the Inventory button closes this and
         /// calls `openInventory`; the skills still to find are in the spellbook (`openSpellbook`). `onChange` refreshes the
@@ -30,6 +22,39 @@ namespace Drakepg
             PanelKit.StopOnClose(modal, anims);
             // What a skill click said; it stays on the info line (through the re-render) until the pointer leaves.
             string pinned = null;
+
+            // Reset points: every placed point back for gold. The first click asks (its label names the price), the second
+            // pays; a re-render (a new button) or closing the panel forgets the first click.
+            void ResetButton(VisualElement c, Label info)
+            {
+                var price = player.StatResetPrice;
+                var short_ = price - player.Gold;
+                var asked = false;
+                var label = $"Reset  {PanelKit.Num(price)} gold";
+                UiButton button = null;
+                string Hover() => short_ > 0 ? $"Need {PanelKit.Num(short_)} more gold" : asked ? "Click again to pay" : "Take back every placed point";
+                button = new UiButton(c, 290, 188, label, () =>
+                {
+                    if (short_ > 0) return;
+                    if (!asked)
+                    {
+                        asked = true;
+                        button.SetText($"Pay {PanelKit.Num(price)} gold?");
+                        info.text = Hover();
+                        return;
+                    }
+                    if (!player.ResetStatPoints()) return;
+                    Sfx.Play("coin");
+                    onChange?.Invoke();
+                    Render();
+                }, 130, 26, 15);
+                if (short_ > 0) button.SetEnabled(false);
+                button.RegisterCallback<PointerEnterEvent>(_ => info.text = Hover());
+                button.RegisterCallback<PointerLeaveEvent>(_ =>
+                {
+                    if (button.panel != null) info.text = pinned ?? "";
+                });
+            }
 
             void Render()
             {
@@ -53,21 +78,26 @@ namespace Drakepg
                     var label = Ui.Text(c, 40, 176, $"{points} stat point{(points > 1 ? "s" : "")} to spend", 19, Palette.TextGold, true);
                     anims.Add(Anim.Float(1, 0.55f, 0.6f, v => label.style.opacity = v, Ease.Linear, repeat: -1, yoyo: true));
                 }
+                if (player.PlacedTotal > 0) ResetButton(c, info);
+                // Each stat: its name and value, what it does under them, then "+" (the class's main stat tagged Recommended).
                 for (int i = 0; i < Stat.Keys.Length; i++)
                 {
                     var k = Stat.Keys[i];
-                    var y = 214 + i * 40;
-                    Ui.Text(c, 40, y, Player.StatLabels[k], 21, bold: true, ay: 0.5f);
-                    Ui.Text(c, 110, y, PanelKit.Num(s[k]), 21, ay: 0.5f);
-                    Ui.Text(c, points > 0 ? 205 : 165, y, StatHelp[k], 15, Palette.TextDim, ay: 0.5f);
+                    var y = 226 + i * 41f;
+                    var purpose = LevelUpPage.StatPurpose(player, k);
+                    var ink = purpose == null ? Palette.TextDim : Palette.Text;
+                    Ui.Text(c, 40, y - 6, Player.StatLabels[k], 21, ink, true, ay: 0.5f);
+                    Ui.Text(c, 100, y - 6, PanelKit.Num(s[k]), 21, ink, ay: 0.5f);
+                    Ui.Text(c, 40, y + 13, purpose ?? LevelUpPage.NoUse, 14, Palette.TextDim, ay: 0.5f);
                     if (points > 0)
                     {
-                        new UiButton(c, 175, y, "+", () =>
+                        new UiButton(purpose == null ? LevelUpPage.Dimmed(c) : c, 215, y - 6, "+", () =>
                         {
                             player.SpendStatPoint(k);
                             onChange?.Invoke();
                             Render();
-                        }, 40, 34, 22);
+                        }, 36, 28, 20);
+                        if (k == player.ClassDef.MainStat) LevelUpPage.RecommendedMark(c, 292, y - 6);
                     }
                 }
                 var element = player.WeaponElement;
