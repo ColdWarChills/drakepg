@@ -218,15 +218,21 @@ namespace Drakepg.Rules
         /// <summary>What one hit of a damage skill would do now: average roll, no crit, through the same math as a real hit.</summary>
         public class HitPreview
         {
-            /// <summary>Damage of one landed hit (or, when Absorbed, the HP it would give the monster before its cap).</summary>
+            /// <summary>Damage of the first landed hit (or, when Absorbed, the HP it would give the monster before its cap).</summary>
             public double PerHit;
             public int Hits;
             public string Element, Effect;
             public bool Absorbed;
-            public double Total => Absorbed ? 0 : PerHit * Hits;
+            /// <summary>The hits don't all do the same (a shell breaks partway through the skill).</summary>
+            public bool Differ;
+            /// <summary>All the hits together (0 when absorbed).</summary>
+            public double Total;
         }
 
-        /// <summary>The expected hit of a damage skill on the monster right now (null for other kinds). Misses aside.</summary>
+        /// <summary>
+        /// The expected hits of a damage skill on the monster right now (null for other kinds): every hit landing, average
+        /// roll, no crit. A shell is followed hit by hit as Strike counts it down, so hits after it breaks land unshielded.
+        /// </summary>
         public HitPreview ExpectedSkillHit(SkillDef skill)
         {
             if (skill.Kind != "damage") return null;
@@ -234,8 +240,25 @@ namespace Drakepg.Rules
             var element = SkillElement(skill);
             var range = RollOf("player");
             var roll = ((int)range[0] + (int)range[1]) / 2.0;
-            var land = Land("player", "enemy", type, element, RawHit("player", type, roll, SkillPower(skill)), skill.Blunt);
-            return new HitPreview { PerHit = land.Final, Hits = skill.Hits ?? 1, Element = element, Effect = land.Effect, Absorbed = land.Absorbed };
+            var raw = RawHit("player", type, roll, SkillPower(skill));
+            var shell = Enemy.Def.Shell;
+            var shellLeft = Shell;
+            var preview = new HitPreview { Hits = skill.Hits ?? 1, Element = element };
+            for (int i = 0; i < preview.Hits; i++)
+            {
+                var land = Land("player", "enemy", type, element, raw, skill.Blunt, shellLeft);
+                if (i == 0)
+                {
+                    preview.PerHit = land.Final;
+                    preview.Effect = land.Effect;
+                    preview.Absorbed = land.Absorbed;
+                }
+                else if (land.Final != preview.PerHit) preview.Differ = true;
+                if (!land.Absorbed) preview.Total += land.Final;
+                // Strike's rule: a shielded, landed (not absorbed) hit of the shell's element takes one off.
+                if (!land.Absorbed && land.Shielded && element == shell.Element) shellLeft--;
+            }
+            return preview;
         }
 
         public List<BattleEvent> UseSkill(string skillId)
@@ -784,7 +807,8 @@ namespace Drakepg.Rules
         /// What a rolled hit does on landing: armor, element, Blunt crush, statuses, grit and damage bonuses, Defend, the
         /// shell and the cheats. Changes nothing (Strike applies it), so the skill preview runs the very same math.
         /// </summary>
-        Landing Land(string source, string target, string damageType, string element, double damage, bool blunt)
+        /// <param name="shellLeft">The shell's hits left to use instead of the battle's (the preview walking a multi-hit skill).</param>
+        Landing Land(string source, string target, string damageType, string element, double damage, bool blunt, int? shellLeft = null)
         {
             damage = Mitigate(damage, DefenseOf(target, damageType));
             var affinity = ElementMultiplier(target, element);
@@ -796,7 +820,7 @@ namespace Drakepg.Rules
             damage = ScaleHit(source, target, damage, mult);
             if (target == "player" && defending) damage *= B.DefendDamage;
             var shell = Enemy.Def.Shell;
-            var shielded = target == "enemy" && shell != null && Shell > 0;
+            var shielded = target == "enemy" && shell != null && (shellLeft ?? Shell) > 0;
             if (shielded) damage *= 1 - shell.Reduction;
 
             double final = mult > 0 ? Math.Max(1, JsMath.Round(damage)) : 0;

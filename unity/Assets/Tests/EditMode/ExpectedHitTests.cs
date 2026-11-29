@@ -119,6 +119,41 @@ namespace Drakepg.Tests
             Assert.AreEqual(8, r.last.ExpectedSkillHit(Db.Skill("thousand_cuts")).Hits);
         }
 
+        /// <summary>
+        /// Thousand Cuts (8 hits) with a Fire dagger on Old Snowmaw, whose Frost Shell breaks after 3 Fire hits: the hits
+        /// after the break land unshielded. Compared against fights where all 8 hits landed with no crit (a miss doesn't
+        /// count the shell down and a crit is bigger, so those fights are left out); the mean real sum must match Total.
+        /// </summary>
+        [Test]
+        public void MultiHitThroughABreakingShell()
+        {
+            const string skillId = "thousand_cuts";
+            double real = 0, expected = 0;
+            int n = 0;
+            Battle.HitPreview exp = null;
+            for (uint seed = 1; seed <= 3000; seed++)
+            {
+                var p = Hero("rogue", 3, "cinder_fang");
+                p.Data.Loadout = new List<string> { skillId };
+                var b = new Battle(p, Db.Monster("old_snowmaw"), new Mulberry32(seed));
+                b.Enemy.MaxHp = b.Enemy.Hp = 1e7;
+                p.Data.Mp = p.MaxMp;
+                Assert.Less(b.Shell, 8);
+                Assert.Greater(b.Shell, 0);
+                exp = b.ExpectedSkillHit(Db.Skill(skillId));
+                var hits = b.UseSkill(skillId).Where(e => e.Source == "player" && e.MoveId == skillId && (e.Kind == "hit" || e.Kind == "miss")).ToList();
+                if (hits.Count != 8 || hits.Any(e => e.Kind != "hit" || e.Crit)) continue;
+                real += hits.Sum(e => e.Damage);
+                expected += exp.Total;
+                n++;
+            }
+            Debug.Log($"Thousand Cuts through Frost Shell: real {real / n:0.00} expected {expected / n:0.00} over {n} fights (first hit {exp.PerHit}, differ {exp.Differ})");
+            Assert.IsTrue(exp.Differ, "the hits after the break should differ");
+            Assert.Greater(exp.Total, exp.PerHit * exp.Hits, "unshielded hits after the break should raise the total");
+            Assert.Greater(n, 200, "too few clean fights");
+            Assert.AreEqual(expected / n, real / n, 2.0);
+        }
+
         [Test]
         public void AbsorbedIsSaid()
         {

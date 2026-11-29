@@ -1278,10 +1278,14 @@ namespace Drakepg
                 var neutral = skill.Element == "weapon" && hit.Element == null ? " (neutral weapon)" : "";
                 if (hit.Absorbed) what = $"it absorbs {el.Trim()}: heals it";
                 else if (hit.PerHit <= 0) what = $"no damage: immune to {el.Trim()}";
+                // A shell breaking partway: the hits differ, so the sum.
+                else if (hit.Hits > 1 && hit.Differ) what = $"{hit.Hits} hits, ~{JsMath.Str(hit.Total)} {el}dmg in all{neutral}";
                 else if (hit.Hits > 1) what = $"{hit.Hits} hits, ~{JsMath.Str(hit.PerHit)} {el}dmg each{neutral}";
                 else what = $"~{JsMath.Str(hit.PerHit)} {el}dmg{neutral}";
-                if ((skill.CritBonus ?? 0) > 0) what += $" + {JsMath.Round(skill.CritBonus.Value * 100)}% crit";
-                if ((skill.Lifesteal ?? 0) > 0) what += $" + heals you {JsMath.Round(skill.Lifesteal.Value * 100)}% of it";
+                // Crit and lifesteal only mean something on a hit that deals damage.
+                var deals = !hit.Absorbed && hit.PerHit > 0;
+                if (deals && (skill.CritBonus ?? 0) > 0) what += $" + {JsMath.Round(skill.CritBonus.Value * 100)}% crit";
+                if (deals && (skill.Lifesteal ?? 0) > 0) what += $" + heals you {JsMath.Round(skill.Lifesteal.Value * 100)}% of it";
                 var type = battle.SkillDamageType(skill);
                 foreach (var a in skill.Applies ?? new List<Apply>())
                 {
