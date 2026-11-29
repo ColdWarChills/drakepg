@@ -1,0 +1,1576 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using Drakepg.Rules;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Experimental.Rendering;
+using UnityEngine.Playables;
+
+namespace Drakepg.EditorTools
+{
+    /// <summary>
+    /// The hero as a pinned paper doll in a real fight (test only, 2026-11-29). A kit (kitRoot/doll.json + one folder of
+    /// piece pictures per kit: kitRoot/a/hips.png ...) is put together at its pins; each piece is a stiff picture turned
+    /// about its pin so its pin->tip axis follows a bone of the Dragon Crashers mannequin (Assets/Test2D/dc, on the
+    /// designer's PC only), which runs hidden and plays the sample's own clips (knight idle and attack, the witch's attack
+    /// for spells). Bone lengths are the kit's; the middle of the feet follows the mannequin's (scaled by leg length); the lowest point of the
+    /// feet stays on the ground line of today's hero. Nothing is stretched and no pose is typed.
+    /// The doll is drawn (GL quads, no camera) into a texture that stands in for the hero's ready-stance picture, so the
+    /// game's own hero renderer and its effects (hit flash, tint, afterimages) draw it; the game's sword is made clear.
+    /// `gear`: which kit each slot wears ("helm:b gloves:b boots:b"); <c>Wear(slot, kit)</c> swaps one while it runs.
+    /// <c>Sheet(kitRoot, outPng)</c> (edit mode, no play run): stills of the clips' key frames, to check pins and sides.
+    /// <c>Run(kitRoot, outDir)</c>: enters play mode, stands a few seconds while helm, gloves and boots change from kit a
+    /// to the gear given one by one, then plays LookTest's seeded fight, recorded as outDir/f0000.jpg... with
+    /// outDir/track.csv; afterwards the art, the save, the cheats and play mode are as they were. Wait for
+    /// "drakepg doll test: all done" in the log.
+    /// Uses only core Unity types and reflection: the sample and the 2D Animation package may be missing on a checkout.
+    /// </summary>
+    [InitializeOnLoad]
+    public static class DollTest
+    {
+        const string Dc = "Assets/Test2D/dc/";
+        const string PrefabPath = Dc + "Art/Characters/_Prefabs/PV_Character_Knight.prefab";
+        static readonly string[] ClipPaths =
+        {
+            Dc + "Animations/Characters/AnimClips/Knight/Anim_Character_Knight_Idle.anim",
+            Dc + "Animations/Characters/AnimClips/Knight/Anim_Character_Knight_Attack.anim",
+            Dc + "Animations/Characters/AnimClips/Witch/Anim_Character_Witch_Attack.anim",
+        };
+        const int Idle = 0, Attack = 1, Cast = 2;
+        const string SaveKey = "drakepg.save";
+        const string HeroName = "DollTest";
+        const string QueueKey = "drakepg.dolltest.queue";
+        const string RestoreKey = "drakepg.dolltest.restore";
+        const string EnteredKey = "drakepg.dolltest.entered";
+        const string HeroArt = "char_hero_scale_mail";
+        const BindingFlags Statics = BindingFlags.NonPublic | BindingFlags.Static;
+        const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+
+        /// <summary>Which bone (and its child joint) each piece's axis follows; no child: the bone's own axis.
+        /// The mannequin's right side (its sword arm) drives our near side.</summary>
+        static readonly Dictionary<string, (string bone, string child)> Drivers = new Dictionary<string, (string, string)>
+        {
+            ["hips"] = ("pelvis", "abdomen"), ["chest"] = ("abdomen", "neck"), ["head"] = ("head", null),
+            ["arm_near_upper"] = ("arm_R", "forearm_R"), ["arm_near_lower"] = ("forearm_R", "hand_R"), ["hand_near"] = ("hand_R", null),
+            ["sword"] = ("weapon_slot_R", null),
+            ["arm_far_upper"] = ("arm_L", "forearm_L"), ["arm_far_lower"] = ("forearm_L", "hand_L"), ["hand_far"] = ("hand_L", null),
+            ["leg_near_upper"] = ("thigh_R", "calf_R"), ["leg_near_lower"] = ("calf_R", "foot_01_R"), ["foot_near"] = ("foot_01_R", "foot_R_effector"),
+            ["leg_far_upper"] = ("thigh_L", "calf_L"), ["leg_far_lower"] = ("calf_L", "foot_01_L"), ["foot_far"] = ("foot_01_L", "foot_L_effector"),
+        };
+        static readonly string[] Feet = { "foot_near", "foot_far", "leg_near_lower", "leg_far_lower" };
+
+        static bool running;
+        public static bool Busy => running || SessionState.GetString(QueueKey, "") != "" || SessionState.GetString(RestoreKey, "") != "";
+        /// <summary>The last line of what the doll did (for polling from the MCP).</summary>
+        public static string Status { get; private set; } = "";
+
+        [Serializable]
+        class Job
+        {
+            public string kitRoot, outDir, gear, steps, monster;
+            public int fps, width, seed;
+            public float swapSeconds;
+            public bool flat;
+        }
+
+        static DollTest()
+        {
+            EditorApplication.playModeStateChanged += OnPlayMode;
+        }
+
+        // ====================================================================================================
+        // The kit
+        // ====================================================================================================
+
+        [Serializable] class KitJson { public float[] sheet; public float scale = 1; public PieceJson[] pieces; }
+        [Serializable] class PieceJson { public string name, parent, slot; public float[] box, pin, tip, at; public int order; }
+
+        class Piece
+        {
+            public string Name, Slot;
+            public Piece Parent;
+            public Vector2 Size, Pin, Tip, At;   // picture px, y down
+            public int Order;
+            public float Rest;                   // the pin->tip axis in the picture, degrees, y up
+            public readonly Dictionary<string, Texture2D> Tex = new Dictionary<string, Texture2D>();
+            public readonly List<Vector2> Hull = new List<Vector2>();   // opaque outline, picture px from the pin, y up
+            // the solve
+            public Vector2 P;                    // pin, doll px (y up)
+            public float Angle;
+        }
+
+        class Kit
+        {
+            public string Root;
+            public float Scale;
+            public readonly List<Piece> Pieces = new List<Piece>();   // parents first
+            public readonly List<Piece> Draw = new List<Piece>();     // by order
+            public readonly List<string> Kits = new List<string>();
+            public readonly Dictionary<string, string> Gear = new Dictionary<string, string>();
+            public Piece this[string name] => Pieces.Find(p => p.Name == name);
+
+            public string Wear(string slot) => Gear.TryGetValue(slot, out var k) && Kits.Contains(k) ? k : Kits[0];
+        }
+
+        static Kit LoadKit(string root)
+        {
+            var json = Path.Combine(root, "doll.json");
+            if (!File.Exists(json)) throw new Exception("no kit: " + json + " is missing");
+            var data = JsonUtility.FromJson<KitJson>(File.ReadAllText(json));
+            var kit = new Kit { Root = root, Scale = data.scale > 0 ? data.scale : 1 };
+            foreach (var dir in Directory.GetDirectories(root))
+                if (File.Exists(Path.Combine(dir, "hips.png"))) kit.Kits.Add(Path.GetFileName(dir));
+            kit.Kits.Sort();
+            if (kit.Kits.Count == 0) throw new Exception("no kit folders (with hips.png) under " + root);
+            var byName = new Dictionary<string, Piece>();
+            foreach (var j in data.pieces)
+            {
+                var p = new Piece
+                {
+                    Name = j.name, Slot = j.slot ?? "none", Order = j.order,
+                    Size = new Vector2(j.box[2], j.box[3]), Pin = V(j.pin), Tip = V(j.tip), At = j.at != null && j.at.Length == 2 ? V(j.at) : Vector2.zero,
+                };
+                p.Rest = Mathf.Atan2(-(p.Tip.y - p.Pin.y), p.Tip.x - p.Pin.x) * Mathf.Rad2Deg;
+                byName[p.Name] = p;
+            }
+            foreach (var j in data.pieces)
+                if (!string.IsNullOrEmpty(j.parent))
+                {
+                    if (!byName.TryGetValue(j.parent, out var par)) throw new Exception($"{j.name}: no parent piece {j.parent}");
+                    byName[j.name].Parent = par;
+                }
+            foreach (var name in Drivers.Keys) if (!byName.ContainsKey(name)) throw new Exception("the kit has no piece " + name);
+            // parents first
+            var done = new HashSet<Piece>();
+            while (done.Count < byName.Count)
+            {
+                var before = done.Count;
+                foreach (var p in byName.Values)
+                    if (!done.Contains(p) && (p.Parent == null || done.Contains(p.Parent))) { kit.Pieces.Add(p); done.Add(p); }
+                if (done.Count == before) throw new Exception("the pieces' parents make a loop");
+            }
+            kit.Draw.AddRange(kit.Pieces);
+            kit.Draw.Sort((a, b) => a.Order.CompareTo(b.Order));
+            foreach (var p in kit.Pieces)
+            {
+                var hull = new List<Vector2>();
+                foreach (var k in kit.Kits)
+                {
+                    var path = Path.Combine(root, k, p.Name + ".png");
+                    if (!File.Exists(path)) throw new Exception("missing " + path);
+                    var tex = LoadPiece(path, p.Name + "_" + k);
+                    if (tex.width != (int)p.Size.x || tex.height != (int)p.Size.y)
+                        Debug.LogWarning($"drakepg doll test: {k}/{p.Name}.png is {tex.width}x{tex.height}, doll.json says {p.Size.x}x{p.Size.y}; drawn at the json's size");
+                    p.Tex[k] = tex;
+                    Outline(tex, p, hull);
+                }
+                p.Hull.AddRange(ConvexHull(hull));
+            }
+            return kit;
+        }
+
+        static Vector2 V(float[] a) => new Vector2(a[0], a[1]);
+
+        static readonly List<UnityEngine.Object> made = new List<UnityEngine.Object>();
+
+        static Texture2D LoadPiece(string path, string name)
+        {
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+            if (!tex.LoadImage(File.ReadAllBytes(path), false)) throw new Exception("can't read " + path);
+            var px = tex.GetPixels32();
+            Bleed(px, tex.width, tex.height);
+            tex.SetPixels32(px);
+            tex.name = name;
+            tex.filterMode = FilterMode.Trilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.anisoLevel = 2;
+            tex.Apply(true, false);
+            made.Add(tex);
+            return tex;
+        }
+
+        /// <summary>Each opaque row's two ends, in picture px from the pin (y up), for the outline.</summary>
+        static void Outline(Texture2D tex, Piece p, List<Vector2> into)
+        {
+            var px = tex.GetPixels32(0);
+            int w = tex.width, h = tex.height;
+            float sx = p.Size.x / w, sy = p.Size.y / h;
+            for (int row = 0; row < h; row++)
+            {
+                int l = -1, r = -1;
+                for (int x = 0; x < w; x++) if (px[row * w + x].a > 60) { if (l < 0) l = x; r = x; }
+                if (l < 0) continue;
+                float yDown = (h - row - 0.5f) * sy;
+                foreach (var x in new[] { l, r + 1 })
+                    into.Add(new Vector2(x * sx - p.Pin.x, p.Pin.y - yDown));
+            }
+        }
+
+        static List<Vector2> ConvexHull(List<Vector2> pts)
+        {
+            pts.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
+            if (pts.Count < 3) return new List<Vector2>(pts);
+            var h = new List<Vector2>();
+            Func<Vector2, Vector2, Vector2, float> cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var start = h.Count;
+                for (int i = 0; i < pts.Count; i++)
+                {
+                    var q = pass == 0 ? pts[i] : pts[pts.Count - 1 - i];
+                    while (h.Count >= start + 2 && cross(h[h.Count - 2], h[h.Count - 1], q) <= 0) h.RemoveAt(h.Count - 1);
+                    h.Add(q);
+                }
+                h.RemoveAt(h.Count - 1);
+            }
+            return h;
+        }
+
+        /// <summary>Clear pixels take the colour of their opaque neighbours (LookTest's), so filtering shows no dark fringe.</summary>
+        static void Bleed(Color32[] px, int w, int h)
+        {
+            var known = new bool[px.Length];
+            for (int i = 0; i < px.Length; i++) known[i] = px[i].a > 0;
+            var next = new List<int>();
+            for (int pass = 0; pass < 8; pass++)
+            {
+                next.Clear();
+                for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    var i = y * w + x;
+                    if (known[i]) continue;
+                    int r = 0, g = 0, b = 0, n = 0;
+                    for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int xx = x + dx, yy = y + dy;
+                        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+                        var j = yy * w + xx;
+                        if (!known[j]) continue;
+                        r += px[j].r; g += px[j].g; b += px[j].b; n++;
+                    }
+                    if (n == 0) continue;
+                    px[i] = new Color32((byte)(r / n), (byte)(g / n), (byte)(b / n), 0);
+                    next.Add(i);
+                }
+                if (next.Count == 0) break;
+                foreach (var i in next) known[i] = true;
+            }
+        }
+
+        // ====================================================================================================
+        // The puppeteer: the mannequin, hidden, playing the sample's clips
+        // ====================================================================================================
+
+        class Puppet
+        {
+            public GameObject Go;
+            Component ik;
+            MethodInfo solveIk;
+            public AnimationClip[] Clips;
+            PlayableGraph graph;
+            AnimationMixerPlayable mixer;
+            AnimationClipPlayable[] plays;
+            readonly Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
+            // from the clips
+            public float LegUnits, Ground0, FeetMid0;
+            public float RaiseEnd, HoldEnd, Contact;   // attack clip times
+
+            public static string Missing()
+            {
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) == null) return "the Dragon Crashers sample is missing (" + PrefabPath + "); the doll needs it as its puppeteer";
+                foreach (var c in ClipPaths) if (AssetDatabase.LoadAssetAtPath<AnimationClip>(c) == null) return "the sample's clip is missing: " + c;
+                return null;
+            }
+
+            public static Puppet Make(UnityEngine.SceneManagement.Scene? preview)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+                var pu = new Puppet();
+                pu.Go = preview.HasValue ? (GameObject)PrefabUtility.InstantiatePrefab(prefab, preview.Value) : UnityEngine.Object.Instantiate(prefab);
+                pu.Go.name = "doll puppeteer (hidden)";
+                pu.Go.transform.position = preview.HasValue ? Vector3.zero : new Vector3(-5000, -5000, 0);
+                foreach (var r in pu.Go.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+                foreach (var b in pu.Go.GetComponentsInChildren<Behaviour>(true)) if (b != null && b.GetType().Name == "SpriteSkin") b.enabled = false;
+                pu.ik = pu.Go.GetComponent("IKManager2D");
+                pu.solveIk = pu.ik?.GetType().GetMethod("UpdateManager", Any);
+                if (pu.solveIk == null) { pu.Destroy(); throw new Exception("the mannequin's limb solvers (IKManager2D.UpdateManager, 2D Animation package) are missing"); }
+                // the bones only: the drawings beside them share names ("head", "neck")
+                var rootBone = pu.Go.transform.Find("root");
+                if (rootBone == null) { pu.Destroy(); throw new Exception("the mannequin has no root bone"); }
+                foreach (var t in rootBone.GetComponentsInChildren<Transform>(true)) if (!pu.bones.ContainsKey(t.name)) pu.bones[t.name] = t;
+                foreach (var d in Drivers.Values)
+                {
+                    if (!pu.bones.ContainsKey(d.bone)) { pu.Destroy(); throw new Exception("the mannequin has no bone " + d.bone); }
+                    if (d.child != null && !pu.bones.ContainsKey(d.child)) { pu.Destroy(); throw new Exception("the mannequin has no bone " + d.child); }
+                }
+                pu.Clips = new AnimationClip[ClipPaths.Length];
+                for (int i = 0; i < ClipPaths.Length; i++) pu.Clips[i] = AssetDatabase.LoadAssetAtPath<AnimationClip>(ClipPaths[i]);
+                var animator = pu.Go.GetComponent<Animator>();
+                animator.runtimeAnimatorController = null;
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                if (!preview.HasValue)
+                {
+                    pu.graph = PlayableGraph.Create("doll puppeteer");
+                    pu.graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+                    var output = AnimationPlayableOutput.Create(pu.graph, "doll", animator);
+                    pu.mixer = AnimationMixerPlayable.Create(pu.graph, pu.Clips.Length);
+                    pu.plays = new AnimationClipPlayable[pu.Clips.Length];
+                    for (int i = 0; i < pu.Clips.Length; i++)
+                    {
+                        pu.plays[i] = AnimationClipPlayable.Create(pu.graph, pu.Clips[i]);
+                        pu.plays[i].SetApplyFootIK(false);
+                        pu.graph.Connect(pu.plays[i], 0, pu.mixer, i);
+                    }
+                    output.SetSourcePlayable(pu.mixer);
+                }
+                pu.Measure();
+                return pu;
+            }
+
+            public Transform this[string name] => bones[name];
+
+            /// <summary>One clip at a time (Sample: no graph, works in a preview scene).</summary>
+            public void Sample(int clip, float t)
+            {
+                if (graph.IsValid()) { var w = new float[Clips.Length]; var ts = new float[Clips.Length]; w[clip] = 1; ts[clip] = t; Mix(w, ts); return; }
+                Clips[clip].SampleAnimation(Go, Mathf.Clamp(t, 0, Clips[clip].length));
+                solveIk.Invoke(ik, null);
+            }
+
+            /// <summary>The clips mixed by weight at these times, the limb solvers run.</summary>
+            public void Mix(float[] weights, float[] times)
+            {
+                for (int i = 0; i < Clips.Length; i++)
+                {
+                    plays[i].SetTime(Mathf.Clamp(times[i], 0, Clips[i].length));
+                    mixer.SetInputWeight(i, weights[i]);
+                }
+                graph.Evaluate(0);
+                solveIk.Invoke(ik, null);
+            }
+
+            public float Angle(string piece)
+            {
+                var (b, c) = Drivers[piece];
+                var d = c != null ? bones[c].position - bones[b].position : bones[b].right;
+                return Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
+            }
+
+            /// <summary>The middle of the feet's extent (ankles and toe tips), x from the mannequin's origin.</summary>
+            public float FeetMid
+            {
+                get
+                {
+                    float a = float.MaxValue, b = float.MinValue;
+                    foreach (var n in new[] { "foot_01_R", "foot_R_effector", "foot_01_L", "foot_L_effector" })
+                    {
+                        var x = bones[n].position.x;
+                        a = Mathf.Min(a, x); b = Mathf.Max(b, x);
+                    }
+                    return (a + b) / 2 - Go.transform.position.x;
+                }
+            }
+            public float LowestFoot => Mathf.Min(Mathf.Min(bones["foot_01_R"].position.y, bones["foot_R_effector"].position.y),
+                Mathf.Min(bones["foot_01_L"].position.y, bones["foot_L_effector"].position.y)) - Go.transform.position.y;
+
+            /// <summary>Lengths, the idle stance, and the attack's beats (raise, held up, contact), read off the clips.</summary>
+            void Measure()
+            {
+                Sample(Idle, 0);
+                LegUnits = (bones["calf_R"].position - bones["thigh_R"].position).magnitude + (bones["foot_01_R"].position - bones["calf_R"].position).magnitude;
+                Ground0 = LowestFoot;
+                FeetMid0 = FeetMid;
+                var clip = Clips[Attack];
+                int n = Mathf.RoundToInt(clip.length * 60);
+                var hand = new Vector3[n + 1];
+                for (int f = 0; f <= n; f++) { Sample(Attack, f / 60f); hand[f] = bones["hand_R"].position; }
+                float top = float.MinValue; int topF = 0;
+                for (int f = 0; f <= n; f++) if (hand[f].y > top) { top = hand[f].y; topF = f; }
+                float low = hand[0].y;
+                float high = low + (top - low) * 0.9f;
+                int raise = 0; while (raise < n && hand[raise].y < high) raise++;
+                int hold = topF; while (hold < n && hand[hold + 1].y >= high) hold++;
+                float fastest = 0; int fastF = hold;
+                for (int f = hold; f < n; f++) { var s = (hand[f + 1] - hand[f]).magnitude; if (s > fastest) { fastest = s; fastF = f; } }
+                int contact = fastF; while (contact < n && (hand[contact + 1] - hand[contact]).magnitude > fastest * 0.3f) contact++;
+                RaiseEnd = raise / 60f;
+                HoldEnd = hold / 60f;
+                Contact = (contact + 1) / 60f;
+            }
+
+            public void Destroy()
+            {
+                if (graph.IsValid()) graph.Destroy();
+                if (Go != null) UnityEngine.Object.DestroyImmediate(Go);
+            }
+        }
+
+        // ====================================================================================================
+        // The doll: solve and draw
+        // ====================================================================================================
+
+        class Doll
+        {
+            public Kit Kit;
+            public Puppet Pu;
+            public float Dens;          // texels per canvas px (the game's hero picture is 960 canvas px tall)
+            public float Unit;          // texels per mannequin unit (by leg length)
+            public Vector2 Target;      // where the feet stand: x = the two feet's middle, y = the ground, texels in the doll texture
+            public int W, H;
+            public RenderTexture Pre, Out;
+            public Texture2D Live;
+            public Material PieceMat, ResolveMat;
+            public float MaxOver;       // how far a piece ever went past the texture's edge (texels)
+            public int OverFrames;
+
+            float S => Kit.Scale * Dens;   // texels per sheet px
+
+            /// <summary>Every piece's pin and angle for the mannequin's pose now (hips pin at the origin).</summary>
+            public void SolveRel()
+            {
+                foreach (var p in Kit.Pieces)
+                {
+                    p.Angle = Pu.Angle(p.Name) - p.Rest;
+                    if (p.Parent == null) { p.P = Vector2.zero; continue; }
+                    var q = p.Parent;
+                    var local = new Vector2(p.At.x - q.Pin.x, -(p.At.y - q.Pin.y)) * S;
+                    p.P = q.P + Rot(local, q.Angle);
+                }
+            }
+
+            /// <summary>The rest pose (each piece as stored, as it hangs on the standing doll).</summary>
+            public void SolveRest()
+            {
+                foreach (var p in Kit.Pieces)
+                {
+                    p.Angle = 0;
+                    if (p.Parent == null) { p.P = Vector2.zero; continue; }
+                    var q = p.Parent;
+                    p.P = q.P + new Vector2(p.At.x - q.Pin.x, -(p.At.y - q.Pin.y)) * S;
+                }
+            }
+
+            public Vector2 Point(Piece p, Vector2 hullPt) => p.P + Rot(hullPt * S, p.Angle);
+
+            /// <summary>The lowest point of the feet and lower legs, and the middle of the two feet (their outlines' extent).</summary>
+            public float Lowest(out float midX)
+            {
+                float low = float.MaxValue, x0 = float.MaxValue, x1 = float.MinValue;
+                foreach (var name in Feet)
+                {
+                    var p = Kit[name];
+                    foreach (var h in p.Hull)
+                    {
+                        var q = Point(p, h);
+                        if (q.y < low) low = q.y;
+                        if (name.StartsWith("foot")) { x0 = Mathf.Min(x0, q.x); x1 = Mathf.Max(x1, q.x); }
+                    }
+                }
+                midX = (x0 + x1) / 2;
+                return low;
+            }
+
+            /// <summary>
+            /// The pose now, moved so the feet stand on Target: the middle of the doll's feet follows the middle of the
+            /// mannequin's (scaled), so planted feet stay put as far as our leg lengths allow; hops are kept.
+            /// </summary>
+            public void Place()
+            {
+                SolveRel();
+                var low = Lowest(out var mid);
+                var gap = Mathf.Max(0, Pu.LowestFoot - Pu.Ground0) * Unit;
+                var off = new Vector2(Target.x + (Pu.FeetMid - Pu.FeetMid0) * Unit - mid, Target.y + gap - low);
+                foreach (var p in Kit.Pieces) p.P += off;
+            }
+
+            /// <summary>The doll's outline box now (texels).</summary>
+            public Rect Bounds()
+            {
+                float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
+                foreach (var p in Kit.Pieces)
+                    foreach (var h in p.Hull)
+                    {
+                        var q = Point(p, h);
+                        x0 = Mathf.Min(x0, q.x); x1 = Mathf.Max(x1, q.x); y0 = Mathf.Min(y0, q.y); y1 = Mathf.Max(y1, q.y);
+                    }
+                return Rect.MinMaxRect(x0, y0, x1, y1);
+            }
+
+            public void CheckEdges()
+            {
+                var b = Bounds();
+                var over = Mathf.Max(Mathf.Max(-b.xMin, b.xMax - W), Mathf.Max(-b.yMin, b.yMax - H));
+                if (over > 0.5f) { OverFrames++; MaxOver = Mathf.Max(MaxOver, over); }
+            }
+
+            /// <summary>The pieces, in draw order, into Out (straight alpha, edges bled, mips), then into Live.</summary>
+            public void Render(float extraAlpha = 0, Texture under = null, Rect underRect = default, Rect underUv = default)
+            {
+                var prev = RenderTexture.active;
+                Graphics.SetRenderTarget(Pre);
+                GL.Clear(true, true, new Color(0, 0, 0, 0));
+                GL.PushMatrix();
+                GL.LoadPixelMatrix(0, W, 0, H);
+                if (under != null)
+                {
+                    PieceMat.mainTexture = under;
+                    PieceMat.SetFloat("_Alpha", extraAlpha);
+                    PieceMat.SetPass(0);
+                    Quad(underRect.xMin, underRect.yMin, underRect.xMax, underRect.yMax, Vector2.zero, 0, underUv);
+                }
+                PieceMat.SetFloat("_Alpha", 1);
+                foreach (var p in Kit.Draw)
+                {
+                    PieceMat.mainTexture = p.Tex[Kit.Wear(p.Slot)];
+                    PieceMat.SetPass(0);
+                    float s = S;
+                    Quad(-p.Pin.x * s, -(p.Size.y - p.Pin.y) * s, (p.Size.x - p.Pin.x) * s, p.Pin.y * s, p.P, p.Angle, new Rect(0, 0, 1, 1));
+                }
+                GL.PopMatrix();
+                Graphics.SetRenderTarget(Out);
+                GL.Clear(true, true, new Color(0, 0, 0, 0));
+                GL.PushMatrix();
+                GL.LoadPixelMatrix(0, W, 0, H);
+                ResolveMat.mainTexture = Pre;
+                ResolveMat.SetPass(0);
+                Quad(0, 0, W, H, Vector2.zero, 0, new Rect(0, 0, 1, 1));
+                GL.PopMatrix();
+                RenderTexture.active = prev;
+                Out.GenerateMips();
+                if (Live != null)
+                {
+                    if ((SystemInfo.copyTextureSupport & UnityEngine.Rendering.CopyTextureSupport.RTToTexture) != 0) Graphics.CopyTexture(Out, Live);
+                    else
+                    {
+                        RenderTexture.active = Out;
+                        Live.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+                        Live.Apply(true);
+                        RenderTexture.active = prev;
+                    }
+                }
+            }
+
+            static void Quad(float x0, float y0, float x1, float y1, Vector2 at, float deg, Rect uv)
+            {
+                GL.Begin(GL.QUADS);
+                var c = new[] { new Vector2(x0, y0), new Vector2(x0, y1), new Vector2(x1, y1), new Vector2(x1, y0) };
+                var u = new[] { new Vector2(uv.xMin, uv.yMin), new Vector2(uv.xMin, uv.yMax), new Vector2(uv.xMax, uv.yMax), new Vector2(uv.xMax, uv.yMin) };
+                for (int i = 0; i < 4; i++)
+                {
+                    var q = at + Rot(c[i], deg);
+                    GL.TexCoord2(u[i].x, u[i].y);
+                    GL.Vertex3(q.x, q.y, 0);
+                }
+                GL.End();
+            }
+
+            public void Destroy()
+            {
+                Pu?.Destroy();
+                foreach (var r in new[] { Pre, Out }) if (r != null) { r.Release(); UnityEngine.Object.DestroyImmediate(r); }
+            }
+        }
+
+        static Vector2 Rot(Vector2 v, float deg)
+        {
+            var r = deg * Mathf.Deg2Rad;
+            float c = Mathf.Cos(r), s = Mathf.Sin(r);
+            return new Vector2(v.x * c - v.y * s, v.x * s + v.y * c);
+        }
+
+        const string PieceShader = @"Shader ""Hidden/Drakepg/DollPiece"" {
+Properties { _MainTex (""t"", 2D) = ""white"" {} _Alpha (""a"", Float) = 1 }
+SubShader { Pass { ZTest Always ZWrite Off Cull Off Blend One OneMinusSrcAlpha
+CGPROGRAM
+#pragma vertex v
+#pragma fragment f
+#include ""UnityCG.cginc""
+sampler2D _MainTex; float _Alpha;
+struct a2v { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
+struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
+v2f v(a2v i) { v2f o; o.pos = UnityObjectToClipPos(i.vertex); o.uv = i.uv; return o; }
+float4 f(v2f i) : SV_Target { float4 c = tex2D(_MainTex, i.uv); c.a *= _Alpha; c.rgb *= c.a; return c; }
+ENDCG } } }";
+
+        // premultiplied in, straight alpha out; a clear pixel takes its neighbours' colour (no dark fringe when filtered)
+        const string ResolveShader = @"Shader ""Hidden/Drakepg/DollResolve"" {
+Properties { _MainTex (""t"", 2D) = ""white"" {} }
+SubShader { Pass { ZTest Always ZWrite Off Cull Off Blend Off
+CGPROGRAM
+#pragma vertex v
+#pragma fragment f
+#include ""UnityCG.cginc""
+sampler2D _MainTex; float4 _MainTex_TexelSize;
+struct a2v { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
+struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
+v2f v(a2v i) { v2f o; o.pos = UnityObjectToClipPos(i.vertex); o.uv = i.uv; return o; }
+float4 f(v2f i) : SV_Target {
+  float4 c = tex2D(_MainTex, i.uv);
+  if (c.a > 0.02) return float4(c.rgb / c.a, c.a);
+  float4 s = c;
+  [unroll] for (int y = -2; y <= 2; y++) [unroll] for (int x = -2; x <= 2; x++)
+    s += tex2D(_MainTex, i.uv + float2(x, y) * 2 * _MainTex_TexelSize.xy);
+  return s.a > 0.0001 ? float4(s.rgb / s.a, c.a) : float4(0, 0, 0, 0);
+}
+ENDCG } } }";
+
+        static Material shaderMatPiece, shaderMatResolve;
+
+        static void Materials(Doll d)
+        {
+            if (shaderMatPiece == null)
+            {
+                var s1 = ShaderUtil.CreateShaderAsset(PieceShader, true);
+                var s2 = ShaderUtil.CreateShaderAsset(ResolveShader, true);
+                if (s1 == null || s2 == null || !s1.isSupported || !s2.isSupported) throw new Exception("the doll's drawing shaders did not compile");
+                shaderMatPiece = new Material(s1) { hideFlags = HideFlags.DontSave };
+                shaderMatResolve = new Material(s2) { hideFlags = HideFlags.DontSave };
+            }
+            d.PieceMat = shaderMatPiece;
+            d.ResolveMat = shaderMatResolve;
+        }
+
+        static RenderTexture Rt(int w, int h, bool mips)
+        {
+            var desc = new RenderTextureDescriptor(w, h, GraphicsFormat.R8G8B8A8_UNorm, 0) { useMipMap = mips, autoGenerateMips = false, sRGB = false };
+            var rt = new RenderTexture(desc) { filterMode = mips ? FilterMode.Trilinear : FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            rt.Create();
+            return rt;
+        }
+
+        /// <summary>
+        /// The doll's texture size from the clips' whole sweep (every frame of idle, attack and cast), plus a margin; Target
+        /// = where the feet stand in it. `feetX`/`groundY`: the game picture's feet middle and ground row (texels) and
+        /// `pivot`: its pivot, so the returned pivot stands the doll where today's hero stands.
+        /// </summary>
+        static Doll Build(Kit kit, Puppet pu, float dens, out string note)
+        {
+            var d = new Doll { Kit = kit, Pu = pu, Dens = dens };
+            var ourLeg = 0f;
+            foreach (var n in new[] { "leg_near_upper", "leg_near_lower" })
+            {
+                var p = kit[n];
+                ourLeg += (p.Tip - p.Pin).magnitude * kit.Scale * dens;
+            }
+            d.Unit = ourLeg / pu.LegUnits;
+            float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
+            for (int c = 0; c < pu.Clips.Length; c++)
+            {
+                var n = Mathf.RoundToInt(pu.Clips[c].length * 60);
+                for (int f = 0; f <= n; f += 2)
+                {
+                    pu.Sample(c, f / 60f);
+                    d.Target = Vector2.zero;
+                    d.Place();
+                    var b = d.Bounds();
+                    x0 = Mathf.Min(x0, b.xMin); x1 = Mathf.Max(x1, b.xMax); y0 = Mathf.Min(y0, b.yMin); y1 = Mathf.Max(y1, b.yMax);
+                }
+            }
+            var m = 24 * dens;
+            d.W = Mathf.CeilToInt(x1 - x0 + 2 * m);
+            d.H = Mathf.CeilToInt(y1 - y0 + 2 * m);
+            d.Target = new Vector2(-x0 + m, -y0 + m);
+            note = $"doll texture {d.W}x{d.H} (sweep x {x0:0}..{x1:0}, y {y0:0}..{y1:0} texels around the feet), {dens:0.###} texels per canvas px, "
+                + $"{d.Unit:0.#} texels per mannequin unit; attack beats: raised by {pu.RaiseEnd:0.000} s, held to {pu.HoldEnd:0.000} s, contact {pu.Contact:0.000} s of {pu.Clips[Attack].length:0.000} s";
+            if (d.W > 4096 || d.H > 4096) throw new Exception("the doll texture would be over 4096 px: " + note);
+            Materials(d);
+            d.Pre = Rt(d.W, d.H, false);
+            d.Out = Rt(d.W, d.H, true);
+            return d;
+        }
+
+        // ====================================================================================================
+        // Edit mode: a sheet of stills
+        // ====================================================================================================
+
+        /// <summary>
+        /// Stills of the doll (no play run): its rest pose over today's ready-stance picture, idle, the attack's key frames
+        /// and the cast's, side by side on one png, each with its ground line. `gear` as in Run (default: kit a).
+        /// </summary>
+        public static string Sheet(string kitRoot, string outPng, string gear = "", string frames = "rest idle:0 idle:0.6 attack:0 attack:0.13 attack:0.3 attack:0.47 attack:0.52 attack:0.57 attack:0.62 attack:0.8 cast:0.45")
+        {
+            if (EditorApplication.isPlaying) return "edit mode only";
+            var missing = Puppet.Missing();
+            if (missing != null) return missing;
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
+            Doll d = null;
+            Kit kit = null;
+            try
+            {
+                kit = LoadKit(kitRoot);
+                SetGear(kit, gear);
+                var pu = Puppet.Make(scene);
+                var ready = Resources.Load<Sprite>("Art/" + HeroArt + "_sword_ready");
+                var dens = ready != null ? ready.rect.height / 960f : 1;
+                d = Build(kit, pu, dens, out var note);
+                var cells = frames.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                var sheet = new Texture2D(d.W * cells.Length, d.H, TextureFormat.RGBA32, false);
+                var white = new Color32[sheet.width * sheet.height];
+                for (int i = 0; i < white.Length; i++) white[i] = new Color32(255, 255, 255, 255);
+                sheet.SetPixels32(white);
+                var grab = new Texture2D(d.W, d.H, TextureFormat.RGBA32, false);
+                var feetLog = new System.Text.StringBuilder();
+                Rect readyRect = default, readyUv = default;
+                Texture readyTex = null;
+                if (ready != null)
+                {
+                    // today's picture placed by its own feet (measured) on the doll's feet spot
+                    var feet = FeetOf(ready, out _);
+                    readyTex = ready.texture;
+                    var o = ready.rect;
+                    readyRect = new Rect(d.Target.x - feet.x, d.Target.y - feet.y, o.width, o.height);
+                    readyUv = new Rect(o.x / readyTex.width, o.y / readyTex.height, o.width / readyTex.width, o.height / readyTex.height);
+                }
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    var spec = cells[i].Split(':');
+                    if (spec[0] == "rest")
+                    {
+                        d.SolveRest();
+                        var low = d.Lowest(out var mid);
+                        foreach (var p in kit.Pieces) p.P += new Vector2(d.Target.x - mid, d.Target.y - low);
+                        d.Render(0.45f, readyTex, readyRect, readyUv);
+                    }
+                    else
+                    {
+                        var clip = spec[0] == "attack" ? Attack : spec[0] == "cast" ? Cast : Idle;
+                        pu.Sample(clip, spec.Length > 1 ? float.Parse(spec[1], System.Globalization.CultureInfo.InvariantCulture) : 0);
+                        d.Place();
+                        d.Render();
+                        // planted feet: the doll's ankles against the mannequin's (scaled), from the feet spot
+                        float kn = (pu["foot_01_R"].position.x - pu.Go.transform.position.x - pu.FeetMid0) * d.Unit;
+                        float kf = (pu["foot_01_L"].position.x - pu.Go.transform.position.x - pu.FeetMid0) * d.Unit;
+                        feetLog.Append($" {cells[i]} near {kit["foot_near"].P.x - d.Target.x:0} (m {kn:0}) far {kit["foot_far"].P.x - d.Target.x:0} (m {kf:0});");
+                    }
+                    RenderTexture.active = d.Out;
+                    grab.ReadPixels(new Rect(0, 0, d.W, d.H), 0, 0);
+                    grab.Apply();
+                    RenderTexture.active = null;
+                    var px = grab.GetPixels32();
+                    var dst = sheet.GetPixels32();
+                    for (int y = 0; y < d.H; y++)
+                    for (int x = 0; x < d.W; x++)
+                    {
+                        var s = px[y * d.W + x];
+                        var j = y * sheet.width + i * d.W + x;
+                        var a = s.a / 255f;
+                        var bg = (x == 0 || y == 0 || x == d.W - 1 || y == d.H - 1) ? new Color32(200, 60, 60, 255)
+                            : Mathf.Abs(y - d.Target.y) < 1.5f ? new Color32(120, 180, 120, 255) : dst[j];
+                        dst[j] = new Color32((byte)(s.r * a + bg.r * (1 - a)), (byte)(s.g * a + bg.g * (1 - a)), (byte)(s.b * a + bg.b * (1 - a)), 255);
+                    }
+                    sheet.SetPixels32(dst);
+                }
+                sheet.Apply();
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPng)));
+                File.WriteAllBytes(outPng, sheet.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(sheet);
+                UnityEngine.Object.DestroyImmediate(grab);
+                return $"sheet {outPng}: {cells.Length} cells of {d.W}x{d.H} ({string.Join(" ", cells)}); today's picture under the rest cell: "
+                    + (readyTex != null ? "yes" : "no (not found)") + "; " + note + "\nankles x (texels):" + feetLog;
+            }
+            catch (Exception e) { Debug.LogException(e); return "sheet failed: " + e.GetType().Name + ": " + e.Message + " at " + e.StackTrace?.Split('\n')[0]; }
+            finally
+            {
+                d?.Destroy();
+                UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene);
+                ForgetKit();
+            }
+        }
+
+        static void SetGear(Kit kit, string gear)
+        {
+            kit.Gear.Clear();
+            foreach (var part in (gear ?? "").Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = part.Split(':');
+                if (kv.Length == 2) kit.Gear[kv[0]] = kv[1];
+            }
+        }
+
+        static void ForgetKit()
+        {
+            foreach (var o in made) if (o != null) UnityEngine.Object.DestroyImmediate(o);
+            made.Clear();
+        }
+
+        /// <summary>A sprite's feet: the middle of its lowest opaque rows and that ground row (texels from the rect's bottom-left).</summary>
+        static Vector2 FeetOf(Sprite s, out int bottomRow)
+        {
+            var tex = s.texture;
+            var rt = RenderTexture.GetTemporary(tex.width, tex.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            Graphics.Blit(tex, rt);
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            var r = s.rect;
+            var read = new Texture2D((int)r.width, (int)r.height, TextureFormat.RGBA32, false);
+            read.ReadPixels(new Rect(r.x, r.y, r.width, r.height), 0, 0);
+            read.Apply();
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(rt);
+            var px = read.GetPixels32();
+            int w = read.width, h = read.height;
+            UnityEngine.Object.DestroyImmediate(read);
+            bottomRow = 0;
+            for (int y = 0; y < h; y++)
+            {
+                bool any = false;
+                for (int x = 0; x < w && !any; x++) any = px[y * w + x].a > 128;
+                if (any) { bottomRow = y; break; }
+            }
+            // the middle of the opaque extent in a band just above the ground (heel of one boot to toe of the other)
+            int x0 = w, x1 = -1;
+            var band = Mathf.Max(4, h / 16);   // both soles (one boot stands a little lower)
+            for (int y = bottomRow; y < Mathf.Min(h, bottomRow + band); y++)
+                for (int x = 0; x < w; x++) if (px[y * w + x].a > 128) { x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); }
+            return new Vector2(x1 >= x0 ? (x0 + x1 + 1) / 2f : w / 2f, bottomRow);
+        }
+
+        // ====================================================================================================
+        // Play mode: the run
+        // ====================================================================================================
+
+        /// <summary>
+        /// Plays the doll in a recorded fight. Edit mode only; refuses while playing, compiling, recording or while a
+        /// LookTest runs. `gear`: what the doll ends up wearing (the standing part swaps helm, gloves, boots one by one
+        /// from the first kit to it, `swapSeconds` apart). `flat` (default): the game's squash and stretch and its bend
+        /// (lean, crouch, breath) are held off the hero, as the doll moves itself.
+        /// </summary>
+        public static string Run(string kitRoot, string outDir, string gear = "helm:b gloves:b boots:b", string steps = LookTest.DefaultSteps,
+            int fps = 30, int width = 1920, string monster = "hedge_troll", int seed = 1, float swapSeconds = 1f, bool flat = true)
+        {
+            if (EditorApplication.isPlaying) return "refused: the editor is already playing";
+            if (EditorApplication.isCompiling) return "refused: the editor is compiling";
+            if (LookTest.Busy) return "refused: a look test is running";
+            if (Time.captureFramerate != 0) return "refused: something is recording";
+            if (Busy) return "refused: a doll test is still running or its save is not back";
+            var missing = Puppet.Missing();
+            if (missing != null) return "refused: " + missing;
+            if (!File.Exists(Path.Combine(kitRoot, "doll.json"))) return "refused: no kit at " + kitRoot;
+            var job = new Job
+            {
+                kitRoot = Path.GetFullPath(kitRoot), outDir = Path.GetFullPath(outDir), gear = gear ?? "", steps = steps, fps = fps, width = width,
+                monster = monster, seed = seed, swapSeconds = swapSeconds, flat = flat,
+            };
+            SessionState.SetString(QueueKey, JsonUtility.ToJson(job));
+            SessionState.SetBool(EnteredKey, true);
+            Status = "entering play mode";
+            EditorApplication.EnterPlaymode();
+            return "entering play mode for the doll test";
+        }
+
+        /// <summary>While a run plays: the kit worn on a slot from now on ("helm", "body", "gloves", "boots", "weapon").</summary>
+        public static string Wear(string slot, string kitName)
+        {
+            if (doll == null) return "no doll running";
+            if (!doll.Kit.Kits.Contains(kitName)) return "no kit " + kitName + " (have " + string.Join(" ", doll.Kit.Kits) + ")";
+            doll.Kit.Gear[slot] = kitName;
+            return $"{slot} now {kitName}";
+        }
+
+        static void OnPlayMode(PlayModeStateChange state)
+        {
+            if (state == PlayModeStateChange.EnteredPlayMode && SessionState.GetString(QueueKey, "") != "" && !running) WhenReady();
+            if (state == PlayModeStateChange.ExitingPlayMode && (running || SessionState.GetString(QueueKey, "") != "")) { StopDoll(); ResetArt(); }
+            if (state == PlayModeStateChange.EnteredEditMode)
+            {
+                if (SessionState.GetString(QueueKey, "") != "")
+                {
+                    Debug.LogWarning("drakepg doll test: play mode stopped before the run finished");
+                    SessionState.EraseString(QueueKey);
+                }
+                running = false;
+                Cheats.God = false;
+                RestoreSave("edit mode");
+                if (SessionState.GetBool(EnteredKey, false))
+                {
+                    SessionState.EraseBool(EnteredKey);
+                    Status = "all done";
+                    Debug.Log("drakepg doll test: all done");
+                }
+            }
+        }
+
+        static void WhenReady()
+        {
+            var since = EditorApplication.timeSinceStartup;
+            EditorApplication.CallbackFunction tick = null;
+            tick = () =>
+            {
+                if (!EditorApplication.isPlaying) { EditorApplication.update -= tick; return; }
+                if (GameRoot.I == null || !Db.Loaded || GameRoot.I.Screen == null)
+                {
+                    if (EditorApplication.timeSinceStartup - since > 60)
+                    {
+                        EditorApplication.update -= tick;
+                        Debug.LogError("drakepg doll test: the game did not boot in 60 s");
+                        SessionState.EraseString(QueueKey);
+                        EditorApplication.ExitPlaymode();
+                    }
+                    return;
+                }
+                EditorApplication.update -= tick;
+                running = true;
+                GameRoot.I.StartCoroutine(Loop());
+            };
+            EditorApplication.update += tick;
+        }
+
+        static string failure;
+
+        static IEnumerator Loop()
+        {
+            var job = JsonUtility.FromJson<Job>(SessionState.GetString(QueueKey, "{}"));
+            failure = null;
+            string backupNote = null;
+            try { backupNote = BackupSave(Parent(job.outDir)); }
+            catch (Exception e) { failure = "save backup: " + e.Message; }
+            if (failure != null || backupNote == null)
+            {
+                Debug.LogError("drakepg doll test: NOT STARTED, " + (failure ?? "no backup") + "; the save is untouched");
+                SessionState.EraseString(QueueKey);
+                running = false;
+                EditorApplication.ExitPlaymode();
+                yield break;
+            }
+            Debug.Log($"drakepg doll test: {backupNote}; game view {Screen.width}x{Screen.height}{(Screen.width * 9 != Screen.height * 16 ? " (NOT 16:9, frames are stretched)" : "")}");
+            var keepSpeed = Saves.BattleSpeed;
+            var body = Guard(Job_(job));
+            while (true)
+            {
+                bool more;
+                try { more = body.MoveNext(); }
+                catch (Exception e) { failure = e.GetType().Name + ": " + e.Message; Debug.LogException(e); more = false; }
+                if (!more) break;
+                yield return body.Current;
+            }
+            recording = false;
+            var waitFrom = Time.realtimeSinceStartup;
+            while (Time.captureFramerate != 0 && Time.realtimeSinceStartup - waitFrom < 10) yield return null;
+            Time.captureFramerate = 0;
+            Saves.BattleSpeed = keepSpeed;
+            Cheats.God = false;
+            if (GameRoot.I.Screen is BattleScreen || GameRoot.I.Screen is ResultScreen)
+            {
+                Drive.Room("brindlemoor");
+                yield return new WaitForSeconds(0.8f);
+            }
+            var report = doll != null ? $"pieces past the texture's edge on {doll.OverFrames} frames (most {doll.MaxOver:0} texels)" : "";
+            StopDoll();
+            ResetArt();
+            var frames = Directory.Exists(job.outDir) ? Directory.GetFiles(job.outDir, "f*.jpg").Length : 0;
+            if (failure != null) Debug.LogError($"drakepg doll test: FAILED: {failure}");
+            Debug.Log($"drakepg doll test: done, frames {frames}; {report}");
+            GameRoot.I.Go(new TitleScreen(), 0);
+            yield return new WaitForSeconds(0.5f);
+            RestoreSave("play mode");
+            GameRoot.I.Go(new TitleScreen(), 0);
+            yield return new WaitForSeconds(0.3f);
+            ForgetMade();
+            Cheats.God = false;
+            SessionState.EraseString(QueueKey);
+            running = false;
+            EditorApplication.ExitPlaymode();
+        }
+
+        static IEnumerator Guard(IEnumerator inner)
+        {
+            while (true)
+            {
+                object current;
+                try
+                {
+                    if (!inner.MoveNext()) yield break;
+                    current = inner.Current;
+                }
+                catch (Exception e)
+                {
+                    failure = e.GetType().Name + ": " + e.Message;
+                    Debug.LogException(e);
+                    yield break;
+                }
+                yield return current;
+            }
+        }
+
+        static string Parent(string dir)
+        {
+            var p = Path.GetDirectoryName(dir.TrimEnd('/', '\\'));
+            return string.IsNullOrEmpty(p) ? dir : p;
+        }
+
+        // --- the doll in the game ---
+
+        static Doll doll;
+        static Sprite dollSprite;
+        static readonly List<UnityEngine.Object> madeRuntime = new List<UnityEngine.Object>();
+        static string readyKey;
+        // what the fight asks of the doll, and its state
+        static string intent;
+        static readonly System.Text.StringBuilder track = new System.Text.StringBuilder();
+        static string phase = "idle";
+
+        static IEnumerator Job_(Job job)
+        {
+            Directory.CreateDirectory(job.outDir);
+            foreach (var f in Directory.GetFiles(job.outDir, "f*.jpg")) File.Delete(f);
+            ResetArt();
+            readyKey = HeroArt + "_" + Db.ReadyPose(Db.Item("iron_sword"));
+            var note = MakeDoll(job);
+            var hidden = Hide(HeroArt + "_", readyKey);
+            Drive.NewGame("warrior", 1, HeroName);
+            yield return new WaitForSeconds(0.8f);
+            var w1 = Drive.Wield("scale_mail");
+            var w2 = Drive.Wield("iron_sword");
+            var p = Session.Player;
+            if (p.Weapon?.Id != "iron_sword" || p.BodyArmor?.Id != "scale_mail") { failure = $"gear: {w1}, {w2}"; yield break; }
+            Debug.Log($"drakepg doll test: start; {note}; hidden {hidden} other poses; kits {string.Join(" ", doll.Kit.Kits)}, gear to \"{job.gear}\"; "
+                + $"{job.monster}, steps \"{job.steps}\", {job.fps} fps, {job.width} wide, seed {job.seed}, flat {job.flat}");
+            var began = Time.realtimeSinceStartup;
+            var fight = Fight(job);
+            while (true)
+            {
+                bool more;
+                try { more = fight.MoveNext(); }
+                catch (Exception e) { failure = "fight: " + e.GetType().Name + ": " + e.Message; Debug.LogException(e); yield break; }
+                if (!more) break;
+                if (Time.realtimeSinceStartup - began > 600) { failure = "fight: over 10 minutes"; yield break; }
+                yield return fight.Current;
+            }
+            File.WriteAllText(Path.Combine(job.outDir, "track.csv"), "frame,phase,clip,t,hero_x,time_scale,anim_speed\n" + track);
+        }
+
+        /// <summary>The kit, the hidden mannequin, the doll's texture and its sprite on the ready-stance key; the game's sword made clear.</summary>
+        static string MakeDoll(Job job)
+        {
+            StopDoll();
+            var kit = LoadKit(job.kitRoot);
+            var original = Art.Get(readyKey);
+            if (original == null) throw new Exception("no game art " + readyKey);
+            var pu = Puppet.Make(null);
+            var dens = original.rect.height / 960f;
+            doll = Build(kit, pu, dens, out var note);
+            var feet = FeetOf(original, out _);
+            doll.Live = new Texture2D(doll.W, doll.H, TextureFormat.RGBA32, true, true)
+            {
+                name = readyKey + " (doll)", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, anisoLevel = original.texture.anisoLevel,
+            };
+            madeRuntime.Add(doll.Live);
+            if (doll.Live.mipmapCount != doll.Out.mipmapCount) Debug.LogWarning($"drakepg doll test: mip counts differ ({doll.Live.mipmapCount} vs {doll.Out.mipmapCount})");
+            // the doll's feet spot = today's picture's feet spot, so the sprite's pivot (the figure's feet) lands the same
+            var o = original.rect;
+            var pivot = new Vector2(original.pivot.x - feet.x + doll.Target.x, original.pivot.y - feet.y + doll.Target.y);
+            dollSprite = Sprite.Create(doll.Live, new Rect(0, 0, doll.W, doll.H), new Vector2(pivot.x / doll.W, pivot.y / doll.H), original.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+            dollSprite.name = original.name;
+            madeRuntime.Add(dollSprite);
+            SetGear(kit, "");
+            pending = new List<(string, string)>();
+            foreach (var part in job.gear.Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = part.Split(':');
+                if (kv.Length == 2) pending.Add((kv[0], kv[1]));
+            }
+            pu.Sample(Idle, 0);
+            doll.Place();
+            doll.Render();
+            Cache[readyKey] = dollSprite;
+            // the game's sword: the same size, clear
+            var sword = Db.Item("iron_sword");
+            var ws = Art.Get(sword.Art);
+            if (ws != null)
+            {
+                var clear = new Texture2D(Mathf.Max(1, (int)ws.rect.width), Mathf.Max(1, (int)ws.rect.height), TextureFormat.RGBA32, false) { name = sword.Art + " (clear)" };
+                var px = new Color32[clear.width * clear.height];
+                clear.SetPixels32(px);
+                clear.Apply();
+                var cs = Sprite.Create(clear, new Rect(0, 0, clear.width, clear.height), new Vector2(ws.pivot.x / ws.rect.width, ws.pivot.y / ws.rect.height), ws.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+                cs.name = ws.name;
+                madeRuntime.Add(clear);
+                madeRuntime.Add(cs);
+                Cache[sword.Art] = cs;
+            }
+            flat = job.flat;
+            GameRoot.I.StartCoroutine(DriveDoll());
+            return note + $"; today's feet at {feet.x:0},{feet.y:0} of {o.width}x{o.height}, pivot {original.pivot.x:0},{original.pivot.y:0}";
+        }
+
+        static List<(string slot, string kit)> pending;
+        static bool flat, driving;
+        static int clip = Idle;
+        static float clipT, idleT, blend = 1, phaseT, strikeFrom, minX, homeX;
+        static int prevClip = Idle;
+        static float prevT;
+        static bool inStop;
+        static int contactFrame = -1, stopFrame = -1;
+        static readonly List<string> beats = new List<string>();
+
+        static void StopDoll()
+        {
+            driving = false;
+            if (doll != null) { doll.Destroy(); doll = null; }
+        }
+
+        /// <summary>Every frame (after the game's Update, before drawing): the clip moved on the battle clock, the doll drawn, the hero's picture kept flat, afterimages frozen.</summary>
+        static IEnumerator DriveDoll()
+        {
+            driving = true;
+            var known = new HashSet<Transform>();
+            Transform world = null;
+            phase = "idle";
+            clip = Idle; clipT = 0; idleT = 0; blend = 1;
+            while (driving && doll != null)
+            {
+                yield return null;
+                if (doll == null) break;
+                // the hit stop (time scale ~0.02); the kill's slow motion (0.3) is not one: the clip runs on, slowed
+                bool stop = Anim.TimeScale < 0.1f;
+                float dt = Time.deltaTime * (stop && !inStop ? 1 : Anim.TimeScale) * Anim.Speed;
+                var heroF = GameRoot.I.Screen is BattleScreen ? Drive.Field("hero") : null;
+                var fig = heroF?.GetType().GetField("Fig", Any)?.GetValue(heroF) as Figure;
+                float heroX = heroF != null ? (float)heroF.GetType().GetField("X", Any).GetValue(heroF) : 0;
+                Step(dt, stop, heroX);
+                inStop = stop;
+                var pu = doll.Pu;
+                var w = new float[3];
+                var ts = new float[3];
+                ts[Idle] = idleT % pu.Clips[Idle].length;
+                if (blend >= 1 || prevClip == clip)
+                {
+                    w[clip] = 1;
+                    if (clip != Idle) ts[clip] = clipT;
+                }
+                else
+                {
+                    // into the move (or back to idle) over a short blend
+                    w[clip] += blend;
+                    ts[clip] = clip == Idle ? ts[Idle] : clipT;
+                    w[prevClip] += 1 - blend;
+                    if (prevClip != Idle) ts[prevClip] = prevT;
+                }
+                pu.Mix(w, ts);
+                doll.Place();
+                doll.CheckEdges();
+                doll.Render();
+                if (fig != null)
+                {
+                    if (world == null)
+                    {
+                        world = fig.transform.parent;
+                        foreach (Transform c in world) known.Add(c);
+                    }
+                    KeepHero(fig, heroF);
+                    foreach (Transform c in world)
+                    {
+                        if (known.Contains(c)) continue;
+                        known.Add(c);
+                        var g = c.GetComponent<Figure>();
+                        if (g != null && g != fig) FreezeGhost(g, heroF);
+                    }
+                }
+                if (recording)
+                    track.Append($"{recFrame},{phase},{clip},{clipT:0.000},{heroX:0.0},{Anim.TimeScale:0.00},{Anim.Speed:0.00}\n");
+            }
+        }
+
+        /// <summary>The clip time: idle; a blow's four beats fitted to the game's (raise over the wind-up, held until the
+        /// dash, struck across the lunge, frozen in the hit stop, recovered over the follow-through); a cast at its pace.</summary>
+        static void Step(float dt, bool stop, float heroX)
+        {
+            var pu = doll.Pu;
+            idleT += dt;
+            if (blend < 1) blend = Mathf.Min(1, blend + dt / 0.1f);
+            if (intent != null)
+            {
+                prevClip = clip; prevT = clipT;
+                clip = intent == "attack" ? Attack : Cast;
+                clipT = 0; phaseT = 0; blend = 0;
+                phase = intent == "attack" ? "raise" : "cast";
+                homeX = minX = heroX;
+                intent = null;
+                stopFrame = contactFrame = -1;
+                return;
+            }
+            phaseT += dt;
+            // the sword's beats in BattleScreen.Blows: a 0.11 s lunge, then 0.09 s follow-through and a 0.3 s recovery
+            const float lunge = 0.11f, recover = 0.39f;
+            switch (phase)
+            {
+                case "raise":
+                case "hold":
+                    minX = Mathf.Min(minX, heroX);
+                    if (phase == "raise")
+                    {
+                        clipT = Mathf.Min(pu.RaiseEnd, clipT + dt * pu.RaiseEnd / 0.14f);
+                        if (clipT >= pu.RaiseEnd) phase = "hold";
+                    }
+                    else clipT = Mathf.Min(pu.HoldEnd, clipT + dt);
+                    // the dash: the hero moves forward again after his pull back
+                    if (heroX > minX + 3 && minX < homeX - 1) { phase = "strike"; strikeFrom = clipT; phaseT = 0; Beat("dash"); }
+                    else if (stop) Strike();
+                    else if (phaseT > 2) { phase = "recover"; phaseT = 0; Beat("no dash seen: recover"); }
+                    break;
+                case "strike":
+                    clipT = Mathf.Lerp(strikeFrom, pu.Contact, Mathf.Clamp01(phaseT / (lunge - 0.03f)));
+                    if (clipT >= pu.Contact - 0.0001f && contactFrame < 0) { contactFrame = recFrame; Beat("clip contact"); }
+                    if (stop) Strike();
+                    // a miss has no hit stop: carry on after the follow-through's start
+                    else if (phaseT > lunge + 0.12f) { phase = "recover"; phaseT = 0; Beat("no hit stop (a miss?): recover"); }
+                    break;
+                case "stop":
+                    if (!stop) { phase = "recover"; phaseT = 0; }
+                    break;
+                case "recover":
+                    clipT = Mathf.Min(pu.Clips[Attack].length, pu.Contact + phaseT * (pu.Clips[Attack].length - pu.Contact) / recover);
+                    if (clipT >= pu.Clips[Attack].length) ToIdle();
+                    break;
+                case "cast":
+                    clipT += dt;
+                    if (clipT >= pu.Clips[Cast].length) ToIdle();
+                    break;
+            }
+        }
+
+        static void Strike()
+        {
+            stopFrame = recFrame;
+            if (contactFrame < 0) { contactFrame = recFrame; Beat($"clip snapped to contact from {clipT:0.000}"); }
+            clipT = doll.Pu.Contact;
+            phase = "stop";
+            Beat($"hit stop (game contact); clip contact {stopFrame - contactFrame} frame(s) before it");
+        }
+
+        static void ToIdle()
+        {
+            prevClip = clip; prevT = clipT;
+            clip = Idle; blend = 0; phase = "idle";
+        }
+
+        static void Beat(string what)
+        {
+            var line = $"frame {recFrame}: {what}";
+            beats.Add(line);
+            Debug.Log("drakepg doll test: " + line);
+        }
+
+        /// <summary>The hero's picture: no squash, stretch, lean, crouch or breath (flat), the fist copies (cut from the
+        /// picture) off. The weapon is already clear.</summary>
+        static void KeepHero(Figure fig, object heroF)
+        {
+            foreach (var r in fig.GetComponentsInChildren<SpriteRenderer>(true))
+                if (r.name == "fist" || r.name == "fingers") r.enabled = false;
+            if (!flat) return;
+            var b = (float)heroF.GetType().GetField("Base", Any).GetValue(heroF);
+            var sx = Mathf.Sign(fig.transform.localScale.x);
+            fig.transform.localScale = new Vector3(b * sx, b, 1);
+            if (fig.Bend != null)
+            {
+                fig.Bend.Idle = false;
+                fig.Bend.Lean = 0;
+                fig.Bend.Crouch = 0;
+                fig.Bend.Tremble = 0;
+                fig.Bend.Hurt = 0;
+            }
+        }
+
+        static readonly int MainTexId = Shader.PropertyToID("_MainTex");
+
+        /// <summary>An afterimage of the hero shares the live texture: it gets a copy of the doll as it stands now.</summary>
+        static void FreezeGhost(Figure g, object heroF)
+        {
+            var mine = false;
+            foreach (var r in g.GetComponentsInChildren<SpriteRenderer>(true)) if (r.sprite != null && r.sprite.texture == doll.Live) mine = true;
+            if (!mine) return;
+            var tex = new Texture2D(doll.W, doll.H, TextureFormat.RGBA32, true, true) { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, name = "doll afterimage" };
+            Graphics.CopyTexture(doll.Live, tex);
+            var s = Sprite.Create(tex, dollSprite.rect, new Vector2(dollSprite.pivot.x / dollSprite.rect.width, dollSprite.pivot.y / dollSprite.rect.height), dollSprite.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+            s.name = dollSprite.name;
+            madeRuntime.Add(tex);
+            madeRuntime.Add(s);
+            var grid = Bend.Grid(s);
+            madeRuntime.Add(grid);
+            var block = new MaterialPropertyBlock();
+            foreach (var r in g.GetComponentsInChildren<SpriteRenderer>(true))
+            {
+                if (r.sprite == null || r.sprite.texture != doll.Live) continue;
+                if (r.name == "fist" || r.name == "fingers") { r.enabled = false; continue; }
+                r.sprite = grid;
+                r.GetPropertyBlock(block);
+                block.SetTexture(MainTexId, tex);
+                r.SetPropertyBlock(block);
+            }
+            if (flat)
+            {
+                var b = (float)heroF.GetType().GetField("Base", Any).GetValue(heroF);
+                g.transform.localScale = new Vector3(b * Mathf.Sign(g.transform.localScale.x), b, 1);
+            }
+        }
+
+        // --- the fight (LookTest's, with the doll told each move and the standing gear swaps first) ---
+
+        static bool recording;
+        static int recFrame;
+
+        static IEnumerator Fight(Job job)
+        {
+            Cheats.God = true;
+            Saves.BattleSpeed = 1;
+            track.Clear();
+            beats.Clear();
+            yield return new WaitUntil(() => !(GameRoot.I.Screen is BattleScreen) && Time.captureFramerate == 0);
+            if (job.seed != 0)
+            {
+                Paper.NextSeed = job.seed;
+                UnityEngine.Random.InitState(job.seed);
+            }
+            GameRoot.I.Go(new BattleScreen(new BattleSetup
+            {
+                MonsterId = job.monster, ZoneId = ZoneOf(job.monster), RoomId = "thornwood_path", X = 640, Y = 600,
+                EntryHp = Session.Player.Hp, EntryMp = Session.Player.Mp,
+            }), 0);
+            yield return new WaitForSeconds(0.5f);
+            var battle = Drive.Field("battle") as Battle;
+            var shown = Drive.Field("hpShown") as Dictionary<string, double>;
+            if (battle == null) { failure = "no battle"; yield break; }
+            if (job.seed != 0)
+            {
+                typeof(Battle).GetField("rng", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(battle, new SystemRng(job.seed));
+                battle.Intent = (MonsterAttack)typeof(Battle).GetMethod("PickIntent", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(battle, new object[] { false });
+                Drive.Call("RefreshIntent");
+                if (Drive.Field("paper") is Paper seeded) typeof(Paper).GetField("rng", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(seeded, new System.Random(job.seed));
+            }
+            var p = battle.Player;
+            foreach (var id in new[] { "tidal_wave", "frost_lance", "spark_chain", "fire_bolt" })
+            {
+                if (!p.Data.Learned.Contains(id)) p.Data.Learned.Add(id);
+                if (!p.Data.Loadout.Contains(id)) p.Data.Loadout.Add(id);
+            }
+            battle.Enemy.MaxHp *= 20;
+            battle.Enemy.Hp = battle.Enemy.MaxHp;
+            if (shown != null) shown["enemy"] = battle.Enemy.Hp;
+            yield return new WaitForSeconds(2.5f);
+            recording = true;
+            GameRoot.I.StartCoroutine(RecordWhile(job.outDir, job.fps, job.width));
+            // standing: helm, gloves and boots change one by one
+            foreach (var slot in new[] { "helm", "body", "gloves", "boots", "weapon" })
+            {
+                var to = pending.Find(x => x.slot == slot);
+                if (to.slot == null) continue;
+                yield return new WaitForSeconds(job.swapSeconds);
+                var said = Wear(to.slot, to.kit);
+                Beat("gear: " + said);
+            }
+            yield return new WaitForSeconds(job.swapSeconds);
+            var cooldowns = typeof(Battle).GetField("cooldowns", BindingFlags.NonPublic | BindingFlags.Instance);
+            var cooldownOrder = typeof(Battle).GetField("cooldownOrder", BindingFlags.NonPublic | BindingFlags.Instance);
+            var killed = false;
+            foreach (var step in job.steps.Split(' '))
+            {
+                if (string.IsNullOrEmpty(step) || !(GameRoot.I.Screen is BattleScreen)) continue;
+                p.Data.Mp = 999;
+                (cooldowns?.GetValue(battle) as Dictionary<string, int>)?.Clear();
+                (cooldownOrder?.GetValue(battle) as List<string>)?.Clear();
+                var kill = step == "kill" || step.StartsWith("kill:");
+                var move = kill ? (step.Length > 5 ? step.Substring(5) : "attack") : step;
+                if (kill) SetHp(battle, shown, 1);
+                List<BattleEvent> events = null;
+                Func<List<BattleEvent>> act = () => events = move == "attack" ? battle.Attack() : battle.UseSkill(move);
+                var use = move == "attack" ? "attack" : "skill:" + move;
+                intent = move == "attack" ? "attack" : "cast";
+                Drive.Call("Act", act, use);
+                Beat($"step {step}");
+                if (kill)
+                {
+                    for (int again = 0; again < 3; again++)
+                    {
+                        yield return new WaitForSeconds(0.3f);
+                        yield return new WaitUntil(() => !(GameRoot.I.Screen is BattleScreen) || MenuReady() || battle.IsOver);
+                        if (battle.Enemy.Hp <= 0 || battle.IsOver || !(GameRoot.I.Screen is BattleScreen)) break;
+                        Beat("the killing blow missed, again");
+                        yield return new WaitForSeconds(0.5f);
+                        SetHp(battle, shown, 1);
+                        intent = move == "attack" ? "attack" : "cast";
+                        Drive.Call("Act", act, use);
+                    }
+                    killed = battle.Enemy.Hp <= 0;
+                    yield return new WaitForSeconds(5f);
+                    break;
+                }
+                yield return new WaitForSeconds(0.3f);
+                yield return new WaitUntil(() => !(GameRoot.I.Screen is BattleScreen) || MenuReady());
+                yield return new WaitForSeconds(0.7f);
+                for (int again = 0; again < 3 && GameRoot.I.Screen is BattleScreen
+                    && (events == null || !events.Exists(e => e.Kind == "hit" && e.Source == "player")); again++)
+                {
+                    Beat($"{step} missed, again");
+                    p.Data.Mp = 999;
+                    (cooldowns?.GetValue(battle) as Dictionary<string, int>)?.Clear();
+                    (cooldownOrder?.GetValue(battle) as List<string>)?.Clear();
+                    intent = move == "attack" ? "attack" : "cast";
+                    Drive.Call("Act", act, use);
+                    yield return new WaitForSeconds(0.3f);
+                    yield return new WaitUntil(() => !(GameRoot.I.Screen is BattleScreen) || MenuReady());
+                    yield return new WaitForSeconds(0.7f);
+                }
+            }
+            recording = false;
+            yield return new WaitUntil(() => Time.captureFramerate == 0);
+            Debug.Log($"drakepg doll test: recorded {recFrame} frames, the monster {(killed ? "killed" : "NOT killed")}; beats: {string.Join(" | ", beats)}");
+            if (!killed && job.steps.Contains("kill")) failure = "the monster was not killed";
+            GameRoot.I.View(Design.Width / 2, Design.Height / 2, 1, 0);
+            yield return new WaitForSeconds(1f);
+            if (GameRoot.I.Screen is BattleScreen) yield return new WaitForSeconds(3f);
+            Drive.Room("brindlemoor");
+            yield return new WaitForSeconds(0.8f);
+        }
+
+        static string ZoneOf(string monsterId)
+        {
+            foreach (var z in Db.Data.Zones)
+                foreach (var e in z.Encounters)
+                    if (e.MonsterId == monsterId) return z.Id;
+            return "thornwood";
+        }
+
+        static void SetHp(Battle battle, Dictionary<string, double> shown, double hp)
+        {
+            if (battle.Enemy.Hp <= hp) return;
+            battle.Enemy.Hp = hp;
+            if (shown != null) shown["enemy"] = hp;
+        }
+
+        static bool MenuReady() => !(Drive.Field("busy") is bool b) || !b;
+
+        static IEnumerator RecordWhile(string dir, int fps, int width)
+        {
+            Directory.CreateDirectory(dir);
+            Time.captureFramerate = fps;
+            recFrame = 0;
+            var rt = new RenderTexture(width, width * 9 / 16, 0);
+            var small = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            var i = 0;
+            while (recording && i < 9000)
+            {
+                yield return new WaitForEndOfFrame();
+                var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                Graphics.Blit(tex, rt);
+                RenderTexture.active = rt;
+                small.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                small.Apply();
+                RenderTexture.active = null;
+                File.WriteAllBytes(Path.Combine(dir, $"f{i:0000}.jpg"), small.EncodeToJPG(92));
+                UnityEngine.Object.Destroy(tex);
+                i++;
+                recFrame = i;
+            }
+            Time.captureFramerate = 0;
+            UnityEngine.Object.Destroy(rt);
+            UnityEngine.Object.Destroy(small);
+        }
+
+        // --- the art ---
+
+        static Dictionary<string, Sprite> Cache => (Dictionary<string, Sprite>)typeof(Art).GetField("cache", Statics).GetValue(null);
+
+        static HashSet<string> Keys
+        {
+            get
+            {
+                Art.Has("");
+                return (HashSet<string>)typeof(Art).GetField("keys", Statics).GetValue(null);
+            }
+        }
+
+        static void ResetArt()
+        {
+            Cache.Clear();
+            typeof(Art).GetField("keys", Statics).SetValue(null, null);
+        }
+
+        /// <summary>The hero's other drawn poses taken out of the art list for the run (the doll is the only picture).</summary>
+        static int Hide(string prefix, string keep)
+        {
+            var keys = Keys;
+            var hide = new List<string>();
+            foreach (var k in keys) if (k.StartsWith(prefix) && k != keep) hide.Add(k);
+            foreach (var k in hide) keys.Remove(k);
+            return hide.Count;
+        }
+
+        /// <summary>The doll's textures gone, and the game's caches built from them (fists, bend grids) dropped.</summary>
+        static void ForgetMade()
+        {
+            var mine = new HashSet<Texture>();
+            foreach (var o in madeRuntime) if (o is Texture t && t != null) mine.Add(t);
+            if (typeof(Figure).GetField("fists", Statics)?.GetValue(null) is IDictionary fists)
+            {
+                var drop = new List<object>();
+                foreach (DictionaryEntry e in fists)
+                    if (e.Value is Sprite s && (s == null || mine.Contains(s.texture))) drop.Add(e.Key);
+                foreach (var k in drop) fists.Remove(k);
+            }
+            if (typeof(Bend).GetField("grids", Statics)?.GetValue(null) is Dictionary<Sprite, Sprite> grids)
+            {
+                var drop = new List<Sprite>();
+                foreach (var kv in grids)
+                    if (kv.Key == null || mine.Contains(kv.Key.texture) || (kv.Value != null && mine.Contains(kv.Value.texture))) drop.Add(kv.Key);
+                foreach (var k in drop) grids.Remove(k);
+            }
+            foreach (var o in madeRuntime) if (o != null) UnityEngine.Object.Destroy(o);
+            madeRuntime.Clear();
+            foreach (var o in made) if (o != null) UnityEngine.Object.Destroy(o);
+            made.Clear();
+            dollSprite = null;
+        }
+
+        // --- the save (LookTest's) ---
+
+        static string BackupSave(string backupDir)
+        {
+            Directory.CreateDirectory(backupDir);
+            var path = Path.Combine(backupDir, "doll_test_save_backup.txt");
+            var pending_ = SessionState.GetString(RestoreKey, "");
+            if (pending_ != "") throw new Exception("a backup from an earlier run is still waiting to be put back: " + pending_);
+            var now = Saves.Export();
+            if (now != null && (now.Contains($"\"name\":\"{HeroName}\"") || now.Contains("\"name\":\"LookTest\"")))
+                throw new Exception("the save now is a test hero left by a broken run, not the designer's; put the real one back first");
+            if (now == null)
+            {
+                SessionState.SetString(RestoreKey, "none");
+                return "no save to back up (it is deleted again after)";
+            }
+            File.WriteAllText(path, now);
+            if (File.ReadAllText(path) != now) throw new Exception("the backup file does not read back the same");
+            SessionState.SetString(RestoreKey, path);
+            return $"save backed up to {path} ({now.Length} chars)";
+        }
+
+        static void RestoreSave(string when)
+        {
+            var pending_ = SessionState.GetString(RestoreKey, "");
+            if (pending_ == "") return;
+            if (pending_ == "none")
+            {
+                PlayerPrefs.DeleteKey(SaveKey);
+                PlayerPrefs.Save();
+                Debug.Log($"drakepg doll test: save deleted again ({when}), as there was none");
+            }
+            else
+            {
+                var text = File.ReadAllText(pending_);
+                if (PlayerPrefs.GetString(SaveKey, null) != text)
+                {
+                    PlayerPrefs.SetString(SaveKey, text);
+                    PlayerPrefs.Save();
+                }
+                var same = PlayerPrefs.GetString(SaveKey, null) == text;
+                Debug.Log($"drakepg doll test: save restored ({when}) from {pending_}: {(same ? "the same as before" : "DIFFERENT")}");
+            }
+            if (!EditorApplication.isPlaying || !SessionState.GetBool(EnteredKey, false)) SessionState.EraseString(RestoreKey);
+        }
+    }
+}
