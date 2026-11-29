@@ -81,7 +81,7 @@ namespace Drakepg.EditorTools
         /// pin up, while the arm is raised), "remap" (the shoulder's turn past RaiseFrom eased further, so the top of the
         /// raise lies behind the head), "behind" (the near arm and sword drawn behind head and chest while raised), "" none.</summary>
         public const string DefaultRaiseFix = "head";
-        const float RaiseOn = 125, RaiseOff = 105, RaiseFrom = 110, RaiseTop = 165, RaiseExtra = 35;
+        const float RaiseOn = 110, RaiseOff = 90, RaiseFrom = 110, RaiseTop = 165, RaiseExtra = 35;
         /// <summary>The far arm's near-arm counterpart (its curve source).</summary>
         static readonly Dictionary<string, string> FarFrom = new Dictionary<string, string>
         {
@@ -475,7 +475,7 @@ namespace Drakepg.EditorTools
             public int ArmClip = -1;
             public float TurnStand, TurnAttack, ArmW;   // its constant turns at the shoulder (TurnsOf) and how far to the attack's
             public string RaiseFix = "";
-            public bool Raised;         // the near arm raised past RaiseOn (until it drops under RaiseOff)
+            public bool Raised;         // the near arm raised past RaiseOn (until it drops under RaiseOff): the attack clip goes 95, 122, 128 degrees over f34-f36, back from 161 to 43 in the one-frame strike
 
             /// <summary>The near upper arm's raise from hanging along the chest (0) through forward (90) to straight up (180).</summary>
             public float NearRaise()
