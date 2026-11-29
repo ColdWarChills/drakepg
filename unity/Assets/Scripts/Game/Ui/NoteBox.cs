@@ -25,7 +25,7 @@ namespace Drakepg
         static string value = "";
         static PlayLog.NoteGrab grab;
         static float prevScale = 1, blink, signUntil;
-        static bool caret;
+        static bool caret, hooked;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
@@ -37,6 +37,7 @@ namespace Drakepg
             value = "";
             grab = null;
             prevScale = 1;
+            hooked = false;
         }
 
         /// <summary>From the F9 press until the frame after the box closes: no screen sees a key.</summary>
@@ -48,6 +49,12 @@ namespace Drakepg
         public static void Press()
         {
             if (state != State.Idle || !PlayLog.Active || GameRoot.I == null || Keys.Catching) return;
+            if (!hooked)
+            {
+                // Play stopped or the game quit with the box up: the clock runs again.
+                hooked = true;
+                Application.quitting += () => { if (state == State.Open) Close(); };
+            }
             state = State.Capturing;
             GameRoot.I.StartCoroutine(Capture());
         }
@@ -71,13 +78,17 @@ namespace Drakepg
             value = "";
             caret = true;
             blink = 0;
-            // A clear sheet over everything: clicks don't reach the room or the battle under the box.
+            // The hero's name box (new hero screen) stops taking keys.
+            NameBox.Focused?.Unfocus();
+            // The menus' dim over everything: the game holds still under it and clicks don't reach it.
             shade = new VisualElement { pickingMode = PickingMode.Position, name = "note" };
             Ui.Place(shade, 0, 0);
             Ui.Size(shade, Design.Width, Design.Height);
+            shade.style.backgroundColor = new Color(0.13f, 0.1f, 0.07f, 0.45f);
             root.Add(shade);
             var x = (Design.Width - W) / 2;
-            var y = Design.Height - H - 30;
+            // In a room near the bottom; in a battle above the buttons along the bottom.
+            var y = GameRoot.I.Screen is BattleScreen ? 460 : Design.Height - H - 30;
             var sheet = Ui.Sheet(shade, x, y, W, H, true, Felt.Patch.Panel(), 417);
             var title = Ui.Text(sheet, 22, H / 2, "Note", 22, Felt.Text, false, 0, 0.5f);
             Fonts.Title(title);
