@@ -119,7 +119,7 @@ namespace Drakepg
                     var y = 236 + (i % perColumn) * 32;
                     var row = SkillRow(c, x, y, known, carried, skill.Name, SkillUi.Icon(skill), SkillUi.IconTint(skill));
                     var cd = skill.Cooldown > 0 ? $", cooldown {skill.Cooldown}" : "";
-                    var describe = $"{skill.Name} ({PanelKit.Num(skill.MpCost)} MP{cd}): {skill.Description}";
+                    var describe = $"{skill.Name} ({PanelKit.Num(skill.MpCost)} MP{cd}): {skill.FullDescription}";
                     row.pickingMode = PickingMode.Position;
                     row.RegisterCallback<PointerEnterEvent>(_ =>
                     {

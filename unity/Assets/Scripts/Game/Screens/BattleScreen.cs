@@ -91,6 +91,8 @@ namespace Drakepg
             public string Icon, ArtIcon;
             /// <summary>The red button (Attack).</summary>
             public bool Main;
+            /// <summary>Damage skills: the expected damage, marked on the monster's HP bar while hovered.</summary>
+            public double? Mark;
         }
 
         /// <summary>A fighter on screen: position, tilt and squash applied to its figure every frame.</summary>
@@ -788,6 +790,19 @@ namespace Drakepg
             double? dmg = null;
             if (!busy && !b.IsOver && a != null && (a.Windup == null || b.Charging == a)) dmg = b.IntentDamage();
             playerHp.Preview(b.Player.Hp, b.Player.MaxHp, dmg);
+            // A turn starting or ending clears a hovered skill's mark (a clicked button may never get its pointer-leave).
+            MarkEnemyHit(null);
+        }
+
+        /// <summary>
+        /// A hovered skill's expected damage as the same pale chunk on the monster's HP bar (all that's left when it would
+        /// kill). Null hides it. Only on the hero's turn.
+        /// </summary>
+        void MarkEnemyHit(double? damage)
+        {
+            if (enemyHp == null) return;
+            var e = battle.Enemy;
+            enemyHp.Preview(e.Hp, e.MaxHp, busy || battle.IsOver ? null : damage, true);
         }
 
         /// <summary>"Next: Root Crush ~31 dmg · Defend!" plus "Enrages in 3" / "Enraged +40%".</summary>
@@ -1229,24 +1244,65 @@ namespace Drakepg
         {
             var cd = battle.CooldownLeft(skill.Id);
             var fresh = battle.Player.Data.FreshSkills.Contains(skill.Id) ? "NEW · " : "";
-            var kind = SkillUi.KindWord(skill);
+            // A weapon-element skill (Staff Bolt) names the element of the weapon in hand.
+            var element = battle.SkillElement(skill);
+            var kind = skill.Element == "weapon" ? (element != null ? Db.Data.ElementLabels[element] : "Neutral") : SkillUi.KindWord(skill);
             // Teach weak spots: the button says when this skill lands on one; and when the weapon's element matches.
             var effect = battle.SkillEffect(skill);
             var match = battle.Matched(skill) ? $" · +{JsMath.Round(Db.B.Books.Match * 100)}%" : "";
             var sub = cd > 0 ? $"Ready in {cd}" : $"{fresh}{JsMath.Str(skill.MpCost)} MP{(kind != null ? $" · {kind}" : "")}{(effect != null ? $" · {EffectLabels[effect]}" : "")}{match}";
-            var cdText = skill.Cooldown > 0 ? $" Cooldown {skill.Cooldown}." : "";
-            // Freeze shows its odds on this monster right now (they change with your stat, its Ice resist and Thawed).
-            var freeze = skill.Applies?.FirstOrDefault(a => Db.Status(a.Status).Freeze);
-            var type = skill.DamageType == null || skill.DamageType == "weapon" ? battle.Player.WeaponDamageType : skill.DamageType;
-            var freezeText = freeze != null ? $" Freeze chance now: {JsMath.Round(battle.FreezeChance(type, freeze.Chance ?? 1) * 100)}%." : "";
-            if (Db.B.Books.Match > 0 && skill.Family != null && !battle.Matched(skill)) cdText += $" (+{JsMath.Round(Db.B.Books.Match * 100)}% with a {Db.Data.ElementLabels[skill.Element]} weapon.)";
+            var hit = battle.ExpectedSkillHit(skill);
             // Each skill's own drawing (scripts/ui_icons.py), else a related one or one by kind.
             var icon = SkillUi.Icon(skill);
             return new MenuButton
             {
-                Label = skill.Name, Sub = sub, Enabled = battle.CanUseSkill(skill.Id), Hover = $"{skill.Name}: {skill.Description}{cdText}{freezeText}",
+                Label = skill.Name, Sub = sub, Enabled = battle.CanUseSkill(skill.Id), Hover = SkillHover(skill, hit),
+                Mark = hit != null && hit.Total > 0 ? hit.Total : (double?)null,
                 Run = () => Act(() => battle.UseSkill(skill.Id), "skill:" + skill.Id), Accent = SkillColor(skill), Icon = icon,
             };
+        }
+
+        /// <summary>
+        /// The skill's hover: what it does this turn, written like the monster's line ("Fire Bolt: ~22 Fire dmg + Burn 25%").
+        /// Damage skills show the expected hit (average roll, no crit, this monster, your statuses and bonuses); heals
+        /// and MP skills the amount they'd give now; the rest their short description. No build tips (the Spellbook has them).
+        /// </summary>
+        string SkillHover(SkillDef skill, Battle.HitPreview hit)
+        {
+            var p = battle.Player;
+            var cooldown = skill.Cooldown > 0 ? $" · cooldown {skill.Cooldown}" : "";
+            string what;
+            if (hit != null)
+            {
+                var el = hit.Element != null ? $"{Db.Data.ElementLabels[hit.Element]} " : "";
+                var neutral = skill.Element == "weapon" && hit.Element == null ? " (neutral weapon)" : "";
+                if (hit.Absorbed) what = $"it absorbs {el.Trim()}: heals it";
+                else if (hit.PerHit <= 0) what = $"no damage: immune to {el.Trim()}";
+                else if (hit.Hits > 1) what = $"{hit.Hits} hits, ~{JsMath.Str(hit.PerHit)} {el}dmg each{neutral}";
+                else what = $"~{JsMath.Str(hit.PerHit)} {el}dmg{neutral}";
+                if ((skill.CritBonus ?? 0) > 0) what += $" + {JsMath.Round(skill.CritBonus.Value * 100)}% crit";
+                if ((skill.Lifesteal ?? 0) > 0) what += $" + heals you {JsMath.Round(skill.Lifesteal.Value * 100)}% of it";
+                var type = battle.SkillDamageType(skill);
+                foreach (var a in skill.Applies ?? new List<Apply>())
+                {
+                    var def = Db.Status(a.Status);
+                    // Freeze shows its odds on this monster right now (they change with your stat, its Ice resist and Thawed).
+                    var chance = def.Freeze ? battle.FreezeChance(type, a.Chance ?? 1) : a.Chance ?? 1;
+                    what += $" + {def.Name}{(a.Self ? " on you" : "")}{(chance < 1 ? $" {JsMath.Round(chance * 100)}%" : "")}";
+                }
+            }
+            else if (skill.Kind == "heal")
+            {
+                var heal = Math.Min(battle.HealAmount(skill), p.MaxHp - p.Hp);
+                what = heal > 0 ? $"heals {JsMath.Str(heal)} HP{(heal < battle.HealAmount(skill) ? " (to full)" : "")}" : "you are at full HP";
+            }
+            else if (skill.Kind == "mana")
+            {
+                var mp = Math.Min(battle.ManaAmount(skill), p.MaxMp - (p.Mp - skill.MpCost));
+                what = mp > 0 ? $"restores {JsMath.Str(mp)} MP{(mp < battle.ManaAmount(skill) ? " (to full)" : "")}" : "your MP is full";
+            }
+            else what = skill.Description;
+            return $"{skill.Name}: {what}{cooldown}";
         }
 
         /// <summary>
@@ -1295,6 +1351,7 @@ namespace Drakepg
         void ShowMenu(string which, bool turnStart = false)
         {
             menu.Clear();
+            MarkEnemyHit(null);
             pressedHolder = null;
             var p = battle.Player;
             var buttons = new List<MenuButton>();
@@ -1409,8 +1466,16 @@ namespace Drakepg
                 if (!b.Enabled) btn.SetEnabled(false);
                 if (b.Hover != null)
                 {
-                    btn.RegisterCallback<PointerEnterEvent>(_ => ShowNote(b.Hover, 17));
-                    btn.RegisterCallback<PointerLeaveEvent>(_ => RestoreLog());
+                    btn.RegisterCallback<PointerEnterEvent>(_ =>
+                    {
+                        ShowNote(b.Hover, 17);
+                        MarkEnemyHit(b.Mark);
+                    });
+                    btn.RegisterCallback<PointerLeaveEvent>(_ =>
+                    {
+                        RestoreLog();
+                        MarkEnemyHit(null);
+                    });
                 }
                 if (turnStart && lead && i == 0)
                 {

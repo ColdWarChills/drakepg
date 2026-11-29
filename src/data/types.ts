@@ -143,6 +143,8 @@ export interface SkillDef {
   id: string;
   name: string;
   description: string;
+  /** A build tip shown after the description outside battle (Spellbook, books), e.g. "+20% with a Fire weapon." */
+  tip?: string;
   mpCost: number;
   /** After use, the skill is locked for this many of your turns. 0 = usable every turn. */
   cooldown: number;

@@ -149,6 +149,10 @@ namespace Drakepg.Rules
     public class SkillDef
     {
         public string Id, Name, Description;
+        /// <summary>A build tip ("+20% with a Fire weapon."), shown after the description outside battle; null = none.</summary>
+        public string Tip;
+        /// <summary>The description with its build tip, for the Spellbook and other places outside battle.</summary>
+        public string FullDescription => Tip != null ? $"{Description} {Tip}" : Description;
         public double MpCost;
         public int Cooldown;
         /// <summary>damage, heal, buff, mana (restore Power of max MP) or flee (a sure flee).</summary>

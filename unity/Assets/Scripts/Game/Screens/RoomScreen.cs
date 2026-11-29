@@ -581,7 +581,7 @@ namespace Drakepg
                 var icon = SkillUi.Icon(s);
                 cards.Add(new NewsItem
                 {
-                    Title = $"New skill: {s.Name}", Sub = $"{s.MpCost} MP{element}{cd}", Text = s.Description + slot, Color = Palette.TextMagic,
+                    Title = $"New skill: {s.Name}", Sub = $"{s.MpCost} MP{element}{cd}", Text = s.FullDescription + slot, Color = Palette.TextMagic,
                     Icon = Felt.HasIcon(icon) ? icon : "book",
                 });
             }
