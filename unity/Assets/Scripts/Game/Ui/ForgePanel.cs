@@ -53,7 +53,7 @@ namespace Drakepg
             var F = Db.B.Forge;
             var rng = new SystemRng();
             recipes ??= new List<string>();
-            var modal = new UiModal(1120, 640, title, () => { });
+            var modal = new UiModal(1120, 640, title, () => { }, log: "forge");
             var tab = "craft";
             var page = 0;
             string selected = null;
@@ -110,6 +110,7 @@ namespace Drakepg
                         Ui.Text(c, 40, y + 16, Forge.CostText(player, cost), 14, ok ? Palette.TextGood : Palette.TextBad);
                         new UiButton(c, 1000, y, "Craft", () =>
                         {
+                            PlayLog.Cause("forge");
                             var made = Forge.Craft(player, recipe, rng);
                             if (made != null)
                             {
@@ -204,6 +205,7 @@ namespace Drakepg
                 new UiButton(c, x + 120, 480, "Reinforce", () =>
                 {
                     var before = PanelKit.ItemName(Items.GearDef(gear), gear);
+                    PlayLog.Cause("forge");
                     var result = Forge.Reinforce(player, gear, rng);
                     if (result == "success")
                     {
@@ -242,6 +244,7 @@ namespace Drakepg
                     Ui.Text(c, x + 362, y, $"{PanelKit.Num(q)}%", 17, ay: 0.5f);
                     new UiButton(c, x + 470, y, q >= 100 ? "Max" : "Hone", () =>
                     {
+                        PlayLog.Cause("forge");
                         var r = Forge.Hone(player, gear, key, rng);
                         if (r != null)
                         {
@@ -270,6 +273,7 @@ namespace Drakepg
                         return;
                     }
                     var name = PanelKit.ItemName(Items.GearDef(gear), gear);
+                    PlayLog.Cause("forge");
                     if (Forge.Salvage(player, gear))
                     {
                         Sfx.Play("hit");

@@ -65,7 +65,7 @@ namespace Drakepg
         {
             var G = Db.B.Guild;
             var rng = new SystemRng();
-            var modal = new UiModal(1160, 650, "Adventurers' Guild", () => { });
+            var modal = new UiModal(1160, 650, "Adventurers' Guild", () => { }, log: "guild");
             Message message = null;
             string confirmDrop = null;
             var bossesPage = false;
@@ -152,6 +152,7 @@ namespace Drakepg
                             var hero = HeroBefore.Of(player);
                             var rankBefore = new RankGain { Rank = g.Rank, PointsBefore = g.Points };
                             var boardBefore = new HashSet<string>(g.Board);
+                            PlayLog.Cause("guild");
                             var result = Guild.TurnIn(player, hunt.Key, rng);
                             if (result == null) return;
                             rankBefore.Points = result.Points;
@@ -234,7 +235,7 @@ namespace Drakepg
             const float y0 = 66;
             var rows = BossBoard.Rows(player).Count + 1;
             var footY = y0 + rows * BossStep + 6;
-            var modal = new UiModal(1160, footY + 46, "Bosses", () => { });
+            var modal = new UiModal(1160, footY + 46, "Bosses", () => { }, log: "guild_bosses");
             RenderBosses(modal.Content, player, y0, footY);
             return modal;
         }

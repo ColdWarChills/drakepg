@@ -409,7 +409,8 @@ namespace Drakepg
         public static int OpenCount { get { open.RemoveAll(m => m.Closed || m.Root.panel == null); return open.Count; } }
         public static UiModal Top { get { open.RemoveAll(m => m.Closed || m.Root.panel == null); return open.Count > 0 ? open[open.Count - 1] : null; } }
 
-        public UiModal(float width, float height, string title, Action onClose = null, bool closeButton = true)
+        /// <param name="log">The panel's name in the play record (PlayLog) when the title changes (an NPC's name); else the title.</param>
+        public UiModal(float width, float height, string title, Action onClose = null, bool closeButton = true, string log = null)
         {
             Width = width;
             Height = height;
@@ -435,6 +436,12 @@ namespace Drakepg
             Anim.Float(0, 1, 0.15f, v => Root.style.opacity = v, Ease.Linear);
             Anim.Float(24, 0, 0.2f, v => Panel.style.top = top + v, Ease.BackOut);
             open.Add(this);
+            PlayLog.PanelOpen(this, log ?? title);
+            // Closed, or gone with its screen: either way it is off the panel.
+            Root.RegisterCallback<DetachFromPanelEvent>(e =>
+            {
+                if ((object)e.target == Root) PlayLog.PanelClose(this);
+            });
         }
 
         /// <summary>The close button: an ink dot with an X, a little bigger on hover.</summary>

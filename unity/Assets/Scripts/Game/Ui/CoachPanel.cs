@@ -20,7 +20,7 @@ namespace Drakepg
             var stops = Travel.CoachStops(player, hereRoomId);
             var rows = Math.Max(1, (int)Math.Ceiling(stops.Count / PerRow));
             var h = CardsY + rows * (CardH + Gap) + 44;
-            var modal = new UiModal(W, h, "Travel");
+            var modal = new UiModal(W, h, "Travel", log: "coach");
             var c = modal.Content;
 
             var line = driver.Dialogue != null && driver.Dialogue.Count > 0 ? driver.Dialogue[0] : "";
@@ -36,6 +36,7 @@ namespace Drakepg
                 var y = CardsY + i / (int)PerRow * (CardH + Gap);
                 Card(c, x, y, player, hereRoomId, stop, () =>
                 {
+                    PlayLog.Cause("coach");
                     var dest = Travel.Ride(player, hereRoomId, stop.Town.Id);
                     if (dest == null) return;
                     Sfx.Play("coin");

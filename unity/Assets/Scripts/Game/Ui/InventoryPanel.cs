@@ -337,7 +337,7 @@ namespace Drakepg
                 this.stock = stock;
                 this.onChange = onChange;
                 this.onRecall = onRecall;
-                Modal = new UiModal(W, H, title, () => { });
+                Modal = new UiModal(W, H, title, () => { }, log: mode == "bag" ? "inventory" : "shop");
                 Modal.Root.RegisterCallback<DetachFromPanelEvent>(e =>
                 {
                     if ((object)e.target != Modal.Root || finished) return;
@@ -586,6 +586,7 @@ namespace Drakepg
                     new UiButton(c, 62 + i * 96, 150, label, () =>
                     {
                         mode = m;
+                        PlayLog.PanelTab("shop:" + m);
                         page = 0;
                         selected = null;
                         Render();
@@ -605,6 +606,7 @@ namespace Drakepg
                     new UiButton(c, 150, 310, "Sell junk", () =>
                     {
                         double gold = 0;
+                        PlayLog.Cause("shop_sell");
                         foreach (var g in junk) gold += player.SellGear(g.Uid);
                         Sfx.Play("coin");
                         Ui.Toast($"Sold {junk.Count} item{(junk.Count > 1 ? "s" : "")} for {N(gold)} g", Palette.TextGold);
@@ -826,6 +828,7 @@ namespace Drakepg
             /// <summary>Pay and roll the line again: the new value replaces the old, unless an Anchor Stone undoes a worse roll.</summary>
             void StartRework(Gear piece, string key)
             {
+                PlayLog.Cause("rework");
                 var res = Rework.Run(player, piece, key, rng);
                 if (res == null) return;
                 var (before, after) = res.Value;
@@ -838,7 +841,7 @@ namespace Drakepg
                     return;
                 }
                 // A worse roll and an Anchor Stone in the pouch: keep the new value (closing does that too) or undo it.
-                var ask = new UiModal(460, 290, "Rework", () => { });
+                var ask = new UiModal(460, 290, "Rework", () => { }, log: "rework_undo");
                 var c = ask.Content;
                 Ui.Text(c, 230, 100, line, 26, Palette.TextBad, true, 0.5f, 0.5f);
                 Ui.Text(c, 230, 140, $"Anchor Stones: {player.CountItem(Rework.AnchorStone)}", 16, Palette.TextDim, false, 0.5f, 0.5f);
@@ -1057,6 +1060,7 @@ namespace Drakepg
 
             void Buy(ItemDef def)
             {
+                PlayLog.Cause("shop_buy");
                 var result = player.Buy(def.Id);
                 if (result == "ok")
                 {
@@ -1073,6 +1077,7 @@ namespace Drakepg
 
             void Sell(Entry entry)
             {
+                PlayLog.Cause("shop_sell");
                 var gold = entry.IsGear ? player.SellGear(entry.Gear.Uid) : entry.Kind == EntryKind.Stack ? player.SellItem(entry.Def.Id) : 0;
                 if (gold <= 0) return;
                 Sfx.Play("coin");

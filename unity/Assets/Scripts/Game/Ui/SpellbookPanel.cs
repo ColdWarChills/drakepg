@@ -26,7 +26,7 @@ namespace Drakepg
 
         public static UiModal Open(Player player, Action onChange)
         {
-            var modal = new UiModal(W, H, "Spellbook", () => { });
+            var modal = new UiModal(W, H, "Spellbook", () => { }, log: "spellbook");
             string selected = null;
             string note = null;
             int page = 0;

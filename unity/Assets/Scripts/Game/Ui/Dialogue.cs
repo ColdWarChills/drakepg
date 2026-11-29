@@ -26,15 +26,15 @@ namespace Drakepg
     {
         /// <summary>NPC dialogue box. Pages through `lines` (default: the NPC's own), then shows the actions.</summary>
         public static UiModal Open(NpcDef npc, List<DialogueAction> actions, List<string> lines = null) =>
-            PagedText($"{npc.Name}, {npc.Title}", lines ?? npc.Dialogue, actions, "Goodbye");
+            PagedText($"{npc.Name}, {npc.Title}", lines ?? npc.Dialogue, actions, "Goodbye", "dialogue:" + npc.Id);
 
         /// <summary>Narration with no speaker: a note you read, a campfire. Same box as dialogue.</summary>
         public static UiModal Narration(string title, List<string> lines, List<DialogueAction> actions = null, string closeLabel = "Close") =>
-            PagedText(title, lines, actions ?? new List<DialogueAction>(), closeLabel);
+            PagedText(title, lines, actions ?? new List<DialogueAction>(), closeLabel, "narration");
 
-        static UiModal PagedText(string title, List<string> lines, List<DialogueAction> actions, string closeLabel)
+        static UiModal PagedText(string title, List<string> lines, List<DialogueAction> actions, string closeLabel, string log)
         {
-            var modal = new UiModal(860, 320, title);
+            var modal = new UiModal(860, 320, title, log: log);
             var line = 0;
             if (lines == null || lines.Count == 0) lines = new List<string> { "" };
 

@@ -61,7 +61,7 @@ namespace Drakepg
 
         public static UiModal Open(Player player, HubHooks hooks)
         {
-            var modal = new UiModal(W, H, "Menu", () => { });
+            var modal = new UiModal(W, H, "Menu", () => { }, log: "menu");
             var c = modal.Content;
 
             void Then(Action run) => modal.Close(run);

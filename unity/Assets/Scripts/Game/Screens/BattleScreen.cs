@@ -325,6 +325,7 @@ namespace Drakepg
                         : monster.Tough
                             ? $"A tough {monster.Name} (Lv {monster.Level}) blocks the way! Hit it where it is weak."
                             : $"A wild {monster.Name} (Lv {monster.Level}) appears in the {zone.Name}!");
+            PlayLog.FightStart(back, monster, battle.Player);
             Intro();
         }
 
@@ -394,6 +395,9 @@ namespace Drakepg
             if (f.Fig != null && f.Fig.Bend != null) return;
             f.Track(Anim.Float(1, 1.03f, 0.9f, v => f.Breath = v, Ease.SineInOut, repeat: -1, yoyo: true));
         }
+
+        /// <summary>Left without an ending (a chat's Drive, play stopped): the record still closes the fight.</summary>
+        public override void Exit() => PlayLog.FightLeft(battle?.Turn ?? 0);
 
         public override void Tick(float dt)
         {
@@ -1241,7 +1245,7 @@ namespace Drakepg
             return new MenuButton
             {
                 Label = skill.Name, Sub = sub, Enabled = battle.CanUseSkill(skill.Id), Hover = $"{skill.Name}: {skill.Description}{cdText}{freezeText}",
-                Run = () => Act(() => battle.UseSkill(skill.Id)), Accent = SkillColor(skill), Icon = icon,
+                Run = () => Act(() => battle.UseSkill(skill.Id), "skill:" + skill.Id), Accent = SkillColor(skill), Icon = icon,
             };
         }
 
@@ -1283,7 +1287,7 @@ namespace Drakepg
             {
                 Label = "Swap", Sub = $"{elName}{(effect != null ? $" · {EffectLabels[effect]}" : "")}", Enabled = battle.CanSwapWeapon, Icon = "swap",
                 Hover = $"Swap to your {name} ({JsMath.Str(range[0])}-{JsMath.Str(range[1])} {type}, {elName}{(effect != null ? $", {EffectLabels[effect]}" : "")}). Costs your turn.",
-                Run = () => Act(() => battle.SwapWeapon()),
+                Run = () => Act(() => battle.SwapWeapon(), "swap"),
             };
         }
 
@@ -1298,14 +1302,14 @@ namespace Drakepg
             if (which == "main")
             {
                 var fresh = p.CarriedSkills.Count(sk => p.Data.FreshSkills.Contains(sk.Id));
-                buttons.Add(new MenuButton { Label = "Attack", Icon = "sword", Main = true, Run = () => Act(() => battle.Attack()) });
+                buttons.Add(new MenuButton { Label = "Attack", Icon = "sword", Main = true, Run = () => Act(() => battle.Attack(), "attack") });
                 buttons.Add(new MenuButton { Label = "Skills", Icon = "book", Sub = fresh > 0 ? $"{fresh} NEW" : null, Run = () => ShowMenu("skills") });
                 buttons.Add(new MenuButton { Label = "Items", Icon = "bag", Run = () => ShowMenu("items") });
-                buttons.Add(new MenuButton { Label = "Defend", Icon = "shield", Sub = "-60% dmg, +MP", Run = () => Act(() => battle.Defend()) });
+                buttons.Add(new MenuButton { Label = "Defend", Icon = "shield", Sub = "-60% dmg, +MP", Run = () => Act(() => battle.Defend(), "defend") });
                 buttons.Add(new MenuButton
                 {
                     Label = "Flee", Icon = "boot", Sub = battle.CanFlee ? $"{Math.Round(battle.FleeChance * 100)}%" : "Boss", Enabled = battle.CanFlee,
-                    Run = () => Act(() => battle.Flee()),
+                    Run = () => Act(() => battle.Flee(), "flee"),
                 });
                 if (Features.On(p, "weapon_swap") || p.Data.Equipment["spare"] != null) buttons.Add(SwapButton());
             }
@@ -1343,7 +1347,7 @@ namespace Drakepg
                         Run = () =>
                         {
                             if (!battle.CanUseItem(item.Id)) PushLog($"{item.Name} would have no effect right now.");
-                            else Act(() => battle.UseItem(item.Id));
+                            else Act(() => battle.UseItem(item.Id), "item:" + item.Id);
                         },
                     });
                 }
@@ -1467,11 +1471,13 @@ namespace Drakepg
 
         // --- Turn playback ---
 
-        async void Act(Func<List<BattleEvent>> action)
+        /// <param name="use">What it was, for the play record (attack, skill:id ...).</param>
+        async void Act(Func<List<BattleEvent>> action, string use = null)
         {
             if (busy) return;
             var events = action();
             if (events.Count == 0) return;
+            PlayLog.Used(use);
             busy = true;
             // A new round: wet paper dries a step, frost fades (looks only).
             if (paper != null) paper.Turn();
@@ -2970,7 +2976,10 @@ namespace Drakepg
         {
             var player = battle.Player;
             var won = battle.State == "victory";
+            PlayLog.Cause("tower");
             var clear = won ? Tower.ClearFloor(player, back.TowerFloor, Rng) : null;
+            // HP and MP as the floor ended, before they go back to what you came in with.
+            PlayLog.FightEnd(PlayLog.Result(battle.State), player, battle.Turn, 0, 0, clear?.Items.Select(i => i.ItemId));
             player.Data.Hp = back.EntryHp;
             player.Data.Mp = back.EntryMp;
             player.ClampVitals();
@@ -2998,6 +3007,10 @@ namespace Drakepg
             var player = battle.Player;
             var monsterName = monster.Name;
             var backTo = RoomArrival.Battle(back.RoomId, "victory", back.X, back.Y);
+            // Before the rewards land and HP is restored.
+            var won = battle.State == "victory" ? battle.Rewards : null;
+            PlayLog.FightEnd(PlayLog.Result(battle.State), player, battle.Turn, won?.Xp ?? 0, won?.Gold ?? 0, won?.Items.Select(i => i.ItemId));
+            PlayLog.Cause("fight");
 
             switch (battle.State)
             {

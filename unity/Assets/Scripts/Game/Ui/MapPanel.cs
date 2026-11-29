@@ -48,7 +48,7 @@ namespace Drakepg
         {
             var areas = WorldMap.KnownAreas(player, here);
             var page = areas.Any(a => a.Id == lastPage) ? lastPage : WorldMap.AreaOf(here).Id;
-            var modal = new UiModal(W, H, "Map", () => { });
+            var modal = new UiModal(W, H, "Map", () => { }, log: "map");
             // Looping tweens (markers, pulses) end with the page they belong to.
             var anims = new List<Anim.Handle>();
             PanelKit.StopOnClose(modal, anims);

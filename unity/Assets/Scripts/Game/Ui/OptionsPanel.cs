@@ -24,7 +24,7 @@ namespace Drakepg
             {
                 Keys.StopCatching();
                 onClose?.Invoke();
-            });
+            }, log: "options");
             var c = modal.Content;
 
             void Caption(float x, float y, string text, float size = 18) => Ui.Text(c, x, y, text, size, Palette.TextDim, true, 0, 0.5f);

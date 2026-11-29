@@ -259,7 +259,7 @@ namespace Drakepg
                 if (!c.Modal.Closed) c.Modal.Close();
                 next();
             }
-            c.Modal = new UiModal(w, h, title, Go, closeButton: false);
+            c.Modal = new UiModal(w, h, title, Go, closeButton: false, log: "reward");
             c.Modal.Root.style.backgroundColor = Color.clear;
             c.Press = Go;
             c.KeysFrom = Time.time + 0.45f;

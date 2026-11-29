@@ -54,7 +54,7 @@ namespace Drakepg
 
         public static UiModal Open(Player player, NpcDef warden, Action onChange, bool trade = false)
         {
-            var modal = new UiModal(W, H, "The Spire", () => { });
+            var modal = new UiModal(W, H, "The Spire", () => { }, log: "tower");
             var rng = new SystemRng();
             int? selected = null;
             string note = null;
@@ -157,6 +157,7 @@ namespace Drakepg
                     var y = ListY + 22 + (i % 6) * 66;
                     TradeRow(c, x, y, row, player, () =>
                     {
+                        PlayLog.Cause("tower");
                         var result = Tower.BuyFromVendor(player, row.Key, rng);
                         note = result switch
                         {

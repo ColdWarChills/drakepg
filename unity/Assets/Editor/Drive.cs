@@ -21,6 +21,7 @@ namespace Drakepg.EditorTools
         /// <summary>A new hero at a chapter start (1: the prologue road, 2+: in town with fitting level and gear).</summary>
         public static string NewGame(string classId = "warrior", int chapter = 1, string name = "Tester")
         {
+            PlayLog.MarkDriven();
             var p = Player.CreateNew(name, classId);
             var start = Db.Data.ChapterStarts.Find(s => s.Chapter == chapter);
             if (start != null && chapter > 1) DevTools.ApplyChapterStart(p, start);
@@ -99,6 +100,7 @@ namespace Drakepg.EditorTools
         /// <summary>Go to a room (its middle, or x/y).</summary>
         public static void Room(string roomId, float x = 640, float y = -1)
         {
+            PlayLog.MarkDriven();
             var r = Db.Room(roomId);
             GameRoot.I.Go(new RoomScreen(RoomArrival.Spawn(roomId, x, y >= 0 ? y : (float)((r.Walk[0] + r.Walk[1]) / 2))), 0);
         }
@@ -106,6 +108,7 @@ namespace Drakepg.EditorTools
         /// <summary>Start a fight with a monster in a zone (back to `roomId` after).</summary>
         public static void Fight(string monsterId, string zoneId, string roomId, string elite = null, bool heroic = false)
         {
+            PlayLog.MarkDriven();
             GameRoot.I.Go(new BattleScreen(new BattleSetup { MonsterId = monsterId, ZoneId = zoneId, RoomId = roomId, Elite = elite, Heroic = heroic, X = 640, Y = 600 }), 0);
         }
 

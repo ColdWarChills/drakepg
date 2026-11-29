@@ -44,7 +44,7 @@ namespace Drakepg
         {
             // Cheats are on from here until reload (the new-hero screen then shows "Start at").
             Cheats.Unlocked = true;
-            var modal = new UiModal(W, H, "Cheats", () => { });
+            var modal = new UiModal(W, H, "Cheats", () => { }, log: "cheats");
             var c = modal.Content;
             var rng = new SystemRng();
 
@@ -147,6 +147,7 @@ namespace Drakepg
                     var gold = golds[i];
                     Btn(150 + i * 130, 260, "+" + gold.ToString("N0", CultureInfo.InvariantCulture), () =>
                     {
+                        PlayLog.Cause("cheat");
                         player.Data.Gold += gold;
                         Changed($"+{gold} gold");
                     }, 120);
@@ -217,7 +218,7 @@ namespace Drakepg
 
             void ConfirmReset()
             {
-                var m = new UiModal(640, 260, "Start over?");
+                var m = new UiModal(640, 260, "Start over?", log: "start_over");
                 Ui.Text(m.Content, 320, 100, $"{player.Name} goes back to level 1 with starting gear.\nThis replaces your save.", 20, Palette.Text, false,
                     0.5f, 0.5f, align: TextAnchor.MiddleCenter);
                 new UiButton(m.Content, 200, 200, "Reset", () =>

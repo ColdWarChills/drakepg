@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Threading;
+using NUnit.Framework;
+
+namespace Drakepg.Tests
+{
+    /// <summary>The play record's pure parts (Game/Core/PlayLogText.cs): lines, the note's tail, the file cap.</summary>
+    public class PlayLogTests
+    {
+        [Test]
+        public void LineHasTimeAndEventFirstThenFieldsInOrder()
+        {
+            var line = new PlayLogText.Line(12.3456, "gold").Add("d", -25).Add("total", 1075.5).Add("src", "shop_buy").Add("cheats", false).ToString();
+            Assert.AreEqual("{\"t\":12.35,\"e\":\"gold\",\"d\":-25,\"total\":1075.5,\"src\":\"shop_buy\",\"cheats\":false}", line);
+        }
+
+        [Test]
+        public void NumbersIgnoreACommaDecimalLocale()
+        {
+            var was = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = new CultureInfo("lt-LT");
+                var line = new PlayLogText.Line(1.5, "room").Add("s", 2.25).Add("hp", 1234567).ToString();
+                Assert.AreEqual("{\"t\":1.5,\"e\":\"room\",\"s\":2.25,\"hp\":1234567}", line);
+                Assert.AreEqual("0", PlayLogText.Num(double.NaN));
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = was;
+            }
+        }
+
+        [Test]
+        public void StringsAreEscaped()
+        {
+            Assert.AreEqual("\"a \\\"b\\\" c\\\\d\\n\\t\\u0001 Ąčė ✦\"", PlayLogText.Str("a \"b\" c\\d\n\t\u0001 Ąčė ✦"));
+            var line = new PlayLogText.Line(0, "note").Add("text", (string)null).Add("room", "inn").ToString();
+            Assert.AreEqual("{\"t\":0,\"e\":\"note\",\"text\":null,\"room\":\"inn\"}", line);
+        }
+
+        [Test]
+        public void MapsAreSortedAndListsKeepOrder()
+        {
+            var line = new PlayLogText.Line(3, "fight_end")
+                .Add("used", new Dictionary<string, int> { ["skill:heavy_strike"] = 2, ["attack"] = 3 })
+                .Add("drops", new List<string> { "potion_small", "iron_sword" }).ToString();
+            Assert.AreEqual("{\"t\":3,\"e\":\"fight_end\",\"used\":{\"attack\":3,\"skill:heavy_strike\":2},\"drops\":[\"potion_small\",\"iron_sword\"]}", line);
+        }
+
+        [Test]
+        public void TailKeepsTheLastSeconds()
+        {
+            var lines = new List<(double, string)> { (10, "a"), (49.9, "b"), (50, "c"), (95, "d"), (110, "e") };
+            CollectionAssert.AreEqual(new[] { "c", "d", "e" }, PlayLogText.Tail(lines, 110, 60));
+            CollectionAssert.AreEqual(new string[0], PlayLogText.Tail(new List<(double, string)>(), 5, 60));
+        }
+
+        [Test]
+        public void CapDeletesTheOldestSessionFilesOnlyOurs()
+        {
+            var names = new List<string>();
+            for (int i = 0; i < 53; i++) names.Add($"20261129-{100000 + i:000000}.jsonl");
+            names.Add("20261129-100005-2.jsonl");
+            names.Add("readme.txt");
+            names.Add("summary.jsonl");
+            var gone = PlayLogText.PastCap(names, 50, false);
+            CollectionAssert.AreEquivalent(new[] { "20261129-100000.jsonl", "20261129-100001.jsonl", "20261129-100002.jsonl", "20261129-100003.jsonl" }, gone);
+            Assert.AreEqual(0, PlayLogText.PastCap(new[] { "20261129-100000.jsonl" }, 50, false).Count);
+        }
+
+        [Test]
+        public void CapOrdersNotesByNumberWithinASession()
+        {
+            var names = new List<string> { "20261129-100000_9", "20261129-100000_10", "20261129-100000_2", "20261128-235959_40", "other" };
+            CollectionAssert.AreEqual(new[] { "20261129-100000_2", "20261128-235959_40" }, PlayLogText.PastCap(names, 2, true));
+        }
+
+        [Test]
+        public void SessionNameSortsByTime()
+        {
+            Assert.AreEqual("20261129-090503", PlayLogText.SessionName(new DateTime(2026, 11, 29, 9, 5, 3)));
+            Assert.IsTrue(PlayLogText.IsSessionFile("20261129-090503.jsonl"));
+            Assert.IsFalse(PlayLogText.IsSessionFile("20261129-090503.json"));
+            Assert.IsTrue(PlayLogText.IsNoteFolder("20261129-090503_12"));
+        }
+    }
+}

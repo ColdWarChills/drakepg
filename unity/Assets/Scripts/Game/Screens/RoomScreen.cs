@@ -191,6 +191,7 @@ namespace Drakepg
             RefreshQuests();
 
             SaveLocation();
+            PlayLog.EnterRoom(room.Id, data.Via);
             if (data.Via == "spawn" && data.Recalled)
             {
                 Sfx.Play("recall");
@@ -560,6 +561,7 @@ namespace Drakepg
             var news = Features.Unseen(P);
             if (!news.Any) return;
             Features.MarkSeen(P, news);
+            PlayLog.News(news.Features.Select(f => f.Id), news.Skills.Select(s => s.Id));
             Save(false);
             var cards = news.Features.Select(f => new NewsItem { Title = f.Name, Text = f.Text, Picture = f.Picture, Color = Palette.TextGold }).ToList();
             // Much news at once (a chapter start, an old save): the new skills share one card.
@@ -615,7 +617,7 @@ namespace Drakepg
             }
             // Tall enough for four lines of text (a long skill plus the slots-full note) above the button.
             const float w = 640, h = 610, picW = 480, picH = 300;
-            var modal = new UiModal(w, h, "New!", Next);
+            var modal = new UiModal(w, h, "New!", Next, log: "news");
             var box = modal.Content;
             NewsPicture(box, (w - picW) / 2, 70, picW, picH, c);
             var title = Ui.Text(box, w / 2, 402, c.Title, 26, c.Color, true, 0.5f, 0.5f);
@@ -699,6 +701,7 @@ namespace Drakepg
             var rewards = Monsters.RollChestLoot(Db.Zone(room.ZoneId), Rng, Features.SigilCap(P) != null, Features.On(P, "materials"), Features.SigilCap(P) ?? "eclipse");
             var book = c.Data.Book != null ? Books.ChestBook(P, room) : null;
             if (book != null) rewards.Items.Add(new ItemGrant { ItemId = book });
+            PlayLog.Cause("chest");
             var (_, lost) = P.GrantRewards(rewards, book != null);
             Sfx.Play("quest");
             var lid = c.Lid;
@@ -2336,7 +2339,7 @@ namespace Drakepg
             if (inventory != null && !inventory.Closed) inventory.Close();
             if (mapModal != null && !mapModal.Closed) mapModal.Close();
             var left = P.CountItem(Travel.RecallScroll);
-            var modal = new UiModal(640, 280, "Recall Scroll");
+            var modal = new UiModal(640, 280, "Recall Scroll", log: "recall");
             var text = $"Read a scroll and return to {town.Name}?\nOne way: you walk back out from there.\n({left} scroll{(left == 1 ? "" : "s")} left)";
             Ui.Text(modal.Content, 320, 120, text, 20, ax: 0.5f, ay: 0.5f, wrap: 580, align: TextAnchor.MiddleCenter);
             new UiButton(modal.Content, 200, 225, "Read it", () =>
@@ -2672,6 +2675,7 @@ namespace Drakepg
                 var cost = Db.B.InnCost;
                 actions.Add(new DialogueAction("Rest", close =>
                 {
+                    PlayLog.Cause("inn");
                     P.Data.Gold -= cost;
                     P.RestoreFull();
                     close();
@@ -2789,6 +2793,7 @@ namespace Drakepg
 
         void CompleteQuest(QuestDef quest, Npc npc)
         {
+            PlayLog.Cause("quest");
             var result = Quests.TurnIn(P, quest, Rng);
             if (result == null) return;
             Sfx.Play("quest");
@@ -2846,7 +2851,7 @@ namespace Drakepg
             // so the counter is known before the fight starts.
             var affinities = BattleScreen.AffinityParts(def);
             var row = affinities.Count > 0 ? 40 : 0;
-            var modal = new UiModal(760, (heroic ? 350 : 300) + extra + row, rematch ? $"{def.Name} (rematch)" : def.Name);
+            var modal = new UiModal(760, (heroic ? 350 : 300) + extra + row, rematch ? $"{def.Name} (rematch)" : def.Name, log: "boss:" + def.Id);
             if (row > 0)
             {
                 var icons = new VisualElement { pickingMode = PickingMode.Ignore };

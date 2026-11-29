@@ -32,7 +32,7 @@ namespace Drakepg
 
         public static UiModal Open(Player player, Action onChange)
         {
-            var modal = new UiModal(W, H, "Bank", () => { });
+            var modal = new UiModal(W, H, "Bank", () => { }, log: "bank");
             var layer = new VisualElement { pickingMode = PickingMode.Ignore, name = "bank" };
             Ui.Place(layer, 0, 0);
             Ui.Size(layer, W, H);
@@ -122,6 +122,7 @@ namespace Drakepg
             {
                 new UiButton(c, BankX + 100, footY, $"Add row: {N(price.Value)} g", () =>
                 {
+                    PlayLog.Cause("bank");
                     var refusal = Bank.BuyRow(player);
                     if (refusal != null)
                     {

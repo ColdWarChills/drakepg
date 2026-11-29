@@ -25,7 +25,7 @@ namespace Drakepg
         /// </summary>
         public static UiModal OpenCharacterPanel(Player player, Action onChange, Action openInventory, Action openSpellbook = null)
         {
-            var modal = new UiModal(1100, 600, "Character", () => { });
+            var modal = new UiModal(1100, 600, "Character", () => { }, log: "character");
             var anims = new List<Anim.Handle>();
             PanelKit.StopOnClose(modal, anims);
             // What a skill click said; it stays on the info line (through the re-render) until the pointer leaves.

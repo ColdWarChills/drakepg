@@ -9,7 +9,7 @@ namespace Drakepg
     /// <summary>
     /// The game's keys, each changeable in Options (Ui/OptionsPanel.cs) and remembered on this device (Saves). Screens ask
     /// for an action ("map"), never a key. Some keys always work and can't be taken: Enter (confirm), Esc (back), Space
-    /// (talk, go on), the arrows (walk), ` (cheats) and F12 (a picture).
+    /// (talk, go on), the arrows (walk), ` (cheats), F12 (a picture) and F9 (a note for the play record, Ui/NoteBox.cs).
     /// </summary>
     public static class Controls
     {
@@ -94,7 +94,7 @@ namespace Drakepg
         }
 
         /// <summary>
-        /// Keys an action can take: letters, digits (also on the numpad), F1-F11, punctuation, Tab and Shift. Not the
+        /// Keys an action can take: letters, digits (also on the numpad), F1-F11 but F9, punctuation, Tab and Shift. Not the
         /// keys that always work, nor Ctrl, Alt or the system keys (a browser takes Ctrl+W and Alt for itself).
         /// </summary>
         public static bool Allowed(Key key)
@@ -102,7 +102,8 @@ namespace Drakepg
             if (key >= Key.A && key <= Key.Z) return true;
             if (key >= Key.Digit1 && key <= Key.Digit0) return true;
             if (key >= Key.Numpad0 && key <= Key.Numpad9) return true;
-            if (key >= Key.F1 && key <= Key.F11) return true;
+            // F9 is the note key (NoteBox).
+            if (key >= Key.F1 && key <= Key.F11) return key != Key.F9;
             switch (key)
             {
                 case Key.Tab:

@@ -63,6 +63,7 @@ namespace Drakepg
             Application.targetFrameRate = 60;
             if (!Db.Loaded) Db.Load(Resources.Load<TextAsset>("Data/game").text);
             Saves.Init();
+            PlayLog.Begin();
             Fx.CreateTextures();
             SetupCamera();
             SetupUi();
@@ -291,6 +292,8 @@ namespace Drakepg
             if (warming) warming = Sfx.WarmUpStep();
 #if !UNITY_WEBGL || UNITY_EDITOR
             if (Keyboard.current != null && Keyboard.current.f12Key.wasPressedThisFrame) Snapshot();
+            // F9: a note for the play record (Ui/NoteBox.cs).
+            if (Keyboard.current != null && Keyboard.current.f9Key.wasPressedThisFrame && !Keys.Catching) NoteBox.Press();
 #endif
             Anim.Tick(dt);
             Layout();
@@ -317,6 +320,8 @@ namespace Drakepg
             off += new Vector2(kick.x, -kick.y);
             if (shakeTime > 0 || off != Vector2.zero || Camera.transform.position != cameraHome)
                 Camera.transform.position = cameraHome + (Vector3)(off / Design.PixelsPerUnit);
+            // The note box takes the keys before any screen (and holds the game still while it is up).
+            NoteBox.Step();
             // A key being caught for Options goes there and nowhere else.
             Keys.CatchStep();
             if (Screen != null)
@@ -329,6 +334,9 @@ namespace Drakepg
         void LateUpdate()
         {
             if (DesignRoot != null) UiSmooth.Pass(DesignRoot, DesignRoot.resolvedStyle.scale.value.x);
+            // The play record's watcher: gold, level and quest steps changed this frame.
+            try { PlayLog.Step(); }
+            catch (Exception e) { Debug.LogException(e); }
         }
 
         /// <summary>Fit the design area in the window (black bars on the sides) and center the UI over it.</summary>
