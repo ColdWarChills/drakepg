@@ -206,7 +206,7 @@ namespace Drakepg
         static System.Action<Key> catching;
         static int caughtFrame = -1;
 
-        /// <summary>While a key is being caught, and on the frame it was caught, no screen sees any key; nor while the F9 note box is up.</summary>
+        /// <summary>While a key is being caught, and on the frame it was caught, no screen sees any key; nor while the F11 note box is up.</summary>
         static bool Quiet => catching != null || caughtFrame == UnityEngine.Time.frameCount || NoteBox.Busy;
 
         public static bool Catching => catching != null;

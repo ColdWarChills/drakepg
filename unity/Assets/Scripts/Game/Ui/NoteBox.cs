@@ -6,10 +6,10 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// F9: a note for the designer's play record (Core/PlayLog.cs). The screen is captured first, then a one-line box opens
+    /// F11: a note for the designer's play record (Core/PlayLog.cs). The screen is captured first, then a one-line box opens
     /// at the bottom; the game holds still and no key reaches it while the box is up (Keys.Quiet). Enter saves the
     /// picture, the hero, the last minute of the record and the line to PlayLogs/notes; Esc saves nothing. Not shown
-    /// anywhere until F9 is pressed.
+    /// anywhere until F11 is pressed.
     /// </summary>
     public static class NoteBox
     {
@@ -40,12 +40,12 @@ namespace Drakepg
             hooked = false;
         }
 
-        /// <summary>From the F9 press until the frame after the box closes: no screen sees a key.</summary>
+        /// <summary>From the F11 press until the frame after the box closes: no screen sees a key.</summary>
         public static bool Busy => state != State.Idle || closedFrame == Time.frameCount;
 
         public static bool IsOpen => state == State.Open;
 
-        /// <summary>F9 (GameRoot.Update).</summary>
+        /// <summary>F11 (GameRoot.Update).</summary>
         public static void Press()
         {
             if (state != State.Idle || !PlayLog.Active || GameRoot.I == null || Keys.Catching) return;

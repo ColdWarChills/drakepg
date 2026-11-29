@@ -13,7 +13,7 @@ namespace Drakepg
     /// each line appended (the file opened and closed again) as it happens, so stopping play or a crash loses nothing.
     /// Lines carry `t` (seconds since the session began, real time) and `e` (the event). The file is opened by the first
     /// event once a hero is being played. Editor: unity/PlayLogs (outside Assets); a built game: the persistent data
-    /// folder; off in a web build. Nothing is sent anywhere. F9 notes: Ui/NoteBox.cs. Pure parts: PlayLogText.
+    /// folder; off in a web build. Nothing is sent anywhere. F11 notes: Ui/NoteBox.cs. Pure parts: PlayLogText.
     /// </summary>
     public static class PlayLog
     {
@@ -377,7 +377,7 @@ namespace Drakepg
 
         // --- Notes (Ui/NoteBox.cs) ---
 
-        /// <summary>What a note holds, taken the moment F9 is pressed.</summary>
+        /// <summary>What a note holds, taken the moment F11 is pressed.</summary>
         public class NoteGrab
         {
             public byte[] Png;

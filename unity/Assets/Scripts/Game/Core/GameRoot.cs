@@ -292,8 +292,9 @@ namespace Drakepg
             if (warming) warming = Sfx.WarmUpStep();
 #if !UNITY_WEBGL || UNITY_EDITOR
             if (Keyboard.current != null && Keyboard.current.f12Key.wasPressedThisFrame) Snapshot();
-            // F9: a note for the play record (Ui/NoteBox.cs).
-            if (Keyboard.current != null && Keyboard.current.f9Key.wasPressedThisFrame && !Keys.Catching) NoteBox.Press();
+            // F11: a note for the play record (Ui/NoteBox.cs). Not F9 (the editor's Profiler record toggle) nor F10 (Windows
+            // sends it to the window's menu bar).
+            if (Keyboard.current != null && Keyboard.current.f11Key.wasPressedThisFrame && !Keys.Catching) NoteBox.Press();
 #endif
             Anim.Tick(dt);
             Layout();
