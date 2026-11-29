@@ -39,8 +39,28 @@ namespace Drakepg.EditorTools
             Dc + "Animations/Characters/AnimClips/Knight/Anim_Character_Knight_Idle.anim",
             Dc + "Animations/Characters/AnimClips/Knight/Anim_Character_Knight_Attack.anim",
             Dc + "Animations/Characters/AnimClips/Witch/Anim_Character_Witch_Attack.anim",
+            Dc + "Animations/Characters/AnimClips/Witch/Anim_Character_Witch_Idle.anim",
+            Dc + "Animations/Characters/AnimClips/Wolfman/Anim_Character_Wolfman_Idle.anim",
+            Dc + "Animations/Characters/AnimClips/Shared_Bipeds/Anim_Character_Bipedal_GetHit.anim",
         };
-        const int Idle = 0, Attack = 1, Cast = 2;
+        const int Idle = 0, Attack = 1, Cast = 2, WitchIdle = 3, WolfIdle = 4, Hit = 5;
+        /// <summary>"knight", "witch", "wolfman": an idle clip by name.</summary>
+        static int IdleOf(string name) => name == "witch" ? WitchIdle : name == "wolfman" ? WolfIdle : Idle;
+        /// <summary>The far arm's source: every clip holds the mannequin's left arm as a shield or staff hand (held out
+        /// forward), so the far arm takes a free arm's curves instead: the near (sword-side) arm of an idle clip, bent the
+        /// natural way, sampled on a second hidden mannequin and carried by the main one's chest. "wolfman" (default: hung
+        /// back, for balance in the swing), "witch" (hand near the front of the hip), or "" for the clip's own left arm.</summary>
+        static int ArmOf(string name) => name == "witch" ? WitchIdle : name == "wolfman" ? WolfIdle : -1;
+        /// <summary>The one constant turn at the shoulder each source gets (set by eye on the stand-in, degrees, + = forward):
+        /// as it comes, the arm hangs straight behind the torso, unseen.</summary>
+        static float TrimOf(string name) => !float.IsNaN(FarArmTrim) ? FarArmTrim : name == "wolfman" ? -25 : name == "witch" ? 20 : 0;
+        /// <summary>The far arm's near-arm counterpart (its curve source).</summary>
+        static readonly Dictionary<string, string> FarFrom = new Dictionary<string, string>
+        {
+            ["arm_far_upper"] = "arm_near_upper", ["arm_far_lower"] = "arm_near_lower", ["hand_far"] = "hand_near",
+        };
+        /// <summary>Overrides TrimOf when set (degrees; NaN = each source's own).</summary>
+        public static float FarArmTrim = float.NaN;
         const string SaveKey = "drakepg.save";
         const string HeroName = "DollTest";
         const string QueueKey = "drakepg.dolltest.queue";
@@ -71,7 +91,7 @@ namespace Drakepg.EditorTools
         [Serializable]
         class Job
         {
-            public string kitRoot, outDir, gear, steps, monster;
+            public string kitRoot, outDir, gear, steps, monster, later, idle, farArm;
             public int fps, width, seed;
             public float swapSeconds;
             public bool flat;
@@ -419,7 +439,10 @@ namespace Drakepg.EditorTools
         {
             public Kit Kit;
             public Puppet Pu;
-            public float Dens;          // texels per canvas px (the game's hero picture is 960 canvas px tall)
+            public Puppet Arm;          // the far arm's source (a second hidden mannequin), or null: the clip's own left arm
+            public int ArmClip = -1;
+            public float Trim;          // its constant turn at the shoulder (TrimOf)
+            public float Dens;         // texels per canvas px (the game's hero picture is 960 canvas px tall)
             public float Unit;          // texels per mannequin unit (by leg length)
             public Vector2 Target;      // where the feet stand: x = the two feet's middle, y = the ground, texels in the doll texture
             public int W, H;
@@ -436,7 +459,10 @@ namespace Drakepg.EditorTools
             {
                 foreach (var p in Kit.Pieces)
                 {
-                    p.Angle = Pu.Angle(p.Name) - p.Rest;
+                    // the far arm: the free arm's curve, kept on the main mannequin's chest (its turn relative to the chest)
+                    p.Angle = (Arm != null && FarFrom.TryGetValue(p.Name, out var src)
+                        ? Arm.Angle(src) + Pu.Angle("chest") - Arm.Angle("chest") + Trim
+                        : Pu.Angle(p.Name)) - p.Rest;
                     if (p.Parent == null) { p.P = Vector2.zero; continue; }
                     var q = p.Parent;
                     var local = new Vector2(p.At.x - q.Pin.x, -(p.At.y - q.Pin.y)) * S;
@@ -454,6 +480,12 @@ namespace Drakepg.EditorTools
                     var q = p.Parent;
                     p.P = q.P + new Vector2(p.At.x - q.Pin.x, -(p.At.y - q.Pin.y)) * S;
                 }
+            }
+
+            /// <summary>The far arm's source clip at this time (looped).</summary>
+            public void SampleArm(float t)
+            {
+                if (Arm != null) Arm.Sample(ArmClip, Mathf.Repeat(t, Arm.Clips[ArmClip].length));
             }
 
             public Vector2 Point(Piece p, Vector2 hullPt) => p.P + Rot(hullPt * S, p.Angle);
@@ -573,6 +605,7 @@ namespace Drakepg.EditorTools
             public void Destroy()
             {
                 Pu?.Destroy();
+                Arm?.Destroy();
                 foreach (var r in new[] { Pre, Out }) if (r != null) { r.Release(); UnityEngine.Object.DestroyImmediate(r); }
             }
         }
@@ -649,9 +682,10 @@ ENDCG } } }";
         /// = where the feet stand in it. `feetX`/`groundY`: the game picture's feet middle and ground row (texels) and
         /// `pivot`: its pivot, so the returned pivot stands the doll where today's hero stands.
         /// </summary>
-        static Doll Build(Kit kit, Puppet pu, float dens, out string note)
+        static Doll Build(Kit kit, Puppet pu, Puppet arm, int armClip, float trim, float dens, out string note)
         {
-            var d = new Doll { Kit = kit, Pu = pu, Dens = dens };
+            var d = new Doll { Kit = kit, Pu = pu, Arm = armClip >= 0 ? arm : null, ArmClip = armClip, Trim = trim, Dens = dens };
+            if (d.Arm == null) arm?.Destroy();
             var ourLeg = 0f;
             foreach (var n in new[] { "leg_near_upper", "leg_near_lower" })
             {
@@ -666,6 +700,7 @@ ENDCG } } }";
                 for (int f = 0; f <= n; f += 2)
                 {
                     pu.Sample(c, f / 60f);
+                    d.SampleArm(f / 60f);
                     d.Target = Vector2.zero;
                     d.Place();
                     var b = d.Bounds();
@@ -691,9 +726,12 @@ ENDCG } } }";
 
         /// <summary>
         /// Stills of the doll (no play run): its rest pose over today's ready-stance picture, idle, the attack's key frames
-        /// and the cast's, side by side on one png, each with its ground line. `gear` as in Run (default: kit a).
+        /// and the cast's, side by side on one png, each with its ground line. `gear` as in Run (default: kit a). A cell is
+        /// `rest` or `clip:seconds` with clip one of idle (the knight's), witch, wolfman (their idles), attack, cast, hit;
+        /// the far arm's source is sampled at the same seconds. `perRow`: cells per row (0: one row).
         /// </summary>
-        public static string Sheet(string kitRoot, string outPng, string gear = "", string frames = "rest idle:0 idle:0.6 attack:0 attack:0.13 attack:0.3 attack:0.47 attack:0.52 attack:0.57 attack:0.62 attack:0.8 cast:0.45")
+        public static string Sheet(string kitRoot, string outPng, string gear = "", string frames = "rest idle:0 idle:0.6 attack:0 attack:0.13 attack:0.3 attack:0.47 attack:0.52 attack:0.57 attack:0.62 attack:0.8 cast:0.45",
+            string farArm = "wolfman", int perRow = 0)
         {
             if (EditorApplication.isPlaying) return "edit mode only";
             var missing = Puppet.Missing();
@@ -706,16 +744,21 @@ ENDCG } } }";
                 kit = LoadKit(kitRoot);
                 SetGear(kit, gear);
                 var pu = Puppet.Make(scene);
+                var armClip = ArmOf(farArm);
+                var arm = armClip >= 0 ? Puppet.Make(scene) : null;
                 var ready = Resources.Load<Sprite>("Art/" + HeroArt + "_sword_ready");
                 var dens = ready != null ? ready.rect.height / 960f : 1;
-                d = Build(kit, pu, dens, out var note);
+                d = Build(kit, pu, arm, armClip, TrimOf(farArm), dens, out var note);
                 var cells = frames.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-                var sheet = new Texture2D(d.W * cells.Length, d.H, TextureFormat.RGBA32, false);
+                var cols = perRow > 0 ? Mathf.Min(perRow, cells.Length) : cells.Length;
+                var rows = (cells.Length + cols - 1) / cols;
+                var sheet = new Texture2D(d.W * cols, d.H * rows, TextureFormat.RGBA32, false);
                 var white = new Color32[sheet.width * sheet.height];
                 for (int i = 0; i < white.Length; i++) white[i] = new Color32(255, 255, 255, 255);
                 sheet.SetPixels32(white);
                 var grab = new Texture2D(d.W, d.H, TextureFormat.RGBA32, false);
                 var feetLog = new System.Text.StringBuilder();
+                var armLog = new System.Text.StringBuilder();
                 Rect readyRect = default, readyUv = default;
                 Texture readyTex = null;
                 if (ready != null)
@@ -739,14 +782,21 @@ ENDCG } } }";
                     }
                     else
                     {
-                        var clip = spec[0] == "attack" ? Attack : spec[0] == "cast" ? Cast : Idle;
-                        pu.Sample(clip, spec.Length > 1 ? float.Parse(spec[1], System.Globalization.CultureInfo.InvariantCulture) : 0);
+                        var clip = spec[0] == "attack" ? Attack : spec[0] == "cast" ? Cast : spec[0] == "hit" ? Hit : IdleOf(spec[0]);
+                        var t = spec.Length > 1 ? float.Parse(spec[1], System.Globalization.CultureInfo.InvariantCulture) : 0;
+                        pu.Sample(clip, t);
+                        d.SampleArm(t);
                         d.Place();
                         d.Render();
                         // planted feet: the doll's ankles against the mannequin's (scaled), from the feet spot
                         float kn = (pu["foot_01_R"].position.x - pu.Go.transform.position.x - pu.FeetMid0) * d.Unit;
                         float kf = (pu["foot_01_L"].position.x - pu.Go.transform.position.x - pu.FeetMid0) * d.Unit;
                         feetLog.Append($" {cells[i]} near {kit["foot_near"].P.x - d.Target.x:0} (m {kn:0}) far {kit["foot_far"].P.x - d.Target.x:0} (m {kf:0});");
+                        // the far arm in the chest's frame: x forward (across the chest), y up along it, texels from the shoulder
+                        Piece ch = kit["chest"], up = kit["arm_far_upper"], lo = kit["arm_far_lower"], hd = kit["hand_far"];
+                        var axis = ch.Angle + ch.Rest;
+                        Vector2 E = Rot(lo.P - up.P, -axis + 90), Hd = Rot(hd.P - up.P, -axis + 90);
+                        armLog.Append($" {cells[i]} up {up.Angle + up.Rest - axis:0} bend {Mathf.DeltaAngle(up.Angle + up.Rest, lo.Angle + lo.Rest):0} elbow ({E.x:0},{E.y:0}) wrist ({Hd.x:0},{Hd.y:0});");
                     }
                     RenderTexture.active = d.Out;
                     grab.ReadPixels(new Rect(0, 0, d.W, d.H), 0, 0);
@@ -754,11 +804,12 @@ ENDCG } } }";
                     RenderTexture.active = null;
                     var px = grab.GetPixels32();
                     var dst = sheet.GetPixels32();
+                    int cx = (i % cols) * d.W, cy = (rows - 1 - i / cols) * d.H;
                     for (int y = 0; y < d.H; y++)
                     for (int x = 0; x < d.W; x++)
                     {
                         var s = px[y * d.W + x];
-                        var j = y * sheet.width + i * d.W + x;
+                        var j = (cy + y) * sheet.width + cx + x;
                         var a = s.a / 255f;
                         var bg = (x == 0 || y == 0 || x == d.W - 1 || y == d.H - 1) ? new Color32(200, 60, 60, 255)
                             : Mathf.Abs(y - d.Target.y) < 1.5f ? new Color32(120, 180, 120, 255) : dst[j];
@@ -772,7 +823,7 @@ ENDCG } } }";
                 UnityEngine.Object.DestroyImmediate(sheet);
                 UnityEngine.Object.DestroyImmediate(grab);
                 return $"sheet {outPng}: {cells.Length} cells of {d.W}x{d.H} ({string.Join(" ", cells)}); today's picture under the rest cell: "
-                    + (readyTex != null ? "yes" : "no (not found)") + "; " + note + "\nankles x (texels):" + feetLog;
+                    + (readyTex != null ? "yes" : "no (not found)") + "; " + note + "\nankles x (texels):" + feetLog + "\nfar arm (chest frame, texels; up = upper arm vs the chest's axis):" + armLog;
             }
             catch (Exception e) { Debug.LogException(e); return "sheet failed: " + e.GetType().Name + ": " + e.Message + " at " + e.StackTrace?.Split('\n')[0]; }
             finally
@@ -839,10 +890,14 @@ ENDCG } } }";
         /// Plays the doll in a recorded fight. Edit mode only; refuses while playing, compiling, recording or while a
         /// LookTest runs. `gear`: what the doll ends up wearing (the standing part swaps helm, gloves, boots one by one
         /// from the first kit to it, `swapSeconds` apart). `flat` (default): the game's squash and stretch and its bend
-        /// (lean, crouch, breath) are held off the hero, as the doll moves itself.
+        /// (lean, crouch, breath) are held off the hero, as the doll moves itself. `later`: more swaps in a later idle
+        /// stretch, "slot:kit@step" (after that step of `steps` has played out, 1-based; no @: after the first), e.g.
+        /// "body:b@3"; empty (default): none. `idle`: knight (default), witch or wolfman. `farArm`: the far arm's curve
+        /// source (see ArmOf; default wolfman). The hero's hit reaction plays the sample's GetHit when he flashes from a hit.
         /// </summary>
         public static string Run(string kitRoot, string outDir, string gear = "helm:b gloves:b boots:b", string steps = LookTest.DefaultSteps,
-            int fps = 30, int width = 1920, string monster = "hedge_troll", int seed = 1, float swapSeconds = 1f, bool flat = true)
+            int fps = 30, int width = 1920, string monster = "hedge_troll", int seed = 1, float swapSeconds = 1f, bool flat = true,
+            string later = "", string idle = "knight", string farArm = "wolfman")
         {
             if (EditorApplication.isPlaying) return "refused: the editor is already playing";
             if (EditorApplication.isCompiling) return "refused: the editor is compiling";
@@ -855,7 +910,7 @@ ENDCG } } }";
             var job = new Job
             {
                 kitRoot = Path.GetFullPath(kitRoot), outDir = Path.GetFullPath(outDir), gear = gear ?? "", steps = steps, fps = fps, width = width,
-                monster = monster, seed = seed, swapSeconds = swapSeconds, flat = flat,
+                monster = monster, seed = seed, swapSeconds = swapSeconds, flat = flat, later = later ?? "", idle = idle ?? "knight", farArm = farArm ?? "",
             };
             SessionState.SetString(QueueKey, JsonUtility.ToJson(job));
             SessionState.SetBool(EnteredKey, true);
@@ -1043,7 +1098,7 @@ ENDCG } } }";
                 if (Time.realtimeSinceStartup - began > 600) { failure = "fight: over 10 minutes"; yield break; }
                 yield return fight.Current;
             }
-            File.WriteAllText(Path.Combine(job.outDir, "track.csv"), "frame,phase,clip,t,hero_x,time_scale,anim_speed\n" + track);
+            File.WriteAllText(Path.Combine(job.outDir, "track.csv"), "frame,phase,clip,t,hero_x,time_scale,anim_speed,far_elbow_x,far_elbow_y,far_hand_x,far_hand_y,far_bend\n" + track);
         }
 
         /// <summary>The kit, the hidden mannequin, the doll's texture and its sprite on the ready-stance key; the game's sword made clear.</summary>
@@ -1054,8 +1109,11 @@ ENDCG } } }";
             var original = Art.Get(readyKey);
             if (original == null) throw new Exception("no game art " + readyKey);
             var pu = Puppet.Make(null);
+            var armClip = ArmOf(job.farArm);
+            var arm = armClip >= 0 ? Puppet.Make(null) : null;
             var dens = original.rect.height / 960f;
-            doll = Build(kit, pu, dens, out var note);
+            doll = Build(kit, pu, arm, armClip, TrimOf(job.farArm), dens, out var note);
+            idleClip = IdleOf(job.idle);
             var feet = FeetOf(original, out _);
             doll.Live = new Texture2D(doll.W, doll.H, TextureFormat.RGBA32, true, true)
             {
@@ -1076,7 +1134,16 @@ ENDCG } } }";
                 var kv = part.Split(':');
                 if (kv.Length == 2) pending.Add((kv[0], kv[1]));
             }
-            pu.Sample(Idle, 0);
+            later = new List<(string, string, int)>();
+            foreach (var part in (job.later ?? "").Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var at = part.Split('@');
+                var kv = at[0].Split(':');
+                var after = at.Length > 1 && int.TryParse(at[1], out var n) ? n : 1;
+                if (kv.Length == 2) later.Add((kv[0], kv[1], after));
+            }
+            pu.Sample(idleClip, 0);
+            doll.SampleArm(0);
             doll.Place();
             doll.Render();
             Cache[readyKey] = dollSprite;
@@ -1097,13 +1164,18 @@ ENDCG } } }";
             }
             flat = job.flat;
             GameRoot.I.StartCoroutine(DriveDoll());
+            note += $"; idle {job.idle}, far arm from {(armClip >= 0 ? job.farArm + $"'s idle (its near arm), turned {doll.Trim:0} deg" : "the clips' own left arm")}"
+                + (later.Count > 0 ? $", later swaps \"{job.later}\"" : "");
             return note + $"; today's feet at {feet.x:0},{feet.y:0} of {o.width}x{o.height}, pivot {original.pivot.x:0},{original.pivot.y:0}";
         }
 
         static List<(string slot, string kit)> pending;
+        static List<(string slot, string kit, int after)> later;
         static bool flat, driving;
-        static int clip = Idle;
-        static float clipT, idleT, blend = 1, phaseT, strikeFrom, minX, homeX;
+        static int clip = Idle, idleClip = Idle;
+        static float clipT, idleT, blend = 1, blendTime = 0.1f, phaseT, strikeFrom, minX, homeX;
+        static object lastFlash;
+        static int lastToken;
         static int prevClip = Idle;
         static float prevT;
         static bool inStop;
@@ -1123,7 +1195,8 @@ ENDCG } } }";
             var known = new HashSet<Transform>();
             Transform world = null;
             phase = "idle";
-            clip = Idle; clipT = 0; idleT = 0; blend = 1;
+            clip = prevClip = idleClip; clipT = 0; idleT = 0; blend = 1; blendTime = 0.1f;
+            lastFlash = null; lastToken = 0;
             while (driving && doll != null)
             {
                 yield return null;
@@ -1134,26 +1207,36 @@ ENDCG } } }";
                 var heroF = GameRoot.I.Screen is BattleScreen ? Drive.Field("hero") : null;
                 var fig = heroF?.GetType().GetField("Fig", Any)?.GetValue(heroF) as Figure;
                 float heroX = heroF != null ? (float)heroF.GetType().GetField("X", Any).GetValue(heroF) : 0;
-                Step(dt, stop, heroX);
+                // the hero hit: the game flashes his picture (Fx.WhiteFlash; a new flash = a new token)
+                var flashed = false;
+                if (fig != null)
+                {
+                    var st = FlashOf(fig, out var token);
+                    flashed = st != null && (st != lastFlash || token != lastToken);
+                    lastFlash = st;
+                    lastToken = token;
+                }
+                Step(dt, stop, heroX, flashed);
                 inStop = stop;
                 var pu = doll.Pu;
-                var w = new float[3];
-                var ts = new float[3];
-                ts[Idle] = idleT % pu.Clips[Idle].length;
+                var w = new float[pu.Clips.Length];
+                var ts = new float[pu.Clips.Length];
+                var idleNow = idleT % pu.Clips[idleClip].length;
                 if (blend >= 1 || prevClip == clip)
                 {
                     w[clip] = 1;
-                    if (clip != Idle) ts[clip] = clipT;
+                    ts[clip] = clip == idleClip ? idleNow : clipT;
                 }
                 else
                 {
                     // into the move (or back to idle) over a short blend
                     w[clip] += blend;
-                    ts[clip] = clip == Idle ? ts[Idle] : clipT;
+                    ts[clip] = clip == idleClip ? idleNow : clipT;
                     w[prevClip] += 1 - blend;
-                    if (prevClip != Idle) ts[prevClip] = prevT;
+                    ts[prevClip] = prevClip == idleClip ? idleNow : prevT;
                 }
                 pu.Mix(w, ts);
+                doll.SampleArm(idleT);
                 doll.Place();
                 doll.CheckEdges();
                 doll.Render();
@@ -1174,26 +1257,50 @@ ENDCG } } }";
                     }
                 }
                 if (recording)
-                    track.Append($"{recFrame},{phase},{clip},{clipT:0.000},{heroX:0.0},{Anim.TimeScale:0.00},{Anim.Speed:0.00}\n");
+                {
+                    // the far arm: elbow and hand from the shoulder (texels, y up), and its bend (forearm minus upper arm,
+                    // degrees; above 0 = the elbow points back, the natural way for a hero facing right)
+                    var k = doll.Kit;
+                    Piece up = k["arm_far_upper"], lo = k["arm_far_lower"], hand = k["hand_far"];
+                    var elbow = lo.P - up.P;
+                    var wrist = hand.P - up.P;
+                    var bend = Mathf.DeltaAngle(up.Angle + up.Rest, lo.Angle + lo.Rest);
+                    track.Append($"{recFrame},{phase},{clip},{clipT:0.000},{heroX:0.0},{Anim.TimeScale:0.00},{Anim.Speed:0.00},"
+                        + $"{elbow.x:0},{elbow.y:0},{wrist.x:0},{wrist.y:0},{bend:0}\n");
+                }
             }
         }
 
         /// <summary>The clip time: idle; a blow's four beats fitted to the game's (raise over the wind-up, held until the
         /// dash, struck across the lunge, frozen in the hit stop, recovered over the follow-through); a cast at its pace.</summary>
-        static void Step(float dt, bool stop, float heroX)
+        static void Step(float dt, bool stop, float heroX, bool flashed)
         {
             var pu = doll.Pu;
             idleT += dt;
-            if (blend < 1) blend = Mathf.Min(1, blend + dt / 0.1f);
+            if (blend < 1)
+            {
+                blend = Mathf.Min(1, blend + dt / blendTime);
+                // the clip being left plays on under the blend (a hit reaction cut short by a move)
+                if (prevClip != idleClip) prevT = Mathf.Min(pu.Clips[prevClip].length, prevT + dt);
+            }
             if (intent != null)
             {
-                prevClip = clip; prevT = clipT;
+                prevClip = clip; prevT = clip == idleClip ? idleT % pu.Clips[idleClip].length : clipT;
                 clip = intent == "attack" ? Attack : Cast;
-                clipT = 0; phaseT = 0; blend = 0;
+                clipT = 0; phaseT = 0; blend = 0; blendTime = 0.1f;
                 phase = intent == "attack" ? "raise" : "cast";
                 homeX = minX = heroX;
                 intent = null;
                 stopFrame = contactFrame = -1;
+                return;
+            }
+            // struck while standing: the sample's get-hit, in fast, out to idle over a longer blend
+            if (flashed && phase == "idle")
+            {
+                prevClip = clip; prevT = clipT;
+                clip = Hit; clipT = 0; phaseT = 0; blend = 0; blendTime = 0.05f;
+                phase = "hit";
+                Beat("hero flashed (hit): get-hit");
                 return;
             }
             phaseT += dt;
@@ -1233,7 +1340,24 @@ ENDCG } } }";
                     clipT += dt;
                     if (clipT >= pu.Clips[Cast].length) ToIdle();
                     break;
+                case "hit":
+                    clipT += dt;
+                    if (clipT >= pu.Clips[Hit].length - HitOut) ToIdle(HitOut);
+                    break;
             }
+        }
+
+        const float HitOut = 0.12f;
+
+        /// <summary>Fx's flash state for this figure (and its token: a new flash counts it up), by reflection.</summary>
+        static object FlashOf(Figure fig, out int token)
+        {
+            token = 0;
+            var dict = typeof(Fx).GetField("flashes", Statics)?.GetValue(null) as IDictionary;
+            if (dict == null || !dict.Contains(fig)) return null;
+            var st = dict[fig];
+            if (st?.GetType().GetField("Token", Any)?.GetValue(st) is int t) token = t;
+            return st;
         }
 
         static void Strike()
@@ -1245,10 +1369,10 @@ ENDCG } } }";
             Beat($"hit stop (game contact); clip contact {stopFrame - contactFrame} frame(s) before it");
         }
 
-        static void ToIdle()
+        static void ToIdle(float blendFor = 0.1f)
         {
             prevClip = clip; prevT = clipT;
-            clip = Idle; blend = 0; phase = "idle";
+            clip = idleClip; blend = 0; blendTime = blendFor; phase = "idle";
         }
 
         static void Beat(string what)
@@ -1369,9 +1493,11 @@ ENDCG } } }";
             var cooldowns = typeof(Battle).GetField("cooldowns", BindingFlags.NonPublic | BindingFlags.Instance);
             var cooldownOrder = typeof(Battle).GetField("cooldownOrder", BindingFlags.NonPublic | BindingFlags.Instance);
             var killed = false;
+            var stepNo = 0;
             foreach (var step in job.steps.Split(' '))
             {
                 if (string.IsNullOrEmpty(step) || !(GameRoot.I.Screen is BattleScreen)) continue;
+                stepNo++;
                 p.Data.Mp = 999;
                 (cooldowns?.GetValue(battle) as Dictionary<string, int>)?.Clear();
                 (cooldownOrder?.GetValue(battle) as List<string>)?.Clear();
@@ -1416,6 +1542,15 @@ ENDCG } } }";
                     yield return new WaitForSeconds(0.3f);
                     yield return new WaitUntil(() => !(GameRoot.I.Screen is BattleScreen) || MenuReady());
                     yield return new WaitForSeconds(0.7f);
+                }
+                // the later swaps: in the idle stretch after their step
+                foreach (var (slot, kitName, after) in later)
+                {
+                    if (after != stepNo || !(GameRoot.I.Screen is BattleScreen)) continue;
+                    var from = Time.realtimeSinceStartup;
+                    yield return new WaitUntil(() => phase == "idle" || Time.realtimeSinceStartup - from > 3);
+                    Beat("later gear: " + Wear(slot, kitName));
+                    yield return new WaitForSeconds(job.swapSeconds);
                 }
             }
             recording = false;
