@@ -216,6 +216,7 @@ namespace Drakepg.EditorTools
                     byName[j.name].Parent = par;
                 }
             foreach (var name in Drivers.Keys) if (!byName.ContainsKey(name)) throw new Exception("the kit has no piece " + name);
+            foreach (var name in byName.Keys) if (!Drivers.ContainsKey(name)) throw new Exception("no mannequin bones drive the piece " + name);
             // parents first
             var done = new HashSet<Piece>();
             while (done.Count < byName.Count)
@@ -1145,6 +1146,7 @@ ENDCG } } }";
             var scene = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
             Doll d = null;
             Kit kit = null;
+            Texture2D sheet = null, grab = null;
             try
             {
                 kit = LoadKit(kitRoot);
@@ -1156,15 +1158,17 @@ ENDCG } } }";
                 var dens = ready != null ? ready.rect.height / 960f : 1;
                 var todayH = 0;
                 if (ready != null) { FeetOf(ready, out var bottom, out var top); todayH = top - bottom + 1; }
-                d = Build(kit, pu, arm, armClip, TurnsOf(farArm), raiseFix, dens, stance, todayH, out var note);
+                string note;
+                try { d = Build(kit, pu, arm, armClip, TurnsOf(farArm), raiseFix, dens, stance, todayH, out note); }
+                catch { pu.Destroy(); arm?.Destroy(); throw; }
                 var cells = frames.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 var cols = perRow > 0 ? Mathf.Min(perRow, cells.Length) : cells.Length;
                 var rows = (cells.Length + cols - 1) / cols;
-                var sheet = new Texture2D(d.W * cols, d.H * rows, TextureFormat.RGBA32, false);
+                sheet = new Texture2D(d.W * cols, d.H * rows, TextureFormat.RGBA32, false);
                 var white = new Color32[sheet.width * sheet.height];
                 for (int i = 0; i < white.Length; i++) white[i] = new Color32(255, 255, 255, 255);
                 sheet.SetPixels32(white);
-                var grab = new Texture2D(d.W, d.H, TextureFormat.RGBA32, false);
+                grab = new Texture2D(d.W, d.H, TextureFormat.RGBA32, false);
                 var feetLog = new System.Text.StringBuilder();
                 var armLog = new System.Text.StringBuilder();
                 var stanceLog = new System.Text.StringBuilder();
@@ -1241,8 +1245,6 @@ ENDCG } } }";
                 sheet.Apply();
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPng)));
                 File.WriteAllBytes(outPng, sheet.EncodeToPNG());
-                UnityEngine.Object.DestroyImmediate(sheet);
-                UnityEngine.Object.DestroyImmediate(grab);
                 return $"sheet {outPng}: {cells.Length} cells of {d.W}x{d.H} ({string.Join(" ", cells)}); today's picture under the rest cell: "
                     + (readyTex != null ? $"yes, {todayH} texels tall" : "no (not found)") + "; " + note + "\nankles x (texels):" + feetLog + "\nfar arm (chest frame, texels; up = upper arm vs the chest's axis):" + armLog
                     + "\nstance:" + stanceLog;
@@ -1250,6 +1252,8 @@ ENDCG } } }";
             catch (Exception e) { Debug.LogException(e); return "sheet failed: " + e.GetType().Name + ": " + e.Message + " at " + e.StackTrace?.Split('\n')[0]; }
             finally
             {
+                if (sheet != null) UnityEngine.Object.DestroyImmediate(sheet);
+                if (grab != null) UnityEngine.Object.DestroyImmediate(grab);
                 d?.Destroy();
                 UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene);
                 ForgetKit();
@@ -1364,7 +1368,14 @@ ENDCG } } }";
         static void OnPlayMode(PlayModeStateChange state)
         {
             if (state == PlayModeStateChange.EnteredPlayMode && SessionState.GetString(QueueKey, "") != "" && !running) WhenReady();
-            if (state == PlayModeStateChange.ExitingPlayMode && (running || SessionState.GetString(QueueKey, "") != "")) { StopDoll(); ResetArt(); }
+            if (state == PlayModeStateChange.ExitingPlayMode && (running || SessionState.GetString(QueueKey, "") != ""))
+            {
+                // stopped mid-run: the recorder's coroutine dies with the scene, so its frame rate is put back here
+                recording = false;
+                Time.captureFramerate = 0;
+                StopDoll();
+                ResetArt();
+            }
             if (state == PlayModeStateChange.EnteredEditMode)
             {
                 if (SessionState.GetString(QueueKey, "") != "")
@@ -1547,7 +1558,9 @@ ENDCG } } }";
             var arm = armClip >= 0 ? Puppet.Make(null) : null;
             var dens = original.rect.height / 960f;
             var feet = FeetOf(original, out var bottom, out var top);
-            doll = Build(kit, pu, arm, armClip, TurnsOf(job.farArm), job.raiseFix, dens, string.IsNullOrEmpty(job.stance) ? DefaultStance : job.stance, top - bottom + 1, out var note);
+            string note;
+            try { doll = Build(kit, pu, arm, armClip, TurnsOf(job.farArm), job.raiseFix, dens, string.IsNullOrEmpty(job.stance) ? DefaultStance : job.stance, top - bottom + 1, out note); }
+            catch { pu.Destroy(); arm?.Destroy(); throw; }
             idleClip = IdleOf(job.idle);
             doll.Live = new Texture2D(doll.W, doll.H, TextureFormat.RGBA32, true, true)
             {
@@ -1967,6 +1980,9 @@ ENDCG } } }";
                         Beat("the killing blow missed, again");
                         yield return new WaitForSeconds(0.5f);
                         SetHp(battle, shown, 1);
+                        p.Data.Mp = 999;
+                        (cooldowns?.GetValue(battle) as Dictionary<string, int>)?.Clear();
+                        (cooldownOrder?.GetValue(battle) as List<string>)?.Clear();
                         intent = move == "attack" ? "attack" : "cast";
                         Drive.Call("Act", act, use);
                     }
@@ -2036,23 +2052,31 @@ ENDCG } } }";
             var rt = new RenderTexture(width, width * 9 / 16, 0);
             var small = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
             var i = 0;
-            while (recording && i < 9000)
+            try
             {
-                yield return new WaitForEndOfFrame();
-                var tex = ScreenCapture.CaptureScreenshotAsTexture();
-                Graphics.Blit(tex, rt);
-                RenderTexture.active = rt;
-                small.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
-                small.Apply();
-                RenderTexture.active = null;
-                File.WriteAllBytes(Path.Combine(dir, $"f{i:0000}.jpg"), small.EncodeToJPG(92));
-                UnityEngine.Object.Destroy(tex);
-                i++;
-                recFrame = i;
+                while (recording && i < 9000)
+                {
+                    yield return new WaitForEndOfFrame();
+                    var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                    Graphics.Blit(tex, rt);
+                    RenderTexture.active = rt;
+                    small.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                    small.Apply();
+                    RenderTexture.active = null;
+                    File.WriteAllBytes(Path.Combine(dir, $"f{i:0000}.jpg"), small.EncodeToJPG(92));
+                    UnityEngine.Object.Destroy(tex);
+                    i++;
+                    recFrame = i;
+                }
             }
-            Time.captureFramerate = 0;
-            UnityEngine.Object.Destroy(rt);
-            UnityEngine.Object.Destroy(small);
+            finally
+            {
+                // a frame that fails to save must not leave the game clock fixed (the fight waits for it at the end)
+                recording = false;
+                Time.captureFramerate = 0;
+                UnityEngine.Object.Destroy(rt);
+                UnityEngine.Object.Destroy(small);
+            }
         }
 
         // --- the art ---
