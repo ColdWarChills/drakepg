@@ -2583,7 +2583,7 @@ namespace Drakepg
                 moveTarget = null;
                 player.Facing = npc.X < player.X ? -1 : 1;
                 NpcHop(npc);
-                GuildPanel.OpenGuild(P, npc.Def, Refresh, HuntTurnedIn);
+                GuildPanel.OpenGuild(P, npc.Def, room.Id, Refresh, HuntTurnedIn);
                 return;
             }
             if (role.Kind == "tower")
