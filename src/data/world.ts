@@ -322,7 +322,7 @@ export const ROOMS: RoomDef[] = [
       { side: 'right', to: 'thornwood_path', label: 'Thornwood' },
       // The north gate to the Frostfangs: the arched door in the town wall at the right of the art.
       { side: 'back', x: 1095, to: 'frostfang_pass', label: 'Frostfang Pass', blocker: 'snowdrift' },
-      // The cottage door at the left of the art leads out to the Spire (its Warden comes with the tower feature).
+      // The arch at the left of the art, into the lane toward the tower, leads out to the Spire (its Warden comes with the tower feature).
       { side: 'back', x: 200, to: 'spire_foot', label: 'The Spire', requiresFeature: 'tower' },
     ],
     npcs: [
