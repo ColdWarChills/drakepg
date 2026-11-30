@@ -247,7 +247,7 @@ namespace Drakepg.EditorTools
             var pose = Path.Combine(root, "pose.json");
             if (File.Exists(pose))
                 foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(pose),
-                    @"""(\w+)""\s*:\s*\{\s*""pin""\s*:\s*\[[^\]]*\]\s*,\s*""ang""\s*:\s*(-?[0-9.]+(?:[eE][-+]?[0-9]+)?)"))
+                    @"""(\w+)""\s*:\s*\{[^{}]*?""ang""\s*:\s*(-?[0-9.]+(?:[eE][-+]?[0-9]+)?)"))
                     if (byName.ContainsKey(m.Groups[1].Value))
                         kit.Stand[m.Groups[1].Value] = -float.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture) * Mathf.Rad2Deg;
             return kit;
@@ -428,6 +428,8 @@ namespace Drakepg.EditorTools
                 solveIk.Invoke(ik, null);
             }
 
+            public bool CanMix => graph.IsValid();
+
             /// <summary>The clips mixed by weight at these times, the limb solvers run.</summary>
             public void Mix(float[] weights, float[] times)
             {
@@ -601,48 +603,48 @@ namespace Drakepg.EditorTools
                 for (int i = 0; i < RefW.Length; i++) RefW[i] = i == clip ? 1 : 0;
             }
 
-            float RefAng(string name)
+            /// <summary>The clips' times now (DriveDoll); with two clips mixed, each is sampled alone for its own change.</summary>
+            public float[] Times;
+            // the stance's change now (Changes): leg angles, toes' x, the feet's lift, the pelvis, and how much of it is moves
+            readonly Dictionary<string, float> chAng = new Dictionary<string, float>();
+            readonly float[] chToeX = new float[2], chLow = new float[2];
+            Vector2 chPelvis;
+            float movesW;
+
+            /// <summary>
+            /// The stance's change now: each clip with weight, alone, against its own standing pose, a move's in full and an
+            /// idle's at IdleShare for the legs and not at all for the feet and hips, mixed by the clips' weights. (Mixing
+            /// the poses first and taking the change after let an idle's own sway in at a move's share while a move blended
+            /// into it: the front knee straightened 20 degrees for four frames after each flinch.)
+            /// </summary>
+            void Changes()
             {
-                float b = float.NaN, s = 0, tw = 0;
+                int n = 0; float tw = 0;
+                for (int i = 0; i < RefW.Length; i++) if (RefW[i] > 0) { n++; tw += RefW[i]; }
+                var alone = n > 1 && Times != null && Pu.CanMix;
+                var one = alone ? new float[RefW.Length] : null;
+                chAng.Clear();
+                foreach (var name in StancePieces) chAng[name] = 0;
+                chPelvis = Vector2.zero; movesW = 0;
+                for (int k = 0; k < 2; k++) { chToeX[k] = 0; chLow[k] = 0; }
                 for (int i = 0; i < RefW.Length; i++)
                 {
                     if (RefW[i] <= 0) continue;
-                    var a = Pu.Refs[i].Ang[name];
-                    if (float.IsNaN(b)) b = a;
-                    s += RefW[i] * Mathf.DeltaAngle(b, a);
-                    tw += RefW[i];
+                    if (alone) { System.Array.Clear(one, 0, one.Length); one[i] = 1; Pu.Mix(one, Times); }
+                    var w = RefW[i] / tw;
+                    float legs = IsLoop(i) ? IdleShare : 1, feet = IsLoop(i) ? 0 : 1;
+                    var r = Pu.Refs[i];
+                    foreach (var name in StancePieces) chAng[name] += w * legs * Mathf.DeltaAngle(r.Ang[name], Pu.Angle(name));
+                    for (int k = 0; k < 2; k++)
+                    {
+                        chToeX[k] += w * feet * (Pu.Toe(k).x - r.Toe[k].x);
+                        chLow[k] += w * feet * (Pu.Low(k) - r.Low[k]);
+                    }
+                    chPelvis += w * feet * (Pu.Pelvis - r.Pelvis);
+                    movesW += w * feet;
                 }
-                return b + s / tw;
-            }
-
-            Vector2 RefPelvis()
-            {
-                Vector2 s = Vector2.zero; float tw = 0;
-                for (int i = 0; i < RefW.Length; i++) if (RefW[i] > 0) { s += RefW[i] * Pu.Refs[i].Pelvis; tw += RefW[i]; }
-                return s / tw;
-            }
-
-            Vector2 RefToe(int leg)
-            {
-                Vector2 s = Vector2.zero; float tw = 0;
-                for (int i = 0; i < RefW.Length; i++) if (RefW[i] > 0) { s += RefW[i] * Pu.Refs[i].Toe[leg]; tw += RefW[i]; }
-                return s / tw;
-            }
-
-            float RefLow(int leg)
-            {
-                float s = 0, tw = 0;
-                for (int i = 0; i < RefW.Length; i++) if (RefW[i] > 0) { s += RefW[i] * Pu.Refs[i].Low[leg]; tw += RefW[i]; }
-                return s / tw;
-            }
-
-            /// <summary>How much of the clips' change the legs (`feet` false) or the feet's place and lift (`feet` true) take
-            /// now: a move's in full, an idle's at IdleShare for the legs and not at all for the feet.</summary>
-            float Share(bool feet)
-            {
-                float s = 0, tw = 0;
-                for (int i = 0; i < RefW.Length; i++) if (RefW[i] > 0) { s += RefW[i] * (IsLoop(i) ? (feet ? 0 : IdleShare) : 1); tw += RefW[i]; }
-                return s / tw;
+                // back to the mixed pose for everything above the hips
+                if (alone) Pu.Mix(RefW, Times);
             }
 
             /// <summary>Every piece's pin and angle for the mannequin's pose now (hips pin at the origin).</summary>
@@ -655,13 +657,13 @@ namespace Drakepg.EditorTools
                     var s = Mathf.Clamp01((NearRaise() - RaiseFrom) / (RaiseTop - RaiseFrom));
                     nearExtra = RaiseExtra * s * s * (3 - 2 * s);
                 }
-                var share = Stance ? Share(false) : 1;
+                if (Stance) Changes();
                 foreach (var p in Kit.Pieces)
                 {
                     if (Stance && StancePieces.Contains(p.Name))
                     {
                         // his standing pose + the clip's change from its own standing pose
-                        p.Angle = Kit.Stand[p.Name] + share * Mathf.DeltaAngle(RefAng(p.Name), Pu.Angle(p.Name));
+                        p.Angle = Kit.Stand[p.Name] + chAng[p.Name];
                         // a knee never bends backward: the shin at least MinBend behind the thigh
                         if (p.Name.StartsWith("leg_") && p.Name.EndsWith("_lower"))
                         {
@@ -764,10 +766,11 @@ namespace Drakepg.EditorTools
                 var baseA = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
                 var a = Mathf.Acos(Mathf.Clamp((l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), -1, 1)) * Mathf.Rad2Deg;
                 // knee forward (+x for a hero facing right): the thigh turned counterclockwise from the hip-to-ankle line
-                var thighDir = baseA + a;
+                var straight = d.magnitude > l1 + l2 - 0.01f;
+                var thighDir = straight ? baseA : baseA + a;
                 var knee = th.P + l1 * new Vector2(Mathf.Cos(thighDir * Mathf.Deg2Rad), Mathf.Sin(thighDir * Mathf.Deg2Rad));
                 var toAnkle = at - knee;
-                var shinDir = d.magnitude > l1 + l2 - 0.01f ? thighDir : Mathf.Atan2(toAnkle.y, toAnkle.x) * Mathf.Rad2Deg;
+                var shinDir = straight ? thighDir : Mathf.Atan2(toAnkle.y, toAnkle.x) * Mathf.Rad2Deg;
                 th.Angle = thighDir - Mathf.Atan2(b1.y, b1.x) * Mathf.Rad2Deg;
                 sh.Angle = shinDir - Mathf.Atan2(b2.y, b2.x) * Mathf.Rad2Deg;
                 Hang(sh);
@@ -783,12 +786,11 @@ namespace Drakepg.EditorTools
             {
                 SolveRel();
                 var ask = new Vector2[2];
-                var feetShare = Share(true);
                 for (int i = 0; i < 2; i++)
                 {
                     var foot = Kit[Legs[i].foot];
-                    Lift[i] = Mathf.Max(0, (Pu.Low(i) - RefLow(i)) * Unit * feetShare);
-                    var toe = Target.x + standToe[i].x + (Pu.Toe(i).x - RefToe(i).x) * Unit * feetShare;
+                    Lift[i] = Mathf.Max(0, chLow[i] * Unit);
+                    var toe = Target.x + standToe[i].x + chToeX[i] * Unit;
                     var tip = ToeAt(foot) - foot.P;
                     Need[i] = new Vector2(toe - tip.x, Target.y + StandLow[i] + Lift[i] - LowBelowPin(foot));
                     ask[i] = Need[i] - foot.P;
@@ -797,8 +799,8 @@ namespace Drakepg.EditorTools
                 // mannequin's own pelvis goes from its standing place (scaled), a smooth path its animator drew (from the
                 // legs' angles a lunge sank 250 texels and jumped 100 in a frame where a foot landed)
                 var askOff = (ask[0] + ask[1]) / 2;
-                var pelvisOff = Target + standHip + (Pu.Pelvis - RefPelvis()) * Unit - Kit["hips"].P;
-                var off = Vector2.Lerp(askOff, pelvisOff, feetShare);
+                var pelvisOff = movesW > 0 ? Target + standHip + chPelvis / movesW * Unit - Kit["hips"].P : askOff;
+                var off = Vector2.Lerp(askOff, pelvisOff, movesW);
                 // the hips down until both legs reach their feet with the knee a little bent (a lifted foot too: the clip
                 // puts it where the mannequin's own leg reaches)
                 Drop = 0;
@@ -808,7 +810,7 @@ namespace Drakepg.EditorTools
                     var reach = (Bone(th).magnitude + Bone(sh).magnitude) * S * Mathf.Cos(MinBend * 0.5f * Mathf.Deg2Rad);
                     var hip = th.P + off;
                     float dx = Need[i].x - hip.x, dy = Need[i].y - hip.y;
-                    if (dx * dx + dy * dy > reach * reach && Mathf.Abs(dx) < reach) Drop = Mathf.Max(Drop, -dy - Mathf.Sqrt(reach * reach - dx * dx));
+                    if (dx * dx + dy * dy > reach * reach) Drop = Mathf.Max(Drop, -dy - Mathf.Sqrt(Mathf.Max(0, reach * reach - dx * dx)));
                 }
                 off.y -= Drop;
                 foreach (var p in Kit.Pieces) p.P += off;
@@ -816,7 +818,8 @@ namespace Drakepg.EditorTools
             }
 
             /// <summary>For logs: knee bends (degrees, negative = knee forward), the feet's spread (ankle to ankle, texels),
-            /// each foot's lowest point against the ground plus its lift, the toes against where they should be, the height.</summary>
+            /// each foot's lowest point against the ground plus its lift, the toes against where they should be, the height (the
+            /// outline box without the sword: a raised arm counts), the hips' pin from the feet spot.</summary>
             public string Stats()
             {
                 var s = new System.Text.StringBuilder();
@@ -1691,6 +1694,7 @@ ENDCG } } }";
                 doll.ArmW = 0;
                 for (int i = 0; i < w.Length; i++) if (w[i] > 0) doll.ArmW += w[i] * ArmW(pu, i, ts[i]);
                 doll.RefW = w;
+                doll.Times = ts;
                 doll.UpdateRaised();
                 doll.Place();
                 doll.CheckEdges();
@@ -1807,7 +1811,7 @@ ENDCG } } }";
         const float HitOut = 0.12f;
 
         const string StanceCsvHeader = "near_bend,near_foot,near_low,near_lift,near_ank_x,near_ank_y,near_miss,far_bend,far_foot,far_low,far_lift,far_ank_x,far_ank_y,far_miss,spread,height,drop,hip_x,hip_y";
-        static string StanceCsv() => doll != null && doll.Stance ? doll.Csv() : "";
+        static string StanceCsv() => doll != null && doll.Stance ? doll.Csv() : new string(',', StanceCsvHeader.Split(',').Length - 1);
 
         /// <summary>Fx's flash state for this figure (and its token: a new flash counts it up), by reflection.</summary>
         static object FlashOf(Figure fig, out int token)
