@@ -298,7 +298,7 @@ export const BALANCE = {
   monsterWanderSpeed: 50,
   monsterChaseSpeed: 150,
   /** Distance at which a roaming monster notices and chases you. */
-  monsterAggroRange: 260,
+  monsterAggroRange: 200,
   /** Seconds of safety after fleeing, so the same monster can't instantly re-engage. */
   fleeGraceSeconds: 2,
   /**

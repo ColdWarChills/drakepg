@@ -43,7 +43,7 @@ namespace Drakepg.Rules
         static bool ExitVisible(Player player, RoomExit exit)
         {
             if (exit.Side != "back" && exit.Side != "down") return true;
-            return exit.RequiresQuest == null || Quests.Status(player, Db.Quest(exit.RequiresQuest)) != "locked";
+            return !Travel.ExitHidden(player, exit);
         }
 
         static HashSet<string> ShownRooms(Player player, string here)

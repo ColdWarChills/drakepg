@@ -144,7 +144,7 @@ namespace Drakepg.Rules
                 rooms.Add(id);
                 if (!visited.Contains(id)) continue;
                 foreach (var e in Db.Room(id).Exits)
-                    if (!roomSet.Contains(e.To) && (e.RequiresQuest == null || player.Data.Quests.ContainsKey(e.RequiresQuest))) queue.Enqueue(e.To);
+                    if (!roomSet.Contains(e.To) && (e.RequiresQuest == null || player.Data.Quests.ContainsKey(e.RequiresQuest)) && (e.RequiresFeature == null || Features.On(player, e.RequiresFeature))) queue.Enqueue(e.To);
             }
             var zones = new List<string>();
             foreach (var id in rooms)

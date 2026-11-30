@@ -162,8 +162,14 @@ namespace Drakepg.Rules
 
         public static bool IsGuard(RoomDef room) => room.Boss != null && room.Boss.QuestId == null;
 
+        /// <summary>A way that isn't there yet: its quest can't be picked up, or its system hasn't opened (the Spire before its chapter).</summary>
+        public static bool ExitHidden(Player player, RoomExit exit) =>
+            (exit.RequiresFeature != null && !Features.On(player, exit.RequiresFeature)) ||
+            (exit.RequiresQuest != null && Quests.Status(player, Db.Quest(exit.RequiresQuest)) == "locked");
+
         public static bool ExitOpen(Player player, RoomDef room, RoomExit exit)
         {
+            if (exit.RequiresFeature != null && !Features.On(player, exit.RequiresFeature)) return false;
             if (exit.RequiresQuest != null && !Quests.Started(player, exit.RequiresQuest)) return false;
             return !exit.Guarded || RoomBoss(player, room) == null;
         }

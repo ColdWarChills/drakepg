@@ -441,7 +441,7 @@
   "walkSpeed": 300,
   "monsterWanderSpeed": 50,
   "monsterChaseSpeed": 150,
-  "monsterAggroRange": 260,
+  "monsterAggroRange": 200,
   "fleeGraceSeconds": 2,
   "retryGraceSeconds": 3
  },
@@ -9096,7 +9096,8 @@
      "label": "Old Mill Road"
     },
     {
-     "side": "left",
+     "side": "back",
+     "x": 225,
      "to": "brindlemoor",
      "label": "Brindlemoor",
      "guarded": true,
@@ -9200,7 +9201,8 @@
      "side": "back",
      "x": 247,
      "to": "spire_foot",
-     "label": "The Spire"
+     "label": "The Spire",
+     "requiresFeature": "tower"
     }
    ],
    "npcs": [

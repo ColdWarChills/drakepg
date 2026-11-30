@@ -651,6 +651,8 @@ export interface RoomExit {
   label: string;
   /** Exit stays blocked until this quest is accepted (or done). */
   requiresQuest?: string;
+  /** Exit isn't there at all (not drawn, not on the map) until this system opens, e.g. the Spire's door. */
+  requiresFeature?: string;
   /** Exit stays blocked while the room's gate guard (a `boss` without a quest) stands. */
   guarded?: boolean;
   /** What blocks it until then. Default thorns. */

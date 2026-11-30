@@ -188,7 +188,7 @@ export function reachableZones(player: Player): string[] {
     // One room past where you've been, like the map's "?" rooms.
     if (!visited.has(id)) continue;
     for (const e of db.room(id).exits) {
-      if (!rooms.has(e.to) && (!e.requiresQuest || player.data.quests[e.requiresQuest] !== undefined)) queue.push(e.to);
+      if (!rooms.has(e.to) && (!e.requiresQuest || player.data.quests[e.requiresQuest] !== undefined) && (!e.requiresFeature || featureOn(player, e.requiresFeature))) queue.push(e.to);
     }
   }
   const zones = new Set<string>();

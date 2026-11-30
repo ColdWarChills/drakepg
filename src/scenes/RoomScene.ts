@@ -11,10 +11,10 @@ import { makeElite, rollElite } from '../game/Elites';
 import { activeHunts, anyHuntReady, huntGoal, huntWantsElite, rankId, type TurnInHunt } from '../game/Guild';
 import { isLucky, makeImpling, rollLucky } from '../game/Lucky';
 import { Player } from '../game/Player';
-import { acceptQuest, activeQuests, questForNpc, questNeedsKill, questProgress, questStatus, questWaitingOnRank, questWantsElite, turnInQuest } from '../game/Quests';
+import { acceptQuest, activeQuests, questForNpc, questNeedsKill, questProgress, questWaitingOnRank, questWantsElite, turnInQuest } from '../game/Quests';
 import { saveSettings, settings } from '../game/settings';
 import { SaveSystem } from '../game/SaveSystem';
-import { RECALL_SCROLL, coachStops, exitOpen, isGuard, recallCheck, ride, roomBoss, useRecall, visitRoom } from '../game/Travel';
+import { RECALL_SCROLL, coachStops, exitHidden, exitOpen, isGuard, recallCheck, ride, roomBoss, useRecall, visitRoom } from '../game/Travel';
 import { defaultRng, weightedPick } from '../game/rng';
 import { MIMIC_UID, rollChest, rollChestLoot } from '../game/Chests';
 import { session, type Chest, type RoamingMonster } from '../game/session';
@@ -668,7 +668,7 @@ export class RoomScene extends Phaser.Scene {
     const [top] = this.room.walk;
     const x = exit.x!;
     // A sealed way you can't open yet is just clutter: show it once its quest can be picked up.
-    if (exit.requiresQuest && questStatus(session.player, db.quest(exit.requiresQuest)) === 'locked') return;
+    if (exitHidden(session.player, exit)) return;
     if (exit.frame) this.drawDoorway(x, exit.frame);
     if (!this.exitOpen(exit)) {
       this.drawBackBlocker(x, exit.blocker ?? 'barricade');
@@ -753,7 +753,7 @@ export class RoomScene extends Phaser.Scene {
         e.side === 'back' &&
         Math.abs(p.x - e.x!) < 50 &&
         p.y <= top + 8 &&
-        !(e.requiresQuest && questStatus(session.player, db.quest(e.requiresQuest)) === 'locked'),
+        !exitHidden(session.player, e),
     );
   }
 

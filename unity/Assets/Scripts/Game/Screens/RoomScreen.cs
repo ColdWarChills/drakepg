@@ -179,6 +179,7 @@ namespace Drakepg
 
             var firstVisit = Travel.VisitRoom(P, room.Id);
             SaveLocation();
+            PreloadNeighbours();
             if (data.Via == "spawn" && data.Recalled)
             {
                 Sfx.Play("recall");
@@ -372,6 +373,20 @@ namespace Drakepg
 
         List<RoamingMonster> Roamers() =>
             mobs.Select(x => new RoamingMonster { Uid = x.Uid, MonsterId = x.Def.Id, Elite = x.Elite, X = x.X, Y = x.Y }).ToList();
+
+        /// <summary>The pictures of the rooms next door (backgrounds, people, the monsters that live there) load in the background now.</summary>
+        void PreloadNeighbours()
+        {
+            foreach (var exit in room.Exits)
+            {
+                if (Travel.ExitHidden(P, exit) || !Db.HasRoom(exit.To)) continue;
+                var next = Db.Room(exit.To);
+                Art.Preload(Art.Pick(next.Background));
+                foreach (var npc in next.Npcs) Art.Preload(Art.Pick(npc.Look?.Art));
+                if (next.ZoneId != null) foreach (var e in Db.Zone(next.ZoneId).Encounters) Art.Preload(Art.Pick(Db.Monster(e.MonsterId).Look?.Art));
+                if (next.Boss != null) Art.Preload(Art.Pick(Db.Monster(next.Boss.MonsterId).Look?.Art));
+            }
+        }
 
         /// <summary>Keep this room's survivors and chest for when you come back.</summary>
         void RememberRoom()
@@ -895,8 +910,8 @@ namespace Drakepg
         void DrawBackExit(RoomExit exit)
         {
             var x = (float)exit.X;
-            // A sealed way you can't open yet is just clutter: show it once its quest can be picked up.
-            if (exit.RequiresQuest != null && Quests.Status(P, Db.Quest(exit.RequiresQuest)) == "locked") return;
+            // A sealed way you can't open yet is just clutter: show it once its quest can be picked up (or its system opens).
+            if (Travel.ExitHidden(P, exit)) return;
             if (exit.Frame != null) DrawDoorway(x, exit.Frame);
             if (!ExitOpen(exit))
             {
@@ -967,7 +982,7 @@ namespace Drakepg
         /// <summary>The back exit whose doorway the player is standing in (it sits at the top of the walkable strip).</summary>
         RoomExit BackExitAt(Actor p) =>
             room.Exits.FirstOrDefault(e => e.Side == "back" && Math.Abs(p.X - (float)e.X) < 50 && p.Y <= Top + 8 &&
-                !(e.RequiresQuest != null && Quests.Status(P, Db.Quest(e.RequiresQuest)) == "locked"));
+                !Travel.ExitHidden(P, e));
 
         bool ExitOpen(RoomExit exit) => Travel.ExitOpen(P, room, exit);
 
@@ -1697,9 +1712,10 @@ namespace Drakepg
             if (leaving) return;
             leaving = true;
             ShowPrompt(false);
-            // Arrive at the way back: the destination's exit to this room, else the opposite edge.
+            // Arrive at the way back: the destination's exit to this room, else the opposite edge (through a door at the
+            // back with no way back, in from the front).
             var back = Db.Room(exit.To).Exits.FirstOrDefault(e => e.To == room.Id);
-            var side = back?.Side ?? (exit.Side == "right" ? "left" : "right");
+            var side = back?.Side ?? (exit.Side == "back" ? "down" : exit.Side == "right" ? "left" : "right");
             var next = RoomArrival.Exit(exit.To, side, player.Y, back?.X is double bx ? (float)bx : (float?)null);
             RememberRoom();
             GameRoot.I.Go(new RoomScreen(next));

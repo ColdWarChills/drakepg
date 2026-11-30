@@ -274,7 +274,8 @@ export const ROOMS: RoomDef[] = [
     ambient: ['dust'],
     exits: [
       { side: 'right', to: 'road_mill', label: 'Old Mill Road' },
-      { side: 'left', to: 'brindlemoor', label: 'Brindlemoor', guarded: true, blocker: 'barricade' },
+      // Through the town gate drawn in the picture; you come into Brindlemoor from the front (the road stays one way).
+      { side: 'back', x: 225, to: 'brindlemoor', label: 'Brindlemoor', guarded: true, blocker: 'barricade' },
     ],
     npcs: [
       {
@@ -322,7 +323,7 @@ export const ROOMS: RoomDef[] = [
       // The north gate to the Frostfangs: the arched door in the town wall at the right of the art.
       { side: 'back', x: 1108, to: 'frostfang_pass', label: 'Frostfang Pass', requiresQuest: 'cold_scale', blocker: 'snowdrift' },
       // The cottage door at the left of the art leads out to the Spire (its Warden comes with the tower feature).
-      { side: 'back', x: 247, to: 'spire_foot', label: 'The Spire' },
+      { side: 'back', x: 247, to: 'spire_foot', label: 'The Spire', requiresFeature: 'tower' },
     ],
     npcs: [
       {

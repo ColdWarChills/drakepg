@@ -3,7 +3,8 @@ import { db } from '../data/db';
 import type { RoomDef, RoomExit } from '../data/types';
 import { ROOMS } from '../data/world';
 import type { Player } from './Player';
-import { questStarted } from './Quests';
+import { featureOn } from './Features';
+import { questStarted, questStatus } from './Quests';
 
 /**
  * Where you've been, the Recall Scroll and the town drivers. Walking into a town makes it the scroll's destination;
@@ -37,8 +38,15 @@ export function isGuard(room: RoomDef): boolean {
   return !!room.boss && !room.boss.questId;
 }
 
+/** A way that isn't there yet: its quest can't be picked up, or its system hasn't opened (the Spire before its chapter). */
+export function exitHidden(player: Player, exit: RoomExit): boolean {
+  if (exit.requiresFeature && !featureOn(player, exit.requiresFeature)) return true;
+  return !!exit.requiresQuest && questStatus(player, db.quest(exit.requiresQuest)) === 'locked';
+}
+
 /** Can you walk through it: its quest is accepted, and no gate guard stands in front of it. */
 export function exitOpen(player: Player, room: RoomDef, exit: RoomExit): boolean {
+  if (exit.requiresFeature && !featureOn(player, exit.requiresFeature)) return false;
   if (exit.requiresQuest && !questStarted(player, exit.requiresQuest)) return false;
   return !exit.guarded || roomBoss(player, room) === null;
 }
