@@ -5,7 +5,7 @@ import { ROOMS } from '../data/world';
 import { anyHuntReady, huntTargets } from './Guild';
 import type { Player } from './Player';
 import { questStatus } from './Quests';
-import { exitOpen } from './Travel';
+import { exitHidden, exitOpen } from './Travel';
 
 /**
  * What the map shows, kept free of Phaser. Visited rooms show in full; rooms next to them show as "?";
@@ -60,7 +60,7 @@ export interface AreaMap {
 /** A sealed back or down exit isn't drawn in the room until its quest can be picked up, so the map hides it too. */
 function exitVisible(player: Player, exit: RoomExit): boolean {
   if (exit.side !== 'back' && exit.side !== 'down') return true;
-  return !exit.requiresQuest || questStatus(player, db.quest(exit.requiresQuest)) !== 'locked';
+  return !exitHidden(player, exit);
 }
 
 /** Rooms on the map: everywhere you've been, plus the rooms one step from there. */

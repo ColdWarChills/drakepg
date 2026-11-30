@@ -148,7 +148,7 @@ namespace Drakepg.Rules
                 {
                     // A way held by a story boss counts once the boss is down.
                     if (e.Guarded && room.Boss?.QuestId != null && !Travel.ExitOpen(player, room, e)) continue;
-                    if (!roomSet.Contains(e.To) && (e.RequiresQuest == null || player.Data.Quests.ContainsKey(e.RequiresQuest))) queue.Enqueue(e.To);
+                    if (!roomSet.Contains(e.To) && (e.RequiresQuest == null || player.Data.Quests.ContainsKey(e.RequiresQuest)) && (e.RequiresFeature == null || Features.On(player, e.RequiresFeature))) queue.Enqueue(e.To);
                 }
             }
             var zones = new List<string>();

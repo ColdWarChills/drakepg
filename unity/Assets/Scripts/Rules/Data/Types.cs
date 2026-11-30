@@ -503,6 +503,8 @@ namespace Drakepg.Rules
         public string Frame;
         public string To, Label;
         public string RequiresQuest;
+        /// <summary>Not there at all (not drawn, not on the map) until this system opens, e.g. the Spire's door.</summary>
+        public string RequiresFeature;
         public bool Guarded;
         public string Blocker;
     }

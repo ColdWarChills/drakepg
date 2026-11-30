@@ -26,6 +26,8 @@ namespace Drakepg.Rules
         public string RoomId;
         public List<RoamingMonster> Monsters = new List<RoamingMonster>();
         public int FightingUid;
+        /// <summary>When the fight began (real seconds): the room's refill clock stops for the fight.</summary>
+        public double At;
     }
 
     /// <summary>A room as you left it: who was still alive, and when its next monster is due.</summary>
@@ -38,7 +40,8 @@ namespace Drakepg.Rules
     }
 
     /// <summary>
-    /// A fight room refills one monster per `BALANCE.respawnSeconds`, whether you stand in it, fight from it or are away.
+    /// A fight room refills one monster per `BALANCE.respawnSeconds` while you stand in it or are away (the clock stops
+    /// during a fight from it: RoomScreen moves it on by the fight's length).
     /// One clock per room: it starts when the room drops below its count, each tick brings one monster back, and it
     /// stops once the room is full again.
     /// </summary>

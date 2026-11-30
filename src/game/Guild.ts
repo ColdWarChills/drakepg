@@ -193,7 +193,7 @@ export function reachableZones(player: Player): string[] {
     for (const e of room.exits) {
       // A way held by a story boss counts once the boss is down.
       if (e.guarded && room.boss?.questId && !exitOpen(player, room, e)) continue;
-      if (!rooms.has(e.to) && (!e.requiresQuest || player.data.quests[e.requiresQuest] !== undefined)) queue.push(e.to);
+      if (!rooms.has(e.to) && (!e.requiresQuest || player.data.quests[e.requiresQuest] !== undefined) && (!e.requiresFeature || featureOn(player, e.requiresFeature))) queue.push(e.to);
     }
   }
   const zones = new Set<string>();

@@ -302,10 +302,10 @@ export const BALANCE = {
 
   // Exploration
   /**
-   * A fight room short of its monsters gets one back per this many seconds. Unity: the room's clock runs whether you
-   * stand in it, fight from it or are away (`RoomRefill` in Rules/Session.cs). Web: only while you are away.
+   * A fight room short of its monsters gets one back per this many seconds. Unity: the room's clock runs while you
+   * stand in it or are away and stops during a fight from it (`RoomRefill` in Rules/Session.cs). Web: only while you are away.
    */
-  respawnSeconds: 25,
+  respawnSeconds: 40,
   /** Chance a freshly filled monster room has a treasure chest, and that a chest is a mimic. */
   chest: { chance: 0.3, mimicChance: 0.25 },
   /** Player walk speed in px/s (horizontal; vertical is 70% of this). */
@@ -313,7 +313,7 @@ export const BALANCE = {
   monsterWanderSpeed: 50,
   monsterChaseSpeed: 150,
   /** Distance at which a roaming monster notices and chases you. */
-  monsterAggroRange: 260,
+  monsterAggroRange: 200,
   /** Seconds of safety after fleeing, so the same monster can't instantly re-engage. */
   fleeGraceSeconds: 2,
   /**

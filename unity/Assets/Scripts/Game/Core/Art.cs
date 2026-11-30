@@ -37,6 +37,20 @@ namespace Drakepg
             return s;
         }
 
+        static readonly HashSet<string> loading = new HashSet<string>();
+
+        /// <summary>Start loading a picture in the background, so the room that needs it next opens without a stall.</summary>
+        public static void Preload(string key)
+        {
+            if (!Has(key) || cache.ContainsKey(key) || !loading.Add(key)) return;
+            var req = Resources.LoadAsync<Sprite>("Art/" + key);
+            req.completed += _ =>
+            {
+                loading.Remove(key);
+                if (!cache.ContainsKey(key)) cache[key] = req.asset as Sprite;
+            };
+        }
+
         /// <summary>The first key in the list that has art.</summary>
         public static string Pick(IEnumerable<string> refs)
         {
