@@ -325,6 +325,8 @@ namespace Drakepg
             VisualElement heroView;
             /// <summary>The hero's stat lines before an equip, so the render after it can light up the ones that changed.</summary>
             List<string> statsBefore;
+            /// <summary>HP and MP before a potion drunk in the bag, so the render after it fills the bars from there.</summary>
+            double? hpBefore, mpBefore;
 
             static float Now => Time.realtimeSinceStartup;
             static bool InputBlocked => GameRoot.I != null && GameRoot.I.Screen?.InputEnabled == false;
@@ -524,6 +526,12 @@ namespace Drakepg
                 var col = Flow(c);
                 Ui.Place(col, 20, 388);
                 col.style.width = 284;
+                // HP and MP now, as on the room screen: a potion drunk here fills them without closing the bag
+                var bars = Row(col, 60);
+                bars.style.marginBottom = 8;
+                Bar(bars, 12, Palette.Hp, "HP ", player.Hp, player.MaxHp, hpBefore);
+                Bar(bars, 44, Palette.Mp, "MP ", player.Mp, player.MaxMp, mpBefore);
+                hpBefore = mpBefore = null;
                 for (int i = 0; i < lines.Count; i++)
                 {
                     var l = FlowText(col, lines[i], 15, null, false, 284);
@@ -553,7 +561,15 @@ namespace Drakepg
                 }
             }
 
-            /// <summary>The hero's stat lines under the figure: attack, spare, crit, defense, HP/MP, gold.</summary>
+            /// <summary>A bar with "cur / max"; from `before` it fills to now.</summary>
+            static void Bar(VisualElement parent, float y, Color color, string prefix, double now, double max, double? before)
+            {
+                var bar = new UiBar(parent, 0, y, 284, 24, color, prefix);
+                bar.SetValue(before ?? now, max, false);
+                if (before != null && before.Value != now) bar.SetValue(now, max);
+            }
+
+            /// <summary>The hero's stat lines under the HP and MP bars: attack, spare, crit, defense, gold.</summary>
             List<string> StatLines()
             {
                 var range = player.AttackRange;
@@ -569,7 +585,6 @@ namespace Drakepg
                 var damage = player.DamageBonus != 0 ? $" · Damage +{N(JsMath.Round(player.DamageBonus * 100))}%" : "";
                 lines.Add($"Crit {(player.CritChance * 100).ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}%{damage}");
                 lines.Add(ItemUi.DefenseText(player.DefenseFor("melee"), player.DefenseFor("pierce"), player.DefenseFor("magic")));
-                lines.Add($"Max HP {N(player.MaxHp)} · Max MP {N(player.MaxMp)}");
                 lines.Add($"Gold {N(player.Gold)}");
                 return lines;
             }
@@ -1019,7 +1034,10 @@ namespace Drakepg
 
             void Use(ItemDef def)
             {
+                hpBefore = player.Hp;
+                mpBefore = player.Mp;
                 var r = player.UseConsumable(def.Id);
+                if (r == null) hpBefore = mpBefore = null;
                 if (r != null)
                 {
                     Sfx.Play("heal");

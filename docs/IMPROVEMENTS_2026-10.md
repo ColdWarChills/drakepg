@@ -873,3 +873,12 @@ The designer wrote about the level-up card in his first recorded session: "3 sta
 - **Checked:** 9 new EditMode tests in `StatPointTests.cs` (77 of 77 in the whole suite on the side branch, the count of the worker); eight pictures looked at; taking a point back is the exact inverse of placing one; a Gemini review of the commit found nothing. On the live tree: compile of all four assemblies outside the editor, typecheck, export-data. The cards in the pictures were opened by a test setup, not reached through a real fight.
 - **Left open (in PLANS):** a rogue is told STR has no use although the class grows it; no key for Undo; four or more new skills on one card not pictured.
 - The web game: the rules are mirrored, its screens do not show the mark, Undo or the reset.
+
+## Bag: HP and MP bars (2026-11-30; Unity, live)
+
+His note 10 (Deep Thornwood, 26m 06s): "if I'm in inventory and try to heal it could show the hp/mp bar, now I need to exit inventory see how much I healed go back into it heal and repeat it more or less." He picked it from the small jobs and said "ye, good" to the picture.
+
+- **What he sees:** under the hero in the bag, an HP and an MP bar like the room screen's ("HP 110 / 176"); drinking a potion with the bag open fills them (0.4 s). The "Max HP · Max MP" stat line is gone (the bars show the max).
+- **How it is built:** `Game/Ui/InventoryPanel.cs`, `View.RenderHero` (two `UiBar`s in the stat column) and `View.Use` (HP and MP before the potion, so the render after it fills from there). One commit, `7cf0451` on `claude/unity-port`, brought to the default branch alone.
+- **Checked:** in play mode with a test hero at 40% HP and 30% MP: a health and a mana potion drunk with the bag open, three pictures (the fill is mid-way 0.15 s after the drink), no console errors, his save restored. On the live tree: `Drakepg.Rules` and `Drakepg.Game` compiled outside the editor, no errors.
+- **Not checked:** a hero wearing two sets (their bonus lines sit lower now, 68 design px further down; the bag is 680 high); the shop side has no bars (it never showed HP).
