@@ -729,7 +729,9 @@ ENDCG } } }";
 
         static void Materials(Doll d)
         {
-            if (shaderMatPiece == null)
+            // made again when a cached material lost its shader (after a play run it can be Unity's error shader: all magenta)
+            if (shaderMatPiece == null || shaderMatResolve == null || !shaderMatPiece.shader.isSupported || !shaderMatResolve.shader.isSupported
+                || shaderMatPiece.shader.name != "Hidden/Drakepg/DollPiece" || shaderMatResolve.shader.name != "Hidden/Drakepg/DollResolve")
             {
                 var s1 = ShaderUtil.CreateShaderAsset(PieceShader, true);
                 var s2 = ShaderUtil.CreateShaderAsset(ResolveShader, true);
