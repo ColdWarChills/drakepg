@@ -1403,7 +1403,8 @@ namespace Drakepg
             float top = Top, bottom = Bottom;
             var x0 = side == "right" ? Design.Width - 90 : 0;
             var g = Shapes.Create(World, 0, 0, Design.Depth(bottom) + 4);
-            if (kind == "thorns")
+            if (BlockerArt(kind, side, 0, bottom + 10, bottom - top + (kind == "barricade" ? 140 : 220), Design.Depth(bottom) + 4)) { }
+            else if (kind == "thorns")
             {
                 for (int i = 0; i < 70; i++)
                 {
@@ -1459,12 +1460,38 @@ namespace Drakepg
             g.Rect(Design.Hex(0xb3c4d6), cx - w * 0.6f, b - 8, w * 1.2f, 10);
         }
 
+        /// <summary>
+        /// A blocker's paper cut-out (art `prop_<kind>`; at a screen edge `prop_<kind>_tall` when there is one), `h` tall
+        /// with its bottom at `b`; false without art (the shapes are drawn instead).
+        /// </summary>
+        bool BlockerArt(string kind, string side, float x, float b, float h, int order)
+        {
+            var key = side != "back" && Art.Has($"prop_{kind}_tall") ? $"prop_{kind}_tall" : $"prop_{kind}";
+            if (!Art.Has(key)) return false;
+            var sprite = Art.Get(key);
+            var size = Art.Size(sprite);
+            var s = h / size.y;
+            var w = size.x * s;
+            // At a screen edge it stands partly past the edge, cut off by it.
+            var cx = side == "right" ? Design.Width - w * 0.3f : side == "left" ? w * 0.3f : x;
+            var go = new GameObject(key);
+            go.transform.SetParent(World, false);
+            var r = go.AddComponent<SpriteRenderer>();
+            r.sprite = sprite;
+            r.sortingOrder = order;
+            r.flipX = side == "left";
+            go.transform.localScale = new Vector3(s, s, 1);
+            go.transform.position = Design.World(cx, b - h / 2, 4);
+            return true;
+        }
+
         /// <summary>What blocks a closed back exit, drawn over its doorway.</summary>
         void DrawBackBlocker(float x, string kind)
         {
             var top = Top;
             var g = Shapes.Create(World, 0, 0, Design.Depth(top) - 4);
-            if (kind == "snowdrift") DrawSnowdrift(g, x, top + 14, 200, 150);
+            if (BlockerArt(kind, "back", x, top + 14, kind == "snowdrift" ? 120 : 170, Design.Depth(top) - 4)) { }
+            else if (kind == "snowdrift") DrawSnowdrift(g, x, top + 14, 200, 150);
             else
             {
                 for (int i = 0; i < 4; i++)

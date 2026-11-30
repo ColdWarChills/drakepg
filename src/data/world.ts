@@ -321,9 +321,9 @@ export const ROOMS: RoomDef[] = [
       { side: 'left', to: 'fen_road', label: 'Mirewater Fen', blocker: 'barricade' },
       { side: 'right', to: 'thornwood_path', label: 'Thornwood' },
       // The north gate to the Frostfangs: the arched door in the town wall at the right of the art.
-      { side: 'back', x: 1108, to: 'frostfang_pass', label: 'Frostfang Pass', blocker: 'snowdrift' },
+      { side: 'back', x: 1095, to: 'frostfang_pass', label: 'Frostfang Pass', blocker: 'snowdrift' },
       // The cottage door at the left of the art leads out to the Spire (its Warden comes with the tower feature).
-      { side: 'back', x: 247, to: 'spire_foot', label: 'The Spire', requiresFeature: 'tower' },
+      { side: 'back', x: 200, to: 'spire_foot', label: 'The Spire', requiresFeature: 'tower' },
     ],
     npcs: [
       {
@@ -633,12 +633,15 @@ export const ROOMS: RoomDef[] = [
     name: 'Briar Wall',
     map: { area: 'thornwood', x: 5, y: 1 },
     background: ['bg_briar_wall', 'bg_thornwood_deep', 'bg_thornwood'],
-    backdrop: { kind: 'forest', shade: 0.45 },
-    walk: [530, 700],
+    // The picture is dusk already: a light tint keeps the tunnel visible.
+    backdrop: { kind: 'forest', shade: 0.2 },
+    // From the thorn wall's foot down.
+    walk: [560, 700],
     ambient: ['fireflies'],
     exits: [
       { side: 'left', to: 'thornwood_deep', label: 'Deep Thornwood' },
-      { side: 'right', to: 'thornheart_hollow', label: 'Thornheart Hollow' },
+      // Into the tunnel drawn through the thorn wall.
+      { side: 'back', x: 1070, to: 'thornheart_hollow', label: 'Thornheart Hollow' },
     ],
     npcs: [],
     campfire: { x: 380, y: 640 },
@@ -654,10 +657,10 @@ export const ROOMS: RoomDef[] = [
       {
         id: 'briar_thorns',
         label: 'Thorns',
-        x: 1000,
-        y: 590,
+        x: 700,
+        y: 610,
         look: 'spot',
-        rise: 60,
+        rise: 90,
         lines: ['The thorns lean toward you while you look. When you step back, they settle.'],
       },
     ],

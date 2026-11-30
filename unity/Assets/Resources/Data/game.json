@@ -9163,14 +9163,14 @@
     },
     {
      "side": "back",
-     "x": 1108,
+     "x": 1095,
      "to": "frostfang_pass",
      "label": "Frostfang Pass",
      "blocker": "snowdrift"
     },
     {
      "side": "back",
-     "x": 247,
+     "x": 200,
      "to": "spire_foot",
      "label": "The Spire",
      "requiresFeature": "tower"
@@ -9787,10 +9787,10 @@
    ],
    "backdrop": {
     "kind": "forest",
-    "shade": 0.45
+    "shade": 0.2
    },
    "walk": [
-    530,
+    560,
     700
    ],
    "ambient": [
@@ -9803,7 +9803,8 @@
      "label": "Deep Thornwood"
     },
     {
-     "side": "right",
+     "side": "back",
+     "x": 1070,
      "to": "thornheart_hollow",
      "label": "Thornheart Hollow"
     }
@@ -9827,10 +9828,10 @@
     {
      "id": "briar_thorns",
      "label": "Thorns",
-     "x": 1000,
-     "y": 590,
+     "x": 700,
+     "y": 610,
      "look": "spot",
-     "rise": 60,
+     "rise": 90,
      "lines": [
       "The thorns lean toward you while you look. When you step back, they settle."
      ]
