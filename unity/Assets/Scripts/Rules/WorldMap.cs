@@ -58,8 +58,10 @@ namespace Drakepg.Rules
             return shown;
         }
 
-        static string QuestMark(Player player, RoomDef room)
+        static string QuestMark(Player player, RoomDef room, Hunt focus)
         {
+            // One hunt's map: only its rooms are marked.
+            if (focus != null) return HuntRoom(focus, room) ? "target" : null;
             var npcs = new HashSet<string>(room.Npcs.Select(n => n.Id));
             if (room.Npcs.Any(n => n.Role.Kind == "guild") && Guild.AnyHuntReady(player)) return "?";
             string mark = null;
@@ -80,6 +82,24 @@ namespace Drakepg.Rules
             return mark;
         }
 
+        /// <summary>A room where this hunt can be done: its monster lives there (any monster in its zone, for a gather hunt).</summary>
+        public static bool HuntRoom(Hunt h, RoomDef room)
+        {
+            if ((room.MonsterCount ?? 0) == 0 || room.ZoneId == null) return false;
+            return h.Kind == "gather" ? room.ZoneId == h.ZoneId : Db.Zone(room.ZoneId).Encounters.Any(e => e.MonsterId == h.MonsterId);
+        }
+
+        /// <summary>The map page to open for a hunt: the one you stand on if the hunt is there, else the known page with most of its rooms.</summary>
+        public static string HuntPage(Player player, Hunt h, string here)
+        {
+            var shown = ShownRooms(player, here);
+            var counts = Db.Data.Rooms.Where(r => shown.Contains(r.Id) && HuntRoom(h, r)).GroupBy(r => r.Map.Area).ToDictionary(g => g.Key, g => g.Count());
+            var home = AreaOf(here).Id;
+            if (counts.ContainsKey(home)) return home;
+            var known = KnownAreas(player, here).Select(a => a.Id).Where(counts.ContainsKey).OrderByDescending(a => counts[a]).FirstOrDefault();
+            return known ?? counts.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault() ?? home;
+        }
+
         public static List<MapAreaDef> KnownAreas(Player player, string here)
         {
             var visited = new HashSet<string>(player.Data.Visited) { here };
@@ -92,7 +112,8 @@ namespace Drakepg.Rules
             return Db.Data.MapAreas.First(a => a.Id == id);
         }
 
-        public static AreaMap Build(Player player, string areaId, string here)
+        /// <summary>One area's map; with `focus`, only that hunt's rooms are marked.</summary>
+        public static AreaMap Build(Player player, string areaId, string here, Hunt focus = null)
         {
             var area = Db.Data.MapAreas.First(a => a.Id == areaId);
             var rooms = Db.Data.Rooms.Where(r => r.Map.Area == areaId).ToList();
@@ -102,7 +123,7 @@ namespace Drakepg.Rules
             foreach (var room in rooms.Where(r => shown.Contains(r.Id)))
             {
                 var known = visited.Contains(room.Id);
-                var node = new MapNode { Room = room, X = room.Map.X, Y = room.Map.Y, Visited = known, Here = room.Id == here, Quest = QuestMark(player, room) };
+                var node = new MapNode { Room = room, X = room.Map.X, Y = room.Map.Y, Visited = known, Here = room.Id == here, Quest = QuestMark(player, room, focus) };
                 if (known && room.Town != null) node.Icons.Add("town");
                 if (known && room.Boss != null) node.Icons.Add("boss");
                 if (known && room.Campfire != null) node.Icons.Add("campfire");

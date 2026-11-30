@@ -40,14 +40,17 @@ namespace Drakepg
         /// <summary>Same as `OpenMap`.</summary>
         public static UiModal Open(Player player, string here, Action onRecall) => OpenMap(player, here, onRecall);
 
+        /// <summary>The map for one hunt (the guild board's Map button): its rooms ringed in gold, on the page that has them.</summary>
+        public static UiModal OpenHunt(Player player, string here, Hunt hunt) => OpenMap(player, here, null, hunt);
+
         /// <summary>
         /// Opens the map on the page of the room `here` (or the page looked at last). `onRecall` reads a Recall Scroll;
         /// the map closes first.
         /// </summary>
-        public static UiModal OpenMap(Player player, string here, Action onRecall)
+        public static UiModal OpenMap(Player player, string here, Action onRecall, Hunt focus = null)
         {
             var areas = WorldMap.KnownAreas(player, here);
-            var page = areas.Any(a => a.Id == lastPage) ? lastPage : WorldMap.AreaOf(here).Id;
+            var page = focus != null ? WorldMap.HuntPage(player, focus, here) : areas.Any(a => a.Id == lastPage) ? lastPage : WorldMap.AreaOf(here).Id;
             var modal = new UiModal(W, H, "Map", () => { });
             // Looping tweens (markers, pulses) end with the page they belong to.
             var anims = new List<Anim.Handle>();
@@ -56,7 +59,7 @@ namespace Drakepg
             void Turn(string areaId)
             {
                 page = areaId;
-                lastPage = page;
+                if (focus == null) lastPage = page;
                 Sfx.Play("page");
                 Render();
             }
@@ -66,7 +69,7 @@ namespace Drakepg
                 var c = modal.Content;
                 PanelKit.StopAll(anims);
                 c.Clear();
-                var map = WorldMap.Build(player, page, here);
+                var map = WorldMap.Build(player, page, here, focus);
                 var illustrated = PageArt(c, page);
                 Ui.Text(c, W / 2, 70, map.Area.Name, 22, Palette.Text, true, 0.5f, 0.5f);
 
@@ -151,7 +154,8 @@ namespace Drakepg
                 }
 
                 Legend(c);
-                RecallRow(c, player, here, () => modal.Close(onRecall));
+                if (focus != null) Ui.Text(c, 50, H - 45, $"{Guild.Goal(focus)}: in the gold rings.", 18, Palette.TextGold, true, ay: 0.5f);
+                else RecallRow(c, player, here, () => modal.Close(onRecall));
             }
 
             Render();
