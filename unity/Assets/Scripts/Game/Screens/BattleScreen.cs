@@ -2593,6 +2593,25 @@ namespace Drakepg
             }, ease);
         }
 
+        // Where the current blow lands on the target's body, picked fresh for every hit.
+        Vector2 aim, lastAim;
+
+        /// <summary>A spot on the side's body for the next blow: head to thighs, on the side facing the attacker, and
+        /// well away from the last one so a combo doesn't strike the same place twice.</summary>
+        Vector2 HitSpot(string side, int dir)
+        {
+            var (top, width) = BodyOf(side);
+            var h = GroundY - top;
+            var spot = new Vector2(HomeX(side), GroundY - Chest);
+            for (var i = 0; i < 8; i++)
+            {
+                spot = new Vector2(HomeX(side) - dir * width * Random.Range(-0.1f, 0.3f), Random.Range(top + 0.15f * h, GroundY - 0.3f * h));
+                if ((spot - lastAim).sqrMagnitude > 0.09f * h * h) break;
+            }
+            lastAim = spot;
+            return spot;
+        }
+
         /// <summary>Attacker's animation. `onContact` fires at the moment the blow lands.</summary>
         async Task AttackAnim(string source, Style style, Action onContact, Chain chain)
         {
@@ -2600,6 +2619,7 @@ namespace Drakepg
             var dir = source == "player" ? 1 : -1;
             var home = HomeX(source);
             var target = new Vector2(HomeX(Other(source)), GroundY - Chest);
+            aim = HitSpot(Other(source), dir);
             long trail = style.Element != null ? style.Colors[1] : source == "player" ? 0x9fd3ff : MonsterHitColor;
             var reach = target.x - 170 * StageScale * dir;
 
@@ -2779,7 +2799,7 @@ namespace Drakepg
                     Sfx.Play(style.Element == "energy" ? "zap" : "fireball");
                     // Combo bolts fly faster, without a new wind-up.
                     var flight = !chain.First ? 260 : spit ? 360 : style.Big ? 520 : 420;
-                    var flying = Fx.Projectile(World, hand, target, style.Colors, flight, style.Element);
+                    var flying = Fx.Projectile(World, hand, aim, style.Colors, flight, style.Element);
                     f.Squash(1.1f, 0.92f, 0.2f);
                     f.Pose(16, 0.2f, 0.3f);
                     GameRoot.I.Kick(-3 * dir, 0);
@@ -2788,7 +2808,7 @@ namespace Drakepg
                     Sfx.Play("explode");
                     if (style.Big)
                     {
-                        Fx.Explosion(World, target.x, target.y, style.Colors);
+                        Fx.Explosion(World, aim.x, aim.y, style.Colors);
                         GameRoot.I.Shake(0.18f, 8);
                     }
                     onContact();
@@ -2802,7 +2822,7 @@ namespace Drakepg
                 case "proc":
                 {
                     // Weapon special: a burst at the target right after the blow.
-                    Fx.Explosion(World, target.x, target.y, style.Colors);
+                    Fx.Explosion(World, aim.x, aim.y, style.Colors);
                     onContact();
                     break;
                 }
@@ -2816,6 +2836,9 @@ namespace Drakepg
             var dir = e.Source == "player" ? 1 : -1;
             var x = HomeX(targetSide);
             var y = GroundY - Chest;
+            // Where this blow lands: the spot picked when the attack began; a Defend bubble takes it at the chest.
+            var guarded = targetSide == "player" && shield != null;
+            var (hx, hy) = guarded ? (x, y) : (aim.x, aim.y);
             var magic = e.DamageType == "magic";
             var maxHp = targetSide == "enemy" ? battle.Enemy.MaxHp : battle.Player.MaxHp;
             var weight = Mathf.Clamp((float)(e.Damage / maxHp), 0.05f, 0.6f);
@@ -2823,7 +2846,7 @@ namespace Drakepg
             if (e.Absorbed)
             {
                 // The element soaks in and heals it.
-                Fx.AbsorbInto(World, x, y, style.Colors);
+                Fx.AbsorbInto(World, hx, hy, style.Colors);
                 Fx.HealSparkles(World, x, GroundY, 0x7dff9a);
                 Fx.WhiteFlash(f.Fig, 160, 0x7dff9a);
                 Sfx.Play("heal");
@@ -2833,7 +2856,6 @@ namespace Drakepg
                 return;
             }
             var dull = e.Effect == "resisted" || e.Effect == "immune";
-            var guarded = targetSide == "player" && shield != null;
             var big = e.Crit || e.Effect == "weak" || style.Kind == "heavy" || style.Big;
             // Combo hits in the middle of a chain land lighter, so long skills stay snappy.
             var quick = !chain.Last;
@@ -2844,26 +2866,26 @@ namespace Drakepg
                 // The weapon's mark: a sword's crescent, an axe's near-upright cleave, a dagger's stab, a hammer's crush.
                 long color = e.Element != null ? style.Colors[1] : 0xffffff;
                 twinFlip = !twinFlip;
-                if (style.Weapon == "axe") Fx.Slash(World, x, y, dir, color, twinFlip ? 1.15f : 1.25f, true);
-                else if (style.Weapon == "dagger" || style.Weapon == "wand") Fx.Stab(World, x, y, dir, color);
-                else if (style.Weapon == "hammer" || style.Weapon == "staff") Fx.Impact(World, x, y, color, 1.7f);
-                else Fx.Slash(World, x, y, dir, color, twinFlip ? 0.35f : -0.35f);
+                if (style.Weapon == "axe") Fx.Slash(World, hx, hy, dir, color, twinFlip ? 1.15f : 1.25f, true);
+                else if (style.Weapon == "dagger" || style.Weapon == "wand") Fx.Stab(World, hx, hy, dir, color);
+                else if (style.Weapon == "hammer" || style.Weapon == "staff") Fx.Impact(World, hx, hy, color, 1.7f);
+                else Fx.Slash(World, hx, hy, dir, color, twinFlip ? 0.35f : -0.35f);
             }
-            else if (style.Kind == "enemy-melee") Fx.ClawMarks(World, x, y, dir, e.Element != null ? style.Colors[1] : MonsterHitColor);
+            else if (style.Kind == "enemy-melee") Fx.ClawMarks(World, hx, hy, dir, e.Element != null ? style.Colors[1] : MonsterHitColor);
             else if (style.Kind == "heavy")
             {
                 long color = e.Element != null ? style.Colors[1] : 0xffe08a;
-                Fx.Slash(World, x, y, dir, color, 0.6f, true);
+                Fx.Slash(World, hx, hy, dir, color, 0.6f, true);
                 Fx.Shockwave(World, x, GroundY, color, 3, 0.3f);
             }
 
             // Sparks, then the element on top: flames, shards, splash, gust, rocks, crackle, light or shadow.
-            Fx.HitSparks(World, x, y, magic, e.Crit, dull ? new[] { 0xddddddL, 0x999999L, 0x666666L } : palette);
-            if (e.Element != null && !dull) Fx.ElementBurst(World, x, y, e.Element, big ? 1 : 0.35f + weight);
-            if (e.Effect == "weak") Fx.Shockwave(World, x, y, palette != null ? palette[1] : 0xffe08a, 3.2f, 1);
+            Fx.HitSparks(World, hx, hy, magic, e.Crit, dull ? new[] { 0xddddddL, 0x999999L, 0x666666L } : palette);
+            if (e.Element != null && !dull) Fx.ElementBurst(World, hx, hy, e.Element, big ? 1 : 0.35f + weight);
+            if (e.Effect == "weak") Fx.Shockwave(World, hx, hy, palette != null ? palette[1] : 0xffe08a, 3.2f, 1);
             if (e.Crit)
             {
-                Fx.CritFlare(World, x, y, palette != null ? palette[1] : 0xffe08a);
+                Fx.CritFlare(World, hx, hy, palette != null ? palette[1] : 0xffe08a);
                 GameRoot.I.View(Design.Width / 2, Design.Height / 2, 1.03f, 0.06f, Ease.QuadOut)
                     .OnComplete(() => GameRoot.I.View(Design.Width / 2, Design.Height / 2, 1, 0.18f, Ease.QuadOut));
             }
