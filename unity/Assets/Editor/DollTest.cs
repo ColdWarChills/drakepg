@@ -22,6 +22,11 @@ namespace Drakepg.EditorTools
     /// The doll is drawn (GL quads, no camera) into a texture that stands in for the hero's ready-stance picture, so the
     /// game's own hero renderer and its effects (hit flash, tint, afterimages) draw it; the game's sword is made clear.
     /// `gear`: which kit each slot wears ("helm:b gloves:b boots:b"); <c>Wear(slot, kit)</c> swaps one while it runs.
+    /// `stance` "own" (default, needs kitRoot/pose.json: his standing pose measured from his picked picture): hips, legs and
+    /// feet stand in that pose and take only the clip's change from the clip's own standing pose (an idle's at IdleShare);
+    /// each foot goes where the mannequin's foot goes from its standing place (scaled), the hips sit halfway between what
+    /// the two feet ask (lower if a leg can't reach) and each knee is solved from hip and foot (knee forward, never backward); the
+    /// doll is scaled so his standing height is today's hero's. "clip": the clips' own stance as before.
     /// <c>Sheet(kitRoot, outPng)</c> (edit mode, no play run): stills of the clips' key frames, to check pins and sides.
     /// <c>Run(kitRoot, outDir)</c>: enters play mode, stands a few seconds while helm, gloves and boots change from kit a
     /// to the gear given one by one, then plays LookTest's seeded fight, recorded as outDir/f0000.jpg... with
@@ -110,6 +115,24 @@ namespace Drakepg.EditorTools
         static readonly string[] Feet = { "foot_near", "foot_far", "leg_near_lower", "leg_far_lower" };
         static readonly HashSet<string> NearArm = new HashSet<string> { "arm_near_upper", "arm_near_lower", "hand_near", "sword" };
 
+        /// <summary>The pieces that stand in his own standing pose (kitRoot/pose.json, measured from his picked picture)
+        /// with only the clip's change from its own standing pose laid on top. Arms, chest, head and feet keep the clip's.</summary>
+        static readonly HashSet<string> StancePieces = new HashSet<string> { "hips", "leg_near_upper", "leg_near_lower", "leg_far_upper", "leg_far_lower", "foot_near", "foot_far" };
+        /// <summary>An idle's change to the legs is laid on at this share (the knight's idle is a deep knee bounce: at full
+        /// size his front knee would swing about 30 degrees); an idle never moves the feet.</summary>
+        public static float IdleShare = 0.15f;
+        static bool IsLoop(int clip) => clip == Idle || clip == WitchIdle || clip == WolfIdle;
+        /// <summary>Both legs: near = the mannequin's right (its sword side), far = its left.</summary>
+        static readonly (string thigh, string shin, string foot, string ankle, string toe)[] Legs =
+        {
+            ("leg_near_upper", "leg_near_lower", "foot_near", "foot_01_R", "foot_R_effector"),
+            ("leg_far_upper", "leg_far_lower", "foot_far", "foot_01_L", "foot_L_effector"),
+        };
+        /// <summary>The least knee bend (degrees, knee forward): a knee never bends backward.</summary>
+        const float MinBend = 2;
+        /// <summary>"own": his standing pose under the clips' motion (needs kitRoot/pose.json); "clip": the clips' own stance.</summary>
+        public const string DefaultStance = "own";
+
         static bool running;
         public static bool Busy => running || SessionState.GetString(QueueKey, "") != "" || SessionState.GetString(RestoreKey, "") != "";
         /// <summary>The last line of what the doll did (for polling from the MCP).</summary>
@@ -118,7 +141,7 @@ namespace Drakepg.EditorTools
         [Serializable]
         class Job
         {
-            public string kitRoot, outDir, gear, steps, monster, later, idle, farArm, raiseFix;
+            public string kitRoot, outDir, gear, steps, monster, later, idle, farArm, raiseFix, stance;
             public int fps, width, seed;
             public float swapSeconds;
             public bool flat;
@@ -158,6 +181,8 @@ namespace Drakepg.EditorTools
             public readonly List<Piece> Draw = new List<Piece>();     // by order
             public readonly List<string> Kits = new List<string>();
             public readonly Dictionary<string, string> Gear = new Dictionary<string, string>();
+            /// <summary>His standing pose: each piece's turn from the sheet (degrees, y up), from kitRoot/pose.json; empty if none.</summary>
+            public readonly Dictionary<string, float> Stand = new Dictionary<string, float>();
             public Piece this[string name] => Pieces.Find(p => p.Name == name);
 
             public string Wear(string slot) => Gear.TryGetValue(slot, out var k) && Kits.Contains(k) ? k : Kits[0];
@@ -217,6 +242,13 @@ namespace Drakepg.EditorTools
                 }
                 p.Hull.AddRange(ConvexHull(hull));
             }
+            // his standing pose: {"pose": {"hips": {"pin": [x, y], "ang": radians, y down so clockwise}, ...}}
+            var pose = Path.Combine(root, "pose.json");
+            if (File.Exists(pose))
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(pose),
+                    @"""(\w+)""\s*:\s*\{\s*""pin""\s*:\s*\[[^\]]*\]\s*,\s*""ang""\s*:\s*(-?[0-9.]+(?:[eE][-+]?[0-9]+)?)"))
+                    if (byName.ContainsKey(m.Groups[1].Value))
+                        kit.Stand[m.Groups[1].Value] = -float.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture) * Mathf.Rad2Deg;
             return kit;
         }
 
@@ -454,7 +486,51 @@ namespace Drakepg.EditorTools
                 RaiseEnd = raise / 60f;
                 HoldEnd = hold / 60f;
                 Contact = (contact + 1) / 60f;
+                MeasureRefs();
             }
+
+            /// <summary>Each clip's own standing pose, which the stance's changes are taken from: an idle's average over
+            /// its loop, a move's first frame (moves start and end standing).</summary>
+            public class Ref
+            {
+                public readonly Dictionary<string, float> Ang = new Dictionary<string, float>();
+                public readonly Vector2[] Toe = new Vector2[2];
+                public readonly float[] Low = new float[2];
+                public Vector2 Pelvis;
+            }
+            public Ref[] Refs;
+
+            void MeasureRefs()
+            {
+                Refs = new Ref[Clips.Length];
+                for (int c = 0; c < Clips.Length; c++)
+                {
+                    var loop = IsLoop(c);
+                    var n = loop ? Mathf.Max(1, Mathf.RoundToInt(Clips[c].length * 60)) : 1;
+                    var sum = new Dictionary<string, Vector2>();
+                    var r = new Ref();
+                    for (int f = 0; f < n; f++)
+                    {
+                        Sample(c, f / 60f);
+                        foreach (var name in StancePieces)
+                        {
+                            var a = Angle(name) * Mathf.Deg2Rad;
+                            sum[name] = (sum.TryGetValue(name, out var v) ? v : Vector2.zero) + new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                        }
+                        for (int i = 0; i < 2; i++) { r.Toe[i] += Toe(i) / n; r.Low[i] += Low(i) / n; }
+                        r.Pelvis += Pelvis / n;
+                    }
+                    foreach (var kv in sum) r.Ang[kv.Key] = Mathf.Atan2(kv.Value.y, kv.Value.x) * Mathf.Rad2Deg;
+                    Refs[c] = r;
+                }
+            }
+
+            /// <summary>The pelvis bone (the hips' joint), from the mannequin's origin.</summary>
+            public Vector2 Pelvis => bones["pelvis"].position - Go.transform.position;
+            /// <summary>A foot's toe (its limb solver's target), from the mannequin's origin.</summary>
+            public Vector2 Toe(int leg) => bones[Legs[leg].toe].position - Go.transform.position;
+            /// <summary>A foot's lowest point (ankle or toe), from the mannequin's origin.</summary>
+            public float Low(int leg) => Mathf.Min(bones[Legs[leg].ankle].position.y, bones[Legs[leg].toe].position.y) - Go.transform.position.y;
 
             public void Destroy()
             {
@@ -502,42 +578,272 @@ namespace Drakepg.EditorTools
 
             float S => Kit.Scale * Dens;   // texels per sheet px
 
+            /// <summary>His own standing pose under the clips' motion (Kit.Stand), or the clips' own stance.</summary>
+            public bool Stance;
+            /// <summary>The clips' weights now: their standing references blend by them (one clip: OneHot).</summary>
+            public float[] RefW;
+            /// <summary>His toes in his standing pose, texels from the feet spot (set by InitStance).</summary>
+            readonly Vector2[] standToe = new Vector2[2];
+            /// <summary>His hips' pin in his standing pose, texels from the feet spot.</summary>
+            Vector2 standHip;
+            /// <summary>Each boot's lowest point in his standing pose, texels above the ground line (one boot may stand a
+            /// little higher in the picture than the other).</summary>
+            public readonly float[] StandLow = new float[2];
+            /// <summary>Per leg now: how far the clip lifts that foot (texels), where its ankle must be.</summary>
+            public readonly float[] Lift = new float[2];
+            public readonly Vector2[] Need = new Vector2[2];
+            public float Drop;          // how far the hips went down so both planted feet reach (texels)
+
+            public void OneHot(int clip)
+            {
+                if (RefW == null || RefW.Length != Pu.Clips.Length) RefW = new float[Pu.Clips.Length];
+                for (int i = 0; i < RefW.Length; i++) RefW[i] = i == clip ? 1 : 0;
+            }
+
+            float RefAng(string name)
+            {
+                float b = float.NaN, s = 0, tw = 0;
+                for (int i = 0; i < RefW.Length; i++)
+                {
+                    if (RefW[i] <= 0) continue;
+                    var a = Pu.Refs[i].Ang[name];
+                    if (float.IsNaN(b)) b = a;
+                    s += RefW[i] * Mathf.DeltaAngle(b, a);
+                    tw += RefW[i];
+                }
+                return b + s / tw;
+            }
+
+            Vector2 RefPelvis()
+            {
+                Vector2 s = Vector2.zero; float tw = 0;
+                for (int i = 0; i < RefW.Length; i++) if (RefW[i] > 0) { s += RefW[i] * Pu.Refs[i].Pelvis; tw += RefW[i]; }
+                return s / tw;
+            }
+
+            Vector2 RefToe(int leg)
+            {
+                Vector2 s = Vector2.zero; float tw = 0;
+                for (int i = 0; i < RefW.Length; i++) if (RefW[i] > 0) { s += RefW[i] * Pu.Refs[i].Toe[leg]; tw += RefW[i]; }
+                return s / tw;
+            }
+
+            float RefLow(int leg)
+            {
+                float s = 0, tw = 0;
+                for (int i = 0; i < RefW.Length; i++) if (RefW[i] > 0) { s += RefW[i] * Pu.Refs[i].Low[leg]; tw += RefW[i]; }
+                return s / tw;
+            }
+
+            /// <summary>How much of the clips' change the legs (`feet` false) or the feet's place and lift (`feet` true) take
+            /// now: a move's in full, an idle's at IdleShare for the legs and not at all for the feet.</summary>
+            float Share(bool feet)
+            {
+                float s = 0, tw = 0;
+                for (int i = 0; i < RefW.Length; i++) if (RefW[i] > 0) { s += RefW[i] * (IsLoop(i) ? (feet ? 0 : IdleShare) : 1); tw += RefW[i]; }
+                return s / tw;
+            }
+
             /// <summary>Every piece's pin and angle for the mannequin's pose now (hips pin at the origin).</summary>
             public void SolveRel()
             {
+                // the "remap" raise turns the whole sword arm (upper arm, forearm, hand, sword) as one, so the elbow keeps its bend
+                float nearExtra = 0;
+                if (RaiseFix == "remap")
+                {
+                    var s = Mathf.Clamp01((NearRaise() - RaiseFrom) / (RaiseTop - RaiseFrom));
+                    nearExtra = RaiseExtra * s * s * (3 - 2 * s);
+                }
+                var share = Stance ? Share(false) : 1;
                 foreach (var p in Kit.Pieces)
                 {
-                    // the far arm: the free arm's curve, kept on the main mannequin's chest (its turn relative to the chest)
-                    float world;
-                    if (Arm != null && FarFrom.TryGetValue(p.Name, out var src))
-                        world = Arm.Angle(src) + Pu.Angle("chest") - Arm.Angle("chest") + Mathf.Lerp(TurnStand, TurnAttack, ArmW);
-                    else if (p.Name == "arm_near_upper" && RaiseFix == "remap")
+                    if (Stance && StancePieces.Contains(p.Name))
                     {
-                        // one smooth, rising remap of the shoulder past RaiseFrom: the top of the raise goes past upright
-                        var r = NearRaise();
-                        var s = Mathf.Clamp01((r - RaiseFrom) / (RaiseTop - RaiseFrom));
-                        world = Pu.Angle("chest") + 180 + r + RaiseExtra * s * s * (3 - 2 * s);
+                        // his standing pose + the clip's change from its own standing pose
+                        p.Angle = Kit.Stand[p.Name] + share * Mathf.DeltaAngle(RefAng(p.Name), Pu.Angle(p.Name));
+                        // a knee never bends backward: the shin at least MinBend behind the thigh
+                        if (p.Name.StartsWith("leg_") && p.Name.EndsWith("_lower"))
+                        {
+                            var q0 = p.Parent;
+                            var bend = Mathf.DeltaAngle(q0.Angle + Axis(q0), p.Angle + Axis(p));
+                            if (bend > -MinBend) p.Angle += -MinBend - bend;
+                        }
                     }
-                    else world = Pu.Angle(p.Name);
-                    // a foot turns from flat by as much as the mannequin's foot turns from its own flat stance
-                    p.Angle = world - (Pu.FootFlat.TryGetValue(p.Name, out var flatAt) ? flatAt : p.Rest);
-                    if (p.Parent == null) { p.P = Vector2.zero; continue; }
-                    var q = p.Parent;
-                    var local = new Vector2(p.At.x - q.Pin.x, -(p.At.y - q.Pin.y)) * S;
-                    p.P = q.P + Rot(local, q.Angle);
+                    else
+                    {
+                        // the far arm: the free arm's curve, kept on the main mannequin's chest (its turn relative to the chest)
+                        float world;
+                        if (Arm != null && FarFrom.TryGetValue(p.Name, out var src))
+                            world = Arm.Angle(src) + Pu.Angle("chest") - Arm.Angle("chest") + Mathf.Lerp(TurnStand, TurnAttack, ArmW);
+                        else world = Pu.Angle(p.Name) + (NearArm.Contains(p.Name) ? nearExtra : 0);
+                        // a foot turns from flat by as much as the mannequin's foot turns from its own flat stance
+                        p.Angle = world - (Pu.FootFlat.TryGetValue(p.Name, out var flatAt) ? flatAt : p.Rest);
+                    }
+                    Hang(p);
                 }
             }
+
+            /// <summary>A piece's pin from its parent's (pin and angle).</summary>
+            void Hang(Piece p)
+            {
+                if (p.Parent == null) { p.P = Vector2.zero; return; }
+                var q = p.Parent;
+                p.P = q.P + Rot(new Vector2(p.At.x - q.Pin.x, -(p.At.y - q.Pin.y)) * S, q.Angle);
+            }
+
+            /// <summary>The direction (degrees, y up, as drawn on the sheet) from a piece's pin to where its child hangs,
+            /// or to its tip if it has none.</summary>
+            Vector2 Bone(Piece p)
+            {
+                foreach (var l in Legs)
+                {
+                    var child = p.Name == l.thigh ? Kit[l.shin] : p.Name == l.shin ? Kit[l.foot] : null;
+                    if (child != null) return new Vector2(child.At.x - p.Pin.x, -(child.At.y - p.Pin.y));
+                }
+                return new Vector2(p.Tip.x - p.Pin.x, -(p.Tip.y - p.Pin.y));
+            }
+            float Axis(Piece p) { var b = Bone(p); return Mathf.Atan2(b.y, b.x) * Mathf.Rad2Deg; }
 
             /// <summary>The rest pose (each piece as stored, as it hangs on the standing doll).</summary>
             public void SolveRest()
             {
-                foreach (var p in Kit.Pieces)
+                foreach (var p in Kit.Pieces) { p.Angle = 0; Hang(p); }
+            }
+
+            /// <summary>His standing pose (pose.json), hips pin at the origin.</summary>
+            public void SolveStand()
+            {
+                foreach (var p in Kit.Pieces) { p.Angle = Kit.Stand.TryGetValue(p.Name, out var a) ? a : 0; Hang(p); }
+            }
+
+            /// <summary>His standing pose with the feet on the spot (lowest point on Target.y, the feet's middle on Target.x).</summary>
+            public void PlaceStand()
+            {
+                SolveStand();
+                var low = Lowest(out var mid);
+                foreach (var p in Kit.Pieces) p.P += new Vector2(Target.x - mid, Target.y - low);
+            }
+
+            /// <summary>His toes where his standing pose has them (from the feet spot); call with the final scale.</summary>
+            public void InitStance()
+            {
+                var keep = Target;
+                Target = Vector2.zero;
+                PlaceStand();
+                standHip = Kit["hips"].P;
+                for (int i = 0; i < 2; i++)
                 {
-                    p.Angle = 0;
-                    if (p.Parent == null) { p.P = Vector2.zero; continue; }
-                    var q = p.Parent;
-                    p.P = q.P + new Vector2(p.At.x - q.Pin.x, -(p.At.y - q.Pin.y)) * S;
+                    var foot = Kit[Legs[i].foot];
+                    standToe[i] = ToeAt(foot);
+                    StandLow[i] = foot.P.y + LowBelowPin(foot);
                 }
+                Target = keep;
+            }
+
+            /// <summary>A foot's toe (its pin-to-tip end) where it is now.</summary>
+            Vector2 ToeAt(Piece foot) => foot.P + Rot(new Vector2(foot.Tip.x - foot.Pin.x, -(foot.Tip.y - foot.Pin.y)) * S, foot.Angle);
+
+            /// <summary>The lowest point of a piece's outline below its pin, at its angle now (texels, y up, negative).</summary>
+            float LowBelowPin(Piece p)
+            {
+                var low = float.MaxValue;
+                foreach (var h in p.Hull) low = Mathf.Min(low, Rot(h * S, p.Angle).y);
+                return low;
+            }
+
+            /// <summary>The thigh and shin of a leg turned so its ankle (the foot's pin) lands on `at`, the knee forward;
+            /// out of reach: the leg straight toward it. Two stiff pieces, plain geometry.</summary>
+            void Reach(int leg, Vector2 at)
+            {
+                Piece th = Kit[Legs[leg].thigh], sh = Kit[Legs[leg].shin], ft = Kit[Legs[leg].foot];
+                Vector2 b1 = Bone(th) * S, b2 = Bone(sh) * S;
+                float l1 = b1.magnitude, l2 = b2.magnitude;
+                var d = at - th.P;
+                var dist = Mathf.Clamp(d.magnitude, Mathf.Abs(l1 - l2) + 0.01f, l1 + l2 - 0.01f);
+                var baseA = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
+                var a = Mathf.Acos(Mathf.Clamp((l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), -1, 1)) * Mathf.Rad2Deg;
+                // knee forward (+x for a hero facing right): the thigh turned counterclockwise from the hip-to-ankle line
+                var thighDir = baseA + a;
+                var knee = th.P + l1 * new Vector2(Mathf.Cos(thighDir * Mathf.Deg2Rad), Mathf.Sin(thighDir * Mathf.Deg2Rad));
+                var toAnkle = at - knee;
+                var shinDir = d.magnitude > l1 + l2 - 0.01f ? thighDir : Mathf.Atan2(toAnkle.y, toAnkle.x) * Mathf.Rad2Deg;
+                th.Angle = thighDir - Mathf.Atan2(b1.y, b1.x) * Mathf.Rad2Deg;
+                sh.Angle = shinDir - Mathf.Atan2(b2.y, b2.x) * Mathf.Rad2Deg;
+                Hang(sh);
+                Hang(ft);
+            }
+
+            /// <summary>
+            /// The stance's feet: each foot goes where the mannequin's foot goes from its own standing place (scaled), its
+            /// lowest point on the ground plus what the clip lifts it; the hips go halfway between what each foot asks, down
+            /// if a leg can't reach; then each knee is solved from hip and foot.
+            /// </summary>
+            void PlaceStance()
+            {
+                SolveRel();
+                var ask = new Vector2[2];
+                var feetShare = Share(true);
+                for (int i = 0; i < 2; i++)
+                {
+                    var foot = Kit[Legs[i].foot];
+                    Lift[i] = Mathf.Max(0, (Pu.Low(i) - RefLow(i)) * Unit * feetShare);
+                    var toe = Target.x + standToe[i].x + (Pu.Toe(i).x - RefToe(i).x) * Unit * feetShare;
+                    var tip = ToeAt(foot) - foot.P;
+                    Need[i] = new Vector2(toe - tip.x, Target.y + StandLow[i] + Lift[i] - LowBelowPin(foot));
+                    ask[i] = Need[i] - foot.P;
+                }
+                // the hips: standing, halfway between what each foot asks of the legs' turned angles; in a move, where the
+                // mannequin's own pelvis goes from its standing place (scaled), a smooth path its animator drew (from the
+                // legs' angles a lunge sank 250 texels and jumped 100 in a frame where a foot landed)
+                var askOff = (ask[0] + ask[1]) / 2;
+                var pelvisOff = Target + standHip + (Pu.Pelvis - RefPelvis()) * Unit - Kit["hips"].P;
+                var off = Vector2.Lerp(askOff, pelvisOff, feetShare);
+                // the hips down until both legs reach their feet with the knee a little bent (a lifted foot too: the clip
+                // puts it where the mannequin's own leg reaches)
+                Drop = 0;
+                for (int i = 0; i < 2; i++)
+                {
+                    Piece th = Kit[Legs[i].thigh], sh = Kit[Legs[i].shin];
+                    var reach = (Bone(th).magnitude + Bone(sh).magnitude) * S * Mathf.Cos(MinBend * 0.5f * Mathf.Deg2Rad);
+                    var hip = th.P + off;
+                    float dx = Need[i].x - hip.x, dy = Need[i].y - hip.y;
+                    if (dx * dx + dy * dy > reach * reach && Mathf.Abs(dx) < reach) Drop = Mathf.Max(Drop, -dy - Mathf.Sqrt(reach * reach - dx * dx));
+                }
+                off.y -= Drop;
+                foreach (var p in Kit.Pieces) p.P += off;
+                for (int i = 0; i < 2; i++) Reach(i, Need[i]);
+            }
+
+            /// <summary>For logs: knee bends (degrees, negative = knee forward), the feet's spread (ankle to ankle, texels),
+            /// each foot's lowest point against the ground plus its lift, the toes against where they should be, the height.</summary>
+            public string Stats()
+            {
+                var s = new System.Text.StringBuilder();
+                for (int i = 0; i < 2; i++)
+                {
+                    Piece th = Kit[Legs[i].thigh], sh = Kit[Legs[i].shin], ft = Kit[Legs[i].foot];
+                    s.Append(i == 0 ? "near" : "far").Append($" bend {Mathf.DeltaAngle(th.Angle + Axis(th), sh.Angle + Axis(sh)):0.0}"
+                        + $" foot {ft.Angle:0.0} low {ft.P.y + LowBelowPin(ft) - Target.y - Lift[i]:0.0} (stands {StandLow[i]:0.0}, lift {Lift[i]:0.0}) ank-need {(ft.P - Need[i]).magnitude:0.0}; ");
+                }
+                var b = Bounds(true);
+                var hp = Kit["hips"].P - Target;
+                s.Append($"spread {Kit[Legs[1].foot].P.x - Kit[Legs[0].foot].P.x:0} height {b.height:0} drop {Drop:0} hip {hp.x:0},{hp.y:0}");
+                return s.ToString();
+            }
+
+            /// <summary>The same numbers for track.csv (StanceCsvHeader); ankles in texels from the feet spot.</summary>
+            public string Csv()
+            {
+                var s = new System.Text.StringBuilder();
+                for (int i = 0; i < 2; i++)
+                {
+                    Piece th = Kit[Legs[i].thigh], sh = Kit[Legs[i].shin], ft = Kit[Legs[i].foot];
+                    s.Append($"{Mathf.DeltaAngle(th.Angle + Axis(th), sh.Angle + Axis(sh)):0.0},{ft.Angle:0.0},{ft.P.y + LowBelowPin(ft) - Target.y - Lift[i]:0.0},{Lift[i]:0.0},"
+                        + $"{ft.P.x - Target.x:0.0},{ft.P.y - Target.y:0.0},{(ft.P - Need[i]).magnitude:0.0},");
+                }
+                var hp = Kit["hips"].P - Target;
+                s.Append($"{Kit[Legs[1].foot].P.x - Kit[Legs[0].foot].P.x:0.0},{Bounds(true).height:0.0},{Drop:0.0},{hp.x:0.0},{hp.y:0.0}");
+                return s.ToString();
             }
 
             /// <summary>The far arm's source clip at this time (looped).</summary>
@@ -572,6 +878,7 @@ namespace Drakepg.EditorTools
             /// </summary>
             public void Place()
             {
+                if (Stance) { PlaceStance(); return; }
                 SolveRel();
                 var low = Lowest(out var mid);
                 var gap = Mathf.Max(0, Pu.LowestFoot - Pu.Ground0) * Unit;
@@ -579,11 +886,12 @@ namespace Drakepg.EditorTools
                 foreach (var p in Kit.Pieces) p.P += off;
             }
 
-            /// <summary>The doll's outline box now (texels).</summary>
-            public Rect Bounds()
+            /// <summary>The doll's outline box now (texels); `body`: without the sword.</summary>
+            public Rect Bounds(bool body = false)
             {
                 float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
                 foreach (var p in Kit.Pieces)
+                    if (!body || p.Name != "sword")
                     foreach (var h in p.Hull)
                     {
                         var q = Point(p, h);
@@ -756,10 +1064,26 @@ ENDCG } } }";
         /// = where the feet stand in it. `feetX`/`groundY`: the game picture's feet middle and ground row (texels) and
         /// `pivot`: its pivot, so the returned pivot stands the doll where today's hero stands.
         /// </summary>
-        static Doll Build(Kit kit, Puppet pu, Puppet arm, int armClip, (float stand, float attack) turns, string raiseFix, float dens, out string note)
+        static Doll Build(Kit kit, Puppet pu, Puppet arm, int armClip, (float stand, float attack) turns, string raiseFix, float dens, string stance, float todayHeight, out string note)
         {
             var d = new Doll { Kit = kit, Pu = pu, Arm = armClip >= 0 ? arm : null, ArmClip = armClip, TurnStand = turns.stand, TurnAttack = turns.attack, RaiseFix = raiseFix ?? "", Dens = dens };
             if (d.Arm == null) arm?.Destroy();
+            var stanceNote = "the clips' own stance";
+            if ((stance ?? DefaultStance) == "own")
+            {
+                foreach (var n in StancePieces)
+                    if (!kit.Stand.ContainsKey(n)) throw new Exception($"stance \"own\": {Path.Combine(kit.Root, "pose.json")} is missing or has no {n}");
+                d.Stance = true;
+                // his standing height = today's hero's: the scale from the standing pose's height without the sword
+                if (todayHeight > 0)
+                {
+                    d.SolveStand();
+                    var was = kit.Scale;
+                    kit.Scale *= todayHeight / d.Bounds(true).height;
+                    stanceNote = $"his own standing pose under the clips' motion, scale {was:0.###} -> {kit.Scale:0.###} for a standing height of {todayHeight:0} texels (today's hero)";
+                }
+                else stanceNote = "his own standing pose under the clips' motion (no height to match: scale kept)";
+            }
             var ourLeg = 0f;
             foreach (var n in new[] { "leg_near_upper", "leg_near_lower" })
             {
@@ -767,10 +1091,12 @@ ENDCG } } }";
                 ourLeg += (p.Tip - p.Pin).magnitude * kit.Scale * dens;
             }
             d.Unit = ourLeg / pu.LegUnits;
+            if (d.Stance) d.InitStance();
             float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
             for (int c = 0; c < pu.Clips.Length; c++)
             {
                 var n = Mathf.RoundToInt(pu.Clips[c].length * 60);
+                d.OneHot(c);
                 for (int f = 0; f <= n; f += 2)
                 {
                     pu.Sample(c, f / 60f);
@@ -792,7 +1118,7 @@ ENDCG } } }";
             d.H = Mathf.CeilToInt(y1 - y0 + 2 * m);
             d.Target = new Vector2(-x0 + m, -y0 + m);
             note = $"doll texture {d.W}x{d.H} (sweep x {x0:0}..{x1:0}, y {y0:0}..{y1:0} texels around the feet), {dens:0.###} texels per canvas px, "
-                + $"{d.Unit:0.#} texels per mannequin unit; attack beats: raised by {pu.RaiseEnd:0.000} s, held to {pu.HoldEnd:0.000} s, contact {pu.Contact:0.000} s of {pu.Clips[Attack].length:0.000} s";
+                + $"{d.Unit:0.#} texels per mannequin unit; attack beats: raised by {pu.RaiseEnd:0.000} s, held to {pu.HoldEnd:0.000} s, contact {pu.Contact:0.000} s of {pu.Clips[Attack].length:0.000} s; stance: {stanceNote}";
             if (d.W > 4096 || d.H > 4096) throw new Exception("the doll texture would be over 4096 px: " + note);
             Materials(d);
             d.Pre = Rt(d.W, d.H, false);
@@ -811,7 +1137,7 @@ ENDCG } } }";
         /// the far arm's source is sampled at the same seconds. `perRow`: cells per row (0: one row).
         /// </summary>
         public static string Sheet(string kitRoot, string outPng, string gear = "", string frames = "rest idle:0 idle:0.6 attack:0 attack:0.13 attack:0.3 attack:0.47 attack:0.52 attack:0.57 attack:0.62 attack:0.8 cast:0.45",
-            string farArm = "witch", int perRow = 0, string raiseFix = DefaultRaiseFix)
+            string farArm = "witch", int perRow = 0, string raiseFix = DefaultRaiseFix, string stance = DefaultStance)
         {
             if (EditorApplication.isPlaying) return "edit mode only";
             var missing = Puppet.Missing();
@@ -828,7 +1154,9 @@ ENDCG } } }";
                 var arm = armClip >= 0 ? Puppet.Make(scene) : null;
                 var ready = Resources.Load<Sprite>("Art/" + HeroArt + "_sword_ready");
                 var dens = ready != null ? ready.rect.height / 960f : 1;
-                d = Build(kit, pu, arm, armClip, TurnsOf(farArm), raiseFix, dens, out var note);
+                var todayH = 0;
+                if (ready != null) { FeetOf(ready, out var bottom, out var top); todayH = top - bottom + 1; }
+                d = Build(kit, pu, arm, armClip, TurnsOf(farArm), raiseFix, dens, stance, todayH, out var note);
                 var cells = frames.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 var cols = perRow > 0 ? Mathf.Min(perRow, cells.Length) : cells.Length;
                 var rows = (cells.Length + cols - 1) / cols;
@@ -839,6 +1167,7 @@ ENDCG } } }";
                 var grab = new Texture2D(d.W, d.H, TextureFormat.RGBA32, false);
                 var feetLog = new System.Text.StringBuilder();
                 var armLog = new System.Text.StringBuilder();
+                var stanceLog = new System.Text.StringBuilder();
                 Rect readyRect = default, readyUv = default;
                 Texture readyTex = null;
                 if (ready != null)
@@ -853,12 +1182,20 @@ ENDCG } } }";
                 for (int i = 0; i < cells.Length; i++)
                 {
                     var spec = cells[i].Split(':');
-                    if (spec[0] == "rest")
+                    // every cell starts unraised (a rest or stand cell after a raised frame drew the head over the arm)
+                    d.Raised = false;
+                    if (spec[0] == "rest" || spec[0] == "stand")
                     {
-                        d.SolveRest();
-                        var low = d.Lowest(out var mid);
-                        foreach (var p in kit.Pieces) p.P += new Vector2(d.Target.x - mid, d.Target.y - low);
-                        d.Render(0.45f, readyTex, readyRect, readyUv);
+                        // rest: the pieces as stored; stand: his standing pose (pose.json); both over today's picture
+                        if (spec[0] == "stand") d.PlaceStand();
+                        else
+                        {
+                            d.SolveRest();
+                            var low = d.Lowest(out var mid);
+                            foreach (var p in kit.Pieces) p.P += new Vector2(d.Target.x - mid, d.Target.y - low);
+                        }
+                        d.Render(spec.Length > 1 && spec[1] == "alone" ? 0 : 0.45f, readyTex, readyRect, readyUv);
+                        stanceLog.Append($" {cells[i]}: height {d.Bounds(true).height:0}, spread {kit["foot_far"].P.x - kit["foot_near"].P.x:0};");
                     }
                     else
                     {
@@ -867,10 +1204,11 @@ ENDCG } } }";
                         pu.Sample(clip, t);
                         d.SampleArm(t);
                         d.ArmW = ArmW(pu, clip, t);
-                        d.Raised = false;
+                        d.OneHot(clip);
                         d.UpdateRaised();
                         d.Place();
                         d.Render();
+                        stanceLog.Append($"\n {cells[i]}: " + (d.Stance ? d.Stats() : $"height {d.Bounds(true).height:0}"));
                         // planted feet: the doll's ankles against the mannequin's (scaled), from the feet spot
                         float kn = (pu["foot_01_R"].position.x - pu.Go.transform.position.x - pu.FeetMid0) * d.Unit;
                         float kf = (pu["foot_01_L"].position.x - pu.Go.transform.position.x - pu.FeetMid0) * d.Unit;
@@ -906,7 +1244,8 @@ ENDCG } } }";
                 UnityEngine.Object.DestroyImmediate(sheet);
                 UnityEngine.Object.DestroyImmediate(grab);
                 return $"sheet {outPng}: {cells.Length} cells of {d.W}x{d.H} ({string.Join(" ", cells)}); today's picture under the rest cell: "
-                    + (readyTex != null ? "yes" : "no (not found)") + "; " + note + "\nankles x (texels):" + feetLog + "\nfar arm (chest frame, texels; up = upper arm vs the chest's axis):" + armLog;
+                    + (readyTex != null ? $"yes, {todayH} texels tall" : "no (not found)") + "; " + note + "\nankles x (texels):" + feetLog + "\nfar arm (chest frame, texels; up = upper arm vs the chest's axis):" + armLog
+                    + "\nstance:" + stanceLog;
             }
             catch (Exception e) { Debug.LogException(e); return "sheet failed: " + e.GetType().Name + ": " + e.Message + " at " + e.StackTrace?.Split('\n')[0]; }
             finally
@@ -933,8 +1272,11 @@ ENDCG } } }";
             made.Clear();
         }
 
-        /// <summary>A sprite's feet: the middle of its lowest opaque rows and that ground row (texels from the rect's bottom-left).</summary>
-        static Vector2 FeetOf(Sprite s, out int bottomRow)
+        static Vector2 FeetOf(Sprite s, out int bottomRow) => FeetOf(s, out bottomRow, out _);
+
+        /// <summary>A sprite's feet: the middle of its lowest opaque rows and that ground row (texels from the rect's
+        /// bottom-left); `topRow`: its highest opaque row.</summary>
+        static Vector2 FeetOf(Sprite s, out int bottomRow, out int topRow)
         {
             var tex = s.texture;
             var rt = RenderTexture.GetTemporary(tex.width, tex.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
@@ -957,6 +1299,13 @@ ENDCG } } }";
                 for (int x = 0; x < w && !any; x++) any = px[y * w + x].a > 128;
                 if (any) { bottomRow = y; break; }
             }
+            topRow = bottomRow;
+            for (int y = h - 1; y > bottomRow; y--)
+            {
+                bool any = false;
+                for (int x = 0; x < w && !any; x++) any = px[y * w + x].a > 128;
+                if (any) { topRow = y; break; }
+            }
             // the middle of the opaque extent in a band just above the ground (heel of one boot to toe of the other)
             int x0 = w, x1 = -1;
             var band = Mathf.Max(4, h / 16);   // both soles (one boot stands a little lower)
@@ -976,11 +1325,12 @@ ENDCG } } }";
         /// (lean, crouch, breath) are held off the hero, as the doll moves itself. `later`: more swaps in a later idle
         /// stretch, "slot:kit@step" (after that step of `steps` has played out, 1-based; no @: after the first), e.g.
         /// "body:b@3"; empty (default): none. `idle`: knight (default), witch or wolfman. `farArm`: the far arm's curve
-        /// source (see ArmOf; default witch). `raiseFix`: see DefaultRaiseFix. The hero's hit reaction plays the sample's GetHit when he flashes from a hit.
+        /// source (see ArmOf; default witch). `raiseFix`: see DefaultRaiseFix. `stance`: see the class notes (default "own").
+        /// The hero's hit reaction plays the sample's GetHit when he flashes from a hit.
         /// </summary>
         public static string Run(string kitRoot, string outDir, string gear = "helm:b gloves:b boots:b", string steps = LookTest.DefaultSteps,
             int fps = 30, int width = 1920, string monster = "hedge_troll", int seed = 1, float swapSeconds = 1f, bool flat = true,
-            string later = "", string idle = "knight", string farArm = "witch", string raiseFix = DefaultRaiseFix)
+            string later = "", string idle = "knight", string farArm = "witch", string raiseFix = DefaultRaiseFix, string stance = DefaultStance)
         {
             if (EditorApplication.isPlaying) return "refused: the editor is already playing";
             if (EditorApplication.isCompiling) return "refused: the editor is compiling";
@@ -993,7 +1343,7 @@ ENDCG } } }";
             var job = new Job
             {
                 kitRoot = Path.GetFullPath(kitRoot), outDir = Path.GetFullPath(outDir), gear = gear ?? "", steps = steps, fps = fps, width = width,
-                monster = monster, seed = seed, swapSeconds = swapSeconds, flat = flat, later = later ?? "", idle = idle ?? "knight", farArm = farArm ?? "", raiseFix = raiseFix ?? "",
+                monster = monster, seed = seed, swapSeconds = swapSeconds, flat = flat, later = later ?? "", idle = idle ?? "knight", farArm = farArm ?? "", raiseFix = raiseFix ?? "", stance = stance ?? DefaultStance,
             };
             SessionState.SetString(QueueKey, JsonUtility.ToJson(job));
             SessionState.SetBool(EnteredKey, true);
@@ -1181,7 +1531,8 @@ ENDCG } } }";
                 if (Time.realtimeSinceStartup - began > 600) { failure = "fight: over 10 minutes"; yield break; }
                 yield return fight.Current;
             }
-            File.WriteAllText(Path.Combine(job.outDir, "track.csv"), "frame,phase,clip,t,hero_x,time_scale,anim_speed,far_elbow_x,far_elbow_y,far_hand_x,far_hand_y,far_bend,gear_hbgsw,arm_w,raised\n" + track);
+            File.WriteAllText(Path.Combine(job.outDir, "track.csv"), "frame,phase,clip,t,hero_x,time_scale,anim_speed,far_elbow_x,far_elbow_y,far_hand_x,far_hand_y,far_bend,gear_hbgsw,arm_w,raised,"
+                + StanceCsvHeader + "\n" + track);
         }
 
         /// <summary>The kit, the hidden mannequin, the doll's texture and its sprite on the ready-stance key; the game's sword made clear.</summary>
@@ -1195,9 +1546,9 @@ ENDCG } } }";
             var armClip = ArmOf(job.farArm);
             var arm = armClip >= 0 ? Puppet.Make(null) : null;
             var dens = original.rect.height / 960f;
-            doll = Build(kit, pu, arm, armClip, TurnsOf(job.farArm), job.raiseFix, dens, out var note);
+            var feet = FeetOf(original, out var bottom, out var top);
+            doll = Build(kit, pu, arm, armClip, TurnsOf(job.farArm), job.raiseFix, dens, string.IsNullOrEmpty(job.stance) ? DefaultStance : job.stance, top - bottom + 1, out var note);
             idleClip = IdleOf(job.idle);
-            var feet = FeetOf(original, out _);
             doll.Live = new Texture2D(doll.W, doll.H, TextureFormat.RGBA32, true, true)
             {
                 name = readyKey + " (doll)", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, anisoLevel = original.texture.anisoLevel,
@@ -1227,6 +1578,7 @@ ENDCG } } }";
             }
             pu.Sample(idleClip, 0);
             doll.SampleArm(0);
+            doll.OneHot(idleClip);
             doll.Place();
             doll.Render();
             Cache[readyKey] = dollSprite;
@@ -1325,6 +1677,7 @@ ENDCG } } }";
                 // the far arm's turn follows the clips by the same weights
                 doll.ArmW = 0;
                 for (int i = 0; i < w.Length; i++) if (w[i] > 0) doll.ArmW += w[i] * ArmW(pu, i, ts[i]);
+                doll.RefW = w;
                 doll.UpdateRaised();
                 doll.Place();
                 doll.CheckEdges();
@@ -1356,7 +1709,8 @@ ENDCG } } }";
                     var bend = Mathf.DeltaAngle(up.Angle + up.Rest, lo.Angle + lo.Rest);
                     track.Append($"{recFrame},{phase},{clip},{clipT:0.000},{heroX:0.0},{Anim.TimeScale:0.00},{Anim.Speed:0.00},"
                         + $"{elbow.x:0},{elbow.y:0},{wrist.x:0},{wrist.y:0},{bend:0},"
-                        + $"{k.Wear("helm")}{k.Wear("body")}{k.Wear("gloves")}{k.Wear("boots")}{k.Wear("weapon")},{doll.ArmW:0.00},{(doll.Raised ? 1 : 0)}\n");
+                        + $"{k.Wear("helm")}{k.Wear("body")}{k.Wear("gloves")}{k.Wear("boots")}{k.Wear("weapon")},{doll.ArmW:0.00},{(doll.Raised ? 1 : 0)},"
+                        + StanceCsv() + "\n");
                 }
             }
         }
@@ -1438,6 +1792,9 @@ ENDCG } } }";
         }
 
         const float HitOut = 0.12f;
+
+        const string StanceCsvHeader = "near_bend,near_foot,near_low,near_lift,near_ank_x,near_ank_y,near_miss,far_bend,far_foot,far_low,far_lift,far_ank_x,far_ank_y,far_miss,spread,height,drop,hip_x,hip_y";
+        static string StanceCsv() => doll != null && doll.Stance ? doll.Csv() : "";
 
         /// <summary>Fx's flash state for this figure (and its token: a new flash counts it up), by reflection.</summary>
         static object FlashOf(Figure fig, out int token)
