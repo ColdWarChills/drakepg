@@ -9525,8 +9525,8 @@
     {
      "id": "hunters_note",
      "label": "Torn note",
-     "x": 880,
-     "y": 610,
+     "x": 760,
+     "y": 640,
      "look": "note",
      "lines": [
       "The boars are running the wrong way: out of the deep wood, not into it.",
@@ -9536,9 +9536,10 @@
     {
      "id": "hunters_marks",
      "label": "Scored log",
-     "x": 1110,
-     "y": 660,
-     "look": "marks",
+     "x": 965,
+     "y": 618,
+     "look": "spot",
+     "rise": 25,
      "lines": [
       "Deep grooves across a fallen trunk. Not claws: roots, dragged through the wood like fingers."
      ]
@@ -9643,9 +9644,10 @@
     {
      "id": "sprouting_stump",
      "label": "Old stump",
-     "x": 900,
-     "y": 650,
-     "look": "marks",
+     "x": 785,
+     "y": 600,
+     "look": "spot",
+     "rise": 20,
      "lines": [
       "Cut a week ago, by the look of it. It already has new shoots as long as your arm."
      ]
@@ -9753,9 +9755,10 @@
     {
      "id": "stolen_crates",
      "label": "Stolen crates",
-     "x": 1120,
-     "y": 640,
-     "look": "marks",
+     "x": 340,
+     "y": 575,
+     "look": "spot",
+     "rise": 30,
      "lines": [
       "Crates stamped with Tobin's mark. So that is where his spring stock went."
      ]
@@ -9824,9 +9827,10 @@
     {
      "id": "briar_thorns",
      "label": "Thorns",
-     "x": 1020,
-     "y": 600,
-     "look": "marks",
+     "x": 1000,
+     "y": 590,
+     "look": "spot",
+     "rise": 60,
      "lines": [
       "The thorns lean toward you while you look. When you step back, they settle."
      ]
@@ -10170,9 +10174,10 @@
     {
      "id": "eel_warning",
      "label": "Warning post",
-     "x": 230,
-     "y": 620,
-     "look": "sign",
+     "x": 215,
+     "y": 625,
+     "look": "spot",
+     "rise": 180,
      "lines": [
       "Scratched into the post: DON'T HIT THE EELS WITH LIGHTNING.",
       "Under it, in another hand: we know now."
@@ -10295,9 +10300,10 @@
     {
      "id": "gnawed_stilt",
      "label": "Gnawed stilt",
-     "x": 220,
-     "y": 640,
-     "look": "marks",
+     "x": 745,
+     "y": 590,
+     "look": "spot",
+     "rise": 40,
      "lines": [
       "A stilt as thick as a man, bitten halfway through. The tooth marks are the size of your hand."
      ]
@@ -10461,9 +10467,10 @@
     {
      "id": "shrine_carving",
      "label": "Worn carving",
-     "x": 520,
-     "y": 610,
-     "look": "sign",
+     "x": 400,
+     "y": 560,
+     "look": "spot",
+     "rise": 150,
      "lines": [
       "A shrine to the river, older than Reedwatch.",
       "Someone has scratched a coiled serpent over the old carvings, again and again."
@@ -10472,9 +10479,10 @@
     {
      "id": "shrine_offerings",
      "label": "Offerings",
-     "x": 250,
-     "y": 650,
-     "look": "bones",
+     "x": 300,
+     "y": 590,
+     "look": "spot",
+     "rise": 75,
      "lines": [
       "Fish bones and copper coins on the top step. Fresh. Someone still comes here to ask the storm for mercy."
      ]
@@ -11010,9 +11018,10 @@
     {
      "id": "lookout_door",
      "label": "Clawed door",
-     "x": 880,
-     "y": 600,
-     "look": "marks",
+     "x": 885,
+     "y": 560,
+     "look": "spot",
+     "rise": 160,
      "lines": [
       "Deep claw marks on the door, on the outside. Whatever made them wanted in, then gave up."
      ]
@@ -11161,7 +11170,8 @@
      "label": "Whiteout Ledge"
     },
     {
-     "side": "right",
+     "side": "back",
+     "x": 700,
      "to": "frozen_roost",
      "label": "The Frozen Roost"
     }
@@ -11175,9 +11185,10 @@
     {
      "id": "rune_pillar",
      "label": "Rune pillar",
-     "x": 760,
-     "y": 600,
-     "look": "sign",
+     "x": 965,
+     "y": 565,
+     "look": "spot",
+     "rise": 120,
      "lines": [
       "The same rune Sabine found in the golem's core. Up close, the ice hums.",
       "This cold is not weather. Someone is making it."
@@ -11187,8 +11198,8 @@
      "id": "roost_footprints",
      "label": "Footprints",
      "x": 1040,
-     "y": 660,
-     "look": "marks",
+     "y": 650,
+     "look": "prints",
      "lines": [
       "Small bare footprints in the snow. Whoever made them does not feel the cold."
      ]

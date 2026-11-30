@@ -734,8 +734,13 @@ export interface InspectDef {
   label: string;
   x: number;
   y: number;
-  /** How it's drawn until it has art. */
-  look: 'note' | 'sign' | 'marks' | 'bones';
+  /**
+   * How it's drawn: a shape (note, sign, marks, bones, prints), or `spot` when the thing is already in the room's
+   * picture (nothing drawn, only its glint and name).
+   */
+  look: 'note' | 'sign' | 'marks' | 'bones' | 'prints' | 'spot';
+  /** For a `spot`: how far above x/y (where you stand to look) the thing is in the picture; its glint and name go there. */
+  rise?: number;
   lines: string[];
 }
 

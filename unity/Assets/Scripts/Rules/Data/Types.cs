@@ -546,6 +546,8 @@ namespace Drakepg.Rules
     {
         public string Id, Label, Look;
         public double X, Y;
+        /// <summary>For look "spot": how far above X/Y the thing stands in the room's picture (its glint and name go there).</summary>
+        public double Rise;
         public List<string> Lines = new List<string>();
     }
 

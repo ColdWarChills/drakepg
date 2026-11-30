@@ -1296,7 +1296,8 @@ namespace Drakepg
                 var dir = exit.Side == "right" ? 1 : -1;
                 if (!ExitOpen(exit))
                 {
-                    DrawBlocker(exit.Side, exit.Blocker ?? "thorns");
+                    ExitPlace(exit, Top, Bottom, out _, out var blockedName, out _);
+                    DrawBlocker(exit.Side, exit.Blocker ?? "thorns", blockedName.y);
                     continue;
                 }
                 ExitPlace(exit, Top, Bottom, out var at, out var nameAt, out var anchor);
@@ -1396,8 +1397,8 @@ namespace Drakepg
 
         bool ExitOpen(RoomExit exit) => Travel.ExitOpen(P, room, exit);
 
-        /// <summary>Thorns, a barricade or flooded reeds across a locked exit.</summary>
-        void DrawBlocker(string side, string kind)
+        /// <summary>Thorns, a barricade or flooded reeds across a locked exit; its word goes where the way's name would be (`nameY`).</summary>
+        void DrawBlocker(string side, string kind, float nameY)
         {
             float top = Top, bottom = Bottom;
             var x0 = side == "right" ? Design.Width - 90 : 0;
@@ -1443,7 +1444,7 @@ namespace Drakepg
                     if (i % 3 == 0) g.Ellipse(Design.Hex(0x5d3a1e), x + i * 13 % 20 - 10, b - h + 16, 10, 30);
                 }
             }
-            Ui.Text(labels, side == "right" ? Design.Width - 50 : 50, top - 290, BlockerLabels[kind], 15, Palette.TextDim, true, 0.5f, 0.5f,
+            Ui.Text(labels, side == "right" ? Design.Width - 50 : 50, nameY, BlockerLabels[kind], 15, Palette.TextDim, true, 0.5f, 0.5f,
                 stroke: true, align: TextAnchor.MiddleCenter);
         }
 
@@ -2423,8 +2424,8 @@ namespace Drakepg
                 Props.Prop(World, def, !Session.Inspected.Contains(def.Id), out var star);
                 var thing = new Thing { Kind = "inspect", Def = def, X = (float)def.X, Y = (float)def.Y, Star = star };
                 things.Add(thing);
-                Ui.Text(labels, thing.X, thing.Y - (def.Look == "sign" ? 110 : 44), def.Label, 15, Palette.TextDim, true, 0.5f, 1, stroke: true);
-                ThingHit(thing, 130, 90);
+                Ui.Text(labels, thing.X, thing.Y - (def.Look == "sign" ? 110 : 44) - (float)def.Rise, def.Label, 15, Palette.TextDim, true, 0.5f, 1, stroke: true);
+                ThingHit(thing, 130, 90 + (float)def.Rise);
             }
         }
 
