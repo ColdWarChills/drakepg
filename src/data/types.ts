@@ -697,6 +697,8 @@ export interface ScenePart {
   y: number;
   /** Width on screen; the height follows the picture. Default the art's own size. */
   w?: number;
+  /** Height on screen, stretching the picture (for ground strips). Default: follows the width. */
+  h?: number;
   /**
    * How far away it is: 1 = the ground the hero walks on (never slides), 0 = the sky (slides most, the way he walks),
    * above 1 = in front of him (slides the other way).
@@ -727,7 +729,12 @@ export interface RoomDef {
    * to front. The parts slide a little as the hero walks (parallax) and some move by themselves.
    */
   scene?: ScenePart[];
-  /** Monsters roaming here come from this zone; battles use its scenery. */
+  /**
+   * The room's light on everyone standing in it (hero, monsters, townsfolk), as a colour multiplied onto their
+   * pictures: near white for daylight, darker and coloured at dusk or in caves. Battles in the room use it too.
+   */
+  light?: number;
+  /** Monsters roaming here come from this zone; battles use its scenery (or the room's `scene`, when it has one). */
   zoneId?: string;
   monsterCount?: number;
   /**

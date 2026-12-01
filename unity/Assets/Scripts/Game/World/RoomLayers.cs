@@ -25,7 +25,9 @@ namespace Drakepg
         readonly List<Part> parts = new List<Part>();
         float view;
 
-        public static RoomLayers Build(Transform parent, List<Rules.ScenePart> scene, float heroX)
+        /// <summary>`raise`: design px the whole scene is drawn higher (battles stand their fighters above the room's
+        /// walking band, like `Backdrop.Draw`'s raise).</summary>
+        public static RoomLayers Build(Transform parent, List<Rules.ScenePart> scene, float heroX, float raise = 0)
         {
             var layers = new RoomLayers { view = (heroX - Design.Width / 2) * Follow };
             int back = -32000, front = 30000;
@@ -35,19 +37,20 @@ namespace Drakepg
                 var sprite = Art.Get(data.Art);
                 var size = Art.Size(sprite);
                 var s = data.W is double w ? (float)w / size.x : 1f;
+                var sy = data.H is double h ? (float)h / size.y : s;
                 var x = data.X is double dx ? (float)dx : Design.Width / 2;
-                var y = (float)data.Y;
+                var y = (float)data.Y - raise;
                 // Slide (moved sideways) > Turn (at the foot for sway, the middle otherwise; rotates) > the sprite.
                 var slide = new GameObject(data.Art).transform;
                 slide.SetParent(parent, false);
                 var footPivot = data.Move == "sway";
-                slide.position = Design.World(x, footPivot ? y : y - size.y * s / 2, 5);
+                slide.position = Design.World(x, footPivot ? y : y - size.y * sy / 2, 5);
                 var turn = new GameObject("turn").transform;
                 turn.SetParent(slide, false);
                 var pic = new GameObject("picture").transform;
                 pic.SetParent(turn, false);
-                pic.localPosition = new Vector3(0, footPivot ? size.y * s / 2 / Design.PixelsPerUnit : 0, 0);
-                pic.localScale = new Vector3(s, s, 1);
+                pic.localPosition = new Vector3(0, footPivot ? size.y * sy / 2 / Design.PixelsPerUnit : 0, 0);
+                pic.localScale = new Vector3(s, sy, 1);
                 var r = pic.gameObject.AddComponent<SpriteRenderer>();
                 r.sprite = sprite;
                 r.flipX = data.Flip;

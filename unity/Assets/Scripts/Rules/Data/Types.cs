@@ -561,7 +561,7 @@ namespace Drakepg.Rules
     public class ScenePart
     {
         public string Art;
-        public double? X, W, Speed;
+        public double? X, W, H, Speed;
         public double Y, Depth;
         public bool Front, Flip;
         /// <summary>spin, sway or drift.</summary>
@@ -579,6 +579,8 @@ namespace Drakepg.Rules
         public List<string> Ambient;
         /// <summary>The room built from paper parts instead of one background picture, back to front.</summary>
         public List<ScenePart> Scene;
+        /// <summary>The room's light on everyone in it, multiplied onto their pictures (null: none).</summary>
+        public long? Light;
         public string ZoneId;
         public int? MonsterCount;
         public RoomChest Chest;

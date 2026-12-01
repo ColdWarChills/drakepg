@@ -8958,6 +8958,155 @@
    "ambient": [
     "leaves"
    ],
+   "light": 16645612,
+   "scene": [
+    {
+     "art": "scene_road_sky",
+     "y": 720,
+     "w": 1520,
+     "depth": 0
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 180,
+     "y": 170,
+     "w": 230,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 8
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 700,
+     "y": 120,
+     "w": 170,
+     "depth": 0.05,
+     "flip": true,
+     "move": "drift",
+     "speed": 5
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 1120,
+     "y": 210,
+     "w": 270,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 11
+    },
+    {
+     "art": "scene_road_far",
+     "y": 440,
+     "w": 1500,
+     "depth": 0.2
+    },
+    {
+     "art": "scene_road_meadow",
+     "y": 612,
+     "w": 1560,
+     "depth": 0.4
+    },
+    {
+     "art": "scene_road_tree",
+     "x": 120,
+     "y": 500,
+     "w": 190,
+     "depth": 0.55
+    },
+    {
+     "art": "scene_road_tree_2",
+     "x": 430,
+     "y": 495,
+     "w": 140,
+     "depth": 0.55,
+     "flip": true
+    },
+    {
+     "art": "scene_road_tree",
+     "x": 760,
+     "y": 500,
+     "w": 200,
+     "depth": 0.55
+    },
+    {
+     "art": "scene_road_tree_2",
+     "x": 1180,
+     "y": 495,
+     "w": 160,
+     "depth": 0.55,
+     "flip": true
+    },
+    {
+     "art": "scene_road_hedge",
+     "x": 380,
+     "y": 548,
+     "w": 820,
+     "depth": 0.75
+    },
+    {
+     "art": "scene_road_hedge",
+     "x": 1150,
+     "y": 548,
+     "w": 820,
+     "depth": 0.75,
+     "flip": true
+    },
+    {
+     "art": "scene_road_tree",
+     "x": 230,
+     "y": 560,
+     "w": 330,
+     "depth": 0.9
+    },
+    {
+     "art": "scene_road_ground",
+     "y": 745,
+     "w": 1700,
+     "depth": 1
+    },
+    {
+     "art": "scene_road_bush",
+     "x": 1010,
+     "y": 560,
+     "w": 150,
+     "depth": 1
+    },
+    {
+     "art": "scene_road_cart",
+     "x": 600,
+     "y": 572,
+     "w": 360,
+     "depth": 1
+    },
+    {
+     "art": "scene_road_rocks",
+     "x": 1230,
+     "y": 562,
+     "w": 120,
+     "depth": 1
+    },
+    {
+     "art": "scene_near_ferns",
+     "x": 60,
+     "y": 745,
+     "w": 300,
+     "depth": 1.35,
+     "front": true,
+     "move": "sway",
+     "speed": 1.5
+    },
+    {
+     "art": "scene_near_ferns_2",
+     "x": 1250,
+     "y": 750,
+     "w": 280,
+     "depth": 1.3,
+     "front": true,
+     "flip": true,
+     "move": "sway",
+     "speed": 1.5
+    }
+   ],
    "exits": [
     {
      "side": "left",
@@ -8970,7 +9119,7 @@
      "id": "odo",
      "name": "Odo",
      "title": "Carter",
-     "x": 1080,
+     "x": 780,
      "y": 610,
      "look": {
       "shape": "humanoid",
@@ -9019,9 +9168,10 @@
    "ambient": [
     "dust"
    ],
+   "light": 16645612,
    "scene": [
     {
-     "art": "scene_mill_sky",
+     "art": "scene_road_sky",
      "y": 720,
      "w": 1520,
      "depth": 0
@@ -9055,83 +9205,79 @@
      "speed": 12
     },
     {
-     "art": "scene_mill_far",
-     "y": 360,
+     "art": "scene_road_far",
+     "x": 560,
+     "y": 440,
      "w": 1500,
-     "depth": 0.25
+     "depth": 0.2
     },
     {
-     "art": "scene_mill_hills",
-     "y": 560,
-     "w": 1408,
-     "depth": 0.5
-    },
-    {
-     "art": "scene_mill_wall",
+     "art": "scene_road_meadow",
      "x": 700,
-     "y": 568,
+     "y": 612,
+     "w": 1560,
+     "depth": 0.4
+    },
+    {
+     "art": "scene_road_tree_2",
+     "x": 640,
+     "y": 500,
+     "w": 150,
+     "depth": 0.55
+    },
+    {
+     "art": "scene_road_tree",
+     "x": 930,
+     "y": 500,
+     "w": 190,
+     "depth": 0.55,
+     "flip": true
+    },
+    {
+     "art": "scene_road_tree_2",
+     "x": 1200,
+     "y": 495,
+     "w": 165,
+     "depth": 0.55,
+     "flip": true
+    },
+    {
+     "art": "scene_mill_wall_2",
+     "x": 760,
+     "y": 566,
      "w": 1340,
+     "h": 112,
      "depth": 0.8
     },
     {
-     "art": "scene_mill_house",
-     "x": 330,
-     "y": 560,
-     "w": 330,
-     "depth": 0.8
+     "art": "scene_mill_house_2",
+     "x": 320,
+     "y": 562,
+     "w": 320,
+     "depth": 0.8,
+     "flip": true
     },
     {
      "art": "scene_mill_wheel",
-     "x": 247,
-     "y": 558,
-     "w": 170,
+     "x": 175,
+     "y": 548,
+     "w": 160,
      "depth": 0.8,
      "move": "spin",
      "speed": -40
     },
     {
-     "art": "scene_mill_road",
+     "art": "scene_road_ground",
      "y": 745,
      "w": 1700,
      "depth": 1
     },
     {
-     "art": "scene_grass_tuft",
-     "x": 560,
-     "y": 548,
-     "w": 60,
-     "depth": 1,
-     "move": "sway",
-     "speed": 5
-    },
-    {
-     "art": "scene_grass_tuft",
-     "x": 790,
-     "y": 546,
-     "w": 46,
-     "depth": 1,
-     "flip": true,
-     "move": "sway",
-     "speed": 6
-    },
-    {
-     "art": "scene_grass_tuft",
-     "x": 1060,
-     "y": 550,
-     "w": 66,
-     "depth": 1,
-     "move": "sway",
-     "speed": 4
-    },
-    {
-     "art": "scene_grass_tuft",
-     "x": 920,
-     "y": 730,
-     "w": 80,
-     "depth": 1.15,
-     "front": true,
-     "move": "sway",
-     "speed": 4
+     "art": "scene_road_bush",
+     "x": 1000,
+     "y": 560,
+     "w": 130,
+     "depth": 1
     },
     {
      "art": "scene_near_ferns_2",
@@ -9205,6 +9351,134 @@
    ],
    "ambient": [
     "dust"
+   ],
+   "light": 16645612,
+   "scene": [
+    {
+     "art": "scene_road_sky",
+     "y": 720,
+     "w": 1520,
+     "depth": 0
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 520,
+     "y": 150,
+     "w": 210,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 7
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 980,
+     "y": 110,
+     "w": 260,
+     "depth": 0.05,
+     "flip": true,
+     "move": "drift",
+     "speed": 10
+    },
+    {
+     "art": "scene_road_far",
+     "y": 440,
+     "w": 1500,
+     "depth": 0.2,
+     "flip": true
+    },
+    {
+     "art": "scene_road_meadow",
+     "y": 612,
+     "w": 1560,
+     "depth": 0.4,
+     "flip": true
+    },
+    {
+     "art": "scene_road_tree",
+     "x": 640,
+     "y": 500,
+     "w": 170,
+     "depth": 0.55
+    },
+    {
+     "art": "scene_road_tree_2",
+     "x": 880,
+     "y": 495,
+     "w": 180,
+     "depth": 0.55,
+     "flip": true
+    },
+    {
+     "art": "scene_road_tree",
+     "x": 1100,
+     "y": 500,
+     "w": 160,
+     "depth": 0.55
+    },
+    {
+     "art": "scene_road_hedge",
+     "x": 800,
+     "y": 548,
+     "w": 820,
+     "depth": 0.75
+    },
+    {
+     "art": "scene_road_hedge",
+     "x": 1500,
+     "y": 548,
+     "w": 820,
+     "depth": 0.75,
+     "flip": true
+    },
+    {
+     "art": "scene_road_tree",
+     "x": 1150,
+     "y": 560,
+     "w": 340,
+     "depth": 0.9,
+     "flip": true
+    },
+    {
+     "art": "scene_road_ground",
+     "y": 745,
+     "w": 1700,
+     "depth": 1,
+     "flip": true
+    },
+    {
+     "art": "scene_gate_house",
+     "x": 265,
+     "y": 560,
+     "w": 700,
+     "depth": 1,
+     "flip": true
+    },
+    {
+     "art": "scene_road_bush",
+     "x": 680,
+     "y": 558,
+     "w": 140,
+     "depth": 1,
+     "flip": true
+    },
+    {
+     "art": "scene_road_rocks",
+     "x": 860,
+     "y": 560,
+     "w": 110,
+     "depth": 1
+    },
+    {
+     "art": "scene_near_ferns_2",
+     "x": 1200,
+     "y": 748,
+     "w": 320,
+     "depth": 1.3,
+     "front": true,
+     "flip": true,
+     "move": "sway",
+     "speed": 1.5
+    }
    ],
    "exits": [
     {

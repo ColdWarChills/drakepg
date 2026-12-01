@@ -416,15 +416,34 @@ namespace Drakepg
             }
         }
 
-        /// <summary>Tint every part (white = normal).</summary>
+        /// <summary>Tint every part (white = normal), under the room's light.</summary>
         public void SetTint(Color c)
         {
             foreach (var r in Renderers)
             {
                 if (r == null || r.name == "shadow") continue;
-                r.color = new Color(c.r, c.g, c.b, r.color.a);
+                r.color = new Color(c.r * Light.r, c.g * Light.g, c.b * Light.b, r.color.a);
             }
         }
+
+        /// <summary>The light of the room the figure stands in (white = none), multiplied onto every part.</summary>
+        public Color Light { get; private set; } = Color.white;
+
+        /// <summary>Light the figure with its room's light (`RoomDef.Light`); parts added later come in unlit.</summary>
+        public void SetLight(Color c)
+        {
+            c = new Color(Mathf.Max(c.r, 0.05f), Mathf.Max(c.g, 0.05f), Mathf.Max(c.b, 0.05f), 1);
+            foreach (var r in Renderers)
+            {
+                if (r == null || r.name == "shadow") continue;
+                var k = r.color;
+                r.color = new Color(k.r / Light.r * c.r, k.g / Light.g * c.g, k.b / Light.b * c.b, k.a);
+            }
+            Light = c;
+        }
+
+        /// <summary>A room's light as a colour (white when the room has none).</summary>
+        public static Color LightOf(Rules.RoomDef room) => room?.Light is long hex ? Design.Hex(hex) : Color.white;
 
         /// <summary>
         /// Let the picture bend on soft bones (breathing, weight shift, poses; see Bend). Null for placeholder shapes, or

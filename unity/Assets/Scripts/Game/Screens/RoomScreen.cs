@@ -264,6 +264,7 @@ namespace Drakepg
                 y = data.Y;
             }
             var fig = Figure.Create(World, x, y, P.Look, 1, P.Weapon, P.WeaponSigil);
+            fig.SetLight(Figure.LightOf(room));
             if (P.WeaponSigil != null) Fx.SigilGlow(fig, P.WeaponSigil);
             player = MakeActor<Actor>(fig, x, y, (float)P.Look.Scale);
             playerGear = GearKey();
@@ -1090,6 +1091,7 @@ namespace Drakepg
             playerGear = key;
             var old = player.Fig;
             player.Fig = Figure.Create(World, player.X, player.Y, P.Look, 1, P.Weapon, P.WeaponSigil);
+            player.Fig.SetLight(Figure.LightOf(room));
             if (P.WeaponSigil != null) Fx.SigilGlow(player.Fig, P.WeaponSigil);
             player.Height = player.Fig.DrawnHeight;
             player.Scale = (float)P.Look.Scale * MapScale;
@@ -1106,6 +1108,7 @@ namespace Drakepg
         {
             float x = (float)def.X, y = (float)def.Y;
             var fig = Figure.Create(World, x, y, def.Look, 1);
+            fig.SetLight(Figure.LightOf(room));
             var npc = MakeActor<Npc>(fig, x, y, (float)def.Look.Scale);
             npc.Def = def;
             npc.Label = WorldLabel(def.Name, 17, Palette.Text);
@@ -1134,6 +1137,7 @@ namespace Drakepg
             var def = r.Elite != null ? Monsters.MakeElite(baseDef, r.Elite) : baseDef;
             float x = (float)r.X, y = (float)r.Y;
             var fig = Figure.Create(World, x, y, def.Look, 1);
+            fig.SetLight(Figure.LightOf(room));
             var mob = MakeActor<Mob>(fig, x, y, (float)def.Look.Scale * 0.85f);
             var diff = def.Level - P.Level;
             var color = diff >= 2 ? Palette.TextBad : diff == 1 ? Palette.TextGold : diff <= -2 ? Palette.TextDim : Palette.Text;
@@ -1529,6 +1533,7 @@ namespace Drakepg
             // Bosses face the middle of the room, where the player comes from.
             var faceLeft = x > Design.Width / 2;
             var fig = Figure.Create(World, x, y, def.Look, faceLeft ? -1 : 1);
+            fig.SetLight(Figure.LightOf(room));
             boss = MakeActor<BossActor>(fig, x, y, (float)def.Look.Scale);
             boss.Facing = faceLeft ? -1 : 1;
             boss.Def = def;
