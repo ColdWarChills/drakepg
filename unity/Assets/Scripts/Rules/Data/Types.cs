@@ -557,6 +557,17 @@ namespace Drakepg.Rules
         public double? PanTo;
     }
 
+    /// <summary>One paper part of a room built from parts (design px; see ScenePart in types.ts).</summary>
+    public class ScenePart
+    {
+        public string Art;
+        public double? X, W, Speed;
+        public double Y, Depth;
+        public bool Front, Flip;
+        /// <summary>spin, sway or drift.</summary>
+        public string Move;
+    }
+
     public class RoomDef
     {
         public string Id, Name;
@@ -566,6 +577,8 @@ namespace Drakepg.Rules
         public List<RoomExit> Exits = new List<RoomExit>();
         public List<NpcDef> Npcs = new List<NpcDef>();
         public List<string> Ambient;
+        /// <summary>The room built from paper parts instead of one background picture, back to front.</summary>
+        public List<ScenePart> Scene;
         public string ZoneId;
         public int? MonsterCount;
         public RoomChest Chest;

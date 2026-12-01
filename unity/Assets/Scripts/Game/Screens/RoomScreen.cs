@@ -119,6 +119,8 @@ namespace Drakepg
         readonly RoomArrival data;
         RoomDef room;
         Actor player;
+        /// <summary>The room's paper parts when it is built from parts (`RoomDef.Scene`), else null.</summary>
+        RoomLayers layers;
         string playerGear = "";
         readonly List<Npc> npcs = new List<Npc>();
         /// <summary>The boxes of what stands still here (people, exit arrows and names): monsters and chests keep clear of them.</summary>
@@ -170,7 +172,8 @@ namespace Drakepg
             labels = Layer("labels");
             ui = Layer("ui");
 
-            Backdrop.Draw(World, room.Background, room.Backdrop);
+            if (room.Scene != null) layers = RoomLayers.Build(World, room.Scene, Design.Width / 2);
+            else Backdrop.Draw(World, room.Background, room.Backdrop);
             if (room.Ambient != null) Fx.Ambient(World, room.Ambient);
             DrawExits();
             // A fight in the room doesn't end the visit; walking in again does (one campfire rest per visit).
@@ -182,6 +185,7 @@ namespace Drakepg
             // Some people only show up once their chapter unlocks them (Hulda and her forge).
             foreach (var def in room.Npcs) if (def.Feature == null || Features.On(P, def.Feature)) AddNpc(def);
             SpawnPlayer();
+            layers?.Tick(player.X, 0);
             FadeExitNames(1);
             // A moment of safety on arrival so nothing jumps you mid-fade.
             if (data.Via != "spawn") safeUntil = Now + 1.2f;
@@ -1642,6 +1646,7 @@ namespace Drakepg
             if (leaving) return;
             var blocked = ModalOpen;
             MovePlayer(dt, blocked);
+            layers?.Tick(player.X, dt);
             FadeExitNames(dt);
             if (leaving) return;
             foreach (var npc in npcs) UpdateNpc(npc);

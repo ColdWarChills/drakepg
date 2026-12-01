@@ -688,6 +688,29 @@ export type Blocker = 'thorns' | 'barricade' | 'reeds' | 'snowdrift';
 
 export type Ambient = 'dust' | 'leaves' | 'fireflies' | 'rain' | 'mist' | 'snow' | 'embers';
 
+/** One paper part of a room built from parts (`RoomDef.scene`). Positions in design px. */
+export interface ScenePart {
+  art: string;
+  /** Its middle. Default the middle of the screen. */
+  x?: number;
+  /** Its bottom edge. */
+  y: number;
+  /** Width on screen; the height follows the picture. Default the art's own size. */
+  w?: number;
+  /**
+   * How far away it is: 1 = the ground the hero walks on (never slides), 0 = the sky (slides most, the way he walks),
+   * above 1 = in front of him (slides the other way).
+   */
+  depth: number;
+  /** Drawn in front of the hero and monsters. */
+  front?: boolean;
+  flip?: boolean;
+  /** Moves by itself: `spin` turns around its middle, `sway` rocks from its foot, `drift` floats sideways and comes back round. */
+  move?: 'spin' | 'sway' | 'drift';
+  /** Degrees a second (spin, minus = the other way), degrees of rock (sway), px a second (drift). */
+  speed?: number;
+}
+
 /** One walkable screen. Walk off a side with an exit to enter the next room. */
 export interface RoomDef {
   id: string;
@@ -699,6 +722,11 @@ export interface RoomDef {
   exits: RoomExit[];
   npcs: NpcDef[];
   ambient?: Ambient[];
+  /**
+   * The room built from paper parts instead of one `background` picture (`scene_*` art, scripts/room_parts.py), back
+   * to front. The parts slide a little as the hero walks (parallax) and some move by themselves.
+   */
+  scene?: ScenePart[];
   /** Monsters roaming here come from this zone; battles use its scenery. */
   zoneId?: string;
   monsterCount?: number;
