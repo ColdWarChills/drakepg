@@ -1138,10 +1138,11 @@ ENDCG } } }";
         /// Stills of the doll (no play run): its rest pose over today's ready-stance picture, idle, the attack's key frames
         /// and the cast's, side by side on one png, each with its ground line. `gear` as in Run (default: kit a). A cell is
         /// `rest` or `clip:seconds` with clip one of idle (the knight's), witch, wolfman (their idles), attack, cast, hit;
-        /// the far arm's source is sampled at the same seconds. `perRow`: cells per row (0: one row).
+        /// the far arm's source is sampled at the same seconds. `perRow`: cells per row (0: one row). `clear`: a see-through
+        /// background with no cell border or ground line (to stand the doll in a picture; use `stand:alone` or a clip cell).
         /// </summary>
         public static string Sheet(string kitRoot, string outPng, string gear = "", string frames = "rest idle:0 idle:0.6 attack:0 attack:0.13 attack:0.3 attack:0.47 attack:0.52 attack:0.57 attack:0.62 attack:0.8 cast:0.45",
-            string farArm = "witch", int perRow = 0, string raiseFix = DefaultRaiseFix, string stance = DefaultStance)
+            string farArm = "witch", int perRow = 0, string raiseFix = DefaultRaiseFix, string stance = DefaultStance, bool clear = false)
         {
             if (EditorApplication.isPlaying) return "edit mode only";
             var missing = Puppet.Missing();
@@ -1169,7 +1170,7 @@ ENDCG } } }";
                 var rows = (cells.Length + cols - 1) / cols;
                 sheet = new Texture2D(d.W * cols, d.H * rows, TextureFormat.RGBA32, false);
                 var white = new Color32[sheet.width * sheet.height];
-                for (int i = 0; i < white.Length; i++) white[i] = new Color32(255, 255, 255, 255);
+                for (int i = 0; i < white.Length; i++) white[i] = clear ? new Color32(0, 0, 0, 0) : new Color32(255, 255, 255, 255);
                 sheet.SetPixels32(white);
                 grab = new Texture2D(d.W, d.H, TextureFormat.RGBA32, false);
                 var feetLog = new System.Text.StringBuilder();
@@ -1238,6 +1239,7 @@ ENDCG } } }";
                     {
                         var s = px[y * d.W + x];
                         var j = (cy + y) * sheet.width + cx + x;
+                        if (clear) { dst[j] = s; continue; }
                         var a = s.a / 255f;
                         var bg = (x == 0 || y == 0 || x == d.W - 1 || y == d.H - 1) ? new Color32(200, 60, 60, 255)
                             : Mathf.Abs(y - d.Target.y) < 1.5f ? new Color32(120, 180, 120, 255) : dst[j];
