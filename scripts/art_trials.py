@@ -75,6 +75,11 @@ GEAR_LOOKS = {
     "paper": ("Made as a paper cut-out like a layered paper diorama: cut from matte coloured card paper in a few "
               "stacked layers, flat colours with a fine paper grain, clean cut edges, no outlines, soft shadows "
               "between the paper layers, big simple shapes with few small details.", None),
+    # From round 2 (8001): round 1's "paper" came out close to "cel" without the lines.
+    "cutout": ("Made as a craft-paper cut-out: every part is a separate piece cut from thick matte coloured card and "
+               "laid on top of the others, with a thin pale cut edge around every piece and a small soft shadow under "
+               "each layer, flat colours with no painted shading and no shine, a visible fine paper grain, no outlines, "
+               "big simple shapes.", None),
     "painted": ("Painted in a detailed hand-painted fantasy game style: rich colours, soft painted shading with gentle "
                 "highlights on metal, fine material detail (wood grain, leather stitching, worn steel), a warm rim "
                 "light, a crisp readable silhouette.", None),
@@ -101,10 +106,12 @@ SETS = {
         "amulet": "An amulet: a shimmering blue storm scale on a copper chain",
     },
 }
+# Round 1 (8000) asked for the helm in passing and got none: from 8001 it is named first and must cover the hair.
 WORN = {
-    "thornwarden": ("a helm grown from dark bark and bramble on his head, gloves of bark plates with thorny knuckles, "
+    "thornwarden": ("a full helm grown from dark bark and bramble that covers the top of his head and most of his hair, gloves of bark plates with thorny knuckles, "
                     "bark-plate leg guards laced with bramble over his trousers and bark boots with green roots as laces"),
-    "stormwatch": ("a helm of blue-dyed hide and copper plates with a small copper lightning crest on his head, blue "
+    "stormwatch": ("a full helm of blue-dyed hide and copper plates with a small copper lightning crest that covers the "
+                   "top of his head and most of his hair, blue "
                    "hide gloves with copper studs, blue hide leg guards with copper knee plates over his trousers and "
                    "tall blue hide boots with copper buckles"),
 }
@@ -171,7 +178,8 @@ def room_jobs(seed: int) -> list[dict]:
 
 def thumb(src: Path, dst: Path, width: int = 640) -> None:
     img = Image.open(src)
-    if img.mode == "RGBA":
+    # A cut-out, not a full picture (those come out RGBA too, with a few pixels of alpha noise).
+    if img.mode == "RGBA" and sum(img.getchannel("A").histogram()[:10]) > img.width * img.height // 20:
         a = img.getchannel("A").point(lambda v: 0 if v < 10 else v)
         img.putalpha(a)
         box = a.getbbox()

@@ -124,7 +124,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store" if kind.startswith(("text/html", "application/json")) else "max-age=86400")
+        self.send_header("Cache-Control", "max-age=86400" if kind == "image/png" else "no-cache")
         self.end_headers()
         self.wfile.write(body)
 
