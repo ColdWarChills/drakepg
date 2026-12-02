@@ -212,6 +212,16 @@ namespace Drakepg
 
         Anim.Handle viewTween;
 
+        /// <summary>
+        /// A room wider than the screen: the view's left edge at `left` design px of the room (zoom 1, level). Set at
+        /// once, so labels moved the same frame stay on what they name.
+        /// </summary>
+        public void Pan(float left)
+        {
+            cameraHome = new Vector3(left / Design.PixelsPerUnit, 0, -10);
+            if (shakeTime <= 0 && kick == Vector2.zero) Camera.transform.position = cameraHome;
+        }
+
         /// <summary>Pan the camera's center to (x, y) design px, zoom and tilt it (cam.pan + zoomTo + rotateTo).</summary>
         public Anim.Handle View(float x, float y, float zoom, float duration, Ease ease = Ease.CubicOut, float rotateRadians = 0)
         {

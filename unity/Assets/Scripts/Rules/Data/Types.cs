@@ -576,6 +576,8 @@ namespace Drakepg.Rules
         [JsonConverter(typeof(OneOrManyConverter<string>))] public List<string> Background;
         public Backdrop Backdrop;
         public double[] Walk;
+        /// <summary>Design px across (null: one screen, 1280). A wider room scrolls: the view follows the hero.</summary>
+        public double? Width;
         public List<RoomExit> Exits = new List<RoomExit>();
         public List<NpcDef> Npcs = new List<NpcDef>();
         public List<string> Ambient;

@@ -136,6 +136,14 @@ namespace Drakepg
         Anim.Handle charPulse;
         UiModal inventory, mapModal, spellbook;
         VisualElement labels, ui, tracker, prompt;
+        /// <summary>The view's left edge in a room wider than the screen (always 0 in a one-screen room): it follows the hero.</summary>
+        float viewX;
+        /// <summary>What keeps to the screen while a wide room scrolls (the floating dust).</summary>
+        Transform screenSpace;
+        /// <summary>The room's width in design px (`RoomDef.Width`, one screen by default).</summary>
+        float W => (float)(room.Width ?? Design.Width);
+        /// <summary>Where the view wants to be: the hero in the middle, never past the room's ends.</summary>
+        float ViewTarget => Mathf.Clamp(player.X - Design.Width / 2, 0, Mathf.Max(0, W - Design.Width));
         Label promptText;
         float wallBumpAt;
         bool bossAsked;
@@ -172,9 +180,11 @@ namespace Drakepg
             labels = Layer("labels");
             ui = Layer("ui");
 
-            if (room.Scene != null) layers = RoomLayers.Build(World, room.Scene, Design.Width / 2);
+            if (room.Scene != null) layers = RoomLayers.Build(World, room.Scene, Design.Width / 2, 0, W);
             else Backdrop.Draw(World, room.Background, room.Backdrop);
-            if (room.Ambient != null) Fx.Ambient(World, room.Ambient);
+            screenSpace = new GameObject("screen").transform;
+            screenSpace.SetParent(World, false);
+            if (room.Ambient != null) Fx.Ambient(screenSpace, room.Ambient);
             DrawExits();
             // A fight in the room doesn't end the visit; walking in again does (one campfire rest per visit).
             if (data.Via != "battle") Session.RestedAt = null;
@@ -185,7 +195,8 @@ namespace Drakepg
             // Some people only show up once their chapter unlocks them (Hulda and her forge).
             foreach (var def in room.Npcs) if (def.Feature == null || Features.On(P, def.Feature)) AddNpc(def);
             SpawnPlayer();
-            layers?.Tick(player.X, 0);
+            FollowView();
+            layers?.Tick(player.X, 0, viewX);
             FadeExitNames(1);
             // A moment of safety on arrival so nothing jumps you mid-fade.
             if (data.Via != "spawn") safeUntil = Now + 1.2f;
@@ -244,18 +255,18 @@ namespace Drakepg
             if (data.Via == "exit" && data.Side == "back")
             {
                 // Step out of the doorway, just below it.
-                x = data.HasX ? data.X : Design.Width / 2;
+                x = data.HasX ? data.X : W / 2;
                 y = Top + 24;
             }
             else if (data.Via == "exit" && data.Side == "down")
             {
                 // Climb back up from the path at the bottom edge.
-                x = data.HasX ? data.X : Design.Width / 2;
+                x = data.HasX ? data.X : W / 2;
                 y = Bottom - 24;
             }
             else if (data.Via == "exit")
             {
-                x = data.Side == "left" ? Edge + 50 : Design.Width - Edge - 50;
+                x = data.Side == "left" ? Edge + 50 : W - Edge - 50;
                 y = data.Y;
             }
             else
@@ -263,9 +274,7 @@ namespace Drakepg
                 x = data.X;
                 y = data.Y;
             }
-            var fig = Figure.Create(World, x, y, P.Look, 1, P.Weapon, P.WeaponSigil);
-            fig.SetLight(Figure.LightOf(room));
-            if (P.WeaponSigil != null) Fx.SigilGlow(fig, P.WeaponSigil);
+            var fig = HeroFigure(x, y);
             player = MakeActor<Actor>(fig, x, y, (float)P.Look.Scale);
             playerGear = GearKey();
             if (data.Via == "exit") player.Facing = data.Side == "right" ? -1 : 1;
@@ -363,7 +372,7 @@ namespace Drakepg
             // Give some room: nobody stays right next to you when you arrive. Back from a fight (won, fled or Try again)
             // they stand a little past the range they notice you from, so the next fight is one you walk into.
             var space = data.Via == "battle" ? (float)Db.B.MonsterAggroRange + 40 : 260;
-            bool Out(float v) => v < 80 || v > Design.Width - 80;
+            bool Out(float v) => v < 80 || v > W - 80;
             bool Clear(RoamingMonster m, float x) => !Out(x) && ClearAt(m, x, (float)m.Y, roaming, chestData) >= ClearGap;
             foreach (var m in roaming)
             {
@@ -865,7 +874,7 @@ namespace Drakepg
         /// Where an open exit draws (DrawExits, DrawBackExit and DrawDownExit use this, and so does ExitBoxes): its arrow, and
         /// its name's anchor point, `anchor` being how far along the name that point is (0 its left end, 0.5 its middle, 1 its right end).
         /// </summary>
-        public static void ExitPlace(RoomExit exit, float top, float bottom, out Vector2 arrow, out Vector2 name, out float anchor)
+        public static void ExitPlace(RoomExit exit, float top, float bottom, out Vector2 arrow, out Vector2 name, out float anchor, float width = Design.Width)
         {
             if (exit.Side == "back")
             {
@@ -882,17 +891,17 @@ namespace Drakepg
                 return;
             }
             var right = exit.Side == "right";
-            arrow = new Vector2(right ? Design.Width - 46 : 46, (top + bottom) / 2 - 70);
+            arrow = new Vector2(right ? width - 46 : 46, (top + bottom) / 2 - 70);
             name = new Vector2(right ? arrow.x - 10 : arrow.x + 10, arrow.y - 48);
             anchor = right ? 1 : 0;
         }
 
         /// <summary>An open exit's boxes: its arrow (all the way through its bob), then its name (as ExitPlace places them).</summary>
-        public static Rect[] ExitBoxes(RoomExit exit, float top, float bottom)
+        public static Rect[] ExitBoxes(RoomExit exit, float top, float bottom, float width = Design.Width)
         {
             var w = TextWidth(exit.Label, 16);
             const float h = LabelHeight;
-            ExitPlace(exit, top, bottom, out var a, out var n, out var anchor);
+            ExitPlace(exit, top, bottom, out var a, out var n, out var anchor, width);
             var label = new Rect(n.x - anchor * w, n.y - h / 2, w, h);
             if (exit.Side == "back") return new[] { new Rect(a.x - 26, a.y - 28, 52, 42), label };
             if (exit.Side == "down") return new[] { new Rect(a.x - 22, a.y - 12, 44, 32), label };
@@ -935,14 +944,14 @@ namespace Drakepg
         /// hero at `playerX` when that is asked, then away from the hero and from the monsters in `taken`. 80 random
         /// tries; when none is clear, the clearest wins. Never null: no refill is skipped.
         /// </summary>
-        public static Vector2 PickSpot(float top, float bottom, float playerX, IList<Vector2> taken, Func<Vector2, float> clearAt, float minFromPlayer = 0)
+        public static Vector2 PickSpot(float top, float bottom, float playerX, IList<Vector2> taken, Func<Vector2, float> clearAt, float minFromPlayer = 0, float width = Design.Width)
         {
             var best = new Vector2(640, (top + bottom) / 2);
             float bestClear = float.NegativeInfinity, bestScore = float.NegativeInfinity;
             var bestFar = false;
             for (int i = 0; i < 80; i++)
             {
-                var p = new Vector2(Random.Range(180, (int)Design.Width - 140 + 1), Random.Range((int)top + 10, (int)bottom - 10 + 1));
+                var p = new Vector2(Random.Range(180, (int)width - 140 + 1), Random.Range((int)top + 10, (int)bottom - 10 + 1));
                 var fromPlayer = Math.Abs(p.x - playerX);
                 var fromOthers = taken.Count == 0 ? float.PositiveInfinity : taken.Min(m => Math.Abs(m.x - p.x));
                 var far = fromPlayer >= minFromPlayer;
@@ -995,7 +1004,7 @@ namespace Drakepg
             var boxes = rest.Select(o => BoxesAt(o, (float)o.X, (float)o.Y)).ToList();
             var chestBox = BoxOf(c);
             return PickSpot(Top, Bottom, player.X, rest.Select(o => new Vector2((float)o.X, (float)o.Y)).ToList(),
-                p => MobClearance(BoxesAt(r, p.x, p.y), standing, chestBox, boxes), minFromPlayer ?? (float)Db.B.MonsterAggroRange);
+                p => MobClearance(BoxesAt(r, p.x, p.y), standing, chestBox, boxes), minFromPlayer ?? (float)Db.B.MonsterAggroRange, W);
         }
 
         /// <summary>The smallest gap in a room's layout: every monster against the room, the chest and each other.</summary>
@@ -1054,7 +1063,7 @@ namespace Drakepg
         {
             var boxes = taken.Select(o => BoxesAt(o, (float)o.X, (float)o.Y)).ToList();
             return PickSpot(Top, Bottom, player.X, taken.Select(m => new Vector2((float)m.X, (float)m.Y)).ToList(),
-                p => ChestClearance(ChestBox(p.x, p.y), standing, boxes));
+                p => ChestClearance(ChestBox(p.x, p.y), standing, boxes), 0, W);
         }
 
         /// <summary>Push roaming monsters that crowd each other apart, a little each frame.</summary>
@@ -1083,6 +1092,29 @@ namespace Drakepg
             return $"{eq[P.HandSlot]?.Uid}|{eq["body"]?.Uid}";
         }
 
+        /// <summary>The paper hero (one picture, sword and pins drawn in) walks the rooms when its art is there (2026-12-02);
+        /// battles still draw the hero from the class art with the held weapon.</summary>
+        const string PaperHero = "doll_hero";
+
+        Figure HeroFigure(float x, float y)
+        {
+            Figure fig;
+            if (Art.Has(PaperHero))
+            {
+                var look = P.Look.Clone();
+                look.Art = new List<string> { PaperHero };
+                look.Bare = null;
+                fig = Figure.Create(World, x, y, look, 1);
+            }
+            else
+            {
+                fig = Figure.Create(World, x, y, P.Look, 1, P.Weapon, P.WeaponSigil);
+                if (P.WeaponSigil != null) Fx.SigilGlow(fig, P.WeaponSigil);
+            }
+            fig.SetLight(Figure.LightOf(room));
+            return fig;
+        }
+
         /// <summary>The hero holds the equipped weapon and wears the armor's outfit, so redraw them after a gear swap.</summary>
         void RedrawPlayerIfRearmed()
         {
@@ -1090,9 +1122,7 @@ namespace Drakepg
             if (key == playerGear) return;
             playerGear = key;
             var old = player.Fig;
-            player.Fig = Figure.Create(World, player.X, player.Y, P.Look, 1, P.Weapon, P.WeaponSigil);
-            player.Fig.SetLight(Figure.LightOf(room));
-            if (P.WeaponSigil != null) Fx.SigilGlow(player.Fig, P.WeaponSigil);
+            player.Fig = HeroFigure(player.X, player.Y);
             player.Height = player.Fig.DrawnHeight;
             player.Scale = (float)P.Look.Scale * MapScale;
             UnityEngine.Object.Destroy(old.gameObject);
@@ -1259,7 +1289,7 @@ namespace Drakepg
         /// <summary>An open exit's boxes join what stands in the room; its name and arrow join the ones that fade under the hero.</summary>
         void AddExitName(RoomExit exit, Label label, Shapes arrow)
         {
-            var boxes = ExitBoxes(exit, Top, Bottom);
+            var boxes = ExitBoxes(exit, Top, Bottom, W);
             standing.AddRange(boxes);
             exitNames.Add((a => label.style.opacity = a, boxes[1]));
             exitNameAlpha.Add(1);
@@ -1304,11 +1334,11 @@ namespace Drakepg
                 var dir = exit.Side == "right" ? 1 : -1;
                 if (!ExitOpen(exit))
                 {
-                    ExitPlace(exit, Top, Bottom, out _, out var blockedName, out _);
+                    ExitPlace(exit, Top, Bottom, out _, out var blockedName, out _, W);
                     DrawBlocker(exit.Side, exit.Blocker ?? "thorns", blockedName.y);
                     continue;
                 }
-                ExitPlace(exit, Top, Bottom, out var at, out var nameAt, out var anchor);
+                ExitPlace(exit, Top, Bottom, out var at, out var nameAt, out var anchor, W);
                 float x = at.x, y = at.y;
                 var arrow = Arrow(x, y, new[] { new Vector2(-16 * dir, -26), new Vector2(22 * dir, 0), new Vector2(-16 * dir, 26) });
                 AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, exit.Label, 16, Palette.Text, true, anchor, 0.5f, stroke: true,
@@ -1319,7 +1349,7 @@ namespace Drakepg
                 {
                     if (ModalOpen || leaving) return;
                     pendingNpc = null;
-                    moveTarget = new Vector2(e.Side == "right" ? Design.Width + 40 : -40, player.Y);
+                    moveTarget = new Vector2(e.Side == "right" ? W + 40 : -40, player.Y);
                 }, Overlay);
             }
         }
@@ -1336,7 +1366,7 @@ namespace Drakepg
                 DrawBackBlocker(x, exit.Blocker ?? "barricade");
                 return;
             }
-            ExitPlace(exit, Top, Bottom, out var at, out var nameAt, out var anchor);
+            ExitPlace(exit, Top, Bottom, out var at, out var nameAt, out var anchor, W);
             var y = at.y;
             var arrow = Arrow(x, y, new[] { new Vector2(-26, 14), new Vector2(0, -20), new Vector2(26, 14) });
             AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, exit.Label, 16, Palette.Text, true, anchor, 0.5f, stroke: true, align: TextAnchor.MiddleCenter), arrow);
@@ -1354,7 +1384,7 @@ namespace Drakepg
         void DrawDownExit(RoomExit exit)
         {
             if (!ExitOpen(exit)) return;
-            ExitPlace(exit, Top, Bottom, out var at, out var nameAt, out var anchor);
+            ExitPlace(exit, Top, Bottom, out var at, out var nameAt, out var anchor, W);
             float x = at.x, y = at.y;
             // A worn path running off the bottom of the screen.
             var path = Shapes.Create(World, 0, 0, 1);
@@ -1409,7 +1439,7 @@ namespace Drakepg
         void DrawBlocker(string side, string kind, float nameY)
         {
             float top = Top, bottom = Bottom;
-            var x0 = side == "right" ? Design.Width - 90 : 0;
+            var x0 = side == "right" ? W - 90 : 0;
             var g = Shapes.Create(World, 0, 0, Design.Depth(bottom) + 4);
             if (BlockerArt(kind, side, 0, bottom + 10, bottom - top + (kind == "barricade" ? 140 : 220), Design.Depth(bottom) + 4)) { }
             else if (kind == "thorns")
@@ -1453,7 +1483,7 @@ namespace Drakepg
                     if (i % 3 == 0) g.Ellipse(Design.Hex(0x5d3a1e), x + i * 13 % 20 - 10, b - h + 16, 10, 30);
                 }
             }
-            Ui.Text(labels, side == "right" ? Design.Width - 50 : 50, nameY, BlockerLabels[kind], 15, Palette.TextDim, true, 0.5f, 0.5f,
+            Ui.Text(labels, side == "right" ? W - 50 : 50, nameY, BlockerLabels[kind], 15, Palette.TextDim, true, 0.5f, 0.5f,
                 stroke: true, align: TextAnchor.MiddleCenter);
         }
 
@@ -1481,7 +1511,7 @@ namespace Drakepg
             var s = h / size.y;
             var w = size.x * s;
             // At a screen edge it stands partly past the edge, cut off by it.
-            var cx = side == "right" ? Design.Width - w * 0.3f : side == "left" ? w * 0.3f : x;
+            var cx = side == "right" ? W - w * 0.3f : side == "left" ? w * 0.3f : x;
             var go = new GameObject(key);
             go.transform.SetParent(World, false);
             var r = go.AddComponent<SpriteRenderer>();
@@ -1531,7 +1561,7 @@ namespace Drakepg
             var def = Db.Monster(monsterId);
             float x = (float)b.X, y = (float)b.Y;
             // Bosses face the middle of the room, where the player comes from.
-            var faceLeft = x > Design.Width / 2;
+            var faceLeft = x > W / 2;
             var fig = Figure.Create(World, x, y, def.Look, faceLeft ? -1 : 1);
             fig.SetLight(Figure.LightOf(room));
             boss = MakeActor<BossActor>(fig, x, y, (float)def.Look.Scale);
@@ -1643,6 +1673,21 @@ namespace Drakepg
 
         // --- Frame loop ---
 
+        /// <summary>
+        /// A room wider than the screen: the view slides after the hero (`dt` 0: straight there), the labels and the
+        /// screen's dust with it. A one-screen room never moves.
+        /// </summary>
+        void FollowView(float dt = 0)
+        {
+            if (W <= Design.Width) return;
+            var target = ViewTarget;
+            viewX = dt > 0 ? Mathf.Lerp(viewX, target, 1 - Mathf.Exp(-6 * dt)) : target;
+            if (Mathf.Abs(viewX - target) < 0.05f) viewX = target;
+            GameRoot.I.Pan(viewX);
+            labels.style.translate = new Translate(-viewX, 0);
+            screenSpace.localPosition = new Vector3(viewX / Design.PixelsPerUnit, 0, 0);
+        }
+
         public override void Tick(float dt)
         {
             dt = Mathf.Min(dt, 0.1f);
@@ -1651,7 +1696,8 @@ namespace Drakepg
             if (leaving) return;
             var blocked = ModalOpen;
             MovePlayer(dt, blocked);
-            layers?.Tick(player.X, dt);
+            if (cutscene == null) FollowView(dt);
+            layers?.Tick(player.X, dt, viewX);
             FadeExitNames(dt);
             if (leaving) return;
             foreach (var npc in npcs) UpdateNpc(npc);
@@ -1851,7 +1897,7 @@ namespace Drakepg
             // Exits.
             var exitL = room.Exits.FirstOrDefault(e => e.Side == "left" && ExitOpen(e));
             var exitR = room.Exits.FirstOrDefault(e => e.Side == "right" && ExitOpen(e));
-            if (exitR != null && p.X > Design.Width - Edge / 2)
+            if (exitR != null && p.X > W - Edge / 2)
             {
                 Leave(exitR);
                 return;
@@ -1863,7 +1909,7 @@ namespace Drakepg
             }
             var shutR = exitR != null ? null : room.Exits.FirstOrDefault(e => e.Side == "right");
             var shutL = exitL != null ? null : room.Exits.FirstOrDefault(e => e.Side == "left");
-            var maxX = exitR != null ? Design.Width : shutR != null ? Design.Width - 110 : Design.Width - Edge;
+            var maxX = exitR != null ? W : shutR != null ? W - 110 : W - Edge;
             var minX = exitL != null ? 0 : shutL != null ? 110 : Edge;
             if (shutR != null && p.X >= maxX && vx > 0) BumpWall(shutR);
             if (shutL != null && p.X <= minX && vx < 0) BumpWall(shutL);
@@ -1988,7 +2034,7 @@ namespace Drakepg
                             var pickSpaced = false;
                             for (int i = 0; i < 10; i++)
                             {
-                                var t = new Vector2(Mathf.Clamp(m.X + Random.Range(-220, 221), 120, Design.Width - 120), Random.Range((int)Top + 5, (int)Bottom - 5 + 1));
+                                var t = new Vector2(Mathf.Clamp(m.X + Random.Range(-220, 221), 120, W - 120), Random.Range((int)Top + 5, (int)Bottom - 5 + 1));
                                 // While you're safe (just back from a fight) none wanders into the range it would notice you from.
                                 if (safe && new Vector2(p.X - t.x, (p.Y - t.y) * 1.6f).magnitude < aggro) continue;
                                 var c = Clear(t);
@@ -2041,7 +2087,7 @@ namespace Drakepg
                     m.WalkT += dt * (m.State == "chase" || m.State == "run" ? 14 : 8);
                 }
             }
-            ClampToWalk(m, 60, Design.Width - 60);
+            ClampToWalk(m, 60, W - 60);
             Place(m);
             PlaceEliteMarks(m);
 
@@ -2056,10 +2102,10 @@ namespace Drakepg
             var x = m.X + away * 200;
             var y = m.Y + (m.Y - p.Y >= 0 ? 60 : -60);
             const float margin = 90;
-            if (x < margin || x > Design.Width - margin)
+            if (x < margin || x > W - margin)
             {
                 // Cornered: dash past you on the roomier side.
-                x = Mathf.Clamp(x, margin, Design.Width - margin);
+                x = Mathf.Clamp(x, margin, W - margin);
                 y = m.Y - Top > Bottom - m.Y ? Top : Bottom;
                 if (Math.Abs(m.X - p.X) < 140) x = p.X - away * 220;
             }
@@ -2071,7 +2117,7 @@ namespace Drakepg
         void PromptAt(string verb, float x, float y)
         {
             promptText.text = Controls.Label("talk") + "  " + verb;
-            prompt.style.left = x;
+            prompt.style.left = x - viewX;
             prompt.style.top = y;
             ShowPrompt(true);
         }
@@ -2143,8 +2189,9 @@ namespace Drakepg
             }
         }
 
-        void ClampToWalk(Actor a, float minX = Edge, float maxX = Design.Width - Edge)
+        void ClampToWalk(Actor a, float minX = Edge, float maxX = float.NaN)
         {
+            if (float.IsNaN(maxX)) maxX = W - Edge;
             a.Y = Mathf.Clamp(a.Y, Top, Bottom);
             a.X = Mathf.Clamp(a.X, minX, maxX);
         }
@@ -2572,7 +2619,7 @@ namespace Drakepg
             Anim.Float(Design.Height, Design.Height - 150, 0.4f, v => bottomBar.style.top = v);
             const float zoom = 1.15f;
             var half = Design.Width / (2 * zoom);
-            var panX = Mathf.Clamp(fv.PanTo.HasValue ? (float)fv.PanTo.Value : Design.Width / 2, half, Design.Width - half);
+            var panX = Mathf.Clamp(fv.PanTo.HasValue ? (float)fv.PanTo.Value : viewX + Design.Width / 2, half, W - half);
             GameRoot.I.View(panX, Design.Height / 2 + 20, zoom, 2.4f, Ease.SineInOut);
 
             var lines = fv.Lines;
@@ -2586,7 +2633,7 @@ namespace Drakepg
             {
                 if (cutscene == null) return;
                 cutscene = null;
-                GameRoot.I.View(Design.Width / 2, Design.Height / 2, 1, 0.6f, Ease.SineInOut);
+                GameRoot.I.View(viewX + Design.Width / 2, Design.Height / 2, 1, 0.6f, Ease.SineInOut);
                 Anim.Float(0, -70, 0.4f, v => topBar.style.top = v);
                 Anim.Float(1, 0, 0.4f, a =>
                 {
@@ -2954,7 +3001,7 @@ namespace Drakepg
             labels.style.display = DisplayStyle.None;
             GameRoot.I.Shake(0.5f, 19);
             GameRoot.I.Flash(0.3f, new Color(1, 0.235f, 0.235f));
-            GameRoot.I.View(Design.Width / 2, Design.Height / 2, 1.4f, 0.6f, Ease.CubicIn);
+            GameRoot.I.View(viewX + Design.Width / 2, Design.Height / 2, 1.4f, 0.6f, Ease.CubicIn);
             var setup = new BattleSetup { ZoneId = room.ZoneId, MonsterId = boss.Def.Id, RoomId = room.Id, X = player.X, Y = player.Y, Heroic = heroic };
             Anim.After(0.6f, () => GameRoot.I.Go(new BattleScreen(setup), 0.3f));
         }

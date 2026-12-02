@@ -379,22 +379,28 @@ export const ROOMS: RoomDef[] = [
     id: 'brindlemoor',
     name: 'Brindlemoor',
     map: { area: 'thornwood', x: 0, y: 1 },
-    town: { x: 124, y: 650 },
+    town: { x: 640, y: 650 },
     background: 'bg_brindlemoor',
     backdrop: { kind: 'town' },
     walk: [590, 700],
+    // Two screens wide (2026-12-02, his "bigger scenes with more space to talk"): the view follows the hero. The street
+    // goes on left of the old picture: the elder's cottage by the fen gate, the well, the forge (art/redo/scene/wide_town).
+    width: 2560,
     ambient: ['dust'],
     // One picture (2026-12-02, his "looks crazy sad, should look way bigger and nicer"): a busy walled town in the look of the town picture he loved, the lane arch to the Spire, Tobin's striped stall, the guild hall, the inn with flower boxes, the open north gate.
     // Split into layers (his "Yes, add layers"): the far sky, mountains and hills slide slower than the town, clouds drift; the town layer is the picture's own pixels.
     scene: [
-      { art: 'scene_brindlemoor_far', y: 378, w: 1440, depth: 0.45 },
+      // Placed so the old half looks as before when the view is at the right end.
+      { art: 'scene_brindlemoor_far', x: 1120, y: 378, w: 2160, depth: 0.45 },
       { art: 'scene_cloud_1', x: 200, y: 120, w: 230, depth: 0.05, move: 'drift', speed: 6 },
       { art: 'scene_cloud_1', x: 660, y: 95, w: 200, depth: 0.05, flip: true, move: 'drift', speed: 5 },
       { art: 'scene_cloud_1', x: 980, y: 80, w: 190, depth: 0.05, move: 'drift', speed: 7 },
       { art: 'scene_cloud_1', x: 1180, y: 120, w: 150, depth: 0.05, flip: true, move: 'drift', speed: 4 },
-      { art: 'scene_brindlemoor_town', y: 720, w: 1280, depth: 1 },
+      // The town in two halves (Unity takes pictures up to 4096 px); the left one runs 8 px under the right one.
+      { art: 'scene_brindlemoor_town_a', x: 644, y: 720, w: 1288, depth: 1 },
+      { art: 'scene_brindlemoor_town', x: 1920, y: 720, w: 1280, depth: 1 },
       { art: 'scene_near_ferns', x: 30, y: 745, w: 260, depth: 1.35, front: true, move: 'sway', speed: 1.5 },
-      { art: 'scene_near_ferns_2', x: 1250, y: 750, w: 280, depth: 1.3, front: true, flip: true, move: 'sway', speed: 1.5 },
+      { art: 'scene_near_ferns_2', x: 2530, y: 750, w: 280, depth: 1.3, front: true, flip: true, move: 'sway', speed: 1.5 },
     ],
     // The room's light on everyone here, worked out from the room's own colours (docs/PLANS.md fit rule).
     light: 0xfffaef,
@@ -402,16 +408,16 @@ export const ROOMS: RoomDef[] = [
       { side: 'left', to: 'fen_road', label: 'Mirewater Fen', blocker: 'barricade' },
       { side: 'right', to: 'thornwood_path', label: 'Thornwood' },
       // The north gate to the Frostfangs: the open gate in the town wall at the right of the picture.
-      { side: 'back', x: 1095, to: 'frostfang_pass', label: 'Frostfang Pass', blocker: 'snowdrift' },
+      { side: 'back', x: 2375, to: 'frostfang_pass', label: 'Frostfang Pass', blocker: 'snowdrift' },
       // The arch with steps left of the guild hall, up the lane toward the tower, leads out to the Spire (its Warden comes with the tower feature).
-      { side: 'back', x: 405, to: 'spire_foot', label: 'The Spire', requiresFeature: 'tower' },
+      { side: 'back', x: 1685, to: 'spire_foot', label: 'The Spire', requiresFeature: 'tower' },
     ],
     npcs: [
       {
         id: 'elder_maren',
         name: 'Elder Maren',
         title: 'Town Elder',
-        x: 120,
+        x: 540,
         y: 615,
         look: { shape: 'humanoid', color: 0x7f8c8d, accent: 0xecf0f1, scale: 1, art: 'npc_elder_maren' },
         role: { kind: 'talk' },
@@ -425,7 +431,7 @@ export const ROOMS: RoomDef[] = [
         id: 'tobin',
         name: 'Tobin',
         title: 'Shopkeeper',
-        x: 240,
+        x: 1520,
         y: 605,
         look: { shape: 'humanoid', color: 0xb9770e, accent: 0x5d3a0a, scale: 1, art: 'npc_tobin' },
         role: {
@@ -457,7 +463,7 @@ export const ROOMS: RoomDef[] = [
         id: 'hulda',
         name: 'Hulda',
         title: 'Smith',
-        x: 320,
+        x: 990,
         y: 610,
         look: { shape: 'humanoid', color: 0x6e4b2a, accent: 0x2b2b2b, scale: 1.05, art: 'npc_hulda' },
         role: { kind: 'forge', recipes: RECIPES.map((r) => r.id) },
@@ -471,7 +477,7 @@ export const ROOMS: RoomDef[] = [
         id: 'ilsa',
         name: 'Ilsa',
         title: 'Innkeeper',
-        x: 770,
+        x: 2050,
         y: 610,
         look: { shape: 'humanoid', color: 0xa93226, accent: 0xf5cba7, scale: 1, art: 'npc_ilsa' },
         role: { kind: 'inn' },
@@ -482,7 +488,7 @@ export const ROOMS: RoomDef[] = [
         id: 'guild_tamsin',
         name: 'Tamsin',
         title: 'Guild Clerk',
-        x: 580,
+        x: 1860,
         y: 605,
         look: { shape: 'humanoid', color: 0x2e7d5b, accent: 0xf0d9a8, scale: 1, art: 'npc_guild_tamsin' },
         role: { kind: 'guild' },
@@ -493,7 +499,7 @@ export const ROOMS: RoomDef[] = [
         id: 'odo_coach',
         name: 'Odo',
         title: 'Coach Driver',
-        x: 990,
+        x: 2270,
         y: 612,
         look: { shape: 'humanoid', color: 0x7d6a4f, accent: 0xd9c7a3, scale: 1, art: 'npc_odo' },
         role: { kind: 'coach' },
@@ -1596,5 +1602,5 @@ export const ROOMS: RoomDef[] = [
 /** Where new characters start: the prologue road. */
 export const START = { roomId: 'road_cart', x: 920, y: 640 };
 /** Brindlemoor's square: where chapter starts (and a lost save location) put you. */
-export const TOWN_START = { roomId: 'brindlemoor', x: 124, y: 650 };
-export const INN_SPAWN = { roomId: 'brindlemoor', x: 124, y: 650 };
+export const TOWN_START = { roomId: 'brindlemoor', x: 640, y: 650 };
+export const INN_SPAWN = { roomId: 'brindlemoor', x: 2000, y: 650 };

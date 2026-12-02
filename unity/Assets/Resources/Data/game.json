@@ -560,12 +560,12 @@
  },
  "townStart": {
   "roomId": "brindlemoor",
-  "x": 124,
+  "x": 640,
   "y": 650
  },
  "innSpawn": {
   "roomId": "brindlemoor",
-  "x": 124,
+  "x": 2000,
   "y": 650
  },
  "classes": [
@@ -9553,7 +9553,7 @@
     "y": 1
    },
    "town": {
-    "x": 124,
+    "x": 640,
     "y": 650
    },
    "background": "bg_brindlemoor",
@@ -9564,14 +9564,16 @@
     590,
     700
    ],
+   "width": 2560,
    "ambient": [
     "dust"
    ],
    "scene": [
     {
      "art": "scene_brindlemoor_far",
+     "x": 1120,
      "y": 378,
-     "w": 1440,
+     "w": 2160,
      "depth": 0.45
     },
     {
@@ -9613,7 +9615,15 @@
      "speed": 4
     },
     {
+     "art": "scene_brindlemoor_town_a",
+     "x": 644,
+     "y": 720,
+     "w": 1288,
+     "depth": 1
+    },
+    {
      "art": "scene_brindlemoor_town",
+     "x": 1920,
      "y": 720,
      "w": 1280,
      "depth": 1
@@ -9630,7 +9640,7 @@
     },
     {
      "art": "scene_near_ferns_2",
-     "x": 1250,
+     "x": 2530,
      "y": 750,
      "w": 280,
      "depth": 1.3,
@@ -9655,14 +9665,14 @@
     },
     {
      "side": "back",
-     "x": 1095,
+     "x": 2375,
      "to": "frostfang_pass",
      "label": "Frostfang Pass",
      "blocker": "snowdrift"
     },
     {
      "side": "back",
-     "x": 405,
+     "x": 1685,
      "to": "spire_foot",
      "label": "The Spire",
      "requiresFeature": "tower"
@@ -9673,7 +9683,7 @@
      "id": "elder_maren",
      "name": "Elder Maren",
      "title": "Town Elder",
-     "x": 120,
+     "x": 540,
      "y": 615,
      "look": {
       "shape": "humanoid",
@@ -9695,7 +9705,7 @@
      "id": "tobin",
      "name": "Tobin",
      "title": "Shopkeeper",
-     "x": 240,
+     "x": 1520,
      "y": 605,
      "look": {
       "shape": "humanoid",
@@ -9739,7 +9749,7 @@
      "id": "hulda",
      "name": "Hulda",
      "title": "Smith",
-     "x": 320,
+     "x": 990,
      "y": 610,
      "look": {
       "shape": "humanoid",
@@ -9799,7 +9809,7 @@
      "id": "ilsa",
      "name": "Ilsa",
      "title": "Innkeeper",
-     "x": 770,
+     "x": 2050,
      "y": 610,
      "look": {
       "shape": "humanoid",
@@ -9819,7 +9829,7 @@
      "id": "guild_tamsin",
      "name": "Tamsin",
      "title": "Guild Clerk",
-     "x": 580,
+     "x": 1860,
      "y": 605,
      "look": {
       "shape": "humanoid",
@@ -9839,7 +9849,7 @@
      "id": "odo_coach",
      "name": "Odo",
      "title": "Coach Driver",
-     "x": 990,
+     "x": 2270,
      "y": 612,
      "look": {
       "shape": "humanoid",

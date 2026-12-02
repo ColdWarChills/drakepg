@@ -726,6 +726,8 @@ export interface RoomDef {
   backdrop: Backdrop;
   /** Feet can move between these y values (the ground strip). */
   walk: [number, number];
+  /** Design px across (default one screen, 1280). A wider room scrolls: the view follows the hero (Unity only). */
+  width?: number;
   exits: RoomExit[];
   npcs: NpcDef[];
   ambient?: Ambient[];

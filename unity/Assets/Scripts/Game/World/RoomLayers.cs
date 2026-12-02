@@ -24,12 +24,15 @@ namespace Drakepg
 
         readonly List<Part> parts = new List<Part>();
         float view;
+        /// <summary>A room wider than the screen: how far the view can scroll right (0: one screen).</summary>
+        float maxView;
 
         /// <summary>`raise`: design px the whole scene is drawn higher (battles stand their fighters above the room's
-        /// walking band, like `Backdrop.Draw`'s raise).</summary>
-        public static RoomLayers Build(Transform parent, List<Rules.ScenePart> scene, float heroX, float raise = 0)
+        /// walking band, like `Backdrop.Draw`'s raise). `width`: the room's width; a wider room scrolls, and each part's
+        /// x is where it stands while the view is centred on it (or as near as the view gets).</summary>
+        public static RoomLayers Build(Transform parent, List<Rules.ScenePart> scene, float heroX, float raise = 0, float width = Design.Width)
         {
-            var layers = new RoomLayers { view = (heroX - Design.Width / 2) * Follow };
+            var layers = new RoomLayers { view = (heroX - Design.Width / 2) * Follow, maxView = Mathf.Max(0, width - Design.Width) };
             int back = -32000, front = 30000;
             foreach (var data in scene)
             {
@@ -62,9 +65,10 @@ namespace Drakepg
             return layers;
         }
 
-        public void Tick(float heroX, float dt)
+        /// <summary>`left`: the view's left edge in a wide room (0 in a one-screen room).</summary>
+        public void Tick(float heroX, float dt, float left = 0)
         {
-            var target = (heroX - Design.Width / 2) * Follow;
+            var target = (heroX - left - Design.Width / 2) * Follow;
             view = dt > 0 ? Mathf.Lerp(view, target, 1 - Mathf.Exp(-Ease * dt)) : target;
             var t = Time.time;
             foreach (var p in parts)
@@ -87,7 +91,11 @@ namespace Drakepg
                     var b = speed / 100 * (0.5f + 0.5f * Mathf.Sin(t * 1.4f + p.Phase));
                     p.Turn.localScale = new Vector3(1 + b * 0.4f, 1 + b, 1);
                 }
-                var shift = view * (1 - (float)p.Data.Depth);
+                // Where the view stands when this part looks the way its x says: centred on it in a wide room (drifting
+                // clouds: the room's start, they keep to the sky over the view); the view's distance from there slides
+                // the part by its depth, like the hero's own small follow.
+                var home = p.Data.Move == "drift" ? 0 : Mathf.Clamp(p.X - Design.Width / 2, 0, maxView);
+                var shift = (left - home + view) * (1 - (float)p.Data.Depth);
                 var pos = p.Slide.position;
                 pos.x = (p.X + shift - Design.Width / 2) / Design.PixelsPerUnit;
                 p.Slide.position = pos;
