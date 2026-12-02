@@ -44,6 +44,11 @@ DEEP_STYLE = ("Made as one cut-out piece of a deep layered paper diorama in rich
               "people, no animals, no text.")
 BAND = "It runs across the whole width of the image and out of both side edges, with a flat straight bottom edge."
 
+# The town fronts' common ending (2026-12-02 redo).
+TOWN_FRONT = (" Seen straight from the front, flat 2D like a picture-book collage: big flat paper pieces, not a 3D model. It "
+              "stands straight on its flat bottom edge with nothing around its foot: no grass, no bushes, no flowers, no "
+              "path, no ground. Centred, the whole front visible with empty margin around it.")
+
 # key: (size at 2x, subject, transparent)
 PARTS = {
     "scene_mill_sky": ((2816, 1440), (
@@ -299,9 +304,71 @@ PARTS = {
         "iron bands, four wide stone steps up to it, a lantern on each side of the door, a long blue banner with a "
         "simple gold star hanging above the door. Seen straight from the front, flat 2D like a picture-book collage: "
         "big flat paper pieces, not a 3D model. Nothing around its foot: no grass, no bushes. A flat bottom edge."), True),
+    # The town redone (his "looks kinda weird", 2026-12-02): the first town pieces were dollhouses, smaller than the
+    # people standing in front of them, with doors shorter than the hero. These are fronts at the people's size: big
+    # doors (the hero is ~180 px of the 720 room), chunky storybook proportions, warmer stone.
+    "scene_town_shop_front": ((1536, 1536), (
+        "The front of a small village shop seen straight on, with chunky storybook proportions: warm cream plaster "
+        "walls, a steep red tiled roof with one small window in it, a big wooden door on the left whose top reaches "
+        "halfway up the front wall, and on the right a wide open shop window with a plain wooden counter under a red "
+        "and cream striped cloth awning, a few baskets of red apples and loaves of bread on the counter." + TOWN_FRONT),
+        True),
+    "scene_town_guild_front": ((1536, 1536), (
+        "The front of a sturdy guild hall seen straight on, with chunky storybook proportions: walls of big warm grey "
+        "stones, a steep dark slate roof, a very big round-arched wooden double door in the middle whose top reaches "
+        "halfway up the front wall, a long green banner with a simple gold star hanging left of the door, a wooden "
+        "notice board with a few blank paper notes on the wall right of the door." + TOWN_FRONT), True),
+    # Seeds 9520-9522 sat a house on a wider stone wall: one straight block now.
+    "scene_town_inn_front": ((1536, 1792), (
+        "The front of a wide two-storey village inn seen straight on, one straight-sided block the same width from the "
+        "ground to the roof, with chunky storybook proportions: smooth cream plaster walls, a big steep red tiled roof "
+        "with a chimney, a very big round-arched wooden door in the middle whose top reaches a third of the way up the "
+        "front, two windows with warm yellow light on each floor, a round wooden sign showing a painted mug hanging from "
+        "an iron bracket beside the door (no letters)." + TOWN_FRONT), True),
+    # Wide fronts don't fit: at the people's size the shop, guild hall and inn get about 600 px between the two
+    # gates, so each is a tall narrow front, only about twice as wide as its big door.
+    "scene_town_shop_narrow": ((1024, 1792), (
+        "The tall narrow front of a small village shop seen straight on, only about twice as wide as its door, with "
+        "chunky storybook proportions: warm cream plaster walls, a steep red tiled roof, a big wooden door whose top "
+        "reaches halfway up the front wall, beside it a small open shop window with a plain wooden counter under a short "
+        "red and cream striped cloth awning, a basket of red apples and a few loaves on the counter." + TOWN_FRONT), True),
+    "scene_town_guild_narrow": ((1024, 1792), (
+        "The tall narrow front of a sturdy guild house seen straight on, only about twice as wide as its door, with "
+        "chunky storybook proportions: walls of big warm grey stones, a steep dark slate roof with a small round window "
+        "in the gable, a very big round-arched wooden double door whose top reaches halfway up the front wall, a long "
+        "green banner with a simple gold star hanging above the door, a small wooden notice board with a few blank paper "
+        "notes beside the door." + TOWN_FRONT), True),
+    "scene_town_inn_narrow": ((1024, 1792), (
+        "The tall narrow front of a two-storey village inn seen straight on, only about twice as wide as its door, one "
+        "straight-sided block, with chunky storybook proportions: smooth cream plaster walls, a steep red tiled roof with "
+        "a chimney, a big round-arched wooden door whose top reaches a third of the way up the front, one window with "
+        "warm yellow light above the door, a round wooden sign showing a painted mug hanging from an iron bracket beside "
+        "the door (no letters)." + TOWN_FRONT), True),
+    "scene_town_house_front": ((1280, 1792), (
+        "The front of a narrow two-storey town house seen straight on, with chunky storybook proportions: smooth cream "
+        "plaster walls, a steep teal-blue slate roof with a chimney, a big wooden door whose top reaches a third of the "
+        "way up the front, two windows with blue shutters." + TOWN_FRONT), True),
+    "scene_town_gate_tall": ((1536, 1792), (
+        "A tall square town gate tower seen straight on, with chunky storybook proportions: big warm grey stones, "
+        "square battlements on top, a very big round-arched doorway with a closed wooden double door, the doorway's top "
+        "reaching more than halfway up the tower, a short stretch of town wall with battlements on each side, one long "
+        "blue banner hanging beside the doorway." + TOWN_FRONT), True),
+    "scene_town_arch_tall": ((1536, 1792), (
+        "A tall open stone archway in a town wall seen straight on, with chunky storybook proportions: big warm grey "
+        "stones, square battlements on top, a very big round-arched opening that fills most of its height; through the "
+        "opening a narrow cobbled lane with a few steps climbs away between walls into soft blue shade." + TOWN_FRONT),
+        True),
+    "scene_spire_door": ((1792, 2048), (
+        "The foot of a giant magical tower seen straight on, so tall that it runs out of the top edge of the image: walls "
+        "of big smooth slate-blue stones with pale cream bands of trim, two thick buttresses, a very big round-arched "
+        "doorway in the middle with a heavy dark wooden double door banded in gold, the doorway's top reaching a third "
+        "of the way up the image, five wide pale stone steps up to it, a lantern with a warm glow on each side, a long "
+        "deep blue banner with a gold star above the door. Seen straight from the front, flat 2D like a picture-book "
+        "collage: big flat paper pieces, not a 3D model. Nothing around its foot: no grass, no bushes. A flat bottom "
+        "edge."), True),
 }
 
-FOREST =[k for k in PARTS if k.startswith(("scene_forest_", "scene_camp_", "scene_fallen_", "scene_stump_",
+FOREST = [k for k in PARTS if k.startswith(("scene_forest_", "scene_camp_", "scene_fallen_", "scene_stump_",
                                              "scene_wood_", "scene_bramble_", "scene_bandit_", "scene_briar_",
                                              "scene_hollow_", "scene_glow_"))]
 TOWN = [k for k in PARTS if k.startswith(("scene_town_", "scene_spire_"))]
@@ -322,7 +389,9 @@ REFS = {
     **{k: ROOT / "art" / "redo" / "_rate" / "rooms" / "bg_road_gate_flat_8002.png" for k in (
         "scene_town_gate", "scene_town_arch", "scene_spire_far", "scene_town_cottage", "scene_town_house_tall",
         "scene_town_inn", "scene_town_stall", "scene_town_forge", "scene_town_guild", "scene_town_lamp",
-        "scene_town_cart", "scene_spire_base")},
+        "scene_town_cart", "scene_spire_base", "scene_town_shop_front", "scene_town_guild_front", "scene_town_inn_front",
+        "scene_town_house_front", "scene_town_gate_tall", "scene_town_arch_tall", "scene_spire_door",
+        "scene_town_shop_narrow", "scene_town_guild_narrow", "scene_town_inn_narrow")},
 }
 
 
@@ -489,43 +558,34 @@ def trail(key: str) -> None:
     subprocess.run([sys.executable, str(ROOT / "scripts" / "prepare_art.py"), key], check=True, cwd=ROOT)
 
 
-# Paving drawn here: flat paper flagstones close in tone (the ground stays calmer than the figures, the fit rule), the
-# far ones smaller, thin darker gaps. (size at 2x, stone colour, gap colour)
+# Paving drawn here: rows of flat paper street stones close in tone (the ground stays calmer than the figures, the fit
+# rule), laid like bricks, the far rows smaller, thin darker gaps. (size at 2x, stone colour, gap colour). The first
+# paving (2026-12-02) was a honeycomb of round flagstones: it read as a pattern, not a street.
 PAVINGS = {
-    "scene_town_paving": ((2816, 640), (190, 183, 168), (160, 152, 138)),
+    "scene_town_paving": ((2816, 640), (196, 186, 166), (156, 146, 128)),
 }
 
 
 def pave(key: str) -> None:
     import numpy as np
     (w, h), stone, gap = PAVINGS[key]
-    rng = np.random.default_rng(3)
-    pts, y = [], 0.0
-    while y < h + 60:
-        rh = 34 + 0.16 * y  # rows grow toward you
-        x = -rng.uniform(0, rh)
-        while x < w + rh * 2:
-            pts.append((x + rng.uniform(-0.25, 0.25) * rh, y + rh / 2 + rng.uniform(-0.2, 0.2) * rh, rh))
-            x += rh * rng.uniform(1.3, 2.1)
+    rng = np.random.default_rng(4)
+    img = Image.new("RGB", (w, h), gap)
+    draw = ImageDraw.Draw(img)
+    y = 6.0
+    while y < h:
+        rh = 20 + 0.15 * y  # rows grow toward you
+        g = max(3, rh * 0.09)  # the gap between stones
+        x = -rng.uniform(0, rh * 2)
+        while x < w:
+            sw = rh * rng.uniform(1.5, 2.6)
+            t = rng.normal(0, 4.5)
+            fill = tuple(int(np.clip(c + t + rng.normal(0, 1.2), 0, 255)) for c in stone)
+            box = (x + g / 2, y + g / 2 + rng.uniform(-0.6, 0.6), x + sw - g / 2, y + rh - g / 2 + rng.uniform(-0.6, 0.6))
+            draw.rounded_rectangle(box, radius=rh * 0.18, fill=fill)
+            x += sw
         y += rh
-    pts = np.array(pts)
-    tone = rng.normal(0, 5, len(pts))
-    label = np.zeros((h, w), int)
-    second = np.zeros((h, w))
-    first = np.zeros((h, w))
-    xs = np.arange(w)[None, :, None]
-    for r0 in range(0, h, 32):
-        ys = np.arange(r0, min(h, r0 + 32))[:, None, None]
-        # flattened by the view: a gap across reads wider than one along
-        d = ((xs - pts[:, 0]) / pts[:, 2]) ** 2 + (1.7 * (ys - pts[:, 1]) / pts[:, 2]) ** 2
-        part = np.partition(d, 1, axis=2)
-        label[r0:r0 + 32] = d.argmin(2)
-        first[r0:r0 + 32], second[r0:r0 + 32] = part[..., 0], part[..., 1]
-    rgb = np.array(stone, float)[None, None, :] + tone[label][..., None]
-    gap_w = np.sqrt(second) - np.sqrt(first)  # 0 on the boundary between two stones
-    rows = (34 + 0.16 * np.arange(h))[:, None]
-    in_gap = gap_w < 6.0 / rows
-    rgb[in_gap] = gap
+    rgb = np.asarray(img, float)
     grain = np.asarray(Image.fromarray(rng.normal(0, 2.0, (h // 2, w // 2)).astype(np.float32)).resize((w, h), Image.BILINEAR))
     rgb = rgb + grain[..., None]
     rgb[:6] *= 0.88  # the top edge, where the buildings stand

@@ -9567,7 +9567,7 @@
    "ambient": [
     "dust"
    ],
-   "light": 16776692,
+   "light": 16775919,
    "scene": [
     {
      "art": "scene_road_sky",
@@ -9577,8 +9577,8 @@
     },
     {
      "art": "scene_cloud_1",
-     "x": 420,
-     "y": 120,
+     "x": 600,
+     "y": 110,
      "w": 220,
      "depth": 0.05,
      "move": "drift",
@@ -9613,7 +9613,8 @@
      "x": 450,
      "y": 500,
      "w": 66,
-     "depth": 0.25
+     "depth": 0.25,
+     "tint": 11124966
     },
     {
      "art": "scene_forest_far",
@@ -9637,59 +9638,45 @@
      "depth": 1
     },
     {
-     "art": "scene_town_arch",
+     "art": "scene_town_arch_tall",
      "x": 200,
+     "y": 594,
+     "w": 311,
+     "depth": 1
+    },
+    {
+     "art": "scene_town_gate_tall",
+     "x": 1095,
+     "y": 594,
+     "w": 334,
+     "depth": 1
+    },
+    {
+     "art": "scene_town_guild_narrow",
+     "x": 645,
      "y": 592,
-     "w": 600,
+     "w": 323,
      "depth": 1
     },
     {
-     "art": "scene_town_gate",
-     "x": 1105,
+     "art": "scene_town_shop_narrow",
+     "x": 422,
      "y": 592,
-     "w": 580,
+     "w": 244,
      "depth": 1
     },
     {
-     "art": "scene_town_cottage",
-     "x": 445,
-     "y": 590,
-     "w": 230,
-     "depth": 1
-    },
-    {
-     "art": "scene_town_guild",
-     "x": 705,
-     "y": 590,
-     "w": 280,
-     "depth": 1
-    },
-    {
-     "art": "scene_town_inn",
-     "x": 925,
-     "y": 590,
-     "w": 290,
-     "depth": 1
-    },
-    {
-     "art": "scene_town_stall",
-     "x": 545,
-     "y": 598,
-     "w": 220,
-     "depth": 1
-    },
-    {
-     "art": "scene_town_lamp",
-     "x": 800,
-     "y": 600,
-     "w": 36,
+     "art": "scene_town_inn_narrow",
+     "x": 864,
+     "y": 592,
+     "w": 235,
      "depth": 1
     },
     {
      "art": "scene_town_cart",
-     "x": 1180,
-     "y": 618,
-     "w": 200,
+     "x": 1215,
+     "y": 620,
+     "w": 190,
      "depth": 1,
      "flip": true
     },
@@ -9747,7 +9734,7 @@
      "id": "elder_maren",
      "name": "Elder Maren",
      "title": "Town Elder",
-     "x": 389,
+     "x": 300,
      "y": 615,
      "look": {
       "shape": "humanoid",
@@ -9769,7 +9756,7 @@
      "id": "tobin",
      "name": "Tobin",
      "title": "Shopkeeper",
-     "x": 538,
+     "x": 480,
      "y": 605,
      "look": {
       "shape": "humanoid",
@@ -9955,7 +9942,7 @@
    "ambient": [
     "dust"
    ],
-   "light": 16776692,
+   "light": 16776949,
    "scene": [
     {
      "art": "scene_road_sky",
@@ -10006,14 +9993,14 @@
     },
     {
      "art": "scene_road_tree",
-     "x": 230,
+     "x": 330,
      "y": 520,
      "w": 190,
      "depth": 0.5
     },
     {
      "art": "scene_road_tree_2",
-     "x": 1060,
+     "x": 960,
      "y": 515,
      "w": 200,
      "depth": 0.5,
@@ -10034,53 +10021,46 @@
      "depth": 1
     },
     {
-     "art": "scene_town_house_tall",
-     "x": 110,
-     "y": 590,
-     "w": 200,
+     "art": "scene_town_house_front",
+     "x": 160,
+     "y": 592,
+     "w": 300,
      "depth": 1
     },
     {
-     "art": "scene_spire_base",
-     "x": 640,
-     "y": 594,
-     "w": 560,
-     "depth": 1
-    },
-    {
-     "art": "scene_town_cottage",
-     "x": 1180,
-     "y": 590,
-     "w": 240,
+     "art": "scene_town_shop_front",
+     "x": 1120,
+     "y": 592,
+     "w": 460,
      "depth": 1,
      "flip": true
     },
     {
-     "art": "scene_town_lamp",
-     "x": 300,
-     "y": 600,
-     "w": 36,
+     "art": "scene_spire_door",
+     "x": 640,
+     "y": 602,
+     "w": 400,
      "depth": 1
     },
     {
      "art": "scene_town_lamp",
-     "x": 980,
+     "x": 395,
      "y": 600,
      "w": 36,
      "depth": 1
     },
     {
      "art": "scene_road_bush",
-     "x": 372,
-     "y": 594,
-     "w": 120,
-     "depth": 1
-    },
-    {
-     "art": "scene_road_bush",
-     "x": 925,
+     "x": 330,
      "y": 594,
      "w": 110,
+     "depth": 1
+    },
+    {
+     "art": "scene_road_bush",
+     "x": 900,
+     "y": 594,
+     "w": 100,
      "depth": 1,
      "flip": true
     },
