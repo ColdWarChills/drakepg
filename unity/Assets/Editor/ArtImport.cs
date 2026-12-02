@@ -62,7 +62,8 @@ namespace Drakepg.EditorTools
             var settings = new TextureImporterSettings();
             importer.ReadTextureSettings(settings);
             settings.spriteMeshType = SpriteMeshType.FullRect;
-            var feet = key.StartsWith("mon_") || key.StartsWith("npc_") || key.StartsWith("char_");
+            // doll_: the paper hero drawn in rooms (doll_hero) is a character too.
+            var feet = key.StartsWith("mon_") || key.StartsWith("npc_") || key.StartsWith("char_") || key.StartsWith("doll_");
             var alignment = (int)(feet ? SpriteAlignment.BottomCenter : SpriteAlignment.Center);
             settings.spriteAlignment = alignment;
             importer.SetTextureSettings(settings);
