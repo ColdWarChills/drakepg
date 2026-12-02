@@ -385,8 +385,14 @@ export const ROOMS: RoomDef[] = [
     walk: [590, 700],
     ambient: ['dust'],
     // One picture (2026-12-02, his "looks crazy sad, should look way bigger and nicer"): a busy walled town in the look of the town picture he loved, the lane arch to the Spire, Tobin's striped stall, the guild hall, the inn with flower boxes, the open north gate.
+    // Split into layers (his "Yes, add layers"): the far sky, mountains and hills slide slower than the town, clouds drift; the town layer is the picture's own pixels.
     scene: [
-      { art: 'bg_brindlemoor', y: 720, w: 1280, depth: 1 },
+      { art: 'scene_brindlemoor_far', y: 378, w: 1440, depth: 0.45 },
+      { art: 'scene_cloud_1', x: 200, y: 120, w: 230, depth: 0.05, move: 'drift', speed: 6 },
+      { art: 'scene_cloud_1', x: 660, y: 95, w: 200, depth: 0.05, flip: true, move: 'drift', speed: 5 },
+      { art: 'scene_cloud_1', x: 980, y: 80, w: 190, depth: 0.05, move: 'drift', speed: 7 },
+      { art: 'scene_cloud_1', x: 1180, y: 120, w: 150, depth: 0.05, flip: true, move: 'drift', speed: 4 },
+      { art: 'scene_brindlemoor_town', y: 720, w: 1280, depth: 1 },
       { art: 'scene_near_ferns', x: 30, y: 745, w: 260, depth: 1.35, front: true, move: 'sway', speed: 1.5 },
       { art: 'scene_near_ferns_2', x: 1250, y: 750, w: 280, depth: 1.3, front: true, flip: true, move: 'sway', speed: 1.5 },
     ],
@@ -506,8 +512,15 @@ export const ROOMS: RoomDef[] = [
     walk: [590, 700],
     ambient: ['dust'],
     // One picture (2026-12-02, his "looks crazy sad, should look way bigger and nicer"): the Spire, a huge ivy-grown stone tower with blue star banners and a big door up a few steps, trees and the town around it.
+    // Split into layers (his "Yes, add layers"): the far sky, mountains and hills slide slower than the town, clouds drift behind the tower.
     scene: [
-      { art: 'bg_spire_foot', y: 720, w: 1280, depth: 1 },
+      { art: 'scene_spire_foot_far', y: 618, w: 1440, depth: 0.45 },
+      { art: 'scene_cloud_1', x: 170, y: 175, w: 240, depth: 0.05, move: 'drift', speed: 6 },
+      { art: 'scene_cloud_1', x: 420, y: 230, w: 170, depth: 0.05, flip: true, move: 'drift', speed: 5 },
+      { art: 'scene_cloud_1', x: 720, y: 150, w: 170, depth: 0.05, move: 'drift', speed: 5 },
+      { art: 'scene_cloud_1', x: 950, y: 70, w: 190, depth: 0.05, move: 'drift', speed: 7 },
+      { art: 'scene_cloud_1', x: 1180, y: 145, w: 210, depth: 0.05, flip: true, move: 'drift', speed: 4 },
+      { art: 'scene_spire_foot_town', y: 720, w: 1280, depth: 1 },
       { art: 'scene_near_ferns', x: 30, y: 745, w: 260, depth: 1.35, front: true, move: 'sway', speed: 1.5 },
       { art: 'scene_near_ferns_2', x: 1250, y: 750, w: 280, depth: 1.3, front: true, flip: true, move: 'sway', speed: 1.5 },
     ],
