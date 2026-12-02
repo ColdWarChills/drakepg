@@ -61,7 +61,7 @@ export const FEATURES: FeatureDef[] = [
   {
     id: 'coach',
     name: 'Travel between towns',
-    text: 'Every town has a driver now. Ride to any town you have walked into, for a few gold. Odo waits by the north gate in Brindlemoor.',
+    text: 'Every town has a driver now. Ride to any town you have walked into, for a few gold. Odo waits by his wagon on the square in Brindlemoor.',
     short: 'Ride to any town you have walked into.',
     unlockedByVisit: ['reedwatch', 'hearthold'],
     picture: { art: 'npc_odo' },

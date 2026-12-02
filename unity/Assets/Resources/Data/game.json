@@ -565,7 +565,7 @@
  },
  "innSpawn": {
   "roomId": "brindlemoor",
-  "x": 2000,
+  "x": 720,
   "y": 650
  },
  "classes": [
@@ -9665,14 +9665,14 @@
     },
     {
      "side": "back",
-     "x": 2375,
+     "x": 2420,
      "to": "frostfang_pass",
      "label": "Frostfang Pass",
      "blocker": "snowdrift"
     },
     {
      "side": "back",
-     "x": 1685,
+     "x": 2050,
      "to": "spire_foot",
      "label": "The Spire",
      "requiresFeature": "tower"
@@ -9684,7 +9684,7 @@
      "name": "Elder Maren",
      "title": "Town Elder",
      "x": 540,
-     "y": 615,
+     "y": 602,
      "look": {
       "shape": "humanoid",
       "color": 8359053,
@@ -9705,8 +9705,8 @@
      "id": "tobin",
      "name": "Tobin",
      "title": "Shopkeeper",
-     "x": 1520,
-     "y": 605,
+     "x": 950,
+     "y": 602,
      "look": {
       "shape": "humanoid",
       "color": 12154638,
@@ -9749,8 +9749,8 @@
      "id": "hulda",
      "name": "Hulda",
      "title": "Smith",
-     "x": 990,
-     "y": 610,
+     "x": 2180,
+     "y": 690,
      "look": {
       "shape": "humanoid",
       "color": 7228202,
@@ -9809,8 +9809,8 @@
      "id": "ilsa",
      "name": "Ilsa",
      "title": "Innkeeper",
-     "x": 2050,
-     "y": 610,
+     "x": 760,
+     "y": 690,
      "look": {
       "shape": "humanoid",
       "color": 11088422,
@@ -9829,8 +9829,8 @@
      "id": "guild_tamsin",
      "name": "Tamsin",
      "title": "Guild Clerk",
-     "x": 1860,
-     "y": 605,
+     "x": 1810,
+     "y": 602,
      "look": {
       "shape": "humanoid",
       "color": 3046747,
@@ -9849,8 +9849,8 @@
      "id": "odo_coach",
      "name": "Odo",
      "title": "Coach Driver",
-     "x": 2270,
-     "y": 612,
+     "x": 1490,
+     "y": 645,
      "look": {
       "shape": "humanoid",
       "color": 8219215,
@@ -14199,7 +14199,7 @@
   {
    "id": "coach",
    "name": "Travel between towns",
-   "text": "Every town has a driver now. Ride to any town you have walked into, for a few gold. Odo waits by the north gate in Brindlemoor.",
+   "text": "Every town has a driver now. Ride to any town you have walked into, for a few gold. Odo waits by his wagon on the square in Brindlemoor.",
    "short": "Ride to any town you have walked into.",
    "unlockedByVisit": [
     "reedwatch",

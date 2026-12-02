@@ -384,7 +384,9 @@ export const ROOMS: RoomDef[] = [
     backdrop: { kind: 'town' },
     walk: [590, 700],
     // Two screens wide (2026-12-02, his "bigger scenes with more space to talk"): the view follows the hero. The street
-    // goes on left of the old picture: the elder's cottage by the fen gate, the well, the forge (art/redo/scene/wide_town).
+    // was painted to a layout plan (his "Yes, the square", 2026-12-02; art/tests/rooms/town/plan2_square.png): the fen gate
+    // and the elder's cottage, the inn, an open square with a fountain under the castle tower (Tobin's stall, Odo's coach),
+    // the guild hall, the arch to the Spire, the forge and the north gate. Each person has their own spot at their own depth.
     width: 2560,
     ambient: ['dust'],
     // One picture (2026-12-02, his "looks crazy sad, should look way bigger and nicer"): a busy walled town in the look of the town picture he loved, the lane arch to the Spire, Tobin's striped stall, the guild hall, the inn with flower boxes, the open north gate.
@@ -408,9 +410,9 @@ export const ROOMS: RoomDef[] = [
       { side: 'left', to: 'fen_road', label: 'Mirewater Fen', blocker: 'barricade' },
       { side: 'right', to: 'thornwood_path', label: 'Thornwood' },
       // The north gate to the Frostfangs: the open gate in the town wall at the right of the picture.
-      { side: 'back', x: 2375, to: 'frostfang_pass', label: 'Frostfang Pass', blocker: 'snowdrift' },
-      // The arch with steps left of the guild hall, up the lane toward the tower, leads out to the Spire (its Warden comes with the tower feature).
-      { side: 'back', x: 1685, to: 'spire_foot', label: 'The Spire', requiresFeature: 'tower' },
+      { side: 'back', x: 2420, to: 'frostfang_pass', label: 'Frostfang Pass', blocker: 'snowdrift' },
+      // The arch with steps going up, between the guild hall's row and the forge: the lane to the Spire (its Warden comes with the tower feature).
+      { side: 'back', x: 2050, to: 'spire_foot', label: 'The Spire', requiresFeature: 'tower' },
     ],
     npcs: [
       {
@@ -418,7 +420,7 @@ export const ROOMS: RoomDef[] = [
         name: 'Elder Maren',
         title: 'Town Elder',
         x: 540,
-        y: 615,
+        y: 602,
         look: { shape: 'humanoid', color: 0x7f8c8d, accent: 0xecf0f1, scale: 1, art: 'npc_elder_maren' },
         role: { kind: 'talk' },
         dialogue: [
@@ -431,8 +433,8 @@ export const ROOMS: RoomDef[] = [
         id: 'tobin',
         name: 'Tobin',
         title: 'Shopkeeper',
-        x: 1520,
-        y: 605,
+        x: 950,
+        y: 602,
         look: { shape: 'humanoid', color: 0xb9770e, accent: 0x5d3a0a, scale: 1, art: 'npc_tobin' },
         role: {
           kind: 'shop',
@@ -463,8 +465,8 @@ export const ROOMS: RoomDef[] = [
         id: 'hulda',
         name: 'Hulda',
         title: 'Smith',
-        x: 990,
-        y: 610,
+        x: 2180,
+        y: 690,
         look: { shape: 'humanoid', color: 0x6e4b2a, accent: 0x2b2b2b, scale: 1.05, art: 'npc_hulda' },
         role: { kind: 'forge', recipes: RECIPES.map((r) => r.id) },
         feature: 'forge',
@@ -477,8 +479,8 @@ export const ROOMS: RoomDef[] = [
         id: 'ilsa',
         name: 'Ilsa',
         title: 'Innkeeper',
-        x: 2050,
-        y: 610,
+        x: 760,
+        y: 690,
         look: { shape: 'humanoid', color: 0xa93226, accent: 0xf5cba7, scale: 1, art: 'npc_ilsa' },
         role: { kind: 'inn' },
         dialogue: ['A warm bed and a hot meal. You look like you need both.'],
@@ -488,8 +490,8 @@ export const ROOMS: RoomDef[] = [
         id: 'guild_tamsin',
         name: 'Tamsin',
         title: 'Guild Clerk',
-        x: 1860,
-        y: 605,
+        x: 1810,
+        y: 602,
         look: { shape: 'humanoid', color: 0x2e7d5b, accent: 0xf0d9a8, scale: 1, art: 'npc_guild_tamsin' },
         role: { kind: 'guild' },
         dialogue: ["Adventurers' Guild. Pick a notice, bring proof, get paid. Do enough and the Guild ranks you up."],
@@ -499,8 +501,8 @@ export const ROOMS: RoomDef[] = [
         id: 'odo_coach',
         name: 'Odo',
         title: 'Coach Driver',
-        x: 2270,
-        y: 612,
+        x: 1490,
+        y: 645,
         look: { shape: 'humanoid', color: 0x7d6a4f, accent: 0xd9c7a3, scale: 1, art: 'npc_odo' },
         role: { kind: 'coach' },
         feature: 'coach',
@@ -1603,4 +1605,4 @@ export const ROOMS: RoomDef[] = [
 export const START = { roomId: 'road_cart', x: 920, y: 640 };
 /** Brindlemoor's square: where chapter starts (and a lost save location) put you. */
 export const TOWN_START = { roomId: 'brindlemoor', x: 640, y: 650 };
-export const INN_SPAWN = { roomId: 'brindlemoor', x: 2000, y: 650 };
+export const INN_SPAWN = { roomId: 'brindlemoor', x: 720, y: 650 };
