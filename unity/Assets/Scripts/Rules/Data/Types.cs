@@ -564,8 +564,10 @@ namespace Drakepg.Rules
         public double? X, W, H, Speed;
         public double Y, Depth;
         public bool Front, Flip;
-        /// <summary>spin, sway or drift.</summary>
+        /// <summary>spin, sway, drift or breathe.</summary>
         public string Move;
+        /// <summary>Multiplies the picture's colours (hex), so one kit's pieces darken for dusk rooms.</summary>
+        public long? Tint;
     }
 
     public class RoomDef

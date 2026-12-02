@@ -707,10 +707,15 @@ export interface ScenePart {
   /** Drawn in front of the hero and monsters. */
   front?: boolean;
   flip?: boolean;
-  /** Moves by itself: `spin` turns around its middle, `sway` rocks from its foot, `drift` floats sideways and comes back round. */
-  move?: 'spin' | 'sway' | 'drift';
-  /** Degrees a second (spin, minus = the other way), degrees of rock (sway), px a second (drift). */
+  /**
+   * Moves by itself: `spin` turns around its middle, `sway` rocks from its foot, `drift` floats sideways and comes back
+   * round, `breathe` swells and settles slowly from its foot.
+   */
+  move?: 'spin' | 'sway' | 'drift' | 'breathe';
+  /** Degrees a second (spin, minus = the other way), degrees of rock (sway), px a second (drift), % of swell (breathe). */
   speed?: number;
+  /** Multiplies the picture's colours (0xffffff = as drawn), so one kit's pieces darken for dusk rooms. */
+  tint?: number;
 }
 
 /** One walkable screen. Walk off a side with an exit to enter the next room. */

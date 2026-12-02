@@ -13,6 +13,8 @@ art/raw/<key>.png (or to another key, for a second cloud from the same part), th
   python scripts/room_parts.py sheet scene_mill_wheel [...]
   python scripts/room_parts.py pick scene_mill_wheel:9001 scene_cloud:9002:scene_cloud_2
   python scripts/room_parts.py sky [scene_road_sky]
+  python scripts/room_parts.py meadow [scene_forest_floor]
+  python scripts/room_parts.py trail [scene_trail_back]
 """
 import shutil
 import subprocess
@@ -132,7 +134,98 @@ PARTS = {
         "A low stone wall made of big flat rounded grey paper stones running across, with a narrow blue paper stream "
         "passing under a small arched stone footbridge near the left, a few tufts of grass along the wall's foot. "
         + BAND + " Nothing above the wall."), True),
+    # The forest kit (chapter 1 step 2, 2026-12-02): Thornwood's 8 rooms. The same pieces in every room; the deep
+    # rooms darken them with a tint (`ScenePart.tint`) instead of having their own.
+    "scene_forest_far": ((2816, 768), (
+        "A long band of far-away forest: rows of small pointed pine tops and small round tree tops cut from card paper "
+        "in three stacked layers, the farthest palest (a pale grey-green), the nearest a soft muted sage green. " + BAND +
+        " Nothing above the tree tops."), True),
+    "scene_forest_mid": ((2816, 1024), (
+        "A long band of forest in the middle distance: tall pointed pine trees and round leafy trees side by side, their "
+        "straight brown trunks showing at their feet, cut from muted olive, moss and deep teal green card paper in two "
+        "stacked layers, the back layer paler. " + BAND + " Nothing above the tree tops."), True),
+    "scene_forest_ground": ((2816, 768), (
+        "The ground of a side-on paper stage: a wide flat band of warm ochre-brown card paper (a forest dirt path) "
+        "filling the image down to the bottom edge, with a few slightly lighter long paper strips along it, a few small "
+        "flat grey paper pebbles and a few fallen leaves; along its top edge a wavy strip of moss-green card paper with a "
+        "few small cut grass blades. Not a cross-section, no layers of soil. " + BAND), True),
+    "scene_forest_pine": ((1024, 1792), (
+        "One tall pine tree cut from card paper: a straight brown trunk and a pointed crown of five stacked zigzag paper "
+        "layers in muted deep teal and moss green. A flat bottom edge at the trunk's foot. Centred, the whole tree "
+        "visible with empty margin around it."), True),
+    "scene_forest_oak": ((1280, 1792), (
+        "One big old forest tree cut from card paper: a thick dark brown trunk with a slight twist, roots spreading at "
+        "its foot, two thick branches and a big rounded crown of a few stacked rounded paper pieces in deep moss and "
+        "olive green. A flat bottom edge at the roots. Centred, the whole tree visible with empty margin around it."),
+        True),
+    "scene_camp_tent": ((1536, 1024), (
+        "A hunters' lean-to shelter in a forest camp: five long straight wooden poles leaning against a crossbar on two "
+        "forked posts, a worn brown hide stretched over them, a rolled blanket inside. Seen from the side, flat 2D like a "
+        "picture-book collage: every pole and the hide are their own flat paper pieces, not a 3D model. A flat bottom "
+        "edge. Centred, the whole shelter visible with empty margin around it."), True),
+    "scene_camp_firering": ((1024, 512), (
+        "A ring of round grey stones around a small heap of grey ash and two charred sticks, no fire, seen from the side "
+        "and a little from above. Flat 2D: every stone is its own flat paper piece. A flat bottom edge. Centred, the "
+        "whole ring visible with empty margin around it."), True),
+    "scene_forest_log": ((1536, 640), (
+        "A fallen tree trunk lying on its side, horizontal, cut from brown card paper with its bark in two shades, a "
+        "round cut end showing pale rings on the left, three long deep scratch grooves running across its side, a little "
+        "moss on top. A flat bottom edge. Centred, the whole log visible with empty margin around it."), True),
+    "scene_fallen_oak": ((2048, 1024), (
+        "A huge old oak tree lying fallen on the ground, horizontal: a thick brown trunk, its torn-up root plate on the "
+        "right with roots spreading out like a fan, a few broken branches with small clumps of leaves on the left, a "
+        "little moss along its top. Seen from the side, flat 2D like a picture-book collage: big flat paper pieces, not "
+        "a 3D model. A flat bottom edge. Centred, the whole tree visible with empty margin around it."), True),
+    "scene_forest_stump": ((1024, 768), (
+        "A wide tree stump with a flat freshly cut pale top showing rings, brown bark, short roots at its foot, a "
+        "woodcutter's axe stuck in its top with the handle leaning up. A flat bottom edge. Centred, the whole stump "
+        "visible with empty margin around it."), True),
+    # Seeds 9400-9401 grew grass blades out of it: the shoots are spelled out as twigs with round leaves.
+    "scene_stump_sprout": ((1024, 1024), (
+        "A wide tree stump with a flat cut top, brown bark and short roots. Out of its top grow four thin young brown "
+        "twigs, each as tall as the stump, each with a few small round green leaves along it, like a new little tree "
+        "starting. A flat bottom edge. Centred, the whole stump visible with empty margin around it."), True),
+    "scene_wood_pile": ((1536, 1024), (
+        "A woodcutter's sawhorse of crossed wooden beams with a long log lying on it, and a small stack of cut logs with "
+        "round pale ends beside it on the right. Seen from the side, flat 2D: every beam and log is its own flat paper "
+        "piece. A flat bottom edge. Centred, the whole group visible with empty margin around it."), True),
+    # Seed 9400 came out as a few thin wires: asked for a solid mass now.
+    "scene_bramble_band": ((2816, 640), (
+        "A long low dense bramble thicket: a solid mass of dark green leaves cut from deep green card paper in two "
+        "stacked layers, with dark brown thorny stems curling out of its bumpy top. " + BAND + " Nothing above the "
+        "brambles."), True),
+    "scene_bramble_den": ((1536, 1280), (
+        "A big rounded thicket of bramble and leafy bushes shaped like a low dome, cut from muted olive and deep green "
+        "card paper in stacked layers, with dark thorny stems curling over it. A flat bottom edge. Centred, the whole "
+        "thicket visible with empty margin around it."), True),
+    "scene_bandit_crates": ((1024, 768), (
+        "Three plain wooden crates of brown planks stacked two below and one on top, and a small barrel beside them. "
+        "Flat 2D: every plank is its own flat paper piece. A flat bottom edge. Centred, the whole group visible with "
+        "empty margin around it."), True),
+    "scene_bandit_tent": ((1280, 1024), (
+        "A small patched canvas tent of faded beige and brown cloth, its front flap open and dark inside, a wooden pole "
+        "at its front, guy ropes pegged to the ground. Seen from the side, flat 2D like a picture-book collage. A flat "
+        "bottom edge. Centred, the whole tent visible with empty margin around it."), True),
+    # Seed 9400 was a square block of thin vines: asked for a mound of a few big layers now.
+    "scene_briar_wall": ((2048, 1536), (
+        "A huge mound of thorns as tall as a house, shaped like a big rounded hill that slopes down to the ground at "
+        "both ends, built from a few big stacked layers of dark brown and almost black card paper cut into thick "
+        "curling thorny vines with big sharp thorns. A big round dark tunnel opening at its foot, a little right of "
+        "the middle, tall enough for a person to walk into. A flat bottom edge. Centred, the whole mound visible with "
+        "empty margin around it."), True),
+    "scene_hollow_roots": ((2048, 1536), (
+        "A great arch of gnarled dark grey roots and twisted thorny branches rising out of the ground and curling over "
+        "into a ring, like the walls of a hollow, a faint green glow in the dark gaps between the roots. Flat 2D: big "
+        "flat paper roots. A flat bottom edge. Centred, the whole arch visible with empty margin around it."), True),
+    "scene_glow_mushrooms": ((1024, 640), (
+        "A small cluster of five mushrooms of different sizes with pale stems and softly glowing pale teal caps, growing "
+        "from a little mound of moss. A flat bottom edge. Centred, the whole cluster visible with empty margin around "
+        "it."), True),
 }
+
+FOREST = [k for k in PARTS if k.startswith(("scene_forest_", "scene_camp_", "scene_fallen_", "scene_stump_",
+                                             "scene_wood_", "scene_bramble_", "scene_bandit_", "scene_briar_",
+                                             "scene_hollow_", "scene_glow_"))]
 
 
 # A small thing (a building, a cart) may take a room he loved as an example of the look; wide layers never do (they
@@ -143,6 +236,9 @@ REFS = {
     "scene_gate_house": ROOT / "art" / "redo" / "_rate" / "rooms" / "bg_road_gate_flat_8002.png",
     "scene_road_cart": ROOT / "art" / "redo" / "_rate" / "rooms" / "bg_road_gate_flat_8002.png",
     "scene_mill_house_2": ROOT / "art" / "redo" / "_rate" / "rooms" / "bg_road_gate_flat_8002.png",
+    **{k: ROOT / "art" / "redo" / "_rate" / "rooms" / "bg_road_gate_flat_8002.png" for k in (
+        "scene_camp_tent", "scene_camp_firering", "scene_forest_log", "scene_fallen_oak", "scene_forest_stump",
+        "scene_stump_sprout", "scene_wood_pile", "scene_bramble_den", "scene_bandit_crates", "scene_bandit_tent")},
 }
 
 
@@ -217,6 +313,10 @@ def pick(picks: list[str]) -> None:
 # sky came out as a card on white paper, or deep blue). Colours from the flat paper rooms he loved.
 SKIES = {
     "scene_road_sky": ((2816, 1440), (201, 213, 195), (236, 229, 201)),
+    # Thornwood darkens as you go in: green dusk under the deep trees, then a blue night at the thorn wall (his loved
+    # Briar Wall trial was a dark blue dusk) and in the Hollow.
+    "scene_forest_sky_dusk": ((2816, 1440), (128, 152, 142), (214, 210, 172)),
+    "scene_forest_sky_night": ((2816, 1440), (46, 60, 92), (122, 138, 152)),
 }
 
 
@@ -240,6 +340,8 @@ def sky(key: str) -> None:
 # the road so no sky shows through (generated ground strips have an empty top). (size, top colour, bottom colour, waves)
 MEADOWS = {
     "scene_road_meadow": ((2816, 420), (146, 165, 116), (156, 168, 110), ((0.9, 22), (2.3, 9))),
+    # The forest floor behind the path: darker moss, smaller waves (the deep rooms tint it darker still).
+    "scene_forest_floor": ((2816, 420), (108, 130, 92), (116, 128, 84), ((1.3, 14), (3.1, 6))),
 }
 
 
@@ -264,6 +366,45 @@ def meadow(key: str) -> None:
     subprocess.run([sys.executable, str(ROOT / "scripts" / "prepare_art.py"), key], check=True, cwd=ROOT)
 
 
+# Trails drawn here: one flat paper path, wavy-edged, narrowing away from you, so a way out at the back of a room
+# (`side: 'back'`) or at the front (`side: 'down'`) shows where it goes. (size at 2x, colour, then as shares of the
+# width: top width, bottom width, top middle, bottom middle)
+TRAILS = {
+    # Into the trees: wide at the walking band, bending left and narrowing, its far end tucked behind something
+    # (a straight wedge read as a dirt mound). (size, colour, top width, bottom width, top middle, bottom middle)
+    "scene_trail_back": ((960, 300), (170, 132, 84), 0.05, 0.5, 0.12, 0.66),
+    # Toward you, out of the bottom edge: a paler strip laid on the forest path.
+    "scene_trail_down": ((800, 400), (190, 154, 104), 0.3, 1.0, 0.5, 0.5),
+}
+
+
+def trail(key: str) -> None:
+    import numpy as np
+    from PIL import ImageFilter
+    (w, h), colour, top, bottom, top_x, bottom_x = TRAILS[key]
+    rng = np.random.default_rng(5)
+    ys = np.linspace(0, h - 1, 60)
+    t = ys / (h - 1)  # 0 = the far end (top), 1 = the near end (bottom)
+    half = (top + (bottom - top) * t ** 1.4) * w / 2 * 0.96
+    mid = (top_x + (bottom_x - top_x) * (1 - (1 - t) ** 1.8)) * w
+    wob = lambda: 6 * np.sin(t * 9 + rng.uniform(0, 6))  # noqa: E731
+    left = list(zip(mid - half + wob(), ys))
+    right = list(zip(mid + half + wob(), ys))
+    poly = left + right[::-1]
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).polygon([tuple(p) for p in poly], fill=255)
+    inner = mask.filter(ImageFilter.MinFilter(9))
+    rgb = np.ones((h, w, 3)) * np.array(colour, float)
+    grain = np.asarray(Image.fromarray(rng.normal(0, 2.2, (h // 2, w // 2)).astype(np.float32)).resize((w, h), Image.BILINEAR))
+    rgb = rgb + grain[..., None]
+    edge = (np.asarray(mask) > 0) & (np.asarray(inner) == 0)
+    rgb[edge] *= 0.9  # the cut edge, a shade darker
+    out = np.dstack([np.clip(rgb, 0, 255), np.asarray(mask)]).astype(np.uint8)
+    Image.fromarray(out, "RGBA").save(redo_art.RAW / f"{key}.png")
+    print(f"art/raw/{key}.png")
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "prepare_art.py"), key], check=True, cwd=ROOT)
+
+
 def main() -> None:
     args = sys.argv[1:]
     if not args:
@@ -274,6 +415,11 @@ def main() -> None:
     if args[0] == "meadow":
         for key in args[1:] or list(MEADOWS):
             meadow(key)
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "unity_art.py")], check=True, cwd=ROOT)
+        return
+    if args[0] == "trail":
+        for key in args[1:] or list(TRAILS):
+            trail(key)
         subprocess.run([sys.executable, str(ROOT / "scripts" / "unity_art.py")], check=True, cwd=ROOT)
         return
     if args[0] == "sky":

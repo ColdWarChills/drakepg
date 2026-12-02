@@ -43,7 +43,7 @@ namespace Drakepg
                 // Slide (moved sideways) > Turn (at the foot for sway, the middle otherwise; rotates) > the sprite.
                 var slide = new GameObject(data.Art).transform;
                 slide.SetParent(parent, false);
-                var footPivot = data.Move == "sway";
+                var footPivot = data.Move == "sway" || data.Move == "breathe";
                 slide.position = Design.World(x, footPivot ? y : y - size.y * sy / 2, 5);
                 var turn = new GameObject("turn").transform;
                 turn.SetParent(slide, false);
@@ -54,6 +54,7 @@ namespace Drakepg
                 var r = pic.gameObject.AddComponent<SpriteRenderer>();
                 r.sprite = sprite;
                 r.flipX = data.Flip;
+                if (data.Tint is long tint) r.color = Design.Hex(tint);
                 r.sortingOrder = data.Front ? front++ : back++;
                 layers.parts.Add(new Part { Slide = slide, Turn = turn, Data = data, X = x, Width = size.x * s, Phase = x * 0.013f });
             }
@@ -80,6 +81,12 @@ namespace Drakepg
                     p.Turn.localRotation = Quaternion.Euler(0, 0, -speed * t);
                 else if (p.Data.Move == "sway")
                     p.Turn.localRotation = Quaternion.Euler(0, 0, speed * (Mathf.Sin(t * 1.3f + p.Phase) * 0.7f + Mathf.Sin(t * 2.1f + p.Phase * 2) * 0.3f));
+                else if (p.Data.Move == "breathe")
+                {
+                    // A slow, even breath: up and a little wider, then settling (about one breath every 4.5 s).
+                    var b = speed / 100 * (0.5f + 0.5f * Mathf.Sin(t * 1.4f + p.Phase));
+                    p.Turn.localScale = new Vector3(1 + b * 0.4f, 1 + b, 1);
+                }
                 var shift = view * (1 - (float)p.Data.Depth);
                 var pos = p.Slide.position;
                 pos.x = (p.X + shift - Design.Width / 2) / Design.PixelsPerUnit;
