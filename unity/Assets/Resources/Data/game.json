@@ -9567,7 +9567,6 @@
    "ambient": [
     "dust"
    ],
-   "light": 16775919,
    "scene": [
     {
      "art": "scene_road_sky",
@@ -9603,82 +9602,120 @@
     },
     {
      "art": "scene_road_far",
-     "y": 462,
+     "y": 480,
      "w": 1500,
      "depth": 0.2,
      "flip": true
     },
     {
-     "art": "scene_spire_far",
-     "x": 450,
-     "y": 500,
-     "w": 66,
-     "depth": 0.25,
-     "tint": 11124966
-    },
-    {
-     "art": "scene_forest_far",
-     "x": 640,
-     "y": 520,
-     "w": 1500,
-     "depth": 0.3
-    },
-    {
-     "art": "scene_town_wall",
-     "x": 640,
-     "y": 578,
-     "w": 1500,
-     "depth": 0.6
-    },
-    {
-     "art": "scene_town_paving",
-     "y": 760,
+     "art": "scene_road_meadow",
+     "y": 612,
      "w": 1560,
-     "h": 180,
+     "depth": 0.4
+    },
+    {
+     "art": "scene_spire_far_flat",
+     "x": 361,
+     "y": 490,
+     "w": 62,
+     "depth": 0.7,
+     "tint": 14541798
+    },
+    {
+     "art": "scene_road_bush",
+     "x": 322,
+     "y": 494,
+     "w": 46,
+     "depth": 0.7,
+     "tint": 13227716
+    },
+    {
+     "art": "scene_road_bush",
+     "x": 402,
+     "y": 494,
+     "w": 40,
+     "depth": 0.7,
+     "flip": true,
+     "tint": 13227716
+    },
+    {
+     "art": "scene_road_tree_2",
+     "x": 675,
+     "y": 505,
+     "w": 140,
+     "depth": 0.5,
+     "flip": true
+    },
+    {
+     "art": "scene_road_tree",
+     "x": 985,
+     "y": 500,
+     "w": 160,
+     "depth": 0.5
+    },
+    {
+     "art": "scene_town_wall_left",
+     "x": 127,
+     "y": 583,
+     "w": 373,
+     "depth": 0.8
+    },
+    {
+     "art": "scene_town_wall_mid",
+     "x": 728,
+     "y": 584,
+     "w": 664,
+     "depth": 0.8
+    },
+    {
+     "art": "scene_town_wall_right",
+     "x": 1265,
+     "y": 584,
+     "w": 160,
+     "depth": 0.8
+    },
+    {
+     "art": "scene_town_shop_slim",
+     "x": 177,
+     "y": 600,
+     "w": 248,
      "depth": 1
     },
     {
-     "art": "scene_town_arch_tall",
-     "x": 200,
-     "y": 594,
-     "w": 311,
+     "art": "scene_town_guild_slim",
+     "x": 532,
+     "y": 596,
+     "w": 222,
      "depth": 1
     },
     {
-     "art": "scene_town_gate_tall",
-     "x": 1095,
-     "y": 594,
-     "w": 334,
-     "depth": 1
-    },
-    {
-     "art": "scene_town_guild_narrow",
-     "x": 645,
-     "y": 592,
-     "w": 323,
-     "depth": 1
-    },
-    {
-     "art": "scene_town_shop_narrow",
-     "x": 422,
-     "y": 592,
+     "art": "scene_town_inn_slim",
+     "x": 824,
+     "y": 601,
      "w": 244,
      "depth": 1
     },
     {
-     "art": "scene_town_inn_narrow",
-     "x": 864,
-     "y": 592,
-     "w": 235,
+     "art": "scene_town_gate_open",
+     "x": 1122,
+     "y": 594,
+     "w": 205,
      "depth": 1
     },
     {
-     "art": "scene_town_cart",
-     "x": 1215,
-     "y": 620,
-     "w": 190,
+     "art": "scene_road_ground",
+     "y": 735,
+     "w": 1700,
      "depth": 1,
-     "flip": true
+     "tint": 15656664
+    },
+    {
+     "art": "scene_trail_back_pale",
+     "x": 357,
+     "y": 593,
+     "w": 100,
+     "h": 56,
+     "depth": 0.8
     },
     {
      "art": "scene_near_ferns",
@@ -9702,6 +9739,7 @@
      "speed": 1.5
     }
    ],
+   "light": 16775919,
    "exits": [
     {
      "side": "left",
@@ -9716,14 +9754,14 @@
     },
     {
      "side": "back",
-     "x": 1095,
+     "x": 1116,
      "to": "frostfang_pass",
      "label": "Frostfang Pass",
      "blocker": "snowdrift"
     },
     {
      "side": "back",
-     "x": 200,
+     "x": 355,
      "to": "spire_foot",
      "label": "The Spire",
      "requiresFeature": "tower"
@@ -9734,7 +9772,7 @@
      "id": "elder_maren",
      "name": "Elder Maren",
      "title": "Town Elder",
-     "x": 300,
+     "x": 440,
      "y": 615,
      "look": {
       "shape": "humanoid",
@@ -9756,7 +9794,7 @@
      "id": "tobin",
      "name": "Tobin",
      "title": "Shopkeeper",
-     "x": 480,
+     "x": 177,
      "y": 605,
      "look": {
       "shape": "humanoid",
@@ -9860,7 +9898,7 @@
      "id": "ilsa",
      "name": "Ilsa",
      "title": "Innkeeper",
-     "x": 837,
+     "x": 823,
      "y": 610,
      "look": {
       "shape": "humanoid",
@@ -9880,7 +9918,7 @@
      "id": "guild_tamsin",
      "name": "Tamsin",
      "title": "Guild Clerk",
-     "x": 688,
+     "x": 545,
      "y": 605,
      "look": {
       "shape": "humanoid",
@@ -9900,7 +9938,7 @@
      "id": "odo_coach",
      "name": "Odo",
      "title": "Coach Driver",
-     "x": 986,
+     "x": 990,
      "y": 612,
      "look": {
       "shape": "humanoid",
@@ -9942,7 +9980,6 @@
    "ambient": [
     "dust"
    ],
-   "light": 16776949,
    "scene": [
     {
      "art": "scene_road_sky",
@@ -9979,90 +10016,88 @@
     },
     {
      "art": "scene_road_far",
-     "y": 470,
+     "y": 480,
      "w": 1500,
      "depth": 0.2
     },
     {
-     "art": "scene_forest_far",
-     "x": 700,
-     "y": 525,
-     "w": 1500,
-     "depth": 0.3,
-     "flip": true
+     "art": "scene_road_meadow",
+     "y": 612,
+     "w": 1560,
+     "depth": 0.4
     },
     {
      "art": "scene_road_tree",
-     "x": 330,
-     "y": 520,
-     "w": 190,
+     "x": 1010,
+     "y": 505,
+     "w": 200,
+     "depth": 0.45
+    },
+    {
+     "art": "scene_town_rooftops",
+     "x": 190,
+     "y": 521,
+     "w": 363,
      "depth": 0.5
     },
     {
-     "art": "scene_road_tree_2",
-     "x": 960,
-     "y": 515,
-     "w": 200,
+     "art": "scene_town_rooftops",
+     "x": 1180,
+     "y": 529,
+     "w": 252,
      "depth": 0.5,
      "flip": true
     },
     {
-     "art": "scene_town_wall",
+     "art": "scene_road_tree_2",
+     "x": 345,
+     "y": 510,
+     "w": 150,
+     "depth": 0.55,
+     "flip": true
+    },
+    {
+     "art": "scene_town_wall_low",
      "x": 640,
-     "y": 580,
-     "w": 1500,
+     "y": 584,
+     "w": 1527,
      "depth": 0.6
     },
     {
-     "art": "scene_town_paving",
-     "y": 760,
-     "w": 1560,
-     "h": 180,
+     "art": "scene_spire_foot_flat",
+     "x": 639,
+     "y": 598,
+     "w": 330,
      "depth": 1
     },
     {
-     "art": "scene_town_house_front",
-     "x": 160,
-     "y": 592,
-     "w": 300,
-     "depth": 1
-    },
-    {
-     "art": "scene_town_shop_front",
-     "x": 1120,
-     "y": 592,
-     "w": 460,
+     "art": "scene_road_ground",
+     "y": 735,
+     "w": 1700,
      "depth": 1,
-     "flip": true
+     "tint": 15656664
     },
     {
-     "art": "scene_spire_door",
+     "art": "scene_trail_down_pale",
      "x": 640,
-     "y": 602,
-     "w": 400,
-     "depth": 1
-    },
-    {
-     "art": "scene_town_lamp",
-     "x": 395,
-     "y": 600,
-     "w": 36,
+     "y": 760,
+     "w": 260,
+     "h": 185,
      "depth": 1
     },
     {
      "art": "scene_road_bush",
-     "x": 330,
-     "y": 594,
-     "w": 110,
+     "x": 380,
+     "y": 590,
+     "w": 120,
      "depth": 1
     },
     {
-     "art": "scene_road_bush",
-     "x": 900,
-     "y": 594,
-     "w": 100,
-     "depth": 1,
-     "flip": true
+     "art": "scene_road_rocks",
+     "x": 960,
+     "y": 590,
+     "w": 90,
+     "depth": 1
     },
     {
      "art": "scene_near_ferns",
@@ -10086,6 +10121,7 @@
      "speed": 1.5
     }
    ],
+   "light": 16776949,
    "exits": [
     {
      "side": "down",
@@ -10099,7 +10135,7 @@
      "id": "spire_warden",
      "name": "Osric",
      "title": "Spire Warden",
-     "x": 830,
+     "x": 800,
      "y": 610,
      "look": {
       "shape": "humanoid",

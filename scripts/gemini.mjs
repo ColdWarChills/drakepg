@@ -7,6 +7,7 @@
 //                      [--ask "<text>"]            replaces the default question
 //   scripts\gemini.cmd image <brief.md>            one picture, copied next to the outputs as <name>.gemini.<n>.<ext>
 //                      [--ref <picture>]           (repeatable) an existing picture to start from
+//   scripts\gemini.cmd look <brief.md> --pic <picture> [--pic ...]   answer the brief about pictures it opens (read only)
 //   shared: --model <id> (gemini-* only; default neon-high for ask/image, neon-xhigh for review/tips),
 //           --out <folder>, --dry (write the message to <out>\prompt.txt and call nothing)
 //
@@ -27,6 +28,8 @@
 // - Nothing personal in a message: the home folder is replaced by <HOME> (with a note, or Gemini reports it as a bug),
 //   and the diff comes from `git diff` only (git show / git log -p would add author names). The one exception: an
 //   image --ref path goes in as it is (Gemini needs it), so it carries the Windows user folder.
+// - look: the pictures' folders go in --add-dir and their absolute paths in the message (like image --ref, so they
+//   carry the Windows user folder); Gemini may use tools only to view them. Send 1280x720 JPGs, numbered in the brief.
 // - Only Gemini models: agy also serves Claude and GPT ones, so any id not starting with gemini- is refused.
 //   Carbon stalled with no answer three times (2026-11-26).
 // - Size: agy cuts a message off after about 191,000 bytes and Gemini only sees the start (500,000 sent: "truncated
@@ -55,6 +58,7 @@ const bytes = (s) => Buffer.byteLength(s, 'utf8');
 const DEFAULTS = {
   ask: { model: 'gemini-4-neon-high', timeout: 300 },
   image: { model: 'gemini-4-neon-high', timeout: 300 },
+  look: { model: 'gemini-4-neon-high', timeout: 600 },
   review: { model: 'gemini-4-neon-xhigh', timeout: 900 },
   tips: { model: 'gemini-4-neon-xhigh', timeout: 900 },
 };
@@ -64,6 +68,7 @@ const USAGE = `Usage:
   scripts\\gemini.cmd review [<git range>] [--focus "<text>"]
   scripts\\gemini.cmd tips <file> [<file> ...] [--ask "<text>"]
   scripts\\gemini.cmd image <brief.md> [--ref <picture>]...
+  scripts\\gemini.cmd look <brief.md> --pic <picture> [--pic <picture>]...
   shared: --model <gemini-id>  --out <folder>  --dry`;
 
 function fail(msg, code = 1) {
@@ -85,11 +90,13 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--focus' && cmd === 'review') opt.focus = val();
   else if (a === '--ask' && cmd === 'tips') opt.ask = val();
   else if (a === '--ref' && cmd === 'image') opt.refs.push(path.resolve(val()));
+  else if (a === '--pic' && cmd === 'look') opt.refs.push(path.resolve(val()));
   else if (a.startsWith('--')) fail(`unknown option ${a} for ${cmd}\n${USAGE}`);
   else opt.pos.push(a);
 }
 if (cmd === 'ask' && opt.pos.length === 2 && !opt.model) opt.model = opt.pos.pop();
-if ((cmd === 'ask' || cmd === 'image') && opt.pos.length !== 1) fail(USAGE);
+if ((cmd === 'ask' || cmd === 'image' || cmd === 'look') && opt.pos.length !== 1) fail(USAGE);
+if (cmd === 'look' && !opt.refs.length) fail(`look needs at least one --pic\n${USAGE}`);
 const model = opt.model ?? DEFAULTS[cmd].model;
 if (!model.startsWith('gemini-')) fail(`refused: "${model}" is not a Gemini model (ids start with gemini-)`);
 
@@ -138,6 +145,15 @@ function imageJob() {
     ? `\n\nStart from ${opt.refs.length > 1 ? 'these existing pictures' : 'this existing picture'} and keep everything the brief does not ask to change:\n${opt.refs.join('\n')}`
     : '';
   const message = `${scrub(readBrief(brief))}${refs}\n\n---\nMake exactly one picture with your image tool. Change, move or delete no other file. When the picture is saved, reply with only the absolute path of the saved picture file.`;
+  const addDirs = [...new Set(opt.refs.map((r) => path.dirname(r)))];
+  return { out: opt.out ?? path.dirname(brief), name: path.parse(brief).name, jobs: [{ message }], addDirs };
+}
+
+function lookJob() {
+  const brief = path.resolve(opt.pos[0]);
+  for (const r of opt.refs) if (!existsSync(r)) fail(`no picture ${r}`);
+  const list = opt.refs.map((r, i) => `Picture ${i + 1}: ${r}`).join('\n');
+  const message = `${scrub(readBrief(brief))}\n\nThe pictures (open and look at every one before answering; name them by number):\n${list}\n\n---\nUse your tools only to view these pictures. Write, change or delete no file and run no command. Reply with only what the brief asks for.`;
   const addDirs = [...new Set(opt.refs.map((r) => path.dirname(r)))];
   return { out: opt.out ?? path.dirname(brief), name: path.parse(brief).name, jobs: [{ message }], addDirs };
 }
@@ -255,7 +271,7 @@ function pictures(answer, json, started) {
 }
 
 // ---- main
-const job = { ask: askJob, image: imageJob, review: reviewJob, tips: tipsJob }[cmd]();
+const job = { ask: askJob, image: imageJob, look: lookJob, review: reviewJob, tips: tipsJob }[cmd]();
 for (const j of job.jobs) if (j.message.includes('<HOME>')) j.message += `\n${HOME_NOTE}`;
 mkdirSync(job.out, { recursive: true });
 if (opt.dry) {

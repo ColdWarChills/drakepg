@@ -48,6 +48,11 @@ BAND = "It runs across the whole width of the image and out of both side edges, 
 TOWN_FRONT = (" Seen straight from the front, flat 2D like a picture-book collage: big flat paper pieces, not a 3D model. It "
               "stands straight on its flat bottom edge with nothing around its foot: no grass, no bushes, no flowers, no "
               "path, no ground. Centred, the whole front visible with empty margin around it.")
+# Gemini's third check (2026-12-02): the narrow fronts came with lumpy boulders piled at their corners.
+NO_ROCKS = " No rocks, stones or boulders at its foot or corners."
+# Try 3's walls (2026-12-02): stone came out as hundreds of small painted bricks, the AI look.
+FLAT_WALLS = (" Plain smooth walls in flat colour: no small bricks, no mortar lines, no stone texture, at most a few very "
+              "big stones at the corners and around the door. Every piece flat, no shading, no 3D.")
 
 # key: (size at 2x, subject, transparent)
 PARTS = {
@@ -366,9 +371,93 @@ PARTS = {
         "deep blue banner with a gold star above the door. Seen straight from the front, flat 2D like a picture-book "
         "collage: big flat paper pieces, not a 3D model. Nothing around its foot: no grass, no bushes. A flat bottom "
         "edge."), True),
+    # Try 3 (his "still off", 2026-12-02; Gemini's read of both tries next to the road and forest he approved): tiny
+    # painted bricks everywhere (the AI look), a deep alley in the arch, a shop at an angle, a loud blue tower. Now plain
+    # flat walls with only a few big stones, every front straight on, muted colours, sizes between try 1 and 2 (doors a
+    # little under the people's height, set back behind the road's grass edge), gaps between the buildings.
+    "scene_town_wall_low": ((2816, 512), (
+        "A long low town wall of pale warm grey stone: one plain smooth flat band with a simple flat capping strip along "
+        "its top and only a few very big faint stone joints. No battlements, no towers, no grass, no plants. " + BAND +
+        " Nothing above the wall."), True),
+    "scene_spire_far_flat": ((768, 2048), (
+        "A very tall slender round tower far away: straight sides of plain smooth pale warm grey stone, a flat top with "
+        "a few small square battlements, a few tiny dark windows, one thin muted indigo banner hanging near the top." +
+        FLAT_WALLS + " Seen from the side, flat 2D like a picture-book collage. A flat bottom edge. Centred, the whole "
+        "tower visible with empty margin around it."), True),
+    # Seeds 9600-9601 of the arch, gate, shop, guild and inn came out squat (wider than tall): at the people's size
+    # they did not fit one screen. Tall narrow fronts from seed 9602.
+    "scene_town_arch_flat": ((1024, 1792), (
+        "A tall narrow square stone gatehouse tower, taller than it is wide and only a little wider than its opening, "
+        "no wall on its sides: plain smooth pale warm grey walls, a flat top with a few square battlements, at its foot a big round-arched opening filled with flat dark slate-blue shadow (nothing seen "
+        "through it), a ring of a few big pale stones around the arch." + FLAT_WALLS + TOWN_FRONT), True),
+    "scene_town_shop_flat": ((1024, 1792), (
+        "The tall narrow front of a two-storey village shop, taller than it is wide: plain smooth oatmeal plaster walls, "
+        "a simple steep dusty terracotta roof as one flat paper shape with a few long tile lines, one small window "
+        "upstairs, on the ground floor a plain brown wooden door and beside it a small shop window with a plain "
+        "wooden counter under a short muted red and cream striped awning, nothing on the counter." + FLAT_WALLS +
+        TOWN_FRONT), True),
+    "scene_town_guild_flat": ((1024, 1792), (
+        "The tall narrow front of a sturdy three-storey guild hall, much taller than it is wide: plain smooth warm grey stone walls, a steep dark slate-grey gabled "
+        "roof as one flat paper shape, a round-arched brown wooden double door, one long flat muted green banner with a "
+        "simple gold star above the door, a small notice board with three blank paper notes beside the door." +
+        FLAT_WALLS + TOWN_FRONT), True),
+    "scene_town_inn_flat": ((1024, 1792), (
+        "The tall narrow front of a two-storey village inn, taller than it is wide: plain smooth warm tan plaster walls, a steep dusty terracotta roof as one flat paper "
+        "shape with one chimney, two small dark windows upstairs, a plain round-arched wooden door, a round wooden sign "
+        "with a simple mug shape hanging from a bracket on the wall beside the door (no letters)." + FLAT_WALLS +
+        TOWN_FRONT), True),
+    "scene_town_gate_flat": ((1024, 1792), (
+        "A tall narrow square stone gate tower, taller than it is wide and only a little wider than its door, no wall "
+        "on its sides: plain smooth pale warm grey walls, a flat top with a few square "
+        "battlements, a big round-arched closed brown wooden double door, a ring of a few big pale stones around the "
+        "arch, one muted slate-blue pennant hanging beside the door." + FLAT_WALLS + TOWN_FRONT), True),
+    # Gemini's check of try 3 (6/10): doors half the people's height again (the fronts drew small doors under a full
+    # upper floor) and five buildings crammed in a row. So four narrow fronts with big doors (the arch is gone: the way
+    # to the Spire is a lane through a gap in the wall) and an open gateway instead of a shut door. No rocks from 9613.
+    "scene_town_shop_slim": ((1024, 1792), (
+        "The narrow front of a small one-storey village shop, only about twice as wide as its door: a big plain brown "
+        "wooden door whose top reaches halfway up the front wall, beside it a small shop window with a plain wooden "
+        "counter under a short muted red and cream striped awning, nothing on the counter, plain smooth oatmeal plaster "
+        "walls, a steep dusty terracotta roof as one flat paper shape." + NO_ROCKS + FLAT_WALLS + TOWN_FRONT), True),
+    "scene_town_guild_slim": ((1024, 1792), (
+        "The narrow front of a tall sturdy guild hall, only about twice as wide as its door: a big round-arched brown "
+        "wooden double door whose top reaches a third of the way up the front, plain smooth warm grey stone walls, a "
+        "steep dark slate-grey roof as one flat paper shape, one long muted green banner with a simple gold star above "
+        "the door, a small notice board with three blank paper notes beside the door." + NO_ROCKS + FLAT_WALLS + TOWN_FRONT), True),
+    "scene_town_inn_slim": ((1024, 1792), (
+        "The narrow front of a two-storey village inn, only about twice as wide as its door: a big plain round-arched "
+        "wooden door whose top reaches a third of the way up the front, two small dark windows upstairs, plain smooth "
+        "warm tan plaster walls, a steep dusty terracotta roof as one flat paper shape with one chimney, a round wooden "
+        "sign with a simple mug shape hanging from a bracket beside the door (no letters)." + NO_ROCKS + FLAT_WALLS + TOWN_FRONT),
+        True),
+    "scene_town_gate_slim": ((1024, 1792), (
+        "A narrow square stone gate tower, only a little wider than its gateway, no wall on its sides: a big open "
+        "round-arched gateway whose top reaches more than halfway up the tower, through it only flat pale blue-grey mist "
+        "(no road, no alley, nothing else seen through it), a ring of a few big pale stones around the arch, plain "
+        "smooth pale warm grey walls, a flat top with a few square battlements, one muted slate-blue pennant beside the "
+        "gateway." + NO_ROCKS + FLAT_WALLS + TOWN_FRONT), True),
+    "scene_town_coach_post": ((768, 1024), (
+        "A wooden coach-stop signpost: one plain wooden post with a blank flat wooden board on top (no letters), a "
+        "single wooden wagon wheel leaning against its foot, muted brown card. Seen from the side, flat 2D like a "
+        "picture-book collage. A flat bottom edge. Centred, the whole post visible with empty margin around it."), True),
+    # Seeds 9600-9601 were a blank tube: two stone bands and a window from seed 9602. Gemini: 9602 had rounded shading
+    # and lumpy stones up its sides; flat colour and bare sides from seed 9604; straight bands, no rocks from 9607.
+    "scene_spire_foot_flat": ((1792, 2048), (
+        "The foot of a giant round magic tower seen straight on, so tall that it runs out of the top edge of the image: "
+        "plain smooth pale warm grey stone, a tall round-arched dark wooden double door in the middle at the bottom, "
+        "three wide flat pale steps up to it, one long muted indigo banner with a simple gold star hanging high above "
+        "the door, two wide bands of big pale stone blocks circling the tower, one narrow window high up. Flat colours "
+        "with no shading across the round wall, the bands straight and level, and nothing piled along its sides or at "
+        "its foot: no rocks, no boulders, no lumps." + FLAT_WALLS + " Seen straight from the front, flat 2D like a picture-book collage: big flat paper "
+        "pieces, not a 3D model. Nothing around its foot: no grass, no bushes, no ground. A flat bottom edge."), True),
+    "scene_town_rooftops": ((1792, 1024), (
+        "A cluster of three village rooftops close together seen straight on: steep roofs in dusty terracotta and "
+        "slate grey as flat paper shapes, one chimney, the tops of plain cream walls under them, one round olive-green "
+        "tree between two roofs; everything cut off by one straight flat bottom edge, as if hidden behind a wall. No "
+        "doors. Centred, with empty margin above and at the sides."), True),
 }
 
-FOREST = [k for k in PARTS if k.startswith(("scene_forest_", "scene_camp_", "scene_fallen_", "scene_stump_",
+FOREST =[k for k in PARTS if k.startswith(("scene_forest_", "scene_camp_", "scene_fallen_", "scene_stump_",
                                              "scene_wood_", "scene_bramble_", "scene_bandit_", "scene_briar_",
                                              "scene_hollow_", "scene_glow_"))]
 TOWN = [k for k in PARTS if k.startswith(("scene_town_", "scene_spire_"))]
@@ -391,7 +480,10 @@ REFS = {
         "scene_town_inn", "scene_town_stall", "scene_town_forge", "scene_town_guild", "scene_town_lamp",
         "scene_town_cart", "scene_spire_base", "scene_town_shop_front", "scene_town_guild_front", "scene_town_inn_front",
         "scene_town_house_front", "scene_town_gate_tall", "scene_town_arch_tall", "scene_spire_door",
-        "scene_town_shop_narrow", "scene_town_guild_narrow", "scene_town_inn_narrow")},
+        "scene_town_shop_narrow", "scene_town_guild_narrow", "scene_town_inn_narrow", "scene_spire_far_flat",
+        "scene_town_arch_flat", "scene_town_shop_flat", "scene_town_guild_flat", "scene_town_inn_flat",
+        "scene_town_gate_flat", "scene_town_coach_post", "scene_spire_foot_flat", "scene_town_shop_slim",
+        "scene_town_guild_slim", "scene_town_inn_slim", "scene_town_gate_slim")},
 }
 
 
@@ -528,6 +620,10 @@ TRAILS = {
     "scene_trail_back": ((960, 300), (170, 132, 84), 0.05, 0.5, 0.12, 0.66),
     # Toward you, out of the bottom edge: a paler strip laid on the forest path.
     "scene_trail_down": ((800, 400), (190, 154, 104), 0.3, 1.0, 0.5, 0.5),
+    # The towns' way down (try 3, 2026-12-02): a paler strip on the stone-tinted road.
+    "scene_trail_down_pale": ((800, 400), (206, 178, 134), 0.72, 1.0, 0.5, 0.5),
+    # Brindlemoor's lane to the Spire, through the gap in the town wall.
+    "scene_trail_back_pale": ((700, 260), (200, 170, 125), 0.26, 0.9, 0.5, 0.5),
 }
 
 
