@@ -15,6 +15,7 @@ art/raw/<key>.png (or to another key, for a second cloud from the same part), th
   python scripts/room_parts.py sky [scene_road_sky]
   python scripts/room_parts.py meadow [scene_forest_floor]
   python scripts/room_parts.py trail [scene_trail_back]
+  python scripts/room_parts.py pave [scene_town_paving]
 """
 import shutil
 import subprocess
@@ -221,11 +222,89 @@ PARTS = {
         "A small cluster of five mushrooms of different sizes with pale stems and softly glowing pale teal caps, growing "
         "from a little mound of moss. A flat bottom edge. Centred, the whole cluster visible with empty margin around "
         "it."), True),
+    # The town kit (chapter 1 step 3, 2026-12-02): Brindlemoor and Spire Foot, in the calm look of the road's town gate
+    # (plain plaster and big stones, no timber lattices: fine detail is where AI shows, his worry 2026-12-01).
+    "scene_town_peaks": ((2816, 768), (
+        "A long range of far snowy mountains cut from card paper in three stacked layers: pale grey-blue peaks with "
+        "simple white snow caps, the nearest layer a soft muted blue-green. " + BAND + " Nothing above the peaks."), True),
+    "scene_town_wall": ((2816, 640), (
+        "A long town wall of pale grey stone with square battlements along its top, built from big flat rectangular "
+        "paper stones in two soft greys, a strip of grass at its foot. " + BAND + " Nothing above the battlements."), True),
+    "scene_town_gate": ((1280, 1536), (
+        "A square town gate tower of pale grey plastered stone with square battlements on top and a big round-arched "
+        "wooden double door at its foot, framed by big pale stones, one long faded blue banner hanging beside the arch. "
+        "Seen straight from the front, flat 2D like a picture-book collage: big flat paper pieces, not a 3D model. A "
+        "flat bottom edge. Centred, the whole tower visible with empty margin around it."), True),
+    "scene_town_arch": ((1280, 1280), (
+        "A wide open round stone archway through a short stretch of pale grey town wall with battlements: through the "
+        "arch a narrow cobbled lane with a few steps climbs away into soft blue shade. Seen straight from the front, flat "
+        "2D like a picture-book collage: big flat paper stones, not a 3D model. A flat bottom edge. Centred, the whole "
+        "archway visible with empty margin around it."), True),
+    "scene_spire_far": ((768, 2048), (
+        "A very tall slender round stone tower far away: pale grey stone, a few tiny arrow-slit windows, a steep "
+        "pointed dark slate-blue roof on top with a small blue pennant, a little wider at its foot. Seen from the side, "
+        "flat 2D like a picture-book collage. A flat bottom edge. Centred, the whole tower visible with empty margin "
+        "around it."), True),
+    # Seeds 9500 stood the houses on little grass islands: asked for a bare foot now.
+    "scene_town_cottage": ((1280, 1280), (
+        "A small cottage with plain walls of smooth cream plaster, a steep red tiled roof, a chimney, one wooden door "
+        "and one small window with green shutters. Seen straight from the front, flat 2D like a picture-book collage: "
+        "big flat paper pieces, not a 3D model. It stands straight on its flat bottom edge with nothing around its foot: no grass, no bushes, no flowers, no path, no ground. A flat bottom edge. Centred, the whole cottage visible with empty margin "
+        "around it."), True),
+    "scene_town_house_tall": ((1024, 1536), (
+        "A narrow two-storey town house: the ground floor of big flat grey stones, the upper floor of smooth cream "
+        "plaster, a steep dark slate-blue roof with a chimney, a wooden door and two small windows. Seen straight from "
+        "the front, flat 2D like a picture-book collage: big flat paper pieces, not a 3D model. It stands straight on its flat bottom edge with nothing around its foot: no grass, no bushes, no flowers, no path, no ground. A flat bottom edge. "
+        "Centred, the whole house visible with empty margin around it."), True),
+    "scene_town_inn": ((1792, 1536), (
+        "A wide two-storey village inn with plain walls of smooth cream plaster, a big steep red tiled roof with two "
+        "chimneys, a wide round-arched wooden door, three small windows with warm light inside, and a round wooden sign "
+        "hanging from an iron bracket showing a painted mug (no letters). Seen straight from the front, flat 2D like a "
+        "picture-book collage: big flat paper pieces, not a 3D model. It stands straight on its flat bottom edge with nothing around its foot: no grass, no bushes, no flowers, no path, no ground. A flat bottom edge. Centred, the whole inn visible "
+        "with empty margin around it."), True),
+    "scene_town_stall": ((1536, 1024), (
+        "A small market stall: a striped awning of red and cream cloth on four wooden posts, under it a plain wooden "
+        "counter with a few baskets of red apples and loaves of bread, two crates at its foot. Seen straight from the "
+        "front, flat 2D like a picture-book collage: big flat paper pieces, not a 3D model. A flat bottom edge. Centred, "
+        "the whole stall visible with empty margin around it."), True),
+    "scene_town_forge": ((1536, 1280), (
+        "A village smithy: an open-fronted workshop with a dark slate roof on two thick wooden posts, a stone hearth with "
+        "a warm orange glow inside at the back and a stone chimney rising above the roof, a black anvil on a wooden block "
+        "in front. Seen straight from the front, flat 2D like a picture-book collage: big flat paper pieces, not a 3D "
+        "model. A flat bottom edge. Centred, the whole smithy visible with empty margin around it."), True),
+    "scene_town_guild": ((1792, 1536), (
+        "A sturdy two-storey guild hall of big flat pale grey stones, a steep dark slate roof, a wide round-arched wooden "
+        "double door, a long green banner with a simple gold star hanging beside the door, and a wooden notice board "
+        "with a few blank paper notes pinned to it beside the door. Seen straight from the front, flat 2D like a "
+        "picture-book collage: big flat paper pieces, not a 3D model. It stands straight on its flat bottom edge with nothing around its foot: no grass, no bushes, no flowers, no path, no ground. A flat bottom edge. Centred, the whole hall "
+        "visible with empty margin around it."), True),
+    "scene_town_lamp": ((512, 1536), (
+        "One tall black iron street lamp post with a small glass lantern on top glowing a warm yellow, a simple curl "
+        "under the lantern, a flat square base. A flat bottom edge. Centred, the whole lamp visible with empty margin "
+        "around it."), True),
+    "scene_town_cart": ((1536, 1024), (
+        "A mended wooden two-wheeled cart standing upright and empty, its plain brown plank box level, two big wooden "
+        "wheels, its two long shafts resting on the ground in front, one new pale plank among the old dark ones. Seen "
+        "from the side, flat 2D like a picture-book collage: big flat paper pieces, not a 3D model. No horse. A flat "
+        "bottom edge. Centred, the whole cart visible with empty margin around it."), True),
+    "scene_town_ground": ((2816, 768), (
+        "The ground of a side-on paper stage: a wide town square paved with big flat irregular flagstones cut from pale "
+        "grey and soft beige card paper, close in tone, thin darker gaps between them, filling the image down to the "
+        "bottom edge. Not a cross-section, no layers of soil. " + BAND), True),
+    # Seed 9500 drew a whole squat tower: asked for only its foot, running out of the top.
+    "scene_spire_base": ((1536, 2048), (
+        "A close view of the lower part of a giant round tower, so tall that only its foot fits in the picture: its "
+        "round wall of big flat pale grey stones fills the whole image from the bottom edge up and runs out of the top "
+        "edge, no roof and no battlements in view. At its foot in the middle a big round-arched wooden door with dark "
+        "iron bands, four wide stone steps up to it, a lantern on each side of the door, a long blue banner with a "
+        "simple gold star hanging above the door. Seen straight from the front, flat 2D like a picture-book collage: "
+        "big flat paper pieces, not a 3D model. Nothing around its foot: no grass, no bushes. A flat bottom edge."), True),
 }
 
-FOREST = [k for k in PARTS if k.startswith(("scene_forest_", "scene_camp_", "scene_fallen_", "scene_stump_",
+FOREST =[k for k in PARTS if k.startswith(("scene_forest_", "scene_camp_", "scene_fallen_", "scene_stump_",
                                              "scene_wood_", "scene_bramble_", "scene_bandit_", "scene_briar_",
                                              "scene_hollow_", "scene_glow_"))]
+TOWN = [k for k in PARTS if k.startswith(("scene_town_", "scene_spire_"))]
 
 
 # A small thing (a building, a cart) may take a room he loved as an example of the look; wide layers never do (they
@@ -239,6 +318,11 @@ REFS = {
     **{k: ROOT / "art" / "redo" / "_rate" / "rooms" / "bg_road_gate_flat_8002.png" for k in (
         "scene_camp_tent", "scene_camp_firering", "scene_forest_log", "scene_fallen_oak", "scene_forest_stump",
         "scene_stump_sprout", "scene_wood_pile", "scene_bramble_den", "scene_bandit_crates", "scene_bandit_tent")},
+    # The town's buildings and props: the same example as the road's town gate, so the town matches its gate.
+    **{k: ROOT / "art" / "redo" / "_rate" / "rooms" / "bg_road_gate_flat_8002.png" for k in (
+        "scene_town_gate", "scene_town_arch", "scene_spire_far", "scene_town_cottage", "scene_town_house_tall",
+        "scene_town_inn", "scene_town_stall", "scene_town_forge", "scene_town_guild", "scene_town_lamp",
+        "scene_town_cart", "scene_spire_base")},
 }
 
 
@@ -405,10 +489,61 @@ def trail(key: str) -> None:
     subprocess.run([sys.executable, str(ROOT / "scripts" / "prepare_art.py"), key], check=True, cwd=ROOT)
 
 
+# Paving drawn here: flat paper flagstones close in tone (the ground stays calmer than the figures, the fit rule), the
+# far ones smaller, thin darker gaps. (size at 2x, stone colour, gap colour)
+PAVINGS = {
+    "scene_town_paving": ((2816, 640), (190, 183, 168), (160, 152, 138)),
+}
+
+
+def pave(key: str) -> None:
+    import numpy as np
+    (w, h), stone, gap = PAVINGS[key]
+    rng = np.random.default_rng(3)
+    pts, y = [], 0.0
+    while y < h + 60:
+        rh = 34 + 0.16 * y  # rows grow toward you
+        x = -rng.uniform(0, rh)
+        while x < w + rh * 2:
+            pts.append((x + rng.uniform(-0.25, 0.25) * rh, y + rh / 2 + rng.uniform(-0.2, 0.2) * rh, rh))
+            x += rh * rng.uniform(1.3, 2.1)
+        y += rh
+    pts = np.array(pts)
+    tone = rng.normal(0, 5, len(pts))
+    label = np.zeros((h, w), int)
+    second = np.zeros((h, w))
+    first = np.zeros((h, w))
+    xs = np.arange(w)[None, :, None]
+    for r0 in range(0, h, 32):
+        ys = np.arange(r0, min(h, r0 + 32))[:, None, None]
+        # flattened by the view: a gap across reads wider than one along
+        d = ((xs - pts[:, 0]) / pts[:, 2]) ** 2 + (1.7 * (ys - pts[:, 1]) / pts[:, 2]) ** 2
+        part = np.partition(d, 1, axis=2)
+        label[r0:r0 + 32] = d.argmin(2)
+        first[r0:r0 + 32], second[r0:r0 + 32] = part[..., 0], part[..., 1]
+    rgb = np.array(stone, float)[None, None, :] + tone[label][..., None]
+    gap_w = np.sqrt(second) - np.sqrt(first)  # 0 on the boundary between two stones
+    rows = (34 + 0.16 * np.arange(h))[:, None]
+    in_gap = gap_w < 6.0 / rows
+    rgb[in_gap] = gap
+    grain = np.asarray(Image.fromarray(rng.normal(0, 2.0, (h // 2, w // 2)).astype(np.float32)).resize((w, h), Image.BILINEAR))
+    rgb = rgb + grain[..., None]
+    rgb[:6] *= 0.88  # the top edge, where the buildings stand
+    out = np.dstack([np.clip(rgb, 0, 255), np.full((h, w), 255.0)]).astype(np.uint8)
+    Image.fromarray(out, "RGBA").save(redo_art.RAW / f"{key}.png")
+    print(f"art/raw/{key}.png")
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "prepare_art.py"), key], check=True, cwd=ROOT)
+
+
 def main() -> None:
     args = sys.argv[1:]
     if not args:
         sys.exit(__doc__)
+    if args[0] == "pave":
+        for key in args[1:] or list(PAVINGS):
+            pave(key)
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "unity_art.py")], check=True, cwd=ROOT)
+        return
     if args[0] == "sheet":
         sheet(args[1:] or list(PARTS), redo_art.REDO / "_scene_sheet.jpg")
         return
