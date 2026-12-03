@@ -12,7 +12,7 @@ namespace Drakepg.EditorTools
     /// air the hips drop until a foot touches, and he sits down in a split mid-stride. The clips' own stance keeps the
     /// sample run as drawn (a lifted stride, feet off the ground in the air). So: bake once more with stance "clip" into
     /// a scratch file, and put only its run (hips and check pins scaled to the moves file's size) into
-    /// Resources/DollMotion/doll.json (git-ignored, on the designer's PC). Run it after every DollTest.Bake.
+    /// Resources/DollMotion/doll.json (git-ignored, on the designer's PC). DollTest.Bake runs it at the end of every bake of that file.
     /// </summary>
     public static class DollRun
     {

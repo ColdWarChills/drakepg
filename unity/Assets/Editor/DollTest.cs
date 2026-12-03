@@ -1315,6 +1315,16 @@ ENDCG } } }";
         /// </summary>
         public static string Bake(string kitRoot = null, string outFile = null, int fps = 30, string farArm = "witch", string raiseFix = DefaultRaiseFix, string stance = DefaultStance)
         {
+            var baked = BakeFile(kitRoot, outFile, fps, farArm, raiseFix, stance);
+            // the game's own moves file: its run in the clips' own stance (DollRun.Swap), so a re-bake never leaves him
+            // running in a split (DollRun.Swap bakes again with stance "clip" into a scratch file, which doesn't come here)
+            if (baked.StartsWith("baked") && (string.IsNullOrEmpty(outFile) || outFile == MotionFile) && stance != "clip")
+                baked += "\nrun: " + DollRun.Swap(kitRoot);
+            return baked;
+        }
+
+        static string BakeFile(string kitRoot, string outFile, int fps, string farArm, string raiseFix, string stance)
+        {
             if (EditorApplication.isPlaying) return "edit mode only";
             var missing = Puppet.Missing();
             if (missing != null) return missing;
