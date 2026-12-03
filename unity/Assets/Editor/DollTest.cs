@@ -84,11 +84,17 @@ namespace Drakepg.EditorTools
             return t <= outFrom ? 1 : 1 - Mathf.SmoothStep(0, 1, (t - outFrom) / (len - outFrom));
         }
 
-        /// <summary>Ways to keep the raised sword arm off the face: "head" (the head drawn again over the arm, from its neck
-        /// pin up, while the arm is raised), "remap" (the shoulder's turn past RaiseFrom eased further, so the top of the
-        /// raise lies behind the head), "behind" (the near arm and sword drawn behind head and chest while raised), "" none.</summary>
-        public const string DefaultRaiseFix = "head";
-        const float RaiseOn = 110, RaiseOff = 90, RaiseFrom = 110, RaiseTop = 165, RaiseExtra = 35;
+        /// <summary>Ways to keep the raised sword arm off the face: "remap" (the default since 2026-12-03, his "fix the
+        /// layering": the whole sword arm turned back about the shoulder while raised, toward RaiseAim where it clears the
+        /// face, and drawn in front of the head; the head goes over it only while it still crosses the face, as
+        /// DollPose.CrossesFace decides), "head" (the clip's own raise, the head over the arm while it crosses the face;
+        /// job 1's way, which hid the upper arm behind the head in the held wind-up), "behind" (the sword arm drawn behind
+        /// head and chest while it crosses the face), "" none.</summary>
+        public const string DefaultRaiseFix = "remap";
+        /// <summary>"remap": from a raise of RaiseFrom (degrees from hanging, 90 forward, 180 straight up along the chest)
+        /// to RaiseTop the arm eases onto the aim, RaiseAim at a clip raise of RaiseMid, moving RaiseKeep as much as the
+        /// clip does around it (so the held wind-up keeps a little of its sway). 185 clears the face in the attack's hold.</summary>
+        const float RaiseFrom = 95, RaiseTop = 130, RaiseAim = 187, RaiseMid = 155, RaiseKeep = 0.3f;
         /// <summary>The far arm's near-arm counterpart (its curve source).</summary>
         static readonly Dictionary<string, string> FarFrom = new Dictionary<string, string>
         {
@@ -565,7 +571,7 @@ namespace Drakepg.EditorTools
             public int ArmClip = -1;
             public float TurnStand, TurnAttack, ArmW;   // its constant turns at the shoulder (TurnsOf) and how far to the attack's
             public string RaiseFix = "";
-            public bool Raised;         // the near arm raised past RaiseOn (until it drops under RaiseOff): the attack clip goes 95, 122, 128 degrees over f34-f36, back from 161 to 43 in the one-frame strike
+            public bool HeadOver;       // the sword arm crosses the face: the head is drawn again over it (DollPose.CrossesFace); the attack clip's raise goes 95, 122, 128 degrees over f34-f36, back from 161 to 43 in the one-frame strike
 
             /// <summary>The near upper arm's raise from hanging along the chest (0) through forward (90) to straight up (180).</summary>
             public float NearRaise()
@@ -574,11 +580,19 @@ namespace Drakepg.EditorTools
                 return r < -90 ? r + 360 : r;
             }
 
-            public void UpdateRaised()
+            /// <summary>Whether the head goes over the sword arm, from the placed pieces (after Place), as the game decides.</summary>
+            public void UpdateHeadOver()
             {
-                var r = NearRaise();
-                if (!Raised && r > RaiseOn) Raised = true;
-                else if (Raised && r < RaiseOff) Raised = false;
+                var head = Kit["head"];
+                if (head == null) { HeadOver = false; return; }
+                var grow = HeadOver ? DollPose.FaceKeep : 0;
+                var over = false;
+                for (int j = 0; j < DollPose.ArmNames.Length && !over; j++)
+                {
+                    var p = Kit[DollPose.ArmNames[j]];
+                    if (p != null) over = DollPose.CrossesFace(p.P, p.Angle, p.Pin, p.Tip, DollPose.ArmHalf[j], head.P, head.Angle, head.Pin, S, grow);
+                }
+                HeadOver = over;
             }
             public float Dens;         // texels per canvas px (the game's hero picture is 960 canvas px tall)
             public float Unit;          // texels per mannequin unit (by leg length)
@@ -665,8 +679,10 @@ namespace Drakepg.EditorTools
                 float nearExtra = 0;
                 if (RaiseFix == "remap")
                 {
-                    var s = Mathf.Clamp01((NearRaise() - RaiseFrom) / (RaiseTop - RaiseFrom));
-                    nearExtra = RaiseExtra * s * s * (3 - 2 * s);
+                    var r = NearRaise();
+                    var s = Mathf.Clamp01((r - RaiseFrom) / (RaiseTop - RaiseFrom));
+                    // eased onto the aim; never turned forward (a raise already past the aim stays as the clip has it)
+                    nearExtra = Mathf.Max(0, s * s * (3 - 2 * s) * (RaiseAim + (r - RaiseMid) * RaiseKeep - r));
                 }
                 if (Stance) Changes();
                 foreach (var p in Kit.Pieces)
@@ -948,7 +964,7 @@ namespace Drakepg.EditorTools
                     var from = 1 - cut;
                     Quad(-p.Pin.x * s, Mathf.Lerp(y0, y1, from), (p.Size.x - p.Pin.x) * s, y1, p.P, p.Angle, new Rect(0, from, 1, cut));
                 }
-                var raisedArm = Raised && RaiseFix == "behind";
+                var raisedArm = HeadOver && RaiseFix == "behind";
                 var head = Kit["head"];
                 foreach (var p in Kit.Draw)
                 {
@@ -957,8 +973,8 @@ namespace Drakepg.EditorTools
                     if (raisedArm && p == head) foreach (var q in Kit.Draw) if (NearArm.Contains(q.Name)) Draw(q);
                     Draw(p);
                 }
-                // head: drawn again over the raised arm, from its neck pin up (the neck stays tucked under the chest)
-                if (Raised && RaiseFix == "head" && head != null) Draw(head, head.Pin.y / head.Size.y);
+                // head: drawn again over the sword arm across his face, from its neck pin up (the neck stays tucked under the chest)
+                if (HeadOver && (RaiseFix == "head" || RaiseFix == "remap") && head != null) Draw(head, head.Pin.y / head.Size.y);
                 GL.PopMatrix();
                 Graphics.SetRenderTarget(Out);
                 GL.Clear(true, true, new Color(0, 0, 0, 0));
@@ -1201,8 +1217,8 @@ ENDCG } } }";
                 for (int i = 0; i < cells.Length; i++)
                 {
                     var spec = cells[i].Split(':');
-                    // every cell starts unraised (a rest or stand cell after a raised frame drew the head over the arm)
-                    d.Raised = false;
+                    // every cell starts with the head under the arm (a rest or stand cell after a frame with the arm across the face drew it over)
+                    d.HeadOver = false;
                     if (spec[0] == "rest" || spec[0] == "stand")
                     {
                         // rest: the pieces as stored; stand: his standing pose (pose.json); both over today's picture
@@ -1224,8 +1240,8 @@ ENDCG } } }";
                         d.SampleArm(t);
                         d.ArmW = ArmW(pu, clip, t);
                         d.OneHot(clip);
-                        d.UpdateRaised();
                         d.Place();
+                        d.UpdateHeadOver();
                         d.Render();
                         stanceLog.Append($"\n {cells[i]}: " + (d.Stance ? d.Stats() : $"height {d.Bounds(true).height:0}"));
                         // planted feet: the doll's ankles against the mannequin's (scaled), from the feet spot
@@ -1341,13 +1357,13 @@ ENDCG } } }";
                     var n = Mathf.Max(1, Mathf.RoundToInt(len * fps));
                     var count = loop ? n : n + 1;
                     var frames = new List<float>();
-                    d.Raised = false;
+                    d.HeadOver = false;
                     var raisedFrames = 0;
                     for (int f = 0; f < count; f++)
                     {
                         var t = Mathf.Min(len, f / (float)fps);
                         Pose(d, pu, clip, t);
-                        if (d.Raised) raisedFrames++;
+                        if (d.HeadOver) raisedFrames++;
                         var hip = kit["hips"].P - d.Target;
                         frames.Add(hip.x); frames.Add(hip.y); frames.Add(d.ArmW);
                         foreach (var p in kit.Pieces) frames.Add(p.Angle);
@@ -1356,15 +1372,15 @@ ENDCG } } }";
                     if (clip == Attack) { mv.raiseEnd = pu.RaiseEnd; mv.holdEnd = pu.HoldEnd; mv.impact = pu.Contact; }
                     else if (clip == Cast) { var (wind, release) = SpeedBeats(pu, Cast); mv.raiseEnd = mv.holdEnd = wind; mv.impact = release; }
                     moves.Add(mv);
-                    log.Append($"\n {name}: {count} frames over {mv.length:0.000} s (clip {len:0.000} s), beats {mv.raiseEnd:0.000}/{mv.holdEnd:0.000}/{mv.impact:0.000}, sword arm over the head in {raisedFrames}");
-                    // check frames: a fresh pose (unraised) at five times, as the game's test solves them
+                    log.Append($"\n {name}: {count} frames over {mv.length:0.000} s (clip {len:0.000} s), beats {mv.raiseEnd:0.000}/{mv.holdEnd:0.000}/{mv.impact:0.000}, the head over the sword arm in {raisedFrames}");
+                    // check frames: a fresh pose (head under the arm) at five times, as the game's test solves them
                     for (int k = 0; k < 5; k++)
                     {
                         // on whole frames, so the game samples the baked frame itself (between frames it mixes two)
                         var t = Mathf.Min(loop ? count - 1 : Mathf.Floor(len * fps + 1e-4f), Mathf.Round((loop ? mv.length * k / 5f : len * k / 4f) * fps)) / fps;
-                        d.Raised = false;
+                        d.HeadOver = false;
                         Pose(d, pu, clip, t);
-                        var c = new DollCheck { move = name, t = t, armT = t, p = new float[names.Count * 2], a = new float[names.Count], raised = d.Raised };
+                        var c = new DollCheck { move = name, t = t, armT = t, p = new float[names.Count * 2], a = new float[names.Count], raised = d.HeadOver };
                         for (int i = 0; i < kit.Pieces.Count; i++)
                         {
                             var q = kit.Pieces[i].P - d.Target;
@@ -1405,14 +1421,14 @@ ENDCG } } }";
                     foreach (var c in checks)
                     {
                         var mv = rig.Move(c.move);
-                        pose.Raised = false;
+                        pose.HeadOver = false;
                         pose.Solve(mv, c.t, null, 0, 0, c.armT);
                         for (int i = 0; i < rig.N; i++) worstPin = Mathf.Max(worstPin, (pose.P[i] - new Vector2(c.p[2 * i], c.p[2 * i + 1])).magnitude);
-                        if (pose.Raised != c.raised) raisedOff++;
+                        if (pose.HeadOver != c.raised) raisedOff++;
                         paint.Draw(pose);
                         var game = paint.Read();
                         var bm = BakeMoves[Array.FindIndex(BakeMoves, b => b.name == c.move)];
-                        d.Raised = false;
+                        d.HeadOver = false;
                         Pose(d, pu, bm.clip, c.t);
                         d.Render();
                         RenderTexture.active = d.Out;
@@ -1430,7 +1446,7 @@ ENDCG } } }";
                 }
                 finally { UnityEngine.Object.DestroyImmediate(grab); }
                 return $"baked {outFile}: {file.moves.Length} moves, {names.Count} pieces, {d.W}x{d.H} texels, feet spot {d.Target.x:0},{d.Target.y:0}, pivot {file.pivotX:0},{file.pivotY:0}, "
-                    + $"far arm loop {file.arm.length:0.000} s; {note}{log}\ncheck ({checks.Count} frames): game pins vs tool pins worst {worstPin:0.000} texels, raised flag differs in {raisedOff}; "
+                    + $"far arm loop {file.arm.length:0.000} s; {note}{log}\ncheck ({checks.Count} frames): game pins vs tool pins worst {worstPin:0.000} texels, head-over flag differs in {raisedOff}; "
                     + $"pictures: worst channel difference {worstPx:0} of 255, mean {(px > 0 ? sumPx / px : 0):0.000} over {px} drawn pixels";
             }
             catch (Exception e) { Debug.LogException(e); return "bake failed: " + e.GetType().Name + ": " + e.Message + " at " + e.StackTrace?.Split('\n')[0]; }
@@ -1450,8 +1466,8 @@ ENDCG } } }";
             d.SampleArm(t);
             d.ArmW = ArmW(pu, clip, t);
             d.OneHot(clip);
-            d.UpdateRaised();
             d.Place();
+            d.UpdateHeadOver();
         }
 
         /// <summary>A move's wind-up end and its release from the faster hand's speed: the fastest stretch, where it
@@ -1909,8 +1925,8 @@ ENDCG } } }";
                 for (int i = 0; i < w.Length; i++) if (w[i] > 0) doll.ArmW += w[i] * ArmW(pu, i, ts[i]);
                 doll.RefW = w;
                 doll.Times = ts;
-                doll.UpdateRaised();
                 doll.Place();
+                doll.UpdateHeadOver();
                 doll.CheckEdges();
                 doll.Render();
                 if (fig != null)
@@ -1940,7 +1956,7 @@ ENDCG } } }";
                     var bend = Mathf.DeltaAngle(up.Angle + up.Rest, lo.Angle + lo.Rest);
                     track.Append($"{recFrame},{phase},{clip},{clipT:0.000},{heroX:0.0},{Anim.TimeScale:0.00},{Anim.Speed:0.00},"
                         + $"{elbow.x:0},{elbow.y:0},{wrist.x:0},{wrist.y:0},{bend:0},"
-                        + $"{k.Wear("helm")}{k.Wear("body")}{k.Wear("gloves")}{k.Wear("boots")}{k.Wear("weapon")},{doll.ArmW:0.00},{(doll.Raised ? 1 : 0)},"
+                        + $"{k.Wear("helm")}{k.Wear("body")}{k.Wear("gloves")}{k.Wear("boots")}{k.Wear("weapon")},{doll.ArmW:0.00},{(doll.HeadOver ? 1 : 0)},"
                         + StanceCsv() + "\n");
                 }
             }

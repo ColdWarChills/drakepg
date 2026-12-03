@@ -80,6 +80,8 @@ namespace Drakepg
         /// <summary>Parents first.</summary>
         public readonly int[] Solve;
         public readonly int Hips, Chest, Head, NearUpper;
+        /// <summary>The sword arm's pieces that can cross the face (DollPose.ArmNames).</summary>
+        public readonly int[] Arm;
         /// <summary>The far arm's pieces, in the arm track's order.</summary>
         public readonly int[] Far;
         public readonly DollMotionFile Motion;
@@ -136,6 +138,8 @@ namespace Drakepg
             Hips = Find(index, "hips"); Chest = Find(index, "chest"); Head = Find(index, "head"); NearUpper = Find(index, "arm_near_upper");
             Far = new int[FarNames.Length];
             for (int k = 0; k < Far.Length; k++) Far[k] = Find(index, FarNames[k]);
+            Arm = new int[DollPose.ArmNames.Length];
+            for (int k = 0; k < Arm.Length; k++) Arm[k] = Find(index, DollPose.ArmNames[k]);
             if (Parent[Hips] >= 0) throw new Exception("the hips must be the doll's root");
             foreach (var mv in m.moves)
             {
@@ -177,13 +181,24 @@ namespace Drakepg
     /// </summary>
     public sealed class DollPose
     {
-        /// <summary>The raised sword arm goes over the head from this raise up, and back under below RaiseOff.</summary>
-        public const float RaiseOn = 110, RaiseOff = 90;
+        /// <summary>
+        /// His face on the head's drawing (px, y down): the middle and the half sizes of an oval over eyes, nose, mouth
+        /// and cheek. The sword arm is drawn in front of the head, except while it crosses this oval: then the head is
+        /// drawn again over it, so his face stays in view. (The bake turns the raised arm back over the head so that in
+        /// a held wind-up it clears the face: DollTest's "remap".)
+        /// </summary>
+        public static readonly Vector2 FaceAt = new Vector2(180, 145), FaceSize = new Vector2(50, 55);
+        /// <summary>How much farther off the face (px) the arm must be before the head goes back under it.</summary>
+        public const float FaceKeep = 10;
+        /// <summary>The sword arm's pieces that can cross the face, each taken as a thick line along its pin-to-tip axis
+        /// with this half width (px on its drawing).</summary>
+        public static readonly string[] ArmNames = { "arm_near_upper", "arm_near_lower", "hand_near" };
+        public static readonly float[] ArmHalf = { 34, 30, 38 };
 
         public readonly float[] A;
         public readonly Vector2[] P;
-        /// <summary>The near arm raised past RaiseOn (until it drops under RaiseOff): the head is drawn again over it.</summary>
-        public bool Raised;
+        /// <summary>The sword arm crosses the face (until it is FaceKeep clear of it): the head is drawn again over it.</summary>
+        public bool HeadOver;
         public float ArmW;
         readonly DollRig rig;
         readonly float[] a2;
@@ -214,7 +229,7 @@ namespace Drakepg
             }
             FarArm(armT);
             Hang();
-            UpdateRaised();
+            UpdateHeadOver();
         }
 
         /// <summary>A move's frame at time t (looped or held at its ends), two frames mixed.</summary>
@@ -277,11 +292,38 @@ namespace Drakepg
             return r < -90 ? r + 360 : r;
         }
 
-        void UpdateRaised()
+        void UpdateHeadOver()
         {
-            var r = NearRaise();
-            if (!Raised && r > RaiseOn) Raised = true;
-            else if (Raised && r < RaiseOff) Raised = false;
+            var grow = HeadOver ? FaceKeep : 0;
+            var h = rig.Head;
+            var over = false;
+            for (int j = 0; j < rig.Arm.Length && !over; j++)
+            {
+                var i = rig.Arm[j];
+                over = CrossesFace(P[i], A[i], rig.Pin[i], rig.Tip[i], ArmHalf[j], P[h], A[h], rig.Pin[h], rig.Motion.scale, grow);
+            }
+            HeadOver = over;
+        }
+
+        /// <summary>
+        /// Whether a piece of the sword arm crosses the face grown by `grow` px: the piece's pin-to-tip axis on its
+        /// drawing (`pin`, `tip`, px y down), `half` px either side, the piece's pin at `at` turned by `angle`; the head's
+        /// pin at `headAt` turned by `headAngle` (picture texels and degrees, y up, `scale` texels per drawing px).
+        /// Shared with the test tool's bake (DollTest), so both decide alike.
+        /// </summary>
+        public static bool CrossesFace(Vector2 at, float angle, Vector2 pin, Vector2 tip, float half,
+            Vector2 headAt, float headAngle, Vector2 headPin, float scale, float grow)
+        {
+            float rx = FaceSize.x + half + grow, ry = FaceSize.y + half + grow;
+            for (int k = 0; k <= 8; k++)
+            {
+                var d = Vector2.Lerp(pin, tip, k / 8f);
+                var w = at + Rot(new Vector2((d.x - pin.x) * scale, (pin.y - d.y) * scale), angle);
+                var v = Rot(w - headAt, -headAngle) / scale;
+                float hx = v.x + headPin.x - FaceAt.x, hy = headPin.y - v.y - FaceAt.y;
+                if (hx * hx / (rx * rx) + hy * hy / (ry * ry) <= 1) return true;
+            }
+            return false;
         }
 
         public static Vector2 Rot(Vector2 v, float deg)

@@ -9,8 +9,8 @@ namespace Drakepg.Tests
 {
     /// <summary>
     /// The paper hero's pose (Game/World/DollPose.cs, DollHero.cs): the baked moves solved as the test tool posed them,
-    /// angles turning the short way, the cross-fade, the head drawn over the raised sword arm (on above 110, off below
-    /// 90), and today's hero when it can't fight as the paper hero. The baked file (Resources/DollMotion/doll.json) is
+    /// angles turning the short way, the cross-fade, the head drawn over the sword arm only while it crosses his face,
+    /// and today's hero when it can't fight as the paper hero. The baked file (Resources/DollMotion/doll.json) is
     /// made on the designer's PC only (DollTest.Bake); without it the check against the tool is skipped.
     /// </summary>
     public class DollTests
@@ -67,7 +67,7 @@ namespace Drakepg.Tests
             var pose = new DollPose(rig);
             foreach (var c in file.checks)
             {
-                pose.Raised = false;
+                pose.HeadOver = false;
                 pose.Solve(rig.Move(c.move), c.t, null, 0, 0, c.armT);
                 for (int i = 0; i < rig.N; i++)
                 {
@@ -75,7 +75,7 @@ namespace Drakepg.Tests
                     Assert.Less((pose.P[i] - tool).magnitude, 1f, $"{c.move} at {c.t:0.000} s: {rig.Names[i]}'s pin");
                     Assert.Less(Mathf.Abs(Mathf.DeltaAngle(pose.A[i], c.a[i])), 0.5f, $"{c.move} at {c.t:0.000} s: {rig.Names[i]}'s angle");
                 }
-                Assert.AreEqual(c.raised, pose.Raised, $"{c.move} at {c.t:0.000} s: the head over the sword arm");
+                Assert.AreEqual(c.raised, pose.HeadOver, $"{c.move} at {c.t:0.000} s: the head over the sword arm");
             }
         }
 
@@ -113,26 +113,59 @@ namespace Drakepg.Tests
             Assert.AreEqual(40, pose.A[chest], 0.001f, "all b");
         }
 
-        [Test]
-        public void TheHeadGoesOverTheSwordArmAbove110AndBackBelow90()
+        /// <summary>A rig whose made-up moves are the straight sword arm raised `r` degrees from hanging along the chest
+        /// (chest and head as drawn, the forearm and hand going on in the upper arm's line), one move per raise.</summary>
+        static (DollRig rig, DollMove[] moves) Raises(params float[] raises)
         {
-            var near = Index("arm_near_upper");
-            var chest = Index("chest");
-            DollRig rig = null;
-            // the near upper arm's angle that raises it `r` degrees from hanging along the chest (chest at 0)
-            Func<float, float> at = r => r + rig.Rest[chest] + 180 - rig.Rest[near];
-            DollMove Raise(float r) => Made("r" + r, 1, (i, k) => i == near ? at(r) : 0);
-            rig = Rig(Made("probe", 1, (i, k) => 0));
-            var steps = new (float raise, bool raised)[] { (100, false), (115, true), (100, true), (95, true), (85, false), (100, false), (170, true), (30, false) };
-            var moves = steps.Select(s => Raise(s.raise)).ToArray();
-            rig = Rig(moves);
+            int upper = Index("arm_near_upper"), lower = Index("arm_near_lower"), hand = Index("hand_near"), chest = Index("chest");
+            var probe = Rig(Made("probe", 1, (i, k) => 0));
+            float Along(float r, int i) => r + probe.Rest[chest] + 180 - probe.Rest[i];
+            var moves = raises.Select(r => Made("r" + r, 1, (i, k) => i == upper || i == lower || i == hand ? Along(r, i) : 0)).ToArray();
+            return (Rig(moves), moves);
+        }
+
+        [Test]
+        public void TheHeadGoesOverTheSwordArmOnlyWhereItCrossesTheFace()
+        {
+            var (rig, moves) = Raises(0, 150, 185, 210);
             var pose = new DollPose(rig);
-            for (int k = 0; k < steps.Length; k++)
+            bool Fresh(int k)
+            {
+                pose.HeadOver = false;
+                pose.Solve(moves[k], 0, null, 0, 0, 0);
+                return pose.HeadOver;
+            }
+            Assert.IsFalse(Fresh(0), "hanging: the arm in front, nowhere near the face");
+            Assert.IsTrue(Fresh(1), "raised forward across the face: the head over the arm");
+            Assert.IsFalse(Fresh(2), "raised to the bake's aim, over the back of the head: the arm in front");
+            Assert.IsFalse(Fresh(3), "turned back behind the head: the arm in front");
+        }
+
+        [Test]
+        public void TheHeadStaysOverTheArmUntilItIsClearOfTheFace()
+        {
+            // the raise where the head goes over, sweeping the arm back (from on) and forward (from off)
+            var raises = Enumerable.Range(0, 81).Select(k => 150f + k).ToArray();
+            var (rig, moves) = Raises(raises);
+            var pose = new DollPose(rig);
+            pose.HeadOver = true;
+            float off = -1;
+            for (int k = 0; k < moves.Length && off < 0; k++)
             {
                 pose.Solve(moves[k], 0, null, 0, 0, 0);
-                Assert.AreEqual(steps[k].raise, pose.NearRaise(), 0.01f, "the raise measured");
-                Assert.AreEqual(steps[k].raised, pose.Raised, $"step {k}: raised to {steps[k].raise}");
+                if (!pose.HeadOver) off = raises[k];
             }
+            pose.HeadOver = false;
+            float on = -1;
+            for (int k = moves.Length - 1; k >= 0 && on < 0; k--)
+            {
+                pose.Solve(moves[k], 0, null, 0, 0, 0);
+                if (pose.HeadOver) on = raises[k];
+            }
+            Assert.Greater(off, 0, "the arm clears the face going back");
+            Assert.Greater(on, 0, "the arm reaches the face coming forward");
+            Assert.Greater(off, on, "going back it lets go farther out than it takes hold coming forward (no flicker at the edge)");
+            Assert.Less(off, 185, "clear of the face at the bake's aim");
         }
 
         [Test]

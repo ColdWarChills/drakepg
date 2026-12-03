@@ -88,8 +88,8 @@ namespace Drakepg
             pieceMat.SetFloat(AlphaId, 1);
             var s = Rig.Motion.scale;
             foreach (var i in Rig.DrawOrder) Piece(pose, i, s, 1);
-            // the raised sword arm: the head again over it, from its neck pin up (the neck stays tucked under the chest)
-            if (pose.Raised) Piece(pose, Rig.Head, s, Rig.Pin[Rig.Head].y / Rig.Size[Rig.Head].y);
+            // the sword arm across his face: the head again over it, from its neck pin up (the neck stays tucked under the chest)
+            if (pose.HeadOver) Piece(pose, Rig.Head, s, Rig.Pin[Rig.Head].y / Rig.Size[Rig.Head].y);
             GL.PopMatrix();
             Graphics.SetRenderTarget(output);
             GL.Clear(true, true, new Color(0, 0, 0, 0));
