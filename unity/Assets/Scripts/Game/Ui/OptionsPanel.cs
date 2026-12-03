@@ -106,17 +106,19 @@ namespace Drakepg
                 // Unity switches fullscreen at the end of the frame, so the page shows the pick, not what Screen says yet.
                 Choices(x, 124, "Fullscreen", new List<(string, bool)> { ("On", true), ("Off", false) }, fullscreen ?? UnityEngine.Screen.fullScreen,
                     v => UnityEngine.Screen.fullScreen = (fullscreen = v).Value, 80);
-                Choices(x, 204, "Screen shake", new List<(string, int)> { ("Full", 0), ("Low", 1), ("Off", 2) }, Saves.Shake, v => Saves.Shake = v, 80);
-                Choices(x, 284, "Flashes", new List<(string, int)> { ("Full", 0), ("Soft", 1), ("Off", 2) }, Saves.Flashes, v => Saves.Flashes = v, 80);
-                Choices(x, 364, "Sound", new List<(string, int)> { ("Off", 0), ("25%", 25), ("50%", 50), ("75%", 75), ("100%", 100) },
+                Choices(x, 196, "Screen shake", new List<(string, int)> { ("Full", 0), ("Low", 1), ("Off", 2) }, Saves.Shake, v => Saves.Shake = v, 80);
+                Choices(x, 268, "Flashes", new List<(string, int)> { ("Full", 0), ("Soft", 1), ("Off", 2) }, Saves.Flashes, v => Saves.Flashes = v, 80);
+                Choices(x, 340, "Sound", new List<(string, int)> { ("Off", 0), ("25%", 25), ("50%", 50), ("75%", 75), ("100%", 100) },
                     Saves.Muted ? 0 : Saves.Volume, v =>
                     {
                         Saves.Muted = v == 0;
                         if (v > 0) Saves.Volume = v;
                         if (v > 0) Sfx.Play("click");
                     }, 64);
-                Choices(x, 444, "Battle speed", new List<(string, int)> { ("x1", 1), ("x2", 2) }, Saves.BattleSpeed, v => Saves.BattleSpeed = v, 80);
-                Choices(x, 524, "Story text", new List<(string, bool)> { ("On", true), ("Off", false) }, Saves.StoryText, v => Saves.StoryText = v, 80);
+                Choices(x, 412, "Battle speed", new List<(string, int)> { ("x1", 1), ("x2", 2) }, Saves.BattleSpeed, v => Saves.BattleSpeed = v, 80);
+                Choices(x, 484, "Story text", new List<(string, bool)> { ("On", true), ("Off", false) }, Saves.StoryText, v => Saves.StoryText = v, 80);
+                // The pinned paper doll in fights (testing it: off draws today's hero).
+                Choices(x, 556, "Paper hero", new List<(string, bool)> { ("On", true), ("Off", false) }, Saves.PaperHero, v => Saves.PaperHero = v, 80);
             }
 
             Render();

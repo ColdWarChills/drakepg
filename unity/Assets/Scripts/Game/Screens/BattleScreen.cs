@@ -167,9 +167,13 @@ namespace Drakepg
 
             Anim.Handle shaping;
 
+            /// <summary>The paper hero: stiff paper pieces, so no squash, stretch or breathing (its moves do the work).</summary>
+            public bool Stiff => Fig != null && Fig.IsDoll;
+
             /// <summary>Ease the body's squash/stretch to (sx, sy) and hold it (feet stay planted: the pivot is at the feet).</summary>
             public void Shape(float sx, float sy, float seconds, Ease ease = Ease.QuadOut)
             {
+                if (Stiff) return;
                 shaping?.Stop();
                 float fromX = Sx, fromY = Sy;
                 shaping = Track(Anim.Float(0, 1, seconds, t =>
@@ -182,6 +186,7 @@ namespace Drakepg
             /// <summary>Snap to (sx, sy), then spring back to normal: landings, impacts, getting hit.</summary>
             public void Squash(float sx, float sy, float seconds = 0.22f)
             {
+                if (Stiff) return;
                 shaping?.Stop();
                 Sx = sx;
                 Sy = sy;
@@ -255,6 +260,33 @@ namespace Drakepg
         /// <summary>Sorting order of things lying on the ground (splats, pools): under the fighters.</summary>
         static int GroundOrder => Design.Depth(GroundY) - 60;
 
+        /// <summary>
+        /// The paper hero (the "Paper hero" option, a warrior, the moves baked: DollHero.For), else null: today's hero.
+        /// It plays its moves on the beats the blows below give it; its figure shows the picture it draws.
+        /// </summary>
+        DollHero heroDoll;
+        bool heroDollTried;
+
+        /// <summary>The paper hero, if this fighter is the hero and fights as it.</summary>
+        DollHero Doll(Fighter f) => f != null && f == hero ? heroDoll : null;
+
+        /// <summary>The hero's figure: the paper hero's picture when it fights as one, else today's hero with the weapon.</summary>
+        Figure HeroFigure(float x, ItemDef weapon, string sigil)
+        {
+            if (!heroDollTried)
+            {
+                heroDollTried = true;
+                if (DollHero.For(Session.Player))
+                {
+                    var holder = new GameObject("paper hero");
+                    holder.transform.SetParent(World, false);
+                    heroDoll = DollHero.Make(holder.transform);
+                }
+            }
+            return heroDoll != null ? Figure.CreateDoll(World, x, GroundY, PlayerLook, heroDoll.Sprite)
+                : Figure.Create(World, x, GroundY, PlayerLook, 1, weapon, sigil);
+        }
+
         public BattleScreen(BattleSetup setup) => back = setup;
 
         public override void Enter()
@@ -279,11 +311,11 @@ namespace Drakepg
             var foeFigure = Figure.Create(World, Design.Width + 200, GroundY, monster.Look, -1);
             foeFigure.SetLight(Figure.LightOf(room));
             Stage(foeFigure);
-            hero = new Fighter { Fig = Figure.Create(World, -200, GroundY, PlayerLook, 1, Session.Player.Weapon, Session.Player.WeaponSigil), X = -200, Base = (float)PlayerLook.Scale * StageScale };
+            hero = new Fighter { Fig = HeroFigure(-200, Session.Player.Weapon, Session.Player.WeaponSigil), X = -200, Base = (float)PlayerLook.Scale * StageScale };
             hero.Fig.SetLight(Figure.LightOf(room));
             hero.Fig.EnableBend();
             hero.ReadWeapons();
-            if (Session.Player.WeaponSigil != null) Fx.SigilGlow(hero.Fig, Session.Player.WeaponSigil);
+            if (Session.Player.WeaponSigil != null && heroDoll == null) Fx.SigilGlow(hero.Fig, Session.Player.WeaponSigil);
             if (monster.Elite != null || monster.Lucky)
             {
                 var color = monster.Lucky ? LuckyGlow : EliteGlow;
@@ -402,7 +434,7 @@ namespace Drakepg
         /// <summary>Breathing: the bent picture breathes by itself (Bend), a stiff one stretches a little.</summary>
         static void Idle(Fighter f)
         {
-            if (f.Fig != null && f.Fig.Bend != null) return;
+            if (f.Fig != null && (f.Fig.Bend != null || f.Stiff)) return;
             f.Track(Anim.Float(1, 1.03f, 0.9f, v => f.Breath = v, Ease.SineInOut, repeat: -1, yoyo: true));
         }
 
@@ -1939,12 +1971,12 @@ namespace Drakepg
                     Sfx.Play("equip");
                     await hero.Track(Anim.Float(1, 0, 0.11f, v => hero.Sx = v, Ease.QuadIn)).Task;
                     UnityEngine.Object.Destroy(hero.Fig.gameObject);
-                    hero.Fig = Figure.Create(World, PlayerX, GroundY, PlayerLook, 1, p.Weapon, p.WeaponSigil);
+                    hero.Fig = HeroFigure(PlayerX, p.Weapon, p.WeaponSigil);
                     hero.Fig.SetLight(Figure.LightOf(room));
                     hero.Fig.EnableBend();
                     hero.Base = (float)PlayerLook.Scale * StageScale;
                     hero.ReadWeapons();
-                    if (p.WeaponSigil != null) Fx.SigilGlow(hero.Fig, p.WeaponSigil);
+                    if (p.WeaponSigil != null && heroDoll == null) Fx.SigilGlow(hero.Fig, p.WeaponSigil);
                     hero.Sx = 0;
                     hero.Apply();
                     await hero.Track(Anim.Float(0, 1, 0.14f, v => hero.Sx = v, Ease.BackOut)).Task;
@@ -2159,11 +2191,19 @@ namespace Drakepg
                         Sfx.Play("defeat");
                         GameRoot.I.Flash(0.3f, new Color(160 / 255f, 0, 0));
                         GameRoot.I.Shake(0.25f, 8);
-                        await f.Track(Anim.Float(0, 1, 0.6f, t =>
+                        if (heroDoll != null)
                         {
-                            f.Angle = -80 * t;
-                            f.Fig.SetAlpha(1 - 0.5f * t);
-                        }, Ease.BounceOut)).Task;
+                            // The paper hero falls in its own move (no tilt of the whole picture), fading a little.
+                            heroDoll.Play("die");
+                            f.Angle = 0;
+                            await f.Track(Anim.Float(0, 1, Mathf.Max(0.6f, heroDoll.Length("die")), t => f.Fig.SetAlpha(1 - 0.5f * t), Ease.QuadIn)).Task;
+                        }
+                        else
+                            await f.Track(Anim.Float(0, 1, 0.6f, t =>
+                            {
+                                f.Angle = -80 * t;
+                                f.Fig.SetAlpha(1 - 0.5f * t);
+                            }, Ease.BounceOut)).Task;
                         ViewOut();
                     }
                     break;
@@ -2255,6 +2295,9 @@ namespace Drakepg
                 ViewIn((home + target.x) / 2, GroundY - 150, 1.08f, 0.2f);
             }
             if (posed && PoseOf(f, kind, "wind") is string wind) SwapPose(f, source, wind);
+            // The paper hero raises the sword over the wind-up, holds it, strikes over the lunge and lands it on contact.
+            var doll = Doll(f);
+            doll?.Wind("attack", b.Antic + (chain.Grand ? 0.06f : 0));
             await Anticipate(f, dir, b.Antic + (chain.Grand ? 0.06f : 0), b.Hold + (chain.Grand ? 0.06f : 0), chain.Grand ? 1 : b.Power, posed,
                 posed ? 14 : b.Back);
             if (chain.Grand)
@@ -2264,6 +2307,7 @@ namespace Drakepg
                 Sfx.Play("glint");
             }
             var stepPose = posed ? PoseOf(f, kind, "step") : null;
+            doll?.Strike(b.Lunge);
             var lunge = Lunge(f, source, dir, reach, b.Lunge, stepPose == "leap" ? Mathf.Max(b.Hop, 60) : b.Hop, trail);
             if (stepPose != null) Anim.After(b.Lunge * 0.15f, () => SwapPose(f, source, stepPose));
             // The swing ends right at contact, so the freeze on impact holds the blow at its extreme. With drawn poses
@@ -2288,7 +2332,9 @@ namespace Drakepg
                 GameRoot.I.Kick(2 * dir, kind == "hammer" ? 9 : 6);
                 Sfx.Play("thud");
             }
+            doll?.Impact();
             onContact();
+            doll?.Recover(0.09f + b.FollowHold + (chain.Last ? b.Recover : 0.05f));
             await FollowThrough(f, dir, b.Follow, 0.09f);
             if (b.FollowHold > 0) await Anim.Wait(b.FollowHold);
             if (posed && chain.Last) await Anim.Wait(0.08f);
@@ -2492,6 +2538,8 @@ namespace Drakepg
                 posed = true;
             }
             if (posed) f.Squash(1.1f, 0.9f, 0.24f);
+            // The paper hero raises the sword and holds it through the charge; the blow strikes from there.
+            Doll(f)?.Wind("attack", 0.2f);
             f.Pose(posed ? -3 : -7, posed ? 0.15f : heavy ? 0.9f : 0.6f);
             f.Strain(heavy ? 2.2f : 1.4f);
             Cock(f, 0.2f, posed ? 10 : 40);
@@ -2617,8 +2665,9 @@ namespace Drakepg
         {
             var f = FighterOf(side);
             if (f.Fig == null) return;
-            var copy = side == "player"
-                ? Figure.Create(World, f.X, f.Y, PlayerLook, 1, Session.Player.Weapon)
+            // The paper hero leaves a copy of the picture it shows right now.
+            var copy = side == "player" && heroDoll != null ? Figure.CreateDoll(World, f.X, f.Y, PlayerLook, heroDoll.Snapshot())
+                : side == "player" ? Figure.Create(World, f.X, f.Y, PlayerLook, 1, Session.Player.Weapon)
                 : Figure.Create(World, f.X, f.Y, monster.Look, -1);
             copy.transform.localScale = f.Fig.transform.localScale;
             copy.transform.localRotation = f.Fig.transform.localRotation;
@@ -2690,9 +2739,12 @@ namespace Drakepg
                 var blow = BlowOf(style.Weapon);
                 var comboPosed = source == "player" && PoseOf(f, style.Weapon, "wind") != null && PoseOf(f, style.Weapon, "strike") != null;
                 if (comboPosed) SwapPose(f, source, PoseOf(f, style.Weapon, "wind"));
+                var comboDoll = Doll(f);
+                comboDoll?.Wind("attack", 0.05f);
                 f.Pose(-5, 0.35f);
                 Cock(f, 0.05f, comboPosed ? 10 : blow.Back * 0.6f);
                 await Tw(f, 0.05f, t => f.X = Mathf.LerpUnclamped(fromX, back, t), Ease.CubicOut);
+                comboDoll?.Strike(0.05f);
                 f.Pose(18, 0.3f);
                 if (!comboPosed) Turns(f, (blow.Through, 0.06f, Ease.QuadIn), (0, blow.SwingOut, Ease.QuadOut));
                 await Tw(f, 0.05f, t => f.X = Mathf.LerpUnclamped(back, reach, t), Ease.QuadIn);
@@ -2702,7 +2754,9 @@ namespace Drakepg
                     Turns(f, (-14, 0.04f, Ease.QuadOut), (0, blow.SwingOut, Ease.QuadOut));
                 }
                 Sfx.Play("slash");
+                comboDoll?.Impact();
                 onContact();
+                comboDoll?.Recover(0.06f + (chain.Last ? 0.28f : 0.05f));
                 await FollowThrough(f, dir, 12, 0.06f);
                 if (chain.Last)
                 {
@@ -2756,7 +2810,11 @@ namespace Drakepg
                     }
                     // Top skills keep their drawn poses: the power stance coils a little more, then the leap and the landing.
                     var posed = style.Epic && f.Fig != null && f.Fig.PoseName == "charge";
+                    // The paper hero: the sword up over the crouch, held through the rise, brought down as it drops.
+                    var heavyDoll = Doll(f);
+                    heavyDoll?.Wind("attack", 0.18f);
                     await Anticipate(f, dir, 0.18f, 0.08f, posed ? 0.3f : 1, posed);
+                    if (heavyDoll != null) Anim.After(0.23f, () => heavyDoll.Strike(0.11f));
                     Fx.Dust(World, f.X, GroundY, 6, Design.Depth(GroundY) + 1);
                     Sfx.Play("whoosh");
                     var kindPosed = !posed && source == "player" && PoseOf(f, style.Weapon, "wind") != null && PoseOf(f, style.Weapon, "strike") != null;
@@ -2790,7 +2848,9 @@ namespace Drakepg
                     f.Squash(posed ? 1.12f : 1.22f, posed ? 0.9f : 0.8f, 0.3f);
                     if (posed) f.Pose(6, 0.3f, 0.3f);
                     else f.Pose(26, 1, 0.3f);
+                    heavyDoll?.Impact();
                     onContact();
+                    heavyDoll?.Recover((posed ? 0.3f : 0.16f) + (chain.Last ? 0.34f : 0.05f));
                     Fx.Dust(World, f.X, GroundY, 12, Design.Depth(GroundY) + 1);
                     GameRoot.I.Shake(0.12f, 6);
                     GameRoot.I.Kick(0, 6);
@@ -2807,9 +2867,14 @@ namespace Drakepg
                 case "enemy-spit":
                 {
                     var spit = style.Kind == "enemy-spit";
+                    // The paper hero gathers the spell over the charge and throws it as it leaves (combo bolts: thrown at once).
+                    var castDoll = Doll(f);
                     if (chain.First)
                     {
                         // Gathering the spell: drawn up tall.
+                        var gather = 0.12f + (style.Big ? 520 : 300) / 1000f;
+                        castDoll?.Wind("cast", gather - 0.07f);
+                        if (castDoll != null) Anim.After(gather - 0.07f, () => castDoll.Strike(0.07f));
                         f.Shape(0.95f, 1.06f, 0.12f);
                         f.Pose(-8, 0.25f);
                         await MoveX(f, home - 20 * dir, 0.12f, Ease.CubicOut);
@@ -2858,6 +2923,12 @@ namespace Drakepg
                     // Combo bolts fly faster, without a new wind-up.
                     var flight = !chain.First ? 260 : spit ? 360 : style.Big ? 520 : 420;
                     var flying = Fx.Projectile(World, hand, aim, style.Colors, flight, style.Element);
+                    if (castDoll != null)
+                    {
+                        if (!chain.First) castDoll.Wind("cast", 0.01f);
+                        castDoll.Impact();
+                        castDoll.Recover();
+                    }
                     f.Squash(1.1f, 0.92f, 0.2f);
                     f.Pose(16, 0.2f, 0.3f);
                     GameRoot.I.Kick(-3 * dir, 0);
@@ -2995,6 +3066,8 @@ namespace Drakepg
                 }, Ease.SineInOut, 0.05f));
             });
 
+            // The paper hero flinches (a guarded blow only rocks it).
+            if (targetSide == "player" && !guarded) heroDoll?.Play("hit");
             // The body gives under the blow (squashed, then springing back), and the target's HUD piece shakes with it.
             f.Squash(guarded ? 0.97f : 0.86f - weight * 0.12f, guarded ? 1.02f : 1.08f + weight * 0.08f, 0.26f);
             // Rocked back by the blow, the head snapping after.

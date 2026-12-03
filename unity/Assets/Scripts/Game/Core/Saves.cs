@@ -16,10 +16,13 @@ namespace Drakepg
         const string ShakeKey = "drakepg.shake";
         const string FlashKey = "drakepg.flashes";
         const string VolumeKey = "drakepg.volume";
+        const string PaperHeroKey = "drakepg.paperHero";
 
         /// <summary>Show the full story dialogue for quests (off: one short line).</summary>
         public static bool StoryText;
         public static bool Muted;
+        /// <summary>The hero fights as the pinned paper doll (World/DollHero.cs; on by default, the designer 2026-12-03).</summary>
+        public static bool PaperHero = true;
         /// <summary>How fast battles play: 1 or 2 (the x2 button in battle).</summary>
         public static int BattleSpeed = 1;
         /// <summary>Screen shake and flashes (Options): 0 full, 1 low, 2 off.</summary>
@@ -34,6 +37,7 @@ namespace Drakepg
         {
             StoryText = PlayerPrefs.GetInt(StoryKey, 0) == 1;
             Muted = PlayerPrefs.GetInt(MuteKey, 0) == 1;
+            PaperHero = PlayerPrefs.GetInt(PaperHeroKey, 1) == 1;
             BattleSpeed = PlayerPrefs.GetInt(SpeedKey, 1) == 2 ? 2 : 1;
             Shake = Mathf.Clamp(PlayerPrefs.GetInt(ShakeKey, 0), 0, 2);
             Flashes = Mathf.Clamp(PlayerPrefs.GetInt(FlashKey, 0), 0, 2);
@@ -45,6 +49,7 @@ namespace Drakepg
         {
             PlayerPrefs.SetInt(StoryKey, StoryText ? 1 : 0);
             PlayerPrefs.SetInt(MuteKey, Muted ? 1 : 0);
+            PlayerPrefs.SetInt(PaperHeroKey, PaperHero ? 1 : 0);
             PlayerPrefs.SetInt(SpeedKey, BattleSpeed);
             PlayerPrefs.SetInt(ShakeKey, Shake);
             PlayerPrefs.SetInt(FlashKey, Flashes);

@@ -16,6 +16,9 @@ art/redo/
 # Dragon Crashers sample (Unity Asset Store): its licence allows it built into the game, not as files in this public repo
 unity/Assets/Test2D/dc/
 unity/Assets/Test2D/dc.meta
+# the paper hero's moves, baked from that sample's clips (DollTest.Bake): on the designer's PC only
+unity/Assets/Resources/DollMotion/
+unity/Assets/Resources/DollMotion.meta
 # scripts/gemini.cmd output: the agy log holds the account email
 *.agy_log.txt
 *.gemini_err.txt

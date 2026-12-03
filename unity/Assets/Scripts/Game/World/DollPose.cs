@@ -1,0 +1,286 @@
+using System;
+using System.Collections.Generic;
+using Drakepg.Rules;
+using UnityEngine;
+
+namespace Drakepg
+{
+    /// <summary>
+    /// The paper hero's moves as baked on the designer's PC (unity/Assets/Editor/DollTest.cs <c>Bake</c>) into
+    /// Resources/DollMotion/doll.json (git-ignored): every piece's final angle per frame, so the game only hangs the
+    /// pieces on their pins. Read with JsonUtility.
+    /// </summary>
+    [Serializable]
+    public class DollMotionFile
+    {
+        public int version;
+        /// <summary>Frames per second of every move and of the far arm's loop.</summary>
+        public float fps;
+        /// <summary>Texels of the doll's picture per px of a piece's drawing.</summary>
+        public float scale;
+        /// <summary>The doll picture's size (texels), the feet spot in it, the sprite's pivot (texels: the feet spot
+        /// moved to where today's hero picture has its feet) and its pixels per unit (today's picture's).</summary>
+        public int w, h;
+        public float targetX, targetY, pivotX, pivotY, ppu;
+        /// <summary>The far arm's constant turns at the shoulder: standing, and through a blow (eased by a frame's armW).</summary>
+        public float turnStand, turnAttack;
+        /// <summary>The piece names, in the order of each frame's angles.</summary>
+        public string[] pieces;
+        public DollMove[] moves;
+        /// <summary>The far arm's loop: per frame its three pieces' turns from the chest (arm_far_upper, arm_far_lower, hand_far).</summary>
+        public DollTrack arm;
+        /// <summary>The test tool's own pins at a few frames, to check the game's solve against (EditMode tests).</summary>
+        public DollCheck[] checks;
+        /// <summary>What it was baked from (kit folder, clips), for the log.</summary>
+        public string source;
+    }
+
+    [Serializable]
+    public class DollMove
+    {
+        public string name;
+        public bool loop;
+        public float length;
+        /// <summary>Beats (s): the wind-up raised by, held until, and the impact (the blade lands, the spell leaves).</summary>
+        public float raiseEnd, holdEnd, impact;
+        /// <summary>Per frame: the hips' pin from the feet spot (x, y texels), armW, then one angle per piece (degrees).</summary>
+        public float[] frames;
+    }
+
+    [Serializable]
+    public class DollTrack
+    {
+        public float length;
+        public float[] frames;
+    }
+
+    [Serializable]
+    public class DollCheck
+    {
+        public string move;
+        public float t, armT;
+        /// <summary>Each piece's pin (x, y texels from the feet spot) in `pieces` order, and its angle.</summary>
+        public float[] p, a;
+        public bool raised;
+    }
+
+    /// <summary>
+    /// The doll's pieces (Db.Data.Doll) matched to a motion file: parents, pins, drawing order. No scene or art needed.
+    /// </summary>
+    public sealed class DollRig
+    {
+        public const int FrameHead = 3;
+        public readonly int N;
+        public readonly string[] Names, Slots;
+        public readonly int[] Parent, DrawOrder;
+        /// <summary>Picture px, y down (as on the sheet).</summary>
+        public readonly Vector2[] Size, Pin, Tip, At;
+        /// <summary>The pin-to-tip axis on the drawing (degrees, y up).</summary>
+        public readonly float[] Rest;
+        /// <summary>Parents first.</summary>
+        public readonly int[] Solve;
+        public readonly int Hips, Chest, Head, NearUpper;
+        /// <summary>The far arm's pieces, in the arm track's order.</summary>
+        public readonly int[] Far;
+        public readonly DollMotionFile Motion;
+        readonly Dictionary<string, DollMove> moves = new Dictionary<string, DollMove>();
+
+        public static readonly string[] FarNames = { "arm_far_upper", "arm_far_lower", "hand_far" };
+
+        DollRig(DollDef def, DollMotionFile m)
+        {
+            Motion = m;
+            N = m.pieces.Length;
+            Names = m.pieces;
+            Slots = new string[N];
+            Parent = new int[N];
+            Size = new Vector2[N]; Pin = new Vector2[N]; Tip = new Vector2[N]; At = new Vector2[N];
+            Rest = new float[N];
+            var order = new int[N];
+            var index = new Dictionary<string, int>();
+            for (int i = 0; i < N; i++) index[Names[i]] = i;
+            if (def.Pieces.Count != N) throw new Exception($"the moves have {N} pieces, the doll data {def.Pieces.Count}");
+            foreach (var p in def.Pieces)
+            {
+                if (!index.TryGetValue(p.Name, out var i)) throw new Exception("the moves have no piece " + p.Name);
+                Slots[i] = p.Slot ?? "body";
+                Size[i] = V(p.Size); Pin[i] = V(p.Pin); Tip[i] = V(p.Tip); At[i] = p.At != null && p.At.Length == 2 ? V(p.At) : Vector2.zero;
+                Rest[i] = Mathf.Atan2(-(Tip[i].y - Pin[i].y), Tip[i].x - Pin[i].x) * Mathf.Rad2Deg;
+                order[i] = p.Order;
+                Parent[i] = -1;
+            }
+            foreach (var p in def.Pieces)
+                if (!string.IsNullOrEmpty(p.Parent))
+                {
+                    if (!index.TryGetValue(p.Parent, out var par)) throw new Exception($"{p.Name}: no parent piece {p.Parent}");
+                    Parent[index[p.Name]] = par;
+                }
+            var solve = new List<int>();
+            var done = new bool[N];
+            while (solve.Count < N)
+            {
+                var before = solve.Count;
+                for (int i = 0; i < N; i++)
+                    if (!done[i] && (Parent[i] < 0 || done[Parent[i]])) { solve.Add(i); done[i] = true; }
+                if (solve.Count == before) throw new Exception("the doll's parents make a loop");
+            }
+            Solve = solve.ToArray();
+            var draw = new List<int>();
+            for (int i = 0; i < N; i++) draw.Add(i);
+            draw.Sort((a, b) => order[a].CompareTo(order[b]));
+            DrawOrder = draw.ToArray();
+            Hips = Find(index, "hips"); Chest = Find(index, "chest"); Head = Find(index, "head"); NearUpper = Find(index, "arm_near_upper");
+            Far = new int[FarNames.Length];
+            for (int k = 0; k < Far.Length; k++) Far[k] = Find(index, FarNames[k]);
+            if (Parent[Hips] >= 0) throw new Exception("the hips must be the doll's root");
+            foreach (var mv in m.moves)
+            {
+                if (mv.frames == null || mv.frames.Length % (FrameHead + N) != 0 || mv.frames.Length == 0)
+                    throw new Exception($"move {mv.name}: its frames don't hold {FrameHead + N} numbers each");
+                moves[mv.name] = mv;
+            }
+            if (m.arm == null || m.arm.frames == null || m.arm.frames.Length % Far.Length != 0 || m.arm.frames.Length == 0)
+                throw new Exception("the far arm's loop is missing");
+            if (m.fps <= 0 || m.scale <= 0 || m.w <= 0 || m.h <= 0) throw new Exception("the moves file has no size or speed");
+        }
+
+        static int Find(Dictionary<string, int> index, string name) =>
+            index.TryGetValue(name, out var i) ? i : throw new Exception("the doll has no piece " + name);
+
+        static Vector2 V(double[] a) => a != null && a.Length >= 2 ? new Vector2((float)a[0], (float)a[1]) : Vector2.zero;
+
+        /// <summary>The rig, or null and why not.</summary>
+        public static DollRig Make(DollDef def, DollMotionFile m, out string why)
+        {
+            why = null;
+            if (def == null || def.Pieces == null || def.Pieces.Count == 0) { why = "no doll data in game.json"; return null; }
+            if (m == null || m.pieces == null || m.moves == null) { why = "no moves file"; return null; }
+            try { return new DollRig(def, m); }
+            catch (Exception e) { why = e.Message; return null; }
+        }
+
+        public DollMove Move(string name) => name != null && moves.TryGetValue(name, out var m) ? m : null;
+        public bool Has(string name) => name != null && moves.ContainsKey(name);
+    }
+
+    /// <summary>
+    /// One pose of the doll: every piece's angle (degrees, y up, from its drawing) and pin (texels from the feet spot,
+    /// y up), solved from one or two moves cross-faded and the far arm's loop. Allocation-free once made.
+    /// </summary>
+    public sealed class DollPose
+    {
+        /// <summary>The raised sword arm goes over the head from this raise up, and back under below RaiseOff.</summary>
+        public const float RaiseOn = 110, RaiseOff = 90;
+
+        public readonly float[] A;
+        public readonly Vector2[] P;
+        /// <summary>The near arm raised past RaiseOn (until it drops under RaiseOff): the head is drawn again over it.</summary>
+        public bool Raised;
+        public float ArmW;
+        readonly DollRig rig;
+        readonly float[] a2;
+        Vector2 hip;
+
+        public DollPose(DollRig rig)
+        {
+            this.rig = rig;
+            A = new float[rig.N];
+            a2 = new float[rig.N];
+            P = new Vector2[rig.N];
+        }
+
+        /// <summary>
+        /// Move `a` at time `ta` cross-faded into move `b` at `tb` by `w` (0 = all a; b may be null), the far arm at its
+        /// loop time `armT`. Angles turn the short way round. Then the pins hang from the hips.
+        /// </summary>
+        public void Solve(DollMove a, float ta, DollMove b, float tb, float w, float armT)
+        {
+            Sample(a, ta, A, out hip, out ArmW);
+            if (b != null && w > 0)
+            {
+                Sample(b, tb, a2, out var hip2, out var armW2);
+                w = Mathf.Clamp01(w);
+                for (int i = 0; i < A.Length; i++) A[i] += Mathf.DeltaAngle(A[i], a2[i]) * w;
+                hip = Vector2.Lerp(hip, hip2, w);
+                ArmW = Mathf.Lerp(ArmW, armW2, w);
+            }
+            FarArm(armT);
+            Hang();
+            UpdateRaised();
+        }
+
+        /// <summary>A move's frame at time t (looped or held at its ends), two frames mixed.</summary>
+        void Sample(DollMove m, float t, float[] into, out Vector2 hipAt, out float armW)
+        {
+            var stride = DollRig.FrameHead + rig.N;
+            var count = m.frames.Length / stride;
+            var f = (m.loop ? Mathf.Repeat(t, m.length) : Mathf.Clamp(t, 0, m.length)) * rig.Motion.fps;
+            int f0 = Mathf.Clamp(Mathf.FloorToInt(f), 0, count - 1);
+            int f1 = m.loop ? (f0 + 1) % count : Mathf.Min(f0 + 1, count - 1);
+            var u = Mathf.Clamp01(f - f0);
+            int o0 = f0 * stride, o1 = f1 * stride;
+            var fr = m.frames;
+            hipAt = new Vector2(Mathf.Lerp(fr[o0], fr[o1], u), Mathf.Lerp(fr[o0 + 1], fr[o1 + 1], u));
+            armW = Mathf.Lerp(fr[o0 + 2], fr[o1 + 2], u);
+            for (int i = 0; i < rig.N; i++)
+            {
+                var x = fr[o0 + DollRig.FrameHead + i];
+                into[i] = x + Mathf.DeltaAngle(x, fr[o1 + DollRig.FrameHead + i]) * u;
+            }
+        }
+
+        /// <summary>The far arm: the free arm's loop, carried by the chest, turned by the blow's share (armW).</summary>
+        void FarArm(float armT)
+        {
+            var m = rig.Motion;
+            var tr = m.arm;
+            var k = rig.Far.Length;
+            var count = tr.frames.Length / k;
+            var f = Mathf.Repeat(armT, tr.length) * m.fps;
+            int f0 = Mathf.Clamp(Mathf.FloorToInt(f), 0, count - 1), f1 = (f0 + 1) % count;
+            var u = Mathf.Clamp01(f - f0);
+            var chest = A[rig.Chest] + rig.Rest[rig.Chest];
+            var turn = Mathf.Lerp(m.turnStand, m.turnAttack, ArmW);
+            for (int j = 0; j < k; j++)
+            {
+                var x = tr.frames[f0 * k + j];
+                var rel = x + Mathf.DeltaAngle(x, tr.frames[f1 * k + j]) * u;
+                var i = rig.Far[j];
+                A[i] = rel + chest + turn - rig.Rest[i];
+            }
+        }
+
+        void Hang()
+        {
+            var s = rig.Motion.scale;
+            foreach (var i in rig.Solve)
+            {
+                var q = rig.Parent[i];
+                if (q < 0) { P[i] = hip; continue; }
+                var off = new Vector2(rig.At[i].x - rig.Pin[q].x, -(rig.At[i].y - rig.Pin[q].y)) * s;
+                P[i] = P[q] + Rot(off, A[q]);
+            }
+        }
+
+        /// <summary>The near upper arm's raise from hanging along the chest (0) through forward (90) to straight up (180).</summary>
+        public float NearRaise()
+        {
+            var r = Mathf.DeltaAngle(A[rig.Chest] + rig.Rest[rig.Chest] + 180, A[rig.NearUpper] + rig.Rest[rig.NearUpper]);
+            return r < -90 ? r + 360 : r;
+        }
+
+        void UpdateRaised()
+        {
+            var r = NearRaise();
+            if (!Raised && r > RaiseOn) Raised = true;
+            else if (Raised && r < RaiseOff) Raised = false;
+        }
+
+        public static Vector2 Rot(Vector2 v, float deg)
+        {
+            var r = deg * Mathf.Deg2Rad;
+            float c = Mathf.Cos(r), s = Mathf.Sin(r);
+            return new Vector2(v.x * c - v.y * s, v.x * s + v.y * c);
+        }
+    }
+}

@@ -528,6 +528,21 @@ namespace Drakepg.Rules
         public string QuestId, Intro;
     }
 
+    /// <summary>The paper hero (src/data/doll.ts): stiff pieces turned about their pins, each wearing its slot's kit.</summary>
+    public class DollDef
+    {
+        public List<string> Kits = new List<string>();
+        public List<DollPieceDef> Pieces = new List<DollPieceDef>();
+    }
+
+    /// <summary>One piece: its drawing's size, pin and axis tip, where it hangs on its parent (px, y down), drawing order, slot.</summary>
+    public class DollPieceDef
+    {
+        public string Name, Parent, Slot;
+        public double[] Size, Pin, Tip, At;
+        public int Order;
+    }
+
     public class Location
     {
         public string RoomId;

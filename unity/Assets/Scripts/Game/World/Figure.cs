@@ -44,6 +44,37 @@ namespace Drakepg
             return f;
         }
 
+        /// <summary>
+        /// The paper hero's figure (World/DollHero.cs): one picture, drawn every frame, at today's hero's scale (from the
+        /// look's bare art), no weapon of the game's (it holds its own), no soft bones (paper doesn't bend).
+        /// </summary>
+        public static Figure CreateDoll(Transform parent, float x, float y, Look look, Sprite picture, int facing = 1)
+        {
+            var go = new GameObject("Figure");
+            go.transform.SetParent(parent, false);
+            var f = go.AddComponent<Figure>();
+            f.group = go.AddComponent<SortingGroup>();
+            f.Look = look;
+            f.Facing = facing;
+            f.IsDoll = true;
+            f.art = new GameObject("art").transform;
+            f.art.SetParent(go.transform, false);
+            var bare = look.Bare?.Find(b => Rules.Db.Loaded && Art.Has(b.Art));
+            var size = Art.Size(bare != null ? Art.Get(bare.Art) : picture);
+            var s = Mathf.Min(ArtHeight / size.y, ArtMaxWidth / size.x);
+            f.DrawnHeight = size.y * s;
+            f.DrawnWidth = size.x * s;
+            f.AddShadow(f.DrawnWidth * 0.7f);
+            f.Body = f.AddSprite(picture, f.art, 10, s);
+            f.hasArt = true;
+            go.transform.localScale = new Vector3((float)look.Scale * facing, (float)look.Scale, 1);
+            f.SetFeet(x, y);
+            return f;
+        }
+
+        /// <summary>The paper hero (CreateDoll): one picture drawn by its DollHero, no weapon sprites, no Bend.</summary>
+        public bool IsDoll { get; private set; }
+
         void Build(Look look, int facing, ItemDef weapon, string sigil)
         {
             Facing = facing;
@@ -451,7 +482,7 @@ namespace Drakepg
         /// </summary>
         public Bend EnableBend()
         {
-            if (Bend != null || !Bend.On || !hasArt) return Bend;
+            if (Bend != null || !Bend.On || !hasArt || IsDoll) return Bend;
             Bend = gameObject.AddComponent<Bend>();
             var parts = new List<SpriteRenderer>();
             foreach (var r in Renderers)

@@ -47,8 +47,10 @@ namespace Drakepg.EditorTools
             Dc + "Animations/Characters/AnimClips/Witch/Anim_Character_Witch_Idle.anim",
             Dc + "Animations/Characters/AnimClips/Wolfman/Anim_Character_Wolfman_Idle.anim",
             Dc + "Animations/Characters/AnimClips/Shared_Bipeds/Anim_Character_Bipedal_GetHit.anim",
+            Dc + "Animations/Characters/AnimClips/Shared_Bipeds/Anim_Character_Bipedal_Die.anim",
+            Dc + "Animations/Characters/AnimClips/Shared_Bipeds/Anim_Character_Bipedal_Run.anim",
         };
-        const int Idle = 0, Attack = 1, Cast = 2, WitchIdle = 3, WolfIdle = 4, Hit = 5;
+        const int Idle = 0, Attack = 1, Cast = 2, WitchIdle = 3, WolfIdle = 4, Hit = 5, Die = 6, RunClip = 7;
         /// <summary>"knight", "witch", "wolfman": an idle clip by name.</summary>
         static int IdleOf(string name) => name == "witch" ? WitchIdle : name == "wolfman" ? WolfIdle : Idle;
         /// <summary>The far arm's source: every clip holds the mannequin's left arm as a shield or staff hand (held out
@@ -357,6 +359,8 @@ namespace Drakepg.EditorTools
             AnimationMixerPlayable mixer;
             AnimationClipPlayable[] plays;
             readonly Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
+            /// <summary>Every bone as the prefab stands (a clip that doesn't key a bone leaves it here, as the mixer does).</summary>
+            readonly List<(Transform t, Vector3 p, Quaternion r, Vector3 s)> bind = new List<(Transform, Vector3, Quaternion, Vector3)>();
             // from the clips
             public float LegUnits, Ground0, FeetMid0;
             public float RaiseEnd, HoldEnd, Contact;   // attack clip times
@@ -386,7 +390,11 @@ namespace Drakepg.EditorTools
                 // the bones only: the drawings beside them share names ("head", "neck")
                 var rootBone = pu.Go.transform.Find("root");
                 if (rootBone == null) { pu.Destroy(); throw new Exception("the mannequin has no root bone"); }
-                foreach (var t in rootBone.GetComponentsInChildren<Transform>(true)) if (!pu.bones.ContainsKey(t.name)) pu.bones[t.name] = t;
+                foreach (var t in rootBone.GetComponentsInChildren<Transform>(true))
+                {
+                    if (!pu.bones.ContainsKey(t.name)) pu.bones[t.name] = t;
+                    pu.bind.Add((t, t.localPosition, t.localRotation, t.localScale));
+                }
                 foreach (var d in Drivers.Values)
                 {
                     if (!pu.bones.ContainsKey(d.bone)) { pu.Destroy(); throw new Exception("the mannequin has no bone " + d.bone); }
@@ -424,6 +432,9 @@ namespace Drakepg.EditorTools
             public void Sample(int clip, float t)
             {
                 if (graph.IsValid()) { var w = new float[Clips.Length]; var ts = new float[Clips.Length]; w[clip] = 1; ts[clip] = t; Mix(w, ts); return; }
+                // back to the prefab's pose first: SampleAnimation writes only the bones a clip keys (the get-hit keys
+                // few), so the cell before would show through
+                foreach (var b in bind) { b.t.localPosition = b.p; b.t.localRotation = b.r; b.t.localScale = b.s; }
                 Clips[clip].SampleAnimation(Go, Mathf.Clamp(t, 0, Clips[clip].length));
                 solveIk.Invoke(ik, null);
             }
@@ -1263,6 +1274,207 @@ ENDCG } } }";
                 UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene);
                 ForgetKit();
             }
+        }
+
+        // ====================================================================================================
+        // The bake: the game's own move file (job 2 of docs/WEEK_PLAN_2026-11-30.md)
+        // ====================================================================================================
+
+        /// <summary>The moves the game plays, from which clip, and whether they loop.</summary>
+        static readonly (string name, int clip, bool loop)[] BakeMoves =
+        {
+            ("idle", Idle, true), ("attack", Attack, false), ("cast", Cast, false), ("hit", Hit, false), ("die", Die, false), ("run", RunClip, true),
+        };
+
+        public const string MotionFile = "Assets/Resources/DollMotion/doll.json";
+
+        /// <summary>
+        /// Edit mode, no play run: every move above sampled on the hidden mannequin at `fps` through the test tool's
+        /// whole solve (his stance, the feet, the far arm, the raise), and written as the game's move file
+        /// (DollMotionFile, `MotionFile` by default, git-ignored): per frame every piece's final angle, the hips' pin
+        /// and the far arm's blow share; the far arm's own loop; the beats (attack: raise, hold, contact; cast: wind-up
+        /// and release, from the hand's speed); and check frames. Then the game's drawing (World/DollPaint.cs) and the
+        /// test tool's draw the check frames from the same piece files and are compared pixel by pixel.
+        /// `kitRoot` default: art/tests/doll/v2 of this checkout.
+        /// </summary>
+        public static string Bake(string kitRoot = null, string outFile = null, int fps = 30, string farArm = "witch", string raiseFix = DefaultRaiseFix, string stance = DefaultStance)
+        {
+            if (EditorApplication.isPlaying) return "edit mode only";
+            var missing = Puppet.Missing();
+            if (missing != null) return missing;
+            var root = Directory.GetParent(Application.dataPath).Parent.FullName;
+            kitRoot = string.IsNullOrEmpty(kitRoot) ? Path.Combine(root, "art", "tests", "doll", "v2") : kitRoot;
+            outFile = string.IsNullOrEmpty(outFile) ? MotionFile : outFile;
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
+            Doll d = null;
+            DollPaint paint = null;
+            try
+            {
+                var kit = LoadKit(kitRoot);
+                SetGear(kit, "");
+                var pu = Puppet.Make(scene);
+                var armClip = ArmOf(farArm);
+                if (armClip < 0) throw new Exception("the bake needs a far arm source (witch or wolfman)");
+                var arm = Puppet.Make(scene);
+                var ready = Resources.Load<Sprite>("Art/" + HeroArt + "_sword_ready");
+                if (ready == null) throw new Exception("no game art " + HeroArt + "_sword_ready (run scripts/unity_art.py)");
+                var dens = ready.rect.height / 960f;
+                var feet = FeetOf(ready, out var bottom, out var top);
+                string note;
+                try { d = Build(kit, pu, arm, armClip, TurnsOf(farArm), raiseFix, dens, stance, top - bottom + 1, out note); }
+                catch { pu.Destroy(); arm.Destroy(); throw; }
+                var names = new List<string>();
+                foreach (var p in kit.Pieces) names.Add(p.Name);
+                var file = new DollMotionFile
+                {
+                    version = 1, fps = fps, scale = kit.Scale * dens, w = d.W, h = d.H, targetX = d.Target.x, targetY = d.Target.y,
+                    pivotX = ready.pivot.x - feet.x + d.Target.x, pivotY = ready.pivot.y - feet.y + d.Target.y, ppu = ready.pixelsPerUnit,
+                    turnStand = d.TurnStand, turnAttack = d.TurnAttack, pieces = names.ToArray(),
+                    source = $"{kitRoot}; Dragon Crashers clips (Unity Companion License); {note}",
+                };
+                var moves = new List<DollMove>();
+                var checks = new List<DollCheck>();
+                var log = new System.Text.StringBuilder();
+                foreach (var (name, clip, loop) in BakeMoves)
+                {
+                    var len = pu.Clips[clip].length;
+                    var n = Mathf.Max(1, Mathf.RoundToInt(len * fps));
+                    var count = loop ? n : n + 1;
+                    var frames = new List<float>();
+                    d.Raised = false;
+                    var raisedFrames = 0;
+                    for (int f = 0; f < count; f++)
+                    {
+                        var t = Mathf.Min(len, f / (float)fps);
+                        Pose(d, pu, clip, t);
+                        if (d.Raised) raisedFrames++;
+                        var hip = kit["hips"].P - d.Target;
+                        frames.Add(hip.x); frames.Add(hip.y); frames.Add(d.ArmW);
+                        foreach (var p in kit.Pieces) frames.Add(p.Angle);
+                    }
+                    var mv = new DollMove { name = name, loop = loop, length = loop ? n / (float)fps : len, frames = frames.ToArray() };
+                    if (clip == Attack) { mv.raiseEnd = pu.RaiseEnd; mv.holdEnd = pu.HoldEnd; mv.impact = pu.Contact; }
+                    else if (clip == Cast) { var (wind, release) = SpeedBeats(pu, Cast); mv.raiseEnd = mv.holdEnd = wind; mv.impact = release; }
+                    moves.Add(mv);
+                    log.Append($"\n {name}: {count} frames over {mv.length:0.000} s (clip {len:0.000} s), beats {mv.raiseEnd:0.000}/{mv.holdEnd:0.000}/{mv.impact:0.000}, sword arm over the head in {raisedFrames}");
+                    // check frames: a fresh pose (unraised) at five times, as the game's test solves them
+                    for (int k = 0; k < 5; k++)
+                    {
+                        // on whole frames, so the game samples the baked frame itself (between frames it mixes two)
+                        var t = Mathf.Min(loop ? count - 1 : Mathf.Floor(len * fps + 1e-4f), Mathf.Round((loop ? mv.length * k / 5f : len * k / 4f) * fps)) / fps;
+                        d.Raised = false;
+                        Pose(d, pu, clip, t);
+                        var c = new DollCheck { move = name, t = t, armT = t, p = new float[names.Count * 2], a = new float[names.Count], raised = d.Raised };
+                        for (int i = 0; i < kit.Pieces.Count; i++)
+                        {
+                            var q = kit.Pieces[i].P - d.Target;
+                            c.p[2 * i] = q.x; c.p[2 * i + 1] = q.y; c.a[i] = kit.Pieces[i].Angle;
+                        }
+                        checks.Add(c);
+                    }
+                }
+                // the far arm's loop: its three pieces' turns from the chest on the free arm's mannequin
+                {
+                    var len = arm.Clips[armClip].length;
+                    var n = Mathf.Max(1, Mathf.RoundToInt(len * fps));
+                    var fr = new float[n * DollRig.FarNames.Length];
+                    for (int f = 0; f < n; f++)
+                    {
+                        arm.Sample(armClip, f / (float)fps);
+                        for (int k = 0; k < DollRig.FarNames.Length; k++) fr[f * 3 + k] = arm.Angle(FarFrom[DollRig.FarNames[k]]) - arm.Angle("chest");
+                    }
+                    file.arm = new DollTrack { length = n / (float)fps, frames = fr };
+                }
+                file.moves = moves.ToArray();
+                file.checks = checks.ToArray();
+                var full = Path.GetFullPath(outFile);
+                Directory.CreateDirectory(Path.GetDirectoryName(full));
+                File.WriteAllText(full, JsonUtility.ToJson(file));
+                if (outFile.StartsWith("Assets/")) AssetDatabase.ImportAsset(outFile, ImportAssetOptions.ForceUpdate);
+                // the game's solve and drawing against the test tool's, at every check frame, from the same piece files
+                // the game data (with the doll's pieces), loaded here when the editor hasn't yet
+                if (!Db.Loaded || Db.Data.Doll == null) Db.Load(File.ReadAllText("Assets/Resources/Data/game.json"));
+                var rig = DollRig.Make(Db.Data.Doll, file, out var why);
+                if (rig == null) return $"baked {outFile}, but the game can't read it: {why}" + log;
+                paint = new DollPaint(rig, (k, piece) => (kit[piece].Tex[k], new Rect(0, 0, 1, 1)), kit.Kits[0]);
+                var pose = new DollPose(rig);
+                float worstPin = 0, worstPx = 0; double sumPx = 0; long px = 0; var raisedOff = 0;
+                var grab = new Texture2D(d.W, d.H, TextureFormat.RGBA32, false);
+                try
+                {
+                    foreach (var c in checks)
+                    {
+                        var mv = rig.Move(c.move);
+                        pose.Raised = false;
+                        pose.Solve(mv, c.t, null, 0, 0, c.armT);
+                        for (int i = 0; i < rig.N; i++) worstPin = Mathf.Max(worstPin, (pose.P[i] - new Vector2(c.p[2 * i], c.p[2 * i + 1])).magnitude);
+                        if (pose.Raised != c.raised) raisedOff++;
+                        paint.Draw(pose);
+                        var game = paint.Read();
+                        var bm = BakeMoves[Array.FindIndex(BakeMoves, b => b.name == c.move)];
+                        d.Raised = false;
+                        Pose(d, pu, bm.clip, c.t);
+                        d.Render();
+                        RenderTexture.active = d.Out;
+                        grab.ReadPixels(new Rect(0, 0, d.W, d.H), 0, 0);
+                        grab.Apply();
+                        RenderTexture.active = null;
+                        var tool = grab.GetPixels32();
+                        for (int j = 0; j < tool.Length; j++)
+                        {
+                            float e = Mathf.Max(Mathf.Max(Mathf.Abs(tool[j].r - game[j].r), Mathf.Abs(tool[j].g - game[j].g)), Mathf.Max(Mathf.Abs(tool[j].b - game[j].b), Mathf.Abs(tool[j].a - game[j].a)));
+                            if (tool[j].a == 0 && game[j].a == 0) continue;
+                            worstPx = Mathf.Max(worstPx, e); sumPx += e; px++;
+                        }
+                    }
+                }
+                finally { UnityEngine.Object.DestroyImmediate(grab); }
+                return $"baked {outFile}: {file.moves.Length} moves, {names.Count} pieces, {d.W}x{d.H} texels, feet spot {d.Target.x:0},{d.Target.y:0}, pivot {file.pivotX:0},{file.pivotY:0}, "
+                    + $"far arm loop {file.arm.length:0.000} s; {note}{log}\ncheck ({checks.Count} frames): game pins vs tool pins worst {worstPin:0.000} texels, raised flag differs in {raisedOff}; "
+                    + $"pictures: worst channel difference {worstPx:0} of 255, mean {(px > 0 ? sumPx / px : 0):0.000} over {px} drawn pixels";
+            }
+            catch (Exception e) { Debug.LogException(e); return "bake failed: " + e.GetType().Name + ": " + e.Message + " at " + e.StackTrace?.Split('\n')[0]; }
+            finally
+            {
+                paint?.Dispose();
+                d?.Destroy();
+                UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene);
+                ForgetKit();
+            }
+        }
+
+        /// <summary>One clip at one time through the whole solve (as a sheet cell).</summary>
+        static void Pose(Doll d, Puppet pu, int clip, float t)
+        {
+            pu.Sample(clip, t);
+            d.SampleArm(t);
+            d.ArmW = ArmW(pu, clip, t);
+            d.OneHot(clip);
+            d.UpdateRaised();
+            d.Place();
+        }
+
+        /// <summary>A move's wind-up end and its release from the faster hand's speed: the fastest stretch, where it
+        /// starts and where it has slowed to 30% again.</summary>
+        static (float wind, float release) SpeedBeats(Puppet pu, int clip)
+        {
+            var len = pu.Clips[clip].length;
+            int n = Mathf.RoundToInt(len * 60);
+            float bestPeak = 0; int bestF = 0; string bestHand = "hand_R";
+            var speeds = new Dictionary<string, float[]>();
+            foreach (var hand in new[] { "hand_R", "hand_L" })
+            {
+                var at = new Vector3[n + 1];
+                for (int f = 0; f <= n; f++) { pu.Sample(clip, f / 60f); at[f] = pu[hand].position; }
+                var sp = new float[n];
+                for (int f = 0; f < n; f++) sp[f] = (at[f + 1] - at[f]).magnitude;
+                speeds[hand] = sp;
+                for (int f = 0; f < n; f++) if (sp[f] > bestPeak) { bestPeak = sp[f]; bestF = f; bestHand = hand; }
+            }
+            var s = speeds[bestHand];
+            int a = bestF; while (a > 0 && s[a - 1] > bestPeak * 0.3f) a--;
+            int b = bestF; while (b < n - 1 && s[b + 1] > bestPeak * 0.3f) b++;
+            return (a / 60f, (b + 1) / 60f);
         }
 
         static void SetGear(Kit kit, string gear)
