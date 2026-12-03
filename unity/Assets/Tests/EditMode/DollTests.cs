@@ -407,7 +407,7 @@ namespace Drakepg.Tests
                 Assert.AreEqual("head", Put("scale_coif"));
                 Assert.AreEqual("head arm_near_lower hand_near arm_far_lower hand_far", Put("ridgeplate_gauntlets"));
                 Assert.AreEqual("head arm_near_lower hand_near arm_far_lower hand_far leg_near_lower foot_near leg_far_lower foot_far", Put("ridgeplate_boots"));
-                Assert.AreEqual("hips chest head arm_near_upper arm_near_lower hand_near arm_far_upper arm_far_lower hand_far leg_near_upper leg_near_lower foot_near leg_far_upper leg_far_lower foot_far", Put("scale_mail"));
+                Assert.AreEqual("hips chest head arm_near_upper arm_near_lower hand_near arm_far_upper arm_far_lower hand_far leg_near_upper leg_near_lower foot_near leg_far_upper leg_far_lower foot_far", Put("ridgeplate"));
                 // leg armor goes over the body armor's thighs
                 Assert.AreEqual("hips chest head arm_near_upper arm_near_lower hand_near arm_far_upper arm_far_lower hand_far leg_near_lower foot_near leg_far_lower foot_far", Put("leather_leggings"));
                 Assert.IsTrue(p.Unequip("helm"));

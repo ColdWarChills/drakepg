@@ -554,7 +554,6 @@ export const ITEMS: ItemDef[] = [
     price: 260,
     iconColor: 0x78909c,
     defense: { melee: 10, pierce: 11, magic: 4 },
-    kit: 'b',
     stats: { end: 1 },
   },
   {
