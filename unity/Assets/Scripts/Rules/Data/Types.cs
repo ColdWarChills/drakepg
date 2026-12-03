@@ -240,6 +240,8 @@ namespace Drakepg.Rules
         public Dictionary<string, double> Resists;
         public string Set;
         public Dictionary<string, Hands> Hands;
+        /// <summary>The paper hero's kit its pieces wear (DollDef.Kits; null: kit a). A stand-in until the gear art plan.</summary>
+        public string Kit;
         // accessory
         public double? Hp, Mp, Crit;
         // consumable
@@ -533,12 +535,23 @@ namespace Drakepg.Rules
     {
         public List<string> Kits = new List<string>();
         public List<DollPieceDef> Pieces = new List<DollPieceDef>();
+        /// <summary>Per weapon kind: how its art sits in the near fist in place of the kit's sword.</summary>
+        public Dictionary<string, DollHeld> Held = new Dictionary<string, DollHeld>();
     }
 
-    /// <summary>One piece: its drawing's size, pin and axis tip, where it hangs on its parent (px, y down), drawing order, slot.</summary>
+    /// <summary>A weapon kind in the paper hero's fist: an extra turn (degrees, + counterclockwise facing right) and a
+    /// factor on the item's own size (null: 1).</summary>
+    public class DollHeld
+    {
+        public double Turn;
+        public double? Size;
+    }
+
+    /// <summary>One piece: its drawing's size, pin and axis tip, where it hangs on its parent (px, y down), drawing order,
+    /// slot, and the slot whose worn piece dresses it instead (`Over`: the thighs' leg armor).</summary>
     public class DollPieceDef
     {
-        public string Name, Parent, Slot;
+        public string Name, Parent, Slot, Over;
         public double[] Size, Pin, Tip, At;
         public int Order;
     }

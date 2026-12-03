@@ -23,25 +23,47 @@ namespace Drakepg
         readonly Material pieceMat, resolveMat;
         readonly Texture[] tex;
         readonly Rect[] uv;
+        /// <summary>Per piece as drawn now: its drawing's size and pin (px, y down, as the rig's), an extra turn
+        /// (degrees), and whether it is drawn at all. The rig's own until a weapon is held in place of the sword (Hold).</summary>
+        readonly Vector2[] size, pin;
+        readonly float[] turn;
+        readonly bool[] hidden;
         /// <summary>Copies of the picture for afterimages, reused in turn.</summary>
         readonly Texture2D[] snaps = new Texture2D[4];
         readonly Sprite[] snapSprites = new Sprite[4];
         int nextSnap;
         static readonly int AlphaId = Shader.PropertyToID("_Alpha");
+        static readonly int TintId = Shader.PropertyToID("_Tint");
+        /// <summary>A Sigil's glow round one piece (-1: none): its colour, strength (Fx.SigilLook's pulse, 2 to its
+        /// peak) and the rings' distances out from it (texels).</summary>
+        int glowPiece = -1;
+        Color glowColor;
+        float glowStrength;
+        Vector2 glowRings;
         static bool CanCopy => (SystemInfo.copyTextureSupport & UnityEngine.Rendering.CopyTextureSupport.RTToTexture) != 0;
 
-        /// <summary>`look(kit piece)`: a piece's drawing for a kit (null: missing). Throws if the shaders are missing.</summary>
-        public DollPaint(DollRig rig, Func<string, string, (Texture tex, Rect uv)> look, string kit)
+        /// <summary>
+        /// `look(kit piece)`: a piece's drawing for a kit (null: missing). `pad`: texels added to the baked picture's left,
+        /// right, bottom and top (x, y, z, w), room for weapons longer than the kit's sword (DollGear.Reach); the feet
+        /// stay on the sprite's pivot. Throws if the shaders are missing.
+        /// </summary>
+        public DollPaint(DollRig rig, Func<string, string, (Texture tex, Rect uv)> look, string kit, Vector4 pad = default)
         {
             Rig = rig;
             var m = rig.Motion;
-            W = m.w; H = m.h;
-            Target = new Vector2(m.targetX, m.targetY);
+            int l = Mathf.Max(0, Mathf.CeilToInt(pad.x)), b = Mathf.Max(0, Mathf.CeilToInt(pad.z));
+            W = m.w + l + Mathf.Max(0, Mathf.CeilToInt(pad.y));
+            H = m.h + b + Mathf.Max(0, Mathf.CeilToInt(pad.w));
+            Target = new Vector2(m.targetX + l, m.targetY + b);
             var ps = Resources.Load<Shader>("Fx/DollPiece");
             var rs = Resources.Load<Shader>("Fx/DollResolve");
             if (ps == null || rs == null || !ps.isSupported || !rs.isSupported) throw new Exception("the doll's drawing shaders are missing");
             tex = new Texture[rig.N];
             uv = new Rect[rig.N];
+            size = (Vector2[])rig.Size.Clone();
+            pin = (Vector2[])rig.Pin.Clone();
+            turn = new float[rig.N];
+            hidden = new bool[rig.N];
             for (int i = 0; i < rig.N; i++)
             {
                 var (t, r) = look(kit, rig.Names[i]);
@@ -58,7 +80,7 @@ namespace Drakepg
             };
             // drawn on the GPU only (no copy kept in memory), unless this GPU must read it back each frame
             if (CanCopy) Live.Apply(false, true);
-            Sprite = Sprite.Create(Live, new Rect(0, 0, W, H), new Vector2(m.pivotX / W, m.pivotY / H), m.ppu, 0, SpriteMeshType.FullRect);
+            Sprite = Sprite.Create(Live, new Rect(0, 0, W, H), new Vector2((m.pivotX + l) / W, (m.pivotY + b) / H), m.ppu, 0, SpriteMeshType.FullRect);
             Sprite.name = "paper hero";
         }
 
@@ -68,6 +90,35 @@ namespace Drakepg
             if (t == null) return;
             tex[piece] = t; uv[piece] = r;
         }
+
+        /// <summary>
+        /// Something else held in place of a piece (the weapon in hand for the kit's sword): its drawing, `pinAt` its
+        /// size and pin (px, y down, at the rig's scale), turned `extra` degrees from the piece's angle. A null drawing
+        /// leaves the place empty (an empty hand).
+        /// </summary>
+        public void Hold(int piece, Texture t, Rect r, Vector2 drawn, Vector2 pinAt, float extra)
+        {
+            hidden[piece] = t == null;
+            if (t == null) return;
+            tex[piece] = t; uv[piece] = r;
+            size[piece] = drawn; pin[piece] = pinAt; turn[piece] = extra;
+        }
+
+        /// <summary>
+        /// A Sigil's glow round a piece (the weapon in hand), as Fx.SigilGlow lays it round today's hero's weapon: copies
+        /// of the piece in `color` in two rings `rings` texels out (8 each), under it, each at 0.05 x `strength` (the outer
+        /// ring half). Strength 0 or piece -1: none.
+        /// </summary>
+        public void Glow(int piece, Color color, float strength, Vector2 rings)
+        {
+            glowPiece = strength > 0 ? piece : -1;
+            glowColor = color;
+            glowStrength = strength;
+            glowRings = rings;
+        }
+
+        /// <summary>The drawing a piece wears now (null: none drawn), for checks.</summary>
+        public Texture Wearing(int piece) => hidden[piece] ? null : tex[piece];
 
         static RenderTexture Rt(int w, int h, bool mips)
         {
@@ -86,10 +137,15 @@ namespace Drakepg
             GL.PushMatrix();
             GL.LoadPixelMatrix(0, W, 0, H);
             pieceMat.SetFloat(AlphaId, 1);
+            pieceMat.SetColor(TintId, new Color(0, 0, 0, 0));
             var s = Rig.Motion.scale;
-            foreach (var i in Rig.DrawOrder) Piece(pose, i, s, 1);
+            foreach (var i in Rig.DrawOrder)
+            {
+                if (i == glowPiece) Halo(pose, i, s);
+                Piece(pose, i, s, 1);
+            }
             // the sword arm across his face: the head again over it, from its neck pin up (the neck stays tucked under the chest)
-            if (pose.HeadOver) Piece(pose, Rig.Head, s, Rig.Pin[Rig.Head].y / Rig.Size[Rig.Head].y);
+            if (pose.HeadOver) Piece(pose, Rig.Head, s, pin[Rig.Head].y / size[Rig.Head].y);
             GL.PopMatrix();
             Graphics.SetRenderTarget(output);
             GL.Clear(true, true, new Color(0, 0, 0, 0));
@@ -111,18 +167,39 @@ namespace Drakepg
             }
         }
 
-        /// <summary>One piece; `cut` &lt; 1: only the top part of its drawing (from that fraction of its height up).</summary>
-        void Piece(DollPose pose, int i, float s, float cut)
+        /// <summary>The glow's rings of tinted copies under piece `i`.</summary>
+        void Halo(DollPose pose, int i, float s)
         {
+            if (hidden[i]) return;
+            pieceMat.SetColor(TintId, new Color(glowColor.r, glowColor.g, glowColor.b, 1));
+            for (int ring = 0; ring < 2; ring++)
+            {
+                pieceMat.SetFloat(AlphaId, Mathf.Clamp01(0.05f * glowStrength * (ring == 0 ? 1 : 0.5f)));
+                var d = ring == 0 ? glowRings.x : glowRings.y;
+                for (int k = 0; k < 8; k++)
+                {
+                    var a = (k + ring * 0.5f) / 8f * Mathf.PI * 2;
+                    Piece(pose, i, s, 1, new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d);
+                }
+            }
+            pieceMat.SetColor(TintId, new Color(0, 0, 0, 0));
+            pieceMat.SetFloat(AlphaId, 1);
+        }
+
+        /// <summary>One piece; `cut` &lt; 1: only the top part of its drawing (from that fraction of its height up);
+        /// `shift`: moved by that many texels.</summary>
+        void Piece(DollPose pose, int i, float s, float cut, Vector2 shift = default)
+        {
+            if (hidden[i]) return;
             pieceMat.mainTexture = tex[i];
             pieceMat.SetPass(0);
-            var size = Rig.Size[i];
-            var pin = Rig.Pin[i];
-            float y0 = -(size.y - pin.y) * s, y1 = pin.y * s;
+            var sz = size[i];
+            var pn = pin[i];
+            float y0 = -(sz.y - pn.y) * s, y1 = pn.y * s;
             var from = 1 - cut;
             var r = uv[i];
             var part = new Rect(r.x, r.y + r.height * from, r.width, r.height * cut);
-            Quad(-pin.x * s, Mathf.Lerp(y0, y1, from), (size.x - pin.x) * s, y1, pose.P[i] + Target, pose.A[i], part);
+            Quad(-pn.x * s, Mathf.Lerp(y0, y1, from), (sz.x - pn.x) * s, y1, pose.P[i] + Target + shift, pose.A[i] + turn[i], part);
         }
 
         static void Quad(float x0, float y0, float x1, float y1, Vector2 at, float deg, Rect uv)

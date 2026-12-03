@@ -1,3 +1,5 @@
+import type { ArmorSlot, WeaponKind } from './types';
+
 /**
  * The paper hero (2026-11-29, his pick: a jointed paper doll with brass pins): stiff paper pieces that turn about their
  * pins, each wearing its own gear. One drawing per piece and kit is game art `doll_<kit>_<piece>` (src/assets/art); the
@@ -7,7 +9,10 @@
  * - `tip`: the end of the piece's axis (from the pin), the direction a bone of the moves points it.
  * - `order`: drawing order, low first (the far arm behind everything, the near arm and sword in front).
  * - `slot`: the gear slot whose kit it wears (helm = head; body = chest, hips, upper arms and thighs; gloves = forearms
- *   and hands; boots = shins and feet; weapon = the sword).
+ *   and hands; boots = shins and feet; weapon = the sword). A worn armor piece names its kit (`ArmorDef.kit`, default
+ *   'a'); an empty slot wears kit 'a'.
+ * - `over`: a worn piece in this slot dresses it instead (the thighs: leg armor over the body armor's).
+ * - `held`: the equipped weapon's own art in the near (right) fist in place of the kit's sword, per weapon kind.
  *
  * The moves (idle, attack, cast, hit, die, run) are baked on the designer's PC from Unity's sample mannequin into
  * unity/Assets/Resources/DollMotion/ (git-ignored, unity/Assets/Editor/DollTest.cs `Bake`); without them the game
@@ -17,6 +22,7 @@ export interface DollPieceDef {
   name: string;
   parent: string | null;
   slot: 'helm' | 'body' | 'gloves' | 'boots' | 'weapon';
+  over?: ArmorSlot;
   size: [number, number];
   pin: [number, number];
   tip: [number, number];
@@ -24,14 +30,35 @@ export interface DollPieceDef {
   order: number;
 }
 
+/**
+ * How a kind of weapon sits in the near fist in place of the kit's sword: its upright art (`WeaponDef.art`) hangs on the
+ * sword's pin by its grip point (`grip`, the art's middle across), along the sword's axis, its length `size` x the
+ * hero's height as on today's hero. Measured on stills at 3x (week plan job 4).
+ */
+export interface DollHeld {
+  /** Extra turn in degrees, + = counterclockwise as he faces right (the tip toward his back when it points up). */
+  turn: number;
+  /** Times the item's own `size` (default 1). */
+  size?: number;
+}
+
 export interface DollDef {
   /** The kits drawn so far: `a` the look he picked, `b` steel plate. */
   kits: string[];
   pieces: DollPieceDef[];
+  held: Record<WeaponKind, DollHeld>;
 }
 
 export const DOLL: DollDef = {
   kits: ['a', 'b'],
+  held: {
+    sword: { turn: 0 },
+    axe: { turn: 0 },
+    hammer: { turn: 0 },
+    dagger: { turn: 0 },
+    staff: { turn: 0 },
+    wand: { turn: 0 },
+  },
   pieces: [
     { name: 'hips', parent: null, slot: 'body', size: [162, 127], pin: [80.54, 62.91], tip: [80.29, 31.42], order: 9 },
     { name: 'chest', parent: 'hips', slot: 'body', size: [191, 256], pin: [113.55, 241.62], tip: [110.8, 36.37], at: [80.29, 31.42], order: 8 },
@@ -43,10 +70,10 @@ export const DOLL: DollDef = {
     { name: 'arm_far_upper', parent: 'chest', slot: 'body', size: [144, 236], pin: [65.28, 54.81], tip: [89.34, 190.8], at: [176.87, 67.3], order: 3 },
     { name: 'arm_far_lower', parent: 'arm_far_upper', slot: 'gloves', size: [83, 182], pin: [39.38, 39.28], tip: [39.72, 155.53], at: [89.34, 190.8], order: 2 },
     { name: 'hand_far', parent: 'arm_far_lower', slot: 'gloves', size: [96, 134], pin: [56.44, 23.53], tip: [48.52, 125.08], at: [39.72, 155.53], order: 1 },
-    { name: 'leg_near_upper', parent: 'hips', slot: 'body', size: [135, 286], pin: [68.11, 52.13], tip: [65, 243.34], at: [37.58, 89.53], order: 12 },
+    { name: 'leg_near_upper', parent: 'hips', slot: 'body', over: 'legs', size: [135, 286], pin: [68.11, 52.13], tip: [65, 243.34], at: [37.58, 89.53], order: 12 },
     { name: 'leg_near_lower', parent: 'leg_near_upper', slot: 'boots', size: [122, 281], pin: [57.3, 49.56], tip: [59.98, 250.14], at: [65, 243.34], order: 11 },
     { name: 'foot_near', parent: 'leg_near_lower', slot: 'boots', size: [161, 115], pin: [42.11, 27.71], tip: [149.95, 93.22], at: [59.98, 250.14], order: 10 },
-    { name: 'leg_far_upper', parent: 'hips', slot: 'body', size: [135, 286], pin: [68.11, 52.13], tip: [65, 243.34], at: [105.62, 78.71], order: 6 },
+    { name: 'leg_far_upper', parent: 'hips', slot: 'body', over: 'legs', size: [135, 286], pin: [68.11, 52.13], tip: [65, 243.34], at: [105.62, 78.71], order: 6 },
     { name: 'leg_far_lower', parent: 'leg_far_upper', slot: 'boots', size: [122, 281], pin: [57.3, 49.56], tip: [59.98, 250.14], at: [65, 243.34], order: 5 },
     { name: 'foot_far', parent: 'leg_far_lower', slot: 'boots', size: [161, 115], pin: [42.11, 27.71], tip: [149.95, 93.22], at: [59.98, 250.14], order: 4 },
   ],

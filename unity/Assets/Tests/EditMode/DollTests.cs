@@ -45,7 +45,7 @@ namespace Drakepg.Tests
             var all = moves.Concat(DollRig.Needed.Where(n => moves.All(mv => mv.name != n)).Select(n => Made(n, 1, (i, k) => 0))).ToArray();
             var m = new DollMotionFile
             {
-                version = DollRig.Version, fps = 30, scale = 1, w = 64, h = 64,
+                version = DollRig.Version, fps = 30, scale = 1, w = 64, h = 64, ppu = 200,
                 pieces = Db.Data.Doll.Pieces.Select(p => p.Name).ToArray(), moves = all,
                 arm = new DollTrack { length = 1 / 30f, frames = new float[DollRig.FarNames.Length] },
             };
@@ -189,9 +189,10 @@ namespace Drakepg.Tests
                 Saves.PaperHero = false;
                 Assert.IsFalse(DollHero.For(Player.CreateNew("Hero", "warrior")), "switch off");
                 Saves.PaperHero = true;
-                var other = Db.Data.Classes.First(c => c.Id != "warrior").Id;
-                Assert.IsFalse(DollHero.For(Player.CreateNew("Hero", other)), "not a warrior");
-                Assert.IsNotNull(DollHero.Why(Player.CreateNew("Hero", other)));
+                // every class alike (the doll holds the hero's own weapon): only the moves file or the art can say no
+                var warrior = DollHero.Why(Player.CreateNew("Hero", "warrior"));
+                foreach (var c in Db.Data.Classes)
+                    Assert.AreEqual(warrior, DollHero.Why(Player.CreateNew("Hero", c.Id)), c.Id);
             }
             finally { Saves.PaperHero = was; }
         }
@@ -331,6 +332,114 @@ namespace Drakepg.Tests
                     }
                     Assert.LessOrEqual((hi - lo) * pxPerTexel, 2, $"{DollStride.FootNames[k]} planted from frame {f} to {end}");
                 }
+            }
+        }
+
+        [Test]
+        public void EveryArmorPieceDressesPiecesThatAreDrawn()
+        {
+            var doll = Db.Data.Doll;
+            var armor = Db.Data.Items.Where(i => i.IsArmor).ToList();
+            Assert.Greater(armor.Count, 40);
+            foreach (var a in armor)
+            {
+                if (a.Kit != null) CollectionAssert.Contains(doll.Kits, a.Kit, a.Id + ": a kit the doll has");
+                var kit = DollGear.KitOf(a, doll);
+                var pieces = DollGear.PiecesOf(a, doll);
+                Assert.IsNotEmpty(pieces, a.Id + " (" + (a.Slot ?? "body") + ") dresses no piece");
+                foreach (var piece in pieces)
+                    Assert.IsTrue(Art.Has(DollHero.PieceKey(kit, piece)), $"{a.Id}: no drawing {DollHero.PieceKey(kit, piece)}");
+            }
+            // an empty slot: kit a
+            Assert.AreEqual(DollGear.BaseKit, DollGear.KitOf(null, doll));
+            foreach (var p in doll.Pieces) Assert.IsTrue(Art.Has(DollHero.PieceKey(DollGear.BaseKit, p.Name)), p.Name);
+        }
+
+        [Test]
+        public void EveryWeaponKindHasItsPlaceInTheFist()
+        {
+            var rig = Rig();
+            var doll = Db.Data.Doll;
+            var sword = Index("sword");
+            Assert.AreEqual(sword, rig.Weapon, "the sword is the weapon piece");
+            foreach (var w in Db.Data.Items.Where(i => i.IsWeapon))
+            {
+                Assert.IsTrue(doll.Held.ContainsKey(Db.WeaponKind(w)), w.Id + ": its kind " + Db.WeaponKind(w));
+                Assert.IsTrue(w.Art != null && Art.Has(w.Art), w.Id + ": its art");
+                var art = new Vector2(100, 400);
+                var (size, pin, turn) = DollGear.Hold(rig, doll, w, art, 960);
+                var held = doll.Held[Db.WeaponKind(w)];
+                // as long as in today's hero's hand (rig scale 1 here), held by the grip at the art's middle across
+                Assert.AreEqual((float)((w.Size ?? 0.6) * (held.Size ?? 1) * 960), size.y, 0.01f, w.Id);
+                Assert.AreEqual(size.x / 2, pin.x, 0.01f, w.Id);
+                Assert.AreEqual((float)(w.Grip ?? 0.85) * size.y, pin.y, 0.01f, w.Id);
+                Assert.AreEqual(rig.Rest[sword] - 90 + (float)held.Turn, turn, 0.01f, w.Id);
+            }
+        }
+
+        [Test]
+        public void GearDressesOnlyItsOwnPiecesAndMakesNoTextures()
+        {
+            var rig = Rig();
+            var a = new Texture2D(4, 4) { name = "kit a" };
+            var b = new Texture2D(4, 4) { name = "kit b" };
+            DollPaint paint = null;
+            try
+            {
+                paint = new DollPaint(rig, (k, piece) => (k == "b" ? b : a, new Rect(0, 0, 1, 1)), "a");
+                var dress = new DollDress(rig, Db.Data.Doll, paint, (k, piece) => (k == "b" ? b : a, new Rect(0, 0, 1, 1)), "a");
+                var p = Player.CreateNew("Hero", "mage");
+                foreach (var slot in DollGear.ArmorSlots) p.Data.Equipment[slot] = null;
+                Assert.IsTrue(dress.Dress(p), "the first dressing");
+                Assert.IsFalse(dress.Dress(p), "nothing changed");
+                string Kit(string piece) => dress.Kits[rig.IndexOf(piece)];
+                Assert.IsTrue(rig.Names.Where(n => n != "sword").All(n => Kit(n) == "a"), "bare: kit a");
+                Assert.AreEqual(p.Weapon, dress.Weapon, "the mage's staff in hand");
+                Assert.IsNotNull(paint.Wearing(rig.Weapon), "drawn in place of the sword");
+                string Put(string id)
+                {
+                    var g = p.MakeGear(id);
+                    p.Data.Gear.Add(g);
+                    Assert.IsTrue(p.Equip(g.Uid), id);
+                    dress.Dress(p);
+                    return string.Join(" ", rig.Names.Where(n => n != "sword" && Kit(n) == "b"));
+                }
+                Assert.AreEqual("head", Put("scale_coif"));
+                Assert.AreEqual("head arm_near_lower hand_near arm_far_lower hand_far", Put("ridgeplate_gauntlets"));
+                Assert.AreEqual("head arm_near_lower hand_near arm_far_lower hand_far leg_near_lower foot_near leg_far_lower foot_far", Put("ridgeplate_boots"));
+                Assert.AreEqual("hips chest head arm_near_upper arm_near_lower hand_near arm_far_upper arm_far_lower hand_far leg_near_upper leg_near_lower foot_near leg_far_upper leg_far_lower foot_far", Put("scale_mail"));
+                // leg armor goes over the body armor's thighs
+                Assert.AreEqual("hips chest head arm_near_upper arm_near_lower hand_near arm_far_upper arm_far_lower hand_far leg_near_lower foot_near leg_far_lower foot_far", Put("leather_leggings"));
+                Assert.IsTrue(p.Unequip("helm"));
+                dress.Dress(p);
+                Assert.AreEqual("a", Kit("head"), "the helm taken off: kit a");
+                Put("iron_sword");
+                Assert.AreEqual("iron_sword", dress.Weapon.Id, "the new weapon in hand");
+                Assert.IsTrue(p.Unequip("weapon"));
+                dress.Dress(p);
+                Assert.IsNull(dress.Weapon);
+                Assert.IsNull(paint.Wearing(rig.Weapon), "an empty hand");
+                // fifty changes in a row, each drawn: no new textures
+                var pose = new DollPose(rig);
+                pose.Solve(rig.Move("idle"), 0, null, 0, 0, 0);
+                paint.Draw(pose);
+                var before = Resources.FindObjectsOfTypeAll<Texture>().Length;
+                var coif = p.MakeGear("scale_coif");
+                p.Data.Gear.Add(coif);
+                for (int k = 0; k < 50; k++)
+                {
+                    if (k % 2 == 0) Assert.IsTrue(p.Equip(coif.Uid));
+                    else Assert.IsTrue(p.Unequip("helm"));
+                    Assert.IsTrue(dress.Dress(p), "change " + k);
+                    paint.Draw(pose);
+                }
+                Assert.AreEqual(before, Resources.FindObjectsOfTypeAll<Texture>().Length, "live textures after 50 changes");
+            }
+            finally
+            {
+                paint?.Dispose();
+                UnityEngine.Object.DestroyImmediate(a);
+                UnityEngine.Object.DestroyImmediate(b);
             }
         }
     }

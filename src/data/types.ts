@@ -278,6 +278,12 @@ export interface ArmorDef extends ItemBase {
   /** Set this piece belongs to (src/data/sets.ts). */
   set?: string;
   /**
+   * The paper hero's kit (src/data/doll.ts `kits`) whose drawings this piece puts on the pieces of its slot. Default
+   * 'a'; an empty slot wears kit 'a' too. A stand-in until the art plan for gear looks (week plan job 4, 2026-12-03):
+   * plate and other heavy metal armor wear kit 'b' (steel plate), everything else kit 'a'.
+   */
+  kit?: string;
+  /**
    * Body armor only: wearing it, a hero is drawn from `char_<class>_<armor id>` (empty-handed, like `char_<class>_bare`)
    * when that art exists. Its fist anchors default to the class's bare art; set them here per class once measured.
    */

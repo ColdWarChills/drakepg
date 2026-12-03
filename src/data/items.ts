@@ -554,6 +554,7 @@ export const ITEMS: ItemDef[] = [
     price: 260,
     iconColor: 0x78909c,
     defense: { melee: 10, pierce: 11, magic: 4 },
+    kit: 'b',
     stats: { end: 1 },
   },
   {
@@ -667,6 +668,7 @@ export const ITEMS: ItemDef[] = [
     price: 620,
     iconColor: 0x607d8b,
     defense: { melee: 15, pierce: 15, magic: 6 },
+    kit: 'b',
     stats: { end: 2 },
   },
   {

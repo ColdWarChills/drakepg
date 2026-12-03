@@ -261,8 +261,9 @@ namespace Drakepg
         static int GroundOrder => Design.Depth(GroundY) - 60;
 
         /// <summary>
-        /// The paper hero (the "Paper hero" option, a warrior, the moves baked: DollHero.For), else null: today's hero.
-        /// It plays its moves on the beats the blows below give it; its figure shows the picture it draws.
+        /// The paper hero (the "Paper hero" option, the moves baked: DollHero.For), else null: today's hero. It plays its
+        /// moves on the beats the blows below give it (melee and pierce blows the attack, magic the cast: StyleOf picks
+        /// slash or bolt by damage type); its figure shows the picture it draws, in the hero's gear.
         /// </summary>
         DollHero heroDoll;
         bool heroDollTried;
@@ -281,8 +282,11 @@ namespace Drakepg
                     var holder = new GameObject("paper hero");
                     holder.transform.SetParent(World, false);
                     heroDoll = DollHero.Make(holder.transform);
+                    // dressed here, as each figure is made: a weapon swap shows when the spin rebuilds the figure
+                    if (heroDoll != null) heroDoll.FollowGear = false;
                 }
             }
+            heroDoll?.Refresh();
             return heroDoll != null ? Figure.CreateDoll(World, x, GroundY, PlayerLook, heroDoll.Sprite)
                 : Figure.Create(World, x, GroundY, PlayerLook, 1, weapon, sigil);
         }

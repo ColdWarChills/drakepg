@@ -9,13 +9,14 @@ namespace Drakepg
     /// clock (Walk, Stand: the run played by the ground he covers), and the menus over a screen show its picture
     /// (PanelPicture). The battle tells it its beats: a blow's wind-up,
     /// strike, impact and recovery, a cast's gathering and release, a hit, going down. On when the "Paper hero" option is
-    /// on, the moves file is baked (Resources/DollMotion/doll.json) and the kit's drawings are in the game; until the gear
-    /// is drawn on it (job 4 of docs/WEEK_PLAN_2026-11-30.md) it wears kit a and its own sword, so only a warrior.
+    /// on, the moves file is baked (Resources/DollMotion/doll.json) and the kit's drawings are in the game, for every
+    /// class. It wears the hero's gear (DollDress, job 4 of docs/WEEK_PLAN_2026-11-30.md): each piece its slot's kit, the
+    /// weapon in hand in his near (right) fist.
     /// </summary>
     public sealed class DollHero : MonoBehaviour
     {
-        /// <summary>The kit it wears until gear shows on it.</summary>
-        public const string Kit = "a";
+        /// <summary>The kit an empty slot wears (and every piece before it is dressed).</summary>
+        public const string Kit = DollGear.BaseKit;
 
         static DollRig rig;
         static string loadWhy;
@@ -59,7 +60,6 @@ namespace Drakepg
         /// <summary>Why this hero can't fight as the paper hero (null: it can).</summary>
         public static string Why(Player player)
         {
-            if (player.Data.ClassId != "warrior") return "the paper hero holds only its own sword so far (warriors)";
             if (Rig(out var why) == null) return why;
             foreach (var name in rig.Names)
                 if (!Art.Has(PieceKey(Kit, name))) return "the kit's drawing " + PieceKey(Kit, name) + " is missing (run scripts/unity_art.py)";
@@ -88,11 +88,14 @@ namespace Drakepg
             var r = Rig(out var why);
             if (r == null) return null;
             DollPaint paint;
-            try { paint = new DollPaint(r, Look, Kit); }
+            try { paint = new DollPaint(r, Look, Kit, Pad(r)); }
             catch (System.Exception e) { Debug.Log("drakepg paper hero: today's hero instead, " + e.Message); return null; }
             var d = host.gameObject.AddComponent<DollHero>();
             d.paint = paint;
+            d.dress = new DollDress(r, Db.Data.Doll, paint, Look, Kit);
             d.pose = new DollPose(r);
+            // today's hero's Sigil glow rings (3 and 6 design px, Fx.SigilGlow) in texels of this picture
+            d.glowRings = new Vector2(3, 6) * DollGear.HeroTexels(r, Session.Player?.Look ?? (Db.Data.Classes.Count > 0 ? Db.Data.Classes[0].Look : null)) / Figure.ArtHeight;
             d.idle = r.Move("idle");
             d.run = r.Move("run");
             if (d.run != null) d.stride = Stride(r);
@@ -105,6 +108,20 @@ namespace Drakepg
 
         static DollStride stride0;
         static DollRig strideOf;
+        static Vector4 pad0;
+        static DollRig padOf;
+
+        /// <summary>The room every weapon of the game needs around the baked picture (DollGear.Reach), once per rig.</summary>
+        static Vector4 Pad(DollRig r)
+        {
+            if (padOf == r) return pad0;
+            padOf = r;
+            var weapons = new System.Collections.Generic.List<ItemDef>();
+            foreach (var item in Db.Data.Items) if (item.IsWeapon) weapons.Add(item);
+            var look = Session.Player?.Look ?? (Db.Data.Classes.Count > 0 ? Db.Data.Classes[0].Look : null);
+            pad0 = DollGear.Reach(r, Db.Data.Doll, weapons, DollGear.HeroTexels(r, look));
+            return pad0;
+        }
 
         /// <summary>The run's stride, measured once per rig.</summary>
         static DollStride Stride(DollRig r)
@@ -138,6 +155,8 @@ namespace Drakepg
             sprite = null;
             if (Shown != null && Shown.paint != null)
             {
+                // a piece just put on or taken off in the menu shows in this frame
+                Shown.Refresh();
                 sprite = Shown.paint.Sprite;
                 return Shown.paint.Live;
             }
@@ -156,6 +175,10 @@ namespace Drakepg
         }
 
         DollPaint paint;
+        DollDress dress;
+        /// <summary>The Sigil glow's two rings (texels) and its pulse's clock.</summary>
+        Vector2 glowRings;
+        float glowT;
         DollPose pose;
         DollMove idle, run, cur, prev;
         DollStride stride;
@@ -166,6 +189,21 @@ namespace Drakepg
         float rate, from, phaseT, phaseFor;
         /// <summary>Walking: the ground covered (texels, the run's own measure) and the pace (texels a second).</summary>
         float walked, walkSpeed;
+
+        /// <summary>
+        /// Puts on every change of the hero's gear by itself, each frame (rooms and menus). A battle turns it off and
+        /// dresses it when it makes the hero's figure (Refresh): a weapon swap shows as the figure is made again mid-spin.
+        /// </summary>
+        public bool FollowGear = true;
+
+        /// <summary>What it wears (for checks).</summary>
+        public DollDress Dressed => dress;
+
+        /// <summary>Put on the hero's gear now; if anything changed, the picture is drawn again at once.</summary>
+        public void Refresh()
+        {
+            if (paint != null && dress != null && dress.Dress(Session.Player)) paint.Draw(pose);
+        }
 
         /// <summary>The picture the figure shows (drawn every frame).</summary>
         public Sprite Sprite => paint?.Sprite;
@@ -363,9 +401,26 @@ namespace Drakepg
                     break;
             }
             var t = cur == idle ? idleT : curT;
+            if (FollowGear || dress.Changes == 0) dress.Dress(Session.Player);
+            Glow(dt);
             if (blend < 1) pose.Solve(prev, prev == idle ? idleT : prevT, cur, t, blend, idleT);
             else pose.Solve(cur, t, null, 0, 0, idleT);
             paint.Draw(pose);
+        }
+
+        /// <summary>The weapon's Sigil glow, pulsing as today's hero's (Fx.SigilGlow: strength 2 to the tier's peak and
+        /// back, PulseMs each way), drawn into the picture round the weapon.</summary>
+        void Glow(float dt)
+        {
+            if (dress.Sigil == null || !Fx.SigilFx.TryGetValue(dress.Sigil, out var look) || paint.Rig.Weapon < 0)
+            {
+                paint.Glow(-1, default, 0, default);
+                return;
+            }
+            glowT += dt;
+            var u = Mathf.PingPong(glowT * 1000 / Mathf.Max(1, look.PulseMs), 1);
+            var eased = 0.5f - 0.5f * Mathf.Cos(u * Mathf.PI);
+            paint.Glow(paint.Rig.Weapon, Design.Hex(look.Glow), Mathf.Lerp(2, look.GlowPeak, eased), glowRings);
         }
 
         /// <summary>The get-hit's last part is cross-faded into standing over this long (s).</summary>

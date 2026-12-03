@@ -71,7 +71,8 @@ namespace Drakepg
     {
         public const int FrameHead = 3;
         public readonly int N;
-        public readonly string[] Names, Slots;
+        /// <summary>Per piece: its name, its gear slot, and the slot whose worn piece dresses it instead (null: none).</summary>
+        public readonly string[] Names, Slots, Over;
         public readonly int[] Parent, DrawOrder;
         /// <summary>Picture px, y down (as on the sheet).</summary>
         public readonly Vector2[] Size, Pin, Tip, At;
@@ -80,6 +81,8 @@ namespace Drakepg
         /// <summary>Parents first.</summary>
         public readonly int[] Solve;
         public readonly int Hips, Chest, Head, NearUpper;
+        /// <summary>The piece in the weapon slot (the kit's sword, pinned in the near fist; -1: none).</summary>
+        public readonly int Weapon = -1;
         /// <summary>The sword arm's pieces that can cross the face (DollPose.ArmNames).</summary>
         public readonly int[] Arm;
         /// <summary>The far arm's pieces, in the arm track's order.</summary>
@@ -99,6 +102,7 @@ namespace Drakepg
             N = m.pieces.Length;
             Names = m.pieces;
             Slots = new string[N];
+            Over = new string[N];
             Parent = new int[N];
             Size = new Vector2[N]; Pin = new Vector2[N]; Tip = new Vector2[N]; At = new Vector2[N];
             Rest = new float[N];
@@ -110,6 +114,8 @@ namespace Drakepg
             {
                 if (!index.TryGetValue(p.Name, out var i)) throw new Exception("the moves have no piece " + p.Name);
                 Slots[i] = p.Slot ?? "body";
+                Over[i] = string.IsNullOrEmpty(p.Over) ? null : p.Over;
+                if (Slots[i] == "weapon") Weapon = i;
                 Size[i] = V(p.Size); Pin[i] = V(p.Pin); Tip[i] = V(p.Tip); At[i] = p.At != null && p.At.Length == 2 ? V(p.At) : Vector2.zero;
                 Rest[i] = Mathf.Atan2(-(Tip[i].y - Pin[i].y), Tip[i].x - Pin[i].x) * Mathf.Rad2Deg;
                 order[i] = p.Order;

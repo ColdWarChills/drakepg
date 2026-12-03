@@ -554,7 +554,7 @@ namespace Drakepg
             void RenderHero()
             {
                 var c = Modal.Content;
-                // the paper hero when it is on (its own kit and sword until gear shows on it), else today's hero in the gear
+                // the paper hero when it is on (in the gear just put on: DollHero.PanelPicture), else today's hero in the gear
                 heroView = (DollHero.For(player) ? DollFigure(c, 150, 352, player.Look, 0.8f) : null) ?? HeroFigure(c, 150, 352, player.Look, player.Weapon, 0.8f);
 
                 foreach (var slot in HeroSlots) Slot(c, EqPos[slot].x, EqPos[slot].y, EquippedEntry(slot), slot, EqSize);

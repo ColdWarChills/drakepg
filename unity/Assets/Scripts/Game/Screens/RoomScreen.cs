@@ -1086,8 +1086,8 @@ namespace Drakepg
             }
         }
 
-        /// <summary>What the hero's figure shows: the paper hero shows neither weapon nor armor yet (week plan job 4), so a
-        /// gear swap keeps it; today's hero changes with the weapon in hand and the body armor.</summary>
+        /// <summary>What the hero's figure shows: the paper hero dresses itself in every gear change (DollDress), so a
+        /// gear swap keeps its figure; today's hero changes with the weapon in hand and the body armor.</summary>
         string GearKey()
         {
             if (DollHero.For(P)) return "paper hero";
