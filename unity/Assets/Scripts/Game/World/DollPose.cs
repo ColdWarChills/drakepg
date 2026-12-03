@@ -173,6 +173,151 @@ namespace Drakepg
 
         public DollMove Move(string name) => name != null && moves.TryGetValue(name, out var m) ? m : null;
         public bool Has(string name) => name != null && moves.ContainsKey(name);
+        /// <summary>A piece's index by name (-1: none).</summary>
+        public int IndexOf(string name) => Array.IndexOf(Names, name);
+    }
+
+    /// <summary>
+    /// The run played by the ground he covers instead of by the clock, so a planted foot keeps its place on the ground
+    /// (rooms walk him at any speed): from the baked run it measures, frame by frame, how far the foot on the ground
+    /// slides back under him (its ankle, while its sole is within <see cref="Contact"/> texels of the run's lowest); in
+    /// the air the run goes on at the planted feet's mean pace. Distances are texels of the doll's picture. Scene-free.
+    /// </summary>
+    public sealed class DollStride
+    {
+        /// <summary>A sole this close (texels) to the run's lowest stands on the ground.</summary>
+        public const float Contact = 15;
+        /// <summary>A planted stretch where the foot hardly moves back (or forward, lifting off) still covers this share
+        /// of the mean step, so the run's time always goes forward.</summary>
+        public const float MinStep = 0.1f;
+        public static readonly string[] FootNames = { "foot_near", "foot_far" };
+
+        public readonly DollMove Run;
+        public readonly int Frames;
+        /// <summary>Ground covered from frame 0 to frame f (texels), f = 0..Frames.</summary>
+        readonly float[] at;
+        /// <summary>Per frame: the feet on the ground (bit 0 the near foot, bit 1 the far one).</summary>
+        public readonly int[] OnGround;
+        /// <summary>Per frame and foot (near, far): the ankle's x and the sole's lowest y (texels from the feet spot).</summary>
+        public readonly float[] AnkleX, SoleY;
+        /// <summary>The run's lowest sole (texels from the feet spot).</summary>
+        public readonly float Ground;
+        /// <summary>The run's time whose legs are nearest the idle's first frame: a walk starts there.</summary>
+        public readonly float StartT;
+        /// <summary>Ground covered per loop (texels).</summary>
+        public float Cycle => at[Frames];
+        /// <summary>Ground covered per second at the run's own pace (texels).</summary>
+        public float NaturalSpeed => Cycle / Run.length;
+
+        /// <summary>The rig's run measured, or null (no looping run, or no foot ever on the ground).</summary>
+        public static DollStride Make(DollRig rig)
+        {
+            var run = rig?.Move("run");
+            if (run == null || !run.loop || run.length <= 0) return null;
+            if (rig.IndexOf(FootNames[0]) < 0 || rig.IndexOf(FootNames[1]) < 0) return null;
+            var s = new DollStride(rig, run);
+            return s.Cycle > 0 ? s : null;
+        }
+
+        DollStride(DollRig rig, DollMove run)
+        {
+            Run = run;
+            Frames = run.frames.Length / (DollRig.FrameHead + rig.N);
+            var pose = new DollPose(rig);
+            int[] feet = { rig.IndexOf(FootNames[0]), rig.IndexOf(FootNames[1]) };
+            AnkleX = new float[Frames * 2];
+            SoleY = new float[Frames * 2];
+            OnGround = new int[Frames];
+            Ground = float.MaxValue;
+            for (int f = 0; f < Frames; f++)
+            {
+                pose.Solve(run, f * run.length / Frames, null, 0, 0, 0);
+                for (int k = 0; k < 2; k++)
+                {
+                    AnkleX[f * 2 + k] = pose.P[feet[k]].x;
+                    SoleY[f * 2 + k] = Sole(rig, pose, feet[k]);
+                    Ground = Mathf.Min(Ground, SoleY[f * 2 + k]);
+                }
+            }
+            for (int f = 0; f < Frames; f++)
+                for (int k = 0; k < 2; k++)
+                    if (SoleY[f * 2 + k] - Ground < Contact) OnGround[f] |= 1 << k;
+            // each frame-to-frame stretch: how far the feet planted at both ends slide back
+            var step = new float[Frames];
+            var planted = new bool[Frames];
+            float sum = 0;
+            int n = 0;
+            for (int f = 0; f < Frames; f++)
+            {
+                int g = (f + 1) % Frames, c = 0;
+                float s = 0;
+                for (int k = 0; k < 2; k++)
+                    if ((OnGround[f] & OnGround[g] & (1 << k)) != 0) { s += AnkleX[f * 2 + k] - AnkleX[g * 2 + k]; c++; }
+                if (c == 0) continue;
+                step[f] = s / c;
+                planted[f] = true;
+                sum += step[f];
+                n++;
+            }
+            at = new float[Frames + 1];
+            if (n == 0 || sum <= 0) return;
+            var mean = sum / n;
+            for (int f = 0; f < Frames; f++) at[f + 1] = at[f] + (planted[f] ? Mathf.Max(step[f], mean * MinStep) : mean);
+            // the start: the legs (and hips) nearest standing
+            var idle = rig.Move("idle");
+            if (idle == null) return;
+            var stand = new float[rig.N];
+            pose.Solve(idle, 0, null, 0, 0, 0);
+            Array.Copy(pose.A, stand, rig.N);
+            var legs = new[] { "hips", "leg_near_upper", "leg_near_lower", "foot_near", "leg_far_upper", "leg_far_lower", "foot_far" };
+            float best = float.MaxValue;
+            for (int f = 0; f < Frames; f++)
+            {
+                var t = f * run.length / Frames;
+                pose.Solve(run, t, null, 0, 0, 0);
+                float d = 0;
+                foreach (var name in legs)
+                {
+                    var i = rig.IndexOf(name);
+                    if (i >= 0) d += Mathf.Abs(Mathf.DeltaAngle(stand[i], pose.A[i]));
+                }
+                if (d < best) { best = d; StartT = t; }
+            }
+        }
+
+        /// <summary>The lowest point of a foot's sole (its drawing's bottom edge) now, texels from the feet spot.</summary>
+        public static float Sole(DollRig rig, DollPose pose, int foot)
+        {
+            var pin = rig.Pin[foot];
+            var size = rig.Size[foot];
+            var s = rig.Motion.scale;
+            var heel = pose.P[foot] + DollPose.Rot(new Vector2(-pin.x, -(size.y - pin.y)) * s, pose.A[foot]);
+            var toe = pose.P[foot] + DollPose.Rot(new Vector2(size.x - pin.x, -(size.y - pin.y)) * s, pose.A[foot]);
+            return Mathf.Min(heel.y, toe.y);
+        }
+
+        /// <summary>The run's time once `dist` texels of ground are covered from its frame 0 (loops).</summary>
+        public float TimeAt(float dist)
+        {
+            var d = Mathf.Repeat(dist, Cycle);
+            int lo = 0, hi = Frames - 1;
+            while (lo < hi)
+            {
+                var mid = (lo + hi + 1) / 2;
+                if (at[mid] <= d) lo = mid; else hi = mid - 1;
+            }
+            var span = at[lo + 1] - at[lo];
+            var u = span > 0 ? Mathf.Clamp01((d - at[lo]) / span) : 0;
+            return (lo + u) * Run.length / Frames;
+        }
+
+        /// <summary>The ground covered from frame 0 at the run's time `t` (the inverse of TimeAt).</summary>
+        public float DistAt(float t)
+        {
+            var f = Mathf.Repeat(t, Run.length) / Run.length * Frames;
+            var f0 = Mathf.Clamp(Mathf.FloorToInt(f), 0, Frames - 1);
+            return Mathf.Lerp(at[f0], at[f0 + 1], f - f0);
+        }
     }
 
     /// <summary>

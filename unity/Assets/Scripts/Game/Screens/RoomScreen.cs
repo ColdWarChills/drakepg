@@ -1086,20 +1086,44 @@ namespace Drakepg
             }
         }
 
+        /// <summary>What the hero's figure shows: the paper hero shows neither weapon nor armor yet (week plan job 4), so a
+        /// gear swap keeps it; today's hero changes with the weapon in hand and the body armor.</summary>
         string GearKey()
         {
+            if (DollHero.For(P)) return "paper hero";
             var eq = P.Data.Equipment;
             return $"{eq[P.HandSlot]?.Uid}|{eq["body"]?.Uid}";
         }
 
-        /// <summary>The paper hero (one picture, sword and pins drawn in) walks the rooms when its art is there (2026-12-02);
-        /// battles still draw the hero from the class art with the held weapon.</summary>
+        /// <summary>The one still picture of the paper hero (sword and pins drawn in, 2026-12-02): walks the rooms when its
+        /// art is there and the live paper hero is off.</summary>
         const string PaperHero = "doll_hero";
+
+        /// <summary>The live paper hero walking the rooms (the "Paper hero" option, DollHero.For), else null.</summary>
+        DollHero playerDoll;
 
         Figure HeroFigure(float x, float y)
         {
             Figure fig;
-            if (Art.Has(PaperHero))
+            var who = DollHero.RoomHero(DollHero.For(P), Art.Has(PaperHero));
+            if (who == DollHero.RoomLook.Doll && playerDoll == null)
+            {
+                var holder = new GameObject("paper hero");
+                holder.transform.SetParent(World, false);
+                playerDoll = DollHero.Make(holder.transform, true);
+                if (playerDoll == null) UnityEngine.Object.Destroy(holder);
+            }
+            else if (who != DollHero.RoomLook.Doll && playerDoll != null)
+            {
+                UnityEngine.Object.Destroy(playerDoll.gameObject);
+                playerDoll = null;
+            }
+            if (playerDoll != null)
+            {
+                // the moves move him: no walk bob, sway or breath (Place)
+                fig = Figure.CreateDoll(World, x, y, P.Look, playerDoll.Sprite);
+            }
+            else if (who != DollHero.RoomLook.Today && Art.Has(PaperHero))
             {
                 var look = P.Look.Clone();
                 look.Art = new List<string> { PaperHero };
@@ -1693,7 +1717,12 @@ namespace Drakepg
             dt = Mathf.Min(dt, 0.1f);
             HandleKeys();
             HandlePointer();
-            if (leaving) return;
+            if (leaving)
+            {
+                // the screen fades out with him where he is: the paper hero's run holds too
+                playerDoll?.Hold();
+                return;
+            }
             var blocked = ModalOpen;
             MovePlayer(dt, blocked);
             if (cutscene == null) FollowView(dt);
@@ -1844,6 +1873,7 @@ namespace Drakepg
         void MovePlayer(float dt, bool blocked)
         {
             var p = player;
+            float x0 = p.X, y0 = p.Y;
             float vx = 0, vy = 0;
             if (!blocked)
             {
@@ -1935,6 +1965,7 @@ namespace Drakepg
             }
             ClampToWalk(p, minX, maxX);
             Place(p);
+            WalkDoll(p, x0, y0, dt);
             if (boss != null)
             {
                 Place(boss);
@@ -1947,6 +1978,25 @@ namespace Drakepg
                     ConfirmBoss();
                 }
             }
+        }
+
+        /// <summary>
+        /// The paper hero runs at the pace he really moved this frame (from x0, y0; placed already), so his planted foot
+        /// keeps its place on the ground; standing (or pushing against a wall) he stands.
+        /// </summary>
+        void WalkDoll(Actor p, float x0, float y0, float dt)
+        {
+            if (playerDoll == null || p.Fig == null || !p.Fig.IsDoll) return;
+            var moved = new Vector2(p.X - x0, p.Y - y0).magnitude;
+            if (!p.Moving || moved < 0.01f || dt <= 0)
+            {
+                playerDoll.Stand();
+                return;
+            }
+            // design px per texel of his picture, at his size here
+            var sprite = p.Fig.Body.sprite;
+            var px = Design.PixelsPerUnit / sprite.pixelsPerUnit * p.Fig.Body.transform.localScale.y * Mathf.Abs(p.Fig.transform.localScale.y);
+            playerDoll.Walk(DollHero.Pace(moved / dt, px));
         }
 
         void UpdateNpc(Npc npc)
@@ -2174,14 +2224,16 @@ namespace Drakepg
         {
             var t = Mathf.Clamp01((a.Y - Top) / (Bottom - Top));
             var s = a.Scale * (0.9f + 0.1f * t);
-            var bob = a.Moving ? -Mathf.Abs(Mathf.Sin(a.WalkT)) * 8 : 0;
-            var breathe = a.Moving ? 1 : 1 + Mathf.Sin(Now * 3 + a.X * 0.01f) * 0.015f;
             if (a.Fig == null) return;
+            // the paper hero's own moves bob, sway and breathe him
+            var still = a.Fig.IsDoll;
+            var bob = a.Moving && !still ? -Mathf.Abs(Mathf.Sin(a.WalkT)) * 8 : 0;
+            var breathe = a.Moving || still ? 1 : 1 + Mathf.Sin(Now * 3 + a.X * 0.01f) * 0.015f;
             a.Fig.transform.position = Design.World(a.X, a.Y + bob + a.Hop);
             a.Fig.Order = Design.Depth(a.Y);
             a.Fig.Facing = a.Facing;
             a.Fig.transform.localScale = new Vector3(s * a.Facing, s * breathe, 1);
-            a.Fig.transform.localRotation = Quaternion.Euler(0, 0, a.Moving ? -Mathf.Sin(a.WalkT) * 0.05f * Mathf.Rad2Deg : 0);
+            a.Fig.transform.localRotation = Quaternion.Euler(0, 0, a.Moving && !still ? -Mathf.Sin(a.WalkT) * 0.05f * Mathf.Rad2Deg : 0);
             if (a.Label != null)
             {
                 a.Label.style.left = a.X;
@@ -2277,6 +2329,8 @@ namespace Drakepg
             SaveLocation();
 
             Sfx.Play(m.Elite != null ? "warning" : m.Def.Lucky ? "coin" : "encounter");
+            // the paper hero stops as the monster jumps him
+            playerDoll?.Stand();
             Fx.WhiteFlash(m.Fig, 140);
             Fx.HitSparks(World, (m.X + player.X) / 2, m.Y - 80, false, true);
             labels.style.display = DisplayStyle.None;

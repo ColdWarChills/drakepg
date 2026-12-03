@@ -140,6 +140,8 @@ namespace Drakepg
                 if (openSpellbook != null) new UiButton(c, 960, 196, $"Spellbook ({Controls.Label("spellbook")})", () => modal.Close(openSpellbook), 190, 44, 18);
                 var skills = player.KnownSkills;
                 var perColumn = Math.Max(8, (skills.Count + 2) / 3);
+                // The paper hero (when it is on) stands in the third skill column while the skills leave it free (16 or fewer).
+                if (skills.Count <= 16 && DollHero.For(player)) InventoryPanel.DollFigure(c, 960, 515, player.Look, 0.8f);
                 for (int i = 0; i < skills.Count && i < perColumn * 3; i++)
                 {
                     var skill = skills[i];

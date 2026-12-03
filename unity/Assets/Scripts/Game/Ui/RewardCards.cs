@@ -141,6 +141,8 @@ namespace Drakepg
             var key = look.Bare?.Select(b => b.Art).FirstOrDefault(Art.Has) ?? Art.Pick(look.Art);
             if (key == null) return;
             var size = Art.Size(Art.Get(key));
+            // the paper hero (when it is on) at the same size: the bare art's height is `height`
+            if (size.y > 0 && DollHero.For(player) && InventoryPanel.DollPicture(root, x, y, height / size.y) != null) return;
             var w = size.y > 0 ? height * size.x / size.y : height;
             Ui.Image(root, x, y, w, height, key, 0.5f, 1);
         }

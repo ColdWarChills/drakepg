@@ -5,7 +5,9 @@ namespace Drakepg
 {
     /// <summary>
     /// The paper hero in a fight: its moves played on the battle's clock (Anim: the x2 speed, the hit stop and the slow
-    /// motion), drawn every frame into the picture its figure shows. The battle tells it its beats: a blow's wind-up,
+    /// motion), drawn every frame into the picture its figure shows. In rooms it stands and walks on the room's plain
+    /// clock (Walk, Stand: the run played by the ground he covers), and the menus over a screen show its picture
+    /// (PanelPicture). The battle tells it its beats: a blow's wind-up,
     /// strike, impact and recovery, a cast's gathering and release, a hit, going down. On when the "Paper hero" option is
     /// on, the moves file is baked (Resources/DollMotion/doll.json) and the kit's drawings are in the game; until the gear
     /// is drawn on it (job 4 of docs/WEEK_PLAN_2026-11-30.md) it wears kit a and its own sword, so only a warrior.
@@ -76,8 +78,12 @@ namespace Drakepg
             return (t, new Rect(r.x / t.width, r.y / t.height, r.width / t.width, r.height / t.height));
         }
 
-        /// <summary>A paper hero for this figure's picture, or null if it can't be made (said in the log).</summary>
-        public static DollHero Make(Transform host)
+        /// <summary>
+        /// A paper hero for this figure's picture, or null if it can't be made (said in the log). `roomTime`: its moves
+        /// run on the room's plain clock (Time.deltaTime, at most 0.1 s a frame like the room's), not the battle's.
+        /// `shared`: the panels opened over this screen show its picture (Shown) instead of drawing their own.
+        /// </summary>
+        public static DollHero Make(Transform host, bool roomTime = false, bool shared = true)
         {
             var r = Rig(out var why);
             if (r == null) return null;
@@ -88,24 +94,135 @@ namespace Drakepg
             d.paint = paint;
             d.pose = new DollPose(r);
             d.idle = r.Move("idle");
+            d.run = r.Move("run");
+            if (d.run != null) d.stride = Stride(r);
             d.cur = d.prev = d.idle;
+            d.roomTime = roomTime;
+            if (shared) Shown = d;
             d.Step(0);
             return d;
         }
 
+        static DollStride stride0;
+        static DollRig strideOf;
+
+        /// <summary>The run's stride, measured once per rig.</summary>
+        static DollStride Stride(DollRig r)
+        {
+            if (strideOf != r) { strideOf = r; stride0 = DollStride.Make(r); }
+            return stride0;
+        }
+
+        /// <summary>The newest paper hero standing on a screen (a room's or a battle's), whose picture the panels show.</summary>
+        public static DollHero Shown { get; private set; }
+
+        /// <summary>The run's pace (texels of ground a second) for walking `pxPerSecond` design px a second while his
+        /// picture is drawn `pxPerTexel` design px per texel.</summary>
+        public static float Pace(float pxPerSecond, float pxPerTexel) => pxPerTexel > 0 ? pxPerSecond / pxPerTexel : 0;
+
+        /// <summary>The move a room plays: the run while he walks (when it is baked), else standing.</summary>
+        public static string RoomMove(bool walking, bool hasRun) => walking && hasRun ? "run" : "idle";
+
+        /// <summary>Who walks the rooms: the paper hero, its one still picture (doll_hero, the stand-in of 2026-12-02,
+        /// when its art is there) or today's hero.</summary>
+        public enum RoomLook { Doll, Still, Today }
+
+        public static RoomLook RoomHero(bool doll, bool stillArt) => doll ? RoomLook.Doll : stillArt ? RoomLook.Still : RoomLook.Today;
+
+        /// <summary>
+        /// The picture for a panel's hero: the paper hero already on the screen (Shown), else one drawn standing for this
+        /// panel, freed when `owner` leaves the screen (or the screen closes). Null when it can't be made.
+        /// </summary>
+        public static Texture PanelPicture(UnityEngine.UIElements.VisualElement owner, out Sprite sprite)
+        {
+            sprite = null;
+            if (Shown != null && Shown.paint != null)
+            {
+                sprite = Shown.paint.Sprite;
+                return Shown.paint.Live;
+            }
+            var go = new GameObject("paper hero (panel)");
+            var world = GameRoot.I != null ? GameRoot.I.Screen?.World : null;
+            if (world != null) go.transform.SetParent(world, false);
+            var d = Make(go.transform, true, false);
+            if (d == null)
+            {
+                Destroy(go);
+                return null;
+            }
+            owner.RegisterCallback<UnityEngine.UIElements.DetachFromPanelEvent>(_ => { if (go != null) Destroy(go); });
+            sprite = d.paint.Sprite;
+            return d.paint.Live;
+        }
+
         DollPaint paint;
         DollPose pose;
-        DollMove idle, cur, prev;
+        DollMove idle, run, cur, prev;
+        DollStride stride;
+        bool roomTime;
         float curT, prevT, idleT, blend = 1, blendTime = 0.1f;
-        enum Phase { Idle, Wind, Hold, Strike, Stop, Recover, Play, Down }
+        enum Phase { Idle, Wind, Hold, Strike, Stop, Recover, Play, Down, Run }
         Phase phase = Phase.Idle;
         float rate, from, phaseT, phaseFor;
+        /// <summary>Walking: the ground covered (texels, the run's own measure) and the pace (texels a second).</summary>
+        float walked, walkSpeed;
 
         /// <summary>The picture the figure shows (drawn every frame).</summary>
         public Sprite Sprite => paint?.Sprite;
         /// <summary>A copy of the picture now, for an afterimage.</summary>
         public Sprite Snapshot() => paint?.Snapshot();
         public string Doing => phase + " " + cur?.name;
+        /// <summary>The pose drawn last (for checks).</summary>
+        public DollPose Pose => pose;
+        /// <summary>The run's stride (null: no run, or it never touches the ground).</summary>
+        public DollStride RunStride => stride;
+        public bool Walking => phase == Phase.Run;
+
+        /// <summary>Cross-fades between standing and walking (s).</summary>
+        public const float StartFade = 0.12f, StopFade = 0.15f;
+
+        /// <summary>
+        /// Walking at `speed`: the ground passing under his feet, in texels of his picture a second. The run is played by
+        /// the ground covered, so a planted foot keeps its place; from standing it starts at the run's frame nearest to
+        /// standing. Without a run he keeps standing.
+        /// </summary>
+        public void Walk(float speed)
+        {
+            if (pose == null || RoomMove(true, run != null) != "run") return;
+            walkSpeed = Mathf.Max(0, speed);
+            if (phase == Phase.Run) return;
+            if (cur == idle && prev == run && blend < 1)
+            {
+                // stopping still under way: back into the run where it was left, the fade turned round
+                cur = run; prev = idle; curT = prevT;
+                blend = 1 - blend; blendTime = StartFade;
+            }
+            else
+            {
+                Begin(run, StartFade);
+                curT = stride != null ? stride.StartT : 0;
+                walked = stride != null ? stride.DistAt(curT) : 0;
+            }
+            phase = Phase.Run;
+        }
+
+        /// <summary>The room stopped moving him (a fade out of it): the run holds its pose instead of running on the spot.</summary>
+        public void Hold() => walkSpeed = 0;
+
+        /// <summary>He stops walking: back to standing (the run holds where it was under the fade).</summary>
+        public void Stand()
+        {
+            if (phase != Phase.Run) return;
+            if (prev == idle && blend < 1)
+            {
+                // starting still under way: the fade turned round
+                prev = run; prevT = curT; cur = idle;
+                blend = 1 - blend; blendTime = StopFade;
+                phase = Phase.Idle;
+                return;
+            }
+            ToIdle(StopFade);
+        }
 
         void Begin(DollMove m, float fade)
         {
@@ -197,10 +314,10 @@ namespace Drakepg
         void LateUpdate()
         {
             if (paint == null) return;
-            Step(Time.deltaTime * Anim.TimeScale * Anim.Speed);
+            Step(roomTime ? Mathf.Min(Time.deltaTime, 0.1f) : Time.deltaTime * Anim.TimeScale * Anim.Speed);
         }
 
-        /// <summary>The moves on by `dt` of battle time, the pose solved and drawn.</summary>
+        /// <summary>The moves on by `dt` of battle time (or room time), the pose solved and drawn.</summary>
         void Step(float dt)
         {
             // lying fallen, the far arm's loop stops too
@@ -208,12 +325,16 @@ namespace Drakepg
             if (blend < 1)
             {
                 blend = Mathf.Min(1, blend + dt / blendTime);
-                // the move being left plays on under the blend
-                if (prev != idle && prev != null) prevT = Mathf.Min(prev.length, prevT + dt);
+                // the move being left plays on under the blend (the run holds: he has stopped)
+                if (prev != idle && prev != null && !prev.loop) prevT = Mathf.Min(prev.length, prevT + dt);
             }
             phaseT += dt;
             switch (phase)
             {
+                case Phase.Run:
+                    walked += walkSpeed * dt;
+                    curT = stride != null ? stride.TimeAt(walked) : Mathf.Repeat(curT + dt, cur.length);
+                    break;
                 case Phase.Wind:
                     curT = Mathf.Min(cur.raiseEnd, curT + dt * rate);
                     if (curT >= cur.raiseEnd) { phase = Phase.Hold; phaseT = 0; }
@@ -252,6 +373,7 @@ namespace Drakepg
 
         void OnDestroy()
         {
+            if (Shown == this) Shown = null;
             paint?.Dispose();
             paint = null;
         }

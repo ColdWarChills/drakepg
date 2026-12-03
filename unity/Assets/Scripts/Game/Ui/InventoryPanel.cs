@@ -130,6 +130,45 @@ namespace Drakepg
         }
 
         /// <summary>
+        /// The paper hero standing in a menu, feet at (x, y), as big as HeroFigure draws today's hero (the bare art's
+        /// scale times the look's scale and `scale`), on a soft shadow. Null when it can't be drawn (then today's hero).
+        /// </summary>
+        public static VisualElement DollFigure(VisualElement parent, float x, float y, Look look, float scale = 1)
+        {
+            var bare = look?.Bare?.Find(b => b != null && Art.Has(b.Art));
+            if (bare == null) return null;
+            var size = Art.Size(Art.Get(bare.Art));
+            var k = (float)look.Scale * scale;
+            var s = Mathf.Min(Figure.ArtHeight / size.y, Figure.ArtMaxWidth / size.x);
+            return DollPicture(parent, x, y, s * k, () => Shadow(null, x, y, size.x * s * k * 0.7f, 26 * k));
+        }
+
+        /// <summary>
+        /// The paper hero's picture in a menu (DollHero.PanelPicture: the one on the screen, else one drawn standing for
+        /// this menu, freed when it closes), its feet spot at (x, y), `perPx` menu px per design px of art (the bare
+        /// art's scale). `under`: drawn first (a shadow). Null when it can't be drawn.
+        /// </summary>
+        public static VisualElement DollPicture(VisualElement parent, float x, float y, float perPx, Func<VisualElement> under = null)
+        {
+            var root = new VisualElement { pickingMode = PickingMode.Ignore, name = "paper hero" };
+            Ui.Place(root, 0, 0);
+            var tex = DollHero.PanelPicture(root, out var sprite) as Texture2D;
+            if (tex == null || sprite == null) return null;
+            if (under != null) root.Add(under());
+            var art = Art.Size(sprite);
+            float w = art.x * perPx, h = art.y * perPx;
+            var img = new VisualElement { pickingMode = PickingMode.Ignore, name = "picture" };
+            // the sprite's pivot (the feet, as on today's hero's art) on the spot
+            Ui.Place(img, x - sprite.pivot.x / sprite.rect.width * w, y - (1 - sprite.pivot.y / sprite.rect.height) * h);
+            Ui.Size(img, w, h);
+            img.style.backgroundImage = new StyleBackground(tex);
+            img.style.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Percent(100));
+            root.Add(img);
+            parent?.Add(root);
+            return root;
+        }
+
+        /// <summary>
         /// The menus' version of Figure's circle of the fist over the grip (hands without a fingers sprite): the body's own
         /// pixels inside `poly` (1x art px from the art's top-left) as a textured mesh. The art's top-left is drawn at
         /// (left, top) with `scale` UI px per 1x px.
@@ -170,7 +209,7 @@ namespace Drakepg
             }
         }
 
-        static void Shadow(VisualElement parent, float x, float y, float w, float h)
+        static VisualElement Shadow(VisualElement parent, float x, float y, float w, float h)
         {
             var e = new VisualElement { pickingMode = PickingMode.Ignore };
             Ui.Place(e, x - w / 2, y - h / 2);
@@ -178,7 +217,8 @@ namespace Drakepg
             e.style.backgroundImage = new StyleBackground(Art.Soft);
             e.style.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Percent(100));
             e.style.unityBackgroundImageTintColor = new Color(0, 0, 0, 0.45f);
-            parent.Add(e);
+            parent?.Add(e);
+            return e;
         }
 
         /// <summary>The padlock drawn on locked gear, centered on (x, y) (lockBadge).</summary>
@@ -514,7 +554,8 @@ namespace Drakepg
             void RenderHero()
             {
                 var c = Modal.Content;
-                heroView = HeroFigure(c, 150, 352, player.Look, player.Weapon, 0.8f);
+                // the paper hero when it is on (its own kit and sword until gear shows on it), else today's hero in the gear
+                heroView = (DollHero.For(player) ? DollFigure(c, 150, 352, player.Look, 0.8f) : null) ?? HeroFigure(c, 150, 352, player.Look, player.Weapon, 0.8f);
 
                 foreach (var slot in HeroSlots) Slot(c, EqPos[slot].x, EqPos[slot].y, EquippedEntry(slot), slot, EqSize);
                 // A filled spare slot looks like any weapon: name it.

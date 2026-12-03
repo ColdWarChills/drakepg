@@ -279,7 +279,9 @@ namespace Drakepg.EditorTools
                 if (press >= 0 && i == Mathf.RoundToInt(pressAt * fps)) Press(press);
                 yield return new WaitForEndOfFrame();
                 var tex = ScreenCapture.CaptureScreenshotAsTexture();
-                Graphics.Blit(tex, rt);
+                // the 1280x720 design area only (a game view that isn't 16:9 has bars around it), not squashed
+                var (scale, offset) = DesignArea(tex.width, tex.height);
+                Graphics.Blit(tex, rt, scale, offset);
                 RenderTexture.active = rt;
                 small.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
                 small.Apply();
@@ -291,6 +293,14 @@ namespace Drakepg.EditorTools
             Object.Destroy(rt);
             Object.Destroy(small);
             Debug.Log($"drakepg: recorded {frames} frames to {dir}");
+        }
+
+        /// <summary>Where the design area sits in a screen picture w x h (fitted, centered): Blit's scale and offset.</summary>
+        static (Vector2 scale, Vector2 offset) DesignArea(int w, int h)
+        {
+            var k = Mathf.Min(w / Design.Width, h / Design.Height);
+            float aw = Design.Width * k / w, ah = Design.Height * k / h;
+            return (new Vector2(aw, ah), new Vector2((1 - aw) / 2, (1 - ah) / 2));
         }
 
         /// <summary>
