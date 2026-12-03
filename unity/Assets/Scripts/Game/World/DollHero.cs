@@ -23,12 +23,16 @@ namespace Drakepg
         /// <summary>The moves and pieces, loaded once (null: see `why`).</summary>
         public static DollRig Rig(out string why)
         {
+            if (!loaded && !Db.Loaded)
+            {
+                why = "no game data";
+                return null;
+            }
             if (!loaded)
             {
                 loaded = true;
                 var file = Resources.Load<TextAsset>("DollMotion/doll");
                 if (file == null) loadWhy = "no moves file (Resources/DollMotion/doll.json; bake it with DollTest.Bake on the designer's PC)";
-                else if (!Db.Loaded) loadWhy = "no game data";
                 else
                 {
                     try { rig = DollRig.Make(Db.Data.Doll, JsonUtility.FromJson<DollMotionFile>(file.text), out loadWhy); }
@@ -130,7 +134,8 @@ namespace Drakepg
         /// <summary>The blade comes down: from where the move is to its impact in `seconds` (the lunge).</summary>
         public void Strike(float seconds)
         {
-            if (pose == null || cur == idle) return;
+            // only from the wind-up or its hold (a late call after the impact, a hit or the fall does nothing)
+            if (pose == null || cur == idle || (phase != Phase.Wind && phase != Phase.Hold)) return;
             from = curT;
             phaseFor = Mathf.Max(0.01f, seconds);
             phaseT = 0;
@@ -198,7 +203,8 @@ namespace Drakepg
         /// <summary>The moves on by `dt` of battle time, the pose solved and drawn.</summary>
         void Step(float dt)
         {
-            idleT += dt;
+            // lying fallen, the far arm's loop stops too
+            if (phase != Phase.Down) idleT += dt;
             if (blend < 1)
             {
                 blend = Mathf.Min(1, blend + dt / blendTime);

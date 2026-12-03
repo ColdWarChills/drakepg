@@ -24,10 +24,11 @@ namespace Drakepg
         readonly Texture[] tex;
         readonly Rect[] uv;
         /// <summary>Copies of the picture for afterimages, reused in turn.</summary>
-        readonly Texture2D[] snaps = new Texture2D[6];
-        readonly Sprite[] snapSprites = new Sprite[6];
+        readonly Texture2D[] snaps = new Texture2D[4];
+        readonly Sprite[] snapSprites = new Sprite[4];
         int nextSnap;
         static readonly int AlphaId = Shader.PropertyToID("_Alpha");
+        static bool CanCopy => (SystemInfo.copyTextureSupport & UnityEngine.Rendering.CopyTextureSupport.RTToTexture) != 0;
 
         /// <summary>`look(kit piece)`: a piece's drawing for a kit (null: missing). Throws if the shaders are missing.</summary>
         public DollPaint(DollRig rig, Func<string, string, (Texture tex, Rect uv)> look, string kit)
@@ -39,8 +40,6 @@ namespace Drakepg
             var ps = Resources.Load<Shader>("Fx/DollPiece");
             var rs = Resources.Load<Shader>("Fx/DollResolve");
             if (ps == null || rs == null || !ps.isSupported || !rs.isSupported) throw new Exception("the doll's drawing shaders are missing");
-            pieceMat = new Material(ps) { hideFlags = HideFlags.DontSave, name = "doll piece" };
-            resolveMat = new Material(rs) { hideFlags = HideFlags.DontSave, name = "doll resolve" };
             tex = new Texture[rig.N];
             uv = new Rect[rig.N];
             for (int i = 0; i < rig.N; i++)
@@ -49,12 +48,16 @@ namespace Drakepg
                 if (t == null) throw new Exception($"no drawing of {rig.Names[i]} in kit {kit}");
                 tex[i] = t; uv[i] = r;
             }
+            pieceMat = new Material(ps) { hideFlags = HideFlags.DontSave, name = "doll piece" };
+            resolveMat = new Material(rs) { hideFlags = HideFlags.DontSave, name = "doll resolve" };
             pre = Rt(W, H, false);
             output = Rt(W, H, true);
             Live = new Texture2D(W, H, TextureFormat.RGBA32, true, true)
             {
                 name = "paper hero", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, anisoLevel = 2, hideFlags = HideFlags.DontSave,
             };
+            // drawn on the GPU only (no copy kept in memory), unless this GPU must read it back each frame
+            if (CanCopy) Live.Apply(false, true);
             Sprite = Sprite.Create(Live, new Rect(0, 0, W, H), new Vector2(m.pivotX / W, m.pivotY / H), m.ppu, 0, SpriteMeshType.FullRect);
             Sprite.name = "paper hero";
         }
@@ -98,7 +101,7 @@ namespace Drakepg
             GL.PopMatrix();
             RenderTexture.active = prev;
             output.GenerateMips();
-            if ((SystemInfo.copyTextureSupport & UnityEngine.Rendering.CopyTextureSupport.RTToTexture) != 0) Graphics.CopyTexture(output, Live);
+            if (CanCopy) Graphics.CopyTexture(output, Live);
             else
             {
                 RenderTexture.active = output;
@@ -140,14 +143,17 @@ namespace Drakepg
             GL.Vertex3(at.x + x * c - y * s, at.y + x * s + y * c, 0);
         }
 
-        /// <summary>A copy of the picture as it stands now, for an afterimage (six reused in turn).</summary>
+        /// <summary>A copy of the picture as it stands now, for an afterimage (four reused in turn).</summary>
         public Sprite Snapshot()
         {
+            // a GPU that can't copy textures: the afterimage shows the live picture (it moves on with the hero)
+            if ((SystemInfo.copyTextureSupport & UnityEngine.Rendering.CopyTextureSupport.Basic) == 0) return Sprite;
             var k = nextSnap;
             nextSnap = (nextSnap + 1) % snaps.Length;
             if (snaps[k] == null)
             {
                 snaps[k] = new Texture2D(W, H, TextureFormat.RGBA32, true, true) { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave, name = "paper hero afterimage" };
+                snaps[k].Apply(false, true);
                 snapSprites[k] = Sprite.Create(snaps[k], Sprite.rect, new Vector2(Sprite.pivot.x / W, Sprite.pivot.y / H), Sprite.pixelsPerUnit, 0, SpriteMeshType.FullRect);
                 snapSprites[k].name = "paper hero";
             }

@@ -38,13 +38,14 @@ namespace Drakepg.Tests
             return new DollMove { name = name, loop = loop, length = frames / 30f, frames = f };
         }
 
-        /// <summary>A rig on made-up moves, in the data's piece order, the far arm still.</summary>
+        /// <summary>A rig on made-up moves (plus still ones for the moves a battle needs), in the data's piece order, the far arm still.</summary>
         static DollRig Rig(params DollMove[] moves)
         {
+            var all = moves.Concat(DollRig.Needed.Where(n => moves.All(mv => mv.name != n)).Select(n => Made(n, 1, (i, k) => 0))).ToArray();
             var m = new DollMotionFile
             {
-                version = 1, fps = 30, scale = 1, w = 64, h = 64,
-                pieces = Db.Data.Doll.Pieces.Select(p => p.Name).ToArray(), moves = moves,
+                version = DollRig.Version, fps = 30, scale = 1, w = 64, h = 64,
+                pieces = Db.Data.Doll.Pieces.Select(p => p.Name).ToArray(), moves = all,
                 arm = new DollTrack { length = 1 / 30f, frames = new float[DollRig.FarNames.Length] },
             };
             var rig = DollRig.Make(Db.Data.Doll, m, out var why);
@@ -72,6 +73,7 @@ namespace Drakepg.Tests
                 {
                     var tool = new Vector2(c.p[2 * i], c.p[2 * i + 1]);
                     Assert.Less((pose.P[i] - tool).magnitude, 1f, $"{c.move} at {c.t:0.000} s: {rig.Names[i]}'s pin");
+                    Assert.Less(Mathf.Abs(Mathf.DeltaAngle(pose.A[i], c.a[i])), 0.5f, $"{c.move} at {c.t:0.000} s: {rig.Names[i]}'s angle");
                 }
                 Assert.AreEqual(c.raised, pose.Raised, $"{c.move} at {c.t:0.000} s: the head over the sword arm");
             }
@@ -138,6 +140,15 @@ namespace Drakepg.Tests
         {
             Assert.IsNull(DollRig.Make(Db.Data.Doll, null, out var why), "no moves file");
             StringAssert.Contains("moves", why);
+            // a file without a move the battle plays (an old bake): no rig, so today's hero
+            var only = new DollMotionFile
+            {
+                version = DollRig.Version, fps = 30, scale = 1, w = 64, h = 64,
+                pieces = Db.Data.Doll.Pieces.Select(p => p.Name).ToArray(), moves = new[] { Made("idle", 1, (i, k) => 0) },
+                arm = new DollTrack { length = 1 / 30f, frames = new float[DollRig.FarNames.Length] },
+            };
+            Assert.IsNull(DollRig.Make(Db.Data.Doll, only, out why), "only an idle move");
+            StringAssert.Contains("attack", why);
             var was = Saves.PaperHero;
             try
             {

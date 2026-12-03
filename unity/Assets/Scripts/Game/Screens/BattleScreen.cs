@@ -2193,10 +2193,12 @@ namespace Drakepg
                         GameRoot.I.Shake(0.25f, 8);
                         if (heroDoll != null)
                         {
-                            // The paper hero falls in its own move (no tilt of the whole picture), fading a little.
+                            // The paper hero falls in its own move (no tilt of the whole picture), fading a little; the
+                            // defeat keeps its 0.6 s, the fall plays on to its end by itself.
                             heroDoll.Play("die");
+                            recoil?.Stop();
                             f.Angle = 0;
-                            await f.Track(Anim.Float(0, 1, Mathf.Max(0.6f, heroDoll.Length("die")), t => f.Fig.SetAlpha(1 - 0.5f * t), Ease.QuadIn)).Task;
+                            await f.Track(Anim.Float(0, 1, 0.6f, t => f.Fig.SetAlpha(1 - 0.5f * t), Ease.QuadOut)).Task;
                         }
                         else
                             await f.Track(Anim.Float(0, 1, 0.6f, t =>

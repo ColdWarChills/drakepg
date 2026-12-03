@@ -86,6 +86,10 @@ namespace Drakepg
         readonly Dictionary<string, DollMove> moves = new Dictionary<string, DollMove>();
 
         public static readonly string[] FarNames = { "arm_far_upper", "arm_far_lower", "hand_far" };
+        /// <summary>The moves file's layout this game reads (DollTest.Bake writes it).</summary>
+        public const int Version = 1;
+        /// <summary>The moves a battle plays (the file must have them, each with a length).</summary>
+        public static readonly string[] Needed = { "idle", "attack", "cast", "hit", "die" };
 
         DollRig(DollDef def, DollMotionFile m)
         {
@@ -142,6 +146,10 @@ namespace Drakepg
             if (m.arm == null || m.arm.frames == null || m.arm.frames.Length % Far.Length != 0 || m.arm.frames.Length == 0)
                 throw new Exception("the far arm's loop is missing");
             if (m.fps <= 0 || m.scale <= 0 || m.w <= 0 || m.h <= 0) throw new Exception("the moves file has no size or speed");
+            if (m.version != Version) throw new Exception($"the moves file is version {m.version}, the game reads {Version} (bake it again)");
+            foreach (var need in Needed)
+                if (!moves.TryGetValue(need, out var mv) || mv.length <= 0) throw new Exception("the moves file has no " + need + " move (bake it again)");
+            if (m.arm.length <= 0) throw new Exception("the far arm's loop has no length");
         }
 
         static int Find(Dictionary<string, int> index, string name) =>
