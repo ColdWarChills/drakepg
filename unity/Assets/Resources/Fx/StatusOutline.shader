@@ -328,18 +328,21 @@ Shader "Drakepg/StatusOutline"
                 }
                 else if (mode == 13)
                 {
-                    // Bark Hide: broad strips of bark wrapped slantwise round the body, torn along their edges, grooved
-                    // along their length.
-                    float2 dir = normalize(float2(1, 0.55));
-                    float along = dot(pos, dir), across = dot(pos, float2(-dir.y, dir.x));
-                    float band = across / (H * 0.17);
-                    float i = floor(band), f = frac(band);
-                    if (fmod(abs(i), 2) > 0.5) return;
-                    float tear = 0.12 + 0.1 * VNoise(float2(along * 0.18, i * 3.7));
-                    if (f < tear || f > 1 - tear) return;
-                    if (f < tear + 0.07 || f > 1 - tear - 0.07) { Over(c, a, float3(0.95, 0.9, 0.78), 1); return; }
-                    float g = frac(f * 5 + 0.4 * VNoise(float2(along * 0.06, i)));
-                    Over(c, a, g < 0.18 ? float3(0.24, 0.14, 0.07) : float3(0.5, 0.33, 0.17), 1);
+                    // Bark Hide: the body's edge turned to bark: a thick rind of long brown plates split by dark grooves, a
+                    // pale paper edge on its inner side. It grows in, then creaks a notch thicker and back each beat.
+                    float grow = 1 - pow(1 - saturate(_T / 0.6), 3);
+                    float e = Inside(uv, px, 20);
+                    float w = grow * (6 + 3.5 * VNoise(pos / 14 + 2.3) + (fmod(beat, 2) < 0.5 ? 0 : 1));
+                    if (e > w + 1.4) return;
+                    if (e > w) { Over(c, a, float3(0.95, 0.9, 0.78), 1); return; }
+                    float wob = 7 * VNoise(float2(pos.y / 22, 1.7)) + 3 * VNoise(float2(pos.y / 7, 4.1));
+                    float u = (pos.x + wob) / 9;
+                    float col = floor(u), fu = frac(u);
+                    float v = (pos.y + Hash(col * 1.3) * 40) / 26;
+                    float fv = frac(v);
+                    Over(c, a, lerp(float3(0.4, 0.25, 0.12), float3(0.56, 0.37, 0.19), Hash(col * 2.1 + floor(v) * 5.3)), 1);
+                    if (fu < 0.2 || fv < 0.08) Over(c, a, float3(0.19, 0.1, 0.05), 1);
+                    else if (fu < 0.32) Over(c, a, float3(0.7, 0.52, 0.31), 0.8);
                 }
                 else if (mode == 14)
                 {

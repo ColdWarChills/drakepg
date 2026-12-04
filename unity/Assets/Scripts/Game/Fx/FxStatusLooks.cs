@@ -815,7 +815,7 @@ namespace Drakepg
             static readonly MaterialPropertyBlock markBlock = new MaterialPropertyBlock();
 
             /// <summary>A paper mark (Piece.Mark: 0 Stun's stars, 1 Blind's scribble, 2 Focus's glint, 3 Regen's cross, 4 a
-            /// ward's shield in `tint`) on `l`. False if the shader is missing.</summary>
+            /// ward's shield in `tint`, 5 Bark Hide's leaves) on `l`. False if the shader is missing.</summary>
             bool AddMark(Look l, int mode, Color? tint = null)
             {
                 if (markMaterial == null)
@@ -850,7 +850,7 @@ namespace Drakepg
             void PoseMark(Look l, Piece p, float x, float feetY, int? order, Figure fig)
             {
                 var size = Mathf.Max(l.H, 120);
-                var spot = p.Mark == 0 ? Spot.HeadTop : p.Mark == 3 ? Spot.Chest : p.Mark == 4 ? Spot.Back : Spot.Eye;
+                var spot = p.Mark == 0 || p.Mark == 5 ? Spot.HeadTop : p.Mark == 3 ? Spot.Chest : p.Mark == 4 ? Spot.Back : Spot.Eye;
                 var at = Anchor(l, spot, x, feetY, fig);
                 float w, h;
                 bool behind = false;
@@ -860,6 +860,12 @@ namespace Drakepg
                     case 1: w = size * 0.3f; h = size * 0.13f; break;
                     case 2: w = h = size * 0.28f; break;
                     case 3: w = h = size * 0.21f; if (l.Slot > 0) at.y += size * 0.15f; break;
+                    case 5:
+                        // Growing up out of the head from behind it.
+                        w = size * 0.24f; h = size * 0.2f;
+                        at.y -= size * 0.07f;
+                        behind = true;
+                        break;
                     default:
                         // Behind the fighter, poking out over its back (the hero's back shoulder).
                         w = size * 0.27f; h = size * 0.34f;
@@ -931,7 +937,10 @@ namespace Drakepg
                 if (fig == null) return false;
                 // Freeze: the block of ice's edge round the fighter, behind it.
                 if (mode == 9 && AddOutline(l, 0, Design.Hex(0xd6f3ff), 5 * Mathf.Max(0.7f, k), 0) == null) return false;
-                return AddOutline(l, mode, Color.white, 0, 0, true) != null;
+                if (AddOutline(l, mode, Color.white, 0, 0, true) == null) return false;
+                // Bark Hide: a sprig of leaves growing out of the head as well.
+                if (mode == 13) AddMark(l, 5);
+                return true;
             }
 
             static Shader shoutShader;

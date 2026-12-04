@@ -3,6 +3,7 @@
 // each beat. Mode 1 (Blind): a black pen scribble over the eyes, scribbled again each beat. Mode 2 (Focus): a white
 // four-point glint at the eye, flashing big every 2 s. Mode 3 (Regen): a green paper cross on the chest beating like a
 // heart. Mode 4 (a Ward): a paper shield in the element's colour (`_Color`) behind the shoulder, stepping each beat.
+// Mode 5 (Bark Hide): two green paper leaves growing out of the head, swaying a notch each beat.
 // Every shape has the pale paper edge. `_T` the look's own clock (s),
 // `_Beat` the paper beat, `_Seed`, `_Flip` -1 when the fighter faces left. Premultiplied output.
 Shader "Drakepg/StatusMark"
@@ -19,7 +20,7 @@ Shader "Drakepg/StatusMark"
         [PerRendererData] _T ("Clock", Float) = 0
         [PerRendererData] _Seed ("Seed", Float) = 0
         [PerRendererData] _Beat ("Paper beat", Float) = 0
-        [PerRendererData] _Mode ("0 stars, 1 scribble, 2 glint, 3 cross, 4 shield", Float) = 0
+        [PerRendererData] _Mode ("0 stars, 1 scribble, 2 glint, 3 cross, 4 shield, 5 leaves", Float) = 0
     }
 
     SubShader
@@ -169,6 +170,28 @@ Shader "Drakepg/StatusMark"
                     float inside = min(min(halfAt - abs(q.x), top - q.y), q.y - bot) * s;
                     Cut(c, a, inside, _Color.rgb);
                     if (inside > 1.2 && length(q - float2(0, Hh * 0.05)) < hw * 0.32) Over(c, a, float3(1, 0.95, 0.86), 1);
+                }
+                else if (mode == 5)
+                {
+                    // Bark Hide's sprig: two green paper leaves growing up out of the head in a V, each with a dark midrib
+                    // and a lighter half, swaying a notch one way and back each beat.
+                    float s = 1 - pow(1 - saturate(_T / 0.35), 3);
+                    float2 base = float2(0, -Hh * 0.42);
+                    float L = Hh * 0.8 * s;
+                    float sway = fmod(beat, 2) < 0.5 ? 0.08 : -0.08;
+                    for (int i = 0; i < 2; i++)
+                    {
+                        float ang = (i == 0 ? -0.62 : 0.5) + sway;
+                        float len = L * (i == 0 ? 1 : 0.82);
+                        float2 ax = float2(sin(ang), cos(ang)), ay = float2(-ax.y, ax.x);
+                        float2 q = p - base;
+                        float u = dot(q, ax), v = dot(q, ay);
+                        if (u < 0 || u > len) continue;
+                        float hw = len * 0.27 * pow(sin(3.14159 * u / max(len, 1e-3)), 0.8);
+                        float inside = hw - abs(v);
+                        Cut(c, a, inside, v > 0 ? float3(0.46, 0.76, 0.3) : float3(0.33, 0.62, 0.22));
+                        if (inside > 1.2 && abs(v) < 0.8 && u > len * 0.08 && u < len * 0.85) Over(c, a, float3(0.18, 0.38, 0.12), 1);
+                    }
                 }
                 else
                 {
