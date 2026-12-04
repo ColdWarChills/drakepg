@@ -91,14 +91,14 @@ export const EQUIPMENT: (ArmorDef | AccessoryDef)[] = [
 
   // Sets (src/data/sets.ts). Hybrid pieces anyone can wear; Elites and bosses of the area drop them, Hulda crafts them.
   ...tiered(1, [
-    armor('thornwarden_helm', 'helm', 'Thornwarden Helm', 'Bark and bramble, grown into a helm.', 110, 0x5e8c3a, { melee: 2, pierce: 2, magic: 2 }, { set: 'thornwarden', stats: { end: 1 } }),
-    armor('thornwarden_gloves', 'gloves', 'Thornwarden Gloves', 'Thorny knuckles. Mind the handshake.', 90, 0x5e8c3a, { melee: 2, pierce: 1, magic: 1 }, { set: 'thornwarden' }),
-    armor('thornwarden_leggings', 'legs', 'Thornwarden Leggings', 'Bark plates laced with bramble.', 90, 0x568235, { melee: 2, pierce: 1, magic: 1 }, { set: 'thornwarden' }),
-    armor('thornwarden_boots', 'boots', 'Thornwarden Boots', 'Roots for laces.', 90, 0x4f7a30, { melee: 1, pierce: 2, magic: 1 }, { set: 'thornwarden' }),
+    armor('thornwarden_helm', 'helm', 'Thornwarden Helm', 'Bark and bramble, grown into a helm.', 110, 0x5e8c3a, { melee: 2, pierce: 2, magic: 2 }, { set: 'thornwarden', kit: 'e', stats: { end: 1 } }),
+    armor('thornwarden_gloves', 'gloves', 'Thornwarden Gloves', 'Thorny knuckles. Mind the handshake.', 90, 0x5e8c3a, { melee: 2, pierce: 1, magic: 1 }, { set: 'thornwarden', kit: 'e' }),
+    armor('thornwarden_leggings', 'legs', 'Thornwarden Leggings', 'Bark plates laced with bramble.', 90, 0x568235, { melee: 2, pierce: 1, magic: 1 }, { set: 'thornwarden', kit: 'e' }),
+    armor('thornwarden_boots', 'boots', 'Thornwarden Boots', 'Roots for laces.', 90, 0x4f7a30, { melee: 1, pierce: 2, magic: 1 }, { set: 'thornwarden', kit: 'e' }),
     ring('thornwarden_band', 'Thornwarden Band', 'A living thorn ring. It grows a little each spring.', 110, 0x7aa84a, { set: 'thornwarden', stats: { end: 2 }, resists: { earth: 5 } }),
   ]),
   ...tiered(2, [
-    armor('stormwatch_helm', 'helm', 'Stormwatch Helm', 'Copper-crested. Lightning likes it, and it likes lightning.', 260, 0x3a6ea5, { melee: 3, pierce: 3, magic: 3 }, { set: 'stormwatch', stats: { end: 1 } }),
+    armor('stormwatch_helm', 'helm', 'Stormwatch Helm', 'Copper-crested. Lightning likes it, and it likes lightning.', 260, 0x3a6ea5, { melee: 3, pierce: 3, magic: 3 }, { set: 'stormwatch', kit: 'g', stats: { end: 1 } }),
     armor('stormwatch_gloves', 'gloves', 'Stormwatch Gloves', 'Oiled hide with copper studs.', 220, 0x3a6ea5, { melee: 2, pierce: 2, magic: 2 }, { set: 'stormwatch', kit: 'c' }),
     armor('stormwatch_leggings', 'legs', 'Stormwatch Leggings', 'Oiled hide, copper at the knees.', 220, 0x34648f, { melee: 2, pierce: 2, magic: 2 }, { set: 'stormwatch', kit: 'c' }),
     armor('stormwatch_boots', 'boots', 'Stormwatch Boots', 'Waterproof, mostly.', 220, 0x2f5a88, { melee: 2, pierce: 2, magic: 2 }, { set: 'stormwatch', kit: 'c' }),

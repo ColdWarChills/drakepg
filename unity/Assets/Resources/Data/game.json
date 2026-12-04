@@ -2070,6 +2070,7 @@
   },
   {
    "id": "travel_garb",
+   "kit": "f",
    "type": "armor",
    "tier": 1,
    "name": "Traveler's Garb",
@@ -3319,6 +3320,7 @@
     "magic": 2
    },
    "set": "thornwarden",
+   "kit": "e",
    "stats": {
     "end": 1
    },
@@ -3338,6 +3340,7 @@
     "magic": 1
    },
    "set": "thornwarden",
+   "kit": "e",
    "tier": 1
   },
   {
@@ -3354,6 +3357,7 @@
     "magic": 1
    },
    "set": "thornwarden",
+   "kit": "e",
    "tier": 1
   },
   {
@@ -3370,6 +3374,7 @@
     "magic": 1
    },
    "set": "thornwarden",
+   "kit": "e",
    "tier": 1
   },
   {
@@ -3403,6 +3408,7 @@
     "magic": 3
    },
    "set": "stormwatch",
+   "kit": "g",
    "stats": {
     "end": 1
    },
@@ -15174,7 +15180,10 @@
    "a",
    "b",
    "c",
-   "d"
+   "d",
+   "e",
+   "f",
+   "g"
   ],
   "held": {
    "sword": {

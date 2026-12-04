@@ -56,14 +56,16 @@ export interface DollHeld {
 
 export interface DollDef {
   /** The kits drawn so far: `a` the look he picked, `b` steel plate, `c` leather (hood, jerkin, bracers, soft boots), `d` cloth robe
-   *  (hood, robe, wraps, slippers). */
+   *  (hood, robe, wraps, slippers), `e` bark and bramble (Thornwarden: helm, bracers, gloves, leggings, boots), `f` a cream
+   *  linen shirt (Traveler's Garb: chest and sleeves), `g` a blue steel helm with a copper crest (Stormwatch). A kit may draw
+   *  only some pieces: the rest come from kit a. */
   kits: string[];
   pieces: DollPieceDef[];
   held: Record<WeaponKind, DollHeld>;
 }
 
 export const DOLL: DollDef = {
-  kits: ['a', 'b', 'c', 'd'],
+  kits: ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
   held: {
     sword: { turn: 0 },
     axe: { turn: 0 },

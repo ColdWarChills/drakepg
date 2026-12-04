@@ -7,7 +7,7 @@ namespace Drakepg
 {
     /// <summary>
     /// What the paper hero wears (week plan job 4): each piece the kit of the armor worn in its slot (ItemDef.Kit in
-    /// src/data; plate and other heavy metal armor kit b, leather and hide kit c (job 5), cloth robes kit d, the rest kit a: a stand-in until
+    /// src/data; plate and other heavy metal armor kit b, leather and hide kit c (job 5), cloth robes kit d, Thornwarden e, Traveler's Garb f, the Stormwatch helm g, the rest kit a: a stand-in until
     /// the art plan for gear looks),
     /// an empty slot kit a; the weapon in hand drawn in place of the kit's sword, its grip on the sword's pin in the near
     /// (right) fist, along the sword's axis. Scene-free (EditMode tests).

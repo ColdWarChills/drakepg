@@ -502,6 +502,7 @@ export const ITEMS: ItemDef[] = [
   // Armor
   {
     id: 'travel_garb',
+    kit: 'f',
     type: 'armor',
     tier: 1,
     name: "Traveler's Garb",
