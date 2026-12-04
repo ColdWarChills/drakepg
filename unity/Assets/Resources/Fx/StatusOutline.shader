@@ -7,7 +7,8 @@
 // the edges facing down lit bright; Burn); mode 4, holes burnt right through the paper (`_Holes`, up to four: xy the
 // middle in px from the feet in the picture's own space, z the opening's radius, w a seed; each a crisp black charred
 // rim, a thin ember line, flat orange light inside with a yellow heart that pulses, the rims rippling a little;
-// Burn). The quad is grown `_Grow` times about the pivot so there is room round the
+// Burn); modes 5-17 painted on the body (BodyLook: Poison, Bleed, Shadow Rot, Chill, Freeze, Shock, Weaken, Stone
+// Skin, Bark Hide, Iron Skin, Expose's torn flap, Marked, Spores). The quad is grown `_Grow` times about the pivot so there is room round the
 // picture; samples outside the sprite's own rect are empty. Premultiplied output; `_T` the look's own clock (seconds).
 // Bend.cginc and its properties as in FxSprite.shader, so the outline bends with the body.
 Shader "Drakepg/StatusOutline"
@@ -32,7 +33,7 @@ Shader "Drakepg/StatusOutline"
         [PerRendererData] _PivotUv ("Pivot in uv", Vector) = (0.5,0,0,0)
         [PerRendererData] _Px ("One design px in uv", Vector) = (0.004,0.004,0,0)
         [PerRendererData] _Grow ("Quad grown by", Float) = 1.2
-        [PerRendererData] _Mode ("0 edge, 1 flames, 2 singed, 3 lit, 4 holes", Float) = 0
+        [PerRendererData] _Mode ("0 edge, 1 flames, 2 singed, 3 lit, 4 holes, 5+ painted on the body", Float) = 0
         [PerRendererData] _Width ("Edge width px", Float) = 8
         [PerRendererData] _Reach ("Flame reach px", Float) = 40
         [PerRendererData] _Beat ("Beat", Float) = 0
@@ -125,6 +126,308 @@ Shader "Drakepg/StatusOutline"
                 return lerp(lerp(Hash2(i), Hash2(i + float2(1, 0)), u.x), lerp(Hash2(i + float2(0, 1)), Hash2(i + float2(1, 1)), u.x), u.y);
             }
 
+            float2 Hash22(float2 p)
+            {
+                p = float2(dot(p, float2(127.1, 311.7)), dot(p, float2(269.5, 183.3)));
+                return frac(sin(p) * 43758.5453);
+            }
+
+            // Cells of a cracked plate: x the distance to the nearest cell's middle, y how far from the edge to the next
+            // cell (small on a crack); z a number for the cell.
+            float3 Cells(float2 p)
+            {
+                float2 i = floor(p), f = frac(p);
+                float d1 = 8, d2 = 8, id = 0;
+                for (int y = -1; y <= 1; y++)
+                    for (int x = -1; x <= 1; x++)
+                    {
+                        float2 o = float2(x, y);
+                        float2 r = o + Hash22(i + o) - f;
+                        float d = dot(r, r);
+                        if (d < d1) { d2 = d1; d1 = d; id = Hash2(i + o); }
+                        else if (d < d2) d2 = d;
+                    }
+                return float3(sqrt(d1), sqrt(d2) - sqrt(d1), id);
+            }
+
+            // How far inside the body a point is (design px, up to `most`): the nearest outside point on 12 rays, in steps
+            // of a design px or so.
+            float Inside(float2 uv, float2 px, float most)
+            {
+                for (int k = 1; k <= 12; k++)
+                {
+                    float d = most * k / 12;
+                    for (int j = 0; j < 12; j++)
+                    {
+                        float ang = j * 0.5235988 + k * 0.26;
+                        if (A(uv + float2(cos(ang), sin(ang)) * d * px) < 0.5) return d - most / 24;
+                    }
+                }
+                return most;
+            }
+
+            // A five-point star's edge (its distance from the middle) at angle `a`, points `ro` out, notches `ri`.
+            float StarEdge(float a, float ro, float ri)
+            {
+                float a2 = fmod(a + 62.831853, 1.2566371);
+                float m = 0.6283185 - abs(a2 - 0.6283185);
+                float2 p0 = float2(ro, 0), p1 = ri * float2(0.809017, 0.587785);
+                float2 e = p1 - p0;
+                float2 dir = float2(cos(m), sin(m));
+                return (p0.x * e.y - p0.y * e.x) / (dir.x * e.y - dir.y * e.x);
+            }
+
+            // Over `c`/`a` (straight colour, alpha), paint `nc` at alpha `na`.
+            void Over(inout float3 c, inout float a, float3 nc, float na)
+            {
+                float o = na + a * (1 - na);
+                c = o > 1e-4 ? (nc * na + c * a * (1 - na)) / o : nc;
+                a = o;
+            }
+
+            // The looks painted on the paper body (modes 5 and up; Fx/FxStatusLooks.cs): `pos` design px from the feet in
+            // the picture's own space, H the body's height (`_P` x), spots in `_Holes` (xy, radius, seed). Straight colour
+            // and alpha out, before the body's own alpha.
+            void BodyLook(int mode, float2 uv, float2 px, float2 pos, inout float3 c, inout float a)
+            {
+                float H = max(40, _P.x);
+                float beat = floor(_Beat);
+                float pulse = 0.5 + 0.5 * sin(_T * 3.14159);
+                if (mode == 5)
+                {
+                    // Poison: acid-green ink soaking into the paper at the spots, a dark tide line round each, a pale heart;
+                    // they swell a little every 2 s.
+                    for (int h = 0; h < 4; h++)
+                    {
+                        float4 s = _Holes[h];
+                        if (s.z < 0.5) continue;
+                        float2 q = pos - s.xy;
+                        float d = length(q);
+                        float2 dir = q / max(d, 1e-4);
+                        float R = s.z * (1 + 0.1 * pulse) * (0.78 + 0.4 * VNoise(dir * 2.2 + float2(s.w * 7.3, _T * 0.12)));
+                        if (d > R) continue;
+                        float3 nc = float3(0.42, 0.72, 0.12);
+                        float na = 0.78;
+                        if (d > R - max(1.5, R * 0.14)) { nc = float3(0.16, 0.34, 0.06); na = 1; }
+                        else if (d < R * (0.3 + 0.12 * VNoise(dir * 1.7 + s.w * 3.1))) { nc = float3(0.74, 0.92, 0.32); na = 0.85; }
+                        Over(c, a, nc, na);
+                    }
+                }
+                else if (mode == 6)
+                {
+                    // Bleed: a jagged cut through the paper at the spots, dark red inside, a pale lip on its upper side, and a
+                    // drop running down from its low end every 1.6 s.
+                    for (int h = 0; h < 4; h++)
+                    {
+                        float4 s = _Holes[h];
+                        if (s.z < 0.5) continue;
+                        float ang = -0.65 + (Hash(s.w * 3.7) - 0.5) * 0.5;
+                        float2 ax = float2(cos(ang), sin(ang)), ay = float2(-ax.y, ax.x);
+                        float2 q = pos - s.xy;
+                        float u = dot(q, ax), v = dot(q, ay);
+                        float L = s.z * 2.4;
+                        float t = u / L;
+                        if (abs(t) < 1)
+                        {
+                            float w = s.z * 0.42 * (1 - t * t) * (0.6 + 0.8 * VNoise(float2(u * 0.35 + s.w * 9.1, 2.3)));
+                            if (abs(v) < w)
+                            {
+                                Over(c, a, abs(v) > w - 1.1 ? float3(0.78, 0.07, 0.09) : float3(0.4, 0.02, 0.05), 1);
+                                continue;
+                            }
+                            if (v > w && v < w + 1.3) Over(c, a, float3(1, 0.95, 0.86), 0.9);
+                        }
+                        // The drop: from the cut's low end, down the body.
+                        float2 end = s.xy + ax * L * 0.8;
+                        float k = frac(_T / 1.6 + s.w);
+                        float2 dp = end - float2(0, k * s.z * 6);
+                        float2 dq = pos - dp;
+                        dq.y *= dq.y > 0 ? 0.6 : 1;
+                        if (length(dq) < s.z * 0.33) Over(c, a, float3(0.72, 0.06, 0.08), 1);
+                    }
+                }
+                else if (mode == 7)
+                {
+                    // Shadow Rot: purple-black rot eating in from the outline, its ragged front creeping, an ember line of
+                    // violet along it.
+                    float grow = 1 - pow(1 - saturate(_T / 1.4), 3);
+                    float e = Inside(uv, px, 18);
+                    float front = grow * (5.5 + 7.5 * VNoise(pos / 9 + float2(0, -_T * 0.15)) + 2 * VNoise(pos / 5));
+                    if (e < front - 2) Over(c, a, float3(0.14, 0.06, 0.18), 0.95);
+                    else if (e < front) Over(c, a, float3(0.58, 0.28, 0.72), 1);
+                }
+                else if (mode == 8)
+                {
+                    // Chill: white-blue frost along the outline (thicker on the edges facing up), crystals spiking in from
+                    // it, the body a little cold.
+                    Over(c, a, float3(0.62, 0.84, 1.0), 0.16);
+                    float grow = 1 - pow(1 - saturate(_T / 1.0), 3);
+                    float up = 1 - A(uv + float2(0, 6) * px);
+                    float e = Inside(uv, px, 11);
+                    float spike = pow(VNoise(pos / 2.2 + float2(3.1, 0)), 3);
+                    float front = grow * (2.2 + 2.5 * VNoise(pos / 6) + 6 * spike) * (1 + 0.7 * up);
+                    if (e < front - 1.2) Over(c, a, float3(0.9, 0.97, 1.0), 0.92);
+                    else if (e < front) Over(c, a, float3(0.55, 0.8, 1.0), 0.95);
+                }
+                else if (mode == 9)
+                {
+                    // Freeze: frozen in a block of ice: tinted ice blue, white angular facet lines, some facets catching
+                    // the light.
+                    float3 cell = Cells(pos / (H * 0.12) + 0.37);
+                    float3 ice = cell.z > 0.72 ? float3(0.82, 0.95, 1.0) : float3(0.6, 0.83, 1.0);
+                    Over(c, a, ice, cell.z > 0.72 ? 0.62 : 0.5);
+                    if (cell.y < 0.055) Over(c, a, float3(0.96, 1, 1), 0.92);
+                }
+                else if (mode == 10)
+                {
+                    // Shock: zigzag lightning across the body with a dark paper edge, re-cut each beat, the body a little
+                    // yellow; every seventh beat it flashes.
+                    Over(c, a, float3(1, 0.93, 0.45), fmod(beat, 7) < 0.5 ? 0.6 : 0.1);
+                    for (int k = 0; k < 3; k++)
+                    {
+                        float baseY = H * (0.32 + 0.21 * k) + (Hash(beat * 1.3 + k) - 0.5) * H * 0.08;
+                        float seg = 8;
+                        float xi = floor(pos.x / seg);
+                        float y0 = baseY + (Hash(xi * 1.7 + beat * 3.1 + k * 11.0) - 0.5) * 15;
+                        float y1 = baseY + (Hash((xi + 1) * 1.7 + beat * 3.1 + k * 11.0) - 0.5) * 15;
+                        float yl = lerp(y0, y1, frac(pos.x / seg));
+                        float slope = abs(y1 - y0) / seg;
+                        float d = abs(pos.y - yl) / sqrt(1 + slope * slope);
+                        float x0 = (Hash(beat * 2.9 + k * 5.0) - 0.75) * H * 0.4, x1 = x0 + H * (0.35 + 0.3 * Hash(beat * 4.1 + k));
+                        if (pos.x < x0 || pos.x > x1) continue;
+                        if (d < 1.4) Over(c, a, float3(1, 1, 0.9), 1);
+                        else if (d < 3.2) Over(c, a, float3(1, 0.8, 0.15), 1);
+                        else if (d < 4.4) Over(c, a, float3(0.25, 0.16, 0.05), 0.8);
+                    }
+                }
+                else if (mode == 11)
+                {
+                    // Weaken: the paper creased and faded: its colours washed out, three folds across it, each a dark and a
+                    // light line with a soft shade on one side.
+                    float3 own = tex2Dlod(_MainTex, float4(uv, 0, 0)).rgb;
+                    float g = dot(own, float3(0.3, 0.59, 0.11));
+                    Over(c, a, lerp(own, g * 0.8 + 0.16, 0.6), 0.85);
+                    for (int k = 0; k < 3; k++)
+                    {
+                        float ang = 0.35 + k * 0.9 + Hash(k * 3.3) * 0.4;
+                        float2 n = float2(cos(ang), sin(ang));
+                        float2 p0 = float2((Hash(k * 7.1) - 0.5) * H * 0.18, H * (0.3 + 0.22 * k));
+                        float sd = dot(pos - p0, n);
+                        if (abs(sd) < 1.3) Over(c, a, sd > 0 ? float3(0.12, 0.1, 0.1) : float3(1, 1, 1), 0.8);
+                        else if (sd > 0 && sd < 12) Over(c, a, float3(0.1, 0.08, 0.1), 0.28 * (1 - sd / 12));
+                    }
+                }
+                else if (mode == 12)
+                {
+                    // Stone Skin: grey stone plates over the body, cracked between.
+                    float3 cell = Cells(pos / (H * 0.085) + 1.7);
+                    float shade = 0.5 + 0.12 * (cell.z - 0.5);
+                    Over(c, a, float3(shade, shade * 0.97, shade * 0.92), 0.6);
+                    if (cell.y < 0.05) Over(c, a, float3(0.16, 0.15, 0.14), 0.92);
+                    else if (cell.y < 0.1) Over(c, a, float3(0.88, 0.85, 0.78), 0.85);
+                }
+                else if (mode == 13)
+                {
+                    // Bark Hide: broad strips of bark wrapped slantwise round the body, torn along their edges, grooved
+                    // along their length.
+                    float2 dir = normalize(float2(1, 0.55));
+                    float along = dot(pos, dir), across = dot(pos, float2(-dir.y, dir.x));
+                    float band = across / (H * 0.17);
+                    float i = floor(band), f = frac(band);
+                    if (fmod(abs(i), 2) > 0.5) return;
+                    float tear = 0.12 + 0.1 * VNoise(float2(along * 0.18, i * 3.7));
+                    if (f < tear || f > 1 - tear) return;
+                    if (f < tear + 0.07 || f > 1 - tear - 0.07) { Over(c, a, float3(0.95, 0.9, 0.78), 1); return; }
+                    float g = frac(f * 5 + 0.4 * VNoise(float2(along * 0.06, i)));
+                    Over(c, a, g < 0.18 ? float3(0.24, 0.14, 0.07) : float3(0.5, 0.33, 0.17), 1);
+                }
+                else if (mode == 14)
+                {
+                    // Iron Skin: a cool steel tint with polished edges, and a shine band stepping across the body in three beats
+                    // every 1.6 s.
+                    Over(c, a, float3(0.66, 0.74, 0.86), 0.38);
+                    // Polished: a bright edge on the sides facing up, a dark one facing down.
+                    if (A(uv + float2(0, 2.5) * px) < 0.5) Over(c, a, float3(0.95, 0.98, 1), 0.95);
+                    else if (A(uv - float2(0, 2.5) * px) < 0.5) Over(c, a, float3(0.2, 0.24, 0.3), 0.85);
+                    float t = floor(frac(_T / 1.6) / 0.5 * 3) / 3;
+                    if (t < 1)
+                    {
+                        float sw = (pos.x * 0.8 + pos.y * 0.6) / H;
+                        float d = abs(sw - lerp(-0.25, 1.1, t + 0.17));
+                        if (d < 0.05) Over(c, a, float3(1, 1, 1), 0.8);
+                        else if (d < 0.1) Over(c, a, float3(0.88, 0.92, 0.98), 0.45);
+                    }
+                }
+                else if (mode == 15)
+                {
+                    // Expose: the paper torn open on the chest and its flap folded back: a dark ragged gap, the pale back of
+                    // the flap past the fold (curled, so a little smaller) casting a shadow, twitching each beat.
+                    float4 s = _Holes[0];
+                    if (s.z < 0.5) return;
+                    float open = (1 - pow(1 - saturate(_T / 0.4), 3)) * (fmod(beat, 2) < 0.5 ? 1 : 0.88);
+                    float L = s.z * 4;
+                    float2 fd = normalize(float2(1, 1));
+                    float2 nrm = float2(-fd.y, fd.x);
+                    float2 q = pos - s.xy;
+                    float u = dot(q, fd), v = dot(q, nrm);
+                    // The gap: a triangle on the +v side of the fold, its torn edges ragged.
+                    float rag = 1.3 * (VNoise(q * 0.55 + s.w * 4.0) - 0.5);
+                    float gapHalf = L * 0.62 * (1 - v / (L * 0.8));
+                    // The gap shows the body's own colours, deep in shadow, so it sits in the picture.
+                    float3 own = tex2Dlod(_MainTex, float4(uv, 0, 0)).rgb;
+                    if (v > 0 && v < L * 0.8 + rag && abs(u) < gapHalf + rag) Over(c, a, own * 0.22 + float3(0.05, 0.02, 0.03), 1);
+                    // The flap: the gap's mirror past the fold, shorter as it curls; its shadow first, down and right.
+                    float fl = L * 0.72 * open;
+                    for (int k = 0; k < 2; k++)
+                    {
+                        float2 qq = q - (k == 0 ? float2(1.8, -1.8) : float2(0, 0));
+                        float uu = dot(qq, fd), vv = -dot(qq, nrm);
+                        float t = vv / max(fl, 1e-3);
+                        float hf = L * 0.62 * (1 - t) * (1 + 0.35 * t);
+                        if (vv < 0 || vv > fl || abs(uu) > hf) continue;
+                        if (k == 0) { Over(c, a, float3(0.08, 0.05, 0.05), 0.45); continue; }
+                        float3 paper = vv < 1.3 ? float3(0.68, 0.63, 0.55) : lerp(float3(0.97, 0.94, 0.86), float3(0.85, 0.8, 0.7), vv / fl);
+                        Over(c, a, abs(uu) > hf - 1.1 ? float3(0.75, 0.7, 0.6) : paper, 1);
+                    }
+                }
+                else if (mode == 16)
+                {
+                    // Marked: a red and white paper bullseye stuck on the chest, beating.
+                    float4 s = _Holes[0];
+                    if (s.z < 0.5) return;
+                    float R = s.z * 2.1 * (fmod(beat, 2) < 0.5 ? 1 : 1.08) * (1 - pow(1 - saturate(_T / 0.25), 3));
+                    float d = length(pos - s.xy);
+                    if (d > R + 1.3) return;
+                    if (d > R) { Over(c, a, float3(1, 0.95, 0.86), 1); return; }
+                    float ring = floor(d / R * 5);
+                    Over(c, a, fmod(ring, 2) < 0.5 ? float3(0.84, 0.12, 0.12) : float3(0.98, 0.95, 0.88), 1);
+                }
+                else if (mode == 17)
+                {
+                    // Spores: shelf fungus growing out of the paper at the spots: three caps a spot, ochre with a brown
+                    // underside and a pale rim, swelling one after another on the beats.
+                    for (int h = 0; h < 4; h++)
+                    {
+                        float4 s = _Holes[h];
+                        if (s.z < 0.5) continue;
+                        for (int i = 0; i < 3; i++)
+                        {
+                            float hs = s.w * 13.0 + i * 3.7;
+                            float2 ctr = s.xy + float2((Hash(hs) - 0.5) * s.z * 1.6, (i - 1) * s.z * 0.75);
+                            float r = s.z * (0.55 + 0.3 * Hash(hs + 1.3)) * (fmod(beat + i, 3) < 0.5 ? 1.15 : 1);
+                            r *= 1 - pow(1 - saturate((_T - i * 0.12) / 0.3), 3);
+                            float2 q = pos - ctr;
+                            q.y /= 0.62;
+                            float d = length(q);
+                            if (q.y < -r * 0.22 || d > r + 1.1) continue;
+                            float3 col = d > r ? float3(0.97, 0.92, 0.78) : q.y < r * 0.12 ? float3(0.38, 0.22, 0.1) : float3(0.82, 0.6, 0.24);
+                            if (d <= r && q.y >= r * 0.12 && abs(frac(d / r * 3) - 0.5) < 0.08) col = float3(0.64, 0.44, 0.16);
+                            Over(c, a, col, 1);
+                        }
+                    }
+                }
+            }
+
             fixed4 OutlineFrag(v2f IN) : SV_Target
             {
                 float2 uv = _PivotUv.xy + (IN.texcoord - _PivotUv.xy) * _Grow;
@@ -133,6 +436,17 @@ Shader "Drakepg/StatusOutline"
                 float a = 0;
                 float3 c = rim;
 
+                if (_Mode > 4.5)
+                {
+                    // Painted on the paper body: see BodyLook.
+                    float body = A(uv);
+                    if (body < 0.02) return 0;
+                    float3 bc = 0;
+                    float ba = 0;
+                    BodyLook((int)round(_Mode), uv, px, (uv - _PivotUv.xy) / px, bc, ba);
+                    ba *= body * IN.color.a;
+                    return fixed4(bc * ba, ba);
+                }
                 if (_Mode > 3.5)
                 {
                     // Burnt holes. Each: the opening (its edge rippling), a thin ember line round it, then the char out to

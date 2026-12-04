@@ -32,6 +32,15 @@ namespace Drakepg
         /// blades shouted out of the mouth toward the foe (the designer's pick of 2026-12-04, the default).</summary>
         public static int WarCryStyle = 5;
 
+        /// <summary>
+        /// The paper looks for every status but Burn and War Cry (which have their own switches): painted on the paper body
+        /// (Poison's stains, Bleed's cut, Shadow Rot, Chill's frost, Freeze's ice, Shock's lightning, Weaken's folds, the
+        /// skins, Expose's cracks, Marked's target, Spores' mould) or paper marks at the head, eye or chest (Stun's stars,
+        /// Blind's scribble, Focus's glint, Regen's pluses), Evasive's paper copies and the wards' coloured edge. Off: the
+        /// drifting looks from before (2026-12-04 night, his "do all of them and implement your choices").
+        /// </summary>
+        public static bool PaperStatusLooks = true;
+
         /// <summary>How often the cut-paper looks change pose (a held pose per beat, like stop motion).</summary>
         public static float PaperBeatsPerSecond = 7;
 
@@ -250,6 +259,10 @@ namespace Drakepg
                 public float Fps = 30, FrameStart;
                 /// <summary>War Cry's shout (Fx/StatusShout.shader): held at the mouth, blowing toward the foe.</summary>
                 public bool Mouth;
+                /// <summary>A paper mark (Fx/StatusMark.shader, this mode; -1 none) held at a spot of the fighter.</summary>
+                public int Mark = -1;
+                /// <summary>A mark's colour (a ward's shield: its element's).</summary>
+                public Color Tint = Color.white;
             }
 
             readonly Transform parent;
@@ -372,7 +385,7 @@ namespace Drakepg
             static readonly MaterialPropertyBlock outlineBlock = new MaterialPropertyBlock();
 
             /// <summary>
-            /// Starts a look drawn from the fighter's picture (mode 0 edge, 1 flames, 2 singed, 3 lit from below, 4 burnt holes); null if
+            /// Starts a look drawn from the fighter's picture (mode 0 edge, 1 flames, 2 singed, 3 lit from below, 4 burnt holes, 5-17 painted on the body); null if
             /// the shader is missing.
             /// </summary>
             Outline AddOutline(Look l, int mode, Color fill, float width, float reach, bool front = false)
@@ -471,7 +484,8 @@ namespace Drakepg
                     outlineBlock.SetVector("_P", new Vector4(back * l.W * 0.24f, l.H * 0.03f, r, 3.7f));
                 }
                 else if (o.Mode == 3) outlineBlock.SetVector("_P", new Vector4(l.H * grow, 0, 0, 0));
-                else if (o.Mode == 4) outlineBlock.SetVectorArray("_Holes", Holes(l, body, sprite, wPx, hPx, signedX, age));
+                if (o.Mode >= 5) outlineBlock.SetVector("_P", new Vector4(l.H, 0, 0, 0));
+                if (SpotsOf(o.Mode).doll != null) outlineBlock.SetVectorArray("_Holes", Spots(l, o.Mode, body, sprite, wPx, hPx, signedX, age));
                 o.R.SetPropertyBlock(outlineBlock);
             }
 
@@ -494,31 +508,53 @@ namespace Drakepg
 
             static readonly Vector4[] holes = new Vector4[4];
 
+            static readonly int[] FourSpots = { 0, 1, 2, 3 }, ChestShoulderThigh = { 0, 1, 3 }, ChestThigh = { 0, 3 }, ChestOnly = { 0 };
+
             /// <summary>
-            /// Where Burn's holes are on the body picture now (Fx/StatusOutline.shader mode 4): px from the feet in the
-            /// picture's own space, the opening's radius, a seed. Each burns open in turn over its first moments. On the hero
-            /// they sit on his pieces and move with them.
+            /// The looks painted at spots on the body (Fx/StatusOutline.shader `_Holes`): the hero's spots (DollHoles), how
+            /// many on others (BodyHoles), their size (a share of the body's height) and how far apart they appear (s). Null
+            /// spots: the mode has none.
             /// </summary>
-            Vector4[] Holes(Look l, SpriteRenderer body, Sprite sprite, float wPx, float hPx, float signedX, float age)
+            static (int[] doll, int others, float size, float stagger) SpotsOf(int mode)
             {
+                switch (mode)
+                {
+                    case 4: return (FourSpots, 3, BurnHoleSize, 0.22f);
+                    case 5: return (ChestShoulderThigh, 3, 0.058f, 0.15f);
+                    case 6: return (ChestThigh, 2, 0.04f, 0.3f);
+                    case 15: case 16: return (ChestOnly, 1, 0.04f, 0);
+                    case 17: return (ChestShoulderThigh, 3, 0.05f, 0.2f);
+                    default: return (null, 0, 0, 0);
+                }
+            }
+
+            /// <summary>
+            /// Where a look's spots are on the body picture now: px from the feet in the picture's own space, radius, a seed.
+            /// Each opens in turn over its first moments. On the hero they sit on his pieces and move with them; on others
+            /// they are moved onto the solid part of the picture (HoleCells).
+            /// </summary>
+            Vector4[] Spots(Look l, int mode, SpriteRenderer body, Sprite sprite, float wPx, float hPx, float signedX, float age)
+            {
+                var (dollSpots, others, size, stagger) = SpotsOf(mode);
                 var doll = DollHero.Shown;
                 var onDoll = doll != null && doll.Sprite == sprite;
                 var uvRight = (signedX >= 0) != body.flipX;
                 var fwd = l.Facing * (uvRight ? 1 : -1);
                 var rect = sprite.textureRect;
-                var r = Mathf.Max(4.5f, l.H * BurnHoleSize);
+                var r = Mathf.Max(4.5f, l.H * size);
                 for (int i = 0; i < holes.Length; i++)
                 {
                     holes[i] = Vector4.zero;
-                    var open = 1 - Mathf.Pow(1 - Mathf.Clamp01((age - i * 0.22f) / 0.35f), 3);
+                    var open = 1 - Mathf.Pow(1 - Mathf.Clamp01((age - i * stagger) / 0.35f), 3);
                     if (onDoll)
                     {
-                        var spot = DollHoles[i];
+                        if (i >= dollSpots.Length) continue;
+                        var spot = DollHoles[dollSpots[i]];
                         if (!doll.PieceTexel(spot.piece, spot.at, out var t)) continue;
                         var at = new Vector2((t.x - sprite.pivot.x) * wPx / rect.width, (t.y - sprite.pivot.y) * hPx / rect.height);
                         holes[i] = new Vector4(at.x, at.y, r * spot.size * open, i * 1.37f + 0.4f);
                     }
-                    else if (i < BodyHoles.Length)
+                    else if (i < others && i < BodyHoles.Length)
                     {
                         var b = BodyHoles[i];
                         var at = new Vector2(fwd * b.x * l.W, b.y * l.H);
@@ -637,8 +673,245 @@ namespace Drakepg
                 return cells;
             }
 
-            /// <summary>Where the hero's mouth is on his head's drawing (px, y down).</summary>
-            static readonly Vector2 MouthOnHead = new Vector2(200, 163);
+            /// <summary>Where the hero's mouth, eye and the top of his head are on his head's drawing, and the middle of his
+            /// chest on its own (px, y down).</summary>
+            static readonly Vector2 MouthOnHead = new Vector2(200, 163), EyeOnHead = new Vector2(207, 132), TopOfHead = new Vector2(170, 22),
+                ChestMiddle = new Vector2(115, 130);
+
+            enum Spot { Mouth, Eye, HeadTop, Chest, Back }
+
+            /// <summary>The body picture's size on screen (design px) and its x scale's sign, as Trace works them out.</summary>
+            void Measure(SpriteRenderer body, Sprite sprite, out float wPx, out float hPx, out float signedX)
+            {
+                var rect = sprite.textureRect;
+                var scale = body.transform.lossyScale;
+                var root = parent != null ? parent.lossyScale : Vector3.one;
+                float sx = Mathf.Abs(scale.x / Mathf.Max(1e-5f, Mathf.Abs(root.x))), sy = Mathf.Abs(scale.y / Mathf.Max(1e-5f, Mathf.Abs(root.y)));
+                wPx = rect.width / sprite.pixelsPerUnit * Design.PixelsPerUnit * sx;
+                hPx = rect.height / sprite.pixelsPerUnit * Design.PixelsPerUnit * sy;
+                signedX = scale.x / (Mathf.Abs(root.x) < 1e-5f ? 1 : root.x);
+            }
+
+            /// <summary>
+            /// A spot on a body other than the hero's, in the picture's own px from the feet, from its map: the mouth is the
+            /// most forward solid cell in the top fifth of the body (a step back in from it); the head's top the highest cell
+            /// in the front third of its width (a boar's head, not its hump), the eye the most forward cell a little below
+            /// that, a step and a half back in; the back the highest cell in the back third; the chest a share of its
+            /// height. Shares of its size if the map can't be read.
+            /// </summary>
+            static Vector2 BodySpot(Sprite sprite, Spot spot, float fwd, float wPx, float hPx, Look l)
+            {
+                var guess = spot == Spot.Chest ? new Vector2(0, 0.55f * l.H) : spot == Spot.HeadTop ? new Vector2(0, l.H)
+                    : spot == Spot.Back ? new Vector2(-fwd * 0.35f * l.W, 0.8f * l.H) : new Vector2(fwd * 0.2f * l.W, 0.8f * l.H);
+                if (spot == Spot.Chest) return guess;
+                var map = BodyMap(sprite);
+                if (map == null) return guess;
+                int top = -1, bottom = MapCells;
+                for (int i = 0; i < map.Length; i++)
+                    if (map[i] > 0)
+                    {
+                        top = Mathf.Max(top, i / MapCells);
+                        bottom = Mathf.Min(bottom, i / MapCells);
+                    }
+                if (top < 0) return guess;
+                if (spot != Spot.Mouth)
+                {
+                    int left = MapCells, right = -1;
+                    for (int i = 0; i < map.Length; i++)
+                        if (map[i] > 0) { left = Mathf.Min(left, i % MapCells); right = Mathf.Max(right, i % MapCells); }
+                    int cols = Mathf.Max(2, Mathf.RoundToInt((right - left + 1) * 0.3f));
+                    // The front (or, for the back, the rear) third's columns, and the highest solid cell among them.
+                    bool front = spot != Spot.Back, ahead = fwd > 0 == front;
+                    int from = ahead ? right - cols + 1 : left, to = ahead ? right : left + cols - 1;
+                    int hx = -1, hy = -1;
+                    for (int x = from; x <= to; x++)
+                        for (int y = top; y >= bottom; y--)
+                            if (map[y * MapCells + x] > 0)
+                            {
+                                if (y > hy) { hy = y; hx = x; }
+                                break;
+                            }
+                    if (hx < 0) return guess;
+                    if (spot != Spot.Eye) return CellAt(sprite, new Vector2Int(hx, hy), wPx, hPx);
+                    // The eye: the most forward cell in the rows just under the head's top.
+                    int ex = -1, ey = hy, deep = Mathf.Max(2, Mathf.RoundToInt((top - bottom) * 0.12f));
+                    for (int y = hy - 1; y >= hy - deep && y >= 0; y--)
+                        for (int x = from; x <= to; x++)
+                            if (map[y * MapCells + x] > 0 && (ex < 0 || (fwd > 0 ? x > ex : x < ex)))
+                            {
+                                ex = x;
+                                ey = y;
+                            }
+                    if (ex < 0) { ex = hx; ey = hy; }
+                    var eye = CellAt(sprite, new Vector2Int(ex, ey), wPx, hPx);
+                    eye.x -= Mathf.Sign(fwd) * wPx * 1.5f / MapCells;
+                    return eye;
+                }
+                int band = Mathf.Max(1, Mathf.RoundToInt((top - bottom) * 0.2f)), bx = -1, by = top;
+                for (int y = top; y >= top - band && y >= 0; y--)
+                    for (int x = 0; x < MapCells; x++)
+                        if (map[y * MapCells + x] > 0 && (bx < 0 || (fwd > 0 ? x > bx : x < bx)))
+                        {
+                            bx = x;
+                            by = y;
+                        }
+                return CellAt(sprite, new Vector2Int(Mathf.Clamp(bx - (fwd > 0 ? 2 : -2), 0, MapCells - 1), by), wPx, hPx);
+            }
+
+            /// <summary>Where a spot of the fighter is now, in design px: the hero's own (moving with his pieces), on others from
+            /// its picture (BodySpot) through its body's transform; a guess from where it stands without a picture.</summary>
+            Vector2 Anchor(Look l, Spot spot, float x, float feetY, Figure fig)
+            {
+                var body = fig != null ? fig.Body : null;
+                var sprite = body != null ? body.sprite : null;
+                var doll = DollHero.Shown;
+                if (sprite != null && doll != null && doll.Sprite == sprite)
+                {
+                    var piece = spot == Spot.Chest || spot == Spot.Back ? "chest" : "head";
+                    var at = spot == Spot.Mouth ? MouthOnHead : spot == Spot.Eye ? EyeOnHead : spot == Spot.HeadTop ? TopOfHead : ChestMiddle;
+                    if (doll.PiecePoint(body.transform, piece, at, out var m))
+                        return spot == Spot.Back ? m + new Vector2(-l.Facing * Mathf.Max(l.W * 0.4f, 24), -l.H * 0.12f) : m;
+                }
+                if (sprite != null && sprite.texture != null)
+                {
+                    Measure(body, sprite, out var wPx, out var hPx, out var signedX);
+                    var uvRight = (signedX >= 0) != body.flipX;
+                    var pos = BodySpot(sprite, spot, l.Facing * (uvRight ? 1 : -1), wPx, hPx, l);
+                    var rect = sprite.textureRect;
+                    var local = new Vector2(pos.x * rect.width / Mathf.Max(1, wPx), pos.y * rect.height / Mathf.Max(1, hPx)) / sprite.pixelsPerUnit;
+                    if (body.flipX) local.x = -local.x;
+                    if (body.flipY) local.y = -local.y;
+                    return Design.FromWorld(body.transform.TransformPoint(local));
+                }
+                return spot == Spot.Chest ? new Vector2(x, feetY - l.H * 0.55f) : spot == Spot.HeadTop ? new Vector2(x, feetY - l.H)
+                    : spot == Spot.Back ? new Vector2(x - l.Facing * l.W * 0.35f, feetY - l.H * 0.8f)
+                    : new Vector2(x + l.Facing * l.W * 0.2f, feetY - l.H * 0.8f);
+            }
+
+            static Shader markShader;
+            static Material markMaterial;
+            static Sprite markSprite;
+            static readonly MaterialPropertyBlock markBlock = new MaterialPropertyBlock();
+
+            /// <summary>A paper mark (Piece.Mark: 0 Stun's stars, 1 Blind's scribble, 2 Focus's glint, 3 Regen's cross, 4 a
+            /// ward's shield in `tint`) on `l`. False if the shader is missing.</summary>
+            bool AddMark(Look l, int mode, Color? tint = null)
+            {
+                if (markMaterial == null)
+                {
+                    if (markShader == null) markShader = Resources.Load<Shader>("Fx/StatusMark");
+                    if (markShader == null || !markShader.isSupported) return false;
+                    markMaterial = new Material(markShader) { name = "status mark", hideFlags = HideFlags.DontSave };
+                }
+                if (markSprite == null)
+                {
+                    var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false) { name = "fx_mark", wrapMode = TextureWrapMode.Clamp };
+                    var white = new Color[16];
+                    for (int i = 0; i < white.Length; i++) white[i] = Color.white;
+                    tex.SetPixels(white);
+                    tex.Apply(false, true);
+                    // One design px, its pivot in the middle.
+                    markSprite = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4 * Design.PixelsPerUnit, 0, SpriteMeshType.FullRect);
+                    markSprite.name = "fx_mark";
+                }
+                var root = Root(parent);
+                if (root == null) return false;
+                var holder = Holder(root, 0, 0, "status mark");
+                holder.localScale = Vector3.zero;
+                var r = Img(holder, markSprite, 0, 0, 0xffffff, 1, OrderFx, false);
+                r.sharedMaterial = markMaterial;
+                l.Pieces.Add(new Piece { Holder = holder, R = r, Mark = mode, Seed = Random.value, Tint = tint ?? Color.white });
+                return true;
+            }
+
+            /// <summary>A mark at its spot now: Stun's stars over the head, Blind's scribble and Focus's glint at the eye,
+            /// Regen's cross on the chest, in front of the fighter; a ward's shield behind its back shoulder.</summary>
+            void PoseMark(Look l, Piece p, float x, float feetY, int? order, Figure fig)
+            {
+                var size = Mathf.Max(l.H, 120);
+                var spot = p.Mark == 0 ? Spot.HeadTop : p.Mark == 3 ? Spot.Chest : p.Mark == 4 ? Spot.Back : Spot.Eye;
+                var at = Anchor(l, spot, x, feetY, fig);
+                float w, h;
+                bool behind = false;
+                switch (p.Mark)
+                {
+                    case 0: w = size * 0.62f; h = size * 0.26f; at.y -= size * 0.05f; break;
+                    case 1: w = size * 0.3f; h = size * 0.13f; break;
+                    case 2: w = h = size * 0.22f; break;
+                    case 3: w = h = size * 0.21f; break;
+                    default:
+                        // Behind the fighter, poking out over its back (the hero's back shoulder).
+                        w = size * 0.27f; h = size * 0.34f;
+                        at.y -= size * 0.09f;
+                        behind = true;
+                        break;
+                }
+                p.Holder.localPosition = P(at.x, at.y);
+                p.Holder.localRotation = Quaternion.identity;
+                p.Holder.localScale = new Vector3(w * l.Facing, h, 1);
+                if (p.R == null) return;
+                var body = fig != null ? fig.Body : null;
+                p.R.enabled = body == null || (body.enabled && body.gameObject.activeInHierarchy && body.color.a > 0.05f);
+                p.R.sortingOrder = order.HasValue ? order.Value + (behind ? -1 : 2) : OrderFx;
+                p.R.GetPropertyBlock(markBlock);
+                markBlock.SetTexture("_MainTex", markSprite.texture);
+                markBlock.SetColor("_Color", p.Tint);
+                markBlock.SetVector("_Size", new Vector4(w, h, 0, 0));
+                markBlock.SetFloat("_T", clock - l.Born);
+                markBlock.SetFloat("_Seed", p.Seed);
+                markBlock.SetFloat("_Mode", p.Mark);
+                markBlock.SetFloat("_Beat", Mathf.FloorToInt(clock * PaperBeatsPerSecond));
+                p.R.SetPropertyBlock(markBlock);
+            }
+
+            /// <summary>
+            /// A status's paper look (see PaperStatusLooks), if it has one: painted on the body, a mark at a spot, paper copies
+            /// or a coloured edge. False: none (Burn and War Cry, Thawed, or no picture to paint on), the old look then.
+            /// </summary>
+            bool PaperLook(Look l, string id, long color, float k, Figure fig)
+            {
+                int mode;
+                switch (id)
+                {
+                    case "poison": mode = 5; break;
+                    case "bleed": mode = 6; break;
+                    case "shadow_rot": mode = 7; break;
+                    case "chill":
+                    case "windchill": mode = 8; break;
+                    case "freeze": mode = 9; break;
+                    case "shock": mode = 10; break;
+                    case "weaken": mode = 11; break;
+                    case "stone_skin": mode = 12; break;
+                    case "bark_hide": mode = 13; break;
+                    case "iron_skin": mode = 14; break;
+                    case "expose": mode = 15; break;
+                    case "marked": mode = 16; break;
+                    case "spores": mode = 17; break;
+                    case "stun": return AddMark(l, 0);
+                    case "blind": return AddMark(l, 1);
+                    case "focus": return AddMark(l, 2);
+                    case "regen": return AddMark(l, 3);
+                    case "evasive":
+                    {
+                        // Two pale paper copies of the fighter just behind it, breathing out and back: there and not there.
+                        if (fig == null) return false;
+                        var near = AddOutline(l, 0, Design.Hex(0xbfe3ff), 2.4f, 0);
+                        var far = AddOutline(l, 0, Design.Hex(0xe6f5ff), 2.4f, 0);
+                        if (near == null || far == null) return false;
+                        near.Offset = new Vector2(14, 2) * k;
+                        far.Offset = new Vector2(27, 4) * k;
+                        return true;
+                    }
+                    default:
+                        // A ward: a paper shield in its element's colour behind the fighter's back shoulder.
+                        if (!id.EndsWith("_ward")) return false;
+                        return AddMark(l, 4, Design.Hex(color));
+                }
+                if (fig == null) return false;
+                // Freeze: the block of ice's edge round the fighter, behind it.
+                if (mode == 9 && AddOutline(l, 0, Design.Hex(0xd6f3ff), 5 * Mathf.Max(0.7f, k), 0) == null) return false;
+                return AddOutline(l, mode, Color.white, 0, 0, true) != null;
+            }
 
             static Shader shoutShader;
             static Material shoutMaterial;
@@ -680,11 +953,7 @@ namespace Drakepg
             void PoseShout(Look l, Piece p, float x, float feetY, int? order, Figure fig)
             {
                 var body = fig != null ? fig.Body : null;
-                var doll = DollHero.Shown;
-                Vector2 mouth;
-                if (body != null && doll != null && body.sprite != null && doll.Sprite == body.sprite && doll.PiecePoint(body.transform, "head", MouthOnHead, out var m))
-                    mouth = m;
-                else mouth = new Vector2(x + l.Facing * l.W * 0.2f, feetY - l.H * 0.8f);
+                var mouth = Anchor(l, Spot.Mouth, x, feetY, fig);
                 var size = Mathf.Max(l.H, 120);
                 float len = size * 1.6f, tall = size * 2f;
                 p.Holder.localPosition = P(mouth.x, mouth.y);
@@ -721,6 +990,11 @@ namespace Drakepg
                     if (p.Mouth)
                     {
                         PoseShout(l, p, x, feetY, order, fig);
+                        continue;
+                    }
+                    if (p.Mark >= 0)
+                    {
+                        PoseMark(l, p, x, feetY, order, fig);
                         continue;
                     }
                     if (p.Smooth)
@@ -942,6 +1216,7 @@ namespace Drakepg
                 }
                 // The body, relative to the feet: the middle three fifths of its width, from the knees to the shoulders.
                 var body = new Rect(-w * 0.3f, -h * 0.85f, w * 0.6f, h * 0.65f);
+                if (PaperStatusLooks && PaperLook(l, id, color, k, fig)) return l;
                 switch (id)
                 {
                     case "burn":
