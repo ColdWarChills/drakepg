@@ -345,7 +345,8 @@ Shader "Drakepg/StatusOutline"
                 {
                     // Iron Skin: a cool steel tint with polished edges, and a shine band stepping across the body in three beats
                     // every 1.6 s.
-                    Over(c, a, float3(0.66, 0.74, 0.86), 0.38);
+                    // Steel: pale at the top, dark at the bottom, so it reads as metal between the shines.
+                    Over(c, a, lerp(float3(0.36, 0.42, 0.52), float3(0.86, 0.9, 0.97), saturate(pos.y / H)), 0.48);
                     // Polished: a bright edge on the sides facing up, a dark one facing down.
                     if (A(uv + float2(0, 2.5) * px) < 0.5) Over(c, a, float3(0.95, 0.98, 1), 0.95);
                     else if (A(uv - float2(0, 2.5) * px) < 0.5) Over(c, a, float3(0.2, 0.24, 0.3), 0.85);

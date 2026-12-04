@@ -131,7 +131,7 @@ Shader "Drakepg/StatusMark"
                     // every 2 s; a smaller one beside it.
                     float ph = frac(_T / 2) * 2;
                     {
-                        float k = (0.5 + 0.06 * fmod(beat, 2)) + (ph < 0.4 ? 0.5 * sin(ph / 0.4 * 3.14159) : 0);
+                        float k = (0.62 + 0.08 * fmod(beat, 2)) + (ph < 0.4 ? 0.38 * sin(ph / 0.4 * 3.14159) : 0);
                         float tw = fmod(beat, 2) * 0.785398 * 0.25;
                         p = float2(p.x * cos(tw) - p.y * sin(tw), p.x * sin(tw) + p.y * cos(tw));
                         for (int i = 0; i < 2; i++)

@@ -858,7 +858,7 @@ namespace Drakepg
                 {
                     case 0: w = size * 0.62f; h = size * 0.26f; at.y -= size * 0.05f; break;
                     case 1: w = size * 0.3f; h = size * 0.13f; break;
-                    case 2: w = h = size * 0.22f; break;
+                    case 2: w = h = size * 0.28f; break;
                     case 3: w = h = size * 0.21f; if (l.Slot > 0) at.y += size * 0.15f; break;
                     default:
                         // Behind the fighter, poking out over its back (the hero's back shoulder).
@@ -916,11 +916,11 @@ namespace Drakepg
                     {
                         // Two pale paper copies of the fighter just behind it, breathing out and back: there and not there.
                         if (fig == null) return false;
-                        var near = AddOutline(l, 0, Design.Hex(0xbfe3ff), 2.4f, 0);
-                        var far = AddOutline(l, 0, Design.Hex(0xe6f5ff), 2.4f, 0);
+                        var near = AddOutline(l, 0, Design.Hex(0x9fd0ff), 2.4f, 0);
+                        var far = AddOutline(l, 0, Design.Hex(0xd2ebff), 2.4f, 0);
                         if (near == null || far == null) return false;
-                        near.Offset = new Vector2(14, 2) * k;
-                        far.Offset = new Vector2(27, 4) * k;
+                        near.Offset = new Vector2(22, 3) * k;
+                        far.Offset = new Vector2(42, 6) * k;
                         return true;
                     }
                     default:
