@@ -501,6 +501,7 @@ namespace Drakepg
         public static void ElementBurst(Transform parent, float x, float y, string element, float power = 0.6f)
         {
             if (element == null || Root(parent) == null) return;
+            if (Saves.PaperHits && PaperBurst(parent, x, y, element, power)) return;
             var c = Colors(element);
             if (c.Length < 4) return;
             int N(float k) => Mathf.Max(2, RoundJs(k * (0.5f + power)));

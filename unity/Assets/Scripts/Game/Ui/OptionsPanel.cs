@@ -119,6 +119,8 @@ namespace Drakepg
                 Choices(x, 484, "Story text", new List<(string, bool)> { ("On", true), ("Off", false) }, Saves.StoryText, v => Saves.StoryText = v, 80);
                 // The pinned paper doll in fights (testing it: off draws today's hero).
                 Choices(x, 556, "Paper hero", new List<(string, bool)> { ("On", true), ("Off", false) }, Saves.PaperHero, v => Saves.PaperHero = v, 80);
+                // Hits as cut-paper shapes (a trial: off draws today's particles).
+                Choices(x + 200, 556, "Paper hits", new List<(string, bool)> { ("On", true), ("Off", false) }, Saves.PaperHits, v => Saves.PaperHits = v, 80);
             }
 
             Render();
