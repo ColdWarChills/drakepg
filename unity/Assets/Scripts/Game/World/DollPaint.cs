@@ -195,6 +195,23 @@ namespace Drakepg
         }
 
         /// <summary>
+        /// Where a point of piece `name`'s drawing (px, y down, as the rig's) is in `pose`, in the picture's texels (y up):
+        /// a spot on the body that moves with it (Burn's holes, War Cry's mouth). False without the piece, or not drawn.
+        /// </summary>
+        public bool PiecePoint(DollPose pose, string name, Vector2 drawing, out Vector2 at)
+        {
+            at = default;
+            var i = Array.IndexOf(Rig.Names, name);
+            if (pose == null || i < 0 || hidden[i]) return false;
+            var s = Rig.Motion.scale;
+            float lx = (drawing.x - pin[i].x) * s, ly = (pin[i].y - drawing.y) * s;
+            var rad = (pose.A[i] + turn[i]) * Mathf.Deg2Rad;
+            float c = Mathf.Cos(rad), sn = Mathf.Sin(rad);
+            at = pose.P[i] + Target + new Vector2(lx * c - ly * sn, lx * sn + ly * c);
+            return true;
+        }
+
+        /// <summary>
         /// A Sigil's glow round a piece (the weapon in hand), as Fx.SigilGlow lays it round today's hero's weapon: copies
         /// of the piece in `color` in two rings `rings` texels out (8 each), under it, each at 0.05 x `strength` (the outer
         /// ring half). Strength 0 or piece -1: none.

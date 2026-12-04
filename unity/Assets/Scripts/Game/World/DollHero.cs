@@ -232,6 +232,23 @@ namespace Drakepg
             return true;
         }
 
+        /// <summary>Where a point of piece `name`'s drawing (px, y down) is in his picture now (texels, y up); false without
+        /// the piece.</summary>
+        public bool PieceTexel(string name, Vector2 drawing, out Vector2 at)
+        {
+            at = default;
+            return paint != null && paint.PiecePoint(pose, name, drawing, out at);
+        }
+
+        /// <summary>The same point in design px (`shownBy` as for WeaponEnds).</summary>
+        public bool PiecePoint(Transform shownBy, string name, Vector2 drawing, out Vector2 at)
+        {
+            at = default;
+            if (shownBy == null || !PieceTexel(name, drawing, out var t)) return false;
+            at = OnScreen(shownBy, t);
+            return true;
+        }
+
         /// <summary>A texel of the picture (y up) where `shownBy` draws it, in design px.</summary>
         Vector2 OnScreen(Transform shownBy, Vector2 texel)
         {

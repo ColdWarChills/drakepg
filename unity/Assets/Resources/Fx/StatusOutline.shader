@@ -4,7 +4,10 @@
 // outline, up to `_Reach` px, tongues re-cut every beat (Burn). Drawn in front of the body: mode 2, the paper itself
 // singed (a ragged patch eaten in from a point by the feet, `_P` xy, radius `_P` z: char, a glowing ember line, toasted
 // paper past it; Burn); mode 3, the body lit by a fire at its feet (`_P` x its height: warm light rising from the feet,
-// the edges facing down lit bright; Burn). The quad is grown `_Grow` times about the pivot so there is room round the
+// the edges facing down lit bright; Burn); mode 4, holes burnt right through the paper (`_Holes`, up to four: xy the
+// middle in px from the feet in the picture's own space, z the opening's radius, w a seed; each a crisp black charred
+// rim, a thin ember line, flat orange light inside with a yellow heart that pulses, the rims rippling a little;
+// Burn). The quad is grown `_Grow` times about the pivot so there is room round the
 // picture; samples outside the sprite's own rect are empty. Premultiplied output; `_T` the look's own clock (seconds).
 // Bend.cginc and its properties as in FxSprite.shader, so the outline bends with the body.
 Shader "Drakepg/StatusOutline"
@@ -29,7 +32,7 @@ Shader "Drakepg/StatusOutline"
         [PerRendererData] _PivotUv ("Pivot in uv", Vector) = (0.5,0,0,0)
         [PerRendererData] _Px ("One design px in uv", Vector) = (0.004,0.004,0,0)
         [PerRendererData] _Grow ("Quad grown by", Float) = 1.2
-        [PerRendererData] _Mode ("0 edge, 1 flames", Float) = 0
+        [PerRendererData] _Mode ("0 edge, 1 flames, 2 singed, 3 lit, 4 holes", Float) = 0
         [PerRendererData] _Width ("Edge width px", Float) = 8
         [PerRendererData] _Reach ("Flame reach px", Float) = 40
         [PerRendererData] _Beat ("Beat", Float) = 0
@@ -76,6 +79,7 @@ Shader "Drakepg/StatusOutline"
             fixed4 _RimColor;
             float _T;
             float4 _P;
+            float4 _Holes[4];
 
             v2f OutlineVert(appdata_t IN)
             {
@@ -129,7 +133,49 @@ Shader "Drakepg/StatusOutline"
                 float a = 0;
                 float3 c = rim;
 
-                if (_Mode < 0.5)
+                if (_Mode > 3.5)
+                {
+                    // Burnt holes. Each: the opening (its edge rippling), a thin ember line round it, then the char out to
+                    // a spiky ragged edge. Noise is read on the direction (not the angle), so there is no seam.
+                    float body = A(uv);
+                    if (body < 0.02) return 0;
+                    float2 pos = (uv - _PivotUv.xy) / px;
+                    float3 col = 0;
+                    for (int h = 0; h < 4; h++)
+                    {
+                        float4 hole = _Holes[h];
+                        float R = hole.z;
+                        if (R < 0.5) continue;
+                        float2 q = pos - hole.xy;
+                        float d = length(q);
+                        if (d > R * 2.8) continue;
+                        float2 dir = q / max(d, 1e-4);
+                        float sd = hole.w * 7.31;
+                        float wob = VNoise(dir * 1.6 + float2(sd, _T * 0.45));
+                        float jag = VNoise(dir * 3.5 + float2(sd * 1.7, -_T * 0.3));
+                        float spike = VNoise(dir * 6.0 + float2(sd * 2.9, 1.3));
+                        float open = R * (0.86 + 0.3 * VNoise(dir * 3.1 + float2(sd * 2.3, _T * 0.6)));
+                        float charR = R * (1.5 + 0.3 * wob + 0.32 * jag + 0.75 * spike * spike * spike);
+                        float lineW = max(1.1, R * 0.16);
+                        float aa = 0.6;
+                        float inChar = smoothstep(charR + aa, charR - aa, d);
+                        if (inChar <= 0) continue;
+                        // Inside: flat orange, a yellow heart breathing in and out with its own wobbly shape.
+                        float pulse = 0.5 + 0.5 * sin(_T * 3.3 + hole.w * 5.0);
+                        float heart = open * (0.36 + 0.2 * pulse) * (0.85 + 0.3 * VNoise(dir * 2.0 + float2(sd * 4.1, _T * 0.9)));
+                        float3 inside = lerp(float3(0.98, 0.5, 0.1), float3(1.0, 0.88, 0.42), smoothstep(heart + aa, heart - aa, d));
+                        float3 ember = float3(0.93, 0.26, 0.07);
+                        float3 charC = float3(0.07, 0.045, 0.035);
+                        float3 hc = lerp(charC, ember, smoothstep(open + aa, open - aa, d));
+                        hc = lerp(hc, inside, smoothstep(open - lineW + aa, open - lineW - aa, d));
+                        col = lerp(col, hc, inChar);
+                        a = max(a, inChar);
+                    }
+                    if (a <= 0) return 0;
+                    c = col / max(a, 1e-4);
+                    a *= body;
+                }
+                else if (_Mode < 0.5)
                 {
                     // A sticker edge: the body grown by _Width px, a pale rim on its outer 2 px.
                     float rimPx = 2.2;

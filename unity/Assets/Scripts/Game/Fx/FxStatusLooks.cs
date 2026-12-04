@@ -22,13 +22,15 @@ namespace Drakepg
         /// Which Burn look (a testing knob): 0 flame tongues with embers and smoke, 1 cut-paper flames, 2 flames off the
         /// outline, 3 the paper itself singed (a charred patch eaten in from the feet, ash scraps peeling off), 4 a bed of
         /// flames it stands in, 5 lit by embers at its feet (the shadow turned to a glowing pool, the body lit from below), 6 a
-        /// pre-made flipbook (a test, Resources/FxTest).
+        /// pre-made flipbook (a test, Resources/FxTest), 7 holes burnt right through the fighter (the designer's pick of
+        /// 2026-12-04, the default).
         /// </summary>
-        public static int BurnStyle;
+        public static int BurnStyle = 7;
 
         /// <summary>Which War Cry look (a testing knob): 0 rising chevrons, 1 a cut-paper sunburst, 2 a sticker edge, 3 two
-        /// paper copies of the fighter fanning out behind it, 4 a pre-made flipbook aura (a test, Resources/FxTest).</summary>
-        public static int WarCryStyle;
+        /// paper copies of the fighter fanning out behind it, 4 a pre-made flipbook aura (a test, Resources/FxTest), 5 red paper
+        /// blades shouted out of the mouth toward the foe (the designer's pick of 2026-12-04, the default).</summary>
+        public static int WarCryStyle = 5;
 
         /// <summary>How often the cut-paper looks change pose (a held pose per beat, like stop motion).</summary>
         public static float PaperBeatsPerSecond = 7;
@@ -242,6 +244,8 @@ namespace Drakepg
                 /// FrameStart, Sx the size of one frame (px).</summary>
                 public Sprite[] Frames;
                 public float Fps = 30, FrameStart;
+                /// <summary>War Cry's shout (Fx/StatusShout.shader): held at the mouth, blowing toward the foe.</summary>
+                public bool Mouth;
             }
 
             readonly Transform parent;
@@ -302,7 +306,7 @@ namespace Drakepg
                         l.Hidden.color = new Color(c.r, c.g, c.b, c.a * (1 - l.Here));
                     }
                     foreach (var f in l.Flows) f.SetPosition(x, feetY);
-                    if (l.Pieces.Count > 0) Pose(l, x, feetY, order);
+                    if (l.Pieces.Count > 0) Pose(l, x, feetY, order, fig);
                     for (int i = 0; i < l.Edges.Count; i++) Trace(l, l.Edges[i], i, fig);
                     if (l.Stars == null) continue;
                     for (int i = 0; i < l.Stars.Length; i++)
@@ -364,7 +368,7 @@ namespace Drakepg
             static readonly MaterialPropertyBlock outlineBlock = new MaterialPropertyBlock();
 
             /// <summary>
-            /// Starts a look drawn from the fighter's picture (mode 0 edge, 1 flames, 2 singed, 3 lit from below); null if
+            /// Starts a look drawn from the fighter's picture (mode 0 edge, 1 flames, 2 singed, 3 lit from below, 4 burnt holes); null if
             /// the shader is missing.
             /// </summary>
             Outline AddOutline(Look l, int mode, Color fill, float width, float reach, bool front = false)
@@ -463,11 +467,129 @@ namespace Drakepg
                     outlineBlock.SetVector("_P", new Vector4(back * l.W * 0.24f, l.H * 0.03f, r, 3.7f));
                 }
                 else if (o.Mode == 3) outlineBlock.SetVector("_P", new Vector4(l.H * grow, 0, 0, 0));
+                else if (o.Mode == 4) outlineBlock.SetVectorArray("_Holes", Holes(l, body, sprite, wPx, hPx, signedX, age));
                 o.R.SetPropertyBlock(outlineBlock);
             }
 
+            /// <summary>Burn's holes on the hero (the paper doll): a spot on a piece's drawing (px, y down) and how big, the
+            /// first burnt through first. Chest, the sword arm's shoulder, its forearm, the near thigh.</summary>
+            static readonly (string piece, Vector2 at, float size)[] DollHoles =
+            {
+                ("chest", new Vector2(124, 118), 1f),
+                ("arm_near_upper", new Vector2(68, 100), 0.9f),
+                ("arm_near_lower", new Vector2(43, 112), 0.72f),
+                ("leg_near_upper", new Vector2(70, 135), 0.85f),
+            };
+
+            /// <summary>Burn's holes on any other fighter: shares of its width (forward) and height (up) from the feet, and
+            /// how big.</summary>
+            static readonly Vector3[] BodyHoles = { new Vector3(0.1f, 0.6f, 1f), new Vector3(-0.15f, 0.74f, 0.85f), new Vector3(0.03f, 0.36f, 0.8f) };
+
+            /// <summary>A hole's opening (radius) as a share of the fighter's height; its char reaches about 1.7 times as far.</summary>
+            public static float BurnHoleSize = 0.034f;
+
+            static readonly Vector4[] holes = new Vector4[4];
+
+            /// <summary>
+            /// Where Burn's holes are on the body picture now (Fx/StatusOutline.shader mode 4): px from the feet in the
+            /// picture's own space, the opening's radius, a seed. Each burns open in turn over its first moments. On the hero
+            /// they sit on his pieces and move with them.
+            /// </summary>
+            Vector4[] Holes(Look l, SpriteRenderer body, Sprite sprite, float wPx, float hPx, float signedX, float age)
+            {
+                var doll = DollHero.Shown;
+                var onDoll = doll != null && doll.Sprite == sprite;
+                var uvRight = (signedX >= 0) != body.flipX;
+                var fwd = l.Facing * (uvRight ? 1 : -1);
+                var rect = sprite.textureRect;
+                var r = Mathf.Max(4.5f, l.H * BurnHoleSize);
+                for (int i = 0; i < holes.Length; i++)
+                {
+                    holes[i] = Vector4.zero;
+                    var open = 1 - Mathf.Pow(1 - Mathf.Clamp01((age - i * 0.22f) / 0.35f), 3);
+                    if (onDoll)
+                    {
+                        var spot = DollHoles[i];
+                        if (!doll.PieceTexel(spot.piece, spot.at, out var t)) continue;
+                        var at = new Vector2((t.x - sprite.pivot.x) * wPx / rect.width, (t.y - sprite.pivot.y) * hPx / rect.height);
+                        holes[i] = new Vector4(at.x, at.y, r * spot.size * open, i * 1.37f + 0.4f);
+                    }
+                    else if (i < BodyHoles.Length)
+                    {
+                        var b = BodyHoles[i];
+                        holes[i] = new Vector4(fwd * b.x * l.W, b.y * l.H, r * b.z * open, i * 1.37f + 0.4f);
+                    }
+                }
+                return holes;
+            }
+
+            /// <summary>Where the hero's mouth is on his head's drawing (px, y down).</summary>
+            static readonly Vector2 MouthOnHead = new Vector2(200, 163);
+
+            static Shader shoutShader;
+            static Material shoutMaterial;
+            static Sprite shoutSprite;
+            static readonly MaterialPropertyBlock shoutBlock = new MaterialPropertyBlock();
+
+            /// <summary>War Cry's shout: a quad held at the mouth (see Piece.Mouth). False if the shader is missing.</summary>
+            bool AddShout(Look l)
+            {
+                if (shoutMaterial == null)
+                {
+                    if (shoutShader == null) shoutShader = Resources.Load<Shader>("Fx/StatusShout");
+                    if (shoutShader == null || !shoutShader.isSupported) return false;
+                    shoutMaterial = new Material(shoutShader) { name = "status shout", hideFlags = HideFlags.DontSave };
+                }
+                if (shoutSprite == null)
+                {
+                    var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false) { name = "fx_shout", wrapMode = TextureWrapMode.Clamp };
+                    var white = new Color[16];
+                    for (int i = 0; i < white.Length; i++) white[i] = Color.white;
+                    tex.SetPixels(white);
+                    tex.Apply(false, true);
+                    // One design px, its pivot at the left middle (the mouth).
+                    shoutSprite = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0, 0.5f), 4 * Design.PixelsPerUnit, 0, SpriteMeshType.FullRect);
+                    shoutSprite.name = "fx_shout";
+                }
+                var root = Root(parent);
+                if (root == null) return false;
+                var holder = Holder(root, 0, 0, "status shout");
+                holder.localScale = Vector3.zero;
+                var r = Img(holder, shoutSprite, 0, 0, 0xffffff, 1, OrderFx, false);
+                r.sharedMaterial = shoutMaterial;
+                l.Pieces.Add(new Piece { Holder = holder, R = r, Mouth = true, Seed = Random.value });
+                return true;
+            }
+
+            /// <summary>The shout at the fighter's mouth now (the hero's own, moving with his head; on others a guess from
+            /// its size), blowing the way it faces, in front of it.</summary>
+            void PoseShout(Look l, Piece p, float x, float feetY, int? order, Figure fig)
+            {
+                var body = fig != null ? fig.Body : null;
+                var doll = DollHero.Shown;
+                Vector2 mouth;
+                if (body != null && doll != null && body.sprite != null && doll.Sprite == body.sprite && doll.PiecePoint(body.transform, "head", MouthOnHead, out var m))
+                    mouth = m;
+                else mouth = new Vector2(x + l.Facing * l.W * 0.2f, feetY - l.H * 0.8f);
+                var size = Mathf.Max(l.H, 120);
+                float len = size * 1.6f, tall = size * 2f;
+                p.Holder.localPosition = P(mouth.x, mouth.y);
+                p.Holder.localRotation = Quaternion.identity;
+                p.Holder.localScale = new Vector3(len * l.Facing, tall, 1);
+                if (p.R == null) return;
+                p.R.enabled = body == null || (body.enabled && body.gameObject.activeInHierarchy && body.color.a > 0.05f);
+                p.R.sortingOrder = order.HasValue ? order.Value + 2 : OrderFx;
+                p.R.GetPropertyBlock(shoutBlock);
+                shoutBlock.SetTexture("_MainTex", shoutSprite.texture);
+                shoutBlock.SetVector("_Size", new Vector4(len, tall, 0, 0));
+                shoutBlock.SetFloat("_T", clock - l.Born);
+                shoutBlock.SetFloat("_Seed", p.Seed);
+                shoutBlock.SetFloat("_Beat", Mathf.FloorToInt(clock * PaperBeatsPerSecond));
+                p.R.SetPropertyBlock(shoutBlock);
+            }
+
             /// <summary>Places and poses `l`'s paper pieces on the fighter: a new pose each beat, popping up at the start.</summary>
-            void Pose(Look l, float x, float feetY, int? order)
+            void Pose(Look l, float x, float feetY, int? order, Figure fig)
             {
                 var beat = Mathf.FloorToInt(clock * PaperBeatsPerSecond);
                 var newBeat = beat != l.Beat;
@@ -480,6 +602,11 @@ namespace Drakepg
                     if (p.Frames != null)
                     {
                         PoseFlipbook(l, p, x, feetY, order, grow);
+                        continue;
+                    }
+                    if (p.Mouth)
+                    {
+                        PoseShout(l, p, x, feetY, order, fig);
                         continue;
                     }
                     if (p.Smooth)
@@ -705,6 +832,7 @@ namespace Drakepg
                 {
                     case "burn":
                     {
+                        if (BurnStyle == 7 && fig != null && AddOutline(l, 4, Color.white, 0, 0, true) != null) break;
                         if (BurnStyle == 2 && fig != null && AddOutline(l, 1, Color.white, 0, 46 * k) != null) break;
                         if (BurnStyle == 3 && fig != null && AddOutline(l, 2, Color.white, 0, 0, true) != null)
                         {
@@ -936,6 +1064,7 @@ namespace Drakepg
                         break;
                     }
                     case "war_cry":
+                        if (WarCryStyle == 5 && AddShout(l)) break;
                         if (WarCryStyle == 2 && fig != null && AddOutline(l, 0, Design.Hex(color), 7 * Mathf.Max(0.7f, k), 0) != null) break;
                         if (WarCryStyle == 4)
                         {
