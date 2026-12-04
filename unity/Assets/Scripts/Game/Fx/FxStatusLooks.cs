@@ -190,6 +190,9 @@ namespace Drakepg
                 /// <summary>A figure part the look hid (Burn's pool hides the shadow), and its color to give back.</summary>
                 public SpriteRenderer Hidden;
                 public Color HiddenColor;
+                /// <summary>Where the fighter stood when the look began, and how much of a fire on the ground shows (1 at
+                /// home; it sinks while the fighter dashes off, so the fire doesn't slide along under it).</summary>
+                public float HomeX, HomeY, Here = 1;
             }
 
             /// <summary>
@@ -283,8 +286,16 @@ namespace Drakepg
             {
                 if (!looks.TryGetValue(side, out var now)) return;
                 int? order = fig != null ? fig.Order : (int?)null;
+                var dt = Time.deltaTime * Anim.TimeScale * Anim.Speed;
                 foreach (var l in now)
                 {
+                    // A fire on the ground stays at home: it sinks while the fighter is away and rises when it is back.
+                    l.Here = Mathf.MoveTowards(l.Here, Mathf.Abs(x - l.HomeX) > 14 ? 0 : 1, dt * 7);
+                    if (l.Hidden != null)
+                    {
+                        var c = l.HiddenColor;
+                        l.Hidden.color = new Color(c.r, c.g, c.b, c.a * (1 - l.Here));
+                    }
                     foreach (var f in l.Flows) f.SetPosition(x, feetY);
                     if (l.Pieces.Count > 0) Pose(l, x, feetY, order);
                     for (int i = 0; i < l.Edges.Count; i++) Trace(l, l.Edges[i], i, fig);
@@ -393,7 +404,8 @@ namespace Drakepg
                 // Just behind the body and whatever it holds behind it (an edge in front of flames, the first echo in front of
                 // the second); or just in front of the body, under what it holds in front.
                 o.R.sortingOrder = o.Front ? body.sortingOrder + 1 + index : body.sortingOrder - 6 - o.Mode - index;
-                o.R.color = new Color(1, 1, 1, body.color.a);
+                // The light from a fire at the feet goes with the fire.
+                o.R.color = new Color(1, 1, 1, body.color.a * (o.Mode == 3 ? l.Here : 1));
                 o.R.enabled = body.enabled && body.gameObject.activeInHierarchy;
                 if (!o.R.enabled) return;
                 // The picture in uv, and one design px on screen in uv (the body's own scale counted).
@@ -462,7 +474,7 @@ namespace Drakepg
                     if (p.Holder == null) continue;
                     if (p.Smooth)
                     {
-                        PoseFire(l, p, x, feetY, order, grow);
+                        PoseFire(l, p, x, feetY, order, grow * l.Here);
                         continue;
                     }
                     if (newBeat)
@@ -501,7 +513,8 @@ namespace Drakepg
             /// <summary>A fire quad (see Piece.Smooth): placed, sized and its clock moved on.</summary>
             void PoseFire(Look l, Piece p, float x, float feetY, int? order, float grow)
             {
-                p.Holder.localPosition = P(x + p.Bx * l.Scale * l.Facing, feetY + p.By * l.Scale);
+                // At the fighter's home spot: a fire on the ground doesn't travel with it.
+                p.Holder.localPosition = P(l.HomeX + p.Bx * l.Scale * l.Facing, l.HomeY + p.By * l.Scale);
                 p.Holder.localRotation = Quaternion.identity;
                 float w = p.Sx * l.Scale, h = p.Sy * l.Scale * grow;
                 p.Holder.localScale = new Vector3(w * l.Facing, Mathf.Max(0.01f, h), 1);
@@ -617,7 +630,7 @@ namespace Drakepg
                 // A small body gets a smaller look: the streams are drawn scaled down from the feet, so the shapes are laid out
                 // on the body as it would be at full size.
                 var k = Mathf.Clamp(h / 200f, 0.55f, 1);
-                var l = new Look { Id = id, Top = -h, Scale = k, Facing = facing >= 0 ? 1 : -1, Born = clock, W = w, H = h };
+                var l = new Look { Id = id, Top = -h, Scale = k, Facing = facing >= 0 ? 1 : -1, Born = clock, W = w, H = h, HomeX = x, HomeY = feetY };
                 w /= k;
                 h /= k;
                 void Add(Sprite sprite, Emit e, float prewarmMs = 0)

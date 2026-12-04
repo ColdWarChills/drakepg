@@ -1239,7 +1239,8 @@ namespace Drakepg
                 var (_, width) = BodyOf(side);
                 var height = f.Fig != null ? Mathf.Clamp(f.Fig.DrawnHeight * f.Base, 40, 320) : 120;
                 var list = shown[side].Select(kv => Db.Status(kv.Key)).Where(d => d != null).Select(d => (d.Id, d.Harmful, StatusColor(d))).ToList();
-                statusLooks.Sync(side, list, f.X, f.Y, width, height, f.Facing, f.Fig);
+                // Started at the fighter's home spot (a fire on the ground stays there while it dashes off).
+                statusLooks.Sync(side, list, HomeX(side), f.Y, width, height, f.Facing, f.Fig);
             }
             catch (Exception ex)
             {
