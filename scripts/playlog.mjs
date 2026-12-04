@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Reads one play record written by the Unity game (unity/Assets/Scripts/Game/Core/PlayLog.cs) and prints a short plain
 // summary: time played and away, deaths, rooms, monsters, the turns that took longest to pick, panels, gold by source,
-// gear and skill changes, errors, slow frames, level ups, notes, and the longest stretches in one room without a fight.
+// gear and skill changes, errors, slow frames, the pictures the game took by itself, level ups, notes, and the longest
+// stretches in one room without a fight.
 // Usage: node scripts/playlog.mjs [file | latest | latest-any | list]
 //   latest (default): the newest session a person played (editor-driven checks left out); latest-any: the newest of all;
 //   list: every session, newest first, with who played it and how long. Plain Node, no dependencies.
@@ -291,6 +292,16 @@ out.push(roomRows.length
   ? table(roomRows.map(([id, r]) => [id, r.slow, `${r.worst} ms`, Math.min(...r.fps)]), ['room', 'slow frames', 'worst', 'lowest avg fps'])
   : `  none in rooms${slowRooms.size ? ` (avg fps ${Math.min(...[...slowRooms.values()].flatMap((r) => r.fps))}-${Math.max(...[...slowRooms.values()].flatMap((r) => r.fps))})` : ''}`);
 for (const f of slowFights) out.push(`  fight vs ${f.mon} at ${mmss(f.t)}: ${f.slow} slow, worst ${f.worst_ms} ms, avg ${f.fps} fps`);
+
+// Pictures the game took by itself (PlayShots): open them to see the moment.
+const shots = lines.filter((l) => l.e === 'shot');
+out.push('');
+out.push(`Pictures: ${shots.length || 'none'}`);
+const why = (l) => l.kind === 'long_pick' ? `${num(l.think)}s on turn ${l.turn} vs ${l.mon}`
+  : l.kind === 'low_hp' ? `HP ${l.hp}/${l.max_hp} vs ${l.mon}`
+  : l.kind === 'stuck' ? `${mmss(l.quiet_s)} with nothing happening`
+  : l.kind === 'error' ? l.msg : '';
+for (const l of shots) out.push(`  ${mmss(l.at_t ?? l.t)}  ${l.kind} in ${l.room ?? '?'}: ${why(l)}\n        ${path.join(folder, l.file)}`);
 
 if (aways.length) {
   out.push('');

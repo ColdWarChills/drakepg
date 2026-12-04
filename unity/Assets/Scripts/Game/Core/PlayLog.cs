@@ -23,6 +23,12 @@ namespace Drakepg
         /// checks) and played ones are counted apart, so checks never push out a person's play.
         /// </summary>
         public const int KeepDriven = 50, KeepPlayed = 1000, KeepNotes = 100;
+        /// <summary>Picture folders (PlayShots) are kept for this many of the newest sessions, and go with their session.</summary>
+        public const int KeepShotSessions = 30;
+        /// <summary>A picture when a pick in a fight takes this long, or after this long in one room with no fight, panel or new room; and when the hero's turn comes with HP at or under this share.</summary>
+        public static double PickShotAfter = 20, StuckAfter = 120, LowHp = 0.25;
+        /// <summary>Seconds the battle menu takes to slide in (a low-HP picture waits for it).</summary>
+        const double MenuIn = 0.8;
         /// <summary>A note carries this many seconds of the record before it.</summary>
         public const double TailSeconds = 60;
         /// <summary>No key, click or mouse move for this long = away (an `away` line when input comes back).</summary>
@@ -89,6 +95,7 @@ namespace Drakepg
             public double Since;
             public int Turns;
             public double Think, ThinkMax;
+            public bool LowShot;
             public readonly Dictionary<string, int> Used = new Dictionary<string, int>();
             public Frames Frames;
         }
@@ -102,6 +109,11 @@ namespace Drakepg
         static bool inError;
         static int errorTotal;
         static readonly Dictionary<string, int> errorCounts = new Dictionary<string, int>();
+
+        // Pictures: the turn last pictured for a long pick; when the room last had something happen, and if pictured since.
+        static double pickShotFor = -1, quietSince;
+        static bool stuckShot;
+        static int shots;
 
         // A hero turn: when the menu came up, and the two sides just before the pick.
         static double readyAt = -1;
@@ -129,6 +141,10 @@ namespace Drakepg
             worn.Clear();
             loadout.Clear();
             learned = 0;
+            pickShotFor = -1;
+            quietSince = 0;
+            stuckShot = false;
+            shots = 0;
             failed = open = begun = ended = drivenWritten = Driven = false;
             session = file = null;
             recent.Clear();
@@ -207,6 +223,11 @@ namespace Drakepg
                 if (n > ErrorRepeats || errorTotal > ErrorMax) return;
                 Emit(new PlayLogText.Line(T, "error").Add("type", type.ToString().ToLowerInvariant()).Add("msg", PlayLogText.Cut(message, 300))
                     .Add("at", PlayLogText.FirstFrame(stack)).Add("screen", ScreenName()).Add("room", roomId).Add("n", n), true);
+                if (n == 1)
+                {
+                    var msg = PlayLogText.Cut(message, 120);
+                    Shot("error", l => l.Add("msg", msg));
+                }
             }
             catch
             {
@@ -305,6 +326,7 @@ namespace Drakepg
             }
             Rebase(Session.Player);
             lastInput = T;
+            Stir();
             Append(SessionLine(Session.Player).ToString());
             foreach (var l in waiting) Append(l.ToString());
             waiting.Clear();
@@ -349,6 +371,16 @@ namespace Drakepg
                 }
                 foreach (var n in PlayLogText.PastCap(Directory.GetFiles(Folder).Select(Path.GetFileName), WasDriven, KeepDriven, KeepPlayed))
                     if (n != mine) File.Delete(Path.Combine(Folder, n));
+                // Pictures go with their session, and only the newest KeepShotSessions sessions keep theirs.
+                var shotsDir = Path.Combine(Folder, "shots");
+                if (Directory.Exists(shotsDir))
+                {
+                    var stems = Directory.GetDirectories(shotsDir).Select(Path.GetFileName).ToList();
+                    var gone = new HashSet<string>(stems.Where(st => !File.Exists(Path.Combine(Folder, st + ".jsonl"))));
+                    foreach (var n in PlayLogText.PastCap(stems.Select(st => st + ".jsonl"), KeepShotSessions, false)) gone.Add(n.Substring(0, n.Length - ".jsonl".Length));
+                    gone.Remove(session);
+                    foreach (var st in gone) Directory.Delete(Path.Combine(shotsDir, st), true);
+                }
                 if (Directory.Exists(NotesFolder))
                     foreach (var n in PlayLogText.PastCap(Directory.GetDirectories(NotesFolder).Select(Path.GetFileName), KeepNotes, true))
                         Directory.Delete(Path.Combine(NotesFolder, n), true);
@@ -436,14 +468,87 @@ namespace Drakepg
             if (AnyInput())
             {
                 if (now - lastInput >= AwayAfter)
+                {
                     Emit(new PlayLogText.Line(now, "away").Add("from", Math.Round(lastInput, 1)).Add("s", Math.Round(now - lastInput, 1)).Add("room", roomId).Add("screen", ScreenName()));
+                    // Back from away: the quiet stretch in the room starts again.
+                    Stir();
+                }
                 lastInput = now;
             }
             var dt = Time.unscaledDeltaTime;
-            // Slow frames count only while he is there and the window has the focus.
-            var watch = Application.isFocused && now - lastInput < AwayAfter;
+            var here = now - lastInput < AwayAfter;
+            // Slow frames count only while he is there and the window has the focus, and not a picture's own frame.
+            var watch = Application.isFocused && here && Time.frameCount > PlayShots.IgnoreFramesUntil;
             roomFrames?.Add(now, dt, watch);
             fight?.Frames?.Add(now, dt, watch);
+            if (!here || NoteBox.Busy) return;
+            // A pick that is taking long: once per turn (a refused picture is asked for again next frame).
+            if (fight != null && readyAt >= 0 && pickShotFor != readyAt && now - readyAt >= PickShotAfter)
+            {
+                var mon = fight.Monster;
+                var turn = fight.Turns + 1;
+                var think = now - readyAt;
+                if (Shot("long_pick", l => l.Add("mon", mon).Add("turn", turn).Add("think", Math.Round(think, 1)))) pickShotFor = readyAt;
+            }
+            // A long stretch in a room with nothing happening (lost? stuck?): once per stretch.
+            if (fight == null && panels.Count == 0 && roomId != null && !stuckShot && now - quietSince >= StuckAfter
+                && GameRoot.I != null && GameRoot.I.Screen is RoomScreen)
+            {
+                var quiet = now - quietSince;
+                if (Shot("stuck", l => l.Add("quiet_s", Math.Round(quiet)))) stuckShot = true;
+            }
+            // His turn with little HP left, once the menu has slid in; asked for each frame of the turn until one is taken.
+            if (fight != null && readyAt >= 0 && now - readyAt >= MenuIn && !fight.LowShot && Session.HasPlayer)
+            {
+                var p = Session.Player;
+                if (p.MaxHp > 0 && p.Hp > 0 && p.Hp / p.MaxHp <= LowHp)
+                {
+                    var mon = fight.Monster;
+                    var hp = Math.Round(p.Hp);
+                    var max = Math.Round(p.MaxHp);
+                    if (Shot("low_hp", l => l.Add("mon", mon).Add("hp", hp).Add("max_hp", max))) fight.LowShot = true;
+                }
+            }
+        }
+
+        /// <summary>Something happened in the room (entered, a fight, a panel, back from away): the quiet stretch starts again.</summary>
+        static void Stir()
+        {
+            quietSince = T;
+            stuckShot = false;
+        }
+
+        /// <summary>
+        /// Ask PlayShots for a picture of this moment; when it is saved, a `shot` line with where it is and `fields`.
+        /// False when refused (limits, spacing, the note box): nothing is written, and the caller may ask again. Never throws.
+        /// </summary>
+        static bool Shot(string kind, Func<PlayLogText.Line, PlayLogText.Line> fields = null)
+        {
+            try
+            {
+                if (!Active || !open || ended) return false;
+                var at = T;
+                var room = roomId;
+                var screen = ScreenName();
+                var sess = session;
+                return PlayShots.Take(kind, at, (jpg, ms) =>
+                {
+                    if (jpg == null || ended || sess != session) return;
+                    var dir = Path.Combine(Folder, "shots", sess);
+                    Directory.CreateDirectory(dir);
+                    shots++;
+                    var name = $"{shots:00}_{kind}_{(int)at}s.jpg";
+                    File.WriteAllBytes(Path.Combine(dir, name), jpg);
+                    var line = new PlayLogText.Line(T, "shot").Add("kind", kind).Add("file", $"shots/{sess}/{name}").Add("at_t", Math.Round(at, 1))
+                        .Add("room", room).Add("screen", screen).Add("ms", Math.Round(ms));
+                    Emit(fields != null ? fields(line) : line);
+                });
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("drakepg: play record picture: " + e.Message);
+                return false;
+            }
         }
 
         static bool AnyInput()
@@ -521,6 +626,7 @@ namespace Drakepg
             roomId = id;
             roomSince = T;
             roomFrames = new Frames(T);
+            Stir();
             Emit(line);
         }
 
@@ -554,6 +660,7 @@ namespace Drakepg
             fight = new Fight { Monster = m.Id, Since = T, Frames = new Frames(T) };
             readyAt = -1;
             before = null;
+            Stir();
             var line = new PlayLogText.Line(T, "fight_start").Add("room", b.RoomId).Add("mon", m.Id).Add("lv", m.Level).Add("kind", Kind(m, b));
             if (m.Elite != null) line.Add("affix", m.Elite.Affix);
             if (m.Tower != null) line.Add("floor", m.Tower.Floor);
@@ -602,6 +709,7 @@ namespace Drakepg
         {
             try
             {
+                // His menu is up: the think clock starts (and Watch may picture a low-HP turn).
                 if (fight != null) readyAt = T;
             }
             catch
@@ -632,6 +740,7 @@ namespace Drakepg
             if (!Active || fight == null) return;
             var f = fight;
             fight = null;
+            Stir();
             var line = new PlayLogText.Line(T, "fight_end").Add("mon", f.Monster).Add("result", result).Add("turns", turns).Add("s", Math.Round(T - f.Since, 1))
                 .Add("speed", Saves.BattleSpeed).Add("hp", Math.Round(p.Hp)).Add("mp", Math.Round(p.Mp)).Add("max_hp", Math.Round(p.MaxHp))
                 .Add("potions", Potions(p)).Add("used", f.Used).Add("xp", xp).Add("gold", goldWon).Add("drops", drops ?? Enumerable.Empty<string>())
@@ -656,6 +765,7 @@ namespace Drakepg
         {
             if (!Active || !Session.HasPlayer) return;
             panels[m] = (name, T);
+            Stir();
             Emit(new PlayLogText.Line(T, "panel").Add("name", name).Add("op", "open"));
         }
 
@@ -663,6 +773,7 @@ namespace Drakepg
         {
             if (!panels.TryGetValue(m, out var p)) return;
             panels.Remove(m);
+            Stir();
             Emit(new PlayLogText.Line(T, "panel").Add("name", p.name).Add("op", "close").Add("s", Math.Round(T - p.at, 1)));
         }
 
