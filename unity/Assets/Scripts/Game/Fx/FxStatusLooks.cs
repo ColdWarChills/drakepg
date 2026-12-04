@@ -21,12 +21,13 @@ namespace Drakepg
         /// <summary>
         /// Which Burn look (a testing knob): 0 flame tongues with embers and smoke, 1 cut-paper flames, 2 flames off the
         /// outline, 3 the paper itself singed (a charred patch eaten in from the feet, ash scraps peeling off), 4 a bed of
-        /// flames it stands in, 5 lit by embers at its feet (the shadow turned to a glowing pool, the body lit from below).
+        /// flames it stands in, 5 lit by embers at its feet (the shadow turned to a glowing pool, the body lit from below), 6 a
+        /// pre-made flipbook (a test, Resources/FxTest).
         /// </summary>
         public static int BurnStyle;
 
         /// <summary>Which War Cry look (a testing knob): 0 rising chevrons, 1 a cut-paper sunburst, 2 a sticker edge, 3 two
-        /// paper copies of the fighter fanning out behind it.</summary>
+        /// paper copies of the fighter fanning out behind it, 4 a pre-made flipbook aura (a test, Resources/FxTest).</summary>
         public static int WarCryStyle;
 
         /// <summary>How often the cut-paper looks change pose (a held pose per beat, like stop motion).</summary>
@@ -237,6 +238,10 @@ namespace Drakepg
                 public int FireMode;
                 /// <summary>A bed's roots: 1 on a ring's near edge (in front), -1 its far edge (behind).</summary>
                 public float Curve = 1;
+                /// <summary>A flipbook's frames (a test of pre-made effects, Resources/FxTest): played at Fps from frame
+                /// FrameStart, Sx the size of one frame (px).</summary>
+                public Sprite[] Frames;
+                public float Fps = 30, FrameStart;
             }
 
             readonly Transform parent;
@@ -472,6 +477,11 @@ namespace Drakepg
                 foreach (var p in l.Pieces)
                 {
                     if (p.Holder == null) continue;
+                    if (p.Frames != null)
+                    {
+                        PoseFlipbook(l, p, x, feetY, order, grow);
+                        continue;
+                    }
                     if (p.Smooth)
                     {
                         PoseFire(l, p, x, feetY, order, grow * l.Here);
@@ -562,6 +572,57 @@ namespace Drakepg
                 var r = Img(holder, unitSprite, 0, 0, 0xffffff, 1, behind ? OrderFx - 3 : OrderFx, false);
                 r.sharedMaterial = fireMaterial;
                 l.Pieces.Add(new Piece { Holder = holder, R = r, Bx = bx, By = by, Sx = w, Sy = h, Behind = behind, Layer = layer, Smooth = true, Seed = seed, FireMode = mode, Curve = curve });
+            }
+
+            /// <summary>A flipbook piece: on the body (it goes where the fighter goes), its frame from the look's clock.</summary>
+            void PoseFlipbook(Look l, Piece p, float x, float feetY, int? order, float grow)
+            {
+                p.Holder.localPosition = P(x + p.Bx * l.Scale * l.Facing, feetY + p.By * l.Scale);
+                p.Holder.localRotation = Quaternion.identity;
+                var k = p.Sx * l.Scale * grow;
+                p.Holder.localScale = new Vector3(k * l.Facing * (p.Flip ? -1 : 1), k, 1);
+                if (p.R == null) return;
+                var i = Mathf.FloorToInt((clock - l.Born) * p.Fps + p.FrameStart);
+                p.R.sprite = p.Frames[((i % p.Frames.Length) + p.Frames.Length) % p.Frames.Length];
+                p.R.sortingOrder = order.HasValue
+                    ? p.Behind ? order.Value - 3 + p.Layer : order.Value + 1 + p.Layer
+                    : (p.Behind ? OrderFx - 4 : OrderFx) + p.Layer;
+            }
+
+            static readonly Dictionary<string, Sprite[]> flipbooks = new Dictionary<string, Sprite[]>();
+
+            /// <summary>
+            /// An 8 x 8 sheet in Resources (frames row by row from the top left), each frame drawn 128 px big, standing on
+            /// `pivotY` (a share of the frame from its bottom). Null when the sheet isn't there.
+            /// </summary>
+            static Sprite[] Flipbook(string path, float pivotY)
+            {
+                if (flipbooks.TryGetValue(path, out var got) && got != null && got.Length > 0 && got[0] != null) return got;
+                var tex = Resources.Load<Texture2D>(path);
+                if (tex == null) return null;
+                int cw = tex.width / 8, ch = tex.height / 8;
+                var frames = new Sprite[64];
+                for (int r = 0; r < 8; r++)
+                    for (int c = 0; c < 8; c++)
+                    {
+                        var s = Sprite.Create(tex, new Rect(c * cw, tex.height - (r + 1) * ch, cw, ch), new Vector2(0.5f, pivotY),
+                            Design.PixelsPerUnit * cw / 128f, 0, SpriteMeshType.FullRect);
+                        s.name = path + "_" + (r * 8 + c);
+                        frames[r * 8 + c] = s;
+                    }
+                return flipbooks[path] = frames;
+            }
+
+            /// <summary>Pins a flipbook on `l`: its foot at (bx, by) from the fighter's feet, `size` times the frame's 128 px.</summary>
+            void AddFlipbook(Look l, Sprite[] frames, float bx, float by, float size, bool behind, bool add, float start, int layer = 0,
+                bool flip = false, float alpha = 1)
+            {
+                var root = Root(parent);
+                if (root == null || frames == null) return;
+                var holder = Holder(root, 0, 0, "status flipbook");
+                holder.localScale = Vector3.zero;
+                var r = Img(holder, frames[0], 0, 0, 0xffffff, alpha, behind ? OrderFx - 3 : OrderFx, add);
+                l.Pieces.Add(new Piece { Holder = holder, R = r, Bx = bx, By = by, Sx = size, Sy = size, Behind = behind, Layer = layer, Frames = frames, FrameStart = start, Flip = flip });
             }
 
             /// <summary>A scrap of burnt paper: char with a glowing edge along one side.</summary>
@@ -661,6 +722,19 @@ namespace Drakepg
                                 Frequency = 420,
                             }, 1200);
                             break;
+                        }
+                        if (BurnStyle == 6)
+                        {
+                            // A pre-made flipbook (vinish.dev "Burning Status Loop", CC BY 4.0; a test): a big fire behind the
+                            // body, a smaller one in front of its legs, glowing (added light).
+                            var fire = Flipbook("FxTest/burning_status_loop_sheet_1024", 20 / 128f);
+                            if (fire != null)
+                            {
+                                AddFlipbook(l, fire, 0, 4, w * 1.9f / 62, true, true, 0);
+                                AddFlipbook(l, fire, -w * 0.12f, 6, w * 1.15f / 62, false, true, 29, 0, true);
+                                AddFlipbook(l, fire, w * 0.16f, -h * 0.42f, w * 0.7f / 62, false, true, 47);
+                                break;
+                            }
                         }
                         if (BurnStyle == 4)
                         {
@@ -863,6 +937,17 @@ namespace Drakepg
                     }
                     case "war_cry":
                         if (WarCryStyle == 2 && fig != null && AddOutline(l, 0, Design.Hex(color), 7 * Mathf.Max(0.7f, k), 0) != null) break;
+                        if (WarCryStyle == 4)
+                        {
+                            // A pre-made flipbook (vinish.dev "Rage Aura Loop", CC BY 4.0; a test): red flames rising round
+                            // the fighter in an oval, a ring on the ground, glowing (added light), behind it.
+                            var aura = Flipbook("FxTest/rage_aura_loop_sheet_1024", 16 / 128f);
+                            if (aura != null)
+                            {
+                                AddFlipbook(l, aura, 0, 2, h * 1.18f / 100, true, true, 0);
+                                break;
+                            }
+                        }
                         if (WarCryStyle == 3 && fig != null)
                         {
                             // Two paper copies of the fighter fanning out behind it, leaning back, breathing open and shut.
