@@ -15279,7 +15279,7 @@
      25.4,
      47.58
     ],
-    "order": 16
+    "order": 17
    },
    {
     "name": "arm_near_lower",
@@ -15301,7 +15301,7 @@
      53.52,
      191.08
     ],
-    "order": 15
+    "order": 16
    },
    {
     "name": "hand_near",
@@ -15323,7 +15323,7 @@
      41.66,
      156.32
     ],
-    "order": 14
+    "order": 15
    },
    {
     "name": "sword",
@@ -15345,7 +15345,7 @@
      42.39,
      86.46
     ],
-    "order": 13
+    "order": 14
    },
    {
     "name": "arm_far_upper",
@@ -15546,6 +15546,35 @@
      250.14
     ],
     "order": 4
+   },
+   {
+    "name": "skirt",
+    "parent": "hips",
+    "slot": "body",
+    "size": [
+     240,
+     300
+    ],
+    "pin": [
+     120,
+     22
+    ],
+    "tip": [
+     120,
+     290
+    ],
+    "at": [
+     80.3,
+     45
+    ],
+    "order": 13,
+    "sway": {
+     "with": [
+      "leg_near_upper",
+      "leg_far_upper"
+     ],
+     "share": 0.5
+    }
    }
   ]
  }

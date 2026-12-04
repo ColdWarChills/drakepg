@@ -61,8 +61,10 @@ namespace Drakepg
         public static string Why(Player player)
         {
             if (Rig(out var why) == null) return why;
-            foreach (var name in rig.Names)
-                if (!Art.Has(PieceKey(Kit, name))) return "the kit's drawing " + PieceKey(Kit, name) + " is missing (run scripts/unity_art.py)";
+            // every piece but the worn extras (kit a has no skirt: none is drawn there)
+            for (int i = 0; i < rig.N; i++)
+                if (!rig.Extra[i] && !Art.Has(PieceKey(Kit, rig.Names[i])))
+                    return "the kit's drawing " + PieceKey(Kit, rig.Names[i]) + " is missing (run scripts/unity_art.py)";
             return null;
         }
 

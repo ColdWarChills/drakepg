@@ -548,12 +548,22 @@ namespace Drakepg.Rules
     }
 
     /// <summary>One piece: its drawing's size, pin and axis tip, where it hangs on its parent (px, y down), drawing order,
-    /// slot, and the slot whose worn piece dresses it instead (`Over`: the thighs' leg armor).</summary>
+    /// slot, the slot whose worn piece dresses it instead (`Over`: the thighs' leg armor), and for a worn extra with no
+    /// moves of its own (the robe's skirt) how it swings (`Sway`; null: a piece of the baked moves).</summary>
     public class DollPieceDef
     {
         public string Name, Parent, Slot, Over;
         public double[] Size, Pin, Tip, At;
         public int Order;
+        public DollSway Sway;
+    }
+
+    /// <summary>A worn extra's swing: its parent's turn plus `Share` x the mean turn of the `With` pieces away from the
+    /// parent's (0 in the rest pose: it hangs as drawn). Its drawing is optional per kit.</summary>
+    public class DollSway
+    {
+        public List<string> With = new List<string>();
+        public double Share;
     }
 
     public class Location

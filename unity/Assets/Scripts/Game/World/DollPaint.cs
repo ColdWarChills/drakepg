@@ -67,7 +67,12 @@ namespace Drakepg
             for (int i = 0; i < rig.N; i++)
             {
                 var (t, r) = look(kit, rig.Names[i]);
-                if (t == null) throw new Exception($"no drawing of {rig.Names[i]} in kit {kit}");
+                if (t == null)
+                {
+                    // a worn extra the kit has no drawing of (the skirt outside a robe): nothing drawn there
+                    if (rig.Extra[i]) { hidden[i] = true; continue; }
+                    throw new Exception($"no drawing of {rig.Names[i]} in kit {kit}");
+                }
                 tex[i] = t; uv[i] = r;
             }
             pieceMat = new Material(ps) { hideFlags = HideFlags.DontSave, name = "doll piece" };
@@ -84,9 +89,11 @@ namespace Drakepg
             Sprite.name = "paper hero";
         }
 
-        /// <summary>Change the drawing one piece wears (a gear swap).</summary>
+        /// <summary>Change the drawing one piece wears (a gear swap). A worn extra with no drawing (null) is drawn as
+        /// nothing until it gets one; any other piece keeps its drawing.</summary>
         public void Wear(int piece, Texture t, Rect r)
         {
+            if (Rig.Extra[piece]) hidden[piece] = t == null;
             if (t == null) return;
             tex[piece] = t; uv[piece] = r;
         }

@@ -1422,7 +1422,8 @@ ENDCG } } }";
                 if (!Db.Loaded || Db.Data.Doll == null) Db.Load(File.ReadAllText("Assets/Resources/Data/game.json"));
                 var rig = DollRig.Make(Db.Data.Doll, file, out var why);
                 if (rig == null) return $"baked {outFile}, but the game can't read it: {why}" + log;
-                paint = new DollPaint(rig, (k, piece) => (kit[piece].Tex[k], new Rect(0, 0, 1, 1)), kit.Kits[0]);
+                // the game's worn extras (the skirt) aren't in the tool's kit: none drawn
+                paint = new DollPaint(rig, (k, piece) => (kit[piece]?.Tex[k], new Rect(0, 0, 1, 1)), kit.Kits[0]);
                 var pose = new DollPose(rig);
                 float worstPin = 0, worstPx = 0; double sumPx = 0; long px = 0; var raisedOff = 0;
                 var grab = new Texture2D(d.W, d.H, TextureFormat.RGBA32, false);
@@ -1433,7 +1434,7 @@ ENDCG } } }";
                         var mv = rig.Move(c.move);
                         pose.HeadOver = false;
                         pose.Solve(mv, c.t, null, 0, 0, c.armT);
-                        for (int i = 0; i < rig.N; i++) worstPin = Mathf.Max(worstPin, (pose.P[i] - new Vector2(c.p[2 * i], c.p[2 * i + 1])).magnitude);
+                        for (int i = 0; i < rig.Baked; i++) worstPin = Mathf.Max(worstPin, (pose.P[i] - new Vector2(c.p[2 * i], c.p[2 * i + 1])).magnitude);
                         if (pose.HeadOver != c.raised) raisedOff++;
                         paint.Draw(pose);
                         var game = paint.Read();

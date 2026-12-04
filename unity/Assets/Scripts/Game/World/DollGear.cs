@@ -78,7 +78,7 @@ namespace Drakepg
             var angle = new List<float>();
             foreach (var mv in m.moves)
             {
-                int count = mv.frames.Length / (DollRig.FrameHead + rig.N);
+                int count = mv.frames.Length / (DollRig.FrameHead + rig.Baked);
                 for (int f = 0; f < count; f++)
                 {
                     pose.Solve(mv, f / m.fps, null, 0, 0, 0);
@@ -130,7 +130,8 @@ namespace Drakepg
         readonly DollDef doll;
         readonly DollPaint paint;
         readonly Func<string, string, (Texture tex, Rect uv)> look;
-        /// <summary>The kit each piece wears now (the weapon piece: null).</summary>
+        /// <summary>The kit each piece wears now (null: the weapon piece, and a worn extra its kit has no drawing of,
+        /// drawn as nothing).</summary>
         public readonly string[] Kits;
         /// <summary>The gear dressed last: the armor slots (DollGear.ArmorSlots), then the hand's.</summary>
         readonly Gear[] seen = new Gear[DollGear.ArmorSlots.Length + 1];
@@ -148,7 +149,7 @@ namespace Drakepg
             this.paint = paint;
             this.look = look;
             Kits = new string[rig.N];
-            for (int i = 0; i < rig.N; i++) Kits[i] = i == rig.Weapon ? null : kit;
+            for (int i = 0; i < rig.N; i++) Kits[i] = i == rig.Weapon || paint.Wearing(i) == null ? null : kit;
         }
 
         /// <summary>Put on what `p` wears now; true when a drawing changed (the picture needs drawing again).</summary>
@@ -183,6 +184,13 @@ namespace Drakepg
                 var kit = DollGear.KitOf(DollGear.Dresser(rig, i, Worn), doll);
                 if (kit == Kits[i]) continue;
                 var (t, r) = look(kit, rig.Names[i]);
+                if (t == null && rig.Extra[i])
+                {
+                    // a worn extra that kit has no drawing of (the skirt under anything but a robe): none drawn, not kit a's
+                    paint.Wear(i, null, default);
+                    Kits[i] = null;
+                    continue;
+                }
                 if (t == null && kit != DollGear.BaseKit)
                 {
                     // that kit's drawing of this piece is missing: kit a's

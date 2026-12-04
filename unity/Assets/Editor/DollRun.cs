@@ -70,7 +70,7 @@ namespace Drakepg.EditorTools
             var run = rig.Move("run");
             var pose = new DollPose(rig);
             float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue;
-            var n = run.frames.Length / (DollRig.FrameHead + rig.N);
+            var n = run.frames.Length / (DollRig.FrameHead + rig.Baked);
             for (int f = 0; f < n; f++)
             {
                 pose.Solve(run, f * run.length / n, null, 0, 0, 0);

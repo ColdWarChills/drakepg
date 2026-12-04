@@ -7,12 +7,17 @@ import type { ArmorSlot, WeaponKind } from './types';
  *
  * - `parent` / `at`: the piece it hangs from and where on that parent's drawing its pin sits.
  * - `tip`: the end of the piece's axis (from the pin), the direction a bone of the moves points it.
- * - `order`: drawing order, low first (the far arm behind everything, the near arm and sword in front).
- * - `slot`: the gear slot whose kit it wears (helm = head; body = chest, hips, upper arms and thighs; gloves = forearms
+ * - `order`: drawing order, low first (the far arm behind everything, the skirt over the thighs, the near arm and sword
+ *   in front).
+ * - `slot`: the gear slot whose kit it wears (helm = head; body = chest, hips, upper arms, thighs and skirt; gloves = forearms
  *   and hands; boots = shins and feet; weapon = the sword). A worn armor piece names its kit (`ArmorDef.kit`, default
  *   'a'); an empty slot wears kit 'a'.
  * - `over`: a worn piece in this slot dresses it instead (the thighs: leg armor over the body armor's).
  * - `held`: the equipped weapon's own art in the near (right) fist in place of the kit's sword, per weapon kind.
+ * - `sway`: a worn extra (the robe's skirt): it has no moves of its own (it is not in the baked moves file) and turns
+ *   with its parent plus `share` x the mean turn of the `with` pieces away from how they sit on the parent (so it hangs
+ *   as drawn in the rest pose and swings `share` as far as they do). Its drawing is optional: a kit without one draws
+ *   nothing there (no kit a stand-in).
  *
  * The moves (idle, attack, cast, hit, die, run) are baked on the designer's PC from Unity's sample mannequin into
  * unity/Assets/Resources/DollMotion/ (git-ignored, unity/Assets/Editor/DollTest.cs `Bake`); without them the game
@@ -28,6 +33,13 @@ export interface DollPieceDef {
   tip: [number, number];
   at?: [number, number];
   order: number;
+  sway?: DollSway;
+}
+
+/** A worn extra's swing (DollPieceDef.sway): the pieces it follows and how much of their mean turn it takes. */
+export interface DollSway {
+  with: string[];
+  share: number;
 }
 
 /**
@@ -64,10 +76,10 @@ export const DOLL: DollDef = {
     { name: 'hips', parent: null, slot: 'body', size: [162, 127], pin: [80.54, 62.91], tip: [80.29, 31.42], order: 9 },
     { name: 'chest', parent: 'hips', slot: 'body', size: [191, 256], pin: [113.55, 241.62], tip: [110.8, 36.37], at: [80.29, 31.42], order: 8 },
     { name: 'head', parent: 'chest', slot: 'helm', size: [276, 258], pin: [169.86, 231.99], tip: [169.86, 13.6], at: [110.8, 36.37], order: 7 },
-    { name: 'arm_near_upper', parent: 'chest', slot: 'body', size: [144, 236], pin: [77.31, 54.9], tip: [53.52, 191.08], at: [25.4, 47.58], order: 16 },
-    { name: 'arm_near_lower', parent: 'arm_near_upper', slot: 'gloves', size: [83, 183], pin: [41.86, 40.07], tip: [41.66, 156.32], at: [53.52, 191.08], order: 15 },
-    { name: 'hand_near', parent: 'arm_near_lower', slot: 'gloves', size: [96, 134], pin: [38.14, 23.44], tip: [45, 125.08], at: [41.66, 156.32], order: 14 },
-    { name: 'sword', parent: 'hand_near', slot: 'weapon', size: [147, 640], pin: [71, 498], tip: [73, 4], at: [42.39, 86.46], order: 13 },
+    { name: 'arm_near_upper', parent: 'chest', slot: 'body', size: [144, 236], pin: [77.31, 54.9], tip: [53.52, 191.08], at: [25.4, 47.58], order: 17 },
+    { name: 'arm_near_lower', parent: 'arm_near_upper', slot: 'gloves', size: [83, 183], pin: [41.86, 40.07], tip: [41.66, 156.32], at: [53.52, 191.08], order: 16 },
+    { name: 'hand_near', parent: 'arm_near_lower', slot: 'gloves', size: [96, 134], pin: [38.14, 23.44], tip: [45, 125.08], at: [41.66, 156.32], order: 15 },
+    { name: 'sword', parent: 'hand_near', slot: 'weapon', size: [147, 640], pin: [71, 498], tip: [73, 4], at: [42.39, 86.46], order: 14 },
     { name: 'arm_far_upper', parent: 'chest', slot: 'body', size: [144, 236], pin: [65.28, 54.81], tip: [89.34, 190.8], at: [176.87, 67.3], order: 3 },
     { name: 'arm_far_lower', parent: 'arm_far_upper', slot: 'gloves', size: [83, 182], pin: [39.38, 39.28], tip: [39.72, 155.53], at: [89.34, 190.8], order: 2 },
     { name: 'hand_far', parent: 'arm_far_lower', slot: 'gloves', size: [96, 134], pin: [56.44, 23.53], tip: [48.52, 125.08], at: [39.72, 155.53], order: 1 },
@@ -77,5 +89,7 @@ export const DOLL: DollDef = {
     { name: 'leg_far_upper', parent: 'hips', slot: 'body', over: 'legs', size: [135, 286], pin: [68.11, 52.13], tip: [65, 243.34], at: [105.62, 78.71], order: 6 },
     { name: 'leg_far_lower', parent: 'leg_far_upper', slot: 'boots', size: [122, 281], pin: [57.3, 49.56], tip: [59.98, 250.14], at: [65, 243.34], order: 5 },
     { name: 'foot_far', parent: 'leg_far_lower', slot: 'boots', size: [161, 115], pin: [42.11, 27.71], tip: [149.95, 93.22], at: [59.98, 250.14], order: 4 },
+    // worn extras (no moves of their own), after the baked pieces
+    { name: 'skirt', parent: 'hips', slot: 'body', size: [240, 300], pin: [120, 22], tip: [120, 290], at: [80.3, 45], order: 13, sway: { with: ['leg_near_upper', 'leg_far_upper'], share: 0.5 } },
   ],
 };

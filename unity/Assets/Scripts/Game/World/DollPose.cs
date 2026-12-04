@@ -24,7 +24,7 @@ namespace Drakepg
         public float targetX, targetY, pivotX, pivotY, ppu;
         /// <summary>The far arm's constant turns at the shoulder: standing, and through a blow (eased by a frame's armW).</summary>
         public float turnStand, turnAttack;
-        /// <summary>The piece names, in the order of each frame's angles.</summary>
+        /// <summary>The piece names, in the order of each frame's angles (not the doll's worn extras: they have no moves).</summary>
         public string[] pieces;
         public DollMove[] moves;
         /// <summary>The far arm's loop: per frame its three pieces' turns from the chest (arm_far_upper, arm_far_lower, hand_far).</summary>
@@ -66,11 +66,23 @@ namespace Drakepg
 
     /// <summary>
     /// The doll's pieces (Db.Data.Doll) matched to a motion file: parents, pins, drawing order. No scene or art needed.
+    /// The first <see cref="Baked"/> pieces are the moves file's, in its order (each frame's angles); after them come the
+    /// worn extras (DollPieceDef.Sway: the robe's skirt), which have no moves of their own.
     /// </summary>
     public sealed class DollRig
     {
         public const int FrameHead = 3;
+        /// <summary>All the pieces: the baked ones, then the worn extras.</summary>
         public readonly int N;
+        /// <summary>The pieces with baked moves (the moves file's pieces; each frame holds FrameHead + Baked numbers).</summary>
+        public readonly int Baked;
+        /// <summary>Per piece: a worn extra (no moves; it swings with others, and a kit without a drawing of it draws nothing there).</summary>
+        public readonly bool[] Extra;
+        /// <summary>Per worn extra: the pieces it swings with and its share of their mean turn (null / 0 for the others).</summary>
+        public readonly int[][] SwayWith;
+        public readonly float[] SwayShare;
+        /// <summary>The worn extras, each after its parent and the pieces it swings with.</summary>
+        public readonly int[] Swaying;
         /// <summary>Per piece: its name, its gear slot, and the slot whose worn piece dresses it instead (null: none).</summary>
         public readonly string[] Names, Slots, Over;
         public readonly int[] Parent, DrawOrder;
@@ -99,20 +111,41 @@ namespace Drakepg
         DollRig(DollDef def, DollMotionFile m)
         {
             Motion = m;
-            N = m.pieces.Length;
-            Names = m.pieces;
+            Baked = m.pieces.Length;
+            // the moves file's pieces in its order, then the worn extras in the data's
+            var index = new Dictionary<string, int>();
+            var names = new List<string>(m.pieces);
+            for (int i = 0; i < Baked; i++) index[names[i]] = i;
+            var inData = new HashSet<string>();
+            foreach (var p in def.Pieces)
+            {
+                if (!inData.Add(p.Name)) throw new Exception("the doll data has the piece " + p.Name + " twice");
+                if (index.ContainsKey(p.Name))
+                {
+                    if (p.Sway != null) throw new Exception($"the moves have {p.Name}, a worn extra that swings with other pieces");
+                    continue;
+                }
+                if (p.Sway == null) throw new Exception("the moves have no piece " + p.Name);
+                index[p.Name] = names.Count;
+                names.Add(p.Name);
+            }
+            foreach (var name in m.pieces)
+                if (!inData.Contains(name)) throw new Exception("the doll data has no piece " + name + " (the moves have it)");
+            N = names.Count;
+            Names = names.ToArray();
             Slots = new string[N];
             Over = new string[N];
             Parent = new int[N];
             Size = new Vector2[N]; Pin = new Vector2[N]; Tip = new Vector2[N]; At = new Vector2[N];
             Rest = new float[N];
+            Extra = new bool[N];
+            SwayWith = new int[N][];
+            SwayShare = new float[N];
             var order = new int[N];
-            var index = new Dictionary<string, int>();
-            for (int i = 0; i < N; i++) index[Names[i]] = i;
-            if (def.Pieces.Count != N) throw new Exception($"the moves have {N} pieces, the doll data {def.Pieces.Count}");
             foreach (var p in def.Pieces)
             {
-                if (!index.TryGetValue(p.Name, out var i)) throw new Exception("the moves have no piece " + p.Name);
+                var i = index[p.Name];
+                Extra[i] = p.Sway != null;
                 Slots[i] = p.Slot ?? "body";
                 Over[i] = string.IsNullOrEmpty(p.Over) ? null : p.Over;
                 if (Slots[i] == "weapon") Weapon = i;
@@ -127,6 +160,29 @@ namespace Drakepg
                     if (!index.TryGetValue(p.Parent, out var par)) throw new Exception($"{p.Name}: no parent piece {p.Parent}");
                     Parent[index[p.Name]] = par;
                 }
+            foreach (var p in def.Pieces)
+            {
+                if (p.Sway == null) continue;
+                var i = index[p.Name];
+                if (Parent[i] < 0) throw new Exception($"{p.Name}: a worn extra hangs from a parent");
+                var with = p.Sway.With ?? new List<string>();
+                SwayWith[i] = new int[with.Count];
+                for (int k = 0; k < with.Count; k++)
+                    if (!index.TryGetValue(with[k], out SwayWith[i][k])) throw new Exception($"{p.Name}: no piece {with[k]} to swing with");
+                SwayShare[i] = (float)p.Sway.Share;
+            }
+            // the extras' turns: each once its parent and the pieces it swings with have theirs (the baked ones from the start)
+            var swaying = new List<int>();
+            var turned = new bool[N];
+            for (int i = 0; i < Baked; i++) turned[i] = true;
+            while (swaying.Count < N - Baked)
+            {
+                var before = swaying.Count;
+                for (int i = Baked; i < N; i++)
+                    if (!turned[i] && turned[Parent[i]] && Array.TrueForAll(SwayWith[i], w => turned[w])) { swaying.Add(i); turned[i] = true; }
+                if (swaying.Count == before) throw new Exception("the worn extras swing with each other in a loop");
+            }
+            Swaying = swaying.ToArray();
             var solve = new List<int>();
             var done = new bool[N];
             while (solve.Count < N)
@@ -149,8 +205,8 @@ namespace Drakepg
             if (Parent[Hips] >= 0) throw new Exception("the hips must be the doll's root");
             foreach (var mv in m.moves)
             {
-                if (mv.frames == null || mv.frames.Length % (FrameHead + N) != 0 || mv.frames.Length == 0)
-                    throw new Exception($"move {mv.name}: its frames don't hold {FrameHead + N} numbers each");
+                if (mv.frames == null || mv.frames.Length % (FrameHead + Baked) != 0 || mv.frames.Length == 0)
+                    throw new Exception($"move {mv.name}: its frames don't hold {FrameHead + Baked} numbers each");
                 moves[mv.name] = mv;
             }
             if (m.arm == null || m.arm.frames == null || m.arm.frames.Length % Far.Length != 0 || m.arm.frames.Length == 0)
@@ -228,7 +284,7 @@ namespace Drakepg
         DollStride(DollRig rig, DollMove run)
         {
             Run = run;
-            Frames = run.frames.Length / (DollRig.FrameHead + rig.N);
+            Frames = run.frames.Length / (DollRig.FrameHead + rig.Baked);
             var pose = new DollPose(rig);
             int[] feet = { rig.IndexOf(FootNames[0]), rig.IndexOf(FootNames[1]) };
             AnkleX = new float[Frames * 2];
@@ -365,7 +421,7 @@ namespace Drakepg
 
         /// <summary>
         /// Move `a` at time `ta` cross-faded into move `b` at `tb` by `w` (0 = all a; b may be null), the far arm at its
-        /// loop time `armT`. Angles turn the short way round. Then the pins hang from the hips.
+        /// loop time `armT`. Angles turn the short way round. Then the worn extras swing, and the pins hang from the hips.
         /// </summary>
         public void Solve(DollMove a, float ta, DollMove b, float tb, float w, float armT)
         {
@@ -374,19 +430,20 @@ namespace Drakepg
             {
                 Sample(b, tb, a2, out var hip2, out var armW2);
                 w = Mathf.Clamp01(w);
-                for (int i = 0; i < A.Length; i++) A[i] += Mathf.DeltaAngle(A[i], a2[i]) * w;
+                for (int i = 0; i < rig.Baked; i++) A[i] += Mathf.DeltaAngle(A[i], a2[i]) * w;
                 hip = Vector2.Lerp(hip, hip2, w);
                 ArmW = Mathf.Lerp(ArmW, armW2, w);
             }
             FarArm(armT);
+            Sway();
             Hang();
             UpdateHeadOver();
         }
 
-        /// <summary>A move's frame at time t (looped or held at its ends), two frames mixed.</summary>
+        /// <summary>A move's frame at time t (looped or held at its ends), two frames mixed: the baked pieces' angles.</summary>
         void Sample(DollMove m, float t, float[] into, out Vector2 hipAt, out float armW)
         {
-            var stride = DollRig.FrameHead + rig.N;
+            var stride = DollRig.FrameHead + rig.Baked;
             var count = m.frames.Length / stride;
             var f = (m.loop ? Mathf.Repeat(t, m.length) : Mathf.Clamp(t, 0, m.length)) * rig.Motion.fps;
             int f0 = Mathf.Clamp(Mathf.FloorToInt(f), 0, count - 1);
@@ -396,7 +453,7 @@ namespace Drakepg
             var fr = m.frames;
             hipAt = new Vector2(Mathf.Lerp(fr[o0], fr[o1], u), Mathf.Lerp(fr[o0 + 1], fr[o1 + 1], u));
             armW = Mathf.Lerp(fr[o0 + 2], fr[o1 + 2], u);
-            for (int i = 0; i < rig.N; i++)
+            for (int i = 0; i < rig.Baked; i++)
             {
                 var x = fr[o0 + DollRig.FrameHead + i];
                 into[i] = x + Mathf.DeltaAngle(x, fr[o1 + DollRig.FrameHead + i]) * u;
@@ -421,6 +478,22 @@ namespace Drakepg
                 var rel = x + Mathf.DeltaAngle(x, tr.frames[f1 * k + j]) * u;
                 var i = rig.Far[j];
                 A[i] = rel + chest + turn - rig.Rest[i];
+            }
+        }
+
+        /// <summary>
+        /// The worn extras (the robe's skirt): each turns with its parent plus its share of the mean turn of the pieces it
+        /// swings with (the thighs) away from the parent's. In the rest pose they all sit as drawn, so it hangs as drawn.
+        /// </summary>
+        void Sway()
+        {
+            foreach (var i in rig.Swaying)
+            {
+                var q = rig.Parent[i];
+                var with = rig.SwayWith[i];
+                float sum = 0;
+                for (int k = 0; k < with.Length; k++) sum += Mathf.DeltaAngle(A[q], A[with[k]]);
+                A[i] = A[q] + (with.Length > 0 ? rig.SwayShare[i] * sum / with.Length : 0);
             }
         }
 

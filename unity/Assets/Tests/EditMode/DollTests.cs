@@ -23,8 +23,10 @@ namespace Drakepg.Tests
             Cheats.Reset();
         }
 
-        static int N => Db.Data.Doll.Pieces.Count;
-        static int Index(string piece) => Db.Data.Doll.Pieces.FindIndex(p => p.Name == piece);
+        /// <summary>The data's pieces with baked moves (not the worn extras), in the data's order: a made-up moves file's.</summary>
+        static List<DollPieceDef> BakedPieces => Db.Data.Doll.Pieces.Where(p => p.Sway == null).ToList();
+        static int N => BakedPieces.Count;
+        static int Index(string piece) => BakedPieces.FindIndex(p => p.Name == piece);
 
         /// <summary>A move of made-up frames: every piece at `angle(piece, frame)`, the hips at (frame, 0).</summary>
         static DollMove Made(string name, int frames, Func<int, int, float> angle, bool loop = false)
@@ -46,7 +48,7 @@ namespace Drakepg.Tests
             var m = new DollMotionFile
             {
                 version = DollRig.Version, fps = 30, scale = 1, w = 64, h = 64, ppu = 200,
-                pieces = Db.Data.Doll.Pieces.Select(p => p.Name).ToArray(), moves = all,
+                pieces = BakedPieces.Select(p => p.Name).ToArray(), moves = all,
                 arm = new DollTrack { length = 1 / 30f, frames = new float[DollRig.FarNames.Length] },
             };
             var rig = DollRig.Make(Db.Data.Doll, m, out var why);
@@ -70,7 +72,8 @@ namespace Drakepg.Tests
             {
                 pose.HeadOver = false;
                 pose.Solve(rig.Move(c.move), c.t, null, 0, 0, c.armT);
-                for (int i = 0; i < rig.N; i++)
+                // the baked pieces (the checks hold those; the worn extras come after them)
+                for (int i = 0; i < rig.Baked; i++)
                 {
                     var tool = new Vector2(c.p[2 * i], c.p[2 * i + 1]);
                     Assert.Less((pose.P[i] - tool).magnitude, 1f, $"{c.move} at {c.t:0.000} s: {rig.Names[i]}'s pin");
@@ -178,7 +181,7 @@ namespace Drakepg.Tests
             var only = new DollMotionFile
             {
                 version = DollRig.Version, fps = 30, scale = 1, w = 64, h = 64,
-                pieces = Db.Data.Doll.Pieces.Select(p => p.Name).ToArray(), moves = new[] { Made("idle", 1, (i, k) => 0) },
+                pieces = BakedPieces.Select(p => p.Name).ToArray(), moves = new[] { Made("idle", 1, (i, k) => 0) },
                 arm = new DollTrack { length = 1 / 30f, frames = new float[DollRig.FarNames.Length] },
             };
             Assert.IsNull(DollRig.Make(Db.Data.Doll, only, out why), "only an idle move");
@@ -347,12 +350,15 @@ namespace Drakepg.Tests
                 var kit = DollGear.KitOf(a, doll);
                 var pieces = DollGear.PiecesOf(a, doll);
                 Assert.IsNotEmpty(pieces, a.Id + " (" + (a.Slot ?? "body") + ") dresses no piece");
-                foreach (var piece in pieces)
+                // the worn extras' drawings are optional (only robes have a skirt)
+                foreach (var piece in pieces.Where(n => doll.Pieces.Find(p => p.Name == n).Sway == null))
                     Assert.IsTrue(Art.Has(DollHero.PieceKey(kit, piece)), $"{a.Id}: no drawing {DollHero.PieceKey(kit, piece)}");
             }
             // an empty slot: kit a
             Assert.AreEqual(DollGear.BaseKit, DollGear.KitOf(null, doll));
-            foreach (var p in doll.Pieces) Assert.IsTrue(Art.Has(DollHero.PieceKey(DollGear.BaseKit, p.Name)), p.Name);
+            foreach (var p in doll.Pieces.Where(p => p.Sway == null)) Assert.IsTrue(Art.Has(DollHero.PieceKey(DollGear.BaseKit, p.Name)), p.Name);
+            // the robe's skirt
+            Assert.IsTrue(Art.Has(DollHero.PieceKey("d", "skirt")), "kit d's skirt");
         }
 
         [Test]
@@ -384,16 +390,20 @@ namespace Drakepg.Tests
             var a = new Texture2D(4, 4) { name = "kit a" };
             var b = new Texture2D(4, 4) { name = "kit b" };
             DollPaint paint = null;
+            // every drawing but the skirt, which only kit d has (as in the game's art)
+            (Texture, Rect) Look(string k, string piece) => piece == "skirt" && k != "d" ? ((Texture)null, default(Rect)) : ((Texture)(k == "b" ? b : a), new Rect(0, 0, 1, 1));
             try
             {
-                paint = new DollPaint(rig, (k, piece) => (k == "b" ? b : a, new Rect(0, 0, 1, 1)), "a");
-                var dress = new DollDress(rig, Db.Data.Doll, paint, (k, piece) => (k == "b" ? b : a, new Rect(0, 0, 1, 1)), "a");
+                paint = new DollPaint(rig, Look, "a");
+                var dress = new DollDress(rig, Db.Data.Doll, paint, Look, "a");
                 var p = Player.CreateNew("Hero", "mage");
                 foreach (var slot in DollGear.ArmorSlots) p.Data.Equipment[slot] = null;
                 Assert.IsTrue(dress.Dress(p), "the first dressing");
                 Assert.IsFalse(dress.Dress(p), "nothing changed");
                 string Kit(string piece) => dress.Kits[rig.IndexOf(piece)];
-                Assert.IsTrue(rig.Names.Where(n => n != "sword").All(n => Kit(n) == "a"), "bare: kit a");
+                Assert.IsTrue(rig.Names.Where(n => n != "sword" && n != "skirt").All(n => Kit(n) == "a"), "bare: kit a");
+                Assert.IsNull(Kit("skirt"), "bare: no skirt (kit a has none)");
+                Assert.IsNull(paint.Wearing(rig.IndexOf("skirt")), "none drawn");
                 Assert.AreEqual(p.Weapon, dress.Weapon, "the mage's staff in hand");
                 Assert.IsNotNull(paint.Wearing(rig.Weapon), "drawn in place of the sword");
                 string Put(string id)
@@ -408,6 +418,7 @@ namespace Drakepg.Tests
                 Assert.AreEqual("head arm_near_lower hand_near arm_far_lower hand_far", Put("ridgeplate_gauntlets"));
                 Assert.AreEqual("head arm_near_lower hand_near arm_far_lower hand_far leg_near_lower foot_near leg_far_lower foot_far", Put("ridgeplate_boots"));
                 Assert.AreEqual("hips chest head arm_near_upper arm_near_lower hand_near arm_far_upper arm_far_lower hand_far leg_near_upper leg_near_lower foot_near leg_far_upper leg_far_lower foot_far", Put("ridgeplate"));
+                Assert.IsNull(paint.Wearing(rig.IndexOf("skirt")), "plate has no skirt: none drawn, not kit a's");
                 // leg armor goes over the body armor's thighs
                 Assert.AreEqual("hips chest head arm_near_upper arm_near_lower hand_near arm_far_upper arm_far_lower hand_far leg_near_lower foot_near leg_far_lower foot_far", Put("leather_leggings"));
                 Assert.IsTrue(p.Unequip("helm"));
@@ -441,6 +452,126 @@ namespace Drakepg.Tests
                 UnityEngine.Object.DestroyImmediate(a);
                 UnityEngine.Object.DestroyImmediate(b);
             }
+        }
+
+        /// <summary>A made-up moves file of these pieces, with the moves and far arm of `like`.</summary>
+        static DollMotionFile Moves(DollRig like, IEnumerable<string> pieces) => new DollMotionFile
+        {
+            version = DollRig.Version, fps = 30, scale = 1, w = 64, h = 64, ppu = 200,
+            pieces = pieces.ToArray(), moves = like.Motion.moves, arm = like.Motion.arm,
+        };
+
+        [Test]
+        public void TheSkirtIsAWornExtraWithNoMovesOfItsOwn()
+        {
+            var rig = Rig();
+            var skirt = rig.IndexOf("skirt");
+            Assert.AreEqual(N, rig.Baked, "the moves hold the baked pieces only");
+            Assert.AreEqual(rig.Baked + 1, rig.N, "the rig has the skirt besides");
+            Assert.GreaterOrEqual(skirt, rig.Baked, "after the baked pieces");
+            Assert.IsTrue(rig.Extra[skirt], "a worn extra");
+            Assert.IsFalse(Enumerable.Range(0, rig.Baked).Any(i => rig.Extra[i]), "the baked pieces are not");
+            Assert.AreEqual(rig.Hips, rig.Parent[skirt], "it hangs from the hips");
+            CollectionAssert.AreEquivalent(new[] { rig.IndexOf("leg_near_upper"), rig.IndexOf("leg_far_upper") }, rig.SwayWith[skirt], "it swings with the thighs");
+            // drawn over the hips and both thighs, under the near arm and the weapon
+            int Drawn(string name) => Array.IndexOf(rig.DrawOrder, rig.IndexOf(name));
+            foreach (var under in new[] { "hips", "leg_near_upper", "leg_far_upper" }) Assert.Less(Drawn(under), Drawn("skirt"), "over " + under);
+            foreach (var over in new[] { "sword", "hand_near", "arm_near_lower", "arm_near_upper" }) Assert.Greater(Drawn(over), Drawn("skirt"), "under " + over);
+            // a moves file that has the skirt, or lacks a baked piece: no rig (today's hero)
+            var baked = BakedPieces.Select(p => p.Name).ToList();
+            Assert.IsNull(DollRig.Make(Db.Data.Doll, Moves(rig, baked.Concat(new[] { "skirt" })), out var why), "the skirt in the moves");
+            StringAssert.Contains("skirt", why);
+            Assert.IsNull(DollRig.Make(Db.Data.Doll, Moves(rig, baked.Where(n => n != "foot_far")), out why), "a baked piece missing");
+            StringAssert.Contains("foot_far", why);
+        }
+
+        [Test]
+        public void TheSkirtHangsStraightDownAndSwingsHalfAsFarAsTheThighs()
+        {
+            int hips = Index("hips"), near = Index("leg_near_upper"), far = Index("leg_far_upper");
+            // every piece as drawn
+            var rest = Made("rest", 1, (i, k) => 0);
+            // the hips turned 10 degrees, the thighs 30 and 10 more than the hips
+            var stride = Made("stride", 1, (i, k) => i == hips ? 10 : i == near ? 40 : i == far ? 20 : 0);
+            // the same past the half turn: the hips at 170, the thighs 30 and 10 past them
+            var across = Made("across", 1, (i, k) => i == hips ? 170 : i == near ? -160 : i == far ? 180 : 0);
+            var rig = Rig(rest, stride, across);
+            var skirt = rig.IndexOf("skirt");
+            Assert.AreEqual(0.5f, rig.SwayShare[skirt], 1e-6f, "half the thighs' swing (the data's share)");
+            var pose = new DollPose(rig);
+            pose.Solve(rest, 0, null, 0, 0, 0);
+            Assert.AreEqual(0, Mathf.DeltaAngle(pose.A[skirt] + rig.Rest[skirt], -90), 0.01f, "in the rest pose its axis points straight down");
+            var spot = rig.At[skirt] - rig.Pin[rig.Hips];
+            Assert.AreEqual(pose.P[rig.Hips].x + spot.x, pose.P[skirt].x, 0.01f, "pinned at its spot on the hips (x)");
+            Assert.AreEqual(pose.P[rig.Hips].y - spot.y, pose.P[skirt].y, 0.01f, "pinned at its spot on the hips (y)");
+            pose.Solve(stride, 0, null, 0, 0, 0);
+            Assert.AreEqual(10 + 0.5f * (30 + 10) / 2, pose.A[skirt], 0.01f, "the hips' turn plus half the thighs' mean turn from them");
+            pose.Solve(across, 0, null, 0, 0, 0);
+            Assert.AreEqual(0, Mathf.DeltaAngle(pose.A[skirt], 180), 0.01f, "the short way round");
+            // in a cross-fade it follows the thighs as faded: the hips at 5, the thighs 15 and 5 more
+            pose.Solve(rest, 0, stride, 0, 0.5f, 0);
+            Assert.AreEqual(5 + 0.5f * (15 + 5) / 2, pose.A[skirt], 0.01f, "half way through a cross-fade");
+        }
+
+        [Test]
+        public void ARobeWearsTheSkirtAndOtherBodyArmorNone()
+        {
+            var rig = Rig();
+            var skirt = rig.IndexOf("skirt");
+            var drawing = DollHero.Look("d", "skirt").tex;
+            Assert.IsNotNull(drawing, "doll_d_skirt in the game's art");
+            DollPaint paint = null;
+            try
+            {
+                // the game's own drawings: kit a has no skirt
+                paint = new DollPaint(rig, DollHero.Look, DollHero.Kit);
+                Assert.IsNull(paint.Wearing(skirt), "kit a: none drawn");
+                var dress = new DollDress(rig, Db.Data.Doll, paint, DollHero.Look, DollHero.Kit);
+                var p = Player.CreateNew("Hero", "mage");
+                foreach (var slot in DollGear.ArmorSlots) p.Data.Equipment[slot] = null;
+                dress.Dress(p);
+                Assert.IsNull(paint.Wearing(skirt), "no body armor: no skirt");
+                Gear Give(string id)
+                {
+                    var g = p.MakeGear(id);
+                    p.Data.Gear.Add(g);
+                    return g;
+                }
+                var robe = Give("apprentice_robe");
+                Assert.IsTrue(p.Equip(robe.Uid));
+                Assert.IsTrue(dress.Dress(p));
+                Assert.AreSame(drawing, paint.Wearing(skirt), "a robe: doll_d_skirt");
+                Assert.AreEqual("d", dress.Kits[skirt]);
+                // leg armor goes over the thighs, not the skirt
+                Assert.IsTrue(p.Equip(Give("leather_leggings").Uid));
+                dress.Dress(p);
+                Assert.AreNotEqual("d", dress.Kits[rig.IndexOf("leg_near_upper")], "the leggings on the thighs");
+                Assert.AreSame(drawing, paint.Wearing(skirt), "the skirt stays");
+                // plate (kit b) has no skirt: none, not kit a's
+                var plate = Give("ridgeplate");
+                Assert.IsTrue(p.Equip(plate.Uid));
+                dress.Dress(p);
+                Assert.IsNull(paint.Wearing(skirt), "plate: no skirt");
+                Assert.IsNull(dress.Kits[skirt]);
+                // the robe on and off fifty times, each drawn: no new textures
+                var pose = new DollPose(rig);
+                pose.Solve(rig.Move("idle"), 0, null, 0, 0, 0);
+                Assert.IsTrue(p.Unequip("body"));
+                Assert.IsTrue(p.Equip(robe.Uid));
+                dress.Dress(p);
+                paint.Draw(pose);
+                var before = Resources.FindObjectsOfTypeAll<Texture>().Length;
+                for (int k = 0; k < 50; k++)
+                {
+                    if (k % 2 == 0) Assert.IsTrue(p.Unequip("body"));
+                    else Assert.IsTrue(p.Equip(robe.Uid));
+                    Assert.IsTrue(dress.Dress(p), "change " + k);
+                    Assert.AreEqual(k % 2 == 1, paint.Wearing(skirt) != null, "change " + k + ": the skirt only with the robe on");
+                    paint.Draw(pose);
+                }
+                Assert.AreEqual(before, Resources.FindObjectsOfTypeAll<Texture>().Length, "live textures after 50 changes");
+            }
+            finally { paint?.Dispose(); }
         }
     }
 }
