@@ -196,6 +196,10 @@ namespace Drakepg
                 /// <summary>Where the fighter stood when the look began, and how much of a fire on the ground shows (1 at
                 /// home; it sinks while the fighter dashes off, so the fire doesn't slide along under it).</summary>
                 public float HomeX, HomeY, Here = 1;
+                /// <summary>Burn's holes on a body other than the hero's: the body picture they were placed on, and their
+                /// cells on its map (see HoleCells).</summary>
+                public Sprite HolesOn;
+                public Vector2Int[] HoleCells;
             }
 
             /// <summary>
@@ -517,10 +521,120 @@ namespace Drakepg
                     else if (i < BodyHoles.Length)
                     {
                         var b = BodyHoles[i];
-                        holes[i] = new Vector4(fwd * b.x * l.W, b.y * l.H, r * b.z * open, i * 1.37f + 0.4f);
+                        var at = new Vector2(fwd * b.x * l.W, b.y * l.H);
+                        if (l.HolesOn != sprite)
+                        {
+                            l.HolesOn = sprite;
+                            l.HoleCells = HoleCells(sprite, l, fwd, wPx, hPx, r);
+                        }
+                        if (l.HoleCells != null) at = CellAt(sprite, l.HoleCells[i], wPx, hPx);
+                        holes[i] = new Vector4(at.x, at.y, r * b.z * open, i * 1.37f + 0.4f);
                     }
                 }
                 return holes;
+            }
+
+            /// <summary>The body map's size (cells a side).</summary>
+            const int MapCells = 48;
+
+            /// <summary>Per body picture: how deep inside the body each cell of a MapCells x MapCells map of it is (0 outside,
+            /// then cells to the nearest outside one; rows from the bottom), read once from the GPU; null when it can't be.</summary>
+            static readonly Dictionary<Sprite, byte[]> bodyMaps = new Dictionary<Sprite, byte[]>();
+
+            static byte[] BodyMap(Sprite sprite)
+            {
+                if (sprite == null || sprite.texture == null) return null;
+                if (bodyMaps.TryGetValue(sprite, out var got)) return got;
+                byte[] map = null;
+                const int n = MapCells;
+                var rt = RenderTexture.GetTemporary(n, n, 0, RenderTextureFormat.ARGB32);
+                var was = RenderTexture.active;
+                var read = new Texture2D(n, n, TextureFormat.RGBA32, false);
+                try
+                {
+                    var tex = sprite.texture;
+                    var r = sprite.textureRect;
+                    Graphics.Blit(tex, rt, new Vector2(r.width / tex.width, r.height / tex.height), new Vector2(r.x / tex.width, r.y / tex.height));
+                    RenderTexture.active = rt;
+                    read.ReadPixels(new Rect(0, 0, n, n), 0, 0);
+                    read.Apply(false);
+                    var px = read.GetPixels32();
+                    map = new byte[n * n];
+                    for (int i = 0; i < map.Length; i++) map[i] = px[i].a > 140 ? (byte)255 : (byte)0;
+                    // Cells to the nearest outside cell (the map's edge counts as outside): a pass each way.
+                    int At(int x, int y) => x < 0 || y < 0 || x >= n || y >= n ? 0 : map[y * n + x];
+                    for (int y = 0; y < n; y++)
+                        for (int x = 0; x < n; x++)
+                            if (map[y * n + x] > 0)
+                                map[y * n + x] = (byte)Mathf.Min(map[y * n + x], 1 + Mathf.Min(Mathf.Min(At(x - 1, y), At(x, y - 1)), Mathf.Min(At(x - 1, y - 1), At(x + 1, y - 1))));
+                    for (int y = n - 1; y >= 0; y--)
+                        for (int x = n - 1; x >= 0; x--)
+                            if (map[y * n + x] > 0)
+                                map[y * n + x] = (byte)Mathf.Min(map[y * n + x], 1 + Mathf.Min(Mathf.Min(At(x + 1, y), At(x, y + 1)), Mathf.Min(At(x + 1, y + 1), At(x - 1, y + 1))));
+                }
+                catch (Exception)
+                {
+                    map = null;
+                }
+                finally
+                {
+                    RenderTexture.active = was;
+                    RenderTexture.ReleaseTemporary(rt);
+                    UnityEngine.Object.Destroy(read);
+                }
+                bodyMaps[sprite] = map;
+                return map;
+            }
+
+            /// <summary>The middle of a cell of a body picture's map, in px from the feet in the picture's own space.</summary>
+            static Vector2 CellAt(Sprite sprite, Vector2Int cell, float wPx, float hPx)
+            {
+                var rect = sprite.textureRect;
+                float tx = (cell.x + 0.5f) * rect.width / MapCells, ty = (cell.y + 0.5f) * rect.height / MapCells;
+                return new Vector2((tx - sprite.pivot.x) * wPx / rect.width, (ty - sprite.pivot.y) * hPx / rect.height);
+            }
+
+            /// <summary>
+            /// Burn's holes on a body other than the hero's: each from where BodyHoles puts it, moved to the nearest cell deep
+            /// enough inside the body for the whole hole (or the deepest there is, on a thin one) and clear of the holes
+            /// before it, so a slug or an eel shows them as well as a troll. Null if the picture can't be read.
+            /// </summary>
+            static Vector2Int[] HoleCells(Sprite sprite, Look l, float fwd, float wPx, float hPx, float r)
+            {
+                var map = BodyMap(sprite);
+                if (map == null) return null;
+                int deepest = 0;
+                foreach (var d in map) deepest = Mathf.Max(deepest, d);
+                if (deepest == 0) return null;
+                var cell = Mathf.Max(0.5f, Mathf.Min(wPx, hPx) / MapCells);
+                var cells = new Vector2Int[BodyHoles.Length];
+                var placed = new List<(Vector2 at, float rad)>();
+                for (int h = 0; h < BodyHoles.Length; h++)
+                {
+                    var b = BodyHoles[h];
+                    var target = new Vector2(fwd * b.x * l.W, b.y * l.H);
+                    var rad = r * b.z;
+                    var need = Mathf.Min(deepest, Mathf.Max(1, Mathf.CeilToInt(rad * 1.7f / cell)));
+                    int best = -1;
+                    float bestD = float.MaxValue;
+                    for (int pass = 0; pass < 2 && best < 0; pass++)
+                        for (int i = 0; i < map.Length; i++)
+                        {
+                            if (map[i] < need) continue;
+                            var at = CellAt(sprite, new Vector2Int(i % MapCells, i / MapCells), wPx, hPx);
+                            // First pass: clear of the holes already placed; second: anywhere deep enough.
+                            if (pass == 0 && placed.Exists(p => (p.at - at).magnitude < (p.rad + rad) * 1.7f)) continue;
+                            var d = (at - target).sqrMagnitude;
+                            if (d < bestD)
+                            {
+                                bestD = d;
+                                best = i;
+                            }
+                        }
+                    cells[h] = new Vector2Int(best % MapCells, best / MapCells);
+                    placed.Add((CellAt(sprite, cells[h], wPx, hPx), rad));
+                }
+                return cells;
             }
 
             /// <summary>Where the hero's mouth is on his head's drawing (px, y down).</summary>
