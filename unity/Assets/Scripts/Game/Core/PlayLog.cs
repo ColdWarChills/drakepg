@@ -23,8 +23,8 @@ namespace Drakepg
         /// checks) and played ones are counted apart, so checks never push out a person's play.
         /// </summary>
         public const int KeepDriven = 50, KeepPlayed = 1000, KeepNotes = 100;
-        /// <summary>Picture folders (PlayShots) are kept for this many of the newest sessions, and go with their session.</summary>
-        public const int KeepShotSessions = 30;
+        /// <summary>Picture folders (PlayShots) go with their session; only the newest of each kind keep theirs (checks and played apart).</summary>
+        public const int KeepShotsDriven = 10, KeepShotsPlayed = 30;
         /// <summary>A picture when a pick in a fight takes this long, or after this long in one room with no fight, panel or new room; and when the hero's turn comes with HP at or under this share.</summary>
         public static double PickShotAfter = 20, StuckAfter = 120, LowHp = 0.25;
         /// <summary>Seconds the battle menu takes to slide in (a low-HP picture waits for it).</summary>
@@ -145,6 +145,10 @@ namespace Drakepg
             quietSince = 0;
             stuckShot = false;
             shots = 0;
+            // A check may lower these for one play; every play starts with the real ones.
+            PickShotAfter = 20;
+            StuckAfter = 120;
+            LowHp = 0.25;
             failed = open = begun = ended = drivenWritten = Driven = false;
             session = file = null;
             recent.Clear();
@@ -377,7 +381,8 @@ namespace Drakepg
                 {
                     var stems = Directory.GetDirectories(shotsDir).Select(Path.GetFileName).ToList();
                     var gone = new HashSet<string>(stems.Where(st => !File.Exists(Path.Combine(Folder, st + ".jsonl"))));
-                    foreach (var n in PlayLogText.PastCap(stems.Select(st => st + ".jsonl"), KeepShotSessions, false)) gone.Add(n.Substring(0, n.Length - ".jsonl".Length));
+                    var kept = stems.Where(st => !gone.Contains(st)).Select(st => st + ".jsonl");
+                    foreach (var n in PlayLogText.PastCap(kept, WasDriven, KeepShotsDriven, KeepShotsPlayed)) gone.Add(n.Substring(0, n.Length - ".jsonl".Length));
                     gone.Remove(session);
                     foreach (var st in gone) Directory.Delete(Path.Combine(shotsDir, st), true);
                 }
