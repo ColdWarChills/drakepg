@@ -1,8 +1,11 @@
 // A status shown as cut paper round a fighter's own outline (Fx/FxStatusLooks.cs), drawn just behind its body picture
 // with the same sprite. Mode 0: a sticker edge, the outline grown by `_Width` px in `_FillColor` with a pale rim (War
 // Cry). Mode 1: flames, paper layers (red, orange, yellow, each with a pale edge) rising off every top edge of the
-// outline, up to `_Reach` px, tongues re-cut every beat (Burn). The quad is grown `_Grow` times about the pivot so
-// there is room round the picture; samples outside the sprite's own rect are empty. Premultiplied output.
+// outline, up to `_Reach` px, tongues re-cut every beat (Burn). Drawn in front of the body: mode 2, the paper itself
+// singed (a ragged patch eaten in from a point by the feet, `_P` xy, radius `_P` z: char, a glowing ember line, toasted
+// paper past it; Burn); mode 3, the body lit by a fire at its feet (`_P` x its height: warm light rising from the feet,
+// the edges facing down lit bright; Burn). The quad is grown `_Grow` times about the pivot so there is room round the
+// picture; samples outside the sprite's own rect are empty. Premultiplied output; `_T` the look's own clock (seconds).
 // Bend.cginc and its properties as in FxSprite.shader, so the outline bends with the body.
 Shader "Drakepg/StatusOutline"
 {
@@ -32,6 +35,8 @@ Shader "Drakepg/StatusOutline"
         [PerRendererData] _Beat ("Beat", Float) = 0
         [PerRendererData] _FillColor ("Fill", Color) = (1,0.5,0.2,1)
         [PerRendererData] _RimColor ("Rim", Color) = (1,0.95,0.86,1)
+        [PerRendererData] _T ("Clock", Float) = 0
+        [PerRendererData] _P ("Mode numbers", Vector) = (0,0,0,0)
     }
 
     SubShader
@@ -69,6 +74,8 @@ Shader "Drakepg/StatusOutline"
             float _Beat;
             fixed4 _FillColor;
             fixed4 _RimColor;
+            float _T;
+            float4 _P;
 
             v2f OutlineVert(appdata_t IN)
             {
@@ -101,6 +108,19 @@ Shader "Drakepg/StatusOutline"
                 return pow(tri, 0.7) * h;
             }
 
+            float Hash2(float2 p)
+            {
+                return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
+            }
+
+            // Smooth value noise, 0-1.
+            float VNoise(float2 p)
+            {
+                float2 i = floor(p), f = frac(p);
+                float2 u = f * f * (3 - 2 * f);
+                return lerp(lerp(Hash2(i), Hash2(i + float2(1, 0)), u.x), lerp(Hash2(i + float2(0, 1)), Hash2(i + float2(1, 1)), u.x), u.y);
+            }
+
             fixed4 OutlineFrag(v2f IN) : SV_Target
             {
                 float2 uv = _PivotUv.xy + (IN.texcoord - _PivotUv.xy) * _Grow;
@@ -125,6 +145,61 @@ Shader "Drakepg/StatusOutline"
                     }
                     a = smoothstep(0.25, 0.6, outer);
                     c = lerp(rim, _FillColor.rgb, smoothstep(0.25, 0.6, inner));
+                }
+                else if (_Mode > 2.5)
+                {
+                    // Lit by a fire at the feet: warm light rising from them, the edges facing down lit bright. Added
+                    // (alpha 0), so it brightens the paint under it.
+                    float body = A(uv);
+                    if (body < 0.02) return 0;
+                    float2 pos = (uv - _PivotUv.xy) / px;
+                    float H = max(1, _P.x);
+                    float flick = 0.78 + 0.22 * VNoise(float2(_T * 6.0, 3.7)) + 0.1 * VNoise(float2(_T * 13.0, 9.1));
+                    float k = saturate(1 - pos.y / (H * 0.6));
+                    k = k * k;
+                    float below = A(uv - float2(0, 3) * px);
+                    float rim = (1 - below) * saturate(1 - pos.y / (H * 0.85));
+                    float add = (0.5 * k + 0.85 * rim) * flick * body * IN.color.a;
+                    return fixed4(float3(1.0, 0.5, 0.14) * add, 0);
+                }
+                else if (_Mode > 1.5)
+                {
+                    // Singed paper: a ragged patch eaten in from a point by the feet. Char inside, a glowing ember line at
+                    // its front, toasted paper just past it.
+                    float body = A(uv);
+                    if (body < 0.02) return 0;
+                    float2 pos = (uv - _PivotUv.xy) / px;
+                    float2 q = pos - _P.xy;
+                    float R = max(4, _P.z);
+                    float ang = atan2(q.y, q.x);
+                    float n = VNoise(float2(ang * 2.6 + _P.w, _T * 0.3)) * 0.65 + VNoise(pos / 7 + float2(_P.w, -_T * 0.5)) * 0.35;
+                    float f = (length(q) + (n - 0.5) * R * 0.42) / R;
+                    float lineW = 2.4 / R, hot = 6 / R, toast = 7 / R;
+                    float al = 0;
+                    if (f < 1 - lineW - hot)
+                    {
+                        c = float3(0.13, 0.08, 0.055);
+                        al = 0.96;
+                    }
+                    else if (f < 1 - lineW)
+                    {
+                        // Char still hot near the front: a deep red-brown.
+                        c = float3(0.32, 0.1, 0.05);
+                        al = 0.96;
+                    }
+                    else if (f < 1)
+                    {
+                        float fl = VNoise(pos / 5 + float2(_T * 3.0, _P.w));
+                        c = lerp(float3(1.0, 0.42, 0.1), float3(1.0, 0.86, 0.38), fl);
+                        al = 1;
+                    }
+                    else if (f < 1 + toast)
+                    {
+                        c = float3(0.45, 0.25, 0.1);
+                        al = 0.4;
+                    }
+                    else return 0;
+                    a = al * body;
                 }
                 else
                 {
