@@ -209,6 +209,10 @@ namespace Drakepg
                 /// cells on its map (see HoleCells).</summary>
                 public Sprite HolesOn;
                 public Vector2Int[] HoleCells;
+                /// <summary>Which set of spots it uses: 0, or 1 when another look on the fighter already sits on the first
+                /// set (Burn's holes and Poison's stains side by side, not on top of each other). HolesSlot: the set
+                /// HoleCells was worked out for.</summary>
+                public int Slot, HolesSlot = -1;
             }
 
             /// <summary>
@@ -219,6 +223,9 @@ namespace Drakepg
             sealed class Outline
             {
                 public SpriteRenderer R;
+                /// <summary>Its own property block (every value set each frame, the spots' array always), so two looks on
+                /// one fighter never pass values to each other.</summary>
+                public readonly MaterialPropertyBlock Block = new MaterialPropertyBlock();
                 public SpriteRenderer On;
                 public int Mode;
                 public float Width, Reach;
@@ -313,8 +320,13 @@ namespace Drakepg
                 if (!looks.TryGetValue(side, out var now)) return;
                 int? order = fig != null ? fig.Order : (int?)null;
                 var dt = Time.deltaTime * Anim.TimeScale * Anim.Speed;
+                // Picture looks are counted across all of this fighter's looks, so two never share a sorting order; looks
+                // at spots on the body take the sets of spots in turn.
+                int edges = 0, spotted = 0;
                 foreach (var l in now)
                 {
+                    l.Slot = 0;
+                    if (l.Edges.Exists(o => SpotsOf(o.Mode).doll != null) || l.Pieces.Exists(p => p.Mark == 3)) l.Slot = spotted++;
                     // A fire on the ground stays at home: it sinks while the fighter is away and rises when it is back.
                     l.Here = Mathf.MoveTowards(l.Here, Mathf.Abs(x - l.HomeX) > 14 ? 0 : 1, dt * 7);
                     if (l.Hidden != null)
@@ -324,7 +336,7 @@ namespace Drakepg
                     }
                     foreach (var f in l.Flows) f.SetPosition(x, feetY);
                     if (l.Pieces.Count > 0) Pose(l, x, feetY, order, fig);
-                    for (int i = 0; i < l.Edges.Count; i++) Trace(l, l.Edges[i], i, fig);
+                    for (int i = 0; i < l.Edges.Count; i++) Trace(l, l.Edges[i], edges++, fig);
                     if (l.Stars == null) continue;
                     for (int i = 0; i < l.Stars.Length; i++)
                     {
@@ -382,7 +394,7 @@ namespace Drakepg
 
             static Shader outlineShader;
             static Material outlineMaterial;
-            static readonly MaterialPropertyBlock outlineBlock = new MaterialPropertyBlock();
+            static readonly Vector4[] noHoles = new Vector4[4];
 
             /// <summary>
             /// Starts a look drawn from the fighter's picture (mode 0 edge, 1 flames, 2 singed, 3 lit from below, 4 burnt holes, 5-17 painted on the body); null if
@@ -458,21 +470,22 @@ namespace Drakepg
                 // Room round the picture: the most the look reaches past it, over the picture's half width and its height.
                 var room = o.Mode == 0 ? o.Width + 2 : o.Mode == 1 ? o.Reach + 4 : 0;
                 var g = 1 + Mathf.Max(room / Mathf.Max(8, wPx * 0.5f), room / Mathf.Max(8, hPx));
-                body.GetPropertyBlock(outlineBlock);
-                outlineBlock.SetVector("_UvRect", new Vector4(rect.xMin / tex.width, rect.yMin / tex.height, rect.xMax / tex.width, rect.yMax / tex.height));
-                outlineBlock.SetVector("_PivotUv", new Vector4((rect.x + sprite.pivot.x) / tex.width, (rect.y + sprite.pivot.y) / tex.height, 0, 0));
-                outlineBlock.SetVector("_Px", new Vector4(rect.width / tex.width / Mathf.Max(1, wPx), rect.height / tex.height / Mathf.Max(1, hPx), 0, 0));
-                outlineBlock.SetFloat("_Grow", g);
-                outlineBlock.SetFloat("_Mode", o.Mode);
+                var blk = o.Block;
+                body.GetPropertyBlock(blk);
+                blk.SetVector("_UvRect", new Vector4(rect.xMin / tex.width, rect.yMin / tex.height, rect.xMax / tex.width, rect.yMax / tex.height));
+                blk.SetVector("_PivotUv", new Vector4((rect.x + sprite.pivot.x) / tex.width, (rect.y + sprite.pivot.y) / tex.height, 0, 0));
+                blk.SetVector("_Px", new Vector4(rect.width / tex.width / Mathf.Max(1, wPx), rect.height / tex.height / Mathf.Max(1, hPx), 0, 0));
+                blk.SetFloat("_Grow", g);
+                blk.SetFloat("_Mode", o.Mode);
                 // The edge breathes a little each beat; both pop out at the start.
-                outlineBlock.SetFloat("_Width", o.Width * grow * (beat % 2 == 0 ? 1 : 1.12f));
-                outlineBlock.SetFloat("_Reach", o.Reach * grow);
-                outlineBlock.SetFloat("_Beat", beat);
-                outlineBlock.SetColor("_FillColor", o.Fill);
-                outlineBlock.SetColor("_RimColor", Design.Hex(PaperRim));
-                outlineBlock.SetTexture("_MainTex", tex);
+                blk.SetFloat("_Width", o.Width * grow * (beat % 2 == 0 ? 1 : 1.12f));
+                blk.SetFloat("_Reach", o.Reach * grow);
+                blk.SetFloat("_Beat", beat);
+                blk.SetColor("_FillColor", o.Fill);
+                blk.SetColor("_RimColor", Design.Hex(PaperRim));
+                blk.SetTexture("_MainTex", tex);
                 var age = clock - l.Born;
-                outlineBlock.SetFloat("_T", age);
+                blk.SetFloat("_T", age);
                 if (o.Mode == 2)
                 {
                     // The singed patch: eaten in from a point by the back foot (in the picture's own x, which a mirror
@@ -481,12 +494,12 @@ namespace Drakepg
                     var back = -l.Facing * (uvRight ? 1 : -1);
                     var spread = 1 - Mathf.Pow(1 - Mathf.Clamp01(age / 1.1f), 3);
                     var r = l.H * 0.3f * spread * (1 + 0.05f * Mathf.Sin(age * 1.3f));
-                    outlineBlock.SetVector("_P", new Vector4(back * l.W * 0.24f, l.H * 0.03f, r, 3.7f));
+                    blk.SetVector("_P", new Vector4(back * l.W * 0.24f, l.H * 0.03f, r, 3.7f));
                 }
-                else if (o.Mode == 3) outlineBlock.SetVector("_P", new Vector4(l.H * grow, 0, 0, 0));
-                if (o.Mode >= 5) outlineBlock.SetVector("_P", new Vector4(l.H, 0, 0, 0));
-                if (SpotsOf(o.Mode).doll != null) outlineBlock.SetVectorArray("_Holes", Spots(l, o.Mode, body, sprite, wPx, hPx, signedX, age));
-                o.R.SetPropertyBlock(outlineBlock);
+                else if (o.Mode == 3) blk.SetVector("_P", new Vector4(l.H * grow, 0, 0, 0));
+                if (o.Mode >= 5) blk.SetVector("_P", new Vector4(l.H, 0, 0, 0));
+                blk.SetVectorArray("_Holes", SpotsOf(o.Mode).doll != null ? Spots(l, o.Mode, body, sprite, wPx, hPx, signedX, age) : noHoles);
+                o.R.SetPropertyBlock(blk);
             }
 
             /// <summary>Burn's holes on the hero (the paper doll): a spot on a piece's drawing (px, y down) and how big, the
@@ -497,11 +510,17 @@ namespace Drakepg
                 ("arm_near_upper", new Vector2(68, 100), 0.9f),
                 ("arm_near_lower", new Vector2(43, 112), 0.72f),
                 ("leg_near_upper", new Vector2(70, 135), 0.85f),
+                // The second set (Look.Slot 1): belly, the other side of the chest, shin, hips.
+                ("chest", new Vector2(85, 182), 0.95f),
+                ("chest", new Vector2(55, 72), 0.8f),
+                ("leg_near_lower", new Vector2(55, 105), 0.75f),
+                ("hips", new Vector2(95, 82), 0.85f),
             };
 
             /// <summary>Burn's holes on any other fighter: shares of its width (forward) and height (up) from the feet, and
             /// how big.</summary>
-            static readonly Vector3[] BodyHoles = { new Vector3(0.1f, 0.6f, 1f), new Vector3(-0.15f, 0.74f, 0.85f), new Vector3(0.03f, 0.36f, 0.8f) };
+            static readonly Vector3[] BodyHoles = { new Vector3(0.1f, 0.6f, 1f), new Vector3(-0.15f, 0.74f, 0.85f), new Vector3(0.03f, 0.36f, 0.8f) },
+                BodyHoles2 = { new Vector3(-0.22f, 0.45f, 1f), new Vector3(0.28f, 0.8f, 0.85f), new Vector3(-0.3f, 0.66f, 0.8f) };
 
             /// <summary>A hole's opening (radius) as a share of the fighter's height; its char reaches about 1.7 times as far.</summary>
             public static float BurnHoleSize = 0.034f;
@@ -549,19 +568,21 @@ namespace Drakepg
                     if (onDoll)
                     {
                         if (i >= dollSpots.Length) continue;
-                        var spot = DollHoles[dollSpots[i]];
+                        var spot = DollHoles[dollSpots[i] + (l.Slot > 0 ? 4 : 0)];
                         if (!doll.PieceTexel(spot.piece, spot.at, out var t)) continue;
                         var at = new Vector2((t.x - sprite.pivot.x) * wPx / rect.width, (t.y - sprite.pivot.y) * hPx / rect.height);
                         holes[i] = new Vector4(at.x, at.y, r * spot.size * open, i * 1.37f + 0.4f);
                     }
                     else if (i < others && i < BodyHoles.Length)
                     {
-                        var b = BodyHoles[i];
+                        var table = l.Slot > 0 ? BodyHoles2 : BodyHoles;
+                        var b = table[i];
                         var at = new Vector2(fwd * b.x * l.W, b.y * l.H);
-                        if (l.HolesOn != sprite)
+                        if (l.HolesOn != sprite || l.HolesSlot != l.Slot)
                         {
                             l.HolesOn = sprite;
-                            l.HoleCells = HoleCells(sprite, l, fwd, wPx, hPx, r);
+                            l.HolesSlot = l.Slot;
+                            l.HoleCells = HoleCells(sprite, l, fwd, wPx, hPx, r, table);
                         }
                         if (l.HoleCells != null) at = CellAt(sprite, l.HoleCells[i], wPx, hPx);
                         holes[i] = new Vector4(at.x, at.y, r * b.z * open, i * 1.37f + 0.4f);
@@ -635,7 +656,7 @@ namespace Drakepg
             /// enough inside the body for the whole hole (or the deepest there is, on a thin one) and clear of the holes
             /// before it, so a slug or an eel shows them as well as a troll. Null if the picture can't be read.
             /// </summary>
-            static Vector2Int[] HoleCells(Sprite sprite, Look l, float fwd, float wPx, float hPx, float r)
+            static Vector2Int[] HoleCells(Sprite sprite, Look l, float fwd, float wPx, float hPx, float r, Vector3[] table)
             {
                 var map = BodyMap(sprite);
                 if (map == null) return null;
@@ -643,11 +664,11 @@ namespace Drakepg
                 foreach (var d in map) deepest = Mathf.Max(deepest, d);
                 if (deepest == 0) return null;
                 var cell = Mathf.Max(0.5f, Mathf.Min(wPx, hPx) / MapCells);
-                var cells = new Vector2Int[BodyHoles.Length];
+                var cells = new Vector2Int[table.Length];
                 var placed = new List<(Vector2 at, float rad)>();
-                for (int h = 0; h < BodyHoles.Length; h++)
+                for (int h = 0; h < table.Length; h++)
                 {
-                    var b = BodyHoles[h];
+                    var b = table[h];
                     var target = new Vector2(fwd * b.x * l.W, b.y * l.H);
                     var rad = r * b.z;
                     var need = Mathf.Min(deepest, Mathf.Max(1, Mathf.CeilToInt(rad * 1.7f / cell)));
@@ -838,7 +859,7 @@ namespace Drakepg
                     case 0: w = size * 0.62f; h = size * 0.26f; at.y -= size * 0.05f; break;
                     case 1: w = size * 0.3f; h = size * 0.13f; break;
                     case 2: w = h = size * 0.22f; break;
-                    case 3: w = h = size * 0.21f; break;
+                    case 3: w = h = size * 0.21f; if (l.Slot > 0) at.y += size * 0.15f; break;
                     default:
                         // Behind the fighter, poking out over its back (the hero's back shoulder).
                         w = size * 0.27f; h = size * 0.34f;
