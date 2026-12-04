@@ -213,6 +213,14 @@ namespace Drakepg
                 }, 220, Paper.On ? On : (Color?)null);
                 Ui.Text(c, 930, 538, "Paper damage, on in the game: creases, tears, red scraps, burn holes, a fold at death. Off: blood and the old deaths. Next fight.", 14, Palette.TextDim, wrap: 240);
 
+                // Statuses on the bodies (Fx/FxStatusLooks.cs): off shows them only as chips, like before.
+                Btn(300, 600, $"Status looks: {(Fx.StatusLooksOn ? "ON" : "off")}", () =>
+                {
+                    Fx.StatusLooksOn = !Fx.StatusLooksOn;
+                    Render();
+                }, 200, Fx.StatusLooksOn ? On : (Color?)null);
+                Ui.Text(c, 510, 598, "Burn, poison, buffs... shown on the body. Next change.", 14, Palette.TextDim, wrap: 180);
+
                 Btn(40, 600, "Reset character...", ConfirmReset, 220, Danger);
             }
 

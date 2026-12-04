@@ -257,6 +257,8 @@ namespace Drakepg
         Blood MonsterBlood => monster.Look.Blood;
         /// <summary>The monster as paper (`Paper.On`, on unless switched off in the cheat menu), else null.</summary>
         Paper paper;
+        /// <summary>Statuses shown on the fighters' bodies while they last (Fx/FxStatusLooks.cs), kept in step with the chips.</summary>
+        Fx.StatusLooks statusLooks;
         /// <summary>Sorting order of things lying on the ground (splats, pools): under the fighters.</summary>
         static int GroundOrder => Design.Depth(GroundY) - 60;
 
@@ -353,6 +355,7 @@ namespace Drakepg
             Anim.Speed = Saves.BattleSpeed;
             DrawSpeedButton();
             RefreshBars(false);
+            statusLooks = new Fx.StatusLooks(World);
             // A tower twist's starting statuses show from the first moment.
             if (battle.StartEvents.Count > 0) SyncStatuses();
             var elite = monster.Elite != null ? Db.Affix(monster.Elite.Affix) : null;
@@ -451,6 +454,12 @@ namespace Drakepg
             layers?.Tick(Design.Width / 2, dt);
             hero?.Apply();
             foe?.Apply();
+            if (statusLooks != null)
+            {
+                statusLooks.Step();
+                if (hero != null) statusLooks.Follow("player", hero.X, hero.Y);
+                if (foe != null) statusLooks.Follow("enemy", foe.X, foe.Y);
+            }
             // Battle speed works while a turn plays too.
             if (InputEnabled && Controls.Pressed("speed")) ToggleSpeed();
             if (InputEnabled && leavePayout != null && Time.time >= leavePayoutFrom
@@ -1174,6 +1183,7 @@ namespace Drakepg
         {
             foreach (var side in new[] { "player", "enemy" })
             {
+                SyncLooks(side);
                 var row = side == "player" ? playerStatusRow : enemyStatusRow;
                 if (row == null) continue;
                 row.Clear();
@@ -1193,6 +1203,37 @@ namespace Drakepg
                     UiMotion.Pop(chip, 0.2f, 0.28f);
                 }
                 chipsShown[side] = new HashSet<string>(shown[side].Select(k => k.Key));
+            }
+        }
+
+        /// <summary>
+        /// The statuses on `side`'s body, in step with its chips. Never throws into the turn that called it: a failure
+        /// switches the looks off for this fight (a warning).
+        /// </summary>
+        void SyncLooks(string side)
+        {
+            if (statusLooks == null) return;
+            try
+            {
+                var f = FighterOf(side);
+                if (f == null) return;
+                var (top, width) = BodyOf(side);
+                var list = shown[side].Select(kv => Db.Status(kv.Key)).Where(d => d != null).Select(d => (d.Id, d.Harmful, StatusColor(d))).ToList();
+                statusLooks.Sync(side, list, f.X, f.Y, width, GroundY - top, f.Facing);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("drakepg: status looks off for this fight: " + ex.Message);
+                try
+                {
+                    statusLooks.Clear("player");
+                    statusLooks.Clear("enemy");
+                }
+                catch (Exception)
+                {
+                    // Already failing: leave them.
+                }
+                statusLooks = null;
             }
         }
 
@@ -1624,6 +1665,8 @@ namespace Drakepg
 
             if (battle.IsOver)
             {
+                statusLooks?.Clear("player");
+                statusLooks?.Clear("enemy");
                 await Anim.Wait(0.25f);
                 HudOut();
                 await Anim.Wait(0.45f);
@@ -1865,7 +1908,8 @@ namespace Drakepg
                     else if (def.Stun)
                     {
                         Sfx.Play("stun");
-                        Fx.StunStars(World, x, head - 10);
+                        // The lasting stars (status looks) take over from the short burst when they are on.
+                        if (statusLooks == null || !Fx.StatusLooksOn) Fx.StunStars(World, x, head - 10);
                     }
                     else
                     {
@@ -2138,6 +2182,7 @@ namespace Drakepg
                 case "defeated":
                 {
                     var f = FighterOf(e.Side);
+                    statusLooks?.Clear(e.Side);
                     f.Kill();
                     recoil = null;
                     if (e.Side == "enemy")
