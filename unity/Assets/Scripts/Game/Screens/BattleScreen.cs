@@ -456,9 +456,27 @@ namespace Drakepg
             foe?.Apply();
             if (statusLooks != null)
             {
-                statusLooks.Step();
-                if (hero != null) statusLooks.Follow("player", hero.X, hero.Y);
-                if (foe != null) statusLooks.Follow("enemy", foe.X, foe.Y);
+                try
+                {
+                    statusLooks.Step();
+                    if (hero != null) statusLooks.Follow("player", hero.X, hero.Y, hero.Fig);
+                    if (foe != null) statusLooks.Follow("enemy", foe.X, foe.Y, foe.Fig);
+                }
+                catch (Exception ex)
+                {
+                    // Once, not every frame: the looks go off for this fight.
+                    Debug.LogWarning("drakepg: status looks off for this fight: " + ex.Message);
+                    try
+                    {
+                        statusLooks.Clear("player");
+                        statusLooks.Clear("enemy");
+                    }
+                    catch (Exception)
+                    {
+                        // Already failing: leave them.
+                    }
+                    statusLooks = null;
+                }
             }
             // Battle speed works while a turn plays too.
             if (InputEnabled && Controls.Pressed("speed")) ToggleSpeed();
@@ -1221,7 +1239,7 @@ namespace Drakepg
                 var (_, width) = BodyOf(side);
                 var height = f.Fig != null ? Mathf.Clamp(f.Fig.DrawnHeight * f.Base, 40, 320) : 120;
                 var list = shown[side].Select(kv => Db.Status(kv.Key)).Where(d => d != null).Select(d => (d.Id, d.Harmful, StatusColor(d))).ToList();
-                statusLooks.Sync(side, list, f.X, f.Y, width, height, f.Facing);
+                statusLooks.Sync(side, list, f.X, f.Y, width, height, f.Facing, f.Fig);
             }
             catch (Exception ex)
             {

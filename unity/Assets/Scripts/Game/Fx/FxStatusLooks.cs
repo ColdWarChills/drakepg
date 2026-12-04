@@ -18,10 +18,102 @@ namespace Drakepg
         /// <summary>The cheat menu's switch (until reload): off = statuses show only as chips, like before.</summary>
         public static bool StatusLooksOn = true;
 
-        /// <summary>Which Burn look (a testing knob): 0 flat flame tongues, 1 embers and smoke only.</summary>
+        /// <summary>Which Burn look (a testing knob): 0 flame tongues with embers and smoke, 1 cut-paper flames.</summary>
         public static int BurnStyle;
 
+        /// <summary>Which War Cry look (a testing knob): 0 rising chevrons, 1 a cut-paper sunburst behind the fighter.</summary>
+        public static int WarCryStyle;
+
+        /// <summary>How often the cut-paper looks change pose (a held pose per beat, like stop motion).</summary>
+        public static float PaperBeatsPerSecond = 7;
+
+        /// <summary>The pale edge round a paper cutout, and the shadow it casts.</summary>
+        const long PaperRim = 0xfff3dc, PaperShadow = 0x2a140c;
+
         static Sprite flameSprite, bubbleSprite, dotSprite, boltSprite;
+        static Sprite[] paperFlames;
+        static Vector2 paperFlameOffset;
+        static readonly Dictionary<long, Sprite> paperSuns = new Dictionary<long, Sprite>();
+
+        /// <summary>The layers of a cut-paper flame, outer to core: red, orange, yellow (each the one before, smaller).</summary>
+        static readonly long[] PaperFlameFills = { 0xd9432a, 0xf4892c, 0xffd451 };
+        static readonly float[] PaperFlameSizes = { 1, 0.7f, 0.42f };
+        const int PaperFlameLayers = 3;
+
+        /// <summary>
+        /// A flame tongue: round at the bottom (a circle at cx, cy, radius r), narrowing to a point `height` above its
+        /// middle, the point curling `lean` (a share of the height) to one side.
+        /// </summary>
+        static Func<float, float, bool> Tongue(float cx, float cy, float r, float height, float lean) => (x, y) =>
+        {
+            if (y >= cy) return (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r;
+            var t = (cy - y) / height;
+            if (t > 1) return false;
+            var mid = cx + lean * height * t * t;
+            var half = r * Mathf.Sqrt(1 - t) * (1 - 0.3f * t);
+            return Mathf.Abs(x - mid) <= half;
+        };
+
+        /// <summary>A whole flame in a 60 x 110 box, its base at (30, 104): a tall middle tongue and two shorter ones curling out.</summary>
+        static readonly Func<float, float, bool> FlameShape = (x, y) =>
+            Tongue(30, 78, 21, 72, 0.05f)(x, y) || Tongue(18, 86, 13, 50, -0.3f)(x, y) || Tongue(42, 84, 14, 56, 0.26f)(x, y);
+
+        /// <summary>`inside` shrunk by r px all round (a cutout's face inside its pale edge).</summary>
+        static Func<float, float, bool> Eroded(Func<float, float, bool> inside, float r)
+        {
+            var d = r * 0.7071f;
+            return (x, y) => inside(x, y) && inside(x - r, y) && inside(x + r, y) && inside(x, y - r) && inside(x, y + r)
+                && inside(x - d, y - d) && inside(x + d, y - d) && inside(x - d, y + d) && inside(x + d, y + d);
+        }
+
+        /// <summary>A shape cut from colored paper: a pale edge, the color inside it, a soft shadow down and to the right.</summary>
+        static void PaperCutout(Canvas c, Func<float, float, bool> shape, long fill)
+        {
+            c.Fill(Inside(c.D, (x, y) => shape(x - 2.5f, y - 2.5f)), PaperShadow, 0.28f);
+            c.Fill(Inside(c.D, shape), PaperRim, 1);
+            c.Fill(Inside(c.D, Eroded(shape, 1.8f)), fill, 1);
+        }
+
+        /// <summary>One layer of a cut-paper flame (0 red outer, 1 orange, 2 yellow core), drawn the first time.</summary>
+        static Sprite PaperFlame(int layer)
+        {
+            if (paperFlames == null) paperFlames = new Sprite[PaperFlameLayers];
+            if (paperFlames[layer] != null) return paperFlames[layer];
+            var c = new Canvas(-4, -4, 66, 114);
+            var s = PaperFlameSizes[layer];
+            PaperCutout(c, (x, y) => FlameShape(30 + (x - 30) / s, 104 + (y - 104) / s), PaperFlameFills[layer]);
+            paperFlameOffset = c.Center - new Vector2(30, 104);
+            return paperFlames[layer] = c.ToSprite("fx_paper_flame" + layer);
+        }
+
+        /// <summary>A cut-paper sunburst: 16 rays round a middle, the long ones in `color`, the short ones lighter. Radius 60.</summary>
+        static Sprite PaperSun(long color)
+        {
+            if (paperSuns.TryGetValue(color, out var s) && s != null) return s;
+            const float inner = 18, sector = Mathf.PI * 2 / 16;
+            Func<bool, Func<float, float, bool>> rays = longOnes => (x, y) =>
+            {
+                float dx = x - 64, dy = y - 64, r = Mathf.Sqrt(dx * dx + dy * dy);
+                if (r < inner) return longOnes;
+                var a = Mathf.Atan2(dy, dx);
+                var i = Mathf.RoundToInt(a / sector);
+                var isLong = ((i % 2) + 2) % 2 == 0;
+                if (isLong != longOnes) return false;
+                var tip = isLong ? 60f : 44f;
+                if (r > tip) return false;
+                return Mathf.Abs(a - i * sector) <= sector * 0.5f * (tip - r) / (tip - inner);
+            };
+            var c = new Canvas(0, 0, 128, 128);
+            PaperCutout(c, rays(false), Lighter(color));
+            PaperCutout(c, rays(true), color);
+            return paperSuns[color] = c.ToSprite("fx_paper_sun");
+        }
+
+        static long Lighter(long c)
+        {
+            long r = (c >> 16) & 0xff, g = (c >> 8) & 0xff, b = c & 0xff;
+            return ((r + (255 - r) * 45 / 100) << 16) | ((g + (255 - g) * 45 / 100) << 8) | (b + (255 - b) * 45 / 100);
+        }
 
         /// <summary>A little lightning bolt (the zigzag sign), white (tinted when drawn).</summary>
         static Sprite BoltSprite()
@@ -81,6 +173,44 @@ namespace Drakepg
                 public float Top;
                 /// <summary>How big the look is drawn: 1 on a body the hero's size, smaller on a small one (a rat, a pixie).</summary>
                 public float Scale = 1;
+                /// <summary>Cut-paper pieces pinned to the body (moved and posed by Follow).</summary>
+                public readonly List<Piece> Pieces = new List<Piece>();
+                public int Facing = 1;
+                public float Born;
+                public int Beat = -1;
+                /// <summary>The look drawn round the fighter's own outline (a shader), if it has one.</summary>
+                public Outline Edge;
+            }
+
+            /// <summary>
+            /// A look drawn round the fighter's own outline by Fx/StatusOutline.shader: a copy of its body picture just
+            /// behind it (same sprite, same bend), grown so the edge or the flames have room. Re-pinned when the body
+            /// picture changes (key poses); it hides while the body does.
+            /// </summary>
+            sealed class Outline
+            {
+                public SpriteRenderer R;
+                public SpriteRenderer On;
+                public int Mode;
+                public float Width, Reach;
+                public Color Fill;
+            }
+
+            /// <summary>
+            /// A cut-paper piece of a look: held at a spot on the body (relative to the feet, facing right, at full size),
+            /// standing on its pivot, taking a new pose every beat (a flame flickers by flipping, leaning and stretching; a
+            /// sunburst turns a notch). Drawn just behind or just in front of its fighter.
+            /// </summary>
+            sealed class Piece
+            {
+                public Transform Holder;
+                public SpriteRenderer R;
+                public float Bx, By, Sx, Sy, Wobble;
+                public bool Behind, Spin;
+                /// <summary>Its layer in a stack (0 the back one): drawn in this order.</summary>
+                public int Layer;
+                public float Angle, Kx = 1, Ky = 1;
+                public bool Flip;
             }
 
             readonly Transform parent;
@@ -94,7 +224,8 @@ namespace Drakepg
             /// The looks `side` should show for its statuses (id, harmful, color), in the order shown: harmful first,
             /// then helpful, the first MaxPerFighter that have a look. Standing at (x, feetY), body w x h, facing 1 = right.
             /// </summary>
-            public void Sync(string side, IList<(string id, bool harmful, long color)> statuses, float x, float feetY, float w, float h, int facing)
+            public void Sync(string side, IList<(string id, bool harmful, long color)> statuses, float x, float feetY, float w, float h, int facing,
+                Figure fig = null)
             {
                 if (!looks.TryGetValue(side, out var now)) looks[side] = now = new List<Look>();
                 var want = new List<(string id, bool harmful, long color)>();
@@ -117,17 +248,23 @@ namespace Drakepg
                 foreach (var s in want)
                 {
                     if (now.Exists(l => l.Id == s.id)) continue;
-                    now.Add(Start(s.id, s.harmful, s.color, x, feetY, w, h, facing));
+                    now.Add(Start(s.id, s.harmful, s.color, x, feetY, w, h, facing, fig));
                 }
             }
 
-            /// <summary>Moves `side`'s looks with its fighter (feet at x, feetY). Call once a frame.</summary>
-            public void Follow(string side, float x, float feetY)
+            /// <summary>
+            /// Moves `side`'s looks with its fighter (feet at x, feetY; `order` its sorting order, so paper pieces go just
+            /// behind or in front of it). Call once a frame.
+            /// </summary>
+            public void Follow(string side, float x, float feetY, Figure fig = null)
             {
                 if (!looks.TryGetValue(side, out var now)) return;
+                int? order = fig != null ? fig.Order : (int?)null;
                 foreach (var l in now)
                 {
                     foreach (var f in l.Flows) f.SetPosition(x, feetY);
+                    if (l.Pieces.Count > 0) Pose(l, x, feetY, order);
+                    if (l.Edge != null) Trace(l, fig);
                     if (l.Stars == null) continue;
                     for (int i = 0; i < l.Stars.Length; i++)
                     {
@@ -160,6 +297,170 @@ namespace Drakepg
                 if (l.Stars != null)
                     foreach (var s in l.Stars)
                         Kill(s);
+                // Paper pieces fold down onto their pivots and go.
+                foreach (var p in l.Pieces)
+                {
+                    var h = p.Holder;
+                    if (h == null) continue;
+                    var s0 = h.localScale;
+                    Tw(150, CubicIn, t =>
+                    {
+                        if (h != null) h.localScale = new Vector3(s0.x * (1 - 0.3f * t), s0.y * (1 - t), 1);
+                    }, () =>
+                    {
+                        if (h != null) UnityEngine.Object.Destroy(h.gameObject);
+                    });
+                }
+                l.Pieces.Clear();
+                if (l.Edge != null && l.Edge.R != null) UnityEngine.Object.Destroy(l.Edge.R.gameObject);
+                l.Edge = null;
+            }
+
+            static Shader outlineShader;
+            static Material outlineMaterial;
+            static readonly MaterialPropertyBlock outlineBlock = new MaterialPropertyBlock();
+
+            /// <summary>Starts a look round the fighter's outline (mode 0 edge, 1 flames); none if the shader is missing.</summary>
+            void AddOutline(Look l, int mode, Color fill, float width, float reach)
+            {
+                if (outlineMaterial == null)
+                {
+                    if (outlineShader == null) outlineShader = Resources.Load<Shader>("Fx/StatusOutline");
+                    if (outlineShader == null || !outlineShader.isSupported) return;
+                    outlineMaterial = new Material(outlineShader) { name = "status outline", hideFlags = HideFlags.DontSave };
+                }
+                var go = new GameObject(mode == 0 ? "status edge" : "status flames");
+                var r = go.AddComponent<SpriteRenderer>();
+                r.sharedMaterial = outlineMaterial;
+                r.enabled = false;
+                l.Edge = new Outline { R = r, Mode = mode, Fill = fill, Width = width, Reach = reach };
+            }
+
+            /// <summary>Keeps `l`'s outline look on the fighter's current body picture, posed and bent like it.</summary>
+            void Trace(Look l, Figure fig)
+            {
+                var o = l.Edge;
+                if (o.R == null) return;
+                var body = fig != null ? fig.Body : null;
+                var sprite = body != null ? body.sprite : null;
+                if (sprite == null || sprite.texture == null)
+                {
+                    o.R.enabled = false;
+                    return;
+                }
+                if (o.On != body)
+                {
+                    o.R.transform.SetParent(body.transform, false);
+                    o.R.transform.localPosition = Vector3.zero;
+                    o.R.transform.localRotation = Quaternion.identity;
+                    o.R.transform.localScale = Vector3.one;
+                    o.On = body;
+                }
+                o.R.sprite = sprite;
+                o.R.flipX = body.flipX;
+                o.R.flipY = body.flipY;
+                // Just behind the body and whatever it holds behind it; an edge in front of flames.
+                o.R.sortingOrder = body.sortingOrder - 6 - o.Mode;
+                o.R.color = new Color(1, 1, 1, body.color.a);
+                o.R.enabled = body.enabled && body.gameObject.activeInHierarchy;
+                if (!o.R.enabled) return;
+                // The picture in uv, and one design px on screen in uv (the body's own scale counted).
+                var tex = sprite.texture;
+                var rect = sprite.textureRect;
+                var scale = body.transform.lossyScale;
+                var root = parent != null ? parent.lossyScale : Vector3.one;
+                float sx = Mathf.Abs(scale.x / Mathf.Max(1e-5f, Mathf.Abs(root.x))), sy = Mathf.Abs(scale.y / Mathf.Max(1e-5f, Mathf.Abs(root.y)));
+                var ppu = sprite.pixelsPerUnit;
+                float wPx = rect.width / ppu * Design.PixelsPerUnit * sx, hPx = rect.height / ppu * Design.PixelsPerUnit * sy;
+                var t = Mathf.Clamp01((clock - l.Born) / 0.18f);
+                var grow = 1 - (1 - t) * (1 - t) * (1 - t);
+                var beat = Mathf.FloorToInt(clock * PaperBeatsPerSecond);
+                // Room round the picture: the most the look reaches past it, over the picture's half width and its height.
+                var room = o.Mode == 0 ? o.Width + 2 : o.Reach + 4;
+                var g = 1 + Mathf.Max(room / Mathf.Max(8, wPx * 0.5f), room / Mathf.Max(8, hPx));
+                body.GetPropertyBlock(outlineBlock);
+                outlineBlock.SetVector("_UvRect", new Vector4(rect.xMin / tex.width, rect.yMin / tex.height, rect.xMax / tex.width, rect.yMax / tex.height));
+                outlineBlock.SetVector("_PivotUv", new Vector4((rect.x + sprite.pivot.x) / tex.width, (rect.y + sprite.pivot.y) / tex.height, 0, 0));
+                outlineBlock.SetVector("_Px", new Vector4(rect.width / tex.width / Mathf.Max(1, wPx), rect.height / tex.height / Mathf.Max(1, hPx), 0, 0));
+                outlineBlock.SetFloat("_Grow", g);
+                outlineBlock.SetFloat("_Mode", o.Mode);
+                // The edge breathes a little each beat; both pop out at the start.
+                outlineBlock.SetFloat("_Width", o.Width * grow * (beat % 2 == 0 ? 1 : 1.12f));
+                outlineBlock.SetFloat("_Reach", o.Reach * grow);
+                outlineBlock.SetFloat("_Beat", beat);
+                outlineBlock.SetColor("_FillColor", o.Fill);
+                outlineBlock.SetColor("_RimColor", Design.Hex(PaperRim));
+                outlineBlock.SetTexture("_MainTex", tex);
+                o.R.SetPropertyBlock(outlineBlock);
+            }
+
+            /// <summary>Places and poses `l`'s paper pieces on the fighter: a new pose each beat, popping up at the start.</summary>
+            void Pose(Look l, float x, float feetY, int? order)
+            {
+                var beat = Mathf.FloorToInt(clock * PaperBeatsPerSecond);
+                var newBeat = beat != l.Beat;
+                l.Beat = beat;
+                var t = Mathf.Clamp01((clock - l.Born) / 0.18f);
+                var grow = 1 - (1 - t) * (1 - t) * (1 - t);
+                foreach (var p in l.Pieces)
+                {
+                    if (p.Holder == null) continue;
+                    if (newBeat)
+                    {
+                        if (p.Spin)
+                        {
+                            // A notch round each beat, breathing out and in.
+                            p.Angle = beat * 3.5f % 360;
+                            p.Kx = p.Ky = beat % 2 == 0 ? 1 : 1.035f;
+                        }
+                        else if (Random.value < 0.65f)
+                        {
+                            p.Flip = Random.value < 0.5f;
+                            p.Angle = Random.Range(-1f, 1f) * p.Wobble;
+                            p.Kx = Random.Range(0.92f, 1.06f);
+                            p.Ky = Random.Range(0.86f, 1.1f);
+                        }
+                    }
+                    p.Holder.localPosition = P(x + p.Bx * l.Scale * l.Facing, feetY + p.By * l.Scale);
+                    p.Holder.localRotation = Quaternion.Euler(0, 0, -p.Angle * l.Facing);
+                    var sx = p.Sx * p.Kx * l.Scale * l.Facing * (p.Flip ? -1 : 1) * grow;
+                    p.Holder.localScale = new Vector3(sx, p.Sy * p.Ky * l.Scale * grow, 1);
+                    // Behind: layers just under the fighter (the back one lowest); in front: just over it.
+                    if (p.R != null)
+                        p.R.sortingOrder = order.HasValue
+                            ? p.Behind ? order.Value - 3 + p.Layer : order.Value + 1 + p.Layer
+                            : (p.Behind ? OrderFx - 4 : OrderFx) + p.Layer;
+                }
+            }
+
+            /// <summary>Pins a paper piece on `l` (see Piece): `offset` is where the sprite's middle sits from its pivot.</summary>
+            void AddPiece(Look l, Sprite sprite, Vector2 offset, float bx, float by, float sx, float sy, bool behind, float wobble, bool spin = false,
+                int layer = 0)
+            {
+                var root = Root(parent);
+                if (root == null || sprite == null) return;
+                var holder = Holder(root, 0, 0, "status look piece");
+                holder.localScale = Vector3.zero;
+                var r = Img(holder, sprite, offset.x, offset.y, 0xffffff, 1, behind ? OrderFx - 3 : OrderFx, false);
+                l.Pieces.Add(new Piece { Holder = holder, R = r, Bx = bx, By = by, Sx = sx, Sy = sy, Behind = behind, Wobble = wobble, Spin = spin, Layer = layer });
+            }
+
+            /// <summary>
+            /// Burn in cut paper: one wide flame behind the body, licking out round its sides and over the shoulders, and a
+            /// small one in front at the hip; each three layers (red, orange, yellow) that flicker on their own.
+            /// </summary>
+            void PaperFire(Look l, float w, float h)
+            {
+                // Behind: one rising past each shoulder. In front: a small one at the hip.
+                void Flame(float bx, float by, float height, bool behind, float wobble)
+                {
+                    var s = height / 110;
+                    for (int i = 0; i < PaperFlameLayers; i++)
+                        AddPiece(l, PaperFlame(i), paperFlameOffset, bx, by, s, s, behind, wobble, false, i);
+                }
+                Flame(-w * 0.3f, -h * 0.42f, h * 0.55f, true, 5);
+                Flame(w * 0.28f, -h * 0.5f, h * 0.48f, true, 5);
+                Flame(-w * 0.08f, -h * 0.2f, h * 0.36f, false, 7);
             }
 
             static bool LosesTurn(string id) => id == "stun" || id == "freeze";
@@ -167,12 +468,12 @@ namespace Drakepg
             /// <summary>Whether a status has a look (the rest show only as chips): all but Thawed.</summary>
             static bool HasLook(string id, bool harmful) => id != "thawed";
 
-            Look Start(string id, bool harmful, long color, float x, float feetY, float w, float h, int facing)
+            Look Start(string id, bool harmful, long color, float x, float feetY, float w, float h, int facing, Figure fig)
             {
                 // A small body gets a smaller look: the streams are drawn scaled down from the feet, so the shapes are laid out
                 // on the body as it would be at full size.
                 var k = Mathf.Clamp(h / 200f, 0.55f, 1);
-                var l = new Look { Id = id, Top = -h, Scale = k };
+                var l = new Look { Id = id, Top = -h, Scale = k, Facing = facing >= 0 ? 1 : -1, Born = clock };
                 w /= k;
                 h /= k;
                 void Add(Sprite sprite, Emit e, float prewarmMs = 0)
@@ -186,8 +487,17 @@ namespace Drakepg
                 {
                     case "burn":
                     {
+                        if (BurnStyle == 2 && fig != null)
+                        {
+                            AddOutline(l, 1, Color.white, 0, 46 * k);
+                            if (l.Edge != null) break;
+                        }
+                        if (BurnStyle == 1)
+                        {
+                            PaperFire(l, w, h);
+                            break;
+                        }
                         var low = new Rect(-w * 0.26f, -h * 0.6f, w * 0.52f, h * 0.45f);
-                        if (BurnStyle == 0)
                         {
                             // Fire on two spots of the body (a hip and the other side's chest): tongues born at the spot,
                             // licking up and shrinking, overlapping into one flickering flame; a yellow core in a red-orange
@@ -237,7 +547,7 @@ namespace Drakepg
                             Lifespan = Val.Rand(650, 1100),
                             Tints = new[] { 0xffb347L, 0xff7a1aL, 0xffd27aL },
                             Add = true,
-                            Frequency = BurnStyle == 0 ? 170 : 55,
+                            Frequency = 170,
                         }, 600);
                         // A thread of dark smoke off the top.
                         Add(Get(Tex.Soft), new Emit
@@ -249,7 +559,7 @@ namespace Drakepg
                             Alpha = Val.Life(0.34f, 0),
                             Lifespan = Val.Rand(1000, 1500),
                             Tint = 0x3a3330,
-                            Frequency = BurnStyle == 0 ? 220 : 160,
+                            Frequency = 220,
                             Order = OrderFx - 2,
                         }, 800);
                         break;
@@ -345,6 +655,17 @@ namespace Drakepg
                         break;
                     }
                     case "war_cry":
+                        if (WarCryStyle == 2 && fig != null)
+                        {
+                            AddOutline(l, 0, Design.Hex(color), 7 * Mathf.Max(0.7f, k), 0);
+                            if (l.Edge != null) break;
+                        }
+                        if (WarCryStyle == 1)
+                        {
+                            // A paper sunburst behind the chest, turning a notch at a time.
+                            AddPiece(l, PaperSun(color), Vector2.zero, 0, -h * 0.6f, h * 0.5f / 60, h * 0.5f / 60, true, 0, true);
+                            break;
+                        }
                         // Chevrons surging up from the feet, the stronger for it.
                         Add(Get(Tex.Chevron), new Emit
                         {
