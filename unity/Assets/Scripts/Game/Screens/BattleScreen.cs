@@ -405,6 +405,7 @@ namespace Drakepg
             busy = false;
             FadeIntent(true);
             ShowMenu("main", true);
+            PlayLog.Ready();
         }
 
         /// <summary>A boss's name on a red paper band that sweeps across the screen, holds, and sweeps off.</summary>
@@ -1592,6 +1593,7 @@ namespace Drakepg
         async void Act(Func<List<BattleEvent>> action, string use = null)
         {
             if (busy) return;
+            PlayLog.Before(battle);
             var events = action();
             if (events.Count == 0) return;
             PlayLog.Used(use);
@@ -1632,6 +1634,7 @@ namespace Drakepg
                 busy = false;
                 FadeIntent(true);
                 ShowMenu("main", true);
+                PlayLog.Ready();
             }
         }
 

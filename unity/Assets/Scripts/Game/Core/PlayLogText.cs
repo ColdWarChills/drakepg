@@ -139,6 +139,36 @@ namespace Drakepg
                 .OrderByDescending(x => x.age.Value.stamp, StringComparer.Ordinal).ThenByDescending(x => x.age.Value.run).ThenByDescending(x => x.age.Value.note)
                 .Skip(Math.Max(0, keep)).Select(x => x.n).ToList();
 
+        /// <summary>A session file's lines say the editor helper drove it: a session line with driven true, or a `driven` line.</summary>
+        public static bool IsDriven(IEnumerable<string> lines) =>
+            lines.Any(l => l != null && (l.Contains("\"driven\":true") || l.Contains("\"e\":\"driven\"")));
+
+        /// <summary>
+        /// Session files past the caps, driven ones and played ones counted apart, so a busy evening of editor checks
+        /// never pushes out a session a person played.
+        /// </summary>
+        public static List<string> PastCap(IEnumerable<string> names, Func<string, bool> driven, int keepDriven, int keepPlayed)
+        {
+            var ours = names.Where(IsSessionFile).ToList();
+            return PastCap(ours.Where(driven), keepDriven, false).Concat(PastCap(ours.Where(n => !driven(n)), keepPlayed, false)).ToList();
+        }
+
+        /// <summary>The first line of a stack trace that isn't the logger itself (where an error came from), cut short.</summary>
+        public static string FirstFrame(string stack)
+        {
+            if (string.IsNullOrEmpty(stack)) return null;
+            foreach (var raw in stack.Split('\n'))
+            {
+                var l = raw.Trim();
+                if (l.Length == 0 || l.StartsWith("UnityEngine.Debug") || l.StartsWith("UnityEngine.Logger") || l.StartsWith("Drakepg.PlayLog")) continue;
+                return Cut(l, 200);
+            }
+            return null;
+        }
+
+        /// <summary>At most `max` characters, "..." marking a cut.</summary>
+        public static string Cut(string s, int max) => s == null || s.Length <= max ? s : s.Substring(0, Math.Max(0, max - 3)) + "...";
+
         /// <summary>The note's text file: the typed line, when, where.</summary>
         public static string NoteText(string text, DateTime at, double t, string room, string hero) =>
             $"{text}\n\ntime: {at.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} (t {Num(Math.Round(t, 1))} s)\nroom: {room ?? "-"}\nhero: {hero ?? "-"}\n";

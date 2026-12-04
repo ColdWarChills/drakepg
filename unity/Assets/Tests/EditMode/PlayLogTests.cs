@@ -72,6 +72,39 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void CapNeverPushesOutPlayedSessionsWithDrivenOnes()
+        {
+            var names = new List<string>();
+            for (int i = 0; i < 60; i++) names.Add($"20261204-{100000 + i:000000}.jsonl");
+            // The two oldest were played by a person; the rest were driven by editor checks.
+            var played = new HashSet<string> { "20261204-100000.jsonl", "20261204-100001.jsonl" };
+            var gone = PlayLogText.PastCap(names, n => !played.Contains(n), 50, 1000);
+            Assert.AreEqual(8, gone.Count);
+            CollectionAssert.DoesNotContain(gone, "20261204-100000.jsonl");
+            CollectionAssert.DoesNotContain(gone, "20261204-100001.jsonl");
+            CollectionAssert.Contains(gone, "20261204-100002.jsonl");
+            // Played sessions have their own cap.
+            CollectionAssert.AreEqual(new[] { "20261204-100000.jsonl" }, PlayLogText.PastCap(played, n => false, 50, 1));
+        }
+
+        [Test]
+        public void DrivenIsReadFromTheSessionLineOrADrivenLine()
+        {
+            Assert.IsTrue(PlayLogText.IsDriven(new[] { "{\"t\":1,\"e\":\"session\",\"hero\":\"A\",\"driven\":true}" }));
+            Assert.IsTrue(PlayLogText.IsDriven(new[] { "{\"t\":1,\"e\":\"session\",\"driven\":false}", "{\"t\":3,\"e\":\"driven\"}" }));
+            Assert.IsFalse(PlayLogText.IsDriven(new[] { "{\"t\":1,\"e\":\"session\",\"driven\":false}", "{\"t\":2,\"e\":\"note\",\"text\":\"driven\"}" }));
+        }
+
+        [Test]
+        public void ErrorPlaceSkipsTheLogger()
+        {
+            var stack = "UnityEngine.Debug:LogError (object)\nDrakepg.PlayLog:OnLog (string)\nDrakepg.BattleScreen:Finish () (at Assets/Scripts/Game/Screens/BattleScreen.cs:3190)\n";
+            Assert.AreEqual("Drakepg.BattleScreen:Finish () (at Assets/Scripts/Game/Screens/BattleScreen.cs:3190)", PlayLogText.FirstFrame(stack));
+            Assert.IsNull(PlayLogText.FirstFrame(""));
+            Assert.AreEqual("abcd...", PlayLogText.Cut("abcdefghij", 7));
+        }
+
+        [Test]
         public void CapOrdersNotesByNumberWithinASession()
         {
             var names = new List<string> { "20261129-100000_9", "20261129-100000_10", "20261129-100000_2", "20261128-235959_40", "other" };

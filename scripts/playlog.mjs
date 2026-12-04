@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // Reads one play record written by the Unity game (unity/Assets/Scripts/Game/Core/PlayLog.cs) and prints a short plain
-// summary: rooms, monsters, panels, gold by source, level ups, notes, and the longest stretches in one room without a fight.
-// Usage: node scripts/playlog.mjs [file | latest]   (default: latest in unity/PlayLogs). Plain Node, no dependencies.
+// summary: time played and away, deaths, rooms, monsters, the turns that took longest to pick, panels, gold by source,
+// gear and skill changes, errors, slow frames, level ups, notes, and the longest stretches in one room without a fight.
+// Usage: node scripts/playlog.mjs [file | latest | latest-any | list]
+//   latest (default): the newest session a person played (editor-driven checks left out); latest-any: the newest of all;
+//   list: every session, newest first, with who played it and how long. Plain Node, no dependencies.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,17 +12,43 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const folder = path.join(root, 'unity', 'PlayLogs');
 
-function pickFile(arg) {
-  if (arg && arg !== 'latest') return path.resolve(arg);
+const AWAY_AFTER = 60; // PlayLog.AwayAfter: thinking past this is counted as away
+
+// Oldest first. Newest = latest start time, then the same-second session's number (none = 1, then -2 ... -10).
+function sessionFiles() {
   if (!fs.existsSync(folder)) throw new Error(`No play records yet (${folder} is missing).`);
-  // Newest = latest start time, then the same-second session's number (none = 1, then -2 ... -10).
-  const files = fs.readdirSync(folder)
+  return fs.readdirSync(folder)
     .map((f) => [f, /^(\d{8}-\d{6})(?:-(\d+))?\.jsonl$/.exec(f)])
     .filter(([, m]) => m)
     .sort(([, a], [, b]) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : Number(a[2] || 1) - Number(b[2] || 1)))
     .map(([f]) => f);
+}
+const isDriven = (text) => text.includes('"driven":true') || text.includes('"e":"driven"');
+
+function pickFile(arg) {
+  if (arg && !['latest', 'latest-any', 'list'].includes(arg)) return path.resolve(arg);
+  const files = sessionFiles();
   if (files.length === 0) throw new Error(`No play records in ${folder}.`);
+  if (arg === 'latest-any') return path.join(folder, files[files.length - 1]);
+  for (let i = files.length - 1; i >= 0; i--) {
+    if (!isDriven(fs.readFileSync(path.join(folder, files[i]), 'utf8'))) return path.join(folder, files[i]);
+  }
+  console.log('No session played by a person yet (all are editor-driven checks); showing the newest check.\n');
   return path.join(folder, files[files.length - 1]);
+}
+
+if (process.argv[2] === 'list') {
+  for (const f of sessionFiles().reverse()) {
+    const text = fs.readFileSync(path.join(folder, f), 'utf8');
+    const ls = text.split('\n').filter((r) => r.trim());
+    let lastT = 0;
+    try {
+      lastT = JSON.parse(ls[ls.length - 1]).t;
+    } catch {}
+    const hero = /"hero":"([^"]*)","cls":"([^"]*)","lv":(\d+)/.exec(text);
+    console.log(`${f}  ${isDriven(text) ? 'check' : 'PLAYED'}  ${Math.round(lastT / 60)} min  ${hero ? `${hero[1]} ${hero[2]} Lv ${hero[3]}` : ''}`);
+  }
+  process.exit(0);
 }
 
 const file = pickFile(process.argv[2]);
@@ -59,7 +88,12 @@ const driven = first.driven || lines.some((l) => l.e === 'driven');
 out.push(`Play record ${path.basename(file)}${driven ? '  (driven by the editor helper, not a person)' : ''}`);
 out.push(`Hero: ${first.hero ?? '?'}, ${first.cls ?? '?'} Lv ${first.lv ?? '?'}, ${first.gold ?? '?'} gold, in ${first.room ?? '?'}  (save v${first.save ?? '?'}${first.cheats ? ', cheats on' : ''})`);
 if (sessions.length > 1) out.push(`Heroes this session: ${sessions.map((s) => `${s.hero} (${s.cls} Lv ${s.lv})`).join(', ')}`);
-out.push(`Started ${first.at ?? '?'}, played ${mmss(total)}${end ? '' : ' (no end line: still running, or it crashed)'}${bad ? `, ${bad} unreadable lines skipped` : ''}`);
+const aways = lines.filter((l) => l.e === 'away').map((l) => ({ from: l.from, to: l.from + l.s, room: l.room, end: l.end }));
+const awayS = aways.reduce((a, w) => a + (w.to - w.from), 0);
+// Seconds of [from, to] spent away (no input for AWAY_AFTER s or more).
+const awayIn = (from, to) => aways.reduce((a, w) => a + Math.max(0, Math.min(to, w.to) - Math.max(from, w.from)), 0);
+out.push(`Started ${first.at ?? '?'}, ${mmss(total)} in all, ${mmss(total - awayS)} playing${aways.length ? `, away ${aways.length}x for ${mmss(awayS)}` : ''}${end ? '' : ' (no end line: still running, or it crashed)'}${bad ? `, ${bad} unreadable lines skipped` : ''}`);
+if (first.screen) out.push(`Window ${first.screen}${first.editor ? ' in the editor' : ' (built game)'}`);
 
 // Rooms: visits and seconds (a room's time runs until the next room line or the end), fights there.
 const rooms = new Map();
@@ -72,18 +106,18 @@ let since = 0;
 let lastQuiet = 0;
 const stretches = [];
 const quiet = (to) => {
-  if (here != null && to - lastQuiet > 0) stretches.push({ room: here, from: lastQuiet, s: to - lastQuiet });
+  if (here != null && to - lastQuiet > 0) stretches.push({ room: here, from: lastQuiet, s: to - lastQuiet - awayIn(lastQuiet, to) });
 };
 let inFight = false;
 for (const l of lines) {
   if (l.e === 'session' && l !== sessions[0]) {
     // Another hero: the last one's room ends here (its next room line has no "from").
-    if (here != null) room(here).s += l.t - since;
+    if (here != null) room(here).s += l.t - since - awayIn(since, l.t);
     if (!inFight) quiet(l.t);
     here = null;
     inFight = false;
   } else if (l.e === 'room') {
-    if (here != null) room(here).s += l.t - since;
+    if (here != null) room(here).s += l.t - since - awayIn(since, l.t);
     if (!inFight) quiet(l.t);
     here = l.to;
     since = l.t;
@@ -101,7 +135,7 @@ for (const l of lines) {
 }
 const stop = end ? end.t : last;
 if (here != null) {
-  room(here).s += stop - since;
+  room(here).s += stop - since - awayIn(since, stop);
   if (!inFight) quiet(stop);
 }
 
@@ -112,8 +146,12 @@ for (const l of lines) {
   if (l.e === 'fight_start') starts.push(l);
   if (l.e !== 'fight_end') continue;
   const s = starts.pop();
-  const m = mons.get(l.mon) || { fights: 0, wins: 0, losses: 0, other: 0, turns: 0, hpLost: 0, hpN: 0, potions: 0, kinds: new Set() };
+  const m = mons.get(l.mon) || { fights: 0, wins: 0, losses: 0, other: 0, turns: 0, hpLost: 0, hpN: 0, potions: 0, kinds: new Set(), think: 0, picks: 0 };
   m.fights++;
+  if (l.think != null) {
+    m.think += l.think;
+    m.picks += sum(l.used);
+  }
   if (l.result === 'win') m.wins++;
   else if (l.result === 'lose') m.losses++;
   else m.other++;
@@ -143,10 +181,40 @@ out.push(mons.size
   ? table([...mons].sort((a, b) => b[1].fights - a[1].fights).map(([id, m]) => [
       `${id}${[...m.kinds].filter((k) => k && k !== 'normal').map((k) => ` (${k})`).join('')}`,
       m.fights, `${m.wins}/${m.losses}${m.other ? `/${m.other}` : ''}`, num(m.turns / m.fights), m.hpN ? pct(m.hpLost / m.hpN) : '-', m.potions,
-    ]), ['monster', 'fights', 'won/lost/other', 'avg turns', 'avg HP lost', 'items used'])
+      m.picks ? `${num(m.think / m.picks)}s` : '-',
+    ]), ['monster', 'fights', 'won/lost/other', 'avg turns', 'avg HP lost', 'items used', 'avg pick'])
   : '  none');
 const left = lines.filter((l) => l.e === 'fight_end' && !['win', 'lose'].includes(l.result));
 if (left.length) out.push(`  other endings: ${Object.entries(left.reduce((a, l) => ((a[l.result] = (a[l.result] || 0) + 1), a), {})).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+
+// Deaths: who, where, at what level.
+const deaths = [];
+{
+  let start = null;
+  for (const l of lines) {
+    if (l.e === 'fight_start') start = l;
+    if (l.e === 'fight_end' && l.result === 'lose') deaths.push({ t: l.t, mon: l.mon, room: start?.room, kind: start?.kind, lv: start?.lv, heroLv: start?.hero_lv, turns: l.turns });
+  }
+}
+out.push('');
+out.push(`Deaths: ${deaths.length || 'none'}`);
+for (const d of deaths) out.push(`  ${mmss(d.t)}  ${d.mon} Lv ${d.lv ?? '?'}${d.kind && d.kind !== 'normal' ? ` (${d.kind})` : ''} in ${d.room ?? '?'}, hero Lv ${d.heroLv ?? '?'}, ${d.turns} turns`);
+
+// The picks that took longest (where he stopped to think), away time left out.
+const turns = [];
+{
+  let mon = null;
+  for (const l of lines) {
+    if (l.e === 'fight_start') mon = l.mon;
+    if (l.e === 'turn' && l.think != null && l.think < AWAY_AFTER) turns.push({ ...l, mon });
+  }
+}
+out.push('');
+out.push('Longest picks in a fight');
+const slowPicks = turns.sort((a, b) => b.think - a.think).slice(0, 8);
+out.push(slowPicks.length
+  ? slowPicks.map((x) => `  ${num(x.think)}s  ${mmss(x.t)} turn ${x.n} vs ${x.mon ?? '?'}: ${x.use}  (HP ${x.hp ?? '?'}/${x.max_hp ?? '?'}, MP ${x.mp ?? '?'}, foe ${x.foe_hp ?? '?'}/${x.foe_max ?? '?'})`).join('\n')
+  : '  none');
 
 // Panels: opens and seconds open; tabs counted on their own.
 const panels = new Map();
@@ -180,6 +248,55 @@ if (gold.size) {
   const tout = [...gold.values()].reduce((a, g) => a + g.out, 0);
   out.push(`  total +${num(tin)} -${num(tout)}`);
 } else out.push('  no change');
+
+// Gear put on or taken off, skills carried into battle, skills learned.
+const gearLines = lines.filter((l) => ['equip', 'loadout', 'learn'].includes(l.e));
+out.push('');
+out.push(`Gear and skill changes: ${gearLines.length || 'none'}`);
+for (const l of gearLines.slice(0, 40)) {
+  if (l.e === 'equip') out.push(`  ${mmss(l.t)}  ${l.slot}: ${l.was ?? '-'} -> ${l.item ?? '-'}${l.roll != null ? ` (roll ${l.roll}%)` : ''}${l.reworks ? `, reworked ${l.reworks}x` : ''}`);
+  if (l.e === 'loadout') out.push(`  ${mmss(l.t)}  skills carried: ${(l.skills || []).join(', ')}`);
+  if (l.e === 'learn') out.push(`  ${mmss(l.t)}  learned: ${(l.skills || []).join(', ')}`);
+}
+if (gearLines.length > 40) out.push(`  ... ${gearLines.length - 40} more`);
+
+// Errors: each message once, how often, first time and place.
+const errs = new Map();
+for (const l of lines) {
+  if (l.e !== 'error') continue;
+  const x = errs.get(l.msg) || { n: 0, first: l };
+  x.n = Math.max(x.n, l.n || 1);
+  errs.set(l.msg, x);
+}
+out.push('');
+out.push(`Errors: ${errs.size ? `${errs.size} different` : 'none'}`);
+for (const [msg, x] of errs) out.push(`  ${x.n}x${x.n >= 3 ? '+' : ''}  first ${mmss(x.first.t)} on ${x.first.screen ?? '?'} in ${x.first.room ?? '?'}: ${msg}\n        at ${x.first.at ?? '?'}`);
+
+// Slow frames (under 20 fps, after the first second of a room or fight), per room and the worst fights.
+const slowRooms = new Map();
+for (const l of lines) {
+  const id = l.e === 'room' ? l.from : l.e === 'end' ? l.room : null;
+  if (id == null || l.fps == null) continue;
+  const r = slowRooms.get(id) || { slow: 0, worst: 0, fps: [] };
+  r.slow += l.slow || 0;
+  r.worst = Math.max(r.worst, l.worst_ms || 0);
+  r.fps.push(l.fps);
+  slowRooms.set(id, r);
+}
+const slowFights = lines.filter((l) => l.e === 'fight_end' && l.slow > 0).sort((a, b) => b.worst_ms - a.worst_ms).slice(0, 5);
+out.push('');
+out.push('Slow frames');
+const roomRows = [...slowRooms].filter(([, r]) => r.slow > 0).sort((a, b) => b[1].slow - a[1].slow);
+out.push(roomRows.length
+  ? table(roomRows.map(([id, r]) => [id, r.slow, `${r.worst} ms`, Math.min(...r.fps)]), ['room', 'slow frames', 'worst', 'lowest avg fps'])
+  : `  none in rooms${slowRooms.size ? ` (avg fps ${Math.min(...[...slowRooms.values()].flatMap((r) => r.fps))}-${Math.max(...[...slowRooms.values()].flatMap((r) => r.fps))})` : ''}`);
+for (const f of slowFights) out.push(`  fight vs ${f.mon} at ${mmss(f.t)}: ${f.slow} slow, worst ${f.worst_ms} ms, avg ${f.fps} fps`);
+
+if (aways.length) {
+  out.push('');
+  out.push('Away (no input for a minute or more)');
+  for (const w of aways) out.push(`  ${mmss(w.from)} for ${mmss(w.to - w.from)} in ${w.room ?? '?'}${w.end ? ' (until the end)' : ''}`);
+}
 
 const levels = lines.filter((l) => l.e === 'level');
 out.push('');

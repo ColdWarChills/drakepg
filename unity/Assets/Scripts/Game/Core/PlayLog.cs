@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using Drakepg.Rules;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Drakepg
 {
@@ -17,10 +18,19 @@ namespace Drakepg
     /// </summary>
     public static class PlayLog
     {
-        /// <summary>Session files and note folders kept; older ones go when a session's file is opened.</summary>
-        public const int KeepSessions = 50, KeepNotes = 100;
+        /// <summary>
+        /// Session files and note folders kept; older ones go when a session's file is opened. Driven sessions (editor
+        /// checks) and played ones are counted apart, so checks never push out a person's play.
+        /// </summary>
+        public const int KeepDriven = 50, KeepPlayed = 1000, KeepNotes = 100;
         /// <summary>A note carries this many seconds of the record before it.</summary>
         public const double TailSeconds = 60;
+        /// <summary>No key, click or mouse move for this long = away (an `away` line when input comes back).</summary>
+        public const double AwayAfter = 60;
+        /// <summary>A frame slower than this counts as slow (under 20 fps); the first second of a room or fight is left out (loading).</summary>
+        public const double SlowFrame = 0.05, SettleSeconds = 1;
+        /// <summary>The same error message is written this many times at most; all errors, this many.</summary>
+        public const int ErrorRepeats = 3, ErrorMax = 200;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         public static bool Active => false;
@@ -49,21 +59,76 @@ namespace Drakepg
         static string roomId;
         static double roomSince;
 
+        /// <summary>Frames seen since a room or fight began: how many, how many slow, the worst one.</summary>
+        class Frames
+        {
+            public double Since;
+            public int Count, Slow;
+            public double Worst;
+
+            public Frames(double since) => Since = since;
+
+            public void Add(double now, double dt, bool watch)
+            {
+                Count++;
+                if (!watch || now - Since < SettleSeconds) return;
+                if (dt > SlowFrame) Slow++;
+                if (dt > Worst) Worst = dt;
+            }
+
+            public PlayLogText.Line Onto(PlayLogText.Line line, double now)
+            {
+                var s = now - Since;
+                return line.Add("fps", s > 0 ? Math.Round(Count / s) : 0).Add("slow", Slow).Add("worst_ms", Math.Round(Worst * 1000));
+            }
+        }
+
         class Fight
         {
             public string Monster;
             public double Since;
+            public int Turns;
+            public double Think, ThinkMax;
             public readonly Dictionary<string, int> Used = new Dictionary<string, int>();
+            public Frames Frames;
         }
 
         static Fight fight;
         static readonly Dictionary<UiModal, (string name, double at)> panels = new Dictionary<UiModal, (string, double)>();
+
+        // Away time, slow frames, errors.
+        static double lastInput;
+        static Frames roomFrames;
+        static bool inError;
+        static int errorTotal;
+        static readonly Dictionary<string, int> errorCounts = new Dictionary<string, int>();
+
+        // A hero turn: when the menu came up, and the two sides just before the pick.
+        static double readyAt = -1;
+        static (double hp, double maxHp, double mp, double foeHp, double foeMax)? before;
+
+        // What the hero wears and carries into battle, for the watcher.
+        static readonly Dictionary<string, (string uid, string item)> worn = new Dictionary<string, (string, string)>();
+        static readonly List<string> loadout = new List<string>();
+        static int learned;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
             // With domain reload off, the last play's handler would stay on the event.
             Application.quitting -= End;
+            Application.logMessageReceived -= OnLog;
+            Application.focusChanged -= OnFocus;
+            lastInput = 0;
+            roomFrames = null;
+            inError = false;
+            errorTotal = 0;
+            errorCounts.Clear();
+            readyAt = -1;
+            before = null;
+            worn.Clear();
+            loadout.Clear();
+            learned = 0;
             failed = open = begun = ended = drivenWritten = Driven = false;
             session = file = null;
             recent.Clear();
@@ -118,6 +183,59 @@ namespace Drakepg
             }
             Application.quitting -= End;
             Application.quitting += End;
+            Application.logMessageReceived -= OnLog;
+            Application.logMessageReceived += OnLog;
+            Application.focusChanged -= OnFocus;
+            Application.focusChanged += OnFocus;
+        }
+
+        /// <summary>
+        /// An error or exception anywhere in the game while it is played: an `error` line with where it came from (the
+        /// same message at most ErrorRepeats times). Never throws, never logs an error itself (that would come back here).
+        /// </summary>
+        static void OnLog(string message, string stack, LogType type)
+        {
+            if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert) return;
+            if (inError || !Active || !begun || ended) return;
+            inError = true;
+            try
+            {
+                var key = message ?? "";
+                errorCounts.TryGetValue(key, out var n);
+                errorCounts[key] = ++n;
+                errorTotal++;
+                if (n > ErrorRepeats || errorTotal > ErrorMax) return;
+                Emit(new PlayLogText.Line(T, "error").Add("type", type.ToString().ToLowerInvariant()).Add("msg", PlayLogText.Cut(message, 300))
+                    .Add("at", PlayLogText.FirstFrame(stack)).Add("screen", ScreenName()).Add("room", roomId).Add("n", n), true);
+            }
+            catch
+            {
+                // The record must never be why something else breaks.
+            }
+            finally
+            {
+                inError = false;
+            }
+        }
+
+        /// <summary>The game window lost or got back the focus (another window in front: he may be away).</summary>
+        static void OnFocus(bool on)
+        {
+            try
+            {
+                if (!Active || !begun || ended || !open) return;
+                Emit(new PlayLogText.Line(T, "focus").Add("on", on).Add("screen", ScreenName()).Add("room", roomId));
+            }
+            catch
+            {
+                // Never let the record break the game.
+            }
+        }
+
+        static string ScreenName()
+        {
+            var s = GameRoot.I != null ? GameRoot.I.Screen : null;
+            return s?.GetType().Name;
         }
 
         /// <summary>Drive marks its sessions (a static flag, so a reader can leave bot-driven play out).</summary>
@@ -186,6 +304,7 @@ namespace Drakepg
                 return false;
             }
             Rebase(Session.Player);
+            lastInput = T;
             Append(SessionLine(Session.Player).ToString());
             foreach (var l in waiting) Append(l.ToString());
             waiting.Clear();
@@ -205,6 +324,7 @@ namespace Drakepg
             if (p == hero) return;
             Rebase(p);
             roomId = null;
+            roomFrames = null;
             fight = null;
             if (open) Append(SessionLine(p).ToString());
         }
@@ -212,14 +332,23 @@ namespace Drakepg
         static PlayLogText.Line SessionLine(Player p) => new PlayLogText.Line(T, "session")
             .Add("at", DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))
             .Add("hero", p.Name).Add("cls", p.Data.ClassId).Add("lv", p.Level).Add("room", p.Data.Location?.RoomId)
-            .Add("gold", p.Gold).Add("save", Db.Data.SaveVersion).Add("cheats", Cheats.Unlocked).Add("driven", Driven);
+            .Add("gold", p.Gold).Add("save", Db.Data.SaveVersion).Add("cheats", Cheats.Unlocked).Add("driven", Driven)
+            .Add("editor", Application.isEditor).Add("screen", $"{UnityEngine.Screen.width}x{UnityEngine.Screen.height}");
 
         static void Prune()
         {
             try
             {
-                foreach (var n in PlayLogText.PastCap(Directory.GetFiles(Folder).Select(Path.GetFileName), KeepSessions, false))
-                    File.Delete(Path.Combine(Folder, n));
+                var mine = Path.GetFileName(file);
+                bool WasDriven(string n)
+                {
+                    if (n == mine) return Driven;
+                    // Unreadable = kept as played (the safe side).
+                    try { return PlayLogText.IsDriven(File.ReadLines(Path.Combine(Folder, n))); }
+                    catch { return false; }
+                }
+                foreach (var n in PlayLogText.PastCap(Directory.GetFiles(Folder).Select(Path.GetFileName), WasDriven, KeepDriven, KeepPlayed))
+                    if (n != mine) File.Delete(Path.Combine(Folder, n));
                 if (Directory.Exists(NotesFolder))
                     foreach (var n in PlayLogText.PastCap(Directory.GetDirectories(NotesFolder).Select(Path.GetFileName), KeepNotes, true))
                         Directory.Delete(Path.Combine(NotesFolder, n), true);
@@ -243,6 +372,12 @@ namespace Drakepg
             quests.Clear();
             foreach (var kv in p.Data.Quests) quests[kv.Key] = kv.Value?.Status;
             cause = null;
+            worn.Clear();
+            if (p.Data.Equipment != null)
+                foreach (var kv in p.Data.Equipment) worn[kv.Key] = (kv.Value?.Uid, kv.Value?.ItemId);
+            loadout.Clear();
+            if (p.Data.Loadout != null) loadout.AddRange(p.Data.Loadout);
+            learned = p.Data.Learned?.Count ?? 0;
         }
 
         /// <summary>
@@ -260,7 +395,9 @@ namespace Drakepg
 
         public static void Step()
         {
-            if (!Active || !begun || ended || !Session.HasPlayer) return;
+            if (!Active || !begun || ended) return;
+            if (open) Watch();
+            if (!Session.HasPlayer) return;
             var p = Session.Player;
             if (p != hero)
             {
@@ -275,6 +412,7 @@ namespace Drakepg
                 if (p.Level > level) Emit(new PlayLogText.Line(T, "level").Add("lv", p.Level).Add("from", level));
                 level = p.Level;
             }
+            CheckGear(p);
             List<(string id, string status, string was)> changed = null;
             foreach (var kv in p.Data.Quests)
             {
@@ -288,6 +426,66 @@ namespace Drakepg
             {
                 quests[id] = status;
                 Emit(new PlayLogText.Line(T, "quest").Add("id", id).Add("status", status).Add("was", was));
+            }
+        }
+
+        /// <summary>Each frame: input after a long quiet (an `away` line), and the frame's time for the room and the fight.</summary>
+        static void Watch()
+        {
+            var now = T;
+            if (AnyInput())
+            {
+                if (now - lastInput >= AwayAfter)
+                    Emit(new PlayLogText.Line(now, "away").Add("from", Math.Round(lastInput, 1)).Add("s", Math.Round(now - lastInput, 1)).Add("room", roomId).Add("screen", ScreenName()));
+                lastInput = now;
+            }
+            var dt = Time.unscaledDeltaTime;
+            // Slow frames count only while he is there and the window has the focus.
+            var watch = Application.isFocused && now - lastInput < AwayAfter;
+            roomFrames?.Add(now, dt, watch);
+            fight?.Frames?.Add(now, dt, watch);
+        }
+
+        static bool AnyInput()
+        {
+            var kb = Keyboard.current;
+            if (kb != null && kb.anyKey.isPressed) return true;
+            var m = Mouse.current;
+            return m != null && (m.leftButton.isPressed || m.rightButton.isPressed || m.delta.ReadValue().sqrMagnitude > 0.01f || m.scroll.ReadValue().sqrMagnitude > 0.01f);
+        }
+
+        /// <summary>Gear put on or taken off (`equip`), the skills carried into battle (`loadout`), skills learned from books (`learn`).</summary>
+        static void CheckGear(Player p)
+        {
+            var eq = p.Data.Equipment;
+            if (eq != null)
+                foreach (var kv in eq)
+                {
+                    var g = kv.Value;
+                    var has = worn.TryGetValue(kv.Key, out var was);
+                    if (has ? was.uid == g?.Uid : g == null)
+                    {
+                        if (!has) worn[kv.Key] = (null, null);
+                        continue;
+                    }
+                    worn[kv.Key] = (g?.Uid, g?.ItemId);
+                    var line = new PlayLogText.Line(T, "equip").Add("slot", kv.Key).Add("item", g?.ItemId).Add("was", was.item);
+                    if (g?.Rolls != null && g.Rolls.Count > 0) line.Add("roll", Math.Round(g.Rolls.Values.Average()));
+                    if (g?.Reworks is int r && r > 0) line.Add("reworks", r);
+                    Emit(line.Add("screen", ScreenName()));
+                }
+            var lo = p.Data.Loadout;
+            if (lo != null && !lo.SequenceEqual(loadout))
+            {
+                loadout.Clear();
+                loadout.AddRange(lo);
+                Emit(new PlayLogText.Line(T, "loadout").Add("skills", loadout));
+            }
+            var ln = p.Data.Learned?.Count ?? 0;
+            if (ln != learned)
+            {
+                if (ln > learned) Emit(new PlayLogText.Line(T, "learn").Add("skills", p.Data.Learned.Skip(learned).ToList()));
+                learned = ln;
             }
         }
 
@@ -318,8 +516,11 @@ namespace Drakepg
             var p = Session.HasPlayer ? Session.Player : null;
             var line = new PlayLogText.Line(T, "room").Add("to", id).Add("from", roomId).Add("s", roomId != null ? Math.Round(T - roomSince, 1) : 0).Add("via", via);
             if (p != null) line.Add("hp", Math.Round(p.Hp)).Add("mp", Math.Round(p.Mp)).Add("max_hp", Math.Round(p.MaxHp));
+            // The room just left: its frames (fights in it included).
+            if (roomId != null && roomFrames != null) roomFrames.Onto(line, T);
             roomId = id;
             roomSince = T;
+            roomFrames = new Frames(T);
             Emit(line);
         }
 
@@ -350,7 +551,9 @@ namespace Drakepg
         {
             if (!Active || !begun || ended) return;
             SyncHero();
-            fight = new Fight { Monster = m.Id, Since = T };
+            fight = new Fight { Monster = m.Id, Since = T, Frames = new Frames(T) };
+            readyAt = -1;
+            before = null;
             var line = new PlayLogText.Line(T, "fight_start").Add("room", b.RoomId).Add("mon", m.Id).Add("lv", m.Level).Add("kind", Kind(m, b));
             if (m.Elite != null) line.Add("affix", m.Elite.Affix);
             if (m.Tower != null) line.Add("floor", m.Tower.Floor);
@@ -362,8 +565,62 @@ namespace Drakepg
         /// <summary>The hero did something that took the turn: attack, defend, flee, swap, skill:id, item:id.</summary>
         public static void Used(string what)
         {
-            if (fight == null || what == null) return;
-            fight.Used[what] = (fight.Used.TryGetValue(what, out var n) ? n : 0) + 1;
+            try
+            {
+                if (fight == null || what == null) return;
+                fight.Used[what] = (fight.Used.TryGetValue(what, out var n) ? n : 0) + 1;
+                fight.Turns++;
+                // One line per hero turn: what, seconds to pick it, both sides just before.
+                var line = new PlayLogText.Line(T, "turn").Add("n", fight.Turns).Add("use", what);
+                if (readyAt >= 0)
+                {
+                    var think = T - readyAt;
+                    line.Add("think", Math.Round(think, 1));
+                    // Thinking stops counting at the away mark (he left mid-turn).
+                    think = Math.Min(think, AwayAfter);
+                    fight.Think += think;
+                    if (think > fight.ThinkMax) fight.ThinkMax = think;
+                }
+                if (before.HasValue)
+                {
+                    var b = before.Value;
+                    line.Add("hp", Math.Round(b.hp)).Add("max_hp", Math.Round(b.maxHp)).Add("mp", Math.Round(b.mp))
+                        .Add("foe_hp", Math.Round(b.foeHp)).Add("foe_max", Math.Round(b.foeMax));
+                }
+                readyAt = -1;
+                before = null;
+                Emit(line);
+            }
+            catch
+            {
+                // A fight must never stop because of the record.
+            }
+        }
+
+        /// <summary>BattleScreen: the hero's menu is up and waiting for a pick (the think clock starts).</summary>
+        public static void Ready()
+        {
+            try
+            {
+                if (fight != null) readyAt = T;
+            }
+            catch
+            {
+                readyAt = -1;
+            }
+        }
+
+        /// <summary>BattleScreen.Act, before the pick is played: both sides as he saw them when he chose.</summary>
+        public static void Before(Battle b)
+        {
+            try
+            {
+                before = fight != null && b != null ? (b.Player.Hp, b.Player.MaxHp, b.Player.Mp, b.Enemy.Hp, b.Enemy.MaxHp) : ((double, double, double, double, double)?)null;
+            }
+            catch
+            {
+                before = null;
+            }
         }
 
         /// <summary>
@@ -375,9 +632,12 @@ namespace Drakepg
             if (!Active || fight == null) return;
             var f = fight;
             fight = null;
-            Emit(new PlayLogText.Line(T, "fight_end").Add("mon", f.Monster).Add("result", result).Add("turns", turns).Add("s", Math.Round(T - f.Since, 1))
+            var line = new PlayLogText.Line(T, "fight_end").Add("mon", f.Monster).Add("result", result).Add("turns", turns).Add("s", Math.Round(T - f.Since, 1))
                 .Add("speed", Saves.BattleSpeed).Add("hp", Math.Round(p.Hp)).Add("mp", Math.Round(p.Mp)).Add("max_hp", Math.Round(p.MaxHp))
-                .Add("potions", Potions(p)).Add("used", f.Used).Add("xp", xp).Add("gold", goldWon).Add("drops", drops ?? Enumerable.Empty<string>()));
+                .Add("potions", Potions(p)).Add("used", f.Used).Add("xp", xp).Add("gold", goldWon).Add("drops", drops ?? Enumerable.Empty<string>())
+                .Add("think", Math.Round(f.Think, 1)).Add("think_max", Math.Round(f.ThinkMax, 1));
+            if (f.Frames != null) f.Frames.Onto(line, T);
+            Emit(line);
         }
 
         public static string Result(string battleState) => battleState switch
@@ -508,13 +768,20 @@ namespace Drakepg
             {
                 FightLeft(0);
                 foreach (var m in panels.Keys.ToList()) PanelClose(m);
-                Emit(new PlayLogText.Line(T, "end").Add("s", Math.Round(T, 1)).Add("room", roomId).Add("room_s", roomId != null ? Math.Round(T - roomSince, 1) : 0));
+                // Away at the end (he left the game running): the same line as when input comes back.
+                if (T - lastInput >= AwayAfter)
+                    Emit(new PlayLogText.Line(T, "away").Add("from", Math.Round(lastInput, 1)).Add("s", Math.Round(T - lastInput, 1)).Add("room", roomId).Add("screen", ScreenName()).Add("end", true));
+                var line = new PlayLogText.Line(T, "end").Add("s", Math.Round(T, 1)).Add("room", roomId).Add("room_s", roomId != null ? Math.Round(T - roomSince, 1) : 0);
+                if (roomId != null && roomFrames != null) roomFrames.Onto(line, T);
+                Emit(line);
             }
             catch (Exception e)
             {
                 Debug.LogException(e);
             }
             ended = true;
+            Application.logMessageReceived -= OnLog;
+            Application.focusChanged -= OnFocus;
         }
     }
 }
