@@ -2634,11 +2634,33 @@ namespace Drakepg
             return (grip, tip);
         }
 
-        /// <summary>The charge of a skill on its weapon (see FocusOf).</summary>
+        /// <summary>The charge of a skill on its weapon (see FocusOf); in front of the chest, as before, if that fails.</summary>
         Task ChargeOnWeapon(Fighter f, string weapon, long color, float ms)
         {
-            var (at, from) = FocusOf(f, weapon);
-            return Fx.ChargeOn(World, at, color, ms, from);
+            try
+            {
+                var (at, from) = FocusOf(f, weapon);
+                return Fx.ChargeOn(World, at, color, ms, from);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("drakepg: the charge on the weapon failed, at the chest instead: " + ex.Message);
+                return Fx.ChargeUp(World, f.X + 50 * f.Facing, GroundY - Chest - 10, color, ms);
+            }
+        }
+
+        /// <summary>Where the hero's spell leaves from: the weapon's head (a staff's, a wand's, a blade's tip), else the hand.</summary>
+        Vector2 SpellStart(Fighter f)
+        {
+            try
+            {
+                return FocusOf(f, "staff").at();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("drakepg: the spell's start on the weapon failed, at the chest instead: " + ex.Message);
+                return new Vector2(f.X + 50 * f.Facing, GroundY - Chest - 10);
+            }
         }
 
         /// <summary>
@@ -3043,7 +3065,7 @@ namespace Drakepg
                         await Anim.Wait(0.05f);
                     }
                     // The spell leaves from the weapon's head (a staff's, a wand's, a blade's tip), else the hand.
-                    var hand = source == "player" ? FocusOf(f, "staff").at() : new Vector2(f.X + 50 * dir, GroundY - Chest - 10);
+                    var hand = source == "player" ? SpellStart(f) : new Vector2(f.X + 50 * dir, GroundY - Chest - 10);
                     Sfx.Play(style.Element == "energy" ? "zap" : "fireball");
                     // Combo bolts fly faster, without a new wind-up.
                     var flight = !chain.First ? 260 : spit ? 360 : style.Big ? 520 : 420;
