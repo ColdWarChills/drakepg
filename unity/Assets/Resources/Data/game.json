@@ -2084,6 +2084,7 @@
   },
   {
    "id": "novice_robe",
+   "kit": "d",
    "type": "armor",
    "tier": 1,
    "name": "Novice Robe",
@@ -2116,6 +2117,7 @@
   },
   {
    "id": "apprentice_robe",
+   "kit": "d",
    "type": "armor",
    "tier": 1,
    "name": "Apprentice Robe",
@@ -2153,6 +2155,7 @@
   },
   {
    "id": "reedweave_robe",
+   "kit": "d",
    "type": "armor",
    "tier": 2,
    "name": "Reedweave Robe",
@@ -2191,6 +2194,7 @@
   },
   {
    "id": "stormweave_robe",
+   "kit": "d",
    "type": "armor",
    "tier": 2,
    "name": "Stormweave Robe",
@@ -2311,6 +2315,7 @@
   },
   {
    "id": "fleecewool_robe",
+   "kit": "d",
    "type": "armor",
    "tier": 3,
    "name": "Fleecewool Robe",
@@ -2513,6 +2518,7 @@
   },
   {
    "id": "galeweave_robe",
+   "kit": "d",
    "type": "armor",
    "tier": 3,
    "name": "Galeweave Robe",
@@ -2825,6 +2831,7 @@
     "pierce": 1,
     "magic": 2
    },
+   "kit": "d",
    "tier": 1
   },
   {
@@ -2840,6 +2847,7 @@
     "pierce": 1,
     "magic": 2
    },
+   "kit": "d",
    "tier": 1
   },
   {
@@ -2855,6 +2863,7 @@
     "pierce": 1,
     "magic": 2
    },
+   "kit": "d",
    "tier": 1
   },
   {
@@ -2870,6 +2879,7 @@
     "pierce": 1,
     "magic": 2
    },
+   "kit": "d",
    "tier": 1
   },
   {
@@ -3000,6 +3010,7 @@
     "pierce": 1,
     "magic": 4
    },
+   "kit": "d",
    "tier": 2
   },
   {
@@ -3015,6 +3026,7 @@
     "pierce": 1,
     "magic": 3
    },
+   "kit": "d",
    "tier": 2
   },
   {
@@ -3030,6 +3042,7 @@
     "pierce": 1,
     "magic": 3
    },
+   "kit": "d",
    "tier": 2
   },
   {
@@ -3045,6 +3058,7 @@
     "pierce": 1,
     "magic": 3
    },
+   "kit": "d",
    "tier": 2
   },
   {
@@ -3182,6 +3196,7 @@
     "pierce": 2,
     "magic": 5
    },
+   "kit": "d",
    "tier": 3
   },
   {
@@ -3197,6 +3212,7 @@
     "pierce": 1,
     "magic": 4
    },
+   "kit": "d",
    "tier": 3
   },
   {
@@ -3212,6 +3228,7 @@
     "pierce": 1,
     "magic": 4
    },
+   "kit": "d",
    "tier": 3
   },
   {
@@ -3227,6 +3244,7 @@
     "pierce": 1,
     "magic": 4
    },
+   "kit": "d",
    "tier": 3
   },
   {
@@ -15155,7 +15173,8 @@
   "kits": [
    "a",
    "b",
-   "c"
+   "c",
+   "d"
   ],
   "held": {
    "sword": {

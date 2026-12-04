@@ -512,6 +512,7 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: 'novice_robe',
+    kit: 'd',
     type: 'armor',
     tier: 1,
     name: 'Novice Robe',
@@ -534,6 +535,7 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: 'apprentice_robe',
+    kit: 'd',
     type: 'armor',
     tier: 1,
     name: 'Apprentice Robe',
@@ -559,6 +561,7 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: 'reedweave_robe',
+    kit: 'd',
     type: 'armor',
     tier: 2,
     name: 'Reedweave Robe',
@@ -583,6 +586,7 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: 'stormweave_robe',
+    kit: 'd',
     type: 'armor',
     tier: 2,
     name: 'Stormweave Robe',
@@ -674,6 +678,7 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: 'fleecewool_robe',
+    kit: 'd',
     type: 'armor',
     tier: 3,
     name: 'Fleecewool Robe',
@@ -806,6 +811,7 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: 'galeweave_robe',
+    kit: 'd',
     type: 'armor',
     tier: 3,
     name: 'Galeweave Robe',

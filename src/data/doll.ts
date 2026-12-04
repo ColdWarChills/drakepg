@@ -43,14 +43,15 @@ export interface DollHeld {
 }
 
 export interface DollDef {
-  /** The kits drawn so far: `a` the look he picked, `b` steel plate, `c` leather (hood, jerkin, bracers, soft boots). */
+  /** The kits drawn so far: `a` the look he picked, `b` steel plate, `c` leather (hood, jerkin, bracers, soft boots), `d` cloth robe
+   *  (hood, robe, wraps, slippers). */
   kits: string[];
   pieces: DollPieceDef[];
   held: Record<WeaponKind, DollHeld>;
 }
 
 export const DOLL: DollDef = {
-  kits: ['a', 'b', 'c'],
+  kits: ['a', 'b', 'c', 'd'],
   held: {
     sword: { turn: 0 },
     axe: { turn: 0 },
