@@ -209,6 +209,36 @@ namespace Drakepg
 
         /// <summary>The picture the figure shows (drawn every frame).</summary>
         public Sprite Sprite => paint?.Sprite;
+
+        /// <summary>
+        /// Where his weapon is now in design px, its picture shown by `shownBy` (the figure's body): the grip and the far
+        /// end (a blade's tip, a staff's head). False with the hand empty.
+        /// </summary>
+        public bool WeaponEnds(Transform shownBy, out Vector2 grip, out Vector2 tip)
+        {
+            grip = tip = default;
+            if (paint == null || shownBy == null || !paint.WeaponEnds(pose, out var g, out var t)) return false;
+            grip = OnScreen(shownBy, g);
+            tip = OnScreen(shownBy, t);
+            return true;
+        }
+
+        /// <summary>Where his weapon hand is now in design px (`shownBy` as for WeaponEnds); false without the piece.</summary>
+        public bool HandAt(Transform shownBy, out Vector2 at)
+        {
+            at = default;
+            if (paint == null || shownBy == null || !paint.PieceAt(pose, "hand_near", out var h)) return false;
+            at = OnScreen(shownBy, h);
+            return true;
+        }
+
+        /// <summary>A texel of the picture (y up) where `shownBy` draws it, in design px.</summary>
+        Vector2 OnScreen(Transform shownBy, Vector2 texel)
+        {
+            var s = paint.Sprite;
+            var local = (texel - s.pivot) / s.pixelsPerUnit;
+            return Design.FromWorld(shownBy.TransformPoint(local));
+        }
         /// <summary>A copy of the picture now, for an afterimage.</summary>
         public Sprite Snapshot() => paint?.Snapshot();
         public string Doing => phase + " " + cur?.name;

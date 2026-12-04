@@ -109,6 +109,89 @@ namespace Drakepg
             if (t == null) return;
             tex[piece] = t; uv[piece] = r;
             size[piece] = drawn; pin[piece] = pinAt; turn[piece] = extra;
+            heldTop.Remove(piece);
+        }
+
+        /// <summary>Per piece held in place of another: where its art's top really is (a share across, down), when found;
+        /// looked up the first time it is asked for (WeaponEnds).</summary>
+        readonly System.Collections.Generic.Dictionary<int, Vector2?> heldTop = new System.Collections.Generic.Dictionary<int, Vector2?>();
+        static readonly System.Collections.Generic.Dictionary<(Texture, Rect), Vector2?> tops = new System.Collections.Generic.Dictionary<(Texture, Rect), Vector2?>();
+
+        /// <summary>
+        /// The topmost point of a drawing (its shares across and down), read once from the GPU: a blade drawn a little
+        /// slanted has its tip off the art's middle. Null if it can't be read.
+        /// </summary>
+        static Vector2? TopOf(Texture t, Rect r)
+        {
+            if (t == null) return null;
+            if (tops.TryGetValue((t, r), out var known)) return known;
+            Vector2? found = null;
+            const int w = 64, h = 128;
+            var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+            var was = RenderTexture.active;
+            Texture2D read = null;
+            try
+            {
+                Graphics.Blit(t, rt, new Vector2(r.width, r.height), new Vector2(r.x, r.y));
+                RenderTexture.active = rt;
+                read = new Texture2D(w, h, TextureFormat.RGBA32, false);
+                read.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                read.Apply(false);
+                var px = read.GetPixels32();
+                // Rows run bottom-up: the first row from the top with enough ink, and the middle of its ink.
+                for (int y = h - 1; y >= 0 && found == null; y--)
+                {
+                    float sum = 0, n = 0;
+                    for (int x = 0; x < w; x++)
+                        if (px[y * w + x].a > 128) { sum += x; n++; }
+                    if (n >= 1) found = new Vector2((sum / n + 0.5f) / w, (h - 1 - y + 0.5f) / h);
+                }
+            }
+            catch (Exception)
+            {
+                found = null;
+            }
+            finally
+            {
+                RenderTexture.active = was;
+                RenderTexture.ReleaseTemporary(rt);
+                Kill(read);
+            }
+            tops[(t, r)] = found;
+            return found;
+        }
+
+        /// <summary>
+        /// Where the weapon in hand is in `pose`, in the picture's texels (y up): its grip and its far end (a blade's tip,
+        /// a staff's head; a held weapon's art stands upright, the far end at its top). False with the hand empty.
+        /// </summary>
+        public bool WeaponEnds(DollPose pose, out Vector2 grip, out Vector2 tip)
+        {
+            grip = tip = default;
+            var i = Rig.Weapon;
+            if (pose == null || i < 0 || hidden[i]) return false;
+            var s = Rig.Motion.scale;
+            // The far end on its drawing (px, y down): the kit's own sword has its tip marked; held art is upright.
+            var held = size[i] != Rig.Size[i] || pin[i] != Rig.Pin[i] || turn[i] != 0;
+            if (held && !heldTop.ContainsKey(i)) heldTop[i] = TopOf(tex[i], uv[i]);
+            var top = held ? heldTop[i] : null;
+            var far = !held ? Rig.Tip[i] : top.HasValue ? Vector2.Scale(top.Value, size[i]) : new Vector2(size[i].x / 2, 0);
+            float lx = (far.x - pin[i].x) * s, ly = (pin[i].y - far.y) * s;
+            var rad = (pose.A[i] + turn[i]) * Mathf.Deg2Rad;
+            float c = Mathf.Cos(rad), sn = Mathf.Sin(rad);
+            grip = pose.P[i] + Target;
+            tip = grip + new Vector2(lx * c - ly * sn, lx * sn + ly * c);
+            return true;
+        }
+
+        /// <summary>Where piece `name` is pinned in `pose` (texels, y up); false without such a piece.</summary>
+        public bool PieceAt(DollPose pose, string name, out Vector2 at)
+        {
+            at = default;
+            var i = Array.IndexOf(Rig.Names, name);
+            if (pose == null || i < 0) return false;
+            at = pose.P[i] + Target;
+            return true;
         }
 
         /// <summary>

@@ -1862,7 +1862,8 @@ namespace Drakepg
                     {
                         Sfx.Play("charge");
                         Fx.CastCircle(World, x, GroundY, color, 280);
-                        await Fx.ChargeUp(World, x + 30, GroundY - Chest, color, 280);
+                        if (e.Source == "player") await ChargeOnWeapon(f, HeroWeaponKind(), color, 280);
+                        else await Fx.ChargeUp(World, x + 30, GroundY - Chest, color, 280);
                     }
                     else if (!afterHit)
                     {
@@ -1896,7 +1897,8 @@ namespace Drakepg
                     var color = e.Source == "player" ? 0xffe08a : monster.Look.Accent;
                     Sfx.Play("charge");
                     Fx.CastCircle(World, x, GroundY, color, 320);
-                    await Fx.ChargeUp(World, x, GroundY - Chest, color, 320);
+                    if (e.Source == "player") await ChargeOnWeapon(FighterOf(e.Source), HeroWeaponKind(), color, 320);
+                    else await Fx.ChargeUp(World, x, GroundY - Chest, color, 320);
                     Fx.Shockwave(World, x, GroundY, color, 2.2f, 0.35f);
                     Fx.Aura(World, x, GroundY, color);
                     PushLog($"{(e.Source == "player" ? "You use" : $"{enemyName} uses")} {e.Move}.");
@@ -2592,6 +2594,54 @@ namespace Drakepg
         }
 
         /// <summary>
+        /// Where the hero's weapon is now (design px): its grip and its far end (a blade's tip, a staff's head). The paper
+        /// hero from his pose, today's hero from the weapon drawn in his hand. False with none drawn.
+        /// </summary>
+        bool WeaponEnds(Fighter f, out Vector2 grip, out Vector2 tip)
+        {
+            grip = tip = default;
+            if (f == null || f.Fig == null) return false;
+            var doll = Doll(f);
+            if (doll != null) return f.Fig.Body != null && doll.WeaponEnds(f.Fig.Body.transform, out grip, out tip);
+            var t = BladeTip(f);
+            if (t == null) return false;
+            grip = HandPoint(f, f.Facing);
+            tip = t.Value;
+            return true;
+        }
+
+        /// <summary>
+        /// Where a skill gathers on a fighter, read again every frame as it moves: a staff's or wand's head; a blade's
+        /// handle, the light running down to it from `from`, the tip; the weapon hand when it is empty. Monsters: in front
+        /// of the chest, as before.
+        /// </summary>
+        (Func<Vector2> at, Func<Vector2> from) FocusOf(Fighter f, string weapon)
+        {
+            if (f == null) return (() => new Vector2(HomeX("player") + 50, GroundY - Chest - 10), null);
+            Func<Vector2> chest = () => new Vector2(f.X + 50 * f.Facing, GroundY - Chest - 10);
+            if (f != hero) return (chest, null);
+            Func<Vector2> hand = () =>
+            {
+                var doll = Doll(f);
+                if (doll != null && f.Fig != null && f.Fig.Body != null && doll.HandAt(f.Fig.Body.transform, out var h)) return h;
+                return HandPoint(f, f.Facing);
+            };
+            if (!WeaponEnds(f, out _, out _)) return (hand, null);
+            Func<Vector2> grip = () => WeaponEnds(f, out var g, out _) ? g : hand();
+            Func<Vector2> tip = () => WeaponEnds(f, out _, out var t) ? t : hand();
+            if (weapon == "staff" || weapon == "wand") return (tip, null);
+            if (weapon == "bow") return (grip, null);
+            return (grip, tip);
+        }
+
+        /// <summary>The charge of a skill on its weapon (see FocusOf).</summary>
+        Task ChargeOnWeapon(Fighter f, string weapon, long color, float ms)
+        {
+            var (at, from) = FocusOf(f, weapon);
+            return Fx.ChargeOn(World, at, color, ms, from);
+        }
+
+        /// <summary>
         /// A skill gathering power before the blow: the hero sinks into a crouch and strains (shaking), the weapon
         /// cocks, power in the skill's color gathers to the weapon hand over a glow on the ground, and a glint runs to the
         /// tip as it peaks.
@@ -2620,10 +2670,9 @@ namespace Drakepg
             Fx.CastCircle(World, f.X, GroundY, color, heavy ? 520 : 380);
             Fx.Dust(World, f.X - 50, GroundY, 3, Design.Depth(GroundY) + 1);
             Fx.Dust(World, f.X + 50, GroundY, 3, Design.Depth(GroundY) + 1);
-            var hand = HandPoint(f, dir);
-            await Fx.ChargeUp(World, hand.x, hand.y, color, heavy ? 520 : 380);
+            await ChargeOnWeapon(f, style.Weapon, color, heavy ? 520 : 380);
             f.Strain(0);
-            var tip = BladeTip(f) ?? hand;
+            var tip = WeaponEnds(f, out _, out var end) ? end : BladeTip(f) ?? HandPoint(f, dir);
             Fx.Glint(World, tip.x, tip.y, 0xffffff, heavy ? 2.2f : 1.7f);
             Sfx.Play("glint");
             Dim(0, 0.35f);
@@ -2966,7 +3015,8 @@ namespace Drakepg
                         else if (!spit && style.Weapon == "staff") Turns(f, (400, charge / 1000f, Ease.SineInOut));
                         else if (!spit && style.Weapon == "wand") Turns(f, (55, 0.14f, Ease.CubicOut));
                         f.Strain(spit ? 1.4f : style.Big ? 2.2f : 1.2f);
-                        await Fx.ChargeUp(World, f.X + 50 * dir, GroundY - Chest - 10, style.Colors[1], charge);
+                        if (!spit && source == "player") await ChargeOnWeapon(f, style.Weapon, style.Colors[1], charge);
+                        else await Fx.ChargeUp(World, f.X + 50 * dir, GroundY - Chest - 10, style.Colors[1], charge);
                         f.Strain(0);
                     }
                     var castPosed = !spit && source == "player" && PoseOf(f, style.Weapon, "strike") != null;
@@ -2992,7 +3042,8 @@ namespace Drakepg
                         Turns(f, (point, style.Weapon == "staff" ? 0.07f : 0.05f, Ease.QuadIn), (point, 0.12f, Ease.Linear), (0, 0.28f, Ease.QuadOut));
                         await Anim.Wait(0.05f);
                     }
-                    var hand = (source == "player" ? BladeTip(f) : null) ?? new Vector2(f.X + 50 * dir, GroundY - Chest - 10);
+                    // The spell leaves from the weapon's head (a staff's, a wand's, a blade's tip), else the hand.
+                    var hand = source == "player" ? FocusOf(f, "staff").at() : new Vector2(f.X + 50 * dir, GroundY - Chest - 10);
                     Sfx.Play(style.Element == "energy" ? "zap" : "fireball");
                     // Combo bolts fly faster, without a new wind-up.
                     var flight = !chain.First ? 260 : spit ? 360 : style.Big ? 520 : 420;
