@@ -280,7 +280,8 @@ export interface ArmorDef extends ItemBase {
   /**
    * The paper hero's kit (src/data/doll.ts `kits`) whose drawings this piece puts on the pieces of its slot. Default
    * 'a'; an empty slot wears kit 'a' too. A stand-in until the art plan for gear looks (week plan job 4, 2026-12-03):
-   * plate and other heavy metal armor wear kit 'b' (steel plate), everything else kit 'a'.
+   * plate and other heavy metal armor wear kit 'b' (steel plate), leather and hide kit 'c' (week plan job 5,
+   * 2026-12-04), everything else kit 'a'.
    */
   kit?: string;
   /**

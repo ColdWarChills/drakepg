@@ -530,6 +530,7 @@ export const ITEMS: ItemDef[] = [
     iconColor: 0x8a5a32,
     defense: { melee: 6, pierce: 7, magic: 3 },
     stats: { end: 1 },
+    kit: 'c',
   },
   {
     id: 'apprentice_robe',
@@ -578,6 +579,7 @@ export const ITEMS: ItemDef[] = [
     defense: { melee: 9, pierce: 10, magic: 5 },
     resists: { water: 15 },
     stats: { end: 1 },
+    kit: 'c',
   },
   {
     id: 'stormweave_robe',
@@ -800,6 +802,7 @@ export const ITEMS: ItemDef[] = [
     defense: { melee: 13, pierce: 13, magic: 7 },
     resists: { ice: 15 },
     stats: { end: 1 },
+    kit: 'c',
   },
   {
     id: 'galeweave_robe',

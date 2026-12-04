@@ -43,10 +43,10 @@ const necklace = (id: string, name: string, description: string, price: number, 
 export const EQUIPMENT: (ArmorDef | AccessoryDef)[] = [
   // Tier 1: Brindlemoor shop and the Thornwood
   ...tiered(1, [
-    armor('leather_cap', 'helm', 'Leather Cap', 'Boiled leather. Keeps branches out of your eyes.', 30, 0x8a5a32, { melee: 2, pierce: 2, magic: 1 }),
-    armor('leather_gloves', 'gloves', 'Leather Gloves', 'Stiff at first, then like a second skin.', 25, 0x8a5a32, { melee: 1, pierce: 2, magic: 1 }),
-    armor('leather_leggings', 'legs', 'Leather Leggings', 'Thick hide, soft at the knees.', 25, 0x80522d, { melee: 2, pierce: 1, magic: 1 }),
-    armor('leather_boots', 'boots', 'Leather Boots', 'Made for long roads and wet paths.', 25, 0x7a4e2b, { melee: 1, pierce: 2, magic: 1 }),
+    armor('leather_cap', 'helm', 'Leather Cap', 'Boiled leather. Keeps branches out of your eyes.', 30, 0x8a5a32, { melee: 2, pierce: 2, magic: 1 }, { kit: 'c' }),
+    armor('leather_gloves', 'gloves', 'Leather Gloves', 'Stiff at first, then like a second skin.', 25, 0x8a5a32, { melee: 1, pierce: 2, magic: 1 }, { kit: 'c' }),
+    armor('leather_leggings', 'legs', 'Leather Leggings', 'Thick hide, soft at the knees.', 25, 0x80522d, { melee: 2, pierce: 1, magic: 1 }, { kit: 'c' }),
+    armor('leather_boots', 'boots', 'Leather Boots', 'Made for long roads and wet paths.', 25, 0x7a4e2b, { melee: 1, pierce: 2, magic: 1 }, { kit: 'c' }),
     armor('apprentice_hood', 'helm', 'Apprentice Hood', 'Warding thread stitched round the rim.', 30, 0xa83232, { melee: 1, pierce: 1, magic: 2 }),
     armor('apprentice_wraps', 'gloves', 'Apprentice Wraps', 'Cloth wraps that keep the fingers nimble for spells.', 25, 0xa83232, { melee: 1, pierce: 1, magic: 2 }),
     armor('apprentice_trousers', 'legs', 'Apprentice Trousers', 'Warding thread down each seam.', 25, 0x982e2e, { melee: 1, pierce: 1, magic: 2 }),
@@ -99,9 +99,9 @@ export const EQUIPMENT: (ArmorDef | AccessoryDef)[] = [
   ]),
   ...tiered(2, [
     armor('stormwatch_helm', 'helm', 'Stormwatch Helm', 'Copper-crested. Lightning likes it, and it likes lightning.', 260, 0x3a6ea5, { melee: 3, pierce: 3, magic: 3 }, { set: 'stormwatch', stats: { end: 1 } }),
-    armor('stormwatch_gloves', 'gloves', 'Stormwatch Gloves', 'Oiled hide with copper studs.', 220, 0x3a6ea5, { melee: 2, pierce: 2, magic: 2 }, { set: 'stormwatch' }),
-    armor('stormwatch_leggings', 'legs', 'Stormwatch Leggings', 'Oiled hide, copper at the knees.', 220, 0x34648f, { melee: 2, pierce: 2, magic: 2 }, { set: 'stormwatch' }),
-    armor('stormwatch_boots', 'boots', 'Stormwatch Boots', 'Waterproof, mostly.', 220, 0x2f5a88, { melee: 2, pierce: 2, magic: 2 }, { set: 'stormwatch' }),
+    armor('stormwatch_gloves', 'gloves', 'Stormwatch Gloves', 'Oiled hide with copper studs.', 220, 0x3a6ea5, { melee: 2, pierce: 2, magic: 2 }, { set: 'stormwatch', kit: 'c' }),
+    armor('stormwatch_leggings', 'legs', 'Stormwatch Leggings', 'Oiled hide, copper at the knees.', 220, 0x34648f, { melee: 2, pierce: 2, magic: 2 }, { set: 'stormwatch', kit: 'c' }),
+    armor('stormwatch_boots', 'boots', 'Stormwatch Boots', 'Waterproof, mostly.', 220, 0x2f5a88, { melee: 2, pierce: 2, magic: 2 }, { set: 'stormwatch', kit: 'c' }),
     necklace('stormwatch_amulet', 'Stormwatch Amulet', 'A storm scale on a copper chain.', 260, 0x7ab8ff, { set: 'stormwatch', hp: 15, mp: 10 }),
   ]),
   ...tiered(3, [

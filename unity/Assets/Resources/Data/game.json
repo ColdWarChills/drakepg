@@ -2111,7 +2111,8 @@
    },
    "stats": {
     "end": 1
-   }
+   },
+   "kit": "c"
   },
   {
    "id": "apprentice_robe",
@@ -2185,7 +2186,8 @@
    },
    "stats": {
     "end": 1
-   }
+   },
+   "kit": "c"
   },
   {
    "id": "stormweave_robe",
@@ -2506,7 +2508,8 @@
    },
    "stats": {
     "end": 1
-   }
+   },
+   "kit": "c"
   },
   {
    "id": "galeweave_robe",
@@ -2758,6 +2761,7 @@
     "pierce": 2,
     "magic": 1
    },
+   "kit": "c",
    "tier": 1
   },
   {
@@ -2773,6 +2777,7 @@
     "pierce": 2,
     "magic": 1
    },
+   "kit": "c",
    "tier": 1
   },
   {
@@ -2788,6 +2793,7 @@
     "pierce": 1,
     "magic": 1
    },
+   "kit": "c",
    "tier": 1
   },
   {
@@ -2803,6 +2809,7 @@
     "pierce": 2,
     "magic": 1
    },
+   "kit": "c",
    "tier": 1
   },
   {
@@ -3397,6 +3404,7 @@
     "magic": 2
    },
    "set": "stormwatch",
+   "kit": "c",
    "tier": 2
   },
   {
@@ -3413,6 +3421,7 @@
     "magic": 2
    },
    "set": "stormwatch",
+   "kit": "c",
    "tier": 2
   },
   {
@@ -3429,6 +3438,7 @@
     "magic": 2
    },
    "set": "stormwatch",
+   "kit": "c",
    "tier": 2
   },
   {
@@ -15144,7 +15154,8 @@
  "doll": {
   "kits": [
    "a",
-   "b"
+   "b",
+   "c"
   ],
   "held": {
    "sword": {
