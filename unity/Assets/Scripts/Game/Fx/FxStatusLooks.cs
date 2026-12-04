@@ -270,6 +270,8 @@ namespace Drakepg
                 public int Mark = -1;
                 /// <summary>A mark's colour (a ward's shield: its element's).</summary>
                 public Color Tint = Color.white;
+                /// <summary>A ward's element (its place in WardGlyphs; -1 none), drawn as a shape on its shield.</summary>
+                public int Glyph = -1;
             }
 
             readonly Transform parent;
@@ -813,10 +815,12 @@ namespace Drakepg
             static Material markMaterial;
             static Sprite markSprite;
             static readonly MaterialPropertyBlock markBlock = new MaterialPropertyBlock();
+            /// <summary>The elements in the order StatusMark.shader draws their shapes (src/data/elements.ts's order).</summary>
+            static readonly List<string> WardGlyphs = new List<string> { "fire", "water", "ice", "wind", "earth", "energy", "light", "dark" };
 
             /// <summary>A paper mark (Piece.Mark: 0 Stun's stars, 1 Blind's scribble, 2 Focus's glint, 3 Regen's cross, 4 a
             /// ward's shield in `tint`, 5 Bark Hide's leaves) on `l`. False if the shader is missing.</summary>
-            bool AddMark(Look l, int mode, Color? tint = null)
+            bool AddMark(Look l, int mode, Color? tint = null, int glyph = -1)
             {
                 if (markMaterial == null)
                 {
@@ -841,7 +845,7 @@ namespace Drakepg
                 holder.localScale = Vector3.zero;
                 var r = Img(holder, markSprite, 0, 0, 0xffffff, 1, OrderFx, false);
                 r.sharedMaterial = markMaterial;
-                l.Pieces.Add(new Piece { Holder = holder, R = r, Mark = mode, Seed = Random.value, Tint = tint ?? Color.white });
+                l.Pieces.Add(new Piece { Holder = holder, R = r, Mark = mode, Seed = Random.value, Tint = tint ?? Color.white, Glyph = glyph });
                 return true;
             }
 
@@ -868,8 +872,8 @@ namespace Drakepg
                         break;
                     default:
                         // Behind the fighter, poking out over its back (the hero's back shoulder).
-                        w = size * 0.27f; h = size * 0.34f;
-                        at.y -= size * 0.09f;
+                        w = size * 0.3f; h = size * 0.37f;
+                        at.y -= size * 0.1f;
                         behind = true;
                         break;
                 }
@@ -887,6 +891,7 @@ namespace Drakepg
                 markBlock.SetFloat("_T", clock - l.Born);
                 markBlock.SetFloat("_Seed", p.Seed);
                 markBlock.SetFloat("_Mode", p.Mark);
+                markBlock.SetFloat("_Glyph", p.Glyph);
                 markBlock.SetFloat("_Beat", Mathf.FloorToInt(clock * PaperBeatsPerSecond));
                 p.R.SetPropertyBlock(markBlock);
             }
@@ -930,9 +935,10 @@ namespace Drakepg
                         return true;
                     }
                     default:
-                        // A ward: a paper shield in its element's colour behind the fighter's back shoulder.
+                        // A ward: a paper shield in its element's colour, with the element's shape on it, behind the fighter's
+                        // back shoulder.
                         if (!id.EndsWith("_ward")) return false;
-                        return AddMark(l, 4, Design.Hex(color));
+                        return AddMark(l, 4, Design.Hex(color), WardGlyphs.IndexOf(id.Substring(0, id.Length - 5)));
                 }
                 if (fig == null) return false;
                 // Freeze: the block of ice's edge round the fighter, behind it.

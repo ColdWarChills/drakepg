@@ -21,6 +21,7 @@ Shader "Drakepg/StatusMark"
         [PerRendererData] _Seed ("Seed", Float) = 0
         [PerRendererData] _Beat ("Paper beat", Float) = 0
         [PerRendererData] _Mode ("0 stars, 1 scribble, 2 glint, 3 cross, 4 shield, 5 leaves", Float) = 0
+        [PerRendererData] _Glyph ("A ward's element 0-7, -1 none", Float) = -1
     }
 
     SubShader
@@ -52,6 +53,7 @@ Shader "Drakepg/StatusMark"
             float _Seed;
             float _Beat;
             float _Mode;
+            float _Glyph;
 
             float Hash1(float n)
             {
@@ -66,6 +68,87 @@ Shader "Drakepg/StatusMark"
                 float2 e = p1 - p0;
                 float2 dir = float2(cos(m), sin(m));
                 return (p0.x * e.y - p0.y * e.x) / (dir.x * e.y - dir.y * e.x);
+            }
+
+            float Seg(float2 g, float2 a, float2 b)
+            {
+                float2 ab = b - a;
+                float t = saturate(dot(g - a, ab) / dot(ab, ab));
+                return length(g - a - ab * t);
+            }
+
+            // A ward's element as a flat shape, `g` in its own units (1 = its size): how far inside, in those units
+            // (negative outside). In the elements' order: 0 fire a flame, 1 water two waves, 2 ice a snowflake, 3 wind a
+            // curl, 4 earth two peaks, 5 energy a bolt, 6 light a sun, 7 dark a crescent moon.
+            float Glyph(int e, float2 g)
+            {
+                float len = length(g);
+                if (e == 0)
+                {
+                    // A round foot rising to a point, leaning a little, a smaller tongue on its left, its heart cut out.
+                    float2 h = float2(g.x - 0.12 * (g.y + 0.3), g.y);
+                    float foot = 0.5 - length(h - float2(0, -0.3));
+                    float cone = h.y >= -0.3 ? min(0.5 * (0.95 - h.y) / 1.25 - abs(h.x), 0.95 - h.y) : -1;
+                    float side = h.y >= -0.4 ? min(0.22 * (0.35 - h.y) / 0.75 - abs(h.x + 0.42), 0.35 - h.y) : -1;
+                    float hole = length(h - float2(0, -0.36)) - 0.17;
+                    return min(max(max(foot, cone), side), hole);
+                }
+                if (e == 1)
+                {
+                    float w1 = 0.13 - abs(g.y - 0.3 - 0.17 * sin(g.x * 4.4));
+                    float w2 = 0.13 - abs(g.y + 0.3 - 0.17 * sin(g.x * 4.4));
+                    return min(max(w1, w2), 0.85 - abs(g.x));
+                }
+                if (e == 2)
+                {
+                    float f = -1;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        float an = k * 1.0472 + 1.5708;
+                        float2 n = float2(cos(an), sin(an)), tt = float2(-n.y, n.x);
+                        float along = dot(g, n);
+                        f = max(f, min(0.11 - abs(dot(g, tt)), 0.92 - abs(along)));
+                        // A V of barbs near each end.
+                        for (int s = -1; s <= 1; s += 2)
+                        {
+                            float2 at = n * 0.55 * s;
+                            f = max(f, 0.08 - Seg(g, at, at + (n * s * 0.22 + tt * 0.22)));
+                            f = max(f, 0.08 - Seg(g, at, at + (n * s * 0.22 - tt * 0.22)));
+                        }
+                    }
+                    return f;
+                }
+                if (e == 3)
+                {
+                    float2 c = float2(0.22, 0.2);
+                    float ring = 0.11 - abs(length(g - c) - 0.36);
+                    float an = atan2(g.y - c.y, g.x - c.x);
+                    if (an < -1.5708) ring = -1;
+                    float tail = min(0.11 - abs(g.y - (c.y - 0.36)), min(g.x + 0.88, c.x + 0.02 - g.x));
+                    float low = min(0.11 - abs(g.y + 0.55), min(g.x + 0.62, 0.5 - g.x));
+                    return max(max(ring, tail), low);
+                }
+                if (e == 4)
+                {
+                    float big = min(g.y + 0.6, ((0.75 - g.y) * 0.56 - abs(g.x + 0.16)) * 0.87);
+                    float small = min(g.y + 0.6, ((0.2 - g.y) * 0.56 - abs(g.x - 0.5)) * 0.87);
+                    return max(big, small);
+                }
+                if (e == 5)
+                {
+                    float d = min(min(Seg(g, float2(0.3, 0.92), float2(-0.22, 0.02)), Seg(g, float2(-0.22, 0.02), float2(0.22, 0.02))),
+                        Seg(g, float2(0.22, 0.02), float2(-0.28, -0.92)));
+                    return 0.14 - d;
+                }
+                if (e == 6)
+                {
+                    float sec = frac(atan2(g.y, g.x) / 6.2831853 * 8 + 0.5) - 0.5;
+                    float ad = abs(sec) * 0.785398 * len;
+                    float hwR = 0.12 * saturate((0.95 - len) / 0.4) + 0.015;
+                    float ray = min(min(0.95 - len, len - 0.5), hwR - ad);
+                    return max(0.4 - len, ray);
+                }
+                return min(0.72 - len, length(g - float2(0.34, 0.2)) - 0.6);
             }
 
             void Over(inout float3 c, inout float a, float3 nc, float na)
@@ -160,7 +243,7 @@ Shader "Drakepg/StatusMark"
                 }
                 else if (mode == 4)
                 {
-                    // A ward: a paper shield in the element's colour (`_Color`) with a pale round boss, stepping between two
+                    // A ward: a paper shield in the element's colour (`_Color`) with the element's shape on it (`_Glyph`; else a pale round boss), stepping between two
                     // sizes each beat.
                     float s = (fmod(beat, 2) < 0.5 ? 1 : 1.06) * (1 - pow(1 - saturate(_T / 0.25), 3));
                     float2 q = p / max(s, 1e-3);
@@ -169,7 +252,20 @@ Shader "Drakepg/StatusMark"
                     float halfAt = q.y > 0 ? hw : hw * saturate(1 - pow(q.y / bot, 2));
                     float inside = min(min(halfAt - abs(q.x), top - q.y), q.y - bot) * s;
                     Cut(c, a, inside, _Color.rgb);
-                    if (inside > 1.2 && length(q - float2(0, Hh * 0.05)) < hw * 0.32) Over(c, a, float3(1, 0.95, 0.86), 1);
+                    int e = (int)round(_Glyph);
+                    if (e < 0)
+                    {
+                        if (inside > 1.2 && length(q - float2(0, Hh * 0.05)) < hw * 0.32) Over(c, a, float3(1, 0.95, 0.86), 1);
+                    }
+                    else if (inside > 1.2)
+                    {
+                        // The element's shape on it, cream with a dark edge; on a pale shield, a dark shade of its colour.
+                        float r = hw * 0.64;
+                        float g = Glyph(e, (q - float2(0, Hh * 0.02)) / r) * r * s;
+                        bool pale = dot(_Color.rgb, float3(0.3, 0.59, 0.11)) > 0.78;
+                        if (g > 1.0) Over(c, a, pale ? _Color.rgb * 0.5 : float3(1, 0.95, 0.86), 1);
+                        else if (g > 0) Over(c, a, _Color.rgb * (pale ? 0.3 : 0.42), 1);
+                    }
                 }
                 else if (mode == 5)
                 {
