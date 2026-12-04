@@ -1217,9 +1217,11 @@ namespace Drakepg
             {
                 var f = FighterOf(side);
                 if (f == null) return;
-                var (top, width) = BodyOf(side);
+                // The body as drawn (a rat is short; BodyOf's floor of 120 px is for marks over the head).
+                var (_, width) = BodyOf(side);
+                var height = f.Fig != null ? Mathf.Clamp(f.Fig.DrawnHeight * f.Base, 40, 320) : 120;
                 var list = shown[side].Select(kv => Db.Status(kv.Key)).Where(d => d != null).Select(d => (d.Id, d.Harmful, StatusColor(d))).ToList();
-                statusLooks.Sync(side, list, f.X, f.Y, width, GroundY - top, f.Facing);
+                statusLooks.Sync(side, list, f.X, f.Y, width, height, f.Facing);
             }
             catch (Exception ex)
             {

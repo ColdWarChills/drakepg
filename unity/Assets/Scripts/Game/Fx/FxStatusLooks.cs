@@ -79,6 +79,8 @@ namespace Drakepg
                 /// <summary>Stun's stars, circling the head (moved by Follow).</summary>
                 public SpriteRenderer[] Stars;
                 public float Top;
+                /// <summary>How big the look is drawn: 1 on a body the hero's size, smaller on a small one (a rat, a pixie).</summary>
+                public float Scale = 1;
             }
 
             readonly Transform parent;
@@ -98,8 +100,11 @@ namespace Drakepg
                 var want = new List<(string id, bool harmful, long color)>();
                 if (StatusLooksOn && !gone.Contains(side))
                 {
+                    // A lost turn (Stun, Freeze) always shows; then the other harmful ones, then the helpful ones.
                     foreach (var s in statuses)
-                        if (s.harmful && HasLook(s.id, true) && want.Count < MaxPerFighter) want.Add(s);
+                        if (LosesTurn(s.id) && want.Count < MaxPerFighter) want.Add(s);
+                    foreach (var s in statuses)
+                        if (s.harmful && !LosesTurn(s.id) && HasLook(s.id, true) && want.Count < MaxPerFighter) want.Add(s);
                     foreach (var s in statuses)
                         if (!s.harmful && HasLook(s.id, false) && want.Count < MaxPerFighter) want.Add(s);
                 }
@@ -129,9 +134,9 @@ namespace Drakepg
                         var star = l.Stars[i];
                         if (star == null) continue;
                         var a = clock * 4.2f + i / (float)l.Stars.Length * Mathf.PI * 2;
-                        star.transform.localPosition = P(x + Mathf.Cos(a) * 46, feetY + l.Top - 4 + Mathf.Sin(a) * 12);
+                        star.transform.localPosition = P(x + Mathf.Cos(a) * 46 * l.Scale, feetY + l.Top - 4 + Mathf.Sin(a) * 12 * l.Scale);
                         // Nearer (lower on the ring) is bigger.
-                        var s = Mathf.Lerp(0.75f, 1.15f, (Mathf.Sin(a) + 1) / 2);
+                        var s = Mathf.Lerp(0.75f, 1.15f, (Mathf.Sin(a) + 1) / 2) * Mathf.Max(0.7f, l.Scale);
                         ScaleTo(star, s, s);
                     }
                 }
@@ -157,15 +162,22 @@ namespace Drakepg
                         Kill(s);
             }
 
+            static bool LosesTurn(string id) => id == "stun" || id == "freeze";
+
             /// <summary>Whether a status has a look (the rest show only as chips): all but Thawed.</summary>
             static bool HasLook(string id, bool harmful) => id != "thawed";
 
             Look Start(string id, bool harmful, long color, float x, float feetY, float w, float h, int facing)
             {
-                var l = new Look { Id = id, Top = -h };
+                // A small body gets a smaller look: the streams are drawn scaled down from the feet, so the shapes are laid out
+                // on the body as it would be at full size.
+                var k = Mathf.Clamp(h / 200f, 0.55f, 1);
+                var l = new Look { Id = id, Top = -h, Scale = k };
+                w /= k;
+                h /= k;
                 void Add(Sprite sprite, Emit e, float prewarmMs = 0)
                 {
-                    var f = StreamOf(sprite, e, x, feetY, prewarmMs);
+                    var f = StreamOf(sprite, e, x, feetY, prewarmMs, k);
                     if (f != null) l.Flows.Add(f);
                 }
                 // The body, relative to the feet: the middle three fifths of its width, from the knees to the shoulders.
@@ -329,7 +341,7 @@ namespace Drakepg
                         var root = Root(parent);
                         if (root == null) break;
                         l.Stars = new SpriteRenderer[3];
-                        for (int i = 0; i < 3; i++) l.Stars[i] = Img(root, Get(Tex.Star), x, feetY - h, color, 1, Depth(902), true);
+                        for (int i = 0; i < 3; i++) l.Stars[i] = Img(root, Get(Tex.Star), x, feetY + l.Top, color, 1, Depth(902), true);
                         break;
                     }
                     case "war_cry":
@@ -417,13 +429,14 @@ namespace Drakepg
                 return l;
             }
 
-            Flow StreamOf(Sprite sprite, Emit e, float x, float y, float prewarmMs)
+            Flow StreamOf(Sprite sprite, Emit e, float x, float y, float prewarmMs, float scale)
             {
                 var p = parent != null ? parent : DefaultParent();
                 if (p == null || sprite == null) return null;
                 var go = new GameObject("status look");
                 go.transform.SetParent(p, false);
                 go.transform.SetPositionAndRotation(Design.World(x, y), Quaternion.identity);
+                go.transform.localScale = new Vector3(scale, scale, 1);
                 var sys = new FxSystem(go.transform) { Temporary = true };
                 var f = sys.AddFlow(e, sprite);
                 if (prewarmMs > 0) sys.Prewarm(f, prewarmMs);
