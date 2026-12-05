@@ -22,6 +22,10 @@ namespace Drakepg
         /// element's own (BodyHitRamps).</summary>
         public static float BodyHitSmooth = -1;
 
+        /// <summary>BodyHit's style, a testing knob: 0 the game look; paper takes (designer, 2026-12-05: "more paper like,
+        /// stylized"): 1 cut paper, 2 folded paper, 3 torn paper, 4 cut paper in stop-motion (Fx/BodyHit.shader).</summary>
+        public static int BodyHitStyle = 0;
+
         static Material splashMaterial, hitMaterial;
 
         /// <summary>How long a paper splash spreads over the body (s), in held poses of 12 a second like the paper pop.</summary>
@@ -40,7 +44,7 @@ namespace Drakepg
             if (!BodyHits) return false;
             int el = System.Array.IndexOf(BodyHitElements, element);
             if (el < 0 || !Load(ref hitMaterial, "Fx/BodyHit", "body hit")) return false;
-            return Spread(world, body, x, y, element, power, hitMaterial, el, BodyHitSeconds[el], false, 1.7f, BodyHitSmooth >= 0 ? BodyHitSmooth : BodyHitRamps[el]);
+            return Spread(world, body, x, y, element, power, hitMaterial, el, BodyHitSeconds[el], false, 1.7f, BodyHitSmooth >= 0 ? BodyHitSmooth : BodyHitRamps[el], BodyHitStyle);
         }
 
         /// <summary>`element` landing at (x, y) in `world` (design px) on `body`, `power` 0-1 as ElementBurst's: the paper
@@ -50,7 +54,7 @@ namespace Drakepg
             if (!BodySplashes) return;
             int el = System.Array.IndexOf(PaperHitElements, element);
             if (el < 0 || !Load(ref splashMaterial, "Fx/StatusOutline", "hit splash")) return;
-            Spread(world, body, x, y, element, power, splashMaterial, 28 + el, SplashSeconds, true, 1.5f, 0);
+            Spread(world, body, x, y, element, power, splashMaterial, 28 + el, SplashSeconds, true, 1.5f, 0, 0);
         }
 
         static bool Load(ref Material m, string shader, string name)
@@ -66,7 +70,7 @@ namespace Drakepg
         /// `held`: time in held poses of 12 a second (the paper looks), else smooth. Its quad is `grow` times the picture,
         /// grown about the middle, and the shaders fade out toward that quad's border, so no effect ends in a straight cut.</summary>
         static bool Spread(Transform world, SpriteRenderer body, float x, float y, string element, float power, Material mat, int mode,
-            float seconds, bool held, float grow, float smooth)
+            float seconds, bool held, float grow, float smooth, int style)
         {
             if (world == null || body == null || body.sprite == null || !BodyShape.Supported) return false;
             var go = new GameObject("hit splash " + element);
@@ -125,6 +129,7 @@ namespace Drakepg
                 blk.SetFloat("_Mode", mode);
                 blk.SetFloat("_T", clock);
                 blk.SetFloat("_Smooth", smooth);
+                blk.SetFloat("_Style", style);
                 blk.SetVector("_P", new Vector4(hPx, seed, 0, 0));
                 float on = held ? Mathf.Floor(clock * 12) / 12 / seconds : clock / seconds;
                 blk.SetVector("_Hit", new Vector4(at.x, at.y, Mathf.Min(1, on), strength));
