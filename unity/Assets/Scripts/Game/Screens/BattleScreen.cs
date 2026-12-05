@@ -3158,7 +3158,12 @@ namespace Drakepg
 
             // Sparks, then the element on top: flames, shards, splash, gust, rocks, crackle, light or shadow.
             Fx.HitSparks(World, hx, hy, magic, e.Crit, dull ? new[] { 0xddddddL, 0x999999L, 0x666666L } : palette);
-            if (e.Element != null && !dull) Fx.ElementBurst(World, hx, hy, e.Element, big ? 1 : 0.35f + weight);
+            if (e.Element != null && !dull)
+            {
+                Fx.ElementBurst(World, hx, hy, e.Element, big ? 1 : 0.35f + weight);
+                // And spreading over the body it lands on, following its shape.
+                if (Saves.PaperHits) Fx.BodySplash(World, f.Fig != null ? f.Fig.Body : null, hx, hy, e.Element, big ? 1 : 0.35f + weight);
+            }
             if (e.Effect == "weak") Fx.Shockwave(World, hx, hy, palette != null ? palette[1] : 0xffe08a, 3.2f, 1);
             if (e.Crit)
             {

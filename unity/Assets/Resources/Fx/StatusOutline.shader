@@ -44,6 +44,7 @@ Shader "Drakepg/StatusOutline"
         [PerRendererData] _T ("Clock", Float) = 0
         [PerRendererData] _P ("Mode numbers", Vector) = (0,0,0,0)
         [PerRendererData] _Shape ("Shape map (Fx/FxBodyShape.cs)", 2D) = "black" {}
+        [PerRendererData] _Hit ("Hit: where, how far on, power", Vector) = (0,0,0,1)
         [PerRendererData] _ShapeInfo ("Shape map px, flip, texel", Vector) = (1,1,0.002,0.002)
     }
 
@@ -871,6 +872,128 @@ Shader "Drakepg/StatusOutline"
                 }
             }
 
+            // A hit spreading over the body it lands on (modes 28-35, the elements in Fx/PaperBurst.shader's order; Fx/
+            // FxBodySplash.cs): `_Hit` xy where it landed (design px from the feet in the picture's own space), z how far on
+            // (0-1, in held poses), w its power; `_P` x the body's height, y a number of its own. Drawn over the body and a
+            // little past its outline, following its shape map.
+            float4 _Hit;
+            // Light added on top (not laid over), for looks that brighten what's under them; HitLook sets it.
+            static float3 gAdd = 0;
+
+            void HitLook(int el, float2 uv, float2 pos, inout float3 c, inout float a)
+            {
+                gAdd = 0;
+                float H = max(40, _P.x);
+                float seed = _P.y;
+                float t = _Hit.z;
+                float d, T;
+                float2 n;
+                ShapeAt(uv, d, n, T);
+                if (uv.x < _UvRect.x || uv.y < _UvRect.y || uv.x > _UvRect.z || uv.y > _UvRect.w) d = -100;
+                float2 edgeP = pos + n * d;
+                // How far the hit has to travel to get here: nearer along the outline than through the middle, so the
+                // front runs round the body's own shape first, and ragged, not a circle.
+                float r = length(pos - _Hit.xy) * lerp(0.6, 1, saturate(d / max(T, 1))) * (0.85 + 0.3 * VNoise(pos / 16 + seed));
+                float reach = H * 0.5 * (0.6 + 0.5 * _Hit.w) * (1 - pow(1 - saturate(t * 1.4), 2));
+                float fade = 1 - smoothstep(0.65, 1, t);
+                float on = Cov(reach - r) * fade;
+                float inBody = Cov(d);
+                if (on <= 0.001) return;
+                if (el == 0)
+                {
+                    // Fire: flames licking out along the outline from the hit (red, orange, yellow layers, each tongue its
+                    // own height, re-cut each pose), the paper scorched orange behind the spreading front.
+                    float tongue = pow(saturate(1 - CellsRel(edgeP / 9 + seed + floor(t * 7) * 3.1, n).x * 1.3), 1.4) * (8 + 16 * _Hit.w);
+                    float out1 = -d;
+                    Over(c, a, float3(0.95, 0.45, 0.1), 0.35 * inBody * Cov(r - reach + 14) * on);
+                    Over(c, a, float3(0.85, 0.2, 0.1), Cov(tongue - out1) * Cov(out1 + 2) * on);
+                    Over(c, a, float3(1, 0.55, 0.12), Cov(tongue * 0.66 - out1) * Cov(out1 + 3) * on);
+                    Over(c, a, float3(1, 0.88, 0.3), Cov(tongue * 0.33 - out1) * Cov(out1 + 4) * on);
+                }
+                else if (el == 1)
+                {
+                    // Ice: shards growing out of the outline round the hit, hugging the body (each a cone straight out from
+                    // the edge, two-toned, a pale rim), and a frost crust just inside.
+                    float2 sr;
+                    float3 sc = CellsRel(edgeP / 8 + seed, sr);
+                    float len = pow(saturate(1 - sc.x * 1.5), 1.2) * (10 + 22 * _Hit.w) * (0.6 + 0.6 * sc.z);
+                    float shard = Cov(len - (-d)) * Cov(-d + 3);
+                    float side = Cov(dot(pos - edgeP, float2(-n.y, n.x)) * 0.5);
+                    Over(c, a, lerp(float3(0.55, 0.8, 1.0), float3(0.85, 0.95, 1.0), side), shard * on);
+                    Over(c, a, float3(0.95, 1, 1), 0.9 * Cov(1.2 - abs(-d - len + 1)) * Cov(-d) * on);
+                    Over(c, a, float3(0.88, 0.96, 1.0), 0.85 * inBody * Cov(4 + 4 * sc.z - d) * on);
+                }
+                else if (el == 2)
+                {
+                    // Water: the body wet where it spreads (a blue film, two ripples following the front, a shine along
+                    // its upper edges) and drops hanging from its lower edges, falling as it goes on.
+                    Over(c, a, float3(0.35, 0.6, 0.95), 0.3 * inBody * on);
+                    for (int k = 0; k < 2; k++)
+                        Over(c, a, float3(0.85, 0.95, 1), 0.7 * inBody * Cov(1.4 - abs(r - reach * (0.55 + 0.4 * k))) * fade);
+                    Over(c, a, float3(0.93, 0.98, 1), 0.85 * inBody * Cov(1.5 - abs(d - 3.5)) * smoothstep(0.25, 0.75, n.y) * on);
+                    float2 sr;
+                    float3 sc = CellsRel(edgeP / 11 + seed, sr);
+                    float fall = (3 + 12 * sc.z) * saturate(t * 1.6);
+                    float2 q = pos - (edgeP + sr * 11 - float2(0, fall));
+                    q.y *= q.y > 0 ? 0.5 : 1;
+                    float drop = Cov(2.6 + 2.2 * sc.z - length(q)) * step(0.35, sc.z) * smoothstep(-0.2, -0.7, n.y);
+                    Over(c, a, float3(0.3, 0.55, 0.95), drop * on);
+                    Over(c, a, float3(0.92, 0.97, 1), drop * Cov(1.2 - length(q - float2(-1, 1.2))) * on);
+                }
+                else if (el == 3)
+                {
+                    // Wind: gust lines wrapping round the body, parallel to its outline just outside it, sweeping away from
+                    // the hit in a band that travels.
+                    float band = Cov(r - reach * 0.55) * on;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        float at = 3 + k * 7 + 2 * VNoise(edgeP / 30 + k * 3.3 + seed);
+                        float gap = step(0.35, VNoise(edgeP / 18 + k * 7.1 + seed + floor(t * 7) * 1.7));
+                        Over(c, a, float3(0.9, 0.98, 0.95), band * gap * Cov(1.6 - abs(-d - at)));
+                    }
+                }
+                else if (el == 4)
+                {
+                    // Earth: cracks running out across the body from the hit, a dark crack with a pale lip either side,
+                    // and the paper a little dusty behind them.
+                    float3 cell = Cells(pos / 16 + seed);
+                    Over(c, a, float3(0.62, 0.5, 0.35), 0.25 * inBody * on);
+                    float k = Cov((0.05 - cell.y) * 8);
+                    Over(c, a, lerp(float3(0.9, 0.84, 0.7), float3(0.2, 0.14, 0.08), k), inBody * lerp(0.8, 1, k) * Cov((0.1 - cell.y) * 8) * on);
+                }
+                else if (el == 5)
+                {
+                    // Energy: bolts crawling out from the hit along every part it reaches (half way in, as Shock), re-cut
+                    // each pose; dark paper edge, yellow, white heart.
+                    float pose = floor(t * 7);
+                    float wig = (VNoise(edgeP / 7 + pose * 3.7 + seed) - 0.5) * 2;
+                    float jag = (VNoise(edgeP / 2.2 + pose * 5.3 + seed * 1.7) - 0.5) * 2;
+                    float dist = abs(d - (T * (0.5 + 0.2 * wig) + min(T * 0.22, 4) * jag));
+                    Over(c, a, float3(0.25, 0.16, 0.05), 0.8 * Cov(3.8 - dist) * on);
+                    Over(c, a, float3(1, 0.85, 0.2), Cov(2.7 - dist) * on);
+                    Over(c, a, float3(1, 1, 0.9), Cov(1.1 - dist) * on);
+                }
+                else if (el == 6)
+                {
+                    // Light: the body lit warm from the hit (light added, so the drawing stays, brightest near the
+                    // outline), a soft glow just outside it, and the outline lit bright where the front passes.
+                    float3 warm = float3(1, 0.86, 0.55);
+                    float rimK = 1 - saturate(d / max(T * 0.7, 6));
+                    gAdd += warm * 0.42 * inBody * on * (0.3 + 0.7 * rimK);
+                    gAdd += warm * 0.35 * Cov(-d) * (1 - saturate(-d / 12)) * on;
+                    float front = Cov(r - reach + 40) * on;
+                    Over(c, a, float3(1, 1, 0.92), front * Cov(3 - abs(d - 1)));
+                }
+                else
+                {
+                    // Dark: ink soaking in from the outline (a ragged band, so thin parts fill first and a big body keeps
+                    // its middle), a blot where it landed, a violet line at every edge of it.
+                    float depth = (4 + 7 * _Hit.w + 0.18 * T) * (0.7 + 0.6 * VNoise(edgeP / 10 + seed));
+                    float e = max(min(depth - d, reach - r), reach * 0.35 - r);
+                    Over(c, a, lerp(float3(0.5, 0.28, 0.72), float3(0.11, 0.05, 0.15), Cov(e - 2.5)), lerp(0.95, 0.78, Cov(e - 2.5)) * inBody * Cov(e) * fade);
+                }
+            }
+
             fixed4 OutlineFrag(v2f IN) : SV_Target
             {
                 float2 uv = _PivotUv.xy + (IN.texcoord - _PivotUv.xy) * _Grow;
@@ -882,6 +1005,15 @@ Shader "Drakepg/StatusOutline"
                 float a = 0;
                 float3 c = rim;
 
+                if (_Mode > 27.5)
+                {
+                    // A hit spreading over the body and a little past it: see HitLook.
+                    float3 hc = 0;
+                    float ha = 0;
+                    HitLook((int)round(_Mode) - 28, uv, (uv - _PivotUv.xy) / px, hc, ha);
+                    ha *= IN.color.a;
+                    return fixed4(hc * ha + gAdd * IN.color.a, ha);
+                }
                 if (_Mode > 4.5)
                 {
                     // Painted on the paper body: see BodyLook.
