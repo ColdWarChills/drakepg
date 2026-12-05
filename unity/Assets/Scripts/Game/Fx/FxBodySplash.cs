@@ -24,7 +24,9 @@ namespace Drakepg
 
         /// <summary>BodyHit's style, a testing knob: 0 the game look; paper takes (designer, 2026-12-05: "more paper like,
         /// stylized"): 1 cut paper, 2 folded paper, 3 torn paper, 4 cut paper in stop-motion; bolder ones ("lean harder into
-        /// paper"): 5 pop-up book, 6 folded and cut, 7 a paper puppet on a stick (Fx/BodyHit.shader).</summary>
+        /// paper"): 5 pop-up book, 6 folded and cut, 7 a paper puppet on a stick; cut to the body's own shape ("more custom
+        /// to the character shapes"): 8 the outline grown out in layers behind it, 9 a paper copy of the outline peeling
+        /// off, 10 layers following its forms inward, 11 both 8 and 10 (Fx/BodyHit.shader).</summary>
         public static int BodyHitStyle = 0;
 
         static Material splashMaterial, hitMaterial;

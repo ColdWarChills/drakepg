@@ -40,7 +40,7 @@ Shader "Drakepg/BodyHit"
         [PerRendererData] _Hit ("Where it landed, -, power", Vector) = (0,0,0,1)
         [PerRendererData] _ShapeInfo ("Shape map px, flip, texel", Vector) = (1,1,0.002,0.002)
         [PerRendererData] _Smooth ("Ramp: 0 bands, 1 smooth", Float) = 0
-        [PerRendererData] _Style ("0 game look, 1 cut paper, 2 folded, 3 torn, 4 stop-motion, 5 pop-up, 6 folded and cut, 7 puppet", Float) = 0
+        [PerRendererData] _Style ("0 game look, 1 cut paper, 2 folded, 3 torn, 4 stop-motion, 5 pop-up, 6 folded and cut, 7 puppet, 8-11 cut to the body", Float) = 0
     }
 
     SubShader
@@ -1010,6 +1010,111 @@ Shader "Drakepg/BodyHit"
                 else PaperIce(pp, 0.45, 0, c, a);
             }
 
+            // ---- Paper cut to the body's own shape (`_Style` 8-11) ----
+            // 8 outline layers: the body's outline grown out in three sheets behind it (fire red, orange, yellow; ice blue to
+            // white), their edges cut into flames where they face up (ice: icicles where they face down), spreading round
+            // from the hit. 9 a paper double: the body's own outline cut in the element's colours, peeling back off it on a
+            // hinge at the feet, springing, then back in. 10 contour layers: the body covered in sheets that follow its forms
+            // inward (each limb its own), spreading from the hit, withdrawing into the middles of the parts. 11 both 8 and 10.
+
+            // Teeth cut along an outline at its point e (normal n): flames where it faces up (fire), icicles hanging where it
+            // faces down and short crystals where it faces up (ice); px they reach out.
+            float EdgeTeeth(float2 e, float2 n, float tl, bool fire, float seed)
+            {
+                float2 rel;
+                float3 cs = CellsRel(e / 15 + seed, rel);
+                float across = abs(dot(rel, float2(-n.y, n.x)));
+                float len = fire ? (10 + 26 * cs.z) * saturate(n.y * 0.9 + 0.35) * (1 + 0.15 * sin(tl * 11 + cs.z * 30))
+                                 : (8 + 22 * cs.z) * saturate(-n.y * 1.1 + 0.15) + (4 + 8 * cs.z) * saturate(n.y);
+                return len * saturate(1 - across * 2.2);
+            }
+
+            // Outline layer l at a point d px inside the outline (n, e there), grown as far as `on` (0-1); px inside.
+            float LayerSd(float d, float2 n, float2 e, float l, float on, float tl, bool fire, float seed)
+            {
+                float grow = (l < 0.5 ? 14 : (l < 1.5 ? 8 : 3.5)) * on;
+                float tooth = EdgeTeeth(e, n, tl, fire, seed + l * 3.7) * (l < 0.5 ? 1 : (l < 1.5 ? 0.66 : 0.36)) * on;
+                return (grow + tooth + d) / (1 + tooth * 0.12) - 0.6;
+            }
+
+            // The outline layers (`ang` 0), or the paper double turned back `ang` about the feet; laid behind the body.
+            void ShapeLayers(float2 pos, float tl, bool fire, float ang, inout float3 c, inout float a)
+            {
+                float H = max(40, _P.x), seed = _P.y;
+                float behind = 1 - Cov(DistAt(pos) + 0.5);
+                float2 q = pos, qX = pos + gLd * SHADOW_AT;
+                if (ang != 0)
+                {
+                    q = Turn(q, -ang) / 1.05;
+                    qX = Turn(qX, -ang) / 1.05;
+                }
+                float d, T, dX, TX;
+                float2 n, e, nX, eX;
+                ShapeAt(q, d, n, T, e);
+                ShapeAt(qX, dX, nX, TX, eX);
+                float reach = H * 1.2 * EaseOut(tl / 0.4);
+                float end = fire ? 1 - smoothstep(0.6, 1.0, tl) : 1 - smoothstep(0.95, 1.4, tl);
+                float on = saturate((reach - Travel(q, d, T, seed)) / 24) * end;
+                float onX = saturate((reach - Travel(qX, dX, TX, seed)) / 24) * end;
+                if (ang != 0)
+                {
+                    on = end * saturate(tl / 0.12);
+                    onX = on;
+                }
+                for (int l = 0; l < 3; l++)
+                {
+                    float3 col = fire ? (l == 0 ? float3(0.8, 0.17, 0.1) : (l == 1 ? float3(0.98, 0.5, 0.12) : float3(1, 0.85, 0.34)))
+                                      : (l == 0 ? float3(0.42, 0.66, 0.93) : (l == 1 ? float3(0.72, 0.88, 1) : float3(0.95, 0.98, 1)));
+                    Sheet(c, a, LayerSd(d, n, e, l, on, tl, fire, seed), LayerSd(dX, nX, eX, l, onX, tl, fire, seed), col, behind);
+                }
+            }
+
+            // How far back the paper double has turned (it peels off, springs, goes back in).
+            float DoubleAngle(float tl, bool fire)
+            {
+                float back = 1 - smoothstep(fire ? 0.55 : 0.85, fire ? 0.95 : 1.3, tl);
+                return (0.16 * EaseBack(tl / 0.2) + 0.04 * sin(tl * 14) * exp(-tl * 3)) * back;
+            }
+
+            // Contour layer l's edge at a point (d, T, e its shape, rr how far the hit travels to it, `pos` where it is): it
+            // starts l * 0.3 of the part's half thickness in from the outline, a little wavy, and on a big body (a part
+            // thicker than `cap` px) stops at k * cap in, so a thick body burns in a band along its edges and keeps its
+            // middle; withdraws as `end` goes 0 to 1. The spreading front is ragged, not a straight cut.
+            float ContourSd(float2 pos, float d, float T, float2 e, float rr, float l, float reach, float end, float tl, bool fire, float seed, float cap)
+            {
+                float2 rel;
+                float wob = fire ? (VNoise(e / 11 + float2(0, -tl * 2.5) + l * 5.1 + seed) - 0.5) * 0.35
+                                 : (CellsRel(e / 13 + l * 4.3 + seed, rel).x - 0.4) * 0.3;
+                float Tc = min(T, cap);
+                float thr = l * 0.3 + wob + end * 1.8;
+                float sd = d - thr * Tc + (l < 0.5 ? 3 : 0);
+                float k = l < 0.5 ? 1.6 : (l < 1.5 ? 1.35 : 1.1);
+                float inner = (k + wob) * cap - d;
+                float front = reach * (1 - 0.2 * l) - rr + (VNoise(pos / 16 + l * 2.3 + seed) - 0.5) * 34;
+                return min(min(sd, inner), front);
+            }
+
+            void ContourLayers(float2 pos, float tl, bool fire, inout float3 c, inout float a)
+            {
+                float H = max(40, _P.x), seed = _P.y, pw = saturate(_Hit.w);
+                float d, T, dX, TX;
+                float2 n, e, nX, eX;
+                float2 px = pos + gLd * SHADOW_AT;
+                ShapeAt(pos, d, n, T, e);
+                ShapeAt(px, dX, nX, TX, eX);
+                float reach = H * 0.6 * (0.6 + 0.5 * pw) * EaseOut(tl / 0.4);
+                float end = fire ? smoothstep(0.5, 1.05, tl) : smoothstep(0.85, 1.45, tl);
+                float rr = Travel(pos, d, T, seed), rrX = Travel(px, dX, TX, seed);
+                float cap = max(14, H * 0.08);
+                gAdd += (fire ? float3(1, 0.55, 0.2) : float3(0.2, 0.42, 0.65)) * 0.12 * Cov(d) * saturate((reach - rr) / 30) * (1 - end);
+                for (int l = 0; l < 3; l++)
+                {
+                    float3 col = fire ? (l == 0 ? float3(0.8, 0.17, 0.1) : (l == 1 ? float3(0.98, 0.5, 0.12) : float3(1, 0.85, 0.34)))
+                                      : (l == 0 ? float3(0.93, 0.97, 1) : (l == 1 ? float3(0.68, 0.86, 1) : float3(0.4, 0.64, 0.93)));
+                    Sheet(c, a, ContourSd(pos, d, T, e, rr, l, reach, end, tl, fire, seed, cap), ContourSd(px, dX, TX, eX, rrX, l, reach, end, tl, fire, seed, cap), col, 0.9);
+                }
+            }
+
             fixed4 HitFrag(v2f IN) : SV_Target
             {
                 float2 at = _GrowAt.z + _GrowAt.w > 0 ? _GrowAt.zw : _PivotUv.xy;
@@ -1026,6 +1131,19 @@ Shader "Drakepg/BodyHit"
                 {
                     if (_Mode < 0.5) FireHit(pos, _T, c, a);
                     else IceHit(pos, _T, c, a);
+                }
+                else if (st > 7.5)
+                {
+                    gStyle = 1;
+                    bool fire = _Mode < 0.5;
+                    if (st < 8.5) ShapeLayers(pos, _T, fire, 0, c, a);
+                    else if (st < 9.5) ShapeLayers(pos, _T, fire, DoubleAngle(_T, fire), c, a);
+                    else if (st < 10.5) ContourLayers(pos, _T, fire, c, a);
+                    else
+                    {
+                        ContourLayers(pos, _T, fire, c, a);
+                        ShapeLayers(pos, _T, fire, 0, c, a);
+                    }
                 }
                 else if (st > 4.5)
                 {
