@@ -23,7 +23,8 @@ namespace Drakepg
         public static float BodyHitSmooth = -1;
 
         /// <summary>BodyHit's style, a testing knob: 0 the game look; paper takes (designer, 2026-12-05: "more paper like,
-        /// stylized"): 1 cut paper, 2 folded paper, 3 torn paper, 4 cut paper in stop-motion (Fx/BodyHit.shader).</summary>
+        /// stylized"): 1 cut paper, 2 folded paper, 3 torn paper, 4 cut paper in stop-motion; bolder ones ("lean harder into
+        /// paper"): 5 pop-up book, 6 folded and cut, 7 a paper puppet on a stick (Fx/BodyHit.shader).</summary>
         public static int BodyHitStyle = 0;
 
         static Material splashMaterial, hitMaterial;

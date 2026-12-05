@@ -40,7 +40,7 @@ Shader "Drakepg/BodyHit"
         [PerRendererData] _Hit ("Where it landed, -, power", Vector) = (0,0,0,1)
         [PerRendererData] _ShapeInfo ("Shape map px, flip, texel", Vector) = (1,1,0.002,0.002)
         [PerRendererData] _Smooth ("Ramp: 0 bands, 1 smooth", Float) = 0
-        [PerRendererData] _Style ("0 game look, 1 cut paper, 2 folded, 3 torn, 4 stop-motion", Float) = 0
+        [PerRendererData] _Style ("0 game look, 1 cut paper, 2 folded, 3 torn, 4 stop-motion, 5 pop-up, 6 folded and cut, 7 puppet", Float) = 0
     }
 
     SubShader
@@ -470,6 +470,7 @@ Shader "Drakepg/BodyHit"
             static float gStyle = 0;
             static float gTear = 0;
             static float gTear2 = 0;
+            static float gPuppet = 0;   // drawn as the puppet (style 7): no marks on the body
 
             #define SHADOW_AT 4.5
 
@@ -487,7 +488,7 @@ Shader "Drakepg/BodyHit"
 
             // A sheet laid over: `sd` px inside its edge here, `sdX` the same SHADOW_AT px toward the light (its shadow
             // here, and which way its edge turns), `col` its colour, `k` how much of it there is.
-            void Sheet(inout float3 c, inout float a, float sd, float sdX, float3 col, float k)
+            void Sheet(inout float3 c, inout float a, float sd, float sdX, float3 col, float k, float dist)
             {
                 bool torn = gStyle > 2.5;
                 if (torn)
@@ -504,12 +505,17 @@ Shader "Drakepg/BodyHit"
                 else
                 {
                     float band = 1 - Soft(sd - 1.7, 0.7);
-                    float face = saturate((sd - sdX) / SHADOW_AT);
-                    float away = saturate((sdX - sd) / SHADOW_AT);
+                    float face = saturate((sd - sdX) / dist);
+                    float away = saturate((sdX - sd) / dist);
                     cc = lerp(cc, lerp(col, float3(1, 0.98, 0.93), 0.55), face * band);
                     cc = lerp(cc, col * 0.72, away * band * 0.6);
                 }
                 Over(c, a, cc, cov);
+            }
+
+            void Sheet(inout float3 c, inout float a, float sd, float sdX, float3 col, float k)
+            {
+                Sheet(c, a, sd, sdX, col, k, SHADOW_AT);
             }
 
             // A kite from `base` along `dir` (unit): L long, W half wide at `at` of the way; px inside its edge. `lit` above
@@ -527,15 +533,20 @@ Shader "Drakepg/BodyHit"
 
             // A flame tongue standing on `base`: round at its foot (w wide), a point h above, its upper part swaying (`ph`
             // the sway's phase); px inside its edge.
-            float Tongue(float2 p, float2 base, float h, float w, float ph)
+            float TongueB(float2 p, float2 base, float h, float w, float ph, float bend)
             {
                 if (h < 1 || w < 0.5) return -1e4;
                 float2 q = p - base;
                 float s = saturate(q.y / h);
-                float cx = w * 1.5 * sin(s * 2.8 + ph) * s * s;
+                float cx = w * bend * sin(s * 2.8 + ph) * s * s;
                 float hw = w * pow(1 - s, 1.15);
                 float spike = min(min((hw - abs(q.x - cx)) * 0.8, h - q.y), q.y + w * 0.3);
                 return SMax(spike, w - length(q), w * 0.4);
+            }
+
+            float Tongue(float2 p, float2 base, float h, float w, float ph)
+            {
+                return TongueB(p, base, h, w, ph, 1.5);
             }
 
             // Tongue k of the paper fire at time tl: where it stands, how tall and wide, its sway's phase. `jit` the
@@ -613,9 +624,12 @@ Shader "Drakepg/BodyHit"
                 float inBody = Cov(d);
                 float r = length(pos - _Hit.xy);
                 // The body lit warm, and a flat scorch mark left where it burned.
-                gAdd += float3(1, 0.55, 0.2) * 0.14 * inBody * saturate(1.2 - r / (H * 0.35)) * EaseOut(tl / 0.1) * (1 - smoothstep(0.5, 0.95, tl));
-                float burn = Fbm(pos / 9 + seed) * 0.6 + 1 - r / (H * 0.16);
-                Over(c, a, float3(0.26, 0.13, 0.07), 0.45 * inBody * Cov((burn - 0.95) * 25) * smoothstep(0.12, 0.3, tl) * (1 - smoothstep(0.85, 1.12, tl)));
+                if (gPuppet < 0.5)
+                {
+                    gAdd += float3(1, 0.55, 0.2) * 0.14 * inBody * saturate(1.2 - r / (H * 0.35)) * EaseOut(tl / 0.1) * (1 - smoothstep(0.5, 0.95, tl));
+                    float burn = Fbm(pos / 9 + seed) * 0.6 + 1 - r / (H * 0.16);
+                    Over(c, a, float3(0.26, 0.13, 0.07), 0.45 * inBody * Cov((burn - 0.95) * 25) * smoothstep(0.12, 0.3, tl) * (1 - smoothstep(0.85, 1.12, tl)));
+                }
 
                 // The flames: three sheets (red, orange, a yellow heart), each the tongues' outline at its own size.
                 float2 tb[6];
@@ -687,8 +701,11 @@ Shader "Drakepg/BodyHit"
                 // The body lit cold where it reaches, and a frost collar cut round its outline there.
                 float rr = Travel(pos, d, T, seed);
                 float near = saturate(1 - rr / R) * EaseOut((tl - 0.03 - rr / speed) / 0.2);
-                gAdd += float3(0.2, 0.42, 0.65) * 0.3 * inBody * near * (1 - smoothstep(0.9, 1.3, tl));
-                Sheet(c, a, Collar(pos, d, T, e, tl, R, speed), Collar(px, dX, TX, eX, tl, R, speed), float3(0.86, 0.95, 1), 1);
+                if (gPuppet < 0.5)
+                {
+                    gAdd += float3(0.2, 0.42, 0.65) * 0.3 * inBody * near * (1 - smoothstep(0.9, 1.3, tl));
+                    Sheet(c, a, Collar(pos, d, T, e, tl, R, speed), Collar(px, dX, TX, eX, tl, R, speed), float3(0.86, 0.95, 1), 1);
+                }
 
                 // The crystals: paper pieces growing out round the hit, a pale one with a smaller blue one on it (folded:
                 // one piece creased, two tones), breaking off later to fall, spinning and turning over.
@@ -744,6 +761,255 @@ Shader "Drakepg/BodyHit"
                 PaperStar(pos, tl, H, pw, float3(0.96, 0.99, 1), float3(0.55, 0.8, 1), c, a);
             }
 
+            // ---- Bolder paper looks (`_Style` 5-7) ----
+            // 5 a pop-up book: a flat card slaps onto the body where it lands and the pieces fold up out of it on hinges
+            // (back ones first), springing as they stand, then fold flat again. 6 folded and cut: one sheet folded in half,
+            // cut and opened out (fire a red sheet with holes cut in it over a yellow one; ice a paper snowflake unfolding
+            // like a fan). 7 a paper puppet: the cut paper fire or ice on a wooden stick, pushed up in front of the body,
+            // wobbled, pulled away.
+
+            // The card a pop-up stands on: a round sheet with a wavy edge, R across; px inside.
+            float PageSd(float2 p, float R, float seed)
+            {
+                float2 q = p - _Hit.xy;
+                float ang = atan2(q.y, q.x);
+                return (R * (1 + 0.1 * sin(ang * 5 + seed) + 0.05 * sin(ang * 9 + seed * 2.3)) - length(q)) * 0.85;
+            }
+
+            // How far a pop-up piece stands (0 flat, 1 up, a little over while it springs): up from `st`, folded down
+            // from `down`.
+            float PopUp(float tl, float st, float down)
+            {
+                float since = max(tl - st, 0);
+                float up = EaseBack((tl - st) / 0.14) * (1 + 0.07 * sin(since * 20) * exp(-since * 6));
+                float f = saturate((tl - down) / 0.13);
+                return up * (1 - f * f);
+            }
+
+            void PopFire(float2 pos, float tl, inout float3 c, inout float a)
+            {
+                float H = max(40, _P.x), seed = _P.y, pw = saturate(_Hit.w);
+                float d = DistAt(pos);
+                float r = length(pos - _Hit.xy);
+                gAdd += float3(1, 0.55, 0.2) * 0.14 * Cov(d) * saturate(1.2 - r / (H * 0.35)) * EaseOut(tl / 0.1) * (1 - smoothstep(0.6, 0.95, tl));
+                float pg = EaseBack(tl / 0.1) * (1 - EaseOut(saturate((tl - 0.88) / 0.15)));
+                float Rp = H * (0.15 + 0.05 * pw) * pg;
+                if (Rp > 0.5) Sheet(c, a, PageSd(pos, Rp, seed), PageSd(pos + gLd * 3, Rp, seed), float3(0.36, 0.11, 0.07), 1, 3);
+                for (int l = 0; l < 3; l++)
+                {
+                    float ws = l == 0 ? 1 : (l == 1 ? 0.64 : 0.34);
+                    float hs = l == 0 ? 0.95 : (l == 1 ? 0.7 : 0.44);
+                    float3 col = l == 0 ? float3(0.82, 0.18, 0.1) : (l == 1 ? float3(0.98, 0.52, 0.13) : float3(1, 0.86, 0.35));
+                    for (int m = 0; m < 6; m++)
+                    {
+                        float2 base;
+                        float h, w, ph;
+                        PaperTongue(m, 0.35, 0, base, h, w, ph);
+                        float up = PopUp(tl, 0.03 + l * 0.06 + m * 0.012, 0.62 + (2 - l) * 0.06 + m * 0.012);
+                        if (up < 0.02) continue;
+                        h *= hs;
+                        w *= ws;
+                        // Standing up out of the card: foreshortened about its hinge, the bottom of its foot.
+                        float2 hb = base - float2(0, w * 0.9);
+                        float dist = 3 + 5 * saturate(up);
+                        float2 q0 = pos - hb, q1 = pos + gLd * dist - hb;
+                        float k = min(1, up);
+                        float s0 = TongueB(hb + float2(q0.x, q0.y / up), base, h, w, ph, 0.8) * k;
+                        float s1 = TongueB(hb + float2(q1.x, q1.y / up), base, h, w, ph, 0.8) * k;
+                        Sheet(c, a, s0, s1, col * lerp(0.58, 1, saturate(up)), 1, dist);
+                    }
+                }
+            }
+
+            void PopIce(float2 pos, float tl, inout float3 c, inout float a)
+            {
+                float H = max(40, _P.x), seed = _P.y, pw = saturate(_Hit.w);
+                float d = DistAt(pos);
+                float r = length(pos - _Hit.xy);
+                gAdd += float3(0.2, 0.42, 0.65) * 0.25 * Cov(d) * saturate(1.2 - r / (H * 0.35)) * EaseOut(tl / 0.1) * (1 - smoothstep(0.85, 1.2, tl));
+                float pg = EaseBack(tl / 0.1) * (1 - EaseOut(saturate((tl - 1.15) / 0.15)));
+                float Rp = H * (0.14 + 0.05 * pw) * pg;
+                if (Rp > 0.5) Sheet(c, a, PageSd(pos, Rp, seed), PageSd(pos + gLd * 3, Rp, seed), float3(0.8, 0.9, 0.98), 1, 3);
+                for (int i = 0; i < 7; i++)
+                {
+                    float2 base, dir;
+                    float L, W, b, tS;
+                    Spike(i, base, dir, L, W, b, tS);
+                    float up = PopUp(tl, 0.04 + i * 0.03, 0.88 + i * 0.025);
+                    if (up < 0.02) continue;
+                    // Foreshortened along its length about its root.
+                    float2 pp = float2(-dir.y, dir.x);
+                    float dist = 3 + 5 * saturate(up);
+                    float2 q0 = pos - base, q1 = pos + gLd * dist - base;
+                    float2 m0 = base + dir * (dot(q0, dir) / up) + pp * dot(q0, pp);
+                    float2 m1 = base + dir * (dot(q1, dir) / up) + pp * dot(q1, pp);
+                    float lit, litX;
+                    float k = min(1, up);
+                    float s0 = Kite(m0, base, dir, L, W, 0.32, lit) * k, s1 = Kite(m1, base, dir, L, W, 0.32, litX) * k;
+                    float3 cc = lerp(float3(0.5, 0.75, 0.97) * 0.72, float3(0.77, 0.92, 1), Soft(lit, 0.6)) * lerp(0.6, 1, saturate(up));
+                    Sheet(c, a, s0, s1, cc, 1, dist);
+                }
+            }
+
+            // The cut fire's outline at q (sheet px from the fold's foot; the folded half mirrored): a tall straight tongue
+            // on the fold, two curling out either side.
+            float CutFlame(float2 q, float s, float w)
+            {
+                float2 p = float2(abs(q.x), q.y);
+                float f = TongueB(p, float2(0, 0), s * 1.3, w * 0.95, 0, 0);
+                f = SMax(f, TongueB(p, float2(w * 1.15, -w * 0.1), s * 0.95, w * 0.78, -1.2, 1.2), 3);
+                f = SMax(f, TongueB(p, float2(w * 2.15, -w * 0.3), s * 0.6, w * 0.6, -1.2, 1.4), 3);
+                return f;
+            }
+
+            // The holes cut in it: a flame in the middle, a drop and a dot in each side tongue, half moons along the foot.
+            float CutHoles(float2 q, float s, float w)
+            {
+                float2 p = float2(abs(q.x), q.y);
+                float h = TongueB(p, float2(0, s * 0.24), s * 0.48, w * 0.36, 0, 0);
+                h = max(h, TongueB(p, float2(w * 1.2, s * 0.14), s * 0.36, w * 0.27, -1.2, 1.0));
+                h = max(h, w * 0.13 - length(p - float2(w * 1.38, s * 0.64)));
+                h = max(h, TongueB(p, float2(w * 2.2, -w * 0.02), s * 0.22, w * 0.2, -1.2, 1.0));
+                h = max(h, min(w * 0.26 - length(p - float2(w * 0.6, -w * 0.32)), length(p - float2(w * 0.6, -w * 0.2)) - w * 0.26));
+                return h;
+            }
+
+            // The folded-and-cut fire at p: the red sheet's and the yellow one's edges (px inside), how far open the folded
+            // half is, and how far across from the fold p is.
+            void CutFireSd(float2 p, float tl, out float top, out float back, out float open, out float side)
+            {
+                float H = max(40, _P.x), pw = saturate(_Hit.w);
+                float o = EaseOut(saturate((tl - 0.02) / 0.24));
+                float cl = saturate((tl - 0.68) / 0.18);
+                o *= 1 - cl * cl;
+                float fall = saturate((tl - 0.82) / 0.3);
+                float grow = lerp(0.55, 1, EaseBack(tl / 0.16));
+                float2 q = (p - (_Hit.xy + float2(0, -H * 0.08 - H * 0.45 * fall * fall))) / grow;
+                q.y /= 1 + 0.04 * sin(tl * 9);
+                q.x -= 0.07 * sin(tl * 6.5) * max(q.y, 0);
+                side = q.x;
+                float k = grow;
+                if (q.x < 0)
+                {
+                    q.x /= max(o, 0.03);
+                    k *= max(o, 0.03);
+                }
+                float s = H * (0.21 + 0.08 * pw), w = s * 0.24;
+                float f = CutFlame(q, s, w);
+                top = min(f, -CutHoles(q, s, w)) * k;
+                back = (f + 5) * k;
+                open = o;
+            }
+
+            void CutFire(float2 pos, float tl, inout float3 c, inout float a)
+            {
+                float H = max(40, _P.x);
+                float d = DistAt(pos);
+                float r = length(pos - _Hit.xy);
+                gAdd += float3(1, 0.55, 0.2) * 0.14 * Cov(d) * saturate(1.2 - r / (H * 0.35)) * EaseOut(tl / 0.1) * (1 - smoothstep(0.6, 0.95, tl));
+                float t0, b0, o0, sd0, t1, b1, o1, sd1;
+                CutFireSd(pos, tl, t0, b0, o0, sd0);
+                CutFireSd(pos + gLd * SHADOW_AT, tl, t1, b1, o1, sd1);
+                float fade = 1 - smoothstep(0.95, 1.12, tl);
+                float shade = sd0 < 0 ? lerp(0.6, 1, o0) : 1;
+                Sheet(c, a, b0, b1, float3(1, 0.8, 0.3) * shade, fade);
+                float3 red = float3(0.82, 0.18, 0.1) * shade;
+                red = lerp(red * 0.75, red, Soft(abs(sd0) - 0.7, 0.5));
+                Sheet(c, a, t0, t1, red, fade);
+            }
+
+            // A paper snowflake's edge at q (from its middle, turned): six arms with two branches and a pointed tip each, a
+            // ring with a hole in the middle; px inside. `wedge` which twelfth q is in (its fold).
+            float FlakeSd(float2 q, float R, out float wedge, out float aa)
+            {
+                float r = length(q);
+                aa = atan2(q.y, q.x);
+                aa = aa < 0 ? aa + 6.2832 : aa;
+                wedge = floor(aa / 0.5236);
+                float a6 = fmod(aa, 1.0472);
+                a6 = a6 > 0.5236 ? 1.0472 - a6 : a6;
+                float2 p = r * float2(cos(a6), sin(a6));
+                float hw = max(R * 0.075, 1.4);
+                float f = min(hw - abs(p.y), R * 0.8 - p.x);
+                float lit;
+                f = max(f, Kite(p, float2(R * 0.66, 0), float2(1, 0), R * 0.36, R * 0.13, 0.4, lit));
+                float2 bd = float2(0.5, 0.866);
+                for (int k = 0; k < 2; k++)
+                {
+                    float2 o = float2(R * (k == 0 ? 0.36 : 0.6), 0);
+                    float u = clamp(dot(p - o, bd), 0, R * (k == 0 ? 0.3 : 0.2));
+                    f = max(f, hw * 0.85 - length(p - o - bd * u));
+                }
+                f = max(f, min(R * 0.27 - r, r - R * 0.17));
+                f = max(f, R * 0.1 - r);
+                f = min(f, r - R * 0.045);
+                return f;
+            }
+
+            // A snowflake at `ctr`, R across, unfolding like a fan from `st`, turning; at the end it turns over and falls.
+            float CutIceSd(float2 p, float2 ctr, float R, float tl, float st, float rot, float H, out float tone)
+            {
+                float o = EaseOut(saturate((tl - st) / 0.3));
+                float fl = saturate((tl - 0.95) / 0.5);
+                float2 q = Turn(p - (ctr - float2(0, H * 0.4 * fl * fl)), -(tl * 1.1 + rot));
+                q.x /= max(abs(cos(fl * 4.5)), 0.06);
+                float wedge, aa;
+                float f = FlakeSd(q, R, wedge, aa);
+                float r = length(q);
+                if (o < 0.999) f = min(f, min(aa * r, (o * 6.2832 - aa) * r));
+                if (o < 0.01) f = -1e3;
+                float tw = frac(aa / 0.5236);
+                float e = min(tw, 1 - tw) * 0.5236 * r;
+                float t0 = fmod(wedge, 2) < 0.5 ? 1 : 0.84;
+                tone = lerp(t0, 1.84 - t0, 0.5 * (1 - saturate(e / 0.8)));
+                return f;
+            }
+
+            void CutIce(float2 pos, float tl, inout float3 c, inout float a)
+            {
+                float H = max(40, _P.x), seed = _P.y, pw = saturate(_Hit.w);
+                float d = DistAt(pos);
+                float r = length(pos - _Hit.xy);
+                gAdd += float3(0.2, 0.42, 0.65) * 0.25 * Cov(d) * saturate(1.2 - r / (H * 0.35)) * EaseOut(tl / 0.1) * (1 - smoothstep(0.85, 1.2, tl));
+                float R = H * (0.17 + 0.06 * pw);
+                float fade = 1 - smoothstep(1.25, 1.5, tl);
+                float2 sx = gLd * SHADOW_AT;
+                for (int k = 0; k < 3; k++)
+                {
+                    float2 ctr = _Hit.xy + (k == 0 ? float2(-H * 0.17, H * 0.15) : (k == 1 ? float2(H * 0.16, H * 0.2) : float2(0, 0)));
+                    float rr = k < 2 ? R * 0.4 : R;
+                    float st = k < 2 ? 0.12 + 0.08 * k : 0.02;
+                    float rot = seed + k * 1.7;
+                    float tone, toneX;
+                    float s0 = CutIceSd(pos, ctr, rr, tl, st, rot, H, tone), s1 = CutIceSd(pos + sx, ctr, rr, tl, st, rot, H, toneX);
+                    Sheet(c, a, s0, s1, float3(0.88, 0.95, 1) * tone, fade);
+                }
+            }
+
+            // The paper puppet: the cut paper fire (or folded ice) held still on a wooden stick, pushed up in front of the
+            // body with a wobble, pulled down out of sight at the end.
+            void Puppet(float2 pos, float tl, bool fire, inout float3 c, inout float a)
+            {
+                float H = max(40, _P.x), pw = saturate(_Hit.w);
+                PaperStar(pos, tl, H, pw, fire ? float3(1, 0.93, 0.62) : float3(0.96, 0.99, 1), fire ? float3(1, 0.6, 0.18) : float3(0.55, 0.8, 1), c, a);
+                float up = EaseBack(tl / 0.22);
+                float gone = saturate((tl - (fire ? 0.75 : 1.05)) / 0.22);
+                float2 piv = _Hit.xy - float2(0, H * 0.55);
+                float2 off = float2(0, -H * 0.5 * (1 - up) - H * 0.75 * gone * gone);
+                float ang = 0.14 * sin(tl * 13) * exp(-tl * 2.5) + 0.05 * sin(tl * 6.5 + 1);
+                float2 pp = Turn(pos - piv - off, -ang) + piv;
+                float2 ppX = Turn(pos + gLd * SHADOW_AT - piv - off, -ang) + piv;
+                float2 sa = float2(_Hit.x, _Hit.y - H * 0.62), sb = float2(_Hit.x, _Hit.y - H * 0.03);
+                float s0 = 3.5 - length(pp - float2(_Hit.x, clamp(pp.y, sa.y, sb.y)));
+                float s1 = 3.5 - length(ppX - float2(_Hit.x, clamp(ppX.y, sa.y, sb.y)));
+                float3 wood = lerp(float3(0.46, 0.29, 0.16), float3(0.66, 0.46, 0.27), Soft(1.2 - abs(pp.x - _Hit.x + 1), 0.6));
+                Sheet(c, a, s0, s1, wood, 1);
+                gPuppet = 1;
+                gStyle = fire ? 1 : 2;
+                if (fire) PaperFire(pp, 0.3, 0, c, a);
+                else PaperIce(pp, 0.45, 0, c, a);
+            }
+
             fixed4 HitFrag(v2f IN) : SV_Target
             {
                 float2 at = _GrowAt.z + _GrowAt.w > 0 ? _GrowAt.zw : _PivotUv.xy;
@@ -760,6 +1026,21 @@ Shader "Drakepg/BodyHit"
                 {
                     if (_Mode < 0.5) FireHit(pos, _T, c, a);
                     else IceHit(pos, _T, c, a);
+                }
+                else if (st > 4.5)
+                {
+                    gStyle = 1;
+                    if (st < 5.5)
+                    {
+                        if (_Mode < 0.5) PopFire(pos, _T, c, a);
+                        else PopIce(pos, _T, c, a);
+                    }
+                    else if (st < 6.5)
+                    {
+                        if (_Mode < 0.5) CutFire(pos, _T, c, a);
+                        else CutIce(pos, _T, c, a);
+                    }
+                    else Puppet(pos, _T, _Mode < 0.5, c, a);
                 }
                 else
                 {
