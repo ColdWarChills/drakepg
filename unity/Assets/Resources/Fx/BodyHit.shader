@@ -31,7 +31,8 @@ Shader "Drakepg/BodyHit"
         [PerRendererData] _UvRect ("Sprite rect in uv", Vector) = (0,0,1,1)
         [PerRendererData] _PivotUv ("Pivot in uv", Vector) = (0.5,0,0,0)
         [PerRendererData] _Px ("One design px in uv", Vector) = (0.004,0.004,0,0)
-        [PerRendererData] _Grow ("Quad grown by", Float) = 1.45
+        [PerRendererData] _Grow ("Quad grown by", Float) = 1.7
+        [PerRendererData] _GrowAt ("Grown about: object xy, uv zw", Vector) = (0,0,0,0)
         [PerRendererData] _Mode ("0 fire, 1 ice", Float) = 0
         [PerRendererData] _T ("Seconds since the hit", Float) = 0
         [PerRendererData] _P ("Height, seed", Vector) = (200,0,0,0)
@@ -70,6 +71,7 @@ Shader "Drakepg/BodyHit"
             float4 _PivotUv;
             float4 _Px;
             float _Grow;
+            float4 _GrowAt;
             float _Mode;
             float _T;
             float4 _P;
@@ -90,8 +92,8 @@ Shader "Drakepg/BodyHit"
 
             v2f HitVert(appdata_t IN)
             {
-                // Grown first, then bent with the body.
-                IN.vertex.xy *= _Grow;
+                // Grown about the picture's middle (room on every side, below the feet too), then bent with the body.
+                IN.vertex.xy = _GrowAt.xy + (IN.vertex.xy - _GrowAt.xy) * _Grow;
                 IN.vertex = BendVertex(IN.vertex);
                 return SpriteVert(IN);
             }
@@ -457,7 +459,8 @@ Shader "Drakepg/BodyHit"
 
             fixed4 HitFrag(v2f IN) : SV_Target
             {
-                float2 uv = _PivotUv.xy + (IN.texcoord - _PivotUv.xy) * _Grow;
+                float2 at = _GrowAt.z + _GrowAt.w > 0 ? _GrowAt.zw : _PivotUv.xy;
+                float2 uv = at + (IN.texcoord - at) * _Grow;
                 float2 pos = (uv - _PivotUv.xy) / _Px.xy;
                 gAA = max(max(fwidth(pos.x), fwidth(pos.y)), 0.05);
                 gAdd = 0;
@@ -465,7 +468,9 @@ Shader "Drakepg/BodyHit"
                 float a = 0;
                 if (_Mode < 0.5) FireHit(pos, _T, c, a);
                 else IceHit(pos, _T, c, a);
-                float k = IN.color.a;
+                // Faded out toward the quad's own border, so nothing ever ends in a straight cut there.
+                float2 q = (IN.texcoord - _UvRect.xy) / (_UvRect.zw - _UvRect.xy);
+                float k = IN.color.a * smoothstep(0, 0.07, min(min(q.x, 1 - q.x), min(q.y, 1 - q.y)));
                 return fixed4(c * a * k + gAdd * k, a * k);
             }
         ENDCG

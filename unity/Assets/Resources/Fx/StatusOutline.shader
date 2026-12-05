@@ -10,8 +10,9 @@
 // Burn); modes 5-17 painted on the body (BodyLook: Poison, Bleed, Shadow Rot, Chill, Freeze, Shock, Weaken, Stone
 // Skin, Bark Hide, Iron Skin, Expose's torn flap, Marked, Spores); modes 18-21 follow the body's own forms through its
 // shape map (`_Shape`, Fx/FxBodyShape.cs): Iron Skin, Stone Skin, Freeze, Bark Hide; 22-27 Chill, Shadow Rot, Shock,
-// Weaken, Poison, Bleed. The quad is grown `_Grow` times about the pivot so there is room round the
-// picture; samples outside the sprite's own rect are empty. Premultiplied output; `_T` the look's own clock (seconds).
+// Weaken, Poison, Bleed. The quad is grown `_Grow` times about `_GrowAt` (the pivot when unset; the picture's middle for
+// the hits, so there is room on every side) so there is room round the picture; samples outside the sprite's own rect are
+// empty. Premultiplied output; `_T` the look's own clock (seconds).
 // Bend.cginc and its properties as in FxSprite.shader, so the outline bends with the body.
 Shader "Drakepg/StatusOutline"
 {
@@ -35,6 +36,7 @@ Shader "Drakepg/StatusOutline"
         [PerRendererData] _PivotUv ("Pivot in uv", Vector) = (0.5,0,0,0)
         [PerRendererData] _Px ("One design px in uv", Vector) = (0.004,0.004,0,0)
         [PerRendererData] _Grow ("Quad grown by", Float) = 1.2
+        [PerRendererData] _GrowAt ("Grown about: object xy, uv zw (0 the pivot)", Vector) = (0,0,0,0)
         [PerRendererData] _Mode ("0 edge, 1 flames, 2 singed, 3 lit, 4 holes, 5+ painted on the body", Float) = 0
         [PerRendererData] _Width ("Edge width px", Float) = 8
         [PerRendererData] _Reach ("Flame reach px", Float) = 40
@@ -77,6 +79,7 @@ Shader "Drakepg/StatusOutline"
             float4 _PivotUv;
             float4 _Px;
             float _Grow;
+            float4 _GrowAt;
             float _Mode;
             float _Width;
             float _Reach;
@@ -100,7 +103,7 @@ Shader "Drakepg/StatusOutline"
             v2f OutlineVert(appdata_t IN)
             {
                 // Grown first, then bent: a texel lands where the body's own copy of it does.
-                IN.vertex.xy *= _Grow;
+                IN.vertex.xy = _GrowAt.xy + (IN.vertex.xy - _GrowAt.xy) * _Grow;
                 IN.vertex = BendVertex(IN.vertex);
                 return SpriteVert(IN);
             }
@@ -889,7 +892,17 @@ Shader "Drakepg/StatusOutline"
                 float d, T;
                 float2 n;
                 ShapeAt(uv, d, n, T);
-                if (uv.x < _UvRect.x || uv.y < _UvRect.y || uv.x > _UvRect.z || uv.y > _UvRect.w) d = -100;
+                float2 su = (uv - _UvRect.xy) / (_UvRect.zw - _UvRect.xy);
+                if (any(su != saturate(su)))
+                {
+                    // Past the picture's own rect: measured to the nearest outline point at its border, so a look carries
+                    // on out there as it does inside (not cut at the rect).
+                    float2 e = (lerp(_UvRect.xy, _UvRect.zw, ShapeRaw(saturate(su)).gb) - _PivotUv.xy) / _Px.xy;
+                    float2 v = pos - e;
+                    float l = length(v);
+                    d = -l;
+                    n = l > 1e-3 ? v / l : float2(0, 1);
+                }
                 float2 edgeP = pos + n * d;
                 // How far the hit has to travel to get here: nearer along the outline than through the middle, so the
                 // front runs round the body's own shape first, and ragged, not a circle.
@@ -996,7 +1009,8 @@ Shader "Drakepg/StatusOutline"
 
             fixed4 OutlineFrag(v2f IN) : SV_Target
             {
-                float2 uv = _PivotUv.xy + (IN.texcoord - _PivotUv.xy) * _Grow;
+                float2 at = _GrowAt.z + _GrowAt.w > 0 ? _GrowAt.zw : _PivotUv.xy;
+                float2 uv = at + (IN.texcoord - at) * _Grow;
                 // Taken here, before any branch or early return (see gAA).
                 float2 pos0 = (uv - _PivotUv.xy) / _Px.xy;
                 gAA = max(max(fwidth(pos0.x), fwidth(pos0.y)), 0.05);
@@ -1011,8 +1025,11 @@ Shader "Drakepg/StatusOutline"
                     float3 hc = 0;
                     float ha = 0;
                     HitLook((int)round(_Mode) - 28, uv, (uv - _PivotUv.xy) / px, hc, ha);
-                    ha *= IN.color.a;
-                    return fixed4(hc * ha + gAdd * IN.color.a, ha);
+                    // Faded out toward the quad's own border, so nothing ever ends in a straight cut there.
+                    float2 q = (IN.texcoord - _UvRect.xy) / (_UvRect.zw - _UvRect.xy);
+                    float k = IN.color.a * smoothstep(0, 0.07, min(min(q.x, 1 - q.x), min(q.y, 1 - q.y)));
+                    ha *= k;
+                    return fixed4(hc * ha + gAdd * k, ha);
                 }
                 if (_Mode > 4.5)
                 {

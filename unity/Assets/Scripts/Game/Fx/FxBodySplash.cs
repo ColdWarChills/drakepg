@@ -40,7 +40,7 @@ namespace Drakepg
             if (!BodyHits) return false;
             int el = System.Array.IndexOf(BodyHitElements, element);
             if (el < 0 || !Load(ref hitMaterial, "Fx/BodyHit", "body hit")) return false;
-            return Spread(world, body, x, y, element, power, hitMaterial, el, BodyHitSeconds[el], false, 1.45f, BodyHitSmooth >= 0 ? BodyHitSmooth : BodyHitRamps[el]);
+            return Spread(world, body, x, y, element, power, hitMaterial, el, BodyHitSeconds[el], false, 1.7f, BodyHitSmooth >= 0 ? BodyHitSmooth : BodyHitRamps[el]);
         }
 
         /// <summary>`element` landing at (x, y) in `world` (design px) on `body`, `power` 0-1 as ElementBurst's: the paper
@@ -50,7 +50,7 @@ namespace Drakepg
             if (!BodySplashes) return;
             int el = System.Array.IndexOf(PaperHitElements, element);
             if (el < 0 || !Load(ref splashMaterial, "Fx/StatusOutline", "hit splash")) return;
-            Spread(world, body, x, y, element, power, splashMaterial, 28 + el, SplashSeconds, true, 1.3f, 0);
+            Spread(world, body, x, y, element, power, splashMaterial, 28 + el, SplashSeconds, true, 1.5f, 0);
         }
 
         static bool Load(ref Material m, string shader, string name)
@@ -63,7 +63,8 @@ namespace Drakepg
         }
 
         /// <summary>A copy of `body` drawn with `mat` in `mode` for `seconds`, following it, told where the hit landed.
-        /// `held`: time in held poses of 12 a second (the paper looks), else smooth.</summary>
+        /// `held`: time in held poses of 12 a second (the paper looks), else smooth. Its quad is `grow` times the picture,
+        /// grown about the middle, and the shaders fade out toward that quad's border, so no effect ends in a straight cut.</summary>
         static bool Spread(Transform world, SpriteRenderer body, float x, float y, string element, float power, Material mat, int mode,
             float seconds, bool held, float grow, float smooth)
         {
@@ -118,6 +119,9 @@ namespace Drakepg
                 blk.SetVector("_PivotUv", new Vector4((rect.x + sprite.pivot.x) / tex.width, (rect.y + sprite.pivot.y) / tex.height, 0, 0));
                 blk.SetVector("_Px", new Vector4(rect.width / tex.width / Mathf.Max(1, wPx), rect.height / tex.height / Mathf.Max(1, hPx), 0, 0));
                 blk.SetFloat("_Grow", grow);
+                // Grown about the picture's middle, not its feet, so there is as much room below and to the sides as above.
+                blk.SetVector("_GrowAt", new Vector4((rect.width * 0.5f - sprite.pivot.x) / ppu, (rect.height * 0.5f - sprite.pivot.y) / ppu,
+                    rect.center.x / tex.width, rect.center.y / tex.height));
                 blk.SetFloat("_Mode", mode);
                 blk.SetFloat("_T", clock);
                 blk.SetFloat("_Smooth", smooth);
