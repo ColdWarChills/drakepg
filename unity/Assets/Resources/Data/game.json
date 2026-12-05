@@ -3813,7 +3813,7 @@
    "type": "book",
    "skillId": "bloodlust",
    "name": "Bloodlust Book",
-   "description": "Teaches Bloodlust (Warrior only, level 10): 1.6x damage. Heal half the damage dealt.",
+   "description": "Teaches Bloodlust (Warrior only, level 10): 1.6x damage. Heal half the damage dealt. Double damage on a target with Expose.",
    "price": 400,
    "iconColor": 9268835
   },
@@ -3840,7 +3840,7 @@
    "type": "book",
    "skillId": "titans_wrath",
    "name": "Titan's Wrath Book",
-   "description": "Teaches Titan's Wrath (Warrior only, level 20): A blow that shakes mountains. 4x damage.",
+   "description": "Teaches Titan's Wrath (Warrior only, level 20): A blow that shakes mountains. 4x damage. Double damage on a target with Weaken.",
    "price": 800,
    "iconColor": 9268835
   },
@@ -3849,7 +3849,7 @@
    "type": "book",
    "skillId": "meteor",
    "name": "Meteor Book",
-   "description": "Teaches Meteor (Mage only, level 5): Call down a falling star. 3x Fire damage.",
+   "description": "Teaches Meteor (Mage only, level 5): Call down a falling star. 3x Fire damage. Double damage on a target with Chill.",
    "price": 200,
    "iconColor": 16754483
   },
@@ -3876,7 +3876,7 @@
    "type": "book",
    "skillId": "sunburst",
    "name": "Sunburst Book",
-   "description": "Teaches Sunburst (Mage only, level 8): 2x Light damage. Heal 40% of the damage dealt.",
+   "description": "Teaches Sunburst (Mage only, level 8): 2x Light damage. Heal 40% of the damage dealt. Double damage on a target with Shadow Rot.",
    "price": 320,
    "iconColor": 16775382
   },
@@ -3939,7 +3939,7 @@
    "type": "book",
    "skillId": "fan_of_knives",
    "name": "Fan of Knives Book",
-   "description": "Teaches Fan of Knives (Rogue only, level 7): Five thrown knives at 0.5x each.",
+   "description": "Teaches Fan of Knives (Rogue only, level 7): Five thrown knives at 0.5x each. Double damage on a target with Bleed.",
    "price": 280,
    "iconColor": 9268835
   },
@@ -4322,6 +4322,10 @@
    "cooldown": 3,
    "kind": "damage",
    "power": 2.4,
+   "payoff": {
+    "status": "expose",
+    "bonus": 0.5
+   },
    "fx": "heavy"
   },
   {
@@ -4397,7 +4401,11 @@
    "cooldown": 4,
    "kind": "damage",
    "power": 1.6,
-   "lifesteal": 0.5
+   "lifesteal": 0.5,
+   "payoff": {
+    "status": "expose",
+    "bonus": 1
+   }
   },
   {
    "id": "earthshaker",
@@ -4447,6 +4455,10 @@
    "cooldown": 7,
    "kind": "damage",
    "power": 4,
+   "payoff": {
+    "status": "weaken",
+    "bonus": 1
+   },
    "fx": "heavy",
    "epic": true
   },
@@ -4500,6 +4512,10 @@
    "damageType": "magic",
    "element": "fire",
    "power": 3,
+   "payoff": {
+    "status": "chill",
+    "bonus": 1
+   },
    "fx": "heavy"
   },
   {
@@ -4513,6 +4529,10 @@
    "element": "energy",
    "power": 0.7,
    "hits": 3,
+   "payoff": {
+    "status": "chill",
+    "bonus": 0.5
+   },
    "applies": [
     {
      "status": "shock",
@@ -4581,7 +4601,11 @@
    "damageType": "magic",
    "element": "light",
    "power": 2,
-   "lifesteal": 0.4
+   "lifesteal": 0.4,
+   "payoff": {
+    "status": "shadow_rot",
+    "bonus": 1
+   }
   },
   {
    "id": "shadow_hex",
@@ -4652,7 +4676,11 @@
    "cooldown": 1,
    "kind": "damage",
    "power": 0.8,
-   "hits": 2
+   "hits": 2,
+   "payoff": {
+    "status": "poison",
+    "bonus": 0.5
+   }
   },
   {
    "id": "bandage",
@@ -4705,7 +4733,11 @@
    "cooldown": 4,
    "kind": "damage",
    "power": 2.6,
-   "critBonus": 0.3
+   "critBonus": 0.3,
+   "payoff": {
+    "status": "expose",
+    "bonus": 0.5
+   }
   },
   {
    "id": "smoke_bomb",
@@ -4763,7 +4795,11 @@
    "cooldown": 3,
    "kind": "damage",
    "power": 0.5,
-   "hits": 5
+   "hits": 5,
+   "payoff": {
+    "status": "bleed",
+    "bonus": 1
+   }
   },
   {
    "id": "hemorrhage",

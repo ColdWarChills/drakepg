@@ -33,7 +33,7 @@ function n(v: number): string {
 export function eventText(e: BattleEvent): string {
   switch (e.kind) {
     case 'hit':
-      return `hit ${e.source} ${e.moveId} ${n(e.damage)}${e.crit ? ' crit' : ''}${e.effect ? ` ${e.effect}` : ''}${e.absorbed ? ' absorbed' : ''}${e.shellLeft !== undefined ? ` shell${e.shellLeft}` : ''}`;
+      return `hit ${e.source} ${e.moveId} ${n(e.damage)}${e.crit ? ' crit' : ''}${e.effect ? ` ${e.effect}` : ''}${e.absorbed ? ' absorbed' : ''}${e.shellLeft !== undefined ? ` shell${e.shellLeft}` : ''}${e.payoff ? ` payoff ${e.payoff}` : ''}`;
     case 'miss':
       return `miss ${e.source} ${e.moveId}`;
     case 'heal':
@@ -140,6 +140,8 @@ for (const cls of ['warrior', 'mage', 'rogue'] as ClassId[]) {
   const guard = db.room('road_gate').boss!.byClass![cls]!;
   cases.push({ name: `road ${guard}`, cls, chapter: 1, monster: () => db.monster(guard), zoneId: 'road' });
 }
+// A status payoff: Gas Shot poisons, then Twin Cut hits the poisoned monster harder.
+cases.push({ name: 'books sunken_revenant', cls: 'rogue', chapter: 2, monster: () => db.monster('sunken_revenant'), zoneId: 'fen', books: ['gas_shot', 'twin_cut'] });
 
 const fights = [];
 for (const c of cases) {

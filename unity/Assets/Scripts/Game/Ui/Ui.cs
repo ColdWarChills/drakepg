@@ -157,11 +157,25 @@ namespace Drakepg
 
         static readonly Dictionary<GameScreen, int> toasts = new Dictionary<GameScreen, int>();
 
-        /// <summary>Damage numbers, "+40 HP": pops in, drifts up and fades (floatText()).</summary>
-        public static void FloatText(float x, float y, string text, Color color, float size = 32, string tag = null)
+        /// <summary>A floating label's half height (its inked text with the outline) per px of font size.</summary>
+        const float FloatHalf = 0.32f;
+
+        /// <summary>
+        /// Damage numbers, "+40 HP": pops in, drifts up and fades (floatText()). `ceiling`: the highest y any of its text's
+        /// top edge may start at (no ceiling: free).
+        /// </summary>
+        public static void FloatText(float x, float y, string text, Color color, float size = 32, string tag = null,
+            float ceiling = float.NegativeInfinity)
         {
             var screen = GameRoot.I.Screen;
             if (screen?.Root == null) return;
+            // The lowest centre that starts the number and its tag, tilt included, under the ceiling.
+            var tagSize = Mathf.Round(size * 0.5f);
+            var minY = ceiling + FloatHalf * size;
+            if (tag != null)
+                minY = Mathf.Max(minY, ceiling + FloatHalf * tagSize + 0.5f * tag.Length * 0.55f * tagSize * Mathf.Sin(8 * Mathf.Deg2Rad) + size * 0.9f);
+            // Too high: mirrored below the line, so later hits of a combo spread downward instead of piling on it.
+            if (y < minY) y = minY + (minY - y);
             var jitter = UnityEngine.Random.Range(-24f, 24f);
             var label = Text(screen.Root, x + jitter, y, text, size, color, true, 0.5f, 0.5f, stroke: true);
             label.style.scale = new Scale(Vector3.one * 0.3f);

@@ -173,6 +173,8 @@ export interface SkillDef {
   lifesteal?: number;
   /** A crushing skill: hits harder on monsters weak to Blunt (`MonsterDef.weakTo`). */
   blunt?: boolean;
+  /** Damage skills: each hit deals `bonus` more (0.4 = +40%) while the target carries `status`. Named on the skill, "COMBO!" on the hit. */
+  payoff?: { status: string; bonus: number };
   applies?: Apply[];
   /** Battle visual. Defaults: melee/pierce -> 'slash', magic -> 'bolt', heal -> 'heal', buff -> 'buff'. */
   fx?: SkillFx;

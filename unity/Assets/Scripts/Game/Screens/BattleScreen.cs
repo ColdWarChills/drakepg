@@ -245,6 +245,8 @@ namespace Drakepg
         Anim.Handle recoil;
         int comboHits;
         float enemyTextShift;
+        /// <summary>The highest y a hit number's text may start at on each side: under the sheet and its status chips.</summary>
+        float heroTextCeiling = float.NegativeInfinity, enemyTextCeiling = float.NegativeInfinity;
         /// <summary>Statuses as shown so far during playback (status id -> turns). The battle itself is already a turn ahead.</summary>
         readonly Dictionary<string, List<KeyValuePair<string, int>>> shown = new Dictionary<string, List<KeyValuePair<string, int>>>
         {
@@ -559,6 +561,8 @@ namespace Drakepg
         }
 
         const float EnemyPanelX = 1280 - 14 - 430, LineX = EnemyPanelX + 48, LineStep = 30;
+        /// <summary>A status chip's height (Felt.Chip at font 15).</summary>
+        const float ChipHeight = 15 + 9;
 
         /// <summary>An info line under the enemy's HP bar: an ink icon, then the text.</summary>
         Label EnemyLine(ref float y, string icon, string rich, float size = 18, Color? color = null)
@@ -632,6 +636,9 @@ namespace Drakepg
 
             playerStatusRow = StatusRow(heroHud, 18, 16 + 122 + 12);
             enemyStatusRow = StatusRow(enemyHud, EnemyPanelX + 4, 16 + panelH + 12);
+            // Hit numbers start 4 px clear of each row of chips (a chip is 15 + 9 px tall).
+            heroTextCeiling = 16 + 122 + 12 + ChipHeight + 4;
+            enemyTextCeiling = 16 + panelH + 12 + ChipHeight + 4;
             DrawIntentTag(16 + panelH);
         }
 
@@ -1358,8 +1365,11 @@ namespace Drakepg
             // Teach weak spots: the button says when this skill lands on one; and when the weapon's element matches.
             var effect = battle.SkillEffect(skill);
             var match = battle.Matched(skill) ? $" · +{JsMath.Round(Db.B.Books.Match * 100)}%" : "";
-            var sub = cd > 0 ? $"Ready in {cd}" : $"{fresh}{JsMath.Str(skill.MpCost)} MP{(kind != null ? $" · {kind}" : "")}{(effect != null ? $" · {EffectLabels[effect]}" : "")}{match}";
             var hit = battle.ExpectedSkillHit(skill);
+            // A live status payoff on a hit that deals damage (the number on the button already counts it).
+            var payoff = battle.SkillPayoff(skill);
+            var combo = payoff != null && hit != null && !hit.Absorbed && hit.PerHit > 0 ? $" · COMBO {SkillUi.PayoffSize(payoff)}" : "";
+            var sub = cd > 0 ? $"Ready in {cd}" : $"{fresh}{JsMath.Str(skill.MpCost)} MP{(kind != null ? $" · {kind}" : "")}{(effect != null ? $" · {EffectLabels[effect]}" : "")}{match}{combo}";
             // Each skill's own drawing (scripts/ui_icons.py), else a related one or one by kind.
             var icon = SkillUi.Icon(skill);
             return new MenuButton
@@ -1417,7 +1427,15 @@ namespace Drakepg
                 what = mp > 0 ? $"restores {JsMath.Str(mp)} MP{(mp < battle.ManaAmount(skill) ? " (to full)" : "")}" : "your MP is full";
             }
             else what = skill.Description;
-            return $"{skill.Name}: {what}{cooldown}";
+            // A status payoff, on a hit that deals damage: its size and status, or COMBO while the monster carries it.
+            var combo = "";
+            if (hit != null && skill.Payoff != null && !hit.Absorbed && hit.PerHit > 0)
+            {
+                var size = SkillUi.PayoffSize(skill.Payoff);
+                var status = Db.Status(skill.Payoff.Status).Name;
+                combo = battle.SkillPayoff(skill) != null ? $" · COMBO {size}: it has {status}" : $" · {size} on {status}";
+            }
+            return $"{skill.Name}: {what}{cooldown}{combo}";
         }
 
         /// <summary>
@@ -1787,7 +1805,10 @@ namespace Drakepg
             }
         }
 
-        void Float(float x, float y, string text, Color color, float size, string tag = null) => Ui.FloatText(x, y, text, color, size, tag);
+        /// <summary>Floating text over a side; `underChips` (hit numbers): it starts under that side's sheet and status chips.</summary>
+        void Float(float x, float y, string text, Color color, float size, string tag = null, bool underChips = false) =>
+            Ui.FloatText(x, y, text, color, size, tag,
+                !underChips ? float.NegativeInfinity : x > Design.Width / 2 ? enemyTextCeiling : heroTextCeiling);
 
         static string RestoreText(double hp, double mp)
         {
@@ -1836,7 +1857,7 @@ namespace Drakepg
                         PushLog($"{who} {e.Move}, but {(e.Source == "player" ? enemyName : "you")} absorb{(e.Source == "player" ? "s" : "")} it: +{dmg} HP!");
                     else if (e.Kind == "hit")
                     {
-                        var notes = (e.Crit ? " Critical!" : "") + (e.Effect == "weak" ? " Weak spot!" : "") + (e.Effect == "resisted" ? " Resisted." : "") + (e.Effect == "immune" ? " Immune!" : "");
+                        var notes = (e.Crit ? " Critical!" : "") + (e.Effect == "weak" ? " Weak spot!" : "") + (e.Payoff != null ? " Combo!" : "") + (e.Effect == "resisted" ? " Resisted." : "") + (e.Effect == "immune" ? " Immune!" : "");
                         PushLog(e.MoveId == "proc" ? $"{e.Move}! {dmg} damage.{notes}" : $"{who} {e.Move}: {dmg} damage.{notes}");
                     }
                     else PushLog(e.Source == "player" ? $"You use {e.Move}, but miss." : $"{enemyName} uses {e.Move}, but misses.");
@@ -3127,13 +3148,15 @@ namespace Drakepg
                 Fx.HealSparkles(World, x, GroundY, 0x7dff9a);
                 Fx.WhiteFlash(f.Fig, 160, 0x7dff9a);
                 Sfx.Play("heal");
-                Float(x, TextY(targetSide, GroundY - 230), $"+{JsMath.Str(e.Damage)}", Palette.TextGood, 40, EffectTags["absorb"]);
+                Float(x, TextY(targetSide, GroundY - 230), $"+{JsMath.Str(e.Damage)}", Palette.TextGood, 40, EffectTags["absorb"], true);
                 ShowHp(targetSide, e.Damage);
                 ShowMp();
                 return;
             }
             var dull = e.Effect == "resisted" || e.Effect == "immune";
-            var big = e.Crit || e.Effect == "weak" || style.Kind == "heavy" || style.Big;
+            // A status payoff ("COMBO!") lands as big as a crit or a weak spot.
+            var combo = e.Payoff != null;
+            var big = e.Crit || e.Effect == "weak" || combo || style.Kind == "heavy" || style.Big;
             // Combo hits in the middle of a chain land lighter, so long skills stay snappy.
             var quick = !chain.Last;
 
@@ -3193,7 +3216,7 @@ namespace Drakepg
             // knocked the way the blow travels and springs back.
             var stop = quick ? 40 : e.Crit ? 150 : big ? 130 : Mathf.Min(150, 70 + weight * 120);
             Fx.HitStop(monster.Boss ? stop : Mathf.Min(stop, 70));
-            GameRoot.I.Shake(e.Crit ? 0.14f : 0.09f, ((guarded || dull ? 0.001f : 0.002f) + weight * (quick ? 0.005f : 0.011f)) * Design.Width);
+            GameRoot.I.Shake(e.Crit || combo ? 0.14f : 0.09f, ((guarded || dull ? 0.001f : 0.002f) + weight * (quick ? 0.005f : 0.011f)) * Design.Width);
             var kickPx = (guarded || dull ? 2 : 4 + weight * 14 + (e.Crit ? 4 : 0)) * (quick ? 0.5f : 1);
             GameRoot.I.Kick(kickPx * dir, big ? 2 : 1);
             if (big && !quick) Sfx.Play("thud");
@@ -3242,7 +3265,7 @@ namespace Drakepg
             }
             if (targetSide == "enemy" && e.Effect != "immune")
             {
-                var amount = (0.2f + weight * 1.6f + (e.Crit ? 0.35f : 0) + (e.Effect == "weak" ? 0.2f : 0)) * (e.Effect == "resisted" ? 0.5f : 1);
+                var amount = (0.2f + weight * 1.6f + (e.Crit ? 0.35f : 0) + (e.Effect == "weak" || combo ? 0.2f : 0)) * (e.Effect == "resisted" ? 0.5f : 1);
                 if (chain.Finisher) amount = 2;
                 Spill(x - 40 * dir, y + Random.Range(-20f, 20f), dir, amount);
                 if (paper != null) Anim.After(0.03f, () => Sfx.Play("crinkle"));
@@ -3251,9 +3274,9 @@ namespace Drakepg
             if (chain.Finisher) FinishingBlow(targetSide, x, y, dir, style, e, chain.Grand);
 
             var color2 = e.Element != null ? Palette.ElementText(e.Element) : magic ? Palette.TextMagic : e.Source == "enemy" ? Palette.TextBad : Color.white;
-            var tags = string.Join(" ", new[] { e.Crit ? "CRIT!" : "", e.Effect != null ? EffectTags[e.Effect] : "", guarded ? "Guarded" : "" }.Where(s => s != ""));
+            var tags = string.Join(" ", new[] { e.Crit ? "CRIT!" : "", e.Effect != null ? EffectTags[e.Effect] : "", combo ? "COMBO!" : "", guarded ? "Guarded" : "" }.Where(s => s != ""));
             var spot = NumberSpot();
-            Float(x + spot[0], TextY(targetSide, GroundY - 230) + spot[1], JsMath.Str(e.Damage), color2, e.Crit || e.Effect == "weak" ? 50 : 36, tags != "" ? tags : null);
+            Float(x + spot[0], TextY(targetSide, GroundY - 230) + spot[1], JsMath.Str(e.Damage), color2, e.Crit || e.Effect == "weak" || combo ? 50 : 36, tags != "" ? tags : null, true);
             ShowHp(targetSide, -e.Damage);
             ShowMp();
         }
@@ -3296,7 +3319,7 @@ namespace Drakepg
             f.Track(Anim.Float(0, 1, 0.12f, t => f.X = home + 60 * away * t, Ease.QuadOut))
                 .OnComplete(() => f.Track(Anim.Float(1, 0, 0.12f, t => f.X = home + 60 * away * t, Ease.QuadOut, 0.12f)));
             var spot = NumberSpot();
-            Float(home + spot[0], TextY(side, GroundY - 220) + spot[1], "Miss", Palette.TextDim, 30);
+            Float(home + spot[0], TextY(side, GroundY - 220) + spot[1], "Miss", Palette.TextDim, 30, null, true);
         }
 
         /// <summary>Where floating text over a side starts: the enemy's starts lower under a tall info panel.</summary>

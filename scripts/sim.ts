@@ -31,6 +31,18 @@ const ONLY = process.argv[3]?.toLowerCase();
 const DUAL = !!process.env.SIM_DUAL;
 const MONSTER_FILTER = process.env.SIM_MONSTERS?.toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
 
+// SIM_SET="twin_cut.payoff=0.5,frost_lance.chance=0.5": try a payoff bonus, or the chance of a skill's first status,
+// for this run only (a sizing run; the data stays as it is).
+for (const part of (process.env.SIM_SET ?? '').split(',').map((s) => s.trim()).filter(Boolean)) {
+  const m = /^(\w+)\.(payoff|chance)=([\d.]+)$/.exec(part);
+  if (!m) throw new Error(`SIM_SET: can't read "${part}"`);
+  const skill = db.skill(m[1]);
+  if (m[2] === 'payoff') skill.payoff!.bonus = Number(m[3]);
+  else if (Number(m[3]) >= 1) delete skill.applies![0].chance;
+  else skill.applies![0].chance = Number(m[3]);
+  console.log(`SIM_SET ${part}`);
+}
+
 /** Where free stat points go, repeating. */
 const STAT_PLAN: Record<ClassId, StatKey[]> = {
   warrior: ['str', 'str', 'end'],
@@ -207,13 +219,14 @@ function makePlayer(
   return p;
 }
 
-/** Rough value of a damage skill against this enemy right now (a Blunt weak spot included). */
+/** Rough value of a damage skill against this enemy right now (a Blunt weak spot and a live status payoff included). */
 function skillValue(b: Battle, s: SkillDef): number {
   const p = b.player;
   const element = !s.element || s.element === 'weapon' ? p.weaponElement : s.element;
   const mult = element ? 1 - b.resistOf('enemy', element) / 100 : 1;
   const crush = s.blunt ? 1 + (b.enemy.def.weakTo?.blunt ?? 0) / 100 : 1;
-  return s.power * (s.hits ?? 1) * mult * crush;
+  const payoff = 1 + (b.skillPayoff(s)?.bonus ?? 0);
+  return s.power * (s.hits ?? 1) * mult * crush * payoff;
 }
 
 const BUFFS = new Set(['war_cry', 'iron_skin', 'stone_skin', 'smoke_bomb']);
@@ -256,6 +269,19 @@ function act(b: Battle, careful = false): void {
   }
   // Keep enough MP for one heal.
   const reserve = heal ? 0 : (p.carriedSkills.find((s) => s.kind === 'heal')?.mpCost ?? 0);
+  // Set up a payoff: a carried skill that hits harder on a status the enemy lacks, ready now or next turn. Apply it first
+  // when the two turns (setup, then the payoff with its bonus) are worth at least the two best usable skills (the best
+  // twice if it has no cooldown; a missing one counts as an Attack, 1).
+  for (const pay of p.carriedSkills) {
+    const want = pay.payoff?.status;
+    if (!want || enemyHasStatus(want) || b.cooldownLeft(pay.id) > 1) continue;
+    const setup = skills.find((s) => s !== pay && p.mp - s.mpCost >= reserve && s.applies?.some((a) => !a.self && a.status === want && (a.chance ?? 1) >= 0.5));
+    if (!setup) continue;
+    const ranked = skills.filter((s) => s.kind === 'damage' && p.mp - s.mpCost >= reserve).sort((x, y) => skillValue(b, y) - skillValue(b, x));
+    const b1 = ranked[0] ? skillValue(b, ranked[0]) : 1;
+    const b2 = ranked[0]?.cooldown === 0 ? b1 : ranked[1] ? skillValue(b, ranked[1]) : 1;
+    if (skillValue(b, setup) + skillValue(b, pay) * (1 + pay.payoff!.bonus) >= b1 + b2) return void b.useSkill(setup.id);
+  }
   let best: SkillDef | null = null;
   let bestValue = 1.05;
   for (const s of skills) {
@@ -750,19 +776,21 @@ const CHAPTERS: { name: string; level: number; gear: Loadout; potion: string; mo
   { name: 'Ch3', level: 15, gear: SHOP3, potion: SUPERIOR, monsters: ['crag_ram', 'drift_wolf', 'ember_salamander', 'glacier_golem', 'gust_sprite', 'rime_acolyte', 'vent_wyrmling', 'old_snowmaw', 'frostbinder'] },
 ];
 
-/** Fights with a custom hero; `uses` counts skill uses by id. */
-function fights(make: () => Player, monster: MonsterDef, potions: number, potion: string, rng: Rng, runs: number, uses?: Map<string, number>, carried?: Map<string, number>): Result {
+/** Fights with a custom hero; `uses` counts skill uses by id, `fed.n` the hits of skill `fed.id` a status payoff fired on. */
+function fights(make: () => Player, monster: MonsterDef, potions: number, potion: string, rng: Rng, runs: number, uses?: Map<string, number>, carried?: Map<string, number>, fed?: { id: string; n: number }): Result {
   const res: Result = { wins: 0, turns: 0, hpLeft: 0, potions: 0 };
   for (let i = 0; i < runs; i++) {
     const p = make();
     if (potions > 0) p.addItem(potion, potions);
     for (const id of p.data.loadout) carried?.set(id, (carried.get(id) ?? 0) + 1);
     const b = new Battle(p, monster, rng);
-    if (uses) {
+    if (uses || fed) {
       const use = b.useSkill.bind(b);
       b.useSkill = (id: string) => {
-        uses.set(id, (uses.get(id) ?? 0) + 1);
-        return use(id);
+        uses?.set(id, (uses.get(id) ?? 0) + 1);
+        const events = use(id);
+        if (fed) fed.n += events.filter((e) => e.kind === 'hit' && e.payoff && e.moveId === fed.id).length;
+        return events;
       };
     }
     let turns = 0;
@@ -854,6 +882,73 @@ function elementReport(): void {
   }
 }
 
+/**
+ * Status payoffs (`SkillDef.payoff`): a hero carrying a pair (the setup that puts the status on, the skill that pays
+ * off on it) against the bot's usual skills, with the bonus at 0, half, as designed and half again. Each pair fights
+ * its level band's ordinary monsters, then its bosses (`CHAPTERS`, Tough ones left out): ordinary fights are over in a
+ * few turns, so a pair shows on the bosses. "usual" already holds the level-skill pairs at their designed bonus, so
+ * for those read x0 against x1. Cells: mean win% / turns over those monsters; fed = payoff hits per fight at x1.
+ */
+const PAIRS: { cls: ClassId; setup: string; payoff: string; level: number; weapon?: string }[] = [
+  { cls: 'warrior', setup: 'sunder', payoff: 'skull_splitter', level: 8 },
+  { cls: 'warrior', setup: 'sunder', payoff: 'bloodlust', level: 10 },
+  { cls: 'warrior', setup: 'earthshaker', payoff: 'titans_wrath', level: 20 },
+  { cls: 'mage', setup: 'frost_lance', payoff: 'spark_chain', level: 8 },
+  { cls: 'mage', setup: 'frost_lance', payoff: 'meteor', level: 8 },
+  { cls: 'mage', setup: 'shadow_hex', payoff: 'sunburst', level: 8 },
+  { cls: 'rogue', setup: 'gas_shot', payoff: 'twin_cut', level: 4 },
+  { cls: 'rogue', setup: 'hemorrhage', payoff: 'fan_of_knives', level: 12 },
+  { cls: 'rogue', setup: 'expose_weakness', payoff: 'assassinate', level: 5 },
+];
+
+function payoffPairsReport(): void {
+  if (MONSTER_FILTER || (ONLY && !'payoff pairs'.includes(ONLY))) return;
+  for (const bosses of [false, true]) payoffPairsTable(bosses);
+}
+
+function payoffPairsTable(bosses: boolean): void {
+  console.log(`\nPayoff pairs, ${bosses ? 'bosses (3 potions)' : 'ordinary monsters (1 potion)'}, ${RUNS} fights per monster: win% / turns`);
+  console.log(`${'setup -> payoff'.padEnd(38)} lv | ${['usual', 'pair x0', 'pair x0.5', 'pair x1', 'pair x1.5'].map((c) => c.padEnd(12)).join(' | ')} | fed`);
+  for (const pair of PAIRS) {
+    const ch = CHAPTERS[pair.level <= 5 ? 0 : pair.level <= 10 ? 1 : 2];
+    const gear: Loadout = pair.weapon ? { ...ch.gear, weapon: { ...ch.gear.weapon, [pair.cls]: pair.weapon } } : ch.gear;
+    const monsters = ch.monsters.map((id) => db.monster(id)).filter((m) => !m.tough && !!m.boss === bosses);
+    const def = db.skill(pair.payoff).payoff!;
+    const bonus = def.bonus;
+    const carry = pair.weapon ? [pair.payoff] : [pair.setup, pair.payoff];
+    let fedPerFight = 0;
+    const cell = (forced: boolean, scale: number): string => {
+      const rng = seeded(5150);
+      const fed = { id: pair.payoff, n: 0 };
+      let win = 0;
+      let turns = 0;
+      def.bonus = bonus * scale;
+      try {
+        for (const m of monsters) {
+          const make = () => {
+            const p = makePlayer(pair.cls, pair.level, gear, 0, ch.potion, m);
+            if (!forced) return p;
+            for (const id of carry) if (!p.knowsSkill(id)) p.data.learned.push(id);
+            const heal = p.data.loadout.filter((id) => db.skill(id).kind === 'heal');
+            p.data.loadout = [...heal, ...carry, ...p.data.loadout.filter((id) => !heal.includes(id) && !carry.includes(id))].slice(0, BALANCE.skillSlots);
+            return p;
+          };
+          const r = fights(make, m, m.boss ? 3 : 1, ch.potion, rng, RUNS, undefined, undefined, fed);
+          win += r.wins / RUNS;
+          turns += r.turns / RUNS;
+        }
+      } finally {
+        def.bonus = bonus;
+      }
+      if (forced && scale === 1) fedPerFight = fed.n / (RUNS * monsters.length);
+      return `${pct(win / monsters.length)} / ${(turns / monsters.length).toFixed(1).padStart(4)}`;
+    };
+    const cells = [cell(false, 1), cell(true, 0), cell(true, 0.5), cell(true, 1), cell(true, 1.5)];
+    console.log(`${`${pair.cls} ${pair.setup} -> ${pair.payoff}`.padEnd(38)} ${String(pair.level).padStart(2)} | ${cells.map((c) => c.padEnd(12)).join(' | ')} | ${fedPerFight.toFixed(2)}`);
+  }
+}
+
+payoffPairsReport();
 skillUseReport();
 elementReport();
 

@@ -43,6 +43,13 @@ namespace Drakepg.Rules
         public bool Self;
     }
 
+    /// <summary>A skill's status payoff (SkillDef.Payoff): Bonus more damage per hit while the enemy carries Status.</summary>
+    public class Payoff
+    {
+        public string Status;
+        public double Bonus;
+    }
+
     public class DotDef
     {
         public double Power;
@@ -168,6 +175,8 @@ namespace Drakepg.Rules
         public int? Hits;
         public double? CritBonus, Lifesteal;
         public bool Blunt;
+        /// <summary>Damage skills: each hit deals Bonus more (0.4 = +40%) while the target carries Status. Named on the skill, "COMBO!" on the hit.</summary>
+        public Payoff Payoff;
         public List<Apply> Applies;
         public string Fx;
         /// <summary>A top skill: the hero takes drawn key poses for its charge-up and blow (BareLook.Poses).</summary>

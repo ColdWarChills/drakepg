@@ -53,6 +53,17 @@ namespace Drakepg
             return null;
         }
 
+        /// <summary>A status payoff's size: "x2" for double damage, else "+N%".</summary>
+        public static string PayoffSize(Payoff p) => p.Bonus == 1 ? "x2" : $"+{JsMath.Round(p.Bonus * 100)}%";
+
+        /// <summary>The skill's payoff as one short line ("Double damage on a target with Poison."), or null without one.</summary>
+        public static string PayoffLine(SkillDef s)
+        {
+            if (s.Payoff == null) return null;
+            var status = Db.Status(s.Payoff.Status).Name;
+            return s.Payoff.Bonus == 1 ? $"Double damage on a target with {status}." : $"{PayoffSize(s.Payoff)} damage on a target with {status}.";
+        }
+
         /// <summary>One short word for what a skill is: its element, Blunt, Poison, Heal, Buff, MP or Flee.</summary>
         public static string KindWord(SkillDef s)
         {

@@ -38,6 +38,8 @@ export type BattleEvent =
       shellLeft?: number;
       /** The target absorbed the element: `damage` is the HP it healed instead. */
       absorbed?: boolean;
+      /** The status this hit fed on (the skill's `payoff` fired, "COMBO!"); unset when it didn't. */
+      payoff?: string;
     }
   | { kind: 'miss'; source: Side; move: string; moveId: string; damageType: DamageType; element?: Element }
   | { kind: 'heal'; source: Side; move: string; moveId: string; hp: number; mp: number }
@@ -233,7 +235,7 @@ export class Battle {
       let dealt = 0;
       const power = skill.power * (this.matched(skill) ? 1 + BALANCE.books.match : 1);
       for (let i = 0; i < (skill.hits ?? 1) && this.enemy.hp > 0; i++) {
-        const e = this.strike('player', skill.name, skill.id, type, element, power, skill.critBonus ?? 0, skill.blunt);
+        const e = this.strike('player', skill.name, skill.id, type, element, power, skill.critBonus ?? 0, skill.blunt, skill.payoff);
         events.push(e);
         if (e.kind === 'hit') {
           landed = true;
@@ -308,6 +310,15 @@ export class Battle {
     const weak = this.enemy.def.weakTo ?? {};
     if ((skill.blunt && weak.blunt) || (weak.poison && skill.applies?.some((a) => a.status === 'poison' && !a.self))) return 'weak';
     return effect;
+  }
+
+  /**
+   * The skill's status payoff if the enemy carries that status right now, else undefined (for the skill buttons and
+   * bots). It doesn't look at the element: on an immune or absorbing enemy the hits still get no bonus.
+   */
+  skillPayoff(skill: SkillDef): { status: string; bonus: number } | undefined {
+    const payoff = skill.payoff;
+    return payoff && this.effects.enemy.some((s) => s.def.id === payoff.status) ? payoff : undefined;
   }
 
   get canFlee(): boolean {
@@ -685,6 +696,7 @@ export class Battle {
     power: number,
     critBonus = 0,
     blunt = false,
+    payoff?: { status: string; bonus: number },
   ): Extract<BattleEvent, { kind: 'hit' | 'miss' }> {
     const target = other(source);
     const atk = this.statsOf(source);
@@ -716,6 +728,11 @@ export class Battle {
       return { kind: 'hit', ...base, damage: healed, crit, effect, absorbed: true };
     }
     damage = this.scaleHit(source, target, damage, mult);
+    // A status payoff: the hero's skill feeds on a status the enemy carries right now (checked at each hit; never on
+    // an immune hit). Its own factor, after the scaling.
+    const fed = payoff && source === 'player' && mult > 0 && this.effects.enemy.some((s) => s.def.id === payoff.status) ? payoff : undefined;
+    if (fed) damage *= 1 + fed.bonus;
+    const paid = fed ? { payoff: fed.status } : {};
     if (target === 'player' && this.defending) damage *= BALANCE.defendDamage;
     const shell = this.enemy.def.shell;
     const shielded = target === 'enemy' && shell !== undefined && this.shell > 0;
@@ -728,9 +745,9 @@ export class Battle {
     // A landed hit of the shell's element knocks off a pip.
     if (shielded && element === shell.element) {
       this.shell--;
-      return { kind: 'hit', ...base, damage: final, crit, effect, shellLeft: this.shell };
+      return { kind: 'hit', ...base, damage: final, crit, effect, shellLeft: this.shell, ...paid };
     }
-    return { kind: 'hit', ...base, damage: final, crit, effect };
+    return { kind: 'hit', ...base, damage: final, crit, effect, ...paid };
   }
 
   private rollRewards(): Rewards {

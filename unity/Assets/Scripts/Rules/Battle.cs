@@ -22,6 +22,8 @@ namespace Drakepg.Rules
         public bool Crit, Absorbed, Success;
         public int? ShellLeft;
         public int Left;
+        /// <summary>hit: the status this hit fed on (the skill's SkillDef.Payoff fired, "COMBO!"); null when it didn't.</summary>
+        public string Payoff;
 
         /// <summary>A compact line for logs and the parity tests (the same text as scripts/golden.ts writes).</summary>
         public override string ToString()
@@ -29,7 +31,7 @@ namespace Drakepg.Rules
             string n(double v) => JsMath.Str(v);
             return Kind switch
             {
-                "hit" => $"hit {Source} {MoveId} {n(Damage)}{(Crit ? " crit" : "")}{(Effect != null ? " " + Effect : "")}{(Absorbed ? " absorbed" : "")}{(ShellLeft.HasValue ? " shell" + ShellLeft : "")}",
+                "hit" => $"hit {Source} {MoveId} {n(Damage)}{(Crit ? " crit" : "")}{(Effect != null ? " " + Effect : "")}{(Absorbed ? " absorbed" : "")}{(ShellLeft.HasValue ? " shell" + ShellLeft : "")}{(Payoff != null ? " payoff " + Payoff : "")}",
                 "miss" => $"miss {Source} {MoveId}",
                 "heal" => $"heal {Source} {MoveId} {n(Hp)} {n(Mp)}",
                 "buff" => $"buff {Source} {MoveId}",
@@ -243,10 +245,12 @@ namespace Drakepg.Rules
             var raw = RawHit("player", type, roll, SkillPower(skill));
             var shell = Enemy.Def.Shell;
             var shellLeft = Shell;
+            // A live status payoff counts on every hit, as Strike adds it.
+            var payoff = SkillPayoff(skill);
             var preview = new HitPreview { Hits = skill.Hits ?? 1, Element = element };
             for (int i = 0; i < preview.Hits; i++)
             {
-                var land = Land("player", "enemy", type, element, raw, skill.Blunt, shellLeft);
+                var land = Land("player", "enemy", type, element, raw, skill.Blunt, shellLeft, payoff?.Bonus ?? 0);
                 if (i == 0)
                 {
                     preview.PerHit = land.Final;
@@ -300,7 +304,7 @@ namespace Drakepg.Rules
                 var power = SkillPower(skill);
                 for (int i = 0; i < (skill.Hits ?? 1) && Enemy.Hp > 0; i++)
                 {
-                    var e = Strike("player", skill.Name, skill.Id, type, element, power, skill.CritBonus ?? 0, skill.Blunt);
+                    var e = Strike("player", skill.Name, skill.Id, type, element, power, skill.CritBonus ?? 0, skill.Blunt, skill.Payoff);
                     events.Add(e);
                     if (e.Kind == "hit")
                     {
@@ -375,6 +379,13 @@ namespace Drakepg.Rules
             if ((skill.Blunt && (weak.Blunt ?? 0) != 0) || ((weak.Poison ?? 0) != 0 && (skill.Applies?.Any(a => a.Status == "poison" && !a.Self) ?? false))) return "weak";
             return effect;
         }
+
+        /// <summary>
+        /// The skill's status payoff if the enemy carries that status right now, else null (for the skill buttons and
+        /// bots). It doesn't look at the element: on an immune or absorbing enemy the hits still get no bonus.
+        /// </summary>
+        public Payoff SkillPayoff(SkillDef skill) =>
+            skill.Payoff != null && effects["enemy"].Any(s => s.Def.Id == skill.Payoff.Status) ? skill.Payoff : null;
 
         public bool CanFlee => !Enemy.Def.Boss;
 
@@ -800,6 +811,8 @@ namespace Drakepg.Rules
             /// <summary>The damage dealt, or when Absorbed the HP given back to the target (before its cap).</summary>
             public double Final;
             public bool Absorbed, Shielded;
+            /// <summary>A status payoff bonus was added (never on an absorbed or immune hit).</summary>
+            public bool PaidOff;
             public string Effect;
         }
 
@@ -808,7 +821,8 @@ namespace Drakepg.Rules
         /// shell and the cheats. Changes nothing (Strike applies it), so the skill preview runs the very same math.
         /// </summary>
         /// <param name="shellLeft">The shell's hits left to use instead of the battle's (the preview walking a multi-hit skill).</param>
-        Landing Land(string source, string target, string damageType, string element, double damage, bool blunt, int? shellLeft = null)
+        /// <param name="payoffBonus">A live status payoff (0.4 = +40%), its own factor after the scaling; 0 = none.</param>
+        Landing Land(string source, string target, string damageType, string element, double damage, bool blunt, int? shellLeft = null, double payoffBonus = 0)
         {
             damage = Mitigate(damage, DefenseOf(target, damageType));
             var affinity = ElementMultiplier(target, element);
@@ -818,6 +832,9 @@ namespace Drakepg.Rules
             if (mult < 0)
                 return new Landing { Final = Math.Max(1, JsMath.Round(ScaleHit(source, target, damage, -mult))), Absorbed = true, Effect = effect };
             damage = ScaleHit(source, target, damage, mult);
+            // A status payoff: the hero's skill feeds on a status the enemy carries (never on an immune hit).
+            var paidOff = payoffBonus != 0 && source == "player" && mult > 0;
+            if (paidOff) damage *= 1 + payoffBonus;
             if (target == "player" && defending) damage *= B.DefendDamage;
             var shell = Enemy.Def.Shell;
             var shielded = target == "enemy" && shell != null && (shellLeft ?? Shell) > 0;
@@ -826,10 +843,10 @@ namespace Drakepg.Rules
             double final = mult > 0 ? Math.Max(1, JsMath.Round(damage)) : 0;
             if (Cheats.God && target == "player") final = 0;
             if (Cheats.OneHit && target == "enemy") final = Math.Max(final, Enemy.Hp);
-            return new Landing { Final = final, Shielded = shielded, Effect = effect };
+            return new Landing { Final = final, Shielded = shielded, PaidOff = paidOff, Effect = effect };
         }
 
-        BattleEvent Strike(string source, string move, string moveId, string damageType, string element, double power, double critBonus = 0, bool blunt = false)
+        BattleEvent Strike(string source, string move, string moveId, string damageType, string element, double power, double critBonus = 0, bool blunt = false, Payoff payoff = null)
         {
             var target = Other(source);
             var atk = StatsOf(source);
@@ -848,7 +865,9 @@ namespace Drakepg.Rules
             var crit = rng.Chance(critChance);
             if (crit) damage *= B.CritMultiplier;
 
-            var land = Land(source, target, damageType, element, damage, blunt);
+            // Checked at each hit against the enemy's statuses right now (a multi-hit skill checks every hit).
+            var fed = source == "player" && payoff != null && effects["enemy"].Any(s => s.Def.Id == payoff.Status) ? payoff : null;
+            var land = Land(source, target, damageType, element, damage, blunt, null, fed?.Bonus ?? 0);
             var effect = land.Effect;
             if (land.Absorbed)
             {
@@ -871,6 +890,7 @@ namespace Drakepg.Rules
             result.Damage = final;
             result.Crit = crit;
             result.Effect = effect;
+            if (land.PaidOff) result.Payoff = fed.Status;
             if (shielded && element == shell.Element)
             {
                 Shell--;

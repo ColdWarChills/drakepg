@@ -5,7 +5,16 @@ import { ELEMENT_COLORS, ELEMENTS } from './elements';
 import { EQUIPMENT } from './equipment';
 import { HUNT_ITEMS } from './guild';
 import { SKILLS } from './skills';
+import { STATUSES } from './statuses';
 import type { BookDef, ItemDef, SkillDef } from './types';
+
+/** A skill's status payoff as a sentence for its book (the game's skill text builds the same one, `SkillUi.PayoffLine`). */
+function payoffText(skill: SkillDef): string {
+  if (!skill.payoff) return '';
+  const status = STATUSES.find((s) => s.id === skill.payoff!.status)!.name;
+  const size = skill.payoff.bonus === 1 ? 'Double' : `+${Math.round(skill.payoff.bonus * 100)}%`;
+  return ` ${size} damage on a target with ${status}.`;
+}
 
 /** Level skills are learned by leveling; every other skill comes as a book. */
 const LEVEL_SKILLS = new Set(CLASSES.flatMap((c) => c.skills.map((s) => s.skillId)));
@@ -25,7 +34,7 @@ function book(skill: SkillDef): BookDef {
     type: 'book',
     skillId: skill.id,
     name: `${skill.name} Book`,
-    description: `Teaches ${skill.name} (${cls ? `${cls.name} only` : 'any class'}, level ${level}): ${skill.description}${skill.tip ? ` ${skill.tip}` : ''}`,
+    description: `Teaches ${skill.name} (${cls ? `${cls.name} only` : 'any class'}, level ${level}): ${skill.description}${skill.tip ? ` ${skill.tip}` : ''}${payoffText(skill)}`,
     price: BALANCE.books.price * level * (classBook ? 2 : 1),
     iconColor: element ? ELEMENT_COLORS[element][1] : 0x8d6e63,
   };
