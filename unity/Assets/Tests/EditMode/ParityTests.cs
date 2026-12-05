@@ -105,6 +105,12 @@ namespace Drakepg.Tests
                         player.Data.Gear.Add(ring);
                         player.Equip(ring.Uid, i == 0 ? "ring1" : "ring2");
                     }
+                // Level-up perks go in last, then HP and MP are full again (Bulwark's extra HP; scripts/golden.ts `perks`).
+                if (f["perks"] is JArray perks)
+                {
+                    player.Data.Perks = perks.Select(t => (string)t).ToList();
+                    player.RestoreFull();
+                }
                 var rng = new Mulberry32((uint)(seed * 7919 + name.Length));
                 var battle = new Battle(player, MonsterFor(name), rng);
                 if (f["zoneId"].Type != JTokenType.Null) battle.ZoneId = (string)f["zoneId"];

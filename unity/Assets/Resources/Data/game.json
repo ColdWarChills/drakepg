@@ -1,5 +1,5 @@
 {
- "saveVersion": 21,
+ "saveVersion": 22,
  "balance": {
   "restoreAfterBattle": false,
   "innCost": 5,
@@ -622,6 +622,29 @@
    ],
    "family": "strike",
    "mpOnHit": 3,
+   "perks": [
+    {
+     "level": 5,
+     "options": [
+      "first_blood",
+      "deep_breath"
+     ]
+    },
+    {
+     "level": 8,
+     "options": [
+      "armor_breaker",
+      "keen_edge"
+     ]
+    },
+    {
+     "level": 12,
+     "options": [
+      "momentum",
+      "bulwark"
+     ]
+    }
+   ],
    "look": {
     "shape": "humanoid",
     "color": 3049182,
@@ -885,6 +908,29 @@
    ],
    "family": "bolt",
    "heroicBook": "shadow_hex",
+   "perks": [
+    {
+     "level": 4,
+     "options": [
+      "biting_cold",
+      "deep_breath"
+     ]
+    },
+    {
+     "level": 8,
+     "options": [
+      "lingering_frost",
+      "keen_edge"
+     ]
+    },
+    {
+     "level": 12,
+     "options": [
+      "momentum",
+      "first_blood"
+     ]
+    }
+   ],
    "look": {
     "shape": "humanoid",
     "color": 8207512,
@@ -1148,6 +1194,29 @@
    ],
    "family": "knives",
    "heroicBook": "death_mark",
+   "perks": [
+    {
+     "level": 4,
+     "options": [
+      "toxic",
+      "first_blood"
+     ]
+    },
+    {
+     "level": 8,
+     "options": [
+      "opportunist",
+      "keen_edge"
+     ]
+    },
+    {
+     "level": 12,
+     "options": [
+      "momentum",
+      "deep_breath"
+     ]
+    }
+   ],
    "look": {
     "shape": "humanoid",
     "color": 2600544,
@@ -14499,6 +14568,92 @@
      "damagePct": 10
     }
    ]
+  }
+ ],
+ "perks": [
+  {
+   "id": "first_blood",
+   "name": "First Blood",
+   "boon": {
+    "kind": "opener",
+    "bonus": 0.4
+   }
+  },
+  {
+   "id": "deep_breath",
+   "name": "Deep Breath",
+   "boon": {
+    "kind": "heal",
+    "bonus": 0.3
+   }
+  },
+  {
+   "id": "keen_edge",
+   "name": "Keen Edge",
+   "boon": {
+    "kind": "crit",
+    "add": 0.12
+   }
+  },
+  {
+   "id": "momentum",
+   "name": "Momentum",
+   "boon": {
+    "kind": "comboMp",
+    "mp": 6
+   }
+  },
+  {
+   "id": "bulwark",
+   "name": "Bulwark",
+   "boon": {
+    "kind": "hpPct",
+    "pct": 0.15
+   }
+  },
+  {
+   "id": "armor_breaker",
+   "name": "Armor Breaker",
+   "boon": {
+    "kind": "statusTurns",
+    "status": "expose",
+    "add": 2
+   }
+  },
+  {
+   "id": "biting_cold",
+   "name": "Biting Cold",
+   "boon": {
+    "kind": "applyChance",
+    "status": "chill",
+    "add": 0.25
+   }
+  },
+  {
+   "id": "lingering_frost",
+   "name": "Lingering Frost",
+   "boon": {
+    "kind": "statusTurns",
+    "status": "chill",
+    "add": 1
+   }
+  },
+  {
+   "id": "toxic",
+   "name": "Toxic",
+   "boon": {
+    "kind": "dot",
+    "bonus": 0.3
+   }
+  },
+  {
+   "id": "opportunist",
+   "name": "Opportunist",
+   "boon": {
+    "kind": "payoff",
+    "status": "poison",
+    "bonus": 0.15
+   }
   }
  ],
  "mapAreas": [

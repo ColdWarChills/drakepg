@@ -6,8 +6,8 @@ namespace Drakepg.Rules
 {
     /// <summary>
     /// What happened during a turn, in order; the battle screen plays these back. One class for the TS union: `Kind`
-    /// is hit, miss, heal, buff, status, immune, tick, expire, stunned, flee, defend, swap, windup, rage, phase, shell,
-    /// enrage, escape or defeated.
+    /// is hit, miss, heal, buff, status, immune, tick, expire, stunned, flee, defend, swap, windup, rage, boon, phase,
+    /// shell, enrage, escape or defeated.
     /// </summary>
     public class BattleEvent
     {
@@ -24,6 +24,10 @@ namespace Drakepg.Rules
         public int Left;
         /// <summary>hit: the status this hit fed on (the skill's SkillDef.Payoff fired, "COMBO!"); null when it didn't.</summary>
         public string Payoff;
+        /// <summary>hit: the hero's first landed hit of the fight carried the opener perk's bonus.</summary>
+        public bool Opener;
+        /// <summary>boon: which boon paid out (comboMp); its MP is Mp.</summary>
+        public string Boon;
 
         /// <summary>A compact line for logs and the parity tests (the same text as scripts/golden.ts writes).</summary>
         public override string ToString()
@@ -31,7 +35,7 @@ namespace Drakepg.Rules
             string n(double v) => JsMath.Str(v);
             return Kind switch
             {
-                "hit" => $"hit {Source} {MoveId} {n(Damage)}{(Crit ? " crit" : "")}{(Effect != null ? " " + Effect : "")}{(Absorbed ? " absorbed" : "")}{(ShellLeft.HasValue ? " shell" + ShellLeft : "")}{(Payoff != null ? " payoff " + Payoff : "")}",
+                "hit" => $"hit {Source} {MoveId} {n(Damage)}{(Crit ? " crit" : "")}{(Effect != null ? " " + Effect : "")}{(Absorbed ? " absorbed" : "")}{(ShellLeft.HasValue ? " shell" + ShellLeft : "")}{(Payoff != null ? " payoff " + Payoff : "")}{(Opener ? " opener" : "")}",
                 "miss" => $"miss {Source} {MoveId}",
                 "heal" => $"heal {Source} {MoveId} {n(Hp)} {n(Mp)}",
                 "buff" => $"buff {Source} {MoveId}",
@@ -45,6 +49,7 @@ namespace Drakepg.Rules
                 "swap" => $"swap {Weapon}",
                 "windup" => $"windup {Move}",
                 "rage" => $"rage {n(Mp)}",
+                "boon" => $"boon {Boon} {n(Mp)}",
                 "phase" => $"phase {Element}",
                 "shell" => $"shell {Left}",
                 "enrage" => $"enrage {n(Bonus)}",
@@ -126,6 +131,8 @@ namespace Drakepg.Rules
         bool shellReformed;
         int enemyTurns;
         bool defending;
+        /// <summary>The hero's first landed hit is spent (the opener boon applies to that one only, with or without the perk).</summary>
+        bool openerSpent;
         // Insertion order matters for the countdown, like a JS Map.
         readonly List<string> cooldownOrder = new List<string>();
         readonly Dictionary<string, int> cooldowns = new Dictionary<string, int>();
@@ -212,7 +219,7 @@ namespace Drakepg.Rules
         public double SkillPower(SkillDef skill) => skill.Power * (Matched(skill) ? 1 + B.Books.Match : 1);
 
         /// <summary>HP a heal skill restores before the cap at max HP.</summary>
-        public double HealAmount(SkillDef skill) => JsMath.Round(Player.MaxHp * skill.Power + Player.Stats.Int);
+        public double HealAmount(SkillDef skill) => JsMath.Round((Player.MaxHp * skill.Power + Player.Stats.Int) * (1 + Player.HealBonus));
 
         /// <summary>MP a mana skill restores before the cap at max MP.</summary>
         public double ManaAmount(SkillDef skill) => JsMath.Round(Player.MaxMp * skill.Power);
@@ -247,10 +254,13 @@ namespace Drakepg.Rules
             var shellLeft = Shell;
             // A live status payoff counts on every hit, as Strike adds it.
             var payoff = SkillPayoff(skill);
+            // The opener perk's bonus goes to the first hit that lands (Strike spends it the same way).
+            var opener = OpenerNow;
             var preview = new HitPreview { Hits = skill.Hits ?? 1, Element = element };
             for (int i = 0; i < preview.Hits; i++)
             {
-                var land = Land("player", "enemy", type, element, raw, skill.Blunt, shellLeft, payoff?.Bonus ?? 0);
+                var land = Land("player", "enemy", type, element, raw, skill.Blunt, shellLeft, payoff?.Bonus ?? 0, opener);
+                if (land.Spends) opener = 0;
                 if (i == 0)
                 {
                     preview.PerHit = land.Final;
@@ -313,7 +323,13 @@ namespace Drakepg.Rules
                     }
                 }
                 if (skill.Lifesteal.HasValue && skill.Lifesteal.Value != 0 && dealt > 0)
-                    events.Add(new BattleEvent { Kind = "heal", Source = "player", Move = skill.Name, MoveId = skill.Id, Hp = p.Heal(JsMath.Round(dealt * skill.Lifesteal.Value)) });
+                    events.Add(new BattleEvent { Kind = "heal", Source = "player", Move = skill.Name, MoveId = skill.Id, Hp = p.Heal(JsMath.Round(dealt * skill.Lifesteal.Value * (1 + p.HealBonus))) });
+                // Momentum: a COMBO hit gives MP back, once per use however many hits fed on the status.
+                if (p.ComboMp > 0 && events.Any(e => e.Kind == "hit" && e.Payoff != null))
+                {
+                    var mp = p.RestoreMp(p.ComboMp);
+                    if (mp > 0) events.Add(new BattleEvent { Kind = "boon", Boon = "comboMp", Mp = mp });
+                }
             }
 
             foreach (var a in skill.Applies ?? new List<Apply>())
@@ -397,6 +413,20 @@ namespace Drakepg.Rules
             foreach (var id in effects["enemy"].Select(s => s.Def.Id).Distinct()) total += Player.GearPayoff(id);
             return total;
         }
+
+        /// <summary>
+        /// The hero's perk payoff against the enemy right now (Player.PerkPayoff summed over the distinct statuses it
+        /// carries), as a fraction. Like GearPayoffNow, every hero hit that deals damage gets it (Land adds it).
+        /// </summary>
+        public double BoonPayoffNow()
+        {
+            double total = 0;
+            foreach (var id in effects["enemy"].Select(s => s.Def.Id).Distinct()) total += Player.PerkPayoff(id);
+            return total;
+        }
+
+        /// <summary>The opener perk's bonus the hero's next landed hit would get: 0 once a hit has landed.</summary>
+        public double OpenerNow => openerSpent ? 0 : Player.Opener;
 
         public bool CanFlee => !Enemy.Def.Boss;
 
@@ -574,7 +604,8 @@ namespace Drakepg.Rules
                 }
                 if (s.Def.Regen.HasValue && s.Def.Regen.Value != 0)
                 {
-                    var heal = HealSide(side, JsMath.Round(MaxHpOf(side) * s.Def.Regen.Value));
+                    // Deep Breath: the hero's Regen heals more (the monster's never).
+                    var heal = HealSide(side, JsMath.Round(MaxHpOf(side) * s.Def.Regen.Value * (side == "player" ? 1 + Player.HealBonus : 1)));
                     events.Add(new BattleEvent { Kind = "tick", Target = side, Status = s.Def.Id, Damage = 0, Heal = heal });
                 }
                 if (HpOf(side) <= 0) return;
@@ -722,7 +753,10 @@ namespace Drakepg.Rules
             var def = Db.Status(a.Status);
             // Freeze: the odds grow with the stat and drop with Ice resist; a thawed target can't be frozen right away.
             if (def.Freeze && effects[target].Any(s => s.Def.Id == "thawed")) return;
-            var odds = def.Freeze && source == "player" ? FreezeChance(type, a.Chance ?? 1) : a.Chance ?? 1;
+            // The hero's perks work on what he puts on the enemy: more odds (not Freeze, which has its own rule), more turns, bigger ticks.
+            var onEnemy = source == "player" && target == "enemy";
+            var baseOdds = a.Chance ?? 1;
+            var odds = def.Freeze && source == "player" ? FreezeChance(type, baseOdds) : onEnemy ? Math.Min(1, baseOdds + Player.ApplyBonus(def.Id)) : baseOdds;
             if (!rng.Chance(odds)) return;
             // Bosses that shrug off stuns shrug off Freeze too.
             var immune = Enemy.Def.Immune ?? new List<string>();
@@ -732,23 +766,24 @@ namespace Drakepg.Rules
                 return;
             }
             var weakPct = target == "enemy" && def.Id == "poison" ? (Enemy.Def.WeakTo?.Poison ?? 0) : 0;
-            var tick = def.Dot != null ? Math.Max(1, JsMath.Round(BaseHit(source, type) * def.Dot.Power * (1 + weakPct / 100))) : 0;
+            var tick = def.Dot != null ? Math.Max(1, JsMath.Round(BaseHit(source, type) * def.Dot.Power * (1 + weakPct / 100) * (onEnemy ? 1 + Player.DotBonus : 1))) : 0;
+            var turns = onEnemy ? a.Turns + (int)Player.TurnsBonus(def.Id) : a.Turns;
             var dotElement = def.Dot?.Element == "weapon" ? element : def.Dot?.Element;
             var fresh = target == source;
             var weak = weakPct > 0;
             var existing = effects[target].FirstOrDefault(s => s.Def.Id == def.Id);
             if (existing != null)
             {
-                existing.Turns = Math.Max(existing.Turns, a.Turns);
+                existing.Turns = Math.Max(existing.Turns, turns);
                 existing.Tick = Math.Max(existing.Tick, tick);
                 existing.Fresh = existing.Fresh || fresh;
                 existing.Weak = existing.Weak || weak;
             }
             else
             {
-                effects[target].Add(new ActiveStatus { Def = def, Turns = a.Turns, Fresh = fresh, Tick = tick, Element = dotElement, Weak = weak });
+                effects[target].Add(new ActiveStatus { Def = def, Turns = turns, Fresh = fresh, Tick = tick, Element = dotElement, Weak = weak });
             }
-            events.Add(new BattleEvent { Kind = "status", Target = target, Status = def.Id, Turns = a.Turns });
+            events.Add(new BattleEvent { Kind = "status", Target = target, Status = def.Id, Turns = turns });
         }
 
         double Mod(string side, string key)
@@ -824,6 +859,10 @@ namespace Drakepg.Rules
             public bool Absorbed, Shielded;
             /// <summary>A status payoff bonus was added (never on an absorbed or immune hit).</summary>
             public bool PaidOff;
+            /// <summary>The opener perk's bonus was in this hit (the first landed hit of a fight).</summary>
+            public bool Opened;
+            /// <summary>A hero hit that deals damage (not absorbed, not immune): it uses up the opener, perk or not.</summary>
+            public bool Spends;
             public string Effect;
         }
 
@@ -833,7 +872,8 @@ namespace Drakepg.Rules
         /// </summary>
         /// <param name="shellLeft">The shell's hits left to use instead of the battle's (the preview walking a multi-hit skill).</param>
         /// <param name="payoffBonus">A live status payoff (0.4 = +40%), its own factor after the scaling; 0 = none.</param>
-        Landing Land(string source, string target, string damageType, string element, double damage, bool blunt, int? shellLeft = null, double payoffBonus = 0)
+        /// <param name="opener">The opener perk's bonus this hit may carry (Strike passes OpenerNow); 0 = none.</param>
+        Landing Land(string source, string target, string damageType, string element, double damage, bool blunt, int? shellLeft = null, double payoffBonus = 0, double opener = 0)
         {
             damage = Mitigate(damage, DefenseOf(target, damageType));
             var affinity = ElementMultiplier(target, element);
@@ -844,10 +884,13 @@ namespace Drakepg.Rules
                 return new Landing { Final = Math.Max(1, JsMath.Round(ScaleHit(source, target, damage, -mult))), Absorbed = true, Effect = effect };
             damage = ScaleHit(source, target, damage, mult);
             // A status payoff: the hero's skill feeds on a status the enemy carries (never on an immune hit), and so do
-            // status rings (GearPayoffNow). One factor after the scaling: the two add, never multiply.
+            // status rings (GearPayoffNow), perks (BoonPayoffNow) and the opener perk's first hit (spent on the first hit that
+            // lands for damage, perk or not). One factor after the scaling: they add, never multiply.
             var paidOff = payoffBonus != 0 && source == "player" && mult > 0;
             var gear = source == "player" && mult > 0 ? GearPayoffNow() : 0;
-            var bonus = (paidOff ? payoffBonus : 0) + gear;
+            var boon = source == "player" && mult > 0 ? BoonPayoffNow() : 0;
+            var first = source == "player" && mult > 0 ? opener : 0;
+            var bonus = (paidOff ? payoffBonus : 0) + gear + boon + first;
             if (bonus > 0) damage *= 1 + bonus;
             if (target == "player" && defending) damage *= B.DefendDamage;
             var shell = Enemy.Def.Shell;
@@ -857,7 +900,7 @@ namespace Drakepg.Rules
             double final = mult > 0 ? Math.Max(1, JsMath.Round(damage)) : 0;
             if (Cheats.God && target == "player") final = 0;
             if (Cheats.OneHit && target == "enemy") final = Math.Max(final, Enemy.Hp);
-            return new Landing { Final = final, Shielded = shielded, PaidOff = paidOff, Effect = effect };
+            return new Landing { Final = final, Shielded = shielded, PaidOff = paidOff, Opened = first > 0, Spends = source == "player" && mult > 0, Effect = effect };
         }
 
         BattleEvent Strike(string source, string move, string moveId, string damageType, string element, double power, double critBonus = 0, bool blunt = false, Payoff payoff = null)
@@ -881,7 +924,8 @@ namespace Drakepg.Rules
 
             // Checked at each hit against the enemy's statuses right now (a multi-hit skill checks every hit).
             var fed = source == "player" && payoff != null && effects["enemy"].Any(s => s.Def.Id == payoff.Status) ? payoff : null;
-            var land = Land(source, target, damageType, element, damage, blunt, null, fed?.Bonus ?? 0);
+            var land = Land(source, target, damageType, element, damage, blunt, null, fed?.Bonus ?? 0, source == "player" ? OpenerNow : 0);
+            if (land.Spends) openerSpent = true;
             var effect = land.Effect;
             if (land.Absorbed)
             {
@@ -905,6 +949,7 @@ namespace Drakepg.Rules
             result.Crit = crit;
             result.Effect = effect;
             if (land.PaidOff) result.Payoff = fed.Status;
+            if (land.Opened) result.Opener = true;
             if (shielded && element == shell.Element)
             {
                 Shell--;

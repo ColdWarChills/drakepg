@@ -18,6 +18,7 @@ import { ITEMS } from '../src/data/items';
 import { LOOT_TABLES } from '../src/data/loot';
 import { MAP_AREAS } from '../src/data/map';
 import { MONSTERS } from '../src/data/monsters';
+import { PERKS } from '../src/data/perks';
 import { QUESTS } from '../src/data/quests';
 import { SETS } from '../src/data/sets';
 import { SKILLS } from '../src/data/skills';
@@ -58,6 +59,7 @@ const data = {
   lootTables: LOOT_TABLES,
   features: FEATURES,
   sets: SETS,
+  perks: PERKS,
   mapAreas: MAP_AREAS,
   promotions: PROMOTIONS,
   chapterStarts: CHAPTER_STARTS,

@@ -7,13 +7,14 @@ import { ITEMS } from './items';
 import { LOOT_TABLES } from './loot';
 import { MAP_AREAS } from './map';
 import { MONSTERS } from './monsters';
+import { PERKS } from './perks';
 import { QUESTS } from './quests';
 import { SETS } from './sets';
 import { SKILLS } from './skills';
 import { STATUSES } from './statuses';
 import { FLIGHTS, FLOORS, TWISTS, VENDOR } from './tower';
 import { ROOMS, ZONES } from './world';
-import type { Apply, ClassDef, ClassId, EliteAffixDef, FeatureDef, FlightDef, FloorDef, ItemDef, TwistDef, VendorDef, LootTableDef, MonsterDef, QuestDef, RecipeDef, RoomDef, SetDef, SkillDef, StatusDef, ZoneDef } from './types';
+import type { Apply, ClassDef, ClassId, EliteAffixDef, FeatureDef, FlightDef, FloorDef, ItemDef, TwistDef, VendorDef, LootTableDef, MonsterDef, PerkDef, QuestDef, RecipeDef, RoomDef, SetDef, SkillDef, StatusDef, ZoneDef } from './types';
 
 const GEAR_TYPES: ItemDef['type'][] = ['weapon', 'armor', 'accessory'];
 const isGearType = (t: ItemDef['type']) => GEAR_TYPES.includes(t);
@@ -50,6 +51,7 @@ const lootTables = index('loot table', LOOT_TABLES);
 const features = index('feature', FEATURES);
 const sets = index('set', SETS);
 const twists = index('tower twist', TWISTS);
+const perks = index('perk', PERKS);
 
 function get<T>(kind: string, map: Map<string, T>, id: string): T {
   const def = map.get(id);
@@ -71,8 +73,12 @@ export const db = {
   lootTable: (id: string): LootTableDef => get('loot table', lootTables, id),
   feature: (id: string): FeatureDef => get('feature', features, id),
   set: (id: string): SetDef => get('set', sets, id),
+  perk: (id: string): PerkDef => get('perk', perks, id),
   features: (): readonly FeatureDef[] => FEATURES,
   affixes: (): readonly EliteAffixDef[] => ELITE_AFFIXES,
+  perks: (): readonly PerkDef[] => PERKS,
+  statuses: (): readonly StatusDef[] => STATUSES,
+  hasPerk: (id: string) => perks.has(id),
   hasClass: (id: string) => classes.has(id),
   quests: (): readonly QuestDef[] => QUESTS,
   skills: (): readonly SkillDef[] => SKILLS,
@@ -166,7 +172,20 @@ export function validateData(): void {
     c.skills.forEach((s) => db.skill(s.skillId));
     for (const id of c.books) if (db.skill(id).classId !== c.id) throw new Error(`Class ${c.id}: book ${id} needs classId '${c.id}'`);
     if (c.heroicBook) db.item(`book_${c.heroicBook}`);
+    // Perk pairs: known perks, a perk in at most one pair of a class, one pair per level.
+    const used = new Set<string>();
+    const levels = new Set<number>();
+    for (const pair of c.perks) {
+      if (levels.has(pair.level)) throw new Error(`Class ${c.id}: two perk pairs at level ${pair.level}`);
+      levels.add(pair.level);
+      for (const id of pair.options) {
+        db.perk(id);
+        if (used.has(id)) throw new Error(`Class ${c.id}: perk ${id} is in more than one pair`);
+        used.add(id);
+      }
+    }
   }
+  for (const perk of PERKS) if ('status' in perk.boon) db.status(perk.boon.status);
   const npcIds = new Set(ROOMS.flatMap((r) => r.npcs.map((n) => n.id)));
   for (const q of QUESTS) {
     if (!npcIds.has(q.giver)) throw new Error(`Quest ${q.id}: unknown giver ${q.giver}`);

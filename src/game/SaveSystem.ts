@@ -112,6 +112,7 @@ export const SaveSystem = {
  *             every hero keeps the weapon where it was.
  * v19 -> v20: a legs slot (`equipment.legs`), between gloves and boots; it starts empty.
  * v20 -> v21: the Bank (`bank`: rows bought, stored gear and stacks); it starts empty.
+ * v21 -> v22: level-up perks (`perks`) and one-time finds taken (`prizes`); both start empty.
  */
 /** The roll stones of save v17 and older, paid back at their shop price. */
 const OLD_STONES = ['stone_of_might', 'stone_of_precision', 'stone_of_warding', 'stone_of_vigor'];
@@ -224,6 +225,12 @@ function migrate(file: SaveFile): SaveFile | null {
     (file.player as Partial<PlayerData>).bank = emptyBank();
     file.version = 21;
   }
+  if (file.version < 22) {
+    const p = file.player as Partial<PlayerData>;
+    p.perks = [];
+    p.prizes = [];
+    file.version = 22;
+  }
   return file;
 }
 
@@ -259,6 +266,24 @@ function sanitizeBank(raw: unknown, seen: Set<string>): BankState {
     else bank.items.push({ itemId: e.itemId, qty });
   }
   return bank;
+}
+
+/**
+ * The perks a hero of this class and level can hold: an option of one of the class's pairs whose level is reached, at
+ * most one per pair (the first listed wins). Anything else is dropped.
+ */
+function sanitizePerks(raw: unknown, classId: string, level: number): string[] {
+  const out: string[] = [];
+  if (!Array.isArray(raw)) return out;
+  const taken = new Set<number>();
+  for (const id of raw) {
+    if (typeof id !== 'string') continue;
+    const at = db.class(classId as PlayerData['classId']).perks.findIndex((p) => p.level <= level && (p.options as string[]).includes(id));
+    if (at < 0 || taken.has(at)) continue;
+    taken.add(at);
+    out.push(id);
+  }
+  return out;
 }
 
 /** Kill counters for loot tables that still exist. */
@@ -373,7 +398,10 @@ function sanitize(raw: Partial<PlayerData>): PlayerData {
     bookPity: sanitizePity(raw.bookPity),
     tower: sanitizeTower(raw.tower),
     bank,
+    perks: [],
+    prizes: Array.isArray(raw.prizes) ? [...new Set(raw.prizes.filter((id): id is string => typeof id === 'string'))] : [],
   };
+  data.perks = sanitizePerks(raw.perks, classId, data.level);
 
   const player = new Player(data);
   const known = new Set(player.knownSkills.map((s) => s.id));

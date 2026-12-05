@@ -31,13 +31,23 @@ const RUNS = Number(process.argv[2] ?? 400);
 const ONLY = process.argv[3]?.toLowerCase();
 const DUAL = !!process.env.SIM_DUAL;
 const MONSTER_FILTER = process.env.SIM_MONSTERS?.toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
+// SIM_HERO_PERKS="biting_cold,lingering_frost": every hero of the custom tables (`fights()`: Status rings, Perks ...)
+// also carries these perks, where its class has them. For reading a ring or a skill together with perks.
+const HERO_PERKS = (process.env.SIM_HERO_PERKS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 
 // SIM_SET="twin_cut.payoff=0.5,frost_lance.chance=0.5,cinder_ring.payoff=0.25": try a payoff bonus (a skill's, or a
 // status ring's on a plain ring), or the chance of a skill's first status, for this run only (a sizing run; the data
-// stays as it is).
+// stays as it is). A perk's number too: "first_blood.bonus=0.3,keen_edge.add=0.08,momentum.mp=5" (the field of its boon).
 for (const part of (process.env.SIM_SET ?? '').split(',').map((s) => s.trim()).filter(Boolean)) {
-  const m = /^(\w+)\.(payoff|chance)=([\d.]+)$/.exec(part);
+  const m = /^(\w+)\.(payoff|chance|bonus|add|mp|pct)=([\d.]+)$/.exec(part);
   if (!m) throw new Error(`SIM_SET: can't read "${part}"`);
+  if (db.hasPerk(m[1])) {
+    const boon = db.perk(m[1]).boon as unknown as Record<string, unknown>;
+    if (typeof boon[m[2]] !== 'number') throw new Error(`SIM_SET: perk ${m[1]} has no ${m[2]}`);
+    boon[m[2]] = Number(m[3]);
+    console.log(`SIM_SET ${part}`);
+    continue;
+  }
   if (!db.hasSkill(m[1]) && m[2] === 'payoff') {
     const ring = db.item(m[1]);
     if (ring.type !== 'accessory' || !ring.payoff) throw new Error(`SIM_SET: ${m[1]} has no payoff`);
@@ -793,7 +803,8 @@ const CHAPTERS: { name: string; level: number; gear: Loadout; potion: string; mo
 
 /**
  * Fights with a custom hero; `uses` counts skill uses by id, `fed.n` the hits of skill `fed.id` a status payoff fired on,
- * `on` the hero's landed hits (`all`) and those that landed while the enemy carried `on.status` (`on`).
+ * `on` the hero's landed hits (`all`) and those that landed while the enemy carried `on.status` (`on`), and the MP the
+ * Momentum perk gave back (`mp`, counted when it is set).
  */
 function fights(
   make: () => Player,
@@ -805,12 +816,17 @@ function fights(
   uses?: Map<string, number>,
   carried?: Map<string, number>,
   fed?: { id: string; n: number },
-  on?: { status: string; on: number; all: number },
+  on?: { status: string; on: number; all: number; mp?: number },
   keep?: { status: string; setup: string },
 ): Result {
   const res: Result = { wins: 0, turns: 0, hpLeft: 0, potions: 0 };
   for (let i = 0; i < runs; i++) {
     const p = make();
+    const extra = HERO_PERKS.filter((id) => p.classDef.perks.some((pair) => pair.options.includes(id)));
+    if (extra.length) {
+      p.data.perks = [...new Set([...p.data.perks, ...extra])];
+      p.restoreFull();
+    }
     if (potions > 0) p.addItem(potion, potions);
     for (const id of p.data.loadout) carried?.set(id, (carried.get(id) ?? 0) + 1);
     const b = new Battle(p, monster, rng);
@@ -822,6 +838,7 @@ function fights(
         const hits = events.filter((e) => e.kind === 'hit' && e.source === 'player' && !e.absorbed).length;
         on.all += hits;
         if (has) on.on += hits;
+        if (on.mp !== undefined) for (const e of events) if (e.kind === 'boon') on.mp += e.mp;
         return events;
       };
       const attack = b.attack.bind(b);
@@ -1164,3 +1181,138 @@ function baselineReport(): void {
 }
 
 baselineReport();
+
+/**
+ * Level-up perks (src/data/perks.ts): for each class and each of its three pairs, the pair's first option (a) and second
+ * (b) against no perk (n), the hero carrying only that one perk (picked outright, whatever its level). Foes: the story
+ * bosses whose standard-row hero level (the "Story bosses" table) is at least the pair's level, one row each, and the
+ * ordinary monsters (no Tough, no boss) of every chapter whose row level (`CHAPTERS`) is at least the pair's, one
+ * averaged row per chapter. All three columns of a row play the same: the standard bot, but when either option is tied to
+ * a status (payoff, apply chance, turns, damage over time, Momentum) the class's keep-it-up rule for that status, with
+ * the class's level skill that puts it on carried. Momentum needs the class's level skill with a payoff too, which the
+ * bot only carries when it picks it for the fight (the Rogue's Twin Cut almost never: Momentum reads 0): with
+ * `SIM_PERKS_PAYOFF=1` that skill is carried in every column of a Momentum pair and the "All three" block. `extra`: the
+ * share of the hero's hits that landed with the status on, per tied option; Momentum: MP given back per fight.
+ * "All three" at the level-12 rows: none / the three first options / the three second options.
+ */
+const PERK_PAYOFF = !!process.env.SIM_PERKS_PAYOFF;
+const PERK_CLASS: Record<ClassId, { status: string; setup: string; payoff: string }> = {
+  warrior: { status: 'expose', setup: 'sunder', payoff: 'skull_splitter' },
+  mage: { status: 'chill', setup: 'frost_lance', payoff: 'spark_chain' },
+  rogue: { status: 'poison', setup: 'gas_shot', payoff: 'twin_cut' },
+};
+
+/** The story bosses at their standard rows (the "Story bosses" table, with books). */
+const PERK_BOSSES: { id: string; level: number; gear: Loadout; potion: string }[] = [
+  { id: 'thornheart', level: 5, gear: SHOP, potion: 'health_potion' },
+  { id: 'bogmother', level: 8, gear: SHOP2, potion: GREATER },
+  { id: 'stormcoil', level: 10, gear: SHOP2, potion: GREATER },
+  { id: 'old_snowmaw', level: 13, gear: SHOP3, potion: SUPERIOR },
+  { id: 'frostbinder', level: 15, gear: SHOP3, potion: SUPERIOR },
+];
+
+interface PerkFoe {
+  label: string;
+  monsters: MonsterDef[];
+  level: number;
+  gear: Loadout;
+  potion: string;
+  potions: number;
+}
+
+function perkFoes(minLevel: number): PerkFoe[] {
+  const bosses = PERK_BOSSES.filter((b) => b.level >= minLevel).map((b) => ({ label: b.id, monsters: [db.monster(b.id)], level: b.level, gear: b.gear, potion: b.potion, potions: 3 }));
+  const chapters = CHAPTERS.filter((ch) => ch.level >= minLevel).map((ch) => {
+    const monsters = ch.monsters.map((id) => db.monster(id)).filter((m) => !m.tough && !m.boss);
+    return { label: `${ch.name} ordinary x${monsters.length}`, monsters, level: ch.level, gear: ch.gear, potion: ch.potion, potions: 1 };
+  });
+  return [...bosses, ...chapters];
+}
+
+/** A perk's boon has a status (or damage over time, or Momentum): the keep-it-up rule goes with it. */
+function perkTied(id: string): boolean {
+  const k = db.perk(id).boon.kind;
+  return k === 'payoff' || k === 'applyChance' || k === 'statusTurns' || k === 'dot' || k === 'comboMp';
+}
+
+function perksReport(): void {
+  if (MONSTER_FILTER || (ONLY && !'perks'.includes(ONLY))) return;
+  console.log(`\nPerks (src/data/perks.ts), ${RUNS} fights per monster: win% / turns. The hero carries only the perk(s) named; (n) none.`);
+  console.log('Bosses at their standard-row level and gear with 3 potions; ordinary monsters per chapter row with 1 potion, averaged. Tied pairs: the keep-it-up rule on all three columns.');
+  for (const cls of ['warrior', 'mage', 'rogue'] as ClassId[]) {
+    const keep = PERK_CLASS[cls];
+    for (const pair of db.class(cls).perks) {
+      const [a, b] = pair.options;
+      const tied = perkTied(a) || perkTied(b);
+      for (const id of pair.options) {
+        const boon = db.perk(id).boon;
+        if ('status' in boon && boon.status !== keep.status) throw new Error(`Perks table: ${id} wants ${boon.status}, the ${cls} keeps ${keep.status}`);
+      }
+      const momentum = pair.options.some((id) => db.perk(id).boon.kind === 'comboMp');
+      const play = tied ? `keep ${keep.status} up with ${keep.setup}${momentum && PERK_PAYOFF ? ` (${keep.payoff} carried too)` : ''}` : 'standard bot';
+      console.log(`\n${cls} L${pair.level}: (a) ${a}  (b) ${b}  [${play}]`);
+      console.log(`${'foe'.padEnd(28)} lv gear  | ${['(n) none', '(a)', '(b)'].map((c) => c.padEnd(12)).join(' | ')} | extra: ${[tied ? `${keep.status} on the hits` : '', momentum ? 'MP given back per fight' : ''].filter(Boolean).join(', ')}`);
+      for (const foe of perkFoes(pair.level)) {
+        const cells = [undefined, [a], [b]].map((perks) => perkCell(cls, foe, perks, tied ? { ...keep, carryPayoff: momentum && PERK_PAYOFF } : undefined));
+        const extra = [a, b]
+          .map((id, i) => {
+            const c = cells[i + 1];
+            const kind = db.perk(id).boon.kind;
+            return kind === 'comboMp' ? `${'ab'[i]} mp ${c.mp.toFixed(2)}` : perkTied(id) ? `${'ab'[i]} on ${pct(c.share).trim()}` : '';
+          })
+          .filter(Boolean)
+          .join('  ');
+        console.log(`${foe.label.padEnd(28)} ${String(foe.level).padStart(2)} ${foe.gear.label.padEnd(5)} | ${cells.map((c) => c.text.padEnd(12)).join(' | ')} | ${extra}`);
+      }
+    }
+    // All three at once, at the level-12 rows.
+    const last = db.class(cls).perks[2];
+    const firsts = db.class(cls).perks.map((p) => p.options[0]);
+    const seconds = db.class(cls).perks.map((p) => p.options[1]);
+    console.log(`\n${cls} all three: (a) ${firsts.join(' + ')}  (b) ${seconds.join(' + ')}  [keep ${keep.status} up with ${keep.setup}${PERK_PAYOFF ? `, ${keep.payoff} carried too` : ''}]`);
+    console.log(`${'foe'.padEnd(28)} lv gear  | ${['(n) none', '(a)', '(b)'].map((c) => c.padEnd(12)).join(' | ')} | extra`);
+    for (const foe of perkFoes(last.level)) {
+      const cells = [undefined, firsts, seconds].map((perks) => perkCell(cls, foe, perks, { ...keep, carryPayoff: PERK_PAYOFF }));
+      const extra = [firsts, seconds]
+        .map((ids, i) => `${'ab'[i]} on ${pct(cells[i + 1].share).trim()}${ids.some((id) => db.perk(id).boon.kind === 'comboMp') ? ` mp ${cells[i + 1].mp.toFixed(2)}` : ''}`)
+        .join('  ');
+      console.log(`${foe.label.padEnd(28)} ${String(foe.level).padStart(2)} ${foe.gear.label.padEnd(5)} | ${cells.map((c) => c.text.padEnd(12)).join(' | ')} | ${extra}`);
+    }
+  }
+}
+
+/** One cell of the Perks table: the hero carrying `perks` (none = no perk) against a foe's monsters. */
+function perkCell(
+  cls: ClassId,
+  foe: PerkFoe,
+  perks: string[] | undefined,
+  keep?: { status: string; setup: string; payoff: string; carryPayoff: boolean },
+): { text: string; share: number; mp: number } {
+  const rng = seeded(7400);
+  const tally = { status: keep?.status ?? '', on: 0, all: 0, mp: 0 };
+  let win = 0;
+  let turns = 0;
+  for (const m of foe.monsters) {
+    const make = () => {
+      const p = makePlayer(cls, foe.level, foe.gear, 0, foe.potion, m);
+      if (keep) {
+        const carry = [keep.setup, ...(keep.carryPayoff ? [keep.payoff] : [])];
+        for (const id of carry) if (!p.knowsSkill(id)) p.data.learned.push(id);
+        const heal = p.data.loadout.filter((id) => db.skill(id).kind === 'heal');
+        p.data.loadout = [...heal, ...carry, ...p.data.loadout.filter((id) => !heal.includes(id) && !carry.includes(id))].slice(0, BALANCE.skillSlots);
+      }
+      if (perks) {
+        p.data.perks = [...perks];
+        p.restoreFull();
+      }
+      return p;
+    };
+    const r = fights(make, m, foe.potions, foe.potion, rng, RUNS, undefined, undefined, undefined, keep ? tally : undefined, keep ? { status: keep.status, setup: keep.setup } : undefined);
+    win += r.wins / RUNS;
+    turns += r.turns / RUNS;
+  }
+  const n = foe.monsters.length;
+  return { text: `${pct(win / n)} / ${(turns / n).toFixed(1).padStart(4)}`, share: tally.all ? tally.on / tally.all : 0, mp: tally.mp / (RUNS * n) };
+}
+
+perksReport();

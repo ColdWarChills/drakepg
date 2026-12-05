@@ -50,6 +50,10 @@ namespace Drakepg.Rules
         public TowerState Tower = new TowerState();
         /// <summary>The Bank: rows bought, stored gear and stacks (Bank.cs). Save v21.</summary>
         public BankState Bank = new BankState();
+        /// <summary>The perks picked at level-ups, at most one per pair of the class (Perks.cs). Save v22.</summary>
+        public List<string> Perks = new List<string>();
+        /// <summary>One-time finds already taken (nothing uses them yet). Save v22.</summary>
+        public List<string> Prizes = new List<string>();
     }
 
     public class Rewards
@@ -107,6 +111,8 @@ namespace Drakepg.Rules
                 Location = Db.Data.Start.Clone(),
                 ClassId = classId,
                 Guild = new GuildState(),
+                Perks = new List<string>(),
+                Prizes = new List<string>(),
             });
             player.Data.Loadout = player.DefaultLoadout();
             player.Data.Equipment["weapon"] = player.MakeGear(cls.Weapon);
@@ -198,7 +204,8 @@ namespace Drakepg.Rules
         /// <summary>The gear that counts: every worn slot, without an off-hand piece that waits beside a two-handed weapon.</summary>
         IEnumerable<Gear> Worn => Items.WornSlots(Data.Equipment).Select(s => Data.Equipment[s]);
 
-        IEnumerable<(ItemDef def, Gear gear)> WornPieces => Worn.Where(g => g != null).Select(g => (Items.GearDef(g), g));
+        /// <summary>Every worn piece with its item (never the spare slot or the bag).</summary>
+        public IEnumerable<(ItemDef def, Gear gear)> WornPieces => Worn.Where(g => g != null).Select(g => (Items.GearDef(g), g));
 
         public SetBonusTotals SetBonus => Sets.SetBonusTotals(Data.Equipment);
 
@@ -241,7 +248,10 @@ namespace Drakepg.Rules
                 var pct = SetBonus.HpPct / 100;
                 foreach (var (def, gear) in WornPieces) if (def.IsArmor) pct += Items.LineBonus(def, "hp", gear.Rolls);
                 var b = (40 + Level * 10 + Stats.End * 4) * (1 + pct);
-                return JsMath.Round(b) + Items.ModTotal(Worn, "hp") + AccessoryTotal("hp");
+                var value = JsMath.Round(b) + Items.ModTotal(Worn, "hp") + AccessoryTotal("hp");
+                // Perks come last: a percent of everything, skipped (not multiplied by 1) without one.
+                var perk = BoonTotal("hpPct");
+                return perk > 0 ? JsMath.Round(value * (1 + perk)) : value;
             }
         }
 
@@ -289,6 +299,61 @@ namespace Drakepg.Rules
             return total;
         }
 
+        /// <summary>Every boon the hero has: the picked perks now (worn gear can add its own here later). The only place they are listed.</summary>
+        IEnumerable<BoonDef> Boons => Data.Perks.Select(id => Db.Perk(id).Boon);
+
+        /// <summary>The sum of the hero's boons of one kind (those with a Status only for that status).</summary>
+        double BoonTotal(string kind, string status = null)
+        {
+            double total = 0;
+            foreach (var b in Boons)
+            {
+                if (b.Kind != kind || (status != null && b.Status != null && b.Status != status)) continue;
+                switch (b.Kind)
+                {
+                    case "payoff":
+                    case "dot":
+                    case "opener":
+                    case "heal":
+                        total += b.Bonus;
+                        break;
+                    case "applyChance":
+                    case "statusTurns":
+                    case "crit":
+                        total += b.Add;
+                        break;
+                    case "comboMp":
+                        total += b.Mp;
+                        break;
+                    case "hpPct":
+                        total += b.Pct;
+                        break;
+                }
+            }
+            return total;
+        }
+
+        /// <summary>Extra damage on a target that carries `status`, from perks, as a fraction. Not part of GearPayoff (the UI names rings apart).</summary>
+        public double PerkPayoff(string status) => BoonTotal("payoff", status);
+
+        /// <summary>Added to the odds of the hero's rolls to put `status` on the enemy (0.25 = 25 points).</summary>
+        public double ApplyBonus(string status) => BoonTotal("applyChance", status);
+
+        /// <summary>Turns added to `status` when the hero puts it on the enemy.</summary>
+        public double TurnsBonus(string status) => BoonTotal("statusTurns", status);
+
+        /// <summary>Extra on the ticks of damage-over-time statuses the hero puts on the enemy, as a fraction.</summary>
+        public double DotBonus => BoonTotal("dot");
+
+        /// <summary>MP a skill gives back when its own payoff fires.</summary>
+        public double ComboMp => BoonTotal("comboMp");
+
+        /// <summary>Extra on the hero's first landed hit of a fight, as a fraction.</summary>
+        public double Opener => BoonTotal("opener");
+
+        /// <summary>Extra healing of the hero's skills and Regen, as a fraction.</summary>
+        public double HealBonus => BoonTotal("heal");
+
         public double DamageBonus => SetBonus.DamagePct / 100;
 
         public string WeaponDamageType => Weapon?.DamageType ?? "melee";
@@ -323,7 +388,7 @@ namespace Drakepg.Rules
             {
                 double accessories = 0;
                 foreach (var (def, gear) in WornPieces) if (def.IsAccessory && def.Crit.HasValue && def.Crit.Value != 0) accessories += Items.AccessoryValue(def.Crit.Value, gear, 1);
-                return Items.RollBonus("crit", TraitsOf(HandSlot).Rolls) + (Items.ModTotal(Worn, "crit") + accessories + SetBonus.Crit) / 100;
+                return Items.RollBonus("crit", TraitsOf(HandSlot).Rolls) + (Items.ModTotal(Worn, "crit") + accessories + SetBonus.Crit) / 100 + BoonTotal("crit");
             }
         }
 

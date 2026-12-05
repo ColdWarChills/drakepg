@@ -112,8 +112,13 @@ namespace Drakepg
                     resists != "" ? resists : "Resists  none",
                     $"Gold  {PanelKit.Num(player.Gold)}",
                 };
+                // The picked perks, on one line that fits the column (what doesn't fit is "+N"); the Perks page names them all.
+                var perkNames = player.Data.Perks.Select(id => Db.Perk(id).Name).ToList();
+                if (perkNames.Count > 0) lines.Add(PerksLine(perkNames));
                 foreach (var (set, bonus) in Sets.ActiveSetBonuses(player.Data.Equipment)) lines.Add($"{set.Name} ({bonus.Pieces}): {PanelKit.SetBonusText(bonus)}");
-                PanelKit.Lines(c, 40, 380, lines, 17, Palette.Text, 6);
+                // Perks and a set bonus together are 7 lines: a little smaller and tighter so the list stays above the info line (y 545).
+                var compact = perkNames.Count > 0 && lines.Count > 6;
+                PanelKit.Lines(c, 40, 380, lines, compact ? 16 : 17, Palette.Text, compact ? 2 : 6);
 
                 // --- Equipped (details and changes in the inventory) ---
                 Ui.Text(c, 380, 70, "Equipped", 22, Palette.TextGold, true);
@@ -128,8 +133,24 @@ namespace Drakepg
                 else Ui.Text(c, 470, 108, "(none)", 17, Palette.TextDim);
                 var worn = Items.EquipSlots.Count(slot => slot != player.HandSlot && player.Data.Equipment.TryGetValue(slot, out var piece) && piece != null);
                 var sets = Sets.SetCounts(player.Data.Equipment).Select(sc => $"{Db.Set(sc.id).Name} {sc.count}/{Db.Set(sc.id).Pieces.Count}");
-                Ui.Text(c, 380, 138, string.Join("  ·  ", new[] { $"Gear  {worn}/{Items.EquipSlots.Length - 1} slots" }.Concat(sets)), 17, Palette.TextDim);
+                // The Perks button sits left of Inventory once the class's first perk level is reached: the gear line wraps short of it.
+                var perksOn = Perks.Pairs(player).Count > 0 && player.Level >= Perks.Pairs(player).Min(p => p.Level);
+                Ui.Text(c, 380, 138, string.Join("  ·  ", new[] { $"Gear  {worn}/{Items.EquipSlots.Length - 1} slots" }.Concat(sets)), 17, Palette.TextDim, wrap: perksOn ? 315 : 0);
                 new UiButton(c, 960, 122, $"Inventory ({Controls.Label("bag")})", () => modal.Close(openInventory), 190, 48, 19);
+                if (perksOn)
+                {
+                    // Hands over to the Perks page and comes back to the sheet when it closes. A pick owed: gold, with the slow pulse of the stat points.
+                    void OpenPerks() => modal.Close(() => PerkPanel.OpenAll(player, onChange, () => OpenCharacterPanel(player, onChange, openInventory, openSpellbook)));
+                    if (Perks.Pending(player) != null)
+                    {
+                        var pulse = new VisualElement { pickingMode = PickingMode.Ignore, name = "perk pulse" };
+                        Ui.Place(pulse, 0, 0);
+                        c.Add(pulse);
+                        new UiButton(pulse, 778, 122, "Pick a perk", OpenPerks, 150, 48, 19, null, Palette.Gold);
+                        anims.Add(Anim.Float(1, 0.55f, 0.6f, v => pulse.style.opacity = v, Ease.Linear, repeat: -1, yoyo: true));
+                    }
+                    else new UiButton(c, 778, 122, "Perks", OpenPerks, 150, 48, 19);
+                }
 
                 // --- Skills ---
                 // Known skills (level skills, then books read); carried ones (filled diamond) go into battle. Click one to
@@ -152,7 +173,7 @@ namespace Drakepg
                     var row = SkillRow(c, x, y, known, carried, skill.Name, SkillUi.Icon(skill), SkillUi.IconTint(skill));
                     var cd = skill.Cooldown > 0 ? $", cooldown {skill.Cooldown}" : "";
                     var payoff = SkillUi.PayoffLine(skill);
-                    var describe = $"{skill.Name} ({PanelKit.Num(skill.MpCost)} MP{cd}): {skill.FullDescription}{(payoff != null ? " " + payoff : "")}";
+                    var describe = $"{skill.Name} ({PanelKit.Num(skill.MpCost)} MP{cd}): {skill.FullDescription}{(payoff != null ? " " + payoff : "")}{SkillUi.PerkSuffix(player, skill)}";
                     row.pickingMode = PickingMode.Position;
                     row.RegisterCallback<PointerEnterEvent>(_ =>
                     {
@@ -181,6 +202,21 @@ namespace Drakepg
 
             Render();
             return modal;
+        }
+
+        /// <summary>"Perks  A · B · C"; names that don't fit the stats column are left out and counted ("Perks  A · B +2").</summary>
+        static string PerksLine(List<string> names)
+        {
+            // The longest three names of any class ("Biting Cold · Lingering Frost · First Blood") fit the column at 50 characters.
+            const int room = 50;
+            var line = "Perks  " + string.Join(" · ", names);
+            if (line.Length <= room) return line;
+            for (int n = names.Count - 1; n >= 1; n--)
+            {
+                var cut = "Perks  " + string.Join(" · ", names.Take(n)) + $" +{names.Count - n}";
+                if (cut.Length <= room) return cut;
+            }
+            return $"Perks  {names.Count} picked";
         }
 
         /// <summary>

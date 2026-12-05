@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using Drakepg.Rules;
 using UnityEngine;
 
@@ -65,6 +68,39 @@ namespace Drakepg
             if (s.Payoff == null) return null;
             var status = Db.Status(s.Payoff.Status).Name;
             return s.Payoff.Bonus == 1 ? $"Double damage on a target with {status}." : $"{PayoffSize(s.Payoff)} damage on a target with {status}.";
+        }
+
+        /// <summary>
+        /// What the hero's perks change on this skill, as short notes built from the same numbers the battle uses (Battle.PushApply,
+        /// HealAmount, UseSkill): a status it puts on the enemy lasts longer, lands more often (not Freeze, not on yourself) or ticks
+        /// harder; a heal, lifesteal or Regen heals more; a COMBO gives MP back. Empty when no perk touches it.
+        /// </summary>
+        public static List<string> PerkNotes(Player player, SkillDef skill, bool inFight = false)
+        {
+            var notes = new List<string>();
+            foreach (var a in skill.Applies ?? new List<Apply>())
+            {
+                if (a.Self) continue;
+                var def = Db.Status(a.Status);
+                var turns = (int)player.TurnsBonus(a.Status);
+                if (turns > 0) notes.Add($"{def.Name} lasts {a.Turns + turns} turn{(a.Turns + turns == 1 ? "" : "s")}");
+                var chance = a.Chance ?? 1;
+                var odds = player.ApplyBonus(a.Status);
+                // In a fight the hover already names the raised chance ("+ Chill 75%"), so it is not said twice.
+                if (!inFight && chance < 1 && odds > 0 && !def.Freeze) notes.Add($"{def.Name} chance {JsMath.Round(Math.Min(1, chance + odds) * 100)}%");
+                if (def.Dot != null && player.DotBonus > 0) notes.Add($"{def.Name} ticks +{JsMath.Round(player.DotBonus * 100)}%");
+            }
+            var heals = skill.Kind == "heal" || (skill.Lifesteal ?? 0) != 0 || (skill.Applies?.Any(a => a.Self && a.Status == "regen") ?? false);
+            if (heals && player.HealBonus > 0) notes.Add($"heals +{JsMath.Round(player.HealBonus * 100)}%");
+            if (skill.Payoff != null && player.ComboMp > 0) notes.Add($"COMBO gives back {JsMath.Str(player.ComboMp)} MP");
+            return notes;
+        }
+
+        /// <summary>" · Perks: a, b" for a skill's text, or "" when no perk touches it.</summary>
+        public static string PerkSuffix(Player player, SkillDef skill, bool inFight = false)
+        {
+            var notes = PerkNotes(player, skill, inFight);
+            return notes.Count > 0 ? " · Perks: " + string.Join(", ", notes) : "";
         }
 
         /// <summary>One short word for what a skill is: its element, Blunt, Poison, Heal, Buff, MP or Flee.</summary>

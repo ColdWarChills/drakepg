@@ -91,14 +91,22 @@ namespace Drakepg
             }
             Ui.Text(root, x0, y, "HP and MP restored", 18, Palette.TextGood, false, 0, 0.5f);
             y += RowStep;
-            var skillLines = newSkills.Count <= ListRows - 3 ? newSkills.Select(s => $"New skill: {s}").ToList()
+            // A level that reaches one of the class's perk levels also asks for a pick (one more row of the list).
+            var newPerk = player.ClassDef.Perks.Any(pair => before.Level < pair.Level && pair.Level <= player.Level);
+            var perkRows = newPerk ? 1 : 0;
+            var skillLines = newSkills.Count <= ListRows - 3 - perkRows ? newSkills.Select(s => $"New skill: {s}").ToList()
                 : new List<string> { $"New skills: {newSkills[0]}, {newSkills[1]} and {newSkills.Count - 2} more" };
             foreach (var line in skillLines)
             {
                 Ui.Text(root, x0, y, line, 20, Palette.TextMagic, true, 0, 0.5f);
                 y += RowStep;
             }
-            if (3 + skillLines.Count < ListRows && Hud.NextUnlock(player) is string next)
+            if (newPerk)
+            {
+                Ui.Text(root, x0, y, "New: pick a perk", 20, Palette.TextGold, true, 0, 0.5f);
+                y += RowStep;
+            }
+            if (3 + skillLines.Count + perkRows < ListRows && Hud.NextUnlock(player) is string next)
                 Ui.Text(root, x0, y, $"Coming up  ·  {next}", 16, Palette.TextDim, false, 0, 0.5f);
 
             // The stat points, placed right here; points placed on this card can be taken back.

@@ -8,7 +8,7 @@ export const DESIGN = { width: GAME_WIDTH, height: GAME_HEIGHT } as const;
 export const FONT = 'Georgia, "Times New Roman", serif';
 
 export const SAVE_KEY = 'drakepg.save';
-export const SAVE_VERSION = 21;
+export const SAVE_VERSION = 22;
 
 /** Design knobs. Tune here instead of hunting through code. */
 export const BALANCE = {

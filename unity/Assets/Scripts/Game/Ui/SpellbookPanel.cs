@@ -171,7 +171,12 @@ namespace Drakepg
             var kind = SkillUi.KindWord(s);
             Ui.Text(c, CardX + 8, CardY + 92, $"{PanelKit.Num(s.MpCost)} MP{cd}{(kind != null ? $"  ·  {kind}" : "")}", 18, Palette.TextGold);
             var payoff = SkillUi.PayoffLine(s);
-            Ui.Text(c, CardX + 8, CardY + 124, payoff != null ? $"{s.FullDescription}\n{payoff}" : s.FullDescription, 18, Palette.Text, wrap: CardW - 16);
+            // What the hero's perks change on a skill he knows: a line of its own under the description.
+            var perkNotes = entry.Known ? SkillUi.PerkNotes(player, s) : new List<string>();
+            var perks = perkNotes.Count > 0 ? "Perks: " + string.Join(", ", perkNotes) : null;
+            var description = payoff != null ? $"{s.FullDescription}\n{payoff}" : s.FullDescription;
+            if (perks != null) description += "\n" + perks;
+            Ui.Text(c, CardX + 8, CardY + 124, description, 18, Palette.Text, wrap: CardW - 16);
 
             var lines = new List<(string text, Color color)>();
             if (entry.Known)
@@ -185,7 +190,9 @@ namespace Drakepg
                 if (entry.Group != "level" && player.Level < entry.Level) lines.Add(($"Needs level {entry.Level} to read", Design.Hex(0xd9604a)));
             }
             if (entry.Known && entry.Group != "level" && entry.Sources.Count > 0) lines.Add(("Came from: " + entry.Sources[0], Palette.TextDim));
-            var y = CardY + 240;
+            // With a perks line the list starts under the description when its lines (about 24 px each, 50 characters to a line) run past the usual spot.
+            var descLines = description.Split('\n').Sum(part => Math.Max(1, (part.Length + 49) / 50));
+            var y = perks != null ? Math.Max(CardY + 240, CardY + 124 + descLines * 24 + 8) : CardY + 240;
             foreach (var (text, color) in lines)
             {
                 Ui.Text(c, CardX + 8, y, text, 17, color, wrap: CardW - 16);

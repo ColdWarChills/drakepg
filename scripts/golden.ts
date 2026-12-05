@@ -8,6 +8,7 @@ import { dirname } from 'node:path';
 import { db } from '../src/data/db';
 import type { ClassId, MonsterDef } from '../src/data/types';
 import { Battle, type BattleEvent } from '../src/game/Battle';
+import { CLASSES } from '../src/data/classes';
 import { CHAPTER_STARTS, applyChapterStart } from '../src/game/cheats';
 import { makeElite } from '../src/game/Elites';
 import { refreshBoard, takeHunt } from '../src/game/Guild';
@@ -33,7 +34,7 @@ function n(v: number): string {
 export function eventText(e: BattleEvent): string {
   switch (e.kind) {
     case 'hit':
-      return `hit ${e.source} ${e.moveId} ${n(e.damage)}${e.crit ? ' crit' : ''}${e.effect ? ` ${e.effect}` : ''}${e.absorbed ? ' absorbed' : ''}${e.shellLeft !== undefined ? ` shell${e.shellLeft}` : ''}${e.payoff ? ` payoff ${e.payoff}` : ''}`;
+      return `hit ${e.source} ${e.moveId} ${n(e.damage)}${e.crit ? ' crit' : ''}${e.effect ? ` ${e.effect}` : ''}${e.absorbed ? ' absorbed' : ''}${e.shellLeft !== undefined ? ` shell${e.shellLeft}` : ''}${e.payoff ? ` payoff ${e.payoff}` : ''}${e.opener ? ' opener' : ''}`;
     case 'miss':
       return `miss ${e.source} ${e.moveId}`;
     case 'heal':
@@ -60,6 +61,8 @@ export function eventText(e: BattleEvent): string {
       return `windup ${e.move}`;
     case 'rage':
       return `rage ${n(e.mp)}`;
+    case 'boon':
+      return `boon ${e.boon} ${n(e.mp)}`;
     case 'phase':
       return `phase ${e.element}`;
     case 'shell':
@@ -114,6 +117,10 @@ interface FightCase {
   books?: string[];
   /** Rings worn in ring1, ring2 (their Power roll 0-100): status rings (`AccessoryDef.payoff`). */
   rings?: { id: string; power: number }[];
+  /** Perks the hero holds (`PlayerData.perks`, set as they are: the level of the pair is not checked). */
+  perks?: string[];
+  /** Fights (seeds 1..n) of this case; default `SEEDS`. */
+  seeds?: number;
 }
 
 const CH1 = ['burrow_rat', 'mossling', 'thornback_boar', 'ash_imp', 'bramble_bandit', 'barkshell_beetle', 'thornheart', 'millstone_crab', 'dusk_wraith', 'hedge_troll'];
@@ -163,34 +170,123 @@ cases.push(ringCase('sunken_revenant', 'warrior', ['sunder'], [{ id: 'hunters_si
 cases.push(ringCase('bog_lurker', 'mage', ['frost_lance'], [{ id: 'shiver_ring', power: 80 }]));
 cases.push(ringCase('sunken_revenant', 'rogue', ['gas_shot', 'twin_cut'], [{ id: 'viper_ring', power: 0 }]));
 
+// Level-up perks (src/data/perks.ts): every perk with each class that has it, on a fen monster with the class's kit of
+// skills (a setup, a payoff, a lifesteal or multi-hit one: the books) and on a frostfang monster with the natural
+// loadout, 3 fights each; then mixes of perks, rings and skills, 2 fights each. Every boon kind fires in some of them
+// (the summary after the fights counts where a perk changed the log).
+const PERK_KIT: Record<ClassId, string[]> = {
+  warrior: ['sunder', 'skull_splitter', 'bloodlust'],
+  mage: ['frost_lance', 'spark_chain', 'ember_bolt'],
+  rogue: ['gas_shot', 'twin_cut', 'flurry'],
+};
+const PERK_FEN = ['bog_lurker', 'sunken_revenant', 'mire_toad'];
+const PERK_FROST = ['drift_wolf', 'crag_ram', 'rime_acolyte'];
+// Named the way the C# parity test finds the monster: "books <id>" (any book kit), the plain id, "tower <n>".
+const perkCase = (monster: string, cls: ClassId, perks: string[], opts: Partial<FightCase> = {}): FightCase => ({
+  name: opts.books ? `books ${monster}` : monster,
+  cls,
+  chapter: 2,
+  monster: () => db.monster(monster),
+  zoneId: 'fen',
+  perks,
+  seeds: 2,
+  ...opts,
+});
+{
+  let i = 0;
+  for (const c of CLASSES) {
+    for (const perk of c.perks.flatMap((pair) => pair.options)) {
+      const fen = PERK_FEN[i % PERK_FEN.length];
+      const frost = PERK_FROST[i % PERK_FROST.length];
+      i++;
+      cases.push(perkCase(fen, c.id, [perk], { books: PERK_KIT[c.id], seeds: 3 }));
+      cases.push(perkCase(frost, c.id, [perk], { chapter: 3, zoneId: 'frostfang', seeds: 3 }));
+    }
+  }
+}
+// Opportunist with a Viper Ring and Twin Cut on a poisoned target: the perk, the ring and the skill's own payoff add on one hit.
+cases.push(perkCase('sunken_revenant', 'rogue', ['opportunist'], { books: ['gas_shot', 'twin_cut'], rings: [{ id: 'viper_ring', power: 0 }] }));
+cases.push(perkCase('bog_lurker', 'rogue', ['opportunist', 'toxic'], { books: ['gas_shot', 'twin_cut'], rings: [{ id: 'viper_ring', power: 60 }] }));
+// Armor Breaker: Sunder puts Expose on for 4 turns, then Skull Splitter feeds on it.
+cases.push(perkCase('bogmother', 'warrior', ['armor_breaker'], { books: ['sunder', 'skull_splitter'] }));
+// Momentum on a COMBO hit: a boss, the setup first, then the payoff.
+cases.push(perkCase('stormcoil', 'warrior', ['momentum'], { books: ['sunder', 'skull_splitter'] }));
+cases.push(perkCase('stormcoil', 'mage', ['momentum', 'lingering_frost'], { books: ['frost_lance', 'spark_chain'] }));
+// First Blood opening with a multi-hit skill: only its first hit carries the bonus.
+cases.push(perkCase('mire_toad', 'warrior', ['first_blood'], { books: ['cleave', 'sunder'] }));
+cases.push(perkCase('mire_toad', 'mage', ['first_blood'], { books: ['spark_chain', 'frost_lance'] }));
+cases.push(perkCase('mire_toad', 'rogue', ['first_blood'], { books: ['flurry', 'gas_shot'] }));
+// Deep Breath where the hero needs to heal: a long boss fight, with Bloodlust's lifesteal and with Bandage's Regen.
+cases.push(perkCase('bogmother', 'warrior', ['deep_breath'], { books: ['bloodlust', 'sunder'] }));
+cases.push(perkCase('stormcoil', 'rogue', ['deep_breath'], { books: ['bandage', 'twin_cut', 'gas_shot'] }));
+// Toxic with Gas Shot; Biting Cold and Lingering Frost with Frost Lance, then Spark Chain.
+cases.push(perkCase('bog_lurker', 'rogue', ['toxic'], { books: ['gas_shot', 'envenom'] }));
+cases.push(perkCase('mire_toad', 'mage', ['biting_cold', 'lingering_frost'], { books: ['frost_lance', 'spark_chain'] }));
+// All three picks of a class together (one set of first options, one of the second), and a perk hero in the Spire.
+for (const c of CLASSES) {
+  cases.push(perkCase('sunken_revenant', c.id, c.perks.map((pair) => pair.options[0]), { books: PERK_KIT[c.id] }));
+  cases.push(perkCase('rime_acolyte', c.id, c.perks.map((pair) => pair.options[1]), { chapter: 3, zoneId: 'frostfang', books: PERK_KIT[c.id] }));
+}
+cases.push(perkCase('stormcoil', 'warrior', ['first_blood', 'armor_breaker', 'bulwark'], { name: 'tower 17', chapter: 3, monster: () => floorMonster(17), zoneId: undefined }));
+
+/** Counters of a perk case (what its perks did), for the summary printed after the fights. */
+interface Tally {
+  ringHits: number;
+  bothHits: number;
+  perkHits: number;
+  openers: number;
+  boons: number;
+  differs: number;
+}
+
+/** One seeded fight of a case. `withPerks` false plays the same hero without its perks, on the same dice. */
+function playFight(c: FightCase, seed: number, withPerks: boolean, tally?: Tally) {
+  const player = heroFor(c.cls, c.chapter);
+  if (c.books) {
+    player.data.learned = [...c.books];
+    const heal = player.classDef.skills.map((s) => db.skill(s.skillId)).find((s) => s.kind === 'heal')!;
+    player.data.loadout = [heal.id, ...c.books];
+  }
+  (c.rings ?? []).forEach((r, i) => {
+    const ring = player.makeGear(r.id, { rolls: { power: r.power } });
+    player.data.gear.push(ring);
+    player.equip(ring.uid, i === 0 ? 'ring1' : 'ring2');
+  });
+  // Perks go in last, then HP and MP are full again (Bulwark's extra HP).
+  if (withPerks && c.perks) {
+    player.data.perks = [...c.perks];
+    player.restoreFull();
+  }
+  // A gather hunt in the fight's area, so hunt drops are covered too.
+  const rng: Rng = seeded(seed * 7919 + c.name.length);
+  const battle = new Battle(player, c.monster(), rng);
+  if (c.zoneId) battle.zoneId = c.zoneId;
+  const log: string[] = [`intent ${battle.intent.name}`];
+  for (let turn = 0; !battle.isOver && turn < 80; turn++) {
+    const live = battle.gearPayoffNow() > 0;
+    const perkLive = battle.boonPayoffNow() > 0;
+    const { action, events } = act(battle, turn);
+    const heroHits = events.filter((e) => e.kind === 'hit' && e.source === 'player' && !e.absorbed && e.effect !== 'immune');
+    if (tally) {
+      if (live) tally.ringHits += heroHits.length;
+      if (live) tally.bothHits += events.filter((e) => e.kind === 'hit' && e.source === 'player' && !!e.payoff).length;
+      if (perkLive) tally.perkHits += heroHits.length;
+      tally.openers += events.filter((e) => e.kind === 'hit' && !!e.opener).length;
+      tally.boons += events.filter((e) => e.kind === 'boon').length;
+    }
+    log.push(`> ${action}`, ...events.map(eventText), `intent ${battle.intent.name} hp ${player.hp}/${battle.enemy.hp}`);
+  }
+  return { player, battle, log };
+}
+
 const fights = [];
+const perkTallies: { c: FightCase; tally: Tally }[] = [];
 for (const c of cases) {
-  let ringHits = 0;
-  let bothHits = 0;
-  for (let seed = 1; seed <= SEEDS; seed++) {
-    const player = heroFor(c.cls, c.chapter);
-    if (c.books) {
-      player.data.learned = [...c.books];
-      const heal = player.classDef.skills.map((s) => db.skill(s.skillId)).find((s) => s.kind === 'heal')!;
-      player.data.loadout = [heal.id, ...c.books];
-    }
-    (c.rings ?? []).forEach((r, i) => {
-      const ring = player.makeGear(r.id, { rolls: { power: r.power } });
-      player.data.gear.push(ring);
-      player.equip(ring.uid, i === 0 ? 'ring1' : 'ring2');
-    });
-    // A gather hunt in the fight's area, so hunt drops are covered too.
-    const rng: Rng = seeded(seed * 7919 + c.name.length);
-    const battle = new Battle(player, c.monster(), rng);
-    if (c.zoneId) battle.zoneId = c.zoneId;
-    const log: string[] = [`intent ${battle.intent.name}`];
-    for (let turn = 0; !battle.isOver && turn < 80; turn++) {
-      const live = battle.gearPayoffNow() > 0;
-      const { action, events } = act(battle, turn);
-      if (live) ringHits += events.filter((e) => e.kind === 'hit' && e.source === 'player' && !e.absorbed && e.effect !== 'immune').length;
-      if (live) bothHits += events.filter((e) => e.kind === 'hit' && e.source === 'player' && !!e.payoff).length;
-      log.push(`> ${action}`, ...events.map(eventText), `intent ${battle.intent.name} hp ${player.hp}/${battle.enemy.hp}`);
-    }
+  const tally: Tally = { ringHits: 0, bothHits: 0, perkHits: 0, openers: 0, boons: 0, differs: 0 };
+  const seeds = c.seeds ?? SEEDS;
+  for (let seed = 1; seed <= seeds; seed++) {
+    const { player, battle, log } = playFight(c, seed, true, tally);
+    if (c.perks && JSON.stringify(playFight(c, seed, false).log) !== JSON.stringify(log)) tally.differs++;
     fights.push({
       name: c.name,
       cls: c.cls,
@@ -204,9 +300,30 @@ for (const c of cases) {
       bookPity: player.data.bookPity,
       books: c.books ?? null,
       ...(c.rings ? { rings: c.rings } : {}),
+      ...(c.perks ? { perks: c.perks } : {}),
     });
   }
-  if (c.rings) console.log(`rings ${c.name} (${c.cls}, ${c.rings.map((r) => `${r.id}@${r.power}`).join(' + ')}): ${ringHits} hero hits with a ring live (${bothHits} also a skill payoff) over ${SEEDS} fights`);
+  if (c.rings) console.log(`rings ${c.name} (${c.cls}, ${c.rings.map((r) => `${r.id}@${r.power}`).join(' + ')}): ${tally.ringHits} hero hits with a ring live (${tally.bothHits} also a skill payoff) over ${seeds} fights`);
+  if (c.perks) perkTallies.push({ c, tally });
+}
+// Perks: where each boon kind changed a fight (the log differs from the same hero's without perks), and its own marks.
+{
+  const kinds = new Map<string, { cases: number; changed: number; fights: number }>();
+  const total = { openers: 0, boons: 0, perkHits: 0 };
+  for (const { c, tally } of perkTallies) {
+    total.openers += tally.openers;
+    total.boons += tally.boons;
+    total.perkHits += tally.perkHits;
+    if (c.perks!.length !== 1) continue;
+    const k = db.perk(c.perks![0]).boon.kind;
+    const e = kinds.get(k) ?? { cases: 0, changed: 0, fights: 0 };
+    e.cases++;
+    e.fights += c.seeds ?? SEEDS;
+    e.changed += tally.differs;
+    kinds.set(k, e);
+  }
+  console.log(`perks: ${perkTallies.length} cases, ${perkTallies.reduce((n, t) => n + (t.c.seeds ?? SEEDS), 0)} fights; opener hits ${total.openers}, boon events ${total.boons}, hero hits on a perk payoff ${total.perkHits}`);
+  for (const [kind, e] of kinds) console.log(`perks ${kind.padEnd(12)} ${e.cases} single-perk cases: ${e.changed} of ${e.fights} fights differ from the same hero without it`);
 }
 
 // Loot without a fight: drops, chests, the smith, the Guild board.

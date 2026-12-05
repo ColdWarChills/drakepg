@@ -1367,10 +1367,10 @@ namespace Drakepg
             var match = battle.Matched(skill) ? $" · +{JsMath.Round(Db.B.Books.Match * 100)}%" : "";
             var hit = battle.ExpectedSkillHit(skill);
             // A live status payoff on a hit that deals damage (the number on the button already counts it): the skill's own
-            // ("COMBO", sized with any status ring's part added) or only a status ring's ("+N%").
+            // ("COMBO", sized with any status ring's and perk's part added) or only theirs ("+N%"). The first-hit bonus is not in it.
             var payoff = battle.SkillPayoff(skill);
             var deals = hit != null && !hit.Absorbed && hit.PerHit > 0;
-            var gear = deals ? battle.GearPayoffNow() : 0;
+            var gear = deals ? battle.GearPayoffNow() + battle.BoonPayoffNow() : 0;
             var combo = payoff != null && deals ? $" · COMBO {SkillUi.BonusSize(payoff.Bonus + gear)}" : gear > 0 ? $" · +{JsMath.Round(gear * 100)}%" : "";
             var sub = cd > 0 ? $"Ready in {cd}" : $"{fresh}{JsMath.Str(skill.MpCost)} MP{(kind != null ? $" · {kind}" : "")}{(effect != null ? $" · {EffectLabels[effect]}" : "")}{match}{combo}";
             // Each skill's own drawing (scripts/ui_icons.py), else a related one or one by kind.
@@ -1406,13 +1406,14 @@ namespace Drakepg
                 // Crit and lifesteal only mean something on a hit that deals damage.
                 var deals = !hit.Absorbed && hit.PerHit > 0;
                 if (deals && (skill.CritBonus ?? 0) > 0) what += $" + {JsMath.Round(skill.CritBonus.Value * 100)}% crit";
-                if (deals && (skill.Lifesteal ?? 0) > 0) what += $" + heals you {JsMath.Round(skill.Lifesteal.Value * 100)}% of it";
+                if (deals && (skill.Lifesteal ?? 0) > 0) what += $" + heals you {JsMath.Round(skill.Lifesteal.Value * (1 + p.HealBonus) * 100)}% of it";
                 var type = battle.SkillDamageType(skill);
                 foreach (var a in skill.Applies ?? new List<Apply>())
                 {
                     var def = Db.Status(a.Status);
                     // Freeze shows its odds on this monster right now (they change with your stat, its Ice resist and Thawed).
-                    var chance = def.Freeze ? battle.FreezeChance(type, a.Chance ?? 1) : a.Chance ?? 1;
+                    // The odds on the monster include a perk's added chance (not for Freeze, whose odds are its own, nor on yourself).
+                    var chance = def.Freeze ? battle.FreezeChance(type, a.Chance ?? 1) : a.Self ? a.Chance ?? 1 : Math.Min(1, (a.Chance ?? 1) + p.ApplyBonus(def.Id));
                     // A boss that shrugs it off (Battle.PushApply's immune rule): said, no odds.
                     var immune = battle.Enemy.Def.Immune ?? new List<string>();
                     if (!a.Self && (immune.Contains(def.Id) || (def.Stun && immune.Contains("stun")))) what += $" + {def.Name}: immune";
@@ -1431,26 +1432,32 @@ namespace Drakepg
             }
             else what = skill.Description;
             // A status payoff, on a hit that deals damage: its size and status, or COMBO while the monster carries it (sized
-            // with the status rings' part); then the status rings that pay on it right now, named as the ring's.
+            // with the status rings' and the perks' part); then the status rings and perks that pay on it right now, named as theirs.
             var combo = "";
             var deals2 = hit != null && !hit.Absorbed && hit.PerHit > 0;
-            var gear = deals2 ? battle.GearPayoffNow() : 0;
-            // While the skill's own bonus is live the COMBO size is the total, so the rings' share is named inside it
+            var ring = deals2 ? battle.GearPayoffNow() : 0;
+            var perk = deals2 ? battle.BoonPayoffNow() : 0;
+            var gear = ring + perk;
+            // While the skill's own bonus is live the COMBO size is the total, so their share is named inside it
             // (not as a second "+N%" that reads as more on top).
             var live = deals2 && battle.SkillPayoff(skill) != null;
             if (deals2 && skill.Payoff != null)
             {
                 var status = Db.Status(skill.Payoff.Status).Name;
+                var parts = ring > 0 && perk > 0 ? $"ring +{JsMath.Round(ring * 100)}%, perk +{JsMath.Round(perk * 100)}%"
+                    : ring > 0 ? $"ring +{JsMath.Round(ring * 100)}%" : $"perk +{JsMath.Round(perk * 100)}%";
                 combo = live
-                    ? $" · COMBO {SkillUi.BonusSize(skill.Payoff.Bonus + gear)}: it has {status}{(gear > 0 ? $" (ring +{JsMath.Round(gear * 100)}%)" : "")}"
+                    ? $" · COMBO {SkillUi.BonusSize(skill.Payoff.Bonus + gear)}: it has {status}{(gear > 0 ? $" ({parts})" : "")}"
                     : $" · {SkillUi.PayoffSize(skill.Payoff)} on {status}";
             }
             if (gear > 0 && !live)
             {
-                var on = battle.Statuses("enemy").Select(s => s.Def.Id).Distinct().Where(id => battle.Player.GearPayoff(id) > 0).Select(id => Db.Status(id).Name);
-                combo += $" · +{JsMath.Round(gear * 100)}% on {string.Join(" and ", on)} (ring)";
+                var on = battle.Statuses("enemy").Select(s => s.Def.Id).Distinct().Where(id => battle.Player.GearPayoff(id) > 0 || battle.Player.PerkPayoff(id) > 0).Select(id => Db.Status(id).Name);
+                combo += $" · +{JsMath.Round(gear * 100)}% on {string.Join(" and ", on)} ({(ring > 0 && perk > 0 ? "ring and perk" : ring > 0 ? "ring" : "perk")})";
             }
-            return $"{skill.Name}: {what}{cooldown}{combo}";
+            // What the perks change on this skill, then the first-hit bonus while it is unspent (the button's number counts it).
+            var first = deals2 && battle.OpenerNow > 0 ? $" · first hit +{JsMath.Round(battle.OpenerNow * 100)}%" : "";
+            return $"{skill.Name}: {what}{cooldown}{combo}{SkillUi.PerkSuffix(p, skill, true)}{first}";
         }
 
         /// <summary>
@@ -1507,7 +1514,13 @@ namespace Drakepg
             if (which == "main")
             {
                 var fresh = p.CarriedSkills.Count(sk => p.Data.FreshSkills.Contains(sk.Id));
-                buttons.Add(new MenuButton { Label = "Attack", Icon = "sword", Main = true, Run = () => Act(() => battle.Attack(), "attack") });
+                // Attack has no hover of its own; while the first-hit bonus is unspent it says so.
+                var openerNow = battle.OpenerNow;
+                buttons.Add(new MenuButton
+                {
+                    Label = "Attack", Icon = "sword", Main = true, Run = () => Act(() => battle.Attack(), "attack"),
+                    Hover = openerNow > 0 ? $"Attack: a hit with your weapon · first hit +{JsMath.Round(openerNow * 100)}%" : null,
+                });
                 buttons.Add(new MenuButton { Label = "Skills", Icon = "book", Sub = fresh > 0 ? $"{fresh} NEW" : null, Run = () => ShowMenu("skills") });
                 buttons.Add(new MenuButton { Label = "Items", Icon = "bag", Run = () => ShowMenu("items") });
                 buttons.Add(new MenuButton { Label = "Defend", Icon = "shield", Sub = "-60% dmg, +MP", Run = () => Act(() => battle.Defend(), "defend") });
@@ -1872,7 +1885,7 @@ namespace Drakepg
                         PushLog($"{who} {e.Move}, but {(e.Source == "player" ? enemyName : "you")} absorb{(e.Source == "player" ? "s" : "")} it: +{dmg} HP!");
                     else if (e.Kind == "hit")
                     {
-                        var notes = (e.Crit ? " Critical!" : "") + (e.Effect == "weak" ? " Weak spot!" : "") + (e.Payoff != null ? " Combo!" : "") + (e.Effect == "resisted" ? " Resisted." : "") + (e.Effect == "immune" ? " Immune!" : "");
+                        var notes = (e.Crit ? " Critical!" : "") + (e.Effect == "weak" ? " Weak spot!" : "") + (e.Payoff != null ? " Combo!" : "") + (e.Opener ? " First hit!" : "") + (e.Effect == "resisted" ? " Resisted." : "") + (e.Effect == "immune" ? " Immune!" : "");
                         PushLog(e.MoveId == "proc" ? $"{e.Move}! {dmg} damage.{notes}" : $"{who} {e.Move}: {dmg} damage.{notes}");
                     }
                     else PushLog(e.Source == "player" ? $"You use {e.Move}, but miss." : $"{enemyName} uses {e.Move}, but misses.");
@@ -2167,6 +2180,15 @@ namespace Drakepg
                 case "rage":
                 {
                     Float(PlayerX + 70, GroundY - 170, $"Rage +{JsMath.Str(e.Mp)} MP", Palette.TextMagic, 22);
+                    ShowMp();
+                    break;
+                }
+                case "boon":
+                {
+                    // A perk's own gain (Momentum: a COMBO hit gives MP back), shown like Rage's.
+                    var perkName = battle.Player.Data.Perks.Select(Db.Perk).FirstOrDefault(pk => pk.Boon.Kind == e.Boon)?.Name ?? "Combo";
+                    Float(PlayerX + 70, GroundY - 170, $"{perkName} +{JsMath.Str(e.Mp)} MP", Palette.TextMagic, 22);
+                    PushLog($"Combo: +{JsMath.Str(e.Mp)} MP.");
                     ShowMp();
                     break;
                 }
@@ -3171,7 +3193,9 @@ namespace Drakepg
             var dull = e.Effect == "resisted" || e.Effect == "immune";
             // A status payoff ("COMBO!") lands as big as a crit or a weak spot.
             var combo = e.Payoff != null;
-            var big = e.Crit || e.Effect == "weak" || combo || style.Kind == "heavy" || style.Big;
+            // The first hit of a fight (the First Blood perk) lands as big as a COMBO.
+            var landsBig = combo || e.Opener;
+            var big = e.Crit || e.Effect == "weak" || landsBig || style.Kind == "heavy" || style.Big;
             // Combo hits in the middle of a chain land lighter, so long skills stay snappy.
             var quick = !chain.Last;
 
@@ -3231,7 +3255,7 @@ namespace Drakepg
             // knocked the way the blow travels and springs back.
             var stop = quick ? 40 : e.Crit ? 150 : big ? 130 : Mathf.Min(150, 70 + weight * 120);
             Fx.HitStop(monster.Boss ? stop : Mathf.Min(stop, 70));
-            GameRoot.I.Shake(e.Crit || combo ? 0.14f : 0.09f, ((guarded || dull ? 0.001f : 0.002f) + weight * (quick ? 0.005f : 0.011f)) * Design.Width);
+            GameRoot.I.Shake(e.Crit || landsBig ? 0.14f : 0.09f, ((guarded || dull ? 0.001f : 0.002f) + weight * (quick ? 0.005f : 0.011f)) * Design.Width);
             var kickPx = (guarded || dull ? 2 : 4 + weight * 14 + (e.Crit ? 4 : 0)) * (quick ? 0.5f : 1);
             GameRoot.I.Kick(kickPx * dir, big ? 2 : 1);
             if (big && !quick) Sfx.Play("thud");
@@ -3280,7 +3304,7 @@ namespace Drakepg
             }
             if (targetSide == "enemy" && e.Effect != "immune")
             {
-                var amount = (0.2f + weight * 1.6f + (e.Crit ? 0.35f : 0) + (e.Effect == "weak" || combo ? 0.2f : 0)) * (e.Effect == "resisted" ? 0.5f : 1);
+                var amount = (0.2f + weight * 1.6f + (e.Crit ? 0.35f : 0) + (e.Effect == "weak" || landsBig ? 0.2f : 0)) * (e.Effect == "resisted" ? 0.5f : 1);
                 if (chain.Finisher) amount = 2;
                 Spill(x - 40 * dir, y + Random.Range(-20f, 20f), dir, amount);
                 if (paper != null) Anim.After(0.03f, () => Sfx.Play("crinkle"));
@@ -3289,9 +3313,9 @@ namespace Drakepg
             if (chain.Finisher) FinishingBlow(targetSide, x, y, dir, style, e, chain.Grand);
 
             var color2 = e.Element != null ? Palette.ElementText(e.Element) : magic ? Palette.TextMagic : e.Source == "enemy" ? Palette.TextBad : Color.white;
-            var tags = string.Join(" ", new[] { e.Crit ? "CRIT!" : "", e.Effect != null ? EffectTags[e.Effect] : "", combo ? "COMBO!" : "", guarded ? "Guarded" : "" }.Where(s => s != ""));
+            var tags = string.Join(" ", new[] { e.Crit ? "CRIT!" : "", e.Opener ? "FIRST HIT!" : "", e.Effect != null ? EffectTags[e.Effect] : "", combo ? "COMBO!" : "", guarded ? "Guarded" : "" }.Where(s => s != ""));
             var spot = NumberSpot();
-            Float(x + spot[0], TextY(targetSide, GroundY - 230) + spot[1], JsMath.Str(e.Damage), color2, e.Crit || e.Effect == "weak" || combo ? 50 : 36, tags != "" ? tags : null, true);
+            Float(x + spot[0], TextY(targetSide, GroundY - 230) + spot[1], JsMath.Str(e.Damage), color2, e.Crit || e.Effect == "weak" || landsBig ? 50 : 36, tags != "" ? tags : null, true);
             ShowHp(targetSide, -e.Damage);
             ShowMp();
         }

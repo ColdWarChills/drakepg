@@ -40,6 +40,8 @@ export type BattleEvent =
       absorbed?: boolean;
       /** The status this hit fed on (the skill's `payoff` fired, "COMBO!"); unset when it didn't. */
       payoff?: string;
+      /** The hero's first landed hit of the fight carried the opener perk's bonus. */
+      opener?: true;
     }
   | { kind: 'miss'; source: Side; move: string; moveId: string; damageType: DamageType; element?: Element }
   | { kind: 'heal'; source: Side; move: string; moveId: string; hp: number; mp: number }
@@ -60,6 +62,8 @@ export type BattleEvent =
   | { kind: 'windup'; move: string; text: string }
   /** MP from Rage (a Warrior taking a hit). */
   | { kind: 'rage'; mp: number }
+  /** A perk's boon paid out: a COMBO hit gave back `mp` MP (once per skill use). */
+  | { kind: 'boon'; boon: 'comboMp'; mp: number }
   /** A boss changes form (new element and resistances). */
   | { kind: 'phase'; text: string; element: Element }
   /** The enemy's shell grew back. */
@@ -118,6 +122,8 @@ export class Battle {
   /** `hpBelow` moves already used (once per fight). */
   private readonly usedOnce = new Set<string>();
   private enrageShown = 0;
+  /** The hero's first landed hit is spent (the opener boon applies to that one only, with or without the perk). */
+  private openerSpent = false;
   /** Pips left on the enemy's shell (0 = none or broken). */
   shell = 0;
   private shellReformed = false;
@@ -225,7 +231,7 @@ export class Battle {
       return [{ kind: 'flee', success: true }];
     }
     if (skill.kind === 'heal') {
-      const amount = Math.round(p.maxHp * skill.power + p.stats.int);
+      const amount = Math.round((p.maxHp * skill.power + p.stats.int) * (1 + p.healBonus));
       events.push({ kind: 'heal', source: 'player', move: skill.name, moveId: skill.id, hp: p.heal(amount), mp: 0 });
     } else if (skill.kind === 'mana') {
       events.push({ kind: 'heal', source: 'player', move: skill.name, moveId: skill.id, hp: 0, mp: p.restoreMp(Math.round(p.maxMp * skill.power)) });
@@ -243,7 +249,12 @@ export class Battle {
         }
       }
       if (skill.lifesteal && dealt > 0) {
-        events.push({ kind: 'heal', source: 'player', move: skill.name, moveId: skill.id, hp: p.heal(Math.round(dealt * skill.lifesteal)), mp: 0 });
+        events.push({ kind: 'heal', source: 'player', move: skill.name, moveId: skill.id, hp: p.heal(Math.round(dealt * skill.lifesteal * (1 + p.healBonus))), mp: 0 });
+      }
+      // Momentum: a COMBO hit gives MP back, once per use however many hits fed on the status.
+      if (p.comboMp > 0 && events.some((e) => e.kind === 'hit' && e.payoff)) {
+        const mp = p.restoreMp(p.comboMp);
+        if (mp > 0) events.push({ kind: 'boon', boon: 'comboMp', mp });
       }
     }
 
@@ -334,6 +345,26 @@ export class Battle {
       total += this.player.gearPayoff(s.def.id);
     }
     return total;
+  }
+
+  /**
+   * The hero's perk payoff against the enemy right now (`Player.perkPayoff` summed over the distinct statuses it
+   * carries), as a fraction. Like `gearPayoffNow`, it adds to every hero hit that deals damage.
+   */
+  boonPayoffNow(): number {
+    let total = 0;
+    const seen = new Set<string>();
+    for (const s of this.effects.enemy) {
+      if (seen.has(s.def.id)) continue;
+      seen.add(s.def.id);
+      total += this.player.perkPayoff(s.def.id);
+    }
+    return total;
+  }
+
+  /** The opener perk's bonus the hero's next landed hit would get: 0 once a hit has landed. */
+  get openerNow(): number {
+    return this.openerSpent ? 0 : this.player.opener;
   }
 
   get canFlee(): boolean {
@@ -496,7 +527,8 @@ export class Battle {
         }
       }
       if (s.def.regen) {
-        const heal = this.healSide(side, Math.round(this.maxHpOf(side) * s.def.regen));
+        // Deep Breath: the hero's Regen heals more (the monster's never).
+        const heal = this.healSide(side, Math.round(this.maxHpOf(side) * s.def.regen * (side === 'player' ? 1 + this.player.healBonus : 1)));
         events.push({ kind: 'tick', target: side, status: s.def.id, damage: 0, heal });
       }
       if (this.hpOf(side) <= 0) return;
@@ -611,7 +643,10 @@ export class Battle {
     const def = db.status(a.status);
     // Freeze: the odds grow with the stat and drop with Ice resist; a thawed target can't be frozen right away.
     if (def.freeze && this.effects[target].some((s) => s.def.id === 'thawed')) return;
-    const odds = def.freeze && source === 'player' ? this.freezeChance(type, a.chance ?? 1) : (a.chance ?? 1);
+    // The hero's perks work on what he puts on the enemy: more odds (not Freeze, which has its own rule), more turns, bigger ticks.
+    const onEnemy = source === 'player' && target === 'enemy';
+    const base = a.chance ?? 1;
+    const odds = def.freeze && source === 'player' ? this.freezeChance(type, base) : onEnemy ? Math.min(1, base + this.player.applyBonus(def.id)) : base;
     if (!chance(this.rng, odds)) return;
     // Bosses that shrug off stuns shrug off Freeze too.
     const immune = this.enemy.def.immune ?? [];
@@ -621,20 +656,21 @@ export class Battle {
     }
     // Poison eats harder into a monster weak to it.
     const weakPct = target === 'enemy' && def.id === 'poison' ? (this.enemy.def.weakTo?.poison ?? 0) : 0;
-    const tick = def.dot ? Math.max(1, Math.round(this.baseHit(source, type) * def.dot.power * (1 + weakPct / 100))) : 0;
+    const tick = def.dot ? Math.max(1, Math.round(this.baseHit(source, type) * def.dot.power * (1 + weakPct / 100) * (onEnemy ? 1 + this.player.dotBonus : 1))) : 0;
+    const turns = onEnemy ? a.turns + this.player.turnsBonus(def.id) : a.turns;
     const dotElement = def.dot?.element === 'weapon' ? element : def.dot?.element;
     const fresh = target === source;
     const weak = weakPct > 0 || undefined;
     const existing = this.effects[target].find((s) => s.def.id === def.id);
     if (existing) {
-      existing.turns = Math.max(existing.turns, a.turns);
+      existing.turns = Math.max(existing.turns, turns);
       existing.tick = Math.max(existing.tick, tick);
       existing.fresh = existing.fresh || fresh;
       existing.weak = existing.weak || weak;
     } else {
-      this.effects[target].push({ def, turns: a.turns, fresh, tick, element: dotElement, weak });
+      this.effects[target].push({ def, turns, fresh, tick, element: dotElement, weak });
     }
-    events.push({ kind: 'status', target, status: def.id, turns: a.turns });
+    events.push({ kind: 'status', target, status: def.id, turns });
   }
 
   private mod(side: Side, key: ModKey): number {
@@ -744,12 +780,19 @@ export class Battle {
     }
     damage = this.scaleHit(source, target, damage, mult);
     // A status payoff: the hero's skill feeds on a status the enemy carries right now (checked at each hit; never on
-    // an immune hit), and so do status rings (`gearPayoffNow`). One factor after the scaling: the two add, never multiply.
+    // an immune hit), and so do status rings (`gearPayoffNow`), perks (`boonPayoffNow`) and the opener perk's first hit
+    // (spent on the first hit that lands for damage, perk or not). One factor after the scaling: they add, never multiply.
     const fed = payoff && source === 'player' && mult > 0 && this.effects.enemy.some((s) => s.def.id === payoff.status) ? payoff : undefined;
     const gear = source === 'player' && mult > 0 ? this.gearPayoffNow() : 0;
-    const bonus = (fed ? fed.bonus : 0) + gear;
+    const boon = source === 'player' && mult > 0 ? this.boonPayoffNow() : 0;
+    let first = 0;
+    if (source === 'player' && mult > 0) {
+      first = this.openerNow;
+      this.openerSpent = true;
+    }
+    const bonus = (fed ? fed.bonus : 0) + gear + boon + first;
     if (bonus > 0) damage *= 1 + bonus;
-    const paid = fed ? { payoff: fed.status } : {};
+    const paid = { ...(fed ? { payoff: fed.status } : {}), ...(first > 0 ? { opener: true as const } : {}) };
     if (target === 'player' && this.defending) damage *= BALANCE.defendDamage;
     const shell = this.enemy.def.shell;
     const shielded = target === 'enemy' && shell !== undefined && this.shell > 0;

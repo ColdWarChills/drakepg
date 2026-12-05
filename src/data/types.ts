@@ -189,6 +189,40 @@ export type FamilyShape = 'strike' | 'knives' | 'bolt';
 
 export type ClassId = 'warrior' | 'mage' | 'rogue';
 
+/** One small rule a perk carries (later also a ring or necklace). Sizes are fractions: 0.25 = 25%. */
+export type BoonDef =
+  /** The hero's hits deal +`bonus` on an enemy carrying `status`. */
+  | { kind: 'payoff'; status: string; bonus: number }
+  /** The hero's rolls to put `status` on the enemy get +`add` (0.25 = 25 points), capped at 1. */
+  | { kind: 'applyChance'; status: string; add: number }
+  /** `status` put on the enemy by the hero lasts `add` turns longer. */
+  | { kind: 'statusTurns'; status: string; add: number }
+  /** Ticks of damage-over-time statuses the hero puts on the enemy are +`bonus`. */
+  | { kind: 'dot'; bonus: number }
+  /** +`add` crit chance. */
+  | { kind: 'crit'; add: number }
+  /** A skill whose own payoff fires gives back `mp` MP, once per skill use. */
+  | { kind: 'comboMp'; mp: number }
+  /** The hero's first landed hit of a fight deals +`bonus`. */
+  | { kind: 'opener'; bonus: number }
+  /** The hero's skills and Regen heal +`bonus`. */
+  | { kind: 'heal'; bonus: number }
+  /** +`pct` max HP. */
+  | { kind: 'hpPct'; pct: number };
+
+/** A level-up perk: carries exactly one boon. Lives in perks.ts. */
+export interface PerkDef {
+  id: string;
+  name: string;
+  boon: BoonDef;
+}
+
+/** At `level` the hero picks one of two perks (and may swap to the other later). */
+export interface PerkPair {
+  level: number;
+  options: [string, string];
+}
+
 export interface ClassDef {
   id: ClassId;
   name: string;
@@ -211,6 +245,8 @@ export interface ClassDef {
   heroicBook?: string;
   /** Rage: MP gained each time an enemy hit lands on you. Shown on the class card and Character panel. */
   mpOnHit?: number;
+  /** Level-up perks: at each pair's level the hero picks one of its two (src/game/Perks.ts). */
+  perks: PerkPair[];
   look: Look;
 }
 

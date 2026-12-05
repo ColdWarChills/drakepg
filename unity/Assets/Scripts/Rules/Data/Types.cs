@@ -189,6 +189,31 @@ namespace Drakepg.Rules
         public int Level;
     }
 
+    /// <summary>
+    /// One small rule a perk carries (BoonDef in types.ts, one flat class here): Kind is payoff (Status, Bonus), applyChance
+    /// (Status, Add), statusTurns (Status, Add), dot (Bonus), crit (Add), comboMp (Mp), opener (Bonus), heal (Bonus) or
+    /// hpPct (Pct). Sizes are fractions: 0.25 = 25%.
+    /// </summary>
+    public class BoonDef
+    {
+        public string Kind, Status;
+        public double Bonus, Add, Mp, Pct;
+    }
+
+    /// <summary>A level-up perk: carries exactly one boon (src/data/perks.ts).</summary>
+    public class PerkDef
+    {
+        public string Id, Name;
+        public BoonDef Boon;
+    }
+
+    /// <summary>At Level the hero picks one of two perks (and may swap to the other later).</summary>
+    public class PerkPair
+    {
+        public int Level;
+        public List<string> Options = new List<string>();
+    }
+
     public class ClassDef
     {
         public string Id, Name, Tagline;
@@ -205,6 +230,8 @@ namespace Drakepg.Rules
         /// <summary>A skill whose book the first Heroic win gives.</summary>
         public string HeroicBook;
         public double? MpOnHit;
+        /// <summary>Level-up perks: at each pair's level the hero picks one of its two (Perks.cs).</summary>
+        public List<PerkPair> Perks = new List<PerkPair>();
         public Look Look;
     }
 

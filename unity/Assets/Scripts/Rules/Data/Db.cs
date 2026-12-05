@@ -33,6 +33,7 @@ namespace Drakepg.Rules
         public List<LootTableDef> LootTables;
         public List<FeatureDef> Features;
         public List<SetDef> Sets;
+        public List<PerkDef> Perks = new List<PerkDef>();
         public List<MapAreaDef> MapAreas;
         public Dictionary<string, PromotionDef> Promotions;
         public List<ChapterStart> ChapterStarts;
@@ -67,6 +68,7 @@ namespace Drakepg.Rules
         static Dictionary<string, FeatureDef> features;
         static Dictionary<string, SetDef> sets;
         static Dictionary<string, TwistDef> twists;
+        static Dictionary<string, PerkDef> perks;
 
         public static bool Loaded => Data != null;
 
@@ -87,6 +89,7 @@ namespace Drakepg.Rules
             features = Index("feature", Data.Features, x => x.Id);
             sets = Index("set", Data.Sets, x => x.Id);
             twists = Index("tower twist", Data.Twists, x => x.Id);
+            perks = Index("perk", Data.Perks, x => x.Id);
             Guild.ClearCache();
         }
 
@@ -118,6 +121,10 @@ namespace Drakepg.Rules
         public static LootTableDef LootTable(string id) => Get("loot table", lootTables, id);
         public static FeatureDef Feature(string id) => Get("feature", features, id);
         public static SetDef Set(string id) => Get("set", sets, id);
+        public static PerkDef Perk(string id) => Get("perk", perks, id);
+        public static List<PerkDef> Perks() => Data.Perks;
+        public static List<StatusDef> Statuses() => Data.Statuses;
+        public static bool HasPerk(string id) => id != null && perks.ContainsKey(id);
         public static List<FeatureDef> Features() => Data.Features;
         public static List<EliteAffixDef> Affixes() => Data.Affixes;
         public static List<QuestDef> Quests() => Data.Quests;

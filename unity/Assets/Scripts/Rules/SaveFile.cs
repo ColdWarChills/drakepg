@@ -37,6 +37,7 @@ namespace Drakepg.Rules
                 if (file.Version < 18) RefundStones(file.Player);
                 // v19 -> v20 (the legs slot): Sanitize gives every save the slots it lacks, empty.
                 // v20 -> v21 (the Bank): Sanitize gives every save without a bank an empty one.
+                // v21 -> v22 (perks, prizes): Sanitize gives every save without them empty lists.
                 return new Player(Sanitize(file.Player));
             }
             catch (Exception)
@@ -94,6 +95,26 @@ namespace Drakepg.Rules
             if (raw.IsNew == true) gear.IsNew = true;
             if (raw.Reworks >= 1) gear.Reworks = Math.Min(1000, raw.Reworks.Value);
             return gear;
+        }
+
+        /// <summary>
+        /// The perks a hero of this class and level can hold: an option of one of the class's pairs whose level is reached,
+        /// at most one per pair (the first listed wins). Anything else is dropped (sanitizePerks in SaveSystem.ts).
+        /// </summary>
+        static List<string> SanitizePerks(List<string> raw, string classId, int level)
+        {
+            var output = new List<string>();
+            var pairs = Db.Class(classId).Perks;
+            var taken = new HashSet<int>();
+            foreach (var id in raw ?? new List<string>())
+            {
+                if (id == null) continue;
+                var at = pairs.FindIndex(p => p.Level <= level && p.Options.Contains(id));
+                if (at < 0 || taken.Contains(at)) continue;
+                taken.Add(at);
+                output.Add(id);
+            }
+            return output;
         }
 
         /// <summary>Fill missing fields and drop references to things that no longer exist (sanitize() in SaveSystem.ts).</summary>
@@ -173,7 +194,10 @@ namespace Drakepg.Rules
                 // v16 -> v17: the tower starts empty.
                 Tower = new TowerState { Best = Math.Max(0, Math.Min(Tower.LastFloor, raw.Tower?.Best ?? 0)), Marks = Math.Max(0, raw.Tower?.Marks ?? 0) },
                 Bank = bank,
+                // v21 -> v22: no perks, no prizes taken yet.
+                Prizes = (raw.Prizes ?? new List<string>()).Where(id => id != null).Distinct().ToList(),
             };
+            data.Perks = SanitizePerks(raw.Perks, classId, data.Level);
 
             var player = new Player(data);
             var known = new HashSet<string>(player.KnownSkills.Select(s => s.Id));

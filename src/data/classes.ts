@@ -124,6 +124,11 @@ export const CLASSES: ClassDef[] = [
     books: ['shield_bash', 'iron_skin', 'bloodlust', 'earthshaker', 'rallying_roar', 'titans_wrath'],
     family: 'strike',
     mpOnHit: 3,
+    perks: [
+      { level: 5, options: ['first_blood', 'deep_breath'] },
+      { level: 8, options: ['armor_breaker', 'keen_edge'] },
+      { level: 12, options: ['momentum', 'bulwark'] },
+    ],
     look: {
       shape: 'humanoid',
       color: 0x2e86de,
@@ -153,6 +158,11 @@ export const CLASSES: ClassDef[] = [
     books: ['meteor', 'sunburst', 'tidal_wave', 'gale', 'thunderstorm', 'shadow_hex', 'cataclysm'],
     family: 'bolt',
     heroicBook: 'shadow_hex',
+    perks: [
+      { level: 4, options: ['biting_cold', 'deep_breath'] },
+      { level: 8, options: ['lingering_frost', 'keen_edge'] },
+      { level: 12, options: ['momentum', 'first_blood'] },
+    ],
     look: {
       shape: 'humanoid',
       color: 0x7d3c98,
@@ -182,6 +192,11 @@ export const CLASSES: ClassDef[] = [
     books: ['expose_weakness', 'envenom', 'shadowstep', 'hemorrhage', 'fan_of_knives', 'death_mark', 'thousand_cuts'],
     family: 'knives',
     heroicBook: 'death_mark',
+    perks: [
+      { level: 4, options: ['toxic', 'first_blood'] },
+      { level: 8, options: ['opportunist', 'keen_edge'] },
+      { level: 12, options: ['momentum', 'deep_breath'] },
+    ],
     look: {
       shape: 'humanoid',
       color: 0x27ae60,

@@ -619,6 +619,25 @@ namespace Drakepg
             NewsCard(cards, 0);
         }
 
+        /// <summary>The hero level at which the perk picker was offered in this room (a closed picker isn't asked again until the next room or the next level).</summary>
+        int perksAskedLevel = -1;
+
+        /// <summary>
+        /// A level-up perk is owed: once the "New!" cards are done and nothing else is open, the picker opens (once per room visit
+        /// and level, so a level reached later in the same visit asks too). Closing it picks nothing; the pick stays owed.
+        /// </summary>
+        void AskPerks()
+        {
+            if (perksAskedLevel == P.Level || ModalOpen || leaving || Perks.Pending(P) == null) return;
+            perksAskedLevel = P.Level;
+            moveTarget = null;
+            PerkPanel.OpenPick(P, () =>
+            {
+                Save(false);
+                Refresh();
+            });
+        }
+
         class NewsItem
         {
             public string Title, Sub, Text, Icon;
@@ -1742,6 +1761,7 @@ namespace Drakepg
             {
                 newsAt = Now + 0.5f;
                 ShowNews();
+                AskPerks();
             }
             UpdatePrompt(blocked);
         }
@@ -1757,6 +1777,8 @@ namespace Drakepg
             }
             // A hand-in's reward cards take the keys while one is on top (Space, Enter, E; 1-4 on the level page).
             if (RewardCards.HandleKeys()) return;
+            // The perk picker takes 1 and 2 (the options) and Space and Enter (take it).
+            if (PerkPanel.HandleKeys()) return;
             // Space and Enter turn the "New!" cards; the same press doesn't also start a talk.
             if (newsNext != null && UiModal.Top == newsModal && (Keys.Pressed(Key.Space) || Keys.Pressed(Key.Enter)))
             {
