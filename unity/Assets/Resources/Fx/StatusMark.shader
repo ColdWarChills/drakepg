@@ -55,6 +55,15 @@ Shader "Drakepg/StatusMark"
             float _Mode;
             float _Glyph;
 
+            // Design px per screen pixel, set first thing in the fragment (edges are smoothed over one screen pixel).
+            static float gAA = 0.5;
+
+            // How much of a pixel lies inside a shape `x` px deep (negative outside).
+            float Cov(float x)
+            {
+                return saturate(x / gAA + 0.5);
+            }
+
             float Hash1(float n)
             {
                 return frac(sin(n * 127.1 + 311.7) * 43758.5453);
@@ -161,13 +170,16 @@ Shader "Drakepg/StatusMark"
             // A shape with the pale paper edge: inside by `inside` px (negative outside).
             void Cut(inout float3 c, inout float a, float inside, float3 fill)
             {
-                if (inside > 1.2) Over(c, a, fill, 1);
-                else if (inside > 0) Over(c, a, float3(1, 0.95, 0.86), 1);
+                float outer = Cov(inside);
+                if (outer <= 0) return;
+                Over(c, a, float3(1, 0.95, 0.86), outer);
+                Over(c, a, fill, Cov(inside - 1.2));
             }
 
             fixed4 MarkFrag(v2f IN) : SV_Target
             {
                 float2 p = (IN.texcoord - 0.5) * _Size.xy;
+                gAA = max(max(fwidth(p.x), fwidth(p.y)), 0.05);
                 float W = _Size.x, Hh = _Size.y;
                 float beat = floor(_Beat);
                 float3 c = 0;
@@ -202,12 +214,12 @@ Shader "Drakepg/StatusMark"
                         float2 r = float2(W * (0.09 + 0.08 * Hash1(hs + 0.71)), Hh * (0.18 + 0.14 * Hash1(hs + 0.93)));
                         float2 q = (p - ctr) / r;
                         float d = abs(length(q) - 1) * min(r.x, r.y);
-                        if (d < 0.95) Over(c, a, float3(0.08, 0.07, 0.1), 1);
+                        Over(c, a, float3(0.08, 0.07, 0.1), Cov(0.95 - d));
                     }
                     // A zigzag stroke through them.
                     float zx = p.x / (W * 0.08);
                     float zy = (abs(frac(zx) * 2 - 1) - 0.5) * Hh * 0.5 + (Hash1(beat * 2.1 + _Seed) - 0.5) * Hh * 0.2;
-                    if (abs(p.x) < W * 0.42 && abs(p.y - zy) < 1.0) Over(c, a, float3(0.08, 0.07, 0.1), 1);
+                    Over(c, a, float3(0.08, 0.07, 0.1), Cov(1.0 - abs(p.y - zy)) * Cov(W * 0.42 - abs(p.x)));
                 }
                 else if (mode == 2)
                 {
@@ -239,7 +251,7 @@ Shader "Drakepg/StatusMark"
                     float2 q = abs(p);
                     float inside = max(min(R - q.x, R * 0.36 - q.y), min(R * 0.36 - q.x, R - q.y));
                     Cut(c, a, inside, float3(0.3, 0.76, 0.36));
-                    if (inside > 1.2 && inside < 2.4 && p.y > 0) Over(c, a, float3(0.55, 0.9, 0.55), 1);
+                    Over(c, a, float3(0.55, 0.9, 0.55), Cov(inside - 1.2) * Cov(2.4 - inside) * Cov(p.y));
                 }
                 else if (mode == 4)
                 {
@@ -255,16 +267,17 @@ Shader "Drakepg/StatusMark"
                     int e = (int)round(_Glyph);
                     if (e < 0)
                     {
-                        if (inside > 1.2 && length(q - float2(0, Hh * 0.05)) < hw * 0.32) Over(c, a, float3(1, 0.95, 0.86), 1);
+                        Over(c, a, float3(1, 0.95, 0.86), Cov(inside - 1.2) * Cov(hw * 0.32 - length(q - float2(0, Hh * 0.05))));
                     }
-                    else if (inside > 1.2)
+                    else
                     {
                         // The element's shape on it, cream with a dark edge; on a pale shield, a dark shade of its colour.
                         float r = hw * 0.64;
                         float g = Glyph(e, (q - float2(0, Hh * 0.02)) / r) * r * s;
                         bool pale = dot(_Color.rgb, float3(0.3, 0.59, 0.11)) > 0.78;
-                        if (g > 1.0) Over(c, a, pale ? _Color.rgb * 0.5 : float3(1, 0.95, 0.86), 1);
-                        else if (g > 0) Over(c, a, _Color.rgb * (pale ? 0.3 : 0.42), 1);
+                        float onShield = Cov(inside - 1.2);
+                        Over(c, a, _Color.rgb * (pale ? 0.3 : 0.42), Cov(g) * onShield);
+                        Over(c, a, pale ? _Color.rgb * 0.5 : float3(1, 0.95, 0.86), Cov(g - 1.0) * onShield);
                     }
                 }
                 else if (mode == 5)
@@ -286,7 +299,7 @@ Shader "Drakepg/StatusMark"
                         float hw = len * 0.27 * pow(sin(3.14159 * u / max(len, 1e-3)), 0.8);
                         float inside = hw - abs(v);
                         Cut(c, a, inside, v > 0 ? float3(0.46, 0.76, 0.3) : float3(0.33, 0.62, 0.22));
-                        if (inside > 1.2 && abs(v) < 0.8 && u > len * 0.08 && u < len * 0.85) Over(c, a, float3(0.18, 0.38, 0.12), 1);
+                        Over(c, a, float3(0.18, 0.38, 0.12), Cov(inside - 1.2) * Cov(0.8 - abs(v)) * Cov(u - len * 0.08) * Cov(len * 0.85 - u));
                     }
                 }
                 else

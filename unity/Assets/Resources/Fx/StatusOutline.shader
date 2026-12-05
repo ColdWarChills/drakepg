@@ -82,6 +82,16 @@ Shader "Drakepg/StatusOutline"
             float4 _P;
             float4 _Holes[4];
 
+            // Design px per screen pixel, for the painted looks' smooth edges: set at the top of OutlineFrag, as gradients
+            // can't be taken inside the looks' loops and branches.
+            static float gAA = 0.5;
+
+            // How much of a screen pixel is inside an edge x design px away (x above 0 inside): a smooth edge, not a cut.
+            float Cov(float x)
+            {
+                return saturate(x / gAA + 0.5);
+            }
+
             v2f OutlineVert(appdata_t IN)
             {
                 // Grown first, then bent: a texel lands where the body's own copy of it does.
@@ -150,20 +160,41 @@ Shader "Drakepg/StatusOutline"
                 return float3(sqrt(d1), sqrt(d2) - sqrt(d1), id);
             }
 
-            // How far inside the body a point is (design px, up to `most`): the nearest outside point on 12 rays, in steps
-            // of a design px or so.
+            // How far inside the body a point is (design px, up to `most`): the nearest outside point on 12 rays. Steps of
+            // most/12 find the first ring that reaches outside (the same 12 ways every ring, so it never jumps between them);
+            // each ray outside there is then halved in three times, so the distance is smooth, not in steps.
             float Inside(float2 uv, float2 px, float most)
             {
+                float stepD = most / 12;
+                int hit = 0;
                 for (int k = 1; k <= 12; k++)
                 {
-                    float d = most * k / 12;
+                    float d = stepD * k;
                     for (int j = 0; j < 12; j++)
                     {
-                        float ang = j * 0.5235988 + k * 0.26;
-                        if (A(uv + float2(cos(ang), sin(ang)) * d * px) < 0.5) return d - most / 24;
+                        float ang = j * 0.5235988 + 0.26;
+                        if (A(uv + float2(cos(ang), sin(ang)) * d * px) < 0.5) { hit = k; break; }
                     }
+                    if (hit > 0) break;
                 }
-                return most;
+                if (hit == 0) return most;
+                float dk = stepD * hit;
+                float best = most;
+                for (int r = 0; r < 12; r++)
+                {
+                    float ang = r * 0.5235988 + 0.26;
+                    float2 dir = float2(cos(ang), sin(ang)) * px;
+                    if (A(uv + dir * dk) >= 0.5) continue;
+                    float lo = dk - stepD, hi = dk;
+                    for (int b = 0; b < 3; b++)
+                    {
+                        float mid = 0.5 * (lo + hi);
+                        if (A(uv + dir * mid) < 0.5) hi = mid;
+                        else lo = mid;
+                    }
+                    best = min(best, 0.5 * (lo + hi));
+                }
+                return best;
             }
 
             // A five-point star's edge (its distance from the middle) at angle `a`, points `ro` out, notches `ri`.
@@ -185,9 +216,56 @@ Shader "Drakepg/StatusOutline"
                 a = o;
             }
 
+            // How much of a screen pixel at uv is outside the body (alpha under a half): the alpha's own slope across one
+            // screen pixel turns the half-alpha line into a smooth edge, however big the picture's texels are on screen.
+            float OutCov(float2 uv, float2 px)
+            {
+                float2 ox = float2(0.5 * gAA * px.x, 0), oy = float2(0, 0.5 * gAA * px.y);
+                float a0 = A(uv), ax0 = A(uv - ox), ax1 = A(uv + ox), ay0 = A(uv - oy), ay1 = A(uv + oy);
+                float g = length(float2(ax1 - ax0, ay1 - ay0));
+                float mean = (a0 + ax0 + ax1 + ay0 + ay1) / 5;
+                return saturate((0.5 - mean) / max(g, 0.02) + 0.5);
+            }
+
+            // Shock's zigzag: its height at joint i, and a point's distance from one straight piece of it.
+            float ShockY(float i, float baseY, float beat, float k)
+            {
+                return baseY + (Hash(i * 1.7 + beat * 3.1 + k * 11.0) - 0.5) * 15;
+            }
+
+            float SegDist(float2 p, float2 p0, float2 p1)
+            {
+                float2 ab = p1 - p0, ap = p - p0;
+                return length(ap - ab * saturate(dot(ap, ab) / max(dot(ab, ab), 1e-4)));
+            }
+
+            // Bark Hide's plate: a point in the plate's own turned frame, and how far inside its ragged oval it is (px).
+            float2 PlateQ(float2 p, float seed)
+            {
+                float th = (Hash(seed) - 0.5) * 0.6;
+                float cs = cos(th), sn = sin(th);
+                return float2(cs * p.x + sn * p.y, cs * p.y - sn * p.x);
+            }
+
+            float PlateSd(float2 q, float R, float seed)
+            {
+                // A chip of bark cut with scissors: six straight sides at uneven turns and reaches, tall and narrow (0.75 R
+                // across, 1.3 R up and down), so no two plates match and none reads as a round sticker.
+                float2 s = q / float2(0.75, 1.3);
+                float d = 1e5;
+                for (int i = 0; i < 6; i++)
+                {
+                    float ang = (i + 0.4 * (Hash(seed * 7.1 + i * 2.3) - 0.5)) * 1.0472;
+                    float r = R * (0.8 + 0.3 * Hash(seed * 3.9 + i * 1.3));
+                    d = min(d, r - dot(s, float2(cos(ang), sin(ang))));
+                }
+                // Back to px (about), and the cut a little torn.
+                return d * 0.9 + R * 0.06 * (VNoise(q / (R * 0.3) + seed * 4.1) - 0.5);
+            }
+
             // The looks painted on the paper body (modes 5 and up; Fx/FxStatusLooks.cs): `pos` design px from the feet in
             // the picture's own space, H the body's height (`_P` x), spots in `_Holes` (xy, radius, seed). Straight colour
-            // and alpha out, before the body's own alpha.
+            // and alpha out, before the body's own alpha. Every edge is a coverage (Cov) a screen pixel wide, not a cut.
             void BodyLook(int mode, float2 uv, float2 px, float2 pos, inout float3 c, inout float a)
             {
                 float H = max(40, _P.x);
@@ -205,12 +283,15 @@ Shader "Drakepg/StatusOutline"
                         float d = length(q);
                         float2 dir = q / max(d, 1e-4);
                         float R = s.z * (1 + 0.1 * pulse) * (0.78 + 0.4 * VNoise(dir * 2.2 + float2(s.w * 7.3, _T * 0.12)));
-                        if (d > R) continue;
-                        float3 nc = float3(0.42, 0.72, 0.12);
-                        float na = 0.78;
-                        if (d > R - max(1.5, R * 0.14)) { nc = float3(0.16, 0.34, 0.06); na = 1; }
-                        else if (d < R * (0.3 + 0.12 * VNoise(dir * 1.7 + s.w * 3.1))) { nc = float3(0.74, 0.92, 0.32); na = 0.85; }
-                        Over(c, a, nc, na);
+                        if (d > R + gAA) continue;
+                        // The pale heart, then the tide line over it.
+                        float k = Cov(R * (0.3 + 0.12 * VNoise(dir * 1.7 + s.w * 3.1)) - d);
+                        float3 nc = lerp(float3(0.42, 0.72, 0.12), float3(0.74, 0.92, 0.32), k);
+                        float na = lerp(0.78, 0.85, k);
+                        k = Cov(d - (R - max(1.5, R * 0.14)));
+                        nc = lerp(nc, float3(0.16, 0.34, 0.06), k);
+                        na = lerp(na, 1, k);
+                        Over(c, a, nc, na * Cov(R - d));
                     }
                 }
                 else if (mode == 6)
@@ -227,23 +308,19 @@ Shader "Drakepg/StatusOutline"
                         float u = dot(q, ax), v = dot(q, ay);
                         float L = s.z * 2.4;
                         float t = u / L;
-                        if (abs(t) < 1)
-                        {
-                            float w = s.z * 0.42 * (1 - t * t) * (0.6 + 0.8 * VNoise(float2(u * 0.35 + s.w * 9.1, 2.3)));
-                            if (abs(v) < w)
-                            {
-                                Over(c, a, abs(v) > w - 1.1 ? float3(0.78, 0.07, 0.09) : float3(0.4, 0.02, 0.05), 1);
-                                continue;
-                            }
-                            if (v > w && v < w + 1.3) Over(c, a, float3(1, 0.95, 0.86), 0.9);
-                        }
-                        // The drop: from the cut's low end, down the body.
+                        float w = s.z * 0.42 * (1 - t * t) * (0.6 + 0.8 * VNoise(float2(u * 0.35 + s.w * 9.1, 2.3)));
+                        float ends = Cov(L - abs(u));
+                        // The lip from the cut's middle line up; the cut covers its lower part.
+                        Over(c, a, float3(1, 0.95, 0.86), 0.9 * Cov(v) * Cov(w + 1.3 - v) * ends);
+                        // The drop: from the cut's low end, down the body; the cut is painted over it, so never under it.
                         float2 end = s.xy + ax * L * 0.8;
                         float k = frac(_T / 1.6 + s.w);
                         float2 dp = end - float2(0, k * s.z * 6);
                         float2 dq = pos - dp;
                         dq.y *= dq.y > 0 ? 0.6 : 1;
-                        if (length(dq) < s.z * 0.33) Over(c, a, float3(0.72, 0.06, 0.08), 1);
+                        Over(c, a, float3(0.72, 0.06, 0.08), Cov(s.z * 0.33 - length(dq)));
+                        float cut = Cov(w - abs(v)) * ends;
+                        Over(c, a, lerp(float3(0.4, 0.02, 0.05), float3(0.78, 0.07, 0.09), Cov(abs(v) - (w - 1.1))), cut);
                     }
                 }
                 else if (mode == 7)
@@ -253,8 +330,8 @@ Shader "Drakepg/StatusOutline"
                     float grow = 1 - pow(1 - saturate(_T / 1.4), 3);
                     float e = Inside(uv, px, 18);
                     float front = grow * (5.5 + 7.5 * VNoise(pos / 9 + float2(0, -_T * 0.15)) + 2 * VNoise(pos / 5));
-                    if (e < front - 2) Over(c, a, float3(0.14, 0.06, 0.18), 0.95);
-                    else if (e < front) Over(c, a, float3(0.58, 0.28, 0.72), 1);
+                    float k = Cov(front - 2 - e);
+                    Over(c, a, lerp(float3(0.58, 0.28, 0.72), float3(0.14, 0.06, 0.18), k), lerp(1, 0.95, k) * Cov(front - e));
                 }
                 else if (mode == 8)
                 {
@@ -266,17 +343,18 @@ Shader "Drakepg/StatusOutline"
                     float e = Inside(uv, px, 11);
                     float spike = pow(VNoise(pos / 2.2 + float2(3.1, 0)), 3);
                     float front = grow * (2.2 + 2.5 * VNoise(pos / 6) + 6 * spike) * (1 + 0.7 * up);
-                    if (e < front - 1.2) Over(c, a, float3(0.9, 0.97, 1.0), 0.92);
-                    else if (e < front) Over(c, a, float3(0.55, 0.8, 1.0), 0.95);
+                    float k = Cov(front - 1.2 - e);
+                    Over(c, a, lerp(float3(0.55, 0.8, 1.0), float3(0.9, 0.97, 1.0), k), lerp(0.95, 0.92, k) * Cov(front - e));
                 }
                 else if (mode == 9)
                 {
                     // Freeze: frozen in a block of ice: tinted ice blue, white angular facet lines, some facets catching
-                    // the light.
-                    float3 cell = Cells(pos / (H * 0.12) + 0.37);
+                    // the light. (cell.y grows about 2 per cell across an edge, so half a cell per unit in px.)
+                    float cellPx = H * 0.12;
+                    float3 cell = Cells(pos / cellPx + 0.37);
                     float3 ice = cell.z > 0.72 ? float3(0.82, 0.95, 1.0) : float3(0.6, 0.83, 1.0);
                     Over(c, a, ice, cell.z > 0.72 ? 0.62 : 0.5);
-                    if (cell.y < 0.055) Over(c, a, float3(0.96, 1, 1), 0.92);
+                    Over(c, a, float3(0.96, 1, 1), 0.92 * Cov((0.055 - cell.y) * cellPx * 0.5));
                 }
                 else if (mode == 10)
                 {
@@ -288,16 +366,18 @@ Shader "Drakepg/StatusOutline"
                         float baseY = H * (0.32 + 0.21 * k) + (Hash(beat * 1.3 + k) - 0.5) * H * 0.08;
                         float seg = 8;
                         float xi = floor(pos.x / seg);
-                        float y0 = baseY + (Hash(xi * 1.7 + beat * 3.1 + k * 11.0) - 0.5) * 15;
-                        float y1 = baseY + (Hash((xi + 1) * 1.7 + beat * 3.1 + k * 11.0) - 0.5) * 15;
-                        float yl = lerp(y0, y1, frac(pos.x / seg));
-                        float slope = abs(y1 - y0) / seg;
-                        float d = abs(pos.y - yl) / sqrt(1 + slope * slope);
                         float x0 = (Hash(beat * 2.9 + k * 5.0) - 0.75) * H * 0.4, x1 = x0 + H * (0.35 + 0.3 * Hash(beat * 4.1 + k));
-                        if (pos.x < x0 || pos.x > x1) continue;
-                        if (d < 1.4) Over(c, a, float3(1, 1, 0.9), 1);
-                        else if (d < 3.2) Over(c, a, float3(1, 0.8, 0.15), 1);
-                        else if (d < 4.4) Over(c, a, float3(0.25, 0.16, 0.05), 0.8);
+                        if (pos.x < x0 - gAA || pos.x > x1 + gAA) continue;
+                        // Distance from the zigzag: the piece here and the pieces either side, so the joints are clean.
+                        float jx = (xi - 1) * seg;
+                        float y0 = ShockY(xi - 1, baseY, beat, k), y1 = ShockY(xi, baseY, beat, k);
+                        float y2 = ShockY(xi + 1, baseY, beat, k), y3 = ShockY(xi + 2, baseY, beat, k);
+                        float d = min(SegDist(pos, float2(jx, y0), float2(jx + seg, y1)),
+                            min(SegDist(pos, float2(jx + seg, y1), float2(jx + seg * 2, y2)), SegDist(pos, float2(jx + seg * 2, y2), float2(jx + seg * 3, y3))));
+                        float ends = Cov(pos.x - x0) * Cov(x1 - pos.x);
+                        Over(c, a, float3(0.25, 0.16, 0.05), 0.8 * Cov(4.4 - d) * ends);
+                        Over(c, a, float3(1, 0.8, 0.15), Cov(3.2 - d) * ends);
+                        Over(c, a, float3(1, 1, 0.9), Cov(1.4 - d) * ends);
                     }
                 }
                 else if (mode == 11)
@@ -313,36 +393,63 @@ Shader "Drakepg/StatusOutline"
                         float2 n = float2(cos(ang), sin(ang));
                         float2 p0 = float2((Hash(k * 7.1) - 0.5) * H * 0.18, H * (0.3 + 0.22 * k));
                         float sd = dot(pos - p0, n);
-                        if (abs(sd) < 1.3) Over(c, a, sd > 0 ? float3(0.12, 0.1, 0.1) : float3(1, 1, 1), 0.8);
-                        else if (sd > 0 && sd < 12) Over(c, a, float3(0.1, 0.08, 0.1), 0.28 * (1 - sd / 12));
+                        Over(c, a, float3(0.1, 0.08, 0.1), 0.28 * saturate(1 - sd / 12) * Cov(sd - 1.3));
+                        Over(c, a, lerp(float3(1, 1, 1), float3(0.12, 0.1, 0.1), Cov(sd)), 0.8 * Cov(1.3 - abs(sd)));
                     }
                 }
                 else if (mode == 12)
                 {
-                    // Stone Skin: grey stone plates over the body, cracked between.
-                    float3 cell = Cells(pos / (H * 0.085) + 1.7);
+                    // Stone Skin: grey stone plates over the body, cracked between (a dark crack, a pale edge either side).
+                    float cellPx = H * 0.085;
+                    float3 cell = Cells(pos / cellPx + 1.7);
                     float shade = 0.5 + 0.12 * (cell.z - 0.5);
                     Over(c, a, float3(shade, shade * 0.97, shade * 0.92), 0.6);
-                    if (cell.y < 0.05) Over(c, a, float3(0.16, 0.15, 0.14), 0.92);
-                    else if (cell.y < 0.1) Over(c, a, float3(0.88, 0.85, 0.78), 0.85);
+                    float k = Cov((0.05 - cell.y) * cellPx * 0.5);
+                    Over(c, a, lerp(float3(0.88, 0.85, 0.78), float3(0.16, 0.15, 0.14), k), lerp(0.85, 0.92, k) * Cov((0.1 - cell.y) * cellPx * 0.5));
                 }
                 else if (mode == 13)
                 {
-                    // Bark Hide: the body's edge turned to bark: a thick rind of long brown plates split by dark grooves, a
-                    // pale paper edge on its inner side. It grows in, then creaks a notch thicker and back each beat.
-                    float grow = 1 - pow(1 - saturate(_T / 0.6), 3);
-                    float e = Inside(uv, px, 20);
-                    float w = grow * (6 + 3.5 * VNoise(pos / 14 + 2.3) + (fmod(beat, 2) < 0.5 ? 0 : 1));
-                    if (e > w + 1.4) return;
-                    if (e > w) { Over(c, a, float3(0.95, 0.9, 0.78), 1); return; }
-                    float wob = 7 * VNoise(float2(pos.y / 22, 1.7)) + 3 * VNoise(float2(pos.y / 7, 4.1));
-                    float u = (pos.x + wob) / 9;
-                    float col = floor(u), fu = frac(u);
-                    float v = (pos.y + Hash(col * 1.3) * 40) / 26;
-                    float fv = frac(v);
-                    Over(c, a, lerp(float3(0.4, 0.25, 0.12), float3(0.56, 0.37, 0.19), Hash(col * 2.1 + floor(v) * 5.3)), 1);
-                    if (fu < 0.2 || fv < 0.08) Over(c, a, float3(0.19, 0.1, 0.05), 1);
-                    else if (fu < 0.32) Over(c, a, float3(0.7, 0.52, 0.31), 0.8);
+                    // Bark Hide: bark plates stuck on the paper body at the spots like armour patches: ragged ovals of ridged
+                    // bark with a pale cut-paper edge and a soft shadow under each, darker toward the bottom.
+                    for (int h = 0; h < 4; h++)
+                    {
+                        float4 s = _Holes[h];
+                        if (s.z < 0.5) continue;
+                        float sd = PlateSd(PlateQ(pos - s.xy - float2(1.5, -2.5), s.w), s.z, s.w);
+                        Over(c, a, float3(0.08, 0.05, 0.03), 0.4 * saturate(sd / max(1.5, gAA) + 0.5));
+                    }
+                    for (int p = 0; p < 4; p++)
+                    {
+                        float4 s = _Holes[p];
+                        if (s.z < 0.5) continue;
+                        float R = s.z;
+                        float seed = s.w;
+                        float2 q = PlateQ(pos - s.xy, seed);
+                        float sd = PlateSd(q, R, seed);
+                        if (sd < -gAA) continue;
+                        // Upright ridges split by dark fissures that wander each their own way (noise on the plate, not one wave
+                        // for all), pinching shut and opening wide along their length; a lit side just after each.
+                        float W = R * 0.3;
+                        float wob = R * 0.5 * (VNoise(float2(q.x / (R * 0.55), q.y / (R * 0.8)) + seed * 3.7) - 0.5)
+                            + R * 0.15 * (VNoise(q / (R * 0.25) + seed * 1.9) - 0.5);
+                        float ridgeU = (q.x + wob) / W;
+                        // Each ridge's own brown, switching in the middle of a fissure so the change never shows.
+                        float ri = floor(ridgeU);
+                        float fr = frac(ridgeU);
+                        float fd = abs(frac(ridgeU + 0.5) - 0.5);
+                        float fw = 0.06 + 0.13 * VNoise(float2(ri * 1.7 + seed * 2.3, q.y / (R * 0.45)));
+                        float3 bark = lerp(float3(0.36, 0.25, 0.15), float3(0.47, 0.33, 0.2), Hash(ri * 2.1 + seed * 5.3));
+                        bark *= 0.92 + 0.16 * VNoise(float2(ridgeU * 3.0, q.y / (R * 0.3)));
+                        bark = lerp(bark, float3(0.6, 0.46, 0.3), Cov((0.06 - abs(fr - (fw + 0.06))) * W));
+                        bark = lerp(bark, float3(0.15, 0.09, 0.05), Cov((fw - fd) * W));
+                        // Now and then a short crack across a ridge.
+                        float cv = (q.y + Hash(ri * 1.37 + seed * 3.1) * R) / (R * 1.1);
+                        float crack = Cov((0.03 - abs(frac(cv + 0.5) - 0.5)) * R * 1.1) * step(0.55, Hash(ri * 3.3 + seed * 1.1));
+                        bark = lerp(bark, float3(0.15, 0.09, 0.05), crack * Cov((0.75 - fr) * W) * Cov((fr - fw) * W));
+                        // The pale paper edge, and the plate darker toward its lower edge so it reads as round.
+                        float3 col = lerp(bark, float3(1, 0.95, 0.86), Cov(1.2 - sd)) * lerp(1.0, 0.8, saturate(-q.y / R));
+                        Over(c, a, col, Cov(sd));
+                    }
                 }
                 else if (mode == 14)
                 {
@@ -351,15 +458,18 @@ Shader "Drakepg/StatusOutline"
                     // Steel: pale at the top, dark at the bottom, so it reads as metal between the shines.
                     Over(c, a, lerp(float3(0.36, 0.42, 0.52), float3(0.86, 0.9, 0.97), saturate(pos.y / H)), 0.48);
                     // Polished: a bright edge on the sides facing up, a dark one facing down.
-                    if (A(uv + float2(0, 2.5) * px) < 0.5) Over(c, a, float3(0.95, 0.98, 1), 0.95);
-                    else if (A(uv - float2(0, 2.5) * px) < 0.5) Over(c, a, float3(0.2, 0.24, 0.3), 0.85);
+                    float upOut = OutCov(uv + float2(0, 2.5) * px, px);
+                    float downOut = OutCov(uv - float2(0, 2.5) * px, px);
+                    Over(c, a, float3(0.2, 0.24, 0.3), 0.85 * downOut * (1 - upOut));
+                    Over(c, a, float3(0.95, 0.98, 1), 0.95 * upOut);
                     float t = floor(frac(_T / 1.6) / 0.5 * 3) / 3;
                     if (t < 1)
                     {
+                        // px from the band's middle (the sweep runs along a unit direction, in units of H).
                         float sw = (pos.x * 0.8 + pos.y * 0.6) / H;
-                        float d = abs(sw - lerp(-0.25, 1.1, t + 0.17));
-                        if (d < 0.05) Over(c, a, float3(1, 1, 1), 0.8);
-                        else if (d < 0.1) Over(c, a, float3(0.88, 0.92, 0.98), 0.45);
+                        float d = abs(sw - lerp(-0.25, 1.1, t + 0.17)) * H;
+                        float k = Cov(0.05 * H - d);
+                        Over(c, a, lerp(float3(0.88, 0.92, 0.98), float3(1, 1, 1), k), lerp(0.45, 0.8, k) * Cov(0.1 * H - d));
                     }
                 }
                 else if (mode == 15)
@@ -374,24 +484,33 @@ Shader "Drakepg/StatusOutline"
                     float2 nrm = float2(-fd.y, fd.x);
                     float2 q = pos - s.xy;
                     float u = dot(q, fd), v = dot(q, nrm);
-                    // The gap: a triangle on the +v side of the fold, its torn edges ragged.
+                    // The gap: a triangle on the +v side of the fold, its torn edges ragged (its sides lean 0.62 across per
+                    // 0.8 along, so px from them is 0.79 of the distance in u).
                     float rag = 1.3 * (VNoise(q * 0.55 + s.w * 4.0) - 0.5);
                     float gapHalf = L * 0.62 * (1 - v / (L * 0.8));
                     // The gap shows the body's own colours, deep in shadow, so it sits in the picture.
                     float3 own = tex2Dlod(_MainTex, float4(uv, 0, 0)).rgb;
-                    if (v > 0 && v < L * 0.8 + rag && abs(u) < gapHalf + rag) Over(c, a, own * 0.22 + float3(0.05, 0.02, 0.03), 1);
+                    // Its base reaches a pixel under the flap, so the flap's soft edge lies on the gap, not the body.
+                    float gap = Cov(v + gAA) * Cov(L * 0.8 + rag - v) * Cov((gapHalf + rag - abs(u)) * 0.79);
+                    Over(c, a, own * 0.22 + float3(0.05, 0.02, 0.03), gap);
                     // The flap: the gap's mirror past the fold, shorter as it curls; its shadow first, down and right.
                     float fl = L * 0.72 * open;
+                    if (fl < 0.05) return;
                     for (int k = 0; k < 2; k++)
                     {
                         float2 qq = q - (k == 0 ? float2(1.8, -1.8) : float2(0, 0));
                         float uu = dot(qq, fd), vv = -dot(qq, nrm);
-                        float t = vv / max(fl, 1e-3);
+                        float t = vv / fl;
                         float hf = L * 0.62 * (1 - t) * (1 + 0.35 * t);
-                        if (vv < 0 || vv > fl || abs(uu) > hf) continue;
-                        if (k == 0) { Over(c, a, float3(0.08, 0.05, 0.05), 0.45); continue; }
-                        float3 paper = vv < 1.3 ? float3(0.68, 0.63, 0.55) : lerp(float3(0.97, 0.94, 0.86), float3(0.85, 0.8, 0.7), vv / fl);
-                        Over(c, a, abs(uu) > hf - 1.1 ? float3(0.75, 0.7, 0.6) : paper, 1);
+                        // Px from the flap's leaning sides: its half width shrinks this fast along it.
+                        float lean = L * 0.62 / fl * (0.65 + 0.7 * t);
+                        float nf = rsqrt(1 + lean * lean);
+                        float su = hf - abs(uu);
+                        float inFlap = Cov(vv) * Cov(fl - vv) * Cov(su * nf);
+                        if (inFlap <= 0) continue;
+                        if (k == 0) { Over(c, a, float3(0.08, 0.05, 0.05), 0.45 * inFlap); continue; }
+                        float3 paper = lerp(float3(0.68, 0.63, 0.55), lerp(float3(0.97, 0.94, 0.86), float3(0.85, 0.8, 0.7), t), Cov(vv - 1.3));
+                        Over(c, a, lerp(paper, float3(0.75, 0.7, 0.6), Cov((1.1 - su) * nf)), inFlap);
                     }
                 }
                 else if (mode == 16)
@@ -401,10 +520,13 @@ Shader "Drakepg/StatusOutline"
                     if (s.z < 0.5) return;
                     float R = s.z * 2.1 * (fmod(beat, 2) < 0.5 ? 1 : 1.08) * (1 - pow(1 - saturate(_T / 0.25), 3));
                     float d = length(pos - s.xy);
-                    if (d > R + 1.3) return;
-                    if (d > R) { Over(c, a, float3(1, 0.95, 0.86), 1); return; }
-                    float ring = floor(d / R * 5);
-                    Over(c, a, fmod(ring, 2) < 0.5 ? float3(0.84, 0.12, 0.12) : float3(0.98, 0.95, 0.88), 1);
+                    if (d > R + 1.3 + gAA) return;
+                    // Five rings, red where sin is above 0 (the middle and every other ring); sin over pi is px from the
+                    // nearest ring edge in fifths of R. Held at the middle so the centre stays red.
+                    float f = max(d / max(R, 1e-3) * 5, 0.5);
+                    float3 col = lerp(float3(0.98, 0.95, 0.88), float3(0.84, 0.12, 0.12), Cov(sin(3.14159 * f) * R / (5 * 3.14159)));
+                    col = lerp(col, float3(1, 0.95, 0.86), Cov(d - R));
+                    Over(c, a, col, Cov(R + 1.3 - d));
                 }
                 else if (mode == 17)
                 {
@@ -423,10 +545,15 @@ Shader "Drakepg/StatusOutline"
                             float2 q = pos - ctr;
                             q.y /= 0.62;
                             float d = length(q);
-                            if (q.y < -r * 0.22 || d > r + 1.1) continue;
-                            float3 col = d > r ? float3(0.97, 0.92, 0.78) : q.y < r * 0.12 ? float3(0.38, 0.22, 0.1) : float3(0.82, 0.6, 0.24);
-                            if (d <= r && q.y >= r * 0.12 && abs(frac(d / r * 3) - 0.5) < 0.08) col = float3(0.64, 0.44, 0.16);
-                            Over(c, a, col, 1);
+                            if (q.y < -r * 0.22 - 2 * gAA || d > r + 1.1 + 2 * gAA) continue;
+                            // d is squashed up and down (q.y / 0.62), so a px there is more of it: gd per px.
+                            float gd = max(length(float2(q.x, q.y / 0.62)), 1e-4) / max(d, 1e-4);
+                            float rr = max(r, 1e-3);
+                            float3 col = float3(0.82, 0.6, 0.24);
+                            col = lerp(col, float3(0.64, 0.44, 0.16), Cov((0.08 - abs(frac(d / rr * 3) - 0.5)) * rr / 3 / gd));
+                            col = lerp(col, float3(0.38, 0.22, 0.1), Cov((r * 0.12 - q.y) * 0.62));
+                            col = lerp(col, float3(0.97, 0.92, 0.78), Cov((d - r) / gd));
+                            Over(c, a, col, Cov((r + 1.1 - d) / gd) * Cov((q.y + r * 0.22) * 0.62));
                         }
                     }
                 }
@@ -435,6 +562,9 @@ Shader "Drakepg/StatusOutline"
             fixed4 OutlineFrag(v2f IN) : SV_Target
             {
                 float2 uv = _PivotUv.xy + (IN.texcoord - _PivotUv.xy) * _Grow;
+                // Taken here, before any branch or early return (see gAA).
+                float2 pos0 = (uv - _PivotUv.xy) / _Px.xy;
+                gAA = max(max(fwidth(pos0.x), fwidth(pos0.y)), 0.05);
                 float2 px = _Px.xy;
                 float3 rim = _RimColor.rgb;
                 float a = 0;

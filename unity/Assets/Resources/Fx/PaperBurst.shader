@@ -57,6 +57,15 @@ Shader "Drakepg/PaperBurst"
             float _Mode;
             float4 _C0, _C1, _C2, _C3;
 
+            // Design px per screen pixel, set first thing in the fragment (edges are smoothed over one screen pixel).
+            static float gAA = 0.5;
+
+            // How much of a pixel lies inside a shape `x` px deep (negative outside).
+            float Cov(float x)
+            {
+                return saturate(x / gAA + 0.5);
+            }
+
             float Hash1(float n)
             {
                 return frac(sin(n * 127.1 + 311.7) * 43758.5453);
@@ -72,8 +81,10 @@ Shader "Drakepg/PaperBurst"
             // A shape with the pale paper edge: inside by `inside` px (negative outside).
             void Cut(inout float3 c, inout float a, float inside, float3 fill)
             {
-                if (inside > 1.3) Over(c, a, fill, 1);
-                else if (inside > 0) Over(c, a, float3(1, 0.95, 0.86), 1);
+                float outer = Cov(inside);
+                if (outer <= 0) return;
+                Over(c, a, float3(1, 0.95, 0.86), outer);
+                Over(c, a, fill, Cov(inside - 1.3));
             }
 
             // An n-point star's edge (its distance from the middle) at angle `a`, points `ro` out, notches `ri`.
@@ -114,6 +125,7 @@ Shader "Drakepg/PaperBurst"
             fixed4 BurstFrag(v2f IN) : SV_Target
             {
                 float2 p = (IN.texcoord - 0.5) * _Size.xy;
+                gAA = max(max(fwidth(p.x), fwidth(p.y)), 0.05);
                 float S = _Size.x;
                 float k = S / 300;
                 float pose = floor(_T * 12);
@@ -146,8 +158,8 @@ Shader "Drakepg/PaperBurst"
                         float2 ax = normalize(dir + float2(0, 1.4));
                         float2 q = p - ctr;
                         Cut(c, a, Tongue(q, ax, R), _C2.rgb);
-                        if (Tongue(q + ax * R * 0.12, ax, R * 0.64) > 0) Over(c, a, _C1.rgb, 1);
-                        if (Tongue(q + ax * R * 0.22, ax, R * 0.32) > 0) Over(c, a, _C0.rgb, 1);
+                        Over(c, a, _C1.rgb, Cov(Tongue(q + ax * R * 0.12, ax, R * 0.64)));
+                        Over(c, a, _C0.rgb, Cov(Tongue(q + ax * R * 0.22, ax, R * 0.32)));
                     }
                 }
                 else if (mode == 1)
@@ -182,7 +194,7 @@ Shader "Drakepg/PaperBurst"
                         float2 ax = -normalize(vel + float2(0, 1e-3));
                         float2 q = p - pos;
                         Cut(c, a, Tongue(q, ax, R), _C2.rgb);
-                        if (length(q - float2(-ax.y, ax.x) * R * 0.35 + ax * R * 0.1) < R * 0.3) Over(c, a, _C0.rgb, 1);
+                        Over(c, a, _C0.rgb, Cov(R * 0.3 - length(q - float2(-ax.y, ax.x) * R * 0.35 + ax * R * 0.1)));
                     }
                 }
                 else if (mode == 3)
@@ -221,7 +233,7 @@ Shader "Drakepg/PaperBurst"
                             inside = min(inside, R * (0.78 + 0.3 * Hash1(j * 5.3 + i * 2.0 + _Seed * 3)) - dot(q, n));
                         }
                         Cut(c, a, inside, _C1.rgb);
-                        if (inside > 1.3 && q.x + q.y < 0) Over(c, a, _C2.rgb, 1);
+                        Over(c, a, _C2.rgb, Cov(inside - 1.3) * Cov(-(q.x + q.y) * 0.7071));
                     }
                 }
                 else if (mode == 5)
@@ -245,7 +257,7 @@ Shader "Drakepg/PaperBurst"
                         }
                         float w = k * 9 * (1 - 0.4 * u);
                         Cut(c, a, w - d, _C2.rgb);
-                        if (d < w * 0.28) Over(c, a, _C0.rgb, 1);
+                        Over(c, a, _C0.rgb, Cov(w * 0.28 - d));
                     }
                 }
                 else if (mode == 6)
@@ -276,7 +288,7 @@ Shader "Drakepg/PaperBurst"
                         float r = R * (0.85 + 0.13 * sin(ang * 7 + _Seed * 20) + 0.1 * sin(ang * 13 + _Seed * 7));
                         float inside = r - len;
                         Cut(c, a, inside, _C3.rgb);
-                        if (inside > 1.3 && inside < k * 6) Over(c, a, _C2.rgb, 1);
+                        Over(c, a, _C2.rgb, Cov(inside - 1.3) * Cov(k * 6 - inside));
                     }
                     if (u > 0.25)
                     {
@@ -289,7 +301,7 @@ Shader "Drakepg/PaperBurst"
                             float R = k * (9 + 5 * h) * (1 - 0.8 * v);
                             float inside = R - length(p - pos);
                             Cut(c, a, inside, _C3.rgb);
-                            if (inside > R * 0.55) Over(c, a, _C2.rgb, 1);
+                            Over(c, a, _C2.rgb, Cov(inside - R * 0.55));
                         }
                     }
                 }

@@ -543,6 +543,7 @@ namespace Drakepg
                     case 4: return (FourSpots, 3, BurnHoleSize, 0.22f);
                     case 5: return (ChestShoulderThigh, 3, 0.058f, 0.15f);
                     case 6: return (ChestThigh, 2, 0.04f, 0.3f);
+                    case 13: return (FourSpots, 3, 0.062f, 0.12f);
                     case 15: case 16: return (ChestOnly, 1, 0.04f, 0);
                     case 17: return (ChestShoulderThigh, 3, 0.05f, 0.2f);
                     default: return (null, 0, 0, 0);
@@ -944,8 +945,6 @@ namespace Drakepg
                 // Freeze: the block of ice's edge round the fighter, behind it.
                 if (mode == 9 && AddOutline(l, 0, Design.Hex(0xd6f3ff), 5 * Mathf.Max(0.7f, k), 0) == null) return false;
                 if (AddOutline(l, mode, Color.white, 0, 0, true) == null) return false;
-                // Bark Hide: a sprig of leaves growing out of the head as well.
-                if (mode == 13) AddMark(l, 5);
                 return true;
             }
 

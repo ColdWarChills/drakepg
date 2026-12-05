@@ -5,7 +5,7 @@ namespace Drakepg
     /// <summary>
     /// Paper hits: an element landing drawn as a few big cut-paper shapes in stop-motion (Fx/PaperBurst.shader: flame
     /// tongues, ice shards, water drops, wind blades, rocks, bolts, rays, an ink splat), in place of ElementBurst's
-    /// particles. The Options switch "Paper hits" (Saves.PaperHits, off by default while the designer hasn't seen it).
+    /// particles. The Options switch "Paper hits" (Saves.PaperHits, on by default since the designer saw it, 2026-12-05).
     /// </summary>
     public static partial class Fx
     {
