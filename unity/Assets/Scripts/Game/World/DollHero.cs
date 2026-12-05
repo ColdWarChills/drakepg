@@ -209,6 +209,8 @@ namespace Drakepg
 
         /// <summary>The picture the figure shows (drawn every frame).</summary>
         public Sprite Sprite => paint?.Sprite;
+        /// <summary>Which piece is on top at each texel of Sprite's picture (DollPaint.Parts); null before it is drawn.</summary>
+        public Texture Parts => paint?.Parts;
 
         /// <summary>
         /// Where his weapon is now in design px, its picture shown by `shownBy` (the figure's body): the grip and the far

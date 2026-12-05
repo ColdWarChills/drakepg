@@ -14,6 +14,10 @@ namespace Drakepg
         /// <summary>The map's longest side (texels); smaller pictures keep their own size.</summary>
         public const int MaxSide = 512;
 
+        /// <summary>Whether a parts map, when given, splits the shape where pieces meet (the paper hero's arm across his
+        /// chest its own shape). A testing knob; on.</summary>
+        public static bool UseParts = true;
+
         /// <summary>How many maps are kept; the least recently used goes first.</summary>
         const int Keep = 16;
 
@@ -50,9 +54,10 @@ namespace Drakepg
 
         /// <summary>
         /// The shape map of `sprite` (its own texture rect), size in `size`; built now if it has none, or if `live` and
-        /// it wasn't built this frame. Null if it can't be (see Supported).
+        /// it wasn't built this frame; `parts`: which piece is on top at each texel of the sprite's texture (the paper
+        /// hero's), so where pieces meet counts as an outline. Null if it can't be (see Supported).
         /// </summary>
-        public static Texture Of(Sprite sprite, bool live, out Vector2Int size)
+        public static Texture Of(Sprite sprite, bool live, out Vector2Int size, Texture parts = null)
         {
             size = default;
             if (sprite == null || sprite.texture == null || !Supported) return null;
@@ -83,17 +88,19 @@ namespace Drakepg
             }
             if (e.BuiltFrame < 0 || (live && e.BuiltFrame != Time.frameCount))
             {
-                Build(sprite, e.Map, size);
+                Build(sprite, e.Map, size, UseParts ? parts : null);
                 e.BuiltFrame = Time.frameCount;
             }
             return e.Map;
         }
 
-        static void Build(Sprite sprite, RenderTexture map, Vector2Int size)
+        static void Build(Sprite sprite, RenderTexture map, Vector2Int size, Texture parts)
         {
             var tex = sprite.texture;
             var rect = sprite.textureRect;
             mat.SetTexture("_Body", tex);
+            mat.SetTexture("_Parts", parts != null ? parts : Texture2D.blackTexture);
+            mat.SetFloat("_UseParts", parts != null ? 1 : 0);
             mat.SetVector("_SrcRect", new Vector4(rect.xMin / tex.width, rect.yMin / tex.height, rect.xMax / tex.width, rect.yMax / tex.height));
             mat.SetVector("_Texel", new Vector4(1f / size.x, 1f / size.y, size.x, size.y));
             var a = Temp(size);

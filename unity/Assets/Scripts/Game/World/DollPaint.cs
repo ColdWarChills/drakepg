@@ -16,6 +16,10 @@ namespace Drakepg
         public readonly int W, H;
         public readonly Vector2 Target;
         public Texture2D Live { get; private set; }
+        /// <summary>Which piece is on top at each texel of Live (r: piece number + 1 over 255, 0 none), drawn with it, so a
+        /// status look can tell the sword arm from the chest it crosses (Fx/FxBodyShape.cs).</summary>
+        public RenderTexture Parts { get; private set; }
+        int piecePass;
         public Sprite Sprite { get; private set; }
         public bool Ok => pieceMat != null && Live != null;
 
@@ -79,6 +83,9 @@ namespace Drakepg
             resolveMat = new Material(rs) { hideFlags = HideFlags.DontSave, name = "doll resolve" };
             pre = Rt(W, H, false);
             output = Rt(W, H, true);
+            Parts = Rt(W, H, false);
+            Parts.filterMode = FilterMode.Point;
+            Parts.name = "paper hero parts";
             Live = new Texture2D(W, H, TextureFormat.RGBA32, true, true)
             {
                 name = "paper hero", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, anisoLevel = 2, hideFlags = HideFlags.DontSave,
@@ -254,6 +261,25 @@ namespace Drakepg
             // the sword arm across his face: the head again over it, from its neck pin up (the neck stays tucked under the chest)
             if (pose.HeadOver) Piece(pose, Rig.Head, s, pin[Rig.Head].y / size[Rig.Head].y);
             GL.PopMatrix();
+            // The parts map: the same pieces, each its own number, the top one kept.
+            Graphics.SetRenderTarget(Parts);
+            GL.Clear(true, true, new Color(0, 0, 0, 0));
+            GL.PushMatrix();
+            GL.LoadPixelMatrix(0, W, 0, H);
+            piecePass = 1;
+            foreach (var i in Rig.DrawOrder)
+            {
+                pieceMat.SetColor(TintId, new Color((i + 1) / 255f, 0, 0, 1));
+                Piece(pose, i, s, 1);
+            }
+            if (pose.HeadOver)
+            {
+                pieceMat.SetColor(TintId, new Color((Rig.Head + 1) / 255f, 0, 0, 1));
+                Piece(pose, Rig.Head, s, pin[Rig.Head].y / size[Rig.Head].y);
+            }
+            piecePass = 0;
+            pieceMat.SetColor(TintId, new Color(0, 0, 0, 0));
+            GL.PopMatrix();
             Graphics.SetRenderTarget(output);
             GL.Clear(true, true, new Color(0, 0, 0, 0));
             GL.PushMatrix();
@@ -299,7 +325,7 @@ namespace Drakepg
         {
             if (hidden[i]) return;
             pieceMat.mainTexture = tex[i];
-            pieceMat.SetPass(0);
+            pieceMat.SetPass(piecePass);
             var sz = size[i];
             var pn = pin[i];
             float y0 = -(sz.y - pn.y) * s, y1 = pn.y * s;
@@ -361,7 +387,7 @@ namespace Drakepg
 
         public void Dispose()
         {
-            foreach (var r in new[] { pre, output }) if (r != null) { r.Release(); Kill(r); }
+            foreach (var r in new[] { pre, output, Parts }) if (r != null) { r.Release(); Kill(r); }
             for (int k = 0; k < snaps.Length; k++) { Kill(snapSprites[k]); Kill(snaps[k]); }
             Kill(Sprite); Kill(Live); Kill(pieceMat); Kill(resolveMat);
         }

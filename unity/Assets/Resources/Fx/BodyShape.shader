@@ -2,7 +2,9 @@
 // from the picture's outline, the nearest outline point, and how thick the body is there. Painted looks read it to follow
 // the fighter's own forms (Fx/StatusOutline.shader, modes 18 and up).
 // Pass 0 seeds: the outline points, found between texels whose alpha falls on either side of a half (placed where the
-// alpha crosses it, so the outline is smooth, not in texel steps): xy the point (shape uv), z 1 for a seed.
+// alpha crosses it, so the outline is smooth, not in texel steps): xy the point (shape uv), z 1 for a seed. With a parts
+// map (`_UseParts`; the paper hero's, which piece is on top at each texel) where two pieces meet is an outline too, so an
+// arm across the chest is its own shape.
 // Pass 1 a jump: each texel keeps the nearest seed of its own and eight others `_Step` texels away.
 // Pass 2 the distance: r signed texels to the outline (+ inside), gb the nearest outline point (shape uv).
 // Pass 3 the thickness: a the half thickness (texels): the furthest from the outline a walk inward from the nearest outline
@@ -24,6 +26,8 @@ Shader "Hidden/Drakepg/BodyShape"
 
         sampler2D _MainTex;
         sampler2D _Body;
+        sampler2D _Parts;
+        float _UseParts;
         float4 _SrcRect;   // the body picture's rect in its texture (uv: xMin, yMin, xMax, yMax)
         float4 _Texel;     // 1/W, 1/H, W, H of the map
         float _Step;       // the jump (texels)
@@ -43,6 +47,13 @@ Shader "Hidden/Drakepg/BodyShape"
         {
             if (su.x < 0 || su.y < 0 || su.x > 1 || su.y > 1) return 0;
             return tex2Dlod(_Body, float4(lerp(_SrcRect.xy, _SrcRect.zw, su), 0, 0)).a;
+        }
+
+        // The piece on top at a point of the map (0 none), when there is a parts map.
+        float PartAt(float2 su)
+        {
+            if (su.x < 0 || su.y < 0 || su.x > 1 || su.y > 1) return 0;
+            return floor(tex2Dlod(_Parts, float4(lerp(_SrcRect.xy, _SrcRect.zw, su), 0, 0)).r * 255 + 0.5);
         }
 
         float Dist2(float2 a, float2 b)
@@ -65,10 +76,18 @@ Shader "Hidden/Drakepg/BodyShape"
                 float bestT = 2;
                 float2 best = 0;
                 float2 ways[4] = { float2(1, 0), float2(-1, 0), float2(0, 1), float2(0, -1) };
+                float id0 = _UseParts > 0.5 ? PartAt(p) : 0;
                 for (int k = 0; k < 4; k++)
                 {
                     float2 q = p + ways[k] * _Texel.xy;
                     float ak = BodyA(q);
+                    if (_UseParts > 0.5 && a0 >= 0.5 && ak >= 0.5)
+                    {
+                        // Two pieces meeting, both solid: the seam half way.
+                        float idk = PartAt(q);
+                        if (id0 > 0.5 && idk > 0.5 && idk != id0 && 0.5 < bestT) { bestT = 0.5; best = lerp(p, q, 0.5); }
+                        continue;
+                    }
                     if ((a0 >= 0.5) == (ak >= 0.5)) continue;
                     // Where the alpha crosses a half between the two texels.
                     float t = saturate((a0 - 0.5) / (a0 - ak));

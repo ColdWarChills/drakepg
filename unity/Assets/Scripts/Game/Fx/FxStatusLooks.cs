@@ -516,7 +516,7 @@ namespace Drakepg
                 {
                     // The shape map: rebuilt each frame for the paper hero (drawn anew each frame), once for any other picture.
                     var live = DollHero.Shown != null && DollHero.Shown.Sprite == sprite;
-                    var map = BodyShape.Of(sprite, live, out var mapSize);
+                    var map = BodyShape.Of(sprite, live, out var mapSize, live ? DollHero.Shown.Parts : null);
                     if (map != null)
                     {
                         blk.SetTexture("_Shape", map);
