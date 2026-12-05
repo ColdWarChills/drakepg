@@ -9,7 +9,8 @@
 // rim, a thin ember line, flat orange light inside with a yellow heart that pulses, the rims rippling a little;
 // Burn); modes 5-17 painted on the body (BodyLook: Poison, Bleed, Shadow Rot, Chill, Freeze, Shock, Weaken, Stone
 // Skin, Bark Hide, Iron Skin, Expose's torn flap, Marked, Spores); modes 18-21 follow the body's own forms through its
-// shape map (`_Shape`, Fx/FxBodyShape.cs): Iron Skin, Stone Skin, Freeze, Bark Hide. The quad is grown `_Grow` times about the pivot so there is room round the
+// shape map (`_Shape`, Fx/FxBodyShape.cs): Iron Skin, Stone Skin, Freeze, Bark Hide; 22-27 Chill, Shadow Rot, Shock,
+// Weaken, Poison, Bleed. The quad is grown `_Grow` times about the pivot so there is room round the
 // picture; samples outside the sprite's own rect are empty. Premultiplied output; `_T` the look's own clock (seconds).
 // Bend.cginc and its properties as in FxSprite.shader, so the outline bends with the body.
 Shader "Drakepg/StatusOutline"
@@ -661,6 +662,126 @@ Shader "Drakepg/StatusOutline"
                         bark = lerp(bark, float3(0.15, 0.09, 0.05), crack * Cov((0.75 - fr) * W) * Cov((fr - fw) * W));
                         float3 col = lerp(bark * wrap, float3(1, 0.95, 0.86), Cov(1.2 - sd));
                         Over(c, a, col, Cov(sd));
+                    }
+                }
+                else if (mode >= 22 && mode <= 27)
+                {
+                    // The looks of modes 5-11 following the forms (Fx.ShapeLooks); `_P` y a number of the look's own, so no
+                    // two fighters (or two goes of it) look the same.
+                    float seed = _P.y;
+                    float d, T;
+                    float2 n;
+                    ShapeAt(uv, d, n, T);
+                    // The outline point this pixel lies straight in from: what is read there runs straight in from the edge.
+                    float2 edgeP = pos + n * d;
+                    if (mode == 22)
+                    {
+                        // Chill: the body a little cold, white-blue frost creeping in from every edge in short spikes, thicker
+                        // on the edges facing up (where frost settles); thin parts frost further in.
+                        Over(c, a, float3(0.62, 0.84, 1.0), 0.16);
+                        float grow = 1 - pow(1 - saturate(_T / 1.0), 3);
+                        float2 sr;
+                        float3 sc = CellsRel(edgeP / 4.5 + seed, sr);
+                        float spike = pow(saturate(1 - sc.x * 1.6), 1.5) * (0.4 + 0.8 * sc.z);
+                        float depth = grow * (1.8 + min(T * 0.4, (2 + 9 * spike) * (1 + 0.9 * saturate(n.y * 1.2))));
+                        float k = Cov(depth - 1.2 - d);
+                        Over(c, a, lerp(float3(0.55, 0.8, 1.0), float3(0.92, 0.97, 1.0), k), 0.93 * Cov(depth - d));
+                    }
+                    else if (mode == 23)
+                    {
+                        // Shadow Rot: purple-black rot eating in from every edge, its ragged front creeping; thin parts rot
+                        // right through, the body only round its rim; a violet line along the front.
+                        float grow = 1 - pow(1 - saturate(_T / 1.4), 3);
+                        float rag = VNoise(edgeP / 9 + float2(seed, -_T * 0.15)) + 0.45 * VNoise(edgeP / 3.5 + seed * 2.1);
+                        float front = grow * (4 + min(T * (0.45 + 0.3 * rag), 5 + 12 * rag) + 2.5 * VNoise(pos / 4 + seed));
+                        float k = Cov(front - 2.2 - d);
+                        Over(c, a, lerp(float3(0.58, 0.28, 0.72), float3(0.14, 0.06, 0.18), k), lerp(1, 0.95, k) * Cov(front - d));
+                    }
+                    else if (mode == 24)
+                    {
+                        // Shock: bolts crawling along every part (half way between its edge and its middle, so down each limb
+                        // and round the body), jagged and re-cut each beat, only some stretches lit; a dark paper edge, yellow,
+                        // a white heart; the body a little yellow, flashing every seventh beat.
+                        Over(c, a, float3(1, 0.93, 0.45), fmod(beat, 7) < 0.5 ? 0.6 : 0.1);
+                        float wig = (VNoise(edgeP / 7 + beat * 3.7 + seed) - 0.5) * 2;
+                        float jag = (VNoise(edgeP / 2.2 + beat * 5.3 + seed * 1.7) - 0.5) * 2;
+                        float target = T * (0.5 + 0.2 * wig) + min(T * 0.22, 4) * jag;
+                        float dist = abs(d - target);
+                        float lit = Cov((VNoise(edgeP / 24 + beat * 1.9 + seed * 3.3) - 0.42) * 30);
+                        Over(c, a, float3(0.25, 0.16, 0.05), 0.8 * Cov(3.6 - dist) * lit);
+                        Over(c, a, float3(1, 0.8, 0.15), Cov(2.6 - dist) * lit);
+                        Over(c, a, float3(1, 1, 0.9), Cov(1.1 - dist) * lit);
+                    }
+                    else if (mode == 25)
+                    {
+                        // Weaken: the paper washed out and creased down the middle of every part, like a paper figure folded
+                        // lengthwise: the half turned away from the light darker, a dark line on the fold, a pale one beside.
+                        float3 own = tex2Dlod(_MainTex, float4(uv, 0, 0)).rgb;
+                        float g = dot(own, float3(0.3, 0.59, 0.11));
+                        Over(c, a, lerp(own, g * 0.8 + 0.16, 0.6), 0.85);
+                        float2 su = (uv - _UvRect.xy) / (_UvRect.zw - _UvRect.xy);
+                        float2 tx = _ShapeInfo.zw;
+                        // The slope of the distance: about 1 a texel, falling to 0 on the middle line (the fold).
+                        float r = 0.5 * length(float2(ShapeRaw(su + float2(tx.x, 0)).r - ShapeRaw(su - float2(tx.x, 0)).r,
+                            ShapeRaw(su + float2(0, tx.y)).r - ShapeRaw(su - float2(0, tx.y)).r));
+                        float big = Cov(T - 5);
+                        float side = n.x * _ShapeInfo.y - 0.25 * n.y;
+                        Over(c, a, float3(0.12, 0.09, 0.12), 0.26 * big * Cov(side * T * 0.5));
+                        float fold = Cov((0.55 - r) * _ShapeInfo.x * 1.5);
+                        Over(c, a, float3(0.14, 0.1, 0.12), 0.75 * big * fold);
+                        Over(c, a, float3(1, 0.98, 0.94), 0.6 * big * (1 - fold) * Cov((0.8 - r) * _ShapeInfo.x * 1.5) * Cov(-side * T));
+                    }
+                    else
+                    {
+                        // Poison (26) and Bleed (27) at the spots, fitted to the part each sits on: turned along it and no
+                        // wider than it.
+                        for (int h = 0; h < 4; h++)
+                        {
+                            float4 s = _Holes[h];
+                            if (s.z < 0.5) continue;
+                            float dc, Tc;
+                            float2 nc;
+                            ShapeAt(_PivotUv.xy + s.xy * px, dc, nc, Tc);
+                            float2 rel = pos - s.xy;
+                            if (mode == 26)
+                            {
+                                // Poison: acid-green ink soaking in, long along the part, a dark tide line, a pale heart; it
+                                // swells a little every 2 s.
+                                float2 al = float2(-nc.y, nc.x);
+                                float Rs = min(s.z, max(Tc, 4) * 0.95);
+                                float2 q = float2(dot(rel, nc), dot(rel, al) / 1.45);
+                                float dd = length(q);
+                                float2 dir = q / max(dd, 1e-4);
+                                float R = Rs * (1 + 0.1 * pulse) * (0.78 + 0.4 * VNoise(dir * 2.2 + float2(s.w * 7.3, _T * 0.12)));
+                                if (dd > R + gAA) continue;
+                                float k = Cov(R * (0.3 + 0.12 * VNoise(dir * 1.7 + s.w * 3.1)) - dd);
+                                float3 nc2 = lerp(float3(0.42, 0.72, 0.12), float3(0.74, 0.92, 0.32), k);
+                                float na = lerp(0.78, 0.85, k);
+                                k = Cov(dd - (R - max(1.5, R * 0.14)));
+                                Over(c, a, lerp(nc2, float3(0.16, 0.34, 0.06), k), lerp(na, 1, k) * Cov(R - dd));
+                            }
+                            else
+                            {
+                                // Bleed: a jagged cut across the part (never longer than it is wide), dark red inside, a pale
+                                // lip, and a drop running down from its low end every 1.6 s.
+                                float tilt = (Hash(s.w * 3.7) - 0.5) * 0.6;
+                                float2 ax = float2(nc.x * cos(tilt) - nc.y * sin(tilt), nc.x * sin(tilt) + nc.y * cos(tilt));
+                                if (ax.y > 0) ax = -ax;
+                                float2 ay = float2(-ax.y, ax.x);
+                                float u = dot(rel, ax), v = dot(rel, ay);
+                                float L = min(s.z * 2.4, max(Tc, 4) * 1.05);
+                                float t = u / L;
+                                float w = min(s.z, L * 0.45) * 0.42 * (1 - t * t) * (0.6 + 0.8 * VNoise(float2(u * 0.35 + s.w * 9.1, 2.3)));
+                                float ends = Cov(L - abs(u));
+                                Over(c, a, float3(1, 0.95, 0.86), 0.9 * Cov(v) * Cov(w + 1.3 - v) * ends);
+                                float2 end = s.xy + ax * L * 0.8;
+                                float kd = frac(_T / 1.6 + s.w);
+                                float2 dq = pos - (end - float2(0, kd * s.z * 6));
+                                dq.y *= dq.y > 0 ? 0.6 : 1;
+                                Over(c, a, float3(0.72, 0.06, 0.08), Cov(min(s.z, L * 0.5) * 0.33 - length(dq)));
+                                Over(c, a, lerp(float3(0.4, 0.02, 0.05), float3(0.78, 0.07, 0.09), Cov(abs(v) - (w - 1.1))), Cov(w - abs(v)) * ends);
+                            }
+                        }
                     }
                 }
                 else if (mode == 15)

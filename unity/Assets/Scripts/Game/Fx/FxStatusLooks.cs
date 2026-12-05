@@ -44,8 +44,9 @@ namespace Drakepg
         /// <summary>
         /// Iron Skin, Stone Skin, Freeze and Bark Hide drawn to follow the fighter's own forms (its shape map, BodyShape):
         /// shaded round every limb, plates and chips sized and turned to the part they sit on, frost growing in from every
-        /// edge. Off: the flat looks of 2026-12-05 (modes 9, 12, 13, 14). The designer's ask of 2026-12-05: "They should
-        /// follow forms and shapes".
+        /// edge; Chill, Shadow Rot, Shock and Weaken too (frost and rot from every edge, bolts along each part, a fold down
+        /// its middle), Poison and Bleed fitted to the part they sit on. Off: the flat looks of 2026-12-05 (modes 5-14). The
+        /// designer's ask of 2026-12-05: "They should follow forms and shapes".
         /// </summary>
         public static bool ShapeLooks = true;
 
@@ -202,6 +203,9 @@ namespace Drakepg
                 public readonly List<Piece> Pieces = new List<Piece>();
                 public int Facing = 1;
                 public float Born;
+                /// <summary>A number of this look's own, so the same status never looks quite the same twice (its noise
+                /// and its spots' shapes).</summary>
+                public readonly float Seed = UnityEngine.Random.Range(0f, 97f);
                 public int Beat = -1;
                 /// <summary>The looks drawn from the fighter's own picture (a shader), if it has any.</summary>
                 public readonly List<Outline> Edges = new List<Outline>();
@@ -507,7 +511,7 @@ namespace Drakepg
                     blk.SetVector("_P", new Vector4(back * l.W * 0.24f, l.H * 0.03f, r, 3.7f));
                 }
                 else if (o.Mode == 3) blk.SetVector("_P", new Vector4(l.H * grow, 0, 0, 0));
-                if (o.Mode >= 5) blk.SetVector("_P", new Vector4(l.H, 0, 0, 0));
+                if (o.Mode >= 5) blk.SetVector("_P", new Vector4(l.H, l.Seed, 0, 0));
                 if (o.Mode >= 18)
                 {
                     // The shape map: rebuilt each frame for the paper hero (drawn anew each frame), once for any other picture.
@@ -561,8 +565,8 @@ namespace Drakepg
                 switch (mode)
                 {
                     case 4: return (FourSpots, 3, BurnHoleSize, 0.22f);
-                    case 5: return (ChestShoulderThigh, 3, 0.058f, 0.15f);
-                    case 6: return (ChestThigh, 2, 0.04f, 0.3f);
+                    case 5: case 26: return (ChestShoulderThigh, 3, 0.058f, 0.15f);
+                    case 6: case 27: return (ChestThigh, 2, 0.04f, 0.3f);
                     case 13: case 21: return (FourSpots, 3, 0.062f, 0.12f);
                     case 15: case 16: return (ChestOnly, 1, 0.04f, 0);
                     case 17: return (ChestShoulderThigh, 3, 0.05f, 0.2f);
@@ -594,7 +598,7 @@ namespace Drakepg
                         var spot = DollHoles[dollSpots[i] + (l.Slot > 0 ? 4 : 0)];
                         if (!doll.PieceTexel(spot.piece, spot.at, out var t)) continue;
                         var at = new Vector2((t.x - sprite.pivot.x) * wPx / rect.width, (t.y - sprite.pivot.y) * hPx / rect.height);
-                        holes[i] = new Vector4(at.x, at.y, r * spot.size * open, i * 1.37f + 0.4f);
+                        holes[i] = new Vector4(at.x, at.y, r * spot.size * open, i * 1.37f + 0.4f + l.Seed);
                     }
                     else if (i < others && i < BodyHoles.Length)
                     {
@@ -608,7 +612,7 @@ namespace Drakepg
                             l.HoleCells = HoleCells(sprite, l, fwd, wPx, hPx, r, table);
                         }
                         if (l.HoleCells != null) at = CellAt(sprite, l.HoleCells[i], wPx, hPx);
-                        holes[i] = new Vector4(at.x, at.y, r * b.z * open, i * 1.37f + 0.4f);
+                        holes[i] = new Vector4(at.x, at.y, r * b.z * open, i * 1.37f + 0.4f + l.Seed);
                     }
                 }
                 return holes;
@@ -924,19 +928,20 @@ namespace Drakepg
             bool PaperLook(Look l, string id, long color, float k, Figure fig)
             {
                 int mode;
+                var shaped = ShapeLooks && BodyShape.Supported;
                 switch (id)
                 {
-                    case "poison": mode = 5; break;
-                    case "bleed": mode = 6; break;
-                    case "shadow_rot": mode = 7; break;
+                    case "poison": mode = shaped ? 26 : 5; break;
+                    case "bleed": mode = shaped ? 27 : 6; break;
+                    case "shadow_rot": mode = shaped ? 23 : 7; break;
                     case "chill":
-                    case "windchill": mode = 8; break;
-                    case "freeze": mode = ShapeLooks && BodyShape.Supported ? 20 : 9; break;
-                    case "shock": mode = 10; break;
-                    case "weaken": mode = 11; break;
-                    case "stone_skin": mode = ShapeLooks && BodyShape.Supported ? 19 : 12; break;
-                    case "bark_hide": mode = ShapeLooks && BodyShape.Supported ? 21 : 13; break;
-                    case "iron_skin": mode = ShapeLooks && BodyShape.Supported ? 18 : 14; break;
+                    case "windchill": mode = shaped ? 22 : 8; break;
+                    case "freeze": mode = shaped ? 20 : 9; break;
+                    case "shock": mode = shaped ? 24 : 10; break;
+                    case "weaken": mode = shaped ? 25 : 11; break;
+                    case "stone_skin": mode = shaped ? 19 : 12; break;
+                    case "bark_hide": mode = shaped ? 21 : 13; break;
+                    case "iron_skin": mode = shaped ? 18 : 14; break;
                     case "expose": mode = 15; break;
                     case "marked": mode = 16; break;
                     case "spores": mode = 17; break;
