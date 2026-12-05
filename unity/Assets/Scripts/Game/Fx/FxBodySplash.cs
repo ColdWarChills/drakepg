@@ -3,38 +3,75 @@ using UnityEngine;
 namespace Drakepg
 {
     /// <summary>
-    /// Hits that spread over the body they land on, following its shape (Fx/StatusOutline.shader modes 28-35, HitLook,
-    /// through the body's shape map, BodyShape): fire licking out along the outline, ice shards growing out of it, a wet
-    /// sheen with ripples, gusts wrapping round it, cracks, bolts along every part, a warm wash with the outline lit, ink
-    /// running through thin parts first. With the paper pop where the hit lands (PaperBurst). The designer's ask of
-    /// 2026-12-05: "They should follow forms and shapes".
+    /// Hits that spread over the body they land on, following its shape (through the body's shape map, BodyShape). Two
+    /// kinds: BodyHit, an element landing as game effects are made (Fx/BodyHit.shader: a flash, shapes that grow out of the
+    /// body and break or burn away, a colour ramp, light added; fire and ice so far, in its place of the paper pop), and
+    /// BodySplash, the paper version for the rest (Fx/StatusOutline.shader modes 28-35, HitLook, with the paper pop,
+    /// PaperBurst). The designer's asks of 2026-12-05: "They should follow forms and shapes", then "Do better, more
+    /// impressive".
     /// </summary>
     public static partial class Fx
     {
         /// <summary>Whether element hits spread over the body they land on (a testing knob; on).</summary>
         public static bool BodySplashes = true;
 
-        static Material splashMaterial;
+        /// <summary>Whether fire and ice land as BodyHit (a testing knob; on).</summary>
+        public static bool BodyHits = true;
 
-        /// <summary>How long a hit spreads over the body (s), in held poses of 12 a second like the paper pop.</summary>
+        /// <summary>BodyHit's colour ramp for a testing go: 0 flat bands like layers of paper, 1 smooth; below 0 each
+        /// element's own (BodyHitRamps).</summary>
+        public static float BodyHitSmooth = -1;
+
+        static Material splashMaterial, hitMaterial;
+
+        /// <summary>How long a paper splash spreads over the body (s), in held poses of 12 a second like the paper pop.</summary>
         const float SplashSeconds = 0.55f;
 
-        /// <summary>`element` landing at (x, y) in `world` (design px) on `body`, `power` 0-1 as ElementBurst's.</summary>
+        /// <summary>The elements BodyHit draws, in Fx/BodyHit.shader's mode order, and how long each plays (s).</summary>
+        static readonly string[] BodyHitElements = { "fire", "ice" };
+        static readonly float[] BodyHitSeconds = { 1.15f, 1.55f };
+        /// <summary>Each one's ramp: fire smooth, ice in bands (its facets crisp).</summary>
+        static readonly float[] BodyHitRamps = { 1, 0 };
+
+        /// <summary>`element` landing at (x, y) in `world` (design px) on `body` as a game effect, `power` 0-1 as
+        /// ElementBurst's; false if it has no such look (then ElementBurst and BodySplash draw it).</summary>
+        public static bool BodyHit(Transform world, SpriteRenderer body, float x, float y, string element, float power)
+        {
+            if (!BodyHits) return false;
+            int el = System.Array.IndexOf(BodyHitElements, element);
+            if (el < 0 || !Load(ref hitMaterial, "Fx/BodyHit", "body hit")) return false;
+            return Spread(world, body, x, y, element, power, hitMaterial, el, BodyHitSeconds[el], false, 1.45f, BodyHitSmooth >= 0 ? BodyHitSmooth : BodyHitRamps[el]);
+        }
+
+        /// <summary>`element` landing at (x, y) in `world` (design px) on `body`, `power` 0-1 as ElementBurst's: the paper
+        /// splash.</summary>
         public static void BodySplash(Transform world, SpriteRenderer body, float x, float y, string element, float power)
         {
-            if (!BodySplashes || world == null || body == null || body.sprite == null || !BodyShape.Supported) return;
+            if (!BodySplashes) return;
             int el = System.Array.IndexOf(PaperHitElements, element);
-            if (el < 0) return;
-            if (splashMaterial == null)
-            {
-                var sh = Resources.Load<Shader>("Fx/StatusOutline");
-                if (sh == null || !sh.isSupported) return;
-                splashMaterial = new Material(sh) { name = "hit splash", hideFlags = HideFlags.DontSave };
-            }
+            if (el < 0 || !Load(ref splashMaterial, "Fx/StatusOutline", "hit splash")) return;
+            Spread(world, body, x, y, element, power, splashMaterial, 28 + el, SplashSeconds, true, 1.3f, 0);
+        }
+
+        static bool Load(ref Material m, string shader, string name)
+        {
+            if (m != null) return true;
+            var sh = Resources.Load<Shader>(shader);
+            if (sh == null || !sh.isSupported) return false;
+            m = new Material(sh) { name = name, hideFlags = HideFlags.DontSave };
+            return true;
+        }
+
+        /// <summary>A copy of `body` drawn with `mat` in `mode` for `seconds`, following it, told where the hit landed.
+        /// `held`: time in held poses of 12 a second (the paper looks), else smooth.</summary>
+        static bool Spread(Transform world, SpriteRenderer body, float x, float y, string element, float power, Material mat, int mode,
+            float seconds, bool held, float grow, float smooth)
+        {
+            if (world == null || body == null || body.sprite == null || !BodyShape.Supported) return false;
             var go = new GameObject("hit splash " + element);
             go.transform.SetParent(body.transform, false);
             var r = go.AddComponent<SpriteRenderer>();
-            r.sharedMaterial = splashMaterial;
+            r.sharedMaterial = mat;
             var blk = new MaterialPropertyBlock();
             float seed = Random.Range(0f, 97f);
             // Design px are placed in the effects' root, as the paper pop is.
@@ -61,7 +98,7 @@ namespace Drakepg
                 var rect = sprite.textureRect;
                 var ppu = sprite.pixelsPerUnit;
                 var scale = body.transform.lossyScale;
-                var root = fxRoot != null ? fxRoot.lossyScale : Vector3.one;
+                var root = fxRoot.lossyScale;
                 float sx = Mathf.Abs(scale.x / Mathf.Max(1e-5f, Mathf.Abs(root.x))), sy = Mathf.Abs(scale.y / Mathf.Max(1e-5f, Mathf.Abs(root.y)));
                 float wPx = rect.width / ppu * Design.PixelsPerUnit * sx, hPx = rect.height / ppu * Design.PixelsPerUnit * sy;
                 // Where it landed, in the picture's own design px from its pivot (the feet).
@@ -80,21 +117,24 @@ namespace Drakepg
                 blk.SetVector("_UvRect", new Vector4(rect.xMin / tex.width, rect.yMin / tex.height, rect.xMax / tex.width, rect.yMax / tex.height));
                 blk.SetVector("_PivotUv", new Vector4((rect.x + sprite.pivot.x) / tex.width, (rect.y + sprite.pivot.y) / tex.height, 0, 0));
                 blk.SetVector("_Px", new Vector4(rect.width / tex.width / Mathf.Max(1, wPx), rect.height / tex.height / Mathf.Max(1, hPx), 0, 0));
-                blk.SetFloat("_Grow", 1.3f);
-                blk.SetFloat("_Mode", 28 + el);
+                blk.SetFloat("_Grow", grow);
+                blk.SetFloat("_Mode", mode);
                 blk.SetFloat("_T", clock);
+                blk.SetFloat("_Smooth", smooth);
                 blk.SetVector("_P", new Vector4(hPx, seed, 0, 0));
-                blk.SetVector("_Hit", new Vector4(at.x, at.y, Mathf.Min(1, Mathf.Floor(clock * 12) / 12 / SplashSeconds), strength));
+                float on = held ? Mathf.Floor(clock * 12) / 12 / seconds : clock / seconds;
+                blk.SetVector("_Hit", new Vector4(at.x, at.y, Mathf.Min(1, on), strength));
                 blk.SetTexture("_Shape", map);
                 blk.SetVector("_ShapeInfo", new Vector4(wPx / size.x, (signedX >= 0) != body.flipX ? 1 : -1, 1f / size.x, 1f / size.y));
                 r.SetPropertyBlock(blk);
             }
             Set(0);
-            float total = SplashSeconds + 1 / 12f;
+            float total = seconds + (held ? 1 / 12f : 0);
             Tw(total * 1000, t => t, t => Set(t * total), () =>
             {
                 if (go != null) Object.Destroy(go);
             });
+            return true;
         }
     }
 }

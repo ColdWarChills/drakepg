@@ -3160,9 +3160,15 @@ namespace Drakepg
             Fx.HitSparks(World, hx, hy, magic, e.Crit, dull ? new[] { 0xddddddL, 0x999999L, 0x666666L } : palette);
             if (e.Element != null && !dull)
             {
-                Fx.ElementBurst(World, hx, hy, e.Element, big ? 1 : 0.35f + weight);
-                // And spreading over the body it lands on, following its shape.
-                if (Saves.PaperHits) Fx.BodySplash(World, f.Fig != null ? f.Fig.Body : null, hx, hy, e.Element, big ? 1 : 0.35f + weight);
+                float pw = big ? 1 : 0.35f + weight;
+                var body = f.Fig != null ? f.Fig.Body : null;
+                // Fire and ice land as game effects on the body they hit; the rest as the paper pop, spreading over the
+                // body following its shape.
+                if (!(Saves.PaperHits && Fx.BodyHit(World, body, hx, hy, e.Element, pw)))
+                {
+                    Fx.ElementBurst(World, hx, hy, e.Element, pw);
+                    if (Saves.PaperHits) Fx.BodySplash(World, body, hx, hy, e.Element, pw);
+                }
             }
             if (e.Effect == "weak") Fx.Shockwave(World, hx, hy, palette != null ? palette[1] : 0xffe08a, 3.2f, 1);
             if (e.Crit)

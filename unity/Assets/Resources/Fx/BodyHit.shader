@@ -1,0 +1,474 @@
+// Element hits that land on a fighter the way game effects are made (Fx/FxBodySplash.cs, Fx.BodyHit), drawn over the body
+// and round it through its shape map (Fx/FxBodyShape.cs), in smooth time. As stylized effects are built: a flash where it
+// lands (a bloom of light, a ring thrown out, the body lit white); shapes that grow out of the body with a little
+// overshoot instead of popping in; colours from a ramp over one strength (a hot or pale heart, a deep edge), in flat bands
+// like layers of paper (`_Smooth` 0) or smooth (1); soft edges; light added round them; bits on top (embers, glints,
+// slivers); and a slower end that breaks or eats the shapes away instead of fading them.
+// Mode 0 fire: flames licking up off the body from where it landed, spreading round its outline, the body lit warm and
+// scorched with an ember line, embers rising, smoke at the end. Mode 1 ice: crystals growing out of the outline round the
+// hit (big near it, small further on), faceted and lit from inside as they grow, frost feathering over the body with
+// glints, then they crack, break into slivers that fall and land by the feet, and a cold mist sinks off.
+// `_T` seconds since the hit; `_Hit` xy where it landed (design px from the feet in the picture's own space), w its power
+// 0-1; `_P` x the body's height (px), y a number of its own. Premultiplied output, light added on top.
+Shader "Drakepg/BodyHit"
+{
+    Properties
+    {
+        [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
+        _Color ("Tint", Color) = (1,1,1,1)
+        [HideInInspector] _RendererColor ("RendererColor", Color) = (1,1,1,1)
+        [HideInInspector] _Flip ("Flip", Vector) = (1,1,1,1)
+        [PerRendererData] _AlphaTex ("External Alpha", 2D) = "white" {}
+        [PerRendererData] _EnableExternalAlpha ("Enable External Alpha", Float) = 0
+        [PerRendererData] _BendXf ("Bend object to figure", Vector) = (0,0,0,0)
+        [PerRendererData] _BendJ ("Bend joints", Vector) = (0,0,0,0)
+        [PerRendererData] _BendA0 ("Bend legs", Vector) = (1,0,0,1)
+        [PerRendererData] _BendA1 ("Bend body", Vector) = (1,0,0,1)
+        [PerRendererData] _BendA2 ("Bend head", Vector) = (1,0,0,1)
+        [PerRendererData] _BendT01 ("Bend t01", Vector) = (0,0,0,0)
+        [PerRendererData] _BendT2 ("Bend t2", Vector) = (0,0,0,0)
+        [PerRendererData] _BendWave ("Bend wave", Vector) = (0,0,0,1)
+        [PerRendererData] _UvRect ("Sprite rect in uv", Vector) = (0,0,1,1)
+        [PerRendererData] _PivotUv ("Pivot in uv", Vector) = (0.5,0,0,0)
+        [PerRendererData] _Px ("One design px in uv", Vector) = (0.004,0.004,0,0)
+        [PerRendererData] _Grow ("Quad grown by", Float) = 1.45
+        [PerRendererData] _Mode ("0 fire, 1 ice", Float) = 0
+        [PerRendererData] _T ("Seconds since the hit", Float) = 0
+        [PerRendererData] _P ("Height, seed", Vector) = (200,0,0,0)
+        [PerRendererData] _Shape ("Shape map (Fx/FxBodyShape.cs)", 2D) = "black" {}
+        [PerRendererData] _Hit ("Where it landed, -, power", Vector) = (0,0,0,1)
+        [PerRendererData] _ShapeInfo ("Shape map px, flip, texel", Vector) = (1,1,0.002,0.002)
+        [PerRendererData] _Smooth ("Ramp: 0 bands, 1 smooth", Float) = 0
+    }
+
+    SubShader
+    {
+        Tags
+        {
+            "Queue"="Transparent"
+            "IgnoreProjector"="True"
+            "RenderType"="Transparent"
+            "PreviewType"="Plane"
+            "CanUseSpriteAtlas"="True"
+        }
+
+        Cull Off
+        Lighting Off
+        ZWrite Off
+        Blend One OneMinusSrcAlpha
+
+        Pass
+        {
+        CGPROGRAM
+            #pragma vertex HitVert
+            #pragma fragment HitFrag
+            #pragma target 3.5
+            #include "UnitySprites.cginc"
+            #include "Bend.cginc"
+
+            float4 _UvRect;
+            float4 _PivotUv;
+            float4 _Px;
+            float _Grow;
+            float _Mode;
+            float _T;
+            float4 _P;
+            float4 _Hit;
+            sampler2D _Shape;
+            float4 _ShapeInfo;
+            float _Smooth;
+
+            // Design px per screen pixel (set at the top of HitFrag: gradients can't be taken in loops and branches), and
+            // the light added on top of what is laid over.
+            static float gAA = 0.5;
+            static float3 gAdd = 0;
+
+            // How much of a screen pixel is inside an edge x design px away: never a cut.
+            float Cov(float x) { return saturate(x / gAA + 0.5); }
+            // The same, softened over w px.
+            float Soft(float x, float w) { return saturate(x / max(w, gAA) + 0.5); }
+
+            v2f HitVert(appdata_t IN)
+            {
+                // Grown first, then bent with the body.
+                IN.vertex.xy *= _Grow;
+                IN.vertex = BendVertex(IN.vertex);
+                return SpriteVert(IN);
+            }
+
+            float Hash(float n) { return frac(sin(n * 127.1 + 311.7) * 43758.5453); }
+            float Hash2(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+            float2 Hash22(float2 p)
+            {
+                p = float2(dot(p, float2(127.1, 311.7)), dot(p, float2(269.5, 183.3)));
+                return frac(sin(p) * 43758.5453);
+            }
+
+            // Smooth value noise, 0-1, and four layers of it.
+            float VNoise(float2 p)
+            {
+                float2 i = floor(p), f = frac(p);
+                float2 u = f * f * (3 - 2 * f);
+                return lerp(lerp(Hash2(i), Hash2(i + float2(1, 0)), u.x), lerp(Hash2(i + float2(0, 1)), Hash2(i + float2(1, 1)), u.x), u.y);
+            }
+            float Fbm(float2 p)
+            {
+                float v = 0, w = 0.5;
+                for (int i = 0; i < 4; i++) { v += VNoise(p) * w; p = p * 2.03 + 17.13; w *= 0.5; }
+                return v / 0.9375;
+            }
+
+            // Cells: x the distance to the nearest cell's point, y how far on to the next (0 on an edge), z its number;
+            // `rel` from p to that point (cell units).
+            float3 CellsRel(float2 p, out float2 rel)
+            {
+                float2 i = floor(p), f = frac(p);
+                float d1 = 8, d2 = 8, id = 0;
+                rel = 0;
+                for (int y = -1; y <= 1; y++)
+                    for (int x = -1; x <= 1; x++)
+                    {
+                        float2 o = float2(x, y);
+                        float2 r = o + Hash22(i + o) - f;
+                        float d = dot(r, r);
+                        if (d < d1) { d2 = d1; d1 = d; id = Hash2(i + o); rel = r; }
+                        else if (d < d2) d2 = d;
+                    }
+                return float3(sqrt(d1), sqrt(d2) - sqrt(d1), id);
+            }
+
+            float EaseOut(float x) { x = saturate(x); return 1 - (1 - x) * (1 - x) * (1 - x); }
+            // Out with a little overshoot, for things that grow.
+            float EaseBack(float x) { x = saturate(x); float y = x - 1; return 1 + 2.7 * y * y * y + 1.7 * y * y; }
+
+            // A colour over 0-1 through five stops: flat bands with softened steps (`_Smooth` 0) or smooth (1).
+            float3 Ramp5(float v, float3 c0, float3 c1, float3 c2, float3 c3, float3 c4)
+            {
+                float x = saturate(v) * 4;
+                float i = min(floor(x), 3);
+                float f = x - i;
+                f = lerp(smoothstep(0.38, 0.62, f), f, _Smooth);
+                float3 a = i < 0.5 ? c0 : i < 1.5 ? c1 : i < 2.5 ? c2 : c3;
+                float3 b = i < 0.5 ? c1 : i < 1.5 ? c2 : i < 2.5 ? c3 : c4;
+                return lerp(a, b, f);
+            }
+
+            // Lays a colour over (straight alpha).
+            void Over(inout float3 c, inout float a, float3 nc, float na)
+            {
+                na = saturate(na);
+                float o = na + a * (1 - na);
+                c = o > 1e-4 ? (nc * na + c * a * (1 - na)) / o : nc;
+                a = o;
+            }
+
+            // Between the picture's px (from the feet) and the shape map's uv.
+            float2 PosOfSu(float2 su) { return (lerp(_UvRect.xy, _UvRect.zw, su) - _PivotUv.xy) / _Px.xy; }
+            float2 SuOfPos(float2 pos) { return (_PivotUv.xy + pos * _Px.xy - _UvRect.xy) / (_UvRect.zw - _UvRect.xy); }
+            float4 ShapeRaw(float2 su) { return tex2Dlod(_Shape, float4(su, 0, 0)); }
+
+            // The shape at pos: d px inside the outline (minus outside), n the way out (unit), T the half thickness there,
+            // e the nearest outline point. Past the picture's own rect, measured to the border's nearest outline point.
+            void ShapeAt(float2 pos, out float d, out float2 n, out float T, out float2 e)
+            {
+                float2 su = SuOfPos(pos);
+                float2 sc = saturate(su);
+                float4 m = ShapeRaw(sc);
+                e = PosOfSu(m.gb);
+                T = max(m.a * _ShapeInfo.x, 1);
+                if (any(su != sc) || m.r < -900)
+                {
+                    float2 v = pos - e;
+                    float l = length(v);
+                    d = -l;
+                    n = l > 1e-3 ? v / l : float2(0, 1);
+                    return;
+                }
+                float2 tx = _ShapeInfo.zw;
+                float2 g = float2(ShapeRaw(sc + float2(tx.x, 0)).r - ShapeRaw(sc - float2(tx.x, 0)).r,
+                    ShapeRaw(sc + float2(0, tx.y)).r - ShapeRaw(sc - float2(0, tx.y)).r);
+                float gl = length(g);
+                float2 toE = (m.gb - sc) / tx;
+                n = gl > 0.15 ? -g / gl : (length(toE) > 1e-3 ? normalize(toE) : float2(0, 1));
+                d = m.r * _ShapeInfo.x;
+            }
+
+            // The nearest outline point to pos and the way out there, from one look at the map.
+            void QuickShape(float2 pos, out float2 e, out float2 n)
+            {
+                float2 su = SuOfPos(pos);
+                float4 m = ShapeRaw(saturate(su));
+                e = PosOfSu(m.gb);
+                float2 v = pos - e;
+                float l = length(v);
+                bool inside = m.r > 0 && all(su == saturate(su));
+                n = l > 1e-3 ? (inside ? -v / l : v / l) : float2(0, 1);
+            }
+
+            // Signed px inside the outline at pos, from one look at the map.
+            float DistAt(float2 pos)
+            {
+                float2 su = SuOfPos(pos);
+                float4 m = ShapeRaw(saturate(su));
+                if (any(su != saturate(su)) || m.r < -900) return -length(pos - PosOfSu(m.gb));
+                return m.r * _ShapeInfo.x;
+            }
+
+            // How far the hit travels to reach pos: nearer along the outline than through the middle, and ragged, so a
+            // front runs round the body's own shape first.
+            float Travel(float2 pos, float d, float T, float seed)
+            {
+                return length(pos - _Hit.xy) * lerp(0.6, 1, saturate(d / max(T, 1))) * (0.85 + 0.3 * VNoise(pos / 16 + seed));
+            }
+
+            // The flash where it lands: a bloom of light, a thin ring thrown out, the body lit white round it.
+            void Impact(float2 pos, float d, float t, float H, float pw, float3 hot, float3 ring)
+            {
+                float r = length(pos - _Hit.xy);
+                float k = saturate(t / 0.14);
+                float bloom = exp(-pow(r / (H * (0.07 + 0.06 * pw) * (0.6 + 0.9 * k)), 2)) * (1 - k) * (1 - k);
+                gAdd += hot * 1.2 * bloom;
+                float kr = saturate(t / 0.3);
+                float R = H * (0.22 + 0.36 * pw) * EaseOut(kr);
+                float w = lerp(4.5, 1.2, kr);
+                gAdd += ring * 0.8 * (1 - kr) * (1 - kr) * saturate(1 - abs(r - R) / max(w, gAA));
+                gAdd += float3(1, 1, 1) * 0.5 * Cov(d) * exp(-r / (H * 0.25)) * pow(saturate(1 - t / 0.12), 2);
+            }
+
+            // ---- Fire ----
+
+            // The flames' strength at pos: rising off the burning patch round the hit (the body, near where it landed), so
+            // they cover it and lick up over its top; `Hf` how high, `Rb` the patch's reach.
+            float FlameSource(float2 pos, float Hf, float Rb)
+            {
+                float S = 0;
+                for (int k = 0; k < 5; k++)
+                {
+                    float s = k / 4.0;
+                    float2 p = pos - float2(0, s * Hf);
+                    float dp = DistAt(p);
+                    float reach = length(p - _Hit.xy);
+                    float src = Soft(dp + 3, 3) * saturate(1.25 - reach / max(Rb, 1));
+                    // and off the outline round it, so it burns up over the top of the body
+                    src = max(src, Soft(4 - abs(dp), 2.5) * saturate(1.3 - reach / max(Rb * 1.15, 1)));
+                    S = max(S, src * (1 - s * 0.62));
+                }
+                return S;
+            }
+
+            void FireHit(float2 pos, float t, inout float3 c, inout float a)
+            {
+                float H = max(40, _P.x), seed = _P.y, pw = saturate(_Hit.w);
+                float d = DistAt(pos);
+                float inBody = Cov(d);
+                float r = length(pos - _Hit.xy);
+                float env = EaseOut(t / 0.12) * (1 - smoothstep(0.5, 0.95, t));
+                float Rb = H * (0.15 + 0.1 * pw) * (0.55 + 0.45 * EaseOut(t / 0.2));
+                float Hf = H * (0.26 + 0.16 * pw);
+                float3 c0 = float3(0.5, 0.07, 0.05), c1 = float3(0.88, 0.24, 0.06), c2 = float3(1, 0.53, 0.1);
+                float3 c3 = float3(1, 0.84, 0.32), c4 = float3(1, 0.98, 0.88);
+                float wide = saturate(1.3 - length(pos - _Hit.xy - float2(0, Hf * 0.4)) / (Rb + Hf * 0.9));
+
+                // The body lit warm round the fire, and left sooty where it burned.
+                gAdd += float3(1, 0.55, 0.2) * 0.2 * inBody * wide * wide * env;
+                float soot = Soft((Fbm(pos / 8 + seed) + (1 - r / (H * 0.32)) - 1.05) * 30, 1.5);
+                Over(c, a, float3(0.12, 0.07, 0.05), 0.42 * inBody * soot * smoothstep(0.15, 0.35, t) * (1 - smoothstep(0.85, 1.15, t)));
+
+                // Smoke rising off the top of the fire late on, behind the flames.
+                float ts = t - 0.3;
+                if (ts > 0)
+                {
+                    float sm = Fbm(pos / 15 + float2(0, -t * 1.7) + seed * 2.1);
+                    float zone = saturate(1.3 - length(pos - (_Hit.xy + float2(0, Hf * 1.1 + ts * 50))) / (Rb * 1.3));
+                    float env2 = smoothstep(0, 0.2, ts) * (1 - smoothstep(0.45, 0.8, ts));
+                    Over(c, a, float3(0.3, 0.26, 0.25), 0.26 * smoothstep(0.5, 0.72, sm) * zone * zone * env2);
+                }
+
+                // The flames: rising, swirled noise over the burning patch, coloured off the ramp (deep red at the
+                // tips, a white heart low down), eaten away as they die.
+                float S = FlameSource(pos, Hf, Rb);
+                // Tall, thin noise rising fast: tongues; three layers only, so no specks.
+                float2 q = float2(pos.x / 9, pos.y / 34 - t * 3.4);
+                q.x += (VNoise(pos / 28 + float2(0, -t * 1.5) + seed) - 0.5) * 1.3;
+                float N = (VNoise(q + seed * 1.7) * 0.6 + VNoise(q * 2.1 + 5.3) * 0.28 + VNoise(q * 4.3 + 9.1) * 0.12);
+                float I = S * (0.25 + 1.15 * N) - (1 - env) * 1.2;
+                float fa = smoothstep(0.34, 0.41, I);
+                Over(c, a, Ramp5((I - 0.36) / 0.6, c0, c1, c2, c3, c4), fa);
+                gAdd += float3(1, 0.45, 0.12) * (0.18 * S + 0.15 * wide * wide) * env * (1 - 0.6 * fa);
+
+                // Embers flung up off it, wobbling, winking out.
+                for (int i = 0; i < 18; i++)
+                {
+                    float fi = i + seed * 2.3;
+                    float ang = Hash(fi * 1.3) * 6.2832;
+                    float2 p0 = _Hit.xy + float2(cos(ang), sin(ang)) * H * 0.3 * sqrt(Hash(fi * 2.1));
+                    float t0 = 0.04 + Hash(fi * 3.7) * 0.35;
+                    float life = lerp(0.45, 0.9, Hash(fi * 4.1));
+                    float tau = t - t0;
+                    if (tau < 0 || tau > life) continue;
+                    float k = tau / life;
+                    float2 cp = p0 + float2(sin(tau * 7 + fi) * 6 + (Hash(fi * 7.9) - 0.5) * 90 * tau, tau * lerp(90, 190, Hash(fi * 5.3)) - 90 * tau * tau);
+                    float rad = lerp(1.3, 2.6, Hash(fi * 6.1)) * (1 - k * 0.6);
+                    float dd = length(pos - cp);
+                    float tw = 0.75 + 0.25 * sin(tau * 40 + fi * 3);
+                    Over(c, a, lerp(float3(1, 0.96, 0.75), float3(1, 0.5, 0.1), k), Soft(rad - dd, 0.8) * (1 - k) * tw);
+                    gAdd += float3(1, 0.5, 0.12) * 0.5 * exp(-dd / 4) * (1 - k) * tw;
+                }
+
+                Impact(pos, d, t, H, pw, float3(1, 0.85, 0.55), float3(1, 0.6, 0.2));
+            }
+
+            // ---- Ice ----
+
+            // Crystal i of the cluster growing out of the body round the hit: its root, way, length, half width, when it
+            // is born and when it breaks.
+            void Spike(float i, out float2 base, out float2 dir, out float L, out float W, out float born, out float tS)
+            {
+                float H = max(40, _P.x), seed = _P.y, pw = saturate(_Hit.w);
+                float fi = i + seed * 1.71;
+                float ang = i / 7 * 6.2832 + (Hash(fi * 1.1) - 0.5) * 0.7 + seed;
+                dir = normalize(float2(cos(ang), sin(ang)) + float2(0, 0.75));
+                base = _Hit.xy + float2((Hash(fi * 2.2) - 0.5) * 0.24, (Hash(fi * 2.9) - 0.6) * 0.14) * H;
+                L = H * lerp(0.15, 0.36, Hash(fi * 3.3)) * (0.7 + 0.5 * pw);
+                W = L * (0.2 + 0.12 * Hash(fi * 4.4));
+                born = 0.02 + Hash(fi * 5.5) * 0.07;
+                tS = 0.72 + Hash(fi * 6.6) * 0.12;
+            }
+
+            void IceHit(float2 pos, float t, inout float3 c, inout float a)
+            {
+                float H = max(40, _P.x), seed = _P.y, pw = saturate(_Hit.w);
+                float d, T;
+                float2 n, e;
+                ShapeAt(pos, d, n, T, e);
+                float inBody = Cov(d);
+                float R = H * 0.55 * (0.6 + 0.5 * pw), speed = H * 2.4;
+                float3 deep = float3(0.1, 0.22, 0.5), mid = float3(0.22, 0.5, 0.88), pale = float3(0.55, 0.82, 1);
+                float3 ice = float3(0.84, 0.96, 1), white = float3(1, 1, 1);
+                float2 Ld = normalize(float2(-_ShapeInfo.y, 1.3));
+
+                // The body chilled where the cold has reached: lit cold, a crisp rime round its outline with glints in it;
+                // melting away at the end.
+                float rr = Travel(pos, d, T, seed);
+                float born = 0.03 + rr / speed;
+                float near = saturate(1 - rr / R);
+                float melt = saturate((t - 0.95) / 0.5);
+                if (t > born && near > 0)
+                {
+                    float grow = EaseOut((t - born) / 0.2);
+                    gAdd += float3(0.2, 0.42, 0.65) * 0.45 * inBody * near * grow * (1 - melt);
+                    float depth = (3 + 5 * pw + 0.1 * T) * (0.55 + 0.9 * Fbm(e / 14 + seed)) * grow * near;
+                    float keep = smoothstep(melt - 0.12, melt + 0.12, Fbm(pos / 10 + seed * 1.3));
+                    float fr = Soft(depth - d, 1.2) * inBody * keep;
+                    Over(c, a, lerp(pale, ice, saturate(1 - d / max(depth, 1))), 0.75 * fr);
+                    float spark = pow(saturate(VNoise(pos / 2.2 + floor(t * 10) * 1.7 + seed) * 1.15 - 0.15), 16);
+                    gAdd += white * 1.5 * spark * fr;
+                }
+
+                // The cluster: crystals growing out of the body round the hit, each with two facets (the one turned to
+                // the light pale), paler toward its tip, a bright line down the lit facet and a deep edge, lit from inside
+                // as it grows; cracks flash across it, then it breaks.
+                for (int i = 0; i < 7; i++)
+                {
+                    float2 base, dir;
+                    float L, W, b, tS;
+                    Spike(i, base, dir, L, W, b, tS);
+                    if (t < b || t > tS + 0.04) continue;
+                    float Lg = L * EaseBack((t - b) / 0.15);
+                    float2 pp = float2(-dir.y, dir.x);
+                    float u = dot(pos - base, dir), v = dot(pos - base, pp);
+                    float halfw = W * saturate(1 - u / max(Lg, 1));
+                    float edge = min(min((halfw - abs(v)) * Lg / sqrt(Lg * Lg + W * W), u + W * 0.5), Lg - u);
+                    float cov = Soft(edge, 0.9);
+                    if (cov <= 0.001) continue;
+                    float lit = dot(pp * (v >= 0 ? 1 : -1), Ld) > 0 ? 1 : 0;
+                    float up = saturate(u / max(Lg, 1));
+                    float fi = i + seed * 1.71;
+                    float val = 0.24 + 0.34 * up + 0.08 * Hash(fi * 9.1) + lit * 0.3;
+                    val += 0.7 * exp(-(t - b) / 0.07);
+                    val += lit * 0.4 * saturate(1 - abs(abs(v) - halfw * 0.45) / 1.2);
+                    float3 col = Ramp5(val, deep, mid, pale, ice, white);
+                    col = lerp(float3(0.06, 0.14, 0.36), col, Soft(edge - 1.2, 0.8));
+                    float k = saturate((t - (tS - 0.08)) / 0.08);
+                    float2 r2;
+                    float3 cr = CellsRel(pos / 7 + fi * 13.1, r2);
+                    col = lerp(col, white, k * Soft(0.7 - cr.y * 7, 0.6));
+                    Over(c, a, col, cov * (1 - smoothstep(tS, tS + 0.04, t)));
+                    gAdd += float3(0.35, 0.7, 1) * 0.05 * cov;
+                    // A glint on its tip once it has grown.
+                    float kg = saturate((t - b - 0.16 - Hash(fi * 6.3) * 0.3) / 0.22);
+                    if (kg > 0 && kg < 1)
+                    {
+                        float s = sin(kg * 3.1416);
+                        float2 gq = pos - (base + dir * Lg * 0.92);
+                        gAdd += white * 1.1 * s * (exp(-length(gq) / 1.8) + exp(-abs(gq.x) / 0.6) * exp(-abs(gq.y) / (9 * s + 0.01)) + exp(-abs(gq.y) / 0.6) * exp(-abs(gq.x) / (9 * s + 0.01)));
+                    }
+                }
+                // Cold light round the cluster while it stands.
+                float cl = saturate(1.2 - length(pos - _Hit.xy) / (H * 0.42)) * EaseOut(t / 0.1) * (1 - smoothstep(0.7, 0.95, t));
+                gAdd += float3(0.3, 0.6, 1) * 0.12 * cl * cl;
+
+                // The slivers they break into: flung out, falling, spinning, landing by the feet.
+                for (int j = 0; j < 21; j++)
+                {
+                    float2 base, dir;
+                    float L, W, b, tS;
+                    Spike(fmod(j, 7), base, dir, L, W, b, tS);
+                    float tau = t - tS;
+                    if (tau < 0 || tau > 0.8) continue;
+                    float fj = j + seed * 3.17;
+                    float2 start = base + dir * L * lerp(0.25, 0.85, Hash(fj * 2.7));
+                    float2 pp = float2(-dir.y, dir.x);
+                    float2 vel = dir * lerp(60, 170, Hash(fj * 3.3)) + pp * (Hash(fj * 6.6) - 0.5) * 120 + float2(0, lerp(30, 130, Hash(fj * 4.4)));
+                    float g = 1100;
+                    float y0 = start.y - 2;
+                    float tL = (vel.y + sqrt(max(vel.y * vel.y + 2 * g * max(y0, 0), 0))) / g;
+                    float tt = min(tau, tL);
+                    float2 cpos = start + vel * tt + float2(0, -0.5 * g * tt * tt);
+                    if (tau > tL) { cpos.x += vel.x * 0.2 * min(tau - tL, 0.15); cpos.y = 2; }
+                    float spin = Hash(fj * 7.7) * 6.28 + (Hash(fj * 8.8) - 0.5) * 22 * tt;
+                    float cs = cos(spin), sn = sin(spin);
+                    float2 v2 = pos - cpos;
+                    float2 q = float2(cs * v2.x + sn * v2.y, -sn * v2.x + cs * v2.y);
+                    float hl = lerp(6, 13, Hash(fj * 9.9)) * (0.6 + 0.6 * pw);
+                    float hw = hl * lerp(0.3, 0.45, Hash(fj * 10.1));
+                    float sd = (1 - abs(q.x) / hw - abs(q.y) / hl) * hw * hl / sqrt(hw * hw + hl * hl);
+                    float cov = Soft(sd, 0.8) * (1 - smoothstep(0.5, 0.8, tau));
+                    if (cov <= 0.001) continue;
+                    float lit = dot(float2(cs, sn) * (q.x >= 0 ? 1 : -1), Ld) > 0 ? 1 : 0;
+                    float3 col = lit > 0.5 ? lerp(ice, white, 0.35) : mid;
+                    col = lerp(deep * 0.7, col, Soft(sd - 0.9, 0.6));
+                    col = lerp(col, white, exp(-tau / 0.06) * 0.7);
+                    Over(c, a, col, cov);
+                }
+
+                // A cold mist sinking off where the crystals stood.
+                float tm = t - 0.75;
+                if (tm > 0)
+                {
+                    float env = smoothstep(0, 0.15, tm) * (1 - smoothstep(0.35, 0.8, tm));
+                    float zone = saturate(1.2 - length(pos - _Hit.xy - float2(0, -tm * 40)) / (H * 0.45));
+                    float m = Fbm(pos / 18 + float2(0, tm * 1.2) + seed);
+                    Over(c, a, float3(0.86, 0.94, 1), 0.28 * smoothstep(0.5, 0.75, m) * zone * env * (1 - 0.8 * inBody));
+                }
+
+                Impact(pos, d, t, H, pw, float3(0.75, 0.92, 1), float3(0.6, 0.85, 1));
+            }
+
+            fixed4 HitFrag(v2f IN) : SV_Target
+            {
+                float2 uv = _PivotUv.xy + (IN.texcoord - _PivotUv.xy) * _Grow;
+                float2 pos = (uv - _PivotUv.xy) / _Px.xy;
+                gAA = max(max(fwidth(pos.x), fwidth(pos.y)), 0.05);
+                gAdd = 0;
+                float3 c = 0;
+                float a = 0;
+                if (_Mode < 0.5) FireHit(pos, _T, c, a);
+                else IceHit(pos, _T, c, a);
+                float k = IN.color.a;
+                return fixed4(c * a * k + gAdd * k, a * k);
+            }
+        ENDCG
+        }
+    }
+}
