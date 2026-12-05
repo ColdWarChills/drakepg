@@ -1012,29 +1012,60 @@ Shader "Drakepg/BodyHit"
 
             // ---- Paper cut to the body's own shape (`_Style` 8-11) ----
             // 8 outline layers: the body's outline grown out in three sheets behind it (fire red, orange, yellow; ice blue to
-            // white), their edges cut into flames where they face up (ice: icicles where they face down), spreading round
-            // from the hit. 9 a paper double: the body's own outline cut in the element's colours, peeling back off it on a
-            // hinge at the feet, springing, then back in. 10 contour layers: the body covered in sheets that follow its forms
-            // inward (each limb its own), spreading from the hit, withdrawing into the middles of the parts. 11 both 8 and 10.
+            // white), their edges cut into flames where they face up (ice: icicles where they face down). 9 a paper double:
+            // the body's own outline cut in the element's colours, peeling back off it on a hinge at the feet, then back in.
+            // 10 contour layers: the body covered in sheets that follow its forms inward (each of the hero's pieces its own; a
+            // big body in a band along its edges). 11 both 8 and 10. All flow (the designer, 2026-12-05: "smoother, more
+            // fluent"): the flames are round tongues that slide up the outline, the sheets swell and thin in a wave running up
+            // the body, they spread from the hit (inner sheets a little after) and pull back the same way, inner sheets first.
 
-            // Teeth cut along an outline at its point e (normal n): flames where it faces up (fire), icicles hanging where it
-            // faces down and short crystals where it faces up (ice); px they reach out.
+            // Flames or icicles along an outline at its point e (normal n), px they reach out: fire round tongues where it
+            // faces up or sideways, their pattern sliding up the outline; ice icicles hanging where it faces down and short
+            // crystals where it faces up, each growing in its own time.
             float EdgeTeeth(float2 e, float2 n, float tl, bool fire, float seed)
             {
+                if (fire)
+                {
+                    float2 q = e / 24 + seed;
+                    float f1 = VNoise(q + float2(0, -tl * 2.8));
+                    float f2 = VNoise(q * 2.1 + float2(5.3, -tl * 4.6));
+                    float fl = saturate(f1 * 0.68 + f2 * 0.32);
+                    return (5 + 40 * fl * fl) * saturate(n.y * 0.9 + 0.35);
+                }
                 float2 rel;
                 float3 cs = CellsRel(e / 15 + seed, rel);
                 float across = abs(dot(rel, float2(-n.y, n.x)));
-                float len = fire ? (10 + 26 * cs.z) * saturate(n.y * 0.9 + 0.35) * (1 + 0.15 * sin(tl * 11 + cs.z * 30))
-                                 : (8 + 22 * cs.z) * saturate(-n.y * 1.1 + 0.15) + (4 + 8 * cs.z) * saturate(n.y);
-                return len * saturate(1 - across * 2.2);
+                float grow = smoothstep(0.05 + 0.25 * cs.z, 0.4 + 0.25 * cs.z, tl);
+                float len = (8 + 22 * cs.z) * saturate(-n.y * 1.1 + 0.15) + (4 + 8 * cs.z) * saturate(n.y);
+                return len * grow * saturate(1 - across * 2.2);
             }
 
-            // Outline layer l at a point d px inside the outline (n, e there), grown as far as `on` (0-1); px inside.
+            // The wave the sheets swell and thin in, running up the body.
+            float SheetWave(float2 e, float l, float tl, bool fire, float seed)
+            {
+                return sin(e.y / 28 - tl * (fire ? 9 : 4) + l * 1.1 + seed);
+            }
+
+            // Outline layer l at a point d px inside the outline (n, e there), grown as far as `on` (0-1); px inside. The
+            // fire's three sheets share one flame pattern, nested like a flame's colours.
             float LayerSd(float d, float2 n, float2 e, float l, float on, float tl, bool fire, float seed)
             {
-                float grow = (l < 0.5 ? 14 : (l < 1.5 ? 8 : 3.5)) * on;
-                float tooth = EdgeTeeth(e, n, tl, fire, seed + l * 3.7) * (l < 0.5 ? 1 : (l < 1.5 ? 0.66 : 0.36)) * on;
-                return (grow + tooth + d) / (1 + tooth * 0.12) - 0.6;
+                float wave = 1 + (fire ? 0.22 : 0.08) * SheetWave(e, l, tl, fire, seed);
+                float grow = (l < 0.5 ? 14 : (l < 1.5 ? 8 : 3.5)) * on * wave;
+                float tooth = EdgeTeeth(e, n, tl, fire, seed + l * (fire ? 0.35 : 3.7)) * (l < 0.5 ? 1 : (l < 1.5 ? 0.66 : 0.36)) * on;
+                return (grow + tooth + d) / (1 + tooth * 0.08) - 0.6;
+            }
+
+            // How far out layer l is at a point the hit travels rr to: it spreads from the hit (the inner sheets a little
+            // after), then pulls back the same way from the hit on, the inner sheets first. A point outside the body is at
+            // most about 0.6 H of travel from the hit, so both fronts cross the whole body over their whole time.
+            float LayerOn(float rr, float l, float tl, bool fire, float H)
+            {
+                float x = saturate((tl - l * 0.05) / 0.4);
+                float reach = (H * 0.65 + 40) * (1 - (1 - x) * (1 - x));
+                float t0 = (fire ? 0.6 : 0.95) - l * 0.07;
+                float back = (H * 0.65 + 80) * smoothstep(t0, t0 + 0.42, tl) - 40;
+                return saturate((reach - rr) / 40) * saturate((rr - back) / 40) * (1 - smoothstep(t0 + 0.38, t0 + 0.45, tl));
             }
 
             // The outline layers (`ang` 0), or the paper double turned back `ang` about the feet; laid behind the body.
@@ -1052,45 +1083,54 @@ Shader "Drakepg/BodyHit"
                 float2 n, e, nX, eX;
                 ShapeAt(q, d, n, T, e);
                 ShapeAt(qX, dX, nX, TX, eX);
-                float reach = H * 1.2 * EaseOut(tl / 0.4);
-                float end = fire ? 1 - smoothstep(0.6, 1.0, tl) : 1 - smoothstep(0.95, 1.4, tl);
-                float on = saturate((reach - Travel(q, d, T, seed)) / 24) * end;
-                float onX = saturate((reach - Travel(qX, dX, TX, seed)) / 24) * end;
-                if (ang != 0)
-                {
-                    on = end * saturate(tl / 0.12);
-                    onX = on;
-                }
+                float rr = Travel(q, d, T, seed), rrX = Travel(qX, dX, TX, seed);
                 for (int l = 0; l < 3; l++)
                 {
+                    float on, onX;
+                    if (ang != 0)
+                    {
+                        // The double comes up whole, then thins away, inner sheet first.
+                        float t0 = (fire ? 0.6 : 0.9) - l * 0.07;
+                        on = smoothstep(0, 0.22, tl - l * 0.04) * (1 - smoothstep(t0, t0 + 0.35, tl));
+                        onX = on;
+                    }
+                    else
+                    {
+                        on = LayerOn(rr, l, tl, fire, H);
+                        onX = LayerOn(rrX, l, tl, fire, H);
+                    }
                     float3 col = fire ? (l == 0 ? float3(0.8, 0.17, 0.1) : (l == 1 ? float3(0.98, 0.5, 0.12) : float3(1, 0.85, 0.34)))
                                       : (l == 0 ? float3(0.42, 0.66, 0.93) : (l == 1 ? float3(0.72, 0.88, 1) : float3(0.95, 0.98, 1)));
                     Sheet(c, a, LayerSd(d, n, e, l, on, tl, fire, seed), LayerSd(dX, nX, eX, l, onX, tl, fire, seed), col, behind);
                 }
             }
 
-            // How far back the paper double has turned (it peels off, springs, goes back in).
+            // How far back the paper double has turned: it peels off, sways, goes back in.
             float DoubleAngle(float tl, bool fire)
             {
-                float back = 1 - smoothstep(fire ? 0.55 : 0.85, fire ? 0.95 : 1.3, tl);
-                return (0.16 * EaseBack(tl / 0.2) + 0.04 * sin(tl * 14) * exp(-tl * 3)) * back;
+                float back = 1 - smoothstep(fire ? 0.55 : 0.85, fire ? 1.0 : 1.35, tl);
+                return (0.16 * EaseBack(tl / 0.32) + 0.03 * sin(tl * 10) * exp(-tl * 4)) * back;
             }
 
             // Contour layer l's edge at a point (d, T, e its shape, rr how far the hit travels to it, `pos` where it is): it
-            // starts l * 0.3 of the part's half thickness in from the outline, a little wavy, and on a big body (a part
-            // thicker than `cap` px) stops at k * cap in, so a thick body burns in a band along its edges and keeps its
-            // middle; withdraws as `end` goes 0 to 1. The spreading front is ragged, not a straight cut.
-            float ContourSd(float2 pos, float d, float T, float2 e, float rr, float l, float reach, float end, float tl, bool fire, float seed, float cap)
+            // starts l * 0.3 of the part's half thickness in from the outline, wavy, and on a big body (a part thicker than
+            // `cap` px) stops at k * cap in, so a thick body burns in a band along its edges and keeps its middle. It spreads
+            // from the hit over `span` px and later pulls back the same way, inner sheets first; both fronts ragged.
+            float ContourSd(float2 pos, float d, float T, float2 e, float rr, float l, float tl, bool fire, float seed, float cap, float span)
             {
                 float2 rel;
-                float wob = fire ? (VNoise(e / 11 + float2(0, -tl * 2.5) + l * 5.1 + seed) - 0.5) * 0.35
+                float wob = fire ? (VNoise(e / 14 + float2(0, -tl * 2.6) + l * 0.4 + seed) - 0.5) * 0.4
                                  : (CellsRel(e / 13 + l * 4.3 + seed, rel).x - 0.4) * 0.3;
+                wob += (fire ? 0.08 : 0.03) * SheetWave(e, l, tl, fire, seed);
                 float Tc = min(T, cap);
-                float thr = l * 0.3 + wob + end * 1.8;
-                float sd = d - thr * Tc + (l < 0.5 ? 3 : 0);
+                float sd = d - (l * 0.3 + wob) * Tc + (l < 0.5 ? 3 : 0);
                 float k = l < 0.5 ? 1.6 : (l < 1.5 ? 1.35 : 1.1);
                 float inner = (k + wob) * cap - d;
-                float front = reach * (1 - 0.2 * l) - rr + (VNoise(pos / 16 + l * 2.3 + seed) - 0.5) * 34;
+                float x = saturate((tl - l * 0.05) / 0.4);
+                float reach = span * (1 - 0.2 * l) * (1 - (1 - x) * (1 - x));
+                float t0 = (fire ? 0.5 : 0.85) - l * 0.07;
+                float back = (span + 80) * smoothstep(t0, t0 + 0.45, tl) - 40;
+                float front = min(reach - rr, rr - back) + (VNoise(pos / 16 + l * 2.3 + seed) - 0.5) * 34;
                 return min(min(sd, inner), front);
             }
 
@@ -1102,16 +1142,16 @@ Shader "Drakepg/BodyHit"
                 float2 px = pos + gLd * SHADOW_AT;
                 ShapeAt(pos, d, n, T, e);
                 ShapeAt(px, dX, nX, TX, eX);
-                float reach = H * 0.6 * (0.6 + 0.5 * pw) * EaseOut(tl / 0.4);
-                float end = fire ? smoothstep(0.5, 1.05, tl) : smoothstep(0.85, 1.45, tl);
+                float span = H * 0.6 * (0.6 + 0.5 * pw);
                 float rr = Travel(pos, d, T, seed), rrX = Travel(px, dX, TX, seed);
                 float cap = max(14, H * 0.08);
-                gAdd += (fire ? float3(1, 0.55, 0.2) : float3(0.2, 0.42, 0.65)) * 0.12 * Cov(d) * saturate((reach - rr) / 30) * (1 - end);
+                float lit = saturate((span * EaseOut(tl / 0.45) - rr) / 30) * (1 - smoothstep(fire ? 0.5 : 0.85, fire ? 1.0 : 1.4, tl));
+                gAdd += (fire ? float3(1, 0.55, 0.2) : float3(0.2, 0.42, 0.65)) * 0.12 * Cov(d) * lit;
                 for (int l = 0; l < 3; l++)
                 {
                     float3 col = fire ? (l == 0 ? float3(0.8, 0.17, 0.1) : (l == 1 ? float3(0.98, 0.5, 0.12) : float3(1, 0.85, 0.34)))
                                       : (l == 0 ? float3(0.93, 0.97, 1) : (l == 1 ? float3(0.68, 0.86, 1) : float3(0.4, 0.64, 0.93)));
-                    Sheet(c, a, ContourSd(pos, d, T, e, rr, l, reach, end, tl, fire, seed, cap), ContourSd(px, dX, TX, eX, rrX, l, reach, end, tl, fire, seed, cap), col, 0.9);
+                    Sheet(c, a, ContourSd(pos, d, T, e, rr, l, tl, fire, seed, cap, span), ContourSd(px, dX, TX, eX, rrX, l, tl, fire, seed, cap, span), col, 0.9);
                 }
             }
 
