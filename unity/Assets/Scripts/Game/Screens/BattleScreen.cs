@@ -1366,9 +1366,12 @@ namespace Drakepg
             var effect = battle.SkillEffect(skill);
             var match = battle.Matched(skill) ? $" · +{JsMath.Round(Db.B.Books.Match * 100)}%" : "";
             var hit = battle.ExpectedSkillHit(skill);
-            // A live status payoff on a hit that deals damage (the number on the button already counts it).
+            // A live status payoff on a hit that deals damage (the number on the button already counts it): the skill's own
+            // ("COMBO", sized with any status ring's part added) or only a status ring's ("+N%").
             var payoff = battle.SkillPayoff(skill);
-            var combo = payoff != null && hit != null && !hit.Absorbed && hit.PerHit > 0 ? $" · COMBO {SkillUi.PayoffSize(payoff)}" : "";
+            var deals = hit != null && !hit.Absorbed && hit.PerHit > 0;
+            var gear = deals ? battle.GearPayoffNow() : 0;
+            var combo = payoff != null && deals ? $" · COMBO {SkillUi.BonusSize(payoff.Bonus + gear)}" : gear > 0 ? $" · +{JsMath.Round(gear * 100)}%" : "";
             var sub = cd > 0 ? $"Ready in {cd}" : $"{fresh}{JsMath.Str(skill.MpCost)} MP{(kind != null ? $" · {kind}" : "")}{(effect != null ? $" · {EffectLabels[effect]}" : "")}{match}{combo}";
             // Each skill's own drawing (scripts/ui_icons.py), else a related one or one by kind.
             var icon = SkillUi.Icon(skill);
@@ -1427,13 +1430,25 @@ namespace Drakepg
                 what = mp > 0 ? $"restores {JsMath.Str(mp)} MP{(mp < battle.ManaAmount(skill) ? " (to full)" : "")}" : "your MP is full";
             }
             else what = skill.Description;
-            // A status payoff, on a hit that deals damage: its size and status, or COMBO while the monster carries it.
+            // A status payoff, on a hit that deals damage: its size and status, or COMBO while the monster carries it (sized
+            // with the status rings' part); then the status rings that pay on it right now, named as the ring's.
             var combo = "";
-            if (hit != null && skill.Payoff != null && !hit.Absorbed && hit.PerHit > 0)
+            var deals2 = hit != null && !hit.Absorbed && hit.PerHit > 0;
+            var gear = deals2 ? battle.GearPayoffNow() : 0;
+            // While the skill's own bonus is live the COMBO size is the total, so the rings' share is named inside it
+            // (not as a second "+N%" that reads as more on top).
+            var live = deals2 && battle.SkillPayoff(skill) != null;
+            if (deals2 && skill.Payoff != null)
             {
-                var size = SkillUi.PayoffSize(skill.Payoff);
                 var status = Db.Status(skill.Payoff.Status).Name;
-                combo = battle.SkillPayoff(skill) != null ? $" · COMBO {size}: it has {status}" : $" · {size} on {status}";
+                combo = live
+                    ? $" · COMBO {SkillUi.BonusSize(skill.Payoff.Bonus + gear)}: it has {status}{(gear > 0 ? $" (ring +{JsMath.Round(gear * 100)}%)" : "")}"
+                    : $" · {SkillUi.PayoffSize(skill.Payoff)} on {status}";
+            }
+            if (gear > 0 && !live)
+            {
+                var on = battle.Statuses("enemy").Select(s => s.Def.Id).Distinct().Where(id => battle.Player.GearPayoff(id) > 0).Select(id => Db.Status(id).Name);
+                combo += $" · +{JsMath.Round(gear * 100)}% on {string.Join(" and ", on)} (ring)";
             }
             return $"{skill.Name}: {what}{cooldown}{combo}";
         }

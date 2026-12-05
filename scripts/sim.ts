@@ -13,8 +13,9 @@ import { BALANCE } from '../src/config';
 import { db, validateData } from '../src/data/db';
 import { MONSTERS } from '../src/data/monsters';
 import { ELEMENTS } from '../src/data/elements';
-import type { ClassId, Element, MonsterDef, SkillDef, StatKey, WeaponDef } from '../src/data/types';
-import { Battle } from '../src/game/Battle';
+import type { AccessoryDef, ClassId, Element, MonsterDef, SkillDef, StatKey, WeaponDef } from '../src/data/types';
+import { EQUIPMENT } from '../src/data/equipment';
+import { Battle, type BattleEvent } from '../src/game/Battle';
 import { makeElite } from '../src/game/Elites';
 import { makeHeroic } from '../src/game/Heroic';
 import { makeImpling } from '../src/game/Lucky';
@@ -31,11 +32,19 @@ const ONLY = process.argv[3]?.toLowerCase();
 const DUAL = !!process.env.SIM_DUAL;
 const MONSTER_FILTER = process.env.SIM_MONSTERS?.toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
 
-// SIM_SET="twin_cut.payoff=0.5,frost_lance.chance=0.5": try a payoff bonus, or the chance of a skill's first status,
-// for this run only (a sizing run; the data stays as it is).
+// SIM_SET="twin_cut.payoff=0.5,frost_lance.chance=0.5,cinder_ring.payoff=0.25": try a payoff bonus (a skill's, or a
+// status ring's on a plain ring), or the chance of a skill's first status, for this run only (a sizing run; the data
+// stays as it is).
 for (const part of (process.env.SIM_SET ?? '').split(',').map((s) => s.trim()).filter(Boolean)) {
   const m = /^(\w+)\.(payoff|chance)=([\d.]+)$/.exec(part);
   if (!m) throw new Error(`SIM_SET: can't read "${part}"`);
+  if (!db.hasSkill(m[1]) && m[2] === 'payoff') {
+    const ring = db.item(m[1]);
+    if (ring.type !== 'accessory' || !ring.payoff) throw new Error(`SIM_SET: ${m[1]} has no payoff`);
+    ring.payoff.bonus = Number(m[3]);
+    console.log(`SIM_SET ${part}`);
+    continue;
+  }
   const skill = db.skill(m[1]);
   if (m[2] === 'payoff') skill.payoff!.bonus = Number(m[3]);
   else if (Number(m[3]) >= 1) delete skill.applies![0].chance;
@@ -237,8 +246,11 @@ function weaponValue(b: Battle, range: [number, number], element: Element | unde
   return ((range[0] + range[1]) / 2) * mult;
 }
 
-/** Pick and perform one action. `careful`: never heal into a shown wind-up that could kill (a crit included); Defend it. */
-function act(b: Battle, careful = false): void {
+/**
+ * Pick and perform one action. `careful`: never heal into a shown wind-up that could kill (a crit included); Defend it.
+ * `keep`: after bracing, healing, a swap and buffs, put `keep.status` back on with `keep.setup` whenever it is off.
+ */
+function act(b: Battle, careful = false, keep?: { status: string; setup: string }): void {
   const p = b.player;
   const skills = p.carriedSkills.filter((s) => b.canUseSkill(s.id));
   const heal = skills.find((s) => s.kind === 'heal');
@@ -267,6 +279,9 @@ function act(b: Battle, careful = false): void {
   for (const s of skills) {
     if (s.kind === 'buff' && longFight && enemyHpPct > 0.4 && BUFFS.has(s.id) && !selfHasStatus(s.applies![0].status)) return void b.useSkill(s.id);
   }
+  // Keep a status up (the Status rings table only): put it back on whenever the enemy lacks it and the skill is ready.
+  // Looks at no ring, so builds that differ only in rings play the same turns on the same dice.
+  if (keep && !enemyHasStatus(keep.status) && !b.enemy.def.immune?.includes(keep.status) && b.canUseSkill(keep.setup)) return void b.useSkill(keep.setup);
   // Keep enough MP for one heal.
   const reserve = heal ? 0 : (p.carriedSkills.find((s) => s.kind === 'heal')?.mpCost ?? 0);
   // Set up a payoff: a carried skill that hits harder on a status the enemy lacks, ready now or next turn. Apply it first
@@ -776,14 +791,44 @@ const CHAPTERS: { name: string; level: number; gear: Loadout; potion: string; mo
   { name: 'Ch3', level: 15, gear: SHOP3, potion: SUPERIOR, monsters: ['crag_ram', 'drift_wolf', 'ember_salamander', 'glacier_golem', 'gust_sprite', 'rime_acolyte', 'vent_wyrmling', 'old_snowmaw', 'frostbinder'] },
 ];
 
-/** Fights with a custom hero; `uses` counts skill uses by id, `fed.n` the hits of skill `fed.id` a status payoff fired on. */
-function fights(make: () => Player, monster: MonsterDef, potions: number, potion: string, rng: Rng, runs: number, uses?: Map<string, number>, carried?: Map<string, number>, fed?: { id: string; n: number }): Result {
+/**
+ * Fights with a custom hero; `uses` counts skill uses by id, `fed.n` the hits of skill `fed.id` a status payoff fired on,
+ * `on` the hero's landed hits (`all`) and those that landed while the enemy carried `on.status` (`on`).
+ */
+function fights(
+  make: () => Player,
+  monster: MonsterDef,
+  potions: number,
+  potion: string,
+  rng: Rng,
+  runs: number,
+  uses?: Map<string, number>,
+  carried?: Map<string, number>,
+  fed?: { id: string; n: number },
+  on?: { status: string; on: number; all: number },
+  keep?: { status: string; setup: string },
+): Result {
   const res: Result = { wins: 0, turns: 0, hpLeft: 0, potions: 0 };
   for (let i = 0; i < runs; i++) {
     const p = make();
     if (potions > 0) p.addItem(potion, potions);
     for (const id of p.data.loadout) carried?.set(id, (carried.get(id) ?? 0) + 1);
     const b = new Battle(p, monster, rng);
+    if (on) {
+      // The status as it stands before the action: the action's statuses land after its hits.
+      const count = (run: () => BattleEvent[]): BattleEvent[] => {
+        const has = b.statuses('enemy').some((s) => s.def.id === on.status);
+        const events = run();
+        const hits = events.filter((e) => e.kind === 'hit' && e.source === 'player' && !e.absorbed).length;
+        on.all += hits;
+        if (has) on.on += hits;
+        return events;
+      };
+      const attack = b.attack.bind(b);
+      const skill = b.useSkill.bind(b);
+      b.attack = () => count(attack);
+      b.useSkill = (id: string) => count(() => skill(id));
+    }
     if (uses || fed) {
       const use = b.useSkill.bind(b);
       b.useSkill = (id: string) => {
@@ -795,7 +840,7 @@ function fights(make: () => Player, monster: MonsterDef, potions: number, potion
     }
     let turns = 0;
     while (!b.isOver && turns < 60) {
-      act(b);
+      act(b, false, keep);
       turns++;
     }
     if (b.state === 'victory') {
@@ -948,7 +993,98 @@ function payoffPairsTable(bosses: boolean): void {
   }
 }
 
+/**
+ * Status rings (`AccessoryDef.payoff`): for each ring, each class with a skill that puts its status on (a skill that
+ * class knows at Ch2's level, books as `makePlayer` learns them). Columns (win% / turns): (a) the usual build and bot
+ * with two of the class's tier-2 stat ring (the sim's heroes wear no rings elsewhere); (s) the setup skill carried, two
+ * stat rings, played with the keep-it-up rule (`act`'s `keep`: put the status back on whenever it is off); (c) (s) with
+ * one status ring in place of one stat ring; (d) (s) with two status rings. The rule looks at no ring, so (s), (c) and
+ * (d) play the same turns on the same dice until a fight ends sooner: the ring's own worth is (c) or (d) against (s),
+ * the whole build's is (c) or (d) against (a). "on" = the share of the hero's landed hits that landed while the status
+ * was on, in (c). Bosses are fought at the level and gear of the standard boss rows (the books rows).
+ */
+const STAT_RING: Record<ClassId, string> = { warrior: 'silver_band', mage: 'tidepearl_ring', rogue: 'eelskin_ring' };
+
+interface RingRow {
+  cls: ClassId;
+  ring: string;
+  status: string;
+  setup: string;
+}
+
+/** One monster of a Status rings table, with the hero's level and gear for it. */
+interface RingFoe {
+  m: MonsterDef;
+  level: number;
+  gear: Loadout;
+}
+
+function ringRows(level: number): RingRow[] {
+  const rings = EQUIPMENT.filter((i): i is AccessoryDef => i.type === 'accessory' && !!i.payoff);
+  const rows: RingRow[] = [];
+  for (const ring of rings) {
+    const status = ring.payoff!.status;
+    for (const cls of ['warrior', 'mage', 'rogue'] as ClassId[]) {
+      const p = Player.createNew('Sim', cls);
+      while (p.level < level) p.addXp(xpToNext(p.level));
+      learnBooks(p, level);
+      for (const s of p.knownSkills) if (s.applies?.some((a) => !a.self && a.status === status)) rows.push({ cls, ring: ring.id, status, setup: s.id });
+    }
+  }
+  return rows;
+}
+
+function statusRingsReport(): void {
+  if (MONSTER_FILTER || (ONLY && !'status rings'.includes(ONLY))) return;
+  const [ch2, ch3] = [CHAPTERS[1], CHAPTERS[2]];
+  const rows = ringRows(ch2.level);
+  console.log(`\nStatus rings: ${rows.map((r) => `${r.ring} ${r.cls} ${r.setup}`).join(', ')}`);
+  // The standard boss rows' level and gear (the books rows).
+  const boss = (id: string, level: number, gear: Loadout): RingFoe => ({ m: db.monster(id), level, gear });
+  const ordinary = ch2.monsters.map((id) => db.monster(id)).filter((m) => !m.tough && !m.boss).map((m) => ({ m, level: ch2.level, gear: ch2.gear }));
+  statusRingsTable('Ch2 bosses, 3 potions', rows, [boss('bogmother', 8, SHOP2), boss('stormcoil', 10, SHOP2)], ch2.potion, 3);
+  statusRingsTable('Ch3 bosses, tier-2 rings, 3 potions', rows, [boss('old_snowmaw', 13, SHOP3), boss('frostbinder', 15, SHOP3)], ch3.potion, 3);
+  statusRingsTable('Ch2 ordinary monsters, 1 potion', rows, ordinary, ch2.potion, 1);
+}
+
+function statusRingsTable(title: string, rows: RingRow[], foes: RingFoe[], potion: string, potions: number): void {
+  const who = foes.map((f) => `${f.m.id} L${f.level} ${f.gear.label}`).join(', ');
+  console.log(`\nStatus rings, ${title}, ${RUNS} fights per monster (${who}): win% / turns`);
+  console.log(`${'ring  class  setup'.padEnd(44)} | ${['(a) usual', '(s) setup', '(c) 1 ring', '(d) 2 rings'].map((c) => c.padEnd(12)).join(' | ')} |  on`);
+  for (const row of rows) {
+    const stat = STAT_RING[row.cls];
+    const keep = { status: row.status, setup: row.setup };
+    let onShare = 0;
+    const cell = (rings: string[], setup: boolean, measure = false): string => {
+      const rng = seeded(7300);
+      const tally = { status: row.status, on: 0, all: 0 };
+      let win = 0;
+      let turns = 0;
+      for (const f of foes) {
+        const armor = f.gear.armor[row.cls]!;
+        const gear: Loadout = { ...f.gear, kit: { warrior: [], mage: [], rogue: [], [row.cls]: [...KITS[armor], ...rings] } };
+        const make = () => {
+          const p = makePlayer(row.cls, f.level, gear, 0, potion, f.m);
+          if (!setup) return p;
+          if (!p.knowsSkill(row.setup)) p.data.learned.push(row.setup);
+          const heal = p.data.loadout.filter((id) => db.skill(id).kind === 'heal');
+          p.data.loadout = [...heal, row.setup, ...p.data.loadout.filter((id) => !heal.includes(id) && id !== row.setup)].slice(0, BALANCE.skillSlots);
+          return p;
+        };
+        const r = fights(make, f.m, potions, potion, rng, RUNS, undefined, undefined, undefined, measure ? tally : undefined, setup ? keep : undefined);
+        win += r.wins / RUNS;
+        turns += r.turns / RUNS;
+      }
+      if (measure) onShare = tally.all ? tally.on / tally.all : 0;
+      return `${pct(win / foes.length)} / ${(turns / foes.length).toFixed(1).padStart(4)}`;
+    };
+    const cells = [cell([stat, stat], false), cell([stat, stat], true), cell([stat, row.ring], true, true), cell([row.ring, row.ring], true)];
+    console.log(`${`${row.ring} ${row.cls} ${row.setup}`.padEnd(44)} | ${cells.map((c) => c.padEnd(12)).join(' | ')} | ${pct(onShare)}`);
+  }
+}
+
 payoffPairsReport();
+statusRingsReport();
 skillUseReport();
 elementReport();
 

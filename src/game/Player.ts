@@ -392,6 +392,18 @@ export class Player {
     return out;
   }
 
+  /**
+   * Extra damage on a target that carries `status`, as a fraction: every worn ring or necklace with that `payoff`, its
+   * whole percent at its Power roll and Sigil (`accessoryValue`). Two add up. The spare slot and the bag don't count.
+   */
+  gearPayoff(status: string): number {
+    let total = 0;
+    for (const { def, gear } of this.wornPieces) {
+      if (def.type === 'accessory' && def.payoff?.status === status) total += accessoryValue(def.payoff.bonus * 100, gear) / 100;
+    }
+    return total;
+  }
+
   /** Extra damage dealt from set bonuses, as a fraction. Battle multiplies the hero's hits by 1 + this. */
   get damageBonus(): number {
     return this.setBonus.damagePct / 100;

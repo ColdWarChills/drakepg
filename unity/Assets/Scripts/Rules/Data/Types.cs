@@ -253,6 +253,8 @@ namespace Drakepg.Rules
         public string Kit;
         // accessory
         public double? Hp, Mp, Crit;
+        /// <summary>The hero's hits deal Bonus more (0.15 = +15% on a plain ring, raised by Power) while the target carries Status.</summary>
+        public Payoff Payoff;
         // consumable
         public Restore Restore;
         // scroll

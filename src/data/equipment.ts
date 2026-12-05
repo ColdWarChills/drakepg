@@ -70,6 +70,11 @@ export const EQUIPMENT: (ArmorDef | AccessoryDef)[] = [
     ring('silver_band', 'Silver Band', 'Polished smooth by years of sword grips.', 160, 0xc0c8d0, { stats: { str: 3, end: 1 } }),
     ring('tidepearl_ring', 'Tidepearl Ring', 'A pearl that is always a little damp.', 160, 0x9fd8e8, { stats: { int: 3 }, resists: { water: 10 } }),
     ring('eelskin_ring', 'Eelskin Ring', 'Slippery. Makes your hands quicker, somehow.', 160, 0x4a6b6b, { stats: { dex: 3 }, crit: 1 }),
+    // Status rings: sure statuses (Poison, Expose) +25%, chance ones (Burn, Chill) +40%, sized with `npm run sim -- 400 rings`.
+    ring('cinder_ring', 'Cinder Ring', 'Warm to the touch.', 160, 0xe06030, { payoff: { status: 'burn', bonus: 0.4 } }),
+    ring('viper_ring', 'Viper Ring', 'A coiled snake bites its own tail.', 160, 0x5fa84a, { payoff: { status: 'poison', bonus: 0.25 } }),
+    ring('hunters_signet', "Hunter's Signet", "A hunters' guild mark.", 160, 0xc8a050, { payoff: { status: 'expose', bonus: 0.25 } }),
+    ring('shiver_ring', 'Shiver Ring', 'Cold enough to sting.', 160, 0x8fd0e8, { payoff: { status: 'chill', bonus: 0.4 } }),
     necklace('stormglass_amulet', 'Stormglass Amulet', 'A bead of fused glass with a spark trapped inside.', 180, 0xffd21f, { hp: 20, resists: { energy: 10 } }),
   ]),
 

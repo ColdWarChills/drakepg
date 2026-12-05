@@ -97,6 +97,14 @@ namespace Drakepg.Tests
                     var heal = player.ClassDef.Skills.Select(s => Db.Skill(s.SkillId)).First(s => s.Kind == "heal");
                     player.Data.Loadout = new[] { heal.Id }.Concat(books).ToList();
                 }
+                // Status rings in ring1, ring2 at their Power roll (scripts/golden.ts `rings`).
+                if (f["rings"] is JArray rings)
+                    for (int i = 0; i < rings.Count; i++)
+                    {
+                        var ring = player.MakeGear((string)rings[i]["id"], new GearTraits { Rolls = new Dictionary<string, double> { ["power"] = (double)rings[i]["power"] } });
+                        player.Data.Gear.Add(ring);
+                        player.Equip(ring.Uid, i == 0 ? "ring1" : "ring2");
+                    }
                 var rng = new Mulberry32((uint)(seed * 7919 + name.Length));
                 var battle = new Battle(player, MonsterFor(name), rng);
                 if (f["zoneId"].Type != JTokenType.Null) battle.ZoneId = (string)f["zoneId"];

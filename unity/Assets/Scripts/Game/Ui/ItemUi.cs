@@ -583,6 +583,7 @@ namespace Drakepg
                     if (def.Resists != null) foreach (var kv in def.Resists) res[kv.Key] = Items.AccessoryValue(kv.Value, g);
                     var rt = ResistText(res, "Resists ");
                     if (rt != "") lines.Add(rt);
+                    if (def.Payoff != null) lines.Add(PayoffLine(def, g));
                     break;
                 }
                 case "consumable":
@@ -599,6 +600,10 @@ namespace Drakepg
             }
             return lines;
         }
+
+        /// <summary>A status ring's line at its Power roll: "+15% damage on a target with Burn."</summary>
+        public static string PayoffLine(ItemDef def, GearTraits g) =>
+            $"+{N(Items.AccessoryValue(def.Payoff.Bonus * 100, g ?? new GearTraits()))}% damage on a target with {Db.Status(def.Payoff.Status).Name}.";
 
         /// <summary>What a roll line adds at its quality, e.g. "+11%".</summary>
         public static string RollEffectText(ItemDef def, string key, Dictionary<string, double> rolls)
@@ -745,6 +750,8 @@ namespace Drakepg
             public readonly Dictionary<string, double> Defense = new Dictionary<string, double> { ["melee"] = 0, ["pierce"] = 0, ["magic"] = 0 };
             public Dictionary<string, double> Stats = new Dictionary<string, double>();
             public Dictionary<string, double> Resists = new Dictionary<string, double>();
+            /// <summary>A status ring's whole percent by status id.</summary>
+            public Dictionary<string, double> Payoffs = new Dictionary<string, double>();
         }
 
         static readonly string[] DamageTypes = { "melee", "pierce", "magic" };
@@ -786,6 +793,7 @@ namespace Drakepg
                 o.Crit += Items.AccessoryValue(def.Crit ?? 0, g, 1);
                 if (def.Resists != null)
                     foreach (var kv in def.Resists) o.Resists[kv.Key] = Get(o.Resists, kv.Key) + Items.AccessoryValue(kv.Value, g);
+                if (def.Payoff != null) o.Payoffs[def.Payoff.Status] = Items.AccessoryValue(def.Payoff.Bonus * 100, g);
             }
             return o;
         }
@@ -816,6 +824,8 @@ namespace Drakepg
             Add("Max MP", a.Mp - b.Mp);
             foreach (var k in Stat.Keys) Add(StatLabel(k), Get(a.Stats, k) - Get(b.Stats, k));
             foreach (var e in Db.Data.Elements) Add($"{ElementLabel(e)} resist", Get(a.Resists, e) - Get(b.Resists, e));
+            foreach (var s in Db.Data.Statuses)
+                if (a.Payoffs.ContainsKey(s.Id) || b.Payoffs.ContainsKey(s.Id)) Add($"Damage on {s.Name}", Get(a.Payoffs, s.Id) - Get(b.Payoffs, s.Id), "%");
             if (def.IsWeapon && equippedDef != null && equippedDef.IsWeapon)
             {
                 var was = equippedDef;

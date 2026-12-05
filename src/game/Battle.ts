@@ -321,6 +321,21 @@ export class Battle {
     return payoff && this.effects.enemy.some((s) => s.def.id === payoff.status) ? payoff : undefined;
   }
 
+  /**
+   * The worn status rings' bonus against the enemy right now (`Player.gearPayoff` summed over the distinct statuses it
+   * carries), as a fraction. Every hero hit that deals damage gets it. For the skill buttons and bots too.
+   */
+  gearPayoffNow(): number {
+    let total = 0;
+    const seen = new Set<string>();
+    for (const s of this.effects.enemy) {
+      if (seen.has(s.def.id)) continue;
+      seen.add(s.def.id);
+      total += this.player.gearPayoff(s.def.id);
+    }
+    return total;
+  }
+
   get canFlee(): boolean {
     return !this.enemy.def.boss;
   }
@@ -729,9 +744,11 @@ export class Battle {
     }
     damage = this.scaleHit(source, target, damage, mult);
     // A status payoff: the hero's skill feeds on a status the enemy carries right now (checked at each hit; never on
-    // an immune hit). Its own factor, after the scaling.
+    // an immune hit), and so do status rings (`gearPayoffNow`). One factor after the scaling: the two add, never multiply.
     const fed = payoff && source === 'player' && mult > 0 && this.effects.enemy.some((s) => s.def.id === payoff.status) ? payoff : undefined;
-    if (fed) damage *= 1 + fed.bonus;
+    const gear = source === 'player' && mult > 0 ? this.gearPayoffNow() : 0;
+    const bonus = (fed ? fed.bonus : 0) + gear;
+    if (bonus > 0) damage *= 1 + bonus;
     const paid = fed ? { payoff: fed.status } : {};
     if (target === 'player' && this.defending) damage *= BALANCE.defendDamage;
     const shell = this.enemy.def.shell;

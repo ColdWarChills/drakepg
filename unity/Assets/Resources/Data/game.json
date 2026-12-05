@@ -3107,6 +3107,62 @@
    "tier": 2
   },
   {
+   "id": "cinder_ring",
+   "type": "accessory",
+   "slot": "ring",
+   "name": "Cinder Ring",
+   "description": "Warm to the touch.",
+   "price": 160,
+   "iconColor": 14704688,
+   "payoff": {
+    "status": "burn",
+    "bonus": 0.4
+   },
+   "tier": 2
+  },
+  {
+   "id": "viper_ring",
+   "type": "accessory",
+   "slot": "ring",
+   "name": "Viper Ring",
+   "description": "A coiled snake bites its own tail.",
+   "price": 160,
+   "iconColor": 6269002,
+   "payoff": {
+    "status": "poison",
+    "bonus": 0.25
+   },
+   "tier": 2
+  },
+  {
+   "id": "hunters_signet",
+   "type": "accessory",
+   "slot": "ring",
+   "name": "Hunter's Signet",
+   "description": "A hunters' guild mark.",
+   "price": 160,
+   "iconColor": 13148240,
+   "payoff": {
+    "status": "expose",
+    "bonus": 0.25
+   },
+   "tier": 2
+  },
+  {
+   "id": "shiver_ring",
+   "type": "accessory",
+   "slot": "ring",
+   "name": "Shiver Ring",
+   "description": "Cold enough to sting.",
+   "price": 160,
+   "iconColor": 9425128,
+   "payoff": {
+    "status": "chill",
+    "bonus": 0.4
+   },
+   "tier": 2
+  },
+  {
    "id": "stormglass_amulet",
    "type": "accessory",
    "slot": "necklace",
@@ -11605,7 +11661,11 @@
        "reedweave_hood",
        "reedweave_wraps",
        "reedweave_trousers",
-       "reedweave_slippers"
+       "reedweave_slippers",
+       "cinder_ring",
+       "viper_ring",
+       "hunters_signet",
+       "shiver_ring"
       ]
      },
      "dialogue": [
@@ -13973,6 +14033,22 @@
      },
      {
       "itemId": "eelskin_ring"
+     },
+     {
+      "itemId": "cinder_ring",
+      "weight": 0.5
+     },
+     {
+      "itemId": "viper_ring",
+      "weight": 0.5
+     },
+     {
+      "itemId": "hunters_signet",
+      "weight": 0.5
+     },
+     {
+      "itemId": "shiver_ring",
+      "weight": 0.5
      },
      {
       "itemId": "stormglass_amulet"

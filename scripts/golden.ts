@@ -112,6 +112,8 @@ interface FightCase {
   zoneId?: string;
   /** Skills learned from books and carried (with the class's first heal): the families, Freeze, Wards, Meditate, Play Dead. */
   books?: string[];
+  /** Rings worn in ring1, ring2 (their Power roll 0-100): status rings (`AccessoryDef.payoff`). */
+  rings?: { id: string; power: number }[];
 }
 
 const CH1 = ['burrow_rat', 'mossling', 'thornback_boar', 'ash_imp', 'bramble_bandit', 'barkshell_beetle', 'thornheart', 'millstone_crab', 'dusk_wraith', 'hedge_troll'];
@@ -142,9 +144,29 @@ for (const cls of ['warrior', 'mage', 'rogue'] as ClassId[]) {
 }
 // A status payoff: Gas Shot poisons, then Twin Cut hits the poisoned monster harder.
 cases.push({ name: 'books sunken_revenant', cls: 'rogue', chapter: 2, monster: () => db.monster('sunken_revenant'), zoneId: 'fen', books: ['gas_shot', 'twin_cut'] });
+// Status rings: each ring with a skill that puts its status on, two of one ring, a ring with a Power roll, and a ring
+// whose status a skill's own payoff also feeds on (Twin Cut on Poison + Viper Ring: the two add on the same hit).
+const ringCase = (monster: string, cls: ClassId, books: string[], rings: { id: string; power: number }[]): FightCase => ({
+  name: `books ${monster}`,
+  cls,
+  chapter: 2,
+  monster: () => db.monster(monster),
+  zoneId: 'fen',
+  books,
+  rings,
+});
+cases.push(ringCase('thornheart', 'warrior', ['fire_strike'], [{ id: 'cinder_ring', power: 0 }]));
+cases.push(ringCase('bog_lurker', 'rogue', ['gas_shot'], [{ id: 'viper_ring', power: 0 }]));
+cases.push(ringCase('spark_wisp', 'warrior', ['sunder'], [{ id: 'hunters_signet', power: 0 }]));
+cases.push(ringCase('mire_toad', 'mage', ['frost_lance'], [{ id: 'shiver_ring', power: 0 }]));
+cases.push(ringCase('sunken_revenant', 'warrior', ['sunder'], [{ id: 'hunters_signet', power: 0 }, { id: 'hunters_signet', power: 0 }]));
+cases.push(ringCase('bog_lurker', 'mage', ['frost_lance'], [{ id: 'shiver_ring', power: 80 }]));
+cases.push(ringCase('sunken_revenant', 'rogue', ['gas_shot', 'twin_cut'], [{ id: 'viper_ring', power: 0 }]));
 
 const fights = [];
 for (const c of cases) {
+  let ringHits = 0;
+  let bothHits = 0;
   for (let seed = 1; seed <= SEEDS; seed++) {
     const player = heroFor(c.cls, c.chapter);
     if (c.books) {
@@ -152,13 +174,21 @@ for (const c of cases) {
       const heal = player.classDef.skills.map((s) => db.skill(s.skillId)).find((s) => s.kind === 'heal')!;
       player.data.loadout = [heal.id, ...c.books];
     }
+    (c.rings ?? []).forEach((r, i) => {
+      const ring = player.makeGear(r.id, { rolls: { power: r.power } });
+      player.data.gear.push(ring);
+      player.equip(ring.uid, i === 0 ? 'ring1' : 'ring2');
+    });
     // A gather hunt in the fight's area, so hunt drops are covered too.
     const rng: Rng = seeded(seed * 7919 + c.name.length);
     const battle = new Battle(player, c.monster(), rng);
     if (c.zoneId) battle.zoneId = c.zoneId;
     const log: string[] = [`intent ${battle.intent.name}`];
     for (let turn = 0; !battle.isOver && turn < 80; turn++) {
+      const live = battle.gearPayoffNow() > 0;
       const { action, events } = act(battle, turn);
+      if (live) ringHits += events.filter((e) => e.kind === 'hit' && e.source === 'player' && !e.absorbed && e.effect !== 'immune').length;
+      if (live) bothHits += events.filter((e) => e.kind === 'hit' && e.source === 'player' && !!e.payoff).length;
       log.push(`> ${action}`, ...events.map(eventText), `intent ${battle.intent.name} hp ${player.hp}/${battle.enemy.hp}`);
     }
     fights.push({
@@ -173,8 +203,10 @@ for (const c of cases) {
       pity: player.data.lootPity,
       bookPity: player.data.bookPity,
       books: c.books ?? null,
+      ...(c.rings ? { rings: c.rings } : {}),
     });
   }
+  if (c.rings) console.log(`rings ${c.name} (${c.cls}, ${c.rings.map((r) => `${r.id}@${r.power}`).join(' + ')}): ${ringHits} hero hits with a ring live (${bothHits} also a skill payoff) over ${SEEDS} fights`);
 }
 
 // Loot without a fight: drops, chests, the smith, the Guild board.

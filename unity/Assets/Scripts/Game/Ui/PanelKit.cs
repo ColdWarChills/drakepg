@@ -347,6 +347,7 @@ namespace Drakepg
                         var rt = ResistText(res, "Resists ");
                         if (rt != "") lines.Add(rt);
                     }
+                    if (def.Payoff != null) lines.Add(ItemUi.PayoffLine(def, g));
                     break;
                 }
                 case "scroll":

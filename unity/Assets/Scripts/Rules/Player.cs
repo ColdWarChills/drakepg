@@ -277,6 +277,18 @@ namespace Drakepg.Rules
             }
         }
 
+        /// <summary>
+        /// Extra damage on a target that carries `status`, as a fraction: every worn ring or necklace with that Payoff, its
+        /// whole percent at its Power roll and Sigil (Items.AccessoryValue). Two add up. The spare slot and the bag don't count.
+        /// </summary>
+        public double GearPayoff(string status)
+        {
+            double total = 0;
+            foreach (var (def, gear) in WornPieces)
+                if (def.IsAccessory && def.Payoff != null && def.Payoff.Status == status) total += Items.AccessoryValue(def.Payoff.Bonus * 100, gear) / 100;
+            return total;
+        }
+
         public double DamageBonus => SetBonus.DamagePct / 100;
 
         public string WeaponDamageType => Weapon?.DamageType ?? "melee";

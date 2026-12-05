@@ -313,6 +313,8 @@ export interface AccessoryDef extends ItemBase {
   crit?: number;
   resists?: Resists;
   set?: string;
+  /** The hero's hits deal `bonus` more (0.15 = +15% on a plain ring, raised by Power like every ring number) while the target carries `status`. */
+  payoff?: { status: string; bonus: number };
 }
 
 export interface ConsumableDef extends ItemBase {

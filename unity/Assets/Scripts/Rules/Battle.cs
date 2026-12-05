@@ -387,6 +387,17 @@ namespace Drakepg.Rules
         public Payoff SkillPayoff(SkillDef skill) =>
             skill.Payoff != null && effects["enemy"].Any(s => s.Def.Id == skill.Payoff.Status) ? skill.Payoff : null;
 
+        /// <summary>
+        /// The worn status rings' bonus against the enemy right now (Player.GearPayoff summed over the distinct statuses it
+        /// carries), as a fraction. Every hero hit that deals damage gets it (Land adds it). For the skill buttons and bots too.
+        /// </summary>
+        public double GearPayoffNow()
+        {
+            double total = 0;
+            foreach (var id in effects["enemy"].Select(s => s.Def.Id).Distinct()) total += Player.GearPayoff(id);
+            return total;
+        }
+
         public bool CanFlee => !Enemy.Def.Boss;
 
         public double FleeChance
@@ -832,9 +843,12 @@ namespace Drakepg.Rules
             if (mult < 0)
                 return new Landing { Final = Math.Max(1, JsMath.Round(ScaleHit(source, target, damage, -mult))), Absorbed = true, Effect = effect };
             damage = ScaleHit(source, target, damage, mult);
-            // A status payoff: the hero's skill feeds on a status the enemy carries (never on an immune hit).
+            // A status payoff: the hero's skill feeds on a status the enemy carries (never on an immune hit), and so do
+            // status rings (GearPayoffNow). One factor after the scaling: the two add, never multiply.
             var paidOff = payoffBonus != 0 && source == "player" && mult > 0;
-            if (paidOff) damage *= 1 + payoffBonus;
+            var gear = source == "player" && mult > 0 ? GearPayoffNow() : 0;
+            var bonus = (paidOff ? payoffBonus : 0) + gear;
+            if (bonus > 0) damage *= 1 + bonus;
             if (target == "player" && defending) damage *= B.DefendDamage;
             var shell = Enemy.Def.Shell;
             var shielded = target == "enemy" && shell != null && (shellLeft ?? Shell) > 0;

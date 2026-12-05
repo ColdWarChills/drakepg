@@ -54,7 +54,10 @@ namespace Drakepg
         }
 
         /// <summary>A status payoff's size: "x2" for double damage, else "+N%".</summary>
-        public static string PayoffSize(Payoff p) => p.Bonus == 1 ? "x2" : $"+{JsMath.Round(p.Bonus * 100)}%";
+        public static string PayoffSize(Payoff p) => BonusSize(p.Bonus);
+
+        /// <summary>A damage bonus's size (0.65 = +65%): "x2" when it is exactly double, else "+N%".</summary>
+        public static string BonusSize(double bonus) => bonus == 1 ? "x2" : $"+{JsMath.Round(bonus * 100)}%";
 
         /// <summary>The skill's payoff as one short line ("Double damage on a target with Poison."), or null without one.</summary>
         public static string PayoffLine(SkillDef s)
