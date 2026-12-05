@@ -925,7 +925,7 @@ The first pick from the designer's scraped Steam data (PLANS "Steam launch", thi
 - **Lesson:** the first build went into the main folder, whose code is far behind `claude/unity-port`; the Unity editor only ever shows that branch's worktree, so build there or in a worktree cut from it.
 
 
-## Status rings: gear that pays off a status (2026-12-05; Unity, `claude/unity-port` f9a8a37, not pushed)
+## Status rings: gear that pays off a status (2026-12-05; Unity, `claude/unity-port` f9a8a37)
 
 Step 2 of "Skills that pay off a status" (above); his "yes, do step 2 on gear" and "Commit the working tree changes" (Fable planned, sized and checked; Opus `advised-worker` runs built the rule and the data and played the check fight).
 - **Built:** an accessory can carry the same line as a skill, `AccessoryDef.payoff = { status, bonus }` (C# `ItemDef.Payoff`). `Player.gearPayoff(status)` sums the worn rings for a status (worn slots only, never the spare slot or the bag; each ring's whole percent at its Power roll and Sigil, `accessoryValue`), `Battle.gearPayoffNow()` sums that over the statuses the monster carries, and `strike()` / `Battle.Land` use one factor, 1 + the skill's own bonus + the rings': the two add and never multiply. It counts on everything that goes through `strike()` and deals damage (the basic Attack, every hit of a skill, a weapon proc's hit); not on status ticks, not on an immune or absorbed hit, never for the monster. The hit event is unchanged (`payoff` is still the skill's own). No save change.
