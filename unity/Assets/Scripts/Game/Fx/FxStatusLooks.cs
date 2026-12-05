@@ -41,6 +41,14 @@ namespace Drakepg
         /// </summary>
         public static bool PaperStatusLooks = true;
 
+        /// <summary>
+        /// Iron Skin, Stone Skin, Freeze and Bark Hide drawn to follow the fighter's own forms (its shape map, BodyShape):
+        /// shaded round every limb, plates and chips sized and turned to the part they sit on, frost growing in from every
+        /// edge. Off: the flat looks of 2026-12-05 (modes 9, 12, 13, 14). The designer's ask of 2026-12-05: "They should
+        /// follow forms and shapes".
+        /// </summary>
+        public static bool ShapeLooks = true;
+
         /// <summary>How often the cut-paper looks change pose (a held pose per beat, like stop motion).</summary>
         public static float PaperBeatsPerSecond = 7;
 
@@ -500,6 +508,18 @@ namespace Drakepg
                 }
                 else if (o.Mode == 3) blk.SetVector("_P", new Vector4(l.H * grow, 0, 0, 0));
                 if (o.Mode >= 5) blk.SetVector("_P", new Vector4(l.H, 0, 0, 0));
+                if (o.Mode >= 18)
+                {
+                    // The shape map: rebuilt each frame for the paper hero (drawn anew each frame), once for any other picture.
+                    var live = DollHero.Shown != null && DollHero.Shown.Sprite == sprite;
+                    var map = BodyShape.Of(sprite, live, out var mapSize);
+                    if (map != null)
+                    {
+                        blk.SetTexture("_Shape", map);
+                        var uvRight = (signedX >= 0) != body.flipX;
+                        blk.SetVector("_ShapeInfo", new Vector4(wPx / mapSize.x, uvRight ? 1 : -1, 1f / mapSize.x, 1f / mapSize.y));
+                    }
+                }
                 blk.SetVectorArray("_Holes", SpotsOf(o.Mode).doll != null ? Spots(l, o.Mode, body, sprite, wPx, hPx, signedX, age) : noHoles);
                 o.R.SetPropertyBlock(blk);
             }
@@ -543,7 +563,7 @@ namespace Drakepg
                     case 4: return (FourSpots, 3, BurnHoleSize, 0.22f);
                     case 5: return (ChestShoulderThigh, 3, 0.058f, 0.15f);
                     case 6: return (ChestThigh, 2, 0.04f, 0.3f);
-                    case 13: return (FourSpots, 3, 0.062f, 0.12f);
+                    case 13: case 21: return (FourSpots, 3, 0.062f, 0.12f);
                     case 15: case 16: return (ChestOnly, 1, 0.04f, 0);
                     case 17: return (ChestShoulderThigh, 3, 0.05f, 0.2f);
                     default: return (null, 0, 0, 0);
@@ -911,12 +931,12 @@ namespace Drakepg
                     case "shadow_rot": mode = 7; break;
                     case "chill":
                     case "windchill": mode = 8; break;
-                    case "freeze": mode = 9; break;
+                    case "freeze": mode = ShapeLooks && BodyShape.Supported ? 20 : 9; break;
                     case "shock": mode = 10; break;
                     case "weaken": mode = 11; break;
-                    case "stone_skin": mode = 12; break;
-                    case "bark_hide": mode = 13; break;
-                    case "iron_skin": mode = 14; break;
+                    case "stone_skin": mode = ShapeLooks && BodyShape.Supported ? 19 : 12; break;
+                    case "bark_hide": mode = ShapeLooks && BodyShape.Supported ? 21 : 13; break;
+                    case "iron_skin": mode = ShapeLooks && BodyShape.Supported ? 18 : 14; break;
                     case "expose": mode = 15; break;
                     case "marked": mode = 16; break;
                     case "spores": mode = 17; break;
@@ -943,7 +963,7 @@ namespace Drakepg
                 }
                 if (fig == null) return false;
                 // Freeze: the block of ice's edge round the fighter, behind it.
-                if (mode == 9 && AddOutline(l, 0, Design.Hex(0xd6f3ff), 5 * Mathf.Max(0.7f, k), 0) == null) return false;
+                if ((mode == 9 || mode == 20) && AddOutline(l, 0, Design.Hex(0xd6f3ff), 5 * Mathf.Max(0.7f, k), 0) == null) return false;
                 if (AddOutline(l, mode, Color.white, 0, 0, true) == null) return false;
                 return true;
             }

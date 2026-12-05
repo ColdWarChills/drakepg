@@ -8,7 +8,8 @@
 // middle in px from the feet in the picture's own space, z the opening's radius, w a seed; each a crisp black charred
 // rim, a thin ember line, flat orange light inside with a yellow heart that pulses, the rims rippling a little;
 // Burn); modes 5-17 painted on the body (BodyLook: Poison, Bleed, Shadow Rot, Chill, Freeze, Shock, Weaken, Stone
-// Skin, Bark Hide, Iron Skin, Expose's torn flap, Marked, Spores). The quad is grown `_Grow` times about the pivot so there is room round the
+// Skin, Bark Hide, Iron Skin, Expose's torn flap, Marked, Spores); modes 18-21 follow the body's own forms through its
+// shape map (`_Shape`, Fx/FxBodyShape.cs): Iron Skin, Stone Skin, Freeze, Bark Hide. The quad is grown `_Grow` times about the pivot so there is room round the
 // picture; samples outside the sprite's own rect are empty. Premultiplied output; `_T` the look's own clock (seconds).
 // Bend.cginc and its properties as in FxSprite.shader, so the outline bends with the body.
 Shader "Drakepg/StatusOutline"
@@ -41,6 +42,8 @@ Shader "Drakepg/StatusOutline"
         [PerRendererData] _RimColor ("Rim", Color) = (1,0.95,0.86,1)
         [PerRendererData] _T ("Clock", Float) = 0
         [PerRendererData] _P ("Mode numbers", Vector) = (0,0,0,0)
+        [PerRendererData] _Shape ("Shape map (Fx/FxBodyShape.cs)", 2D) = "black" {}
+        [PerRendererData] _ShapeInfo ("Shape map px, flip, texel", Vector) = (1,1,0.002,0.002)
     }
 
     SubShader
@@ -225,6 +228,62 @@ Shader "Drakepg/StatusOutline"
                 float g = length(float2(ax1 - ax0, ay1 - ay0));
                 float mean = (a0 + ax0 + ax1 + ay0 + ay1) / 5;
                 return saturate((0.5 - mean) / max(g, 0.02) + 0.5);
+            }
+
+            // The body's shape map (Fx/FxBodyShape.cs) for the looks that follow its forms (modes 18 and up): r signed map
+            // texels inside the outline, gb the nearest outline point, a the half thickness. `_ShapeInfo` x design px per map
+            // texel, y which way the picture's x runs on screen (+1/-1), zw one map texel in uv.
+            sampler2D _Shape;
+            float4 _ShapeInfo;
+
+            float4 ShapeRaw(float2 su)
+            {
+                return tex2Dlod(_Shape, float4(su, 0, 0));
+            }
+
+            // The shape at uv: d design px inside the outline (minus outside), n the way out (unit, in the picture's own
+            // space), T the half thickness there (design px): a limb's half width on a limb, the body's on the body.
+            void ShapeAt(float2 uv, out float d, out float2 n, out float T)
+            {
+                float2 su = (uv - _UvRect.xy) / (_UvRect.zw - _UvRect.xy);
+                float2 tx = _ShapeInfo.zw;
+                float4 m = ShapeRaw(su);
+                float2 g = float2(ShapeRaw(su + float2(tx.x, 0)).r - ShapeRaw(su - float2(tx.x, 0)).r,
+                    ShapeRaw(su + float2(0, tx.y)).r - ShapeRaw(su - float2(0, tx.y)).r);
+                float gl = length(g);
+                // Out is down the slope; on the ridge (no slope), away from the nearest outline point's far side.
+                float2 toE = (m.gb - su) / tx;
+                n = gl > 0.15 ? -g / gl : (length(toE) > 1e-3 ? normalize(toE) : float2(0, 1));
+                d = m.r * _ShapeInfo.x;
+                T = max(m.a * _ShapeInfo.x, 1);
+            }
+
+            // The body puffed up like a cushion round its own outline: a 3D normal flat on the ridge, turned out toward the
+            // edges (`round` how much); x as on screen, so a light from the upper left is lit there whichever way it faces.
+            float3 Puff(float d, float2 n, float T, float round)
+            {
+                float s = saturate(d / T);
+                float h = sqrt(saturate(1 - (1 - s) * (1 - s)));
+                float slope = (1 - s) / max(h, 0.12) * round;
+                return normalize(float3(n.x * _ShapeInfo.y * slope, n.y * slope, 1));
+            }
+
+            // Cells as Cells(), and `rel` from p to the nearest cell's point (cell units).
+            float3 CellsRel(float2 p, out float2 rel)
+            {
+                float2 i = floor(p), f = frac(p);
+                float d1 = 8, d2 = 8, id = 0;
+                rel = 0;
+                for (int y = -1; y <= 1; y++)
+                    for (int x = -1; x <= 1; x++)
+                    {
+                        float2 o = float2(x, y);
+                        float2 r = o + Hash22(i + o) - f;
+                        float d = dot(r, r);
+                        if (d < d1) { d2 = d1; d1 = d; id = Hash2(i + o); rel = r; }
+                        else if (d < d2) d2 = d;
+                    }
+                return float3(sqrt(d1), sqrt(d2) - sqrt(d1), id);
             }
 
             // Shock's zigzag: its height at joint i, and a point's distance from one straight piece of it.
@@ -470,6 +529,138 @@ Shader "Drakepg/StatusOutline"
                         float d = abs(sw - lerp(-0.25, 1.1, t + 0.17)) * H;
                         float k = Cov(0.05 * H - d);
                         Over(c, a, lerp(float3(0.88, 0.92, 0.98), float3(1, 1, 1), k), lerp(0.45, 0.8, k) * Cov(0.1 * H - d));
+                    }
+                }
+                else if (mode == 18)
+                {
+                    // Iron Skin, following the forms: the fighter turned to steel, shaded round its own shape (every limb
+                    // and the body lit from above and in front, dark on the sides turned away) in three flat tones like cut
+                    // paper, its own drawing showing through; a hot white shine on each rounded part that jumps across in
+                    // three beats every 1.6 s; a dark polished line inside the outline.
+                    float d, T;
+                    float2 n;
+                    ShapeAt(uv, d, n, T);
+                    float3 N = Puff(d, n, T, 0.9);
+                    float dif = dot(N, normalize(float3(-0.35, 0.75, 0.55)));
+                    float3 own = tex2Dlod(_MainTex, float4(uv, 0, 0)).rgb;
+                    float lum = dot(own, float3(0.3, 0.59, 0.11));
+                    // Tone edges about a screen pixel wide (dif runs about 1 from the outline to the ridge).
+                    float w = max(T, 6) * 0.9;
+                    float3 steel = float3(0.27, 0.31, 0.39);
+                    steel = lerp(steel, float3(0.52, 0.58, 0.68), Cov((dif - 0.42) * w));
+                    steel = lerp(steel, float3(0.8, 0.85, 0.93), Cov((dif - 0.8) * w));
+                    steel *= 0.42 + 0.9 * lum;
+                    Over(c, a, steel, 0.82);
+                    float t = floor(frac(_T / 1.6) / 0.5 * 3) / 3;
+                    if (t < 1)
+                    {
+                        float3 Ls = normalize(float3(lerp(0.9, -0.9, t + 0.17), 0.55, 0.6));
+                        float spec = dot(N, normalize(Ls + float3(0, 0, 1)));
+                        // A small spot whatever the part's size (the cushion's slope is the same on a troll as on an arm).
+                        Over(c, a, float3(0.93, 0.96, 1), 0.85 * Cov((spec - 1 + 0.035 * saturate(40 / max(T, 40))) * w * 3));
+                    }
+                    Over(c, a, float3(0.12, 0.14, 0.2), 0.75 * Cov(1.8 - d));
+                }
+                else if (mode == 19)
+                {
+                    // Stone Skin, following the forms: stone plates sized to the part they sit on (small on a thin limb, big
+                    // on the body, a crack where they change), each plate one flat tone from how its middle faces the light,
+                    // so the shell reads round like a statue; dark cracks with a pale lip; a dark edge inside the outline.
+                    float d, T;
+                    float2 n;
+                    ShapeAt(uv, d, n, T);
+                    float split = H * 0.1;
+                    float cellPx = T < split ? H * 0.065 : H * 0.12;
+                    float2 rel;
+                    float3 cell = CellsRel(pos / cellPx + (T < split ? 5.3 : 1.7), rel);
+                    float dm, Tm;
+                    float2 nm;
+                    ShapeAt(uv + rel * cellPx * px, dm, nm, Tm);
+                    float dif = dot(Puff(dm, nm, Tm, 0.9), normalize(float3(-0.35, 0.75, 0.55))) + 0.12 * (cell.z - 0.5);
+                    float3 stone = dif < 0.45 ? float3(0.36, 0.35, 0.33) : dif < 0.8 ? float3(0.55, 0.53, 0.5) : float3(0.72, 0.7, 0.66);
+                    float3 own = tex2Dlod(_MainTex, float4(uv, 0, 0)).rgb;
+                    stone *= 0.5 + 0.8 * dot(own, float3(0.3, 0.59, 0.11));
+                    Over(c, a, stone, 0.84);
+                    float k = Cov((0.05 - cell.y) * cellPx * 0.5);
+                    Over(c, a, lerp(float3(0.86, 0.83, 0.76), float3(0.15, 0.14, 0.13), k), lerp(0.85, 0.95, k) * Cov((0.1 - cell.y) * cellPx * 0.5));
+                    // Where the plates change size, a crack.
+                    Over(c, a, float3(0.15, 0.14, 0.13), 0.9 * Cov(1.1 - abs(T - split)));
+                    Over(c, a, float3(0.2, 0.19, 0.18), 0.8 * Cov(1.6 - d));
+                }
+                else if (mode == 20)
+                {
+                    // Freeze, following the forms: ice that hugs the body: a frost crust growing in from every edge in sharp
+                    // spikes pointing straight in (a thin arm frosts nearly through, the body only round its rim), the ice
+                    // inside shaded round the body's own shape in two blues with a white glint high on each part, and a few
+                    // long facet lines.
+                    float d, T;
+                    float2 n;
+                    ShapeAt(uv, d, n, T);
+                    float3 N = Puff(d, n, T, 0.8);
+                    float dif = dot(N, normalize(float3(-0.35, 0.75, 0.55)));
+                    float w = max(T, 6) * 0.9;
+                    Over(c, a, lerp(float3(0.42, 0.68, 0.95), float3(0.7, 0.88, 1.0), Cov((dif - 0.55) * w)), 0.58);
+                    // Facet lines.
+                    float cellPx = H * 0.16;
+                    float3 cell = Cells(pos / cellPx + 0.37);
+                    Over(c, a, float3(0.95, 1, 1), 0.75 * Cov((0.04 - cell.y) * cellPx * 0.5));
+                    // The crust: its depth read at the outline point this pixel's spike grows from, so each spike runs
+                    // straight in; cone-shaped (one per frost cell), each its own length.
+                    float grow = 1 - pow(1 - saturate(_T / 0.9), 3);
+                    float2 edgeP = pos + n * d;
+                    float2 sr;
+                    float3 sc = CellsRel(edgeP / 7 + 2.1, sr);
+                    float spike = pow(saturate(1 - sc.x * 1.6), 1.5) * (0.5 + 0.8 * sc.z);
+                    float depth = grow * (2 + min(T * 0.5, 4 + 22 * spike));
+                    float kk = Cov(depth - 2.2 - d);
+                    Over(c, a, lerp(float3(0.62, 0.84, 1.0), float3(0.94, 0.98, 1.0), kk), 0.95 * Cov(depth - d));
+                    float spec = dot(N, normalize(normalize(float3(-0.5, 0.7, 0.5)) + float3(0, 0, 1)));
+                    Over(c, a, float3(1, 1, 1), 0.9 * Cov((spec - 0.985) * w * 4));
+                }
+                else if (mode == 21)
+                {
+                    // Bark Hide, following the forms: bark chips at the spots turned to run along the part they sit on (a
+                    // limb's length, the body's grain), as wide as the part so they wrap round it and end at its outline,
+                    // ridged along their length, shaded round the body (darker toward the outline, lit on the upper side).
+                    float d, T;
+                    float2 n;
+                    ShapeAt(uv, d, n, T);
+                    float wrap = lerp(0.6, 1.08, smoothstep(0, 0.75, saturate(d / T)));
+                    wrap *= 0.92 + 0.16 * saturate(dot(Puff(d, n, T, 0.9), normalize(float3(-0.35, 0.75, 0.55))));
+                    for (int p = 0; p < 4; p++)
+                    {
+                        float4 s = _Holes[p];
+                        if (s.z < 0.5) continue;
+                        float dc, Tc;
+                        float2 nc;
+                        ShapeAt(_PivotUv.xy + s.xy * px, dc, nc, Tc);
+                        // Across the part (the way out at the chip's middle) and along it, turned a little each.
+                        float tilt = (Hash(s.w * 5.1) - 0.5) * 0.35;
+                        float2 ac = float2(nc.x * cos(tilt) - nc.y * sin(tilt), nc.x * sin(tilt) + nc.y * cos(tilt));
+                        float2 al = float2(-ac.y, ac.x);
+                        float R = min(s.z * 1.25, max(Tc, 4) * 1.35);
+                        float2 rel = pos - s.xy;
+                        float2 q = float2(dot(rel, ac), dot(rel, al));
+                        float sd = PlateSd(q, R, s.w);
+                        Over(c, a, float3(0.08, 0.05, 0.03), 0.35 * saturate((sd + 2) / max(1.5, gAA) + 0.5));
+                        if (sd < -gAA) continue;
+                        float W = R * 0.3;
+                        float wob = R * 0.5 * (VNoise(float2(q.x / (R * 0.55), q.y / (R * 0.8)) + s.w * 3.7) - 0.5)
+                            + R * 0.15 * (VNoise(q / (R * 0.25) + s.w * 1.9) - 0.5);
+                        float ridgeU = (q.x + wob) / W;
+                        float ri = floor(ridgeU);
+                        float fr = frac(ridgeU);
+                        float fd = abs(frac(ridgeU + 0.5) - 0.5);
+                        float fw = 0.06 + 0.13 * VNoise(float2(ri * 1.7 + s.w * 2.3, q.y / (R * 0.45)));
+                        float3 bark = lerp(float3(0.36, 0.25, 0.15), float3(0.47, 0.33, 0.2), Hash(ri * 2.1 + s.w * 5.3));
+                        bark *= 0.92 + 0.16 * VNoise(float2(ridgeU * 3.0, q.y / (R * 0.3)));
+                        bark = lerp(bark, float3(0.6, 0.46, 0.3), Cov((0.06 - abs(fr - (fw + 0.06))) * W));
+                        bark = lerp(bark, float3(0.15, 0.09, 0.05), Cov((fw - fd) * W));
+                        float cv = (q.y + Hash(ri * 1.37 + s.w * 3.1) * R) / (R * 1.1);
+                        float crack = Cov((0.03 - abs(frac(cv + 0.5) - 0.5)) * R * 1.1) * step(0.55, Hash(ri * 3.3 + s.w * 1.1));
+                        bark = lerp(bark, float3(0.15, 0.09, 0.05), crack * Cov((0.75 - fr) * W) * Cov((fr - fw) * W));
+                        float3 col = lerp(bark * wrap, float3(1, 0.95, 0.86), Cov(1.2 - sd));
+                        Over(c, a, col, Cov(sd));
                     }
                 }
                 else if (mode == 15)
