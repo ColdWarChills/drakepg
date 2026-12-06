@@ -38,6 +38,7 @@ namespace Drakepg
             new Action("down", "Walk down", Where.Room, Key.S),
             new Action("left", "Walk left", Where.Room, Key.A),
             new Action("right", "Walk right", Where.Room, Key.D),
+            new Action("dash", "Dash", Where.Room, Key.LeftShift),
             new Action("talk", "Talk, go on", Where.Room | Where.Battle, Key.E),
             new Action("character", "Character", Where.Room, Key.C),
             new Action("bag", "Inventory", Where.Room, Key.I),
@@ -200,6 +201,14 @@ namespace Drakepg
                 if (bits.Length != 2) continue;
                 if (All.Any(a => a.Id == bits[0]) && Enum.TryParse(bits[1], out Key k) && Enum.IsDefined(typeof(Key), k)) keys[bits[0]] = k;
             }
+            // A set saved before the dash may already use Left Shift in rooms: that keeps it, and the dash takes a free key.
+            if (!Valid() && !keys.ContainsKey("dash"))
+                foreach (var free in new[] { Key.RightShift, Key.Tab, Key.Q, Key.R, Key.F, Key.G })
+                {
+                    keys["dash"] = free;
+                    if (Valid()) break;
+                    keys.Remove("dash");
+                }
             if (!Valid())
             {
                 Debug.LogWarning("drakepg: saved keys clash or can't be used; back to the defaults.");

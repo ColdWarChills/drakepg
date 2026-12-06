@@ -52,6 +52,14 @@ namespace Drakepg.Rules
         public double RespawnSeconds;
         public ChestTuning Chest;
         public double WalkSpeed, MonsterWanderSpeed, MonsterChaseSpeed, MonsterAggroRange, FleeGraceSeconds, RetryGraceSeconds;
+        public DashTuning Dash;
+    }
+
+    /// <summary>The dash in rooms (Rules/Dash.cs): burst length and time, the gap between bursts, charges where monsters are.</summary>
+    public class DashTuning
+    {
+        public double Distance, Seconds, Gap, RechargeSeconds;
+        public int Charges;
     }
 
     /// <summary>Taking back every placed stat point (Player.ResetStatPoints) costs GoldPerLevelSq x level x level gold.</summary>

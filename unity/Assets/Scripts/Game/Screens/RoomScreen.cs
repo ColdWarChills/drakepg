@@ -165,6 +165,28 @@ namespace Drakepg
         Hit pressed;
         readonly List<float> titleTaps = new List<float>();
 
+        /// <summary>The dash's charges here (Rules/Dash.cs): free with no live monster in the room, else BALANCE.dash.charges.</summary>
+        Dash dash;
+        /// <summary>A burst under way: its whole move (design px, vertical already scaled as walking), the eased share done, its direction.</summary>
+        bool dashing;
+        Vector2 dashMove, dashDir;
+        float dashDone;
+        /// <summary>Where a burst toward a tapped spot stops (it arrives there, so a walk-and-talk still happens).</summary>
+        Vector2? dashStop;
+        /// <summary>The lean and stretch shown, 0 to 1: eased in at a burst's start, out after it.</summary>
+        float dashLean;
+        /// <summary>The HUD mark: the key, the word and the charge pips (hidden in a free room).</summary>
+        VisualElement dashMark, dashPipRow;
+        Label dashKey;
+        readonly List<VisualElement> dashFills = new List<VisualElement>();
+        string dashKeyShown;
+        /// <summary>Dashes in this visit to `dashRoom` (a fight in the room is the same visit), for the play record's room line.</summary>
+        static string dashRoom;
+        static int dashCount;
+
+        /// <summary>Dashes used in the visit to `roomId` just ended (PlayLog's room line), 0 for any other room.</summary>
+        public static int DashesIn(string roomId) => roomId != null && roomId == dashRoom ? dashCount : 0;
+
         static IRng Rng => Dice.Rng;
         static Player P => Session.Player;
         float Now => Time.time;
@@ -202,12 +224,20 @@ namespace Drakepg
             if (data.Via != "spawn") safeUntil = Now + 1.2f;
             SpawnMonsters();
             SpawnBoss();
+            // Full charges on entering (back from a fight too); free while no monster roams here.
+            dash = new Dash(Db.B.Dash, mobs.Count == 0);
             BuildUi(data.Via != "battle");
             RefreshQuests();
 
             SaveLocation();
             PreloadNeighbours();
+            // The record's room line counts the dashes of the visit it ends, so the count starts again only after it.
             PlayLog.EnterRoom(room.Id, data.Via);
+            if (dashRoom != room.Id)
+            {
+                dashRoom = room.Id;
+                dashCount = 0;
+            }
             if (data.Via == "spawn" && data.Recalled)
             {
                 Sfx.Play("recall");
@@ -1743,6 +1773,7 @@ namespace Drakepg
             tracker = new VisualElement { pickingMode = PickingMode.Ignore };
             Ui.Place(tracker, 16, 176);
             ui.Add(tracker);
+            BuildDashMark();
 
             // "E Talk" bubble shown over the nearest NPC.
             prompt = Ui.Rect(ui, 0, 0, 110, 34, Color.clear);
@@ -1803,6 +1834,7 @@ namespace Drakepg
                 return;
             }
             var blocked = ModalOpen;
+            TickDash(dt, blocked);
             MovePlayer(dt, blocked);
             if (cutscene == null) FollowView(dt);
             layers?.Tick(player.X, dt, viewX);
@@ -1851,6 +1883,7 @@ namespace Drakepg
             if (Controls.Pressed("spellbook")) ToggleSpellbook();
             if (Keys.Pressed(Key.Backquote)) OpenCheats();
             if (Controls.Pressed("talk") || Keys.Pressed(Key.Space)) Talk();
+            if (Controls.Pressed("dash")) StartDash(null);
         }
 
         /// <summary>The four walking keys for the hint line: "WASD", or spaced when any is longer than a letter.</summary>
@@ -1915,6 +1948,9 @@ namespace Drakepg
                 h.Hovered = on;
                 h.Hover?.Invoke(on);
             }
+            // A right click on the ground dashes toward the pointer (the right button does nothing else in a room).
+            if (pointer is Mouse mouse && mouse.rightButton.wasPressedThisFrame && at.HasValue && !overUi && !ModalOpen && !leaving)
+                StartDash(at.Value);
             if (pointer.press.wasPressedThisFrame)
             {
                 if (cutscene != null)
@@ -1988,9 +2024,40 @@ namespace Drakepg
                 }
             }
 
+            // A burst under way takes over from walking: its own direction, moved by the eased share done this frame.
+            var burst = dashing;
+            Vector2 meant = default;
+            if (burst)
+            {
+                var f = (float)dash.Progress;
+                var share = DashEase(f) - DashEase(dashDone);
+                dashDone = f;
+                meant = dashMove * share;
+                if (dashStop.HasValue)
+                {
+                    // Toward a tapped spot: it arrives there and stops (the walk there is done).
+                    var left = dashStop.Value - new Vector2(p.X, p.Y);
+                    if (left.sqrMagnitude <= meant.sqrMagnitude)
+                    {
+                        meant = left;
+                        moveTarget = dashStop;
+                        EndDash();
+                    }
+                }
+                vx = dashDir.x;
+                vy = dashDir.y;
+                if (dashing && !dash.Bursting) dashing = false;
+            }
+
             var len = Mathf.Sqrt(vx * vx + vy * vy);
             p.Moving = len > 0;
-            if (p.Moving)
+            if (burst)
+            {
+                MoveDashing(p, meant);
+                if (Math.Abs(dashDir.x) > 0.1f) p.Facing = dashDir.x > 0 ? 1 : -1;
+                p.WalkT += dt * 26;
+            }
+            else if (p.Moving)
             {
                 var speed = (float)Db.B.WalkSpeed;
                 p.X += vx / len * speed * dt;
@@ -2046,7 +2113,10 @@ namespace Drakepg
                 return;
             }
             ClampToWalk(p, minX, maxX);
+            // A wall or an edge ends a burst that can't go on (the no-fight moment with it).
+            if (burst && dashing && meant.magnitude > 2 && new Vector2(p.X - x0, p.Y - y0).magnitude < meant.magnitude * 0.3f) EndDash();
             Place(p);
+            DashLook(p, dt);
             WalkDoll(p, x0, y0, dt);
             if (boss != null)
             {
@@ -2078,7 +2148,253 @@ namespace Drakepg
             // design px per texel of his picture, at his size here
             var sprite = p.Fig.Body.sprite;
             var px = Design.PixelsPerUnit / sprite.pixelsPerUnit * p.Fig.Body.transform.localScale.y * Mathf.Abs(p.Fig.transform.localScale.y);
-            playerDoll.Walk(DollHero.Pace(moved / dt, px));
+            // A dash runs the legs faster, but at most twice the walk's pace (faster strobes); the lean sells the rest.
+            var speed = moved / dt;
+            if (dashLean > 0) speed = Mathf.Min(speed, (float)Db.B.WalkSpeed * DashLegs);
+            playerDoll.Walk(DollHero.Pace(speed, px));
+        }
+
+        // --- The dash (Rules/Dash.cs, BALANCE.dash) ---
+
+        /// <summary>The legs run at most this many times the walk's pace in a dash; the lean leans this far (degrees) at full tilt.</summary>
+        const float DashLegs = 2, DashLeanDeg = 9;
+        /// <summary>The dash's afterimages and streaks: the room's cream lettering.</summary>
+        const long DashTint = 0xf6e7c1;
+
+        /// <summary>Share of the burst's way covered at `f` (0-1) of its time: fast off the mark, easing into the stop.</summary>
+        static float DashEase(float f) => 1 - (1 - f) * (1 - f);
+
+        /// <summary>The dash's clock runs with the room (not under a window, which also ends a burst); free once no monster roams here.</summary>
+        void TickDash(float dt, bool blocked)
+        {
+            if (dash == null) return;
+            dash.SetFree(mobs.Count == 0);
+            if (blocked)
+            {
+                if (dashing) EndDash();
+            }
+            else dash.Tick(dt);
+            UpdateDashMark();
+        }
+
+        /// <summary>
+        /// A dash: the way he walks (held keys, else toward the tapped spot, stopping there), standing still the way he
+        /// faces; `toward` (a right click) aims it at that spot instead. Nothing happens without a charge or in the gap.
+        /// </summary>
+        void StartDash(Vector2? toward)
+        {
+            if (dash == null || ModalOpen || leaving || player == null) return;
+            var p = player;
+            var from = new Vector2(p.X, p.Y);
+            var kx = (Controls.Held("right") || Keys.Held(Key.RightArrow) ? 1 : 0) - (Controls.Held("left") || Keys.Held(Key.LeftArrow) ? 1 : 0);
+            var ky = (Controls.Held("down") || Keys.Held(Key.DownArrow) ? 1 : 0) - (Controls.Held("up") || Keys.Held(Key.UpArrow) ? 1 : 0);
+            Vector2 dir;
+            Vector2? stop = null;
+            if (toward.HasValue) dir = new Vector2(toward.Value.x, Mathf.Clamp(toward.Value.y, Top, Bottom)) - from;
+            else if (kx != 0 || ky != 0) dir = new Vector2(kx, ky);
+            else if (moveTarget.HasValue)
+            {
+                dir = moveTarget.Value - from;
+                stop = moveTarget;
+            }
+            else dir = new Vector2(p.Facing, 0);
+            // A spot's direction with its height undone: he covers height at 0.7 of the pace, as walking does.
+            if (toward.HasValue || stop.HasValue) dir.y /= 0.7f;
+            if (dir.sqrMagnitude < 1)
+            {
+                dir = new Vector2(p.Facing, 0);
+                stop = null;
+            }
+            if (!dash.TryStart())
+            {
+                DenyDash();
+                return;
+            }
+            dir.Normalize();
+            dashDir = dir;
+            dashMove = new Vector2(dir.x, dir.y * 0.7f) * (float)Db.B.Dash.Distance;
+            dashDone = 0;
+            dashStop = stop;
+            dashing = true;
+            dashCount++;
+            if (Math.Abs(dir.x) > 0.1f) p.Facing = dir.x > 0 ? 1 : -1;
+            DashFx(p);
+            UpdateDashMark();
+        }
+
+        void EndDash()
+        {
+            dash?.Stop();
+            dashing = false;
+        }
+
+        /// <summary>
+        /// The burst's move this frame. Sampled every 20 px so it can't hop over a chest at a low frame rate: it stops on
+        /// the chest for this frame (CheckChest opens it, as walking onto it does) and goes on next frame.
+        /// </summary>
+        void MoveDashing(Actor p, Vector2 meant)
+        {
+            var c = chest;
+            if (c != null)
+            {
+                bool On(Vector2 at) => Math.Abs(at.x - (float)c.Data.X) <= 56 && Math.Abs(at.y - (float)c.Data.Y) <= 34;
+                var start = new Vector2(p.X, p.Y);
+                if (!On(start))
+                {
+                    var n = Mathf.CeilToInt(meant.magnitude / 20f);
+                    for (int i = 1; i < n; i++)
+                    {
+                        var at = start + meant * i / n;
+                        if (!On(at)) continue;
+                        p.X = at.x;
+                        p.Y = at.y;
+                        return;
+                    }
+                }
+            }
+            p.X += meant.x;
+            p.Y += meant.y;
+        }
+
+        /// <summary>The look of a burst on the hero (after Place): a lean into a sideways dash and a slight stretch, eased in and out.</summary>
+        void DashLook(Actor p, float dt)
+        {
+            dashLean = Mathf.MoveTowards(dashLean, dashing ? 1 : 0, dt / (dashing ? 0.05f : 0.14f));
+            if (dashLean <= 0 || p.Fig == null) return;
+            var k = dashLean * dashLean * (3 - 2 * dashLean);
+            var side = Mathf.Abs(dashDir.x);
+            var t = p.Fig.transform;
+            // a negative x scale (facing left) doesn't turn the lean round: it follows the dash's own way
+            t.localRotation = Quaternion.Euler(0, 0, -Mathf.Sign(dashDir.x) * DashLeanDeg * k * side) * t.localRotation;
+            var s = t.localScale;
+            t.localScale = new Vector3(s.x * (1 + 0.05f * k * side), s.y * (1 - 0.03f * k * side), s.z);
+        }
+
+        /// <summary>A burst's start: the whoosh, a puff of dust at the push-off foot, streaks behind a sideways one, two fading copies.</summary>
+        void DashFx(Actor p)
+        {
+            Sfx.Play("dash");
+            var back = Math.Abs(dashDir.x) > 0.1f ? -Math.Sign(dashDir.x) : -p.Facing;
+            Fx.Dust(World, p.X + back * 22, p.Y, 6);
+            if (Math.Abs(dashDir.x) > 0.3f) Fx.SpeedLines(World, p.X, p.Y, Math.Sign(dashDir.x), DashTint);
+            Anim.After(0.04f, () => DashGhost(0.3f));
+            Anim.After(0.1f, () => DashGhost(0.2f));
+        }
+
+        /// <summary>A see-through copy of the hero where he is now, fading behind him (the paper hero leaves a copy of its picture).</summary>
+        void DashGhost(float alpha)
+        {
+            var f = player?.Fig;
+            if (f == null || leaving) return;
+            if (playerDoll != null && f.IsDoll)
+            {
+                var copy = Figure.CreateDoll(World, player.X, player.Y, P.Look, playerDoll.Snapshot());
+                copy.transform.position = f.transform.position;
+                copy.transform.localScale = f.transform.localScale;
+                copy.transform.localRotation = f.transform.localRotation;
+                copy.Order = f.Order - 1;
+                Fx.FadeGhost(copy, DashTint, alpha, 200);
+            }
+            else Fx.Ghost(f, DashTint, alpha, 200);
+        }
+
+        /// <summary>No charge (or still in the gap): the mark gives a small shake, nothing else happens.</summary>
+        void DenyDash()
+        {
+            if (dashMark == null || dash.Bursting) return;
+            Anim.Float(0, 1, 0.28f, t =>
+            {
+                if (dashMark != null) dashMark.style.left = DashMarkX + Mathf.Sin(t * Mathf.PI * 4) * 6 * (1 - t);
+            }, Ease.Linear);
+        }
+
+        /// <summary>
+        /// Where the mark sits: its right edge lined up with the Character, Inventory, Map and Menu buttons, just under
+        /// Menu (design px), over the room's sky and trees, clear of the walking strip, the exits' names and the quest list.
+        /// </summary>
+        const float DashMarkX = Design.Width - 16, DashMarkTop = 250;
+
+        /// <summary>
+        /// The dash's mark on the room's HUD, the only teaching it gets: a paper tag with the key and "Dash"; where monsters
+        /// roam, a pip per charge (a spent one empty, the one coming back filling up).
+        /// </summary>
+        void BuildDashMark()
+        {
+            dashMark = new VisualElement { name = "dash mark", pickingMode = PickingMode.Ignore };
+            Ui.Place(dashMark, DashMarkX, DashMarkTop, 1, 0);
+            dashMark.style.flexDirection = FlexDirection.Row;
+            dashMark.style.alignItems = Align.Center;
+            dashMark.style.paddingLeft = dashMark.style.paddingRight = 12;
+            dashMark.style.paddingTop = dashMark.style.paddingBottom = 6;
+            Felt.CardBehind(dashMark, 29);
+            Label Word(string text, Color color)
+            {
+                var l = new Label(text) { pickingMode = PickingMode.Ignore };
+                l.style.fontSize = 17;
+                l.style.color = color;
+                l.style.unityFontStyleAndWeight = FontStyle.Bold;
+                l.style.marginLeft = l.style.marginRight = l.style.marginTop = l.style.marginBottom = 0;
+                l.style.paddingLeft = l.style.paddingRight = l.style.paddingTop = l.style.paddingBottom = 0;
+                dashMark.Add(l);
+                return l;
+            }
+            dashKey = Word("", Palette.TextGold);
+            Word("Dash", Palette.Text).style.marginLeft = 8;
+            dashPipRow = new VisualElement { pickingMode = PickingMode.Ignore };
+            dashPipRow.style.flexDirection = FlexDirection.Row;
+            dashPipRow.style.alignItems = Align.Center;
+            dashPipRow.style.marginLeft = 6;
+            dashMark.Add(dashPipRow);
+            dashFills.Clear();
+            for (int i = 0; i < dash.Max; i++)
+            {
+                const float size = 16, dot = 10;
+                var pip = new VisualElement { pickingMode = PickingMode.Ignore };
+                pip.style.width = pip.style.height = size;
+                pip.style.marginLeft = 4;
+                Ui.Round(pip, size / 2);
+                pip.style.borderLeftWidth = pip.style.borderRightWidth = pip.style.borderTopWidth = pip.style.borderBottomWidth = 2;
+                pip.style.borderLeftColor = pip.style.borderRightColor = pip.style.borderTopColor = pip.style.borderBottomColor = Palette.TextGold;
+                var fill = new VisualElement { pickingMode = PickingMode.Ignore };
+                fill.style.position = Position.Absolute;
+                fill.style.left = fill.style.top = (size - 4 - dot) / 2;
+                fill.style.width = fill.style.height = dot;
+                Ui.Round(fill, dot / 2);
+                fill.style.backgroundColor = Palette.TextGold;
+                pip.Add(fill);
+                dashPipRow.Add(pip);
+                dashFills.Add(fill);
+            }
+            ui.Add(dashMark);
+            dashKeyShown = null;
+            UpdateDashMark();
+        }
+
+        /// <summary>The key as the mark shows it: "Shift" for either Shift (the Options page says which), else its name.</summary>
+        static string DashKeyName()
+        {
+            var key = Controls.KeyOf("dash");
+            return key == Key.LeftShift || key == Key.RightShift ? "Shift" : Controls.Label("dash");
+        }
+
+        void UpdateDashMark()
+        {
+            if (dashMark == null || dash == null) return;
+            var name = DashKeyName();
+            if (name != dashKeyShown)
+            {
+                dashKeyShown = name;
+                dashKey.text = name;
+            }
+            dashPipRow.style.display = dash.Free ? DisplayStyle.None : DisplayStyle.Flex;
+            if (dash.Free) return;
+            for (int i = 0; i < dashFills.Count; i++)
+            {
+                var s = i < dash.Charges ? 1 : i == dash.Charges ? (float)dash.Fill : 0;
+                // a refilling dot grows from nothing; it shows a bit paler until it is back
+                dashFills[i].style.scale = new Scale(new Vector3(s, s, 1));
+                dashFills[i].style.opacity = i < dash.Charges ? 1 : 0.6f;
+            }
         }
 
         void UpdateNpc(Npc npc)
@@ -2223,7 +2539,8 @@ namespace Drakepg
             Place(m);
             PlaceEliteMarks(m);
 
-            if (!blocked && !safe && Math.Abs(dx) < TouchRange.x && Math.Abs(dy) < TouchRange.y) StartBattle(m);
+            // No fight starts by touch during a dash: that is how you slip past (ending on one starts it as usual).
+            if (!blocked && !safe && !dashing && Math.Abs(dx) < TouchRange.x && Math.Abs(dy) < TouchRange.y) StartBattle(m);
         }
 
         /// <summary>Where a running Lucky Impling heads: away from you; along the wall once it's backed into one.</summary>

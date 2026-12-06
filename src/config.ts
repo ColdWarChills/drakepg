@@ -317,6 +317,12 @@ export const BALANCE = {
   chest: { chance: 0.3, mimicChance: 0.25 },
   /** Player walk speed in px/s (horizontal; vertical is 70% of this). */
   walkSpeed: 300,
+  /**
+   * The dash in rooms (Unity: Rules/Dash.cs, RoomScreen): a burst of `distance` px in `seconds` (vertical scaled as
+   * walking), no fight starts by touch during it. A room with no live monster: free, `gap` s between bursts. With
+   * monsters: `charges`, each spent one back after `rechargeSeconds` (one at a time), full on entering the room.
+   */
+  dash: { distance: 200, seconds: 0.2, gap: 0.15, charges: 2, rechargeSeconds: 3 },
   monsterWanderSpeed: 50,
   monsterChaseSpeed: 150,
   /** Distance at which a roaming monster notices and chases you. */

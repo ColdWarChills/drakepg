@@ -473,6 +473,12 @@ namespace Drakepg
                     // A quick lunge through the air.
                     m.Hiss(0, 0.14, 0.22, Pass.Bandpass, 900 * v, 2600, 1.5);
                     return true;
+                case "dash":
+                    // A dash in a room: a soft push-off from the ground and a short airy rush past the ear.
+                    m.Hiss(0, 0.05, 0.1, Pass.Lowpass, 500 * v, 160);
+                    m.Hiss(0.01, 0.18, 0.16, Pass.Bandpass, 1400 * v, 650, 1.1);
+                    m.Hiss(0.02, 0.1, 0.05, Pass.Highpass, 3500 * v, 2200);
+                    return true;
                 case "block":
                     // Blow glancing off a guard: a dull knock and a bright ring.
                     m.Tone(0, Wave.Sine, 140 * v, 70, 0.1, 0.45);

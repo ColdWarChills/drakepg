@@ -624,7 +624,7 @@ namespace Drakepg
             SyncHero();
             if (id == roomId) return;
             var p = Session.HasPlayer ? Session.Player : null;
-            var line = new PlayLogText.Line(T, "room").Add("to", id).Add("from", roomId).Add("s", roomId != null ? Math.Round(T - roomSince, 1) : 0).Add("via", via);
+            var line = new PlayLogText.Line(T, "room").Add("to", id).Add("from", roomId).Add("s", roomId != null ? Math.Round(T - roomSince, 1) : 0).Add("via", via).Add("dash", RoomScreen.DashesIn(roomId));
             if (p != null) line.Add("hp", Math.Round(p.Hp)).Add("mp", Math.Round(p.Mp)).Add("max_hp", Math.Round(p.MaxHp));
             // The room just left: its frames (fights in it included).
             if (roomId != null && roomFrames != null) roomFrames.Onto(line, T);

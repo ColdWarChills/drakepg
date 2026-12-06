@@ -453,6 +453,13 @@
    "mimicChance": 0.25
   },
   "walkSpeed": 300,
+  "dash": {
+   "distance": 200,
+   "seconds": 0.2,
+   "gap": 0.15,
+   "charges": 2,
+   "rechargeSeconds": 3
+  },
   "monsterWanderSpeed": 50,
   "monsterChaseSpeed": 150,
   "monsterAggroRange": 200,
