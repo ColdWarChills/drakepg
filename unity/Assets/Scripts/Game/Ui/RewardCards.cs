@@ -572,6 +572,14 @@ namespace Drakepg
                 if (player.RefundStatPoint(stat)) save?.Invoke();
                 Draw(false);
             }
+            void Undo()
+            {
+                if (modal.Closed || placed.Count == 0) return;
+                var stat = placed[placed.Count - 1];
+                placed.RemoveAt(placed.Count - 1);
+                if (player.RefundStatPoint(stat)) save?.Invoke();
+                Draw(false);
+            }
             c.Place = Place;
             Draw(true);
         }
