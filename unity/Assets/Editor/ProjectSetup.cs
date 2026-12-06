@@ -123,5 +123,36 @@ namespace Drakepg.EditorTools
             Debug.Log($"drakepg: WebGL build {report.summary.result}, {report.summary.totalSize / 1048576f:F1} MB, {report.summary.totalTime}");
             if (Application.isBatchMode) EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
         }
+
+        [MenuItem("Drakepg/Build Windows")]
+        public static void BuildWindows() => BuildWindows("Build/Windows", false);
+
+        /// <summary>
+        /// The Windows game (64-bit, Mono) as folder/drakepg.exe. `selfTest` adds the DRAKEPG_SELFTEST define for a test
+        /// build (Game/SelfTest.cs, started by -selftest); the shipped build is made without it. `resultFile` gets the
+        /// outcome line and any errors (a chat polls it while the editor is busy building).
+        /// </summary>
+        public static void BuildWindows(string folder, bool selfTest, string resultFile = null)
+        {
+            var options = new BuildPlayerOptions
+            {
+                scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),
+                locationPathName = folder + "/drakepg.exe",
+                target = BuildTarget.StandaloneWindows64,
+                targetGroup = BuildTargetGroup.Standalone,
+                options = BuildOptions.None,
+                extraScriptingDefines = selfTest ? new[] { "DRAKEPG_SELFTEST" } : null,
+            };
+            var report = BuildPipeline.BuildPlayer(options);
+            var line = $"drakepg: Windows build {report.summary.result}, {report.summary.totalSize / 1048576f:F1} MB, {report.summary.totalTime}" +
+                       (selfTest ? " (self-test)" : "");
+            Debug.Log(line);
+            if (resultFile != null)
+            {
+                var errors = report.steps.SelectMany(s => s.messages).Where(m => m.type == LogType.Error || m.type == LogType.Exception).Select(m => m.content);
+                File.WriteAllLines(resultFile, new[] { line }.Concat(errors));
+            }
+            if (Application.isBatchMode) EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+        }
     }
 }

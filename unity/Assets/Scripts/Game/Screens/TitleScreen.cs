@@ -36,17 +36,21 @@ namespace Drakepg
             tagline.style.unityTextOutlineColor = Felt.Ink;
 
             var hasSave = Saves.HasSave;
-            new UiButton(Root, cx, 380, "New Game", () =>
+            // Moved up a little to make room for Quit under Options, clear of the version line.
+            new UiButton(Root, cx, 370, "New Game", () =>
             {
                 if (hasSave) ConfirmOverwrite();
                 else StartNew();
             }, 280, 64, 26);
-            new UiButton(Root, cx, 465, "Continue", ContinueGame, 280, 64, 26).SetEnabled(hasSave);
+            new UiButton(Root, cx, 452, "Continue", ContinueGame, 280, 64, 26).SetEnabled(hasSave);
             // The browser opens a file picker only inside a click, so there it's asked for on the press (Saves.PickFile).
             Saves.PreparePicker();
-            var import =new UiButton(Root, cx, 548, "Import save", () => { if (!Saves.PickOnPress) Saves.PickFile(Imported); }, 220, 44, 18);
+            var import =new UiButton(Root, cx, 532, "Import save", () => { if (!Saves.PickOnPress) Saves.PickFile(Imported); }, 220, 44, 18);
             import.RegisterCallback<UnityEngine.UIElements.PointerDownEvent>(_ => { if (Saves.PickOnPress) Saves.PickFile(Imported); });
-            new UiButton(Root, cx, 604, "Options", () => OptionsPanel.Open(), 220, 44, 18);
+            new UiButton(Root, cx, 586, "Options", () => OptionsPanel.Open(), 220, 44, 18);
+            // The desktop game's way out (a web page is closed with its tab).
+            if (Application.platform != RuntimePlatform.WebGLPlayer)
+                new UiButton(Root, cx, 640, "Quit", Application.Quit, 220, 44, 18);
             Ui.Text(Root, cx, Design.Height - 30, "v0.8 · Chapter 3 · Unity", 16, Palette.TextDim, ax: 0.5f, ay: 0.5f);
             if (note != null) Ui.Toast(note, Palette.TextGood);
         }

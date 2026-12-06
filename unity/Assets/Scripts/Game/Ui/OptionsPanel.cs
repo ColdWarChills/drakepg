@@ -106,7 +106,7 @@ namespace Drakepg
                 // Unity switches fullscreen at the end of the frame, so the page shows the pick, not what Screen says yet.
                 // Borderless fills the screen; Window is a normal window that can be resized (Player Settings).
                 Choices(x, 124, "Display", new List<(string, bool)> { ("Borderless", true), ("Window", false) }, fullscreen ?? UnityEngine.Screen.fullScreen,
-                    v => UnityEngine.Screen.fullScreen = (fullscreen = v).Value, 112);
+                    v => SetDisplay((fullscreen = v).Value), 112);
                 Choices(x, 196, "Screen shake", new List<(string, int)> { ("Full", 0), ("Low", 1), ("Off", 2) }, Saves.Shake, v => Saves.Shake = v, 80);
                 Choices(x, 268, "Flashes", new List<(string, int)> { ("Full", 0), ("Soft", 1), ("Off", 2) }, Saves.Flashes, v => Saves.Flashes = v, 80);
                 var volumes = new List<(string, int)> { ("Off", 0), ("25%", 25), ("50%", 50), ("75%", 75), ("100%", 100) };
@@ -134,6 +134,39 @@ namespace Drakepg
 
             Render();
             return modal;
+        }
+
+        /// <summary>16:9 window sizes, largest first; Window picks the first that fits well inside the screen.</summary>
+        static readonly (int w, int h)[] WindowSizes = { (1920, 1080), (1600, 900), (1280, 720), (960, 540) };
+
+        /// <summary>
+        /// Borderless fills the screen the game is on. Window is a 16:9 window inside that screen's free area (not under
+        /// the taskbar), centered, so its title bar can be reached: only switching the mode would keep the screen's full
+        /// size. Unity remembers both for the next start. The web page and the editor only switch the mode.
+        /// </summary>
+        public static void SetDisplay(bool borderless)
+        {
+            if (Application.isEditor || Application.platform == RuntimePlatform.WebGLPlayer)
+            {
+                UnityEngine.Screen.fullScreen = borderless;
+                return;
+            }
+            var display = UnityEngine.Screen.mainWindowDisplayInfo;
+            if (borderless)
+            {
+                UnityEngine.Screen.SetResolution(display.width, display.height, FullScreenMode.FullScreenWindow);
+                return;
+            }
+            var area = display.workArea;
+            var (w, h) = WindowSizes[WindowSizes.Length - 1];
+            foreach (var s in WindowSizes)
+                if (s.w <= area.width * 0.85f && s.h <= area.height * 0.85f)
+                {
+                    (w, h) = s;
+                    break;
+                }
+            UnityEngine.Screen.SetResolution(w, h, FullScreenMode.Windowed);
+            UnityEngine.Screen.MoveMainWindowTo(display, new Vector2Int(area.x + (area.width - w) / 2, area.y + (area.height - h) / 2));
         }
     }
 }
