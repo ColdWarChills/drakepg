@@ -493,7 +493,7 @@ namespace Drakepg
             page = 2;
             go = null;
             Root.Clear();
-            var title = LevelUpPage.Draw(Root, Session.Player, data.Before, data.NewSkills, PlacePoint, placedHere.Count > 0 ? UndoPoint : (Action)null);
+            var title = LevelUpPage.Draw(Root, Session.Player, data.Before, PlacePoint, placedHere.Count > 0 ? UndoPoint : (Action)null);
             if (intro)
             {
                 LevelUpPage.TitleIntro(title);

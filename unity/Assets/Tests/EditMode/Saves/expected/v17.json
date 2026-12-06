@@ -13,6 +13,7 @@
   "bookPity": {
     "fen": 2
   },
+  "bookWait": 0,
   "bossGrit": {
     "bogmother": 1
   },
@@ -154,6 +155,11 @@
   ],
   "lastTown": "reedwatch",
   "learned": [
+    "second_wind",
+    "war_cry",
+    "skull_splitter",
+    "sunder",
+    "cleave",
     "shield_bash"
   ],
   "level": 9,

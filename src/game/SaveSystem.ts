@@ -132,6 +132,9 @@ export function readSave(text: string): PlayerData | null {
  * v19 -> v20: a legs slot (`equipment.legs`), between gloves and boots; it starts empty.
  * v20 -> v21: the Bank (`bank`: rows bought, stored gear and stacks); it starts empty.
  * v21 -> v22: level-up perks (`perks`) and one-time finds taken (`prizes`); both start empty.
+ * v22 -> v23: a level brings its skill's book, not the skill (`bookWait`: won fights before the next one). Nobody loses
+ *             a skill: every level skill the hero's level had taught (above level 1) goes into `learned`, in the class's
+ *             order and ahead of the books read, so the known skills, their order and the loadout stay the same.
  */
 /** The roll stones of save v17 and older, paid back at their shop price. */
 const OLD_STONES = ['stone_of_might', 'stone_of_precision', 'stone_of_warding', 'stone_of_vigor'];
@@ -249,6 +252,17 @@ function migrate(file: SaveFile): SaveFile | null {
     p.perks = [];
     p.prizes = [];
     file.version = 22;
+  }
+  if (file.version < 23) {
+    const p = file.player as Partial<PlayerData>;
+    // A missing or unknown class loads as a Warrior (sanitize), so its level list is the Warrior's.
+    const classId = typeof p.classId === 'string' && db.hasClass(p.classId) ? p.classId : 'warrior';
+    const level = typeof p.level === 'number' && Number.isFinite(p.level) ? p.level : 1;
+    const taught = db.class(classId).skills.filter((s) => s.level > 1 && s.level <= level).map((s) => s.skillId);
+    const learned = Array.isArray(p.learned) ? p.learned : [];
+    p.learned = [...taught, ...learned.filter((id) => !taught.includes(id))];
+    p.bookWait = 0;
+    file.version = 23;
   }
   return file;
 }
@@ -419,6 +433,7 @@ function sanitize(raw: Partial<PlayerData>): PlayerData {
     bank,
     perks: [],
     prizes: Array.isArray(raw.prizes) ? [...new Set(raw.prizes.filter((id): id is string => typeof id === 'string'))] : [],
+    bookWait: Math.max(0, Math.min(BALANCE.books.levelWait, Math.floor(num(raw.bookWait, 0)))),
   };
   data.perks = sanitizePerks(raw.perks, classId, data.level);
 

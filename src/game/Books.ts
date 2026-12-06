@@ -10,13 +10,13 @@ import { VENDOR } from '../data/tower';
 import type { BookDef, ClassId, Element, ItemDef, NpcRole, RoomDef, SkillDef } from '../data/types';
 import { ROOMS } from '../data/world';
 import { boosted } from './cheats';
-import type { Player } from './Player';
+import { isLevelBook, type Player } from './Player';
 import { chance, randInt, type Rng } from './rng';
 
 /**
- * Skill books (docs/BUILD_VARIETY_SPEC.md): levels teach each class its core skills, every other skill is a book. Towns
- * sell element books, story bosses teach class skills, Elites, guild promotions, Heroic wins and sure chests are extras.
- * A book is used up when read.
+ * Skill books (docs/BUILD_VARIETY_SPEC.md): every skill but the class's level 1 one is a book. A level skill's book is
+ * handed over once its level is reached, one at a time (`handOverLevelBook`, save v23). Towns sell element books, story
+ * bosses teach class skills, Elites, guild promotions, Heroic wins and sure chests are extras. A book is used up when read.
  */
 
 export function bookId(skillId: string): string {
@@ -47,7 +47,10 @@ export function canRead(player: Player, skill: SkillDef): ReadCheck {
   return 'ok';
 }
 
-/** Read a book from the bag: learn its skill (into a free battle slot) and use the book up. */
+/**
+ * Read a book from the bag: learn its skill and use the book up. A level skill's book starts the wait before the next
+ * one (`BALANCE.books.levelWait` won fights).
+ */
 export function readBook(player: Player, itemId: string): ReadCheck {
   const skill = bookSkill(db.item(itemId));
   if (!skill || player.countItem(itemId) === 0) return 'class';
@@ -55,12 +58,89 @@ export function readBook(player: Player, itemId: string): ReadCheck {
   if (check !== 'ok') return check;
   player.removeItem(itemId);
   player.data.learned.push(skill.id);
+  if (isLevelBook(itemId)) player.data.bookWait = BALANCE.books.levelWait;
   return 'ok';
 }
 
 /** Known, or its book is in the bag: drops and chests skip it. */
 export function knowsOrHolds(player: Player, skillId: string): boolean {
   return player.knowsSkill(skillId) || player.countItem(bookId(skillId)) > 0;
+}
+
+// --- Level skills: their books come one at a time (save v23) ---
+
+export { isLevelBook };
+
+/** The class's level skills above level 1, in level order: the books `handOverLevelBook` gives. */
+function levelBookSkills(player: Player): { skillId: string; level: number }[] {
+  return player.classDef.skills.filter((s) => s.level > 1);
+}
+
+/** A level book in the bag or the bank, not read yet: it holds back the next one. */
+export function heldLevelBook(player: Player): SkillDef | null {
+  const banked = (id: string) => player.data.bank.items.some((e) => e.itemId === id && e.qty > 0);
+  const held = levelBookSkills(player).find((s) => !player.knowsSkill(s.skillId) && (player.countItem(bookId(s.skillId)) > 0 || banked(bookId(s.skillId))));
+  return held ? db.skill(held.skillId) : null;
+}
+
+/** The first level skill the hero has reached but neither knows nor holds (whether or not it may be handed over yet). */
+function nextLevelSkill(player: Player): { skillId: string; level: number } | null {
+  return levelBookSkills(player).find((s) => s.level <= player.level && !player.knowsSkill(s.skillId)) ?? null;
+}
+
+/**
+ * The level skill whose book is due now, or null: its level reached, no level book unread (bag or bank), and
+ * `bookWait` won fights passed since the last one was read (the first needs none).
+ */
+export function levelBookDue(player: Player): SkillDef | null {
+  if (player.data.bookWait > 0 || heldLevelBook(player)) return null;
+  const next = nextLevelSkill(player);
+  return next ? db.skill(next.skillId) : null;
+}
+
+/** Hand over the level book that is due (into the bag, even a full one): its skill, or null when none is due. */
+export function handOverLevelBook(player: Player): SkillDef | null {
+  const skill = levelBookDue(player);
+  if (skill) player.addItem(bookId(skill.id));
+  return skill;
+}
+
+/** A fight won: one less to wait for the next level book. */
+export function wonFight(player: Player): void {
+  if (player.data.bookWait > 0) player.data.bookWait -= 1;
+}
+
+/** A fight ended (`Battle.state`): only a win counts toward the next level book (a loss, flight or escape doesn't). */
+export function fightOver(player: Player, state: string): void {
+  if (state === 'victory') wonFight(player);
+}
+
+/**
+ * Bots and chapter starts: every level skill up to `upTo` learned, in the class's order, as a player who read every
+ * book at once (no wait, no hand-over). Known ones and their books in the bag are skipped.
+ */
+export function learnLevelSkills(player: Player, upTo = player.level): void {
+  for (const s of levelBookSkills(player)) {
+    if (s.level > upTo || player.knowsSkill(s.skillId)) continue;
+    player.removeItem(bookId(s.skillId));
+    player.data.learned.push(s.skillId);
+  }
+}
+
+/** When a skill is worth pressing, in a few plain words built from its kind (the read card says it). */
+export function whenToPress(skill: SkillDef): string {
+  switch (skill.kind) {
+    case 'damage':
+      return 'Press it any turn it is ready: it hits harder than Attack.';
+    case 'heal':
+      return 'Press it when your HP falls under half.';
+    case 'buff':
+      return "Press it on a fight's first turn.";
+    case 'mana':
+      return 'Press it when your MP runs low.';
+    default:
+      return 'Press it to get away from a fight.';
+  }
 }
 
 /** The family book and the Ward of an element that this class can read. */
@@ -128,7 +208,7 @@ export function spellbook(player: Player): SpellbookEntry[] {
     known: player.knowsSkill(skill.id),
     group,
     level,
-    sources: group === 'level' ? [`Level ${level}`] : bookSources(skill.id),
+    sources: group === 'level' ? levelSources(player, skill, level) : bookSources(skill.id),
   });
   const levelIds = new Set(cls.skills.map((s) => s.skillId));
   return [
@@ -142,6 +222,25 @@ export function spellbook(player: Player): SpellbookEntry[] {
       .filter((s) => s.classId === undefined)
       .map((s) => entry(s, 'generic', readLevelOf(s))),
   ];
+}
+
+/**
+ * Where a level skill comes from for this hero: "Level 6" (its book comes then); "Its book is in your bag" when held;
+ * once the level is reached but the book isn't out yet, what it waits for (the book in the bag, or more won fights).
+ * The level 1 skill is known from the start.
+ */
+function levelSources(player: Player, skill: SkillDef, level: number): string[] {
+  if (level <= 1 || player.knowsSkill(skill.id)) return [`Level ${level}`];
+  const book = bookId(skill.id);
+  if (player.countItem(book) > 0) return [`Level ${level}: its book is in your bag`];
+  if (player.data.bank.items.some((e) => e.itemId === book)) return [`Level ${level}: its book is in your bank`];
+  if (level > player.level) return [`Level ${level}`];
+  const held = heldLevelBook(player);
+  if (held) return [`Level ${level}: after you read ${held.name}`];
+  const next = nextLevelSkill(player);
+  if (next && next.skillId !== skill.id) return [`Level ${level}: after ${db.skill(next.skillId).name}`];
+  const wait = player.data.bookWait;
+  return [wait > 0 ? `Level ${level}: in ${wait} more won fight${wait > 1 ? 's' : ''}` : `Level ${level}: on your way`];
 }
 
 let sourceIndex: Map<string, string[]> | null = null;

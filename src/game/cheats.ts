@@ -1,6 +1,7 @@
 import { BALANCE } from '../config';
 import { db } from '../data/db';
 import type { ClassId, QuestDef, StatKey } from '../data/types';
+import { learnLevelSkills } from './Books';
 import { activeHunts, rankIndex } from './Guild';
 import { isGearDef, modSlots, rollGear, rollMods, type ItemGrant, type SigilTier } from './Items';
 import { xpToNext, type Player } from './Player';
@@ -164,6 +165,7 @@ const STAT_PLAN: Record<ClassId, StatKey[]> = {
 export function applyChapterStart(player: Player, start: ChapterStart): void {
   const cls = player.data.classId;
   addLevels(player, start.level - player.level);
+  learnLevelSkills(player); // a hero at this point of the story has read the level books by now (save v23)
   const plan = STAT_PLAN[cls];
   for (let i = 0; player.data.statPoints > 0; i++) player.spendStatPoint(plan[i % plan.length]);
   if (start.after) completeQuestChain(player, db.quest(start.after));

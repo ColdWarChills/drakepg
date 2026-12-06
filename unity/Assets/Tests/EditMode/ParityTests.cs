@@ -93,7 +93,7 @@ namespace Drakepg.Tests
                 if (f["books"] != null && f["books"].Type != JTokenType.Null)
                 {
                     var books = f["books"].Select(t => (string)t).ToList();
-                    player.Data.Learned = new List<string>(books);
+                    player.Data.Learned = player.Data.Learned.Concat(books.Where(b => !player.Data.Learned.Contains(b))).ToList();
                     var heal = player.ClassDef.Skills.Select(s => Db.Skill(s.SkillId)).First(s => s.Kind == "heal");
                     player.Data.Loadout = new[] { heal.Id }.Concat(books).ToList();
                 }

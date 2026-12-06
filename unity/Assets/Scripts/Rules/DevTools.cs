@@ -93,6 +93,7 @@ namespace Drakepg.Rules
         {
             var cls = player.Data.ClassId;
             AddLevels(player, start.Level - player.Level);
+            Books.LearnLevelSkills(player); // a hero at this point of the story has read the level books by now (save v23)
             var plan = StatPlan[cls];
             for (int i = 0; player.Data.StatPoints > 0; i++) player.SpendStatPoint(plan[i % plan.Length]);
             if (start.After != null) CompleteQuestChain(player, Db.Quest(start.After));

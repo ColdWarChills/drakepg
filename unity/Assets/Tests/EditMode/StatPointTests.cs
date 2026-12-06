@@ -185,8 +185,10 @@ namespace Drakepg.Tests
             Assert.AreEqual("damage,mp", Tags(mage, Stat.Int));
             Assert.AreEqual("hit,crit,dodge", Tags(mage, Stat.Dex));
             Assert.AreEqual("hp", Tags(mage, Stat.End));
-            // At level 2 the mage knows Mend, a heal that adds INT.
-            Assert.AreEqual("damage,heals,mp", Tags(Hero("mage", levels: 1), Stat.Int));
+            // At level 2 the mage, with its level books read, knows Mend, a heal that adds INT.
+            var mage2 = Hero("mage", levels: 1);
+            Books.LearnLevelSkills(mage2);
+            Assert.AreEqual("damage,heals,mp", Tags(mage2, Stat.Int));
 
             var warrior = Hero("warrior");
             Assert.AreEqual("damage", Tags(warrior, Stat.Str));

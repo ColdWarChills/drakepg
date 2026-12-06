@@ -8,7 +8,7 @@ export const DESIGN = { width: GAME_WIDTH, height: GAME_HEIGHT } as const;
 export const FONT = 'Georgia, "Times New Roman", serif';
 
 export const SAVE_KEY = 'drakepg.save';
-export const SAVE_VERSION = 22;
+export const SAVE_VERSION = 23;
 
 /** Design knobs. Tune here instead of hunting through code. */
 export const BALANCE = {
@@ -43,12 +43,15 @@ export const BALANCE = {
    * Skill books (docs/BUILD_VARIETY_SPEC.md). `levels`: the level an element's books need (they follow the story).
    * `price`: gold per read level (class books x2). `match`: extra damage of a family skill with a weapon of its element.
    * `drop`: an Elite's chance at one of its area's element books while one is missing; sure on the `sureAfter`th Elite.
+   * `levelWait`: won fights after reading a level skill's book before the next one is handed over (src/game/Books.ts
+   * `handOverLevelBook`), so two skills of one level, or of two close levels, don't land together. The first needs none.
    */
   books: {
     levels: { fire: 3, earth: 3, wind: 3, water: 7, energy: 7, ice: 11, light: 16, dark: 16 },
     price: 20,
     match: 0.2,
     drop: { chance: 0.3, sureAfter: 4 },
+    levelWait: 4,
   },
   /** Element families (skills.ts `FAMILIES`): each class's shape, the same numbers in every element. `chance`: its element effect. */
   families: {

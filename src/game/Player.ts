@@ -1,6 +1,7 @@
 import { BALANCE } from '../config';
 import { db } from '../data/db';
 import { START } from '../data/world';
+import { CLASSES } from '../data/classes';
 import {
   accessoryValue,
   ALL_SLOTS,
@@ -132,7 +133,10 @@ export interface PlayerData {
   guardsBeaten: string[];
   /** Adventurers' Guild rank, rank points, board and taken hunts (src/game/Guild.ts). Added in save version 15. */
   guild: GuildState;
-  /** Skills learned from books, in the order read (src/game/Books.ts). Added in save version 16. */
+  /**
+   * Skills learned from books, in the order read (src/game/Books.ts). Added in save version 16. Since version 23 the
+   * level skills above level 1 are here too (their books are handed over one at a time).
+   */
   learned: string[];
   /** Elite kills without a book drop, per loot table (`BALANCE.books.drop`). Added in save version 16. */
   bookPity: Record<string, number>;
@@ -144,6 +148,16 @@ export interface PlayerData {
   perks: string[];
   /** One-time finds already taken (nothing uses them yet). Added in save version 22. */
   prizes: string[];
+  /**
+   * Won fights still needed before the next level skill's book is handed over (`BALANCE.books.levelWait` after one is
+   * read; 0 = none). Added in save version 23.
+   */
+  bookWait: number;
+}
+
+/** A level skill's book (above level 1, src/data/items.ts): handed over by level, read on the spot or later, never sold. */
+export function isLevelBook(itemId: string): boolean {
+  return CLASSES.some((c) => c.skills.some((s) => s.level > 1 && `book_${s.skillId}` === itemId));
 }
 
 export interface Rewards {
@@ -206,6 +220,7 @@ export class Player {
       bank: emptyBank(),
       perks: [],
       prizes: [],
+      bookWait: 0,
     });
     player.data.loadout = player.defaultLoadout();
     player.data.equipment.weapon = player.makeGear(cls.weapon);
@@ -554,14 +569,22 @@ export class Player {
     return xpToNext(this.level);
   }
 
-  /** Level skills unlocked at the current level, then skills learned from books (in the order read). */
+  /**
+   * The class's level 1 skill, then skills learned from books in the order read. Every other level skill comes as a
+   * book once its level is reached (`ClassDef.skills`, src/game/Books.ts `handOverLevelBook`).
+   */
   get knownSkills(): SkillDef[] {
-    const fromLevels = this.classDef.skills.filter((s) => s.level <= this.level).map((s) => s.skillId);
-    return [...fromLevels, ...this.data.learned.filter((id) => !fromLevels.includes(id))].map((id) => db.skill(id));
+    const first = this.firstSkills;
+    return [...first, ...this.data.learned.filter((id) => !first.includes(id))].map((id) => db.skill(id));
   }
 
   knowsSkill(skillId: string): boolean {
-    return this.data.learned.includes(skillId) || this.classDef.skills.some((s) => s.skillId === skillId && s.level <= this.level);
+    return this.data.learned.includes(skillId) || this.firstSkills.includes(skillId);
+  }
+
+  /** The skills every hero of the class starts with (level 1 in `ClassDef.skills`). */
+  private get firstSkills(): string[] {
+    return this.classDef.skills.filter((s) => s.level <= 1).map((s) => s.skillId);
   }
 
   /** Known skills carried into battle, in loadout order. */
@@ -604,7 +627,10 @@ export class Player {
     return true;
   }
 
-  /** Skills that unlock after `fromLevel`, up to the current level. */
+  /**
+   * Level skills whose level was reached after `fromLevel`, up to the current level. Since save v23 a level brings the
+   * skill's book, not the skill (src/game/Books.ts), so screens no longer announce these as learned.
+   */
   skillsLearnedSince(fromLevel: number): SkillDef[] {
     return this.classDef.skills
       .filter((s) => s.level > fromLevel && s.level <= this.level)
@@ -897,7 +923,8 @@ export class Player {
 
   /** Sell one consumable. Returns the gold earned (0 = none left). */
   sellItem(itemId: string): number {
-    if (!this.removeItem(itemId)) return 0;
+    // A level skill's book is kept until read (it is handed over once).
+    if (isLevelBook(itemId) || !this.removeItem(itemId)) return 0;
     const gold = sellValue(db.item(itemId));
     this.data.gold += gold;
     return gold;

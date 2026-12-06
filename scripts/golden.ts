@@ -306,7 +306,7 @@ interface Tally {
 function playFight(c: FightCase, seed: number, withPerks: boolean, tally?: Tally, withPieces = true) {
   const player = heroFor(c.cls, c.chapter);
   if (c.books) {
-    player.data.learned = [...c.books];
+    player.data.learned = [...player.data.learned, ...c.books.filter((b) => !player.data.learned.includes(b))];
     const heal = player.classDef.skills.map((s) => db.skill(s.skillId)).find((s) => s.kind === 'heal')!;
     player.data.loadout = [heal.id, ...c.books];
   }

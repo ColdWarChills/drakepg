@@ -27,6 +27,7 @@ import { seeded, type Rng } from '../src/game/rng';
 import { boonLine } from '../src/game/Perks';
 import { flightOf, floorMonster } from '../src/game/Tower';
 import { learnBooks, pickLoadout, skillValueVs } from './bookplay';
+import { learnLevelSkills } from '../src/game/Books';
 
 const RUNS = Number(process.argv[2] ?? 400);
 const ONLY = process.argv[3]?.toLowerCase();
@@ -212,10 +213,13 @@ function makePlayer(
   monster: MonsterDef,
   noBooks = false,
   strip?: Strip,
+  lv1Only = false,
 ): Player {
   const p = Player.createNew('Sim', classId);
   while (p.level < level) p.addXp(xpToNext(p.level));
-  if (!noBooks) learnBooks(p, monster.boss ? Math.min(level, monster.level - 1) : level);
+  // Level skills come as books (save v23): the sim reads each at once (no wait). `lv1Only`: a hero who read none.
+  if (!lv1Only) learnLevelSkills(p);
+  if (!noBooks && !lv1Only) learnBooks(p, monster.boss ? Math.min(level, monster.level - 1) : level);
   // Carry the loadout's picks first (with the class heal), or the best pick against this monster.
   const picks = gear.carry?.[classId] ?? [];
   const usual = strip ? pickWithout(p, monster, strip) : pickLoadout(p, monster);
@@ -381,7 +385,7 @@ function fight(row: Row, classId: ClassId, rng: Rng, random = false): Result {
   const base = row.tower ? floorMonster(row.tower) : row.zone ? makeImpling(db.zone(row.zone)) : db.monster(monsterId);
   const monster = row.tower ? base : elite ? makeElite(base, elite) : row.heroic ? makeHeroic(base) : base;
   for (let i = 0; i < (row.runs ?? RUNS); i++) {
-    const p = makePlayer(classId, level, gear, potions, potion, monster, row.noBooks, row.strip);
+    const p = makePlayer(classId, level, gear, potions, potion, monster, row.noBooks, row.strip, row.lv1Only);
     if (row.losses) p.data.bossGrit[monster.id] = row.losses;
     const b = new Battle(p, monster, rng);
     if (row.freeItems !== undefined) b.freeItems = row.freeItems;
@@ -422,6 +426,8 @@ interface Row {
   zone?: string;
   /** Level skills only, no books. */
   noBooks?: boolean;
+  /** Only the class's level 1 skill: a hero who has read no book (not even the level books). */
+  lv1Only?: boolean;
   /** A tower floor: its monster with the floor's level and twists (`monster` is just the label). */
   tower?: number;
   /** Leave these elements' skills at home (the boss's counter): an unprepared hero. */
@@ -452,7 +458,7 @@ function table(title: string, all: Row[]): void {
     });
     const base = row.zone ? `lucky@${row.zone}` : row.elite ? `${row.elite.slice(0, 4)}.${row.monster}` : row.losses ? `${row.monster} grit${row.losses}` : row.heroic ? `H.${row.monster}` : row.monster;
     const stripped = row.strip ? ` -${row.strip.elements.map((e) => e.slice(0, 2)).join('')}${row.strip.keepClass ? '+cls' : ''}` : '';
-    const name = `${base}${row.noBooks ? ' -books' : ''}${stripped}${row.freeItems !== undefined ? ` p${row.potions}f${row.freeItems}` : ''}`;
+    const name = `${base}${row.noBooks ? ' -books' : ''}${row.lv1Only ? ' lv1sk' : ''}${stripped}${row.freeItems !== undefined ? ` p${row.potions}f${row.freeItems}` : ''}`;
     console.log(`${name.padEnd(20)} ${String(row.level).padStart(2)} ${row.gear.label.padEnd(8)} | ${cells.join(' | ')}`);
   }
 }
@@ -1079,6 +1085,7 @@ function ringRows(level: number): RingRow[] {
     for (const cls of ['warrior', 'mage', 'rogue'] as ClassId[]) {
       const p = Player.createNew('Sim', cls);
       while (p.level < level) p.addXp(xpToNext(p.level));
+      learnLevelSkills(p);
       learnBooks(p, level);
       for (const s of p.knownSkills) if (s.applies?.some((a) => !a.self && a.status === status)) rows.push({ cls, ring: ring.id, status, setup: s.id });
     }
@@ -1386,6 +1393,7 @@ function findKeep(id: string, cls: ClassId, level: number): { status: string; se
   // a plain status before a stun or freeze (bosses shrug those off).
   const p = Player.createNew('Sim', cls);
   while (p.level < level) p.addXp(xpToNext(p.level));
+  learnLevelSkills(p);
   learnBooks(p, level);
   const levelSkills = new Set(db.class(cls).skills.filter((s) => s.level <= level).map((s) => s.skillId));
   const chancy = (s: SkillDef) =>
@@ -1480,3 +1488,25 @@ table(
   `Free potion: each boss with 0, 1, 3, 5 potions, f0 = every potion costs the turn, f1 = the first is free (${POTION_RUNS} fights per cell)`,
   POTION_BOSSES.flatMap((boss) => [0, 1, 3, 5].flatMap((potions) => [0, 1].map((freeItems) => ({ ...boss, potions, freeItems, runs: POTION_RUNS })))),
 );
+
+// Skills arrive as books, one at a time (save v23): a hero who reads none still has to win the early ordinary fights
+// nearly always. Each class at levels 1-4 with ONLY its level 1 skill, against the ordinary (not Tough) monsters met at
+// that level, and the gate guard (fought at level 1-2). No buff if a cell drops: report it.
+table('Only the level 1 skill (no book read): ordinary monsters of levels 1-4 and the gate guards (full HP, 1 potion; guards 2)', [
+  { monster: 'burrow_rat', level: 1, gear: STARTER, potions: 1, lv1Only: true },
+  { monster: 'dew_slug', level: 1, gear: STARTER, potions: 1, lv1Only: true },
+  { monster: 'hedge_pixie', level: 1, gear: STARTER, potions: 1, lv1Only: true },
+  { monster: 'mossling', level: 1, gear: STARTER, potions: 1, lv1Only: true },
+  { monster: 'millstone_crab', level: 1, gear: BARE, potions: 2, lv1Only: true },
+  { monster: 'dusk_wraith', level: 1, gear: BARE, potions: 2, lv1Only: true },
+  { monster: 'hedge_troll', level: 1, gear: BARE, potions: 2, lv1Only: true },
+  { monster: 'hedge_troll', level: 2, gear: BARE, potions: 2, lv1Only: true },
+  { monster: 'mossling', level: 2, gear: STARTER, potions: 1, lv1Only: true },
+  { monster: 'thornback_boar', level: 2, gear: STARTER, potions: 1, lv1Only: true },
+  { monster: 'thornback_boar', level: 3, gear: STARTER, potions: 1, lv1Only: true },
+  { monster: 'bramble_bandit', level: 3, gear: STARTER, potions: 1, lv1Only: true },
+  { monster: 'bramble_bandit', level: 3, gear: SHOP, potions: 1, lv1Only: true },
+  { monster: 'thornback_boar', level: 4, gear: SHOP, potions: 1, lv1Only: true },
+  { monster: 'bramble_bandit', level: 4, gear: STARTER, potions: 1, lv1Only: true },
+  { monster: 'bramble_bandit', level: 4, gear: SHOP, potions: 1, lv1Only: true },
+]);

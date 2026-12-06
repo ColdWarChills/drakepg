@@ -42,7 +42,7 @@ namespace Drakepg.Rules
         public string LastTown;
         public List<string> GuardsBeaten = new List<string>();
         public GuildState Guild = new GuildState();
-        /// <summary>Skills learned from books, in the order read (Books.cs). Save v16.</summary>
+        /// <summary>Skills learned from books, in the order read (Books.cs). Save v16; since v23 the level skills above level 1 too.</summary>
         public List<string> Learned = new List<string>();
         /// <summary>Elite kills without a book drop, per loot table. Save v16.</summary>
         public Dictionary<string, double> BookPity = new Dictionary<string, double>();
@@ -54,6 +54,8 @@ namespace Drakepg.Rules
         public List<string> Perks = new List<string>();
         /// <summary>One-time finds already taken (nothing uses them yet). Save v22.</summary>
         public List<string> Prizes = new List<string>();
+        /// <summary>Won fights still needed before the next level skill's book is handed over (0 = none). Save v23.</summary>
+        public int BookWait;
     }
 
     public class Rewards
@@ -421,18 +423,27 @@ namespace Drakepg.Rules
         public double Xp => Data.Xp;
         public double XpNeeded => XpToNext(Level);
 
-        /// <summary>Level skills unlocked at the current level, then skills learned from books (in the order read).</summary>
+        /// <summary>
+        /// The class's level 1 skill, then skills learned from books in the order read. Every other level skill comes as a
+        /// book once its level is reached (ClassDef.Skills, Books.HandOverLevelBook; save v23).
+        /// </summary>
         public List<SkillDef> KnownSkills
         {
             get
             {
-                var fromLevels = ClassDef.Skills.Where(s => s.Level <= Level).Select(s => s.SkillId).ToList();
-                return fromLevels.Concat(Data.Learned.Where(id => !fromLevels.Contains(id))).Select(Db.Skill).ToList();
+                var first = FirstSkills;
+                return first.Concat(Data.Learned.Where(id => !first.Contains(id))).Select(Db.Skill).ToList();
             }
         }
 
-        public bool KnowsSkill(string skillId) =>
-            Data.Learned.Contains(skillId) || ClassDef.Skills.Any(s => s.SkillId == skillId && s.Level <= Level);
+        public bool KnowsSkill(string skillId) => Data.Learned.Contains(skillId) || FirstSkills.Contains(skillId);
+
+        /// <summary>The skills every hero of the class starts with (level 1 in ClassDef.Skills).</summary>
+        List<string> FirstSkills => ClassDef.Skills.Where(s => s.Level <= 1).Select(s => s.SkillId).ToList();
+
+        /// <summary>A level skill's book (above level 1, items.ts levelBook): handed over by level, never sold.</summary>
+        public static bool IsLevelBook(string itemId) =>
+            itemId != null && Db.Data.Classes.Any(c => c.Skills.Any(s => s.Level > 1 && "book_" + s.SkillId == itemId));
 
         public List<SkillDef> CarriedSkills
         {
@@ -476,6 +487,10 @@ namespace Drakepg.Rules
             return true;
         }
 
+        /// <summary>
+        /// Level skills whose level was reached after `fromLevel`. Since save v23 a level brings the skill's book, not the
+        /// skill (Books.cs), so screens no longer announce these as learned.
+        /// </summary>
         public List<SkillDef> SkillsLearnedSince(int fromLevel) =>
             ClassDef.Skills.Where(s => s.Level > fromLevel && s.Level <= Level).Select(s => Db.Skill(s.SkillId)).ToList();
 
@@ -770,7 +785,8 @@ namespace Drakepg.Rules
 
         public double SellItem(string itemId)
         {
-            if (!RemoveItem(itemId)) return 0;
+            // A level skill's book is kept until read (it is handed over once).
+            if (IsLevelBook(itemId) || !RemoveItem(itemId)) return 0;
             var gold = Items.SellValue(Db.Item(itemId));
             Data.Gold += gold;
             return gold;

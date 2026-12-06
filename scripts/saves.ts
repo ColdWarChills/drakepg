@@ -9,6 +9,8 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { SAVE_VERSION } from '../src/config';
+import { db } from '../src/data/db';
+import { levelBookDue } from '../src/game/Books';
 import { ALL_SLOTS } from '../src/game/Items';
 import { Player, type PlayerData } from '../src/game/Player';
 import { readSave } from '../src/game/SaveSystem';
@@ -101,6 +103,14 @@ function nothingLost(n: number, raw: Obj, data: PlayerData): void {
   else {
     const list = oldLevelSkills[raw.classId] as Record<string, number>;
     for (const [id, level] of Object.entries(list)) if (level <= raw.level) check(known.has(id), `${t}: ${id} (old level ${level} skill) lost`);
+  }
+  // v23: a level brings its book, not the skill. A hero from before keeps every level skill its level had taught, and
+  // the same skills carried into battle in the same order.
+  if (n < 23) {
+    for (const s of db.class(raw.classId).skills) if (s.level <= raw.level) check(known.has(s.skillId), `${t}: ${s.skillId} (level ${s.level} skill) lost`);
+    if (Array.isArray(raw.loadout)) check(JSON.stringify(data.loadout) === JSON.stringify(raw.loadout), `${t}: loadout ${JSON.stringify(raw.loadout)} -> ${JSON.stringify(data.loadout)}`);
+    check(data.bookWait === 0, `${t}: bookWait ${data.bookWait}, expected 0 (no book is held back)`);
+    check(levelBookDue(new Player(data)) === null, `${t}: a level book would be handed over on load for a skill already taught`);
   }
   if (n >= 22) {
     for (const id of raw.perks as string[]) check(data.perks.includes(id), `${t}: perk ${id} lost`);

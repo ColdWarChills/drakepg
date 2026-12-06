@@ -92,6 +92,8 @@ namespace Drakepg.Rules
         public Dictionary<string, int> Levels;
         public double Price, Match;
         public BookDropTuning Drop;
+        /// <summary>Won fights after reading a level skill's book before the next one is handed over (Books.HandOverLevelBook).</summary>
+        public int LevelWait;
     }
 
     public class BookDropTuning

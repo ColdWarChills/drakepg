@@ -11,6 +11,7 @@
     "str": 2
   },
   "bookPity": {},
+  "bookWait": 0,
   "bossGrit": {
     "bogmother": 1
   },
@@ -164,6 +165,11 @@
   ],
   "lastTown": "hearthold",
   "learned": [
+    "ember_bolt",
+    "mend",
+    "frost_lance",
+    "spark_chain",
+    "stone_skin",
     "meteor",
     "gale",
     "tidal_wave"

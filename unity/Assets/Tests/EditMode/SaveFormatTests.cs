@@ -154,6 +154,16 @@ namespace Drakepg.Tests
                 foreach (var s in old.Properties().Where(s => (int)s.Value <= d.Level))
                     Assert.IsTrue(known.Contains(s.Name), $"{s.Name} (taught at level {s.Value} before skill books) lost");
             }
+            // v23: a level brings its book, not the skill. A hero from before keeps every level skill its level had taught,
+            // the same skills carried in the same order, and no book is handed over for a skill it knows.
+            if (v < 23)
+            {
+                foreach (var s in Db.Class((string)raw["classId"]).Skills.Where(s => s.Level <= d.Level))
+                    Assert.IsTrue(known.Contains(s.SkillId), $"{s.SkillId} (level {s.Level} skill) lost");
+                if (raw["loadout"] is JArray loadout) CollectionAssert.AreEqual(loadout.Values<string>().ToList(), d.Loadout, "loadout");
+                Assert.AreEqual(0, d.BookWait, "bookWait");
+                Assert.IsNull(Books.LevelBookDue(p), "a level book would be handed over for a skill the hero knows");
+            }
             if (v >= 22)
             {
                 CollectionAssert.IsSubsetOf(raw["perks"].Values<string>().ToList(), d.Perks, "perks");
@@ -352,6 +362,9 @@ namespace Drakepg.Tests
             Prizes.Take(p, Prizes.ChestKey("hot_springs"));
             Prizes.Take(p, Prizes.SpireKey(5));
 
+            // v23: the level books read by now, and two wins still to go before the next would be handed over.
+            Books.LearnLevelSkills(p);
+            p.Data.BookWait = 2;
             if (!p.Data.Learned.Contains("shadowstep")) p.Data.Learned.Add("shadowstep");
             var known = p.KnownSkills.Select(s => s.Id).ToList();
             p.Data.Seen = known.Select(id => "skill:" + id).Concat(new[] { "feature:guild", "feature:bank" }).ToList();

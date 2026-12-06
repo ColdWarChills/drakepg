@@ -295,6 +295,10 @@ namespace Drakepg.EditorTools
                         Travel.RecordGuard(P, Here, def.Id);
                         Quests.RecordKill(P, def);
                         Guild.RecordHuntKill(P, def);
+                        // Level skills come as books one at a time (save v23): back in the room the due one is handed
+                        // over, and the bot reads it at once.
+                        Books.WonFight(P);
+                        if (Books.HandOverLevelBook(P) != null) ReadAll();
                         break;
                     case "defeat":
                         S.Deaths++;

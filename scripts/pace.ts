@@ -32,6 +32,7 @@ import {
 import { rollGear, type Gear, type GearDef } from '../src/game/Items';
 import { emptyEquipment, Player } from '../src/game/Player';
 import { learnBooks, pickLoadout, readAll } from './bookplay';
+import { handOverLevelBook, wonFight } from '../src/game/Books';
 import { acceptQuest, isBossQuest, questStarted, questWantsElite, recordKill, turnInQuest } from '../src/game/Quests';
 import { visitRoom } from '../src/game/Travel';
 import { chance, seeded, weightedPick, type Rng } from '../src/game/rng';
@@ -148,6 +149,12 @@ class Run {
   fights = 0;
   losses = 0;
   bossLevels: string[] = [];
+  /** Per boss (and gate guard) met, in order: the level skills the hero knew (level books come one at a time, save v23). */
+  bossSkills: string[][] = [];
+  /** Won fights between a level book's hand-over and the one before it. */
+  bookGaps: number[] = [];
+  private winsAtLastBook = 0;
+  private wins = 0;
   potion = 'health_potion';
   weapons: Gear[] = [];
 
@@ -228,6 +235,7 @@ class Run {
   guard(room: RoomDef, monsterId: string): void {
     const def = db.monster(monsterId);
     this.bossLevels.push(`${def.name} L${def.level}: hero L${this.p.level}`);
+    this.bossSkills.push(this.levelSkillsKnown());
     for (let tries = 0; tries < 10; tries++) {
       if (this.battle(def, 2).state === 'victory') {
         this.gain(def.xp);
@@ -266,7 +274,27 @@ class Run {
     }
     this.fights++;
     this.clock += TIME.fight + turns * TIME.turn;
+    if (b.state === 'victory') this.afterWin();
     return b;
+  }
+
+  /**
+   * A fight won: one less to wait, then back in the room the level book that is due is handed over and read at once
+   * (a player who reads every book the moment it comes; the 4-fight wait is real).
+   */
+  afterWin(): void {
+    this.wins++;
+    wonFight(this.p);
+    if (handOverLevelBook(this.p)) {
+      this.bookGaps.push(this.wins - this.winsAtLastBook);
+      this.winsAtLastBook = this.wins;
+      readAll(this.p);
+    }
+  }
+
+  /** The class's level skills the hero knows now (the level 1 skill included). */
+  levelSkillsKnown(): string[] {
+    return this.p.classDef.skills.filter((s) => this.p.knowsSkill(s.skillId)).map((s) => db.skill(s.skillId).name);
   }
 
   fight(room: RoomDef, r: Roamer): void {
@@ -294,6 +322,7 @@ class Run {
     this.walkTo(roomId);
     const def = db.monster(monsterId);
     this.bossLevels.push(`${def.name} L${def.level}: hero L${this.p.level}`);
+    this.bossSkills.push(this.levelSkillsKnown());
     for (let tries = 0; tries < 10; tries++) {
       if (this.battle(def, 3).state === 'victory') {
         this.gain(def.xp);
@@ -500,8 +529,10 @@ validateData();
 for (const line of checkExits()) console.log(`WARNING: ${line}`);
 
 const classes: ClassId[] = ['warrior', 'mage', 'rogue'];
-type Totals = { minutes: number; fights: number; losses: number; levelIn: number; levelOut: number; hunts: number; rank: number; bosses: string[][] };
+type Totals = { minutes: number; fights: number; losses: number; levelIn: number; levelOut: number; hunts: number; rank: number; bosses: string[][]; skills: string[][] };
 const totals = new Map<string, Totals[]>();
+/** Won fights between two level books' hand-overs, per class (all runs). */
+const gaps = new Map<ClassId, number[]>();
 const rng = seeded(1234);
 for (const classId of classes) {
   for (let run = 0; run < RUNS; run++) {
@@ -511,6 +542,7 @@ for (const classId of classes) {
     for (const ch of CHAPTERS) {
       const start = { clock: bot.clock, fights: bot.fights, losses: bot.losses, level: p.level, hunts: p.data.guild.done };
       bot.bossLevels = [];
+      bot.bossSkills = [];
       bot.outfit(ch.gear[classId], ch.spare?.[classId]);
       bot.potion = ch.potion;
       // The hero starts in the first room of the road: its pests count too.
@@ -529,9 +561,11 @@ for (const classId of classes) {
         hunts: p.data.guild.done - start.hunts,
         rank: p.data.guild.rank,
         bosses: [bot.bossLevels],
+        skills: bot.bossSkills,
       };
       totals.set(`${ch.name}|${classId}`, [...(totals.get(`${ch.name}|${classId}`) ?? []), t]);
     }
+    gaps.set(classId, [...(gaps.get(classId) ?? []), ...bot.bookGaps.slice(1)]);
   }
 }
 
@@ -552,4 +586,27 @@ for (const ch of CHAPTERS) {
         (bosses.length ? `; ${bosses.join(', ')}` : ''),
     );
   }
+}
+
+// Level skills arrive as books, one at a time (save v23): the bot reads each the moment it comes, and the next waits for
+// BALANCE.books.levelWait won fights. What the hero knew of the class's level skills at each boss and gate guard.
+console.log(`
+Level skills known at each boss (books read at once, the next after ${BALANCE.books.levelWait} won fights): fewest-most of the class's 6, and the usual set`);
+for (const ch of CHAPTERS) {
+  for (const classId of classes) {
+    const ts = totals.get(`${ch.name}|${classId}`)!;
+    const cells = ts[0].bosses[0].map((label, i) => {
+      const sets = ts.map((t) => t.skills[i] ?? []);
+      const counts = sets.map((x) => x.length);
+      const tally = new Map<string, number>();
+      for (const x of sets) tally.set(x.join(', '), (tally.get(x.join(', ')) ?? 0) + 1);
+      const usual = [...tally.entries()].sort((a, b) => b[1] - a[1])[0][0];
+      return `${label.split(': ')[0]}: ${Math.min(...counts)}-${Math.max(...counts)} (${usual})`;
+    });
+    if (cells.length) console.log(`  ${ch.name.padEnd(10)} ${classId.padEnd(8)} ${cells.join('; ')}`);
+  }
+}
+for (const classId of classes) {
+  const g = gaps.get(classId) ?? [];
+  if (g.length) console.log(`  won fights between level books, ${classId}: average ${avg(g).toFixed(1)}, fewest ${Math.min(...g)}, most ${Math.max(...g)}`);
 }

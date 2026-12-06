@@ -30,7 +30,8 @@
     "tower": 17,
     "bank": 21,
     "perks": 22,
-    "prizes": 22
+    "prizes": 22,
+    "bookWait": 23
   },
   "equipmentSlots": {
     "weapon": 1,

@@ -13,6 +13,7 @@
   "bookPity": {
     "fen": 2
   },
+  "bookWait": 0,
   "bossGrit": {
     "bogmother": 1
   },
@@ -158,6 +159,11 @@
   ],
   "lastTown": "reedwatch",
   "learned": [
+    "twin_cut",
+    "bandage",
+    "flurry",
+    "assassinate",
+    "smoke_bomb",
     "shadowstep"
   ],
   "level": 8,

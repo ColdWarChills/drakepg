@@ -93,6 +93,8 @@ namespace Drakepg
             public bool Main;
             /// <summary>Damage skills: the expected damage, marked on the monster's HP bar while hovered.</summary>
             public double? Mark;
+            /// <summary>A new skill worth pressing right now (Books.GlowsNow), or the Skills button holding one: a gold rim pulses round it.</summary>
+            public bool Glow;
         }
 
         /// <summary>A fighter on screen: position, tilt and squash applied to its figure every frame.</summary>
@@ -1479,7 +1481,10 @@ namespace Drakepg
         MenuButton SkillButton(SkillDef skill)
         {
             var cd = battle.CooldownLeft(skill.Id);
-            var fresh = battle.Player.Data.FreshSkills.Contains(skill.Id) ? "NEW · " : "";
+            // A new skill (until pressed once) says NEW and glows only when pressing it now is worth it (Books.GlowsNow):
+            // a heal at full HP or a buff after the first turn waits quietly.
+            var glow = Books.GlowsNow(battle, skill);
+            var fresh = glow ? "NEW · " : "";
             // A weapon-element skill (Staff Bolt) names the element of the weapon in hand.
             var element = battle.SkillElement(skill);
             var kind = skill.Element == "weapon" ? (element != null ? Db.Data.ElementLabels[element] : "Neutral") : SkillUi.KindWord(skill);
@@ -1500,7 +1505,7 @@ namespace Drakepg
             {
                 Label = skill.Name, Sub = sub, Enabled = battle.CanUseSkill(skill.Id), Hover = SkillHover(skill, hit),
                 Mark = hit != null && hit.Total > 0 ? hit.Total : (double?)null,
-                Run = () => Act(() => battle.UseSkill(skill.Id), "skill:" + skill.Id), Accent = SkillColor(skill), Icon = icon,
+                Run = () => Act(() => battle.UseSkill(skill.Id), "skill:" + skill.Id), Accent = SkillColor(skill), Icon = icon, Glow = glow,
             };
         }
 
@@ -1658,7 +1663,8 @@ namespace Drakepg
 
             if (which == "main")
             {
-                var fresh = p.CarriedSkills.Count(sk => p.Data.FreshSkills.Contains(sk.Id));
+                // New skills worth pressing right now (Books.GlowsNow): the Skills button glows with them.
+                var fresh = p.CarriedSkills.Count(sk => Books.GlowsNow(battle, sk));
                 // Attack's hover and the mark on the monster's HP bar, like a skill's: the expected hit right now.
                 var attackHit = battle.ExpectedAttackHit();
                 buttons.Add(new MenuButton
@@ -1666,7 +1672,7 @@ namespace Drakepg
                     Label = "Attack", Icon = "sword", Main = true, Run = () => Act(() => battle.Attack(), "attack"),
                     Hover = AttackHover(attackHit), Mark = attackHit.Total > 0 ? attackHit.Total : (double?)null,
                 });
-                buttons.Add(new MenuButton { Label = "Skills", Icon = "book", Sub = fresh > 0 ? $"{fresh} NEW" : null, Run = () => ShowMenu("skills") });
+                buttons.Add(new MenuButton { Label = "Skills", Icon = "book", Sub = fresh > 0 ? $"{fresh} NEW" : null, Glow = fresh > 0, Run = () => ShowMenu("skills") });
                 // The tutorial fight: hurt, the Items button asks for the potion (and says what it does).
                 var hurt = battle.Tutorial && p.Hp < p.MaxHp * Db.B.Tutorial.PotionBelow && p.CountItem("health_potion") > 0;
                 if (hurt && turnStart) PushLog("You are hurt. Open Items and drink a potion: it refills your HP and MP.");
@@ -1773,6 +1779,7 @@ namespace Drakepg
                     pressedHolder = holder;
                     run();
                 };
+                if (b.Glow) GlowRim(holder, x, y, w, h);
                 var btn = new FeltButton(holder, x, y, b.Label, () => b.Run(), w, h, b.Sub, b.Icon, cloth, 31 + i,
                     angle, Controls.Short("act" + (i + 1)), size, iconSize, subSize);
                 if (b.ArtIcon != null && Art.Has(b.ArtIcon))
@@ -1823,6 +1830,38 @@ namespace Drakepg
                     UiMotion.SlideIn(holder, new Vector2(54, 0), 0.26f, i * 0.035f);
                 }
             }
+        }
+
+        /// <summary>
+        /// The "New" glow round a button centred on (x, y): a gold rim that breathes until the menu is cleared (a new skill worth
+        /// pressing now, Books.GlowsNow). The pulse runs on the rim's own scheduler, so it stops when the rim leaves the screen.
+        /// </summary>
+        static void GlowRim(VisualElement holder, float x, float y, float w, float h)
+        {
+            const float pad = 8;
+            var gold = Design.Hex(0xffd34d);
+            // A soft halo behind a bright rim: plain gold reads olive on the green felt.
+            var halo = new VisualElement { pickingMode = PickingMode.Ignore, name = "glow" };
+            Ui.Place(halo, x - w / 2 - pad - 6, y - h / 2 - pad - 6);
+            Ui.Size(halo, w + pad * 2 + 12, h + pad * 2 + 12);
+            Ui.Round(halo, 20);
+            Ui.Border(halo, 6, new Color(gold.r, gold.g, gold.b, 0.35f));
+            halo.style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
+            var rim = new VisualElement { pickingMode = PickingMode.Ignore };
+            Ui.Place(rim, 0, 0); // inside the halo's 6 px border
+            Ui.Size(rim, w + pad * 2, h + pad * 2);
+            Ui.Round(rim, 14);
+            Ui.Border(rim, 5, gold);
+            rim.style.backgroundColor = new Color(gold.r, gold.g, gold.b, 0.18f);
+            halo.Add(rim);
+            holder.Add(halo);
+            halo.schedule.Execute(() =>
+            {
+                var t = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4.2f);
+                halo.style.opacity = Mathf.Lerp(0.6f, 1f, t);
+                var s = Mathf.Lerp(1f, 1.04f, t);
+                halo.style.scale = new Scale(new Vector3(s, s, 1));
+            }).Every(16);
         }
 
         /// <summary>The buttons leave as a turn plays: the one used punches out, the others drop into the runner.</summary>
@@ -3567,6 +3606,7 @@ namespace Drakepg
             var clear = won ? Tower.ClearFloor(player, back.TowerFloor, Rng) : null;
             // HP and MP as the floor ended, before they go back to what you came in with.
             PlayLog.FightEnd(PlayLog.Result(battle.State), player, battle.Turn, 0, 0, clear?.Items.Select(i => i.ItemId));
+            Books.FightOver(player, battle.State);
             player.Data.Hp = back.EntryHp;
             player.Data.Mp = back.EntryMp;
             player.ClampVitals();
@@ -3603,6 +3643,8 @@ namespace Drakepg
             var won = battle.State == "victory" ? battle.Rewards : null;
             PlayLog.FightEnd(PlayLog.Result(battle.State), player, battle.Turn, won?.Xp ?? 0, won?.Gold ?? 0, won?.Items.Select(i => i.ItemId));
             PlayLog.Cause("fight");
+            // A win brings the next level skill's book closer (Books.cs; saved with the fight's rewards below).
+            Books.FightOver(player, battle.State);
 
             switch (battle.State)
             {

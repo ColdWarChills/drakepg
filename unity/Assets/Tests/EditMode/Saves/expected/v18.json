@@ -13,6 +13,7 @@
   "bookPity": {
     "fen": 2
   },
+  "bookWait": 0,
   "bossGrit": {
     "bogmother": 1
   },
@@ -167,6 +168,11 @@
   ],
   "lastTown": "hearthold",
   "learned": [
+    "ember_bolt",
+    "mend",
+    "frost_lance",
+    "spark_chain",
+    "stone_skin",
     "meteor"
   ],
   "level": 13,

@@ -61,15 +61,13 @@ namespace Drakepg
             return layer;
         }
 
-        /// <summary>Rows in the list above the stat points (HP, MP, restored, the new skills, Coming up).</summary>
-        const int ListRows = 7;
         const float ListTop = 244, RowStep = 26, PointsY = 432, ButtonY = 492, PurposeY = 534;
 
         /// <summary>
         /// Draws the page into `root`; returns its "Level Up!" title (for the intro). `undo` (null: none to take back)
         /// takes back the last point placed on this card.
         /// </summary>
-        public static Label Draw(VisualElement root, Player player, HeroBefore before, List<string> newSkills, Action<string> placePoint, Action undo = null)
+        public static Label Draw(VisualElement root, Player player, HeroBefore before, Action<string> placePoint, Action undo = null)
         {
             const float cx = Design.Width / 2;
             var title = Ui.Text(root, cx, 150, "Level Up!", 56, Palette.TextGold, false, 0.5f, 0.5f, stroke: true);
@@ -77,8 +75,8 @@ namespace Drakepg
             Ui.Text(root, cx, 204, $"Level {before.Level}  →  {player.Level}", 26, bold: true, ax: 0.5f, ay: 0.5f);
             HeroPortrait(root, player, HeroX, HeroY, 190);
 
-            // What grew (each stat's growth shows on its own button below), the new skills and what comes next, in at most
-            // ListRows rows: past that "Coming up" goes, then the skills share one line.
+            // What grew (each stat's growth shows on its own button below). No skill is named here: a level's skill book is
+            // handed over back in the room, on a card of its own (Books.HandOverLevelBook, RoomScreen).
             const float x0 = cx - 100;
             var y = ListTop;
             foreach (var (label, from, to) in new[] { ("Max HP", before.MaxHp, player.MaxHp), ("Max MP", before.MaxMp, player.MaxMp) })
@@ -93,21 +91,12 @@ namespace Drakepg
             y += RowStep;
             // A level that reaches one of the class's perk levels also asks for a pick (one more row of the list).
             var newPerk = player.ClassDef.Perks.Any(pair => before.Level < pair.Level && pair.Level <= player.Level);
-            var perkRows = newPerk ? 1 : 0;
-            var skillLines = newSkills.Count <= ListRows - 3 - perkRows ? newSkills.Select(s => $"New skill: {s}").ToList()
-                : new List<string> { $"New skills: {newSkills[0]}, {newSkills[1]} and {newSkills.Count - 2} more" };
-            foreach (var line in skillLines)
-            {
-                Ui.Text(root, x0, y, line, 20, Palette.TextMagic, true, 0, 0.5f);
-                y += RowStep;
-            }
             if (newPerk)
             {
                 Ui.Text(root, x0, y, "New: pick a perk", 20, Palette.TextGold, true, 0, 0.5f);
                 y += RowStep;
             }
-            if (3 + skillLines.Count + perkRows < ListRows && Hud.NextUnlock(player) is string next)
-                Ui.Text(root, x0, y, $"Coming up  ·  {next}", 16, Palette.TextDim, false, 0, 0.5f);
+            // No "Coming up" line: it named the next level's skill, and skills now arrive as books, one at a time.
 
             // The stat points, placed right here; points placed on this card can be taken back.
             var points = player.Data.StatPoints;
@@ -672,7 +661,7 @@ namespace Drakepg
             void Draw(bool intro)
             {
                 page.Clear();
-                var title = LevelUpPage.Draw(page, player, run.Before, run.NewSkills, Place, placed.Count > 0 ? Undo : (Action)null);
+                var title = LevelUpPage.Draw(page, player, run.Before, Place, placed.Count > 0 ? Undo : (Action)null);
                 if (!intro) return;
                 LevelUpPage.TitleIntro(title);
                 LevelBurst(fx, LevelUpPage.HeroX, LevelUpPage.HeroY);

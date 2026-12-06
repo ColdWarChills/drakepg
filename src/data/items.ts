@@ -40,7 +40,26 @@ function book(skill: SkillDef): BookDef {
   };
 }
 
-export const BOOKS: BookDef[] = SKILLS.filter((s) => !LEVEL_SKILLS.has(s.id)).map(book);
+/**
+ * A level skill's book (above level 1): handed over one at a time once the level is reached (src/game/Books.ts
+ * `handOverLevelBook`). It is never sold, bought or dropped, so it has no price. The Lv 1 skill needs none.
+ */
+function levelBook(skill: SkillDef, className: string, level: number): BookDef {
+  return {
+    id: `book_${skill.id}`,
+    type: 'book',
+    skillId: skill.id,
+    name: `${skill.name} Book`,
+    description: `Teaches ${skill.name} (${className}, level ${level}): ${skill.description}${skill.tip ? ` ${skill.tip}` : ''}${payoffText(skill)}`,
+    price: 0,
+    iconColor: 0x8d6e63,
+  };
+}
+
+export const BOOKS: BookDef[] = [
+  ...SKILLS.filter((s) => !LEVEL_SKILLS.has(s.id)).map(book),
+  ...CLASSES.flatMap((c) => c.skills.filter((s) => s.level > 1).map((s) => levelBook(SKILLS.find((k) => k.id === s.skillId)!, c.name, s.level))),
+];
 
 export const ITEMS: ItemDef[] = [
   // Consumables

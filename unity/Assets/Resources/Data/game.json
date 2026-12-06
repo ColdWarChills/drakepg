@@ -1,5 +1,5 @@
 {
- "saveVersion": 22,
+ "saveVersion": 23,
  "balance": {
   "restoreAfterBattle": false,
   "innCost": 5,
@@ -37,7 +37,8 @@
    "drop": {
     "chance": 0.3,
     "sureAfter": 4
-   }
+   },
+   "levelWait": 4
   },
   "families": {
    "strike": {
@@ -4525,6 +4526,141 @@
    "name": "Meditate Book",
    "description": "Teaches Meditate (any class, level 7): Breathe and gather yourself. Restore 25% of max MP instead of attacking.",
    "price": 140,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_second_wind",
+   "type": "book",
+   "skillId": "second_wind",
+   "name": "Second Wind Book",
+   "description": "Teaches Second Wind (Warrior, level 2): Catch your breath. Heal 25% of max HP.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_war_cry",
+   "type": "book",
+   "skillId": "war_cry",
+   "name": "War Cry Book",
+   "description": "Teaches War Cry (Warrior, level 3): Roar for courage. Deal 30% more damage for 3 turns.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_skull_splitter",
+   "type": "book",
+   "skillId": "skull_splitter",
+   "name": "Skull Splitter Book",
+   "description": "Teaches Skull Splitter (Warrior, level 4): Everything into one swing. 2.4x damage. +50% damage on a target with Expose.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_sunder",
+   "type": "book",
+   "skillId": "sunder",
+   "name": "Sunder Book",
+   "description": "Teaches Sunder (Warrior, level 6): 1.3x damage and Expose: -25 to all its resistances for 3 turns.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_cleave",
+   "type": "book",
+   "skillId": "cleave",
+   "name": "Cleave Book",
+   "description": "Teaches Cleave (Warrior, level 9): Two wide swings at 1.1x each.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_ember_bolt",
+   "type": "book",
+   "skillId": "ember_bolt",
+   "name": "Staff Bolt Book",
+   "description": "Teaches Staff Bolt (Mage, level 2): 1.5x damage in your staff's element (neutral staff: no element).",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_mend",
+   "type": "book",
+   "skillId": "mend",
+   "name": "Mend Book",
+   "description": "Teaches Mend (Mage, level 2): Heal 30% of max HP.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_frost_lance",
+   "type": "book",
+   "skillId": "frost_lance",
+   "name": "Frost Lance Book",
+   "description": "Teaches Frost Lance (Mage, level 3): 2x Ice damage. 50% chance to Chill (-15% hit) for 2 turns.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_spark_chain",
+   "type": "book",
+   "skillId": "spark_chain",
+   "name": "Spark Chain Book",
+   "description": "Teaches Spark Chain (Mage, level 5): Three arcs of Energy at 0.7x. 30% chance to Shock (takes +15%) for 2 turns. +50% damage on a target with Chill.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_stone_skin",
+   "type": "book",
+   "skillId": "stone_skin",
+   "name": "Stone Skin Book",
+   "description": "Teaches Stone Skin (Mage, level 7): Take 30% less damage and +25 Earth resistance for 3 turns.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_twin_cut",
+   "type": "book",
+   "skillId": "twin_cut",
+   "name": "Twin Cut Book",
+   "description": "Teaches Twin Cut (Rogue, level 2): Two quick slashes at 0.8x each. +50% damage on a target with Poison.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_bandage",
+   "type": "book",
+   "skillId": "bandage",
+   "name": "Bandage Book",
+   "description": "Teaches Bandage (Rogue, level 2): Heal 15% of max HP, then Regen for 3 turns.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_flurry",
+   "type": "book",
+   "skillId": "flurry",
+   "name": "Flurry Book",
+   "description": "Teaches Flurry (Rogue, level 3): Three rapid strikes at 0.65x each.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_assassinate",
+   "type": "book",
+   "skillId": "assassinate",
+   "name": "Assassinate Book",
+   "description": "Teaches Assassinate (Rogue, level 5): Strike a vital spot. 2.6x damage, +30% crit chance. +50% damage on a target with Expose.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_smoke_bomb",
+   "type": "book",
+   "skillId": "smoke_bomb",
+   "name": "Smoke Bomb Book",
+   "description": "Teaches Smoke Bomb (Rogue, level 7): Vanish in smoke. Attacks against you have -40% hit chance for 2 turns.",
+   "price": 0,
    "iconColor": 9268835
   }
  ],

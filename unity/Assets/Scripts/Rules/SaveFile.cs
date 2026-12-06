@@ -38,6 +38,7 @@ namespace Drakepg.Rules
                 // v19 -> v20 (the legs slot): Sanitize gives every save the slots it lacks, empty.
                 // v20 -> v21 (the Bank): Sanitize gives every save without a bank an empty one.
                 // v21 -> v22 (perks, prizes): Sanitize gives every save without them empty lists.
+                if (file.Version < 23) MigrateToLevelBooks(file.Player);
                 return new Player(Sanitize(file.Player));
             }
             catch (Exception)
@@ -64,6 +65,20 @@ namespace Drakepg.Rules
             var levelSkills = new HashSet<string>(Db.Class(p.ClassId).Skills.Select(s => s.SkillId));
             p.Learned = old.Where(o => o.level <= Math.Max(1, p.Level) && !levelSkills.Contains(o.id)).Select(o => o.id).ToList();
             p.BookPity = new Dictionary<string, double>();
+        }
+
+        /// <summary>
+        /// v22 -> v23 (like SaveSystem.ts): a level brings its skill's book, not the skill. Nobody loses a skill: every
+        /// level skill the hero's level had taught (above level 1) goes into Learned, in the class's order and ahead of the
+        /// books read, so the known skills, their order and the loadout stay the same. No book is held back (BookWait 0).
+        /// </summary>
+        static void MigrateToLevelBooks(PlayerData p)
+        {
+            // A missing or unknown class loads as a Warrior (Sanitize), so its level list is the Warrior's.
+            var classId = Db.HasClass(p.ClassId) ? p.ClassId : "warrior";
+            var taught = Db.Class(classId).Skills.Where(s => s.Level > 1 && s.Level <= p.Level).Select(s => s.SkillId).ToList();
+            p.Learned = taught.Concat((p.Learned ?? new List<string>()).Where(id => !taught.Contains(id))).ToList();
+            p.BookWait = 0;
         }
 
         /// <summary>The roll stones of save v17 and older, paid back at their shop price.</summary>
@@ -196,6 +211,7 @@ namespace Drakepg.Rules
                 Bank = bank,
                 // v21 -> v22: no perks, no prizes taken yet.
                 Prizes = (raw.Prizes ?? new List<string>()).Where(id => id != null).Distinct().ToList(),
+                BookWait = Math.Max(0, Math.Min(Db.B.Books.LevelWait, raw.BookWait)),
             };
             data.Perks = SanitizePerks(raw.Perks, classId, data.Level);
 

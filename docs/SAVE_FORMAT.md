@@ -6,7 +6,7 @@ This page says what is in a save and how it is kept safe. The checks are `npm ru
 
 ## What a save is
 
-One JSON text: `{ "version": 22, "savedAt": <ms>, "player": { ... } }`. `player` is `PlayerData`
+One JSON text: `{ "version": 23, "savedAt": <ms>, "player": { ... } }`. `player` is `PlayerData`
 (`src/game/Player.ts`, `unity/Assets/Scripts/Rules/Player.cs`, the same shape in both).
 
 - **Unity game:** PlayerPrefs key `drakepg.save` (`Game/Core/Saves.cs`). On Windows that is the registry:
@@ -17,7 +17,7 @@ One JSON text: `{ "version": 22, "savedAt": <ms>, "player": { ... } }`. `player`
 - **Web game:** localStorage key in `SAVE_KEY` (`src/game/SaveSystem.ts`), with `null` for empty slots. Its saves can
   be exported and imported into Unity.
 - **Loading** upgrades an old save step by step to today's version, then cleans it up: anything missing is filled
-  in, and ids of items, rooms, quests and skills that no longer exist are dropped. Unity reads v15 to v22; older
+  in, and ids of items, rooms, quests and skills that no longer exist are dropped. Unity reads v15 to v23; older
   versions were only written by the web game, which upgrades them itself. A save from a newer version, or a broken
   or empty text, gives no hero; it never crashes the loader.
 
@@ -47,12 +47,13 @@ One JSON text: `{ "version": 22, "savedAt": <ms>, "player": { ... } }`. `player`
 | lastTown | where a Recall Scroll goes | 12 | |
 | guardsBeaten | gate guards beaten for good | 14 | |
 | guild | Guild rank, points, board, hunts taken, hunts done | 15 | |
-| learned | skills learned from books | 16 | v15: every skill the old level lists had taught by the hero's level, minus the 6 levels still teach |
+| learned | skills learned from books (since v23 the level skills too, read from their level books) | 16 | v15: every skill the old level lists had taught by the hero's level, minus the 6 levels still teach; v22: the level skills its level had taught, put in front |
 | bookPity | Elite kills toward a skill book, per loot table | 16 | empty |
 | tower | the Spire: best floor and marks | 17 | floor 0, no marks |
 | bank | rows bought, stored gear, stored stacks | 21 | an empty bank |
 | perks | perks picked at level-ups | 22 | none (the picker offers them) |
 | prizes | one-time finds already taken | 22 | none |
+| bookWait | won fights still to go before the next level book is handed over (0: none) | 23 | 0 |
 
 **Equipment slots:** weapon (1), helm, body, gloves, boots, necklace, ring1, ring2 (11; `armor` became `body`),
 spare (13), offhand (19), legs (20). A missing slot loads empty.
@@ -76,6 +77,7 @@ reworks (18). Lines the item can no longer have are dropped on load.
 | 20 | a legs slot (`equipment.legs`) | legs empty |
 | 21 | the Bank (`bank`) | an empty bank |
 | 22 | level-up perks (`perks`) and one-time finds (`prizes`) | both empty |
+| 23 | level skills come as books, one at a time (`bookWait`) | every level skill its level had taught goes into `learned` (same skills, same loadout, no book handed over for them); no wait |
 
 ## Not in the save
 
@@ -104,8 +106,8 @@ reworks (18). Lines the item can no longer have are dropped on load.
   new field.
 - **From the demo on, no field is renamed or removed:** a demo save carries into the full game. Ids in data (items,
   rooms, quests, skills, loot tables) are part of the save too: renaming one drops it from every save that holds it.
-- **Kept saves are frozen.** `Saves/v15.json ... v22.json` are real saves in the shape each version wrote (v15-v21
-  made by that version's own code from git history, v19 and v21 in Unity's form; v22 by `SaveFile.Write`). Never
+- **Kept saves are frozen.** `Saves/v15.json ... v23.json` are real saves in the shape each version wrote (v15-v21
+  made by that version's own code from git history, v19 and v21 in Unity's form; v22 and v23 by `SaveFile.Write`). Never
   edit or regenerate one, except to replace a too-thin one as above.
 
 ## Checks

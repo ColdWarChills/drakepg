@@ -616,7 +616,11 @@ namespace Drakepg
             chest = view;
         }
 
-        /// <summary>"New!": systems this chapter just opened, and skills just learned. Shown once each.</summary>
+        /// <summary>
+        /// "New!": systems this chapter just opened, shown once each. Skills get no "New!" card any more (a level's skill came
+        /// on its book's card, OfferLevelBook; a book read in the bag said so there): a new one is marked seen quietly, carried
+        /// if a slot is free, and its battle button glows "New" until it is pressed once (Books.GlowsNow).
+        /// </summary>
         void ShowNews()
         {
             var news = Features.Unseen(P);
@@ -624,30 +628,82 @@ namespace Drakepg
             Features.MarkSeen(P, news);
             PlayLog.News(news.Features.Select(f => f.Id), news.Skills.Select(s => s.Id));
             Save(false);
+            if (news.Features.Count == 0) return;
             var cards = news.Features.Select(f => new NewsItem { Title = f.Name, Text = f.Text, Picture = f.Picture, Color = Palette.TextGold }).ToList();
-            // Much news at once (a chapter start, an old save): the new skills share one card.
-            if (news.Skills.Count > 1 && cards.Count + news.Skills.Count > 5)
-            {
-                cards.Add(new NewsItem
-                {
-                    Title = "New skills", Sub = string.Join(", ", news.Skills.Select(s => s.Name)), Icon = "book", Color = Palette.TextMagic,
-                    Text = $"See what they do, and pick the ones you carry into battle, in the Spellbook ({Controls.Label("spellbook")}).",
-                });
-            }
-            else foreach (var s in news.Skills)
-            {
-                var element = s.Element != null && s.Element != "weapon" ? $"  ·  {Db.Data.ElementLabels[s.Element]}" : "";
-                var cd = s.Cooldown > 0 ? $"  ·  cooldown {s.Cooldown}" : "";
-                var slot = P.IsCarried(s.Id) ? "" : $" Your {Db.B.SkillSlots} skill slots are full: carry it from the Spellbook ({Controls.Label("spellbook")}).";
-                var icon = SkillUi.Icon(s);
-                cards.Add(new NewsItem
-                {
-                    Title = $"New skill: {s.Name}", Sub = $"{s.MpCost} MP{element}{cd}", Text = s.FullDescription + slot, Color = Palette.TextMagic,
-                    Icon = Felt.HasIcon(icon) ? icon : "book",
-                });
-            }
             Sfx.Play("quest");
             NewsCard(cards, 0);
+        }
+
+        /// <summary>
+        /// A level skill's book, when one is due (Books.HandOverLevelBook: its level reached, the last level book read and
+        /// Balance.Books.LevelWait won fights since): into the bag, and one card at a quiet moment in the room with the skill,
+        /// what it does, when to press it, and Read (learns it on the spot) or Later (the book waits in the bag, which is
+        /// marked until it is read there). One book at a time, so at most one card after a fight.
+        /// </summary>
+        void OfferLevelBook()
+        {
+            if (ModalOpen || leaving) return;
+            var s = Books.HandOverLevelBook(P);
+            if (s == null) return;
+            moveTarget = null;
+            PlayLog.BookGiven(s.Id, P.Level);
+            Save(false);
+            var bookId = Books.BookId(s.Id);
+            const float w = 620, h = 500;
+            void Later()
+            {
+                newsNext = null;
+                Ui.Toast($"The book waits in your bag ({Controls.Label("bag")})", Palette.TextDim);
+                Refresh();
+            }
+            var modal = new UiModal(w, h, "New skill book", Later, log: "level_book");
+            var box = modal.Content;
+            // The book, and the skill it teaches.
+            var frame = Ui.Rect(box, (w - 340) / 2, 66, 340, 150, new Color(0, 0, 0, 0.1f), 8, 3, Felt.Text);
+            ItemUi.DrawItemIcon(frame, 85, 72, 104, Db.Item(bookId));
+            Ui.Text(frame, 167, 72, "→", 34, Palette.TextDim, true, 0.5f, 0.5f);
+            var icon = SkillUi.Icon(s);
+            Felt.Icon(frame, 250 - 52, 72 - 52, 104, Felt.HasIcon(icon) ? icon : "book");
+            var title = Ui.Text(box, w / 2, 252, $"New skill book: {s.Name}", 26, Palette.TextMagic, true, 0.5f, 0.5f);
+            Fonts.Title(title);
+            var element = s.Element != null && s.Element != "weapon" ? $"  ·  {Db.Data.ElementLabels[s.Element]}" : "";
+            var cd = s.Cooldown > 0 ? $"  ·  cooldown {s.Cooldown}" : "";
+            Ui.Text(box, w / 2, 282, $"{s.MpCost} MP{element}{cd}", 16, Palette.TextDim, false, 0.5f, 0.5f);
+            // What it does and when to press it (from its kind), and a note when the battle slots are full: stacked, so a
+            // two-line description pushes the rest down.
+            var lines = new VisualElement { pickingMode = PickingMode.Ignore };
+            Ui.Place(lines, 40, 304);
+            lines.style.width = w - 80;
+            box.Add(lines);
+            void Line(string t, float size, Color color, bool bold, float gap)
+            {
+                var l = FlowText(t, size, color, bold, gap);
+                l.style.unityTextAlign = TextAnchor.UpperCenter;
+                lines.Add(l);
+            }
+            Line(s.FullDescription, 17, Palette.Text, false, 12);
+            Line(Books.WhenToPress(s), 17, Palette.TextGold, true, 10);
+            if (P.Data.Loadout.Count >= Db.B.SkillSlots)
+                Line($"Your {Db.B.SkillSlots} skill slots are full: carry it from the Spellbook ({Controls.Label("spellbook")}).", 15, Palette.TextDim, false, 0);
+            void Read()
+            {
+                newsNext = null;
+                if (Books.ReadBook(P, bookId) == "ok")
+                {
+                    // Learned now: seen, carried if a slot is free, and "New" on its battle button until pressed once.
+                    Features.MarkSeen(P, new Features.News { Skills = { s } });
+                    PlayLog.BookRead(s.Id, "card");
+                    Sfx.Play("levelup");
+                    Ui.Toast($"Learned {s.Name}!", Palette.TextMagic);
+                    Save(false);
+                }
+                Refresh();
+            }
+            new UiButton(box, w / 2 - 110, h - 46, "Read", () => modal.Close(Read), 190, 50);
+            new UiButton(box, w / 2 + 110, h - 46, "Later", () => modal.Close(Later), 160, 44, 18);
+            newsNext = () => modal.Close(Read);
+            newsModal = modal;
+            Sfx.Play("quest");
         }
 
         /// <summary>The hero level at which the perk picker was offered in this room (a closed picker isn't asked again until the next room or the next level).</summary>
@@ -1979,6 +2035,7 @@ namespace Drakepg
             {
                 newsAt = Now + 0.5f;
                 ShowNews();
+                OfferLevelBook();
                 AskPerks();
             }
             UpdatePrompt(blocked);
@@ -3447,9 +3504,45 @@ namespace Drakepg
             }
             var fresh = P.Data.Gear.Count(g => g.IsNew == true);
             invBtn.SetText(fresh > 0 ? $"Inventory ({fresh})" : "Inventory");
+            BookMark();
             charPulse?.Stop();
             charBtn.style.scale = new Scale(Vector3.one);
             if (points > 0) charPulse = Anim.Float(1, 1.07f, 0.5f, s => charBtn.style.scale = new Scale(new Vector3(s, s, 1)), Ease.Linear, repeat: -1, yoyo: true);
+        }
+
+        VisualElement bookMark;
+        Anim.Handle bookPulse;
+
+        /// <summary>
+        /// A level book handed over but not read yet (its card closed with Later) sits in the bag: a gold book badge on the
+        /// Inventory button's corner, breathing, until it is read there.
+        /// </summary>
+        void BookMark()
+        {
+            var held = Books.HeldLevelBook(P);
+            var unread = held != null && P.CountItem(Books.BookId(held.Id)) > 0;
+            bookPulse?.Stop();
+            bookPulse = null;
+            if (!unread)
+            {
+                if (bookMark != null) bookMark.style.display = DisplayStyle.None;
+                return;
+            }
+            if (bookMark == null || bookMark.parent != invBtn)
+            {
+                bookMark = new VisualElement { pickingMode = PickingMode.Ignore, name = "book mark" };
+                Ui.Place(bookMark, 140 - 22, -14);
+                Ui.Size(bookMark, 32, 32);
+                Ui.Round(bookMark, 16);
+                Ui.Border(bookMark, 2, Felt.Ink);
+                bookMark.style.backgroundColor = Palette.TextGold;
+                bookMark.style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
+                Felt.Icon(bookMark, 4, 4, 20, "book");
+                invBtn.Add(bookMark);
+            }
+            bookMark.style.display = DisplayStyle.Flex;
+            var mark = bookMark;
+            bookPulse = Anim.Float(1, 1.15f, 0.55f, s => mark.style.scale = new Scale(new Vector3(s, s, 1)), Ease.Linear, repeat: -1, yoyo: true);
         }
 
         /// <summary>
@@ -3518,24 +3611,23 @@ namespace Drakepg
             return points > 0 ? $"{points} stat point{(points == 1 ? "" : "s")} to spend - open Character" : null;
         }
 
-        void LevelUpToasts(int levelsGained, IEnumerable<SkillDef> skills, float delay)
+        /// <summary>A level from a quest: the burst and one toast. Its skill comes as a book on a card of its own (OfferLevelBook).</summary>
+        void LevelUpToasts(int levelsGained, float delay)
         {
             if (levelsGained <= 0) return;
-            var list = skills.ToList();
             Anim.After(delay, () =>
             {
                 Fx.LevelUpBurst(World, player.X, player.Y);
                 Sfx.Play("levelup");
                 Ui.Toast($"Level up! Now level {P.Level}. +{levelsGained * Db.B.StatPointsPerLevel} stat points ({Controls.Label("character")})", Palette.TextGood);
-                foreach (var sk in list) Ui.Toast($"New skill: {sk.Name}", Palette.TextMagic);
             });
         }
 
         /// <summary>
         /// Hunts handed in at a clerk (one, or all finished ones at once): one payout card over the board, then the level
         /// page once. It's saved now; the board and the room (HUD, tracker) redraw once the last card closes (`redraw`
-        /// refreshes the room too). A skill the level brought gets its "New!" card once the cards and the board are closed
-        /// (ShowNews waits for no modal).
+        /// refreshes the room too). A skill the level brought comes as its book's card once the cards and the board are closed
+        /// (OfferLevelBook waits for no modal).
         /// </summary>
         void HuntTurnedIn(RewardRun run, Action redraw)
         {
@@ -3554,7 +3646,7 @@ namespace Drakepg
             var items = rewards.Items.Select(g => ItemUi.LootName(Db.Item(g.ItemId), g.Traits()));
             Ui.Toast(string.Join("   ", new[] { $"+{rewards.Xp} XP", $"+{rewards.Gold} gold" }.Concat(items)), Palette.TextGood);
             _ = Fx.CoinShower(World, new Vector2(npc.X, npc.Y - 120), new Vector2(320, 40), (int)Math.Ceiling(rewards.Gold / 6), () => Sfx.Play("coin"));
-            LevelUpToasts(result.LevelsGained, result.NewSkills ?? new List<SkillDef>(), 0.5f);
+            LevelUpToasts(result.LevelsGained, 0.5f);
             Refresh();
             RefreshQuests();
             if (quest.EndsChapter != null) Anim.After(1.4f, () => ChapterComplete(quest.EndsChapter));

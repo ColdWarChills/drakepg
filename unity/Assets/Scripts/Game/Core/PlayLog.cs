@@ -128,6 +128,14 @@ namespace Drakepg
         static readonly List<string> loadout = new List<string>();
         static int learned;
 
+        // Level books (Books.HandOverLevelBook): the one handed over this session, when, and the fights won since; and each
+        // newly read skill's fights started since its read (its presses in its first NewSkillFights fights are tagged).
+        const int NewSkillFights = 5;
+        static string bookGiven;
+        static double bookGivenAt;
+        static int winsSinceBook;
+        static readonly Dictionary<string, int> newSkillFights = new Dictionary<string, int>();
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
@@ -165,6 +173,10 @@ namespace Drakepg
             roomPotions = 0;
             fight = null;
             panels.Clear();
+            bookGiven = null;
+            bookGivenAt = 0;
+            winsSinceBook = 0;
+            newSkillFights.Clear();
         }
 
         /// <summary>Seconds since the session began (real time: battle speed, slow motion and the note pause don't bend it).</summary>
@@ -673,6 +685,12 @@ namespace Drakepg
             if (!Active || !begun || ended) return;
             SyncHero();
             fight = new Fight { Monster = m.Id, Since = T, Frames = new Frames(T) };
+            // One more fight for each newly read skill; past NewSkillFights its presses are no longer tagged.
+            foreach (var id in newSkillFights.Keys.ToList())
+            {
+                if (newSkillFights[id] >= NewSkillFights) newSkillFights.Remove(id);
+                else newSkillFights[id]++;
+            }
             readyAt = -1;
             before = null;
             Stir();
@@ -703,6 +721,8 @@ namespace Drakepg
                 // One line per hero pick: what, seconds to pick it, both sides just before.
                 var line = new PlayLogText.Line(T, "turn").Add("n", free ? fight.Turns + 1 : fight.Turns).Add("use", what);
                 if (free) line.Add("free", true);
+                // A skill read from a level book, pressed in one of its first fights: which fight since the read (1-5).
+                if (what.StartsWith("skill:") && newSkillFights.TryGetValue(what.Substring(6), out var nth) && nth > 0) line.Add("new_skill_fight", nth);
                 if (readyAt >= 0)
                 {
                     var think = T - readyAt;
@@ -764,6 +784,7 @@ namespace Drakepg
             if (!Active || fight == null) return;
             var f = fight;
             fight = null;
+            if (result == "win" && bookGiven != null) winsSinceBook++;
             Stir();
             var line = new PlayLogText.Line(T, "fight_end").Add("mon", f.Monster).Add("result", result).Add("turns", turns).Add("s", Math.Round(T - f.Since, 1))
                 .Add("speed", Saves.BattleSpeed).Add("hp", Math.Round(p.Hp)).Add("mp", Math.Round(p.Mp)).Add("max_hp", Math.Round(p.MaxHp))
@@ -813,6 +834,30 @@ namespace Drakepg
         {
             if (!Active) return;
             Emit(new PlayLogText.Line(T, "feature").Add("ids", features).Add("skills", skills));
+        }
+
+        /// <summary>RoomScreen: a level book handed over (its card opens): the skill and the hero's level.</summary>
+        public static void BookGiven(string skillId, int heroLevel)
+        {
+            if (!Active || !begun || ended) return;
+            bookGiven = skillId;
+            bookGivenAt = T;
+            winsSinceBook = 0;
+            Emit(new PlayLogText.Line(T, "book_given").Add("skill", skillId).Add("hero_lv", heroLevel));
+        }
+
+        /// <summary>
+        /// A level book read: `via` card (its Read button) or bag. With the hand-over seen this session, the fights won and
+        /// seconds since it; its presses in the next NewSkillFights fights are tagged on their turn lines.
+        /// </summary>
+        public static void BookRead(string skillId, string via)
+        {
+            if (!Active || !begun || ended) return;
+            var line = new PlayLogText.Line(T, "book_read").Add("skill", skillId).Add("via", via);
+            if (bookGiven == skillId) line.Add("wins_since_given", winsSinceBook).Add("s_since_given", Math.Round(T - bookGivenAt, 1));
+            bookGiven = null;
+            newSkillFights[skillId] = 0;
+            Emit(line);
         }
 
         // --- Notes (Ui/NoteBox.cs) ---

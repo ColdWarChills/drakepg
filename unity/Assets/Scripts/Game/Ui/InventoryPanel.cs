@@ -1103,6 +1103,7 @@ namespace Drakepg
                 {
                     Sfx.Play("levelup");
                     Ui.Toast($"Learned {skill.Name}!", Palette.TextMagic);
+                    if (Player.IsLevelBook(def.Id)) PlayLog.BookRead(skill.Id, "bag");
                 }
                 else
                 {
@@ -1356,7 +1357,7 @@ namespace Drakepg
                 }
                 else if (mode == "sell" && entry.Kind != EntryKind.Stock)
                 {
-                    var locked = entry.IsGear && entry.Gear.Locked == true;
+                    var locked = entry.IsGear && entry.Gear.Locked == true || Player.IsLevelBook(entry.Def?.Id);
                     Add(locked ? "Locked" : "Sell", () => Sell(entry), !locked);
                 }
                 if (entry.IsGear)
