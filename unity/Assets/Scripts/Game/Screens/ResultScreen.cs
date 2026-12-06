@@ -524,16 +524,6 @@ namespace Drakepg
             LevelPage(false);
         }
 
-        void UndoPoint()
-        {
-            if (placedHere.Count == 0) return;
-            var player = Session.Player;
-            var stat = placedHere[placedHere.Count - 1];
-            placedHere.RemoveAt(placedHere.Count - 1);
-            if (player.RefundStatPoint(stat)) Saves.Save(player);
-            LevelPage(false);
-        }
-
         /// <summary>Leave for a room (once).</summary>
         Action ToRoom(RoomArrival back)
         {

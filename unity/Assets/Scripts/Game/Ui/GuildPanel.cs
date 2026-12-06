@@ -74,10 +74,6 @@ namespace Drakepg
             void MapButton(VisualElement c, float x, float y, float w, float h, Hunt hunt) =>
                 new UiButton(c, x, y, "Map", () => MapPanel.OpenHunt(player, here, hunt), w, h, 16);
 
-            // Map: the map on top of the board, the hunt's rooms ringed.
-            void MapButton(VisualElement c, float x, float y, float w, float h, Hunt hunt) =>
-                new UiButton(c, x, y, "Map", () => MapPanel.OpenHunt(player, here, hunt), w, h, 16);
-
             void Changed()
             {
                 onChange?.Invoke();
