@@ -1185,6 +1185,8 @@ namespace Drakepg
                 head.style.marginBottom = 10;
                 FlowText(head, ItemUi.ItemName(entry.Def, gear), 22, info.NameColor, true, CardW - 120).style.marginBottom = 2;
                 if (info.Sigil != null) FlowText(head, ItemUi.SigilLabel(info.Sigil), 17, ItemUi.SigilColors[info.Sigil].TextColor, true).style.marginBottom = 2;
+                // A named find carries its mark once, under the name.
+                if (ItemUi.IsNamed(entry.Def)) FlowText(head, ItemUi.OneOfAKind, 17, Palette.TextGold, true).style.marginBottom = 2;
                 var kind = entry.Def.IsGear ? Items.KindLabel(entry.Def) : NonGearKind.TryGetValue(entry.Def.Type, out var k) ? k : entry.Def.Type;
                 // Gear shows its tier, which also sets how many modifier lines it can carry.
                 var tiered = entry.Def.IsGear ? $"Tier {entry.Def.Tier} {kind}" : kind;
@@ -1201,6 +1203,13 @@ namespace Drakepg
 
                 var traits = entry.IsGear ? (GearTraits)entry.Gear : new GearTraits();
                 foreach (var l in ItemUi.ItemLines(entry.Def, traits)) Line(l, Palette.Text);
+                // A weapon's special puts its status on the enemy through the same rules as a skill's, so the hero's bonuses change it
+                // (the card's own numbers don't say turns or ticks): said for a weapon he could swing (the hand or the bag, not the off hand or the spare).
+                if (entry.IsGear && entry.Def.IsWeapon && entry.Def.Proc != null && (entry.Slot == null || entry.Slot == "weapon"))
+                {
+                    var procNotes = SkillUi.ProcNotes(player, entry.Def.Proc);
+                    if (procNotes.Count > 0) Line("Bonus: " + string.Join(", ", procNotes), Palette.TextMagic, 15);
+                }
                 // A skill book says whether you can read it now.
                 if (Books.BookSkill(entry.Def) is SkillDef bookSkill)
                 {
@@ -1284,6 +1293,8 @@ namespace Drakepg
                     double StatBonus(string t) => Math.Floor(player.StatForType(t) * Db.B.StatDamageScale);
                     var piece = entry.IsGear ? entry.Gear : new Gear { Uid = "", ItemId = entry.Def.Id, Rolls = new Dictionary<string, double>() };
                     var diff = ItemUi.CompareGear(entry.Def, traits, wornDef, worn, StatBonus);
+                    // A named piece's boon (or the one it would lose) is part of the difference, so "Same as equipped" stays true.
+                    diff.InsertRange(0, ItemUi.BoonCompareLines(entry.Def, traits, wornDef, worn));
                     diff.AddRange(ItemUi.SetCompareLines(player.Data.Equipment, slot, piece));
                     Row(body, 6);
                     Line(worn != null ? $"Compared to your {wornDef.Name}:" : "Nothing equipped in that slot.", Palette.TextGold, 15);

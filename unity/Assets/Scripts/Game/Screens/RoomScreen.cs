@@ -652,9 +652,10 @@ namespace Drakepg
         /// <summary>
         /// One "New!" card: its picture, name and what it does, then Next (the last one: Got it). X and Esc go to the
         /// next card too, so closing early loses nothing; each card opens as the last closes, so nothing waiting on
-        /// the popup (the elder's greeting, a room's opening lines) starts in between.
+        /// the popup (the elder's greeting, a room's opening lines) starts in between. `heading` is the sheet's title
+        /// ("New!", or "Found!" for a chest's named piece).
         /// </summary>
-        void NewsCard(List<NewsItem> cards, int i)
+        void NewsCard(List<NewsItem> cards, int i, string heading = "New!")
         {
             var c = cards[i];
             var last = i == cards.Count - 1;
@@ -662,11 +663,11 @@ namespace Drakepg
             {
                 newsNext = null;
                 if (last) Refresh();
-                else NewsCard(cards, i + 1);
+                else NewsCard(cards, i + 1, heading);
             }
             // Tall enough for four lines of text (a long skill plus the slots-full note) above the button.
             const float w = 640, h = 610, picW = 480, picH = 300;
-            var modal = new UiModal(w, h, "New!", Next, log: "news");
+            var modal = new UiModal(w, h, heading, Next, log: "news");
             var box = modal.Content;
             NewsPicture(box, (w - picW) / 2, 70, picW, picH, c);
             var title = Ui.Text(box, w / 2, 402, c.Title, 26, c.Color, true, 0.5f, 0.5f);
@@ -739,7 +740,38 @@ namespace Drakepg
         {
             var c = chest;
             if (c == null || ModalOpen) return;
-            if (Math.Abs(player.X - c.Data.X) > 56 || Math.Abs(player.Y - c.Data.Y) > 34) return;
+            if (Math.Abs(player.X - c.Data.X) > 56 || Math.Abs(player.Y - c.Data.Y) > 34)
+            {
+                chestFullTold = false;
+                return;
+            }
+            // A side room's sure chest may hold a named piece (one per hero) on top of its usual loot. It goes into the bag first,
+            // the real way (unforced, Power 0): with no room the chest stays shut with nothing taken, said once per visit to it
+            // (this runs every frame), and it opens by itself as soon as a slot is free.
+            var prize = !c.Data.Mimic && room.Chest != null ? Prizes.ChestPrize(P, room) : null;
+            if (prize != null)
+            {
+                // (Nothing is logged or tried while the bag is full: this runs every frame.)
+                var fits = P.FreeSlots > 0;
+                if (fits)
+                {
+                    PlayLog.Cause("chest");
+                    fits = P.Receive(new ItemGrant { ItemId = prize });
+                }
+                if (!fits)
+                {
+                    if (!chestFullTold)
+                    {
+                        chestFullTold = true;
+                        moveTarget = null;
+                        Sfx.Play("denied");
+                        Ui.Toast("Bag full. Make room and open it again.", Palette.TextBad);
+                    }
+                    return;
+                }
+                Prizes.TakeChestPrize(P, room);
+            }
+            chestFullTold = false;
             chest = null;
             RemoveHit(c.Hit);
             if (c.Data.Mimic)
@@ -793,6 +825,27 @@ namespace Drakepg
             if (lost.Count > 0) Ui.Toast($"Bag full! {lost.Count} left behind", Palette.TextBad);
             _ = Fx.CoinShower(World, new Vector2((float)c.Data.X, (float)c.Data.Y - 60), new Vector2(320, 40), (int)Math.Ceiling(rewards.Gold / 8), () => Sfx.Play("coin"));
             Refresh();
+            if (prize != null) ShowFound(prize);
+        }
+
+        /// <summary>The bag-full line has been said for the chest he stands at (the chest is checked every frame).</summary>
+        bool chestFullTold;
+
+        /// <summary>
+        /// "Found!": the named piece a chest gave, as a "New!"-style card: its picture, its name, "One of a kind", then its
+        /// plain numbers and its boon line (the item card's own lines, Power 0 like the piece in the bag).
+        /// </summary>
+        void ShowFound(string itemId)
+        {
+            var def = Db.Item(itemId);
+            moveTarget = null;
+            var card = new NewsItem
+            {
+                Title = def.Name, Sub = ItemUi.OneOfAKind, Color = Palette.TextGold,
+                Text = string.Join(((char)10).ToString(), ItemUi.ItemLines(def, new GearTraits()).Where(l => !string.IsNullOrEmpty(l))),
+                Picture = new FeaturePicture { Items = new List<string> { itemId } },
+            };
+            NewsCard(new List<NewsItem> { card }, 0, "Found!");
         }
 
         /// <summary>It was a mimic: it jumps up, and the fight starts.</summary>

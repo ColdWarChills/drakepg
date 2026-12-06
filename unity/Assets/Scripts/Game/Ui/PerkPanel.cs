@@ -16,7 +16,7 @@ namespace Drakepg
     public static class PerkPanel
     {
         // The picker: 980 x 600. Cards 430 x 290 side by side, the "You carry" strip under them, Take at the bottom.
-        const float PickW = 980, PickH = 600, CardW = 430, CardH = 290, CardY = 92, StripY = 390, StripH = 132, TakeY = 559;
+        const float PickW = 980, PickH = 600, CardW = 430, CardH = 290, CardY = 92, StripY = 390, StripH = 142, TakeY = 565;
         // The Perks page: 980 x 600. A Level label and two cards per pair, the strip at the bottom.
         const float AllW = 980, AllH = 600, AllTop = 94, AllStripY = 440;
 
@@ -325,7 +325,7 @@ namespace Drakepg
 
         /// <summary>
         /// The strip under the cards: each carried skill (its drawing, name and what it does with statuses) and each worn status
-        /// ring (`+N% on Status`). Returns what marks the ones a perk works with (gold outline, the rest dimmed); null clears it.
+        /// ring (`+N% on Status`) and each worn named piece (its boon line). Returns what marks the ones a perk works with (gold outline, the rest dimmed); null clears it.
         /// </summary>
         static Action<PerkWorksWith> StripView(VisualElement parent, Player player, float x, float y, float w, float h)
         {
@@ -334,7 +334,9 @@ namespace Drakepg
             var cells = new List<(VisualElement cell, VisualElement outline, string id, bool item)>();
             var skills = player.CarriedSkills;
             var rings = player.WornPieces.Where(p => p.def.IsAccessory && p.def.Payoff != null).ToList();
-            var count = skills.Count + rings.Count;
+            // Worn named pieces (their boons count like a perk's); a status ring that is also named keeps its one cell above.
+            var named = player.WornPieces.Where(p => ItemUi.IsNamed(p.def) && p.def.Payoff == null).ToList();
+            var count = skills.Count + rings.Count + named.Count;
             if (count == 0)
             {
                 Ui.Text(box, 14, 52, "No skills carried yet.", 17, Palette.TextDim);
@@ -371,6 +373,18 @@ namespace Drakepg
                 Fit(Ui.Text(cell, 4, 44, def.Name, 15, Palette.Text, true, align: TextAnchor.UpperCenter), cw - 8, 20, false);
                 var value = JsMath.Str(Items.AccessoryValue(def.Payoff.Bonus * 100, gear));
                 Fit(Ui.Text(cell, 4, 64, $"+{value}% on {Db.Status(def.Payoff.Status).Name}", 15, Palette.TextDim, wrap: cw - 8, align: TextAnchor.UpperCenter), cw - 8, 36, true);
+                cells.Add((cell, outline, def.Id, true));
+            }
+            for (int i = 0; i < named.Count; i++)
+            {
+                var (def, gear) = named[i];
+                var (cell, outline) = Cell(skills.Count + rings.Count + i);
+                ItemUi.DrawItemIcon(cell, cw / 2, 20, 40, def);
+                // A named piece's name and boon line are longer than a skill's tag: set a little smaller, and three lines tall, so both
+                // read whole even with eight cells in the row (the full card is on hover).
+                Fit(Ui.Text(cell, 4, 42, def.Name, cw >= 165 ? 15 : 13, Palette.Text, true, align: TextAnchor.UpperCenter), cw - 8, 18, false);
+                Fit(Ui.Text(cell, 4, 60, string.Join(" ", Perks.GearBoonLines(def, gear)), 13, Palette.TextDim, wrap: cw - 8, align: TextAnchor.UpperCenter), cw - 8, h - 32 - 60, true);
+                Tooltip.Attach(cell, () => ItemUi.TipText(def, gear));
                 cells.Add((cell, outline, def.Id, true));
             }
 

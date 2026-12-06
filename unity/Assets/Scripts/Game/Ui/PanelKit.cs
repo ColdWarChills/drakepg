@@ -348,6 +348,7 @@ namespace Drakepg
                         if (rt != "") lines.Add(rt);
                     }
                     if (def.Payoff != null) lines.Add(ItemUi.PayoffLine(def, g));
+                    lines.AddRange(Perks.GearBoonLines(def, g));
                     break;
                 }
                 case "scroll":

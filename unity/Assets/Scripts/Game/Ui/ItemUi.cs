@@ -584,6 +584,8 @@ namespace Drakepg
                     var rt = ResistText(res, "Resists ");
                     if (rt != "") lines.Add(rt);
                     if (def.Payoff != null) lines.Add(PayoffLine(def, g));
+                    // A named piece: its boon lines at its own Power roll and Sigil.
+                    lines.AddRange(Perks.GearBoonLines(def, g));
                     break;
                 }
                 case "consumable":
@@ -599,6 +601,24 @@ namespace Drakepg
                     break;
             }
             return lines;
+        }
+
+        /// <summary>The mark of a named piece: said once, on its card.</summary>
+        public const string OneOfAKind = "One of a kind";
+
+        /// <summary>Is it a named find (a ring or necklace with a boon of its own)?</summary>
+        public static bool IsNamed(ItemDef def) => def != null && def.IsAccessory && def.Boons != null && def.Boons.Count > 0;
+
+        /// <summary>
+        /// A piece's title and body for a hover note: its name, then its lines (a named piece leads with "One of a kind").
+        /// The one builder every icon-with-a-tooltip uses, so the lines are the card's own.
+        /// </summary>
+        public static (string title, string body) TipText(ItemDef def, GearTraits g = null)
+        {
+            var lines = new List<string>();
+            if (IsNamed(def)) lines.Add(OneOfAKind);
+            lines.AddRange(ItemLines(def, g).Where(l => !string.IsNullOrEmpty(l)));
+            return (ItemName(def, g), string.Join(((char)10).ToString(), lines));
         }
 
         /// <summary>A status ring's line at its Power roll: "+15% damage on a target with Burn."</summary>
@@ -840,6 +860,20 @@ namespace Drakepg
                     });
                 }
             }
+            return lines;
+        }
+
+        /// <summary>
+        /// Boons that wearing `def` instead of what is in the slot would add (good) or take away (bad), one line each. Two pieces
+        /// with the same line (a plain ring against a plain ring: none at all) cancel out.
+        /// </summary>
+        public static List<CompareLine> BoonCompareLines(ItemDef def, GearTraits g, ItemDef equippedDef, GearTraits equippedGear)
+        {
+            var lines = new List<CompareLine>();
+            var now = IsNamed(equippedDef) ? Perks.GearBoonLines(equippedDef, equippedGear ?? new GearTraits()) : new List<string>();
+            var next = IsNamed(def) ? Perks.GearBoonLines(def, g ?? new GearTraits()) : new List<string>();
+            foreach (var l in next.Where(l => !now.Contains(l))) lines.Add(new CompareLine { Text = $"Gains: {l}", Tone = "good" });
+            foreach (var l in now.Where(l => !next.Contains(l))) lines.Add(new CompareLine { Text = $"Loses: {l}", Tone = "bad" });
             return lines;
         }
 

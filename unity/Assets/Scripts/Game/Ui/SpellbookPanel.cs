@@ -171,9 +171,9 @@ namespace Drakepg
             var kind = SkillUi.KindWord(s);
             Ui.Text(c, CardX + 8, CardY + 92, $"{PanelKit.Num(s.MpCost)} MP{cd}{(kind != null ? $"  ·  {kind}" : "")}", 18, Palette.TextGold);
             var payoff = SkillUi.PayoffLine(s);
-            // What the hero's perks change on a skill he knows: a line of its own under the description.
+            // What the hero's bonuses (perks and worn named pieces) change on a skill he knows: a line of its own under the description.
             var perkNotes = entry.Known ? SkillUi.PerkNotes(player, s) : new List<string>();
-            var perks = perkNotes.Count > 0 ? "Perks: " + string.Join(", ", perkNotes) : null;
+            var perks = perkNotes.Count > 0 ? "Bonus: " + string.Join(", ", perkNotes) : null;
             var description = payoff != null ? $"{s.FullDescription}\n{payoff}" : s.FullDescription;
             if (perks != null) description += "\n" + perks;
             Ui.Text(c, CardX + 8, CardY + 124, description, 18, Palette.Text, wrap: CardW - 16);

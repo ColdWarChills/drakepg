@@ -597,7 +597,7 @@ namespace Drakepg
                 // "Fine 52%" / "Sigil of Dusk" under gear names.
                 if (c.Def.IsGear)
                 {
-                    var sub = c.Info.Sigil != null ? Items.SigilNames[c.Info.Sigil] : ItemUi.GradeLabel(c.Info);
+                    var sub = c.Info.Sigil != null ? Items.SigilNames[c.Info.Sigil] : ItemUi.IsNamed(c.Def) ? ItemUi.OneOfAKind : ItemUi.GradeLabel(c.Info);
                     var subLabel = Ui.Text(card, 0, 54, sub, 13, Palette.TextDim, ax: 0.5f);
                     label.RegisterCallback<GeometryChangedEvent>(_ => subLabel.style.top = 36 + label.layout.height);
                 }
@@ -697,17 +697,30 @@ namespace Drakepg
                 Anim.After(0.25f, () => Fx.Confetti(World, BehindSheet));
                 Sfx.Play("victory");
                 Ui.Text(Root, cx, 240, $"Floor {t.Floor} cleared!", 28, Palette.Text, true, 0.5f, 0.5f);
+                // Gear on a first clear: the Sigil piece and the milestone's named piece, revealed like drops.
+                var reveal = new List<ItemGrant>();
                 if (t.Clear != null)
                 {
-                    var marks = Ui.Text(Root, cx, 290, "+0 marks", 30, Palette.TextGold, true, 0.5f, 0.5f);
+                    var anchors = t.Clear.Anchors ?? 0;
+                    // The marks, and the milestone's Anchor Stones beside them (like XP and gold on the Victory card).
+                    var marks = Ui.Text(Root, anchors > 0 ? cx - 150 : cx, 290, "+0 marks", 30, Palette.TextGold, true, 0.5f, 0.5f);
                     CountUp(marks, t.Clear.Marks, " marks", 0.4f);
-                    // Gear (the Sigil piece) revealed like a drop.
-                    var gear = t.Clear.Items.Where(g => Db.Item(g.ItemId).IsGear).ToList();
-                    if (gear.Count > 0) DropReveal(cx, 360, gear, data.Lost);
+                    if (anchors > 0)
+                    {
+                        var stones = Ui.Text(Root, cx + 170, 290, "+0", 30, Palette.TextGood, true, 0.5f, 0.5f);
+                        CountUp(stones, anchors, $" {Db.Item(Rework.AnchorStone).Name}{(anchors == 1 ? "" : "s")}", 0.6f);
+                    }
+                    reveal.AddRange(t.Clear.Items.Where(g => Db.Item(g.ItemId).IsGear));
+                    if (t.Clear.Prize != null) reveal.Add(new ItemGrant { ItemId = t.Clear.Prize });
+                    if (reveal.Count > 0) DropReveal(cx, 360, reveal, data.Lost);
                 }
                 else Ui.Text(Root, cx, 290, "Practice run: this floor paid out on its first clear.", 20, Palette.TextDim, false, 0.5f, 0.5f);
-                var hasGear = t.Clear?.Items.Any(g => Db.Item(g.ItemId).IsGear) == true;
-                Ui.Text(Root, cx, hasGear ? 470 : 400, $"Marks: {player.Data.Tower.Marks}   ·   Best floor: {player.Data.Tower.Best} / {Tower.LastFloor}", 19, Palette.TextDim, false, 0.5f, 0.5f);
+                var hasGear = reveal.Count > 0;
+                var statsY = hasGear ? 470 : 400;
+                Ui.Text(Root, cx, statsY, $"Marks: {player.Data.Tower.Marks}   ·   Best floor: {player.Data.Tower.Best} / {Tower.LastFloor}", 19, Palette.TextDim, false, 0.5f, 0.5f);
+                // A named piece that did not fit the bag stays with the Warden (the Spire panel hands it over when there is room).
+                var held = t.Clear?.Lost.Select(g => Db.Item(g.ItemId)).FirstOrDefault(ItemUi.IsNamed);
+                if (held != null) Ui.Text(Root, cx, hasGear ? statsY + 34 : 345, $"Bag full: the Warden keeps your {held.Name}.", 19, Palette.TextBad, true, 0.5f, 0.5f);
                 if (t.Next is int next) TowerButtons("Next floor", () => TowerPanel.StartFloor(player, next), 560);
                 else ContinueButton("Back", ToRoom(data.Back), 560);
             }

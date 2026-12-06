@@ -2185,8 +2185,12 @@ namespace Drakepg
                 }
                 case "boon":
                 {
-                    // A perk's own gain (Momentum: a COMBO hit gives MP back), shown like Rage's.
-                    var perkName = battle.Player.Data.Perks.Select(Db.Perk).FirstOrDefault(pk => pk.Boon.Kind == e.Boon)?.Name ?? "Combo";
+                    // A boon's own gain (a COMBO hit gives MP back), shown like Rage's, under the name of where it comes from: the perk
+                    // (Momentum), the worn piece (Echo Pendant), or just COMBO when both (or more than one) give it.
+                    var sources = battle.Player.Data.Perks.Select(Db.Perk).Where(pk => pk.Boon.Kind == e.Boon).Select(pk => pk.Name)
+                        .Concat(battle.Player.WornPieces.Where(w => w.def.IsAccessory && w.def.Boons != null && w.def.Boons.Any(bn => bn.Kind == e.Boon)).Select(w => w.def.Name))
+                        .ToList();
+                    var perkName = sources.Count == 1 ? sources[0] : "COMBO";
                     Float(PlayerX + 70, GroundY - 170, $"{perkName} +{JsMath.Str(e.Mp)} MP", Palette.TextMagic, 22);
                     PushLog($"Combo: +{JsMath.Str(e.Mp)} MP.");
                     ShowMp();

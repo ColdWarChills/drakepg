@@ -76,7 +76,9 @@ namespace Drakepg
                     ItemUi.Icon(c, x + Cell / 2, y + Cell / 2, Cell, entry.Def, entry.Gear);
                     if (entry.Qty > 1) Ui.Text(c, x + Cell - 5, y + Cell - 3, entry.Qty.ToString(), 15, null, true, 1, 1, stroke: true);
                     var hit = Ui.Rect(c, x, y, Cell, Cell, Color.clear, 8, 0, null, true);
-                    Tooltip.Attach(hit, ItemUi.ItemName(entry.Def, entry.Gear), ItemUi.ItemLines(entry.Def, entry.Gear).FirstOrDefault() ?? "");
+                    // A named piece shows all its lines (its boon is the point of it); the rest their first.
+                    if (ItemUi.IsNamed(entry.Def)) Tooltip.Attach(hit, () => ItemUi.TipText(entry.Def, entry.Gear));
+                    else Tooltip.Attach(hit, ItemUi.ItemName(entry.Def, entry.Gear), ItemUi.ItemLines(entry.Def, entry.Gear).FirstOrDefault() ?? "");
                     hit.RegisterCallback<PointerEnterEvent>(_ => hit.style.backgroundColor = Hover);
                     hit.RegisterCallback<PointerLeaveEvent>(_ => hit.style.backgroundColor = Color.clear);
                     hit.RegisterCallback<PointerDownEvent>(e =>

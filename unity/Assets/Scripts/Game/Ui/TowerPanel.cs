@@ -37,12 +37,22 @@ namespace Drakepg
         /// <summary>"Dawn" for dawn.</summary>
         static string SigilName(string tier) => char.ToUpperInvariant(tier[0]) + tier.Substring(1);
 
-        /// <summary>"10 marks", "30 marks" (5th floors), "30 marks + a Dawn Sigil piece".</summary>
+        /// <summary>"2 Anchor Stones", "1 Anchor Stone" (the name is the item's).</summary>
+        public static string AnchorsText(int n) => $"{n} {Db.Item(Rework.AnchorStone).Name}{(n == 1 ? "" : "s")}";
+
+        /// <summary>"10 marks", "30 marks + Blightthorn Ring" (a named piece), "60 marks + a Dawn Sigil piece + 2 Anchor Stones" (every 10th floor).</summary>
         public static string RewardText(int floor)
         {
-            var marks = $"{Tower.MarksFor(floor)} marks";
-            if (floor % 10 == 0) return $"{marks} + a {SigilName(Tower.FlightOf(floor).Sigil)} Sigil piece";
-            return marks;
+            var parts = new List<string> { $"{Tower.MarksFor(floor)} marks" };
+            if (floor % 10 == 0)
+            {
+                var tier = SigilName(Tower.FlightOf(floor).Sigil);
+                parts.Add($"{("AEIOU".IndexOf(tier[0]) >= 0 ? "an" : "a")} {tier} Sigil piece");
+            }
+            var m = Tower.Milestone(floor);
+            if (m?.ItemId != null) parts.Add(Db.Item(m.ItemId).Name);
+            if (m?.Anchors is int n && n > 0) parts.Add(AnchorsText(n));
+            return string.Join(" + ", parts);
         }
 
         static string LockText(FlightDef flight)
@@ -55,6 +65,14 @@ namespace Drakepg
         public static UiModal Open(Player player, NpcDef warden, Action onChange, bool trade = false)
         {
             var modal = new UiModal(W, H, "The Spire", () => { }, log: "tower");
+            // What the Warden owed him (a milestone cleared before it paid, or lost to a full bag) is handed over as the panel opens.
+            // Once per opening; a piece that still doesn't fit stays owed, and the next opening with room gives it.
+            Claimed handed = null;
+            if (Tower.Owed(player).Count > 0)
+            {
+                handed = Tower.ClaimOwed(player);
+                onChange?.Invoke();
+            }
             var rng = new SystemRng();
             int? selected = null;
             string note = null;
@@ -201,7 +219,40 @@ namespace Drakepg
             }
 
             Render();
+            if (handed != null && (handed.Prizes.Count > 0 || handed.Anchors > 0 || handed.Lost.Count > 0)) HandOver(handed);
             return modal;
+        }
+
+        /// <summary>
+        /// The Warden's hand-over, a small sheet over the panel: a row per piece ("The Warden hands you ...", its boon line under
+        /// it), the Anchor Stones, and for a piece that did not fit the bag why it is still held.
+        /// </summary>
+        static void HandOver(Claimed got)
+        {
+            const float w = 580;
+            var rows = new List<(string title, string line, ItemDef icon, Color color)>();
+            foreach (var id in got.Prizes)
+            {
+                var def = Db.Item(id);
+                rows.Add(($"The Warden hands you {def.Name}", string.Join("  ", Perks.GearBoonLines(def)), def, Palette.TextGold));
+            }
+            if (got.Anchors > 0) rows.Add(($"+{AnchorsText(got.Anchors)}", null, Db.Item(Rework.AnchorStone), Palette.TextGood));
+            foreach (var id in got.Lost)
+                rows.Add(($"Make room in your bag: the Warden holds your {Db.Item(id).Name}.", null, Db.Item(id), Palette.TextBad));
+            const float top = 76, step = 74, buttonRoom = 84;
+            var h = top + rows.Count * step + buttonRoom;
+            UiModal modal = null;
+            modal = new UiModal(w, h, "From the Warden", () => { }, log: "tower handover");
+            var c = modal.Content;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var y = top + i * step;
+                var r = rows[i];
+                ItemUi.Icon(c, 62, y + 30, 52, r.icon);
+                Ui.Text(c, 106, y + 2, r.title, 18, r.color, true, wrap: w - 140);
+                if (r.line != null) Ui.Text(c, 106, y + 30, r.line, 15, Palette.TextDim, wrap: w - 140);
+            }
+            new UiButton(c, w / 2, h - 44, "Got it", () => modal.Close(), 180, 48);
         }
 
         static string VendorName(VendorDef v) => v.Kind switch
@@ -247,7 +298,13 @@ namespace Drakepg
                 tx += 22 + tw.Name.Length * 7.6f + 14;
             }
             var state = cleared ? "✔ Cleared" : isNext ? $"Next: {RewardText(floor)}" : open ? RewardText(floor) : "Locked";
-            Ui.Text(card, 140, 50, state, 14, cleared ? Palette.TextGood : isNext ? Palette.TextGold : Palette.TextDim);
+            Ui.Text(card, 140, 50, state, state.Length > 44 ? 13 : 14, cleared ? Palette.TextGood : isNext ? Palette.TextGold : Palette.TextDim);
+            // A named piece waits on this floor: its icon at the right, the item card's own lines on hover.
+            if (Tower.Milestone(floor)?.ItemId is string prizeId)
+            {
+                var prize = Db.Item(prizeId);
+                Tooltip.Attach(ItemUi.Icon(card, CardW - 32, 48, 36, prize), () => ItemUi.TipText(prize));
+            }
             card.RegisterCallback<PointerUpEvent>(e =>
             {
                 if (GameRoot.I.Screen?.InputEnabled == false) return;
