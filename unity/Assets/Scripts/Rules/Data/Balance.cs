@@ -47,6 +47,8 @@ namespace Drakepg.Rules
         public LuckyTuning Lucky;
         public Dictionary<string, double> DropReveal;
         public GuildTuning Guild;
+        public TutorialTuning Tutorial;
+        public DangerTuning Danger;
         public double RespawnSeconds;
         public ChestTuning Chest;
         public double WalkSpeed, MonsterWanderSpeed, MonsterChaseSpeed, MonsterAggroRange, FleeGraceSeconds, RetryGraceSeconds;
@@ -183,6 +185,16 @@ namespace Drakepg.Rules
         public int[] HoneGain;
         public double HoneDriftChance;
         public int[] HoneDrift;
+    }
+
+    public class TutorialTuning
+    {
+        public double PotionBelow;
+    }
+
+    public class DangerTuning
+    {
+        public int Gap;
     }
 
     public class EnrageTuning

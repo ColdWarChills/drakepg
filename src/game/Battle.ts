@@ -109,6 +109,8 @@ export class Battle {
   rewards: Rewards | null = null;
   /** XP and gold multiplier (repeat boss fights give less). Set before the battle ends. */
   rewardScale = 1;
+  /** The gate guard's tutorial fight: a health potion drunk in it restores all HP and MP (BALANCE.tutorial). Set before the first turn. */
+  tutorial = false;
   /** The area this fight is in: its Guild gather hunts may drop their item. Set before the battle ends. */
   zoneId?: string;
   /** Telegraphed attack the enemy is winding up; it lands on its next turn. */
@@ -279,6 +281,10 @@ export class Battle {
     const item = db.item(itemId);
     const restored = this.player.useConsumable(itemId);
     if (!restored) return [];
+    if (this.tutorial && item.type === 'consumable' && item.restore.hp) {
+      restored.hp += this.player.heal(this.player.maxHp);
+      restored.mp += this.player.restoreMp(this.player.maxMp);
+    }
     const events: BattleEvent[] = [
       { kind: 'heal', source: 'player', move: item.name, moveId: item.id, hp: restored.hp, mp: restored.mp },
     ];

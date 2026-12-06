@@ -38,7 +38,17 @@ namespace Drakepg
             Ui.Size(layer, W, H);
             modal.Content.Add(layer);
             Draw(layer, player, onChange);
+            // The explainer lives here, not in a "New!" card on arrival: the bank's own info button.
+            new UiButton(modal.Content, 70, 28, "Info", Explain, 90, 36, 16);
             return modal;
+        }
+
+        /// <summary>The bank's explainer: its feature text (src/data/features.ts) on a small sheet.</summary>
+        static void Explain()
+        {
+            var info = new UiModal(560, 250, "Bank", () => { }, log: "bank_info");
+            Ui.Text(info.Content, 280, 90, Db.Feature("bank").Text, 20, Palette.Text, false, 0.5f, 0, wrap: 480, align: TextAnchor.UpperCenter);
+            new UiButton(info.Content, 280, 196, "Got it", () => info.Close(), 160, 46, 20);
         }
 
         static List<Entry> Entries(List<Gear> gear, List<InventoryEntry> stacks)

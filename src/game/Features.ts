@@ -35,7 +35,7 @@ export interface News {
 export function unseenNews(player: Player): News {
   const seen = new Set(player.data.seen);
   return {
-    features: db.features().filter((f) => featureOn(player, f.id) && !seen.has(`feature:${f.id}`)),
+    features: db.features().filter((f) => !f.quiet && featureOn(player, f.id) && !seen.has(`feature:${f.id}`)),
     skills: player.knownSkills.filter((s) => !seen.has(`skill:${s.id}`)),
   };
 }

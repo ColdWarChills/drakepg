@@ -14,15 +14,13 @@ export const QUESTS: QuestDef[] = [
     objective: { kind: 'kill', monsterId: 'thornheart', count: 1 },
     goal: 'Defeat the Thornheart',
     offer: [
-      'The moss, the bandits, the imps... it all points to one thing.',
-      'An ancient heartwood tree has woken in the hollow past the Deep Thornwood. The Thornheart.',
-      'Watch it closely. When it gathers its strength, brace yourself: Defend, or heal.',
+      'An ancient heartwood tree has woken in the hollow past the Deep Thornwood: the Thornheart.',
+      'When it gathers its strength, brace yourself: Defend, or heal.',
     ],
-    reminder: 'The Thornheart waits in the hollow past the Deep Thornwood. Stock up on potions first.',
+    reminder: 'The Thornheart waits in the hollow past the Deep Thornwood.',
     complete: [
-      'You did it. Listen... the forest is already quieter.',
+      'You did it. The forest is already quieter.',
       'This was carved from the Thornheart itself. It belongs with you now.',
-      'I fear this is only the beginning. But tonight, Brindlemoor celebrates you.',
     ],
     rewards: {
       xp: 250,
@@ -32,6 +30,8 @@ export const QUESTS: QuestDef[] = [
       classBooks: { warrior: 'shield_bash', mage: 'meteor', rogue: 'expose_weakness' },
     },
     endsChapter: 'Chapter 1: The Restless Thornwood',
+    // Pointed at Tobin's stall until the hero carries 5 potions (counts itself done).
+    prep: { itemId: 'health_potion', count: 5, npcId: 'tobin' },
   },
 
   // Chapter 2: Rising Waters

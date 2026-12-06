@@ -191,11 +191,9 @@ namespace Drakepg
             Fonts.Title(Ui.Text(box, mid, top + 30, cls.Name, 32, Palette.TextGold, false, 0.5f, 0.5f));
             Ui.Text(box, mid, top + 66, cls.Tagline, 17, Palette.Text, ax: 0.5f, ay: 0.5f, wrap: CardW - 40, align: TextAnchor.MiddleCenter);
             Ui.Text(box, mid, top + 106, string.Join("   ", Stat.Keys.Select(k => $"{Player.StatLabels[k]} {cls.Stats[k]}")), 16, Palette.TextDim, ax: 0.5f, ay: 0.5f);
-            var early = cls.Skills.Where(s => s.Level <= 4).ToList();
-            var later = cls.Skills.Count - early.Count;
-            var parts = early.Select(s => Db.Skill(s.SkillId).Name + (s.Level > 1 ? $" (Lv {s.Level})" : "")).ToList();
-            if (later > 0) parts.Add($"+{later} more by Lv {cls.Skills.Max(s => s.Level)}");
-            Ui.Text(box, mid, top + 150, string.Join("  ·  ", parts), 15, Palette.TextMagic, ax: 0.5f, ay: 0.5f, wrap: CardW - 40, align: TextAnchor.MiddleCenter);
+            // Only the opening skill: the rest of the list is a lot to take in on the first screen (his note 1, 2026-12-06).
+            var first = cls.Skills.Where(s => s.Level <= 1).Select(s => Db.Skill(s.SkillId).Name);
+            Ui.Text(box, mid, top + 150, "Starts with " + string.Join(" and ", first), 16, Palette.TextMagic, ax: 0.5f, ay: 0.5f, wrap: CardW - 40, align: TextAnchor.MiddleCenter);
             // Its number key on a sewing button, like the battle buttons.
             Felt.SewnButton(box, -8, -10, $"{index + 1}", fontSize: 16);
             cards.Add(card);

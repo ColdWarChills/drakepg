@@ -694,6 +694,8 @@ export interface FeatureDef {
   unlockedByVisit?: string[];
   /** Switched off for now: never unlocks or gets announced (the code stays for later). */
   disabled?: boolean;
+  /** On, but never announced with a "New!" card: it is met by playing, or has an info button where it lives (its `text` is that explainer). */
+  quiet?: boolean;
   /** The picture on its "New!" card (Unity): a picture from the game (`art` key), or items drawn as in the bag. */
   picture?: FeaturePicture;
 }
@@ -883,4 +885,14 @@ export interface QuestDef {
   rewards: { xp: number; gold: number; items?: string[]; classItems?: Partial<Record<ClassId, string>>; classBooks?: Partial<Record<ClassId, string>> };
   /** Last quest of a chapter: shows the chapter-complete banner. */
   endsChapter?: string;
+  /** Get ready first: the hero is pointed at a seller until they carry this many (the tracker line and the seller's marker; it counts itself done, nothing is saved). */
+  prep?: QuestPrep;
+}
+
+/** `QuestDef.prep`: stock up on `count` of an item, sold by an NPC. */
+export interface QuestPrep {
+  itemId: string;
+  count: number;
+  /** The NPC who sells it (their name and room are the pointer). */
+  npcId: string;
 }

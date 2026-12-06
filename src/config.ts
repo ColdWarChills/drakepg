@@ -302,6 +302,13 @@ export const BALANCE = {
 
   // Exploration
   /**
+   * The first fight (a gate guard, src/game/Travel.ts isGuard) is a tutorial that cannot be failed: below `potionBelow`
+   * of max HP the fight points at the Items button, and a health potion drunk in it restores all HP and MP.
+   * Danger: an exit into an area whose lowest recommended level is `danger.gap` or more above the hero's level wears a red mark.
+   */
+  tutorial: { potionBelow: 0.5 },
+  danger: { gap: 3 },
+  /**
    * A fight room short of its monsters gets one back per this many seconds. Unity: the room's clock runs while you
    * stand in it or are away and stops during a fight from it (`RoomRefill` in Rules/Session.cs). Web: only while you are away.
    */

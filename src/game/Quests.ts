@@ -123,6 +123,21 @@ export function nextBoss(player: Player): { quest: QuestDef; monster: MonsterDef
   return { quest, monster: db.monster(room.boss!.monsterId), roomId: room.id };
 }
 
+/** What the hero still has to stock up on (`QuestDef.prep`): the first open quest's with fewer of the item than it asks. Null when nothing is owed. */
+export function questPrep(player: Player): { itemId: string; have: number; need: number; npcId: string; roomId: string } | null {
+  for (const q of db.quests()) {
+    if (!q.prep) continue;
+    const status = questStatus(player, q);
+    if (status !== 'available' && status !== 'active') continue;
+    const have = player.countItem(q.prep.itemId);
+    if (have >= q.prep.count) continue;
+    const room = ROOMS.find((r) => r.npcs?.some((n) => n.id === q.prep!.npcId));
+    if (!room) continue;
+    return { itemId: q.prep.itemId, have, need: q.prep.count, npcId: q.prep.npcId, roomId: room.id };
+  }
+  return null;
+}
+
 /** Quests in progress, for the on-screen tracker. */
 export function activeQuests(player: Player): { quest: QuestDef; status: QuestStatus; count: number }[] {
   return db

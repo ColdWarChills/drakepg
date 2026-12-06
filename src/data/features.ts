@@ -10,6 +10,7 @@ export const FEATURES: FeatureDef[] = [
   // (v12) only remembers the town of the area it was in, and the road to them runs through Brindlemoor anyway.
   {
     id: 'elites',
+    quiet: true,
     name: 'Elite monsters',
     text: 'Now and then a monster spawns as an Elite: bigger, glowing gold, with one affix. Tougher, but 3x XP and gold and a guaranteed piece of gear.',
     short: 'Tougher, 3x XP and gold, always drop gear.',
@@ -18,6 +19,7 @@ export const FEATURES: FeatureDef[] = [
   },
   {
     id: 'chests',
+    quiet: true,
     name: 'Treasure chests',
     text: 'Some monster rooms hide a chest. Walk into it for gold, materials and often gear.',
     short: 'Some monster rooms hide a chest.',
@@ -26,6 +28,7 @@ export const FEATURES: FeatureDef[] = [
   },
   {
     id: 'bank',
+    quiet: true,
     name: 'Bank',
     text: 'Your own storage, opened from the Menu in any town. Keep gear and items you are not carrying, and buy more rows for gold.',
     short: 'Store gear and items in any town.',

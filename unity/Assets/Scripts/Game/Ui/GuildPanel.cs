@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Drakepg.Rules;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -41,12 +42,33 @@ namespace Drakepg
             return box;
         }
 
-        /// <summary>"+225 XP  +94 g  +2 rank pts" (testing rates included).</summary>
-        static string RewardText(Player player, Hunt h)
+        /// <summary>
+        /// What a hunt pays, as a row of chips so it reads at a glance (his note 17, 2026-12-06): XP, gold and rank points, each
+        /// its own color, under a plain "Reward" word. Testing rates included. Drawn with its top-left at (x, y).
+        /// </summary>
+        static void RewardChips(VisualElement c, float x, float y, Player player, Hunt h)
         {
+            var row = new VisualElement { pickingMode = PickingMode.Ignore };
+            Ui.Place(row, x, y);
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.alignItems = Align.Center;
+            void Add(VisualElement e)
+            {
+                e.style.marginRight = 6;
+                row.Add(e);
+            }
+            var word = Ui.Text(null, 0, 0, "Reward", 15, Palette.TextDim);
+            word.style.position = Position.Relative;
+            word.style.left = 0;
+            word.style.top = 0;
+            word.style.marginRight = 8;
+            row.Add(word);
+            Add(Felt.Chip($"+{PanelKit.Num(h.Xp * Cheats.Rates)} XP", Palette.Xp, 15, 1));
+            Add(Felt.Chip($"+{PanelKit.Num(h.Gold * Cheats.Rates)} g", Palette.Gold, 15, 2));
             var pts = Guild.HuntPoints(player, h);
-            var ptsText = player.Data.Guild.Rank >= Guild.MaxRank ? "" : pts > 0 ? $"  +{pts} rank pt{(pts > 1 ? "s" : "")}" : "  no rank pts";
-            return $"+{PanelKit.Num(h.Xp * Cheats.Rates)} XP  +{PanelKit.Num(h.Gold * Cheats.Rates)} g{ptsText}";
+            if (player.Data.Guild.Rank < Guild.MaxRank && pts > 0)
+                Add(Felt.Chip($"+{pts} rank pt{(pts > 1 ? "s" : "")}", RankColor(Guild.RankId(player.Data.Guild.Rank + 1)), 15, 3));
+            c.Add(row);
         }
 
         class Message
@@ -102,7 +124,7 @@ namespace Drakepg
                 var waiting = Quests.WaitingOnRank(player);
                 var sub = waiting != null
                     ? $"Next story quest ({waiting.Name}) needs Rank {waiting.RequiresRank}."
-                    : $"Hunts done: {g.Done}. You may take hunts up to Rank {Guild.RankId(Guild.MaxHuntRank(player))}.";
+                    : $"Hunts up to Rank {Guild.RankId(Guild.MaxHuntRank(player))} · done: {g.Done}";
                 Ui.Text(c, 122, 116, sub, 15, waiting != null ? Palette.TextGood : Palette.TextDim);
                 var line = clerk.Dialogue != null && clerk.Dialogue.Count > 0 ? clerk.Dialogue[0] : "";
                 Ui.Text(c, 1130, 58, $"{clerk.Name}: \"{line}\"", 15, Palette.TextDim, false, 1, 0, 430, align: TextAnchor.UpperRight);
@@ -148,7 +170,7 @@ namespace Drakepg
                     if (count > 0) Ui.Rect(c, 92, y + 84 - 6, Mathf.Max(8, pw * count / hunt.Count), 12, ready ? Design.Hex(0x7ddc7d) : Palette.Xp, 4);
                     Ui.Text(c, 92 + pw + 10, y + 84, ready ? $"{count}/{hunt.Count} Done!" : $"{count}/{hunt.Count}", 15,
                         ready ? Palette.TextGood : Palette.Text, ready, 0, 0.5f);
-                    Ui.Text(c, 92, y + 58, RewardText(player, hunt), 15, Palette.TextGold);
+                    RewardChips(c, 92, y + 56, player, hunt);
                     if (!ready) MapButton(c, 490, y + 24, 110, 34, hunt);
                     if (ready)
                     {
@@ -212,7 +234,7 @@ namespace Drakepg
                     Ui.Text(c, 650, y + 6, Guild.Title(hunt), 18, hunt.Kind == "elite" ? Palette.TextGold : Palette.Text, true);
                     OneLine(Ui.Text(c, 650, y + 29, Guild.Where(player, hunt), 15, Palette.TextDim), 275);
                     MapButton(c, 970, y + 34, 76, 40, hunt);
-                    Ui.Text(c, 650, y + 47, RewardText(player, hunt), 15, Palette.TextGold);
+                    RewardChips(c, 650, y + 44, player, hunt);
                     new UiButton(c, 1065, y + 34, "Take", () =>
                     {
                         if (!Guild.TakeHunt(player, key)) return;
@@ -265,13 +287,25 @@ namespace Drakepg
                 var m = row.Monster;
                 var y = y0 + i * step;
                 RowCard(c, y, h, row.Beaten);
-                BeatenMark(c, 62, y + h / 2, row.Beaten, row.Beaten ? "Beaten" : "Not beaten yet",
+                // A tap anywhere on the row opens the boss's page (under the marks and icons, which keep their own hovers).
+                var hit = Ui.Rect(c, 30, y, 1100, h, Color.clear, 10, 0, null, true);
+                hit.RegisterCallback<PointerEnterEvent>(_ => hit.style.backgroundColor = new Color(1, 1, 1, 0.05f));
+                hit.RegisterCallback<PointerLeaveEvent>(_ => hit.style.backgroundColor = Color.clear);
+                hit.RegisterCallback<PointerDownEvent>(e =>
+                {
+                    if (e.button != 0) return;
+                    e.StopPropagation();
+                    OpenBossPage(player, row);
+                });
+                BeatenMark(c, 54, y + h / 2, row.Beaten, row.Beaten ? "Beaten" : "Not beaten yet",
                     row.Beaten ? "It stays in its room for rematches." : $"It waits in {row.Room}.");
-                Ui.Text(c, 96, y + 6, m.Name, 20, Palette.Text, true);
-                Ui.Text(c, 96, y + 34, $"{row.Room}, {row.Land}", 15, Palette.TextDim);
-                Ui.Text(c, 450, y + h / 2, $"Lv {m.Level}", 20, Palette.TextGold, true, ay: 0.5f);
+                BossPortrait(c, 84, y + 3, h - 6, row);
+                Ui.Text(c, 160, y + 6, row.Seen ? m.Name : "???", 20, row.Seen ? Palette.Text : Palette.TextDim, true);
+                Ui.Text(c, 160, y + 34, row.Seen ? $"{row.Room}, {row.Land}" : "Not seen yet", 15, Palette.TextDim);
+                Ui.Text(c, 500, y + h / 2, $"Lv {m.Level}", 20, Palette.TextGold, true, ay: 0.5f);
+                if (!row.Seen) continue;
                 var icons = new VisualElement { pickingMode = PickingMode.Ignore };
-                Ui.Place(icons, 560, y + h / 2, 0, 0.5f);
+                Ui.Place(icons, 590, y + h / 2, 0, 0.5f);
                 icons.style.flexDirection = FlexDirection.Row;
                 icons.style.alignItems = Align.Center;
                 foreach (var part in BattleScreen.AffinityParts(m)) icons.Add(part);
@@ -282,16 +316,64 @@ namespace Drakepg
             var s = BossBoard.Spire(player);
             var sy = y0 + rows.Count * step;
             RowCard(c, sy, h, s.Done);
-            BeatenMark(c, 62, sy + h / 2, s.Done, s.Done ? "Every floor cleared" : "Highest floor cleared", $"{s.Best} of {s.Last}.");
-            Ui.Text(c, 96, sy + 6, "The Spire", 20, Palette.Text, true);
-            Ui.Text(c, 96, sy + 34, $"{s.Room}, {s.Land}", 15, Palette.TextDim);
-            Felt.Icon(c, 560, sy + h / 2 - 15, 30, "spire");
+            BeatenMark(c, 54, sy + h / 2, s.Done, s.Done ? "Every floor cleared" : "Highest floor cleared", $"{s.Best} of {s.Last}.");
+            Ui.Text(c, 160, sy + 6, "The Spire", 20, Palette.Text, true);
+            Ui.Text(c, 160, sy + 34, $"{s.Room}, {s.Land}", 15, Palette.TextDim);
+            Felt.Icon(c, 98, sy + h / 2 - 15, 30, "spire");
             const float barW = 260;
             Ui.Rect(c, 600, sy + h / 2 - 7, barW, 14, Palette.BarBg, 5);
             if (s.Best > 0) Ui.Rect(c, 600, sy + h / 2 - 7, Mathf.Max(10, barW * s.Best / s.Last), 14, s.Done ? Beaten : Palette.Xp, 5);
             Ui.Text(c, 600 + barW + 12, sy + h / 2, $"Floor {s.Best} / {s.Last}", 18, Palette.Text, true, ay: 0.5f);
 
-            Ui.Text(c, 40, footY, "Every boss waits in its room from the start. Hover an icon for what it means.", 16, Palette.TextDim, wrap: 1080);
+            Ui.Text(c, 40, footY, "Tap a boss for more. Hover an icon for what it means.", 16, Palette.TextDim, wrap: 1080);
+        }
+
+        /// <summary>A boss's picture in a small frame: its own art once seen, else the same shape as a dark silhouette.</summary>
+        static void BossPortrait(VisualElement c, float x, float y, float size, BossRow row)
+        {
+            var frame = Ui.Rect(c, x, y, size, size, Design.Hex(row.Seen ? 0x3a3148 : 0x15111c), 8, 2, PanelKit.WithAlpha(Palette.PanelBorder, 0.6f));
+            frame.style.overflow = Overflow.Hidden;
+            var key = row.Monster.Look?.Art?.FirstOrDefault();
+            if (key == null || !Art.Has(key))
+            {
+                Ui.Text(frame, size / 2 - 2, size / 2 - 2, "?", Mathf.Round(size * 0.55f), Palette.TextDim, true, 0.5f, 0.5f);
+                return;
+            }
+            var pic = Ui.Image(frame, 2, 2, size - 8, size - 8, key);
+            if (!row.Seen) pic.style.unityBackgroundImageTintColor = new Color(0.02f, 0.02f, 0.04f, 1f);
+        }
+
+        /// <summary>The boss's page: a big picture, then (once seen) its level, where it waits, its weak spots and its way of fighting.</summary>
+        static void OpenBossPage(Player player, BossRow row)
+        {
+            var m = row.Monster;
+            var modal = new UiModal(640, 520, row.Seen ? m.Name : "A boss you have not met", () => { }, log: "boss_page");
+            var c = modal.Content;
+            var frame = Ui.Rect(c, 200, 70, 240, 240, Design.Hex(row.Seen ? 0x3a3148 : 0x15111c), 12, 3, PanelKit.WithAlpha(Palette.PanelBorder, 0.7f));
+            frame.style.overflow = Overflow.Hidden;
+            var key = m.Look?.Art?.FirstOrDefault();
+            if (key != null && Art.Has(key))
+            {
+                var pic = Ui.Image(frame, 6, 6, 222, 222, key);
+                if (!row.Seen) pic.style.unityBackgroundImageTintColor = new Color(0.02f, 0.02f, 0.04f, 1f);
+            }
+            if (!row.Seen)
+            {
+                Ui.Text(c, 320, 345, "Not seen yet", 22, Palette.TextDim, true, 0.5f, 0.5f);
+                Ui.Text(c, 320, 380, $"It waits in {row.Room} ({row.Land}). Walk in to meet it.", 17, Palette.Text, false, 0.5f, 0, wrap: 540, align: TextAnchor.UpperCenter);
+            }
+            else
+            {
+                Ui.Text(c, 320, 345, $"Lv {m.Level}  ·  {row.Room}, {row.Land}", 19, Palette.TextGold, true, 0.5f, 0.5f);
+                var icons = new VisualElement { pickingMode = PickingMode.Ignore };
+                Ui.Place(icons, 320, 385, 0.5f, 0.5f);
+                icons.style.flexDirection = FlexDirection.Row;
+                icons.style.alignItems = Align.Center;
+                foreach (var part in BattleScreen.AffinityParts(m)) icons.Add(part);
+                c.Add(icons);
+                if (!string.IsNullOrEmpty(m.Trait)) Ui.Text(c, 320, 415, m.Trait, 17, Palette.Text, false, 0.5f, 0, wrap: 560, align: TextAnchor.UpperCenter);
+                Ui.Text(c, 320, 470, row.Beaten ? "Beaten. It stays in its room for rematches." : "Not beaten yet.", 16, row.Beaten ? Palette.TextGood : Palette.TextDim, false, 0.5f, 0.5f);
+            }
         }
 
         static readonly Color TabActive = Design.Hex(0x6b5320);

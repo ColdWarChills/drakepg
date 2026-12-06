@@ -58,6 +58,30 @@ namespace Drakepg.Rules
             return (quest, Db.Monster(room.Boss.MonsterId), room);
         }
 
+        /// <summary>What the hero still has to stock up on (QuestDef.Prep): the first open quest's with fewer of the item than it asks. Null when nothing is owed.</summary>
+        public class PrepNeed
+        {
+            public string ItemId, ItemName, NpcId, NpcName, Room;
+            public int Have, Need;
+        }
+
+        public static PrepNeed Prep(Player player)
+        {
+            foreach (var q in Db.Quests())
+            {
+                if (q.Prep == null) continue;
+                var status = Status(player, q);
+                if (status != "available" && status != "active") continue;
+                var have = player.CountItem(q.Prep.ItemId);
+                if (have >= q.Prep.Count) continue;
+                var room = Db.Data.Rooms.FirstOrDefault(r => r.Npcs != null && r.Npcs.Any(n => n.Id == q.Prep.NpcId));
+                var npc = room?.Npcs.First(n => n.Id == q.Prep.NpcId);
+                if (npc == null) continue;
+                return new PrepNeed { ItemId = q.Prep.ItemId, ItemName = Db.Item(q.Prep.ItemId).Name, NpcId = npc.Id, NpcName = npc.Name, Room = room.Name, Have = have, Need = q.Prep.Count };
+            }
+            return null;
+        }
+
         public static bool QuestWantsItem(Player player, string itemId) =>
             Db.Quests().Any(q => q.Objective.Kind == "collect" && q.Objective.ItemId == itemId && Status(player, q) == "active");
 
@@ -195,6 +219,19 @@ namespace Drakepg.Rules
             if (b == null) return null;
             if (b.QuestId == null && player.Data.GuardsBeaten.Contains(room.Id)) return null;
             return b.ByClass != null && b.ByClass.TryGetValue(player.Data.ClassId, out var id) ? id : b.MonsterId;
+        }
+
+        /// <summary>
+        /// The lowest level the area behind a room recommends when that is `Balance.Danger.Gap` or more above the hero's (the exit's red
+        /// mark), else 0. Rooms with no monsters of their own (towns, quiet rooms) are never dangerous.
+        /// </summary>
+        public static int DangerLevel(Player player, string roomId)
+        {
+            if (!Db.HasRoom(roomId)) return 0;
+            var zoneId = Db.Room(roomId).ZoneId;
+            if (zoneId == null) return 0;
+            var low = Db.Zone(zoneId).RecommendedLevel[0];
+            return low - player.Level >= Db.B.Danger.Gap ? low : 0;
         }
 
         public static bool IsGuard(RoomDef room) => room.Boss != null && room.Boss.QuestId == null;

@@ -441,6 +441,12 @@
    "xp": 1,
    "gold": 1.2
   },
+  "tutorial": {
+   "potionBelow": 0.5
+  },
+  "danger": {
+   "gap": 3
+  },
   "respawnSeconds": 40,
   "chest": {
    "chance": 0.3,
@@ -10016,9 +10022,9 @@
       "kind": "talk"
      },
      "dialogue": [
-      "Ah, a new face. Welcome to Brindlemoor.",
-      "Since the old dragon went quiet, the Thornwood has grown restless. Imps, boars, bandits...",
-      "Grow strong out there. Visit Tobin for gear and Ilsa when you need rest. The forest is east, through the gate."
+      "Welcome to Brindlemoor.",
+      "The Thornwood has grown restless. Imps, boars, bandits...",
+      "Tobin has gear, Ilsa a bed. The forest is east, through the gate."
      ]
     },
     {
@@ -10162,7 +10168,7 @@
       "kind": "guild"
      },
      "dialogue": [
-      "Adventurers' Guild. Pick a notice, bring proof, get paid. Do enough and the Guild ranks you up."
+      "Pick a notice. Bring proof. Get paid."
      ]
     },
     {
@@ -13111,15 +13117,13 @@
    },
    "goal": "Defeat the Thornheart",
    "offer": [
-    "The moss, the bandits, the imps... it all points to one thing.",
-    "An ancient heartwood tree has woken in the hollow past the Deep Thornwood. The Thornheart.",
-    "Watch it closely. When it gathers its strength, brace yourself: Defend, or heal."
+    "An ancient heartwood tree has woken in the hollow past the Deep Thornwood: the Thornheart.",
+    "When it gathers its strength, brace yourself: Defend, or heal."
    ],
-   "reminder": "The Thornheart waits in the hollow past the Deep Thornwood. Stock up on potions first.",
+   "reminder": "The Thornheart waits in the hollow past the Deep Thornwood.",
    "complete": [
-    "You did it. Listen... the forest is already quieter.",
-    "This was carved from the Thornheart itself. It belongs with you now.",
-    "I fear this is only the beginning. But tonight, Brindlemoor celebrates you."
+    "You did it. The forest is already quieter.",
+    "This was carved from the Thornheart itself. It belongs with you now."
    ],
    "rewards": {
     "xp": 250,
@@ -13135,7 +13139,12 @@
      "rogue": "expose_weakness"
     }
    },
-   "endsChapter": "Chapter 1: The Restless Thornwood"
+   "endsChapter": "Chapter 1: The Restless Thornwood",
+   "prep": {
+    "itemId": "health_potion",
+    "count": 5,
+    "npcId": "tobin"
+   }
   },
   {
    "id": "rising_waters",
@@ -14467,6 +14476,7 @@
  "features": [
   {
    "id": "elites",
+   "quiet": true,
    "name": "Elite monsters",
    "text": "Now and then a monster spawns as an Elite: bigger, glowing gold, with one affix. Tougher, but 3x XP and gold and a guaranteed piece of gear.",
    "short": "Tougher, 3x XP and gold, always drop gear.",
@@ -14481,6 +14491,7 @@
   },
   {
    "id": "chests",
+   "quiet": true,
    "name": "Treasure chests",
    "text": "Some monster rooms hide a chest. Walk into it for gold, materials and often gear.",
    "short": "Some monster rooms hide a chest.",
@@ -14495,6 +14506,7 @@
   },
   {
    "id": "bank",
+   "quiet": true,
    "name": "Bank",
    "text": "Your own storage, opened from the Menu in any town. Keep gear and items you are not carrying, and buy more rows for gold.",
    "short": "Store gear and items in any town.",

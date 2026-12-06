@@ -696,6 +696,8 @@ namespace Drakepg.Rules
         /// <summary>Walking into any of these rooms unlocks it (a feature has this or `UnlockedBy`).</summary>
         public List<string> UnlockedByVisit;
         public bool Disabled;
+        /// <summary>On, but never announced with a "New!" card: met by playing, or explained by an info button where it lives (its `Text`).</summary>
+        public bool Quiet;
         /// <summary>The picture on its "New!" card.</summary>
         public FeaturePicture Picture;
     }
@@ -736,6 +738,14 @@ namespace Drakepg.Rules
         public List<string> Complete = new List<string>();
         public QuestRewards Rewards;
         public string EndsChapter;
+        /// <summary>Get ready first: the hero is pointed at a seller until they carry this many (tracker line, seller's marker; counts itself done, nothing saved).</summary>
+        public QuestPrep Prep;
+    }
+
+    public class QuestPrep
+    {
+        public string ItemId, NpcId;
+        public int Count;
     }
 
     public class PromotionDef

@@ -120,6 +120,8 @@ namespace Drakepg.Rules
         /// <summary>How the fight went (the Defeated card).</summary>
         public readonly FightRecap Recap = new FightRecap();
         public double RewardScale = 1;
+        /// <summary>The gate guard's tutorial fight: a health potion drunk in it restores all HP and MP (BALANCE.tutorial). Set before the first turn.</summary>
+        public bool Tutorial;
         public string ZoneId;
         public MonsterAttack Charging;
         public MonsterAttack Intent;
@@ -360,7 +362,13 @@ namespace Drakepg.Rules
             var item = Db.Item(itemId);
             var restored = Player.UseConsumable(itemId);
             if (restored == null) return new List<BattleEvent>();
-            var events = new List<BattleEvent> { new BattleEvent { Kind = "heal", Source = "player", Move = item.Name, MoveId = item.Id, Hp = restored.Value.hp, Mp = restored.Value.mp } };
+            var (hpBack, mpBack) = restored.Value;
+            if (Tutorial && item.Restore.Hp is double rh && rh != 0)
+            {
+                hpBack += Player.Heal(Player.MaxHp);
+                mpBack += Player.RestoreMp(Player.MaxMp);
+            }
+            var events = new List<BattleEvent> { new BattleEvent { Kind = "heal", Source = "player", Move = item.Name, MoveId = item.Id, Hp = hpBack, Mp = mpBack } };
             return EndPlayerTurn(events);
         }
 

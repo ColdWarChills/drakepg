@@ -196,7 +196,7 @@ namespace Drakepg.Rules
             var seen = new HashSet<string>(player.Data.Seen);
             return new News
             {
-                Features = Db.Features().Where(f => On(player, f.Id) && !seen.Contains("feature:" + f.Id)).ToList(),
+                Features = Db.Features().Where(f => !f.Quiet && On(player, f.Id) && !seen.Contains("feature:" + f.Id)).ToList(),
                 Skills = player.KnownSkills.Where(s => !seen.Contains("skill:" + s.Id)).ToList(),
             };
         }

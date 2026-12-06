@@ -424,9 +424,9 @@ export const ROOMS: RoomDef[] = [
         look: { shape: 'humanoid', color: 0x7f8c8d, accent: 0xecf0f1, scale: 1, art: 'npc_elder_maren' },
         role: { kind: 'talk' },
         dialogue: [
-          'Ah, a new face. Welcome to Brindlemoor.',
-          'Since the old dragon went quiet, the Thornwood has grown restless. Imps, boars, bandits...',
-          'Grow strong out there. Visit Tobin for gear and Ilsa when you need rest. The forest is east, through the gate.',
+          'Welcome to Brindlemoor.',
+          'The Thornwood has grown restless. Imps, boars, bandits...',
+          'Tobin has gear, Ilsa a bed. The forest is east, through the gate.',
         ],
       },
       {
@@ -494,7 +494,7 @@ export const ROOMS: RoomDef[] = [
         y: 602,
         look: { shape: 'humanoid', color: 0x2e7d5b, accent: 0xf0d9a8, scale: 1, art: 'npc_guild_tamsin' },
         role: { kind: 'guild' },
-        dialogue: ["Adventurers' Guild. Pick a notice, bring proof, get paid. Do enough and the Guild ranks you up."],
+        dialogue: ['Pick a notice. Bring proof. Get paid.'],
       },
       {
         // The carter from the prologue road, his cart mended: he drives between the towns now (src/game/Travel.ts).

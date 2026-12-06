@@ -1370,10 +1370,17 @@ namespace Drakepg
 
         // --- Exits ---
 
-        Shapes Arrow(float x, float y, Vector2[] pts)
+        /// <summary>A way into an area far above the hero's level (Travel.DangerLevel): its arrow and name go red and say the level.</summary>
+        int DangerOf(RoomExit exit) => Travel.DangerLevel(P, exit.To);
+
+        string ExitText(RoomExit exit) => DangerOf(exit) is int low && low > 0 ? $"{exit.Label}  ·  Danger! Lv {low}+" : exit.Label;
+
+        Color ExitColor(RoomExit exit) => DangerOf(exit) > 0 ? Palette.TextBad : Palette.Text;
+
+        Shapes Arrow(float x, float y, Vector2[] pts, RoomExit danger = null)
         {
             var g = Shapes.Create(World, x, y, Overlay);
-            g.Poly(Palette.Gold, pts);
+            g.Poly(danger != null && DangerOf(danger) > 0 ? Design.Hex(0xd9453a) : Palette.Gold, pts);
             g.Stroke(Design.Hex(0x3e2723), 4, true, pts);
             return g;
         }
@@ -1436,8 +1443,8 @@ namespace Drakepg
                 }
                 ExitPlace(exit, Top, Bottom, out var at, out var nameAt, out var anchor, W);
                 float x = at.x, y = at.y;
-                var arrow = Arrow(x, y, new[] { new Vector2(-16 * dir, -26), new Vector2(22 * dir, 0), new Vector2(-16 * dir, 26) });
-                AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, exit.Label, 16, Palette.Text, true, anchor, 0.5f, stroke: true,
+                var arrow = Arrow(x, y, new[] { new Vector2(-16 * dir, -26), new Vector2(22 * dir, 0), new Vector2(-16 * dir, 26) }, exit);
+                AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, ExitText(exit), 16, ExitColor(exit), true, anchor, 0.5f, stroke: true,
                     align: exit.Side == "right" ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft), arrow);
                 Anim.Float(0, 8 * dir, 0.5f, v => { if (arrow != null) arrow.SetPosition(x + v, y); }, Ease.SineInOut, repeat: -1, yoyo: true);
                 var e = exit;
@@ -1464,8 +1471,8 @@ namespace Drakepg
             }
             ExitPlace(exit, Top, Bottom, out var at, out var nameAt, out var anchor, W);
             var y = at.y;
-            var arrow = Arrow(x, y, new[] { new Vector2(-26, 14), new Vector2(0, -20), new Vector2(26, 14) });
-            AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, exit.Label, 16, Palette.Text, true, anchor, 0.5f, stroke: true, align: TextAnchor.MiddleCenter), arrow);
+            var arrow = Arrow(x, y, new[] { new Vector2(-26, 14), new Vector2(0, -20), new Vector2(26, 14) }, exit);
+            AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, ExitText(exit), 16, ExitColor(exit), true, anchor, 0.5f, stroke: true, align: TextAnchor.MiddleCenter), arrow);
             Anim.Float(0, -8, 0.5f, v => { if (arrow != null) arrow.SetPosition(x, y + v); }, Ease.SineInOut, repeat: -1, yoyo: true);
             AddHit(x, y - 10, 120, 100, () =>
             {
@@ -1486,8 +1493,8 @@ namespace Drakepg
             var path = Shapes.Create(World, 0, 0, 1);
             path.Ellipse(Design.Hex(0x3b2a1a, 0.45f), x, Bottom + 14, 170, 40);
             path.Ellipse(Design.Hex(0x3b2a1a, 0.3f), x, Bottom - 14, 120, 26);
-            var arrow = Arrow(x, y, new[] { new Vector2(-22, -12), new Vector2(0, 14), new Vector2(22, -12) });
-            AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, exit.Label, 16, Palette.Text, true, anchor, 0.5f, stroke: true), arrow);
+            var arrow = Arrow(x, y, new[] { new Vector2(-22, -12), new Vector2(0, 14), new Vector2(22, -12) }, exit);
+            AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, ExitText(exit), 16, ExitColor(exit), true, anchor, 0.5f, stroke: true), arrow);
             Anim.Float(0, 6, 0.5f, v => { if (arrow != null) arrow.SetPosition(x, y + v); }, Ease.SineInOut, repeat: -1, yoyo: true);
             AddHit(x, y - 10, 140, 70, () =>
             {
@@ -2858,6 +2865,9 @@ namespace Drakepg
                 var firstMeeting = npc.Def.Dialogue.Count > 0 && !Db.Quests().Any(x => x.Giver == npc.Def.Id && Quests.Started(P, x.Id));
                 if (firstMeeting) offer = $"{npc.Def.Dialogue[0]}\n{offer}";
                 lines = story ? (intro ? npc.Def.Dialogue.Concat(quest.Offer).ToList() : quest.Offer) : new List<string> { offer };
+                // The pay is on the last page, next to Accept (his note 17).
+                lines = new List<string>(lines);
+                lines[lines.Count - 1] += "\n\nReward: " + QuestRewardLine(quest);
                 actions.Add(new DialogueAction("Accept", close =>
                 {
                     close();
@@ -2928,11 +2938,13 @@ namespace Drakepg
         /// <summary>Update NPC markers, the quest tracker, and the stat-point hint on the Character button.</summary>
         void RefreshQuests()
         {
+            // "Stock up" (QuestDef.Prep): the seller wears a "$" until the hero carries enough; it counts itself done.
+            var prep = Quests.Prep(P);
             foreach (var npc in npcs)
             {
                 var q = Quests.ForNpc(P, npc.Def.Id);
                 var huntDone = npc.Def.Role.Kind == "guild" && Guild.AnyHuntReady(P);
-                var symbol = q?.status == "ready" || huntDone ? "?" : q?.status == "available" ? "!" : "";
+                var symbol = q?.status == "ready" || huntDone ? "?" : q?.status == "available" ? "!" : prep != null && prep.NpcId == npc.Def.Id ? "$" : "";
                 if (npc.Marker == null) npc.Marker = Ui.Text(labels, npc.X, 0, "", 40, Palette.TextGold, true, 0.5f, 1, stroke: true);
                 npc.Marker.text = symbol;
                 npc.Marker.style.display = symbol != "" ? DisplayStyle.Flex : DisplayStyle.None;
@@ -2945,9 +2957,10 @@ namespace Drakepg
             // The big goal: the lowest-level story boss still standing, once in town and while no boss quest is on the list.
             var next = P.Data.LastTown == null || quests.Any(q => Quests.IsBossQuest(q.quest)) ? null : Quests.NextBoss(P);
             tracker.style.display = DisplayStyle.None;
-            if (quests.Count > 0 || hunts.Count > 0 || waiting != null || next != null)
+            if (quests.Count > 0 || hunts.Count > 0 || waiting != null || next != null || prep != null)
             {
                 var rows = new List<string>();
+                if (prep != null) rows.Add($"Stock up: {prep.ItemName} {prep.Have}/{prep.Need} ({prep.NpcName}, {prep.Room})");
                 foreach (var q in quests)
                     rows.Add(q.status == "ready" ? $"{q.quest.Name}: done! Return to {GiverName(q.quest)}" : $"{q.quest.Name}: {q.quest.Goal} {q.count}/{q.quest.Objective.Count}");
                 foreach (var h in hunts)
@@ -2976,6 +2989,17 @@ namespace Drakepg
             charPulse?.Stop();
             charBtn.style.scale = new Scale(Vector3.one);
             if (points > 0) charPulse = Anim.Float(1, 1.07f, 0.5f, s => charBtn.style.scale = new Scale(new Vector3(s, s, 1)), Ease.Linear, repeat: -1, yoyo: true);
+        }
+
+        /// <summary>"+250 XP · +150 g · Thornheart Blade": what a quest pays this hero (their class's piece, and the plain items).</summary>
+        string QuestRewardLine(QuestDef quest)
+        {
+            var parts = new List<string> { $"+{PanelKit.Num(quest.Rewards.Xp * Cheats.Rates)} XP", $"+{PanelKit.Num(quest.Rewards.Gold * Cheats.Rates)} g" };
+            string classItem = null;
+            quest.Rewards.ClassItems?.TryGetValue(P.Data.ClassId, out classItem);
+            if (classItem != null) parts.Add(Db.Item(classItem).Name);
+            if (quest.Rewards.Items != null) parts.AddRange(quest.Rewards.Items.GroupBy(i => i).Select(g => (g.Count() > 1 ? $"{g.Count()} x " : "") + Db.Item(g.Key).Name));
+            return string.Join("  ·  ", parts);
         }
 
         static string GiverName(QuestDef quest) => Quests.GiverName(quest);

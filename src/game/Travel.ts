@@ -38,6 +38,18 @@ export function isGuard(room: RoomDef): boolean {
   return !!room.boss && !room.boss.questId;
 }
 
+/**
+ * The lowest level the area behind a room recommends when that is `BALANCE.danger.gap` or more above the hero's (the exit's red
+ * mark), else 0. Rooms with no monsters of their own (towns, quiet rooms) are never dangerous.
+ */
+export function dangerLevel(player: Player, roomId: string): number {
+  if (!db.hasRoom(roomId)) return 0;
+  const zoneId = db.room(roomId).zoneId;
+  if (!zoneId) return 0;
+  const low = db.zone(zoneId).recommendedLevel[0];
+  return low - player.level >= BALANCE.danger.gap ? low : 0;
+}
+
 /** A way that isn't there yet: its quest can't be picked up, or its system hasn't opened (the Spire before its chapter). */
 export function exitHidden(player: Player, exit: RoomExit): boolean {
   if (exit.requiresFeature && !featureOn(player, exit.requiresFeature)) return true;

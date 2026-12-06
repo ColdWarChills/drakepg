@@ -13,6 +13,8 @@ namespace Drakepg.Rules
         public string Room, Land;
         /// <summary>Its quest's objective met: the same test that opens the road past its room (Quests.Beaten).</summary>
         public bool Beaten;
+        /// <summary>The hero has met it: beaten, or walked into its room. Until then the Bosses page shows a dark silhouette.</summary>
+        public bool Seen;
     }
 
     /// <summary>The Spire's line on the Bosses page: highest floor cleared of all of them.</summary>
@@ -46,6 +48,7 @@ namespace Drakepg.Rules
                     Room = r.Name,
                     Land = Land(r),
                     Beaten = Quests.Beaten(player, r.Boss.QuestId),
+                    Seen = Quests.Beaten(player, r.Boss.QuestId) || player.Data.Visited.Contains(r.Id),
                 })
                 .OrderBy(row => row.Monster.Level) // stable: equal levels keep the data's order
                 .ToList();

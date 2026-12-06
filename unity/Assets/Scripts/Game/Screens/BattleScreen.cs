@@ -310,6 +310,14 @@ namespace Drakepg
             else if (monster.IsHeroic) battle.RewardScale = Db.B.Heroic.Rewards;
             // A boss no quest wants is a rematch, except a gate guard: that's only ever fought until beaten.
             else if (monster.Boss && !Quests.NeedsKill(Session.Player, monster.Id) && !Travel.IsGuard(Db.Room(back.RoomId))) battle.RewardScale = Db.B.BossRepeatRewards;
+            // The gate guard's fight is the tutorial: low HP points at the potion, and the potion refills HP and MP (his note 3, 2026-12-06).
+            // A hero out of health potions gets one, so the fight can't be failed for lack of it.
+            var guardRoom = back.TowerFloor == 0 && Db.HasRoom(back.RoomId) ? Db.Room(back.RoomId) : null;
+            if (guardRoom != null && Travel.IsGuard(guardRoom) && !Session.Player.Data.GuardsBeaten.Contains(back.RoomId))
+            {
+                battle.Tutorial = true;
+                if (Session.Player.CountItem("health_potion") == 0) Session.Player.AddItem("health_potion", 1);
+            }
             busy = true;
 
             // Tower floors are fought in the Spire's hall for their flight.
@@ -1635,7 +1643,15 @@ namespace Drakepg
                     Hover = openerNow > 0 ? $"Attack: a hit with your weapon · first hit +{JsMath.Round(openerNow * 100)}%" : null,
                 });
                 buttons.Add(new MenuButton { Label = "Skills", Icon = "book", Sub = fresh > 0 ? $"{fresh} NEW" : null, Run = () => ShowMenu("skills") });
-                buttons.Add(new MenuButton { Label = "Items", Icon = "bag", Run = () => ShowMenu("items") });
+                // The tutorial fight: hurt, the Items button asks for the potion (and says what it does).
+                var hurt = battle.Tutorial && p.Hp < p.MaxHp * Db.B.Tutorial.PotionBelow && p.CountItem("health_potion") > 0;
+                if (hurt && turnStart) PushLog("You are hurt. Open Items and drink a potion: it refills your HP and MP.");
+                buttons.Add(new MenuButton
+                {
+                    Label = "Items", Icon = "bag", Run = () => ShowMenu("items"),
+                    Sub = hurt ? "Drink a potion!" : null, Accent = hurt ? Palette.TextBad : (Color?)null,
+                    Hover = hurt ? "Health Potion: refills all your HP and MP in this fight." : null,
+                });
                 buttons.Add(new MenuButton { Label = "Defend", Icon = "shield", Sub = "-60% dmg, +MP", Run = () => Act(() => battle.Defend(), "defend") });
                 buttons.Add(new MenuButton
                 {
@@ -1673,7 +1689,7 @@ namespace Drakepg
                     var item = Db.Item(entry.ItemId);
                     buttons.Add(new MenuButton
                     {
-                        Label = item.Name, Sub = $"x{entry.Qty}", Hover = $"{item.Name}: {item.Description}", Icon = "potion", ArtIcon = "icon_" + item.Id,
+                        Label = item.Name, Sub = battle.Tutorial && item.Restore.Hp is double th && th != 0 ? $"x{entry.Qty} · full HP + MP" : $"x{entry.Qty}", Hover = $"{item.Name}: {item.Description}", Icon = "potion", ArtIcon = "icon_" + item.Id,
                         Accent = item.IconColor.HasValue ? Design.Hex(item.IconColor.Value) : (Color?)null,
                         Run = () =>
                         {
