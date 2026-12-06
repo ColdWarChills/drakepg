@@ -1,0 +1,142 @@
+[
+  {
+    "name": "one hunt",
+    "rank": 0,
+    "points": 0,
+    "keys": [
+      "kill:thornback_boar"
+    ],
+    "all": false,
+    "rows": [
+      {
+        "key": "kill:thornback_boar",
+        "xp": 110,
+        "gold": 45,
+        "points": 1
+      }
+    ],
+    "xp": 110,
+    "gold": 45,
+    "earned": 1,
+    "promotions": [],
+    "promotionGold": 0,
+    "levelsGained": 1,
+    "rankAfter": 0,
+    "pointsAfter": 1
+  },
+  {
+    "name": "three, no rank",
+    "rank": 1,
+    "points": 0,
+    "keys": [
+      "elite:mossling",
+      "elite:thornback_boar",
+      "gather:thornwood"
+    ],
+    "all": true,
+    "rows": [
+      {
+        "key": "elite:mossling",
+        "xp": 84,
+        "gold": 36,
+        "points": 1
+      },
+      {
+        "key": "elite:thornback_boar",
+        "xp": 132,
+        "gold": 54,
+        "points": 1
+      },
+      {
+        "key": "gather:thornwood",
+        "xp": 140,
+        "gold": 59,
+        "points": 0
+      }
+    ],
+    "xp": 356,
+    "gold": 149,
+    "earned": 2,
+    "promotions": [],
+    "promotionGold": 0,
+    "levelsGained": 2,
+    "rankAfter": 1,
+    "pointsAfter": 2
+  },
+  {
+    "name": "three, ranks up mid-batch",
+    "rank": 0,
+    "points": 0,
+    "keys": [
+      "elite:mossling",
+      "elite:thornback_boar",
+      "kill:mossling"
+    ],
+    "all": true,
+    "rows": [
+      {
+        "key": "elite:mossling",
+        "xp": 84,
+        "gold": 36,
+        "points": 2
+      },
+      {
+        "key": "elite:thornback_boar",
+        "xp": 132,
+        "gold": 54,
+        "points": 2
+      },
+      {
+        "key": "kill:mossling",
+        "xp": 70,
+        "gold": 30,
+        "points": 1
+      }
+    ],
+    "xp": 286,
+    "gold": 120,
+    "earned": 5,
+    "promotions": [
+      "E"
+    ],
+    "promotionGold": 30,
+    "levelsGained": 2,
+    "rankAfter": 1,
+    "pointsAfter": 2
+  },
+  {
+    "name": "two ranks at once",
+    "rank": 0,
+    "points": 2,
+    "keys": [
+      "kill:mire_toad",
+      "kill:spark_wisp"
+    ],
+    "all": false,
+    "rows": [
+      {
+        "key": "kill:mire_toad",
+        "xp": 225,
+        "gold": 96,
+        "points": 3
+      },
+      {
+        "key": "kill:spark_wisp",
+        "xp": 260,
+        "gold": 108,
+        "points": 3
+      }
+    ],
+    "xp": 485,
+    "gold": 204,
+    "earned": 6,
+    "promotions": [
+      "E",
+      "D"
+    ],
+    "promotionGold": 180,
+    "levelsGained": 3,
+    "rankAfter": 2,
+    "pointsAfter": 1
+  }
+]

@@ -169,34 +169,53 @@ namespace Drakepg
         }
     }
 
-    /// <summary>What a hand-in paid, for its reward cards (a Guild hunt now; a story quest can fill the same).</summary>
+    /// <summary>
+    /// What a hand-in paid, for its one payout card and then the level page (Guild hunts, one or several at once; a story
+    /// quest can fill the same).
+    /// </summary>
     public class RewardRun
     {
-        /// <summary>The first card's heading: the hunt's (or quest's) name.</summary>
+        /// <summary>The card's heading: the hunt's name, or "3 hunts handed in".</summary>
         public string Title;
+        /// <summary>The hunts' own pay, added up (a promotion's gold is in `Promotions`).</summary>
         public double Xp, Gold;
+        /// <summary>One row per hunt when several were handed in (empty for one: the totals are its pay).</summary>
+        public List<RewardRow> Rows = new List<RewardRow>();
         /// <summary>Guild rank points from this hand-in (null: none to show, e.g. a story quest or the top rank).</summary>
         public RankGain Rank;
-        /// <summary>One card each, in order.</summary>
+        /// <summary>Every rank reached, lowest first, each with its gifts: shown on the same card.</summary>
         public List<Guild.PromotionPay> Promotions = new List<Guild.PromotionPay>();
+        /// <summary>What the new rank opens, one line ("Rank E: hunts up to Rank D · ..."); null without a promotion.</summary>
+        public string Opens;
         public int LevelsGained;
         /// <summary>The hero before the pay landed (the level page shows before -> after).</summary>
         public HeroBefore Before;
         public List<string> NewSkills = new List<string>();
     }
 
+    /// <summary>One hunt's line on the payout card.</summary>
+    public class RewardRow
+    {
+        public string Name;
+        public int Rank;
+        public double Xp, Gold;
+        public int Points;
+    }
+
     public class RankGain
     {
         /// <summary>The rank and its points before the hand-in.</summary>
         public int Rank, PointsBefore;
+        /// <summary>Points earned by the whole hand-in.</summary>
         public int Points;
     }
 
     /// <summary>
-    /// The cards after a hand-in, over the dimmed screen, one at a time: what it paid (with the coins), each Guild
-    /// promotion (with confetti), then the fight's level page (with its burst). Each has one button; Space, Enter or E
-    /// press it, Esc too. Hand-ins made while cards are up wait their turn. One shade stays behind every card of the
-    /// run, so nothing flashes between them; effects fly on a layer over the paper and under the text.
+    /// The cards after a hand-in, over the dimmed screen: ONE payout card for the lot (each hunt's row, the totals with the
+    /// coins, the rank bar filling, a promotion's badge, gifts and what the new rank opens, with confetti), then the level
+    /// page once (with its burst) however many levels came (his note 17: five cards had gone by in 9 seconds). Each has
+    /// one button; Space, Enter or E press it, Esc too. Hand-ins made while cards are up wait their turn. One shade stays
+    /// behind every card of the run, so nothing flashes between them; effects fly on a layer over the paper and under the text.
     /// </summary>
     public static class RewardCards
     {
@@ -220,8 +239,6 @@ namespace Drakepg
         static Card card;
         static VisualElement shade;
         static GameScreen owner;
-        /// <summary>Hidden labels on the shade styled as a gift's name and grade line, to measure how tall a gift's text is.</summary>
-        static Label nameRuler, subRuler;
 
         /// <summary>Whether a run's cards are up on this screen.</summary>
         public static bool Active => owner != null && owner == GameRoot.I.Screen && shade?.panel != null;
@@ -280,7 +297,6 @@ namespace Drakepg
                 foreach (var d in done) d?.Invoke();
                 shade?.RemoveFromHierarchy();
                 shade = null;
-                nameRuler = subRuler = null;
                 owner = null;
                 return;
             }
@@ -292,16 +308,11 @@ namespace Drakepg
                 shade = Ui.Rect(screen.Root, 0, 0, Design.Width, Design.Height, new Color(0.11f, 0.08f, 0.05f, 0.62f), blocksClicks: true);
                 shade.style.opacity = 0;
                 Anim.Float(0, 1, 0.15f, v => shade.style.opacity = v, Ease.Linear);
-                // Styled like the gift texts (GiftName, GiftSub); laid out with the shade, before any promotion card opens.
-                nameRuler = GiftName(shade, "Ag", Palette.Text);
-                subRuler = GiftSub(shade, "Ag");
-                nameRuler.style.visibility = subRuler.style.visibility = Visibility.Hidden;
             }
             var run = job.Run;
             // Each step opens a card with its button's label; the last card says "Continue", any before it "Next".
             var steps = new List<Action<Action, string>>();
             steps.Add((next, button) => PayCard(run, next, button));
-            foreach (var p in run.Promotions) steps.Add((next, button) => PromotionCard(p, next, button));
             if (run.LevelsGained > 0 && run.Before != null) steps.Add((next, button) => LevelCard(run, job.Save, next, button));
             void Step(int i)
             {
@@ -354,62 +365,282 @@ namespace Drakepg
 
         // --- The pay ---
 
+        /// <summary>A line of a promotion's gifts.</summary>
+        const float GiftLine = 40;
+
+        /// <summary>A label set in a flex row (Ui.Text places absolutely).</summary>
+        static Label Flow(Label l, float gap)
+        {
+            l.style.position = Position.Relative;
+            l.style.left = l.style.top = 0;
+            l.style.marginRight = gap;
+            return l;
+        }
+
+        /// <summary>A promotion's gifts, stacking ones as "x2" (gear never stacks).</summary>
+        static List<(ItemGrant g, int qty)> Gifts(List<Guild.PromotionPay> promotions)
+        {
+            var shown = new List<(ItemGrant g, int qty)>();
+            foreach (var g in promotions.SelectMany(p => p.Items))
+            {
+                var def = Db.Item(g.ItemId);
+                var same = def.IsGear ? -1 : shown.FindIndex(e => e.g.ItemId == g.ItemId);
+                if (same >= 0) shown[same] = (shown[same].g, shown[same].qty + 1);
+                else shown.Add((g, 1));
+            }
+            return shown;
+        }
+
+        /// <summary>
+        /// The one payout card for a hand-in (one hunt or several): a row per hunt when there are several, the totals
+        /// counting up with the coins, the rank bar filling from before to after (a promotion pops the next badge and the
+        /// new rank's bar starts), then what the new rank opens and its gifts.
+        /// </summary>
         static void PayCard(RewardRun run, Action next, string button)
         {
-            const float w = 620;
+            const float w = 700, rowStep = 40;
             var rank = run.Rank;
-            var h = rank != null ? 380f : 290f;
-            var c = Open(w, h, run.Title, next, button, h - 54);
+            var promoGold = run.Promotions.Sum(p => p.Gold);
+            var gifts = Gifts(run.Promotions);
+            // Laid out from the top down.
+            const float rowsTop = 86;
+            var y = rowsTop;
+            if (run.Rows.Count > 0) y += run.Rows.Count * rowStep + 16;
+            var totalsY = y + 30;
+            y = totalsY + 34;
+            float pointsY = 0, barY = 0, opensY = 0, giftsY = 0;
+            var giftLines = 0;
+            if (rank != null)
+            {
+                pointsY = y + 22;
+                barY = pointsY + 46;
+                y = barY + 20;
+            }
+            if (run.Promotions.Count > 0)
+            {
+                opensY = y + 30;
+                y = opensY + 12;
+                if (gifts.Count > 0 || promoGold > 0)
+                {
+                    // Three gifts to a line (two promotions at once can bring seven).
+                    giftLines = (gifts.Count + (promoGold > 0 ? 1 : 0) + 2) / 3;
+                    giftsY = y + 30;
+                    y = giftsY + 18 + (giftLines - 1) * GiftLine;
+                }
+            }
+            var buttonY = y + 58;
+            var h = buttonY + 54;
+            var c = Open(w, h, run.Title, next, button, buttonY);
             var box = c.Modal.Content;
             var fx = FxLayer(c.Modal);
             var left = (Design.Width - w) / 2;
             var top = (Design.Height - h) / 2;
 
-            var xp = Ui.Text(box, w / 2 - 130, 116, "+0 XP", 34, Palette.TextGood, true, 0.5f, 0.5f);
-            // The gold behind a coin; the coins pop out of the card's middle and drop into it (not onto the number).
-            const float coinX = w / 2 + 44, coinY = 118;
+            // The hunts, one row each: its rank, its name, what it paid.
+            for (int i = 0; i < run.Rows.Count; i++)
+            {
+                var r = run.Rows[i];
+                var ry = rowsTop + i * rowStep + rowStep / 2;
+                var line = new VisualElement { pickingMode = PickingMode.Ignore };
+                Ui.Place(line, 0, 0);
+                Ui.Size(line, w, h);
+                box.Add(line);
+                GuildPanel.RankBadge(line, 62, ry, r.Rank, 28);
+                var name = Ui.Text(line, 88, ry, r.Name, 19, Palette.Text, true, 0, 0.5f);
+                name.style.maxWidth = 330;
+                name.style.overflow = Overflow.Hidden;
+                name.style.textOverflow = TextOverflow.Ellipsis;
+                var chips = new VisualElement { pickingMode = PickingMode.Ignore };
+                Ui.Place(chips, w - 44, ry, 1, 0.5f);
+                chips.style.flexDirection = FlexDirection.Row;
+                chips.style.alignItems = Align.Center;
+                void Chip(Label l, bool last = false)
+                {
+                    if (!last) l.style.marginRight = 6;
+                    chips.Add(l);
+                }
+                var hasPoints = r.Points > 0 && rank != null;
+                Chip(Felt.Chip($"+{JsMath.Str(r.Xp)} XP", Palette.Xp, 15, 1));
+                Chip(Felt.Chip($"+{JsMath.Str(r.Gold)} g", Palette.Gold, 15, 2), !hasPoints);
+                if (hasPoints)
+                    Chip(Felt.Chip($"+{r.Points} rank pt{(r.Points > 1 ? "s" : "")}", GuildPanel.RankColors.TryGetValue(Guild.RankId(rank.Rank + 1), out var pc) ? pc : Palette.Xp, 15, 3), true);
+                line.Add(chips);
+                line.style.opacity = 0;
+                Anim.Float(0, 1, 0.2f, a => line.style.opacity = a, Ease.Linear, 0.05f + i * 0.12f);
+            }
+            if (run.Rows.Count > 0) Ui.Rect(box, 40, rowsTop + run.Rows.Count * rowStep + 6, w - 80, 2, PanelKit.WithAlpha(Palette.PanelBorder, 0.5f));
+
+            // The totals: XP, and the gold behind a coin; the coins pop out of the card's middle and drop into it.
+            var xp = Ui.Text(box, w / 2 - 130, totalsY, "+0 XP", 34, Palette.TextGood, true, 0.5f, 0.5f);
+            float coinX = w / 2 + 44, coinY = totalsY + 2;
             var coin = new VisualElement { pickingMode = PickingMode.Ignore };
             Ui.Place(coin, coinX - 19, coinY - 19);
             Ui.Size(coin, 38, 38);
             coin.style.backgroundImage = new StyleBackground(Fx.Get(Fx.Tex.Coin));
             coin.style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
             box.Add(coin);
-            var gold = Ui.Text(box, coinX + 28, 116, "+0 gold", 34, Palette.TextGold, true, 0, 0.5f);
-            CountUp(xp, run.Xp, " XP", 0.25f);
-            CountUp(gold, run.Gold, " gold", 0.5f);
+            var gold = Ui.Text(box, coinX + 28, totalsY, "+0 gold", 34, Palette.TextGold, true, 0, 0.5f);
+            var countFrom = 0.25f + run.Rows.Count * 0.12f;
+            CountUp(xp, run.Xp, " XP", countFrom);
+            CountUp(gold, run.Gold, " gold", countFrom + 0.25f);
             if (run.Gold > 0)
-                Anim.After(0.2f, () => Coins(fx, new Vector2(left + w / 2, top + 160), new Vector2(left + coinX, top + coinY), (int)Math.Ceiling(run.Gold / 6),
+                Anim.After(countFrom - 0.05f, () => Coins(fx, new Vector2(left + w / 2, top + totalsY + 44), new Vector2(left + coinX, top + coinY), (int)Math.Ceiling(run.Gold / 6),
                     () => Anim.Float(1, 1.2f, 0.06f, s => coin.style.scale = new Scale(new Vector3(s, s, 1)), Ease.Linear, yoyo: true)));
 
-            if (rank == null) return;
-            // Rank points: your rank's badge, the bar to the next rank, the next rank's badge.
-            var toNext = Guild.PointsToNext(rank.Rank);
-            const float barW = 300;
-            var bx = w / 2 - barW / 2;
-            GuildPanel.RankBadge(box, bx - 46, 236, rank.Rank, 52);
-            if (rank.Points <= 0 || toNext <= 0)
+            // A promotion: what the new rank opens and its gifts, shown when the badge pops.
+            var promo = new VisualElement { pickingMode = PickingMode.Ignore, name = "promotion" };
+            Ui.Place(promo, 0, 0);
+            Ui.Size(promo, w, h);
+            box.Add(promo);
+            promo.style.opacity = 0;
+            if (run.Promotions.Count > 0)
             {
-                Ui.Text(box, bx, 236, rank.Points > 0 ? $"+{rank.Points} rank point{(rank.Points == 1 ? "" : "s")}" : "No rank points", 24,
+                Ui.Text(promo, w / 2, opensY, run.Opens ?? $"Promoted to Rank {run.Promotions[run.Promotions.Count - 1].Rank}", 19, Palette.TextGold, true, 0.5f, 0.5f);
+                if (giftsY > 0)
+                {
+                    // Each gift is its icon and its name; they wrap three to a line, centered.
+                    var row = new VisualElement { pickingMode = PickingMode.Ignore };
+                    Ui.Place(row, 40, giftsY - GiftLine / 2);
+                    Ui.Size(row, w - 80, giftLines * GiftLine);
+                    row.style.flexDirection = FlexDirection.Row;
+                    row.style.flexWrap = Wrap.Wrap;
+                    row.style.justifyContent = Justify.Center;
+                    row.style.alignContent = Align.FlexStart;
+                    promo.Add(row);
+                    VisualElement Gift()
+                    {
+                        var gift = new VisualElement { pickingMode = PickingMode.Ignore };
+                        gift.style.flexDirection = FlexDirection.Row;
+                        gift.style.alignItems = Align.Center;
+                        gift.style.height = GiftLine;
+                        gift.style.marginLeft = gift.style.marginRight = 11;
+                        row.Add(gift);
+                        var hold = new VisualElement { pickingMode = PickingMode.Ignore };
+                        Ui.Size(hold, 34, 34);
+                        hold.style.marginRight = 6;
+                        gift.Add(hold);
+                        return gift;
+                    }
+                    if (promoGold > 0)
+                    {
+                        var g = Gift();
+                        g[0].style.backgroundImage = new StyleBackground(Fx.Get(Fx.Tex.Coin));
+                        Flow(Ui.Text(g, 0, 0, $"+{JsMath.Str(promoGold)} gold", 18, Palette.TextGold, true), 0);
+                    }
+                    foreach (var (grant, qty) in gifts)
+                    {
+                        var def = Db.Item(grant.ItemId);
+                        var info = ItemUi.GradeInfo(def, grant.Traits());
+                        var g = Gift();
+                        ItemUi.DrawItemIcon(g[0], 17, 17, 34, def);
+                        // Gear in its grade's color (plain gear and potions in ink, not the grey a plain grade gets).
+                        var color = info.Sigil != null ? info.NameColor : info.Tier == "standard" || !def.IsGear ? Palette.Text : info.TextColor;
+                        Flow(Ui.Text(g, 0, 0, $"{ItemUi.ItemName(def, grant.Traits())}{(qty > 1 ? $" x{qty}" : "")}", 18, color, true), 0);
+                    }
+                }
+            }
+            var promoShown = false;
+            void ShowPromotion()
+            {
+                if (promoShown || run.Promotions.Count == 0 || box.panel == null) return;
+                promoShown = true;
+                Anim.Float(0, 1, 0.3f, a => promo.style.opacity = a, Ease.Linear);
+                Sfx.Play("levelup");
+                Confetti(fx);
+            }
+
+            if (rank == null)
+            {
+                Anim.After(1.2f, ShowPromotion);
+                return;
+            }
+            // Rank points: your rank's badge, the bar to the next rank, the next rank's badge. Several stages when the
+            // points carry over a promotion: each fills to the brim, the next badge pops, then the new rank's bar.
+            const float barW = 340;
+            var bx = w / 2 - barW / 2;
+            if (rank.Points <= 0 || Guild.PointsToNext(rank.Rank) <= 0)
+            {
+                GuildPanel.RankBadge(box, bx - 46, barY, rank.Rank, 52);
+                Ui.Text(box, bx, barY, rank.Points > 0 ? $"+{rank.Points} rank point{(rank.Points == 1 ? "" : "s")}" : "No rank points", 24,
                     rank.Points > 0 ? Palette.TextGood : Palette.TextDim, true, 0, 0.5f);
                 return;
             }
-            Ui.Text(box, w / 2, 190, $"+{rank.Points} rank point{(rank.Points == 1 ? "" : "s")}", 24, Palette.TextGood, true, 0.5f, 0.5f);
-            var nextBadge = GuildPanel.RankBadge(box, bx + barW + 46, 236, rank.Rank + 1, 40);
-            var after = Math.Min(rank.PointsBefore + rank.Points, toNext);
-            var bar = new UiBar(box, bx, 236, barW, 26, GuildPanel.RankColors.TryGetValue(Guild.RankId(rank.Rank + 1), out var rc) ? rc : Palette.Xp);
-            bar.SetValue(rank.PointsBefore, toNext, false);
-            Anim.After(0.6f, () => bar.SetValue(after, toNext));
-            if (after >= toNext)
+            Ui.Text(box, w / 2, pointsY, $"+{rank.Points} rank point{(rank.Points == 1 ? "" : "s")}", 24, Palette.TextGood, true, 0.5f, 0.5f);
+            var stages = new List<(int rank, int from, int to)>();
             {
-                // Filled to the brim: the next rank's badge pops.
-                nextBadge.style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
-                Anim.After(1.05f, () =>
+                int cur = rank.Rank, from = rank.PointsBefore, toCome = rank.Points;
+                while (toCome > 0 && Guild.PointsToNext(cur) > 0)
                 {
-                    Sfx.Play("coin");
-                    Anim.Float(1, 1.35f, 0.12f, s => nextBadge.style.scale = new Scale(new Vector3(s, s, 1)), Ease.Linear, yoyo: true);
-                    Stars(fx, left + bx + barW + 46, top + 236, 10, 160, new[] { Design.Hex(0xffd75e), Color.white });
+                    var toNext = Guild.PointsToNext(cur);
+                    var to = Math.Min(from + toCome, toNext);
+                    stages.Add((cur, from, to));
+                    toCome -= to - from;
+                    if (to < toNext) break;
+                    cur += 1;
+                    from = 0;
+                }
+                // Promoted with nothing left over: the new rank's empty bar (or the top rank) closes the run.
+                var last = stages[stages.Count - 1];
+                if (last.to >= Guild.PointsToNext(last.rank)) stages.Add((cur, 0, 0));
+            }
+            var rankLayer = new VisualElement { pickingMode = PickingMode.Ignore, name = "rank" };
+            Ui.Place(rankLayer, 0, 0);
+            Ui.Size(rankLayer, w, h);
+            box.Add(rankLayer);
+            VisualElement nextBadge = null;
+            UiBar bar = null;
+            void Draw(int r, int points, bool pop)
+            {
+                rankLayer.Clear();
+                var mine = GuildPanel.RankBadge(rankLayer, bx - 46, barY, r, 52);
+                if (pop)
+                {
+                    mine.style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
+                    Anim.Float(1, 1.35f, 0.14f, s => mine.style.scale = new Scale(new Vector3(s, s, 1)), Ease.Linear, yoyo: true);
+                }
+                var toNext = Guild.PointsToNext(r);
+                if (toNext <= 0)
+                {
+                    bar = null;
+                    nextBadge = null;
+                    Ui.Text(rankLayer, bx, barY, "The highest rank there is", 22, Palette.TextGold, true, 0, 0.5f);
+                    return;
+                }
+                nextBadge = GuildPanel.RankBadge(rankLayer, bx + barW + 46, barY, r + 1, 40);
+                nextBadge.style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
+                bar = new UiBar(rankLayer, bx, barY, barW, 26, GuildPanel.RankColors.TryGetValue(Guild.RankId(r + 1), out var rc) ? rc : Palette.Xp);
+                bar.SetValue(points, toNext, false);
+            }
+            void Stage(int i, float delay)
+            {
+                Anim.After(delay, () =>
+                {
+                    if (box.panel == null) return;
+                    var s = stages[i];
+                    if (i > 0) Draw(s.rank, s.from, true);
+                    if (bar == null || s.to == s.from) return;
+                    var toNext = Guild.PointsToNext(s.rank);
+                    bar.SetValue(s.to, toNext);
+                    if (s.to < toNext) return;
+                    // Filled to the brim: the next rank's badge pops, then its own bar comes up.
+                    var badge = nextBadge;
+                    Anim.After(0.45f, () =>
+                    {
+                        if (box.panel == null) return;
+                        Sfx.Play("coin");
+                        Anim.Float(1, 1.35f, 0.12f, sc => badge.style.scale = new Scale(new Vector3(sc, sc, 1)), Ease.Linear, yoyo: true);
+                        Stars(fx, left + bx + barW + 46, top + barY, 10, 160, new[] { Design.Hex(0xffd75e), Color.white });
+                    });
+                    if (i + 1 < stages.Count)
+                        Anim.After(0.75f, () =>
+                        {
+                            ShowPromotion();
+                            Stage(i + 1, 0);
+                        });
                 });
             }
+            Draw(stages[0].rank, stages[0].from, false);
+            Stage(0, countFrom + 0.35f);
         }
 
         static void CountUp(Label text, double to, string suffix, float delay)
@@ -420,114 +651,6 @@ namespace Drakepg
                 text.text = $"+{JsMath.Str(to)}{suffix}";
                 Anim.Float(1, 1.2f, 0.09f, s => text.style.scale = new Scale(new Vector3(s, s, 1)), Ease.Linear, yoyo: true);
             });
-        }
-
-        // --- A promotion ---
-
-        /// <summary>A gift's name under its frame: centered, wrapping at the slot's width.</summary>
-        static Label GiftName(VisualElement gift, string text, Color color) =>
-            Ui.Text(gift, 0, 34, text, 17, color, true, 0.5f, 0, 140, align: TextAnchor.UpperCenter);
-
-        /// <summary>A gear gift's grade (or Sigil) line, under its name.</summary>
-        static Label GiftSub(VisualElement gift, string text) => Ui.Text(gift, 0, 0, text, 14, Palette.TextDim, ax: 0.5f);
-
-        /// <summary>How tall a text set like the ruler comes out; two lines' worth if the ruler isn't laid out yet.</summary>
-        static float TextHeight(Label ruler, string text, bool wraps, float fallback)
-        {
-            if (ruler == null || ruler.panel == null || float.IsNaN(ruler.layout.height) || ruler.layout.height <= 0) return fallback;
-            return ruler.MeasureTextSize(text, wraps ? 140 : 0, wraps ? VisualElement.MeasureMode.Exactly : VisualElement.MeasureMode.Undefined,
-                0, VisualElement.MeasureMode.Undefined).y;
-        }
-
-        static void PromotionCard(Guild.PromotionPay p, Action next, string button)
-        {
-            const float w = 640;
-            // The gifts: the gold, then each item, stacking ones as "x2".
-            var shown = new List<(ItemGrant g, int qty)>();
-            foreach (var g in p.Items)
-            {
-                var def = Db.Item(g.ItemId);
-                var same = def.IsGear ? -1 : shown.FindIndex(e => e.g.ItemId == g.ItemId);
-                if (same >= 0) shown[same] = (shown[same].g, shown[same].qty + 1);
-                else shown.Add((g, 1));
-            }
-            var gifts = shown.Count > 0 || p.Gold > 0;
-            string GoldText() => $"+{JsMath.Str(p.Gold)} gold";
-            string ItemText(ItemGrant grant, int qty) => $"{ItemUi.ItemName(Db.Item(grant.ItemId), grant.Traits())}{(qty > 1 ? $" x{qty}" : "")}";
-            string SubText(ItemGrant grant)
-            {
-                var info = ItemUi.GradeInfo(Db.Item(grant.ItemId), grant.Traits());
-                return info.Sigil != null ? Items.SigilNames[info.Sigil] : ItemUi.GradeLabel(info);
-            }
-            // Gift text runs from the row's y + 34 down to `low` (a name may wrap); the button sits the same air below the
-            // lowest of it as the gift frames sit below the rank's name.
-            const float rowY = 340, nameBottom = 268, air = 30;
-            var low = 22f;
-            if (p.Gold > 0) low = Mathf.Max(low, 34 + TextHeight(nameRuler, GoldText(), true, 44));
-            foreach (var (grant, qty) in shown)
-            {
-                var text = 34 + TextHeight(nameRuler, ItemText(grant, qty), true, 44);
-                if (Db.Item(grant.ItemId).IsGear) text += 2 + TextHeight(subRuler, SubText(grant), false, 18);
-                low = Mathf.Max(low, text);
-            }
-            var buttonY = (gifts ? rowY + low : nameBottom) + air + 28;
-            var h = buttonY + 54;
-            var c = Open(w, h, "Guild promotion", next, button, buttonY);
-            var box = c.Modal.Content;
-            var fx = FxLayer(c.Modal);
-            var left = (Design.Width - w) / 2;
-            var top = (Design.Height - h) / 2;
-            var rank = Guild.RankIndex(p.Rank);
-
-            var badge = GuildPanel.RankBadge(box, w / 2, 148, rank, 112);
-            badge.style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
-            badge.style.scale = new Scale(Vector3.zero);
-            Anim.Float(0, 1, 0.35f, s => badge.style.scale = new Scale(new Vector3(s, s, 1)), Ease.BackOut, 0.1f);
-            var name = Ui.Text(box, w / 2, 244, $"Rank {p.Rank}", 38, Palette.TextGold, false, 0.5f, 0.5f);
-            Fonts.Title(name);
-            Sfx.Play("levelup");
-            Anim.After(0.15f, () => Confetti(fx));
-            Anim.After(0.3f, () => Stars(fx, left + w / 2, top + 148, 18, 240, new[] { GuildPanel.RankColors.TryGetValue(p.Rank, out var rc) ? rc : Color.white, Design.Hex(0xffd75e) }));
-            if (!gifts) return;
-
-            // The gifts in a row: a frame each (icon, name in its grade color).
-            var slots = shown.Count + (p.Gold > 0 ? 1 : 0);
-            const float step = 150;
-            const float y = rowY;
-            for (int i = 0; i < slots; i++)
-            {
-                var x = w / 2 + (i - (slots - 1) / 2f) * step;
-                var gift = new VisualElement { pickingMode = PickingMode.Ignore };
-                Ui.Place(gift, x, y);
-                box.Add(gift);
-                gift.style.opacity = 0;
-                Anim.Float(0, 1, 0.25f, a => gift.style.opacity = a, Ease.Linear, 0.45f + i * 0.15f);
-                if (p.Gold > 0 && i == 0)
-                {
-                    Ui.Rect(gift, -32, -42, 64, 64, new Color(0, 0, 0, 0.35f), 8, 3, Design.Hex(0xc9a227));
-                    var coin = new VisualElement { pickingMode = PickingMode.Ignore };
-                    Ui.Place(coin, -22, -32);
-                    Ui.Size(coin, 44, 44);
-                    coin.style.backgroundImage = new StyleBackground(Fx.Get(Fx.Tex.Coin));
-                    gift.Add(coin);
-                    GiftName(gift, GoldText(), Palette.TextGold);
-                    continue;
-                }
-                var (grant, qty) = shown[i - (p.Gold > 0 ? 1 : 0)];
-                var itemDef = Db.Item(grant.ItemId);
-                var info = ItemUi.GradeInfo(itemDef, grant.Traits());
-                Ui.Rect(gift, -32, -42, 64, 64, new Color(0, 0, 0, 0.35f), 8, 3, info.Frame);
-                var icon = ItemUi.DrawItemIcon(gift, 0, -10, 52, itemDef);
-                if (info.Sigil != null) ItemUi.AnimateSigilIcon(icon, info.Sigil, 52);
-                var color = info.Sigil != null ? info.NameColor : info.Tier == "standard" && itemDef.IsGear ? Palette.Text : info.TextColor;
-                var label = GiftName(gift, ItemText(grant, qty), color);
-                if (itemDef.IsGear)
-                {
-                    var sub = GiftSub(gift, SubText(grant));
-                    sub.style.top = 34 + TextHeight(nameRuler, label.text, true, 44) + 2;
-                    label.RegisterCallback<GeometryChangedEvent>(_ => sub.style.top = 36 + label.layout.height);
-                }
-            }
         }
 
         // --- The level page ---

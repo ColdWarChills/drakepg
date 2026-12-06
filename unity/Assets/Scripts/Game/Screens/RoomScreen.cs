@@ -3446,20 +3446,13 @@ namespace Drakepg
         }
 
         /// <summary>
-        /// A hunt handed in at a clerk: its cards over the board (what it paid, each promotion, the level page). It's saved
-        /// now; the board and the room (HUD, tracker) redraw once the last card closes (`redraw` refreshes the room too).
-        /// A skill the level brought gets its "New!" card once the cards and the board are closed (ShowNews waits for no modal).
+        /// Hunts handed in at a clerk (one, or all finished ones at once): one payout card over the board, then the level
+        /// page once. It's saved now; the board and the room (HUD, tracker) redraw once the last card closes (`redraw`
+        /// refreshes the room too). A skill the level brought gets its "New!" card once the cards and the board are closed
+        /// (ShowNews waits for no modal).
         /// </summary>
-        void HuntTurnedIn(Guild.TurnInHunt result, HeroBefore before, RankGain rank, Action redraw)
+        void HuntTurnedIn(RewardRun run, Action redraw)
         {
-            var run = new RewardRun
-            {
-                Title = Guild.Title(result.Hunt), Xp = result.HuntXp, Gold = result.HuntGold,
-                // At the top rank there are no points to show.
-                Rank = rank.Rank >= Guild.MaxRank ? null : rank,
-                Promotions = result.Paid, LevelsGained = result.LevelsGained, Before = before,
-                NewSkills = P.SkillsLearnedSince(before.Level).Select(s => s.Name).ToList(),
-            };
             RewardCards.Show(run, () => Save(false), redraw);
             Save(false);
         }

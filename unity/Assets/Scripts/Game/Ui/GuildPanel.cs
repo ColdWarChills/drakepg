@@ -78,12 +78,59 @@ namespace Drakepg
         }
 
         /// <summary>
-        /// The Guild Clerk's board: your rank, the hunts you've taken (turn in or drop) and the notices you can take.
-        /// `onChange` refreshes the room (HUD, tracker, save); `onTurnIn` lets the room show what the hand-in paid, with
-        /// the hero and the rank (and its points) as they were before it, and the redraw (board and room) to run when
-        /// that's done.
+        /// A small ink "?" centered on (x, y): the words behind it on hover (his note 9: fixed sentences that say what the
+        /// screen shows stay off the screen until asked for).
         /// </summary>
-        public static UiModal OpenGuild(Player player, NpcDef clerk, string here, Action onChange, Action<Guild.TurnInHunt, HeroBefore, RankGain, Action> onTurnIn)
+        public static VisualElement HelpMark(VisualElement c, float x, float y, Func<(string title, string body)> text)
+        {
+            // The same ink dot as the panels' X.
+            const float size = 30;
+            var mark = new VisualElement { name = "help" };
+            Ui.Place(mark, x - size / 2, y - size / 2);
+            Ui.Size(mark, size, size);
+            Felt.SewnButton(mark, 0, 0, "?", 26, 16);
+            Tooltip.Attach(mark, text);
+            c.Add(mark);
+            return mark;
+        }
+
+        /// <summary>
+        /// What a hand-in paid, as its payout card shows it: the rows (several hunts), the totals, the rank points from
+        /// where the bar stood, and a promotion's line on what the new rank opens. `waiting` is the story quest that waited
+        /// on a rank before the hand-in (Quests.WaitingOnRank, read before: afterwards it names the next one).
+        /// </summary>
+        public static RewardRun PayRun(Player player, Guild.HandIn batch, HeroBefore before, QuestDef waiting)
+        {
+            var several = batch.Hunts.Count > 1;
+            string opens = null;
+            if (batch.Promotions.Count > 0)
+            {
+                var g = player.Data.Guild;
+                var parts = new List<string> { $"Promoted to Rank {Guild.RankId(g.Rank)}" };
+                parts.Add($"hunts up to Rank {Guild.RankId(Guild.MaxHuntRank(player))}");
+                if (waiting != null && Quests.Status(player, waiting) != "rank") parts.Add($"{waiting.Name} is open");
+                opens = string.Join("  ·  ", parts);
+            }
+            return new RewardRun
+            {
+                Title = several ? $"{batch.Hunts.Count} hunts handed in" : Guild.Title(batch.Hunts[0].Hunt),
+                Xp = batch.Xp, Gold = batch.Gold,
+                Rows = several
+                    ? batch.Hunts.Select(h => new RewardRow { Name = Guild.Title(h.Hunt), Rank = h.Hunt.Rank, Xp = h.HuntXp, Gold = h.HuntGold, Points = h.Points }).ToList()
+                    : new List<RewardRow>(),
+                // At the top rank there are no points to show.
+                Rank = batch.RankBefore >= Guild.MaxRank ? null : new RankGain { Rank = batch.RankBefore, PointsBefore = batch.PointsBefore, Points = batch.Points },
+                Promotions = batch.Promotions, Opens = opens, LevelsGained = batch.LevelsGained, Before = before,
+                NewSkills = player.SkillsLearnedSince(before.Level).Select(s => s.Name).ToList(),
+            };
+        }
+
+        /// <summary>
+        /// The Guild Clerk's board: your rank, the hunts you've taken (hand in or drop) and the notices you can take.
+        /// `onChange` refreshes the room (HUD, tracker, save); `onTurnIn` lets the room show what a hand-in paid (one
+        /// payout card for the lot, then the level page), and the redraw (board and room) to run when that's done.
+        /// </summary>
+        public static UiModal OpenGuild(Player player, NpcDef clerk, string here, Action onChange, Action<RewardRun, Action> onTurnIn)
         {
             var G = Db.B.Guild;
             var rng = new SystemRng();
@@ -152,6 +199,26 @@ namespace Drakepg
                 Render();
             }
 
+            // One hunt or all finished ones: one payout card for the lot. The board (and the room) keep showing how
+            // things were at the press until the last card closes.
+            void HandIn(List<string> keys)
+            {
+                var g = player.Data.Guild;
+                var hero = HeroBefore.Of(player);
+                var boardBefore = new HashSet<string>(g.Board);
+                var waiting = Quests.WaitingOnRank(player);
+                PlayLog.Cause("guild");
+                var batch = Guild.TurnInMany(player, keys, rng);
+                if (batch == null) return;
+                Sfx.Play("quest");
+                // The card tells the pay, the points and any promotion; the footer only what it doesn't.
+                message = g.Board.Exists(k => !boardBefore.Contains(k)) ? new Message { Text = "New notices are up.", Color = Palette.TextGood } : null;
+                confirmDrop = null;
+                var run = PayRun(player, batch, hero, waiting);
+                if (onTurnIn != null) onTurnIn(run, Changed);
+                else Changed();
+            }
+
             void Render()
             {
                 Guild.RefreshBoard(player, rng);
@@ -173,13 +240,15 @@ namespace Drakepg
                     Ui.Text(c, 122 + barW + 12, 100, $"{g.Points}/{toNext} rank points to {Guild.RankId(g.Rank + 1)}", 16, Palette.Text, ay: 0.5f);
                 }
                 else Ui.Text(c, 122, 100, "The highest rank there is.", 16, Palette.Text, ay: 0.5f);
+                // The rules (and on the Bosses page, how to read it) behind a "?" (his note 9).
+                HelpMark(c, 600, 100, () => bossesPage
+                    ? ("Bosses", "Tap a boss for its page. Hover an icon for what it means.")
+                    : ("Guild rules", $"You can take hunts up to Rank {Guild.RankId(Guild.MaxHuntRank(player))}, {G.Reach} {(G.Reach == 1 ? "rank" : "ranks")} above yours.\n" +
+                        "Rank points: 1 at your rank, +1 per rank above, none below.\nEvery town's clerk shares this board.\n" +
+                        $"Hunts done: {g.Done}"));
+                // Only what the story waits on stays in words.
                 var waiting = Quests.WaitingOnRank(player);
-                var sub = waiting != null
-                    ? $"Next story quest ({waiting.Name}) needs Rank {waiting.RequiresRank}."
-                    : $"Hunts up to Rank {Guild.RankId(Guild.MaxHuntRank(player))} · done: {g.Done}";
-                Ui.Text(c, 122, 116, sub, 15, waiting != null ? Palette.TextGood : Palette.TextDim);
-                var line = clerk.Dialogue != null && clerk.Dialogue.Count > 0 ? clerk.Dialogue[0] : "";
-                Ui.Text(c, 1130, 58, $"{clerk.Name}: \"{line}\"", 15, Palette.TextDim, false, 1, 0, 430, align: TextAnchor.UpperRight);
+                if (waiting != null) Ui.Text(c, 122, 116, $"Next story quest ({waiting.Name}) needs Rank {waiting.RequiresRank}.", 15, Palette.TextGood);
                 Ui.Rect(c, 30, 150, 1100, 2, PanelKit.WithAlpha(Palette.PanelBorder, 0.6f));
 
                 // Pages: the hunts first, then the story's bosses.
@@ -205,54 +274,45 @@ namespace Drakepg
                 var mine = Guild.ActiveHunts(player);
                 Ui.Text(c, 40, 164, $"Your hunts ({mine.Count}/{G.MaxActive})", 20, bold: true);
                 if (mine.Count == 0) Ui.Text(c, 40, 200, "None yet. Take a notice from the board.", 16, Palette.TextDim);
+                // Several finished: hand them all in at once, one payout card for the lot (one keeps its own button).
+                var readyKeys = Guild.ReadyKeys(player);
+                if (readyKeys.Count > 1)
+                    new UiButton(c, 480, 172, $"Hand in all ({readyKeys.Count})", () => HandIn(readyKeys), 170, 32, 17, color: Design.Hex(0x2f5d2f));
+                // A row: name; where (or, once done, where it was); what it pays; how far along. Each on its own line.
+                const float rowH = 116, rowStep = 124;
                 for (int i = 0; i < mine.Count; i++)
                 {
                     var hunt = mine[i].Hunt;
                     var count = mine[i].Count;
                     var ready = mine[i].Ready;
-                    var y = 198 + i * 118;
-                    Ui.Rect(c, 30, y, 540, 108, Design.Hex(ready ? 0x22361f : 0x241e2e), 10, 2,
+                    var y = 198 + i * rowStep;
+                    Ui.Rect(c, 30, y, 540, rowH, Design.Hex(ready ? 0x22361f : 0x241e2e), 10, 2,
                         ready ? Design.Hex(0x7ddc7d) : PanelKit.WithAlpha(Palette.PanelBorder, 0.5f));
                     RankBadge(c, 60, y + 30, hunt.Rank);
-                    Ui.Text(c, 92, y + 10, Guild.Title(hunt), 19, bold: true);
-                    if (ready) OneLine(Ui.Text(c, 92, y + 36, Guild.Where(player, hunt), 15, Palette.TextDim), 320);
+                    Ui.Text(c, 92, y + 8, Guild.Title(hunt), 19, bold: true);
+                    if (ready) OneLine(Ui.Text(c, 92, y + 34, Guild.Where(player, hunt), 15, Palette.TextDim), 320);
                     else
                     {
-                        PlaceLine(c, 92, y + 36, 335, hunt);
-                        rowsAt.Add((new Rect(30, y, 540, 108), hunt, true));
+                        PlaceLine(c, 92, y + 34, 320, hunt);
+                        rowsAt.Add((new Rect(30, y, 540, rowH), hunt, true));
                     }
-                    // Progress bar.
-                    const float pw = 200;
-                    Ui.Rect(c, 92, y + 84 - 6, pw, 12, Palette.BarBg, 4);
-                    if (count > 0) Ui.Rect(c, 92, y + 84 - 6, Mathf.Max(8, pw * count / hunt.Count), 12, ready ? Design.Hex(0x7ddc7d) : Palette.Xp, 4);
-                    Ui.Text(c, 92 + pw + 10, y + 84, ready ? $"{count}/{hunt.Count} Done!" : $"{count}/{hunt.Count}", 15,
-                        ready ? Palette.TextGood : Palette.Text, ready, 0, 0.5f);
                     RewardChips(c, 92, y + 56, player, hunt);
-                    if (!ready) MapButton(c, 490, y + 24, 110, 34, hunt);
+                    // Progress bar, under the chips.
+                    const float pw = 200;
+                    Ui.Rect(c, 92, y + 98 - 6, pw, 12, Palette.BarBg, 4);
+                    if (count > 0) Ui.Rect(c, 92, y + 98 - 6, Mathf.Max(8, pw * count / hunt.Count), 12, ready ? Design.Hex(0x7ddc7d) : Palette.Xp, 4);
+                    Ui.Text(c, 92 + pw + 10, y + 98, ready ? $"{count}/{hunt.Count} Done!" : $"{count}/{hunt.Count}", 15,
+                        ready ? Palette.TextGood : Palette.Text, ready, 0, 0.5f);
+                    if (!ready) MapButton(c, 495, y + 30, 110, 34, hunt);
                     if (ready)
                     {
-                        new UiButton(c, 490, y + 54, "Turn in", () =>
-                        {
-                            var hero = HeroBefore.Of(player);
-                            var rankBefore = new RankGain { Rank = g.Rank, PointsBefore = g.Points };
-                            var boardBefore = new HashSet<string>(g.Board);
-                            PlayLog.Cause("guild");
-                            var result = Guild.TurnIn(player, hunt.Key, rng);
-                            if (result == null) return;
-                            rankBefore.Points = result.Points;
-                            Sfx.Play("quest");
-                            // The cards tell the pay, the points and any promotion; the footer only what they don't.
-                            message = g.Board.Exists(k => !boardBefore.Contains(k)) ? new Message { Text = "New notices are up.", Color = Palette.TextGood } : null;
-                            confirmDrop = null;
-                            // The board (and the room) keep showing how things were at the press until the last card closes.
-                            if (onTurnIn != null) onTurnIn(result, hero, rankBefore, Changed);
-                            else Changed();
-                        }, 130, 50, 19, color: Design.Hex(0x2f5d2f));
+                        var key = hunt.Key;
+                        new UiButton(c, 495, y + rowH / 2, "Hand in", () => HandIn(new List<string> { key }), 120, 50, 19, color: Design.Hex(0x2f5d2f));
                     }
                     else
                     {
                         var sure = confirmDrop == hunt.Key;
-                        new UiButton(c, 490, y + 72, sure ? "Sure?" : "Drop", () =>
+                        new UiButton(c, 495, y + 82, sure ? "Sure?" : "Drop", () =>
                         {
                             if (!sure)
                             {
@@ -302,8 +362,8 @@ namespace Drakepg
                     }, 100, 44, 18, full ? $"{G.MaxActive}/{G.MaxActive}" : null).SetEnabled(!full);
                 }
 
-                var help = $"Hunts up to {G.Reach} {(G.Reach == 1 ? "rank" : "ranks")} above yours. Rank points: 1 at your rank, +1 per rank above, none below. Every town's clerk shares this board.";
-                Ui.Text(c, 40, 598, message?.Text ?? help, 16, message?.Color ?? Palette.TextDim, message != null, wrap: 1080);
+                // The footer only says what just happened (the rules are behind the "?").
+                if (message != null) Ui.Text(c, 40, 598, message.Text, 16, message.Color, true, wrap: 1080);
             }
 
             Render();
@@ -331,10 +391,12 @@ namespace Drakepg
             var footY = y0 + rows * BossStep + 6;
             var modal = new UiModal(1160, footY + 46, "Bosses", () => { }, log: "guild_bosses");
             RenderBosses(modal.Content, player, y0, footY);
+            // How to read the page, behind a "?" where the help line was (on the board it's the header's "?").
+            HelpMark(modal.Content, 54, footY + 10, () => ("Bosses", "Tap a boss for its page. Hover an icon for what it means."));
             return modal;
         }
 
-        /// <summary>The Bosses list (rows from BossBoard): every story boss, then the Spire; rows from `y0` down, the help line at `footY`.</summary>
+        /// <summary>The Bosses list (rows from BossBoard): every story boss, then the Spire; rows from `y0` down.</summary>
         static void RenderBosses(VisualElement c, Player player, float y0, float footY)
         {
             const float step = BossStep, h = 60;
@@ -356,10 +418,11 @@ namespace Drakepg
                     OpenBossPage(player, row);
                 });
                 BeatenMark(c, 54, y + h / 2, row.Beaten, row.Beaten ? "Beaten" : "Not beaten yet",
-                    row.Beaten ? "It stays in its room for rematches." : $"It waits in {row.Room}.");
+                    row.Beaten ? "Rematch it in its room." : $"It waits in {row.Room}.");
                 BossPortrait(c, 84, y + 3, h - 6, row);
                 Ui.Text(c, 160, y + 6, row.Seen ? m.Name : "???", 20, row.Seen ? Palette.Text : Palette.TextDim, true);
-                Ui.Text(c, 160, y + 34, row.Seen ? $"{row.Room}, {row.Land}" : "Not seen yet", 15, Palette.TextDim);
+                // A boss and where it waits (his note 11: the place alone read like a map).
+                Ui.Text(c, 160, y + 34, row.Seen ? $"Waits in {row.Room}" : "Not seen yet", 15, Palette.TextDim);
                 Ui.Text(c, 500, y + h / 2, $"Lv {m.Level}", 20, Palette.TextGold, true, ay: 0.5f);
                 if (!row.Seen) continue;
                 var icons = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -376,14 +439,12 @@ namespace Drakepg
             RowCard(c, sy, h, s.Done);
             BeatenMark(c, 54, sy + h / 2, s.Done, s.Done ? "Every floor cleared" : "Highest floor cleared", $"{s.Best} of {s.Last}.");
             Ui.Text(c, 160, sy + 6, "The Spire", 20, Palette.Text, true);
-            Ui.Text(c, 160, sy + 34, $"{s.Room}, {s.Land}", 15, Palette.TextDim);
+            Ui.Text(c, 160, sy + 34, $"In {s.Room}", 15, Palette.TextDim);
             Felt.Icon(c, 98, sy + h / 2 - 15, 30, "spire");
             const float barW = 260;
             Ui.Rect(c, 600, sy + h / 2 - 7, barW, 14, Palette.BarBg, 5);
             if (s.Best > 0) Ui.Rect(c, 600, sy + h / 2 - 7, Mathf.Max(10, barW * s.Best / s.Last), 14, s.Done ? Beaten : Palette.Xp, 5);
             Ui.Text(c, 600 + barW + 12, sy + h / 2, $"Floor {s.Best} / {s.Last}", 18, Palette.Text, true, ay: 0.5f);
-
-            Ui.Text(c, 40, footY, "Tap a boss for more. Hover an icon for what it means.", 16, Palette.TextDim, wrap: 1080);
         }
 
         /// <summary>A boss's picture in a small frame: its own art once seen, else the same shape as a dark silhouette.</summary>
@@ -418,11 +479,11 @@ namespace Drakepg
             if (!row.Seen)
             {
                 Ui.Text(c, 320, 345, "Not seen yet", 22, Palette.TextDim, true, 0.5f, 0.5f);
-                Ui.Text(c, 320, 380, $"It waits in {row.Room} ({row.Land}). Walk in to meet it.", 17, Palette.Text, false, 0.5f, 0, wrap: 540, align: TextAnchor.UpperCenter);
+                Ui.Text(c, 320, 380, $"It waits in {row.Room}. Walk in to meet it.", 17, Palette.Text, false, 0.5f, 0, wrap: 540, align: TextAnchor.UpperCenter);
             }
             else
             {
-                Ui.Text(c, 320, 345, $"Lv {m.Level}  ·  {row.Room}, {row.Land}", 19, Palette.TextGold, true, 0.5f, 0.5f);
+                Ui.Text(c, 320, 345, $"Lv {m.Level}  ·  Waits in {row.Room}", 19, Palette.TextGold, true, 0.5f, 0.5f);
                 var icons = new VisualElement { pickingMode = PickingMode.Ignore };
                 Ui.Place(icons, 320, 385, 0.5f, 0.5f);
                 icons.style.flexDirection = FlexDirection.Row;
@@ -430,7 +491,7 @@ namespace Drakepg
                 foreach (var part in BattleScreen.AffinityParts(m)) icons.Add(part);
                 c.Add(icons);
                 if (!string.IsNullOrEmpty(m.Trait)) Ui.Text(c, 320, 415, m.Trait, 17, Palette.Text, false, 0.5f, 0, wrap: 560, align: TextAnchor.UpperCenter);
-                Ui.Text(c, 320, 470, row.Beaten ? "Beaten. It stays in its room for rematches." : "Not beaten yet.", 16, row.Beaten ? Palette.TextGood : Palette.TextDim, false, 0.5f, 0.5f);
+                Ui.Text(c, 320, 470, row.Beaten ? "Beaten. Rematch it in its room." : "Not beaten yet.", 16, row.Beaten ? Palette.TextGood : Palette.TextDim, false, 0.5f, 0.5f);
             }
         }
 

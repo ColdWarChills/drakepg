@@ -224,7 +224,11 @@ export function maxHuntRank(player: Player): number {
 
 /** Rank points a hunt gives you now: 1 at your rank, +1 per rank above, none below (or at the top rank). */
 export function huntPoints(player: Player, h: Hunt): number {
-  const rank = player.data.guild.rank;
+  return huntPointsAt(player.data.guild.rank, h);
+}
+
+/** A hunt's rank points for a hero of `rank`. */
+export function huntPointsAt(rank: number, h: Hunt): number {
   return rank >= MAX_RANK ? 0 : Math.max(0, h.rank - rank + 1);
 }
 
@@ -369,21 +373,33 @@ export interface TurnInHunt {
   /** Ranks reached by this turn-in, lowest first (usually none or one). */
   promotions: RankId[];
   levelsGained: number;
+  /** What the hunt itself paid (testing rates included); `rewards.gold` also holds the promotions' gold. */
+  huntXp: number;
+  huntGold: number;
+  /** The promotions' gold. */
+  promotionGold: number;
 }
 
-/** Hand a finished hunt in at a Guild Clerk: XP, gold and rank points, then any promotions, then fresh notices. */
-export function turnInHunt(player: Player, key: string, rng: Rng = defaultRng): TurnInHunt | null {
+/**
+ * Hand a finished hunt in at a Guild Clerk: XP, gold and rank points, then any promotions, then fresh notices.
+ * `pointsAtRank` (default: the hero's rank now) is the rank its points are counted at: a batch counts every hunt at
+ * the rank held when it was handed in, so each pays what its chip said even after an earlier one promoted the hero.
+ */
+export function turnInHunt(player: Player, key: string, rng: Rng = defaultRng, pointsAtRank?: number): TurnInHunt | null {
   const g = player.data.guild;
   const state = g.hunts.find((s) => s.key === key);
   const hunt = huntDef(key);
   if (!state || !hunt || !huntReady(player, state)) return null;
   if (hunt.kind === 'gather' && !player.removeItem(hunt.itemId!, hunt.count)) return null;
-  const points = huntPoints(player, hunt);
+  const points = huntPointsAt(pointsAtRank ?? g.rank, hunt);
   g.hunts = g.hunts.filter((s) => s.key !== key);
   g.done += 1;
   g.points += points;
   // Testing rates (`cheats.rates`) multiply XP and gold.
   const rewards: Rewards = { xp: hunt.xp * cheats.rates, gold: hunt.gold * cheats.rates, items: [] };
+  const huntXp = rewards.xp;
+  const huntGold = rewards.gold;
+  let promotionGold = 0;
   const promotions: RankId[] = [];
   while (g.rank < MAX_RANK && g.points >= pointsToNext(g.rank)) {
     g.points -= pointsToNext(g.rank);
@@ -393,6 +409,7 @@ export function turnInHunt(player: Player, key: string, rng: Rng = defaultRng): 
     const p = PROMOTIONS[id];
     if (!p) continue;
     rewards.gold += p.gold;
+    promotionGold += p.gold;
     const classItem = p.classItems?.[player.data.classId];
     const classBook = p.classBooks?.[player.data.classId];
     for (const itemId of [...(p.items ?? []), ...(classItem ? [classItem] : []), ...(classBook ? [bookId(classBook)] : [])]) rewards.items.push(grantFor(itemId, rng));
@@ -401,7 +418,57 @@ export function turnInHunt(player: Player, key: string, rng: Rng = defaultRng): 
   // Rewards may overflow a full bag rather than be lost, like quest rewards.
   const levelsGained = player.grantRewards(rewards, true).levels;
   rerollBoard(player, rng);
-  return { hunt, rewards, points, promotions, levelsGained };
+  return { hunt, rewards, points, promotions, levelsGained, huntXp, huntGold, promotionGold };
+}
+
+/**
+ * Several hunts handed in at once (or one): what each paid, and the totals the payout card shows. `xp` and `gold` are
+ * the hunts' own pay (the rows add up to them); the hero's gold grows by `gold + promotionGold`.
+ */
+export interface HuntBatch {
+  hunts: TurnInHunt[];
+  /** The rank and its points before the first hunt. */
+  rankBefore: number;
+  pointsBefore: number;
+  xp: number;
+  gold: number;
+  points: number;
+  /** Every rank reached, lowest first. */
+  promotions: RankId[];
+  promotionGold: number;
+  /** Levels gained by the whole batch (the level page shows once). */
+  levelsGained: number;
+}
+
+/** The finished hunts' keys, in "Your hunts" order. */
+export function readyHuntKeys(player: Player): string[] {
+  return activeHunts(player).filter((a) => a.ready).map((a) => a.state.key);
+}
+
+/**
+ * Hand in these hunts in order, every one counted at the rank held before the first (see turnInHunt). A hunt that is
+ * no longer ready is skipped (a gather hunt whose items an earlier one took). Null when none was handed in.
+ */
+export function turnInHunts(player: Player, keys: string[], rng: Rng = defaultRng): HuntBatch | null {
+  const g = player.data.guild;
+  const batch: HuntBatch = { hunts: [], rankBefore: g.rank, pointsBefore: g.points, xp: 0, gold: 0, points: 0, promotions: [], promotionGold: 0, levelsGained: 0 };
+  for (const key of [...keys]) {
+    const r = turnInHunt(player, key, rng, batch.rankBefore);
+    if (!r) continue;
+    batch.hunts.push(r);
+    batch.xp += r.huntXp;
+    batch.gold += r.huntGold;
+    batch.points += r.points;
+    batch.promotions.push(...r.promotions);
+    batch.promotionGold += r.promotionGold;
+    batch.levelsGained += r.levelsGained;
+  }
+  return batch.hunts.length > 0 ? batch : null;
+}
+
+/** "Hand in all": every finished hunt at once. */
+export function turnInAllHunts(player: Player, rng: Rng = defaultRng): HuntBatch | null {
+  return turnInHunts(player, readyHuntKeys(player), rng);
 }
 
 /** Save cleanup: a valid rank, and only hunts that still exist. */

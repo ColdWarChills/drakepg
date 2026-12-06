@@ -175,11 +175,10 @@ namespace Drakepg.Rules
 
         public static int MaxHuntRank(Player player) => Math.Min(MaxRank, player.Data.Guild.Rank + G.Reach);
 
-        public static int HuntPoints(Player player, Hunt h)
-        {
-            var rank = player.Data.Guild.Rank;
-            return rank >= MaxRank ? 0 : Math.Max(0, h.Rank - rank + 1);
-        }
+        public static int HuntPoints(Player player, Hunt h) => HuntPointsAt(player.Data.Guild.Rank, h);
+
+        /// <summary>A hunt's rank points for a hero of `rank`: 1 at it, +1 per rank above, none below or at the top rank.</summary>
+        public static int HuntPointsAt(int rank, Hunt h) => rank >= MaxRank ? 0 : Math.Max(0, h.Rank - rank + 1);
 
         public static void RefreshBoard(Player player, IRng rng)
         {
@@ -336,14 +335,19 @@ namespace Drakepg.Rules
             public List<ItemGrant> Items = new List<ItemGrant>();
         }
 
-        public static TurnInHunt TurnIn(Player player, string key, IRng rng)
+        /// <summary>
+        /// Hand a finished hunt in: XP, gold and rank points, then any promotions, then fresh notices. `pointsAtRank`
+        /// (null: the hero's rank now) is the rank its points are counted at: a batch counts every hunt at the rank held
+        /// when it was handed in, so each hunt pays what its chip said even after an earlier one promoted the hero.
+        /// </summary>
+        public static TurnInHunt TurnIn(Player player, string key, IRng rng, int? pointsAtRank = null)
         {
             var g = player.Data.Guild;
             var state = g.Hunts.FirstOrDefault(s => s.Key == key);
             var hunt = HuntDef(key);
             if (state == null || hunt == null || !HuntReady(player, state)) return null;
             if (hunt.Kind == "gather" && !player.RemoveItem(hunt.ItemId, hunt.Count)) return null;
-            var points = HuntPoints(player, hunt);
+            var points = HuntPointsAt(pointsAtRank ?? g.Rank, hunt);
             g.Hunts = g.Hunts.Where(s => s.Key != key).ToList();
             g.Done += 1;
             g.Points += points;
@@ -385,6 +389,53 @@ namespace Drakepg.Rules
                 Hunt = hunt, Rewards = rewards, Points = points, Promotions = promotions, LevelsGained = levels, HuntXp = huntXp, HuntGold = huntGold, Paid = paid,
             };
         }
+
+        /// <summary>
+        /// Several hunts handed in at once (or one): what each paid, and the totals the payout card shows. `Xp` and `Gold`
+        /// are the hunts' own pay (the rows add up to them); a promotion's gold and items are in `Promotions`, so the
+        /// hero's gold grows by `Gold + PromotionGold`.
+        /// </summary>
+        public class HandIn
+        {
+            public List<TurnInHunt> Hunts = new List<TurnInHunt>();
+            /// <summary>The rank and its points before the first hunt.</summary>
+            public int RankBefore, PointsBefore;
+            public double Xp, Gold;
+            public int Points;
+            /// <summary>Every rank reached, lowest first, each with its own pay.</summary>
+            public List<PromotionPay> Promotions = new List<PromotionPay>();
+            public double PromotionGold => Promotions.Sum(p => p.Gold);
+            /// <summary>Levels gained by the whole batch (the level page shows once).</summary>
+            public int LevelsGained;
+        }
+
+        /// <summary>The finished hunts' keys, in "Your hunts" order.</summary>
+        public static List<string> ReadyKeys(Player player) => ActiveHunts(player).Where(a => a.Ready).Select(a => a.State.Key).ToList();
+
+        /// <summary>
+        /// Hand in these hunts in order, every one counted at the rank held before the first (see TurnIn). A hunt that
+        /// is no longer ready is skipped (a gather hunt whose items an earlier one took). Null when none was handed in.
+        /// </summary>
+        public static HandIn TurnInMany(Player player, IEnumerable<string> keys, IRng rng)
+        {
+            var g = player.Data.Guild;
+            var batch = new HandIn { RankBefore = g.Rank, PointsBefore = g.Points };
+            foreach (var key in keys.ToList())
+            {
+                var r = TurnIn(player, key, rng, batch.RankBefore);
+                if (r == null) continue;
+                batch.Hunts.Add(r);
+                batch.Xp += r.HuntXp;
+                batch.Gold += r.HuntGold;
+                batch.Points += r.Points;
+                batch.Promotions.AddRange(r.Paid);
+                batch.LevelsGained += r.LevelsGained;
+            }
+            return batch.Hunts.Count > 0 ? batch : null;
+        }
+
+        /// <summary>"Hand in all": every finished hunt at once.</summary>
+        public static HandIn TurnInAll(Player player, IRng rng) => TurnInMany(player, ReadyKeys(player), rng);
 
         /// <summary>Save cleanup: a valid rank, and only hunts that still exist.</summary>
         public static GuildState Sanitize(GuildState raw)
