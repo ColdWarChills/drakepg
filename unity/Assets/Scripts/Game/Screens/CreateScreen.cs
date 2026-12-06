@@ -197,7 +197,7 @@ namespace Drakepg
             if (later > 0) parts.Add($"+{later} more by Lv {cls.Skills.Max(s => s.Level)}");
             Ui.Text(box, mid, top + 150, string.Join("  ·  ", parts), 15, Palette.TextMagic, ax: 0.5f, ay: 0.5f, wrap: CardW - 40, align: TextAnchor.MiddleCenter);
             // Its number key on a sewing button, like the battle buttons.
-            Felt.SewnButton(box, -8, -10, $"{index + 1}");
+            Felt.SewnButton(box, -8, -10, $"{index + 1}", fontSize: 16);
             cards.Add(card);
         }
 

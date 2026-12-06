@@ -298,7 +298,7 @@ namespace Drakepg
                 tx += 22 + tw.Name.Length * 7.6f + 14;
             }
             var state = cleared ? "✔ Cleared" : isNext ? $"Next: {RewardText(floor)}" : open ? RewardText(floor) : "Locked";
-            Ui.Text(card, 140, 50, state, state.Length > 44 ? 13 : 14, cleared ? Palette.TextGood : isNext ? Palette.TextGold : Palette.TextDim);
+            Ui.Text(card, 140, 50, state, 15, cleared ? Palette.TextGood : isNext ? Palette.TextGold : Palette.TextDim);
             // A named piece waits on this floor: its icon at the right, the item card's own lines on hover.
             if (Tower.Milestone(floor)?.ItemId is string prizeId)
             {
@@ -325,7 +325,7 @@ namespace Drakepg
                 : row.Entry.Kind == "cache" ? $"A random weapon of the area with a {SigilName(row.Entry.Sigil)} Sigil"
                 : $"Skill book, read at level {Books.ReadLevelOf(Books.BookSkill(def))}";
             Ui.Text(c, x + 70, y + 8, RowName(row), 17, Palette.Text, true);
-            Ui.Text(c, x + 70, y + 34, kind, 13, Palette.TextDim, wrap: 300);
+            Ui.Text(c, x + 70, y + 34, kind, 15, Palette.TextDim, wrap: 300);
             var afford = player.Data.Tower.Marks >= row.Marks && player.Gold >= row.Gold;
             Ui.Text(c, x + CardW - 128, y + 18, $"{row.Marks} marks", 15, player.Data.Tower.Marks >= row.Marks ? Palette.TextGold : Palette.TextBad, ax: 1, ay: 0.5f);
             Ui.Text(c, x + CardW - 128, y + 42, $"{PanelKit.Num(row.Gold)} g", 15, player.Gold >= row.Gold ? Palette.TextGold : Palette.TextBad, ax: 1, ay: 0.5f);

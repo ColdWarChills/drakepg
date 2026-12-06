@@ -139,7 +139,7 @@ namespace Drakepg
             // Known: its cost. Not yet: the level it needs, or where it's found.
             var state = entry.Known ? $"{PanelKit.Num(entry.Skill.MpCost)} MP"
                 : entry.Group == "level" ? $"Lv {entry.Level}" : entry.Sources[0];
-            Ui.Text(row, ListW - 10, RowH / 2 - 2, state, 14, entry.Known ? Palette.TextDim : Design.Hex(0x9a8f78), ax: 1, ay: 0.5f);
+            Ui.Text(row, ListW - 10, RowH / 2 - 2, state, 15, entry.Known ? Palette.TextDim : Design.Hex(0x9a8f78), ax: 1, ay: 0.5f);
             row.RegisterCallback<PointerUpEvent>(e =>
             {
                 if (GameRoot.I.Screen?.InputEnabled == false) return;

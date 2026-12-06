@@ -582,16 +582,23 @@ namespace Drakepg
         }
 
         /// <summary>A key dot with a number on it, its top-left at (x, y) (`size` px across, plus shadow room).</summary>
-        public static VisualElement SewnButton(VisualElement parent, float x, float y, string text, float size = 26, float fontSize = 14)
+        public static VisualElement SewnButton(VisualElement parent, float x, float y, string text, float size = 26, float fontSize = 15)
         {
             const float pad = 3;
+            // A key of three letters ("Esc", "F10", "Tab") keeps its letter size (15 is the least a Steam Deck reads well):
+            // the dot grows around it instead, on the same center.
+            if (text.Length > 2)
+            {
+                var grow = Mathf.Max(0, Mathf.Round(fontSize * 2.1f) - size);
+                x -= grow / 2;
+                y -= grow / 2;
+                size += grow;
+            }
             var e = new VisualElement { pickingMode = PickingMode.Ignore, name = "key" };
             e.AddToClassList(FeltPass.Keep);
             Ui.Place(e, x - pad, y - pad);
             Ui.Size(e, size + pad * 2, size + pad * 2);
             e.style.backgroundImage = new StyleBackground(ButtonTexture(size));
-            // A changed key can be two or three letters ("F10", "Tab"): smaller, so it stays inside the dot.
-            if (text.Length > 1) fontSize *= text.Length == 2 ? 0.86f : 0.74f;
             var n = Ui.Text(e, pad + size / 2, pad + size / 2, text, fontSize, Cream, false, 0.5f, 0.5f);
             Fonts.Heavy(n);
             parent?.Add(e);

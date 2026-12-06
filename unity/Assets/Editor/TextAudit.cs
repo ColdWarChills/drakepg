@@ -178,6 +178,8 @@ namespace Drakepg.EditorTools
             var list = Scan(screen, true);
             System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
             UnityEngine.Object.Destroy(tex);
+            // This frame's texts and boxes beside the picture (path + ".json"), for the picture sheets.
+            System.IO.File.WriteAllText(path + ".json", "[" + string.Join(",", list.ConvertAll(e => JsonUtility.ToJson(e))) + "]");
             // Earlier entries of this screen are not in this picture unless seen again now.
             foreach (var e in dump.entries) if (e.screen == screen) e.inShot = false;
             var added = Add(list);

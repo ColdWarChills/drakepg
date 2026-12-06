@@ -65,11 +65,11 @@ namespace Drakepg
             Ui.Text(card, 18, PicH + 22, stop.Town.Name, 22, Palette.Text, true);
             var area = Db.Data.MapAreas.FirstOrDefault(a => a.Id == stop.Town.Map.Area)?.Name ?? "";
             var rooms = Travel.RoomsBetween(hereRoomId, stop.Town.Id);
-            Ui.Text(card, 18, PicH + 54, $"{area} · {rooms} room{(rooms == 1 ? "" : "s")} away", 14, Palette.TextDim, wrap: CardW - 36);
+            Ui.Text(card, 18, PicH + 54, $"{area} · {rooms} room{(rooms == 1 ? "" : "s")} away", 15, Palette.TextDim, wrap: CardW - 28);
 
             var bottom = CardH - 38;
             Ui.Text(card, 18, bottom, $"{PanelKit.Num(stop.Fare)} g", 22, player.Gold >= stop.Fare ? Palette.TextGold : Palette.TextBad, true, ay: 0.5f);
-            if (stop.Reason != null) Ui.Text(card, 18, PicH + 76, stop.Reason, 14, reached ? Palette.TextBad : Palette.TextDim);
+            if (stop.Reason != null) Ui.Text(card, 18, PicH + 76, stop.Reason, 15, reached ? Palette.TextBad : Palette.TextDim);
             new UiButton(card, CardW - 76, bottom, "Ride", ride, 120, 48, 20, null, stop.Reason == null ? Design.Hex(0x2f5d2f) : Palette.Button)
                 .SetEnabled(stop.Reason == null);
         }

@@ -76,12 +76,12 @@ namespace Drakepg
                 // Other pages you know: one button each.
                 if (areas.Count > 1)
                 {
-                    const float bw = 210;
+                    const float bw = 240;
                     for (int i = 0; i < areas.Count; i++)
                     {
                         var a = areas[i];
                         var x = W / 2 + (i - (areas.Count - 1) / 2f) * (bw + 10);
-                        var b = new UiButton(c, x, 104, a.Name, () => Turn(a.Id), bw, 32, 13);
+                        var b = new UiButton(c, x, 104, a.Name, () => Turn(a.Id), bw, 32, 15);
                         if (a.Id == page) b.SetEnabled(false);
                     }
                 }
@@ -361,7 +361,7 @@ namespace Drakepg
                 row.Add(icon);
                 draw(icon, new PanelPaint(icon, 0, 0, 28, 28));
                 var t = new Label(text) { pickingMode = PickingMode.Ignore };
-                t.style.fontSize = 14;
+                t.style.fontSize = 15;
                 t.style.color = Palette.TextDim;
                 t.style.whiteSpace = WhiteSpace.NoWrap;
                 t.style.marginLeft = 6;

@@ -141,14 +141,14 @@ namespace Drakepg
                         ready ? Design.Hex(0x7ddc7d) : PanelKit.WithAlpha(Palette.PanelBorder, 0.5f));
                     RankBadge(c, 60, y + 30, hunt.Rank);
                     Ui.Text(c, 92, y + 10, Guild.Title(hunt), 19, bold: true);
-                    OneLine(Ui.Text(c, 92, y + 36, Guild.Where(player, hunt), 14, Palette.TextDim), 320);
+                    OneLine(Ui.Text(c, 92, y + 36, Guild.Where(player, hunt), 15, Palette.TextDim), 320);
                     // Progress bar.
                     const float pw = 200;
                     Ui.Rect(c, 92, y + 84 - 6, pw, 12, Palette.BarBg, 4);
                     if (count > 0) Ui.Rect(c, 92, y + 84 - 6, Mathf.Max(8, pw * count / hunt.Count), 12, ready ? Design.Hex(0x7ddc7d) : Palette.Xp, 4);
                     Ui.Text(c, 92 + pw + 10, y + 84, ready ? $"{count}/{hunt.Count} Done!" : $"{count}/{hunt.Count}", 15,
                         ready ? Palette.TextGood : Palette.Text, ready, 0, 0.5f);
-                    Ui.Text(c, 92, y + 58, RewardText(player, hunt), 14, Palette.TextGold);
+                    Ui.Text(c, 92, y + 58, RewardText(player, hunt), 15, Palette.TextGold);
                     if (!ready) MapButton(c, 490, y + 24, 110, 34, hunt);
                     if (ready)
                     {
@@ -210,9 +210,9 @@ namespace Drakepg
                     Ui.Rect(c, 590, y, 540, 68, Design.Hex(0x241e2e), 10, 2, PanelKit.WithAlpha(rankColor, above ? 0.9f : 0.4f));
                     RankBadge(c, 620, y + 34, hunt.Rank, 36);
                     Ui.Text(c, 650, y + 6, Guild.Title(hunt), 18, hunt.Kind == "elite" ? Palette.TextGold : Palette.Text, true);
-                    OneLine(Ui.Text(c, 650, y + 29, Guild.Where(player, hunt), 13, Palette.TextDim), 275);
+                    OneLine(Ui.Text(c, 650, y + 29, Guild.Where(player, hunt), 15, Palette.TextDim), 275);
                     MapButton(c, 970, y + 34, 76, 40, hunt);
-                    Ui.Text(c, 650, y + 47, RewardText(player, hunt), 13, Palette.TextGold);
+                    Ui.Text(c, 650, y + 47, RewardText(player, hunt), 15, Palette.TextGold);
                     new UiButton(c, 1065, y + 34, "Take", () =>
                     {
                         if (!Guild.TakeHunt(player, key)) return;
@@ -268,7 +268,7 @@ namespace Drakepg
                 BeatenMark(c, 62, y + h / 2, row.Beaten, row.Beaten ? "Beaten" : "Not beaten yet",
                     row.Beaten ? "It stays in its room for rematches." : $"It waits in {row.Room}.");
                 Ui.Text(c, 96, y + 6, m.Name, 20, Palette.Text, true);
-                Ui.Text(c, 96, y + 34, $"{row.Room}, {row.Land}", 14, Palette.TextDim);
+                Ui.Text(c, 96, y + 34, $"{row.Room}, {row.Land}", 15, Palette.TextDim);
                 Ui.Text(c, 450, y + h / 2, $"Lv {m.Level}", 20, Palette.TextGold, true, ay: 0.5f);
                 var icons = new VisualElement { pickingMode = PickingMode.Ignore };
                 Ui.Place(icons, 560, y + h / 2, 0, 0.5f);
@@ -284,7 +284,7 @@ namespace Drakepg
             RowCard(c, sy, h, s.Done);
             BeatenMark(c, 62, sy + h / 2, s.Done, s.Done ? "Every floor cleared" : "Highest floor cleared", $"{s.Best} of {s.Last}.");
             Ui.Text(c, 96, sy + 6, "The Spire", 20, Palette.Text, true);
-            Ui.Text(c, 96, sy + 34, $"{s.Room}, {s.Land}", 14, Palette.TextDim);
+            Ui.Text(c, 96, sy + 34, $"{s.Room}, {s.Land}", 15, Palette.TextDim);
             Felt.Icon(c, 560, sy + h / 2 - 15, 30, "spire");
             const float barW = 260;
             Ui.Rect(c, 600, sy + h / 2 - 7, barW, 14, Palette.BarBg, 5);

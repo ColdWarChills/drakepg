@@ -47,7 +47,7 @@ namespace Drakepg
         {
             const float w = 104, h = 20;
             Ui.Rect(root, x - w / 2, y - h / 2, w, h, Palette.Gold, 6);
-            Ui.Text(root, x, y, "Recommended", 13, Felt.Brown, true, 0.5f, 0.5f);
+            Ui.Text(root, x, y, "Recommended", 15, Felt.Brown, true, 0.5f, 0.5f);
         }
 
         /// <summary>A layer at half strength for a stat that does nothing right now: what is drawn in it still takes clicks.</summary>
@@ -137,7 +137,7 @@ namespace Drakepg
                     var value = grew ? $"{from} → <color=#{good}>{now}</color>" : now;
                     Ui.Text(root, x, ButtonY, $"{Player.StatLabels[k]}  {value}", 20, purpose == null ? Palette.TextDim : Palette.Text, true, 0.5f, 0.5f);
                 }
-                Ui.Text(root, x, PurposeY, purpose ?? NoUse, 13, Palette.TextDim, false, 0.5f, 0.5f);
+                Ui.Text(root, x, PurposeY, purpose ?? NoUse, 15, Palette.TextDim, false, 0.5f, 0.5f);
             }
             return title;
         }

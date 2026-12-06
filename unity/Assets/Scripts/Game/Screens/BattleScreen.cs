@@ -1703,7 +1703,7 @@ namespace Drakepg
                 else if (lead)
                 {
                     var j = i - 1;
-                    (w, h, size, iconSize, subSize, angle) = (150f, 60f, 21f, 22f, 13f, 0f);
+                    (w, h, size, iconSize, subSize, angle) = (150f, 60f, 21f, 22f, 15f, 0f);
                     (x, y) = (798 + j % 3 * 158 + w / 2, 568 + j / 3 * 70 + h / 2);
                 }
                 else
@@ -1732,10 +1732,13 @@ namespace Drakepg
                     var ic = btn.Q("icon " + b.Icon);
                     if (ic != null) ic.style.backgroundImage = new StyleBackground(Art.Get(b.ArtIcon));
                 }
-                if ((b.Sub?.Length ?? 0) > 20)
+                // A very long small line ("NEW · 5 MP · Lightning · Weak!") takes 14 so it stays on the paper (bold 14 still
+                // reaches 9 px on a Steam Deck); the longest ("6 MP · Lightning · Weak! · +15% · COMBO x2") keep the old 13.
+                var subLength = b.Sub?.Length ?? 0;
+                if (subLength > 34)
                 {
                     var texts = btn.Query<Label>().ToList();
-                    if (texts.Count > 1) texts[1].style.fontSize = 13;
+                    if (texts.Count > 1) texts[1].style.fontSize = subLength > 39 ? 13 : 14;
                 }
                 if (!b.Enabled) btn.SetEnabled(false);
                 if (b.Hover != null)
@@ -3657,7 +3660,7 @@ namespace Drakepg
             CountUp(goldText, r.Rewards.Gold, " gold", 0.2f, "coin");
 
             // The XP bar fills from where it stood before this fight.
-            var bar = new FeltBar(layer, left + 30, top + 68, w - 60, 22, Design.Hex(0xc9a227), "XP ", 31, 14);
+            var bar = new FeltBar(layer, left + 30, top + 68, w - 60, 22, Design.Hex(0xc9a227), "XP ", 31, 15);
             bar.SetValue(r.Before.Xp, r.Before.XpNeeded, false);
             Anim.After(0.3f, () => bar.SetValue(player.Xp, player.XpNeeded));
 

@@ -598,10 +598,10 @@ namespace Drakepg
                 if (c.Def.IsGear)
                 {
                     var sub = c.Info.Sigil != null ? Items.SigilNames[c.Info.Sigil] : ItemUi.IsNamed(c.Def) ? ItemUi.OneOfAKind : ItemUi.GradeLabel(c.Info);
-                    var subLabel = Ui.Text(card, 0, 54, sub, 13, Palette.TextDim, ax: 0.5f);
+                    var subLabel = Ui.Text(card, 0, 54, sub, 15, Palette.TextDim, ax: 0.5f);
                     label.RegisterCallback<GeometryChangedEvent>(_ => subLabel.style.top = 36 + label.layout.height);
                 }
-                if (c.IsLost) Ui.Text(card, 0, -10, "Bag full", 13, Palette.TextBad, true, 0.5f, 0.5f);
+                if (c.IsLost) Ui.Text(card, 0, -10, "Bag full", 15, Palette.TextBad, true, 0.5f, 0.5f);
                 if (c.Info.Sigil != null && !c.IsLost) ItemUi.AnimateSigilIcon(icon, c.Info.Sigil, 52);
 
                 // Where the card sits on screen (for effects in the world).

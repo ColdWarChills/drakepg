@@ -404,7 +404,7 @@ namespace Drakepg
             inner = width - 6;
             chip = Strip(Color.Lerp(cloth, Felt.Groove, 0.55f), height);
             fill = Strip(cloth, height);
-            label = Ui.Text(this, width / 2, height / 2, "", Mathf.Max(12, height - 8), Felt.Cream, false, 0.5f, 0.5f);
+            label = Ui.Text(this, width / 2, height / 2, "", Mathf.Max(15, height - 8), Felt.Cream, false, 0.5f, 0.5f);
             Fonts.Heavy(label);
             label.style.unityTextOutlineWidth = 0.2f;
             label.style.unityTextOutlineColor = Design.Hex(0x1a1410);
@@ -575,7 +575,7 @@ namespace Drakepg
         {
             var next = player != null ? NextUnlock(player) : null;
             Root = Ui.Panel(parent, x, y, 340, next != null ? 170 : 150, 0.85f, false);
-            if (next != null) nextText = Ui.Text(Root, 170, 149, next, 14, Felt.TextDim, false, 0.5f, 0.5f);
+            if (next != null) nextText = Ui.Text(Root, 170, 149, next, 15, Felt.TextDim, false, 0.5f, 0.5f);
             nameText = Ui.Text(Root, 18, 10, "", 23, Felt.Text);
             Fonts.Title(nameText);
             goldText = Ui.Text(Root, 322, 13, "", 20, Felt.Gold, false, 1, 0);

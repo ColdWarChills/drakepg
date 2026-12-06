@@ -110,7 +110,8 @@ namespace Drakepg
                 if (s.Mark != null && !markBelow) Ui.Text(card, tw - 14, 8, s.Mark, 15, Palette.TextGold, true, 1);
                 var rooms = s.Rooms.Count == 0 ? "Any town" : string.Join(", ", s.Rooms.Select(r => r.Name));
                 var where = s.Open ? (markBelow ? With(rooms, s.Mark) : rooms) : s.Lock;
-                Ui.Text(card, 14, 29, where, 14, s.Open ? Palette.TextDim : Palette.TextBad, !s.Open, wrap: tw - 24);
+                // Two lines at 15 fill the 64 card: they start 2 px higher than one line did at 14, so the second keeps off the edge.
+                Ui.Text(card, 14, 27, where, 15, s.Open ? Palette.TextDim : Palette.TextBad, !s.Open, wrap: tw - 24);
             }
 
             // What opens: the first town, then the bosses in story order.

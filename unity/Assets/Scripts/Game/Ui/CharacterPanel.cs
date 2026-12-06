@@ -88,7 +88,7 @@ namespace Drakepg
                     var ink = purpose == null ? Palette.TextDim : Palette.Text;
                     Ui.Text(c, 40, y - 6, Player.StatLabels[k], 21, ink, true, ay: 0.5f);
                     Ui.Text(c, 100, y - 6, PanelKit.Num(s[k]), 21, ink, ay: 0.5f);
-                    Ui.Text(c, 40, y + 13, purpose ?? LevelUpPage.NoUse, 14, Palette.TextDim, ay: 0.5f);
+                    Ui.Text(c, 40, y + 13, purpose ?? LevelUpPage.NoUse, 15, Palette.TextDim, ay: 0.5f);
                     if (points > 0)
                     {
                         new UiButton(purpose == null ? LevelUpPage.Dimmed(c) : c, 215, y - 6, "+", () =>

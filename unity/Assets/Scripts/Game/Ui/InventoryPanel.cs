@@ -500,7 +500,7 @@ namespace Drakepg
                         rememberedTab = t.tab;
                         page = 0;
                         Render();
-                    }, 84, 40, 14, null, active ? ActiveButton : Palette.Button);
+                    }, 84, 40, 15, null, active ? ActiveButton : Palette.Button);
                 }
 
                 // Grid area (also the drop target for unequipping).
@@ -559,10 +559,10 @@ namespace Drakepg
 
                 foreach (var slot in HeroSlots) Slot(c, EqPos[slot].x, EqPos[slot].y, EquippedEntry(slot), slot, EqSize);
                 // A filled spare slot looks like any weapon: name it.
-                if (Worn("spare") != null) Ui.Text(c, EqPos["spare"].x, EqPos["spare"].y - EqSize / 2 - 3, "Spare", 12, Palette.TextDim, ax: 0.5f, ay: 1);
+                if (Worn("spare") != null) Ui.Text(c, EqPos["spare"].x, EqPos["spare"].y - EqSize / 2 - 3, "Spare", 15, Palette.TextDim, ax: 0.5f, ay: 1);
                 // Filled hand slots look alike: name them. An off-hand piece beside a two-handed weapon waits.
                 if (Worn("offhand") != null)
-                    Ui.Text(c, EqPos["offhand"].x, EqPos["offhand"].y - EqSize / 2 - 3, player.OffhandIdle ? "Waits" : "Off hand", 12, Palette.TextDim, ax: 0.5f, ay: 1);
+                    Ui.Text(c, EqPos["offhand"].x, EqPos["offhand"].y - EqSize / 2 - 3, player.OffhandIdle ? "Waits" : "Off hand", 15, Palette.TextDim, ax: 0.5f, ay: 1);
 
                 var lines = StatLines();
                 var col = Flow(c);
@@ -596,7 +596,7 @@ namespace Drakepg
                     foreach (var b in set.Bonuses)
                     {
                         var on = active.Any(a => a.set.Id == id && ReferenceEquals(a.bonus, b));
-                        var bt = FlowText(col, $"({b.Pieces}) {ItemUi.SetBonusText(b)}", 13, on ? Palette.TextGood : Palette.TextDim, false, 270);
+                        var bt = FlowText(col, $"({b.Pieces}) {ItemUi.SetBonusText(b)}", 15, on ? Palette.TextGood : Palette.TextDim, false, 270);
                         bt.style.marginLeft = 8;
                         bt.style.marginBottom = 2;
                     }
@@ -690,7 +690,7 @@ namespace Drakepg
                 if (entry == null)
                 {
                     if (equipSlot != null && Items.SlotLabels.TryGetValue(equipSlot, out var label))
-                        Ui.Text(s, size / 2, size / 2, label, 12, Palette.TextDim, ax: 0.5f, ay: 0.5f, align: TextAnchor.MiddleCenter);
+                        Ui.Text(s, size / 2, size / 2, label, 15, Palette.TextDim, ax: 0.5f, ay: 0.5f, align: TextAnchor.MiddleCenter);
                     return s;
                 }
 
@@ -707,14 +707,14 @@ namespace Drakepg
                 if (entry.Kind == EntryKind.Stack && entry.Qty > 1)
                     Ui.Text(s, size / 2 + Cell / 2 - 6, size / 2 + Cell / 2 - 4, entry.Qty.ToString(), 17, null, true, 1, 1, stroke: true);
                 if (stock)
-                    Ui.Text(s, size / 2, size - 1, $"{N(entry.Def.Price)} g", 13, Palette.TextGold, true, 0.5f, 1, stroke: true);
+                    Ui.Text(s, size / 2, size - 1, $"{N(entry.Def.Price)} g", 15, Palette.TextGold, true, 0.5f, 1, stroke: true);
                 VisualElement newDot = null;
                 if (entry.IsGear)
                 {
                     if (entry.Gear.Locked == true) LockBadge(s, 13, 13);
                     if (entry.Gear.IsNew == true) newDot = Ui.Rect(s, size - 16, 4, 12, 12, NewDot, 6, 2, Color.black);
                     if (equipSlot == null && info.Tier != "standard")
-                        Ui.Text(s, size / 2 + Cell / 2 - 5, size / 2 + Cell / 2 - 3, $"{N(info.Grade)}%", 12, info.TextColor, true, 1, 1, stroke: true);
+                        Ui.Text(s, size / 2 + Cell / 2 - 5, size / 2 + Cell / 2 - 3, $"{N(info.Grade)}%", 15, info.TextColor, true, 1, 1, stroke: true);
                 }
 
                 Interactive(bg, entry, mode == "bag" && entry.IsGear, newDot);
@@ -1243,10 +1243,10 @@ namespace Drakepg
                         foreach (var key in Rework.ReworkLines(piece))
                         {
                             var row = Row(body, 36);
-                            new UiButton(row, 159, 15, $"Rework {ItemUi.RollLabel(key)}: {N(price)} g", () => StartRework(piece, key), 318, 30, 14)
+                            new UiButton(row, 159, 15, $"Rework {ItemUi.RollLabel(key)}: {N(price)} g", () => StartRework(piece, key), 318, 30, 15)
                                 .SetEnabled(player.Gold >= price);
                         }
-                        Line($"Anchor Stones: {player.CountItem(Rework.AnchorStone)} (undo a bad roll)", Palette.TextDim, 14);
+                        Line($"Anchor Stones: {player.CountItem(Rework.AnchorStone)} (undo a bad roll)", Palette.TextDim, 15);
                     }
                     // Mods: the blue lines.
                     foreach (var m in ItemUi.ModLines(traits))
@@ -1281,7 +1281,7 @@ namespace Drakepg
                 {
                     Row(body, 4);
                     Line(set.Title, Palette.TextGold, 15);
-                    foreach (var l in set.Lines) Line(l.Text, l.On ? Palette.TextGood : Palette.TextDim, 14);
+                    foreach (var l in set.Lines) Line(l.Text, l.On ? Palette.TextGood : Palette.TextDim, 15);
                 }
 
                 // Compare with what is worn in the slot it would go to, for gear that isn't worn.
