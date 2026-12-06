@@ -552,22 +552,19 @@ namespace Drakepg
         public readonly VisualElement Root;
 
         /// <summary>
-        /// What the hero is levelling toward: the next level that teaches a skill ("Level 9: Cleave"), or else the next
-        /// one that lets a book be read ("Level 11: can read the Frost Nova book"). Null when no level ahead holds anything.
+        /// What the hero is levelling toward: the next level skill's book as the Skills button says it (Hub.NextSkill: "Unread
+        /// book: Second Wind", "War Cry book: 2 more wins", "Level 3: War Cry book"), or else the next level that lets another
+        /// book be read ("Level 11: can read the Frost Nova book"). Null when no level ahead holds anything.
         /// </summary>
         public static string NextUnlock(Rules.Player player)
         {
-            var ahead = Rules.Books.Spellbook(player).Where(e => !e.Known && e.Level > player.Level).ToList();
-            foreach (var books in new[] { false, true })
-            {
-                var pool = ahead.Where(e => (e.Group != "level") == books).ToList();
-                if (pool.Count == 0) continue;
-                var level = pool.Min(e => e.Level);
-                var names = pool.Where(e => e.Level == level).Select(e => e.Skill.Name).ToList();
-                if (!books) return $"Level {level}: {string.Join(", ", names)}";
-                return names.Count == 1 ? $"Level {level}: can read the {names[0]} book" : $"Level {level}: can read {names.Count} more skill books";
-            }
-            return null;
+            var levelBook = Rules.Hub.NextSkill(player);
+            if (levelBook != null) return levelBook;
+            var pool = Rules.Books.Spellbook(player).Where(e => !e.Known && e.Level > player.Level && e.Group != "level").ToList();
+            if (pool.Count == 0) return null;
+            var level = pool.Min(e => e.Level);
+            var names = pool.Where(e => e.Level == level).Select(e => e.Skill.Name).ToList();
+            return names.Count == 1 ? $"Level {level}: can read the {names[0]} book" : $"Level {level}: can read {names.Count} more skill books";
         }
 
         /// <param name="player">Given: the sheet grows a line for what the next levels bring (`NextUnlock`).</param>

@@ -139,11 +139,25 @@ namespace Drakepg.Rules
             return best > 0 ? $"Best floor: {best} / {Tower.LastFloor}" : null;
         }
 
-        /// <summary>The next skill this class learns by level ("Lv 6: Sunder"); null when no level skill is left.</summary>
+        /// <summary>
+        /// Where the next level skill's book stands (level skills come as books, Books.HandOverLevelBook): one unread in the
+        /// bag or bank ("Unread book: Second Wind"), one reached by level and waiting on won fights ("War Cry book: 2 more
+        /// wins"; "soon" once it is due), else the next one ahead ("Level 3: War Cry book"). Null when none is left.
+        /// </summary>
         public static string NextSkill(Player player)
         {
-            var next = player.ClassDef.Skills.Where(s => s.Level > player.Level).OrderBy(s => s.Level).FirstOrDefault();
-            return next == null ? null : $"Lv {next.Level}: {Db.Skill(next.SkillId).Name}";
+            var unread = Books.HeldLevelBook(player);
+            if (unread != null) return $"Unread book: {unread.Name}";
+            var levelSkills = player.ClassDef.Skills.Where(s => s.Level > 1 && !player.KnowsSkill(s.SkillId)).OrderBy(s => s.Level).ToList();
+            var reached = levelSkills.FirstOrDefault(s => s.Level <= player.Level);
+            if (reached != null)
+            {
+                var wait = player.Data.BookWait;
+                var name = Db.Skill(reached.SkillId).Name;
+                return wait > 0 ? $"{name} book: {wait} more win{(wait == 1 ? "" : "s")}" : $"{name} book: soon";
+            }
+            var next = levelSkills.FirstOrDefault();
+            return next == null ? null : $"Level {next.Level}: {Db.Skill(next.SkillId).Name} book";
         }
 
         /// <summary>This service's person standing in this room, if any (the first, when a room has two).</summary>

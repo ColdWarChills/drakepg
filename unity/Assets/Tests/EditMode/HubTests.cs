@@ -129,8 +129,8 @@ namespace Drakepg.Tests
             Assert.IsNull(services.First(s => s.Kind == "shop").Mark);
             Assert.IsNull(services.First(s => s.Kind == "coach").Mark);
             var first = player.ClassDef.Skills.Where(s => s.Level > 1).OrderBy(s => s.Level).First();
-            Assert.AreEqual($"Lv {first.Level}: {Db.Skill(first.SkillId).Name}", Hub.NextSkill(player));
-            Assert.AreEqual("Lv 2: Second Wind", Hub.NextSkill(player));
+            Assert.AreEqual($"Level {first.Level}: {Db.Skill(first.SkillId).Name} book", Hub.NextSkill(player));
+            Assert.AreEqual("Level 2: Second Wind book", Hub.NextSkill(player));
             Assert.IsFalse(player.KnowsSkill(first.SkillId), "the next skill is one he does not know yet");
 
             // The Spire open but not climbed: still nothing; climbed: his best floor as the Spire's panel writes it.
@@ -148,6 +148,8 @@ namespace Drakepg.Tests
                 var top = Player.CreateNew("Hero", id);
                 Assert.IsNotNull(Hub.NextSkill(top), id);
                 top.Data.Level = Db.B.MaxLevel;
+                // Level skills come as books (save v23): read them all, then nothing is left.
+                Books.LearnLevelSkills(top);
                 Assert.IsNull(Hub.NextSkill(top), id);
             }
         }

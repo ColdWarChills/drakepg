@@ -829,6 +829,20 @@ namespace Drakepg
             Emit(new PlayLogText.Line(T, "panel").Add("name", name).Add("op", "tab"));
         }
 
+        /// <summary>A shop sale (InventoryPanel): the item, how many, the gold, and how (right: a right click, asked: after the sheet, card, junk).</summary>
+        public static void ShopSell(string itemId, int qty, double gold, string via)
+        {
+            if (!Active || !Session.HasPlayer) return;
+            Emit(new PlayLogText.Line(T, "shop_sell").Add("item", itemId).Add("qty", qty).Add("gold", gold).Add("via", via));
+        }
+
+        /// <summary>A piece sold this shop visit bought back for the same gold.</summary>
+        public static void BuyBack(string itemId, int qty, double gold)
+        {
+            if (!Active || !Session.HasPlayer) return;
+            Emit(new PlayLogText.Line(T, "buy_back").Add("item", itemId).Add("qty", qty).Add("gold", gold));
+        }
+
         /// <summary>The "New!" cards: systems just opened, skills just learned.</summary>
         public static void News(IEnumerable<string> features, IEnumerable<string> skills)
         {

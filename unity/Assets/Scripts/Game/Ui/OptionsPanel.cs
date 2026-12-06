@@ -8,7 +8,7 @@ namespace Drakepg
     /// <summary>
     /// Options (from the room's Menu, the fight's menu and the title): every game key can be changed (Controls), and the
     /// screen and sound settings (Saves): fullscreen, screen shake, flashes, sound and menu-sound volume, battle speed,
-    /// story text. All kept on this device, not in the save.
+    /// story text, and whether a shop's right-click sale asks first. All kept on this device, not in the save.
     /// </summary>
     public static class OptionsPanel
     {
@@ -100,6 +100,8 @@ namespace Drakepg
                 }, 160, 40, 17);
                 reset.SetEnabled(!Controls.IsDefault);
                 Ui.Text(c, 220, 598, "Esc, Enter, Space and the arrows always work.", 15, Palette.TextDim, false, 0, 0.5f);
+                // A shop's right-click sale asks first until "Don't ask again" is ticked; On brings the asking back.
+                Choices(380, 500, "Ask before a right-click sale", new List<(string, bool)> { ("On", true), ("Off", false) }, Saves.SellAsk, v => Saves.SellAsk = v, 80);
 
                 // Screen and sound.
                 const float x = 760;

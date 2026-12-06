@@ -19,6 +19,7 @@ namespace Drakepg
         const string PaperHeroKey = "drakepg.paperHero";
         const string PaperHitsKey = "drakepg.paperHits";
         const string MenuVolumeKey = "drakepg.menuVolume";
+        const string SellAskKey = "drakepg.sellAsk";
 
         /// <summary>Show the full story dialogue for quests (off: one short line).</summary>
         public static bool StoryText;
@@ -36,6 +37,9 @@ namespace Drakepg
         public static int Volume = 100;
         /// <summary>Menu sounds (clicks, panels, the bag, a shop's coin: Sfx.Menu) in percent: 0 (off), 25-100.</summary>
         public static int MenuVolume = 100;
+        /// <summary>A right-click sale in a shop asks first (InventoryPanel); "Don't ask again" turns it off, Options back on.
+        /// Pieces that matter always ask (Rules.Shop.AlwaysAsk).</summary>
+        public static bool SellAsk = true;
 
         public static float ShakeScale => Shake == 0 ? 1 : Shake == 1 ? 0.4f : 0;
         public static float FlashScale => Flashes == 0 ? 1 : Flashes == 1 ? 0.35f : 0;
@@ -46,6 +50,7 @@ namespace Drakepg
             Muted = PlayerPrefs.GetInt(MuteKey, 0) == 1;
             PaperHero = PlayerPrefs.GetInt(PaperHeroKey, 1) == 1;
             PaperHits = PlayerPrefs.GetInt(PaperHitsKey, 1) == 1;
+            SellAsk = PlayerPrefs.GetInt(SellAskKey, 1) == 1;
             BattleSpeed = PlayerPrefs.GetInt(SpeedKey, 1) == 2 ? 2 : 1;
             Shake = Mathf.Clamp(PlayerPrefs.GetInt(ShakeKey, 0), 0, 2);
             Flashes = Mathf.Clamp(PlayerPrefs.GetInt(FlashKey, 0), 0, 2);
@@ -61,6 +66,7 @@ namespace Drakepg
             PlayerPrefs.SetInt(MuteKey, Muted ? 1 : 0);
             PlayerPrefs.SetInt(PaperHeroKey, PaperHero ? 1 : 0);
             PlayerPrefs.SetInt(PaperHitsKey, PaperHits ? 1 : 0);
+            PlayerPrefs.SetInt(SellAskKey, SellAsk ? 1 : 0);
             PlayerPrefs.SetInt(SpeedKey, BattleSpeed);
             PlayerPrefs.SetInt(ShakeKey, Shake);
             PlayerPrefs.SetInt(FlashKey, Flashes);
