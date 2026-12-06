@@ -1779,6 +1779,7 @@ namespace Drakepg
             pointsTag.style.display = DisplayStyle.None;
             ui.Add(pointsTag);
             invBtn = Btn(98, "Inventory", ToggleInventory);
+            BuildPotionButton(right - 140 - 12 - 46, 98);
             Btn(156, "Map", ToggleMap);
             Btn(214, "Menu", OpenMenu);
 
@@ -1806,7 +1807,7 @@ namespace Drakepg
                 showedControls = true;
                 var hint = Ui.Text(ui, Design.Width / 2, Design.Height - 18,
                     $"{WalkKeys()} / arrows: move    {Controls.Label("talk")} / Space: talk    {Controls.Label("character")}: character    " +
-                    $"{Controls.Label("bag")}: inventory    {Controls.Label("spellbook")}: spellbook    {Controls.Label("map")}: map    Click: walk there",
+                    $"{Controls.Label("bag")}: inventory    {Controls.Label("potion")}: potion    {Controls.Label("spellbook")}: spellbook    {Controls.Label("map")}: map    Click: walk there",
                     17, Palette.Text, ax: 0.5f, ay: 1, stroke: true);
                 Anim.Float(1, 0, 1, a => hint.style.opacity = a, Ease.Linear, 9).OnComplete(hint.RemoveFromHierarchy);
             }
@@ -1823,6 +1824,89 @@ namespace Drakepg
             promptText = Ui.Text(prompt, 55, 17, "", 17, Palette.TextGold, true, 0.5f, 0.5f);
             prompt.style.display = DisplayStyle.None;
             Anim.Float(1, 1.06f, 0.45f, s => prompt.style.scale = new Scale(new Vector3(s, s, 1)), Ease.SineInOut, repeat: -1, yoyo: true);
+        }
+
+        // --- The potion button (beside Inventory): one click or its key drinks one health potion ---
+
+        UiButton potionBtn;
+        string potionShown;
+
+        /// <summary>
+        /// Which health potion the button drinks: the strongest that the missing HP takes in full, else the weakest (so
+        /// nothing big is spent on a scratch). Null when the bag holds none. Mana potions stay in the bag.
+        /// </summary>
+        public static string RoomPotion(Player p)
+        {
+            var kinds = p.Data.Inventory.Select(e => Db.Item(e.ItemId)).Where(d => d != null && d.Type == "consumable" && (d.Restore?.Hp ?? 0) > 0)
+                .GroupBy(d => d.Id).Select(g => g.First()).OrderBy(d => d.Restore.Hp.Value).ToList();
+            if (kinds.Count == 0) return null;
+            var missing = p.MaxHp - p.Hp;
+            return (kinds.LastOrDefault(d => d.Restore.Hp.Value <= missing) ?? kinds[0]).Id;
+        }
+
+        /// <summary>Health potions in the bag, every kind together (the number on the button).</summary>
+        static int HealthPotions(Player p) => p.Data.Inventory.Where(e => Db.Item(e.ItemId) is ItemDef d && d.Type == "consumable" && (d.Restore?.Hp ?? 0) > 0).Sum(e => e.Qty);
+
+        /// <summary>A small paper button left of Inventory (centre x, y): the potion's picture and how many are left.</summary>
+        void BuildPotionButton(float x, float y)
+        {
+            potionBtn = new UiButton(ui, x, y, "x0", DrinkPotion, 92, 48, 19);
+            potionBtn.name = "potion button";
+            var icon = new VisualElement { pickingMode = PickingMode.Ignore, name = "potion icon" };
+            Ui.Place(icon, 8, 8);
+            Ui.Size(icon, 32, 32);
+            icon.style.position = Position.Absolute;
+            if (Art.Has("icon_health_potion")) icon.style.backgroundImage = new StyleBackground(Art.Get("icon_health_potion"));
+            potionBtn.Add(icon);
+            // The label sits right of the picture.
+            var label = potionBtn.Q<Label>();
+            if (label != null) label.style.marginLeft = 30;
+            Tooltip.Attach(potionBtn, PotionTip);
+            potionShown = null;
+            RefreshPotionButton();
+        }
+
+        (string title, string body) PotionTip()
+        {
+            var key = Controls.Label("potion");
+            var id = RoomPotion(P);
+            if (id == null) return ($"Drink potion ({key})", "No health potions. Shops sell them.");
+            var d = Db.Item(id);
+            if (P.Hp >= P.MaxHp) return ($"{d.Name} ({key})", "Your HP is full.");
+            return ($"{d.Name} ({key})", $"Drinks one: +{JsMath.Str(Math.Min(d.Restore.Hp.Value, P.MaxHp - P.Hp))} HP. {HealthPotions(P)} in the bag.");
+        }
+
+        /// <summary>The count and the grey state follow the bag and HP (checked each frame, redrawn only on a change).</summary>
+        void RefreshPotionButton()
+        {
+            if (potionBtn == null) return;
+            var n = HealthPotions(P);
+            var full = P.Hp >= P.MaxHp;
+            var shown = $"{n}|{full}";
+            if (shown == potionShown) return;
+            potionShown = shown;
+            potionBtn.SetText($"x{n}");
+            potionBtn.SetEnabled(n > 0 && !full);
+        }
+
+        /// <summary>The potion button or its key: one health potion (RoomPotion's pick), as the bag drinks it.</summary>
+        void DrinkPotion()
+        {
+            if (ModalOpen || leaving || cutscene != null || NoteBox.Busy) return;
+            var id = RoomPotion(P);
+            if (id == null || P.Hp >= P.MaxHp)
+            {
+                Sfx.Play("denied");
+                Ui.Toast(id == null ? "No health potions" : "HP is full", Palette.TextDim);
+                return;
+            }
+            var r = P.UseConsumable(id);
+            if (r == null) return;
+            Sfx.Play("heal");
+            Ui.Toast(ItemUi.RestoreText(r.Value.hp, r.Value.mp), Palette.TextGood);
+            PlayLog.RoomPotion();
+            Refresh();
+            RefreshPotionButton();
         }
 
         /// <summary>Big room name that fades in and out on arrival.</summary>
@@ -1868,6 +1952,7 @@ namespace Drakepg
             dt = Mathf.Min(dt, 0.1f);
             HandleKeys();
             HandlePointer();
+            RefreshPotionButton();
             if (leaving)
             {
                 // the screen fades out with him where he is: the paper hero's run holds too
@@ -1925,6 +2010,7 @@ namespace Drakepg
             if (Keys.Pressed(Key.Backquote)) OpenCheats();
             if (Controls.Pressed("talk") || Keys.Pressed(Key.Space)) Talk();
             if (Controls.Pressed("dash")) StartDash(null);
+            if (Controls.Pressed("potion")) DrinkPotion();
         }
 
         /// <summary>The four walking keys for the hint line: "WASD", or spaced when any is longer than a letter.</summary>

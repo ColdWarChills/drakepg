@@ -168,6 +168,7 @@
   },
   "defendDamage": 0.4,
   "defendMp": 4,
+  "freeItems": 1,
   "maxPlayerResist": 80,
   "minResist": -100,
   "gearRolls": {

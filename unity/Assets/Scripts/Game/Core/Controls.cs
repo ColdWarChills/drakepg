@@ -44,6 +44,7 @@ namespace Drakepg
             new Action("bag", "Inventory", Where.Room, Key.I),
             new Action("map", "Map", Where.Room, Key.M),
             new Action("spellbook", "Spellbook", Where.Room, Key.K),
+            new Action("potion", "Drink potion", Where.Room, Key.Q),
             new Action("act1", "Button 1", Where.Battle, Key.Digit1),
             new Action("act2", "Button 2", Where.Battle, Key.Digit2),
             new Action("act3", "Button 3", Where.Battle, Key.Digit3),
@@ -58,6 +59,9 @@ namespace Drakepg
         static Action Find(string id) => All.FirstOrDefault(a => a.Id == id) ?? throw new ArgumentException("No control " + id);
 
         public static Key KeyOf(string id) => keys.TryGetValue(id, out var k) ? k : Find(id).Default;
+
+        /// <summary>The action's key as the Key enum's name ("Q", "LeftShift"), the way the saved text spells it (tests).</summary>
+        public static string KeyId(string id) => KeyOf(id).ToString();
 
         public static bool Pressed(string id) => Keys.Pressed(KeyOf(id));
         public static bool Held(string id) => Keys.Held(KeyOf(id));
@@ -191,24 +195,51 @@ namespace Drakepg
         const string Pref = "drakepg.keys";
 
         /// <summary>Read the saved keys ("map=Tab;talk=F"); anything unreadable, or a set that clashes, is the defaults.</summary>
-        public static void Load()
+        public static void Load() => Read(PlayerPrefs.GetString(Pref, ""));
+
+        /// <summary>
+        /// Actions added after keys could be saved, oldest first, each with the free keys it falls back to. A set saved
+        /// before one of them may already use its default key in the same place: the set keeps it, and the newer action
+        /// takes the first free key of its list (not saved, so a later Reset or rebinding settles it).
+        /// </summary>
+        static readonly (string id, Key[] fallback)[] Newer =
+        {
+            ("dash", new[] { Key.RightShift, Key.Tab, Key.Q, Key.R, Key.F, Key.G }),
+            ("potion", new[] { Key.R, Key.F, Key.G, Key.Z, Key.X, Key.V, Key.B, Key.Tab }),
+        };
+
+        /// <summary>No other action used in the same place has this action's key (and the key can be taken); `ignore`: actions left out.</summary>
+        static bool Free(string id, ICollection<string> ignore = null)
+        {
+            var me = Find(id);
+            var key = KeyOf(id);
+            return Allowed(key) && !All.Any(a => Clash(a, me) && (ignore == null || !ignore.Contains(a.Id)) && KeyOf(a.Id) == key);
+        }
+
+        /// <summary>Load's work on a saved text (tests feed it one without touching the device's settings).</summary>
+        public static void Read(string text)
         {
             keys.Clear();
-            var text = PlayerPrefs.GetString(Pref, "");
-            foreach (var part in text.Split(';'))
+            foreach (var part in (text ?? "").Split(';'))
             {
                 var bits = part.Split('=');
                 if (bits.Length != 2) continue;
                 if (All.Any(a => a.Id == bits[0]) && Enum.TryParse(bits[1], out Key k) && Enum.IsDefined(typeof(Key), k)) keys[bits[0]] = k;
             }
-            // A set saved before the dash may already use Left Shift in rooms: that keeps it, and the dash takes a free key.
-            if (!Valid() && !keys.ContainsKey("dash"))
-                foreach (var free in new[] { Key.RightShift, Key.Tab, Key.Q, Key.R, Key.F, Key.G })
+            // Oldest first, each settled as it was before the next one existed (newer ones not in the set are left out), so
+            // a dash that fell back to Q keeps Q and the potion moves on instead.
+            for (int i = 0; i < Newer.Length; i++)
+            {
+                var (id, fallback) = Newer[i];
+                var later = Newer.Skip(i + 1).Select(n => n.id).Where(n => !keys.ContainsKey(n)).ToList();
+                if (keys.ContainsKey(id) || Free(id, later)) continue;
+                foreach (var free in fallback)
                 {
-                    keys["dash"] = free;
-                    if (Valid()) break;
-                    keys.Remove("dash");
+                    keys[id] = free;
+                    if (Free(id, later)) break;
+                    keys.Remove(id);
                 }
+            }
             if (!Valid())
             {
                 Debug.LogWarning("drakepg: saved keys clash or can't be used; back to the defaults.");

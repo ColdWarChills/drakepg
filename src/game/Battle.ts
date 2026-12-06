@@ -44,7 +44,8 @@ export type BattleEvent =
       opener?: true;
     }
   | { kind: 'miss'; source: Side; move: string; moveId: string; damageType: DamageType; element?: Element }
-  | { kind: 'heal'; source: Side; move: string; moveId: string; hp: number; mp: number }
+  /** `free`: an item that did not end the turn (the fight's first, `Battle.freeItems`): the hero still acts. */
+  | { kind: 'heal'; source: Side; move: string; moveId: string; hp: number; mp: number; free?: true }
   /** A move that only applies statuses (buff skills, a monster hardening its bark). */
   | { kind: 'buff'; source: Side; move: string; moveId: string }
   | { kind: 'status'; target: Side; status: string; turns: number }
@@ -101,6 +102,35 @@ function mitigate(damage: number, armor: number): number {
   return damage * (1 - armor / (armor + 30));
 }
 
+/** What a rolled hit does on landing (`Battle.land`): changes nothing, so the previews run the same math as `strike`. */
+interface Landing {
+  /** The damage dealt, or when `absorbed` the HP given back to the target (before its cap). */
+  final: number;
+  absorbed: boolean;
+  shielded: boolean;
+  /** A status payoff bonus was added (never on an absorbed or immune hit). */
+  paidOff: boolean;
+  /** The opener perk's bonus was in this hit. */
+  opened: boolean;
+  /** A hero hit that deals damage (not absorbed, not immune): it uses up the opener, perk or not. */
+  spends: boolean;
+  effect?: Effect;
+}
+
+/** What one hit would do now: average roll, no crit, through the same math as a real hit (the Attack button's hover). */
+export interface HitPreview {
+  /** Damage of the first landed hit (or, when `absorbed`, the HP it would give the monster before its cap). */
+  perHit: number;
+  hits: number;
+  element?: Element;
+  effect?: Effect;
+  absorbed: boolean;
+  /** The hits don't all do the same (a shell breaks partway). */
+  differ: boolean;
+  /** All the hits together (0 when absorbed). */
+  total: number;
+}
+
 type ModKey = 'damageDealt' | 'damageTaken' | 'hitChance' | 'critChance' | 'evasion';
 
 export class Battle {
@@ -113,6 +143,11 @@ export class Battle {
   tutorial = false;
   /** The area this fight is in: its Guild gather hunts may drop their item. Set before the battle ends. */
   zoneId?: string;
+  /** Items this fight that don't end the turn (`BALANCE.freeItems`; 0 = every item costs the turn). Set before the first turn. */
+  freeItems: number = BALANCE.freeItems;
+  /** Items used so far this fight, and how many of them were free. */
+  itemsUsed = 0;
+  freeItemsUsed = 0;
   /** Telegraphed attack the enemy is winding up; it lands on its next turn. */
   charging: MonsterAttack | null = null;
   /** The move the enemy will make on its next turn, shown on the battle panel. */
@@ -271,13 +306,27 @@ export class Battle {
   /** False if the item is missing or would restore nothing (e.g. a health potion at full HP). */
   canUseItem(itemId: string): boolean {
     const item = db.item(itemId);
-    if (this.isOver || this.enemy.def.tower?.noItems || item.type !== 'consumable' || this.player.countItem(itemId) === 0) return false;
+    if (this.isOver || this.noItems || item.type !== 'consumable' || this.player.countItem(itemId) === 0) return false;
     const p = this.player;
     return Boolean((item.restore.hp && p.hp < p.maxHp) || (item.restore.mp && p.mp < p.maxMp));
   }
 
+  /** A tower floor's "No Potions" twist: no item can be used in this fight. */
+  get noItems(): boolean {
+    return !!this.enemy.def.tower?.noItems;
+  }
+
+  /** Free items left this fight: the next item used doesn't end the turn while this is above 0. */
+  get freeItemsLeft(): number {
+    return this.noItems ? 0 : Math.max(0, this.freeItems - this.freeItemsUsed);
+  }
+
+  /**
+   * Drink a potion. The fight's first `freeItems` items don't end the turn (the hero then still acts; statuses,
+   * cooldowns and the monster's next move don't move); every later one costs the turn.
+   */
   useItem(itemId: string): BattleEvent[] {
-    if (this.isOver) return [];
+    if (this.isOver || this.noItems) return [];
     const item = db.item(itemId);
     const restored = this.player.useConsumable(itemId);
     if (!restored) return [];
@@ -285,9 +334,15 @@ export class Battle {
       restored.hp += this.player.heal(this.player.maxHp);
       restored.mp += this.player.restoreMp(this.player.maxMp);
     }
+    this.itemsUsed++;
+    const free = this.freeItemsLeft > 0;
     const events: BattleEvent[] = [
-      { kind: 'heal', source: 'player', move: item.name, moveId: item.id, hp: restored.hp, mp: restored.mp },
+      { kind: 'heal', source: 'player', move: item.name, moveId: item.id, hp: restored.hp, mp: restored.mp, ...(free ? { free: true as const } : {}) },
     ];
+    if (free) {
+      this.freeItemsUsed++;
+      return events;
+    }
     return this.endPlayerTurn(events);
   }
 
@@ -371,6 +426,41 @@ export class Battle {
   /** The opener perk's bonus the hero's next landed hit would get: 0 once a hit has landed. */
   get openerNow(): number {
     return this.openerSpent ? 0 : this.player.opener;
+  }
+
+  /**
+   * The plain Attack's expected hit on the monster right now: the weapon's damage type and element, average roll, no
+   * crit, the hit landing (the weapon's on-hit effect is left out, like a crit). The same math as a real hit (`land`).
+   */
+  expectedAttackHit(): HitPreview {
+    const p = this.player;
+    return this.previewHits(p.weaponDamageType, p.weaponElement, 1, 1, false, 0);
+  }
+
+  /**
+   * Expected hits of a move: every hit landing, average roll, no crit. A shell is followed hit by hit as `strike`
+   * counts it down, so hits after it breaks land unshielded. `payoffBonus`: a live status payoff on every hit.
+   */
+  private previewHits(type: DamageType, element: Element | undefined, power: number, hits: number, blunt: boolean, payoffBonus: number): HitPreview {
+    const [min, max] = this.rollOf('player');
+    const roll = (Math.trunc(min) + Math.trunc(max)) / 2;
+    const raw = this.rawHit('player', type, roll, power);
+    const shell = this.enemy.def.shell;
+    let shellLeft = this.shell;
+    let opener = this.openerNow;
+    const preview: HitPreview = { perHit: 0, hits, element, absorbed: false, differ: false, total: 0 };
+    for (let i = 0; i < hits; i++) {
+      const land = this.land('player', 'enemy', type, element, raw, blunt, shellLeft, payoffBonus, opener);
+      if (land.spends) opener = 0;
+      if (i === 0) {
+        preview.perHit = land.final;
+        preview.effect = land.effect;
+        preview.absorbed = land.absorbed;
+      } else if (land.final !== preview.perHit) preview.differ = true;
+      if (!land.absorbed) preview.total += land.final;
+      if (!land.absorbed && land.shielded && shell && element === shell.element) shellLeft--;
+    }
+    return preview;
   }
 
   get canFlee(): boolean {
@@ -765,14 +855,47 @@ export class Battle {
     if (!chance(this.rng, hitChance)) return { kind: 'miss', ...base };
 
     const [min, max] = this.rollOf(source);
-    let damage = randInt(this.rng, min, max) + Math.floor(statFor(atk, damageType) * BALANCE.statDamageScale);
-    damage *= power;
+    let damage = this.rawHit(source, damageType, randInt(this.rng, min, max), power);
 
     const gearCrit = source === 'player' ? this.player.critBonus : 0;
     const critChance = BALANCE.baseCritChance + atk.dex * BALANCE.critPerDex + this.mod(source, 'critChance') + critBonus + gearCrit;
     const crit = chance(this.rng, critChance);
     if (crit) damage *= BALANCE.critMultiplier;
 
+    // Checked at each hit against the enemy's statuses right now (a multi-hit skill checks every hit).
+    const fed = payoff && source === 'player' && this.effects.enemy.some((s) => s.def.id === payoff.status) ? payoff : undefined;
+    const land = this.land(source, target, damageType, element, damage, blunt, undefined, fed?.bonus ?? 0, source === 'player' ? this.openerNow : 0);
+    if (land.spends) this.openerSpent = true;
+    const effect = land.effect;
+    // Absorbed: the hit heals the target by the share over 100 instead.
+    if (land.absorbed) {
+      const healed = this.healSide(target, land.final);
+      return { kind: 'hit', ...base, damage: healed, crit, effect, absorbed: true };
+    }
+    const paid = { ...(land.paidOff && fed ? { payoff: fed.status } : {}), ...(land.opened ? { opener: true as const } : {}) };
+    const shell = this.enemy.def.shell;
+    const final = land.final;
+    this.damage(target, final);
+    // A landed hit of the shell's element knocks off a pip.
+    if (land.shielded && shell && element === shell.element) {
+      this.shell--;
+      return { kind: 'hit', ...base, damage: final, crit, effect, shellLeft: this.shell, ...paid };
+    }
+    return { kind: 'hit', ...base, damage: final, crit, effect, ...paid };
+  }
+
+  /** A hit before armor: the roll plus the stat bonus, times the move's power. */
+  private rawHit(source: Side, damageType: DamageType, roll: number, power: number): number {
+    return (roll + Math.floor(statFor(this.statsOf(source), damageType) * BALANCE.statDamageScale)) * power;
+  }
+
+  /**
+   * What a rolled hit does on landing: armor, element, Blunt crush, statuses, grit and damage bonuses, Defend, the
+   * shell and the cheats. Changes nothing (`strike` applies it), so the previews run the very same math.
+   * `shellLeft`: the shell's pips to use instead of the battle's (a preview walking several hits).
+   * `payoffBonus`: a live status payoff (0.4 = +40%); `opener`: the opener perk's bonus this hit may carry.
+   */
+  private land(source: Side, target: Side, damageType: DamageType, element: Element | undefined, damage: number, blunt: boolean, shellLeft?: number, payoffBonus = 0, opener = 0): Landing {
     damage = mitigate(damage, this.defenseOf(target, damageType));
     const affinity = this.elementMultiplier(target, element);
     // Blunt skills crush monsters weak to Blunt, on top of the element.
@@ -781,39 +904,27 @@ export class Battle {
     const effect: Effect | undefined = crush > 0 && mult > 1 ? 'weak' : affinity.effect;
     // Absorbed: the hit heals the target by the share over 100 instead.
     if (mult < 0) {
-      const healed = this.healSide(target, Math.max(1, Math.round(this.scaleHit(source, target, damage, -mult))));
-      return { kind: 'hit', ...base, damage: healed, crit, effect, absorbed: true };
+      return { final: Math.max(1, Math.round(this.scaleHit(source, target, damage, -mult))), absorbed: true, shielded: false, paidOff: false, opened: false, spends: false, effect };
     }
     damage = this.scaleHit(source, target, damage, mult);
-    // A status payoff: the hero's skill feeds on a status the enemy carries right now (checked at each hit; never on
-    // an immune hit), and so do status rings (`gearPayoffNow`), perks (`boonPayoffNow`) and the opener perk's first hit
-    // (spent on the first hit that lands for damage, perk or not). One factor after the scaling: they add, never multiply.
-    const fed = payoff && source === 'player' && mult > 0 && this.effects.enemy.some((s) => s.def.id === payoff.status) ? payoff : undefined;
+    // A status payoff: the hero's skill feeds on a status the enemy carries (never on an immune hit), and so do status
+    // rings (`gearPayoffNow`), perks (`boonPayoffNow`) and the opener perk's first hit (spent on the first hit that
+    // lands for damage, perk or not). One factor after the scaling: they add, never multiply.
+    const paidOff = payoffBonus !== 0 && source === 'player' && mult > 0;
     const gear = source === 'player' && mult > 0 ? this.gearPayoffNow() : 0;
     const boon = source === 'player' && mult > 0 ? this.boonPayoffNow() : 0;
-    let first = 0;
-    if (source === 'player' && mult > 0) {
-      first = this.openerNow;
-      this.openerSpent = true;
-    }
-    const bonus = (fed ? fed.bonus : 0) + gear + boon + first;
+    const first = source === 'player' && mult > 0 ? opener : 0;
+    const bonus = (paidOff ? payoffBonus : 0) + gear + boon + first;
     if (bonus > 0) damage *= 1 + bonus;
-    const paid = { ...(fed ? { payoff: fed.status } : {}), ...(first > 0 ? { opener: true as const } : {}) };
     if (target === 'player' && this.defending) damage *= BALANCE.defendDamage;
     const shell = this.enemy.def.shell;
-    const shielded = target === 'enemy' && shell !== undefined && this.shell > 0;
+    const shielded = target === 'enemy' && shell !== undefined && (shellLeft ?? this.shell) > 0;
     if (shielded) damage *= 1 - shell.reduction;
 
     let final = mult > 0 ? Math.max(1, Math.round(damage)) : 0;
     if (cheats.god && target === 'player') final = 0;
     if (cheats.oneHit && target === 'enemy') final = Math.max(final, this.enemy.hp);
-    this.damage(target, final);
-    // A landed hit of the shell's element knocks off a pip.
-    if (shielded && element === shell.element) {
-      this.shell--;
-      return { kind: 'hit', ...base, damage: final, crit, effect, shellLeft: this.shell, ...paid };
-    }
-    return { kind: 'hit', ...base, damage: final, crit, effect, ...paid };
+    return { final, absorbed: false, shielded, paidOff, opened: first > 0, spends: source === 'player' && mult > 0, effect };
   }
 
   private rollRewards(): Rewards {

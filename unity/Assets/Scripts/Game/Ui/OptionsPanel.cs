@@ -88,10 +88,10 @@ namespace Drakepg
                     if ((a.Where & Controls.Where.Room) != 0) room.Add(a);
                     else battle.Add(a);
                 }
-                // Ten rows around the world (the dash's too) above Reset keys; both lists keep one spacing.
-                for (int i = 0; i < room.Count; i++) KeyRow(40, 156 + i * 42, room[i]);
-                for (int i = 0; i < battle.Count; i++) KeyRow(380, 156 + i * 42, battle[i]);
-                var reset = new UiButton(c, 120, 586, "Reset keys", () =>
+                // Eleven rows around the world (the dash's and the potion's too) above Reset keys; both lists keep one spacing.
+                for (int i = 0; i < room.Count; i++) KeyRow(40, 156 + i * 40, room[i]);
+                for (int i = 0; i < battle.Count; i++) KeyRow(380, 156 + i * 40, battle[i]);
+                var reset = new UiButton(c, 120, 598, "Reset keys", () =>
                 {
                     Keys.StopCatching();
                     waiting = null;
@@ -99,7 +99,7 @@ namespace Drakepg
                     Render();
                 }, 160, 40, 17);
                 reset.SetEnabled(!Controls.IsDefault);
-                Ui.Text(c, 220, 586, "Esc, Enter, Space and the arrows always work.", 15, Palette.TextDim, false, 0, 0.5f);
+                Ui.Text(c, 220, 598, "Esc, Enter, Space and the arrows always work.", 15, Palette.TextDim, false, 0, 0.5f);
 
                 // Screen and sound.
                 const float x = 760;

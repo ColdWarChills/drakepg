@@ -101,6 +101,11 @@ export const BALANCE = {
   defendDamage: 0.4,
   /** MP regained when defending. */
   defendMp: 4,
+  /**
+   * Items per fight that don't end the turn: the first potion is drunk and the hero still acts (no status, cooldown or
+   * enemy move ticks). Every later one costs the turn. 0 = every item costs the turn (the rule before 2026-12-06).
+   */
+  freeItems: 1,
   /** Highest elemental resistance a player can reach from gear and buffs (100 would be immune). */
   maxPlayerResist: 80,
   /** Monsters can go from -100 (double damage) to 100 (immune). */

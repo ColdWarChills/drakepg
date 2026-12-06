@@ -64,6 +64,8 @@ namespace Drakepg
 
         static string roomId;
         static double roomSince;
+        /// <summary>Health potions drunk with the room's potion button in this room visit (the room line of the next room says it).</summary>
+        static int roomPotions;
 
         /// <summary>Frames seen since a room or fight began: how many, how many slow, the worst one.</summary>
         class Frames
@@ -94,6 +96,8 @@ namespace Drakepg
             public string Monster;
             public double Since;
             public int Turns;
+            /// <summary>Items used in the fight, and how many of them didn't end the turn (Battle.FreeItems).</summary>
+            public int Items, FreeItems;
             public double Think, ThinkMax;
             public bool LowShot;
             public readonly Dictionary<string, int> Used = new Dictionary<string, int>();
@@ -158,6 +162,7 @@ namespace Drakepg
             quests.Clear();
             cause = null;
             roomId = null;
+            roomPotions = 0;
             fight = null;
             panels.Clear();
         }
@@ -624,16 +629,21 @@ namespace Drakepg
             SyncHero();
             if (id == roomId) return;
             var p = Session.HasPlayer ? Session.Player : null;
-            var line = new PlayLogText.Line(T, "room").Add("to", id).Add("from", roomId).Add("s", roomId != null ? Math.Round(T - roomSince, 1) : 0).Add("via", via).Add("dash", RoomScreen.DashesIn(roomId));
+            var line = new PlayLogText.Line(T, "room").Add("to", id).Add("from", roomId).Add("s", roomId != null ? Math.Round(T - roomSince, 1) : 0).Add("via", via).Add("dash", RoomScreen.DashesIn(roomId))
+                .Add("potion_btn", roomId != null ? roomPotions : 0);
             if (p != null) line.Add("hp", Math.Round(p.Hp)).Add("mp", Math.Round(p.Mp)).Add("max_hp", Math.Round(p.MaxHp));
             // The room just left: its frames (fights in it included).
             if (roomId != null && roomFrames != null) roomFrames.Onto(line, T);
+            roomPotions = 0;
             roomId = id;
             roomSince = T;
             roomFrames = new Frames(T);
             Stir();
             Emit(line);
         }
+
+        /// <summary>RoomScreen: a health potion drunk with the room's potion button (counted on the next room line).</summary>
+        public static void RoomPotion() => roomPotions++;
 
         static Dictionary<string, int> Potions(Player p)
         {
@@ -674,16 +684,25 @@ namespace Drakepg
             Emit(line);
         }
 
-        /// <summary>The hero did something that took the turn: attack, defend, flee, swap, skill:id, item:id.</summary>
-        public static void Used(string what)
+        /// <summary>
+        /// The hero did something: attack, defend, flee, swap, skill:id, item:id. `free`: an item that didn't end the turn
+        /// (Battle.FreeItems): its line says so and it is not counted as a turn (the next pick has the same `n`).
+        /// </summary>
+        public static void Used(string what, bool free = false)
         {
             try
             {
                 if (fight == null || what == null) return;
                 fight.Used[what] = (fight.Used.TryGetValue(what, out var n) ? n : 0) + 1;
-                fight.Turns++;
-                // One line per hero turn: what, seconds to pick it, both sides just before.
-                var line = new PlayLogText.Line(T, "turn").Add("n", fight.Turns).Add("use", what);
+                if (what.StartsWith("item:"))
+                {
+                    fight.Items++;
+                    if (free) fight.FreeItems++;
+                }
+                if (!free) fight.Turns++;
+                // One line per hero pick: what, seconds to pick it, both sides just before.
+                var line = new PlayLogText.Line(T, "turn").Add("n", free ? fight.Turns + 1 : fight.Turns).Add("use", what);
+                if (free) line.Add("free", true);
                 if (readyAt >= 0)
                 {
                     var think = T - readyAt;
@@ -748,7 +767,7 @@ namespace Drakepg
             Stir();
             var line = new PlayLogText.Line(T, "fight_end").Add("mon", f.Monster).Add("result", result).Add("turns", turns).Add("s", Math.Round(T - f.Since, 1))
                 .Add("speed", Saves.BattleSpeed).Add("hp", Math.Round(p.Hp)).Add("mp", Math.Round(p.Mp)).Add("max_hp", Math.Round(p.MaxHp))
-                .Add("potions", Potions(p)).Add("used", f.Used).Add("xp", xp).Add("gold", goldWon).Add("drops", drops ?? Enumerable.Empty<string>())
+                .Add("potions", Potions(p)).Add("used", f.Used).Add("items", f.Items).Add("free_items", f.FreeItems).Add("xp", xp).Add("gold", goldWon).Add("drops", drops ?? Enumerable.Empty<string>())
                 .Add("think", Math.Round(f.Think, 1)).Add("think_max", Math.Round(f.ThinkMax, 1));
             if (f.Frames != null) f.Frames.Onto(line, T);
             Emit(line);
@@ -887,7 +906,7 @@ namespace Drakepg
                 // Away at the end (he left the game running): the same line as when input comes back.
                 if (T - lastInput >= AwayAfter)
                     Emit(new PlayLogText.Line(T, "away").Add("from", Math.Round(lastInput, 1)).Add("s", Math.Round(T - lastInput, 1)).Add("room", roomId).Add("screen", ScreenName()).Add("end", true));
-                var line = new PlayLogText.Line(T, "end").Add("s", Math.Round(T, 1)).Add("room", roomId).Add("room_s", roomId != null ? Math.Round(T - roomSince, 1) : 0);
+                var line = new PlayLogText.Line(T, "end").Add("s", Math.Round(T, 1)).Add("room", roomId).Add("room_s", roomId != null ? Math.Round(T - roomSince, 1) : 0).Add("potion_btn", roomPotions);
                 if (roomId != null && roomFrames != null) roomFrames.Onto(line, T);
                 Emit(line);
             }

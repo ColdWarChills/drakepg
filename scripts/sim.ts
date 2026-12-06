@@ -281,6 +281,9 @@ function act(b: Battle, careful = false, keep?: { status: string; setup: string 
   const enemyHasStatus = (id: string) => b.statuses('enemy').some((s) => s.def.id === id);
   const selfHasStatus = (id: string) => b.statuses('player').some((s) => s.def.id === id);
 
+  // Low, and the fight's free potion is unused (`BALANCE.freeItems`): drink it, then still act this turn.
+  if (freePotion(b)) return act(b, careful, keep);
+
   // The enemy's next move is shown: brace for a wound-up blow.
   if (b.charging) {
     const lethal = careful && (b.intentDamage() ?? 0) * BALANCE.critMultiplier >= p.hp;
@@ -338,9 +341,22 @@ function act(b: Battle, careful = false, keep?: { status: string; setup: string 
   b.attack();
 }
 
+/**
+ * Under 35% HP with a free item left this fight: drink the first potion in the bag (it doesn't end the turn) and say
+ * so; the bot then picks its action as usual. Never true with `freeItems` 0 (today's rule before 2026-12-06).
+ */
+function freePotion(b: Battle): boolean {
+  const p = b.player;
+  const potion = p.data.inventory[0]?.itemId;
+  if (b.freeItemsLeft <= 0 || p.hp / p.maxHp >= 0.35 || !potion || !b.canUseItem(potion)) return false;
+  b.useItem(potion);
+  return !b.isOver;
+}
+
 /** A player mashing buttons: any ready action at random, but drinks a potion when low. */
 function actRandom(b: Battle, rng: Rng): void {
   const p = b.player;
+  if (freePotion(b)) return actRandom(b, rng);
   if (p.hp / p.maxHp < 0.35) {
     const potion = p.data.inventory[0]?.itemId;
     if (potion && b.canUseItem(potion)) return void b.useItem(potion);
@@ -364,10 +380,11 @@ function fight(row: Row, classId: ClassId, rng: Rng, random = false): Result {
   const res: Result = { wins: 0, turns: 0, hpLeft: 0, potions: 0 };
   const base = row.tower ? floorMonster(row.tower) : row.zone ? makeImpling(db.zone(row.zone)) : db.monster(monsterId);
   const monster = row.tower ? base : elite ? makeElite(base, elite) : row.heroic ? makeHeroic(base) : base;
-  for (let i = 0; i < RUNS; i++) {
+  for (let i = 0; i < (row.runs ?? RUNS); i++) {
     const p = makePlayer(classId, level, gear, potions, potion, monster, row.noBooks, row.strip);
     if (row.losses) p.data.bossGrit[monster.id] = row.losses;
     const b = new Battle(p, monster, rng);
+    if (row.freeItems !== undefined) b.freeItems = row.freeItems;
     let turns = 0;
     while (!b.isOver && turns < 60) {
       if (random) actRandom(b, rng);
@@ -411,6 +428,10 @@ interface Row {
   strip?: Strip;
   /** The bot never heals into a shown wind-up that could kill; it Defends instead (what a player reading the number does). */
   careful?: boolean;
+  /** Items per fight that don't end the turn, instead of `BALANCE.freeItems` (0 = every item costs the turn). */
+  freeItems?: number;
+  /** Battles per cell instead of the run's (a table that needs less noise). */
+  runs?: number;
 }
 
 function table(title: string, all: Row[]): void {
@@ -421,16 +442,17 @@ function table(title: string, all: Row[]): void {
   console.log(`\n${title}`);
   console.log(`${'monster'.padEnd(20)} lv gear     | ` + ['warrior', 'mage', 'rogue'].map((c) => c.padEnd(40)).join(' | '));
   for (const row of rows) {
+    const n = row.runs ?? RUNS;
     const cells = (['warrior', 'mage', 'rogue'] as ClassId[]).map((c) => {
       const r = fight(row, c, rng);
       const hp = r.wins ? r.hpLeft / r.wins : 0;
       const rnd = fight(row, c, rng, true);
       const rndHp = rnd.wins ? rnd.hpLeft / rnd.wins : 0;
-      return `win${pct(r.wins / RUNS)} hp${pct(hp)} t${(r.turns / RUNS).toFixed(1).padStart(4)} pot${(r.potions / RUNS).toFixed(1)} rnd${pct(rnd.wins / RUNS)}${pct(rndHp)}`;
+      return `win${pct(r.wins / n)} hp${pct(hp)} t${(r.turns / n).toFixed(1).padStart(4)} pot${(r.potions / n).toFixed(1)} rnd${pct(rnd.wins / n)}${pct(rndHp)}`;
     });
     const base = row.zone ? `lucky@${row.zone}` : row.elite ? `${row.elite.slice(0, 4)}.${row.monster}` : row.losses ? `${row.monster} grit${row.losses}` : row.heroic ? `H.${row.monster}` : row.monster;
     const stripped = row.strip ? ` -${row.strip.elements.map((e) => e.slice(0, 2)).join('')}${row.strip.keepClass ? '+cls' : ''}` : '';
-    const name = `${base}${row.noBooks ? ' -books' : ''}${stripped}`;
+    const name = `${base}${row.noBooks ? ' -books' : ''}${stripped}${row.freeItems !== undefined ? ` p${row.potions}f${row.freeItems}` : ''}`;
     console.log(`${name.padEnd(20)} ${String(row.level).padStart(2)} ${row.gear.label.padEnd(8)} | ${cells.join(' | ')}`);
   }
 }
@@ -1438,3 +1460,23 @@ function namedFindsReport(): void {
 }
 
 namedFindsReport();
+
+// The free potion (playtest step 4, `BALANCE.freeItems`): every boss with 0, 1, 3 and 5 potions under the old rule (f0:
+// every potion costs the turn) and the new one (f1: the fight's first potion doesn't). 2000 fights per cell (a 5-point
+// move at 3 potions is the line to report). The f1 bot drinks its free potion as soon as it is under 35% HP, before a
+// heal skill; the f0 bot heals with a skill first: the two rows mix the rule with that earlier drink.
+const POTION_RUNS = Number(process.env.SIM_POTION_RUNS ?? 2000);
+const POTION_BOSSES: Omit<Row, 'potions'>[] = [
+  { monster: 'millstone_crab', level: 1, gear: STARTER },
+  { monster: 'dusk_wraith', level: 1, gear: STARTER },
+  { monster: 'hedge_troll', level: 1, gear: STARTER },
+  { monster: 'thornheart', level: 5, gear: SHOP },
+  { monster: 'bogmother', level: 8, gear: SHOP2, potion: GREATER },
+  { monster: 'stormcoil', level: 10, gear: SHOP2, potion: GREATER },
+  { monster: 'old_snowmaw', level: 12, gear: SHOP3, potion: SUPERIOR },
+  { monster: 'frostbinder', level: 14, gear: SHOP3, potion: SUPERIOR },
+];
+table(
+  `Free potion: each boss with 0, 1, 3, 5 potions, f0 = every potion costs the turn, f1 = the first is free (${POTION_RUNS} fights per cell)`,
+  POTION_BOSSES.flatMap((boss) => [0, 1, 3, 5].flatMap((potions) => [0, 1].map((freeItems) => ({ ...boss, potions, freeItems, runs: POTION_RUNS })))),
+);

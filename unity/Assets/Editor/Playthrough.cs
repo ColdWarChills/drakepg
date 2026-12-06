@@ -35,6 +35,8 @@ namespace Drakepg.EditorTools
 
         public class Stats
         {
+            /// <summary>Potions drunk in fights (Potions counts those between fights too), and how many of them were free.</summary>
+            public double FightPotions, FreePotions;
             public double Minutes, Fights, Deaths, Flees, Rests, Potions, LevelIn, LevelOut, GoldOut, Gear, Books, PotionGold, Inn, Read, Lost, Rework, Anchors, Avoided;
             /// <summary>The tower: best floor at the chapter's end, fights and losses there, marks earned, gold the vendor took, farming rounds when stuck.</summary>
             public double TowerBest, TowerFights, TowerLosses, Marks, VendorGold, TowerFarms;
@@ -320,6 +322,16 @@ namespace Drakepg.EditorTools
                 var skills = p.CarriedSkills.Where(s => b.CanUseSkill(s.Id)).ToList();
                 var heal = skills.FirstOrDefault(s => s.Kind == "heal");
                 var hpPct = p.Hp / p.MaxHp;
+                // Low, and the fight's free potion is unused (Balance.FreeItems): drink it, then still act this turn.
+                if (hpPct < 0.35 && b.FreeItemsLeft > 0 && BestPotion("hp") is string free && b.CanUseItem(free))
+                {
+                    b.UseItem(free);
+                    S.Potions++;
+                    S.FightPotions++;
+                    S.FreePotions++;
+                    if (!b.IsOver) Act(b);
+                    return;
+                }
                 if (b.Charging != null)
                 {
                     if (heal != null && hpPct < 0.6) { b.UseSkill(heal.Id); return; }
@@ -334,6 +346,7 @@ namespace Drakepg.EditorTools
                     {
                         b.UseItem(potion);
                         S.Potions++;
+                        S.FightPotions++;
                         return;
                     }
                     if (hpPct < 0.2 && b.CanFlee && b.Enemy.Hp / b.Enemy.MaxHp > 0.3) { b.Flee(); return; }
@@ -949,7 +962,7 @@ namespace Drakepg.EditorTools
                     if (!results.TryGetValue($"{name}|{classId}", out var list)) continue;
                     double A(Func<Stats, double> f) => list.Average(f);
                     sb.AppendLine($"  {classId,-8} {A(s => s.Minutes),3:0} min, {A(s => s.Fights),3:0} fights, {A(s => s.Deaths):0.0} deaths, {A(s => s.Flees):0.0} fled, {A(s => s.Avoided):0.0} avoided, " +
-                        $"{A(s => s.Rests):0} rests, {A(s => s.Potions):0} potions, level {A(s => s.LevelIn):0.0} -> {A(s => s.LevelOut):0.0}; " +
+                        $"{A(s => s.Rests):0} rests, {A(s => s.Potions):0} potions ({A(s => s.FightPotions):0.0} in fights, {A(s => s.FreePotions):0.0} free), level {A(s => s.LevelIn):0.0} -> {A(s => s.LevelOut):0.0}; " +
                         $"spent {A(s => s.Gear):0} g gear, {A(s => s.Books):0} g books, {A(s => s.PotionGold):0} g potions, {A(s => s.Rework):0} g rework ({A(s => s.Anchors):0.0} Anchor Stones used), {A(s => s.Inn):0} g inn; " +
                         $"{A(s => s.Read):0.0} books read, {A(s => s.GoldOut):0} g left, {A(s => s.Lost):0.0} drops lost");
                     var bosses = list.SelectMany(s => s.Bosses).GroupBy(b => b.Split(':')[0]).Select(g => $"{g.Key}: {string.Join(", ", g.Select(b => b.Split(':')[1].Trim()))}");

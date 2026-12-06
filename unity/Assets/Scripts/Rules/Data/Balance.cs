@@ -25,6 +25,8 @@ namespace Drakepg.Rules
         public BankTuning Bank;
         public StatResetTuning StatReset;
         public double DefendDamage, DefendMp, MaxPlayerResist, MinResist;
+        /// <summary>Items per fight that don't end the turn (the first potion; 0 = every item costs the turn).</summary>
+        public int FreeItems;
 
         public Dictionary<string, double> GearRolls;
         public Dictionary<string, double> ArmorHpShare;

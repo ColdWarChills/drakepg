@@ -22,6 +22,8 @@ namespace Drakepg.Rules
         public bool Crit, Absorbed, Success;
         public int? ShellLeft;
         public int Left;
+        /// <summary>heal: an item that did not end the turn (the fight's first, Battle.FreeItems): the hero still acts. Not in ToString.</summary>
+        public bool Free;
         /// <summary>hit: the status this hit fed on (the skill's SkillDef.Payoff fired, "COMBO!"); null when it didn't.</summary>
         public string Payoff;
         /// <summary>hit: the hero's first landed hit of the fight carried the opener perk's bonus.</summary>
@@ -123,6 +125,10 @@ namespace Drakepg.Rules
         /// <summary>The gate guard's tutorial fight: a health potion drunk in it restores all HP and MP (BALANCE.tutorial). Set before the first turn.</summary>
         public bool Tutorial;
         public string ZoneId;
+        /// <summary>Items this fight that don't end the turn (Balance.FreeItems; 0 = every item costs the turn). Set before the first turn.</summary>
+        public int FreeItems = Db.B.FreeItems;
+        /// <summary>Items used so far this fight, and how many of them were free.</summary>
+        public int ItemsUsed, FreeItemsUsed;
         public MonsterAttack Charging;
         public MonsterAttack Intent;
         public int Turn;
@@ -247,21 +253,33 @@ namespace Drakepg.Rules
         public HitPreview ExpectedSkillHit(SkillDef skill)
         {
             if (skill.Kind != "damage") return null;
-            var type = SkillDamageType(skill);
-            var element = SkillElement(skill);
+            // A live status payoff counts on every hit, as Strike adds it.
+            return PreviewHits(SkillDamageType(skill), SkillElement(skill), SkillPower(skill), skill.Hits ?? 1, skill.Blunt, SkillPayoff(skill)?.Bonus ?? 0);
+        }
+
+        /// <summary>
+        /// The plain Attack's expected hit on the monster right now: the weapon's damage type and element, average roll,
+        /// no crit, the hit landing (the weapon's on-hit effect is left out, like a crit). The same math as a real hit.
+        /// </summary>
+        public HitPreview ExpectedAttackHit() => PreviewHits(Player.WeaponDamageType, Player.WeaponElement, 1, 1, false, 0);
+
+        /// <summary>
+        /// Expected hits of a move: every hit landing, average roll, no crit. A shell is followed hit by hit as Strike
+        /// counts it down, so hits after it breaks land unshielded. `payoffBonus`: a live status payoff on every hit.
+        /// </summary>
+        HitPreview PreviewHits(string type, string element, double power, int hits, bool blunt, double payoffBonus)
+        {
             var range = RollOf("player");
             var roll = ((int)range[0] + (int)range[1]) / 2.0;
-            var raw = RawHit("player", type, roll, SkillPower(skill));
+            var raw = RawHit("player", type, roll, power);
             var shell = Enemy.Def.Shell;
             var shellLeft = Shell;
-            // A live status payoff counts on every hit, as Strike adds it.
-            var payoff = SkillPayoff(skill);
             // The opener perk's bonus goes to the first hit that lands (Strike spends it the same way).
             var opener = OpenerNow;
-            var preview = new HitPreview { Hits = skill.Hits ?? 1, Element = element };
+            var preview = new HitPreview { Hits = hits, Element = element };
             for (int i = 0; i < preview.Hits; i++)
             {
-                var land = Land("player", "enemy", type, element, raw, skill.Blunt, shellLeft, payoff?.Bonus ?? 0, opener);
+                var land = Land("player", "enemy", type, element, raw, blunt, shellLeft, payoffBonus, opener);
                 if (land.Spends) opener = 0;
                 if (i == 0)
                 {
@@ -351,14 +369,24 @@ namespace Drakepg.Rules
         public bool CanUseItem(string itemId)
         {
             var item = Db.Item(itemId);
-            if (IsOver || (Enemy.Def.Tower?.NoItems ?? false) || item.Type != "consumable" || Player.CountItem(itemId) == 0) return false;
+            if (IsOver || NoItems || item.Type != "consumable" || Player.CountItem(itemId) == 0) return false;
             var p = Player;
             return (item.Restore.Hp is double h && h != 0 && p.Hp < p.MaxHp) || (item.Restore.Mp is double m && m != 0 && p.Mp < p.MaxMp);
         }
 
+        /// <summary>A tower floor's "No Potions" twist: no item can be used in this fight.</summary>
+        public bool NoItems => Enemy.Def.Tower?.NoItems ?? false;
+
+        /// <summary>Free items left this fight: the next item used doesn't end the turn while this is above 0.</summary>
+        public int FreeItemsLeft => NoItems ? 0 : Math.Max(0, FreeItems - FreeItemsUsed);
+
+        /// <summary>
+        /// Drink a potion. The fight's first FreeItems items don't end the turn (the hero then still acts; statuses,
+        /// cooldowns and the monster's next move don't move); every later one costs the turn.
+        /// </summary>
         public List<BattleEvent> UseItem(string itemId)
         {
-            if (IsOver) return new List<BattleEvent>();
+            if (IsOver || NoItems) return new List<BattleEvent>();
             var item = Db.Item(itemId);
             var restored = Player.UseConsumable(itemId);
             if (restored == null) return new List<BattleEvent>();
@@ -368,7 +396,14 @@ namespace Drakepg.Rules
                 hpBack += Player.Heal(Player.MaxHp);
                 mpBack += Player.RestoreMp(Player.MaxMp);
             }
-            var events = new List<BattleEvent> { new BattleEvent { Kind = "heal", Source = "player", Move = item.Name, MoveId = item.Id, Hp = hpBack, Mp = mpBack } };
+            ItemsUsed++;
+            var free = FreeItemsLeft > 0;
+            var events = new List<BattleEvent> { new BattleEvent { Kind = "heal", Source = "player", Move = item.Name, MoveId = item.Id, Hp = hpBack, Mp = mpBack, Free = free } };
+            if (free)
+            {
+                FreeItemsUsed++;
+                return events;
+            }
             return EndPlayerTurn(events);
         }
 

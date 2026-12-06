@@ -1581,6 +1581,30 @@ namespace Drakepg
             return $"{skill.Name}: {what}{cooldown}{combo}{SkillUi.PerkSuffix(p, skill, true)}{first}";
         }
 
+        /// <summary>The fight's free item is unused and the bag holds something to drink (the Items button's "Free" tag).</summary>
+        bool FreeItemNow => battle.FreeItemsLeft > 0 && battle.Player.Data.Inventory.Any(e => Db.Item(e.ItemId).Type == "consumable");
+
+        /// <summary>
+        /// Attack's hover, written like a skill's: the expected hit right now (average roll, no crit, this monster, your
+        /// statuses and bonuses), how its element lands, the weapon's on-hit effect and its odds, the first-hit bonus.
+        /// </summary>
+        string AttackHover(Battle.HitPreview hit)
+        {
+            var p = battle.Player;
+            var el = hit.Element != null ? $"{Db.Data.ElementLabels[hit.Element]} " : "";
+            string what;
+            if (hit.Absorbed) what = $"it absorbs {el.Trim()}: heals it";
+            else if (hit.PerHit <= 0) what = $"no damage: immune to {el.Trim()}";
+            else what = $"~{JsMath.Str(hit.PerHit)} {el}dmg{(hit.Effect != null ? $" ({EffectLabels[hit.Effect]})" : "")}";
+            var deals = !hit.Absorbed && hit.PerHit > 0;
+            var proc = p.Weapon?.Proc;
+            if (deals && proc != null) what += $" + {proc.Name} {JsMath.Round(p.ProcChance * 100)}%";
+            var gear = deals ? battle.GearPayoffNow() + battle.BoonPayoffNow() : 0;
+            if (gear > 0) what += $" · +{JsMath.Round(gear * 100)}% on its status";
+            var first = deals && battle.OpenerNow > 0 ? $" · first hit +{JsMath.Round(battle.OpenerNow * 100)}%" : "";
+            return $"Attack: {what}{first}";
+        }
+
         /// <summary>
         /// A skill's color: green heals, gold buffs, attacks in their element's color (a weapon-element attack in the
         /// weapon's), poison green-yellow, plain attacks steel.
@@ -1635,22 +1659,27 @@ namespace Drakepg
             if (which == "main")
             {
                 var fresh = p.CarriedSkills.Count(sk => p.Data.FreshSkills.Contains(sk.Id));
-                // Attack has no hover of its own; while the first-hit bonus is unspent it says so.
-                var openerNow = battle.OpenerNow;
+                // Attack's hover and the mark on the monster's HP bar, like a skill's: the expected hit right now.
+                var attackHit = battle.ExpectedAttackHit();
                 buttons.Add(new MenuButton
                 {
                     Label = "Attack", Icon = "sword", Main = true, Run = () => Act(() => battle.Attack(), "attack"),
-                    Hover = openerNow > 0 ? $"Attack: a hit with your weapon · first hit +{JsMath.Round(openerNow * 100)}%" : null,
+                    Hover = AttackHover(attackHit), Mark = attackHit.Total > 0 ? attackHit.Total : (double?)null,
                 });
                 buttons.Add(new MenuButton { Label = "Skills", Icon = "book", Sub = fresh > 0 ? $"{fresh} NEW" : null, Run = () => ShowMenu("skills") });
                 // The tutorial fight: hurt, the Items button asks for the potion (and says what it does).
                 var hurt = battle.Tutorial && p.Hp < p.MaxHp * Db.B.Tutorial.PotionBelow && p.CountItem("health_potion") > 0;
                 if (hurt && turnStart) PushLog("You are hurt. Open Items and drink a potion: it refills your HP and MP.");
+                // The fight's free potion (Battle.FreeItems), while it is unused and there is one to drink.
+                var free = FreeItemNow;
                 buttons.Add(new MenuButton
                 {
                     Label = "Items", Icon = "bag", Run = () => ShowMenu("items"),
-                    Sub = hurt ? "Drink a potion!" : null, Accent = hurt ? Palette.TextBad : (Color?)null,
-                    Hover = hurt ? "Health Potion: refills all your HP and MP in this fight." : null,
+                    Sub = hurt ? (free ? "Free! Drink one" : "Drink a potion!") : free ? "Free" : null,
+                    Accent = hurt ? Palette.TextBad : (Color?)null,
+                    Hover = hurt ? $"Health Potion: refills all your HP and MP in this fight.{(free ? " Free: you still act." : "")}"
+                        : free ? "Items: your first potion this fight is free. Drink, then still act."
+                        : battle.FreeItems > 0 && battle.FreeItemsUsed > 0 && !battle.NoItems ? "Items: another potion ends your turn." : null,
                 });
                 buttons.Add(new MenuButton { Label = "Defend", Icon = "shield", Sub = "-60% dmg, +MP", Run = () => Act(() => battle.Defend(), "defend") });
                 buttons.Add(new MenuButton
@@ -1684,12 +1713,16 @@ namespace Drakepg
             else
             {
                 var usable = p.Data.Inventory.Where(e => Db.Item(e.ItemId).Type == "consumable").Take(5).ToList();
+                // Each row says whether drinking it now ends the turn (the fight's first item is free, Battle.FreeItems).
+                var freeNow = battle.FreeItemsLeft > 0;
+                var turnWord = freeNow ? "Free" : "Ends turn";
                 foreach (var entry in usable)
                 {
                     var item = Db.Item(entry.ItemId);
                     buttons.Add(new MenuButton
                     {
-                        Label = item.Name, Sub = battle.Tutorial && item.Restore.Hp is double th && th != 0 ? $"x{entry.Qty} · full HP + MP" : $"x{entry.Qty}", Hover = $"{item.Name}: {item.Description}", Icon = "potion", ArtIcon = "icon_" + item.Id,
+                        Label = item.Name, Sub = battle.Tutorial && item.Restore.Hp is double th && th != 0 ? $"x{entry.Qty} · full HP + MP · {turnWord}" : $"x{entry.Qty} · {turnWord}",
+                        Hover = $"{item.Name}: {item.Description} {(freeNow ? "Free: you still act this turn." : "Ends your turn.")}", Icon = "potion", ArtIcon = "icon_" + item.Id,
                         Accent = item.IconColor.HasValue ? Design.Hex(item.IconColor.Value) : (Color?)null,
                         Run = () =>
                         {
@@ -1834,16 +1867,19 @@ namespace Drakepg
         {
             if (busy) return;
             PlayLog.Before(battle);
+            var turnBefore = battle.Turn;
             var events = action();
             if (events.Count == 0) return;
-            PlayLog.Used(use);
+            // The fight's free item (Battle.FreeItems): the turn goes on, nothing ticks, the hero still acts.
+            var free = events.Any(e => e.Kind == "heal" && e.Free) && !battle.IsOver && battle.Turn == turnBefore;
+            PlayLog.Used(use, free);
             busy = true;
-            // A new round: wet paper dries a step, frost fades (looks only).
-            if (paper != null) paper.Turn();
+            // A new round: wet paper dries a step, frost fades (looks only). Not on a free drink: no round passed.
+            if (paper != null && !free) paper.Turn();
             menuButtons = new List<MenuButton>();
             DropMenu();
             RestoreLog();
-            FadeIntent(false);
+            if (!free) FadeIntent(false);
             finishers.Clear();
             comboTagged.Clear();
             for (int i = 0; i < events.Count; i++)
@@ -1880,8 +1916,17 @@ namespace Drakepg
             else
             {
                 busy = false;
-                FadeIntent(true);
-                ShowMenu("main", true);
+                if (free)
+                {
+                    // Still the hero's turn: the menu comes back without the "your turn" pop and sound.
+                    PushLog("Free potion: still your turn.");
+                    ShowMenu("main");
+                }
+                else
+                {
+                    FadeIntent(true);
+                    ShowMenu("main", true);
+                }
                 PlayLog.Ready();
             }
         }
