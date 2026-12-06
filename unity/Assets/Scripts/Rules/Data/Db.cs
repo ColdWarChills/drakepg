@@ -41,6 +41,7 @@ namespace Drakepg.Rules
         public List<FloorDef> Floors = new List<FloorDef>();
         public List<FlightDef> Flights = new List<FlightDef>();
         public List<VendorDef> Vendor = new List<VendorDef>();
+        public List<MilestoneDef> Milestones = new List<MilestoneDef>();
         /// <summary>The paper hero's pieces and pins (src/data/doll.ts); null in an older game.json.</summary>
         public DollDef Doll;
     }

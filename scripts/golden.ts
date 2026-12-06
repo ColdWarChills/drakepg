@@ -119,6 +119,10 @@ interface FightCase {
   rings?: { id: string; power: number }[];
   /** Perks the hero holds (`PlayerData.perks`, set as they are: the level of the pair is not checked). */
   perks?: string[];
+  /** Named finds worn (`AccessoryDef.boons`) in the slot given, at their Power roll 0-100; put on after the rings, before the perks. */
+  worn?: { id: string; power: number; slot: 'ring1' | 'ring2' | 'necklace' }[];
+  /** Named finds only carried in the bag: they must change nothing. */
+  bag?: string[];
   /** Fights (seeds 1..n) of this case; default `SEEDS`. */
   seeds?: number;
 }
@@ -229,6 +233,62 @@ for (const c of CLASSES) {
 }
 cases.push(perkCase('stormcoil', 'warrior', ['first_blood', 'armor_breaker', 'bulwark'], { name: 'tower 17', chapter: 3, monster: () => floorMonster(17), zoneId: undefined }));
 
+// Named finds (the six one-of-a-kind rings and necklaces, `AccessoryDef.boons`): each with a class and skills that make
+// it fire, a piece together with a perk of the same kind, one at Power 100, and pieces that only sit in the bag (they must
+// change nothing). 2 fights each (3 with Stormcaller's Loop, whose odds are chancy). Appended last: the cases above keep their place and their dice.
+const named = (monster: string, cls: ClassId, worn: NonNullable<FightCase['worn']>, opts: Partial<FightCase> = {}): FightCase => ({
+  name: opts.books ? `books ${monster}` : monster,
+  cls,
+  chapter: 2,
+  monster: () => db.monster(monster),
+  zoneId: 'fen',
+  worn,
+  seeds: worn.some((w) => w.id === 'stormcallers_loop') ? 3 : 2,
+  ...opts,
+});
+const worn = (id: string, slot: 'ring1' | 'ring2' | 'necklace', power = 0) => ({ id, power, slot });
+const FROSTFANG = { chapter: 3, zoneId: 'frostfang' };
+// Thornbite Charm (the first hit of a fight +): each class, and with First Blood (they add).
+cases.push(named('mire_toad', 'warrior', [worn('thornbite_charm', 'necklace')]));
+cases.push(named('mire_toad', 'mage', [worn('thornbite_charm', 'necklace')], { books: ['spark_chain', 'frost_lance'] }));
+cases.push(named('bog_lurker', 'rogue', [worn('thornbite_charm', 'necklace')], { books: ['flurry', 'gas_shot'] }));
+cases.push(named('mire_toad', 'warrior', [worn('thornbite_charm', 'necklace')], { books: ['cleave', 'sunder'], perks: ['first_blood'] }));
+cases.push(named('mire_toad', 'rogue', [worn('thornbite_charm', 'necklace', 100)], { books: ['flurry', 'gas_shot'], perks: ['first_blood'] }));
+// Leech Pearl (heals and lifesteal +): Bloodlust's lifesteal, Bandage's Regen, the class heal; with Deep Breath.
+cases.push(named('bogmother', 'warrior', [worn('leech_pearl', 'ring1')], { books: ['bloodlust', 'sunder'] }));
+cases.push(named('stormcoil', 'rogue', [worn('leech_pearl', 'ring1')], { books: ['bandage', 'twin_cut', 'gas_shot'] }));
+cases.push(named('stormcoil', 'mage', [worn('leech_pearl', 'ring2')], { books: ['frost_lance', 'spark_chain'] }));
+cases.push(named('bogmother', 'warrior', [worn('leech_pearl', 'ring1', 100)], { books: ['bloodlust', 'sunder'], perks: ['deep_breath'] }));
+// Vent-Glass Pendant (every status the hero puts on lasts a turn longer): Sunder's Expose, Frost Lance's Chill, Gas Shot's Poison; with Armor Breaker.
+cases.push(named('bogmother', 'warrior', [worn('ventglass_pendant', 'necklace')], { books: ['sunder', 'skull_splitter'] }));
+cases.push(named('bogmother', 'mage', [worn('ventglass_pendant', 'necklace')], { books: ['frost_lance', 'spark_chain'] }));
+cases.push(named('bog_lurker', 'rogue', [worn('ventglass_pendant', 'necklace', 100)], { books: ['gas_shot', 'twin_cut'] }));
+cases.push(named('bogmother', 'warrior', [worn('ventglass_pendant', 'necklace')], { books: ['sunder', 'skull_splitter'], perks: ['armor_breaker'] }));
+// Blightthorn Ring (ticks of damage over time +): Gas Shot's Poison with Toxic, Fire Bolt's and Fire Strike's Burn.
+cases.push(named('bog_lurker', 'rogue', [worn('blightthorn_ring', 'ring1')], { books: ['gas_shot', 'envenom'] }));
+cases.push(named('bog_lurker', 'rogue', [worn('blightthorn_ring', 'ring1')], { books: ['gas_shot', 'envenom'], perks: ['toxic'] }));
+cases.push(named('bogmother', 'mage', [worn('blightthorn_ring', 'ring2', 100)], { books: ['fire_bolt', 'frost_lance'] }));
+cases.push(named('bogmother', 'warrior', [worn('blightthorn_ring', 'ring1')], { books: ['fire_strike'] }));
+// Stormcaller's Loop (+ to the odds of every status the hero puts on): the chancy statuses of Frost Lance, Fire Strike and Fire Knives, on
+// bosses where there are many rolls; with Biting Cold.
+cases.push(named('bogmother', 'mage', [worn('stormcallers_loop', 'ring1')], { books: ['frost_lance', 'spark_chain'] }));
+cases.push(named('bogmother', 'warrior', [worn('stormcallers_loop', 'ring1', 100)], { books: ['fire_strike', 'heavy_strike'], seeds: 4 }));
+cases.push(named('mire_toad', 'mage', [worn('stormcallers_loop', 'ring1', 100)], { books: ['frost_lance', 'spark_chain'], perks: ['biting_cold'] }));
+cases.push(named('bogmother', 'rogue', [worn('stormcallers_loop', 'ring2')], { books: ['fire_knives', 'twin_cut'] }));
+// Echo Pendant (a COMBO hit gives MP back): the setup first, then the payoff; with Momentum.
+cases.push(named('stormcoil', 'warrior', [worn('echo_pendant', 'necklace')], { books: ['sunder', 'skull_splitter'] }));
+cases.push(named('stormcoil', 'mage', [worn('echo_pendant', 'necklace')], { books: ['frost_lance', 'spark_chain'] }));
+cases.push(named('sunken_revenant', 'rogue', [worn('echo_pendant', 'necklace')], { books: ['gas_shot', 'twin_cut'] }));
+cases.push(named('stormcoil', 'warrior', [worn('echo_pendant', 'necklace', 100)], { books: ['sunder', 'skull_splitter'], perks: ['momentum'] }));
+// Several together, a frostfang fight and a tower floor.
+cases.push(named('sunken_revenant', 'rogue', [worn('thornbite_charm', 'necklace'), worn('blightthorn_ring', 'ring1'), worn('stormcallers_loop', 'ring2')], { books: ['gas_shot', 'twin_cut'] }));
+cases.push(named('rime_acolyte', 'mage', [worn('ventglass_pendant', 'necklace'), worn('stormcallers_loop', 'ring1')], { ...FROSTFANG, books: ['frost_lance', 'spark_chain'] }));
+cases.push(named('drift_wolf', 'warrior', [worn('leech_pearl', 'ring1'), worn('echo_pendant', 'necklace')], { ...FROSTFANG, books: ['sunder', 'skull_splitter', 'bloodlust'] }));
+cases.push(named('stormcoil', 'mage', [worn('stormcallers_loop', 'ring1')], { name: 'tower 17', monster: () => floorMonster(17), zoneId: undefined, chapter: 3, books: ['frost_lance', 'spark_chain'] }));
+// In the bag only: the same fights as without them (checked below).
+cases.push(named('bogmother', 'warrior', [], { books: ['sunder', 'skull_splitter'], bag: ['echo_pendant', 'thornbite_charm', 'stormcallers_loop'] }));
+cases.push(named('mire_toad', 'mage', [], { books: ['frost_lance', 'spark_chain'], bag: ['leech_pearl', 'blightthorn_ring', 'ventglass_pendant'], perks: ['biting_cold'] }));
+
 /** Counters of a perk case (what its perks did), for the summary printed after the fights. */
 interface Tally {
   ringHits: number;
@@ -239,8 +299,11 @@ interface Tally {
   differs: number;
 }
 
-/** One seeded fight of a case. `withPerks` false plays the same hero without its perks, on the same dice. */
-function playFight(c: FightCase, seed: number, withPerks: boolean, tally?: Tally) {
+/**
+ * One seeded fight of a case. `withPerks` false plays the same hero without its perks, on the same dice; `withPieces`
+ * false without its named finds (worn and in the bag).
+ */
+function playFight(c: FightCase, seed: number, withPerks: boolean, tally?: Tally, withPieces = true) {
   const player = heroFor(c.cls, c.chapter);
   if (c.books) {
     player.data.learned = [...c.books];
@@ -252,6 +315,15 @@ function playFight(c: FightCase, seed: number, withPerks: boolean, tally?: Tally
     player.data.gear.push(ring);
     player.equip(ring.uid, i === 0 ? 'ring1' : 'ring2');
   });
+  // Named finds: worn ones in their slots, then the ones that stay in the bag.
+  if (withPieces) {
+    for (const w of c.worn ?? []) {
+      const piece = player.makeGear(w.id, { rolls: { power: w.power } });
+      player.data.gear.push(piece);
+      player.equip(piece.uid, w.slot);
+    }
+    for (const id of c.bag ?? []) player.data.gear.push(player.makeGear(id));
+  }
   // Perks go in last, then HP and MP are full again (Bulwark's extra HP).
   if (withPerks && c.perks) {
     player.data.perks = [...c.perks];
@@ -281,12 +353,19 @@ function playFight(c: FightCase, seed: number, withPerks: boolean, tally?: Tally
 
 const fights = [];
 const perkTallies: { c: FightCase; tally: Tally }[] = [];
+/** Named-find cases: in how many of their fights the pieces changed the log (the same hero without them, same dice). */
+const pieceTallies: { c: FightCase; fights: number; differs: number }[] = [];
 for (const c of cases) {
   const tally: Tally = { ringHits: 0, bothHits: 0, perkHits: 0, openers: 0, boons: 0, differs: 0 };
   const seeds = c.seeds ?? SEEDS;
   for (let seed = 1; seed <= seeds; seed++) {
     const { player, battle, log } = playFight(c, seed, true, tally);
     if (c.perks && JSON.stringify(playFight(c, seed, false).log) !== JSON.stringify(log)) tally.differs++;
+    if (c.worn || c.bag) {
+      const t = pieceTallies.find((e) => e.c === c) ?? pieceTallies[pieceTallies.push({ c, fights: 0, differs: 0 }) - 1];
+      t.fights++;
+      if (JSON.stringify(playFight(c, seed, true, undefined, false).log) !== JSON.stringify(log)) t.differs++;
+    }
     fights.push({
       name: c.name,
       cls: c.cls,
@@ -301,6 +380,8 @@ for (const c of cases) {
       books: c.books ?? null,
       ...(c.rings ? { rings: c.rings } : {}),
       ...(c.perks ? { perks: c.perks } : {}),
+      ...(c.worn?.length ? { worn: c.worn } : {}),
+      ...(c.bag ? { bag: c.bag } : {}),
     });
   }
   if (c.rings) console.log(`rings ${c.name} (${c.cls}, ${c.rings.map((r) => `${r.id}@${r.power}`).join(' + ')}): ${tally.ringHits} hero hits with a ring live (${tally.bothHits} also a skill payoff) over ${seeds} fights`);
@@ -324,6 +405,34 @@ for (const c of cases) {
   }
   console.log(`perks: ${perkTallies.length} cases, ${perkTallies.reduce((n, t) => n + (t.c.seeds ?? SEEDS), 0)} fights; opener hits ${total.openers}, boon events ${total.boons}, hero hits on a perk payoff ${total.perkHits}`);
   for (const [kind, e] of kinds) console.log(`perks ${kind.padEnd(12)} ${e.cases} single-perk cases: ${e.changed} of ${e.fights} fights differ from the same hero without it`);
+}
+
+// Named finds: each piece must change some fight of its own (the log differs from the same hero without it), and a piece
+// that only sits in the bag must change none.
+{
+  const byPiece = new Map<string, { cases: number; changed: number; fights: number }>();
+  for (const { c, fights: n, differs } of pieceTallies) {
+    if (c.bag && !c.worn?.length) {
+      if (differs !== 0) throw new Error(`Named finds: ${c.cls} ${c.name} with ${c.bag.join(', ')} in the bag changed ${differs} of ${n} fights`);
+      continue;
+    }
+    // Only cases with one piece count (a perk beside it doesn't hide it: the comparison keeps the perk); the several-pieces cases are extra.
+    if (c.worn?.length !== 1) continue;
+    for (const w of c.worn) {
+      const e = byPiece.get(w.id) ?? { cases: 0, changed: 0, fights: 0 };
+      e.cases++;
+      e.fights += n;
+      e.changed += differs;
+      byPiece.set(w.id, e);
+    }
+  }
+  console.log(`named finds: ${pieceTallies.length} cases, ${pieceTallies.reduce((n, t) => n + t.fights, 0)} fights`);
+  if (process.env.GOLDEN_VERBOSE) for (const { c, fights: n, differs } of pieceTallies) console.log(`  ${c.cls} ${c.name} [${(c.worn ?? []).map((w) => w.id).join('+')}${c.bag ? ` bag ${c.bag.join('+')}` : ''}]${c.perks ? ` perks ${c.perks.join('+')}` : ''}: ${differs}/${n}`);
+  for (const id of ['thornbite_charm', 'leech_pearl', 'ventglass_pendant', 'blightthorn_ring', 'stormcallers_loop', 'echo_pendant']) {
+    const e = byPiece.get(id);
+    if (!e || e.changed === 0) throw new Error(`Named finds: ${id} changed no fight`);
+    console.log(`named ${id.padEnd(18)} ${e.cases} cases: ${e.changed} of ${e.fights} fights differ from the same hero without it`);
+  }
 }
 
 // Loot without a fight: drops, chests, the smith, the Guild board.

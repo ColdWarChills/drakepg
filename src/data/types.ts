@@ -193,9 +193,9 @@ export type ClassId = 'warrior' | 'mage' | 'rogue';
 export type BoonDef =
   /** The hero's hits deal +`bonus` on an enemy carrying `status`. */
   | { kind: 'payoff'; status: string; bonus: number }
-  /** The hero's rolls to put `status` on the enemy get +`add` (0.25 = 25 points), capped at 1. */
+  /** The hero's rolls to put `status` on the enemy get +`add` (0.25 = 25 points), capped at 1. `status` may be 'any' (every status the hero puts on the enemy). */
   | { kind: 'applyChance'; status: string; add: number }
-  /** `status` put on the enemy by the hero lasts `add` turns longer. */
+  /** `status` put on the enemy by the hero lasts `add` turns longer. `status` may be 'any' (every status the hero puts on the enemy). */
   | { kind: 'statusTurns'; status: string; add: number }
   /** Ticks of damage-over-time statuses the hero puts on the enemy are +`bonus`. */
   | { kind: 'dot'; bonus: number }
@@ -351,6 +351,8 @@ export interface AccessoryDef extends ItemBase {
   set?: string;
   /** The hero's hits deal `bonus` more (0.15 = +15% on a plain ring, raised by Power like every ring number) while the target carries `status`. */
   payoff?: { status: string; bonus: number };
+  /** Small rules the piece gives while worn (named finds: no stats, only the boon). Percent boons grow with the piece's Power roll like a ring's payoff; whole-number ones don't. */
+  boons?: BoonDef[];
 }
 
 export interface ConsumableDef extends ItemBase {
@@ -538,6 +540,15 @@ export interface FloorDef {
   twists: string[];
   /** Bosses fight as their Heroic version. */
   heroic?: boolean;
+}
+
+/** What a 5th or 10th floor's first clear also pays (src/data/tower.ts `MILESTONES`): a one-of-a-kind piece, or Anchor Stones. */
+export interface MilestoneDef {
+  floor: number;
+  /** A named piece (an item id), granted once per hero. */
+  itemId?: string;
+  /** Anchor Stones. */
+  anchors?: number;
 }
 
 /** Ten floors that open together after a story quest. */
@@ -795,8 +806,9 @@ export interface RoomDef {
   /**
    * Side rooms: a real chest (never a mimic) always stands here when the room first fills each play session; refills roll
    * as usual. Needs the chests feature. `book`: a skill whose book that first chest also holds, until you know or hold it.
+   * `prize`: a one-of-a-kind piece (an item id) the chest holds, once per hero (`PlayerData.prizes`, src/game/Prizes.ts).
    */
-  chest?: { x: number; y: number; book?: string };
+  chest?: { x: number; y: number; book?: string; prize?: string };
   /**
    * A boss standing in the room. With `questId`: there from the start (killing it counts for that quest, taken or
    * not), and it stays after for rematches (less XP and gold); `guarded` exits open once it has been killed. Without: a gate guard, there from the start and gone for good once beaten

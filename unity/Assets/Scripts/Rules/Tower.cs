@@ -16,7 +16,25 @@ namespace Drakepg.Rules
     {
         public int Floor, Marks;
         public List<ItemGrant> Items = new List<ItemGrant>();
+        /// <summary>Items that didn't fit the bag (a milestone piece among them: it stays owed, see Owed).</summary>
         public List<ItemGrant> Lost = new List<ItemGrant>();
+        /// <summary>The milestone's named piece (an item id) now in the bag; null = none (left out of the JSON).</summary>
+        public string Prize;
+        /// <summary>The milestone's Anchor Stones; null = none.</summary>
+        public int? Anchors;
+    }
+
+    /// <summary>What ClaimOwed did.</summary>
+    public class Claimed
+    {
+        /// <summary>Floors whose milestone was handed over.</summary>
+        public List<int> Floors = new List<int>();
+        /// <summary>The named pieces now in the bag.</summary>
+        public List<string> Prizes = new List<string>();
+        /// <summary>Anchor Stones handed over.</summary>
+        public int Anchors;
+        /// <summary>Named pieces that still didn't fit the bag (they stay owed).</summary>
+        public List<string> Lost = new List<string>();
     }
 
     /// <summary>One thing the vendor sells: a set piece, a Sigil cache or a book.</summary>
@@ -126,7 +144,32 @@ namespace Drakepg.Rules
             return def;
         }
 
-        /// <summary>Record a won floor. Only the next floor counts (a cleared one is practice: null).</summary>
+        /// <summary>The milestone a floor's first clear also pays, if it has one.</summary>
+        public static MilestoneDef Milestone(int floor) => Db.Data.Milestones.FirstOrDefault(m => m.Floor == floor);
+
+        /// <summary>What paying one milestone gave: its named piece or Anchor Stones, or the piece's id in Lost when the bag was full (never forced).</summary>
+        class Paid
+        {
+            public string Prize, Lost;
+            public int? Anchors;
+        }
+
+        /// <summary>Hand over a milestone like shop gear (Power 0, no Sigil); Anchor Stones are materials and always fit.</summary>
+        static Paid Pay(Player player, MilestoneDef m)
+        {
+            if (m.ItemId != null) return player.Receive(new ItemGrant { ItemId = m.ItemId }) ? new Paid { Prize = m.ItemId } : new Paid { Lost = m.ItemId };
+            if (m.Anchors.HasValue && m.Anchors.Value > 0)
+            {
+                player.AddItem(Rework.AnchorStone, m.Anchors.Value);
+                return new Paid { Anchors = m.Anchors };
+            }
+            return new Paid();
+        }
+
+        /// <summary>
+        /// Record a won floor. Only the next floor counts (a cleared one is practice: null). A milestone floor also pays its
+        /// milestone, and its key (spire:floor) is recorded only if nothing of it was lost to a full bag.
+        /// </summary>
         public static FloorClear ClearFloor(Player player, int n, IRng rng)
         {
             var tower = player.Data.Tower;
@@ -141,7 +184,41 @@ namespace Drakepg.Rules
                 items.Add(SigilPiece(fl.LootTable, fl.Sigil, rng, false));
             }
             var (_, lost) = player.GrantRewards(new Rewards { Xp = 0, Gold = 0, Items = items }, true);
-            return new FloorClear { Floor = n, Marks = marks, Items = items, Lost = lost };
+            var clear = new FloorClear { Floor = n, Marks = marks, Items = items, Lost = lost };
+            var m = Milestone(n);
+            if (m != null && !Prizes.Taken(player, Prizes.SpireKey(n)))
+            {
+                var paid = Pay(player, m);
+                clear.Prize = paid.Prize;
+                clear.Anchors = paid.Anchors;
+                if (paid.Lost != null) lost.Add(new ItemGrant { ItemId = paid.Lost });
+                else Prizes.Take(player, Prizes.SpireKey(n));
+            }
+            return clear;
+        }
+
+        /// <summary>The milestones of floors already cleared whose prize this hero hasn't got: cleared before they existed, or lost to a full bag.</summary>
+        public static List<MilestoneDef> Owed(Player player) =>
+            Db.Data.Milestones.Where(m => m.Floor <= player.Data.Tower.Best && !Prizes.Taken(player, Prizes.SpireKey(m.Floor))).ToList();
+
+        /// <summary>Hand over everything owed, the way a clear does; the keys of what fit are recorded.</summary>
+        public static Claimed ClaimOwed(Player player)
+        {
+            var output = new Claimed();
+            foreach (var m in Owed(player))
+            {
+                var paid = Pay(player, m);
+                if (paid.Lost != null)
+                {
+                    output.Lost.Add(paid.Lost);
+                    continue;
+                }
+                Prizes.Take(player, Prizes.SpireKey(m.Floor));
+                output.Floors.Add(m.Floor);
+                if (paid.Prize != null) output.Prizes.Add(paid.Prize);
+                if (paid.Anchors.HasValue) output.Anchors += paid.Anchors.Value;
+            }
+            return output;
         }
 
         static readonly string[] Tiers = { "common", "uncommon", "rare" };

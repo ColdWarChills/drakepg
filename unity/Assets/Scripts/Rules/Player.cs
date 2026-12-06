@@ -299,16 +299,28 @@ namespace Drakepg.Rules
             return total;
         }
 
-        /// <summary>Every boon the hero has: the picked perks now (worn gear can add its own here later). The only place they are listed.</summary>
-        IEnumerable<BoonDef> Boons => Data.Perks.Select(id => Db.Perk(id).Boon);
+        /// <summary>
+        /// Every boon the hero has: the picked perks, then those of every worn ring and necklace (never the spare slot or the
+        /// bag), the percent ones at the piece's Power roll and Sigil (Perks.ScaleBoon). The only place they are listed.
+        /// </summary>
+        IEnumerable<BoonDef> Boons
+        {
+            get
+            {
+                foreach (var id in Data.Perks) yield return Db.Perk(id).Boon;
+                foreach (var (def, gear) in WornPieces)
+                    if (def.IsAccessory && def.Boons != null)
+                        foreach (var b in def.Boons) yield return Perks.ScaleBoon(b, gear);
+            }
+        }
 
-        /// <summary>The sum of the hero's boons of one kind (those with a Status only for that status).</summary>
+        /// <summary>The sum of the hero's boons of one kind (those with a Status only for that status, or "any": every status).</summary>
         double BoonTotal(string kind, string status = null)
         {
             double total = 0;
             foreach (var b in Boons)
             {
-                if (b.Kind != kind || (status != null && b.Status != null && b.Status != status)) continue;
+                if (b.Kind != kind || (status != null && b.Status != null && b.Status != status && b.Status != "any")) continue;
                 switch (b.Kind)
                 {
                     case "payoff":

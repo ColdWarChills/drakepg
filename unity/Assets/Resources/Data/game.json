@@ -3692,6 +3692,118 @@
    "tier": 3
   },
   {
+   "id": "thornbite_charm",
+   "type": "accessory",
+   "slot": "necklace",
+   "name": "Thornbite Charm",
+   "description": "A thorn that never dulled.",
+   "price": 70,
+   "iconColor": 8034874,
+   "hp": 12,
+   "boons": [
+    {
+     "kind": "opener",
+     "bonus": 0.25
+    }
+   ],
+   "tier": 1
+  },
+  {
+   "id": "blightthorn_ring",
+   "type": "accessory",
+   "slot": "ring",
+   "name": "Blightthorn Ring",
+   "description": "The wood still seeps.",
+   "price": 60,
+   "iconColor": 7031434,
+   "stats": {
+    "end": 2
+   },
+   "boons": [
+    {
+     "kind": "dot",
+     "bonus": 0.4
+    }
+   ],
+   "tier": 1
+  },
+  {
+   "id": "leech_pearl",
+   "type": "accessory",
+   "slot": "ring",
+   "name": "Leech Pearl",
+   "description": "It drinks, and gives back.",
+   "price": 160,
+   "iconColor": 11549274,
+   "stats": {
+    "end": 3
+   },
+   "boons": [
+    {
+     "kind": "heal",
+     "bonus": 0.35
+    }
+   ],
+   "tier": 2
+  },
+  {
+   "id": "stormcallers_loop",
+   "type": "accessory",
+   "slot": "ring",
+   "name": "Stormcaller's Loop",
+   "description": "It hums before the rain.",
+   "price": 320,
+   "iconColor": 6990056,
+   "stats": {
+    "end": 3
+   },
+   "mp": 10,
+   "boons": [
+    {
+     "kind": "applyChance",
+     "status": "any",
+     "add": 0.2
+    }
+   ],
+   "tier": 3
+  },
+  {
+   "id": "ventglass_pendant",
+   "type": "accessory",
+   "slot": "necklace",
+   "name": "Vent-Glass Pendant",
+   "description": "Steam, caught in glass.",
+   "price": 360,
+   "iconColor": 14214380,
+   "hp": 30,
+   "boons": [
+    {
+     "kind": "statusTurns",
+     "status": "any",
+     "add": 1
+    }
+   ],
+   "tier": 3
+  },
+  {
+   "id": "echo_pendant",
+   "type": "accessory",
+   "slot": "necklace",
+   "name": "Echo Pendant",
+   "description": "Every blow comes back to you.",
+   "price": 360,
+   "iconColor": 14725184,
+   "hp": 30,
+   "mp": 10,
+   "boons": [
+    {
+     "kind": "comboMp",
+     "mp": 5
+    }
+   ],
+   "tier": 3
+  },
+  {
    "id": "scrap",
    "type": "material",
    "name": "Iron Scrap",
@@ -11303,7 +11415,8 @@
    "chest": {
     "x": 960,
     "y": 668,
-    "book": "play_dead"
+    "book": "play_dead",
+    "prize": "thornbite_charm"
    },
    "zoneId": "bramble_hideout",
    "monsterCount": 2
@@ -11907,7 +12020,8 @@
    "chest": {
     "x": 1130,
     "y": 660,
-    "book": "meditate"
+    "book": "meditate",
+    "prize": "leech_pearl"
    },
    "wakeAt": {
     "roomId": "reedwatch",
@@ -12564,7 +12678,8 @@
    "monsterCount": 3,
    "chest": {
     "x": 1100,
-    "y": 660
+    "y": 660,
+    "prize": "ventglass_pendant"
    },
    "wakeAt": {
     "roomId": "hearthold",
@@ -15440,6 +15555,32 @@
    "sigil": "dusk",
    "marks": 120,
    "gold": 3000
+  }
+ ],
+ "milestones": [
+  {
+   "floor": 5,
+   "itemId": "blightthorn_ring"
+  },
+  {
+   "floor": 10,
+   "anchors": 2
+  },
+  {
+   "floor": 15,
+   "itemId": "stormcallers_loop"
+  },
+  {
+   "floor": 20,
+   "anchors": 3
+  },
+  {
+   "floor": 25,
+   "itemId": "echo_pendant"
+  },
+  {
+   "floor": 30,
+   "anchors": 4
   }
  ],
  "doll": {

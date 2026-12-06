@@ -849,7 +849,7 @@ export const ROOMS: RoomDef[] = [
       },
     ],
     // The bandits' stash: a sure chest on the room's first fill (chests open on reaching Brindlemoor).
-    chest: { x: 960, y: 668, book: 'play_dead' },
+    chest: { x: 960, y: 668, book: 'play_dead', prize: 'thornbite_charm' },
     zoneId: 'bramble_hideout',
     monsterCount: 2,
   },
@@ -1096,7 +1096,7 @@ export const ROOMS: RoomDef[] = [
     ],
     zoneId: 'eel_pools',
     monsterCount: 2,
-    chest: { x: 1130, y: 660, book: 'meditate' },
+    chest: { x: 1130, y: 660, book: 'meditate', prize: 'leech_pearl' },
     wakeAt: REEDWATCH_WAKE,
   },
   {
@@ -1411,7 +1411,7 @@ export const ROOMS: RoomDef[] = [
     npcs: [],
     zoneId: 'steamvent',
     monsterCount: 3,
-    chest: { x: 1100, y: 660 },
+    chest: { x: 1100, y: 660, prize: 'ventglass_pendant' },
     wakeAt: HEARTHOLD_WAKE,
   },
   // Quiet side room past the caves: the one warm place on the mountain.

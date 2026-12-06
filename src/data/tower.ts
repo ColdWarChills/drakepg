@@ -1,7 +1,7 @@
 import { BALANCE } from '../config';
 import { ELEMENTS, ELEMENT_LABELS } from './elements';
 import { ELITE_AFFIXES } from './elites';
-import type { FloorDef, FlightDef, TwistDef, VendorDef } from './types';
+import type { FloorDef, FlightDef, MilestoneDef, TwistDef, VendorDef } from './types';
 
 /**
  * The tower (docs/TOWER_SPEC.md): 30 floors in 3 flights, each floor one fight against a known monster moved up to the
@@ -86,4 +86,17 @@ export const VENDOR: VendorDef[] = [
   { minFloor: 25, kind: 'set', set: 'frostward', marks: 60, gold: 2000 },
   { minFloor: 25, kind: 'books', elements: ['light', 'dark'], marks: 30, gold: 0 },
   { minFloor: 30, kind: 'cache', lootTable: 'frostfang', sigil: 'dusk', marks: 120, gold: 3000 },
+];
+
+/**
+ * What a 5th or 10th floor's first clear also pays (once per hero, `PlayerData.prizes` key `spire:<floor>`): the named
+ * piece of the floor's flight on a 5th floor, Anchor Stones on a 10th. Rules: src/game/Tower.ts `clearFloor` / `owed`.
+ */
+export const MILESTONES: MilestoneDef[] = [
+  { floor: 5, itemId: 'blightthorn_ring' },
+  { floor: 10, anchors: 2 },
+  { floor: 15, itemId: 'stormcallers_loop' },
+  { floor: 20, anchors: 3 },
+  { floor: 25, itemId: 'echo_pendant' },
+  { floor: 30, anchors: 4 },
 ];

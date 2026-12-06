@@ -1,14 +1,16 @@
 import { BALANCE } from '../config';
 import { db } from '../data/db';
 import { ELEMENTS } from '../data/elements';
-import type { Defenses, FlightDef, FloorDef, LootTier, MonsterDef, Resists, TowerFight, VendorDef } from '../data/types';
+import type { Defenses, FlightDef, FloorDef, LootTier, MilestoneDef, MonsterDef, Resists, TowerFight, VendorDef } from '../data/types';
 import { bookId, elementBooks, knowsOrHolds } from './Books';
 import { applyAffix } from './Elites';
 import { featureOn } from './Features';
 import { makeHeroic } from './Heroic';
 import { grantFor, isGearDef, modSlots, rollGear, rollMods, type ItemGrant, type SigilTier } from './Items';
 import type { Player } from './Player';
+import { spireKey, take, taken } from './Prizes';
 import { questBeaten } from './Quests';
+import { ANCHOR_STONE } from './Rework';
 import { randInt, type Rng } from './rng';
 
 /**
@@ -105,11 +107,40 @@ export interface FloorClear {
   floor: number;
   marks: number;
   items: ItemGrant[];
-  /** Items that didn't fit the bag. */
+  /** Items that didn't fit the bag (a milestone piece among them: it stays owed, see `owed`). */
   lost: ItemGrant[];
+  /** The milestone's named piece (an item id) now in the bag. */
+  prize?: string;
+  /** The milestone's Anchor Stones. */
+  anchors?: number;
 }
 
-/** Record a won floor. Only the next floor counts (a cleared one is practice: null). */
+/** The milestone a floor's first clear also pays, if it has one. */
+export function milestone(floor: number): MilestoneDef | undefined {
+  return db.milestones().find((m) => m.floor === floor);
+}
+
+/** What paying one milestone gave: its named piece or Anchor Stones, or the piece's id in `lost` when the bag was full (never forced). */
+interface Paid {
+  prize?: string;
+  anchors?: number;
+  lost?: string;
+}
+
+/** Hand over a milestone like shop gear (Power 0, no Sigil); Anchor Stones are materials and always fit. */
+function pay(player: Player, m: MilestoneDef): Paid {
+  if (m.itemId) return player.receive({ itemId: m.itemId, rolls: {} }) ? { prize: m.itemId } : { lost: m.itemId };
+  if (m.anchors) {
+    player.addItem(ANCHOR_STONE, m.anchors);
+    return { anchors: m.anchors };
+  }
+  return {};
+}
+
+/**
+ * Record a won floor. Only the next floor counts (a cleared one is practice: null). A milestone floor also pays its
+ * milestone, and its key (`spire:<floor>`) is recorded only if nothing of it was lost to a full bag.
+ */
 export function clearFloor(player: Player, n: number, rng: Rng): FloorClear | null {
   const tower = player.data.tower;
   if (n !== tower.best + 1) return null;
@@ -122,7 +153,50 @@ export function clearFloor(player: Player, n: number, rng: Rng): FloorClear | nu
     items.push(sigilPiece(fl.lootTable, fl.sigil, rng, false));
   }
   const { lost } = player.grantRewards({ xp: 0, gold: 0, items }, true);
-  return { floor: n, marks, items, lost };
+  const clear: FloorClear = { floor: n, marks, items, lost };
+  const m = milestone(n);
+  if (m && !taken(player, spireKey(n))) {
+    const paid = pay(player, m);
+    if (paid.prize) clear.prize = paid.prize;
+    if (paid.anchors) clear.anchors = paid.anchors;
+    if (paid.lost) lost.push({ itemId: paid.lost });
+    else take(player, spireKey(n));
+  }
+  return clear;
+}
+
+/** The milestones of floors already cleared whose prize this hero hasn't got: cleared before they existed, or lost to a full bag. */
+export function owed(player: Player): MilestoneDef[] {
+  return db.milestones().filter((m) => m.floor <= player.data.tower.best && !taken(player, spireKey(m.floor)));
+}
+
+/** What `claimOwed` did. */
+export interface Claimed {
+  /** Floors whose milestone was handed over. */
+  floors: number[];
+  /** The named pieces now in the bag. */
+  prizes: string[];
+  /** Anchor Stones handed over. */
+  anchors: number;
+  /** Named pieces that still didn't fit the bag (they stay owed). */
+  lost: string[];
+}
+
+/** Hand over everything owed, the way a clear does; the keys of what fit are recorded. */
+export function claimOwed(player: Player): Claimed {
+  const out: Claimed = { floors: [], prizes: [], anchors: 0, lost: [] };
+  for (const m of owed(player)) {
+    const paid = pay(player, m);
+    if (paid.lost) {
+      out.lost.push(paid.lost);
+      continue;
+    }
+    take(player, spireKey(m.floor));
+    out.floors.push(m.floor);
+    if (paid.prize) out.prizes.push(paid.prize);
+    if (paid.anchors) out.anchors += paid.anchors;
+  }
+  return out;
 }
 
 const TIERS: LootTier[] = ['common', 'uncommon', 'rare'];

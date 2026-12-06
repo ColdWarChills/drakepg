@@ -12,9 +12,9 @@ import { QUESTS } from './quests';
 import { SETS } from './sets';
 import { SKILLS } from './skills';
 import { STATUSES } from './statuses';
-import { FLIGHTS, FLOORS, TWISTS, VENDOR } from './tower';
+import { FLIGHTS, FLOORS, MILESTONES, TWISTS, VENDOR } from './tower';
 import { ROOMS, ZONES } from './world';
-import type { Apply, ClassDef, ClassId, EliteAffixDef, FeatureDef, FlightDef, FloorDef, ItemDef, TwistDef, VendorDef, LootTableDef, MonsterDef, PerkDef, QuestDef, RecipeDef, RoomDef, SetDef, SkillDef, StatusDef, ZoneDef } from './types';
+import type { Apply, BoonDef, ClassDef, ClassId, EliteAffixDef, FeatureDef, FlightDef, FloorDef, ItemDef, TwistDef, VendorDef, LootTableDef, MilestoneDef, MonsterDef, PerkDef, QuestDef, RecipeDef, RoomDef, SetDef, SkillDef, StatusDef, ZoneDef } from './types';
 
 const GEAR_TYPES: ItemDef['type'][] = ['weapon', 'armor', 'accessory'];
 const isGearType = (t: ItemDef['type']) => GEAR_TYPES.includes(t);
@@ -91,6 +91,7 @@ export const db = {
   floors: (): readonly FloorDef[] => FLOORS,
   flights: (): readonly FlightDef[] => FLIGHTS,
   vendor: (): readonly VendorDef[] => VENDOR,
+  milestones: (): readonly MilestoneDef[] => MILESTONES,
 };
 
 /** Catch broken cross-references (e.g. a drop pointing at a deleted item) at startup. */
@@ -185,7 +186,20 @@ export function validateData(): void {
       }
     }
   }
-  for (const perk of PERKS) if ('status' in perk.boon) db.status(perk.boon.status);
+  // Boons (perks and worn pieces): a status must exist; 'any' (every status the hero puts on the enemy) only for the two kinds that read it.
+  const checkBoon = (owner: string, boon: BoonDef) => {
+    if (!('status' in boon)) return;
+    if (boon.status === 'any') {
+      if (boon.kind !== 'applyChance' && boon.kind !== 'statusTurns') throw new Error(`${owner}: a ${boon.kind} boon can't take status 'any'`);
+    } else db.status(boon.status);
+  };
+  for (const perk of PERKS) checkBoon(`Perk ${perk.id}`, perk.boon);
+  for (const item of ITEMS) if (item.type === 'accessory') for (const boon of item.boons ?? []) checkBoon(`Item ${item.id}`, boon);
+  for (const m of MILESTONES) {
+    if (!m.itemId === !m.anchors) throw new Error(`Spire milestone ${m.floor}: needs an itemId or anchors, not both`);
+    if (m.floor < 1 || m.floor > FLOORS.length) throw new Error(`Spire milestone ${m.floor}: no such floor`);
+    if (m.itemId && db.item(m.itemId).type !== 'accessory') throw new Error(`Spire milestone ${m.floor}: ${m.itemId} must be a ring or necklace`);
+  }
   const npcIds = new Set(ROOMS.flatMap((r) => r.npcs.map((n) => n.id)));
   for (const q of QUESTS) {
     if (!npcIds.has(q.giver)) throw new Error(`Quest ${q.id}: unknown giver ${q.giver}`);
@@ -207,6 +221,7 @@ export function validateData(): void {
   for (const r of ROOMS) {
     if (r.zoneId) db.zone(r.zoneId);
     if (r.chest?.book) db.item(`book_${r.chest.book}`);
+    if (r.chest?.prize && db.item(r.chest.prize).type !== 'accessory') throw new Error(`Room ${r.id}: chest prize ${r.chest.prize} must be a ring or necklace`);
     if (!MAP_AREAS.some((a) => a.id === r.map.area)) throw new Error(`Room ${r.id}: unknown map area ${r.map.area}`);
     const spot = `${r.map.area}:${r.map.x},${r.map.y}`;
     if (mapSpots.has(spot)) throw new Error(`Room ${r.id}: another room already sits at map spot ${spot}`);

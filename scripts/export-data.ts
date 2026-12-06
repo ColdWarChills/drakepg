@@ -23,7 +23,7 @@ import { QUESTS } from '../src/data/quests';
 import { SETS } from '../src/data/sets';
 import { SKILLS } from '../src/data/skills';
 import { STATUSES } from '../src/data/statuses';
-import { FLIGHTS, FLOORS, TWISTS, VENDOR } from '../src/data/tower';
+import { FLIGHTS, FLOORS, MILESTONES, TWISTS, VENDOR } from '../src/data/tower';
 import { INN_SPAWN, ROOMS, START, TOWN_START, ZONES } from '../src/data/world';
 import { CHAPTER_STARTS } from '../src/game/cheats';
 
@@ -67,6 +67,7 @@ const data = {
   floors: FLOORS,
   flights: FLIGHTS,
   vendor: VENDOR,
+  milestones: MILESTONES,
   doll: DOLL,
 };
 

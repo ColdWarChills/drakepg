@@ -192,7 +192,7 @@ namespace Drakepg.Rules
     /// <summary>
     /// One small rule a perk carries (BoonDef in types.ts, one flat class here): Kind is payoff (Status, Bonus), applyChance
     /// (Status, Add), statusTurns (Status, Add), dot (Bonus), crit (Add), comboMp (Mp), opener (Bonus), heal (Bonus) or
-    /// hpPct (Pct). Sizes are fractions: 0.25 = 25%.
+    /// hpPct (Pct). Status may be "any" for applyChance and statusTurns (every status the hero puts on the enemy). Sizes are fractions: 0.25 = 25%.
     /// </summary>
     public class BoonDef
     {
@@ -282,6 +282,8 @@ namespace Drakepg.Rules
         public double? Hp, Mp, Crit;
         /// <summary>The hero's hits deal Bonus more (0.15 = +15% on a plain ring, raised by Power) while the target carries Status.</summary>
         public Payoff Payoff;
+        /// <summary>Small rules the piece gives while worn (named finds: no stats, only the boon). Percent boons grow with Power; whole-number ones don't.</summary>
+        public List<BoonDef> Boons;
         // consumable
         public Restore Restore;
         // scroll
@@ -398,6 +400,14 @@ namespace Drakepg.Rules
         public int Level;
         public List<string> Twists = new List<string>();
         public bool Heroic;
+    }
+
+    /// <summary>What a 5th or 10th floor's first clear also pays (MILESTONES in src/data/tower.ts): a named piece (ItemId) or Anchor Stones.</summary>
+    public class MilestoneDef
+    {
+        public int Floor;
+        public string ItemId;
+        public int? Anchors;
     }
 
     public class FlightDef
@@ -554,10 +564,10 @@ namespace Drakepg.Rules
         public double X, Y;
     }
 
-    /// <summary>A side room's sure chest; `Book`: a skill whose book it also holds until you know or hold it.</summary>
+    /// <summary>A side room's sure chest; `Book`: a skill whose book it also holds until you know or hold it; `Prize`: a one-of-a-kind piece (an item id), once per hero.</summary>
     public class RoomChest : Spot
     {
-        public string Book;
+        public string Book, Prize;
     }
 
     public class RoomBoss

@@ -105,6 +105,16 @@ namespace Drakepg.Tests
                         player.Data.Gear.Add(ring);
                         player.Equip(ring.Uid, i == 0 ? "ring1" : "ring2");
                     }
+                // Named finds: worn ones in their slots, then the ones that only sit in the bag (scripts/golden.ts `worn`, `bag`).
+                if (f["worn"] is JArray worn)
+                    foreach (var w in worn)
+                    {
+                        var piece = player.MakeGear((string)w["id"], new GearTraits { Rolls = new Dictionary<string, double> { ["power"] = (double)w["power"] } });
+                        player.Data.Gear.Add(piece);
+                        player.Equip(piece.Uid, (string)w["slot"]);
+                    }
+                if (f["bag"] is JArray bag)
+                    foreach (var id in bag) player.Data.Gear.Add(player.MakeGear((string)id));
                 // Level-up perks go in last, then HP and MP are full again (Bulwark's extra HP; scripts/golden.ts `perks`).
                 if (f["perks"] is JArray perks)
                 {

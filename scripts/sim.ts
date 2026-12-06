@@ -24,6 +24,7 @@ import { LOOT_TABLES } from '../src/data/loot';
 import { rollGear, twoHanded, type GearDef, type SigilTier } from '../src/game/Items';
 import { Player, xpToNext } from '../src/game/Player';
 import { seeded, type Rng } from '../src/game/rng';
+import { boonLine } from '../src/game/Perks';
 import { flightOf, floorMonster } from '../src/game/Tower';
 import { learnBooks, pickLoadout, skillValueVs } from './bookplay';
 
@@ -37,7 +38,8 @@ const HERO_PERKS = (process.env.SIM_HERO_PERKS ?? '').split(',').map((s) => s.tr
 
 // SIM_SET="twin_cut.payoff=0.5,frost_lance.chance=0.5,cinder_ring.payoff=0.25": try a payoff bonus (a skill's, or a
 // status ring's on a plain ring), or the chance of a skill's first status, for this run only (a sizing run; the data
-// stays as it is). A perk's number too: "first_blood.bonus=0.3,keen_edge.add=0.08,momentum.mp=5" (the field of its boon).
+// stays as it is). A perk's number too: "first_blood.bonus=0.3,keen_edge.add=0.08,momentum.mp=5" (the field of its boon), and a
+// named find's: "thornbite_charm.bonus=0.3,echo_pendant.mp=8".
 for (const part of (process.env.SIM_SET ?? '').split(',').map((s) => s.trim()).filter(Boolean)) {
   const m = /^(\w+)\.(payoff|chance|bonus|add|mp|pct)=([\d.]+)$/.exec(part);
   if (!m) throw new Error(`SIM_SET: can't read "${part}"`);
@@ -47,6 +49,17 @@ for (const part of (process.env.SIM_SET ?? '').split(',').map((s) => s.trim()).f
     boon[m[2]] = Number(m[3]);
     console.log(`SIM_SET ${part}`);
     continue;
+  }
+  // A named find's boon (an item with exactly one boon): "thornbite_charm.bonus=0.3", "echo_pendant.mp=8" (the field of its boon).
+  if (!db.hasSkill(m[1]) && db.hasItem(m[1])) {
+    const item = db.item(m[1]);
+    if (item.type === 'accessory' && item.boons?.length === 1) {
+      const boon = item.boons[0] as unknown as Record<string, unknown>;
+      if (typeof boon[m[2]] !== 'number') throw new Error(`SIM_SET: ${m[1]}'s boon has no ${m[2]}`);
+      boon[m[2]] = Number(m[3]);
+      console.log(`SIM_SET ${part}`);
+      continue;
+    }
   }
   if (!db.hasSkill(m[1]) && m[2] === 'payoff') {
     const ring = db.item(m[1]);
@@ -1316,3 +1329,112 @@ function perkCell(
 }
 
 perksReport();
+
+/**
+ * Named finds (`AccessoryDef.boons`, src/data/equipment.ts): for each piece and each class, the standard rows' hero wearing
+ * the piece in place of the standard ring (second ring) or necklace of its slot, (a), against the same hero with the
+ * standard piece, (n): two stat rings and the tier's necklace, 0% rolls, the piece at Power 0. Both columns play the same
+ * bot and the same dice; a piece tied to a status gets the class's keep-it-up rule (as the Perks table does): damage over
+ * time -> the class's level skill that puts one on (the Rogue's Gas Shot; the Warrior and the Mage have none: the standard
+ * bot), turns of every status -> the class's status, odds of every status -> a skill the class could know at that level
+ * (level skills, then books) whose status has a chance below 1 (named in the class line), Echo Pendant -> the class's status with its payoff skill carried too (it needs a COMBO to fire). Against the
+ * chapter the piece comes from and the next one (a tier-3 piece has no next one): each boss of the chapter one row (the
+ * standard boss rows' level and gear, 3 potions), its ordinary monsters one averaged row (1 potion). "on" = the share of
+ * the hero's hits that landed with the status on, in (a); "mp" = Echo's MP given back per fight.
+ */
+const NAMED_FINDS = ['thornbite_charm', 'blightthorn_ring', 'leech_pearl', 'stormcallers_loop', 'ventglass_pendant', 'echo_pendant'];
+/** The standard rows' jewelry by tier: the class's stat ring (two worn) and the necklace. */
+const STAT_RING_TIER: Record<number, Record<ClassId, string>> = {
+  1: { warrior: 'copper_band', mage: 'moonstone_ring', rogue: 'fox_ring' },
+  2: { warrior: 'silver_band', mage: 'tidepearl_ring', rogue: 'eelskin_ring' },
+  3: { warrior: 'gold_band', mage: 'rimeglass_ring', rogue: 'wolfclaw_ring' },
+};
+const NECKLACE_TIER: Record<number, string> = { 1: 'oak_pendant', 2: 'stormglass_amulet', 3: 'hearthstone_pendant' };
+
+/** The keep-it-up rule a named find's class cell plays with (none: the standard bot). */
+function findKeep(id: string, cls: ClassId, level: number): { status: string; setup: string; payoff?: string } | undefined {
+  const boon = db.item(id).boons![0];
+  if (boon.kind === 'statusTurns' || boon.kind === 'comboMp') {
+    const { status, setup, payoff } = PERK_CLASS[cls];
+    return { status, setup, ...(boon.kind === 'comboMp' ? { payoff } : {}) };
+  }
+  if (boon.kind !== 'dot' && boon.kind !== 'applyChance') return undefined;
+  // Damage over time: one of the class's level skills (a setup the class always has). Odds of every status: any skill the
+  // hero could know at that level (level skills first, then the books `learnBooks` reads) whose status has a chance below 1,
+  // a plain status before a stun or freeze (bosses shrug those off).
+  const p = Player.createNew('Sim', cls);
+  while (p.level < level) p.addXp(xpToNext(p.level));
+  learnBooks(p, level);
+  const levelSkills = new Set(db.class(cls).skills.filter((s) => s.level <= level).map((s) => s.skillId));
+  const chancy = (s: SkillDef) =>
+    s.applies?.find((a) => !a.self && (boon.kind === 'dot' ? !!db.status(a.status).dot && (a.chance ?? 1) >= 0.5 : (a.chance ?? 1) < 1));
+  const found = p.knownSkills.filter((s) => (boon.kind === 'dot' ? levelSkills.has(s.id) : true) && chancy(s));
+  const pick = found.find((s) => !db.status(chancy(s)!.status).stun && !db.status(chancy(s)!.status).freeze) ?? found[0];
+  return pick ? { status: chancy(pick)!.status, setup: pick.id } : undefined;
+}
+
+function namedFoes(chapter: number): PerkFoe[] {
+  const ch = CHAPTERS[chapter];
+  const bosses = PERK_BOSSES.filter((b) => ch.monsters.includes(b.id)).map((b) => ({ label: b.id, monsters: [db.monster(b.id)], level: b.level, gear: b.gear, potion: b.potion, potions: 3 }));
+  const monsters = ch.monsters.map((id) => db.monster(id)).filter((m) => !m.tough && !m.boss);
+  return [...bosses, { label: `${ch.name} ordinary x${monsters.length}`, monsters, level: ch.level, gear: ch.gear, potion: ch.potion, potions: 1 }];
+}
+
+/** One cell of the Named finds table: the hero in `worn` jewelry (after the kit) against a foe's monsters. */
+function findCell(cls: ClassId, foe: PerkFoe, worn: string[], keep?: { status: string; setup: string; payoff?: string }, countMp = false): { text: string; share: number; mp: number } {
+  const rng = seeded(7500);
+  const tally = { status: keep?.status ?? '', on: 0, all: 0, mp: 0 };
+  let win = 0;
+  let turns = 0;
+  for (const m of foe.monsters) {
+    const armor = foe.gear.armor[cls]!;
+    const gear: Loadout = { ...foe.gear, kit: { warrior: [], mage: [], rogue: [], [cls]: [...KITS[armor], ...worn] } };
+    const make = () => {
+      const p = makePlayer(cls, foe.level, gear, 0, foe.potion, m);
+      if (keep) {
+        const carry = [keep.setup, ...(keep.payoff ? [keep.payoff] : [])];
+        for (const id of carry) if (!p.knowsSkill(id)) p.data.learned.push(id);
+        const heal = p.data.loadout.filter((id) => db.skill(id).kind === 'heal');
+        p.data.loadout = [...heal, ...carry, ...p.data.loadout.filter((id) => !heal.includes(id) && !carry.includes(id))].slice(0, BALANCE.skillSlots);
+      }
+      return p;
+    };
+    const r = fights(make, m, foe.potions, foe.potion, rng, RUNS, undefined, undefined, undefined, keep || countMp ? tally : undefined, keep ? { status: keep.status, setup: keep.setup } : undefined);
+    win += r.wins / RUNS;
+    turns += r.turns / RUNS;
+  }
+  const n = foe.monsters.length;
+  return { text: `${pct(win / n)} / ${(turns / n).toFixed(1).padStart(4)}`, share: tally.all ? tally.on / tally.all : 0, mp: tally.mp / (RUNS * n) };
+}
+
+function namedFindsReport(): void {
+  if (MONSTER_FILTER || (ONLY && !'named finds'.includes(ONLY))) return;
+  console.log(`\nNamed finds (src/data/equipment.ts), ${RUNS} fights per monster: win% / turns. (n) the standard piece, (a) the named piece at Power 0 in its place.`);
+  console.log('The standard hero wears two stat rings and the tier necklace (the row\'s chapter): a ring piece replaces the second ring, a necklace piece the necklace. Bosses at their standard-row level and gear with 3 potions;');
+  console.log('ordinary monsters per chapter row with 1 potion, averaged. Status-tied pieces: the keep-it-up rule on both columns; "-" = the standard bot (the class has no such skill).');
+  for (const id of NAMED_FINDS) {
+    const def = db.item(id) as AccessoryDef;
+    const boon = def.boons![0];
+    const chapters = [def.tier - 1, def.tier].filter((i) => i < CHAPTERS.length);
+    console.log(`\n${def.name} (${def.slot}, tier ${def.tier}): ${boonLine(boon)}`);
+    for (const cls of ['warrior', 'mage', 'rogue'] as ClassId[]) {
+      const keep = findKeep(id, cls, CHAPTERS[chapters[chapters.length - 1]].level);
+      console.log(`${cls}: ${keep ? `keep ${keep.status} up with ${keep.setup}${keep.payoff ? ` (${keep.payoff} carried too)` : ''}` : 'standard bot'}`);
+      console.log(`${'foe'.padEnd(28)} lv gear  | ${['(n) standard', '(a) named'].map((c) => c.padEnd(12)).join(' | ')} | extra`);
+      for (const chapter of chapters) {
+        const tier = chapter + 1;
+        const ring = STAT_RING_TIER[tier][cls];
+        const standard = [ring, ring, NECKLACE_TIER[tier]];
+        const named = def.slot === 'ring' ? [ring, id, NECKLACE_TIER[tier]] : [ring, ring, id];
+        for (const foe of namedFoes(chapter)) {
+          const n = findCell(cls, foe, standard, keep);
+          const a = findCell(cls, foe, named, keep, boon.kind === 'comboMp');
+          const extra = [keep ? `on ${pct(a.share).trim()}` : '-', boon.kind === 'comboMp' ? `mp ${a.mp.toFixed(2)}` : ''].filter(Boolean).join(' ');
+          console.log(`${foe.label.padEnd(28)} ${String(foe.level).padStart(2)} ${foe.gear.label.padEnd(5)} | ${[n, a].map((c) => c.text.padEnd(12)).join(' | ')} | ${extra}`);
+        }
+      }
+    }
+  }
+}
+
+namedFindsReport();

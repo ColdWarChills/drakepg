@@ -1,6 +1,7 @@
 import { db } from '../data/db';
 import { ITEMS } from '../data/items';
-import type { Apply, PerkDef, PerkPair, SkillDef } from '../data/types';
+import type { Apply, BoonDef, PerkDef, PerkPair, SkillDef } from '../data/types';
+import { accessoryValue, type GearDef, type GearTraits } from './Items';
 import type { Player } from './Player';
 
 /**
@@ -85,7 +86,7 @@ export function worksWith(player: Player, perk: PerkDef): WorksWith {
     case 'statusTurns':
     case 'applyChance': {
       const chancy = boon.kind === 'applyChance';
-      const is = (status: string) => status === boon.status;
+      const is = (status: string) => boon.status === 'any' || status === boon.status;
       skillIf((s) => appliesTo(s.applies, is, chancy));
       weaponIf((applies) => appliesTo(applies, is, chancy));
       // Status rings add to a payoff (they add up with it).
@@ -118,15 +119,22 @@ function names(list: string[]): string {
 
 /** The one line of text a perk shows, built from its boon's numbers. */
 export function perkLine(perk: PerkDef): string {
-  const b = perk.boon;
+  return boonLine(perk.boon);
+}
+
+/**
+ * The line of text for one boon. Worn pieces pass the boon already scaled (`scaleBoon`). Status 'any' reads as "your
+ * statuses" (every status the hero puts on an enemy).
+ */
+export function boonLine(b: BoonDef): string {
   const pct = (x: number) => Math.round(x * 100);
   switch (b.kind) {
     case 'payoff':
       return `+${pct(b.bonus)}% damage on a target with ${db.status(b.status).name}.`;
     case 'applyChance':
-      return `+${pct(b.add)}% chance to apply ${db.status(b.status).name}.`;
+      return b.status === 'any' ? `+${pct(b.add)}% chance to apply your statuses.` : `+${pct(b.add)}% chance to apply ${db.status(b.status).name}.`;
     case 'statusTurns':
-      return `Your ${db.status(b.status).name} lasts ${plural(b.add, 'turn')} longer.`;
+      return b.status === 'any' ? `Statuses you put on an enemy last ${plural(b.add, 'turn')} longer.` : `Your ${db.status(b.status).name} lasts ${plural(b.add, 'turn')} longer.`;
     case 'dot':
       return `Your ${names(dotStatuses())} deal ${pct(b.bonus)}% more.`;
     case 'crit':
@@ -140,6 +148,36 @@ export function perkLine(perk: PerkDef): string {
     case 'hpPct':
       return `+${pct(b.pct)}% max HP.`;
   }
+}
+
+/**
+ * A boon at this worn piece's Power roll and Sigil (`accessoryValue`, whole percents): the percent kinds grow, the
+ * whole-number ones (turns, MP) stay as written. The one place a piece's boon is scaled: the rules (`Player.boons`) and
+ * the item card (`gearBoonLines`) both read it.
+ */
+export function scaleBoon(boon: BoonDef, gear: GearTraits): BoonDef {
+  const grow = (x: number) => accessoryValue(x * 100, gear) / 100;
+  switch (boon.kind) {
+    case 'payoff':
+    case 'dot':
+    case 'opener':
+    case 'heal':
+      return { ...boon, bonus: grow(boon.bonus) };
+    case 'applyChance':
+    case 'crit':
+      return { ...boon, add: grow(boon.add) };
+    case 'hpPct':
+      return { ...boon, pct: grow(boon.pct) };
+    case 'statusTurns':
+    case 'comboMp':
+      return boon;
+  }
+}
+
+/** The boon lines of a ring or necklace for its card: at this instance's roll (`gear`), or as written for a piece nobody holds. Empty for anything else. */
+export function gearBoonLines(def: GearDef, gear?: GearTraits): string[] {
+  if (def.type !== 'accessory') return [];
+  return (def.boons ?? []).map((b) => boonLine(gear ? scaleBoon(b, gear) : b));
 }
 
 /**

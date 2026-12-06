@@ -26,6 +26,7 @@ import {
   type SigilTier,
 } from './Items';
 import type { GuildState } from './Guild';
+import { scaleBoon } from './Perks';
 import { setBonusTotals, type SetBonusTotals } from './Sets';
 import { emptyBank, type BankState } from './Bank';
 import { emptyTower, type TowerState } from './Tower';
@@ -414,16 +415,21 @@ export class Player {
     return total;
   }
 
-  /** Every boon the hero has: the picked perks now (worn gear can add its own here later). The only place they are listed. */
+  /**
+   * Every boon the hero has: the picked perks, then those of every worn ring and necklace (never the spare slot or the
+   * bag), the percent ones at the piece's Power roll and Sigil (`scaleBoon`). The only place they are listed.
+   */
   private get boons(): BoonDef[] {
-    return this.data.perks.map((id) => db.perk(id).boon);
+    const list = this.data.perks.map((id) => db.perk(id).boon);
+    for (const { def, gear } of this.wornPieces) if (def.type === 'accessory') for (const b of def.boons ?? []) list.push(scaleBoon(b, gear));
+    return list;
   }
 
-  /** The sum of the hero's boons of one kind (those with a `status` only for that status). */
+  /** The sum of the hero's boons of one kind (those with a `status` only for that status, or 'any': every status). */
   private boonTotal(kind: BoonDef['kind'], status?: string): number {
     let total = 0;
     for (const b of this.boons) {
-      if (b.kind !== kind || (status !== undefined && 'status' in b && b.status !== status)) continue;
+      if (b.kind !== kind || (status !== undefined && 'status' in b && b.status !== status && b.status !== 'any')) continue;
       switch (b.kind) {
         case 'payoff':
         case 'dot':
