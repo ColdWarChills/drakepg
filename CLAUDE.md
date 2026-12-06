@@ -27,6 +27,7 @@ The designer asked for this on 2026-11-15 ("A lot is unclear, just random fixes 
 - **Check it first, flexibly.** Look at the result critically and say in one line what Claude thinks of it. Claude's eye on looks is not always right, so the check helps but is not a hard gate: when unsure, show it with that honest line rather than hold it back (2026-12-02: "nice to have a check ... should be slightly flexible").
 - **Questions:** only about something the designer has seen, with the picture next to it, in everyday words (no names made up in a chat, like "keepers"), with Claude's pick. At most one or two at a time. Small fixes and technical choices are never asked: decide, and say it in one line.
 - **Big work goes in steps** written in `docs/PLANS.md`; the next step starts after the designer's yes to the one before.
+- **Commit and push without asking.** When a job is built and checked: commit it, bring `docs/PLANS.md` and the log up to date, push, and say so in one line. No "Commit?" or "Push?" at the end of a reply (the designer, 2026-12-06: "why do you keep asking if you should commit or if you should push. just do it"). Another chat's unsaved files stay out of the commit, as always.
 
 ## Advisor
 Only when the advisor tool is on (`/advisor fable`: a stronger model that reads the whole chat when called; not the game-design-advisor skill). Subagents and new sessions get the same advisor.
