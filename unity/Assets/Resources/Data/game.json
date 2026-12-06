@@ -10899,6 +10899,10 @@
     }
    ],
    "npcs": [],
+   "chest": {
+    "x": 980,
+    "y": 655
+   },
    "zoneId": "thornwood",
    "monsterCount": 2
   },

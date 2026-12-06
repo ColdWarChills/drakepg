@@ -517,7 +517,8 @@ namespace Drakepg
         Chest NewChest(List<RoamingMonster> taken, bool first = false)
         {
             if (!Features.On(P, "chests")) return null;
-            if (first && room.Chest != null) return new Chest { X = room.Chest.X, Y = room.Chest.Y, Mimic = false, Book = room.Chest.Book };
+            // A sure chest with nothing named in it (Fallen Oak's) stands once per hero: its chest key, once opened, keeps it away.
+            if (first && room.Chest != null && (room.Chest.Prize != null || !Prizes.Taken(P, Prizes.ChestKey(room.Id)))) return new Chest { X = room.Chest.X, Y = room.Chest.Y, Mimic = false, Book = room.Chest.Book };
             var roll = Monsters.RollChest(Rng);
             if (roll == null) return null;
             var pos = ChestSpot(taken);
@@ -802,6 +803,7 @@ namespace Drakepg
                 Prizes.TakeChestPrize(P, room);
             }
             chestFullTold = false;
+            if (!c.Data.Mimic && room.Chest != null && room.Chest.Prize == null && c.Data.X == room.Chest.X && c.Data.Y == room.Chest.Y) Prizes.Take(P, Prizes.ChestKey(room.Id));
             chest = null;
             RemoveHit(c.Hit);
             if (c.Data.Mimic)
@@ -1426,7 +1428,13 @@ namespace Drakepg
             standing.AddRange(boxes);
             exitNames.Add((a => label.style.opacity = a, boxes[1]));
             exitNameAlpha.Add(1);
-            exitNames.Add((a => { if (arrow != null) arrow.Alpha = a; }, boxes[0]));
+            exitNames.Add((a =>
+            {
+                if (arrow == null) return;
+                arrow.Alpha = a;
+                // The way's gold mark rides on its arrow and fades with it.
+                if (wayMark != null && wayMarkOn == arrow) wayMark.Alpha = a;
+            }, boxes[0]));
             exitNameAlpha.Add(1);
         }
 
@@ -1448,6 +1456,36 @@ namespace Drakepg
                 exitNameAlpha[i] = Mathf.MoveTowards(exitNameAlpha[i], to, dt / 0.2f);
                 exitNames[i].set(exitNameAlpha[i]);
             }
+        }
+
+        /// <summary>Every open exit's arrow, with where the way's gold mark sits on it (from the arrow's middle, toward the room).</summary>
+        readonly List<(RoomExit exit, Shapes arrow, Vector2 at)> wayArrows = new List<(RoomExit, Shapes, Vector2)>();
+        /// <summary>The gold mark on the exit toward the tracked goal (WorldMap.Tracked), and the arrow it rides on.</summary>
+        Shapes wayMark, wayMarkOn;
+
+        /// <summary>
+        /// The exit that leads toward the tracked goal (the first story quest, else the first hunt...) gets a small gold pin on
+        /// its arrow, beside a red danger arrow too; none when the goal is in this room. Redone whenever the tracker is.
+        /// </summary>
+        void RefreshWayMark()
+        {
+            var goal = WorldMap.Tracked(P);
+            var first = goal != null ? WorldMap.FindWay(P, room.Id, goal)?.FirstStep : null;
+            var on = first == null ? default : wayArrows.FirstOrDefault(w => w.exit.To == first && w.arrow != null);
+            if (on.arrow == wayMarkOn && wayMark != null) return;
+            if (wayMark != null) UnityEngine.Object.Destroy(wayMark.gameObject);
+            wayMark = wayMarkOn = null;
+            if (on.arrow == null) return;
+            var m = Shapes.Create(on.arrow.transform, 0, 0, on.arrow.Order + 1, "way mark");
+            m.transform.localPosition = new Vector3(on.at.x / Design.PixelsPerUnit, -on.at.y / Design.PixelsPerUnit, 0);
+            var edge = Design.Hex(0x3e2723);
+            var gold = Design.Hex(0xffd34d);
+            m.Circle(edge, 0, -9, 15).Tri(edge, -11.5f, -2, 11.5f, -2, 0, 21);
+            m.Circle(gold, 0, -9, 12).Tri(gold, -8.5f, -3, 8.5f, -3, 0, 16.5f);
+            m.Circle(edge, 0, -9, 4.5f);
+            m.Alpha = on.arrow.Alpha;
+            wayMark = m;
+            wayMarkOn = on.arrow;
         }
 
         void DrawExits()
@@ -1474,6 +1512,7 @@ namespace Drakepg
                 ExitPlace(exit, Top, Bottom, out var at, out var nameAt, out var anchor, W);
                 float x = at.x, y = at.y;
                 var arrow = Arrow(x, y, new[] { new Vector2(-16 * dir, -26), new Vector2(22 * dir, 0), new Vector2(-16 * dir, 26) }, exit);
+                wayArrows.Add((exit, arrow, new Vector2(-46 * dir, -4)));
                 AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, ExitText(exit), 16, ExitColor(exit), true, anchor, 0.5f, stroke: true,
                     align: exit.Side == "right" ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft), arrow);
                 Anim.Float(0, 8 * dir, 0.5f, v => { if (arrow != null) arrow.SetPosition(x + v, y); }, Ease.SineInOut, repeat: -1, yoyo: true);
@@ -1502,6 +1541,7 @@ namespace Drakepg
             ExitPlace(exit, Top, Bottom, out var at, out var nameAt, out var anchor, W);
             var y = at.y;
             var arrow = Arrow(x, y, new[] { new Vector2(-26, 14), new Vector2(0, -20), new Vector2(26, 14) }, exit);
+            wayArrows.Add((exit, arrow, new Vector2(48, 0)));
             AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, ExitText(exit), 16, ExitColor(exit), true, anchor, 0.5f, stroke: true, align: TextAnchor.MiddleCenter), arrow);
             Anim.Float(0, -8, 0.5f, v => { if (arrow != null) arrow.SetPosition(x, y + v); }, Ease.SineInOut, repeat: -1, yoyo: true);
             AddHit(x, y - 10, 120, 100, () =>
@@ -1524,6 +1564,7 @@ namespace Drakepg
             path.Ellipse(Design.Hex(0x3b2a1a, 0.45f), x, Bottom + 14, 170, 40);
             path.Ellipse(Design.Hex(0x3b2a1a, 0.3f), x, Bottom - 14, 120, 26);
             var arrow = Arrow(x, y, new[] { new Vector2(-22, -12), new Vector2(0, 14), new Vector2(22, -12) }, exit);
+            wayArrows.Add((exit, arrow, new Vector2(-46, -2)));
             AddExitName(exit, Ui.Text(labels, nameAt.x, nameAt.y, ExitText(exit), 16, ExitColor(exit), true, anchor, 0.5f, stroke: true), arrow);
             Anim.Float(0, 6, 0.5f, v => { if (arrow != null) arrow.SetPosition(x, y + v); }, Ease.SineInOut, repeat: -1, yoyo: true);
             AddHit(x, y - 10, 140, 70, () =>
@@ -3276,23 +3317,40 @@ namespace Drakepg
             tracker.style.display = DisplayStyle.None;
             if (quests.Count > 0 || hunts.Count > 0 || waiting != null || next != null || prep != null)
             {
-                var rows = new List<string>();
-                if (prep != null) rows.Add($"Stock up: {prep.ItemName} {prep.Have}/{prep.Need} ({prep.NpcName}, {prep.Room})");
+                // Each row opens its goal's map (a click); the row the exits' gold mark follows (WorldMap.Tracked) wears the pin.
+                var rows = new List<(string text, MapGoal goal)>();
+                var tracked = -1;
+                if (prep != null) rows.Add(($"Stock up: {prep.ItemName} {prep.Have}/{prep.Need} ({prep.NpcName}, {prep.Room})", MapGoal.Person(prep.NpcId, prep.NpcName)));
                 foreach (var q in quests)
-                    rows.Add(q.status == "ready" ? $"{q.quest.Name}: done! Return to {GiverName(q.quest)}" : $"{q.quest.Name}: {q.quest.Goal} {q.count}/{q.quest.Objective.Count}");
+                {
+                    if (tracked < 0) tracked = rows.Count;
+                    rows.Add((q.status == "ready" ? $"{q.quest.Name}: done! Return to {GiverName(q.quest)}" : $"{q.quest.Name}: {q.quest.Goal} {q.count}/{q.quest.Objective.Count}",
+                        MapGoal.ForQuest(q.quest, q.status)));
+                }
                 foreach (var h in hunts)
-                    rows.Add(h.Ready ? $"Hunt ({Guild.RankId(h.Hunt.Rank)}): done! Return to a Guild Clerk" : $"Hunt ({Guild.RankId(h.Hunt.Rank)}): {Guild.Goal(h.Hunt)} {h.Count}/{h.Hunt.Count}");
-                if (waiting != null) rows.Add($"Next: reach Guild Rank {waiting.RequiresRank} (you are {Guild.RankId(P.Data.Guild.Rank)})");
-                else if (next != null) rows.Add($"Next boss: {StripThe(next.Value.monster.Name)} (Lv {next.Value.monster.Level}) in {next.Value.room.Name}");
-                var text = FlowText(string.Join("\n", rows.Take(5)), 16, Palette.Text, false, 0);
-                text.style.unityParagraphSpacing = 6;
+                {
+                    if (tracked < 0) tracked = rows.Count;
+                    rows.Add((h.Ready ? $"Hunt ({Guild.RankId(h.Hunt.Rank)}): done! Return to a Guild Clerk" : $"Hunt ({Guild.RankId(h.Hunt.Rank)}): {Guild.Goal(h.Hunt)} {h.Count}/{h.Hunt.Count}",
+                        MapGoal.ForHunt(h.Hunt, h.Ready)));
+                }
+                if (waiting != null) rows.Add(($"Next: reach Guild Rank {waiting.RequiresRank} (you are {Guild.RankId(P.Data.Guild.Rank)})",
+                    new MapGoal { Label = "Guild Clerk", IsTarget = r => r.Npcs.Any(n => n.Role.Kind == "guild") }));
+                else if (next != null)
+                {
+                    if (tracked < 0) tracked = rows.Count;
+                    rows.Add(($"Next boss: {StripThe(next.Value.monster.Name)} (Lv {next.Value.monster.Level}) in {next.Value.room.Name}",
+                        MapGoal.Room(next.Value.room.Id, next.Value.monster.Name)));
+                }
+                if (tracked < 0 && prep != null) tracked = 0;
                 tracker.style.display = DisplayStyle.Flex;
                 tracker.style.minWidth = 340;
                 tracker.style.paddingLeft = tracker.style.paddingRight = 12;
                 tracker.style.paddingTop = tracker.style.paddingBottom = 8;
                 if (tracker.Q("card") == null) Felt.CardBehind(tracker, 42);
-                tracker.Add(text);
+                var shown = Math.Min(5, rows.Count);
+                for (int i = 0; i < shown; i++) tracker.Add(TrackerRow(rows[i].text, rows[i].goal, i == tracked, i < shown - 1));
             }
+            RefreshWayMark();
 
             var points = P.Data.StatPoints;
             charBtn.SetText("Character");
@@ -3306,6 +3364,49 @@ namespace Drakepg
             charPulse?.Stop();
             charBtn.style.scale = new Scale(Vector3.one);
             if (points > 0) charPulse = Anim.Float(1, 1.07f, 0.5f, s => charBtn.style.scale = new Scale(new Vector3(s, s, 1)), Ease.Linear, repeat: -1, yoyo: true);
+        }
+
+        /// <summary>
+        /// One tracker row: a small gold pin in front when the exits' gold mark follows it, then its words. A click opens the
+        /// map for its goal (focused: its page, the rest dimmed, the pin and the way); hovered, it turns gold.
+        /// </summary>
+        VisualElement TrackerRow(string text, MapGoal goal, bool tracked, bool gapBelow)
+        {
+            var line = new VisualElement { pickingMode = PickingMode.Position, name = "tracker-row" };
+            line.style.flexDirection = FlexDirection.Row;
+            line.style.alignItems = Align.Center;
+            if (gapBelow) line.style.marginBottom = 6;
+            var slot = new VisualElement { pickingMode = PickingMode.Ignore };
+            slot.style.width = 18;
+            slot.style.height = 20;
+            slot.style.flexShrink = 0;
+            line.Add(slot);
+            if (tracked)
+            {
+                var gold = Design.Hex(0xffd34d);
+                var edge = Felt.Groove;
+                new PanelPaint(slot, 1, 0, 16, 20).Circle(7, 7, 6.5f, edge).Triangle(1.5f, 10, 12.5f, 10, 7, 19, edge).Circle(7, 7, 5, gold)
+                    .Triangle(3, 9.5f, 11, 9.5f, 7, 17, gold).Circle(7, 7, 2, edge);
+            }
+            var label = FlowText(text, 16, Palette.Text, false, 0);
+            label.pickingMode = PickingMode.Ignore;
+            line.Add(label);
+            if (goal != null)
+            {
+                line.RegisterCallback<PointerEnterEvent>(_ => label.style.color = Palette.TextGold);
+                line.RegisterCallback<PointerLeaveEvent>(_ => label.style.color = Palette.Text);
+                PanelKit.OnClick(line, () => OpenGoalMap(goal));
+            }
+            return line;
+        }
+
+        /// <summary>A tracker row clicked: the map for its goal (not over another menu, not while leaving).</summary>
+        void OpenGoalMap(MapGoal goal)
+        {
+            if (ModalOpen || leaving) return;
+            moveTarget = null;
+            Sfx.Menu("page");
+            mapModal = MapPanel.OpenGoal(P, room.Id, goal);
         }
 
         /// <summary>"+250 XP · +150 g · Thornheart Blade": what a quest pays this hero (their class's piece, and the plain items).</summary>

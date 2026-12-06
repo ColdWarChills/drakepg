@@ -703,6 +703,9 @@ export const ROOMS: RoomDef[] = [
       { side: 'right', to: 'woodcutters_clearing', label: "Woodcutters' Clearing" },
     ],
     npcs: [],
+    // His note 5 (2026-12-06, "first chests could be forced appeared early"): a sure chest in the second Thornwood room. It
+    // holds the area's usual chest loot, nothing named; once opened its `chest:fallen_oak` key in `prizes` keeps it from coming back.
+    chest: { x: 980, y: 655 },
     zoneId: 'thornwood',
     monsterCount: 2,
   },

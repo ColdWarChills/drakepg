@@ -92,9 +92,59 @@ namespace Drakepg
             string confirmDrop = null;
             var bossesPage = false;
 
-            // Map: the map on top of the board, the hunt's rooms ringed.
+            // Hovering a hunt's row shows its map small beside the row, over the other column (his note 8).
+            var rowsAt = new List<(Rect box, Hunt hunt, bool left)>();
+            VisualElement preview = null;
+            Hunt previewOf = null;
+            var previewAnims = new List<Anim.Handle>();
+            PanelKit.StopOnClose(modal, previewAnims);
+            void HidePreview()
+            {
+                PanelKit.StopAll(previewAnims);
+                preview?.RemoveFromHierarchy();
+                preview = null;
+                previewOf = null;
+            }
+            modal.Root.RegisterCallback<PointerMoveEvent>(e =>
+            {
+                if (UiModal.Top != modal)
+                {
+                    if (preview != null) HidePreview();
+                    return;
+                }
+                var at = modal.Content.WorldToLocal(e.position);
+                var row = rowsAt.FirstOrDefault(r => r.box.Contains(at));
+                if (row.hunt == previewOf) return;
+                HidePreview();
+                if (row.hunt == null) return;
+                previewOf = row.hunt;
+                const float pw = 500, ph = 226;
+                var py = Mathf.Clamp(row.box.y + row.box.height / 2 - ph / 2, 160, 640 - ph);
+                preview = MapPanel.Preview(modal.Content, row.left ? 600 : 40, py, pw, player, here, MapGoal.ForHunt(row.hunt), previewAnims);
+            }, TrickleDown.TrickleDown);
+            modal.Root.RegisterCallback<PointerLeaveEvent>(_ => HidePreview());
+
+            // "Thornwood Path, 2 rooms": where the hunt is from here, with a small pin; a gather hunt adds its odds, an Elite its glow.
+            void PlaceLine(VisualElement c, float x, float y, float width, Hunt hunt)
+            {
+                var way = WorldMap.FindWay(player, here, MapGoal.ForHunt(hunt));
+                var extra = hunt.Kind == "gather" ? $"  ·  {JsMath.Round(Cheats.Boosted(G.GatherChance) * 100)}% a kill"
+                    : hunt.Kind == "elite" ? "  ·  gold-glowing" : "";
+                var pin = new PanelPaint(c, x, y + 1, 14, 18);
+                var color = way != null && way.Found ? WayPin : PanelKit.WithAlpha(WayPin, 0.55f);
+                pin.Circle(7, 6, 6, Felt.Groove).Triangle(2, 9, 12, 9, 7, 17, Felt.Groove).Circle(7, 6, 4.5f, color).Triangle(3.5f, 8.5f, 10.5f, 8.5f, 7, 15, color)
+                    .Circle(7, 6, 1.8f, Felt.Groove);
+                var where = WorldMap.WayShort(way);
+                OneLine(Ui.Text(c, x + 19, y, char.ToUpper(where[0]) + where.Substring(1) + extra, 15, way != null && way.Found ? Palette.Text : Palette.TextDim), width - 19);
+            }
+
+            // Map: the hunt's map on top of the board (its page, the rest dimmed, the pin and the way), with a way back.
             void MapButton(VisualElement c, float x, float y, float w, float h, Hunt hunt) =>
-                new UiButton(c, x, y, "Map", () => MapPanel.OpenHunt(player, here, hunt), w, h, 16);
+                new UiButton(c, x, y, "Map", () =>
+                {
+                    HidePreview();
+                    MapPanel.OpenGoal(player, here, MapGoal.ForHunt(hunt), () => { });
+                }, w, h, 16);
 
             void Changed()
             {
@@ -106,6 +156,8 @@ namespace Drakepg
             {
                 Guild.RefreshBoard(player, rng);
                 var c = modal.Content;
+                HidePreview();
+                rowsAt.Clear();
                 c.Clear();
                 var g = player.Data.Guild;
 
@@ -163,7 +215,12 @@ namespace Drakepg
                         ready ? Design.Hex(0x7ddc7d) : PanelKit.WithAlpha(Palette.PanelBorder, 0.5f));
                     RankBadge(c, 60, y + 30, hunt.Rank);
                     Ui.Text(c, 92, y + 10, Guild.Title(hunt), 19, bold: true);
-                    OneLine(Ui.Text(c, 92, y + 36, Guild.Where(player, hunt), 15, Palette.TextDim), 320);
+                    if (ready) OneLine(Ui.Text(c, 92, y + 36, Guild.Where(player, hunt), 15, Palette.TextDim), 320);
+                    else
+                    {
+                        PlaceLine(c, 92, y + 36, 335, hunt);
+                        rowsAt.Add((new Rect(30, y, 540, 108), hunt, true));
+                    }
                     // Progress bar.
                     const float pw = 200;
                     Ui.Rect(c, 92, y + 84 - 6, pw, 12, Palette.BarBg, 4);
@@ -232,7 +289,8 @@ namespace Drakepg
                     Ui.Rect(c, 590, y, 540, 68, Design.Hex(0x241e2e), 10, 2, PanelKit.WithAlpha(rankColor, above ? 0.9f : 0.4f));
                     RankBadge(c, 620, y + 34, hunt.Rank, 36);
                     Ui.Text(c, 650, y + 6, Guild.Title(hunt), 18, hunt.Kind == "elite" ? Palette.TextGold : Palette.Text, true);
-                    OneLine(Ui.Text(c, 650, y + 29, Guild.Where(player, hunt), 15, Palette.TextDim), 275);
+                    PlaceLine(c, 650, y + 29, 278, hunt);
+                    rowsAt.Add((new Rect(590, y, 540, 68), hunt, false));
                     MapButton(c, 970, y + 34, 76, 40, hunt);
                     RewardChips(c, 650, y + 44, player, hunt);
                     new UiButton(c, 1065, y + 34, "Take", () =>
@@ -377,6 +435,8 @@ namespace Drakepg
         }
 
         static readonly Color TabActive = Design.Hex(0x6b5320);
+        /// <summary>The map's pin color (MapPanel's way gold).</summary>
+        static readonly Color WayPin = Design.Hex(0xffd34d);
         static readonly Color Beaten = Design.Hex(0x5fae5f);
 
         /// <summary>A Bosses page row's ground: the ready-hunt green when it's done.</summary>

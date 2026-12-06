@@ -1,0 +1,221 @@
+[
+  {
+    "name": "target on this page",
+    "setup": "base",
+    "here": "brindlemoor",
+    "goal": "hunt:elite:mossling",
+    "page": "thornwood",
+    "target": "thornwood_path",
+    "stop": null,
+    "next": null,
+    "steps": 1,
+    "shut": false,
+    "first": "thornwood_path",
+    "rooms": [
+      "brindlemoor",
+      "thornwood_path"
+    ],
+    "full": [
+      "brindlemoor",
+      "thornwood_path"
+    ],
+    "line": "Elite Mossling: Thornwood Path, 1 room from here"
+  },
+  {
+    "name": "two rooms away",
+    "setup": "oak",
+    "here": "brindlemoor",
+    "goal": "room:fallen_oak",
+    "page": "thornwood",
+    "target": "fallen_oak",
+    "stop": null,
+    "next": null,
+    "steps": 2,
+    "shut": false,
+    "first": "thornwood_path",
+    "rooms": [
+      "brindlemoor",
+      "thornwood_path",
+      "fallen_oak"
+    ],
+    "full": [
+      "brindlemoor",
+      "thornwood_path",
+      "fallen_oak"
+    ],
+    "line": "Fallen Oak: Fallen Oak, 2 rooms from here"
+  },
+  {
+    "name": "target on another page",
+    "setup": "fen2",
+    "here": "reedwatch",
+    "goal": "hunt:kill:mossling",
+    "page": "thornwood",
+    "target": "thornwood_path",
+    "stop": null,
+    "next": null,
+    "steps": 3,
+    "shut": false,
+    "first": "fen_road",
+    "rooms": [
+      "reedwatch",
+      "fen_road",
+      "brindlemoor",
+      "thornwood_path"
+    ],
+    "full": [
+      "reedwatch",
+      "fen_road",
+      "brindlemoor",
+      "thornwood_path"
+    ],
+    "line": "Mosslings: Thornwood Path, 3 rooms from here"
+  },
+  {
+    "name": "not known yet: the Fen next door",
+    "setup": "base",
+    "here": "brindlemoor",
+    "goal": "hunt:gather:fen",
+    "page": "thornwood",
+    "target": null,
+    "stop": "brindlemoor",
+    "next": "fen_road",
+    "steps": -1,
+    "shut": false,
+    "first": "fen_road",
+    "rooms": [
+      "brindlemoor"
+    ],
+    "full": [
+      "brindlemoor",
+      "fen_road"
+    ],
+    "line": "Bog Lilies: past Brindlemoor, not found yet"
+  },
+  {
+    "name": "not known yet: deep in the Fen",
+    "setup": "base",
+    "here": "thornwood_path",
+    "goal": "hunt:gather:causeway",
+    "page": "thornwood",
+    "target": null,
+    "stop": "brindlemoor",
+    "next": "fen_road",
+    "steps": -1,
+    "shut": false,
+    "first": "brindlemoor",
+    "rooms": [
+      "thornwood_path",
+      "brindlemoor"
+    ],
+    "full": [
+      "thornwood_path",
+      "brindlemoor",
+      "fen_road",
+      "reedwatch",
+      "sunken_causeway"
+    ],
+    "line": "Drowned Coins: past Brindlemoor, not found yet"
+  },
+  {
+    "name": "behind a shut exit (a boss not beaten)",
+    "setup": "bog",
+    "here": "bog_hollow",
+    "goal": "room:stormlit_flats",
+    "page": "fen",
+    "target": null,
+    "stop": "bog_hollow",
+    "next": "stormlit_flats",
+    "steps": -1,
+    "shut": true,
+    "first": "stormlit_flats",
+    "rooms": [
+      "bog_hollow"
+    ],
+    "full": [
+      "bog_hollow",
+      "stormlit_flats"
+    ],
+    "line": "Stormlit Flats: past Bog Hollow, the way is shut for now"
+  },
+  {
+    "name": "behind a shut exit (the gate guard)",
+    "setup": "gate",
+    "here": "road_gate",
+    "goal": "room:thornwood_path",
+    "page": "road",
+    "target": null,
+    "stop": "road_gate",
+    "next": "brindlemoor",
+    "steps": -1,
+    "shut": true,
+    "first": "brindlemoor",
+    "rooms": [
+      "road_gate"
+    ],
+    "full": [
+      "road_gate",
+      "brindlemoor",
+      "thornwood_path"
+    ],
+    "line": "Thornwood Path: past Brindlemoor Gate, the way is shut for now"
+  },
+  {
+    "name": "already in the target room",
+    "setup": "base",
+    "here": "thornwood_path",
+    "goal": "hunt:kill:mossling",
+    "page": "thornwood",
+    "target": "thornwood_path",
+    "stop": null,
+    "next": null,
+    "steps": 0,
+    "shut": false,
+    "first": null,
+    "rooms": [
+      "thornwood_path"
+    ],
+    "full": [
+      "thornwood_path"
+    ],
+    "line": "Mosslings: Thornwood Path, you are here"
+  },
+  {
+    "name": "a visited target wins over a nearer one never seen",
+    "setup": "oak",
+    "here": "brindlemoor",
+    "goal": "rooms:fen_road,fallen_oak",
+    "page": "thornwood",
+    "target": "fallen_oak",
+    "stop": null,
+    "next": null,
+    "steps": 2,
+    "shut": false,
+    "first": "thornwood_path",
+    "rooms": [
+      "brindlemoor",
+      "thornwood_path",
+      "fallen_oak"
+    ],
+    "full": [
+      "brindlemoor",
+      "thornwood_path",
+      "fallen_oak"
+    ],
+    "line": "Either: Fallen Oak, 2 rooms from here"
+  },
+  {
+    "name": "tracked",
+    "label": "Heart of Thorns",
+    "first": "thornwood_path",
+    "line": "Heart of Thorns: past Thornwood Path, not found yet"
+  },
+  {
+    "name": "danger",
+    "level": 2,
+    "marks": {
+      "fen_road": 6,
+      "frostfang_pass": 10
+    }
+  }
+]
