@@ -369,10 +369,13 @@ namespace Drakepg
             }
             var side = Mathf.Max(0, halfW - innerW);
             var cap = Mathf.Max(0, halfH - innerH);
-            Bar(bars[0], -(innerW + side / 2), 0, side + 0.02f, halfH * 2 + 0.02f);
-            Bar(bars[1], innerW + side / 2, 0, side + 0.02f, halfH * 2 + 0.02f);
-            Bar(bars[2], 0, innerH + cap / 2, halfW * 2 + 0.02f, cap + 0.02f);
-            Bar(bars[3], 0, -(innerH + cap / 2), halfW * 2 + 0.02f, cap + 0.02f);
+            // A bar reaches only 0.1 design px into the picture (under half a screen pixel), so it never covers the
+            // picture's outermost row or column of pixels.
+            const float overlap = 0.002f;
+            Bar(bars[0], -(innerW + side / 2), 0, side + overlap, halfH * 2 + 0.02f);
+            Bar(bars[1], innerW + side / 2, 0, side + overlap, halfH * 2 + 0.02f);
+            Bar(bars[2], 0, innerH + cap / 2, halfW * 2 + 0.02f, cap + overlap);
+            Bar(bars[3], 0, -(innerH + cap / 2), halfW * 2 + 0.02f, cap + overlap);
             if (side < 0.001f) bars[0].enabled = bars[1].enabled = false;
             if (cap < 0.001f) bars[2].enabled = bars[3].enabled = false;
 

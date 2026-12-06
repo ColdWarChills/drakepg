@@ -104,8 +104,9 @@ namespace Drakepg
                 const float x = 760;
                 Ui.Text(c, x, 82, "Screen and sound", 24, Palette.Text, true, 0, 0.5f);
                 // Unity switches fullscreen at the end of the frame, so the page shows the pick, not what Screen says yet.
-                Choices(x, 124, "Fullscreen", new List<(string, bool)> { ("On", true), ("Off", false) }, fullscreen ?? UnityEngine.Screen.fullScreen,
-                    v => UnityEngine.Screen.fullScreen = (fullscreen = v).Value, 80);
+                // Borderless fills the screen; Window is a normal window that can be resized (Player Settings).
+                Choices(x, 124, "Display", new List<(string, bool)> { ("Borderless", true), ("Window", false) }, fullscreen ?? UnityEngine.Screen.fullScreen,
+                    v => UnityEngine.Screen.fullScreen = (fullscreen = v).Value, 112);
                 Choices(x, 196, "Screen shake", new List<(string, int)> { ("Full", 0), ("Low", 1), ("Off", 2) }, Saves.Shake, v => Saves.Shake = v, 80);
                 Choices(x, 268, "Flashes", new List<(string, int)> { ("Full", 0), ("Soft", 1), ("Off", 2) }, Saves.Flashes, v => Saves.Flashes = v, 80);
                 var volumes = new List<(string, int)> { ("Off", 0), ("25%", 25), ("50%", 50), ("75%", 75), ("100%", 100) };
