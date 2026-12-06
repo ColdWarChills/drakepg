@@ -1,0 +1,6 @@
+{
+  "about": "The skills each class's level list taught before skill books (save v15), copied from git history (git show 9169fee:src/data/classes.ts), not from the loaders. A v15 hero keeps every one of these up to their level.",
+  "warrior": { "heavy_strike": 1, "second_wind": 2, "war_cry": 3, "skull_splitter": 4, "shield_bash": 6, "sunder": 8, "iron_skin": 10, "cleave": 12, "bloodlust": 14, "earthshaker": 16, "rallying_roar": 18, "titans_wrath": 20 },
+  "mage": { "light_bolt": 1, "mend": 2, "ember_bolt": 2, "frost_lance": 3, "meteor": 5, "spark_chain": 6, "stone_skin": 8, "gale": 10, "tidal_wave": 12, "sunburst": 14, "shadow_hex": 16, "thunderstorm": 18, "cataclysm": 20 },
+  "rogue": { "gas_shot": 1, "twin_cut": 2, "bandage": 2, "flurry": 3, "envenom": 4, "assassinate": 5, "smoke_bomb": 7, "expose_weakness": 9, "shadowstep": 11, "fan_of_knives": 13, "hemorrhage": 15, "death_mark": 18, "thousand_cuts": 20 }
+}

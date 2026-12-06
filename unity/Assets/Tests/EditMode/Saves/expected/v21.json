@@ -1,0 +1,235 @@
+{
+  "bank": {
+    "gear": [
+      {
+        "itemId": "apprentice_hood",
+        "plus": 2,
+        "rolls": {
+          "defense": 55
+        },
+        "uid": "g11"
+      }
+    ],
+    "items": [
+      {
+        "itemId": "health_potion",
+        "qty": 2
+      }
+    ],
+    "rows": 1
+  },
+  "baseStats": {
+    "dex": 5,
+    "end": 18,
+    "int": 27,
+    "str": 2
+  },
+  "bookPity": {
+    "fen": 2
+  },
+  "bossGrit": {
+    "bogmother": 1
+  },
+  "classId": "mage",
+  "equipment": {
+    "body": {
+      "itemId": "apprentice_robe",
+      "rolls": {
+        "defense": 40
+      },
+      "uid": "g3"
+    },
+    "boots": {
+      "itemId": "apprentice_slippers",
+      "rolls": {
+        "defense": 40
+      },
+      "uid": "g7"
+    },
+    "gloves": {
+      "itemId": "apprentice_wraps",
+      "rolls": {
+        "defense": 40
+      },
+      "uid": "g5"
+    },
+    "helm": {
+      "itemId": "apprentice_hood",
+      "reworks": 2,
+      "rolls": {
+        "defense": 40
+      },
+      "uid": "g4"
+    },
+    "legs": {
+      "itemId": "apprentice_trousers",
+      "rolls": {
+        "defense": 40
+      },
+      "uid": "g6"
+    },
+    "necklace": {
+      "itemId": "oak_pendant",
+      "rolls": {
+        "power": 48
+      },
+      "uid": "g10"
+    },
+    "ring1": {
+      "itemId": "moonstone_ring",
+      "rolls": {
+        "power": 72
+      },
+      "uid": "g9"
+    },
+    "spare": {
+      "itemId": "oak_staff",
+      "rolls": {
+        "damage": 35
+      },
+      "uid": "g8"
+    },
+    "weapon": {
+      "itemId": "heartwood_staff",
+      "rolls": {
+        "crit": 40,
+        "damage": 40
+      },
+      "uid": "g2"
+    }
+  },
+  "freshSkills": [],
+  "gear": [
+    {
+      "itemId": "silver_band",
+      "locked": true,
+      "rolls": {
+        "power": 81
+      },
+      "uid": "g12"
+    },
+    {
+      "isNew": true,
+      "itemId": "oak_staff",
+      "locked": true,
+      "mods": [
+        {
+          "key": "dex",
+          "roll": 8
+        }
+      ],
+      "rolls": {
+        "crit": 64,
+        "damage": 64
+      },
+      "sigil": "dusk",
+      "uid": "g13"
+    }
+  ],
+  "gold": 661,
+  "guardsBeaten": [
+    "road_gate"
+  ],
+  "guild": {
+    "board": [
+      "kill:spark_wisp",
+      "gather:fen",
+      "kill:sunken_revenant",
+      "gather:causeway"
+    ],
+    "done": 4,
+    "hunts": [
+      {
+        "count": 1,
+        "key": "kill:bog_lurker"
+      }
+    ],
+    "points": 1,
+    "rank": 1
+  },
+  "hp": 118,
+  "inventory": [
+    {
+      "itemId": "health_potion",
+      "qty": 7
+    },
+    {
+      "itemId": "mana_potion",
+      "qty": 4
+    },
+    {
+      "itemId": "recall_scroll",
+      "qty": 5
+    },
+    {
+      "itemId": "scrap",
+      "qty": 6
+    }
+  ],
+  "lastTown": "reedwatch",
+  "learned": [
+    "meteor"
+  ],
+  "level": 7,
+  "loadout": [
+    "light_bolt",
+    "ember_bolt",
+    "mend",
+    "frost_lance",
+    "spark_chain"
+  ],
+  "location": {
+    "roomId": "sunken_causeway",
+    "x": 612,
+    "y": 548
+  },
+  "lootPity": {
+    "fen": 7,
+    "thornwood": 3
+  },
+  "mp": 56,
+  "name": "Mirel",
+  "nextUid": 14,
+  "perks": [],
+  "prizes": [],
+  "quests": {
+    "heart_of_thorns": {
+      "count": 1,
+      "status": "done"
+    },
+    "rising_waters": {
+      "count": 1,
+      "status": "active"
+    }
+  },
+  "seen": [
+    "skill:light_bolt",
+    "skill:ember_bolt",
+    "skill:mend",
+    "skill:frost_lance",
+    "skill:spark_chain",
+    "skill:stone_skin",
+    "feature:guild",
+    "skill:meteor"
+  ],
+  "statPoints": 2,
+  "tower": {
+    "best": 8,
+    "marks": 56
+  },
+  "visited": [
+    "road_cart",
+    "road_mill",
+    "road_gate",
+    "brindlemoor",
+    "thornwood_path",
+    "hunters_camp",
+    "fallen_oak",
+    "thornheart_hollow",
+    "fen_road",
+    "reedwatch",
+    "sunken_causeway",
+    "spire_foot"
+  ],
+  "xp": 463
+}

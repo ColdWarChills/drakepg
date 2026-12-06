@@ -1,0 +1,253 @@
+{
+  "bank": {
+    "gear": [],
+    "items": [],
+    "rows": 0
+  },
+  "baseStats": {
+    "dex": 5,
+    "end": 30,
+    "int": 45,
+    "str": 2
+  },
+  "bookPity": {
+    "fen": 2
+  },
+  "bossGrit": {
+    "bogmother": 1
+  },
+  "classId": "mage",
+  "equipment": {
+    "body": {
+      "itemId": "reedweave_robe",
+      "rolls": {
+        "defense": 40,
+        "hp": 40
+      },
+      "uid": "g3"
+    },
+    "boots": {
+      "itemId": "reedweave_slippers",
+      "rolls": {
+        "defense": 40,
+        "hp": 40
+      },
+      "uid": "g6"
+    },
+    "gloves": {
+      "itemId": "reedweave_wraps",
+      "rolls": {
+        "defense": 40,
+        "hp": 40
+      },
+      "uid": "g5"
+    },
+    "helm": {
+      "itemId": "reedweave_hood",
+      "reworks": 2,
+      "rolls": {
+        "defense": 40,
+        "hp": 40
+      },
+      "uid": "g4"
+    },
+    "necklace": {
+      "itemId": "oak_pendant",
+      "rolls": {
+        "power": 48
+      },
+      "uid": "g9"
+    },
+    "ring1": {
+      "itemId": "moonstone_ring",
+      "rolls": {
+        "power": 72
+      },
+      "uid": "g8"
+    },
+    "spare": {
+      "itemId": "oak_staff",
+      "rolls": {
+        "damage": 35
+      },
+      "uid": "g7"
+    },
+    "weapon": {
+      "itemId": "stormcoil_scepter",
+      "rolls": {
+        "crit": 40,
+        "damage": 40
+      },
+      "uid": "g2"
+    }
+  },
+  "freshSkills": [],
+  "gear": [
+    {
+      "itemId": "apprentice_hood",
+      "plus": 2,
+      "rolls": {
+        "defense": 55
+      },
+      "uid": "g10"
+    },
+    {
+      "itemId": "silver_band",
+      "locked": true,
+      "rolls": {
+        "power": 81
+      },
+      "uid": "g11"
+    },
+    {
+      "isNew": true,
+      "itemId": "oak_staff",
+      "locked": true,
+      "mods": [
+        {
+          "key": "end",
+          "roll": 73
+        }
+      ],
+      "rolls": {
+        "crit": 64,
+        "damage": 64
+      },
+      "sigil": "dusk",
+      "uid": "g12"
+    }
+  ],
+  "gold": 658,
+  "guardsBeaten": [
+    "road_gate"
+  ],
+  "guild": {
+    "board": [
+      "gather:fen",
+      "gather:steamvent",
+      "kill:crag_ram",
+      "kill:spark_wisp"
+    ],
+    "done": 4,
+    "hunts": [
+      {
+        "count": 1,
+        "key": "kill:mire_toad"
+      }
+    ],
+    "points": 1,
+    "rank": 2
+  },
+  "hp": 197,
+  "inventory": [
+    {
+      "itemId": "health_potion",
+      "qty": 4
+    },
+    {
+      "itemId": "mana_potion",
+      "qty": 1
+    },
+    {
+      "itemId": "recall_scroll",
+      "qty": 5
+    },
+    {
+      "itemId": "greater_health_potion",
+      "qty": 5
+    },
+    {
+      "itemId": "greater_mana_potion",
+      "qty": 3
+    },
+    {
+      "itemId": "scrap",
+      "qty": 6
+    }
+  ],
+  "lastTown": "hearthold",
+  "learned": [
+    "meteor"
+  ],
+  "level": 13,
+  "loadout": [
+    "light_bolt",
+    "ember_bolt",
+    "mend",
+    "frost_lance",
+    "spark_chain"
+  ],
+  "location": {
+    "roomId": "windscour_ridge",
+    "x": 612,
+    "y": 548
+  },
+  "lootPity": {
+    "fen": 7,
+    "thornwood": 3
+  },
+  "mp": 85,
+  "name": "Ilse",
+  "nextUid": 13,
+  "perks": [],
+  "prizes": [],
+  "quests": {
+    "cold_scale": {
+      "count": 1,
+      "status": "active"
+    },
+    "eye_of_the_storm": {
+      "count": 1,
+      "status": "done"
+    },
+    "heart_of_thorns": {
+      "count": 1,
+      "status": "done"
+    },
+    "mother_of_the_mire": {
+      "count": 1,
+      "status": "done"
+    },
+    "rising_waters": {
+      "count": 4,
+      "status": "done"
+    }
+  },
+  "seen": [
+    "skill:light_bolt",
+    "skill:ember_bolt",
+    "skill:mend",
+    "skill:frost_lance",
+    "skill:spark_chain",
+    "skill:stone_skin",
+    "feature:guild",
+    "skill:meteor"
+  ],
+  "statPoints": 2,
+  "tower": {
+    "best": 5,
+    "marks": 53
+  },
+  "visited": [
+    "road_cart",
+    "road_mill",
+    "road_gate",
+    "brindlemoor",
+    "thornwood_path",
+    "hunters_camp",
+    "fallen_oak",
+    "thornheart_hollow",
+    "fen_road",
+    "reedwatch",
+    "sunken_causeway",
+    "eel_pools",
+    "bog_hollow",
+    "stormlit_flats",
+    "drowned_shrine",
+    "frostfang_pass",
+    "hearthold",
+    "windscour_ridge",
+    "spire_foot"
+  ],
+  "xp": 1171
+}

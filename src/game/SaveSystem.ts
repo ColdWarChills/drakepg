@@ -44,8 +44,8 @@ export const SaveSystem = {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return null;
-      const file = migrate(JSON.parse(raw));
-      return file ? new Player(sanitize(file.player)) : null;
+      const data = readSave(raw);
+      return data ? new Player(data) : null;
     } catch (err) {
       console.warn('Load failed', err);
       return null;
@@ -79,6 +79,25 @@ export const SaveSystem = {
     return true;
   },
 };
+
+/**
+ * Save text to a hero's data: upgraded (migrate) and cleaned up (sanitize), with no storage involved. Null when it
+ * can't be read: empty, broken, not a save, or from a newer version. Never throws. Used by `load()` and by
+ * scripts/saves.ts (`npm run saves`, the kept saves of every version; docs/SAVE_FORMAT.md).
+ */
+export function readSave(text: string): PlayerData | null {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const file = parsed as SaveFile;
+    if (!file.player || typeof file.player !== 'object' || Array.isArray(file.player)) return null;
+    const upgraded = migrate(file);
+    return upgraded ? sanitize(upgraded.player) : null;
+  } catch (err) {
+    console.warn('Load failed', err);
+    return null;
+  }
+}
 
 /**
  * Upgrade old save files here when PlayerData changes. Bump SAVE_VERSION alongside.

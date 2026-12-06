@@ -1,0 +1,264 @@
+{
+  "bank": {
+    "gear": [],
+    "items": [],
+    "rows": 0
+  },
+  "baseStats": {
+    "dex": 39,
+    "end": 5,
+    "int": 2,
+    "str": 26
+  },
+  "bookPity": {
+    "fen": 2
+  },
+  "bossGrit": {
+    "bogmother": 1
+  },
+  "classId": "rogue",
+  "equipment": {
+    "body": {
+      "itemId": "scale_mail",
+      "rolls": {
+        "defense": 40,
+        "hp": 40
+      },
+      "uid": "g3"
+    },
+    "boots": {
+      "itemId": "scale_boots",
+      "rolls": {
+        "defense": 40,
+        "hp": 40
+      },
+      "uid": "g6"
+    },
+    "gloves": {
+      "itemId": "scale_gauntlets",
+      "rolls": {
+        "defense": 40,
+        "hp": 40
+      },
+      "uid": "g5"
+    },
+    "helm": {
+      "itemId": "scale_coif",
+      "reworks": 2,
+      "rolls": {
+        "defense": 40,
+        "hp": 40
+      },
+      "uid": "g4"
+    },
+    "necklace": {
+      "itemId": "oak_pendant",
+      "rolls": {
+        "power": 48
+      },
+      "uid": "g9"
+    },
+    "offhand": {
+      "itemId": "rusty_dagger",
+      "rolls": {
+        "damage": 44
+      },
+      "uid": "g13"
+    },
+    "ring1": {
+      "itemId": "fox_ring",
+      "rolls": {
+        "power": 72
+      },
+      "uid": "g8"
+    },
+    "spare": {
+      "itemId": "rusty_dagger",
+      "rolls": {
+        "damage": 35
+      },
+      "uid": "g7"
+    },
+    "weapon": {
+      "itemId": "coilfang",
+      "rolls": {
+        "crit": 40,
+        "damage": 40
+      },
+      "uid": "g2"
+    }
+  },
+  "freshSkills": [],
+  "gear": [
+    {
+      "itemId": "leather_gloves",
+      "plus": 2,
+      "rolls": {
+        "defense": 55
+      },
+      "uid": "g10"
+    },
+    {
+      "itemId": "copper_band",
+      "locked": true,
+      "rolls": {
+        "power": 81
+      },
+      "uid": "g11"
+    },
+    {
+      "isNew": true,
+      "itemId": "rusty_dagger",
+      "locked": true,
+      "mods": [
+        {
+          "key": "end",
+          "roll": 88
+        }
+      ],
+      "rolls": {
+        "crit": 64,
+        "damage": 64
+      },
+      "sigil": "dusk",
+      "uid": "g12"
+    }
+  ],
+  "gold": 659,
+  "guardsBeaten": [
+    "road_gate"
+  ],
+  "guild": {
+    "board": [
+      "kill:volt_eel",
+      "kill:sunken_revenant",
+      "kill:mire_toad",
+      "kill:rime_acolyte"
+    ],
+    "done": 5,
+    "hunts": [
+      {
+        "count": 1,
+        "key": "gather:causeway"
+      }
+    ],
+    "points": 1,
+    "rank": 2
+  },
+  "hp": 122,
+  "inventory": [
+    {
+      "itemId": "health_potion",
+      "qty": 4
+    },
+    {
+      "itemId": "mana_potion",
+      "qty": 1
+    },
+    {
+      "itemId": "recall_scroll",
+      "qty": 5
+    },
+    {
+      "itemId": "greater_health_potion",
+      "qty": 5
+    },
+    {
+      "itemId": "greater_mana_potion",
+      "qty": 3
+    },
+    {
+      "itemId": "scrap",
+      "qty": 6
+    },
+    {
+      "itemId": "book_envenom",
+      "qty": 1
+    }
+  ],
+  "lastTown": "hearthold",
+  "learned": [
+    "shadowstep"
+  ],
+  "level": 11,
+  "loadout": [
+    "gas_shot",
+    "twin_cut",
+    "bandage",
+    "flurry",
+    "assassinate"
+  ],
+  "location": {
+    "roomId": "windscour_ridge",
+    "x": 612,
+    "y": 548
+  },
+  "lootPity": {
+    "fen": 7,
+    "thornwood": 3
+  },
+  "mp": 24,
+  "name": "Corin",
+  "nextUid": 14,
+  "perks": [],
+  "prizes": [],
+  "quests": {
+    "cold_scale": {
+      "count": 1,
+      "status": "active"
+    },
+    "eye_of_the_storm": {
+      "count": 1,
+      "status": "done"
+    },
+    "heart_of_thorns": {
+      "count": 1,
+      "status": "done"
+    },
+    "mother_of_the_mire": {
+      "count": 1,
+      "status": "done"
+    },
+    "rising_waters": {
+      "count": 4,
+      "status": "done"
+    }
+  },
+  "seen": [
+    "skill:gas_shot",
+    "skill:twin_cut",
+    "skill:bandage",
+    "skill:flurry",
+    "skill:assassinate",
+    "skill:smoke_bomb",
+    "feature:guild",
+    "skill:shadowstep"
+  ],
+  "statPoints": 2,
+  "tower": {
+    "best": 6,
+    "marks": 54
+  },
+  "visited": [
+    "road_cart",
+    "road_mill",
+    "road_gate",
+    "brindlemoor",
+    "thornwood_path",
+    "hunters_camp",
+    "fallen_oak",
+    "thornheart_hollow",
+    "fen_road",
+    "reedwatch",
+    "sunken_causeway",
+    "eel_pools",
+    "bog_hollow",
+    "stormlit_flats",
+    "drowned_shrine",
+    "frostfang_pass",
+    "hearthold",
+    "windscour_ridge",
+    "spire_foot"
+  ],
+  "xp": 912
+}

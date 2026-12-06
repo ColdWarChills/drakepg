@@ -1,0 +1,269 @@
+{
+  "bank": {
+    "gear": [],
+    "items": [],
+    "rows": 0
+  },
+  "baseStats": {
+    "dex": 5,
+    "end": 29,
+    "int": 2,
+    "str": 52
+  },
+  "bookPity": {
+    "fen": 2
+  },
+  "bossGrit": {
+    "bogmother": 1
+  },
+  "classId": "warrior",
+  "equipment": {
+    "body": {
+      "itemId": "scale_mail",
+      "rolls": {
+        "defense": 40,
+        "hp": 40
+      },
+      "uid": "g3"
+    },
+    "boots": {
+      "itemId": "scale_boots",
+      "rolls": {
+        "defense": 40,
+        "hp": 40
+      },
+      "uid": "g7"
+    },
+    "gloves": {
+      "itemId": "scale_gauntlets",
+      "rolls": {
+        "defense": 40,
+        "hp": 40
+      },
+      "uid": "g5"
+    },
+    "helm": {
+      "itemId": "scale_coif",
+      "reworks": 2,
+      "rolls": {
+        "defense": 40,
+        "hp": 40
+      },
+      "uid": "g4"
+    },
+    "legs": {
+      "itemId": "scale_leggings",
+      "rolls": {
+        "defense": 52,
+        "hp": 52
+      },
+      "uid": "g14"
+    },
+    "necklace": {
+      "itemId": "oak_pendant",
+      "rolls": {
+        "power": 48
+      },
+      "uid": "g10"
+    },
+    "ring1": {
+      "itemId": "copper_band",
+      "rolls": {
+        "power": 72
+      },
+      "uid": "g9"
+    },
+    "spare": {
+      "itemId": "iron_sword",
+      "rolls": {
+        "damage": 35
+      },
+      "uid": "g8"
+    },
+    "weapon": {
+      "itemId": "thunderhead_maul",
+      "rolls": {
+        "crit": 40,
+        "damage": 40
+      },
+      "uid": "g2"
+    }
+  },
+  "freshSkills": [],
+  "gear": [
+    {
+      "itemId": "leather_cap",
+      "plus": 2,
+      "rolls": {
+        "defense": 55
+      },
+      "uid": "g11"
+    },
+    {
+      "itemId": "fox_ring",
+      "locked": true,
+      "rolls": {
+        "power": 81
+      },
+      "uid": "g12"
+    },
+    {
+      "isNew": true,
+      "itemId": "iron_sword",
+      "locked": true,
+      "mods": [
+        {
+          "key": "int",
+          "roll": 7
+        }
+      ],
+      "rolls": {
+        "crit": 64,
+        "damage": 64
+      },
+      "sigil": "dusk",
+      "uid": "g13"
+    },
+    {
+      "itemId": "scale_leggings",
+      "rolls": {
+        "defense": 40,
+        "hp": 40
+      },
+      "uid": "g6"
+    }
+  ],
+  "gold": 660,
+  "guardsBeaten": [
+    "road_gate"
+  ],
+  "guild": {
+    "board": [
+      "gather:windscour",
+      "elite:mire_toad",
+      "elite:sunken_revenant",
+      "kill:sunken_revenant"
+    ],
+    "done": 6,
+    "hunts": [
+      {
+        "count": 1,
+        "key": "gather:causeway"
+      }
+    ],
+    "points": 1,
+    "rank": 2
+  },
+  "hp": 196,
+  "inventory": [
+    {
+      "itemId": "health_potion",
+      "qty": 4
+    },
+    {
+      "itemId": "mana_potion",
+      "qty": 1
+    },
+    {
+      "itemId": "recall_scroll",
+      "qty": 5
+    },
+    {
+      "itemId": "greater_health_potion",
+      "qty": 5
+    },
+    {
+      "itemId": "greater_mana_potion",
+      "qty": 3
+    },
+    {
+      "itemId": "scrap",
+      "qty": 6
+    }
+  ],
+  "lastTown": "hearthold",
+  "learned": [
+    "shield_bash"
+  ],
+  "level": 12,
+  "loadout": [
+    "heavy_strike",
+    "second_wind",
+    "war_cry",
+    "skull_splitter",
+    "sunder"
+  ],
+  "location": {
+    "roomId": "windscour_ridge",
+    "x": 612,
+    "y": 548
+  },
+  "lootPity": {
+    "fen": 7,
+    "thornwood": 3
+  },
+  "mp": 26,
+  "name": "Hadda",
+  "nextUid": 15,
+  "perks": [],
+  "prizes": [],
+  "quests": {
+    "cold_scale": {
+      "count": 1,
+      "status": "active"
+    },
+    "eye_of_the_storm": {
+      "count": 1,
+      "status": "done"
+    },
+    "heart_of_thorns": {
+      "count": 1,
+      "status": "done"
+    },
+    "mother_of_the_mire": {
+      "count": 1,
+      "status": "done"
+    },
+    "rising_waters": {
+      "count": 4,
+      "status": "done"
+    }
+  },
+  "seen": [
+    "skill:heavy_strike",
+    "skill:second_wind",
+    "skill:war_cry",
+    "skill:skull_splitter",
+    "skill:sunder",
+    "skill:cleave",
+    "feature:guild",
+    "skill:shield_bash"
+  ],
+  "statPoints": 2,
+  "tower": {
+    "best": 7,
+    "marks": 55
+  },
+  "visited": [
+    "road_cart",
+    "road_mill",
+    "road_gate",
+    "brindlemoor",
+    "thornwood_path",
+    "hunters_camp",
+    "fallen_oak",
+    "thornheart_hollow",
+    "fen_road",
+    "reedwatch",
+    "sunken_causeway",
+    "eel_pools",
+    "bog_hollow",
+    "stormlit_flats",
+    "drowned_shrine",
+    "frostfang_pass",
+    "hearthold",
+    "windscour_ridge",
+    "spire_foot"
+  ],
+  "xp": 1039
+}

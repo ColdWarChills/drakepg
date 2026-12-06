@@ -1,0 +1,103 @@
+{
+  "about": "Every saved field and the save version that added it (docs/SAVE_FORMAT.md). SaveFormatTests.cs and scripts/saves.ts compare this list with the real PlayerData and with the kept saves v15.json ... (one per version). Change PlayerData = bump the version in both loaders, upgrade old saves in both, keep a save of the old version, add the field here and on the page.",
+  "playerData": {
+    "name": 1,
+    "level": 1,
+    "xp": 1,
+    "gold": 1,
+    "baseStats": 1,
+    "hp": 1,
+    "mp": 1,
+    "equipment": 1,
+    "inventory": 1,
+    "location": 2,
+    "classId": 3,
+    "statPoints": 3,
+    "quests": 3,
+    "gear": 4,
+    "nextUid": 4,
+    "lootPity": 7,
+    "bossGrit": 8,
+    "seen": 9,
+    "freshSkills": 9,
+    "loadout": 10,
+    "visited": 12,
+    "lastTown": 12,
+    "guardsBeaten": 14,
+    "guild": 15,
+    "learned": 16,
+    "bookPity": 16,
+    "tower": 17,
+    "bank": 21,
+    "perks": 22,
+    "prizes": 22
+  },
+  "equipmentSlots": {
+    "weapon": 1,
+    "helm": 11,
+    "body": 11,
+    "gloves": 11,
+    "boots": 11,
+    "necklace": 11,
+    "ring1": 11,
+    "ring2": 11,
+    "spare": 13,
+    "offhand": 19,
+    "legs": 20
+  },
+  "gear": {
+    "uid": 4,
+    "itemId": 4,
+    "rolls": 4,
+    "locked": 4,
+    "isNew": 4,
+    "sigil": 5,
+    "mods": 5,
+    "plus": 6,
+    "reworks": 18
+  },
+  "mod": {
+    "key": 5,
+    "roll": 5,
+    "element": 5
+  },
+  "stats": {
+    "str": 1,
+    "int": 1,
+    "dex": 1,
+    "end": 1
+  },
+  "inventoryEntry": {
+    "itemId": 1,
+    "qty": 1
+  },
+  "location": {
+    "roomId": 2,
+    "x": 2,
+    "y": 2
+  },
+  "questState": {
+    "status": 3,
+    "count": 3
+  },
+  "guildState": {
+    "rank": 15,
+    "points": 15,
+    "board": 15,
+    "hunts": 15,
+    "done": 15
+  },
+  "huntState": {
+    "key": 15,
+    "count": 15
+  },
+  "towerState": {
+    "best": 17,
+    "marks": 17
+  },
+  "bankState": {
+    "rows": 21,
+    "gear": 21,
+    "items": 21
+  }
+}

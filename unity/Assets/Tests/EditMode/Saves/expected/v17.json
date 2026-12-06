@@ -1,0 +1,221 @@
+{
+  "bank": {
+    "gear": [],
+    "items": [],
+    "rows": 0
+  },
+  "baseStats": {
+    "dex": 5,
+    "end": 23,
+    "int": 2,
+    "str": 40
+  },
+  "bookPity": {
+    "fen": 2
+  },
+  "bossGrit": {
+    "bogmother": 1
+  },
+  "classId": "warrior",
+  "equipment": {
+    "body": {
+      "itemId": "leather_armor",
+      "rolls": {
+        "defense": 40
+      },
+      "uid": "g3"
+    },
+    "boots": {
+      "itemId": "leather_boots",
+      "rolls": {
+        "defense": 40
+      },
+      "uid": "g6"
+    },
+    "gloves": {
+      "itemId": "leather_gloves",
+      "rolls": {
+        "defense": 40
+      },
+      "uid": "g5"
+    },
+    "helm": {
+      "itemId": "leather_cap",
+      "rolls": {
+        "defense": 40
+      },
+      "uid": "g4"
+    },
+    "necklace": {
+      "itemId": "oak_pendant",
+      "rolls": {
+        "power": 48
+      },
+      "uid": "g9"
+    },
+    "ring1": {
+      "itemId": "copper_band",
+      "rolls": {
+        "power": 72
+      },
+      "uid": "g8"
+    },
+    "spare": {
+      "itemId": "iron_sword",
+      "rolls": {
+        "damage": 35
+      },
+      "uid": "g7"
+    },
+    "weapon": {
+      "itemId": "thornheart_blade",
+      "rolls": {
+        "crit": 40,
+        "damage": 40
+      },
+      "uid": "g2"
+    }
+  },
+  "freshSkills": [],
+  "gear": [
+    {
+      "itemId": "leather_cap",
+      "plus": 2,
+      "rolls": {
+        "defense": 55
+      },
+      "uid": "g10"
+    },
+    {
+      "itemId": "fox_ring",
+      "locked": true,
+      "rolls": {
+        "power": 81
+      },
+      "uid": "g11"
+    },
+    {
+      "isNew": true,
+      "itemId": "iron_sword",
+      "locked": true,
+      "mods": [
+        {
+          "key": "mp",
+          "roll": 63
+        }
+      ],
+      "rolls": {
+        "crit": 64,
+        "damage": 64
+      },
+      "sigil": "dusk",
+      "uid": "g12"
+    }
+  ],
+  "gold": 807,
+  "guardsBeaten": [
+    "road_gate"
+  ],
+  "guild": {
+    "board": [
+      "kill:volt_eel",
+      "kill:ash_imp",
+      "kill:spark_wisp",
+      "kill:bog_lurker"
+    ],
+    "done": 6,
+    "hunts": [
+      {
+        "count": 1,
+        "key": "gather:causeway"
+      }
+    ],
+    "points": 1,
+    "rank": 1
+  },
+  "hp": 147,
+  "inventory": [
+    {
+      "itemId": "health_potion",
+      "qty": 9
+    },
+    {
+      "itemId": "mana_potion",
+      "qty": 4
+    },
+    {
+      "itemId": "recall_scroll",
+      "qty": 5
+    },
+    {
+      "itemId": "scrap",
+      "qty": 6
+    }
+  ],
+  "lastTown": "reedwatch",
+  "learned": [
+    "shield_bash"
+  ],
+  "level": 9,
+  "loadout": [
+    "heavy_strike",
+    "second_wind",
+    "war_cry",
+    "skull_splitter",
+    "sunder"
+  ],
+  "location": {
+    "roomId": "sunken_causeway",
+    "x": 612,
+    "y": 548
+  },
+  "lootPity": {
+    "fen": 7,
+    "thornwood": 3
+  },
+  "mp": 21,
+  "name": "Bram",
+  "nextUid": 13,
+  "perks": [],
+  "prizes": [],
+  "quests": {
+    "heart_of_thorns": {
+      "count": 1,
+      "status": "done"
+    },
+    "rising_waters": {
+      "count": 1,
+      "status": "active"
+    }
+  },
+  "seen": [
+    "skill:heavy_strike",
+    "skill:second_wind",
+    "skill:war_cry",
+    "skill:skull_splitter",
+    "skill:sunder",
+    "skill:cleave",
+    "feature:guild",
+    "skill:shield_bash"
+  ],
+  "statPoints": 2,
+  "tower": {
+    "best": 4,
+    "marks": 52
+  },
+  "visited": [
+    "road_cart",
+    "road_mill",
+    "road_gate",
+    "brindlemoor",
+    "thornwood_path",
+    "hunters_camp",
+    "fallen_oak",
+    "thornheart_hollow",
+    "fen_road",
+    "reedwatch",
+    "sunken_causeway",
+    "spire_foot"
+  ],
+  "xp": 675
+}

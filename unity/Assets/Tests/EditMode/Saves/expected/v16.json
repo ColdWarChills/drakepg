@@ -1,0 +1,224 @@
+{
+  "bank": {
+    "gear": [],
+    "items": [],
+    "rows": 0
+  },
+  "baseStats": {
+    "dex": 30,
+    "end": 5,
+    "int": 2,
+    "str": 20
+  },
+  "bookPity": {
+    "fen": 2
+  },
+  "bossGrit": {
+    "bogmother": 1
+  },
+  "classId": "rogue",
+  "equipment": {
+    "body": {
+      "itemId": "leather_armor",
+      "rolls": {
+        "defense": 40
+      },
+      "uid": "g3"
+    },
+    "boots": {
+      "itemId": "leather_boots",
+      "rolls": {
+        "defense": 40
+      },
+      "uid": "g6"
+    },
+    "gloves": {
+      "itemId": "leather_gloves",
+      "rolls": {
+        "defense": 40
+      },
+      "uid": "g5"
+    },
+    "helm": {
+      "itemId": "leather_cap",
+      "rolls": {
+        "defense": 40
+      },
+      "uid": "g4"
+    },
+    "necklace": {
+      "itemId": "oak_pendant",
+      "rolls": {
+        "power": 48
+      },
+      "uid": "g9"
+    },
+    "ring1": {
+      "itemId": "fox_ring",
+      "rolls": {
+        "power": 72
+      },
+      "uid": "g8"
+    },
+    "spare": {
+      "itemId": "rusty_dagger",
+      "rolls": {
+        "damage": 35
+      },
+      "uid": "g7"
+    },
+    "weapon": {
+      "itemId": "briar_fang",
+      "rolls": {
+        "crit": 40,
+        "damage": 40
+      },
+      "uid": "g2"
+    }
+  },
+  "freshSkills": [],
+  "gear": [
+    {
+      "itemId": "leather_gloves",
+      "plus": 2,
+      "rolls": {
+        "defense": 55
+      },
+      "uid": "g10"
+    },
+    {
+      "itemId": "copper_band",
+      "locked": true,
+      "rolls": {
+        "power": 81
+      },
+      "uid": "g11"
+    },
+    {
+      "isNew": true,
+      "itemId": "rusty_dagger",
+      "locked": true,
+      "mods": [
+        {
+          "key": "end",
+          "roll": 55
+        }
+      ],
+      "rolls": {
+        "crit": 64,
+        "damage": 64
+      },
+      "sigil": "dusk",
+      "uid": "g12"
+    }
+  ],
+  "gold": 806,
+  "guardsBeaten": [
+    "road_gate"
+  ],
+  "guild": {
+    "board": [
+      "elite:ash_imp",
+      "gather:causeway",
+      "gather:fen",
+      "elite:spark_wisp"
+    ],
+    "done": 5,
+    "hunts": [
+      {
+        "count": 1,
+        "key": "kill:ash_imp"
+      }
+    ],
+    "points": 1,
+    "rank": 1
+  },
+  "hp": 95,
+  "inventory": [
+    {
+      "itemId": "health_potion",
+      "qty": 9
+    },
+    {
+      "itemId": "mana_potion",
+      "qty": 4
+    },
+    {
+      "itemId": "recall_scroll",
+      "qty": 5
+    },
+    {
+      "itemId": "scrap",
+      "qty": 6
+    },
+    {
+      "itemId": "book_envenom",
+      "qty": 1
+    }
+  ],
+  "lastTown": "reedwatch",
+  "learned": [
+    "shadowstep"
+  ],
+  "level": 8,
+  "loadout": [
+    "gas_shot",
+    "twin_cut",
+    "bandage",
+    "flurry",
+    "assassinate"
+  ],
+  "location": {
+    "roomId": "sunken_causeway",
+    "x": 612,
+    "y": 548
+  },
+  "lootPity": {
+    "fen": 7,
+    "thornwood": 3
+  },
+  "mp": 20,
+  "name": "Sable",
+  "nextUid": 13,
+  "perks": [],
+  "prizes": [],
+  "quests": {
+    "heart_of_thorns": {
+      "count": 1,
+      "status": "done"
+    },
+    "rising_waters": {
+      "count": 1,
+      "status": "active"
+    }
+  },
+  "seen": [
+    "skill:gas_shot",
+    "skill:twin_cut",
+    "skill:bandage",
+    "skill:flurry",
+    "skill:assassinate",
+    "skill:smoke_bomb",
+    "feature:guild",
+    "skill:shadowstep"
+  ],
+  "statPoints": 2,
+  "tower": {
+    "best": 0,
+    "marks": 0
+  },
+  "visited": [
+    "road_cart",
+    "road_mill",
+    "road_gate",
+    "brindlemoor",
+    "thornwood_path",
+    "hunters_camp",
+    "fallen_oak",
+    "thornheart_hollow",
+    "fen_road",
+    "reedwatch",
+    "sunken_causeway"
+  ],
+  "xp": 565
+}
