@@ -176,7 +176,9 @@ namespace Drakepg
             var perks = perkNotes.Count > 0 ? "Bonus: " + string.Join(", ", perkNotes) : null;
             var description = payoff != null ? $"{s.FullDescription}\n{payoff}" : s.FullDescription;
             if (perks != null) description += "\n" + perks;
-            Ui.Text(c, CardX + 8, CardY + 124, description, 18, Palette.Text, wrap: CardW - 16);
+            // The payoff line stands out in the gold the fight's "COMBO!" uses (inked for paper), in bold.
+            var shownText = payoff != null ? description.Replace("\n" + payoff, "\n<b>" + Ui.Colored(payoff, Palette.TextGold) + "</b>") : description;
+            Ui.Text(c, CardX + 8, CardY + 124, shownText, 18, Palette.Text, wrap: CardW - 16);
 
             var lines = new List<(string text, Color color)>();
             if (entry.Known)

@@ -242,6 +242,8 @@ namespace Drakepg
         Anim.Handle dimTween;
         /// <summary>This turn's killing blows (the last hit before each "defeated").</summary>
         readonly HashSet<BattleEvent> finishers = new HashSet<BattleEvent>();
+        /// <summary>This turn's skills that already floated "COMBO!": it shows once per use, on the first hit that fed on the status.</summary>
+        readonly HashSet<string> comboTagged = new HashSet<string>();
         Anim.Handle recoil;
         int comboHits;
         float enemyTextShift;
@@ -636,9 +638,9 @@ namespace Drakepg
 
             playerStatusRow = StatusRow(heroHud, 18, 16 + 122 + 12);
             enemyStatusRow = StatusRow(enemyHud, EnemyPanelX + 4, 16 + panelH + 12);
-            // Hit numbers start 4 px clear of each row of chips (a chip is 15 + 9 px tall).
-            heroTextCeiling = 16 + 122 + 12 + ChipHeight + 4;
-            enemyTextCeiling = 16 + panelH + 12 + ChipHeight + 4;
+            // Hit numbers stay 10 px clear of each row of chips (a chip is 15 + 9 px tall), the sheet's jolt on a hit included.
+            heroTextCeiling = 16 + 122 + 12 + ChipHeight + 10;
+            enemyTextCeiling = 16 + panelH + 12 + ChipHeight + 10;
             DrawIntentTag(16 + panelH);
         }
 
@@ -1713,6 +1715,7 @@ namespace Drakepg
             RestoreLog();
             FadeIntent(false);
             finishers.Clear();
+            comboTagged.Clear();
             for (int i = 0; i < events.Count; i++)
             {
                 if (events[i].Kind != "defeated") continue;
@@ -1833,7 +1836,7 @@ namespace Drakepg
             }
         }
 
-        /// <summary>Floating text over a side; `underChips` (hit numbers): it starts under that side's sheet and status chips.</summary>
+        /// <summary>Floating text over a side; `underChips` (hit and tick numbers): it stays under that side's sheet and status chips its whole life.</summary>
         void Float(float x, float y, string text, Color color, float size, string tag = null, bool underChips = false) =>
             Ui.FloatText(x, y, text, color, size, tag,
                 !underChips ? float.NegativeInfinity : x > Design.Width / 2 ? enemyTextCeiling : heroTextCeiling);
@@ -2030,7 +2033,7 @@ namespace Drakepg
                         f.Track(Anim.Float(0, tilt, 0.06f, v => f.Angle = v, Ease.CubicOut, yoyo: true)).OnComplete(() => f.Angle = 0);
                         f.Squash(0.95f, 1.04f, 0.2f);
                         UiMotion.Jolt(e.Target == "player" ? heroHud : enemyHud, 3);
-                        Float(x, TextY(e.Target, GroundY - 220), JsMath.Str(e.Damage), color, 28, e.Effect != null ? EffectTags[e.Effect] : def.Name);
+                        Float(x, TextY(e.Target, GroundY - 220), JsMath.Str(e.Damage), color, 28, e.Effect != null ? EffectTags[e.Effect] : def.Name, true);
                         PushLog($"{def.Name}: {JsMath.Str(e.Damage)} damage to {(e.Target == "player" ? "you" : enemyName)}.{(e.Effect == "weak" ? " Weak spot!" : "")}");
                     }
                     else
@@ -3317,7 +3320,9 @@ namespace Drakepg
             if (chain.Finisher) FinishingBlow(targetSide, x, y, dir, style, e, chain.Grand);
 
             var color2 = e.Element != null ? Palette.ElementText(e.Element) : magic ? Palette.TextMagic : e.Source == "enemy" ? Palette.TextBad : Color.white;
-            var tags = string.Join(" ", new[] { e.Crit ? "CRIT!" : "", e.Opener ? "FIRST HIT!" : "", e.Effect != null ? EffectTags[e.Effect] : "", combo ? "COMBO!" : "", guarded ? "Guarded" : "" }.Where(s => s != ""));
+            // "COMBO!" once per skill use: the later hits keep their numbers and other tags.
+            var comboTag = combo && comboTagged.Add(e.Source + ":" + e.MoveId);
+            var tags = string.Join(" ", new[] { e.Crit ? "CRIT!" : "", e.Opener ? "FIRST HIT!" : "", e.Effect != null ? EffectTags[e.Effect] : "", comboTag ? "COMBO!" : "", guarded ? "Guarded" : "" }.Where(s => s != ""));
             var spot = NumberSpot();
             Float(x + spot[0], TextY(targetSide, GroundY - 230) + spot[1], JsMath.Str(e.Damage), color2, e.Crit || e.Effect == "weak" || landsBig ? 50 : 36, tags != "" ? tags : null, true);
             ShowHp(targetSide, -e.Damage);

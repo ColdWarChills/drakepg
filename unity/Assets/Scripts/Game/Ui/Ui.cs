@@ -160,41 +160,92 @@ namespace Drakepg
         /// <summary>A floating label's half height (its inked text with the outline) per px of font size.</summary>
         const float FloatHalf = 0.32f;
 
+        /// <summary>How far a floating number drifts up as it fades, and its tag line.</summary>
+        const float FloatRise = 80, TagRise = 60;
+        /// <summary>The biggest a number gets as it pops in.</summary>
+        const float FloatPop = 1.3f;
+        /// <summary>Under a ceiling the drift may be cut short, but never below this share of it (the numbers still rise).</summary>
+        const float MinRise = 0.4f;
+        /// <summary>
+        /// The tag line's hard dark outline, so "WEAK! COMBO!" reads on fire, snow and dark rooms: dark copies of the words
+        /// around the gold ones, `TagOutline` px out per 25 px of type. (The text's own outline sits on the letters' edge
+        /// and thins the gold; copies only grow outward.)
+        /// </summary>
+        const float TagOutline = 1f;
+        const int TagCopies = 8;
+        static readonly Color TagInk = Design.Hex(0x1a1410);
+
         /// <summary>
         /// Damage numbers, "+40 HP": pops in, drifts up and fades (floatText()). `ceiling`: the highest y any of its text's
-        /// top edge may start at (no ceiling: free).
+        /// top edge (the number's and its tag's) may reach at any moment of its life, pop and drift included (no ceiling: free).
         /// </summary>
         public static void FloatText(float x, float y, string text, Color color, float size = 32, string tag = null,
             float ceiling = float.NegativeInfinity)
         {
             var screen = GameRoot.I.Screen;
             if (screen?.Root == null) return;
-            // The lowest centre that starts the number and its tag, tilt included, under the ceiling.
             var tagSize = Mathf.Round(size * 0.5f);
-            var minY = ceiling + FloatHalf * size;
-            if (tag != null)
-                minY = Mathf.Max(minY, ceiling + FloatHalf * tagSize + 0.5f * tag.Length * 0.55f * tagSize * Mathf.Sin(8 * Mathf.Deg2Rad) + size * 0.9f);
-            // Too high: mirrored below the line, so later hits of a combo spread downward instead of piling on it.
-            if (y < minY) y = minY + (minY - y);
+            var tagAbove = size * 0.9f;
+            // The tag's half height over its centre: its letters, the tilt across its length and its outline.
+            var tagHalf = tag == null ? 0 : FloatHalf * tagSize + 0.5f * tag.Length * 0.55f * tagSize * Mathf.Sin(8 * Mathf.Deg2Rad) + 0.06f * tagSize;
+            var rise = 1f;
+            if (!float.IsNegativeInfinity(ceiling))
+            {
+                // The lowest centre that starts the number (at its biggest, popping in) and its tag under the ceiling.
+                var minY = ceiling + FloatHalf * size * FloatPop;
+                if (tag != null) minY = Mathf.Max(minY, ceiling + tagHalf + tagAbove);
+                // Too high: mirrored below the line, so later hits of a combo spread downward instead of piling on it.
+                if (y < minY) y = minY + (minY - y);
+                // The drift up stops at the ceiling: cut short (number and tag alike) where it would reach it, and started
+                // lower when even the shortest drift would.
+                float Room(float top) => tag == null ? top : Mathf.Min(top, (y - tagAbove - tagHalf - ceiling) / TagRise);
+                y = Mathf.Max(y, ceiling + FloatHalf * size + MinRise * FloatRise);
+                if (tag != null) y = Mathf.Max(y, ceiling + tagAbove + tagHalf + MinRise * TagRise);
+                rise = Mathf.Clamp(Room((y - FloatHalf * size - ceiling) / FloatRise), MinRise, 1);
+            }
             var jitter = UnityEngine.Random.Range(-24f, 24f);
             var label = Text(screen.Root, x + jitter, y, text, size, color, true, 0.5f, 0.5f, stroke: true);
             label.style.scale = new Scale(Vector3.one * 0.3f);
-            Anim.Float(0.3f, 1.3f, 0.11f, v => label.style.scale = new Scale(Vector3.one * v), Ease.BackOut);
-            Anim.Float(1.3f, 1f, 0.12f, v => label.style.scale = new Scale(Vector3.one * v), Ease.Linear, 0.11f);
+            Anim.Float(0.3f, FloatPop, 0.11f, v => label.style.scale = new Scale(Vector3.one * v), Ease.BackOut);
+            Anim.Float(FloatPop, 1f, 0.12f, v => label.style.scale = new Scale(Vector3.one * v), Ease.Linear, 0.11f);
             Anim.Float(0, 1, 0.8f, v =>
             {
-                label.style.top = y - 80 * v;
+                label.style.top = y - FloatRise * rise * v;
                 label.style.left = x + jitter + jitter * 0.6f * v;
                 label.style.opacity = 1 - v;
             }, Ease.CubicIn, 0.48f).OnComplete(label.RemoveFromHierarchy);
             if (tag == null) return;
-            var t = Text(screen.Root, x + jitter, y - size * 0.9f, tag, Mathf.Round(size * 0.5f), Palette.TextGold, true, 0.5f, 0.5f, stroke: true);
-            t.style.rotate = new Rotate(-8);
+            var t = OutlinedTag(screen.Root, x + jitter, y - tagAbove, tag, tagSize, out var copies, out var face);
             Anim.Float(0, 1, 0.7f, v =>
             {
-                t.style.top = y - size * 0.9f - 60 * v;
-                t.style.opacity = 1 - v;
+                t.style.top = y - tagAbove - TagRise * rise * v;
+                // The copies overlap, so each fades faster: together they fade like one outline, not a darkening smudge.
+                var copy = 1 - Mathf.Pow(v, 1f / TagCopies);
+                foreach (var c in copies) c.style.opacity = copy;
+                face.style.opacity = 1 - v;
             }, Ease.Linear, 0.5f).OnComplete(t.RemoveFromHierarchy);
+        }
+
+        /// <summary>A gold tag line ("WEAK! COMBO!") tilted up, its centre at (x, y), with a hard dark outline around it.</summary>
+        static VisualElement OutlinedTag(VisualElement parent, float x, float y, string tag, float size, out List<Label> copies, out Label face)
+        {
+            var box = new VisualElement { pickingMode = PickingMode.Ignore };
+            Place(box, x, y);
+            box.style.rotate = new Rotate(-8);
+            parent.Add(box);
+            var d = TagOutline * size / 25f;
+            copies = new List<Label>();
+            for (int k = 0; k < TagCopies; k++)
+            {
+                var a = k * Mathf.PI * 2 / TagCopies;
+                var c = Text(box, d * Mathf.Cos(a), d * Mathf.Sin(a), tag, size, TagInk, true, 0.5f, 0.5f);
+                // A little fuller, so the ring has no gaps between the copies.
+                c.style.unityTextOutlineWidth = 0.6f;
+                c.style.unityTextOutlineColor = TagInk;
+                copies.Add(c);
+            }
+            face = Text(box, 0, 0, tag, size, Palette.TextGold, true, 0.5f, 0.5f);
+            return box;
         }
 
         public static string Css(Color c) => "#" + ColorUtility.ToHtmlStringRGB(c);
