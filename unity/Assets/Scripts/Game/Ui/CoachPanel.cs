@@ -39,7 +39,7 @@ namespace Drakepg
                     PlayLog.Cause("coach");
                     var dest = Travel.Ride(player, hereRoomId, stop.Town.Id);
                     if (dest == null) return;
-                    Sfx.Play("coin");
+                    Sfx.Menu("coin");
                     modal.Close(() => ride(dest));
                 });
             }

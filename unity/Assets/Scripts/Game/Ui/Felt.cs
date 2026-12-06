@@ -869,7 +869,7 @@ namespace Drakepg
                 down = false;
                 Paint();
                 if (!enabled || !was || GameRoot.I.Screen?.InputEnabled == false) return;
-                Sfx.Play("click");
+                Sfx.Menu("click");
                 e.StopPropagation();
                 this.onClick?.Invoke();
             });

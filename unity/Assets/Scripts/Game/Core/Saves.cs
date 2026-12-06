@@ -18,6 +18,7 @@ namespace Drakepg
         const string VolumeKey = "drakepg.volume";
         const string PaperHeroKey = "drakepg.paperHero";
         const string PaperHitsKey = "drakepg.paperHits";
+        const string MenuVolumeKey = "drakepg.menuVolume";
 
         /// <summary>Show the full story dialogue for quests (off: one short line).</summary>
         public static bool StoryText;
@@ -31,8 +32,10 @@ namespace Drakepg
         public static int BattleSpeed = 1;
         /// <summary>Screen shake and flashes (Options): 0 full, 1 low, 2 off.</summary>
         public static int Shake, Flashes;
-        /// <summary>Sound volume in percent (25-100); Muted is off.</summary>
+        /// <summary>The game's sound volume in percent (25-100); Muted is off.</summary>
         public static int Volume = 100;
+        /// <summary>Menu sounds (clicks, panels, the bag, a shop's coin: Sfx.Menu) in percent: 0 (off), 25-100.</summary>
+        public static int MenuVolume = 100;
 
         public static float ShakeScale => Shake == 0 ? 1 : Shake == 1 ? 0.4f : 0;
         public static float FlashScale => Flashes == 0 ? 1 : Flashes == 1 ? 0.35f : 0;
@@ -47,6 +50,8 @@ namespace Drakepg
             Shake = Mathf.Clamp(PlayerPrefs.GetInt(ShakeKey, 0), 0, 2);
             Flashes = Mathf.Clamp(PlayerPrefs.GetInt(FlashKey, 0), 0, 2);
             Volume = Mathf.Clamp(PlayerPrefs.GetInt(VolumeKey, 100) / 25 * 25, 25, 100);
+            // Not set yet on this device: as loud as the game, or off where the game's sound is off.
+            MenuVolume = PlayerPrefs.HasKey(MenuVolumeKey) ? Mathf.Clamp(PlayerPrefs.GetInt(MenuVolumeKey) / 25 * 25, 0, 100) : Muted ? 0 : 100;
             Controls.Load();
         }
 
@@ -60,6 +65,7 @@ namespace Drakepg
             PlayerPrefs.SetInt(ShakeKey, Shake);
             PlayerPrefs.SetInt(FlashKey, Flashes);
             PlayerPrefs.SetInt(VolumeKey, Volume);
+            PlayerPrefs.SetInt(MenuVolumeKey, MenuVolume);
             PlayerPrefs.Save();
         }
 

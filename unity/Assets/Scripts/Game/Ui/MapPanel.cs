@@ -60,7 +60,7 @@ namespace Drakepg
             {
                 page = areaId;
                 if (focus == null) lastPage = page;
-                Sfx.Play("page");
+                Sfx.Menu("page");
                 Render();
             }
 

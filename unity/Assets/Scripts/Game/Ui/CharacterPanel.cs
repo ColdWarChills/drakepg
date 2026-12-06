@@ -44,7 +44,7 @@ namespace Drakepg
                         return;
                     }
                     if (!player.ResetStatPoints()) return;
-                    Sfx.Play("coin");
+                    Sfx.Menu("coin");
                     onChange?.Invoke();
                     Render();
                 }, 130, 26, 15);

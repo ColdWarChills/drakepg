@@ -510,7 +510,7 @@ namespace Drakepg
             if (!player.SpendStatPoint(stat)) return;
             placedHere.Add(stat);
             Saves.Save(player);
-            Sfx.Play("equip");
+            Sfx.Menu("equip");
             LevelPage(false);
         }
 

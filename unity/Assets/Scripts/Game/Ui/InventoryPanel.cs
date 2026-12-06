@@ -664,7 +664,7 @@ namespace Drakepg
                         double gold = 0;
                         PlayLog.Cause("shop_sell");
                         foreach (var g in junk) gold += player.SellGear(g.Uid);
-                        Sfx.Play("coin");
+                        Sfx.Menu("coin");
                         Ui.Toast($"Sold {junk.Count} item{(junk.Count > 1 ? "s" : "")} for {N(gold)} g", Palette.TextGold);
                         Changed();
                     }, 250, 60, 22, junk.Count > 0 ? $"{junk.Count} Standard/Fair · {N(value)} g" : "Nothing to sell").SetEnabled(junk.Count > 0);
@@ -923,7 +923,7 @@ namespace Drakepg
                     Render();
                     return;
                 }
-                Sfx.Play("equip");
+                Sfx.Menu("equip");
                 selected = entry.Gear.Uid;
                 Changed();
                 var landed = HeroSlots.FirstOrDefault(sl => Worn(sl)?.Uid == entry.Gear.Uid);
@@ -946,7 +946,7 @@ namespace Drakepg
                     Render();
                     return;
                 }
-                Sfx.Play("equip");
+                Sfx.Menu("equip");
                 Changed();
                 foreach (var sl in new[] { "weapon", "spare" })
                     if (slotViews.TryGetValue(sl, out var view)) Land(view, EqPos[sl], EqSize);
@@ -962,12 +962,12 @@ namespace Drakepg
                 if (!player.SwapHands())
                 {
                     statsBefore = null;
-                    Sfx.Play("denied");
+                    Sfx.Menu("denied");
                     Ui.Toast("That weapon needs both hands", Palette.TextBad);
                     Render();
                     return;
                 }
-                Sfx.Play("equip");
+                Sfx.Menu("equip");
                 Changed();
                 foreach (var sl in new[] { "weapon", "offhand" })
                     if (slotViews.TryGetValue(sl, out var view)) Land(view, EqPos[sl], EqSize);
@@ -983,11 +983,11 @@ namespace Drakepg
                 if (!player.Unequip(slot))
                 {
                     statsBefore = null;
-                    Sfx.Play("denied");
+                    Sfx.Menu("denied");
                     Ui.Toast("Your bag is full", Palette.TextBad);
                     return;
                 }
-                Sfx.Play("equip");
+                Sfx.Menu("equip");
                 Changed();
                 // Back into the bag: it flies from the slot to its cell (when that cell is on this page).
                 if (gear != null && cells.TryGetValue(gear.Uid, out var cell)) Fly(Items.GearDef(gear), EqPos[slot], cell.at, cell.view, Cell);
@@ -1011,7 +1011,7 @@ namespace Drakepg
                 flyer.style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
                 var lift = Mathf.Min(90, 30 + Vector2.Distance(a, to) * 0.18f);
                 var end = landSize * 0.75f / size;
-                Sfx.Play("whoosh");
+                Sfx.Menu("whoosh");
                 Anim.Float(0, 1, 0.3f, t =>
                 {
                     var p = Vector2.LerpUnclamped(a, to, t) + Vector2.down * Mathf.Sin(t * Mathf.PI) * lift;
@@ -1106,7 +1106,7 @@ namespace Drakepg
                 }
                 else
                 {
-                    Sfx.Play("denied");
+                    Sfx.Menu("denied");
                     Ui.Toast(result switch
                     {
                         "class" => "Another class's book",
@@ -1123,12 +1123,12 @@ namespace Drakepg
                 var result = player.Buy(def.Id);
                 if (result == "ok")
                 {
-                    Sfx.Play("coin");
+                    Sfx.Menu("coin");
                     Ui.Toast($"Bought {def.Name}", Palette.TextGood);
                 }
                 else
                 {
-                    Sfx.Play("denied");
+                    Sfx.Menu("denied");
                     Ui.Toast(result == "gold" ? "Not enough gold" : "Your bag is full", Palette.TextBad);
                 }
                 Changed();
@@ -1139,7 +1139,7 @@ namespace Drakepg
                 PlayLog.Cause("shop_sell");
                 var gold = entry.IsGear ? player.SellGear(entry.Gear.Uid) : entry.Kind == EntryKind.Stack ? player.SellItem(entry.Def.Id) : 0;
                 if (gold <= 0) return;
-                Sfx.Play("coin");
+                Sfx.Menu("coin");
                 Ui.Toast($"Sold {entry.Def.Name} for {N(gold)} g", Palette.TextGold);
                 Changed();
             }
@@ -1364,7 +1364,7 @@ namespace Drakepg
                     Add(entry.Gear.Locked == true ? "Unlock" : "Lock", () =>
                     {
                         player.ToggleLock(entry.Gear.Uid);
-                        Sfx.Play("click");
+                        Sfx.Menu("click");
                         Changed();
                     });
                 }

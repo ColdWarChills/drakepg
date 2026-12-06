@@ -101,7 +101,7 @@ namespace Drakepg
                 });
                 PanelKit.OnClick(view.Root, () =>
                 {
-                    Sfx.Play("click");
+                    Sfx.Menu("click");
                     Select(index);
                 });
                 views.Add(view);
@@ -196,7 +196,7 @@ namespace Drakepg
                             PanelKit.OnClick(view.Root, () =>
                             {
                                 if (Perks.Swap(player, pickedId) == null) return;
-                                Sfx.Play("equip");
+                                Sfx.Menu("equip");
                                 onChange?.Invoke();
                                 Render();
                             });

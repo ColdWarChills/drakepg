@@ -6,9 +6,9 @@ using UnityEngine.InputSystem;
 namespace Drakepg
 {
     /// <summary>
-    /// Options (from the room's Menu and the title): every game key can be changed (Controls), and the screen and sound
-    /// settings (Saves): fullscreen, screen shake, flashes, sound volume, battle speed, story text. All kept on this
-    /// device, not in the save.
+    /// Options (from the room's Menu, the fight's menu and the title): every game key can be changed (Controls), and the
+    /// screen and sound settings (Saves): fullscreen, screen shake, flashes, sound and menu-sound volume, battle speed,
+    /// story text. All kept on this device, not in the save.
     /// </summary>
     public static class OptionsPanel
     {
@@ -108,15 +108,23 @@ namespace Drakepg
                     v => UnityEngine.Screen.fullScreen = (fullscreen = v).Value, 80);
                 Choices(x, 196, "Screen shake", new List<(string, int)> { ("Full", 0), ("Low", 1), ("Off", 2) }, Saves.Shake, v => Saves.Shake = v, 80);
                 Choices(x, 268, "Flashes", new List<(string, int)> { ("Full", 0), ("Soft", 1), ("Off", 2) }, Saves.Flashes, v => Saves.Flashes = v, 80);
-                Choices(x, 340, "Sound", new List<(string, int)> { ("Off", 0), ("25%", 25), ("50%", 50), ("75%", 75), ("100%", 100) },
-                    Saves.Muted ? 0 : Saves.Volume, v =>
+                var volumes = new List<(string, int)> { ("Off", 0), ("25%", 25), ("50%", 50), ("75%", 75), ("100%", 100) };
+                // The game's sounds (hits, steps, loot, jingles).
+                Choices(x, 340, "Game sounds", volumes, Saves.Muted ? 0 : Saves.Volume, v =>
                     {
                         Saves.Muted = v == 0;
                         if (v > 0) Saves.Volume = v;
                         if (v > 0) Sfx.Play("click");
                     }, 64);
-                Choices(x, 412, "Battle speed", new List<(string, int)> { ("x1", 1), ("x2", 2) }, Saves.BattleSpeed, v => Saves.BattleSpeed = v, 80);
-                Choices(x, 484, "Story text", new List<(string, bool)> { ("On", true), ("Off", false) }, Saves.StoryText, v => Saves.StoryText = v, 80);
+                // Clicks, panels, the bag, a shop's coin (Sfx.Menu); the button's own click plays at the new level.
+                Choices(x, 412, "Menu sounds", volumes, Saves.MenuVolume, v =>
+                    {
+                        Saves.MenuVolume = v;
+                        Sfx.Menu("click");
+                    }, 64);
+                // Two short rows share a line, as the paper ones below.
+                Choices(x, 484, "Battle speed", new List<(string, int)> { ("x1", 1), ("x2", 2) }, Saves.BattleSpeed, v => Saves.BattleSpeed = v, 80);
+                Choices(x + 200, 484, "Story text", new List<(string, bool)> { ("On", true), ("Off", false) }, Saves.StoryText, v => Saves.StoryText = v, 80);
                 // The pinned paper doll in fights (testing it: off draws today's hero).
                 Choices(x, 556, "Paper hero", new List<(string, bool)> { ("On", true), ("Off", false) }, Saves.PaperHero, v => Saves.PaperHero = v, 80);
                 // Hits as cut-paper shapes (off draws the old particles).

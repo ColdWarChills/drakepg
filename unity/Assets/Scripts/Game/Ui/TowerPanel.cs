@@ -188,7 +188,7 @@ namespace Drakepg
                         noteColor = result == "ok" ? Palette.TextGood : Palette.TextBad;
                         if (result == "ok")
                         {
-                            Sfx.Play("coin");
+                            Sfx.Menu("coin");
                             onChange?.Invoke();
                         }
                         Render();
@@ -309,7 +309,7 @@ namespace Drakepg
             {
                 if (GameRoot.I.Screen?.InputEnabled == false) return;
                 e.StopPropagation();
-                Sfx.Play("click");
+                Sfx.Menu("click");
                 pick();
             });
         }

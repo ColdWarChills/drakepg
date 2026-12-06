@@ -561,7 +561,7 @@ namespace Drakepg
                 if (modal.Closed || !player.SpendStatPoint(stat)) return;
                 placed.Add(stat);
                 save?.Invoke();
-                Sfx.Play("equip");
+                Sfx.Menu("equip");
                 Draw(false);
             }
             void Undo()

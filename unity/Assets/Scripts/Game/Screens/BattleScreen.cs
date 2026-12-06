@@ -358,6 +358,7 @@ namespace Drakepg
             DrawBottomPanel();
             Anim.Speed = Saves.BattleSpeed;
             DrawSpeedButton();
+            DrawMenuButton();
             RefreshBars(false);
             statusLooks = new Fx.StatusLooks(World);
             // A tower twist's starting statuses show from the first moment.
@@ -456,6 +457,20 @@ namespace Drakepg
         public override void Tick(float dt)
         {
             layers?.Tick(Design.Width / 2, dt);
+            // The fight's menu: Esc opens it (once a flash or hit pause is over), closes Options over it, or resumes.
+            if (InputEnabled && Keys.Pressed(Key.Escape))
+            {
+                if (!paused) RequestPause();
+                else if (UiModal.Top != null && UiModal.Top != pauseMenu) UiModal.Top.Escape();
+                else Resume();
+            }
+            if (pauseWanted && !paused && !quitting && !finished && CanPause()) OpenPause();
+            if (paused || quitting)
+            {
+                // Still while the menu is up (whatever set the clock since, a hit pause can't end it).
+                if (paused) Anim.TimeScale = 0;
+                return;
+            }
             hero?.Apply();
             foe?.Apply();
             if (statusLooks != null)
@@ -1302,6 +1317,102 @@ namespace Drakepg
             if (speedLabel != null) speedLabel.text = $"x{Saves.BattleSpeed}";
         }
 
+        // --- The fight's menu (Ui/FightMenu.cs): Resume, Options, Quit to title ---
+
+        UiModal pauseMenu, pauseOptions;
+        /// <summary>The menu is up: the fight stands still (Anim.TimeScale 0).</summary>
+        bool paused;
+        /// <summary>Esc or the button was pressed while a flash, a hit pause or the screen's fade was running: it opens after.</summary>
+        bool pauseWanted;
+        /// <summary>Quit to title: the fight is dropped and nothing of it may be saved.</summary>
+        bool quitting;
+        /// <summary>The fight has ended (Finish ran, the save is written): no menu any more.</summary>
+        bool finished;
+        float timeScaleBefore = 1;
+
+        /// <summary>The menu's button: top center left of the speed button (the room keeps its Menu in the right column,
+        /// where a fight has the monster's sheet). Key Esc.</summary>
+        void DrawMenuButton()
+        {
+            var b = new FeltButton(Root, Design.Width / 2 - 52 - 14 - 52, 40, "Menu", RequestPause, 104, 46, null, null, null, 10, 0, "Esc", 21, 20);
+            Tooltip.Attach(b, "Menu", "Options or quit. The fight waits.");
+        }
+
+        void RequestPause()
+        {
+            if (paused || quitting || finished) return;
+            pauseWanted = true;
+        }
+
+        /// <summary>
+        /// Nothing running on the real clock that the freeze can't hold: no hit pause or slow motion (they end on real
+        /// time and would set the clock back) and no flash or screen fade on top (GameRoot's, they would hang over the menu).
+        /// </summary>
+        bool CanPause()
+        {
+            if (Anim.TimeScale != 1) return false;
+            foreach (var c in GameRoot.I.DesignRoot.Children())
+            {
+                if (c == Root || c.name == "tooltip" || c.name == "note" || c.resolvedStyle.display == DisplayStyle.None) continue;
+                // Opacity not set by a tween yet: fully there.
+                var o = c.style.opacity;
+                if (o.keyword != StyleKeyword.Undefined || o.value > 0.001f) return false;
+            }
+            return true;
+        }
+
+        void OpenPause()
+        {
+            pauseWanted = false;
+            paused = true;
+            timeScaleBefore = Anim.TimeScale;
+            Anim.TimeScale = 0;
+            pauseMenu = FightMenu.Open(Resume, OpenPauseOptions, QuitToTitle);
+        }
+
+        void OpenPauseOptions()
+        {
+            if (!paused || pauseMenu == null) return;
+            pauseMenu.Root.style.display = DisplayStyle.None;
+            pauseOptions = FightMenu.Still(() => OptionsPanel.Open(() =>
+            {
+                pauseOptions = null;
+                if (pauseMenu != null && !pauseMenu.Closed) pauseMenu.Root.style.display = DisplayStyle.Flex;
+                if (speedLabel != null) speedLabel.text = $"x{Saves.BattleSpeed}";
+            }));
+        }
+
+        /// <summary>The fight goes on exactly where it stood, at the battle speed Options left.</summary>
+        void Resume()
+        {
+            if (!paused) return;
+            paused = false;
+            pauseOptions?.Close();
+            pauseMenu?.Close();
+            pauseOptions = pauseMenu = null;
+            Anim.TimeScale = timeScaleBefore;
+            Anim.Speed = Saves.BattleSpeed;
+            if (speedLabel != null) speedLabel.text = $"x{Saves.BattleSpeed}";
+        }
+
+        /// <summary>
+        /// Back to the title without the fight: its tweens stop (the turn waiting on them never ends) and Finish won't run,
+        /// so the save keeps the hero as he was before it; Continue reloads that.
+        /// </summary>
+        void QuitToTitle()
+        {
+            if (quitting || finished) return;
+            quitting = true;
+            paused = pauseWanted = false;
+            pauseOptions?.Close();
+            pauseMenu?.Close();
+            pauseOptions = pauseMenu = null;
+            Anim.Clear(this);
+            // The screen fade runs on the clock.
+            Anim.TimeScale = 1;
+            GameRoot.I.Go(new TitleScreen());
+        }
+
         /// <summary>All bars caught up with the battle (the start, the end of a turn).</summary>
         void RefreshBars(bool animate = true)
         {
@@ -1646,7 +1757,7 @@ namespace Drakepg
                     UiMotion.FadeIn(holder, 0.08f);
                     UiMotion.Pop(holder, 0.35f, 0.38f, 0, Ease.ElasticOut);
                     UiMotion.Ring(menu, x, y, 120, Felt.Cream, 5, 0.5f, 0.05f);
-                    Sfx.Play("turn");
+                    Sfx.Menu("turn");
                 }
                 else if (turnStart)
                 {
@@ -1726,7 +1837,12 @@ namespace Drakepg
                     break;
                 }
             }
-            for (int i = 0; i < events.Count; i++) await Play(events[i], i > 0 ? events[i - 1] : null, i + 1 < events.Count ? events[i + 1] : null);
+            for (int i = 0; i < events.Count; i++)
+            {
+                await Play(events[i], i > 0 ? events[i - 1] : null, i + 1 < events.Count ? events[i + 1] : null);
+                // Quit to title from the fight's menu: the rest of the turn is dropped.
+                if (quitting) return;
+            }
             RefreshBars();
             SyncStatuses();
             RefreshIntent();
@@ -3406,6 +3522,11 @@ namespace Drakepg
 
         void Finish()
         {
+            // Quit to title from the fight's menu: nothing of this fight is saved.
+            if (quitting) return;
+            // Saved from here on: a menu asked for during the last blow doesn't open any more.
+            finished = true;
+            pauseWanted = false;
             if (back.TowerFloor > 0)
             {
                 FinishTower();

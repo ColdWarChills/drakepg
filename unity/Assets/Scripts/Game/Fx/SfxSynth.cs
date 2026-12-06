@@ -29,7 +29,7 @@ namespace Drakepg
             { "dark", "void" },
         };
 
-        /// <summary>Remembered on this device (the M key / speaker button).</summary>
+        /// <summary>The game's sounds off ("Sound: Off"; menu sounds have their own volume). Remembered on this device.</summary>
         public static bool Muted
         {
             get => Saves.Muted;
@@ -83,16 +83,53 @@ namespace Drakepg
         /// <summary>Forgets every looked-up sound (tests).</summary>
         internal static void ResetCache() => sounds.Clear();
 
-        static partial void PlayImpl(string name)
+        /// <summary>A group's volume, 0-1: the game's ("Sound": Muted or Volume) or the menus' ("Menu sounds": MenuVolume).</summary>
+        internal static float Level(bool menu) => menu ? Mathf.Clamp(Saves.MenuVolume, 0, 100) / 100f : Saves.Muted ? 0 : Mathf.Clamp(Saves.Volume, 0, 100) / 100f;
+
+        /// <summary>The last sound asked for, for checks: its name, group and the volume it plays at (0: its group is off).</summary>
+        internal static (string Name, bool Menu, float Volume, int Frame) Last;
+        /// <summary>Voices started per group since play began (checks).</summary>
+        internal static int GameVoices, MenuVoices;
+
+        /// <summary>The menu voice started this frame: a second ask for the same sound re-levels it instead of doubling it.</summary>
+        static int menuFrame = -1;
+        static string menuName;
+        static AudioSource menuSource;
+        static AudioClip menuClip;
+        static float menuGain;
+
+        static partial void PlayImpl(string name, bool menu)
         {
-            if (Muted || !Application.isPlaying || string.IsNullOrEmpty(name)) return;
+            if (!Application.isPlaying || string.IsNullOrEmpty(name)) return;
+            var level = Level(menu);
+            // A volume button's own click, then its preview in the same frame: one click, at the new level.
+            if (menu && menuFrame == Time.frameCount && menuName == name && menuSource != null && menuSource.clip == menuClip)
+            {
+                menuSource.volume = level * menuGain;
+                Last = (name, true, menuSource.volume, Time.frameCount);
+                return;
+            }
+            Last = (name, menu, 0, Time.frameCount);
+            if (level <= 0) return;
             var clip = ClipFor(name, out float gain, out float pitch);
             if (clip == null) return;
             var source = FreeSource();
             source.clip = clip;
-            source.volume = Saves.Volume / 100f * gain;
+            source.volume = level * gain;
             source.pitch = pitch; // pooled sources: a synth clip always resets it to 1
             source.Play();
+            Last = (name, menu, source.volume, Time.frameCount);
+            if (!menu)
+            {
+                GameVoices++;
+                return;
+            }
+            MenuVoices++;
+            menuFrame = Time.frameCount;
+            menuName = name;
+            menuSource = source;
+            menuClip = clip;
+            menuGain = gain;
         }
 
         /// <summary>

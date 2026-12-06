@@ -135,7 +135,7 @@ namespace Drakepg
             new UiButton(panel, 40 + 270 + 75, 101, "Random", () =>
             {
                 nameInput.Value = Names[Random.Range(0, Names.Length)];
-                Sfx.Play("open");
+                Sfx.Menu("open");
             }, 120, 50, 18);
             Ui.Text(panel, 40, 150, "Click the box to type. Your class comes next: it decides your weapon, skills and starting gear.",
                 17, Palette.TextDim, wrap: panelW - 80);
@@ -241,7 +241,7 @@ namespace Drakepg
                     Fx.Burst(stepWorld, card.X, CardY + 120, "fx_star", 10, 60, 200, 0.8f, 0.5f, Design.Hex(0xffe066), true);
                 }
             }
-            if (feedback) Sfx.Play("open");
+            if (feedback) Sfx.Menu("open");
         }
 
         /// <summary>The hero sits in the card, scaled with it around the card's center, hopping by `hop`.</summary>

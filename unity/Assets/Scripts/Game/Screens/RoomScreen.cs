@@ -2563,7 +2563,7 @@ namespace Drakepg
             var (town, reason) = Travel.RecallCheck(P, room.Id);
             if (reason != null)
             {
-                Sfx.Play("denied");
+                Sfx.Menu("denied");
                 Ui.Toast(reason, Palette.TextDim);
                 return;
             }
