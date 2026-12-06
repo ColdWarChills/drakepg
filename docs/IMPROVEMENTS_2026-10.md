@@ -911,6 +911,20 @@ His notes 6 and 8 (Brindlemoor, 18m 49s: "spire should be locked early on"; Fall
 - **Different on the live branch:** monsters come back at the old pace (one per 45 s away from a room). The clock that refills a room while you stand in it, and its pause during fights (40 s there), exists only on `claude/unity-port`.
 - **Not checked:** the live tree in play (compiled only); Fen Road's first load (47 ms, not next to the rooms tested); the refill pause on `claude/unity-port` was checked by reading the code, not in play.
 
+## Videos: a YouTube link becomes a transcript Claude reads (2026-12-02; tools, committed 2026-12-06)
+
+His ask: "a workflow ... where I paste a video - it spits out a transcript then you evaluate", with a starting script built on `youtube-transcript-api`.
+- **Built:** `/video <link> [summary | insights]` (`.claude/skills/video/SKILL.md`), and `scripts/yt_transcript.py`: takes any YouTube link shape (watch, youtu.be with `?si=`, shorts, live, embed, m. and music. hosts, a bare id), picks English captions (written before auto-made) or else the video's own language, and saves `transcripts/<date>_<title>_<id>.md` with a `[mm:ss]` stamp every ~30 s, title and channel from YouTube's public oEmbed page. `transcripts/` is git-ignored (other people's words). Claude then answers: what it says (with links to the moments), what's worth knowing, and use / park / skip for us after checking PLANS. Run it by hand with `python scripts\yt_transcript.py` (it asks for the link).
+- **Checked:** a GDC-style talk (watch link with `&t=`), a youtu.be link with `?si=`, a Shorts link, two Japanese videos (auto-made Japanese captions), a bad link (exit 1), and a missing language falling back to the next captions; the parser on 11 link shapes. Works from Claude's own shell (no terminal panel needed).
+- **Not checked live:** a video with no captions (exit 2) and a blocked request (exit 3); both checked with a stand-in for the library that raises those errors.
+
+## Agent rules: handoff, parallel chats, AGENTS.md, the designer's rule review (2026-12-02; rules, committed 2026-12-06)
+
+From the Mr. Mak Workspace repo read (PLANS, "what to take from the Mr. Mak Workspace repo"), his "Yes, add them"; and his keep/drop pass over 12 working rules the same day ("I think you might have various rules set up by me that are outdated").
+- **Built:** CLAUDE.md "Working across chats" gets a **Parallel chats** rule (trust what is on disk, re-read a shared file before changing it, a job names the files it owns in PLANS, one agent in the Unity editor at a time) and a longer **handoff** rule (the PLANS entry carries the goal, state, decisions and why, files, open problems, exact next step; from their `desktop/service/handoff.mjs` request). `AGENTS.md` (an untracked copy of CLAUDE.md from 2026-10-13, Phaser days) is now three lines pointing to CLAUDE.md, for tools that read `AGENTS.md`. CLAUDE.md "Working with the designer": pictures and clips only for visual work, old beside new allowed again, Claude's own check on looks is a help, not a hard gate.
+- **Dropped by him:** "show the new result alone", "name the seconds of a clip that changed", "Gemini on every job" (these lived in Claude's own notes, now updated).
+
+
 ## Skills that pay off a status: "COMBO!" (2026-12-05; Unity, `claude/unity-port` 51f0bb8)
 
 The first pick from the designer's scraped Steam data (PLANS "Steam launch", third pass: pieces that feed each other are praised in 88% of the reviews that name them, against 79% on average); his "okay" to build it and "orchestrate lower models ... you are the brain" (Fable planned and checked, Opus `advised-worker` runs built: rules and data, the battle screen, the check in the editor, the floating-text fix).
