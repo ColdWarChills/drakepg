@@ -83,8 +83,11 @@ namespace Drakepg
         public readonly float[] SwayShare;
         /// <summary>The worn extras, each after its parent and the pieces it swings with.</summary>
         public readonly int[] Swaying;
-        /// <summary>Per piece: its name, its gear slot, and the slot whose worn piece dresses it instead (null: none).</summary>
-        public readonly string[] Names, Slots, Over;
+        /// <summary>Per piece: its name, its gear slot, the slot whose worn piece dresses it instead (null: none), and the
+        /// slot whose worn piece dresses the top of its drawing (null: none; the shins: the leggings' knee over the boot).</summary>
+        public readonly string[] Names, Slots, Over, Top;
+        /// <summary>Per piece with a Top: the share of its drawing's height, from its top, that Top's kit dresses.</summary>
+        public readonly float[] Cut;
         public readonly int[] Parent, DrawOrder;
         /// <summary>Picture px, y down (as on the sheet).</summary>
         public readonly Vector2[] Size, Pin, Tip, At;
@@ -135,6 +138,8 @@ namespace Drakepg
             Names = names.ToArray();
             Slots = new string[N];
             Over = new string[N];
+            Top = new string[N];
+            Cut = new float[N];
             Parent = new int[N];
             Size = new Vector2[N]; Pin = new Vector2[N]; Tip = new Vector2[N]; At = new Vector2[N];
             Rest = new float[N];
@@ -148,6 +153,8 @@ namespace Drakepg
                 Extra[i] = p.Sway != null;
                 Slots[i] = p.Slot ?? "body";
                 Over[i] = string.IsNullOrEmpty(p.Over) ? null : p.Over;
+                Top[i] = string.IsNullOrEmpty(p.Top) || p.Cut <= 0 || p.Cut >= 1 ? null : p.Top;
+                Cut[i] = Top[i] != null ? (float)p.Cut : 0;
                 if (Slots[i] == "weapon") Weapon = i;
                 Size[i] = V(p.Size); Pin[i] = V(p.Pin); Tip[i] = V(p.Tip); At[i] = p.At != null && p.At.Length == 2 ? V(p.At) : Vector2.zero;
                 Rest[i] = Mathf.Atan2(-(Tip[i].y - Pin[i].y), Tip[i].x - Pin[i].x) * Mathf.Rad2Deg;
@@ -266,6 +273,20 @@ namespace Drakepg
         public readonly float Ground;
         /// <summary>The run's time whose legs are nearest the idle's first frame: a walk starts there.</summary>
         public readonly float StartT;
+        /// <summary>
+        /// Per frame: how far a room walk moves his whole body up or down (texels) on the frames with both feet in the air
+        /// (DollHero.SmoothLeaps; not the dash, not fights).
+        /// The baked run leaps (step 7 of the playtest run, his note 2 "running is very jumpy"): in each flight the hips
+        /// dip, then rise 86 texels in one frame to a peak 15% of his height over the ground. In the air the hips follow
+        /// a smooth arc from take-off to landing instead, rising <see cref="FlightRise"/> of the baked peak; a sole in the
+        /// air never comes under the contact line (it would touch down early and skim). The planted frames keep their
+        /// height (0 here), so no foot slides or sinks.
+        /// </summary>
+        public readonly float[] Drop;
+        /// <summary>Share of the baked flight's highest rise (over the line from take-off to landing) the arc keeps. Low, as
+        /// the baked flight's hips dip before they leap: an arc kept higher lifts the trailing foot off the ground faster
+        /// than drawn (0.5: its sole 2x as high one frame after take-off; 0.25: 1.5x).</summary>
+        public const float FlightRise = 0.25f;
         /// <summary>Ground covered per loop (texels).</summary>
         public float Cycle => at[Frames];
         /// <summary>Ground covered per second at the run's own pace (texels).</summary>
@@ -304,6 +325,7 @@ namespace Drakepg
             for (int f = 0; f < Frames; f++)
                 for (int k = 0; k < 2; k++)
                     if (SoleY[f * 2 + k] - Ground < Contact) OnGround[f] |= 1 << k;
+            Drop = Flights(run, rig.Baked);
             // each frame-to-frame stretch: how far the feet planted at both ends slide back
             var step = new float[Frames];
             var planted = new bool[Frames];
@@ -345,6 +367,45 @@ namespace Drakepg
                 }
                 if (d < best) { best = d; StartT = t; }
             }
+        }
+
+        /// <summary>Drop: per flight (frames with no foot down, between two with one down), the arc and how far each frame
+        /// moves to it.</summary>
+        float[] Flights(DollMove run, int baked)
+        {
+            var drop = new float[Frames];
+            var stride = DollRig.FrameHead + baked;
+            float Hip(int f) => run.frames[((f % Frames + Frames) % Frames) * stride + 1];
+            // the lowest sole a frame has: the arc may lower him only that far
+            float Low(int f) => Mathf.Min(SoleY[(f % Frames) * 2], SoleY[(f % Frames) * 2 + 1]);
+            int start = Array.FindIndex(OnGround, g => g != 0);
+            if (start < 0) return drop;
+            // walk the loop once from a frame with a foot down
+            for (int k = 0; k < Frames; k++)
+            {
+                int a = start + k;
+                if (OnGround[a % Frames] == 0 || OnGround[(a + 1) % Frames] != 0) continue;
+                int b = a + 1;
+                while (OnGround[b % Frames] == 0 && b - a < Frames) b++;
+                float h0 = Hip(a), h1 = Hip(b), peak = 0;
+                for (int f = a + 1; f < b; f++) peak = Mathf.Max(peak, Hip(f) - Mathf.Lerp(h0, h1, (f - a) / (float)(b - a)));
+                for (int f = a + 1; f < b; f++)
+                {
+                    var u = (f - a) / (float)(b - a);
+                    var arc = Mathf.Lerp(h0, h1, u) + FlightRise * peak * 4 * u * (1 - u);
+                    // a foot in the air stays over the contact line: none touches down early and skims forward
+                    drop[f % Frames] = Mathf.Max(arc - Hip(f), Ground + Contact - Low(f));
+                }
+            }
+            return drop;
+        }
+
+        /// <summary>How far the rooms move his body up (texels, + up) at the run's time `t` (Drop between frames).</summary>
+        public float DropAt(float t)
+        {
+            var f = Mathf.Repeat(t, Run.length) / Run.length * Frames;
+            int f0 = Mathf.Clamp(Mathf.FloorToInt(f), 0, Frames - 1), f1 = (f0 + 1) % Frames;
+            return Mathf.Lerp(Drop[f0], Drop[f1], f - f0);
         }
 
         /// <summary>The lowest point of a foot's sole (its drawing's bottom edge) now, texels from the feet spot.</summary>
@@ -507,6 +568,13 @@ namespace Drakepg
                 var off = new Vector2(rig.At[i].x - rig.Pin[q].x, -(rig.At[i].y - rig.Pin[q].y)) * s;
                 P[i] = P[q] + Rot(off, A[q]);
             }
+        }
+
+        /// <summary>The whole body moved up by `dy` texels after Solve (the rooms' run in the air: DollStride.Drop).</summary>
+        public void Lift(float dy)
+        {
+            if (dy == 0) return;
+            for (int i = 0; i < P.Length; i++) P[i].y += dy;
         }
 
         /// <summary>The near upper arm's raise from hanging along the chest (0) through forward (90) to straight up (180).</summary>

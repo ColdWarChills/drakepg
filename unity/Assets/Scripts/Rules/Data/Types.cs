@@ -600,8 +600,8 @@ namespace Drakepg.Rules
     /// moves of its own (the robe's skirt) how it swings (`Sway`; null: a piece of the baked moves).</summary>
     public class DollPieceDef
     {
-        public string Name, Parent, Slot, Over;
-        public double[] Size, Pin, Tip, At;
+        public string Name, Parent, Slot, Over, Top;
+        public double[] Size, Pin, Tip, At; public double Cut;
         public int Order;
         public DollSway Sway;
     }

@@ -339,6 +339,29 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void TheWalksSmoothLeapsMoveOnlyTheFramesInTheAirAndNeverSinkAFoot()
+        {
+            var path = Path.Combine(Application.dataPath, "Resources/DollMotion/doll.json");
+            if (!File.Exists(path)) Assert.Ignore("no baked moves here (DollTest.Bake on the designer's PC)");
+            var rig = DollRig.Make(Db.Data.Doll, JsonUtility.FromJson<DollMotionFile>(File.ReadAllText(path)), out var why);
+            Assert.IsNotNull(rig, why);
+            if (!rig.Has("run")) Assert.Ignore("no run in the baked moves (an older bake: he stands in rooms)");
+            var s = DollStride.Make(rig);
+            Assert.IsNotNull(s, "the run's feet touch the ground");
+            Assert.AreEqual(s.Frames, s.Drop.Length);
+            bool moved = false;
+            for (int f = 0; f < s.Frames; f++)
+            {
+                if (s.OnGround[f] != 0) Assert.AreEqual(0, s.Drop[f], $"frame {f} has a foot down: it keeps its height");
+                var low = Mathf.Min(s.SoleY[f * 2], s.SoleY[f * 2 + 1]) + s.Drop[f];
+                if (s.OnGround[f] == 0)
+                    Assert.GreaterOrEqual(low, s.Ground + DollStride.Contact - 0.01f, $"frame {f}: in the air, no sole touches down early");
+                moved |= s.Drop[f] != 0;
+            }
+            Assert.IsTrue(moved, "the leaps are smoothed");
+        }
+
+        [Test]
         public void EveryArmorPieceDressesPiecesThatAreDrawn()
         {
             var doll = Db.Data.Doll;
@@ -351,7 +374,8 @@ namespace Drakepg.Tests
                 var pieces = DollGear.PiecesOf(a, doll);
                 Assert.IsNotEmpty(pieces, a.Id + " (" + (a.Slot ?? "body") + ") dresses no piece");
                 // the worn extras' drawings are optional (only robes have a skirt)
-                foreach (var piece in pieces.Where(n => doll.Pieces.Find(p => p.Name == n).Sway == null))
+                // the hips are leg armor's since step 7, and the bark kit (e) never drew them: kit a's there (DollDress)
+                foreach (var piece in pieces.Where(n => doll.Pieces.Find(p => p.Name == n).Sway == null && !(n == "hips" && kit == "e")))
                     Assert.IsTrue(Art.Has(DollHero.PieceKey(kit, piece)), $"{a.Id}: no drawing {DollHero.PieceKey(kit, piece)}");
             }
             // an empty slot: kit a
@@ -417,10 +441,12 @@ namespace Drakepg.Tests
                 Assert.AreEqual("head", Put("scale_coif"));
                 Assert.AreEqual("head arm_near_lower hand_near arm_far_lower hand_far", Put("ridgeplate_gauntlets"));
                 Assert.AreEqual("head arm_near_lower hand_near arm_far_lower hand_far leg_near_lower foot_near leg_far_lower foot_far", Put("ridgeplate_boots"));
-                Assert.AreEqual("hips chest head arm_near_upper arm_near_lower hand_near arm_far_upper arm_far_lower hand_far leg_near_upper leg_near_lower foot_near leg_far_upper leg_far_lower foot_far", Put("ridgeplate"));
+                // body armor leaves the legs alone (his notes 19 and 23): no hips, thighs or shins
+                Assert.AreEqual("chest head arm_near_upper arm_near_lower hand_near arm_far_upper arm_far_lower hand_far leg_near_lower foot_near leg_far_lower foot_far", Put("ridgeplate"));
                 Assert.IsNull(paint.Wearing(rig.IndexOf("skirt")), "plate has no skirt: none drawn, not kit a's");
-                // leg armor goes over the body armor's thighs
-                Assert.AreEqual("hips chest head arm_near_upper arm_near_lower hand_near arm_far_upper arm_far_lower hand_far leg_near_lower foot_near leg_far_lower foot_far", Put("leather_leggings"));
+                // leg armor: the hips, the thighs and the shins' tops (kit c), the boots keep the shins' rest
+                Assert.AreEqual("chest head arm_near_upper arm_near_lower hand_near arm_far_upper arm_far_lower hand_far leg_near_lower foot_near leg_far_lower foot_far", Put("leather_leggings"));
+                Assert.AreEqual("c", dress.TopKits[rig.IndexOf("leg_near_lower")], "the leggings on the knee over the boot");
                 Assert.IsTrue(p.Unequip("helm"));
                 dress.Dress(p);
                 Assert.AreEqual("a", Kit("head"), "the helm taken off: kit a");
@@ -452,6 +478,89 @@ namespace Drakepg.Tests
                 UnityEngine.Object.DestroyImmediate(a);
                 UnityEngine.Object.DestroyImmediate(b);
             }
+        }
+
+        /// <summary>
+        /// His notes 19 and 23 (2026-12-06): each piece colours only what it covers. Body armor leaves the legs alone;
+        /// leggings dress the hips, the thighs and each shin's top (the knee of the pants, down to where a boot starts);
+        /// boots the rest of each shin and the feet; worn together, neither takes the other's part. Checked on the
+        /// game's own drawings for the leather set (kit c) and the ridge plate set (kit b), mixed kits, and a robe.
+        /// </summary>
+        [Test]
+        public void EachArmorPieceColoursOnlyWhatItCovers()
+        {
+            var rig = Rig();
+            string[] hipsAndThighs = { "hips", "leg_near_upper", "leg_far_upper" }, shins = { "leg_near_lower", "leg_far_lower" }, feet = { "foot_near", "foot_far" };
+            DollPaint paint = null;
+            try
+            {
+                paint = new DollPaint(rig, DollHero.Look, DollHero.Kit);
+                var dress = new DollDress(rig, Db.Data.Doll, paint, DollHero.Look, DollHero.Kit);
+                // what the hero wears: these pieces only (the weapon left as it is)
+                void Wear(params string[] ids)
+                {
+                    var p = Player.CreateNew("Hero", "warrior");
+                    foreach (var slot in DollGear.ArmorSlots) p.Data.Equipment[slot] = null;
+                    foreach (var id in ids)
+                    {
+                        var g = p.MakeGear(id);
+                        p.Data.Gear.Add(g);
+                        Assert.IsTrue(p.Equip(g.Uid), id);
+                    }
+                    dress.Dress(p);
+                }
+                string Kit(string piece) => dress.Kits[rig.IndexOf(piece)];
+                string Top(string piece) => dress.TopKits[rig.IndexOf(piece)];
+                void Expect(string what, string legs, string shinTop, string shin, string foot)
+                {
+                    foreach (var n in hipsAndThighs) Assert.AreEqual(legs, Kit(n), $"{what}: {n}");
+                    foreach (var n in shins)
+                    {
+                        Assert.AreEqual(shinTop, Top(n), $"{what}: {n}'s top (the knee)");
+                        Assert.AreEqual(shin, Kit(n), $"{what}: {n} (the boot)");
+                        // one drawing when both are the same kit, the top's drawn over it when they differ
+                        Assert.AreEqual(shinTop != shin, paint.WearingTop(rig.IndexOf(n)) != null, $"{what}: {n} drawn in two parts");
+                    }
+                    foreach (var n in feet) Assert.AreEqual(foot, Kit(n), $"{what}: {n}");
+                }
+                foreach (var (kit, body, legs, boots) in new[] { ("c", "leather_armor", "leather_leggings", "leather_boots"), ("b", "ridgeplate", "ridgeplate_legguards", "ridgeplate_boots") })
+                {
+                    Wear(body);
+                    Assert.AreEqual(kit, Kit("chest"), body);
+                    Expect(body + " alone", "a", "a", "a", "a");
+                    Wear(legs);
+                    Assert.AreEqual("a", Kit("chest"), legs);
+                    Expect(legs + " alone", kit, kit, "a", "a");
+                    Wear(boots);
+                    Expect(boots + " alone", "a", "a", kit, kit);
+                    Wear(body, boots);
+                    Expect(body + " and boots", "a", "a", kit, kit);
+                    Wear(body, legs);
+                    Expect(body + " and leggings", kit, kit, "a", "a");
+                    Wear(legs, boots);
+                    Expect(legs + " and boots", kit, kit, kit, kit);
+                    Wear(body, legs, boots);
+                    Expect("the whole " + kit + " set", kit, kit, kit, kit);
+                    Assert.AreEqual(kit, Kit("chest"));
+                }
+                // mixed kits: the leggings keep the knee, the boots the shin and foot
+                Wear("leather_leggings", "ridgeplate_boots");
+                Expect("leather leggings, plate boots", "c", "c", "b", "b");
+                Wear("ridgeplate_legguards", "leather_boots");
+                Expect("plate legs, leather boots", "b", "b", "c", "c");
+                // which pieces each one names (the bag's and the data checks' list)
+                var doll = Db.Data.Doll;
+                CollectionAssert.AreEquivalent(new[] { "chest", "arm_near_upper", "arm_far_upper", "skirt" }, DollGear.PiecesOf(Db.Item("leather_armor"), doll), "body armor");
+                CollectionAssert.AreEquivalent(hipsAndThighs.Concat(shins), DollGear.PiecesOf(Db.Item("leather_leggings"), doll), "leggings");
+                CollectionAssert.AreEquivalent(shins.Concat(feet), DollGear.PiecesOf(Db.Item("leather_boots"), doll), "boots");
+                // a robe alone hangs its skirt over its own hips and thighs (not the pants); leggings go under it
+                Wear("apprentice_robe");
+                Expect("a robe alone", "d", "a", "a", "a");
+                Wear("apprentice_robe", "leather_leggings");
+                Expect("a robe over leggings", "c", "c", "a", "a");
+                Assert.AreEqual("d", Kit("skirt"));
+            }
+            finally { paint?.Dispose(); }
         }
 
         /// <summary>A made-up moves file of these pieces, with the moves and far arm of `like`.</summary>

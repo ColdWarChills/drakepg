@@ -2335,6 +2335,8 @@ namespace Drakepg
             // A dash runs the legs faster, but at most twice the walk's pace (faster strobes); the lean sells the rest.
             var speed = moved / dt;
             if (dashLean > 0) speed = Mathf.Min(speed, (float)Db.B.WalkSpeed * DashLegs);
+            // the walk's leaps smoothed, the dash's drawn bounce kept (playtest step 7)
+            playerDoll.SmoothLeaps = dashLean <= 0;
             playerDoll.Walk(DollHero.Pace(speed, px));
         }
 

@@ -25,19 +25,39 @@ namespace Drakepg
         public static string KitOf(ItemDef armor, DollDef doll) =>
             armor?.Kit != null && doll?.Kits != null && doll.Kits.Contains(armor.Kit) ? armor.Kit : BaseKit;
 
-        /// <summary>The names of the pieces a worn armor piece dresses: its slot's, and those it goes over.</summary>
+        /// <summary>The names of the pieces a worn armor piece dresses, whole or in part: its slot's, those it goes over,
+        /// and those whose top it dresses (leggings: the knee at the top of each shin).</summary>
         public static List<string> PiecesOf(ItemDef armor, DollDef doll)
         {
             var slot = armor.Slot ?? "body";
             var list = new List<string>();
             foreach (var p in doll.Pieces)
-                if (p.Slot == slot || p.Over == slot) list.Add(p.Name);
+                if (p.Slot == slot || p.Over == slot || (p.Top == slot && p.Cut > 0 && p.Cut < 1)) list.Add(p.Name);
             return list;
         }
 
-        /// <summary>The armor that dresses piece `i`, from what is worn per slot (`worn(slot)`, null: nothing).</summary>
-        public static ItemDef Dresser(DollRig rig, int i, Func<string, ItemDef> worn) =>
-            (rig.Over[i] != null ? worn(rig.Over[i]) : null) ?? worn(rig.Slots[i]);
+        /// <summary>
+        /// The armor that dresses piece `i`, from what is worn per slot (`worn(slot)`, null: nothing). Body armor leaves
+        /// the legs alone, except a robe: armor whose kit draws a worn extra (`skirted`: the robe's skirt) also dresses
+        /// the pieces that extra hangs from and swings with (the hips and thighs under the skirt) while nothing is worn
+        /// in their own slot, so a robe alone doesn't stand on the pants beside its skirt.
+        /// </summary>
+        public static ItemDef Dresser(DollRig rig, int i, Func<string, ItemDef> worn, Func<ItemDef, bool> skirted = null)
+        {
+            var d = (rig.Over[i] != null ? worn(rig.Over[i]) : null) ?? worn(rig.Slots[i]);
+            if (d != null || skirted == null) return d;
+            foreach (var e in rig.Swaying)
+            {
+                if (rig.Parent[e] != i && Array.IndexOf(rig.SwayWith[e], i) < 0) continue;
+                var robe = worn(rig.Slots[e]);
+                if (robe != null && skirted(robe)) return robe;
+            }
+            return null;
+        }
+
+        /// <summary>The armor that dresses the top of piece `i` (DollRig.Top; null: nothing worn there, or a piece
+        /// without a top).</summary>
+        public static ItemDef TopDresser(DollRig rig, int i, Func<string, ItemDef> worn) => rig.Top[i] != null ? worn(rig.Top[i]) : null;
 
         /// <summary>How a weapon's kind sits in the fist (a kind the data lacks: as the kit's sword).</summary>
         public static DollHeld HeldOf(ItemDef weapon, DollDef doll) =>
@@ -133,6 +153,8 @@ namespace Drakepg
         /// <summary>The kit each piece wears now (null: the weapon piece, and a worn extra its kit has no drawing of,
         /// drawn as nothing).</summary>
         public readonly string[] Kits;
+        /// <summary>Per piece with a top (DollRig.Top): the kit its top wears now (null for the other pieces).</summary>
+        public readonly string[] TopKits;
         /// <summary>The gear dressed last: the armor slots (DollGear.ArmorSlots), then the hand's.</summary>
         readonly Gear[] seen = new Gear[DollGear.ArmorSlots.Length + 1];
         bool dressed;
@@ -149,7 +171,13 @@ namespace Drakepg
             this.paint = paint;
             this.look = look;
             Kits = new string[rig.N];
-            for (int i = 0; i < rig.N; i++) Kits[i] = i == rig.Weapon || paint.Wearing(i) == null ? null : kit;
+            TopKits = new string[rig.N];
+            for (int i = 0; i < rig.N; i++)
+            {
+                Kits[i] = i == rig.Weapon || paint.Wearing(i) == null ? null : kit;
+                // the drawing's top as its bottom: one drawing, nothing drawn over it
+                if (rig.Top[i] != null && Kits[i] != null) TopKits[i] = kit;
+            }
         }
 
         /// <summary>Put on what `p` wears now; true when a drawing changed (the picture needs drawing again).</summary>
@@ -178,10 +206,17 @@ namespace Drakepg
         void Put(Player p, Dictionary<string, Gear> eq, Gear hand)
         {
             ItemDef Worn(string slot) => slot != null && eq.TryGetValue(slot, out var g) && g != null ? Items.GearDef(g) : null;
+            // armor whose kit draws a worn extra (a robe's skirt)
+            bool Skirted(ItemDef armor)
+            {
+                foreach (var e in rig.Swaying)
+                    if (look(DollGear.KitOf(armor, doll), rig.Names[e]).tex != null) return true;
+                return false;
+            }
             for (int i = 0; i < rig.N; i++)
             {
                 if (i == rig.Weapon) continue;
-                var kit = DollGear.KitOf(DollGear.Dresser(rig, i, Worn), doll);
+                var kit = DollGear.KitOf(DollGear.Dresser(rig, i, Worn, Skirted), doll);
                 if (kit == Kits[i]) continue;
                 var (t, r) = look(kit, rig.Names[i]);
                 if (t == null && rig.Extra[i])
@@ -200,6 +235,21 @@ namespace Drakepg
                 if (t == null || kit == Kits[i]) continue;
                 paint.Wear(i, t, r);
                 Kits[i] = kit;
+            }
+            // the tops (the leggings' knee over each boot): drawn over the piece only when their kit differs from it
+            for (int i = 0; i < rig.N; i++)
+            {
+                if (rig.Top[i] == null || Kits[i] == null) continue;
+                var kit = DollGear.KitOf(DollGear.TopDresser(rig, i, Worn), doll);
+                var (t, r) = look(kit, rig.Names[i]);
+                if (t == null && kit != DollGear.BaseKit)
+                {
+                    kit = DollGear.BaseKit;
+                    (t, r) = look(kit, rig.Names[i]);
+                }
+                if (t == null) kit = Kits[i];
+                paint.WearTop(i, kit == Kits[i] ? null : t, r, rig.Cut[i]);
+                TopKits[i] = kit;
             }
             var w = hand != null ? Items.GearDef(hand) : null;
             if (rig.Weapon >= 0 && (w != Weapon || Changes == 0))

@@ -271,6 +271,14 @@ namespace Drakepg
         public const float StartFade = 0.12f, StopFade = 0.15f;
 
         /// <summary>
+        /// The walk's leaps on a smooth arc (DollStride.Drop) while on: set by the room's walk, off in its dash (the drawn
+        /// bounce, as before) and everywhere else. Switching eases over LeapFade so the body never jumps.
+        /// </summary>
+        public bool SmoothLeaps;
+        public const float LeapFade = 0.12f;
+        float leapW;
+
+        /// <summary>
         /// Walking at `speed`: the ground passing under his feet, in texels of his picture a second. The run is played by
         /// the ground covered, so a planted foot keeps its place; from standing it starts at the run's frame nearest to
         /// standing. Without a run he keeps standing.
@@ -456,6 +464,14 @@ namespace Drakepg
             Glow(dt);
             if (blend < 1) pose.Solve(prev, prev == idle ? idleT : prevT, cur, t, blend, idleT);
             else pose.Solve(cur, t, null, 0, 0, idleT);
+            // a room walk's leaps on their smooth arc (DollStride.Drop), faded in and out with the walk
+            var walking = phase == Phase.Run || (phase == Phase.Idle && prev == run && blend < 1);
+            leapW = walking ? Mathf.MoveTowards(leapW, SmoothLeaps ? 1 : 0, dt / LeapFade) : SmoothLeaps ? 1 : 0;
+            if (walking && stride != null && leapW > 0)
+            {
+                if (cur == run) pose.Lift(leapW * (blend < 1 ? blend : 1) * stride.DropAt(curT));
+                else pose.Lift(leapW * (1 - blend) * stride.DropAt(prevT));
+            }
             paint.Draw(pose);
         }
 

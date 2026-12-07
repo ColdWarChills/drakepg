@@ -64,6 +64,9 @@ namespace Drakepg
             if (ps == null || rs == null || !ps.isSupported || !rs.isSupported) throw new Exception("the doll's drawing shaders are missing");
             tex = new Texture[rig.N];
             uv = new Rect[rig.N];
+            topTex = new Texture[rig.N];
+            topUv = new Rect[rig.N];
+            topCut = new float[rig.N];
             size = (Vector2[])rig.Size.Clone();
             pin = (Vector2[])rig.Pin.Clone();
             turn = new float[rig.N];
@@ -104,6 +107,24 @@ namespace Drakepg
             if (t == null) return;
             tex[piece] = t; uv[piece] = r;
         }
+
+        /// <summary>
+        /// Another drawing over the top `cut` of a piece's own (a share of its height from its top; the leggings' knee
+        /// over a boot's shin), at the same size and pin. Null: none, the piece's own drawing whole.
+        /// </summary>
+        public void WearTop(int piece, Texture t, Rect r, float cut)
+        {
+            topTex[piece] = t;
+            topUv[piece] = r;
+            topCut[piece] = Mathf.Clamp01(cut);
+        }
+
+        /// <summary>The drawing over a piece's top now (null: none), for checks.</summary>
+        public Texture WearingTop(int piece) => hidden[piece] ? null : topTex[piece];
+
+        readonly Texture[] topTex;
+        readonly Rect[] topUv;
+        readonly float[] topCut;
 
         /// <summary>
         /// Something else held in place of a piece (the weapon in hand for the kit's sword): its drawing, `pinAt` its
@@ -257,6 +278,7 @@ namespace Drakepg
             {
                 if (i == glowPiece) Halo(pose, i, s);
                 Piece(pose, i, s, 1);
+                TopOf(pose, i, s);
             }
             // the sword arm across his face: the head again over it, from its neck pin up (the neck stays tucked under the chest)
             if (pose.HeadOver) Piece(pose, Rig.Head, s, pin[Rig.Head].y / size[Rig.Head].y);
@@ -271,6 +293,7 @@ namespace Drakepg
             {
                 pieceMat.SetColor(TintId, new Color((i + 1) / 255f, 0, 0, 1));
                 Piece(pose, i, s, 1);
+                TopOf(pose, i, s);
             }
             if (pose.HeadOver)
             {
@@ -321,16 +344,23 @@ namespace Drakepg
 
         /// <summary>One piece; `cut` &lt; 1: only the top part of its drawing (from that fraction of its height up);
         /// `shift`: moved by that many texels.</summary>
-        void Piece(DollPose pose, int i, float s, float cut, Vector2 shift = default)
+        void Piece(DollPose pose, int i, float s, float cut, Vector2 shift = default) => Piece(pose, i, s, cut, shift, tex[i], uv[i]);
+
+        /// <summary>The other drawing over piece `i`'s top (WearTop), if it has one.</summary>
+        void TopOf(DollPose pose, int i, float s)
+        {
+            if (topTex[i] != null) Piece(pose, i, s, topCut[i], default, topTex[i], topUv[i]);
+        }
+
+        void Piece(DollPose pose, int i, float s, float cut, Vector2 shift, Texture drawing, Rect r)
         {
             if (hidden[i]) return;
-            pieceMat.mainTexture = tex[i];
+            pieceMat.mainTexture = drawing;
             pieceMat.SetPass(piecePass);
             var sz = size[i];
             var pn = pin[i];
             float y0 = -(sz.y - pn.y) * s, y1 = pn.y * s;
             var from = 1 - cut;
-            var r = uv[i];
             var part = new Rect(r.x, r.y + r.height * from, r.width, r.height * cut);
             Quad(-pn.x * s, Mathf.Lerp(y0, y1, from), (sz.x - pn.x) * s, y1, pose.P[i] + Target + shift, pose.A[i] + turn[i], part);
         }

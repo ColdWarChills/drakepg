@@ -175,8 +175,10 @@ namespace Drakepg
             card.Fill.sortingOrder = -1000;
             go.transform.position = Design.World(x, cy, 4);
             card.FigY = CardY + 215;
-            card.Fig = Figure.Create(stepWorld, x, card.FigY, cls.Look, 1, Db.Item(cls.Weapon));
+            var weapon = Db.Item(cls.Weapon);
+            card.Fig = Figure.Create(stepWorld, x, card.FigY, cls.Look, 1, weapon);
             card.Fig.SetScale(0.72f);
+            if (weapon != null && Db.WeaponKind(weapon) is "staff" or "wand") HeldInFront(card.Fig);
 
             // The frame, texts and click area are UI over the world-drawn fill and hero.
             var box = new VisualElement { pickingMode = PickingMode.Position };
@@ -198,6 +200,21 @@ namespace Drakepg
             Felt.SewnButton(box, -8, -10, $"{index + 1}", fontSize: 16);
             cards.Add(card);
         }
+
+        /// <summary>
+        /// A staff is held across the body in the near hand: its whole picture drawn over the body (Figure draws a weapon
+        /// behind it, leaning away), still under the grip copy and the fist (orders 15 and 20). Playtest step 7: the
+        /// mage's staff showed behind his chest.
+        /// </summary>
+        static void HeldInFront(Figure fig)
+        {
+            foreach (var pivot in fig.Weapons)
+                foreach (var r in pivot.GetComponentsInChildren<SpriteRenderer>(true))
+                    if (r.sortingOrder == StaffBehind) r.sortingOrder = StaffInFront;
+        }
+
+        /// <summary>Figure's order for a weapon behind the body (5; the body is 10), and the staff's here.</summary>
+        const int StaffBehind = 5, StaffInFront = 12;
 
         void StepClass(int dir)
         {
