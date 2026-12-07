@@ -559,6 +559,8 @@ namespace Drakepg
                     lines.Add(def.Element != null ? $"Element: {ElementLabel(def.Element)}" : "Element: Neutral");
                     if (def.Stats != null) lines.Add(BonusText(def.Stats));
                     if (def.Proc != null) lines.Add($"Special: {def.Proc.Name}, {N(JsMath.Round(Items.RolledProcChance(def, g) * 100))}% on Attack");
+                    // What its kind does to the plain Attack (a dagger's strikes, a staff's MP), from the kind, not per item.
+                    if (Items.AttackRule(def) is Items.AttackRuleInfo rule) lines.Add(rule.Text);
                     break;
                 }
                 case "armor":

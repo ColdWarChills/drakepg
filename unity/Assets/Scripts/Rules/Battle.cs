@@ -28,7 +28,7 @@ namespace Drakepg.Rules
         public string Payoff;
         /// <summary>hit: the hero's first landed hit of the fight carried the opener perk's bonus.</summary>
         public bool Opener;
-        /// <summary>boon: which boon paid out (comboMp); its MP is Mp.</summary>
+        /// <summary>boon: which paid MP back (comboMp: a perk's COMBO; weaponMp: a staff's or wand's landed Attack); its MP is Mp.</summary>
         public string Boon;
 
         /// <summary>A compact line for logs and the parity tests (the same text as scripts/golden.ts writes).</summary>
@@ -186,15 +186,32 @@ namespace Drakepg.Rules
 
         // --- Player actions ---
 
+        /// <summary>
+        /// The plain Attack. The weapon's kind may change it (Items.AttackRule): a dagger strikes twice, each strike for a
+        /// share of a hit and rolled on its own (hit, crit, defense, resist); a staff or wand gives MP back when it lands.
+        /// The Attack counts once: the weapon's special is rolled once, after the strikes, if one landed, and the opener
+        /// perk's first-hit bonus goes to every strike of the Attack that opens the fight (the whole Attack is the first hit).
+        /// </summary>
         public List<BattleEvent> Attack()
         {
             if (IsOver) return new List<BattleEvent>();
             var p = Player;
             var events = new List<BattleEvent>();
-            var hit = Strike("player", "Attack", "attack", p.WeaponDamageType, p.WeaponElement, 1);
-            events.Add(hit);
+            var rule = Items.AttackRule(p.Weapon);
+            var strikes = rule?.Strikes ?? 1;
+            var power = strikes > 1 ? rule.Share : 1;
+            var opener = OpenerNow;
+            bool landed = false, dealt = false;
+            for (int i = 0; i < strikes && Enemy.Hp > 0; i++)
+            {
+                var hit = Strike("player", "Attack", "attack", p.WeaponDamageType, p.WeaponElement, power, 0, false, null, opener);
+                events.Add(hit);
+                if (hit.Kind != "hit") continue;
+                landed = true;
+                if (!hit.Absorbed && hit.Effect != "immune") dealt = true;
+            }
             var proc = p.Weapon?.Proc;
-            if (hit.Kind == "hit" && proc != null && Enemy.Hp > 0 && rng.Chance(p.ProcChance))
+            if (landed && proc != null && Enemy.Hp > 0 && rng.Chance(p.ProcChance))
             {
                 var element = proc.Element ?? p.WeaponElement;
                 for (int i = 0; i < (proc.Hits ?? 1) && proc.Power > 0 && Enemy.Hp > 0; i++)
@@ -203,6 +220,12 @@ namespace Drakepg.Rules
                 foreach (var a in proc.Applies ?? new List<Apply>()) PushApply(events, "player", a, element, p.WeaponDamageType);
                 if (proc.Heal.HasValue && proc.Heal.Value != 0)
                     events.Add(new BattleEvent { Kind = "heal", Source = "player", Move = proc.Name, MoveId = "proc", Hp = p.Heal(JsMath.Round(p.MaxHp * proc.Heal.Value)) });
+            }
+            // A staff or wand: MP back when the Attack landed for damage (not on a miss or an absorbed hit; never above max MP).
+            if (rule != null && rule.Mp > 0 && dealt)
+            {
+                var mp = p.RestoreMp(rule.Mp);
+                if (mp > 0) events.Add(new BattleEvent { Kind = "boon", Boon = "weaponMp", Mp = mp });
             }
             return EndPlayerTurn(events);
         }
@@ -261,37 +284,58 @@ namespace Drakepg.Rules
         /// The plain Attack's expected hit on the monster right now: the weapon's damage type and element, average roll,
         /// no crit, the hit landing (the weapon's on-hit effect is left out, like a crit). The same math as a real hit.
         /// </summary>
-        public HitPreview ExpectedAttackHit() => PreviewHits(Player.WeaponDamageType, Player.WeaponElement, 1, 1, false, 0);
+        public HitPreview ExpectedAttackHit()
+        {
+            // A dagger's strikes (Items.AttackRule): each its share of a hit; the total is what the HP bar's mark shows.
+            var rule = Items.AttackRule(Player.Weapon);
+            var strikes = rule?.Strikes ?? 1;
+            // Half-size strikes round on each hit, so they are averaged over every roll (everyRoll), not at the average roll.
+            // The Attack is one hit for the opener: an opening dagger Attack carries it on both strikes, as Attack does.
+            return PreviewHits(Player.WeaponDamageType, Player.WeaponElement, strikes > 1 ? rule.Share : 1, strikes, false, 0, strikes > 1, true);
+        }
 
         /// <summary>
         /// Expected hits of a move: every hit landing, average roll, no crit. A shell is followed hit by hit as Strike
         /// counts it down, so hits after it breaks land unshielded. `payoffBonus`: a live status payoff on every hit.
+        /// `everyRoll`: each hit is the mean of the landed damage over every roll of the range (rounded per hit as Strike
+        /// does), then rounded; the total is the rounded sum of those means (a dagger's small strikes).
+        /// `oneHit`: the move counts as one hit for the opener (every hit keeps it: the plain Attack).
         /// </summary>
-        HitPreview PreviewHits(string type, string element, double power, int hits, bool blunt, double payoffBonus)
+        HitPreview PreviewHits(string type, string element, double power, int hits, bool blunt, double payoffBonus, bool everyRoll = false, bool oneHit = false)
         {
             var range = RollOf("player");
-            var roll = ((int)range[0] + (int)range[1]) / 2.0;
-            var raw = RawHit("player", type, roll, power);
+            int lo = (int)range[0], hi = (int)range[1];
+            var raw = RawHit("player", type, (lo + hi) / 2.0, power);
             var shell = Enemy.Def.Shell;
             var shellLeft = Shell;
             // The opener perk's bonus goes to the first hit that lands (Strike spends it the same way).
             var opener = OpenerNow;
+            double sum = 0;
             var preview = new HitPreview { Hits = hits, Element = element };
             for (int i = 0; i < preview.Hits; i++)
             {
                 var land = Land("player", "enemy", type, element, raw, blunt, shellLeft, payoffBonus, opener);
-                if (land.Spends) opener = 0;
+                var mean = land.Final;
+                if (everyRoll && hi >= lo)
+                {
+                    double all = 0;
+                    for (int r = lo; r <= hi; r++) all += Land("player", "enemy", type, element, RawHit("player", type, r, power), blunt, shellLeft, payoffBonus, opener).Final;
+                    mean = all / (hi - lo + 1);
+                }
+                var shown = JsMath.Round(mean);
+                if (land.Spends && !oneHit) opener = 0;
                 if (i == 0)
                 {
-                    preview.PerHit = land.Final;
+                    preview.PerHit = shown;
                     preview.Effect = land.Effect;
                     preview.Absorbed = land.Absorbed;
                 }
-                else if (land.Final != preview.PerHit) preview.Differ = true;
-                if (!land.Absorbed) preview.Total += land.Final;
+                else if (shown != preview.PerHit) preview.Differ = true;
+                if (!land.Absorbed) sum += mean;
                 // Strike's rule: a shielded, landed (not absorbed) hit of the shell's element takes one off.
                 if (!land.Absorbed && land.Shielded && element == shell.Element) shellLeft--;
             }
+            preview.Total = JsMath.Round(sum);
             return preview;
         }
 
@@ -946,7 +990,8 @@ namespace Drakepg.Rules
             return new Landing { Final = final, Shielded = shielded, PaidOff = paidOff, Opened = first > 0, Spends = source == "player" && mult > 0, Effect = effect };
         }
 
-        BattleEvent Strike(string source, string move, string moveId, string damageType, string element, double power, double critBonus = 0, bool blunt = false, Payoff payoff = null)
+        /// <param name="opener">The opener bonus this hit may carry instead of OpenerNow (every strike of a dagger's opening Attack).</param>
+        BattleEvent Strike(string source, string move, string moveId, string damageType, string element, double power, double critBonus = 0, bool blunt = false, Payoff payoff = null, double? opener = null)
         {
             var target = Other(source);
             var atk = StatsOf(source);
@@ -967,7 +1012,7 @@ namespace Drakepg.Rules
 
             // Checked at each hit against the enemy's statuses right now (a multi-hit skill checks every hit).
             var fed = source == "player" && payoff != null && effects["enemy"].Any(s => s.Def.Id == payoff.Status) ? payoff : null;
-            var land = Land(source, target, damageType, element, damage, blunt, null, fed?.Bonus ?? 0, source == "player" ? OpenerNow : 0);
+            var land = Land(source, target, damageType, element, damage, blunt, null, fed?.Bonus ?? 0, source == "player" ? (opener ?? OpenerNow) : 0);
             if (land.Spends) openerSpent = true;
             var effect = land.Effect;
             if (land.Absorbed)

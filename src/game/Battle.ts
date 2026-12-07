@@ -3,7 +3,7 @@ import { db } from '../data/db';
 import type { Apply, DamageType, Element, MonsterAttack, MonsterDef, Resists, SkillDef, StatusDef, Stats } from '../data/types';
 import { eliteBook, heroicBook } from './Books';
 import { boosted, cheats } from './cheats';
-import { grantFor } from './Items';
+import { attackRule, grantFor } from './Items';
 import { featureOn, sigilCap } from './Features';
 import { huntDrops } from './Guild';
 import { questWantsItem } from './Quests';
@@ -63,8 +63,8 @@ export type BattleEvent =
   | { kind: 'windup'; move: string; text: string }
   /** MP from Rage (a Warrior taking a hit). */
   | { kind: 'rage'; mp: number }
-  /** A perk's boon paid out: a COMBO hit gave back `mp` MP (once per skill use). */
-  | { kind: 'boon'; boon: 'comboMp'; mp: number }
+  /** MP paid back: `comboMp` a perk's boon (a COMBO hit, once per skill use); `weaponMp` a staff's or wand's Attack that landed. */
+  | { kind: 'boon'; boon: 'comboMp' | 'weaponMp'; mp: number }
   /** A boss changes form (new element and resistances). */
   | { kind: 'phase'; text: string; element: Element }
   /** The enemy's shell grew back. */
@@ -216,14 +216,32 @@ export class Battle {
 
   // --- Player actions. Each returns the player's events plus the enemy's reply. ---
 
+  /**
+   * The plain Attack. The weapon's kind may change it (`attackRule`): a dagger strikes twice, each strike for a share of
+   * a hit and rolled on its own (hit, crit, defense, resist); a staff or wand gives MP back when it lands. The Attack
+   * counts once: the weapon's special is rolled once, after the strikes, if one landed, and the opener perk's first-hit
+   * bonus goes to every strike of the Attack that opens the fight (the whole Attack is the first hit).
+   */
   attack(): BattleEvent[] {
     if (this.isOver) return [];
     const p = this.player;
     const events: BattleEvent[] = [];
-    const hit = this.strike('player', 'Attack', 'attack', p.weaponDamageType, p.weaponElement, 1);
-    events.push(hit);
+    const rule = attackRule(p.weapon);
+    const strikes = rule?.strikes ?? 1;
+    const power = strikes > 1 ? rule!.share : 1;
+    const opener = this.openerNow;
+    let landed = false;
+    let dealt = false;
+    for (let i = 0; i < strikes && this.enemy.hp > 0; i++) {
+      const hit = this.strike('player', 'Attack', 'attack', p.weaponDamageType, p.weaponElement, power, 0, false, undefined, opener);
+      events.push(hit);
+      if (hit.kind === 'hit') {
+        landed = true;
+        if (!hit.absorbed && hit.effect !== 'immune') dealt = true;
+      }
+    }
     const proc = p.weapon?.proc;
-    if (hit.kind === 'hit' && proc && this.enemy.hp > 0 && chance(this.rng, p.procChance)) {
+    if (landed && proc && this.enemy.hp > 0 && chance(this.rng, p.procChance)) {
       const element = proc.element ?? p.weaponElement;
       for (let i = 0; i < (proc.hits ?? 1) && proc.power > 0 && this.enemy.hp > 0; i++) {
         events.push(this.strike('player', proc.name, 'proc', p.weaponDamageType, element, proc.power));
@@ -233,6 +251,11 @@ export class Battle {
       if (proc.heal) {
         events.push({ kind: 'heal', source: 'player', move: proc.name, moveId: 'proc', hp: p.heal(Math.round(p.maxHp * proc.heal)), mp: 0 });
       }
+    }
+    // A staff or wand: MP back when the Attack landed for damage (not on a miss or an absorbed hit; never above max MP).
+    if (rule && rule.mp > 0 && dealt) {
+      const mp = p.restoreMp(rule.mp);
+      if (mp > 0) events.push({ kind: 'boon', boon: 'weaponMp', mp });
     }
     return this.endPlayerTurn(events);
   }
@@ -434,32 +457,50 @@ export class Battle {
    */
   expectedAttackHit(): HitPreview {
     const p = this.player;
-    return this.previewHits(p.weaponDamageType, p.weaponElement, 1, 1, false, 0);
+    // A dagger's strikes (`attackRule`): each its share of a hit; the total is what the HP bar's mark shows.
+    const rule = attackRule(p.weapon);
+    const strikes = rule?.strikes ?? 1;
+    // Half-size strikes round on each hit, so they are averaged over every roll (`everyRoll`), not at the average roll.
+    // The Attack is one hit for the opener: an opening dagger Attack carries it on both strikes, as `attack` does.
+    return this.previewHits(p.weaponDamageType, p.weaponElement, strikes > 1 ? rule!.share : 1, strikes, false, 0, strikes > 1, true);
   }
 
   /**
    * Expected hits of a move: every hit landing, average roll, no crit. A shell is followed hit by hit as `strike`
    * counts it down, so hits after it breaks land unshielded. `payoffBonus`: a live status payoff on every hit.
+   * `everyRoll`: each hit is the mean of the landed damage over every roll of the range (rounded per hit as `strike`
+   * does), then rounded; the total is the rounded sum of those means (a dagger's small strikes).
+   * `oneHit`: the move counts as one hit for the opener (every hit keeps it: the plain Attack).
    */
-  private previewHits(type: DamageType, element: Element | undefined, power: number, hits: number, blunt: boolean, payoffBonus: number): HitPreview {
+  private previewHits(type: DamageType, element: Element | undefined, power: number, hits: number, blunt: boolean, payoffBonus: number, everyRoll = false, oneHit = false): HitPreview {
     const [min, max] = this.rollOf('player');
-    const roll = (Math.trunc(min) + Math.trunc(max)) / 2;
-    const raw = this.rawHit('player', type, roll, power);
+    const lo = Math.trunc(min);
+    const hi = Math.trunc(max);
+    const raw = this.rawHit('player', type, (lo + hi) / 2, power);
     const shell = this.enemy.def.shell;
     let shellLeft = this.shell;
     let opener = this.openerNow;
+    let sum = 0;
     const preview: HitPreview = { perHit: 0, hits, element, absorbed: false, differ: false, total: 0 };
     for (let i = 0; i < hits; i++) {
       const land = this.land('player', 'enemy', type, element, raw, blunt, shellLeft, payoffBonus, opener);
-      if (land.spends) opener = 0;
+      let mean = land.final;
+      if (everyRoll && hi >= lo) {
+        let all = 0;
+        for (let r = lo; r <= hi; r++) all += this.land('player', 'enemy', type, element, this.rawHit('player', type, r, power), blunt, shellLeft, payoffBonus, opener).final;
+        mean = all / (hi - lo + 1);
+      }
+      const shown = Math.round(mean);
+      if (land.spends && !oneHit) opener = 0;
       if (i === 0) {
-        preview.perHit = land.final;
+        preview.perHit = shown;
         preview.effect = land.effect;
         preview.absorbed = land.absorbed;
-      } else if (land.final !== preview.perHit) preview.differ = true;
-      if (!land.absorbed) preview.total += land.final;
+      } else if (shown !== preview.perHit) preview.differ = true;
+      if (!land.absorbed) sum += mean;
       if (!land.absorbed && land.shielded && shell && element === shell.element) shellLeft--;
     }
+    preview.total = Math.round(sum);
     return preview;
   }
 
@@ -844,6 +885,8 @@ export class Battle {
     critBonus = 0,
     blunt = false,
     payoff?: { status: string; bonus: number },
+    /** The opener bonus this hit may carry instead of `openerNow` (every strike of a dagger's opening Attack). */
+    opener?: number,
   ): Extract<BattleEvent, { kind: 'hit' | 'miss' }> {
     const target = other(source);
     const atk = this.statsOf(source);
@@ -864,7 +907,7 @@ export class Battle {
 
     // Checked at each hit against the enemy's statuses right now (a multi-hit skill checks every hit).
     const fed = payoff && source === 'player' && this.effects.enemy.some((s) => s.def.id === payoff.status) ? payoff : undefined;
-    const land = this.land(source, target, damageType, element, damage, blunt, undefined, fed?.bonus ?? 0, source === 'player' ? this.openerNow : 0);
+    const land = this.land(source, target, damageType, element, damage, blunt, undefined, fed?.bonus ?? 0, source === 'player' ? (opener ?? this.openerNow) : 0);
     if (land.spends) this.openerSpent = true;
     const effect = land.effect;
     // Absorbed: the hit heals the target by the share over 100 instead.

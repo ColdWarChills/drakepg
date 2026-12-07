@@ -78,6 +78,33 @@ export function twoHanded(def: WeaponDef): boolean {
 }
 
 /**
+ * What the weapon's kind does to the plain Attack (`BALANCE.weaponAttack`), or null for a plain one (sword, axe, hammer,
+ * bare hands). `strikes`/`share`: a dagger's quick strikes, each for that share of a hit. `mp`: a staff's or wand's MP
+ * back when the Attack lands. `short`: the Attack button's line; `text`: the hover and the item card.
+ */
+export interface AttackRule {
+  strikes: number;
+  share: number;
+  mp: number;
+  short: string;
+  text: string;
+}
+
+export function attackRule(def: WeaponDef | null | undefined): AttackRule | null {
+  if (!def) return null;
+  const kind = weaponKind(def);
+  const w = BALANCE.weaponAttack;
+  if (kind === 'dagger' && w.dagger.strikes > 1) {
+    const pct = Math.round(w.dagger.share * 100);
+    return { strikes: w.dagger.strikes, share: w.dagger.share, mp: 0, short: `${w.dagger.strikes} strikes`, text: `Attack: ${w.dagger.strikes} quick strikes, each ${pct}% of a hit` };
+  }
+  if ((kind === 'staff' || kind === 'wand') && w.rodMp > 0) {
+    return { strikes: 1, share: 1, mp: w.rodMp, short: `+${w.rodMp} MP`, text: `Attack: +${w.rodMp} MP when it lands` };
+  }
+  return null;
+}
+
+/**
  * The hands, as the rules see them. `main`: the slot of the weapon that strikes (the main hand's, or the off hand's
  * when the main hand is empty); its damage type, element, special and Crit line are the hero's. `off`: a second
  * one-handed weapon fights along: `BALANCE.hands.offhandDamage` of its damage is added, and its stats and added lines

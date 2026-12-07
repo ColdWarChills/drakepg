@@ -35,6 +35,14 @@ export const BALANCE = {
    * needs both hands hits for `twoHandedDamage` of its damage, so a staff keeps up with two daggers.
    */
   hands: { offhandDamage: 0.25, twoHandedDamage: 1.25 },
+  /**
+   * What the weapon's kind does to the plain Attack (`attackRule` in src/game/Items.ts). A dagger strikes `dagger.strikes`
+   * times, each for `dagger.share` of a hit (hit, crit, defense and resist per strike; its special once per Attack). A
+   * staff or wand gives back `rodMp` MP when the Attack lands. Every other kind: one plain hit. Share 0.5 (sim "Weapon
+   * attack"): a dagger's Attack stays within 5% of a sword of its tier (the starter dagger's +1 DEX puts it above at Lv 1)
+   * and +0-4% over the old single hit; 0.55 put the shop daggers up to 12% over the sword.
+   */
+  weaponAttack: { dagger: { strikes: 2, share: 0.5 }, rodMp: 2 },
   baseFleeChance: 0.5,
   maxLevel: 50,
   /** Skills a hero carries into battle (picked in the Character panel; new skills fill free slots). */

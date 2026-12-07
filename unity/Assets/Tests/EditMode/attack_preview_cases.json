@@ -86,13 +86,13 @@
   "cls": "rogue",
   "chapter": 3,
   "monster": "drift_wolf",
-  "perHit": 44,
+  "perHit": 22,
   "total": 44,
   "effect": "weak",
   "absorbed": false,
   "element": "energy",
-  "real": 44.05955107650023,
-  "hits": 2183
+  "real": 22.249774571686203,
+  "hits": 2218
  },
  {
   "name": "rogue, Cinder Fang, Old Snowmaw (Frost Shell)",
@@ -100,13 +100,13 @@
   "chapter": 3,
   "weapon": "cinder_fang",
   "monster": "old_snowmaw",
-  "perHit": 14,
+  "perHit": 7,
   "total": 14,
   "effect": "weak",
   "absorbed": false,
   "element": "fire",
-  "real": 13.611160318866252,
-  "hits": 2258
+  "real": 6.809461805555555,
+  "hits": 2304
  },
  {
   "name": "warrior, First Blood, mire toad (first hit bonus)",

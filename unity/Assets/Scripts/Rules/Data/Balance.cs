@@ -12,6 +12,7 @@ namespace Drakepg.Rules
         public double InnCost, StartingRecallScrolls;
         public CoachTuning Coach;
         public HandsTuning Hands;
+        public WeaponAttackTuning WeaponAttack;
         public double BaseHitChance, MinHitChance, MaxHitChance;
         public double BaseCritChance, CritPerDex, CritMultiplier;
         public double StatDamageScale, BaseFleeChance;
@@ -77,6 +78,22 @@ namespace Drakepg.Rules
     public class HandsTuning
     {
         public double OffhandDamage, TwoHandedDamage;
+    }
+
+    /// <summary>
+    /// What the weapon's kind does to the plain Attack (Items.AttackRule): a dagger strikes `Dagger.Strikes` times, each for
+    /// `Dagger.Share` of a hit; a staff or wand gives back `RodMp` MP when the Attack lands.
+    /// </summary>
+    public class WeaponAttackTuning
+    {
+        public DaggerAttackTuning Dagger;
+        public double RodMp;
+    }
+
+    public class DaggerAttackTuning
+    {
+        public int Strikes;
+        public double Share;
     }
 
     /// <summary>Town drivers (Travel.CoachStops): gold per room on the shortest road between two towns.</summary>

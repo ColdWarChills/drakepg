@@ -18,6 +18,13 @@
    "offhandDamage": 0.25,
    "twoHandedDamage": 1.25
   },
+  "weaponAttack": {
+   "dagger": {
+    "strikes": 2,
+    "share": 0.5
+   },
+   "rodMp": 2
+  },
   "baseFleeChance": 0.5,
   "maxLevel": 50,
   "skillSlots": 5,

@@ -8,6 +8,10 @@
  * `SIM_MONSTERS=bogmother,stormcoil npm run sim`: only the rows whose label mentions one of these words (Heroic and
  * tower rows included), and none of the reports: a tuning run in seconds. The numbers jitter a little against a full
  * run, since each table's dice are shared by its rows.
+ * `SIM_CELL_SEED=1 npm run sim`: every cell of the tables gets its own dice (a seed from its row and class), so a rule
+ * that changes one class's fights leaves the other columns byte for byte the same (to prove it, compare two runs).
+ * `SIM_NO_WEAPON_RULES=1 npm run sim`: the plain Attack as before the weapon rules (`BALANCE.weaponAttack`): a dagger
+ * strikes once, a staff or wand gives no MP. `npm run sim -- 400 "weapon attack"`: only the weapon rules' report.
  */
 import { BALANCE } from '../src/config';
 import { db, validateData } from '../src/data/db';
@@ -36,6 +40,12 @@ const MONSTER_FILTER = process.env.SIM_MONSTERS?.toLowerCase().split(',').map((s
 // SIM_HERO_PERKS="biting_cold,lingering_frost": every hero of the custom tables (`fights()`: Status rings, Perks ...)
 // also carries these perks, where its class has them. For reading a ring or a skill together with perks.
 const HERO_PERKS = (process.env.SIM_HERO_PERKS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+const CELL_SEED = !!process.env.SIM_CELL_SEED;
+if (process.env.SIM_NO_WEAPON_RULES) {
+  BALANCE.weaponAttack.dagger.strikes = 1;
+  BALANCE.weaponAttack.rodMp = 0;
+  console.log('SIM_NO_WEAPON_RULES: a dagger strikes once, a staff or wand gives no MP');
+}
 
 // SIM_SET="twin_cut.payoff=0.5,frost_lance.chance=0.5,cinder_ring.payoff=0.25": try a payoff bonus (a skill's, or a
 // status ring's on a plain ring), or the chance of a skill's first status, for this run only (a sizing run; the data
@@ -447,12 +457,13 @@ function table(title: string, all: Row[]): void {
   const rng = seeded(12345);
   console.log(`\n${title}`);
   console.log(`${'monster'.padEnd(20)} lv gear     | ` + ['warrior', 'mage', 'rogue'].map((c) => c.padEnd(40)).join(' | '));
-  for (const row of rows) {
+  rows.forEach((row, rowIndex) => {
     const n = row.runs ?? RUNS;
-    const cells = (['warrior', 'mage', 'rogue'] as ClassId[]).map((c) => {
-      const r = fight(row, c, rng);
+    const cells = (['warrior', 'mage', 'rogue'] as ClassId[]).map((c, classIndex) => {
+      const dice = CELL_SEED ? seeded(12345 + rowIndex * 101 + classIndex * 7) : rng;
+      const r = fight(row, c, dice);
       const hp = r.wins ? r.hpLeft / r.wins : 0;
-      const rnd = fight(row, c, rng, true);
+      const rnd = fight(row, c, dice, true);
       const rndHp = rnd.wins ? rnd.hpLeft / rnd.wins : 0;
       return `win${pct(r.wins / n)} hp${pct(hp)} t${(r.turns / n).toFixed(1).padStart(4)} pot${(r.potions / n).toFixed(1)} rnd${pct(rnd.wins / n)}${pct(rndHp)}`;
     });
@@ -460,7 +471,7 @@ function table(title: string, all: Row[]): void {
     const stripped = row.strip ? ` -${row.strip.elements.map((e) => e.slice(0, 2)).join('')}${row.strip.keepClass ? '+cls' : ''}` : '';
     const name = `${base}${row.noBooks ? ' -books' : ''}${row.lv1Only ? ' lv1sk' : ''}${stripped}${row.freeItems !== undefined ? ` p${row.potions}f${row.freeItems}` : ''}`;
     console.log(`${name.padEnd(20)} ${String(row.level).padStart(2)} ${row.gear.label.padEnd(8)} | ${cells.join(' | ')}`);
-  }
+  });
 }
 
 /** Favoured slots (`MonsterDef.favours`): per monster, the share of its gear drops in its slot, with and without the favour. */
@@ -879,7 +890,8 @@ function fights(
         const hits = events.filter((e) => e.kind === 'hit' && e.source === 'player' && !e.absorbed).length;
         on.all += hits;
         if (has) on.on += hits;
-        if (on.mp !== undefined) for (const e of events) if (e.kind === 'boon') on.mp += e.mp;
+        // A perk's or a worn piece's COMBO MP only (a staff's Attack MP is the weapon's, not theirs).
+        if (on.mp !== undefined) for (const e of events) if (e.kind === 'boon' && e.boon === 'comboMp') on.mp += e.mp;
         return events;
       };
       const attack = b.attack.bind(b);
@@ -1510,3 +1522,115 @@ table('Only the level 1 skill (no book read): ordinary monsters of levels 1-4 an
   { monster: 'bramble_bandit', level: 4, gear: STARTER, potions: 1, lv1Only: true },
   { monster: 'bramble_bandit', level: 4, gear: SHOP, potions: 1, lv1Only: true },
 ]);
+
+// The weapon's kind on the plain Attack (`BALANCE.weaponAttack`, `attackRule` in src/game/Items.ts).
+// 1. A dagger's strikes against a sword of the same tier: the same rogue holds each (the sword taken as a Pierce weapon,
+//    so the same stat and the same defense count and only the weapon and the rule differ), the first Attack of a fresh
+//    fight on a neutral dummy of the level's monster (no resists, huge HP), misses and crits counted. "1 hit": the same
+//    dagger as one plain hit (the rule before). One dice stream per column, so the shares are compared on the same rolls.
+// 2. A mage's casts per fight with the staff's or wand's MP back (2 MP) against none, in long fights at Lv 1, 5 and 10.
+function weaponAttackReport(): void {
+  if (MONSTER_FILTER || (ONLY && !'weapon attack'.includes(ONLY))) return;
+  const ATTACKS = Math.max(4000, RUNS * 20);
+  const shares = (process.env.SIM_DAGGER_SHARES ?? '0.48,0.5,0.55').split(',').map(Number);
+  const saved = { ...BALANCE.weaponAttack.dagger, rodMp: BALANCE.weaponAttack.rodMp };
+  const dummy = (id: string): MonsterDef => ({ ...db.monster(id), resists: {}, hp: 1e7 });
+  const perAttack = (level: number, weaponId: string, monsterId: string, asSword: boolean): number => {
+    const def = db.item(weaponId) as WeaponDef;
+    const was = { damageType: def.damageType, kind: def.kind };
+    if (asSword) Object.assign(def, { damageType: 'pierce', kind: 'sword' });
+    const one: Loadout = { label: 'w', weapon: { warrior: weaponId, mage: weaponId, rogue: weaponId }, armor: { warrior: null, mage: null, rogue: null } };
+    const m = dummy(monsterId);
+    const p = makePlayer('rogue', level, one, 0, 'health_potion', m, true);
+    const rng = seeded(2024);
+    let total = 0;
+    for (let i = 0; i < ATTACKS; i++) {
+      p.restoreFull();
+      const b = new Battle(p, m, rng);
+      for (const e of b.attack()) if (e.kind === 'hit' && e.source === 'player' && e.moveId === 'attack' && !e.absorbed) total += e.damage;
+    }
+    Object.assign(def, was);
+    return total / ATTACKS;
+  };
+  console.log(`\nWeapon attack 1: a dagger's Attack (${saved.strikes} strikes x share) against a sword of its tier, same rogue (sword as Pierce), ${ATTACKS} first Attacks on a neutral dummy; dmg per Attack, misses and crits in`);
+  console.log(`${'pair'.padEnd(38)} lv | sword | dagger 1 hit  | ${shares.map((s) => `x${s}`.padEnd(14)).join(' | ')}`);
+  const PAIRS: [string, string, number, string][] = [
+    ['training_sword', 'rusty_dagger', 1, 'mossling'],
+    ['training_sword', 'rusty_dagger', 3, 'thornback_boar'],
+    ['iron_sword', 'hunting_knife', 3, 'thornback_boar'],
+    ['iron_sword', 'hunting_knife', 5, 'bramble_bandit'],
+    ['iron_sword', 'tusk_dagger', 5, 'bramble_bandit'],
+    ['steel_broadsword', 'fenwatch_stiletto', 7, 'bog_lurker'],
+    ['steel_broadsword', 'fenwatch_stiletto', 10, 'sunken_revenant'],
+    ['tempered_longsword', 'ridgerunner_kris', 12, 'drift_wolf'],
+    ['tempered_longsword', 'ridgerunner_kris', 15, 'crag_ram'],
+  ];
+  for (const [sword, dagger, level, monster] of PAIRS) {
+    BALANCE.weaponAttack.dagger.strikes = saved.strikes;
+    const s = perAttack(level, sword, monster, true);
+    BALANCE.weaponAttack.dagger.strikes = 1;
+    const one = perAttack(level, dagger, monster, false);
+    BALANCE.weaponAttack.dagger.strikes = saved.strikes;
+    const cells = shares.map((share) => {
+      BALANCE.weaponAttack.dagger.share = share;
+      const d = perAttack(level, dagger, monster, false);
+      return `${d.toFixed(1).padStart(5)} ${pct(d / s)} ${(d / one - 1 >= 0 ? '+' : '') + Math.round((d / one - 1) * 100)}%`.padEnd(14);
+    });
+    BALANCE.weaponAttack.dagger.share = saved.share;
+    console.log(`${`${sword} / ${dagger}`.padEnd(38)} ${String(level).padStart(2)} | ${s.toFixed(1).padStart(5)} | ${one.toFixed(1).padStart(5)} ${pct(one / s)} | ${cells.join(' | ')}`);
+  }
+  console.log('  (each share cell: dmg per Attack, against the sword, against the same dagger as one hit)');
+
+  const RUNS_MP = Math.max(500, RUNS * 5);
+  console.log(`\nWeapon attack 2: a mage's staff or wand gives ${saved.rodMp} MP back on a landed Attack: mp0 = none, mp${saved.rodMp} = the rule (${RUNS_MP} fights per cell, same dice)`);
+  console.log(`${'monster'.padEnd(20)} lv gear     | arm  | win   turns casts attacks  MP back | cast share`);
+  const MAGE_ROWS: Row[] = [
+    { monster: 'hedge_troll', level: 1, gear: BARE, potions: 2 },
+    { monster: 'millstone_crab', level: 1, gear: BARE, potions: 2 },
+    { monster: 'mossling', level: 1, gear: STARTER, potions: 1 },
+    { monster: 'thornback_boar', level: 3, gear: STARTER, potions: 1 },
+    { monster: 'thornheart', level: 5, gear: SHOP, potions: 3 },
+    { monster: 'bramble_bandit', level: 5, gear: SHOP, potions: 1 },
+    { monster: 'bogmother', level: 8, gear: SHOP2, potions: 3, potion: GREATER },
+    { monster: 'stormcoil', level: 10, gear: SHOP2, potions: 3, potion: GREATER },
+    { monster: 'stormcoil', level: 10, gear: ENERGY2, potions: 3, potion: GREATER },
+    { monster: 'sunken_revenant', level: 10, gear: SHOP2, potions: 1, potion: GREATER },
+  ];
+  for (const row of MAGE_ROWS) {
+    for (const mp of [0, saved.rodMp]) {
+      BALANCE.weaponAttack.rodMp = mp;
+      const rng = seeded(9100);
+      const m = db.monster(row.monster);
+      let wins = 0, turns = 0, casts = 0, attacks = 0, back = 0;
+      for (let i = 0; i < RUNS_MP; i++) {
+        const p = makePlayer('mage', row.level, row.gear, row.potions, row.potion ?? 'health_potion', m);
+        const b = new Battle(p, m, rng);
+        const attack = b.attack.bind(b);
+        const skill = b.useSkill.bind(b);
+        b.attack = () => {
+          attacks++;
+          const events = attack();
+          for (const e of events) if (e.kind === 'boon' && e.boon === 'weaponMp') back += e.mp;
+          return events;
+        };
+        b.useSkill = (id: string) => {
+          if (db.skill(id).kind === 'damage') casts++;
+          return skill(id);
+        };
+        let t = 0;
+        while (!b.isOver && t < 60) {
+          act(b);
+          t++;
+        }
+        if (b.state === 'victory') wins++;
+        turns += t;
+      }
+      const n = RUNS_MP;
+      const label = mp === 0 ? 'mp0 ' : `mp${mp} `;
+      console.log(`${row.monster.padEnd(20)} ${String(row.level).padStart(2)} ${row.gear.label.padEnd(8)} | ${label} | ${pct(wins / n)} ${(turns / n).toFixed(1).padStart(5)} ${(casts / n).toFixed(2).padStart(5)} ${(attacks / n).toFixed(2).padStart(7)} ${(back / n).toFixed(1).padStart(8)} | ${pct(casts / Math.max(1, turns))}`);
+    }
+  }
+  BALANCE.weaponAttack.rodMp = saved.rodMp;
+  console.log('  (casts = damage skills used per fight; cast share = damage casts / turns)');
+}
+weaponAttackReport();

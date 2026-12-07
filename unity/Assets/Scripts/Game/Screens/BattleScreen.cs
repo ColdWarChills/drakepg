@@ -1602,12 +1602,19 @@ namespace Drakepg
             var p = battle.Player;
             var el = hit.Element != null ? $"{Db.Data.ElementLabels[hit.Element]} " : "";
             string what;
+            var effect = hit.Effect != null ? $" ({EffectLabels[hit.Effect]})" : "";
             if (hit.Absorbed) what = $"it absorbs {el.Trim()}: heals it";
             else if (hit.PerHit <= 0) what = $"no damage: immune to {el.Trim()}";
-            else what = $"~{JsMath.Str(hit.PerHit)} {el}dmg{(hit.Effect != null ? $" ({EffectLabels[hit.Effect]})" : "")}";
+            // A dagger's strikes: each one's damage ("~2 x 14 dmg"), or the sum when a shell breaks partway.
+            else if (hit.Hits > 1 && hit.Differ) what = $"{hit.Hits} quick strikes, ~{JsMath.Str(hit.Total)} {el}dmg in all{effect}";
+            else if (hit.Hits > 1) what = $"{hit.Hits} quick strikes, ~{hit.Hits} x {JsMath.Str(hit.PerHit)} {el}dmg{effect}";
+            else what = $"~{JsMath.Str(hit.PerHit)} {el}dmg{effect}";
             var deals = !hit.Absorbed && hit.PerHit > 0;
             var proc = p.Weapon?.Proc;
-            if (deals && proc != null) what += $" + {proc.Name} {JsMath.Round(p.ProcChance * 100)}%";
+            if (deals && proc != null) what += $" + {proc.Name} {JsMath.Round(p.ProcChance * 100)}%{(hit.Hits > 1 ? " once" : "")}";
+            // The weapon's own Attack rule in full (a staff's MP back; a dagger's strikes are already in the number).
+            var rule = Items.AttackRule(p.Weapon);
+            if (rule != null && rule.Mp > 0) what += $" · +{JsMath.Str(rule.Mp)} MP when it lands";
             var gear = deals ? battle.GearPayoffNow() + battle.BoonPayoffNow() : 0;
             if (gear > 0) what += $" · +{JsMath.Round(gear * 100)}% on its status";
             var first = deals && battle.OpenerNow > 0 ? $" · first hit +{JsMath.Round(battle.OpenerNow * 100)}%" : "";
@@ -1676,6 +1683,8 @@ namespace Drakepg
                 buttons.Add(new MenuButton
                 {
                     Label = "Attack", Icon = "sword", Main = true, Run = () => Act(() => battle.Attack(), "attack"),
+                    // The weapon's rule in a few words ("2 strikes", "+2 MP"); plain weapons have none.
+                    Sub = Items.AttackRule(p.Weapon)?.Short,
                     Hover = AttackHover(attackHit), Mark = attackHit.Total > 0 ? attackHit.Total : (double?)null,
                 });
                 buttons.Add(new MenuButton { Label = "Skills", Icon = "book", Sub = fresh > 0 ? $"{fresh} NEW" : null, Glow = glowNow, Run = () => ShowMenu("skills") });
@@ -2414,6 +2423,14 @@ namespace Drakepg
                 case "rage":
                 {
                     Float(PlayerX + 70, GroundY - 170, $"Rage +{JsMath.Str(e.Mp)} MP", Palette.TextMagic, 22);
+                    ShowMp();
+                    break;
+                }
+                case "boon" when e.Boon == "weaponMp":
+                {
+                    // A staff's or wand's Attack landed: its MP back, small on the hero like Rage's.
+                    Float(PlayerX + 70, GroundY - 170, $"+{JsMath.Str(e.Mp)} MP", Palette.TextMagic, 22);
+                    PushLog($"Your {battle.Player.Weapon?.Name ?? "weapon"}: +{JsMath.Str(e.Mp)} MP.");
                     ShowMp();
                     break;
                 }

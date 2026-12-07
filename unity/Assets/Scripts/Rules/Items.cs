@@ -101,6 +101,39 @@ namespace Drakepg.Rules
         }
 
         /// <summary>
+        /// What the weapon's kind does to the plain Attack (Balance.WeaponAttack; attackRule in Items.ts). `Strikes`/`Share`:
+        /// a dagger's quick strikes, each for that share of a hit. `Mp`: a staff's or wand's MP back when the Attack lands.
+        /// `Short`: the Attack button's line; `Text`: its hover and the item card.
+        /// </summary>
+        public class AttackRuleInfo
+        {
+            public int Strikes;
+            public double Share, Mp;
+            public string Short, Text;
+        }
+
+        /// <summary>The weapon's Attack rule, or null for a plain one (sword, axe, hammer, bare hands).</summary>
+        public static AttackRuleInfo AttackRule(ItemDef def)
+        {
+            if (def == null || !def.IsWeapon) return null;
+            var kind = Db.WeaponKind(def);
+            var w = B.WeaponAttack;
+            if (w == null) return null;
+            if (kind == "dagger" && w.Dagger != null && w.Dagger.Strikes > 1)
+            {
+                var pct = JsMath.Round(w.Dagger.Share * 100);
+                return new AttackRuleInfo
+                {
+                    Strikes = w.Dagger.Strikes, Share = w.Dagger.Share, Short = $"{w.Dagger.Strikes} strikes",
+                    Text = $"Attack: {w.Dagger.Strikes} quick strikes, each {JsMath.Str(pct)}% of a hit",
+                };
+            }
+            if ((kind == "staff" || kind == "wand") && w.RodMp > 0)
+                return new AttackRuleInfo { Strikes = 1, Share = 1, Mp = w.RodMp, Short = $"+{JsMath.Str(w.RodMp)} MP", Text = $"Attack: +{JsMath.Str(w.RodMp)} MP when it lands" };
+            return null;
+        }
+
+        /// <summary>
         /// The hands, as the rules see them (hands() in Items.ts). `main`: the slot of the weapon that strikes (the main
         /// hand's, or the off hand's when the main hand is empty); its damage type, element, special and Crit line are the
         /// hero's. `off`: a second one-handed weapon fights along: `Balance.Hands.OffhandDamage` of its damage is added,
