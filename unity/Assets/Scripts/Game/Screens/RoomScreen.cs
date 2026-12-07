@@ -2039,6 +2039,9 @@ namespace Drakepg
             {
                 // the screen fades out with him where he is: the paper hero's run holds too
                 playerDoll?.Hold();
+                // a burst's streaks don't hang in the air through the fade (MovePlayer, which moves them, stops here)
+                dashTrail?.Remove();
+                dashTrail = null;
                 return;
             }
             var blocked = ModalOpen;
@@ -2324,6 +2327,7 @@ namespace Drakepg
             if (burst && dashing && meant.magnitude > 2 && new Vector2(p.X - x0, p.Y - y0).magnitude < meant.magnitude * 0.3f) EndDash();
             Place(p);
             DashLook(p, dt);
+            FollowDashTrail(p, dt);
             WalkDoll(p, x0, y0, dt);
             if (boss != null)
             {
@@ -2479,15 +2483,53 @@ namespace Drakepg
             t.localScale = new Vector3(s.x * (1 + 0.05f * k * side), s.y * (1 - 0.03f * k * side), s.z);
         }
 
-        /// <summary>A burst's start: the whoosh, a puff of dust at the push-off foot, streaks behind a sideways one, two fading copies.</summary>
+        /// <summary>A burst's start: the whoosh, paper scraps kicked back from the feet, streaks behind a sideways one, two fading copies.</summary>
         void DashFx(Actor p)
         {
             Sfx.Play("dash");
-            var back = Math.Abs(dashDir.x) > 0.1f ? -Math.Sign(dashDir.x) : -p.Facing;
-            Fx.Dust(World, p.X + back * 22, p.Y, 6);
-            if (Math.Abs(dashDir.x) > 0.3f) Fx.SpeedLines(World, p.X, p.Y, Math.Sign(dashDir.x), DashTint);
+            dashTrail?.Remove();
+            dashTrail = null;
+            dashFrom = new Vector2(p.X, p.Y);
+            Fx.DashScraps(World, p.X, p.Y, -new Vector2(dashDir.x, dashDir.y * 0.7f));
+            // streaks for a sideways or slanted burst; straight up or down they would lie along his own body
+            if (Math.Abs(dashDir.x) > 0.3f) dashTrail = new Fx.DashTrail(World, DashTint);
             Anim.After(0.04f, () => DashGhost(0.3f));
             Anim.After(0.1f, () => DashGhost(0.2f));
+        }
+
+        /// <summary>The streaks of the burst under way (or still thinning out after it), and where it began.</summary>
+        Fx.DashTrail dashTrail;
+        Vector2 dashFrom;
+        float trailFade = 1;
+
+        /// <summary>The burst's streaks follow him while it lasts (after Place), then thin out quickly.</summary>
+        void FollowDashTrail(Actor p, float dt)
+        {
+            var trail = dashTrail;
+            if (trail == null) return;
+            if (p.Fig == null || leaving)
+            {
+                trail.Remove();
+                dashTrail = null;
+                return;
+            }
+            if (!dashing)
+            {
+                trailFade -= dt / 0.08f;
+                trail.Fade(trailFade);
+                if (trail.Gone)
+                {
+                    dashTrail = null;
+                    return;
+                }
+            }
+            else trailFade = 1;
+            // his height as Place draws him
+            var t = Mathf.Clamp01((p.Y - Top) / (Bottom - Top));
+            var height = p.Height * p.Scale * (0.9f + 0.1f * t);
+            var covered = new Vector2(p.X - dashFrom.x, p.Y - dashFrom.y).magnitude;
+            var grow = dash != null && dashing ? Mathf.SmoothStep(0, 1, Mathf.Clamp01((float)dash.Progress / 0.35f)) : 1;
+            trail.Follow(p.X, p.Y, height, new Vector2(dashDir.x, dashDir.y * 0.7f), covered, p.Fig.Order, grow);
         }
 
         /// <summary>A see-through copy of the hero where he is now, fading behind him (the paper hero leaves a copy of its picture).</summary>
