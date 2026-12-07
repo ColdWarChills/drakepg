@@ -130,16 +130,25 @@ namespace Drakepg
             var bx = W / 2 - (2 * sw + qw + 2 * gap) / 2;
             // Keys: Save is the main button (E / Space / Enter); O for Options and Q for Save and quit, unless the hero's
             // four page keys were moved onto them in Options (then the mouse's only).
-            UiKeys.Confirm(new UiButton(c, bx + sw / 2, by, "Save", hooks.Save, sw, 52, 19));
-            UiKeys.Fixed(new UiButton(c, bx + sw + gap + sw / 2, by, "Options", () => Then(hooks.Options), sw, 52, 19), UnityEngine.InputSystem.Key.O,
-                live: PageKeys);
-            UiKeys.Fixed(new UiButton(c, bx + 2 * (sw + gap) + qw / 2, by, "Save and quit to title", () => Then(hooks.Quit), qw, 52, 19),
-                UnityEngine.InputSystem.Key.Q, live: PageKeys);
+            MenuKeys(new UiButton(c, bx + sw / 2, by, "Save", hooks.Save, sw, 52, 19),
+                new UiButton(c, bx + sw + gap + sw / 2, by, "Options", () => Then(hooks.Options), sw, 52, 19),
+                new UiButton(c, bx + 2 * (sw + gap) + qw / 2, by, "Save and quit to title", () => Then(hooks.Quit), qw, 52, 19));
             return modal;
+        }
+
+        /// <summary>The Menu page's three keys: Save on E / Space / Enter, O for Options, Q for Save and quit (each left to the mouse when a page key, or for Quit the potion's key, is on it).</summary>
+        public static void MenuKeys(UiButton save, UiButton options, UiButton quit)
+        {
+            UiKeys.Confirm(save);
+            UiKeys.Fixed(options, UnityEngine.InputSystem.Key.O, live: PageKeys);
+            UiKeys.Fixed(quit, UnityEngine.InputSystem.Key.Q, live: QuitLive);
         }
 
         /// <summary>The Controls actions the Menu page answers to besides its own letters.</summary>
         static readonly string[] PageKeys = { "character", "bag", "spellbook", "map" };
+
+        /// <summary>Quit also stays off the potion's key (Q by default): Esc then Q out of a room's habit must not quit.</summary>
+        static readonly string[] QuitLive = PageKeys.Append("potion").ToArray();
 
         static void Section(VisualElement c, float x, float y, string text) => Ui.Text(c, x, y, text, 17, Palette.TextDim, true);
 

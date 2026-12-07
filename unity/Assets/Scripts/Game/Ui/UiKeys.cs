@@ -85,6 +85,9 @@ namespace Drakepg
             /// <summary>Step the tabs by +1 / -1; null: Tab is not the grid's.</summary>
             public Action<int> Tab;
             public int Frame;
+            /// <summary>The first cell of the page shown, and the cells on a page (0: one page): the first arrow starts there when nothing on it is picked.</summary>
+            public Func<int> PageStart;
+            public int PageSize;
         }
 
         static readonly List<Binding> bindings = new List<Binding>();
@@ -188,12 +191,15 @@ namespace Drakepg
         /// <summary>
         /// Where an arrow takes the pick in a grid filled from its first cell (`count` filled, `cols` across; cells past a
         /// page carry on to the next): left / right one cell, up / down a row; down into a part-filled row lands on its
-        /// last cell; at an edge the pick stays. Nothing picked (-1): the first cell.
+        /// last cell; at an edge the pick stays. Nothing picked (-1), or the pick on another page than the one shown
+        /// (`pageStart`, `pageSize` cells; 0: one page): the first cell of the page shown.
         /// </summary>
-        public static int GridStep(int at, int count, int cols, int dx, int dy)
+        public static int GridStep(int at, int count, int cols, int dx, int dy, int pageStart = 0, int pageSize = 0)
         {
             if (count <= 0) return -1;
-            if (at < 0 || at >= count) return 0;
+            var first = pageStart > 0 && pageStart < count ? pageStart : 0;
+            if (at < 0 || at >= count) return first;
+            if (pageSize > 0 && (at < first || at >= first + pageSize)) return first;
             if (dx != 0) return Mathf.Clamp(at + dx, 0, count - 1);
             if (dy < 0) return at - cols >= 0 ? at - cols : at;
             if (dy > 0)
@@ -222,7 +228,7 @@ namespace Drakepg
             // The press that opened the window: taken, nothing moves.
             if (frame <= g.Frame) return (at, 0);
             if (tab) return (at, shift ? -1 : 1);
-            return (GridStep(at, g.Count(), g.Cols, dx, dy), 0);
+            return (GridStep(at, g.Count(), g.Cols, dx, dy, g.PageStart?.Invoke() ?? 0, g.PageSize), 0);
         }
 
         /// <summary>Whether `e` is inside `scope` (or is it).</summary>

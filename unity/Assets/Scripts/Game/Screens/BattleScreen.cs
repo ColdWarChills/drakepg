@@ -1740,25 +1740,28 @@ namespace Drakepg
                     .OrderBy(e => battle.Tutorial && e.ItemId == "health_potion" ? 0 : 1).Take(5).ToList();
                 // Each row says whether drinking it now ends the turn (the fight's first item is free, Battle.FreeItems).
                 var freeNow = battle.FreeItemsLeft > 0;
-                var turnWord = freeNow ? "Free" : "Ends turn";
+                var noItems = battle.NoItems;
                 foreach (var entry in usable)
                 {
                     var item = Db.Item(entry.ItemId);
                     // In the tutorial fight a healing potion refills everything, and its row and hover say so.
                     var fills = battle.Tutorial && item.Restore.Hp is double th && th != 0;
+                    var (sub, hover) = ItemRowText(item.Name, item.Description, entry.Qty, fills, freeNow, noItems);
                     buttons.Add(new MenuButton
                     {
-                        Label = item.Name, Sub = fills ? $"x{entry.Qty} · full HP + MP · {turnWord}" : $"x{entry.Qty} · {turnWord}",
-                        Hover = $"{item.Name}: {(fills ? "refills all your HP and MP in this fight." : item.Description)} {(freeNow ? "Free: you still act this turn." : "Ends your turn.")}", Icon = "potion", ArtIcon = "icon_" + item.Id,
+                        Label = item.Name, Sub = sub, Hover = hover, Enabled = !noItems, Icon = "potion", ArtIcon = "icon_" + item.Id,
                         Accent = item.IconColor.HasValue ? Design.Hex(item.IconColor.Value) : (Color?)null,
                         Run = () =>
                         {
-                            if (!battle.CanUseItem(item.Id)) PushLog($"{item.Name} would have no effect right now.");
+                            if (battle.NoItems) PushLog(NoPotionsLine + ".");
+                            else if (!battle.CanUseItem(item.Id)) PushLog($"{item.Name} would have no effect right now.");
                             else Act(() => battle.UseItem(item.Id), "item:" + item.Id);
                         },
                     });
                 }
                 if (usable.Count == 0) PushLog("You have no usable items.");
+                // A Spire floor with No Potions: the rows are off, and the log says why.
+                else if (noItems) PushLog(NoPotionsLine + ".");
                 buttons.Add(new MenuButton { Label = "Back", Icon = "back", Run = () => ShowMenu("main") });
             }
 
@@ -1851,6 +1854,22 @@ namespace Drakepg
                     UiMotion.SlideIn(holder, new Vector2(54, 0), 0.26f, i * 0.035f);
                 }
             }
+        }
+
+        /// <summary>The Items list's line when the Spire floor forbids potions (Battle.NoItems).</summary>
+        public const string NoPotionsLine = "No potions on this floor";
+
+        /// <summary>
+        /// An Items row's small line and hover: how many, whether it ends the turn (the fight's first item is free), the
+        /// tutorial's full refill; on a No Potions floor only that.
+        /// </summary>
+        public static (string sub, string hover) ItemRowText(string name, string description, int qty, bool fills, bool freeNow, bool noItems)
+        {
+            if (noItems) return (NoPotionsLine, $"{name}: {NoPotionsLine}.");
+            var turnWord = freeNow ? "Free" : "Ends turn";
+            var sub = fills ? $"x{qty} · full HP + MP · {turnWord}" : $"x{qty} · {turnWord}";
+            var hover = $"{name}: {(fills ? "refills all your HP and MP in this fight." : description)} {(freeNow ? "Free: you still act this turn." : "Ends your turn.")}";
+            return (sub, hover);
         }
 
         /// <summary>

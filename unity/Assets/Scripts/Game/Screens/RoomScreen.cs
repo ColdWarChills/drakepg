@@ -3155,7 +3155,14 @@ namespace Drakepg
                 modal.Close();
                 RecallTo();
             }, 220);
-            new UiButton(modal.Content, 440, 225, "Not now", () => modal.Close(), 220);
+            RecallKeys(new UiButton(modal.Content, 440, 225, "Not now", () => modal.Close(), 220));
+        }
+
+        /// <summary>The Recall question's keys: E / Space / Enter and Esc answer Not now; Read it spends a scroll, so it is the mouse's.</summary>
+        public static void RecallKeys(UiButton notNow)
+        {
+            UiKeys.Confirm(notNow);
+            UiKeys.Cancel(notNow, false);
         }
 
         void RecallTo()

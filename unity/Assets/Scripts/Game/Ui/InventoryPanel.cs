@@ -423,7 +423,10 @@ namespace Drakepg
                 // Keys: Esc closes (drawn by the X); the arrows pick a cell as a click does, E / Space / Enter press the
                 // card's main button; Tab steps the tabs (the bag's All / Weapons ..., the shop's Buy / Sell / Rework).
                 Modal.EscTag();
-                UiKeys.MakeGrid(Modal.Root, Cols, () => entries.Count, () => entries.FindIndex(e => e.Key == selected), KeyPick, TabStep, TabLive);
+                var grid = UiKeys.MakeGrid(Modal.Root, Cols, () => entries.Count, () => entries.FindIndex(e => e.Key == selected), KeyPick, TabStep, TabLive);
+                // Paged with the mouse and nothing picked on this page: the first arrow starts on this page, not page 1.
+                grid.PageStart = () => page * PerPage;
+                grid.PageSize = PerPage;
                 Render();
             }
 

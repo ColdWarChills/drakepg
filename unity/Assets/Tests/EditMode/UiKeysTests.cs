@@ -269,6 +269,74 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void TheMenuPagesQuitStaysOffThePotionsKey()
+        {
+            var page = new VisualElement();
+            var options = Button(page, "Options", null);
+            var quit = Button(page, "Save and quit to title", null);
+            HubPanel.MenuKeys(Button(page, "Save", null), options, quit);
+            Assert.IsNull(quit.KeyTagText, "Q drinks a potion in a room: Quit has no key and no tag");
+            Assert.IsFalse(UiKeys.Decide(page, UiKeys.All, Down(Key.Q), 5, 1).took, "Esc then Q does nothing on the Menu page");
+            Assert.AreEqual("O", options.KeyTagText, "Options keeps O");
+            // The potion moved off Q in Options: Quit has Q again.
+            UiKeys.Clear();
+            Controls.Read("potion=R");
+            var page2 = new VisualElement();
+            var quit2 = Button(page2, "Save and quit to title", null);
+            HubPanel.MenuKeys(Button(page2, "Save", null), Button(page2, "Options", null), quit2);
+            Assert.AreEqual("Q", quit2.KeyTagText);
+            Assert.AreSame(quit2, UiKeys.Decide(page2, UiKeys.All, Down(Key.Q), 5, 1).fire?.Button);
+            Controls.Read("");
+        }
+
+        [Test]
+        public void AnArrowStartsOnThePageShown()
+        {
+            var bag = new VisualElement();
+            var picked = -1;
+            var page = 1;
+            var grid = UiKeys.MakeGrid(bag, 6, () => 40, () => picked, i => picked = i, d => { });
+            grid.PageStart = () => page * 30;
+            grid.PageSize = 30;
+            Assert.AreEqual((30, 0), UiKeys.DecideGrid(bag, grid, Down(Key.RightArrow), false, 1), "page 2, nothing picked: the first arrow picks cell 30");
+            picked = 3;
+            Assert.AreEqual((30, 0), UiKeys.DecideGrid(bag, grid, Down(Key.DownArrow), false, 1), "the pick on page 1, page 2 shown: starts on page 2");
+            picked = 33;
+            Assert.AreEqual((34, 0), UiKeys.DecideGrid(bag, grid, Down(Key.RightArrow), false, 1), "a pick on the page shown steps as before");
+            page = 0;
+            picked = 29;
+            Assert.AreEqual((30, 0), UiKeys.DecideGrid(bag, grid, Down(Key.RightArrow), false, 1), "stepping off the page's end still carries on to the next");
+            picked = -1;
+            Assert.AreEqual((0, 0), UiKeys.DecideGrid(bag, grid, Down(Key.RightArrow), false, 1), "page 1, nothing picked: cell 0");
+        }
+
+        [Test]
+        public void TheRecallQuestionsNotNowAnswersTheKeys_ReadItIsTheMouses()
+        {
+            var window = new VisualElement();
+            var read = Button(window, "Read it", null);
+            var notNow = Button(window, "Not now", null);
+            RoomScreen.RecallKeys(notNow);
+            foreach (var k in new[] { Key.E, Key.Space, Key.Enter, Key.Escape })
+                Assert.AreSame(notNow, UiKeys.Decide(window, UiKeys.All, Down(k), 5, 1).fire?.Button, k.ToString());
+            Assert.AreEqual("E", notNow.KeyTagText, "the key is drawn on Not now");
+            Assert.IsNull(read.KeyTagText, "Read it spends a scroll: no key");
+            Assert.IsFalse(UiKeys.All.Any(b => b.Button == read));
+        }
+
+        [Test]
+        public void ANoPotionsFloorsItemRowsSaySo()
+        {
+            var (sub, hover) = BattleScreen.ItemRowText("Health Potion", "Heals.", 3, false, false, true);
+            Assert.AreEqual("No potions on this floor", sub);
+            Assert.AreEqual("Health Potion: No potions on this floor.", hover);
+            StringAssert.DoesNotContain("Ends", sub + hover);
+            // Any other fight: as before.
+            Assert.AreEqual(("x3 · Ends turn", "Health Potion: Heals. Ends your turn."), BattleScreen.ItemRowText("Health Potion", "Heals.", 3, false, false, false));
+            Assert.AreEqual("x3 · Free", BattleScreen.ItemRowText("Health Potion", "Heals.", 3, false, true, false).sub);
+        }
+
+        [Test]
         public void AKeyPressGoesTheMousesWay()
         {
             var window = new VisualElement();
