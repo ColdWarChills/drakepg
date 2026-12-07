@@ -69,7 +69,28 @@ namespace Drakepg
             SetupUi();
         }
 
-        void Start() => Go(new TitleScreen(), 0);
+        /// <summary>
+        /// The Title, after the studio splash once per launch (Core/BootSplash.cs: not in tests, self-tests or the editor
+        /// unless switched on). Without it the Title shows at once, as before; after it the Title is made a frame later
+        /// (so the key that skipped it, or one pressed on its last frame, presses nothing) and fades in from black.
+        /// </summary>
+        void Start()
+        {
+            if (!BootSplash.Begin(() => StartCoroutine(TitleNextFrame()))) Go(new TitleScreen(), 0);
+        }
+
+        IEnumerator TitleNextFrame()
+        {
+            // Black under the splash's last frame, until the Title's fade-in takes it away.
+            if (fade.parent == null) DesignRoot.Add(fade);
+            fade.style.opacity = 1;
+            yield return null;
+            fadeFrom = 1;
+            Go(new TitleScreen(), 0);
+        }
+
+        /// <summary>The next fade's start, when its opacity was set this frame (resolvedStyle lags a layout pass).</summary>
+        float? fadeFrom;
 
         void SetupCamera()
         {
@@ -180,7 +201,8 @@ namespace Drakepg
 
         Task FadeTo(float to, float duration)
         {
-            var from = fade.resolvedStyle.opacity;
+            var from = fadeFrom ?? fade.resolvedStyle.opacity;
+            fadeFrom = null;
             if (fade.parent == null) DesignRoot.Add(fade);
             fade.BringToFront();
             fade.pickingMode = to > 0 ? PickingMode.Position : PickingMode.Ignore;
