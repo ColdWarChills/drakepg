@@ -39,6 +39,14 @@ namespace Drakepg.Rules
         }
 
         /// <summary>
+        /// The bag pieces "Sell junk" sells: graded under `below` (Standard and Fair), not locked, no Sigil, not reinforced,
+        /// and never one that always asks on a right click (AlwaysAsk: for an empty slot, or better than what is worn).
+        /// </summary>
+        public static List<Gear> Junk(Player player, double below) =>
+            player.Data.Gear.Where(g => g.Locked != true && g.Sigil == null && (g.Plus ?? 0) == 0
+                && Items.Grade(Items.GearDef(g), g.Rolls, g.Sigil) < below && AlwaysAsk(player, Items.GearDef(g), g) == null).ToList();
+
+        /// <summary>
         /// A shop piece's one mark, or null: worn (he wears that very item), owned (one is in the bag), empty (nothing is
         /// worn in its slot) or better (IsBetter at the shop's Standard rolls). Gear only.
         /// </summary>

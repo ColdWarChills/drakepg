@@ -692,9 +692,8 @@ namespace Drakepg
 
                 if (mode == "sell")
                 {
-                    var junk = player.Data.Gear
-                        .Where(g => g.Locked != true && g.Sigil == null && (g.Plus ?? 0) == 0 && Items.Grade(Items.GearDef(g), g.Rolls, g.Sigil) < JunkBelow)
-                        .ToList();
+                    // Never a piece that always asks on a right click (for an empty slot, or better than worn).
+                    var junk = Shop.Junk(player, JunkBelow);
                     var value = junk.Sum(g => Items.SellValue(Items.GearDef(g), g));
                     new UiButton(c, 150, 310, "Sell junk", () =>
                     {
@@ -1603,11 +1602,13 @@ namespace Drakepg
                 }
 
                 // Value and buttons.
+                // A level book is never sold, so it shows no price.
                 var valueText = entry.Kind == EntryKind.Stock
                     ? $"Price {N(entry.Def.Price)} g"
                     : entry.Sold != null ? $"Sold for {N(entry.Sold.Gold)} g"
+                    : Player.IsLevelBook(entry.Def?.Id) ? null
                     : $"Sells for {N(entry.IsGear ? Items.SellValue(entry.Def, entry.Gear) : Items.SellValue(entry.Def))} g";
-                Ui.Text(card, left, CardH - 92, valueText, 16, Palette.TextGold);
+                if (valueText != null) Ui.Text(card, left, CardH - 92, valueText, 16, Palette.TextGold);
 
                 var buttons = new List<CardButton>();
                 void Add(string label, Action run, bool enabled = true) => buttons.Add(new CardButton { Label = label, Run = run, Enabled = enabled });

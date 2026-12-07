@@ -10135,7 +10135,7 @@
     },
     {
      "side": "back",
-     "x": 2420,
+     "x": 2360,
      "to": "frostfang_pass",
      "label": "Frostfang Pass",
      "blocker": "snowdrift"

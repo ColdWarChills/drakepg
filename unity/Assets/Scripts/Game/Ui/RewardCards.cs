@@ -61,7 +61,7 @@ namespace Drakepg
             return layer;
         }
 
-        const float ListTop = 244, RowStep = 26, PointsY = 432, ButtonY = 492, PurposeY = 534;
+        const float RowStep = 34, PointsY = 432, ButtonY = 492, PurposeY = 534;
 
         /// <summary>
         /// Draws the page into `root`; returns its "Level Up!" title (for the intro). `undo` (null: none to take back)
@@ -77,23 +77,26 @@ namespace Drakepg
 
             // What grew (each stat's growth shows on its own button below). No skill is named here: a level's skill book is
             // handed over back in the room, on a card of its own (Books.HandOverLevelBook, RoomScreen).
+            // The rows are centred on the hero's middle (3 rows, 4 with a perk), so no empty gap sits under them since the
+            // skill lines left the page.
             const float x0 = cx - 100;
-            var y = ListTop;
+            var newPerk = player.ClassDef.Perks.Any(pair => before.Level < pair.Level && pair.Level <= player.Level);
+            var rows = newPerk ? 4 : 3;
+            var y = HeroY - 190 / 2f - (rows - 1) * RowStep / 2;
             foreach (var (label, from, to) in new[] { ("Max HP", before.MaxHp, player.MaxHp), ("Max MP", before.MaxMp, player.MaxMp) })
             {
-                Ui.Text(root, x0, y, label, 20, ay: 0.5f);
-                Ui.Text(root, x0 + 170, y, JsMath.Str(from), 20, Palette.TextDim, false, 1, 0.5f);
-                Ui.Text(root, x0 + 196, y, "→", 20, Palette.TextDim, false, 0.5f, 0.5f);
-                Ui.Text(root, x0 + 222, y, JsMath.Str(to), 20, Palette.TextGood, true, 0, 0.5f);
+                Ui.Text(root, x0, y, label, 22, ay: 0.5f);
+                Ui.Text(root, x0 + 180, y, JsMath.Str(from), 22, Palette.TextDim, false, 1, 0.5f);
+                Ui.Text(root, x0 + 208, y, "→", 22, Palette.TextDim, false, 0.5f, 0.5f);
+                Ui.Text(root, x0 + 236, y, JsMath.Str(to), 22, Palette.TextGood, true, 0, 0.5f);
                 y += RowStep;
             }
-            Ui.Text(root, x0, y, "HP and MP restored", 18, Palette.TextGood, false, 0, 0.5f);
+            Ui.Text(root, x0, y, "HP and MP restored", 20, Palette.TextGood, false, 0, 0.5f);
             y += RowStep;
             // A level that reaches one of the class's perk levels also asks for a pick (one more row of the list).
-            var newPerk = player.ClassDef.Perks.Any(pair => before.Level < pair.Level && pair.Level <= player.Level);
             if (newPerk)
             {
-                Ui.Text(root, x0, y, "New: pick a perk", 20, Palette.TextGold, true, 0, 0.5f);
+                Ui.Text(root, x0, y, "New: pick a perk", 22, Palette.TextGold, true, 0, 0.5f);
                 y += RowStep;
             }
             // No "Coming up" line: it named the next level's skill, and skills now arrive as books, one at a time.

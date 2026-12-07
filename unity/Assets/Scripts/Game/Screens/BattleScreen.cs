@@ -315,10 +315,13 @@ namespace Drakepg
             // The gate guard's fight is the tutorial: low HP points at the potion, and the potion refills HP and MP (his note 3, 2026-12-06).
             // A hero out of health potions gets one, so the fight can't be failed for lack of it.
             var guardRoom = back.TowerFloor == 0 && Db.HasRoom(back.RoomId) ? Db.Room(back.RoomId) : null;
+            var potionGiven = false;
             if (guardRoom != null && Travel.IsGuard(guardRoom) && !Session.Player.Data.GuardsBeaten.Contains(back.RoomId))
             {
                 battle.Tutorial = true;
-                if (Session.Player.CountItem("health_potion") == 0) Session.Player.AddItem("health_potion", 1);
+                // Said in the fight's log, so the potion doesn't just appear.
+                potionGiven = Session.Player.CountItem("health_potion") == 0;
+                if (potionGiven) Session.Player.AddItem("health_potion", 1);
             }
             busy = true;
 
@@ -389,6 +392,7 @@ namespace Drakepg
                         : monster.Tough
                             ? $"A tough {monster.Name} (Lv {monster.Level}) blocks the way! Hit it where it is weak."
                             : $"A wild {monster.Name} (Lv {monster.Level}) appears in the {zone.Name}!");
+            if (potionGiven) PushLog("You get a Health Potion for this fight.");
             PlayLog.FightStart(back, monster, battle.Player);
             Intro();
         }
@@ -1481,10 +1485,10 @@ namespace Drakepg
         MenuButton SkillButton(SkillDef skill)
         {
             var cd = battle.CooldownLeft(skill.Id);
-            // A new skill (until pressed once) says NEW and glows only when pressing it now is worth it (Books.GlowsNow):
-            // a heal at full HP or a buff after the first turn waits quietly.
+            // A new skill says NEW from the read until it is pressed once; its gold rim shows only when pressing it now is
+            // worth it (Books.GlowsNow): a heal at full HP or a buff after the first turn waits without the rim.
             var glow = Books.GlowsNow(battle, skill);
-            var fresh = glow ? "NEW · " : "";
+            var fresh = battle.Player.Data.FreshSkills.Contains(skill.Id) ? "NEW · " : "";
             // A weapon-element skill (Staff Bolt) names the element of the weapon in hand.
             var element = battle.SkillElement(skill);
             var kind = skill.Element == "weapon" ? (element != null ? Db.Data.ElementLabels[element] : "Neutral") : SkillUi.KindWord(skill);
@@ -1663,8 +1667,10 @@ namespace Drakepg
 
             if (which == "main")
             {
-                // New skills worth pressing right now (Books.GlowsNow): the Skills button glows with them.
-                var fresh = p.CarriedSkills.Count(sk => Books.GlowsNow(battle, sk));
+                // Carried new skills (not pressed yet) are counted on the Skills button ("2 NEW"); it glows only while one of
+                // them is worth pressing right now (Books.GlowsNow).
+                var fresh = p.CarriedSkills.Count(sk => p.Data.FreshSkills.Contains(sk.Id));
+                var glowNow = p.CarriedSkills.Any(sk => Books.GlowsNow(battle, sk));
                 // Attack's hover and the mark on the monster's HP bar, like a skill's: the expected hit right now.
                 var attackHit = battle.ExpectedAttackHit();
                 buttons.Add(new MenuButton
@@ -1672,10 +1678,12 @@ namespace Drakepg
                     Label = "Attack", Icon = "sword", Main = true, Run = () => Act(() => battle.Attack(), "attack"),
                     Hover = AttackHover(attackHit), Mark = attackHit.Total > 0 ? attackHit.Total : (double?)null,
                 });
-                buttons.Add(new MenuButton { Label = "Skills", Icon = "book", Sub = fresh > 0 ? $"{fresh} NEW" : null, Glow = fresh > 0, Run = () => ShowMenu("skills") });
+                buttons.Add(new MenuButton { Label = "Skills", Icon = "book", Sub = fresh > 0 ? $"{fresh} NEW" : null, Glow = glowNow, Run = () => ShowMenu("skills") });
                 // The tutorial fight: hurt, the Items button asks for the potion (and says what it does).
                 var hurt = battle.Tutorial && p.Hp < p.MaxHp * Db.B.Tutorial.PotionBelow && p.CountItem("health_potion") > 0;
-                if (hurt && turnStart) PushLog("You are hurt. Open Items and drink a potion: it refills your HP and MP.");
+                if (hurt && turnStart)
+                    PushLog(FreeItemNow ? "You are hurt. Open Items and drink the Health Potion: free, it refills your HP and MP."
+                        : "You are hurt. Open Items and drink the Health Potion: it refills your HP and MP.");
                 // The fight's free potion (Battle.FreeItems), while it is unused and there is one to drink.
                 var free = FreeItemNow;
                 buttons.Add(new MenuButton
@@ -1718,17 +1726,21 @@ namespace Drakepg
             }
             else
             {
-                var usable = p.Data.Inventory.Where(e => Db.Item(e.ItemId).Type == "consumable").Take(5).ToList();
+                // The tutorial fight lists the Health Potion first (key 1), the one its lesson asks for.
+                var usable = p.Data.Inventory.Where(e => Db.Item(e.ItemId).Type == "consumable")
+                    .OrderBy(e => battle.Tutorial && e.ItemId == "health_potion" ? 0 : 1).Take(5).ToList();
                 // Each row says whether drinking it now ends the turn (the fight's first item is free, Battle.FreeItems).
                 var freeNow = battle.FreeItemsLeft > 0;
                 var turnWord = freeNow ? "Free" : "Ends turn";
                 foreach (var entry in usable)
                 {
                     var item = Db.Item(entry.ItemId);
+                    // In the tutorial fight a healing potion refills everything, and its row and hover say so.
+                    var fills = battle.Tutorial && item.Restore.Hp is double th && th != 0;
                     buttons.Add(new MenuButton
                     {
-                        Label = item.Name, Sub = battle.Tutorial && item.Restore.Hp is double th && th != 0 ? $"x{entry.Qty} · full HP + MP · {turnWord}" : $"x{entry.Qty} · {turnWord}",
-                        Hover = $"{item.Name}: {item.Description} {(freeNow ? "Free: you still act this turn." : "Ends your turn.")}", Icon = "potion", ArtIcon = "icon_" + item.Id,
+                        Label = item.Name, Sub = fills ? $"x{entry.Qty} · full HP + MP · {turnWord}" : $"x{entry.Qty} · {turnWord}",
+                        Hover = $"{item.Name}: {(fills ? "refills all your HP and MP in this fight." : item.Description)} {(freeNow ? "Free: you still act this turn." : "Ends your turn.")}", Icon = "potion", ArtIcon = "icon_" + item.Id,
                         Accent = item.IconColor.HasValue ? Design.Hex(item.IconColor.Value) : (Color?)null,
                         Run = () =>
                         {

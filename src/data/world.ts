@@ -409,8 +409,9 @@ export const ROOMS: RoomDef[] = [
     exits: [
       { side: 'left', to: 'fen_road', label: 'Mirewater Fen', blocker: 'barricade' },
       { side: 'right', to: 'thornwood_path', label: 'Thornwood' },
-      // The north gate to the Frostfangs: the open gate in the town wall at the right of the picture.
-      { side: 'back', x: 2420, to: 'frostfang_pass', label: 'Frostfang Pass', blocker: 'snowdrift' },
+      // The north gate to the Frostfangs: the open gate in the town wall at the right of the picture (left of its middle,
+      // so the arrow keeps clear of the Thornwood exit's name).
+      { side: 'back', x: 2360, to: 'frostfang_pass', label: 'Frostfang Pass', blocker: 'snowdrift' },
       // The arch with steps going up, between the guild hall's row and the forge: the lane to the Spire (its Warden comes with the tower feature).
       { side: 'back', x: 2050, to: 'spire_foot', label: 'The Spire', requiresFeature: 'tower' },
     ],

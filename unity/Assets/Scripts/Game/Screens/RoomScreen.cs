@@ -24,8 +24,11 @@ namespace Drakepg
         static readonly Vector2 TouchRange = new Vector2(62, 34);
         /// <summary>Roaming monsters keep at least this far apart (x), unless they are on clearly different rows (y).</summary>
         static readonly Vector2 MobGap = new Vector2(150, 70);
-        /// <summary>World order for exit arrows and other things drawn over everyone.</summary>
-        const int Overlay = 30000;
+        /// <summary>
+        /// World order for exit arrows and other things drawn over everyone: above the room's front scene parts too
+        /// (RoomLayers counts those up from 30000), so a near tree or fern never hides an exit.
+        /// </summary>
+        const int Overlay = 31000;
         const float LabelHeight = 21;
         static readonly Color EliteGlow = Design.Hex(0xffc23d);
         static readonly Color LuckyGlow = Design.Hex(0x7dffb0);
@@ -664,7 +667,8 @@ namespace Drakepg
             Ui.Text(frame, 167, 72, "→", 34, Palette.TextDim, true, 0.5f, 0.5f);
             var icon = SkillUi.Icon(s);
             Felt.Icon(frame, 250 - 52, 72 - 52, 104, Felt.HasIcon(icon) ? icon : "book");
-            var title = Ui.Text(box, w / 2, 252, $"New skill book: {s.Name}", 26, Palette.TextMagic, true, 0.5f, 0.5f);
+            // The card's own title already says "New skill book": here only the skill's name.
+            var title = Ui.Text(box, w / 2, 252, s.Name, 26, Palette.TextMagic, true, 0.5f, 0.5f);
             Fonts.Title(title);
             var element = s.Element != null && s.Element != "weapon" ? $"  ·  {Db.Data.ElementLabels[s.Element]}" : "";
             var cd = s.Cooldown > 0 ? $"  ·  cooldown {s.Cooldown}" : "";
@@ -706,17 +710,33 @@ namespace Drakepg
             Sfx.Play("quest");
         }
 
-        /// <summary>The hero level at which the perk picker was offered in this room (a closed picker isn't asked again until the next room or the next level).</summary>
-        int perksAskedLevel = -1;
+        /// <summary>
+        /// The hero (this play session's Player) and the perk level the picker was last opened for by itself. Kept across
+        /// rooms and fights, not saved: a closed picker isn't asked again until a new perk level is reached (or the game restarts).
+        /// </summary>
+        static Player perksAskedOf;
+        static int perksAskedAt;
+
+        /// <summary>The highest of the class's perk levels the hero has reached (0: none yet).</summary>
+        public static int PerkLevelReached(Player p) =>
+            Perks.Pairs(p).Where(pair => pair.Level <= p.Level).Select(pair => pair.Level).DefaultIfEmpty(0).Max();
 
         /// <summary>
-        /// A level-up perk is owed: once the "New!" cards are done and nothing else is open, the picker opens (once per room visit
-        /// and level, so a level reached later in the same visit asks too). Closing it picks nothing; the pick stays owed.
+        /// Whether the room opens the perk picker by itself: a pick is owed and the hero has reached a perk level above
+        /// `askedAt` (the one it was last opened for; 0: never). Closing it picks nothing; the pick stays owed, on the
+        /// room's tag and in the Character panel.
+        /// </summary>
+        public static bool PerkAskDue(Player p, int askedAt) => Perks.Pending(p) != null && PerkLevelReached(p) > askedAt;
+
+        /// <summary>
+        /// A level-up perk is owed: once the "New!" cards are done and nothing else is open, the picker opens, once per
+        /// perk level reached (PerkAskDue), not on every room entry.
         /// </summary>
         void AskPerks()
         {
-            if (perksAskedLevel == P.Level || ModalOpen || leaving || Perks.Pending(P) == null) return;
-            perksAskedLevel = P.Level;
+            if (ModalOpen || leaving || !PerkAskDue(P, perksAskedOf == P ? perksAskedAt : 0)) return;
+            perksAskedOf = P;
+            perksAskedAt = PerkLevelReached(P);
             moveTarget = null;
             PerkPanel.OpenPick(P, () =>
             {
@@ -3501,8 +3521,10 @@ namespace Drakepg
             charBtn.SetText("Character");
             if (pointsTag != null)
             {
-                pointsText.text = PointsToSpend(points);
-                pointsTag.style.display = points > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                // Stat points first; with none left, an owed perk (the picker only opens by itself once per perk level).
+                var perkOwed = Perks.Pending(P) != null;
+                pointsText.text = points > 0 ? PointsToSpend(points) : "Pick a perk";
+                pointsTag.style.display = points > 0 || perkOwed ? DisplayStyle.Flex : DisplayStyle.None;
             }
             var fresh = P.Data.Gear.Count(g => g.IsNew == true);
             invBtn.SetText(fresh > 0 ? $"Inventory ({fresh})" : "Inventory");

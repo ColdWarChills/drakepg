@@ -53,9 +53,11 @@ namespace Drakepg.Tests
             int done = 0;
             for (uint seed = 1; seed <= 200 && done < 20; seed++)
             {
+                // The chapter-2 warrior as a player has him, made like the class pick makes him (CreateScreen: the chapter
+                // start, then his skills seen and carried): his own skills and loadout, Sunder among them.
                 var p = Hero("warrior", 2);
-                p.Data.Learned = new List<string> { "sunder" };
-                p.Data.Loadout = new List<string> { "sunder" };
+                Features.MarkSkillsSeen(p, false);
+                Assert.IsTrue(p.KnowsSkill("sunder") && p.Data.Loadout.Contains("sunder"), "the chapter-2 warrior knows and carries Sunder");
                 p.Data.Inventory.Clear();
                 p.AddItem("health_potion", 3);
                 p.RestoreFull();

@@ -67,6 +67,43 @@ namespace Drakepg.Tests
 
         static string Pct(double x) => JsMath.Str(JsMath.Round(x * 100));
 
+        // --- When the room asks (RoomScreen.PerkAskDue) ---
+
+        /// <summary>
+        /// The room opens the picker by itself once per perk level reached: a closed picker (nothing picked) isn't asked
+        /// again on the next room or after a fight at the same perk level, nor at a higher level that reaches no new perk
+        /// level; a new perk level asks again (the old pick still owed or not); nothing owed never asks.
+        /// </summary>
+        [Test]
+        public void ThePickerOpensOncePerPerkLevel()
+        {
+            foreach (var cls in Db.Data.Classes)
+            {
+                var p = Player.CreateNew("Ask", cls.Id);
+                var levels = cls.Perks.Select(pair => pair.Level).OrderBy(l => l).ToList();
+                Assert.GreaterOrEqual(levels.Count, 2, cls.Id);
+                Assert.IsFalse(RoomScreen.PerkAskDue(p, 0), $"{cls.Id}: nothing owed at level 1");
+                while (p.Level < levels[0]) p.AddXp(Player.XpToNext(p.Level));
+                Assert.AreEqual(levels[0], RoomScreen.PerkLevelReached(p));
+                Assert.IsTrue(RoomScreen.PerkAskDue(p, 0), $"{cls.Id}: the first perk level asks");
+                // Closed without a pick: the room remembers it asked at this perk level.
+                var askedAt = RoomScreen.PerkLevelReached(p);
+                Assert.IsFalse(RoomScreen.PerkAskDue(p, askedAt), $"{cls.Id}: not again at the same perk level");
+                if (levels[1] - levels[0] > 1)
+                {
+                    p.AddXp(Player.XpToNext(p.Level));
+                    Assert.IsFalse(RoomScreen.PerkAskDue(p, askedAt), $"{cls.Id}: a level with no new perk level doesn't ask");
+                }
+                while (p.Level < levels[1]) p.AddXp(Player.XpToNext(p.Level));
+                Assert.IsTrue(RoomScreen.PerkAskDue(p, askedAt), $"{cls.Id}: a new perk level asks again");
+                // Everything picked: nothing to ask, whatever was asked before.
+                Assert.IsTrue(Perks.Pick(p, Perks.Pending(p).Options[0]));
+                Assert.IsTrue(Perks.Pick(p, Perks.Pending(p).Options[0]));
+                Assert.IsNull(Perks.Pending(p));
+                Assert.IsFalse(RoomScreen.PerkAskDue(p, 0), $"{cls.Id}: nothing owed");
+            }
+        }
+
         // --- The data ---
 
         [Test]

@@ -67,6 +67,29 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void SellJunkNeverTakesAPieceThatAlwaysAsks()
+        {
+            var p = Hero();
+            var plain = Bag(p, "training_sword", 0);
+            Assert.IsNull(Ask(p, plain), "a plain sword worse than the worn one sells at once");
+            var ring = Bag(p, "copper_band", 0);
+            Assert.AreEqual(Shop.Empty, Ask(p, ring), "no ring worn");
+            // A worn hood (defense 4 in all) and a 0% leather cap (5) in the bag: better, though Standard.
+            p.Data.Equipment["helm"] = p.MakeGear("apprentice_hood");
+            var cap = Bag(p, "leather_cap", 0);
+            Assert.AreEqual(Shop.Better, Ask(p, cap), "a cap better than the worn hood");
+            var locked = Bag(p, "training_sword", 0);
+            locked.Locked = true;
+            var fine = Bag(p, "training_sword", 90);
+            Assert.Less(Items.Grade(Items.GearDef(ring), ring.Rolls, null), 40);
+            Assert.Less(Items.Grade(Items.GearDef(cap), cap.Rolls, null), 40, "the better cap is still junk by its grade");
+
+            var junk = Shop.Junk(p, 40);
+            CollectionAssert.AreEquivalent(new[] { plain }, junk, "only the plain sword: not the ring, the better cap, the locked or the fine sword");
+            foreach (var g in junk) Assert.IsNull(Ask(p, g));
+        }
+
+        [Test]
         public void BetterFollowsTheMainNumber()
         {
             var p = Hero();

@@ -9,6 +9,7 @@ import type { ItemDef } from '../data/types';
 import {
   accessoryValue,
   gearDef,
+  grade,
   isGearDef,
   modTotal,
   modValue,
@@ -48,6 +49,16 @@ export function alwaysAsk(player: Player, def: ItemDef, gear?: Gear | null): Ask
   if (gear.sigil) return 'sigil';
   if (!wornFor(player, def)) return 'empty';
   return isBetter(player, def, gear) ? 'better' : null;
+}
+
+/**
+ * The bag pieces "Sell junk" sells: graded under `below` (Standard and Fair), not locked, no Sigil, not reinforced, and
+ * never one that always asks on a right click (alwaysAsk: for an empty slot, or better than what is worn).
+ */
+export function junk(player: Player, below: number): Gear[] {
+  return player.data.gear.filter(
+    (g) => !g.locked && !g.sigil && !g.plus && grade(gearDef(g), g.rolls, g.sigil) < below && alwaysAsk(player, gearDef(g), g) === null,
+  );
 }
 
 /**

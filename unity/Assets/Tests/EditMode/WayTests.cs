@@ -202,5 +202,25 @@ namespace Drakepg.Tests
             Assert.IsNull(chest.Prize);
             Assert.IsNull(chest.Book);
         }
+
+        /// <summary>
+        /// In every room no exit's arrow sits on another exit's name (RoomScreen.ExitBoxes): Brindlemoor's Frostfang arrow
+        /// once covered the Thornwood name.
+        /// </summary>
+        [Test]
+        public void NoExitArrowSitsOnAnotherExitsName()
+        {
+            foreach (var room in Db.Data.Rooms)
+            {
+                var top = (float)room.Walk[0];
+                var bottom = (float)room.Walk[1];
+                var width = (float)(room.Width ?? Design.Width);
+                var boxes = room.Exits.Select(e => (exit: e, b: RoomScreen.ExitBoxes(e, top, bottom, width))).ToList();
+                foreach (var a in boxes)
+                    foreach (var n in boxes)
+                        if (a.exit != n.exit)
+                            Assert.IsFalse(a.b[0].Overlaps(n.b[1]), $"{room.Id}: the {a.exit.Label} arrow sits on the {n.exit.Label} name");
+            }
+        }
     }
 }
