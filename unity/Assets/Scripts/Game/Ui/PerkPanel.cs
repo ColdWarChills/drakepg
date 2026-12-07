@@ -15,8 +15,9 @@ namespace Drakepg
     /// </summary>
     public static class PerkPanel
     {
-        // The picker: 980 x 600. Cards 430 x 290 side by side, the "You carry" strip under them, Take at the bottom.
-        const float PickW = 980, PickH = 600, CardW = 430, CardH = 290, CardY = 92, StripY = 390, StripH = 142, TakeY = 565;
+        // The picker: 980 x 612. Cards 430 x 290 side by side, the "You carry" strip under them, Take at the bottom (its
+        // key tag clear of the strip, UiModal.TextGap).
+        const float PickW = 980, PickH = 612, CardW = 430, CardH = 290, CardY = 92, StripY = 390, StripH = 142, TakeY = 577;
         // The Perks page: 980 x 600. A Level label and two cards per pair, the strip at the bottom.
         const float AllW = 980, AllH = 600, AllTop = 94, AllStripY = 440;
 

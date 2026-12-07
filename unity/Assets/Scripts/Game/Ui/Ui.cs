@@ -394,6 +394,9 @@ namespace Drakepg
         VisualElement keyTag, ring;
         static readonly Color PickedRim = Design.Hex(0xc9a227);
 
+        /// <summary>How far a key tag sticks out above its button's top edge.</summary>
+        public const float TagRise = 9;
+
         /// <summary>
         /// The key that presses it, drawn as the fight buttons draw theirs: an ink dot with the letter at the top-left corner
         /// (`beside`: left of the button, for small ones like "+" and Undo). Null takes it away.
@@ -408,7 +411,7 @@ namespace Drakepg
                 const float size = 22;
                 keyTag = Felt.SewnButton(this, -size - 8, (height - size) / 2, text, size, 15);
             }
-            else keyTag = Felt.SewnButton(this, -7, -9, text, 26, 15);
+            else keyTag = Felt.SewnButton(this, -7, -TagRise, text, 26, 15);
             return this;
         }
 
@@ -548,7 +551,7 @@ namespace Drakepg
             Root.style.backgroundColor = new Color(0.13f, 0.1f, 0.07f, 0.45f);
             parent.Add(Root);
             var left = (Design.Width - width) / 2;
-            var top = (Design.Height - height) / 2;
+            top = (Design.Height - height) / 2;
             Panel = Ui.Sheet(Root, left, top, width, height, true, Felt.Patch.Menu());
             var heading = Ui.Text(Panel, width / 2, 32, title, 30, Felt.Text, false, 0.5f, 0.5f);
             Fonts.Title(heading);
@@ -590,6 +593,32 @@ namespace Drakepg
         }
 
         public void Clear() => Content.Clear();
+
+        float top;
+
+        /// <summary>The clear space every card keeps between its lowest line of text and the key tags on the buttons under it.</summary>
+        public const float TextGap = 14;
+
+        /// <summary>
+        /// How far the buttons must move down (0: none) so the text ending at `textBottom` stays `TextGap` clear of a key
+        /// tag on a button whose top is at `buttonTop` (the tag sticks out `UiButton.TagRise` above it).
+        /// </summary>
+        public static float PushFor(float textBottom, float buttonTop) =>
+            Mathf.Max(0, Mathf.Ceil(textBottom + TextGap - (buttonTop - UiButton.TagRise)));
+
+        /// <summary>How much taller the card has grown than it was made (Grow).</summary>
+        public float Grown { get; private set; }
+
+        /// <summary>The card grows `by` taller and stays centered (text that runs long pushes its buttons down by as much).</summary>
+        public void Grow(float by)
+        {
+            if (by <= 0 || Closed) return;
+            Grown += by;
+            Ui.Size(Panel, Width, Height + Grown);
+            Ui.Size(Content, Width, Height + Grown);
+            top = (Design.Height - Height - Grown) / 2;
+            Panel.style.top = top;
+        }
 
         public void Close(Action after = null)
         {

@@ -161,6 +161,19 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void TextStaysClearOfTheKeyTagsBelowIt()
+        {
+            // A talk: buttons' top at 220, the tag 9 above it at 211; text must end 14 above that.
+            Assert.AreEqual(0, UiModal.PushFor(108, 220), "a one-line talk keeps its card");
+            Assert.AreEqual(0, UiModal.PushFor(197, 220), "text ending exactly 14 above the tag: nothing moves");
+            Assert.AreEqual(20, UiModal.PushFor(217, 220), "the four-line quest talk: the buttons go down 20");
+            // Asked again with the buttons already moved: nothing more (sizing twice does not grow twice).
+            Assert.AreEqual(0, UiModal.PushFor(217, 240));
+            var p = UiModal.PushFor(217, 220);
+            Assert.AreEqual(UiModal.TextGap, 220 + p - UiButton.TagRise - 217, 0.001f, "moved: the tag's top is a clear gap under the text");
+        }
+
+        [Test]
         public void AKeyPressGoesTheMousesWay()
         {
             var window = new VisualElement();

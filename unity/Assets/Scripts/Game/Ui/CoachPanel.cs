@@ -14,7 +14,8 @@ namespace Drakepg
     /// </summary>
     public static class CoachPanel
     {
-        const float W = 1060, CardW = 310, CardH = 318, PicH = 174, Gap = 30, CardsY = 116, PerRow = 3;
+        // CardH leaves the Ride button's key tag clear of the area line above it (UiModal.TextGap).
+        const float W = 1060, CardW = 310, CardH = 333, PicH = 174, Gap = 30, CardsY = 116, PerRow = 3;
 
         public static UiModal Open(Player player, NpcDef driver, string hereRoomId, Action<Location> ride)
         {

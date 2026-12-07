@@ -705,8 +705,15 @@ namespace Drakepg
             }
             // E / Space / Enter read it, Esc is Later; a key counts only a quarter second after the card is up (no card
             // waved away unseen by a key still being pressed for the fight's end).
-            UiKeys.Confirm(new UiButton(box, w / 2 - 110, h - 46, "Read", () => modal.Close(Read), 190, 50), 0.25f);
-            UiKeys.Cancel(new UiButton(box, w / 2 + 110, h - 46, "Later", () => modal.Close(Later), 160, 44, 18));
+            var read = UiKeys.Confirm(new UiButton(box, w / 2 - 110, h - 46, "Read", () => modal.Close(Read), 190, 50), 0.25f);
+            var later = UiKeys.Cancel(new UiButton(box, w / 2 + 110, h - 46, "Later", () => modal.Close(Later), 160, 44, 18));
+            // Long lines push the buttons down and the card grows (the same rule as a talk: text stays clear of the key tags).
+            lines.RegisterCallback<GeometryChangedEvent>(_ =>
+            {
+                modal.Grow(UiModal.PushFor(lines.layout.yMax, h - 46 - 25 + modal.Grown));
+                read.style.top = h - 46 - 25 + modal.Grown;
+                later.style.top = h - 46 - 22 + modal.Grown;
+            });
             newsNext = () => modal.Close(Read);
             Sfx.Play("quest");
         }
