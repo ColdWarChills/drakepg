@@ -238,8 +238,8 @@ namespace Drakepg.Tests
                     if (stat == Stat.Dex)
                     {
                         StringAssert.Contains($"+{LevelUpPage.Pct(p.CritChance - critBefore)} crit", words);
-                        StringAssert.Contains($"+{LevelUpPage.Pct(Battle.HitPerDex)} hit", words);
-                        StringAssert.Contains($"+{LevelUpPage.Pct(Battle.HitPerDex)} dodge", words);
+                        StringAssert.Contains($"+{LevelUpPage.Pct(Db.B.HitPerDex)} hit", words);
+                        StringAssert.Contains($"+{LevelUpPage.Pct(Db.B.HitPerDex)} dodge", words);
                         Assert.AreEqual("+0.5% crit", $"+{LevelUpPage.Pct(Db.B.CritPerDex)} crit", "BALANCE.critPerDex as written");
                     }
                     if (stat == Stat.End) StringAssert.Contains($"+{JsMath.Str(p.MaxHp - maxHp)} max HP", words);
@@ -253,11 +253,11 @@ namespace Drakepg.Tests
             }
         }
 
-        /// <summary>Hit and dodge per DEX point: the const the battle's hit roll uses, both ways.</summary>
+        /// <summary>Hit and dodge per DEX point: BALANCE.hitPerDex (the battle's hit roll, both ways), still 1% a point.</summary>
         [Test]
         public void HitPerDexIsTheHitRollsStep()
         {
-            Assert.AreEqual(0.01, Battle.HitPerDex);
+            Assert.AreEqual(0.01, Db.B.HitPerDex);
         }
     }
 }

@@ -7,6 +7,27 @@ import type { SetDef } from './types';
  * Hulda crafts them. Items are in src/data/equipment.ts.
  */
 export const SETS: SetDef[] = [
+  // The first armor lines (Brindlemoor's shop and the Thornwood's common drops), a set from the first piece on (his note 8,
+  // 2026-12-07): small bonuses, well under the chapter sets'. Warriors and rogues share the leather line, so its bonuses
+  // help both; the mage's Apprentice line gives MP and spell power (INT), then damage.
+  {
+    id: 'leather',
+    name: 'Leather',
+    pieces: ['leather_armor', 'leather_cap', 'leather_gloves', 'leather_leggings', 'leather_boots'],
+    bonuses: [
+      { pieces: 2, hpPct: 4 },
+      { pieces: 4, crit: 3 },
+    ],
+  },
+  {
+    id: 'apprentice',
+    name: 'Apprentice',
+    pieces: ['apprentice_robe', 'apprentice_hood', 'apprentice_wraps', 'apprentice_trousers', 'apprentice_slippers'],
+    bonuses: [
+      { pieces: 2, stats: { int: 2 } },
+      { pieces: 4, damagePct: 4 },
+    ],
+  },
   {
     id: 'thornwarden',
     name: 'Thornwarden',

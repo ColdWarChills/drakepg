@@ -1972,7 +1972,9 @@ namespace Drakepg
         void RefreshQuickBar()
         {
             if (quickBar == null) return;
-            quickBar.Shown = !ModalOpen && !leaving;
+            // Hidden under anything open (a window, talk, scene, reward card, the open note box); the note box's picture is
+            // taken before its box opens, so the bar stays in the picture he sees.
+            quickBar.Shown = !QuickBarOff(ModalOpen, leaving, RewardCards.Active, NoteBox.IsOpen);
             var items = ItemSlots(P, room.Id);
             for (int i = 0; i < items.Length; i++) quickBar.SetItem(i + 1, items[i].count, items[i].on);
             quickBar.SetDash(dash);
@@ -1988,7 +1990,7 @@ namespace Drakepg
         /// <param name="log">The play record counts health potions drunk in rooms (PlayLog.RoomPotion); a mana potion is not one.</param>
         void DrinkFor(string id, bool full, string none, string fullText, bool log)
         {
-            if (ModalOpen || leaving || cutscene != null || NoteBox.Busy) return;
+            if (SomethingOpen) return;
             if (id == null || full)
             {
                 Sfx.Play("denied");
@@ -2007,7 +2009,7 @@ namespace Drakepg
         /// <summary>The Recall slot or its key: today's Recall question (the same window and keys), never over another window.</summary>
         void UseRecallSlot()
         {
-            if (ModalOpen || leaving || cutscene != null || NoteBox.Busy) return;
+            if (SomethingOpen) return;
             ReadRecall();
         }
 
@@ -2122,7 +2124,13 @@ namespace Drakepg
         }
 
         /// <summary>A window, talk, card, scene or the note box is up, or the room is being left: Space is "yes" there, never the dash.</summary>
-        bool SomethingOpen => ModalOpen || leaving || RewardCards.Active || NoteBox.Busy;
+        bool SomethingOpen => QuickBarOff(ModalOpen, leaving, RewardCards.Active, NoteBox.Busy);
+
+        /// <summary>
+        /// Anything open (a window, talk or first-visit scene: `modalOrScene`, which is ModalOpen; leaving; a reward card;
+        /// the note box): the quick bar is hidden, its four actions (and the dash by click or key) do nothing.
+        /// </summary>
+        public static bool QuickBarOff(bool modalOrScene, bool leaving, bool rewardCard, bool noteBox) => modalOrScene || leaving || rewardCard || noteBox;
 
         /// <summary>Space in a room: the dash's (its default key) when nothing is open; else, and when the dash was moved off it, talk and go on.</summary>
         public static bool SpaceDashes(bool open) => !open && Controls.KeyOf("dash") == Key.Space;
@@ -2427,7 +2435,7 @@ namespace Drakepg
         /// </summary>
         void StartDash(Vector2? toward)
         {
-            if (dash == null || ModalOpen || leaving || player == null) return;
+            if (dash == null || SomethingOpen || player == null) return;
             var p = player;
             var from = new Vector2(p.X, p.Y);
             var kx = (Controls.Held("right") || Keys.Held(Key.RightArrow) ? 1 : 0) - (Controls.Held("left") || Keys.Held(Key.LeftArrow) ? 1 : 0);

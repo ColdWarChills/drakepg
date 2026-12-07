@@ -28,6 +28,11 @@ export const BALANCE = {
   death: { goldLoss: 0.1 },
   /** Base hit chance before DEX difference is applied. */
   baseHitChance: 0.9,
+  /**
+   * Hit chance per point of DEX the attacker has over the defender (both ways: the hero's hit and his dodge). The
+   * level-up page's words (Unity's LevelUpPage) read it to say what a DEX point gives.
+   */
+  hitPerDex: 0.01,
   minHitChance: 0.6,
   maxHitChance: 0.98,
   baseCritChance: 0.05,

@@ -561,10 +561,12 @@ export const ITEMS: ItemDef[] = [
     defense: { melee: 6, pierce: 7, magic: 3 },
     stats: { end: 1 },
     kit: 'c',
+    set: 'leather',
   },
   {
     id: 'apprentice_robe',
     kit: 'd',
+    set: 'apprentice',
     type: 'armor',
     tier: 1,
     name: 'Apprentice Robe',

@@ -72,6 +72,7 @@ namespace Drakepg
                 if (tips != null && tips[i] != null) Tooltip.Attach(b, tips[i]);
                 slots[i] = b;
             }
+            DashRest = slots[0].style.left.value.value;
             BuildDashState(slots[0]);
             RefreshKeys();
             parent?.Add(Root);
@@ -155,11 +156,18 @@ namespace Drakepg
         /// <summary>No charge (or still in the gap): the dash slot gives a small shake, nothing else happens.</summary>
         public void Deny()
         {
+            // Around the slot's place in the row (never its offset mid-shake): a second press stops the first shake.
             var b = slots[0];
-            var left = b.style.left.value.value;
-            Anim.Float(0, 1, 0.28f, t => b.style.left = left + Mathf.Sin(t * Mathf.PI * 4) * 5 * (1 - t), Ease.Linear)
-                .OnComplete(() => b.style.left = left);
+            shake?.Stop();
+            b.style.left = DashRest;
+            shake = Anim.Float(0, 1, 0.28f, t => b.style.left = DashRest + Mathf.Sin(t * Mathf.PI * 4) * 5 * (1 - t), Ease.Linear)
+                .OnComplete(() => b.style.left = DashRest);
         }
+
+        Anim.Handle shake;
+
+        /// <summary>The dash slot's left edge at rest (design px in the row), where a shake starts and ends.</summary>
+        public float DashRest { get; private set; }
 
         void BuildDashState(VisualElement b)
         {

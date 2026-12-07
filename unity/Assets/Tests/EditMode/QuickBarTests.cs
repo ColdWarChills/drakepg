@@ -170,6 +170,36 @@ namespace Drakepg.Tests
             Assert.AreEqual(3, calls[1]);
         }
 
+        /// <summary>Anything open hides the bar and refuses its four actions (RoomScreen.QuickBarOff, used by Shown, the slots and the dash).</summary>
+        [Test]
+        public void TheBarIsOffUnderAnythingOpen()
+        {
+            Assert.IsFalse(RoomScreen.QuickBarOff(false, false, false, false), "nothing open: the bar works");
+            Assert.IsTrue(RoomScreen.QuickBarOff(true, false, false, false), "a window, talk or first-visit scene (ModalOpen)");
+            Assert.IsTrue(RoomScreen.QuickBarOff(false, true, false, false), "leaving the room");
+            Assert.IsTrue(RoomScreen.QuickBarOff(false, false, true, false), "a reward card");
+            Assert.IsTrue(RoomScreen.QuickBarOff(false, false, false, true), "the note box");
+        }
+
+        /// <summary>A denied dash shakes the slot around its place in the row: two presses inside one shake end at rest.</summary>
+        [Test]
+        public void TwoDeniedDashesEndAtRest()
+        {
+            var bar = new QuickBar(null, new Action[4], null);
+            var slot = bar.Slot(0);
+            var rest = bar.DashRest;
+            Assert.AreEqual(rest, slot.style.left.value.value);
+            bar.Deny();
+            Anim.Tick(0.05f);
+            Assert.AreNotEqual(rest, slot.style.left.value.value, "mid-shake the slot is off its place");
+            bar.Deny();
+            for (int i = 0; i < 20; i++) Anim.Tick(0.05f);
+            Assert.AreEqual(rest, slot.style.left.value.value, 1e-4, "back at rest after both shakes");
+            bar.Deny();
+            for (int i = 0; i < 20; i++) Anim.Tick(0.05f);
+            Assert.AreEqual(rest, slot.style.left.value.value, 1e-4);
+        }
+
         static Player Hero()
         {
             var p = Player.CreateNew("Bar", "warrior");

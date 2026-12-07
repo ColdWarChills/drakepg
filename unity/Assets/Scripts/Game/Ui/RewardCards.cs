@@ -129,9 +129,9 @@ namespace Drakepg
                 "heals" => $"+{Num(1 + p.HealBonus)} heal",
                 "mp" => $"+{JsMath.Str(Gain(() => p.MaxMp))} max MP",
                 "hp" => $"+{JsMath.Str(Gain(() => p.MaxHp))} max HP",
-                "hit" => $"+{Pct(Battle.HitPerDex)} hit",
+                "hit" => $"+{Pct(Db.B.HitPerDex)} hit",
                 "crit" => $"+{Pct(Gain(() => p.CritChance))} crit",
-                "dodge" => $"+{Pct(Battle.HitPerDex)} dodge",
+                "dodge" => $"+{Pct(Db.B.HitPerDex)} dodge",
                 _ => u.Tag,
             }).ToList();
             return parts.Count == 0 ? null : string.Join(", ", parts);

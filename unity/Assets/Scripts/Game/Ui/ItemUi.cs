@@ -723,10 +723,10 @@ namespace Drakepg
             var worn = new HashSet<string>(equipment.Values.Where(g => g != null).Select(g => g.ItemId));
             var lines = new List<SetCardLine>
             {
-                // "Helm ✓ · Gloves · Boots ✓ · Band": worn pieces ticked.
+                // "Helm ✓ · Gloves · Boots ✓ · Band": worn pieces ticked (a no-break space keeps a tick with its name when the line wraps).
                 new SetCardLine
                 {
-                    Text = string.Join(" · ", set.Pieces.Select(id => ReplaceFirst(Db.Item(id).Name, set.Name + " ", "") + (worn.Contains(id) ? " ✓" : ""))),
+                    Text = string.Join(" · ", set.Pieces.Select(id => ReplaceFirst(Db.Item(id).Name, set.Name + " ", "") + (worn.Contains(id) ? " ✓" : ""))),
                     On = false,
                 },
             };

@@ -15,6 +15,8 @@ namespace Drakepg.Rules
         public DeathTuning Death;
         public HandsTuning Hands;
         public WeaponAttackTuning WeaponAttack;
+        /// <summary>Hit chance per point of DEX over the defender (both ways: hit and dodge); BALANCE.hitPerDex.</summary>
+        public double HitPerDex;
         public double BaseHitChance, MinHitChance, MaxHitChance;
         public double BaseCritChance, CritPerDex, CritMultiplier;
         public double StatDamageScale, BaseFleeChance;

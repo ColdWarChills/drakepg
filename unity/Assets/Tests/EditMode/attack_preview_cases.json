@@ -18,12 +18,12 @@
   "chapter": 2,
   "weapon": "ember_wand",
   "monster": "mossling",
-  "perHit": 34,
-  "total": 34,
+  "perHit": 38,
+  "total": 38,
   "effect": "weak",
   "absorbed": false,
   "element": "fire",
-  "real": 33.81211419753087,
+  "real": 38.010416666666664,
   "hits": 2592
  },
  {
@@ -32,12 +32,12 @@
   "chapter": 2,
   "weapon": "ember_wand",
   "monster": "mire_toad",
-  "perHit": 15,
-  "total": 15,
+  "perHit": 17,
+  "total": 17,
   "effect": "resisted",
   "absorbed": false,
   "element": "fire",
-  "real": 15.00200964630225,
+  "real": 17.002009646302252,
   "hits": 2488
  },
  {
@@ -60,7 +60,7 @@
   "chapter": 2,
   "weapon": "ember_wand",
   "monster": "ember_salamander",
-  "perHit": 9,
+  "perHit": 11,
   "total": 0,
   "effect": "absorb",
   "absorbed": true,
@@ -78,8 +78,8 @@
   "effect": null,
   "absorbed": false,
   "element": "earth",
-  "real": 26.454509493670887,
-  "hits": 2528
+  "real": 26.454916360669113,
+  "hits": 2451
  },
  {
   "name": "rogue, drift wolf",
@@ -121,8 +121,8 @@
   "effect": null,
   "absorbed": false,
   "element": "earth",
-  "real": 40.884583676834296,
-  "hits": 2426
+  "real": 40.88170212765957,
+  "hits": 2350
  },
  {
   "name": "mage, frostbinder",
