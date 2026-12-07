@@ -137,7 +137,7 @@ namespace Drakepg
                 nameInput.Value = Names[Random.Range(0, Names.Length)];
                 Sfx.Menu("open");
             }, 120, 50, 18);
-            Ui.Text(panel, 40, 150, "Click the box to type. Your class comes next: it decides your weapon, skills and starting gear.",
+            Ui.Text(panel, 40, 150, "Type a name. Your class comes next: it decides your weapon, skills and starting gear.",
                 17, Palette.TextDim, wrap: panelW - 80);
 
             new UiButton(stepUi, 80, 40, "Back", () => GameRoot.I.Go(new TitleScreen()), 120, 44, 18);
@@ -156,9 +156,19 @@ namespace Drakepg
             for (int i = 0; i < classes.Count; i++) BuildCard(classes[i], w / 2 + (i - 1) * (CardW + 30), i);
             Select(selected, false);
 
-            new UiButton(stepUi, w / 2, 668, "Begin Adventure", Begin, 300, 60, 24);
+            var begin = new UiButton(stepUi, w / 2, 668, "Begin Adventure", Begin, 300, 60, 24);
             if (Cheats.Unlocked) ShowChapterPicker();
-            new UiButton(stepUi, 80, 40, "Back", () => ShowStep(1), 120, 44, 18);
+            ClassStepKeys(begin, new UiButton(stepUi, 80, 40, "Back", () => ShowStep(1), 120, 44, 18));
+        }
+
+        /// <summary>
+        /// The class page's keys, as every window's: Begin Adventure on E / Space / Enter, Back on Esc, drawn on them. The
+        /// name page keeps Enter alone and no tag: E and Space are letters of the name being typed.
+        /// </summary>
+        public static void ClassStepKeys(UiButton begin, UiButton back)
+        {
+            UiKeys.Confirm(begin);
+            UiKeys.Cancel(back);
         }
 
         void BuildCard(ClassDef cls, float x, int index)
@@ -311,6 +321,7 @@ namespace Drakepg
                 if (Keys.Pressed(Key.Enter) || Keys.Pressed(Key.NumpadEnter)) ShowStep(2);
                 return;
             }
+            if (UiKeys.Handle()) return;
             if (Keys.Pressed(Key.Digit1)) Select("warrior");
             if (Keys.Pressed(Key.Digit2)) Select("mage");
             if (Keys.Pressed(Key.Digit3)) Select("rogue");

@@ -174,6 +174,21 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void TheClassPageBeginsOnTheMainKeyAndGoesBackOnEsc()
+        {
+            var page = new VisualElement();
+            var begin = Button(page, "Begin Adventure", null);
+            var back = Button(page, "Back", null);
+            CreateScreen.ClassStepKeys(begin, back);
+            foreach (var k in new[] { Key.E, Key.Space, Key.Enter })
+                Assert.AreSame(begin, UiKeys.Decide(page, UiKeys.All, Down(k), 5, 1).fire?.Button, k.ToString());
+            Assert.AreSame(back, UiKeys.Decide(page, UiKeys.All, Down(Key.Escape), 5, 1).fire?.Button);
+            Assert.AreEqual("E", begin.KeyTagText, "the key is drawn on Begin Adventure");
+            Assert.AreEqual("Esc", back.KeyTagText);
+            Assert.IsFalse(UiKeys.Decide(page, UiKeys.All, Down(Key.Digit2), 5, 1).took, "the class keys 1-3 stay the page's own");
+        }
+
+        [Test]
         public void AKeyPressGoesTheMousesWay()
         {
             var window = new VisualElement();
