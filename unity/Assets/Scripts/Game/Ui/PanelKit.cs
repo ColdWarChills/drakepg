@@ -381,12 +381,15 @@ namespace Drakepg
         public static void OnClick(VisualElement e, Action run)
         {
             e.pickingMode = PickingMode.Position;
-            e.RegisterCallback<PointerUpEvent>(ev =>
-            {
-                if (GameRoot.I.Screen?.InputEnabled == false) return;
-                ev.StopPropagation();
-                run();
-            });
+            e.RegisterCallback<PointerUpEvent>(ev => Clicked(ev, run));
+        }
+
+        /// <summary>A click on an `OnClick` element: the same path as every button (Sfx.Press: the action, then the click unless it played its own sound).</summary>
+        internal static void Clicked(EventBase ev, Action run)
+        {
+            if (GameRoot.I?.Screen?.InputEnabled == false) return;
+            ev?.StopPropagation();
+            Sfx.Press(run);
         }
 
         /// <summary>All the ids of one item type, in data order.</summary>

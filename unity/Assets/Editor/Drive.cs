@@ -249,8 +249,14 @@ namespace Drakepg.EditorTools
             return $"range {min:0.0}..{max:0.0} px, travelled {path:0} px, turned back {turns} times";
         }
 
-        /// <summary>Close the top menu.</summary>
-        public static void Close() => UiModal.Top?.Close();
+        /// <summary>Close the top menu as its X does (its close action runs: the fight menu's resume puts time back).</summary>
+        public static void Close() => UiModal.Top?.CloseAsX();
+
+        /// <summary>Close every open menu as their X does; stops after 20 in case a close opens another.</summary>
+        static void CloseAll()
+        {
+            for (int i = 0; i < 20 && UiModal.OpenCount > 0; i++) Close();
+        }
 
         /// <summary>Save a picture of the game (world and UI) after `delay` seconds.</summary>
         public static void Shot(string path, float delay = 0) => GameRoot.I.StartCoroutine(ShotLater(path, delay));
@@ -316,10 +322,10 @@ namespace Drakepg.EditorTools
             foreach (var id in rooms)
             {
                 if (string.IsNullOrEmpty(id)) continue;
-                while (UiModal.OpenCount > 0) Close();
+                CloseAll();
                 Room(id);
                 yield return new WaitForSeconds(wait);
-                while (UiModal.OpenCount > 0)
+                for (int i = 0; i < 20 && UiModal.OpenCount > 0; i++)
                 {
                     Close();
                     yield return new WaitForSeconds(0.4f);
@@ -344,7 +350,7 @@ namespace Drakepg.EditorTools
             {
                 var parts = f.Split(':');
                 if (parts.Length != 3) continue;
-                while (UiModal.OpenCount > 0) Close();
+                CloseAll();
                 Session.Player.RestoreFull();
                 Fight(parts[0], parts[1], parts[2]);
                 yield return new WaitForSeconds(2.5f);

@@ -2076,10 +2076,64 @@ namespace Drakepg
             }
         }
 
-        /// <summary>Floating text over a side; `underChips` (hit and tick numbers): it stays under that side's sheet and status chips its whole life.</summary>
-        void Float(float x, float y, string text, Color color, float size, string tag = null, bool underChips = false) =>
-            Ui.FloatText(x, y, text, color, size, tag,
-                !underChips ? float.NegativeInfinity : x > Design.Width / 2 ? enemyTextCeiling : heroTextCeiling);
+        /// <summary>
+        /// Floating text over a side; `underChips` (hit and tick numbers, "FINISH!"): it stays under that side's sheet and
+        /// status chips its whole life, and never starts on one still up on that side (`FreeSpot`).
+        /// </summary>
+        void Float(float x, float y, string text, Color color, float size, string tag = null, bool underChips = false)
+        {
+            if (!underChips)
+            {
+                Ui.FloatText(x, y, text, color, size, tag);
+                return;
+            }
+            var side = x > Design.Width / 2;
+            var ceiling = side ? enemyTextCeiling : heroTextCeiling;
+            var jitter = Random.Range(-24f, 24f);
+            y = Ui.FloatStartY(y, size, tag, ceiling, out _);
+            var box = FreeSpot(side, ref x, ref y, jitter, text, size, tag);
+            var label = Ui.FloatText(x, y, text, color, size, tag, ceiling, jitter);
+            if (label != null) floating.Add((label, side, box));
+        }
+
+        /// <summary>Numbers and words floating now ("FINISH!", hits, ticks, misses): their label, side and the box they started in.</summary>
+        readonly List<(Label label, bool side, Rect box)> floating = new List<(Label, bool, Rect)>();
+
+        /// <summary>
+        /// A spot where a new floating number (with its tag and sideways drift) touches none still up on its side: the
+        /// wanted one, else a step sideways (right, left, further out), else a row lower. A box counts as taken while the
+        /// new one would start above its bottom (the older one only rises away from anything under it). Returns the box.
+        /// </summary>
+        Rect FreeSpot(bool side, ref float x, ref float y, float jitter, string text, float size, string tag)
+        {
+            floating.RemoveAll(f => f.label.parent == null);
+            const float gap = 10;
+            // Letters about 0.6 of the size wide; the tag line's letters 0.55 of its half size, tilted 8 degrees.
+            var half = Mathf.Max(0.3f * size * text.Length, tag == null ? 0 : 0.5f * 0.55f * Mathf.Round(size * 0.5f) * tag.Length);
+            var top = tag == null ? y - 0.32f * size * 1.3f : y - size * 0.9f - Ui.TagHalf(tag, size);
+            var bottom = y + 0.32f * size * 1.3f;
+            // The drift takes it 0.6 of its wobble further the same way.
+            var y0 = y;
+            Rect BoxAt(float cx, float cy) => Rect.MinMaxRect(cx + Mathf.Min(jitter, jitter * 1.6f) - half, top + cy - y0,
+                cx + Mathf.Max(jitter, jitter * 1.6f) + half, bottom + cy - y0);
+            bool Free(Rect r) => !floating.Any(f => f.side == side && r.xMin < f.box.xMax + gap && r.xMax > f.box.xMin - gap && r.yMin < f.box.yMax + 4);
+            var step = 2 * half + Mathf.Abs(jitter) * 0.6f + gap;
+            var rowStep = bottom - top + 4;
+            for (int row = 0; row < 4; row++)
+            {
+                foreach (var k in new[] { 0, 1, -1, 2, -2 })
+                {
+                    var cx = x + k * step;
+                    var cy = y + row * rowStep;
+                    var r = BoxAt(cx, cy);
+                    if (!Free(r)) continue;
+                    x = cx;
+                    y = cy;
+                    return r;
+                }
+            }
+            return BoxAt(x, y);
+        }
 
         static string RestoreText(double hp, double mp)
         {
@@ -3598,7 +3652,8 @@ namespace Drakepg
             Fx.Shockwave(World, x, GroundY, color, 5, 0.3f);
             Sfx.Play("crit");
             Sfx.Play("explode");
-            if (targetSide == "enemy") Float(x, TextY("enemy", GroundY - 300), "FINISH!", Design.Css("#ffd36b"), 50);
+            // Under the chips like the hit text, and never on the killing hit's number (Float keeps them apart).
+            if (targetSide == "enemy") Float(x, TextY("enemy", GroundY - 300), "FINISH!", Design.Css("#ffd36b"), 50, null, true);
         }
 
         void Dodge(string side)

@@ -179,16 +179,52 @@ namespace Drakepg
         /// Damage numbers, "+40 HP": pops in, drifts up and fades (floatText()). `ceiling`: the highest y any of its text's
         /// top edge (the number's and its tag's) may reach at any moment of its life, pop and drift included (no ceiling: free).
         /// </summary>
-        public static void FloatText(float x, float y, string text, Color color, float size = 32, string tag = null,
-            float ceiling = float.NegativeInfinity)
+        public static Label FloatText(float x, float y, string text, Color color, float size = 32, string tag = null,
+            float ceiling = float.NegativeInfinity, float? jitterX = null)
         {
             var screen = GameRoot.I.Screen;
-            if (screen?.Root == null) return;
+            if (screen?.Root == null) return null;
             var tagSize = Mathf.Round(size * 0.5f);
             var tagAbove = size * 0.9f;
-            // The tag's half height over its centre: its letters, the tilt across its length and its outline.
-            var tagHalf = tag == null ? 0 : FloatHalf * tagSize + 0.5f * tag.Length * 0.55f * tagSize * Mathf.Sin(8 * Mathf.Deg2Rad) + 0.06f * tagSize;
-            var rise = 1f;
+            y = FloatStartY(y, size, tag, ceiling, out var rise);
+            // A caller that places its numbers itself (the fight's, kept apart) gives the sideways wobble; else it is random.
+            var jitter = jitterX ?? UnityEngine.Random.Range(-24f, 24f);
+            var label = Text(screen.Root, x + jitter, y, text, size, color, true, 0.5f, 0.5f, stroke: true);
+            label.style.scale = new Scale(Vector3.one * 0.3f);
+            Anim.Float(0.3f, FloatPop, 0.11f, v => label.style.scale = new Scale(Vector3.one * v), Ease.BackOut);
+            Anim.Float(FloatPop, 1f, 0.12f, v => label.style.scale = new Scale(Vector3.one * v), Ease.Linear, 0.11f);
+            Anim.Float(0, 1, 0.8f, v =>
+            {
+                label.style.top = y - FloatRise * rise * v;
+                label.style.left = x + jitter + jitter * 0.6f * v;
+                label.style.opacity = 1 - v;
+            }, Ease.CubicIn, 0.48f).OnComplete(label.RemoveFromHierarchy);
+            if (tag == null) return label;
+            var t = OutlinedTag(screen.Root, x + jitter, y - tagAbove, tag, tagSize, out var copies, out var face);
+            Anim.Float(0, 1, 0.7f, v =>
+            {
+                t.style.top = y - tagAbove - TagRise * rise * v;
+                // The copies overlap, so each fades faster: together they fade like one outline, not a darkening smudge.
+                var copy = 1 - Mathf.Pow(v, 1f / TagCopies);
+                foreach (var c in copies) c.style.opacity = copy;
+                face.style.opacity = 1 - v;
+            }, Ease.Linear, 0.5f).OnComplete(t.RemoveFromHierarchy);
+            return label;
+        }
+
+        /// <summary>A floating number's tag line: its half height over its centre (its letters, the tilt across its length and its outline).</summary>
+        public static float TagHalf(string tag, float size)
+        {
+            var tagSize = Mathf.Round(size * 0.5f);
+            return tag == null ? 0 : FloatHalf * tagSize + 0.5f * tag.Length * 0.55f * tagSize * Mathf.Sin(8 * Mathf.Deg2Rad) + 0.06f * tagSize;
+        }
+
+        /// <summary>The y a floating number really starts at under `ceiling` (FloatText's rule; the same y again gives itself back).</summary>
+        public static float FloatStartY(float y, float size, string tag, float ceiling, out float rise)
+        {
+            var tagAbove = size * 0.9f;
+            var tagHalf = TagHalf(tag, size);
+            rise = 1f;
             if (!float.IsNegativeInfinity(ceiling))
             {
                 // The lowest centre that starts the number (at its biggest, popping in) and its tag under the ceiling.
@@ -203,27 +239,7 @@ namespace Drakepg
                 if (tag != null) y = Mathf.Max(y, ceiling + tagAbove + tagHalf + MinRise * TagRise);
                 rise = Mathf.Clamp(Room((y - FloatHalf * size - ceiling) / FloatRise), MinRise, 1);
             }
-            var jitter = UnityEngine.Random.Range(-24f, 24f);
-            var label = Text(screen.Root, x + jitter, y, text, size, color, true, 0.5f, 0.5f, stroke: true);
-            label.style.scale = new Scale(Vector3.one * 0.3f);
-            Anim.Float(0.3f, FloatPop, 0.11f, v => label.style.scale = new Scale(Vector3.one * v), Ease.BackOut);
-            Anim.Float(FloatPop, 1f, 0.12f, v => label.style.scale = new Scale(Vector3.one * v), Ease.Linear, 0.11f);
-            Anim.Float(0, 1, 0.8f, v =>
-            {
-                label.style.top = y - FloatRise * rise * v;
-                label.style.left = x + jitter + jitter * 0.6f * v;
-                label.style.opacity = 1 - v;
-            }, Ease.CubicIn, 0.48f).OnComplete(label.RemoveFromHierarchy);
-            if (tag == null) return;
-            var t = OutlinedTag(screen.Root, x + jitter, y - tagAbove, tag, tagSize, out var copies, out var face);
-            Anim.Float(0, 1, 0.7f, v =>
-            {
-                t.style.top = y - tagAbove - TagRise * rise * v;
-                // The copies overlap, so each fades faster: together they fade like one outline, not a darkening smudge.
-                var copy = 1 - Mathf.Pow(v, 1f / TagCopies);
-                foreach (var c in copies) c.style.opacity = copy;
-                face.style.opacity = 1 - v;
-            }, Ease.Linear, 0.5f).OnComplete(t.RemoveFromHierarchy);
+            return y;
         }
 
         /// <summary>A gold tag line ("WEAK! COMBO!") tilted up, its centre at (x, y), with a hard dark outline around it.</summary>
@@ -632,6 +648,9 @@ namespace Drakepg
         /// <summary>Esc's own job in this window, before closing it; true when it did something else (a talk's pages jump to the last).</summary>
         public Func<bool> OnEscape;
 
+        /// <summary>Close as its X does: with its close action (the fight menu's resume, a card's Later), skipping Esc's own job.</summary>
+        public void CloseAsX() => Close(onClose);
+
         /// <summary>Esc: close with the close action (if it has an X button), else just close.</summary>
         public void Escape()
         {
@@ -654,7 +673,12 @@ namespace Drakepg
         /// </summary>
         public static string NextUnlock(Rules.Player player)
         {
-            var levelBook = Rules.Hub.NextSkill(player);
+            // A level book handed over and not read yet (its card is up, or it waits in the marked bag): the sheet names
+            // what comes after it, not the book itself (the Skills button still says "Unread book").
+            var held = Rules.Books.HeldLevelBook(player);
+            var levelBook = held == null ? Rules.Hub.NextSkill(player) : player.ClassDef.Skills
+                .Where(s => s.Level > 1 && !player.KnowsSkill(s.SkillId) && s.SkillId != held.Id).OrderBy(s => s.Level)
+                .Select(s => $"Level {s.Level}: {Rules.Db.Skill(s.SkillId).Name} book").FirstOrDefault();
             if (levelBook != null) return levelBook;
             var pool = Rules.Books.Spellbook(player).Where(e => !e.Known && e.Level > player.Level && e.Group != "level").ToList();
             if (pool.Count == 0) return null;

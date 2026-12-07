@@ -139,7 +139,10 @@ namespace Drakepg.Rules
         bool shellReformed;
         int enemyTurns;
         bool defending;
-        /// <summary>The hero's first landed hit is spent (the opener boon applies to that one only, with or without the perk).</summary>
+        /// <summary>
+        /// The hero's first landed hit is spent (the opener boon applies to that hit only, with or without the perk; a dagger's
+        /// opening Attack counts as one first hit, so both its strikes carry it).
+        /// </summary>
         bool openerSpent;
         // Insertion order matters for the countdown, like a JS Map.
         readonly List<string> cooldownOrder = new List<string>();
@@ -308,7 +311,8 @@ namespace Drakepg.Rules
             var raw = RawHit("player", type, (lo + hi) / 2.0, power);
             var shell = Enemy.Def.Shell;
             var shellLeft = Shell;
-            // The opener perk's bonus goes to the first hit that lands (Strike spends it the same way).
+            // The opener perk's bonus goes to the first hit that lands (Strike spends it the same way), or to every hit of a
+            // move that counts as one hit (`oneHit`: a dagger's opening Attack).
             var opener = OpenerNow;
             double sum = 0;
             var preview = new HitPreview { Hits = hits, Element = element };
@@ -946,7 +950,7 @@ namespace Drakepg.Rules
             public bool Absorbed, Shielded;
             /// <summary>A status payoff bonus was added (never on an absorbed or immune hit).</summary>
             public bool PaidOff;
-            /// <summary>The opener perk's bonus was in this hit (the first landed hit of a fight).</summary>
+            /// <summary>The opener perk's bonus was in this hit (the first landed hit of a fight, or a strike of the Attack that opened it).</summary>
             public bool Opened;
             /// <summary>A hero hit that deals damage (not absorbed, not immune): it uses up the opener, perk or not.</summary>
             public bool Spends;
@@ -972,7 +976,7 @@ namespace Drakepg.Rules
             damage = ScaleHit(source, target, damage, mult);
             // A status payoff: the hero's skill feeds on a status the enemy carries (never on an immune hit), and so do
             // status rings (GearPayoffNow), perks (BoonPayoffNow) and the opener perk's first hit (spent on the first hit that
-            // lands for damage, perk or not). One factor after the scaling: they add, never multiply.
+            // lands for damage, perk or not; every strike of a dagger's opening Attack carries it). One factor after the scaling: they add, never multiply.
             var paidOff = payoffBonus != 0 && source == "player" && mult > 0;
             var gear = source == "player" && mult > 0 ? GearPayoffNow() : 0;
             var boon = source == "player" && mult > 0 ? BoonPayoffNow() : 0;

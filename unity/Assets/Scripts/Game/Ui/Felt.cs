@@ -556,28 +556,32 @@ namespace Drakepg
         }
 
         /// <summary>A key number's dot: an ink disc with a soft shadow, 3 px of room for it.</summary>
-        public static Texture2D ButtonTexture(float size)
+        public static Texture2D ButtonTexture(float size, float width = 0)
         {
             var k = Density;
-            return Cached($"keydot|{size}|{k}", () =>
+            // `width` wider than `size`: a pill of the dot's height (a word key like "Esc"), round at both ends.
+            var length = Mathf.Max(0, width - size);
+            return Cached($"keydot|{size}|{length}|{k}", () =>
             {
                 const float pad = 3;
-                int W = Mathf.CeilToInt((size + pad * 2) * k);
+                int W = Mathf.CeilToInt((size + length + pad * 2) * k), H = Mathf.CeilToInt((size + pad * 2) * k);
                 var c = pad + size / 2;
                 var r = size * 12f / 26f;
-                var px = new Color[W * W];
-                for (int y = 0; y < W; y++)
+                var px = new Color[W * H];
+                // Distance to the pill's middle line (a point for a round dot).
+                float Dist(Vector2 p, float ox, float oy) => Vector2.Distance(p, new Vector2(Mathf.Clamp(p.x, c + ox, c + ox + length), c + oy));
+                for (int y = 0; y < H; y++)
                 {
                     for (int x = 0; x < W; x++)
                     {
                         var p = new Vector2((x + 0.5f) / k, (y + 0.5f) / k);
-                        var d = Vector2.Distance(p, new Vector2(c, c));
-                        var sd = Vector2.Distance(p, new Vector2(c + 0.8f, c + 1.8f));
+                        var d = Dist(p, 0, 0);
+                        var sd = Dist(p, 0.8f, 1.8f);
                         var col = new Color(ShadowColor.r, ShadowColor.g, ShadowColor.b, 0.4f * (1 - Smooth(r - 1.5f, r + 2f, sd)));
                         px[y * W + x] = Over(col, Ink, Mathf.Clamp01((r - d) * k + 0.5f));
                     }
                 }
-                return ToTexture(px, W, W, "key dot");
+                return ToTexture(px, W, H, "key dot");
             });
         }
 
@@ -585,21 +589,20 @@ namespace Drakepg
         public static VisualElement SewnButton(VisualElement parent, float x, float y, string text, float size = 26, float fontSize = 15)
         {
             const float pad = 3;
-            // A key of three letters ("Esc", "F10", "Tab") keeps its letter size (15 is the least a Steam Deck reads well):
-            // the dot grows around it instead, on the same center.
+            // A key of three letters ("Esc", "F10", "Tab") keeps its letter size (15 is the least a Steam Deck reads well)
+            // and the dots' height: the dot stretches sideways into a pill that fits the word, on the same center.
+            var width = size;
             if (text.Length > 2)
             {
-                var grow = Mathf.Max(0, Mathf.Round(fontSize * 2.1f) - size);
-                x -= grow / 2;
-                y -= grow / 2;
-                size += grow;
+                width = Mathf.Max(size, Mathf.Round(text.Length * fontSize * 0.62f) + 10);
+                x -= (width - size) / 2;
             }
             var e = new VisualElement { pickingMode = PickingMode.Ignore, name = "key" };
             e.AddToClassList(FeltPass.Keep);
             Ui.Place(e, x - pad, y - pad);
-            Ui.Size(e, size + pad * 2, size + pad * 2);
-            e.style.backgroundImage = new StyleBackground(ButtonTexture(size));
-            var n = Ui.Text(e, pad + size / 2, pad + size / 2, text, fontSize, Cream, false, 0.5f, 0.5f);
+            Ui.Size(e, width + pad * 2, size + pad * 2);
+            e.style.backgroundImage = new StyleBackground(ButtonTexture(size, width));
+            var n = Ui.Text(e, pad + width / 2, pad + size / 2, text, fontSize, Cream, false, 0.5f, 0.5f);
             Fonts.Heavy(n);
             parent?.Add(e);
             return e;

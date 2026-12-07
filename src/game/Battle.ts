@@ -110,7 +110,7 @@ interface Landing {
   shielded: boolean;
   /** A status payoff bonus was added (never on an absorbed or immune hit). */
   paidOff: boolean;
-  /** The opener perk's bonus was in this hit. */
+  /** The opener perk's bonus was in this hit (the first landed hit of a fight, or a strike of the Attack that opened it). */
   opened: boolean;
   /** A hero hit that deals damage (not absorbed, not immune): it uses up the opener, perk or not. */
   spends: boolean;
@@ -159,7 +159,10 @@ export class Battle {
   /** `hpBelow` moves already used (once per fight). */
   private readonly usedOnce = new Set<string>();
   private enrageShown = 0;
-  /** The hero's first landed hit is spent (the opener boon applies to that one only, with or without the perk). */
+  /**
+   * The hero's first landed hit is spent (the opener boon applies to that hit only, with or without the perk; a dagger's
+   * opening Attack counts as one first hit, so both its strikes carry it).
+   */
   private openerSpent = false;
   /** Pips left on the enemy's shell (0 = none or broken). */
   shell = 0;

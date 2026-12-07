@@ -117,13 +117,15 @@ export function fightOver(player: Player, state: string): void {
 
 /**
  * Bots and chapter starts: every level skill up to `upTo` learned, in the class's order, as a player who read every
- * book at once (no wait, no hand-over). Known ones and their books in the bag are skipped.
+ * book at once (no wait, no hand-over). Known ones and their books in the bag are skipped. Each one learned is carried
+ * while a battle slot is free (`carryNew`), as reading its book does.
  */
 export function learnLevelSkills(player: Player, upTo = player.level): void {
   for (const s of levelBookSkills(player)) {
     if (s.level > upTo || player.knowsSkill(s.skillId)) continue;
     player.removeItem(bookId(s.skillId));
     player.data.learned.push(s.skillId);
+    player.carryNew(s.skillId);
   }
 }
 

@@ -104,7 +104,8 @@ namespace Drakepg.Rules
 
         /// <summary>
         /// Bots and chapter starts: every level skill up to `upTo` (default the hero's level) learned in the class's order,
-        /// as a player who read every book at once. Known ones are skipped; their books in the bag go.
+        /// as a player who read every book at once. Known ones are skipped; their books in the bag go. Each one learned is
+        /// carried while a battle slot is free (Player.CarryNew), as reading its book does.
         /// </summary>
         public static void LearnLevelSkills(Player player, int? upTo = null)
         {
@@ -114,6 +115,7 @@ namespace Drakepg.Rules
                 if (s.Level > cap || player.KnowsSkill(s.SkillId)) continue;
                 player.RemoveItem(BookId(s.SkillId));
                 player.Data.Learned.Add(s.SkillId);
+                player.CarryNew(s.SkillId);
             }
         }
 

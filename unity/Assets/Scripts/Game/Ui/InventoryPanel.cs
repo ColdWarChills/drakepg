@@ -1480,18 +1480,20 @@ namespace Drakepg
                 Ui.Size(iconSpace, 92, 76);
                 iconSpace.style.marginBottom = 18;
                 var head = Flow(header);
-                head.style.width = CardW - 120;
+                // The header's lines wrap inside the card: what is left of its width beside the icon.
+                const float headW = CardW - 2 * left - 92;
+                head.style.width = headW;
                 head.style.marginBottom = 10;
-                FlowText(head, ItemUi.ItemName(entry.Def, gear), 22, info.NameColor, true, CardW - 120).style.marginBottom = 2;
-                if (info.Sigil != null) FlowText(head, ItemUi.SigilLabel(info.Sigil), 17, ItemUi.SigilColors[info.Sigil].TextColor, true).style.marginBottom = 2;
+                FlowText(head, ItemUi.ItemName(entry.Def, gear), 22, info.NameColor, true, headW).style.marginBottom = 2;
+                if (info.Sigil != null) FlowText(head, ItemUi.SigilLabel(info.Sigil), 17, ItemUi.SigilColors[info.Sigil].TextColor, true, headW).style.marginBottom = 2;
                 // A named find carries its mark once, under the name.
-                if (ItemUi.IsNamed(entry.Def)) FlowText(head, ItemUi.OneOfAKind, 17, Palette.TextGold, true).style.marginBottom = 2;
+                if (ItemUi.IsNamed(entry.Def)) FlowText(head, ItemUi.OneOfAKind, 17, Palette.TextGold, true, headW).style.marginBottom = 2;
                 var kind = entry.Def.IsGear ? Items.KindLabel(entry.Def) : NonGearKind.TryGetValue(entry.Def.Type, out var k) ? k : entry.Def.Type;
                 // Gear shows its tier, which also sets how many modifier lines it can carry.
                 var tiered = entry.Def.IsGear ? $"Tier {entry.Def.Tier} {kind}" : kind;
                 var wornText = entry.IsGear && entry.Slot != null ? (entry.Slot == "spare" ? " · Spare" : entry.Slot == "offhand" ? " · Off hand" : entry.Slot == "weapon" ? " · Main hand" : " · Equipped") : "";
                 var sub = entry.IsGear ? $"{tiered} · {ItemUi.GradeLabel(info)}{wornText}" : entry.Kind == EntryKind.Stack ? $"{kind} · x{entry.Qty}" : tiered;
-                FlowText(head, sub, 15, Palette.TextDim);
+                FlowText(head, sub, 15, Palette.TextDim, false, headW);
 
                 Label Line(string text, Color color, float size = 16)
                 {
@@ -1676,11 +1678,19 @@ namespace Drakepg
                 }
                 var bw = buttons.Count > 2 ? 104f : 150f;
                 var gap = buttons.Count > 2 ? 8f : 12f;
+                var font = 18f;
+                // Four buttons (a weapon in the bag: Equip, Off hand, As spare, Lock) share the card's width inside its edges.
+                if (buttons.Count > 3)
+                {
+                    gap = 6;
+                    bw = (CardW - 2 * 12 - (buttons.Count - 1) * gap) / buttons.Count;
+                    font = 16;
+                }
                 for (int i = 0; i < buttons.Count; i++)
                 {
                     var b = buttons[i];
                     var x = CardW / 2 + (i - (buttons.Count - 1) / 2f) * (bw + gap);
-                    new UiButton(card, x, CardH - 40, b.Label, b.Run, bw, 48, 18).SetEnabled(b.Enabled);
+                    new UiButton(card, x, CardH - 40, b.Label, b.Run, bw, 48, font).SetEnabled(b.Enabled);
                 }
             }
         }

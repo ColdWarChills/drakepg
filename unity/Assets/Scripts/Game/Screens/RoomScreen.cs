@@ -651,6 +651,8 @@ namespace Drakepg
             moveTarget = null;
             PlayLog.BookGiven(s.Id, P.Level);
             Save(false);
+            // The sheet's hint no longer says this book is coming: it names what is next.
+            hud.Refresh(P);
             var bookId = Books.BookId(s.Id);
             const float w = 620, h = 500;
             void Later()
