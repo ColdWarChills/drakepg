@@ -134,7 +134,7 @@ namespace Drakepg
         {
             var G = Db.B.Guild;
             var rng = new SystemRng();
-            var modal = new UiModal(1160, 650, "Adventurers' Guild", () => { }, log: "guild");
+            var modal = new UiModal(1160, 650, "Adventurers' Guild", () => { }, log: "guild").EscTag();
             Message message = null;
             string confirmDrop = null;
             var bossesPage = false;
@@ -338,6 +338,7 @@ namespace Drakepg
                 // Right: the board.
                 Ui.Text(c, 600, 164, "Notice board", 20, bold: true);
                 var full = !Guild.CanTakeHunt(player);
+                var takes = new List<UiButton>();
                 if (g.Board.Count == 0)
                     Ui.Text(c, 600, 200, "Nothing pinned up right now. Explore further, and come back.", 16, Palette.TextDim, wrap: 520);
                 for (int i = 0; i < g.Board.Count; i++)
@@ -351,18 +352,20 @@ namespace Drakepg
                     Ui.Rect(c, 590, y, 540, 68, Design.Hex(0x241e2e), 10, 2, PanelKit.WithAlpha(rankColor, above ? 0.9f : 0.4f));
                     RankBadge(c, 620, y + 34, hunt.Rank, 36);
                     Ui.Text(c, 650, y + 6, Guild.Title(hunt), 18, hunt.Kind == "elite" ? Palette.TextGold : Palette.Text, true);
-                    PlaceLine(c, 650, y + 29, 278, hunt);
+                    // Map and Take sit a little apart, so Take's number tag stays off the Map button.
+                    PlaceLine(c, 650, y + 29, 274, hunt);
                     rowsAt.Add((new Rect(590, y, 540, 68), hunt, false));
-                    MapButton(c, 970, y + 34, 76, 40, hunt);
+                    MapButton(c, 966, y + 34, 76, 40, hunt);
                     RewardChips(c, 650, y + 44, player, hunt);
-                    new UiButton(c, 1065, y + 34, "Take", () =>
+                    takes.Add(new UiButton(c, 1072, y + 34, "Take", () =>
                     {
                         if (!Guild.TakeHunt(player, key)) return;
                         message = new Message { Text = $"Taken: {Guild.Title(hunt)}.", Color = Palette.TextGood };
                         confirmDrop = null;
                         Changed();
-                    }, 100, 44, 18, full ? $"{G.MaxActive}/{G.MaxActive}" : null).SetEnabled(!full);
+                    }, 100, 44, 18, full ? $"{G.MaxActive}/{G.MaxActive}" : null).SetEnabled(!full));
                 }
+                TakeKeys(takes);
 
                 // The footer only says what just happened (the rules are behind the "?").
                 if (message != null) Ui.Text(c, 40, 598, message.Text, 16, message.Color, true, wrap: 1080);
@@ -370,6 +373,16 @@ namespace Drakepg
 
             Render();
             return modal;
+        }
+
+        /// <summary>
+        /// The notices' Take buttons in board order: each answers to its number (the fight's keys 1-6, changeable in
+        /// Options) and has it drawn. A Take that is off (three hunts taken) gets no key. Hand in keeps E (UiKeys.Confirm).
+        /// </summary>
+        public static void TakeKeys(IList<UiButton> takes)
+        {
+            for (int i = 0; i < takes.Count && i < 6; i++)
+                if (takes[i].Enabled) UiKeys.Action(takes[i], "act" + (i + 1));
         }
 
         /// <summary>A card's "where" line kept to one line, cut with "..." past `width` (the Map button shows every place).</summary>

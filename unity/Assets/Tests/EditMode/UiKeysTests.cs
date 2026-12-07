@@ -189,6 +189,86 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void TheBoardsNumberTakesThatNotice_HandInKeepsE()
+        {
+            var board = new VisualElement();
+            var handIn = UiKeys.Confirm(Button(board, "Hand in", null));
+            var takes = new List<UiButton> { Button(board, "Take", null), Button(board, "Take", null), Button(board, "Take", null) };
+            GuildPanel.TakeKeys(takes);
+            Assert.AreEqual("1", takes[0].KeyTagText, "each notice's number is drawn on its Take");
+            Assert.AreEqual("3", takes[2].KeyTagText);
+            Assert.AreSame(takes[1], UiKeys.Decide(board, UiKeys.All, Down(Key.Digit2), 5, 1).fire?.Button, "2 takes the second notice");
+            Assert.AreSame(takes[2], UiKeys.Decide(board, UiKeys.All, Down(Key.Digit3), 5, 1).fire?.Button);
+            Assert.AreSame(handIn, UiKeys.Decide(board, UiKeys.All, Down(Key.E), 5, 1).fire?.Button, "E stays Hand in");
+            Assert.IsNull(UiKeys.Decide(new VisualElement(), UiKeys.All, Down(Key.Digit1), 5, 1).fire, "a window over the board: its numbers do nothing");
+            // Three hunts taken: every Take is off and gets no number.
+            UiKeys.Clear();
+            var full = new List<UiButton> { Button(board, "Take", null).SetEnabled(false) };
+            GuildPanel.TakeKeys(full);
+            Assert.IsNull(full[0].KeyTagText);
+            Assert.IsFalse(UiKeys.Decide(board, UiKeys.All, Down(Key.Digit1), 5, 1).took);
+        }
+
+        [Test]
+        public void TheArrowsMoveThePickOverTheFilledCells()
+        {
+            // 8 filled cells, 6 across: row 0 = 0..5, row 1 = 6, 7.
+            Assert.AreEqual(0, UiKeys.GridStep(-1, 8, 6, 1, 0), "nothing picked: the first arrow picks the first cell");
+            Assert.AreEqual(0, UiKeys.GridStep(-1, 8, 6, 0, -1));
+            Assert.AreEqual(4, UiKeys.GridStep(3, 8, 6, 1, 0));
+            Assert.AreEqual(2, UiKeys.GridStep(3, 8, 6, -1, 0));
+            Assert.AreEqual(0, UiKeys.GridStep(0, 8, 6, -1, 0), "the first cell stays put");
+            Assert.AreEqual(7, UiKeys.GridStep(7, 8, 6, 1, 0), "no step onto an empty cell");
+            Assert.AreEqual(7, UiKeys.GridStep(1, 8, 6, 0, 1), "down onto a part-filled row: its last filled cell");
+            Assert.AreEqual(6, UiKeys.GridStep(0, 8, 6, 0, 1));
+            Assert.AreEqual(1, UiKeys.GridStep(7, 8, 6, 0, -1));
+            Assert.AreEqual(7, UiKeys.GridStep(7, 8, 6, 0, 1), "no row below: stays");
+            Assert.AreEqual(3, UiKeys.GridStep(3, 4, 6, 0, 1), "one row only: down stays");
+            Assert.AreEqual(-1, UiKeys.GridStep(-1, 0, 6, 1, 0), "an empty grid picks nothing");
+            // Past a page (30 cells) the pick carries on to the next page.
+            Assert.AreEqual(30, UiKeys.GridStep(29, 35, 6, 1, 0));
+            Assert.AreEqual(31, UiKeys.GridStep(25, 35, 6, 0, 1));
+        }
+
+        [Test]
+        public void TheGridListensOnlyOnTopAndTabStepsTheTabs()
+        {
+            var screen = new VisualElement();
+            var bag = new VisualElement();
+            var ask = new VisualElement();
+            screen.Add(bag);
+            screen.Add(ask);
+            var picked = -1;
+            var grid = UiKeys.MakeGrid(bag, 6, () => 8, () => picked, i => picked = i, d => { });
+            Assert.AreEqual((0, 0), UiKeys.DecideGrid(bag, grid, Down(Key.RightArrow), false, 1), "the first arrow picks the first cell");
+            Assert.AreEqual((-1, 0), UiKeys.DecideGrid(bag, grid, Down(Key.RightArrow), false, 0), "the press that opened it: taken, nothing moves");
+            picked = 1;
+            Assert.AreEqual((7, 0), UiKeys.DecideGrid(bag, grid, Down(Key.S), false, 1), "S walks down too");
+            Assert.AreEqual((1, 1), UiKeys.DecideGrid(bag, grid, Down(Key.Tab), false, 1));
+            Assert.AreEqual((1, -1), UiKeys.DecideGrid(bag, grid, Down(Key.Tab), true, 1), "Shift+Tab back");
+            Assert.IsNull(UiKeys.DecideGrid(ask, grid, Down(Key.DownArrow), false, 1), "the sell question on top: the bag hears nothing");
+            Assert.IsNull(UiKeys.DecideGrid(bag, grid, Down(Key.E), false, 1), "E is left to the card's button");
+            // Tab given to the bag in Options: in the bag it closes the bag, so it steps no tabs there.
+            Controls.Read("bag=Tab");
+            Assert.IsFalse(UiKeys.TabFree("bag"));
+            var noTab = UiKeys.MakeGrid(bag, 6, () => 8, () => picked, i => picked = i, d => { }, "bag");
+            Assert.IsNull(UiKeys.DecideGrid(bag, noTab, Down(Key.Tab), false, 1));
+            Controls.Read("");
+            Assert.IsTrue(UiKeys.TabFree("bag"));
+        }
+
+        [Test]
+        public void TheCardsMainButtonIsTheFirstButLockAndOnlyForThePickedCell()
+        {
+            Assert.AreEqual(0, InventoryPanel.CardKey(new[] { "Equip", "Off hand", "As spare", "Lock" }, true, false));
+            Assert.AreEqual(0, InventoryPanel.CardKey(new[] { "Read" }, true, false));
+            Assert.AreEqual(0, InventoryPanel.CardKey(new[] { "Buy 15 g" }, true, false));
+            Assert.AreEqual(-1, InventoryPanel.CardKey(new[] { "Lock" }, true, false), "the Rework tab's card: Lock is no main button");
+            Assert.AreEqual(-1, InventoryPanel.CardKey(new[] { "Equip", "Lock" }, false, false), "a hovered cell or a worn piece: no key");
+            Assert.AreEqual(-1, InventoryPanel.CardKey(new[] { "Sell", "Lock" }, true, true), "a sale that always asks stays the mouse's");
+        }
+
+        [Test]
         public void AKeyPressGoesTheMousesWay()
         {
             var window = new VisualElement();

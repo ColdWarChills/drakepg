@@ -293,6 +293,8 @@ namespace Drakepg.EditorTools
                 d["bag"] = $"{pl.Data.Gear.Count} gear, {pl.Data.Inventory.Sum(i => i.Qty)} items";
                 d["worn"] = string.Join(",", pl.Data.Equipment.Where(kv => kv.Value != null).Select(kv => kv.Key + "=" + kv.Value.ItemId));
                 d["level"] = pl.Level.ToString();
+                d["hunts"] = string.Join(",", Guild.ActiveHunts(pl).Select(h => h.Hunt.Key));
+                d["skills"] = string.Join(",", pl.KnownSkills.Select(s => s.Id));
             }
             var root = GameRoot.I?.DesignRoot;
             if (root != null)

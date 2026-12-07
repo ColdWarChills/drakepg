@@ -575,7 +575,8 @@ namespace Drakepg
             Ui.Place(Content, 0, 0);
             Ui.Size(Content, width, height);
             Panel.Add(Content);
-            if (closeButton && onClose != null) CloseSeal(Panel, width - 50, 12, () => Close(onClose));
+            hasX = closeButton && onClose != null;
+            if (hasX) CloseSeal(Panel, width - 50, 12, () => Close(onClose));
             Sfx.Menu("page");
             Root.style.opacity = 0;
             Anim.Float(0, 1, 0.15f, v => Root.style.opacity = v, Ease.Linear);
@@ -609,6 +610,21 @@ namespace Drakepg
         }
 
         public void Clear() => Content.Clear();
+
+        readonly bool hasX;
+        VisualElement escTag;
+
+        /// <summary>"Esc" drawn just left of the X, on its middle line (the window closes on Esc). Once; nothing without an X.</summary>
+        public UiModal EscTag()
+        {
+            if (!hasX || escTag != null) return this;
+            // The X's dot spans Width - 46 .. Width - 16, middle 31; the pill (38 wide, 26 tall) ends 8 px left of it.
+            escTag = Felt.SewnButton(Panel, Width - 86, 18, "Esc", 26, 15);
+            return this;
+        }
+
+        /// <summary>Tests and pictures: the drawn "Esc" beside the X, or null.</summary>
+        public string EscTagText => escTag?.Q<Label>()?.text;
 
         float top;
 

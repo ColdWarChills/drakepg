@@ -277,6 +277,19 @@ namespace Drakepg
             public bool IsGear => Kind == EntryKind.Gear;
         }
 
+        /// <summary>
+        /// Which of an item card's buttons answers to E / Space / Enter: the first that isn't Lock / Unlock (Equip, Read,
+        /// Use, Buy, Sell ...), and only while the card shows the cell picked by a click or an arrow; none for a sale that
+        /// always asks (`alwaysAsks`: selling that by key would skip its question). -1: none.
+        /// </summary>
+        public static int CardKey(IList<string> labels, bool pickedCell, bool alwaysAsks)
+        {
+            if (!pickedCell || alwaysAsks) return -1;
+            for (int i = 0; i < labels.Count; i++)
+                if (labels[i] != "Lock" && labels[i] != "Unlock") return i;
+            return -1;
+        }
+
         sealed class CardButton
         {
             public string Label;
@@ -291,6 +304,8 @@ namespace Drakepg
             const int Cols = 6, Rows = 5, PerPage = Cols * Rows;
             const float GridX = 316, GridY = 132, GridW = Cols * Cell + (Cols - 1) * Gap;
             const float CardX = 858, CardY = 70, CardW = 358, CardH = 590;
+            /// <summary>The price line, from the card's foot: high enough that the main button's key tag stays UiModal.TextGap clear of it.</summary>
+            const float PriceY = 112;
             /// <summary>The hero's equipment slot size.</summary>
             const float EqSize = 58;
             const float GhostSize = 70;
@@ -405,6 +420,72 @@ namespace Drakepg
                     if (!Modal.Closed) return;
                     onChange?.Invoke();
                 });
+                // Keys: Esc closes (drawn by the X); the arrows pick a cell as a click does, E / Space / Enter press the
+                // card's main button; Tab steps the tabs (the bag's All / Weapons ..., the shop's Buy / Sell / Rework).
+                Modal.EscTag();
+                UiKeys.MakeGrid(Modal.Root, Cols, () => entries.Count, () => entries.FindIndex(e => e.Key == selected), KeyPick, TabStep, TabLive);
+                Render();
+            }
+
+            /// <summary>The bag's key (I) closes the bag, so in the bag Tab can't be it.</summary>
+            string[] TabLive => mode == "bag" ? new[] { "bag" } : new string[0];
+
+            /// <summary>An arrow picked cell `i`: what a click on it does (the white frame, its card), on its page.</summary>
+            void KeyPick(int i)
+            {
+                if (i < 0 || i >= entries.Count) return;
+                selected = entries[i].Key;
+                page = i / PerPage;
+                Sfx.Menu("click");
+                Render();
+            }
+
+            /// <summary>The bag's item tabs shown now.</summary>
+            List<(string tab, string label)> ItemTabs()
+            {
+                var hasMaterials = player.Data.Inventory.Any(e => Db.Item(e.ItemId).Type == "material");
+                return Tabs.Where(t => t.tab != "material" || hasMaterials || Features.On(player, "materials")).ToList();
+            }
+
+            /// <summary>The shop's tabs: Buy, Sell, Sold (once something is sold this visit), Rework.</summary>
+            List<(string mode, string label)> ShopModes()
+            {
+                var modes = new List<(string, string)> { ("buy", "Buy"), ("sell", "Sell") };
+                if (sold.Pieces.Count > 0) modes.Add(("sold", "Sold"));
+                modes.Add(("rework", "Rework"));
+                return modes;
+            }
+
+            /// <summary>Tab (+1) or Shift+Tab (-1): the next tab, as its click does; round at the ends.</summary>
+            void TabStep(int d)
+            {
+                if (mode == "bag")
+                {
+                    var tabs = ItemTabs();
+                    var at = Math.Max(0, tabs.FindIndex(t => t.tab == rememberedTab));
+                    SetTab(tabs[(at + d + tabs.Count) % tabs.Count].tab);
+                }
+                else
+                {
+                    var modes = ShopModes();
+                    var at = Math.Max(0, modes.FindIndex(m => m.mode == mode));
+                    SetMode(modes[(at + d + modes.Count) % modes.Count].mode);
+                }
+            }
+
+            void SetTab(string tab)
+            {
+                rememberedTab = tab;
+                page = 0;
+                Render();
+            }
+
+            void SetMode(string m)
+            {
+                mode = m;
+                PlayLog.PanelTab("shop:" + m);
+                page = 0;
+                selected = null;
                 Render();
             }
 
@@ -510,19 +591,15 @@ namespace Drakepg
                 else RenderShopSide();
 
                 // Tabs. Materials tab once materials drop, or as soon as you carry one (a quest item).
-                var hasMaterials = player.Data.Inventory.Any(e => Db.Item(e.ItemId).Type == "material");
-                var tabs = Tabs.Where(t => t.tab != "material" || hasMaterials || Features.On(player, "materials")).ToList();
+                var tabs = ItemTabs();
                 if (!tabs.Any(t => t.tab == rememberedTab)) rememberedTab = "all";
                 for (int i = 0; i < tabs.Count; i++)
                 {
                     var t = tabs[i];
                     var active = rememberedTab == t.tab;
-                    new UiButton(c, GridX + 42 + i * 88, 96, t.label, () =>
-                    {
-                        rememberedTab = t.tab;
-                        page = 0;
-                        Render();
-                    }, 84, 40, 15, null, active ? ActiveButton : Palette.Button);
+                    var b = new UiButton(c, GridX + 42 + i * 88, 96, t.label, () => SetTab(t.tab), 84, 40, 15, null, active ? ActiveButton : Palette.Button);
+                    // In the bag Tab steps this row: its key on the row's first tab. (In the shop Tab steps Buy / Sell / Rework.)
+                    if (i == 0 && mode == "bag" && UiKeys.TabFree(TabLive)) b.KeyTag("Tab");
                 }
 
                 // Grid area (also the drop target for unequipping).
@@ -665,21 +742,18 @@ namespace Drakepg
                 var c = Modal.Content;
                 Ui.Text(c, 30, 70, $"Gold: {N(player.Gold)}", 26, Palette.TextGold, true);
                 // A Sold tab once something is sold this visit (buy it back until the shop closes).
-                var modes = new List<(string, string)> { ("buy", "Buy"), ("sell", "Sell") };
-                if (sold.Pieces.Count > 0) modes.Add(("sold", "Sold"));
-                modes.Add(("rework", "Rework"));
+                var modes = ShopModes();
                 var four = modes.Count > 3;
+                // Tab steps these tabs: its key on the first one, the row 4 px in so the key stays on the sheet
+                // and Rework keeps a gap to the shelf.
+                var tabKey = UiKeys.TabFree(TabLive);
+                var dx = tabKey ? 4 : 0;
                 for (int i = 0; i < modes.Count; i++)
                 {
                     var (m, label) = modes[i];
-                    new UiButton(c, four ? 46 + i * 72 : 62 + i * 96, 150, label, () =>
-                    {
-                        mode = m;
-                        PlayLog.PanelTab("shop:" + m);
-                        page = 0;
-                        selected = null;
-                        Render();
-                    }, four ? 68 : 90, 48, four ? 17 : 20, null, mode == m ? ActiveButton : Palette.Button);
+                    var b = new UiButton(c, (four ? 46 + i * 72 : 62 + i * 96) + dx, 150, label, () => SetMode(m),
+                        four ? 68 : 90, 48, four ? 17 : 20, null, mode == m ? ActiveButton : Palette.Button);
+                    if (i == 0 && tabKey) b.KeyTag("Tab");
                 }
                 // Buy: the hero in what he wears, under the tabs, so each shop piece reads against it.
                 const float wornDy = 118;
@@ -1609,7 +1683,7 @@ namespace Drakepg
                         {
                             var y0 = labels[0].layout.y;
                             if (float.IsNaN(y0)) return;
-                            var room = Math.Max(1, (int)Math.Floor((CardH - 100 - y0) / 20));
+                            var room = Math.Max(1, (int)Math.Floor((CardH - PriceY - 8 - y0) / 20));
                             for (int i = room; i < labels.Count; i++)
                                 if (labels[i].resolvedStyle.display != DisplayStyle.None) labels[i].style.display = DisplayStyle.None;
                         });
@@ -1623,7 +1697,7 @@ namespace Drakepg
                     : entry.Sold != null ? $"Sold for {N(entry.Sold.Gold)} g"
                     : Player.IsLevelBook(entry.Def?.Id) ? null
                     : $"Sells for {N(entry.IsGear ? Items.SellValue(entry.Def, entry.Gear) : Items.SellValue(entry.Def))} g";
-                if (valueText != null) Ui.Text(card, left, CardH - 92, valueText, 16, Palette.TextGold);
+                if (valueText != null) Ui.Text(card, left, CardH - PriceY, valueText, 16, Palette.TextGold);
 
                 var buttons = new List<CardButton>();
                 void Add(string label, Action run, bool enabled = true) => buttons.Add(new CardButton { Label = label, Run = run, Enabled = enabled });
@@ -1686,11 +1760,16 @@ namespace Drakepg
                     bw = (CardW - 2 * 12 - (buttons.Count - 1) * gap) / buttons.Count;
                     font = 16;
                 }
+                // The main button answers to E / Space / Enter while the card shows the picked cell (not a hovered one, not a
+                // worn piece: its first button is Unequip); a sale that always asks (the red mark) stays the mouse's.
+                var keyed = CardKey(buttons.Select(b => b.Label).ToList(), entries.Contains(entry) && entry.Key == selected,
+                    mode == "sell" && entry.Kind != EntryKind.Stock && Shop.AlwaysAsk(player, entry.Def, entry.IsGear ? entry.Gear : null) != null);
                 for (int i = 0; i < buttons.Count; i++)
                 {
                     var b = buttons[i];
                     var x = CardW / 2 + (i - (buttons.Count - 1) / 2f) * (bw + gap);
-                    new UiButton(card, x, CardH - 40, b.Label, b.Run, bw, 48, font).SetEnabled(b.Enabled);
+                    var made = new UiButton(card, x, CardH - 40, b.Label, b.Run, bw, 48, font).SetEnabled(b.Enabled);
+                    if (i == keyed) UiKeys.Confirm(made);
                 }
             }
         }

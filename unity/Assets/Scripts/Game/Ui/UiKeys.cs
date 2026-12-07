@@ -71,8 +71,25 @@ namespace Drakepg
             public UiButton Current => Picked >= 0 && Picked < Buttons.Count ? Buttons[Picked] : null;
         }
 
+        /// <summary>
+        /// A grid of cells filled from the first (the bag's, the shop's): the arrows (or the walk keys) move the pick over
+        /// the filled cells, Tab / Shift+Tab step the window's tabs. The window keeps the pick and draws it (`Pick` is its
+        /// click); the grid only knows how many cells are filled and which one is picked (-1: none).
+        /// </summary>
+        public class Grid
+        {
+            public VisualElement Owner;
+            public int Cols;
+            public Func<int> Count, Picked;
+            public Action<int> Pick;
+            /// <summary>Step the tabs by +1 / -1; null: Tab is not the grid's.</summary>
+            public Action<int> Tab;
+            public int Frame;
+        }
+
         static readonly List<Binding> bindings = new List<Binding>();
         static readonly List<Row> rows = new List<Row>();
+        static readonly List<Grid> grids = new List<Grid>();
 
         static int Frame => Application.isPlaying ? Time.frameCount : 0;
         static float Now => Application.isPlaying ? Time.unscaledTime : 0;
@@ -153,6 +170,61 @@ namespace Drakepg
             return row;
         }
 
+        /// <summary>
+        /// A grid for the window whose root is `owner` (made once, when the window opens). `tab` steps its tabs (+1 / -1);
+        /// it is left off when Tab is a confirm key or the key of one of `live` (actions that also work in this window).
+        /// </summary>
+        public static Grid MakeGrid(VisualElement owner, int cols, Func<int> count, Func<int> picked, Action<int> pick, Action<int> tab = null,
+            params string[] live)
+        {
+            var g = new Grid { Owner = owner, Cols = cols, Count = count, Picked = picked, Pick = pick, Tab = TabFree(live) ? tab : null, Frame = Frame };
+            grids.Add(g);
+            return g;
+        }
+
+        /// <summary>Whether Tab can step a window's tabs: not a confirm key, nor the key of one of `live`.</summary>
+        public static bool TabFree(params string[] live) => !Taken(Key.Tab, live);
+
+        /// <summary>
+        /// Where an arrow takes the pick in a grid filled from its first cell (`count` filled, `cols` across; cells past a
+        /// page carry on to the next): left / right one cell, up / down a row; down into a part-filled row lands on its
+        /// last cell; at an edge the pick stays. Nothing picked (-1): the first cell.
+        /// </summary>
+        public static int GridStep(int at, int count, int cols, int dx, int dy)
+        {
+            if (count <= 0) return -1;
+            if (at < 0 || at >= count) return 0;
+            if (dx != 0) return Mathf.Clamp(at + dx, 0, count - 1);
+            if (dy < 0) return at - cols >= 0 ? at - cols : at;
+            if (dy > 0)
+            {
+                if (at + cols < count) return at + cols;
+                return (count - 1) / cols > at / cols ? count - 1 : at;
+            }
+            return at;
+        }
+
+        /// <summary>What a grid does with the pressed keys: (pick, tab step); null when it took nothing (another window is on top).</summary>
+        public static (int pick, int tab)? DecideGrid(VisualElement scope, Grid g, Func<Key, bool> pressed, bool shift, int frame)
+        {
+            if (scope == null || g.Owner == null || !Under(g.Owner, scope)) return null;
+            // A walk key that is also a confirm key stays the confirm key's.
+            bool Walk(string id, Key arrow)
+            {
+                var k = Controls.KeyOf(id);
+                return pressed(arrow) || k != Key.None && !ConfirmKeys.Contains(k) && pressed(k);
+            }
+            int dx = Walk("left", Key.LeftArrow) ? -1 : Walk("right", Key.RightArrow) ? 1 : 0;
+            int dy = dx != 0 ? 0 : Walk("up", Key.UpArrow) ? -1 : Walk("down", Key.DownArrow) ? 1 : 0;
+            var tab = g.Tab != null && pressed(Key.Tab);
+            if (!tab && dx == 0 && dy == 0) return null;
+            var at = g.Picked();
+            // The press that opened the window: taken, nothing moves.
+            if (frame <= g.Frame) return (at, 0);
+            if (tab) return (at, shift ? -1 : 1);
+            return (GridStep(at, g.Count(), g.Cols, dx, dy), 0);
+        }
+
         /// <summary>Whether `e` is inside `scope` (or is it).</summary>
         public static bool Under(VisualElement e, VisualElement scope)
         {
@@ -219,6 +291,17 @@ namespace Drakepg
                 if (press) row.Current?.Press();
                 return true;
             }
+            grids.RemoveAll(g => g.Owner.panel == null && frame > g.Frame + 1);
+            var shift = Keys.Held(Key.LeftShift) || Keys.Held(Key.RightShift);
+            foreach (var g in grids.ToList())
+            {
+                var d = DecideGrid(scope, g, Pressed, shift, frame);
+                if (d == null) continue;
+                var (pick, tab) = d.Value;
+                if (tab != 0) g.Tab?.Invoke(tab);
+                else if (pick >= 0 && pick != g.Picked()) g.Pick(pick);
+                return true;
+            }
             var (fire, took) = Decide(scope, bindings.ToList(), Pressed, frame, Time.unscaledTime);
             fire?.Button.Press();
             return took;
@@ -229,6 +312,7 @@ namespace Drakepg
         {
             bindings.Clear();
             rows.Clear();
+            grids.Clear();
         }
 
         /// <summary>Tests and the audit: the bindings made so far.</summary>
