@@ -309,8 +309,7 @@ namespace Drakepg
             {
                 if (GameRoot.I.Screen?.InputEnabled == false) return;
                 e.StopPropagation();
-                Sfx.Menu("click");
-                pick();
+                Sfx.Press(pick);
             });
         }
 

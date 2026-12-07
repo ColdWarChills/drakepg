@@ -318,9 +318,8 @@ namespace Drakepg
                 down = false;
                 Paint();
                 if (!enabled || !was || GameRoot.I.Screen?.InputEnabled == false) return;
-                Sfx.Menu("click");
                 e.StopPropagation();
-                this.onClick?.Invoke();
+                Sfx.Press(this.onClick);
             });
             Paint();
             parent?.Add(this);
@@ -496,7 +495,7 @@ namespace Drakepg
             Ui.Size(Content, width, height);
             Panel.Add(Content);
             if (closeButton && onClose != null) CloseSeal(Panel, width - 50, 12, () => Close(onClose));
-            Sfx.Menu("open");
+            Sfx.Menu("page");
             Root.style.opacity = 0;
             Anim.Float(0, 1, 0.15f, v => Root.style.opacity = v, Ease.Linear);
             Anim.Float(24, 0, 0.2f, v => Panel.style.top = top + v, Ease.BackOut);
@@ -522,9 +521,8 @@ namespace Drakepg
             hit.RegisterCallback<PointerUpEvent>(e =>
             {
                 if (GameRoot.I.Screen?.InputEnabled == false) return;
-                Sfx.Menu("click");
                 e.StopPropagation();
-                run();
+                Sfx.Press(run);
             });
             parent.Add(hit);
         }

@@ -83,11 +83,13 @@ namespace Drakepg.Tests
         [Test]
         public void SilentFileFallsBackToTheSynth()
         {
-            Only("coin", Tone("test_coin_silent", 0f));
-            LogAssert.Expect(LogType.Warning, "Sfx: could not read the samples of Resources/Sfx/coin, playing the synth sound");
-            var clip = Sfx.ClipFor("coin", out float gain, out _);
+            // "turn" has no recorded take, so this test's own warning in the console isn't read as a fault of a real one
+            // (it named coin until 2026-12-07, and the line was taken for a broken coin take).
+            Only("turn", Tone("test_turn_silent", 0f));
+            LogAssert.Expect(LogType.Warning, "Sfx: could not read the samples of Resources/Sfx/turn, playing the synth sound");
+            var clip = Sfx.ClipFor("turn", out float gain, out _);
             Assert.IsNotNull(clip);
-            StringAssert.StartsWith("sfx_coin", clip.name);
+            StringAssert.StartsWith("sfx_turn", clip.name);
             Assert.AreEqual(1f, gain);
         }
 
@@ -109,20 +111,99 @@ namespace Drakepg.Tests
         [Test]
         public void FileDriftsOnlyWhereTheSynthDrifts()
         {
-            // slash uses the pitch factor in its recipe, heal doesn't (SfxSynth.Compose).
-            var slash = Tone("test_slash_drift", 0.9f);
+            // miss uses the pitch factor in its recipe, heal doesn't (SfxSynth.Compose).
+            var miss = Tone("test_miss_drift", 0.9f);
             var heal = Tone("test_heal_drift", 0.9f);
-            Sfx.LoadFile = n => n == "slash" ? slash : n == "heal" ? heal : null;
+            Sfx.LoadFile = n => n == "miss" ? miss : n == "heal" ? heal : null;
             bool moved = false;
             for (int i = 0; i < 40; i++)
             {
-                Sfx.ClipFor("slash", out _, out float p);
+                Sfx.ClipFor("miss", out _, out float p);
                 Assert.That(p, Is.InRange(0.96f, 1.04f));
                 if (Math.Abs(p - 1) > 1e-4f) moved = true;
                 Sfx.ClipFor("heal", out _, out float still);
                 Assert.AreEqual(1f, still);
             }
-            Assert.IsTrue(moved, "slash's pitch never drifted in 40 plays");
+            Assert.IsTrue(moved, "miss's pitch never drifted in 40 plays");
+        }
+
+        /// <summary>The paper-craft takes' own spread (TakeFeel): pitch within +- these semitones, the click's volume dips up to 1.5 dB.</summary>
+        [TestCase("click", 0.35f)]
+        [TestCase("page", 0.5f)]
+        [TestCase("slash", 1f)]
+        [TestCase("hit", 1f)]
+        [TestCase("crit", 0.5f)]
+        public void PaperTakesSpreadTheirPitch(string sound, float semitones)
+        {
+            Only(sound, Tone("test_" + sound + "_feel", 0.9f));
+            float lo = Mathf.Pow(2, -semitones / 12) - 1e-4f, hi = Mathf.Pow(2, semitones / 12) + 1e-4f;
+            float min = 9, max = 0, gainMin = 9, gainMax = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                Sfx.ClipFor(sound, out float gain, out float p);
+                Assert.That(p, Is.InRange(lo, hi));
+                min = Mathf.Min(min, p);
+                max = Mathf.Max(max, p);
+                gainMin = Mathf.Min(gainMin, gain);
+                gainMax = Mathf.Max(gainMax, gain);
+            }
+            Assert.That(max - min, Is.GreaterThan((hi - lo) * 0.6f), "the pitch spreads over most of its range in 300 plays");
+            if (sound == "click")
+            {
+                float dip = 20 * Mathf.Log10(gainMax / gainMin);
+                Assert.That(dip, Is.InRange(0.8f, 1.5f + 1e-3f), "the click's volume dips 0 to 1.5 dB");
+            }
+        }
+
+        /// <summary>The designer's five files in Resources/Sfx (2026-12-06): each plays as a readable take turned down, never up; slash, hit and crit have his take alone.</summary>
+        [TestCase("click", 0.11f)]
+        [TestCase("page", 0.36f)]
+        [TestCase("slash", 0.26f)]
+        [TestCase("hit", 0.24f)]
+        [TestCase("crit", 0.42f)]
+        public void HisPaperTakesPlay(string sound, float seconds)
+        {
+            var file = Sfx.DefaultLoadFile(sound);
+            Assert.IsNotNull(file, "Resources/Sfx/" + sound + ".wav");
+            Assert.AreEqual(seconds, file.length, 0.005f, "his file, by its length");
+            file.LoadAudioData();
+            var data = new float[file.samples * file.channels];
+            Assert.IsTrue(file.GetData(data, 0), "its samples can be read");
+            Assert.That(Sfx.Loudness(data, file.frequency * file.channels), Is.GreaterThan(0.01f));
+            var clip = Sfx.ClipFor(sound, out float gain, out _);
+            Assert.AreSame(file, clip, "the take plays, not the synth");
+            Assert.That(gain, Is.GreaterThan(0f).And.AtMost(1f));
+            if (sound == "slash" || sound == "hit" || sound == "crit")
+            {
+                Assert.IsNull(Sfx.DefaultLoadFile(sound + "_2"), "no older take beside his (they wait in Assets/SfxSpare)");
+                for (int i = 0; i < 20; i++) Assert.AreSame(file, Sfx.ClipFor(sound, out _, out _));
+            }
+        }
+
+        /// <summary>As played (after the loader's gain), the click sits 12-18 dB under hit and crit (gated RMS), dip included.</summary>
+        [Test]
+        public void TheClickSitsWellUnderTheFight()
+        {
+            float Played(string sound, out float gain)
+            {
+                var clip = Sfx.ClipFor(sound, out gain, out _);
+                var data = new float[clip.samples * clip.channels];
+                clip.GetData(data, 0);
+                return 20 * Mathf.Log10(Sfx.Loudness(data, clip.frequency * clip.channels));
+            }
+            float hit = 0, crit = 0, loudest = -99, quietest = 0;
+            for (int i = 0; i < 40; i++)
+            {
+                hit = Played("hit", out float hg) + 20 * Mathf.Log10(hg);
+                crit = Played("crit", out float cg) + 20 * Mathf.Log10(cg);
+                float click = Played("click", out float g) + 20 * Mathf.Log10(g);
+                loudest = Mathf.Max(loudest, click);
+                quietest = Mathf.Min(quietest, click);
+            }
+            Assert.That(hit - loudest, Is.InRange(12f, 18f), "click under hit");
+            Assert.That(hit - quietest, Is.InRange(12f, 18f), "click under hit, dipped");
+            Assert.That(crit - loudest, Is.InRange(12f, 18f), "click under crit");
+            Assert.That(crit - quietest, Is.InRange(12f, 18f), "click under crit, dipped");
         }
 
         /// <summary>A fake loader that serves these files by name and writes down every name it is asked for.</summary>
