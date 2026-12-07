@@ -245,7 +245,8 @@ namespace Drakepg
 
         /// <summary>
         /// Defeated, and why: its biggest hit on you, the hits of yours it resisted, its weak spots (icons, the words on
-        /// hover, as on the battle's monster sheet), grit, then where you go. A room's boss offers Try again at its door.
+        /// hover, as on the battle's monster sheet), grit, then where he wakes and the gold it cost (already done and
+        /// saved: Travel.DeathOf). One button, Wake up.
         /// </summary>
         void DefeatCard(float cx)
         {
@@ -370,29 +371,34 @@ namespace Drakepg
                 Anim.Float(0, 1, 0.25f, a => line.style.opacity = a, Ease.Linear, 0.35f + shown * 0.15f);
                 y = pointsY + LineStep - 4;
             }
-            var town = Db.Room(data.Wake.RoomId).Name;
-            var wake = ToRoom(RoomArrival.Spawn(data.Wake.RoomId, (float)data.Wake.X, (float)data.Wake.Y));
+            var wake = ToRoom(RoomArrival.Spawn(data.Wake.RoomId, (float)data.Wake.X, (float)data.Wake.Y, woke: true));
             var lineY = Mathf.Max(486, y + 4);
-            // A tall card (a wrapped weak row): the buttons step down rather than crowd the line.
+            // A tall card (a wrapped weak row): the button steps down rather than crowd the line.
             var buttonY = Mathf.Max(Mathf.Min(570 + DefeatGrow(), lineY + 56), lineY + 46);
-            if (data.Door == null)
-            {
-                Ui.Text(Root, cx, lineY, $"You wake up in {town}, fully rested.", 21, Palette.TextDim, false, 0.5f, 0.5f);
-                ContinueButton("Wake up", wake, buttonY);
-                return;
-            }
-            // A boss: at its door. A monster on the map: where the fight began, the monster still there.
-            var where = data.Door.Via == "battle" ? "where you fell" : "at its door";
-            Ui.Text(Root, cx, lineY, $"Fully rested: try again {where}, or wake up in {town}.", 21, Palette.TextDim, false, 0.5f, 0.5f);
-            var tryAgain = ToRoom(data.Door);
-            // E / Space / Enter: Try again; Esc: Wake up in town.
-            var b1 = UiKeys.Confirm(new UiButton(Root, cx - 150, buttonY, "Try again", tryAgain, 260, 56), 0.7f);
-            var b2 = UiKeys.Cancel(new UiButton(Root, cx + 150, buttonY, "Wake up", wake, 260, 56));
-            foreach (var b in new[] { b1, b2 })
-            {
-                b.style.opacity = 0;
-                Anim.Float(0, 1, 0.3f, a => b.style.opacity = a, Ease.Linear, 0.7f);
-            }
+            Ui.Text(Root, cx, lineY, WakeLine(Db.Room(data.Wake.RoomId).Name, data.Fire, data.GoldLost, Palette.TextBad), 21, Palette.TextDim, false, 0.5f, 0.5f);
+            var button = WakeButton(Root, cx, buttonY, wake, 0.7f);
+            button.style.opacity = 0;
+            Anim.Float(0, 1, 0.3f, a => button.style.opacity = a, Ease.Linear, 0.7f);
+        }
+
+        /// <summary>The loss card's one button, Wake up: E / Space / Enter (after `delay` s), and Esc.</summary>
+        public static UiButton WakeButton(VisualElement root, float x, float y, Action run, float delay = 0)
+        {
+            var button = UiKeys.Confirm(new UiButton(root, x, y, "Wake up", run, 280, 56), delay);
+            UiKeys.Cancel(button, false);
+            return button;
+        }
+
+        /// <summary>
+        /// The loss card's last line: where he wakes, and the gold it took (no gold words when none), those words in
+        /// `cost`'s colour when given (the card's red, as "Defeated").
+        /// </summary>
+        public static string WakeLine(string roomName, bool fire, double goldLost, Color? cost = null)
+        {
+            var where = fire ? $"You wake by the fire at {roomName}." : $"You wake in {roomName}.";
+            if (goldLost <= 0) return where;
+            var lost = $"Lost {JsMath.Str(goldLost)} g.";
+            return $"{where} {(cost is Color c ? Ui.Colored(lost, c) : lost)}";
         }
 
         /// <summary>The paper sheet's sorting order; confetti falls just under it, over the rays (-31000).</summary>

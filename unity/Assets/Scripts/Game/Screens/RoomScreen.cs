@@ -156,8 +156,6 @@ namespace Drakepg
         Thing pendingThing;
         Cutscene cutscene;
         float safeUntil;
-        /// <summary>After Try again: monsters stand where they were put (out of reach) until then, so none wanders back in.</summary>
-        float holdUntil;
         bool leaving;
         float dustTimer;
         int nextUid = 1;
@@ -246,6 +244,12 @@ namespace Drakepg
                 Sfx.Play("recall");
                 Fx.HealSparkles(World, player.X, player.Y, 0xffe9a8);
                 Ui.Toast($"You arrive in {room.Name}.", Palette.TextGold);
+            }
+            // Waking after a lost fight (Travel.DeathOf): by a campfire he faces it, a warm glow as he gets up.
+            if (data.Via == "spawn" && data.Woke)
+            {
+                if (room.Campfire != null) player.Facing = room.Campfire.X < player.X ? -1 : 1;
+                Fx.HealSparkles(World, player.X, player.Y, 0xffb347);
             }
             // The visit is counted above either way, so a scene skipped with story text off never plays later.
             if (PlaysOpening(firstVisit, room, data.Via, Saves.StoryText))
@@ -362,14 +366,6 @@ namespace Drakepg
                     if (won || data.Outcome == "escaped") safeUntil = Now + (float)Db.B.FleeGraceSeconds;
                 }
             }
-            // Try again after a loss: back where the fight began, the monster still there (it was never beaten).
-            var retry = data.Via == "battle" && data.Outcome == "retry";
-            if (retry)
-            {
-                safeUntil = holdUntil = Now + (float)Db.B.RetryGraceSeconds;
-                BlinkPlayer((float)Db.B.RetryGraceSeconds);
-            }
-
             if (roaming == null && memory != null)
             {
                 // Back in a room you cleared: the dead stay dead, and one monster wandered back per `respawnSeconds`
@@ -402,7 +398,7 @@ namespace Drakepg
                 // A side room's own chest stays where the room puts it; a rolled one may move.
                 Rearrange(roaming, 0, chestData, room.Chest == null);
             }
-            // Give some room: nobody stays right next to you when you arrive. Back from a fight (won, fled or Try again)
+            // Give some room: nobody stays right next to you when you arrive. Back from a fight (won or fled)
             // they stand a little past the range they notice you from, so the next fight is one you walk into.
             var space = data.Via == "battle" ? (float)Db.B.MonsterAggroRange + 40 : 260;
             bool Out(float v) => v < 80 || v > W - 80;
@@ -412,9 +408,8 @@ namespace Drakepg
                 if (Math.Abs(m.X - player.X) >= space) continue;
                 var away = m.X < player.X ? -1 : 1;
                 float x = player.X + away * space, flip = player.X - away * space;
-                // Straight out (or the other side), clear of everything; after Try again, also off the others' spots
-                // so two pushed alike don't hide each other. Neither clear: a clear spot that far from you elsewhere.
-                float? to = retry ? SpacedX(m, away) ?? SpacedX(m, -away) : Clear(m, x) ? x : Clear(m, flip) ? flip : (float?)null;
+                // Straight out (or the other side), clear of everything. Neither clear: a clear spot that far from you elsewhere.
+                float? to = Clear(m, x) ? x : Clear(m, flip) ? flip : (float?)null;
                 if (to.HasValue) m.X = to.Value;
                 else
                 {
@@ -422,16 +417,6 @@ namespace Drakepg
                     m.X = p.x;
                     m.Y = p.y;
                 }
-            }
-            float? SpacedX(RoamingMonster m, int away)
-            {
-                for (int k = 0; k < 4; k++)
-                {
-                    var x = player.X + away * (space + k * MobGap.x);
-                    if (Out(x)) return null;
-                    if (Clear(m, x) && roaming.All(o => o == m || Math.Abs(o.X - x) >= MobGap.x || Math.Abs(o.Y - m.Y) >= MobGap.y)) return x;
-                }
-                return null;
             }
             chestOut = chestData;
             return roaming;
@@ -2759,7 +2744,6 @@ namespace Drakepg
                         }
                         break;
                     case "wander":
-                        if (Now < holdUntil) break;
                         target = m.Target;
                         speed = (float)Db.B.MonsterWanderSpeed;
                         if (!target.HasValue || (Math.Abs(target.Value.x - m.X) < 5 && Math.Abs(target.Value.y - m.Y) < 5))
@@ -2947,7 +2931,7 @@ namespace Drakepg
             Anim.Float(0, -18, 0.12f, v => m.Hop = v, Ease.CubicOut, yoyo: true).OnComplete(() => m.Hop = 0);
         }
 
-        /// <summary>The hero blinks for `seconds` (the safe moment after fleeing or Try again).</summary>
+        /// <summary>The hero blinks for `seconds` (the safe moment after fleeing).</summary>
         void BlinkPlayer(float seconds)
         {
             var fig = player.Fig;
@@ -2989,8 +2973,7 @@ namespace Drakepg
             GameRoot.I.Shake(0.25f, 15);
             GameRoot.I.Flash(0.18f, Color.white);
             GameRoot.I.View((m.X + player.X) / 2, m.Y - 120, 1.6f, 0.45f, Ease.CubicIn, 0.08f);
-            // A monster walking on the map (not a Lucky Impling, which runs off anyway) can be tried again after a loss.
-            var setup = new BattleSetup { ZoneId = room.ZoneId, MonsterId = m.Def.Id, Elite = m.Elite, RoomId = room.Id, X = player.X, Y = player.Y, OnMap = !m.Def.Lucky };
+            var setup = new BattleSetup { ZoneId = room.ZoneId, MonsterId = m.Def.Id, Elite = m.Elite, RoomId = room.Id, X = player.X, Y = player.Y };
             Anim.After(0.38f, () => GameRoot.I.Go(new BattleScreen(setup), 0.2f));
         }
 

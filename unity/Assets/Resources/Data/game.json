@@ -7,6 +7,9 @@
   "coach": {
    "farePerRoom": 5
   },
+  "death": {
+   "goldLoss": 0.1
+  },
   "baseHitChance": 0.9,
   "minHitChance": 0.6,
   "maxHitChance": 0.98,
@@ -472,8 +475,7 @@
   "monsterWanderSpeed": 50,
   "monsterChaseSpeed": 150,
   "monsterAggroRange": 200,
-  "fleeGraceSeconds": 2,
-  "retryGraceSeconds": 3
+  "fleeGraceSeconds": 2
  },
  "elements": [
   "fire",
@@ -587,7 +589,7 @@
  },
  "innSpawn": {
   "roomId": "brindlemoor",
-  "x": 720,
+  "x": 660,
   "y": 650
  },
  "classes": [

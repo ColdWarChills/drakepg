@@ -11,6 +11,8 @@ namespace Drakepg.Rules
         public bool RestoreAfterBattle;
         public double InnCost, StartingRecallScrolls;
         public CoachTuning Coach;
+        /// <summary>A lost fight (Travel.DeathOf): the share of the gold he carries it takes, rounded down.</summary>
+        public DeathTuning Death;
         public HandsTuning Hands;
         public WeaponAttackTuning WeaponAttack;
         public double BaseHitChance, MinHitChance, MaxHitChance;
@@ -54,7 +56,7 @@ namespace Drakepg.Rules
         public DangerTuning Danger;
         public double RespawnSeconds;
         public ChestTuning Chest;
-        public double WalkSpeed, MonsterWanderSpeed, MonsterChaseSpeed, MonsterAggroRange, FleeGraceSeconds, RetryGraceSeconds;
+        public double WalkSpeed, MonsterWanderSpeed, MonsterChaseSpeed, MonsterAggroRange, FleeGraceSeconds;
         public DashTuning Dash;
     }
 
@@ -94,6 +96,11 @@ namespace Drakepg.Rules
     {
         public int Strikes;
         public double Share;
+    }
+
+    public class DeathTuning
+    {
+        public double GoldLoss;
     }
 
     /// <summary>Town drivers (Travel.CoachStops): gold per room on the shortest road between two towns.</summary>

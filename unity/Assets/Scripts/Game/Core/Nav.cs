@@ -24,29 +24,19 @@ namespace Drakepg
         public bool Intro;
         /// <summary>Spawn: arriving by Recall Scroll (a shimmer).</summary>
         public bool Recalled;
-        /// <summary>Battle: victory, fled, escaped, or retry (Try again after losing to a monster on the map).</summary>
+        /// <summary>Spawn: waking after a lost fight (by a campfire, the hero faces it).</summary>
+        public bool Woke;
+        /// <summary>Battle: victory, fled or escaped (a loss wakes you elsewhere: a Spawn with Woke).</summary>
         public string Outcome;
 
-        public static RoomArrival Spawn(string roomId, float x, float y, bool intro = false, bool recalled = false) =>
-            new RoomArrival { RoomId = roomId, Via = "spawn", X = x, Y = y, Intro = intro, Recalled = recalled };
+        public static RoomArrival Spawn(string roomId, float x, float y, bool intro = false, bool recalled = false, bool woke = false) =>
+            new RoomArrival { RoomId = roomId, Via = "spawn", X = x, Y = y, Intro = intro, Recalled = recalled, Woke = woke };
 
         public static RoomArrival Exit(string roomId, string side, float y, float? x = null) =>
             new RoomArrival { RoomId = roomId, Via = "exit", Side = side, Y = y, X = x ?? 0, HasX = x.HasValue };
 
         public static RoomArrival Battle(string roomId, string outcome, float x, float y) =>
             new RoomArrival { RoomId = roomId, Via = "battle", Outcome = outcome, X = x, Y = y };
-
-        /// <summary>
-        /// The door of a room's boss: arriving through its exit from the room before (the quiet one with a campfire, else
-        /// the first exit that isn't guarded), at height `y`. Null if the room has no boss or no way in.
-        /// </summary>
-        public static RoomArrival BossDoor(string roomId, float y)
-        {
-            var room = Db.Room(roomId);
-            if (room.Boss == null) return null;
-            var exit = room.Exits.FirstOrDefault(e => !e.Guarded && Db.Room(e.To).Campfire != null) ?? room.Exits.FirstOrDefault(e => !e.Guarded);
-            return exit == null ? null : Exit(roomId, exit.Side, y, exit.X is double x ? (float)x : (float?)null);
-        }
     }
 
     /// <summary>What a battle is against and where it goes back to (BattleSceneData).</summary>
@@ -59,8 +49,6 @@ namespace Drakepg
         public bool Mimic;
         /// <summary>Heroic rematch of a boss.</summary>
         public bool Heroic;
-        /// <summary>A monster walking on the room's map (not a mimic, a Lucky Impling or a boss): a loss offers Try again where it began.</summary>
-        public bool OnMap;
         public string RoomId;
         public float X, Y;
         /// <summary>A tower floor (0 = none): its monster, twists and pay come from Tower.cs.</summary>
@@ -93,19 +81,18 @@ namespace Drakepg
         public HeroBefore Before;
         public List<QuestTick> Quests = new List<QuestTick>();
         public RoomArrival Back;
-        /// <summary>Defeat: where you wake up.</summary>
+        /// <summary>Defeat: where you wake up (Travel.DeathOf), already saved.</summary>
         public Location Wake;
+        /// <summary>Defeat: waking by a campfire (false: the room's wake place or the inn).</summary>
+        public bool Fire;
+        /// <summary>Defeat: the gold the loss took (Balance.Death.GoldLoss), already taken.</summary>
+        public double GoldLost;
         /// <summary>Defeat against a boss: grit you now have (0-1).</summary>
         public double? Grit;
         /// <summary>Defeat: how the fight went (the biggest hit taken, the hits it resisted).</summary>
         public FightRecap Recap;
         /// <summary>Defeat: the monster as the fight ended (its weak spots and resists, after any change of form).</summary>
         public MonsterDef Monster;
-        /// <summary>
-        /// Defeat: where Try again puts you, fully rested (null: no Try again). A room's boss: its door (Via "exit"). A
-        /// monster on the map: where the fight began, the monster still there (Via "battle", Outcome "retry").
-        /// </summary>
-        public RoomArrival Door;
         /// <summary>A tower floor's outcome (null for other fights).</summary>
         public TowerOutcome Tower;
         /// <summary>Victory over a boss for the first time: its own card (null for every other win).</summary>

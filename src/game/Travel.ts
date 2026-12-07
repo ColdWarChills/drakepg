@@ -1,7 +1,7 @@
 import { BALANCE } from '../config';
 import { db } from '../data/db';
 import type { RoomDef, RoomExit } from '../data/types';
-import { ROOMS } from '../data/world';
+import { INN_SPAWN, ROOMS } from '../data/world';
 import type { Player } from './Player';
 import { featureOn } from './Features';
 import { questBeaten, questStarted, questStatus } from './Quests';
@@ -116,6 +116,97 @@ export function roomsBetween(fromId: string, toId: string): number {
     frontier = next;
   }
   return Infinity;
+}
+
+/** Where a lost fight wakes you, and what it cost (Unity: Travel.DeathOf / Die in Rules/Quests.cs). */
+export interface Death {
+  roomId: string;
+  x: number;
+  y: number;
+  /** By a campfire he has found (false: in a town he has walked into, else the room's `wakeAt`, else the inn). */
+  fire: boolean;
+  goldLost: number;
+}
+
+/** The gold a lost fight takes: a share of what he carries, rounded down (`BALANCE.death.goldLoss`). */
+export function deathGoldLoss(gold: number): number {
+  return gold > 0 ? Math.floor(gold * BALANCE.death.goldLoss) : 0;
+}
+
+/** Design px between a campfire and the hero who wakes by it (the side nearer the room's middle). */
+const FIRE_GAP = 90;
+
+/** Where he stands waking by this room's fire. */
+export function fireSpot(room: RoomDef): { x: number; y: number } {
+  const fire = room.campfire!;
+  const w = room.width ?? 1280;
+  const x = fire.x <= w / 2 ? fire.x + FIRE_GAP : fire.x - FIRE_GAP;
+  return { x, y: Math.min(Math.max(fire.y, room.walk[0]), room.walk[1]) };
+}
+
+/** Rooms from `fromId` to every room he can walk to from there (open exits only, `exitOpen`). */
+function walkSteps(player: Player, fromId: string): Map<string, number> {
+  const steps = new Map([[fromId, 0]]);
+  let frontier = [fromId];
+  for (let n = 1; frontier.length > 0; n++) {
+    const next: string[] = [];
+    for (const id of frontier) {
+      const room = db.room(id);
+      for (const exit of room.exits) {
+        if (steps.has(exit.to) || !db.hasRoom(exit.to) || !exitOpen(player, room, exit)) continue;
+        steps.set(exit.to, n);
+        next.push(exit.to);
+      }
+    }
+    frontier = next;
+  }
+  return steps;
+}
+
+/** Where he stands waking in a town: the inn's spot in its town, else the town's own wake spot, else its landing spot. */
+export function townWakeSpot(room: RoomDef): { x: number; y: number } {
+  const spot = INN_SPAWN.roomId === room.id ? INN_SPAWN : room.wakeAt?.roomId === room.id ? room.wakeAt : room.town!;
+  return { x: spot.x, y: spot.y };
+}
+
+/**
+ * Where he wakes after losing in `roomId`: at the nearest campfire he has found or town he has walked into, counted in
+ * rooms along exits he can walk (a tie goes to the campfire, then to the one nearer his last town, then the first in
+ * ROOMS); none: the room's `wakeAt`, else the inn.
+ */
+export function wakePlace(player: Player, roomId: string): Omit<Death, 'goldLost'> {
+  const steps = walkSteps(player, roomId);
+  const town = player.data.lastTown;
+  const best = ROOMS.filter((r) => (r.campfire || r.town) && player.data.visited.includes(r.id) && steps.has(r.id))
+    .map((r, order) => ({ r, order, fire: !!r.campfire, d: steps.get(r.id)!, t: town ? roomsBetween(r.id, town) : 0 }))
+    .sort((a, b) => a.d - b.d || Number(b.fire) - Number(a.fire) || a.t - b.t || a.order - b.order)[0];
+  if (best) return { roomId: best.r.id, ...(best.fire ? fireSpot(best.r) : townWakeSpot(best.r)), fire: best.fire };
+  const wake = db.room(roomId).wakeAt ?? INN_SPAWN;
+  return { roomId: wake.roomId, x: wake.x, y: wake.y, fire: false };
+}
+
+/**
+ * What losing to `monsterId` in `roomId` does, not done yet: where he wakes and the gold it takes (none to a gate guard
+ * not beaten yet: that fight is the lesson).
+ */
+export function deathOf(player: Player, roomId: string, monsterId: string): Death {
+  const room = db.room(roomId);
+  const lesson = isGuard(room) && roomBoss(player, room) === monsterId;
+  return { ...wakePlace(player, roomId), goldLost: lesson ? 0 : deathGoldLoss(player.gold) };
+}
+
+/** Do it: the gold goes, HP and MP are full, and the save's place is where he wakes. */
+export function applyDeath(player: Player, death: Death): void {
+  player.data.gold -= death.goldLost;
+  player.restoreFull();
+  player.data.location = { roomId: death.roomId, x: death.x, y: death.y };
+}
+
+/** Lose to `monsterId` in `roomId` (the bot; the game calls deathOf and applyDeath around its fight record). */
+export function die(player: Player, roomId: string, monsterId: string): Death {
+  const death = deathOf(player, roomId, monsterId);
+  applyDeath(player, death);
+  return death;
 }
 
 /** A town a driver can take you to, its fare from here, and why you can't go yet (null = you can). */

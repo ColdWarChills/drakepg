@@ -3782,7 +3782,9 @@ namespace Drakepg
             var backTo = RoomArrival.Battle(back.RoomId, "victory", back.X, back.Y);
             // Before the rewards land and HP is restored.
             var won = battle.State == "victory" ? battle.Rewards : null;
-            PlayLog.FightEnd(PlayLog.Result(battle.State), player, battle.Turn, won?.Xp ?? 0, won?.Gold ?? 0, won?.Items.Select(i => i.ItemId));
+            // A loss: where he wakes and the gold it takes (Travel.DeathOf), worked out before the record's line, done after it.
+            var death = battle.State == "defeat" ? Travel.DeathOf(player, back.RoomId, monster.Id) : null;
+            PlayLog.FightEnd(PlayLog.Result(battle.State), player, battle.Turn, won?.Xp ?? 0, won?.Gold ?? 0, won?.Items.Select(i => i.ItemId), death);
             PlayLog.Cause("fight");
             // A win brings the next level skill's book closer (Books.cs; saved with the fight's rewards below).
             Books.FightOver(player, battle.State);
@@ -3831,17 +3833,15 @@ namespace Drakepg
                 }
                 case "defeat":
                 {
-                    // No penalty: wake up at the nearest inn.
-                    player.RestoreFull();
+                    // He wakes by the nearest campfire he has found, rested, a share of his gold gone; saved before the
+                    // card shows, so leaving the game on it changes nothing.
+                    Travel.ApplyDeath(player, death);
                     Saves.Save(player);
                     GameRoot.I.Go(new ResultScreen(new BattleResult
                     {
-                        Outcome = "defeat", MonsterName = monsterName, Wake = Db.Room(back.RoomId).WakeAt ?? Db.Data.InnSpawn,
+                        Outcome = "defeat", MonsterName = monsterName, Wake = death.Location, Fire = death.Fire, GoldLost = death.GoldLost,
                         Grit = monster.Boss ? battle.Grit : (double?)null,
                         Recap = battle.Recap, Monster = battle.Enemy.Def,
-                        // Try again: a boss at its door; a monster that was walking on the map, where the fight began.
-                        Door = monster.Boss ? RoomArrival.BossDoor(back.RoomId, back.Y)
-                            : back.OnMap && !monster.Lucky ? RoomArrival.Battle(back.RoomId, "retry", back.X, back.Y) : null,
                     }));
                     break;
                 }

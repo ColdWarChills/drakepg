@@ -10,7 +10,7 @@ namespace Drakepg.EditorTools
     /// <summary>
     /// A bot that plays the whole game on the game's own rules, like a player with no help (scripts/pace.ts gives its bot
     /// the gear and books; this one pays): it starts with a new hero's 30 g, buys gear, books and potions in town, keeps
-    /// its HP and MP between fights (campfires and inns heal, potions cost gold), wakes at the inn when it loses, equips
+    /// its HP and MP between fights (campfires and inns heal, potions cost gold), wakes by a campfire when it loses (Travel.Die), equips
     /// better drops, sells the rest and reads the books it finds. Quests, bosses and Guild ranks as in pace.ts. It plays
     /// carefully: heals to 80% before Tough monsters, Elites and bosses, holds the bag weapon a monster resists least,
     /// walks around a monster that beat it twice, and puts spare gold into reworking its gear at the shop counter.
@@ -49,6 +49,9 @@ namespace Drakepg.EditorTools
             public List<string> Bought = new List<string>();
             public string Kit;
             public double Sold;
+            /// <summary>Gold carried at each boss's first try ("The Thornheart" -> gold), and gold a lost fight took (Travel.Die).</summary>
+            public Dictionary<string, double> BossGold = new Dictionary<string, double>();
+            public double GoldLost;
         }
 
         class RoomState
@@ -305,9 +308,7 @@ namespace Drakepg.EditorTools
                         var hunted = Guild.ActiveHunts(P).Any(h => !h.Ready && h.Hunt.MonsterId == def.Id);
                         var killer = $"{def.Name} L{def.Level} vs hero L{P.Level} ({P.Weapon?.Id}{(P.WeaponElement != null ? " " + P.WeaponElement : "")}){(hunted ? " hunting it" : "")}";
                         S.Killers[killer] = (S.Killers.TryGetValue(killer, out var k) ? k : 0) + 1;
-                        P.RestoreFull();
-                        var wake = Db.Room(Here).WakeAt ?? Db.Data.InnSpawn;
-                        Here = wake.RoomId;
+                        S.GoldLost += WakeAfterLoss(P, Here, def.Id, out Here);
                         Clock += T.Wake;
                         Travel.VisitRoom(P, Here);
                         Arrive();
@@ -444,6 +445,7 @@ namespace Drakepg.EditorTools
             bool Guard(RoomDef room, string monsterId)
             {
                 var def = Db.Monster(monsterId);
+                S.BossGold[def.Name] = P.Gold;
                 for (int tries = 1; tries <= 10; tries++)
                 {
                     if (!ReadyToFight(0.8)) Retreat(0.8);
@@ -466,11 +468,15 @@ namespace Drakepg.EditorTools
                 {
                     WalkTo(roomId);
                     Retreat(0.8);
+                    if (tries == 1) S.BossGold[def.Name] = P.Gold;
                     if (Battle(def, Db.Room(roomId).ZoneId).State == "victory")
                     {
                         S.Bosses.Add($"{def.Name} L{def.Level}: {tries} {(tries == 1 ? "try" : "tries")} at L{P.Level}");
                         return;
                     }
+                    // A loss wakes it by the fire next to the boss: like a player, it goes back to town to stock up
+                    // (and fights its way back) rather than throw itself at the boss again as it is.
+                    if (P.Data.LastTown != null) WalkTo(P.Data.LastTown);
                 }
                 throw new Exception($"Stuck on {def.Name} at L{P.Level}");
             }
@@ -895,6 +901,17 @@ namespace Drakepg.EditorTools
             return (heal != null ? new[] { heal.Id } : new string[0]).Concat(damage).Take(Db.B.SkillSlots).ToList();
         }
 
+        /// <summary>
+        /// A lost fight, by the game's own rule (Travel.Die): the gold goes, HP and MP are full, and `woke` is the room he
+        /// wakes in (the nearest campfire he has found, else the room's wake place or the inn). Returns the gold lost.
+        /// </summary>
+        public static double WakeAfterLoss(Player p, string here, string monsterId, out string woke)
+        {
+            var death = Travel.Die(p, here, monsterId);
+            woke = death.RoomId;
+            return death.GoldLost;
+        }
+
         // --- Running it ---
 
         static readonly string[] ChapterNames = { "Prologue", "Chapter 1", "Chapter 2", "Chapter 3" };
@@ -973,6 +990,9 @@ namespace Drakepg.EditorTools
                     foreach (var b in bosses) sb.AppendLine($"           {b}");
                     var killers = list.SelectMany(s => s.Killers).GroupBy(kv => kv.Key).Select(g => (who: g.Key, n: g.Sum(kv => kv.Value))).OrderByDescending(x => x.n).Take(6);
                     if (killers.Any()) sb.AppendLine($"           deaths: {string.Join(", ", killers.Select(x => $"{x.who} x{x.n}"))}");
+                    var bossGold = list.SelectMany(s => s.BossGold).GroupBy(kv => kv.Key)
+                        .Select(g => $"{g.Key} {g.Average(kv => kv.Value):0} g (min {g.Min(kv => kv.Value):0})");
+                    sb.AppendLine($"           gold at the boss: {string.Join(", ", bossGold)}; lost to deaths {A(s => s.GoldLost):0.0} g");
                     if (list.Any(s => s.TowerFights > 0))
                     {
                         var bests = list.Select(s => (int)s.TowerBest).OrderBy(b => b).ToList();

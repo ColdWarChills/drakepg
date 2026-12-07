@@ -20,6 +20,12 @@ export const BALANCE = {
   startingRecallScrolls: 5,
   /** Town drivers (src/game/Travel.ts): the fare is this much gold per room on the shortest road between the two towns. */
   coach: { farePerRoom: 5 },
+  /**
+   * A lost fight (src/game/Travel.ts deathOf): he wakes at the nearest campfire he has found or town he
+   * has walked into, rested, and loses this
+   * share of the gold he carries, rounded down (none to a gate guard he hasn't beaten: that fight is the lesson).
+   */
+  death: { goldLoss: 0.1 },
   /** Base hit chance before DEX difference is applied. */
   baseHitChance: 0.9,
   minHitChance: 0.6,
@@ -346,11 +352,6 @@ export const BALANCE = {
   monsterAggroRange: 200,
   /** Seconds of safety after fleeing, so the same monster can't instantly re-engage. */
   fleeGraceSeconds: 2,
-  /**
-   * "Try again" after losing to a monster on the map: seconds of safety back in the room (the monsters nearby also
-   * step back out of reach, so you can change skills or gear first).
-   */
-  retryGraceSeconds: 3,
 };
 
 export const COLORS = {

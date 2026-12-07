@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -296,6 +297,117 @@ namespace Drakepg.Rules
                 frontier = next;
             }
             return double.PositiveInfinity;
+        }
+
+        /// <summary>Where a lost fight wakes you, and what it cost (src/game/Travel.ts `Death`).</summary>
+        public class Death
+        {
+            public string RoomId;
+            public double X, Y;
+            /// <summary>By a campfire he has found (false: in a town he has walked into, else the room's WakeAt, else the inn).</summary>
+            public bool Fire;
+            public double GoldLost;
+
+            public Location Location => new Location { RoomId = RoomId, X = X, Y = Y };
+        }
+
+        /// <summary>The gold a lost fight takes: a share of what he carries, rounded down (Balance.Death.GoldLoss).</summary>
+        public static double DeathGoldLoss(double gold) => gold > 0 ? Math.Floor(gold * Db.B.Death.GoldLoss) : 0;
+
+        /// <summary>Design px between a campfire and the hero who wakes by it (the side nearer the room's middle).</summary>
+        const double FireGap = 90;
+
+        /// <summary>Where he stands waking by this room's fire.</summary>
+        public static (double x, double y) FireSpot(RoomDef room)
+        {
+            var fire = room.Campfire;
+            var w = room.Width ?? 1280;
+            var x = fire.X <= w / 2 ? fire.X + FireGap : fire.X - FireGap;
+            return (x, Math.Min(Math.Max(fire.Y, room.Walk[0]), room.Walk[1]));
+        }
+
+        /// <summary>Rooms from `fromId` to every room he can walk to from there (open exits only, ExitOpen).</summary>
+        static Dictionary<string, int> WalkSteps(Player player, string fromId)
+        {
+            var steps = new Dictionary<string, int> { [fromId] = 0 };
+            var frontier = new List<string> { fromId };
+            for (var n = 1; frontier.Count > 0; n++)
+            {
+                var next = new List<string>();
+                foreach (var id in frontier)
+                {
+                    var room = Db.Room(id);
+                    foreach (var exit in room.Exits)
+                    {
+                        if (steps.ContainsKey(exit.To) || !Db.HasRoom(exit.To) || !ExitOpen(player, room, exit)) continue;
+                        steps[exit.To] = n;
+                        next.Add(exit.To);
+                    }
+                }
+                frontier = next;
+            }
+            return steps;
+        }
+
+        /// <summary>Where he stands waking in a town: the inn's spot in its town, else the town's own wake spot, else its landing spot.</summary>
+        public static (double x, double y) TownWakeSpot(RoomDef room)
+        {
+            var inn = Db.Data.InnSpawn;
+            if (inn.RoomId == room.Id) return (inn.X, inn.Y);
+            if (room.WakeAt != null && room.WakeAt.RoomId == room.Id) return (room.WakeAt.X, room.WakeAt.Y);
+            return (room.Town.X, room.Town.Y);
+        }
+
+        /// <summary>
+        /// Where he wakes after losing in `roomId`: at the nearest campfire he has found or town he has walked into,
+        /// counted in rooms along exits he can walk (a tie goes to the campfire, then to the one nearer his last town,
+        /// then the first in the rooms' list); none: the room's WakeAt, else the inn.
+        /// </summary>
+        public static Death WakePlace(Player player, string roomId)
+        {
+            var steps = WalkSteps(player, roomId);
+            var town = player.Data.LastTown;
+            var best = Db.Data.Rooms.Where(r => (r.Campfire != null || r.Town != null) && player.Data.Visited.Contains(r.Id) && steps.ContainsKey(r.Id))
+                .Select((r, order) => (r, order, d: steps[r.Id], t: town != null ? RoomsBetween(r.Id, town) : 0))
+                .OrderBy(f => f.d).ThenBy(f => f.r.Campfire != null ? 0 : 1).ThenBy(f => f.t).ThenBy(f => f.order)
+                .Select(f => f.r).FirstOrDefault();
+            if (best != null)
+            {
+                var fire = best.Campfire != null;
+                var (x, y) = fire ? FireSpot(best) : TownWakeSpot(best);
+                return new Death { RoomId = best.Id, X = x, Y = y, Fire = fire };
+            }
+            var wake = Db.Room(roomId).WakeAt ?? Db.Data.InnSpawn;
+            return new Death { RoomId = wake.RoomId, X = wake.X, Y = wake.Y, Fire = false };
+        }
+
+        /// <summary>
+        /// What losing to `monsterId` in `roomId` does, not done yet: where he wakes and the gold it takes (none to a
+        /// gate guard not beaten yet: that fight is the lesson).
+        /// </summary>
+        public static Death DeathOf(Player player, string roomId, string monsterId)
+        {
+            var room = Db.Room(roomId);
+            var lesson = IsGuard(room) && RoomBoss(player, room) == monsterId;
+            var death = WakePlace(player, roomId);
+            death.GoldLost = lesson ? 0 : DeathGoldLoss(player.Gold);
+            return death;
+        }
+
+        /// <summary>Do it: the gold goes, HP and MP are full, and the save's place is where he wakes.</summary>
+        public static void ApplyDeath(Player player, Death death)
+        {
+            player.Data.Gold -= death.GoldLost;
+            player.RestoreFull();
+            player.Data.Location = death.Location;
+        }
+
+        /// <summary>Lose to `monsterId` in `roomId` (the bot; the game calls DeathOf and ApplyDeath around its fight record).</summary>
+        public static Death Die(Player player, string roomId, string monsterId)
+        {
+            var death = DeathOf(player, roomId, monsterId);
+            ApplyDeath(player, death);
+            return death;
         }
 
         /// <summary>A town a driver can take you to, its fare from here, and why you can't go yet (null = you can).</summary>

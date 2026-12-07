@@ -779,7 +779,8 @@ namespace Drakepg
         /// The fight is over (BattleScreen.Finish, before rewards land and HP is restored). `result` win, lose, flee,
         /// escaped (the monster ran), or left (the screen closed mid-fight).
         /// </summary>
-        public static void FightEnd(string result, Player p, int turns, double xp, double goldWon, IEnumerable<string> drops)
+        /// <summary>The fight's end line; a loss (`death`) adds the gold it took and the room he wakes in.</summary>
+        public static void FightEnd(string result, Player p, int turns, double xp, double goldWon, IEnumerable<string> drops, Travel.Death death = null)
         {
             if (!Active || fight == null) return;
             var f = fight;
@@ -790,6 +791,7 @@ namespace Drakepg
                 .Add("speed", Saves.BattleSpeed).Add("hp", Math.Round(p.Hp)).Add("mp", Math.Round(p.Mp)).Add("max_hp", Math.Round(p.MaxHp))
                 .Add("potions", Potions(p)).Add("used", f.Used).Add("items", f.Items).Add("free_items", f.FreeItems).Add("xp", xp).Add("gold", goldWon).Add("drops", drops ?? Enumerable.Empty<string>())
                 .Add("think", Math.Round(f.Think, 1)).Add("think_max", Math.Round(f.ThinkMax, 1));
+            if (death != null) line.Add("gold_lost", death.GoldLost).Add("woke", death.RoomId);
             if (f.Frames != null) f.Frames.Onto(line, T);
             Emit(line);
         }

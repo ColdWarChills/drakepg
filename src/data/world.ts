@@ -1613,4 +1613,5 @@ export const ROOMS: RoomDef[] = [
 export const START = { roomId: 'road_cart', x: 920, y: 640 };
 /** Brindlemoor's square: where chapter starts (and a lost save location) put you. */
 export const TOWN_START = { roomId: 'brindlemoor', x: 640, y: 650 };
-export const INN_SPAWN = { roomId: 'brindlemoor', x: 720, y: 650 };
+/** Waking at Brindlemoor's inn after a lost fight: beside Ilsa, not on her (she stands at x 760). */
+export const INN_SPAWN = { roomId: 'brindlemoor', x: 660, y: 650 };
