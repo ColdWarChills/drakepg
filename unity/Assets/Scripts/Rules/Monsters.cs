@@ -22,8 +22,8 @@ namespace Drakepg.Rules
             return list[rng.RandInt(0, list.Count - 1)].Id;
         }
 
-        /// <summary>May this monster spawn as an Elite for a hero of `heroLevel`? A Tough monster's Elite waits until the hero has reached the Elite's level (its level + `Elite.Levels`).</summary>
-        public static bool EliteAllowed(MonsterDef def, int heroLevel) => !def.Tough || heroLevel >= def.Level + B.Elite.Levels;
+        /// <summary>May this monster spawn as an Elite for a hero of `heroLevel`? Every monster's Elite waits until the hero has reached the Elite's level (its level + `Elite.Levels`), so an Elite is never above the hero.</summary>
+        public static bool EliteAllowed(MonsterDef def, int heroLevel) => heroLevel >= def.Level + B.Elite.Levels;
 
         public static MonsterDef MakeElite(MonsterDef def, string affixId)
         {

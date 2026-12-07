@@ -210,7 +210,7 @@ export function huntPool(player: Player): Hunt[] {
   const monsters = [...new Set(zones.flatMap((z) => db.zone(z).encounters.map((e) => e.monsterId)))];
   const keys = [
     ...monsters.map((m) => `kill:${m}`),
-    // An Elite bounty is posted once its Elite can spawn for you (a Tough monster's waits for your level).
+    // An Elite bounty is posted once its Elite can spawn for you (it waits until your level reaches the Elite's).
     ...(featureOn(player, 'elites') ? monsters.filter((m) => eliteAllowed(db.monster(m), player.level)).map((m) => `elite:${m}`) : []),
     ...zones.map((z) => `gather:${z}`),
   ];

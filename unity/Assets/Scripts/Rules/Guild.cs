@@ -167,7 +167,7 @@ namespace Drakepg.Rules
             foreach (var z in zones) foreach (var e in Db.Zone(z).Encounters) if (!monsters.Contains(e.MonsterId)) monsters.Add(e.MonsterId);
             var keys = new List<string>();
             keys.AddRange(monsters.Select(m => "kill:" + m));
-            // An Elite bounty is posted once its Elite can spawn for you (a Tough monster's waits for your level).
+            // An Elite bounty is posted once its Elite can spawn for you (it waits until your level reaches the Elite's).
             if (Features.On(player, "elites")) keys.AddRange(monsters.Where(m => Monsters.EliteAllowed(Db.Monster(m), player.Level)).Select(m => "elite:" + m));
             keys.AddRange(zones.Select(z => "gather:" + z));
             return keys.Select(HuntDef).Where(h => h != null).ToList();

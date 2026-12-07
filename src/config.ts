@@ -244,7 +244,8 @@ export const BALANCE = {
   heroic: { levels: 3, damage: 1.25, rewards: 1, lootRolls: 2 },
   /**
    * Elites: tougher roaming monsters with one affix (src/data/elites.ts). `chance` per roaming spawn
-   * (`questChance` while a quest wants an Elite), at most `maxPerRoom`. `levels` is added to the shown level;
+   * (`questChance` while a quest wants an Elite), at most `maxPerRoom`. `levels` is added to the shown level, and a
+   * monster may spawn as an Elite only once the hero's level reaches its level + `levels` (`eliteAllowed`);
    * hp/damage/rewards multiply the base monster; `size` scales the figure. Every Elite drops one gear
    * piece from its loot table (`loot.elite` odds). Their Sigil odds are `sigilChance.elite`.
    */

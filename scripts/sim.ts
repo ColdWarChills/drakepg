@@ -20,7 +20,7 @@ import { ELEMENTS } from '../src/data/elements';
 import type { AccessoryDef, ClassId, Element, MonsterDef, SkillDef, StatKey, WeaponDef } from '../src/data/types';
 import { EQUIPMENT } from '../src/data/equipment';
 import { Battle, type BattleEvent } from '../src/game/Battle';
-import { makeElite } from '../src/game/Elites';
+import { eliteAllowed, makeElite } from '../src/game/Elites';
 import { makeHeroic } from '../src/game/Heroic';
 import { makeImpling } from '../src/game/Lucky';
 import { LOOT_TIERS, rollLoot, rollLootTier, tierOdds, type LootSource } from '../src/game/Loot';
@@ -614,6 +614,32 @@ table('Chapter 1 Elites (2 potions)', [
   { monster: 'bramble_bandit', elite: 'warded', level: 4, gear: SHOP, potions: 2 },
   { monster: 'bramble_bandit', elite: 'venomous', level: 4, gear: SHOP, potions: 2 },
   { monster: 'bramble_bandit', elite: 'ironhide', level: 4, gear: SHOP, potions: 2 },
+]);
+
+// The Elite gate (src/game/Elites.ts eliteAllowed): an Elite is never above the hero, Tough or not. A Lv 2 hero out of
+// Brindlemoor no longer meets a Lv 3 Elite boar (2026-12-07); the first row is what the gate now prevents.
+for (const [monster, level, allowed] of [
+  ['thornback_boar', 2, false],
+  ['thornback_boar', 3, true],
+  ['mossling', 2, true],
+  ['ash_imp', 3, false],
+  ['ash_imp', 4, true],
+] as [string, number, boolean][]) {
+  if (eliteAllowed(db.monster(monster), level) !== allowed) throw new Error(`Elite gate: ${monster} at hero Lv ${level} should be ${allowed ? 'allowed' : 'blocked'}`);
+}
+// Full HP on entry. Rows without a p/f tag carry 2 potions (what a new hero starts with); `lv1sk`: only the Lv 1 skill
+// (a fresh Lv 2 hero whose Lv 2 book has not been handed over yet); `p0`: no potions left.
+const FREE = BALANCE.freeItems;
+table('Elite gate: a new hero (starting gear) vs a Frenzied Thornback Boar (base Lv 2, Elite Lv 3)', [
+  { monster: 'thornback_boar', elite: 'frenzied', level: 2, gear: STARTER, potions: 2 },
+  { monster: 'thornback_boar', elite: 'frenzied', level: 3, gear: STARTER, potions: 2 },
+  { monster: 'thornback_boar', elite: 'frenzied', level: 2, gear: BARE, potions: 2 },
+  { monster: 'thornback_boar', elite: 'frenzied', level: 3, gear: BARE, potions: 2 },
+  { monster: 'thornback_boar', elite: 'frenzied', level: 2, gear: STARTER, potions: 0, freeItems: FREE },
+  { monster: 'thornback_boar', elite: 'frenzied', level: 3, gear: STARTER, potions: 0, freeItems: FREE },
+  { monster: 'thornback_boar', elite: 'frenzied', level: 2, gear: STARTER, potions: 2, lv1Only: true, freeItems: FREE },
+  { monster: 'thornback_boar', elite: 'frenzied', level: 2, gear: STARTER, potions: 0, lv1Only: true, freeItems: FREE },
+  { monster: 'thornback_boar', elite: 'frenzied', level: 3, gear: STARTER, potions: 0, lv1Only: true, freeItems: FREE },
 ]);
 
 table('Chapter 2 trash (full HP each fight, 1 potion)', [
