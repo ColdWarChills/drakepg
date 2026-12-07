@@ -44,7 +44,7 @@ export type BattleEvent =
       opener?: true;
     }
   | { kind: 'miss'; source: Side; move: string; moveId: string; damageType: DamageType; element?: Element }
-  /** `free`: an item that did not end the turn (the fight's first, `Battle.freeItems`): the hero still acts. */
+  /** `free`: an item, which never ends the turn (`Battle.itemRest`): the hero still acts. */
   | { kind: 'heal'; source: Side; move: string; moveId: string; hp: number; mp: number; free?: true }
   /** A move that only applies statuses (buff skills, a monster hardening its bark). */
   | { kind: 'buff'; source: Side; move: string; moveId: string }
@@ -149,11 +149,15 @@ export class Battle {
   tutorial = false;
   /** The area this fight is in: its Guild gather hunts may drop their item. Set before the battle ends. */
   zoneId?: string;
-  /** Items this fight that don't end the turn (`BALANCE.freeItems`; 0 = every item costs the turn). Set before the first turn. */
-  freeItems: number = BALANCE.freeItems;
-  /** Items used so far this fight, and how many of them were free. */
+  /**
+   * The hero's turns every item rests after one is used (`BALANCE.itemRest`; 0 = no rest). An item never ends the turn.
+   * Set before the first turn.
+   */
+  itemRest: number = BALANCE.itemRest;
+  /** Hero turns until items can be used again, this one included (0 = ready). Counts down at the end of each hero turn. */
+  itemRestLeft = 0;
+  /** Items used so far this fight. */
   itemsUsed = 0;
-  freeItemsUsed = 0;
   /** Telegraphed attack the enemy is winding up; it lands on its next turn. */
   charging: MonsterAttack | null = null;
   /** The move the enemy will make on its next turn, shown on the battle panel. */
@@ -335,10 +339,10 @@ export class Battle {
     return this.endPlayerTurn(events);
   }
 
-  /** False if the item is missing or would restore nothing (e.g. a health potion at full HP). */
+  /** False if the item is missing, would restore nothing (e.g. a health potion at full HP), or items are resting. */
   canUseItem(itemId: string): boolean {
     const item = db.item(itemId);
-    if (this.isOver || this.noItems || item.type !== 'consumable' || this.player.countItem(itemId) === 0) return false;
+    if (this.isOver || this.noItems || this.itemRestLeft > 0 || item.type !== 'consumable' || this.player.countItem(itemId) === 0) return false;
     const p = this.player;
     return Boolean((item.restore.hp && p.hp < p.maxHp) || (item.restore.mp && p.mp < p.maxMp));
   }
@@ -348,17 +352,12 @@ export class Battle {
     return !!this.enemy.def.tower?.noItems;
   }
 
-  /** Free items left this fight: the next item used doesn't end the turn while this is above 0. */
-  get freeItemsLeft(): number {
-    return this.noItems ? 0 : Math.max(0, this.freeItems - this.freeItemsUsed);
-  }
-
   /**
-   * Drink a potion. The fight's first `freeItems` items don't end the turn (the hero then still acts; statuses,
-   * cooldowns and the monster's next move don't move); every later one costs the turn.
+   * Drink a potion. It never ends the turn (the hero then still acts; statuses, cooldowns and the monster's next move
+   * don't move); then every item rests `itemRest` of the hero's turns, this one included. Refused while resting.
    */
   useItem(itemId: string): BattleEvent[] {
-    if (this.isOver || this.noItems) return [];
+    if (this.isOver || this.noItems || this.itemRestLeft > 0) return [];
     const item = db.item(itemId);
     const restored = this.player.useConsumable(itemId);
     if (!restored) return [];
@@ -367,15 +366,8 @@ export class Battle {
       restored.mp += this.player.restoreMp(this.player.maxMp);
     }
     this.itemsUsed++;
-    const free = this.freeItemsLeft > 0;
-    const events: BattleEvent[] = [
-      { kind: 'heal', source: 'player', move: item.name, moveId: item.id, hp: restored.hp, mp: restored.mp, ...(free ? { free: true as const } : {}) },
-    ];
-    if (free) {
-      this.freeItemsUsed++;
-      return events;
-    }
-    return this.endPlayerTurn(events);
+    this.itemRestLeft = Math.max(0, this.itemRest);
+    return [{ kind: 'heal', source: 'player', move: item.name, moveId: item.id, hp: restored.hp, mp: restored.mp, free: true }];
   }
 
   /** Brace: take reduced damage this turn and recover a little MP. */
@@ -681,7 +673,7 @@ export class Battle {
     }
   }
 
-  /** Count down statuses (and the player's cooldowns). */
+  /** Count down statuses (and the player's cooldowns and item rest). */
   private endTurn(side: Side, events: BattleEvent[]): void {
     const list = this.effects[side];
     for (const s of [...list]) {
@@ -700,6 +692,7 @@ export class Battle {
         if (left <= 1) this.cooldowns.delete(id);
         else this.cooldowns.set(id, left - 1);
       }
+      if (this.itemRestLeft > 0) this.itemRestLeft--;
     }
   }
 

@@ -10,7 +10,7 @@ using UnityEngine;
 namespace Drakepg.Tests
 {
     /// <summary>
-    /// Playtest step 4, the fight: the free item (Battle.FreeItems: the fight's first item keeps the turn), the Attack
+    /// Playtest step 4, the fight: the potion rule (Battle.ItemRest: an item never ends the turn, then items rest), the Attack
     /// preview (Battle.ExpectedAttackHit) against the TypeScript one (attack_preview_cases.json, written by
     /// scripts/fight_check.ts) and against real attacks, the room potion button's pick (RoomScreen.RoomPotion), and the
     /// potion key fitting into a key set saved before it (Controls.Read).
@@ -45,11 +45,12 @@ namespace Drakepg.Tests
             return p;
         }
 
-        // --- The free item ---
+        // --- The potion rule: an item never ends the turn, then items rest (Battle.ItemRest) ---
 
         [Test]
-        public void FirstPotionKeepsTheTurnAndNothingTicks()
+        public void EveryPotionKeepsTheTurnThenItemsRest()
         {
+            const int rest = 3;
             int done = 0;
             for (uint seed = 1; seed <= 200 && done < 20; seed++)
             {
@@ -61,72 +62,112 @@ namespace Drakepg.Tests
                 p.Data.Inventory.Clear();
                 p.AddItem("health_potion", 3);
                 p.RestoreFull();
-                var b = new Battle(p, Db.Monster("bogmother"), new Mulberry32(seed)) { FreeItems = 1 };
+                var b = new Battle(p, Db.Monster("bogmother"), new Mulberry32(seed)) { ItemRest = rest };
                 b.Enemy.Hp = b.Enemy.MaxHp = 1e6;
                 b.UseSkill("sunder");
                 var expose = b.Statuses("enemy").FirstOrDefault(s => s.Def.Id == "expose");
                 if (b.IsOver || expose == null) continue;
-                p.Data.Hp = Math.Max(1, Math.Round(p.MaxHp * 0.3));
-                var turn = b.Turn;
-                var exposeTurns = expose.Turns;
-                var cooldown = b.CooldownLeft("sunder");
-                var intent = b.Intent;
-                var enemyHp = b.Enemy.Hp;
-                var hp = p.Hp;
-                Assert.AreEqual(1, b.FreeItemsLeft);
+                // The first, second and third potion of one fight: each keeps the turn, nothing ticks.
+                for (int k = 1; k <= 3; k++)
+                {
+                    p.Data.Hp = Math.Max(1, Math.Round(p.MaxHp * 0.3));
+                    var turn = b.Turn;
+                    var exposeTurns = expose.Turns;
+                    var cooldown = b.CooldownLeft("sunder");
+                    var intent = b.Intent;
+                    var enemyHp = b.Enemy.Hp;
+                    var hp = p.Hp;
+                    Assert.AreEqual(0, b.ItemRestLeft, $"potion {k}: items ready");
+                    Assert.IsTrue(b.CanUseItem("health_potion"));
 
-                var first = b.UseItem("health_potion");
-                Assert.AreEqual(1, first.Count, "one event");
-                Assert.AreEqual("heal", first[0].Kind);
-                Assert.IsTrue(first[0].Free, "marked free");
-                Assert.AreEqual("player_turn", b.State);
-                Assert.AreEqual(turn, b.Turn, "no turn passed");
-                Assert.AreEqual(exposeTurns, expose.Turns, "statuses didn't tick");
-                Assert.AreEqual(cooldown, b.CooldownLeft("sunder"), "cooldowns didn't tick");
-                Assert.AreSame(intent, b.Intent, "the monster's next move stays");
-                Assert.AreEqual(enemyHp, b.Enemy.Hp);
-                Assert.Greater(p.Hp, hp);
-                Assert.AreEqual(2, p.CountItem("health_potion"));
-                Assert.AreEqual(0, b.FreeItemsLeft);
-                Assert.AreEqual((1, 1), (b.ItemsUsed, b.FreeItemsUsed));
+                    var e = b.UseItem("health_potion");
+                    Assert.AreEqual(1, e.Count, $"potion {k}: one event");
+                    Assert.AreEqual("heal", e[0].Kind);
+                    Assert.IsTrue(e[0].Free, $"potion {k}: marked as keeping the turn");
+                    Assert.AreEqual("player_turn", b.State);
+                    Assert.AreEqual(turn, b.Turn, $"potion {k}: no turn passed");
+                    Assert.AreEqual(exposeTurns, expose.Turns, $"potion {k}: statuses didn't tick");
+                    Assert.AreEqual(cooldown, b.CooldownLeft("sunder"), $"potion {k}: cooldowns didn't tick");
+                    Assert.AreSame(intent, b.Intent, $"potion {k}: the monster's next move stays");
+                    Assert.AreEqual(enemyHp, b.Enemy.Hp);
+                    Assert.Greater(p.Hp, hp);
+                    Assert.AreEqual(3 - k, p.CountItem("health_potion"));
+                    Assert.AreEqual(k, b.ItemsUsed);
 
-                p.Data.Hp = Math.Max(1, Math.Round(p.MaxHp * 0.3));
-                var second = b.UseItem("health_potion");
-                Assert.IsFalse(second[0].Free, "the second is not free");
-                Assert.Greater(second.Count, 1, "the monster answered");
-                Assert.AreEqual(turn + 1, b.Turn);
-                Assert.AreEqual((2, 1), (b.ItemsUsed, b.FreeItemsUsed));
+                    // Then the items rest: refused this turn and the next rest - 1, back on exactly turn T + rest.
+                    Assert.AreEqual(rest, b.ItemRestLeft, $"potion {k}: items rest {rest}");
+                    Assert.IsFalse(b.CanUseItem("health_potion"));
+                    Assert.AreEqual(0, b.UseItem("health_potion").Count, "a second drink is refused while resting");
+                    Assert.AreEqual(3 - k, p.CountItem("health_potion"), "nothing drunk while resting");
+                    var drunkOn = b.Turn;
+                    for (int t = 1; t <= rest; t++)
+                    {
+                        p.Data.Hp = p.MaxHp;
+                        b.Defend();
+                        Assert.IsFalse(b.IsOver);
+                        Assert.AreEqual(drunkOn + t, b.Turn);
+                        Assert.AreEqual(rest - t, b.ItemRestLeft, $"potion {k}: turn {drunkOn + t}");
+                        p.Data.Hp = Math.Max(1, Math.Round(p.MaxHp * 0.3));
+                        if (t < rest) Assert.IsFalse(b.CanUseItem("health_potion"), $"potion {k}: still resting on turn {drunkOn + t}");
+                        else if (k < 3) Assert.IsTrue(b.CanUseItem("health_potion"), $"potion {k}: back on turn {drunkOn} + {rest}");
+                    }
+                }
                 done++;
             }
             Assert.GreaterOrEqual(done, 10, "seeds checked");
         }
 
         [Test]
-        public void NumberZeroIsTheOldRule()
+        public void ATurnLostToAStunCountsForTheRest()
         {
             var p = Hero("mage", 1);
-            p.AddItem("health_potion", 2);
-            var b = new Battle(p, Db.Monster("mossling"), new Mulberry32(7)) { FreeItems = 0 };
+            p.AddItem("health_potion", 3);
+            var b = new Battle(p, Db.Monster("mossling"), new Mulberry32(21)) { ItemRest = 2 };
+            b.Enemy.Hp = b.Enemy.MaxHp = 1e6;
             p.Data.Hp = 5;
-            Assert.AreEqual(0, b.FreeItemsLeft);
-            var e = b.UseItem("health_potion");
-            Assert.AreEqual(1, b.Turn);
-            Assert.Greater(e.Count, 1);
-            Assert.IsFalse(e[0].Free);
+            b.UseItem("health_potion");
+            Assert.AreEqual(2, b.ItemRestLeft);
+            // A stun on the hero (2 turns: the end of this turn counts one off): his next turn is lost.
+            ((List<ActiveStatus>)b.Statuses("player")).Add(new ActiveStatus { Def = Db.Status("stun"), Turns = 2, Fresh = false, Tick = 0 });
+            p.Data.Hp = p.MaxHp;
+            var turn = b.Turn;
+            var events = b.Defend();
+            Assert.IsTrue(events.Any(e => e.Kind == "stunned" && e.Side == "player"), "his next turn was lost");
+            Assert.AreEqual(turn + 1, b.Turn, "one turn of his own played");
+            Assert.AreEqual(0, b.ItemRestLeft, "the lost turn counted: items are back");
+            p.Data.Hp = 5;
+            Assert.IsTrue(b.CanUseItem("health_potion"));
         }
 
         [Test]
-        public void TheNextFightHasItsFreeOneAgain()
+        public void RestZeroIsNoRest()
+        {
+            var p = Hero("mage", 1);
+            p.AddItem("health_potion", 2);
+            var b = new Battle(p, Db.Monster("mossling"), new Mulberry32(7)) { ItemRest = 0 };
+            p.Data.Hp = 5;
+            Assert.AreEqual(1, b.UseItem("health_potion").Count);
+            p.Data.Hp = 5;
+            Assert.AreEqual(1, b.UseItem("health_potion").Count, "a second potion the same turn");
+            Assert.AreEqual(0, b.Turn);
+            Assert.AreEqual(0, b.ItemRestLeft);
+            Assert.AreEqual(2, b.ItemsUsed);
+        }
+
+        [Test]
+        public void TheNextFightStartsWithItemsReady()
         {
             var p = Hero("rogue", 1);
             p.AddItem("health_potion", 3);
-            var b = new Battle(p, Db.Monster("mossling"), new Mulberry32(9)) { FreeItems = 1 };
+            var b = new Battle(p, Db.Monster("mossling"), new Mulberry32(9));
             p.Data.Hp = 5;
             b.UseItem("health_potion");
-            Assert.AreEqual(0, b.FreeItemsLeft);
-            Assert.AreEqual(1, new Battle(p, Db.Monster("mossling"), new Mulberry32(10)) { FreeItems = 1 }.FreeItemsLeft);
             // The game's own number, as exported.
-            Assert.AreEqual(Db.B.FreeItems, new Battle(p, Db.Monster("mossling"), new Mulberry32(11)).FreeItems);
+            Assert.AreEqual(Db.B.ItemRest, b.ItemRestLeft);
+            Assert.Greater(Db.B.ItemRest, 0);
+            var next = new Battle(p, Db.Monster("mossling"), new Mulberry32(10));
+            Assert.AreEqual(0, next.ItemRestLeft);
+            Assert.AreEqual(Db.B.ItemRest, next.ItemRest);
         }
 
         [Test]
@@ -134,15 +175,43 @@ namespace Drakepg.Tests
         {
             var p = Hero("warrior", 2);
             p.AddItem("health_potion", 2);
-            var b = new Battle(p, Tower.FloorMonster(8), new Mulberry32(11)) { FreeItems = 1 };
+            var b = new Battle(p, Tower.FloorMonster(8), new Mulberry32(11));
             p.Data.Hp = 5;
             var held = p.CountItem("health_potion");
             Assert.IsTrue(b.NoItems);
             Assert.IsFalse(b.CanUseItem("health_potion"));
             Assert.AreEqual(0, b.UseItem("health_potion").Count);
-            Assert.AreEqual(0, b.FreeItemsLeft, "no Free tag there");
+            Assert.AreEqual(0, b.ItemRestLeft, "no rest there");
             Assert.AreEqual(held, p.CountItem("health_potion"));
             Assert.AreEqual(0, b.Turn);
+            // Its Items button opens as before (the rows are off and say why) and says no rule.
+            Assert.AreEqual(((string)null, (string)null, true), BattleScreen.ItemsButtonText(b.ItemRestLeft, b.ItemRest, b.NoItems, false));
+        }
+
+        [Test]
+        public void TheItemsButtonCountsTheRuleRest()
+        {
+            var p = Hero("warrior", 2);
+            p.Data.Inventory.Clear();
+            p.AddItem("health_potion", 2);
+            var b = new Battle(p, Db.Monster("mossling"), new Mulberry32(5));
+            b.Enemy.Hp = b.Enemy.MaxHp = 1e6;
+            var rule = $"A potion keeps your turn. Then potions rest {Db.B.ItemRest} turns.";
+            (string sub, string hover, bool on) Now() => BattleScreen.ItemsButtonText(b.ItemRestLeft, b.ItemRest, b.NoItems, false);
+            Assert.AreEqual(((string)null, rule, true), Now(), "ready: as before, no Free");
+            p.Data.Hp = 5;
+            b.UseItem("health_potion");
+            for (int left = Db.B.ItemRest; left > 0; left--)
+            {
+                Assert.AreEqual(left, b.ItemRestLeft);
+                Assert.AreEqual(($"Ready in {left}", rule, false), Now(), "resting: off, counting down like a skill's cooldown");
+                p.Data.Hp = p.MaxHp;
+                b.Defend();
+            }
+            Assert.AreEqual(((string)null, rule, true), Now(), "ready again");
+            // The gate lesson's ask, only while items are ready.
+            Assert.AreEqual("Drink a potion!", BattleScreen.ItemsButtonText(0, 3, false, true).sub);
+            Assert.AreEqual("A potion keeps your turn. Then potions rest 1 turn.", BattleScreen.ItemRuleLine(1));
         }
 
         // --- The Attack preview ---

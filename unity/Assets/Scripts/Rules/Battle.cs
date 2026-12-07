@@ -22,7 +22,7 @@ namespace Drakepg.Rules
         public bool Crit, Absorbed, Success;
         public int? ShellLeft;
         public int Left;
-        /// <summary>heal: an item that did not end the turn (the fight's first, Battle.FreeItems): the hero still acts. Not in ToString.</summary>
+        /// <summary>heal: an item, which never ends the turn (Battle.ItemRest): the hero still acts. Not in ToString.</summary>
         public bool Free;
         /// <summary>hit: the status this hit fed on (the skill's SkillDef.Payoff fired, "COMBO!"); null when it didn't.</summary>
         public string Payoff;
@@ -125,10 +125,15 @@ namespace Drakepg.Rules
         /// <summary>The gate guard's tutorial fight: a health potion drunk in it restores all HP and MP (BALANCE.tutorial). Set before the first turn.</summary>
         public bool Tutorial;
         public string ZoneId;
-        /// <summary>Items this fight that don't end the turn (Balance.FreeItems; 0 = every item costs the turn). Set before the first turn.</summary>
-        public int FreeItems = Db.B.FreeItems;
-        /// <summary>Items used so far this fight, and how many of them were free.</summary>
-        public int ItemsUsed, FreeItemsUsed;
+        /// <summary>
+        /// The hero's turns every item rests after one is used (Balance.ItemRest; 0 = no rest). An item never ends the turn.
+        /// Set before the first turn.
+        /// </summary>
+        public int ItemRest = Db.B.ItemRest;
+        /// <summary>Hero turns until items can be used again, this one included (0 = ready). Counts down at the end of each hero turn.</summary>
+        public int ItemRestLeft;
+        /// <summary>Items used so far this fight.</summary>
+        public int ItemsUsed;
         public MonsterAttack Charging;
         public MonsterAttack Intent;
         public int Turn;
@@ -420,10 +425,11 @@ namespace Drakepg.Rules
             cooldowns[id] = turns;
         }
 
+        /// <summary>False if the item is missing, would restore nothing (e.g. a health potion at full HP), or items are resting.</summary>
         public bool CanUseItem(string itemId)
         {
             var item = Db.Item(itemId);
-            if (IsOver || NoItems || item.Type != "consumable" || Player.CountItem(itemId) == 0) return false;
+            if (IsOver || NoItems || ItemRestLeft > 0 || item.Type != "consumable" || Player.CountItem(itemId) == 0) return false;
             var p = Player;
             return (item.Restore.Hp is double h && h != 0 && p.Hp < p.MaxHp) || (item.Restore.Mp is double m && m != 0 && p.Mp < p.MaxMp);
         }
@@ -431,16 +437,13 @@ namespace Drakepg.Rules
         /// <summary>A tower floor's "No Potions" twist: no item can be used in this fight.</summary>
         public bool NoItems => Enemy.Def.Tower?.NoItems ?? false;
 
-        /// <summary>Free items left this fight: the next item used doesn't end the turn while this is above 0.</summary>
-        public int FreeItemsLeft => NoItems ? 0 : Math.Max(0, FreeItems - FreeItemsUsed);
-
         /// <summary>
-        /// Drink a potion. The fight's first FreeItems items don't end the turn (the hero then still acts; statuses,
-        /// cooldowns and the monster's next move don't move); every later one costs the turn.
+        /// Drink a potion. It never ends the turn (the hero then still acts; statuses, cooldowns and the monster's next move
+        /// don't move); then every item rests ItemRest of the hero's turns, this one included. Refused while resting.
         /// </summary>
         public List<BattleEvent> UseItem(string itemId)
         {
-            if (IsOver || NoItems) return new List<BattleEvent>();
+            if (IsOver || NoItems || ItemRestLeft > 0) return new List<BattleEvent>();
             var item = Db.Item(itemId);
             var restored = Player.UseConsumable(itemId);
             if (restored == null) return new List<BattleEvent>();
@@ -451,14 +454,8 @@ namespace Drakepg.Rules
                 mpBack += Player.RestoreMp(Player.MaxMp);
             }
             ItemsUsed++;
-            var free = FreeItemsLeft > 0;
-            var events = new List<BattleEvent> { new BattleEvent { Kind = "heal", Source = "player", Move = item.Name, MoveId = item.Id, Hp = hpBack, Mp = mpBack, Free = free } };
-            if (free)
-            {
-                FreeItemsUsed++;
-                return events;
-            }
-            return EndPlayerTurn(events);
+            ItemRestLeft = Math.Max(0, ItemRest);
+            return new List<BattleEvent> { new BattleEvent { Kind = "heal", Source = "player", Move = item.Name, MoveId = item.Id, Hp = hpBack, Mp = mpBack, Free = true } };
         }
 
         public List<BattleEvent> Defend()
@@ -738,6 +735,7 @@ namespace Drakepg.Rules
                     }
                     else cooldowns[id] = left - 1;
                 }
+                if (ItemRestLeft > 0) ItemRestLeft--;
             }
         }
 

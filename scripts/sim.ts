@@ -41,6 +41,8 @@ const MONSTER_FILTER = process.env.SIM_MONSTERS?.toLowerCase().split(',').map((s
 // also carries these perks, where its class has them. For reading a ring or a skill together with perks.
 const HERO_PERKS = (process.env.SIM_HERO_PERKS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 const CELL_SEED = !!process.env.SIM_CELL_SEED;
+// SIM_SEED=777: the tables' dice start elsewhere (default 12345), to measure how far two runs differ by noise alone.
+const BASE_SEED = Number(process.env.SIM_SEED ?? 12345);
 if (process.env.SIM_NO_WEAPON_RULES) {
   BALANCE.weaponAttack.dagger.strikes = 1;
   BALANCE.weaponAttack.rodMp = 0;
@@ -295,8 +297,8 @@ function act(b: Battle, careful = false, keep?: { status: string; setup: string 
   const enemyHasStatus = (id: string) => b.statuses('enemy').some((s) => s.def.id === id);
   const selfHasStatus = (id: string) => b.statuses('player').some((s) => s.def.id === id);
 
-  // Low, and the fight's free potion is unused (`BALANCE.freeItems`): drink it, then still act this turn.
-  if (freePotion(b)) return act(b, careful, keep);
+  // Items ready and a potion is worth it (`drinkPotion`): drink, then still act this turn (an item never ends it).
+  if (drinkPotion(b)) return act(b, careful, keep);
 
   // The enemy's next move is shown: brace for a wound-up blow.
   if (b.charging) {
@@ -304,11 +306,7 @@ function act(b: Battle, careful = false, keep?: { status: string; setup: string 
     if (heal && hpPct < 0.6 && !lethal) return void b.useSkill(heal.id);
     return void b.defend();
   }
-  if (hpPct < 0.35) {
-    if (heal) return void b.useSkill(heal.id);
-    const potion = b.player.data.inventory[0]?.itemId;
-    if (potion && b.canUseItem(potion)) return void b.useItem(potion);
-  }
+  if (hpPct < 0.35 && heal) return void b.useSkill(heal.id);
   // The spare weapon lands clearly better (the boss changed form): swap, it costs the turn.
   const spareRange = p.spareAttackRange;
   if (b.canSwapWeapon && spareRange && weaponValue(b, spareRange, p.spareWeapon?.element) > 1.3 * weaponValue(b, p.attackRange, p.weaponElement)) {
@@ -356,25 +354,27 @@ function act(b: Battle, careful = false, keep?: { status: string; setup: string 
 }
 
 /**
- * Under 35% HP with a free item left this fight: drink the first potion in the bag (it doesn't end the turn) and say
- * so; the bot then picks its action as usual. Never true with `freeItems` 0 (today's rule before 2026-12-06).
+ * The bots' one potion policy (the same in unity/Assets/Editor/Playthrough.cs): items ready (not resting, `itemRest`),
+ * and HP under 35% or the potion's whole heal fits (missing HP at least its size): drink the first potion in the bag.
+ * It never ends the turn; the bot then picks its action as usual. SIM_DRINK=low: only under 35% (for comparing).
  */
-function freePotion(b: Battle): boolean {
+const DRINK_LOW_ONLY = process.env.SIM_DRINK === 'low';
+function drinkPotion(b: Battle): boolean {
   const p = b.player;
   const potion = p.data.inventory[0]?.itemId;
-  if (b.freeItemsLeft <= 0 || p.hp / p.maxHp >= 0.35 || !potion || !b.canUseItem(potion)) return false;
+  if (!potion || !b.canUseItem(potion)) return false;
+  const heal = db.item(potion).restore.hp ?? 0;
+  const low = p.hp / p.maxHp < 0.35;
+  const fits = !DRINK_LOW_ONLY && heal > 0 && p.maxHp - p.hp >= heal;
+  if (!low && !fits) return false;
   b.useItem(potion);
   return !b.isOver;
 }
 
-/** A player mashing buttons: any ready action at random, but drinks a potion when low. */
+/** A player mashing buttons: any ready action at random, but drinks a potion by the bots' policy. */
 function actRandom(b: Battle, rng: Rng): void {
   const p = b.player;
-  if (freePotion(b)) return actRandom(b, rng);
-  if (p.hp / p.maxHp < 0.35) {
-    const potion = p.data.inventory[0]?.itemId;
-    if (potion && b.canUseItem(potion)) return void b.useItem(potion);
-  }
+  if (drinkPotion(b)) return actRandom(b, rng);
   const skills = p.carriedSkills.filter((s) => b.canUseSkill(s.id));
   const options = [() => b.attack(), () => b.defend(), ...skills.map((s) => () => b.useSkill(s.id))];
   if (b.canSwapWeapon) options.push(() => b.swapWeapon());
@@ -398,7 +398,7 @@ function fight(row: Row, classId: ClassId, rng: Rng, random = false): Result {
     const p = makePlayer(classId, level, gear, potions, potion, monster, row.noBooks, row.strip, row.lv1Only);
     if (row.losses) p.data.bossGrit[monster.id] = row.losses;
     const b = new Battle(p, monster, rng);
-    if (row.freeItems !== undefined) b.freeItems = row.freeItems;
+    if (row.rest !== undefined) b.itemRest = row.rest;
     let turns = 0;
     while (!b.isOver && turns < 60) {
       if (random) actRandom(b, rng);
@@ -444,8 +444,8 @@ interface Row {
   strip?: Strip;
   /** The bot never heals into a shown wind-up that could kill; it Defends instead (what a player reading the number does). */
   careful?: boolean;
-  /** Items per fight that don't end the turn, instead of `BALANCE.freeItems` (0 = every item costs the turn). */
-  freeItems?: number;
+  /** The hero's turns items rest after one is used, instead of `BALANCE.itemRest` (shown in the row's name). */
+  rest?: number;
   /** Battles per cell instead of the run's (a table that needs less noise). */
   runs?: number;
 }
@@ -454,13 +454,13 @@ function table(title: string, all: Row[]): void {
   const rows = MONSTER_FILTER ? all.filter((r) => MONSTER_FILTER.some((m) => r.monster.toLowerCase().includes(m))) : all;
   if (!rows.length) return;
   if (ONLY && !title.toLowerCase().includes(ONLY) && !rows.some((r) => r.monster.includes(ONLY))) return;
-  const rng = seeded(12345);
+  const rng = seeded(BASE_SEED);
   console.log(`\n${title}`);
   console.log(`${'monster'.padEnd(20)} lv gear     | ` + ['warrior', 'mage', 'rogue'].map((c) => c.padEnd(40)).join(' | '));
   rows.forEach((row, rowIndex) => {
     const n = row.runs ?? RUNS;
     const cells = (['warrior', 'mage', 'rogue'] as ClassId[]).map((c, classIndex) => {
-      const dice = CELL_SEED ? seeded(12345 + rowIndex * 101 + classIndex * 7) : rng;
+      const dice = CELL_SEED ? seeded(BASE_SEED + rowIndex * 101 + classIndex * 7) : rng;
       const r = fight(row, c, dice);
       const hp = r.wins ? r.hpLeft / r.wins : 0;
       const rnd = fight(row, c, dice, true);
@@ -469,7 +469,7 @@ function table(title: string, all: Row[]): void {
     });
     const base = row.zone ? `lucky@${row.zone}` : row.elite ? `${row.elite.slice(0, 4)}.${row.monster}` : row.losses ? `${row.monster} grit${row.losses}` : row.heroic ? `H.${row.monster}` : row.monster;
     const stripped = row.strip ? ` -${row.strip.elements.map((e) => e.slice(0, 2)).join('')}${row.strip.keepClass ? '+cls' : ''}` : '';
-    const name = `${base}${row.noBooks ? ' -books' : ''}${row.lv1Only ? ' lv1sk' : ''}${stripped}${row.freeItems !== undefined ? ` p${row.potions}f${row.freeItems}` : ''}`;
+    const name = `${base}${row.noBooks ? ' -books' : ''}${row.lv1Only ? ' lv1sk' : ''}${stripped}${row.rest !== undefined ? ` p${row.potions}r${row.rest}` : ''}`;
     console.log(`${name.padEnd(20)} ${String(row.level).padStart(2)} ${row.gear.label.padEnd(8)} | ${cells.join(' | ')}`);
   });
 }
@@ -627,19 +627,19 @@ for (const [monster, level, allowed] of [
 ] as [string, number, boolean][]) {
   if (eliteAllowed(db.monster(monster), level) !== allowed) throw new Error(`Elite gate: ${monster} at hero Lv ${level} should be ${allowed ? 'allowed' : 'blocked'}`);
 }
-// Full HP on entry. Rows without a p/f tag carry 2 potions (what a new hero starts with); `lv1sk`: only the Lv 1 skill
-// (a fresh Lv 2 hero whose Lv 2 book has not been handed over yet); `p0`: no potions left.
-const FREE = BALANCE.freeItems;
+// Full HP on entry. Rows without a p/r tag carry 2 potions (what a new hero starts with); `lv1sk`: only the Lv 1 skill
+// (a fresh Lv 2 hero whose Lv 2 book has not been handed over yet); `p0`: no potions left; `r3`: the item rest.
+const REST = BALANCE.itemRest;
 table('Elite gate: a new hero (starting gear) vs a Frenzied Thornback Boar (base Lv 2, Elite Lv 3)', [
   { monster: 'thornback_boar', elite: 'frenzied', level: 2, gear: STARTER, potions: 2 },
   { monster: 'thornback_boar', elite: 'frenzied', level: 3, gear: STARTER, potions: 2 },
   { monster: 'thornback_boar', elite: 'frenzied', level: 2, gear: BARE, potions: 2 },
   { monster: 'thornback_boar', elite: 'frenzied', level: 3, gear: BARE, potions: 2 },
-  { monster: 'thornback_boar', elite: 'frenzied', level: 2, gear: STARTER, potions: 0, freeItems: FREE },
-  { monster: 'thornback_boar', elite: 'frenzied', level: 3, gear: STARTER, potions: 0, freeItems: FREE },
-  { monster: 'thornback_boar', elite: 'frenzied', level: 2, gear: STARTER, potions: 2, lv1Only: true, freeItems: FREE },
-  { monster: 'thornback_boar', elite: 'frenzied', level: 2, gear: STARTER, potions: 0, lv1Only: true, freeItems: FREE },
-  { monster: 'thornback_boar', elite: 'frenzied', level: 3, gear: STARTER, potions: 0, lv1Only: true, freeItems: FREE },
+  { monster: 'thornback_boar', elite: 'frenzied', level: 2, gear: STARTER, potions: 0, rest: REST },
+  { monster: 'thornback_boar', elite: 'frenzied', level: 3, gear: STARTER, potions: 0, rest: REST },
+  { monster: 'thornback_boar', elite: 'frenzied', level: 2, gear: STARTER, potions: 2, lv1Only: true, rest: REST },
+  { monster: 'thornback_boar', elite: 'frenzied', level: 2, gear: STARTER, potions: 0, lv1Only: true, rest: REST },
+  { monster: 'thornback_boar', elite: 'frenzied', level: 3, gear: STARTER, potions: 0, lv1Only: true, rest: REST },
 ]);
 
 table('Chapter 2 trash (full HP each fight, 1 potion)', [
@@ -1507,15 +1507,18 @@ function namedFindsReport(): void {
 
 namedFindsReport();
 
-// The free potion (playtest step 4, `BALANCE.freeItems`): every boss with 0, 1, 3 and 5 potions under the old rule (f0:
-// every potion costs the turn) and the new one (f1: the fight's first potion doesn't). 2000 fights per cell (a 5-point
-// move at 3 potions is the line to report). The f1 bot drinks its free potion as soon as it is under 35% HP, before a
-// heal skill; the f0 bot heals with a skill first: the two rows mix the rule with that earlier drink.
+// The potion rule (2026-12-07, `BALANCE.itemRest`): an item never ends the turn, then items rest N hero turns. Every boss
+// with 0, 1, 3 and 5 potions at each rest in SIM_RESTS (default: the game's own, e.g. SIM_RESTS=2,3,4,5,6 to choose
+// it). 2000 fights per cell. The bots drink by `drinkPotion`. The rule before (the fight's first item free, every later
+// one ending the turn) and how the rest was picked: art/tests/potion/sim_table.txt in the unity-port worktree.
+const POTION_RESTS = (process.env.SIM_RESTS ?? String(BALANCE.itemRest)).split(',').map(Number);
 const POTION_RUNS = Number(process.env.SIM_POTION_RUNS ?? 2000);
 const POTION_BOSSES: Omit<Row, 'potions'>[] = [
   { monster: 'millstone_crab', level: 1, gear: STARTER },
   { monster: 'dusk_wraith', level: 1, gear: STARTER },
   { monster: 'hedge_troll', level: 1, gear: STARTER },
+  // A Lv 4 hero on the Thornheart, as in the designer's own fight (mage Lv 4: 14 turns, 4 potions, 8 HP left).
+  { monster: 'thornheart', level: 4, gear: SHOP },
   { monster: 'thornheart', level: 5, gear: SHOP },
   { monster: 'bogmother', level: 8, gear: SHOP2, potion: GREATER },
   { monster: 'stormcoil', level: 10, gear: SHOP2, potion: GREATER },
@@ -1523,8 +1526,8 @@ const POTION_BOSSES: Omit<Row, 'potions'>[] = [
   { monster: 'frostbinder', level: 14, gear: SHOP3, potion: SUPERIOR },
 ];
 table(
-  `Free potion: each boss with 0, 1, 3, 5 potions, f0 = every potion costs the turn, f1 = the first is free (${POTION_RUNS} fights per cell)`,
-  POTION_BOSSES.flatMap((boss) => [0, 1, 3, 5].flatMap((potions) => [0, 1].map((freeItems) => ({ ...boss, potions, freeItems, runs: POTION_RUNS })))),
+  `Potion rule: each boss with 0, 1, 3, 5 potions; an item keeps the turn, then items rest rN turns (${POTION_RUNS} fights per cell)`,
+  POTION_BOSSES.flatMap((boss) => [0, 1, 3, 5].flatMap((potions) => POTION_RESTS.map((rest) => ({ ...boss, potions, rest, runs: POTION_RUNS })))),
 );
 
 // Skills arrive as books, one at a time (save v23): a hero who reads none still has to win the early ordinary fights

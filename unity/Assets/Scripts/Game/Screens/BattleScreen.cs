@@ -1592,8 +1592,23 @@ namespace Drakepg
             return $"{skill.Name}: {what}{cooldown}{combo}{SkillUi.PerkSuffix(p, skill, true)}{first}";
         }
 
-        /// <summary>The fight's free item is unused and the bag holds something to drink (the Items button's "Free" tag).</summary>
-        bool FreeItemNow => battle.FreeItemsLeft > 0 && battle.Player.Data.Inventory.Any(e => Db.Item(e.ItemId).Type == "consumable");
+        /// <summary>
+        /// The Items button's small line, hover and whether it opens. An item keeps the turn, then items rest
+        /// (Battle.ItemRestLeft): while they rest the button is off and reads "Ready in N", as a skill on cooldown does.
+        /// `hurt`: the gate lesson asks for its potion (only while items are ready). A No Potions floor: as before (it
+        /// opens, its rows are off and say why).
+        /// </summary>
+        public static (string sub, string hover, bool enabled) ItemsButtonText(int restLeft, int rest, bool noItems, bool hurt)
+        {
+            if (noItems) return (null, null, true);
+            if (restLeft > 0) return ($"Ready in {restLeft}", ItemRuleLine(rest), false);
+            if (hurt) return ("Drink a potion!", "Health Potion: refills all your HP and MP in this fight.", true);
+            return (null, ItemRuleLine(rest), true);
+        }
+
+        /// <summary>The rule in one line, with the game's number: "A potion keeps your turn. Then potions rest 3 turns."</summary>
+        public static string ItemRuleLine(int rest) =>
+            rest > 0 ? $"A potion keeps your turn. Then potions rest {rest} turn{(rest == 1 ? "" : "s")}." : "A potion keeps your turn.";
 
         /// <summary>
         /// Attack's hover, written like a skill's: the expected hit right now (average roll, no crit, this monster, your
@@ -1690,21 +1705,15 @@ namespace Drakepg
                     Hover = AttackHover(attackHit), Mark = attackHit.Total > 0 ? attackHit.Total : (double?)null,
                 });
                 buttons.Add(new MenuButton { Label = "Skills", Icon = "book", Sub = fresh > 0 ? $"{fresh} NEW" : null, Glow = glowNow, Run = () => ShowMenu("skills") });
-                // The tutorial fight: hurt, the Items button asks for the potion (and says what it does).
-                var hurt = battle.Tutorial && p.Hp < p.MaxHp * Db.B.Tutorial.PotionBelow && p.CountItem("health_potion") > 0;
-                if (hurt && turnStart)
-                    PushLog(FreeItemNow ? "You are hurt. Open Items and drink the Health Potion: free, it refills your HP and MP."
-                        : "You are hurt. Open Items and drink the Health Potion: it refills your HP and MP.");
-                // The fight's free potion (Battle.FreeItems), while it is unused and there is one to drink.
-                var free = FreeItemNow;
+                // The tutorial fight: hurt (and items ready), the Items button asks for the potion (and says what it does).
+                var hurt = battle.Tutorial && battle.ItemRestLeft == 0 && p.Hp < p.MaxHp * Db.B.Tutorial.PotionBelow && p.CountItem("health_potion") > 0;
+                if (hurt && turnStart) PushLog("You are hurt. Open Items and drink the Health Potion: it refills your HP and MP.");
+                // An item keeps the turn, then items rest (Battle.ItemRestLeft): the button counts it down like a skill's cooldown.
+                var (itemsSub, itemsHover, itemsOn) = ItemsButtonText(battle.ItemRestLeft, battle.ItemRest, battle.NoItems, hurt);
                 buttons.Add(new MenuButton
                 {
-                    Label = "Items", Icon = "bag", Run = () => ShowMenu("items"),
-                    Sub = hurt ? (free ? "Free! Drink one" : "Drink a potion!") : free ? "Free" : null,
-                    Accent = hurt ? Palette.TextBad : (Color?)null,
-                    Hover = hurt ? $"Health Potion: refills all your HP and MP in this fight.{(free ? " Free: you still act." : "")}"
-                        : free ? "Items: your first potion this fight is free. Drink, then still act."
-                        : battle.FreeItems > 0 && battle.FreeItemsUsed > 0 && !battle.NoItems ? "Items: another potion ends your turn." : null,
+                    Label = "Items", Icon = "bag", Run = () => ShowMenu("items"), Sub = itemsSub, Enabled = itemsOn,
+                    Accent = hurt ? Palette.TextBad : (Color?)null, Hover = itemsHover,
                 });
                 buttons.Add(new MenuButton { Label = "Defend", Icon = "shield", Sub = "-60% dmg, +MP", Run = () => Act(() => battle.Defend(), "defend") });
                 buttons.Add(new MenuButton
@@ -1740,8 +1749,7 @@ namespace Drakepg
                 // The tutorial fight lists the Health Potion first (key 1), the one its lesson asks for.
                 var usable = p.Data.Inventory.Where(e => Db.Item(e.ItemId).Type == "consumable")
                     .OrderBy(e => battle.Tutorial && e.ItemId == "health_potion" ? 0 : 1).Take(5).ToList();
-                // Each row says whether drinking it now ends the turn (the fight's first item is free, Battle.FreeItems).
-                var freeNow = battle.FreeItemsLeft > 0;
+                // Each row says what it gives now; every item keeps the turn (Battle.ItemRest), the Items button holds the rest.
                 var noItems = battle.NoItems;
                 foreach (var entry in usable)
                 {
@@ -1750,7 +1758,7 @@ namespace Drakepg
                     var fills = battle.Tutorial && item.Restore.Hp is double th && th != 0;
                     // What it gives now, as a heal skill says (his note 11).
                     var (hpNow, mpNow) = RestoreNow(battle.Player, item);
-                    var (sub, hover) = ItemRowText(item.Name, item.Description, entry.Qty, fills, freeNow, noItems, hpNow, mpNow);
+                    var (sub, hover) = ItemRowText(item.Name, item.Description, entry.Qty, fills, noItems, hpNow, mpNow);
                     buttons.Add(new MenuButton
                     {
                         Label = item.Name, Sub = sub, Hover = hover, Enabled = !noItems, Icon = "potion", ArtIcon = "icon_" + item.Id,
@@ -1864,18 +1872,17 @@ namespace Drakepg
         public const string NoPotionsLine = "No potions on this floor";
 
         /// <summary>
-        /// An Items row's small line and hover: how many, whether it ends the turn (the fight's first item is free), the
-        /// tutorial's full refill; on a No Potions floor only that.
+        /// An Items row's small line and hover: how many and what it gives now, the tutorial's full refill; on a No Potions
+        /// floor only that. No turn word: every item keeps the turn (Battle.ItemRest; the Items button says the rule).
         /// </summary>
-        public static (string sub, string hover) ItemRowText(string name, string description, int qty, bool fills, bool freeNow, bool noItems,
+        public static (string sub, string hover) ItemRowText(string name, string description, int qty, bool fills, bool noItems,
             double? hp = null, double? mp = null)
         {
             if (noItems) return (NoPotionsLine, $"{name}: {NoPotionsLine}.");
-            var turnWord = freeNow ? "Free" : "Ends turn";
             // What it gives now ("+50 HP"), when known: the tutorial's full refill says so instead.
             var gives = fills ? "full HP + MP" : RestoreWord(hp, mp);
-            var sub = gives != null ? $"x{qty} · {gives} · {turnWord}" : $"x{qty} · {turnWord}";
-            var hover = $"{name}: {(fills ? "refills all your HP and MP in this fight." : description)} {(freeNow ? "Free: you still act this turn." : "Ends your turn.")}";
+            var sub = gives != null ? $"x{qty} · {gives}" : $"x{qty}";
+            var hover = $"{name}: {(fills ? "refills all your HP and MP in this fight." : description)}";
             return (sub, hover);
         }
 
@@ -1987,7 +1994,7 @@ namespace Drakepg
             var turnBefore = battle.Turn;
             var events = action();
             if (events.Count == 0) return;
-            // The fight's free item (Battle.FreeItems): the turn goes on, nothing ticks, the hero still acts.
+            // An item (Battle.ItemRest): the turn goes on, nothing ticks, the hero still acts.
             var free = events.Any(e => e.Kind == "heal" && e.Free) && !battle.IsOver && battle.Turn == turnBefore;
             PlayLog.Used(use, free);
             busy = true;
@@ -2036,7 +2043,7 @@ namespace Drakepg
                 if (free)
                 {
                     // Still the hero's turn: the menu comes back without the "your turn" pop and sound.
-                    PushLog("Free potion: still your turn.");
+                    PushLog("Still your turn.");
                     ShowMenu("main");
                 }
                 else

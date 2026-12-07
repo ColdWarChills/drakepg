@@ -96,8 +96,8 @@ namespace Drakepg
             public string Monster;
             public double Since;
             public int Turns;
-            /// <summary>Items used in the fight, and how many of them didn't end the turn (Battle.FreeItems).</summary>
-            public int Items, FreeItems;
+            /// <summary>Items used in the fight (each keeps the turn, Battle.ItemRest).</summary>
+            public int Items;
             public double Think, ThinkMax;
             public bool LowShot;
             public readonly Dictionary<string, int> Used = new Dictionary<string, int>();
@@ -704,7 +704,7 @@ namespace Drakepg
 
         /// <summary>
         /// The hero did something: attack, defend, flee, swap, skill:id, item:id. `free`: an item that didn't end the turn
-        /// (Battle.FreeItems): its line says so and it is not counted as a turn (the next pick has the same `n`).
+        /// (every item, Battle.ItemRest): its line says so and it is not counted as a turn (the next pick has the same `n`).
         /// </summary>
         public static void Used(string what, bool free = false)
         {
@@ -712,11 +712,7 @@ namespace Drakepg
             {
                 if (fight == null || what == null) return;
                 fight.Used[what] = (fight.Used.TryGetValue(what, out var n) ? n : 0) + 1;
-                if (what.StartsWith("item:"))
-                {
-                    fight.Items++;
-                    if (free) fight.FreeItems++;
-                }
+                if (what.StartsWith("item:")) fight.Items++;
                 if (!free) fight.Turns++;
                 // One line per hero pick: what, seconds to pick it, both sides just before.
                 var line = new PlayLogText.Line(T, "turn").Add("n", free ? fight.Turns + 1 : fight.Turns).Add("use", what);
@@ -789,7 +785,7 @@ namespace Drakepg
             Stir();
             var line = new PlayLogText.Line(T, "fight_end").Add("mon", f.Monster).Add("result", result).Add("turns", turns).Add("s", Math.Round(T - f.Since, 1))
                 .Add("speed", Saves.BattleSpeed).Add("hp", Math.Round(p.Hp)).Add("mp", Math.Round(p.Mp)).Add("max_hp", Math.Round(p.MaxHp))
-                .Add("potions", Potions(p)).Add("used", f.Used).Add("items", f.Items).Add("free_items", f.FreeItems).Add("xp", xp).Add("gold", goldWon).Add("drops", drops ?? Enumerable.Empty<string>())
+                .Add("potions", Potions(p)).Add("used", f.Used).Add("items", f.Items).Add("xp", xp).Add("gold", goldWon).Add("drops", drops ?? Enumerable.Empty<string>())
                 .Add("think", Math.Round(f.Think, 1)).Add("think_max", Math.Round(f.ThinkMax, 1));
             if (death != null) line.Add("gold_lost", death.GoldLost).Add("woke", death.RoomId);
             if (f.Frames != null) f.Frames.Onto(line, T);

@@ -327,13 +327,12 @@ namespace Drakepg.Tests
         [Test]
         public void ANoPotionsFloorsItemRowsSaySo()
         {
-            var (sub, hover) = BattleScreen.ItemRowText("Health Potion", "Heals.", 3, false, false, true);
+            var (sub, hover) = BattleScreen.ItemRowText("Health Potion", "Heals.", 3, false, true);
             Assert.AreEqual("No potions on this floor", sub);
             Assert.AreEqual("Health Potion: No potions on this floor.", hover);
             StringAssert.DoesNotContain("Ends", sub + hover);
-            // Any other fight: as before.
-            Assert.AreEqual(("x3 · Ends turn", "Health Potion: Heals. Ends your turn."), BattleScreen.ItemRowText("Health Potion", "Heals.", 3, false, false, false));
-            Assert.AreEqual("x3 · Free", BattleScreen.ItemRowText("Health Potion", "Heals.", 3, false, true, false).sub);
+            // Any other fight: what it holds and gives, no turn word (every item keeps the turn).
+            Assert.AreEqual(("x3", "Health Potion: Heals."), BattleScreen.ItemRowText("Health Potion", "Heals.", 3, false, false));
         }
 
         [Test]

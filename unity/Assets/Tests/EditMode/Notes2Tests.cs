@@ -158,7 +158,7 @@ namespace Drakepg.Tests
             var drunk = b.UseItem("health_potion").First(e => e.Kind == "heal");
             Assert.AreEqual(drunk.Hp, hp, "capped as the potion heals");
             Assert.IsNull(mp);
-            Assert.AreEqual("x2 · +7 HP · Free", BattleScreen.ItemRowText(potion.Name, potion.Description, 2, false, true, false, hp, mp).sub);
+            Assert.AreEqual("x2 · +7 HP", BattleScreen.ItemRowText(potion.Name, potion.Description, 2, false, false, hp, mp).sub);
             // At full HP it would give none.
             Assert.AreEqual("HP full", BattleScreen.RestoreWord(BattleScreen.RestoreNow(p, potion).hp, null));
         }

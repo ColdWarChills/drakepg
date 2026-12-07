@@ -119,10 +119,15 @@ export const BALANCE = {
   /** MP regained when defending. */
   defendMp: 4,
   /**
-   * Items per fight that don't end the turn: the first potion is drunk and the hero still acts (no status, cooldown or
-   * enemy move ticks). Every later one costs the turn. 0 = every item costs the turn (the rule before 2026-12-06).
+   * An item never ends the turn: the potion is drunk and the hero still acts (no status, cooldown or enemy move ticks).
+   * Then every item rests this many of the hero's own turns (one shared rest; a turn lost to a stun counts): drunk on
+   * turn T, items are back on turn T + itemRest, and the Items button reads "Ready in N" like a skill on cooldown.
+   * 0 = no rest (tests only). Chosen by chapter 1 only (the gate guards and the Thornheart; 2026-12-07, sim tables in
+   * art/tests/potion/sim_table.txt of the unity-port worktree): 3 keeps the Thornheart's win rate as before (more HP
+   * left) and doesn't make the gate guards harder, as 6 did. Later bosses (the Bogmother) get easier at 3: look again
+   * when chapter 2 is tested.
    */
-  freeItems: 1,
+  itemRest: 3,
   /** Highest elemental resistance a player can reach from gear and buffs (100 would be immune). */
   maxPlayerResist: 80,
   /** Monsters can go from -100 (double damage) to 100 (immune). */
