@@ -63,6 +63,9 @@ namespace Drakepg
 
         const float RowStep = 34, PointsY = 432, ButtonY = 492, PurposeY = 534;
 
+        /// <summary>Backspace as drawn on the Undo button's key dot.</summary>
+        const string UndoTag = "←";
+
         /// <summary>
         /// Draws the page into `root`; returns its "Level Up!" title (for the intro). `undo` (null: none to take back)
         /// takes back the last point placed on this card.
@@ -105,7 +108,8 @@ namespace Drakepg
             var points = player.Data.StatPoints;
             Ui.Text(root, cx, PointsY, points > 0 ? $"{points} stat point{(points > 1 ? "s" : "")} to place" : "All stat points placed", 19,
                 points > 0 ? Palette.TextGold : Palette.TextDim, points > 0, 0.5f, 0.5f);
-            if (undo != null) new UiButton(root, cx + 185, PointsY, "Undo", undo, 84, 30, 16);
+            // Undo answers to Backspace (a key no action can take), drawn left of it.
+            if (undo != null) UiKeys.Fixed(new UiButton(root, cx + 185, PointsY, "Undo", undo, 84, 30, 16), UnityEngine.InputSystem.Key.Backspace, UndoTag, true);
             var stats = player.Stats;
             var good = ColorUtility.ToHtmlStringRGB(Palette.TextGood);
             for (int i = 0; i < Stat.Keys.Length; i++)
@@ -122,7 +126,9 @@ namespace Drakepg
                     if (k == player.ClassDef.MainStat) RecommendedMark(root, x, ButtonY - 32);
                     // On the button's sand paper (which keeps its own colors) the paper's green ink.
                     var value = grew ? $"{from} → <color=#{ColorUtility.ToHtmlStringRGB(Felt.Good)}>{now}</color>" : now;
-                    new UiButton(purpose == null ? Dimmed(root) : root, x, ButtonY, $"{Player.StatLabels[k]}  {value}   +", () => placePoint(k), 146, 44, 19);
+                    // 1-4 (the fight's first four buttons) place a point, drawn on each button.
+                    UiKeys.Action(new UiButton(purpose == null ? Dimmed(root) : root, x, ButtonY, $"{Player.StatLabels[k]}  {value}   +", () => placePoint(k), 146, 44, 19),
+                        "act" + (i + 1));
                 }
                 else
                 {
@@ -222,8 +228,10 @@ namespace Drakepg
             public UiModal Modal;
             public Action Press;
             public Action<string> Place;
-            public float KeysFrom;
         }
+
+        /// <summary>Seconds a card is up before its key works (the mouse works at once).</summary>
+        const float KeysWait = 0.45f;
 
         static readonly Queue<Job> waiting = new Queue<Job>();
         /// <summary>The finished runs' `done`, run together when the last card of the last run closes (one redraw).</summary>
@@ -256,27 +264,11 @@ namespace Drakepg
         }
 
         /// <summary>
-        /// Keys while a card is on top: Space, Enter and E press its button (after a moment, so a mashed key can't skip a
-        /// card unseen); on the level page 1-4 place a stat point. True when the card took the key press.
+        /// Keys while a card is on top. Its button (E, Space, Enter, after a moment so a mashed key can't skip a card unseen)
+        /// and the level page's 1-4 and Undo are UiKeys bindings, taken before this; here nothing else (the bag, the map)
+        /// opens over a card. True while a card is on top.
         /// </summary>
-        public static bool HandleKeys()
-        {
-            if (!Active || card == null || UiModal.Top != card.Modal) return false;
-            if (card.Place != null)
-                for (int i = 0; i < 4; i++)
-                    if (Controls.Pressed("act" + (i + 1)))
-                    {
-                        card.Place(Stat.Keys[i]);
-                        return true;
-                    }
-            if (Keys.Pressed(Key.Space) || Keys.Pressed(Key.Enter) || Controls.Pressed("talk"))
-            {
-                if (Time.time >= card.KeysFrom) card.Press?.Invoke();
-                return true;
-            }
-            // Nothing else (the bag, the map) opens over a card.
-            return true;
-        }
+        public static bool HandleKeys() => Active && card != null && UiModal.Top == card.Modal;
 
         static void Next()
         {
@@ -336,8 +328,7 @@ namespace Drakepg
             c.Modal = new UiModal(w, h, title, Go, closeButton: false, log: "reward");
             c.Modal.Root.style.backgroundColor = Color.clear;
             c.Press = Go;
-            c.KeysFrom = Time.time + 0.45f;
-            new UiButton(c.Modal.Content, w / 2, buttonY, button, Go, 280, 56);
+            UiKeys.Confirm(new UiButton(c.Modal.Content, w / 2, buttonY, button, Go, 280, 56), KeysWait);
             card = c;
             return c;
         }

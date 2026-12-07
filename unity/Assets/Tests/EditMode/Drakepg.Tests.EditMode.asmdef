@@ -4,6 +4,7 @@
   "references": [
     "Drakepg.Rules",
     "Drakepg.Game",
+    "Unity.InputSystem",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],

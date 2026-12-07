@@ -91,12 +91,13 @@ namespace Drakepg
                     Ui.Text(c, 40, y + 13, purpose ?? LevelUpPage.NoUse, 15, Palette.TextDim, ay: 0.5f);
                     if (points > 0)
                     {
-                        new UiButton(purpose == null ? LevelUpPage.Dimmed(c) : c, 215, y - 6, "+", () =>
+                        // 1-4 (the fight's first four buttons) place a point, as on the level page; drawn left of the "+".
+                        UiKeys.Action(new UiButton(purpose == null ? LevelUpPage.Dimmed(c) : c, 215, y - 6, "+", () =>
                         {
                             player.SpendStatPoint(k);
                             onChange?.Invoke();
                             Render();
-                        }, 36, 28, 20);
+                        }, 36, 28, 20), "act" + (i + 1), true, true, "bag", "spellbook");
                         if (k == player.ClassDef.MainStat) LevelUpPage.RecommendedMark(c, 292, y - 6);
                     }
                 }
@@ -136,7 +137,8 @@ namespace Drakepg
                 // The Perks button sits left of Inventory once the class's first perk level is reached: the gear line wraps short of it.
                 var perksOn = Perks.Pairs(player).Count > 0 && player.Level >= Perks.Pairs(player).Min(p => p.Level);
                 Ui.Text(c, 380, 138, string.Join("  ·  ", new[] { $"Gear  {worn}/{Items.EquipSlots.Length - 1} slots" }.Concat(sets)), 17, Palette.TextDim, wrap: perksOn ? 315 : 0);
-                new UiButton(c, 960, 122, $"Inventory ({Controls.Label("bag")})", () => modal.Close(openInventory), 190, 48, 19);
+                // The letters in their names work here (I and K, as in the room).
+                UiKeys.Action(new UiButton(c, 960, 122, $"Inventory ({Controls.Label("bag")})", () => modal.Close(openInventory), 190, 48, 19), "bag", false);
                 if (perksOn)
                 {
                     // Hands over to the Perks page and comes back to the sheet when it closes. A pick owed: gold, with the slow pulse of the stat points.
@@ -158,7 +160,8 @@ namespace Drakepg
                 var slots = Db.B.SkillSlots;
                 Ui.Text(c, 380, 190, "Skills", 22, Palette.TextGold, true);
                 Ui.Text(c, 460, 194, $"carried {player.Data.Loadout.Count} / {slots}  ·  click to swap", 15, Palette.TextDim);
-                if (openSpellbook != null) new UiButton(c, 960, 196, $"Spellbook ({Controls.Label("spellbook")})", () => modal.Close(openSpellbook), 190, 44, 18);
+                if (openSpellbook != null)
+                    UiKeys.Action(new UiButton(c, 960, 196, $"Spellbook ({Controls.Label("spellbook")})", () => modal.Close(openSpellbook), 190, 44, 18), "spellbook", false);
                 var skills = player.KnownSkills;
                 var perColumn = Math.Max(8, (skills.Count + 2) / 3);
                 // The paper hero (when it is on) stands in the third skill column while the skills leave it free (16 or fewer).

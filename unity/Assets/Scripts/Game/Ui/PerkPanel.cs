@@ -26,20 +26,14 @@ namespace Drakepg
 
         static UiModal pickModal;
         static Action<int> pickSelect;
-        static Action pickTake;
 
-        /// <summary>1 and 2 select an option, Space and Enter take the selected one. True when the picker took the key press.</summary>
+        /// <summary>1 and 2 select an option (Take is the main button: E, Space, Enter, by UiKeys). True when the picker took the key press.</summary>
         public static bool HandleKeys()
         {
             var m = pickModal;
             if (m == null || m.Closed || UiModal.Top != m) return false;
             if (Controls.Pressed("act1")) { pickSelect?.Invoke(0); return true; }
             if (Controls.Pressed("act2")) { pickSelect?.Invoke(1); return true; }
-            if (Keys.Pressed(Key.Space) || Keys.Pressed(Key.Enter))
-            {
-                pickTake?.Invoke();
-                return true;
-            }
             return false;
         }
 
@@ -118,10 +112,9 @@ namespace Drakepg
                 });
             }
 
-            take = new UiButton(c, PickW / 2, TakeY, "Take a perk", Take, 340, 44, 22).SetEnabled(false);
+            take = UiKeys.Confirm(new UiButton(c, PickW / 2, TakeY, "Take a perk", Take, 340, 44, 22).SetEnabled(false));
             pickModal = modal;
             pickSelect = Select;
-            pickTake = Take;
             return modal;
         }
 

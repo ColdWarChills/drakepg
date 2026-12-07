@@ -137,8 +137,13 @@ namespace Drakepg.EditorTools
                 SessionState.SetString(InputKey, s.editorInputBehaviorInPlayMode + "|" + s.backgroundBehavior);
             s.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
             s.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            // A second play session can start with the keyboard and mouse switched off (the editor was in the background
+            // when the first one ended): switch them back on.
             var kb = Keyboard.current;
-            return $"input on: keyboard {(kb == null ? "none" : kb.enabled ? "enabled" : "disabled")}";
+            if (kb != null && !kb.enabled) InputSystem.EnableDevice(kb);
+            var mouse = Mouse.current;
+            if (mouse != null && !mouse.enabled) InputSystem.EnableDevice(mouse);
+            return $"input on: keyboard {(kb == null ? "none" : kb.enabled ? "enabled" : "disabled")}, mouse {(mouse == null ? "none" : mouse.enabled ? "enabled" : "disabled")}";
         }
 
         public static string EndInput()
@@ -686,6 +691,20 @@ namespace Drakepg.EditorTools
                 files++;
             }
             return $"{files} shots, {keyed} things with a key";
+        }
+
+        /// <summary>The buttons of the window on top that answer to a key (UiKeys), with the key and its drawn tag.</summary>
+        public static string Bound()
+        {
+            var scope = UiModal.Top?.Root ?? Screen?.Root;
+            var parts = new List<string>();
+            foreach (var b in UiKeys.All)
+            {
+                if (!UiKeys.Under(b.Button, scope)) continue;
+                var words = (typeof(UiButton).GetField("label", Any).GetValue(b.Button) as Label)?.text;
+                parts.Add($"{words}={string.Join("/", UiKeys.KeysOf(b))}{(b.Button.KeyTagText != null ? " [" + b.Button.KeyTagText + "]" : "")}{(b.Button.Enabled ? "" : " (off)")}");
+            }
+            return string.Join("; ", parts);
         }
 
         /// <summary>A short list of what Scan sees now (for a quick look in a chat).</summary>

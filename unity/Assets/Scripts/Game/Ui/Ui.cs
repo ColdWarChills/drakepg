@@ -373,6 +373,68 @@ namespace Drakepg
         {
             if (enabled) onClick?.Invoke();
         }
+
+        /// <summary>
+        /// A key pressed it (UiKeys): the same path as a mouse press, so it sounds and acts the same (Sfx.Press, nothing
+        /// while the screen takes no input or the button is off), with the press look for a moment.
+        /// </summary>
+        public void Press()
+        {
+            if (!enabled || GameRoot.I?.Screen?.InputEnabled == false) return;
+            down = true;
+            Paint();
+            schedule.Execute(() =>
+            {
+                down = false;
+                Paint();
+            }).StartingIn(110);
+            Sfx.Press(onClick);
+        }
+
+        VisualElement keyTag, ring;
+        static readonly Color PickedRim = Design.Hex(0xc9a227);
+
+        /// <summary>
+        /// The key that presses it, drawn as the fight buttons draw theirs: an ink dot with the letter at the top-left corner
+        /// (`beside`: left of the button, for small ones like "+" and Undo). Null takes it away.
+        /// </summary>
+        public UiButton KeyTag(string text, bool beside = false)
+        {
+            keyTag?.RemoveFromHierarchy();
+            keyTag = null;
+            if (string.IsNullOrEmpty(text)) return this;
+            if (beside)
+            {
+                const float size = 22;
+                keyTag = Felt.SewnButton(this, -size - 8, (height - size) / 2, text, size, 15);
+            }
+            else keyTag = Felt.SewnButton(this, -7, -9, text, 26, 15);
+            return this;
+        }
+
+        public string KeyTagText => keyTag?.Q<Label>()?.text;
+
+        /// <summary>The picked one of a row the arrows move (UiKeys.Row): a gold frame around it.</summary>
+        public bool Picked
+        {
+            get => ring != null && ring.style.display != DisplayStyle.None;
+            set
+            {
+                if (ring == null)
+                {
+                    if (!value) return;
+                    ring = new VisualElement { pickingMode = PickingMode.Ignore, name = "picked" };
+                    Ui.Place(ring, -7, -7);
+                    Ui.Size(ring, width + 14, height + 14);
+                    Ui.Round(ring, 12);
+                    Ui.Border(ring, 3.5f, PickedRim);
+                    Insert(0, ring);
+                }
+                ring.style.display = value ? DisplayStyle.Flex : DisplayStyle.None;
+                hover = value;
+                Paint();
+            }
+        }
     }
 
     /// <summary>
@@ -538,8 +600,15 @@ namespace Drakepg
             after?.Invoke();
         }
 
+        /// <summary>Esc's own job in this window, before closing it; true when it did something else (a talk's pages jump to the last).</summary>
+        public Func<bool> OnEscape;
+
         /// <summary>Esc: close with the close action (if it has an X button), else just close.</summary>
-        public void Escape() => Close(onClose);
+        public void Escape()
+        {
+            if (OnEscape != null && OnEscape()) return;
+            Close(onClose);
+        }
     }
 
     /// <summary>Top-left status block on a paper sheet: name, level, HP, MP, XP, gold (Hud.ts).</summary>

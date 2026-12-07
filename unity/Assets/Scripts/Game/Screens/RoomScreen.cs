@@ -703,10 +703,11 @@ namespace Drakepg
                 }
                 Refresh();
             }
-            new UiButton(box, w / 2 - 110, h - 46, "Read", () => modal.Close(Read), 190, 50);
-            new UiButton(box, w / 2 + 110, h - 46, "Later", () => modal.Close(Later), 160, 44, 18);
+            // E / Space / Enter read it, Esc is Later; a key counts only a quarter second after the card is up (no card
+            // waved away unseen by a key still being pressed for the fight's end).
+            UiKeys.Confirm(new UiButton(box, w / 2 - 110, h - 46, "Read", () => modal.Close(Read), 190, 50), 0.25f);
+            UiKeys.Cancel(new UiButton(box, w / 2 + 110, h - 46, "Later", () => modal.Close(Later), 160, 44, 18));
             newsNext = () => modal.Close(Read);
-            newsModal = modal;
             Sfx.Play("quest");
         }
 
@@ -752,9 +753,8 @@ namespace Drakepg
             public Color Color;
         }
 
-        /// <summary>The "New!" card on screen and its Next (Space and Enter press it), or null.</summary>
+        /// <summary>The "New!" or skill book card on screen and what its main button does (the test tools turn it), or null.</summary>
         Action newsNext;
-        UiModal newsModal;
 
         /// <summary>
         /// One "New!" card: its picture, name and what it does, then Next (the last one: Got it). X and Esc go to the
@@ -787,9 +787,8 @@ namespace Drakepg
             }
             Ui.Text(box, w / 2, y, c.Text, 17, Palette.Text, false, 0.5f, 0, wrap: 560, align: TextAnchor.UpperCenter);
             if (cards.Count > 1) Ui.Text(box, 40, h - 44, $"{i + 1} of {cards.Count}", 17, Palette.TextDim, false, 0, 0.5f);
-            new UiButton(box, w / 2, h - 44, last ? "Got it" : "Next", () => modal.Close(Next), 180, 48);
+            UiKeys.Confirm(new UiButton(box, w / 2, h - 44, last ? "Got it" : "Next", () => modal.Close(Next), 180, 48));
             newsNext = () => modal.Close(Next);
-            newsModal = modal;
         }
 
         /// <summary>A card's picture in a frame: a snapshot of the game fills it; a figure, items or a skill's drawing stand on a darker sheet.</summary>
@@ -2064,22 +2063,19 @@ namespace Drakepg
         void HandleKeys()
         {
             if (!InputEnabled) return;
+            // The top window's own keys first (its main button on E / Space / Enter, Cancel on Esc, its letters): a press
+            // it takes does nothing else this frame (no second talk, no page toggled shut again).
+            if (UiKeys.Handle()) return;
             // Esc closes what is on top; with nothing open it opens the Menu page (one or the other per press).
             if (Keys.Pressed(Key.Escape))
             {
                 if (ModalOpen) CloseTopModal();
                 else OpenMenu();
             }
-            // A hand-in's reward cards take the keys while one is on top (Space, Enter, E; 1-4 on the level page).
+            // Nothing else (the bag, the map) opens over a hand-in's reward card.
             if (RewardCards.HandleKeys()) return;
-            // The perk picker takes 1 and 2 (the options) and Space and Enter (take it).
+            // The perk picker takes 1 and 2 (the options); its Take is the main button (UiKeys).
             if (PerkPanel.HandleKeys()) return;
-            // Space and Enter turn the "New!" cards; the same press doesn't also start a talk.
-            if (newsNext != null && UiModal.Top == newsModal && (Keys.Pressed(Key.Space) || Keys.Pressed(Key.Enter)))
-            {
-                newsNext();
-                return;
-            }
             if (Controls.Pressed("character")) OpenCharacter();
             if (Controls.Pressed("bag")) ToggleInventory();
             if (Controls.Pressed("map")) ToggleMap();
@@ -3742,16 +3738,17 @@ namespace Drakepg
             Ui.Text(modal.Content, 380, (heroic ? 135 : 110) + row, text, rematch ? 18 : 22, ax: 0.5f, ay: 0.5f, wrap: 700, align: TextAnchor.MiddleCenter);
             var y = (heroic ? 280 : 230) + extra + row;
             if (hint != null) Ui.Text(modal.Content, 380, y - 64, hint, 20, Palette.TextGold, true, 0.5f, 0.5f);
+            // E / Space / Enter: Fight; Esc: Not yet. Heroic stays the mouse's (a harder fight is never a key's default).
             if (heroic)
             {
-                new UiButton(modal.Content, 150, y, "Fight", () => { modal.Close(); StartBossBattle(); }, 200);
+                UiKeys.Confirm(new UiButton(modal.Content, 150, y, "Fight", () => { modal.Close(); StartBossBattle(); }, 200));
                 new UiButton(modal.Content, 380, y, "Heroic", () => { modal.Close(); StartBossBattle(true); }, 200);
-                new UiButton(modal.Content, 610, y, "Not yet", () => modal.Close(), 200);
+                UiKeys.Cancel(new UiButton(modal.Content, 610, y, "Not yet", () => modal.Close(), 200));
             }
             else
             {
-                new UiButton(modal.Content, 260, y, "Fight", () => { modal.Close(); StartBossBattle(); }, 220);
-                new UiButton(modal.Content, 500, y, "Not yet", () => modal.Close(), 220);
+                UiKeys.Confirm(new UiButton(modal.Content, 260, y, "Fight", () => { modal.Close(); StartBossBattle(); }, 220));
+                UiKeys.Cancel(new UiButton(modal.Content, 500, y, "Not yet", () => modal.Close(), 220));
             }
         }
 

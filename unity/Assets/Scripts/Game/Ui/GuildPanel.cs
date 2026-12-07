@@ -276,8 +276,9 @@ namespace Drakepg
                 if (mine.Count == 0) Ui.Text(c, 40, 200, "None yet. Take a notice from the board.", 16, Palette.TextDim);
                 // Several finished: hand them all in at once, one payout card for the lot (one keeps its own button).
                 var readyKeys = Guild.ReadyKeys(player);
+                // The board's main button (E / Space / Enter) is the hand-in: all of them when several are done.
                 if (readyKeys.Count > 1)
-                    new UiButton(c, 480, 172, $"Hand in all ({readyKeys.Count})", () => HandIn(readyKeys), 170, 32, 17, color: Design.Hex(0x2f5d2f));
+                    UiKeys.Confirm(new UiButton(c, 480, 172, $"Hand in all ({readyKeys.Count})", () => HandIn(readyKeys), 170, 32, 17, color: Design.Hex(0x2f5d2f)));
                 // A row: name; where (or, once done, where it was); what it pays; how far along. Each on its own line.
                 const float rowH = 116, rowStep = 124;
                 for (int i = 0; i < mine.Count; i++)
@@ -307,7 +308,8 @@ namespace Drakepg
                     if (ready)
                     {
                         var key = hunt.Key;
-                        new UiButton(c, 495, y + rowH / 2, "Hand in", () => HandIn(new List<string> { key }), 120, 50, 19, color: Design.Hex(0x2f5d2f));
+                        var handIn = new UiButton(c, 495, y + rowH / 2, "Hand in", () => HandIn(new List<string> { key }), 120, 50, 19, color: Design.Hex(0x2f5d2f));
+                        if (readyKeys.Count == 1) UiKeys.Confirm(handIn);
                     }
                     else
                     {

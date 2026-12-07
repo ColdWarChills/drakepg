@@ -15,8 +15,6 @@ namespace Drakepg
         static readonly string[] RevealOrder = { "plain", "fine", "superior", "masterwork", "dawn", "dusk", "eclipse" };
 
         readonly BattleResult data;
-        Action go;
-        float keysFrom = float.MaxValue;
 
         public ResultScreen(BattleResult data) => this.data = data;
 
@@ -387,15 +385,14 @@ namespace Drakepg
             var where = data.Door.Via == "battle" ? "where you fell" : "at its door";
             Ui.Text(Root, cx, lineY, $"Fully rested: try again {where}, or wake up in {town}.", 21, Palette.TextDim, false, 0.5f, 0.5f);
             var tryAgain = ToRoom(data.Door);
-            go = tryAgain;
-            var b1 = new UiButton(Root, cx - 150, buttonY, "Try again", tryAgain, 260, 56);
-            var b2 = new UiButton(Root, cx + 150, buttonY, "Wake up", wake, 260, 56);
+            // E / Space / Enter: Try again; Esc: Wake up in town.
+            var b1 = UiKeys.Confirm(new UiButton(Root, cx - 150, buttonY, "Try again", tryAgain, 260, 56), 0.7f);
+            var b2 = UiKeys.Cancel(new UiButton(Root, cx + 150, buttonY, "Wake up", wake, 260, 56));
             foreach (var b in new[] { b1, b2 })
             {
                 b.style.opacity = 0;
                 Anim.Float(0, 1, 0.3f, a => b.style.opacity = a, Ease.Linear, 0.7f);
             }
-            keysFrom = Time.time + 0.7f;
         }
 
         /// <summary>The paper sheet's sorting order; confetti falls just under it, over the rays (-31000).</summary>
@@ -491,7 +488,6 @@ namespace Drakepg
         void LevelPage(bool intro)
         {
             page = 2;
-            go = null;
             Root.Clear();
             var title = LevelUpPage.Draw(Root, Session.Player, data.Before, PlacePoint, placedHere.Count > 0 ? UndoPoint : (Action)null);
             if (intro)
@@ -746,39 +742,31 @@ namespace Drakepg
                 gone = true;
                 a();
             };
-            go = Once(main);
-            var a1 = new UiButton(Root, Design.Width / 2 - 160, y, label, go, 280, 64);
-            var a2 = new UiButton(Root, Design.Width / 2 + 160, y, "Back", Once(() => GameRoot.I.Go(new RoomScreen(data.Back))), 280, 64);
+            var a1 = UiKeys.Confirm(new UiButton(Root, Design.Width / 2 - 160, y, label, Once(main), 280, 64), 0.7f);
+            var a2 = UiKeys.Cancel(new UiButton(Root, Design.Width / 2 + 160, y, "Back", Once(() => GameRoot.I.Go(new RoomScreen(data.Back))), 280, 64));
             foreach (var b in new[] { a1, a2 })
             {
                 b.style.opacity = 0;
                 Anim.Float(0, 1, 0.3f, a => b.style.opacity = a, Ease.Linear, 0.7f);
             }
-            keysFrom = Time.time + 0.7f;
         }
 
-        /// <summary>The button at the bottom (also Space, Enter or E), usable `delay` s in.</summary>
+        /// <summary>The button at the bottom (also E, Space or Enter, `delay` s in).</summary>
         void ContinueButton(string label, Action run, float y, float delay = 0.7f)
         {
-            go = run;
-            var btn = new UiButton(Root, Design.Width / 2, y, label, run, 280, 56);
-            keysFrom = Time.time + delay;
+            var btn = UiKeys.Confirm(new UiButton(Root, Design.Width / 2, y, label, run, 280, 56), delay);
             if (delay <= 0) return;
             btn.style.opacity = 0;
             Anim.Float(0, 1, 0.3f, a => btn.style.opacity = a, Ease.Linear, delay);
         }
 
+        /// <summary>
+        /// Keys: the page's buttons are UiKeys bindings (Continue and the like on E / Space / Enter once they show, Wake up
+        /// and Back on Esc; on the level page 1-4 place a point and Backspace undoes one).
+        /// </summary>
         public override void Tick(float dt)
         {
-            if (!InputEnabled) return;
-            if (page == 2)
-            {
-                // The battle's buttons 1-4 (keys 1-4 unless changed in Options) place a stat point.
-                for (int i = 0; i < 4; i++)
-                    if (Controls.Pressed("act" + (i + 1))) { PlacePoint(Stat.Keys[i]); return; }
-            }
-            if (go == null || Time.time < keysFrom) return;
-            if (Keys.Pressed(Key.Space) || Keys.Pressed(Key.Enter) || Controls.Pressed("talk")) go();
+            if (InputEnabled) UiKeys.Handle();
         }
     }
 }

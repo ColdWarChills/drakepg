@@ -1075,7 +1075,8 @@ namespace Drakepg
                 var c = ask.Content;
                 Ui.Text(c, 230, 100, line, 26, Palette.TextBad, true, 0.5f, 0.5f);
                 Ui.Text(c, 230, 140, $"Anchor Stones: {player.CountItem(Rework.AnchorStone)}", 16, Palette.TextDim, false, 0.5f, 0.5f);
-                new UiButton(c, 125, 215, $"Keep {N(after)}%", () => ask.Close(), 190, 60, 20);
+                // Keeping is what closing does too, so it is the keys' default; Undo spends a stone and stays the mouse's.
+                UiKeys.Confirm(new UiButton(c, 125, 215, $"Keep {N(after)}%", () => ask.Close(), 190, 60, 20));
                 new UiButton(c, 335, 215, $"Undo: {N(before)}%", () =>
                 {
                     Rework.Anchor(player, piece, key, before);
@@ -1395,7 +1396,7 @@ namespace Drakepg
                         Sfx.Menu("click");
                     });
                 }
-                new UiButton(c, 150, 268, "Sell", () =>
+                var sell = new UiButton(c, 150, 268, "Sell", () =>
                 {
                     if (dontAsk)
                     {
@@ -1405,7 +1406,19 @@ namespace Drakepg
                     ask.Close();
                     DoSell(entry, qty, "asked");
                 }, 170, 56, 20);
-                new UiButton(c, 350, 268, "Cancel", () => ask.Close(), 170, 56, 20);
+                var cancel = new UiButton(c, 350, 268, "Cancel", () => ask.Close(), 170, 56, 20);
+                // Keys: Esc cancels. E / Space / Enter sell, but a piece that always asks (the red mark) takes them as
+                // Cancel: selling it needs the mouse.
+                if (why == null)
+                {
+                    UiKeys.Confirm(sell);
+                    UiKeys.Cancel(cancel);
+                }
+                else
+                {
+                    UiKeys.Confirm(cancel);
+                    UiKeys.Cancel(cancel, false);
+                }
             }
 
             /// <summary>A piece sold this visit back into the bag for the gold it fetched.</summary>

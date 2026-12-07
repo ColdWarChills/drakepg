@@ -83,7 +83,8 @@ namespace Drakepg
                 var y = 102 + (i / 2) * (bh + RowGap) + bh / 2;
                 // The Skills button also names the next skill the class learns by level.
                 var side = h.key == "spellbook" ? With(Controls.Label(h.key), Hub.NextSkill(player)) : Controls.Label(h.key);
-                new UiButton(c, x, y, h.label, () => Then(h.run), bw, bh, 20, side);
+                // The letter under the name works here too (C, I, K, M: the same keys as in the room).
+                UiKeys.Action(new UiButton(c, x, y, h.label, () => Then(h.run), bw, bh, 20, side), h.key, false);
             }
 
             // In town: where each service's person stands, or what opens it, as a plain card (it opens nothing from here).
@@ -127,11 +128,18 @@ namespace Drakepg
             var by = 608f;
             const float sw = 220, qw = 330, gap = 30;
             var bx = W / 2 - (2 * sw + qw + 2 * gap) / 2;
-            new UiButton(c, bx + sw / 2, by, "Save", hooks.Save, sw, 52, 19);
-            new UiButton(c, bx + sw + gap + sw / 2, by, "Options", () => Then(hooks.Options), sw, 52, 19);
-            new UiButton(c, bx + 2 * (sw + gap) + qw / 2, by, "Save and quit to title", () => Then(hooks.Quit), qw, 52, 19);
+            // Keys: Save is the main button (E / Space / Enter); O for Options and Q for Save and quit, unless the hero's
+            // four page keys were moved onto them in Options (then the mouse's only).
+            UiKeys.Confirm(new UiButton(c, bx + sw / 2, by, "Save", hooks.Save, sw, 52, 19));
+            UiKeys.Fixed(new UiButton(c, bx + sw + gap + sw / 2, by, "Options", () => Then(hooks.Options), sw, 52, 19), UnityEngine.InputSystem.Key.O,
+                live: PageKeys);
+            UiKeys.Fixed(new UiButton(c, bx + 2 * (sw + gap) + qw / 2, by, "Save and quit to title", () => Then(hooks.Quit), qw, 52, 19),
+                UnityEngine.InputSystem.Key.Q, live: PageKeys);
             return modal;
         }
+
+        /// <summary>The Controls actions the Menu page answers to besides its own letters.</summary>
+        static readonly string[] PageKeys = { "character", "bag", "spellbook", "map" };
 
         static void Section(VisualElement c, float x, float y, string text) => Ui.Text(c, x, y, text, 17, Palette.TextDim, true);
 
