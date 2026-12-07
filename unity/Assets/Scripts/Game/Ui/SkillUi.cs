@@ -116,6 +116,84 @@ namespace Drakepg
             return notes.Count > 0 ? " · Bonus: " + string.Join(", ", notes) : "";
         }
 
+        /// <summary>
+        /// The color a skill's fight button is dyed toward (BattleScreen's skill buttons, the spellbook's slots): heals green,
+        /// MP blue, flee grey, a buff its Ward's element or gold, damage its element (a weapon-element skill the weapon's),
+        /// poison green-yellow, plain attacks steel.
+        /// </summary>
+        public static Color FightColor(SkillDef skill, Player player)
+        {
+            if (skill.Kind == "heal") return Design.Hex(0x5cc85c);
+            if (skill.Kind == "mana") return Design.Hex(0x4d8fe0);
+            if (skill.Kind == "flee") return Design.Hex(0x9a9a9a);
+            if (skill.Kind == "buff" && ElementOf(skill) is string ward) return ElementColor(ward);
+            if (skill.Kind == "buff") return Design.Hex(0xe0b040);
+            var element = skill.Element == "weapon" ? player.WeaponElement : skill.Element;
+            if (element != null) return ElementColor(element);
+            if (skill.Applies?.Any(a => a.Status == "poison" && !a.Self) == true) return Design.Css("#8fe36b");
+            return Design.Hex(0x9fb4c8);
+        }
+
+        /// <summary>
+        /// A fight out of a fight, for the numbers that don't depend on the monster (a heal's HP, an MP skill's MP, the
+        /// weapon match): the hero against the first plain monster. Building it changes nothing on the hero.
+        /// </summary>
+        public static Battle Probe(Player player) =>
+            new Battle(player, Db.Data.Monsters.FirstOrDefault(m => m.Tower == null && (m.Shell == null)) ?? Db.Data.Monsters[0]);
+
+        /// <summary>
+        /// The small line under a skill's name on its spellbook slot, as the fight's button writes it before the monster
+        /// counts ("6 MP · Light", a heal's "+82 HP", a weapon-element skill's element in hand): the heal is the rule's whole
+        /// amount (Battle.HealAmount), which the fight's button shows when the hero is hurt by at least that much.
+        /// </summary>
+        public static string SlotSub(Player player, SkillDef skill, Battle probe = null)
+        {
+            string kind;
+            if (skill.Element == "weapon")
+            {
+                var element = player.WeaponElement;
+                kind = element != null ? Db.Data.ElementLabels[element] : "Neutral";
+            }
+            else if (skill.Kind == "heal")
+            {
+                probe ??= Probe(player);
+                kind = $"+{JsMath.Str(probe.HealAmount(skill))} HP";
+            }
+            else kind = KindWord(skill);
+            // The weapon match, as the fight's button adds it (" · +20%").
+            probe ??= Probe(player);
+            var match = probe.Matched(skill) ? $" · +{JsMath.Round(Db.B.Books.Match * 100)}%" : "";
+            return $"{JsMath.Str(skill.MpCost)} MP{(kind != null ? $" · {kind}" : "")}{match}";
+        }
+
+        /// <summary>
+        /// The skill's numbers that don't wait on a monster, through the fight's own rules and the words of its hover: what a
+        /// heal or MP skill gives (Battle.HealAmount, ManaAmount, before the cap at max), a status's odds on the enemy with
+        /// the hero's perks (as the fight's hover adds them; Freeze's odds depend on the monster and stay the skill's own),
+        /// crit, lifesteal, and the weapon match. The damage itself depends on the monster and is the fight's to show.
+        /// </summary>
+        public static List<string> CardNumbers(Player player, SkillDef skill, Battle probe = null)
+        {
+            probe ??= Probe(player);
+            var lines = new List<string>();
+            if (skill.Kind == "heal") lines.Add($"heals {JsMath.Str(probe.HealAmount(skill))} HP");
+            if (skill.Kind == "mana") lines.Add($"restores {JsMath.Str(probe.ManaAmount(skill))} MP");
+            if (skill.Kind == "damage")
+            {
+                if ((skill.Hits ?? 1) > 1) lines.Add($"{skill.Hits} hits");
+                if ((skill.CritBonus ?? 0) > 0) lines.Add($"+{JsMath.Round(skill.CritBonus.Value * 100)}% crit");
+                if ((skill.Lifesteal ?? 0) > 0) lines.Add($"heals you {JsMath.Round(skill.Lifesteal.Value * (1 + player.HealBonus) * 100)}% of it");
+                if (probe.Matched(skill)) lines.Add($"+{JsMath.Round(Db.B.Books.Match * 100)}% with your weapon");
+            }
+            foreach (var a in skill.Applies ?? new List<Apply>())
+            {
+                var def = Db.Status(a.Status);
+                var chance = def.Freeze || a.Self ? a.Chance ?? 1 : Math.Min(1, (a.Chance ?? 1) + player.ApplyBonus(def.Id));
+                lines.Add($"{def.Name}{(a.Self ? " on you" : "")}{(chance < 1 ? $" {JsMath.Round(chance * 100)}%" : "")}");
+            }
+            return lines;
+        }
+
         /// <summary>One short word for what a skill is: its element, Blunt, Poison, Heal, Buff, MP or Flee.</summary>
         public static string KindWord(SkillDef s)
         {

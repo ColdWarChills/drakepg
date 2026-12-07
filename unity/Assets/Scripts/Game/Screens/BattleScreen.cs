@@ -1642,18 +1642,7 @@ namespace Drakepg
         /// A skill's color: green heals, gold buffs, attacks in their element's color (a weapon-element attack in the
         /// weapon's), poison green-yellow, plain attacks steel.
         /// </summary>
-        Color SkillColor(SkillDef skill)
-        {
-            if (skill.Kind == "heal") return Design.Hex(0x5cc85c);
-            if (skill.Kind == "mana") return Design.Hex(0x4d8fe0);
-            if (skill.Kind == "flee") return Design.Hex(0x9a9a9a);
-            if (skill.Kind == "buff" && SkillUi.ElementOf(skill) is string ward) return SkillUi.ElementColor(ward);
-            if (skill.Kind == "buff") return Design.Hex(0xe0b040);
-            var element = skill.Element == "weapon" ? battle.Player.WeaponElement : skill.Element;
-            if (element != null) return Design.Hex(ColorsOf(element)[1]);
-            if (skill.Applies?.Any(a => a.Status == "poison" && !a.Self) == true) return Design.Css("#8fe36b");
-            return Design.Hex(0x9fb4c8);
-        }
+        Color SkillColor(SkillDef skill) => SkillUi.FightColor(skill, battle.Player);
 
         /// <summary>Swap to the spare weapon: its element and how it would land, or a hint when there's no spare.</summary>
         MenuButton SwapButton()
