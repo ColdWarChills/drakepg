@@ -139,37 +139,44 @@ namespace Drakepg
             string confirmDrop = null;
             var bossesPage = false;
 
-            // Hovering a hunt's row shows its map small beside the row, over the other column (his note 8).
-            var rowsAt = new List<(Rect box, Hunt hunt, bool left)>();
-            VisualElement preview = null;
-            Hunt previewOf = null;
-            var previewAnims = new List<Anim.Handle>();
-            PanelKit.StopOnClose(modal, previewAnims);
-            void HidePreview()
+            // The board's small map (his notes 4 and 5, 2026-12-07: "map should always be on, hovering from one to another makes
+            // it blink", "overlaps my hunts"): one fixed place under "Your hunts", always there. With no hunt under the mouse it
+            // shows where you are and the hunts you have taken; a hunt under the mouse (yours or a notice) shows its place on
+            // the same map, all rooms as lit, drawn in the same event as the old one goes (no empty frame between rows).
+            var rowsAt = new List<(Rect box, Hunt hunt)>();
+            VisualElement mapBox = null;
+            Hunt mapOf = null;
+            var mapShown = false;
+            var mapAnims = new List<Anim.Handle>();
+            PanelKit.StopOnClose(modal, mapAnims);
+            // Where you are and every hunt you've taken that isn't done yet, marked on the page you stand on.
+            MapGoal TakenGoal()
             {
-                PanelKit.StopAll(previewAnims);
-                preview?.RemoveFromHierarchy();
-                preview = null;
-                previewOf = null;
+                var taken = Guild.ActiveHunts(player).Where(a => !a.Ready).Select(a => a.Hunt).ToList();
+                return new MapGoal { Label = "Your hunts", IsTarget = r => taken.Any(h => WorldMap.HuntRoom(h, r)) };
+            }
+            void ShowMap(Hunt hunt)
+            {
+                if (bossesPage || (mapShown && hunt == mapOf)) return;
+                var anims = new List<Anim.Handle>();
+                var box = MapPanel.Preview(modal.Content, MapX, MapY, MapW, player, here, hunt != null ? MapGoal.ForHunt(hunt) : TakenGoal(), anims,
+                    dim: false, findWay: hunt != null);
+                box.name = "board map";
+                PanelKit.StopAll(mapAnims);
+                mapBox?.RemoveFromHierarchy();
+                mapAnims.Clear();
+                mapAnims.AddRange(anims);
+                mapBox = box;
+                mapOf = hunt;
+                mapShown = true;
             }
             modal.Root.RegisterCallback<PointerMoveEvent>(e =>
             {
-                if (UiModal.Top != modal)
-                {
-                    if (preview != null) HidePreview();
-                    return;
-                }
+                if (UiModal.Top != modal || bossesPage) return;
                 var at = modal.Content.WorldToLocal(e.position);
-                var row = rowsAt.FirstOrDefault(r => r.box.Contains(at));
-                if (row.hunt == previewOf) return;
-                HidePreview();
-                if (row.hunt == null) return;
-                previewOf = row.hunt;
-                const float pw = 500, ph = 226;
-                var py = Mathf.Clamp(row.box.y + row.box.height / 2 - ph / 2, 160, 640 - ph);
-                preview = MapPanel.Preview(modal.Content, row.left ? 600 : 40, py, pw, player, here, MapGoal.ForHunt(row.hunt), previewAnims);
+                ShowMap(rowsAt.FirstOrDefault(r => r.box.Contains(at)).hunt);
             }, TrickleDown.TrickleDown);
-            modal.Root.RegisterCallback<PointerLeaveEvent>(_ => HidePreview());
+            modal.Root.RegisterCallback<PointerLeaveEvent>(_ => ShowMap(null));
 
             // "Thornwood Path, 2 rooms": where the hunt is from here, with a small pin; a gather hunt adds its odds, an Elite its glow.
             void PlaceLine(VisualElement c, float x, float y, float width, Hunt hunt)
@@ -187,11 +194,7 @@ namespace Drakepg
 
             // Map: the hunt's map on top of the board (its page, the rest dimmed, the pin and the way), with a way back.
             void MapButton(VisualElement c, float x, float y, float w, float h, Hunt hunt) =>
-                new UiButton(c, x, y, "Map", () =>
-                {
-                    HidePreview();
-                    MapPanel.OpenGoal(player, here, MapGoal.ForHunt(hunt), () => { });
-                }, w, h, 16);
+                new UiButton(c, x, y, "Map", () => MapPanel.OpenGoal(player, here, MapGoal.ForHunt(hunt), () => { }), w, h, 16);
 
             void Changed()
             {
@@ -223,7 +226,9 @@ namespace Drakepg
             {
                 Guild.RefreshBoard(player, rng);
                 var c = modal.Content;
-                HidePreview();
+                PanelKit.StopAll(mapAnims);
+                mapBox = null;
+                mapShown = false;
                 rowsAt.Clear();
                 c.Clear();
                 var g = player.Data.Guild;
@@ -279,32 +284,33 @@ namespace Drakepg
                 // The board's main button (E / Space / Enter) is the hand-in: all of them when several are done.
                 if (readyKeys.Count > 1)
                     UiKeys.Confirm(new UiButton(c, 480, 172, $"Hand in all ({readyKeys.Count})", () => HandIn(readyKeys), 170, 32, 17, color: Design.Hex(0x2f5d2f)));
-                // A row: name; where (or, once done, where it was); what it pays; how far along. Each on its own line.
-                const float rowH = 116, rowStep = 124;
+                // A row, as short as a notice's so three leave room for the map under them: name; where (or, once done,
+                // where it was); what it pays; how far along under the rank (a small bar and the count); Map and Drop side by side.
+                const float rowH = RowH, rowStep = RowStep;
                 for (int i = 0; i < mine.Count; i++)
                 {
                     var hunt = mine[i].Hunt;
                     var count = mine[i].Count;
                     var ready = mine[i].Ready;
-                    var y = 198 + i * rowStep;
+                    var y = RowsY + i * rowStep;
                     Ui.Rect(c, 30, y, 540, rowH, Design.Hex(ready ? 0x22361f : 0x241e2e), 10, 2,
                         ready ? Design.Hex(0x7ddc7d) : PanelKit.WithAlpha(Palette.PanelBorder, 0.5f));
-                    RankBadge(c, 60, y + 30, hunt.Rank);
-                    Ui.Text(c, 92, y + 8, Guild.Title(hunt), 19, bold: true);
-                    if (ready) OneLine(Ui.Text(c, 92, y + 34, Guild.Where(player, hunt), 15, Palette.TextDim), 320);
+                    RankBadge(c, 60, y + 24, hunt.Rank, 36);
+                    // Progress, under the rank: a short bar and the count.
+                    const float pw = 44;
+                    Ui.Rect(c, 60 - pw / 2, y + 47, pw, 6, Palette.BarBg, 3);
+                    if (count > 0) Ui.Rect(c, 60 - pw / 2, y + 47, Mathf.Max(6, pw * count / hunt.Count), 6, ready ? Design.Hex(0x7ddc7d) : Palette.Xp, 3);
+                    Ui.Text(c, 60, y + 60, ready ? "Done!" : $"{count}/{hunt.Count}", 13, ready ? Palette.TextGood : Palette.Text, true, 0.5f, 0.5f);
+                    Ui.Text(c, 92, y + 6, Guild.Title(hunt), 18, bold: true);
+                    if (ready) OneLine(Ui.Text(c, 92, y + 29, Guild.Where(player, hunt), 15, Palette.TextDim), 290);
                     else
                     {
-                        PlaceLine(c, 92, y + 34, 320, hunt);
-                        rowsAt.Add((new Rect(30, y, 540, rowH), hunt, true));
+                        PlaceLine(c, 92, y + 29, 290, hunt);
+                        // The row's hover reaches half the gap to its neighbours, so the map has no gap to fall back in.
+                        rowsAt.Add((new Rect(30, y - (rowStep - rowH) / 2, 540, rowStep), hunt));
                     }
-                    RewardChips(c, 92, y + 56, player, hunt);
-                    // Progress bar, under the chips.
-                    const float pw = 200;
-                    Ui.Rect(c, 92, y + 98 - 6, pw, 12, Palette.BarBg, 4);
-                    if (count > 0) Ui.Rect(c, 92, y + 98 - 6, Mathf.Max(8, pw * count / hunt.Count), 12, ready ? Design.Hex(0x7ddc7d) : Palette.Xp, 4);
-                    Ui.Text(c, 92 + pw + 10, y + 98, ready ? $"{count}/{hunt.Count} Done!" : $"{count}/{hunt.Count}", 15,
-                        ready ? Palette.TextGood : Palette.Text, ready, 0, 0.5f);
-                    if (!ready) MapButton(c, 495, y + 30, 110, 34, hunt);
+                    RewardChips(c, 92, y + 44, player, hunt);
+                    if (!ready) MapButton(c, 433, y + 34, 70, 40, hunt);
                     if (ready)
                     {
                         var key = hunt.Key;
@@ -314,7 +320,7 @@ namespace Drakepg
                     else
                     {
                         var sure = confirmDrop == hunt.Key;
-                        new UiButton(c, 495, y + 82, sure ? "Sure?" : "Drop", () =>
+                        new UiButton(c, 517, y + 34, sure ? "Sure?" : "Drop", () =>
                         {
                             if (!sure)
                             {
@@ -331,7 +337,7 @@ namespace Drakepg
                             confirmDrop = null;
                             message = new Message { Text = $"Dropped: {Guild.Title(hunt)}.", Color = Palette.TextDim };
                             Changed();
-                        }, 110, 44, 17, color: sure ? Design.Hex(0x6b2a2a) : Palette.Button);
+                        }, 78, 40, 17, color: sure ? Design.Hex(0x6b2a2a) : Palette.Button);
                     }
                 }
 
@@ -346,15 +352,15 @@ namespace Drakepg
                     var key = g.Board[i];
                     var hunt = Guild.HuntDef(key);
                     if (hunt == null) continue;
-                    var y = 198 + i * 76;
+                    var y = RowsY + i * RowStep;
                     var above = hunt.Rank > g.Rank;
                     var rankColor = RankColor(Guild.RankId(hunt.Rank));
-                    Ui.Rect(c, 590, y, 540, 68, Design.Hex(0x241e2e), 10, 2, PanelKit.WithAlpha(rankColor, above ? 0.9f : 0.4f));
+                    Ui.Rect(c, 590, y, 540, RowH, Design.Hex(0x241e2e), 10, 2, PanelKit.WithAlpha(rankColor, above ? 0.9f : 0.4f));
                     RankBadge(c, 620, y + 34, hunt.Rank, 36);
                     Ui.Text(c, 650, y + 6, Guild.Title(hunt), 18, hunt.Kind == "elite" ? Palette.TextGold : Palette.Text, true);
                     // Map and Take sit a little apart, so Take's number tag stays off the Map button.
                     PlaceLine(c, 650, y + 29, 274, hunt);
-                    rowsAt.Add((new Rect(590, y, 540, 68), hunt, false));
+                    rowsAt.Add((new Rect(590, y - (RowStep - RowH) / 2, 540, RowStep), hunt));
                     MapButton(c, 966, y + 34, 76, 40, hunt);
                     RewardChips(c, 650, y + 44, player, hunt);
                     takes.Add(new UiButton(c, 1072, y + 34, "Take", () =>
@@ -367,8 +373,9 @@ namespace Drakepg
                 }
                 TakeKeys(takes);
 
-                // The footer only says what just happened (the rules are behind the "?").
-                if (message != null) Ui.Text(c, 40, 598, message.Text, 16, message.Color, true, wrap: 1080);
+                // The footer only says what just happened (the rules are behind the "?"), under the notices: the map has the left.
+                if (message != null) Ui.Text(c, 600, 598, message.Text, 16, message.Color, true, wrap: 520);
+                ShowMap(null);
             }
 
             Render();
@@ -509,6 +516,15 @@ namespace Drakepg
                 Ui.Text(c, 320, 470, row.Beaten ? "Beaten. Rematch it in its room." : "Not beaten yet.", 16, row.Beaten ? Palette.TextGood : Palette.TextDim, false, 0.5f, 0.5f);
             }
         }
+
+        /// <summary>The board's rows (yours and the notices alike): the first one's top, their height and their step.</summary>
+        const float RowsY = 198, RowH = 68, RowStep = 76;
+
+        /// <summary>
+        /// The board's small map, under three taken hunts in the left column, centred in it (MapPanel.Preview's box is the width
+        /// + 12 wide and about 208 tall at this width).
+        /// </summary>
+        const float MapW = 450, MapX = 30 + (540 - (MapW + 12)) / 2, MapY = RowsY + 3 * RowStep + 4;
 
         static readonly Color TabActive = Design.Hex(0x6b5320);
         /// <summary>The map's pin color (MapPanel's way gold).</summary>

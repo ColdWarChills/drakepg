@@ -1491,7 +1491,9 @@ namespace Drakepg
             var fresh = battle.Player.Data.FreshSkills.Contains(skill.Id) ? "NEW · " : "";
             // A weapon-element skill (Staff Bolt) names the element of the weapon in hand.
             var element = battle.SkillElement(skill);
-            var kind = skill.Element == "weapon" ? (element != null ? Db.Data.ElementLabels[element] : "Neutral") : SkillUi.KindWord(skill);
+            // A heal says what it would heal now, as Attack says its damage (his note 11: "mend heal should show how much I will heal").
+            var kind = skill.Element == "weapon" ? (element != null ? Db.Data.ElementLabels[element] : "Neutral")
+                : skill.Kind == "heal" ? RestoreWord(HealNow(battle, skill), null) : SkillUi.KindWord(skill);
             // Teach weak spots: the button says when this skill lands on one; and when the weapon's element matches.
             var effect = battle.SkillEffect(skill);
             var match = battle.Matched(skill) ? $" · +{JsMath.Round(Db.B.Books.Match * 100)}%" : "";
@@ -1552,7 +1554,7 @@ namespace Drakepg
             }
             else if (skill.Kind == "heal")
             {
-                var heal = Math.Min(battle.HealAmount(skill), p.MaxHp - p.Hp);
+                var heal = HealNow(battle, skill);
                 what = heal > 0 ? $"heals {JsMath.Str(heal)} HP{(heal < battle.HealAmount(skill) ? " (to full)" : "")}" : "you are at full HP";
             }
             else if (skill.Kind == "mana")
@@ -1746,7 +1748,9 @@ namespace Drakepg
                     var item = Db.Item(entry.ItemId);
                     // In the tutorial fight a healing potion refills everything, and its row and hover say so.
                     var fills = battle.Tutorial && item.Restore.Hp is double th && th != 0;
-                    var (sub, hover) = ItemRowText(item.Name, item.Description, entry.Qty, fills, freeNow, noItems);
+                    // What it gives now, as a heal skill says (his note 11).
+                    var (hpNow, mpNow) = RestoreNow(battle.Player, item);
+                    var (sub, hover) = ItemRowText(item.Name, item.Description, entry.Qty, fills, freeNow, noItems, hpNow, mpNow);
                     buttons.Add(new MenuButton
                     {
                         Label = item.Name, Sub = sub, Hover = hover, Enabled = !noItems, Icon = "potion", ArtIcon = "icon_" + item.Id,
@@ -1863,13 +1867,47 @@ namespace Drakepg
         /// An Items row's small line and hover: how many, whether it ends the turn (the fight's first item is free), the
         /// tutorial's full refill; on a No Potions floor only that.
         /// </summary>
-        public static (string sub, string hover) ItemRowText(string name, string description, int qty, bool fills, bool freeNow, bool noItems)
+        public static (string sub, string hover) ItemRowText(string name, string description, int qty, bool fills, bool freeNow, bool noItems,
+            double? hp = null, double? mp = null)
         {
             if (noItems) return (NoPotionsLine, $"{name}: {NoPotionsLine}.");
             var turnWord = freeNow ? "Free" : "Ends turn";
-            var sub = fills ? $"x{qty} · full HP + MP · {turnWord}" : $"x{qty} · {turnWord}";
+            // What it gives now ("+50 HP"), when known: the tutorial's full refill says so instead.
+            var gives = fills ? "full HP + MP" : RestoreWord(hp, mp);
+            var sub = gives != null ? $"x{qty} · {gives} · {turnWord}" : $"x{qty} · {turnWord}";
             var hover = $"{name}: {(fills ? "refills all your HP and MP in this fight." : description)} {(freeNow ? "Free: you still act this turn." : "Ends your turn.")}";
             return (sub, hover);
+        }
+
+        /// <summary>
+        /// HP a heal skill would give now: the rule's amount (Battle.HealAmount) as Player.Heal caps it at max HP, the number
+        /// UseSkill's heal event carries.
+        /// </summary>
+        public static double HealNow(Battle battle, SkillDef skill)
+        {
+            var p = battle.Player;
+            return Math.Max(0, Math.Min(p.MaxHp, p.Hp + battle.HealAmount(skill)) - p.Hp);
+        }
+
+        /// <summary>
+        /// HP and MP a potion would give now (null: it gives none of that): its amounts as Player.UseConsumable gives them,
+        /// capped at max as Player.Heal and RestoreMp cap them.
+        /// </summary>
+        public static (double? hp, double? mp) RestoreNow(Player p, ItemDef item)
+        {
+            var r = item.Restore;
+            double? hp = r?.Hp is double h && h != 0 ? Math.Max(0, Math.Min(p.MaxHp, p.Hp + h) - p.Hp) : (double?)null;
+            double? mp = r?.Mp is double m && m != 0 ? Math.Max(0, Math.Min(p.MaxMp, p.Mp + m) - p.Mp) : (double?)null;
+            return (hp, mp);
+        }
+
+        /// <summary>"+62 HP", "+30 MP", both ("+50 HP · +20 MP"), "HP full" when it would give none (your HP is full, not "fills it"); null with nothing to say.</summary>
+        public static string RestoreWord(double? hp, double? mp)
+        {
+            var parts = new List<string>();
+            if (hp.HasValue) parts.Add(hp.Value > 0 ? $"+{JsMath.Str(hp.Value)} HP" : "HP full");
+            if (mp.HasValue) parts.Add(mp.Value > 0 ? $"+{JsMath.Str(mp.Value)} MP" : "MP full");
+            return parts.Count > 0 ? string.Join(" · ", parts) : null;
         }
 
         /// <summary>

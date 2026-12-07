@@ -61,7 +61,81 @@ namespace Drakepg
             return layer;
         }
 
-        const float RowStep = 34, PointsY = 432, ButtonY = 492, PurposeY = 534;
+        // The rows of the hero's numbers 30 apart (27 with a perk row too), the points and their words a little higher than
+        // before so each stat's words can take two lines over Continue.
+        const float RowStep = 30, PointsY = 420, ButtonY = 474, PurposeY = 502;
+
+        /// <summary>The hero's numbers on the page, in order: what Attack hits for, crit, max HP, max MP.</summary>
+        public static readonly (string key, string label)[] NumberRows = { ("attack", "Attack"), ("crit", "Crit"), ("hp", "Max HP"), ("mp", "Max MP") };
+
+        /// <summary>A chance as the page writes it: 0.075 -> "7.5%".</summary>
+        public static string Pct(double chance) => JsMath.Str(Math.Round(chance * 1000) / 10) + "%";
+
+        /// <summary>The hero's numbers as the page shows them, read from the rules (Player.AttackRange, CritChance, MaxHp, MaxMp).</summary>
+        public static Dictionary<string, string> Numbers(Player p)
+        {
+            var range = p.AttackRange;
+            return new Dictionary<string, string>
+            {
+                ["attack"] = $"{JsMath.Str(range[0])}–{JsMath.Str(range[1])}",
+                ["crit"] = Pct(p.CritChance),
+                ["hp"] = JsMath.Str(p.MaxHp),
+                ["mp"] = JsMath.Str(p.MaxMp),
+            };
+        }
+
+        /// <summary>
+        /// `read` with `delta` added to the hero's base stats for a moment, taken off again after (Player.Stats is worked out
+        /// from them each time): what the rules give with one more point of DEX, or with the stats before this card.
+        /// </summary>
+        public static T With<T>(Player p, IDictionary<string, double> delta, Func<T> read)
+        {
+            foreach (var kv in delta) p.Data.BaseStats[kv.Key] += kv.Value;
+            try { return read(); }
+            finally { foreach (var kv in delta) p.Data.BaseStats[kv.Key] -= kv.Value; }
+        }
+
+        /// <summary>The numbers with one more point in `stat` (what placing it gives), the hero left as he was.</summary>
+        public static Dictionary<string, string> NumbersWithPoint(Player p, string stat) =>
+            With(p, new Dictionary<string, double> { [stat] = 1 }, () => Numbers(p));
+
+        /// <summary>
+        /// The numbers as they were before this card: max HP and MP from `before`, Attack and crit from the rules with the stats
+        /// `before` had (the level's growth and the points placed here taken off; the gear is the same).
+        /// </summary>
+        public static Dictionary<string, string> StartNumbers(Player p, HeroBefore before)
+        {
+            var stats = p.Stats;
+            var delta = Stat.Keys.ToDictionary(k => k, k => before.Stats[k] - stats[k]);
+            var start = With(p, delta, () => Numbers(p));
+            start["hp"] = JsMath.Str(before.MaxHp);
+            start["mp"] = JsMath.Str(before.MaxMp);
+            return start;
+        }
+
+        /// <summary>
+        /// What one point in a stat gives this hero, in a few words from the rules and Db.B (his note 3, 2026-12-07: "does dex
+        /// help mage with hit crit ? dodge probably"): "+1% hit, +0.5% crit, +1% dodge", "+0.6 dmg, +1 heal, +2 max MP".
+        /// Damage is the rate (BALANCE.statDamageScale): Attack's whole numbers move one every point or two. Null: nothing now.
+        /// </summary>
+        public static string PointWords(Player p, string stat)
+        {
+            string Num(double v) => JsMath.Str(Math.Round(v * 100) / 100);
+            double Gain(Func<double> read) => With(p, new Dictionary<string, double> { [stat] = 1 }, read) - read();
+            var parts = p.StatUses(stat).Select(u => u.Tag switch
+            {
+                "damage" => $"+{Num(Db.B.StatDamageScale)} dmg",
+                "skills" => $"+{Num(Db.B.StatDamageScale)} skill dmg",
+                "heals" => $"+{Num(1 + p.HealBonus)} heal",
+                "mp" => $"+{JsMath.Str(Gain(() => p.MaxMp))} max MP",
+                "hp" => $"+{JsMath.Str(Gain(() => p.MaxHp))} max HP",
+                "hit" => $"+{Pct(Battle.HitPerDex)} hit",
+                "crit" => $"+{Pct(Gain(() => p.CritChance))} crit",
+                "dodge" => $"+{Pct(Battle.HitPerDex)} dodge",
+                _ => u.Tag,
+            }).ToList();
+            return parts.Count == 0 ? null : string.Join(", ", parts);
+        }
 
         /// <summary>Backspace as drawn on the Undo button's key dot.</summary>
         const string UndoTag = "←";
@@ -84,23 +158,41 @@ namespace Drakepg
             // skill lines left the page.
             const float x0 = cx - 100;
             var newPerk = player.ClassDef.Perks.Any(pair => before.Level < pair.Level && pair.Level <= player.Level);
-            var rows = newPerk ? 4 : 3;
-            var y = HeroY - 190 / 2f - (rows - 1) * RowStep / 2;
-            foreach (var (label, from, to) in new[] { ("Max HP", before.MaxHp, player.MaxHp), ("Max MP", before.MaxMp, player.MaxMp) })
+            // The hero's own numbers in one small table (his note 3): what Attack hits for, crit, max HP, max MP. A number that
+            // grew on this card (the level, points placed) reads old -> new in green; so does what the stat under the mouse
+            // would change. Hit and dodge depend on the monster's DEX too, so they are only in the words under DEX.
+            var rows = NumberRows.Length + 1 + (newPerk ? 1 : 0);
+            var step = rows > 5 ? 27f : RowStep;
+            var y = HeroY - 190 / 2f - 8 - (rows - 1) * step / 2;
+            var start = StartNumbers(player, before);
+            var cells = new List<(string key, Label from, Label arrow, Label to)>();
+            foreach (var (key, label) in NumberRows)
             {
                 Ui.Text(root, x0, y, label, 22, ay: 0.5f);
-                Ui.Text(root, x0 + 180, y, JsMath.Str(from), 22, Palette.TextDim, false, 1, 0.5f);
-                Ui.Text(root, x0 + 208, y, "→", 22, Palette.TextDim, false, 0.5f, 0.5f);
-                Ui.Text(root, x0 + 236, y, JsMath.Str(to), 22, Palette.TextGood, true, 0, 0.5f);
-                y += RowStep;
+                cells.Add((key, Ui.Text(root, x0 + 180, y, "", 22, Palette.TextDim, false, 1, 0.5f),
+                    Ui.Text(root, x0 + 208, y, "→", 22, Palette.TextDim, false, 0.5f, 0.5f),
+                    Ui.Text(root, x0 + 236, y, "", 22, Palette.TextGood, true, 0, 0.5f)));
+                y += step;
             }
+            void Show(Dictionary<string, string> after)
+            {
+                foreach (var (key, from, arrow, to) in cells)
+                {
+                    var moved = start[key] != after[key];
+                    from.text = moved ? start[key] : after[key];
+                    from.style.color = moved ? Palette.TextDim : Palette.Text;
+                    arrow.style.display = moved ? DisplayStyle.Flex : DisplayStyle.None;
+                    to.text = moved ? after[key] : "";
+                }
+            }
+            Show(Numbers(player));
             Ui.Text(root, x0, y, "HP and MP restored", 20, Palette.TextGood, false, 0, 0.5f);
-            y += RowStep;
+            y += step;
             // A level that reaches one of the class's perk levels also asks for a pick (one more row of the list).
             if (newPerk)
             {
                 Ui.Text(root, x0, y, "New: pick a perk", 22, Palette.TextGold, true, 0, 0.5f);
-                y += RowStep;
+                y += step;
             }
             // No "Coming up" line: it named the next level's skill, and skills now arrive as books, one at a time.
 
@@ -127,15 +219,20 @@ namespace Drakepg
                     // On the button's sand paper (which keeps its own colors) the paper's green ink.
                     var value = grew ? $"{from} → <color=#{ColorUtility.ToHtmlStringRGB(Felt.Good)}>{now}</color>" : now;
                     // 1-4 (the fight's first four buttons) place a point, drawn on each button.
-                    UiKeys.Action(new UiButton(purpose == null ? Dimmed(root) : root, x, ButtonY, $"{Player.StatLabels[k]}  {value}   +", () => placePoint(k), 146, 44, 19),
-                        "act" + (i + 1));
+                    var button = new UiButton(purpose == null ? Dimmed(root) : root, x, ButtonY, $"{Player.StatLabels[k]}  {value}   +", () => placePoint(k), 146, 44, 19);
+                    UiKeys.Action(button, "act" + (i + 1));
+                    // Under the mouse: the table shows what one more point here would make of the numbers.
+                    var stat = k;
+                    button.RegisterCallback<PointerEnterEvent>(_ => Show(NumbersWithPoint(player, stat)));
+                    button.RegisterCallback<PointerLeaveEvent>(_ => Show(Numbers(player)));
                 }
                 else
                 {
                     var value = grew ? $"{from} → <color=#{good}>{now}</color>" : now;
                     Ui.Text(root, x, ButtonY, $"{Player.StatLabels[k]}  {value}", 20, purpose == null ? Palette.TextDim : Palette.Text, true, 0.5f, 0.5f);
                 }
-                Ui.Text(root, x, PurposeY, purpose ?? NoUse, 15, Palette.TextDim, false, 0.5f, 0.5f);
+                // What a point gives this hero, in numbers (two short lines at most).
+                Ui.Text(root, x, PurposeY, PointWords(player, k) ?? NoUse, 15, Palette.TextDim, false, 0.5f, 0, wrap: 150, align: TextAnchor.UpperCenter);
             }
             return title;
         }

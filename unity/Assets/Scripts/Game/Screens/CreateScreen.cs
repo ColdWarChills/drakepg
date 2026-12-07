@@ -202,13 +202,41 @@ namespace Drakepg
             const float mid = CardW / 2, top = CardH / 2;
             Fonts.Title(Ui.Text(box, mid, top + 30, cls.Name, 32, Palette.TextGold, false, 0.5f, 0.5f));
             Ui.Text(box, mid, top + 66, cls.Tagline, 17, Palette.Text, ax: 0.5f, ay: 0.5f, wrap: CardW - 40, align: TextAnchor.MiddleCenter);
-            Ui.Text(box, mid, top + 106, string.Join("   ", Stat.Keys.Select(k => $"{Player.StatLabels[k]} {cls.Stats[k]}")), 16, Palette.TextDim, ax: 0.5f, ay: 0.5f);
+            StatBars(box, cls, top + 100);
             // Only the opening skill: the rest of the list is a lot to take in on the first screen (his note 1, 2026-12-06).
             var first = cls.Skills.Where(s => s.Level <= 1).Select(s => Db.Skill(s.SkillId).Name);
-            Ui.Text(box, mid, top + 150, "Starts with " + string.Join(" and ", first), 16, Palette.TextMagic, ax: 0.5f, ay: 0.5f, wrap: CardW - 40, align: TextAnchor.MiddleCenter);
+            Ui.Text(box, mid, top + 166, "Starts with " + string.Join(" and ", first), 16, Palette.TextMagic, ax: 0.5f, ay: 0.5f, wrap: CardW - 40, align: TextAnchor.MiddleCenter);
             // Its number key on a sewing button, like the battle buttons.
             Felt.SewnButton(box, -8, -10, $"{index + 1}", fontSize: 16);
             cards.Add(card);
+        }
+
+        /// <summary>
+        /// The class's four starting stats as short bars with their number, two by two from `y` (his note 1, 2026-12-07: "we
+        /// should show stats on a bar instead of just numbers"). One scale for every class, the highest starting stat of any
+        /// class filling a bar, so the cards compare at a glance. Paper colours of their own (FeltPass.Keep).
+        /// </summary>
+        static void StatBars(VisualElement box, ClassDef cls, float y)
+        {
+            var most = Db.Data.Classes.Max(c => Stat.Keys.Max(k => c.Stats[k]));
+            const float colW = 150, gap = 10, rowStep = 26, barW = 70, barH = 8;
+            var left = (CardW - 2 * colW - gap) / 2;
+            for (int i = 0; i < Stat.Keys.Length; i++)
+            {
+                var k = Stat.Keys[i];
+                var x = left + i % 2 * (colW + gap);
+                var cy = y + i / 2 * rowStep;
+                Ui.Text(box, x, cy, Player.StatLabels[k], 15, Palette.TextDim, true, 0, 0.5f);
+                var track = Ui.Rect(box, x + 44, cy - barH / 2, barW, barH, PanelKit.WithAlpha(Felt.Groove, 0.18f), barH / 2);
+                track.AddToClassList(FeltPass.Keep);
+                var value = cls.Stats[k];
+                if (value > 0)
+                {
+                    var fill = Ui.Rect(box, x + 44, cy - barH / 2, Mathf.Max(barH, barW * (float)(value / System.Math.Max(1, most))), barH, Palette.TextGold, barH / 2);
+                    fill.AddToClassList(FeltPass.Keep);
+                }
+                Ui.Text(box, x + 44 + barW + 10, cy, JsMath.Str(value), 15, Palette.Text, true, 0, 0.5f);
+            }
         }
 
         /// <summary>

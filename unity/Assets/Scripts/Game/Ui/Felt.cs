@@ -832,7 +832,10 @@ namespace Drakepg
             AddToClassList(FeltPass.Keep);
             style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
             if (rotate != 0) style.rotate = new Rotate(rotate);
+            turn = rotate;
             Add(new Felt.PatchView(Felt.Patch.Button(face), seed).Fill());
+            // The area that feels the mouse stays where the button rests (StillHit, his note 9).
+            still = new StillHit(this, width, height);
 
             var column = new VisualElement { pickingMode = PickingMode.Ignore };
             Ui.Place(column, 0, 0);
@@ -900,10 +903,15 @@ namespace Drakepg
         void Paint()
         {
             var lift = !enabled ? 0 : down ? 3 : hover ? -3 : 0;
+            var scale = down && enabled ? 0.97f : 1;
             style.translate = new Translate(0, lift);
-            style.scale = new Scale(Vector3.one * (down && enabled ? 0.97f : 1));
+            style.scale = new Scale(Vector3.one * scale);
             style.opacity = enabled ? 1 : 0.55f;
+            still.Follow(new Vector2(0, lift), scale, turn);
         }
+
+        readonly StillHit still;
+        readonly float turn;
 
         public new FeltButton SetEnabled(bool on)
         {

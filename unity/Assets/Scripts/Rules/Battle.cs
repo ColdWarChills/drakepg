@@ -252,6 +252,12 @@ namespace Drakepg.Rules
         /// <summary>A damage skill's multiplier on a normal hit, with the weapon-match bonus.</summary>
         public double SkillPower(SkillDef skill) => skill.Power * (Matched(skill) ? 1 + B.Books.Match : 1);
 
+        /// <summary>
+        /// Hit chance per point of DEX the attacker has over the defender (both ways: the hero's hit and his dodge); the
+        /// level-up page's words read it. hitPerDex in src/game/Battle.ts is the same.
+        /// </summary>
+        public const double HitPerDex = 0.01;
+
         /// <summary>HP a heal skill restores before the cap at max HP.</summary>
         public double HealAmount(SkillDef skill) => JsMath.Round((Player.MaxHp * skill.Power + Player.Stats.Int) * (1 + Player.HealBonus));
 
@@ -1002,7 +1008,7 @@ namespace Drakepg.Rules
             var def = StatsOf(target);
             BattleEvent Base(string kind) => new BattleEvent { Kind = kind, Source = source, Move = move, MoveId = moveId, DamageType = damageType, Element = element };
 
-            var rolled = JsMath.Clamp(B.BaseHitChance + (atk.Dex - def.Dex) * 0.01, B.MinHitChance, B.MaxHitChance);
+            var rolled = JsMath.Clamp(B.BaseHitChance + (atk.Dex - def.Dex) * HitPerDex, B.MinHitChance, B.MaxHitChance);
             var hitChance = JsMath.Clamp(rolled + Mod(source, "hitChance") - Mod(target, "evasion"), 0.05, B.MaxHitChance);
             if (!rng.Chance(hitChance)) return Base("miss");
 

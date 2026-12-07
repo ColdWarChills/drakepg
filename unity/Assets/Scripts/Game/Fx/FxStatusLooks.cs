@@ -33,6 +33,13 @@ namespace Drakepg
         public static int WarCryStyle = 5;
 
         /// <summary>
+        /// Where Focus's glint sits (a testing knob; his note 2, 2026-12-07: "focus effect looks like a stun on character face"):
+        /// 0 at the eye (the old place), 1 at the weapon's far end (a staff's head, a blade's tip; the hand when it is empty),
+        /// 2 at the weapon hand, 3 in front of the chest.
+        /// </summary>
+        public static int FocusSpot = 1;
+
+        /// <summary>
         /// The paper looks for every status but Burn and War Cry (which have their own switches): painted on the paper body
         /// (Poison's stains, Bleed's cut, Shadow Rot, Chill's frost, Freeze's ice, Shock's lightning, Weaken's folds, the
         /// skins, Expose's cracks, Marked's target, Spores' mould) or paper marks at the head, eye or chest (Stun's stars,
@@ -726,7 +733,7 @@ namespace Drakepg
             static readonly Vector2 MouthOnHead = new Vector2(200, 163), EyeOnHead = new Vector2(207, 132), TopOfHead = new Vector2(170, 22),
                 ChestMiddle = new Vector2(115, 130);
 
-            enum Spot { Mouth, Eye, HeadTop, Chest, Back }
+            enum Spot { Mouth, Eye, HeadTop, Chest, Back, Tip, Hand, Front }
 
             /// <summary>The body picture's size on screen (design px) and its x scale's sign, as Trace works them out.</summary>
             void Measure(SpriteRenderer body, Sprite sprite, out float wPx, out float hPx, out float signedX)
@@ -813,6 +820,16 @@ namespace Drakepg
                 var body = fig != null ? fig.Body : null;
                 var sprite = body != null ? body.sprite : null;
                 var doll = DollHero.Shown;
+                if (spot == Spot.Tip || spot == Spot.Hand || spot == Spot.Front)
+                {
+                    // The paper hero's weapon (its far end) or weapon hand, moving with him; else in front of the chest.
+                    if (spot != Spot.Front && sprite != null && doll != null && doll.Sprite == sprite)
+                    {
+                        if (spot == Spot.Tip && doll.WeaponEnds(body.transform, out _, out var tip)) return tip;
+                        if (doll.HandAt(body.transform, out var hand)) return hand;
+                    }
+                    return Anchor(l, Spot.Chest, x, feetY, fig) + new Vector2(l.Facing * Mathf.Max(l.W * 0.35f, 20), 0);
+                }
                 if (sprite != null && doll != null && doll.Sprite == sprite)
                 {
                     var piece = spot == Spot.Chest || spot == Spot.Back ? "chest" : "head";
@@ -874,12 +891,14 @@ namespace Drakepg
                 return true;
             }
 
-            /// <summary>A mark at its spot now: Stun's stars over the head, Blind's scribble and Focus's glint at the eye,
+            /// <summary>A mark at its spot now: Stun's stars over the head, Blind's scribble at the eye, Focus's glint at FocusSpot,
             /// Regen's cross on the chest, in front of the fighter; a ward's shield behind its back shoulder.</summary>
             void PoseMark(Look l, Piece p, float x, float feetY, int? order, Figure fig)
             {
                 var size = Mathf.Max(l.H, 120);
-                var spot = p.Mark == 0 || p.Mark == 5 ? Spot.HeadTop : p.Mark == 3 ? Spot.Chest : p.Mark == 4 ? Spot.Back : Spot.Eye;
+                // Focus's glint where FocusSpot says (off the face: there it read as a stun); Blind's scribble stays at the eye.
+                var focusSpot = FocusSpot == 1 ? Spot.Tip : FocusSpot == 2 ? Spot.Hand : FocusSpot == 3 ? Spot.Front : Spot.Eye;
+                var spot = p.Mark == 0 || p.Mark == 5 ? Spot.HeadTop : p.Mark == 3 ? Spot.Chest : p.Mark == 4 ? Spot.Back : p.Mark == 2 ? focusSpot : Spot.Eye;
                 var at = Anchor(l, spot, x, feetY, fig);
                 float w, h;
                 bool behind = false;
@@ -887,7 +906,7 @@ namespace Drakepg
                 {
                     case 0: w = size * 0.62f; h = size * 0.26f; at.y -= size * 0.05f; break;
                     case 1: w = size * 0.3f; h = size * 0.13f; break;
-                    case 2: w = h = size * 0.28f; break;
+                    case 2: w = h = size * (spot == Spot.Eye ? 0.28f : 0.24f); break;
                     case 3: w = h = size * 0.21f; if (l.Slot > 0) at.y += size * 0.15f; break;
                     case 5:
                         // Growing up out of the head from behind it.

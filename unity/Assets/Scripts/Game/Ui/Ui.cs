@@ -301,6 +301,7 @@ namespace Drakepg
             style.alignItems = Align.Center;
             sheet = new Felt.PatchView(Felt.Patch.Button(), seed).Fill();
             Add(sheet);
+            still = new StillHit(this, width, height);
             label = new Label(text) { pickingMode = PickingMode.Ignore };
             label.style.fontSize = fontSize;
             label.style.color = Felt.Brown;
@@ -357,10 +358,15 @@ namespace Drakepg
             var dark = Felt.IsDark(cloth);
             label.style.color = dark ? Felt.Cream : Felt.Brown;
             if (sub != null) sub.style.color = dark ? Felt.Cream : Felt.BrownDim;
-            style.translate = new Translate(0, !enabled ? 0 : down ? 1 : hover ? -2 : 0);
-            style.scale = new Scale(Vector3.one * (down && enabled ? 0.97f : 1));
+            var lift = !enabled ? 0 : down ? 1 : hover ? -2 : 0;
+            var scale = down && enabled ? 0.97f : 1;
+            style.translate = new Translate(0, lift);
+            style.scale = new Scale(Vector3.one * scale);
             style.opacity = enabled ? 1 : 0.5f;
+            still.Follow(new Vector2(0, lift), scale, 0);
         }
+
+        readonly StillHit still;
 
         public new UiButton SetEnabled(bool on)
         {
@@ -453,6 +459,49 @@ namespace Drakepg
                 hover = value;
                 Paint();
             }
+        }
+    }
+
+    /// <summary>
+    /// The part of a button that feels the mouse, kept where the button rests (his note 9, 2026-12-07: "close button is
+    /// jumping up and down and twitches"). A button that lifts or shrinks under the mouse took its own edge out from under a
+    /// mouse resting near that edge, dropped back, and lifted again, every frame or two. This invisible child undoes the
+    /// button's move (lift, press, shrink and turn), so the area that feels the mouse stays the resting one whatever the
+    /// button shows; the button still gets the mouse's events (they come up from its child).
+    /// </summary>
+    public class StillHit : VisualElement
+    {
+        public StillHit(VisualElement owner, float width, float height)
+        {
+            name = "still hit";
+            pickingMode = PickingMode.Position;
+            style.position = Position.Absolute;
+            style.left = 0;
+            style.top = 0;
+            style.width = width;
+            style.height = height;
+            style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
+            owner.Insert(0, this);
+        }
+
+        /// <summary>
+        /// What undoes its owner's move about the same middle: `translate` and `scale` on an owner that rests turned by
+        /// `rotate` degrees (UI Toolkit applies translate, then the turn, then the scale). The turn is part of the resting
+        /// place and stays; the move is undone by 1 / scale and the translate turned back and shrunk: -R⁻¹·t / s.
+        /// </summary>
+        public static (Vector2 translate, float scale) Undo(Vector2 translate, float scale, float rotate)
+        {
+            var s = Mathf.Abs(scale) < 1e-4f ? 1e-4f : scale;
+            var back = Quaternion.Euler(0, 0, -rotate) * new Vector3(translate.x, translate.y, 0);
+            return (-new Vector2(back.x, back.y) / s, 1 / s);
+        }
+
+        /// <summary>Keep to the resting place after the owner (resting turned by `rotate`) moved by `translate` and `scale`.</summary>
+        public void Follow(Vector2 translate, float scale, float rotate)
+        {
+            var (t, s) = Undo(translate, scale, rotate);
+            style.translate = new Translate(t.x, t.y);
+            style.scale = new Scale(new Vector3(s, s, 1));
         }
     }
 

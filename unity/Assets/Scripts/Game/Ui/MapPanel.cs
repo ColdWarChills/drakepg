@@ -90,10 +90,14 @@ namespace Drakepg
         /// <summary>
         /// A small copy of a goal's map for a hover (the guild board's rows): the page's picture with its rooms, the pin and the
         /// way, `width` px wide, its top-left at (x, y) in `parent`, with the page's name above. Its tweens go into `anims`.
+        /// `dim`: the rooms off the way fade as on the big map (false: every room stays as lit, only the pin and the way show,
+        /// so the guild board's map doesn't flicker between rows). `findWay`: false marks the goal's rooms on the page where
+        /// you stand with no way or pin (the board's own hunts, several at once).
         /// </summary>
-        public static VisualElement Preview(VisualElement parent, float x, float y, float width, Player player, string here, MapGoal goal, List<Anim.Handle> anims)
+        public static VisualElement Preview(VisualElement parent, float x, float y, float width, Player player, string here, MapGoal goal, List<Anim.Handle> anims,
+            bool dim = true, bool findWay = true)
         {
-            var way = WorldMap.FindWay(player, here, goal);
+            var way = findWay ? WorldMap.FindWay(player, here, goal) : null;
             var page = way?.Page ?? WorldMap.AreaOf(here).Id;
             var s = width / ArtRect.width;
             const float head = 30;
@@ -113,7 +117,7 @@ namespace Drakepg
             inner.style.transformOrigin = new TransformOrigin(0, 0);
             inner.style.scale = new Scale(new Vector3(s, s, 1));
             box.Add(inner);
-            DrawPage(inner, player, page, here, goal, way, anims, null, null);
+            DrawPage(inner, player, page, here, goal, way, anims, null, null, dim);
             return box;
         }
 
@@ -122,7 +126,7 @@ namespace Drakepg
         /// the arrows to other pages and the rooms. With a goal: the rest dimmed, the dotted way, the pin or the "not found yet" arrow.
         /// </summary>
         static void DrawPage(VisualElement c, Player player, string page, string here, MapGoal focus, MapWay way, List<Anim.Handle> anims,
-            List<MapAreaDef> areas, Action<string> turn)
+            List<MapAreaDef> areas, Action<string> turn, bool dim = true)
         {
             var map = WorldMap.Build(player, page, here, focus);
             var illustrated = PageArt(c, page);
@@ -157,7 +161,8 @@ namespace Drakepg
                 onWay.UnionWith(way.Rooms);
                 if (way.Next != null) onWay.Add(way.Next);
             }
-            bool Lit(MapNode n) => focus == null || way == null || onWay.Contains(n.Room.Id) || n.Quest == "target";
+            var dimmed = dim && focus != null && way != null;
+            bool Lit(MapNode n) => !dimmed || onWay.Contains(n.Room.Id) || n.Quest == "target";
             bool Step(string a, string b)
             {
                 if (way == null) return false;
@@ -166,7 +171,7 @@ namespace Drakepg
                 return i >= 0 && j >= 0 && Math.Abs(i - j) == 1 && onWay.Contains(a) && onWay.Contains(b);
             }
             VisualElement faded = null;
-            if (focus != null && way != null)
+            if (dimmed)
             {
                 faded = new VisualElement { pickingMode = PickingMode.Ignore };
                 Ui.Place(faded, 0, 0);

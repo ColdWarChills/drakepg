@@ -133,6 +133,12 @@ export interface HitPreview {
 
 type ModKey = 'damageDealt' | 'damageTaken' | 'hitChance' | 'critChance' | 'evasion';
 
+/**
+ * Hit chance per point of DEX the attacker has over the defender (both ways: the hero's hit and his dodge). Read by the
+ * level-up page's words (Unity's LevelUpPage) so they say what a DEX point gives; Battle.cs has the same const.
+ */
+export const hitPerDex = 0.01;
+
 export class Battle {
   readonly enemy: Enemy;
   state: BattleState = 'player_turn';
@@ -896,7 +902,7 @@ export class Battle {
     const def = this.statsOf(target);
     const base = { source, move, moveId, damageType, element };
 
-    const rolled = clamp(BALANCE.baseHitChance + (atk.dex - def.dex) * 0.01, BALANCE.minHitChance, BALANCE.maxHitChance);
+    const rolled = clamp(BALANCE.baseHitChance + (atk.dex - def.dex) * hitPerDex, BALANCE.minHitChance, BALANCE.maxHitChance);
     const hitChance = clamp(rolled + this.mod(source, 'hitChance') - this.mod(target, 'evasion'), 0.05, BALANCE.maxHitChance);
     if (!chance(this.rng, hitChance)) return { kind: 'miss', ...base };
 
