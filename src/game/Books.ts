@@ -28,8 +28,10 @@ export function bookSkill(def: ItemDef): SkillDef | null {
   return def.type === 'book' ? db.skill((def as BookDef).skillId) : null;
 }
 
+/** The level a book can be read from: a class's level skill (a level book, `isLevelBook`) at its level, else `readLevel`. */
 export function readLevelOf(skill: SkillDef): number {
-  return skill.readLevel ?? 1;
+  const levels = CLASSES.flatMap((c) => c.skills.filter((s) => s.skillId === skill.id && s.level > 1).map((s) => s.level));
+  return levels.length ? Math.min(...levels) : (skill.readLevel ?? 1);
 }
 
 /** Can this class read the skill's book? (Class books teach only their class; generic ones anyone.) */
@@ -222,7 +224,8 @@ export function spellbook(player: Player): SpellbookEntry[] {
     ...db
       .skills()
       .filter((s) => s.classId === undefined)
-      .map((s) => entry(s, 'generic', readLevelOf(s))),
+      // The data's read level as before: level skills sit here too, and their class level would move the hint's "Level N".
+      .map((s) => entry(s, 'generic', s.readLevel ?? 1)),
   ];
 }
 

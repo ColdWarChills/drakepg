@@ -96,7 +96,7 @@ export function attackRule(def: WeaponDef | null | undefined): AttackRule | null
   const w = BALANCE.weaponAttack;
   if (kind === 'dagger' && w.dagger.strikes > 1) {
     const pct = Math.round(w.dagger.share * 100);
-    return { strikes: w.dagger.strikes, share: w.dagger.share, mp: 0, short: `${w.dagger.strikes} strikes`, text: `Attack: ${w.dagger.strikes} quick strikes, each ${pct}% of a hit` };
+    return { strikes: w.dagger.strikes, share: w.dagger.share, mp: 0, short: `${w.dagger.strikes} strikes`, text: `Attack: ${w.dagger.strikes} strikes, ${pct}% each` };
   }
   if ((kind === 'staff' || kind === 'wand') && w.rodMp > 0) {
     return { strikes: 1, share: 1, mp: w.rodMp, short: `+${w.rodMp} MP`, text: `Attack: +${w.rodMp} MP when it lands` };

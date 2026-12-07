@@ -18,7 +18,12 @@ namespace Drakepg.Rules
         /// <summary>The skill a book teaches, or null for any other item.</summary>
         public static SkillDef BookSkill(ItemDef def) => def.Type == "book" ? Db.Skill(def.SkillId) : null;
 
-        public static int ReadLevelOf(SkillDef skill) => skill.ReadLevel ?? 1;
+        /// <summary>The level a book can be read from: a class's level skill (a level book, Player.IsLevelBook) at its level, else ReadLevel.</summary>
+        public static int ReadLevelOf(SkillDef skill)
+        {
+            var levels = Db.Data.Classes.SelectMany(c => c.Skills).Where(s => s.SkillId == skill.Id && s.Level > 1).Select(s => s.Level).ToList();
+            return levels.Count > 0 ? levels.Min() : skill.ReadLevel ?? 1;
+        }
 
         /// <summary>Class books teach only their class; generic ones anyone.</summary>
         public static bool ReadableBy(SkillDef skill, string classId) => skill.ClassId == null || skill.ClassId == classId;
@@ -233,7 +238,8 @@ namespace Drakepg.Rules
             list.AddRange(cls.Books.Select(id => Make(Db.Skill(id), "class", ReadLevelOf(Db.Skill(id)))));
             list.AddRange(Db.Data.Elements.Select(e => Db.Skill(e + "_" + cls.Family)).Where(s => !levelIds.Contains(s.Id))
                 .Select(s => Make(s, "family", ReadLevelOf(s))));
-            list.AddRange(Db.Data.Skills.Where(s => s.ClassId == null).Select(s => Make(s, "generic", ReadLevelOf(s))));
+            // The data's read level as before: level skills sit here too, and their class level would move the hint's "Level N".
+            list.AddRange(Db.Data.Skills.Where(s => s.ClassId == null).Select(s => Make(s, "generic", s.ReadLevel ?? 1)));
             return list;
         }
 

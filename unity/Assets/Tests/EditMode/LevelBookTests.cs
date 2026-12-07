@@ -147,6 +147,17 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void ALevelBookReadsOnlyFromItsLevel([Values("warrior", "mage", "rogue")] string cls)
+        {
+            foreach (var s in Db.Class(cls).Skills.Where(s => s.Level > 1))
+            {
+                Assert.AreEqual("level", Books.CanRead(Hero(cls, s.Level - 1), Db.Skill(s.SkillId)), $"{s.SkillId} below level {s.Level}");
+                Assert.AreEqual("ok", Books.CanRead(Hero(cls, s.Level), Db.Skill(s.SkillId)), $"{s.SkillId} at level {s.Level}");
+                Assert.AreEqual(s.Level, Books.ReadLevelOf(Db.Skill(s.SkillId)), s.SkillId);
+            }
+        }
+
+        [Test]
         public void TheGlowOnlyInvitesAPressWorthMaking()
         {
             // A warrior who just read Second Wind (a heal) and War Cry (a buff), both carried and fresh.

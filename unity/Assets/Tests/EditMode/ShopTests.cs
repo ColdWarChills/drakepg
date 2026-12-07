@@ -242,9 +242,7 @@ namespace Drakepg.Tests
             Assert.AreEqual($"{name} book: soon", Hub.NextSkill(p), "due, not handed over yet");
             Assert.IsNotNull(Books.HandOverLevelBook(p));
             Assert.AreEqual($"Unread book: {name}", Hub.NextSkill(p));
-            // The room's sheet names what comes after the unread book, not the book whose card is up.
-            var after = p.ClassDef.Skills.Where(s => s.Level > 1 && s.SkillId != second.SkillId).OrderBy(s => s.Level).First();
-            Assert.AreEqual($"Level {after.Level}: {Db.Skill(after.SkillId).Name} book", Hud.NextUnlock(p));
+            Assert.AreEqual(Hub.NextSkill(p), Hud.NextUnlock(p));
             // Read: the next one, once its level is reached, waits on won fights.
             Assert.AreEqual("ok", Books.ReadBook(p, Books.BookId(second.SkillId)));
             var third = p.ClassDef.Skills.Where(s => s.Level > 1 && !p.KnowsSkill(s.SkillId)).OrderBy(s => s.Level).First();

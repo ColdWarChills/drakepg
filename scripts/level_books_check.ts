@@ -118,6 +118,14 @@ for (const cls of ['mage', 'rogue'] as ClassId[]) {
   check(canRead(p, db.skill('flurry')) === 'known', 'a known level skill reads as known');
 }
 
+// A level book reads only from its skill's level: one below says 'level', at it 'ok'.
+for (const c of ['warrior', 'mage', 'rogue'] as ClassId[]) {
+  for (const s of db.class(c).skills.filter((s) => s.level > 1)) {
+    check(canRead(hero(c, s.level - 1), db.skill(s.skillId)) === 'level', `${c} ${s.skillId} readable below level ${s.level}`);
+    check(canRead(hero(c, s.level), db.skill(s.skillId)) === 'ok', `${c} ${s.skillId} not readable at level ${s.level}`);
+  }
+}
+
 if (failures.length) {
   console.log(`level books: ${failures.length} of ${checks} checks failed`);
   for (const f of failures) console.log(`  - ${f}`);

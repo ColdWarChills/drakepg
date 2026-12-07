@@ -125,7 +125,7 @@ namespace Drakepg.Rules
                 return new AttackRuleInfo
                 {
                     Strikes = w.Dagger.Strikes, Share = w.Dagger.Share, Short = $"{w.Dagger.Strikes} strikes",
-                    Text = $"Attack: {w.Dagger.Strikes} quick strikes, each {JsMath.Str(pct)}% of a hit",
+                    Text = $"Attack: {w.Dagger.Strikes} strikes, {JsMath.Str(pct)}% each",
                 };
             }
             if ((kind == "staff" || kind == "wand") && w.RodMp > 0)

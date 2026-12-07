@@ -673,12 +673,7 @@ namespace Drakepg
         /// </summary>
         public static string NextUnlock(Rules.Player player)
         {
-            // A level book handed over and not read yet (its card is up, or it waits in the marked bag): the sheet names
-            // what comes after it, not the book itself (the Skills button still says "Unread book").
-            var held = Rules.Books.HeldLevelBook(player);
-            var levelBook = held == null ? Rules.Hub.NextSkill(player) : player.ClassDef.Skills
-                .Where(s => s.Level > 1 && !player.KnowsSkill(s.SkillId) && s.SkillId != held.Id).OrderBy(s => s.Level)
-                .Select(s => $"Level {s.Level}: {Rules.Db.Skill(s.SkillId).Name} book").FirstOrDefault();
+            var levelBook = Rules.Hub.NextSkill(player);
             if (levelBook != null) return levelBook;
             var pool = Rules.Books.Spellbook(player).Where(e => !e.Known && e.Level > player.Level && e.Group != "level").ToList();
             if (pool.Count == 0) return null;
