@@ -828,7 +828,8 @@ namespace Drakepg
             var ink = dark ? Felt.Cream : Felt.Brown;
             Ui.Place(this, x - width / 2, y - height / 2);
             Ui.Size(this, width, height);
-            pickingMode = PickingMode.Position;
+            // Only its still child feels the mouse (StillHit); the events come up to it from there.
+            pickingMode = PickingMode.Ignore;
             AddToClassList(FeltPass.Keep);
             style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
             if (rotate != 0) style.rotate = new Rotate(rotate);
@@ -908,6 +909,8 @@ namespace Drakepg
             style.scale = new Scale(Vector3.one * scale);
             style.opacity = enabled ? 1 : 0.55f;
             still.Follow(new Vector2(0, lift), scale, turn);
+            // Tooltip.Attach switches the owner's picking on: off again here (only the still area feels the mouse).
+            pickingMode = PickingMode.Ignore;
         }
 
         readonly StillHit still;

@@ -9,7 +9,9 @@ namespace Drakepg
     /// <summary>
     /// The game's keys, each changeable in Options (Ui/OptionsPanel.cs) and remembered on this device (Saves). Screens ask
     /// for an action ("map"), never a key. Some keys always work and can't be taken: Enter (confirm), Esc (back), Space
-    /// (talk, go on), the arrows (walk), ` (cheats), F12 (a picture) and F11 (a note for the play record, Ui/NoteBox.cs).
+    /// (in a window, talk or card: yes and go on), the arrows (walk), ` (cheats), F12 (a picture) and F11 (a note for the
+    /// play record, Ui/NoteBox.cs). Space is also the dash's own key in a room with nothing open (the only action that may
+    /// hold it; moved off, Space talks there again).
     /// </summary>
     public static class Controls
     {
@@ -38,13 +40,17 @@ namespace Drakepg
             new Action("down", "Walk down", Where.Room, Key.S),
             new Action("left", "Walk left", Where.Room, Key.A),
             new Action("right", "Walk right", Where.Room, Key.D),
-            new Action("dash", "Dash", Where.Room, Key.LeftShift),
+            new Action("dash", "Dash", Where.Room, Key.Space),
             new Action("talk", "Talk, go on", Where.Room | Where.Battle, Key.E),
             new Action("character", "Character", Where.Room, Key.C),
             new Action("bag", "Inventory", Where.Room, Key.I),
             new Action("map", "Map", Where.Room, Key.M),
             new Action("spellbook", "Spellbook", Where.Room, Key.K),
-            new Action("potion", "Drink potion", Where.Room, Key.Q),
+            // The room's quick bar (Ui/QuickBar.cs): the dash above, then three item slots on the number row (the fight's
+            // buttons use the same keys, never in the same place).
+            new Action("potion", "Health Potion", Where.Room, Key.Digit1),
+            new Action("mana", "Mana Potion", Where.Room, Key.Digit2),
+            new Action("recall", "Recall Scroll", Where.Room, Key.Digit3),
             new Action("act1", "Button 1", Where.Battle, Key.Digit1),
             new Action("act2", "Button 2", Where.Battle, Key.Digit2),
             new Action("act3", "Button 3", Where.Battle, Key.Digit3),
@@ -93,6 +99,7 @@ namespace Drakepg
         {
             var key = KeyOf(id);
             if (key == Key.LeftShift || key == Key.RightShift) return "Shf";
+            if (key == Key.Space) return "Spc";
             if (key >= Key.Numpad0 && key <= Key.Numpad9) return "N" + (key - Key.Numpad0);
             var n = Name(key);
             return n.Length <= 3 ? n : n.Substring(0, 3);
@@ -102,8 +109,10 @@ namespace Drakepg
         /// Keys an action can take: letters, digits (also on the numpad), F1-F10, punctuation, Tab and Shift. Not the
         /// keys that always work, nor Ctrl, Alt or the system keys (a browser takes Ctrl+W and Alt for itself).
         /// </summary>
-        public static bool Allowed(Key key)
+        public static bool Allowed(Key key, string id = null)
         {
+            // Space: the dash's alone (its default); every other action leaves it to windows and talk.
+            if (key == Key.Space) return id == "dash";
             if (key >= Key.A && key <= Key.Z) return true;
             if (key >= Key.Digit1 && key <= Key.Digit0) return true;
             if (key >= Key.Numpad0 && key <= Key.Numpad9) return true;
@@ -130,12 +139,12 @@ namespace Drakepg
         }
 
         /// <summary>Why a key can't be taken, in a few words, or null when it can.</summary>
-        public static string WhyNot(Key key)
+        public static string WhyNot(Key key, string id = null)
         {
-            if (Allowed(key)) return null;
+            if (Allowed(key, id)) return null;
             switch (key)
             {
-                case Key.Space: return "Space always talks and goes on.";
+                case Key.Space: return "Space is the dash's key, and yes in windows.";
                 case Key.Enter:
                 case Key.NumpadEnter: return "Enter always confirms.";
                 case Key.UpArrow:
@@ -151,9 +160,11 @@ namespace Drakepg
 
         /// <summary>
         /// Give `id` the key. An action in the same place that had it takes this one's old key (a swap). Returns the
-        /// names of the actions that moved, or null if it couldn't be done without two actions sharing a key.
+        /// names of the actions that moved, or null if it couldn't be done without two actions sharing a key. A moved action
+        /// whose new key it can't take (the dash's Space) gets the first free key of `Spare` instead. `save` false: this
+        /// session only (tests).
         /// </summary>
-        public static List<string> Bind(string id, Key key)
+        public static List<string> Bind(string id, Key key, bool save = true)
         {
             var me = Find(id);
             var old = KeyOf(id);
@@ -161,14 +172,24 @@ namespace Drakepg
             var moved = All.Where(a => Clash(a, me) && KeyOf(a.Id) == key).ToList();
             var before = new Dictionary<string, Key>(keys);
             keys[id] = key;
-            foreach (var a in moved) keys[a.Id] = old;
+            foreach (var a in moved)
+            {
+                keys[a.Id] = old;
+                // The old key can't be theirs (the dash's Space): the first free key of the fallback list instead.
+                if (Allowed(old, a.Id)) continue;
+                foreach (var free in Spare)
+                {
+                    keys[a.Id] = free;
+                    if (Free(a.Id)) break;
+                }
+            }
             if (!Valid())
             {
                 keys.Clear();
                 foreach (var kv in before) keys[kv.Key] = kv.Value;
                 return null;
             }
-            Save();
+            if (save) Save();
             return moved.Select(a => a.Name).ToList();
         }
 
@@ -185,7 +206,7 @@ namespace Drakepg
         {
             foreach (var a in All)
             {
-                if (!Allowed(KeyOf(a.Id))) return false;
+                if (!Allowed(KeyOf(a.Id), a.Id)) return false;
                 foreach (var b in All)
                     if (Clash(a, b) && KeyOf(a.Id) == KeyOf(b.Id)) return false;
             }
@@ -197,6 +218,13 @@ namespace Drakepg
         /// <summary>Read the saved keys ("map=Tab;talk=F"); anything unreadable, or a set that clashes, is the defaults.</summary>
         public static void Load() => Read(PlayerPrefs.GetString(Pref, ""));
 
+        /// <summary>Free keys a moved or newer action falls back to, in this order (the number row first, as the quick bar's slots).</summary>
+        static readonly Key[] Spare =
+        {
+            Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0,
+            Key.R, Key.F, Key.G, Key.Z, Key.X, Key.V, Key.B, Key.Q, Key.Tab,
+        };
+
         /// <summary>
         /// Actions added after keys could be saved, oldest first, each with the free keys it falls back to. A set saved
         /// before one of them may already use its default key in the same place: the set keeps it, and the newer action
@@ -204,8 +232,10 @@ namespace Drakepg
         /// </summary>
         static readonly (string id, Key[] fallback)[] Newer =
         {
-            ("dash", new[] { Key.RightShift, Key.Tab, Key.Q, Key.R, Key.F, Key.G }),
-            ("potion", new[] { Key.R, Key.F, Key.G, Key.Z, Key.X, Key.V, Key.B, Key.Tab }),
+            ("dash", new[] { Key.LeftShift, Key.RightShift, Key.Tab, Key.Q, Key.R, Key.F, Key.G }),
+            ("potion", Spare),
+            ("mana", Spare),
+            ("recall", Spare),
         };
 
         /// <summary>No other action used in the same place has this action's key (and the key can be taken); `ignore`: actions left out.</summary>
@@ -213,7 +243,7 @@ namespace Drakepg
         {
             var me = Find(id);
             var key = KeyOf(id);
-            return Allowed(key) && !All.Any(a => Clash(a, me) && (ignore == null || !ignore.Contains(a.Id)) && KeyOf(a.Id) == key);
+            return Allowed(key, id) && !All.Any(a => Clash(a, me) && (ignore == null || !ignore.Contains(a.Id)) && KeyOf(a.Id) == key);
         }
 
         /// <summary>Load's work on a saved text (tests feed it one without touching the device's settings).</summary>

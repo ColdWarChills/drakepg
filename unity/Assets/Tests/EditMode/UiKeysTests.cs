@@ -269,23 +269,28 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void TheMenuPagesQuitStaysOffThePotionsKey()
+        public void TheMenuPagesQuitStaysOffTheQuickBarsKeys()
         {
+            // The defaults: the potion is on 1, Quit has Q.
+            Controls.Read("");
             var page = new VisualElement();
             var options = Button(page, "Options", null);
             var quit = Button(page, "Save and quit to title", null);
             HubPanel.MenuKeys(Button(page, "Save", null), options, quit);
-            Assert.IsNull(quit.KeyTagText, "Q drinks a potion in a room: Quit has no key and no tag");
-            Assert.IsFalse(UiKeys.Decide(page, UiKeys.All, Down(Key.Q), 5, 1).took, "Esc then Q does nothing on the Menu page");
+            Assert.AreEqual("Q", quit.KeyTagText);
+            Assert.AreSame(quit, UiKeys.Decide(page, UiKeys.All, Down(Key.Q), 5, 1).fire?.Button);
             Assert.AreEqual("O", options.KeyTagText, "Options keeps O");
-            // The potion moved off Q in Options: Quit has Q again.
-            UiKeys.Clear();
-            Controls.Read("potion=R");
-            var page2 = new VisualElement();
-            var quit2 = Button(page2, "Save and quit to title", null);
-            HubPanel.MenuKeys(Button(page2, "Save", null), Button(page2, "Options", null), quit2);
-            Assert.AreEqual("Q", quit2.KeyTagText);
-            Assert.AreSame(quit2, UiKeys.Decide(page2, UiKeys.All, Down(Key.Q), 5, 1).fire?.Button);
+            // A quick bar slot moved onto Q in Options: Quit has no key and no tag (Esc then Q out of a room's habit).
+            foreach (var slot in new[] { "potion", "mana", "recall", "dash" })
+            {
+                UiKeys.Clear();
+                Controls.Read(slot + "=Q");
+                var page2 = new VisualElement();
+                var quit2 = Button(page2, "Save and quit to title", null);
+                HubPanel.MenuKeys(Button(page2, "Save", null), Button(page2, "Options", null), quit2);
+                Assert.IsNull(quit2.KeyTagText, slot + " on Q: Quit has no key");
+                Assert.IsFalse(UiKeys.Decide(page2, UiKeys.All, Down(Key.Q), 5, 1).took, slot + " on Q: Q does nothing on the Menu page");
+            }
             Controls.Read("");
         }
 

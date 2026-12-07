@@ -176,11 +176,8 @@ namespace Drakepg
         Vector2? dashStop;
         /// <summary>The lean and stretch shown, 0 to 1: eased in at a burst's start, out after it.</summary>
         float dashLean;
-        /// <summary>The HUD mark: the key, the word and the charge pips (hidden in a free room).</summary>
-        VisualElement dashMark, dashPipRow;
-        Label dashKey;
-        readonly List<VisualElement> dashFills = new List<VisualElement>();
-        string dashKeyShown;
+        /// <summary>The room's quick bar (Ui/QuickBar.cs): Dash, Health Potion, Mana Potion, Recall Scroll.</summary>
+        QuickBar quickBar;
         /// <summary>Dashes in this visit to `dashRoom` (a fight in the room is the same visit), for the play record's room line.</summary>
         static string dashRoom;
         static int dashCount;
@@ -1848,7 +1845,6 @@ namespace Drakepg
             pointsTag.style.display = DisplayStyle.None;
             ui.Add(pointsTag);
             invBtn = Btn(98, "Inventory", ToggleInventory);
-            BuildPotionButton(right - 140 - 12 - 46, 98);
             Btn(156, "Map", ToggleMap);
             Btn(214, "Menu", OpenMenu);
 
@@ -1875,8 +1871,8 @@ namespace Drakepg
             {
                 showedControls = true;
                 var hint = Ui.Text(ui, Design.Width / 2, Design.Height - 18,
-                    $"{WalkKeys()} / arrows: move    {Controls.Label("talk")} / Space: talk    {Controls.Label("character")}: character    " +
-                    $"{Controls.Label("bag")}: inventory    {Controls.Label("potion")}: potion    {Controls.Label("spellbook")}: spellbook    {Controls.Label("map")}: map    Click: walk there",
+                    $"{WalkKeys()} / arrows: move    {QuickBar.TagText("dash")}: dash    {Controls.Label("talk")}: talk    {Controls.Label("character")}: character    " +
+                    $"{Controls.Label("bag")}: inventory    {Controls.Label("spellbook")}: spellbook    {Controls.Label("map")}: map    Click: walk there",
                     17, Palette.Text, ax: 0.5f, ay: 1, stroke: true);
                 Anim.Float(1, 0, 1, a => hint.style.opacity = a, Ease.Linear, 9).OnComplete(hint.RemoveFromHierarchy);
             }
@@ -1884,7 +1880,7 @@ namespace Drakepg
             tracker = new VisualElement { pickingMode = PickingMode.Ignore };
             Ui.Place(tracker, 16, 176);
             ui.Add(tracker);
-            BuildDashMark();
+            BuildQuickBar();
 
             // "E Talk" bubble shown over the nearest NPC.
             prompt = Ui.Rect(ui, 0, 0, 110, 34, Color.clear);
@@ -1895,87 +1891,124 @@ namespace Drakepg
             Anim.Float(1, 1.06f, 0.45f, s => prompt.style.scale = new Scale(new Vector3(s, s, 1)), Ease.SineInOut, repeat: -1, yoyo: true);
         }
 
-        // --- The potion button (beside Inventory): one click or its key drinks one health potion ---
-
-        UiButton potionBtn;
-        string potionShown;
+        // --- The quick bar (Ui/QuickBar.cs): the dash and three items, each by its key (Space, 1, 2, 3) or a click ---
 
         /// <summary>
-        /// Which health potion the button drinks: the strongest that the missing HP takes in full, else the weakest (so
-        /// nothing big is spent on a scratch). Null when the bag holds none. Mana potions stay in the bag.
+        /// Which health potion the bar drinks: the strongest that the missing HP takes in full, else the weakest (so
+        /// nothing big is spent on a scratch). Null when the bag holds none.
         /// </summary>
-        public static string RoomPotion(Player p)
+        public static string RoomPotion(Player p) => RoomPick(p, d => d.Restore?.Hp ?? 0, p.MaxHp - p.Hp);
+
+        /// <summary>Which mana potion the bar drinks, by RoomPotion's rule for MP. Null when the bag holds none.</summary>
+        public static string RoomManaPotion(Player p) => RoomPick(p, d => d.Restore?.Mp ?? 0, p.MaxMp - p.Mp);
+
+        static string RoomPick(Player p, Func<ItemDef, double> restores, double missing)
         {
-            var kinds = p.Data.Inventory.Select(e => Db.Item(e.ItemId)).Where(d => d != null && d.Type == "consumable" && (d.Restore?.Hp ?? 0) > 0)
-                .GroupBy(d => d.Id).Select(g => g.First()).OrderBy(d => d.Restore.Hp.Value).ToList();
+            var kinds = p.Data.Inventory.Select(e => Db.Item(e.ItemId)).Where(d => d != null && d.Type == "consumable" && restores(d) > 0)
+                .GroupBy(d => d.Id).Select(g => g.First()).OrderBy(restores).ToList();
             if (kinds.Count == 0) return null;
-            var missing = p.MaxHp - p.Hp;
-            return (kinds.LastOrDefault(d => d.Restore.Hp.Value <= missing) ?? kinds[0]).Id;
+            return (kinds.LastOrDefault(d => restores(d) <= missing) ?? kinds[0]).Id;
         }
 
-        /// <summary>Health potions in the bag, every kind together (the number on the button).</summary>
-        static int HealthPotions(Player p) => p.Data.Inventory.Where(e => Db.Item(e.ItemId) is ItemDef d && d.Type == "consumable" && (d.Restore?.Hp ?? 0) > 0).Sum(e => e.Qty);
+        /// <summary>Health potions in the bag, every kind together (the number on the slot).</summary>
+        public static int HealthPotions(Player p) => p.Data.Inventory.Where(e => Db.Item(e.ItemId) is ItemDef d && d.Type == "consumable" && (d.Restore?.Hp ?? 0) > 0).Sum(e => e.Qty);
 
-        /// <summary>A small paper button left of Inventory (centre x, y): the potion's picture and how many are left.</summary>
-        void BuildPotionButton(float x, float y)
+        /// <summary>Mana potions in the bag, every kind together.</summary>
+        public static int ManaPotions(Player p) => p.Data.Inventory.Where(e => Db.Item(e.ItemId) is ItemDef d && d.Type == "consumable" && (d.Restore?.Mp ?? 0) > 0).Sum(e => e.Qty);
+
+        /// <summary>
+        /// What the three item slots show: (count, on). A potion is off with none left or its bar full; the scroll is off
+        /// where it can't be read (none left, no town yet, in its town).
+        /// </summary>
+        public static (int count, bool on)[] ItemSlots(Player p, string roomId) => new[]
         {
-            potionBtn = new UiButton(ui, x, y, "x0", DrinkPotion, 92, 48, 19);
-            potionBtn.name = "potion button";
-            var icon = new VisualElement { pickingMode = PickingMode.Ignore, name = "potion icon" };
-            Ui.Place(icon, 8, 8);
-            Ui.Size(icon, 32, 32);
-            icon.style.position = Position.Absolute;
-            if (Art.Has("icon_health_potion")) icon.style.backgroundImage = new StyleBackground(Art.Get("icon_health_potion"));
-            potionBtn.Add(icon);
-            // The label sits right of the picture.
-            var label = potionBtn.Q<Label>();
-            if (label != null) label.style.marginLeft = 30;
-            Tooltip.Attach(potionBtn, PotionTip);
-            potionShown = null;
-            RefreshPotionButton();
+            (HealthPotions(p), HealthPotions(p) > 0 && p.Hp < p.MaxHp),
+            (ManaPotions(p), ManaPotions(p) > 0 && p.Mp < p.MaxMp),
+            (p.CountItem(Travel.RecallScroll), Travel.RecallCheck(p, roomId).reason == null),
+        };
+
+        void BuildQuickBar()
+        {
+            quickBar = new QuickBar(ui, new Action[] { () => StartDash(null), DrinkPotion, DrinkMana, UseRecallSlot },
+                new Func<(string, string)>[] { DashTip, PotionTip, ManaTip, RecallTip });
+            RefreshQuickBar();
+        }
+
+        (string title, string body) DashTip()
+        {
+            var t = Db.B.Dash;
+            return ($"Dash ({QuickBar.TagText("dash")})",
+                $"A quick burst the way you walk. Free where no monster roams; else {t.Charges} charges, each back in {JsMath.Str(t.RechargeSeconds)} s.");
         }
 
         (string title, string body) PotionTip()
         {
             var key = Controls.Label("potion");
             var id = RoomPotion(P);
-            if (id == null) return ($"Drink potion ({key})", "No health potions. Shops sell them.");
+            if (id == null) return ($"Health Potion ({key})", "No health potions. Shops sell them.");
             var d = Db.Item(id);
             if (P.Hp >= P.MaxHp) return ($"{d.Name} ({key})", "Your HP is full.");
             return ($"{d.Name} ({key})", $"Drinks one: +{JsMath.Str(Math.Min(d.Restore.Hp.Value, P.MaxHp - P.Hp))} HP. {HealthPotions(P)} in the bag.");
         }
 
-        /// <summary>The count and the grey state follow the bag and HP (checked each frame, redrawn only on a change).</summary>
-        void RefreshPotionButton()
+        (string title, string body) ManaTip()
         {
-            if (potionBtn == null) return;
-            var n = HealthPotions(P);
-            var full = P.Hp >= P.MaxHp;
-            var shown = $"{n}|{full}";
-            if (shown == potionShown) return;
-            potionShown = shown;
-            potionBtn.SetText($"x{n}");
-            potionBtn.SetEnabled(n > 0 && !full);
+            var key = Controls.Label("mana");
+            var id = RoomManaPotion(P);
+            if (id == null) return ($"Mana Potion ({key})", "No mana potions. Shops sell them.");
+            var d = Db.Item(id);
+            if (P.Mp >= P.MaxMp) return ($"{d.Name} ({key})", "Your MP is full.");
+            return ($"{d.Name} ({key})", $"Drinks one: +{JsMath.Str(Math.Min(d.Restore.Mp.Value, P.MaxMp - P.Mp))} MP. {ManaPotions(P)} in the bag.");
         }
 
-        /// <summary>The potion button or its key: one health potion (RoomPotion's pick), as the bag drinks it.</summary>
-        void DrinkPotion()
+        (string title, string body) RecallTip()
+        {
+            var key = Controls.Label("recall");
+            var (town, reason) = Travel.RecallCheck(P, room.Id);
+            return ($"Recall Scroll ({key})", reason ?? $"Back to {town.Name}, one way. {P.CountItem(Travel.RecallScroll)} left.");
+        }
+
+        /// <summary>Counts, off states, the dash's charges and the keys follow the bag, HP/MP and Options (redrawn only on a change); hidden under a window.</summary>
+        void RefreshQuickBar()
+        {
+            if (quickBar == null) return;
+            quickBar.Shown = !ModalOpen && !leaving;
+            var items = ItemSlots(P, room.Id);
+            for (int i = 0; i < items.Length; i++) quickBar.SetItem(i + 1, items[i].count, items[i].on);
+            quickBar.SetDash(dash);
+            quickBar.RefreshKeys();
+        }
+
+        /// <summary>The health potion slot or its key: one health potion (RoomPotion's pick), as the bag drinks it.</summary>
+        void DrinkPotion() => DrinkFor(RoomPotion(P), P.Hp >= P.MaxHp, "No health potions", "HP is full", true);
+
+        /// <summary>The mana potion slot or its key: one mana potion (RoomManaPotion's pick).</summary>
+        void DrinkMana() => DrinkFor(RoomManaPotion(P), P.Mp >= P.MaxMp, "No mana potions", "MP is full", false);
+
+        /// <param name="log">The play record counts health potions drunk in rooms (PlayLog.RoomPotion); a mana potion is not one.</param>
+        void DrinkFor(string id, bool full, string none, string fullText, bool log)
         {
             if (ModalOpen || leaving || cutscene != null || NoteBox.Busy) return;
-            var id = RoomPotion(P);
-            if (id == null || P.Hp >= P.MaxHp)
+            if (id == null || full)
             {
                 Sfx.Play("denied");
-                Ui.Toast(id == null ? "No health potions" : "HP is full", Palette.TextDim);
+                Ui.Toast(id == null ? none : fullText, Palette.TextDim);
                 return;
             }
             var r = P.UseConsumable(id);
             if (r == null) return;
             Sfx.Play("heal");
             Ui.Toast(ItemUi.RestoreText(r.Value.hp, r.Value.mp), Palette.TextGood);
-            PlayLog.RoomPotion();
+            if (log) PlayLog.RoomPotion();
             Refresh();
-            RefreshPotionButton();
+            RefreshQuickBar();
+        }
+
+        /// <summary>The Recall slot or its key: today's Recall question (the same window and keys), never over another window.</summary>
+        void UseRecallSlot()
+        {
+            if (ModalOpen || leaving || cutscene != null || NoteBox.Busy) return;
+            ReadRecall();
         }
 
         /// <summary>Big room name that fades in and out on arrival.</summary>
@@ -2021,7 +2054,7 @@ namespace Drakepg
             dt = Mathf.Min(dt, 0.1f);
             HandleKeys();
             HandlePointer();
-            RefreshPotionButton();
+            RefreshQuickBar();
             if (leaving)
             {
                 // the screen fades out with him where he is: the paper hero's run holds too
@@ -2060,6 +2093,9 @@ namespace Drakepg
         void HandleKeys()
         {
             if (!InputEnabled) return;
+            // Whether anything was open as this frame's keys came in: a press that closes a window, ends a talk's last page
+            // or a scene still belongs to it (no dash, no potion on the same press).
+            var open = SomethingOpen;
             // The top window's own keys first (its main button on E / Space / Enter, Cancel on Esc, its letters): a press
             // it takes does nothing else this frame (no second talk, no page toggled shut again).
             if (UiKeys.Handle()) return;
@@ -2078,10 +2114,18 @@ namespace Drakepg
             if (Controls.Pressed("map")) ToggleMap();
             if (Controls.Pressed("spellbook")) ToggleSpellbook();
             if (Keys.Pressed(Key.Backquote)) OpenCheats();
-            if (Controls.Pressed("talk") || Keys.Pressed(Key.Space)) Talk();
-            if (Controls.Pressed("dash")) StartDash(null);
-            if (Controls.Pressed("potion")) DrinkPotion();
+            if (Controls.Pressed("talk") || Keys.Pressed(Key.Space) && !SpaceDashes(open)) Talk();
+            // The quick bar's keys (the dash on Space unless moved): only with nothing open, through the slot's own action.
+            if (!open && quickBar != null)
+                for (int i = 0; i < QuickBar.Actions.Length; i++)
+                    if (Controls.Pressed(QuickBar.Actions[i])) quickBar.Use(i);
         }
+
+        /// <summary>A window, talk, card, scene or the note box is up, or the room is being left: Space is "yes" there, never the dash.</summary>
+        bool SomethingOpen => ModalOpen || leaving || RewardCards.Active || NoteBox.Busy;
+
+        /// <summary>Space in a room: the dash's (its default key) when nothing is open; else, and when the dash was moved off it, talk and go on.</summary>
+        public static bool SpaceDashes(bool open) => !open && Controls.KeyOf("dash") == Key.Space;
 
         /// <summary>The four walking keys for the hint line: "WASD", or spaced when any is longer than a letter.</summary>
         static string WalkKeys()
@@ -2374,7 +2418,7 @@ namespace Drakepg
                 if (dashing) EndDash();
             }
             else dash.Tick(dt);
-            UpdateDashMark();
+            quickBar?.SetDash(dash);
         }
 
         /// <summary>
@@ -2419,7 +2463,7 @@ namespace Drakepg
             dashCount++;
             if (Math.Abs(dir.x) > 0.1f) p.Facing = dir.x > 0 ? 1 : -1;
             DashFx(p);
-            UpdateDashMark();
+            quickBar?.SetDash(dash);
         }
 
         void EndDash()
@@ -2536,103 +2580,11 @@ namespace Drakepg
             else Fx.Ghost(f, DashTint, alpha, 200);
         }
 
-        /// <summary>No charge (or still in the gap): the mark gives a small shake, nothing else happens.</summary>
+        /// <summary>No charge (or still in the gap): the dash slot gives a small shake, nothing else happens.</summary>
         void DenyDash()
         {
-            if (dashMark == null || dash.Bursting) return;
-            Anim.Float(0, 1, 0.28f, t =>
-            {
-                if (dashMark != null) dashMark.style.left = DashMarkX + Mathf.Sin(t * Mathf.PI * 4) * 6 * (1 - t);
-            }, Ease.Linear);
-        }
-
-        /// <summary>
-        /// Where the mark sits: its right edge lined up with the Character, Inventory, Map and Menu buttons, just under
-        /// Menu (design px), over the room's sky and trees, clear of the walking strip, the exits' names and the quest list.
-        /// </summary>
-        const float DashMarkX = Design.Width - 16, DashMarkTop = 250;
-
-        /// <summary>
-        /// The dash's mark on the room's HUD, the only teaching it gets: a paper tag with the key and "Dash"; where monsters
-        /// roam, a pip per charge (a spent one empty, the one coming back filling up).
-        /// </summary>
-        void BuildDashMark()
-        {
-            dashMark = new VisualElement { name = "dash mark", pickingMode = PickingMode.Ignore };
-            Ui.Place(dashMark, DashMarkX, DashMarkTop, 1, 0);
-            dashMark.style.flexDirection = FlexDirection.Row;
-            dashMark.style.alignItems = Align.Center;
-            dashMark.style.paddingLeft = dashMark.style.paddingRight = 12;
-            dashMark.style.paddingTop = dashMark.style.paddingBottom = 6;
-            Felt.CardBehind(dashMark, 29);
-            Label Word(string text, Color color)
-            {
-                var l = new Label(text) { pickingMode = PickingMode.Ignore };
-                l.style.fontSize = 17;
-                l.style.color = color;
-                l.style.unityFontStyleAndWeight = FontStyle.Bold;
-                l.style.marginLeft = l.style.marginRight = l.style.marginTop = l.style.marginBottom = 0;
-                l.style.paddingLeft = l.style.paddingRight = l.style.paddingTop = l.style.paddingBottom = 0;
-                dashMark.Add(l);
-                return l;
-            }
-            dashKey = Word("", Palette.TextGold);
-            Word("Dash", Palette.Text).style.marginLeft = 8;
-            dashPipRow = new VisualElement { pickingMode = PickingMode.Ignore };
-            dashPipRow.style.flexDirection = FlexDirection.Row;
-            dashPipRow.style.alignItems = Align.Center;
-            dashPipRow.style.marginLeft = 6;
-            dashMark.Add(dashPipRow);
-            dashFills.Clear();
-            for (int i = 0; i < dash.Max; i++)
-            {
-                const float size = 16, dot = 10;
-                var pip = new VisualElement { pickingMode = PickingMode.Ignore };
-                pip.style.width = pip.style.height = size;
-                pip.style.marginLeft = 4;
-                Ui.Round(pip, size / 2);
-                pip.style.borderLeftWidth = pip.style.borderRightWidth = pip.style.borderTopWidth = pip.style.borderBottomWidth = 2;
-                pip.style.borderLeftColor = pip.style.borderRightColor = pip.style.borderTopColor = pip.style.borderBottomColor = Palette.TextGold;
-                var fill = new VisualElement { pickingMode = PickingMode.Ignore };
-                fill.style.position = Position.Absolute;
-                fill.style.left = fill.style.top = (size - 4 - dot) / 2;
-                fill.style.width = fill.style.height = dot;
-                Ui.Round(fill, dot / 2);
-                fill.style.backgroundColor = Palette.TextGold;
-                pip.Add(fill);
-                dashPipRow.Add(pip);
-                dashFills.Add(fill);
-            }
-            ui.Add(dashMark);
-            dashKeyShown = null;
-            UpdateDashMark();
-        }
-
-        /// <summary>The key as the mark shows it: "Shift" for either Shift (the Options page says which), else its name.</summary>
-        static string DashKeyName()
-        {
-            var key = Controls.KeyOf("dash");
-            return key == Key.LeftShift || key == Key.RightShift ? "Shift" : Controls.Label("dash");
-        }
-
-        void UpdateDashMark()
-        {
-            if (dashMark == null || dash == null) return;
-            var name = DashKeyName();
-            if (name != dashKeyShown)
-            {
-                dashKeyShown = name;
-                dashKey.text = name;
-            }
-            dashPipRow.style.display = dash.Free ? DisplayStyle.None : DisplayStyle.Flex;
-            if (dash.Free) return;
-            for (int i = 0; i < dashFills.Count; i++)
-            {
-                var s = i < dash.Charges ? 1 : i == dash.Charges ? (float)dash.Fill : 0;
-                // a refilling dot grows from nothing; it shows a bit paler until it is back
-                dashFills[i].style.scale = new Scale(new Vector3(s, s, 1));
-                dashFills[i].style.opacity = i < dash.Charges ? 1 : 0.6f;
-            }
+            if (quickBar == null || dash.Bursting) return;
+            quickBar.Deny();
         }
 
         void UpdateNpc(Npc npc)

@@ -136,7 +136,7 @@ namespace Drakepg
             return modal;
         }
 
-        /// <summary>The Menu page's three keys: Save on E / Space / Enter, O for Options, Q for Save and quit (each left to the mouse when a page key, or for Quit the potion's key, is on it).</summary>
+        /// <summary>The Menu page's three keys: Save on E / Space / Enter, O for Options, Q for Save and quit (each left to the mouse when a page key, or for Quit a quick bar key, is on it).</summary>
         public static void MenuKeys(UiButton save, UiButton options, UiButton quit)
         {
             UiKeys.Confirm(save);
@@ -147,8 +147,8 @@ namespace Drakepg
         /// <summary>The Controls actions the Menu page answers to besides its own letters.</summary>
         static readonly string[] PageKeys = { "character", "bag", "spellbook", "map" };
 
-        /// <summary>Quit also stays off the potion's key (Q by default): Esc then Q out of a room's habit must not quit.</summary>
-        static readonly string[] QuitLive = PageKeys.Append("potion").ToArray();
+        /// <summary>Quit also stays off the room's quick bar keys (moved onto Q in Options): Esc then Q out of a room's habit must not quit.</summary>
+        static readonly string[] QuitLive = PageKeys.Concat(QuickBar.Actions).ToArray();
 
         static void Section(VisualElement c, float x, float y, string text) => Ui.Text(c, x, y, text, 17, Palette.TextDim, true);
 

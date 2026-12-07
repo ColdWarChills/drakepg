@@ -97,12 +97,14 @@ namespace Drakepg.Tests
                 foreach (var e in edges)
                 {
                     var p = (Vector2)resting.MultiplyPoint3x4(e);
-                    bool Under(bool hovered, bool withStill)
+                    // Picked as UI Toolkit picks: the owner only while its own picking is on (`ownerPicks` forces the old way).
+                    bool Under(bool hovered, bool withStill, bool ownerPicks = false)
                     {
                         SetState(button, hovered, false);
                         var owner = Local(pos, size, Translate(button), Rotate(button), Scale(button));
                         var child = owner * Local(Vector2.zero, size, Translate(still), Rotate(still), Scale(still));
-                        return Inside(owner, size, p) || (withStill && Inside(child, size, p));
+                        var picks = ownerPicks || button.pickingMode == PickingMode.Position;
+                        return picks && Inside(owner, size, p) || (withStill && Inside(child, size, p));
                     }
                     var states = new List<bool>();
                     var h = false;
@@ -113,9 +115,47 @@ namespace Drakepg.Tests
                     {
                         var old = new List<bool>();
                         h = false;
-                        for (int frame = 0; frame < 6; frame++) old.Add(h = Under(h, false));
+                        for (int frame = 0; frame < 6; frame++) old.Add(h = Under(h, false, true));
                         Assert.IsTrue(old.Contains(true) && old.Contains(false), $"{button.GetType().Name}: the old area flips at the bottom edge");
                     }
+                }
+                SetState(button, false, false);
+            }
+        }
+
+        /// <summary>
+        /// The lip above a hovered button's resting top edge (2-3 px it lifts into): the mouse there is not on the button.
+        /// Picked at its lifted place, the button kept the hover there, and a press moved it down from under the mouse and
+        /// lost the click. Only the still child feels the mouse, also after a tooltip (Tooltip.Attach turns picking on) and
+        /// in every state.
+        /// </summary>
+        [Test]
+        public void OnlyTheStillAreaFeelsTheMouse_TheLipAboveIsNotTheButton()
+        {
+            var size = new Vector2(220, 60);
+            var pos = new Vector2(320, 220);
+            var buttons = new VisualElement[]
+            {
+                new UiButton(null, pos.x + size.x / 2, pos.y + size.y / 2, "Close", () => { }, size.x, size.y),
+                new FeltButton(null, pos.x + size.x / 2, pos.y + size.y / 2, "Mend", () => { }, size.x, size.y),
+            };
+            foreach (var button in buttons)
+            {
+                var name = button.GetType().Name;
+                var still = button.Q<StillHit>();
+                Tooltip.Attach(button, "Tip", "A line.");
+                // The lip: 1 px above the resting top, in the middle.
+                var lip = new Vector2(pos.x + size.x / 2, pos.y - 1);
+                foreach (var (hover, down) in new[] { (false, false), (true, false), (true, true), (false, true) })
+                {
+                    SetState(button, hover, down);
+                    Assert.AreEqual(PickingMode.Ignore, button.pickingMode, $"{name} hover={hover} down={down}: the button itself is not picked");
+                    Assert.AreEqual(PickingMode.Position, still.pickingMode, $"{name}: its still area is");
+                    var owner = Local(pos, size, Translate(button), Rotate(button), Scale(button));
+                    var child = owner * Local(Vector2.zero, size, Translate(still), Rotate(still), Scale(still));
+                    Assert.IsFalse(Inside(child, size, lip), $"{name} hover={hover} down={down}: the lip is outside the still area");
+                    // What it was: hovered and lifted, the button's own box covered the lip.
+                    if (hover && !down) Assert.IsTrue(Inside(owner, size, lip), $"{name}: lifted, its own box reaches the lip (the old fault)");
                 }
                 SetState(button, false, false);
             }

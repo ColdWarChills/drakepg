@@ -282,36 +282,36 @@ namespace Drakepg.Tests
             Missing(20, "greater_health_potion");
         }
 
-        // --- The potion key in an old saved key set ---
+        // --- The quick bar's keys in an old saved key set (dash on Space, the three slots on 1-3 since 2026-12-07) ---
 
         [Test]
-        public void PotionKeyFitsAnOldSavedKeySet()
+        public void QuickBarKeysFitAnOldSavedKeySet()
         {
             Controls.Read("");
-            Assert.AreEqual("Q", Controls.KeyId("potion"));
-            Assert.AreEqual("LeftShift", Controls.KeyId("dash"));
+            Assert.AreEqual("Space", Controls.KeyId("dash"));
+            Assert.AreEqual("Digit1", Controls.KeyId("potion"));
+            Assert.AreEqual("Digit2", Controls.KeyId("mana"));
+            Assert.AreEqual("Digit3", Controls.KeyId("recall"));
 
-            // Saved before the potion key: map on Q keeps Q, the potion moves to a free key.
-            Controls.Read("map=Q");
-            Assert.AreEqual("Q", Controls.KeyId("map"));
-            Assert.AreEqual("R", Controls.KeyId("potion"));
+            // A set that put a page on the number row keeps it; the slots take the next free keys, each its own.
+            Controls.Read("map=Digit1");
+            Assert.AreEqual("Digit1", Controls.KeyId("map"));
+            Assert.AreEqual("Digit2", Controls.KeyId("potion"));
+            Assert.AreEqual("Digit3", Controls.KeyId("mana"));
+            Assert.AreEqual("Digit4", Controls.KeyId("recall"));
 
-            // Saved before the dash: the dash moves first (as before), then the potion.
+            // The old Shift and Q habits of a saved set: no clash any more, the defaults hold.
             Controls.Read("bag=LeftShift;map=Q");
             Assert.AreEqual("LeftShift", Controls.KeyId("bag"));
             Assert.AreEqual("Q", Controls.KeyId("map"));
-            Assert.AreEqual("RightShift", Controls.KeyId("dash"));
-            Assert.AreEqual("R", Controls.KeyId("potion"));
+            Assert.AreEqual("Space", Controls.KeyId("dash"));
+            Assert.AreEqual("Digit1", Controls.KeyId("potion"));
 
-            // A dash that fell back to Q keeps Q; the potion takes the next free key.
-            Controls.Read("talk=LeftShift;bag=RightShift;map=Tab");
+            // Keys he chose are kept.
+            Controls.Read("dash=Q;potion=F");
             Assert.AreEqual("Q", Controls.KeyId("dash"));
-            Assert.AreEqual("R", Controls.KeyId("potion"));
-
-            // A saved potion key is kept.
-            Controls.Read("potion=F");
             Assert.AreEqual("F", Controls.KeyId("potion"));
-            Assert.AreEqual("LeftShift", Controls.KeyId("dash"));
+            Controls.Read("");
         }
     }
 }

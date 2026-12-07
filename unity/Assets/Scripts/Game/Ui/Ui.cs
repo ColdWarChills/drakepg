@@ -364,6 +364,8 @@ namespace Drakepg
             style.scale = new Scale(Vector3.one * scale);
             style.opacity = enabled ? 1 : 0.5f;
             still.Follow(new Vector2(0, lift), scale, 0);
+            // Only the still area feels the mouse (Tooltip.Attach switches the owner's picking on: off again here).
+            pickingMode = PickingMode.Ignore;
         }
 
         readonly StillHit still;
@@ -467,7 +469,9 @@ namespace Drakepg
     /// jumping up and down and twitches"). A button that lifts or shrinks under the mouse took its own edge out from under a
     /// mouse resting near that edge, dropped back, and lifted again, every frame or two. This invisible child undoes the
     /// button's move (lift, press, shrink and turn), so the area that feels the mouse stays the resting one whatever the
-    /// button shows; the button still gets the mouse's events (they come up from its child).
+    /// button shows; the button still gets the mouse's events (they come up from its child). The button itself is not
+    /// picked (`PickingMode.Ignore`, set again on every repaint): picked at its lifted place it kept a hover alive in the
+    /// lip above its resting top edge, and a press there moved it down from under the mouse and lost the click.
     /// </summary>
     public class StillHit : VisualElement
     {

@@ -57,7 +57,7 @@ namespace Drakepg
                         waiting = null;
                         if (key != Key.Escape)
                         {
-                            var why = Controls.WhyNot(key);
+                            var why = Controls.WhyNot(key, a.Id);
                             if (why != null) Ui.Toast(why, Palette.TextBad);
                             else
                             {
@@ -71,7 +71,7 @@ namespace Drakepg
                         if (!modal.Closed) Render();
                     });
                     Render();
-                }, 110, 38, catching ? 15 : 18, color: catching ? Waiting : (Color?)null);
+                }, 110, 30, catching ? 15 : 17, color: catching ? Waiting : (Color?)null);
             }
 
             void Render()
@@ -88,9 +88,11 @@ namespace Drakepg
                     if ((a.Where & Controls.Where.Room) != 0) room.Add(a);
                     else battle.Add(a);
                 }
-                // Eleven rows around the world (the dash's and the potion's too) above Reset keys; both lists keep one spacing.
-                for (int i = 0; i < room.Count; i++) KeyRow(40, 156 + i * 40, room[i]);
-                for (int i = 0; i < battle.Count; i++) KeyRow(380, 156 + i * 40, battle[i]);
+                // Thirteen rows around the world (the dash and the quick bar's three slots too) above Reset keys; both lists
+                // keep one spacing, the last row's key clear of Reset keys.
+                const float rowGap = 33;
+                for (int i = 0; i < room.Count; i++) KeyRow(40, 156 + i * rowGap, room[i]);
+                for (int i = 0; i < battle.Count; i++) KeyRow(380, 156 + i * rowGap, battle[i]);
                 var reset = new UiButton(c, 120, 598, "Reset keys", () =>
                 {
                     Keys.StopCatching();
@@ -99,7 +101,7 @@ namespace Drakepg
                     Render();
                 }, 160, 40, 17);
                 reset.SetEnabled(!Controls.IsDefault);
-                Ui.Text(c, 220, 598, "Esc, Enter, Space and the arrows always work.", 15, Palette.TextDim, false, 0, 0.5f);
+                Ui.Text(c, 220, 598, "Esc, Enter and the arrows always work; Space is yes in windows.", 15, Palette.TextDim, false, 0, 0.5f);
                 // A shop's right-click sale asks first until "Don't ask again" is ticked; On brings the asking back.
                 Choices(380, 500, "Ask before a right-click sale", new List<(string, bool)> { ("On", true), ("Off", false) }, Saves.SellAsk, v => Saves.SellAsk = v, 80);
 
