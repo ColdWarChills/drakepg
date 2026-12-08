@@ -183,6 +183,35 @@ for (const n of kept) {
   }
 }
 
+// A messy save (messy_v23.json: the v23 kept save with a uid twice and unknown ids in every list): it loads, every uid
+// is kept once, every unknown id is dropped, and the hero is Saves/expected/messy_v23.json — the file the Unity test
+// (SaveFormatTests.MessySaveGivesTheSameHero) checks the C# loader against, so the two loaders clean it the same way.
+{
+  const name = 'messy_v23';
+  const text = readFileSync(`${DIR}/${name}.json`, 'utf8');
+  const data = readSave(text);
+  check(data !== null, `${name}: did not load`);
+  if (data) {
+    const uids = [...Object.values(data.equipment).filter(Boolean).map((g) => g!.uid), ...data.gear.map((g) => g.uid), ...data.bank.gear.map((g) => g.uid)];
+    check(new Set(uids).size === uids.length, `${name}: a uid kept twice: ${uids.join(',')}`);
+    const words = JSON.stringify(data);
+    check(!/no_such_/.test(words), `${name}: an unknown id was kept: ${words.match(/"no_such_[a-z]+"/g)?.join(', ')}`);
+    const path = `${DIR}/expected/${name}.json`;
+    const got = normalize(data);
+    if (update || !existsSync(path)) {
+      const after = JSON.stringify(got, null, 2) + '\n';
+      if (!existsSync(path) || readFileSync(path, 'utf8') !== after) {
+        writeFileSync(path, after);
+        rewritten++;
+        console.log(`wrote ${path}`);
+      }
+    } else {
+      const d = diff(got, normalize(read(path)));
+      check(d.length === 0, `${name}: the loaded hero differs from Saves/expected/${name}.json (loaded vs expected):\n    ${d.join('\n    ')}`);
+    }
+  }
+}
+
 // The lock: PlayerData (a fresh hero has every field) and the slots against fields.json.
 const fresh = Object.keys(Player.createNew('Lock', 'warrior').data).sort();
 const listed = Object.keys(table('playerData')).sort();

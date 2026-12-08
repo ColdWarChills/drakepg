@@ -91,9 +91,21 @@ out.push(`Hero: ${first.hero ?? '?'}, ${first.cls ?? '?'} Lv ${first.lv ?? '?'},
 if (sessions.length > 1) out.push(`Heroes this session: ${sessions.map((s) => `${s.hero} (${s.cls} Lv ${s.lv})`).join(', ')}`);
 const aways = lines.filter((l) => l.e === 'away').map((l) => ({ from: l.from, to: l.from + l.s, room: l.room, end: l.end }));
 const awayS = aways.reduce((a, w) => a + (w.to - w.from), 0);
-// Seconds of [from, to] spent away (no input for AWAY_AFTER s or more).
-const awayIn = (from, to) => aways.reduce((a, w) => a + Math.max(0, Math.min(to, w.to) - Math.max(from, w.from)), 0);
-out.push(`Started ${first.at ?? '?'}, ${mmss(total)} in all, ${mmss(total - awayS)} playing${aways.length ? `, away ${aways.length}x for ${mmss(awayS)}` : ''}${end ? '' : ' (no end line: still running, or it crashed)'}${bad ? `, ${bad} unreadable lines skipped` : ''}`);
+// The note box (F11) holds the game still: from its picture (at_t) to the note saved (t), or to the box closed unsaved
+// (note_cancel, since 2026-12-08). Its seconds are not play either.
+const boxes = lines.filter((l) => (l.e === 'note' || l.e === 'note_cancel') && l.at_t != null && l.t > l.at_t).map((l) => ({ from: l.at_t, to: l.t }));
+const boxS = boxes.reduce((a, w) => a + (w.to - w.from), 0);
+// Away and note box spans merged (they can overlap), oldest first.
+const off = [...aways, ...boxes].map((w) => ({ from: w.from, to: w.to })).sort((a, b) => a.from - b.from).reduce((m, w) => {
+  const lastW = m[m.length - 1];
+  if (lastW && w.from <= lastW.to) lastW.to = Math.max(lastW.to, w.to);
+  else m.push(w);
+  return m;
+}, []);
+const offS = off.reduce((a, w) => a + (w.to - w.from), 0);
+// Seconds of [from, to] not played: away (no input for AWAY_AFTER s or more) or in the note box.
+const awayIn = (from, to) => off.reduce((a, w) => a + Math.max(0, Math.min(to, w.to) - Math.max(from, w.from)), 0);
+out.push(`Started ${first.at ?? '?'}, ${mmss(total)} in all, ${mmss(total - offS)} playing${aways.length ? `, away ${aways.length}x for ${mmss(awayS)}` : ''}${boxes.length ? `, note box ${boxes.length}x for ${mmss(boxS)}` : ''}${end ? '' : ' (no end line: still running, or it crashed)'}${bad ? `, ${bad} unreadable lines skipped` : ''}`);
 if (first.screen) out.push(`Window ${first.screen}${first.editor ? ' in the editor' : ' (built game)'}`);
 
 // Rooms: visits and seconds (a room's time runs until the next room line or the end), fights there.
@@ -140,14 +152,16 @@ if (here != null) {
   if (!inFight) quiet(stop);
 }
 
-// Fights by monster.
+// Fights by monster and kind: an Elite (boss, tough ...) fight gets its own row, so "(elite)" never covers the plain ones.
 const mons = new Map();
 const starts = [];
 for (const l of lines) {
   if (l.e === 'fight_start') starts.push(l);
   if (l.e !== 'fight_end') continue;
   const s = starts.pop();
-  const m = mons.get(l.mon) || { fights: 0, wins: 0, losses: 0, other: 0, turns: 0, hpLost: 0, hpN: 0, potions: 0, kinds: new Set(), think: 0, picks: 0 };
+  const kind = s?.kind && s.kind !== 'normal' ? s.kind : null;
+  const key = kind ? `${l.mon} (${kind})` : l.mon;
+  const m = mons.get(key) || { fights: 0, wins: 0, losses: 0, other: 0, turns: 0, hpLost: 0, hpN: 0, potions: 0, think: 0, picks: 0 };
   m.fights++;
   if (l.think != null) {
     m.think += l.think;
@@ -158,7 +172,6 @@ for (const l of lines) {
   else m.other++;
   m.turns += l.turns || 0;
   if (s) {
-    m.kinds.add(s.kind);
     if (s.max_hp > 0) {
       m.hpLost += Math.max(0, (s.hp - l.hp) / s.max_hp);
       m.hpN++;
@@ -169,7 +182,7 @@ for (const l of lines) {
     if (l.result === 'win') r.wins++;
     if (l.result === 'lose') r.losses++;
   }
-  mons.set(l.mon, m);
+  mons.set(key, m);
 }
 
 out.push('');
@@ -180,7 +193,7 @@ out.push('');
 out.push('Monsters');
 out.push(mons.size
   ? table([...mons].sort((a, b) => b[1].fights - a[1].fights).map(([id, m]) => [
-      `${id}${[...m.kinds].filter((k) => k && k !== 'normal').map((k) => ` (${k})`).join('')}`,
+      id,
       m.fights, `${m.wins}/${m.losses}${m.other ? `/${m.other}` : ''}`, num(m.turns / m.fights), m.hpN ? pct(m.hpLost / m.hpN) : '-', m.potions,
       m.picks ? `${num(m.think / m.picks)}s` : '-',
     ]), ['monster', 'fights', 'won/lost/other', 'avg turns', 'avg HP lost', 'items used', 'avg pick'])
@@ -207,7 +220,8 @@ const turns = [];
   let mon = null;
   for (const l of lines) {
     if (l.e === 'fight_start') mon = l.mon;
-    if (l.e === 'turn' && l.think != null && l.think < AWAY_AFTER) turns.push({ ...l, mon });
+    // The note box's seconds inside the pick are not thinking.
+    if (l.e === 'turn' && l.think != null && l.think < AWAY_AFTER) turns.push({ ...l, mon, think: Math.max(0, l.think - awayIn(l.t - l.think, l.t)) });
   }
 }
 out.push('');
@@ -223,7 +237,8 @@ for (const l of lines) {
   if (l.e !== 'panel') continue;
   const p = panels.get(l.name) || { opens: 0, s: 0, tabs: 0 };
   if (l.op === 'open') p.opens++;
-  if (l.op === 'close') p.s += l.s || 0;
+  // Its time open, less away and note box seconds.
+  if (l.op === 'close') p.s += Math.max(0, (l.s || 0) - awayIn(l.t - (l.s || 0), l.t));
   if (l.op === 'tab') p.tabs++;
   panels.set(l.name, p);
 }
@@ -249,6 +264,25 @@ if (gold.size) {
   const tout = [...gold.values()].reduce((a, g) => a + g.out, 0);
   out.push(`  total +${num(tin)} -${num(tout)}`);
 } else out.push('  no change');
+
+// Potions drunk outside fights (bag or the room's quick bar; since 2026-12-08) and hunts taken from the board.
+const drinks = lines.filter((l) => l.e === 'drink');
+out.push('');
+out.push(`Potions outside fights: ${drinks.length || 'none'}`);
+if (drinks.length) {
+  const by = new Map();
+  for (const l of drinks) {
+    const k = `${l.item} (${l.where})`;
+    const d = by.get(k) || { n: 0, hp: 0, mp: 0 };
+    d.n++;
+    d.hp += l.hp || 0;
+    d.mp += l.mp || 0;
+    by.set(k, d);
+  }
+  out.push(table([...by].sort((a, b) => b[1].n - a[1].n).map(([k, d]) => [k, d.n, d.hp ? `+${num(d.hp)}` : '', d.mp ? `+${num(d.mp)}` : '']), ['potion (where)', 'times', 'HP', 'MP']));
+}
+const hunts = lines.filter((l) => l.e === 'hunt_take');
+out.push(`Hunts taken: ${hunts.length ? hunts.map((l) => `${l.key} (rank ${l.rank ?? '?'}) at ${mmss(l.t)}`).join(', ') : 'none'}`);
 
 // Gear put on or taken off, skills carried into battle, skills learned.
 const gearLines = lines.filter((l) => ['equip', 'loadout', 'learn'].includes(l.e));

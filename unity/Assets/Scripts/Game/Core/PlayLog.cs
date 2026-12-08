@@ -136,6 +136,12 @@ namespace Drakepg
         static int winsSinceBook;
         static readonly Dictionary<string, int> newSkillFights = new Dictionary<string, int>();
 
+        // The note box (Ui/NoteBox.cs): when it came up this time (-1: not up) and whether its note was saved. A saved
+        // note's line carries its own span (at_t to t); a cancelled one gets a `note_cancel` line, so the reader can take
+        // every second the box held the game still out of room, fight, panel and pick times.
+        static double noteFrom = -1;
+        static bool noteSaved;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
@@ -177,6 +183,8 @@ namespace Drakepg
             bookGivenAt = 0;
             winsSinceBook = 0;
             newSkillFights.Clear();
+            noteFrom = -1;
+            noteSaved = false;
         }
 
         /// <summary>Seconds since the session began (real time: battle speed, slow motion and the note pause don't bend it).</summary>
@@ -487,6 +495,7 @@ namespace Drakepg
         static void Watch()
         {
             var now = T;
+            NoteEdges(now);
             if (AnyInput())
             {
                 if (now - lastInput >= AwayAfter)
@@ -530,6 +539,22 @@ namespace Drakepg
                     var max = Math.Round(p.MaxHp);
                     if (Shot("low_hp", l => l.Add("mon", mon).Add("hp", hp).Add("max_hp", max))) fight.LowShot = true;
                 }
+            }
+        }
+
+        /// <summary>The note box coming up and going away; one that went without a saved note leaves a `note_cancel` line.</summary>
+        static void NoteEdges(double now)
+        {
+            var up = NoteBox.Busy;
+            if (up && noteFrom < 0)
+            {
+                noteFrom = now;
+                noteSaved = false;
+            }
+            else if (!up && noteFrom >= 0)
+            {
+                if (!noteSaved) Emit(new PlayLogText.Line(now, "note_cancel").Add("at_t", Math.Round(noteFrom, 1)).Add("room", roomId));
+                noteFrom = -1;
             }
         }
 
@@ -656,6 +681,23 @@ namespace Drakepg
 
         /// <summary>RoomScreen: a health potion drunk with the room's potion button (counted on the next room line).</summary>
         public static void RoomPotion() => roomPotions++;
+
+        /// <summary>
+        /// A potion drunk outside a fight (a fight's own items are on its turn lines): `where` bag (InventoryPanel) or room
+        /// (the quick bar's health or mana slot, or its key), with the HP and MP it gave.
+        /// </summary>
+        public static void Drink(string itemId, string where, double hp, double mp)
+        {
+            if (!Active || !begun || ended || itemId == null) return;
+            Emit(new PlayLogText.Line(T, "drink").Add("item", itemId).Add("where", where).Add("room", roomId).Add("hp", Math.Round(hp)).Add("mp", Math.Round(mp)));
+        }
+
+        /// <summary>GuildPanel: a hunt taken from the board (its key, kind and rank).</summary>
+        public static void HuntTaken(string key, string kind, int rank)
+        {
+            if (!Active || !begun || ended || key == null) return;
+            Emit(new PlayLogText.Line(T, "hunt_take").Add("key", key).Add("kind", kind).Add("rank", rank).Add("room", roomId));
+        }
 
         static Dictionary<string, int> Potions(Player p)
         {
@@ -905,6 +947,8 @@ namespace Drakepg
         {
             if (!Active || !begun) return null;
             text ??= "";
+            // Its line has the box's span (at_t to t): no `note_cancel` when the box goes.
+            noteSaved = true;
             try
             {
                 notes++;

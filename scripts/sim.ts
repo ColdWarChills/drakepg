@@ -608,7 +608,6 @@ table('Boss grit: losses before this try (+5% damage each, max +25%), 3 potions'
 table('Chapter 1 Elites (2 potions)', [
   { monster: 'mossling', elite: 'venomous', level: 2, gear: STARTER, potions: 2 },
   { monster: 'thornback_boar', elite: 'hulking', level: 3, gear: STARTER, potions: 2 },
-  { monster: 'ash_imp', elite: 'frenzied', level: 3, gear: STARTER, potions: 2 },
   { monster: 'bramble_bandit', elite: 'hulking', level: 4, gear: SHOP, potions: 2 },
   { monster: 'bramble_bandit', elite: 'frenzied', level: 4, gear: SHOP, potions: 2 },
   { monster: 'bramble_bandit', elite: 'warded', level: 4, gear: SHOP, potions: 2 },

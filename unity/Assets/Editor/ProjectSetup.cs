@@ -147,12 +147,57 @@ namespace Drakepg.EditorTools
             var line = $"drakepg: Windows build {report.summary.result}, {report.summary.totalSize / 1048576f:F1} MB, {report.summary.totalTime}" +
                        (selfTest ? " (self-test)" : "");
             Debug.Log(line);
+            var notToShip = report.summary.result == BuildResult.Succeeded ? NotToShip(folder, report) : null;
+            if (notToShip != null) Debug.LogWarning(notToShip);
             if (resultFile != null)
             {
                 var errors = report.steps.SelectMany(s => s.messages).Where(m => m.type == LogType.Error || m.type == LogType.Exception).Select(m => m.content);
                 File.WriteAllLines(resultFile, new[] { line }.Concat(errors));
             }
             if (Application.isBatchMode) EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+        }
+
+        /// <summary>
+        /// What this build carries that must not ship (only said, never removed; the build is not failed): the other chat's
+        /// Roslyn DLLs (Assets/Plugins/Roslyn) in Managed, the test effect sheets of Resources/FxTest (CC BY, not kept), and
+        /// Unity's BurstDebugInformation_DoNotShip folder beside the exe. A warning line naming them, or null when clean.
+        /// </summary>
+        static string NotToShip(string folder, BuildReport report)
+        {
+            try
+            {
+                var found = new System.Collections.Generic.List<string>();
+                var managed = Path.Combine(folder, "drakepg_Data", "Managed");
+                const string roslyn = "Assets/Plugins/Roslyn";
+                if (Directory.Exists(roslyn) && Directory.Exists(managed))
+                {
+                    var dlls = Directory.GetFiles(roslyn, "*.dll").Select(Path.GetFileName)
+                        .Where(n => File.Exists(Path.Combine(managed, n))).ToList();
+                    if (dlls.Count > 0) found.Add($"{dlls.Count} Roslyn DLLs in drakepg_Data/Managed ({string.Join(", ", dlls)})");
+                }
+                // The report lists packed assets only when they were packed this time (an incremental build that keeps
+                // resources.assets lists none), so the built file is searched for each sheet's name as well.
+                var sheets = report.packedAssets.SelectMany(p => p.contents).Select(c => c.sourceAssetPath)
+                    .Where(p => p != null && p.StartsWith("Assets/Resources/FxTest/", System.StringComparison.Ordinal)).Select(Path.GetFileName).ToList();
+                const string fxTest = "Assets/Resources/FxTest";
+                var packed = Path.Combine(folder, "drakepg_Data", "resources.assets");
+                if (Directory.Exists(fxTest) && File.Exists(packed))
+                {
+                    var bytes = System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(packed));
+                    foreach (var f in Directory.GetFiles(fxTest).Where(f => !f.EndsWith(".meta")))
+                        if (bytes.Contains(Path.GetFileNameWithoutExtension(f))) sheets.Add(Path.GetFileName(f));
+                }
+                sheets = sheets.Distinct().ToList();
+                if (sheets.Count > 0) found.Add($"{sheets.Count} test sheets from Resources/FxTest ({string.Join(", ", sheets)})");
+                if (Directory.Exists(folder))
+                    foreach (var dir in Directory.GetDirectories(folder, "*_DoNotShip"))
+                        found.Add($"the folder {Path.GetFileName(dir)} beside the exe");
+                return found.Count == 0 ? null : $"drakepg: this build carries what must not ship: {string.Join("; ", found)}. Leave them out of anything given away.";
+            }
+            catch (System.Exception e)
+            {
+                return "drakepg: could not check what the build carries: " + e.Message;
+            }
         }
     }
 }

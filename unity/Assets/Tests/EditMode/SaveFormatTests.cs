@@ -275,6 +275,26 @@ namespace Drakepg.Tests
             Assert.IsEmpty(d, "a hero built by the rules, written and read back: " + string.Join("; ", d));
         }
 
+        /// <summary>
+        /// A messy save (Saves/messy_v23.json: the v23 kept save with a uid twice and unknown ids in every list) loads,
+        /// keeps each uid once, drops every unknown id, and gives exactly the hero the TypeScript loader made of it
+        /// (Saves/expected/messy_v23.json, written by scripts/saves.ts): the two loaders clean a save the same way.
+        /// </summary>
+        [Test]
+        public void MessySaveGivesTheSameHero()
+        {
+            var player = SaveFile.Read(File.ReadAllText(Path.Combine(Dir, "messy_v23.json")));
+            Assert.IsNotNull(player, "messy_v23.json does not load");
+            var d = player.Data;
+            var uids = d.Equipment.Values.Where(g => g != null).Select(g => g.Uid).Concat(d.Gear.Select(g => g.Uid)).Concat(d.Bank.Gear.Select(g => g.Uid)).ToList();
+            CollectionAssert.AllItemsAreUnique(uids, "each uid once: " + string.Join(",", uids));
+            var json = AsJson(d).ToString(Formatting.None);
+            StringAssert.DoesNotContain("no_such_", json, "every unknown id dropped");
+            var expected = JObject.Parse(File.ReadAllText(Path.Combine(Dir, "expected", "messy_v23.json")));
+            var diff = Diff(Normalize(AsJson(d)), Normalize(expected));
+            Assert.IsEmpty(diff, "messy_v23: the C# loader cleans it unlike the TypeScript one (C# vs TS):\n  " + string.Join("\n  ", diff));
+        }
+
         [Test]
         public void UnreadableSavesGiveNull()
         {

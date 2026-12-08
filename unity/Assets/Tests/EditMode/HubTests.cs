@@ -32,7 +32,6 @@ namespace Drakepg.Tests
             Assert.AreEqual("Opens in Brindlemoor, Reedwatch or Hearthold", steps[0].Features[0].Lock);
             var thorns = steps.First(s => s.Boss?.QuestId == "heart_of_thorns");
             Assert.AreEqual("shield_bash", thorns.Book.Id, "the warrior's book from Heart of Thorns");
-            Assert.IsFalse(thorns.BookGiven);
             Assert.AreEqual("meteor", Hub.Steps(Player.CreateNew("Hero", "mage")).First(s => s.Boss?.QuestId == "heart_of_thorns").Book.Id, "a book per class");
 
             var services = Hub.Services(player);
@@ -51,8 +50,6 @@ namespace Drakepg.Tests
             Assert.IsFalse(tower.Open);
             Assert.AreEqual("Opens after The Thornheart", tower.Lock);
             CollectionAssert.AreEqual(new[] { "spire_foot" }, tower.Rooms.Select(r => r.Id).ToArray());
-            Assert.AreEqual("shop", Hub.PersonIn(Db.Room("reedwatch"), "shop").Role.Kind);
-            Assert.IsNull(Hub.PersonIn(Db.Room("thornwood_path"), "shop"), "no shop in a field room");
         }
 
         [Test]
@@ -110,7 +107,6 @@ namespace Drakepg.Tests
             Assert.IsTrue(thorns.Done);
             CollectionAssert.AreEqual(new[] { "weapon_swap", "tower" }, thorns.Features.Select(f => f.Def.Id).ToArray());
             Assert.IsTrue(thorns.Features.All(f => f.Open));
-            Assert.IsFalse(thorns.BookGiven, "the book comes at the turn-in, not on the kill");
             var sigils = steps.SelectMany(s => s.Features).Single(f => f.Def.Id == "sigils");
             Assert.IsFalse(sigils.Open);
             Assert.AreEqual("eye_of_the_storm", steps.First(s => s.Features.Contains(sigils)).Boss.QuestId);

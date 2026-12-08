@@ -2009,6 +2009,7 @@ namespace Drakepg
             Sfx.Play("heal");
             Ui.Toast(ItemUi.RestoreText(r.Value.hp, r.Value.mp), Palette.TextGood);
             if (log) PlayLog.RoomPotion();
+            PlayLog.Drink(id, "room", r.Value.hp, r.Value.mp);
             Refresh();
             RefreshQuickBar();
         }

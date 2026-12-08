@@ -189,5 +189,32 @@ namespace Drakepg.Tests
             Assert.AreEqual(Db.B.SkillSlots - 2, cells.Count(c => c.Slot && c.SkillId == null));
             Assert.AreEqual(0, cells.Count(c => !c.Slot));
         }
+
+        /// <summary>
+        /// A level skill's hint line (HintLines): its state line starts with a capital on every system locale (a Turkish
+        /// one made "its" into a dotted "İts"), and a source that is only the "Level N: " head gives no second line, no throw.
+        /// </summary>
+        [Test]
+        public void HintLinesSameOnEveryLocaleAndNeverThrow()
+        {
+            var skill = Db.Skill(Player.CreateNew("Hint", "warrior").ClassDef.Skills.First(s => s.Level > 1).SkillId);
+            Books.Entry Entry(string src) => new Books.Entry { Skill = skill, Group = "level", Level = 3, Sources = new List<string> { src } };
+            var was = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+                var lines = SpellbookPanel.HintLines(Entry("Level 3: its book is in your bag"));
+                Assert.AreEqual(2, lines.Count);
+                Assert.AreEqual("· Its book is in your bag", lines[1]);
+                List<string> bare = null;
+                Assert.DoesNotThrow(() => bare = SpellbookPanel.HintLines(Entry("Level 3: ")), "a source that is only the head");
+                Assert.AreEqual(1, bare.Count);
+                Assert.AreEqual(1, SpellbookPanel.HintLines(Entry("Level 4: other")).Count, "another level's line is not this one's");
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = was;
+            }
+        }
     }
 }

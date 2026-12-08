@@ -366,6 +366,7 @@ namespace Drakepg
                     takes.Add(new UiButton(c, 1072, y + 34, "Take", () =>
                     {
                         if (!Guild.TakeHunt(player, key)) return;
+                        PlayLog.HuntTaken(key, hunt.Kind, hunt.Rank);
                         message = new Message { Text = $"Taken: {Guild.Title(hunt)}.", Color = Palette.TextGood };
                         confirmDrop = null;
                         Changed();

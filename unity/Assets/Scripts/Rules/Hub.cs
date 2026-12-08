@@ -22,8 +22,6 @@ namespace Drakepg.Rules
         public List<HubFeature> Features = new List<HubFeature>();
         /// <summary>The skill whose book the quest gives this hero's class, or null.</summary>
         public SkillDef Book;
-        /// <summary>The book is handed over at the turn-in, not on the kill.</summary>
-        public bool BookGiven;
         /// <summary>The boss beaten (its quest's objective met), or on the first card: everything on it open.</summary>
         public bool Done;
     }
@@ -94,7 +92,6 @@ namespace Drakepg.Rules
                     Boss = row,
                     Features = enabled.Where(f => f.UnlockedBy == row.QuestId).Select(f => Feature(player, f)).ToList(),
                     Book = book != null && Db.HasSkill(book) ? Db.Skill(book) : null,
-                    BookGiven = Quests.Done(player, row.QuestId),
                     Done = row.Beaten,
                 });
             }
@@ -159,9 +156,5 @@ namespace Drakepg.Rules
             var next = levelSkills.FirstOrDefault();
             return next == null ? null : $"Level {next.Level}: {Db.Skill(next.SkillId).Name} book";
         }
-
-        /// <summary>This service's person standing in this room, if any (the first, when a room has two).</summary>
-        public static NpcDef PersonIn(RoomDef room, string kind) =>
-            (room.Npcs ?? new List<NpcDef>()).FirstOrDefault(n => n.Role?.Kind == kind && (n.Feature == null || !Db.Feature(n.Feature).Disabled));
     }
 }

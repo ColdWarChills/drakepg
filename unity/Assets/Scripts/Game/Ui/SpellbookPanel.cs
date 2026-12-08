@@ -613,7 +613,9 @@ namespace Drakepg
                 var lines = new List<string> { $"Level {entry.Level}: {entry.Skill.Name} book" };
                 var head = $"Level {entry.Level}: ";
                 var src = entry.Sources?.FirstOrDefault();
-                if (src != null && src.StartsWith(head)) lines.Add("· " + char.ToUpper(src[head.Length]) + src.Substring(head.Length + 1));
+                // Ordinal and invariant: the same words on every system locale (a Turkish one turns "i" into a dotted capital).
+                if (src != null && src.Length > head.Length && src.StartsWith(head, System.StringComparison.Ordinal))
+                    lines.Add("· " + char.ToUpperInvariant(src[head.Length]) + src.Substring(head.Length + 1));
                 return lines;
             }
             return new List<string> { "Not found yet" }.Concat(entry.Sources.Select(s => "· " + s)).ToList();

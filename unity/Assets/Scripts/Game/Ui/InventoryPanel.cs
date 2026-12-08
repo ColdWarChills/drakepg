@@ -196,8 +196,8 @@ namespace Drakepg
                         {
                             position = new Vector3(p.x * scale, p.y * scale, Vertex.nearZ),
                             tint = Color.white,
-                            uv = mesh.uvRegion.position + Vector2.Scale(mesh.uvRegion.size,
-                                new Vector2((body.rect.x + p.x * k) / tex.width, (body.rect.y + (size.y - p.y) * k) / tex.height)),
+                            // The texture's own 0..1 coordinates: the renderer remaps them into an atlas itself (Unity 6).
+                            uv = new Vector2((body.rect.x + p.x * k) / tex.width, (body.rect.y + (size.y - p.y) * k) / tex.height),
                         });
                     for (int i = 1; i + 1 < poly.Count; i++)
                     {
@@ -1339,6 +1339,7 @@ namespace Drakepg
                 if (r == null) hpBefore = mpBefore = null;
                 if (r != null)
                 {
+                    PlayLog.Drink(def.Id, "bag", r.Value.hp, r.Value.mp);
                     Sfx.Play("heal");
                     Ui.Toast(ItemUi.RestoreText(r.Value.hp, r.Value.mp), Palette.TextGood);
                 }

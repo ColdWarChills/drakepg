@@ -180,6 +180,25 @@ namespace Drakepg.Tests
             }
         }
 
+        /// <summary>
+        /// Every recorded take in Resources/Sfx (his coin among them) reads as sound: none gives the "could not read the
+        /// samples" warning and falls back to the synth. Reads only; nothing is re-imported.
+        /// </summary>
+        [Test]
+        public void EveryTakeInResourcesReads()
+        {
+            var clips = Resources.LoadAll<AudioClip>("Sfx");
+            Assert.IsNotEmpty(clips);
+            Assert.IsTrue(Array.Exists(clips, c => c.name == "coin"), "the coin take is there");
+            foreach (var clip in clips)
+            {
+                clip.LoadAudioData();
+                var data = new float[clip.samples * clip.channels];
+                Assert.IsTrue(data.Length > 0 && clip.GetData(data, 0), clip.name + ": its samples can be read");
+                Assert.That(Sfx.Loudness(data, clip.frequency * clip.channels), Is.GreaterThan(0.01f), clip.name + ": not silent");
+            }
+        }
+
         /// <summary>As played (after the loader's gain), the click sits 12-18 dB under hit and crit (gated RMS), dip included.</summary>
         [Test]
         public void TheClickSitsWellUnderTheFight()
