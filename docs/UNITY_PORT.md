@@ -25,7 +25,7 @@ The rules already use a seeded random generator (Mulberry32 in `src/game/rng.ts`
 
 | What | Notes |
 |---|---|
-| **Unity 6000.2.2f1** (used since step 1) | Installed with the Web module. This PC also has 6000.0.57f1 (no Web module) and 6000.3.0b10 (a beta). Move to the newest Unity 6 LTS later, once it's installed with the Web module. |
+| **Unity 6000.3.30f1** (6.3 LTS, since 2026-12-08; 6000.2.2f1 before) | Installed without the Web module (Windows builds only). Next: 6.7 LTS once final (PLANS). |
 | Modules: **Web Build Support**, Windows Build Support | Android later, if ever. |
 | Template: **Universal 2D** (URP with the 2D Renderer) | |
 | IDE: Rider or Visual Studio | Both IDE packages are already in the other Unity projects on this PC. |
