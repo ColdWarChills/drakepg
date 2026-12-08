@@ -60,14 +60,15 @@ export interface DollHeld {
   size?: number;
   /**
    * The class page's stance tries only (`DollStance`, try A then try B): this kind's grip turn in the fist instead of
-   * the stance's own `grip` (the wand on a mage stance made for the staff). Unused unless the tries are on.
+   * the stance's own `grip` (the wand on a mage stance made for the staff); a third value for the matched stance. Unused
+   * unless the tries are on.
    */
   tries?: number[];
 }
 
 /**
  * A standing stance for the class page, as a try (job 7 of his 2026-12-07 playtest; nothing in the game uses it unless
- * CreateScreen.StanceTry is 1 or 2). Built on the baked idle's first frame: the legs keep idle's angles, scaled by
+ * CreateScreen.StanceTry is 1, 2 or 4). Built on the baked idle's first frame: the legs keep idle's angles, scaled by
  * `stride` away from straight down, and come back to idle's ground line; the pieces in `dirs` are set to a direction of
  * their own. The weapon sits square across the near fist (as in every baked move), turned by `grip`.
  */
@@ -92,7 +93,8 @@ export interface DollDef {
   kits: string[];
   pieces: DollPieceDef[];
   held: Record<WeaponKind, DollHeld>;
-  /** The class page's stance tries per class id: try A, try B (DollStance). */
+  /** The class page's stance tries per class id: try A, try B, then the stance matched to the drawn figure (StanceTry 4,
+   *  with the cream shirt) (DollStance). */
   stances: Record<string, DollStance[]>;
 }
 
@@ -113,18 +115,24 @@ export const DOLL: DollDef = {
         dirs: { arm_near_upper: -100, arm_near_lower: -10, hand_near: -40, arm_far_upper: -80, arm_far_lower: -20, hand_far: -30 } },
       { idea: 'high guard: the right arm raised forward, blade near upright in front of him', stride: 1.25, grip: -20,
         dirs: { arm_near_upper: -60, arm_near_lower: 30, hand_near: 0, arm_far_upper: -100, arm_far_lower: -60, hand_far: -70 } },
+      { idea: 'as drawn: the right fist low at the hip, the blade up and forward across him, the left fist hanging in front', stride: 1.1, grip: 10,
+        dirs: { arm_near_upper: -110, arm_near_lower: -45, hand_near: -55, arm_far_upper: -75, arm_far_lower: -25, hand_far: -40 } },
     ],
     mage: [
       { idea: 'staff stood near upright in the right fist, top leaning forward, the left fist raised to cast', stride: 0.8, grip: -40,
         dirs: { arm_near_upper: -95, arm_near_lower: 25, hand_near: 25, arm_far_upper: -30, arm_far_lower: 60, hand_far: 70 } },
       { idea: 'staff guard: both hands on it, low across the body, the head forward and up', stride: 1.2, grip: -20,
         dirs: { arm_near_upper: -95, arm_near_lower: -20, hand_near: -45, arm_far_upper: -73, arm_far_lower: 20, hand_far: -5 } },
+      { idea: 'as drawn: the staff in the right fist by the hip, its foot on the ground behind, its head by the chin; the left fist up to cast', stride: 1.1, grip: 15,
+        dirs: { arm_near_upper: -120, arm_near_lower: -45, hand_near: -50, arm_far_upper: -70, arm_far_lower: 35, hand_far: 45 } },
     ],
     rogue: [
       { idea: 'knife guard: lead dagger high in front, the right one low by the hip, both points forward', stride: 1.15, grip: -10, offGrip: -30,
         dirs: { arm_near_upper: -105, arm_near_lower: -15, hand_near: -50, arm_far_upper: -40, arm_far_lower: 20, hand_far: -20 } },
       { idea: 'low crouch: the right dagger up by the chest, the lead one low and forward', stride: 1.4, grip: -40, offGrip: -20,
         dirs: { arm_near_upper: -80, arm_near_lower: 40, hand_near: 10, arm_far_upper: -75, arm_far_lower: -20, hand_far: -40 } },
+      { idea: 'as drawn: the right dagger low by the hip pointing down and back, the left fist forward with its dagger up', stride: 1.1, grip: -157, offGrip: -31,
+        dirs: { arm_near_upper: -110, arm_near_lower: -45, hand_near: -60, arm_far_upper: -85, arm_far_lower: 15, hand_far: 5 } },
     ],
   },
   pieces: [

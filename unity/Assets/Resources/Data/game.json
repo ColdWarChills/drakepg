@@ -15868,6 +15868,19 @@
       "arm_far_lower": -60,
       "hand_far": -70
      }
+    },
+    {
+     "idea": "as drawn: the right fist low at the hip, the blade up and forward across him, the left fist hanging in front",
+     "stride": 1.1,
+     "grip": 10,
+     "dirs": {
+      "arm_near_upper": -110,
+      "arm_near_lower": -45,
+      "hand_near": -55,
+      "arm_far_upper": -75,
+      "arm_far_lower": -25,
+      "hand_far": -40
+     }
     }
    ],
    "mage": [
@@ -15895,6 +15908,19 @@
       "arm_far_upper": -73,
       "arm_far_lower": 20,
       "hand_far": -5
+     }
+    },
+    {
+     "idea": "as drawn: the staff in the right fist by the hip, its foot on the ground behind, its head by the chin; the left fist up to cast",
+     "stride": 1.1,
+     "grip": 15,
+     "dirs": {
+      "arm_near_upper": -120,
+      "arm_near_lower": -45,
+      "hand_near": -50,
+      "arm_far_upper": -70,
+      "arm_far_lower": 35,
+      "hand_far": 45
      }
     }
    ],
@@ -15925,6 +15951,20 @@
       "arm_far_upper": -75,
       "arm_far_lower": -20,
       "hand_far": -40
+     }
+    },
+    {
+     "idea": "as drawn: the right dagger low by the hip pointing down and back, the left fist forward with its dagger up",
+     "stride": 1.1,
+     "grip": -157,
+     "offGrip": -31,
+     "dirs": {
+      "arm_near_upper": -110,
+      "arm_near_lower": -45,
+      "hand_near": -60,
+      "arm_far_upper": -85,
+      "arm_far_lower": 15,
+      "hand_far": 5
      }
     }
    ]

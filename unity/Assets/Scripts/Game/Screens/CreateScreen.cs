@@ -257,7 +257,8 @@ namespace Drakepg
 
         /// <summary>
         /// The class page's stance tries (job 7 of the 2026-12-07 playtest plan; tries only, waiting for his look): 0 today's
-        /// drawn hero; 1 try A, 2 try B: the paper hero standing in a stance of its own per class. Read only by the class
+        /// drawn hero; 1 try A, 2 try B: the paper hero standing in a stance of its own per class; 3 the control; 4
+        /// (StanceMatch) the paper hero in the shirt, standing like the drawn one. Read only by the class
         /// page; the fights, rooms and menus never read it.
         /// </summary>
         public static int StanceTry = 0;
@@ -265,6 +266,20 @@ namespace Drakepg
         /// <summary>The tries' control: StanceTry at this shows the paper hero in idle's first frame (no stance), to judge
         /// a stance apart from the paper look.</summary>
         public const int StanceControl = 3;
+
+        /// <summary>
+        /// StanceTry at this: the paper hero made to look like the drawn one (his yes, 2026-12-08 evening): each class in
+        /// the cream shirt (MatchShirt's kit f, whatever a new hero of the class starts with) and standing in the class's
+        /// third stance, matched to its drawn figure. Off like the others until he decides.
+        /// </summary>
+        public const int StanceMatch = 4;
+
+        /// <summary>The body armor the matched figures wear: Traveler's Garb, kit f (the cream linen shirt).</summary>
+        public const string MatchShirt = "travel_garb";
+
+        /// <summary>The stance (and held try) a switch value picks from a class's list: try A, try B, the matched one;
+        /// -1 for the control and today.</summary>
+        public static int StanceIndex(int stanceTry) => stanceTry == StanceMatch ? 2 : stanceTry is 1 or 2 ? stanceTry - 1 : -1;
 
         /// <summary>For the tries' pictures only: the weapon the tries hold instead of the class's (null: the class's).</summary>
         public static string TryWeapon;
@@ -291,15 +306,10 @@ namespace Drakepg
             if (rig == null) { Debug.Log("drakepg stance try: " + why); return null; }
             var doll = Db.Data.Doll;
             DollStance stance = null;
-            if (StanceTry != StanceControl && (doll.Stances == null || !doll.Stances.TryGetValue(cls.Id, out var list) || list.Count < StanceTry
-                || (stance = list[StanceTry - 1]) == null)) return null;
-            var player = Player.CreateNew("Try", cls.Id);
-            if (TryWeapon != null)
-            {
-                var g = player.MakeGear(TryWeapon);
-                player.Data.Gear.Add(g);
-                player.Equip(g.Uid);
-            }
+            var index = StanceIndex(StanceTry);
+            if (StanceTry != StanceControl && (index < 0 || doll.Stances == null || !doll.Stances.TryGetValue(cls.Id, out var list)
+                || list.Count <= index || (stance = list[index]) == null)) return null;
+            var player = TryPlayer(cls);
             DollPaint paint;
             try { paint = new DollPaint(rig, DollHero.Look, DollHero.Kit, TryPad); }
             catch (System.Exception e) { Debug.Log("drakepg stance try: " + e.Message); return null; }
@@ -313,7 +323,7 @@ namespace Drakepg
             {
                 var weapon = dress.Weapon;
                 var held = weapon != null ? DollGear.HeldOf(weapon, doll) : null;
-                var grip = held?.Tries != null && held.Tries.Count >= StanceTry ? held.Tries[StanceTry - 1] : stance.Grip ?? 0;
+                var grip = held?.Tries != null && held.Tries.Count > index ? held.Tries[index] : stance.Grip ?? 0;
                 pose.Stance(idle, (float)(stance.Stride ?? 1), stance.Dirs, (float)grip);
                 // the rogue's second dagger: the same weapon square across the far fist
                 var art = weapon?.Art != null && Art.Has(weapon.Art) ? Art.Get(weapon.Art) : null;
@@ -333,6 +343,28 @@ namespace Drakepg
             var fig = Figure.CreateDoll(parent, x, y, cls.Look, paint.Sprite);
             fig.SetScale(scale);
             return fig;
+        }
+
+        /// <summary>
+        /// The hero a try dresses: a new hero of the class (TryWeapon in his hand when set); at StanceMatch in the shirt
+        /// (MatchShirt) and nothing else on the body slots.
+        /// </summary>
+        public static Player TryPlayer(ClassDef cls)
+        {
+            var player = Player.CreateNew("Try", cls.Id);
+            void Put(string id)
+            {
+                var g = player.MakeGear(id);
+                player.Data.Gear.Add(g);
+                player.Equip(g.Uid);
+            }
+            if (TryWeapon != null) Put(TryWeapon);
+            if (StanceTry == StanceMatch)
+            {
+                foreach (var slot in DollGear.ArmorSlots) player.Data.Equipment[slot] = null;
+                Put(MatchShirt);
+            }
+            return player;
         }
 
         /// <summary>Room round the tries' picture for weapons held high or far out (texels: left, right, below, above).</summary>

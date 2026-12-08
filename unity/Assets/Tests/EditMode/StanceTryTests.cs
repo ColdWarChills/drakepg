@@ -46,14 +46,79 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void EveryClassHasTwoTriesOfItsOwn()
+        public void TheMatchedValueIsItsOwn()
+        {
+            // 4: the shirt and the third stance; the values before it keep their meaning
+            Assert.AreEqual(4, CreateScreen.StanceMatch);
+            Assert.AreEqual(-1, CreateScreen.StanceIndex(0));
+            Assert.AreEqual(0, CreateScreen.StanceIndex(1));
+            Assert.AreEqual(1, CreateScreen.StanceIndex(2));
+            Assert.AreEqual(-1, CreateScreen.StanceIndex(CreateScreen.StanceControl));
+            Assert.AreEqual(2, CreateScreen.StanceIndex(CreateScreen.StanceMatch));
+        }
+
+        [Test]
+        public void MatchedEveryClassWearsTheShirtAndOnlyThere()
+        {
+            var was = CreateScreen.StanceTry;
+            try
+            {
+                foreach (var cls in Db.Data.Classes)
+                {
+                    CreateScreen.StanceTry = CreateScreen.StanceMatch;
+                    var p = CreateScreen.TryPlayer(cls);
+                    var body = p.Data.Equipment["body"];
+                    Assert.IsNotNull(body, cls.Id);
+                    Assert.AreEqual("f", DollGear.KitOf(Items.GearDef(body), Db.Data.Doll), cls.Id + ": the shirt's kit");
+                    foreach (var slot in DollGear.ArmorSlots)
+                        if (slot != "body") Assert.IsNull(p.Data.Equipment[slot], cls.Id + " " + slot);
+                    Assert.AreEqual(cls.Weapon, Items.GearDef(p.Data.Equipment["weapon"]).Id, cls.Id + ": the class's weapon");
+                    // the other values dress a new hero of the class as before (no shirt)
+                    foreach (var other in new[] { 1, 2, CreateScreen.StanceControl })
+                    {
+                        CreateScreen.StanceTry = other;
+                        var q = CreateScreen.TryPlayer(cls);
+                        var want = Player.CreateNew("Try", cls.Id);
+                        Assert.AreEqual(want.Data.Equipment["body"] == null, q.Data.Equipment["body"] == null, cls.Id + " at " + other);
+                    }
+                }
+            }
+            finally { CreateScreen.StanceTry = was; }
+        }
+
+        [Test]
+        public void MatchedEveryClassDrawsThePaperHero()
+        {
+            var path = Path.Combine(Application.dataPath, "Resources/DollMotion/doll.json");
+            if (!File.Exists(path)) Assert.Ignore("no baked moves on this PC");
+            var was = CreateScreen.StanceTry;
+            var root = new GameObject("stance test");
+            try
+            {
+                CreateScreen.StanceTry = CreateScreen.StanceMatch;
+                foreach (var cls in Db.Data.Classes)
+                {
+                    var fig = CreateScreen.CardFigure(root.transform, cls, 640, 500, 0.72f);
+                    Assert.IsTrue(fig.IsDoll, cls.Id);
+                }
+            }
+            finally
+            {
+                CreateScreen.StanceTry = was;
+                CreateScreen.FreeTries();
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void EveryClassHasThreeStancesOfItsOwn()
         {
             var stances = Db.Data.Doll.Stances;
             var seen = new System.Collections.Generic.HashSet<string>();
             foreach (var cls in Db.Data.Classes)
             {
                 Assert.IsTrue(stances.TryGetValue(cls.Id, out var list), cls.Id);
-                Assert.AreEqual(2, list.Count, cls.Id);
+                Assert.AreEqual(3, list.Count, cls.Id + ": try A, try B, the matched stance");
                 foreach (var s in list) Assert.IsTrue(seen.Add(Newtonsoft.Json.JsonConvert.SerializeObject(s.Dirs) + s.Grip + s.Stride), cls.Id + ": a try the same as another");
             }
             // today's holds stay the default: the tries' grip turns are separate
