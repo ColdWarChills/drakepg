@@ -30,6 +30,11 @@ namespace Drakepg
         /// </summary>
         const int Overlay = 31000;
         const float LabelHeight = 21;
+        /// <summary>
+        /// Monster names that would lie on each other stack up (LabelLifts): the gap kept between two, how close sideways
+        /// two already count as touching (so a name starts up before they meet), and how fast a name slides (px a second).
+        /// </summary>
+        const float LabelGap = 2, LabelNear = 24, LabelLiftSpeed = 200;
         static readonly Color EliteGlow = Design.Hex(0xffc23d);
         static readonly Color LuckyGlow = Design.Hex(0x7dffb0);
         static readonly Color LuckyText = Design.Css("#8dffbe");
@@ -80,6 +85,9 @@ namespace Drakepg
             public float CalmUntil;
             /// <summary>0 to 1 while it fades in (its aura and twinkles follow).</summary>
             public float Fade = 1;
+            /// <summary>Its name's own spot this frame (Place), and how far up it is lifted off it so names don't lie on each other.</summary>
+            public float PlainTop, Lift;
+            public bool LiftSet;
         }
 
         class BossActor : Actor
@@ -324,6 +332,7 @@ namespace Drakepg
             if (bossId != null) standing.AddRange(BossBoxes(Db.Monster(bossId), (float)room.Boss.X, (float)room.Boss.Y, Top, Bottom));
             var roaming = LayOut(out var chestData);
             foreach (var r in roaming) AddMob(r);
+            StackLabels(0);
             if (chestData != null) AddChest(chestData);
         }
 
@@ -1386,6 +1395,7 @@ namespace Drakepg
             }
             mobs.Add(mob);
             Place(mob);
+            LiftLabel(mob);
             PlaceEliteMarks(mob);
             fig.SetAlpha(0);
             if (arriving)
@@ -1464,6 +1474,80 @@ namespace Drakepg
                 m.Tag.style.top = m.Label.style.top.value.value - LabelHeight;
             }
             if (m.Sparkle != null) m.Sparkle.position = Design.World(m.X, m.Y);
+        }
+
+        /// <summary>Right after Place: keep the name's own spot and hold it at its current lift (its tag follows in PlaceEliteMarks).</summary>
+        void LiftLabel(Mob m)
+        {
+            m.PlainTop = m.Label.style.top.value.value;
+            m.Label.style.top = m.PlainTop - m.Lift;
+        }
+
+        /// <summary>
+        /// After every monster has its name's own spot: names that would lie on each other stack up (LabelLifts), sliding
+        /// there at LabelLiftSpeed and back down when the monsters part. `dt` 0 and a monster's first frame: straight there.
+        /// The people's and the boss's names stay out: wandering monsters already keep clear of them (`standing`).
+        /// </summary>
+        void StackLabels(float dt)
+        {
+            if (mobs.Count == 0) return;
+            var boxes = new Rect[mobs.Count];
+            for (int i = 0; i < mobs.Count; i++)
+            {
+                var m = mobs[i];
+                var w = m.Label.resolvedStyle.width;
+                if (float.IsNaN(w) || w <= 0) w = TextWidth(m.Label.text, 15);
+                var h = LabelHeight * (m.Tag != null ? 2 : 1);
+                boxes[i] = new Rect(m.Label.style.left.value.value - w / 2, m.PlainTop - h, w, h);
+            }
+            var lifts = LabelLifts(boxes, LabelGap, LabelNear, 0);
+            for (int i = 0; i < mobs.Count; i++)
+            {
+                var m = mobs[i];
+                m.Lift = m.LiftSet ? EaseLift(m.Lift, lifts[i], dt) : lifts[i];
+                m.LiftSet = true;
+                m.Label.style.top = m.PlainTop - m.Lift;
+                if (m.Tag != null) m.Tag.style.top = m.PlainTop - m.Lift - LabelHeight;
+            }
+        }
+
+        /// <summary>A name's lift one frame on: toward `target` at LabelLiftSpeed, no faster.</summary>
+        public static float EaseLift(float current, float target, float dt) => Mathf.MoveTowards(current, target, LabelLiftSpeed * dt);
+
+        /// <summary>
+        /// How far up each name box (y down, a name with any tag over it) must go so none lies on another: the box lowest
+        /// on screen stays (a tie: the earlier in the list), and each next one rises just clear of those already placed,
+        /// `gap` between. Boxes `near` or closer sideways count as side by side (a name starts up before two meet); none
+        /// is lifted above `minTop` (a pile that high stops at the edge). A box with nothing near it gets 0.
+        /// </summary>
+        public static float[] LabelLifts(IList<Rect> boxes, float gap, float near, float minTop)
+        {
+            var n = boxes.Count;
+            var lifts = new float[n];
+            var order = Enumerable.Range(0, n).OrderByDescending(i => boxes[i].yMax).ThenBy(i => i).ToList();
+            var placed = new List<Rect>();
+            foreach (var i in order)
+            {
+                var b = boxes[i];
+                var y = b.y;
+                // Each placed box can push this one up once (after that it is above it): rescan until none does.
+                for (int pass = 0; pass <= placed.Count; pass++)
+                {
+                    var moved = false;
+                    foreach (var p in placed)
+                    {
+                        if (b.xMax + near <= p.xMin || p.xMax + near <= b.xMin) continue;
+                        if (y + b.height + gap <= p.yMin || p.yMax + gap <= y) continue;
+                        y = p.yMin - gap - b.height;
+                        moved = true;
+                    }
+                    if (!moved) break;
+                }
+                y = Math.Max(y, Math.Min(b.y, minTop));
+                lifts[i] = b.y - y;
+                placed.Add(new Rect(b.x, y, b.width, b.height));
+            }
+            return lifts;
         }
 
         // --- Exits ---
@@ -2098,6 +2182,7 @@ namespace Drakepg
                 UpdateMob(mob, dt, blocked);
                 if (leaving) return;
             }
+            StackLabels(dt);
             if (!blocked && !leaving) CheckChest();
             if (!blocked && !leaving) RefillWhileHere();
             if (!blocked && !leaving && Now > newsAt)
@@ -2753,6 +2838,7 @@ namespace Drakepg
             }
             ClampToWalk(m, 60, W - 60);
             Place(m);
+            LiftLabel(m);
             PlaceEliteMarks(m);
 
             // No fight starts by touch during a dash: that is how you slip past (ending on one starts it as usual).
