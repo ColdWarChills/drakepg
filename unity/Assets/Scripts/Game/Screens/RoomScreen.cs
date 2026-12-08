@@ -1375,13 +1375,13 @@ namespace Drakepg
                 mob.Elite = r.Elite;
                 mob.Aura = Props.Glow(World, x, y, EliteGlow, 5, 5, Design.Depth(y) - 1);
                 Pulse(mob.Aura, EliteGlow, 0.3f, 0.55f, 5, 5.8f, 0.9f, () => mob.Fade);
-                mob.Tag = WorldLabel("ELITE", 14, Palette.TextGold);
+                mob.Tag = WorldLabel("ELITE", 15, Palette.TextGold);
             }
             if (def.Lucky)
             {
                 mob.Aura = Props.Glow(World, x, y, LuckyGlow, 3.5f, 3.5f, Design.Depth(y) - 1);
                 Pulse(mob.Aura, LuckyGlow, 0.3f, 0.6f, 3.5f, 4.2f, 0.6f, () => mob.Fade);
-                mob.Tag = WorldLabel("LUCKY", 14, LuckyText);
+                mob.Tag = WorldLabel("LUCKY", 15, LuckyText);
                 mob.Sparkle = Twinkles(Design.Depth(y) + 2, () => mob.Fade);
             }
             mobs.Add(mob);
@@ -1931,7 +1931,17 @@ namespace Drakepg
         {
             quickBar = new QuickBar(ui, new Action[] { () => StartDash(null), DrinkPotion, DrinkMana, UseRecallSlot },
                 new Func<(string, string)>[] { DashTip, PotionTip, ManaTip, RecallTip });
+            // Back from a fight (won, fled, or woken after a loss): a key still down from it does nothing here.
+            if (data.Via == "battle" || data.Woke) quickBar.HoldKeys(Time.realtimeSinceStartupAsDouble);
             RefreshQuickBar();
+        }
+
+        /// <summary>Is slot `i`'s key down right now (the raw key; an unbound key is up)?</summary>
+        static bool SlotKeyDown(int i)
+        {
+            var key = Controls.KeyOf(QuickBar.Actions[i]);
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            return kb != null && key != Key.None && kb[key].isPressed;
         }
 
         (string title, string body) DashTip() => DashTipText(dash, QuickBar.TagText("dash"));
@@ -2102,6 +2112,7 @@ namespace Drakepg
 
         void HandleKeys()
         {
+            quickBar?.WatchKeys(SlotKeyDown);
             if (!InputEnabled) return;
             // Whether anything was open as this frame's keys came in: a press that closes a window, ends a talk's last page
             // or a scene still belongs to it (no dash, no potion on the same press).
@@ -2128,7 +2139,7 @@ namespace Drakepg
             // The quick bar's keys (the dash on Space unless moved): only with nothing open, through the slot's own action.
             if (!open && quickBar != null)
                 for (int i = 0; i < QuickBar.Actions.Length; i++)
-                    if (Controls.Pressed(QuickBar.Actions[i])) quickBar.Use(i);
+                    if (Controls.Pressed(QuickBar.Actions[i]) && quickBar.KeyLets(i, Time.realtimeSinceStartupAsDouble)) quickBar.Use(i);
         }
 
         /// <summary>A window, talk, card, scene or the note box is up, or the room is being left: Space is "yes" there, never the dash.</summary>
@@ -3273,7 +3284,7 @@ namespace Drakepg
             var bottomBar = Ui.Rect(layer, 0, Design.Height, Design.Width, 150, new Color(0, 0, 0, 0.88f));
             var text = Ui.Text(layer, Design.Width / 2, Design.Height - 88, "", 24, ax: 0.5f, ay: 0.5f, wrap: 1040, align: TextAnchor.MiddleCenter);
             text.style.opacity = 0;
-            var hint = Ui.Text(layer, Design.Width - 24, Design.Height - 16, $"{Controls.Label("talk")} / Space / click: continue", 14, Palette.TextDim, ax: 1, ay: 1);
+            var hint = Ui.Text(layer, Design.Width - 24, Design.Height - 16, $"{Controls.Label("talk")} / Space / click: continue", 15, Palette.TextDim, ax: 1, ay: 1);
             hint.style.opacity = 0;
             // The room's own buttons and labels would zoom too: hide them for the scene.
             labels.style.display = DisplayStyle.None;

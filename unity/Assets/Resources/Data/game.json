@@ -4103,7 +4103,7 @@
    "type": "book",
    "skillId": "rallying_roar",
    "name": "Rallying Roar Book",
-   "description": "Teaches Rallying Roar (Warrior only, level 11): Heal 20% of max HP, then Regen for 3 turns.",
+   "description": "Teaches Rallying Roar (Warrior only, level 11): Heal 20% of max HP plus your INT, then Regen for 3 turns.",
    "price": 440,
    "iconColor": 9268835
   },
@@ -4526,7 +4526,7 @@
    "type": "book",
    "skillId": "field_dressing",
    "name": "Field Dressing Book",
-   "description": "Teaches Field Dressing (any class, level 2): Patch yourself up. Heal 12% of max HP.",
+   "description": "Teaches Field Dressing (any class, level 2): Patch yourself up. Heal 12% of max HP plus your INT.",
    "price": 40,
    "iconColor": 9268835
   },
@@ -4553,7 +4553,7 @@
    "type": "book",
    "skillId": "second_wind",
    "name": "Second Wind Book",
-   "description": "Teaches Second Wind (Warrior, level 2): Catch your breath. Heal 25% of max HP.",
+   "description": "Teaches Second Wind (Warrior, level 2): Catch your breath. Heal 25% of max HP plus your INT.",
    "price": 0,
    "iconColor": 9268835
   },
@@ -4607,7 +4607,7 @@
    "type": "book",
    "skillId": "mend",
    "name": "Mend Book",
-   "description": "Teaches Mend (Mage, level 2): Heal 30% of max HP.",
+   "description": "Teaches Mend (Mage, level 2): Heal 30% of max HP plus your INT.",
    "price": 0,
    "iconColor": 9268835
   },
@@ -4652,7 +4652,7 @@
    "type": "book",
    "skillId": "bandage",
    "name": "Bandage Book",
-   "description": "Teaches Bandage (Rogue, level 2): Heal 15% of max HP, then Regen for 3 turns.",
+   "description": "Teaches Bandage (Rogue, level 2): Heal 15% of max HP plus your INT, then Regen for 3 turns.",
    "price": 0,
    "iconColor": 9268835
   },
@@ -4699,7 +4699,7 @@
   {
    "id": "second_wind",
    "name": "Second Wind",
-   "description": "Catch your breath. Heal 25% of max HP.",
+   "description": "Catch your breath. Heal 25% of max HP plus your INT.",
    "mpCost": 6,
    "cooldown": 4,
    "kind": "heal",
@@ -4839,7 +4839,7 @@
    "name": "Rallying Roar",
    "classId": "warrior",
    "readLevel": 11,
-   "description": "Heal 20% of max HP, then Regen for 3 turns.",
+   "description": "Heal 20% of max HP plus your INT, then Regen for 3 turns.",
    "mpCost": 14,
    "cooldown": 6,
    "kind": "heal",
@@ -4883,7 +4883,7 @@
   {
    "id": "mend",
    "name": "Mend",
-   "description": "Heal 30% of max HP.",
+   "description": "Heal 30% of max HP plus your INT.",
    "mpCost": 8,
    "cooldown": 3,
    "kind": "heal",
@@ -5092,7 +5092,7 @@
   {
    "id": "bandage",
    "name": "Bandage",
-   "description": "Heal 15% of max HP, then Regen for 3 turns.",
+   "description": "Heal 15% of max HP plus your INT, then Regen for 3 turns.",
    "mpCost": 6,
    "cooldown": 4,
    "kind": "heal",
@@ -5923,7 +5923,7 @@
    "id": "field_dressing",
    "name": "Field Dressing",
    "readLevel": 2,
-   "description": "Patch yourself up. Heal 12% of max HP.",
+   "description": "Patch yourself up. Heal 12% of max HP plus your INT.",
    "mpCost": 4,
    "cooldown": 3,
    "kind": "heal",

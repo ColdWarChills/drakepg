@@ -21,6 +21,22 @@ namespace Drakepg
         public static UiModal Open(Player player, Action onChange, Action onRecall = null) =>
             new View(player, "bag", "Inventory", new List<string>(), onChange, onRecall).Modal;
 
+        /// <summary>The filter tabs' bottom edge (the row over the grid at y 96, 40 tall), in the window's content px.</summary>
+        public const float MarkTabsBottom = 116;
+
+        /// <summary>
+        /// Where a mark's small note goes (its top-left) for a hovered cell: centred above the cell, 4 px clear; below it
+        /// instead when it would reach into the filter tabs (or past the window's top); never past the window's sides.
+        /// </summary>
+        public static Vector2 MarkNoteSpot(Rect cell, Vector2 note, float windowWidth, float tabsBottom = MarkTabsBottom)
+        {
+            const float gap = 4, margin = 8;
+            var x = Mathf.Max(margin, Mathf.Min(cell.center.x - note.x / 2, windowWidth - margin - note.x));
+            var y = cell.yMin - gap - note.y;
+            if (y < tabsBottom) y = cell.yMax + gap;
+            return new Vector2(x, y);
+        }
+
         /// <summary>Same as `Open`, named like the TS.</summary>
         public static UiModal OpenInventory(Player player, Action onChange, Action onRecall = null) => Open(player, onChange, onRecall);
 
@@ -864,18 +880,18 @@ namespace Drakepg
                     }
                 }
 
-                Interactive(bg, entry, mode == "bag" && entry.IsGear, newDot, markWords, new Vector2(x, y - size / 2 - 4));
+                Interactive(bg, entry, mode == "bag" && entry.IsGear, newDot, markWords, new Rect(x - size / 2, y - size / 2, size, size));
                 return s;
             }
 
             /// <summary>Hover shows the card (and a mark's words over the cell), a click selects (double-click equips/uses), and bag gear drags.</summary>
-            void Interactive(VisualElement bg, Entry entry, bool draggable, VisualElement newDot, string markWords = null, Vector2 tipAt = default)
+            void Interactive(VisualElement bg, Entry entry, bool draggable, VisualElement newDot, string markWords = null, Rect tipCell = default)
             {
                 bg.RegisterCallback<PointerEnterEvent>(_ =>
                 {
                     if (dragging) return;
                     bg.style.backgroundColor = SlotHover;
-                    ShowTip(markWords, tipAt);
+                    ShowTip(markWords, tipCell);
                     if (entry.IsGear && entry.Gear.IsNew == true)
                     {
                         entry.Gear.IsNew = null;
@@ -965,8 +981,8 @@ namespace Drakepg
 
             // --- The shop's marks ---
 
-            /// <summary>A mark's words on a small note (the look of Tooltip's) whose bottom center is `at` (null words: the note goes).</summary>
-            void ShowTip(string words, Vector2 at)
+            /// <summary>A mark's words on a small note (the look of Tooltip's) by the hovered `cell`, placed by MarkNoteSpot once its size is known (null words: the note goes).</summary>
+            void ShowTip(string words, Rect cell)
             {
                 tip?.RemoveFromHierarchy();
                 tip = null;
@@ -984,7 +1000,20 @@ namespace Drakepg
                 words_.style.position = Position.Relative;
                 Fonts.Body(words_);
                 tip.Add(words_);
-                Ui.Place(tip, at.x, at.y, 0.5f, 1);
+                // Hidden until laid out, then put by its own size (above the cell, or below it when the tabs are in the way).
+                Ui.Place(tip, cell.center.x, cell.yMin);
+                tip.style.opacity = 0;
+                var shown = tip;
+                tip.RegisterCallback<GeometryChangedEvent>(_ =>
+                {
+                    if (shown != tip) return;
+                    var size = new Vector2(shown.resolvedStyle.width, shown.resolvedStyle.height);
+                    if (float.IsNaN(size.x) || float.IsNaN(size.y)) return;
+                    var at = MarkNoteSpot(cell, size, W);
+                    shown.style.left = at.x;
+                    shown.style.top = at.y;
+                    shown.style.opacity = 1;
+                });
                 Modal.Content.Add(tip);
             }
 

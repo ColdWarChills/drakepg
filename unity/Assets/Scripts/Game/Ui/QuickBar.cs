@@ -19,6 +19,9 @@ namespace Drakepg
         public const float Size = 60, Gap = 14;
         public const float Width = 4 * Size + 3 * Gap;
 
+        /// <summary>Back from a fight, the slots' keys wait this long (real seconds) and for their key to be let go first.</summary>
+        public const float KeyCalm = 0.5f;
+
         public enum Spot { TopRight, BottomCentre }
 
         /// <summary>Where the row sits: under the Menu button, right-aligned with it (picked; see the report of 2026-12-07), or bottom centre.</summary>
@@ -82,6 +85,34 @@ namespace Drakepg
 
         /// <summary>Slot `i`'s key or click: its action (a key also runs it on an off slot, which says why: "HP is full").</summary>
         public void Use(int i) => runs[i]?.Invoke();
+
+        // --- Keys held over from a fight (a 1 pressed for Attack as the fight ends must not drink a potion) ---
+
+        double keysBackAt = double.NegativeInfinity;
+        readonly bool[] letGo = { true, true, true, true };
+
+        /// <summary>
+        /// Whether a slot's key press counts: `sinceBack` real seconds after the room came back from a fight (huge when
+        /// it didn't), and `letGo`: the key was seen up since then. A click on a slot never asks.
+        /// </summary>
+        public static bool KeyAllowed(double sinceBack, bool letGo) => sinceBack >= KeyCalm && letGo;
+
+        /// <summary>The room came back from a fight at real time `now`: the four keys wait (KeyAllowed).</summary>
+        public void HoldKeys(double now)
+        {
+            keysBackAt = now;
+            for (int i = 0; i < letGo.Length; i++) letGo[i] = false;
+        }
+
+        /// <summary>Every frame: which slots' keys are up now (the raw key, not Controls.Held, which reads false while typing).</summary>
+        public void WatchKeys(Func<int, bool> down)
+        {
+            for (int i = 0; i < letGo.Length; i++)
+                if (!letGo[i] && !down(i)) letGo[i] = true;
+        }
+
+        /// <summary>Does a press of slot `i`'s key count at real time `now`?</summary>
+        public bool KeyLets(int i, double now) => KeyAllowed(now - keysBackAt, letGo[i]);
 
         public bool Shown
         {

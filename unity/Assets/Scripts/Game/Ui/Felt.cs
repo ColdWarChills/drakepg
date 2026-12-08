@@ -668,7 +668,30 @@ namespace Drakepg
         static Font title, body, bold, heavy;
         static Font Load(ref Font f, string name) => f != null ? f : f = Resources.Load<Font>("Fonts/" + name);
 
-        public static void Title(VisualElement e) => Set(e, Load(ref title, "Alegreya-ExtraBold"));
+        /// <summary>
+        /// The title font, built once without the font's pair spacing: the spacing Unity reads from Alegreya ExtraBold
+        /// opens a gap of most of a space after "e" before "f" and "g" ("De feated", "Be gin"); without it those words
+        /// close up, and the other pairs move by a pixel or two at title sizes.
+        /// </summary>
+        static UnityEngine.TextCore.Text.FontAsset titleAsset;
+
+        public static void Title(VisualElement e)
+        {
+            var f = Load(ref title, "Alegreya-ExtraBold");
+            if (f == null) return;
+            if (titleAsset == null)
+            {
+                titleAsset = UnityEngine.TextCore.Text.FontAsset.CreateFontAsset(f);
+                if (titleAsset != null) titleAsset.getFontFeatures = false;
+            }
+            if (titleAsset == null)
+            {
+                Set(e, f);
+                return;
+            }
+            e.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(titleAsset));
+            e.style.unityFontStyleAndWeight = FontStyle.Normal;
+        }
         public static void Body(VisualElement e) => Set(e, Load(ref body, "AlegreyaSans-Medium"));
         public static void Bold(VisualElement e) => Set(e, Load(ref bold, "AlegreyaSans-Bold"));
         public static void Heavy(VisualElement e) => Set(e, Load(ref heavy, "AlegreyaSans-ExtraBold"));
