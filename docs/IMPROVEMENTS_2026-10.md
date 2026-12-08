@@ -1281,3 +1281,16 @@ Seven points from Fable's look at the night's pictures, Gemini's read of ten of 
 - **A test:** `BootSplashTests.ABuiltGamePlaysItOncePerLaunch` sets the sound setting it needs and puts it back (it failed once with the editor muted).
 - **Checked:** EditMode 405 of 405 (399 + 6), run again by Fable; typecheck clean; `golden.json` identical; saves 2060 checks; a Windows build at 02:59. Pictures: `art/tests/tidy1/tidy1_sheet.png`, `old_class_page.png` / `new_class_page.png`, `old_quick_hover_full.png` / `new_quick_hover_full.png`, `new_spellbook_held_p1.png`, `new_fight_items_rest.png`.
 - **Not proven / left:** "1 turn" by test only; 16:10 not checked; the keys audit does not know the spellbook yet. Found, not fixed: a skill on cooldown in a fight still reads "Ready in N" without "turns".
+
+## Older small leftovers (2026-12-08; Unity, `claude/unity-port` 470753d)
+Ten points that earlier chats had written into PLANS as "found, not fixed", collected by a read-only helper and each checked against today's game first. Built by one advised-worker (1 advisor call), checked by Fable (two pictures, EditMode run again). Three were already fixed in bb49760 (a locked book's price line, "New skill book" twice, Thornwood Path's east arrow behind the tree).
+- **Esc in a fight's Skills or Items list goes back** to the main buttons, as everywhere else; a second Esc opens the fight menu (`BattleScreen.cs`, `menuShown`).
+- **"Ready in 2 turns"** on a skill's button too (one builder, `ReadyIn()`, for skills and the Items button).
+- **The dagger's hover** in a fight says "2 strikes", the card's and the button's words (`StrikesWords()`).
+- **"an Ice / an Earth / an Energy weapon"** in the generated skill tips and book texts (`src/data/skills.ts`, exported: 18 lines of `game.json`).
+- **Level-up page:** each point's words break only between its parts (no-break spaces, `RewardCards.KeepParts`); they still take two lines, the column is 158 px for about 200 px of words: fewer words or a smaller font is his call.
+- **The Thornheart's Heroic line** no longer leaves "once)." alone (`RoomScreen.HeroicLine`).
+- **A short loss card** has no empty band above its last line (`ResultScreen.cs`): the sheet is shorter; its title stays where it was, so the card sits a little high.
+- **Bank:** the grid draws a cell for every entry (a level book can arrive in a full bag: 31 of 30); a hover near the edge stays on the page (`Tooltip` got an opt-in page clamp, used by the bank only).
+- **Checked:** EditMode 410 of 410 (405 + 5), run again by Fable; typecheck, golden and saves unchanged; played in the editor (Esc in Skills, the cooldown words, the dagger hover); a Windows build at 03:34. Pictures: `art/tests/tidy2/tidy2_sheet.png`, `pair_esc_in_skills.png`, `pair_loss_short.png`, `pair_levelup.png`, `after/bank_overflow.png`.
+- **Not proven / left:** the bank hover's clamp has no picture; the Spire's "a {name} Sigil" may need "an" (not chapter 1).
