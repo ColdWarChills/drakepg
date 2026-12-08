@@ -1,0 +1,98 @@
+using System.IO;
+using Drakepg.Rules;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Drakepg.Tests
+{
+    /// <summary>
+    /// The class page's stance tries (job 7 of the 2026-12-07 playtest, tries only): the switch is off by default and then
+    /// the cards show today's drawn hero; each class has two tries of its own, and each try keeps the brief's limits
+    /// (elbows and knees bend the natural way, the sword arm never crosses the face, both soles on idle's ground line).
+    /// The limits need the baked moves (Resources/DollMotion/doll.json, the designer's PC only); without them they are skipped.
+    /// </summary>
+    public class StanceTryTests
+    {
+        [OneTimeSetUp]
+        public void Load()
+        {
+            Db.Load(File.ReadAllText(Path.Combine(Application.dataPath, "Resources/Data/game.json")));
+        }
+
+        [Test]
+        public void TheSwitchIsOffByDefault()
+        {
+            Assert.AreEqual(0, CreateScreen.StanceTry);
+            Assert.IsNull(CreateScreen.TryWeapon);
+        }
+
+        [Test]
+        public void OffTheCardsShowTodaysDrawnHero()
+        {
+            var root = new GameObject("stance test");
+            try
+            {
+                foreach (var cls in Db.Data.Classes)
+                {
+                    var fig = CreateScreen.CardFigure(root.transform, cls, 640, 500, 0.72f);
+                    Assert.IsFalse(fig.IsDoll, cls.Id);
+                    // the drawn hero in its weapon kind's ready stance (or the base picture), as before the tries
+                    var (art, _) = Figure.Rest(cls.Look.Bare[0], Db.Item(cls.Weapon));
+                    Assert.AreEqual(Art.Get(art), fig.Body.sprite, cls.Id);
+                    Assert.IsNull(fig.PoseName, cls.Id);
+                }
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void EveryClassHasTwoTriesOfItsOwn()
+        {
+            var stances = Db.Data.Doll.Stances;
+            var seen = new System.Collections.Generic.HashSet<string>();
+            foreach (var cls in Db.Data.Classes)
+            {
+                Assert.IsTrue(stances.TryGetValue(cls.Id, out var list), cls.Id);
+                Assert.AreEqual(2, list.Count, cls.Id);
+                foreach (var s in list) Assert.IsTrue(seen.Add(Newtonsoft.Json.JsonConvert.SerializeObject(s.Dirs) + s.Grip + s.Stride), cls.Id + ": a try the same as another");
+            }
+            // today's holds stay the default: the tries' grip turns are separate
+            foreach (var kv in Db.Data.Doll.Held) Assert.AreEqual(0, kv.Value.Turn, kv.Key);
+        }
+
+        [Test]
+        public void EveryTryKeepsTheLimits()
+        {
+            var path = Path.Combine(Application.dataPath, "Resources/DollMotion/doll.json");
+            if (!File.Exists(path)) Assert.Ignore("no baked moves on this PC");
+            var rig = DollRig.Make(Db.Data.Doll, JsonUtility.FromJson<DollMotionFile>(File.ReadAllText(path)), out var why);
+            Assert.IsNotNull(rig, why);
+            var idle = rig.Move("idle");
+            var pose = new DollPose(rig);
+            pose.Solve(idle, 0, null, 0, 0, 0);
+            // each sole's height in idle (idle's two feet stand a few texels apart)
+            var ground = new System.Collections.Generic.Dictionary<string, float>
+            {
+                ["near"] = DollStride.Sole(rig, pose, rig.IndexOf("foot_near")), ["far"] = DollStride.Sole(rig, pose, rig.IndexOf("foot_far")),
+            };
+            int I(string n) => rig.IndexOf(n);
+            foreach (var kv in Db.Data.Doll.Stances)
+                for (int t = 0; t < kv.Value.Count; t++)
+                {
+                    var s = kv.Value[t];
+                    var name = kv.Key + " try " + (char)('A' + t);
+                    pose.Stance(idle, (float)(s.Stride ?? 1), s.Dirs, (float)(s.Grip ?? 0));
+                    foreach (var side in new[] { "near", "far" })
+                    {
+                        var elbow = Mathf.DeltaAngle(pose.Dir(I($"arm_{side}_upper")), pose.Dir(I($"arm_{side}_lower")));
+                        Assert.That(elbow, Is.InRange(0f, 160f), $"{name}: {side} elbow bends backwards or folds through");
+                        var knee = Mathf.DeltaAngle(pose.Dir(I($"leg_{side}_upper")), pose.Dir(I($"leg_{side}_lower")));
+                        Assert.That(knee, Is.LessThanOrEqualTo(0.5f), $"{name}: {side} knee bends backwards");
+                        var sole = DollStride.Sole(rig, pose, I("foot_" + side));
+                        Assert.That(sole - ground[side], Is.InRange(-2f, 2f), $"{name}: {side} sole off idle's ground line");
+                    }
+                    Assert.IsFalse(pose.HeadOver, name + ": the sword arm crosses his face");
+                }
+        }
+    }
+}

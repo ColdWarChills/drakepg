@@ -67,6 +67,7 @@ namespace Drakepg
             if (nameInput != null) heroName = nameInput.Value;
             stepUi?.RemoveFromHierarchy();
             if (stepWorld != null) Object.Destroy(stepWorld.gameObject);
+            FreeTries();
             cards.Clear();
             nameInput = null;
             pickerShown = false;
@@ -185,10 +186,7 @@ namespace Drakepg
             card.Fill.sortingOrder = -1000;
             go.transform.position = Design.World(x, cy, 4);
             card.FigY = CardY + 215;
-            var weapon = Db.Item(cls.Weapon);
-            card.Fig = Figure.Create(stepWorld, x, card.FigY, cls.Look, 1, weapon);
-            card.Fig.SetScale(0.72f);
-            if (weapon != null && Db.WeaponKind(weapon) is "staff" or "wand") HeldInFront(card.Fig);
+            card.Fig = CardFigure(stepWorld, cls, x, card.FigY, 0.72f);
 
             // The frame, texts and click area are UI over the world-drawn fill and hero.
             var box = new VisualElement { pickingMode = PickingMode.Position };
@@ -238,6 +236,107 @@ namespace Drakepg
                 Ui.Text(box, x + 44 + barW + 10, cy, JsMath.Str(value), 15, Palette.Text, true, 0, 0.5f);
             }
         }
+
+        /// <summary>
+        /// A class card's hero, feet at (x, y), at `scale`: today's drawn hero holding the class's weapon in its ready
+        /// stance (StanceTry 0).
+        /// </summary>
+        public static Figure CardFigure(Transform parent, ClassDef cls, float x, float y, float scale)
+        {
+            if (StanceTry > 0)
+            {
+                var doll = TryFigure(parent, cls, x, y, scale);
+                if (doll != null) return doll;
+            }
+            var weapon = Db.Item(cls.Weapon);
+            var fig = Figure.Create(parent, x, y, cls.Look, 1, weapon);
+            fig.SetScale(scale);
+            if (weapon != null && Db.WeaponKind(weapon) is "staff" or "wand") HeldInFront(fig);
+            return fig;
+        }
+
+        /// <summary>
+        /// The class page's stance tries (job 7 of the 2026-12-07 playtest plan; tries only, waiting for his look): 0 today's
+        /// drawn hero; 1 try A, 2 try B: the paper hero standing in a stance of its own per class. Read only by the class
+        /// page; the fights, rooms and menus never read it.
+        /// </summary>
+        public static int StanceTry = 0;
+
+        /// <summary>The tries' control: StanceTry at this shows the paper hero in idle's first frame (no stance), to judge
+        /// a stance apart from the paper look.</summary>
+        public const int StanceControl = 3;
+
+        /// <summary>For the tries' pictures only: the weapon the tries hold instead of the class's (null: the class's).</summary>
+        public static string TryWeapon;
+
+        static readonly List<DollPaint> tryPaints = new List<DollPaint>();
+
+        /// <summary>Frees what the tries made for the class page (nothing while StanceTry is 0).</summary>
+        public static void FreeTries()
+        {
+            foreach (var p in tryPaints) p.Dispose();
+            tryPaints.Clear();
+        }
+
+        public override void Exit() => FreeTries();
+
+        /// <summary>
+        /// The paper hero for a card while StanceTry is on: dressed as a new hero of the class starts, standing in the
+        /// class's try (src/data/doll.ts `stances`) drawn once into its own picture (one picture, so a faded card fades it
+        /// evenly). Null if the paper hero can't be drawn (then today's figure).
+        /// </summary>
+        static Figure TryFigure(Transform parent, ClassDef cls, float x, float y, float scale)
+        {
+            var rig = DollHero.Rig(out var why);
+            if (rig == null) { Debug.Log("drakepg stance try: " + why); return null; }
+            var doll = Db.Data.Doll;
+            DollStance stance = null;
+            if (StanceTry != StanceControl && (doll.Stances == null || !doll.Stances.TryGetValue(cls.Id, out var list) || list.Count < StanceTry
+                || (stance = list[StanceTry - 1]) == null)) return null;
+            var player = Player.CreateNew("Try", cls.Id);
+            if (TryWeapon != null)
+            {
+                var g = player.MakeGear(TryWeapon);
+                player.Data.Gear.Add(g);
+                player.Equip(g.Uid);
+            }
+            DollPaint paint;
+            try { paint = new DollPaint(rig, DollHero.Look, DollHero.Kit, TryPad); }
+            catch (System.Exception e) { Debug.Log("drakepg stance try: " + e.Message); return null; }
+            tryPaints.Add(paint);
+            var dress = new DollDress(rig, doll, paint, DollHero.Look, DollHero.Kit);
+            dress.Dress(player);
+            var pose = new DollPose(rig);
+            var idle = rig.Move("idle");
+            if (stance == null) pose.Solve(idle, 0, null, 0, 0, 0);
+            else
+            {
+                var weapon = dress.Weapon;
+                var held = weapon != null ? DollGear.HeldOf(weapon, doll) : null;
+                var grip = held?.Tries != null && held.Tries.Count >= StanceTry ? held.Tries[StanceTry - 1] : stance.Grip ?? 0;
+                pose.Stance(idle, (float)(stance.Stride ?? 1), stance.Dirs, (float)grip);
+                // the rogue's second dagger: the same weapon square across the far fist
+                var art = weapon?.Art != null && Art.Has(weapon.Art) ? Art.Get(weapon.Art) : null;
+                var far = rig.IndexOf("hand_far");
+                if (stance.OffGrip is double off && art != null && far >= 0)
+                {
+                    var (size, pin, _) = DollGear.Hold(rig, doll, weapon, art.textureRect.size, DollGear.HeroTexels(rig, player.Look));
+                    var t = art.texture;
+                    var px = art.textureRect;
+                    // the near fist's grip spot mirrored across the far fist's drawing (the far fist is its mirror)
+                    var gripAt = new Vector2(rig.Size[far].x - rig.At[rig.Weapon].x, rig.At[rig.Weapon].y);
+                    paint.HoldOff(t, new Rect(px.x / t.width, px.y / t.height, px.width / t.width, px.height / t.height), size, pin, gripAt,
+                        pose.Dir(far) + 90 + (float)off);
+                }
+            }
+            paint.Draw(pose);
+            var fig = Figure.CreateDoll(parent, x, y, cls.Look, paint.Sprite);
+            fig.SetScale(scale);
+            return fig;
+        }
+
+        /// <summary>Room round the tries' picture for weapons held high or far out (texels: left, right, below, above).</summary>
+        static readonly Vector4 TryPad = new Vector4(500, 500, 0, 500);
 
         /// <summary>
         /// A staff is held across the body in the near hand: its whole picture drawn over the body (Figure draws a weapon

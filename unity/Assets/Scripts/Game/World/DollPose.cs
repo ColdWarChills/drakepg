@@ -501,6 +501,84 @@ namespace Drakepg
             UpdateHeadOver();
         }
 
+        /// <summary>
+        /// A standing stance for the class page's tries (DollStance; CreateScreen.StanceTry, off by default): `idle` at its
+        /// first frame, its legs' turns from straight down times `stride`, the pieces in `dirs` turned to their direction
+        /// (degrees, 0 forward, 90 up), the weapon square across the near fist turned by `grip`; then the whole body moved
+        /// up or down so the lowest sole stands where idle's does. Nothing else calls it: the moves never go through here.
+        /// </summary>
+        public void Stance(DollMove idle, float stride, IReadOnlyDictionary<string, double> dirs, float grip)
+        {
+            Solve(idle, 0, null, 0, 0, 0);
+            var ground = LowestSole();
+            // the legs: each ankle `stride` times as far from its hip joint across as in idle, at idle's height; the hips
+            // come down as far as a wider stance needs, each knee bends forward (two pieces solved to reach the ankle)
+            var legs = new[] { (StanceLegs[0], StanceLegs[1], DollStride.FootNames[0]), (StanceLegs[2], StanceLegs[3], DollStride.FootNames[1]) };
+            var s = rig.Motion.scale;
+            var targets = new Vector2[2];
+            float drop = 0;
+            for (int k = 0; k < 2; k++)
+            {
+                int up = rig.IndexOf(legs[k].Item1), low = rig.IndexOf(legs[k].Item2), foot = rig.IndexOf(legs[k].Item3);
+                if (up < 0 || low < 0 || foot < 0) return;
+                var h = P[up];
+                targets[k] = new Vector2(h.x + (P[foot].x - h.x) * stride, P[foot].y);
+                float l1 = (rig.At[low] - rig.Pin[up]).magnitude * s, l2 = (rig.At[foot] - rig.Pin[low]).magnitude * s;
+                var dx = targets[k].x - h.x;
+                var reach = (l1 + l2) * 0.97f;
+                if (Mathf.Abs(dx) < reach) drop = Mathf.Max(drop, (h.y - targets[k].y) - Mathf.Sqrt(reach * reach - dx * dx));
+                else drop = Mathf.Max(drop, h.y - targets[k].y);
+            }
+            hip.y -= Mathf.Max(0, drop);
+            Hang();
+            for (int k = 0; k < 2; k++)
+            {
+                int up = rig.IndexOf(legs[k].Item1), low = rig.IndexOf(legs[k].Item2), foot = rig.IndexOf(legs[k].Item3);
+                float l1 = (rig.At[low] - rig.Pin[up]).magnitude * s, l2 = (rig.At[foot] - rig.Pin[low]).magnitude * s;
+                var d = targets[k] - P[up];
+                var len = Mathf.Clamp(d.magnitude, Mathf.Abs(l1 - l2) + 1, l1 + l2 - 0.01f);
+                var bend = Mathf.Acos(Mathf.Clamp((l1 * l1 + len * len - l2 * l2) / (2 * l1 * len), -1, 1)) * Mathf.Rad2Deg;
+                var thigh = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg + bend;
+                var knee = P[up] + DollPose.Rot(Vector2.right * l1, thigh);
+                var shin = Mathf.Atan2(targets[k].y - knee.y, targets[k].x - knee.x) * Mathf.Rad2Deg;
+                A[up] = thigh - rig.Rest[up];
+                A[low] = shin - rig.Rest[low];
+            }
+            if (dirs != null)
+                foreach (var kv in dirs)
+                {
+                    var i = rig.IndexOf(kv.Key);
+                    if (i >= 0) A[i] = (float)kv.Value - rig.Rest[i];
+                }
+            // the feet stay flat on the ground as drawn in idle (their turn from the shin is not kept: the sole is)
+            var w = rig.Weapon;
+            var hand = rig.IndexOf("hand_near");
+            if (w >= 0 && hand >= 0) A[w] = Dir(hand) + 90 + grip - rig.Rest[w];
+            Sway();
+            Hang();
+            var lift = ground - LowestSole();
+            hip.y += lift;
+            Hang();
+            UpdateHeadOver();
+        }
+
+        /// <summary>The leg pieces a stance's stride scales (the feet keep idle's turn, flat on the ground).</summary>
+        public static readonly string[] StanceLegs = { "leg_near_upper", "leg_near_lower", "leg_far_upper", "leg_far_lower" };
+
+        /// <summary>A piece's axis now as a direction (degrees, 0 forward, 90 up).</summary>
+        public float Dir(int i) => A[i] + rig.Rest[i];
+
+        float LowestSole()
+        {
+            var low = float.MaxValue;
+            foreach (var name in DollStride.FootNames)
+            {
+                var f = rig.IndexOf(name);
+                if (f >= 0) low = Mathf.Min(low, DollStride.Sole(rig, this, f));
+            }
+            return low;
+        }
+
         /// <summary>A move's frame at time t (looped or held at its ends), two frames mixed: the baked pieces' angles.</summary>
         void Sample(DollMove m, float t, float[] into, out Vector2 hipAt, out float armW)
         {

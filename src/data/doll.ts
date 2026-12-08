@@ -58,6 +58,30 @@ export interface DollHeld {
   turn: number;
   /** Times the item's own `size` (default 1). */
   size?: number;
+  /**
+   * The class page's stance tries only (`DollStance`, try A then try B): this kind's grip turn in the fist instead of
+   * the stance's own `grip` (the wand on a mage stance made for the staff). Unused unless the tries are on.
+   */
+  tries?: number[];
+}
+
+/**
+ * A standing stance for the class page, as a try (job 7 of his 2026-12-07 playtest; nothing in the game uses it unless
+ * CreateScreen.StanceTry is 1 or 2). Built on the baked idle's first frame: the legs keep idle's angles, scaled by
+ * `stride` away from straight down, and come back to idle's ground line; the pieces in `dirs` are set to a direction of
+ * their own. The weapon sits square across the near fist (as in every baked move), turned by `grip`.
+ */
+export interface DollStance {
+  /** What the stance is, in a few words (from the references). */
+  idea: string;
+  /** The legs' share of idle's spread (1 = idle's, below 1 narrower, above 1 wider). */
+  stride?: number;
+  /** Pieces set apart from idle: their axis (pin to tip) as a direction in degrees, 0 forward as he faces right, 90 up. */
+  dirs: Record<string, number>;
+  /** The weapon's turn from square across the near fist, degrees, + counterclockwise (default 0). */
+  grip?: number;
+  /** A second weapon of the same kind square across the far fist turned by this much (the rogue's second dagger); unset: none. */
+  offGrip?: number;
 }
 
 export interface DollDef {
@@ -68,6 +92,8 @@ export interface DollDef {
   kits: string[];
   pieces: DollPieceDef[];
   held: Record<WeaponKind, DollHeld>;
+  /** The class page's stance tries per class id: try A, try B (DollStance). */
+  stances: Record<string, DollStance[]>;
 }
 
 export const DOLL: DollDef = {
@@ -78,7 +104,28 @@ export const DOLL: DollDef = {
     hammer: { turn: 0 },
     dagger: { turn: 0 },
     staff: { turn: 0 },
-    wand: { turn: 0 },
+    wand: { turn: 0, tries: [-75, -5] },
+  },
+  // Tries only (job 7): his right arm is the near one, its pieces `arm_near_*` / `hand_near`; the far arm is his left.
+  stances: {
+    warrior: [
+      { idea: 'plough: hilt by the right hip, point up and forward at the face', stride: 1.1, grip: -20,
+        dirs: { arm_near_upper: -100, arm_near_lower: -10, hand_near: -40, arm_far_upper: -80, arm_far_lower: -20, hand_far: -30 } },
+      { idea: 'high guard: the right arm raised forward, blade near upright in front of him', stride: 1.25, grip: -20,
+        dirs: { arm_near_upper: -60, arm_near_lower: 30, hand_near: 0, arm_far_upper: -100, arm_far_lower: -60, hand_far: -70 } },
+    ],
+    mage: [
+      { idea: 'staff stood near upright in the right fist, top leaning forward, the left fist raised to cast', stride: 0.8, grip: -40,
+        dirs: { arm_near_upper: -95, arm_near_lower: 25, hand_near: 25, arm_far_upper: -30, arm_far_lower: 60, hand_far: 70 } },
+      { idea: 'staff guard: both hands on it, low across the body, the head forward and up', stride: 1.2, grip: -20,
+        dirs: { arm_near_upper: -95, arm_near_lower: -20, hand_near: -45, arm_far_upper: -73, arm_far_lower: 20, hand_far: -5 } },
+    ],
+    rogue: [
+      { idea: 'knife guard: lead dagger high in front, the right one low by the hip, both points forward', stride: 1.15, grip: -10, offGrip: -30,
+        dirs: { arm_near_upper: -105, arm_near_lower: -15, hand_near: -50, arm_far_upper: -40, arm_far_lower: 20, hand_far: -20 } },
+      { idea: 'low crouch: the right dagger up by the chest, the lead one low and forward', stride: 1.4, grip: -40, offGrip: -20,
+        dirs: { arm_near_upper: -80, arm_near_lower: 40, hand_near: 10, arm_far_upper: -75, arm_far_lower: -20, hand_far: -40 } },
+    ],
   },
   pieces: [
     { name: 'hips', parent: null, slot: 'legs', size: [162, 127], pin: [80.54, 62.91], tip: [80.29, 31.42], order: 9 },

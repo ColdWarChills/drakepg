@@ -140,6 +140,34 @@ namespace Drakepg
             heldTop.Remove(piece);
         }
 
+        /// <summary>
+        /// The class page's stance tries only (CreateScreen.StanceTry): a second weapon in the far fist (the rogue's second
+        /// dagger), drawn just under that fist. `drawn` / `pinAt` its size and grip pin (px, y down, at the rig's scale),
+        /// `gripAt` where it sits on the far fist's drawing (px, y down), `dir` its direction (degrees, 0 forward, 90 up;
+        /// the art stands upright). A null drawing: none (the default; the moves never set one).
+        /// </summary>
+        public void HoldOff(Texture t, Rect r, Vector2 drawn, Vector2 pinAt, Vector2 gripAt, float dir)
+        {
+            offTex = t; offUv = r; offSize = drawn; offPin = pinAt; offGrip = gripAt; offDir = dir;
+            offHand = Array.IndexOf(Rig.Names, "hand_far");
+        }
+
+        Texture offTex;
+        Rect offUv;
+        Vector2 offSize, offPin, offGrip;
+        float offDir;
+        int offHand = -1;
+
+        /// <summary>The far fist's second weapon (HoldOff), if one is set: drawn before that fist.</summary>
+        void OffWeapon(DollPose pose, float s)
+        {
+            if (offTex == null || offHand < 0 || hidden[offHand]) return;
+            var at = pose.P[offHand] + Target + DollPose.Rot(new Vector2(offGrip.x - pin[offHand].x, pin[offHand].y - offGrip.y) * s, pose.A[offHand] + turn[offHand]);
+            pieceMat.mainTexture = offTex;
+            pieceMat.SetPass(piecePass);
+            Quad(-offPin.x * s, -(offSize.y - offPin.y) * s, (offSize.x - offPin.x) * s, offPin.y * s, at, offDir - 90, offUv);
+        }
+
         /// <summary>Per piece held in place of another: where its art's top really is (a share across, down), when found;
         /// looked up the first time it is asked for (WeaponEnds).</summary>
         readonly System.Collections.Generic.Dictionary<int, Vector2?> heldTop = new System.Collections.Generic.Dictionary<int, Vector2?>();
@@ -276,6 +304,7 @@ namespace Drakepg
             var s = Rig.Motion.scale;
             foreach (var i in Rig.DrawOrder)
             {
+                if (i == offHand) OffWeapon(pose, s);
                 if (i == glowPiece) Halo(pose, i, s);
                 Piece(pose, i, s, 1);
                 TopOf(pose, i, s);

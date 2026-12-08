@@ -585,6 +585,18 @@ namespace Drakepg.Rules
         public List<DollPieceDef> Pieces = new List<DollPieceDef>();
         /// <summary>Per weapon kind: how its art sits in the near fist in place of the kit's sword.</summary>
         public Dictionary<string, DollHeld> Held = new Dictionary<string, DollHeld>();
+        /// <summary>The class page's stance tries per class id (try A, try B); read only while CreateScreen.StanceTry is on.</summary>
+        public Dictionary<string, List<DollStance>> Stances = new Dictionary<string, List<DollStance>>();
+    }
+
+    /// <summary>A class page stance try (src/data/doll.ts DollStance): idle's legs scaled by `Stride`, pieces in `Dirs`
+    /// turned to a direction of their own (degrees, 0 forward, 90 up), the weapon square across the near fist turned by
+    /// `Grip`, and a second one across the far fist by `OffGrip` (null: none).</summary>
+    public class DollStance
+    {
+        public string Idea;
+        public double? Stride, Grip, OffGrip;
+        public Dictionary<string, double> Dirs = new Dictionary<string, double>();
     }
 
     /// <summary>A weapon kind in the paper hero's fist: an extra turn (degrees, + counterclockwise facing right) and a
@@ -593,6 +605,8 @@ namespace Drakepg.Rules
     {
         public double Turn;
         public double? Size;
+        /// <summary>The stance tries only: this kind's grip turn per try instead of the stance's own (null: the stance's).</summary>
+        public List<double> Tries;
     }
 
     /// <summary>One piece: its drawing's size, pin and axis tip, where it hangs on its parent (px, y down), drawing order,
