@@ -1,7 +1,7 @@
 {
   "name": "Drakepg.Game",
   "rootNamespace": "Drakepg",
-  "references": ["Drakepg.Rules", "PrimeTween.Runtime", "Unity.InputSystem", "UnityEngine.UI"],
+  "references": ["Drakepg.Rules", "Unity.InputSystem", "UnityEngine.UI"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

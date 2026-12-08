@@ -17,13 +17,6 @@
       },
       "hash": "aa5fc638d623f56178d50329d9ad8c541a57fe66"
     },
-    "com.kyrylokuzyk.primetween": {
-      "version": "1.4.11",
-      "depth": 0,
-      "source": "registry",
-      "dependencies": {},
-      "url": "https://registry.npmjs.org"
-    },
     "com.unity.burst": {
       "version": "1.8.31",
       "depth": 2,
