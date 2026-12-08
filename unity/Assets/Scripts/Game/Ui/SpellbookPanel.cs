@@ -33,12 +33,33 @@ namespace Drakepg
         const float KnownY = 268, KnownH = 52, KnownStep = 60;
         public const int KnownRows = 3;
         const float StripY = 452, StripH = 168;
+        /// <summary>The known pages' &lt; n / m &gt; on the "Known" header row (centre y), clear of the slot and known frames.</summary>
+        public const float PagerY = KnownY - 24;
 
         static readonly Color ActiveButton = Design.Hex(0x6b5320);
         static readonly Color HeldFrame = Design.Hex(0xd9a21b);
 
-        /// <summary>Remembered while the game runs, so the book reopens on the tab you left.</summary>
+        /// <summary>Remembered while one hero is played, so the book reopens on the tab you left (OpeningTab).</summary>
         static string rememberedTab = "yours";
+        static Player rememberedHero;
+
+        /// <summary>The tab the book opens on: the last one used with this hero; "yours" for a new or loaded hero (each is a new Player).</summary>
+        public static string OpeningTab(Player player)
+        {
+            if (rememberedHero != player)
+            {
+                rememberedHero = player;
+                rememberedTab = "yours";
+            }
+            return rememberedTab;
+        }
+
+        /// <summary>Use `tab` for this hero (the panel's tab buttons and Tab key; tests).</summary>
+        public static void RememberTab(Player player, string tab)
+        {
+            rememberedHero = player;
+            rememberedTab = tab;
+        }
 
         // --- The model: cells and what a click on one does (tests call these; the panel draws them) ---
 
@@ -64,8 +85,9 @@ namespace Drakepg
         }
 
         /// <summary>
-        /// What a click on `at` does with `held` in hand (null: nothing), in one or two words for the card's button; null
-        /// when it does nothing (an empty slot with nothing in hand).
+        /// What a click on `at` does with `held` in hand (null: nothing), in a few words for the card's button, naming the
+        /// skill in hand ("Put Spark Chain here", "Swap with Spark Chain"); null when it does nothing (an empty slot with
+        /// nothing in hand).
         /// </summary>
         public static string ActionLabel(Player player, string held, Cell at)
         {
@@ -76,9 +98,19 @@ namespace Drakepg
             }
             if (at.SkillId == held) return "Drop";
             var heldCarried = player.IsCarried(held);
-            if (at.Slot) return at.SkillId == null ? (heldCarried ? "Move here" : "Put here") : heldCarried ? "Swap" : "Put here";
-            return heldCarried ? "Swap" : "Pick up";
+            var name = ShortName(Db.Skill(held)?.Name ?? held);
+            if (at.Slot) return at.SkillId == null ? (heldCarried ? $"Move {name} here" : $"Put {name} here") : heldCarried ? $"Swap with {name}" : $"Put {name} here";
+            return heldCarried ? $"Swap with {name}" : "Pick up";
         }
+
+        /// <summary>The longest skill name the button takes whole (today's longest, "Expose Weakness", is 15).</summary>
+        public const int ButtonNameMax = 15;
+
+        /// <summary>A skill's name for the button: cut with "..." past ButtonNameMax so the button never wraps.</summary>
+        public static string ShortName(string name) => name.Length <= ButtonNameMax ? name : name.Substring(0, ButtonNameMax - 3).TrimEnd() + "...";
+
+        /// <summary>The card's button text size: smaller for a long label (a held skill's name in it), one line on the 230 px button.</summary>
+        public static int ButtonFont(string label) => label != null && label.Length > 18 ? 17 : 19;
 
         /// <summary>
         /// A click on `at` with `held` in hand: (what is in hand after, whether the loadout changed). Nothing in hand: a known
@@ -176,6 +208,7 @@ namespace Drakepg
             {
                 this.player = player;
                 this.onChange = onChange;
+                OpeningTab(player);
                 probe = SkillUi.Probe(player);
                 Modal = new UiModal(W, H, "Spellbook", () => { }, log: "spellbook");
                 Modal.EscTag();
@@ -197,7 +230,7 @@ namespace Drakepg
 
             void SetTab(string tab)
             {
-                rememberedTab = tab;
+                RememberTab(player, tab);
                 held = null;
                 Render();
             }
@@ -287,7 +320,7 @@ namespace Drakepg
                     }
                     else view = EmptySlot(c, x, SlotY, key, Clicker(i));
                     Hovers(view, i);
-                    Frame(c, i, x, SlotY, CellW, SlotH);
+                    Frame(c, i, x, SlotY, CellW, SlotH, key);
                 }
 
                 // Known, at home.
@@ -315,11 +348,12 @@ namespace Drakepg
                 }
                 if (pages > 1)
                 {
-                    var py = KnownY + KnownRows * KnownStep - 2;
-                    Ui.Text(c, W / 2, py + 2, $"{knownPage + 1} / {pages}", 15, Palette.TextDim, ax: 0.5f);
-                    new UiButton(c, W / 2 - 60, py + 10, "<", () => { knownPage--; cursor = Math.Min(cells.Count - 1, slots + knownPage * perPage); Render(); }, 40, 30, 16)
+                    // On the "Known" header row, between its name and the next-book line (under the grid it sat across the card).
+                    var py = PagerY;
+                    Ui.Text(c, W / 2, py, $"{knownPage + 1} / {pages}", 15, Palette.TextDim, ax: 0.5f, ay: 0.5f);
+                    new UiButton(c, W / 2 - 60, py, "<", () => { knownPage--; cursor = Math.Min(cells.Count - 1, slots + knownPage * perPage); Render(); }, 40, 30, 16)
                         .SetEnabled(knownPage > 0);
-                    new UiButton(c, W / 2 + 60, py + 10, ">", () => { knownPage++; cursor = Math.Min(cells.Count - 1, slots + knownPage * perPage); Render(); }, 40, 30, 16)
+                    new UiButton(c, W / 2 + 60, py, ">", () => { knownPage++; cursor = Math.Min(cells.Count - 1, slots + knownPage * perPage); Render(); }, 40, 30, 16)
                         .SetEnabled(knownPage < pages - 1);
                 }
 
@@ -364,13 +398,51 @@ namespace Drakepg
                 Card();
             });
 
-            void Frame(VisualElement c, int index, float x, float y, float w, float h)
+            void Frame(VisualElement c, int index, float x, float y, float w, float h, string key = null)
             {
                 var f = Ui.Rect(c, x - 5, y - 5, w + 10, h + 10, new Color(0, 0, 0, 0), 12, 3, Felt.Brown);
+                f.pickingMode = PickingMode.Ignore;
+                f.Add(HeldMarks(w + 10, key));
                 frames[index] = f;
             }
 
-            /// <summary>The frames: gold round the skill in hand, ink round the key pick.</summary>
+            /// <summary>
+            /// What the skill in hand adds to its frame (hidden until then; its own colours, FeltPass.Keep): an ink ring over
+            /// the frame with an ochre line inside it, and the game's ink key pill saying "in hand" on the top edge, right
+            /// side (the slot's number tag is on the left). `fw`: the frame's width.
+            /// </summary>
+            static VisualElement HeldMarks(float fw, string key)
+            {
+                var marks = new VisualElement { pickingMode = PickingMode.Ignore, name = "in hand" };
+                marks.AddToClassList(FeltPass.Keep);
+                marks.style.position = Position.Absolute;
+                marks.style.left = marks.style.top = marks.style.right = marks.style.bottom = 0;
+                marks.style.display = DisplayStyle.None;
+                VisualElement Ring(float inset, float width, Color color, float round)
+                {
+                    var r = new VisualElement { pickingMode = PickingMode.Ignore };
+                    r.AddToClassList(FeltPass.Keep);
+                    r.style.position = Position.Absolute;
+                    r.style.left = r.style.top = r.style.right = r.style.bottom = inset;
+                    Ui.Round(r, round);
+                    Ui.Border(r, width, color);
+                    marks.Add(r);
+                    return r;
+                }
+                Ring(-4, 4, Felt.Ink, 12);
+                Ring(0, 3, HeldFrame, 8);
+                const string word = "in hand";
+                var pill = Mathf.Round(word.Length * 15 * 0.62f) + 10;
+                // SewnButton centres a pill wider than its dot on the dot's place: its left edge lands at `left`.
+                var left = fw - 8 - pill - 14;
+                Felt.SewnButton(marks, left + (pill - 26) / 2 + 3, -13, word);
+                // A slot's number key again, over the rings (the tile's own sits under them): the tile's spot (-7, -9)
+                // seen from inside the held frame (5 px out, a 4 px ring).
+                if (key != null) Felt.SewnButton(marks, -7 + 1, -9 + 1, key);
+                return marks;
+            }
+
+            /// <summary>The frames: the skill in hand in ink with an ochre line and its "in hand" tag; plain ink round the key pick.</summary>
             void Marks()
             {
                 var cells = Cells(player);
@@ -378,7 +450,9 @@ namespace Drakepg
                 {
                     var inHand = held != null && index < cells.Count && cells[index].SkillId == held;
                     f.style.display = inHand || index == cursor ? DisplayStyle.Flex : DisplayStyle.None;
-                    Ui.Border(f, inHand ? 4 : 3, inHand ? HeldFrame : Felt.Brown);
+                    Ui.Border(f, inHand ? 4 : 3, inHand ? Felt.Ink : Felt.Brown);
+                    var marks = f.Q("in hand");
+                    if (marks != null) marks.style.display = inHand ? DisplayStyle.Flex : DisplayStyle.None;
                 }
             }
 
@@ -393,7 +467,7 @@ namespace Drakepg
                 Ui.Rect(strip, GridX - 8, StripY, W - 2 * GridX + 16, StripH, new Color(0, 0, 0, 0.18f), 10);
                 const float bx = W - GridX - 128;
                 var action = ActionLabel(player, held, at);
-                var main = new UiButton(strip, bx, StripY + 50, action ?? "Empty slot", Clicker(cursor), 230, 54, 19);
+                var main = new UiButton(strip, bx, StripY + 50, action ?? "Empty slot", Clicker(cursor), 230, 54, ButtonFont(action));
                 main.SetEnabled(action != null);
                 UiKeys.Confirm(main);
                 if (id == null)
@@ -518,17 +592,31 @@ namespace Drakepg
             var text = payoff != null ? $"{s.FullDescription}\n<b>{Ui.Colored(payoff, Palette.TextGold)}</b>" : s.FullDescription;
             Ui.Text(c, CardX + 8, CardY + 124, text, 18, Palette.Text, wrap: CardW - 16);
             var y = CardY + 240;
-            var lines = new List<(string text, Color color)>
-            {
-                (entry.Group == "level" ? $"Learned at level {entry.Level}" : "Not found yet", Palette.TextDim),
-            };
-            if (entry.Group != "level") foreach (var src in entry.Sources) lines.Add(("· " + src, Palette.Text));
+            var lines = HintLines(entry).Select((l, i) => (l, i == 0 ? Palette.TextDim : Palette.Text)).ToList();
             if (entry.Group != "level" && player.Level < entry.Level) lines.Add(($"Needs level {entry.Level} to read", Design.Hex(0xd9604a)));
             foreach (var (line, color) in lines)
             {
                 Ui.Text(c, CardX + 8, y, line, 17, color, wrap: CardW - 16);
                 y += 28;
             }
+        }
+
+        /// <summary>
+        /// A skill still to find, where from: a level skill in the words the first tab and the sheet use ("Level 7: Stone
+        /// Skin book", Hub.NextSkill), and its state when it says more ("its book is in your bag"); a book: "Not found yet",
+        /// then where.
+        /// </summary>
+        public static List<string> HintLines(Books.Entry entry)
+        {
+            if (entry.Group == "level")
+            {
+                var lines = new List<string> { $"Level {entry.Level}: {entry.Skill.Name} book" };
+                var head = $"Level {entry.Level}: ";
+                var src = entry.Sources?.FirstOrDefault();
+                if (src != null && src.StartsWith(head)) lines.Add("· " + char.ToUpper(src[head.Length]) + src.Substring(head.Length + 1));
+                return lines;
+            }
+            return new List<string> { "Not found yet" }.Concat(entry.Sources.Select(s => "· " + s)).ToList();
         }
     }
 }

@@ -43,6 +43,9 @@ namespace Drakepg.Tests
         [Test]
         public void ABuiltGamePlaysItOncePerLaunch()
         {
+            // Sound on, whatever the editor's setting is (a muted one loads no clip); TearDown puts it back.
+            Saves.Muted = false;
+            Saves.Volume = 100;
             Assert.IsTrue(BootSplash.Begin(null, false, false, false, Plain), "the launch");
             Assert.IsFalse(BootSplash.Begin(null, false, false, false, Plain), "back to the title later");
             Assert.IsFalse(BootSplash.Begin(null, false, false, false, Plain));

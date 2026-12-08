@@ -63,7 +63,7 @@ namespace Drakepg.Tests
             var held = Click(p, null, "spark_chain");
             Assert.AreEqual("spark_chain", held);
             CollectionAssert.AreEqual(new[] { "light_bolt", "mend", "frost_lance", "play_dead", "earth_bolt" }, p.Data.Loadout);
-            Assert.AreEqual("Put here", SpellbookPanel.ActionLabel(p, held, SpellbookPanel.Cells(p)[IndexOf(p, "mend")]));
+            Assert.AreEqual("Put Spark Chain here", SpellbookPanel.ActionLabel(p, held, SpellbookPanel.Cells(p)[IndexOf(p, "mend")]));
             held = Click(p, held, "mend");
             Assert.IsNull(held);
             CollectionAssert.AreEqual(new[] { "light_bolt", "spark_chain", "frost_lance", "play_dead", "earth_bolt" }, p.Data.Loadout);
@@ -71,7 +71,7 @@ namespace Drakepg.Tests
             Assert.IsTrue(SpellbookPanel.Cells(p).Any(c => !c.Slot && c.SkillId == "mend"), "Mend went down to Known");
             // Reorder: a carried skill, then another slot: the two trade places, and the fight's order follows.
             held = Click(p, null, "earth_bolt");
-            Assert.AreEqual("Swap", SpellbookPanel.ActionLabel(p, held, SpellbookPanel.Cells(p)[0]));
+            Assert.AreEqual("Swap with Earth Bolt", SpellbookPanel.ActionLabel(p, held, SpellbookPanel.Cells(p)[0]));
             held = ClickCell(p, held, 0);
             Assert.IsNull(held);
             CollectionAssert.AreEqual(new[] { "earth_bolt", "spark_chain", "frost_lance", "play_dead", "light_bolt" }, p.Data.Loadout);
@@ -109,7 +109,7 @@ namespace Drakepg.Tests
             Assert.IsNull(SpellbookPanel.ActionLabel(p, null, SpellbookPanel.Cells(p)[free]));
             Assert.AreEqual(((string)null, false), SpellbookPanel.Act(p, null, SpellbookPanel.Cells(p)[free]));
             var hand = Click(p, null, "frost_lance");
-            Assert.AreEqual("Move here", SpellbookPanel.ActionLabel(p, hand, SpellbookPanel.Cells(p)[free]));
+            Assert.AreEqual("Move Frost Lance here", SpellbookPanel.ActionLabel(p, hand, SpellbookPanel.Cells(p)[free]));
             ClickCell(p, hand, free);
             Assert.AreEqual("frost_lance", p.Data.Loadout.Last());
             Assert.AreEqual(8, p.KnownSkills.Count);

@@ -274,7 +274,7 @@ namespace Drakepg.Rules
         {
             if (sourceIndex == null || indexedData != Db.Data) BuildSources();
             if (sourceIndex.TryGetValue(skillId, out var found) && found.Count > 0) return found;
-            return new List<string> { ReadLevelOf(Db.Skill(skillId)) >= 20 ? "Class quest at level 20 (later)" : "Later in the story" };
+            return new List<string> { ReadLevelOf(Db.Skill(skillId)) >= 20 ? "A class quest at level 20" : "Later in the story" };
         }
 
         static void BuildSources()

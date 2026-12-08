@@ -255,7 +255,7 @@ export function bookSources(skillId: string): string[] {
   if (!sourceIndex) sourceIndex = buildSources();
   const found = sourceIndex.get(skillId);
   if (found?.length) return found;
-  return readLevelOf(db.skill(skillId)) >= 20 ? ['Class quest at level 20 (later)'] : ['Later in the story'];
+  return readLevelOf(db.skill(skillId)) >= 20 ? ['A class quest at level 20'] : ['Later in the story'];
 }
 
 function buildSources(): Map<string, string[]> {

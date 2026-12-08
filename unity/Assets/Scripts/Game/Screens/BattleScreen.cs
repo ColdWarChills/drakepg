@@ -1594,14 +1594,14 @@ namespace Drakepg
 
         /// <summary>
         /// The Items button's small line, hover and whether it opens. An item keeps the turn, then items rest
-        /// (Battle.ItemRestLeft): while they rest the button is off and reads "Ready in N", as a skill on cooldown does.
-        /// `hurt`: the gate lesson asks for its potion (only while items are ready). A No Potions floor: as before (it
-        /// opens, its rows are off and say why).
+        /// (Battle.ItemRestLeft): while they rest the button is off and reads "Ready in 2 turns" ("Ready in 1 turn"; a
+        /// skill on cooldown keeps its short "Ready in N"). `hurt`: the gate lesson asks for its potion (only while items
+        /// are ready). A No Potions floor: as before (it opens, its rows are off and say why).
         /// </summary>
         public static (string sub, string hover, bool enabled) ItemsButtonText(int restLeft, int rest, bool noItems, bool hurt)
         {
             if (noItems) return (null, null, true);
-            if (restLeft > 0) return ($"Ready in {restLeft}", ItemRuleLine(rest), false);
+            if (restLeft > 0) return ($"Ready in {restLeft} turn{(restLeft == 1 ? "" : "s")}", ItemRuleLine(rest), false);
             if (hurt) return ("Drink a potion!", "Health Potion: refills all your HP and MP in this fight.", true);
             return (null, ItemRuleLine(rest), true);
         }

@@ -204,13 +204,16 @@ namespace Drakepg.Tests
             for (int left = Db.B.ItemRest; left > 0; left--)
             {
                 Assert.AreEqual(left, b.ItemRestLeft);
-                Assert.AreEqual(($"Ready in {left}", rule, false), Now(), "resting: off, counting down like a skill's cooldown");
+                Assert.AreEqual(($"Ready in {left} turn{(left == 1 ? "" : "s")}", rule, false), Now(), "resting: off, counting down its turns");
                 p.Data.Hp = p.MaxHp;
                 b.Defend();
             }
             Assert.AreEqual(((string)null, rule, true), Now(), "ready again");
             // The gate lesson's ask, only while items are ready.
             Assert.AreEqual("Drink a potion!", BattleScreen.ItemsButtonText(0, 3, false, true).sub);
+            // The rest's words (tidy 2026-12-08): turns, one or more.
+            Assert.AreEqual("Ready in 2 turns", BattleScreen.ItemsButtonText(2, 3, false, false).sub);
+            Assert.AreEqual("Ready in 1 turn", BattleScreen.ItemsButtonText(1, 3, false, false).sub);
             Assert.AreEqual("A potion keeps your turn. Then potions rest 1 turn.", BattleScreen.ItemRuleLine(1));
         }
 

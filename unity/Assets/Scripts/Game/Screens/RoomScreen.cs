@@ -1934,38 +1934,45 @@ namespace Drakepg
             RefreshQuickBar();
         }
 
-        (string title, string body) DashTip()
+        (string title, string body) DashTip() => DashTipText(dash, QuickBar.TagText("dash"));
+        (string title, string body) PotionTip() => PotionTipText(P, Controls.Label("potion"));
+        (string title, string body) ManaTip() => ManaTipText(P, Controls.Label("mana"));
+        (string title, string body) RecallTip() => RecallTipText(P, room.Id, Controls.Label("recall"));
+
+        // The quick bar's hovers (tidy 2026-12-08): the title is the thing's name and its key ("Health Potion · Key 1"); the
+        // first line always says what it does (a potion: its bag card's words); a second line says why it can't be used
+        // now, when that is so.
+
+        static string KeyTitle(string name, string key) => $"{name} · Key {key}";
+
+        static string Lines(string does, string why) => why == null ? does : does + "\n" + why;
+
+        public static (string title, string body) DashTipText(Rules.Dash dash, string key)
         {
             var t = Db.B.Dash;
-            return ($"Dash ({QuickBar.TagText("dash")})",
-                $"A quick burst the way you walk. Free where no monster roams; else {t.Charges} charges, each back in {JsMath.Str(t.RechargeSeconds)} s.");
+            var does = $"A quick burst the way you walk. Free where no monster roams; else {t.Charges} charges, each back in {JsMath.Str(t.RechargeSeconds)} s.";
+            return (KeyTitle("Dash", key), Lines(does, dash != null && !dash.Ready ? "No charge yet: wait for one to come back." : null));
         }
 
-        (string title, string body) PotionTip()
+        public static (string title, string body) PotionTipText(Player p, string key) =>
+            DrinkTip(p, key, RoomPotion(p) ?? "health_potion", HealthPotions(p), p.Hp >= p.MaxHp, "Your HP is full.");
+
+        public static (string title, string body) ManaTipText(Player p, string key) =>
+            DrinkTip(p, key, RoomManaPotion(p) ?? "mana_potion", ManaPotions(p), p.Mp >= p.MaxMp, "Your MP is full.");
+
+        static (string title, string body) DrinkTip(Player p, string key, string id, int count, bool full, string fullText)
         {
-            var key = Controls.Label("potion");
-            var id = RoomPotion(P);
-            if (id == null) return ($"Health Potion ({key})", "No health potions. Shops sell them.");
             var d = Db.Item(id);
-            if (P.Hp >= P.MaxHp) return ($"{d.Name} ({key})", "Your HP is full.");
-            return ($"{d.Name} ({key})", $"Drinks one: +{JsMath.Str(Math.Min(d.Restore.Hp.Value, P.MaxHp - P.Hp))} HP. {HealthPotions(P)} in the bag.");
+            var why = count <= 0 ? "None left. Shops sell them." : full ? fullText : null;
+            return (KeyTitle(d.Name, key), Lines(d.Description, why));
         }
 
-        (string title, string body) ManaTip()
+        public static (string title, string body) RecallTipText(Player p, string roomId, string key)
         {
-            var key = Controls.Label("mana");
-            var id = RoomManaPotion(P);
-            if (id == null) return ($"Mana Potion ({key})", "No mana potions. Shops sell them.");
-            var d = Db.Item(id);
-            if (P.Mp >= P.MaxMp) return ($"{d.Name} ({key})", "Your MP is full.");
-            return ($"{d.Name} ({key})", $"Drinks one: +{JsMath.Str(Math.Min(d.Restore.Mp.Value, P.MaxMp - P.Mp))} MP. {ManaPotions(P)} in the bag.");
-        }
-
-        (string title, string body) RecallTip()
-        {
-            var key = Controls.Label("recall");
-            var (town, reason) = Travel.RecallCheck(P, room.Id);
-            return ($"Recall Scroll ({key})", reason ?? $"Back to {town.Name}, one way. {P.CountItem(Travel.RecallScroll)} left.");
+            var d = Db.Item(Travel.RecallScroll);
+            var town = p.Data.LastTown != null ? Db.Room(p.Data.LastTown) : null;
+            var does = town != null ? $"Back to {town.Name}, one way." : "Back to the last town you visited, one way.";
+            return (KeyTitle(d.Name, key), Lines(does, Travel.RecallCheck(p, roomId).reason));
         }
 
         /// <summary>Counts, off states, the dash's charges and the keys follow the bag, HP/MP and Options (redrawn only on a change); hidden under a window.</summary>

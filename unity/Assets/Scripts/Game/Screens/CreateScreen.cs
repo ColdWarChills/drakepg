@@ -383,7 +383,8 @@ namespace Drakepg
                     c.Fill.transform.localScale = new Vector3(c.Scale, c.Scale, 1);
                     c.Fill.color = new Color(1, 1, 1, a);
                     c.Fig.SetScale(0.72f * c.Scale);
-                    c.Fig.SetAlpha(a);
+                    // The hero stays solid on a card that is not picked (the card itself dims): faded part by part, the
+                    // weapon showed through the hand and the grip's fist copy as a darker disc (his note, 2026-12-07).
                     PlaceFigure(c, 0);
                 }, Ease.BackOut);
                 if (on && feedback)
