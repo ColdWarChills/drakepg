@@ -50,6 +50,7 @@ namespace Drakepg
             var grow = !won && data.Tower == null ? DefeatGrow() : 0;
             go.transform.position = Design.World(cx, Design.Height / 2 + grow / 2, 4);
             var panel = go.AddComponent<SpriteRenderer>();
+            sheet = panel;
             panel.sprite = Felt.PatchSprite(first != null ? 860 : 720, (first != null ? 600 : 520) + grow, 77, Felt.Patch.Menu());
             panel.sortingOrder = SheetOrder;
             panel.color = new Color(1, 1, 1, 0);
@@ -362,19 +363,28 @@ namespace Drakepg
                 var max = grit >= Db.B.Grit.Max ? " (max)" : "";
                 Row("Grit", new List<VisualElement> { Word($"+{Math.Round(grit * 100)}% damage against it next time{max}", 20, Palette.TextGood, false) });
             }
+            // A short card (few rows): the last lines follow the rows up and the sheet ends that much sooner, so no empty
+            // band is left above them (the old rule kept them at 486 whatever the rows above).
+            var lift = Mathf.Max(0, 486 - (y + 4));
             // Unspent stat points: one line, over where you go.
             if (RoomScreen.PointsHint(Session.Player) is string hint)
             {
-                var pointsY = Mathf.Max(486, y + 4);
+                var pointsY = Mathf.Max(486 - lift, y + 4);
                 var line = Ui.Text(Root, cx, pointsY, hint, 20, Palette.TextGold, true, 0.5f, 0.5f);
                 line.style.opacity = 0;
                 Anim.Float(0, 1, 0.25f, a => line.style.opacity = a, Ease.Linear, 0.35f + shown * 0.15f);
                 y = pointsY + LineStep - 4;
             }
             var wake = ToRoom(RoomArrival.Spawn(data.Wake.RoomId, (float)data.Wake.X, (float)data.Wake.Y, woke: true));
-            var lineY = Mathf.Max(486, y + 4);
+            var lineY = Mathf.Max(486 - lift, y + 4);
             // A tall card (a wrapped weak row): the button steps down rather than crowd the line.
-            var buttonY = Mathf.Max(Mathf.Min(570 + DefeatGrow(), lineY + 56), lineY + 46);
+            var buttonY = Mathf.Max(Mathf.Min(570 + DefeatGrow() - lift, lineY + 56), lineY + 46);
+            if (lift > 0 && sheet != null)
+            {
+                var grow = DefeatGrow();
+                sheet.sprite = Felt.PatchSprite(720, 520 + grow - lift, 77, Felt.Patch.Menu());
+                sheet.transform.position = Design.World(cx, Design.Height / 2 + (grow - lift) / 2, 4);
+            }
             Ui.Text(Root, cx, lineY, WakeLine(Db.Room(data.Wake.RoomId).Name, data.Fire, data.GoldLost, Palette.TextBad), 21, Palette.TextDim, false, 0.5f, 0.5f);
             var button = WakeButton(Root, cx, buttonY, wake, 0.7f);
             button.style.opacity = 0;
@@ -403,6 +413,9 @@ namespace Drakepg
 
         /// <summary>The paper sheet's sorting order; confetti falls just under it, over the rays (-31000).</summary>
         const int SheetOrder = -30000, BehindSheet = SheetOrder - 500;
+
+        /// <summary>The paper sheet (a short loss card makes it shorter once its rows are laid out).</summary>
+        SpriteRenderer sheet;
 
         /// <summary>The height of one extra line on the loss card.</summary>
         const float LineStep = 34;

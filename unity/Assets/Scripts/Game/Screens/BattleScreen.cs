@@ -212,6 +212,8 @@ namespace Drakepg
         readonly List<string> log = new List<string>();
         VisualElement menu;
         List<MenuButton> menuButtons = new List<MenuButton>();
+        /// <summary>The list on the buttons now ("main", "skills", "items"; null while a turn plays): Esc in a list goes back.</summary>
+        string menuShown;
         /// <summary>The holder of the button just used (it punches out while the others drop away).</summary>
         VisualElement pressedHolder;
         /// <summary>Status chips already on screen (side -> ids), so only new ones pop in.</summary>
@@ -471,10 +473,12 @@ namespace Drakepg
         public override void Tick(float dt)
         {
             layers?.Tick(Design.Width / 2, dt);
-            // The fight's menu: Esc opens it (once a flash or hit pause is over), closes Options over it, or resumes.
+            // The fight's menu: Esc opens it (once a flash or hit pause is over), closes Options over it, or resumes. In the
+            // Skills or Items list it goes back to the main buttons first, as Esc goes back everywhere else.
             if (InputEnabled && Keys.Pressed(Key.Escape))
             {
-                if (!paused) RequestPause();
+                if (!paused && !busy && UiModal.Top == null && (menuShown == "skills" || menuShown == "items")) ShowMenu("main");
+                else if (!paused) RequestPause();
                 else if (UiModal.Top != null && UiModal.Top != pauseMenu) UiModal.Top.Escape();
                 else Resume();
             }
@@ -1504,7 +1508,7 @@ namespace Drakepg
             var deals = hit != null && !hit.Absorbed && hit.PerHit > 0;
             var gear = deals ? battle.GearPayoffNow() + battle.BoonPayoffNow() : 0;
             var combo = payoff != null && deals ? $" · COMBO {SkillUi.BonusSize(payoff.Bonus + gear)}" : gear > 0 ? $" · +{JsMath.Round(gear * 100)}%" : "";
-            var sub = cd > 0 ? $"Ready in {cd}" : $"{fresh}{JsMath.Str(skill.MpCost)} MP{(kind != null ? $" · {kind}" : "")}{(effect != null ? $" · {EffectLabels[effect]}" : "")}{match}{combo}";
+            var sub = cd > 0 ? ReadyIn(cd) :$"{fresh}{JsMath.Str(skill.MpCost)} MP{(kind != null ? $" · {kind}" : "")}{(effect != null ? $" · {EffectLabels[effect]}" : "")}{match}{combo}";
             // Each skill's own drawing (scripts/ui_icons.py), else a related one or one by kind.
             var icon = SkillUi.Icon(skill);
             return new MenuButton
@@ -1595,16 +1599,25 @@ namespace Drakepg
         /// <summary>
         /// The Items button's small line, hover and whether it opens. An item keeps the turn, then items rest
         /// (Battle.ItemRestLeft): while they rest the button is off and reads "Ready in 2 turns" ("Ready in 1 turn"; a
-        /// skill on cooldown keeps its short "Ready in N"). `hurt`: the gate lesson asks for its potion (only while items
+        /// skill on cooldown says it the same way, ReadyIn). `hurt`: the gate lesson asks for its potion (only while items
         /// are ready). A No Potions floor: as before (it opens, its rows are off and say why).
         /// </summary>
         public static (string sub, string hover, bool enabled) ItemsButtonText(int restLeft, int rest, bool noItems, bool hurt)
         {
             if (noItems) return (null, null, true);
-            if (restLeft > 0) return ($"Ready in {restLeft} turn{(restLeft == 1 ? "" : "s")}", ItemRuleLine(rest), false);
+            if (restLeft > 0) return (ReadyIn(restLeft), ItemRuleLine(rest), false);
             if (hurt) return ("Drink a potion!", "Health Potion: refills all your HP and MP in this fight.", true);
             return (null, ItemRuleLine(rest), true);
         }
+
+        /// <summary>A button's small line while it waits: "Ready in 2 turns", "Ready in 1 turn" (items resting, a skill's cooldown).</summary>
+        public static string ReadyIn(int turns) => $"Ready in {turns} turn{(turns == 1 ? "" : "s")}";
+
+        /// <summary>
+        /// A several-strike Attack in the hover, in the words the Attack button and the weapon's card use (Items.AttackRule's
+        /// Short, "2 strikes"); `hits` when the weapon has no rule of its own.
+        /// </summary>
+        public static string StrikesWords(ItemDef weapon, int hits) => Items.AttackRule(weapon)?.Short ?? $"{hits} strikes";
 
         /// <summary>The rule in one line, with the game's number: "A potion keeps your turn. Then potions rest 3 turns."</summary>
         public static string ItemRuleLine(int rest) =>
@@ -1623,8 +1636,8 @@ namespace Drakepg
             if (hit.Absorbed) what = $"it absorbs {el.Trim()}: heals it";
             else if (hit.PerHit <= 0) what = $"no damage: immune to {el.Trim()}";
             // A dagger's strikes: each one's damage ("~2 x 14 dmg"), or the sum when a shell breaks partway.
-            else if (hit.Hits > 1 && hit.Differ) what = $"{hit.Hits} quick strikes, ~{JsMath.Str(hit.Total)} {el}dmg in all{effect}";
-            else if (hit.Hits > 1) what = $"{hit.Hits} quick strikes, ~{hit.Hits} x {JsMath.Str(hit.PerHit)} {el}dmg{effect}";
+            else if (hit.Hits > 1 && hit.Differ) what = $"{StrikesWords(p.Weapon, hit.Hits)}, ~{JsMath.Str(hit.Total)} {el}dmg in all{effect}";
+            else if (hit.Hits > 1) what = $"{StrikesWords(p.Weapon, hit.Hits)}, ~{hit.Hits} x {JsMath.Str(hit.PerHit)} {el}dmg{effect}";
             else what = $"~{JsMath.Str(hit.PerHit)} {el}dmg{effect}";
             var deals = !hit.Absorbed && hit.PerHit > 0;
             var proc = p.Weapon?.Proc;
@@ -1672,6 +1685,7 @@ namespace Drakepg
         /// <summary>`turnStart`: the hero's turn begins (Attack pops up with a ring and a sound, the rest slide up after it).</summary>
         void ShowMenu(string which, bool turnStart = false)
         {
+            menuShown = which;
             menu.Clear();
             MarkEnemyHit(null);
             pressedHolder = null;
@@ -1990,6 +2004,7 @@ namespace Drakepg
             // A new round: wet paper dries a step, frost fades (looks only). Not on a free drink: no round passed.
             if (paper != null && !free) paper.Turn();
             menuButtons = new List<MenuButton>();
+            menuShown = null;
             DropMenu();
             RestoreLog();
             if (!free) FadeIntent(false);

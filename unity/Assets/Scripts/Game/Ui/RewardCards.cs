@@ -137,6 +137,12 @@ namespace Drakepg
             return parts.Count == 0 ? null : string.Join(", ", parts);
         }
 
+        /// <summary>
+        /// The words under a stat wrap only between their parts, never inside one ("+1% hit, +0.5% crit," over "+1% dodge",
+        /// not "+1%" over "dodge"): the spaces inside a part don't break. Null stays null.
+        /// </summary>
+        public static string KeepParts(string words) => words?.Replace(" ", " ").Replace(", ", ", ");
+
         /// <summary>Backspace as drawn on the Undo button's key dot.</summary>
         const string UndoTag = "←";
 
@@ -232,7 +238,7 @@ namespace Drakepg
                     Ui.Text(root, x, ButtonY, $"{Player.StatLabels[k]}  {value}", 20, purpose == null ? Palette.TextDim : Palette.Text, true, 0.5f, 0.5f);
                 }
                 // What a point gives this hero, in numbers (two short lines at most).
-                Ui.Text(root, x, PurposeY, PointWords(player, k) ?? NoUse, 15, Palette.TextDim, false, 0.5f, 0, wrap: 150, align: TextAnchor.UpperCenter);
+                Ui.Text(root, x, PurposeY, KeepParts(PointWords(player, k)) ?? NoUse, 15, Palette.TextDim, false, 0.5f, 0, wrap: 150, align: TextAnchor.UpperCenter);
             }
             return title;
         }

@@ -3739,7 +3739,7 @@ namespace Drakepg
             var text = rematch
                 ? $"It is back. There is no running from this fight.\nRematch: {Math.Round(Db.B.BossRepeatRewards * 100)}% XP and gold, full loot{(Features.On(P, "sigils") ? " (Sigils drop more often from bosses)" : "")}." +
                   (heroic
-                      ? $"\nHeroic: +{h.Levels} levels, +{Math.Round((h.Damage - 1) * 100)}% damage and a new move ({def.Heroic.Text.TrimEnd('.', ' ')})." +
+                      ? $"\n{HeroicLine(h, def.Heroic.Text)}" +
                         $"\nHeroic pays full XP and gold, {h.LootRolls} gear rolls."
                       : "")
                 : $"{opening}There is no running from this fight.";
@@ -3758,6 +3758,18 @@ namespace Drakepg
                 UiKeys.Confirm(new UiButton(modal.Content, 260, y, "Fight", () => { modal.Close(); StartBossBattle(); }, 220));
                 UiKeys.Cancel(new UiButton(modal.Content, 500, y, "Not yet", () => modal.Close(), 220));
             }
+        }
+
+        /// <summary>
+        /// The rematch card's Heroic line: "Heroic: +3 levels, +25% damage and a new move (Seed Burst every 4th move: Spores
+        /// and Poison at once)." Its last two words are held together (a no-break space), so a wrapped line never leaves
+        /// "once)." alone.
+        /// </summary>
+        public static string HeroicLine(HeroicTuning h, string move)
+        {
+            var line = $"Heroic: +{h.Levels} levels, +{Math.Round((h.Damage - 1) * 100)}% damage and a new move ({move.TrimEnd('.', ' ')}).";
+            var last = line.LastIndexOf(' ');
+            return last > 0 ? line.Substring(0, last) + " " + line.Substring(last + 1) : line;
         }
 
         void StartBossBattle(bool heroic = false)

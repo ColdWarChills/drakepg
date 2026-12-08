@@ -500,7 +500,7 @@ function familySkill(shape: FamilyShape, element: Element): SkillDef {
     readLevel: BALANCE.books.levels[element],
     family: shape,
     description: `${hits} ${effect}`,
-    tip: `+${Math.round(BALANCE.books.match * 100)}% with a ${label} weapon.`,
+    tip: `+${Math.round(BALANCE.books.match * 100)}% with ${/^[AEIOU]/.test(label) ? 'an' : 'a'} ${label} weapon.`,
     mpCost: n.mpCost,
     cooldown: n.cooldown,
     kind: 'damage',

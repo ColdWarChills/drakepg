@@ -72,9 +72,10 @@ namespace Drakepg
                 onChange?.Invoke();
             }
 
+            // Every entry gets a cell, even past the slots (a level book is handed over into a full bag).
             void Grid(float left, List<Entry> list, int slots, Func<Entry, string> move)
             {
-                for (int i = 0; i < slots; i++)
+                for (int i = 0; i < Math.Max(slots, list.Count); i++)
                 {
                     float x = left + (i % cols) * (Cell + Gap), y = GridY + (i / cols) * (Cell + Gap);
                     if (i >= list.Count)
@@ -86,9 +87,10 @@ namespace Drakepg
                     ItemUi.Icon(c, x + Cell / 2, y + Cell / 2, Cell, entry.Def, entry.Gear);
                     if (entry.Qty > 1) Ui.Text(c, x + Cell - 5, y + Cell - 3, entry.Qty.ToString(), 15, null, true, 1, 1, stroke: true);
                     var hit = Ui.Rect(c, x, y, Cell, Cell, Color.clear, 8, 0, null, true);
-                    // A named piece shows all its lines (its boon is the point of it); the rest their first.
-                    if (ItemUi.IsNamed(entry.Def)) Tooltip.Attach(hit, () => ItemUi.TipText(entry.Def, entry.Gear));
-                    else Tooltip.Attach(hit, ItemUi.ItemName(entry.Def, entry.Gear), ItemUi.ItemLines(entry.Def, entry.Gear).FirstOrDefault() ?? "");
+                    // A named piece shows all its lines (its boon is the point of it); the rest their first. The note stays
+                    // on the page (by the left edge it hung off the paper).
+                    if (ItemUi.IsNamed(entry.Def)) Tooltip.Attach(hit, () => ItemUi.TipText(entry.Def, entry.Gear), c);
+                    else Tooltip.Attach(hit, () => (ItemUi.ItemName(entry.Def, entry.Gear), ItemUi.ItemLines(entry.Def, entry.Gear).FirstOrDefault() ?? ""), c);
                     hit.RegisterCallback<PointerEnterEvent>(_ => hit.style.backgroundColor = Hover);
                     hit.RegisterCallback<PointerLeaveEvent>(_ => hit.style.backgroundColor = Color.clear);
                     hit.RegisterCallback<PointerDownEvent>(e =>
@@ -109,8 +111,9 @@ namespace Drakepg
 
             // The bag: every slot it has, in rows as wide as the bank's.
             int bagSlots = Db.B.BagSlots;
-            int bagRows = (bagSlots + cols - 1) / cols;
-            Grid(BagX, Entries(player.Data.Gear, player.Data.Inventory), bagSlots,
+            var bagEntries = Entries(player.Data.Gear, player.Data.Inventory);
+            int bagRows = (Math.Max(bagSlots, bagEntries.Count) + cols - 1) / cols;
+            Grid(BagX, bagEntries, bagSlots,
                 e => e.Gear != null ? Bank.DepositGear(player, e.Gear.Uid) : Bank.DepositItem(player, e.ItemId));
             float bagFoot = GridY + bagRows * Cell + (bagRows - 1) * Gap + 26;
             Ui.Text(c, BagX, bagFoot, $"{N(player.Gold)} g", 18, Palette.TextGold, true, 0, 0.5f);

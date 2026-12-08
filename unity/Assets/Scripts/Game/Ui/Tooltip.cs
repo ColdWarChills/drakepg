@@ -20,16 +20,20 @@ namespace Drakepg
         public static void Attach(VisualElement e, string title, string body) => Attach(e, () => (title, body));
 
         /// <summary>`text` is read when the tooltip opens, so it can show numbers that change during a fight.</summary>
-        public static void Attach(VisualElement e, Func<(string title, string body)> text)
+        public static void Attach(VisualElement e, Func<(string title, string body)> text) => Attach(e, text, null);
+
+        /// <summary>As Attach, but the note stays inside `page` left to right (the bank's page: a note by its edge cell
+        /// would hang off the paper).</summary>
+        public static void Attach(VisualElement e, Func<(string title, string body)> text, VisualElement page)
         {
             e.pickingMode = PickingMode.Position;
-            e.RegisterCallback<PointerEnterEvent>(_ => Show(e, text()));
-            e.RegisterCallback<PointerDownEvent>(_ => Show(e, text()));
+            e.RegisterCallback<PointerEnterEvent>(_ => Show(e, text(), page));
+            e.RegisterCallback<PointerDownEvent>(_ => Show(e, text(), page));
             e.RegisterCallback<PointerLeaveEvent>(_ => Hide(e));
             e.RegisterCallback<DetachFromPanelEvent>(_ => Hide(e));
         }
 
-        static void Show(VisualElement anchor, (string title, string body) text)
+        static void Show(VisualElement anchor, (string title, string body) text, VisualElement page = null)
         {
             Hide(null);
             var root = GameRoot.I?.DesignRoot;
@@ -63,7 +67,14 @@ namespace Drakepg
                 var r = root.WorldToLocal(anchor.worldBound);
                 var h = box.resolvedStyle.height;
                 if (float.IsNaN(h)) return;
-                var x = Mathf.Clamp(r.center.x - Width / 2, Margin, Design.Width - Width - Margin);
+                float lo = Margin, hi = Design.Width - Width - Margin;
+                if (page?.panel != null)
+                {
+                    var p = root.WorldToLocal(page.worldBound);
+                    lo = Mathf.Max(lo, p.xMin + Margin);
+                    hi = Mathf.Max(lo, Mathf.Min(hi, p.xMax - Width - Margin));
+                }
+                var x = Mathf.Clamp(r.center.x - Width / 2, lo, hi);
                 var y = r.yMax + Gap;
                 if (y + h > Design.Height - Margin) y = r.yMin - Gap - h;
                 var spot = ClearOf(root, new Rect(x, Mathf.Max(Margin, y), Width, h), r);
