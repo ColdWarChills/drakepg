@@ -23,7 +23,7 @@ namespace Drakepg
     /// </summary>
     public class Stage3D : MonoBehaviour
     {
-        /// <summary>The test switch (cheat menu or a chat's Drive). Off by default: nothing below runs.</summary>
+        /// <summary>The test switch (set from a chat through the Unity MCP, e.g. Editor/Stage3DTest.cs; no in-game toggle). Off by default: nothing below runs.</summary>
         public static bool On = false;
         /// <summary>The stage of the screen on now (null: flat).</summary>
         public static Stage3D Current { get; private set; }

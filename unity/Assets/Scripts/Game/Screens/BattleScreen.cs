@@ -3688,7 +3688,7 @@ namespace Drakepg
             f.Squash(guarded ? 0.97f : 0.86f - weight * 0.12f, guarded ? 1.02f : 1.08f + weight * 0.08f, 0.26f);
             // Rocked back by the blow, the head snapping after.
             f.Pose(guarded ? -3 : -(9 + weight * 34 + (e.Crit ? 8 : 0)), guarded ? 0.5f : 0.2f + weight, 0.16f);
-            if (Stage3D.Current is Stage3D stage) StageHit(stage, e, f, targetSide, hx, hy, dir, weight, big, guarded || dull, chain.Finisher);
+            if (Stage3D.Current is Stage3D stage) StageHit(stage, e, f, targetSide, hx, hy, dir, weight, big, guarded || e.Effect == "immune" || e.Damage <= 0, chain.Finisher);
             UiMotion.Jolt(targetSide == "player" ? heroHud : enemyHud, (guarded || dull ? 3 : 5) + weight * 22 + (e.Crit ? 5 : 0));
 
             // Monsters spill blood (or chips, or wisps): more for heavier blows, a gush for the last one.
