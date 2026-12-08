@@ -18,6 +18,7 @@ namespace Drakepg
         class Part
         {
             public Transform Slide, Turn;
+            public SpriteRenderer R;
             public Rules.ScenePart Data;
             public float X, Width, Phase;
         }
@@ -59,10 +60,22 @@ namespace Drakepg
                 r.flipX = data.Flip;
                 if (data.Tint is long tint) r.color = Design.Hex(tint);
                 r.sortingOrder = data.Front ? front++ : back++;
-                layers.parts.Add(new Part { Slide = slide, Turn = turn, Data = data, X = x, Width = size.x * s, Phase = x * 0.013f });
+                layers.parts.Add(new Part { Slide = slide, Turn = turn, R = r, Data = data, X = x, Width = size.x * s, Phase = x * 0.013f });
             }
             layers.Tick(heroX, 0);
             return layers;
+        }
+
+        /// <summary>The view's left edge at which a part looks the way its x says (drifting clouds: the room's start).</summary>
+        float Home(Part p) => p.Data.Move == "drift" ? 0 : Mathf.Clamp(p.X - Design.Width / 2, 0, maxView);
+
+        /// <summary>
+        /// The parts for the paper theatre test (Stage3D): each one's root, picture, data, and the design x of the view's
+        /// middle where it looks the way its x says.
+        /// </summary>
+        public IEnumerable<(Transform root, SpriteRenderer picture, Rules.ScenePart data, float home)> Parts()
+        {
+            foreach (var p in parts) yield return (p.Slide, p.R, p.Data, Home(p) + Design.Width / 2);
         }
 
         /// <summary>`left`: the view's left edge in a wide room (0 in a one-screen room).</summary>
@@ -94,8 +107,9 @@ namespace Drakepg
                 // Where the view stands when this part looks the way its x says: centred on it in a wide room (drifting
                 // clouds: the room's start, they keep to the sky over the view); the view's distance from there slides
                 // the part by its depth, like the hero's own small follow.
-                var home = p.Data.Move == "drift" ? 0 : Mathf.Clamp(p.X - Design.Width / 2, 0, maxView);
-                var shift = (left - home + view) * (1 - (float)p.Data.Depth);
+                var home = Home(p);
+                // The paper theatre test (Stage3D) stands the parts at real depths: the camera makes the slide.
+                var shift = Stage3D.Active ? 0 : (left - home + view) * (1 - (float)p.Data.Depth);
                 var pos = p.Slide.position;
                 pos.x = (p.X + shift - Design.Width / 2) / Design.PixelsPerUnit;
                 p.Slide.position = pos;

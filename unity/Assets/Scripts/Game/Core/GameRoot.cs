@@ -118,6 +118,8 @@ namespace Drakepg
         }
 
         SpriteRenderer[] bars;
+        /// <summary>The letterbox bars (the paper theatre test, World/Stage3D.cs, moves them while it draws).</summary>
+        internal SpriteRenderer[] Bars => bars;
         /// <summary>Camera zoom (1 = the whole 1280x720 design area).</summary>
         float zoom = 1;
 

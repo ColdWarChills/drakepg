@@ -331,6 +331,8 @@ namespace Drakepg
             var background = back.TowerFloor > 0 ? Tower.FlightOf(back.TowerFloor).Background ?? zone.Background : zone.Background;
             // A room built from paper parts is fought in its own parts (still, the moving ones moving), lit by its light.
             room = back.TowerFloor > 0 || !Db.HasRoom(back.RoomId) ? null : Db.Room(back.RoomId);
+            // The paper theatre test (World/Stage3D.cs, off unless Stage3D.On): the Thornheart fight only.
+            var stage = back.TowerFloor == 0 && monster.Id == "thornheart" ? Stage3D.Begin(this, GroundY, -150, Design.Width / 2) : null;
             if (room?.Scene != null) layers = RoomLayers.Build(World, room.Scene, Design.Width / 2, BgRaise);
             else Backdrop.Draw(World, background, zone.Backdrop, BgRaise);
             var foeFigure = Figure.Create(World, Design.Width + 200, GroundY, monster.Look, -1);
@@ -361,6 +363,7 @@ namespace Drakepg
             foe.ReadWeapons();
             hero.Apply();
             foe.Apply();
+            if (stage != null) Stage3DSetup.Fight(stage, layers, () => hero?.Fig, () => foe?.Fig);
 
             heroHud = UiMotion.Layer(Root, "hero-hud");
             enemyHud = UiMotion.Layer(Root, "enemy-hud");
@@ -2116,6 +2119,9 @@ namespace Drakepg
 
         async Task Play(BattleEvent e, BattleEvent prev, BattleEvent next)
         {
+            // Paper theatre test: the card turns once round as its move starts (not waited for: timing as before).
+            if (Stage3D.Current is Stage3D stage && !SameMove(prev, e) && (e.Kind == "hit" || e.Kind == "miss") && FighterOf(e.Source)?.Fig is Figure actor)
+                stage.Flip(actor);
             await PlayEvent(e, new Chain { First = !SameMove(prev, e), Last = next == null || !SameMove(e, next), Finisher = finishers.Contains(e),
                 Grand = finishers.Contains(e) && (monster.Boss || e.Source == "enemy") });
             // An enemy action resolves the player's guard and the boss's wind-up.
@@ -3541,6 +3547,18 @@ namespace Drakepg
             }
         }
 
+        /// <summary>Paper theatre test: the card springs back, the camera pushes in on a crit, paper scraps and coins fly.</summary>
+        void StageHit(Stage3D stage, BattleEvent e, Fighter f, string targetSide, float hx, float hy, int dir, float weight, bool big, bool soft, bool finisher)
+        {
+            stage.Bend(f.Fig, dir, soft ? 0.1f : Mathf.Clamp01(weight * 1.6f + (big ? 0.35f : 0)));
+            if (e.Crit) stage.CritPush(dir);
+            var enemy = targetSide == "enemy";
+            var colors = enemy ? new[] { Design.Hex(monster.Look.Color), Design.Hex(monster.Look.Accent), Design.Hex(monster.Look.Color) * 1.3f } : null;
+            var scraps = soft ? 3 : Mathf.RoundToInt(7 + weight * 22 + (e.Crit ? 8 : 0) + (finisher ? 16 : 0));
+            var coins = enemy && !soft ? (finisher ? 9 : e.Crit ? 4 : 2) : 0;
+            stage.Burst(new Vector2(hx, hy), 1, colors, scraps, coins, dir);
+        }
+
         void Impact(BattleEvent e, Style style, Chain chain)
         {
             var targetSide = Other(e.Source);
@@ -3670,6 +3688,7 @@ namespace Drakepg
             f.Squash(guarded ? 0.97f : 0.86f - weight * 0.12f, guarded ? 1.02f : 1.08f + weight * 0.08f, 0.26f);
             // Rocked back by the blow, the head snapping after.
             f.Pose(guarded ? -3 : -(9 + weight * 34 + (e.Crit ? 8 : 0)), guarded ? 0.5f : 0.2f + weight, 0.16f);
+            if (Stage3D.Current is Stage3D stage) StageHit(stage, e, f, targetSide, hx, hy, dir, weight, big, guarded || dull, chain.Finisher);
             UiMotion.Jolt(targetSide == "player" ? heroHud : enemyHud, (guarded || dull ? 3 : 5) + weight * 22 + (e.Crit ? 5 : 0));
 
             // Monsters spill blood (or chips, or wisps): more for heavier blows, a gush for the last one.

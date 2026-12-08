@@ -208,8 +208,12 @@ namespace Drakepg
             labels = Layer("labels");
             ui = Layer("ui");
 
+            // The paper theatre test (World/Stage3D.cs, off unless Stage3D.On): Brindlemoor only. Its ground picture's
+            // houses stand at row 560, the walk band's front is depth 1, the horizon high above (true sizes match today's).
+            var stage = room.Id == "brindlemoor" ? Stage3D.Begin(this, Bottom, -400, W / 2) : null;
             if (room.Scene != null) layers = RoomLayers.Build(World, room.Scene, Design.Width / 2, 0, W);
             else Backdrop.Draw(World, room.Background, room.Backdrop);
+            if (stage != null) Stage3DSetup.Room(stage, layers, W, 560);
             screenSpace = new GameObject("screen").transform;
             screenSpace.SetParent(World, false);
             if (room.Ambient != null) Fx.Ambient(screenSpace, room.Ambient);
@@ -234,6 +238,11 @@ namespace Drakepg
             dash = new Dash(Db.B.Dash, mobs.Count == 0);
             BuildUi(data.Via != "battle");
             RefreshQuests();
+            if (stage != null)
+            {
+                stage.Hero = () => player?.Fig;
+                stage.FollowLabels(labels, prompt);
+            }
 
             SaveLocation();
             PreloadNeighbours();
@@ -2940,6 +2949,8 @@ namespace Drakepg
                 a.Label.style.left = a.X;
                 a.Label.style.top = a.Y - a.Height * s - 8;
             }
+            // Paper theatre test: where it stands on the stage, at its true size (the stage's perspective does the shrink).
+            Stage3D.Current?.Ground(a.Fig, a.Y, s / Mathf.Max(0.01f, a.Scale));
         }
 
         void ClampToWalk(Actor a, float minX = Edge, float maxX = float.NaN)
