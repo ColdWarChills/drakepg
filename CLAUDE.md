@@ -37,7 +37,7 @@ Only when the advisor tool is on (`/advisor fable`: a stronger model that reads 
 
 ## Conventions
 - Phaser 4, not 3. Before using an unfamiliar Phaser API, check `node_modules/phaser/skills/` (incl. `v3-to-v4-migration`) or `node_modules/phaser/types/phaser.d.ts`.
-- Game rules in `src/game/` stay Phaser-free so they can be tested/simulated headless.
+- **Rules are written in C# only** (the designer, 2026-12-09: "we're cutting TS"): new rule work goes into `unity/Assets/Scripts/Rules` alone. `src/game/` is frozen and is deleted in its own job (`docs/PLANS.md`, "the rules in C# only"); `src/data` stays the content source (`npm run export-data`). Where a line below names a `src/game` file beside a C# one, the C# one counts. From the first C#-only rule change on, `npm run sim`, `npm run pace` and the fight part of `ParityTests` no longer speak for the game: retire that test then and check win rates in C#.
 - Content is data in `src/data/`; add ids there, never hardcode content in scenes.
 - Tuning numbers go in `BALANCE` in `src/config.ts`.
 - Changing `PlayerData` requires bumping `SAVE_VERSION` and a `migrate()` step, in both loaders, with a kept save and the field list: follow `docs/SAVE_FORMAT.md` (`npm run saves` and Unity's `SaveFormatTests` fail otherwise). A new flag (a found room, a taken prize) is a key in `prizes` or `visited`, not a new field. From the demo on, no save field or data id is renamed or removed.
