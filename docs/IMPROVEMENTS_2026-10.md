@@ -1357,3 +1357,10 @@ The designer: "2D sprites in 3D space (2.5D paper theatre), not 3D models ... a 
 - **Pictures and clips:** `art/tests/stage3d/` in the unity-port worktree (git-ignored): `fight_old_vs_new.png`, `room_old_vs_new.png`, `fight_new.mp4`, `fight_old.mp4`, `room_new.mp4`, `room_old.mp4`; the same seeded fight in both.
 - **Checked:** compile clean, EditMode 429 of 429; with the switch off the room and the fight match the pictures taken before the change; the hero ends his turn unmirrored, sword in the same fist (3x crop); no new pops between frames.
 - **Not proven / limits:** at rest it looks like today plus shadows; the flip's paper back and the bend are often hidden under the game's own white hit flash; the town's props are part of one picture, so no own depth or shadow; the town's shadows are thin streaks; exit markers and the game's older effects stay on the flat plane and sit a little off in pans; clicking with the mouse is not corrected while the stage is up; not in a Windows build.
+
+
+## The plan file on a diet (2026-12-11)
+
+- **What:** `docs/PLANS.md` went from 737 KB to about 180 KB, so a new chat starts cheaper. 886 finished, closed or replaced lines moved word for word into `docs/PLANS_ARCHIVE_2026-12.md`; what they leave open stayed in PLANS, copied word for word where it sat in a long line.
+- **Checked:** a script compared the two files with the old one: every old line is in one of the two.
+- **Over the 150 KB aim of the 2026-12-08 handoff:** the rest is proposals and open calls, kept on purpose.
