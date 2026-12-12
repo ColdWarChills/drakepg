@@ -61,8 +61,8 @@ The same bots, with one thing changed each time (The Thornheart, Pocket, 200 fig
 
 What they say about the four points above:
 
-1. **Board.** The 29.5% measures the bot, which never lines a recipe up. The number that counts: even the good bot fires 0.5 to 0.8 Specials a boss fight on Board against 2 to 3 with Pocket. Board as built is close to a fight without a Special.
-2. **Defend.** Taking the refund away does not fix it: the good bot still wins 95 to 99%. The cause is the 6 s cooldown, shorter than the 7.6 s between the boss's moves, so every hit can be defended. Only the hit before Root Crush would become a choice.
+1. **Board.** No bot measures it. Neither bot lines a recipe up (the good bot saves blocks for a Special only with Pocket), so the 29.5% and the 0.5 to 0.8 Specials a boss fight on Board are what falls into place by chance. How often a person fires a Board Special, only play can tell.
+2. **Defend.** Even with no refund at all the good bot wins 90 to 99% (Pocket 94.5 to 99.5%, Board 90.5 to 97%), so the milder change proposed above (a refund only on heavy hits) does less. The cause is the 6 s cooldown, shorter than the 7.6 s between the boss's moves, so every hit can be defended. Only the hit before Root Crush would become a choice.
 3. **A faster feed.** It cannot go in alone. At a block every 2 s the plain bot wins 87 to 98% and the boss falls in 39 to 54 s; with nine slots at 1.5 s it is 98 to 100% and 30 to 44 s, and the Boar falls in 6 s. More blocks is more damage, so the boss's HP or the strength of runs is set again in the same step.
 4. **Boss length.** A real miss, a small one. That hands off beats the Boar is the plan's own target (at least 90%), not a fault.
 
