@@ -21,3 +21,4 @@ transcripts/
 # scripts/gemini.cmd output: the agy log holds the account email
 *.agy_log.txt
 *.gemini_err.txt
+docs/review/media/

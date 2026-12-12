@@ -1,0 +1,59 @@
+{
+  "id": "2026-12-12_2316_calls-claude-made-that-you-have-not-seen",
+  "at": "2026-12-12T23:16:33",
+  "job": "the loop: step 1",
+  "kind": "decision",
+  "title": "Calls Claude made that you have not seen",
+  "line": "Six calls I made in the design sheet while you were away. The feed, the road and the walk-in are built in the rules but not yet seen on screen; the chest, the drops and the rogue's kind are planned. Dislike any and I change it.",
+  "state": "built",
+  "cards": [
+    {
+      "id": "2026-12-12_2316_calls-claude-made-that-you-have-not-seen#the-feed",
+      "name": "The feed",
+      "state": "built",
+      "line": "9 slots, a block every 1.5 s (1.3 s in a boss's second half), six blocks to start. I told you these on 2026-12-12 \"unless you name other numbers\"; you named none.",
+      "numbers": [
+        "9 slots",
+        "1.5 s a block",
+        "6 to start"
+      ]
+    },
+    {
+      "id": "2026-12-12_2316_calls-claude-made-that-you-have-not-seen#how-the-road-ends",
+      "name": "How the road ends",
+      "state": "built",
+      "line": "Tier I ends in an Elite Hulking Thornback Boar. Tier II ends in the Thornheart with the twist Fury (it starts with War Cry), and every monster on tier II is moved up the level curve.",
+      "numbers": [
+        "Tier I: Elite boar",
+        "Tier II: Thornheart + Fury"
+      ]
+    },
+    {
+      "id": "2026-12-12_2316_calls-claude-made-that-you-have-not-seen#the-next-monster-walks-in",
+      "name": "The next monster walks in",
+      "state": "built",
+      "line": "When one falls, the next walks in for 1.2 s: blocks keep dropping, kinds with no attack can be played, attacks and the weapon wait, and its first cast starts when it arrives. Built in the rules; not yet seen on screen.",
+      "numbers": [
+        "1.2 s walk-in"
+      ]
+    },
+    {
+      "id": "2026-12-12_2316_calls-claude-made-that-you-have-not-seen#the-chest",
+      "name": "The chest",
+      "state": "planned",
+      "line": "A chest gives the next thing you do not own, in a fixed order, so no lap ends with nothing. When the list is done the chest says so."
+    },
+    {
+      "id": "2026-12-12_2316_calls-claude-made-that-you-have-not-seen#no-rolled-numbers-no-gold",
+      "name": "No rolled numbers, no gold",
+      "state": "planned",
+      "line": "Drops in step 1 are block-only items: no rolled numbers and no gold. A drop has to move something the fight already counts (runs of 1, 2 and 3, Specials, Defends, seconds a monster), shown in a bot table."
+    },
+    {
+      "id": "2026-12-12_2316_calls-claude-made-that-you-have-not-seen#the-rogue-s-third-kind",
+      "name": "The rogue's third kind",
+      "state": "planned",
+      "line": "The rogue gets a third kind in place of a second weapon kind: the data has none for the rogue, and one would need new art."
+    }
+  ]
+}

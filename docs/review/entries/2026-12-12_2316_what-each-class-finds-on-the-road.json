@@ -1,0 +1,199 @@
+{
+  "id": "2026-12-12_2316_what-each-class-finds-on-the-road",
+  "at": "2026-12-12T23:16:35",
+  "job": "the loop: job 2, skills and loot",
+  "kind": "skills",
+  "title": "What each class finds on the road",
+  "line": "Fifteen things the hero can find on the Thornwood road, none built yet. Each is one idea with its starting numbers; the bots will show which ones really change how the row is played, and a drop that only raises the win rate is not loot.",
+  "state": "planned",
+  "cards": [
+    {
+      "id": "2026-12-12_2316_what-each-class-finds-on-the-road#sunder",
+      "group": "Warrior",
+      "name": "Sunder",
+      "tag": "Kind",
+      "line": "Expose on a run of 2 (50%) and 3 (100%), 3 turns.",
+      "numbers": [
+        "Runs of 1 / 2 / 3: 0.24 / 0.58 / 1.05",
+        "Chest: tier I, first"
+      ],
+      "icon": "skill_sunder"
+    },
+    {
+      "id": "2026-12-12_2316_what-each-class-finds-on-the-road#bash",
+      "group": "Warrior",
+      "name": "Bash",
+      "tag": "Kind",
+      "line": "Pushes the enemy's cast back 0 / 1.5 / 3.5 s.",
+      "numbers": [
+        "Runs of 1 / 2 / 3: 0.24 / 0.58 / 1.05",
+        "Blunt",
+        "Chest: tier II, third"
+      ],
+      "icon": "skill_shield_bash"
+    },
+    {
+      "id": "2026-12-12_2316_what-each-class-finds-on-the-road#warbreaker",
+      "group": "Warrior",
+      "name": "Warbreaker",
+      "tag": "Special",
+      "line": "35% harder against an enemy under half HP.",
+      "numbers": [
+        "Pattern 1-3-1",
+        "Power 1.65",
+        "Chest: tier II, second"
+      ]
+    },
+    {
+      "id": "2026-12-12_2316_what-each-class-finds-on-the-road#axe",
+      "group": "Warrior",
+      "name": "Axe",
+      "tag": "Weapon",
+      "line": "A run of 2 hits 20% harder. Slower, heavier swings. Same damage a second as the sword.",
+      "numbers": [
+        "Swing 3.0 s",
+        "Power 0.34",
+        "Chest: tier II, first"
+      ],
+      "icon": "wpn_stormcleaver"
+    },
+    {
+      "id": "2026-12-12_2316_what-each-class-finds-on-the-road#frost",
+      "group": "Mage",
+      "name": "Frost",
+      "tag": "Kind",
+      "line": "Chill on a run of 2 (50%) and 3 (100%), 2 turns; in the block fight Chill slows the enemy's cast by 20%.",
+      "numbers": [
+        "Runs of 1 / 2 / 3: 0.26 / 0.63 / 1.10",
+        "Ice",
+        "Chest: tier I, first"
+      ],
+      "icon": "skill_frost_lance"
+    },
+    {
+      "id": "2026-12-12_2316_what-each-class-finds-on-the-road#spark",
+      "group": "Mage",
+      "name": "Spark",
+      "tag": "Kind",
+      "line": "Many small hits; Shock on a run of 2 (50%) and 3 (100%), 2 turns.",
+      "numbers": [
+        "Run of 1: 2 hits of 0.13",
+        "Run of 2: 3 hits of 0.21",
+        "Run of 3: 4 hits of 0.29",
+        "Energy",
+        "Chest: tier II, third"
+      ],
+      "icon": "skill_spark_chain"
+    },
+    {
+      "id": "2026-12-12_2316_what-each-class-finds-on-the-road#meteor",
+      "group": "Mage",
+      "name": "Meteor",
+      "tag": "Special",
+      "line": "Burn 3 turns and 1.0 s of Focus back.",
+      "numbers": [
+        "Pattern 1-2-3",
+        "Power 1.85",
+        "Fire",
+        "Chest: tier II, second"
+      ],
+      "icon": "skill_meteor"
+    },
+    {
+      "id": "2026-12-12_2316_what-each-class-finds-on-the-road#wand",
+      "group": "Mage",
+      "name": "Wand",
+      "tag": "Weapon",
+      "line": "No haste from bolts; a Special drops two blocks at once. Quick, light bolts. Same damage a second as the staff.",
+      "numbers": [
+        "Swing 1.5 s",
+        "Power 0.17",
+        "Chest: tier II, first"
+      ],
+      "icon": "wpn_ember_wand"
+    },
+    {
+      "id": "2026-12-12_2316_what-each-class-finds-on-the-road#bandage",
+      "group": "Rogue",
+      "name": "Bandage",
+      "tag": "Kind",
+      "line": "Regen on a run of 2 (2 turns) and 3 (3 turns). It has no attack, so it can be played while a monster walks in.",
+      "numbers": [
+        "Heals 7% / 15% / 24%",
+        "Chest: tier I, first"
+      ],
+      "icon": "skill_bandage"
+    },
+    {
+      "id": "2026-12-12_2316_what-each-class-finds-on-the-road#knives",
+      "group": "Rogue",
+      "name": "Knives",
+      "tag": "Kind",
+      "line": "A run of 3 brings the next block 0.8 s sooner.",
+      "numbers": [
+        "Run of 1: 2 hits of 0.13",
+        "Run of 2: 3 hits of 0.21",
+        "Run of 3: 5 hits of 0.23",
+        "Chest: tier II, first"
+      ],
+      "icon": "skill_fan_of_knives"
+    },
+    {
+      "id": "2026-12-12_2316_what-each-class-finds-on-the-road#expose",
+      "group": "Rogue",
+      "name": "Expose",
+      "tag": "Kind",
+      "line": "Expose on a run of 2 (60%) and 3 (100%), 3 turns.",
+      "numbers": [
+        "Runs of 1 / 2 / 3: 0.22 / 0.52 / 0.98",
+        "Chest: tier II, third"
+      ],
+      "icon": "skill_expose_weakness"
+    },
+    {
+      "id": "2026-12-12_2316_what-each-class-finds-on-the-road#death-mark",
+      "group": "Rogue",
+      "name": "Death Mark",
+      "tag": "Special",
+      "line": "Marked for 4 turns.",
+      "numbers": [
+        "Pattern 1-3-1",
+        "Power 1.50",
+        "Chest: tier II, second"
+      ],
+      "icon": "skill_death_mark"
+    },
+    {
+      "id": "2026-12-12_2316_what-each-class-finds-on-the-road#heavy-pouch",
+      "group": "Charms, any class",
+      "name": "Heavy Pouch",
+      "tag": "Charm",
+      "line": "More of the first kind, fewer of the third: the bag holds 4 of the first kind and 2 of the third.",
+      "numbers": [
+        "Bag 4 / 3 / 2",
+        "Chest: tier I, second"
+      ]
+    },
+    {
+      "id": "2026-12-12_2316_what-each-class-finds-on-the-road#scout-s-horn",
+      "group": "Charms, any class",
+      "name": "Scout's Horn",
+      "tag": "Charm",
+      "line": "A stop opens with 2 more blocks.",
+      "numbers": [
+        "2 extra opening blocks",
+        "Chest: tier I, third"
+      ]
+    },
+    {
+      "id": "2026-12-12_2316_what-each-class-finds-on-the-road#echo-stone",
+      "group": "Charms, any class",
+      "name": "Echo Stone",
+      "tag": "Charm",
+      "line": "After a run of 3, the next block to drop is the same kind.",
+      "numbers": [
+        "Chest: tier II, fourth"
+      ]
+    }
+  ]
+}

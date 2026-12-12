@@ -1,0 +1,108 @@
+{
+  "id": "2026-12-12_2316_the-road-on-the-bots-starting-build",
+  "at": "2026-12-12T23:16:31",
+  "job": "the loop: job 1, the road",
+  "kind": "balance",
+  "title": "The road on the bots, starting build",
+  "line": "On the bots a normal monster still takes 10 to 17 s on tier I, against the 5 to 9 s aimed at; the mage is slowest because a third of his blocks heal. Provisional: the final strengths are set once the kinds, weapons and charms exist.\n\nSetting now: tier I level +0, health x1.15; tier II level +2, health x0.6, with Fury. Idle is the bot that never presses.",
+  "state": "provisional",
+  "table": {
+    "columns": [
+      "Class",
+      "Tier",
+      "Idle won",
+      "Plain won",
+      "Good won",
+      "Good bot, a normal monster",
+      "Good bot, the end fight",
+      "Plain lap",
+      "Potions (plain)"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-12_2316_the-road-on-the-bots-starting-build#warrior-i",
+        "cells": [
+          "warrior",
+          "I",
+          "0%",
+          "100%",
+          "100%",
+          "10.4 s",
+          "15.3 s",
+          "103 s",
+          "1.8"
+        ]
+      },
+      {
+        "id": "2026-12-12_2316_the-road-on-the-bots-starting-build#mage-i",
+        "cells": [
+          "mage",
+          "I",
+          "0%",
+          "100%",
+          "100%",
+          "16.8 s",
+          "18.3 s",
+          "138 s",
+          "0.5"
+        ]
+      },
+      {
+        "id": "2026-12-12_2316_the-road-on-the-bots-starting-build#rogue-i",
+        "cells": [
+          "rogue",
+          "I",
+          "0%",
+          "100%",
+          "100%",
+          "10.8 s",
+          "14.9 s",
+          "91 s",
+          "1.5"
+        ]
+      },
+      {
+        "id": "2026-12-12_2316_the-road-on-the-bots-starting-build#warrior-ii",
+        "cells": [
+          "warrior",
+          "II",
+          "0%",
+          "48.5%",
+          "100%",
+          "11.0 s",
+          "27.2 s",
+          "124 s",
+          "2.9"
+        ]
+      },
+      {
+        "id": "2026-12-12_2316_the-road-on-the-bots-starting-build#mage-ii",
+        "cells": [
+          "mage",
+          "II",
+          "0%",
+          "56%",
+          "100%",
+          "19.1 s",
+          "40.9 s",
+          "177 s",
+          "2.9"
+        ]
+      },
+      {
+        "id": "2026-12-12_2316_the-road-on-the-bots-starting-build#rogue-ii",
+        "cells": [
+          "rogue",
+          "II",
+          "0%",
+          "40%",
+          "100%",
+          "11.7 s",
+          "28.1 s",
+          "110 s",
+          "2.4"
+        ]
+      }
+    ]
+  }
+}
