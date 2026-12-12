@@ -6,6 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { BALANCE, SAVE_VERSION } from '../src/config';
+import { BLOCKS } from '../src/data/blocks';
 import { CLASSES, LONG_ROD, READY_POSE } from '../src/data/classes';
 import { RECIPES } from '../src/data/crafting';
 import { DOLL } from '../src/data/doll';
@@ -69,6 +70,7 @@ const data = {
   vendor: VENDOR,
   milestones: MILESTONES,
   doll: DOLL,
+  blocks: BLOCKS,
 };
 
 mkdirSync(dirname(OUT), { recursive: true });

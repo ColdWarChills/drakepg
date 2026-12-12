@@ -44,6 +44,7 @@ namespace Drakepg.Rules
         public List<MilestoneDef> Milestones = new List<MilestoneDef>();
         /// <summary>The paper hero's pieces and pins (src/data/doll.ts); null in an older game.json.</summary>
         public DollDef Doll;
+        public BlockData Blocks;
     }
 
     /// <summary>

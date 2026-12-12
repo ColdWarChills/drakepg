@@ -32,9 +32,17 @@ namespace Drakepg
                 logo.style.scale = new UnityEngine.UIElements.Scale(Vector3.one * v);
                 logo.style.opacity = Mathf.InverseLerp(0.6f, 1, v);
             }, Ease.BackOut).OnComplete(() => Anim.Float(170, 178, 2.2f, v => logo.style.top = v, Ease.SineInOut, repeat: -1, yoyo: true));
-            var tagline = Ui.Text(Root, cx, 252, "a turn-based adventure", 26, Design.Hex(0xd9c7a0), false, 0.5f, 0.5f, stroke: true);
+            var tagline = Ui.Text(Root, cx, 252, BlockMode.On ? "A real-time adventure" : "a turn-based adventure", 26, Design.Hex(0xd9c7a0), false, 0.5f, 0.5f, stroke: true);
             Fonts.Title(tagline);
             tagline.style.unityTextOutlineColor = Felt.Ink;
+
+            if (BlockMode.On)
+            {
+                var blocks = new UiButton(Root, cx, 381, "Block fight", () => BlockMode.Menu(), 314, 75, 31);
+                var leave = new UiButton(Root, cx, 487, "Quit", Application.Quit, 218, 53);
+                UiKeys.MakeRow(new List<UiButton> { blocks, leave }, 0);
+                return;
+            }
 
             var hasSave = Saves.HasSave;
             // Moved up a little to make room for Quit under Options, clear of the version line.

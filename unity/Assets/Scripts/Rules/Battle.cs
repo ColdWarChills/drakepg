@@ -112,7 +112,7 @@ namespace Drakepg.Rules
     }
 
     /// <summary>One fight, a port of src/game/Battle.ts. Never touches Unity.</summary>
-    public class Battle
+    public partial class Battle
     {
         public readonly Enemy Enemy;
         public readonly Player Player;

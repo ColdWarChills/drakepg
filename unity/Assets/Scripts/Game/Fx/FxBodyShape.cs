@@ -105,6 +105,7 @@ namespace Drakepg
             mat.SetVector("_Texel", new Vector4(1f / size.x, 1f / size.y, size.x, size.y));
             var a = Temp(size);
             var b = Temp(size);
+            var previous = RenderTexture.active;
             try
             {
                 Graphics.Blit(tex, a, mat, 0);
@@ -126,6 +127,7 @@ namespace Drakepg
             }
             finally
             {
+                RenderTexture.active = previous;
                 RenderTexture.ReleaseTemporary(a);
                 RenderTexture.ReleaseTemporary(b);
             }

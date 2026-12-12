@@ -372,7 +372,10 @@ namespace Drakepg
             mat.SetVectorArray(TearsId, tears);
             mat.SetVectorArray(HolesId, holes);
             SetElements(mat);
-            Graphics.Blit(body.sprite.texture, solidCanvas, mat, 2);
+            // The offscreen damage pass must not leave the paper canvas bound for the next screen or screenshot.
+            var previous = RenderTexture.active;
+            try { Graphics.Blit(body.sprite.texture, solidCanvas, mat, 2); }
+            finally { RenderTexture.active = previous; }
         }
 
         /// <summary>The paper's materials and render texture, the quad that shows it in the figure's place, its shadow.</summary>
