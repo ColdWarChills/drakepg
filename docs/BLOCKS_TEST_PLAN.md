@@ -36,7 +36,7 @@ changed. If the test is switched off, the game is exactly as before.
 7. Holding the right mouse button (or Space) slows the fight to 20% speed while a small meter lasts ("Focus").
 8. A run of 3 or a Special played at full speed gets +15% ("Flow"). So slowing down is safe, and not slowing is
    rewarded.
-9. Each class has one Special: three blocks in a set order of slots (slot 1, slot 2, slot 1).
+9. Each class has one Special: three blocks in a set order of slots (the mage's: slot 1, slot 2, slot 1).
 10. No MP, no cooldowns on skills, no turns.
 
 ## 3. The rules of the test, in one place
@@ -66,8 +66,9 @@ disagree.
 | Fight time (slows to 20% in Slow-Mo) | drops, weapon swings, monster casts, statuses, the Defend window and its cooldown, shields, the potion's rest, the Special's cooldown, enrage | v2 |
 | Real time (never slows) | Focus draining and refilling; the 0.45 s hands lock | v2 for Focus; **pick** for the lock |
 
-Why the lock is on real time: in both browser tests it ran on fight time, so one play in Slow-Mo locked the hands
-for 2.25 real seconds of a 3 second meter. On real time the player can make two or three plays inside one Slow-Mo.
+Why the lock is on real time: in the browser test it ran on fight time, so one play in Slow-Mo locked the hands
+for 2.25 real seconds of a 3 second meter. On real time up to six plays fit in one full meter (3.0 s / 0.45 s),
+more with the refunds of 3.3.
 
 ### 3.3 Focus and Flow
 
@@ -148,8 +149,9 @@ on a small switch, so the designer can compare (the test opens on the Pocket):
 | Defend | a 1.2 s window; hits inside it x0.4 | upd |
 | Defend cooldown | 6.0 s from the press | upd |
 | Clean Defend (a hit landed inside the window) | 2.0 s of the cooldown back, +0.6 s Focus | upd |
-| Shields from Support x3 and Breaker | x0.4 for 2.2 s; no cooldown, no refund | v2, **pick** |
-| Several covers on one hit | only the strongest counts; Guard's "next hit" shield is used up by that hit | **pick** |
+| Shields from Support x3 and Breaker | the same cover as Defend (x0.4), for 2.2 s; no cooldown, no refund, never "clean" | v2, **pick** |
+| Several covers on one hit | Defend and a shield do not add up (one x0.4). Guard's "next hit" shield is its own status and multiplies with them, as the game's math does today (Guard x3 under a Defend: x0.14); that hit uses it up | **pick** |
+| A monster's move that misses inside the Defend window | counts as clean: the timing was right | **pick** |
 | Potion | the game's real health potion, 3 in the test hero's bag; no hands lock; 14 s rest | v2 |
 
 ### 3.9 The monster
@@ -158,8 +160,11 @@ on a small switch, so the designer can compare (the test opens on the Pocket):
   Thornheart: Bramble Lash, Spore Cloud (applies Spores), Bark Hide (takes 25% less for 10.4 s), and Root Crush on
   every 3rd move (2.6x). The Boar: Gore, Trample, and Thorn Charge as its opening move.
 - Each move is a cast bar: 7.6 s (the Boar: 7.2 s). A move with a wind-up, or one that deals no damage, takes 4.9 s.
-  A wind-up move's bar is red. The move lands when the bar is full. (v2)
-- Its hits roll to hit as today (so Smoke works) and its damage is the game's real math against the real hero.
+  A wind-up move's bar is red. The move lands when the bar is full. (v2's times for these two monsters; written as
+  a rule for any move: **pick**)
+- Its hits roll to hit as today: about 80 to 90% against these heroes, 40 points less under Smoke (**pick**; in
+  the browser test every hit landed). Its damage is the game's real math against the real hero: a Bramble Lash is
+  about 24 and a Root Crush about 64 on the starter armor, where the spec used a flat 22 and 58 (**pick**).
 - The boss's second half, at 50% HP or less: casts 20% faster, a block every 2.6 s. (upd)
 - Enrage as today with 1 turn = 5.2 s: an ordinary monster after 78 s, a boss after 156 s, +20% damage per 5.2 s
   after that. (**pick**: the real rule on the new clock)
@@ -169,9 +174,21 @@ on a small switch, so the designer can compare (the test opens on the Pocket):
 
 ### 3.10 The hero
 
-A real Lv 5 hero of the class, made by the game's own code with its starter weapon. HP and hit strength come out of
-the real formulas (HP = 40 + 10 x level + 4 x END, about 110 to 135; a normal hit about 14 for mage and rogue, 18
-for the warrior). The spec's fixed 120 / 132 / 124 HP are not used (**pick**).
+A real Lv 5 hero of the class, made by the game's own code, in its starter weapon and armor. A Lv 5 hero has 12
+stat points to place. The test places them so the real formulas land close to the numbers version 2 was tuned with
+(**pick**):
+
+| Class | Points placed | Normal hit | HP | Version 2 was tuned with |
+| :-- | :-- | :-: | :-: | :-- |
+| Warrior | 6 in STR | 18.5 | 134 | hit 18, HP 132 |
+| Mage | none | 14 | 130 | hit 14, HP 120 |
+| Rogue | 2 in DEX, 3 in END | 14.5 | 122 | hit 14, HP 124 |
+
+Normal hit = the weapon's average + floor(0.6 x main stat); the starter weapons are 4 to 7, the staff 5 to 9 because
+it takes both hands. HP = 40 + 10 x level + 4 x END. With all 12 points in the main stat the same heroes would hit
+21.5 / 22 / 20.5, 16 to 57% harder, and the fights would be that much shorter; which hero the real game brings to
+this boss is tuning for after the test. These numbers are worked out by hand from the formulas and the data; step 1
+prints the real ones before anything else.
 
 ### 3.11 Not in the test
 
@@ -195,7 +212,8 @@ tower, tutorial steps, any change to the save, to MP or to the old fight.
   `Icon` with about 100 hand-drawn icons), `Ui.FloatText` (damage numbers), `UiMotion`, `Tooltip`.
 - **Time.** All tweens run on `Anim.Tick`, scaled by `Anim.TimeScale x Anim.Speed`. `Speed` is the x2 battle-speed
   option. `TimeScale` is written by hit-stop (`Fx.HitStop` sets 0.02 and a runner sets it back to 1 on real time)
-  and by the kill slow motion. Unity's own `Time.timeScale` is not used by fights.
+  and by the kill slow motion. Unity's own `Time.timeScale` is not used by fights. There are no real-time tweens;
+  a screen's `Tick(dt)` gets the real frame time.
 - **Rules.** `Rules/Battle.cs` (1,108 lines, no Unity types) is the turn-based fight: public actions `Attack()`,
   `UseSkill()`, `Defend()`, `UseItem()`, each of which plays the hero's action and then the monster's whole turn.
   The parts the block fight needs are private: `Strike` (hit roll, damage range, crit), `Land` (armor, resists,
@@ -254,9 +272,11 @@ Never called: the turn loop, MP, cooldowns, the old item rest.
 ### 4.4 Checks
 
 - **Spec version 2's twelve cases**, turned from "column" to "row": the bag (3 / 3 / 3 in nine draws), joining
-  after a block is pulled, the cap of 3, the full row, and eight sums. With a pinned hero (normal hit 14 for mage
-  and rogue, 18 for the warrior) against the real Thornheart (armor 4 against weapons, 12 against magic, 25% weak
-  to Fire and Wind) they must give: Fire run of 3 = 14; the same with Flow = 17; warrior Strike run of 3 with the
+  after a block is pulled, the cap of 3, the full row, and eight sums. The hero of these tests is pinned, not the hero
+  of 3.10: a one-handed test weapon with a fixed damage (5 for mage and rogue, 6 for the warrior) and a main stat
+  of 15 (mage, rogue) or 20 (warrior), so the normal hit is exactly 14 / 14 / 18; the starter armor (3 against
+  weapons); scripted dice (no crit, and the monster's damage roll at its lowest, 20). Against the real Thornheart
+  (armor 4 against weapons, 12 against magic, 25% weak to Fire and Wind) they must give: Fire run of 3 = 14; the same with Flow = 17; warrior Strike run of 3 with the
   sword's bonus = 21; rogue Cut run of 2 on a poisoned target = 12; a staff bolt = 3; Firestorm = 20; a defended
   Root Crush = 23. These were redone by hand against the real formulas and hold.
 - **New cases:** the Focus lock-out and refill; the Defend cooldown and the clean-Defend refund; a Defend spent just
@@ -317,8 +337,13 @@ Today one blow is a small play in four beats, and the game waits for it. In real
 - The warrior and the rogue stand next to the monster and strike in place; the mage stands back and bolts fly.
   Nobody runs across the stage and back.
 - The monster holds its wind-up pose during a red cast; hits it takes shake it without ending the pose.
-- Slow-Mo sets the animation clock to 20% too, so the picture and the rules stay together. Hit-stop is short and
-  only on runs of 3 and Specials, because it writes the same clock. The x2 battle speed is off in this fight.
+- Slow-Mo sets the animation clock to 20% too, so the picture and the rules stay together. It does so through
+  `Anim.Speed`, which is free here because the x2 battle speed is off in this fight, and which particles already
+  follow. Not through `Anim.TimeScale`: hit-stop writes that one and its runner puts it back to 1. Hit-stop stays
+  short and only on runs of 3 and Specials.
+- The row itself (blocks sliding in, joining, the drag) moves on real time, stepped in the screen's own `Tick`. The
+  tween system has no real-time tweens, and on the slowed clock the row would crawl while the player makes several
+  plays.
 
 ## 6. Steps
 
@@ -334,7 +359,9 @@ Each step ends in one check. The next starts after the designer's yes.
 **How it is started:** the game started with `-blocks` (the bat file) sets the switch; the title screen then shows
 "Block test"; pick a class, then "Forest fight" (a Boar on the Thornwood Path backdrop) or "The Thornheart". Every
 fight starts fresh: full HP, 3 potions. The hero is made in memory (a new hero of the class raised to Lv 5 by the
-game's own code, stat points in the class's main stat, starter weapon) and is never saved. No rewards, no quest progress.
+game's own code, stat points placed as in 3.10, starter weapon and armor) and is never saved. No rewards, no quest progress.
+The forest fights start from this menu, not by walking a forest room: the room screen writes the save as the hero
+moves through it (five places), and the test must leave the save alone. Walking the room comes with the real move.
 
 **Where it is built:** branch `claude/unity-port` in the checkout the Unity editor has open; one worker in the
 editor at a time; new files and the two small edits, committed by path.
@@ -368,7 +395,7 @@ Section 7's decided list is not up for review. No praise. At most ten points, th
 what to change, why, and what it costs. Then answer these:
 
 1. **The clocks (3.2).** Is any timer on the wrong clock? What does Slow-Mo let a player exploit (a 1.2 s Defend
-   window is 6 real seconds in Slow-Mo; two or three plays fit in one Slow-Mo)?
+   window is 6 real seconds in Slow-Mo; up to six plays fit in one full meter)?
 2. **The pocket.** A Special from any three blocks every 12 s at 1.32x to 1.60x, against a run of 3 at 1.15x that
    needs three alike side by side. Is the Special too cheap? Which one number would you change first, and why?
 3. **Defend.** Risks 2 and 3 above: is either a real problem, and what is the smallest fix?
