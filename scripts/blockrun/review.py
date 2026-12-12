@@ -1,8 +1,15 @@
 """The review page's two files for job 2 of step 1 (block fight skills and loot), made from the data and the bot runs.
 
-    python scripts/blockrun/review.py <game.json> <drops dir with drops_<class>.csv> <out dir> [measures.json]
-    (job 2's labels and ideas: scripts/blockrun/measures_job2.json)
-    (the runs: run.exe <game.json> mode=drops class=<c> csv=1 > drops_<c>.csv)
+    python scripts/blockrun/review.py <game.json> <drops dir with drops_<class>.csv> <out dir> [measures.json] [second seed dir]
+    (job 2b's labels, verdicts and notes: scripts/blockrun/measures_job2b.json; job 2's: measures_job2.json)
+    Job 2b, from the checkout root (runs in scripts/blockrun/out/drops2b and drops2b_s60):
+      for c in warrior mage rogue:  run.exe <game.json> mode=drops class=$c csv=1 > out/drops2b/drops_$c.csv
+                                    run.exe <game.json> mode=drops class=$c csv=1 orders=1 > out/drops2b/drops_${c}_orders.csv
+      run.exe <game.json> mode=drops class=<c> csv=1 tier=1 seed=60000 only=<first tier I chest> > out/drops2b_s60/drops_<c>.csv
+      python scripts/blockrun/review.py unity/Assets/Resources/Data/game.json scripts/blockrun/out/drops2b art/tests/loop \
+        scripts/blockrun/measures_job2b.json scripts/blockrun/out/drops2b_s60
+    (the runs: run.exe <game.json> mode=drops class=<c> csv=1 > drops_<c>.csv, plus orders=1 for the Heavy Pouch's slot
+     orders into the same dir (appended); the second seed dir: the same at seed=60000, read for tier I where it has the row)
 
 Writes <out>/job2_content.json (every kind, Special, weapon and charm as built) and <out>/job2_drops.md (one row a
 class and drop: the slot kept and the play measure it moves, before and after, tier I and tier II). The numbers come
@@ -15,6 +22,13 @@ import sys
 
 STATUS = {'shock': 'Shock', 'weaken': 'Weaken', 'war_cry': 'War Cry', 'burn': 'Burn', 'poison': 'Poison',
           'evasive': 'Evasive', 'expose': 'Expose', 'chill': 'Chill', 'regen': 'Regen', 'marked': 'Marked'}
+CARRIES = {'poison': 'Poisoned', 'expose': 'Exposed', 'burn': 'Burning', 'chill': 'Chilled'}
+
+
+def payoff_words(m):
+    names = [CARRIES.get(x, STATUS.get(x, x)) for x in [m['payoff']['status']] + (m.get('also') or [])]
+    first = ' or '.join(names)
+    return f"+{pct(m['payoff']['bonus'])} on {'an' if first[0] in 'AEIOU' else 'a'} {first} foe"
 
 
 def pct(v):
@@ -51,7 +65,7 @@ def kind_numbers(k):
     if k.get('shield'):
         parts.append("a run of 3 shields")
     if k.get('payoff'):
-        parts.append(f"+{pct(k['payoff']['bonus'])} on a {STATUS[k['payoff']['status']]}ed foe")
+        parts.append(payoff_words(k))
     return "Runs of 1 / 2 / 3: " + "; ".join(parts)
 
 
@@ -64,7 +78,9 @@ def special_numbers(s):
     if s.get('extra'):
         parts.append(f"{STATUS[s['extra']['status']]} {s['extra']['turns']} turns")
     if s.get('payoff'):
-        parts.append(f"+{pct(s['payoff']['bonus'])} on a {STATUS[s['payoff']['status']]}ed foe")
+        parts.append(payoff_words(s))
+    if s.get('delay'):
+        parts.append(f"cast back {s['delay'][0]:g} s")
     if s.get('shield'):
         parts.append("shield")
     if s.get('low'):
@@ -83,7 +99,7 @@ def weapon_numbers(w):
     if w.get('singleHaste'):
         parts.append("a single: next block 0.55 s sooner")
     if w.get('burst'):
-        parts.append(f"a Special drops {w['burst']} blocks")
+        parts.append(f"a Special drops {w['burst']} blocks of slot 1")
     return "; ".join(parts)
 
 
@@ -91,7 +107,7 @@ def charm_numbers(c):
     if c.get('bag'):
         return "bag " + " / ".join(str(n) for n in c['bag']) + " of slots 1 / 2 / 3 (was 3 / 3 / 3)"
     if c.get('extra'):
-        return f"+{c['extra']} opening blocks a stop"
+        return f"+{c['extra']} opening blocks of slot 1 a stop"
     return "after a run of 3 the next block is that kind"
 
 
@@ -158,6 +174,8 @@ def value(row, col):
 
 def load_rows(folder):
     rows = {}
+    if not folder or not os.path.isdir(folder):
+        return rows
     for name in os.listdir(folder):
         if not (name.startswith('drops_') and name.endswith('.csv')):
             continue
@@ -178,28 +196,45 @@ def main():
     if len(sys.argv) > 4:
         measures = json.load(open(sys.argv[4], encoding='utf-8'))
         rows = load_rows(runs_dir)
-        lines = ["| Class | Drop | What it is | Slot kept | What it changes | Tier I: before -> after | Tier II: before -> after | Note |",
-                 "| :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |"]
+        second = load_rows(sys.argv[5] if len(sys.argv) > 5 else None)
+        lines = ["| Verdict | Class | Drop | What it is | Slot kept | What it changes | Tier I: before -> after | Tier II: before -> after | Note |",
+                 "| :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |"]
+        verdicts = ('changes play', 'little', 'only strength', 'the bots cannot tell')
         kinds = {(cls, k['id']): k['name'] for cls, c in game['blocks']['classes'].items() for k in c['kinds']}
         for m in measures:
             cls, label, col, bot = m['class'], m['build'], m['measure'], m.get('bot', 'Good')
+            base = m.get('base', 'start')
+            verdict = m['verdict']
+            assert verdict in verdicts, verdict
             typ, rest = label.split(':', 1)
-            id_ = rest.split('@')[0]
-            slot = rest.split('@')[1] if '@' in rest else '-'
-            if slot != '-':
-                old = game['blocks']['classes'][cls]['start']['kinds'][int(slot) - 1]
-                slot = f"{slot}, instead of {kinds[(cls, old)]}"
+            id_ = rest.split('@')[0].split('/')[0]
+            start_kinds = game['blocks']['classes'][cls]['start']['kinds']
+            if '@' in rest:
+                old = start_kinds[int(rest.split('@')[1]) - 1]
+                slot = f"{rest.split('@')[1]}, instead of {kinds[(cls, old)]}"
+            elif '/' in rest:
+                # a slot order: the start's kinds re-slotted (312: slot 1 holds the start's third kind)
+                order = rest.split('/')[1]
+                slot = "order " + ", ".join(kinds[(cls, start_kinds[int(ch) - 1])] for ch in order)
+            else:
+                slot = '-'
             name = next(i['name'] for i in items if i['id'] == id_ and i['type'] == typ)
             what = next(i['text'] for i in items if i['id'] == id_ and i['type'] == typ)
             cells = []
             for tier in (1, 2):
-                a = value(rows[(cls, 'start', tier, bot)], col)
+                a = value(rows[(cls, base, tier, bot)], col)
                 b2 = value(rows[(cls, label, tier, bot)], col)
-                cells.append(f"{a} -> {b2}")
+                cell = f"{a} -> {b2}"
+                k2 = (cls, label, tier, bot)
+                if k2 in second and (cls, base, tier, bot) in second:
+                    cell += f" (seed 60000: {value(second[(cls, base, tier, bot)], col)} -> {value(second[k2], col)})"
+                cells.append(cell)
             words = m.get('words') or COLS[col]
             if bot != 'Good' and col != 'won':
                 words += ', for a player who plays blocks as they come'
-            lines.append(f"| {cls.capitalize()} | {name} | {what} | {slot} | {words} | {cells[0]} | {cells[1]} | {m.get('note', '')} |")
+            lines.append(f"| {verdict} | {cls.capitalize()} | {name} | {what} | {slot} | {words} | {cells[0]} | {cells[1]} | {m.get('note', '')} |")
+        count = {v: sum(1 for m in measures if m['verdict'] == v) for v in verdicts}
+        print("verdicts: " + ", ".join(f"{v} {n}" for v, n in count.items()))
         with open(os.path.join(out_dir, 'job2_drops.md'), 'w', encoding='utf-8') as f:
             f.write("\n".join(lines) + "\n")
         print(f"wrote {len(measures)} rows")

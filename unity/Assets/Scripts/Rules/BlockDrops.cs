@@ -52,6 +52,26 @@ namespace Drakepg.Rules
             return list;
         }
 
+        /// <summary>
+        /// The class's starting kinds in each of the six slot orders, without and with a charm (the Heavy Pouch's point is that
+        /// he re-slots his kinds): labels "order:abc" and "charm:id/abc", where abc names the start's slots in their new places
+        /// (312: slot 1 holds the start's third kind, slot 2 its first, slot 3 its second). The start is "order:123".
+        /// </summary>
+        public static List<(string label, BlockLoadout build)> Orders(string cls, string charm = "heavy_pouch")
+        {
+            var c = Db.Data.Blocks.Classes[cls];
+            var list = new List<(string, BlockLoadout)>();
+            foreach (var o in new[] { "123", "132", "213", "231", "312", "321" })
+                foreach (bool with in new[] { false, true })
+                {
+                    var l = c.Start.Clone();
+                    l.Kinds = o.Select(ch => c.Start.Kinds[ch - '1']).ToList();
+                    if (with) l.Charms.Add(charm);
+                    list.Add((with ? $"charm:{charm}/{o}" : $"order:{o}", l));
+                }
+            return list;
+        }
+
         public static Row Measure(string cls, string label, BlockLoadout build, int tier, BlockBot.Style style, int roads,
             uint seedBase = 30000, string road = "thornwood")
         {
@@ -93,10 +113,11 @@ namespace Drakepg.Rules
 
         /// <summary>
         /// The table, for one class or all (null), tiers 1 and 2 (or one), the good and plain bots (or one). csv: a header
-        /// line and comma-separated rows for scripts; else aligned text.
+        /// line and comma-separated rows for scripts; else aligned text. orders: the Heavy Pouch at each slot order (Orders)
+        /// instead of the chest drops.
         /// </summary>
         public static string Report(string onlyClass = null, int onlyTier = 0, string onlyBot = null, int roads = 200,
-            uint seedBase = 30000, bool csv = false, string onlyLabel = null)
+            uint seedBase = 30000, bool csv = false, string onlyLabel = null, bool orders = false)
         {
             var text = new StringBuilder();
             const string head = "class,build,tier,bot,won,fight_s,mon_s,end_s,hp_end,pots,r1,r2,r3,spec,def,casts,slow_s,lost";
@@ -106,7 +127,7 @@ namespace Drakepg.Rules
             foreach (string cls in Db.Data.Blocks.Classes.Keys)
             {
                 if (onlyClass != null && cls != onlyClass) continue;
-                foreach (var (label, build) in Variants(cls))
+                foreach (var (label, build) in orders ? Orders(cls).Prepend(("start", Db.Data.Blocks.Classes[cls].Start.Clone())) : Variants(cls))
                 {
                     if (onlyLabel != null && label != "start" && !label.StartsWith(onlyLabel)) continue;
                     for (int tier = 1; tier <= 2; tier++)

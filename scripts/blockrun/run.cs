@@ -2,7 +2,8 @@
 // run.exe <game.json> [key=value ...]
 //   mode=road (default) | fights | drops
 //     road: BlockBot.RoadReport; fights: the old single-fight table (BlockBot.Report);
-//     drops: BlockDrops.Report, the starting build against it with each chest drop in (csv=1 for scripts, only=<label prefix>)
+//     drops: BlockDrops.Report, the starting build against it with each chest drop in (csv=1 for scripts, only=<label prefix>;
+//            orders=1: the Heavy Pouch at each slot order of the starting kinds, with and without it, instead)
 //   class=warrior|mage|rogue  tier=1|2  bot=idle|plain|good  roads=200  seed=30000  road=thornwood   (omit = all)
 //   kinds=a,b,c  special=id  weapon=id  charms=a,b      the build (needs class=; the rest stays the class's start)
 //   <any number field of BlockData>=value             e.g. drop=1.5 slots=9 play=1.1
@@ -24,7 +25,7 @@ class Run
         int tier = 0, roads = 200;
         uint seed = 30000;
         string kinds = null, special = null, weapon = null, charms = null, only = null;
-        bool csv = false;
+        bool csv = false, orders = false;
         // Tier overrides wait for the loop's end, so they hit the road named anywhere on the line.
         var tierSets = new System.Collections.Generic.List<(string key, string value)>();
         for (int i = 1; i < a.Length; i++)
@@ -47,6 +48,7 @@ class Run
                 case "charms": charms = value; break;
                 case "csv": csv = value == "1" || value == "true"; break;
                 case "only": only = value; break;
+                case "orders": orders = value == "1" || value == "true"; break;
                 default:
                     if (key.StartsWith("tier") && key.Contains("."))
                     {
@@ -80,7 +82,7 @@ class Run
             if (charms != null) build.Charms = charms.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).ToList();
         }
         Console.Write(mode == "fights" ? BlockBot.Report(roads)
-            : mode == "drops" ? BlockDrops.Report(cls, tier, bot, roads, seed, csv, only)
+            : mode == "drops" ? BlockDrops.Report(cls, tier, bot, roads, seed, csv, only, orders)
             : BlockBot.RoadReport(roads, road, cls, tier, bot, build, seed));
         return 0;
     }

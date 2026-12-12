@@ -9,8 +9,10 @@ namespace Drakepg.Rules
     // All decisions use visible information. The plain bot sometimes banks a single and attempts half the heavy blocks.
     // The good bot reads what a found thing does from its data, never its name: a weapon that rewards runs of 2 gets its
     // pairs at once, a kind that pushes the cast back is saved for a cast about to land, a Special stronger on a hurt
-    // foe waits for half HP, and a heal that only heals (or adds Regen) is not spent at high HP. None of these fields is
-    // on a starting build, so the starting builds play exactly as before.
+    // foe waits for half HP, and a heal that only heals (or adds Regen) is not spent at high HP. Job 2b: a Special with a
+    // payoff waits for its status when a kind of the build sets that status on the foe (not when the Special sets it
+    // itself, like Ambush; let go on a nearly full row), and a Special that pushes the cast back is saved for a cast about to
+    // land. None of these touches a starting build, so the starting builds play exactly as before.
     public sealed class BlockBot
     {
         public enum Style { Idle, Plain, Good }
@@ -50,10 +52,11 @@ namespace Drakepg.Rules
             if (!f.Ready) return;
             if (good && f.Battle.Intent.Power > 0 && !f.Walking && f.UntilHit <= 1.1 && Interrupt(f)) return;
             if (defend && f.Battle.Intent.Power > 0 && f.UntilHit <= .9 && f.Defend()) return;
-            bool hold = good && f.Kit.Special.Low > 0 && f.Enemy.Hp > f.Enemy.MaxHp / 2;
-            if (f.Armed && !hold && (good || rng.Chance(.5)) && f.Fire()) return;
             var row = f.Row;
             int count = row.Count;
+            bool hold = good && (f.Kit.Special.Low > 0 && f.Enemy.Hp > f.Enemy.MaxHp / 2
+                || Waits(f) && count < f.Rules.Slots - 1 || Pushes(f.Kit.Special) > 0);
+            if (f.Armed && !hold && (good || rng.Chance(.5)) && f.Fire()) return;
             if (count == 0) return;
             if (!good)
             {
@@ -87,7 +90,22 @@ namespace Drakepg.Rules
         static bool OnlyHeals(BlockMove k) => k.Power == null && k.Extra == null
             && (k.Status == null || (k.Self && (Db.Status(k.Status).Regen ?? 0) > 0));
 
-        // A cast about to land: play the group that pushes it back the most (2 or more blocks), if there is one.
+        // A Special with a payoff the build can set up, on a foe that does not carry it yet.
+        static bool Waits(BlockFight f)
+        {
+            var s = f.Kit.Special;
+            if (s.Payoff == null || s.Status == s.Payoff.Status) return false;
+            foreach (var st in f.Battle.Statuses("enemy")) if (st.Def.Id == s.Payoff.Status) return false;
+            foreach (var k in f.Kit.Kinds)
+                if (!k.Self && (k.Status == s.Payoff.Status || k.Extra != null && !k.Extra.Self && k.Extra.Status == s.Payoff.Status))
+                    return true;
+            return false;
+        }
+
+        static double Pushes(BlockMove special) => special.Delay != null && special.Delay.Length > 0 ? special.Delay[0] : 0;
+
+        // A cast about to land: fire a Special that pushes it back, or play the group that pushes it back the most (2 or more
+        // blocks), whichever pushes more.
         static bool Interrupt(BlockFight f)
         {
             int best = -1;
@@ -99,6 +117,7 @@ namespace Drakepg.Rules
                 if (n >= 2 && d != null && d[n - 1] > most && f.CanPlay(i)) { best = i; most = d[n - 1]; }
                 i += n;
             }
+            if (f.Armed && Pushes(f.Kit.Special) > most && f.Fire()) return true;
             return best >= 0 && f.Play(best);
         }
 

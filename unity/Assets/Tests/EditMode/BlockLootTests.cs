@@ -22,6 +22,8 @@ namespace Drakepg.Tests
         [OneTimeTearDown] public void Restore() => Db.Load(json);
 
         static BlockData Data => Db.Data.Blocks;
+        // Chill in the block fight: the cast runs at this speed (job 2b: 45% slower, was 20%).
+        const double ChillSpeed = .55;
 
         static BlockFight Fight(string cls, BlockLoadout l, IRng dice = null, params string[] monsters)
         {
@@ -143,15 +145,66 @@ namespace Drakepg.Tests
             Assert.AreEqual(1, band.Runs[3]);
         }
 
+        // Job 2b's bot rules, from data: a Special with a payoff waits for its status when a kind of the build sets it (not when
+        // it sets the status itself, nor when nothing can), with a release on a nearly full row; a Special that pushes the cast
+        // back is saved for a cast about to land.
+        [Test] public void GoodBotWaitsForAPayoffAndSavesAPushBack()
+        {
+            BlockFight Armed(string cls, BlockLoadout l, params int[] pocket)
+            {
+                var f = Fight(cls, l);
+                f.Advance(.5, false);
+                f.Lock = 0;
+                f.PocketRest = 0;
+                Set(f, 3);
+                for (int i = 0; i < 3; i++) f.Pocket[i] = pocket[i];
+                return f;
+            }
+            // Breaker with Sunder in the build: held until the foe is Exposed.
+            var sunder = Armed("warrior", With("warrior", l => l.Kinds[2] = "sunder"), 3, 1, 2);
+            var bot = new BlockBot(BlockBot.Style.Good, 1);
+            bot.Act(sunder);
+            Assert.AreEqual(0, sunder.Specials, "fired before Expose");
+            Put(sunder, "enemy", "expose");
+            bot.Act(sunder);
+            Assert.AreEqual(1, sunder.Specials, "Exposed: fire");
+            // ...but a nearly full row lets it go.
+            var full = Armed("warrior", With("warrior", l => l.Kinds[2] = "sunder"), 3, 1, 2);
+            Set(full, 1, 2, 1, 2, 1, 2, 1, 2);
+            new BlockBot(BlockBot.Style.Good, 1).Act(full);
+            Assert.AreEqual(1, full.Specials, "a nearly full row releases the wait");
+            // The starting warrior cannot Expose: Breaker goes at once, as before.
+            var start = Armed("warrior", Data.Classes["warrior"].Start, 3, 1, 2);
+            new BlockBot(BlockBot.Style.Good, 1).Act(start);
+            Assert.AreEqual(1, start.Specials);
+            // Ambush sets its own Poison: it is not held for one (the rogue's start plays as before).
+            var ambush = Armed("rogue", Data.Classes["rogue"].Start, 1, 2, 3);
+            new BlockBot(BlockBot.Style.Good, 1).Act(ambush);
+            Assert.AreEqual(1, ambush.Specials);
+
+            // Death Mark: held while the cast is far, fired when it is about to land (before Defend).
+            var mark = Armed("rogue", With("rogue", l => l.Special = "death_mark"), 1, 3, 1);
+            Assert.Greater(mark.Battle.Intent.Power, 0);
+            mark.Cast = 0;
+            var markBot = new BlockBot(BlockBot.Style.Good, 1);
+            markBot.Act(mark);
+            Assert.AreEqual(0, mark.Specials, "fired on a cast far away");
+            mark.Cast = mark.CastTime - .8 * mark.CastSpeed;
+            markBot.Act(mark);
+            Assert.AreEqual(1, mark.Specials, "not fired on a cast about to land");
+            Assert.AreEqual(0, mark.Defends);
+            Assert.IsTrue(mark.Events.Any(e => e.Kind == "delay"));
+        }
+
         [Test] public void ChillSlowsTheCastAndStillLowersHitChance()
         {
             var f = Fight("mage", Data.Classes["mage"].Start);
             Assert.AreEqual(1, f.CastSpeed);
             double until = f.UntilHit;
             Put(f, "enemy", "chill");
-            Assert.AreEqual(.8, f.CastSpeed, 1e-9);
-            Assert.AreEqual(until / .8, f.UntilHit, 1e-9);
-            StringAssert.Contains("20% slower", Data.Statuses["chill"].Text);
+            Assert.AreEqual(ChillSpeed, f.CastSpeed, 1e-9);
+            Assert.AreEqual(until / ChillSpeed, f.UntilHit, 1e-9);
+            StringAssert.Contains($"{System.Math.Round(100 * (1 - ChillSpeed))}% slower", Data.Statuses["chill"].Text);
             StringAssert.Contains("15% less", Data.Statuses["chill"].Text);
             // The story's -15% hit chance still reaches the cast: a roll that lands without Chill misses with it.
             var b = Db.B;
@@ -180,7 +233,7 @@ namespace Drakepg.Tests
             Set(f, 2, 2, 2);
             Assert.IsTrue(f.Play(0));
             Assert.IsTrue(f.Battle.Statuses("enemy").Any(s => s.Def.Id == "chill"));
-            Assert.AreEqual(.8, f.CastSpeed, 1e-9);
+            Assert.AreEqual(ChillSpeed, f.CastSpeed, 1e-9);
             Assert.AreEqual("ice", f.Events.First(e => e.Kind == "hit").Element);
         }
 
@@ -251,18 +304,92 @@ namespace Drakepg.Tests
             Assert.AreEqual(Ash("sunder") * 1.5, Ash("bash"), 1.01);
         }
 
-        [Test] public void KnivesBringTheNextBlockSooner()
+        // Knives and Spark: every run brings the next block sooner, 0.3 / 0.5 / 0.8 s (job 2b; Knives was a run of 3 only).
+        [Test] public void KnivesAndSparkBringTheNextBlockSoonerOnEveryRun()
         {
             var f = Fight("rogue", With("rogue", l => l.Kinds[1] = "knives"));
-            Set(f, 2, 2, 2, 2, 2);
+            Set(f, 2, 2, 2, 2, 2, 3, 2);
             double drop = f.Drop;
             Assert.IsTrue(f.Play(0));
             Assert.AreEqual(drop + .8, f.Drop, 1e-9);
+            Assert.AreEqual(.8, f.Events.Single(e => e.Kind == "haste").Bonus, 1e-9);
             Assert.AreEqual(5, f.Events.Count(e => e.Kind == "hit" && e.Source == "player"));
             f.Advance(.45, false);
             drop = f.Drop;
-            Assert.IsTrue(f.Play(0));                        // a pair: no haste of its own (the dagger's single haste is not a pair's)
-            Assert.AreEqual(drop, f.Drop, 1e-9);
+            Assert.IsTrue(f.Play(0));                        // a pair: 0.5 s
+            Assert.AreEqual(drop + .5, f.Drop, 1e-9);
+            f.Advance(.45, false);
+            drop = f.Drop;
+            Assert.IsTrue(f.Play(1));                        // a single: 0.3 s, and the dagger's own 0.55 s for a single
+            Assert.AreEqual(drop + .3 + Data.Haste, f.Drop, 1e-9);
+
+            var g = Fight("mage", With("mage", l => l.Kinds[0] = "spark"));
+            foreach (var (row, haste) in new[] { (new[] { 1 }, .3), (new[] { 1, 1 }, .5), (new[] { 1, 1, 1 }, .8) })
+            {
+                g.Lock = 0;
+                g.Events.Clear();
+                Set(g, row);
+                drop = g.Drop;
+                Assert.IsTrue(g.Play(0));
+                Assert.AreEqual(drop + haste, g.Drop, 1e-9, "spark " + row.Length);
+                Assert.IsFalse(g.Battle.Statuses("enemy").Any(s => s.Def.Id == "shock"), "Spark no longer Shocks");
+            }
+        }
+
+        // Death Mark: the Mark, and the foe's cast pushed back 2 s.
+        [Test] public void DeathMarkPushesTheCastBack()
+        {
+            var f = Fight("rogue", With("rogue", l => l.Special = "death_mark"));
+            f.Advance(2, false);
+            f.Toggle();
+            Set(f, 1, 3, 1);
+            double until = f.UntilHit;
+            Assert.IsTrue(f.Fire());
+            Assert.AreEqual(until + 2, f.UntilHit, 1e-9);
+            Assert.AreEqual(2, f.Events.Single(e => e.Kind == "delay").Bonus);
+            Assert.IsTrue(f.Battle.Statuses("enemy").Any(s => s.Def.Id == "marked"));
+        }
+
+        // Breaker and Warbreaker hit 50% harder on an Exposed foe (on top of Expose's own block line), like Ambush on Poison.
+        [Test] public void WarriorSpecialsHitHarderOnAnExposedFoe()
+        {
+            foreach (var (special, pattern) in new[] { ("breaker", new[] { 3, 1, 2 }), ("warbreaker", new[] { 1, 3, 1 }) })
+            {
+                double Fire(bool payoff)
+                {
+                    var f = Fight("warrior", With("warrior", l => l.Special = special));
+                    if (!payoff) f.Kit.Special.Payoff = null;
+                    Put(f, "enemy", "expose");
+                    f.Toggle();
+                    Set(f, pattern);
+                    Assert.IsTrue(f.Fire());
+                    if (payoff) Assert.AreEqual("expose", f.Events.First(e => e.Kind == "hit" && e.Source == "player").Payoff, special);
+                    Db.Load(json);
+                    return Hit(f);
+                }
+                Assert.AreEqual(Fire(false) * 1.5, Fire(true), 1.01, special);
+                StringAssert.Contains("Exposed", Data.Classes["warrior"].Special(special).Text);
+            }
+        }
+
+        // Cut hits 50% harder on a Poisoned or an Exposed foe (Expose's own +25% on top).
+        [Test] public void CutPaysOffOnPoisonOrExpose()
+        {
+            double Pair(string status, bool payoff)
+            {
+                Db.Load(json);
+                var f = Fight("rogue", Data.Classes["rogue"].Start);
+                if (!payoff) { f.Kit.Kinds[1].Payoff = null; f.Kit.Kinds[1].Also = null; }
+                if (status != null) Put(f, "enemy", status);
+                Set(f, 2, 2);
+                Assert.IsTrue(f.Play(0));
+                return Hit(f);
+            }
+            Assert.AreEqual(Pair("expose", false) * 1.5, Pair("expose", true), 1.01, "Exposed");
+            Assert.AreEqual(Pair("poison", false) * 1.5, Pair("poison", true), 1.01, "Poisoned");
+            Assert.AreEqual(Pair(null, false), Pair(null, true), 1e-9, "neither");
+            Assert.AreEqual(Pair("weaken", false), Pair("weaken", true), 1e-9, "another status");
+            StringAssert.Contains("Poisoned or Exposed", Data.Classes["rogue"].Kind("cut").Text);
         }
 
         [Test] public void MeteorGivesFocusBack()
@@ -292,14 +419,29 @@ namespace Drakepg.Tests
             Assert.AreEqual(Fire(false) * 1.35, Fire(true), 1.01);
         }
 
-        [Test] public void WandDropsTwoBlocksOnASpecial()
+        // The wand: a Special drops two blocks of the first kind at once (job 2b), from outside the bag.
+        [Test] public void WandDropsTwoBlocksOfTheFirstKindOnASpecial()
         {
-            var f = Fight("mage", With("mage", l => l.Weapon = "wand"));
-            Set(f, 1, 2, 1);
+            var f = Fight("mage", With("mage", l => l.Weapon = "wand"), new Mulberry32(4));
+            Set(f, 2, 3, 2);
+            int next = f.Next;
             f.Pocket[0] = 1; f.Pocket[1] = 2; f.Pocket[2] = 1;
             Assert.IsTrue(f.Fire());
-            Assert.AreEqual(5, f.Row.Count);
-            Assert.AreEqual(2, f.Events.Single(e => e.Kind == "burst").Left);
+            CollectionAssert.AreEqual(new[] { 2, 3, 2, 1, 1 }, f.Row);
+            Assert.AreEqual(next, f.Next, "no draw from the bag");
+            var burst = f.Events.Single(e => e.Kind == "burst");
+            Assert.AreEqual(2, burst.Left);
+            Assert.AreEqual("fire", burst.MoveId);
+            StringAssert.Contains("first kind", f.Kit.Weapon.Text);
+            // A full row loses them.
+            f.Lock = 0; f.PocketRest = 0;
+            Set(f, 2, 3, 2, 3, 2, 3, 2, 3);
+            f.Pocket[0] = 1; f.Pocket[1] = 2; f.Pocket[2] = 1;
+            int lost = f.Lost;
+            Assert.IsTrue(f.Fire());
+            Assert.AreEqual(Data.Slots, f.Row.Count);
+            Assert.AreEqual(1, f.Row[Data.Slots - 1]);
+            Assert.AreEqual(lost + 1, f.Lost);
             var staff = Fight("mage", Data.Classes["mage"].Start);
             Set(staff, 1, 2, 1);
             staff.Pocket[0] = 1; staff.Pocket[1] = 2; staff.Pocket[2] = 1;
@@ -307,7 +449,9 @@ namespace Drakepg.Tests
             Assert.AreEqual(3, staff.Row.Count);
         }
 
-        [Test] public void AxeAndWandHitLikeTheStartingWeapons()
+        // The found weapons' items hit like the starting ones; job 2b moved their swings off the starting weapons' damage a second
+        // (the axe 0.30 a swing, down from 0.34; the wand 0.24, up from 0.17) to keep the plain bot's tier II road near the start's.
+        [Test] public void AxeAndWandItemsHitLikeTheStartingWeaponsAndTheirSwingsAreSet()
         {
             foreach (var (cls, start, found) in new[] { ("warrior", "sword", "axe"), ("mage", "staff", "wand") })
             {
@@ -319,9 +463,12 @@ namespace Drakepg.Tests
                 Assert.AreEqual(a.WeaponDamageType, b.WeaponDamageType);
                 Assert.IsNull(b.WeaponElement);
                 double perSecond(BlockWeapon w) => w.Power * w.Strikes / w.Swing;
-                Assert.AreEqual(perSecond(c.Weapon(start)), perSecond(c.Weapon(found)), .002, cls);
+                double expected = found == "axe" ? .30 / 3.0 : .24 / 1.5;
+                Assert.AreEqual(expected, perSecond(c.Weapon(found)), 1e-9, cls);
+                if (found == "axe") Assert.Less(perSecond(c.Weapon(found)), perSecond(c.Weapon(start)), "the axe a second below the sword");
+                else Assert.Greater(perSecond(c.Weapon(found)), perSecond(c.Weapon(start)), "the wand a second above the staff");
             }
-            // The axe: a run of exactly 2 hits 20% harder.
+            // The axe: a run of exactly 2 hits 50% harder (job 2b; was 20%).
             double Pair(string weapon)
             {
                 var f = Fight("warrior", With("warrior", l => l.Weapon = weapon));
@@ -329,7 +476,8 @@ namespace Drakepg.Tests
                 f.Play(0);
                 return Hit(f);
             }
-            Assert.AreEqual(Pair("sword") * 1.2, Pair("axe"), 1.01);
+            Assert.AreEqual(Pair("sword") * 1.5, Pair("axe"), 1.01);
+            StringAssert.Contains("50% harder", Data.Classes["warrior"].Weapon("axe").Text);
         }
 
         [Test] public void EchoMakesTheNextBlockTheSameKindAndKeepsTheBag()
@@ -379,11 +527,16 @@ namespace Drakepg.Tests
         [Test] public void PouchAndHornChangeTheBagAndTheOpening()
         {
             var pouch = BlockBuild.Of("rogue", With("rogue", l => l.Charms.Add("heavy_pouch")));
-            CollectionAssert.AreEqual(new[] { 4, 3, 2 }, pouch.Bag);
+            CollectionAssert.AreEqual(new[] { 5, 3, 1 }, pouch.Bag);
             var horn = BlockBuild.Of("rogue", With("rogue", l => l.Charms.Add("scouts_horn")));
             Assert.AreEqual(2, horn.Extra);
-            var f = new BlockFight(BlockFight.Starter("rogue"), horn, new[] { Db.Monster("mossling") }, new Dice());
+            // The horn's two blocks are a pair of the first kind after the opening draws; the bag's draws are the same as without it.
+            var f = new BlockFight(BlockFight.Starter("rogue"), horn, new[] { Db.Monster("mossling") }, new Mulberry32(8));
+            var plain = new BlockFight(BlockFight.Starter("rogue"), BlockBuild.Start("rogue"), new[] { Db.Monster("mossling") }, new Mulberry32(8));
             Assert.AreEqual(Data.Opening + 2, f.Row.Count);
+            CollectionAssert.AreEqual(plain.Row.Concat(new[] { 1, 1 }), f.Row);
+            Assert.AreEqual(plain.Next, f.Next);
+            StringAssert.Contains("first kind", Data.Charm("scouts_horn").Text);
             Assert.IsTrue(BlockBuild.Of("rogue", With("rogue", l => l.Charms.Add("echo_stone"))).Has("echo"));
         }
 
@@ -428,8 +581,8 @@ namespace Drakepg.Tests
         {
             var expect = new Dictionary<string, string[][]>
             {
-                ["warrior"] = new[] { new[] { "kind:sunder", "charm:heavy_pouch", "charm:scouts_horn" },
-                    new[] { "weapon:axe", "special:warbreaker", "kind:bash", "charm:echo_stone" } },
+                ["warrior"] = new[] { new[] { "kind:bash", "charm:heavy_pouch", "charm:scouts_horn" },
+                    new[] { "weapon:axe", "special:warbreaker", "kind:sunder", "charm:echo_stone" } },
                 ["mage"] = new[] { new[] { "kind:frost", "charm:heavy_pouch", "charm:scouts_horn" },
                     new[] { "weapon:wand", "special:meteor", "kind:spark", "charm:echo_stone" } },
                 ["rogue"] = new[] { new[] { "kind:bandage", "charm:heavy_pouch", "charm:scouts_horn" },

@@ -91,6 +91,8 @@ namespace Drakepg.Rules
         public bool Blunt;
         public Apply Extra;
         public Payoff Payoff;
+        /// <summary>Other statuses that fire the Payoff too, with its bonus (Cut: Poisoned or Exposed).</summary>
+        public string[] Also;
         /// <summary>Touches only the hero (no attack, no status on the enemy): may be played while the next monster walks in.</summary>
         public bool Harmless => Power == null && (Status == null || Self) && (Extra == null || Extra.Self);
     }
@@ -110,7 +112,7 @@ namespace Drakepg.Rules
         public bool BoltHaste;
         /// <summary>A single block played brings the next block Haste sooner.</summary>
         public bool SingleHaste;
-        /// <summary>A Special fired drops this many blocks at once (0 = none).</summary>
+        /// <summary>A Special fired drops this many blocks of the first kind at once, from outside the bag (0 = none).</summary>
         public int Burst;
     }
 
@@ -120,7 +122,7 @@ namespace Drakepg.Rules
         public string Id, Name, Icon, Text;
         /// <summary>Replaces the bag's counts of slot 1, 2 and 3.</summary>
         public int[] Bag;
-        /// <summary>A stop (a fight) opens with this many more blocks.</summary>
+        /// <summary>A stop (a fight) opens with this many more blocks, of the first kind, after the drawn ones (not from the bag).</summary>
         public int Extra;
         /// <summary>A rule switch the fight reads with BlockBuild.Has (job 2: "echo").</summary>
         public string Rule;

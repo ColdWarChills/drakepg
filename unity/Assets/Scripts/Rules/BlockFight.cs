@@ -121,9 +121,10 @@ namespace Drakepg.Rules
             StartCast();
             Arrive(false);
             Events.Clear();
-            int count = Math.Min(Rules.Slots, Rules.Opening + build.Extra);
-            for (int i = 0; i < count; i++) row.Add(Draw());
+            for (int i = 0; i < Math.Min(Rules.Slots, Rules.Opening); i++) row.Add(Draw());
             Next = Draw();
+            // A charm's extra opening blocks are of the first kind, after the drawn ones and from outside the bag.
+            for (int i = 0; i < build.Extra && row.Count < Rules.Slots; i++) row.Add(1);
         }
 
         int Draw()
@@ -204,11 +205,13 @@ namespace Drakepg.Rules
             }
             Specials++;
             Resolve(Kit.Special, 1, true);
-            // The weapon's burst: a Special drops blocks at once.
+            // The weapon's burst: a Special drops blocks of the first kind at once (from outside the bag; a full row loses them).
             if (Kit.Weapon.Burst > 0 && !Over)
             {
-                for (int i = 0; i < Kit.Weapon.Burst; i++) DropBlock();
-                Events.Add(new BattleEvent { Kind = "burst", Move = Kit.Weapon.Name, Left = Kit.Weapon.Burst });
+                for (int i = 0; i < Kit.Weapon.Burst; i++)
+                    if (row.Count < Rules.Slots) row.Add(1);
+                    else { Lost++; Events.Add(new BattleEvent { Kind = "full" }); }
+                Events.Add(new BattleEvent { Kind = "burst", Move = Kit.Weapon.Name, MoveId = Kit.Kinds[0].Id, Left = Kit.Weapon.Burst });
             }
             return true;
         }
@@ -262,7 +265,7 @@ namespace Drakepg.Rules
                 int hits = move.Hits?[n] ?? 1;
                 double power = move.Power[n] * scale * Rules.Play * (low ? 1 + move.Low : 1);
                 for (int i = 0; i < hits && Enemy.Hp > 0; i++)
-                    Events.Add(Battle.BlockStrike(move.Name, move.Element, power * Plain(move.Element), move.Payoff, false, move.Blunt));
+                    Events.Add(Battle.BlockStrike(move.Name, move.Element, power * Plain(move.Element), Fed(move), false, move.Blunt));
             }
             if (move.Heal != null && move.Heal[n] > 0) Heal(JsMath.Round(Hero.MaxHp * move.Heal[n] * scale), move.Name);
             if (move.Guard != null) { Guard = Rules.GuardTime; GuardFactor = move.Guard[n]; }
@@ -291,6 +294,19 @@ namespace Drakepg.Rules
             }
             Phase();
             Fell();
+        }
+
+        // The Payoff a hit feeds on: the move's own, or the first of its Also statuses the foe carries now (with the same bonus).
+        Payoff Fed(BlockMove move)
+        {
+            var own = move.Payoff;
+            if (own == null || move.Also == null) return own;
+            var on = Battle.Statuses("enemy");
+            foreach (var s in on) if (s.Def.Id == own.Status) return own;
+            foreach (string id in move.Also)
+                foreach (var s in on)
+                    if (s.Def.Id == id) return new Payoff { Status = id, Bonus = own.Bonus };
+            return own;
         }
 
         public bool Defend()

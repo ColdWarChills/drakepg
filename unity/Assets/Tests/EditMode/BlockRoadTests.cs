@@ -305,7 +305,7 @@ namespace Drakepg.Tests
             Win(r.Fight);
             Assert.IsTrue(r.Continue());
             Assert.AreEqual("won", r.Stage);
-            Assert.AreEqual("kind:sunder", r.Prize.ToString());   // the first of the tier I list
+            Assert.AreEqual("kind:bash", r.Prize.ToString());     // the first of the tier I list
             Assert.IsNull(s.Road);
             Assert.AreEqual(1, s.Best("thornwood"));
             Assert.IsTrue(s.TierOpen("thornwood", 2));

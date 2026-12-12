@@ -16421,8 +16421,8 @@
   "play": 1,
   "statuses": {
    "chill": {
-    "text": "Casts 20% slower and hits 15% less often.",
-    "cast": -0.2
+    "text": "Casts 45% slower and hits 15% less often.",
+    "cast": -0.45
    },
    "expose": {
     "text": "Takes 25% more damage.",
@@ -16593,7 +16593,7 @@
       "id": "breaker",
       "name": "Breaker",
       "icon": "skill_skull_splitter",
-      "text": "A big hit, then a short shield.",
+      "text": "A big hit and a short shield; 50% harder if Exposed.",
       "pattern": [
        3,
        1,
@@ -16602,13 +16602,17 @@
       "power": [
        1.48
       ],
-      "shield": true
+      "shield": true,
+      "payoff": {
+       "status": "expose",
+       "bonus": 0.5
+      }
      },
      {
       "id": "warbreaker",
       "name": "Warbreaker",
       "icon": "skill_titans_wrath",
-      "text": "A big hit, 35% harder on a foe at half HP or less.",
+      "text": "A big hit: 35% harder at half HP or less, 50% if Exposed.",
       "pattern": [
        1,
        3,
@@ -16617,7 +16621,11 @@
       "power": [
        1.65
       ],
-      "low": 0.35
+      "low": 0.35,
+      "payoff": {
+       "status": "expose",
+       "bonus": 0.5
+      }
      }
     ],
     "weapons": [
@@ -16637,11 +16645,11 @@
       "name": "Axe",
       "item": "briar_axe",
       "icon": "claw",
-      "text": "Slow, heavy swings. A run of 2 hits 20% harder.",
+      "text": "Slow, heavy swings. A run of 2 hits 50% harder.",
       "swing": 3,
-      "power": 0.34,
+      "power": 0.3,
       "run": 2,
-      "bonus": 0.2
+      "bonus": 0.5
      }
     ],
     "start": {
@@ -16658,7 +16666,7 @@
      [
       {
        "type": "kind",
-       "id": "sunder"
+       "id": "bash"
       },
       {
        "type": "charm",
@@ -16680,7 +16688,7 @@
       },
       {
        "type": "kind",
-       "id": "bash"
+       "id": "sunder"
       },
       {
        "type": "charm",
@@ -16760,9 +16768,9 @@
       "dye": 10274047,
       "text": "Ice. A run of 2 may Chill, a run of 3 always does.",
       "power": [
-       0.26,
-       0.63,
-       1.1
+       0.2,
+       0.47,
+       0.83
       ],
       "element": "ice",
       "status": "chill",
@@ -16782,7 +16790,7 @@
       "name": "Spark",
       "icon": "skill_spark_chain",
       "dye": 13148927,
-      "text": "Energy, 2 to 4 small hits. A run of 2 may Shock.",
+      "text": "Energy, 2 to 4 hits. Every run brings the next block sooner.",
       "power": [
        0.13,
        0.21,
@@ -16794,16 +16802,10 @@
        4
       ],
       "element": "energy",
-      "status": "shock",
-      "turns": [
-       2,
-       2,
-       2
-      ],
-      "odds": [
-       0,
+      "haste": [
+       0.3,
        0.5,
-       1
+       0.8
       ]
      }
     ],
@@ -16870,9 +16872,9 @@
       "name": "Wand",
       "item": "briar_wand",
       "icon": "star",
-      "text": "Quick, light bolts. A Special drops two blocks at once.",
+      "text": "Quick, light bolts. A Special drops 2 of your first kind.",
       "swing": 1.5,
-      "power": 0.17,
+      "power": 0.24,
       "burst": 2
      }
     ],
@@ -16955,7 +16957,7 @@
       "name": "Cut",
       "icon": "skill_twin_cut",
       "dye": 16686974,
-      "text": "Hits 50% harder on a Poisoned foe.",
+      "text": "Hits 50% harder on a Poisoned or Exposed foe.",
       "power": [
        0.26,
        0.63,
@@ -16964,7 +16966,10 @@
       "payoff": {
        "status": "poison",
        "bonus": 0.5
-      }
+      },
+      "also": [
+       "expose"
+      ]
      },
      {
       "id": "trick",
@@ -17019,7 +17024,7 @@
       "name": "Knives",
       "icon": "skill_fan_of_knives",
       "dye": 9678532,
-      "text": "2 to 5 small hits; a run of 3 brings the next block sooner.",
+      "text": "2 to 5 small hits; every run brings the next block sooner.",
       "power": [
        0.13,
        0.21,
@@ -17031,8 +17036,8 @@
        5
       ],
       "haste": [
-       0,
-       0,
+       0.3,
+       0.5,
        0.8
       ]
      },
@@ -17087,7 +17092,7 @@
       "id": "death_mark",
       "name": "Death Mark",
       "icon": "skill_death_mark",
-      "text": "A big hit that Marks the foe for 4 turns.",
+      "text": "A big hit that Marks the foe and pushes its cast back 2 s.",
       "pattern": [
        1,
        3,
@@ -17099,6 +17104,9 @@
       "status": "marked",
       "turns": [
        4
+      ],
+      "delay": [
+       2
       ]
      }
     ],
@@ -17166,18 +17174,18 @@
     "id": "heavy_pouch",
     "name": "Heavy Pouch",
     "icon": "bag",
-    "text": "The bag holds 4 of your first kind, 2 of your third.",
+    "text": "The bag holds 5 of your first kind and 1 of your third.",
     "bag": [
-     4,
+     5,
      3,
-     2
+     1
     ]
    },
    {
     "id": "scouts_horn",
     "name": "Scout's Horn",
     "icon": "more",
-    "text": "Every stop opens with 2 more blocks.",
+    "text": "Every stop opens with a pair of your first kind.",
     "extra": 2
    },
    {
