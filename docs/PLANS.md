@@ -4,6 +4,8 @@ The one list every chat works from. **Decided** = the designer agreed. **Propose
 
 Finished and closed entries are in `docs/PLANS_ARCHIVE_2026-12.md`, word for word: search it, do not read it whole. "(archived)" below marks a line whose full text is there; what it still leaves open stays here.
 
+What other people do (threads, repos, videos he brings), each idea with a verdict against our game, is kept in `docs/research/what_others_do.md`: a knowledge base, not plans. Nothing in it is proposed; a line comes here only when he asks. Check it before weighing an outside idea again.
+
 Combined on 2026-10-14 from three chats ("Progress review and planning", "Drakepg design pass" and the combat design chat).
 
 ## Next up
