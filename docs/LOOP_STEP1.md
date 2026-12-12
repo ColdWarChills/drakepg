@@ -42,11 +42,12 @@ Three kinds in slots 1 to 3, one Special, one weapon, two charms; only from what
 | | Warrior | Mage | Rogue |
 | :-- | :-- | :-- | :-- |
 | Starts with | Strike, Guard, Shout; Breaker; a sword | Fire, Wind, Support; Firestorm; a staff | Poison, Cut, Trick; Ambush; a dagger |
-| Tier I chest, in this order | Sunder (kind), Heavy Pouch, Scout's Horn | Frost (kind), Heavy Pouch, Scout's Horn | Bandage (kind), Heavy Pouch, Scout's Horn |
-| Tier II chest, in this order | an axe, Warbreaker (Special), Bash (kind), Echo Stone | a wand, Meteor (Special), Spark (kind), Echo Stone | Knives (kind), Death Mark (Special), Expose (kind), Echo Stone |
+| Tier I chest, in this order | Bash (kind), Heavy Pouch, Scout's Horn | Frost (kind), Heavy Pouch, Scout's Horn | Bandage (kind), Heavy Pouch, Scout's Horn |
+| Tier II chest, in this order | an axe, Warbreaker (Special), Sunder (kind), Echo Stone | a wand, Meteor (Special), Spark (kind), Echo Stone | Knives (kind), Death Mark (Special), Expose (kind), Echo Stone |
 
 - A chest gives the next thing in its list that he does not own. When the list is done the chest says so.
 - Kinds and Specials take their names, runs, patterns and numbers from `docs/gemini/blocks_skills_spec.md` as the start, and their old skill's icon.
+- As built (jobs 2 and 2b) some numbers moved from that start: Bandage heals 5 / 10 / 16%. Chill slows the foe's casts 45% and makes it hit 15% less often. Spark and Knives bring the next block sooner on every run (0.3 / 0.5 / 0.8 s). Death Mark pushes the foe's cast back 2 s. Cut also hits 50% harder on an Exposed foe. Breaker and Warbreaker hit 50% harder on an Exposed foe.
 - The rogue has no second weapon kind in the data (it needs new art); a third kind stands in.
 
 ## The weapon's kind
@@ -54,9 +55,9 @@ Three kinds in slots 1 to 3, one Special, one weapon, two charms; only from what
 | Kind | What it does to the row |
 | :-- | :-- |
 | Sword (built) | Any run of 3 hits 15% harder. |
-| Axe | Slower, heavier swings. Any run of 2 hits 20% harder. |
+| Axe | Slower, heavier swings. A run of 2 hits 50% harder. |
 | Staff (built) | A bolt that lands brings the next block 0.55 s sooner. |
-| Wand | Quick, light bolts. A Special drops two blocks at once. |
+| Wand | Quick, light bolts. A Special drops 2 blocks of the first kind. |
 | Dagger (built) | Two strikes. A single block played brings the next 0.55 s sooner. |
 
 ## Charms
@@ -65,8 +66,8 @@ Block-only items, two slots, no numbers to roll in step 1.
 
 | Charm | What it does to the row |
 | :-- | :-- |
-| Heavy Pouch | The bag holds 4 of the first kind and 2 of the third. |
-| Scout's Horn | A stop opens with 2 more blocks. |
+| Heavy Pouch | The bag holds 5 of the first kind and 1 of the third. |
+| Scout's Horn | Every stop opens with a pair of the first kind. |
 | Echo Stone | After a run of 3, the next block to drop is the same kind. |
 
 No charm makes blocks faster or adds slots: in the bot runs of 2026-12-12 speed was raw power and slots did nothing (`docs/research/2026-12-12_genre_check_his_database.md`, section 7).
@@ -74,6 +75,14 @@ No charm makes blocks faster or adds slots: in the bot runs of 2026-12-12 speed 
 ## The rule for every drop
 
 A drop must move something the fight already counts (runs of 1, 2 and 3, Specials, Defends, seconds a monster), shown in a bot table beside the starter build. A drop that only raises the win rate is not loot.
+
+## Where the loot stands (bots, 2026-12-13)
+
+- By the bots 15 of 21 drops change play, 5 a little. For Meteor the bots cannot tell.
+- Each class's first chest passes at two seeds.
+- Weak: the mage's second road. Only the wand clearly changes play.
+- Strengths still to set in the last pass: the plain bot's win rate on the hard road (tier II) moves by about 15 points or more with the warrior's Scout's Horn (+21), the mage's Frost (+16), the rogue's Bandage (+16.5), the warrior's Bash (+15) and the rogue's Death Mark (+14.5 to +17.5). Heavy Pouch swings with the order of the three kinds.
+- Nothing has been played by hand yet.
 
 ## Strengths
 
