@@ -1,0 +1,6 @@
+{
+  "id": "2026-12-13_000034_reply-what-each-class-finds-on-the-r",
+  "at": "2026-12-13T00:00:34",
+  "to": "2026-12-12_2316_what-each-class-finds-on-the-road",
+  "text": "All of this is built now (485 tests pass). One number changed: Bandage heals 5 / 10 / 16%, because the planned 7 / 15 / 24% made the hard road too easy. How each drop did on the bots is in the newer entry above; several are being reworked, and these cards come back as built after that."
+}
