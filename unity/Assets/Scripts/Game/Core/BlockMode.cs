@@ -34,7 +34,7 @@ namespace Drakepg
                     {
                         string id = pair.Key;
                         float x = 173 + 276 * i++;
-                        var kit = pair.Value;
+                        var kit = BlockBuild.Start(id);
                         for (int j = 0; j < 3; j++)
                         {
                             var tile = BlockRow.Badge(sheet, x - 113 + 78 * j, 182, kit.Kinds[j].Name, true);
@@ -47,7 +47,7 @@ namespace Drakepg
                 else
                 {
                     int i = 0;
-                    foreach (string id in Db.Data.Blocks.Fights.Keys)
+                    foreach (string id in Db.Data.Blocks.Singles)
                     {
                         var m = Db.Monster(id);
                         float x = 254 + i++ * 390;

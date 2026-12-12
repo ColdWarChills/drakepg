@@ -1,0 +1,76 @@
+// The headless block-fight runner: the C# rules' bots outside the Unity editor (build: scripts/blockrun/build.ps1).
+// run.exe <game.json> [key=value ...]
+//   mode=road (default) | fights     road: BlockBot.RoadReport; fights: the old single-fight table (BlockBot.Report)
+//   class=warrior|mage|rogue  tier=1|2  bot=idle|plain|good  roads=200  seed=30000  road=thornwood   (omit = all)
+//   kinds=a,b,c  special=id  weapon=id  charms=a,b      the build (needs class=; the rest stays the class's start)
+//   <any number field of BlockData>=value             e.g. drop=1.5 slots=9 play=1.1
+//   tier<N>.level=n  tier<N>.hp=x                      a tier's level shift and HP scale
+using System;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using Drakepg.Rules;
+
+class Run
+{
+    static int Main(string[] a)
+    {
+        if (a.Length < 1) { Console.Error.WriteLine("usage: run.exe <game.json> [key=value ...]"); return 2; }
+        Db.Load(System.IO.File.ReadAllText(a[0]));
+        var b = Db.Data.Blocks;
+        string mode = "road", cls = null, bot = null, road = "thornwood";
+        int tier = 0, roads = 200;
+        uint seed = 30000;
+        string kinds = null, special = null, weapon = null, charms = null;
+        for (int i = 1; i < a.Length; i++)
+        {
+            int eq = a[i].IndexOf('=');
+            if (eq < 0) throw new Exception("expected key=value: " + a[i]);
+            string key = a[i].Substring(0, eq), value = a[i].Substring(eq + 1);
+            switch (key)
+            {
+                case "mode": mode = value; break;
+                case "class": cls = value; break;
+                case "tier": tier = int.Parse(value); break;
+                case "bot": bot = value; break;
+                case "roads": roads = int.Parse(value); break;
+                case "seed": seed = uint.Parse(value); break;
+                case "road": road = value; break;
+                case "kinds": kinds = value; break;
+                case "special": special = value; break;
+                case "weapon": weapon = value; break;
+                case "charms": charms = value; break;
+                default:
+                    if (key.StartsWith("tier") && key.Contains("."))
+                    {
+                        var t = b.Roads[road].Tiers[int.Parse(key.Substring(4, key.IndexOf('.') - 4)) - 1];
+                        string part = key.Substring(key.IndexOf('.') + 1);
+                        if (part == "level") t.Level = int.Parse(value);
+                        else if (part == "hp") t.Hp = Num(value);
+                        else throw new Exception("unknown " + key);
+                        break;
+                    }
+                    var f = typeof(BlockData).GetFields().FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase));
+                    if (f == null) throw new Exception("unknown " + key);
+                    if (f.FieldType == typeof(int)) f.SetValue(b, (int)Num(value));
+                    else if (f.FieldType == typeof(double)) f.SetValue(b, Num(value));
+                    else throw new Exception("not a number field: " + key);
+                    break;
+            }
+        }
+        BlockLoadout build = null;
+        if (kinds != null || special != null || weapon != null || charms != null)
+        {
+            if (cls == null) throw new Exception("a build needs class=");
+            build = b.Classes[cls].Start.Clone();
+            if (kinds != null) build.Kinds = kinds.Split(',').ToList();
+            if (special != null) build.Special = special;
+            if (weapon != null) build.Weapon = weapon;
+            if (charms != null) build.Charms = charms.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+        }
+        Console.Write(mode == "fights" ? BlockBot.Report(roads) : BlockBot.RoadReport(roads, road, cls, tier, bot, build, seed));
+        return 0;
+    }
+
+    static double Num(string s) => double.Parse(s, CultureInfo.InvariantCulture);
+}

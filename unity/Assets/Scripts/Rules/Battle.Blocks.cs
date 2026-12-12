@@ -57,6 +57,9 @@ namespace Drakepg.Rules
 
         internal void BlockExpire(string side, ActiveStatus status) => effects[side].Remove(status);
 
+        // The next monster of a chain: the hero keeps his own statuses (the same objects, so their clocks still hold).
+        internal void BlockCarry(Battle from) => effects["player"].AddRange(from.effects["player"]);
+
         internal BattleEvent BlockTick(string side, ActiveStatus status)
         {
             var (mult, effect) = ElementMultiplier(side, status.Element);

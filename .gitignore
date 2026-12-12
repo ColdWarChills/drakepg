@@ -24,3 +24,5 @@ transcripts/
 # scripts/gemini.cmd output: the agy log holds the account email
 *.agy_log.txt
 *.gemini_err.txt
+# scripts/blockrun build output (the headless block-fight runner)
+scripts/blockrun/out/

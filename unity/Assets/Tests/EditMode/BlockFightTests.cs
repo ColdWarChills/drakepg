@@ -18,7 +18,19 @@ namespace Drakepg.Tests
         string json;
         Dice dice;
         [OneTimeSetUp] public void Load() => json = File.ReadAllText(Path.Combine(Application.dataPath, "Resources/Data/game.json"));
-        [SetUp] public void Reset() { Db.Load(json); Cheats.Reset(); dice = new Dice(); }
+        // These tests were written for the first feed (6 slots, a block every 3 s, 4 to start) and an unscaled play.
+        [SetUp] public void Reset()
+        {
+            Db.Load(json);
+            Cheats.Reset();
+            dice = new Dice();
+            var b = Db.Data.Blocks;
+            b.Slots = 6;
+            b.Opening = 4;
+            b.Drop = 3;
+            b.FastDrop = 2.6;
+            b.Play = 1;
+        }
         [OneTimeTearDown] public void Restore() => Db.Load(json);
 
         BlockFight Fight(string cls = "mage", bool board = false)

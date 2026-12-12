@@ -3,21 +3,44 @@ using System.Collections.Generic;
 
 namespace Drakepg.Rules
 {
-    /// <summary>A fight with its own hero, two clocks and no session, reward or save dependencies.
-    /// Slots are 1..3. Positions in the row and pocket are zero-based. Consume events before the next Advance.</summary>
+    /// <summary>
+    /// A real-time block fight against a chain of monsters, with its own hero, two clocks and no session, reward or save
+    /// dependencies. Slots are 1..3. Positions in the row and pocket are zero-based. Consume events before the next Advance.
+    /// Inside a chain the row, pocket, HP, Focus, rests, the hero's statuses and his swing carry from one monster to the
+    /// next; a dead monster's statuses go with it. The next monster walks in for BlockData.WalkIn seconds: blocks keep
+    /// dropping, kinds with no attack can be played, attacks, Specials and the weapon wait, its first cast starts on arrival.
+    /// </summary>
     public sealed class BlockFight
     {
-        public readonly Battle Battle;
+        /// <summary>The fight with the monster in front (a new Battle for each monster of the chain; the Player is the same).</summary>
+        public Battle Battle { get; private set; }
         public Player Hero => Battle.Player;
         public Enemy Enemy => Battle.Enemy;
-        public bool Won => Enemy.Hp <= 0;
+        /// <summary>The whole chain is beaten.</summary>
+        public bool Won => Beaten == Chain.Count;
         public bool Over => Won || Hero.IsDead;
         public readonly BlockData Rules = Db.Data.Blocks;
-        public readonly BlockKit Kit;
-        public readonly BlockEncounter Encounter;
+        /// <summary>The build in play.</summary>
+        public readonly BlockBuild Kit;
+        /// <summary>The cast times of the monster in front.</summary>
+        public BlockEncounter Encounter => Rules.Fights.TryGetValue(Enemy.Def.Id, out var e) ? e
+            : throw new Exception($"No block numbers for {Enemy.Def.Id}");
+        /// <summary>The room the fight is drawn in.</summary>
+        public readonly string Room;
+        /// <summary>The monsters, in order. Chain[Beaten] is the one in front (or walking in) until the chain is won.</summary>
+        public readonly IReadOnlyList<MonsterDef> Chain;
+        /// <summary>Monsters of the chain killed so far.</summary>
+        public int Beaten { get; private set; }
+        /// <summary>The monster after the one in front, or null.</summary>
+        public MonsterDef After => Beaten + 1 < Chain.Count ? Chain[Beaten + 1] : null;
+        /// <summary>Seconds left of the walk-in (0 = the monster is here).</summary>
+        public double WalkIn { get; private set; }
+        public bool Walking => WalkIn > 0;
+        /// <summary>Real seconds each beaten monster took, from its arrival to its death (walk-in left out).</summary>
+        public readonly List<double> MonsterSeconds = new List<double>();
         public readonly int[] Pocket = new int[3];
         public readonly int[] Runs = new int[4];
-        public int Specials, Stored, Discarded, Lost, Defends, Clean, Crushes, Blocked, Casts, Next;
+        public int Specials, Stored, Discarded, Lost, Defends, Clean, Crushes, Blocked, Casts, Next, Drunk;
         public bool Board { get; private set; }
         public bool Slowed { get; private set; }
         public bool Exhausted { get; private set; }
@@ -26,7 +49,8 @@ namespace Drakepg.Rules
             PotionRest, PocketRest;
         public double DropTime => SecondHalf ? Rules.FastDrop : Rules.Drop;
         public double CastSpeed => SecondHalf ? Rules.FastCast : 1;
-        public double UntilHit => (CastTime - Cast) / CastSpeed;
+        /// <summary>Seconds until the monster's cast lands (a walk-in counts).</summary>
+        public double UntilHit => (CastTime - Cast) / CastSpeed + WalkIn;
         public double CastTime { get; private set; }
         public bool Heavy => Battle.Intent.Windup != null;
         public bool Ready => !Over && Lock <= 0;
@@ -36,12 +60,14 @@ namespace Drakepg.Rules
         public IReadOnlyList<int> Row => row;
         public readonly List<BattleEvent> Events = new List<BattleEvent>();
         readonly List<int> row = new List<int>();
-        readonly int[] bag = { 1, 1, 1, 2, 2, 2, 3, 3, 3 };
+        readonly int[] bag;
         readonly IRng rng;
         int left;
+        double arrivedReal, arrivedTime;
         const double Epsilon = 1e-8;
 
-        public static Player Starter(string id)
+        /// <summary>A level 5 hero of the class with the class's armor, three potions and full HP; the build's weapon in hand.</summary>
+        public static Player Starter(string id, BlockBuild build = null)
         {
             var data = Db.Data.Blocks;
             var p = Player.CreateNew(Db.Class(id).Name, id);
@@ -49,21 +75,37 @@ namespace Drakepg.Rules
             foreach (var pair in data.Classes[id].Points)
                 for (int n = 0; n < pair.Value; n++) p.SpendStatPoint(pair.Key);
             p.Data.Equipment["body"] = p.MakeGear(p.ClassDef.Armor);
+            string item = build?.Weapon.Item;
+            if (item != null && p.Data.Equipment["weapon"]?.ItemId != item) p.Data.Equipment["weapon"] = p.MakeGear(item);
             p.AddItem(data.Potion, 3 - p.CountItem(data.Potion));
             p.RestoreFull();
             return p;
         }
 
+        /// <summary>One monster, the class's starting build, a fresh Starter hero (the menu's single fights).</summary>
         public BlockFight(string hero, string monster, bool board = false, IRng rolls = null)
+            : this(Starter(hero), BlockBuild.Start(hero), new[] { Db.Monster(monster) }, rolls, board) { }
+
+        /// <summary>A chain of monsters fought one after another by this hero (HP and potions are on the Player).</summary>
+        public BlockFight(Player hero, BlockBuild build, IReadOnlyList<MonsterDef> chain, IRng rolls = null,
+            bool board = false, string room = null)
         {
+            if (chain == null || chain.Count == 0) throw new ArgumentException("A block fight needs a monster");
             Board = board;
             rng = rolls ?? new SystemRng();
-            Kit = Rules.Classes[hero];
-            Encounter = Rules.Fights[monster];
-            Battle = new Battle(Starter(hero), Db.Monster(monster), new BlockDice(rng));
+            Kit = build;
+            Chain = chain;
+            Room = room ?? (Rules.Fights.TryGetValue(chain[0].Id, out var e) ? e.Room : null);
+            var slots = new List<int>();
+            for (int s = 0; s < 3; s++)
+                for (int n = 0; n < build.Bag[s]; n++) slots.Add(s + 1);
+            bag = slots.ToArray();
+            Battle = new Battle(hero, chain[0], new BlockDice(rng));
             Focus = Rules.Focus;
             StartCast();
-            for (int i = 0; i < Rules.Opening; i++) row.Add(Draw());
+            Arrive(false);
+            int opening = Math.Min(Rules.Slots, Rules.Opening + build.Extra);
+            for (int i = 0; i < opening; i++) row.Add(Draw());
             Next = Draw();
         }
 
@@ -106,6 +148,9 @@ namespace Drakepg.Rules
             return free;
         }
 
+        /// <summary>The group the block at this index belongs to may be played now (a walk-in allows only kinds with no attack).</summary>
+        public bool CanPlay(int index) => Ready && index >= 0 && index < row.Count && (!Walking || Kit.Kinds[row[index] - 1].Harmless);
+
         // A live switch keeps committed blocks and the pocket's own cooldown.
         public void Toggle() { if (!Over) Board = !Board; }
 
@@ -132,7 +177,7 @@ namespace Drakepg.Rules
 
         public bool Fire()
         {
-            if (!Ready || !Armed) return false;
+            if (!Ready || !Armed || (Walking && !Kit.Special.Harmless)) return false;
             if (Board) row.RemoveRange(Match, 3);
             else
             {
@@ -146,14 +191,14 @@ namespace Drakepg.Rules
 
         public bool Play(int index)
         {
-            if (!Ready || index < 0 || index >= row.Count) return false;
+            if (!CanPlay(index)) return false;
             int start = 0;
             while (start + Run(start) <= index) start += Run(start);
             int size = Run(start);
             var move = Kit.Kinds[row[start] - 1];
             row.RemoveRange(start, size);
             Runs[size]++;
-            if (size == 1 && Kit.SingleHaste) Drop += Rules.Haste;
+            if (size == 1 && Kit.Weapon.SingleHaste) Drop += Rules.Haste;
             Resolve(move, size, false);
             return true;
         }
@@ -164,11 +209,12 @@ namespace Drakepg.Rules
             int n = size - 1;
             bool big = special || size == 3;
             bool flow = big && !Slowed;
-            double scale = (flow ? 1 + Rules.Flow : 1) * (size == 3 ? 1 + Kit.Triple : 1);
+            var w = Kit.Weapon;
+            double scale = (flow ? 1 + Rules.Flow : 1) * (w.Run > 0 && size == w.Run && !special ? 1 + w.Bonus : 1);
             if (big) Refund(Rules.Refund);
-            Events.Add(new BattleEvent { Kind = special ? "special" : "run", Move = move.Name, Left = size, Success = flow });
+            Events.Add(new BattleEvent { Kind = special ? "special" : "run", Move = move.Name, MoveId = move.Id, Left = size, Success = flow });
             if (move.Power != null)
-                Events.Add(Battle.BlockStrike(move.Name, move.Element, move.Power[n] * scale, move.Payoff, false));
+                Events.Add(Battle.BlockStrike(move.Name, move.Element, move.Power[n] * scale * Rules.Play, move.Payoff, false));
             if (move.Heal != null && move.Heal[n] > 0) Heal(JsMath.Round(Hero.MaxHp * move.Heal[n] * scale), move.Name);
             if (move.Guard != null) { Guard = Rules.GuardTime; GuardFactor = move.Guard[n]; }
             if (big && move.Shield) Shield = Rules.Shield;
@@ -179,6 +225,7 @@ namespace Drakepg.Rules
             if (move.Extra != null) Battle.BlockApply(Events, move.Extra, move.Element);
             Track(first);
             Phase();
+            Fell();
         }
 
         public bool Defend()
@@ -196,6 +243,7 @@ namespace Drakepg.Rules
         {
             if (Over || PotionRest > 0 || Hero.Hp >= Hero.MaxHp || !Hero.RemoveItem(Rules.Potion)) return false;
             PotionRest = Rules.PotionRest;
+            Drunk++;
             Heal(Db.Item(Rules.Potion).Restore.Hp.Value, "Potion");
             return true;
         }
@@ -231,6 +279,42 @@ namespace Drakepg.Rules
             }
             Track(first);
             StartCast();
+        }
+
+        // The monster in front is down: count it, drop its statuses, and bring on the next (or the chain is won).
+        bool Fell()
+        {
+            if (Won || Enemy.Hp > 0) return false;
+            MonsterSeconds.Add(Real - arrivedReal);
+            Beaten++;
+            clocks.RemoveAll(c => c.Side == "enemy");
+            if (Won)
+            {
+                Events.Add(new BattleEvent { Kind = "won", Move = Enemy.Def.Name, MoveId = Enemy.Def.Id });
+                return true;
+            }
+            var old = Battle;
+            var next = Chain[Beaten];
+            Battle = new Battle(old.Player, next, new BlockDice(rng));
+            Battle.BlockCarry(old);
+            SecondHalf = false;
+            WalkIn = Rules.WalkIn;
+            Cast = 0;
+            StartCast();
+            Events.Add(new BattleEvent { Kind = "next", Move = next.Name, MoveId = next.Id, Left = Chain.Count - Beaten });
+            return true;
+        }
+
+        // The monster in front starts: its clock, and its starting statuses (a twist's) timed from now.
+        void Arrive(bool shown)
+        {
+            arrivedReal = Real;
+            arrivedTime = Time;
+            if (shown) Events.Add(new BattleEvent { Kind = "arrive", Move = Enemy.Def.Name, MoveId = Enemy.Def.Id,
+                Left = Chain.Count - Beaten });
+            int first = Events.Count;
+            Events.AddRange(Battle.StartEvents);
+            Track(first);
         }
 
         sealed class Clock
@@ -274,7 +358,7 @@ namespace Drakepg.Rules
                 {
                     c.Next += Rules.Turn;
                     if (c.Status.Tick > 0) Events.Add(Battle.BlockTick(c.Side, c.Status));
-                    if (Over) return;
+                    if (Over || Enemy.Hp <= 0) return;
                 }
                 if (Time + Epsilon < c.End) continue;
                 Battle.BlockExpire(c.Side, c.Status);
@@ -284,7 +368,7 @@ namespace Drakepg.Rules
 
         void Phase()
         {
-            if (SecondHalf || !Enemy.Def.Boss || Enemy.Hp > Enemy.MaxHp / 2 || Over) return;
+            if (SecondHalf || !Enemy.Def.Boss || Enemy.Hp > Enemy.MaxHp / 2 || Over || Walking) return;
             SecondHalf = true;
             Events.Add(new BattleEvent { Kind = "phase" });
         }
@@ -319,27 +403,42 @@ namespace Drakepg.Rules
         void Step(double dt)
         {
             Time += dt;
-            int turn = (int)((Time + Epsilon) / Rules.Turn);
-            if (turn != Battle.Turn && turn >= Battle.EnrageTurn) Events.Add(new BattleEvent { Kind = "enrage" });
-            Battle.Turn = turn;
+            if (Walking)
+            {
+                WalkIn = Down(WalkIn, dt);
+                if (!Walking) Arrive(true);
+            }
+            if (!Walking)
+            {
+                int turn = (int)((Time - arrivedTime + Epsilon) / Rules.Turn);
+                if (turn != Battle.Turn && turn >= Battle.EnrageTurn) Events.Add(new BattleEvent { Kind = "enrage" });
+                Battle.Turn = turn;
+            }
             Rest = Down(Rest, dt);
             PotionRest = Down(PotionRest, dt);
             PocketRest = Down(PocketRest, dt);
             Statuses();
             if (Over) return;
-            Swing += dt;
-            if (Swing + Epsilon >= Kit.Swing)
-            {
-                Swing -= Kit.Swing;
-                for (int i = 0; i < Kit.Strikes && !Over; i++)
-                {
-                    var e = Battle.BlockStrike(Hero.Weapon.Name, null, Kit.Power, null, true);
-                    Events.Add(e);
-                    if (Kit.BoltHaste && e.Kind == "hit") Drop += Rules.Haste;
-                }
-            }
+            Fell();
             if (Over) return;
-            Phase();
+            if (!Walking)
+            {
+                Swing += dt;
+                if (Swing + Epsilon >= Kit.Swing)
+                {
+                    Swing -= Kit.Swing;
+                    for (int i = 0; i < Kit.Strikes && !Over && Enemy.Hp > 0; i++)
+                    {
+                        var e = Battle.BlockStrike(Hero.Weapon.Name, null, Kit.Power, null, true);
+                        Events.Add(e);
+                        if (Kit.Weapon.BoltHaste && e.Kind == "hit") Drop += Rules.Haste;
+                    }
+                }
+                if (Over) return;
+                Fell();
+                if (Over) return;
+                Phase();
+            }
             Drop += dt;
             if (Drop + Epsilon >= DropTime)
             {
@@ -348,8 +447,12 @@ namespace Drakepg.Rules
                 else { Lost++; Events.Add(new BattleEvent { Kind = "full" }); }
                 Next = Draw();
             }
-            Cast += dt * CastSpeed;
-            if (Cast + Epsilon >= CastTime) FinishCast();
+            if (!Walking)
+            {
+                Cast += dt * CastSpeed;
+                if (Cast + Epsilon >= CastTime) FinishCast();
+                Fell();
+            }
             Cover = Down(Cover, dt);
             Guard = Down(Guard, dt);
             Shield = Down(Shield, dt);
