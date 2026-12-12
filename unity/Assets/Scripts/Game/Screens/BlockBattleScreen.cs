@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Drakepg.Rules;
 using UnityEngine;
@@ -7,27 +8,50 @@ using UnityEngine.UIElements;
 
 namespace Drakepg
 {
+    /// <summary>
+    /// One block fight: a stop of a road (a chain of monsters; the next walks in when one falls), or the old single fight.
+    /// The HUD follows the monster in front from its arrival; statuses are icon chips with their seconds. When the fight
+    /// is over a card in the screen's own sheet says what comes next: the next stop, the campfire, the chest, or the fall.
+    /// </summary>
     public sealed class BlockBattleScreen : GameScreen
     {
         public readonly BlockFight Fight;
+        /// <summary>The road this fight is a stop of (null: a single fight).</summary>
+        public readonly BlockRoad Road;
         BlockEffects fx;
         BlockRow row;
         FeltBar hp, enemy;
-        VisualElement swing, cast, window, tint, overlay;
-        Label clock, move, phase;
+        VisualElement swing, cast, window, tint, overlay, pips;
+        Label clock, move, phase, enemyName, enemyLevel, weakText;
         UiButton mode;
-        readonly Label[] statuses = new Label[2];
+        readonly VisualElement[] statusRows = new VisualElement[2];
         readonly string[] last = new string[2];
+        readonly List<(Label label, Func<double> left)>[] chips = { new List<(Label, Func<double>)>(), new List<(Label, Func<double>)>() };
         double oldHp = -1, oldEnemy = -1;
+        int shownBeaten = -1;
+        MonsterDef shown;
+        double shownMax;
         bool ended, paused, slowing;
         string ClassId => Fight.Hero.Data.ClassId;
-        string MonsterId => Fight.Enemy.Def.Id;
-        static readonly Color Gold = Design.Hex(0xffdb82);
+        static readonly Color Gold = Design.Hex(0xffdb82), Ice = Design.Hex(0x9df6ff), Honey = Design.Hex(0xffdb79);
+        /// <summary>The card shown at the end, by its words (the drive helper reads it).</summary>
+        public string CardTitle { get; private set; }
+        /// <summary>The card's buttons by their words (the drive helper clicks through these).</summary>
+        public readonly Dictionary<string, Action> Clicks = new Dictionary<string, Action>();
 
         public BlockBattleScreen(string hero, string monster, bool board = false, IRng rolls = null)
         {
             Fight = new BlockFight(hero, monster, board, rolls);
         }
+
+        /// <summary>The stop a road is at.</summary>
+        public BlockBattleScreen(BlockRoad road)
+        {
+            Road = road;
+            Fight = road.Fight;
+        }
+
+        internal BlockRow Row => row;
 
         public override void Enter()
         {
@@ -47,35 +71,83 @@ namespace Drakepg
             Ui.Rect(Root, 60, 106, 351, 12, Felt.Groove, 3);
             swing = Ui.Rect(Root, 62, 108, 347, 8, Design.Hex(0xe4ae4f), 2);
 
-            var m = f.Enemy.Def;
             Felt.MakePatch(Root, 836, 16, 430, 122, 12, blocksClicks: false);
-            Fonts.Title(Ui.Text(Root, 856, 43, m.Name, 29, Felt.Text, false, 0, .5f));
-            Ui.Text(Root, 1244, 44, $"Lv {m.Level}" + (m.Boss ? "   Boss" : ""), 19, Felt.Bad, true, 1, .5f);
+            enemyName = Ui.Text(Root, 856, 43, "", 29, Felt.Text, false, 0, .5f);
+            Fonts.Title(enemyName);
+            enemyLevel = Ui.Text(Root, 1244, 44, "", 19, Felt.Bad, true, 1, .5f);
             enemy = new FeltBar(Root, 877, 80, 368, 26, Felt.Hp, "", 22, 17);
             Felt.Token(Root, 868, 80, 37, Felt.Heart, Felt.Red, 1, Felt.Groove);
-            var weak = m.Resists.Where(r => r.Value < 0).Select(r => Db.Data.ElementLabels[r.Key]);
-            Ui.Text(Root, 853, 113, "Weak: " + string.Join(", ", weak), 18, Felt.Text, true, 0, .5f);
+            weakText = Ui.Text(Root, 853, 113, "", 18, Felt.Text, true, 0, .5f);
+            pips = new VisualElement { pickingMode = PickingMode.Position, name = "chain" };
+            Root.Add(pips);
             phase = Ui.Text(Root, 1243, 113, "", 17, Felt.Bad, true, 1, .5f);
-            statuses[0] = Ui.Text(Root, 20, 162, "", 19, Felt.Cream, true, 0, .5f, stroke: true);
-            statuses[1] = Ui.Text(Root, 1260, 162, "", 19, Felt.Cream, true, 1, .5f, stroke: true);
-            foreach (var status in statuses)
+            for (int i = 0; i < 2; i++)
             {
-                status.style.backgroundColor = Design.Hex(0x172b24, .87f);
-                status.style.paddingLeft = status.style.paddingRight = 11;
-                status.style.paddingTop = status.style.paddingBottom = 2;
-                Ui.Round(status, 4);
+                var r = new VisualElement { pickingMode = PickingMode.Ignore, name = i == 0 ? "hero-statuses" : "foe-statuses" };
+                Ui.Place(r, i == 0 ? 18 : 836, 146);
+                Ui.Size(r, 430, 30);
+                r.style.flexDirection = FlexDirection.Row;
+                r.style.justifyContent = i == 0 ? Justify.FlexStart : Justify.FlexEnd;
+                r.style.alignItems = Align.Center;
+                Root.Add(r);
+                statusRows[i] = r;
             }
             new UiButton(Root, 501, 44, "Pause", Pause, 94, 41, 20);
             Ui.Rect(Root, 557, 24, 78, 40, Design.Hex(0x182922, .76f), 5);
             clock = Ui.Text(Root, 596, 44, "0:00", 25, Felt.Cream, true, .5f, .5f, stroke: true);
-            mode = new UiButton(Root, 730, 44, "", () => { if (!ended && !paused) f.Toggle(); }, 176, 41, 19);
+            mode = new UiButton(Root, 730, 44, "", () => { if (!ended && !paused) { f.Toggle(); BlockMode.Board = f.Board; } }, 176, 41, 19);
             Tooltip.Attach(mode, "Switch Special mode", "Pocket keeps the blocks you stored. Board uses three neighbours in the row.");
             Ui.Rect(Root, 796, 181, 308, 33, Design.Hex(0x231e21, .94f), 6, 2, Felt.Sand);
             cast = Ui.Rect(Root, 800, 185, 0, 25, Felt.Leaf, 3);
             window = Ui.Rect(Root, 1040, 185, 0, 25, Design.Hex(0xffda73, .42f), 1, 2, Gold);
             move = Ui.Text(Root, 811, 197, "", 18, Felt.Cream, true, 0, .5f, stroke: true);
+            if (Road != null)
+            {
+                // Where he is on the road: the stop's name, top middle.
+                var place = Ui.Text(Root, 640, 96, $"{Road.Def.Name} {(Road.Tier == 1 ? "I" : "II")}   ·   {Road.Place.Name}", 18, Felt.Cream, true, .5f, .5f, stroke: true);
+                place.name = "place";
+            }
             row = new BlockRow(Root, f, Act);
+            ShowEnemy();
             UpdateHud(0);
+        }
+
+        // The monster in front, from its arrival: name, level, Weak line, HP bar and the chain's pips.
+        void ShowEnemy()
+        {
+            var f = Fight;
+            shown = f.Enemy.Def;
+            shownMax = f.Enemy.MaxHp;
+            shownBeaten = f.Beaten;
+            var m = shown;
+            enemyName.text = m.Name;
+            enemyName.style.fontSize = m.Name.Length > 18 ? 24 : 29;
+            enemyLevel.text = $"Lv {m.Level}" + (m.Boss ? "   Boss" : "");
+            var weak = (m.Resists ?? new Dictionary<string, double>()).Where(r => r.Value < 0).Select(r => Db.Data.ElementLabels[r.Key]).ToList();
+            weakText.text = weak.Count > 0 ? "Weak: " + string.Join(", ", weak) : "";
+            oldEnemy = -1;
+            pips.Clear();
+            int n = f.Chain.Count;
+            if (n > 1)
+            {
+                const float size = 13, step = 19;
+                float x0 = 1244 - step * (n - 1) - size;
+                Ui.Place(pips, x0 - 4, 104);
+                Ui.Size(pips, step * (n - 1) + size + 8, 22);
+                for (int i = 0; i < n; i++)
+                {
+                    bool done = i < f.Beaten, now = i == f.Beaten;
+                    Ui.Rect(pips, 4 + step * i, 4, size, size, done ? Felt.TextDim : now ? Felt.Bad : new Color(0, 0, 0, 0), size / 2, 2,
+                        done ? Felt.TextDim : Felt.Bad);
+                }
+                Tooltip.Attach(pips, $"Monster {Math.Min(n, f.Beaten + 1)} of {n}", n - f.Beaten > 1 ? $"Then: {f.After?.Name}" : "The last of this stop");
+                phase.style.left = x0 - 14;
+            }
+            else
+            {
+                Ui.Size(pips, 0, 0);
+                phase.style.left = 1243;
+            }
         }
 
         void Act(Func<bool> action)
@@ -89,7 +161,10 @@ namespace Drakepg
         void Process()
         {
             fx.Show(Fight.Events);
+            Signs(Fight.Events);
             if (!Fight.Over || ended) return;
+            // The bars show the last blow before the card comes.
+            UpdateHud(0);
             ended = true;
             Anim.Speed = 1;
             tint.style.opacity = 0;
@@ -97,51 +172,107 @@ namespace Drakepg
             Anim.After(1.14f, Results);
         }
 
+        // Small signs for what job 2's kinds do (their full looks are the visuals job's).
+        void Signs(List<BattleEvent> events)
+        {
+            foreach (var e in events)
+            {
+                switch (e.Kind)
+                {
+                    case "next": Ui.FloatText(950, 260, $"Next: {e.Move}", Design.Hex(0xffe3a8), 27); break;
+                    case "delay": Ui.FloatText(950, 238, $"Cast pushed back {e.Bonus:0.#}s", Design.Hex(0xc9b8ff), 23); break;
+                    case "haste": Ui.FloatText(1053, NextSignY(), "Sooner", Honey, 20, jitterX: 0); break;
+                    case "focus": Ui.FloatText(78, 528, $"+{e.Bonus:0.#}s Focus", Ice, 20, jitterX: 0); break;
+                    case "burst": Ui.FloatText(1053, NextSignY(), $"+{e.Left} {Fight.Kit.Kinds[0].Name}", Honey, 22, jitterX: 0); break;
+                    case "echo": Ui.FloatText(1053, NextSignY(), $"Echo: {e.Move}", Honey, 22, jitterX: 0); break;
+                }
+            }
+        }
+
+        // Signs over the next block stack up while the last one still floats, so two at once never print over each other.
+        float signAt = -10;
+        int signs;
+        float NextSignY()
+        {
+            if (Time.unscaledTime - signAt > 1.2f) signs = 0;
+            signAt = Time.unscaledTime;
+            return 548 - 28 * Math.Min(signs++, 3);
+        }
+
         void UpdateHud(float dt)
         {
             var f = Fight;
+            if (!f.Walking && f.Beaten != shownBeaten && !f.Won) ShowEnemy();
             if (oldHp != f.Hero.Hp) hp.SetValue(oldHp = f.Hero.Hp, f.Hero.MaxHp);
-            if (oldEnemy != f.Enemy.Hp) enemy.SetValue(oldEnemy = f.Enemy.Hp, f.Enemy.MaxHp);
+            // During a walk-in the one that fell stays on the sheet at 0 until the next arrives.
+            double foeHp = f.Beaten != shownBeaten ? 0 : f.Enemy.Hp;
+            if (oldEnemy != foeHp) enemy.SetValue(oldEnemy = foeHp, f.Beaten != shownBeaten ? shownMax : f.Enemy.MaxHp);
             swing.style.width = 347 * Mathf.Clamp01((float)(f.Swing / f.Kit.Swing));
             clock.text = $"{(int)f.Time / 60}:{(int)f.Time % 60:00}";
             mode.SetText(f.Board ? "Special: Board" : "Special: Pocket");
             phase.text = f.SecondHalf ? "Faster casts" : "";
-            cast.style.width = 300 * Mathf.Clamp01((float)(f.Cast / f.CastTime));
+            // A push-back can take the cast below empty: the bar stays at empty.
+            cast.style.width = f.Walking ? 0 : 300 * Mathf.Clamp01((float)(f.Cast / f.CastTime));
             bool harmful = f.Battle.Intent.Power > 0;
             cast.style.backgroundColor = f.Heavy ? Felt.Red : harmful ? Design.Hex(0x98702b) : Felt.Good;
             float zone = 300 * (float)(f.Rules.Defend * f.CastSpeed / f.CastTime);
             window.style.left = 1100 - zone;
             window.style.width = zone;
-            window.style.display = harmful ? DisplayStyle.Flex : DisplayStyle.None;
-            move.text = $"{f.Battle.Intent.Name}    {f.UntilHit:0.0}s" + (harmful && f.UntilHit <= f.Rules.Defend ? "    Defend!" : "");
+            window.style.display = harmful && !f.Walking ? DisplayStyle.Flex : DisplayStyle.None;
+            move.text = f.Walking ? $"{f.Enemy.Def.Name} walks in   {f.WalkIn:0.0}s" :
+                $"{f.Battle.Intent.Name}    {f.UntilHit:0.0}s" + (harmful && f.UntilHit <= f.Rules.Defend ? "    Defend!" : "");
             Status(0, "player");
             Status(1, "enemy");
             row.Tick(dt);
             tint.style.opacity = f.Slowed && !ended ? 1 : 0;
         }
 
+        // Statuses as icon chips with the seconds left; rebuilt only when the set changes, the seconds updated in place.
         void Status(int index, string side)
         {
             var f = Fight;
-            string names = "", line = "";
-            foreach (var s in f.Battle.Statuses(side))
+            // No chips on a foe that is gone or not here yet, and none that have run out.
+            bool gone = side == "enemy" && (f.Walking || f.Enemy.Hp <= 0);
+            var list = gone ? new List<ActiveStatus>() : f.Battle.Statuses(side).Where(s => f.Remaining(s) > 0).ToList();
+            string ids = string.Join(",", list.Select(s => s.Def.Id)) + (index == 0 ? $"|{f.Guard > 0}|{f.Shield > 0}" : "") + "|" + f.Beaten;
+            if (ids != last[index])
             {
-                names += s.Def.Id;
-                line += (s.Def.Id == "evasive" ? "Smoke" : s.Def.Name) + " " + Math.Ceiling(f.Remaining(s)) + "s    ";
+                if (!ended) fx.Sync(side);
+                last[index] = ids;
+                var r = statusRows[index];
+                r.Clear();
+                chips[index].Clear();
+                foreach (var s in list)
+                {
+                    var st = s;
+                    var color = st.Def.Tint is long t ? Design.Hex(t) : st.Def.Harmful ? Felt.Bad : Felt.Good;
+                    Chip(index, BlockUi.StatusName(st.Def), color, "status_" + st.Def.Id, () => f.Remaining(st),
+                        BlockUi.StatusName(st.Def), BlockUi.StatusLine(st.Def.Id));
+                }
+                if (index == 0 && f.Guard > 0)
+                    Chip(0, "Guard", Design.Hex(0x86c8dd), "skill_iron_skin", () => f.Guard, "Guard", "The next hit deals less.");
+                if (index == 0 && f.Shield > 0)
+                    Chip(0, "Shield", Design.Hex(0x86c8dd), "shield", () => f.Shield, "Shield", "Blocks the next hit.");
             }
-            if (names != last[index] && !ended) { fx.Sync(side); last[index] = names; }
-            if (index == 0)
-            {
-                if (f.Guard > 0) line += $"Guard {f.Guard:0.0}s    ";
-                if (f.Shield > 0) line += $"Shield {f.Shield:0.0}s";
-            }
-            statuses[index].text = line.TrimEnd();
-            statuses[index].style.display = line.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+            foreach (var (label, left) in chips[index]) label.text = $"{Math.Max(0, Math.Ceiling(left()))}s";
+        }
+
+        void Chip(int index, string name, Color color, string icon, Func<double> left, string title, string body)
+        {
+            var chip = Felt.IconChip("", color, icon, 17);
+            chip.style.position = Position.Relative;
+            chip.style.marginLeft = chip.style.marginRight = 3;
+            chip.name = "status " + name;
+            Tooltip.Attach(chip, title, body);
+            statusRows[index].Add(chip);
+            var label = chip as Label ?? chip.Q<Label>();
+            chips[index].Add((label, left));
         }
 
         public override void Tick(float dt)
         {
             if (!InputEnabled || NoteBox.Busy) return;
+            if (UiKeys.Handle()) return;
             if (!ended && Keys.Pressed(Key.Escape)) Pause();
             if (paused) return;
             if (!ended)
@@ -158,15 +289,28 @@ namespace Drakepg
                 Process();
                 UpdateHud(dt);
             }
-            else if (oldHp != Fight.Hero.Hp || oldEnemy != Fight.Enemy.Hp) UpdateHud(0);
+            else if (oldHp != Fight.Hero.Hp) UpdateHud(0);
         }
 
         VisualElement Sheet(string name, float height)
         {
+            overlay?.RemoveFromHierarchy();
+            Clicks.Clear();
+            CardTitle = name;
             overlay = Ui.Rect(Root, 0, 0, 1280, 720, Design.Hex(0x0d1d1b, .62f), blocksClicks: true);
             var content = Felt.MakePatch(overlay, 360, 360 - height / 2, 560, height, 76, Felt.Patch.Menu()).Content;
-            Fonts.Title(Ui.Text(content, 280, 47, name, 39, Felt.Text, false, .5f, .5f));
+            Fonts.Title(Ui.Text(content, 280, 47, name, 37, Felt.Text, false, .5f, .5f));
             return content;
+        }
+
+        UiButton Button(VisualElement panel, float x, float y, string text, Action run, float w = 240, bool main = true)
+        {
+            var b = new UiButton(panel, x, y, text, run, w, 50, 22, null, main ? Design.Hex(0x2f5d2f) : (Color?)null);
+            b.name = "card-" + text;
+            Clicks[text] = run;
+            // A held Space (slow time) must not press the card's button the moment it opens.
+            if (main) UiKeys.Confirm(b, .6f);
+            return b;
         }
 
         void Pause()
@@ -174,36 +318,100 @@ namespace Drakepg
             if (ended) return;
             paused = !paused;
             Anim.Speed = paused ? 0 : 1;
-            if (!paused) { overlay.RemoveFromHierarchy(); return; }
+            if (!paused) { overlay?.RemoveFromHierarchy(); overlay = null; return; }
             var panel = Sheet("Paused", 360);
             Ui.Text(panel, 280, 107, "Click joined blocks to play them together.\nHold right mouse or Space to slow the fight.\nAt full speed, triples and Specials gain 15%.",
                 20, Felt.Text, false, .5f, .5f, align: TextAnchor.MiddleCenter);
             Ui.Text(panel, 280, 189, Fight.Board ? "Line up the three icons, then click the Special." :
                 "Drag up to store one block. Click a wrong one to discard it.", 18, Felt.TextDim, true, .5f, .5f);
             new UiButton(panel, 280, 246, "Resume", Pause, 330, 49);
-            new UiButton(panel, 280, 308, "Leave fight", () => { Anim.Speed = 1; BlockMode.Menu(ClassId, Fight.Board); }, 244, 44, 19);
+            Clicks["Resume"] = Pause;
+            if (Road != null)
+            {
+                void GiveUp()
+                {
+                    // No rule ends a road early: the hero falls, so the road ends the way a lost fight does.
+                    Pause();
+                    Fight.Hero.Data.Hp = 0;
+                    Process();
+                }
+                new UiButton(panel, 280, 308, "Give up the road", GiveUp, 260, 44, 19);
+                Clicks["Give up the road"] = GiveUp;
+            }
+            else new UiButton(panel, 280, 308, "Leave fight", () => { Anim.Speed = 1; BlockMode.Menu(); }, 244, 44, 19);
         }
 
         void Results()
         {
-            var f = Fight;
-            var panel = Sheet(f.Won ? "Victory" : "Defeat", 416);
-            void Stat(int i, string label, string value)
+            if (Road == null) { Single(); return; }
+            var was = Road.Place;
+            Road.Continue();
+            BlockMode.Ended(Road);
+            string cls = Road.Session.ClassId;
+            var hero = Road.Hero;
+            switch (Road.Stage)
             {
-                Ui.Text(panel, 36, 90 + i * 27, label, 19, Felt.TextDim, false, 0, .5f);
-                Ui.Text(panel, 523, 90 + i * 27, value, 19, Felt.Text, true, 1, .5f);
+                case "lost":
+                {
+                    var panel = Sheet("You fell", 250);
+                    Ui.Text(panel, 280, 104, $"At {was.Name}. Nothing from this road.", 20, Felt.Text, false, .5f, .5f);
+                    Button(panel, 280, 180, "To the page", () => BlockMode.Page(cls));
+                    break;
+                }
+                case "fight":
+                {
+                    var panel = Sheet($"{was.Name} cleared", 300);
+                    Ui.Text(panel, 280, 104, $"HP {hero.Hp} / {hero.MaxHp}      Potions {Fight.Potions}", 21, Felt.Text, true, .5f, .5f);
+                    Ui.Text(panel, 280, 146, $"Next: {Road.Place.Name}", 20, Felt.TextDim, false, .5f, .5f);
+                    Button(panel, 280, 226, "Go on", () => GameRoot.I.Go(new BlockBattleScreen(Road), .3f));
+                    break;
+                }
+                case "camp":
+                {
+                    var panel = Sheet("You rest at the fire", 300);
+                    Ui.Text(panel, 280, 104, $"{Road.Place.Name}:  HP full      Potions {Fight.Potions}", 21, Felt.Text, true, .5f, .5f);
+                    Ui.Text(panel, 280, 146, $"Next: {Road.TierDef.End.Name}", 20, Felt.TextDim, false, .5f, .5f);
+                    Button(panel, 280, 226, "Go on", () =>
+                    {
+                        if (Road.Continue()) GameRoot.I.Go(new BlockBattleScreen(Road), .3f);
+                    });
+                    break;
+                }
+                default:
+                    Chest(cls);
+                    break;
             }
-            Stat(0, f.Hero.Name + "   /   " + f.Enemy.Def.Name, $"{f.Real:0.0}s     {f.Hero.Hp} HP");
-            Stat(1, "Singles   /   Pairs   /   Triples", $"{f.Runs[1]}   /   {f.Runs[2]}   /   {f.Runs[3]}");
-            Stat(2, "Specials   /   Pocketed   /   Discarded", $"{f.Specials}   /   {f.Stored}   /   {f.Discarded}");
-            Stat(3, "Full row losses   /   Potions used", $"{f.Lost}   /   {3 - f.Potions}");
-            Stat(4, "Slow motion", $"{100 * f.SlowTime / Math.Max(.001, f.Real):0}%");
-            Stat(5, "Clean Defends", $"{f.Clean} of {f.Defends}");
-            if (f.Enemy.Def.Boss) Stat(6, "Root Crush blocked", $"{f.Blocked} of {f.Crushes}");
-            new UiButton(panel, 153, 302, "Again", () => GameRoot.I.Go(new BlockBattleScreen(ClassId, MonsterId, f.Board)), 230, 46);
-            new UiButton(panel, 407, 302, "Other fight", () => BlockMode.Menu(ClassId, f.Board), 230, 46);
-            new UiButton(panel, 153, 365, "Other class", () => BlockMode.Menu(null, f.Board), 230, 46);
-            new UiButton(panel, 407, 365, "Back", () => GameRoot.I.Go(new TitleScreen()), 230, 46);
+        }
+
+        // The chest: the thing's picture large, "Found: <name>", what it is, its line, Equip or Later.
+        void Chest(string cls)
+        {
+            var prize = Road.Prize;
+            string title = $"{Road.Def.Name} {(Road.Tier == 1 ? "I" : "II")} cleared";
+            if (prize == null)
+            {
+                var none = Sheet(title, 280);
+                Ui.Text(none, 280, 108, "The chest: nothing new here", 21, Felt.TextDim, true, .5f, .5f);
+                Button(none, 280, 200, "To the page", () => BlockMode.Page(cls));
+                return;
+            }
+            var c = Road.Session.Class;
+            var panel = Sheet(title, 560);
+            var frame = Ui.Rect(panel, 150, 82, 260, 236, new Color(0, 0, 0, .1f), 8, 3, Felt.Text);
+            BlockUi.Picture(frame, 37, 15, 180, c, prize, 191);
+            Fonts.Title(Ui.Text(panel, 280, 352, $"Found: {BlockUi.Name(c, prize)}", 30, Felt.Text, false, .5f, .5f));
+            Ui.Text(panel, 280, 386, BlockUi.What(prize), 17, Felt.TextDim, true, .5f, .5f);
+            Ui.Text(panel, 280, 406, BlockUi.Line(c, prize), 18, Felt.Text, false, .5f, 0, 470, align: TextAnchor.UpperCenter);
+            Button(panel, 175, 500, "Equip", () => BlockMode.Page(cls, prize), 200);
+            Button(panel, 385, 500, "Later", () => BlockMode.Page(cls), 200, false);
+        }
+
+        void Single()
+        {
+            var f = Fight;
+            var panel = Sheet(f.Won ? "Victory" : "Defeat", 250);
+            Ui.Text(panel, 280, 104, $"{f.Enemy.Def.Name}   {f.Real:0.0}s", 20, Felt.Text, false, .5f, .5f);
+            Button(panel, 280, 180, "Back", () => BlockMode.Menu());
         }
 
         public override void Exit() => Anim.Speed = 1;

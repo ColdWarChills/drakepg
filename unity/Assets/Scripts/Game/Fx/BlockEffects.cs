@@ -8,12 +8,18 @@ namespace Drakepg
     internal sealed class BlockEffects
     {
         const float Ground = 500, Target = 950;
-        readonly float home, chest, aim, foeScale;
+        // A walk-in starts this far right of the monster's place.
+        const float WalkFrom = 380;
+        readonly float home, chest;
+        float aim, foeScale;
         readonly Transform world;
         readonly BlockFight f;
-        readonly Figure hero, foe;
+        readonly Figure hero;
+        Figure foe;
         readonly DollHero doll;
-        readonly Paper paper;
+        Paper paper;
+        readonly Color light;
+        int beaten;
         readonly RoomLayers layers;
         readonly Fx.StatusLooks looks;
         readonly SpriteRenderer warning;
@@ -31,7 +37,7 @@ namespace Drakepg
             var p = f.Hero;
             ranged = p.WeaponDamageType == "magic";
             home = ranged ? 330 : 690;
-            var room = Db.Room(f.Encounter.Room);
+            var room = Db.Room(f.Room ?? f.Encounter.Room);
             if (room.Scene != null) layers = RoomLayers.Build(world, room.Scene, 640, 90);
             else Backdrop.Draw(world, room.Background, room.Backdrop, 90);
             if (room.Ambient != null) Fx.Ambient(world, room.Ambient);
@@ -49,22 +55,44 @@ namespace Drakepg
             hero = doll != null ? Figure.CreateDoll(world, home, Ground, p.Look, doll.Sprite)
                 : Figure.Create(world, home, Ground, p.Look, 1, p.Weapon);
             if (doll == null) hero.EnableBend();
-            foe = Figure.Create(world, Target, Ground, f.Enemy.Def.Look, -1);
-            foe.SetScale(Mathf.Min(1, 268 / Mathf.Max(1, foe.TopY)));
-            foeScale = foe.transform.localScale.y;
-            var light = Color.Lerp(Figure.LightOf(room), Color.white, .4f);
+            light = Color.Lerp(Figure.LightOf(room), Color.white, .4f);
             hero.SetLight(light);
-            foe.SetLight(light);
+            beaten = f.Beaten;
+            MakeFoe(f.Enemy.Def);
             if (f.Enemy.Def.Boss)
                 Props.Glow(world, Target, Ground - 145, Design.Hex(0xd0f89d, .24f), 10, 9, Design.Depth(Ground) - 2);
-            foe.EnableBend();
             chest = Ground - hero.TopY * .53f;
-            aim = Ground - foe.TopY * .54f;
-            if (Paper.On) paper = Paper.Attach(foe, foe.TopY * 2.6f);
             looks = new Fx.StatusLooks(world);
             warning = Props.Glow(world, Target, aim, Color.clear, 7, 7, Design.Depth(Ground) - 1);
             Fx.Dust(world, home, Ground, 4);
             Fx.Dust(world, Target, Ground, 5);
+        }
+
+        // The monster in front: its figure at its place (scaled to fit), lit by the room, paper when the shaders run.
+        void MakeFoe(MonsterDef def)
+        {
+            foe = Figure.Create(world, Target, Ground, def.Look, -1);
+            foe.SetScale(Mathf.Min(1, 268 / Mathf.Max(1, foe.TopY)));
+            foeScale = foe.transform.localScale.y;
+            foe.SetLight(light);
+            foe.EnableBend();
+            aim = Ground - foe.TopY * .54f;
+            paper = Paper.On ? Paper.Attach(foe, foe.TopY * 2.6f) : null;
+            charged = false;
+        }
+
+        // A chain: the one that fell folds (or poofs) where it stood, and the next one's figure walks in from the right.
+        // A plain swap; its looks are the visuals job's.
+        void NextFoe()
+        {
+            beaten = f.Beaten;
+            var old = foe;
+            looks.Clear("enemy");
+            warning.color = Color.clear;
+            if (paper != null) _ = paper.Fold(Ground, (x, w) => Fx.Dust(world, x, Ground, 12));
+            else Fx.DeathPoof(world, Target, aim, 0x92bb65);
+            Anim.After(paper != null ? 1.6f : .05f, () => { if (old != null) Object.Destroy(old.gameObject); });
+            MakeFoe(f.Enemy.Def);
         }
 
         public void Sync(string side)
@@ -80,6 +108,7 @@ namespace Drakepg
         public void Step(float dt)
         {
             dt *= Anim.Speed * Anim.TimeScale;
+            if (f.Beaten != beaten && !f.Won) NextFoe();
             layers?.Tick(640, dt);
             looks.Step();
             looks.Follow("player", home, Ground, hero);
@@ -100,7 +129,8 @@ namespace Drakepg
             recoil = Mathf.MoveTowards(recoil, 0, dt * 6);
             lunge = Mathf.MoveTowards(lunge, 0, dt * 4);
             step = Mathf.MoveTowards(step, 0, dt * 4);
-            foe.SetFeet(Target - 45 * Mathf.Sin(lunge * Mathf.PI) + 10 * recoil * Mathf.Sin(recoil * 15), Ground);
+            float walk = f.Walking ? WalkFrom * (float)(f.WalkIn / f.Rules.WalkIn) : 0;
+            foe.SetFeet(Target + walk - 45 * Mathf.Sin(lunge * Mathf.PI) + 10 * recoil * Mathf.Sin(recoil * 15), Ground);
             foe.transform.localScale = new Vector3(-foeScale, foeScale * (1 + .014f * Mathf.Sin(t * 3)), 1);
             hero.SetFeet(home + (ranged ? 7 : 43) * Mathf.Sin(step * Mathf.PI), Ground);
         }
@@ -232,8 +262,10 @@ namespace Drakepg
                         }
                         Fx.HitSparks(world, x, y, e.DamageType == "magic", e.Crit);
                         Fx.WhiteFlash(outgoing ? foe : hero, big ? 110 : 55);
-                        Ui.FloatText(x, y - 28, e.Damage.ToString("0"), outgoing ? e.Crit ? Design.Hex(0xffca49) : Felt.Cream :
-                            Design.Hex(0xff947f), big || e.Crit ? 43 : 31, e.Payoff != null ? "Poison" : e.Crit ? "Critical" : null,
+                        // A hit that did nothing says why, never a bare "0": the foe's resist ate it, or the hero's guard did.
+                        string said = e.Absorbed ? "Absorbed" : e.Damage >= .5 ? e.Damage.ToString("0") : outgoing ? "Resisted" : "Blocked";
+                        Ui.FloatText(x, y - 28, said, outgoing ? e.Crit ? Design.Hex(0xffca49) : Felt.Cream :
+                            Design.Hex(0xff947f), said.Length > 4 ? 27 : big || e.Crit ? 43 : 31, said.Length > 4 ? null : e.Payoff != null ? Db.Status(e.Payoff)?.Name ?? e.Payoff : e.Crit ? "Critical" : null,
                             207, (lane++ % 3 - 1) * 42);
                         Sfx.Play(big || e.Crit ? "crit" : outgoing && !ranged ? "slash" : "hit");
                         break;
@@ -246,7 +278,11 @@ namespace Drakepg
                     case "tick":
                         bool foeTick = e.Target == "enemy";
                         Fx.StatusPuff(world, foeTick ? Target : home, foeTick ? aim : chest, Db.Status(e.Status).Tint ?? 0xff9944);
-                        Ui.FloatText(foeTick ? Target : home, foeTick ? aim : chest, e.Damage.ToString("0"), Design.Hex(0xfad680), 24, Db.Status(e.Status).Name);
+                        // A tick can be a heal (Regen): show the heal, never a "0".
+                        if (e.Heal > 0 && e.Damage <= 0)
+                            Ui.FloatText(foeTick ? Target : home, foeTick ? aim : chest, $"+{e.Heal:0}", Design.Hex(0xbaff97), 24, Db.Status(e.Status).Name);
+                        else if (e.Damage > 0)
+                            Ui.FloatText(foeTick ? Target : home, foeTick ? aim : chest, e.Damage.ToString("0"), Design.Hex(0xfad680), 24, Db.Status(e.Status).Name);
                         break;
                     case "defend":
                         Fx.Aura(world, home, Ground, 0x89eaff);
