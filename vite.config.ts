@@ -201,9 +201,10 @@ export default defineConfig({
   base: './',
   plugins: [codexNotes(), codexReview()],
   server: {
-    // Other chats' worktrees live under .claude/ (eight full checkouts, Unity caches included). Watching them kept the
-    // dev server at full load for minutes after a start and the codex blank meanwhile (2026-12-12).
-    watch: { ignored: ['**/.claude/**'] },
+    // Not the game's source: other chats' worktrees under .claude/ (eight full checkouts, Unity caches included) and
+    // .sim/ (script output and an audio lab, about 30,000 files). Watching them kept the dev server busy for a minute
+    // or more after a start, the codex blank meanwhile (measured 2026-12-13).
+    watch: { ignored: ['**/.claude/**', '**/.sim/**'] },
   },
   build: {
     outDir: 'dist',
