@@ -41,3 +41,29 @@ The simulation calls the C# rules at 0.1-second decision intervals. Combat advan
 Hands off uses the weapon alone. Plain drinks with 48 HP missing, attempts half of heavy blocks and sometimes pockets a matching block or fires a ready Special. Good drinks with 42 HP missing, times every damaging cast, joins runs, banks matching singles, uses Specials and briefly holds Focus before heavy casts. It spent under 5% of real boss time in Slow-Mo. Human reaction time, wrong drags and fatigue remain unmeasured.
 
 The Boar target was 10–20 seconds for the good bot and two to three times as long hands off. The Board rogue averaged 9.4 seconds and the Board mage's hands-off ratio was 3.02. On the boss, Pocket met the plain win-rate band and class spread. Board missed both. Both modes met the hands-off and good win-rate goals. No timing or damage values were adjusted to force the targets.
+
+## Claude's check, 2026-12-12 (code `ff0de14`)
+
+The build and the table above are by ChatGPT's model, made from `docs/BLOCKS_FIGHT_PLAN.md`. Claude ran the checks again:
+
+- The table above comes out the same to the last digit from the committed rules, compiled outside the editor (7,200 fights).
+- 445 of 445 Unity tests pass. The 2,064 save checks and the type check pass. The data export gives the committed file.
+- The delivered game (`play_blocks.bat`) starts and shows the Block fight title. No fight was clicked through in it by Claude. The stills and the clip in `art/tests/blocks` are from the editor; the Windows screenshots there are all black.
+
+The same bots, with one thing changed each time (The Thornheart, Pocket, 200 fights a cell, warrior / mage / rogue). The bots press at the exact moment every time, so their results are a ceiling, not a person.
+
+| What changed | Plain bot wins | Good bot wins | Good bot, seconds |
+| :-- | :-- | :-- | :-- |
+| As built: 6 slots, a block every 3.0 s | 71 / 66 / 73% | 100 / 100 / 100% | 51 / 67 / 50 |
+| A block every 2.0 s (1.7 s in the second half) | 97 / 97.5 / 86.5% | 100 / 100 / 100% | 39 / 54 / 39 |
+| 9 slots, a block every 1.5 s (1.3 s), 6 to start | 100 / 98.5 / 98.5% | 100 / 100 / 100% | 30 / 44 / 30 |
+| Defend gives no cooldown back at all | 71 / 66 / 73% | 98.5 / 99.5 / 94.5% | 51 / 67 / 49 |
+
+What they say about the four points above:
+
+1. **Board.** The 29.5% measures the bot, which never lines a recipe up. The number that counts: even the good bot fires 0.5 to 0.8 Specials a boss fight on Board against 2 to 3 with Pocket. Board as built is close to a fight without a Special.
+2. **Defend.** Taking the refund away does not fix it: the good bot still wins 95 to 99%. The cause is the 6 s cooldown, shorter than the 7.6 s between the boss's moves, so every hit can be defended. Only the hit before Root Crush would become a choice.
+3. **A faster feed.** It cannot go in alone. At a block every 2 s the plain bot wins 87 to 98% and the boss falls in 39 to 54 s; with nine slots at 1.5 s it is 98 to 100% and 30 to 44 s, and the Boar falls in 6 s. More blocks is more damage, so the boss's HP or the strength of runs is set again in the same step.
+4. **Boss length.** A real miss, a small one. That hands off beats the Boar is the plan's own target (at least 90%), not a fault.
+
+Not measured by any bot: whether slowing time is worth holding. The good bot holds it 3 to 4% of a boss fight.
