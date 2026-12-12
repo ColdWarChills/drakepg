@@ -157,7 +157,7 @@ on a small switch, so the designer can compare (the test opens on the Pocket):
 | Shields from Support x3 and Breaker | the same cover as Defend (x0.4), for 2.2 s; no cooldown, no refund, never "clean" | v2, **pick** |
 | Several covers on one hit | Defend and a shield do not add up (one x0.4). Guard's "next hit" shield is its own status and multiplies with them, as the game's math does today (Guard x3 under a Defend: x0.14); that hit uses it up | **pick** |
 | A monster's move that misses inside the Defend window | counts as clean: the timing was right | **pick** |
-| Potion | the game's real health potion, 3 in the test hero's bag; no hands lock; 14 s rest | v2 |
+| Potion | the game's real health potion, 3 in the starter hero's bag; no hands lock; 14 s rest | v2 |
 
 ### 3.9 The monster
 
@@ -244,11 +244,11 @@ New files only, plus two small edits.
 | `Editor/BlockBots.cs` | Prints the bot table (200 fights each: 2 monsters x 3 classes x 3 bots x 2 Special modes). |
 | `Game/Screens/BlockBattleScreen.cs` | The fight screen: backdrop, fighters, sheets and bars, effects, the end panel. |
 | `Game/Ui/BlockRow.cs` | The row: blocks, joined buttons, the Next slot, the pocket, the drag. |
-| `Game/Test/BlockTest.cs` | The switch `BlockTest.On` (off), the test hero, the small test menu. |
+| `Game/Core/BlockMode.cs` | The switch `BlockMode.On` (off until the new fight covers the game), the starter hero, the small fight menu. |
 
 Edits to existing files: the word `partial` on `class Battle` (nothing behaves differently), the data exporter and
 loader reading the new `blocks` table, and one button on the
-title screen that shows only while `BlockTest.On` is true. `BattleScreen.cs`, `RoomScreen.cs` and the save code are
+title screen that shows only while `BlockMode.On` is true. `BattleScreen.cs`, `RoomScreen.cs` and the save code are
 not touched.
 
 ### 4.3 How the real math is reused
@@ -360,10 +360,10 @@ Each step ends in one check. The next starts after the designer's yes.
 | 1 | Rules, the door to the real math, the tests, the bots | tests green; the bot table against the targets | the table |
 | 2 | The screen, plain: fighters, bars, the row, the cast bar, Defend and Potion, pocket and board, the end panel | plays from start to end in the editor, 3 classes x 2 monsters | a screenshot and a short clip |
 | 3 | Feel: joining, dropping and playing blocks, hit weight by run size, Slow-Mo's look and sound, the cues | a clip at 1920 wide, stepped through for jumps | the clip |
-| 4 | The Windows build and a `play_blocks.bat` that starts it with the test on | the save check; a run on the build | he plays the boss and three forest fights per class |
+| 4 | The Windows build and a `play_blocks.bat` that starts it with the switch on | the save check; a run on the build | he plays the boss and three forest fights per class |
 
 **How it is started:** the game started with `-blocks` (the bat file) sets the switch; the title screen then shows
-"Block test"; pick a class, then "Forest fight" (a Boar on the Thornwood Path backdrop) or "The Thornheart". Every
+"Block fight"; pick a class, then "Forest fight" (a Boar on the Thornwood Path backdrop) or "The Thornheart". Every
 fight starts fresh: full HP, 3 potions. The hero is made in memory (a new hero of the class raised to Lv 5 by the
 game's own code, stat points placed as in 3.10, starter weapon and armor) and is never saved. No rewards, no quest progress.
 The forest fights start from this menu, not by walking a forest room: the room screen writes the save as the hero
@@ -432,13 +432,13 @@ His words: "I think we need more block in the feed."
 
 What the numbers of section 3 give (a small simulation of the row alone, 10 minutes, two ways of playing):
 
-| Slots | A block every | Plays as soon as there is a pair | Waits for runs of 3 | Blocks in the row |
+| Slots | A block every | Plays as soon as there is a pair | Waits for runs of 3 | Blocks in the row on average (pair player / patient player) |
 | :-: | :-: | :-- | :-- | :-: |
-| 6 | 3.0 s (section 3) | a play every 4.1 s | a play every 5.0 s | 2 to 4 |
-| 6 | 2.0 s | every 2.7 s | every 3.4 s | 2 to 4 |
-| 9 | 2.0 s | every 2.8 s | every 3.6 s | 3 to 6 |
-| 9 | 1.5 s | every 2.1 s | every 2.7 s | 3 to 6 |
-| 9 | 1.2 s | every 1.7 s | every 2.2 s | 3 to 6 |
+| 6 | 3.0 s (section 3) | a play every 4.1 s | a play every 5.0 s | 2.4 / 3.7 |
+| 6 | 2.0 s | every 2.7 s | every 3.4 s | 2.4 / 3.6 |
+| 9 | 2.0 s | every 2.8 s | every 3.6 s | 3.3 / 5.5 |
+| 9 | 1.5 s | every 2.1 s | every 2.7 s | 3.3 / 5.5 |
+| 9 | 1.2 s | every 1.7 s | every 2.2 s | 3.3 / 5.5 |
 
 No blocks were lost to a full row in any of them. So with section 3's numbers the row never fills and the player
 waits about 5 s between plays: the lever is how fast blocks come. More slots matter once blocks come faster: with
@@ -447,8 +447,10 @@ waits about 5 s between plays: the lever is how fast blocks come. More slots mat
 **Proposed:** 9 slots, a block every 1.5 s (1.3 s in the boss's second half), 6 blocks at the start, the same bag
 of nine. The hands lock stays 0.45 s.
 
-**Cost:** twice the blocks is twice the damage and twice the status rolls. The strengths of runs (or the monsters'
-HP) are set again by step 1's bot table against the same targets (an ordinary fight 10 to 20 s, the boss 60 to
+**Cost:** twice the blocks is more than twice the damage for a patient player: runs of 3 go from about 3 a minute
+to about 7 (20 blocks a minute with 43% in runs of 3, against 40 with 55%), and each brings its sure status and
+0.8 s of Focus. The strengths of runs (or the monsters' HP) and the Focus refund are set again by step 1's bot
+table against the same targets (an ordinary fight 10 to 20 s, the boss 60 to
 120 s). Section 3's "tuned by 3,600 bot fights" no longer covers them. The weapon's share of the damage drops, the
 dagger's and the staff's "next block 0.55 s sooner" is worth more, and Slow-Mo matters more.
 
@@ -459,15 +461,19 @@ ranged, closed combat etc. that might require like different approaches, some th
 
 **Proposed, the smallest form.** Still one monster a fight. The stage gets a distance.
 
+**Reach belongs to the move, not the monster, and the data has it already:** every monster move is melee, pierce or
+magic. A melee or pierce move needs the monster next to the hero; a magic move reaches from anywhere.
+
 | Rule | Value |
 | :-- | :-- |
 | The hero | stands still, left, every class |
-| A close-combat monster | enters at the far side and comes in; its first move's bar fills as it comes and the hit lands when it arrives; after that it casts next to the hero as in 3.9 |
-| How fast | per monster: the Boar charges in about 3 s, a Mossling or Bandit walks in about 6 s, the Barkshell Beetle crawls in about 9 s |
-| A ranged monster | stops far off and casts from the start; less HP, lighter hits, shorter casts (the Ash Imp) |
-| The Thornheart | rooted: it does not move and reaches everywhere, as in 3.9 |
-| The hero's reach | a sword or dagger swings only at a monster that has arrived; a staff's bolts and every block play reach anywhere |
-| Changing the distance | each class gets one way, on a run of 3 of one kind: push back (it has to come in again and its cast waits), or pull in (a shooter is dragged into reach). Which kind, per class, is set in step 1 |
+| A monster | starts at the far side. It casts magic moves from where it stands. When the move it has picked needs reach, it comes in: the move's bar fills as it comes and the hit lands when it arrives. Once in, it stays in |
+| How fast it comes in | one new number per monster: the Boar charges in about 3 s, a Mossling or Bandit walks in about 6 s, the Barkshell Beetle crawls in about 9 s |
+| Chapter 1, from the real move lists | Boar, Bandit, Beetle: every move needs reach, they come straight in. Mossling: slams up close, puffs spores from afar. Ash Imp: spits cinders from afar (two of its three moves are magic) and comes in only to claw. No chapter 1 monster has only ranged moves |
+| A true shooter that keeps its distance | one more field per monster, later, when a monster is made for it |
+| A boss | starts in reach, as today (the Thornheart is rooted) |
+| The hero's reach | a sword or dagger swings only at a monster that is in; a staff's bolts and every block play reach anywhere |
+| Changing the distance | each class gets one way, on a run of 3 of one kind: push back (it has to come in again and its cast waits), or pull in (a monster standing off is dragged into reach). Which kind, per class, is set in step 1 |
 
 **What it buys:** monsters that play differently without new rules on the row; the time before the first hit as
 something to use (the warrior shouts while the Boar comes in, the mage wants it kept away); a stage that moves, for
