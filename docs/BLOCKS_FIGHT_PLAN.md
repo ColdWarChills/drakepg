@@ -1,4 +1,4 @@
-# The block fight test in Unity: build plan
+# The block fight: build plan for its first playable step
 
 2026-12-12. A plan; nothing is built. Written for three readers: the designer, an outside reviewer who cannot see
 the code, and whoever builds it. Everything a reader needs is in this file. Code facts are from branch
@@ -10,16 +10,21 @@ the code, and whoever builds it. Everything a reader needs is in this file. Code
 are turn-based today: the hero acts (Attack, a skill, Defend, an item), then the monster. Skills cost MP and have
 cooldowns.
 
-The designer wants to try a different fight: real time, with a row of skill blocks. This plan is for a **test of
-that fight inside the real game, behind a switch that is off**. The old fight is not changed. The save is not
-changed. If the test is switched off, the game is exactly as before.
+**The designer has decided (2026-12-12) to move the whole game to a different fight: real time, with a row of skill
+blocks.** This file plans **step 1 of that move: the first playable fight.** It is built beside the old fight,
+behind a switch, and does not write the save. That is scaffolding, so the game stays playable while the new fight
+grows; it is not a trial that decides anything. Where this file says "the test", read "step 1".
 
-- **In the test:** three classes (warrior, mage, rogue), each with 3 kinds of block and 1 Special; two monsters (the
+- **In step 1:** three classes (warrior, mage, rogue), each with 3 kinds of block and 1 Special; two monsters (the
   Thornback Boar, an ordinary forest monster, and The Thornheart, the chapter 1 boss); mouse controls.
 - **Done when:** the designer has played the boss and three forest fights with each class in the Windows build, and
   a bot has printed win rate and seconds per fight for each class.
-- **What it decides:** whether the whole game moves to this fight (72 skills, every monster, MP and cooldowns
-  removed). That move is not part of this plan.
+- **The road after step 1, in this order (each its own plan):** the fight wired into the rooms with the player's
+  real hero, rewards and save; the 72 skills as kinds, Specials and charms; every monster's cast times; MP,
+  cooldowns and turn counts taken out (new jobs for INT, DEX, mana potions and four gear lines); the first 40
+  minutes; the tower; the old fight's screen and rules deleted; one save bump for all of it.
+- **Two ideas of the designer from 2026-12-12 are in section 9 as proposals** (more blocks in the row, monsters
+  that move in). Sections 2 to 6 do not have them yet.
 
 ## 2. The idea in ten lines
 
@@ -39,7 +44,7 @@ changed. If the test is switched off, the game is exactly as before.
 9. Each class has one Special: three blocks in a set order of slots (the mage's: slot 1, slot 2, slot 1).
 10. No MP, no cooldowns on skills, no turns.
 
-## 3. The rules of the test, in one place
+## 3. The rules of step 1, in one place
 
 Three earlier papers disagree in places (spec version 2, the designer's update of 2026-12-12, a playable browser
 test). This sheet is the one the build follows. Source of each line: **v2** = spec version 2 (its numbers were tuned
@@ -190,7 +195,7 @@ it takes both hands. HP = 40 + 10 x level + 4 x END. With all 12 points in the m
 this boss is tuning for after the test. These numbers are worked out by hand from the formulas and the data; step 1
 prints the real ones before anything else.
 
-### 3.11 Not in the test
+### 3.11 Not in step 1
 
 Other kinds and Specials, charms, keys and gamepad, the rules for Chill, Blind, Stun and hard-to-hit monsters, the
 tower, tutorial steps, any change to the save, to MP or to the old fight.
@@ -232,7 +237,7 @@ New files only, plus two small edits.
 | File | What it holds |
 | :-- | :-- |
 | `Rules/BlockFight.cs` | The block fight's rules: row, bag, runs, pocket and board, the two clocks, Focus and Flow, Defend and shields, the monster's casting, the statuses' clocks, the end counts. No Unity types. One call, `Advance(realSeconds, slowHeld)`, steps it in slices of 1/60 s and returns a list of events for the screen. Seeded dice. |
-| `Rules/BlockFightTable.cs` | The test's table: 9 kinds, 3 Specials, cast times, weapon timers. In code, not in the game's data files yet. |
+| `src/data/blocks.ts`, `Rules/Data/BlockData.cs` | The table as game data, where all content lives: 9 kinds, 3 Specials, weapon timers, cast times by monster and move with the defaults of 3.9. Exported with the rest (`npm run export-data`); `monsters.ts` and `skills.ts` are not edited yet. |
 | `Rules/Battle.Blocks.cs` | A second part of the `Battle` class: a few `internal` doors to the real math (below). |
 | `Rules/BlockBot.cs` | Three players for the bot table: hands off, plain, good. |
 | `Tests/EditMode/BlockFightTests.cs` | The test cases (4.4). |
@@ -241,7 +246,8 @@ New files only, plus two small edits.
 | `Game/Ui/BlockRow.cs` | The row: blocks, joined buttons, the Next slot, the pocket, the drag. |
 | `Game/Test/BlockTest.cs` | The switch `BlockTest.On` (off), the test hero, the small test menu. |
 
-Edits to existing files: the word `partial` on `class Battle` (nothing behaves differently), and one button on the
+Edits to existing files: the word `partial` on `class Battle` (nothing behaves differently), the data exporter and
+loader reading the new `blocks` table, and one button on the
 title screen that shows only while `BlockTest.On` is true. `BattleScreen.cs`, `RoomScreen.cs` and the save code are
 not touched.
 
@@ -368,14 +374,14 @@ editor at a time; new files and the two small edits, committed by path.
 
 ## 7. Decided, and open
 
-**Decided by the designer (not up for review):** real time; a row of six with joining runs of 1 / 2 / 3; three
-kinds per hero; a weapon that attacks by itself; a Slow-Mo meter and a full-speed bonus; Defend as a timed press;
-mouse first; the picked HUD layout (the row, Next on the right, Defend and Potion on the left, Focus on top); our
-own names and look; the test is isolated and the old fight stays; the goal of the game is money.
+**Decided by the designer (not up for review):** the game moves to this fight (2026-12-12); real time; a row of
+blocks with joining runs of 1 / 2 / 3; three kinds per hero; a weapon that attacks by itself; a Slow-Mo meter and a
+full-speed bonus; Defend as a timed press; mouse first; the picked HUD layout (the row, Next on the right, Defend
+and Potion on the left, Focus on top); our own names and look; the goal of the game is money.
 
-**Open, his calls after playing the test:** Pocket or Board for Specials; what the 72 skills become; what INT, DEX
-and the mana potions mean without MP; how ordinary fights avoid tiring the player over weeks; the demo and the
-price.
+**Open, his calls:** how many slots and how fast blocks come (section 9.1); monsters that move in, one at a time or
+in groups (9.2); Pocket or Board for Specials; what INT, DEX and the mana potions mean without MP; how ordinary
+fights avoid tiring the player over weeks; the demo and the price.
 
 **Known risks of this design, already seen:**
 
@@ -408,4 +414,72 @@ what to change, why, and what it costs. Then answer these:
 6. **The counts.** The end panel shows: seconds, HP left, runs of 1 / 2 / 3, Specials, blocks put in the pocket
    and thrown away, blocks lost to a full row, share of time in Slow-Mo, Defends (clean / all), Root Crush blocked
    or not. What is missing to tell "fun" from "not fun" after twelve fights?
-7. **Smaller.** What would you cut to halve the build without losing the answer to "is this fight fun"?
+7. **Smaller.** What would you cut to halve step 1 without losing a fight worth playing?
+8. **More blocks (9.1).** Nine slots and a block every 1.5 s: what breaks first (reading the row, the point of
+   Slow-Mo, the pocket)? Is there a better lever for "more to do" than raw supply?
+9. **Distance (9.2).** With one monster at a time, does a distance create different approaches, or is it empty
+   without groups? What is the smallest rule set that makes a walker and a shooter play differently for each class?
+
+## 9. Proposed by the designer on 2026-12-12, not yet in the rules above
+
+Both came from looking at the layout picture. Picture of both: `docs/blocks_fight_ideas.png` (above: a row of nine
+and a close-combat monster coming in; below: a ranged monster that stays back), drawn from
+`docs/blocks_fight_ideas.html`.
+
+### 9.1 More blocks in the row
+
+His words: "I think we need more block in the feed."
+
+What the numbers of section 3 give (a small simulation of the row alone, 10 minutes, two ways of playing):
+
+| Slots | A block every | Plays as soon as there is a pair | Waits for runs of 3 | Blocks in the row |
+| :-: | :-: | :-- | :-- | :-: |
+| 6 | 3.0 s (section 3) | a play every 4.1 s | a play every 5.0 s | 2 to 4 |
+| 6 | 2.0 s | every 2.7 s | every 3.4 s | 2 to 4 |
+| 9 | 2.0 s | every 2.8 s | every 3.6 s | 3 to 6 |
+| 9 | 1.5 s | every 2.1 s | every 2.7 s | 3 to 6 |
+| 9 | 1.2 s | every 1.7 s | every 2.2 s | 3 to 6 |
+
+No blocks were lost to a full row in any of them. So with section 3's numbers the row never fills and the player
+waits about 5 s between plays: the lever is how fast blocks come. More slots matter once blocks come faster: with
+9, a patient player gets 54% of the blocks out in runs of 3, with 6 it is 43%.
+
+**Proposed:** 9 slots, a block every 1.5 s (1.3 s in the boss's second half), 6 blocks at the start, the same bag
+of nine. The hands lock stays 0.45 s.
+
+**Cost:** twice the blocks is twice the damage and twice the status rolls. The strengths of runs (or the monsters'
+HP) are set again by step 1's bot table against the same targets (an ordinary fight 10 to 20 s, the boss 60 to
+120 s). Section 3's "tuned by 3,600 bot fights" no longer covers them. The weapon's share of the damage drops, the
+dagger's and the staff's "next block 0.55 s sooner" is worth more, and Slow-Mo matters more.
+
+### 9.2 Monsters that move in
+
+His words: "maybe the monsters should move in on to the player character? Thus having different enemies like
+ranged, closed combat etc. that might require like different approaches, some theory crafting."
+
+**Proposed, the smallest form.** Still one monster a fight. The stage gets a distance.
+
+| Rule | Value |
+| :-- | :-- |
+| The hero | stands still, left, every class |
+| A close-combat monster | enters at the far side and comes in; its first move's bar fills as it comes and the hit lands when it arrives; after that it casts next to the hero as in 3.9 |
+| How fast | per monster: the Boar charges in about 3 s, a Mossling or Bandit walks in about 6 s, the Barkshell Beetle crawls in about 9 s |
+| A ranged monster | stops far off and casts from the start; less HP, lighter hits, shorter casts (the Ash Imp) |
+| The Thornheart | rooted: it does not move and reaches everywhere, as in 3.9 |
+| The hero's reach | a sword or dagger swings only at a monster that has arrived; a staff's bolts and every block play reach anywhere |
+| Changing the distance | each class gets one way, on a run of 3 of one kind: push back (it has to come in again and its cast waits), or pull in (a shooter is dragged into reach). Which kind, per class, is set in step 1 |
+
+**What it buys:** monsters that play differently without new rules on the row; the time before the first hit as
+something to use (the warrior shouts while the Boar comes in, the mage wants it kept away); a stage that moves, for
+the clip; one more thing a copy has to get right.
+
+**What it changes in this plan:** it reverses 5.3's "the warrior and the rogue stand next to the monster and nobody
+runs across the stage": the hero now stays left and the monster crosses. The cast bar follows the monster. Layout
+rows 5 to 7 move. The classes stop being equal by default (a staff reaches a shooter, a sword does not), so the bot
+table needs each class against a walker and against a shooter. It is a third thing to watch, on top of the row and
+the cast bar.
+
+**The fork: one monster at a time, or groups.** Groups (a walker in front of a shooter; blocks that hit the front,
+the back or all) are where the theory-crafting gets deep. They are also a different rules engine: today's fight
+math is one hero against one monster, and 4.3 reuses it by owning one real `Battle`. **Proposed:** one at a time in
+step 1, groups as their own step right after.
