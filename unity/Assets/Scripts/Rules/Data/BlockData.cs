@@ -21,12 +21,25 @@ namespace Drakepg.Rules
         public Dictionary<string, BlockClass> Classes;
         public List<BlockCharm> Charms = new List<BlockCharm>();
         public Dictionary<string, BlockRoadDef> Roads = new Dictionary<string, BlockRoadDef>();
+        /// <summary>What a status does in the block fight on top of (or instead of) its story meaning, by status id.</summary>
+        public Dictionary<string, BlockStatus> Statuses = new Dictionary<string, BlockStatus>();
 
         /// <summary>The menu's single fights: those with a room.</summary>
         public IEnumerable<string> Singles => Fights.Where(p => p.Value.Room != null).Select(p => p.Key);
 
         public BlockCharm Charm(string id) =>
             Charms.FirstOrDefault(c => c.Id == id) ?? throw new Exception($"Unknown block charm: {id}");
+    }
+
+    /// <summary>A status's block-fight line: the words the fight shows, and the numbers behind them.</summary>
+    public sealed class BlockStatus
+    {
+        /// <summary>The block fight's own line for the status (shown where the fight shows statuses).</summary>
+        public string Text;
+        /// <summary>The carrier's cast runs this much faster (-0.2: 20% slower).</summary>
+        public double Cast;
+        /// <summary>Hits and ticks with no element on the carrier deal this much more (0.25: 25% more).</summary>
+        public double Taken;
     }
 
     public sealed class BlockEncounter
@@ -63,11 +76,23 @@ namespace Drakepg.Rules
         public int? Dye;
         public int[] Pattern, Turns;
         public double[] Power, Odds, Guard, Heal;
+        /// <summary>Hits of Power each, by run size (null: one).</summary>
+        public int[] Hits;
+        /// <summary>Seconds the enemy's cast is pushed back, by run size.</summary>
+        public double[] Delay;
+        /// <summary>Seconds the next block comes sooner, by run size.</summary>
+        public double[] Haste;
+        /// <summary>Seconds of Focus given back, by run size (a Special: its one entry).</summary>
+        public double[] Focus;
+        /// <summary>Hits this much harder on an enemy at half HP or less (0.35: 35%).</summary>
+        public double Low;
         public bool Self, Shield;
+        /// <summary>Its hits are Blunt (a monster weak to Blunt takes more).</summary>
+        public bool Blunt;
         public Apply Extra;
         public Payoff Payoff;
-        /// <summary>Has no attack (no Power): may be played while the next monster walks in.</summary>
-        public bool Harmless => Power == null;
+        /// <summary>Touches only the hero (no attack, no status on the enemy): may be played while the next monster walks in.</summary>
+        public bool Harmless => Power == null && (Status == null || Self) && (Extra == null || Extra.Self);
     }
 
     /// <summary>A weapon's rule: the swing and how it changes the row.</summary>
@@ -85,6 +110,8 @@ namespace Drakepg.Rules
         public bool BoltHaste;
         /// <summary>A single block played brings the next block Haste sooner.</summary>
         public bool SingleHaste;
+        /// <summary>A Special fired drops this many blocks at once (0 = none).</summary>
+        public int Burst;
     }
 
     /// <summary>A block-only item; two slots in a build.</summary>
@@ -108,7 +135,7 @@ namespace Drakepg.Rules
 
         public BlockLoadout Clone() => new BlockLoadout
         {
-            Kinds = new List<string>(Kinds), Special = Special, Weapon = Weapon, Charms = new List<string>(Charms),
+            Kinds = new List<string>(Kinds), Special = Special, Weapon = Weapon, Charms = Charms != null ? new List<string>(Charms) : new List<string>(),
         };
     }
 

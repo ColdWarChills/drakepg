@@ -39,7 +39,7 @@ namespace Drakepg.Rules
                 Kinds = ids.Kinds.Select(cls.Kind).ToArray(),
                 Special = cls.Special(ids.Special),
                 Weapon = cls.Weapon(ids.Weapon),
-                Charms = ids.Charms.Select(data.Charm).ToArray(),
+                Charms = (ids.Charms ?? Enumerable.Empty<string>()).Select(data.Charm).ToArray(),
                 Bag = (int[])data.Bag.Clone(),
             };
             if (b.Kinds.Length != 3) throw new Exception("A block build needs three kinds");

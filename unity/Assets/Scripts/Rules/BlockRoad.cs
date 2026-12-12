@@ -159,7 +159,8 @@ namespace Drakepg.Rules
             }
             Stage = "fight";
             var place = Place;
-            Fight = new BlockFight(Hero, Build, Foes(place, TierDef), rng, Board, place.Room);
+            // A live switch between Pocket and Board holds on the next stops.
+            Fight = new BlockFight(Hero, Build, Foes(place, TierDef), rng, Fight?.Board ?? Board, place.Room);
             Fights.Add(Fight);
         }
 

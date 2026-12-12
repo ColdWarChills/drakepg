@@ -6,6 +6,9 @@ const light = [0.18, 0.44, 0.82];
 const normal = [0, 0.5, 1];
 const sneaky = [0.25, 0.65, 1];
 const payoff = { status: 'poison', bonus: 0.5 };
+// The found kinds' numbers (runs of 1 / 2 / 3), from the step 1 brief.
+const chip = [0.24, 0.58, 1.05];
+const sure = [0, 0.5, 1];
 export const BLOCKS = {
   potion: 'health_potion', potionRest: 14,
   // The feed: 9 slots, a block every 1.5 s (1.3 s in a boss's second half), 6 to start.
@@ -17,6 +20,13 @@ export const BLOCKS = {
   walkIn: 1.2, bag: [3, 3, 3],
   // The hero's knob: a scale on the damage of every run and Special.
   play: 1,
+  // What a status does in the block fight beside its story meaning (its line is shown where the fight shows statuses).
+  // cast: the carrier's cast runs this much faster (-0.2 = 20% slower); taken: hits and ticks with no element deal this
+  // much more to it (Expose's -25 resist reaches only hits with an element, and most block hits have none).
+  statuses: {
+    chill: { text: 'Casts 20% slower and hits 15% less often.', cast: -0.2 },
+    expose: { text: 'Takes 25% more damage.', taken: 0.25 },
+  },
   // Cast times: `cast` for an ordinary move, `moves` by name. A fight with a `room` is one of the menu's single fights.
   fights: {
     thornback_boar: { room: 'thornwood_path', cast: 7.2 },
@@ -30,52 +40,101 @@ export const BLOCKS = {
     warrior: {
       points: { str: 6 },
       kinds: [
-        { id: 'strike', name: 'Strike', icon: 'skill_heavy_strike', dye: 0xf3a168, text: '',
+        { id: 'strike', name: 'Strike', icon: 'skill_heavy_strike', dye: 0xf3a168, text: 'A run of 2 may Shock, a run of 3 always does.',
           power: hit, status: 'shock', turns: [2, 2, 2], odds: normal },
-        { id: 'guard', name: 'Guard', icon: 'skill_shield_bash', dye: 0x86c8dd, text: '',
+        { id: 'guard', name: 'Guard', icon: 'skill_iron_skin', dye: 0x86c8dd, text: 'Softens the next blow; a run of 3 also Weakens.',
           power: light, guard: [0.65, 0.48, 0.35], status: 'weaken', turns: [2, 2, 2], odds: [0, 0, 1] },
-        { id: 'shout', name: 'Shout', icon: 'skill_war_cry', dye: 0xffd66b, text: '',
+        { id: 'shout', name: 'Shout', icon: 'skill_war_cry', dye: 0xffd66b, text: 'You hit 30% harder; a run of 3 heals you too.',
           status: 'war_cry', self: true, turns: [1, 2, 4], heal: [0, 0, 0.25] },
+        { id: 'sunder', name: 'Sunder', icon: 'skill_sunder', dye: 0xe0554a, text: 'A run of 2 may Expose the foe, a run of 3 always does.',
+          power: chip, status: 'expose', turns: [3, 3, 3], odds: sure },
+        { id: 'bash', name: 'Bash', icon: 'skill_shield_bash', dye: 0x9d8fd8, text: 'Blunt. A run pushes the foe\'s cast back 1.5 or 3.5 s.',
+          power: chip, blunt: true, delay: [0, 1.5, 3.5] },
       ],
-      specials: [{ id: 'breaker', name: 'Breaker', text: '', pattern: [3, 1, 2], power: [1.48], shield: true }],
-      weapons: [{ id: 'sword', name: 'Sword', item: 'training_sword', text: '', swing: 2.3, power: 0.26, run: 3, bonus: 0.15 }],
+      specials: [
+        { id: 'breaker', name: 'Breaker', icon: 'skill_skull_splitter', text: 'A big hit, then a short shield.', pattern: [3, 1, 2], power: [1.48], shield: true },
+        { id: 'warbreaker', name: 'Warbreaker', icon: 'skill_titans_wrath', text: 'A big hit, 35% harder on a foe at half HP or less.',
+          pattern: [1, 3, 1], power: [1.65], low: 0.35 },
+      ],
+      weapons: [
+        { id: 'sword', name: 'Sword', item: 'training_sword', icon: 'sword', text: 'A run of 3 hits 15% harder.', swing: 2.3, power: 0.26, run: 3, bonus: 0.15 },
+        // Hits like the sword (the same damage a second): slower, heavier swings. Its item has the sword's damage roll.
+        { id: 'axe', name: 'Axe', item: 'briar_axe', icon: 'claw', text: 'Slow, heavy swings. A run of 2 hits 20% harder.', swing: 3.0, power: 0.34, run: 2, bonus: 0.2 },
+      ],
       start: { kinds: ['strike', 'guard', 'shout'], special: 'breaker', weapon: 'sword', charms: [] },
-      // What the chest of tier I and tier II gives, in order (job 2 fills them): { type: kind|special|weapon|charm, id }.
-      chests: [[], []],
+      // What the chest of tier I and tier II gives, in order: { type: kind|special|weapon|charm, id }.
+      chests: [
+        [{ type: 'kind', id: 'sunder' }, { type: 'charm', id: 'heavy_pouch' }, { type: 'charm', id: 'scouts_horn' }],
+        [{ type: 'weapon', id: 'axe' }, { type: 'special', id: 'warbreaker' }, { type: 'kind', id: 'bash' }, { type: 'charm', id: 'echo_stone' }],
+      ],
     },
     mage: {
       points: {},
       kinds: [
-        { id: 'fire', name: 'Fire', icon: 'skill_ember_bolt', dye: 0xff9164, text: '',
+        { id: 'fire', name: 'Fire', icon: 'skill_ember_bolt', dye: 0xff9164, text: 'Fire. A run of 2 may Burn, a run of 3 always does.',
           power: hit, element: 'fire', status: 'burn', turns: [3, 3, 3], odds: normal },
-        { id: 'wind', name: 'Wind', icon: 'skill_gale', dye: 0x76d9cb, text: '',
+        { id: 'wind', name: 'Wind', icon: 'skill_gale', dye: 0x76d9cb, text: 'Wind. A run of 2 may Weaken, a run of 3 always does.',
           power: hit, element: 'wind', status: 'weaken', turns: [2, 2, 2], odds: normal },
-        { id: 'support', name: 'Support', icon: 'skill_mend', dye: 0xffd978, text: '',
+        { id: 'support', name: 'Support', icon: 'skill_mend', dye: 0xffd978, text: 'Heals you; a run of 3 also shields you.',
           heal: [0.08, 0.21, 0.42], shield: true },
+        { id: 'frost', name: 'Frost', icon: 'skill_frost_lance', dye: 0x9cc4ff, text: 'Ice. A run of 2 may Chill, a run of 3 always does.',
+          power: [0.26, 0.63, 1.1], element: 'ice', status: 'chill', turns: [2, 2, 2], odds: sure },
+        { id: 'spark', name: 'Spark', icon: 'skill_spark_chain', dye: 0xc8a2ff, text: 'Energy, 2 to 4 small hits. A run of 2 may Shock.',
+          power: [0.13, 0.21, 0.29], hits: [2, 3, 4], element: 'energy', status: 'shock', turns: [2, 2, 2], odds: sure },
       ],
-      specials: [{ id: 'firestorm', name: 'Firestorm', text: '', pattern: [1, 2, 1], power: [1.6], element: 'fire',
-        status: 'burn', turns: [3], extra: { status: 'weaken', turns: 2 } }],
-      weapons: [{ id: 'staff', name: 'Staff', item: 'worn_staff', text: '', swing: 2.4, power: 0.27, boltHaste: true }],
+      specials: [
+        { id: 'firestorm', name: 'Firestorm', icon: 'skill_cataclysm', text: 'A fire hit that Burns and Weakens the foe.', pattern: [1, 2, 1], power: [1.6], element: 'fire',
+          status: 'burn', turns: [3], extra: { status: 'weaken', turns: 2 } },
+        { id: 'meteor', name: 'Meteor', icon: 'skill_meteor', text: 'A big fire hit that Burns, and 1 s of Focus back.', pattern: [1, 2, 3], power: [1.85], element: 'fire',
+          status: 'burn', turns: [3], focus: [1] },
+      ],
+      weapons: [
+        { id: 'staff', name: 'Staff', item: 'worn_staff', icon: 'spark', text: 'A bolt that lands brings the next block sooner.', swing: 2.4, power: 0.27, boltHaste: true },
+        // Hits like the staff (the same damage a second): quick, light bolts. Its item has the staff's damage in one hand.
+        { id: 'wand', name: 'Wand', item: 'briar_wand', icon: 'star', text: 'Quick, light bolts. A Special drops two blocks at once.', swing: 1.5, power: 0.17, burst: 2 },
+      ],
       start: { kinds: ['fire', 'wind', 'support'], special: 'firestorm', weapon: 'staff', charms: [] },
-      chests: [[], []],
+      chests: [
+        [{ type: 'kind', id: 'frost' }, { type: 'charm', id: 'heavy_pouch' }, { type: 'charm', id: 'scouts_horn' }],
+        [{ type: 'weapon', id: 'wand' }, { type: 'special', id: 'meteor' }, { type: 'kind', id: 'spark' }, { type: 'charm', id: 'echo_stone' }],
+      ],
     },
     rogue: {
       points: { dex: 2, end: 3 },
       kinds: [
-        { id: 'poison', name: 'Poison', icon: 'skill_envenom', dye: 0xadd96b, text: '',
+        { id: 'poison', name: 'Poison', icon: 'skill_envenom', dye: 0xadd96b, text: 'A light hit that may Poison; a run of 3 always does.',
           power: light, status: 'poison', turns: [3, 3, 3], odds: sneaky },
-        { id: 'cut', name: 'Cut', icon: 'skill_twin_cut', dye: 0xfe9f7e, text: '', power: hit, payoff },
-        { id: 'trick', name: 'Trick', icon: 'skill_smoke_bomb', dye: 0xcbb0ee, text: '',
+        { id: 'cut', name: 'Cut', icon: 'skill_twin_cut', dye: 0xfe9f7e, text: 'Hits 50% harder on a Poisoned foe.', power: hit, payoff },
+        { id: 'trick', name: 'Trick', icon: 'skill_smoke_bomb', dye: 0xcbb0ee, text: 'A light hit that may make you Evasive.',
           power: light, status: 'evasive', self: true, turns: [1, 2, 3], odds: sneaky },
+        { id: 'bandage', name: 'Bandage', icon: 'skill_bandage', dye: 0xf0e4c8, text: 'Heals you; a run of 2 or 3 adds Regen.',
+          // The brief's 7 / 15 / 24% won the plain bot's tier II road 82% against the start's 40%: brought near (job 2).
+          heal: [0.05, 0.1, 0.16], status: 'regen', self: true, turns: [0, 2, 3], odds: [0, 1, 1] },
+        { id: 'knives', name: 'Knives', icon: 'skill_fan_of_knives', dye: 0x93aec4, text: '2 to 5 small hits; a run of 3 brings the next block sooner.',
+          power: [0.13, 0.21, 0.23], hits: [2, 3, 5], haste: [0, 0, 0.8] },
+        { id: 'expose', name: 'Expose', icon: 'skill_expose_weakness', dye: 0xffbd45, text: 'A run of 2 may Expose the foe, a run of 3 always does.',
+          power: [0.22, 0.52, 0.98], status: 'expose', turns: [3, 3, 3], odds: [0, 0.6, 1] },
       ],
-      specials: [{ id: 'ambush', name: 'Ambush', text: '', pattern: [1, 2, 3], power: [1.32], payoff, status: 'poison', turns: [3] }],
-      weapons: [{ id: 'dagger', name: 'Dagger', item: 'rusty_dagger', text: '', swing: 2.1, strikes: 2, power: 0.15, singleHaste: true }],
+      specials: [
+        { id: 'ambush', name: 'Ambush', icon: 'skill_assassinate', text: 'Hits harder on a Poisoned foe, then Poisons it.', pattern: [1, 2, 3], power: [1.32], payoff, status: 'poison', turns: [3] },
+        { id: 'death_mark', name: 'Death Mark', icon: 'skill_death_mark', text: 'A big hit that Marks the foe for 4 turns.', pattern: [1, 3, 1], power: [1.5],
+          status: 'marked', turns: [4] },
+      ],
+      weapons: [{ id: 'dagger', name: 'Dagger', item: 'rusty_dagger', icon: 'fast', text: 'Two strikes. A single block played brings the next sooner.', swing: 2.1, strikes: 2, power: 0.15, singleHaste: true }],
       start: { kinds: ['poison', 'cut', 'trick'], special: 'ambush', weapon: 'dagger', charms: [] },
-      chests: [[], []],
+      // The rogue has no second weapon kind yet (it needs new art): Knives stands in on tier II.
+      chests: [
+        [{ type: 'kind', id: 'bandage' }, { type: 'charm', id: 'heavy_pouch' }, { type: 'charm', id: 'scouts_horn' }],
+        [{ type: 'kind', id: 'knives' }, { type: 'special', id: 'death_mark' }, { type: 'kind', id: 'expose' }, { type: 'charm', id: 'echo_stone' }],
+      ],
     },
   },
-  // Block-only items, shared by every class (job 2 adds them): { id, name, icon, text, bag?: [n1, n2, n3], extra?: n, rule?: 'echo' }.
-  charms: [],
+  // Block-only items, shared by every class: { id, name, icon, text, bag?: [n1, n2, n3], extra?: n, rule?: 'echo' }.
+  charms: [
+    { id: 'heavy_pouch', name: 'Heavy Pouch', icon: 'bag', text: 'The bag holds 4 of your first kind, 2 of your third.', bag: [4, 3, 2] },
+    { id: 'scouts_horn', name: "Scout's Horn", icon: 'more', text: 'Every stop opens with 2 more blocks.', extra: 2 },
+    { id: 'echo_stone', name: 'Echo Stone', icon: 'mark', text: 'After a run of 3, the next block is the same kind.', rule: 'echo' },
+  ],
   roads: {
     thornwood: {
       name: 'Thornwood', potions: 3,

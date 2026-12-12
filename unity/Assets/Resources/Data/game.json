@@ -1570,6 +1570,40 @@
    "kind": "dagger"
   },
   {
+   "id": "briar_axe",
+   "type": "weapon",
+   "tier": 1,
+   "name": "Briar Axe",
+   "description": "Found on the Thornwood road. Slow and heavy.",
+   "price": 10,
+   "damage": [
+    4,
+    7
+   ],
+   "damageType": "melee",
+   "art": "wpn_stormcleaver",
+   "grip": 0.78,
+   "size": 0.66,
+   "kind": "axe"
+  },
+  {
+   "id": "briar_wand",
+   "type": "weapon",
+   "tier": 1,
+   "name": "Briar Wand",
+   "description": "Found on the Thornwood road. Quick and light.",
+   "price": 15,
+   "damage": [
+    5,
+    9
+   ],
+   "damageType": "magic",
+   "art": "wpn_ember_wand",
+   "grip": 0.78,
+   "size": 0.45,
+   "kind": "wand"
+  },
+  {
    "id": "iron_sword",
    "type": "weapon",
    "tier": 1,
@@ -16385,6 +16419,16 @@
    3
   ],
   "play": 1,
+  "statuses": {
+   "chill": {
+    "text": "Casts 20% slower and hits 15% less often.",
+    "cast": -0.2
+   },
+   "expose": {
+    "text": "Takes 25% more damage.",
+    "taken": 0.25
+   }
+  },
   "fights": {
    "thornback_boar": {
     "room": "thornwood_path",
@@ -16437,7 +16481,7 @@
       "name": "Strike",
       "icon": "skill_heavy_strike",
       "dye": 15966568,
-      "text": "",
+      "text": "A run of 2 may Shock, a run of 3 always does.",
       "power": [
        0.26,
        0.63,
@@ -16458,9 +16502,9 @@
      {
       "id": "guard",
       "name": "Guard",
-      "icon": "skill_shield_bash",
+      "icon": "skill_iron_skin",
       "dye": 8833245,
-      "text": "",
+      "text": "Softens the next blow; a run of 3 also Weakens.",
       "power": [
        0.18,
        0.44,
@@ -16488,7 +16532,7 @@
       "name": "Shout",
       "icon": "skill_war_cry",
       "dye": 16766571,
-      "text": "",
+      "text": "You hit 30% harder; a run of 3 heals you too.",
       "status": "war_cry",
       "self": true,
       "turns": [
@@ -16501,13 +16545,55 @@
        0,
        0.25
       ]
+     },
+     {
+      "id": "sunder",
+      "name": "Sunder",
+      "icon": "skill_sunder",
+      "dye": 14701898,
+      "text": "A run of 2 may Expose the foe, a run of 3 always does.",
+      "power": [
+       0.24,
+       0.58,
+       1.05
+      ],
+      "status": "expose",
+      "turns": [
+       3,
+       3,
+       3
+      ],
+      "odds": [
+       0,
+       0.5,
+       1
+      ]
+     },
+     {
+      "id": "bash",
+      "name": "Bash",
+      "icon": "skill_shield_bash",
+      "dye": 10325976,
+      "text": "Blunt. A run pushes the foe's cast back 1.5 or 3.5 s.",
+      "power": [
+       0.24,
+       0.58,
+       1.05
+      ],
+      "blunt": true,
+      "delay": [
+       0,
+       1.5,
+       3.5
+      ]
      }
     ],
     "specials": [
      {
       "id": "breaker",
       "name": "Breaker",
-      "text": "",
+      "icon": "skill_skull_splitter",
+      "text": "A big hit, then a short shield.",
       "pattern": [
        3,
        1,
@@ -16517,6 +16603,21 @@
        1.48
       ],
       "shield": true
+     },
+     {
+      "id": "warbreaker",
+      "name": "Warbreaker",
+      "icon": "skill_titans_wrath",
+      "text": "A big hit, 35% harder on a foe at half HP or less.",
+      "pattern": [
+       1,
+       3,
+       1
+      ],
+      "power": [
+       1.65
+      ],
+      "low": 0.35
      }
     ],
     "weapons": [
@@ -16524,11 +16625,23 @@
       "id": "sword",
       "name": "Sword",
       "item": "training_sword",
-      "text": "",
+      "icon": "sword",
+      "text": "A run of 3 hits 15% harder.",
       "swing": 2.3,
       "power": 0.26,
       "run": 3,
       "bonus": 0.15
+     },
+     {
+      "id": "axe",
+      "name": "Axe",
+      "item": "briar_axe",
+      "icon": "claw",
+      "text": "Slow, heavy swings. A run of 2 hits 20% harder.",
+      "swing": 3,
+      "power": 0.34,
+      "run": 2,
+      "bonus": 0.2
      }
     ],
     "start": {
@@ -16542,8 +16655,38 @@
      "charms": []
     },
     "chests": [
-     [],
-     []
+     [
+      {
+       "type": "kind",
+       "id": "sunder"
+      },
+      {
+       "type": "charm",
+       "id": "heavy_pouch"
+      },
+      {
+       "type": "charm",
+       "id": "scouts_horn"
+      }
+     ],
+     [
+      {
+       "type": "weapon",
+       "id": "axe"
+      },
+      {
+       "type": "special",
+       "id": "warbreaker"
+      },
+      {
+       "type": "kind",
+       "id": "bash"
+      },
+      {
+       "type": "charm",
+       "id": "echo_stone"
+      }
+     ]
     ]
    },
    "mage": {
@@ -16554,7 +16697,7 @@
       "name": "Fire",
       "icon": "skill_ember_bolt",
       "dye": 16748900,
-      "text": "",
+      "text": "Fire. A run of 2 may Burn, a run of 3 always does.",
       "power": [
        0.26,
        0.63,
@@ -16578,7 +16721,7 @@
       "name": "Wind",
       "icon": "skill_gale",
       "dye": 7789003,
-      "text": "",
+      "text": "Wind. A run of 2 may Weaken, a run of 3 always does.",
       "power": [
        0.26,
        0.63,
@@ -16602,20 +16745,74 @@
       "name": "Support",
       "icon": "skill_mend",
       "dye": 16767352,
-      "text": "",
+      "text": "Heals you; a run of 3 also shields you.",
       "heal": [
        0.08,
        0.21,
        0.42
       ],
       "shield": true
+     },
+     {
+      "id": "frost",
+      "name": "Frost",
+      "icon": "skill_frost_lance",
+      "dye": 10274047,
+      "text": "Ice. A run of 2 may Chill, a run of 3 always does.",
+      "power": [
+       0.26,
+       0.63,
+       1.1
+      ],
+      "element": "ice",
+      "status": "chill",
+      "turns": [
+       2,
+       2,
+       2
+      ],
+      "odds": [
+       0,
+       0.5,
+       1
+      ]
+     },
+     {
+      "id": "spark",
+      "name": "Spark",
+      "icon": "skill_spark_chain",
+      "dye": 13148927,
+      "text": "Energy, 2 to 4 small hits. A run of 2 may Shock.",
+      "power": [
+       0.13,
+       0.21,
+       0.29
+      ],
+      "hits": [
+       2,
+       3,
+       4
+      ],
+      "element": "energy",
+      "status": "shock",
+      "turns": [
+       2,
+       2,
+       2
+      ],
+      "odds": [
+       0,
+       0.5,
+       1
+      ]
      }
     ],
     "specials": [
      {
       "id": "firestorm",
       "name": "Firestorm",
-      "text": "",
+      "icon": "skill_cataclysm",
+      "text": "A fire hit that Burns and Weakens the foe.",
       "pattern": [
        1,
        2,
@@ -16633,6 +16830,28 @@
        "status": "weaken",
        "turns": 2
       }
+     },
+     {
+      "id": "meteor",
+      "name": "Meteor",
+      "icon": "skill_meteor",
+      "text": "A big fire hit that Burns, and 1 s of Focus back.",
+      "pattern": [
+       1,
+       2,
+       3
+      ],
+      "power": [
+       1.85
+      ],
+      "element": "fire",
+      "status": "burn",
+      "turns": [
+       3
+      ],
+      "focus": [
+       1
+      ]
      }
     ],
     "weapons": [
@@ -16640,10 +16859,21 @@
       "id": "staff",
       "name": "Staff",
       "item": "worn_staff",
-      "text": "",
+      "icon": "spark",
+      "text": "A bolt that lands brings the next block sooner.",
       "swing": 2.4,
       "power": 0.27,
       "boltHaste": true
+     },
+     {
+      "id": "wand",
+      "name": "Wand",
+      "item": "briar_wand",
+      "icon": "star",
+      "text": "Quick, light bolts. A Special drops two blocks at once.",
+      "swing": 1.5,
+      "power": 0.17,
+      "burst": 2
      }
     ],
     "start": {
@@ -16657,8 +16887,38 @@
      "charms": []
     },
     "chests": [
-     [],
-     []
+     [
+      {
+       "type": "kind",
+       "id": "frost"
+      },
+      {
+       "type": "charm",
+       "id": "heavy_pouch"
+      },
+      {
+       "type": "charm",
+       "id": "scouts_horn"
+      }
+     ],
+     [
+      {
+       "type": "weapon",
+       "id": "wand"
+      },
+      {
+       "type": "special",
+       "id": "meteor"
+      },
+      {
+       "type": "kind",
+       "id": "spark"
+      },
+      {
+       "type": "charm",
+       "id": "echo_stone"
+      }
+     ]
     ]
    },
    "rogue": {
@@ -16672,7 +16932,7 @@
       "name": "Poison",
       "icon": "skill_envenom",
       "dye": 11393387,
-      "text": "",
+      "text": "A light hit that may Poison; a run of 3 always does.",
       "power": [
        0.18,
        0.44,
@@ -16695,7 +16955,7 @@
       "name": "Cut",
       "icon": "skill_twin_cut",
       "dye": 16686974,
-      "text": "",
+      "text": "Hits 50% harder on a Poisoned foe.",
       "power": [
        0.26,
        0.63,
@@ -16711,7 +16971,7 @@
       "name": "Trick",
       "icon": "skill_smoke_bomb",
       "dye": 13349102,
-      "text": "",
+      "text": "A light hit that may make you Evasive.",
       "power": [
        0.18,
        0.44,
@@ -16729,13 +16989,83 @@
        0.65,
        1
       ]
+     },
+     {
+      "id": "bandage",
+      "name": "Bandage",
+      "icon": "skill_bandage",
+      "dye": 15787208,
+      "text": "Heals you; a run of 2 or 3 adds Regen.",
+      "heal": [
+       0.05,
+       0.1,
+       0.16
+      ],
+      "status": "regen",
+      "self": true,
+      "turns": [
+       0,
+       2,
+       3
+      ],
+      "odds": [
+       0,
+       1,
+       1
+      ]
+     },
+     {
+      "id": "knives",
+      "name": "Knives",
+      "icon": "skill_fan_of_knives",
+      "dye": 9678532,
+      "text": "2 to 5 small hits; a run of 3 brings the next block sooner.",
+      "power": [
+       0.13,
+       0.21,
+       0.23
+      ],
+      "hits": [
+       2,
+       3,
+       5
+      ],
+      "haste": [
+       0,
+       0,
+       0.8
+      ]
+     },
+     {
+      "id": "expose",
+      "name": "Expose",
+      "icon": "skill_expose_weakness",
+      "dye": 16760133,
+      "text": "A run of 2 may Expose the foe, a run of 3 always does.",
+      "power": [
+       0.22,
+       0.52,
+       0.98
+      ],
+      "status": "expose",
+      "turns": [
+       3,
+       3,
+       3
+      ],
+      "odds": [
+       0,
+       0.6,
+       1
+      ]
      }
     ],
     "specials": [
      {
       "id": "ambush",
       "name": "Ambush",
-      "text": "",
+      "icon": "skill_assassinate",
+      "text": "Hits harder on a Poisoned foe, then Poisons it.",
       "pattern": [
        1,
        2,
@@ -16752,6 +17082,24 @@
       "turns": [
        3
       ]
+     },
+     {
+      "id": "death_mark",
+      "name": "Death Mark",
+      "icon": "skill_death_mark",
+      "text": "A big hit that Marks the foe for 4 turns.",
+      "pattern": [
+       1,
+       3,
+       1
+      ],
+      "power": [
+       1.5
+      ],
+      "status": "marked",
+      "turns": [
+       4
+      ]
      }
     ],
     "weapons": [
@@ -16759,7 +17107,8 @@
       "id": "dagger",
       "name": "Dagger",
       "item": "rusty_dagger",
-      "text": "",
+      "icon": "fast",
+      "text": "Two strikes. A single block played brings the next sooner.",
       "swing": 2.1,
       "strikes": 2,
       "power": 0.15,
@@ -16777,12 +17126,68 @@
      "charms": []
     },
     "chests": [
-     [],
-     []
+     [
+      {
+       "type": "kind",
+       "id": "bandage"
+      },
+      {
+       "type": "charm",
+       "id": "heavy_pouch"
+      },
+      {
+       "type": "charm",
+       "id": "scouts_horn"
+      }
+     ],
+     [
+      {
+       "type": "kind",
+       "id": "knives"
+      },
+      {
+       "type": "special",
+       "id": "death_mark"
+      },
+      {
+       "type": "kind",
+       "id": "expose"
+      },
+      {
+       "type": "charm",
+       "id": "echo_stone"
+      }
+     ]
     ]
    }
   },
-  "charms": [],
+  "charms": [
+   {
+    "id": "heavy_pouch",
+    "name": "Heavy Pouch",
+    "icon": "bag",
+    "text": "The bag holds 4 of your first kind, 2 of your third.",
+    "bag": [
+     4,
+     3,
+     2
+    ]
+   },
+   {
+    "id": "scouts_horn",
+    "name": "Scout's Horn",
+    "icon": "more",
+    "text": "Every stop opens with 2 more blocks.",
+    "extra": 2
+   },
+   {
+    "id": "echo_stone",
+    "name": "Echo Stone",
+    "icon": "mark",
+    "text": "After a run of 3, the next block is the same kind.",
+    "rule": "echo"
+   }
+  ],
   "roads": {
    "thornwood": {
     "name": "Thornwood",

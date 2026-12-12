@@ -48,7 +48,18 @@ namespace Drakepg.Rules
         public double Real, Time, SlowTime, Focus, Lock, Drop, Swing, Cast, Rest, Cover, Shield, Guard, GuardFactor,
             PotionRest, PocketRest;
         public double DropTime => SecondHalf ? Rules.FastDrop : Rules.Drop;
-        public double CastSpeed => SecondHalf ? Rules.FastCast : 1;
+        /// <summary>How fast the cast fills: a boss's second half, and statuses with a block-fight Cast (Chill: 20% slower).</summary>
+        public double CastSpeed => (SecondHalf ? Rules.FastCast : 1) * Math.Max(.1, 1 + BlockMod("enemy", s => s.Cast));
+        /// <summary>The sum of a block-fight status number over the statuses a side carries.</summary>
+        public double BlockMod(string side, Func<BlockStatus, double> pick)
+        {
+            double total = 0;
+            foreach (var s in Battle.Statuses(side))
+                if (Rules.Statuses != null && Rules.Statuses.TryGetValue(s.Def.Id, out var b)) total += pick(b);
+            return total;
+        }
+        // A hit with no element on the enemy deals more while it carries a status with a block-fight Taken (Expose).
+        double Plain(string element) => (element ?? Hero.WeaponElement) == null ? 1 + BlockMod("enemy", s => s.Taken) : 1;
         /// <summary>Seconds until the monster's cast lands (a walk-in counts).</summary>
         public double UntilHit => (CastTime - Cast) / CastSpeed + WalkIn;
         public double CastTime { get; private set; }
@@ -63,7 +74,12 @@ namespace Drakepg.Rules
         readonly int[] bag;
         readonly IRng rng;
         int left;
+        // Next came from the bag (an echo's block did not: it goes back only once).
+        bool drawn;
         double arrivedReal, arrivedTime;
+        // The first monster's arrival waits for the first Advance (it clears Events); the next one's twist statuses wait for its arrival.
+        bool opening = true;
+        List<(string side, ActiveStatus status)> held;
         const double Epsilon = 1e-8;
 
         /// <summary>A level 5 hero of the class with the class's armor, three potions and full HP; the build's weapon in hand.</summary>
@@ -104,13 +120,15 @@ namespace Drakepg.Rules
             Focus = Rules.Focus;
             StartCast();
             Arrive(false);
-            int opening = Math.Min(Rules.Slots, Rules.Opening + build.Extra);
-            for (int i = 0; i < opening; i++) row.Add(Draw());
+            Events.Clear();
+            int count = Math.Min(Rules.Slots, Rules.Opening + build.Extra);
+            for (int i = 0; i < count; i++) row.Add(Draw());
             Next = Draw();
         }
 
         int Draw()
         {
+            drawn = true;
             if (left == 0) left = bag.Length;
             int k = rng.RandInt(0, --left);
             (bag[k], bag[left]) = (bag[left], bag[k]);
@@ -186,6 +204,12 @@ namespace Drakepg.Rules
             }
             Specials++;
             Resolve(Kit.Special, 1, true);
+            // The weapon's burst: a Special drops blocks at once.
+            if (Kit.Weapon.Burst > 0 && !Over)
+            {
+                for (int i = 0; i < Kit.Weapon.Burst; i++) DropBlock();
+                Events.Add(new BattleEvent { Kind = "burst", Move = Kit.Weapon.Name, Left = Kit.Weapon.Burst });
+            }
             return true;
         }
 
@@ -195,12 +219,29 @@ namespace Drakepg.Rules
             int start = 0;
             while (start + Run(start) <= index) start += Run(start);
             int size = Run(start);
-            var move = Kit.Kinds[row[start] - 1];
+            int kind = row[start];
+            var move = Kit.Kinds[kind - 1];
             row.RemoveRange(start, size);
             Runs[size]++;
             if (size == 1 && Kit.Weapon.SingleHaste) Drop += Rules.Haste;
             Resolve(move, size, false);
+            // Echo: after a run of 3 the next block to drop is the same kind (the block it replaces goes back in the bag).
+            if (size == 3 && Kit.Has("echo") && !Over)
+            {
+                if (drawn) left++;
+                drawn = false;
+                Next = kind;
+                Events.Add(new BattleEvent { Kind = "echo", Move = move.Name, MoveId = move.Id, Left = Next });
+            }
             return true;
+        }
+
+        // A block drops into the row (or is lost to a full row), and the next is drawn.
+        void DropBlock()
+        {
+            if (row.Count < Rules.Slots) row.Add(Next);
+            else { Lost++; Events.Add(new BattleEvent { Kind = "full" }); }
+            Next = Draw();
         }
 
         void Resolve(BlockMove move, int size, bool special)
@@ -212,9 +253,17 @@ namespace Drakepg.Rules
             var w = Kit.Weapon;
             double scale = (flow ? 1 + Rules.Flow : 1) * (w.Run > 0 && size == w.Run && !special ? 1 + w.Bonus : 1);
             if (big) Refund(Rules.Refund);
-            Events.Add(new BattleEvent { Kind = special ? "special" : "run", Move = move.Name, MoveId = move.Id, Left = size, Success = flow });
+            // Harder against an enemy at half HP or less (Bonus on the event says it was).
+            bool low = move.Low > 0 && Enemy.Hp <= Enemy.MaxHp / 2;
+            Events.Add(new BattleEvent { Kind = special ? "special" : "run", Move = move.Name, MoveId = move.Id, Left = size, Success = flow,
+                Bonus = low ? move.Low : 0 });
             if (move.Power != null)
-                Events.Add(Battle.BlockStrike(move.Name, move.Element, move.Power[n] * scale * Rules.Play, move.Payoff, false));
+            {
+                int hits = move.Hits?[n] ?? 1;
+                double power = move.Power[n] * scale * Rules.Play * (low ? 1 + move.Low : 1);
+                for (int i = 0; i < hits && Enemy.Hp > 0; i++)
+                    Events.Add(Battle.BlockStrike(move.Name, move.Element, power * Plain(move.Element), move.Payoff, false, move.Blunt));
+            }
             if (move.Heal != null && move.Heal[n] > 0) Heal(JsMath.Round(Hero.MaxHp * move.Heal[n] * scale), move.Name);
             if (move.Guard != null) { Guard = Rules.GuardTime; GuardFactor = move.Guard[n]; }
             if (big && move.Shield) Shield = Rules.Shield;
@@ -224,6 +273,22 @@ namespace Drakepg.Rules
                     Chance = move.Odds?[n] }, move.Element);
             if (move.Extra != null) Battle.BlockApply(Events, move.Extra, move.Element);
             Track(first);
+            if (move.Delay != null && move.Delay[n] > 0 && Enemy.Hp > 0 && !Walking)
+            {
+                // The cast is pushed back: its bar may sit below empty until the pushed seconds have passed.
+                Cast -= move.Delay[n] * CastSpeed;
+                Events.Add(new BattleEvent { Kind = "delay", Move = move.Name, MoveId = move.Id, Bonus = move.Delay[n] });
+            }
+            if (move.Haste != null && move.Haste[n] > 0)
+            {
+                Drop += move.Haste[n];
+                Events.Add(new BattleEvent { Kind = "haste", Move = move.Name, MoveId = move.Id, Bonus = move.Haste[n] });
+            }
+            if (move.Focus != null && move.Focus[n] > 0)
+            {
+                Refund(move.Focus[n]);
+                Events.Add(new BattleEvent { Kind = "focus", Move = move.Name, MoveId = move.Id, Bonus = move.Focus[n] });
+            }
             Phase();
             Fell();
         }
@@ -296,12 +361,14 @@ namespace Drakepg.Rules
             var old = Battle;
             var next = Chain[Beaten];
             Battle = new Battle(old.Player, next, new BlockDice(rng));
+            held = Battle.BlockHold();
             Battle.BlockCarry(old);
             SecondHalf = false;
             WalkIn = Rules.WalkIn;
             Cast = 0;
             StartCast();
             Events.Add(new BattleEvent { Kind = "next", Move = next.Name, MoveId = next.Id, Left = Chain.Count - Beaten });
+            if (!Walking) Arrive(true);
             return true;
         }
 
@@ -310,12 +377,16 @@ namespace Drakepg.Rules
         {
             arrivedReal = Real;
             arrivedTime = Time;
-            if (shown) Events.Add(new BattleEvent { Kind = "arrive", Move = Enemy.Def.Name, MoveId = Enemy.Def.Id,
-                Left = Chain.Count - Beaten });
+            if (shown) Events.Add(ArriveEvent());
+            if (held != null) Battle.BlockRestore(held);
+            held = null;
             int first = Events.Count;
             Events.AddRange(Battle.StartEvents);
             Track(first);
         }
+
+        BattleEvent ArriveEvent() => new BattleEvent { Kind = "arrive", Move = Enemy.Def.Name, MoveId = Enemy.Def.Id,
+            Left = Chain.Count - Beaten };
 
         sealed class Clock
         {
@@ -357,7 +428,9 @@ namespace Drakepg.Rules
                 if (Time + Epsilon >= c.Next)
                 {
                     c.Next += Rules.Turn;
-                    if (c.Status.Tick > 0) Events.Add(Battle.BlockTick(c.Side, c.Status));
+                    if (c.Status.Tick > 0)
+                        Events.Add(Battle.BlockTick(c.Side, c.Status, c.Side == "enemy" && c.Status.Element == null ? Plain(null) : 1));
+                    if ((c.Status.Def.Regen ?? 0) != 0) Events.Add(Battle.BlockRegen(c.Side, c.Status));
                     if (Over || Enemy.Hp <= 0) return;
                 }
                 if (Time + Epsilon < c.End) continue;
@@ -368,7 +441,7 @@ namespace Drakepg.Rules
 
         void Phase()
         {
-            if (SecondHalf || !Enemy.Def.Boss || Enemy.Hp > Enemy.MaxHp / 2 || Over || Walking) return;
+            if (SecondHalf || !Enemy.Def.Boss || Enemy.Hp > Enemy.MaxHp / 2 || Enemy.Hp <= 0 || Over || Walking) return;
             SecondHalf = true;
             Events.Add(new BattleEvent { Kind = "phase" });
         }
@@ -378,6 +451,16 @@ namespace Drakepg.Rules
         public List<BattleEvent> Advance(double realSeconds, bool slowHeld)
         {
             Events.Clear();
+            if (opening)
+            {
+                // The first monster is here: say so, with the statuses a twist gave it (timed from the fight's start).
+                opening = false;
+                if (Beaten == 0)
+                {
+                    Events.Add(ArriveEvent());
+                    Events.AddRange(Battle.StartEvents);
+                }
+            }
             while (realSeconds > Epsilon && !Over)
             {
                 double dt = Math.Min(1.0 / 60, realSeconds);
@@ -429,7 +512,7 @@ namespace Drakepg.Rules
                     Swing -= Kit.Swing;
                     for (int i = 0; i < Kit.Strikes && !Over && Enemy.Hp > 0; i++)
                     {
-                        var e = Battle.BlockStrike(Hero.Weapon.Name, null, Kit.Power, null, true);
+                        var e = Battle.BlockStrike(Hero.Weapon.Name, null, Kit.Power * Plain(null), null, true);
                         Events.Add(e);
                         if (Kit.Weapon.BoltHaste && e.Kind == "hit") Drop += Rules.Haste;
                     }
@@ -443,9 +526,7 @@ namespace Drakepg.Rules
             if (Drop + Epsilon >= DropTime)
             {
                 Drop -= DropTime;
-                if (row.Count < Rules.Slots) row.Add(Next);
-                else { Lost++; Events.Add(new BattleEvent { Kind = "full" }); }
-                Next = Draw();
+                DropBlock();
             }
             if (!Walking)
             {

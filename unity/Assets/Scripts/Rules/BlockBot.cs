@@ -7,6 +7,10 @@ using System.Text;
 namespace Drakepg.Rules
 {
     // All decisions use visible information. The plain bot sometimes banks a single and attempts half the heavy blocks.
+    // The good bot reads what a found thing does from its data, never its name: a weapon that rewards runs of 2 gets its
+    // pairs at once, a kind that pushes the cast back is saved for a cast about to land, a Special stronger on a hurt
+    // foe waits for half HP, and a heal that only heals (or adds Regen) is not spent at high HP. None of these fields is
+    // on a starting build, so the starting builds play exactly as before.
     public sealed class BlockBot
     {
         public enum Style { Idle, Plain, Good }
@@ -44,8 +48,10 @@ namespace Drakepg.Rules
             if (good && f.Heavy && f.UntilHit < 1.6 && f.UntilHit > 1.4 && f.Focus > .9 && focusUntil < f.Real - 2)
                 focusUntil = f.Real + .75;
             if (!f.Ready) return;
+            if (good && f.Battle.Intent.Power > 0 && !f.Walking && f.UntilHit <= 1.1 && Interrupt(f)) return;
             if (defend && f.Battle.Intent.Power > 0 && f.UntilHit <= .9 && f.Defend()) return;
-            if (f.Armed && (good || rng.Chance(.5)) && f.Fire()) return;
+            bool hold = good && f.Kit.Special.Low > 0 && f.Enemy.Hp > f.Enemy.MaxHp / 2;
+            if (f.Armed && !hold && (good || rng.Chance(.5)) && f.Fire()) return;
             var row = f.Row;
             int count = row.Count;
             if (count == 0) return;
@@ -62,9 +68,10 @@ namespace Drakepg.Rules
             {
                 int n = f.Run(i);
                 var kind = f.Kit.Kinds[row[i] - 1];
-                // A heal with nothing else to it is wasted at high HP.
-                bool waste = kind.Power == null && kind.Status == null && f.Hero.Hp > f.Hero.MaxHp * .85;
+                // A heal with nothing else to it (or only a Regen) is wasted at high HP.
+                bool waste = OnlyHeals(kind) && f.Hero.Hp > f.Hero.MaxHp * .85;
                 if (n == 3 && !waste && f.Play(i)) return;
+                if (n == 2 && !waste && f.Kit.Weapon.Run == 2 && f.Play(i)) return;
                 if (n == 2 && !waste && f.CanPlay(i)) pair = i;
                 if (n == 1 && i > 0 && i < count - 1 && row[i - 1] == row[i + 1] && f.CanPlay(i)) join = i;
                 int socket = f.Socket(row[i]);
@@ -75,6 +82,24 @@ namespace Drakepg.Rules
             if (bank >= 0 && (join < 0 || join == bank)) f.Store(bank);
             else if (join >= 0) f.Play(join);
             else if (count >= f.Rules.Slots - 1 || f.Enemy.Hp <= 22) f.Play(pair >= 0 ? pair : 0);
+        }
+
+        static bool OnlyHeals(BlockMove k) => k.Power == null && k.Extra == null
+            && (k.Status == null || (k.Self && (Db.Status(k.Status).Regen ?? 0) > 0));
+
+        // A cast about to land: play the group that pushes it back the most (2 or more blocks), if there is one.
+        static bool Interrupt(BlockFight f)
+        {
+            int best = -1;
+            double most = 0;
+            for (int i = 0; i < f.Row.Count;)
+            {
+                int n = f.Run(i);
+                var d = f.Kit.Kinds[f.Row[i] - 1].Delay;
+                if (n >= 2 && d != null && d[n - 1] > most && f.CanPlay(i)) { best = i; most = d[n - 1]; }
+                i += n;
+            }
+            return best >= 0 && f.Play(best);
         }
 
         /// <summary>One whole road played by a bot; the session must have the tier open.</summary>

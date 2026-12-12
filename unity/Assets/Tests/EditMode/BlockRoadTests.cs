@@ -58,6 +58,7 @@ namespace Drakepg.Tests
                 new BlockDrop { Type = "kind", Id = "test_kind" },
                 new BlockDrop { Type = "charm", Id = "test_pouch" },
             };
+            cls.Chests[1] = new List<BlockDrop>();
         }
 
         [Test] public void MenuFightsStillBuild()
@@ -75,17 +76,17 @@ namespace Drakepg.Tests
                 Assert.IsFalse(f.Walking);
             }
             var kinds = Data.Classes.Values.SelectMany(c => c.Kinds).ToList();
-            Assert.AreEqual(9, kinds.Count);
-            Assert.IsTrue(kinds.All(k => k.Icon != null && k.Dye != null && k.Text == "" && k.Id != null));
+            Assert.AreEqual(16, kinds.Count);           // nine to start, seven to find (job 2)
+            Assert.IsTrue(kinds.All(k => k.Icon != null && k.Dye != null && k.Text != "" && k.Id != null));
             var strike = Data.Classes["warrior"].Kind("strike");
             Assert.AreEqual("skill_heavy_strike", strike.Icon);
             Assert.AreEqual(0xf3a168, strike.Dye);
             Assert.AreEqual(0xcbb0ee, Data.Classes["rogue"].Kind("trick").Dye);
             CollectionAssert.AreEqual(new[] { "training_sword", "worn_staff", "rusty_dagger" },
                 new[] { "warrior", "mage", "rogue" }.Select(c => Data.Classes[c].Weapon(Data.Classes[c].Start.Weapon).Item));
-            Assert.AreEqual("", Data.Classes["mage"].Special("firestorm").Text);
-            Assert.AreEqual(0, Data.Charms.Count);
-            Assert.IsTrue(Data.Classes.Values.All(c => c.Chests.Count == 2 && c.Chests.All(l => l.Count == 0)));
+            Assert.AreNotEqual("", Data.Classes["mage"].Special("firestorm").Text);
+            Assert.AreEqual(3, Data.Charms.Count);
+            Assert.IsTrue(Data.Classes.Values.All(c => c.Chests.Count == 2 && c.Chests[0].Count == 3 && c.Chests[1].Count == 4));
             Assert.AreEqual(9, Data.Slots);
             Assert.AreEqual(1.5, Data.Drop);
             Assert.AreEqual(1.3, Data.FastDrop);
@@ -304,7 +305,7 @@ namespace Drakepg.Tests
             Win(r.Fight);
             Assert.IsTrue(r.Continue());
             Assert.AreEqual("won", r.Stage);
-            Assert.IsNull(r.Prize);                        // the data's lists are empty
+            Assert.AreEqual("kind:sunder", r.Prize.ToString());   // the first of the tier I list
             Assert.IsNull(s.Road);
             Assert.AreEqual(1, s.Best("thornwood"));
             Assert.IsTrue(s.TierOpen("thornwood", 2));

@@ -1,6 +1,8 @@
 // The headless block-fight runner: the C# rules' bots outside the Unity editor (build: scripts/blockrun/build.ps1).
 // run.exe <game.json> [key=value ...]
-//   mode=road (default) | fights     road: BlockBot.RoadReport; fights: the old single-fight table (BlockBot.Report)
+//   mode=road (default) | fights | drops
+//     road: BlockBot.RoadReport; fights: the old single-fight table (BlockBot.Report);
+//     drops: BlockDrops.Report, the starting build against it with each chest drop in (csv=1 for scripts, only=<label prefix>)
 //   class=warrior|mage|rogue  tier=1|2  bot=idle|plain|good  roads=200  seed=30000  road=thornwood   (omit = all)
 //   kinds=a,b,c  special=id  weapon=id  charms=a,b      the build (needs class=; the rest stays the class's start)
 //   <any number field of BlockData>=value             e.g. drop=1.5 slots=9 play=1.1
@@ -21,7 +23,10 @@ class Run
         string mode = "road", cls = null, bot = null, road = "thornwood";
         int tier = 0, roads = 200;
         uint seed = 30000;
-        string kinds = null, special = null, weapon = null, charms = null;
+        string kinds = null, special = null, weapon = null, charms = null, only = null;
+        bool csv = false;
+        // Tier overrides wait for the loop's end, so they hit the road named anywhere on the line.
+        var tierSets = new System.Collections.Generic.List<(string key, string value)>();
         for (int i = 1; i < a.Length; i++)
         {
             int eq = a[i].IndexOf('=');
@@ -40,14 +45,12 @@ class Run
                 case "special": special = value; break;
                 case "weapon": weapon = value; break;
                 case "charms": charms = value; break;
+                case "csv": csv = value == "1" || value == "true"; break;
+                case "only": only = value; break;
                 default:
                     if (key.StartsWith("tier") && key.Contains("."))
                     {
-                        var t = b.Roads[road].Tiers[int.Parse(key.Substring(4, key.IndexOf('.') - 4)) - 1];
-                        string part = key.Substring(key.IndexOf('.') + 1);
-                        if (part == "level") t.Level = int.Parse(value);
-                        else if (part == "hp") t.Hp = Num(value);
-                        else throw new Exception("unknown " + key);
+                        tierSets.Add((key, value));
                         break;
                     }
                     var f = typeof(BlockData).GetFields().FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase));
@@ -57,6 +60,14 @@ class Run
                     else throw new Exception("not a number field: " + key);
                     break;
             }
+        }
+        foreach (var (key, value) in tierSets)
+        {
+            var t = b.Roads[road].Tiers[int.Parse(key.Substring(4, key.IndexOf('.') - 4)) - 1];
+            string part = key.Substring(key.IndexOf('.') + 1);
+            if (part == "level") t.Level = int.Parse(value);
+            else if (part == "hp") t.Hp = Num(value);
+            else throw new Exception("unknown " + key);
         }
         BlockLoadout build = null;
         if (kinds != null || special != null || weapon != null || charms != null)
@@ -68,7 +79,9 @@ class Run
             if (weapon != null) build.Weapon = weapon;
             if (charms != null) build.Charms = charms.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).ToList();
         }
-        Console.Write(mode == "fights" ? BlockBot.Report(roads) : BlockBot.RoadReport(roads, road, cls, tier, bot, build, seed));
+        Console.Write(mode == "fights" ? BlockBot.Report(roads)
+            : mode == "drops" ? BlockDrops.Report(cls, tier, bot, roads, seed, csv, only)
+            : BlockBot.RoadReport(roads, road, cls, tier, bot, build, seed));
         return 0;
     }
 

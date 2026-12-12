@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Drakepg.Rules
 {
@@ -19,11 +20,11 @@ namespace Drakepg.Rules
 
     public partial class Battle
     {
-        internal BattleEvent BlockStrike(string name, string element, double power, Payoff payoff, bool swing)
+        internal BattleEvent BlockStrike(string name, string element, double power, Payoff payoff, bool swing, bool blunt = false)
         {
             ((BlockDice)rng).Sure = !swing;
             return Strike("player", name, swing ? "swing" : "block", Player.WeaponDamageType,
-                element ?? Player.WeaponElement, power, payoff: payoff);
+                element ?? Player.WeaponElement, power, blunt: blunt, payoff: payoff);
         }
 
         internal void BlockApply(List<BattleEvent> log, Apply status, string element) =>
@@ -60,10 +61,40 @@ namespace Drakepg.Rules
         // The next monster of a chain: the hero keeps his own statuses (the same objects, so their clocks still hold).
         internal void BlockCarry(Battle from) => effects["player"].AddRange(from.effects["player"]);
 
-        internal BattleEvent BlockTick(string side, ActiveStatus status)
+        // A new monster's starting statuses (a twist's, on either side) wait until it arrives: taken off here, unrolled.
+        internal List<(string side, ActiveStatus status)> BlockHold()
+        {
+            var held = new List<(string, ActiveStatus)>();
+            foreach (var side in new[] { "player", "enemy" })
+            {
+                foreach (var s in effects[side]) held.Add((side, s));
+                effects[side].Clear();
+            }
+            return held;
+        }
+
+        // ...and put back on arrival. A status that side already carries keeps its own object (its clock holds it).
+        internal void BlockRestore(List<(string side, ActiveStatus status)> held)
+        {
+            foreach (var (side, s) in held)
+            {
+                var existing = effects[side].FirstOrDefault(x => x.Def.Id == s.Def.Id);
+                if (existing == null) effects[side].Add(s);
+                else existing.Tick = Math.Max(existing.Tick, s.Tick);
+            }
+        }
+
+        // A Regen's heal at its clock's tick (the story's StartTurn rule: a share of max HP, the hero's heal bonus on his own).
+        internal BattleEvent BlockRegen(string side, ActiveStatus status)
+        {
+            var heal = HealSide(side, JsMath.Round(MaxHpOf(side) * status.Def.Regen.Value * (side == "player" ? 1 + Player.HealBonus : 1)));
+            return new BattleEvent { Kind = "tick", Target = side, Status = status.Def.Id, Damage = 0, Heal = heal };
+        }
+
+        internal BattleEvent BlockTick(string side, ActiveStatus status, double scale = 1)
         {
             var (mult, effect) = ElementMultiplier(side, status.Element);
-            var amount = Math.Max(1, JsMath.Round(status.Tick * Math.Abs(mult)));
+            var amount = Math.Max(1, JsMath.Round(status.Tick * Math.Abs(mult) * scale));
             var hit = new BattleEvent { Kind = "tick", Target = side, Element = status.Element,
                 Status = status.Def.Id, Effect = status.Weak ? "weak" : effect };
             if (mult < 0) hit.Heal = HealSide(side, amount);

@@ -145,6 +145,37 @@ export const ITEMS: ItemDef[] = [
     kind: 'dagger',
   },
 
+  // The block fight's found weapons (src/data/blocks.ts): they hit like the starting sword and staff. In no shop or loot.
+  {
+    id: 'briar_axe',
+    type: 'weapon',
+    tier: 1,
+    name: 'Briar Axe',
+    description: 'Found on the Thornwood road. Slow and heavy.',
+    price: 10,
+    damage: [4, 7],
+    damageType: 'melee',
+    art: 'wpn_stormcleaver',
+    grip: 0.78,
+    size: 0.66,
+    kind: 'axe',
+  },
+  {
+    id: 'briar_wand',
+    type: 'weapon',
+    tier: 1,
+    name: 'Briar Wand',
+    description: 'Found on the Thornwood road. Quick and light.',
+    price: 15,
+    // The worn staff's [4, 7] in both hands (x1.25), held in one.
+    damage: [5, 9],
+    damageType: 'magic',
+    art: 'wpn_ember_wand',
+    grip: 0.78,
+    size: 0.45,
+    kind: 'wand',
+  },
+
   // Shop weapons
   {
     id: 'iron_sword',
