@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<!-- The designer's two ideas of 2026-12-12 drawn (docs/BLOCKS_FIGHT_PLAN.md, section 9): a row of nine with more
+     blocks, and monsters with a distance. Plain page = a close-combat monster coming in; #ranged = a ranged one.
+     Rendered and joined into docs/blocks_fight_ideas.png. 1280x720 design space. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Block fight: more blocks, monsters that move in</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; }
+  body { position: relative; font-family: "Segoe UI", Arial, sans-serif; color: #2b2620;
+         background: linear-gradient(#c9dcc6 0, #dbe6cf 420px, #b7c9a4 421px, #a9bd95 540px); }
+  .abs { position: absolute; }
+  .sheet { position: absolute; background: #f4ead4; border: 2px solid #4a4034; border-radius: 10px; }
+  .bar { position: absolute; background: #d8ccb2; border: 2px solid #4a4034; border-radius: 6px; overflow: hidden; }
+  .bar > i { position: absolute; left: 0; top: 0; bottom: 0; display: block; }
+  .t { position: absolute; white-space: nowrap; }
+  .name { font-size: 22px; font-weight: 700; }
+  .small { font-size: 14px; }
+  .chip { position: absolute; height: 22px; padding: 0 8px; font-size: 13px; line-height: 20px; font-weight: 600;
+          background: #f4ead4; border: 2px solid #4a4034; border-radius: 11px; }
+  .btn { position: absolute; background: #f4ead4; border: 2px solid #4a4034; border-radius: 10px;
+         font-weight: 700; text-align: center; }
+  .strip { position: absolute; left: 0; top: 540px; width: 1280px; height: 180px; background: #3f6b4a;
+           border-top: 3px solid #2c4a34; }
+  .slot { position: absolute; top: 584px; width: 80px; height: 112px; border: 2px dashed #9fc1a6; border-radius: 12px; }
+  .block { position: absolute; top: 584px; height: 112px; border: 3px solid #2b2620; border-radius: 12px;
+           font-weight: 800; font-size: 17px; text-align: center; line-height: 72px; color: #2b2620; }
+  .strike { background: #e8694a; } .guard { background: #8fb0d2; } .shout { background: #ecc04e; }
+  .pips { position: absolute; left: 0; right: 0; bottom: 10px; line-height: 0; }
+  .pips b { display: inline-block; width: 12px; height: 12px; margin: 0 4px; background: #2b2620; transform: rotate(45deg); }
+  .x { position: absolute; right: 8px; top: 4px; font-size: 20px; line-height: 24px; }
+  .sock { position: absolute; top: 584px; width: 66px; height: 66px; border: 3px dashed #f4ead4; border-radius: 12px;
+          font-size: 13px; font-weight: 700; text-align: center; line-height: 60px; color: #f4ead4; }
+  .fig { position: absolute; border: 3px solid #4a4034; }
+  .ghost { position: absolute; border: 3px dashed #6b7f63; }
+  .note { position: absolute; font-size: 14px; color: #3d4a38; font-style: italic; font-weight: 600; }
+  .tag { position: absolute; padding: 2px 10px; font-size: 15px; font-weight: 800; color: #fff; background: #2b2620; border-radius: 12px; }
+  .light { color: #f4ead4; }
+  .ranged-only { display: none; }
+  body.ranged .ranged-only { display: block; }
+  body.ranged .melee-only { display: none; }
+</style>
+</head>
+<body>
+
+<!-- hero sheet -->
+<div class="sheet" style="left:14px; top:16px; width:420px; height:122px;"></div>
+<div class="t name" style="left:52px; top:30px;">Hero &nbsp;<span class="small" style="font-weight:600;">Lv 5 warrior</span></div>
+<div class="bar" style="left:52px; top:82px; width:360px; height:26px;"><i style="width:100%; background:#d9534f;"></i></div>
+<div class="t small" style="left:60px; top:85px; font-weight:700; color:#fff;">134 / 134</div>
+<div class="bar" style="left:52px; top:112px; width:360px; height:12px; border-width:1.5px;"></div>
+<div class="chip" style="left:18px; top:156px;">Sword waits: nothing in reach</div>
+
+<!-- monster sheet -->
+<div class="sheet" style="left:836px; top:16px; width:430px; height:130px;"></div>
+<div class="melee-only">
+  <div class="t name" style="left:874px; top:30px;">Thornback Boar &nbsp;<span class="small" style="font-weight:600;">Lv 2 &nbsp;close combat</span></div>
+  <div class="bar" style="left:874px; top:84px; width:370px; height:26px;"><i style="width:100%; background:#d9534f;"></i></div>
+  <div class="t small" style="left:882px; top:87px; font-weight:700; color:#fff;">46 / 46</div>
+  <div class="t small" style="left:874px; top:117px; font-weight:600;">Weak: Wind</div>
+</div>
+<div class="ranged-only">
+  <div class="t name" style="left:874px; top:30px;">Ash Imp &nbsp;<span class="small" style="font-weight:600;">Lv 3 &nbsp;spits from afar</span></div>
+  <div class="bar" style="left:874px; top:84px; width:370px; height:26px;"><i style="width:100%; background:#d9534f;"></i></div>
+  <div class="t small" style="left:882px; top:87px; font-weight:700; color:#fff;">80 / 80</div>
+  <div class="t small" style="left:874px; top:117px; font-weight:600;">Weak: Ice, Water</div>
+</div>
+
+<!-- top centre -->
+<div class="btn" style="left:448px; top:20px; width:88px; height:40px; line-height:36px; font-size:15px;">Pause</div>
+<div class="t" style="left:556px; top:26px; font-size:20px; font-weight:800;">0:02</div>
+<div class="btn" style="left:622px; top:20px; width:200px; height:40px; line-height:36px; font-size:14px;">Special: <u>Pocket</u> / Board</div>
+
+<!-- the ground: reach zone and distance -->
+<div class="abs" style="left:392px; top:500px; width:190px; height:18px; background:rgba(43,38,32,.18); border-radius:9px;"></div>
+<div class="t small" style="left:448px; top:519px; font-weight:700; color:#3d4a38;">in reach</div>
+<div class="abs" style="left:582px; top:508px; width:640px; height:0; border-top:3px dashed #6b7f63;"></div>
+<div class="t small" style="left:1160px; top:519px; font-weight:700; color:#3d4a38;">far</div>
+
+<!-- hero: stands still, left -->
+<div class="fig" style="left:275px; top:318px; width:110px; height:182px; background:#8fa7c9; border-radius:50px 50px 14px 14px;"></div>
+<div class="t small" style="left:268px; top:296px; font-weight:700;">Hero stands still</div>
+
+<!-- close combat: the Boar comes in -->
+<div class="melee-only">
+  <div class="tag" style="left:470px; top:92px;">A close-combat monster comes in</div>
+  <div class="ghost" style="left:410px; top:404px; width:160px; height:96px; border-radius:60px 40px 20px 20px;"></div>
+  <div class="fig" style="left:800px; top:404px; width:160px; height:96px; background:#9a7b5a; border-radius:60px 40px 20px 20px;"></div>
+  <div class="abs" style="left:596px; top:448px; width:190px; height:0; border-top:6px solid #2b2620;"></div>
+  <div class="abs" style="left:584px; top:436px; width:0; height:0; border-top:15px solid transparent; border-bottom:15px solid transparent; border-right:24px solid #2b2620;"></div>
+  <div class="note" style="left:604px; top:414px;">charges in: here in 2 s</div>
+  <div class="bar" style="left:760px; top:364px; width:240px; height:26px; background:#f4ead4;"><i style="width:36%; background:#c98a3a;"></i></div>
+  <div class="t small" style="left:770px; top:367px; font-weight:800;">Thorn Charge</div>
+  <div class="note" style="left:760px; top:338px;">its first hit lands when it arrives</div>
+  <div class="note" style="left:398px; top:378px;">it will stand here</div>
+  <div class="note" style="left:604px; top:462px;">a push sends it back out;<br>it has to come in again</div>
+</div>
+
+<!-- ranged: the Ash Imp stays back -->
+<div class="ranged-only">
+  <div class="tag" style="left:410px; top:162px;">A monster with a ranged move stays back to use it (Ash Imp)</div>
+  <div class="fig" style="left:1010px; top:350px; width:96px; height:110px; background:#c9604a; border-radius:48px 48px 30px 30px;"></div>
+  <div class="bar" style="left:940px; top:300px; width:240px; height:26px; background:#f4ead4;"><i style="width:70%; background:#c98a3a;"></i></div>
+  <div class="t small" style="left:950px; top:303px; font-weight:800;">Cinder Spit</div>
+  <div class="note" style="left:940px; top:274px;">spits from afar; comes in only to claw</div>
+  <svg class="abs" style="left:380px; top:300px;" width="640" height="130" viewBox="0 0 640 130">
+    <path d="M 630 95 Q 330 -40 20 80" fill="none" stroke="#c9604a" stroke-width="4" stroke-dasharray="4 10" stroke-linecap="round"/>
+    <circle cx="290" cy="31" r="11" fill="#e8694a" stroke="#2b2620" stroke-width="3"/>
+  </svg>
+  <div class="note" style="left:410px; top:440px;">a sword can't reach it out there; blocks can, or a pull drags it in</div>
+</div>
+
+<!-- strip -->
+<div class="strip"></div>
+<div class="bar" style="left:170px; top:548px; width:768px; height:14px; border-color:#1f3325; background:#2c4a34;"><i style="width:100%; background:#8fd3e8;"></i></div>
+<div class="t light" style="left:176px; top:563px; font-size:12px; font-weight:700;">Focus</div>
+<div class="t light" style="left:560px; top:563px; font-size:12px; font-weight:700;">nine slots, a new block every 1.5 s (today's plan: six slots, every 3 s)</div>
+<div class="btn" style="left:24px; top:578px; width:132px; height:64px; line-height:26px; padding-top:6px; font-size:18px;">Defend<br><span class="small" style="font-weight:600;">ready</span></div>
+<div class="btn" style="left:24px; top:652px; width:132px; height:64px; line-height:26px; padding-top:6px; font-size:18px;">Potion x3<br><span class="small" style="font-weight:600;">ready</span></div>
+
+<!-- nine slots, pitch 86 -->
+<div class="slot" style="left:170px;"></div><div class="slot" style="left:256px;"></div><div class="slot" style="left:342px;"></div>
+<div class="slot" style="left:428px;"></div><div class="slot" style="left:514px;"></div><div class="slot" style="left:600px;"></div>
+<div class="slot" style="left:686px;"></div><div class="slot" style="left:772px;"></div><div class="slot" style="left:858px;"></div>
+<!-- Shout, Strike x2, Guard, Strike x3: seven blocks -->
+<div class="block shout" style="left:170px; width:80px;">Shout<div class="pips"><b></b></div></div>
+<div class="block strike" style="left:256px; width:166px;">Strike<div class="x">x2</div><div class="pips"><b></b><b></b></div></div>
+<div class="block guard" style="left:428px; width:80px;">Guard<div class="pips"><b></b></div></div>
+<div class="block strike" style="left:514px; width:252px;">Strike<div class="x">x3</div><div class="pips"><b></b><b></b><b></b></div></div>
+
+<!-- next -->
+<div class="t light" style="left:948px; top:580px; width:72px; text-align:center; font-size:13px; font-weight:700;">Next</div>
+<div class="abs" style="left:948px; top:602px; width:72px; height:72px; border-radius:36px; border:5px solid #2c4a34; border-top-color:#f4ead4;"></div>
+<div class="block shout" style="left:960px; top:614px; width:48px; height:48px; line-height:42px; font-size:11px; border-radius:9px;">Shout</div>
+
+<!-- pocket: Breaker = Shout, Strike, Guard -->
+<div class="sock" style="left:1034px;">Shout</div>
+<div class="sock" style="left:1116px;">Strike</div>
+<div class="sock" style="left:1198px;">Guard</div>
+<div class="btn" style="left:1034px; top:664px; width:230px; height:40px; line-height:36px; font-size:16px; background:#cfc4aa; color:#6b6150;">Breaker &nbsp;0 / 3</div>
+
+<script>
+  if (location.hash === '#ranged') document.body.classList.add('ranged');
+</script>
+</body>
+</html>
