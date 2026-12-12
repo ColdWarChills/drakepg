@@ -58,3 +58,7 @@ A card is `{ "name", "line", "numbers", "icon", "group", "tag", "state" }`: `num
 `notes.json` (his, written by the page): `{ "general": "", "seen": "<newest entry time he was shown>", "reactions": { "<entry, card or row id>": { "like": 1, "note": "", "at": "" } } }`.
 
 Entry, card and row ids are what his reactions hang on: never rename or reuse one. A picture or clip missing from `media/` shows a plain placeholder with its name.
+
+## A chat that opens the page itself
+
+Opening the Review tab (in a preview, to check an entry) moves `seen` in `notes.json` forward, and then nothing is "New" for the designer. After such a check put `seen` back to what it was (only that field, and only if he has written nothing since), or his "New since your last visit" filter lies.
