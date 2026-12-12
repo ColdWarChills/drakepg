@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-13_0133_the-pages-your-build-the-road-the-fight",
+  "at": "2026-12-13T01:33:36",
+  "job": "the loop: job 3, the pages",
+  "kind": "visuals",
+  "title": "The pages: your build, the road, the fight row, the chest",
+  "line": "The whole loop now runs on screen in the editor: pick a class, set the build on one page with the road beside it, fight along a nine-slot row, open the chest. It reads cleanly and matches the paper look. Weak spots I see: the left page has empty space, the spare charms have thin icons, a 'Full: lost' sign lands on the monster's belly, and a hurt monster shows seam lines. No road effects yet (walk-ins, campfire, chest opening): that is the next job. The first picture's drops were given by hand to show a full page.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_0133_the-pages-your-build-the-road-the-fight/19_page_rogue_every_drop.png",
+      "label": "The page: build on the left, the road and its two tiers on the right"
+    },
+    {
+      "src": "2026-12-13_0133_the-pages-your-build-the-road-the-fight/05b_fight_mage_nine_slots.png",
+      "label": "The fight: nine slots in the row, joined blocks play together"
+    },
+    {
+      "src": "2026-12-13_0133_the-pages-your-build-the-road-the-fight/10_card_chest.png",
+      "label": "The chest after the end fight"
+    }
+  ]
+}
