@@ -736,7 +736,8 @@ namespace Drakepg.EditorTools
                 yield return null;
             }
             while ((f.Walking || !f.Ready) && guard < 60) { guard += Time.deltaTime; f.Swing = 0; yield return null; }
-            yield return new WaitForSeconds(.6f);
+            // a moment at rest, the weapon's own swing held off so no wind-up of it is left hanging into the take
+            for (float rest = 0; rest < .6f; rest += Time.deltaTime) { f.Swing = 0; yield return null; }
             f.Enemy.MaxHp = Math.Max(f.Enemy.MaxHp, 4000);
             f.Enemy.Hp = 4000;
             var steps = plays.Split(',').Select(s => s.Trim()).Where(s => s.Length > 0).Select(s =>

@@ -889,8 +889,9 @@ namespace Drakepg
             {
                 preId = ++gesture;
                 preAt = bodyClock;
-                if (ranged) { doll.Go("cast", 0, .05f); doll.Span(.3f, PreWind, 1); }
-                else { doll.Go("attack", 0, .05f); doll.Span(.3f, PreWind, 1); }
+                // up over the shoulder (the staff too: its swing is the attack move's)
+                doll.Go("attack", 0, .05f);
+                doll.Span(ranged ? .25f : .3f, PreWind, 1);
                 bodyLean.Set(PreWind, -3);
                 bodySq.Set(PreWind, .02f);
             }
@@ -898,7 +899,7 @@ namespace Drakepg
             if (preId == gesture && bodyClock - preAt > .45f)
             {
                 preId = -1;
-                doll.Span(doll.Length(ranged ? "cast" : "attack"), .25f, 3);
+                doll.Span(doll.Length("attack"), .25f, 3);
                 bodyLean.Set(.2f, 0);
                 bodySq.Set(.2f, 0);
             }
@@ -1093,6 +1094,77 @@ namespace Drakepg
         }
 
         /// <summary>
+        /// A caster's throw (Fire, Wind, his Special, the staff's own swing): down into the cast move's crouch, crossed
+        /// into the attack move's over-the-shoulder frames and swung down along them to their impact, so the staff's head
+        /// points at the monster when the bolt leaves at `at` s. The card is pushed back `kick` px on a hop of `lift` px
+        /// while the throw is held (the attack's own lunge lands first), then home along the attack's recovery.
+        /// `fromHere`: the staff is already up over the shoulder (the swing's wind-up).
+        /// </summary>
+        int Throw(float at, float hold, float sink, float back, int ghosts, float kick, float lift, float tilt, float squash, bool fromHere = false)
+        {
+            int id = BodyStart();
+            if (doll == null) return id;
+            // the swing lands a hair before the bolt leaves, so the bolt starts at the staff's head
+            float end = Mathf.Max(.04f, at - .012f), cross = 0, crouch = 0;
+            float strike = Mathf.Clamp(end * .3f, .03f, .06f);
+            if (!fromHere)
+            {
+                cross = Mathf.Clamp(end * .25f, .02f, .05f);
+                crouch = end - strike - cross;
+                if (crouch < .025f)
+                {
+                    // no time to gather: straight up over the shoulder
+                    crouch = 0;
+                    cross = end - strike;
+                }
+                else
+                {
+                    doll.Go("cast", 0, .04f);
+                    doll.Span(.3f, crouch, 1);
+                }
+                // down into the knees and back over the gathered fire
+                bodySq.Set(crouch + cross * .5f, squash * .6f);
+                bodyLean.Set(crouch + cross, -tilt * .4f);
+                bodyHop.Set(crouch, 0);
+                At(id, crouch, () =>
+                {
+                    doll.Go("attack", .25f, cross);
+                    bodySq.Set(cross, -squash * .3f);
+                    bodyHop.Set(cross, lift * .35f);
+                });
+            }
+            else strike = Mathf.Max(strike, end);
+            float c = crouch + cross;
+            float impact = doll.ImpactOf("attack"), len = doll.Length("attack");
+            At(id, c, () =>
+            {
+                doll.Span(impact, strike, 2, true);
+                bodyLean.Set(strike, tilt * .6f);
+                bodySq.Set(strike * .5f, -squash * .5f, strike, squash);
+                bodyHop.Set(strike, 0);
+            });
+            Ghosts(id, c, strike, ghosts, .36f);
+            c += strike;
+            At(id, c, () =>
+            {
+                doll.Span(sink, hold, 1);
+                // the throw's push back: off the front foot on a hop, rocked back
+                bodyX.Set(hold * .6f, -kick);
+                bodyHop.Set(hold * .3f, lift, hold * .6f, 0);
+                bodyLean.Set(hold * .5f, -tilt * .5f);
+                bodySq.Set(hold * .5f, 0);
+            });
+            At(id, c + hold, () =>
+            {
+                doll.Span(len, back, 3);
+                bodyX.Set(back * .55f, 0);
+                bodyHop.Set(back * .25f, 3 + lift * .3f, back * .55f, 0);
+                bodyLean.Set(back * .6f, 0);
+            });
+            return id;
+        }
+
+        /// <summary>
         /// Held braced while his shield is up (at least `min` s): deep in the knees in the lunge's low stance (the cast's
         /// pushed-out hands for a caster), leaning into it. Any blow takes over; it lets go in StepBody.
         /// </summary>
@@ -1119,11 +1191,7 @@ namespace Drakepg
             {
                 // the biggest of all: deepest in, furthest, highest, held longest
                 float lead = look?.Lead ?? 0;
-                if (ranged)
-                {
-                    float g = Mathf.Max(0, lead - .06f);
-                    Cast(.35f, g, .06f, .32f, .8f, .42f, 3, 46, 16, 12, .09f);
-                }
+                if (ranged) Throw(Mathf.Max(.06f, lead), .34f, .74f, .45f, 3, 70, 24, 13, .1f);
                 else Swing(.43f, 0, .055f, .32f, .74f, .48f, 3, 68, 30, 13, .1f);
                 return;
             }
@@ -1152,8 +1220,8 @@ namespace Drakepg
                     if (n == 3 || f.Shield > 0) At(gesture, .3f, () => Brace(.4f, .03f));
                     break;
                 case "wind":
-                    // a push of air: the bolt leaves at once, the body leans and steps into it
-                    Cast(.3f, 0, .05f, .14f + .05f * s, .62f, .32f, 1 + s, -(14 + 8 * s), 6 + 3 * s, -(7 + 2 * s), .04f + .01f * s);
+                    // a push of air: the air has gone already, the staff swept down after it and stepped into
+                    Throw(.045f, .12f + .05f * s, .6f + .03f * s, .32f, 1 + s, -(8 + 6 * s), 4 + 2 * s, 5 + 2 * s, .03f + .01f * s);
                     break;
                 case "cut":
                     Cut(s);
@@ -1183,7 +1251,7 @@ namespace Drakepg
                     Swing(.28f, 0, .04f, .16f + .05f * s, .64f, .32f, 1 + s, 22 + 8 * s, 6 + 2 * s, 9 + 2 * s, .05f + .01f * s);
                     break;
                 default:
-                    if (ranged) Cast(.3f, 0, .05f, .12f + .05f * s, .6f, .32f, 1 + s, 8 + 6 * s, 4 + 2 * s, 5 + 2 * s, .03f + .01f * s);
+                    if (ranged) Throw(.045f, .12f + .05f * s, .6f, .32f, 1 + s, 8 + 6 * s, 4 + 2 * s, 5 + 2 * s, .03f + .01f * s);
                     else Swing(.3f, 0, .045f, .1f + .05f * s, .62f, .32f, 1 + s, 16 + 10 * s, 5 + 3 * s, 7 + 2 * s, .04f + .015f * s);
                     break;
             }
@@ -1229,7 +1297,7 @@ namespace Drakepg
         {
             bool wound = preId == gesture;
             preId = -1;
-            if (ranged) Cast(.3f, 0, .04f, .12f, .6f, .3f, 1, 8, 4, 4, .03f, wound);
+            if (ranged) Throw(.04f, .12f, .6f, .3f, 1, 8, 4, 4, .03f, wound);
             else Swing(.3f, 0, .04f, .1f, .62f, .3f, 2, 14, 4, 7, .04f, wound);
             if (f.Kit.Strikes > 1 && !ranged) Cut2(gesture, .13f);
         }
