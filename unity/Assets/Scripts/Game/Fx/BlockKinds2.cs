@@ -22,6 +22,7 @@ namespace Drakepg
             StepEvade(dt);
             StepRegen(dt);
             StepIron(dt);
+            StepAssassin();
         }
 
         /// <summary>Whether he has the status now; null while that can't be read (a monster walking in, no battle): hold.</summary>
@@ -748,6 +749,121 @@ namespace Drakepg
             }
         }
 
+        // ------------------------------------------------------------------ Assassinate
+
+        const float AssGone = .12f, AssDrop = .08f, AssHold = .14f, AssAway = .12f;
+        int assId = -1;
+        float assBack;
+        readonly List<Renderer> assHid = new List<Renderer>();
+        static readonly long[] Smoke = { 0x4a3d5c, 0x6e5f80, 0x2c2436 };
+
+        // Gone in a puff of smoke, down on it from above out of a second puff, gone again, and back home out of a third.
+        void AssHero(Foe t, int n)
+        {
+            int s = Sz(n);
+            int id = BodyStart();
+            assId = id;
+            float total = AssGone + AssDrop + AssHold + AssAway;
+            assBack = kindClock + total + .1f;
+            float hx = home + heroShift;
+            float tx = t.X - FoeWidth(t) * .42f, dx = tx - hx, high = 100 + 15 * s;
+            SmokePuff(hx + 6, chest + 10, 1.1f);
+            HideHero(true);
+            Sfx.Play("swish");
+            At(id, AssGone, () =>
+            {
+                bodyX.Set(.01f, dx);
+                bodyHop.Set(.01f, high);
+                bodyLean.Set(.01f, 14);
+                doll?.Go("attack", 0, .01f);
+                HideHero(false);
+                SmokePuff(tx, Ground - high - 150, .8f);
+                At(id, .02f, () =>
+                {
+                    if (doll != null) doll.Span(doll.ImpactOf("attack"), AssDrop - .02f, 2, true);
+                    bodyHop.Set(AssDrop - .02f, 10);
+                    bodyLean.Set(AssDrop - .02f, 22);
+                });
+            });
+            At(id, AssGone + AssDrop + AssHold, () =>
+            {
+                SmokePuff(tx, chest + 10, .9f);
+                HideHero(true);
+            });
+            At(id, total, () =>
+            {
+                bodyX.Set(.01f, 0);
+                bodyHop.Set(.01f, 0);
+                bodyLean.Set(.01f, 0);
+                if (doll != null) doll.Go("attack", doll.Length("attack"), .06f);
+                HideHero(false);
+                SmokePuff(hx + 6, chest + 20, .8f);
+            });
+        }
+
+        // Never left hidden or up in the air: a blow on him (a new gesture) or the time running out brings him back.
+        void StepAssassin()
+        {
+            if (assHid.Count == 0) return;
+            if (assId != gesture || kindClock > assBack || f.Over)
+            {
+                HideHero(false);
+                if (assId == gesture) BodyRest(.1f);
+            }
+        }
+
+        void HideHero(bool hide)
+        {
+            if (hide)
+            {
+                if (assHid.Count > 0) return;
+                foreach (var r in hero.GetComponentsInChildren<Renderer>())
+                    if (r.enabled) { assHid.Add(r); r.enabled = false; }
+            }
+            else
+            {
+                foreach (var r in assHid) if (r != null) r.enabled = true;
+                assHid.Clear();
+            }
+        }
+
+        // A flat puff of dark smoke breaking up, with a few dark scraps.
+        void SmokePuff(float x, float y, float size)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                var p = Take("puff", Smoke[i], 1, hero.Order + 3 - i);
+                float ox = Random.Range(-16, 16f) * size, oy = Random.Range(-14, 10f) * size, sz = size * Random.Range(.8f, 1.15f), spin = Random.Range(-30, 30f);
+                Play(p, .45f, u =>
+                {
+                    float e = 1 - (1 - u) * (1 - u);
+                    Place(p, x + ox * (1 + e), y + oy * (1 + e) - 18 * e, spin * u, sz * (.6f + .7f * e), sz * (.6f + .6f * e));
+                    Alpha(p, u < .4f ? 1 : 1 - (u - .4f) / .6f);
+                }, .03f * i);
+            }
+            Scraps(x, y, new[] { Smoke[0], Smoke[2] }, 4, -90, 120, 260);
+        }
+
+        // Down through it: a steep dark slash, scraps driven down.
+        void AssLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            float x = t.X - FoeWidth(t) * .2f, y = t.Aim - 6;
+            t.Paper?.Hit(x, y, .25f + .2f * s, e.Element);
+            Core(x, y, .36f * FlashOf[s], 0xf0e6ff);
+            Cut(x, y, 1.1f + .2f * s, 68, 0x2c2040);
+            Scraps(x, y, new[] { 0x3a2a4cL, 0x6e5f80L, t.Def.Look.Color }, 3 + 3 * s, 75, 30, 360 + 100 * s);
+            Takes(t, b, 0xf0e6ff);
+            if (b.Place == 0) Sfx.Play(s == 2 ? "crit" : "slash");
+        }
+
+        // Marked lands: Death Mark's sign over it (the Marked mark on it stays while it lasts).
+        void MarkSign(Foe t, BattleEvent e)
+        {
+            if (e.Status != "marked" || t.Fig == null || t.Fallen) return;
+            BigSign(t, "marked", 0xff4d4d, false);
+        }
+
         // --- Bleed's ribbons: one for each turn left, hanging from the wound; one drops at each tick ---
 
         void BleedRibbons(Foe t, BattleEvent e, Vector2 at)
@@ -952,6 +1068,15 @@ namespace Drakepg
                 Hero = (fx, t, n) => fx.HemHero(n),
                 Land = (fx, t, e, b) => fx.HemLand(t, e, b),
                 Status = (fx, t, e) => fx.BleedRibbons(t, e, fx.ripAt),
+            };
+            Looks["assassinate"] = new MoveLook
+            {
+                Plays = "he is gone in a puff of dark smoke and drops on the monster from above out of a second puff (a steep dark slash), then is gone again and back home out of a third; Death Mark's sign when Marked lands",
+                Owns = true,
+                LeadOf = n => AssGone + AssDrop,
+                Hero = (fx, t, n) => fx.AssHero(t, n),
+                Land = (fx, t, e, b) => fx.AssLand(t, e, b),
+                Status = (fx, t, e) => fx.MarkSign(t, e),
             };
             Looks["iron_skin"] = new MoveLook
             {
