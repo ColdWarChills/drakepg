@@ -505,7 +505,19 @@ namespace Drakepg
                         if (fall < 0 || i > fall) Arrived(at);
                         break;
                     case "delay":
-                        Stagger(at, e);
+                        if (look?.Owns == true && last > 0)
+                        {
+                            // a deep look shows the push-back when its blow lands, not on the click
+                            var st = at;
+                            var de = e;
+                            bool bash = id == "bash";
+                            Anim.After(last, () =>
+                            {
+                                Stagger(st, de);
+                                if (bash) Rewind(st, de.Bonus > 2 ? 3 : 2);
+                            });
+                        }
+                        else Stagger(at, e);
                         break;
                     case "heal":
                         // Support and Shout draw their own (BlockKinds.cs): only the pluses and the number here

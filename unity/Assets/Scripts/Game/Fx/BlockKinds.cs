@@ -1078,6 +1078,90 @@ namespace Drakepg
             Scraps(x, t.Aim, new[] { 0xff9a4dL, 0xffd2a0L, 0x2a1410L }, 6, -90, 70, 300);
         }
 
+        // ------------------------------------------------------------------ Bash
+
+        static readonly float[] ShoveWind = { .08f, .1f, .12f };
+        const float ShoveStrike = .05f;
+
+        // He shoves in behind a paper shield held out in front of him.
+        void BashHero(int n)
+        {
+            int s = Sz(n);
+            float w = ShoveWind[s];
+            int id = BlockLooks.Weight
+                ? Swing(.28f + .04f * s, w, ShoveStrike, .1f + .05f * s, .64f, .3f + .04f * s, 1 + s, 24 + 14 * s, 2, 4 + 2 * s, .05f + .02f * s)
+                : Blow2("attack", w, ShoveStrike, .08f, 30 + 10 * s);
+            var L = Take("shield_l", 0xffffff, 1, hero.Order + 3);
+            var R = Take("shield_r", 0xffffff, 1, hero.Order + 3);
+            float hold = w + ShoveStrike + .14f + .05f * s, size = .5f + .08f * s;
+            foreach (var r in new[] { L, R })
+            {
+                var me = r;
+                Play(me, hold + .12f, u =>
+                {
+                    float t0 = u * (hold + .12f);
+                    // drawn back with the wind-up, thrust out on the strike, faded once he is back
+                    float push = t0 < w ? -14 * t0 / w : t0 < w + ShoveStrike ? Mathf.Lerp(-14, 34, (t0 - w) / ShoveStrike) : 34;
+                    float pop = Mathf.Min(1, t0 / .06f);
+                    Place(me, FeetX + 66 + push, chest + 18, -6 + (t0 > w ? -6 : 0), size * pop, size * pop);
+                    Alpha(me, t0 < hold ? 1 : 1 - (t0 - hold) / .12f);
+                });
+            }
+        }
+
+        void BashLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            float x = t.X - FoeWidth(t) * .2f, y = t.Aim + 6;
+            t.Paper?.Hit(x + 10, y, .3f + .2f * s, null);
+            Core(x, y, .5f * FlashOf[s], 0xf0eaff);
+            // the flat round knock: a paper ring spreads on its face
+            var rim = Take("bump_rim", 0xfff4e2, 1, Fx.OrderFx + 1);
+            var ring = Take("bump", 0x9d8fd8, 1, Fx.OrderFx + 2);
+            float big = 1 + .35f * s;
+            foreach (var r in new[] { rim, ring })
+            {
+                var me = r;
+                Play(me, .24f + .05f * s, u =>
+                {
+                    float g = (1 - (1 - u) * (1 - u)) * big;
+                    // on its face, going back with it
+                    Place(me, t.X - FoeWidth(t) * .2f + 8, y, 0, .3f + .55f * g * .8f, .3f + .55f * g);
+                    Alpha(me, u < .45f ? 1 : 1 - (u - .45f) / .55f);
+                });
+            }
+            Fx.Dust(world, t.X + 20, Ground, 2 + 3 * s, Design.Depth(Ground) + 1);
+            Scraps(x + 10, y, BitsOf(t), 3 + 3 * s, 0, 50, 300 + 80 * s);
+            Takes(t, b, 0xf0eaff);
+            // rocked back on its heels, the further the bigger the run
+            Push(t, 14 + 18 * s, true);
+            t.Tilt = -(10 + 8 * s);
+            Sfx.Play(s == 2 ? "quake" : "thud");
+        }
+
+        // Its cast pushed back: lavender chevrons blown back off its head, away from him.
+        void Rewind(Foe t, int count)
+        {
+            if (t == null || t.Down) return;
+            float x = t.X, y = t.Top + 20;
+            for (int i = 0; i < count; i++)
+            {
+                var rim = Take("ray_rim", 0xffffff, 1, Fx.OrderFx + 2);
+                var ray = Take("ray", 0x9d8fd8, 1, Fx.OrderFx + 3);
+                float dy = (i - (count - 1) / 2f) * 22, delay = i * .04f;
+                foreach (var r in new[] { rim, ray })
+                {
+                    var me = r;
+                    Play(me, .38f, u =>
+                    {
+                        float out1 = 1 - (1 - u) * (1 - u);
+                        Place(me, x - 10 + 120 * out1, y + dy - 30 * out1, -12, .55f * (1 - .4f * u), .9f);
+                        Alpha(me, u < .6f ? 1 : 1 - (u - .6f) / .4f);
+                    }, delay);
+                }
+            }
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static void Kinds()
@@ -1151,6 +1235,14 @@ namespace Drakepg
                 Hero = (fx, t, n) => fx.SunderHero(n),
                 Land = (fx, t, e, b) => fx.SunderLand(t, e, b),
                 Status = (fx, t, e) => { if (e.Status == "expose") fx.ExposeFlare(t); },
+            };
+            Looks["bash"] = new MoveLook
+            {
+                Plays = "he shoves in behind a paper shield; a flat round ring knocks on its face and it rocks back on its heels; a cast pushed back blows lavender chevrons off its head",
+                Owns = true,
+                LeadOf = n => ShoveWind[Sz(n)] + ShoveStrike,
+                Hero = (fx, t, n) => fx.BashHero(n),
+                Land = (fx, t, e, b) => fx.BashLand(t, e, b),
             };
         }
     }
