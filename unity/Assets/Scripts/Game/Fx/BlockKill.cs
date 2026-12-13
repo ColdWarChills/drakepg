@@ -12,8 +12,8 @@ namespace Drakepg
     /// and off the top right, spinning. (Tried and dropped: torn into a grid of its own picture's scraps; they read as
     /// square confetti, not as the monster, and lay on the ground where the next one walks in.) Each starts once the
     /// killing batch's last blow has landed. Whether a monster folds is settled when it is made (BlockEffects.MakeFoe), so
-    /// turning the switch mid-fight changes the next monster. The end fight's last blow keeps its own finish
-    /// (BlockFinish.LastBlow, the old fold).
+    /// turning the switch mid-fight changes the next monster. The end fight's last blow keeps its own lead-in
+    /// (BlockFinish.LastBlow: slow motion, the camera in close) before its fold.
     /// </summary>
     internal sealed partial class BlockEffects
     {
@@ -32,13 +32,13 @@ namespace Drakepg
             return cutMat;
         }
 
-        /// <summary>The new fall of an ordinary monster (`quick`: a chain's, not a stop's last); false when it can't be drawn (no picture), for the old one.</summary>
-        bool Fall2(Foe t, bool quick = true)
+        /// <summary>The new fall of an ordinary monster; false when it can't be drawn (no picture), for the old one.</summary>
+        bool Fall2(Foe t)
         {
             var fig = t.Fig;
             var body = fig != null ? fig.Body : null;
             if (body == null || body.sprite == null) return false;
-            if (FoldOut(t, quick)) return true;
+            if (FoldOut(t, quick: true)) return true;
             if (CutMat() == null) return false;
             DropStuck(t);
             t.Looks.Clear("enemy");

@@ -669,18 +669,29 @@ namespace Drakepg.EditorTools
         /// Special, fired whole). The monster's cast and the hero's swing are held back. StageLog ends with "done".
         /// </summary>
         public static string Stage(string dir, string cls, string kinds, string special, string plays, int frames, int fps = 30,
-            bool last = false, uint seed = 11)
+            bool last = false, uint seed = 11, bool endFight = false)
         {
             if (running) return "already running";
-            GameRoot.I.StartCoroutine(StageLoop(dir, cls, kinds, special, plays, frames, fps, last, seed));
+            GameRoot.I.StartCoroutine(StageLoop(dir, cls, kinds, special, plays, frames, fps, last, seed, endFight));
             return "staging " + dir;
         }
 
-        static IEnumerator StageLoop(string dir, string cls, string kinds, string special, string plays, int frames, int fps, bool last, uint seed)
+        static IEnumerator StageLoop(string dir, string cls, string kinds, string special, string plays, int frames, int fps, bool last, uint seed,
+            bool endFight)
         {
             running = true;
             StageLog = Begin(cls, 1, seed, kinds, special);
             yield return new WaitForSeconds(2f);
+            // The road's end fight at once: its step set past the stops and campfire, the fight begun there (editor staging only).
+            if (endFight && Screen is BlockBattleScreen first && first.Road != null)
+            {
+                var road = first.Road;
+                typeof(BlockRoad).GetProperty("Step").SetValue(road, road.Def.Stops.Count + 1);
+                typeof(BlockRoad).GetMethod("Begin", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(road, null);
+                GameRoot.I.Go(new BlockBattleScreen(road), 0);
+                StageLog += "; end fight";
+                yield return new WaitForSeconds(3f);
+            }
             if (!(Screen is BlockBattleScreen bs)) { StageLog += " no fight"; running = false; yield break; }
             var f = bs.Fight;
             float guard = 0;

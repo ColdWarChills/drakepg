@@ -161,8 +161,8 @@ namespace Drakepg
 
         // The monster's figure at its place (scaled to fit: an end fight's a size larger), lit by the room, paper when the
         // shaders run (its old fold always prepared, as every fall can come back to it), with status looks of its own. How it
-        // will fall is settled here, once: the folding sheet is made now (not on the first blow) for every monster but the
-        // end fight's last, which keeps the old fold (BlockFinish.LastBlow).
+        // will fall is settled here, once: with the new looks it folds (the end fight's boss too, as he played it), and its
+        // folding sheet is made now, not on the first blow.
         Foe MakeFoe(MonsterDef def)
         {
             var t = new Foe { Def = def };
@@ -173,8 +173,7 @@ namespace Drakepg
             t.Fig.EnableBend();
             t.Aim = Ground - t.Fig.TopY * .54f;
             t.Paper = Paper.On ? Paper.Attach(t.Fig, t.Fig.TopY * 2.6f) : null;
-            bool finale = end && f.Beaten >= f.Chain.Count - 1;
-            if (!finale && CanFold && t.Paper != null && t.Fig.Body != null && t.Fig.Body.sprite != null)
+            if (CanFold && t.Paper != null && t.Fig.Body != null && t.Fig.Body.sprite != null)
             {
                 t.Stock = PaperImpactMesh.Make(world, t.Fig);
                 t.Stock.Drawn = () => PlaceStuck(t);
@@ -706,7 +705,7 @@ namespace Drakepg
         /// <summary>
         /// The end of the fight. Returns the seconds to wait before the card: until the last monster is down and gone. A
         /// stop's last monster falls like the chain's (the fold, slower, with a shake); the end fight's last blow comes in
-        /// slow motion with the camera in close, then the old fold.
+        /// slow motion with the camera in close, then the same slower fold.
         /// </summary>
         public float Finish()
         {
@@ -728,7 +727,7 @@ namespace Drakepg
             // The death starts between `wait` and `wait + LastLate`, so the card waits for that and the whole death.
             if (end) Anim.After(wait, () => t.Blows.Then(() => LastBlow(t), LastLate));
             else Anim.After(wait, () => t.Blows.Then(() => { Sfx.Play("victory"); FullDeath(t, false); }, LastLate));
-            // The end fight's 2.7 s holds its last blow (about 0.9 s) and the old fold with its puff (about 1.3 s).
+            // The end fight's 2.7 s holds its last blow (about 0.9 s) and its fall (the fold 1.13 s, the old fold and puff 1.3 s).
             return wait + (end ? 2.7f : Mathf.Max(1.14f, LastLate + DeathSeconds(t) + .05f));
         }
     }

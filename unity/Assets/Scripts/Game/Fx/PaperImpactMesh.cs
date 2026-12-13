@@ -47,6 +47,7 @@ namespace Drakepg
         readonly List<int> indices = new List<int>(1024);
         readonly List<int> order = new List<int>(PressFold.MaxPolygons);
         readonly float[] depth = new float[PressFold.MaxPolygons];
+        Comparison<int> byDepth;
         MaterialPropertyBlock block;
         Mesh mesh;
         MeshRenderer display;
@@ -57,7 +58,8 @@ namespace Drakepg
         Rect sheetUv, rect;
         Vector2 pivot, center;
         float ppu, width, height, elapsed, floor, drift, speed, flash, weight, weightAtCrush;
-        bool fold, struckGround;
+        // tapping: a recoil runs (from its Tap until it has eased out; display.enabled turns on only at the next draw).
+        bool fold, struckGround, tapping;
         Action<float,float> land;
         float Offset => Mathf.Min(drift, height * .38f);
 
@@ -112,7 +114,8 @@ namespace Drakepg
         {
             if (fold || original == null) return;
             // From flat: the last recoil has eased out, and its spring's leftovers would jump in.
-            if (!display.enabled) { paper.Rest(); weight = 1; }
+            if (!tapping) { paper.Rest(); weight = 1; }
+            tapping = true;
             paper.Tap(strength, tilt);
             elapsed = 0;
             speed = 1;
@@ -123,7 +126,7 @@ namespace Drakepg
         public void Crush(float ground, bool quick, Action<float,float> contact)
         {
             if (fold) return;
-            if (!display.enabled) { paper.Rest(); weight = 0; }
+            if (!tapping) { paper.Rest(); weight = 0; }
             Anchor();
             weightAtCrush = weight;
             fold = true;
@@ -157,6 +160,7 @@ namespace Drakepg
                 if (elapsed >= TapLife)
                 {
                     weight = 0;
+                    tapping = false;
                     original.forceRenderingOff = false;
                     display.enabled = enabled = false;
                     Drawn?.Invoke();
@@ -244,7 +248,7 @@ namespace Drakepg
                 order.Add(k);
             }
             // (Larger Z is nearer the camera; the depth buffer settles the overlaps an average gets wrong.)
-            order.Sort((a, b) => depth[a] != depth[b] ? depth[a].CompareTo(depth[b]) : a.CompareTo(b));
+            order.Sort(byDepth ??= (a, b) => depth[a] != depth[b] ? depth[a].CompareTo(depth[b]) : a.CompareTo(b));
             pos.Clear(); uv.Clear(); face.Clear(); edges.Clear(); rims.Clear(); indices.Clear();
             foreach (int k in order)
             {

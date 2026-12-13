@@ -126,14 +126,16 @@ namespace Drakepg
             });
         }
 
-        // A stop's last monster falls like a chain's with the new looks (the fold slower, with a shake). The end fight's
-        // last blow, and the old looks, keep the old fold (the finish of before, its fold prepared as the monster was
-        // made), then a puff. Finish's DeathSeconds says how long each of these takes.
+        // A stop's last monster, and the end fight's after its slow last blow, fold like a chain's, slower and with a
+        // shake. Without the fold (the old looks, another kill style, no stock shader): a stop's last falls like a chain's,
+        // the end fight's and the old looks' keep the old fold (the finish of before, prepared as the monster was made),
+        // then a puff. Finish's DeathSeconds says how long each of these takes.
         void FullDeath(Foe t, bool endFight = true)
         {
             var fig = t.Fig;
             t.Fallen = true;
-            if (!endFight && !BlockLooks.Old && Fall2(t, quick: false)) return;
+            if (FoldOut(t, quick: false)) return;
+            if (!endFight && !BlockLooks.Old && Fall2(t)) return;
             DropStuck(t);
             Stun(t, 60);
             if (t.Paper != null)
