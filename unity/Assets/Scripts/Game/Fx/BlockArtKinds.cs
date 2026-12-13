@@ -209,6 +209,56 @@ namespace Drakepg
                     c.Fill(Minus(Disc(0, 0, 33, d), Disc(0, 0, 28, d)), 0xffe28a, 1);
                     break;
                 }
+                // --- Spark ---
+                case "zap":
+                case "zap_rim":
+                {
+                    // A jagged paper bolt from the pivot out +x to 100: thin legs that zig and zag, a fork near its end.
+                    float w = key == "zap_rim" ? 11 : 5.5f;
+                    c = new Canvas(-104, -24, 104, 24);
+                    float[] p = { 0, 0, 16, -8, 27, 5, 46, -9, 58, 7, 76, -6, 88, 4, 100, 0 };
+                    var legs = new List<Func<float, float, float>>();
+                    for (int i = 0; i + 3 < p.Length; i += 2) legs.Add(Segment(p[i], p[i + 1], p[i + 2], p[i + 3], w * (1 - .35f * i / p.Length), d));
+                    legs.Add(Segment(76, -6, 90, -17, w * .55f, d));
+                    c.Fill(Union(legs.ToArray()), 0xffffff, 1);
+                    break;
+                }
+                // --- Sunder ---
+                case "crack":
+                case "crack_rim":
+                {
+                    // A torn crack running down from the pivot (the top) to y = 92: wide at the top, jagged, ending in a hair.
+                    float g = key == "crack_rim" ? 3 : 0;
+                    c = new Canvas(-26, -96, 26, 96);
+                    float[] p = { 0, 0, 7, 14, -4, 30, 6, 46, -5, 62, 3, 78, -1, 92 };
+                    var legs = new List<Func<float, float, float>>();
+                    for (int i = 0; i + 3 < p.Length; i += 2)
+                    {
+                        float k = (float)i / p.Length;
+                        legs.Add(Segment(p[i], p[i + 1], p[i + 2], p[i + 3], 9 * (1 - k) + 1.5f + 2 * g, d));
+                    }
+                    legs.Add(Segment(6, 46, 16, 54, 3 + 2 * g, d));
+                    legs.Add(Segment(-4, 30, -14, 36, 3.5f + 2 * g, d));
+                    c.Fill(Union(legs.ToArray()), 0xffffff, 1);
+                    break;
+                }
+                // --- Bash ---
+                case "bump":
+                case "bump_rim":
+                {
+                    // A flat round knock: a ring of paper with a few notches, seen face on.
+                    bool rim = key == "bump_rim";
+                    c = new Canvas(-64, -64, 64, 64);
+                    var ring = Minus(Disc(0, 0, rim ? 58 : 54, d), Disc(0, 0, rim ? 36 : 40, d));
+                    if (!rim)
+                        for (int i = 0; i < 6; i++)
+                        {
+                            float a = i * Mathf.PI / 3 + .3f;
+                            ring = Minus(ring, Disc(Mathf.Cos(a) * 56, Mathf.Sin(a) * 56, 7, d));
+                        }
+                    c.Fill(ring, 0xffffff, 1);
+                    break;
+                }
                 default:
                     return null;
             }

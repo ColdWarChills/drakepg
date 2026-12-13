@@ -695,7 +695,7 @@ namespace Drakepg
             int s = Sz(n);
             if (BlockLooks.Weight) BodyFor("support", false, n, false, null);
             else Gesture(n == 3);
-            Anim.After(SupportRise / Mathf.Max(.01f, Anim.Speed), () => Bloom(s, n == 3));
+            Anim.After(SupportRise, () => Bloom(s, n == 3));
         }
 
         void Bloom(int s, bool wreath)
@@ -832,7 +832,7 @@ namespace Drakepg
             int s = Sz(n);
             if (BlockLooks.Weight) BodyFor("shout", false, n, false, null);
             else Gesture(n == 3);
-            Anim.After(ShoutRoar / Mathf.Max(.01f, Anim.Speed), () => Roar(t, s));
+            Anim.After(ShoutRoar, () => Roar(t, s));
         }
 
         void Roar(Foe t, int s)
@@ -923,6 +923,314 @@ namespace Drakepg
             else haloOff = 0;
         }
 
+        // ------------------------------------------------------------------ Spark
+
+        static readonly float[] SparkGather = { .1f, .11f, .13f };
+        const float ZapFlight = .05f, ZapGap = .085f;
+        Vector2? zapFrom;
+
+        // A flick of the staff; crackles round its head while it gathers, then each hit is a bolt jumping on from the last.
+        void SparkHero(Foe t, int n)
+        {
+            int s = Sz(n);
+            float g = SparkGather[s];
+            int id = BlockLooks.Weight
+                ? Throw(g, .1f + .05f * s, .58f + .03f * s, .26f + .05f * s, 1 + s, 8 + 10 * s, 3 + 3 * s, 4 + 3 * s, .02f + .015f * s)
+                : Blow2("attack", g, .05f, .08f, 14 + 6 * s);
+            for (int i = 0; i < 2 + s; i++)
+                Anim.After(g * i / (2 + s), () =>
+                {
+                    if (id != gesture) return;
+                    var tip = Ends(out _, out var tp) ? tp : HandNow();
+                    Zap(tip, tip + Random.insideUnitCircle.normalized * Random.Range(26, 40), .6f, .07f, Fx.OrderFx + 3);
+                });
+            zapFrom = null;
+        }
+
+        /// <summary>A jagged paper bolt from `from` to `to`, gone in `life` seconds (it flickers over once).</summary>
+        void Zap(Vector2 from, Vector2 to, float thick, float life, int order)
+        {
+            // a long way is several short bolts end to end, bent at each joint (one stretched bolt reads as a thin wave)
+            float far = (to - from).magnitude;
+            if (far > 150)
+            {
+                int parts = Mathf.CeilToInt(far / 120);
+                var n = new Vector2(-(to - from).y, (to - from).x) / far;
+                var a = from;
+                for (int i = 1; i <= parts; i++)
+                {
+                    var b = i == parts ? to : Vector2.Lerp(from, to, i / (float)parts) + n * Random.Range(-26f, 26f);
+                    ZapPiece(a, b, thick, life, order);
+                    a = b;
+                }
+                return;
+            }
+            ZapPiece(from, to, thick, life, order);
+        }
+
+        void ZapPiece(Vector2 from, Vector2 to, float thick, float life, int order)
+        {
+            var dv = to - from;
+            float len = dv.magnitude / 100, deg = Mathf.Atan2(dv.y, dv.x) * Mathf.Rad2Deg;
+            float side = Random.value < .5f ? 1 : -1;
+            var rim = Take("zap_rim", 0xfaf4ff, 1, order);
+            var body = Take("zap", 0xa57cff, 1, order + 1);
+            foreach (var r in new[] { rim, body })
+            {
+                var me = r;
+                Play(me, life, u =>
+                {
+                    float flip = u < .5f ? side : -side;
+                    Place(me, from.x, from.y, deg, len, thick * flip * (u < .5f ? 1 : .8f));
+                    Alpha(me, u < .6f ? 1 : 1 - (u - .6f) / .4f);
+                });
+            }
+        }
+
+        void SparkFly(Foe t, BattleEvent e, Blow b, Action land)
+        {
+            // the first leaves the staff's head, or his hand while the head is still swung back behind him
+            var hand = HandNow();
+            var from = b.K == 0 || zapFrom == null ? (Ends(out _, out var tp) && tp.x > hand.x ? tp : hand) : zapFrom.Value;
+            float w = FoeWidth(t), h = Mathf.Min(80, t.Fig.TopY * .32f);
+            // the hits jump about the near half of its body, never twice in one spot
+            var to = new Vector2(t.X - w * Random.Range(.06f, .24f), t.Aim + (b.K % 2 == 0 ? -1 : 1) * Random.Range(.2f, 1f) * h);
+            Zap(from, to, b.K == 0 ? .9f : .75f, .12f, Fx.OrderFx + 3);
+            zapFrom = to;
+            Sfx.Play("zap");
+            Anim.After(ZapFlight, () =>
+            {
+                lastAt = to;
+                land();
+            });
+        }
+
+        void SparkLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            var at = lastAt;
+            t.Paper?.Hit(at.x, at.y, b.Last ? .2f + .2f * s : .12f, "energy");
+            Core(at.x, at.y, b.Last ? .36f * FlashOf[s] : .24f, 0xf3e8ff);
+            // forks off the spot where it bit
+            for (int i = 0; i < (b.Last ? 3 + s : 2); i++)
+                Zap(at, at + Random.insideUnitCircle.normalized * Random.Range(30, 50 + 15 * s), .5f, .08f, Fx.OrderFx + 3);
+            Sparks(at.x, at.y, b.Last ? 4 + 3 * s : 2, 200, 90, 0xe6d6ff, 700);
+            Scraps(at.x, at.y, BitsOf(t), b.Last ? 3 + 3 * s : 1, -10, 60, 260 + 80 * s);
+            Takes(t, b, 0xf3e8ff, b.Last);
+        }
+
+        // ------------------------------------------------------------------ Sunder
+
+        static readonly float[] ChopWind = { .1f, .12f, .15f };
+        const float ChopStrike = .055f;
+
+        // Up high and down hard: a heavy chop with a red arc behind it.
+        void SunderHero(int n)
+        {
+            int s = Sz(n);
+            float w = ChopWind[s];
+            int id = BlockLooks.Weight
+                ? Swing(.34f + .05f * s, w, ChopStrike, .12f + .05f * s, .66f + .03f * s, .34f + .04f * s, 2 + s, 14 + 10 * s, 10 + 6 * s, 10 + 4 * s, .05f + .025f * s)
+                : Blow2("attack", w, ChopStrike, .08f, 30 + 10 * s);
+            Arc(id, s, w, ChopStrike, 0xff7a5c, 0xffffff, 0xfff0e8);
+        }
+
+        void SunderLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            float w = FoeWidth(t), x = t.X - w * .12f, top = t.Aim - Mathf.Min(70, t.Fig.TopY * .28f);
+            t.Paper?.Hit(x, t.Aim, .35f + .25f * s, e.Element);
+            Core(x, t.Aim - 10, .5f * FlashOf[s], 0xffe3d0);
+            // the chop's crescent, straight down
+            const float cut = 78;
+            var rim = Take("crescent_rim", 0xfff6e2, 1, Fx.OrderFx + 1);
+            var main = Take("crescent", 0xff7a5c, 1, Fx.OrderFx + 2);
+            var core = Take("crescent_core", 0xffffff, 1, Fx.OrderFx + 3);
+            float f = FlashOf[s];
+            foreach (var r in new[] { rim, main, core })
+            {
+                var rr = r;
+                Play(rr, .16f, u =>
+                {
+                    float thin = u < .35f ? 1 : 1 - (u - .35f) / .65f, slide = 30 * u, sc = f * .62f * (1 + .1f * u);
+                    Place(rr, x + 6, t.Aim - 24 + slide, cut - 50 + 22 * Mathf.Min(1, u * 3), sc * thin, sc);
+                });
+            }
+            Scraps(x, t.Aim, BitsOf(t), 6 + 5 * s, 80, 40, 360 + 140 * s);
+            Sparks(x, t.Aim, 3 + 3 * s, 70, 30, 0xffc46a, 900);
+            if (s >= 1) Fx.Dust(world, t.X, Ground, 3 + 3 * s, Design.Depth(Ground) + 1);
+            // the crack: torn down its body from where the blade bit; it stays while it is Exposed
+            Cap(t, "expose", 3);
+            float sx = .8f + .15f * s, sy = .7f + .25f * s;
+            var crack = new Stuck { R = Take("crack", 0x2a1410, 1, Fx.OrderFx - 3), Under = Take("crack_rim", 0xfff0dc, 1, Fx.OrderFx - 4),
+                Angle = Random.Range(-8, 8f), Until = "expose", Grace = .5f, Sx = sx, Sy = .1f };
+            Stick(t, crack, x + 8, top);
+            Anim.Float(.1f, sy, .1f, v => crack.Sy = v, Ease.CubicOut);
+            Takes(t, b, 0xffe3d0);
+            Sfx.Play(s == 2 ? "paper_crush" : "slash");
+        }
+
+        // Exposed: the crack flares, orange bits jump out of it.
+        void ExposeFlare(Foe t)
+        {
+            float x = t.X - FoeWidth(t) * .1f;
+            Core(x, t.Aim, .4f, 0xffb070);
+            Scraps(x, t.Aim, new[] { 0xff9a4dL, 0xffd2a0L, 0x2a1410L }, 6, -90, 70, 300);
+        }
+
+        // ------------------------------------------------------------------ Bash
+
+        static readonly float[] ShoveWind = { .08f, .1f, .12f };
+        const float ShoveStrike = .05f;
+
+        // He shoves in behind a paper shield held out in front of him.
+        void BashHero(int n)
+        {
+            int s = Sz(n);
+            float w = ShoveWind[s];
+            int id = BlockLooks.Weight
+                ? Swing(.28f + .04f * s, w, ShoveStrike, .1f + .05f * s, .64f, .3f + .04f * s, 1 + s, 24 + 14 * s, 2, 4 + 2 * s, .05f + .02f * s)
+                : Blow2("attack", w, ShoveStrike, .08f, 30 + 10 * s);
+            var L = Take("shield_l", 0xffffff, 1, hero.Order + 3);
+            var R = Take("shield_r", 0xffffff, 1, hero.Order + 3);
+            float hold = w + ShoveStrike + .14f + .05f * s, size = .5f + .08f * s;
+            foreach (var r in new[] { L, R })
+            {
+                var me = r;
+                Play(me, hold + .12f, u =>
+                {
+                    float t0 = u * (hold + .12f);
+                    // drawn back with the wind-up, thrust out on the strike, faded once he is back
+                    float push = t0 < w ? -14 * t0 / w : t0 < w + ShoveStrike ? Mathf.Lerp(-14, 34, (t0 - w) / ShoveStrike) : 34;
+                    float pop = Mathf.Min(1, t0 / .06f);
+                    Place(me, FeetX + 66 + push, chest + 18, -6 + (t0 > w ? -6 : 0), size * pop, size * pop);
+                    Alpha(me, t0 < hold ? 1 : 1 - (t0 - hold) / .12f);
+                });
+            }
+        }
+
+        void BashLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            float x = t.X - FoeWidth(t) * .2f, y = t.Aim + 6;
+            t.Paper?.Hit(x + 10, y, .3f + .2f * s, null);
+            Core(x, y, .5f * FlashOf[s], 0xf0eaff);
+            // the flat round knock: a paper ring spreads on its face
+            var rim = Take("bump_rim", 0xfff4e2, 1, Fx.OrderFx + 1);
+            var ring = Take("bump", 0x9d8fd8, 1, Fx.OrderFx + 2);
+            float big = 1 + .35f * s;
+            foreach (var r in new[] { rim, ring })
+            {
+                var me = r;
+                Play(me, .24f + .05f * s, u =>
+                {
+                    float g = (1 - (1 - u) * (1 - u)) * big;
+                    // on its face, going back with it
+                    Place(me, t.X - FoeWidth(t) * .2f + 8, y, 0, .3f + .55f * g * .8f, .3f + .55f * g);
+                    Alpha(me, u < .45f ? 1 : 1 - (u - .45f) / .55f);
+                });
+            }
+            Fx.Dust(world, t.X + 20, Ground, 2 + 3 * s, Design.Depth(Ground) + 1);
+            Scraps(x + 10, y, BitsOf(t), 3 + 3 * s, 0, 50, 300 + 80 * s);
+            Takes(t, b, 0xf0eaff);
+            // rocked back on its heels, the further the bigger the run
+            Push(t, 14 + 18 * s, true);
+            t.Tilt = -(10 + 8 * s);
+            Sfx.Play(s == 2 ? "quake" : "thud");
+        }
+
+        // Its cast pushed back: lavender chevrons blown back off its head, away from him.
+        void Rewind(Foe t, int count)
+        {
+            if (t == null || t.Down) return;
+            float x = t.X, y = t.Top + 20;
+            for (int i = 0; i < count; i++)
+            {
+                var rim = Take("ray_rim", 0xffffff, 1, Fx.OrderFx + 2);
+                var ray = Take("ray", 0x9d8fd8, 1, Fx.OrderFx + 3);
+                float dy = (i - (count - 1) / 2f) * 22, delay = i * .04f;
+                foreach (var r in new[] { rim, ray })
+                {
+                    var me = r;
+                    Play(me, .38f, u =>
+                    {
+                        float out1 = 1 - (1 - u) * (1 - u);
+                        Place(me, x - 10 + 120 * out1, y + dy - 30 * out1, -12, .55f * (1 - .4f * u), .9f);
+                        Alpha(me, u < .6f ? 1 : 1 - (u - .6f) / .4f);
+                    }, delay);
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ Cut
+
+        const float CutFirst = .05f, CutSecond = .19f;
+
+        // What the cut pays on, its colour: Poisoned (the blots' lime), Exposed (orange), or nothing.
+        long CutPays(Foe t) => FoeHas(t, "poison") ? Blot : FoeHas(t, "expose") ? 0xff9a4d : 0;
+
+        // Two fast strokes that cross: the first rises (no hit), the second falls (the hit).
+        void CutHero(Foe t, int n)
+        {
+            int s = Sz(n);
+            if (BlockLooks.Weight) BodyFor("cut", false, n, false, null);
+            else Blow2("attack", .04f, .04f, .08f, 22 + 8 * s);
+            var foe0 = t;
+            Anim.After(CutFirst, () =>
+            {
+                if (foe0 == null || foe0.Down) return;
+                long pay = CutPays(foe0);
+                Stroke(foe0.X - FoeWidth(foe0) * .16f, foe0.Aim + 4, -36, (pay != 0 ? 1.3f : 1) * .8f, pay != 0 ? pay : 0xfff0c8);
+                Sfx.Play("swish");
+            });
+        }
+
+        void Stroke(float x, float y, float cut, float size, long color)
+        {
+            var rim = Take("crescent_rim", 0xfff6e2, 1, Fx.OrderFx + 1);
+            var main = Take("crescent", color, 1, Fx.OrderFx + 2);
+            var core = Take("crescent_core", 0xffffff, 1, Fx.OrderFx + 3);
+            foreach (var r in new[] { rim, main, core })
+            {
+                var rr = r;
+                Play(rr, .13f, u =>
+                {
+                    float thin = u < .35f ? 1 : 1 - (u - .35f) / .65f, slide = 26 * u, sc = .62f * size * (1 + .1f * u);
+                    Place(rr, x + 18 + slide * Mathf.Cos(cut * Mathf.Deg2Rad), y + slide * Mathf.Sin(cut * Mathf.Deg2Rad), cut - 50 + 22 * Mathf.Min(1, u * 3), sc * thin, sc);
+                });
+            }
+        }
+
+        void CutLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            // the rules say what it fed on (Payoff on the hit): its colour, or none
+            long pay = e.Payoff == "poison" ? Blot : e.Payoff != null ? 0xff9a4d : 0;
+            float f = FlashOf[s] * (pay != 0 ? 1.4f : 1);
+            float x = t.X - FoeWidth(t) * .16f, y = t.Aim - 4;
+            t.Paper?.Hit(x + 20, y, (.3f + .2f * s) * (pay != 0 ? 1.4f : 1), e.Element);
+            Core(x + 10, y, .5f * f, pay != 0 ? 0xfff0d0 : 0xfff3c8);
+            Stroke(x, y, 34, f, pay != 0 ? pay : 0xffb93a);
+            Scraps(x + 20, y, BitsOf(t), 5 + 4 * s, 34, 36, 380 + 140 * s);
+            if (pay != 0)
+            {
+                // it paid: the status's own colour bursts out of the cross, and the X stays a moment
+                Scraps(x + 20, y, new[] { pay, 0xffffffL, pay }, 8 + 3 * s, -30, 120, 420);
+                Sparks(x + 20, y, 6 + 2 * s, -30, 120, pay, 1000);
+                for (int k = 0; k < 2; k++)
+                {
+                    var mark = new Stuck { R = Take("slit", 0x3a1c16, 1, Fx.OrderFx - 3), Under = Take("slit_rim", pay, 1, Fx.OrderFx - 4),
+                        Angle = k == 0 ? 34 : -34, Life = .7f, Sx = .6f + .2f * s, Sy = 1.6f + .3f * s };
+                    Stick(t, mark, x + 26, y + 2);
+                }
+                Sfx.Play("crit");
+            }
+            else Sfx.Play("slash");
+            var bb = b;
+            if (pay != 0) bb.N = Mathf.Min(3, b.N + 1);
+            Takes(t, bb, pay != 0 ? 0xfff0d0 : 0xfff4dc);
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static void Kinds()
@@ -976,6 +1284,42 @@ namespace Drakepg
                 Plays = "he gathers and roars up: gold and orange paper rays burst from his head (more and longer for a bigger run), the monster flinches; a gold sunburst turns behind his head while the war cry lasts",
                 Owns = true,
                 Hero = (fx, t, n) => fx.ShoutHero(t, n),
+            };
+            Looks["spark"] = new MoveLook
+            {
+                Plays = "a flick of the staff with crackles round its head; one jagged paper bolt per hit, each jumping on from where the last bit, forks off every spot",
+                Owns = true, OwnFlight = true,
+                LeadOf = n => SparkGather[Sz(n)] + ZapFlight,
+                Gap = ZapGap,
+                Flight = ZapFlight,
+                Hero = (fx, t, n) => fx.SparkHero(t, n),
+                Fly = (fx, t, e, b, land) => fx.SparkFly(t, e, b, land),
+                Land = (fx, t, e, b) => fx.SparkLand(t, e, b),
+            };
+            Looks["sunder"] = new MoveLook
+            {
+                Plays = "up high and down hard with a red arc; a straight-down crescent and a crack torn down its body that stays while it is Exposed (it flares when Expose takes)",
+                Owns = true,
+                LeadOf = n => ChopWind[Sz(n)] + ChopStrike,
+                Hero = (fx, t, n) => fx.SunderHero(n),
+                Land = (fx, t, e, b) => fx.SunderLand(t, e, b),
+                Status = (fx, t, e) => { if (e.Status == "expose") fx.ExposeFlare(t); },
+            };
+            Looks["bash"] = new MoveLook
+            {
+                Plays = "he shoves in behind a paper shield; a flat round ring knocks on its face and it rocks back on its heels; a cast pushed back blows lavender chevrons off its head",
+                Owns = true,
+                LeadOf = n => ShoveWind[Sz(n)] + ShoveStrike,
+                Hero = (fx, t, n) => fx.BashHero(n),
+                Land = (fx, t, e, b) => fx.BashLand(t, e, b),
+            };
+            Looks["cut"] = new MoveLook
+            {
+                Plays = "two fast strokes that cross (the first rises, the second falls and hits); on a Poisoned or Exposed foe both are bigger and in the status's colour, it bursts out of the cross and the X stays a moment",
+                Owns = true,
+                LeadOf = n => CutSecond,
+                Hero = (fx, t, n) => fx.CutHero(t, n),
+                Land = (fx, t, e, b) => fx.CutLand(t, e, b),
             };
         }
     }
