@@ -115,7 +115,7 @@ namespace Drakepg
                     Sheet("Shear", x - size * .22f, y, size, .27f, angle: -41, dye: 0x65ffdc);
                     Scraps(x, y, new long[] { 0x84e7be, 0xe9ffdc, 0x529e76 }, big ? 12 : 5, -28, 27, 530);
                     break;
-                case "frost": case "spark":
+                case "frost": case "spark": case "icestorm":
                     Sheet("Crystal", x, y, size * 1.16f, .32f);
                     break;
                 case "firestorm": case "meteor":

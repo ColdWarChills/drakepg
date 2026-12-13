@@ -108,6 +108,9 @@ export const BLOCKS = {
       specials: [
         { id: 'firestorm', name: 'Firestorm', icon: 'skill_cataclysm', text: 'A fire hit that Burns and Weakens the foe.', pattern: [1, 2, 1], power: [1.6], element: 'fire',
           status: 'burn', turns: [3], extra: { status: 'weaken', turns: 2 } },
+        // Firestorm's ice twin (same numbers): the Mage's Special while Frost is his first block (Rules/BlockChoice.cs). In no chest.
+        { id: 'icestorm', name: 'Icestorm', icon: 'el_ice', text: 'An ice hit that Chills and Weakens the foe.', pattern: [1, 2, 1], power: [1.6], element: 'ice',
+          status: 'chill', turns: [3], extra: { status: 'weaken', turns: 2 } },
         { id: 'meteor', name: 'Meteor', icon: 'skill_meteor', text: 'A big fire hit that Burns, and 1 s of Focus back.', pattern: [1, 2, 3], power: [1.85], element: 'fire',
           status: 'burn', turns: [3], focus: [1] },
       ],

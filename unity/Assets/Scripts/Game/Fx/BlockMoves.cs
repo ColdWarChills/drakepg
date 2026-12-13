@@ -40,6 +40,32 @@ namespace Drakepg
             public Action<BlockEffects, Foe, BattleEvent, Blow> Land;
         }
 
+        /// <summary>A storm Special of an element (Firestorm, Icestorm): a cast circle, three bolts from above, a fan.</summary>
+        static MoveLook Storm(string element, long circle, long fan) => new MoveLook
+        {
+            Plays = $"a cast circle, three {element} bolts from above, a fan",
+            Lead = .2f, OwnFlight = true,
+            Start = (fx, t, e, big) =>
+            {
+                Fx.CastCircle(fx.world, t.X, Ground, circle, 600);
+                for (int i = -1; i <= 1; i++)
+                {
+                    int k = i;
+                    var tx = t.X;
+                    var aim = t.Aim;
+                    Anim.After((k + 1) * .075f, () =>
+                    {
+                        var at = new Vector2(tx + k * 65, aim + 36);
+                        _ = Fx.Projectile(fx.world, at + new Vector2(-155, -245), at, Fx.Colors(element), 195, element);
+                        Anim.After(.195f, () => Fx.ElementBurst(fx.world, at.x, at.y, element, .85f));
+                    });
+                }
+                fx.Fan(t.X, t.Aim, fan, 16);
+                Sfx.Play("explode");
+            },
+            Hit = (fx, t, e, big, bonus) => true,
+        };
+
         /// <summary>The table: move id to its look.</summary>
         static readonly Dictionary<string, MoveLook> Looks = new Dictionary<string, MoveLook>
         {
@@ -58,30 +84,9 @@ namespace Drakepg
                     Sfx.Play("explode");
                 },
             },
-            ["firestorm"] = new MoveLook
-            {
-                Plays = "a cast circle, three fire bolts from above, a fan",
-                Lead = .2f, OwnFlight = true,
-                Start = (fx, t, e, big) =>
-                {
-                    Fx.CastCircle(fx.world, t.X, Ground, 0xff842f, 600);
-                    for (int i = -1; i <= 1; i++)
-                    {
-                        int k = i;
-                        var tx = t.X;
-                        var aim = t.Aim;
-                        Anim.After((k + 1) * .075f, () =>
-                        {
-                            var at = new Vector2(tx + k * 65, aim + 36);
-                            _ = Fx.Projectile(fx.world, at + new Vector2(-155, -245), at, Fx.Colors("fire"), 195, "fire");
-                            Anim.After(.195f, () => Fx.ElementBurst(fx.world, at.x, at.y, "fire", .85f));
-                        });
-                    }
-                    fx.Fan(t.X, t.Aim, 0xffcd6b, 16);
-                    Sfx.Play("explode");
-                },
-                Hit = (fx, t, e, big, bonus) => true,
-            },
+            ["firestorm"] = Storm("fire", 0xff842f, 0xffcd6b),
+            // Firestorm's ice twin (the Mage's Special while Frost is his first block): the same cast in ice.
+            ["icestorm"] = Storm("ice", 0x7fd6ff, 0xd6f1ff),
             ["ambush"] = new MoveLook
             {
                 Plays = "three crossing cuts, a fan",

@@ -50,8 +50,10 @@ namespace Drakepg.Tests
                 // The weapon in his hand's rule and the Special with its slot numbers stay.
                 Assert.AreSame(BlockMain.WeaponFor(hero.Weapon, c.cls), after.Weapon, c.cls);
                 Assert.AreSame(before.Weapon, after.Weapon, c.cls);
-                Assert.AreSame(before.Special, after.Special, c.cls);
+                // Only the Mage's Special changes (Firestorm without Fire: its ice twin); every Special keeps its slot numbers.
+                Assert.AreEqual(c.cls == "mage" ? "icestorm" : before.Special.Id, after.Special.Id, c.cls);
                 CollectionAssert.AreEqual(before.Special.Pattern, after.Special.Pattern, c.cls);
+                Assert.AreEqual(before.Special.Power[0], after.Special.Power[0], c.cls);
                 CollectionAssert.AreEqual(before.Bag, after.Bag, c.cls);
                 // The class's own data is not touched.
                 Assert.AreEqual(c.def, Db.Data.Blocks.Classes[c.cls].Start.Kinds[c.slot - 1], c.cls);
@@ -82,7 +84,12 @@ namespace Drakepg.Tests
             BlockChoice.Toggle(mage);
             var b = BlockMain.Build(mage);
             Assert.AreEqual("Frost  →  Wind  →  Frost", BlockChoicePanel.PatternLine(b));
-            Assert.AreEqual("fire", b.Special.Element, "Firestorm still deals fire");
+            // No Fire in the build: the combo is ice too, by name and by element.
+            Assert.AreEqual("Icestorm", b.Special.Name);
+            Assert.AreEqual("ice", b.Special.Element);
+            Assert.AreEqual("chill", b.Special.Status);
+            BlockChoice.Toggle(mage);
+            Assert.AreEqual("firestorm", BlockMain.Build(mage).Special.Id);
         }
 
         /// <summary>The first slot 1 block of a map fight against an Ash Imp, played alone: the damage it did.</summary>

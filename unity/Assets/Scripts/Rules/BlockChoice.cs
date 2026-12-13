@@ -15,11 +15,13 @@ namespace Drakepg.Rules
         {
             public int Slot;
             public string Default, Alt, Trade;
+            /// <summary>The Special that comes with the other kind, when the class's own is named for the one it replaces (Firestorm without Fire); null: the Special stays.</summary>
+            public string AltSpecial;
         }
 
         static readonly Dictionary<string, Option> options = new Dictionary<string, Option>
         {
-            ["mage"] = new Option { Slot = 1, Default = "fire", Alt = "frost",
+            ["mage"] = new Option { Slot = 1, Default = "fire", Alt = "frost", AltSpecial = "icestorm",
                 Trade = "Fire burns for damage. Frost is ice and slows the foe's casts." },
             ["warrior"] = new Option { Slot = 3, Default = "shout", Alt = "bash",
                 Trade = "Shout: you hit harder, and a run of 3 heals. Bash pushes the foe's cast back." },
@@ -56,12 +58,16 @@ namespace Drakepg.Rules
             return o == null ? null : Alt(hero) ? o.Alt : o.Default;
         }
 
-        /// <summary>The hero's build by ids: his class's starting one (a copy), with the choice's slot as he set it.</summary>
+        /// <summary>The hero's build by ids: his class's starting one (a copy), with the choice's slot (and the Special that comes with it) as he set it.</summary>
         public static BlockLoadout Loadout(Player hero)
         {
             var ids = Db.Data.Blocks.Classes[hero.Data.ClassId].Start.Clone();
             var o = For(hero.Data.ClassId);
-            if (o != null && Alt(hero)) ids.Kinds[o.Slot - 1] = o.Alt;
+            if (o != null && Alt(hero))
+            {
+                ids.Kinds[o.Slot - 1] = o.Alt;
+                if (o.AltSpecial != null) ids.Special = o.AltSpecial;
+            }
             return ids;
         }
     }

@@ -16854,6 +16854,29 @@
       }
      },
      {
+      "id": "icestorm",
+      "name": "Icestorm",
+      "icon": "el_ice",
+      "text": "An ice hit that Chills and Weakens the foe.",
+      "pattern": [
+       1,
+       2,
+       1
+      ],
+      "power": [
+       1.6
+      ],
+      "element": "ice",
+      "status": "chill",
+      "turns": [
+       3
+      ],
+      "extra": {
+       "status": "weaken",
+       "turns": 2
+      }
+     },
+     {
       "id": "meteor",
       "name": "Meteor",
       "icon": "skill_meteor",
