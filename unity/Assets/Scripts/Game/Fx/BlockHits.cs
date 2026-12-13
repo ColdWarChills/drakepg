@@ -283,6 +283,7 @@ namespace Drakepg
             Vector2 aim = from;
             Vector2 To() => aim = target != null && target.Fig != null ? new Vector2(target.X + offset.x, target.Aim + offset.y) : aim;
             Vector2 prev = from;
+            bool broke = false;
             To();
             Anim.Float(0, 1, seconds, u =>
             {
@@ -291,7 +292,13 @@ namespace Drakepg
                 var d = p - prev;
                 float heading = d.sqrMagnitude > .01f ? Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg : Mathf.Atan2(to.y - from.y, to.x - from.x) * Mathf.Rad2Deg;
                 prev = p;
-                draw(p, heading, u);
+                // A drawing that throws must not stop the flight (the tween would end without landing its blow).
+                try { draw(p, heading, u); }
+                catch (Exception e)
+                {
+                    if (!broke) Debug.LogException(e);
+                    broke = true;
+                }
             }, Ease.Linear).OnComplete(() =>
             {
                 last = To();
@@ -310,6 +317,51 @@ namespace Drakepg
             public SpriteRenderer R, Under;
             public float Dx, Dy, Angle, Wobble, Clock, Life = -1, Age, Sx = 1, Sy = 1;
             public bool Knife;
+            /// <summary>Its spot on the picture (figure space at rest, as Bend.At takes it), and the picture's own turn
+            /// there when it stuck (design degrees): it turns with the paper from then on.</summary>
+            public Vector2 Spot;
+            public float Turn;
+            public bool OnPicture;
+        }
+
+        // A spot's next point up the picture, to read how the picture is turned there.
+        static readonly Vector2 Up = new Vector2(0, .05f);
+
+        // Where the monster draws a spot of its picture now (design px): its soft bones, then a recoil's fold.
+        static Vector2 Drawn(Foe t, Vector2 spot)
+        {
+            var art = t.Fig.ArtRoot;
+            var bend = t.Fig.Bend;
+            Vector2 q = bend != null ? bend.At(spot, out _) : spot;
+            var w = art.TransformPoint(new Vector3(q.x, q.y, 0));
+            if (t.Stock != null)
+            {
+                var s = t.Stock.Shift(spot);
+                w += new Vector3(s.x, s.y, 0);
+            }
+            return Design.FromWorld(w);
+        }
+
+        static float TurnAt(Foe t, Vector2 spot)
+        {
+            var d = Drawn(t, spot + Up) - Drawn(t, spot);
+            return Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
+        }
+
+        // The picture's spot drawn at design point (x, y) now: undo the bones and fold by a few corrections.
+        static Vector2 SpotAt(Foe t, float x, float y)
+        {
+            var art = t.Fig.ArtRoot;
+            var target = new Vector2(x, y);
+            var p = (Vector2)art.InverseTransformPoint(Design.World(x, y));
+            for (int i = 0; i < 6; i++)
+            {
+                var miss = target - Drawn(t, p);
+                if (miss.sqrMagnitude < .01f) break;
+                var step = art.InverseTransformVector(new Vector3(miss.x, -miss.y, 0) / Design.PixelsPerUnit);
+                p += new Vector2(step.x, step.y);
+            }
+            return p;
         }
 
         const int MaxKnives = 6;
@@ -319,6 +371,13 @@ namespace Drakepg
             float rel = t.Fig.transform.localScale.y / Mathf.Max(.001f, t.Scale);
             s.Dx = (x - t.X) / rel;
             s.Dy = (y - Ground) / rel;
+            // On its printed spot from now on (through the monster's lean, squash and breath and a recoil's fold).
+            if (t.Fig.ArtRoot != null)
+            {
+                s.Spot = SpotAt(t, x, y);
+                s.Turn = TurnAt(t, s.Spot);
+                s.OnPicture = true;
+            }
             t.Stuck.Add(s);
             // placed at once: a monster that dies on this blow drops it from here, not from where the piece was last used
             Place(s.R, x, y, s.Angle, s.Sx, s.Sy);
@@ -332,32 +391,53 @@ namespace Drakepg
             DropKnife(oldest, x: oldest.R != null ? Design.FromWorld(oldest.R.transform.position).x : t.X);
         }
 
-        // Each frame: the stuck things follow the monster (its throw, squash and breath), knives wobble after a blow.
+        // Each frame: knives wobble after a blow, marks fade, and all of them are placed on the monster.
         void FollowStuck(Foe t, float dt)
         {
             if (t.Stuck.Count == 0 || t.Fig == null) return;
-            float rel = t.Fig.transform.localScale.y / Mathf.Max(.001f, t.Scale);
-            float relX = Mathf.Abs(t.Fig.transform.localScale.x) / Mathf.Max(.001f, t.Scale);
             for (int i = t.Stuck.Count - 1; i >= 0; i--)
             {
                 var s = t.Stuck[i];
                 s.Clock += dt;
                 s.Wobble *= Mathf.Exp(-dt * 7);
-                float deg = s.Angle + s.Wobble * Mathf.Sin(s.Clock * 38);
-                float x = t.X + s.Dx * relX, y = Ground + s.Dy * rel;
-                float shrink = 1;
                 if (s.Life > 0)
                 {
                     s.Age += dt;
-                    shrink = 1 - Mathf.Clamp01((s.Age - s.Life) / .22f);
-                    if (shrink <= 0)
+                    if (s.Age >= s.Life + .22f)
                     {
                         Give(s.R);
                         Give(s.Under);
                         t.Stuck.RemoveAt(i);
-                        continue;
                     }
                 }
+            }
+            PlaceStuck(t);
+        }
+
+        // The stuck things on their spots of the picture as it is drawn now; again after a recoil frame is drawn (the
+        // paper's Drawn), as it moves after this frame's Step.
+        void PlaceStuck(Foe t)
+        {
+            if (t.Stuck.Count == 0 || t.Fig == null) return;
+            float rel = t.Fig.transform.localScale.y / Mathf.Max(.001f, t.Scale);
+            float relX = Mathf.Abs(t.Fig.transform.localScale.x) / Mathf.Max(.001f, t.Scale);
+            foreach (var s in t.Stuck)
+            {
+                float deg = s.Angle + s.Wobble * Mathf.Sin(s.Clock * 38);
+                float x, y;
+                if (s.OnPicture)
+                {
+                    var at = Drawn(t, s.Spot);
+                    x = at.x;
+                    y = at.y;
+                    deg += Mathf.DeltaAngle(s.Turn, TurnAt(t, s.Spot));
+                }
+                else
+                {
+                    x = t.X + s.Dx * relX;
+                    y = Ground + s.Dy * rel;
+                }
+                float shrink = s.Life > 0 ? 1 - Mathf.Clamp01((s.Age - s.Life) / .22f) : 1;
                 Place(s.R, x, y, deg, s.Sx, s.Sy * shrink);
                 if (s.Under != null) Place(s.Under, x, y, deg, s.Sx, s.Sy * shrink);
             }

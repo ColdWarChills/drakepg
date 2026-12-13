@@ -13,9 +13,14 @@ namespace Drakepg
         {
             public V Point;
             public float U,V;
-            public Corner(System.Numerics.Vector3 p, float u, float v) { Point=p; U=u; V=v; }
-            public static Corner Lerp(Corner a,Corner b,float s) => new Corner(System.Numerics.Vector3.Lerp(a.Point,b.Point,s),a.U+(b.U-a.U)*s,a.V+(b.V-a.V)*s);
+            /// <summary>Distance (sheet heights) to each crease that cut this corner's polygon, by the polygon's slots (Far: none).</summary>
+            public System.Numerics.Vector4 Edge;
+            public Corner(System.Numerics.Vector3 p, float u, float v) { Point=p; U=u; V=v; Edge=new System.Numerics.Vector4(Far); }
+            public static Corner Lerp(Corner a,Corner b,float s) => new Corner(System.Numerics.Vector3.Lerp(a.Point,b.Point,s),a.U+(b.U-a.U)*s,a.V+(b.V-a.V)*s)
+                { Edge=System.Numerics.Vector4.Lerp(a.Edge,b.Edge,s) };
         }
+        public const float Far=1;
+        public const int Slots=4, MaxPolygons=128;
         // Each angle is driven by an angular spring with a dissipative stop against the stack.
         struct Fold
         {
@@ -56,16 +61,39 @@ namespace Drakepg
         int used;
         public readonly List<Corner> Triangles=new List<Corner>(400);
         const float Slap=3.111f;
-        public PressFold(float aspect, V[] support=null)
+        public PressFold(float aspect)
         {
             width=aspect;
-            hull=support ?? Box(aspect);
-            folds=new[]{new Fold(-1,.34f,.204f*width,1),new Fold(1,-.15f,.239f*width,-1),
-                new Fold(.22f,1,.173f,1),new Fold(-.40f,-1,.19f,-1),new Fold(.93f,.41f,.034f,1),
-                new Fold(-.44f,.98f,.062f,-1),new Fold(-.76f,-.5f,.104f,1)};
-            for(int i=0;i<128;i++){ pool.Add(new Corner[16]); sizes.Add(0); }
+            hull=Box(aspect);
+            folds=new Fold[7];
+            for(int i=0;i<MaxPolygons;i++){ pool.Add(new Corner[16]); sizes.Add(0); }
+            Rest();
+        }
+
+        /// <summary>Back to the flat sheet at rest, every hinge open, nothing moving (a hit after the last has settled).</summary>
+        public void Rest()
+        {
+            folds[0]=new Fold(-1,.34f,.204f*width,1); folds[1]=new Fold(1,-.15f,.239f*width,-1);
+            folds[2]=new Fold(.22f,1,.173f,1); folds[3]=new Fold(-.40f,-1,.19f,-1); folds[4]=new Fold(.93f,.41f,.034f,1);
+            folds[5]=new Fold(-.44f,.98f,.062f,-1); folds[6]=new Fold(-.76f,-.5f,.104f,1);
+            count=0; X=Y=Spin=0; vx=vy=rotationSpeed=roll=tilt=recoil=recoilSpeed=contactX=0; pressure=1;
+            lastThump=-1; LandingTime=FirstContact=FinalContact=-1;
+            centre=V.Zero; rotation=Matrix.Identity;
             Rebuild();
         }
+
+        /// <summary>The hinge angle of fold `i` now (radians).</summary>
+        public float Angle(int i) => folds[i].Angle;
+
+        /// <summary>Where sheet point `p` (centred, sheet heights, flat) is now: the folds, the turn and the throw.</summary>
+        public V Moved(V p) => Rotate(Form(p)-centre)+new V(X,Y,0);
+
+        /// <summary>The polygons of the last Rebuild: their triangles in Triangles, and the fold in each crease slot (-1: none).</summary>
+        public int Polygons => used;
+        public int TriangleStart(int k) => polyStart[k];
+        public int TriangleCount(int k) => polyCount[k];
+        public int SlotFold(int k,int slot) => slotFold[k*Slots+slot];
+        readonly int[] polyStart=new int[MaxPolygons], polyCount=new int[MaxPolygons], slotFold=new int[MaxPolygons*Slots];
         static V[] Box(float w)
         {
             var a=new V[48];
@@ -178,9 +206,10 @@ namespace Drakepg
                 max=Math.Max(max,rotated.Y);
             }
         }
-        void Cut(Fold f)
+        void Cut(Fold f,int index)
         {
-            // Clip each planar polygon on the crease, interpolate printed UVs, rotate only the moving half.
+            // Clip each planar polygon on the crease, interpolate printed UVs, rotate only the moving half. Both halves
+            // keep each corner's distance to this crease in a slot of their own (the shader softens the edge it makes).
             int n=used;
             for(int k=0;k<n;k++)
             {
@@ -194,45 +223,75 @@ namespace Drakepg
                     if((da<0 && db>0)||(da>0 && db<0))
                     {
                         var c=Corner.Lerp(a,b,da/(da-db));
-                        left[na++]=right[nb++]=c;
+                        left[na]=right[nb]=c;
+                        leftD[na++]=rightD[nb++]=0;
                     }
-                    if(db<=0)left[na++]=b;
-                    if(db>=0)right[nb++]=b;
+                    if(db<=0){left[na]=b;leftD[na++]=-db;}
+                    if(db>=0){right[nb]=b;rightD[nb++]=db;}
                     a=b; da=db;
                 }
-                if(na>=3){Array.Copy(left,old,na);sizes[k]=na;}
+                // Out of room: this polygon stays whole (unfolded) rather than overflow the pool.
+                if(na>=3 && nb>=3 && used>=MaxPolygons) continue;
+                int slot=-1;
+                if(na>=3 && nb>=3)
+                    for(int s=0;s<Slots && slot<0;s++) if(slotFold[k*Slots+s]<0) slot=s;
+                if(na>=3)
+                {
+                    for(int i=0;i<na;i++){ var p=left[i]; if(slot>=0) SetEdge(ref p.Edge,slot,leftD[i]); old[i]=p; }
+                    sizes[k]=na;
+                }
                 if(nb>=3)
                 {
                     int z=na>=3?used++:k;
+                    if(z!=k) for(int s=0;s<Slots;s++) slotFold[z*Slots+s]=slotFold[k*Slots+s];
                     var dest=pool[z]; sizes[z]=nb;
                     for(int i=0;i<nb;i++)
                     {
                         var p=right[i];
+                        if(slot>=0) SetEdge(ref p.Edge,slot,rightD[i]);
                         p.Point=Hinge(p.Point,f);
                         dest[i]=p;
                     }
+                    if(slot>=0) slotFold[z*Slots+slot]=index;
                 }
+                if(slot>=0 && na>=3) slotFold[k*Slots+slot]=index;
             }
         }
-        readonly Corner[] left=new Corner[16],right=new Corner[16];
-        public void Rebuild()
+        static void SetEdge(ref System.Numerics.Vector4 e,int slot,float d)
         {
-            used=1;
-            var m=pool[0];
+            if(slot==0)e.X=d; else if(slot==1)e.Y=d; else if(slot==2)e.Z=d; else e.W=d;
+        }
+        readonly float[] leftD=new float[16],rightD=new float[16];
+        readonly Corner[] left=new Corner[16],right=new Corner[16];
+        /// <summary>The sheet as `cols` x `rows` cells (a grid that can follow the monster's soft bones; 1 x 1 for the
+        /// finish, whose seven folds need the whole pool), cut by every fold that has moved, turned and thrown.</summary>
+        public void Rebuild(int cols=1,int rows=1)
+        {
+            cols=Math.Max(1,cols); rows=Math.Max(1,Math.Min(rows,MaxPolygons/cols));
+            used=0;
             float w=width*.5f;
-            m[0]=new Corner(new V(-w,-.5f,0),0,0);
-            m[1]=new Corner(new V(w,-.5f,0),1,0);
-            m[2]=new Corner(new V(w,.5f,0),1,1);
-            m[3]=new Corner(new V(-w,.5f,0),0,1);
-            sizes[0]=4;
-            foreach(var f in folds) if(Math.Abs(f.Angle)>.00001f)Cut(f);
+            for(int r=0;r<rows;r++)for(int q=0;q<cols;q++)
+            {
+                float u0=(float)q/cols,u1=(float)(q+1)/cols,v0=(float)r/rows,v1=(float)(r+1)/rows;
+                var m=pool[used];
+                m[0]=new Corner(new V((u0-.5f)*width,v0-.5f,0),u0,v0);
+                m[1]=new Corner(new V((u1-.5f)*width,v0-.5f,0),u1,v0);
+                m[2]=new Corner(new V((u1-.5f)*width,v1-.5f,0),u1,v1);
+                m[3]=new Corner(new V((u0-.5f)*width,v1-.5f,0),u0,v1);
+                sizes[used]=4;
+                for(int s=0;s<Slots;s++) slotFold[used*Slots+s]=-1;
+                used++;
+            }
+            for(int i=0;i<folds.Length;i++) if(Math.Abs(folds[i].Angle)>.00001f)Cut(folds[i],i);
             if(FirstContact<0 && FinalContact<0) {Y=.5f; StackHeight=1;}
             Triangles.Clear();
             for(int k=0;k<used;k++)
             {
                 var p=pool[k];
                 for(int j=0;j<sizes[k];j++)p[j].Point=Rotate(p[j].Point-centre)+new V(X,Y,0);
+                polyStart[k]=Triangles.Count;
                 for(int j=2;j<sizes[k];j++) {Triangles.Add(p[0]);Triangles.Add(p[j-1]);Triangles.Add(p[j]);}
+                polyCount[k]=Triangles.Count-polyStart[k];
             }
         }
     }

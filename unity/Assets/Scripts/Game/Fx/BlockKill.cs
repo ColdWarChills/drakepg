@@ -6,12 +6,14 @@ using Random = UnityEngine.Random;
 namespace Drakepg
 {
     /// <summary>
-    /// How an ordinary monster of a stop goes down (job 6), picked by BlockLooks.Kill: 1 cut in two along the blow (its own
-    /// picture in two halves with the paper's pale cut edge, the top sliding off and falling), or 2 knocked up and off the
-    /// top right, spinning. (Tried and dropped: torn into a grid of its own picture's scraps; they read as square
-    /// confetti, not as the monster, and lay on the ground where the next one walks in.) Both start on the killing blow's
-    /// last impact and are gone within about 0.5 s, before the next monster is near. The end fight's last blow keeps its
-    /// own finish (BlockFinish.LastBlow).
+    /// How an ordinary monster of a stop goes down (job 6), picked by BlockLooks.Kill: 3 (the default) folded flat by the
+    /// paper sheet made with it (BlockPaper.FoldOut, about 0.86 s, 1.13 s for a stop's last), 1 cut in two along the blow
+    /// (its own picture in two halves with the paper's pale cut edge, the top sliding off and falling), or 2 knocked up
+    /// and off the top right, spinning. (Tried and dropped: torn into a grid of its own picture's scraps; they read as
+    /// square confetti, not as the monster, and lay on the ground where the next one walks in.) Each starts once the
+    /// killing batch's last blow has landed. Whether a monster folds is settled when it is made (BlockEffects.MakeFoe), so
+    /// turning the switch mid-fight changes the next monster. The end fight's last blow keeps its own finish
+    /// (BlockFinish.LastBlow, the old fold).
     /// </summary>
     internal sealed partial class BlockEffects
     {
@@ -30,13 +32,13 @@ namespace Drakepg
             return cutMat;
         }
 
-        /// <summary>The new fall of an ordinary monster; false when it can't be drawn (no picture), for the old one.</summary>
-        bool Fall2(Foe t)
+        /// <summary>The new fall of an ordinary monster (`quick`: a chain's, not a stop's last); false when it can't be drawn (no picture), for the old one.</summary>
+        bool Fall2(Foe t, bool quick = true)
         {
             var fig = t.Fig;
             var body = fig != null ? fig.Body : null;
             if (body == null || body.sprite == null) return false;
-            if (FoldOut(t, quick: true)) return true;
+            if (FoldOut(t, quick)) return true;
             if (CutMat() == null) return false;
             DropStuck(t);
             t.Looks.Clear("enemy");

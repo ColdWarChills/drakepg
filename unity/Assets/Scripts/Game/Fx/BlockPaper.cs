@@ -25,6 +25,7 @@ namespace Drakepg
         }
 
         static bool Printed => !BlockLooks.Old && BlockLooks.Paper;
+        /// <summary>Read once per monster, as it is made (MakeFoe): its fall is the fold.</summary>
         static bool CanFold => Printed && BlockLooks.Kill == 3 && PaperImpactMesh.Available;
 
         void Sheet(string name, float x, float y, float span, float duration, int order = Fx.OrderFx + 1,
@@ -44,24 +45,18 @@ namespace Drakepg
             });
         }
 
-        // Re-use the fighter's damage block on both sides of the fold. A lethal hit can start the finish in
-        // the same frame as the crease, without having to spin up a second solver or copy the sprite.
-        PaperImpactMesh Stock(Foe t)
-        {
-            if (!CanFold || t.Paper == null || t.Fig == null || t.Fig.Body == null || t.Fig.Body.sprite == null) return null;
-            if (t.Stock == null) t.Stock = PaperImpactMesh.Make(world, t.Fig);
-            return t.Stock;
-        }
-
+        // The sheet made with the monster (MakeFoe) re-uses its damage block on both sides of the fold, so a lethal hit
+        // can start the finish in the same frame as the crease. A monster without one (the end fight's last, the old
+        // looks, another kill style) only gets the printed sheets.
         void Buckle(Foe t, float strength, float tilt)
         {
-            if (t.Fallen) return;
-            Stock(t)?.Tap(strength, tilt);
+            if (t.Fallen || !Printed) return;
+            t.Stock?.Tap(strength, tilt);
         }
 
         bool FoldOut(Foe t, bool quick)
         {
-            var stock = Stock(t);
+            var stock = t.Stock;
             if (stock == null) return false;
             DropStuck(t);
             t.Looks.Clear("enemy");
@@ -74,7 +69,7 @@ namespace Drakepg
                 if (!quick) GameRoot.I.Shake(.09f, 3.4f);
             });
             var shadow = Take("dot", 0x1d130d, .43f, Design.Depth(Ground) - 4);
-            Play(shadow, quick ? .86f : 1.13f, u =>
+            Play(shadow, PaperImpactMesh.Seconds(quick), u =>
             {
                 if (stock == null) { Alpha(shadow, 0); return; }
                 float px = Mathf.Max(1, shadow.sprite.rect.width / shadow.sprite.pixelsPerUnit * Design.PixelsPerUnit);

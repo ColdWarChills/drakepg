@@ -10,6 +10,76 @@ using Random = UnityEngine.Random;
 namespace Drakepg
 {
     /// <summary>
+    /// The blows still on their way to one monster, and what waits for them (its fall). Every blow is counted from the
+    /// click to its landing; a landing that throws still counts down (the error is logged), and a wait never outlasts its
+    /// ceiling: then the blows still out are given up (their `lost` runs) and what waits goes on, so a blow lost to an
+    /// error can't leave a monster standing.
+    /// </summary>
+    internal sealed class Landings
+    {
+        sealed class Blow
+        {
+            public Action Impact, Lost;
+            public bool Done;
+        }
+
+        readonly List<Blow> flying = new List<Blow>();
+        Action waiting;
+        int waitId;
+
+        public int Count => flying.Count;
+
+        /// <summary>One blow on its way. Returns its landing: `impact` runs once, then it counts down.</summary>
+        public Action Launch(Action impact, Action lost = null)
+        {
+            var b = new Blow { Impact = impact, Lost = lost };
+            flying.Add(b);
+            return () => Land(b);
+        }
+
+        void Land(Blow b)
+        {
+            if (b.Done) return;
+            b.Done = true;
+            try { b.Impact?.Invoke(); }
+            catch (Exception e) { Debug.LogException(e); }
+            flying.Remove(b);
+            if (flying.Count == 0) Release();
+        }
+
+        /// <summary>`action` once every blow has landed, or after `ceiling` s of game time at the latest.</summary>
+        public void Then(Action action, float ceiling)
+        {
+            if (flying.Count == 0) { action(); return; }
+            var before = waiting;
+            waiting = before == null ? action : () => { before(); action(); };
+            int id = ++waitId;
+            Anim.After(ceiling, () => { if (id == waitId && waiting != null) Settle(); });
+        }
+
+        /// <summary>The ceiling: the blows still out are given up and what waits goes on.</summary>
+        public void Settle()
+        {
+            if (flying.Count > 0) Debug.LogWarning($"drakepg: {flying.Count} blow(s) never landed; the fall went on without them");
+            foreach (var b in flying.ToArray())
+            {
+                b.Done = true;
+                try { b.Lost?.Invoke(); }
+                catch (Exception e) { Debug.LogException(e); }
+            }
+            flying.Clear();
+            Release();
+        }
+
+        void Release()
+        {
+            var a = waiting;
+            waiting = null;
+            a?.Invoke();
+        }
+    }
+
+    /// <summary>
     /// The block fight's stage: the room, the hero and the monster in front, and short, interruptible beats for what the
     /// rules report. The simulation owns all damage and timing; this only shows it. A chain's next monster is its own
     /// record (figure, paper, status looks), walked in on the rules' walk-in clock, so nothing of the one that fell stays
@@ -27,14 +97,10 @@ namespace Drakepg
             public MonsterDef Def;
             public Figure Fig;
             public Paper Paper;
+            /// <summary>Its folding sheet (BlockPaper), made with it when its fall will be the fold; null otherwise.</summary>
             public PaperImpactMesh Stock;
-            public int InFlight;
-            public Action Finish;
-            public void OnLanded(Action action)
-            {
-                if (InFlight == 0) action();
-                else Finish = action;
-            }
+            /// <summary>The hero's blows still on their way to it: its fall waits for them.</summary>
+            public readonly Landings Blows = new Landings();
             public Fx.StatusLooks Looks;
             public float Scale, Aim, X = Target, Lean, Tilt, Recoil, Knock, Lunge, Squash, Off;
             // The next one of a chain, walking in (a death seen in the same frame, before its batch, never walks the fallen one off).
@@ -94,7 +160,9 @@ namespace Drakepg
         }
 
         // The monster's figure at its place (scaled to fit: an end fight's a size larger), lit by the room, paper when the
-        // shaders run, with status looks of its own.
+        // shaders run (its old fold always prepared, as every fall can come back to it), with status looks of its own. How it
+        // will fall is settled here, once: the folding sheet is made now (not on the first blow) for every monster but the
+        // end fight's last, which keeps the old fold (BlockFinish.LastBlow).
         Foe MakeFoe(MonsterDef def)
         {
             var t = new Foe { Def = def };
@@ -104,7 +172,13 @@ namespace Drakepg
             t.Fig.SetLight(light);
             t.Fig.EnableBend();
             t.Aim = Ground - t.Fig.TopY * .54f;
-            t.Paper = Paper.On ? Paper.Attach(t.Fig, t.Fig.TopY * 2.6f, !CanFold) : null;
+            t.Paper = Paper.On ? Paper.Attach(t.Fig, t.Fig.TopY * 2.6f) : null;
+            bool finale = end && f.Beaten >= f.Chain.Count - 1;
+            if (!finale && CanFold && t.Paper != null && t.Fig.Body != null && t.Fig.Body.sprite != null)
+            {
+                t.Stock = PaperImpactMesh.Make(world, t.Fig);
+                t.Stock.Drawn = () => PlaceStuck(t);
+            }
             t.Looks = new Fx.StatusLooks(world);
             charged = false;
             windLean = 0;
@@ -339,27 +413,21 @@ namespace Drakepg
                             var ev0 = e;
                             var tg = at;
                             var mv0 = look;
-                            // A tween launched by another tween starts next frame. Its arrival can follow
-                            // the predicted time at low fps, so the outgoing figure waits for actual contact.
-                            tg.InFlight++;
-                            void Land()
-                            {
-                                Impact(tg, ev0, mv0, blow, frac0, hold);
-                                if (--tg.InFlight == 0 && tg.Finish != null)
-                                {
-                                    var finish = tg.Finish;
-                                    tg.Finish = null;
-                                    finish();
-                                }
-                            }
+                            // Counted until it lands (a flyer launched by a tween starts a frame late, so its fall
+                            // waits for the real contact); given up at the fall's ceiling, its held damage let go.
+                            var land = tg.Blows.Launch(() => Impact(tg, ev0, mv0, blow, frac0, hold), () => Unhold(hold));
                             if (look.Fly != null)
                             {
                                 float launch = Mathf.Max(0, delay - look.Flight);
-                                void Go() => mv0.Fly(this, tg, ev0, blow, Land);
+                                void Go()
+                                {
+                                    try { mv0.Fly(this, tg, ev0, blow, land); }
+                                    catch (Exception x) { Debug.LogException(x); land(); }
+                                }
                                 if (launch <= 0) Go(); else Anim.After(launch, Go);
                             }
-                            else if (delay <= 0) Land();
-                            else Anim.After(delay, Land);
+                            else if (delay <= 0) land();
+                            else Anim.After(delay, land);
                             break;
                         }
                         if (bolt)
@@ -378,8 +446,10 @@ namespace Drakepg
                         var skill = id;
                         bool b = big;
                         double bon = bonus;
-                        if (delay <= 0) Impact(target, ev, mv, b, bon, frac, skill);
-                        else Anim.After(delay, () => Impact(target, ev, mv, b, bon, frac, skill));
+                        // Counted too (a Meteor's rock lands 0.55 s in): its monster falls only once it has landed.
+                        var landPlain = target.Blows.Launch(() => Impact(target, ev, mv, b, bon, frac, skill));
+                        if (delay <= 0) landPlain();
+                        else Anim.After(delay, landPlain);
                         break;
                     case "status":
                         if (before || e.Target != "enemy" || !at.Down) Applied(e, e.Target == "enemy" ? at : null, last, id);
@@ -473,7 +543,11 @@ namespace Drakepg
         // One of the hero's hits landing on `t` (it may be going down already: its own figure, never the next one's).
         void Impact(Foe t, BattleEvent e, MoveLook look, bool big, double bonus, float frac, string skill)
         {
-            if (t.Fig == null) return;
+            if (t.Fig == null || t.Fallen)
+            {
+                LateBlows++;
+                return;
+            }
             float x = t.X, y = t.Aim;
             if (e.Kind == "miss") { Ui.FloatText(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
             t.Recoil = 1;
@@ -513,13 +587,7 @@ namespace Drakepg
         // A deep look's hit landing (BlockHits.cs): the look draws it all; the number by the run's size.
         void Impact(Foe t, BattleEvent e, MoveLook look, Blow b, float frac, double hold)
         {
-            held -= hold;
-            if (held < .001) held = 0;
-            if (held <= 0 && syncHeld)
-            {
-                syncHeld = false;
-                Sync("enemy");
-            }
+            Unhold(hold);
             if (t.Fig == null || t.Fallen)
             {
                 LateBlows++;
@@ -540,6 +608,18 @@ namespace Drakepg
             else Sfx.Play(b.Big || e.Crit ? "crit" : look == LookOf("fire") ? "explode" : "slash");
         }
 
+        // Damage held back on the monster's bar is shown now (its blow landed, or was given up).
+        void Unhold(double hold)
+        {
+            held -= hold;
+            if (held < .001) held = 0;
+            if (held <= 0 && syncHeld)
+            {
+                syncHeld = false;
+                Sync("enemy");
+            }
+        }
+
         // A status landing: chevrons up or down over the one it lands on (as it lands: after the move's last hit), the
         // debuff sound for a harmful one; the move's look may add its own sign.
         void Applied(BattleEvent e, Foe t, float delay, string moveId)
@@ -549,7 +629,8 @@ namespace Drakepg
             long tint = def.Tint ?? (def.Id == "burn" ? 0xff7629 : def.Harmful ? 0xff8a6a : 0x9ade83);
             void Land()
             {
-                if (t != null && t.Fig == null) return;
+                // Nothing lands on a monster that has begun to fall (its figure is hidden or gone).
+                if (t != null && (t.Fig == null || t.Fallen)) return;
                 float x = t != null ? t.X : home + heroShift, top = t != null ? t.Top : Ground - hero.TopY;
                 Fx.StatusMark(world, x, top - 10, tint, !def.Harmful);
                 if (def.Harmful) Sfx.Play("debuff");
@@ -601,13 +682,31 @@ namespace Drakepg
             foe.Walks = true;
             foe.Off = Design.Width + FoeWidth(foe) / 2 + 40 - Target;
             foe.Fig.SetFeet(Target + foe.Off, Ground);
-            // A new kill starts on its last impact (a run of five knives lands its last at about 0.35 s); the old waits at most 0.3 s.
-            Anim.After(BlockLooks.Old ? Mathf.Min(after, .3f) : Mathf.Min(after + .02f, .5f), () => t.OnLanded(() => ChainDeath(t)));
+            // The fall starts once the batch's last blow has landed (a run of five knives at about 0.35 s, a Meteor's rock at
+            // 0.55 s), never before; a blow lost to an error is given up a quarter second after it was due.
+            float wait = BlockLooks.Old ? Mathf.Min(after, .3f) : after + .02f;
+            Anim.After(wait, () => t.Blows.Then(() => ChainDeath(t), Mathf.Max(.25f, after + .25f - wait)));
+        }
+
+        // The last fall waits at most this long past its batch's last blow (so the card can count on it).
+        const float LastLate = .12f;
+
+        // Game seconds a stop's last monster takes to go down (FullDeath, not the end fight's): what will run, as it runs.
+        float DeathSeconds(Foe t)
+        {
+            if (!BlockLooks.Old && t.Fig != null && t.Fig.Body != null && t.Fig.Body.sprite != null)
+            {
+                if (t.Stock != null) return PaperImpactMesh.Seconds(quick: false);
+                if (CutMat() != null) return BlockLooks.Kill == 2 ? .55f : .46f;
+            }
+            // The old fold and its puff; the body's slump, a pause and its puff.
+            return t.Paper != null ? 1.3f : 1.05f;
         }
 
         /// <summary>
-        /// The end of the fight. Returns the seconds to wait before the card. The last monster keeps the full paper fold;
-        /// the end fight's last blow comes in slow motion with the camera in close.
+        /// The end of the fight. Returns the seconds to wait before the card: until the last monster is down and gone. A
+        /// stop's last monster falls like the chain's (the fold, slower, with a shake); the end fight's last blow comes in
+        /// slow motion with the camera in close, then the old fold.
         /// </summary>
         public float Finish()
         {
@@ -626,9 +725,11 @@ namespace Drakepg
             var t = foe;
             t.Down = true;
             float wait = wonDelay + (BlockLooks.Old ? 0 : .02f);
-            if (end) Anim.After(wait, () => t.OnLanded(() => LastBlow(t)));
-            else Anim.After(wait, () => t.OnLanded(() => { Sfx.Play("victory"); FullDeath(t, false); }));
-            return wait + (end ? 2.7f : 1.14f);
+            // The death starts between `wait` and `wait + LastLate`, so the card waits for that and the whole death.
+            if (end) Anim.After(wait, () => t.Blows.Then(() => LastBlow(t), LastLate));
+            else Anim.After(wait, () => t.Blows.Then(() => { Sfx.Play("victory"); FullDeath(t, false); }, LastLate));
+            // The end fight's 2.7 s holds its last blow (about 0.9 s) and the old fold with its puff (about 1.3 s).
+            return wait + (end ? 2.7f : Mathf.Max(1.14f, LastLate + DeathSeconds(t) + .05f));
         }
     }
 }

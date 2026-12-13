@@ -30,9 +30,9 @@ namespace Drakepg
         }
 
         /// <summary>
-        /// A monster of a chain goes down in about 0.45 s, before the next one is in sight: the paper crumples (the
-        /// fight's creases), and once it is a ball it goes up in a puff of paper. Without the paper shaders: a short slump,
-        /// topple, shatter or fade by its body.
+        /// A monster of a chain goes down before the next one is near, by BlockLooks.Kill (BlockKill.Fall2: folded flat, cut
+        /// or knocked away). The old looks, or a monster those can't draw: the paper crumples (the fight's creases) and goes
+        /// up in a puff; without the paper shaders, a short slump, topple, shatter or fade by its body.
         /// </summary>
         void ChainDeath(Foe t)
         {
@@ -126,14 +126,14 @@ namespace Drakepg
             });
         }
 
-        // A stop's last monster: the full fold (the finish of before), then a puff. An ordinary one (not the end fight's
-        // last blow) falls like a chain's with the new looks.
+        // A stop's last monster falls like a chain's with the new looks (the fold slower, with a shake). The end fight's
+        // last blow, and the old looks, keep the old fold (the finish of before, its fold prepared as the monster was
+        // made), then a puff. Finish's DeathSeconds says how long each of these takes.
         void FullDeath(Foe t, bool endFight = true)
         {
             var fig = t.Fig;
             t.Fallen = true;
-            if (FoldOut(t, quick: false)) return;
-            if (!endFight && !BlockLooks.Old && Fall2(t)) return;
+            if (!endFight && !BlockLooks.Old && Fall2(t, quick: false)) return;
             DropStuck(t);
             Stun(t, 60);
             if (t.Paper != null)

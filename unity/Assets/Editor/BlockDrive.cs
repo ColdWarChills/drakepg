@@ -660,6 +660,98 @@ namespace Drakepg.EditorTools
             running = false;
         }
 
+        public static string StageLog = "";
+
+        /// <summary>
+        /// A staged fight for stills (the paper fixes): a fresh tier-1 road of `cls` with `kinds` (and `special`), seeded;
+        /// with `last` the chain is beaten down to its last monster first. Then `frames` PNGs at `fps` of game time, as big
+        /// as the Game view, into `dir`, while `plays` run: "slot x run @ seconds [: hp]" separated by ',' (slot 0: the
+        /// Special, fired whole). The monster's cast and the hero's swing are held back. StageLog ends with "done".
+        /// </summary>
+        public static string Stage(string dir, string cls, string kinds, string special, string plays, int frames, int fps = 30,
+            bool last = false, uint seed = 11)
+        {
+            if (running) return "already running";
+            GameRoot.I.StartCoroutine(StageLoop(dir, cls, kinds, special, plays, frames, fps, last, seed));
+            return "staging " + dir;
+        }
+
+        static IEnumerator StageLoop(string dir, string cls, string kinds, string special, string plays, int frames, int fps, bool last, uint seed)
+        {
+            running = true;
+            StageLog = Begin(cls, 1, seed, kinds, special);
+            yield return new WaitForSeconds(2f);
+            if (!(Screen is BlockBattleScreen bs)) { StageLog += " no fight"; running = false; yield break; }
+            var f = bs.Fight;
+            float guard = 0;
+            // Down to the chain's last monster: each one at HP 1 takes a single block.
+            while (last && f.Beaten < f.Chain.Count - 1 && guard < 60)
+            {
+                guard += Time.deltaTime;
+                f.Swing = 0;
+                if (!f.Walking) f.Cast = Math.Min(f.Cast, 1);
+                if (f.Ready && !f.Walking && !f.Over)
+                {
+                    f.Enemy.Hp = 1;
+                    var row = RowOf(f);
+                    row.Clear();
+                    row.Add(1);
+                    ActOn(bs, () => f.Play(0));
+                }
+                yield return null;
+            }
+            while ((f.Walking || !f.Ready) && guard < 60) { guard += Time.deltaTime; f.Swing = 0; yield return null; }
+            yield return new WaitForSeconds(.6f);
+            f.Enemy.MaxHp = Math.Max(f.Enemy.MaxHp, 4000);
+            f.Enemy.Hp = 4000;
+            var steps = plays.Split(',').Select(s => s.Trim()).Where(s => s.Length > 0).Select(s =>
+            {
+                var hpPart = s.Split(':');
+                var at = hpPart[0].Split('@');
+                var sr = at[0].Split('x');
+                return (slot: int.Parse(sr[0]), run: int.Parse(sr[1]), t: float.Parse(at[1], System.Globalization.CultureInfo.InvariantCulture),
+                    hp: hpPart.Length > 1 ? double.Parse(hpPart[1], System.Globalization.CultureInfo.InvariantCulture) : -1);
+            }).ToList();
+            StageLog += $"; monster {f.Enemy.Def.Name} ({f.Beaten + 1} of {f.Chain.Count})";
+            UnityEngine.Random.InitState((int)seed);
+            LateField?.SetValue(null, 0);
+            System.IO.Directory.CreateDirectory(dir);
+            Time.captureFramerate = fps;
+            int next = 0;
+            for (int i = 0; i < frames && Screen == bs; i++)
+            {
+                float t = i / (float)fps;
+                if (!f.Over) { f.Swing = 0; if (!f.Walking) f.Cast = Math.Min(f.Cast, 1); }
+                while (next < steps.Count && t >= steps[next].t)
+                {
+                    var p = steps[next++];
+                    if (p.hp > 0) f.Enemy.Hp = p.hp;
+                    if (p.slot == 0)
+                    {
+                        for (int k = 0; k < 3; k++) f.Pocket[k] = f.Kit.Special.Pattern[k];
+                        ActOn(bs, () => f.Fire());
+                        StageLog += $"; {t:0.00}s fired {f.Kit.Special.Id}";
+                    }
+                    else
+                    {
+                        var row = RowOf(f);
+                        row.Clear();
+                        for (int k = 0; k < p.run; k++) row.Add(p.slot);
+                        ActOn(bs, () => f.Play(0));
+                        StageLog += $"; {t:0.00}s played {f.Kit.Kinds[p.slot - 1].Id} x{p.run}";
+                    }
+                    StageLog += $" (hp {f.Enemy.Hp:0}, over {f.Over})";
+                }
+                yield return new WaitForEndOfFrame();
+                var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, $"f{i:000}.png"), tex.EncodeToPNG());
+                UnityEngine.Object.Destroy(tex);
+            }
+            Time.captureFramerate = 0;
+            StageLog += $"; late blows {LateField?.GetValue(null)}; done";
+            running = false;
+        }
+
         public static string HitchLog = "";
 
         /// <summary>
