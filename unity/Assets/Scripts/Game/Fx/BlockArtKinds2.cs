@@ -91,6 +91,27 @@ namespace Drakepg
                     c.Fill(Union(Disc(-74, -10, 5, d), Disc(-62, -14, 4, d), Disc(-50, -10, 3.5f, d)), 0xf4fbff, 1);
                     break;
                 }
+                // --- Bandage ---
+                case "cloth":
+                {
+                    // A short strip of cloth, long along x: cream, a pale rim, two thin stitched lines.
+                    c = new Canvas(-34, -12, 34, 12);
+                    var strip = Union(Segment(-26, 0, 26, 0, 13, d));
+                    c.Fill(Grow(strip, 2.5f), 0xffffff, 1);
+                    c.Fill(strip, 0xf0e4c8, 1);
+                    c.Fill(Union(Segment(-24, -4, 24, -4, 1.4f, d), Segment(-24, 4, 24, 4, 1.4f, d)), 0xc9b48e, 1);
+                    break;
+                }
+                case "plus":
+                {
+                    // A round-armed paper plus with a pale rim.
+                    c = new Canvas(-18, -18, 18, 18);
+                    var p = Union(Segment(-10, 0, 10, 0, 9, d), Segment(0, -10, 0, 10, 9, d));
+                    c.Fill(Grow(p, 2.5f), 0xffffff, 1);
+                    c.Fill(p, 0x6fd06a, 1);
+                    c.Fill(Union(Segment(-8, -1.5f, 2, -1.5f, 3, d), Segment(-1.5f, -8, -1.5f, 2, 3, d)), 0xb9f0a0, 1);
+                    break;
+                }
                 default:
                     return null;
             }

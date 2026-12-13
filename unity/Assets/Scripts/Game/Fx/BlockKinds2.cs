@@ -20,6 +20,7 @@ namespace Drakepg
         {
             kindClock += dt;
             StepEvade(dt);
+            StepRegen(dt);
         }
 
         /// <summary>Whether he has the status now; null while that can't be read (a monster walking in, no battle): hold.</summary>
@@ -475,10 +476,104 @@ namespace Drakepg
             }, Ease.QuadIn).OnComplete(() => { if (go != null) Object.Destroy(go); });
         }
 
+        // ------------------------------------------------------------------ Bandage
+
+        static readonly int[] StripsOf = { 7, 10, 14 };
+
+        // He gathers in; strips of cloth spiral up round him from his feet to his chest, drawing in tight, and are gone.
+        void BandageHero(Foe t, int n)
+        {
+            int s = Sz(n);
+            if (BlockLooks.Weight && doll != null) Cast(.3f, .1f, .06f, .25f, .62f, .32f, 0, 0, 4, -2, .04f);
+            else Gesture(n == 3);
+            Sfx.Play("crinkle");
+            float x0 = FeetX + 8;
+            int count = StripsOf[s];
+            float top = Ground - hero.TopY * (.62f + .06f * s);
+            for (int i = 0; i < count; i++)
+            {
+                var r = Take("cloth", 0xffffff, 1, hero.Order + 2);
+                float u0 = (float)i / count;
+                float a0 = u0 * Mathf.PI * 2 * (1.6f + .3f * s);
+                float y0 = Mathf.Lerp(Ground - 18, top, u0);
+                float rx0 = 70 + 8 * s, rx1 = 34;
+                float delay = u0 * (.22f + .05f * s);
+                float life = .55f + .1f * s;
+                Play(r, life, u =>
+                {
+                    // swung in from wide to tight, turning round him
+                    float e = 1 - (1 - u) * (1 - u);
+                    float a = a0 + e * Mathf.PI * 1.2f;
+                    float rx = Mathf.Lerp(rx0, rx1, e);
+                    float x = x0 + Mathf.Cos(a) * rx, y = y0 + Mathf.Sin(a) * 10;
+                    r.sortingOrder = Mathf.Sin(a) > 0 ? hero.Order + 2 : hero.Order - 2;
+                    // seen from the side as it turns: long in front and behind, short at the sides
+                    float face = Mathf.Abs(Mathf.Sin(a)) * .8f + .2f;
+                    float grow = Mathf.Min(1, u / .15f);
+                    Place(r, x, y, -8 + 10 * Mathf.Cos(a), 1.1f * face * grow, .9f * grow);
+                    Alpha(r, u < .75f ? 1 : 1 - (u - .75f) / .25f);
+                }, delay);
+            }
+            Anim.After(.3f + .05f * s, () => Core(x0, chest, .32f + .08f * s, 0xeaffd8));
+        }
+
+        // --- Regen: a soft green pulse round him while it lasts (any source) ---
+
+        bool regenOn;
+        float regenNext;
+
+        void StepRegen(float dt)
+        {
+            var has = HeroHas("regen");
+            if (has == null) return;
+            if (has == true && !f.Over)
+            {
+                if (!regenOn) { regenOn = true; regenNext = .35f; }
+                regenNext -= dt;
+                if (regenNext <= 0)
+                {
+                    regenNext = 1.2f;
+                    RegenPulse();
+                }
+            }
+            else regenOn = false;
+        }
+
+        // A pale green ring out from his feet and two small pluses rising by him, slowly.
+        void RegenPulse()
+        {
+            float hx = FeetX + 8;
+            var ring = Take("ring", 0x8ee08a, 1, Design.Depth(Ground) + 2);
+            Play(ring, .8f, u =>
+            {
+                float e = 1 - (1 - u) * (1 - u);
+                float sc = .8f + .9f * e;
+                Place(ring, hx, Ground, 0, sc * 1.5f, sc * .32f);
+                Alpha(ring, .75f * (1 - u));
+            });
+            for (int i = 0; i < 2; i++)
+            {
+                var p = Take("plus", 0xffffff, 1, hero.Order + 2);
+                float px = hx + (i == 0 ? -40 : 46) + Random.Range(-6, 6f), py = chest + Random.Range(-10, 20f);
+                float sz = Random.Range(.55f, .7f);
+                Play(p, .9f, u =>
+                {
+                    float pop = u < .2f ? u / .2f : 1;
+                    Place(p, px, py - 46 * u, 0, sz * pop, sz * pop);
+                    Alpha(p, u < .6f ? 1 : 1 - (u - .6f) / .4f);
+                }, .1f + .25f * i);
+            }
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static void Kinds2()
         {
+            Looks["bandage"] = new MoveLook
+            {
+                Plays = "strips of cloth spiral up round him from his feet to his chest and draw in tight; while Regen lasts a pale green ring pulses out from his feet with two small pluses rising",
+                Hero = (fx, t, n) => fx.BandageHero(t, n),
+            };
             Looks["trick"] = new MoveLook
             {
                 Plays = "a feint (he dips in and pulls back, a fleeting copy of the dip left there), then a quick jab and a hop back; while Evasive lasts a pale lilac paper copy of him stays where he struck, breathing in and out of sight, and tears away when it ends",

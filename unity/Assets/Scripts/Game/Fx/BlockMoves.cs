@@ -225,16 +225,6 @@ namespace Drakepg
                 },
             },
             // --- the rogue's finds ---
-            ["bandage"] = new MoveLook
-            {
-                Plays = "green sparkles and pluses on the hero; the Regen mark",
-                Start = (fx, t, e, big) =>
-                {
-                    Fx.CastCircle(fx.world, fx.HeroX, Ground, 0x7dff9a, 500);
-                    Fx.HealSparkles(fx.world, fx.HeroX, Ground, 0x7dff9a);
-                    Fx.HealPluses(fx.world, fx.HeroX, Ground, 0x91f58a);
-                },
-            },
             ["knives"] = new MoveLook
             {
                 Plays = "one thin fast streak per hit, fanned from his hand to the monster, one after another",
