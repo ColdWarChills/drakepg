@@ -4,7 +4,9 @@
 //     smoke: BlockMainBots.Smoke, every way into a map block fight run to its end once
 //     main: BlockMainBots.Report, chapter 1 of the main game (fights=100 a row, drink=0.4: bots drink below 40% HP,
 //           cast.<monster>=s: that monster's ordinary cast; defaultcast= bosscast= the rule for monsters without numbers;
-//           main.<kind>.hp= main.<kind>.damage=: the map scales by kind, normal tough guard boss)
+//           main.<kind>.hp= main.<kind>.damage=: the map scales by kind, normal tough guard boss;
+//           main.<kind>.each= main.<kind>.most=: the line a fight of that kind brings, about `each` HP a monster, at most `most`;
+//           sight=n: monsters in sight behind the one in front)
 //     road: BlockBot.RoadReport; fights: the old single-fight table (BlockBot.Report);
 //     drops: BlockDrops.Report, the starting build against it with each chest drop in (csv=1 for scripts, only=<label prefix>;
 //            orders=1: the Heavy Pouch at each slot order of the starting kinds, with and without it, instead)
@@ -61,7 +63,11 @@ class Run
                     {
                         var part = key.Split('.');
                         if (!b.Main.TryGetValue(part[1], out var sc)) b.Main[part[1]] = sc = new BlockScale();
-                        if (part[2] == "hp") sc.Hp = Num(value); else sc.Damage = Num(value);
+                        if (part[2] == "hp") sc.Hp = Num(value);
+                        else if (part[2] == "damage") sc.Damage = Num(value);
+                        else if (part[2] == "each") sc.Each = Num(value);
+                        else if (part[2] == "most") sc.Most = (int)Num(value);
+                        else throw new Exception("unknown " + key);
                         break;
                     }
                     if (key.StartsWith("cast."))

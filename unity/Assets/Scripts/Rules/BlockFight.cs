@@ -5,15 +5,20 @@ using System.Linq;
 namespace Drakepg.Rules
 {
     /// <summary>
-    /// A real-time block fight against a chain of monsters, with its own hero, two clocks and no session, reward or save
+    /// A real-time block fight against a line of monsters, with its own hero, two clocks and no session, reward or save
     /// dependencies. Slots are 1..3. Positions in the row and pocket are zero-based. Consume events before the next Advance.
-    /// Inside a chain the row, pocket, HP, Focus, rests, the hero's statuses and his swing carry from one monster to the
-    /// next; a dead monster's statuses go with it. The next monster walks in for BlockData.WalkIn seconds: blocks keep
-    /// dropping, kinds with no attack can be played, attacks, Specials and the weapon wait, its first cast starts on arrival.
+    /// The line walks in from the right: the one in front fights (its cast, its blows), the next BlockData.Sight stand in
+    /// sight behind it, alive, with their own HP and statuses, and the rest wait past the edge. A hit reaches those behind
+    /// by its move's reach (BlockMove.Reach, BlockData.Reach); status ticks run on every monster in sight. One behind that
+    /// falls counts as beaten at once and the line closes up. When the one in front falls the line steps up: the next walks
+    /// in for BlockData.WalkIn seconds (blocks keep dropping, kinds with no attack can be played, attacks, Specials and the
+    /// weapon wait, its first cast starts on arrival) and one more comes into sight. The row, pocket, HP, Focus, rests, the
+    /// hero's statuses and his swing carry through the whole line. Each monster in sight has its own Battle (Line); the
+    /// hero's statuses are one list shared by them all. Events carry the Place of the monster they happened to.
     /// </summary>
     public sealed class BlockFight
     {
-        /// <summary>The fight with the monster in front (a new Battle for each monster of the chain; the Player is the same).</summary>
+        /// <summary>The fight with the monster in front (Line[0]; each monster of the line has its own Battle, the Player is the same).</summary>
         public Battle Battle { get; private set; }
         public Player Hero => Battle.Player;
         public Enemy Enemy => Battle.Enemy;
@@ -27,12 +32,20 @@ namespace Drakepg.Rules
         public BlockEncounter Encounter => Rules.EncounterOf(Enemy.Def);
         /// <summary>The room the fight is drawn in.</summary>
         public readonly string Room;
-        /// <summary>The monsters, in order. Chain[Beaten] is the one in front (or walking in) until the chain is won.</summary>
+        /// <summary>The monsters of the line, in the order they come.</summary>
         public readonly IReadOnlyList<MonsterDef> Chain;
-        /// <summary>Monsters of the chain killed so far.</summary>
+        /// <summary>Monsters of the line killed so far (in front or on the way).</summary>
         public int Beaten { get; private set; }
-        /// <summary>The monster after the one in front, or null.</summary>
-        public MonsterDef After => Beaten + 1 < Chain.Count ? Chain[Beaten + 1] : null;
+        /// <summary>The fights with the monsters in sight, the one in front first (Line[0] == Battle). Only living ones.</summary>
+        public IReadOnlyList<Battle> Line => line;
+        /// <summary>The monsters in sight as the screen reads them, the one in front first.</summary>
+        public List<LineFoe> InSight => line.Select((b, i) => new LineFoe(b, i)).ToList();
+        /// <summary>Monsters still waiting past the edge.</summary>
+        public int Waiting => Chain.Count - nextIn;
+        /// <summary>The monster after the one in front (the next in sight, else the next to come), or null.</summary>
+        public MonsterDef After => line.Count > 1 ? line[1].Enemy.Def : nextIn < Chain.Count ? Chain[nextIn] : null;
+        /// <summary>Monsters that stepped into the front already hurt (HP below max), and ones that fell before reaching it.</summary>
+        public int ArrivedHurt, FellOnWay;
         /// <summary>Seconds left of the walk-in (0 = the monster is here).</summary>
         public double WalkIn { get; private set; }
         public bool Walking => WalkIn > 0;
@@ -50,16 +63,17 @@ namespace Drakepg.Rules
         public double DropTime => SecondHalf ? Rules.FastDrop : Rules.Drop;
         /// <summary>How fast the cast fills: a boss's second half, and statuses with a block-fight Cast (Chill: 20% slower).</summary>
         public double CastSpeed => (SecondHalf ? Rules.FastCast : 1) * Math.Max(.1, 1 + BlockMod("enemy", s => s.Cast));
-        /// <summary>The sum of a block-fight status number over the statuses a side carries.</summary>
-        public double BlockMod(string side, Func<BlockStatus, double> pick)
+        /// <summary>The sum of a block-fight status number over the statuses a side carries (the enemy side: the one in front).</summary>
+        public double BlockMod(string side, Func<BlockStatus, double> pick) => BlockMod(Battle, side, pick);
+        double BlockMod(Battle b, string side, Func<BlockStatus, double> pick)
         {
             double total = 0;
-            foreach (var s in Battle.Statuses(side))
-                if (Rules.Statuses != null && Rules.Statuses.TryGetValue(s.Def.Id, out var b)) total += pick(b);
+            foreach (var s in b.Statuses(side))
+                if (Rules.Statuses != null && Rules.Statuses.TryGetValue(s.Def.Id, out var x)) total += pick(x);
             return total;
         }
-        // A hit with no element on the enemy deals more while it carries a status with a block-fight Taken (Expose).
-        double Plain(string element) => (element ?? Hero.WeaponElement) == null ? 1 + BlockMod("enemy", s => s.Taken) : 1;
+        // A hit with no element on a monster deals more while it carries a status with a block-fight Taken (Expose).
+        double Plain(Battle b, string element) => (element ?? Hero.WeaponElement) == null ? 1 + BlockMod(b, "enemy", s => s.Taken) : 1;
         /// <summary>Seconds until the monster's cast lands (a walk-in counts).</summary>
         public double UntilHit => (CastTime - Cast) / CastSpeed + WalkIn;
         public double CastTime { get; private set; }
@@ -89,9 +103,12 @@ namespace Drakepg.Rules
         // Next came from the bag (an echo's block did not: it goes back only once).
         bool drawn;
         double arrivedReal, arrivedTime;
-        // The first monster's arrival waits for the first Advance (it clears Events); the next one's twist statuses wait for its arrival.
+        // The first monster's arrival waits for the first Advance (it clears Events); the others' twist statuses wait for their arrival in front.
         bool opening = true;
-        List<(string side, ActiveStatus status)> held;
+        readonly Dictionary<Battle, List<(string side, ActiveStatus status)>> held = new Dictionary<Battle, List<(string, ActiveStatus)>>();
+        readonly List<Battle> line = new List<Battle>();
+        // The Chain index of the next monster to come into sight.
+        int nextIn;
         const double Epsilon = 1e-8;
 
         /// <summary>A level 5 hero of the class with the class's armor, three potions and full HP; the build's weapon in hand.</summary>
@@ -130,6 +147,9 @@ namespace Drakepg.Rules
                 for (int n = 0; n < build.Bag[s]; n++) slots.Add(s + 1);
             bag = slots.ToArray();
             Battle = new Battle(hero, chain[0], new BlockDice(rng));
+            line.Add(Battle);
+            nextIn = 1;
+            Fill(false);
             Focus = Rules.Focus;
             StartCast();
             Arrive(false);
@@ -271,25 +291,38 @@ namespace Drakepg.Rules
             var w = Kit.Weapon;
             double scale = (flow ? 1 + Rules.Flow : 1) * (w.Run > 0 && size == w.Run && !special ? 1 + w.Bonus : 1);
             if (big) Refund(Rules.Refund);
-            // Harder against an enemy at half HP or less (Bonus on the event says it was).
+            // Harder against an enemy at half HP or less (Bonus on the event says it was). The one in front decides it.
             bool low = move.Low > 0 && Enemy.Hp <= Enemy.MaxHp / 2;
             Events.Add(new BattleEvent { Kind = special ? "special" : "run", Move = move.Name, MoveId = move.Id, Left = size, Success = flow,
                 Bonus = low ? move.Low : 0 });
+            var targets = Targets(move.Reach, size, special);
             if (move.Power != null)
             {
                 int hits = move.Hits?[n] ?? 1;
                 double power = move.Power[n] * scale * Rules.Play * (low ? 1 + move.Low : 1);
                 for (int i = 0; i < hits && Enemy.Hp > 0; i++)
-                    Events.Add(Battle.BlockStrike(move.Name, move.Element, power * Plain(move.Element), Fed(move), false, move.Blunt));
+                {
+                    // The payoff is the one in front's: a hit on one behind gets it while the one in front carries the status.
+                    var fed = Fed(move);
+                    bool paid = fed != null && Battle.Statuses("enemy").Any(s => s.Def.Id == fed.Status);
+                    foreach (var (b, place, share) in targets)
+                    {
+                        if (place > 0 && b.Enemy.Hp <= 0) continue;
+                        var e = b.BlockStrike(move.Name, move.Element, power * share * Plain(b, move.Element),
+                            place == 0 ? fed : paid ? fed : null, false, move.Blunt, place > 0 && paid);
+                        e.Place = place;
+                        Events.Add(e);
+                    }
+                }
             }
             if (move.Heal != null && move.Heal[n] > 0) Heal(JsMath.Round(Hero.MaxHp * move.Heal[n] * scale), move.Name);
             if (move.Guard != null) { Guard = Rules.GuardTime; GuardFactor = move.Guard[n]; }
             if (big && move.Shield) Shield = Rules.Shield;
             int first = Events.Count;
+            // A status for the foe goes on every monster the move reaches, each rolled at its odds; one on himself once.
             if (move.Status != null && (move.Odds == null || move.Odds[n] > 0))
-                Battle.BlockApply(Events, new Apply { Status = move.Status, Self = move.Self, Turns = move.Turns[n],
-                    Chance = move.Odds?[n] }, move.Element);
-            if (move.Extra != null) Battle.BlockApply(Events, move.Extra, move.Element);
+                Apply(targets, new Apply { Status = move.Status, Self = move.Self, Turns = move.Turns[n], Chance = move.Odds?[n] }, move.Element);
+            if (move.Extra != null) Apply(targets, move.Extra, move.Element);
             Track(first);
             if (move.Delay != null && move.Delay[n] > 0 && Enemy.Hp > 0 && !Walking)
             {
@@ -310,6 +343,43 @@ namespace Drakepg.Rules
             Phase();
             Fell();
         }
+
+        void Apply(List<(Battle b, int place, double share)> targets, Apply status, string element)
+        {
+            if (status.Self)
+            {
+                Battle.BlockApply(Events, status, element);
+                return;
+            }
+            foreach (var (b, place, _) in targets)
+            {
+                if (place > 0 && b.Enemy.Hp <= 0) continue;
+                int from = Events.Count;
+                b.BlockApply(Events, status, element);
+                for (int i = from; i < Events.Count; i++) Events[i].Place = place;
+            }
+        }
+
+        /// <summary>
+        /// The monsters a hit of this reach lands on now, with the share of the hit each takes: near the one in front;
+        /// through every one in sight, BlockData.Reach.Through by place; far a kind's run by its size, a Special all in sight
+        /// (Reach.Far, Reach.FarSpecial). A swing is one block (size 1).
+        /// </summary>
+        public List<(Battle b, int place, double share)> Targets(string reach, int size, bool special)
+        {
+            var list = new List<(Battle, int, double)> { (Battle, 0, 1.0) };
+            var r = Rules.Reach;
+            double[] shares = reach == "through" ? r.Through
+                : reach == "far" ? (special ? r.FarSpecial : r.Far[Math.Max(1, Math.Min(size, r.Far.Length)) - 1]) : null;
+            if (shares == null) return list;
+            for (int p = 1; p < line.Count && p < shares.Length; p++)
+                if (shares[p] > 0) list.Add((line[p], p, shares[p]));
+            return list;
+        }
+
+        /// <summary>How many monsters a play of this move would land on now (a kind's run of `size`, or the Special).</summary>
+        public int Reached(BlockMove move, int size, bool special) =>
+            move?.Power == null && (move?.Status == null || move.Self) ? 0 : Targets(move.Reach, size, special).Count(t => t.b.Enemy.Hp > 0);
 
         // The Payoff a hit feeds on: the move's own, or the first of its Also statuses the foe carries now (with the same bonus).
         Payoff Fed(BlockMove move)
@@ -416,28 +486,64 @@ namespace Drakepg.Rules
             StartCast();
         }
 
-        // The monster in front is down: count it, drop its statuses, and bring on the next (or the chain is won).
+        // Monsters come into sight from past the edge until BlockData.Sight stand behind the one in front. Each gets its own
+        // Battle with the hero's statuses shared and the map fight's settings; its twist statuses wait for its arrival in front.
+        void Fill(bool shown)
+        {
+            while (line.Count < 1 + Math.Max(0, Rules.Sight) && nextIn < Chain.Count)
+            {
+                var def = Chain[nextIn++];
+                var b = new Battle(Hero, def, new BlockDice(rng))
+                    { ZoneId = Battle.ZoneId, RewardScale = Battle.RewardScale, Tutorial = Battle.Tutorial };
+                held[b] = b.BlockHold();
+                b.BlockShare(Battle);
+                line.Add(b);
+                if (shown) Events.Add(new BattleEvent { Kind = "sight", Place = line.Count - 1, Move = def.Name, MoveId = def.Id,
+                    Left = Chain.Count - Beaten });
+            }
+        }
+
+        // Monsters down: one behind the front counts as beaten at once and the line closes up ("fell", at its place); the one
+        // in front is counted and dropped with its statuses, the line steps up and the next walks in ("next"), or the line is won.
         bool Fell()
         {
-            if (Won || Enemy.Hp > 0) return false;
+            if (Won) return false;
+            bool any = false;
+            for (int i = line.Count - 1; i >= 1; i--)
+            {
+                var b = line[i];
+                if (b.Enemy.Hp > 0) continue;
+                Beaten++;
+                FellOnWay++;
+                clocks.RemoveAll(c => c.Owner == b);
+                held.Remove(b);
+                line.RemoveAt(i);
+                Events.Add(new BattleEvent { Kind = "fell", Place = i, Move = b.Enemy.Def.Name, MoveId = b.Enemy.Def.Id,
+                    Left = Chain.Count - Beaten });
+                any = true;
+            }
+            if (Enemy.Hp > 0)
+            {
+                if (any) Fill(true);
+                return any;
+            }
             MonsterSeconds.Add(Real - arrivedReal);
             Beaten++;
-            clocks.RemoveAll(c => c.Side == "enemy");
+            var old = Battle;
+            clocks.RemoveAll(c => c.Owner == old);
             if (Won)
             {
                 Events.Add(new BattleEvent { Kind = "won", Move = Enemy.Def.Name, MoveId = Enemy.Def.Id });
                 return true;
             }
-            var old = Battle;
-            var next = Chain[Beaten];
-            Battle = new Battle(old.Player, next, new BlockDice(rng));
-            held = Battle.BlockHold();
-            Battle.BlockCarry(old);
+            line.RemoveAt(0);
+            Fill(true);
+            Battle = line[0];
             SecondHalf = false;
             WalkIn = Rules.WalkIn;
             Cast = 0;
             StartCast();
-            Events.Add(new BattleEvent { Kind = "next", Move = next.Name, MoveId = next.Id, Left = Chain.Count - Beaten });
+            Events.Add(new BattleEvent { Kind = "next", Move = Enemy.Def.Name, MoveId = Enemy.Def.Id, Left = Chain.Count - Beaten });
             if (!Walking) Arrive(true);
             return true;
         }
@@ -447,9 +553,16 @@ namespace Drakepg.Rules
         {
             arrivedReal = Real;
             arrivedTime = Time;
-            if (shown) Events.Add(ArriveEvent());
-            if (held != null) Battle.BlockRestore(held);
-            held = null;
+            if (shown)
+            {
+                Events.Add(ArriveEvent());
+                if (Enemy.Hp < Enemy.MaxHp) ArrivedHurt++;
+            }
+            if (held.TryGetValue(Battle, out var h))
+            {
+                Battle.BlockRestore(h);
+                held.Remove(Battle);
+            }
             int first = Events.Count;
             Events.AddRange(Battle.StartEvents);
             Track(first);
@@ -461,6 +574,8 @@ namespace Drakepg.Rules
         sealed class Clock
         {
             public string Side;
+            /// <summary>The monster's fight it ticks on (an enemy-side status), null for the hero's.</summary>
+            public Battle Owner;
             public ActiveStatus Status;
             public double End, Next;
         }
@@ -472,11 +587,12 @@ namespace Drakepg.Rules
             {
                 var e = Events[i];
                 if (e.Kind != "status") continue;
-                var clock = clocks.Find(c => c.Side == e.Target && c.Status.Def.Id == e.Status);
+                var owner = e.Target == "enemy" ? line[Math.Min(e.Place, line.Count - 1)] : null;
+                var clock = clocks.Find(c => c.Side == e.Target && c.Owner == owner && c.Status.Def.Id == e.Status);
                 if (clock == null)
                 {
-                    var statuses = Battle.Statuses(e.Target);
-                    clock = new Clock { Side = e.Target, Next = Time + Rules.Turn };
+                    var statuses = (owner ?? Battle).Statuses(e.Target);
+                    clock = new Clock { Side = e.Target, Owner = owner, Next = Time + Rules.Turn };
                     foreach (var s in statuses) if (s.Def.Id == e.Status) clock.Status = s;
                     clocks.Add(clock);
                 }
@@ -492,19 +608,33 @@ namespace Drakepg.Rules
 
         void Statuses()
         {
+            // Every monster in sight ticks on its own statuses; one that is down waits for Fell to take its clocks.
             for (int i = clocks.Count - 1; i >= 0; i--)
             {
                 var c = clocks[i];
+                var b = c.Owner ?? Battle;
+                if (c.Owner != null && b.Enemy.Hp <= 0) continue;
                 if (Time + Epsilon >= c.Next)
                 {
                     c.Next += Rules.Turn;
+                    int place = c.Owner == null ? 0 : Math.Max(0, line.IndexOf(b));
                     if (c.Status.Tick > 0)
-                        Events.Add(Battle.BlockTick(c.Side, c.Status, c.Side == "enemy" && c.Status.Element == null ? Plain(null) : 1));
-                    if ((c.Status.Def.Regen ?? 0) != 0) Events.Add(Battle.BlockRegen(c.Side, c.Status));
-                    if (Over || Enemy.Hp <= 0) return;
+                    {
+                        var e = b.BlockTick(c.Side, c.Status, c.Side == "enemy" && c.Status.Element == null ? Plain(b, null) : 1);
+                        e.Place = place;
+                        Events.Add(e);
+                    }
+                    if ((c.Status.Def.Regen ?? 0) != 0)
+                    {
+                        var e = b.BlockRegen(c.Side, c.Status);
+                        e.Place = place;
+                        Events.Add(e);
+                    }
+                    if (Over) return;
+                    if (c.Owner != null && b.Enemy.Hp <= 0) continue;
                 }
                 if (Time + Epsilon < c.End) continue;
-                Battle.BlockExpire(c.Side, c.Status);
+                b.BlockExpire(c.Side, c.Status);
                 clocks.RemoveAt(i);
             }
         }
@@ -529,6 +659,9 @@ namespace Drakepg.Rules
                 {
                     Events.Add(ArriveEvent());
                     Events.AddRange(Battle.StartEvents);
+                    for (int p = 1; p < line.Count; p++)
+                        Events.Add(new BattleEvent { Kind = "sight", Place = p, Move = line[p].Enemy.Def.Name, MoveId = line[p].Enemy.Def.Id,
+                            Left = Chain.Count });
                 }
             }
             while (realSeconds > Epsilon && !Over)
@@ -581,11 +714,14 @@ namespace Drakepg.Rules
                 {
                     Swing -= Kit.Swing;
                     for (int i = 0; i < Kit.Strikes && !Over && Enemy.Hp > 0; i++)
-                    {
-                        var e = Battle.BlockStrike(Hero.Weapon?.Name ?? Kit.Weapon.Name, null, Kit.Power * Plain(null), null, true);
-                        Events.Add(e);
-                        if (Kit.Weapon.BoltHaste && e.Kind == "hit") Drop += Rules.Haste;
-                    }
+                        foreach (var (b, place, share) in Targets(Kit.Weapon.Reach, 1, false))
+                        {
+                            if (place > 0 && b.Enemy.Hp <= 0) continue;
+                            var e = b.BlockStrike(Hero.Weapon?.Name ?? Kit.Weapon.Name, null, Kit.Power * share * Plain(b, null), null, true);
+                            e.Place = place;
+                            Events.Add(e);
+                            if (place == 0 && Kit.Weapon.BoltHaste && e.Kind == "hit") Drop += Rules.Haste;
+                        }
                 }
                 if (Over) return;
                 Fell();
@@ -607,6 +743,25 @@ namespace Drakepg.Rules
             Cover = Down(Cover, dt);
             Guard = Down(Guard, dt);
             Shield = Down(Shield, dt);
+        }
+    }
+
+    /// <summary>A monster in sight in a block fight's line, as the screen reads it (BlockFight.InSight).</summary>
+    public sealed class LineFoe
+    {
+        /// <summary>Its own fight (the hero is shared).</summary>
+        public readonly Battle Battle;
+        /// <summary>0 the one in front, then 1, 2 behind it.</summary>
+        public readonly int Place;
+        public MonsterDef Def => Battle.Enemy.Def;
+        public double Hp => Battle.Enemy.Hp;
+        public double MaxHp => Battle.Enemy.MaxHp;
+        public IReadOnlyList<ActiveStatus> Statuses => Battle.Statuses("enemy");
+
+        public LineFoe(Battle battle, int place)
+        {
+            Battle = battle;
+            Place = place;
         }
     }
 }

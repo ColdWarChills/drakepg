@@ -217,8 +217,10 @@ namespace Drakepg
 
         void Process()
         {
-            fx.Show(Fight.Events);
-            Signs(Fight.Events);
+            // What happened to the ones behind the front (Place > 0) is not drawn yet: the line's look is its own job.
+            var front = Fight.Events.Where(e => e.Place == 0).ToList();
+            fx.Show(front);
+            Signs(front);
             if (!Fight.Over || ended) return;
             // The bars show the last blow before the card comes.
             UpdateHud(0);

@@ -13,6 +13,10 @@ namespace Drakepg.Rules
             Refund, Flow, PocketRest, Defend, Rest, CleanRest, CleanFocus, Shield, GuardTime, Haste;
         /// <summary>Seconds the next monster of a chain walks in.</summary>
         public double WalkIn = 1.2;
+        /// <summary>Monsters of a line in sight behind the one in front (the rest wait past the edge).</summary>
+        public int Sight = 2;
+        /// <summary>How much of a hit reaches the monsters behind the one in front, by reach (BlockMove.Reach).</summary>
+        public BlockReach Reach = new BlockReach();
         /// <summary>Blocks of slot 1, 2 and 3 in the bag (a charm's Bag replaces it).</summary>
         public int[] Bag = { 3, 3, 3 };
         /// <summary>The hero's knob: a scale on the damage of every run and Special.</summary>
@@ -55,10 +59,25 @@ namespace Drakepg.Rules
         public double Taken;
     }
 
-    /// <summary>A scale on a monster's HP and damage (1: its own).</summary>
+    /// <summary>
+    /// A scale on a monster's HP and damage (1: its own), and how a map fight splits it into a line: Each &gt; 0 makes a line of
+    /// copies of the monster sharing its scaled HP, about Each HP a monster (at most Most of them); 0 keeps one monster.
+    /// </summary>
     public sealed class BlockScale
     {
-        public double Hp = 1, Damage = 1;
+        public double Hp = 1, Damage = 1, Each;
+        public int Most = 1;
+    }
+
+    /// <summary>
+    /// What a hit's reach does to the monsters behind the one in front, by place in the line (0 the one in front).
+    /// Through: every hit, Through[place]. Far: a kind's run of n reaches Far[n - 1][place]; a Special FarSpecial[place].
+    /// </summary>
+    public sealed class BlockReach
+    {
+        public double[] Through = { 1, .6, .35 };
+        public double[][] Far = { new double[] { 1 }, new double[] { 1, .5 }, new double[] { 1, .5, .5 } };
+        public double[] FarSpecial = { 1, 1, 1 };
     }
 
     public sealed class BlockEncounter
@@ -91,6 +110,9 @@ namespace Drakepg.Rules
     public sealed class BlockMove
     {
         public string Id, Name, Element, Status, Icon, Text;
+        /// <summary>Which monsters of the line its hits reach: near (the one in front, the default), through (less on each
+        /// one behind) or far (a bigger run or a Special also lands on those behind). BlockData.Reach has the numbers.</summary>
+        public string Reach;
         /// <summary>A kind: the skill whose book gives it in the main game (the hero owns the kind once he knows the skill); null: not from a book.</summary>
         public string Book;
         /// <summary>A Special that comes with this kind of its class (Icestorm with Frost): owned with it, never offered alone.</summary>
@@ -124,6 +146,8 @@ namespace Drakepg.Rules
     public sealed class BlockWeapon
     {
         public string Id, Name, Icon, Text;
+        /// <summary>Which monsters of the line a swing reaches (near or through; a swing is one block, so far reaches only the one in front).</summary>
+        public string Reach;
         /// <summary>The item the hero holds (its art is the weapon's picture); null keeps the class's own.</summary>
         public string Item;
         public double Swing, Power;
@@ -181,7 +205,7 @@ namespace Drakepg.Rules
         public List<BlockTier> Tiers = new List<BlockTier>();
     }
 
-    /// <summary>A stop: one chain of monsters in a room (Elite: an affix that makes each of them an Elite).</summary>
+    /// <summary>A stop: one line of monsters in a room (Elite: an affix that makes each of them an Elite).</summary>
     public sealed class BlockStop
     {
         public string Name, Room, Elite;

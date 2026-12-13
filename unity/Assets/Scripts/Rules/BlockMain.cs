@@ -80,6 +80,25 @@ namespace Drakepg.Rules
             return c;
         }
 
+        /// <summary>
+        /// The line a map fight brings: the monster as Scaled makes it, split into copies sharing its HP when its kind's block
+        /// numbers say so (BlockScale.Each: about that much HP a monster, at most Most). A boss, an Elite and a mimic keep
+        /// their size and come alone. The line pays the monster's own reward once, at its end (the last Battle's rewards).
+        /// </summary>
+        public static List<MonsterDef> Line(MonsterDef m, string roomId)
+        {
+            var one = Scaled(m, roomId);
+            var main = Db.Data.Blocks.Main;
+            if (main == null || !main.TryGetValue(Kind(m, roomId), out var s) || s.Each <= 0 || m.Boss || m.Elite != null
+                || m.ChestLoot || m.Id == "mimic")
+                return new List<MonsterDef> { one };
+            int count = Math.Max(1, Math.Min(Math.Max(1, s.Most), (int)JsMath.Round(one.Hp / s.Each)));
+            if (count == 1) return new List<MonsterDef> { one };
+            var each = one.Clone();
+            each.Hp = Math.Max(1, JsMath.Round(one.Hp / (double)count));
+            return Enumerable.Repeat(each, count).ToList();
+        }
+
         /// <summary>The story fight's reward scale (BattleScreen.Enter): a boss no quest wants is a rematch, a gate guard never is.</summary>
         public static double RewardScale(Player hero, MonsterDef monster, string roomId)
         {
@@ -94,7 +113,7 @@ namespace Drakepg.Rules
             Db.HasRoom(roomId) && Travel.IsGuard(Db.Room(roomId)) && !hero.Data.GuardsBeaten.Contains(roomId);
 
         /// <summary>
-        /// A map fight against one monster, ready to run: this hero as he stands (HP, gear, bag), his build, the story fight's
+        /// A map fight against the line a monster brings (Line), ready to run: this hero as he stands (HP, gear, bag), his build, the story fight's
         /// settings on its Battle. A gate guard's lesson gives one Health Potion to a hero with none (`potionGiven`).
         /// </summary>
         public static BlockFight Start(Player hero, MonsterDef monster, string zoneId, string roomId, IRng rng, bool board,
@@ -107,10 +126,13 @@ namespace Drakepg.Rules
                 hero.AddItem("health_potion", 1);
                 potionGiven = true;
             }
-            var f = new BlockFight(hero, Build(hero), new[] { Scaled(monster, roomId) }, rng, board, roomId);
-            f.Battle.ZoneId = zoneId;
-            f.Battle.RewardScale = RewardScale(hero, monster, roomId);
-            f.Battle.Tutorial = lesson;
+            var f = new BlockFight(hero, Build(hero), Line(monster, roomId), rng, board, roomId);
+            foreach (var b in f.Line)
+            {
+                b.ZoneId = zoneId;
+                b.RewardScale = RewardScale(hero, monster, roomId);
+                b.Tutorial = lesson;
+            }
             return f;
         }
     }

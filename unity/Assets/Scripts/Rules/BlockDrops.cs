@@ -21,8 +21,9 @@ namespace Drakepg.Rules
             public BlockBot.Style Style;
             /// <summary>Won% roads won; Mon s a stop monster from arrival to death; End s the end fight's monster; HPe the
             /// hero's HP at the end of the end fight (roads that got there); Pots potions drunk; R1..R3 runs played; Spec
-            /// Specials; Fight s real seconds of fighting a road (walk-ins in); Def Defends; Casts monster casts that went off; Slow seconds of slowed time; Lost blocks lost.</summary>
-            public double Won, Fight, Mon, End, HpEnd, Pots, R1, R2, R3, Spec, Def, Casts, Slow, Lost;
+            /// Specials; Fight s real seconds of fighting a road (walk-ins in); Def Defends; Casts monster casts that went off; Slow seconds of slowed time; Lost blocks lost; Hurt monsters a road that stepped into the front hurt; Fell monsters a
+            /// road that fell on the way (behind the front).</summary>
+            public double Won, Fight, Mon, End, HpEnd, Pots, R1, R2, R3, Spec, Def, Casts, Slow, Lost, Hurt, Fell;
         }
 
         /// <summary>The starting build first, then one variant per drop (three for a kind), with a label each.</summary>
@@ -100,11 +101,13 @@ namespace Drakepg.Rules
                     row.Casts += f.Casts;
                     row.Slow += f.SlowTime;
                     row.Lost += f.Lost;
+                    row.Hurt += f.ArrivedHurt;
+                    row.Fell += f.FellOnWay;
                 }
             }
             row.Won = 100 * row.Won / roads;
             row.Fight /= roads; row.Pots /= roads; row.R1 /= roads; row.R2 /= roads; row.R3 /= roads; row.Spec /= roads; row.Def /= roads;
-            row.Casts /= roads; row.Slow /= roads; row.Lost /= roads;
+            row.Casts /= roads; row.Slow /= roads; row.Lost /= roads; row.Hurt /= roads; row.Fell /= roads;
             row.Mon = mon.Count > 0 ? mon.Average() : double.NaN;
             row.End = end.Count > 0 ? end.Average() : double.NaN;
             row.HpEnd = hpEnd.Count > 0 ? hpEnd.Average() : double.NaN;
@@ -120,8 +123,8 @@ namespace Drakepg.Rules
             uint seedBase = 30000, bool csv = false, string onlyLabel = null, bool orders = false)
         {
             var text = new StringBuilder();
-            const string head = "class,build,tier,bot,won,fight_s,mon_s,end_s,hp_end,pots,r1,r2,r3,spec,def,casts,slow_s,lost";
-            text.Append(csv ? head : "Class    Build                 T Bot     Won%  Mon s  End s   HPe  Pots    R1    R2    R3  Spec   Def Casts Slow s  Lost")
+            const string head = "class,build,tier,bot,won,fight_s,mon_s,end_s,hp_end,pots,r1,r2,r3,spec,def,casts,slow_s,lost,hurt,fell";
+            text.Append(csv ? head : "Class    Build                 T Bot     Won%  Mon s  End s   HPe  Pots    R1    R2    R3  Spec   Def Casts Slow s  Lost  Hurt  Fell")
                 .Append('\n');
             string F(double v, string f) => double.IsNaN(v) ? "-" : v.ToString(f, CultureInfo.InvariantCulture);
             foreach (string cls in Db.Data.Blocks.Classes.Keys)
@@ -140,13 +143,13 @@ namespace Drakepg.Rules
                             if (csv)
                                 text.Append(string.Join(",", cls, label, tier, style, F(r.Won, "F1"), F(r.Fight, "F2"), F(r.Mon, "F2"), F(r.End, "F2"),
                                     F(r.HpEnd, "F1"), F(r.Pots, "F2"), F(r.R1, "F2"), F(r.R2, "F2"), F(r.R3, "F2"), F(r.Spec, "F2"),
-                                    F(r.Def, "F2"), F(r.Casts, "F2"), F(r.Slow, "F2"), F(r.Lost, "F2"))).Append('\n');
+                                    F(r.Def, "F2"), F(r.Casts, "F2"), F(r.Slow, "F2"), F(r.Lost, "F2"), F(r.Hurt, "F2"), F(r.Fell, "F2"))).Append('\n');
                             else
                                 text.AppendFormat(CultureInfo.InvariantCulture,
-                                    "{0,-8} {1,-21} {2} {3,-6} {4,5} {5,6} {6,6} {7,5} {8,5} {9,5} {10,5} {11,5} {12,5} {13,5} {14,5} {15,6} {16,5}\n",
+                                    "{0,-8} {1,-21} {2} {3,-6} {4,5} {5,6} {6,6} {7,5} {8,5} {9,5} {10,5} {11,5} {12,5} {13,5} {14,5} {15,6} {16,5} {17,5} {18,5}\n",
                                     cls, label, tier, style, F(r.Won, "F1"), F(r.Mon, "F1"), F(r.End, "F1"), F(r.HpEnd, "F0"),
                                     F(r.Pots, "F2"), F(r.R1, "F1"), F(r.R2, "F1"), F(r.R3, "F1"), F(r.Spec, "F1"), F(r.Def, "F1"),
-                                    F(r.Casts, "F1"), F(r.Slow, "F1"), F(r.Lost, "F1"));
+                                    F(r.Casts, "F1"), F(r.Slow, "F1"), F(r.Lost, "F1"), F(r.Hurt, "F1"), F(r.Fell, "F1"));
                         }
                     }
                 }

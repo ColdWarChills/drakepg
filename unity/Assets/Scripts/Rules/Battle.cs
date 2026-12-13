@@ -22,6 +22,8 @@ namespace Drakepg.Rules
         public bool Crit, Absorbed, Success;
         public int? ShellLeft;
         public int Left;
+        /// <summary>A block fight's line: the place of the monster it happened to (0 the one in front, 1 and 2 the ones behind it in sight).</summary>
+        public int Place;
         /// <summary>heal: an item, which never ends the turn (Battle.ItemRest): the hero still acts. Not in ToString.</summary>
         public bool Free;
         /// <summary>hit: the status this hit fed on (the skill's SkillDef.Payoff fired, "COMBO!"); null when it didn't.</summary>
@@ -996,7 +998,7 @@ namespace Drakepg.Rules
         }
 
         /// <param name="opener">The opener bonus this hit may carry instead of OpenerNow (every strike of a dagger's opening Attack).</param>
-        BattleEvent Strike(string source, string move, string moveId, string damageType, string element, double power, double critBonus = 0, bool blunt = false, Payoff payoff = null, double? opener = null)
+        BattleEvent Strike(string source, string move, string moveId, string damageType, string element, double power, double critBonus = 0, bool blunt = false, Payoff payoff = null, double? opener = null, bool paid = false)
         {
             var target = Other(source);
             var atk = StatsOf(source);
@@ -1016,7 +1018,7 @@ namespace Drakepg.Rules
             if (crit) damage *= B.CritMultiplier;
 
             // Checked at each hit against the enemy's statuses right now (a multi-hit skill checks every hit).
-            var fed = source == "player" && payoff != null && effects["enemy"].Any(s => s.Def.Id == payoff.Status) ? payoff : null;
+            var fed = source == "player" && payoff != null && (paid || effects["enemy"].Any(s => s.Def.Id == payoff.Status)) ? payoff : null;
             var land = Land(source, target, damageType, element, damage, blunt, null, fed?.Bonus ?? 0, source == "player" ? (opener ?? OpenerNow) : 0);
             if (land.Spends) openerSpent = true;
             var effect = land.Effect;
