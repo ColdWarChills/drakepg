@@ -252,6 +252,8 @@ namespace Drakepg
                 Wash(XOf(foes.Count - 1));
             });
             tideHeal = life + TideBack;
+            // its Regen shows once the wash has brought it
+            regenHold = kindClock + tideHeal;
         }
 
         static readonly long[] Sea = { 0x2a6cb8, 0x5aa8e6, 0xbfe8fb, 0xffffff };
@@ -332,13 +334,22 @@ namespace Drakepg
                 Gesture(n == 3);
                 return;
             }
+            int id = BodyStart();
             bodyX.Set(.06f, 18, .11f, 4);
             bodyLean.Set(.06f, 7, .11f, -1);
             Sfx.Play("swish");
-            Anim.After(TrickFeint * .9f, () => Ghost(.45f, .22f));
-            Anim.After(TrickFeint, () => BodyFor("trick", false, n, n == 3, null));
+            // each step only while nothing else has taken his body over meanwhile
+            Anim.After(TrickFeint * .9f, () => { if (id == gesture) Ghost(.45f, .22f); });
+            int jab = -1;
+            Anim.After(TrickFeint, () =>
+            {
+                if (id != gesture) return;
+                BodyFor("trick", false, n, n == 3, null);
+                jab = gesture;
+            });
             Anim.After(TrickFeint + .1f, () =>
             {
+                if (jab != gesture) return;
                 trickSnap = CopySnap(doll?.Snapshot());
                 if (trickSnap == null || hero.Body == null) return;
                 var b = hero.Body.transform;
@@ -371,6 +382,7 @@ namespace Drakepg
         GameObject evade;
         SpriteRenderer evadeR;
         Texture2D evadeTex;
+        Sprite snapSprite;
         float evadeAge, evadeOff;
         Vector3 evadeAt;
         static readonly Color Lilac = new Color(.8f, .72f, 1f);
@@ -379,6 +391,8 @@ namespace Drakepg
         Sprite CopySnap(Sprite src)
         {
             if (src == null) return null;
+            // a copy standing now keeps its picture (it shares the one texture)
+            if (evadeR != null && snapSprite != null && evadeR.sprite == snapSprite) return null;
             var tx = src.texture;
             if (doll != null && hero.Body != null && src == hero.Body.sprite) return null;
             if (evadeTex == null || evadeTex.width != tx.width || evadeTex.height != tx.height || evadeTex.format != tx.format || evadeTex.mipmapCount != tx.mipmapCount)
@@ -389,8 +403,11 @@ namespace Drakepg
                 evadeTex.Apply(false, true);
             }
             Graphics.CopyTexture(tx, evadeTex);
+            // one sprite on the one texture at a time: the last one goes (a copy still showing is about to be replaced)
+            if (snapSprite != null) Object.Destroy(snapSprite);
             var r = src.rect;
-            return Sprite.Create(evadeTex, r, new Vector2(src.pivot.x / r.width, src.pivot.y / r.height), src.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+            snapSprite = Sprite.Create(evadeTex, r, new Vector2(src.pivot.x / r.width, src.pivot.y / r.height), src.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+            return snapSprite;
         }
 
         void StepEvade(float dt)
@@ -520,13 +537,13 @@ namespace Drakepg
         // --- Regen: a soft green pulse round him while it lasts (any source) ---
 
         bool regenOn;
-        float regenNext;
+        float regenNext, regenHold;
 
         void StepRegen(float dt)
         {
             var has = HeroHas("regen");
             if (has == null) return;
-            if (has == true && !f.Over)
+            if (has == true && !f.Over && kindClock >= regenHold)
             {
                 if (!regenOn) { regenOn = true; regenNext = .35f; }
                 regenNext -= dt;

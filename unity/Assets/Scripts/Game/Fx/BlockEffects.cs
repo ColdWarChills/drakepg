@@ -152,40 +152,44 @@ namespace Drakepg
 
         // Where a place in the line stands: each one behind its neighbour by both half widths (as drawn at their sizes) and a
         // gap, so every outline reads whole. When the ones in sight would run into the right edge's frame (the last one not
-        // whole EdgeClear in from it, or its bar cut), the gaps close up evenly, never below the one behind showing nearly half of itself. Past the last
-        // one the same step goes on.
-        readonly float[] gaps = new float[9];
+        // whole EdgeClear in from it, or its bar cut), the gaps close up from the back first (the front pair keeps its room
+        // longest), never below the one behind showing nearly half of itself. Past the last one the same step goes on.
+        readonly float[] gaps = new float[9], lows = new float[9], used = new float[9];
         float SlotX(float slot)
         {
             if (slot <= 0 || lineUp.Count == 0) return Target;
-            float prev = FoeWidth(lineUp[0]), full = 0, least = 0, room = 0;
+            float prev = FoeWidth(lineUp[0]), full = 0, room = 0;
             int sight = Mathf.Min(lineUp.Count - 1, 2);
             for (int i = 1; i < 9; i++)
             {
                 float w = i < lineUp.Count ? FoeWidth(lineUp[i]) : prev;
                 float pw = prev * SlotScale(i - 1), ww = w * SlotScale(i);
                 gaps[i] = (pw + ww) / 2 + LineGap;
+                lows[i] = Mathf.Min(gaps[i], pw / 2 - ww * .05f);
+                used[i] = gaps[i];
                 if (i <= sight)
                 {
                     full += gaps[i];
-                    least += Mathf.Min(gaps[i], pw / 2 - ww * .05f);
                     // the last one whole and clear of the edge's frame, its bar always whole
                     if (i == sight) room = Design.Width - Mathf.Max(ww / 2 + EdgeClear, BarW / 2 + 10) - Target;
                 }
                 prev = w;
             }
-            // squeezed between the least the gaps may be and the whole gap
-            float k = full > room && full > least ? Mathf.Clamp01((room - least) / (full - least)) : 1;
+            // too long: closed up from the back, each gap down to its least before the one in front of it gives any
+            float need = full - room, k = 1;
+            for (int i = sight; i >= 1 && need > 0; i--)
+            {
+                float take = Mathf.Min(need, gaps[i] - lows[i]);
+                used[i] = gaps[i] - take;
+                need -= take;
+                if (i == sight && gaps[i] > lows[i]) k = (used[i] - lows[i]) / (gaps[i] - lows[i]);
+            }
             float x = Target;
-            prev = FoeWidth(lineUp[0]);
             for (int i = 1; i < 9; i++)
             {
-                float w = i < lineUp.Count ? FoeWidth(lineUp[i]) : prev;
-                float pw = prev * SlotScale(i - 1), ww = w * SlotScale(i);
-                float low = Mathf.Min(gaps[i], pw / 2 - ww * .05f), gap = low + (gaps[i] - low) * k;
+                float gap = i <= sight ? used[i] : lows[i] + (gaps[i] - lows[i]) * k;
                 if (slot <= i) return x + gap * (slot - (i - 1));
                 x += gap;
-                prev = w;
             }
             return x;
         }
