@@ -299,7 +299,7 @@ namespace Drakepg.Rules
             if (move.Power != null)
             {
                 int hits = move.Hits?[n] ?? 1;
-                double power = move.Power[n] * scale * Rules.Play * (low ? 1 + move.Low : 1);
+                double power = move.Power[n] * Kit.Hits * scale * Rules.Play * (low ? 1 + move.Low : 1);
                 for (int i = 0; i < hits && Enemy.Hp > 0; i++)
                 {
                     // The payoff is the one in front's: a hit on one behind gets it while the one in front carries the status.

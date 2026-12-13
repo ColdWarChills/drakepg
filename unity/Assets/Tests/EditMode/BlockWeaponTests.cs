@@ -118,6 +118,22 @@ namespace Drakepg.Tests
             Assert.AreEqual("wpn_darts", item.Art);
         }
 
+        [Test] public void EachDartsItemMatchesTheDaggerBesideIt()
+        {
+            // The road II chest's Darts: the Rusty Dagger the rogue holds when he opens it; the shop's: the Hunting Knife beside it.
+            foreach (var (darts, dagger) in new[] { ("darts", "rusty_dagger"), ("trapper_darts", "hunting_knife") })
+            {
+                var a = Db.Item(darts);
+                var b = Db.Item(dagger);
+                CollectionAssert.AreEqual(b.Damage, a.Damage, darts);
+                Assert.AreEqual(b.DamageType, a.DamageType, darts);
+                Assert.AreEqual(b.Tier, a.Tier, darts);
+                CollectionAssert.AreEqual(b.Stats, a.Stats, darts);
+                Assert.AreEqual("darts", Db.WeaponKind(a));
+                Assert.AreEqual(.65, a.Grip);
+            }
+        }
+
         [Test] public void ADartReachesTheOneBehindAtHalf()
         {
             var f = Line("darts");

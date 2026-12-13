@@ -1632,8 +1632,11 @@
    ],
    "damageType": "pierce",
    "art": "wpn_darts",
-   "grip": 0.85,
+   "grip": 0.65,
    "size": 0.3,
+   "stats": {
+    "dex": 1
+   },
    "kind": "darts"
   },
   {
@@ -1712,6 +1715,26 @@
     "dex": 1
    },
    "kind": "dagger"
+  },
+  {
+   "id": "trapper_darts",
+   "type": "weapon",
+   "tier": 1,
+   "name": "Trapper's Darts",
+   "description": "Thrown from the shoulder. The hunting knife's weight, in three.",
+   "price": 110,
+   "damage": [
+    6,
+    10
+   ],
+   "damageType": "pierce",
+   "art": "wpn_darts",
+   "grip": 0.65,
+   "size": 0.32,
+   "stats": {
+    "dex": 1
+   },
+   "kind": "darts"
   },
   {
    "id": "cinder_fang",
@@ -10284,6 +10307,7 @@
        "recall_scroll",
        "iron_sword",
        "hunting_knife",
+       "trapper_darts",
        "oak_staff",
        "leather_armor",
        "leather_cap",

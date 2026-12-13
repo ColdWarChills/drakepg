@@ -91,6 +91,12 @@ namespace Drakepg.Rules
     public sealed class BlockClass
     {
         public Dictionary<string, int> Points;
+        /// <summary>
+        /// One number for all the class's own hits (its kinds' and Specials' power; not the weapon's swing, statuses or heals):
+        /// the weapon kinds are worth the same in every hand, so each class's strength is set here, and its moves keep their
+        /// sizes against each other.
+        /// </summary>
+        public double Hits = 1;
         public List<BlockMove> Kinds = new List<BlockMove>();
         public List<BlockMove> Specials = new List<BlockMove>();
         public List<BlockWeapon> Weapons = new List<BlockWeapon>();

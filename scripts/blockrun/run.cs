@@ -13,6 +13,7 @@
 //   class=warrior|mage|rogue  tier=1|2  bot=idle|plain|good  roads=200  seed=30000  road=thornwood   (omit = all)
 //   kinds=a,b,c  special=id  weapon=id  charms=a,b      the build (needs class=; the rest stays the class's start); mode=main: books only
 //   wield=<weapon kind>  wielditem=<item id>          mode=main: every hero swings that kind's way with his own item / holds that item
+//   hits.<class>=x                                     the class's number on its own kinds' and Specials' hits
 //   w.<weapon id>.<number field>=value                 a block weapon's own numbers, e.g. w.darts.odds=0.2 w.staff.power=0.25
 //   <any number field of BlockData>=value             e.g. drop=1.5 slots=9 play=1.1
 //   tier<N>.level=n  tier<N>.hp=x                      a tier's level shift and HP scale
@@ -72,6 +73,12 @@ class Run
                         else if (part[2] == "each") sc.Each = Num(value);
                         else if (part[2] == "most") sc.Most = (int)Num(value);
                         else throw new Exception("unknown " + key);
+                        break;
+                    }
+                    if (key.StartsWith("hits."))
+                    {
+                        // hits.<class>=x: the class's number on its own hits (BlockClass.Hits).
+                        b.Classes[key.Substring(5)].Hits = Num(value);
                         break;
                     }
                     if (key.StartsWith("w."))
