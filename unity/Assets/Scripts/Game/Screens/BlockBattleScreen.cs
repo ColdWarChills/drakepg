@@ -34,7 +34,9 @@ namespace Drakepg
         readonly string[] last = new string[2];
         readonly List<(Label label, Func<double> left)>[] chips = { new List<(Label, Func<double>)>(), new List<(Label, Func<double>)>() };
         double oldHp = -1, oldEnemy = -1;
-        int shownBeaten = -1;
+        // The monster in front the sheet shows (a new one takes the sheet once it has walked in), and the line its pips show.
+        Battle shownFront;
+        string shownPips;
         MonsterDef shown;
         double shownMax;
         bool ended, paused, slowing, gaveUp;
@@ -172,7 +174,7 @@ namespace Drakepg
             var f = Fight;
             shown = f.Enemy.Def;
             shownMax = f.Enemy.MaxHp;
-            shownBeaten = f.Beaten;
+            shownFront = f.Battle;
             var m = shown;
             enemyName.text = m.Name;
             enemyName.style.fontSize = m.Name.Length > 18 ? 24 : 29;
@@ -183,8 +185,21 @@ namespace Drakepg
             if ((m.WeakTo?.Poison ?? 0) > 0) weak.Add("Poison");
             weakText.text = weak.Count > 0 ? "Weak: " + string.Join(", ", weak) : "";
             oldEnemy = -1;
+            shownPips = null;
+            Pips();
+        }
+
+        // The line as it stands, one pip a monster: the beaten (dim), the one in front (filled), the ones in sight behind it
+        // (a ring with a dot), the ones still waiting past the edge (an empty ring). Redrawn when any of these changes.
+        void Pips()
+        {
+            var f = Fight;
+            int n = f.Chain.Count, sight = Math.Max(0, f.Line.Count - 1), wait = f.Waiting;
+            int beaten = Math.Max(0, n - f.Line.Count - wait);
+            string key = $"{beaten}|{sight}|{wait}";
+            if (key == shownPips) return;
+            shownPips = key;
             pips.Clear();
-            int n = f.Chain.Count;
             if (n > 1)
             {
                 const float size = 13, step = 19;
@@ -193,11 +208,14 @@ namespace Drakepg
                 Ui.Size(pips, step * (n - 1) + size + 8, 22);
                 for (int i = 0; i < n; i++)
                 {
-                    bool done = i < f.Beaten, now = i == f.Beaten;
+                    bool done = i < beaten, now = i == beaten, seen = i > beaten && i <= beaten + sight;
                     Ui.Rect(pips, 4 + step * i, 4, size, size, done ? Felt.TextDim : now ? Felt.Bad : new Color(0, 0, 0, 0), size / 2, 2,
                         done ? Felt.TextDim : Felt.Bad);
+                    if (seen) Ui.Rect(pips, 4 + step * i + 3.5f, 7.5f, size - 7, size - 7, Felt.Bad, (size - 7) / 2);
                 }
-                Tooltip.Attach(pips, $"Monster {Math.Min(n, f.Beaten + 1)} of {n}", n - f.Beaten > 1 ? $"Then: {f.After?.Name}" : "The last of this stop");
+                string body = sight > 0 ? $"Behind it: {string.Join(", ", f.Line.Skip(1).Select(b => b.Enemy.Def.Name))}" : "None behind it";
+                body += wait > 0 ? $"\nStill to come: {wait}" : "\nNone still to come";
+                Tooltip.Attach(pips, $"{sight + 1} in sight   ·   {n - beaten} left of {n}", body);
                 phase.style.left = x0 - 14;
             }
             else
@@ -217,10 +235,10 @@ namespace Drakepg
 
         void Process()
         {
-            // What happened to the ones behind the front (Place > 0) is not drawn yet: the line's look is its own job.
-            var front = Fight.Events.Where(e => e.Place == 0).ToList();
-            fx.Show(front);
-            Signs(front);
+            // Every event goes to the stage: what happened to the ones behind is drawn at them (BattleEvent.Place).
+            var events = Fight.Events.ToList();
+            fx.Show(events);
+            Signs(events.Where(e => e.Place == 0).ToList());
             if (!Fight.Over || ended) return;
             // The bars show the last blow before the card comes.
             UpdateHud(0);
@@ -292,13 +310,15 @@ namespace Drakepg
         void UpdateHud(float dt)
         {
             var f = Fight;
-            if (!f.Walking && f.Beaten != shownBeaten && !f.Won) ShowEnemy();
+            bool newFront = f.Battle != shownFront;
+            if (!f.Walking && newFront && !f.Won) ShowEnemy();
+            if (!f.Won) Pips();
             if (oldHp != f.Hero.Hp) hp.SetValue(oldHp = f.Hero.Hp, f.Hero.MaxHp);
             // During a walk-in the one that fell stays on the sheet at 0 until the next arrives.
             // A blow's damage shows on the bar when the stage shows it landing (BlockEffects.Held).
-            double foeHp = Math.Min((f.Beaten != shownBeaten ? 0 : f.Enemy.Hp) + (fx?.Held ?? 0), f.Beaten != shownBeaten ? shownMax : f.Enemy.MaxHp);
+            double foeHp = Math.Min((newFront ? 0 : f.Enemy.Hp) + (fx?.Held ?? 0), newFront ? shownMax : f.Enemy.MaxHp);
             if ((fx?.Held ?? 0) > 0 && oldEnemy >= 0) foeHp = Math.Min(foeHp, oldEnemy);
-            if (oldEnemy != foeHp) enemy.SetValue(oldEnemy = foeHp, f.Beaten != shownBeaten ? shownMax : f.Enemy.MaxHp);
+            if (oldEnemy != foeHp) enemy.SetValue(oldEnemy = foeHp, newFront ? shownMax : f.Enemy.MaxHp);
             swing.style.width = 347 * Mathf.Clamp01((float)(f.Swing / f.Kit.Swing));
             clock.text = $"{(int)f.Time / 60}:{(int)f.Time % 60:00}";
             mode.SetText(f.Board ? "Special: Board" : "Special: Pocket");

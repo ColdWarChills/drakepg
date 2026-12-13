@@ -743,12 +743,13 @@ namespace Drakepg.EditorTools
             var steps = plays.Split(',').Select(s => s.Trim()).Where(s => s.Length > 0).Select(s =>
             {
                 if (s.StartsWith("s@") || s.StartsWith("d@") || s.StartsWith("c@"))
-                    return (slot: s[0] == 's' ? -1 : s[0] == 'd' ? -2 : -3, run: 0, t: float.Parse(s.Substring(2), System.Globalization.CultureInfo.InvariantCulture), hp: -1.0);
+                    return (slot: s[0] == 's' ? -1 : s[0] == 'd' ? -2 : -3, run: 0, t: float.Parse(s.Substring(2), System.Globalization.CultureInfo.InvariantCulture), hp: -1.0, behind: (string)null);
                 var hpPart = s.Split(':');
                 var at = hpPart[0].Split('@');
                 var sr = at[0].Split('x');
                 return (slot: int.Parse(sr[0]), run: int.Parse(sr[1]), t: float.Parse(at[1], System.Globalization.CultureInfo.InvariantCulture),
-                    hp: hpPart.Length > 1 ? double.Parse(hpPart[1], System.Globalization.CultureInfo.InvariantCulture) : -1);
+                    hp: hpPart.Length > 1 ? double.Parse(hpPart[1].Split('/')[0], System.Globalization.CultureInfo.InvariantCulture) : -1,
+                    behind: hpPart.Length > 1 && hpPart[1].Contains('/') ? hpPart[1].Substring(hpPart[1].IndexOf('/') + 1) : null);
             }).ToList();
             StageLog += $"; monster {f.Enemy.Def.Name} ({f.Beaten + 1} of {f.Chain.Count})";
             UnityEngine.Random.InitState((int)seed);
@@ -767,6 +768,13 @@ namespace Drakepg.EditorTools
                 {
                     var p = steps[next++];
                     if (p.hp > 0) f.Enemy.Hp = p.hp;
+                    // ":front/second/third" sets the ones behind in the line too (a line of monsters)
+                    if (p.behind != null)
+                    {
+                        var hps = p.behind.Split('/');
+                        for (int k = 0; k < hps.Length && k + 1 < f.Line.Count; k++)
+                            f.Line[k + 1].Enemy.Hp = Math.Min(f.Line[k + 1].Enemy.MaxHp, double.Parse(hps[k], System.Globalization.CultureInfo.InvariantCulture));
+                    }
                     if (p.slot == -1)
                     {
                         // the swing a quarter second off, the clock left to run to it
@@ -804,7 +812,7 @@ namespace Drakepg.EditorTools
                         ActOn(bs, () => f.Play(0));
                         StageLog += $"; {t:0.00}s played {f.Kit.Kinds[p.slot - 1].Id} x{p.run}";
                     }
-                    StageLog += $" (hp {f.Enemy.Hp:0}, over {f.Over})";
+                    StageLog += $" (hp {f.Enemy.Hp:0}" + (f.Line.Count > 1 ? $", behind {string.Join("/", f.Line.Skip(1).Select(x => x.Enemy.Hp.ToString("0")))}" : "") + $", waiting {f.Waiting}, over {f.Over})";
                 }
                 yield return new WaitForEndOfFrame();
                 var tex = ScreenCapture.CaptureScreenshotAsTexture();
