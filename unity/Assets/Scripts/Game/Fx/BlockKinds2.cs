@@ -428,6 +428,20 @@ namespace Drakepg
             if (fl > 1.2f) a *= .45f + .55f * Mathf.Abs(Mathf.Cos((fl - 1.2f) * 31));
             var light = hero.Light;
             evadeR.color = new Color(light.r * Lilac.r, light.g * Lilac.g, light.b * Lilac.b, a * pop);
+            // once he is home the copy stands clear of him: ahead if there is room before the front monster, else behind
+            if (Mathf.Abs(bodyX.Now) < 4 && hero.Body != null)
+            {
+                const float Clear = 110;
+                float hx = Design.FromWorld(hero.Body.transform.position).x;
+                var at = Design.FromWorld(evadeAt);
+                float ahead = hx + Clear, room = foe != null && !foe.Fallen ? foe.X - FoeWidth(foe) * .5f - 45 : 9999;
+                // on him, or a monster stepped up on it
+                if (Mathf.Abs(at.x - hx) < Clear - 1 || at.x > room + 1)
+                {
+                    float want = ahead <= room ? ahead : hx - Clear;
+                    evadeAt = Design.World(Mathf.MoveTowards(at.x, want, 380 * dt), at.y, evadeAt.z);
+                }
+            }
             evade.transform.position = evadeAt + new Vector3(Mathf.Sin(evadeAge * 2.1f) * 2.5f / Design.PixelsPerUnit, 0, 0);
             evadeR.sortingOrder = hero.Order - 1;
             if (has == false || f.Over)
@@ -497,7 +511,7 @@ namespace Drakepg
 
         // ------------------------------------------------------------------ Bandage
 
-        static readonly int[] StripsOf = { 7, 10, 14 };
+        static readonly int[] WrapsOf = { 4, 5, 6 };
 
         // He gathers in; strips of cloth spiral up round him from his feet to his chest, drawing in tight, and are gone.
         void BandageHero(Foe t, int n)
@@ -507,29 +521,25 @@ namespace Drakepg
             else Gesture(n == 3);
             Sfx.Play("crinkle");
             float x0 = FeetX + 8;
-            int count = StripsOf[s];
-            float top = Ground - hero.TopY * (.62f + .06f * s);
+            int count = WrapsOf[s];
+            // up his middle from the hips to the chest, each turn a little narrower than his body there, tipped this way and
+            // that like a spiral; they pop on bottom to top, hold, and fade
+            float low = Ground - hero.TopY * .37f, top = Ground - hero.TopY * .72f;
             for (int i = 0; i < count; i++)
             {
-                var r = Take("cloth", 0xffffff, 1, hero.Order + 2);
-                float u0 = (float)i / count;
-                float a0 = u0 * Mathf.PI * 2 * (1.6f + .3f * s);
-                float y0 = Mathf.Lerp(Ground - 18, top, u0);
-                float rx0 = 70 + 8 * s, rx1 = 34;
-                float delay = u0 * (.22f + .05f * s);
-                float life = .55f + .1f * s;
+                var r = Take("wrap", 0xffffff, 1, hero.Order + 2);
+                float u0 = count == 1 ? 0 : (float)i / (count - 1);
+                float y = Mathf.Lerp(low, top, u0), deg = (i % 2 == 0 ? -7 : 6) + Random.Range(-2, 2f);
+                float wide = Mathf.Lerp(.78f, .92f, u0) * (1 + .06f * s);
+                int side = i % 2 == 0 ? -1 : 1;
+                float delay = .06f + i * (.07f - .01f * s);
+                float life = .75f + .1f * s;
                 Play(r, life, u =>
                 {
-                    // swung in from wide to tight, turning round him
-                    float e = 1 - (1 - u) * (1 - u);
-                    float a = a0 + e * Mathf.PI * 1.2f;
-                    float rx = Mathf.Lerp(rx0, rx1, e);
-                    float x = x0 + Mathf.Cos(a) * rx, y = y0 + Mathf.Sin(a) * 10;
-                    r.sortingOrder = Mathf.Sin(a) > 0 ? hero.Order + 2 : hero.Order - 2;
-                    // seen from the side as it turns: long in front and behind, short at the sides
-                    float face = Mathf.Abs(Mathf.Sin(a)) * .8f + .2f;
-                    float grow = Mathf.Min(1, u / .15f);
-                    Place(r, x, y, -8 + 10 * Mathf.Cos(a), 1.1f * face * grow, .9f * grow);
+                    float pop = Mathf.Min(1, u / .16f), e = 1 - (1 - pop) * (1 - pop) * (1 - pop);
+                    // drawn round from one side: narrow and off to that side, then across him
+                    float x = (doll != null && PlateAt(0, out var m, out _, out _) ? m.x : x0) + side * 18 * (1 - e);
+                    Place(r, x, y + 4 * (1 - e), deg, wide * (.25f + .75f * e), .9f * (.6f + .4f * e));
                     Alpha(r, u < .75f ? 1 : 1 - (u - .75f) / .25f);
                 }, delay);
             }
@@ -1088,7 +1098,7 @@ namespace Drakepg
             };
             Looks["bandage"] = new MoveLook
             {
-                Plays = "strips of cloth spiral up round him from his feet to his chest and draw in tight; while Regen lasts a pale green ring pulses out from his feet with two small pluses rising",
+                Plays = "turns of a bandage wrap round his middle one after another from the hips up to the chest; while Regen lasts a pale green ring pulses out from his feet with two small pluses rising",
                 Hero = (fx, t, n) => fx.BandageHero(t, n),
             };
             Looks["trick"] = new MoveLook

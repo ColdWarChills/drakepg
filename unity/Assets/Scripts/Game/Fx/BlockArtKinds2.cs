@@ -92,14 +92,24 @@ namespace Drakepg
                     break;
                 }
                 // --- Bandage ---
-                case "cloth":
+                case "wrap":
                 {
-                    // A short strip of cloth, long along x: cream, a pale rim, two thin stitched lines.
-                    c = new Canvas(-34, -12, 34, 12);
-                    var strip = Union(Segment(-26, 0, 26, 0, 13, d));
-                    c.Fill(Grow(strip, 2.5f), 0xffffff, 1);
-                    c.Fill(strip, 0xf0e4c8, 1);
-                    c.Fill(Union(Segment(-24, -4, 24, -4, 1.4f, d), Segment(-24, 4, 24, 4, 1.4f, d)), 0xc9b48e, 1);
+                    // One turn of a bandage seen from the front: a band bowed down in the middle (round his body), cream with a
+                    // pale rim, a stitched line along it.
+                    c = new Canvas(-48, -18, 48, 20);
+                    var band = new List<Func<float, float, float>>();
+                    var stitch = new List<Func<float, float, float>>();
+                    float Bow(float x) => -5 + 10 * (1 - x * x / (40f * 40f));
+                    for (int i = 0; i < 8; i++)
+                    {
+                        float xa = -40 + 10 * i, xb = xa + 10;
+                        band.Add(Segment(xa, Bow(xa), xb, Bow(xb), 9, d));
+                        if (i > 0 && i < 7) stitch.Add(Segment(xa, Bow(xa) - 1, xb, Bow(xb) - 1, 1.4f, d));
+                    }
+                    var b = Union(band.ToArray());
+                    c.Fill(Grow(b, 2.5f), 0xffffff, 1);
+                    c.Fill(b, 0xf0e4c8, 1);
+                    c.Fill(Union(stitch.ToArray()), 0xc9b48e, 1);
                     break;
                 }
                 case "plus":
