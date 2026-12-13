@@ -263,8 +263,8 @@ namespace Drakepg.Rules
             Runs[size]++;
             if (size == 1 && Kit.Weapon.SingleHaste) Drop += Rules.Haste;
             Resolve(move, size, false);
-            // Echo: after a run of 3 the next block to drop is the same kind (the block it replaces goes back in the bag).
-            if (size == 3 && Kit.Has("echo") && !Over)
+            // Echo (the charm, or a book's own): after a run of 3 the next block to drop is the same kind (the block it replaces goes back in the bag).
+            if (size == 3 && (Kit.Has("echo") || move.Echo) && !Over)
             {
                 if (drawn) left++;
                 drawn = false;
@@ -339,6 +339,20 @@ namespace Drakepg.Rules
             {
                 Refund(move.Focus[n]);
                 Events.Add(new BattleEvent { Kind = "focus", Move = move.Name, MoveId = move.Id, Bonus = move.Focus[n] });
+            }
+            // Rallying Roar: blocks of the first kind drop at once, from outside the bag (the wand's burst, on a book).
+            if (move.Bring != null && move.Bring[n] > 0 && !Over)
+            {
+                for (int i = 0; i < move.Bring[n]; i++)
+                    if (row.Count < Rules.Slots) row.Add(1);
+                    else { Lost++; Events.Add(new BattleEvent { Kind = "full" }); }
+                Events.Add(new BattleEvent { Kind = "burst", Move = move.Name, MoveId = Kit.Kinds[0].Id, Left = move.Bring[n] });
+            }
+            // Shadowstep: the next blocks from the bag drop at once (the drop timer keeps its count).
+            if (move.Pull != null && move.Pull[n] > 0 && !Over)
+            {
+                for (int i = 0; i < move.Pull[n]; i++) DropBlock();
+                Events.Add(new BattleEvent { Kind = "pull", Move = move.Name, MoveId = move.Id, Left = move.Pull[n] });
             }
             Phase();
             Fell();

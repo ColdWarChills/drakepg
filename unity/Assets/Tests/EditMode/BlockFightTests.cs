@@ -313,6 +313,73 @@ namespace Drakepg.Tests
             Assert.AreEqual("enemy", tick.Target);
         }
 
+        // A hero of the class carrying these books (the start's for any left null) against `count` Thornhearts in a line.
+        BlockFight Built(string cls, string special, string[] kinds, int count = 1)
+        {
+            var ids = Db.Data.Blocks.Classes[cls].Start.Clone();
+            if (kinds != null) ids.Kinds = kinds.ToList();
+            if (special != null) ids.Special = special;
+            var build = BlockBuild.Of(cls, ids);
+            return new BlockFight(BlockFight.Starter(cls, build), build, Enumerable.Repeat(Db.Monster("thornheart"), count).ToList(), dice);
+        }
+
+        // Batch 2 (docs/BOOKS_SPEC.md 2): Rallying Roar's run of 3 heals and drops 2 of the first kind at once.
+        [Test] public void RallyingRoarDropsBlocksOfTheFirstKind()
+        {
+            var f = Built("warrior", null, new[] { "strike", "guard", "rally" });
+            f.Hero.Data.Hp = f.Hero.MaxHp / 2;
+            Set(f, 2, 3, 3, 3);
+            Assert.IsTrue(f.Play(1));
+            CollectionAssert.AreEqual(new[] { 2, 1, 1 }, f.Row.ToList());
+            Assert.AreEqual(2, f.Events.Single(e => e.Kind == "burst").Left);
+            Assert.Greater(f.Hero.Hp, f.Hero.MaxHp / 2);
+            // A run of 1 drops none.
+            Set(f, 3);
+            f.Advance(1, false);
+            int count = f.Row.Count;
+            Assert.IsTrue(f.Play(count - 1));
+            Assert.AreEqual(count - 1, f.Row.Count);
+        }
+
+        // Shadowstep: the Special makes him Evasive and the next two blocks of the bag drop at once.
+        [Test] public void ShadowstepDropsTheNextTwoBlocksAtOnce()
+        {
+            var f = Built("rogue", "shadowstep", null);
+            Set(f);
+            int next = f.Next;
+            for (int i = 0; i < 3; i++) f.Pocket[i] = f.Kit.Special.Pattern[i];
+            Assert.IsTrue(f.Fire());
+            Assert.AreEqual(2, f.Row.Count);
+            Assert.AreEqual(next, f.Row[0]);
+            Assert.AreEqual(2, f.Events.Single(e => e.Kind == "pull").Left);
+            Assert.IsTrue(f.Battle.Statuses("player").Any(s => s.Def.Id == "evasive"));
+        }
+
+        // Sunburst: a run of 3 makes the next block a Sunburst (its own echo, no charm); a run of 2 does not.
+        [Test] public void SunburstsRunOfThreeBringsAnother()
+        {
+            var f = Built("mage", null, new[] { "sunburst", "wind", "support" });
+            Assert.IsFalse(f.Kit.Has("echo"));
+            Set(f, 1, 1, 2);
+            f.Play(0);
+            Assert.IsFalse(f.Events.Any(e => e.Kind == "echo"));
+            f.Advance(1, false);
+            Set(f, 1, 1, 1);
+            f.Play(0);
+            Assert.AreEqual(1, f.Next);
+            Assert.AreEqual(1, f.Events.Count(e => e.Kind == "echo"));
+        }
+
+        // Sand Toss goes through: a run of 3 Blinds every monster in sight.
+        [Test] public void SandTossBlindsDownTheLine()
+        {
+            var f = Built("rogue", null, new[] { "poison", "cut", "sand_toss" }, 3);
+            Assert.AreEqual(3, f.InSight.Count);
+            Set(f, 3, 3, 3);
+            Assert.IsTrue(f.Play(0));
+            Assert.IsTrue(f.InSight.All(m => m.Statuses.Any(s => s.Def.Id == "blind")));
+        }
+
         // Blind (-30% hit) on the monster reaches its cast's hit roll in the block fight, the way Chill's -15% does.
         [Test] public void BlindMakesTheMonsterMissMore()
         {

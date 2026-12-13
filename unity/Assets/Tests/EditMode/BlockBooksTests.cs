@@ -52,18 +52,18 @@ namespace Drakepg.Tests
         [Test] public void ThePoolIsHisClassBooksHeDoesNotOwn()
         {
             var mage = Player.CreateNew("Test", "mage");
-            CollectionAssert.AreEqual(new[] { "frost", "meteor", "shadow_hex", "spark", "tidal_wave" }, Ids(BlockBooks.Pool(mage)));
+            CollectionAssert.AreEqual(new[] { "frost", "meteor", "shadow_hex", "spark", "sunburst", "thunderstorm", "tidal_wave" }, Ids(BlockBooks.Pool(mage)));
             Assert.IsFalse(BlockBooks.Owns(mage, "icestorm"));
             // The Frost Lance book read: Frost is his, and Icestorm with it; neither is offered.
             mage.Data.Learned.Add("frost_lance");
             Assert.IsTrue(BlockBooks.Owns(mage, "frost"));
             Assert.IsTrue(BlockBooks.Owns(mage, "icestorm"));
-            CollectionAssert.AreEqual(new[] { "meteor", "shadow_hex", "spark", "tidal_wave" }, Ids(BlockBooks.Pool(mage)));
+            CollectionAssert.AreEqual(new[] { "meteor", "shadow_hex", "spark", "sunburst", "thunderstorm", "tidal_wave" }, Ids(BlockBooks.Pool(mage)));
             Assert.AreSame(Db.Data.Blocks.Classes["mage"].Kind("frost"), BlockBooks.GivenBy("mage", "frost_lance"));
             Assert.IsNull(BlockBooks.GivenBy("mage", "light_bolt"));
             // No other class's book is ever in it.
             var warrior = Player.CreateNew("Test", "warrior");
-            CollectionAssert.AreEqual(new[] { "bash", "iron_skin", "rend", "sunder", "warbreaker" }, Ids(BlockBooks.Pool(warrior)));
+            CollectionAssert.AreEqual(new[] { "bash", "earthshaker", "iron_skin", "rally", "rend", "sunder", "warbreaker" }, Ids(BlockBooks.Pool(warrior)));
             Assert.IsFalse(BlockBooks.Take(warrior, "frost"));
         }
 
@@ -89,6 +89,17 @@ namespace Drakepg.Tests
             var gold = rogue.Gold;
             Assert.AreEqual(10, BlockBooks.GiveGold(rogue, 10));
             Assert.Greater(rogue.Gold, gold);
+        }
+
+        // A chapter 1 mage's pick has three books to offer before the Thornheart falls (batch 2: Sunburst, the Bogmother's,
+        // and Thunderstorm, Guild rank C's, are later sure sources, so not held back yet).
+        [Test] public void AChapterOneMagesPickOffersThree()
+        {
+            var mage = Player.CreateNew("Test", "mage");
+            var offered = Ids(BlockBooks.Offered(mage));
+            Assert.GreaterOrEqual(offered.Length, 3);
+            CollectionAssert.IsSubsetOf(new[] { "sunburst", "thunderstorm" }, offered);
+            Assert.AreEqual(3, BlockBooks.Roll(mage, new Mulberry32(1)).Count);
         }
 
         [Test] public void APickIsDueAfterAnEliteOrAStoryBossOnly()

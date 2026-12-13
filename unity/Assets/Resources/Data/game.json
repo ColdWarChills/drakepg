@@ -16717,6 +16717,24 @@
        "status": "weaken",
        "bonus": 0.5
       }
+     },
+     {
+      "id": "rally",
+      "name": "Rallying Roar",
+      "book": "rallying_roar",
+      "icon": "skill_rallying_roar",
+      "dye": 10475658,
+      "text": "Heals a little; runs of 2-3 drop 1-2 of your first kind.",
+      "heal": [
+       0.02,
+       0.05,
+       0.08
+      ],
+      "bring": [
+       0,
+       1,
+       2
+      ]
      }
     ],
     "specials": [
@@ -16757,6 +16775,34 @@
       "low": 0.35,
       "payoff": {
        "status": "expose",
+       "bonus": 0.5
+      }
+     },
+     {
+      "id": "earthshaker",
+      "name": "Earthshaker",
+      "book": "earthshaker",
+      "icon": "skill_earthshaker",
+      "text": "Through, Blunt. Weakens them; the cast back 2 s.",
+      "reach": "through",
+      "pattern": [
+       2,
+       1,
+       2
+      ],
+      "power": [
+       1.4
+      ],
+      "blunt": true,
+      "status": "weaken",
+      "turns": [
+       2
+      ],
+      "delay": [
+       2
+      ],
+      "payoff": {
+       "status": "chill",
        "bonus": 0.5
       }
      }
@@ -16990,6 +17036,38 @@
        "status": "weaken",
        "bonus": 0.5
       }
+     },
+     {
+      "id": "sunburst",
+      "name": "Sunburst",
+      "book": "sunburst",
+      "icon": "skill_sunburst",
+      "dye": 15921124,
+      "text": "Light, near. May make you Keen; a run of 3 brings another.",
+      "reach": "near",
+      "power": [
+       0.26,
+       0.63,
+       1.15
+      ],
+      "element": "light",
+      "status": "focus",
+      "self": true,
+      "turns": [
+       2,
+       2,
+       2
+      ],
+      "odds": [
+       0,
+       0.5,
+       1
+      ],
+      "echo": true,
+      "payoff": {
+       "status": "shadow_rot",
+       "bonus": 0.5
+      }
      }
     ],
     "specials": [
@@ -17092,6 +17170,34 @@
       ],
       "payoff": {
        "status": "burn",
+       "bonus": 0.5
+      }
+     },
+     {
+      "id": "thunderstorm",
+      "name": "Thunderstorm",
+      "book": "thunderstorm",
+      "icon": "skill_thunderstorm",
+      "text": "Energy, through. Four bolts that Shock; harder if Chilled.",
+      "reach": "through",
+      "pattern": [
+       2,
+       1,
+       2
+      ],
+      "power": [
+       0.5
+      ],
+      "hits": [
+       4
+      ],
+      "element": "energy",
+      "status": "shock",
+      "turns": [
+       2
+      ],
+      "payoff": {
+       "status": "chill",
        "bonus": 0.5
       }
      }
@@ -17371,6 +17477,34 @@
        "status": "bleed",
        "bonus": 0.5
       }
+     },
+     {
+      "id": "sand_toss",
+      "name": "Sand Toss",
+      "icon": "bk_sand_toss",
+      "dye": 13215339,
+      "text": "Through. A light spray that may Blind; harder if Poisoned.",
+      "reach": "through",
+      "power": [
+       0.18,
+       0.44,
+       0.82
+      ],
+      "status": "blind",
+      "turns": [
+       2,
+       2,
+       3
+      ],
+      "odds": [
+       0.25,
+       0.65,
+       1
+      ],
+      "payoff": {
+       "status": "poison",
+       "bonus": 0.5
+      }
      }
     ],
     "specials": [
@@ -17419,6 +17553,35 @@
       "delay": [
        2
       ]
+     },
+     {
+      "id": "shadowstep",
+      "name": "Shadowstep",
+      "book": "shadowstep",
+      "icon": "skill_shadowstep",
+      "text": "Dark, near. Evasive; the next 2 blocks drop now.",
+      "reach": "near",
+      "pattern": [
+       2,
+       1,
+       2
+      ],
+      "power": [
+       1
+      ],
+      "element": "dark",
+      "status": "evasive",
+      "self": true,
+      "turns": [
+       2
+      ],
+      "pull": [
+       2
+      ],
+      "payoff": {
+       "status": "marked",
+       "bonus": 0.5
+      }
      }
     ],
     "weapons": [
