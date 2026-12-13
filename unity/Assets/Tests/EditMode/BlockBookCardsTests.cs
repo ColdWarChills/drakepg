@@ -56,7 +56,7 @@ namespace Drakepg.Tests
             {
                 ["warrior"] = new[] { "sunder" },
                 ["mage"] = new[] { "frost_lance", "spark_chain" },
-                ["rogue"] = new[] { "bandage" },
+                ["rogue"] = new[] { "bandage", "assassinate" },
             };
             foreach (var kv in expected)
             {
@@ -127,6 +127,52 @@ namespace Drakepg.Tests
             StringAssert.Contains("Heroic", Source("rogue", "death_mark"));
             StringAssert.Contains("Frost", Source("mage", "icestorm"));
             StringAssert.Contains("pick of three", Source("warrior", "warbreaker"));
+            // The six new books: the sure sources that exist today, Rend only from a pick.
+            StringAssert.Contains("Bogmother", Source("warrior", "iron_skin"));
+            StringAssert.Contains("Heroic", Source("mage", "shadow_hex"));
+            StringAssert.Contains("Stormcoil", Source("mage", "tidal_wave"));
+            StringAssert.Contains("Snowmaw", Source("rogue", "hemorrhage"));
+            StringAssert.Contains("Level 5", Source("rogue", "assassinate"));
+            StringAssert.Contains("pick of three", Source("warrior", "rend"));
+            Assert.AreEqual("iron_skin", BlockBooks.GivenBy("warrior", "iron_skin")?.Id);
+            Assert.AreEqual("tidal_wave", BlockBooks.GivenBy("mage", "tidal_wave")?.Id);
+        }
+
+        [Test] public void TheNextBookHintNamesOnlyABlockHerosCards()
+        {
+            var mage = Hero("mage", 1);
+            Assert.AreEqual("Level 3: Frost book", Hub.NextSkill(mage, true));
+            Assert.AreEqual("Level 2: Ember Bolt book", Hub.NextSkill(mage), "the old fight's hint as before");
+            LevelTo(mage, 3);
+            Assert.AreEqual("Frost book: soon", Hub.NextSkill(mage, true));
+            Books.HandOverLevelBook(mage, true);
+            Assert.AreEqual("Unread book: Frost Lance", Hub.NextSkill(mage, true));
+            Books.ReadBook(mage, Books.BookId("frost_lance"));
+            Assert.AreEqual("Level 5: Spark book", Hub.NextSkill(mage, true));
+            // Every card read: no hint.
+            var warrior = Hero("warrior", 10);
+            Books.HandOverLevelBook(warrior, true);
+            Books.ReadBook(warrior, Books.BookId("sunder"));
+            Assert.IsNull(Hub.NextSkill(warrior, true));
+        }
+
+        [Test] public void APickHoldsBackWhatASureSourceGivesThisChapter()
+        {
+            var mage = Player.CreateNew("Cards", "mage");
+            // Chapter 1: the Thornheart's Meteor and the level books up to its level (Frost at 3, Spark at 5).
+            CollectionAssert.IsSubsetOf(new[] { "meteor", "frost", "spark" }, BlockBooks.HeldBack(mage).ToList());
+            var offered = BlockBooks.Offered(mage).Select(b => b.Id).ToList();
+            CollectionAssert.DoesNotContain(offered, "meteor");
+            CollectionAssert.DoesNotContain(offered, "frost");
+            CollectionAssert.Contains(offered, "tidal_wave", "the Stormcoil is chapter 2");
+            for (int i = 0; i < 20; i++)
+                Assert.IsTrue(BlockBooks.Roll(mage, new Mulberry32((uint)i)).All(b => offered.Contains(b.Id)));
+            // The Thornheart beaten: chapter 2 holds the Stormcoil's Tidal Wave; Meteor may come in a pick now.
+            mage.Data.Quests["heart_of_thorns"] = new QuestState { Status = "done" };
+            CollectionAssert.Contains(BlockBooks.HeldBack(mage).ToList(), "tidal_wave");
+            CollectionAssert.DoesNotContain(BlockBooks.HeldBack(mage).ToList(), "meteor");
+            // Held back is still his to keep from a pick the pool rolled before (Take checks the pool only).
+            Assert.IsTrue(BlockBooks.Take(mage, "tidal_wave"));
         }
     }
 }

@@ -1,7 +1,8 @@
 // The block fight (docs/LOOP_STEP1.md). Rules: unity/Assets/Scripts/Rules/BlockFight.cs, BlockRoad.cs.
 // Slots are numbered from 1, just like the recipes. Every kind, Special, weapon and charm has an `id`;
 // `icon` is a UiIcons key, `text` one effect line for the page, `dye` a kind's tile colour (0xRRGGBB).
-// A kind's `book` is the skill whose book gives it in the main game (Rules/BlockBooks.cs): known skill, owned kind.
+// A kind's or Special's `book` is the skill whose book gives it in the main game (Rules/BlockBooks.cs): known skill,
+// owned book. A level book, a story boss's sure book, a Guild rank's or the first Heroic win's (docs/BOOKS_SPEC.md).
 const hit = [0.26, 0.63, 1.15];
 const light = [0.18, 0.44, 0.82];
 const normal = [0, 0.5, 1];
@@ -83,7 +84,7 @@ export const BLOCKS = {
           power: light, guard: [0.65, 0.48, 0.35], status: 'weaken', turns: [2, 2, 2], odds: [0, 0, 1] },
         { id: 'shout', name: 'Shout', icon: 'skill_war_cry', dye: 0xffd66b, text: 'You hit 30% harder; a run of 3 heals you too.',
           status: 'war_cry', self: true, turns: [1, 2, 4], heal: [0, 0, 0.25] },
-        { id: 'sunder', name: 'Sunder', icon: 'skill_sunder', dye: 0xe57fa8, text: 'Near. A run of 2 may Expose the foe, a run of 3 always does.', reach: 'near',
+        { id: 'sunder', name: 'Sunder', book: 'sunder', icon: 'skill_sunder', dye: 0xe57fa8, text: 'Near. A run of 2 may Expose the foe, a run of 3 always does.', reach: 'near',
           power: chip, status: 'expose', turns: [3, 3, 3], odds: sure },
         { id: 'bash', name: 'Bash', book: 'shield_bash', icon: 'skill_shield_bash', dye: 0x9d8fd8, text: 'Near, Blunt. A run pushes the foe\'s cast back 1.5 or 3.5 s.', reach: 'near',
           // Job 5: its own hits, chip x0.9 (was chip): with chip the plain bot won the tier II road 16 points more than the start.
@@ -94,7 +95,7 @@ export const BLOCKS = {
         // Iron Skin: Trick's hits, the hero takes 40% less while it lasts. Bots (chapter 1, in Shout's slot, 200 fights): Trick's
         // turns and odds won the plain bot's Thornheart 18-21 points more than the start; 1 / 1 / 2 turns and no single-block
         // chance keep it within 3.
-        { id: 'iron_skin', name: 'Iron Skin', icon: 'bk_iron_skin', dye: 0xd6a77a, text: 'Near. Runs of 2 or 3 harden you; harder on a Weakened foe.', reach: 'near',
+        { id: 'iron_skin', name: 'Iron Skin', book: 'iron_skin', icon: 'bk_iron_skin', dye: 0xd6a77a, text: 'Near. Runs of 2 or 3 harden you; harder on a Weakened foe.', reach: 'near',
           power: light, status: 'iron_skin', self: true, turns: [1, 1, 2], odds: [0, 0.65, 1], payoff: { status: 'weaken', bonus: 0.5 } },
       ],
       specials: [
@@ -132,10 +133,10 @@ export const BLOCKS = {
           // Job 2b: hits x0.75 (was 0.26 / 0.63 / 1.1) for the stronger Chill: the plain bot's tier II road stays near the start's.
           power: [0.2, 0.47, 0.83], element: 'ice', status: 'chill', turns: [2, 2, 2], odds: sure,
           payoff: { status: 'burn', bonus: loop } },
-        { id: 'spark', name: 'Spark', icon: 'skill_spark_chain', dye: 0xc8a2ff, text: 'Energy, through, 2 to 4 hits; the next block comes sooner.', reach: 'through',
+        { id: 'spark', name: 'Spark', book: 'spark_chain', icon: 'skill_spark_chain', dye: 0xc8a2ff, text: 'Energy, through, 2 to 4 hits; the next block comes sooner.', reach: 'through',
           power: [0.13, 0.21, 0.29], hits: [2, 3, 4], element: 'energy', haste: rush },
         // Batch 1: Fire's numbers in dark, Shadow Rot in place of Burn.
-        { id: 'shadow_hex', name: 'Shadow Hex', icon: 'bk_shadow_hex', dye: 0xc9b8e8, text: 'Dark, far. Runs may rot the foe; harder on a Weakened foe.', reach: 'far',
+        { id: 'shadow_hex', name: 'Shadow Hex', book: 'shadow_hex', icon: 'bk_shadow_hex', dye: 0xc9b8e8, text: 'Dark, far. Runs may rot the foe; harder on a Weakened foe.', reach: 'far',
           power: hit, element: 'dark', status: 'shadow_rot', turns: [3, 3, 3], odds: normal, payoff: { status: 'weaken', bonus: 0.5 } },
       ],
       specials: [
@@ -145,10 +146,10 @@ export const BLOCKS = {
         { id: 'icestorm', name: 'Icestorm', icon: 'el_ice', text: 'Through. An ice hit that Chills and Weakens the foe.', reach: 'through', pattern: [1, 2, 1], power: [1.6], element: 'ice',
           with: 'frost',
           status: 'chill', turns: [3], extra: { status: 'weaken', turns: 2 } },
-        { id: 'meteor', name: 'Meteor', icon: 'skill_meteor', text: 'Near. A big fire hit that Burns, and 1 s of Focus back.', reach: 'near', pattern: [1, 2, 3], power: [1.85], element: 'fire',
+        { id: 'meteor', name: 'Meteor', book: 'meteor', icon: 'skill_meteor', text: 'Near. A big fire hit that Burns, and 1 s of Focus back.', reach: 'near', pattern: [1, 2, 3], power: [1.85], element: 'fire',
           status: 'burn', turns: [3], focus: [1] },
         // Batch 1: Firestorm's hit in water, Support's run-of-2 heal, then Regen.
-        { id: 'tidal_wave', name: 'Tidal Wave', icon: 'bk_tidal_wave', text: 'Water, through. Heals you, adds Regen; harder if Burning.', reach: 'through',
+        { id: 'tidal_wave', name: 'Tidal Wave', book: 'tidal_wave', icon: 'bk_tidal_wave', text: 'Water, through. Heals you, adds Regen; harder if Burning.', reach: 'through',
           pattern: [2, 3, 2], power: [1.6], element: 'water', heal: [0.21], status: 'regen', self: true, turns: [2],
           payoff: { status: 'burn', bonus: 0.5 } },
       ],
@@ -172,24 +173,24 @@ export const BLOCKS = {
         { id: 'cut', name: 'Cut', icon: 'skill_twin_cut', dye: 0xfe9f7e, text: 'Near. Hits 50% harder on a Poisoned or Exposed foe.', reach: 'near', power: hit, payoff, also: ['expose'] },
         { id: 'trick', name: 'Trick', icon: 'skill_smoke_bomb', dye: 0xcbb0ee, text: 'Near. A light hit that may make you Evasive.', reach: 'near',
           power: light, status: 'evasive', self: true, turns: [1, 2, 3], odds: sneaky },
-        { id: 'bandage', name: 'Bandage', icon: 'skill_bandage', dye: 0xf0e4c8, text: 'Heals you; a run of 2 or 3 adds Regen.',
+        { id: 'bandage', name: 'Bandage', book: 'bandage', icon: 'skill_bandage', dye: 0xf0e4c8, text: 'Heals you; a run of 2 or 3 adds Regen.',
           // The brief's 7 / 15 / 24% won the plain bot's tier II road 82% against the start's 40%: brought near (job 2).
           heal: [0.05, 0.1, 0.16], status: 'regen', self: true, turns: [0, 2, 3], odds: [0, 1, 1] },
         { id: 'knives', name: 'Knives', book: 'fan_of_knives', icon: 'skill_fan_of_knives', dye: 0x93aec4, text: 'Through. 2 to 5 small hits; the next block comes sooner.', reach: 'through',
           power: [0.13, 0.21, 0.23], hits: [2, 3, 5], haste: rush },
-        { id: 'expose', name: 'Expose', icon: 'skill_expose_weakness', dye: 0xffbd45, text: 'Near. A run of 2 may Expose the foe, a run of 3 always does.', reach: 'near',
+        { id: 'expose', name: 'Expose', book: 'expose_weakness', icon: 'skill_expose_weakness', dye: 0xffbd45, text: 'Near. A run of 2 may Expose the foe, a run of 3 always does.', reach: 'near',
           power: [0.22, 0.52, 0.98], status: 'expose', turns: [3, 3, 3], odds: [0, 0.6, 1] },
         // Batch 1: Poison's numbers, Bleed in place of Poison.
-        { id: 'hemorrhage', name: 'Hemorrhage', icon: 'bk_hemorrhage', dye: 0xe8c8d8, text: 'Near. A light hit that may Bleed; harder on a Marked foe.', reach: 'near',
+        { id: 'hemorrhage', name: 'Hemorrhage', book: 'hemorrhage', icon: 'bk_hemorrhage', dye: 0xe8c8d8, text: 'Near. A light hit that may Bleed; harder on a Marked foe.', reach: 'near',
           power: light, status: 'bleed', turns: [3, 3, 3], odds: sneaky, payoff: { status: 'marked', bonus: 0.5 } },
         // Batch 1: Strike's numbers, Marked in place of Shock. Bots (chapter 1, in Cut's slot): Strike's hits won the plain
         // bot's Thornheart 15 points more than the start; Sunder's (chip) keep it within 10.
-        { id: 'assassinate', name: 'Assassinate', icon: 'bk_assassinate', dye: 0xf2dca0, text: 'Near. Runs may Mark the foe; harder on a Bleeding foe.', reach: 'near',
+        { id: 'assassinate', name: 'Assassinate', book: 'assassinate', icon: 'bk_assassinate', dye: 0xf2dca0, text: 'Near. Runs may Mark the foe; harder on a Bleeding foe.', reach: 'near',
           power: chip, status: 'marked', turns: [2, 2, 2], odds: normal, payoff: { status: 'bleed', bonus: 0.5 } },
       ],
       specials: [
         { id: 'ambush', name: 'Ambush', icon: 'skill_assassinate', text: 'Near. Hits harder on a Poisoned foe, then Poisons it.', reach: 'near', pattern: [1, 2, 3], power: [1.32], payoff, status: 'poison', turns: [3] },
-        { id: 'death_mark', name: 'Death Mark', icon: 'skill_death_mark', text: 'Near. A big hit; Marks the foe and pushes its cast back 2 s.', reach: 'near', pattern: [1, 3, 1], power: [1.5],
+        { id: 'death_mark', name: 'Death Mark', book: 'death_mark', icon: 'skill_death_mark', text: 'Near. A big hit; Marks the foe and pushes its cast back 2 s.', reach: 'near', pattern: [1, 3, 1], power: [1.5],
           status: 'marked', turns: [4], delay: [2] },
       ],
       weapons: [{ id: 'dagger', name: 'Dagger', item: 'rusty_dagger', icon: 'fast', text: 'Through. Two strikes; a single block brings the next sooner.', reach: 'through', swing: 2.1, strikes: 2, power: 0.15, singleHaste: true }],

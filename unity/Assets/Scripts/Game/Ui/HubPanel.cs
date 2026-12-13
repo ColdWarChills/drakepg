@@ -83,7 +83,7 @@ namespace Drakepg
                 var x = Left + 10 + (i % 2) * (bw + ColGap) + bw / 2;
                 var y = 102 + (i / 2) * (bh + RowGap) + bh / 2;
                 // The Skills button also names the next skill the class learns by level.
-                var side = h.key == "spellbook" ? With(Controls.Label(h.key), Hub.NextSkill(player)) : Controls.Label(h.key);
+                var side = h.key == "spellbook" ? With(Controls.Label(h.key), Hub.NextSkill(player, BlockMode.Fights)) : Controls.Label(h.key);
                 // The letter under the name works here too (C, I, K, M: the same keys as in the room).
                 UiKeys.Action(new UiButton(c, x, y, h.label, () => Then(h.run), bw, bh, 20, side), h.key, false);
             }

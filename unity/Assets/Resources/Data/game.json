@@ -16618,6 +16618,7 @@
      {
       "id": "sunder",
       "name": "Sunder",
+      "book": "sunder",
       "icon": "skill_sunder",
       "dye": 15040424,
       "text": "Near. A run of 2 may Expose the foe, a run of 3 always does.",
@@ -16690,6 +16691,7 @@
      {
       "id": "iron_skin",
       "name": "Iron Skin",
+      "book": "iron_skin",
       "icon": "bk_iron_skin",
       "dye": 14067578,
       "text": "Near. Runs of 2 or 3 harden you; harder on a Weakened foe.",
@@ -16937,6 +16939,7 @@
      {
       "id": "spark",
       "name": "Spark",
+      "book": "spark_chain",
       "icon": "skill_spark_chain",
       "dye": 13148927,
       "text": "Energy, through, 2 to 4 hits; the next block comes sooner.",
@@ -16961,6 +16964,7 @@
      {
       "id": "shadow_hex",
       "name": "Shadow Hex",
+      "book": "shadow_hex",
       "icon": "bk_shadow_hex",
       "dye": 13220072,
       "text": "Dark, far. Runs may rot the foe; harder on a Weakened foe.",
@@ -17041,6 +17045,7 @@
      {
       "id": "meteor",
       "name": "Meteor",
+      "book": "meteor",
       "icon": "skill_meteor",
       "text": "Near. A big fire hit that Burns, and 1 s of Focus back.",
       "reach": "near",
@@ -17064,6 +17069,7 @@
      {
       "id": "tidal_wave",
       "name": "Tidal Wave",
+      "book": "tidal_wave",
       "icon": "bk_tidal_wave",
       "text": "Water, through. Heals you, adds Regen; harder if Burning.",
       "reach": "through",
@@ -17237,6 +17243,7 @@
      {
       "id": "bandage",
       "name": "Bandage",
+      "book": "bandage",
       "icon": "skill_bandage",
       "dye": 15787208,
       "text": "Heals you; a run of 2 or 3 adds Regen.",
@@ -17285,6 +17292,7 @@
      {
       "id": "expose",
       "name": "Expose",
+      "book": "expose_weakness",
       "icon": "skill_expose_weakness",
       "dye": 16760133,
       "text": "Near. A run of 2 may Expose the foe, a run of 3 always does.",
@@ -17309,6 +17317,7 @@
      {
       "id": "hemorrhage",
       "name": "Hemorrhage",
+      "book": "hemorrhage",
       "icon": "bk_hemorrhage",
       "dye": 15255768,
       "text": "Near. A light hit that may Bleed; harder on a Marked foe.",
@@ -17337,6 +17346,7 @@
      {
       "id": "assassinate",
       "name": "Assassinate",
+      "book": "assassinate",
       "icon": "bk_assassinate",
       "dye": 15916192,
       "text": "Near. Runs may Mark the foe; harder on a Bleeding foe.",
@@ -17390,6 +17400,7 @@
      {
       "id": "death_mark",
       "name": "Death Mark",
+      "book": "death_mark",
       "icon": "skill_death_mark",
       "text": "Near. A big hit; Marks the foe and pushes its cast back 2 s.",
       "reach": "near",

@@ -231,6 +231,15 @@ namespace Drakepg.Tests
         [Test]
         public void TheLevelBookHintSaysWhereTheBookIs()
         {
+            // The old fight's hint (a block hero's is in BlockBookCardsTests): the room's line follows BlockMode.Fights.
+            var fights = BlockMode.Fights;
+            BlockMode.Fights = false;
+            try { OldFightHint(); }
+            finally { BlockMode.Fights = fights; }
+        }
+
+        static void OldFightHint()
+        {
             var p = Player.CreateNew("Hint", "warrior");
             var second = p.ClassDef.Skills.Where(s => s.Level > 1).OrderBy(s => s.Level).First();
             var name = Db.Skill(second.SkillId).Name;
