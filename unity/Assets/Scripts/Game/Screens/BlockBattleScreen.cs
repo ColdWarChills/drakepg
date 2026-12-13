@@ -35,7 +35,7 @@ namespace Drakepg
         int shownBeaten = -1;
         MonsterDef shown;
         double shownMax;
-        bool ended, paused, slowing;
+        bool ended, paused, slowing, gaveUp;
         string ClassId => Fight.Hero.Data.ClassId;
         static readonly Color Gold = Design.Hex(0xffdb82), Ice = Design.Hex(0x9df6ff), Honey = Design.Hex(0xffdb79);
         /// <summary>The card shown at the end, by its words (the drive helper reads it).</summary>
@@ -425,6 +425,7 @@ namespace Drakepg
                 {
                     // No rule ends a road early: the hero falls, so the road ends the way a lost fight does.
                     Pause();
+                    gaveUp = true;
                     Fight.Hero.Data.Hp = 0;
                     Process();
                 }
@@ -446,7 +447,7 @@ namespace Drakepg
             {
                 case "lost":
                 {
-                    var panel = Sheet("You fell", 250);
+                    var panel = Sheet(gaveUp ? "You turned back" : "You fell", 250);
                     Ui.Text(panel, 280, 104, $"At {was.Name}. Nothing from this road.", 20, Felt.Text, false, .5f, .5f);
                     Button(panel, 280, 180, "To the page", () => BlockMode.Page(cls));
                     break;

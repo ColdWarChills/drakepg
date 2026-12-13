@@ -19,7 +19,7 @@ namespace Drakepg
         const float SlotY = 104, SlotW = 120, SlotH = 106, SlotStep = 132;
         const float SpareX = 428, SpareW = 56, SpareH = 58, SpareStep = 62;
         const float CardW = 280, CardX2 = 312, SpecialY = 268, SpecialH = 92, WeaponY = 404, WeaponH = 104;
-        const float CharmY = 554, CharmW = 132, CharmH = 72, CharmStep = 140, CharmSpareX = 312, CharmSpareW = 92, CharmSpareStep = 98;
+        const float CharmY = 546, CharmW = 132, CharmH = 72, CharmStep = 140, CharmSpareX = 312, CharmSpareW = 92, CharmSpareStep = 98;
         const float TierY = 118, TierH = 214, TierStep = 228, TierW = 562;
 
         readonly BlockSession s;
@@ -205,8 +205,11 @@ namespace Drakepg
             string hint = held != null ? $"{BlockUi.Name(Cls, held)} in hand: click where it goes" : "Click a thing, then where it goes";
             Ui.Text(c, BuildW - 26, 48, hint, 16, held != null ? Felt.Magic : Felt.TextDim, held != null, 1, .5f);
 
-            // Kinds: three slots, then the ones he owns and leaves out.
+            // Kinds: three slots, then the ones he owns and leaves out. Each slot shows how many of it the bag holds for
+            // this build (a charm can change the counts), as a small bag and a number.
             Label(c, 28, 88, "Blocks");
+            int[] bag = null;
+            try { bag = BlockBuild.Of(s.ClassId, draft).Bag; } catch (Exception) { }
             for (int i = 0; i < 3; i++)
             {
                 int slot = i;
@@ -218,7 +221,16 @@ namespace Drakepg
                 Felt.Icon(tile.Content, SlotW / 2 - 27, 8, 54, BlockRow.IconOf(k));
                 Fonts.Title(Ui.Text(tile.Content, SlotW / 2, 82, k.Name, 23, Felt.Text, false, .5f, .5f));
                 Felt.SewnButton(tile.Content, -8, -10, (i + 1).ToString());
-                Clickable(tile.Content, "slot-kind-" + i, () => Pick("kind", id, slot), k.Name, k.Text, D("kind", id), c, x + SlotW + 6, SlotY - 14);
+                if (bag != null && i < bag.Length)
+                {
+                    // In the strip right of the kind's icon: the bag over its count.
+                    var icon = Felt.Icon(tile.Content, SlotW - 29, 7, 18, "bag");
+                    icon.pickingMode = PickingMode.Ignore;
+                    var count = Ui.Text(tile.Content, SlotW - 20, 37, bag[i].ToString(), 17, Felt.TextDim, true, .5f, .5f);
+                    count.pickingMode = PickingMode.Ignore;
+                }
+                Clickable(tile.Content, "slot-kind-" + i, () => Pick("kind", id, slot), k.Name,
+                    bag != null && i < bag.Length ? $"{k.Text}\nThe bag holds {bag[i]} of it." : k.Text, D("kind", id), c, x + SlotW + 6, SlotY - 14);
                 if (Same(held, D("kind", id))) BlockUi.Frame(c, x, SlotY, SlotW, SlotH);
             }
             var spare = Cls.Kinds.Where(k => s.Kinds.Contains(k.Id) && !draft.Kinds.Contains(k.Id)).ToList();
@@ -321,6 +333,13 @@ namespace Drakepg
                 Ui.Text(e, CharmSpareW / 2, 55, ch.Name, 13, Felt.Text, true, .5f, .5f);
                 Clickable(e, "own-charm-" + ch.Id, () => Pick("charm", ch.Id, -1), ch.Name, ch.Text, D("charm", ch.Id), c, x + CharmSpareW + 4, CharmY - 14);
                 if (Same(held, D("charm", ch.Id))) BlockUi.Frame(c, x, CharmY, CharmSpareW, CharmH);
+            }
+            // What each worn charm does, readable without hovering, a line each under the slots.
+            for (int i = 0; i < draft.Charms.Count && i < 2; i++)
+            {
+                var ch = BlockUi.Charm(draft.Charms[i]);
+                if (ch == null) continue;
+                Ui.Text(c, 28, CharmY + CharmH + 18 + 18 * i, $"{ch.Name}: {ch.Text}", 14, Felt.Text, false, 0, .5f, BuildW - 56);
             }
 
         }
