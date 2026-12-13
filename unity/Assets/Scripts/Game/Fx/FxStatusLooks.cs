@@ -300,6 +300,9 @@ namespace Drakepg
 
             public StatusLooks(Transform parent) => this.parent = parent;
 
+            /// <summary>War Cry draws nothing here: the block fight's Shout has its own look (BlockKinds.cs); the turn fight keeps this one.</summary>
+            public bool OwnWarCry;
+
             /// <summary>
             /// The looks `side` should show for its statuses (id, harmful, color), in the order shown: harmful first,
             /// then helpful, the first MaxPerFighter that have a look. Standing at (x, feetY), body w x h, facing 1 = right.
@@ -1532,6 +1535,7 @@ namespace Drakepg
                         break;
                     }
                     case "war_cry":
+                        if (OwnWarCry) break;
                         if (WarCryStyle == 5 && AddShout(l)) break;
                         if (WarCryStyle == 2 && fig != null && AddOutline(l, 0, Design.Hex(color), 7 * Mathf.Max(0.7f, k), 0) != null) break;
                         if (WarCryStyle == 4)

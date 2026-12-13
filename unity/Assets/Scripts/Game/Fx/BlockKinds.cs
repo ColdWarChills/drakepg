@@ -695,7 +695,7 @@ namespace Drakepg
             int s = Sz(n);
             if (BlockLooks.Weight) BodyFor("support", false, n, false, null);
             else Gesture(n == 3);
-            Anim.After(SupportRise / Mathf.Max(.01f, Anim.Speed), () => Bloom(s, n == 3));
+            Anim.After(SupportRise, () => Bloom(s, n == 3));
         }
 
         void Bloom(int s, bool wreath)
@@ -832,7 +832,7 @@ namespace Drakepg
             int s = Sz(n);
             if (BlockLooks.Weight) BodyFor("shout", false, n, false, null);
             else Gesture(n == 3);
-            Anim.After(ShoutRoar / Mathf.Max(.01f, Anim.Speed), () => Roar(t, s));
+            Anim.After(ShoutRoar, () => Roar(t, s));
         }
 
         void Roar(Foe t, int s)
