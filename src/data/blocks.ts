@@ -97,6 +97,12 @@ export const BLOCKS = {
         // chance keep it within 3.
         { id: 'iron_skin', name: 'Iron Skin', book: 'iron_skin', icon: 'bk_iron_skin', dye: 0xd6a77a, text: 'Near. Runs of 2 or 3 harden you; harder on a Weakened foe.', reach: 'near',
           power: light, status: 'iron_skin', self: true, turns: [1, 1, 2], odds: [0, 0.65, 1], payoff: { status: 'weaken', bonus: 0.5 } },
+        // Batch 2: a small heal, and a run of 2 or 3 drops 1 or 2 blocks of the first kind (`bring`). Bots (chapter 1, in
+        // Shout's slot, 200 fights): with Bandage's heals and Regen the plain bot won the Thornheart 50 points more than the
+        // start; no Regen and 2 / 5 / 8% keep it within 8.
+        { id: 'rally', name: 'Rallying Roar', book: 'rallying_roar', icon: 'skill_rallying_roar', dye: 0x9fd88a,
+          text: 'Heals a little; runs of 2-3 drop 1-2 of your first kind.',
+          heal: [0.02, 0.05, 0.08], bring: [0, 1, 2] },
       ],
       specials: [
         // Both warrior Specials pay off on Expose (Sunder sets it up), like Ambush on Poison.
@@ -104,6 +110,12 @@ export const BLOCKS = {
           payoff: exposed },
         { id: 'warbreaker', name: 'Warbreaker', icon: 'skill_titans_wrath', text: 'Through. A big hit: 35% harder at half HP, 50% if Exposed.', reach: 'through',
           pattern: [1, 3, 1], power: [1.65], low: 0.35, payoff: exposed },
+        // Batch 2: Breaker's hit, Blunt, down the line; Weakens them, the front one's cast back 2 s (Death Mark's). The list's
+        // earth is dropped: the Thornheart resists earth 75 and the plain bot won it 18-20 points less than with Breaker.
+        // Plain at 1.48 it won 11 more at level 5; 1.4 keeps it within 6.
+        { id: 'earthshaker', name: 'Earthshaker', book: 'earthshaker', icon: 'skill_earthshaker', text: 'Through, Blunt. Weakens them; the cast back 2 s.', reach: 'through',
+          pattern: [2, 1, 2], power: [1.4], blunt: true, status: 'weaken', turns: [2], delay: [2],
+          payoff: { status: 'chill', bonus: 0.5 } },
       ],
       weapons: [
         { id: 'sword', name: 'Sword', item: 'training_sword', icon: 'sword', text: 'Swings go through. A run of 3 hits 15% harder.', reach: 'through', swing: 2.3, power: 0.26, run: 3, bonus: 0.15 },
@@ -138,6 +150,10 @@ export const BLOCKS = {
         // Batch 1: Fire's numbers in dark, Shadow Rot in place of Burn.
         { id: 'shadow_hex', name: 'Shadow Hex', book: 'shadow_hex', icon: 'bk_shadow_hex', dye: 0xc9b8e8, text: 'Dark, far. Runs may rot the foe; harder on a Weakened foe.', reach: 'far',
           power: hit, element: 'dark', status: 'shadow_rot', turns: [3, 3, 3], odds: normal, payoff: { status: 'weaken', bonus: 0.5 } },
+        // Batch 2: Fire's numbers in light; Keen (+25% crit) on himself; after a run of 3 the next block is a Sunburst (`echo`).
+        { id: 'sunburst', name: 'Sunburst', book: 'sunburst', icon: 'skill_sunburst', dye: 0xf2efe4, text: 'Light, near. May make you Keen; a run of 3 brings another.', reach: 'near',
+          power: hit, element: 'light', status: 'focus', self: true, turns: [2, 2, 2], odds: normal, echo: true,
+          payoff: { status: 'shadow_rot', bonus: 0.5 } },
       ],
       specials: [
         { id: 'firestorm', name: 'Firestorm', icon: 'skill_cataclysm', text: 'Through. A fire hit that Burns and Weakens the foe.', reach: 'through', pattern: [1, 2, 1], power: [1.6], element: 'fire',
@@ -152,6 +168,11 @@ export const BLOCKS = {
         { id: 'tidal_wave', name: 'Tidal Wave', book: 'tidal_wave', icon: 'bk_tidal_wave', text: 'Water, through. Heals you, adds Regen; harder if Burning.', reach: 'through',
           pattern: [2, 3, 2], power: [1.6], element: 'water', heal: [0.21], status: 'regen', self: true, turns: [2],
           payoff: { status: 'burn', bonus: 0.5 } },
+        // Batch 2: four bolts of energy down the line; Shock. Meteor's 1.85 as 4 x 0.46 won the Thornheart 11 points less
+        // than Firestorm at level 4 (200 fights); 4 x 0.5 keeps it within 6.
+        { id: 'thunderstorm', name: 'Thunderstorm', book: 'thunderstorm', icon: 'skill_thunderstorm', text: 'Energy, through. Four bolts that Shock; harder if Chilled.', reach: 'through',
+          pattern: [2, 1, 2], power: [0.5], hits: [4], element: 'energy', status: 'shock', turns: [2],
+          payoff: { status: 'chill', bonus: 0.5 } },
       ],
       weapons: [
         { id: 'staff', name: 'Staff', item: 'worn_staff', icon: 'spark', text: 'Near. A bolt that lands brings the next block sooner.', reach: 'near', swing: 2.4, power: 0.27, boltHaste: true },
@@ -187,11 +208,20 @@ export const BLOCKS = {
         // bot's Thornheart 15 points more than the start; Sunder's (chip) keep it within 10.
         { id: 'assassinate', name: 'Assassinate', book: 'assassinate', icon: 'bk_assassinate', dye: 0xf2dca0, text: 'Near. Runs may Mark the foe; harder on a Bleeding foe.', reach: 'near',
           power: chip, status: 'marked', turns: [2, 2, 2], odds: normal, payoff: { status: 'bleed', bonus: 0.5 } },
+        // Batch 2: Trick's numbers, but the Blind goes on the foes down the line, 10.4 / 10.4 / 15.6 s (Trick's 5.2 s for a
+        // run of 1 won the Thornheart 10 points less than Trick at level 4). From a pick only.
+        { id: 'sand_toss', name: 'Sand Toss', icon: 'bk_sand_toss', dye: 0xc9a66b, text: 'Through. A light spray that may Blind; harder if Poisoned.', reach: 'through',
+          power: light, status: 'blind', turns: [2, 2, 3], odds: sneaky, payoff },
       ],
       specials: [
         { id: 'ambush', name: 'Ambush', icon: 'skill_assassinate', text: 'Near. Hits harder on a Poisoned foe, then Poisons it.', reach: 'near', pattern: [1, 2, 3], power: [1.32], payoff, status: 'poison', turns: [3] },
         { id: 'death_mark', name: 'Death Mark', book: 'death_mark', icon: 'skill_death_mark', text: 'Near. A big hit; Marks the foe and pushes its cast back 2 s.', reach: 'near', pattern: [1, 3, 1], power: [1.5],
           status: 'marked', turns: [4], delay: [2] },
+        // Batch 2: a dark hit; Evasive, and the next 2 blocks drop at once (`pull`). Death Mark's 1.5 won the Thornheart
+        // 14-17 points more than Ambush (the pull is worth a lot); 1.0 keeps it within 9.
+        { id: 'shadowstep', name: 'Shadowstep', book: 'shadowstep', icon: 'skill_shadowstep', text: 'Dark, near. Evasive; the next 2 blocks drop now.', reach: 'near',
+          pattern: [2, 1, 2], power: [1.0], element: 'dark', status: 'evasive', self: true, turns: [2], pull: [2],
+          payoff: { status: 'marked', bonus: 0.5 } },
       ],
       weapons: [{ id: 'dagger', name: 'Dagger', item: 'rusty_dagger', icon: 'fast', text: 'Through. Two strikes; a single block brings the next sooner.', reach: 'through', swing: 2.1, strikes: 2, power: 0.15, singleHaste: true }],
       start: { kinds: ['poison', 'cut', 'trick'], special: 'ambush', weapon: 'dagger', charms: [] },

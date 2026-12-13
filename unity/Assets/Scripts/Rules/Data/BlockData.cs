@@ -129,6 +129,12 @@ namespace Drakepg.Rules
         public double[] Haste;
         /// <summary>Seconds of Focus given back, by run size (a Special: its one entry).</summary>
         public double[] Focus;
+        /// <summary>Blocks of the first kind dropped into the row at once, by run size (from outside the bag; a full row loses them).</summary>
+        public int[] Bring;
+        /// <summary>Blocks drawn from the bag into the row at once, by run size (the next ones, sooner; a full row loses them).</summary>
+        public int[] Pull;
+        /// <summary>After a run of 3 of it, the next block to drop is the same kind (the Echo Stone's rule on one book).</summary>
+        public bool Echo;
         /// <summary>Hits this much harder on an enemy at half HP or less (0.35: 35%).</summary>
         public double Low;
         public bool Self, Shield;

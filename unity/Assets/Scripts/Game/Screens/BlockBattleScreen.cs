@@ -283,6 +283,10 @@ namespace Drakepg
                         UiMotion.Ring(Root, NextX, NextY, 44, Honey, 5, .45f);
                         UiMotion.Ring(Root, NextX, NextY, 60, Honey, 3, .5f, .1f);
                         break;
+                    case "pull":
+                        Ui.FloatText(1053, NextSignY(), $"+{e.Left} blocks", Honey, 22, jitterX: 0);
+                        UiMotion.Ring(Root, NextX, NextY, 44, Honey, 5, .45f);
+                        break;
                     case "echo":
                         Ui.FloatText(1053, NextSignY(), $"Echo: {e.Move}", Honey, 22, jitterX: 0);
                         UiMotion.Ring(Root, NextX, NextY, 44, Design.Hex(0xe6c3ff), 4, .45f);
