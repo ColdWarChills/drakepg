@@ -366,6 +366,64 @@ namespace Drakepg.EditorTools
             return $"road {cls} tier {tier} seed {seed} build {Build(s.Loadout)}{held}";
         }
 
+        /// <summary>The last MapRun: how the fight went, start to end.</summary>
+        public static string MapLog = "";
+
+        /// <summary>
+        /// One real map fight, entered the way a room enters it (MapFight.Screen): a new hero of `cls` holding `wield`,
+        /// against `monster` of `zone` in `room`, played by the bot to its end and back to the room. The log says the
+        /// outcome, any stage-against-rules line warning or error met on the way, the farthest leap in and the late blows.
+        /// It writes a new save: put his back after.
+        /// </summary>
+        public static string MapRun(string cls, string wield, string monster, string zone, string room)
+        {
+            if (running) return "already running";
+            Drive.NewGame(cls);
+            Drive.Wield(wield);
+            GameRoot.I.StartCoroutine(MapLoop(monster, zone, room));
+            return "map fight starting";
+        }
+
+        static IEnumerator MapLoop(string monster, string zone, string room)
+        {
+            running = true;
+            MapLog = "";
+            var heard = new List<string>();
+            void Hear(string text, string stack, LogType type)
+            {
+                if (type == LogType.Error || type == LogType.Exception || text.StartsWith("Line:")) heard.Add(text.Split('\n')[0]);
+            }
+            Application.logMessageReceived += Hear;
+            yield return new WaitForSecondsRealtime(1.5f);
+            LateField?.SetValue(null, 0);
+            var sc = MapFight.Screen(new BattleSetup { MonsterId = monster, ZoneId = zone, RoomId = room, X = 640, Y = 600 });
+            MapLog += $"{Session.Player.Data.ClassId} holding {Session.Player.Data.Equipment["weapon"]?.ItemId}; screen {sc.GetType().Name}; ";
+            GameRoot.I.Go(sc, 0);
+            yield return new WaitForSecondsRealtime(1f);
+            var bs = Screen as BlockBattleScreen;
+            if (bs == null) { MapLog += "no block fight"; Application.logMessageReceived -= Hear; running = false; yield break; }
+            MapLog += $"rule weapon {bs.Fight.Kit.Weapon?.Id} ({bs.Fight.Kit.Weapon?.Reach}); line {bs.Fight.Line.Count}; ";
+            var b = new BlockBot(BlockBot.Style.Good, 7);
+            float guard = 0;
+            int plays = 0;
+            var act = (Action<Func<bool>>)Delegate.CreateDelegate(typeof(Action<Func<bool>>), bs, typeof(BlockBattleScreen).GetMethod("Act", Any));
+            while (guard < 240 && Screen == bs)
+            {
+                guard += Time.unscaledDeltaTime;
+                bool ended = (bool)typeof(BlockBattleScreen).GetField("ended", Any).GetValue(bs);
+                if (ended) break;
+                if (bs.InputEnabled) { act(() => { b.Act(bs.Fight); plays++; return true; }); }
+                yield return null;
+            }
+            MapLog += $"ended after {bs.Fight.Time:0.0}s, {plays} plays, won {bs.Fight.Won}, beaten {bs.Fight.Beaten}; ";
+            // the payout, then back to the room as the game does it
+            yield return new WaitForSecondsRealtime(4f);
+            var peak = typeof(BlockBattleScreen).Assembly.GetType("Drakepg.BlockEffects")?.GetField("DashPeak", BindingFlags.Static | BindingFlags.Public)?.GetValue(null);
+            MapLog += $"now {Screen?.GetType().Name}; leap in {peak:0}px; late blows {LateField?.GetValue(null)}; heard {heard.Count}: {string.Join(" | ", heard)}; done";
+            Application.logMessageReceived -= Hear;
+            running = false;
+        }
+
         /// <summary>Record `frames` frames at 20 fps, 1920 wide, into visuals/`name` (game time steps 1/20 s a frame).</summary>
         public static string Clip(string name, int frames, int fps = 20)
         {
@@ -900,7 +958,8 @@ namespace Drakepg.EditorTools
             }
             Time.captureFramerate = 0;
             Anim.Speed = speed0;
-            StageLog += $"; late blows {LateField?.GetValue(null)}; done";
+            var peak = typeof(BlockBattleScreen).Assembly.GetType("Drakepg.BlockEffects")?.GetField("DashPeak", BindingFlags.Static | BindingFlags.Public)?.GetValue(null);
+            StageLog += $"; leap in {peak:0}px; late blows {LateField?.GetValue(null)}; done";
         }
 
         // --- The hero's weight (clips old beside new, effects off) ---

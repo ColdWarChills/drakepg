@@ -141,7 +141,7 @@ namespace Drakepg
             },
         };
 
-        float HeroX => home + heroShift;
+        float HeroX => HeroAt;
 
         /// <summary>The move ids with a look of their own and what each plays (for the report).</summary>
         public static IEnumerable<(string id, string plays)> Table()

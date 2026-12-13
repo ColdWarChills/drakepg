@@ -232,7 +232,12 @@ namespace Drakepg
             var p = f.Hero;
             ranged = p.WeaponDamageType == "magic";
             darts = p.Weapon != null && Db.WeaponKind(p.Weapon) == "darts";
-            home = ranged ? 280 : 500;
+            // he stands where the weapon says: a caster's weapon or a thrown one from afar, any other at the melee spot
+            farStand = ranged || f.Kit?.Weapon?.Reach == "far";
+            home = farStand ? 280 : MeleeSpot;
+            DashPeak = 0;
+            maul = p.Weapon != null && Db.WeaponKind(p.Weapon) == "maul";
+            orb = p.Weapon != null && Db.WeaponKind(p.Weapon) == "orb";
             (layers, light) = BlockStage.Room(world, f.Room ?? f.Encounter.Room);
             (hero, doll) = BlockStage.Hero(world, p, home, light);
             // what the effects switch keeps drawn: the room and the hero, as built so far
@@ -375,14 +380,14 @@ namespace Drakepg
             dt *= Anim.Speed * Anim.TimeScale;
             layers?.Tick(640, dt);
             heroLooks.Step();
-            heroLooks.Follow("player", home + heroShift, Ground, hero);
+            heroLooks.Follow("player", HeroAt, Ground, hero);
             StepKinds(dt);
             StepLine(dt);
             if (BlockLooks.Weight) StepBody(dt);
             else
             {
                 step = Mathf.MoveTowards(step, 0, dt * 4);
-                hero.SetFeet(home + heroShift + (ranged ? 7 : 43) * Mathf.Sin(step * Mathf.PI) + LungeX(dt), Ground);
+                hero.SetFeet(HeroAt + (farStand ? 7 : 43) * Mathf.Sin(step * Mathf.PI) + LungeX(dt), Ground);
             }
             var t = foe;
             // A monster going down is moved by its death alone.
@@ -473,7 +478,7 @@ namespace Drakepg
             }
         }
 
-        Vector2 Hand => new Vector2(home + heroShift + (ranged ? 62 : 70), chest - (ranged ? 48 : 20));
+        Vector2 Hand => new Vector2(HeroAt + (ranged ? 62 : 70), chest - (ranged ? 48 : 20));
 
         /// <summary>
         /// Show what the rules reported this frame. The rules are already on the next monster when a batch holds its fall,
@@ -493,6 +498,7 @@ namespace Drakepg
             double bonus = 0;
             int k = 0, runN = 1, count = 1;
             float last = 0;
+            bool stepped = false;
             for (int i = 0; i < events.Count; i++)
             {
                 var e = events[i];
@@ -525,6 +531,7 @@ namespace Drakepg
                         for (int p = 0; p < countAt.Length; p++) countAt[p] = HitsAfter(events, i, p);
                         count = countAt[0];
                         // A deep look plays the hero's own blow and puts its freeze and shake on the impact, not the click.
+                        if (e.Kind == "run" && StepIn(events, i, id, look, runN)) stepped = true;
                         if (look?.Hero != null) look.Hero(this, at, runN);
                         else if (BlockLooks.Weight) BodyFor(id, e.Kind == "special", runN, big, look);
                         else Gesture(big);
@@ -603,8 +610,16 @@ namespace Drakepg
                             var to = new Vector2(on.X, on.Aim);
                             var element = e.Element;
                             float launch = delay - .15f;
-                            if (launch <= 0) _ = Fx.Projectile(world, Hand, to, Fx.Colors(element), 150, element);
-                            else Anim.After(launch, () => _ = Fx.Projectile(world, Hand, to, Fx.Colors(element), 150, element));
+                            // an Orb's ball pulses as each bolt leaves it, at the snap (not while it is still raised), the
+                            // bolt's flight shortened by as much so it lands when it did
+                            float late = orb ? Mathf.Max(0, OrbRelease - launch) : 0;
+                            void Loose()
+                            {
+                                if (orb && OrbBall(out var ball)) { OrbPulse(ball, element); _ = Fx.Projectile(world, ball, to, Fx.Colors(element), 150 - 1000 * late, element); }
+                                else _ = Fx.Projectile(world, Hand, to, Fx.Colors(element), 150, element);
+                            }
+                            if (launch + late <= 0) Loose();
+                            else Anim.After(launch + late, Loose);
                         }
                         last = Mathf.Max(last, delay);
                         float frac = FracOf(on, before);
@@ -698,6 +713,7 @@ namespace Drakepg
                         break;
                 }
             }
+            if (stepped) LeapHome(last);
             CheckLine();
         }
 
@@ -708,14 +724,14 @@ namespace Drakepg
         {
             var t = foe;
             t.Lunge = 1;
-            float x = home + heroShift, y = chest;
+            float x = HeroAt, y = chest;
             if (e.Move == "Root Crush")
             {
                 Fx.Shockwave(world, x, Ground, 0xff885c, 3.8f);
                 Fx.Dust(world, x, Ground, 12);
                 GameRoot.I.Shake(.16f, 7);
             }
-            if (ranged || e.DamageType == "magic")
+            if ((farStand && dash < 1) || e.DamageType == "magic")
                 _ = Fx.Projectile(world, new Vector2(t.X - 50, t.Aim), new Vector2(x, y), Fx.Colors(e.Element), 170, e.Element);
             if (e.Kind == "miss") { Ui.FloatText(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
             // a shield or Guard takes the blow (even as it cracks): the plates stay quiet
@@ -759,6 +775,7 @@ namespace Drakepg
             float x = t.X, y = t.Aim;
             if (e.Kind == "miss") { Ui.FloatText(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
             t.Recoil = 1;
+            if (maul && skill == "swing" && e.Place == 0) MaulThump(t);
             t.Paper?.Hit(x + Random.Range(-36, 36), y + Random.Range(-30, 30), big ? .85f : .28f, e.Element);
             t.Paper?.Wounded(frac);
             bool drawn = look?.Hit != null && look.Hit(this, t, e, big, bonus);
@@ -847,7 +864,7 @@ namespace Drakepg
             {
                 // Nothing lands on a monster that has begun to fall (its figure is hidden or gone).
                 if (t != null && (t.Fig == null || t.Fallen)) return;
-                float x = t != null ? t.X : home + heroShift, top = t != null ? t.Top : Ground - hero.TopY;
+                float x = t != null ? t.X : HeroAt, top = t != null ? t.Top : Ground - hero.TopY;
                 Fx.StatusMark(world, x, top - 10, tint, !def.Harmful);
                 if (def.Harmful) Sfx.Play("debuff");
                 if (t != null && LookOf(moveId)?.Status != null) LookOf(moveId).Status(this, t, e);
@@ -1216,7 +1233,7 @@ namespace Drakepg
             bodyHop.Step(dt);
             bodyLean.Step(dt);
             bodySq.Step(dt);
-            hero.SetFeet(home + heroShift + bodyX.Now, Ground);
+            hero.SetFeet(HeroAt + bodyX.Now, Ground - dashLift);
             var b = hero.Body != null ? hero.Body.transform : null;
             if (b == null) return;
             if (!bodyBase)
@@ -1655,6 +1672,7 @@ namespace Drakepg
             preId = -1;
             if (darts) { DartsHero(wound); return; }
             if (ranged) Throw(.04f, .12f, .6f, .3f, 1, 8, 4, 4, .03f, wound);
+            else if (maul) MaulSwing(wound);
             else Swing(.3f, 0, .04f, .1f, .62f, .3f, 2, 14, 4, 7, .04f, wound);
             if (f.Kit.Strikes > 1 && !ranged) Cut2(gesture, .13f);
         }

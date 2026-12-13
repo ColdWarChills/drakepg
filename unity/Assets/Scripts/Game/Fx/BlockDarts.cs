@@ -62,6 +62,10 @@ namespace Drakepg
                 Ghosts(id, Mathf.Max(0, at - .018f), .035f, 1);
                 At(id, at + .017f, () => doll?.Span(.6f, .06f, 1));
             }
+            // the fan is thrown from: gone from his hand at the first dart, drawn again as he comes back (the next set)
+            fanId = id;
+            fanBack = bodyClock + lastAt + .3f;
+            At(id, DartRelease, () => { if (doll != null) doll.WeaponOff = true; });
             At(id, lastAt + .12f, () =>
             {
                 doll?.Span(len, .3f, 3);
@@ -70,6 +74,16 @@ namespace Drakepg
                 bodyLean.Set(.2f, 0);
                 bodySq.Set(.1f, 0);
             });
+        }
+
+        int fanId = -1;
+        float fanBack;
+
+        // Each frame: the fan comes back once he is home, or at once when another move takes over or the fight ends.
+        void StepFan()
+        {
+            if (doll == null || !doll.WeaponOff) return;
+            if (fanId != gesture || bodyClock >= fanBack || f == null || f.Over) doll.WeaponOff = false;
         }
 
         // A dart from his hand to its monster, a slight arc, a short pale streak behind it.

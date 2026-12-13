@@ -556,7 +556,7 @@ namespace Drakepg
         // ------------------------------------------------------------------ the hero's own kinds (Guard, Support, Shout)
 
         // His feet now (the body's travel included) and his head.
-        float FeetX => home + heroShift + (BlockLooks.Weight ? bodyX.Now : 0);
+        float FeetX => HeroAt + (BlockLooks.Weight ? bodyX.Now : 0);
         float HeadY => Ground - hero.TopY * .86f;
 
         /// <summary>Each frame (Step): what stays on him follows him and goes when its rule is over.</summary>

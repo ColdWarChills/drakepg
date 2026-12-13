@@ -32,6 +32,8 @@ namespace Drakepg
         readonly Vector2[] size, pin;
         readonly float[] turn;
         readonly bool[] hidden;
+        /// <summary>The weapon in hand left undrawn for now (the Darts' fan while it is thrown from); the hand stays.</summary>
+        public bool WeaponOff;
         /// <summary>Copies of the picture for afterimages, reused in turn.</summary>
         readonly Texture2D[] snaps = new Texture2D[4];
         readonly Sprite[] snapSprites = new Sprite[4];
@@ -355,7 +357,7 @@ namespace Drakepg
         /// <summary>The glow's rings of tinted copies under piece `i`.</summary>
         void Halo(DollPose pose, int i, float s)
         {
-            if (hidden[i]) return;
+            if (hidden[i] || (WeaponOff && i == Rig.Weapon)) return;
             pieceMat.SetColor(TintId, new Color(glowColor.r, glowColor.g, glowColor.b, 1));
             for (int ring = 0; ring < 2; ring++)
             {
@@ -383,7 +385,7 @@ namespace Drakepg
 
         void Piece(DollPose pose, int i, float s, float cut, Vector2 shift, Texture drawing, Rect r)
         {
-            if (hidden[i]) return;
+            if (hidden[i] || (WeaponOff && i == Rig.Weapon)) return;
             pieceMat.mainTexture = drawing;
             pieceMat.SetPass(piecePass);
             var sz = size[i];

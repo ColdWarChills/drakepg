@@ -198,6 +198,9 @@ namespace Drakepg
         /// </summary>
         public bool FollowGear = true;
 
+        /// <summary>The weapon in hand left undrawn (the hand stays): the Darts' fan thrown from, drawn again after.</summary>
+        public bool WeaponOff { get => paint != null && paint.WeaponOff; set { if (paint != null) paint.WeaponOff = value; } }
+
         /// <summary>What it wears (for checks).</summary>
         public DollDress Dressed => dress;
 

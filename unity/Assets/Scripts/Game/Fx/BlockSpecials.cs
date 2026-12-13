@@ -411,7 +411,7 @@ namespace Drakepg
             GameRoot.I.Flash(.32f, new Color(.12f, .04f, .2f, .45f));
             // the scythe: a huge crescent swinging down through it, kept in front of him (its back tip short of his chest)
             // (the crescent reaches ~64 px a scale from its middle: its tips stay short of his front)
-            float room = x + 10 - (home + heroShift + bodyX.Now + 70);
+            float room = x + 10 - (HeroAt + bodyX.Now + 70);
             float scy = Mathf.Clamp(room / 64f, .8f, 2.4f * w);
             var rim = Take("crescent_rim", 0xb070ff, 1, Fx.OrderFx + 5);
             var blade = Take("crescent", 0x2c1a40, 1, Fx.OrderFx + 6);
@@ -541,6 +541,7 @@ namespace Drakepg
 
         void StepSpecials(float dt)
         {
+            StepFan();
             if (f == null) return;
             if (armL == null)
             {
@@ -790,7 +791,7 @@ namespace Drakepg
             assBack = kindClock + total + .1f;
             // the Evasive copy (Trick's) waits until he is back
             evadeHold = kindClock + total + .05f;
-            float hx = home + heroShift;
+            float hx = HeroAt;
             float tx = t.X - FoeWidth(t) * .45f, dx = tx - hx;
             Pool(hx + 4, StepSink + .1f, 0);
             Pool(tx, StepRun + StepRise + StepHold + .1f, StepSink);
@@ -931,7 +932,7 @@ namespace Drakepg
             int s = Sz(n);
             if (BlockLooks.Weight) BodyFor("shout", false, n, n == 3, null);
             else Gesture(n == 3);
-            float bx = home + heroShift - 150, size = .8f + .2f * s, life = 1.1f + .3f * s;
+            float bx = HeroAt - 150, size = .8f + .2f * s, life = 1.1f + .3f * s;
             var banner = Take("banner", 0xffffff, 1, hero.Order - 1);
             Play(banner, life, u =>
             {
@@ -950,7 +951,7 @@ namespace Drakepg
             for (int i = 0; i < 3 + 2 * s; i++)
             {
                 var plus = Take("plus", 0x8ee03a, 1, hero.Order + 3);
-                float px = home + heroShift + Random.Range(-50, 50f), py = chest + Random.Range(-20, 40f), d = .15f + .08f * i;
+                float px = HeroAt + Random.Range(-50, 50f), py = chest + Random.Range(-20, 40f), d = .15f + .08f * i;
                 Play(plus, .7f, u =>
                 {
                     Place(plus, px + 6 * Mathf.Sin(u * 8 + i), py - 90 * u, 0, .5f * Mathf.Min(1, u * 5), .5f * Mathf.Min(1, u * 5));
@@ -1013,7 +1014,7 @@ namespace Drakepg
         {
             if (BlockLooks.Weight) BodyFor("ambush", true, n, true, null);
             else Gesture(true);
-            SmokePuff(home + heroShift + 6, chest + 10, .9f);
+            SmokePuff(HeroAt + 6, chest + 10, .9f);
         }
 
         // Out of the smoke on every side: each hit comes from a new side (a smoke puff there, a long green cut from it);

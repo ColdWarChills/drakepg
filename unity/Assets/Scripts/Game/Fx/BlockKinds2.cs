@@ -776,7 +776,7 @@ namespace Drakepg
             assId = id;
             float total = AssGone + AssHang + AssDrop + AssHold + AssAway;
             assBack = kindClock + total + .1f;
-            float hx = home + heroShift;
+            float hx = HeroAt;
             float tx = t.X - FoeWidth(t) * .42f, dx = tx - hx, high = 100 + 15 * s;
             SmokePuff(hx + 6, chest + 10, 1.1f);
             HideHero(true);
@@ -1040,7 +1040,7 @@ namespace Drakepg
         // A blow on him rings off the chest plate: white sparks thrown back, a small star, the plate knocked.
         void PlateClang()
         {
-            Vector2 at = new Vector2(home + heroShift + 10, chest);
+            Vector2 at = new Vector2(HeroAt + 10, chest);
             if (plates != null && PlateAt(0, out var m, out _, out _)) at = m + new Vector2(12, -6);
             plateKick = 1;
             Sparks(at.x, at.y, 6, -20, 70, 0xf4f7fa, 900);
