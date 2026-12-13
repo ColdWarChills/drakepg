@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-13_1121_the-sword-slash-old-then-new",
+  "at": "2026-12-13T11:21:13",
+  "job": "effects: three hits and a kill",
+  "kind": "visuals",
+  "title": "The sword slash, old then new",
+  "line": "The swing now draws an arc that follows the sword, with crescents and scraps on the hit and a cut mark that stays. A run of 3 throws the monster further back than a single.\n\nIn the 3x still the monster's white flash has rough yellow edges; the old one had them too.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_1121_the-sword-slash-old-then-new/slash_3x.jpg",
+      "label": "Run of 3 at the hit, old and new, 3x"
+    }
+  ],
+  "clip": "2026-12-13_1121_the-sword-slash-old-then-new/slash_old_new.mp4"
+}
