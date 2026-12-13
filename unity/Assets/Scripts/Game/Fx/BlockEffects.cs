@@ -712,15 +712,16 @@ namespace Drakepg
                 else if (!ranged || e.MoveId == "block") Fx.Slash(world, x, y, 1, e.Move == "Poison" ? 0xaaff75 : 0xffeaae, Random.Range(-34, 34), big);
             }
             if (Printed && e.Damage > 0) OtherPaper(t, skill, big, e.Crit);
-            else if (big) Fx.CritFlare(world, x, y, 0xffda73);
+            else if (big && t == foe) Fx.CritFlare(world, x, y, 0xffda73);
             Fx.HitSparks(world, x, y, e.DamageType == "magic", e.Crit);
             Flash(t.Fig, Printed ? 28 : big ? 110 : 55);
-            // A hit that did nothing says why, never a bare "0": the foe's resist ate it.
+            // A hit that did nothing says why, never a bare "0": the foe's resist ate it. Further down the line, smaller.
             string said = e.Absorbed ? "Absorbed" : e.Damage >= .5 ? e.Damage.ToString("0") : "Resisted";
+            bool back = t != foe;
             Ui.FloatText(x, y - 28, said, e.Crit ? Design.Hex(0xffca49) : Felt.Cream,
-                said.Length > 4 ? 27 : big || e.Crit ? 43 : 31, said.Length > 4 ? null : e.Payoff != null ? Db.Status(e.Payoff)?.Name ?? e.Payoff : e.Crit ? "Critical" : null,
+                said.Length > 4 ? 27 : back ? (e.Crit ? 30 : 25) : big || e.Crit ? 43 : 31, said.Length > 4 ? null : e.Payoff != null ? Db.Status(e.Payoff)?.Name ?? e.Payoff : e.Crit ? "Critical" : null,
                 207, (lane++ % 3 - 1) * 42);
-            Sfx.Play(big || e.Crit ? "crit" : !ranged ? "slash" : "hit");
+            if (!back) Sfx.Play(big || e.Crit ? "crit" : !ranged ? "slash" : "hit");
         }
 
         // The player's hits after the run at `i`, up to the next run (a knife run's count, for its spread and its last).

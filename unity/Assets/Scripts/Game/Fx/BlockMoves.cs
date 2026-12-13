@@ -143,6 +143,13 @@ namespace Drakepg
                     var tx = t.X;
                     var aim = t.Aim;
                     Anim.After(.06f, () => Fx.Slash(fx.world, tx, aim + 6, -1, 0xffd27a, -.9f, true));
+                    // through the line: the ones behind get the cuts and a smaller ring; the freeze, shake and flare are the front's
+                    if (t != fx.foe)
+                    {
+                        Fx.Shockwave(fx.world, t.X, Ground, 0xffb03e, 2.6f, .25f);
+                        fx.Fan(t.X, t.Aim, 0xffdc83, 6);
+                        return true;
+                    }
                     Fx.HitStop(90 * Anim.Speed);
                     Fx.Shockwave(fx.world, t.X, Ground, 0xffb03e, 4.2f, .3f);
                     GameRoot.I.Shake(.2f, 8);
