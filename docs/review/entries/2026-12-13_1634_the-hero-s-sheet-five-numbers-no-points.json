@@ -1,0 +1,15 @@
+{
+  "id": "2026-12-13_1634_the-hero-s-sheet-five-numbers-no-points",
+  "at": "2026-12-13T16:34:52",
+  "job": "books and weapons: stats",
+  "kind": "visuals",
+  "title": "The hero's sheet: five numbers, no points to place",
+  "line": "It works and reads at a glance: a level's points place themselves, and Power is the hit a block's 1.0 stands for. Still old on it: the MP line under Health, a set line that says +2 INT, and the skills list of the turn fight.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_1634_the-hero-s-sheet-five-numbers-no-points/sheet.png",
+      "label": "The sheet, a level 6 mage"
+    }
+  ]
+}

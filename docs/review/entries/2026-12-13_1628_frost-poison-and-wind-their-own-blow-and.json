@@ -1,0 +1,47 @@
+{
+  "id": "2026-12-13_1628_frost-poison-and-wind-their-own-blow-and",
+  "at": "2026-12-13T16:28:37",
+  "job": "books and weapons: effects",
+  "kind": "visuals",
+  "title": "Frost, Poison and Wind: their own blow and effect",
+  "line": "Frost: the mage crouches as shards gather in his hands, pushes them out in a fan of 1, 3 or 5 that bursts in ice spikes; the shards stay stuck while it is Chilled, and a run of 3 rings its feet with spikes. The clearest of the three.\n\nPoison: the rogue flicks green globs in a short lob; they splat and the blots run down the monster and drip while it is Poisoned, a run of 3 leaves a puddle. Green on a mossy green monster is the weak spot, the pale rim is what makes it read; his flick is small next to his knife throw.\n\nWind: the mage steps into a wide sweep with a mint arc, paper crescents go through the monster and off the right edge, torn strips flap on it while it is Weakened. Reads big; the strips look a little stiff, like tags.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_1628_frost-poison-and-wind-their-own-blow-and/frost_run1.jpg",
+      "label": "Frost, run of 1"
+    },
+    {
+      "src": "2026-12-13_1628_frost-poison-and-wind-their-own-blow-and/frost_run2.jpg",
+      "label": "Frost, run of 2"
+    },
+    {
+      "src": "2026-12-13_1628_frost-poison-and-wind-their-own-blow-and/frost_run3.jpg",
+      "label": "Frost, run of 3"
+    },
+    {
+      "src": "2026-12-13_1628_frost-poison-and-wind-their-own-blow-and/poison_run1.jpg",
+      "label": "Poison, run of 1"
+    },
+    {
+      "src": "2026-12-13_1628_frost-poison-and-wind-their-own-blow-and/poison_run2.jpg",
+      "label": "Poison, run of 2"
+    },
+    {
+      "src": "2026-12-13_1628_frost-poison-and-wind-their-own-blow-and/poison_run3.jpg",
+      "label": "Poison, run of 3"
+    },
+    {
+      "src": "2026-12-13_1628_frost-poison-and-wind-their-own-blow-and/wind_run1.jpg",
+      "label": "Wind, run of 1"
+    },
+    {
+      "src": "2026-12-13_1628_frost-poison-and-wind-their-own-blow-and/wind_run2.jpg",
+      "label": "Wind, run of 2"
+    },
+    {
+      "src": "2026-12-13_1628_frost-poison-and-wind-their-own-blow-and/wind_run3.jpg",
+      "label": "Wind, run of 3"
+    }
+  ]
+}
