@@ -107,7 +107,7 @@ export const CLASSES: ClassDef[] = [
   {
     id: 'warrior',
     name: 'Warrior',
-    tagline: 'Tough and steady. Big HP, heavy hits. Rage: gains MP when hit.',
+    tagline: 'Heavy strikes and a guard that soaks hits.',
     stats: { str: 8, int: 2, dex: 5, end: 7 },
     growth: { str: 2, end: 1 },
     mainStat: 'str',
@@ -142,7 +142,7 @@ export const CLASSES: ClassDef[] = [
   {
     id: 'mage',
     name: 'Mage',
-    tagline: 'Fragile, but burns and freezes everything.',
+    tagline: 'Fragile, but mixes fire and wind for big hits.',
     stats: { str: 2, int: 9, dex: 5, end: 6 },
     growth: { int: 1, end: 1 },
     mainStat: 'int',
@@ -177,7 +177,7 @@ export const CLASSES: ClassDef[] = [
   {
     id: 'rogue',
     name: 'Rogue',
-    tagline: 'Quick and deadly. Strikes twice, crits often.',
+    tagline: 'Poison and quick cuts that crit often.',
     stats: { str: 6, int: 2, dex: 9, end: 5 },
     growth: { dex: 1, str: 1 },
     mainStat: 'dex',

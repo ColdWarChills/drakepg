@@ -19,7 +19,7 @@ namespace Drakepg
             "Orrin", "Perrin", "Quill", "Rowan", "Sable", "Tamsin", "Ulric", "Vesper", "Wren",
         };
         const int MaxName = 14;
-        const float CardW = 340, CardH = 400, CardY = 180;
+        const float CardW = 340, CardH = 400, CardY = 180, FigScale = 0.64f;
 
         class Card
         {
@@ -185,8 +185,8 @@ namespace Drakepg
             card.Fill.sprite = card.Plain;
             card.Fill.sortingOrder = -1000;
             go.transform.position = Design.World(x, cy, 4);
-            card.FigY = CardY + 215;
-            card.Fig = CardFigure(stepWorld, cls, x, card.FigY, 0.72f);
+            card.FigY = CardY + 195;
+            card.Fig = CardFigure(stepWorld, cls, x, card.FigY, FigScale);
 
             // The frame, texts and click area are UI over the world-drawn fill and hero.
             var box = new VisualElement { pickingMode = PickingMode.Position };
@@ -198,10 +198,11 @@ namespace Drakepg
             stepUi.Add(box);
             card.Box = box;
             const float mid = CardW / 2, top = CardH / 2;
-            Fonts.Title(Ui.Text(box, mid, top + 30, cls.Name, 32, Palette.TextGold, false, 0.5f, 0.5f));
-            Ui.Text(box, mid, top + 66, cls.Tagline, 17, Palette.Text, ax: 0.5f, ay: 0.5f, wrap: CardW - 40, align: TextAnchor.MiddleCenter);
-            SheetNumbers(box, cls, top + 94);
-            StartBooks(box, cls, top + 120);
+            // Top to bottom, nothing touching: the hero (feet at 195), name, one line, three numbers, the three books.
+            Fonts.Title(Ui.Text(box, mid, top + 20, cls.Name, 32, Palette.TextGold, false, 0.5f, 0.5f));
+            Ui.Text(box, mid, top + 50, cls.Tagline, 16, Palette.Text, ax: 0.5f, ay: 0.5f, align: TextAnchor.MiddleCenter);
+            SheetNumbers(box, cls, top + 80);
+            StartBooks(box, cls, top + 98);
             // Its number key on a sewing button, like the battle buttons.
             Felt.SewnButton(box, -8, -10, $"{index + 1}", fontSize: 16);
             cards.Add(card);
@@ -209,27 +210,18 @@ namespace Drakepg
 
         /// <summary>
         /// The class's level 1 numbers as his sheet shows them (2026-12-13: no STR, DEX, INT or END on screen): Health,
-        /// Power, Defense and Crit, two by two from `y`, read from a fresh hero of the class.
+        /// Power and Crit in one row at `y`, read from a fresh hero of the class (Defense is 0 for all three at the start).
         /// </summary>
         static void SheetNumbers(VisualElement box, ClassDef cls, float y)
         {
             var p = Player.CreateNew("", cls.Id);
-            double melee = p.DefenseFor("melee"), pierce = p.DefenseFor("pierce"), magic = p.DefenseFor("magic");
-            var defense = melee == pierce && pierce == magic ? PanelKit.Num(melee) : $"{PanelKit.Num(melee)}·{PanelKit.Num(pierce)}·{PanelKit.Num(magic)}";
             var rows = new (string name, string value)[]
             {
-                ("Health", PanelKit.Num(p.MaxHp)), ("Power", PanelKit.Num(p.Power)),
-                ("Defense", defense), ("Crit", $"{PanelKit.Fixed1(p.CritChance * 100)}%"),
+                ("Health", PanelKit.Num(p.MaxHp)), ("Power", PanelKit.Num(p.Power)), ("Crit", $"{PanelKit.Fixed1(p.CritChance * 100)}%"),
             };
-            const float colW = 140, gap = 20, rowStep = 24;
-            var left = (CardW - 2 * colW - gap) / 2;
+            var dim = "#" + ColorUtility.ToHtmlStringRGB(Palette.TextDim);
             for (int i = 0; i < rows.Length; i++)
-            {
-                var x = left + i % 2 * (colW + gap);
-                var cy = y + i / 2 * rowStep;
-                Ui.Text(box, x, cy, rows[i].name, 15, Palette.TextDim, true, 0, 0.5f);
-                Ui.Text(box, x + colW, cy, rows[i].value, 15, Palette.Text, true, 1, 0.5f);
-            }
+                Ui.Text(box, CardW * (i + 1) / 4f, y, $"<color={dim}>{rows[i].name}</color> {rows[i].value}", 15, Palette.Text, true, 0.5f, 0.5f);
         }
 
         /// <summary>The class's three starting books (its block fight's start kinds): covers with their names, from `y`.</summary>
@@ -237,13 +229,13 @@ namespace Drakepg
         {
             if (Db.Data.Blocks?.Classes == null || !Db.Data.Blocks.Classes.TryGetValue(cls.Id, out var shelf) || shelf.Start == null) return;
             var books = shelf.Start.Kinds.Select(id => BlockBooks.Find(cls.Id, id)).Where(b => b != null).ToList();
-            const float h = 44, colW = 100;
+            const float h = 42, colW = 100;
             var left = CardW / 2 - colW * books.Count / 2;
             for (int i = 0; i < books.Count; i++)
             {
                 var cx = left + colW * (i + 0.5f);
                 BookCovers.Cover(box, cx - h * BookCovers.Aspect / 2, y, h, books[i]);
-                Ui.Text(box, cx, y + h + 12, books[i].Name, 14, Palette.TextMagic, true, 0.5f, 0.5f);
+                Ui.Text(box, cx, y + h + 14, books[i].Name, 14, Palette.TextMagic, true, 0.5f, 0.5f);
             }
         }
 
@@ -424,7 +416,7 @@ namespace Drakepg
                     c.Box.style.opacity = a;
                     c.Fill.transform.localScale = new Vector3(c.Scale, c.Scale, 1);
                     c.Fill.color = new Color(1, 1, 1, a);
-                    c.Fig.SetScale(0.72f * c.Scale);
+                    c.Fig.SetScale(FigScale * c.Scale);
                     // The hero stays solid on a card that is not picked (the card itself dims): faded part by part, the
                     // weapon showed through the hand and the grip's fist copy as a darker disc (his note, 2026-12-07).
                     PlaceFigure(c, 0);
