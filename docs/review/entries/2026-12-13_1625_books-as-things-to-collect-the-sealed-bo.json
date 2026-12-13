@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-13_1625_books-as-things-to-collect-the-sealed-bo",
+  "at": "2026-12-13T16:25:24",
+  "job": "books and weapons as the collection: pictures",
+  "kind": "visuals",
+  "title": "Books as things to collect: the sealed book, 23 covers, a short bow",
+  "line": "Sealed book: reads as a book at 220 px and the three states are one object; the open state is a plain brown cover, so it only comes alive once a cover is stamped on it.\n\nCovers: my pick is route A (the block's own icon on a plate in its tile colour, on a cover per class, purple for Specials): all 23 match the block tiles and read at 220 px, and a new book costs no drawing. Route B's emblems are small and lose which class the book belongs to.\n\nBow: fits the game's weapon art, but it is thin like the staffs; tries only, nothing is in the game.",
+  "state": "provisional",
+  "pictures": [
+    {
+      "src": "2026-12-13_1625_books-as-things-to-collect-the-sealed-bo/1_sealed_book.png",
+      "label": "The sealed book"
+    },
+    {
+      "src": "2026-12-13_1625_books-as-things-to-collect-the-sealed-bo/2_covers.png",
+      "label": "Covers: route A and route B"
+    },
+    {
+      "src": "2026-12-13_1625_books-as-things-to-collect-the-sealed-bo/3_bow.png",
+      "label": "A short bow"
+    }
+  ]
+}
