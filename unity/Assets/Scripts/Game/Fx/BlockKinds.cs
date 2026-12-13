@@ -813,7 +813,113 @@ namespace Drakepg
         }
 
         // ------------------------------------------------------------------ Shout
-        void StepHalo(float dt) { }
+
+        static readonly int[] RaysOf = { 8, 12, 16 };
+        const float ShoutRoar = .12f;
+
+        // The middle of his head now (the paper doll's own head piece, so it follows a lunge or a lean).
+        Vector2 HeadAt()
+        {
+            if (doll != null && hero.Body != null && doll.PiecePoint(hero.Body.transform, "head", new Vector2(172, 96), out var m)) return m;
+            return new Vector2(FeetX + 10, Ground - hero.TopY * .86f - (BlockLooks.Weight ? bodyHop.Now : 0) + 14);
+        }
+
+        // He gathers down and roars up: paper rays burst from his head, the monster flinches, and a sunburst stays behind his head while he hits harder.
+        void ShoutHero(Foe t, int n)
+        {
+            int s = Sz(n);
+            if (BlockLooks.Weight) BodyFor("shout", false, n, false, null);
+            else Gesture(n == 3);
+            Anim.After(ShoutRoar / Mathf.Max(.01f, Anim.Speed), () => Roar(t, s));
+        }
+
+        void Roar(Foe t, int s)
+        {
+            var head = HeadAt();
+            float hx = head.x + 4, hy = head.y;
+            int count = RaysOf[s];
+            float len = 1 + .35f * s;
+            for (int i = 0; i < count; i++)
+            {
+                // all round his head but the part over his own body
+                float deg = -90 + 360f * i / count + Random.Range(-6f, 6f);
+                float d = Mathf.DeltaAngle(deg, 90);
+                if (Mathf.Abs(d) < 45) continue;
+                bool gold = i % 2 == 0;
+                var rim = Take("ray_rim", 0xffffff, 1, hero.Order + 1);
+                var ray = Take("ray", gold ? 0xffc23a : 0xff8a3a, 1, hero.Order + 1);
+                float far = (gold ? 1 : .8f) * len * Random.Range(.9f, 1.1f);
+                float life = .32f + .08f * s;
+                foreach (var r in new[] { rim, ray })
+                {
+                    var me = r;
+                    Play(me, life, u =>
+                    {
+                        float out1 = 1 - (1 - u) * (1 - u) * (1 - u);
+                        float dist = 30 + 70 * far * out1;
+                        float rad = deg * Mathf.Deg2Rad;
+                        float x = hx + Mathf.Cos(rad) * dist * .5f, y = hy + Mathf.Sin(rad) * dist * .5f;
+                        float sx = far * (u < .25f ? u / .25f : 1 - (u - .25f) / .75f * .8f);
+                        float sy = me == rim ? 1.15f : 1;
+                        Place(me, x, y, deg, Mathf.Max(.001f, sx), sy * (1 - .5f * u));
+                        Alpha(me, u < .7f ? 1 : 1 - (u - .7f) / .3f);
+                    });
+                }
+            }
+            Core(hx, hy, .35f + .15f * s, 0xfff3c8);
+            if (t != null && !t.Down)
+            {
+                t.Tilt = -(3 + 3 * s);
+                if (s >= 1) Push(t, 6 + 8 * s, true);
+            }
+            if (s >= 1) Fx.Dust(world, FeetX, Ground, 2 + 3 * s, Design.Depth(Ground) + 1);
+            Beat(s);
+            Sfx.Play("charge");
+            Halo(s);
+        }
+
+        // What stays while the war cry holds: a gold sunburst behind his head, turning.
+        SpriteRenderer halo;
+        float haloAge, haloSize, haloOff;
+
+        void Halo(int s)
+        {
+            if (halo == null) { halo = Take("halo", 0xffffff, 1, hero.Order - 1); haloAge = 0; }
+            else haloAge = Mathf.Min(haloAge, .1f);
+            haloSize = .8f + .15f * s;
+            haloOff = 0;
+        }
+
+        bool WarCry()
+        {
+            if (f.Walking) return false;
+            foreach (var st in f.Battle.Statuses("player")) if (st.Def.Id == "war_cry") return true;
+            return false;
+        }
+
+        void StepHalo(float dt)
+        {
+            if (halo == null) return;
+            haloAge += dt;
+            float pop = Mathf.Min(1, haloAge / .2f);
+            pop = 1 + 2.2f * Mathf.Pow(pop - 1, 3) + 1.2f * Mathf.Pow(pop - 1, 2);
+            float beat = 1 + .04f * Mathf.Sin(haloAge * 5);
+            var head = HeadAt();
+            Place(halo, head.x - 6, head.y - 4, haloAge * 25, haloSize * pop * beat, haloSize * pop * beat);
+            halo.sortingOrder = hero.Order - 1;
+            if (haloAge > .5f && (!WarCry() || f.Over))
+            {
+                haloOff += dt;
+                if (haloOff > .1f)
+                {
+                    var r = halo;
+                    halo = null;
+                    float x = head.x - 6, y = head.y - 4, a = haloAge * 25, size = haloSize;
+                    Play(r, .3f, u => { Place(r, x, y, a + 40 * u, size * (1 - .7f * u), size * (1 - .7f * u)); Alpha(r, 1 - u); });
+                }
+            }
+            else haloOff = 0;
+        }
 
         // ------------------------------------------------------------------ the table entries
 
@@ -862,6 +968,12 @@ namespace Drakepg
                 Plays = "he gathers and pushes his hands out; leaves and petals lift off the ground round him in a spiral (more for a bigger run); run 3's shield is a ring of leaves turning round his chest that flares on a blow it holds off and blows away when it ends",
                 Owns = true,
                 Hero = (fx, t, n) => fx.SupportHero(t, n),
+            };
+            Looks["shout"] = new MoveLook
+            {
+                Plays = "he gathers and roars up: gold and orange paper rays burst from his head (more and longer for a bigger run), the monster flinches; a gold sunburst turns behind his head while the war cry lasts",
+                Owns = true,
+                Hero = (fx, t, n) => fx.ShoutHero(t, n),
             };
         }
     }
