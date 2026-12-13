@@ -79,6 +79,19 @@ namespace Drakepg
                     c.Fill(Union(Segment(-18, -40, -10, -58, 2.2f, d), Segment(14, -30, 20, -52, 2.2f, d)), 0x4a4036, 1);
                     break;
                 }
+                // --- Firestorm / Icestorm ---
+                case "cloud":
+                {
+                    // A flat storm cloud about 300 px wide, drawn in greys to be tinted: a lit top, a darker belly, a paper rim.
+                    c = new Canvas(-170, -70, 170, 70);
+                    var all = Union(Disc(-100, 14, 44, d), Disc(-40, -8, 58, d), Disc(30, -18, 54, d), Disc(96, 6, 46, d),
+                        Inside(d, Poly(-140, 20, 140, 20, 140, 52, -140, 52)), Disc(-128, 34, 20, d), Disc(128, 34, 20, d));
+                    c.Fill(Grow(all, 3.5f), 0xffffff, 1);
+                    c.Fill(all, 0xc8c8c8, 1);
+                    c.Fill(Union(Disc(-40, -14, 46, d), Disc(30, -24, 42, d), Disc(-100, 8, 32, d), Disc(96, 0, 34, d)), 0xf0f0f0, 1);
+                    c.Fill(Inside(d, Poly(-140, 34, 140, 34, 140, 52, -140, 52)), 0x9a9a9a, 1);
+                    break;
+                }
                 default:
                     return null;
             }

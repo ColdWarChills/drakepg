@@ -235,7 +235,163 @@ namespace Drakepg
             });
         }
 
+        // ------------------------------------------------------------------ Firestorm / Icestorm
+
+        const float StormGather = .3f, StormFall = .17f, StormGap = .1f;
+
+        sealed class StormKit
+        {
+            public long Cloud, Belly;
+            public long[] Bits;
+            public bool Ice;
+        }
+
+        static readonly StormKit FireStorm = new StormKit
+        {
+            Cloud = 0x6a3a3a, Belly = 0x3e2026, Bits = new[] { 0xff6a24L, 0xffa53aL, 0xffd25aL, 0xfff2c2L },
+        };
+        static readonly StormKit IceStorm = new StormKit
+        {
+            Cloud = 0x8fb4d4, Belly = 0x4f7398, Bits = new[] { 0x9fd6fbL, 0xd6f1ffL, 0xffffffL, 0x4f8fccL }, Ice = true,
+        };
+
+        // He casts it: storm clouds roll out over the whole line from above him, then fire (or ice) rains onto each monster,
+        // one piece arriving with each of its hits, a few more onto the ground between them.
+        void StormHero(Foe t, int n, StormKit kit)
+        {
+            if (BlockLooks.Weight) BodyFor(kit.Ice ? "icestorm" : "firestorm", true, n, true, null);
+            else Gesture(true);
+            var foes = new List<Foe>();
+            for (int p = 0; p < lineUp.Count && p < countAt.Length; p++)
+                if (p == 0 || countAt[p] > 0) foes.Add(lineUp[p]);
+                else break;
+            if (foes.Count == 0 && t != null) foes.Add(t);
+            if (foes.Count == 0) return;
+            float left = foes[0].X - FoeWidth(foes[0]) * .7f, right = foes[foes.Count - 1].X + FoeWidth(foes[foes.Count - 1]) * .6f;
+            float end = StormGather + StormFall + (foes.Count - 1) * LineTravel + 3 * StormGap;
+            // the clouds: rolling in from above him, spread over the line, gone after the last strike
+            int clouds = Mathf.Clamp(Mathf.CeilToInt((right - left) / 230f), 2, 5);
+            for (int i = 0; i < clouds; i++)
+            {
+                float cx = Mathf.Lerp(left, right, clouds == 1 ? .5f : i / (clouds - 1f)), cy = 196 + 14 * (i % 2);
+                float sc = 1.05f + .15f * ((i + 1) % 2), delay = i * .04f;
+                var cl = Take("cloud", kit.Cloud, 1, Fx.OrderFx + 3 + i % 2);
+                float startX = home + 40;
+                Play(cl, end + .4f, u =>
+                {
+                    float tt = u * (end + .4f);
+                    float in1 = Mathf.Clamp01(tt / StormGather), e = 1 - (1 - in1) * (1 - in1) * (1 - in1);
+                    float outU = Mathf.Clamp01((tt - end) / .4f);
+                    float x = Mathf.Lerp(startX, cx, e) + 6 * Mathf.Sin(tt * 5 + i);
+                    Place(cl, x, cy - 30 * outU, 0, sc * Mathf.Lerp(.4f, 1, e), sc * Mathf.Lerp(.4f, 1, e) * (1 - .3f * outU));
+                    Alpha(cl, 1 - outU);
+                }, delay);
+            }
+            Sfx.Play(kit.Ice ? "freeze" : "fireball");
+            // what falls: one per hit on each monster, timed to land with it
+            for (int p = 0; p < foes.Count; p++)
+            {
+                var f2 = foes[p];
+                int hits = Mathf.Max(1, p < countAt.Length ? countAt[p] : 1);
+                for (int k = 0; k < hits; k++)
+                {
+                    float land = StormGather + StormFall + k * StormGap + p * LineTravel;
+                    float tx = f2.X + Random.Range(-.22f, .22f) * FoeWidth(f2), ty = f2.Aim + Random.Range(-10, 30f);
+                    Falling(kit, tx, ty, land - StormFall, p == 0 && k == 0 ? 1.25f : 1);
+                }
+            }
+            // a few more onto the ground between and around them
+            for (int i = 0; i < 8; i++)
+            {
+                float gx = Mathf.Lerp(left - 40, right + 40, (i + .5f) / 8f) + Random.Range(-30, 30f);
+                Falling(kit, gx, Ground - 4, StormGather + Random.Range(0, end - StormGather - StormFall), .8f, true);
+            }
+        }
+
+        // One fire comet or ice shard dropping from the clouds onto (x, y), starting after `delay`.
+        void Falling(StormKit kit, float x, float y, float delay, float size, bool ground = false)
+        {
+            float fromX = x - 60, fromY = 225;
+            if (kit.Ice)
+            {
+                var sh = Take("shard", 0xffffff, 1, Fx.OrderFx + 6);
+                Play(sh, StormFall, u =>
+                {
+                    float e = u * u;
+                    // the shard points +x: turned to point down its fall
+                    Place(sh, Mathf.Lerp(fromX, x, e), Mathf.Lerp(fromY, y, e), 90 - Mathf.Atan2(x - fromX, y - fromY) * Mathf.Rad2Deg + 0, 2.6f * size, 2.6f * size);
+                }, delay);
+            }
+            else
+            {
+                var rim = Take("flame_rim", 0xffffff, 1, Fx.OrderFx + 5);
+                var fl = Take("flame", 0xffffff, 1, Fx.OrderFx + 6);
+                foreach (var r in new[] { rim, fl })
+                {
+                    var rr = r;
+                    // the flame's foot is its round head: falling head first, the tongue streams up behind
+                    Play(rr, StormFall, u =>
+                    {
+                        float e = u * u;
+                        Place(rr, Mathf.Lerp(fromX, x, e), Mathf.Lerp(fromY, y, e) + 24 * size, -18, .75f * size, .95f * size);
+                    }, delay);
+                }
+            }
+            if (ground)
+                Anim.After(delay + StormFall, () =>
+                {
+                    if (kit.Ice) Scraps(x, Ground - 6, kit.Bits, 4, -90, 60, 320);
+                    else FlameAt(x, Ground + 4, .7f * size, 0, .4f, Random.Range(-15, 15f));
+                });
+        }
+
+        // Each strike bursts on the monster: fire leaves a flare of flames at its feet, ice a crown of shards.
+        void StormLand(Foe t, BattleEvent e, Blow b, StormKit kit)
+        {
+            float k = b.K == 0 ? 1 : .7f;
+            float x = t.X + Random.Range(-.15f, .15f) * FoeWidth(t), y = t.Aim + Random.Range(-10, 20f);
+            t.Paper?.Hit(x, y, .45f * k, kit.Ice ? "ice" : "fire");
+            Core(x, y, .8f * k, kit.Ice ? 0xeaf8ff : 0xfff0c8);
+            Scraps(x, y, kit.Bits, (int)(8 * k), -90, 70, 520 * k);
+            if (kit.Ice)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    var sh = Take("shard", 0xffffff, 1, Design.Depth(Ground) + 4);
+                    float a = -90 + (i - 1) * 32 + Random.Range(-8, 8f), sx = x + (i - 1) * 26;
+                    Play(sh, .45f, u =>
+                    {
+                        float up = u < .15f ? u / .15f : 1, fade = u < .6f ? 1 : 1 - (u - .6f) / .4f;
+                        Place(sh, sx, Ground - 8 - 26 * up, a, 1.8f * k * up, 1.8f * k);
+                        Alpha(sh, fade);
+                    }, .02f * i);
+                }
+            }
+            else
+                for (int i = 0; i < 3; i++)
+                    FlameAt(x + (i - 1) * 30 + Random.Range(-8, 8f), Ground + 4, (1.1f - .2f * Mathf.Abs(i - 1)) * k, .02f * i, .45f, (i - 1) * 14);
+            Push(t, 10 * k, true);
+            Takes(t, b, kit.Ice ? 0xeaf8ff : 0xfff0c8);
+            if (b.Place == 0 && b.K == 0)
+            {
+                Fx.HitStop(55 * Anim.Speed);
+                GameRoot.I.Shake(.22f, 8);
+                Sfx.Play(kit.Ice ? "freeze" : "explode");
+            }
+        }
+
         // ------------------------------------------------------------------ the table entries
+
+        static MoveLook Storm2(StormKit kit, string element) => new MoveLook
+        {
+            Plays = $"storm clouds roll out over the whole line from above him and {element} rains onto each monster, one piece landing with each of its hits, a few more onto the ground between; each strike bursts on it ({(kit.Ice ? "a crown of ice shards" : "flames at its feet")})",
+            Owns = true,
+            OwnFlight = true,
+            LeadOf = n => StormGather + StormFall,
+            Gap = StormGap,
+            Hero = (fx, t, n) => fx.StormHero(t, n, kit),
+            Land = (fx, t, e, b) => fx.StormLand(t, e, b, kit),
+        };
 
         static void Specials()
         {
@@ -256,6 +412,8 @@ namespace Drakepg
                 Hero = (fx, t, n) => fx.BreakHero(t, n),
                 Land = (fx, t, e, b) => fx.BreakLand(t, e, b),
             };
+            Looks["firestorm"] = Storm2(FireStorm, "fire");
+            Looks["icestorm"] = Storm2(IceStorm, "ice");
         }
     }
 }
