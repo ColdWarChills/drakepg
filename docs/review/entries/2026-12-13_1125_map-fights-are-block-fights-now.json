@@ -1,0 +1,15 @@
+{
+  "id": "2026-12-13_1125_map-fights-are-block-fights-now",
+  "at": "2026-12-13T11:25:06",
+  "job": "the block fight in the main game",
+  "kind": "tests",
+  "title": "Map fights are block fights now",
+  "line": "Press Play in Unity, take Continue or New Game and touch a monster: the fight is a block fight with your own hero, his level, gear, HP and potions. Wins and losses run through the old rewards, task and hunt counts and the wake-up rule.\n\nChecked small: it compiles, the tests pass, and a quick automatic run won one fight and came back to the room. Nobody has looked at what the room shows after a win, at a loss, or at a hunt count inside Unity yet.\n\nRough: the mage against the Ash Imp is very slow, the warrior's gate guard is long, and the Thornheart is too easy for the mage. Your build cannot be changed yet; books and finds giving new kinds are the next step.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_1125_map-fights-are-block-fights-now/smoke_fight.png",
+      "label": "Your saved hero against a Mossling on the map"
+    }
+  ]
+}
