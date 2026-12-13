@@ -211,7 +211,7 @@ namespace Drakepg
                 var boardBefore = new HashSet<string>(g.Board);
                 var waiting = Quests.WaitingOnRank(player);
                 PlayLog.Cause("guild");
-                var batch = Guild.TurnInMany(player, keys, rng);
+                var batch = Guild.TurnInMany(player, keys, rng, BlockMode.Fights);
                 if (batch == null) return;
                 Sfx.Play("quest");
                 // The card tells the pay, the points and any promotion; the footer only what it doesn't.

@@ -340,7 +340,8 @@ namespace Drakepg.Rules
         /// (null: the hero's rank now) is the rank its points are counted at: a batch counts every hunt at the rank held
         /// when it was handed in, so each hunt pays what its chip said even after an earlier one promoted the hero.
         /// </summary>
-        public static TurnInHunt TurnIn(Player player, string key, IRng rng, int? pointsAtRank = null)
+        /// <param name="noMana">The hero's fights are block fights: a promotion's mana potion comes as a health potion or gold (Items.ManaSwap).</param>
+        public static TurnInHunt TurnIn(Player player, string key, IRng rng, int? pointsAtRank = null, bool noMana = false)
         {
             var g = player.Data.Guild;
             var state = g.Hunts.FirstOrDefault(s => s.Key == key);
@@ -372,8 +373,16 @@ namespace Drakepg.Rules
                 string classBook = null;
                 p.ClassBooks?.TryGetValue(player.Data.ClassId, out classBook);
                 if (classBook != null) ids.Add(Books.BookId(classBook));
-                foreach (var itemId in ids)
+                foreach (var wanted in ids)
                 {
+                    double swapGold = 0;
+                    var itemId = noMana ? Items.ManaSwap(wanted, out swapGold) : wanted;
+                    if (itemId == null)
+                    {
+                        rewards.Gold += swapGold;
+                        pay.Gold += swapGold;
+                        continue;
+                    }
                     var grant = Items.GrantFor(itemId, rng);
                     rewards.Items.Add(grant);
                     pay.Items.Add(grant);
@@ -416,13 +425,13 @@ namespace Drakepg.Rules
         /// Hand in these hunts in order, every one counted at the rank held before the first (see TurnIn). A hunt that
         /// is no longer ready is skipped (a gather hunt whose items an earlier one took). Null when none was handed in.
         /// </summary>
-        public static HandIn TurnInMany(Player player, IEnumerable<string> keys, IRng rng)
+        public static HandIn TurnInMany(Player player, IEnumerable<string> keys, IRng rng, bool noMana = false)
         {
             var g = player.Data.Guild;
             var batch = new HandIn { RankBefore = g.Rank, PointsBefore = g.Points };
             foreach (var key in keys.ToList())
             {
-                var r = TurnIn(player, key, rng, batch.RankBefore);
+                var r = TurnIn(player, key, rng, batch.RankBefore, noMana);
                 if (r == null) continue;
                 batch.Hunts.Add(r);
                 batch.Xp += r.HuntXp;
@@ -435,7 +444,7 @@ namespace Drakepg.Rules
         }
 
         /// <summary>"Hand in all": every finished hunt at once.</summary>
-        public static HandIn TurnInAll(Player player, IRng rng) => TurnInMany(player, ReadyKeys(player), rng);
+        public static HandIn TurnInAll(Player player, IRng rng, bool noMana = false) => TurnInMany(player, ReadyKeys(player), rng, noMana);
 
         /// <summary>Save cleanup: a valid rank, and only hunts that still exist.</summary>
         public static GuildState Sanitize(GuildState raw)

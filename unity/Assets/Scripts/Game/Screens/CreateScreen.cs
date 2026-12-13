@@ -208,6 +208,19 @@ namespace Drakepg
             cards.Add(card);
         }
 
+        /// <summary>A new hero whose fights are block fights starts with a health potion in place of the mana potion (Items.ManaSwap).</summary>
+        public static void SwapStartMana(Player p)
+        {
+            foreach (var e in p.Data.Inventory.ToList())
+            {
+                var id = Items.ManaSwap(e.ItemId, out var gold);
+                if (id == e.ItemId) continue;
+                p.Data.Inventory.Remove(e);
+                if (id != null) p.AddItem(id, e.Qty);
+                else p.Data.Gold += gold * e.Qty;
+            }
+        }
+
         /// <summary>
         /// The class's level 1 numbers as his sheet shows them (2026-12-13: no STR, DEX, INT or END on screen): Health,
         /// Power and Crit in one row at `y`, read from a fresh hero of the class (Defense is 0 for all three at the start).
@@ -502,6 +515,7 @@ namespace Drakepg
             if (name.Length > MaxName) name = name.Substring(0, MaxName);
             Saves.Clear();
             var player = Player.CreateNew(name, selected);
+            if (BlockMode.Fights) SwapStartMana(player);
             // Without cheats there is no picker: chapter 1, the prologue road.
             var chapter = Cheats.StartChapter(this.chapter);
             var start = Db.Data.ChapterStarts.Find(s => s.Chapter == chapter);

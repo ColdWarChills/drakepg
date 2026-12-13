@@ -605,7 +605,7 @@ namespace Drakepg
                     break;
                 case "book":
                     // What it teaches is the description; the inventory card adds whether you can read it.
-                    lines.Add(Books.BookSkill(def) is SkillDef skill ? $"{skill.Name}: {JsMath.Str(skill.MpCost)} MP{(skill.Cooldown > 0 ? $", cooldown {skill.Cooldown}" : "")}" : "");
+                    lines.Add(Books.BookSkill(def) is SkillDef skill ? (HideMp ? skill.Name : $"{skill.Name}: {JsMath.Str(skill.MpCost)} MP") + (skill.Cooldown > 0 ? $", cooldown {skill.Cooldown}" : "") : "");
                     break;
                 case "scroll":
                     // The card's description says it all.

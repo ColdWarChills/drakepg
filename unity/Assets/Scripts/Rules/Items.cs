@@ -83,6 +83,37 @@ namespace Drakepg.Rules
             ["necklace"] = "Necklace", ["ring1"] = "Ring", ["ring2"] = "Ring", ["spare"] = "Spare\nweapon",
         };
 
+        /// <summary>A potion that only gives MP back (no use in a block fight, which has no MP).</summary>
+        public static bool IsManaPotion(ItemDef d) => d != null && d.Type == "consumable" && (d.Restore?.Mp ?? 0) > 0 && (d.Restore?.Hp ?? 0) == 0;
+
+        /// <summary>
+        /// What a hero whose fights are block fights gets in place of `itemId`: a mana potion becomes the health potion of
+        /// the same price; with none, null and its price as `gold`. Anything else stays itself (gold 0).
+        /// </summary>
+        public static string ManaSwap(string itemId, out double gold)
+        {
+            gold = 0;
+            var d = Db.Item(itemId);
+            if (!IsManaPotion(d)) return itemId;
+            var hp = Db.Data.Items.FirstOrDefault(h => h.Type == "consumable" && (h.Restore?.Hp ?? 0) > 0 && (h.Restore?.Mp ?? 0) == 0 && h.Price == d.Price);
+            if (hp != null) return hp.Id;
+            gold = d.Price;
+            return null;
+        }
+
+        /// <summary>Rewards with every mana potion swapped (ManaSwap): health potions of the same price, or gold.</summary>
+        public static void SwapMana(Rewards r)
+        {
+            for (int i = r.Items.Count - 1; i >= 0; i--)
+            {
+                var id = ManaSwap(r.Items[i].ItemId, out var gold);
+                if (id == r.Items[i].ItemId) continue;
+                if (id != null) r.Items[i] = new ItemGrant { ItemId = id };
+                else r.Items.RemoveAt(i);
+                r.Gold += gold;
+            }
+        }
+
         public static readonly Dictionary<string, string> RollLabels = new Dictionary<string, string>
         {
             ["damage"] = "Damage", ["crit"] = "Crit chance", ["proc"] = "Special chance", ["defense"] = "Defense", ["hp"] = "Max HP", ["power"] = "Quality",
