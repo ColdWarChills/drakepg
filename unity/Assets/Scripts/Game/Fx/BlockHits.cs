@@ -150,7 +150,8 @@ namespace Drakepg
         void Warm()
         {
             foreach (var key in new[] { "dot", "star4", "crescent", "crescent_rim", "crescent_core", "slit", "slit_rim", "lens", "petals", "puff",
-                         "scrap0", "scrap1", "scrap2", "knife", "knife_stuck", "bolt" })
+                         "scrap0", "scrap1", "scrap2", "knife", "knife_stuck", "bolt", "shard", "shard_stuck", "spikes", "spikes_rim", "spike", "ring",
+                "glob", "splat", "splat_rim", "splat_hi", "drip", "drip_rim", "strip", "strip_rim" })
                 Fx.BlockArt(key);
             CutMat();
             if (Printed) foreach (var sheet in sheets) Book(sheet);
@@ -329,6 +330,17 @@ namespace Drakepg
             public Vector2 Spot;
             public float Turn;
             public bool OnPicture;
+            // --- the kinds' leftovers (BlockKinds.cs) ---
+            /// <summary>Stays while the monster has this status (a grace of `Grace` s first, as the status lands after the
+            /// hit), then shrinks away; null: by Life as before.</summary>
+            public string Until;
+            public float Grace = .7f;
+            /// <summary>Falls to the ground like a knife when the monster goes down (an ice shard).</summary>
+            public bool Drops;
+            /// <summary>Grows down its picture over this many seconds to `DripTo` times its length (a poison drip).</summary>
+            public float Drip, DripTo = 1;
+            /// <summary>Flaps in the wind: degrees each way and how fast (a torn strip).</summary>
+            public float Flutter, FlutterRate = 17;
         }
 
         // A spot's next point up the picture, to read how the picture is turned there.
@@ -407,6 +419,12 @@ namespace Drakepg
                 var s = t.Stuck[i];
                 s.Clock += dt;
                 s.Wobble *= Mathf.Exp(-dt * 7);
+                // a status-bound piece: once its grace is over and the status is not on, it goes
+                if (s.Until != null && s.Life <= 0 && s.Clock > s.Grace && !FoeHas(t, s.Until))
+                {
+                    s.Life = .01f;
+                    s.Age = 0;
+                }
                 if (s.Life > 0)
                 {
                     s.Age += dt;
@@ -430,7 +448,7 @@ namespace Drakepg
             float relX = Mathf.Abs(t.Fig.transform.localScale.x) / Mathf.Max(.001f, t.Scale);
             foreach (var s in t.Stuck)
             {
-                float deg = s.Angle + s.Wobble * Mathf.Sin(s.Clock * 38);
+                float deg = s.Angle + s.Wobble * Mathf.Sin(s.Clock * 38) + s.Flutter * Mathf.Sin(s.Clock * s.FlutterRate + s.Dx);
                 float x, y;
                 if (s.OnPicture)
                 {
@@ -445,8 +463,18 @@ namespace Drakepg
                     y = Ground + s.Dy * rel;
                 }
                 float shrink = s.Life > 0 ? 1 - Mathf.Clamp01((s.Age - s.Life) / .22f) : 1;
-                Place(s.R, x, y, deg, s.Sx, s.Sy * shrink);
-                if (s.Under != null) Place(s.Under, x, y, deg, s.Sx, s.Sy * shrink);
+                float sy = s.Sy * shrink, sx = s.Sx;
+                // a drip runs down from where it landed, quick then slow
+                if (s.Drip > 0)
+                {
+                    float u = Mathf.Clamp01(s.Clock / s.Drip);
+                    sy *= Mathf.Lerp(.25f, s.DripTo, 1 - (1 - u) * (1 - u));
+                    sx *= Mathf.Lerp(1.15f, 1, u);
+                }
+                // a strip in the wind: its free end beats in and out
+                if (s.Flutter > 0) sx *= 1 + .14f * Mathf.Sin(s.Clock * s.FlutterRate * 1.7f + s.Dy);
+                Place(s.R, x, y, deg, sx, sy);
+                if (s.Under != null) Place(s.Under, x, y, deg, sx, sy);
             }
         }
 
@@ -455,7 +483,7 @@ namespace Drakepg
         {
             foreach (var s in t.Stuck)
             {
-                if (s.Knife) DropKnife(s, Design.FromWorld(s.R.transform.position).x);
+                if ((s.Knife || s.Drops) && s.R != null) DropKnife(s, Design.FromWorld(s.R.transform.position).x);
                 else
                 {
                     var r = s.R;
@@ -672,7 +700,7 @@ namespace Drakepg
 
         // The cut-paper arc behind the blade: the tip's way from the raised sword down to the blow, drawn as it goes
         // (round the hand), then eaten from its tail.
-        void Arc(int id, int s, float wind, float strike)
+        void Arc(int id, int s, float wind, float strike, long fill = 0xffcf55, long band = 0xffffff, long rim = 0xfff8ea)
         {
             if (BlockLooks.Slash == 2) return;
             // The blade's tip where the strike begins (the top of the wind-up) and where it is now, round the hand: the
@@ -709,7 +737,7 @@ namespace Drakepg
             {
                 if (!have || id != gesture || !Ends(out var g, out var tip)) return;
                 rib ??= TakeRibbon();
-                rib.Look(0xffcf55, 0xffffff, 0xfff8ea, -.95f, -.4f, .28f, false, Fx.OrderFx + 1);
+                rib.Look(fill, band, rim, -.95f, -.4f, .28f, false, Fx.OrderFx + 1);
                 pts = Circle(g, tip);
                 rib.Set(pts, width, ArcOuter(pts));
             }, Ease.Linear, wind + .017f).OnComplete(() =>
@@ -1084,6 +1112,7 @@ namespace Drakepg
                 Fly = (fx, t, e, b, land) => fx.KnifeFly(t, e, b, land),
                 Land = (fx, t, e, b) => fx.KnifeLand(t, e, b),
             };
+            Kinds();
         }
 
         /// <summary>The look of a move, the old one when the switch says so.</summary>
