@@ -389,6 +389,162 @@ namespace Drakepg
             Sfx.Play("splat");
         }
 
+        // ------------------------------------------------------------------ Wind
+
+        static readonly float[] WindWind = { .1f, .12f, .15f };
+        const float WindStrike = .06f, WindFlight = .16f;
+        static readonly long[] Mints = { 0x8fe8c8, 0xd8fff0, 0x5fbf9a };
+
+        // A sweep: scraps of air swirl in to the staff's head as he draws it back, then he steps into a wide swing that
+        // leaves a mint arc behind it.
+        void WindHero(Foe t, int n)
+        {
+            int s = Sz(n);
+            float w = WindWind[s];
+            int id = BlockLooks.Weight
+                ? Swing(.34f + .04f * s, w, WindStrike, .1f + .04f * s, .62f, .32f, 2 + s, 22 + 14 * s, 4 + 3 * s, 9 + 3 * s, .04f + .015f * s)
+                : Blow2("attack", w, WindStrike, .08f, 20 + 8 * s);
+            Arc(id, s, w, WindStrike, 0x8fe8c8, 0xffffff, 0xf2fff8);
+            var bits = new List<(SpriteRenderer r, float a, float d)>();
+            for (int i = 0; i < 4 + 2 * s; i++)
+                bits.Add((Take("scrap" + i % 3, Mints[i % 3], 1, Fx.OrderFx + 1), Random.Range(0, 360f), Random.Range(45, 80f)));
+            Anim.Float(0, 1, w, u =>
+            {
+                var at = Ends(out _, out var tip) ? tip : HandNow();
+                foreach (var (r, a0, d) in bits)
+                {
+                    float dd = d * (1 - u * .85f), aa = (a0 + 300 * u) * Mathf.Deg2Rad;
+                    Place(r, at.x + Mathf.Cos(aa) * dd, at.y + Mathf.Sin(aa) * dd * .6f, a0 + 500 * u, .7f, .7f);
+                }
+            }, Ease.QuadIn).OnComplete(() => { foreach (var b in bits) Give(b.r); });
+        }
+
+        // The run's crescents (1, 2, 3) leave the staff, pass through the monster and fly on off the right edge. The
+        // first lands the hit as it passes the middle of the body; the others cut as they pass.
+        void WindFly(Foe t, BattleEvent e, Blow b, Action land)
+        {
+            int s = b.S, count = 1 + s;
+            var from = Ends(out _, out var tip) ? tip : HandNow();
+            bool landed = false;
+            void Land(Vector2 at)
+            {
+                if (landed) return;
+                landed = true;
+                lastAt = at;
+                lastHeading = 0;
+                land();
+            }
+            Sfx.Play("whoosh");
+            for (int k = 0; k < count; k++)
+            {
+                bool main = k == 0;
+                float dy = k == 0 ? 0 : k == 1 ? -1 : 1;
+                void Go()
+                {
+                    var layers = new[] { Take("crescent_rim", 0xf2fff8, 1, Fx.OrderFx + 3), Take("crescent", Mints[0], 1, Fx.OrderFx + 4), Take("crescent_core", 0xffffff, 1, Fx.OrderFx + 5) };
+                    var rib = TakeRibbon();
+                    rib.Look(Mints[0], 0xffffff, 0xf2fff8, -.3f, .3f, .3f, true, Fx.OrderFx + 2);
+                    var trail = new List<Vector2>();
+                    float y0 = from.y, yAim = t.Aim + dy * Mathf.Min(60, t.Fig.TopY * .22f), x0 = from.x;
+                    float speed = Mathf.Max(1500, (t.X - x0) / WindFlight), end = Design.Width + 160;
+                    float seconds = (end - x0) / speed, sc = (.62f + .14f * s) * (main ? 1 : .8f);
+                    bool passed = false;
+                    Anim.Float(0, 1, seconds, u =>
+                    {
+                        float x = Mathf.Lerp(x0, end, u);
+                        // eased onto its height by the time it reaches the monster, level after
+                        float v = Mathf.Clamp01((x - x0) / Mathf.Max(1, t.X - x0));
+                        var p = new Vector2(x, Mathf.Lerp(y0, yAim, 1 - (1 - v) * (1 - v)));
+                        float bob = 4 * Mathf.Sin(u * 30 + k);
+                        foreach (var r in layers) Place(r, p.x, p.y + bob, v < 1 ? (yAim - y0) * .08f * (1 - v) : 0, sc * .9f, sc * 1.25f);
+                        trail.Add(p);
+                        while (trail.Count > 2 && (trail[trail.Count - 1] - trail[1]).magnitude > 130) trail.RemoveAt(0);
+                        if (trail.Count >= 2 && (trail[trail.Count - 1] - trail[0]).magnitude > 130) trail[0] = p + (trail[0] - p).normalized * 130;
+                        rib.Set(trail, w => 5 * sc * w);
+                        if (!passed && t.Fig != null && x >= t.X - FoeWidth(t) * .1f)
+                        {
+                            passed = true;
+                            if (main) Land(p);
+                            else if (!t.Fallen)
+                            {
+                                t.Paper?.Hit(p.x, p.y, .3f, "wind");
+                                Scraps(p.x + 10, p.y, BitsOf(t), 4, -6, 18, 600);
+                                StickStrip(t, p);
+                            }
+                        }
+                    }, Ease.Linear).OnComplete(() =>
+                    {
+                        foreach (var r in layers) Give(r);
+                        GiveRibbon(rib);
+                        if (main) Land(last);
+                    });
+                }
+                float wait = k * .045f;
+                if (wait <= 0) Go(); else Anim.After(wait, Go);
+            }
+        }
+
+        // A strip of the monster's paper torn half off where the wind went out, flapping downwind while it is Weakened.
+        void StickStrip(Foe t, Vector2 at)
+        {
+            var strip = new Stuck
+            {
+                R = Take("strip", 0xefe7d2, 1, Fx.OrderFx - 2), Under = Take("strip_rim", 0x5e4b3c, 1, Fx.OrderFx - 3),
+                Angle = Random.Range(-18, 10f), Until = "weaken", Grace = .45f, Flutter = Random.Range(12, 18f), FlutterRate = Random.Range(14, 20f),
+                Sx = Random.Range(.95f, 1.25f), Sy = Random.Range(.9f, 1.2f),
+            };
+            Stick(t, strip, t.X + FoeWidth(t) * Random.Range(.18f, .3f), at.y + Random.Range(-10, 10f));
+            Cap(t, "weaken", 6);
+        }
+
+        void WindLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            float fl = FlashOf[s];
+            var at = lastAt;
+            t.Paper?.Hit(at.x, at.y, .35f + .3f * s, "wind");
+            Core(at.x, at.y, .42f * fl, 0xeafff6);
+            // the cut it leaves on the way through, for a moment
+            var mark = new Stuck { R = Take("slit", 0x2c3a30, 1, Fx.OrderFx - 3), Under = Take("slit_rim", 0xf2fff8, 1, Fx.OrderFx - 4), Angle = Random.Range(-6, 2f),
+                Life = .5f, Sx = .7f + .25f * s, Sy = 1.2f + .3f * s };
+            Stick(t, mark, at.x + 10, at.y);
+            // Bits: the monster's paper blown off to the right, hard lines along the gust.
+            Scraps(at.x + 20, at.y, BitsOf(t), 6 + 6 * s, -6, 16, 620 + 200 * s);
+            Sparks(at.x, at.y, 4 + 3 * s, 0, 5, 0xd8fff0, 1300 + 200 * s, 120);
+            if (Printed && e.Damage > 0)
+            {
+                Buckle(t, .4f + s * .22f, .3f);
+                if (s > 0) Sheet("Shear", at.x, at.y, 120 + 50 * s, .24f, angle: -8, dye: 0x9ff5d8);
+            }
+            StickStrip(t, at);
+            if (s == 2) Lift(t);
+            Takes(t, b, 0xeafff6);
+            // the wind carries it further than a blow does
+            Push(t, 18 + 16 * s, true);
+            Sfx.Play("gust");
+        }
+
+        // A run of 3: the gust lifts scraps and leaves off the ground round its feet and makes its paper flutter.
+        void Lift(Foe t)
+        {
+            float w = FoeWidth(t);
+            for (int i = 0; i < 3; i++)
+                Fx.BlockBurst(world, t.X - w * .2f, Ground - 4, "scrap" + i, 5, new Fx.Emit
+                {
+                    X = Fx.Val.Rand(-w * .6f, w * .5f), SpeedY = Fx.Val.Rand(-460, -240), SpeedX = Fx.Val.Rand(40, 200), AccelX = Fx.Val.Rand(200, 420),
+                    GravityY = 380, Rotate = Fx.Val.Life(Random.Range(0, 360), Random.Range(-900, 900)), Scale = Fx.Val.Rand(.8f, 1.3f),
+                    AlphaOverLife = (u, _) => u < .75f ? 1 : 1 - (u - .75f) / .25f, Lifespan = Fx.Val.Rand(800, 1200), Delay = Fx.Val.Rand(0, 160),
+                    Tints = new[] { Mints[0], Mints[2], 0xb7a26aL, t.Def.Look.Color }, Order = Fx.OrderFx - 1,
+                });
+            Fx.Dust(world, t.X, Ground, 6, Design.Depth(Ground) + 1);
+            var bend = t.Fig.Bend;
+            if (bend != null)
+            {
+                bend.Tremble = 2.4f;
+                Anim.After(.8f, () => { if (bend != null) bend.Tremble = 0; });
+            }
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static void Kinds()
@@ -412,6 +568,16 @@ namespace Drakepg
                 Hero = (fx, t, n) => fx.PoisonHero(t, n),
                 Fly = (fx, t, e, b, land) => fx.PoisonFly(t, e, b, land),
                 Land = (fx, t, e, b) => fx.PoisonLand(t, e, b),
+            };
+            Looks["wind"] = new MoveLook
+            {
+                Plays = "scraps swirl in to the staff's head, a wide stepping sweep with a mint arc; crescents (1, 2, 3) pass through the monster and fly off the right edge; torn strips flap on it while it is Weakened; a run of 3 lifts scraps off the ground and makes it flutter",
+                Owns = true, OwnFlight = true,
+                LeadOf = n => WindWind[Sz(n)] + WindStrike + WindFlight,
+                Flight = WindFlight,
+                Hero = (fx, t, n) => fx.WindHero(t, n),
+                Fly = (fx, t, e, b, land) => fx.WindFly(t, e, b, land),
+                Land = (fx, t, e, b) => fx.WindLand(t, e, b),
             };
         }
     }
