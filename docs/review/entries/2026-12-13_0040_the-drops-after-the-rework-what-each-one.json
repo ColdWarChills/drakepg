@@ -1,0 +1,274 @@
+{
+  "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one",
+  "at": "2026-12-13T00:40:13",
+  "job": "the loop: job 2b, the loot rework",
+  "kind": "balance",
+  "title": "The drops after the rework: what each one changes",
+  "line": "Better, not finished. By the bots 15 of 21 drops now change how the row is played (6 before, though I count a little more loosely now). Each class's first chest does: Bash pushes casts back, Frost slows them, Bandage saves potions. Still weak: the mage's second road, where only the wand clearly changes play. Several drops are also too strong on the hard road (the warrior's Scout's Horn, Frost, Bandage, Bash, Death Mark), and Heavy Pouch is good or bad depending on the order of your three kinds. Strengths get set once, in the last pass. Nothing here was played by hand yet.",
+  "state": "built",
+  "table": {
+    "columns": [
+      "Verdict",
+      "Class",
+      "Drop",
+      "What it changes",
+      "Tier I: before -> after",
+      "Tier II: before -> after",
+      "Note"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#warrior-bash",
+        "cells": [
+          "changes play",
+          "Warrior",
+          "Bash",
+          "monster casts a minute",
+          "5.6 -> 4.3 (seed 60000: 5.7 -> 4.2)",
+          "6.4 -> 5.2",
+          "The warrior's first tier I chest (was Sunder). Defends a minute 5.4 -> 4.3 (I), 6.0 -> 4.9 (II): the push-back is played on a cast about to land. Unchanged since job 2."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#warrior-heavy-pouch",
+        "cells": [
+          "changes play",
+          "Warrior",
+          "Heavy Pouch",
+          "share of runs that are runs of 2",
+          "17% -> 9%",
+          "16% -> 9%",
+          "Before = the same order without the charm. Best order (Guard first): the fastest good-bot tier II road among orders that keep the plain bot's tier II road within 15 points of the start's. Share of runs of 3 31% -> 37%. Plain bot's tier II road by order (start 48.5%): 123 65.5%, 132 22.5%, 213 77%, 231 53%, 312 1%, 321 8%: the slot order decides the charm. At 231 the good bot's road is slower (99.0 -> 106.2 s on tier II)."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#warrior-scout-s-horn",
+        "cells": [
+          "changes play",
+          "Warrior",
+          "Scout's Horn",
+          "share of runs that are single blocks",
+          "51% -> 46%",
+          "51% -> 46%",
+          "Runs of 3 a road for a player who plays blocks as they come 0.25 -> 1.60. Plain bot's tier II road 48.5% -> 69.5% (+21): over the 15-point limit; its one number (2 blocks) is the pair itself."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#warrior-axe",
+        "cells": [
+          "changes play",
+          "Warrior",
+          "Axe",
+          "share of runs that are runs of 2",
+          "18% -> 46%",
+          "16% -> 48%",
+          "Runs of 3 31% -> 1%: pairs at once beat waiting for 3s (+50% a pair). The swing was brought down to 0.30 (from the sword's damage a second) to keep the plain bot's tier II road at 57.5% (+9; +17 at 0.34). The plain bot plays it as before (blocks as they come)."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#warrior-warbreaker",
+        "cells": [
+          "changes play",
+          "Warrior",
+          "Warbreaker",
+          "Specials a minute (saved for a hurt or Exposed foe)",
+          "3.6 -> 3.2",
+          "3.6 -> 2.8",
+          "Runs of 3 31% -> 38%: blocks wait in the row while the Special is held. Its +50% on Expose needs Sunder in the build (this row has none)."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#warrior-sunder",
+        "cells": [
+          "changes play",
+          "Warrior",
+          "Sunder",
+          "Specials a minute (Breaker waits for Expose)",
+          "3.6 -> 2.6",
+          "3.6 -> 2.4",
+          "Breaker now hits 50% harder on an Exposed foe: the good bot holds it until Sunder Exposes (let go on a nearly full row). End fight 15.3 -> 13.1 s (I), 27.2 -> 23.1 s (II); potions 0.10 -> 0.35 (I): fewer shields while it waits. The plain bot fires as before."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#warrior-echo-stone",
+        "cells": [
+          "changes play",
+          "Warrior",
+          "Echo Stone",
+          "Specials a minute",
+          "3.6 -> 4.1",
+          "3.6 -> 4.1",
+          "Unchanged since job 2."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#mage-frost",
+        "cells": [
+          "changes play",
+          "Mage",
+          "Frost",
+          "monster casts a minute",
+          "6.4 -> 5.4 (seed 60000: 6.5 -> 5.4)",
+          "7.2 -> 6.1",
+          "-15.1% (I; seed 60000 -16.1%), -14.7% (II). Chill 45% slower (35% gave -12.6%); Frost's hits x0.75 to hold the plain bot's tier II road: 56% -> 72% (+16, one point over the limit; +12.5 at seed 60000). Defends a minute 6.2 -> 5.2."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#mage-heavy-pouch",
+        "cells": [
+          "changes play",
+          "Mage",
+          "Heavy Pouch",
+          "share of runs that are runs of 2",
+          "18% -> 14%",
+          "16% -> 13%",
+          "Before = the same order without the charm. Best order by the same rule as the warrior's (Wind first). Specials a minute 3.54 -> 4.05 (I). Plain bot's tier II road by order (start 56%): 123 9.5%, 132 40%, 213 16.5%, 231 61.5%, 312 79.5%, 321 85.5%."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#mage-scout-s-horn",
+        "cells": [
+          "little",
+          "Mage",
+          "Scout's Horn",
+          "share of runs that are single blocks",
+          "58% -> 55%",
+          "56% -> 53%",
+          "Runs of 3 a road for a player who plays blocks as they come 0.36 -> 1.54; for the good bot share of runs of 3 23% -> 26%."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#mage-wand",
+        "cells": [
+          "changes play",
+          "Mage",
+          "Wand",
+          "share of runs that are single blocks",
+          "58% -> 49%",
+          "56% -> 49%",
+          "The two Fire blocks of a Special start a run: runs of 2 19% -> 25%, of 3 23% -> 26%; runs of 3 a road for a player who plays blocks as they come 0.36 -> 2.34. Bolts raised to 0.24 (from the staff's damage a second) to keep the plain bot's tier II road at 44.5% (-11.5; -18 at 0.17)."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#mage-meteor",
+        "cells": [
+          "the bots cannot tell",
+          "Mage",
+          "Meteor",
+          "seconds of the end fight",
+          "18.3 -> 16.3",
+          "40.9 -> 36.7",
+          "Unchanged. The bots barely use slow time (0 s a road for the good bot on tier I), so what its 1 s of Focus back is worth cannot show."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#mage-spark",
+        "cells": [
+          "little",
+          "Mage",
+          "Spark",
+          "Specials a minute",
+          "3.7 -> 3.8",
+          "3.6 -> 3.7",
+          "No Shock now; every run brings the next block 0.3 / 0.5 / 0.8 s sooner. More blocks a minute, the same mix of runs (57/19/23%). Seconds a monster 16.8 -> 14.5. The plain and good bots play it like any kind."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#mage-echo-stone",
+        "cells": [
+          "little",
+          "Mage",
+          "Echo Stone",
+          "Specials a minute",
+          "3.7 -> 3.7",
+          "3.6 -> 3.7",
+          "Unchanged since job 2 (+0.08 / +0.09: beyond the noise, under 3 times it)."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#rogue-bandage",
+        "cells": [
+          "changes play",
+          "Rogue",
+          "Bandage",
+          "potions drunk a road",
+          "0.31 -> 0.00 (seed 60000: 0.35 -> 0.01)",
+          "1.57 -> 1.01",
+          "The rogue's first tier I chest. Seed 60000: 0.35 -> 0.01 (I). Unchanged since job 2; the plain bot's tier II road 40% -> 56.5% (+16.5, as in job 2)."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#rogue-heavy-pouch",
+        "cells": [
+          "changes play",
+          "Rogue",
+          "Heavy Pouch",
+          "share of runs that are runs of 2",
+          "17% -> 11%",
+          "16% -> 11%",
+          "Before = the same order without the charm. Best order by the same rule as the warrior's (Cut first). Share of runs of 3 29% -> 35%. Plain bot's tier II road by order (start 40%): 123 15.5%, 132 34%, 213 18.5%, 231 36%, 312 55%, 321 58%."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#rogue-scout-s-horn",
+        "cells": [
+          "changes play",
+          "Rogue",
+          "Scout's Horn",
+          "share of runs that are single blocks",
+          "53% -> 47%",
+          "52% -> 48%",
+          "Runs of 3 a road for a player who plays blocks as they come 0.32 -> 1.79."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#rogue-knives",
+        "cells": [
+          "little",
+          "Rogue",
+          "Knives",
+          "share of runs that are single blocks",
+          "53% -> 53%",
+          "52% -> 50%",
+          "Every run brings the next block 0.3 / 0.5 / 0.8 s sooner (was a run of 3 only): tier I does not move (the dagger already hastes singles), tier II a little. The plain and good bots play it like any kind."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#rogue-death-mark",
+        "cells": [
+          "changes play",
+          "Rogue",
+          "Death Mark",
+          "Specials a minute (saved for a cast about to land)",
+          "3.7 -> 2.9",
+          "3.6 -> 2.6",
+          "Pushes the cast back 2 s: monster casts a minute 5.73 -> 4.43 (I), 6.55 -> 5.34 (II); Defends a minute 5.4 -> 4.3. The plain bot fires it as it comes; the good bot saves it."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#rogue-expose",
+        "cells": [
+          "little",
+          "Rogue",
+          "Expose",
+          "share of runs that are runs of 3",
+          "29% -> 30%",
+          "31% -> 32%",
+          "Cut now hits 50% harder on an Exposed foe too (a small change, so Expose stays in the chest). Seconds a monster 10.8 -> 10.4: Expose in slot 1 takes Poison's place, so Cut gains one setup and loses the other."
+        ]
+      },
+      {
+        "id": "2026-12-13_0040_the-drops-after-the-rework-what-each-one#rogue-echo-stone",
+        "cells": [
+          "changes play",
+          "Rogue",
+          "Echo Stone",
+          "Specials a minute",
+          "3.7 -> 4.2",
+          "3.6 -> 4.1",
+          "Unchanged since job 2."
+        ]
+      }
+    ]
+  }
+}

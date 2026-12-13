@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-13_1121_thrown-knives-that-stay-stuck",
+  "at": "2026-12-13T11:21:14",
+  "job": "effects: three hits and a kill",
+  "kind": "visuals",
+  "title": "Thrown knives that stay stuck",
+  "line": "The knives leave the hand one after another, stick in the monster (six at most), wobble when it is hit again and fall with it.\n\nThe smallest of the three effects: a single knife is easy to miss.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_1121_thrown-knives-that-stay-stuck/throw_3x.jpg",
+      "label": "Run of 3 at the hit, old and new, 3x"
+    }
+  ],
+  "clip": "2026-12-13_1121_thrown-knives-that-stay-stuck/throw_old_new.mp4"
+}

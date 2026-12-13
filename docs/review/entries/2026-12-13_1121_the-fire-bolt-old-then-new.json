@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-13_1121_the-fire-bolt-old-then-new",
+  "at": "2026-12-13T11:21:13",
+  "job": "effects: three hits and a kill",
+  "kind": "visuals",
+  "title": "The fire bolt, old then new",
+  "line": "A gather at the staff's tip, a bolt with a tail, then a burst of flame petals that grows with the run; a run of 3 adds a ring on the ground.\n\nThe petals read a little like a flower.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_1121_the-fire-bolt-old-then-new/bolt_3x.jpg",
+      "label": "Run of 3 at the hit, old and new, 3x"
+    }
+  ],
+  "clip": "2026-12-13_1121_the-fire-bolt-old-then-new/bolt_old_new.mp4"
+}

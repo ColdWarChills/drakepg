@@ -1,0 +1,27 @@
+{
+  "id": "2026-12-13_0620_screens-from-the-played-session",
+  "at": "2026-12-13T06:20:08",
+  "job": "the loop: job 5, the last pass",
+  "kind": "visuals",
+  "title": "Screens from the played session",
+  "line": "The loop was played through the page on all three classes in the editor, by a bot that clicks the real buttons; nobody has played it by hand. These are the screens as they stand: picking a class, a chest, a lost road, and the cleaver that stands in for the Briar Axe, seen in a fight.\n\nThe cleaver is held, but low across the hips like a staff, and it was only seen standing, not in a swing. A real axe is art work for later.\n\nThe bot's session took 9 to 12 minutes a class. With the Heavy Pouch as he starts, the bot lost the hard road as a mage and three times of three as a rogue. With that charm the kind in slot 1 decides it (see the strengths table).",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_0620_screens-from-the-played-session/b01_class_pick.png",
+      "label": "Pick a class"
+    },
+    {
+      "src": "2026-12-13_0620_screens-from-the-played-session/b05_chest_card_warrior.png",
+      "label": "The first chest"
+    },
+    {
+      "src": "2026-12-13_0620_screens-from-the-played-session/b13_lost_card_mage.png",
+      "label": "A lost road"
+    },
+    {
+      "src": "2026-12-13_0620_screens-from-the-played-session/p07_axe_in_fight_3x.jpg",
+      "label": "The cleaver in a fight at 3x"
+    }
+  ]
+}

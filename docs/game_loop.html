@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<!-- The loop of the whole game, proposed 2026-12-12 after the designer's decision "Hero who stays" (docs/PLANS.md,
+     "The shape of the whole game"). Rendered into docs/game_loop.png with a headless browser at 1280x720. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>The loop: one outing, and why you go again</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; }
+  body { position: relative; font-family: "Segoe UI", Arial, sans-serif; color: #2b2620; background: #efe4cb; }
+  .t { position: absolute; white-space: nowrap; }
+  h1 { position: absolute; left: 40px; top: 18px; margin: 0; font-size: 30px; font-weight: 800; }
+  .sub { position: absolute; left: 40px; top: 60px; font-size: 16px; color: #5b5145; }
+  .box { position: absolute; background: #f8f0dc; border: 3px solid #4a4034; border-radius: 14px; padding: 12px 16px; }
+  .box h2 { margin: 0 0 6px 0; font-size: 21px; font-weight: 800; }
+  .box .q { font-size: 13px; font-weight: 700; color: #8a5a2b; text-transform: uppercase; letter-spacing: .5px; }
+  .box p { margin: 4px 0 0 0; font-size: 15px; line-height: 20px; }
+  .tag { display: inline-block; height: 20px; padding: 0 8px; margin: 6px 4px 0 0; font-size: 12px; line-height: 18px;
+         font-weight: 700; border: 2px solid #4a4034; border-radius: 10px; }
+  .built { background: #b9d7a8; } .new { background: #f2b46a; } .spec { background: #bcd0e6; }
+  .num { position: absolute; left: -16px; top: -16px; width: 34px; height: 34px; border-radius: 17px; background: #4a4034;
+         color: #f8f0dc; font-weight: 800; font-size: 18px; text-align: center; line-height: 34px; }
+  .mid { position: absolute; left: 468px; top: 292px; width: 344px; text-align: center; font-size: 17px; line-height: 24px;
+         font-weight: 700; color: #4a4034; }
+  .goals { position: absolute; left: 40px; top: 566px; width: 1200px; height: 136px; background: #3f6b4a; border: 3px solid #2c4a34;
+           border-radius: 14px; color: #f4ead4; padding: 10px 18px; }
+  .goals h3 { margin: 0; font-size: 17px; font-weight: 800; }
+  .chip { display: inline-block; margin: 8px 8px 0 0; padding: 5px 12px; background: #f4ead4; color: #2b2620; border: 2px solid #2b2620;
+          border-radius: 10px; font-size: 14px; font-weight: 600; }
+  .note { margin-top: 8px; font-size: 14px; line-height: 19px; color: #e7f0dc; }
+  .legend { position: absolute; right: 40px; top: 22px; font-size: 13px; text-align: right; }
+  .road { position: absolute; left: 14px; right: 14px; bottom: 12px; height: 58px; background: #cfe0c4; border: 2px solid #4a4034;
+          border-radius: 8px; overflow: hidden; }
+  .hero { position: absolute; left: 12px; top: 10px; width: 22px; height: 38px; background: #4a6fa5; border: 2px solid #2b2620; border-radius: 6px; }
+  .mon { position: absolute; top: 14px; width: 30px; height: 30px; background: #b5533c; border: 2px solid #2b2620; border-radius: 15px; }
+  .go { position: absolute; top: 20px; font-size: 16px; font-weight: 800; color: #4a4034; }
+  .blk { position: absolute; bottom: 4px; width: 14px; height: 9px; border: 1.5px solid #2b2620; border-radius: 2px; }
+</style>
+</head>
+<body>
+<h1>The loop: one outing, and why you go again</h1>
+<div class="sub">Decided 2026-12-12: one hero who stays, with grinding and builds. Everything below is proposed.</div>
+<div class="legend">
+  <span class="tag built">built today, for the old fight</span>
+  <span class="tag spec">written up, not built</span>
+  <span class="tag new">new</span>
+</div>
+
+<svg class="t" style="left:0;top:0" width="1280" height="720" viewBox="0 0 1280 720">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0 0 L10 5 L0 10 z" fill="#4a4034"/></marker></defs>
+  <g fill="none" stroke="#4a4034" stroke-width="5" stroke-linecap="round" marker-end="url(#a)">
+    <path d="M362 170 L 474 170"/>
+    <path d="M806 170 L 918 170"/>
+    <path d="M1080 330 L 1080 392"/>
+    <path d="M918 470 L 806 470"/>
+    <path d="M474 470 L 362 470"/>
+    <path d="M200 392 L 200 330"/>
+  </g>
+</svg>
+
+<div class="box" style="left:40px;top:104px;width:320px;height:224px">
+  <div class="num">1</div>
+  <div class="q">Buildcrafting</div>
+  <h2>Town: set the build</h2>
+  <p>Three block kinds, one Special, the weapon, the gear. Shop, Rework, the Guild board.</p>
+  <span class="tag spec">kinds and Specials from books</span>
+  <span class="tag built">gear, Rework, shop, Guild</span>
+  <span class="tag new">gear lines that change the row: the bet</span>
+</div>
+
+<div class="box" style="left:480px;top:104px;width:320px;height:150px">
+  <div class="num">2</div>
+  <div class="q">Where you go</div>
+  <h2>The map: a road and a tier</h2>
+  <p>Thornwood I, II, III. Guild rank opens the next tier.</p>
+  <span class="tag built">map, Guild ranks</span>
+  <span class="tag new">tiers on a road</span>
+</div>
+
+<div class="box" style="left:920px;top:104px;width:320px;height:224px">
+  <div class="num">3</div>
+  <div class="q">What comes at you</div>
+  <h2>The road: rooms you walk</h2>
+  <p>In a fight room the monsters come at you one after another, on one row.</p>
+  <span class="tag built">rooms, walking</span>
+  <span class="tag new">the chain</span>
+  <div class="road">
+    <div class="hero"></div>
+    <div class="go" style="left:62px">&#8592;</div><div class="mon" style="left:90px"></div>
+    <div class="go" style="left:136px">&#8592;</div><div class="mon" style="left:164px"></div>
+    <div class="go" style="left:210px">&#8592;</div><div class="mon" style="left:238px"></div>
+  </div>
+</div>
+
+<div class="box" style="left:920px;top:394px;width:320px;height:150px">
+  <div class="num">4</div>
+  <div class="q">The end of the road</div>
+  <h2>Elite or boss, then a chest</h2>
+  <p>A higher tier adds a twist and drops better gear.</p>
+  <span class="tag built">Elites, bosses, Heroic, twists</span>
+</div>
+
+<div class="box" style="left:480px;top:394px;width:320px;height:150px">
+  <div class="num">5</div>
+  <div class="q">What you carry home</div>
+  <h2>Loot</h2>
+  <p>Gear with rolled lines, a book (a new block kind or Special), gold.</p>
+  <span class="tag built">drops, rolled gear, books</span>
+</div>
+
+<div class="box" style="left:40px;top:394px;width:320px;height:150px">
+  <div class="num">6</div>
+  <div class="q">Grinding</div>
+  <h2>Go again, one tier up</h2>
+  <p>The row plays differently now, and the road is harder.</p>
+  <span class="tag new">the ladder of tiers</span>
+</div>
+
+<div class="mid">One lap: a few minutes (the target).<br>The bet: a drop changes how the row plays.</div>
+
+<div class="goals">
+  <h3>What you grind toward</h3>
+  <span class="chip">The chapter's boss: opens the next road</span>
+  <span class="chip">Guild rank F to S: opens higher tiers</span>
+  <span class="chip">A full set</span>
+  <span class="chip">The Spire: the exam for a build</span>
+  <div class="note">Orange is untested. Step 1 is the smallest version of this loop: does a drop make you want another lap?</div>
+</div>
+</body>
+</html>

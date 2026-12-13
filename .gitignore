@@ -26,3 +26,4 @@ transcripts/
 *.gemini_err.txt
 # scripts/blockrun build output (the headless block-fight runner)
 scripts/blockrun/out/
+docs/review/media/

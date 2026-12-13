@@ -1364,3 +1364,44 @@ The designer: "2D sprites in 3D space (2.5D paper theatre), not 3D models ... a 
 - **What:** `docs/PLANS.md` went from 737 KB to about 180 KB, so a new chat starts cheaper. 886 finished, closed or replaced lines moved word for word into `docs/PLANS_ARCHIVE_2026-12.md`; what they leave open stayed in PLANS, copied word for word where it sat in a long line.
 - **Checked:** a script compared the two files with the old one: every old line is in one of the two.
 - **Over the 150 KB aim of the 2026-12-08 handoff:** the rest is proposals and open calls, kept on purpose.
+
+## First playable block fight (2026-12-12)
+
+- Built on `claude/unity-port` at `ff0de14`. Double-click `play_blocks.bat` and choose **Block fight**. It runs `unity/Build/Blocks/drakepg.exe -blocks` from the game checkout. Rebuild with **Drakepg → Block fight → Build Windows** in Unity. The story still has its own launcher.
+- A fresh level 5 warrior, mage or rogue can take on the Thornback Boar or The Thornheart. The row holds six blocks. Pocket opens first and Board is available from the top of the fight. Each class gets a different Special. The split between real and fight time keeps the row responsive during Slow-Mo. The end sheet shows the counts, including how many Root Crushes were blocked.
+- `src/data/blocks.ts` holds the numbers. `BlockFight.cs` and `Battle.Blocks.cs` use the real combat math. `BlockMode.cs`, `BlockBattleScreen.cs`, `BlockRow.cs` and `BlockEffects.cs` reuse the paper characters, scenery, cloth, sounds and effects. Firestorm rains fire, Breaker sends a shockwave and lightning across the ground, and Ambush cuts in three directions. The hit and paper damage passes restore the previous render target.
+- All 445 Unity EditMode tests passed, including 16 for block combat. Type checking and 2,064 save checks passed. Exercised six class and encounter combinations in the editor, including a loss. Checked the mouse through Unity's Input System. In a separate Windows player with its own save location, automated one boss and three forest fights per class. All 12 reached the result sheet. Pause and return to title worked. The serialized save stayed identical. The player quit with a ComputeBuffer disposal warning.
+- Local footage and verification in `art/tests/blocks/` in the game checkout include `BlockFight.mp4` (silent, scripted inputs, 1920×1080), `footage/special_mage.jpg`, `texturecheck6.log`, `bots.txt` and `build.txt`. The Windows build is for local play only. ProjectSetup flagged five Roslyn DLLs, two sheets under `Resources/FxTest` and Burst debug output. Keep them out of any public package.
+- [Controls and 7,200 seeded fights](BLOCKS_FIGHT_RESULTS.md). The plain bot won 66–73% of Pocket boss fights and 29.5–70.5% on Board. The good bot won all of them. The warrior and rogue averaged under a minute. Kept the written numbers for the designer's twelve fights. The open questions are how often the row is empty, how players discover a Board Special and whether clean Defend is too forgiving.
+
+## The review page (2026-12-12)
+
+The designer asked for one place to see every change and react to it ("a page for me, where we could also communicate, like comment on things, likes/dislikes, add notes/preferences, balance, test results, skills"). Built by a Sonnet worker, checked by Claude in the browser.
+
+- **Where:** the Review tab of the codex, `review.bat` opens it. Code `src/codex/review.ts`, the `codexReview` part of `vite.config.ts` (dev server only).
+- **What it shows:** a feed, newest first; an entry has a job, a kind (visuals, balance, skills, tests, decision), a state (planned, provisional, built, played), Claude's one line, and pictures, a clip, a table or cards. Filters with counts, "New since your last visit".
+- **His side:** Like, Dislike and a note on each entry, card and table row, and a box for general notes; saved at once into `docs/review/notes.json` (one key a save, so two tabs never overwrite each other). Claude's replies show under what they answer.
+- **Our side:** one file an entry in `docs/review/entries/`, one a reply in `docs/review/replies/`, so chats on several branches never collide; `python scripts/review_add.py` writes them and copies media into `docs/review/media/` (git-ignored: pictures and clips stay on this PC).
+- **Found on the way:** the dev server watched everything in the checkout: the eight worktrees under `.claude/` (Unity caches included) and `.sim/` (script output and an audio lab, about 30,000 files). With both it did not settle within six minutes and the codex stayed blank; with `.claude/` alone left out, a cold start still took about a minute (the event loop stalled up to 9 s at a time). `server.watch.ignored` in `vite.config.ts` now leaves both out: 127 watched folders against 2,657, and the Review page shows 1.6 s after a cold start (measured 2026-12-13).
+
+## The loop, step 1: the smallest loop in the block build (2026-12-12 to 12-13, unity-port d1a6eb0..c338879)
+
+What he plays: `play_blocks.bat`, a class, one page for the build, the Thornwood road (two chains of monsters, a campfire, an end fight, a chest), equip the find, go again one tier up. No save. The design sheet is `docs/LOOP_STEP1.md`.
+
+Built by workers with Claude as overseer (his words: written work beside the builds, builds one by one, cheap models for grunt work, best results first). Each job was checked by Claude (own EditMode run, the pictures and clips at full size) and committed by explicit paths:
+
+- **Job 1, gameplay** (`d1a6eb0`): the road as chains of monsters, what carries from stop to stop, tiers, the bots (never presses, plain, good), the runner outside the editor (`scripts/blockrun`).
+- **Job 2, skills and loot** (`8ad40e1`) and **2b, the loot rework** (`d84e9d1`): 7 kinds, 3 Specials, the axe and the wand, 3 charms, the chest lists; the rule that a drop must change how the row is played, measured per drop on the bots.
+- **Job 3, the pages** (`f585e06`): the class pick, the build page, the road panel, the stop and chest cards, the 9-slot Board mode.
+- **Job 4, the visuals** (`381d803`): a look per kind and Special, the run-in and walk-off, the slowed last blow, the campfire, the chest; a fix for chain deaths folding off screen.
+- **Job 5a, the strengths** (`231dcc2`): Bash lighter, Scout's Horn's pair inside the opening six, Heavy Pouch kept at 5 / 3 / 1 on purpose (4 / 3 / 2 tried and dropped). By the bots 13 of 21 drops change play, 7 a little.
+- **Job 5b, fixes and a played session** (`c48dc51`, `7f0c105`, `c338879`): the dead monster's cast bar, FINISH!, the white flash, the chest's glow, the campfire's ring, the title after Resume, the cleaver's picture for the Briar Axe, "You turned back"; the page shows the bag by slot and a worn charm's line. The loop played through the page on every class in the editor; the block build made at 06:12 on 12-13 (never started by Claude).
+
+EditMode 489 / 489. The story game and its save are untouched. Everything he can react to is on the review page (job names "the loop: ...").
+
+## After his play of step 1: Unity's Play, an effects slice, the block fight in the main game (2026-12-13, unity-port c423c4e..9e008ff)
+
+- **Unity's Play** (`c423c4e`): the editor's title offered only the old game because the loop's title needed the `-blocks` start flag. Now the editor's title has a small "Road test" button for the step 1 loop.
+- **Effects slice, job 6** (`e670967`): Strike, Fire, Knives and the kill rebuilt deep (`Game/Fx/BlockHits.cs`, `BlockKill.cs`, `BlockArt.cs`, shaders `BlockRibbon`, `BlockCut`). Lesson: job 4's brief ("only effects that exist", nine moments) made thin effects; a narrow slice with new shaders allowed, the old look recorded first, gave something to compare.
+- **The block fight replaces the old fight on the maps, job 7** (`bf49d83`, `1816507`, merged `9e008ff`): his decision ("I wanted the main game to be replaced with these. like tasks, hunts, maps"). Written in its own worktree beside job 6 and compiled outside the editor, merged with no conflict. `MapFight.Screen(setup)` at the three `RoomScreen` sites; the shared end in `FightEnd.cs` / `FightPay.cs`; `Battle.MapFight.cs`, `BlockMain.cs`; runner modes `main` and `smoke`. Lesson: Claude first read "why not in unity yet. Where did the cities go?" as two small questions; it was the request to integrate.
+- **Checks cut down on his word** ("can you do minimal tests? ... go overboard"): the workers' own compile and test run, one look at stills, one smoke check by a fast model (about 3 minutes).

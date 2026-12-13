@@ -1,6 +1,7 @@
 # The block fight: build plan for its first playable step
 
-2026-12-12. A plan; nothing is built. Written for three readers: the designer, an outside reviewer who cannot see
+2026-12-12. The first playable fight is built. See [the controls and bot results](BLOCKS_FIGHT_RESULTS.md).
+The original plan below was written for the designer, an outside reviewer who cannot see
 the code, and whoever builds it. Everything a reader needs is in this file. Code facts are from branch
 `claude/unity-port` at commit `3238d8a`.
 

@@ -7,6 +7,7 @@ import { mountMonsters } from './monsters';
 import { monsterNotes, notesPad } from './notes';
 import { mountNotes } from './pad';
 import { mountPlans } from './plans';
+import { mountReview, watchReview } from './review';
 
 interface View {
   focus?(arg: string): void;
@@ -16,6 +17,7 @@ const TABS: { id: string; label: string; mount: (root: HTMLElement) => View | vo
   { id: 'monsters', label: 'Monsters', mount: mountMonsters },
   { id: 'plans', label: 'Plans', mount: mountPlans },
   { id: 'notes', label: 'Notes', mount: mountNotes },
+  { id: 'review', label: 'Review', mount: mountReview },
 ];
 
 const app = document.getElementById('app')!;
@@ -29,7 +31,7 @@ app.innerHTML = `
 
 const views = new Map<string, View>();
 
-/** `#monsters`, `#plans`, `#notes`; `#monsters/<id>` opens that monster. */
+/** `#monsters`, `#plans`, `#notes`, `#review`; `#monsters/<id>` opens that monster. */
 function route(): void {
   const [tabId, arg] = location.hash.slice(1).split('/');
   const tab = TABS.find((t) => t.id === tabId) ?? TABS[0];
@@ -43,6 +45,7 @@ function route(): void {
 
 window.addEventListener('hashchange', route);
 route();
+watchReview(app.querySelector<HTMLElement>('[data-tab="review"]')!);
 
 const files = [notesPad, monsterNotes.file];
 for (const file of files) void file.load();

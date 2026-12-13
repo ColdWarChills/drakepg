@@ -1,0 +1,199 @@
+{
+  "id": "2026-12-13_0953_gemini-s-wide-research-checked",
+  "at": "2026-12-13T09:53:02",
+  "job": "Gemini's wide research",
+  "kind": "decision",
+  "title": "Gemini's wide research, checked",
+  "line": "Most of it is Gemini's own knowledge with links added, not research: the counts are right, what they are said to mean often is not, and about a third of the items 'from other games' hold as written. Still worth having as ideas. These are the ones I would keep and the ones I would drop; nothing is built from it until you say.",
+  "state": "planned",
+  "table": {
+    "columns": [
+      "What",
+      "From",
+      "Claude's verdict",
+      "Why"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#a-clean-defend-pays-into-the-row-the-nex",
+        "cells": [
+          "A clean Defend pays into the row: the next single block hits as a three",
+          "fight list",
+          "Fits, new",
+          "Ties the Defend and the row together. True to its source game."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#a-block-of-another-kind-played-right-aft",
+        "cells": [
+          "A block of another kind played right after a three does something extra",
+          "fight list",
+          "Fits, new",
+          "The reactions idea, for the fourth time. True to the original."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#armour-that-asks-for-a-size-of-run-one-e",
+        "cells": [
+          "Armour that asks for a size of run: one enemy only a three gets through, one that needs separate small hits",
+          "fight list",
+          "Fits, new",
+          "Teaches the row without a word."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#an-enemy-cast-a-heal-a-call-for-help-tha",
+        "cells": [
+          "An enemy cast (a heal, a call for help) that a run of two or three interrupts",
+          "fight list",
+          "Fits, new",
+          "Uses the cast bar we already draw."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#a-slot-the-enemy-frames-ice-vines-block",
+        "cells": [
+          "A slot the enemy frames (ice, vines), block still visible, freed by playing next to it",
+          "fight list",
+          "Fits, new",
+          "Gemini's own design; found in no game it names."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#one-kind-swept-from-the-row-after-a-coun",
+        "cells": [
+          "One kind swept from the row after a countdown: spend it or lose it",
+          "fight list",
+          "Fits, new",
+          "Gemini's own design. A fast choice, shown before it happens."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#a-status-to-burn-a-single-on-the-next-pl",
+        "cells": [
+          "A status to burn a single on: the next play is halved, or the next hit is dodged",
+          "fight list",
+          "Fits, new",
+          "A reason to play a single on purpose."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#singles-as-good-as-threes-as-a-standing",
+        "cells": [
+          "Singles as good as threes as a standing rule (every third single counts as a three)",
+          "fight list",
+          "Not for us",
+          "How the original's row stopped being read."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#runs-of-four-a-mirror-slot-a-row-cut-to",
+        "cells": [
+          "Runs of four, a mirror slot, a row cut to four slots, blocks that cost gold",
+          "fight list",
+          "Not for us",
+          "More to read per second on a real-time row."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#the-row-carried-from-fight-to-fight",
+        "cells": [
+          "The row carried from fight to fight",
+          "fight list",
+          "Not for us",
+          "Decided otherwise in step 1 of the loop."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#every-effect-in-layers-core-glow-sparks",
+        "cells": [
+          "Every effect in layers (core, glow, sparks or paper bits, smoke) and three beats",
+          "effects",
+          "Ahead of us",
+          "The plain answer to \"thin\": ours are one shape per effect."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#unity-s-own-particles-behind-one-shared",
+        "cells": [
+          "Unity's own particles behind one shared paper shader, with free textures",
+          "effects",
+          "Ahead of us, untried",
+          "Free and legal (Kenney, Brackeys). Has to be seen in a real fight first."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#an-arc-or-trail-on-the-weapon-s-swing",
+        "cells": [
+          "An arc or trail on the weapon's swing",
+          "effects",
+          "Ahead of us, small",
+          "We have none."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#paper-bits-that-flutter-at-12-to-18-pict",
+        "cells": [
+          "Paper bits that flutter at 12 to 18 pictures a second",
+          "effects",
+          "Later",
+          "Fits the cut-paper look."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#a-ring-on-a-clean-defend-a-tint-while-ti",
+        "cells": [
+          "A ring on a clean Defend, a tint while time is slowed (screen-wide)",
+          "effects",
+          "Later, with care",
+          "Unity's tool for it has open bugs in our setup."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#freeze-flash-and-shake-on-a-hit",
+        "cells": [
+          "Freeze, flash and shake on a hit",
+          "effects",
+          "Same as us",
+          "Already in the game."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#buying-spritemancer-spine-embergen",
+        "cells": [
+          "Buying SpriteMancer, Spine, EmberGen",
+          "effects",
+          "Not for us now",
+          "Nothing here needs buying."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#a-pass-over-our-screens-with-the-36-chec",
+        "cells": [
+          "A pass over our screens with the 36 checks (text size, states, spacing, scaling)",
+          "screens",
+          "Later",
+          "Sound common practice, no sources behind it."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#reviewers-name-machine-made-pictures-12",
+        "cells": [
+          "Reviewers name machine-made pictures 12 times as often as machine-made screens",
+          "reviews",
+          "Holds",
+          "And the screens, when named, are named as proof: \"obviously Claude coded UI\". Both apply to us."
+        ]
+      },
+      {
+        "id": "2026-12-13_0953_gemini-s-wide-research-checked#repetition-is-the-first-complaint-by-far",
+        "cells": [
+          "Repetition is the first complaint by far",
+          "reviews",
+          "Holds",
+          "537 of 5,532 negative reviews, three times the next."
+        ]
+      }
+    ]
+  }
+}

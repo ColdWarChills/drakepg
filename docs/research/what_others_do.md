@@ -7,6 +7,93 @@ A place to keep what we learn from other people's threads, repos and videos, so 
 - "How sure" says what the claim rests on: a shown result, the author's own word, or nothing.
 - New packs go on top, with the date.
 
+## 2026-12-13: Gemini's wide research (players, screens, effects, lists for the block fight)
+
+The designer asked for it on 2026-12-13 (brief: `docs/gemini/wide_research.md`). Gemini's answer is six files in `C:\Users\Epic\Desktop\DataScrapeGames\wide\` (on his PC, not in the repo, 290 KB) and three tables in `game_intel.db` (`wide_games` 619 rows, `wide_items` 9,780, `wide_sources` 17). Checked by Claude (Fable 5.2) the same day: every count run again in the database; 190 keyword matches read by hand with the review text around them; the game at `claude/unity-port` c338879 for "do we have this already"; three Sonnet checkers on the web for the Unity facts, the licences and prices, and the items said to come from other games' wikis.
+
+### The short answer
+
+- **One part is counted, the rest is written from the model's memory.** Part 1 and half of part 2 count words in Steam reviews. The 35 signs of a cheap screen, the 55 reference screens, all of part 3 (effects) and all of part 4 (lists for the fight) are what the model knows, with a link added per row that leads to a front page: all 60 "Reddit" rows link a subreddit's front page (Reddit refused it, as the brief expected), the wiki rows link a wiki's index, the 36 "reference moments" link a store page with no time in the video.
+- **The counts are right; what they are said to mean often is not.** Every table number comes out the same from the database. Read by hand, about 11 of 25 random "loved" matches and 19 of 25 "hated" ones say what their row claims (Gemini's own check: 39 of 50 and 47 of 50). The rows nearest our fight are worse: a timed parry 5 of 12, hits that feel good 4 to 6 of 12 (the words were juicy, crunchy, meaty, punchy), "too hectic" 4 to 7 of 12, statuses that chain 1 or 2 of 8 (the rest: "combo system" in fighting games).
+- **The shortlist says "from the data" on 49 of its 55 rows. Most are Gemini's own designs for our row** with a loosely related count beside them. Its first row, reactions across skills, rests on those 33 "combo" matches.
+- **Still worth having** as four things: three findings from the reviews that do hold (below), a list of ideas for the fight (part 4), a starting kit for effects that costs nothing (part 3), and a checklist for screens (part 2).
+
+### What holds
+
+1. **Repetition is the first complaint, by a wide margin, in loved and disliked games alike.** 537 of the 5,532 negative reviews in the sample name it (10 of 14 read by hand are real), three times the next complaint (unfinished 167, forced grind 120, one-button fights 115). Same as the original's 30% in the market data. How sure: counted and read.
+2. **What players call machine-made is the pictures first; the screens rarely, but then as proof.** My own count with a tighter net (words that mean made by a machine, not the computer opponent): 991 negative reviews in 362 games. They name pictures in 199, writing in 107, voices and music in 53, screens in 16. Of those 16, 13 are real, in 12 games, and they are the sharpest lines in the whole set: "obviously Claude coded UI", "all the menus look so Claude-y", "the UI itself is clearly AI build", taken as proof that the whole game is machine-made. So his belief does not hold as "the biggest tell" (Gemini is right there, though its own shares, 39% and 19%, come from a net that also caught a launcher and unit animations), and it does hold for a game whose code an AI writes, which is ours. **Both apply to us: our pictures are machine-made too, and that is the tell reviewers name twelve times as often.** How sure: counted and read.
+3. **Loved small games are praised more often than disliked ones for four things, per review:** difficulty options (9.4 against 2.6 per 1,000 positive reviews), a log of things collected (8.7 against 3.0), hits that feel good (7.8 against 2.2), a fair price for the hours (9.8 against 5.2). How sure: weak. The disliked side has 5 to 12 mentions each, which the file itself calls too small, and the "feel" words are right less than half the time.
+
+### What does not hold
+
+- **"Loved small games are 3 to 9 times more likely to be praised for X."** Counted as the share of games with at least one mention, and the loved games have 33 positive reviews each in the sample against 10.5 for the disliked ones. Per review (the file prints it beside) most gaps close, and four turn round: a clear tutorial, difficulty tiers, strong build combinations and positioning are named more often in the disliked games.
+- **"What keeps players past 50 hours."** 26 of the table's 30 rows are marked too small by the file's own rule. The Tower's "top driver" is 27 mentions, and of 12 read by hand 6 are a game that has such a mode, 3 are wishes for one, the rest "post-game".
+- **"A hectic timer loses players in the first two hours."** 15 mentions over three groups, about 6 real. It neither shows nor clears the real-time risk. One real one is worth knowing: a real-time block game (Shovel Knight Pocket Dungeon) called "too fast and too frantic".
+- **"The three review killers in RPG screens"** (bag 92, unskippable 65, scaling 52) are each under 1% of 11,518 negative reviews. Worth doing as plain good manners; they do not sink reviews.
+- **"Ticking numbers, 205 mentions"** matched "numbers go up", the idle-game phrase.
+- **"30 games most praised for their screens"** are games where 2 or 3 of about 30 sampled reviews mention the UI (a pool game and a VR rhythm game among them). Not a list to study.
+- **"The row carried between rooms is already in our road design."** It is not: between stops the row starts fresh (`docs/LOOP_STEP1.md`, "What carries").
+- **The "what players say of it" column in the enemy list** has no source at all.
+
+### Screens (part 2)
+
+- **Unity facts, checked against the 6.3 manual.** True: transitions in USS; Shader Graph for UI from 6.3 (URP only, which the file leaves out); crisp text with outline and shadow; small pictures inside text; Panel Settings that scale with the screen; 9-slice borders; SVG import built in; focus and move/submit/cancel events for keys and pad. Wrong or missing: `cubic-bezier` does not exist in USS (the named curves do, elastic, back and bounce among them); there is no `:pressed` (the states are hover, active, inactive, focus, disabled, enabled, checked); a custom cursor at run time needs a picture, the cursor keywords are for the editor; "no engine blockers" is too strong; two of its doc links are dead.
+- **The numbers it pins on talks** (18 px text, 65 characters a line, 3 to 5 colours, 80 to 220 ms moves, 6 to 8 sounds) are the model's own. The talks exist (Humfrey and Younas at GDC 2018, "Juice it or lose it"), but nothing public shows them saying these numbers, and "the Wildfrost and Dicey Dungeons motion breakdowns" could not be found at all. Fine as rules of thumb; not as "the talk says".
+- **The 55 reference screens** are 25 games (Wildfrost and Slay the Spire seven times each), linked to store pages that do not show the screen. Of 18 checked, 2 hold, 3 are wrong (Shogun Showdown and Slice & Dice are pixel art, not paper; no gear compare was found in Darkest Dungeon), 13 cannot be shown either way. Real screens per game are on interfaceingame.com.
+- **The 35 signs and the 36 checks:** no row has a source that states it; 13 are marked as talk with a front-page link. They read as sound common practice. **Verdict: Later, as a checklist** for a pass over our screens; not checked line by line against our game here.
+
+### Effects (part 3)
+
+- **What it is:** general craft knowledge, sound in the main, with the sources added afterwards. Of 72 claims checked on the web, 25 hold, 7 are wrong, 6 look invented and 34 cannot be shown either way. Every frame count and millisecond in its craft rules is the model's own. The 36 "fight moments" are store pages, so none is a reference one can open and look at.
+- **What we already have** (unity-port c338879): a hit freeze (`Fx.HitStop`), a white flash on the body, shake, and in the block fight squash, recoil, tilt, lunge and a slow breath on the fighter (`BlockEffects`), flat status looks, our own small particle code (`FxParticles`). So its first pick, "one manager for freeze, flash and shake, the biggest gain per day", is **Same as us**.
+- **What we do not have:** Unity's own Particle System (0 files), a trail or arc on a swing (0 files), any screen-wide pass, any texture for effects (everything is drawn by a shader or by code).
+
+| Idea | Verdict | Why, and how sure |
+| :-- | :-- | :-- |
+| Every effect in layers (a bright core, a glow, quick sparks or paper bits, slow smoke, a mark left behind) and in three beats (wind-up, a peak of a frame or two, a quick fade) | **Ahead of us** | The plain answer to "thin": ours are mostly one shape per effect. A way to build each effect, nothing to buy. Common craft; the named sources do not say it in these words. |
+| Unity's Particle System drawn through one shared paper shader (two or three flat tones, our rim, a colour ramp per element), fed with free grey textures | **Ahead of us, to be tried in a real fight before it is believed** | Free and legal for a paid game: Kenney's Particle Pack (CC0, 80 textures), Brackeys' VFX Bundle (CC0), part of Unity's own flipbook set (Unity's blog says "some of these sequences" are CC0). Whether it reads as our paper is untested. |
+| An arc or a trail on the weapon's swing | **Ahead of us**, small | Trails sort with sprites; the manual confirms it. |
+| Paper bits that flutter and move at 12 to 18 pictures a second | **Later** | Fits the cut-paper look. The "breakdowns" it cites do not exist: the model's own idea. |
+| Screen-wide passes: a ring on a clean Defend, a tint while time is slowed | **Later, with care** | Unity's full-screen pass is not documented for the 2D renderer and has open bugs there in 6.3 (half the screen, an error with the default render path). |
+| A blink, and cloth or hair that sways by a shader, on a single painting | **Later** | Breath, squash, recoil and tilt we have. |
+| Splitting a painting into layers by machine, for rooms with depth (Qwen-Image-Layered, Apache 2.0) | **Later, unproven** | The model is 20 billion parameters and needs a squeezed version to fit 16 GB; the failures the file "reports" have no source. |
+| PVFX Foundry (CC0, 353 flipbooks) | **Not for us** | Pixel-style at 96 px, and its page carries an "AI Assisted" tag. |
+| PrimeTween | **Not for us** | Not MIT as the file says (its own licence, free for games), and we have our own `Anim`. |
+| SpriteMancer, Spine, EmberGen, Live2D | **Not for us now** | Nothing here needs buying. SpriteMancer is about $25 to $30 in early access, not $19.95, the file's store link is another app, and its page states no terms for what you make with it. |
+| FLUX Fill for filling holes behind cut layers | **Not for us** | Non-commercial licence; the file lists it beside the free ones. Of Depth Anything only the Small model is free for paid work. |
+
+Also wrong, and of no weight for us: "VFX Graph cannot be lit by 2D lights" (the manual shows how); two of the ten packs could not be found at all.
+
+### Lists for the block fight (part 4)
+
+- **What it is:** 135 ideas already written for our row. As ideas, the most useful part of the run. As research it is not what it says: of 44 player items checked, 21 exist roughly as described (half of them loosely), 14 have a real name and a wrong effect, 6 look invented; of 25 enemy moves, 7 hold in general, 12 are wrong, 4 look invented. The columns "how it is shown before it lands" and "what players say of it" are the model's own writing, and four of the nine source games are turn-based with no wind-up at all. Worst rows: 10,000,000 and You Must Build A Boat (none of ten holds). So each idea is judged on its own, never as "game X proved it".
+- **Same as us already:** a feed weighted toward one kind (Heavy Pouch), a pair to open with (Scout's Horn), "after a three, the next block is the same kind" (Echo Stone), a Special that drops blocks (the wand), a block kept aside and a block thrown away, slow time paid back by a clean Defend and by big runs, a monster that runs off with treasure (the Lucky Impling, in the old fight).
+- **Fits and is new** (my picks, not data; **Later**, one at a time, each played before the next):
+  1. **A clean Defend pays into the row:** the next single block hits as a three, or a block arrives. True to its source (in Punishing: Gray Raven a perfect dodge makes the next orb count as three). It ties our two halves, the Defend and the row, together.
+  2. **A block of another kind played right after a three does something extra.** True to the original (one hero's skill block fired right after an ally's chain of three). The reactions idea, for the fourth time; see the outside review in `docs/PLANS.md`.
+  3. **Enemies whose armour asks for a size of run:** one that only a three gets through (true to Grindstone, where a number over the head says how long a chain it takes), one that needs separate small hits. Teaches the row without a word.
+  4. **An enemy cast that a run of two or three interrupts** (a heal, a call for help), on the cast bar we already draw.
+  5. **A slot framed by the enemy** (ice, vines), the block still visible, freed by playing next to it; and **one kind swept from the row after a countdown**, spend it or lose it. Both the model's own designs; nothing like them was found in the games named.
+  6. **A status the player burns a single on:** the next play is halved, or the next hit is dodged. True to Dicey Dungeons.
+  7. A block that changes kind on a trigger; a wild block every so often.
+- **Not for us:**
+  - Singles made as good as threes as a standing rule (every third single counts as a three; pairs act as threes). That is how the original's row stopped being read (job 7 of the market data). The file's own example for it is one of the rows the checker found wrong.
+  - The row carried from fight to fight: decided otherwise in step 1 of the loop.
+  - More to read per second on a six-slot row in real time: runs of four, a slot that mirrors another, a row cut to four slots, blocks that cost gold, a build that never slows time.
+
+### For the next brief to Gemini (mine)
+
+- Ask for the exact page behind every row. A row that links a front page is the model's memory, whatever the file calls it.
+- Ask it to save the ids of the rows it checked by hand, so the check can be read. Its "39 of 50" could not be.
+- Rates per review, never per game, when two groups have different numbers of reviews.
+- Keep "what is true in other games" and "what we could do on our row" in two columns that never mix.
+
+### Open facts
+
+- Whether Unity's Particle System behind one shared shader looks like our paper in a real fight: untried.
+- Our screens against the 36 checks: not done.
+- How much a visible "made with AI" note on the store page costs a game of our kind: the tables hold 152 games that disclose it; not counted.
+
 ## 2026-12-12: ten Reddit threads and four GitHub repos
 
 The designer saved them on his PC (`Music/reddit_for_claude/`, not in the repo) and asked for a sanity check: is anything useful, what do others do better than us. Read by Claude (Fable 5.2) against the Unity game at `claude/unity-port` 3238d8a and `docs/PLANS.md`. Also read from the web: six of the animation skill's own reference files. Not read: GameAssetStudio's code, the scraping skills themselves, mesh-jig's guides, the screenshots.
