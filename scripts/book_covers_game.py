@@ -6,7 +6,8 @@ states, written where the game loads its UI art: unity/Assets/Resources/Books/ (
     python scripts/book_covers_game.py [--tries <art/redo/books folder>]
 
 The picks (2026-12-13, the stamped look): covers warrior 4242, mage 4242, rogue 4243, special 4242; the sealed book
-sealed 4242, unfolding 4244, open 4244. The tries are git-ignored and live on the designer's PC, in the main checkout's
+is the richer teal one (set B of art/redo/books/sheets/5_sealed_richer.png): rich_sealed 4244, rich_unfolding 5242,
+rich_open 5242 (the brown sealed 4242 / unfolding 4244 / open 4244 before). The tries are git-ignored and live on the designer's PC, in the main checkout's
 art/redo/books/ (made by scripts/book_covers.py gen). The book list and icons come from this checkout
 (src/data/blocks.ts, Resources/UiIcons). Every picture shares one canvas (the tries' common box), so a cover, the sealed
 book and its two other states sit on the same spot.
@@ -24,7 +25,8 @@ ICONS = ROOT / "unity" / "Assets" / "Resources" / "UiIcons"
 DEST = ROOT / "unity" / "Assets" / "Resources" / "Books"
 MAIN_TRIES = Path("C:/Users/Epic/Desktop/dragonfab/art/redo/books")
 COVERS = {"warrior": 4242, "mage": 4242, "rogue": 4243, "special": 4242}
-STATES = {"sealed": 4242, "unfolding": 4244, "open": 4244}
+# The sealed book's states: the name in the game, then the tries' folder and seed.
+STATES = {"sealed": ("rich_sealed", 4244), "unfolding": ("rich_unfolding", 5242), "open": ("rich_open", 5242)}
 # The tries' common box on their 896 x 1152 canvas (every try fits inside), and the height written for the game: 2x of
 # the pick screen's 220 px.
 BOX = (72, 60, 832, 1092)
@@ -101,8 +103,8 @@ def main() -> None:
         tries = Path(sys.argv[sys.argv.index("--tries") + 1])
     DEST.mkdir(parents=True, exist_ok=True)
     try_of = lambda key, seed: Image.open(tries / key / f"{key}_s{seed}.png").convert("RGBA")
-    for key, seed in STATES.items():
-        for_game(try_of(key, seed)).save(DEST / f"book_{key}.png", optimize=True)
+    for key, (folder, seed) in STATES.items():
+        for_game(try_of(folder, seed)).save(DEST / f"book_{key}.png", optimize=True)
         print("book_" + key)
     covers = {k: try_of(k, s) for k, s in COVERS.items()}
     for b in books():

@@ -51,6 +51,9 @@ namespace Drakepg.Rules
             return list;
         }
 
+        /// <summary>The runner's builds by class (mode=main with kinds= or special=); null: every hero carries his class's start.</summary>
+        public static Dictionary<string, BlockLoadout> Books;
+
         /// <summary>A hero of the class at `level` (points placed by the class's list), in the starting weapon or the chapter 1 set, with `potions` Health Potions.</summary>
         public static Player Hero(string cls, int level, bool shop, int potions)
         {
@@ -66,6 +69,15 @@ namespace Drakepg.Rules
             p.Data.Gear.Clear();
             if (p.CountItem("health_potion") > 0) p.RemoveItem("health_potion", p.CountItem("health_potion"));
             if (potions > 0) p.AddItem("health_potion", potions);
+            if (Books != null && Books.TryGetValue(cls, out var books))
+            {
+                // The runner's build for this class (kinds= special=): its books found, then carried.
+                var save = BlockBooks.State(p);
+                foreach (var id in books.Kinds.Append(books.Special))
+                    if (!BlockBooks.Owns(p, id)) save.Found.Add(id);
+                save.Kinds = new List<string>(books.Kinds);
+                save.Special = books.Special;
+            }
             p.RestoreFull();
             return p;
         }
