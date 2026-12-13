@@ -100,6 +100,7 @@ namespace Drakepg.Rules
             var data = Db.Data.Blocks;
             var p = Player.CreateNew(Db.Class(id).Name, id);
             while (p.Level < 5) p.AddXp(p.XpNeeded);
+            p.UnplaceStatPoints(); // this test hero keeps its own hand-placed points (BlockData points), not the class's list
             foreach (var pair in data.Classes[id].Points)
                 for (int n = 0; n < pair.Value; n++) p.SpendStatPoint(pair.Key);
             p.Data.Equipment["body"] = p.MakeGear(p.ClassDef.Armor);

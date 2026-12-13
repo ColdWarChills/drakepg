@@ -41,6 +41,18 @@ namespace Drakepg.Tests
         static string Text(int v) => File.ReadAllText(Path.Combine(Dir, $"v{v}.json"));
         static JObject Raw(int v) => (JObject)JObject.Parse(Text(v))["player"];
         static JObject AsJson(PlayerData data) => JObject.Parse(JsonConvert.SerializeObject(data, Json.Settings));
+
+        /// <summary>
+        /// The TypeScript loader's hero (Saves/expected, frozen TS rules) with the one step only C# takes since 2026-12-13:
+        /// points left unplaced go by the class's list (Player.PlaceStatPoints in SaveFile.Sanitize).
+        /// </summary>
+        static JObject PlacedLikeCSharp(JObject expected)
+        {
+            var p = new Player(JsonConvert.DeserializeObject<PlayerData>(expected.ToString(Formatting.None), Json.Settings));
+            p.PlaceStatPoints();
+            p.ClampVitals();
+            return AsJson(p.Data);
+        }
         static Dictionary<string, int> Table(string name) => fields[name].ToObject<Dictionary<string, int>>();
 
         /// <summary>Nulls left out and keys sorted: the two loaders write the same hero in different forms.</summary>
@@ -87,7 +99,7 @@ namespace Drakepg.Tests
         {
             var player = SaveFile.Read(Text(v));
             Assert.IsNotNull(player, $"v{v}.json does not load");
-            var expected = JObject.Parse(File.ReadAllText(Path.Combine(Dir, "expected", $"v{v}.json")));
+            var expected = PlacedLikeCSharp(JObject.Parse(File.ReadAllText(Path.Combine(Dir, "expected", $"v{v}.json"))));
             var diff = Diff(Normalize(AsJson(player.Data)), Normalize(expected));
             Assert.IsEmpty(diff, $"v{v}: the loaded hero differs from Saves/expected/v{v}.json (C# loaded vs expected; the TypeScript loader made that file):\n  " +
                 string.Join("\n  ", diff) + "\nIf game data or a save rule changed on purpose: npm run saves -- --update, read the diff, run this test again.");
@@ -290,7 +302,7 @@ namespace Drakepg.Tests
             CollectionAssert.AllItemsAreUnique(uids, "each uid once: " + string.Join(",", uids));
             var json = AsJson(d).ToString(Formatting.None);
             StringAssert.DoesNotContain("no_such_", json, "every unknown id dropped");
-            var expected = JObject.Parse(File.ReadAllText(Path.Combine(Dir, "expected", "messy_v23.json")));
+            var expected = PlacedLikeCSharp(JObject.Parse(File.ReadAllText(Path.Combine(Dir, "expected", "messy_v23.json"))));
             var diff = Diff(Normalize(AsJson(d)), Normalize(expected));
             Assert.IsEmpty(diff, "messy_v23: the C# loader cleans it unlike the TypeScript one (C# vs TS):\n  " + string.Join("\n  ", diff));
         }
@@ -391,7 +403,7 @@ namespace Drakepg.Tests
             p.Data.FreshSkills = new List<string>();
             p.Data.Loadout = known.Take(Db.B.SkillSlots).ToList();
             p.Data.Xp = Math.Floor(Player.XpToNext(p.Level) / 2);
-            p.Data.StatPoints = 1;
+            p.Data.StatPoints = 0; // since 2026-12-13 points place themselves (on level up and on load)
             p.RestoreFull();
             p.Data.Hp = Math.Floor(p.MaxHp * 0.6);
             p.Data.Mp = Math.Floor(p.MaxMp * 0.5);

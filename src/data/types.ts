@@ -233,6 +233,8 @@ export interface ClassDef {
   growth: Partial<Stats>;
   /** The stat its points are best placed in (the level-up card's and Character panel's "Recommended" mark). */
   mainStat: StatKey;
+  /** Where each level's stat points go, in turn (placed at once on level up; the hero never places them by hand). */
+  statPlan: StatKey[];
   weapon: string;
   armor: string;
   /** Level skills and the level each unlocks at. */

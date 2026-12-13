@@ -202,44 +202,7 @@ namespace Drakepg
             }
             // No "Coming up" line: it named the next level's skill, and skills now arrive as books, one at a time.
 
-            // The stat points, placed right here; points placed on this card can be taken back.
-            var points = player.Data.StatPoints;
-            Ui.Text(root, cx, PointsY, points > 0 ? $"{points} stat point{(points > 1 ? "s" : "")} to place" : "All stat points placed", 19,
-                points > 0 ? Palette.TextGold : Palette.TextDim, points > 0, 0.5f, 0.5f);
-            // Undo answers to Backspace (a key no action can take), drawn left of it.
-            if (undo != null) UiKeys.Fixed(new UiButton(root, cx + 185, PointsY, "Undo", undo, 84, 30, 16), UnityEngine.InputSystem.Key.Backspace, UndoTag, true);
-            var stats = player.Stats;
-            var good = ColorUtility.ToHtmlStringRGB(Palette.TextGood);
-            for (int i = 0; i < Stat.Keys.Length; i++)
-            {
-                var k = Stat.Keys[i];
-                var x = cx + (i - 1.5f) * 158;
-                var purpose = StatPurpose(player, k);
-                // The stat and, when it grew on this card (level growth and points placed), from -> to with the new value in green.
-                var grew = stats[k] != before.Stats[k];
-                var from = JsMath.Str(before.Stats[k]);
-                var now = JsMath.Str(stats[k]);
-                if (points > 0)
-                {
-                    if (k == player.ClassDef.MainStat) RecommendedMark(root, x, ButtonY - 32);
-                    // On the button's sand paper (which keeps its own colors) the paper's green ink.
-                    var value = grew ? $"{from} → <color=#{ColorUtility.ToHtmlStringRGB(Felt.Good)}>{now}</color>" : now;
-                    // 1-4 (the fight's first four buttons) place a point, drawn on each button.
-                    var button = new UiButton(purpose == null ? Dimmed(root) : root, x, ButtonY, $"{Player.StatLabels[k]}  {value}   +", () => placePoint(k), 146, 44, 19);
-                    UiKeys.Action(button, "act" + (i + 1));
-                    // Under the mouse: the table shows what one more point here would make of the numbers.
-                    var stat = k;
-                    button.RegisterCallback<PointerEnterEvent>(_ => Show(NumbersWithPoint(player, stat)));
-                    button.RegisterCallback<PointerLeaveEvent>(_ => Show(Numbers(player)));
-                }
-                else
-                {
-                    var value = grew ? $"{from} → <color=#{good}>{now}</color>" : now;
-                    Ui.Text(root, x, ButtonY, $"{Player.StatLabels[k]}  {value}", 20, purpose == null ? Palette.TextDim : Palette.Text, true, 0.5f, 0.5f);
-                }
-                // What a point gives this hero, in numbers (two short lines at most).
-                Ui.Text(root, x, PurposeY, KeepParts(PointWords(player, k)) ?? NoUse, 15, Palette.TextDim, false, 0.5f, 0, wrap: 150, align: TextAnchor.UpperCenter);
-            }
+            // No stat points or stat buttons since 2026-12-13: a level's points go by the class's list at once (Player.PlaceStatPoints).
             return title;
         }
 

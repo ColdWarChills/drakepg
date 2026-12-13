@@ -3638,10 +3638,10 @@ namespace Drakepg
             charBtn.SetText("Character");
             if (pointsTag != null)
             {
-                // Stat points first; with none left, an owed perk (the picker only opens by itself once per perk level).
+                // An owed perk (the picker only opens by itself once per perk level); stat points place themselves (2026-12-13).
                 var perkOwed = Perks.Pending(P) != null;
-                pointsText.text = points > 0 ? PointsToSpend(points) : "Pick a perk";
-                pointsTag.style.display = points > 0 || perkOwed ? DisplayStyle.Flex : DisplayStyle.None;
+                pointsText.text = "Pick a perk";
+                pointsTag.style.display = perkOwed ? DisplayStyle.Flex : DisplayStyle.None;
             }
             var fresh = P.Data.Gear.Count(g => g.IsNew == true);
             invBtn.SetText(fresh > 0 ? $"Inventory ({fresh})" : "Inventory");
@@ -3742,14 +3742,10 @@ namespace Drakepg
 
         static string GiverName(QuestDef quest) => Quests.GiverName(quest);
 
-        /// <summary>The room's tag by the Character button: "9 points to spend".</summary>
-        static string PointsToSpend(int points) => $"{points} point{(points == 1 ? "" : "s")} to spend";
-
-        /// <summary>The line on the boss's ask card and the loss card ("9 stat points to spend - open Character"), or null with none.</summary>
+        /// <summary>The line on the boss's ask card and the loss card; always null since stat points place themselves (2026-12-13).</summary>
         public static string PointsHint(Player player)
         {
-            var points = player?.Data.StatPoints ?? 0;
-            return points > 0 ? $"{points} stat point{(points == 1 ? "" : "s")} to spend - open Character" : null;
+            return null; // stat points place themselves since 2026-12-13
         }
 
         /// <summary>A level from a quest: the burst and one toast. Its skill comes as a book on a card of its own (OfferLevelBook).</summary>
@@ -3760,7 +3756,7 @@ namespace Drakepg
             {
                 Fx.LevelUpBurst(World, player.X, player.Y);
                 Sfx.Play("levelup");
-                Ui.Toast($"Level up! Now level {P.Level}. +{levelsGained * Db.B.StatPointsPerLevel} stat points ({Controls.Label("character")})", Palette.TextGood);
+                Ui.Toast($"Level up! Now level {P.Level}.", Palette.TextGood);
             });
         }
 
