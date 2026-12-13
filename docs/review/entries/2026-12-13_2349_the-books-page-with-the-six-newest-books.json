@@ -1,0 +1,39 @@
+{
+  "id": "2026-12-13_2349_the-books-page-with-the-six-newest-books",
+  "at": "2026-12-13T23:49:14",
+  "job": "books and weapons: effects",
+  "kind": "visuals",
+  "title": "The books page with the six newest books; Sunburst and Sand Toss bigger; the closing checks",
+  "line": "The six newest books sit right on all three pages; the one rough spot is four-line captions running down to the Specials row's label. The bigger Sunburst reads; Sand Toss is still modest.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_2349_the-books-page-with-the-six-newest-books/books_mage.jpg",
+      "label": "Books page, mage Lv 6"
+    },
+    {
+      "src": "2026-12-13_2349_the-books-page-with-the-six-newest-books/books_warrior.jpg",
+      "label": "Books page, warrior Lv 6"
+    },
+    {
+      "src": "2026-12-13_2349_the-books-page-with-the-six-newest-books/books_rogue.jpg",
+      "label": "Books page, rogue Lv 6"
+    },
+    {
+      "src": "2026-12-13_2349_the-books-page-with-the-six-newest-books/sunburst.jpg",
+      "label": "Sunburst, a third bigger"
+    },
+    {
+      "src": "2026-12-13_2349_the-books-page-with-the-six-newest-books/sand_toss.jpg",
+      "label": "Sand Toss, a third bigger"
+    },
+    {
+      "src": "2026-12-13_2349_the-books-page-with-the-six-newest-books/shields.jpg",
+      "label": "Guard's shield up: the arm shield steps aside"
+    },
+    {
+      "src": "2026-12-13_2349_the-books-page-with-the-six-newest-books/shadowstep_kill.jpg",
+      "label": "Shadowstep's kill: he is back home and visible"
+    }
+  ]
+}
