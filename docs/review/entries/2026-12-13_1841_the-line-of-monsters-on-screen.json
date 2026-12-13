@@ -1,0 +1,36 @@
+{
+  "id": "2026-12-13_1841_the-line-of-monsters-on-screen",
+  "at": "2026-12-13T18:41:08",
+  "job": "the line of monsters",
+  "kind": "visuals",
+  "title": "The line of monsters on screen",
+  "line": "Three stand in a line now and every hit reaches the ones the rules name, smaller further back; a hurt one steps up when the front dies. Rough: a small one behind a big one still hides a lot, and the front's '/4000' in the clip is from staging, not the game.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_1841_the-line-of-monsters-on-screen/spark_down_line.jpg",
+      "label": "Spark (through): the bolts jump from the front to the ones behind"
+    },
+    {
+      "src": "2026-12-13_1841_the-line-of-monsters-on-screen/firestorm_all_in_sight.jpg",
+      "label": "Firestorm (the Special): fire on all three, a number at each"
+    },
+    {
+      "src": "2026-12-13_1841_the-line-of-monsters-on-screen/boar_stepped_up.jpg",
+      "label": "The front fell; the hurt boar stepped up, the small one shows past its back"
+    },
+    {
+      "src": "2026-12-13_1841_the-line-of-monsters-on-screen/c_frost_down_line.jpg",
+      "label": "Frost (far x3): shards fly on and stick in all three"
+    },
+    {
+      "src": "2026-12-13_1841_the-line-of-monsters-on-screen/c_knives_down_line.jpg",
+      "label": "Knives (through): they fly on and stick in the ones behind"
+    },
+    {
+      "src": "2026-12-13_1841_the-line-of-monsters-on-screen/warbreaker_kill.jpg",
+      "label": "Warbreaker kills the front: big 48 and its flare, then 24 and 14 behind"
+    }
+  ],
+  "clip": "2026-12-13_1841_the-line-of-monsters-on-screen/mage_line_clip.mp4"
+}
