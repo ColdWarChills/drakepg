@@ -1,0 +1,20 @@
+{
+  "id": "2026-12-13_1159_paper-hits-in-the-block-fight",
+  "at": "2026-12-13T11:59:39",
+  "job": "paper-impact",
+  "kind": "visuals",
+  "title": "Paper hits in the block fight",
+  "line": "Fire reads best when the red folds open after the flash. I would give the Mage a stronger casting pose next. Staged Unity fights with paper sounds mixed for this clip.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_1159_paper-hits-in-the-block-fight/f018.jpg",
+      "label": "Fire in flight"
+    },
+    {
+      "src": "2026-12-13_1159_paper-hits-in-the-block-fight/f027.jpg",
+      "label": "Opening the fold"
+    }
+  ],
+  "clip": "2026-12-13_1159_paper-hits-in-the-block-fight/PaperImpact-Unity.mp4"
+}
