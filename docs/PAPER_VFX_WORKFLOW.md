@@ -16,47 +16,62 @@ The game uses original sheets drawn by code. No store package, model server or v
 
 ## Make new art locally
 
-Run these commands in PowerShell from `C:\Users\Epic\Desktop\dragonfab`. Use original drawings or references you own. Start by making one clean pose. The motion and the game camera should stay separate.
+Run these commands from `C:\Users\Epic\Desktop\dragonfab` with ComfyUI on 127.0.0.1:8188 (`C:\Users\Epic\ComfyUI_windows_portable\run_nvidia_gpu.bat`). Use original drawings or references you own.
+
+**What works (tried 2026-12-13):** a Qwen key picture of real cut paper, whose pieces are then moved in code (step 2). **What doesn't:** LTX 2.5 image-to-video (5 takes) and a Qwen picture that holds all 16 frames (2 tries). See "What was tried" below.
 
 ### 1. Make a key image with Qwen
 
-Start `C:\Users\Epic\ComfyUI_windows_portable\run_nvidia_gpu.bat`. The two commands below submit one job each to the local server at 127.0.0.1 on port 8188. Omit `--run` to print the full prompt and destination first.
-
 ```powershell
-python scripts/paper_keys.py hit --seed 1703 --matte --run
+python scripts/paper_keys.py hit --seed 1705 --matte --run
 python scripts/paper_keys.py slash --seed 1704 --matte --run
 ```
 
-Look in `art/review/paper_vfx` for `hit_matte_1703.png` and `slash_matte_1704.png`. Use a new seed for each retry. The runner uses the existing Qwen 2.1 graph, 1024 square, 30 Euler steps, CFG 1, no image references. For a still cutout omit `--matte` and check for real alpha. A checkerboard painted into an RGB image will show up in combat.
+These write `art/review/paper_vfx/keys/<effect>_key_<seed>.png` with real alpha (values under 10 zeroed). `--matte` also writes `_magenta.png` on exact #FF00FF, needed for video only. About 15-40 s per image on the RTX 5070 Ti; the first after a model swap is slower. Leave out `--run` to see the prompt. There is also `hit_contact`, a small closed star. Two seeds per effect are enough to pick from.
 
-Pick the burst with a strong directional silhouette and three clean values at thumbnail size. For the slash, look for a fine tip, thick leading edge and one hard fold on the underside. Reject cast shadows, glow or pink reflections. Keep the background flat magenta for video.
+Qwen ignores the size it is asked for and fills the square. That doesn't matter for step 2, which scales the key itself. Pick the key whose pieces are separate (the hit) and that bows the right way (the slash). Reject keys with dark shadow strips along the edges.
 
-### 2. Animate the key with LTX 2.5
-
-1. Drag `art/review/paper_vfx/Paper-hit.json` or `Paper-slash.json` into ComfyUI. These local files have already been generated. On a fresh checkout, run `node scripts/paper_ltx.mjs` once. It reads the installed portable template and checks the four required model files. It refuses to overwrite a workflow.
-2. In **Choose the hit key on magenta** or **Choose the slash key on magenta**, upload the matching PNG. The graph has a motion prompt, 512 × 512 pixels, 49 frames at 24 fps and a fixed seed. Use one pass. The local Gemma 12B encoder handles the prompt. The extra E2B prompt enhancer and 2× upscaler in the bundled template are skipped. The joint latent uses the audio VAE. Only the video frames are decoded.
-3. For each new take change the **Save Image** prefix, for example to `paper_vfx/hit2/frame`, to give it its own folder. Queue once. Check the first, peak and last frames. Keep one snap with a fixed centre. Discard takes that pan, pulse twice, bend the background or turn the paper into smoke.
-4. For a hit, aim for a small contact, a fast radial opening, then separated shards and an empty centre. For a slash, let the tail chase the leading tip and peel apart. Keep the actual enemy fold in Unity. It needs the current monster texture, wounds and floor position.
-
-The workflow files and paths were checked locally. Model inference was not run. If a node is missing after a ComfyUI update, the HTML exporter above works offline.
-
-### 3. Pack and preview
-
-The packer needs Node and FFmpeg on PATH. It reads 16 evenly spaced frames from the selected interval, removes the magenta matte and adds padding. The first and last arguments are inclusive, zero-based indices within the input. The first saved file is frame 0 even if its filename starts at 00001.
+### 2. Move the key's pieces in code (the route that works)
 
 ```powershell
-$frames = "$HOME\ComfyUI_windows_portable\ComfyUI\output\paper_vfx"
-$out = "art/review/paper_vfx"
-node scripts/paper_pack.mjs "$frames\hit\frame_%05d_.png" "$out\Blaze.png" 0 48
-node scripts/paper_pack.mjs "$frames\slash\frame_%05d_.png" "$out\Shear.png" 0 48
+python scripts/paper_keys.py hit --animate art/review/paper_vfx/keys/hit_key_1705.png --seed 12
+python scripts/paper_keys.py slash --animate art/review/paper_vfx/keys/slash_key_1704.png --flat 6 --seed 10
 ```
 
-For a clip use the MP4 path as the first argument. For a transparent PNG sequence or RGBA video append `--rgba`. Use real alpha for pink or purple art. If the motion only fills frames 6 through 36, use `6 36` and choose a new output name. Keep the result as one 2048 × 2048 RGBA PNG, four columns by four rows, read from the top left. Inspect it over light and dark backgrounds for fringing and clipped tips.
+Each writes one 2048 × 2048 RGBA sheet (4 × 4, read from the top left) into `art/review/paper_vfx/` in about 2 s, with no model.
 
-### 4. Try one sheet in the game
+- **Hit:** the key is split into its separate paper pieces by alpha (pieces that touch are split by a 3 px erosion). Cells 0-2 are a small contact opening fast. In cells 3-14 the same pieces fly out, spin a little and thin across their flight line as if turning edge-on. Every piece starts at least half the burst radius out, so the centre stays empty. Cell 15 is empty.
+- **Slash:** the crescent is cut into 9 wedges along its arc. It is drawn tail to tip over cells 0-3 while turning 18° clockwise. From cell 5 the wedges peel off from the tail, fly out, fall and shrink.
+- `--flat N` snaps the key to N flat colours and smooths the band edges into clean cut lines. Use it when Qwen paints a smooth gradient (slash 1704 has one).
+- `--flip` mirrors the key first.
+- The `--seed` sets the spin and drift. Timings and distances are at the top of `animate_hit` / `animate_slash`.
+
+### 3. (Not recommended) Animate the key with LTX 2.5
+
+`node scripts/paper_ltx.mjs run <key_magenta.png> <take name> --effect hit|slash --seed N --size 512|768 [--compression 18] --prompt "..."` queues one take through the HTTP API and saves its frames to `art/review/paper_vfx/takes/<name>/`. It takes 45-65 s at 512 or 768, 49 frames, one distilled pass. First-frame strength is 1, because the template's 0.7 belongs to its half-size first stage. CFG is 1, so the negative prompt does nothing. `node scripts/paper_ltx.mjs` with no arguments still writes the two drag-in UI workflows (`Paper-hit.json`, `Paper-slash.json`).
+
+### 4. Pack frames
+
+The packer needs Node and FFmpeg on PATH. It reads 16 evenly spaced frames from the selected interval (inclusive, zero-based) and removes the magenta matte. The matte is measured in each frame's corners, because LTX returns about (248,9,242) and it varies. The key is a tight ramp, so edges stay crisp. Blue spill is clamped, which suits warm paper.
+
+```powershell
+node scripts/paper_pack.mjs "art/review/paper_vfx/takes/slash_t2/frame_%03d.png" art/review/paper_vfx/work/slash_t2_pack.png 0 15
+```
+
+For an RGBA source append `--rgba`. Inspect over grey and dark green, and zoom 3× on edges for magenta fringe.
+
+### 5. Try one sheet in the game
 
 Stop Play. Keep a copy of the current PNG outside Assets, then replace just the matching PNG in `.claude/worktrees/unity-port/unity/Assets/Resources/Fx/PaperImpact`. Keep its filename and `.meta` file. No slicing in the Sprite Editor is needed. The importer uses Default, sRGB, alpha transparency, Clamp, Bilinear, no mipmaps, uncompressed. The max size is 1024, or 512 for Dust and Flecks.
 
 Replay the same move at full speed. Check that the damage number, enemy cast and next block are readable. The strongest frame should happen early enough to see it at 30 fps. A player should be able to tell a single from a triple with the sound off. Try the finishing hit on a round enemy and a wide one.
 
 `BlockPaper.cs` controls sheet timing, scale and colour. `BlockHits.cs` controls the hero gesture and contact. `PressFold.cs` and `PaperImpactMesh.cs` move the printed facets. To compare in an editor session, set `Drakepg.BlockLooks.Paper = false` and `Drakepg.BlockLooks.Kill = 1` before entering the fight. Restore `true` and `3` for the paper version. These are development switches.
+
+## What was tried (2026-12-13)
+
+- **LTX 2.5 i2v:** 3 hit takes, from the open key, the closed key, and the open key at 768. Each time the burst moved as one rigid object: it turned edge-on, re-formed as a pinwheel or a flower, then shrank to a dot. Even "the pieces slide outward, the gap grows" pulled it together. It never scattered.
+- **LTX slash:** one take sat still for 36 frames with blob-like chips. One at 768 with compression 35 spun the crescent like a moon, its shape and colours drifting, with no cut and no peel.
+- **Frame 0** is already softer than the key at 512.
+- **Qwen 4 × 4 sheet:** different pieces and colours in each cell. The slash drew swords and digits. Unusable.
+- **The rule:** these effects need the same rigid pieces in every frame, and both models redraw them each frame. Qwen is good for the paper look and code is good for motion.

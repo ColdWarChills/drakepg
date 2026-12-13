@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-13_1243_hit-and-slash-from-our-own-models-beside",
+  "at": "2026-12-13T12:43:15",
+  "job": "paper hits: local generation test",
+  "kind": "visuals",
+  "title": "Hit and slash from our own models, beside the code-drawn ones",
+  "line": "The video model (LTX) cannot move flat paper: in five takes the burst turned as one stiff object, shrank or drifted. What works is Qwen drawing one cut-paper picture and code moving its pieces.\n\nThe new hit is truer paper but thinner than the code-drawn one; the slash is about the same. Neither is in the game yet. What I take from it: Qwen draws the pieces, and Unity should throw them as real scraps that fall and stay, not play a flipbook.",
+  "state": "provisional",
+  "pictures": [
+    {
+      "src": "2026-12-13_1243_hit-and-slash-from-our-own-models-beside/paper_ingame_size_on_thornwood.jpg",
+      "label": "At game size: code-drawn hit, ours, code-drawn slash, ours"
+    }
+  ],
+  "clip": "2026-12-13_1243_hit-and-slash-from-our-own-models-beside/paper_hit_vs_Blaze.mp4"
+}
