@@ -122,8 +122,9 @@ namespace Drakepg
                 {
                     // A drip running down from its top (the pivot): a thin stem, a round drop at the end.
                     float g = key == "drip_rim" ? 2 : 0;
-                    c = new Canvas(-9, -44, 9, 44);
-                    c.Fill(Union(Segment(0, 0, 0, 30, 5 + 2 * g, d), Disc(0, 33, 5.5f + g, d), Disc(0, 1, 4 + g, d)), 0xffffff, 1);
+                    // short and fat, wider at the top where it leaves the blot, a round drop at its end
+                    c = new Canvas(-10, -34, 10, 34);
+                    c.Fill(Union(Inside(d, Poly(-5 - g, 0, 5 + g, 0, 3 + g, 20, -3 - g, 20)), Disc(0, 23, 6.5f + g, d)), 0xffffff, 1);
                     break;
                 }
                 // --- Wind ---

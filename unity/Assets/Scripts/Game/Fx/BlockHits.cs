@@ -338,7 +338,7 @@ namespace Drakepg
             /// <summary>Falls to the ground like a knife when the monster goes down (an ice shard).</summary>
             public bool Drops;
             /// <summary>Grows down its picture over this many seconds to `DripTo` times its length (a poison drip).</summary>
-            public float Drip, DripTo = 1;
+            public float Drip, DripTo = 1, Next;
             /// <summary>Flaps in the wind: degrees each way and how fast (a torn strip).</summary>
             public float Flutter, FlutterRate = 17;
         }
@@ -437,6 +437,7 @@ namespace Drakepg
                 }
             }
             PlaceStuck(t);
+            Drops(t);
         }
 
         // The stuck things on their spots of the picture as it is drawn now; again after a recoil frame is drawn (the

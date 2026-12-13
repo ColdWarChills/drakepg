@@ -221,6 +221,174 @@ namespace Drakepg
             Fx.Dust(world, cx, Ground, 5, Design.Depth(Ground) + 1);
         }
 
+        // ------------------------------------------------------------------ Poison
+
+        static readonly float[] PoisonWind = { .1f, .12f, .15f };
+        const float PoisonStrike = .045f, GlobFlight = .2f;
+        static readonly long[] Greens = { 0x2f7a1f, 0x8ee03a, 0xd4f58a };
+
+        // A flick: the dagger hand cocked back low while a glob swells in it, then snapped forward from where he stands.
+        void PoisonHero(Foe t, int n)
+        {
+            int s = Sz(n);
+            float w = PoisonWind[s];
+            int id = BlockLooks.Weight
+                ? Swing(.32f + .05f * s, w, PoisonStrike, .1f + .04f * s, .6f, .3f, 1 + s, 6 + 5 * s, 3 + 2 * s, 6 + 2 * s, .03f + .01f * s)
+                : Blow2("attack", w, PoisonStrike, .08f, 14 + 4 * s);
+            var glob = Take("glob", 0xffffff, 1, Fx.OrderFx + 2);
+            float size = .55f + .15f * s;
+            Anim.Float(0, 1, w + PoisonStrike * .7f, u =>
+            {
+                var at = HandNow();
+                float wob = 1 + .1f * Mathf.Sin(u * 50), sc = size * Mathf.Lerp(.25f, 1, Mathf.Min(1, u * 1.4f));
+                Place(glob, at.x + 4, at.y - 4, -70 + 40 * u, sc * wob, sc / wob);
+            }, Ease.QuadOut).OnComplete(() => Give(glob));
+        }
+
+        // The run's globs (1, 2, 3) lobbed at the monster; the first carries the hit, the others splat beside it.
+        void PoisonFly(Foe t, BattleEvent e, Blow b, Action land)
+        {
+            int s = b.S, count = 1 + s;
+            var from = HandNow();
+            Sfx.Play("swish");
+            for (int k = 0; k < count; k++)
+            {
+                bool main = k == 0;
+                float side = k == 0 ? 0 : k == 1 ? -1 : 1;
+                // inside the body, a little above its middle
+                var off = new Vector2(-FoeWidth(t) * (.08f + .03f * Mathf.Abs(side)) + Random.Range(-5, 5f),
+                    side * Mathf.Min(50, t.Fig.TopY * .17f) - 10 + Random.Range(-5, 5f));
+                void Go()
+                {
+                    var glob = Take("glob", 0xffffff, 1, Fx.OrderFx + 3);
+                    float heading = 0, sc = .8f + .15f * s, lastDrop = 0;
+                    Fly(from, t, off, GlobFlight, 34 + 8 * s + 10 * side, (p, h, u) =>
+                    {
+                        heading = h;
+                        float wob = 1 + .12f * Mathf.Sin(u * 30);
+                        Place(glob, p.x, p.y, h, sc * wob, sc / wob);
+                        if (u - lastDrop > .22f)
+                        {
+                            lastDrop = u;
+                            Fx.BlockBurst(world, p.x, p.y, "dot", 1, new Fx.Emit
+                            {
+                                SpeedX = Fx.Val.Rand(-60, 0), SpeedY = Fx.Val.Rand(-20, 20), GravityY = 900,
+                                Scale = Fx.Val.Life(.2f, .05f), Lifespan = 380, Tints = Greens, Order = Fx.OrderFx + 1,
+                            });
+                        }
+                    }, () =>
+                    {
+                        Give(glob);
+                        var at = last;
+                        if (!t.Fallen && t.Fig != null && !main)
+                        {
+                            Splat(at.x, at.y, .42f, .3f, Fx.OrderFx + 1);
+                            StickBlot(t, at, 0);
+                        }
+                        if (!main) return;
+                        lastHeading = heading;
+                        lastAt = at;
+                        land();
+                    });
+                }
+                float wait = k * .06f;
+                if (wait <= 0) Go(); else Anim.After(wait, Go);
+            }
+        }
+
+        // A splat that pops open and fades: a pale rim, the dark green, the bright green on top.
+        void Splat(float x, float y, float size, float seconds, int order, float squash = 1)
+        {
+            var layers = new[] { Take("splat_rim", 0xf3ffe2, 1, order), Take("splat", Greens[0], 1, order + 1), Take("splat_hi", Greens[1], 1, order + 2) };
+            // flat on the ground: not turned (a turned, squashed blot reads as a slanted strip)
+            float spin = squash < 1 ? (Random.value < .5f ? 0 : 180) : Random.Range(0, 360f);
+            for (int i = 0; i < 3; i++)
+            {
+                var r = layers[i];
+                float off = i == 2 ? -3 : 0;
+                Play(r, seconds, u =>
+                {
+                    float sc = u < .1f ? Mathf.Lerp(.45f, 1.12f, u / .1f) : u < .2f ? Mathf.Lerp(1.12f, 1, (u - .1f) / .1f) : 1 + .04f * (u - .2f);
+                    Place(r, x + off, y + off, spin, size * sc, size * sc * squash);
+                    Alpha(r, u < .65f ? 1 : 1 - (u - .65f) / .35f);
+                });
+            }
+        }
+
+        // A blot left on the monster and a drip running down from it, while it is Poisoned.
+        void StickBlot(Foe t, Vector2 at, int s)
+        {
+            var blot = new Stuck
+            {
+                R = Take("splat", Greens[0], 1, Fx.OrderFx - 2), Under = Take("splat_rim", 0xf3ffe2, 1, Fx.OrderFx - 3),
+                Angle = Random.Range(0, 360f), Until = "poison", Grace = .45f, Sx = .4f + .08f * s, Sy = .4f + .08f * s,
+            };
+            Stick(t, blot, at.x + Random.Range(-4, 4f), at.y + Random.Range(-4, 4f));
+            var drip = new Stuck
+            {
+                R = Take("drip", Greens[0], 1, Fx.OrderFx - 2), Under = Take("drip_rim", 0xf3ffe2, 1, Fx.OrderFx - 3),
+                Until = "poison", Grace = .45f, Drip = .9f + .3f * s, DripTo = 1 + .2f * s, Sx = 1, Sy = .85f + .1f * s, Next = .6f + Random.Range(0, .6f),
+            };
+            Stick(t, drip, at.x + Random.Range(-5, 5f), at.y + 6);
+            Cap(t, "poison", 10);
+        }
+
+        // Every so often a drop falls off the end of a drip.
+        void Drops(Foe t)
+        {
+            foreach (var s in t.Stuck)
+            {
+                if (s.Drip <= 0 || s.Life > 0 || s.R == null || s.Clock < s.Next) continue;
+                s.Next = s.Clock + Random.Range(.7f, 1.4f);
+                var b = s.R.bounds;
+                var p = Design.FromWorld(new Vector3(b.center.x, b.min.y + b.size.y * .08f, 0));
+                Fx.BlockBurst(world, p.x, p.y, "dot", 1, new Fx.Emit
+                {
+                    SpeedX = Fx.Val.Rand(-6, 6), SpeedY = Fx.Val.Rand(20, 60), GravityY = 1100,
+                    Scale = Fx.Val.Rand(.16f, .22f), Lifespan = 420, Tints = Greens, Order = Fx.OrderFx - 1,
+                });
+            }
+        }
+
+        void PoisonLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            float fl = FlashOf[s];
+            var at = lastAt;
+            t.Paper?.Hit(at.x + 10, at.y, .25f + .25f * s, e.Element);
+            Core(at.x, at.y, .36f * fl, 0xeaffd0);
+            Splat(at.x, at.y, .55f + .28f * s, .38f + .06f * s, Fx.OrderFx + 1);
+            // Bits: drops sprayed up and out, falling.
+            Fx.BlockBurst(world, at.x, at.y, "dot", 6 + 5 * s, new Fx.Emit
+            {
+                Speed = Fx.Val.Rand(180, 420 + 120 * s), Angle = Fx.Val.Rand(-165, -15), GravityY = 1300,
+                Scale = Fx.Val.Life(.28f, .1f), Lifespan = Fx.Val.Rand(420, 650), Tints = Greens, Order = Fx.OrderFx + 2,
+            });
+            Scraps(at.x + 6, at.y, BitsOf(t), 2 + 3 * s, lastHeading, 35, 260 + 100 * s);
+            // a run of 2 and 3: drops splashed on the ground round its feet; a run of 3: a puddle under it, bubbling
+            if (s > 0)
+                for (int i = 0; i < 2 + 2 * s; i++)
+                {
+                    float gx = t.X + Random.Range(-FoeWidth(t) * .6f, FoeWidth(t) * .3f);
+                    Anim.After(.12f + Random.Range(0, .15f), () => Splat(gx, Ground + Random.Range(-4, 8f), Random.Range(.22f, .34f), .9f, Design.Depth(Ground) + 2, .32f));
+                }
+            if (s == 2)
+            {
+                float px = t.X, pw = Mathf.Max(1.1f, FoeWidth(t) / 80);
+                Splat(px, Ground + 2, pw, 1.4f, Design.Depth(Ground) - 3, .2f);
+                Fx.BlockBurst(world, px, Ground - 6, "dot", 7, new Fx.Emit
+                {
+                    X = Fx.Val.Rand(-FoeWidth(t) * .4f, FoeWidth(t) * .4f), SpeedY = Fx.Val.Rand(-90, -40), GravityY = -60,
+                    Scale = Fx.Val.Life(.12f, .28f), AlphaOverLife = (u, _) => u < .8f ? .9f : (1 - u) * 4.5f,
+                    Lifespan = Fx.Val.Rand(500, 900), Delay = Fx.Val.Rand(100, 600), Tints = new[] { 0xc6ee7aL, 0xe6ffc0L }, Order = Fx.OrderFx - 1,
+                });
+            }
+            StickBlot(t, at, s);
+            if (Printed && e.Damage > 0) Buckle(t, .3f + s * .2f, .2f);
+            Takes(t, b, 0xdcffc4);
+            Sfx.Play("splat");
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static void Kinds()
@@ -234,6 +402,16 @@ namespace Drakepg
                 Hero = (fx, t, n) => fx.FrostHero(t, n),
                 Fly = (fx, t, e, b, land) => fx.FrostFly(t, e, b, land),
                 Land = (fx, t, e, b) => fx.FrostLand(t, e, b),
+            };
+            Looks["poison"] = new MoveLook
+            {
+                Plays = "a glob swells in his cocked hand, flicked in a lob (1, 2, 3 globs) that splats green and sprays drops; blots stay on it and drip while it is Poisoned; a run of 3 leaves a bubbling puddle",
+                Owns = true, OwnFlight = true,
+                LeadOf = n => PoisonWind[Sz(n)] + PoisonStrike + GlobFlight,
+                Flight = GlobFlight,
+                Hero = (fx, t, n) => fx.PoisonHero(t, n),
+                Fly = (fx, t, e, b, land) => fx.PoisonFly(t, e, b, land),
+                Land = (fx, t, e, b) => fx.PoisonLand(t, e, b),
             };
         }
     }
