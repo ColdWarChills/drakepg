@@ -4,12 +4,12 @@
   "job": "the line of monsters",
   "kind": "visuals",
   "title": "The line of monsters on screen",
-  "line": "Three stand in a line now and every hit reaches the ones the rules name, smaller further back; a hurt one steps up when the front dies. Rough: a small one behind a big one still hides a lot, and the front's '/4000' in the clip is from staging, not the game.",
+  "line": "The line now has the right half: each monster a full body apart with its own bar, and one that stood in sight steps up with no Next sign. Rough: the Frost and Knives stills are from before the move, and the last one at the edge stands against the dark tree.",
   "state": "built",
   "pictures": [
     {
-      "src": "2026-12-13_1841_the-line-of-monsters-on-screen/spark_down_line.jpg",
-      "label": "Spark (through): the bolts jump from the front to the ones behind"
+      "src": "2026-12-13_1841_the-line-of-monsters-on-screen/line_standing.jpg",
+      "label": "The line: the front at 760, the boar a full body on, the small one at the edge, each bar whole"
     },
     {
       "src": "2026-12-13_1841_the-line-of-monsters-on-screen/firestorm_all_in_sight.jpg",
@@ -17,19 +17,27 @@
     },
     {
       "src": "2026-12-13_1841_the-line-of-monsters-on-screen/boar_stepped_up.jpg",
-      "label": "The front fell; the hurt boar stepped up, the small one shows past its back"
+      "label": "The front fell: the boar stepped up, its name and HP on the card at once, no Next sign"
     },
     {
-      "src": "2026-12-13_1841_the-line-of-monsters-on-screen/c_frost_down_line.jpg",
-      "label": "Frost (far x3): shards fly on and stick in all three"
-    },
-    {
-      "src": "2026-12-13_1841_the-line-of-monsters-on-screen/c_knives_down_line.jpg",
-      "label": "Knives (through): they fly on and stick in the ones behind"
+      "src": "2026-12-13_1841_the-line-of-monsters-on-screen/one_comes_into_sight.jpg",
+      "label": "A line of eight in the Deep: after a kill one more walks in from the edge to the back"
     },
     {
       "src": "2026-12-13_1841_the-line-of-monsters-on-screen/warbreaker_kill.jpg",
-      "label": "Warbreaker kills the front: big 48 and its flare, then 24 and 14 behind"
+      "label": "Warbreaker kills the front: its flare and Wounded, smaller numbers behind"
+    },
+    {
+      "src": "2026-12-13_1841_the-line-of-monsters-on-screen/boss_alone.jpg",
+      "label": "A boss comes alone: no line, no small bars"
+    },
+    {
+      "src": "2026-12-13_1841_the-line-of-monsters-on-screen/c_frost_down_line.jpg",
+      "label": "Frost (far x3), before the move: shards stick in all three"
+    },
+    {
+      "src": "2026-12-13_1841_the-line-of-monsters-on-screen/c_knives_down_line.jpg",
+      "label": "Knives (through), before the move: they stick in the ones behind"
     }
   ],
   "clip": "2026-12-13_1841_the-line-of-monsters-on-screen/mage_line_clip.mp4"
