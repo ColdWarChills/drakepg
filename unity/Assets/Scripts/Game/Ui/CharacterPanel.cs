@@ -35,7 +35,7 @@ namespace Drakepg
                 var info = Ui.Text(c, 40, 545, pinned ?? "", 18, Palette.TextDim, wrap: 1020);
                 Ui.Text(c, 40, 64, player.Name, 26, bold: true);
                 Ui.Text(c, 40, 98, player.ClassDef.Name, 18, Palette.TextDim);
-                if (player.ClassDef.MpOnHit is double rage && rage != 0)
+                if (!BlockMode.Fights && player.ClassDef.MpOnHit is double rage && rage != 0)
                     Ui.Text(c, 40, 124, $"Rage: +{PanelKit.Num(rage)} MP whenever an enemy hit lands on you", 15, Palette.TextMagic);
 
                 // The five numbers (2026-12-13: no stat points placed by hand; books and weapons carry the build). Each row
@@ -49,7 +49,7 @@ namespace Drakepg
                 {
                     ("Level", PanelKit.Num(player.Level), $"{PanelKit.Num(player.Xp)} / {PanelKit.Num(player.XpNeeded)} XP",
                         "Level: each one raises Health and Power on its own."),
-                    ("Health", $"{PanelKit.Num(player.Hp)} / {PanelKit.Num(player.MaxHp)}", $"MP {PanelKit.Num(player.Mp)} / {PanelKit.Num(player.MaxMp)}",
+                    ("Health", $"{PanelKit.Num(player.Hp)} / {PanelKit.Num(player.MaxHp)}", BlockMode.Fights ? "" : $"MP {PanelKit.Num(player.Mp)} / {PanelKit.Num(player.MaxMp)}",
                         "Health: at 0 the fight is lost."),
                     ("Power", PanelKit.Num(player.Power), hitLine,
                         "Power: your average weapon hit before the monster's armor. Blocks hit for a share of it."),
@@ -117,6 +117,28 @@ namespace Drakepg
                         anims.Add(Anim.Float(1, 0.55f, 0.6f, v => pulse.style.opacity = v, Ease.Linear, repeat: -1, yoyo: true));
                     }
                     else new UiButton(c, 778, 122, "Perks", OpenPerks, 150, 48, 19);
+                }
+
+                // --- Books (block fights): the three blocks and the Special he carries, as covers; the button opens the books page ---
+                if (BlockMode.Fights)
+                {
+                    Ui.Text(c, 380, 190, "Books", 22, Palette.TextGold, true);
+                    if (openSpellbook != null)
+                        UiKeys.Action(new UiButton(c, 960, 196, $"Books ({Controls.Label("spellbook")})", () => modal.Close(openSpellbook), 190, 44, 18), "spellbook", false);
+                    var build = BlockMain.Build(player);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var book = i < 3 ? build.Kinds[i] : build.Special;
+                        float h = 150, x = 380 + i * 132 + (i == 3 ? 16 : 0);
+                        Ui.Text(c, x + h * BookCovers.Aspect / 2, 236, i < 3 ? $"Slot {i + 1}" : "Special", 14, Palette.TextDim, true, .5f, .5f);
+                        var cover = BookCovers.Cover(c, x, 250, h, book, 61 + i);
+                        cover.name = "book " + book.Id;
+                        Ui.Text(c, x + h * BookCovers.Aspect / 2, 406, book.Name, 17, Palette.Text, true, .5f, 0);
+                        cover.RegisterCallback<PointerEnterEvent>(_ => { if (pinned == null) info.text = $"{book.Name}: {book.Text}"; });
+                        cover.RegisterCallback<PointerLeaveEvent>(_ => { if (cover.panel != null && pinned == null) info.text = ""; });
+                    }
+                    if (DollHero.For(player)) InventoryPanel.DollFigure(c, 960, 515, player.Look, 0.8f);
+                    return;
                 }
 
                 // --- Skills ---

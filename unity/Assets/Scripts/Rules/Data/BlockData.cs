@@ -17,6 +17,8 @@ namespace Drakepg.Rules
         public int[] Bag = { 3, 3, 3 };
         /// <summary>The hero's knob: a scale on the damage of every run and Special.</summary>
         public double Play = 1;
+        /// <summary>Gold a pick of three gives when the hero owns every book it could offer (Rules/BlockBooks.cs).</summary>
+        public double PickGold = 25;
         public Dictionary<string, BlockEncounter> Fights;
         /// <summary>Seconds an ordinary move of a monster with no Fights entry takes to cast (a boss: BossCast).</summary>
         public double DefaultCast = 7.2, BossCast = 7.6;
@@ -91,6 +93,8 @@ namespace Drakepg.Rules
         public string Id, Name, Element, Status, Icon, Text;
         /// <summary>A kind: the skill whose book gives it in the main game (the hero owns the kind once he knows the skill); null: not from a book.</summary>
         public string Book;
+        /// <summary>A Special that comes with this kind of its class (Icestorm with Frost): owned with it, never offered alone.</summary>
+        public string With;
         /// <summary>A kind's tile colour, 0xRRGGBB.</summary>
         public int? Dye;
         public int[] Pattern, Turns;
