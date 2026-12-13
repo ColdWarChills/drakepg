@@ -1,7 +1,7 @@
 // The block fight (docs/LOOP_STEP1.md). Rules: unity/Assets/Scripts/Rules/BlockFight.cs, BlockRoad.cs.
 // Slots are numbered from 1, just like the recipes. Every kind, Special, weapon and charm has an `id`;
 // `icon` is a UiIcons key, `text` one effect line for the page, `dye` a kind's tile colour (0xRRGGBB).
-// A kind's `book` is the skill whose book gives it in the main game (Rules/BlockChoice.cs): known skill, owned kind.
+// A kind's `book` is the skill whose book gives it in the main game (Rules/BlockBooks.cs): known skill, owned kind.
 const hit = [0.26, 0.63, 1.15];
 const light = [0.18, 0.44, 0.82];
 const normal = [0, 0.5, 1];
@@ -15,6 +15,8 @@ const rush = [0.3, 0.5, 0.8];
 const exposed = { status: 'expose', bonus: 0.5 };
 export const BLOCKS = {
   potion: 'health_potion', potionRest: 14,
+  // The pick of three when the hero owns every book it could offer: this much gold instead (Rules/BlockBooks.cs).
+  pickGold: 25,
   // The feed: 9 slots, a block every 1.5 s (1.3 s in a boss's second half), 6 to start.
   slots: 9, opening: 6, drop: 1.5, fastDrop: 1.3, fastCast: 1.2, quickCast: 4.9,
   turn: 5.2, hands: 0.45, focus: 3, slow: 0.2, refill: 0.45, unlock: 0.35,
@@ -109,8 +111,9 @@ export const BLOCKS = {
       specials: [
         { id: 'firestorm', name: 'Firestorm', icon: 'skill_cataclysm', text: 'A fire hit that Burns and Weakens the foe.', pattern: [1, 2, 1], power: [1.6], element: 'fire',
           status: 'burn', turns: [3], extra: { status: 'weaken', turns: 2 } },
-        // Firestorm's ice twin (same numbers): the Mage's Special while Frost is his first block (Rules/BlockChoice.cs). In no chest.
+        // Firestorm's ice twin (same numbers): owned with Frost (`with`), never offered alone (Rules/BlockBooks.cs). In no chest.
         { id: 'icestorm', name: 'Icestorm', icon: 'el_ice', text: 'An ice hit that Chills and Weakens the foe.', pattern: [1, 2, 1], power: [1.6], element: 'ice',
+          with: 'frost',
           status: 'chill', turns: [3], extra: { status: 'weaken', turns: 2 } },
         { id: 'meteor', name: 'Meteor', icon: 'skill_meteor', text: 'A big fire hit that Burns, and 1 s of Focus back.', pattern: [1, 2, 3], power: [1.85], element: 'fire',
           status: 'burn', turns: [3], focus: [1] },

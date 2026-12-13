@@ -56,6 +56,8 @@ namespace Drakepg.Rules
         public List<string> Prizes = new List<string>();
         /// <summary>Won fights still needed before the next level skill's book is handed over (0 = none). Save v23.</summary>
         public int BookWait;
+        /// <summary>His books for the block fight: kept from picks of three, and the three kinds and Special he carries (Rules/BlockBooks.cs, save v24).</summary>
+        public BlockSave Blocks = new BlockSave();
     }
 
     public class Rewards

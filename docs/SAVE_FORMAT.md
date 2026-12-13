@@ -6,7 +6,7 @@ This page says what is in a save and how it is kept safe. The checks are `npm ru
 
 ## What a save is
 
-One JSON text: `{ "version": 23, "savedAt": <ms>, "player": { ... } }`. `player` is `PlayerData`
+One JSON text: `{ "version": 24, "savedAt": <ms>, "player": { ... } }`. `player` is `PlayerData`
 (`src/game/Player.ts`, `unity/Assets/Scripts/Rules/Player.cs`, the same shape in both).
 
 - **Unity game:** PlayerPrefs key `drakepg.save` (`Game/Core/Saves.cs`). On Windows that is the registry:
@@ -17,7 +17,7 @@ One JSON text: `{ "version": 23, "savedAt": <ms>, "player": { ... } }`. `player`
 - **Web game:** localStorage key in `SAVE_KEY` (`src/game/SaveSystem.ts`), with `null` for empty slots. Its saves can
   be exported and imported into Unity.
 - **Loading** upgrades an old save step by step to today's version, then cleans it up: anything missing is filled
-  in, and ids of items, rooms, quests and skills that no longer exist are dropped. Unity reads v15 to v23; older
+  in, and ids of items, rooms, quests and skills that no longer exist are dropped. Unity reads v15 to v24; older
   versions were only written by the web game, which upgrades them itself. A save from a newer version, or a broken
   or empty text, gives no hero; it never crashes the loader.
 
@@ -54,6 +54,7 @@ One JSON text: `{ "version": 23, "savedAt": <ms>, "player": { ... } }`. `player`
 | perks | perks picked at level-ups | 22 | none (the picker offers them) |
 | prizes | one-time finds already taken | 22 | none |
 | bookWait | won fights still to go before the next level book is handed over (0: none) | 23 | 0 |
+| blocks | the block fight's books: `found` (kept from picks of three), `kinds` (slots 1-3, empty: the class's start), `special` (none: the class's start) | 24 | none found, the class's start; v23's `block:<kind>` prize key becomes the build |
 
 **Equipment slots:** weapon (1), helm, body, gloves, boots, necklace, ring1, ring2 (11; `armor` became `body`),
 spare (13), offhand (19), legs (20). A missing slot loads empty.
@@ -78,6 +79,7 @@ reworks (18). Lines the item can no longer have are dropped on load.
 | 21 | the Bank (`bank`) | an empty bank |
 | 22 | level-up perks (`perks`) and one-time finds (`prizes`) | both empty |
 | 23 | level skills come as books, one at a time (`bookWait`) | every level skill its level had taught goes into `learned` (same skills, same loadout, no book handed over for them); no wait |
+| 24 | the block fight's books (`blocks`, Rules/BlockBooks.cs), C# only | the `block:frost` / `block:bash` / `block:knives` prize key (one choice per class) becomes the build when he knows its skill; every `block:` key goes |
 
 ## Not in the save
 
@@ -111,6 +113,13 @@ reworks (18). Lines the item can no longer have are dropped on load.
   edit or regenerate one, except to replace a too-thin one as above.
 
 ## Checks
+
+**From v24 on the save is C# only** (the rules are, since 2026-12-13; `src/game` is frozen). `npm run saves` and
+the TypeScript loader stop at v23: they fail on `blocks` and are not updated. `SaveFormatTests` compares the kept saves
+v15-v23 with the TypeScript loader's expected heroes plus the C#-only steps (`PlacedLikeCSharp`: stat points placed,
+books cleaned); v24 and later have no expected hero and are covered by the read-back, nothing-lost and field-list tests.
+A new version's kept save comes from `SaveFormatTests.WriteKeptSave` (v24's was written headless from the same
+`BuildHero` through `SaveFile.Write`).
 
 - `npm run saves` (`scripts/saves.ts`): every kept save through the TypeScript loader. Checks that nothing the
   player owns is lost (name, level, XP, gold, every gear piece with its rolls, bag, bank, quests, Guild, map, Spire,

@@ -5,7 +5,7 @@ using System.Linq;
 namespace Drakepg.Rules
 {
     /// <summary>
-    /// The block fight in the main game: the build a hero fights with on a map (worked out, never saved), which fights it
+    /// The block fight in the main game: the build a hero fights with on a map (from his saved books, BlockBooks), which fights it
     /// takes, and a fight made ready with the story fight's own settings (reward scale, the gate guard's lesson, the zone
     /// for gather drops). The screens are Game/Screens/BlockMapFight.cs and BlockBattleScreen; the end is FightPay + FightEnd.
     /// </summary>
@@ -33,12 +33,12 @@ namespace Drakepg.Rules
             weapon?.Kind != null && Db.Data.Blocks.Classes.Values.Any(c => c.Weapons.Any(w => w.Id == weapon.Kind));
 
         /// <summary>
-        /// The build a hero fights with on a map, made fresh each time: his class's starting kinds and Special with his one
-        /// choice (BlockChoice) in its slot, the weapon in his hand's rule.
+        /// The build a hero fights with on a map, made fresh each time: the three kinds and the Special he set (BlockBooks;
+        /// the class's start until he sets them), the weapon in his hand's rule.
         /// </summary>
         public static BlockBuild Build(Player hero)
         {
-            var b = BlockBuild.Of(hero.Data.ClassId, BlockChoice.Loadout(hero));
+            var b = BlockBuild.Of(hero.Data.ClassId, BlockBooks.Loadout(hero));
             b.Weapon = WeaponFor(hero.Weapon, hero.Data.ClassId);
             return b;
         }

@@ -1,5 +1,5 @@
 {
- "saveVersion": 23,
+ "saveVersion": 24,
  "balance": {
   "restoreAfterBattle": false,
   "innCost": 5,
@@ -16405,6 +16405,7 @@
  "blocks": {
   "potion": "health_potion",
   "potionRest": 14,
+  "pickGold": 25,
   "slots": 9,
   "opening": 6,
   "drop": 1.5,
@@ -16884,6 +16885,7 @@
        1.6
       ],
       "element": "ice",
+      "with": "frost",
       "status": "chill",
       "turns": [
        3

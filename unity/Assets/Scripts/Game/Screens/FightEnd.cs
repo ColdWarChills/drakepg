@@ -18,7 +18,7 @@ namespace Drakepg
         /// <summary>
         /// The battle has ended (State victory, defeat, fled or escaped). `monster` is the one the fight was started with
         /// (an Elite's or a Heroic's copy). `blocks`: a block fight, whose first kill counts seconds (its win moves the level
-        /// books on like any other: a level book can give a block, Rules/BlockChoice.cs). `payOut` shows an everyday win's slip.
+        /// books on like any other: a level book can give a block, Rules/BlockBooks.cs). `payOut` shows an everyday win's slip.
         /// </summary>
         public static void Finish(Battle battle, BattleSetup back, MonsterDef monster, bool blocks, Action<BattleResult> payOut, double seconds = 0)
         {
@@ -64,8 +64,12 @@ namespace Drakepg
                     // An everyday win pays out right here; a boss, a level-up or gear gets the Victory card.
                     var big = monster.Boss || win.LevelsGained > 0 || win.Lost.Count > 0
                         || rewards.Items.Any(i => Db.Item(i.ItemId).IsGear || Db.Item(i.ItemId).Type == "book");
-                    if (big || payOut == null) GameRoot.I.Go(new ResultScreen(result));
-                    else payOut(result);
+                    // After an Elite or a story boss in a block fight: the pick of three first (Game/Ui/BookPick.cs).
+                    BookPick.After(player, monster, back.RoomId, blocks, () =>
+                    {
+                        if (big || payOut == null) GameRoot.I.Go(new ResultScreen(result));
+                        else payOut(result);
+                    });
                     break;
                 }
                 case "defeat":

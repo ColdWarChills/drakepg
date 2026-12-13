@@ -690,7 +690,7 @@ namespace Drakepg
             Line(s.FullDescription, 17, Palette.Text, false, 12);
             Line(Books.WhenToPress(s), 17, Palette.TextGold, true, 10);
             // A book that also gives a block for the row says so.
-            if (BlockMode.Fights && BlockChoice.GivenBy(P.Data.ClassId, s.Id) is BlockMove block)
+            if (BlockMode.Fights && BlockBooks.GivenBy(P.Data.ClassId, s.Id) is BlockMove block)
                 Line($"It also gives you the {block.Name} block.", 16, Palette.Text, true, 10);
             if (P.Data.Loadout.Count >= Db.B.SkillSlots)
                 Line($"Your {Db.B.SkillSlots} skill slots are full: carry it from the Spellbook ({Controls.Label("spellbook")}).", 15, Palette.TextDim, false, 0);
@@ -3128,7 +3128,7 @@ namespace Drakepg
             CharacterPanel.OpenCharacterPanel(P, Refresh, ToggleInventory, ToggleSpellbook);
         }
 
-        /// <summary>K (or the Character panel's button) opens the spellbook, and closes it again.</summary>
+        /// <summary>K (or the Character panel's button) opens the spellbook (the books page in block fights), and closes it again.</summary>
         void ToggleSpellbook()
         {
             if (spellbook != null && !spellbook.Closed)
@@ -3138,7 +3138,8 @@ namespace Drakepg
             }
             if (ModalOpen || leaving) return;
             moveTarget = null;
-            spellbook = SpellbookPanel.Open(P, Refresh);
+            // A hero whose fights are block fights: his books page (its Old skills button opens the spellbook).
+            spellbook = BlockMode.Fights ? BlockChoicePanel.Open(P, () => spellbook = SpellbookPanel.Open(P, Refresh)) : SpellbookPanel.Open(P, Refresh);
         }
 
         void OpenCheats()

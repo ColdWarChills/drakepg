@@ -38,13 +38,22 @@ namespace Drakepg.Tests
                 .Select(f => Regex.Match(Path.GetFileName(f), @"^v(\d+)\.json$"))
                 .Where(m => m.Success).Select(m => int.Parse(m.Groups[1].Value)).OrderBy(v => v);
 
+        /// <summary>
+        /// The kept versions the TypeScript loader made an expected hero for (Saves/expected/v&lt;N&gt;.json, v15 to v23).
+        /// From v24 on (the block fight's books, 2026-12-13) the rules are C# only and src/game is frozen: no TypeScript
+        /// expected hero; the C# loader's read-back, nothing-lost and field-list tests cover those versions.
+        /// </summary>
+        public static IEnumerable<int> ExpectedVersions() =>
+            KeptVersions().Where(v => File.Exists(Path.Combine(Application.dataPath, "Tests/EditMode/Saves/expected", $"v{v}.json")));
+
         static string Text(int v) => File.ReadAllText(Path.Combine(Dir, $"v{v}.json"));
         static JObject Raw(int v) => (JObject)JObject.Parse(Text(v))["player"];
         static JObject AsJson(PlayerData data) => JObject.Parse(JsonConvert.SerializeObject(data, Json.Settings));
 
         /// <summary>
-        /// The TypeScript loader's hero (Saves/expected, frozen TS rules) with the one step only C# takes since 2026-12-13:
-        /// points left unplaced go by the class's list (Player.PlaceStatPoints in SaveFile.Sanitize).
+        /// The TypeScript loader's hero (Saves/expected, frozen TS rules) with the steps only C# takes since 2026-12-13:
+        /// points left unplaced go by the class's list (Player.PlaceStatPoints in SaveFile.Sanitize), and the block fight's
+        /// books (save v24, BlockBooks.Sanitize: an old save has none found and carries the class's start).
         /// </summary>
         static JObject PlacedLikeCSharp(JObject expected)
         {
@@ -52,6 +61,8 @@ namespace Drakepg.Tests
             // The TypeScript loader leaves out the slots it never knew (offhand, legs): a Player needs every slot present.
             foreach (var slot in Items.AllSlots) if (!data.Equipment.ContainsKey(slot)) data.Equipment[slot] = null;
             var p = new Player(data);
+            BlockBooks.MoveOldKey(p.Data);
+            p.Data.Blocks = BlockBooks.Sanitize(p.Data.Blocks, p);
             p.PlaceStatPoints();
             p.ClampVitals();
             return AsJson(p.Data);
@@ -97,7 +108,7 @@ namespace Drakepg.Tests
             return output;
         }
 
-        [TestCaseSource(nameof(KeptVersions))]
+        [TestCaseSource(nameof(ExpectedVersions))]
         public void KeptSaveGivesTheExpectedHero(int v)
         {
             var player = SaveFile.Read(Text(v));
@@ -184,6 +195,13 @@ namespace Drakepg.Tests
                 CollectionAssert.IsSubsetOf(raw["perks"].Values<string>().ToList(), d.Perks, "perks");
                 CollectionAssert.IsSubsetOf(raw["prizes"].Values<string>().ToList(), d.Prizes, "prizes taken");
             }
+            if (v >= 24)
+            {
+                // The block fight's books: every one kept from a pick, and the build he set.
+                CollectionAssert.AreEqual(raw["blocks"]["found"].Values<string>().ToList(), d.Blocks.Found, "books found");
+                CollectionAssert.AreEqual(raw["blocks"]["kinds"].Values<string>().ToList(), d.Blocks.Kinds, "blocks carried");
+                Assert.AreEqual((string)raw["blocks"]["special"], d.Blocks.Special, "Special carried");
+            }
         }
 
         /// <summary>fields.json against each kept save: no field in a file before its version, every later one filled on load.</summary>
@@ -217,6 +235,7 @@ namespace Drakepg.Tests
                 ("huntState", raw["guild"]["hunts"]),
                 ("towerState", raw["tower"] != null ? new[] { raw["tower"] } : new JToken[0]),
                 ("bankState", raw["bank"] != null ? new[] { raw["bank"] } : new JToken[0]),
+                ("blockSave", raw["blocks"] != null ? new[] { raw["blocks"] } : new JToken[0]),
                 ("location", new[] { raw["location"] }),
                 ("stats", new[] { raw["baseStats"] }),
             };
@@ -244,6 +263,7 @@ namespace Drakepg.Tests
                 ("playerData", typeof(PlayerData)), ("gear", typeof(Gear)), ("mod", typeof(Mod)), ("stats", typeof(Stats)),
                 ("inventoryEntry", typeof(InventoryEntry)), ("location", typeof(Location)), ("questState", typeof(QuestState)),
                 ("guildState", typeof(GuildState)), ("huntState", typeof(HuntState)), ("towerState", typeof(TowerState)), ("bankState", typeof(BankState)),
+                ("blockSave", typeof(BlockSave)),
             };
             foreach (var (name, type) in types)
             {
@@ -339,7 +359,7 @@ namespace Drakepg.Tests
 
         /// <summary>
         /// A mid-game hero built through today's rules: chapter 3, rolled gear worn (both hands, legs, rings) and in the
-        /// bag, a Sigil piece, a reworked piece, the Guild, the Spire, the bank, perks and prizes.
+        /// bag, a Sigil piece, a reworked piece, the Guild, the Spire, the bank, perks and prizes, books of the block fight.
         /// </summary>
         public static Player BuildHero()
         {
@@ -405,6 +425,11 @@ namespace Drakepg.Tests
             p.Data.Seen = known.Select(id => "skill:" + id).Concat(new[] { "feature:guild", "feature:bank" }).ToList();
             p.Data.FreshSkills = new List<string>();
             p.Data.Loadout = known.Take(Db.B.SkillSlots).ToList();
+            // v24: two books kept from picks of three, one of them in slot 3, the other the Special carried.
+            BlockBooks.Take(p, "expose");
+            BlockBooks.Take(p, "death_mark");
+            BlockBooks.Place(p, "expose", 3);
+            BlockBooks.SetSpecial(p, "death_mark");
             p.Data.Xp = Math.Floor(Player.XpToNext(p.Level) / 2);
             p.Data.StatPoints = 0; // since 2026-12-13 points place themselves (on level up and on load)
             p.RestoreFull();
