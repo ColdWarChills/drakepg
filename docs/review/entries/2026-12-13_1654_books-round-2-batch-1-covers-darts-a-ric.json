@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-13_1654_books-round-2-batch-1-covers-darts-a-ric",
+  "at": "2026-12-13T16:54:49",
+  "job": "books and weapons as the collection: pictures",
+  "kind": "visuals",
+  "title": "Books, round 2: batch 1 covers, darts, a richer sealed book, Sunder's colour",
+  "line": "Batch 1: the six new icons are drawn the same way as the block icons (same script, line and wobble), so the covers look like one family. Iron Skin and Assassinate got new drawings because their old icons are already Guard's and Ambush's. The plate colours are only proposals; nothing in the data changed.\n\nSunder: rose (#e57fa8) separates it from Strike's orange and from every other warrior plate. Its data colour is still the old one.\n\nSealed book: set B (teal, gold corners, a gold rim on the seal) has more character than today's brown book and stays one object through all three states. Weak spot: a small grey patch under the left flap of the unfolding picture.\n\nDarts: wooden shafts, iron points, red feathers, fanned as one weapon. The first tries looked like pub darts and were thrown out. At game size they read close to small arrows.",
+  "state": "provisional",
+  "pictures": [
+    {
+      "src": "2026-12-13_1654_books-round-2-batch-1-covers-darts-a-ric/4_batch1.png",
+      "label": "Batch 1 and Sunder"
+    },
+    {
+      "src": "2026-12-13_1654_books-round-2-batch-1-covers-darts-a-ric/5_sealed_richer.png",
+      "label": "The sealed book, richer"
+    },
+    {
+      "src": "2026-12-13_1654_books-round-2-batch-1-covers-darts-a-ric/6_darts.png",
+      "label": "Darts"
+    }
+  ]
+}

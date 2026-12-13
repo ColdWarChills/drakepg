@@ -93,6 +93,35 @@ PROMPTS = {
         "Edit <image1>. The same book, same size, same shape. Make it a poison book: a dark green cover, and on the "
         "round plate in the middle a bold lime green paper drop of poison with a small cut paper dagger beside "
         "it. Keep the outline and the white rim. No letters."),
+    # A richer sealed book (round 2): the same three states, one object, more character.
+    "rich_sealed": (None,
+        "One thick storybook, closed and standing upright, seen from the front and a little from the right so the "
+        "thick block of cream page edges shows as a strip along the right side and the rounded spine on the left. "
+        "A deep teal cover with small bright gold paper corners and a thin gold band at the top and bottom of the "
+        "spine. A wide band of folded cream paper with a thin gold edge is wrapped around the middle of the book "
+        "and hides the centre of the cover; a dark red paper ribbon crosses over it, tied in a small bow at one "
+        "side, and one big round dark red wax seal with a thin gold rim holds it shut, with nothing pressed into "
+        "the seal. Nothing tells which book it is."),
+    "rich_unfolding": ("rich_sealed",
+        "Edit <image1>. The same wrapped book, now half unwrapped: the wax seal is broken in two, the red ribbon "
+        "hangs loose, and the cream paper band is unfolding: its flaps fold open to the left and right, so the "
+        "middle of the teal cover starts to show between them. Keep the same book, size, place, colours, gold "
+        "corners, outline and white rim. No letters, no symbols."),
+    "rich_open": ("rich_sealed",
+        "Edit <image1>. The cream paper band, the ribbon and the seal are gone: only the book itself is left, at "
+        "exactly the same size, place and angle, with the same page edges, spine and gold corners. The teal cover, "
+        "and in the middle of the cover one empty round plate of plain cream paper with a thin gold rim, nothing "
+        "on it. Keep the same outline and the thick white rim. No letters, no symbols, no emblem."),
+    # The rogue's second weapon in the book list: three throwing darts, the object only.
+    "darts": (None,
+        "Three small medieval throwing darts held together as one game weapon item, slightly fanned out from the "
+        "bottom: each dart like a short heavy arrow, a dark iron leaf-shaped point, a thick plain wooden shaft and "
+        "two small dark red real bird feathers at the bottom, tied with a thin leather wrap. No brass, no metal "
+        "barrel, no plastic, nothing modern. The darts stand vertical, points at the top, flights at the bottom, centered, the whole "
+        "group visible with empty margin around it. Drawn in a clean 2D cartoon game-item style: clean thin dark "
+        "outlines, flat colours with hard-edged cel shadows, matte surfaces with no glossy shine, a warm golden "
+        "rim light, simple readable shapes and minimal detail. No hands, no character, no target, no stand, no "
+        "text, no background."),
     # The rogue's possible second weapon: the object only, like the game's weapon art (vertical, no hand).
     "bow": (None,
         "One short hunting bow, a game weapon item: a single curved limb of warm brown wood with a dark leather "
@@ -107,7 +136,7 @@ PROMPTS = {
 
 def prompt_of(key: str) -> tuple[str, str | None, tuple[int, int] | None]:
     base, body = PROMPTS[key]
-    if key == "bow":
+    if key in ("bow", "darts"):
         return f"{RGBA_OPEN} {body} {RGBA_CLOSE}", None, (864, 1536)
     if base is None:
         return f"{RGBA_OPEN} {body} {PAPER} {FRAME} {RGBA_CLOSE}", None, BOOK_SIZE
@@ -200,7 +229,8 @@ def stamp(cover_path: Path, book: dict) -> Image.Image:
     d.ellipse((X - inner, Y - inner, X + inner, Y + inner), fill=col + (255,))
     out = cover.copy()
     out.alpha_composite(layer.resize(cover.size, Image.LANCZOS))
-    icon = Image.open(ICONS / f"{book['icon']}.png").convert("RGBA")
+    own = OUT / "icons" / f"{book['icon']}.png"  # round 2's new icons (batch 1); the 23 use the game's UiIcons
+    icon = Image.open(own if own.exists() else ICONS / f"{book['icon']}.png").convert("RGBA")
     size = int(rad * 1.55)
     icon = icon.resize((size, size), Image.LANCZOS)
     out.alpha_composite(icon, (cx - size // 2, cy - size // 2))
@@ -219,6 +249,91 @@ def stamp_all(covers: dict[str, str]) -> None:
         src = OUT / shelf / f"{shelf}_s{covers[shelf]}.png"
         stamp(src, b).save(dest / f"book_{b['id']}.png")
         print(b["id"], shelf, b["icon"], b["dye"])
+
+
+# ---------------------------------------------------------------- round 2: batch 1 of docs/BOOKS_SPEC.md
+
+def batch1_icons() -> dict[str, str]:
+    """Six icons in the block icons' own language (scripts/ui_icons.py: 32x32, ink outline 2.4, flat fills, the
+    wobble filter), drawn from the cover lines of BOOKS_SPEC batch 1. Iron Skin and Assassinate get new drawings
+    because their old skill icons are already Guard's and Ambush's covers."""
+    from ui_icons import BLOOD, CREAM, DARK, G, INK, STEEL, WATER
+
+    def drop(x: float, y: float, k: float) -> str:
+        return (f'<path d="M{x} {y} C{x + 2.6 * k} {y + 3.6 * k} {x + 3.6 * k} {y + 5.2 * k} {x + 3.6 * k} {y + 6.6 * k} '
+                f'C{x + 3.6 * k} {y + 8.6 * k} {x + 2 * k} {y + 10 * k} {x} {y + 10 * k} C{x - 2 * k} {y + 10 * k} '
+                f'{x - 3.6 * k} {y + 8.6 * k} {x - 3.6 * k} {y + 6.6 * k} C{x - 3.6 * k} {y + 5.2 * k} {x - 2.6 * k} '
+                f'{y + 3.6 * k} {x} {y} Z" fill="{BLOOD}"/>')
+
+    def ribbon(d: str) -> str:
+        return (f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="4.6" stroke-linecap="round"/>'
+                f'<path d="{d}" fill="none" stroke="{BLOOD}" stroke-width="2.4" stroke-linecap="round"/>')
+
+    rend = (f'<g {G}>' + ribbon("M18 18 C21 21 23 24 27 23") + ribbon("M21.5 13.5 C24.5 16 27 19 30.5 18")
+            + ribbon("M14.5 22 C16.5 25.5 18.5 28.5 22.5 29")
+            + f'<path d="M9 23 L12 17.5 L13.6 18.6 L16 13.5 L17.6 14.6 L20 9.5 L21.6 10.6 L24 5 L27.6 4.4 L27 8 L12 26 Z" '
+              f'fill="{STEEL}"/><path d="M6.5 21.5 L13.5 28" fill="none" stroke-width="2.8"/>'
+              f'<path d="M8.5 25.5 L4 30" fill="none" stroke-width="3.4"/></g>')
+    iron = (f'<g {G}><path d="M7 6 L12 5 C13 8 19 8 20 5 L25 6 L27 11 V24 C23 28.5 9 28.5 5 24 V11 Z" fill="{STEEL}"/>'
+            f'<path d="M5.3 14.5 H26.7 M5.3 20.5 H26.7" fill="none"/>'
+            + "".join(f'<circle cx="{x}" cy="{y}" r="1.1" fill="{INK}" stroke="none"/>'
+                      for x in (9, 23) for y in (11.5, 17.5, 23.5)) + '</g>')
+    hex_ = (f'<g {G}><circle cx="16" cy="17" r="13" fill="#9a7cc8"/>'
+            f'<path d="M16 4 L14.3 7.5 L16.8 9.5 M28.8 19 L25 20 L24.3 23.5 M5 23 L8 22 L8.5 25" fill="none" stroke-width="1.6"/>'
+            f'<path d="M16 15 C11 7.5 3.5 9 5 14 C6 18 12 18.5 16 17.5 Z" fill="{DARK}"/>'
+            f'<path d="M16 15 C21 7.5 28.5 9 27 14 C26 18 20 18.5 16 17.5 Z" fill="{DARK}"/>'
+            f'<path d="M16 17.5 C12 19 8.5 23 10.5 25 C12.5 27 15 22.5 16 19.5 Z" fill="{DARK}"/>'
+            f'<path d="M16 17.5 C20 19 23.5 23 21.5 25 C19.5 27 17 22.5 16 19.5 Z" fill="{DARK}"/>'
+            f'<circle cx="9.5" cy="13.3" r="1.5" fill="{CREAM}" stroke-width="1.2"/>'
+            f'<circle cx="22.5" cy="13.3" r="1.5" fill="{CREAM}" stroke-width="1.2"/>'
+            f'<ellipse cx="16" cy="18" rx="1.7" ry="5.5" fill="{INK}"/>'
+            f'<path d="M15.3 13 C14 10 12.5 9 11 9 M16.7 13 C18 10 19.5 9 21 9" fill="none" stroke-width="1.6"/></g>')
+    wave = (f'<g {G}><path d="M1.5 30 C2 22 6 17.5 11.5 16.5 C9.5 20.5 9.5 25.5 13 30 Z" fill="#2f5f9a"/>'
+            f'<path d="M4 30 C6 16 13 6 23 6 C28.5 6 31 10 29 13.5 C27.5 16 24 15.5 23.5 13 C23 11 25 10 26 11 '
+            f'C21 10 15 14 15 21 C15 24.5 17.5 27.5 21 30 Z" fill="{WATER}"/>'
+            f'<path d="M9 30 C9.5 21 13.5 14.5 19 12.5 C16.5 16.5 16 22 19.5 30 Z" fill="#a9dcef"/>'
+            f'<path d="M1 30.5 H31" fill="none"/></g>')
+    hem = (f'<g {G}><path d="M21.8 9.2 L23.8 11.2 L4.5 28.5 Z" fill="{STEEL}"/>'
+           f'<path d="M19.5 7 L26 13.5" fill="none" stroke-width="2.8"/><path d="M25 7.5 L29 3.5" fill="none" stroke-width="3.4"/>'
+           + drop(24.5, 15, 1.0) + drop(18.5, 20.5, 0.85) + drop(27, 22, 0.75) + '</g>')
+    ass = (f'<g {G}><circle cx="21.5" cy="21.5" r="7" fill="none" stroke="{INK}" stroke-width="6"/>'
+           f'<circle cx="21.5" cy="21.5" r="7" fill="none" stroke="#e04848" stroke-width="2.8"/>'
+           f'<path d="M8.2 10.8 L10.8 8.2 L21 21 Z" fill="{STEEL}"/>'
+           f'<path d="M6.3 11.7 L11.7 6.3" fill="none" stroke-width="2.8"/><path d="M3 3 L7.5 7.5" fill="none" stroke-width="3.4"/></g>')
+    return {"bk_rend": rend, "bk_iron_skin": iron, "bk_shadow_hex": hex_, "bk_tidal_wave": wave,
+            "bk_hemorrhage": hem, "bk_assassinate": ass}
+
+
+# Batch 1 as books. The dyes are proposals (none is in blocks.ts yet); Tidal Wave is a Special: gold plate.
+BATCH1 = [
+    {"id": "rend", "name": "Rend", "icon": "bk_rend", "cls": "warrior", "special": False, "dye": "f6c7b6"},
+    {"id": "iron_skin", "name": "Iron Skin", "icon": "bk_iron_skin", "cls": "warrior", "special": False, "dye": "d6a77a"},
+    {"id": "shadow_hex", "name": "Shadow Hex", "icon": "bk_shadow_hex", "cls": "mage", "special": False, "dye": "c9b8e8"},
+    {"id": "tidal_wave", "name": "Tidal Wave", "icon": "bk_tidal_wave", "cls": "mage", "special": True, "dye": None},
+    {"id": "hemorrhage", "name": "Hemorrhage", "icon": "bk_hemorrhage", "cls": "rogue", "special": False, "dye": "e8c8d8"},
+    {"id": "assassinate", "name": "Assassinate", "icon": "bk_assassinate", "cls": "rogue", "special": False, "dye": "f2dca0"},
+]
+# Sunder's plate today (e0554a) sits too close to Strike's (f3a168): candidates, shown on the sheet, data unchanged.
+SUNDER_TRIES = {"today": "e0554a", "slate": "8fa3b8", "rose": "e57fa8", "olive": "b9c46a"}
+
+
+def round2_icons() -> None:
+    import tempfile
+    from ui_icons import render
+    with tempfile.TemporaryDirectory() as t:
+        for name, body in batch1_icons().items():
+            render(name, body, Path(t), OUT / "icons")
+
+
+def round2_stamp(covers: dict[str, str]) -> None:
+    dest = OUT / "route_a"
+    for b in BATCH1:
+        shelf = "special" if b["special"] else b["cls"]
+        stamp(OUT / shelf / f"{shelf}_s{covers[shelf]}.png", b).save(dest / f"book_{b['id']}.png")
+    sunder = next(b for b in books() if b["id"] == "sunder")
+    for k, dye in SUNDER_TRIES.items():
+        stamp(OUT / "warrior" / f"warrior_s{covers['warrior']}.png", dict(sunder, dye=dye)).save(dest / f"sunder_{k}.png")
+    print(dest)
 
 
 # ---------------------------------------------------------------- sheets
@@ -365,6 +480,67 @@ def make_sheets() -> None:
     print(SHEETS)
 
 
+# Round 2 picks: the richer sealed book as two sets (A from rich_sealed 4243, B from 4244), the darts.
+RICH = {"A": {"rich_sealed": 4243, "rich_unfolding": 4242, "rich_open": 4242},
+        "B": {"rich_sealed": 4244, "rich_unfolding": 5242, "rich_open": 5242}}
+RICH_PICK = "B"
+DARTS_PICK = 4243
+
+
+def make_sheets2() -> None:
+    SHEETS.mkdir(parents=True, exist_ok=True)
+    img = lambda k, sd: Image.open(OUT / k / f"{k}_s{sd}.png").convert("RGBA")
+    a = lambda i: Image.open(OUT / "route_a" / f"book_{i}.png").convert("RGBA")
+    # 4. Batch 1: icons beside the game's, covers at 220 and 3x, Sunder's colour.
+    game = [(Image.open(ICONS / f"{k}.png").convert("RGBA"), k.replace("skill_", ""), 128, False)
+            for k in ("skill_heavy_strike", "skill_iron_skin", "skill_envenom", "skill_fan_of_knives")]
+    new = [(Image.open(OUT / "icons" / f"{b['icon']}.png").convert("RGBA"), b["name"], 128, False) for b in BATCH1]
+    small = [(i.resize((48, 48), Image.LANCZOS), l, 48, False) for i, l, _, _ in game + new]
+    blocks = [("h", "Icons: four of the game's block icons (left), the six new ones (right), drawn the same way"),
+              ("row", game + new), ("row", small),
+              ("h", "Batch 1 covers at 220 px (plate colours are proposals; Tidal Wave is a Special: gold plate)"),
+              ("row", [(a(b["id"]), b["name"], 220, False) for b in BATCH1]),
+              ("h", "At 3x"),
+              ("row", [(a(b["id"]), b["name"], 660, False) for b in BATCH1[:3]]),
+              ("row", [(a(b["id"]), b["name"], 660, False) for b in BATCH1[3:]]),
+              ("h", "Sunder's plate: today beside Strike, and three other colours (pick in red: rose)"),
+              ("row", [(a("strike"), "Strike", 220, False)]
+               + [(Image.open(OUT / "route_a" / f"sunder_{k}.png").convert("RGBA"), f"Sunder {k} #{v}", 220, k == "rose")
+                  for k, v in SUNDER_TRIES.items()]),
+              ("h", "The warrior shelf with a rose Sunder"),
+              ("row", [(a(i), i, 220, False) for i in ("strike", "guard", "shout")]
+               + [(Image.open(OUT / "route_a" / "sunder_rose.png").convert("RGBA"), "sunder", 220, False)]
+               + [(a(i), i, 220, False) for i in ("bash", "rend", "iron_skin")])]
+    board("Batch 1 books, and a colour for Sunder", blocks, 0).save(SHEETS / "4_batch1.png")
+    # 5. The sealed book with more character.
+    states = ("sealed", "unfolding", "open")
+    sets = [("Today's pick", [(img(k, PICKS[k]), k, 220, False) for k in states])]
+    for name, picks in RICH.items():
+        sets.append((f"Richer, set {name}" + (" (my pick)" if name == RICH_PICK else ""),
+                     [(img(k, sd), k[5:], 220, name == RICH_PICK) for k, sd in picks.items()]))
+    blocks = []
+    for t, row in sets:
+        blocks += [("h", f"{t}, 220 px"), ("row", row)]
+    blocks += [("h", f"Set {RICH_PICK} at 3x"),
+               ("row", [(img(k, sd), k[5:], 660, False) for k, sd in RICH[RICH_PICK].items()]),
+               ("h", "The other tries (thrown out: the ribbon leaves the rim, or the band stays on the open book)"),
+               ("row", [(img("rich_sealed", 4242), "sealed 4242", 260, False),
+                        (img("rich_unfolding", 5243), "unfolding 5243", 260, False),
+                        (img("rich_open", 5243), "open 5243", 260, False)])]
+    board("The sealed book with more character", blocks, 0).save(SHEETS / "5_sealed_richer.png")
+    # 6. Darts beside the game's weapons and the bow.
+    art = GAME / "unity" / "Assets" / "Resources" / "Art"
+    game = [(Image.open(art / f"wpn_{k}.png").convert("RGBA"), k.replace("_", " "), 520, False)
+            for k in ("rusty_dagger", "hunting_knife")]
+    blocks = [("h", "The game's daggers, the bow, and the darts tries (pick in red), same height"),
+              ("row", game + [(img("bow", PICKS["bow"]), "bow", 520, False)]
+               + [(img("darts", sd), f"darts {sd}", 520, sd == DARTS_PICK) for sd in TRIES]),
+              ("h", "The pick at 3x of 220 px"),
+              ("row", [(img("darts", DARTS_PICK), "darts", 660, False)])]
+    board("Darts for the rogue", blocks, 0).save(SHEETS / "6_darts.png")
+    print(SHEETS)
+
+
 def main() -> None:
     args = sys.argv[1:]
     if not args:
@@ -393,6 +569,12 @@ def main() -> None:
         gen(rest, seeds, first, bases)
     elif cmd == "stamp":
         stamp_all(dict(a.split(":") for a in rest))
+    elif cmd == "icons2":
+        round2_icons()
+    elif cmd == "stamp2":
+        round2_stamp(dict(a.split(":") for a in rest))
+    elif cmd == "sheet2":
+        make_sheets2()
     elif cmd == "sheet":
         make_sheets()
     elif cmd == "books":
