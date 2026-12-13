@@ -216,6 +216,7 @@ namespace Drakepg
         public void Leave(Action then)
         {
             gesture++;
+            if (BlockLooks.Weight) BodyRest(.15f);
             BlockStage.Walk(hero, doll, heroShift, Design.Width + 160 - home, .62f, Ease.QuadIn, v => heroShift = v, then);
         }
 

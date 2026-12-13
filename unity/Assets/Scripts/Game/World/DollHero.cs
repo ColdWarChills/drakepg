@@ -186,7 +186,7 @@ namespace Drakepg
         DollStride stride;
         bool roomTime;
         float curT, prevT, idleT, blend = 1, blendTime = 0.1f;
-        enum Phase { Idle, Wind, Hold, Strike, Stop, Recover, Play, Down, Run }
+        enum Phase { Idle, Wind, Hold, Strike, Stop, Recover, Play, Down, Run, Span }
         Phase phase = Phase.Idle;
         float rate, from, phaseT, phaseFor;
         /// <summary>Walking: the ground covered (texels, the run's own measure) and the pace (texels a second).</summary>
@@ -382,6 +382,95 @@ namespace Drakepg
             Recover(cur.length - curT);
         }
 
+        // ---------------------------------------------------------------- parts of a move (the block fight's blows)
+
+        float spanFrom, spanTo;
+        int spanEase;
+        bool spanByPose, spanKeep;
+
+        /// <summary>
+        /// Into `move` at clip time `at`, cross-faded from the pose drawn now over `fade` s, and held there (a blow's start,
+        /// or a second cut taken up from the raised sword). False when the move isn't baked.
+        /// </summary>
+        public bool Go(string move, float at, float fade)
+        {
+            var m = pose == null ? null : RigMove(move);
+            if (m == null) return false;
+            Begin(m, Mathf.Max(.01f, fade));
+            curT = Mathf.Clamp(at, 0, m.length);
+            spanFrom = spanTo = curT;
+            phaseFor = .01f;
+            spanEase = 0;
+            spanByPose = spanKeep = false;
+            phase = Phase.Span;
+            return true;
+        }
+
+        /// <summary>
+        /// The move on from where it is to clip time `to` in `seconds`, then held there (its end: standing again). `ease`:
+        /// 0 even, 1 slowing into `to`, 2 speeding up, 3 both. `byPose`: paced by how much the picture changes rather than
+        /// by the clip's clock, so a swing baked in one frame gets its share of the time. `keep`: held with no end (else
+        /// it lets go after 3 s, as a hold does).
+        /// </summary>
+        public void Span(float to, float seconds, int ease = 1, bool byPose = false, bool keep = false)
+        {
+            if (pose == null || cur == null || cur == idle || phase == Phase.Down) return;
+            spanFrom = curT;
+            spanTo = Mathf.Clamp(to, 0, cur.length);
+            phaseFor = Mathf.Max(.01f, seconds);
+            phaseT = 0;
+            spanEase = ease;
+            spanByPose = byPose;
+            spanKeep = keep;
+            phase = Phase.Span;
+        }
+
+        /// <summary>Playing a part of `move` (Go/Span), as opposed to standing, a whole move or another one.</summary>
+        public bool InPart(string move) => phase == Phase.Span && cur != null && cur.name == move;
+
+        /// <summary>A move's impact frame (s; 0 if it isn't baked).</summary>
+        public float ImpactOf(string move) => RigMove(move)?.impact ?? 0;
+
+        /// <summary>Clip time now of the move playing (0 standing).</summary>
+        public float ClipTime => cur == idle ? 0 : curT;
+
+        static readonly System.Collections.Generic.Dictionary<DollMove, float[]> along = new System.Collections.Generic.Dictionary<DollMove, float[]>();
+
+        /// <summary>How far the picture has changed from the move's start at each baked frame (degrees over every piece,
+        /// plus the hips' travel in texels): the scale Span's `byPose` paces along.</summary>
+        float[] Along(DollMove m)
+        {
+            if (along.TryGetValue(m, out var a)) return a;
+            int stride = DollRig.FrameHead + rig.Motion.pieces.Length;
+            int n = m.frames.Length / stride;
+            a = new float[Mathf.Max(1, n)];
+            for (int i = 1; i < n; i++)
+            {
+                int o0 = (i - 1) * stride, o1 = i * stride;
+                float d = .5f * new Vector2(m.frames[o1] - m.frames[o0], m.frames[o1 + 1] - m.frames[o0 + 1]).magnitude;
+                for (int k = DollRig.FrameHead; k < stride; k++) d += Mathf.Abs(Mathf.DeltaAngle(m.frames[o0 + k], m.frames[o1 + k]));
+                a[i] = a[i - 1] + d + .01f;
+            }
+            along[m] = a;
+            return a;
+        }
+
+        float AlongAt(float[] a, float t)
+        {
+            float f = Mathf.Clamp(t * rig.Motion.fps, 0, a.Length - 1);
+            int i = Mathf.Min(a.Length - 2, (int)f);
+            return i < 0 ? 0 : Mathf.Lerp(a[i], a[i + 1], f - i);
+        }
+
+        float TimeAlong(float[] a, float v)
+        {
+            if (a.Length < 2) return 0;
+            int i = 0;
+            while (i < a.Length - 2 && a[i + 1] < v) i++;
+            float u = Mathf.Clamp01((v - a[i]) / Mathf.Max(1e-4f, a[i + 1] - a[i]));
+            return (i + u) / rig.Motion.fps;
+        }
+
         /// <summary>A move's length at its own pace (s; 0 if it isn't baked).</summary>
         public float Length(string move) => RigMove(move)?.length ?? 0;
 
@@ -458,6 +547,24 @@ namespace Drakepg
                 case Phase.Down:
                     curT = Mathf.Min(cur.length, curT + dt);
                     break;
+                case Phase.Span:
+                {
+                    float u = Mathf.Clamp01(phaseT / phaseFor);
+                    u = spanEase == 1 ? 1 - (1 - u) * (1 - u) : spanEase == 2 ? u * u : spanEase == 3 ? u * u * (3 - 2 * u) : u;
+                    if (spanByPose && spanTo != spanFrom)
+                    {
+                        var a = Along(cur);
+                        curT = Mathf.Clamp(TimeAlong(a, Mathf.Lerp(AlongAt(a, spanFrom), AlongAt(a, spanTo), u)),
+                            Mathf.Min(spanFrom, spanTo), Mathf.Max(spanFrom, spanTo));
+                    }
+                    else curT = Mathf.Lerp(spanFrom, spanTo, u);
+                    if (phaseT >= phaseFor)
+                    {
+                        if (!cur.loop && spanTo >= cur.length - 1e-3f) ToIdle(.12f);
+                        else if (!spanKeep && phaseT > phaseFor + 3) Recover(.3f);
+                    }
+                    break;
+                }
             }
             var t = cur == idle ? idleT : curT;
             if (FollowGear || dress.Changes == 0) dress.Dress(Session.Player);

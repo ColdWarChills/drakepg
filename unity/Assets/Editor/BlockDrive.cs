@@ -668,18 +668,42 @@ namespace Drakepg.EditorTools
         /// as the Game view, into `dir`, while `plays` run: "slot x run @ seconds [: hp]" separated by ',' (slot 0: the
         /// Special, fired whole). The monster's cast and the hero's swing are held back. StageLog ends with "done".
         /// </summary>
+        /// <remarks>Also in `plays`: "c@seconds" lets the monster's blow land a moment later; "s@seconds" lets the weapon's own swing go off a quarter second later (its wind-up
+        /// shows first), "d@seconds" Defends. `noFx`: the blow effects left undrawn (BlockLooks.NoFx), screen shake and
+        /// flashes off, all put back after. `jpg`: frames as f000.jpg (quality 93) instead of PNGs.</remarks>
         public static string Stage(string dir, string cls, string kinds, string special, string plays, int frames, int fps = 30,
-            bool last = false, uint seed = 11, bool endFight = false)
+            bool last = false, uint seed = 11, bool endFight = false, bool noFx = false, bool jpg = false)
         {
             if (running) return "already running";
-            GameRoot.I.StartCoroutine(StageLoop(dir, cls, kinds, special, plays, frames, fps, last, seed, endFight));
+            GameRoot.I.StartCoroutine(StageLoop(dir, cls, kinds, special, plays, frames, fps, last, seed, endFight, noFx, jpg));
             return "staging " + dir;
         }
 
         static IEnumerator StageLoop(string dir, string cls, string kinds, string special, string plays, int frames, int fps, bool last, uint seed,
-            bool endFight)
+            bool endFight, bool noFx, bool jpg)
         {
             running = true;
+            int shake0 = Saves.Shake, flash0 = Saves.Flashes;
+            bool fx0 = BlockLooks.NoFx;
+            if (noFx) { BlockLooks.NoFx = true; Saves.Shake = 2; Saves.Flashes = 2; }
+            // game time by frames from the start, so two takes of the same plays line up frame for frame
+            Time.captureFramerate = fps;
+            try { 
+            var inner = StageInner(dir, cls, kinds, special, plays, frames, fps, last, seed, endFight, jpg);
+            while (inner.MoveNext()) yield return inner.Current;
+            } finally
+            {
+                BlockLooks.NoFx = fx0;
+                Saves.Shake = shake0;
+                Saves.Flashes = flash0;
+                Time.captureFramerate = 0;
+                running = false;
+            }
+        }
+
+        static IEnumerator StageInner(string dir, string cls, string kinds, string special, string plays, int frames, int fps, bool last, uint seed,
+            bool endFight, bool jpg)
+        {
             StageLog = Begin(cls, 1, seed, kinds, special);
             yield return new WaitForSeconds(2f);
             // The road's end fight at once: its step set past the stops and campfire, the fight begun there (editor staging only).
@@ -717,6 +741,8 @@ namespace Drakepg.EditorTools
             f.Enemy.Hp = 4000;
             var steps = plays.Split(',').Select(s => s.Trim()).Where(s => s.Length > 0).Select(s =>
             {
+                if (s.StartsWith("s@") || s.StartsWith("d@") || s.StartsWith("c@"))
+                    return (slot: s[0] == 's' ? -1 : s[0] == 'd' ? -2 : -3, run: 0, t: float.Parse(s.Substring(2), System.Globalization.CultureInfo.InvariantCulture), hp: -1.0);
                 var hpPart = s.Split(':');
                 var at = hpPart[0].Split('@');
                 var sr = at[0].Split('x');
@@ -729,14 +755,38 @@ namespace Drakepg.EditorTools
             System.IO.Directory.CreateDirectory(dir);
             Time.captureFramerate = fps;
             int next = 0;
+            float swingFree = -1, castFree = -1;
             for (int i = 0; i < frames && Screen == bs; i++)
             {
                 float t = i / (float)fps;
-                if (!f.Over) { f.Swing = 0; if (!f.Walking) f.Cast = Math.Min(f.Cast, 1); }
+                if (!f.Over) { if (t > swingFree) f.Swing = 0; if (!f.Walking && t > castFree) f.Cast = Math.Min(f.Cast, 1); }
                 while (next < steps.Count && t >= steps[next].t)
                 {
                     var p = steps[next++];
                     if (p.hp > 0) f.Enemy.Hp = p.hp;
+                    if (p.slot == -1)
+                    {
+                        // the swing a quarter second off, the clock left to run to it
+                        f.Swing = Math.Max(0, f.Kit.Swing - .25);
+                        swingFree = t + .45f;
+                        StageLog += $"; {t:0.00}s swing due";
+                        continue;
+                    }
+                    if (p.slot == -3)
+                    {
+                        // the monster's blow lands a moment later
+                        f.Cast = Math.Max(f.Cast, f.CastTime - .15 * f.CastSpeed);
+                        castFree = t + .5f;
+                        StageLog += $"; {t:0.00}s monster's blow due";
+                        continue;
+                    }
+                    if (p.slot == -2)
+                    {
+                        bool ok = false;
+                        ActOn(bs, () => ok = f.Defend());
+                        StageLog += $"; {t:0.00}s defend {ok}";
+                        continue;
+                    }
                     if (p.slot == 0)
                     {
                         for (int k = 0; k < 3; k++) f.Pocket[k] = f.Kit.Special.Pattern[k];
@@ -755,12 +805,88 @@ namespace Drakepg.EditorTools
                 }
                 yield return new WaitForEndOfFrame();
                 var tex = ScreenCapture.CaptureScreenshotAsTexture();
-                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, $"f{i:000}.png"), tex.EncodeToPNG());
+                if (jpg) System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, $"f{i:000}.jpg"), tex.EncodeToJPG(93));
+                else System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, $"f{i:000}.png"), tex.EncodeToPNG());
                 UnityEngine.Object.Destroy(tex);
             }
             Time.captureFramerate = 0;
             StageLog += $"; late blows {LateField?.GetValue(null)}; done";
-            running = false;
+        }
+
+        // --- The hero's weight (clips old beside new, effects off) ---
+
+        /// <summary>The takes of the weight job: per class one staged fight, its plays at fixed times (same as before).</summary>
+        public static readonly Dictionary<string, (string kinds, string plays, int frames)> WeightPlays = new Dictionary<string, (string, string, int)>
+        {
+            ["warrior"] = ("strike,guard,shout", "1x1@0.4, 1x3@1.9, 2x3@3.4, s@4.9", 768),
+            ["mage"] = ("fire,wind,support", "1x1@0.4, 1x3@1.9, 3x3@3.4", 600),
+            ["rogue"] = ("knives,cut,trick", "1x3@0.4, 2x1@1.9, 2x3@3.2", 564),
+        };
+
+        /// <summary>The fight clip's takes (effects on): the kinds not in the side-by-side takes, a monster's blow, a
+        /// Defend, a Special and, for the warrior on the chain's last monster, the kill and the raised weapon.</summary>
+        public static readonly Dictionary<string, (string kinds, string special, string plays, float seconds, bool last)> FightPlays =
+            new Dictionary<string, (string, string, string, float, bool)>
+        {
+            ["warrior"] = ("strike,guard,shout", "breaker", "1x3@0.3, 3x2@1.5, c@2.7, 0x0@3.7, s@4.9, 1x3@6.1:14", 9f, true),
+            ["mage"] = ("fire,wind,support", "firestorm", "1x3@0.3, 2x3@1.6, d@2.9, c@3.0, 0x0@4.3", 6f, false),
+            ["rogue"] = ("poison,cut,trick", "ambush", "3x2@0.3, 1x3@1.7, c@3.0, 2x3@4.1, 0x0@5.4", 7f, false),
+        };
+
+        /// <summary>Record the fight takes of `classes` into `root` + class (effects on unless `noFx`). WeightLog ends with "all done".</summary>
+        public static string FightTakes(string root, string classes, int fps = 60, bool noFx = false)
+        {
+            if (running) return "already running";
+            GameRoot.I.StartCoroutine(FightLoop(root, classes, fps, noFx));
+            return "fight takes";
+        }
+
+        static IEnumerator FightLoop(string root, string classes, int fps, bool noFx)
+        {
+            WeightLog = "";
+            foreach (var cls in classes.Split(' '))
+            {
+                var (kinds, special, plays, seconds, last) = FightPlays[cls];
+                StageLog = "";
+                Stage(root + cls, cls, kinds, special, plays, Mathf.RoundToInt(seconds * fps), fps, last, 11, false, noFx, true);
+                while (!StageLog.EndsWith("done") && !StageLog.Contains("no fight")) yield return null;
+                WeightLog += cls + ": " + StageLog + " || ";
+            }
+            WeightLog += "all done";
+            Debug.Log("drakepg weight takes: " + WeightLog);
+        }
+
+        public static string WeightLog = "";
+
+        /// <summary>
+        /// Record the weight takes of `classes` (space separated) into `root` + class, at `fps`, effects off, with the
+        /// weight on or off (off: today's hero before the job). WeightLog ends with "all done".
+        /// </summary>
+        public static string WeightTakes(string root, string classes, bool weight, int fps = 120, float seconds = 0)
+        {
+            if (running) return "already running";
+            GameRoot.I.StartCoroutine(WeightLoop(root, classes, weight, fps, seconds));
+            return "weight takes";
+        }
+
+        static IEnumerator WeightLoop(string root, string classes, bool weight, int fps, float seconds)
+        {
+            WeightLog = "";
+            bool was = BlockLooks.Weight;
+            BlockLooks.Weight = weight;
+            foreach (var cls in classes.Split(' '))
+            {
+                var (kinds, plays, frames) = WeightPlays[cls];
+                if (seconds > 0) frames = Mathf.RoundToInt(seconds * fps);
+                else frames = frames * fps / 120;
+                StageLog = "";
+                Stage(root + cls, cls, kinds, null, plays, frames, fps, false, 11, false, true, true);
+                while (!StageLog.EndsWith("done") && !StageLog.Contains("no fight")) yield return null;
+                WeightLog += cls + ": " + StageLog + " || ";
+            }
+            BlockLooks.Weight = was;
+            WeightLog += "all done";
+            Debug.Log("drakepg weight takes: " + WeightLog);
         }
 
         public static string HitchLog = "";

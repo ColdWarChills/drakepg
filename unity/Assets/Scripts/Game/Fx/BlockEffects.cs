@@ -148,6 +148,8 @@ namespace Drakepg
             home = ranged ? 330 : 690;
             (layers, light) = BlockStage.Room(world, f.Room ?? f.Encounter.Room);
             (hero, doll) = BlockStage.Hero(world, p, home, light);
+            // what the effects switch keeps drawn: the room and the hero, as built so far
+            foreach (Transform c in world) kept.Add(c);
             chest = Ground - hero.TopY * .53f;
             heroLooks = new Fx.StatusLooks(world);
             warning = Props.Glow(world, Target, Ground - 140, Color.clear, 7, 7, Design.Depth(Ground) - 1);
@@ -156,7 +158,47 @@ namespace Drakepg
             if (f.Enemy.Def.Boss)
                 Props.Glow(world, Target, Ground - 145, Design.Hex(0xd0f89d, .24f), 10, 9, Design.Depth(Ground) - 2);
             Warm();
+            live = this;
+            if (!hooked)
+            {
+                hooked = true;
+                UnityEngine.Rendering.RenderPipelineManager.beginContextRendering += (_, __) => live?.HideFx();
+            }
             Intro();
+        }
+
+        // ------------------------------------------------------------------ the effects switch (BlockLooks.NoFx)
+
+        static BlockEffects live;
+        static bool hooked;
+        /// <summary>The world's children that are bodies (the room, the hero and his afterimages, each monster and its fold).</summary>
+        readonly HashSet<Transform> kept = new HashSet<Transform>();
+        readonly List<Renderer> hidden = new List<Renderer>();
+        readonly List<Renderer> scratch = new List<Renderer>();
+
+        // A figure's white flash, left out with the effects switch on.
+        static void Flash(Figure fig, float ms, long color = 0xffffff)
+        {
+            if (!BlockLooks.NoFx) Fx.WhiteFlash(fig, ms, color);
+        }
+
+        // Before each frame is drawn: with the switch on, everything else in the fight's world is left undrawn.
+        void HideFx()
+        {
+            if (world == null) { if (live == this) live = null; return; }
+            foreach (var r in hidden) if (r != null) r.forceRenderingOff = false;
+            hidden.Clear();
+            if (!BlockLooks.NoFx) return;
+            foreach (Transform c in world)
+            {
+                if (kept.Contains(c)) continue;
+                c.GetComponentsInChildren(true, scratch);
+                foreach (var r in scratch)
+                {
+                    r.forceRenderingOff = true;
+                    hidden.Add(r);
+                }
+            }
         }
 
         // The monster's figure at its place (scaled to fit: an end fight's a size larger), lit by the room, paper when the
@@ -177,7 +219,9 @@ namespace Drakepg
             {
                 t.Stock = PaperImpactMesh.Make(world, t.Fig);
                 t.Stock.Drawn = () => PlaceStuck(t);
+                kept.Add(t.Stock.transform);
             }
+            kept.Add(t.Fig.transform);
             t.Looks = new Fx.StatusLooks(world);
             charged = false;
             windLean = 0;
@@ -239,8 +283,12 @@ namespace Drakepg
             layers?.Tick(640, dt);
             heroLooks.Step();
             heroLooks.Follow("player", home + heroShift, Ground, hero);
-            step = Mathf.MoveTowards(step, 0, dt * 4);
-            hero.SetFeet(home + heroShift + (ranged ? 7 : 43) * Mathf.Sin(step * Mathf.PI) + LungeX(dt), Ground);
+            if (BlockLooks.Weight) StepBody(dt);
+            else
+            {
+                step = Mathf.MoveTowards(step, 0, dt * 4);
+                hero.SetFeet(home + heroShift + (ranged ? 7 : 43) * Mathf.Sin(step * Mathf.PI) + LungeX(dt), Ground);
+            }
             var t = foe;
             // A monster going down is moved by its death alone.
             if (t.Down || t.Fig == null) return;
@@ -370,6 +418,7 @@ namespace Drakepg
                         count = HitsAfter(events, i);
                         // A deep look plays the hero's own blow and puts its freeze and shake on the impact, not the click.
                         if (look?.Hero != null) look.Hero(this, at, runN);
+                        else if (BlockLooks.Weight) BodyFor(id, e.Kind == "special", runN, big, look);
                         else Gesture(big);
                         if (big)
                         {
@@ -395,7 +444,7 @@ namespace Drakepg
                         {
                             // The weapon's own swing: a dagger's two strikes come one after the other.
                             if (id != "swing") { id = "swing"; look = null; k = 0; big = false; bonus = 0; }
-                            if (k == 0) Gesture(false);
+                            if (k == 0) { if (BlockLooks.Weight) OwnSwing(); else Gesture(false); }
                         }
                         // A caster's bolt flies first (a move with its own flight draws that itself).
                         bool bolt = ranged && (look == null || !look.OwnFlight);
@@ -480,10 +529,11 @@ namespace Drakepg
                         else if (e.Damage > 0)
                         {
                             Ui.FloatText(tx, ty, e.Damage.ToString("0"), Design.Hex(0xfad680), 24, Db.Status(e.Status).Name);
-                            if (foeTick) { at.Tilt = -6; Fx.WhiteFlash(at.Fig, 40, Db.Status(e.Status).Tint ?? 0xffffff); }
+                            if (foeTick) { at.Tilt = -6; Flash(at.Fig, 40, Db.Status(e.Status).Tint ?? 0xffffff); }
                         }
                         break;
                     case "defend":
+                        if (BlockLooks.Weight) Brace(.3f);
                         if (Printed) Sheet("Aegis", home + 60, chest, 142, .51f, aspect: 1.12f);
                         Fx.Aura(world, home, Ground, 0x89eaff);
                         Fx.CastCircle(world, home, Ground, 0x89eaff, 500);
@@ -530,9 +580,16 @@ namespace Drakepg
                 gesture++;
                 doll?.Play("hit");
                 hero.Bend?.Pose(-13, .12f, .1f);
+                if (BlockLooks.Weight) Knocked(e.Crit);
+            }
+            else if (BlockLooks.Weight)
+            {
+                // braced behind the shield: only a jolt goes through
+                bodySq.Set(.04f, bodySq.Now + .03f, .2f, Mathf.Max(0, bodySq.Now));
+                bodyX.Set(.05f, bodyX.Now - 5, .25f, bodyX.Now);
             }
             Fx.HitSparks(world, x, y, e.DamageType == "magic", e.Crit);
-            Fx.WhiteFlash(hero, 55);
+            Flash(hero, 55);
             string said = e.Absorbed ? "Absorbed" : e.Damage >= .5 ? e.Damage.ToString("0") : "Blocked";
             Ui.FloatText(x, y - 28, said, Design.Hex(0xff947f), said.Length > 4 ? 27 : e.Crit ? 43 : 31,
                 said.Length > 4 ? null : e.Crit ? "Critical" : null, 207, (lane++ % 3 - 1) * 42);
@@ -561,7 +618,7 @@ namespace Drakepg
             if (Printed && e.Damage > 0) OtherPaper(t, skill, big, e.Crit);
             else if (big) Fx.CritFlare(world, x, y, 0xffda73);
             Fx.HitSparks(world, x, y, e.DamageType == "magic", e.Crit);
-            Fx.WhiteFlash(t.Fig, Printed ? 28 : big ? 110 : 55);
+            Flash(t.Fig, Printed ? 28 : big ? 110 : 55);
             // A hit that did nothing says why, never a bare "0": the foe's resist ate it.
             string said = e.Absorbed ? "Absorbed" : e.Damage >= .5 ? e.Damage.ToString("0") : "Resisted";
             Ui.FloatText(x, y - 28, said, e.Crit ? Design.Hex(0xffca49) : Felt.Cream,
@@ -709,7 +766,8 @@ namespace Drakepg
         /// </summary>
         public float Finish()
         {
-            gesture++;
+            // a won fight's killing blow plays out (the raised weapon takes over from it); a lost one stops everything
+            if (!BlockLooks.Weight || !f.Won) gesture++;
             warning.color = Color.clear;
             heroLooks.Clear("player");
             foe.Looks.Clear("enemy");
@@ -717,6 +775,7 @@ namespace Drakepg
             {
                 Sfx.Play("defeat");
                 GameRoot.I.Flash(.3f, new Color(160 / 255f, 0, 0));
+                if (BlockLooks.Weight) BodyRest(.2f);
                 doll?.Play("die");
                 hero.Bend?.Pose(-28, .8f);
                 return 1.14f;
@@ -724,11 +783,501 @@ namespace Drakepg
             var t = foe;
             t.Down = true;
             float wait = wonDelay + (BlockLooks.Old ? 0 : .02f);
+            // the weapon raised as the last one goes down
+            if (BlockLooks.Weight) Anim.After(wait + .3f, Victory);
             // The death starts between `wait` and `wait + LastLate`, so the card waits for that and the whole death.
             if (end) Anim.After(wait, () => t.Blows.Then(() => LastBlow(t), LastLate));
             else Anim.After(wait, () => t.Blows.Then(() => { Sfx.Play("victory"); FullDeath(t, false); }, LastLate));
             // The end fight's 2.7 s holds its last blow (about 0.9 s) and its fall (the fold 1.13 s, the old fold and puff 1.3 s).
             return wait + (end ? 2.7f : Mathf.Max(1.14f, LastLate + DeathSeconds(t) + .05f));
+        }
+        // ------------------------------------------------------------------ the hero's weight (BlockLooks.Weight)
+        //
+        // His body in a blow comes from two things only: the baked moves played in parts (DollHero.Go/Span: their own
+        // wind-up, draw-back, swing, lunge and recovery, retimed) and his whole picture moved as one card (a hop, a
+        // lean, a few percent of squash, afterimages). No pose of a limb is set here. Squash stays small and short: the
+        // pieces are stiff paper (BattleScreen keeps the doll unsquashed for that reason), so the card tips and hops
+        // rather than stretching.
+
+        /// <summary>One whole-body value over time: keys (seconds from when it was set, value), eased between them,
+        /// starting from the value it has now. Setting it again replaces the keys (nothing waits in a queue).</summary>
+        sealed class Track
+        {
+            readonly List<Vector2> keys = new List<Vector2>();
+            float age, from;
+            public float Now;
+
+            public void Set(params float[] tv)
+            {
+                from = Now;
+                age = 0;
+                keys.Clear();
+                for (int i = 0; i + 1 < tv.Length; i += 2) keys.Add(new Vector2(tv[i], tv[i + 1]));
+            }
+
+            public void Step(float dt)
+            {
+                if (keys.Count == 0) return;
+                age += dt;
+                float t0 = 0, v0 = from;
+                foreach (var k in keys)
+                {
+                    if (age < k.x)
+                    {
+                        float u = (age - t0) / Mathf.Max(1e-4f, k.x - t0);
+                        Now = Mathf.Lerp(v0, k.y, u * u * (3 - 2 * u));
+                        return;
+                    }
+                    t0 = k.x;
+                    v0 = k.y;
+                }
+                Now = v0;
+            }
+
+            public void Reset()
+            {
+                keys.Clear();
+                Now = 0;
+            }
+        }
+
+        // Forward travel (design px), a hop (px up), a lean (degrees, + toward the monster), squash (+ flatter, - taller).
+        readonly Track bodyX = new Track(), bodyHop = new Track(), bodyLean = new Track(), bodySq = new Track();
+        Vector3 bodyPos0, bodyScale0;
+        bool bodyBase;
+        float bodyClock, lastBlow = -9;
+        // A brace held while a shield is up (Defend, Support's shield, Guard's sheet): its gesture and how long at least.
+        int braceId = -1;
+        float braceUntil;
+        // The weapon's own swing wound up before it goes off (its time is known): its gesture, when it began.
+        int preId = -1;
+        float preAt;
+
+        void StepBody(float dt)
+        {
+            bodyClock += dt;
+            bodyX.Step(dt);
+            bodyHop.Step(dt);
+            bodyLean.Step(dt);
+            bodySq.Step(dt);
+            hero.SetFeet(home + heroShift + bodyX.Now, Ground);
+            var b = hero.Body != null ? hero.Body.transform : null;
+            if (b == null) return;
+            if (!bodyBase)
+            {
+                bodyBase = true;
+                bodyPos0 = b.localPosition;
+                bodyScale0 = b.localScale;
+            }
+            float px = 1 / (Design.PixelsPerUnit * Mathf.Max(.001f, Mathf.Abs(hero.transform.localScale.y)));
+            b.localPosition = bodyPos0 + new Vector3(0, bodyHop.Now * px, 0);
+            b.localRotation = Quaternion.Euler(0, 0, -bodyLean.Now);
+            float sq = Mathf.Clamp(bodySq.Now, -.12f, .12f);
+            b.localScale = new Vector3(bodyScale0.x * (1 + .5f * sq), bodyScale0.y * (1 - sq), bodyScale0.z);
+            if (doll == null || f.Over) return;
+            // a brace lets go once its shield is down
+            if (braceId == gesture && bodyClock >= braceUntil && f.Cover <= 0 && f.Shield <= 0)
+            {
+                braceId = -1;
+                doll.Span(doll.Length(ranged ? "cast" : "attack"), .3f, 3);
+                bodySq.Set(.2f, 0);
+                bodyLean.Set(.25f, 0);
+            }
+            // the weapon's own swing: its wind-up a tenth of a second before it goes off (he isn't busy, nobody walks in)
+            double left = f.Kit.Swing - f.Swing;
+            if (preId != gesture && !f.Walking && f.Ready && left > 0 && left <= PreWind && bodyClock - lastBlow > .3f && braceId != gesture)
+            {
+                preId = ++gesture;
+                preAt = bodyClock;
+                if (ranged) { doll.Go("cast", 0, .05f); doll.Span(.3f, PreWind, 1); }
+                else { doll.Go("attack", 0, .05f); doll.Span(.3f, PreWind, 1); }
+                bodyLean.Set(PreWind, -3);
+                bodySq.Set(PreWind, .02f);
+            }
+            // ...and let go when it didn't come (a walk-in, a pause in the rules)
+            if (preId == gesture && bodyClock - preAt > .45f)
+            {
+                preId = -1;
+                doll.Span(doll.Length(ranged ? "cast" : "attack"), .25f, 3);
+                bodyLean.Set(.2f, 0);
+                bodySq.Set(.2f, 0);
+            }
+        }
+
+        const float PreWind = .1f;
+
+        /// <summary>A new body move: it takes over from whatever he was doing (a brace, a wind-up, a recovery).</summary>
+        int BodyStart()
+        {
+            lastBlow = bodyClock;
+            braceId = -1;
+            return ++gesture;
+        }
+
+        void At(int id, float t, Action a)
+        {
+            if (t <= 0) { if (id == gesture) a(); }
+            else Anim.After(t, () => { if (id == gesture) a(); });
+        }
+
+        /// <summary>Everything on his body back to rest at once (a hit, the fall, the walk off).</summary>
+        void BodyRest(float seconds)
+        {
+            braceId = preId = -1;
+            bodyX.Set(seconds, 0);
+            bodyHop.Set(seconds * .6f, 0);
+            bodyLean.Set(seconds, 0);
+            bodySq.Set(seconds * .6f, 0);
+        }
+
+        // --- afterimages: copies of his picture left behind along a swing, gone in about a tenth of a second ---
+
+        Transform ghostRoot;
+        int ghostsAlive;
+
+        void Ghost(float alpha = .34f, float life = .1f)
+        {
+            if (doll == null || hero.Body == null || ghostsAlive >= 3) return;
+            var snap = doll.Snapshot();
+            if (snap == null || snap == hero.Body.sprite) return;
+            if (ghostRoot == null)
+            {
+                ghostRoot = new GameObject("hero afterimages").transform;
+                ghostRoot.SetParent(world, false);
+                kept.Add(ghostRoot);
+            }
+            var go = new GameObject("afterimage");
+            go.transform.SetParent(ghostRoot, false);
+            var r = go.AddComponent<SpriteRenderer>();
+            r.sprite = snap;
+            r.sharedMaterial = hero.Body.sharedMaterial;
+            Fx.BindTexture(r);
+            r.sortingOrder = hero.Order - 1;
+            var b = hero.Body.transform;
+            go.transform.SetPositionAndRotation(b.position, b.rotation);
+            go.transform.localScale = b.lossyScale;
+            var light = hero.Light;
+            r.color = new Color(light.r, light.g, light.b, alpha);
+            ghostsAlive++;
+            Anim.Float(0, 1, life, u =>
+            {
+                if (r != null) r.color = new Color(light.r, light.g, light.b, alpha * (1 - u) * (1 - u));
+            }, Ease.Linear).OnComplete(() =>
+            {
+                ghostsAlive--;
+                if (go != null) Object.Destroy(go);
+            });
+        }
+
+        void Ghosts(int id, float at, float span, int n, float alpha = .34f)
+        {
+            for (int k = 0; k < n; k++) At(id, at + span * (k + .5f) / n, () => Ghost(alpha));
+        }
+
+        // --- the two blows every kind is made of ---
+
+        /// <summary>
+        /// A blow from the attack move: into its own draw-back to clip time `pull` in `wind` s (0: straight in, a few
+        /// frames, for a hit that has landed already), the swing to its impact in `strike` s paced by the picture's change,
+        /// the contact held `hold` s while the lunge sinks on to `sink`, then home in `back` s. The card travels
+        /// `travel` px on a hop of `lift` px, tips `tilt` degrees and squashes by `squash` on the contact.
+        /// `fromHere`: the wind-up is already drawn (the weapon's own swing): the swing starts from where he is.
+        /// </summary>
+        int Swing(float pull, float wind, float strike, float hold, float sink, float back, int ghosts, float travel, float lift, float tilt,
+            float squash, bool fromHere = false)
+        {
+            int id = BodyStart();
+            if (doll == null) return id;
+            if (!fromHere)
+            {
+                if (wind > .03f)
+                {
+                    doll.Go("attack", 0, .05f);
+                    doll.Span(pull, wind, 1);
+                }
+                else
+                {
+                    doll.Go("attack", pull, .03f);
+                    wind = .03f;
+                }
+                // the weight goes back and down as he draws back
+                bodyLean.Set(wind, -tilt * .45f);
+                bodySq.Set(wind, squash * .45f);
+                bodyHop.Set(wind, 0);
+            }
+            else wind = 0;
+            float impact = doll.ImpactOf("attack"), len = doll.Length("attack");
+            At(id, wind, () =>
+            {
+                doll.Span(impact, strike, 2, true);
+                // the card goes with the blade: up off the back foot, forward, tipped into it, long then flattened
+                bodyX.Set(strike, travel);
+                bodyHop.Set(strike * .5f, lift, strike, 0);
+                bodyLean.Set(strike, tilt);
+                bodySq.Set(strike * .55f, -squash * .5f, strike, squash);
+            });
+            Ghosts(id, wind, strike, ghosts);
+            float c = wind + strike;
+            At(id, c, () =>
+            {
+                doll.Span(sink, hold, 1);
+                bodySq.Set(hold * .5f, squash * .4f, hold, 0);
+                bodyLean.Set(hold, tilt * .75f);
+            });
+            At(id, c + hold, () =>
+            {
+                doll.Span(len, back, 3);
+                // home on a small hop back, never sliding on planted feet
+                bodyX.Set(back * .5f, 0);
+                bodyHop.Set(back * .25f, 4 + lift * .3f, back * .5f, 0);
+                bodyLean.Set(back * .6f, 0);
+                bodySq.Set(back * .3f, 0);
+            });
+            return id;
+        }
+
+        /// <summary>
+        /// A cast from the cast move: gathered to clip time `deep` in `gather` s (0: straight in), released to its impact
+        /// in `release` s paced by the picture's change, held `hold` s settling on to `sink`, home in `back` s. The card is
+        /// kicked back `kick` px on a hop of `lift` px and rocked back `tilt` degrees by the release.
+        /// </summary>
+        int Cast(float deep, float gather, float release, float hold, float sink, float back, int ghosts, float kick, float lift, float tilt,
+            float squash, bool fromHere = false, bool keep = false)
+        {
+            int id = BodyStart();
+            if (doll == null) return id;
+            if (!fromHere)
+            {
+                if (gather > .03f)
+                {
+                    doll.Go("cast", 0, .05f);
+                    doll.Span(deep, gather, 1);
+                }
+                else
+                {
+                    doll.Go("cast", deep, .03f);
+                    gather = .03f;
+                }
+                // gathering: down into the knees, leaning in over it
+                bodySq.Set(gather, squash * .6f);
+                bodyLean.Set(gather, tilt * .3f);
+                bodyHop.Set(gather, 0);
+            }
+            else gather = 0;
+            float impact = doll.ImpactOf("cast"), len = doll.Length("cast");
+            At(id, gather, () =>
+            {
+                doll.Span(impact, release, 2, true);
+                bodyX.Set(release + .05f, -kick);
+                bodyHop.Set(release * .6f, lift, release + .07f, 0);
+                bodyLean.Set(release + .03f, -tilt);
+                bodySq.Set(release * .5f, -squash * .5f, release + .06f, squash * .6f);
+            });
+            Ghosts(id, gather, release, ghosts, .36f);
+            float c = gather + release;
+            At(id, c, () =>
+            {
+                doll.Span(sink, hold, 1, false, keep);
+                bodySq.Set(hold * .5f, 0);
+                bodyLean.Set(hold, -tilt * .5f);
+            });
+            if (keep) return id;
+            At(id, c + hold, () =>
+            {
+                doll.Span(len, back, 3);
+                bodyX.Set(back * .55f, 0);
+                bodyHop.Set(back * .25f, 3 + lift * .3f, back * .55f, 0);
+                bodyLean.Set(back * .6f, 0);
+            });
+            return id;
+        }
+
+        /// <summary>
+        /// Held braced while his shield is up (at least `min` s): deep in the knees in the lunge's low stance (the cast's
+        /// pushed-out hands for a caster), leaning into it. Any blow takes over; it lets go in StepBody.
+        /// </summary>
+        void Brace(float min, float sink = .05f)
+        {
+            int id = BodyStart();
+            braceId = id;
+            braceUntil = bodyClock + min;
+            if (doll == null) return;
+            if (ranged) { doll.Go("cast", doll.ClipTime > 0 && doll.InPart("cast") ? doll.ClipTime : .42f, .08f); doll.Span(.6f, .25f, 1, false, true); }
+            else { doll.Go("attack", .6f, .1f); doll.Span(.7f, .3f, 1, false, true); }
+            bodySq.Set(.1f, sink);
+            bodyLean.Set(.12f, ranged ? 2 : 5);
+            bodyHop.Set(.08f, 0);
+        }
+
+        // --- what each kind's body does ---
+
+        /// <summary>The body for a move with no deep look of its own (the plain kinds, the Specials).</summary>
+        void BodyFor(string id, bool special, int n, bool big, MoveLook look)
+        {
+            int s = Sz(n);
+            if (special)
+            {
+                // the biggest of all: deepest in, furthest, highest, held longest
+                float lead = look?.Lead ?? 0;
+                if (ranged)
+                {
+                    float g = Mathf.Max(0, lead - .06f);
+                    Cast(.35f, g, .06f, .32f, .8f, .42f, 3, 46, 16, 12, .09f);
+                }
+                else Swing(.43f, 0, .055f, .32f, .74f, .48f, 3, 68, 30, 13, .1f);
+                return;
+            }
+            switch (id)
+            {
+                case "guard":
+                    // a shove behind the sword, then braced while the Aegis sheet is up
+                    Swing(.3f, 0, .045f, .12f, .64f, .3f, 1 + s, 10 + 6 * s, 3, 6 + 2 * s, .04f + .015f * s);
+                    At(gesture, .17f, () => Brace(.32f + .1f * s, .04f + .015f * s));
+                    break;
+                case "shout":
+                {
+                    // gathers down, then rises up off the ground with the arms thrown out: chest up, a hop, a landing
+                    int g = Cast(.33f, .1f, .06f, .3f + .08f * s, .62f, .32f, 0, 0, 0, 0, .05f);
+                    At(g, .1f, () =>
+                    {
+                        bodyHop.Set(.09f, 14 + 6 * s, .22f, 0);
+                        bodySq.Set(.09f, -.05f, .22f, .06f, .36f, 0);
+                        bodyLean.Set(.1f, -7, .5f, -3, .8f, 0);
+                    });
+                    break;
+                }
+                case "support":
+                    // pushes the shield out from a gather and stays braced behind it while it is up
+                    Cast(.3f, .1f, .06f, .2f, .62f, .32f, 1, 6, 8, -3, .04f);
+                    if (n == 3 || f.Shield > 0) At(gesture, .3f, () => Brace(.4f, .03f));
+                    break;
+                case "wind":
+                    // a push of air: the bolt leaves at once, the body leans and steps into it
+                    Cast(.3f, 0, .05f, .14f + .05f * s, .62f, .32f, 1 + s, -(14 + 8 * s), 6 + 3 * s, -(7 + 2 * s), .04f + .01f * s);
+                    break;
+                case "cut":
+                    Cut(s);
+                    break;
+                case "trick":
+                {
+                    // a quick cut, then a hop back out of reach, a beat there, and back in
+                    int g = Swing(.3f, 0, .04f, .05f, .58f, .3f, 1, 10, 4, 6, .04f);
+                    At(g, .13f, () =>
+                    {
+                        doll.Span(doll.Length("attack"), .32f, 3);
+                        bodyX.Set(.2f, -(40 + 10 * s));
+                        bodyHop.Set(.1f, 24 + 4 * s, .2f, 0);
+                        bodyLean.Set(.1f, -9, .26f, -2);
+                        bodySq.Set(.08f, -.04f, .2f, .06f, .32f, 0);
+                    });
+                    At(g, .62f, () =>
+                    {
+                        bodyX.Set(.22f, 0);
+                        bodyHop.Set(.1f, 8, .22f, 0);
+                        bodyLean.Set(.22f, 0);
+                    });
+                    break;
+                }
+                case "poison":
+                    // a jab: in on a hop, the point held in a moment longer
+                    Swing(.28f, 0, .04f, .16f + .05f * s, .64f, .32f, 1 + s, 22 + 8 * s, 6 + 2 * s, 9 + 2 * s, .05f + .01f * s);
+                    break;
+                default:
+                    if (ranged) Cast(.3f, 0, .05f, .12f + .05f * s, .6f, .32f, 1 + s, 8 + 6 * s, 4 + 2 * s, 5 + 2 * s, .03f + .01f * s);
+                    else Swing(.3f, 0, .045f, .1f + .05f * s, .62f, .32f, 1 + s, 16 + 10 * s, 5 + 3 * s, 7 + 2 * s, .04f + .015f * s);
+                    break;
+            }
+        }
+
+        /// <summary>Cut: two quick cuts, the second taken up again from the raised sword; a bigger run travels further
+        /// and lands its second cut harder.</summary>
+        void Cut(int s)
+        {
+            int id = Swing(.3f, 0, .04f, .03f, .56f, .3f, 1, 8 + 6 * s, 3 + 2 * s, 6 + s, .03f);
+            At(id, .12f, () =>
+            {
+                doll?.Go("attack", .43f, .04f);
+                bodyLean.Set(.04f, -2);
+                bodySq.Set(.04f, .02f);
+            });
+            At(id, .16f, () =>
+            {
+                doll?.Span(doll.ImpactOf("attack"), .04f, 2, true);
+                bodyX.Set(.04f, 18 + 10 * s);
+                bodyHop.Set(.02f, 5 + 2 * s, .04f, 0);
+                bodyLean.Set(.04f, 8 + 2 * s);
+                bodySq.Set(.025f, -.03f, .05f, .05f + .015f * s);
+            });
+            Ghosts(id, .16f, .04f, 2);
+            At(id, .2f, () =>
+            {
+                doll?.Span(.62f + .03f * s, .12f + .05f * s, 1);
+                bodySq.Set(.1f, 0);
+            });
+            At(id, .32f + .05f * s, () =>
+            {
+                doll?.Span(doll.Length("attack"), .32f, 3);
+                bodyX.Set(.18f, 0);
+                bodyHop.Set(.08f, 5, .18f, 0);
+                bodyLean.Set(.2f, 0);
+            });
+        }
+
+        /// <summary>The weapon's own swing: from its wind-up when it was drawn in time, else straight in; a dagger's
+        /// second strike is taken up again from the raised blade.</summary>
+        void OwnSwing()
+        {
+            bool wound = preId == gesture;
+            preId = -1;
+            if (ranged) Cast(.3f, 0, .04f, .12f, .6f, .3f, 1, 8, 4, 4, .03f, wound);
+            else Swing(.3f, 0, .04f, .1f, .62f, .3f, 2, 14, 4, 7, .04f, wound);
+            if (f.Kit.Strikes > 1 && !ranged) Cut2(gesture, .13f);
+        }
+
+        void Cut2(int id, float at)
+        {
+            At(id, at - .045f, () => { doll?.Go("attack", .43f, .035f); bodyLean.Set(.035f, -2); });
+            At(id, at, () =>
+            {
+                doll?.Span(doll.ImpactOf("attack"), .035f, 2, true);
+                bodyX.Set(.035f, 20);
+                bodyLean.Set(.035f, 8);
+                bodySq.Set(.02f, -.02f, .045f, .04f);
+            });
+            Ghosts(id, at, .035f, 1);
+            At(id, at + .035f, () => doll?.Span(.62f, .1f, 1));
+            At(id, at + .14f, () =>
+            {
+                doll?.Span(doll.Length("attack"), .3f, 3);
+                bodyX.Set(.16f, 0);
+                bodyHop.Set(.08f, 5, .16f, 0);
+                bodyLean.Set(.2f, 0);
+                bodySq.Set(.1f, 0);
+            });
+        }
+
+        /// <summary>Knocked back by a monster's blow (with the hit move's own recoil): back on his heels and in again.</summary>
+        void Knocked(bool crit)
+        {
+            braceId = preId = -1;
+            float k = crit ? 1.5f : 1;
+            bodyX.Set(.06f, -16 * k, .42f, 0);
+            bodyHop.Set(.05f, 3 * k, .14f, 0);
+            bodyLean.Set(.06f, -6 * k, .4f, 0);
+            bodySq.Set(.05f, .04f * k, .25f, 0);
+        }
+
+        /// <summary>The fight won: the weapon raised overhead (the attack's own raise) on a little hop, and held.</summary>
+        void Victory()
+        {
+            int id = BodyStart();
+            if (doll == null) return;
+            doll.Go("attack", 0, .1f);
+            doll.Span(doll.ImpactOf("attack") > 0 ? .1f : 0, .32f, 1, false, true);
+            bodyX.Set(.3f, 0);
+            bodyHop.Set(.14f, 16, .3f, 0);
+            bodySq.Set(.12f, -.04f, .3f, .05f, .45f, 0);
+            bodyLean.Set(.2f, -4);
         }
     }
 }

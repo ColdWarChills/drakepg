@@ -20,6 +20,13 @@ namespace Drakepg
         public const int DefaultKill = 3;
         public static int Kill = DefaultKill;
         public static bool Paper = true;
+        /// <summary>Dev switch for clips of the bodies alone: every blow effect drawn in the fight's world (sheets, ribbons,
+        /// bolts, sparks, scraps, stuck knives, auras) is left undrawn; the room, the fighters, the hero's afterimages and
+        /// the UI (the damage numbers) stay. Screen shake and screen flashes go by the options (BlockDrive sets them).</summary>
+        public static bool NoFx;
+        /// <summary>The hero moves with weight (BlockEffects: the moves played in parts, the card hopping and tipping);
+        /// off: his blows as before (for clips side by side).</summary>
+        public static bool Weight = true;
     }
 
     /// <summary>
@@ -564,9 +571,9 @@ namespace Drakepg
             if (StopOf[s] > 0)
             {
                 Fx.HitStop(StopOf[s] * Anim.Speed);
-                Fx.WhiteFlash(t.Fig, 1, flash);
+                Flash(t.Fig, 1, flash);
             }
-            else Fx.WhiteFlash(t.Fig, 20, flash);
+            else Flash(t.Fig, 20, flash);
             if (ShakeOf[s] > 0) GameRoot.I.Shake(.1f + .03f * s, ShakeOf[s]);
             if (s >= 1) Fx.Dust(world, t.X + 30, Ground, 2 + 3 * s, Design.Depth(Ground) + 1);
         }
@@ -630,12 +637,19 @@ namespace Drakepg
 
         static readonly float[] SlashWind = { .09f, .1f, .12f };
         const float SlashStrike = .06f;
+        // The weight's parts by the run (clip times of the attack move, seconds): how far into its draw-back, how long the
+        // contact is held, how deep the lunge sinks meanwhile, the way home.
+        static readonly float[] SlashPull = { .25f, .34f, .43f }, SlashHold = { .09f, .15f, .24f }, SlashSink = { .6f, .65f, .7f },
+            SlashBack = { .3f, .36f, .44f };
 
         void SlashHero(int n)
         {
             int s = Sz(n);
             float w = SlashWind[s];
-            int id = Blow2("attack", w, SlashStrike, Printed ? .046f + .015f * s : .07f, 34 + 12 * s);
+            // a bigger run: deeper into the draw-back, a longer contact, further on a higher hop, tipped and squashed more
+            int id = BlockLooks.Weight
+                ? Swing(SlashPull[s], w, SlashStrike, SlashHold[s], SlashSink[s], SlashBack[s], s == 0 ? 2 : 3, 18 + 17 * s, 6 + 5 * s, 6 + 3 * s, .04f + .025f * s)
+                : Blow2("attack", w, SlashStrike, Printed ? .046f + .015f * s : .07f, 34 + 12 * s);
             if (Printed && s > 0) Anim.After(w, () =>
             {
                 if (id == gesture) Fx.Dust(world, home - 27, Ground, 3 + s);
@@ -781,7 +795,10 @@ namespace Drakepg
         {
             int s = Sz(n);
             float g = Gather[s];
-            int id = Blow2("cast", g, .05f, .08f, -9 - 3 * s);
+            // the bolt leaves at the end of the gather: the hands thrown out then, the card kicked back by it
+            int id = BlockLooks.Weight
+                ? Cast(.28f + .035f * s, g - .045f, .045f, .12f + .08f * s, .6f + .1f * s, .3f + .06f * s, 1 + s, 12 + 22 * s, 4 + 7 * s, 5 + 4.5f * s, .03f + .03f * s)
+                : Blow2("cast", g, .05f, .08f, -9 - 3 * s);
             // The gather at the staff's head: a flame that grows there and embers pulled in.
             var rim = Take("dot", 0xfff3dc, 1, Fx.OrderFx + 1);
             var outer = Take("dot", 0xff5f1f, 1, Fx.OrderFx + 2);
@@ -929,7 +946,40 @@ namespace Drakepg
 
         const float ThrowWind = .08f, ThrowStrike = .05f, KnifeFlight = .07f, KnifeGap = .045f;
 
-        void ThrowHero(int n) => Blow2("attack", ThrowWind, ThrowStrike, .1f + .03f * Sz(n), 16 + 5 * Sz(n));
+        void ThrowHero(int n)
+        {
+            int s = Sz(n);
+            if (!BlockLooks.Weight)
+            {
+                Blow2("attack", ThrowWind, ThrowStrike, .1f + .03f * s, 16 + 5 * s);
+                return;
+            }
+            // One throw per run size, each on a knife's way out (the 1st, 3rd and 5th): a run of 3 is three snaps of the
+            // arm, stepping in on each.
+            float first = ThrowWind + .02f, last = first + 2 * s * KnifeGap;
+            int id = Swing(.2f + .05f * s, .065f, first - .065f, last - first + .06f + .04f * s, .6f + .03f * s, .3f + .04f * s, 1, 8, 4, 6, .03f);
+            for (int k = 1; k <= s; k++)
+            {
+                float at = first + 2 * k * KnifeGap;
+                int kk = k;
+                At(id, at - .052f, () =>
+                {
+                    doll?.Go("attack", .43f, .03f);
+                    bodyLean.Set(.03f, 2);
+                    bodySq.Set(.03f, .02f);
+                });
+                At(id, at - .035f, () =>
+                {
+                    doll?.Span(doll.ImpactOf("attack"), .035f, 2, true);
+                    bodyX.Set(.035f, 8 + 10 * kk);
+                    bodyHop.Set(.018f, 4 + 2 * kk, .035f, 0);
+                    bodyLean.Set(.035f, 6 + 3 * kk);
+                    bodySq.Set(.02f, -.02f, .04f, .03f + .015f * kk);
+                });
+                Ghosts(id, at - .035f, .035f, 1);
+                At(id, at, () => doll?.Span(.6f + .03f * kk, .06f, 1));
+            }
+        }
 
         void KnifeFly(Foe t, BattleEvent e, Blow b, Action land)
         {
