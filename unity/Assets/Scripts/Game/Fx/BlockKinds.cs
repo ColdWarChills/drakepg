@@ -91,7 +91,7 @@ namespace Drakepg
         void FrostFly(Foe t, BattleEvent e, Blow b, Action land)
         {
             int s = b.S, count = ShardsOf[s];
-            var from = HandNow();
+            var from = b.From ?? HandNow();
             Sfx.Play("whoosh");
             for (int k = 0; k < count; k++)
             {
@@ -108,7 +108,7 @@ namespace Drakepg
                     rib.Look(0xbfe6ff, 0xffffff, 0xf4fbff, -.3f, .3f, .3f, true, Fx.OrderFx + 2);
                     var trail = new List<Vector2>();
                     float heading = 0, sc = 1 + .12f * s;
-                    Fly(start, t, off, ShardFlight, 10 - spread * 26, (p, h, u) =>
+                    Fly(start, t, off, FlightOf(b, ShardFlight), 10 - spread * 26, (p, h, u) =>
                     {
                         heading = h;
                         Place(shard, p.x, p.y, h, sc, sc);
@@ -251,7 +251,7 @@ namespace Drakepg
         void PoisonFly(Foe t, BattleEvent e, Blow b, Action land)
         {
             int s = b.S, count = 1 + s;
-            var from = HandNow();
+            var from = b.From ?? HandNow();
             Sfx.Play("swish");
             for (int k = 0; k < count; k++)
             {
@@ -264,7 +264,7 @@ namespace Drakepg
                 {
                     var glob = Take("glob", 0xffffff, 1, Fx.OrderFx + 3);
                     float heading = 0, sc = .8f + .15f * s, lastDrop = 0;
-                    Fly(from, t, off, GlobFlight, 34 + 8 * s + 10 * side, (p, h, u) =>
+                    Fly(from, t, off, FlightOf(b, GlobFlight), (b.From != null ? 14 : 34 + 8 * s) + 10 * side, (p, h, u) =>
                     {
                         heading = h;
                         float wob = 1 + .12f * Mathf.Sin(u * 30);
@@ -435,6 +435,12 @@ namespace Drakepg
                 lastAt = at;
                 lastHeading = 0;
                 land();
+            }
+            // one behind: the front's crescents fly on through it (they go to the edge); it is cut as they pass
+            if (b.From != null)
+            {
+                Anim.After(LineTravel, () => Land(new Vector2(t.X - FoeWidth(t) * .1f, t.Aim)));
+                return;
             }
             Sfx.Play("whoosh");
             for (int k = 0; k < count; k++)
@@ -991,14 +997,15 @@ namespace Drakepg
         {
             // the first leaves the staff's head, or his hand while the head is still swung back behind him
             var hand = HandNow();
-            var from = b.K == 0 || zapFrom == null ? (Ends(out _, out var tp) && tp.x > hand.x ? tp : hand) : zapFrom.Value;
+            // one behind: the bolt jumps on from the monster in front of it
+            var from = b.From ?? (b.K == 0 || zapFrom == null ? (Ends(out _, out var tp) && tp.x > hand.x ? tp : hand) : zapFrom.Value);
             float w = FoeWidth(t), h = Mathf.Min(80, t.Fig.TopY * .32f);
             // the hits jump about the near half of its body, never twice in one spot
             var to = new Vector2(t.X - w * Random.Range(.06f, .24f), t.Aim + (b.K % 2 == 0 ? -1 : 1) * Random.Range(.2f, 1f) * h);
-            Zap(from, to, b.K == 0 ? .9f : .75f, .12f, Fx.OrderFx + 3);
-            zapFrom = to;
-            Sfx.Play("zap");
-            Anim.After(ZapFlight, () =>
+            Zap(from, to, b.K == 0 || b.From != null ? .9f : .75f, .12f, Fx.OrderFx + 3);
+            if (b.Place == 0) zapFrom = to;
+            if (b.Place == 0) Sfx.Play("zap");
+            Anim.After(FlightOf(b, ZapFlight), () =>
             {
                 lastAt = to;
                 land();

@@ -47,6 +47,8 @@ namespace Drakepg
             public int N, K, Count;
             /// <summary>Where in the line the monster it lands on stands (0 the front).</summary>
             public int Place;
+            /// <summary>For one behind: where the blow passes on from (the monster in front of it), in LineTravel seconds.</summary>
+            public Vector2? From;
             public bool Big;
             public double Bonus;
             public bool Last => K >= Count - 1;
@@ -868,16 +870,16 @@ namespace Drakepg
         void BoltFly(Foe t, BattleEvent e, Blow b, Action land)
         {
             int s = b.S;
-            var from = Ends(out _, out var tip) ? tip : Hand;
+            var from = b.From ?? (Ends(out _, out var tip) ? tip : Hand);
             var bird = Printed ? Book("Crane") : null;
             var bolt = bird == null ? Take("bolt", 0xffffff, 1, Fx.OrderFx + 3)
                 : Take(bird[0], 0xffffff, 1, Fx.OrderFx + 3, Fx.AlphaMaterial);
             var rib = TakeRibbon();
             rib.Look(0xff6a1f, 0xffbf3a, 0xfff3dc, -.45f, .45f, .22f, true, Fx.OrderFx + 2);
             var trail = new List<Vector2>();
-            float sc = 1 + .3f * s, lastEmber = 0;
-            Sfx.Play("fireball");
-            Fly(from, t, new Vector2(-FoeWidth(t) * .2f, 0), BoltFlight, Printed ? 33 + s * 12 : 16, (p, heading, u) =>
+            float sc = (1 + .3f * s) * (b.From != null ? .8f : 1), lastEmber = 0;
+            if (b.From == null) Sfx.Play("fireball");
+            Fly(from, t, new Vector2(-FoeWidth(t) * .2f, 0), FlightOf(b, BoltFlight), b.From != null ? 8 : Printed ? 33 + s * 12 : 16, (p, heading, u) =>
             {
                 float flick = 1 + .07f * Mathf.Sin(u * 60);
                 if (bird != null)
@@ -1016,7 +1018,7 @@ namespace Drakepg
 
         void KnifeFly(Foe t, BattleEvent e, Blow b, Action land)
         {
-            var from = HandNow();
+            var from = b.From ?? HandNow();
             float spread = b.Count > 1 ? (b.K - (b.Count - 1) / 2f) / Mathf.Max(1, b.Count - 1) : 0;
             // spread over the near half of the body, top to bottom, a little in and out (not one stack of handles)
             var off = new Vector2(-FoeWidth(t) * (.18f + Random.Range(-.08f, .08f)) + Mathf.Abs(spread) * FoeWidth(t) * .12f,
@@ -1029,7 +1031,7 @@ namespace Drakepg
             Sfx.Play("whoosh");
             // Version 2 (tried): knives spun end over end on a higher arc, instead of flat darts.
             bool spun = BlockLooks.Throw == 2;
-            Fly(from, t, off, KnifeFlight, spun ? 34 : 10, (p, h, u) =>
+            Fly(from, t, off, FlightOf(b, KnifeFlight), spun ? 34 : 10, (p, h, u) =>
             {
                 heading = h;
                 Place(knife, p.x, p.y, spun ? h - 540 * u + 180 : h, 1, 1);

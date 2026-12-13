@@ -540,10 +540,14 @@ namespace Drakepg
                             var land = tg.Blows.Launch(() => Impact(tg, ev0, mv0, blow, frac0, hold, back), () => Unhold(hold, back));
                             if (look.Fly != null)
                             {
-                                float launch = Mathf.Max(0, delay - look.Flight);
+                                // one behind: the blow passes on from the one in front of it, a short hop after that one is struck
+                                var ahead = pl > 0 ? lineUp[pl - 1] : null;
+                                float launch = Mathf.Max(0, delay - (ahead != null ? LineTravel : look.Flight));
                                 void Go()
                                 {
-                                    try { mv0.Fly(this, tg, ev0, blow, land); }
+                                    var bb = blow;
+                                    if (ahead != null && ahead.Fig != null) bb.From = new Vector2(ahead.X - FoeWidth(ahead) * .1f, ahead.Aim);
+                                    try { mv0.Fly(this, tg, ev0, bb, land); }
                                     catch (Exception x) { Debug.LogException(x); land(); }
                                 }
                                 if (launch <= 0) Go(); else Anim.After(launch, Go);
@@ -1061,7 +1065,8 @@ namespace Drakepg
 
         bool lineWarned;
         // Hits on the line: one behind is struck this long after the one in front of it (the blow passing on).
-        const float LineTravel = .07f;
+        const float LineTravel = .1f;
+        static float FlightOf(Blow b, float normal) => b.From != null ? LineTravel : normal;
         readonly int[] kAt = new int[4], countAt = new int[4];
 
         // How much HP a monster has left as a share, for its paper's wounds (one already beaten: none).
