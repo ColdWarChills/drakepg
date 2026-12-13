@@ -142,7 +142,7 @@ namespace Drakepg.Tests
         {
             var mage = Hero("mage", 1);
             Assert.AreEqual("Level 3: Frost book", Hub.NextSkill(mage, true));
-            Assert.AreEqual("Level 2: Ember Bolt book", Hub.NextSkill(mage), "the old fight's hint as before");
+            Assert.AreEqual("Level 2: Staff Bolt book", Hub.NextSkill(mage), "the old fight's hint as before");
             LevelTo(mage, 3);
             Assert.AreEqual("Frost book: soon", Hub.NextSkill(mage, true));
             Books.HandOverLevelBook(mage, true);
