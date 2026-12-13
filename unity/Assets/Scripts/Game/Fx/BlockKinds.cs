@@ -1162,6 +1162,75 @@ namespace Drakepg
             }
         }
 
+        // ------------------------------------------------------------------ Cut
+
+        const float CutFirst = .05f, CutSecond = .19f;
+
+        // What the cut pays on, its colour: Poisoned (the blots' lime), Exposed (orange), or nothing.
+        long CutPays(Foe t) => FoeHas(t, "poison") ? Blot : FoeHas(t, "expose") ? 0xff9a4d : 0;
+
+        // Two fast strokes that cross: the first rises (no hit), the second falls (the hit).
+        void CutHero(Foe t, int n)
+        {
+            int s = Sz(n);
+            if (BlockLooks.Weight) BodyFor("cut", false, n, false, null);
+            else Blow2("attack", .04f, .04f, .08f, 22 + 8 * s);
+            var foe0 = t;
+            Anim.After(CutFirst, () =>
+            {
+                if (foe0 == null || foe0.Down) return;
+                long pay = CutPays(foe0);
+                Stroke(foe0.X - FoeWidth(foe0) * .16f, foe0.Aim + 4, -36, (pay != 0 ? 1.3f : 1) * .8f, pay != 0 ? pay : 0xfff0c8);
+                Sfx.Play("swish");
+            });
+        }
+
+        void Stroke(float x, float y, float cut, float size, long color)
+        {
+            var rim = Take("crescent_rim", 0xfff6e2, 1, Fx.OrderFx + 1);
+            var main = Take("crescent", color, 1, Fx.OrderFx + 2);
+            var core = Take("crescent_core", 0xffffff, 1, Fx.OrderFx + 3);
+            foreach (var r in new[] { rim, main, core })
+            {
+                var rr = r;
+                Play(rr, .13f, u =>
+                {
+                    float thin = u < .35f ? 1 : 1 - (u - .35f) / .65f, slide = 26 * u, sc = .62f * size * (1 + .1f * u);
+                    Place(rr, x + 18 + slide * Mathf.Cos(cut * Mathf.Deg2Rad), y + slide * Mathf.Sin(cut * Mathf.Deg2Rad), cut - 50 + 22 * Mathf.Min(1, u * 3), sc * thin, sc);
+                });
+            }
+        }
+
+        void CutLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            // the rules say what it fed on (Payoff on the hit): its colour, or none
+            long pay = e.Payoff == "poison" ? Blot : e.Payoff != null ? 0xff9a4d : 0;
+            float f = FlashOf[s] * (pay != 0 ? 1.4f : 1);
+            float x = t.X - FoeWidth(t) * .16f, y = t.Aim - 4;
+            t.Paper?.Hit(x + 20, y, (.3f + .2f * s) * (pay != 0 ? 1.4f : 1), e.Element);
+            Core(x + 10, y, .5f * f, pay != 0 ? 0xfff0d0 : 0xfff3c8);
+            Stroke(x, y, 34, f, pay != 0 ? pay : 0xffb93a);
+            Scraps(x + 20, y, BitsOf(t), 5 + 4 * s, 34, 36, 380 + 140 * s);
+            if (pay != 0)
+            {
+                // it paid: the status's own colour bursts out of the cross, and the X stays a moment
+                Scraps(x + 20, y, new[] { pay, 0xffffffL, pay }, 8 + 3 * s, -30, 120, 420);
+                Sparks(x + 20, y, 6 + 2 * s, -30, 120, pay, 1000);
+                for (int k = 0; k < 2; k++)
+                {
+                    var mark = new Stuck { R = Take("slit", 0x3a1c16, 1, Fx.OrderFx - 3), Under = Take("slit_rim", pay, 1, Fx.OrderFx - 4),
+                        Angle = k == 0 ? 34 : -34, Life = .7f, Sx = .6f + .2f * s, Sy = 1.6f + .3f * s };
+                    Stick(t, mark, x + 26, y + 2);
+                }
+                Sfx.Play("crit");
+            }
+            else Sfx.Play("slash");
+            var bb = b;
+            if (pay != 0) bb.N = Mathf.Min(3, b.N + 1);
+            Takes(t, bb, pay != 0 ? 0xfff0d0 : 0xfff4dc);
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static void Kinds()
@@ -1243,6 +1312,14 @@ namespace Drakepg
                 LeadOf = n => ShoveWind[Sz(n)] + ShoveStrike,
                 Hero = (fx, t, n) => fx.BashHero(n),
                 Land = (fx, t, e, b) => fx.BashLand(t, e, b),
+            };
+            Looks["cut"] = new MoveLook
+            {
+                Plays = "two fast strokes that cross (the first rises, the second falls and hits); on a Poisoned or Exposed foe both are bigger and in the status's colour, it bursts out of the cross and the X stays a moment",
+                Owns = true,
+                LeadOf = n => CutSecond,
+                Hero = (fx, t, n) => fx.CutHero(t, n),
+                Land = (fx, t, e, b) => fx.CutLand(t, e, b),
             };
         }
     }
