@@ -526,6 +526,77 @@ namespace Drakepg
             }
         }
 
+        // ------------------------------------------------------------------ Ambush
+
+        static readonly long[] Venom = { 0x2f7a1f, 0x8ee03a, 0xd4f58a, 0x4a3d5c };
+
+        void AmbushHero(Foe t, int n)
+        {
+            if (BlockLooks.Weight) BodyFor("ambush", true, n, true, null);
+            else Gesture(true);
+            SmokePuff(home + heroShift + 6, chest + 10, .9f);
+        }
+
+        // Out of the smoke on every side: each hit comes from a new side (a smoke puff there, a long green cut from it);
+        // the first darkens the stage a beat, the last bursts it with poison (a splash of blots and drops, a puddle).
+        void AmbushLand(Foe t, BattleEvent e, Blow b)
+        {
+            float w = FoeWidth(t), x = t.X + w * .15f, y = t.Aim;
+            float[] side = { -.55f, .6f, 0 }, hgt = { .1f, -.25f, -.75f }, ang = { 20, 150, 95 };
+            // the first hit comes from all three sides one after another (one hit can be all the rules give); later ones
+            // from the next side
+            for (int j = b.K == 0 ? 0 : b.K % 3; j < (b.K == 0 ? 3 : b.K % 3 + 1); j++)
+            {
+                int k = j;
+                float px = x + side[k] * w, py = y + hgt[k] * Mathf.Max(80, t.Fig.TopY) * .5f;
+                Anim.After(b.K == 0 ? .07f * k : 0, () =>
+                {
+                    SmokePuff(px, py, .7f);
+                    Cut(x, y, 1.6f, ang[k] + Random.Range(-8, 8f), k == 1 ? 0x8ee03a : 0x4a2a66);
+                    if (k > 0) Sfx.Play("swish");
+                });
+            }
+            int ka = b.K % 3;
+            t.Paper?.Hit(x, y, .4f, null);
+            Scraps(x, y, Venom, 5, ang[ka] - 180, 60, 420);
+            Takes(t, b, 0xeaffd0);
+            if (b.K == 0 && b.Place == 0)
+            {
+                GameRoot.I.Flash(.22f, new Color(.08f, .12f, .06f, .3f));
+                Fx.HitStop(55 * Anim.Speed);
+                GameRoot.I.Shake(.18f, 7);
+                Sfx.Play("rip");
+            }
+            if (b.Last)
+                Anim.After(b.K == 0 ? .16f : 0, () => AmbushBurst(t, b, x, y, w));
+        }
+
+        void AmbushBurst(Foe t, Blow b, float x, float y, float w)
+        {
+            {
+                Core(x, y, 1.1f, 0xeaffd0);
+                Splat(x, y, 1.3f, .55f, Fx.OrderFx + 1);
+                Fx.BlockBurst(world, x, y, "dot", 18, new Fx.Emit
+                {
+                    Speed = Fx.Val.Rand(220, 640), Angle = Fx.Val.Rand(-170, -10), GravityY = 1300,
+                    Scale = Fx.Val.Life(.32f, .1f), Lifespan = Fx.Val.Rand(420, 700), Tints = Greens, Order = Fx.OrderFx + 2,
+                });
+                for (int i = 0; i < 5; i++)
+                {
+                    float gx = t.X + Random.Range(-w * .7f, w * .5f);
+                    Anim.After(.12f + Random.Range(0, .15f), () => Splat(gx, Ground + Random.Range(-4, 8f), Random.Range(.25f, .4f), 1f, Design.Depth(Ground) + 2, .32f));
+                }
+                Splat(t.X, Ground + 2, Mathf.Max(1.2f, w / 75), 1.5f, Design.Depth(Ground) - 3, .2f);
+                if (!t.Down) Push(t, 22, true);
+                if (b.Place == 0)
+                {
+                    Fx.HitStop(70 * Anim.Speed);
+                    GameRoot.I.Shake(.24f, 9);
+                    Sfx.Play("splat");
+                }
+            }
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static MoveLook Storm2(StormKit kit, string element) => new MoveLook
@@ -567,6 +638,15 @@ namespace Drakepg
                 LeadOf = n => BreakerWind + BreakerStrike,
                 Hero = (fx, t, n) => fx.BreakerHero(t, n),
                 Land = (fx, t, e, b) => fx.BreakerLand(t, e, b),
+            };
+            Looks["ambush"] = new MoveLook
+            {
+                Plays = "he throws smoke and every hit comes out of a smoke puff on a new side of the monster with a long cut from there; the first darkens the stage a beat, the last bursts it with poison (blots, drops, a puddle)",
+                Owns = true,
+                LeadOf = n => .1f,
+                Gap = .11f,
+                Hero = (fx, t, n) => fx.AmbushHero(t, n),
+                Land = (fx, t, e, b) => fx.AmbushLand(t, e, b),
             };
             Looks["death_mark"] = new MoveLook
             {

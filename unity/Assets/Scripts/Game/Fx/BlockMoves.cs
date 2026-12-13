@@ -47,25 +47,6 @@ namespace Drakepg
             // --- the starting kinds that need one ---
             ["guard"] = new MoveLook { Plays = "a blue aura round the hero", Start = (fx, t, e, big) => { Fx.Aura(fx.world, fx.HeroX, Ground, 0x85e2ff); Sfx.Play("charge"); } },
             ["shout"] = new MoveLook { Plays = "a gold aura round the hero", Start = (fx, t, e, big) => { Fx.Aura(fx.world, fx.HeroX, Ground, 0xffb445); Sfx.Play("charge"); } },
-            // --- the three starting Specials (their looks of before, moved here) ---
-            ["ambush"] = new MoveLook
-            {
-                Plays = "three crossing cuts, a fan",
-                Start = (fx, t, e, big) =>
-                {
-                    for (int i = 0; i < 3; i++)
-                    {
-                        int k = i;
-                        var tx = t.X;
-                        var aim = t.Aim;
-                        Anim.After(k * .09f, () => Fx.Slash(fx.world, tx + (k - 1) * 47, aim + k * 14, k == 1 ? -1 : 1,
-                            k == 1 ? 0xb9ff6c : 0xd5a3ff, .5f * (k - 1), true));
-                    }
-                    fx.Fan(t.X, t.Aim, 0xb4e86a, 14);
-                    Sfx.Play("explode");
-                },
-                Hit = (fx, t, e, big, bonus) => true,
-            },
             // --- the warrior's finds ---
             ["sunder"] = new MoveLook
             {
