@@ -1640,7 +1640,7 @@
    "type": "weapon",
    "tier": 1,
    "name": "Oak Staff",
-   "description": "Hits with magic. Scales with INT.",
+   "description": "Hits with magic. Grows with your Power.",
    "price": 100,
    "damage": [
     5,
@@ -1886,7 +1886,7 @@
    "type": "weapon",
    "tier": 2,
    "name": "Yew Staff",
-   "description": "Hits with magic. Scales with INT.",
+   "description": "Hits with magic. Grows with your Power.",
    "price": 300,
    "damage": [
     8,

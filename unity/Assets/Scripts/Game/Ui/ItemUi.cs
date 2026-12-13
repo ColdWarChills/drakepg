@@ -514,13 +514,14 @@ namespace Drakepg
 
         static string StatLabel(string key) => Player.StatLabels.TryGetValue(key, out var l) ? l : key;
 
-        /// <summary>"+2 STR  +1 END" (bonusText).</summary>
+        /// <summary>"Power +2  Health +4" (bonusText).</summary>
         public static string BonusText(Dictionary<string, double> stats)
         {
-            if (stats == null) return "";
+            // STR, DEX and INT count as the wearer's class stat (Power); END is shown as the HP it gives.
+            var (power, health) = Player.GearPowerHealth(stats);
             var parts = new List<string>();
-            foreach (var k in Stat.Keys)
-                if (stats.TryGetValue(k, out var v) && v != 0) parts.Add($"+{N(v)} {StatLabel(k)}");
+            if (power != 0) parts.Add($"Power {(power > 0 ? "+" : "")}{N(power)}");
+            if (health != 0) parts.Add($"Health {(health > 0 ? "+" : "")}{N(health)}");
             return string.Join("  ", parts);
         }
 
@@ -655,7 +656,7 @@ namespace Drakepg
                 Quality = Get(rolls, key),
             }).ToList();
 
-        /// <summary>"+3 STR", "+2.5% Crit chance", "+14 Fire resist"</summary>
+        /// <summary>"Power +3", "Health +8", "+2.5% Crit chance", "+14 Fire resist"</summary>
         public static string ModText(Mod mod)
         {
             var v = Items.ModValue(mod);
@@ -665,6 +666,8 @@ namespace Drakepg
                 case "hp": return $"+{N(v)} Max HP";
                 case "mp": return $"+{N(v)} Max MP";
                 case "resist": return $"+{N(v)} {(mod.Element != null ? ElementLabel(mod.Element) : "")} resist";
+                case "end": return $"Health +{N(v * Player.HpPerEnd)}";
+                case "str": case "dex": case "int": return $"Power +{N(v)}";
                 default: return $"+{N(v)} {StatLabel(mod.Key)}";
             }
         }
@@ -846,7 +849,10 @@ namespace Drakepg
             Add("Max HP", a.Hp - b.Hp, "%");
             Add("Max HP", a.HpFlat - b.HpFlat);
             Add("Max MP", a.Mp - b.Mp);
-            foreach (var k in Stat.Keys) Add(StatLabel(k), Get(a.Stats, k) - Get(b.Stats, k));
+            var (powerA, healthA) = Player.GearPowerHealth(a.Stats);
+            var (powerB, healthB) = Player.GearPowerHealth(b.Stats);
+            Add("Power", powerA - powerB);
+            Add("Health", healthA - healthB);
             foreach (var e in Db.Data.Elements) Add($"{ElementLabel(e)} resist", Get(a.Resists, e) - Get(b.Resists, e));
             foreach (var s in Db.Data.Statuses)
                 if (a.Payoffs.ContainsKey(s.Id) || b.Payoffs.ContainsKey(s.Id)) Add($"Damage on {s.Name}", Get(a.Payoffs, s.Id) - Get(b.Payoffs, s.Id), "%");

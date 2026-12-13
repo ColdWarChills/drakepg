@@ -697,7 +697,9 @@ namespace Drakepg
                 var bars = Row(col, 60);
                 bars.style.marginBottom = 8;
                 Bar(bars, 12, Palette.Hp, "HP ", player.Hp, player.MaxHp, hpBefore);
-                Bar(bars, 44, Palette.Mp, "MP ", player.Mp, player.MaxMp, mpBefore);
+                // Block fights have no MP: only the HP bar.
+                if (BlockMode.Fights) bars.style.height = 28;
+                else Bar(bars, 44, Palette.Mp, "MP ", player.Mp, player.MaxMp, mpBefore);
                 hpBefore = mpBefore = null;
                 for (int i = 0; i < lines.Count; i++)
                 {
@@ -1334,7 +1336,7 @@ namespace Drakepg
                     ["Attack"] = r != null && r.Length > 1 ? Math.Round((r[0] + r[1]) / 2) : 0,
                     ["Defense"] = Math.Round(player.DefenseFor("melee") + player.DefenseFor("pierce") + player.DefenseFor("magic")),
                     ["Max HP"] = player.MaxHp,
-                    ["Max MP"] = player.MaxMp,
+                    ["Max MP"] = BlockMode.Fights ? 0 : player.MaxMp,
                     ["Crit %"] = Math.Round(player.CritChance * 1000) / 10,
                 };
             }
