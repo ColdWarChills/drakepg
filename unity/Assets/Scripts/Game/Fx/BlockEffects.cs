@@ -225,7 +225,7 @@ namespace Drakepg
             // what the effects switch keeps drawn: the room and the hero, as built so far
             foreach (Transform c in world) kept.Add(c);
             chest = Ground - hero.TopY * .53f;
-            heroLooks = new Fx.StatusLooks(world) { OwnWarCry = true };
+            heroLooks = new Fx.StatusLooks(world) { OwnWarCry = true, OwnEvasive = true };
             warning = Props.Glow(world, Target, Ground - 140, Color.clear, 7, 7, Design.Depth(Ground) - 1);
             beaten = f.Beaten;
             barLayer = new VisualElement { pickingMode = PickingMode.Ignore, name = "line-bars" };

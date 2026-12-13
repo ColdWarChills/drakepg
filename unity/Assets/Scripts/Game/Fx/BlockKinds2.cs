@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Drakepg.Rules;
 using UnityEngine;
+using Object = UnityEngine.Object;
 using Random = UnityEngine.Random;
 
 namespace Drakepg
@@ -13,8 +14,20 @@ namespace Drakepg
     /// </summary>
     internal sealed partial class BlockEffects
     {
+        float kindClock;
+
         void StepKinds2(float dt)
         {
+            kindClock += dt;
+            StepEvade(dt);
+        }
+
+        /// <summary>Whether he has the status now; null while that can't be read (a monster walking in, no battle): hold.</summary>
+        bool? HeroHas(string id)
+        {
+            if (f == null || f.Battle == null || f.Walking) return null;
+            foreach (var st in f.Battle.Statuses("player")) if (st.Def.Id == id) return true;
+            return false;
         }
 
         // The kinds here that draw their own heal on him (the plain heal's sparkles and sheet are left out).
@@ -304,10 +317,176 @@ namespace Drakepg
             if (b.Place == 0 && b.K == 0) Sfx.Play("splash");
         }
 
+        // ------------------------------------------------------------------ Trick
+
+        const float TrickFeint = .12f, TrickStrike = .05f;
+
+        // A feint: he dips in as if to strike and pulls back (a fleeting copy of the dip left there); then the real jab
+        // from there, and the hop back out of reach. The pose of the jab is kept for the afterimage Evasive leaves.
+        void TrickHero(Foe t, int n)
+        {
+            evadeHold = kindClock + TrickFeint + .16f;
+            if (!BlockLooks.Weight || doll == null)
+            {
+                Gesture(n == 3);
+                return;
+            }
+            bodyX.Set(.06f, 18, .11f, 4);
+            bodyLean.Set(.06f, 7, .11f, -1);
+            Sfx.Play("swish");
+            Anim.After(TrickFeint * .9f, () => Ghost(.45f, .22f));
+            Anim.After(TrickFeint, () => BodyFor("trick", false, n, n == 3, null));
+            Anim.After(TrickFeint + .1f, () =>
+            {
+                trickSnap = CopySnap(doll?.Snapshot());
+                if (trickSnap == null || hero.Body == null) return;
+                var b = hero.Body.transform;
+                trickPos = b.position;
+                trickRot = b.rotation;
+                trickScale = b.lossyScale;
+                trickAt = kindClock;
+            });
+        }
+
+        // The jab lands: a quick thin stab, a lilac glint, a few scraps.
+        void TrickLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            float x = t.X - FoeWidth(t) * .22f, y = t.Aim + Random.Range(-10, 6f);
+            Fx.Stab(world, x, y, 1, 0xf3ecff);
+            Core(x, y, .32f + .06f * s, 0xf3ecff);
+            Sparks(x, y, 3 + s, 0, 40, 0xcbb0ee, 600);
+            Scraps(x + 6, y, BitsOf(t), 2 + 2 * s, -10, 40, 280);
+            Takes(t, b, 0xf3ecff);
+            if (b.Place == 0) Sfx.Play("slash");
+        }
+
+        // --- Evasive: a pale paper copy of him left behind, there and not there, while it lasts (any source) ---
+
+        Sprite trickSnap;
+        Vector3 trickPos, trickScale;
+        Quaternion trickRot;
+        float trickAt = -9, evadeHold;
+        GameObject evade;
+        SpriteRenderer evadeR;
+        Texture2D evadeTex;
+        float evadeAge, evadeOff;
+        Vector3 evadeAt;
+        static readonly Color Lilac = new Color(.8f, .72f, 1f);
+
+        // An afterimage of our own (the doll's snapshots are a ring of four that later blows write over).
+        Sprite CopySnap(Sprite src)
+        {
+            if (src == null) return null;
+            var tx = src.texture;
+            if (doll != null && hero.Body != null && src == hero.Body.sprite) return null;
+            if (evadeTex == null || evadeTex.width != tx.width || evadeTex.height != tx.height || evadeTex.format != tx.format || evadeTex.mipmapCount != tx.mipmapCount)
+            {
+                if (evadeTex != null) Object.Destroy(evadeTex);
+                evadeTex = new Texture2D(tx.width, tx.height, tx.format, tx.mipmapCount, true)
+                    { filterMode = tx.filterMode, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave, name = "paper hero trick" };
+                evadeTex.Apply(false, true);
+            }
+            Graphics.CopyTexture(tx, evadeTex);
+            var r = src.rect;
+            return Sprite.Create(evadeTex, r, new Vector2(src.pivot.x / r.width, src.pivot.y / r.height), src.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+        }
+
+        void StepEvade(float dt)
+        {
+            var has = HeroHas("evasive");
+            if (evade == null)
+            {
+                if (has == true && !f.Over && kindClock >= evadeHold) MakeEvade();
+                return;
+            }
+            evadeAge += dt;
+            float pop = Mathf.Min(1, evadeAge / .15f);
+            // breathing in and out of sight, a quick flicker now and then
+            float a = .5f + .1f * Mathf.Sin(evadeAge * 4.5f);
+            float fl = Mathf.Repeat(evadeAge, 1.4f);
+            if (fl > 1.2f) a *= .45f + .55f * Mathf.Abs(Mathf.Cos((fl - 1.2f) * 31));
+            var light = hero.Light;
+            evadeR.color = new Color(light.r * Lilac.r, light.g * Lilac.g, light.b * Lilac.b, a * pop);
+            evade.transform.position = evadeAt + new Vector3(Mathf.Sin(evadeAge * 2.1f) * 2.5f / Design.PixelsPerUnit, 0, 0);
+            evadeR.sortingOrder = hero.Order - 1;
+            if (has == false || f.Over)
+            {
+                evadeOff += dt;
+                if (evadeOff > .1f) TearEvade();
+            }
+            else evadeOff = 0;
+        }
+
+        void MakeEvade()
+        {
+            if (hero.Body == null) return;
+            Sprite snap;
+            Vector3 pos, scale;
+            Quaternion rot;
+            if (trickSnap != null && kindClock - trickAt < 1.5f)
+            {
+                snap = trickSnap;
+                pos = trickPos;
+                rot = trickRot;
+                scale = trickScale;
+            }
+            else
+            {
+                snap = doll != null ? CopySnap(doll.Snapshot()) : null;
+                if (snap == null) snap = hero.Body.sprite;
+                var b = hero.Body.transform;
+                pos = b.position + new Vector3(-36f / Design.PixelsPerUnit, 0, 0);
+                rot = b.rotation;
+                scale = b.lossyScale;
+            }
+            trickSnap = null;
+            evade = new GameObject("evasive afterimage");
+            evade.transform.SetParent(world, false);
+            evadeR = evade.AddComponent<SpriteRenderer>();
+            evadeR.sprite = snap;
+            evadeR.sharedMaterial = hero.Body.sharedMaterial;
+            Fx.BindTexture(evadeR);
+            evadeR.sortingOrder = hero.Order - 1;
+            evade.transform.SetPositionAndRotation(pos, rot);
+            evade.transform.localScale = scale;
+            evadeAt = pos;
+            evadeAge = 0;
+            evadeOff = 0;
+        }
+
+        // Evasive over: the copy tears away sideways and is gone, a few lilac scraps falling.
+        void TearEvade()
+        {
+            var go = evade;
+            var r = evadeR;
+            evade = null;
+            evadeR = null;
+            if (go == null) return;
+            var c = r.color;
+            var s0 = go.transform.localScale;
+            var at = Design.FromWorld(go.transform.position);
+            Scraps(at.x, at.y - hero.TopY * .5f, new[] { 0xcbb0eeL, 0xf3ecffL, 0x9a86c8L }, 6, 180, 60, 220);
+            Anim.Float(0, 1, .25f, u =>
+            {
+                if (go == null) return;
+                go.transform.localScale = new Vector3(s0.x * (1 - .8f * u), s0.y * (1 + .05f * u), s0.z);
+                r.color = new Color(c.r, c.g, c.b, c.a * (1 - u));
+            }, Ease.QuadIn).OnComplete(() => { if (go != null) Object.Destroy(go); });
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static void Kinds2()
         {
+            Looks["trick"] = new MoveLook
+            {
+                Plays = "a feint (he dips in and pulls back, a fleeting copy of the dip left there), then a quick jab and a hop back; while Evasive lasts a pale lilac paper copy of him stays where he struck, breathing in and out of sight, and tears away when it ends",
+                Owns = true,
+                LeadOf = n => TrickFeint + TrickStrike,
+                Hero = (fx, t, n) => fx.TrickHero(t, n),
+                Land = (fx, t, e, b) => fx.TrickLand(t, e, b),
+            };
             Looks["tidal_wave"] = new MoveLook
             {
                 Plays = "water wells up at his feet into a paper wave that rolls down the whole line, breaking over each monster as it is hit and smaller at each; past the last it sinks, and a wash slides back along the ground to heal him",
