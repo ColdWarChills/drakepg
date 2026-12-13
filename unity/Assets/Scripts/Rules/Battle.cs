@@ -888,6 +888,9 @@ namespace Drakepg.Rules
 
         Stats StatsOf(string side) => side == "player" ? Player.Stats : Enemy.Def.Stats;
 
+        /// <summary>The stat a side's hit gains from: the hero's class stat whatever the type (one Power), a monster's by the hit's type.</summary>
+        double HitStatOf(string side, string type) => side == "player" ? Player.HitStat(Player.Stats, Player.ClassDef) : Player.StatFor(StatsOf(side), type);
+
         double[] RollOf(string side)
         {
             if (side == "player") return Player.WeaponDamage;
@@ -918,7 +921,7 @@ namespace Drakepg.Rules
         double BaseHit(string side, string type)
         {
             var r = RollOf(side);
-            return (r[0] + r[1]) / 2 + Math.Floor(Player.StatFor(StatsOf(side), type) * B.StatDamageScale);
+            return (r[0] + r[1]) / 2 + Math.Floor(HitStatOf(side, type) * B.StatDamageScale);
         }
 
         (double mult, string effect) ElementMultiplier(string target, string element)
@@ -939,7 +942,7 @@ namespace Drakepg.Rules
 
         /// <summary>A hit before armor: the roll plus the stat bonus, times the move's power.</summary>
         double RawHit(string source, string damageType, double roll, double power) =>
-            (roll + Math.Floor(Player.StatFor(StatsOf(source), damageType) * B.StatDamageScale)) * power;
+            (roll + Math.Floor(HitStatOf(source, damageType) * B.StatDamageScale)) * power;
 
         struct Landing
         {

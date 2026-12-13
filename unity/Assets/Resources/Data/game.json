@@ -609,6 +609,11 @@
     "end": 1
    },
    "mainStat": "str",
+   "statPlan": [
+    "str",
+    "str",
+    "end"
+   ],
    "weapon": "training_sword",
    "armor": "travel_garb",
    "skills": [
@@ -894,6 +899,11 @@
     "end": 1
    },
    "mainStat": "int",
+   "statPlan": [
+    "int",
+    "int",
+    "end"
+   ],
    "weapon": "worn_staff",
    "armor": "novice_robe",
    "skills": [
@@ -1180,6 +1190,11 @@
     "str": 1
    },
    "mainStat": "dex",
+   "statPlan": [
+    "dex",
+    "dex",
+    "str"
+   ],
    "weapon": "rusty_dagger",
    "armor": "travel_garb",
    "skills": [

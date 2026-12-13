@@ -111,6 +111,7 @@ export const CLASSES: ClassDef[] = [
     stats: { str: 8, int: 2, dex: 5, end: 7 },
     growth: { str: 2, end: 1 },
     mainStat: 'str',
+    statPlan: ['str', 'str', 'end'],
     weapon: 'training_sword',
     armor: 'travel_garb',
     skills: [
@@ -145,6 +146,7 @@ export const CLASSES: ClassDef[] = [
     stats: { str: 2, int: 9, dex: 5, end: 6 },
     growth: { int: 1, end: 1 },
     mainStat: 'int',
+    statPlan: ['int', 'int', 'end'],
     weapon: 'worn_staff',
     armor: 'novice_robe',
     skills: [
@@ -179,6 +181,7 @@ export const CLASSES: ClassDef[] = [
     stats: { str: 6, int: 2, dex: 9, end: 5 },
     growth: { dex: 1, str: 1 },
     mainStat: 'dex',
+    statPlan: ['dex', 'dex', 'str'],
     weapon: 'rusty_dagger',
     armor: 'travel_garb',
     skills: [

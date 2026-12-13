@@ -21,14 +21,6 @@ namespace Drakepg.Rules
             ["rogue"] = new[] { "hunting_knife", "leather_armor", "leather_cap", "leather_gloves", "leather_leggings", "leather_boots" },
         };
 
-        /// <summary>Stat points as the playthrough bot and the chapter starts spend them (DevTools).</summary>
-        static readonly Dictionary<string, string[]> Plan = new Dictionary<string, string[]>
-        {
-            ["warrior"] = new[] { "str", "str", "end" },
-            ["mage"] = new[] { "int", "int", "end" },
-            ["rogue"] = new[] { "dex", "dex", "str" },
-        };
-
         /// <summary>One row of the table: a monster, where he meets it, at which hero level, in which gear.</summary>
         public sealed class Meet
         {
@@ -59,13 +51,11 @@ namespace Drakepg.Rules
             return list;
         }
 
-        /// <summary>A hero of the class at `level` (points spent by the plan), in the starting weapon or the chapter 1 set, with `potions` Health Potions.</summary>
+        /// <summary>A hero of the class at `level` (points placed by the class's list), in the starting weapon or the chapter 1 set, with `potions` Health Potions.</summary>
         public static Player Hero(string cls, int level, bool shop, int potions)
         {
             var p = Player.CreateNew("Bot", cls);
-            DevTools.AddLevels(p, level - 1);
-            var plan = Plan[cls];
-            for (int i = 0; p.Data.StatPoints > 0; i++) p.SpendStatPoint(plan[i % plan.Length]);
+            DevTools.AddLevels(p, level - 1); // each level's points go by the class's list (ClassDef.StatPlan)
             if (shop)
                 foreach (var id in Chapter1[cls])
                 {

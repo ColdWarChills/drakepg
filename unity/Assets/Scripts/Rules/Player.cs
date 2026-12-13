@@ -408,7 +408,27 @@ namespace Drakepg.Rules
 
         public double CritChance => B.BaseCritChance + Stats.Dex * B.CritPerDex + CritBonus;
 
-        public double StatForType(string type) => StatFor(Stats, type);
+        /// <summary>
+        /// The stat a hero's hit gains from: since 2026-12-13 always the class's own stat (ClassDef.MainStat), whatever
+        /// weapon is in the hand ("one Power"). `type` is kept for callers; the hit's type still picks the monster's defence.
+        /// </summary>
+        public double StatForType(string type) => HitStat(Stats, ClassDef);
+
+        /// <summary>The stat a hero's hits gain from: the class's own (warrior STR, mage INT, rogue DEX).</summary>
+        public static double HitStat(Stats stats, ClassDef cls) => stats[cls.MainStat];
+
+        /// <summary>
+        /// The sheet's Power: the average plain weapon hit before the monster's armor (with the set's damage bonus).
+        /// A block's power 1.0 is this hit (src/data/blocks.ts).
+        /// </summary>
+        public double Power
+        {
+            get
+            {
+                var r = AttackRange;
+                return JsMath.Round((r[0] + r[1]) / 2 * (1 + DamageBonus));
+            }
+        }
 
         public double[] AttackRange
         {
@@ -505,6 +525,24 @@ namespace Drakepg.Rules
             return true;
         }
 
+        /// <summary>
+        /// Every unplaced point goes where the class's list says (ClassDef.StatPlan, in turn from its start); the hero never
+        /// places them by hand. Called on each level gained and on load; points placed by hand earlier stay where they are.
+        /// </summary>
+        public void PlaceStatPoints()
+        {
+            var plan = ClassDef.StatPlan;
+            if (plan == null || plan.Count == 0) return;
+            for (int i = 0; Data.StatPoints > 0; i++) SpendStatPoint(plan[i % plan.Count]);
+        }
+
+        /// <summary>Every placed point back as a point to place, free (the bots' hand-placed test builds).</summary>
+        public void UnplaceStatPoints()
+        {
+            foreach (var k in Stat.Keys) TakeBack(k, Math.Floor(PlacedPoints(k)));
+            ClampVitals();
+        }
+
         /// <summary>A stat with no placed points: the class's start plus its growth for every level up. Placed points sit on top.</summary>
         public double StatFloor(string stat)
         {
@@ -572,13 +610,8 @@ namespace Drakepg.Rules
             var uses = new List<StatUse>();
             if (stat != Stat.End)
             {
-                if (DamageStat(WeaponDamageType) == stat) uses.Add(new StatUse { Tag = "damage" });
-                else
-                {
-                    string TypeOf(SkillDef s) => s.DamageType == null || s.DamageType == "weapon" ? WeaponDamageType : s.DamageType;
-                    var skills = KnownSkills.Count(s => s.Kind == "damage" && DamageStat(TypeOf(s)) == stat);
-                    if (skills > 0) uses.Add(new StatUse { Tag = "skills", Count = skills });
-                }
+                // One Power (2026-12-13): every hit, weapon or skill, gains from the class's own stat.
+                if (ClassDef.MainStat == stat) uses.Add(new StatUse { Tag = "damage" });
             }
             if (stat == Stat.Int)
             {
@@ -640,6 +673,7 @@ namespace Drakepg.Rules
                 var growth = ClassDef.Growth;
                 foreach (var key in Stat.Keys) Data.BaseStats[key] += growth.TryGetValue(key, out var g) ? g : 0;
                 Data.StatPoints += B.StatPointsPerLevel;
+                PlaceStatPoints();
                 gained += 1;
             }
             if (Level >= B.MaxLevel) Data.Xp = 0;
