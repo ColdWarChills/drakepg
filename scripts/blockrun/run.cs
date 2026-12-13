@@ -12,6 +12,9 @@
 //            orders=1: the Heavy Pouch at each slot order of the starting kinds, with and without it, instead)
 //   class=warrior|mage|rogue  tier=1|2  bot=idle|plain|good  roads=200  seed=30000  road=thornwood   (omit = all)
 //   kinds=a,b,c  special=id  weapon=id  charms=a,b      the build (needs class=; the rest stays the class's start); mode=main: books only
+//   wield=<weapon kind>  wielditem=<item id>          mode=main: every hero swings that kind's way with his own item / holds that item
+//   hits.<class>=x                                     the class's number on its own kinds' and Specials' hits
+//   w.<weapon id>.<number field>=value                 a block weapon's own numbers, e.g. w.darts.odds=0.2 w.staff.power=0.25
 //   <any number field of BlockData>=value             e.g. drop=1.5 slots=9 play=1.1
 //   tier<N>.level=n  tier<N>.hp=x                      a tier's level shift and HP scale
 using System;
@@ -58,6 +61,8 @@ class Run
                 case "orders": orders = value == "1" || value == "true"; break;
                 case "fights": fights = int.Parse(value); break;
                 case "drink": drink = Num(value); break;
+                case "wield": BlockMainBots.Wield = value; break;
+                case "wielditem": BlockMainBots.WieldItem = value; break;
                 default:
                     if (key.StartsWith("main."))
                     {
@@ -68,6 +73,23 @@ class Run
                         else if (part[2] == "each") sc.Each = Num(value);
                         else if (part[2] == "most") sc.Most = (int)Num(value);
                         else throw new Exception("unknown " + key);
+                        break;
+                    }
+                    if (key.StartsWith("hits."))
+                    {
+                        // hits.<class>=x: the class's number on its own hits (BlockClass.Hits).
+                        b.Classes[key.Substring(5)].Hits = Num(value);
+                        break;
+                    }
+                    if (key.StartsWith("w."))
+                    {
+                        // w.<weapon id>.<number field>=value: a block weapon's own numbers (swing, power, strikes, odds ...).
+                        var part = key.Split('.');
+                        var wpn = b.Classes.Values.SelectMany(c => c.Weapons).FirstOrDefault(x => x.Id == part[1]) ?? throw new Exception("unknown weapon " + part[1]);
+                        var wf = typeof(BlockWeapon).GetFields().FirstOrDefault(x => string.Equals(x.Name, part[2], StringComparison.OrdinalIgnoreCase)) ?? throw new Exception("unknown " + key);
+                        if (wf.FieldType == typeof(int)) wf.SetValue(wpn, (int)Num(value));
+                        else if (wf.FieldType == typeof(double)) wf.SetValue(wpn, Num(value));
+                        else throw new Exception("not a number field: " + key);
                         break;
                     }
                     if (key.StartsWith("cast."))

@@ -175,6 +175,22 @@ export const ITEMS: ItemDef[] = [
     size: 0.45,
     kind: 'wand',
   },
+  {
+    id: 'darts',
+    type: 'weapon',
+    tier: 1,
+    name: 'Darts',
+    description: 'Found on the Thornwood road. Thrown from the shoulder.',
+    price: 15,
+    // The rusty dagger's numbers: the rogue opens the road II chest with it in hand.
+    damage: [4, 7],
+    damageType: 'pierce',
+    art: 'wpn_darts',
+    grip: 0.65,
+    size: 0.3,
+    stats: { dex: 1 },
+    kind: 'darts',
+  },
 
   // Shop weapons
   {
@@ -236,6 +252,22 @@ export const ITEMS: ItemDef[] = [
     size: 0.32,
     stats: { dex: 1 },
     kind: 'dagger',
+  },
+  {
+    id: 'trapper_darts',
+    type: 'weapon',
+    tier: 1,
+    name: "Trapper's Darts",
+    description: 'Thrown from the shoulder. The hunting knife\'s weight, in three.',
+    price: 110,
+    // The Hunting Knife's numbers, sold beside it, so Darts stay a choice in chapter 1.
+    damage: [6, 10],
+    damageType: 'pierce',
+    art: 'wpn_darts',
+    grip: 0.65,
+    size: 0.32,
+    stats: { dex: 1 },
+    kind: 'darts',
   },
 
   // Ash Imp drops (Fire): good against the Thornwood, which burns.

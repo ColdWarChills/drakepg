@@ -1481,6 +1481,7 @@
   "axe": "sword_ready",
   "hammer": "hammer_ready",
   "dagger": "dagger_ready",
+  "darts": "dagger_ready",
   "staff": "staff_ready",
   "wand": "wand_ready"
  },
@@ -1619,6 +1620,26 @@
    "kind": "wand"
   },
   {
+   "id": "darts",
+   "type": "weapon",
+   "tier": 1,
+   "name": "Darts",
+   "description": "Found on the Thornwood road. Thrown from the shoulder.",
+   "price": 15,
+   "damage": [
+    4,
+    7
+   ],
+   "damageType": "pierce",
+   "art": "wpn_darts",
+   "grip": 0.65,
+   "size": 0.3,
+   "stats": {
+    "dex": 1
+   },
+   "kind": "darts"
+  },
+  {
    "id": "iron_sword",
    "type": "weapon",
    "tier": 1,
@@ -1694,6 +1715,26 @@
     "dex": 1
    },
    "kind": "dagger"
+  },
+  {
+   "id": "trapper_darts",
+   "type": "weapon",
+   "tier": 1,
+   "name": "Trapper's Darts",
+   "description": "Thrown from the shoulder. The hunting knife's weight, in three.",
+   "price": 110,
+   "damage": [
+    6,
+    10
+   ],
+   "damageType": "pierce",
+   "art": "wpn_darts",
+   "grip": 0.65,
+   "size": 0.32,
+   "stats": {
+    "dex": 1
+   },
+   "kind": "darts"
   },
   {
    "id": "cinder_fang",
@@ -10266,6 +10307,7 @@
        "recall_scroll",
        "iron_sword",
        "hunting_knife",
+       "trapper_darts",
        "oak_staff",
        "leather_armor",
        "leather_cap",
@@ -15879,6 +15921,9 @@
    "dagger": {
     "turn": 0
    },
+   "darts": {
+    "turn": 0
+   },
    "staff": {
     "turn": 0
    },
@@ -16539,6 +16584,7 @@
   },
   "classes": {
    "warrior": {
+    "hits": 0.8,
     "points": {
      "str": 6
     },
@@ -16824,7 +16870,7 @@
       "text": "Swings go through. A run of 3 hits 15% harder.",
       "reach": "through",
       "swing": 2.3,
-      "power": 0.26,
+      "power": 0.36,
       "run": 3,
       "bonus": 0.15
      },
@@ -16836,7 +16882,7 @@
       "text": "Near. Slow, heavy swings. A run of 2 hits 50% harder.",
       "reach": "near",
       "swing": 3,
-      "power": 0.3,
+      "power": 0.38,
       "run": 2,
       "bonus": 0.5
      }
@@ -16887,6 +16933,7 @@
     ]
    },
    "mage": {
+    "hits": 1.07,
     "points": {},
     "kinds": [
      {
@@ -17219,7 +17266,7 @@
       "text": "Near. A bolt that lands brings the next block sooner.",
       "reach": "near",
       "swing": 2.4,
-      "power": 0.27,
+      "power": 0.22,
       "boltHaste": true
      },
      {
@@ -17230,7 +17277,7 @@
       "text": "Near. Quick bolts. A Special drops 2 of your first kind.",
       "reach": "near",
       "swing": 1.5,
-      "power": 0.24,
+      "power": 0.175,
       "burst": 2
      }
     ],
@@ -17280,6 +17327,7 @@
     ]
    },
    "rogue": {
+    "hits": 1.26,
     "points": {
      "dex": 2,
      "end": 3
@@ -17602,8 +17650,22 @@
       "reach": "through",
       "swing": 2.1,
       "strikes": 2,
-      "power": 0.15,
+      "power": 0.08,
       "singleHaste": true
+     },
+     {
+      "id": "darts",
+      "name": "Darts",
+      "item": "darts",
+      "icon": "arrow",
+      "text": "Far. Two darts; one that lands may Poison (25%).",
+      "reach": "far",
+      "swing": 2.1,
+      "strikes": 2,
+      "power": 0.15,
+      "status": "poison",
+      "odds": 0.25,
+      "turns": 3
      }
     ],
     "start": {
@@ -17633,8 +17695,8 @@
      ],
      [
       {
-       "type": "kind",
-       "id": "knives"
+       "type": "weapon",
+       "id": "darts"
       },
       {
        "type": "special",

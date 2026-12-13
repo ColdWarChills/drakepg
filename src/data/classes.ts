@@ -31,6 +31,7 @@ export const READY_POSE: Record<WeaponKind, string> = {
   axe: 'sword_ready',
   hammer: 'hammer_ready',
   dagger: 'dagger_ready',
+  darts: 'dagger_ready', // until a throwing stance is drawn
   staff: 'staff_ready',
   wand: 'wand_ready',
 };

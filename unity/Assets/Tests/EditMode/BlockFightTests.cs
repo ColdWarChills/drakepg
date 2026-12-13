@@ -75,9 +75,10 @@ namespace Drakepg.Tests
             CollectionAssert.AreEqual(new[] { 1 }, f.Row);
         }
 
-        [TestCase("mage", true, 14)]
-        [TestCase("mage", false, 17)]
-        [TestCase("warrior", true, 21)]
+        // The class numbers on its own hits (BlockClass.Hits: mage 1.07, warrior 0.8) are in these.
+        [TestCase("mage", true, 15)]
+        [TestCase("mage", false, 18)]
+        [TestCase("warrior", true, 17)]
         public void Triple(string cls, bool slow, int expected)
         {
             var f = Fight(cls);
@@ -95,7 +96,7 @@ namespace Drakepg.Tests
             f.Play(0);
             f.Advance(.5, false);
             f.Play(0);
-            Assert.AreEqual(12, f.Events.Single(e => e.Kind == "hit").Damage);
+            Assert.AreEqual(15, f.Events.Single(e => e.Kind == "hit").Damage); // rogue's hits x1.26
         }
 
         [Test] public void CutPaysNowWhilePoisonLasts()
@@ -153,13 +154,13 @@ namespace Drakepg.Tests
         {
             var f = Fight(board: true);
             f.Advance(2.4, false);
-            Assert.AreEqual(3, f.Events.Single(e => e.Kind == "hit").Damage);
+            Assert.AreEqual(2, f.Events.Single(e => e.Kind == "hit").Damage); // the staff's bolt 0.22
             Assert.AreEqual(2.95, f.Drop, .001);
             f.Advance(.05, true);
             Set(f, 1, 1, 2, 1, 2);
             Assert.AreEqual(1, f.Match);
             Assert.IsTrue(f.Fire());
-            Assert.AreEqual(20, f.Events.Single(e => e.Kind == "hit").Damage);
+            Assert.AreEqual(21, f.Events.Single(e => e.Kind == "hit").Damage); // mage hits x1.07
             CollectionAssert.AreEqual(new[] { 1, 2 }, f.Row);
             Assert.AreEqual(0, f.PocketRest);
         }

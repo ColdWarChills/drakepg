@@ -78,6 +78,9 @@ export const BLOCKS = {
   },
   classes: {
     warrior: {
+      // hits: one number on the class's own kinds' and Specials' hits (BlockClass.Hits), set with the weapon kinds above so the
+      // class's own weapon wins the Thornheart as before.
+      hits: 0.8,
       points: { str: 6 },
       kinds: [
         { id: 'strike', name: 'Strike', icon: 'skill_heavy_strike', dye: 0xf3a168, text: 'Through. Runs may Shock; harder on a Weakened foe.', reach: 'through',
@@ -122,10 +125,11 @@ export const BLOCKS = {
           payoff: { status: 'chill', bonus: 0.5 } },
       ],
       weapons: [
-        { id: 'sword', name: 'Sword', item: 'training_sword', icon: 'sword', text: 'Swings go through. A run of 3 hits 15% harder.', reach: 'through', swing: 2.3, power: 0.26, run: 3, bonus: 0.15 },
-        // Slower, heavier swings. Its item has the sword's damage roll. Job 2b: the swing is 0.30 (was 0.34, the sword's damage
-        // a second): with +50% on a pair the plain bot won the tier II road 17 points more than with the sword.
-        { id: 'axe', name: 'Axe', item: 'briar_axe', icon: 'claw', text: 'Near. Slow, heavy swings. A run of 2 hits 50% harder.', reach: 'near', swing: 3.0, power: 0.30, run: 2, bonus: 0.5 },
+        // Weapon kinds even (any class holds any kind, 2026-12-13): powers set by the bots against the Thornheart so no kind
+        // beats a class's own weapon by more than 10 points and none falls more than about 17 below it (art/tests/loop/even).
+        { id: 'sword', name: 'Sword', item: 'training_sword', icon: 'sword', text: 'Swings go through. A run of 3 hits 15% harder.', reach: 'through', swing: 2.3, power: 0.36, run: 3, bonus: 0.15 },
+        // Slower, heavier swings. Its item has the sword's damage roll.
+        { id: 'axe', name: 'Axe', item: 'briar_axe', icon: 'claw', text: 'Near. Slow, heavy swings. A run of 2 hits 50% harder.', reach: 'near', swing: 3.0, power: 0.38, run: 2, bonus: 0.5 },
       ],
       start: { kinds: ['strike', 'guard', 'shout'], special: 'breaker', weapon: 'sword', charms: [] },
       // What the chest of tier I and tier II gives, in order: { type: kind|special|weapon|charm, id }.
@@ -135,6 +139,7 @@ export const BLOCKS = {
       ],
     },
     mage: {
+      hits: 1.07,
       points: {},
       kinds: [
         { id: 'fire', name: 'Fire', icon: 'skill_ember_bolt', dye: 0xff9164, text: 'Fire, far. Runs may Burn; harder on a Weakened foe.', reach: 'far',
@@ -179,10 +184,9 @@ export const BLOCKS = {
           payoff: { status: 'chill', bonus: 0.5 } },
       ],
       weapons: [
-        { id: 'staff', name: 'Staff', item: 'worn_staff', icon: 'spark', text: 'Near. A bolt that lands brings the next block sooner.', reach: 'near', swing: 2.4, power: 0.27, boltHaste: true },
-        // Quick, light bolts. Its item has the staff's damage in one hand. Job 2b: a bolt is 0.24 (was 0.17, the staff's damage
-        // a second): with no bolt haste the plain bot won the tier II road 18 points less than with the staff.
-        { id: 'wand', name: 'Wand', item: 'briar_wand', icon: 'star', text: 'Near. Quick bolts. A Special drops 2 of your first kind.', reach: 'near', swing: 1.5, power: 0.24, burst: 2 },
+        { id: 'staff', name: 'Staff', item: 'worn_staff', icon: 'spark', text: 'Near. A bolt that lands brings the next block sooner.', reach: 'near', swing: 2.4, power: 0.22, boltHaste: true },
+        // Quick, light bolts. Its item has the staff's damage in one hand.
+        { id: 'wand', name: 'Wand', item: 'briar_wand', icon: 'star', text: 'Near. Quick bolts. A Special drops 2 of your first kind.', reach: 'near', swing: 1.5, power: 0.175, burst: 2 },
       ],
       start: { kinds: ['fire', 'wind', 'support'], special: 'firestorm', weapon: 'staff', charms: [] },
       chests: [
@@ -191,6 +195,7 @@ export const BLOCKS = {
       ],
     },
     rogue: {
+      hits: 1.26,
       points: { dex: 2, end: 3 },
       kinds: [
         { id: 'poison', name: 'Poison', icon: 'skill_envenom', dye: 0xadd96b, text: 'Far. A light hit that may Poison; a run of 3 always does.', reach: 'far',
@@ -227,12 +232,16 @@ export const BLOCKS = {
           pattern: [2, 1, 2], power: [1.0], element: 'dark', status: 'evasive', self: true, turns: [2], pull: [2],
           payoff: { status: 'marked', bonus: 0.5 } },
       ],
-      weapons: [{ id: 'dagger', name: 'Dagger', item: 'rusty_dagger', icon: 'fast', text: 'Through. Two strikes; a single block brings the next sooner.', reach: 'through', swing: 2.1, strikes: 2, power: 0.15, singleHaste: true }],
+      weapons: [{ id: 'dagger', name: 'Dagger', item: 'rusty_dagger', icon: 'fast', text: 'Through. Two strikes; a single block brings the next sooner.', reach: 'through', swing: 2.1, strikes: 2, power: 0.08, singleHaste: true },
+        // BOOKS_SPEC section 4: the dagger's rhythm, thrown (its single-block haste is worth more than Poison, so its strikes are lighter). status / odds / turns: a dart that lands may set the status (rolled per dart).
+        { id: 'darts', name: 'Darts', item: 'darts', icon: 'arrow', text: 'Far. Two darts; one that lands may Poison (25%).', reach: 'far',
+          swing: 2.1, strikes: 2, power: 0.15, status: 'poison', odds: 0.25, turns: 3 },
+      ],
       start: { kinds: ['poison', 'cut', 'trick'], special: 'ambush', weapon: 'dagger', charms: [] },
-      // The rogue has no second weapon kind yet (it needs new art): Knives stands in on tier II.
+      // Tier II brings Darts, the rogue's second weapon kind (BOOKS_SPEC section 4; Knives stood in before and is now a book only).
       chests: [
         [{ type: 'kind', id: 'bandage' }, { type: 'charm', id: 'heavy_pouch' }, { type: 'charm', id: 'scouts_horn' }],
-        [{ type: 'kind', id: 'knives' }, { type: 'special', id: 'death_mark' }, { type: 'kind', id: 'expose' }, { type: 'charm', id: 'echo_stone' }],
+        [{ type: 'weapon', id: 'darts' }, { type: 'special', id: 'death_mark' }, { type: 'kind', id: 'expose' }, { type: 'charm', id: 'echo_stone' }],
       ],
     },
   },
