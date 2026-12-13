@@ -1384,7 +1384,7 @@ The designer asked for one place to see every change and react to it ("a page fo
 - **Our side:** one file an entry in `docs/review/entries/`, one a reply in `docs/review/replies/`, so chats on several branches never collide; `python scripts/review_add.py` writes them and copies media into `docs/review/media/` (git-ignored: pictures and clips stay on this PC).
 - **Found on the way:** the dev server watched everything in the checkout: the eight worktrees under `.claude/` (Unity caches included) and `.sim/` (script output and an audio lab, about 30,000 files). With both it did not settle within six minutes and the codex stayed blank; with `.claude/` alone left out, a cold start still took about a minute (the event loop stalled up to 9 s at a time). `server.watch.ignored` in `vite.config.ts` now leaves both out: 127 watched folders against 2,657, and the Review page shows 1.6 s after a cold start (measured 2026-12-13).
 
-## The loop, step 1: the smallest loop in the block build (2026-12-12 to 12-13, unity-port d1a6eb0..7f0c105)
+## The loop, step 1: the smallest loop in the block build (2026-12-12 to 12-13, unity-port d1a6eb0..c338879)
 
 What he plays: `play_blocks.bat`, a class, one page for the build, the Thornwood road (two chains of monsters, a campfire, an end fight, a chest), equip the find, go again one tier up. No save. The design sheet is `docs/LOOP_STEP1.md`.
 
@@ -1395,6 +1395,6 @@ Built by workers with Claude as overseer (his words: written work beside the bui
 - **Job 3, the pages** (`f585e06`): the class pick, the build page, the road panel, the stop and chest cards, the 9-slot Board mode.
 - **Job 4, the visuals** (`381d803`): a look per kind and Special, the run-in and walk-off, the slowed last blow, the campfire, the chest; a fix for chain deaths folding off screen.
 - **Job 5a, the strengths** (`231dcc2`): Bash lighter, Scout's Horn's pair inside the opening six, Heavy Pouch kept at 5 / 3 / 1 on purpose (4 / 3 / 2 tried and dropped). By the bots 13 of 21 drops change play, 7 a little.
-- **Job 5b, fixes and a played session** (`c48dc51`, `7f0c105`): the dead monster's cast bar, FINISH!, the white flash, the chest's glow, the campfire's ring, the title after Resume, the cleaver's picture for the Briar Axe, "You turned back"; the page shows the bag by slot and a worn charm's line. The loop played through the page on every class in the editor; the block build made at 05:59 on 12-13 (never started by Claude).
+- **Job 5b, fixes and a played session** (`c48dc51`, `7f0c105`, `c338879`): the dead monster's cast bar, FINISH!, the white flash, the chest's glow, the campfire's ring, the title after Resume, the cleaver's picture for the Briar Axe, "You turned back"; the page shows the bag by slot and a worn charm's line. The loop played through the page on every class in the editor; the block build made at 06:12 on 12-13 (never started by Claude).
 
 EditMode 489 / 489. The story game and its save are untouched. Everything he can react to is on the review page (job names "the loop: ...").
