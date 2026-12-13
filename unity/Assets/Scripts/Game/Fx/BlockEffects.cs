@@ -649,6 +649,7 @@ namespace Drakepg
                     case "tick":
                         bool foeTick = e.Target == "enemy";
                         float tx = foeTick ? on.X : home, ty = foeTick ? on.Aim : chest;
+                        if (foeTick && e.Status == "bleed") ShedRibbon(on);
                         Fx.StatusPuff(world, tx, ty, Db.Status(e.Status).Tint ?? 0xff9944);
                         // A tick can be a heal (Regen): show the heal, never a "0".
                         if (e.Heal > 0 && e.Damage <= 0)

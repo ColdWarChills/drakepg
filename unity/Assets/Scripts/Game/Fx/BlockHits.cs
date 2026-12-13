@@ -347,6 +347,8 @@ namespace Drakepg
             public bool Drops;
             /// <summary>Grows down its picture over this many seconds to `DripTo` times its length (a poison drip).</summary>
             public float Drip, DripTo = 1, Next;
+            /// <summary>A Bleed ribbon (one drops off at each tick).</summary>
+            public bool Ribbon;
             /// <summary>The drops' colours (null: Poison's greens).</summary>
             public long[] Tints;
             /// <summary>Flaps in the wind: degrees each way and how fast (a torn strip).</summary>

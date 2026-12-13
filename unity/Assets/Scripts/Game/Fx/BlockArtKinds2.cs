@@ -137,6 +137,48 @@ namespace Drakepg
                     c.Fill(st, 0xff9a4d, 1);
                     break;
                 }
+                // --- Bleed (Rend, Hemorrhage) ---
+                case "ribbon":
+                case "ribbon_rim":
+                {
+                    // A thin torn red paper ribbon hanging from its top (the pivot, the canvas middle) 92 px down: a slight S,
+                    // a V cut at the end.
+                    float g = key == "ribbon_rim" ? 2.2f : 0;
+                    c = new Canvas(-14, -100, 14, 100);
+                    float wd = 6.5f + 2 * g;
+                    var body = Union(Segment(0, 0, 3, 30, wd, d), Segment(3, 30, -2, 60, wd, d), Segment(-2, 60, 1, 86, wd, d));
+                    var cut = Inside(d, Poly(-7, 96, 1, 82, 9, 96));
+                    var shape = Minus(body, cut);
+                    if (g > 0)
+                    {
+                        c.Fill(Minus(body, Inside(d, Poly(-5, 98, 1, 86, 7, 98))), 0xffffff, 1);
+                        break;
+                    }
+                    c.Fill(shape, 0xc8323c, 1);
+                    // the knot where it hangs on
+                    c.Fill(Inside(d, Poly(-5, -3, 5, -3, 4, 6, -4, 6)), 0x8a1e28, 1);
+                    break;
+                }
+                case "tear":
+                case "tear_rim":
+                {
+                    // A jagged tear rising from its foot (the pivot, the canvas middle) 90 px up: dark inside, a red edge.
+                    c = new Canvas(-20, -96, 20, 96);
+                    float[] ys = { 0, -12, -24, -36, -48, -60, -72, -84, -92 }, cx = { 0, 5, -3, 6, -2, 5, -3, 3, 0 },
+                        hw = { 0, 3, 5, 6.5f, 7, 6.5f, 5, 3, 0 };
+                    var pts = new List<float>();
+                    for (int i = 0; i < ys.Length; i++) { pts.Add(cx[i] + hw[i]); pts.Add(ys[i]); }
+                    for (int i = ys.Length - 2; i >= 1; i--) { pts.Add(cx[i] - hw[i]); pts.Add(ys[i]); }
+                    var slit = Inside(d, Poly(pts.ToArray()));
+                    if (key == "tear_rim")
+                    {
+                        c.Fill(Grow(slit, 5.5f), 0xffffff, 1);
+                        break;
+                    }
+                    c.Fill(Grow(slit, 2.5f), 0xd83a44, 1);
+                    c.Fill(slit, 0x2a1014, 1);
+                    break;
+                }
                 default:
                     return null;
             }

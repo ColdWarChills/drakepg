@@ -615,10 +615,157 @@ namespace Drakepg
             if (b.Place == 0) Sfx.Play("rip");
         }
 
+        // ------------------------------------------------------------------ Rend
+
+        static readonly float[] RendWind = { .1f, .12f, .15f };
+        const float RendStrike = .055f;
+        Vector2 ripAt;
+
+        // A low wind-up (the sword down where a chop would end), then ripped up through it to the raised pose: the attack
+        // played backwards, a red trail behind the blade's tip, the body lifted on the finish.
+        void RendHero(int n)
+        {
+            int s = Sz(n);
+            float w = RendWind[s];
+            if (!BlockLooks.Weight || doll == null)
+            {
+                Blow2("attack", w, RendStrike, .08f, 28 + 8 * s);
+                return;
+            }
+            Rip(w, RendStrike, .12f + .04f * s, .32f + .04f * s, 1 + s, 14 + 8 * s, 8 + 4 * s, 8 + 3 * s, .04f + .02f * s);
+        }
+
+        /// <summary>The attack backwards: into its low follow-through in `wind` s, up to the raised pose in `strike` s (the
+        /// card going in `travel` px and lifting `lift` px, leaning back `tilt` degrees), held `hold` s, home in `back` s.</summary>
+        int Rip(float wind, float strike, float hold, float back, int ghosts, float travel, float lift, float tilt, float squash)
+        {
+            int id = BodyStart();
+            if (doll == null) return id;
+            float impact = doll.ImpactOf("attack"), len = doll.Length("attack");
+            float low = Mathf.Lerp(impact, len, .3f), high = Mathf.Min(.3f, impact * .8f);
+            doll.Go("attack", low, wind);
+            bodyLean.Set(wind, tilt * .4f);
+            bodySq.Set(wind, squash);
+            bodyHop.Set(wind, 0);
+            At(id, wind, () =>
+            {
+                doll.Span(high, strike, 2);
+                bodyX.Set(strike, travel);
+                bodyHop.Set(strike, lift);
+                bodyLean.Set(strike, -tilt);
+                bodySq.Set(strike, -squash);
+            });
+            Ghosts(id, wind, strike, ghosts);
+            At(id, wind + strike, () =>
+            {
+                bodyHop.Set(hold, lift * .7f);
+                bodyLean.Set(hold, -tilt * .8f);
+                bodySq.Set(hold * .5f, 0);
+            });
+            At(id, wind + strike + hold, () =>
+            {
+                doll.Go("attack", len, back);
+                bodyX.Set(back * .5f, 0);
+                bodyHop.Set(back * .5f, 0);
+                bodyLean.Set(back * .6f, 0);
+                bodySq.Set(back * .3f, 0);
+            });
+            return id;
+        }
+
+        // The rip: a jagged red tear growing up through it, red scraps torn up and out.
+        void RendLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            float x = t.X - FoeWidth(t) * .12f, y = t.Aim + 34;
+            ripAt = new Vector2(x + 4, t.Aim - 4);
+            t.Paper?.Hit(x, y - 30, .3f + .25f * s, e.Element);
+            Core(x, y - 40, .3f * FlashOf[s], 0xffe0dc);
+            Tear(x, y, .85f + .2f * s, -8);
+            Scraps(x, y - 50, new[] { 0xc8323cL, 0x8a1e28L, t.Def.Look.Color }, 5 + 4 * s, -90, 35, 420 + 120 * s);
+            Sparks(x, y - 70, 2 + 2 * s, -90, 25, 0xffd0c8, 800);
+            Takes(t, b, 0xffe0dc);
+            if (b.Place == 0) Sfx.Play(s == 2 ? "rip" : "slash");
+        }
+
+        /// <summary>A jagged tear growing up from its foot (x, y) in a tenth of a second, held, then closing.</summary>
+        void Tear(float x, float y, float size, float deg)
+        {
+            var rim = Take("tear_rim", 0xfff6e2, 1, Fx.OrderFx + 1);
+            var main = Take("tear", 0xffffff, 1, Fx.OrderFx + 2);
+            foreach (var r in new[] { rim, main })
+            {
+                var rr = r;
+                Play(rr, .55f, u =>
+                {
+                    float grow = Mathf.Min(1, u / .16f), shut = u < .6f ? 1 : 1 - (u - .6f) / .4f;
+                    Place(rr, x, y, deg, size * (.4f + .6f * shut), size * grow * (1 + .08f * (1 - shut)));
+                    Alpha(rr, shut);
+                });
+            }
+        }
+
+        // --- Bleed's ribbons: one for each turn left, hanging from the wound; one drops at each tick ---
+
+        void BleedRibbons(Foe t, BattleEvent e, Vector2 at)
+        {
+            if (e.Status != "bleed" || t.Fig == null || t.Fallen) return;
+            int want = Mathf.Clamp(e.Turns, 1, 3), have = 0;
+            foreach (var k in t.Stuck) if (k.Ribbon) have++;
+            float low = Ground - 30;
+            for (int i = have; i < want; i++)
+            {
+                float x = at.x + (i - 1) * 16 + Random.Range(-3, 3f), y = Mathf.Min(at.y + 10 + (i - 1) * 6 + Random.Range(-4, 4f), low - 40);
+                float len = Mathf.Min(Random.Range(1.05f, 1.35f), (Ground - 8 - y) / 92f);
+                var rb = new Stuck
+                {
+                    R = Take("ribbon", 0xffffff, 1, Fx.OrderFx - 2), Under = Take("ribbon_rim", 0xfff0dc, 1, Fx.OrderFx - 3),
+                    Angle = Random.Range(-8, 8f), Until = "bleed", Grace = .6f, Ribbon = true, Sx = .8f, Sy = .1f,
+                    Flutter = Random.Range(4, 7f), FlutterRate = Random.Range(2.2f, 3.4f),
+                };
+                Stick(t, rb, x, y);
+                float d = i * .05f;
+                Anim.Float(.1f, len, .18f, v => rb.Sy = v, Ease.BackOut, d);
+            }
+        }
+
+        // A tick: the oldest ribbon lets go and drops (the last one stays while it still bleeds).
+        void ShedRibbon(Foe t)
+        {
+            int n = 0;
+            foreach (var k in t.Stuck) if (k.Ribbon) n++;
+            if (n <= 1) return;
+            var rb = t.Stuck.Find(k => k.Ribbon);
+            t.Stuck.Remove(rb);
+            var r = rb.R;
+            var u0 = rb.Under;
+            if (r == null) return;
+            var p = Design.FromWorld(r.transform.position);
+            float deg = rb.Angle, sy = rb.Sy, spin = Random.Range(-160, 160f), vx = Random.Range(-30, 50f);
+            float fall = Mathf.Max(40, Ground - p.y - 10);
+            Play(r, .6f, u =>
+            {
+                float y = p.y + Mathf.Min(fall, 900 * u * u * .36f);
+                foreach (var q in new[] { r, u0 }) if (q != null) Place(q, p.x + vx * u, y, deg + spin * u, .8f, sy * (1 - .2f * u));
+                Alpha(r, u < .7f ? 1 : 1 - (u - .7f) / .3f);
+                if (u0 != null) Alpha(u0, u < .7f ? 1 : 1 - (u - .7f) / .3f);
+            });
+            Anim.After(.62f, () => Give(u0));
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static void Kinds2()
         {
+            Looks["rend"] = new MoveLook
+            {
+                Plays = "a low wind-up and the sword ripped upward (a red arc, a red crescent rising, red scraps); while it Bleeds red paper ribbons hang from the wound, one for each turn left, one dropping off at each tick",
+                Owns = true,
+                LeadOf = n => RendWind[Sz(n)] + RendStrike,
+                Hero = (fx, t, n) => fx.RendHero(n),
+                Land = (fx, t, e, b) => fx.RendLand(t, e, b),
+                Status = (fx, t, e) => fx.BleedRibbons(t, e, fx.ripAt),
+            };
             Looks["expose"] = new MoveLook
             {
                 Plays = "a marking jab tears an open seam in the monster (a dark slit, its orange stitches cut), which stays while it is Exposed; the seam flares as Expose lands",
