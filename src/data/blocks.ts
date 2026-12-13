@@ -130,6 +130,10 @@ export const BLOCKS = {
         { id: 'sword', name: 'Sword', item: 'training_sword', icon: 'sword', text: 'Swings go through. A run of 3 hits 15% harder.', reach: 'through', swing: 2.3, power: 0.36, run: 3, bonus: 0.15 },
         // Slower, heavier swings. Its item has the sword's damage roll.
         { id: 'axe', name: 'Axe', item: 'briar_axe', icon: 'claw', text: 'Near. Slow, heavy swings. A run of 2 hits 50% harder.', reach: 'near', swing: 3.0, power: 0.38, run: 2, bonus: 0.5 },
+        // BOOKS_SPEC section 4: the axe's rhythm, Blunt; Bash's push on a run of 3, on the weapon.
+        { id: 'maul', name: 'Maul', item: 'iron_maul', icon: 'skill_heavy_strike', text: 'Near, Blunt. A run of 3 also pushes the cast back 1 s.', reach: 'near',
+          // Power by the bots against the Thornheart (2026-12-14): with it no class is 10 points above its own weapon or 17 below.
+          swing: 3.0, power: 0.475, blunt: true, delay: 1 },
       ],
       start: { kinds: ['strike', 'guard', 'shout'], special: 'breaker', weapon: 'sword', charms: [] },
       // What the chest of tier I and tier II gives, in order: { type: kind|special|weapon|charm, id }.
@@ -187,6 +191,10 @@ export const BLOCKS = {
         { id: 'staff', name: 'Staff', item: 'worn_staff', icon: 'spark', text: 'Near. A bolt that lands brings the next block sooner.', reach: 'near', swing: 2.4, power: 0.22, boltHaste: true },
         // Quick, light bolts. Its item has the staff's damage in one hand.
         { id: 'wand', name: 'Wand', item: 'briar_wand', icon: 'star', text: 'Near. Quick bolts. A Special drops 2 of your first kind.', reach: 'near', swing: 1.5, power: 0.175, burst: 2 },
+        // BOOKS_SPEC section 4: the staff's rhythm; Meteor's Focus back on a run of 3 or a Special, on the weapon.
+        { id: 'orb', name: 'Orb', item: 'glass_orb', icon: 'status_focus', text: 'Near. A run of 3 or a Special gives 0.5 s of Focus back.', reach: 'near',
+          // Power by the bots (2026-12-14): the staff's bolt haste is worth far more than the Orb's Focus, so its bolts are heavier.
+          swing: 2.4, power: 0.385, focus: 0.5 },
       ],
       start: { kinds: ['fire', 'wind', 'support'], special: 'firestorm', weapon: 'staff', charms: [] },
       chests: [

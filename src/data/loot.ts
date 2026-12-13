@@ -85,6 +85,9 @@ export const LOOT_TABLES: LootTableDef[] = [
         { itemId: 'reedweave_wraps' },
         { itemId: 'reedweave_slippers' },
         { itemId: 'reedweave_trousers' },
+        // The Maul and the Orb found in chapter 2 (BOOKS_SPEC section 4).
+        { itemId: 'bogstone_maul' },
+        { itemId: 'marshglass_orb' },
       ],
       uncommon: [
         { itemId: 'silver_band' },

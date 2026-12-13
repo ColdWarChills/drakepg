@@ -178,6 +178,12 @@ namespace Drakepg.Rules
         public string Status;
         public double Odds;
         public int Turns;
+        /// <summary>Its swings are Blunt (the Maul): harder on a monster weak to Blunt.</summary>
+        public bool Blunt;
+        /// <summary>A run of 3 also pushes the monster's cast back this many seconds (the Maul; 0 = none).</summary>
+        public double Delay;
+        /// <summary>A run of 3 or a Special gives this many seconds of Focus back (the Orb; 0 = none).</summary>
+        public double Focus;
     }
 
     /// <summary>A block-only item; two slots in a build.</summary>

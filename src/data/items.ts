@@ -270,6 +270,38 @@ export const ITEMS: ItemDef[] = [
     kind: 'darts',
   },
 
+  // The Maul and the Orb (BOOKS_SPEC section 4), sold beside the Iron Sword and the Oak Staff, with their numbers.
+  {
+    id: 'iron_maul',
+    type: 'weapon',
+    tier: 1,
+    name: 'Iron Maul',
+    description: 'A short-handled block hammer. It thumps.',
+    price: 120,
+    damage: [7, 11],
+    damageType: 'melee',
+    art: 'wpn_maul',
+    grip: 0.78,
+    size: 0.62,
+    twoHanded: true,
+    kind: 'maul',
+  },
+  {
+    id: 'glass_orb',
+    type: 'weapon',
+    tier: 1,
+    name: 'Glass Orb',
+    description: 'Swirled glass that pulses with each bolt.',
+    price: 100,
+    damage: [5, 9],
+    damageType: 'magic',
+    art: 'wpn_orb',
+    grip: 0.81,
+    size: 0.3,
+    stats: { int: 3 },
+    kind: 'orb',
+  },
+
   // Ash Imp drops (Fire): good against the Thornwood, which burns.
   {
     id: 'cinder_fang',
@@ -372,6 +404,38 @@ export const ITEMS: ItemDef[] = [
     stats: { dex: 3 },
     proc: { name: 'Briar Sting', chance: 0.2, power: 0, applies: [{ status: 'poison', turns: 3 }] },
     kind: 'dagger',
+  },
+
+  // Chapter 2's found Maul and Orb (the fen's loot), with the Steel Broadsword's and the Yew Staff's numbers.
+  {
+    id: 'bogstone_maul',
+    type: 'weapon',
+    tier: 2,
+    name: 'Bogstone Maul',
+    description: 'A fen stone on a short haft.',
+    price: 320,
+    damage: [11, 16],
+    damageType: 'melee',
+    art: 'wpn_maul',
+    grip: 0.78,
+    size: 0.66,
+    twoHanded: true,
+    kind: 'maul',
+  },
+  {
+    id: 'marshglass_orb',
+    type: 'weapon',
+    tier: 2,
+    name: 'Marshglass Orb',
+    description: 'Green glass from the fen, cold to hold.',
+    price: 300,
+    damage: [8, 13],
+    damageType: 'magic',
+    art: 'wpn_orb',
+    grip: 0.81,
+    size: 0.32,
+    stats: { int: 4 },
+    kind: 'orb',
   },
 
   // Chapter 2: Reedwatch shop (tier 2, about x1.5 the Brindlemoor shop)

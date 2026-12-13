@@ -1482,6 +1482,8 @@
   "hammer": "hammer_ready",
   "dagger": "dagger_ready",
   "darts": "dagger_ready",
+  "maul": "sword_ready",
+  "orb": "staff_ready",
   "staff": "staff_ready",
   "wand": "wand_ready"
  },
@@ -1737,6 +1739,44 @@
    "kind": "darts"
   },
   {
+   "id": "iron_maul",
+   "type": "weapon",
+   "tier": 1,
+   "name": "Iron Maul",
+   "description": "A short-handled block hammer. It thumps.",
+   "price": 120,
+   "damage": [
+    7,
+    11
+   ],
+   "damageType": "melee",
+   "art": "wpn_maul",
+   "grip": 0.78,
+   "size": 0.62,
+   "twoHanded": true,
+   "kind": "maul"
+  },
+  {
+   "id": "glass_orb",
+   "type": "weapon",
+   "tier": 1,
+   "name": "Glass Orb",
+   "description": "Swirled glass that pulses with each bolt.",
+   "price": 100,
+   "damage": [
+    5,
+    9
+   ],
+   "damageType": "magic",
+   "art": "wpn_orb",
+   "grip": 0.81,
+   "size": 0.3,
+   "stats": {
+    "int": 3
+   },
+   "kind": "orb"
+  },
+  {
    "id": "cinder_fang",
    "type": "weapon",
    "tier": 1,
@@ -1903,6 +1943,44 @@
     ]
    },
    "kind": "dagger"
+  },
+  {
+   "id": "bogstone_maul",
+   "type": "weapon",
+   "tier": 2,
+   "name": "Bogstone Maul",
+   "description": "A fen stone on a short haft.",
+   "price": 320,
+   "damage": [
+    11,
+    16
+   ],
+   "damageType": "melee",
+   "art": "wpn_maul",
+   "grip": 0.78,
+   "size": 0.66,
+   "twoHanded": true,
+   "kind": "maul"
+  },
+  {
+   "id": "marshglass_orb",
+   "type": "weapon",
+   "tier": 2,
+   "name": "Marshglass Orb",
+   "description": "Green glass from the fen, cold to hold.",
+   "price": 300,
+   "damage": [
+    8,
+    13
+   ],
+   "damageType": "magic",
+   "art": "wpn_orb",
+   "grip": 0.81,
+   "size": 0.32,
+   "stats": {
+    "int": 4
+   },
+   "kind": "orb"
   },
   {
    "id": "steel_broadsword",
@@ -10308,6 +10386,8 @@
        "iron_sword",
        "hunting_knife",
        "trapper_darts",
+       "iron_maul",
+       "glass_orb",
        "oak_staff",
        "leather_armor",
        "leather_cap",
@@ -14474,6 +14554,12 @@
      },
      {
       "itemId": "reedweave_trousers"
+     },
+     {
+      "itemId": "bogstone_maul"
+     },
+     {
+      "itemId": "marshglass_orb"
      }
     ],
     "uncommon": [
@@ -15924,7 +16010,13 @@
    "darts": {
     "turn": 0
    },
+   "maul": {
+    "turn": 0
+   },
    "staff": {
+    "turn": 0
+   },
+   "orb": {
     "turn": 0
    },
    "wand": {
@@ -16885,6 +16977,18 @@
       "power": 0.38,
       "run": 2,
       "bonus": 0.5
+     },
+     {
+      "id": "maul",
+      "name": "Maul",
+      "item": "iron_maul",
+      "icon": "skill_heavy_strike",
+      "text": "Near, Blunt. A run of 3 also pushes the cast back 1 s.",
+      "reach": "near",
+      "swing": 3,
+      "power": 0.475,
+      "blunt": true,
+      "delay": 1
      }
     ],
     "start": {
@@ -17279,6 +17383,17 @@
       "swing": 1.5,
       "power": 0.175,
       "burst": 2
+     },
+     {
+      "id": "orb",
+      "name": "Orb",
+      "item": "glass_orb",
+      "icon": "status_focus",
+      "text": "Near. A run of 3 or a Special gives 0.5 s of Focus back.",
+      "reach": "near",
+      "swing": 2.4,
+      "power": 0.385,
+      "focus": 0.5
      }
     ],
     "start": {
