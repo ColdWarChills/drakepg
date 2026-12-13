@@ -48,17 +48,6 @@ namespace Drakepg
             ["guard"] = new MoveLook { Plays = "a blue aura round the hero", Start = (fx, t, e, big) => { Fx.Aura(fx.world, fx.HeroX, Ground, 0x85e2ff); Sfx.Play("charge"); } },
             ["shout"] = new MoveLook { Plays = "a gold aura round the hero", Start = (fx, t, e, big) => { Fx.Aura(fx.world, fx.HeroX, Ground, 0xffb445); Sfx.Play("charge"); } },
             // --- the three starting Specials (their looks of before, moved here) ---
-            ["breaker"] = new MoveLook
-            {
-                Plays = "a ground ring, a bolt from above, a fan of stars",
-                Start = (fx, t, e, big) =>
-                {
-                    Fx.Shockwave(fx.world, t.X, Ground, 0xffb03e, 3.8f, .32f);
-                    Fx.Lightning(fx.world, new Vector2(t.X - 58, 206), new Vector2(t.X, Ground), 0xffd469, 2);
-                    fx.Fan(t.X, t.Aim, 0xffdc83, 18);
-                    Sfx.Play("explode");
-                },
-            },
             ["ambush"] = new MoveLook
             {
                 Plays = "three crossing cuts, a fan",

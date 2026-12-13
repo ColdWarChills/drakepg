@@ -439,6 +439,93 @@ namespace Drakepg
             }
         }
 
+        // ------------------------------------------------------------------ Breaker
+
+        const float BreakerWind = .12f, BreakerStrike = .07f;
+        static readonly long[] Gold = { 0xffc24a, 0xffe08a, 0xfff6d8, 0x9c8b74 };
+
+        // He charges in behind the big kite shield and slams it into the monster.
+        void BreakerHero(Foe t, int n)
+        {
+            int id = BlockLooks.Weight
+                ? Swing(.3f, BreakerWind, BreakerStrike, .24f, .64f, .4f, 3, 110, 6, 10, .1f)
+                : Blow2("attack", BreakerWind, BreakerStrike, .1f, 60);
+            var L = Take("shield_l", 0xffffff, 1, hero.Order + 3);
+            var R = Take("shield_r", 0xffffff, 1, hero.Order + 3);
+            float w = BreakerWind, hold = w + BreakerStrike + .26f;
+            foreach (var r in new[] { L, R })
+            {
+                var me = r;
+                Play(me, hold + .14f, u =>
+                {
+                    float t0 = u * (hold + .14f);
+                    float push = t0 < w ? -18 * t0 / w : t0 < w + BreakerStrike ? Mathf.Lerp(-18, 46, (t0 - w) / BreakerStrike) : 46;
+                    float pop = Mathf.Min(1, t0 / .06f);
+                    Place(me, FeetX + 70 + push, chest + 14, -8 + (t0 > w ? -8 : 0), .95f * pop, .95f * pop);
+                    Alpha(me, t0 < hold ? 1 : 1 - (t0 - hold) / .14f);
+                });
+            }
+            Sfx.Play("whoosh");
+        }
+
+        // The slam: a bolt of paper lightning cracks down onto it, a gold star bursts on its face, a gold ring runs out
+        // along the ground, it is thrown back. Later hits are gold sparks on its face.
+        void BreakerLand(Foe t, BattleEvent e, Blow b)
+        {
+            float x = t.X - FoeWidth(t) * .25f, y = t.Aim + 4;
+            t.Paper?.Hit(x + 10, y, b.K == 0 ? .6f : .3f, "energy");
+            if (b.K > 0)
+            {
+                Sparks(x + 10, y + Random.Range(-25, 25f), 6, 0, 70, 0xffd27a);
+                Push(t, 12, true);
+                Takes(t, b, 0xfff0c8);
+                return;
+            }
+            // the bolt from above, two layers: a white rim and gold
+            float tx = t.X + 10, top = 170, len = Mathf.Max(60, t.Aim - top);
+            var rim = Take("zap_rim", 0xffffff, 1, Fx.OrderFx + 6);
+            var bolt = Take("zap", 0xffc24a, 1, Fx.OrderFx + 7);
+            foreach (var r in new[] { rim, bolt })
+            {
+                var me = r;
+                Play(me, .26f, u =>
+                {
+                    float draw = Mathf.Min(1, u / .12f);
+                    // the bolt points +x from its pivot: turned straight down
+                    Place(me, tx, top, 90 + 4 * Mathf.Sin(u * 60), len / 100f * draw, 2.2f);
+                    Alpha(me, u < .55f ? 1 : 1 - (u - .55f) / .45f);
+                });
+            }
+            var star = Take("star4", 0xfff6d8, 1, Fx.OrderFx + 5);
+            Play(star, .3f, u =>
+            {
+                float g = 1 - (1 - u) * (1 - u);
+                Place(star, x, y, 20 * u, .6f + 2.6f * g, .6f + 2.6f * g);
+                Alpha(star, 1 - u);
+            });
+            var ring = Take("ring", 0xffc24a, 1, Design.Depth(Ground) + 2);
+            Play(ring, .45f, u =>
+            {
+                float sc = 1 + 4.5f * (1 - (1 - u) * (1 - u));
+                Place(ring, t.X, Ground, 0, sc * 1.4f, sc * .28f);
+                Alpha(ring, 1 - u);
+            });
+            Core(x, y, 1.3f, 0xfff0c8);
+            Scraps(x, y, Gold, 12, 0, 80, 620);
+            Fx.Dust(world, t.X + 20, Ground, 8, Design.Depth(Ground) + 1);
+            Push(t, 40, true);
+            t.Tilt = -16;
+            Takes(t, b, 0xfff0c8);
+            if (b.Bonus > 0) Fx.CritFlare(world, x, y, 0xffffff);
+            if (b.Place == 0)
+            {
+                Fx.HitStop(80 * Anim.Speed);
+                GameRoot.I.Shake(.26f, 10);
+                Sfx.Play("quake");
+                Sfx.Play("zap");
+            }
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static MoveLook Storm2(StormKit kit, string element) => new MoveLook
@@ -473,6 +560,14 @@ namespace Drakepg
             };
             Looks["firestorm"] = Storm2(FireStorm, "fire");
             Looks["icestorm"] = Storm2(IceStorm, "ice");
+            Looks["breaker"] = new MoveLook
+            {
+                Plays = "he charges in behind the big kite shield and slams it into the monster: a paper lightning bolt cracks down onto it, a gold star bursts on its face, a gold ring runs along the ground, it is thrown back; later hits are gold sparks",
+                Owns = true,
+                LeadOf = n => BreakerWind + BreakerStrike,
+                Hero = (fx, t, n) => fx.BreakerHero(t, n),
+                Land = (fx, t, e, b) => fx.BreakerLand(t, e, b),
+            };
             Looks["death_mark"] = new MoveLook
             {
                 Plays = "the stage goes dark for a beat and a giant dark scythe sweeps across the monster, leaving a deep purple and red X cut, ink and slivers flying; later hits are small cuts; then the Marked sign large over it shrinking to its place, the omen sound",
