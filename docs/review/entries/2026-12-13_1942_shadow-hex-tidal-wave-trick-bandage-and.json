@@ -1,0 +1,48 @@
+{
+  "id": "2026-12-13_1942_shadow-hex-tidal-wave-trick-bandage-and",
+  "at": "2026-12-13T19:42:15",
+  "job": "books and weapons: effects",
+  "kind": "visuals",
+  "title": "Shadow Hex, Tidal Wave, Trick, Bandage and Expose: their own looks, and the line's right edge",
+  "line": "All five read in a real fight; the weakest is Bandage's cloth, which looks a bit like stacked planks rather than wraps.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_1942_shadow-hex-tidal-wave-trick-bandage-and/shadow_hex.jpg",
+      "label": "Shadow Hex: a thorned seal thrown, stuck with a rot drip, smaller ones down the line"
+    },
+    {
+      "src": "2026-12-13_1942_shadow-hex-tidal-wave-trick-bandage-and/hex_close.jpg",
+      "label": "The seal up close"
+    },
+    {
+      "src": "2026-12-13_1942_shadow-hex-tidal-wave-trick-bandage-and/tidal_wave.jpg",
+      "label": "Tidal Wave twice: down the line, the wash back with the heal, then a kill with the boar stepping up"
+    },
+    {
+      "src": "2026-12-13_1942_shadow-hex-tidal-wave-trick-bandage-and/trick.jpg",
+      "label": "Trick: feint, jab, and his paper copy while Evasive"
+    },
+    {
+      "src": "2026-12-13_1942_shadow-hex-tidal-wave-trick-bandage-and/bandage.jpg",
+      "label": "Bandage: cloth round him, then the soft green Regen pulse"
+    },
+    {
+      "src": "2026-12-13_1942_shadow-hex-tidal-wave-trick-bandage-and/expose.jpg",
+      "label": "Expose: the open seam that stays while Exposed"
+    },
+    {
+      "src": "2026-12-13_1942_shadow-hex-tidal-wave-trick-bandage-and/seam_close.jpg",
+      "label": "The seam up close"
+    },
+    {
+      "src": "2026-12-13_1942_shadow-hex-tidal-wave-trick-bandage-and/edge_before.jpg",
+      "label": "Before: the last one half behind the dark tree, the ones behind see-through"
+    },
+    {
+      "src": "2026-12-13_1942_shadow-hex-tidal-wave-trick-bandage-and/edge_after.jpg",
+      "label": "Now: the last one whole and clear of the tree, solid, the front pair keeping its gap"
+    }
+  ],
+  "clip": "2026-12-13_1942_shadow-hex-tidal-wave-trick-bandage-and/tidal_wave.mp4"
+}
