@@ -664,6 +664,10 @@ namespace Drakepg.EditorTools
         }
 
         public static string StageLog = "";
+        /// <summary>A weapon item the next staged fights' hero holds in place of his build's (any class, any kind); null: the build's.</summary>
+        public static string StageWield;
+        /// <summary>A block weapon of the class (its rule, and its item in hand) for the next staged fights; null: the start one.</summary>
+        public static string StageWeapon;
         static int stageTier = 1;
         static string stageChain;
 
@@ -686,6 +690,36 @@ namespace Drakepg.EditorTools
             stageChain = chain;
             GameRoot.I.StartCoroutine(StageLoop(dir, cls, kinds, special, plays, frames, fps, last, seed, endFight, noFx, jpg));
             return "staging " + dir;
+        }
+
+        /// <summary>
+        /// Several stages one after another (editor checks): specs separated by ';', each
+        /// "dir|class|kinds|special|plays|frames|fps|wield" (wield: an item in hand, any class, its kind's rule with it;
+        /// empty: the build's). StageLog collects each one's log; "all done" at the end.
+        /// </summary>
+        public static string StageMany(string specs)
+        {
+            if (running) return "already running";
+            GameRoot.I.StartCoroutine(ManyLoop(specs));
+            return "staging many";
+        }
+
+        public static string ManyLog = "";
+
+        static IEnumerator ManyLoop(string specs)
+        {
+            ManyLog = "";
+            foreach (var spec in specs.Split(';').Select(x => x.Trim()).Where(x => x.Length > 0))
+            {
+                var a = spec.Split('|');
+                StageWield = a.Length > 7 && a[7].Length > 0 ? a[7] : null;
+                Stage(a[0], a[1], a[2], a[3], a[4], int.Parse(a[5]), a.Length > 6 ? int.Parse(a[6]) : 30, jpg: true);
+                yield return null;
+                while (running) yield return null;
+                ManyLog += a[0] + ": " + StageLog + "\n";
+            }
+            StageWield = null;
+            ManyLog += "all done";
         }
 
         static IEnumerator StageLoop(string dir, string cls, string kinds, string special, string plays, int frames, int fps, bool last, uint seed,
@@ -713,7 +747,7 @@ namespace Drakepg.EditorTools
         static IEnumerator StageInner(string dir, string cls, string kinds, string special, string plays, int frames, int fps, bool last, uint seed,
             bool endFight, bool jpg)
         {
-            StageLog = Begin(cls, stageTier, seed, kinds, special);
+            StageLog = Begin(cls, stageTier, seed, kinds, special, StageWeapon);
             yield return new WaitForSeconds(2f);
             // A line of map fights in place of the stop's monsters (editor staging only).
             if (!string.IsNullOrEmpty(stageChain) && Screen is BlockBattleScreen atStop && atStop.Road != null)
@@ -743,6 +777,17 @@ namespace Drakepg.EditorTools
                 StageLog += "; end fight";
                 yield return new WaitForSeconds(3f);
             }
+            // Another weapon in his hand (editor staging only): the screen made again round the re-armed hero.
+            if (!string.IsNullOrEmpty(StageWield) && Screen is BlockBattleScreen armed && armed.Road != null)
+            {
+                var hero = armed.Fight.Hero;
+                hero.Data.Equipment["weapon"] = hero.MakeGear(StageWield);
+                // its kind's rule too, as a map fight takes it from the item in hand (BlockMain.WeaponFor)
+                armed.Fight.Kit.Weapon = BlockMain.Rule(Db.WeaponKind(Db.Item(StageWield))) ?? armed.Fight.Kit.Weapon;
+                GameRoot.I.Go(new BlockBattleScreen(armed.Road), 0);
+                StageLog += "; holds " + StageWield + " (" + armed.Fight.Kit.Weapon.Id + ")";
+                yield return new WaitForSeconds(2.5f);
+            }
             if (!(Screen is BlockBattleScreen bs)) { StageLog += " no fight"; running = false; yield break; }
             var f = bs.Fight;
             float guard = 0;
@@ -767,9 +812,11 @@ namespace Drakepg.EditorTools
             for (float rest = 0; rest < .6f; rest += Time.deltaTime) { f.Swing = 0; yield return null; }
             var steps = plays.Split(',').Select(s => s.Trim()).Where(s => s.Length > 0).Select(s =>
             {
-                if (s.StartsWith("s@") || s.StartsWith("d@") || s.StartsWith("c@"))
-                    return (slot: s[0] == 's' ? -1 : s[0] == 'd' ? -2 : -3, run: 0, t: float.Parse(s.Substring(2), System.Globalization.CultureInfo.InvariantCulture), hp: -1.0, behind: (string)null);
                 var hpPart = s.Split(':');
+                if (s.StartsWith("s@") || s.StartsWith("d@") || s.StartsWith("c@"))
+                    return (slot: s[0] == 's' ? -1 : s[0] == 'd' ? -2 : -3, run: 0, t: float.Parse(hpPart[0].Substring(2), System.Globalization.CultureInfo.InvariantCulture),
+                        hp: hpPart.Length > 1 ? double.Parse(hpPart[1].Split('/')[0], System.Globalization.CultureInfo.InvariantCulture) : -1.0,
+                        behind: hpPart.Length > 1 && hpPart[1].Contains('/') ? hpPart[1].Substring(hpPart[1].IndexOf('/') + 1) : (string)null);
                 var at = hpPart[0].Split('@');
                 var sr = at[0].Split('x');
                 return (slot: int.Parse(sr[0]), run: int.Parse(sr[1]), t: float.Parse(at[1], System.Globalization.CultureInfo.InvariantCulture),

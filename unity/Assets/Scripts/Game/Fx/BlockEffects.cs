@@ -103,6 +103,8 @@ namespace Drakepg
             public readonly Landings Blows = new Landings();
             public Fx.StatusLooks Looks;
             public float Scale, Aim, X = Target, Lean, Tilt, Recoil, Knock, Lunge, Squash, Off;
+            /// <summary>Where the last dart went in (design px; its Poison puffs there).</summary>
+            public Vector2? DartAt;
             // The next one of a chain, walking in (a death seen in the same frame, before its batch, never walks the fallen one off).
             public bool Walks;
             public bool Down;
@@ -209,6 +211,8 @@ namespace Drakepg
         readonly SpriteRenderer warning;
         readonly Color light;
         readonly bool ranged;
+        /// <summary>Darts in hand (whatever his class): the weapon's own swing throws them (BlockDarts.cs).</summary>
+        readonly bool darts;
         Foe foe;
         int beaten, gesture, lane;
         bool charged, landed;
@@ -227,6 +231,7 @@ namespace Drakepg
             f = fight;
             var p = f.Hero;
             ranged = p.WeaponDamageType == "magic";
+            darts = p.Weapon != null && Db.WeaponKind(p.Weapon) == "darts";
             home = ranged ? 280 : 500;
             (layers, light) = BlockStage.Room(world, f.Room ?? f.Encounter.Room);
             (hero, doll) = BlockStage.Hero(world, p, home, light);
@@ -544,7 +549,12 @@ namespace Drakepg
                         if (e.MoveId == "swing")
                         {
                             // The weapon's own swing: a dagger's two strikes come one after the other.
-                            if (id != "swing") { id = "swing"; look = null; k = 0; Array.Clear(kAt, 0, kAt.Length); big = false; bonus = 0; }
+                            if (id != "swing")
+                            {
+                                id = "swing"; look = darts ? DartLook : null; k = 0; Array.Clear(kAt, 0, kAt.Length); big = false; bonus = 0;
+                                // a dart's number is small but for the last of its monster's darts
+                                if (darts) { count = f.Kit.Strikes; for (int p = 0; p < countAt.Length; p++) countAt[p] = f.Kit.Strikes; }
+                            }
                             if (k == 0 && e.Place == 0) { if (BlockLooks.Weight) OwnSwing(); else Gesture(false); }
                         }
                         // A caster's bolt flies first (a move with its own flight draws that itself).
@@ -574,11 +584,11 @@ namespace Drakepg
                             {
                                 // one behind: the blow passes on from the one in front of it, a short hop after that one is struck
                                 var ahead = pl > 0 ? lineUp[pl - 1] : null;
-                                float launch = Mathf.Max(0, delay - (ahead != null ? LineTravel : look.Flight));
+                                float launch = Mathf.Max(0, delay - (look.FromHand ? look.Flight + pl * LineTravel : ahead != null ? LineTravel : look.Flight));
                                 void Go()
                                 {
                                     var bb = blow;
-                                    if (ahead != null && ahead.Fig != null) bb.From = new Vector2(ahead.X - FoeWidth(ahead) * .1f, ahead.Aim);
+                                    if (ahead != null && ahead.Fig != null && !mv0.FromHand) bb.From = new Vector2(ahead.X - FoeWidth(ahead) * .1f, ahead.Aim);
                                     try { mv0.Fly(this, tg, ev0, bb, land); }
                                     catch (Exception x) { Debug.LogException(x); land(); }
                                 }
@@ -841,6 +851,7 @@ namespace Drakepg
                 Fx.StatusMark(world, x, top - 10, tint, !def.Harmful);
                 if (def.Harmful) Sfx.Play("debuff");
                 if (t != null && LookOf(moveId)?.Status != null) LookOf(moveId).Status(this, t, e);
+                if (t != null && darts && moveId == "swing" && def.Id == "poison") DartPoison(t);
             }
             if (delay <= 0) Land();
             else Anim.After(delay + .03f, Land);
@@ -1642,6 +1653,7 @@ namespace Drakepg
         {
             bool wound = preId == gesture;
             preId = -1;
+            if (darts) { DartsHero(wound); return; }
             if (ranged) Throw(.04f, .12f, .6f, .3f, 1, 8, 4, 4, .03f, wound);
             else Swing(.3f, 0, .04f, .1f, .62f, .3f, 2, 14, 4, 7, .04f, wound);
             if (f.Kit.Strikes > 1 && !ranged) Cut2(gesture, .13f);

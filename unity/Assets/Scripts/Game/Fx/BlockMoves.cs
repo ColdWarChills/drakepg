@@ -36,6 +36,9 @@ namespace Drakepg
             /// <summary>Seconds a flyer takes: `Fly` launches one per hit that long before its impact and lands it on arrival.</summary>
             public float Flight;
             public Action<BlockEffects, Foe, BattleEvent, Blow, Action> Fly;
+            /// <summary>Every flyer leaves the hero's hand, one for a monster further back too (flying a LineTravel longer
+            /// for each place), instead of passing on from the monster in front of it (the Darts).</summary>
+            public bool FromHand;
             /// <summary>The impact (with Owns).</summary>
             public Action<BlockEffects, Foe, BattleEvent, Blow> Land;
         }

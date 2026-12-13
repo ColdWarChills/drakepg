@@ -142,6 +142,33 @@ namespace Drakepg
                     c.Fill(Inside(d, Poly(18, -128, 40, -116, 62, -128, 62, -120, 40, -106, 18, -120)), 0xffc24a, 1);
                     break;
                 }
+                // --- Darts (BlockDarts.cs) ---
+                case "dart":
+                case "dart_stuck":
+                {
+                    // One dart pointing +x, as wpn_darts draws them: a red three-feather tail, a wooden shaft with a dark
+                    // wrap, a dark steel barbed head; a cream rim. Stuck: the head is in, a dark slot where it went.
+                    bool stuck = key == "dart_stuck";
+                    float tip = stuck ? 14 : 40;
+                    c = new Canvas(-40, -13, stuck ? 18 : 44, 13);
+                    var tail = Union(Inside(d, Poly(-36, -10, -18, -2, -14, 0, -18, 2, -36, 10, -30, 0)),
+                        Inside(d, Poly(-38, -2, -16, -1.5f, -16, 1.5f, -38, 2)));
+                    var shaft = Inside(d, RoundRect(-20, -2.2f, stuck ? 34 : 40, 4.4f, 2));
+                    var wrap = Inside(d, RoundRect(-17, -3.2f, 6, 6.4f, 1.5f));
+                    var head = stuck ? Inside(d, Poly(12, -3, tip, -3, tip, 3, 12, 3))
+                        : Inside(d, Poly(18, -6.5f, 24, -3, 22, -2.5f, tip, 0, 22, 2.5f, 24, 3, 18, 6.5f, 20, 0));
+                    var all = Union(tail, shaft, wrap, head);
+                    c.Fill(Grow(all, 2.4f), 0xfff4e2, 1);
+                    c.Fill(tail, 0xe0261d, 1);
+                    c.Fill(Inside(d, Poly(-34, -7, -20, -1.5f, -30, -1)), 0xff5a3a, 1);
+                    c.Fill(shaft, 0xc58a4a, 1);
+                    c.Fill(Segment(-16, -1.2f, stuck ? 12 : 18, -1.2f, 1, d), 0xe7b77a, 1);
+                    c.Fill(wrap, 0x4a2c1e, 1);
+                    c.Fill(head, 0x3b3f44, 1);
+                    if (!stuck) c.Fill(Inside(d, Poly(20, -5, tip - 2, -.5f, 22, -1)), 0x6d747c, 1);
+                    if (stuck) c.Fill(Inside(d, RoundRect(tip - 3, -6, 5, 12, 2.5f)), 0x2a1c16, 1);
+                    break;
+                }
                 default:
                     return null;
             }
