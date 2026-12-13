@@ -16,9 +16,31 @@ namespace Drakepg
     /// </summary>
     public static class BlockChoicePanel
     {
-        const float W = 1000, H = 704;
+        const float W = 1160, H = 704;
         const float SlotH = 140, SlotY = 84, SlotPitch = 150;
-        const float ShelfH = 110, ShelfPitch = 156, KindsY = 306, SpecialsY = 510;
+        // The shelf: covers at most ShelfH tall, at most ShelfPitch apart (closer when a row has many), the kinds' row at
+        // KindsY; the Specials' row starts Gap below the tallest caption of the kinds (the gap between the line above the
+        // shelf and its first covers); the page ends Bottom down. Covers shrink, never the text, when that runs out.
+        const float ShelfH = 110, MinShelfH = 44, ShelfPitch = 156, KindsY = 306, Gap = 34, CaptionTop = 6, Bottom = H - 18;
+
+        /// <summary>The distance between covers in a shelf row of `count` books.</summary>
+        static float Pitch(int count) => Mathf.Min(ShelfPitch, (W - 60) / Mathf.Max(1, count));
+
+        /// <summary>
+        /// The shelf's sizes for these two rows: the covers' height and where the Specials' row starts. Each row's captions
+        /// are as tall as its tallest (BookCovers.CaptionHeight at that row's width); the covers stay narrower than the pitch.
+        /// </summary>
+        public static (float coverH, float specialsY) ShelfLayout(Player player, System.Collections.Generic.List<BlockMove> kinds,
+            System.Collections.Generic.List<BlockMove> specials)
+        {
+            float Captions(System.Collections.Generic.List<BlockMove> row) => row.Count == 0 ? 0 : row.Max(b =>
+                BookCovers.CaptionHeight(BookCovers.Line(player, b, BlockBooks.Owns(player, b)), Pitch(row.Count) - 14));
+            float kindsCap = Captions(kinds), specialsCap = Captions(specials);
+            float h = (Bottom - KindsY - CaptionTop - kindsCap - Gap - CaptionTop - specialsCap) / 2;
+            h = Mathf.Min(h, ShelfH, (Mathf.Min(Pitch(kinds.Count), Pitch(specials.Count)) - 8) / BookCovers.Aspect);
+            h = Mathf.Max(MinShelfH, Mathf.Floor(h));
+            return (h, KindsY + h + CaptionTop + kindsCap + Gap);
+        }
 
         /// <summary>The Special's pattern by the build's own block names: "Frost → Wind → Frost".</summary>
         public static string PatternLine(BlockBuild b) => string.Join("  →  ", b.Special.Pattern.Select(n => b.Kinds[n - 1].Name));
@@ -109,23 +131,25 @@ namespace Drakepg
             Ui.Rect(c, 40, KindsY - 34, W - 80, 1.5f, PanelKit.WithAlpha(Felt.Trim, .5f));
 
             // --- Every book of his class: owned ones as covers, the rest sealed with where they are found ---
+            var shelf = Db.Data.Blocks.Classes[cls];
+            var (coverH, specialsY) = ShelfLayout(player, shelf.Kinds, shelf.Specials);
             void Row(System.Collections.Generic.List<BlockMove> books, float y)
             {
-                float w = ShelfH * BookCovers.Aspect;
-                // A long shelf (the rogue's eight kinds) closes up to fit the page.
-                float pitch = Mathf.Min(ShelfPitch, (W - 60) / books.Count);
+                float w = coverH * BookCovers.Aspect;
+                // A long shelf (the rogue's nine kinds) closes up to fit the page.
+                float pitch = Pitch(books.Count);
                 for (int i = 0; i < books.Count; i++)
                 {
                     var book = books[i];
                     float cx = W / 2 + (i - (books.Count - 1) / 2f) * pitch, x = cx - w / 2;
                     bool owned = BlockBooks.Owns(player, book);
-                    var e = owned ? BookCovers.Cover(c, x, y, ShelfH, book, 71 + i) : BookCovers.Sealed(c, x, y, ShelfH);
+                    var e = owned ? BookCovers.Cover(c, x, y, coverH, book, 71 + i) : BookCovers.Sealed(c, x, y, coverH);
                     e.name = "book " + book.Id;
-                    BookCovers.Caption(c, e, cx, y + ShelfH + 6, pitch - 14, book, player, owned);
+                    BookCovers.Caption(c, e, cx, y + coverH + CaptionTop, pitch - 14, book, player, owned);
                     int at = Array.FindIndex(build.Kinds.ToArray(), k => k.Id == book.Id);
                     var where = at >= 0 ? $"Slot {at + 1}" : build.Special.Id == book.Id ? "Special" : null;
                     if (where != null) Ui.Text(c, cx, y - 8, where, 13, Felt.Gold, true, .5f, .5f);
-                    if (book.Id == selected) BlockUi.Frame(c, x, y, w, ShelfH);
+                    if (book.Id == selected) BlockUi.Frame(c, x, y, w, coverH);
                     if (!owned) continue;
                     OnClick(e, () =>
                     {
@@ -134,9 +158,8 @@ namespace Drakepg
                     });
                 }
             }
-            var shelf = Db.Data.Blocks.Classes[cls];
             Row(shelf.Kinds, KindsY);
-            Row(shelf.Specials, SpecialsY);
+            Row(shelf.Specials, specialsY);
         }
     }
 }

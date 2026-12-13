@@ -155,7 +155,7 @@ export const BLOCKS = {
         { id: 'shadow_hex', name: 'Shadow Hex', book: 'shadow_hex', icon: 'bk_shadow_hex', dye: 0xc9b8e8, text: 'Dark, far. Runs may rot the foe; harder on a Weakened foe.', reach: 'far',
           power: hit, element: 'dark', status: 'shadow_rot', turns: [3, 3, 3], odds: normal, payoff: { status: 'weaken', bonus: 0.5 } },
         // Batch 2: Fire's numbers in light; Keen (+25% crit) on himself; after a run of 3 the next block is a Sunburst (`echo`).
-        { id: 'sunburst', name: 'Sunburst', book: 'sunburst', icon: 'skill_sunburst', dye: 0xf2efe4, text: 'Light, near. May make you Keen; a run of 3 brings another.', reach: 'near',
+        { id: 'sunburst', name: 'Sunburst', book: 'sunburst', icon: 'skill_sunburst', dye: 0xe8a33a, text: 'Light, near. May make you Keen; a run of 3 brings another.', reach: 'near',
           power: hit, element: 'light', status: 'focus', self: true, turns: [2, 2, 2], odds: normal, echo: true,
           payoff: { status: 'shadow_rot', bonus: 0.5 } },
       ],
