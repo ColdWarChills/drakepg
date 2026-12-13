@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-13_0245_one-whole-stop-run-in-two-monsters-the-c",
+  "at": "2026-12-13T02:45:00",
+  "job": "the loop: job 4, the visuals",
+  "kind": "visuals",
+  "title": "One whole stop: run in, two monsters, the card, on to the next room",
+  "line": "The stop reads from start to end without a card between monsters. A falling monster now crumples and goes up in a puff before the next one arrives (the old way is on top in the picture). Weak: the puff still touches the next monster's nose, and this clip was recorded before the knock-back was made bigger.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_0245_one-whole-stop-run-in-two-monsters-the-c/chain_death_old_vs_new.jpg",
+      "label": "Before and now: a monster falling while the next one walks in"
+    }
+  ],
+  "clip": "2026-12-13_0245_one-whole-stop-run-in-two-monsters-the-c/a_stop.mp4"
+}
