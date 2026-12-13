@@ -130,6 +130,25 @@ namespace Drakepg.Tests
             Assert.IsNull(f.PaysNow(f.Kit.Kinds[1]));
         }
 
+        [Test] public void WarriorLoopPayoffs()
+        {
+            var w = Db.Data.Blocks.Classes["warrior"];
+            Assert.AreEqual("through", w.Kind("strike").Reach);
+            Assert.AreEqual("weaken", w.Kind("strike").Payoff.Status);
+            Assert.AreEqual("shock", w.Kind("guard").Payoff.Status);
+            // Strike's run of 3 always Shocks: Guard pays now, Strike does not; Guard's run of 3 Weakens: then Strike pays too.
+            var f = Fight("warrior");
+            Set(f, 1, 1, 1, 2, 2, 2);
+            f.Play(0);
+            f.Advance(.5, false);
+            Assert.AreEqual("shock", f.PaysNow(f.Kit.Kinds[1])?.Status);
+            Assert.IsNull(f.PaysNow(f.Kit.Kinds[0]));
+            Assert.AreEqual("Hits 50% harder: the foe is Shocked", f.PaysNowLine(f.Kit.Kinds[1]));
+            f.Play(0);
+            f.Advance(.5, false);
+            Assert.AreEqual("weaken", f.PaysNow(f.Kit.Kinds[0])?.Status);
+        }
+
         [Test] public void StaffAndFirestormThroughPair()
         {
             var f = Fight(board: true);

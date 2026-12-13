@@ -16,6 +16,8 @@ const rush = [0.3, 0.5, 0.8];
 const exposed = { status: 'expose', bonus: 0.5 };
 // The mage's loop: Frost sets Chill, Wind pays on it; Wind sets Weaken, Fire pays on it; Fire sets Burn, Frost pays on it.
 const loop = 0.5;
+// The warrior's loop: Strike sets Shock, Guard pays on it; Guard's run of 3 sets Weaken, Strike pays on it.
+const warloop = 0.5;
 export const BLOCKS = {
   potion: 'health_potion', potionRest: 14,
   // The pick of three when the hero owns every book it could offer: the monster's own gold once more, times this
@@ -78,10 +80,12 @@ export const BLOCKS = {
     warrior: {
       points: { str: 6 },
       kinds: [
-        { id: 'strike', name: 'Strike', icon: 'skill_heavy_strike', dye: 0xf3a168, text: 'Near. A run of 2 may Shock, a run of 3 always does.', reach: 'near',
-          power: hit, status: 'shock', turns: [2, 2, 2], odds: normal },
-        { id: 'guard', name: 'Guard', icon: 'skill_iron_skin', dye: 0x86c8dd, text: 'Near. Softens the next blow; a run of 3 also Weakens.', reach: 'near',
-          power: light, guard: [0.65, 0.48, 0.35], status: 'weaken', turns: [2, 2, 2], odds: [0, 0, 1] },
+        { id: 'strike', name: 'Strike', icon: 'skill_heavy_strike', dye: 0xf3a168, text: 'Through. Runs may Shock; harder on a Weakened foe.', reach: 'through',
+          power: hit, status: 'shock', turns: [2, 2, 2], odds: normal,
+          payoff: { status: 'weaken', bonus: warloop } },
+        { id: 'guard', name: 'Guard', icon: 'skill_iron_skin', dye: 0x86c8dd, text: 'Near. Softens the next blow; a run of 3 Weakens; harder on a Shocked foe.', reach: 'near',
+          power: light, guard: [0.65, 0.48, 0.35], status: 'weaken', turns: [2, 2, 2], odds: [0, 0, 1],
+          payoff: { status: 'shock', bonus: warloop } },
         { id: 'shout', name: 'Shout', icon: 'skill_war_cry', dye: 0xffd66b, text: 'You hit 30% harder; a run of 3 heals you too.',
           status: 'war_cry', self: true, turns: [1, 2, 4], heal: [0, 0, 0.25] },
         { id: 'sunder', name: 'Sunder', book: 'sunder', icon: 'skill_sunder', dye: 0xe57fa8, text: 'Near. A run of 2 may Expose the foe, a run of 3 always does.', reach: 'near',
