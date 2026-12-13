@@ -262,13 +262,14 @@ namespace Drakepg
 
         public static string ElementLabel(string element) => element != null && Db.Data.ElementLabels.TryGetValue(element, out var l) ? l : element;
 
-        /// <summary>"+2 STR  +1 END".</summary>
+        /// <summary>"Power +2  Health +4".</summary>
         public static string BonusText(Dictionary<string, double> stats)
         {
-            if (stats == null) return "";
+            // STR, DEX and INT count as the wearer's class stat (Power); END is shown as the HP it gives.
+            var (power, health) = Player.GearPowerHealth(stats);
             var parts = new List<string>();
-            foreach (var k in Stat.Keys)
-                if (stats.TryGetValue(k, out var v) && v != 0) parts.Add($"+{Num(v)} {Player.StatLabels[k]}");
+            if (power != 0) parts.Add($"Power {(power > 0 ? "+" : "")}{Num(power)}");
+            if (health != 0) parts.Add($"Health {(health > 0 ? "+" : "")}{Num(health)}");
             return string.Join("  ", parts);
         }
 

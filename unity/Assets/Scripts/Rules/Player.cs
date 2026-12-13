@@ -213,7 +213,12 @@ namespace Drakepg.Rules
 
         public SetBonusTotals SetBonus => Sets.SetBonusTotals(Data.Equipment);
 
-        /// <summary>Base stats plus equipment bonuses (item stats, accessories, stat mods and set bonuses).</summary>
+        /// <summary>
+        /// Base stats plus equipment bonuses (item stats, accessories, stat mods and set bonuses). Since 2026-12-13 a STR,
+        /// DEX or INT line on gear counts as that much of the wearer's own class stat ("Power +N", GearStatKey), whoever
+        /// wears it; END stays END ("Health +N"). So DEX's crit, hit and dodge and INT's max MP and heals grow only from
+        /// the hero's own grown stat, plus gear lines when that stat is his class's.
+        /// </summary>
         public Stats Stats
         {
             get
@@ -226,12 +231,31 @@ namespace Drakepg.Rules
                     foreach (var key in Stat.Keys)
                     {
                         var v = def.StatOf(key);
-                        total[key] += def.IsAccessory ? Items.AccessoryValue(v, gear) : v;
+                        total[GearStatKey(key)] += def.IsAccessory ? Items.AccessoryValue(v, gear) : v;
                     }
                 }
-                foreach (var key in Stat.Keys) total[key] += Items.ModTotal(Worn, key) + (set.Stats.TryGetValue(key, out var s) ? s : 0);
+                foreach (var key in Stat.Keys) total[GearStatKey(key)] += Items.ModTotal(Worn, key) + (set.Stats.TryGetValue(key, out var s) ? s : 0);
                 return total;
             }
+        }
+
+        /// <summary>Where a gear line of `key` goes for this hero: END to END, STR/DEX/INT to the class's own stat.</summary>
+        public string GearStatKey(string key) => GearStatKey(key, ClassDef);
+
+        public static string GearStatKey(string key, ClassDef cls) => key == Stat.End || cls?.MainStat == null ? key : cls.MainStat;
+
+        /// <summary>Max HP one point of END gives (before the set's and perks' percents).</summary>
+        public const double HpPerEnd = 4;
+
+        /// <summary>
+        /// A gear line's stats as the player reads them: Power = its STR + DEX + INT (each counts as the wearer's class
+        /// stat), Health = its END times HpPerEnd.
+        /// </summary>
+        public static (double power, double health) GearPowerHealth(Dictionary<string, double> stats)
+        {
+            if (stats == null) return (0, 0);
+            double Get(string k) => stats.TryGetValue(k, out var v) ? v : 0;
+            return (Get(Stat.Str) + Get(Stat.Dex) + Get(Stat.Int), Get(Stat.End) * HpPerEnd);
         }
 
         double AccessoryTotal(string key)
@@ -251,7 +275,7 @@ namespace Drakepg.Rules
             {
                 var pct = SetBonus.HpPct / 100;
                 foreach (var (def, gear) in WornPieces) if (def.IsArmor) pct += Items.LineBonus(def, "hp", gear.Rolls);
-                var b = (40 + Level * 10 + Stats.End * 4) * (1 + pct);
+                var b = (40 + Level * 10 + Stats.End * HpPerEnd) * (1 + pct);
                 var value = JsMath.Round(b) + Items.ModTotal(Worn, "hp") + AccessoryTotal("hp");
                 // Perks come last: a percent of everything, skipped (not multiplied by 1) without one.
                 var perk = BoonTotal("hpPct");
