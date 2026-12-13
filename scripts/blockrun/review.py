@@ -1,7 +1,11 @@
 """The review page's two files for job 2 of step 1 (block fight skills and loot), made from the data and the bot runs.
 
     python scripts/blockrun/review.py <game.json> <drops dir with drops_<class>.csv> <out dir> [measures.json] [second seed dir]
-    (job 2b's labels, verdicts and notes: scripts/blockrun/measures_job2b.json; job 2's: measures_job2.json)
+    (job 5's labels, verdicts and notes: scripts/blockrun/measures_job5.json; job 2b's: measures_job2b.json; job 2's: measures_job2.json)
+    Job 5: the same runs into out/drops5 and drops5_s60 (only= kind:bash / kind:frost / kind:bandage), then
+      python scripts/blockrun/review.py unity/Assets/Resources/Data/game.json scripts/blockrun/out/drops5 art/tests/loop \
+        scripts/blockrun/measures_job5.json scripts/blockrun/out/drops5_s60
+      The cap check: run.exe <game.json> mode=drops class=<c> tier=2 bot=plain roads=400 seed=30000|60000 csv=1 [orders=1]
     Job 2b, from the checkout root (runs in scripts/blockrun/out/drops2b and drops2b_s60):
       for c in warrior mage rogue:  run.exe <game.json> mode=drops class=$c csv=1 > out/drops2b/drops_$c.csv
                                     run.exe <game.json> mode=drops class=$c csv=1 orders=1 > out/drops2b/drops_${c}_orders.csv
@@ -107,7 +111,7 @@ def charm_numbers(c):
     if c.get('bag'):
         return "bag " + " / ".join(str(n) for n in c['bag']) + " of slots 1 / 2 / 3 (was 3 / 3 / 3)"
     if c.get('extra'):
-        return f"+{c['extra']} opening blocks of slot 1 a stop"
+        return f"the last {c['extra']} of a stop's opening blocks are of slot 1"
     return "after a run of 3 the next block is that kind"
 
 

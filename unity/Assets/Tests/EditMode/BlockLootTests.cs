@@ -301,7 +301,9 @@ namespace Drakepg.Tests
                 g.Play(0);
                 return Hit(g);
             }
-            Assert.AreEqual(Ash("sunder") * 1.5, Ash("bash"), 1.01);
+            // (Bash has its own, lighter hits since job 5: scaled by the two runs of 3.)
+            var w = Data.Classes["warrior"];
+            Assert.AreEqual(Ash("sunder") * 1.5 * w.Kind("bash").Power[2] / w.Kind("sunder").Power[2], Ash("bash"), 1.5);
         }
 
         // Knives and Spark: every run brings the next block sooner, 0.3 / 0.5 / 0.8 s (job 2b; Knives was a run of 3 only).
@@ -528,14 +530,16 @@ namespace Drakepg.Tests
         {
             var pouch = BlockBuild.Of("rogue", With("rogue", l => l.Charms.Add("heavy_pouch")));
             CollectionAssert.AreEqual(new[] { 5, 3, 1 }, pouch.Bag);
+            StringAssert.Contains("5 of your first kind and 1 of your third", Data.Charm("heavy_pouch").Text);
             var horn = BlockBuild.Of("rogue", With("rogue", l => l.Charms.Add("scouts_horn")));
             Assert.AreEqual(2, horn.Extra);
-            // The horn's two blocks are a pair of the first kind after the opening draws; the bag's draws are the same as without it.
+            // The horn's two blocks are a pair of the first kind that end the opening in place of its last two draws (job 5:
+            // the opening keeps its count); the draws before them are the same as without it.
             var f = new BlockFight(BlockFight.Starter("rogue"), horn, new[] { Db.Monster("mossling") }, new Mulberry32(8));
             var plain = new BlockFight(BlockFight.Starter("rogue"), BlockBuild.Start("rogue"), new[] { Db.Monster("mossling") }, new Mulberry32(8));
-            Assert.AreEqual(Data.Opening + 2, f.Row.Count);
-            CollectionAssert.AreEqual(plain.Row.Concat(new[] { 1, 1 }), f.Row);
-            Assert.AreEqual(plain.Next, f.Next);
+            Assert.AreEqual(Data.Opening, f.Row.Count);
+            CollectionAssert.AreEqual(plain.Row.Take(Data.Opening - 2).Concat(new[] { 1, 1 }), f.Row);
+            Assert.AreEqual(plain.Row[Data.Opening - 2], f.Next, "the next block is the draw the pair replaced");
             StringAssert.Contains("first kind", Data.Charm("scouts_horn").Text);
             Assert.IsTrue(BlockBuild.Of("rogue", With("rogue", l => l.Charms.Add("echo_stone"))).Has("echo"));
         }

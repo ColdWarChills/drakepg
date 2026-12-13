@@ -16576,9 +16576,9 @@
       "dye": 10325976,
       "text": "Blunt. A run pushes the foe's cast back 1.5 or 3.5 s.",
       "power": [
-       0.24,
-       0.58,
-       1.05
+       0.22,
+       0.52,
+       0.95
       ],
       "blunt": true,
       "delay": [

@@ -1,0 +1,170 @@
+[
+ {
+  "class": "warrior",
+  "build": "kind:bash@3",
+  "measure": "casts_pm",
+  "verdict": "changes play",
+  "words": "monster casts a minute",
+  "note": "The warrior's first tier I chest. Job 5: its own hits, Sunder's x0.9 (0.22 / 0.52 / 0.95). Plain bot's tier II road at seeds 30000 / 60000 (400 roads): +12.0 / +14.0 (was +16.3 / +16.0). Defends a minute 5.4 -> 4.3 (I), 6.0 -> 5.0 (II): the push-back is played on a cast about to land."
+ },
+ {
+  "class": "warrior",
+  "build": "charm:heavy_pouch",
+  "measure": "r2_share",
+  "verdict": "changes play",
+  "words": "share of runs that are runs of 2",
+  "note": "Judged at the starting order (no re-slot). Good bot's runs of 3 31% -> 37% (I), 33% -> 40% (II). Plain bot's tier II road at seeds 30000 / 60000 (400 roads): +17.0 / +15.8: over the 15-point limit, kept for the play change. 4 / 3 / 2 was tried in job 5: +16.8 / +10.8, with little of the play change left, so dropped. With the charm, by order (pooled, 400 roads): 123 +16.4, 132 -22.6, 213 +19.8, 231 +4.8, 312 -46.8, 321 -39.6. The good bot wins the hard road 100% with it; a player who plays blocks as they come loses much more as a mage unless he re-slots."
+ },
+ {
+  "class": "warrior",
+  "build": "charm:scouts_horn",
+  "measure": "r1_share",
+  "verdict": "little",
+  "words": "share of runs that are single blocks",
+  "note": "Job 5: the pair takes the place of the opening's last two draws (the opening stays at 6; it was 6 + 2). Plain bot's tier II road at seeds 30000 / 60000 (400 roads): +13.0 / +10.5 (was +22.5 / +21.5). Runs of 3 a road for a player who plays blocks as they come 0.25 -> 1.48 (I), 0.25 -> 1.36 (II). Was 'changes play' (warrior, rogue) with the 2 blocks on top of the opening."
+ },
+ {
+  "class": "warrior",
+  "build": "weapon:axe",
+  "measure": "r2_share",
+  "verdict": "changes play",
+  "words": "share of runs that are runs of 2",
+  "note": "Runs of 3 31% -> 1%: pairs at once beat waiting for 3s (+50% a pair). Swing 0.30 (below the sword's damage a second, job 2b). Plain bot's tier II road at seeds 30000 / 60000 (400 roads): +13.0 / +8.8. The plain bot plays it as before (blocks as they come)."
+ },
+ {
+  "class": "warrior",
+  "build": "special:warbreaker",
+  "measure": "spec_pm",
+  "verdict": "changes play",
+  "words": "Specials a minute (saved for a hurt or Exposed foe)",
+  "note": "Runs of 3 31% -> 38%: blocks wait in the row while the Special is held. Its +50% on Expose needs Sunder in the build (this row has none). Plain bot's tier II road at seeds 30000 / 60000 (400 roads): +6.8 / +4.3."
+ },
+ {
+  "class": "warrior",
+  "build": "kind:sunder@3",
+  "measure": "spec_pm",
+  "verdict": "changes play",
+  "words": "Specials a minute (Breaker waits for Expose)",
+  "note": "Breaker now hits 50% harder on an Exposed foe: the good bot holds it until Sunder Exposes (let go on a nearly full row). End fight 15.3 -> 13.1 s (I), 27.2 -> 23.1 s (II); potions 0.10 -> 0.35 (I): fewer shields while it waits. The plain bot fires as before. Plain bot's tier II road at seeds 30000 / 60000 (400 roads): +11.8 / +8.3."
+ },
+ {
+  "class": "warrior",
+  "build": "charm:echo_stone",
+  "measure": "spec_pm",
+  "verdict": "changes play",
+  "words": "Specials a minute",
+  "note": "Unchanged since job 2. Plain bot's tier II road at seeds 30000 / 60000 (400 roads): +3.3 / +0.0."
+ },
+ {
+  "class": "mage",
+  "build": "kind:frost@1",
+  "measure": "casts_pm",
+  "verdict": "changes play",
+  "words": "monster casts a minute",
+  "note": "-15.1% (I; seed 60000 -16.1%), -14.7% (II). Chill 45% slower; Frost's hits x0.75 (job 2b). Plain bot's tier II road at seeds 30000 / 60000 (400 roads): +14.8 / +13.8: inside the 15-point limit, so unchanged in job 5. Defends a minute 6.2 -> 5.2."
+ },
+ {
+  "class": "mage",
+  "build": "charm:heavy_pouch",
+  "measure": "r2_share",
+  "verdict": "changes play",
+  "words": "share of runs that are runs of 2",
+  "note": "Judged at the starting order (no re-slot). Good bot's runs of 3 23% -> 32% (I), 27% -> 35% (II). Plain bot's tier II road at seeds 30000 / 60000 (400 roads): -46.0 / -52.0: over the 15-point limit, kept for the play change. 4 / 3 / 2 was tried in job 5: -25.7 / -29.5, with little of the play change left, so dropped. With the charm, by order (pooled, 400 roads): 123 -49.0, 132 -22.2, 213 -39.1, 231 +8.1, 312 +20.5, 321 +26.1. The good bot wins the hard road 100% with it; a player who plays blocks as they come loses much more as a mage unless he re-slots."
+ },
+ {
+  "class": "mage",
+  "build": "charm:scouts_horn",
+  "measure": "r1_share",
+  "verdict": "little",
+  "words": "share of runs that are single blocks",
+  "note": "Job 5: the pair takes the place of the opening's last two draws (the opening stays at 6; it was 6 + 2). Plain bot's tier II road at seeds 30000 / 60000 (400 roads): +3.3 / +2.3. Runs of 3 a road for a player who plays blocks as they come 0.36 -> 1.19 (I), 0.35 -> 1.14 (II). Was 'changes play' (warrior, rogue) with the 2 blocks on top of the opening."
+ },
+ {
+  "class": "mage",
+  "build": "weapon:wand",
+  "measure": "r1_share",
+  "verdict": "changes play",
+  "words": "share of runs that are single blocks",
+  "note": "The two Fire blocks of a Special start a run: runs of 2 19% -> 25%, of 3 23% -> 26%; runs of 3 a road for a player who plays blocks as they come 0.36 -> 2.34. Bolts 0.24 (above the staff's damage a second, job 2b). Plain bot's tier II road at seeds 30000 / 60000 (400 roads): -11.2 / -12.2."
+ },
+ {
+  "class": "mage",
+  "build": "special:meteor",
+  "measure": "end_s",
+  "verdict": "the bots cannot tell",
+  "words": "seconds of the end fight",
+  "note": "Unchanged. The bots barely use slow time (0 s a road for the good bot on tier I), so what its 1 s of Focus back is worth cannot show. Plain bot's tier II road at seeds 30000 / 60000 (400 roads): -16.7 / -22.0, left as it is on purpose."
+ },
+ {
+  "class": "mage",
+  "build": "kind:spark@1",
+  "measure": "spec_pm",
+  "verdict": "little",
+  "words": "Specials a minute",
+  "note": "No Shock now; every run brings the next block 0.3 / 0.5 / 0.8 s sooner. More blocks a minute, the same mix of runs (57/19/23%). Seconds a monster 16.8 -> 14.5. The plain and good bots play it like any kind. Plain bot's tier II road at seeds 30000 / 60000 (400 roads): +8.8 / +3.5."
+ },
+ {
+  "class": "mage",
+  "build": "charm:echo_stone",
+  "measure": "spec_pm",
+  "verdict": "little",
+  "words": "Specials a minute",
+  "note": "Unchanged since job 2 (+0.08 / +0.09: beyond the noise, under 3 times it). Plain bot's tier II road at seeds 30000 / 60000 (400 roads): +2.8 / -0.7."
+ },
+ {
+  "class": "rogue",
+  "build": "kind:bandage@3",
+  "measure": "pots",
+  "verdict": "changes play",
+  "words": "potions drunk a road",
+  "note": "The rogue's first tier I chest. Seed 60000: 0.35 -> 0.01 (I). Unchanged. Plain bot's tier II road at seeds 30000 / 60000 (400 roads): +10.3 / +19.2: over the limit at one seed only, so left. In slot 1 or 2: +23 to +34."
+ },
+ {
+  "class": "rogue",
+  "build": "charm:heavy_pouch",
+  "measure": "r2_share",
+  "verdict": "changes play",
+  "words": "share of runs that are runs of 2",
+  "note": "Judged at the starting order (no re-slot). Good bot's runs of 3 29% -> 36% (I), 31% -> 38% (II). Plain bot's tier II road at seeds 30000 / 60000 (400 roads): -24.7 / -20.5: over the 15-point limit, kept for the play change. 4 / 3 / 2 was tried in job 5: -14.0 / -10.0, with little of the play change left, so dropped. With the charm, by order (pooled, 400 roads): 123 -22.6, 132 -8.1, 213 -21.6, 231 -6.2, 312 +12.2, 321 +15.2. The good bot wins the hard road 100% with it; a player who plays blocks as they come loses much more as a mage unless he re-slots."
+ },
+ {
+  "class": "rogue",
+  "build": "charm:scouts_horn",
+  "measure": "r1_share",
+  "verdict": "little",
+  "words": "share of runs that are single blocks",
+  "note": "Job 5: the pair takes the place of the opening's last two draws (the opening stays at 6; it was 6 + 2). Plain bot's tier II road at seeds 30000 / 60000 (400 roads): -2.7 / +2.7. Runs of 3 a road for a player who plays blocks as they come 0.32 -> 1.49 (I), 0.35 -> 1.13 (II). Was 'changes play' (warrior, rogue) with the 2 blocks on top of the opening."
+ },
+ {
+  "class": "rogue",
+  "build": "kind:knives@1",
+  "measure": "r1_share",
+  "verdict": "little",
+  "words": "share of runs that are single blocks",
+  "note": "Every run brings the next block 0.3 / 0.5 / 0.8 s sooner (was a run of 3 only): tier I does not move (the dagger already hastes singles), tier II a little. The plain and good bots play it like any kind. Plain bot's tier II road at seeds 30000 / 60000 (400 roads): +1.3 / +9.2."
+ },
+ {
+  "class": "rogue",
+  "build": "special:death_mark",
+  "measure": "spec_pm",
+  "verdict": "changes play",
+  "words": "Specials a minute (saved for a cast about to land)",
+  "note": "Pushes the cast back 2 s: monster casts a minute 5.73 -> 4.43 (I), 6.55 -> 5.34 (II); Defends a minute 5.4 -> 4.3. The plain bot fires it as it comes; the good bot saves it. Plain bot's tier II road at seeds 30000 / 60000 (400 roads): +12.3 / +19.0: over the limit at one seed only, so left."
+ },
+ {
+  "class": "rogue",
+  "build": "kind:expose@1",
+  "measure": "r3_share",
+  "verdict": "little",
+  "words": "share of runs that are runs of 3",
+  "note": "Cut now hits 50% harder on an Exposed foe too (a small change, so Expose stays in the chest). Seconds a monster 10.8 -> 10.4: Expose in slot 1 takes Poison's place, so Cut gains one setup and loses the other. Plain bot's tier II road at seeds 30000 / 60000 (400 roads): -0.7 / +4.7."
+ },
+ {
+  "class": "rogue",
+  "build": "charm:echo_stone",
+  "measure": "spec_pm",
+  "verdict": "changes play",
+  "words": "Specials a minute",
+  "note": "Unchanged since job 2. Plain bot's tier II road at seeds 30000 / 60000 (400 roads): -2.0 / +0.0."
+ }
+]

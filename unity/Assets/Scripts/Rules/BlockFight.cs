@@ -121,10 +121,12 @@ namespace Drakepg.Rules
             StartCast();
             Arrive(false);
             Events.Clear();
-            for (int i = 0; i < Math.Min(Rules.Slots, Rules.Opening); i++) row.Add(Draw());
+            // A charm's extra opening blocks are of the first kind, from outside the bag, and take the place of that many
+            // drawn ones at the end of the opening (job 5: the opening keeps its count).
+            int count = Math.Min(Rules.Slots, Rules.Opening), extra = Math.Min(build.Extra, count);
+            for (int i = 0; i < count - extra; i++) row.Add(Draw());
             Next = Draw();
-            // A charm's extra opening blocks are of the first kind, after the drawn ones and from outside the bag.
-            for (int i = 0; i < build.Extra && row.Count < Rules.Slots; i++) row.Add(1);
+            for (int i = 0; i < extra; i++) row.Add(1);
         }
 
         int Draw()

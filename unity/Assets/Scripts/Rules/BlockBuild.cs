@@ -18,7 +18,7 @@ namespace Drakepg.Rules
         public BlockCharm[] Charms = new BlockCharm[0];
         /// <summary>Blocks of slot 1, 2 and 3 in the bag.</summary>
         public int[] Bag;
-        /// <summary>Blocks a fight opens with on top of BlockData.Opening.</summary>
+        /// <summary>Blocks of slot 1 a fight opens with, in place of that many of BlockData.Opening's drawn ones.</summary>
         public int Extra;
 
         public double Swing => Weapon.Swing;

@@ -54,7 +54,8 @@ export const BLOCKS = {
         { id: 'sunder', name: 'Sunder', icon: 'skill_sunder', dye: 0xe0554a, text: 'A run of 2 may Expose the foe, a run of 3 always does.',
           power: chip, status: 'expose', turns: [3, 3, 3], odds: sure },
         { id: 'bash', name: 'Bash', icon: 'skill_shield_bash', dye: 0x9d8fd8, text: 'Blunt. A run pushes the foe\'s cast back 1.5 or 3.5 s.',
-          power: chip, blunt: true, delay: [0, 1.5, 3.5] },
+          // Job 5: its own hits, chip x0.9 (was chip): with chip the plain bot won the tier II road 16 points more than the start.
+          power: [0.22, 0.52, 0.95], blunt: true, delay: [0, 1.5, 3.5] },
       ],
       specials: [
         // Both warrior Specials pay off on Expose (Sunder sets it up), like Ambush on Poison.
@@ -140,8 +141,10 @@ export const BLOCKS = {
     },
   },
   // Block-only items, shared by every class: { id, name, icon, text, bag?: [n1, n2, n3], extra?: n, rule?: 'echo' }.
-  // extra: that many blocks of slot 1 open every stop (after the opening draws, from outside the bag).
+  // extra: that many blocks of slot 1 end every stop's opening, from outside the bag, in place of that many drawn ones
+  // (job 5: the opening keeps its count; on top of it the warrior's plain bot won the tier II road 21 points more).
   charms: [
+    // Job 5: 4 / 3 / 2 was tried and dropped (it kept little of the play change and the mage was still over); the plain bot's numbers stay as measured.
     { id: 'heavy_pouch', name: 'Heavy Pouch', icon: 'bag', text: 'The bag holds 5 of your first kind and 1 of your third.', bag: [5, 3, 1] },
     { id: 'scouts_horn', name: "Scout's Horn", icon: 'more', text: 'Every stop opens with a pair of your first kind.', extra: 2 },
     { id: 'echo_stone', name: 'Echo Stone', icon: 'mark', text: 'After a run of 3, the next block is the same kind.', rule: 'echo' },

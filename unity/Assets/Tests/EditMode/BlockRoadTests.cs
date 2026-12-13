@@ -397,7 +397,8 @@ namespace Drakepg.Tests
             CollectionAssert.AreEqual(new[] { 4, 3, 2 }, b.Bag);
             Assert.AreEqual(2, b.Extra);
             var r = s.Start("thornwood", 1, new Mulberry32(2));
-            Assert.AreEqual(Data.Opening + 2, r.Fight.Row.Count);   // the horn's two more blocks
+            Assert.AreEqual(Data.Opening, r.Fight.Row.Count);       // the horn's pair takes two drawn blocks' place
+            CollectionAssert.AreEqual(new[] { 1, 1 }, r.Fight.Row.Skip(Data.Opening - 2));
             Assert.IsFalse(s.SetBuild(start));                       // never on a road
             Assert.AreEqual(3, r.Fight.Kit.Weapon.Swing);
         }
