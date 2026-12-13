@@ -467,7 +467,8 @@ namespace Drakepg.Tests
                 Assert.AreEqual(a.WeaponDamageType, b.WeaponDamageType);
                 Assert.IsNull(b.WeaponElement);
                 double perSecond(BlockWeapon w) => w.Power * w.Strikes / w.Swing;
-                double expected = found == "axe" ? .30 / 3.0 : .24 / 1.5;
+                // The weapon kinds evened by the bots (2026-12-13): axe 0.38 every 3.0 s, wand 0.175 every 1.5 s.
+                double expected = found == "axe" ? .38 / 3.0 : .175 / 1.5;
                 Assert.AreEqual(expected, perSecond(c.Weapon(found)), 1e-9, cls);
                 if (found == "axe") Assert.Less(perSecond(c.Weapon(found)), perSecond(c.Weapon(start)), "the axe a second below the sword");
                 else Assert.Greater(perSecond(c.Weapon(found)), perSecond(c.Weapon(start)), "the wand a second above the staff");

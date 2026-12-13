@@ -104,8 +104,8 @@ namespace Drakepg.Tests
             var darts = rogue.Weapon("darts");
             Assert.AreEqual("far", darts.Reach);
             Assert.AreEqual(2, darts.Strikes);
-            Assert.AreEqual(rogue.Weapon("dagger").Power, darts.Power);
-            Assert.AreEqual(rogue.Weapon("dagger").Swing, darts.Swing);
+            Assert.AreEqual(rogue.Weapon("dagger").Swing, darts.Swing, "the dagger's rhythm");
+            Assert.AreEqual(.15, darts.Power, "heavier strikes than the dagger's: its Poison is worth less than single-block haste");
             Assert.IsFalse(darts.SingleHaste, "no reward for singles");
             Assert.AreEqual("poison", darts.Status);
             Assert.AreEqual(.25, darts.Odds);
