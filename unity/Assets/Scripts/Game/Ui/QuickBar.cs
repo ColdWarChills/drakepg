@@ -83,6 +83,15 @@ namespace Drakepg
 
         public FeltButton Slot(int i) => slots[i];
 
+        /// <summary>Takes slot `i` off the bar (the mana slot while fights are block fights); the slots after it move left.</summary>
+        public void HideSlot(int i)
+        {
+            if (slots[i].style.display == DisplayStyle.None) return;
+            slots[i].style.display = DisplayStyle.None;
+            for (int j = i + 1; j < slots.Length; j++)
+                slots[j].style.left = slots[j].style.left.value.value - (Size + Gap);
+        }
+
         /// <summary>Slot `i`'s key or click: its action (a key also runs it on an off slot, which says why: "HP is full").</summary>
         public void Use(int i) => runs[i]?.Invoke();
 

@@ -132,6 +132,7 @@ namespace Drakepg.Rules
                 b.ZoneId = zoneId;
                 b.RewardScale = RewardScale(hero, monster, roomId);
                 b.Tutorial = lesson;
+                b.NoMana = true;
             }
             return f;
         }

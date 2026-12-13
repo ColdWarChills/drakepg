@@ -126,6 +126,8 @@ namespace Drakepg.Rules
         public double RewardScale = 1;
         /// <summary>The gate guard's tutorial fight: a health potion drunk in it restores all HP and MP (BALANCE.tutorial). Set before the first turn.</summary>
         public bool Tutorial;
+        /// <summary>A fight with no MP (a block fight): its drops leave out mana potions.</summary>
+        public bool NoMana;
         public string ZoneId;
         /// <summary>
         /// The hero's turns every item rests after one is used (Balance.ItemRest; 0 = no rest). An item never ends the turn.
@@ -1074,7 +1076,8 @@ namespace Drakepg.Rules
                 return new Rewards { Xp = xp, Gold = luckyGold, Items = luckyItems };
             }
             // Like the TS filter chain: every drop's chance is rolled first, then the items are granted.
-            var allowed = m.Drops.Where(d => materials || Db.Item(d.ItemId).Type != "material" || Quests.QuestWantsItem(Player, d.ItemId)).ToList();
+            var allowed = m.Drops.Where(d => materials || Db.Item(d.ItemId).Type != "material" || Quests.QuestWantsItem(Player, d.ItemId))
+                .Where(d => !NoMana || !(Db.Item(d.ItemId).Type == "consumable" && (Db.Item(d.ItemId).Restore?.Mp ?? 0) > 0)).ToList();
             var dropped = allowed.Where(d => rng.Chance(Cheats.Boosted(d.Chance))).ToList();
             var items = new List<ItemGrant>();
             foreach (var d in dropped)
