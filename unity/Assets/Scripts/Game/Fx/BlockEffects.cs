@@ -1061,7 +1061,9 @@ namespace Drakepg
             }
             var t = MakeFoe(b.Enemy.Def);
             t.Battle = b;
-            t.Goal = t.Slot = Mathf.Max(1, f.Line.ToList().IndexOf(b));
+            // at the back of the stage's own line (a front still falling holds its place until "next"), so it never walks
+            // on to a spot the one ahead of it still stands on; it closes up with the rest
+            t.Goal = t.Slot = Mathf.Max(1, lineUp.Count);
             lineUp.Add(t);
             t.Off = EdgeOff(t, t.Slot);
             t.Fig.SetFeet(SlotX(t.Slot) + t.Off, Ground);

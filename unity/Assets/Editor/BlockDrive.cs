@@ -661,6 +661,8 @@ namespace Drakepg.EditorTools
         }
 
         public static string StageLog = "";
+        static int stageTier = 1;
+        static string stageChain;
 
         /// <summary>
         /// A staged fight for stills (the paper fixes): a fresh tier-1 road of `cls` with `kinds` (and `special`), seeded;
@@ -670,11 +672,15 @@ namespace Drakepg.EditorTools
         /// </summary>
         /// <remarks>Also in `plays`: "c@seconds" lets the monster's blow land a moment later; "s@seconds" lets the weapon's own swing go off a quarter second later (its wind-up
         /// shows first), "d@seconds" Defends. `noFx`: the blow effects left undrawn (BlockLooks.NoFx), screen shake and
-        /// flashes off, all put back after. `jpg`: frames as f000.jpg (quality 93) instead of PNGs.</remarks>
+        /// flashes off, all put back after. `jpg`: frames as f000.jpg (quality 93) instead of PNGs. `tier`: the road's tier
+        /// (2 ends at the boss). `chain`: in place of the stop, a line of map fights, "room:monster" separated by ','; each
+        /// brings the copies a map fight there brings (BlockMain.Line), so a line can run longer than the three in sight.</remarks>
         public static string Stage(string dir, string cls, string kinds, string special, string plays, int frames, int fps = 30,
-            bool last = false, uint seed = 11, bool endFight = false, bool noFx = false, bool jpg = false)
+            bool last = false, uint seed = 11, bool endFight = false, bool noFx = false, bool jpg = false, int tier = 1, string chain = null)
         {
             if (running) return "already running";
+            stageTier = tier;
+            stageChain = chain;
             GameRoot.I.StartCoroutine(StageLoop(dir, cls, kinds, special, plays, frames, fps, last, seed, endFight, noFx, jpg));
             return "staging " + dir;
         }
@@ -704,8 +710,26 @@ namespace Drakepg.EditorTools
         static IEnumerator StageInner(string dir, string cls, string kinds, string special, string plays, int frames, int fps, bool last, uint seed,
             bool endFight, bool jpg)
         {
-            StageLog = Begin(cls, 1, seed, kinds, special);
+            StageLog = Begin(cls, stageTier, seed, kinds, special);
             yield return new WaitForSeconds(2f);
+            // A line of map fights in place of the stop's monsters (editor staging only).
+            if (!string.IsNullOrEmpty(stageChain) && Screen is BlockBattleScreen atStop && atStop.Road != null)
+            {
+                var road = atStop.Road;
+                var foes = new List<MonsterDef>();
+                string room = null;
+                foreach (var part in stageChain.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0))
+                {
+                    var rm = part.Split(':');
+                    room = rm[0];
+                    foes.AddRange(BlockMain.Line(Db.Monster(rm[1]), room));
+                }
+                var line = new BlockFight(road.Hero, road.Build, foes, new Mulberry32(seed), road.Board, room);
+                typeof(BlockRoad).GetProperty("Fight").SetValue(road, line);
+                GameRoot.I.Go(new BlockBattleScreen(road), 0);
+                StageLog += $"; chain {string.Join(" ", foes.Select(m => m.Name + " " + m.Hp))}";
+                yield return new WaitForSeconds(3f);
+            }
             // The road's end fight at once: its step set past the stops and campfire, the fight begun there (editor staging only).
             if (endFight && Screen is BlockBattleScreen first && first.Road != null)
             {
@@ -738,8 +762,6 @@ namespace Drakepg.EditorTools
             while ((f.Walking || !f.Ready) && guard < 60) { guard += Time.deltaTime; f.Swing = 0; yield return null; }
             // a moment at rest, the weapon's own swing held off so no wind-up of it is left hanging into the take
             for (float rest = 0; rest < .6f; rest += Time.deltaTime) { f.Swing = 0; yield return null; }
-            f.Enemy.MaxHp = Math.Max(f.Enemy.MaxHp, 4000);
-            f.Enemy.Hp = 4000;
             var steps = plays.Split(',').Select(s => s.Trim()).Where(s => s.Length > 0).Select(s =>
             {
                 if (s.StartsWith("s@") || s.StartsWith("d@") || s.StartsWith("c@"))
@@ -751,6 +773,12 @@ namespace Drakepg.EditorTools
                     hp: hpPart.Length > 1 ? double.Parse(hpPart[1].Split('/')[0], System.Globalization.CultureInfo.InvariantCulture) : -1,
                     behind: hpPart.Length > 1 && hpPart[1].Contains('/') ? hpPart[1].Substring(hpPart[1].IndexOf('/') + 1) : null);
             }).ToList();
+            // the front made hard to kill, unless the first play gives its HP (then its own max stays, so the bar reads true)
+            if (!(steps.Count > 0 && steps[0].hp > 0))
+            {
+                f.Enemy.MaxHp = Math.Max(f.Enemy.MaxHp, 4000);
+                f.Enemy.Hp = 4000;
+            }
             StageLog += $"; monster {f.Enemy.Def.Name} ({f.Beaten + 1} of {f.Chain.Count})";
             UnityEngine.Random.InitState((int)seed);
             LateField?.SetValue(null, 0);
@@ -767,7 +795,7 @@ namespace Drakepg.EditorTools
                 while (next < steps.Count && t >= steps[next].t)
                 {
                     var p = steps[next++];
-                    if (p.hp > 0) f.Enemy.Hp = p.hp;
+                    if (p.hp > 0) f.Enemy.Hp = Math.Min(f.Enemy.MaxHp, p.hp);
                     // ":front/second/third" sets the ones behind in the line too (a line of monsters)
                     if (p.behind != null)
                     {
