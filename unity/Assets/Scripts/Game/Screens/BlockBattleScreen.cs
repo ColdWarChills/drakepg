@@ -37,6 +37,9 @@ namespace Drakepg
         // The monster in front the sheet shows (a new one takes the sheet once it has walked in), and the line its pips show.
         Battle shownFront;
         string shownPips;
+        // Every monster that has stood behind the front: when it steps up it needs no "Next" sign or walk-in bar.
+        readonly HashSet<Battle> seenBehind = new HashSet<Battle>();
+        bool SteppedUp => seenBehind.Contains(Fight.Battle);
         MonsterDef shown;
         double shownMax;
         bool ended, paused, slowing, gaveUp;
@@ -260,7 +263,7 @@ namespace Drakepg
                 switch (e.Kind)
                 {
                     // Below the cast bar its whole life: the next foe's bar appears while it still fades.
-                    case "next": Ui.FloatText(950, 260, $"Next: {e.Move}", Design.Hex(0xffe3a8), 27, ceiling: 222); break;
+                    case "next" when !SteppedUp: Ui.FloatText(950, 260, $"Next: {e.Move}", Design.Hex(0xffe3a8), 27, ceiling: 222); break;
                     // Each sign rings where it acts: the cast bar, the Next block, the Focus meter.
                     case "delay":
                         Ui.FloatText(950, 238, $"Cast pushed back {e.Bonus:0.#}s", Design.Hex(0xc9b8ff), 23);
@@ -310,14 +313,18 @@ namespace Drakepg
         void UpdateHud(float dt)
         {
             var f = Fight;
+            for (int i = 1; i < f.Line.Count; i++) seenBehind.Add(f.Line[i]);
+            // One that stood behind is shown on the sheet the moment it steps up; one from past the edge once it has walked in.
+            if ((!f.Walking || SteppedUp) && f.Battle != shownFront && !f.Won) ShowEnemy();
             bool newFront = f.Battle != shownFront;
-            if (!f.Walking && newFront && !f.Won) ShowEnemy();
             if (!f.Won) Pips();
             if (oldHp != f.Hero.Hp) hp.SetValue(oldHp = f.Hero.Hp, f.Hero.MaxHp);
             // During a walk-in the one that fell stays on the sheet at 0 until the next arrives.
             // A blow's damage shows on the bar when the stage shows it landing (BlockEffects.Held).
-            double foeHp = Math.Min((newFront ? 0 : f.Enemy.Hp) + (fx?.Held ?? 0), newFront ? shownMax : f.Enemy.MaxHp);
-            if ((fx?.Held ?? 0) > 0 && oldEnemy >= 0) foeHp = Math.Min(foeHp, oldEnemy);
+            // (only its own: the old front's killing blows still in flight belong to the old one)
+            double held = fx != null && (fx.HeldFor == null || fx.HeldFor == f.Battle) ? fx.Held : 0;
+            double foeHp = Math.Min((newFront ? 0 : f.Enemy.Hp) + held, newFront ? shownMax : f.Enemy.MaxHp);
+            if (held > 0 && oldEnemy >= 0) foeHp = Math.Min(foeHp, oldEnemy);
             if (oldEnemy != foeHp) enemy.SetValue(oldEnemy = foeHp, newFront ? shownMax : f.Enemy.MaxHp);
             swing.style.width = 347 * Mathf.Clamp01((float)(f.Swing / f.Kit.Swing));
             clock.text = $"{(int)f.Time / 60}:{(int)f.Time % 60:00}";
@@ -331,7 +338,7 @@ namespace Drakepg
             window.style.left = 1100 - zone;
             window.style.width = zone;
             window.style.display = harmful && !f.Walking ? DisplayStyle.Flex : DisplayStyle.None;
-            move.text = f.Walking ? $"{f.Enemy.Def.Name} walks in   {f.WalkIn:0.0}s" :
+            move.text = f.Walking ? (SteppedUp ? f.Battle.Intent.Name : $"{f.Enemy.Def.Name} walks in   {f.WalkIn:0.0}s") :
                 $"{f.Battle.Intent.Name}    {f.UntilHit:0.0}s" + (harmful && f.UntilHit <= f.Rules.Defend ? "    Defend!" : "");
             Status(0, "player");
             Status(1, "enemy");
@@ -411,7 +418,7 @@ namespace Drakepg
         {
             var f = Fight;
             // No chips on a foe that is gone or not here yet, and none that have run out.
-            bool gone = side == "enemy" && (f.Walking || f.Enemy.Hp <= 0);
+            bool gone = side == "enemy" && (f.Walking && !SteppedUp || f.Enemy.Hp <= 0);
             var list = gone ? new List<ActiveStatus>() : f.Battle.Statuses(side).Where(s => f.Remaining(s) > 0).ToList();
             string ids = string.Join(",", list.Select(s => s.Def.Id)) + (index == 0 ? $"|{f.Guard > 0}|{f.Shield > 0}" : "") + "|" + f.Beaten;
             if (ids != last[index])

@@ -57,6 +57,8 @@ namespace Drakepg
 
         /// <summary>Damage the rules took that the stage has not shown landing yet (the monster's bar holds it back).</summary>
         public double Held => held;
+        /// <summary>The monster the front's held damage was last taken from (the old front's, while its killing blows still fly).</summary>
+        public Battle HeldFor { get; private set; }
         double held, heldShown = -1;
         bool syncHeld;
         /// <summary>Blows that arrived after their monster began to fall and drew nothing (counted for the editor checks).</summary>

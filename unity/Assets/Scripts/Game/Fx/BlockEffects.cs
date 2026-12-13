@@ -529,7 +529,7 @@ namespace Drakepg
                         double hold = e.Kind == "hit" && e.Damage > 0 && !e.Absorbed && delay > 0 && look?.Owns == true ? e.Damage : 0;
                         var back = pl > 0 ? on : null;
                         if (back != null) back.Held += hold;
-                        else held += hold;
+                        else { held += hold; HeldFor = on.Battle; }
                         if (look?.Owns == true)
                         {
                             last = Mathf.Max(last, delay);
