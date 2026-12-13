@@ -339,7 +339,7 @@ namespace Drakepg
                         if (def.Stats != null && def.Stats.TryGetValue(k, out var v) && v != 0) stats[k] = Items.AccessoryValue(v, g);
                     if (stats.Count > 0) lines.Add(BonusText(stats));
                     if (def.Hp is double hp && hp != 0) lines.Add($"+{Num(Items.AccessoryValue(hp, g))} Max HP");
-                    if (def.Mp is double mp && mp != 0) lines.Add($"+{Num(Items.AccessoryValue(mp, g))} Max MP");
+                    if (def.Mp is double mp && mp != 0 && !BlockMode.Fights) lines.Add($"+{Num(Items.AccessoryValue(mp, g))} Max MP");
                     if (def.Crit is double crit && crit != 0) lines.Add($"+{Fixed1(Items.AccessoryValue(crit, g, 1))}% Crit chance");
                     if (def.Resists != null)
                     {

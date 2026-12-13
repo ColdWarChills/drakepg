@@ -2066,6 +2066,7 @@ namespace Drakepg
                 new Func<(string, string)>[] { DashTip, PotionTip, ManaTip, RecallTip });
             // Back from a fight (won, fled, or woken after a loss): a key still down from it does nothing here.
             if (data.Via == "battle" || data.Woke) quickBar.HoldKeys(Time.realtimeSinceStartupAsDouble);
+            if (BlockMode.Fights) quickBar.HideSlot(2);
             RefreshQuickBar();
         }
 
@@ -2135,7 +2136,12 @@ namespace Drakepg
         void DrinkPotion() => DrinkFor(RoomPotion(P), P.Hp >= P.MaxHp, "No health potions", "HP is full", true);
 
         /// <summary>The mana potion slot or its key: one mana potion (RoomManaPotion's pick).</summary>
-        void DrinkMana() => DrinkFor(RoomManaPotion(P), P.Mp >= P.MaxMp, "No mana potions", "MP is full", false);
+        void DrinkMana()
+        {
+            // Block fights have no MP: no mana slot, and its key does nothing.
+            if (BlockMode.Fights) return;
+            DrinkFor(RoomManaPotion(P), P.Mp >= P.MaxMp, "No mana potions", "MP is full", false);
+        }
 
         /// <param name="log">The play record counts health potions drunk in rooms (PlayLog.RoomPotion); a mana potion is not one.</param>
         void DrinkFor(string id, bool full, string none, string fullText, bool log)
@@ -3385,7 +3391,7 @@ namespace Drakepg
                 Ui.Toast("The fire has burned low. Come back another time.", Palette.TextDim);
                 return;
             }
-            if (P.Hp >= P.MaxHp && P.Mp >= P.MaxMp)
+            if (P.Hp >= P.MaxHp && (BlockMode.Fights || P.Mp >= P.MaxMp))
             {
                 Ui.Toast("You are already rested.", Palette.TextDim);
                 return;
@@ -3396,7 +3402,7 @@ namespace Drakepg
             {
                 Fx.HealSparkles(World, player.X, player.Y, 0xffb347);
                 Sfx.Play("heal");
-                Ui.Toast("You rest by the fire. HP and MP restored.", Palette.TextGood);
+                Ui.Toast(BlockMode.Fights ? "You rest by the fire. HP restored." : "You rest by the fire. HP and MP restored.", Palette.TextGood);
                 Refresh();
             });
         }

@@ -85,7 +85,7 @@ namespace Drakepg.Rules
 
         public static readonly Dictionary<string, string> RollLabels = new Dictionary<string, string>
         {
-            ["damage"] = "Damage", ["crit"] = "Crit chance", ["proc"] = "Special chance", ["defense"] = "Defense", ["hp"] = "Max HP", ["power"] = "Power",
+            ["damage"] = "Damage", ["crit"] = "Crit chance", ["proc"] = "Special chance", ["defense"] = "Defense", ["hp"] = "Max HP", ["power"] = "Quality",
         };
 
         static Balance B => Db.B;

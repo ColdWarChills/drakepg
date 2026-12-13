@@ -512,6 +512,12 @@ namespace Drakepg
 
         public static string ElementLabel(string element) => element != null && Db.Data.ElementLabels.TryGetValue(element, out var l) ? l : element;
 
+        /// <summary>A potion that gives MP back.</summary>
+        public static bool IsMana(ItemDef d) => d != null && d.Type == "consumable" && (d.Restore?.Mp ?? 0) > 0 && (d.Restore?.Hp ?? 0) == 0;
+
+        /// <summary>Block fights have no MP: "+N Max MP" lines are left off cards and compares (they still count).</summary>
+        static bool HideMp => BlockMode.Fights;
+
         static string StatLabel(string key) => Player.StatLabels.TryGetValue(key, out var l) ? l : key;
 
         /// <summary>"Power +2  Health +4" (bonusText).</summary>
@@ -582,7 +588,7 @@ namespace Drakepg
                         if (def.Stats != null && def.Stats.TryGetValue(k, out var v) && v != 0) stats[k] = Items.AccessoryValue(v, g);
                     if (stats.Count > 0) lines.Add(BonusText(stats));
                     if (def.Hp is double hp && hp != 0) lines.Add($"+{N(Items.AccessoryValue(hp, g))} Max HP");
-                    if (def.Mp is double mp && mp != 0) lines.Add($"+{N(Items.AccessoryValue(mp, g))} Max MP");
+                    if (def.Mp is double mp && mp != 0 && !HideMp) lines.Add($"+{N(Items.AccessoryValue(mp, g))} Max MP");
                     if (def.Crit is double crit && crit != 0) lines.Add($"+{Fixed(Items.AccessoryValue(crit, g, 1), 1)}% Crit chance");
                     var res = new Dictionary<string, double>();
                     if (def.Resists != null) foreach (var kv in def.Resists) res[kv.Key] = Items.AccessoryValue(kv.Value, g);
@@ -680,7 +686,7 @@ namespace Drakepg
         }
 
         public static List<ModLine> ModLines(GearTraits g) =>
-            (g?.Mods ?? new List<Mod>()).Select(m => new ModLine { Text = ModText(m), Quality = m.Roll }).ToList();
+            (g?.Mods ?? new List<Mod>()).Where(m => !(HideMp && m.Key == "mp")).Select(m => new ModLine { Text = ModText(m), Quality = m.Roll }).ToList();
 
         /// <summary>"+8% Max HP, Earth +15"</summary>
         public static string SetBonusText(SetBonus b)
@@ -848,7 +854,7 @@ namespace Drakepg
             foreach (var t in DamageTypes) Add($"DEF {DamageTypeLabel(t)}", a.Defense[t] - b.Defense[t]);
             Add("Max HP", a.Hp - b.Hp, "%");
             Add("Max HP", a.HpFlat - b.HpFlat);
-            Add("Max MP", a.Mp - b.Mp);
+            if (!HideMp) Add("Max MP", a.Mp - b.Mp);
             var (powerA, healthA) = Player.GearPowerHealth(a.Stats);
             var (powerB, healthB) = Player.GearPowerHealth(b.Stats);
             Add("Power", powerA - powerB);

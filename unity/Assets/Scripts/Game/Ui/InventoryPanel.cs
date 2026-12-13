@@ -419,7 +419,8 @@ namespace Drakepg
             {
                 this.player = player;
                 this.mode = mode;
-                this.stock = stock;
+                // Block fights have no MP: mana potions aren't sold (the ones he owns stay in the bag).
+                this.stock = BlockMode.Fights && stock != null ? stock.Where(id => !ItemUi.IsMana(Db.Item(id))).ToList() : stock;
                 this.onChange = onChange;
                 this.onRecall = onRecall;
                 Modal = new UiModal(W, H, title, () => { }, log: mode == "bag" ? "inventory" : "shop");
