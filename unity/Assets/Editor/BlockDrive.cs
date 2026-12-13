@@ -296,6 +296,183 @@ namespace Drakepg.EditorTools
             watching = false;
         }
 
+        // --- The visuals job's clips (job 4) ---
+
+        public const string Visuals = "C:/Users/Epic/Desktop/dragonfab/.claude/worktrees/unity-port/art/tests/loop/visuals";
+
+        /// <summary>
+        /// A road for a fresh hero of `cls` (not the page's session), seeded: tier 2 counts tier 1 as cleared; `all` gives
+        /// every chest's drop first (then the chest has nothing new); a build is worn when `kinds` is given.
+        /// </summary>
+        public static string Begin(string cls, int tier = 1, uint seed = 11, string kinds = null, string special = null, string weapon = null,
+            string charms = "", bool all = false)
+        {
+            BlockMode.On = true;
+            var s = new BlockSession(cls);
+            if (all || kinds != null)
+                foreach (var list in s.Class.Chests)
+                    foreach (var d in list) s.Give(d);
+            if (tier > 1) s.Cleared[BlockMode.RoadId] = tier - 1;
+            if (kinds != null && !s.SetBuild(new BlockLoadout
+                {
+                    Kinds = kinds.Split(',').ToList(), Special = special ?? s.Loadout.Special, Weapon = weapon ?? s.Loadout.Weapon,
+                    Charms = charms.Length == 0 ? new List<string>() : charms.Split(',').ToList(),
+                }))
+                return "build refused: " + s.Check(new BlockLoadout { Kinds = kinds.Split(',').ToList(), Special = special, Weapon = weapon });
+            var r = s.Start(BlockMode.RoadId, tier, new Mulberry32(seed));
+            if (r == null) return "road refused";
+            GameRoot.I.Go(new BlockBattleScreen(r), 0);
+            return $"road {cls} tier {tier} seed {seed} build {Build(s.Loadout)}";
+        }
+
+        /// <summary>Record `frames` frames at 20 fps, 1920 wide, into visuals/`name` (game time steps 1/20 s a frame).</summary>
+        public static string Clip(string name, int frames, int fps = 20)
+        {
+            Drive.Record(System.IO.Path.Combine(Visuals, name), frames, fps, 1920);
+            return "recording " + name;
+        }
+
+        /// <summary>
+        /// Record `frames` frames into visuals/`name` once the road reaches `step` (0, 1 the stops, 2 the camp, 3 the
+        /// end) with `beaten` monsters of it down (-1: as soon as that step's screen is up).
+        /// </summary>
+        public static string ClipAt(string name, int frames, int step, int beaten = -1, int fps = 20)
+        {
+            GameRoot.I.StartCoroutine(ClipWait(name, frames, step, beaten, fps));
+            return "waiting for step " + step;
+        }
+
+        static IEnumerator ClipWait(string name, int frames, int step, int beaten, int fps)
+        {
+            while (true)
+            {
+                if (Screen is BlockBattleScreen bs && bs.Road != null && bs.Road.Step == step && !bs.Fight.Over && (beaten < 0 || bs.Fight.Beaten >= beaten)) break;
+                yield return null;
+            }
+            // A road played fast up to here is recorded at the game's own speed.
+            Time.timeScale = 1;
+            Clip(name, frames, fps);
+        }
+
+        static List<int> RowOf(BlockFight f) => (List<int>)typeof(BlockFight).GetField("row", Any).GetValue(f);
+
+        static void ActOn(BlockBattleScreen bs, Func<bool> action) =>
+            ((Action<Func<bool>>)Delegate.CreateDelegate(typeof(Action<Func<bool>>), bs, typeof(BlockBattleScreen).GetMethod("Act", Any)))(action);
+
+        static Label caption;
+
+        /// <summary>A name on screen while its move plays (the clips' captions; not part of the game).</summary>
+        public static void Caption(string text)
+        {
+            caption?.RemoveFromHierarchy();
+            caption = null;
+            if (string.IsNullOrEmpty(text) || Screen == null) return;
+            caption = Ui.Text(GameRoot.I.DesignRoot, 640, 262, text, 40, Felt.Cream, true, .5f, .5f, stroke: true);
+            caption.name = "drive caption";
+        }
+
+        public static string ShowLog = "";
+
+        /// <summary>
+        /// Every kind and Special of a class played once on screen, a run of 3 each, with its name: builds separated by
+        /// '|', each "kinds=a,b,c special=x weapon=y". The monster is kept standing (its HP set high) and the hero topped
+        /// up. Warbreaker fires with the monster below half (its bonus). Stops when done (ShowLog says "done").
+        /// </summary>
+        public static string Showcase(string cls, string builds, uint seed = 5)
+        {
+            if (running) return "already running";
+            GameRoot.I.StartCoroutine(ShowLoop(cls, builds, seed));
+            return "showing";
+        }
+
+        static IEnumerator ShowLoop(string cls, string builds, uint seed)
+        {
+            running = true;
+            ShowLog = "";
+            foreach (var spec in builds.Split('|'))
+            {
+                var kv = spec.Trim().Split(' ').Select(p => p.Split('=')).ToDictionary(p => p[0], p => p[1]);
+                ShowLog += Begin(cls, 1, seed, kv["kinds"], kv.TryGetValue("special", out var sp) ? sp : null,
+                    kv.TryGetValue("weapon", out var w) ? w : null) + "; ";
+                yield return new WaitForSeconds(.4f);
+                if (!(Screen is BlockBattleScreen bs)) { ShowLog += "no fight"; break; }
+                var f = bs.Fight;
+                f.Enemy.MaxHp = f.Enemy.Hp = 4000;
+                yield return new WaitForSeconds(1.2f);
+                for (int k = 1; k <= 4; k++)
+                {
+                    var move = k <= 3 ? f.Kit.Kinds[k - 1] : f.Kit.Special;
+                    bool low = move.Low > 0;
+                    f.Enemy.Hp = low ? f.Enemy.MaxHp * .4 : f.Enemy.MaxHp;
+                    f.Hero.Data.Hp = f.Hero.MaxHp;
+                    Caption(move.Name + (k <= 3 ? "  (a run of 3)" : "  (Special)") + (low ? ", monster below half" : ""));
+                    // wait until the hands are free and nobody walks in
+                    float guard = 0;
+                    while ((!f.Ready || f.Walking) && guard < 3) { guard += Time.deltaTime; yield return null; }
+                    if (k <= 3)
+                    {
+                        var row = RowOf(f);
+                        row.Clear();
+                        row.AddRange(new[] { k, k, k });
+                        ActOn(bs, () => f.Play(0));
+                    }
+                    else
+                    {
+                        for (int i = 0; i < 3; i++) f.Pocket[i] = f.Kit.Special.Pattern[i];
+                        ActOn(bs, () => f.Fire());
+                    }
+                    ShowLog += move.Id + " ";
+                    // Frost's Chill shows longer: its slowed breathing and wind-up.
+                    yield return new WaitForSeconds(move.Id == "frost" ? 3.6f : 2.4f);
+                }
+                Caption(null);
+            }
+            ShowLog += "done";
+            running = false;
+        }
+
+        /// <summary>
+        /// Stage a chain death during another effect, on the fight on screen: "tick" (Poison put on, then HP 1: a tick
+        /// kills), "swing" (HP 1 before the weapon's swing: a dagger's first strike kills), "multi" (HP low before a run
+        /// of the multi-hit kind in `slot`: it dies on a later hit), "slow" (the same as multi while slow time is held).
+        /// </summary>
+        public static string Kill(string how, int slot = 1, double hp = 12)
+        {
+            if (!(Screen is BlockBattleScreen bs)) return "no fight";
+            var f = bs.Fight;
+            switch (how)
+            {
+                case "tick":
+                    var row = RowOf(f);
+                    row.Clear();
+                    row.AddRange(new[] { slot, slot, slot });
+                    ActOn(bs, () => f.Play(0));
+                    f.Enemy.Hp = 1;
+                    return "poisoned, HP 1";
+                case "swing":
+                    f.Enemy.Hp = 1;
+                    f.Swing = f.Kit.Swing - .05;
+                    return "HP 1, swing due";
+                default:
+                    f.Enemy.Hp = hp;
+                    var r = RowOf(f);
+                    r.Clear();
+                    r.AddRange(new[] { slot, slot, slot });
+                    ActOn(bs, () => f.Play(0));
+                    return $"HP {hp}, run of {f.Kit.Kinds[slot - 1].Id}";
+            }
+        }
+
+        /// <summary>Hold slow time (Space) in the game's own input, not the OS's: on or off.</summary>
+        public static string Slow(bool on)
+        {
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb == null) return "no keyboard";
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(kb, on ? new UnityEngine.InputSystem.LowLevel.KeyboardState(UnityEngine.InputSystem.Key.Space)
+                : new UnityEngine.InputSystem.LowLevel.KeyboardState());
+            return "space " + on;
+        }
+
         /// <summary>A picture of the game now (after `delay` s), at the Game view's size.</summary>
         public static void Shot(string path, float delay = 0) => Drive.Shot(path, delay);
 

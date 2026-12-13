@@ -19,6 +19,10 @@ namespace Drakepg
         /// <summary>The road this fight is a stop of (null: a single fight).</summary>
         public readonly BlockRoad Road;
         BlockEffects fx;
+        // The campfire's stage (the road at its camp: no fight runs on this screen).
+        BlockCamp camp;
+        // A card's Go on was pressed: the hero is walking off (one press only).
+        bool leaving;
         BlockRow row;
         FeltBar hp, enemy;
         VisualElement swing, cast, window, tint, overlay, pips;
@@ -56,20 +60,19 @@ namespace Drakepg
         public override void Enter()
         {
             var f = Fight;
-            fx = new BlockEffects(World, f);
+            if (Road != null && Road.Stage == "camp")
+            {
+                EnterCamp();
+                return;
+            }
+            // The end fight of a road (a single fight: a boss) gets the arrival banner and the slow last blow.
+            bool end = Road != null ? Road.Step == Road.Def.Stops.Count + 1 : f.Enemy.Def.Boss;
+            fx = new BlockEffects(World, Root, f, end);
             tint = Ui.Rect(Root, 0, 0, 1280, 720, Design.Hex(0x397cd4, .25f));
             // UiButton accepts every pointer button. Keep right mouse exclusively for Focus here.
             Root.RegisterCallback<PointerDownEvent>(e => { if (e.button != 0) e.StopPropagation(); }, TrickleDown.TrickleDown);
             Root.RegisterCallback<PointerUpEvent>(e => { if (e.button != 0) e.StopPropagation(); }, TrickleDown.TrickleDown);
-            Felt.MakePatch(Root, 14, 16, 420, 122, 11, blocksClicks: false);
-            var p = f.Hero;
-            Fonts.Title(Ui.Text(Root, 34, 43, p.Name + "   <size=19>Lv 5</size>", 29, Felt.Text, false, 0, .5f));
-            Ui.Text(Root, 410, 44, p.Weapon.Name, 18, Felt.TextDim, true, 1, .5f);
-            hp = new FeltBar(Root, 52, 80, 359, 26, Felt.Hp, "", 21, 17);
-            Felt.Token(Root, 44, 80, 37, Felt.Heart, Felt.Red, 1, Felt.Groove);
-            Felt.Icon(Root, 31, 100, 25, "sword");
-            Ui.Rect(Root, 60, 106, 351, 12, Felt.Groove, 3);
-            swing = Ui.Rect(Root, 62, 108, 347, 8, Design.Hex(0xe4ae4f), 2);
+            HeroPlate(f.Hero);
 
             Felt.MakePatch(Root, 836, 16, 430, 122, 12, blocksClicks: false);
             enemyName = Ui.Text(Root, 856, 43, "", 29, Felt.Text, false, 0, .5f);
@@ -110,6 +113,47 @@ namespace Drakepg
             row = new BlockRow(Root, f, Act);
             ShowEnemy();
             UpdateHud(0);
+        }
+
+        // The hero's sheet, top left: name, weapon, HP bar and the swing bar.
+        void HeroPlate(Player p)
+        {
+            Felt.MakePatch(Root, 14, 16, 420, 122, 11, blocksClicks: false);
+            Fonts.Title(Ui.Text(Root, 34, 43, p.Name + "   <size=19>Lv 5</size>", 29, Felt.Text, false, 0, .5f));
+            Ui.Text(Root, 410, 44, p.Weapon.Name, 18, Felt.TextDim, true, 1, .5f);
+            hp = new FeltBar(Root, 52, 80, 359, 26, Felt.Hp, "", 21, 17);
+            Felt.Token(Root, 44, 80, 37, Felt.Heart, Felt.Red, 1, Felt.Groove);
+            Felt.Icon(Root, 31, 100, 25, "sword");
+            Ui.Rect(Root, 60, 106, 351, 12, Felt.Groove, 3);
+            swing = Ui.Rect(Root, 62, 108, 347, 8, Design.Hex(0xe4ae4f), 2);
+        }
+
+        // The campfire: its stage, the hero's sheet, the rest (the HP bar fills from where the last stop left it), then
+        // the camp card. Nothing of the fight runs here.
+        void EnterCamp()
+        {
+            ended = true;
+            var hero = Road.Hero;
+            camp = new BlockCamp(World, Road);
+            HeroPlate(hero);
+            swing.style.width = 0;
+            double from = Road.StopHp.Count > 0 ? Road.StopHp[Road.StopHp.Count - 1] : hero.MaxHp;
+            hp.SetValue(from, hero.MaxHp);
+            var place = Ui.Text(Root, 640, 96, $"{Road.Def.Name} {(Road.Tier == 1 ? "I" : "II")}   ·   {Road.Place.Name}", 18, Felt.Cream, true, .5f, .5f, stroke: true);
+            place.name = "place";
+            camp.Rest(u => hp.SetValue(Math.Round(from + (hero.MaxHp - from) * u), hero.MaxHp), CampCard);
+        }
+
+        // A card's Go on: the hero walks off to the right first, then the next screen (one press only).
+        void Onward(Action go)
+        {
+            if (leaving) return;
+            leaving = true;
+            overlay?.RemoveFromHierarchy();
+            overlay = null;
+            CardTitle = null;
+            if (camp != null) camp.Leave(go);
+            else fx.Leave(go);
         }
 
         // The monster in front, from its arrival: name, level, Weak line, HP bar and the chain's pips.
@@ -168,8 +212,7 @@ namespace Drakepg
             ended = true;
             Anim.Speed = 1;
             tint.style.opacity = 0;
-            fx.Finish();
-            Anim.After(1.14f, Results);
+            Anim.After(fx.Finish(), Results);
         }
 
         // Small signs for what job 2's kinds do (their full looks are the visuals job's).
@@ -180,14 +223,41 @@ namespace Drakepg
                 switch (e.Kind)
                 {
                     case "next": Ui.FloatText(950, 260, $"Next: {e.Move}", Design.Hex(0xffe3a8), 27); break;
-                    case "delay": Ui.FloatText(950, 238, $"Cast pushed back {e.Bonus:0.#}s", Design.Hex(0xc9b8ff), 23); break;
-                    case "haste": Ui.FloatText(1053, NextSignY(), "Sooner", Honey, 20, jitterX: 0); break;
-                    case "focus": Ui.FloatText(78, 528, $"+{e.Bonus:0.#}s Focus", Ice, 20, jitterX: 0); break;
-                    case "burst": Ui.FloatText(1053, NextSignY(), $"+{e.Left} {Fight.Kit.Kinds[0].Name}", Honey, 22, jitterX: 0); break;
-                    case "echo": Ui.FloatText(1053, NextSignY(), $"Echo: {e.Move}", Honey, 22, jitterX: 0); break;
+                    // Each sign rings where it acts: the cast bar, the Next block, the Focus meter.
+                    case "delay":
+                        Ui.FloatText(950, 238, $"Cast pushed back {e.Bonus:0.#}s", Design.Hex(0xc9b8ff), 23);
+                        UiMotion.Ring(Root, 1100, 197, 30, Design.Hex(0xc9b8ff), 4, .45f);
+                        UiMotion.Jolt(cast, 6);
+                        break;
+                    case "haste":
+                        Ui.FloatText(1053, NextSignY(), "Sooner", Honey, 20, jitterX: 0);
+                        UiMotion.Ring(Root, NextX, NextY, 44, Honey, 4, .4f);
+                        break;
+                    case "focus":
+                        Ui.FloatText(78, 528, $"+{e.Bonus:0.#}s Focus", Ice, 20, jitterX: 0);
+                        UiMotion.Ring(Root, 78, 548, 40, Ice, 4, .45f);
+                        break;
+                    case "burst":
+                        Ui.FloatText(1053, NextSignY(), $"+{e.Left} {Fight.Kit.Kinds[0].Name}", Honey, 22, jitterX: 0);
+                        UiMotion.Ring(Root, NextX, NextY, 44, Honey, 5, .45f);
+                        UiMotion.Ring(Root, NextX, NextY, 60, Honey, 3, .5f, .1f);
+                        break;
+                    case "echo":
+                        Ui.FloatText(1053, NextSignY(), $"Echo: {e.Move}", Honey, 22, jitterX: 0);
+                        UiMotion.Ring(Root, NextX, NextY, 44, Design.Hex(0xe6c3ff), 4, .45f);
+                        UiMotion.Ring(Root, NextX, NextY, 44, Design.Hex(0xe6c3ff), 4, .45f, .18f);
+                        break;
+                    // The row was full: the block that came is lost, said by the Next block where it would have dropped.
+                    case "full":
+                        Ui.FloatText(1053, NextSignY(), "Full: lost", Design.Hex(0xffb08d), 21, jitterX: 0);
+                        UiMotion.Ring(Root, NextX, NextY, 44, Design.Hex(0xff8a6a), 4, .4f);
+                        break;
                 }
             }
         }
+
+        // The Next ring's middle (BlockRow's RingX/RingY + half its size).
+        const float NextX = 1053, NextY = 634;
 
         // Signs over the next block stack up while the last one still floats, so two at once never print over each other.
         float signAt = -10;
@@ -273,6 +343,11 @@ namespace Drakepg
         {
             if (!InputEnabled || NoteBox.Busy) return;
             if (UiKeys.Handle()) return;
+            if (camp != null)
+            {
+                camp.Step(dt);
+                return;
+            }
             if (!ended && Keys.Pressed(Key.Escape)) Pause();
             if (paused) return;
             if (!ended)
@@ -289,7 +364,13 @@ namespace Drakepg
                 Process();
                 UpdateHud(dt);
             }
-            else if (oldHp != Fight.Hero.Hp) UpdateHud(0);
+            else
+            {
+                // The finish and the walk off still move on the stage.
+                fx.Step(dt);
+                // The road's camp fills his HP at once in the rules; the bar shows it filling at the fire, not here.
+                if (oldHp != Fight.Hero.Hp && Road?.Stage != "camp") UpdateHud(0);
+            }
         }
 
         VisualElement Sheet(string name, float height)
@@ -363,24 +444,29 @@ namespace Drakepg
                     var panel = Sheet($"{was.Name} cleared", 300);
                     Ui.Text(panel, 280, 104, $"HP {hero.Hp} / {hero.MaxHp}      Potions {Fight.Potions}", 21, Felt.Text, true, .5f, .5f);
                     Ui.Text(panel, 280, 146, $"Next: {Road.Place.Name}", 20, Felt.TextDim, false, .5f, .5f);
-                    Button(panel, 280, 226, "Go on", () => GameRoot.I.Go(new BlockBattleScreen(Road), .3f));
+                    Button(panel, 280, 226, "Go on", () => Onward(() => GameRoot.I.Go(new BlockBattleScreen(Road), .3f)));
                     break;
                 }
                 case "camp":
-                {
-                    var panel = Sheet("You rest at the fire", 300);
-                    Ui.Text(panel, 280, 104, $"{Road.Place.Name}:  HP full      Potions {Fight.Potions}", 21, Felt.Text, true, .5f, .5f);
-                    Ui.Text(panel, 280, 146, $"Next: {Road.TierDef.End.Name}", 20, Felt.TextDim, false, .5f, .5f);
-                    Button(panel, 280, 226, "Go on", () =>
-                    {
-                        if (Road.Continue()) GameRoot.I.Go(new BlockBattleScreen(Road), .3f);
-                    });
+                    // On to the campfire: he walks off, and the camp's own stage shows the rest and its card.
+                    Onward(() => GameRoot.I.Go(new BlockBattleScreen(Road), .3f));
                     break;
-                }
                 default:
-                    Chest(cls);
+                    // The chest stands where the end monster fell and opens; then its card.
+                    fx.OpenChest(Road.Session.Class, Road.Prize, () => Chest(cls));
                     break;
             }
+        }
+
+        void CampCard()
+        {
+            var panel = Sheet("You rest at the fire", 300);
+            Ui.Text(panel, 280, 104, $"{Road.Place.Name}:  HP full      Potions {Fight.Potions}", 21, Felt.Text, true, .5f, .5f);
+            Ui.Text(panel, 280, 146, $"Next: {Road.TierDef.End.Name}", 20, Felt.TextDim, false, .5f, .5f);
+            Button(panel, 280, 226, "Go on", () =>
+            {
+                if (!leaving && Road.Continue()) Onward(() => GameRoot.I.Go(new BlockBattleScreen(Road), .3f));
+            });
         }
 
         // The chest: the thing's picture large, "Found: <name>", what it is, its line, Equip or Later.
