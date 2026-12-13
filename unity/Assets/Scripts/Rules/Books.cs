@@ -247,7 +247,7 @@ namespace Drakepg.Rules
         /// Where a level skill comes from for this hero: "Level 6" (its book comes then); "its book is in your bag" when
         /// held; once the level is reached but the book isn't out yet, what it waits for (a book to read, or won fights).
         /// </summary>
-        static List<string> LevelSources(Player player, SkillDef skill, int level)
+        public static List<string> LevelSources(Player player, SkillDef skill, int level)
         {
             string Line()
             {

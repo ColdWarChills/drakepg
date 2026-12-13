@@ -16592,6 +16592,7 @@
      {
       "id": "bash",
       "name": "Bash",
+      "book": "shield_bash",
       "icon": "skill_shield_bash",
       "dye": 10325976,
       "text": "Blunt. A run pushes the foe's cast back 1.5 or 3.5 s.",
@@ -16784,6 +16785,7 @@
      {
       "id": "frost",
       "name": "Frost",
+      "book": "frost_lance",
       "icon": "skill_frost_lance",
       "dye": 10274047,
       "text": "Ice. A run of 2 may Chill, a run of 3 always does.",
@@ -17065,6 +17067,7 @@
      {
       "id": "knives",
       "name": "Knives",
+      "book": "fan_of_knives",
       "icon": "skill_fan_of_knives",
       "dye": 9678532,
       "text": "2 to 5 small hits; every run brings the next block sooner.",

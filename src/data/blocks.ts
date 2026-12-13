@@ -1,6 +1,7 @@
 // The block fight (docs/LOOP_STEP1.md). Rules: unity/Assets/Scripts/Rules/BlockFight.cs, BlockRoad.cs.
 // Slots are numbered from 1, just like the recipes. Every kind, Special, weapon and charm has an `id`;
 // `icon` is a UiIcons key, `text` one effect line for the page, `dye` a kind's tile colour (0xRRGGBB).
+// A kind's `book` is the skill whose book gives it in the main game (Rules/BlockChoice.cs): known skill, owned kind.
 const hit = [0.26, 0.63, 1.15];
 const light = [0.18, 0.44, 0.82];
 const normal = [0, 0.5, 1];
@@ -66,7 +67,7 @@ export const BLOCKS = {
           status: 'war_cry', self: true, turns: [1, 2, 4], heal: [0, 0, 0.25] },
         { id: 'sunder', name: 'Sunder', icon: 'skill_sunder', dye: 0xe0554a, text: 'A run of 2 may Expose the foe, a run of 3 always does.',
           power: chip, status: 'expose', turns: [3, 3, 3], odds: sure },
-        { id: 'bash', name: 'Bash', icon: 'skill_shield_bash', dye: 0x9d8fd8, text: 'Blunt. A run pushes the foe\'s cast back 1.5 or 3.5 s.',
+        { id: 'bash', name: 'Bash', book: 'shield_bash', icon: 'skill_shield_bash', dye: 0x9d8fd8, text: 'Blunt. A run pushes the foe\'s cast back 1.5 or 3.5 s.',
           // Job 5: its own hits, chip x0.9 (was chip): with chip the plain bot won the tier II road 16 points more than the start.
           power: [0.22, 0.52, 0.95], blunt: true, delay: [0, 1.5, 3.5] },
       ],
@@ -99,7 +100,7 @@ export const BLOCKS = {
           power: hit, element: 'wind', status: 'weaken', turns: [2, 2, 2], odds: normal },
         { id: 'support', name: 'Support', icon: 'skill_mend', dye: 0xffd978, text: 'Heals you; a run of 3 also shields you.',
           heal: [0.08, 0.21, 0.42], shield: true },
-        { id: 'frost', name: 'Frost', icon: 'skill_frost_lance', dye: 0x9cc4ff, text: 'Ice. A run of 2 may Chill, a run of 3 always does.',
+        { id: 'frost', name: 'Frost', book: 'frost_lance', icon: 'skill_frost_lance', dye: 0x9cc4ff, text: 'Ice. A run of 2 may Chill, a run of 3 always does.',
           // Job 2b: hits x0.75 (was 0.26 / 0.63 / 1.1) for the stronger Chill: the plain bot's tier II road stays near the start's.
           power: [0.2, 0.47, 0.83], element: 'ice', status: 'chill', turns: [2, 2, 2], odds: sure },
         { id: 'spark', name: 'Spark', icon: 'skill_spark_chain', dye: 0xc8a2ff, text: 'Energy, 2 to 4 hits. Every run brings the next block sooner.',
@@ -137,7 +138,7 @@ export const BLOCKS = {
         { id: 'bandage', name: 'Bandage', icon: 'skill_bandage', dye: 0xf0e4c8, text: 'Heals you; a run of 2 or 3 adds Regen.',
           // The brief's 7 / 15 / 24% won the plain bot's tier II road 82% against the start's 40%: brought near (job 2).
           heal: [0.05, 0.1, 0.16], status: 'regen', self: true, turns: [0, 2, 3], odds: [0, 1, 1] },
-        { id: 'knives', name: 'Knives', icon: 'skill_fan_of_knives', dye: 0x93aec4, text: '2 to 5 small hits; every run brings the next block sooner.',
+        { id: 'knives', name: 'Knives', book: 'fan_of_knives', icon: 'skill_fan_of_knives', dye: 0x93aec4, text: '2 to 5 small hits; every run brings the next block sooner.',
           power: [0.13, 0.21, 0.23], hits: [2, 3, 5], haste: rush },
         { id: 'expose', name: 'Expose', icon: 'skill_expose_weakness', dye: 0xffbd45, text: 'A run of 2 may Expose the foe, a run of 3 always does.',
           power: [0.22, 0.52, 0.98], status: 'expose', turns: [3, 3, 3], odds: [0, 0.6, 1] },

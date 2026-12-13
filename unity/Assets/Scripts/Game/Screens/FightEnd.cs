@@ -17,8 +17,8 @@ namespace Drakepg
     {
         /// <summary>
         /// The battle has ended (State victory, defeat, fled or escaped). `monster` is the one the fight was started with
-        /// (an Elite's or a Heroic's copy). `blocks`: a block fight, whose win does not move the level books (they teach
-        /// skills a block fight does not use) and whose first kill counts seconds. `payOut` shows an everyday win's slip.
+        /// (an Elite's or a Heroic's copy). `blocks`: a block fight, whose first kill counts seconds (its win moves the level
+        /// books on like any other: a level book can give a block, Rules/BlockChoice.cs). `payOut` shows an everyday win's slip.
         /// </summary>
         public static void Finish(Battle battle, BattleSetup back, MonsterDef monster, bool blocks, Action<BattleResult> payOut, double seconds = 0)
         {
@@ -32,7 +32,7 @@ namespace Drakepg
             PlayLog.FightEnd(PlayLog.Result(battle.State), player, battle.Turn, won?.Xp ?? 0, won?.Gold ?? 0, won?.Items.Select(i => i.ItemId), death);
             PlayLog.Cause("fight");
             // A win brings the next level skill's book closer (Books.cs; saved with the fight's rewards below).
-            if (!blocks) Books.FightOver(player, battle.State);
+            Books.FightOver(player, battle.State);
 
             switch (battle.State)
             {

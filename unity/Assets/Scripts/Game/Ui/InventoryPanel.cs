@@ -1385,6 +1385,7 @@ namespace Drakepg
                 {
                     Sfx.Play("levelup");
                     Ui.Toast($"Learned {skill.Name}!", Palette.TextMagic);
+                    BlockChoicePanel.SayIfBlock(player, skill);
                     if (Player.IsLevelBook(def.Id)) PlayLog.BookRead(skill.Id, "bag");
                 }
                 else

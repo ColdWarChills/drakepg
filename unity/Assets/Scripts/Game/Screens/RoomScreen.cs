@@ -689,6 +689,9 @@ namespace Drakepg
             }
             Line(s.FullDescription, 17, Palette.Text, false, 12);
             Line(Books.WhenToPress(s), 17, Palette.TextGold, true, 10);
+            // A book that also gives a block for the row says so.
+            if (BlockMode.Fights && BlockChoice.GivenBy(P.Data.ClassId, s.Id) is BlockMove block)
+                Line($"It also gives you the {block.Name} block.", 16, Palette.Text, true, 10);
             if (P.Data.Loadout.Count >= Db.B.SkillSlots)
                 Line($"Your {Db.B.SkillSlots} skill slots are full: carry it from the Spellbook ({Controls.Label("spellbook")}).", 15, Palette.TextDim, false, 0);
             void Read()
@@ -701,6 +704,7 @@ namespace Drakepg
                     PlayLog.BookRead(s.Id, "card");
                     Sfx.Play("levelup");
                     Ui.Toast($"Learned {s.Name}!", Palette.TextMagic);
+                    BlockChoicePanel.SayIfBlock(P, s);
                     Save(false);
                 }
                 Refresh();

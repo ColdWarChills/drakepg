@@ -89,6 +89,8 @@ namespace Drakepg.Rules
     public sealed class BlockMove
     {
         public string Id, Name, Element, Status, Icon, Text;
+        /// <summary>A kind: the skill whose book gives it in the main game (the hero owns the kind once he knows the skill); null: not from a book.</summary>
+        public string Book;
         /// <summary>A kind's tile colour, 0xRRGGBB.</summary>
         public int? Dye;
         public int[] Pattern, Turns;
