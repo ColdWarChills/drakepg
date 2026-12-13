@@ -15,11 +15,11 @@ namespace Drakepg
     /// </summary>
     internal sealed partial class BlockEffects
     {
-        /// <summary>Whether the monster in front has `status` now (a monster going down or walking in has none).</summary>
+        /// <summary>Whether a monster of the line has `status` now (one going down, or the front walking in, has none).</summary>
         bool FoeHas(Foe t, string status)
         {
-            if (t != foe || t.Down || t.Fallen || f.Walking) return false;
-            foreach (var s in f.Battle.Statuses("enemy"))
+            if (t.Down || t.Fallen || t.Battle == null || (t == foe && f.Walking)) return false;
+            foreach (var s in t.Battle.Statuses("enemy"))
                 if (s.Def.Id == status) return true;
             return false;
         }

@@ -45,6 +45,8 @@ namespace Drakepg
         internal struct Blow
         {
             public int N, K, Count;
+            /// <summary>Where in the line the monster it lands on stands (0 the front).</summary>
+            public int Place;
             public bool Big;
             public double Bonus;
             public bool Last => K >= Count - 1;
