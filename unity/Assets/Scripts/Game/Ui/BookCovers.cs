@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Drakepg.Rules;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -61,13 +62,18 @@ namespace Drakepg
         /// <summary>The one line under a cover: what the book does, or where it is found while it is not his.</summary>
         public static string Line(Player hero, BlockMove book, bool owned) => owned ? book.Text : BlockBooks.Source(hero, book);
 
+        /// <summary>Caption texts' heights as laid out, by width and text: the page places its rows from these once seen.</summary>
+        static readonly Dictionary<string, float> measured = new Dictionary<string, float>();
+        static string Key(string text, float width) => Mathf.Round(width) + "|" + text;
+
         /// <summary>
-        /// How tall a caption is at this width: the name line and the text wrapped word by word, a letter taken as half the
-        /// text size wide (Alegreya Sans runs a little narrower, so the guess errs on the tall side).
+        /// How tall a caption is at this width: the name line and its text, as the layout measured it; before that, a guess
+        /// (words wrapped with a letter at 0.46 of the text size).
         /// </summary>
         public static float CaptionHeight(string text, float width)
         {
-            float perLetter = TextSize * 0.5f, used = 0;
+            if (measured.TryGetValue(Key(text, width), out var h)) return NameLine + h;
+            float perLetter = TextSize * 0.46f, used = 0;
             int lines = 1;
             foreach (var word in (text ?? "").Split(' '))
             {
@@ -82,13 +88,26 @@ namespace Drakepg
             return NameLine + lines * TextLine;
         }
 
-        /// <summary>The name and the one effect line under a cover (centred on cx), the rest of its words on hover over `hover`.</summary>
-        public static void Caption(VisualElement parent, VisualElement hover, float cx, float y, float width, BlockMove book, Player hero, bool owned = true)
+        /// <summary>
+        /// The name and the one effect line under a cover (centred on cx), the rest of its words on hover over `hover`.
+        /// `remeasured` runs once the text's laid-out height differs from what CaptionHeight gave (the caller lays out again).
+        /// </summary>
+        public static void Caption(VisualElement parent, VisualElement hover, float cx, float y, float width, BlockMove book, Player hero, bool owned = true,
+            System.Action remeasured = null)
         {
             var name = Ui.Text(parent, cx, y, book.Name, 17, owned ? Felt.Text : Felt.TextDim, true, .5f, 0);
             Fonts.Title(name);
-            Ui.Text(parent, cx - width / 2, y + NameLine, Line(hero, book, owned), TextSize, Felt.TextDim, false, 0, 0, width,
+            var line = Line(hero, book, owned);
+            var used = CaptionHeight(line, width) - NameLine;
+            var text = Ui.Text(parent, cx - width / 2, y + NameLine, line, TextSize, Felt.TextDim, false, 0, 0, width,
                 align: TextAnchor.UpperCenter);
+            text.RegisterCallback<GeometryChangedEvent>(e =>
+            {
+                var h = e.newRect.height;
+                if (h <= 0) return;
+                measured[Key(line, width)] = h;
+                if (Mathf.Abs(h - used) > 1) remeasured?.Invoke();
+            });
             Tooltip.Attach(hover, book.Name, Hover(hero, book, owned));
         }
 

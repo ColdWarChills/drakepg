@@ -24,6 +24,9 @@ namespace Drakepg
         const float ShelfH = 110, MinShelfH = 44, ShelfPitch = 156, KindsY = 306, Gap = 34, CaptionTop = 6, Bottom = H - 18;
 
         /// <summary>The distance between covers in a shelf row of `count` books.</summary>
+        /// <summary>Draws so far: a measured redraw only replaces the draw that asked for it.</summary>
+        static int draws;
+
         static float Pitch(int count) => Mathf.Min(ShelfPitch, (W - 60) / Mathf.Max(1, count));
 
         /// <summary>
@@ -133,6 +136,19 @@ namespace Drakepg
             // --- Every book of his class: owned ones as covers, the rest sealed with where they are found ---
             var shelf = Db.Data.Blocks.Classes[cls];
             var (coverH, specialsY) = ShelfLayout(player, shelf.Kinds, shelf.Specials);
+            // The first draw places the rows from guessed caption heights; once the layout has measured a caption that came
+            // out otherwise, the page is drawn once more from the real heights (kept, so later draws start right).
+            int drawn = ++draws;
+            bool again = false;
+            void Remeasured()
+            {
+                if (again) return;
+                again = true;
+                c.schedule.Execute(() =>
+                {
+                    if (!modal.Closed && drawn == draws) Again(selected, hint);
+                });
+            }
             void Row(System.Collections.Generic.List<BlockMove> books, float y)
             {
                 float w = coverH * BookCovers.Aspect;
@@ -145,7 +161,7 @@ namespace Drakepg
                     bool owned = BlockBooks.Owns(player, book);
                     var e = owned ? BookCovers.Cover(c, x, y, coverH, book, 71 + i) : BookCovers.Sealed(c, x, y, coverH);
                     e.name = "book " + book.Id;
-                    BookCovers.Caption(c, e, cx, y + coverH + CaptionTop, pitch - 14, book, player, owned);
+                    BookCovers.Caption(c, e, cx, y + coverH + CaptionTop, pitch - 14, book, player, owned, Remeasured);
                     int at = Array.FindIndex(build.Kinds.ToArray(), k => k.Id == book.Id);
                     var where = at >= 0 ? $"Slot {at + 1}" : build.Special.Id == book.Id ? "Special" : null;
                     if (where != null) Ui.Text(c, cx, y - 8, where, 13, Felt.Gold, true, .5f, .5f);
