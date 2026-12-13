@@ -205,18 +205,18 @@ An element book has one effect per element and three moves in all (the warrior s
 
 ## 4. Weapon kinds
 
-Any class will be able to hold any weapon kind (after "one Power" in PLANS). A dagger in a warrior's fist needs his own hand anchors per weapon art, as today.
+Any class can hold any weapon kind in a block fight (built 2026-12-14). The swing numbers below are the evened ones: every kind is within 10 points above and 17 below a class's own weapon against the Thornheart, and each class's own kinds carry one class-wide number (warrior 0.8, mage 1.07, rogue 1.26). A dagger in a warrior's fist needs his own hand anchors per weapon art, as today.
 
 | id | Name | Made for | Swing | Its rule | Exists / needs | Where found |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
-| sword | Sword | Warrior | 0.26 every 2.3 s | a run of 3 hits 15% harder | exists | start |
-| axe | Axe | Warrior | 0.30 every 3.0 s | a run of 2 hits 50% harder | exists | (road II chest); Briar Axe item |
-| staff | Staff | Mage | 0.27 every 2.4 s | a bolt that lands brings the next block sooner | exists | start |
-| wand | Wand | Mage | 0.24 every 1.5 s | a Special drops 2 of the first kind | exists | (road II chest); Briar Wand item |
-| dagger | Dagger | Rogue | 2 strikes of 0.15 every 2.1 s | a single block played brings the next sooner (**the one book or weapon that rewards singles**) | exists | start |
+| sword | Sword | Warrior | 0.36 every 2.3 s | a run of 3 hits 15% harder | exists | start |
+| axe | Axe | Warrior | 0.38 every 3.0 s | a run of 2 hits 50% harder | exists | (road II chest); Briar Axe item |
+| staff | Staff | Mage | 0.22 every 2.4 s | a bolt that lands brings the next block sooner | exists | start |
+| wand | Wand | Mage | 0.175 every 1.5 s | a Special drops 2 of the first kind | exists | (road II chest); Briar Wand item |
+| dagger | Dagger | Rogue | 2 strikes of 0.08 every 2.1 s | a single block played brings the next sooner (**the one book or weapon that rewards singles**) | exists | start |
 | maul | Maul | Warrior, proposed | the axe's 0.30 every 3.0 s, Blunt | a run of 3 also pushes the cast back 1 s (Bash's rule, on the weapon) | art, a two-handed hold, the rule wired to a weapon | a pick or a chest, chapter 2 |
 | orb | Orb | Mage, proposed | the staff's 0.27 every 2.4 s | a run of 3 or a Special gives 0.5 s of Focus back (Meteor's rule) | art, an off-hand hold | a pick or a chest, chapter 2 |
-| darts | Darts | Rogue, proposed (**the rogue's second weapon, first**) | the dagger's 2 x 0.15 every 2.1 s | a dart that lands may Poison (25%); no reward for singles | art (a dart pouch), a throwing move, a weapon that sets a status (the turn game has weapon procs, the block rules do not) | road II chest in place of Knives |
+| darts | Darts | Rogue (**built 2026-12-14**) | 2 strikes of 0.15 every 2.1 s, far | a dart that lands may Poison (25%); no reward for singles | exists; its own throwing move is being built | road II chest in place of Knives; Trapper's Darts in Brindlemoor's shop |
 | shortbow | Shortbow | Rogue, proposed | the axe's 0.30 every 3.0 s | a run of 3 also shoots the monster walking in | art, a two-handed bow hold, **line** | a pick or a chest, chapter 3 |
 
 | id | Look (art, hold, swing) |

@@ -1,0 +1,62 @@
+{
+  "id": "2026-12-14_0011_any-class-any-weapon-kind-darts",
+  "at": "2026-12-14T00:11:57",
+  "job": "books and weapons: weapons",
+  "kind": "balance",
+  "title": "Any class, any weapon kind; Darts",
+  "line": "Every class can now hold every weapon kind and Darts are in (Brindlemoor's shop sells a set). The table is wins out of 100 against the Thornheart at levels 4 / 5 by the test bot: no weapon beats a class's own by more than 10, the worst is the warrior with a dagger. Sword, dagger and darts clear lines of monsters fastest. Nobody has played it; a hero with another class's weapon still stands with his own class's hold.",
+  "state": "built",
+  "table": {
+    "columns": [
+      "Class",
+      "Own weapon",
+      "Sword",
+      "Axe",
+      "Staff",
+      "Wand",
+      "Dagger",
+      "Darts"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-14_0011_any-class-any-weapon-kind-darts#warrior",
+        "cells": [
+          "Warrior",
+          "24 / 51",
+          "24 / 51",
+          "24 / 54",
+          "22 / 49",
+          "29 / 52",
+          "13 / 38",
+          "26 / 48"
+        ]
+      },
+      {
+        "id": "2026-12-14_0011_any-class-any-weapon-kind-darts#mage",
+        "cells": [
+          "Mage",
+          "70 / 94",
+          "64 / 84",
+          "73 / 90",
+          "70 / 94",
+          "65 / 85",
+          "77 / 91",
+          "60 / 84"
+        ]
+      },
+      {
+        "id": "2026-12-14_0011_any-class-any-weapon-kind-darts#rogue",
+        "cells": [
+          "Rogue",
+          "54 / 72",
+          "46 / 72",
+          "50 / 75",
+          "52 / 74",
+          "44 / 65",
+          "54 / 72",
+          "56 / 79"
+        ]
+      }
+    ]
+  }
+}
