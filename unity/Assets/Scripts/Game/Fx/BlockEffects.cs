@@ -144,11 +144,15 @@ namespace Drakepg
         BattleEvent shownFirst;
 
         static float SlotScale(float slot) => 1 - .2f * Mathf.Clamp(slot, 0, 2);
-        static float SlotAlpha(float slot) => 1 - .15f * Mathf.Clamp(slot, 0, 2);
+        // Solid paper: the ones behind are told apart by their size (see-through, one goes murky on a dark backdrop).
+        static float SlotAlpha(float slot) => 1;
+        // How far in from the right edge the last one in sight stands whole (the rooms frame that edge with trees and rocks
+        // drawn over the fight).
+        const float EdgeClear = 64;
 
         // Where a place in the line stands: each one behind its neighbour by both half widths (as drawn at their sizes) and a
-        // gap, so every outline reads whole. When the ones in sight would run past the right edge (more than a tenth of the
-        // last one cut, or its bar), the gaps close up evenly, never below the one behind showing nearly half of itself. Past the last
+        // gap, so every outline reads whole. When the ones in sight would run into the right edge's frame (the last one not
+        // whole EdgeClear in from it, or its bar cut), the gaps close up evenly, never below the one behind showing nearly half of itself. Past the last
         // one the same step goes on.
         readonly float[] gaps = new float[9];
         float SlotX(float slot)
@@ -165,8 +169,8 @@ namespace Drakepg
                 {
                     full += gaps[i];
                     least += Mathf.Min(gaps[i], pw / 2 - ww * .05f);
-                    // the last one cut by a tenth at most, its bar always whole
-                    if (i == sight) room = Design.Width - Mathf.Max(ww * .4f, BarW / 2 + 10) - Target;
+                    // the last one whole and clear of the edge's frame, its bar always whole
+                    if (i == sight) room = Design.Width - Mathf.Max(ww / 2 + EdgeClear, BarW / 2 + 10) - Target;
                 }
                 prev = w;
             }
