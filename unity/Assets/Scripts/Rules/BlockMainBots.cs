@@ -9,7 +9,7 @@ namespace Drakepg.Rules
     /// <summary>
     /// Chapter 1 of the main game as block fights, for the outside runner (scripts/blockrun, mode=main): a hero of the
     /// class at the level he meets each monster, with the gear he would wear there, against that monster alone (the map's
-    /// one touched monster), played by the block bots. Also three normal fights in a row with no potion (HP carries).
+    /// one touched monster), played by the block bots.
     /// </summary>
     public static class BlockMainBots
     {
@@ -90,15 +90,90 @@ namespace Drakepg.Rules
                 f.Advance(.1, bot.Slow(f));
             }
             if (!f.Over) throw new InvalidOperationException("Map block fight timed out: " + monsterId);
+            End(f, monsterId);
             return f;
+        }
+
+        /// <summary>The story fight's ending, as MapFight.Over runs it: a won fight is a victory with rewards, a lost one a defeat.</summary>
+        static void End(BlockFight f, string what)
+        {
+            if (!f.Battle.BlockEnd()) throw new InvalidOperationException($"{what}: BlockEnd left the fight open");
+            string want = f.Won ? "victory" : "defeat";
+            if (f.Battle.State != want) throw new InvalidOperationException($"{what}: state {f.Battle.State}, not {want}");
+            if (f.Won && f.Battle.Rewards == null) throw new InvalidOperationException($"{what}: a win with no rewards");
+        }
+
+        /// <summary>One map fight from BlockMain.Start to the shared pay (FightPay.Win on a win), played by the good bot.</summary>
+        static string Smoke1(Player hero, MonsterDef m, string zone, string room, uint seed)
+        {
+            var f = BlockMain.Start(hero, m, zone, room, new Mulberry32(seed), false, out _);
+            var bot = new BlockBot(BlockBot.Style.Good, seed + 17) { DrinkBelow = .4 };
+            while (!f.Over && f.Real < 900)
+            {
+                bot.Act(f);
+                f.Advance(.1, bot.Slow(f));
+            }
+            if (!f.Over) throw new InvalidOperationException(m.Id + ": timed out");
+            End(f, m.Id);
+            if (f.Won) FightPay.Win(hero, f.Battle.Rewards, room, m);
+            return f.Won ? "won" : "lost";
+        }
+
+        /// <summary>
+        /// Every way into a map block fight, run to its end once (mode=smoke): each class holding each weapon item, a mimic
+        /// in every zone and the plain mimic, an Elite of each affix, every monster the block fight takes, and a forced loss
+        /// to a boss (defeat, grit). Throws on the first that breaks; returns the counts.
+        /// </summary>
+        public static string Smoke()
+        {
+            var text = new StringBuilder();
+            int won = 0, lost = 0;
+            void Count(string r) { if (r == "won") won++; else lost++; }
+            uint seed = 900;
+            var weapons = Db.Data.Items.Where(i => i.IsWeapon).ToList();
+            foreach (string cls in Db.Data.Blocks.Classes.Keys)
+                foreach (var w in weapons)
+                {
+                    var hero = Hero(cls, 3, false, 2);
+                    var g = hero.MakeGear(w.Id);
+                    hero.Data.Gear.Add(g);
+                    hero.Equip(g.Uid);
+                    if (hero.Weapon?.Id != w.Id) throw new InvalidOperationException($"{cls} could not hold {w.Id}");
+                    Count(Smoke1(hero, Db.Monster("mossling"), "thornwood", "thornwood_path", seed++));
+                }
+            text.Append($"Weapons: {weapons.Count} items x {Db.Data.Blocks.Classes.Count} classes.\n");
+            int zones = 0;
+            foreach (var z in Db.Data.Zones.Where(z => z.Encounters != null && z.Encounters.Count > 0))
+            {
+                Count(Smoke1(Hero("warrior", 5, true, 2), Monsters.MakeMimic(z, new Mulberry32(seed)), z.Id, "thornwood_path", seed++));
+                zones++;
+            }
+            Count(Smoke1(Hero("warrior", 5, true, 2), Db.Monster("mimic"), "thornwood", "thornwood_path", seed++));
+            text.Append($"Mimics: {zones} zones and the plain one.\n");
+            foreach (var a in Db.Data.Affixes)
+                Count(Smoke1(Hero("rogue", 4, true, 2), Monsters.MakeElite(Db.Monster("thornback_boar"), a.Id), "thornwood", "thornwood_path", seed++));
+            text.Append($"Elites: {Db.Data.Affixes.Count} affixes.\n");
+            var taken = Db.Data.Monsters.Where(m => BlockMain.OldFightReason(m) == null).ToList();
+            foreach (var m in taken)
+                Count(Smoke1(Hero("mage", Math.Max(1, m.Level), true, 2), m, Db.Data.Zones[0].Id, "thornwood_path", seed++));
+            text.Append($"Monsters the block fight takes: {taken.Count} of {Db.Data.Monsters.Count} ({string.Join(", ", Db.Data.Monsters.Where(m => BlockMain.OldFightReason(m) != null).Select(m => m.Id + ": " + BlockMain.OldFightReason(m)))} stay turn-based).\n");
+            var loser = Hero("warrior", 5, true, 0);
+            var f = BlockMain.Start(loser, Db.Monster("thornheart"), "thornheart_hollow", "thornheart_hollow", new Mulberry32(seed), false, out _);
+            loser.Data.Hp = 0;
+            f.Advance(.1, false);
+            End(f, "forced loss");
+            if (f.Battle.State != "defeat" || !loser.Data.BossGrit.TryGetValue("thornheart", out var grit) || grit != 1)
+                throw new InvalidOperationException("forced loss: no defeat or no grit");
+            text.Append("Forced loss to the Thornheart: defeat, grit 1.\n");
+            text.Append($"All {won + lost} fights ended clean ({won} won, {lost} lost).\n");
+            return text.ToString();
         }
 
         /// <summary>
         /// The chapter 1 table: per class and monster, the plain and the good bot over `fights` fights each (two potions in
-        /// the bag, full HP): Win%, seconds a fight (wins and losses), HP left after a win, potions drunk. Then three normal
-        /// fights in a row by the plain bot with no potion: HP left after each (those still standing), and how many fell.
+        /// the bag, full HP): Win%, seconds a fight (wins and losses), HP left after a win, potions drunk.
         /// </summary>
-        public static string Report(int fights = 200, uint seedBase = 40000, string onlyClass = null, double drinkBelow = 0)
+        public static string Report(int fights = 100, uint seedBase = 40000, string onlyClass = null, double drinkBelow = 0)
         {
             var text = new StringBuilder();
             var data = Db.Data.Blocks;
@@ -137,41 +212,6 @@ namespace Drakepg.Rules
                     }
                     text.AppendFormat(CultureInfo.InvariantCulture, "{0,-8} {1,-10} {2,-17} {3,-6} {4,2} {5,3} | {6} | {7}\n",
                         cls, meet.Place, id, kind, meet.Level, maxHp, cols[0], cols[1]);
-                }
-            }
-            text.Append("\nThree normal fights in a row, plain bot, no potion (HP carries). HP after fight 1 / 2 / 3 (heroes still standing), and how many fell.\n");
-            text.Append("Class    Place      Lv  HP | after 1  after 2  after 3 | fell\n");
-            var rows = new (string place, string room, string zone, int level, bool shop, string[] chain)[]
-            {
-                ("Road", "road_mill", "road", 1, false, new[] { "burrow_rat", "dew_slug", "hedge_pixie" }),
-                ("Thornwood", "thornwood_path", "thornwood", 2, false, new[] { "mossling", "thornback_boar", "mossling" }),
-                ("Deep", "thornwood_deep", "thornwood_deep", 3, true, new[] { "bramble_bandit", "thornback_boar", "bramble_bandit" }),
-            };
-            foreach (string cls in data.Classes.Keys)
-            {
-                if (onlyClass != null && cls != onlyClass) continue;
-                foreach (var row in rows)
-                {
-                    var meet = new Meet { Place = row.place, Room = row.room, Zone = row.zone, Level = row.level, Shop = row.shop };
-                    var after = new[] { new List<double>(), new List<double>(), new List<double>() };
-                    int fell = 0;
-                    double maxHp = 0;
-                    for (uint i = 0; i < fights; i++)
-                    {
-                        uint seed = seedBase + i * 37;
-                        var hero = Hero(cls, row.level, row.shop, 0);
-                        maxHp = hero.MaxHp;
-                        var bot = new BlockBot(BlockBot.Style.Plain, seed + 17) { DrinkBelow = drinkBelow };
-                        for (int k = 0; k < 3; k++)
-                        {
-                            var f = Play(hero, meet, row.chain[k], bot, seed + (uint)k * 1001);
-                            if (!f.Won) { fell++; break; }
-                            after[k].Add(hero.Hp);
-                        }
-                    }
-                    string avg(List<double> v) => v.Count == 0 ? "-" : v.Average().ToString("F0", CultureInfo.InvariantCulture);
-                    text.AppendFormat(CultureInfo.InvariantCulture, "{0,-8} {1,-10} {2,2} {3,3} | {4,7}  {5,7}  {6,7} | {7,4:F1}%\n",
-                        cls, row.place, row.level, maxHp, avg(after[0]), avg(after[1]), avg(after[2]), 100.0 * fell / fights);
                 }
             }
             return text.ToString();

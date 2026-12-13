@@ -43,7 +43,7 @@ export const BLOCKS = {
     normal: { hp: 2, damage: 1 },
     tough: { hp: 1.5, damage: 1 },
     guard: { hp: 1, damage: 1 },
-    boss: { hp: 2, damage: 1.75 },
+    boss: { hp: 2, damage: 1.65 },
   },
   // Cast times: `cast` for an ordinary move, `moves` by name. A fight with a `room` is one of the menu's single fights.
   fights: {
