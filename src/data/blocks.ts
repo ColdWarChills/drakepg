@@ -1,0 +1,185 @@
+// The block fight (docs/LOOP_STEP1.md). Rules: unity/Assets/Scripts/Rules/BlockFight.cs, BlockRoad.cs.
+// Slots are numbered from 1, just like the recipes. Every kind, Special, weapon and charm has an `id`;
+// `icon` is a UiIcons key, `text` one effect line for the page, `dye` a kind's tile colour (0xRRGGBB).
+const hit = [0.26, 0.63, 1.15];
+const light = [0.18, 0.44, 0.82];
+const normal = [0, 0.5, 1];
+const sneaky = [0.25, 0.65, 1];
+const payoff = { status: 'poison', bonus: 0.5 };
+// The found kinds' numbers (runs of 1 / 2 / 3), from the step 1 brief.
+const chip = [0.24, 0.58, 1.05];
+const sure = [0, 0.5, 1];
+// Job 2b: every run brings the next block sooner (Spark, Knives); Breaker and Warbreaker pay off on Expose.
+const rush = [0.3, 0.5, 0.8];
+const exposed = { status: 'expose', bonus: 0.5 };
+export const BLOCKS = {
+  potion: 'health_potion', potionRest: 14,
+  // The feed: 9 slots, a block every 1.5 s (1.3 s in a boss's second half), 6 to start.
+  slots: 9, opening: 6, drop: 1.5, fastDrop: 1.3, fastCast: 1.2, quickCast: 4.9,
+  turn: 5.2, hands: 0.45, focus: 3, slow: 0.2, refill: 0.45, unlock: 0.35,
+  refund: 0.8, flow: 0.15, pocketRest: 12, defend: 1.2, rest: 6, cleanRest: 2,
+  cleanFocus: 0.6, shield: 2.2, guardTime: 7.6, haste: 0.55,
+  // The next monster of a chain walks in for this long; blocks of each slot in the bag (a charm may change it).
+  walkIn: 1.2, bag: [3, 3, 3],
+  // The hero's knob: a scale on the damage of every run and Special.
+  play: 1,
+  // What a status does in the block fight beside its story meaning (its line is shown where the fight shows statuses).
+  // cast: the carrier's cast runs this much faster (-0.2 = 20% slower); taken: hits and ticks with no element deal this
+  // much more to it (Expose's -25 resist reaches only hits with an element, and most block hits have none).
+  statuses: {
+    // Job 2b: 45% (was 20%; 35% cut monster casts a minute by 13%, short of the 15% asked), so Frost changes how often
+    // the foe gets its cast off.
+    chill: { text: 'Casts 45% slower and hits 15% less often.', cast: -0.45 },
+    expose: { text: 'Takes 25% more damage.', taken: 0.25 },
+  },
+  // A monster with no entry in `fights` (the main game's every other monster) casts an ordinary move in `defaultCast`
+  // seconds, a boss in `bossCast`; a wind-up or a move with no power is quick (`quickCast`), as for every monster.
+  defaultCast: 7.2, bossCast: 7.6,
+  // The main game's map fights, by kind: a scale on the monster's HP and damage in a block fight only (the turn-based
+  // fight and the road test keep the monster's own). `guard` is a road's gate guard; an Elite keeps its monster's kind.
+  main: {
+    // Tuned on chapter 1 (scripts/blockrun mode=main, art/tests/loop/main/chapter1_bots.md): an everyday fight 6-14 s
+    // for a good player, a Tough above it, the guard as it is, the Thornheart a real wall for a plain one.
+    normal: { hp: 2, damage: 1 },
+    tough: { hp: 1.5, damage: 1 },
+    guard: { hp: 1, damage: 1 },
+    boss: { hp: 2, damage: 1.65 },
+  },
+  // Cast times: `cast` for an ordinary move, `moves` by name. A fight with a `room` is one of the menu's single fights.
+  fights: {
+    thornback_boar: { room: 'thornwood_path', cast: 7.2 },
+    thornheart: { room: 'thornheart_hollow', cast: 7.6, moves: { 'Root Crush': 4.9, 'Bark Hide': 4.9 } },
+    mossling: { cast: 7.2, moves: { 'Spore Burst': 6.5, 'Spore Puff': 7.6 } },
+    bramble_bandit: { cast: 7.2, moves: { 'Dirty Trick': 7.9, Slash: 7.9 } },
+    ash_imp: { cast: 7.2, moves: { Claw: 6.8, 'Cinder Spit': 7.9 } },
+    barkshell_beetle: { cast: 7.2, moves: { Ram: 7.9 } },
+  },
+  classes: {
+    warrior: {
+      points: { str: 6 },
+      kinds: [
+        { id: 'strike', name: 'Strike', icon: 'skill_heavy_strike', dye: 0xf3a168, text: 'A run of 2 may Shock, a run of 3 always does.',
+          power: hit, status: 'shock', turns: [2, 2, 2], odds: normal },
+        { id: 'guard', name: 'Guard', icon: 'skill_iron_skin', dye: 0x86c8dd, text: 'Softens the next blow; a run of 3 also Weakens.',
+          power: light, guard: [0.65, 0.48, 0.35], status: 'weaken', turns: [2, 2, 2], odds: [0, 0, 1] },
+        { id: 'shout', name: 'Shout', icon: 'skill_war_cry', dye: 0xffd66b, text: 'You hit 30% harder; a run of 3 heals you too.',
+          status: 'war_cry', self: true, turns: [1, 2, 4], heal: [0, 0, 0.25] },
+        { id: 'sunder', name: 'Sunder', icon: 'skill_sunder', dye: 0xe0554a, text: 'A run of 2 may Expose the foe, a run of 3 always does.',
+          power: chip, status: 'expose', turns: [3, 3, 3], odds: sure },
+        { id: 'bash', name: 'Bash', icon: 'skill_shield_bash', dye: 0x9d8fd8, text: 'Blunt. A run pushes the foe\'s cast back 1.5 or 3.5 s.',
+          // Job 5: its own hits, chip x0.9 (was chip): with chip the plain bot won the tier II road 16 points more than the start.
+          power: [0.22, 0.52, 0.95], blunt: true, delay: [0, 1.5, 3.5] },
+      ],
+      specials: [
+        // Both warrior Specials pay off on Expose (Sunder sets it up), like Ambush on Poison.
+        { id: 'breaker', name: 'Breaker', icon: 'skill_skull_splitter', text: 'A big hit and a short shield; 50% harder if Exposed.', pattern: [3, 1, 2], power: [1.48], shield: true,
+          payoff: exposed },
+        { id: 'warbreaker', name: 'Warbreaker', icon: 'skill_titans_wrath', text: 'A big hit: 35% harder at half HP or less, 50% if Exposed.',
+          pattern: [1, 3, 1], power: [1.65], low: 0.35, payoff: exposed },
+      ],
+      weapons: [
+        { id: 'sword', name: 'Sword', item: 'training_sword', icon: 'sword', text: 'A run of 3 hits 15% harder.', swing: 2.3, power: 0.26, run: 3, bonus: 0.15 },
+        // Slower, heavier swings. Its item has the sword's damage roll. Job 2b: the swing is 0.30 (was 0.34, the sword's damage
+        // a second): with +50% on a pair the plain bot won the tier II road 17 points more than with the sword.
+        { id: 'axe', name: 'Axe', item: 'briar_axe', icon: 'claw', text: 'Slow, heavy swings. A run of 2 hits 50% harder.', swing: 3.0, power: 0.30, run: 2, bonus: 0.5 },
+      ],
+      start: { kinds: ['strike', 'guard', 'shout'], special: 'breaker', weapon: 'sword', charms: [] },
+      // What the chest of tier I and tier II gives, in order: { type: kind|special|weapon|charm, id }.
+      chests: [
+        [{ type: 'kind', id: 'bash' }, { type: 'charm', id: 'heavy_pouch' }, { type: 'charm', id: 'scouts_horn' }],
+        [{ type: 'weapon', id: 'axe' }, { type: 'special', id: 'warbreaker' }, { type: 'kind', id: 'sunder' }, { type: 'charm', id: 'echo_stone' }],
+      ],
+    },
+    mage: {
+      points: {},
+      kinds: [
+        { id: 'fire', name: 'Fire', icon: 'skill_ember_bolt', dye: 0xff9164, text: 'Fire. A run of 2 may Burn, a run of 3 always does.',
+          power: hit, element: 'fire', status: 'burn', turns: [3, 3, 3], odds: normal },
+        { id: 'wind', name: 'Wind', icon: 'skill_gale', dye: 0x76d9cb, text: 'Wind. A run of 2 may Weaken, a run of 3 always does.',
+          power: hit, element: 'wind', status: 'weaken', turns: [2, 2, 2], odds: normal },
+        { id: 'support', name: 'Support', icon: 'skill_mend', dye: 0xffd978, text: 'Heals you; a run of 3 also shields you.',
+          heal: [0.08, 0.21, 0.42], shield: true },
+        { id: 'frost', name: 'Frost', icon: 'skill_frost_lance', dye: 0x9cc4ff, text: 'Ice. A run of 2 may Chill, a run of 3 always does.',
+          // Job 2b: hits x0.75 (was 0.26 / 0.63 / 1.1) for the stronger Chill: the plain bot's tier II road stays near the start's.
+          power: [0.2, 0.47, 0.83], element: 'ice', status: 'chill', turns: [2, 2, 2], odds: sure },
+        { id: 'spark', name: 'Spark', icon: 'skill_spark_chain', dye: 0xc8a2ff, text: 'Energy, 2 to 4 hits. Every run brings the next block sooner.',
+          power: [0.13, 0.21, 0.29], hits: [2, 3, 4], element: 'energy', haste: rush },
+      ],
+      specials: [
+        { id: 'firestorm', name: 'Firestorm', icon: 'skill_cataclysm', text: 'A fire hit that Burns and Weakens the foe.', pattern: [1, 2, 1], power: [1.6], element: 'fire',
+          status: 'burn', turns: [3], extra: { status: 'weaken', turns: 2 } },
+        // Firestorm's ice twin (same numbers): the Mage's Special while Frost is his first block (Rules/BlockChoice.cs). In no chest.
+        { id: 'icestorm', name: 'Icestorm', icon: 'el_ice', text: 'An ice hit that Chills and Weakens the foe.', pattern: [1, 2, 1], power: [1.6], element: 'ice',
+          status: 'chill', turns: [3], extra: { status: 'weaken', turns: 2 } },
+        { id: 'meteor', name: 'Meteor', icon: 'skill_meteor', text: 'A big fire hit that Burns, and 1 s of Focus back.', pattern: [1, 2, 3], power: [1.85], element: 'fire',
+          status: 'burn', turns: [3], focus: [1] },
+      ],
+      weapons: [
+        { id: 'staff', name: 'Staff', item: 'worn_staff', icon: 'spark', text: 'A bolt that lands brings the next block sooner.', swing: 2.4, power: 0.27, boltHaste: true },
+        // Quick, light bolts. Its item has the staff's damage in one hand. Job 2b: a bolt is 0.24 (was 0.17, the staff's damage
+        // a second): with no bolt haste the plain bot won the tier II road 18 points less than with the staff.
+        { id: 'wand', name: 'Wand', item: 'briar_wand', icon: 'star', text: 'Quick, light bolts. A Special drops 2 of your first kind.', swing: 1.5, power: 0.24, burst: 2 },
+      ],
+      start: { kinds: ['fire', 'wind', 'support'], special: 'firestorm', weapon: 'staff', charms: [] },
+      chests: [
+        [{ type: 'kind', id: 'frost' }, { type: 'charm', id: 'heavy_pouch' }, { type: 'charm', id: 'scouts_horn' }],
+        [{ type: 'weapon', id: 'wand' }, { type: 'special', id: 'meteor' }, { type: 'kind', id: 'spark' }, { type: 'charm', id: 'echo_stone' }],
+      ],
+    },
+    rogue: {
+      points: { dex: 2, end: 3 },
+      kinds: [
+        { id: 'poison', name: 'Poison', icon: 'skill_envenom', dye: 0xadd96b, text: 'A light hit that may Poison; a run of 3 always does.',
+          power: light, status: 'poison', turns: [3, 3, 3], odds: sneaky },
+        { id: 'cut', name: 'Cut', icon: 'skill_twin_cut', dye: 0xfe9f7e, text: 'Hits 50% harder on a Poisoned or Exposed foe.', power: hit, payoff, also: ['expose'] },
+        { id: 'trick', name: 'Trick', icon: 'skill_smoke_bomb', dye: 0xcbb0ee, text: 'A light hit that may make you Evasive.',
+          power: light, status: 'evasive', self: true, turns: [1, 2, 3], odds: sneaky },
+        { id: 'bandage', name: 'Bandage', icon: 'skill_bandage', dye: 0xf0e4c8, text: 'Heals you; a run of 2 or 3 adds Regen.',
+          // The brief's 7 / 15 / 24% won the plain bot's tier II road 82% against the start's 40%: brought near (job 2).
+          heal: [0.05, 0.1, 0.16], status: 'regen', self: true, turns: [0, 2, 3], odds: [0, 1, 1] },
+        { id: 'knives', name: 'Knives', icon: 'skill_fan_of_knives', dye: 0x93aec4, text: '2 to 5 small hits; every run brings the next block sooner.',
+          power: [0.13, 0.21, 0.23], hits: [2, 3, 5], haste: rush },
+        { id: 'expose', name: 'Expose', icon: 'skill_expose_weakness', dye: 0xffbd45, text: 'A run of 2 may Expose the foe, a run of 3 always does.',
+          power: [0.22, 0.52, 0.98], status: 'expose', turns: [3, 3, 3], odds: [0, 0.6, 1] },
+      ],
+      specials: [
+        { id: 'ambush', name: 'Ambush', icon: 'skill_assassinate', text: 'Hits harder on a Poisoned foe, then Poisons it.', pattern: [1, 2, 3], power: [1.32], payoff, status: 'poison', turns: [3] },
+        { id: 'death_mark', name: 'Death Mark', icon: 'skill_death_mark', text: 'A big hit that Marks the foe and pushes its cast back 2 s.', pattern: [1, 3, 1], power: [1.5],
+          status: 'marked', turns: [4], delay: [2] },
+      ],
+      weapons: [{ id: 'dagger', name: 'Dagger', item: 'rusty_dagger', icon: 'fast', text: 'Two strikes. A single block played brings the next sooner.', swing: 2.1, strikes: 2, power: 0.15, singleHaste: true }],
+      start: { kinds: ['poison', 'cut', 'trick'], special: 'ambush', weapon: 'dagger', charms: [] },
+      // The rogue has no second weapon kind yet (it needs new art): Knives stands in on tier II.
+      chests: [
+        [{ type: 'kind', id: 'bandage' }, { type: 'charm', id: 'heavy_pouch' }, { type: 'charm', id: 'scouts_horn' }],
+        [{ type: 'kind', id: 'knives' }, { type: 'special', id: 'death_mark' }, { type: 'kind', id: 'expose' }, { type: 'charm', id: 'echo_stone' }],
+      ],
+    },
+  },
+  // Block-only items, shared by every class: { id, name, icon, text, bag?: [n1, n2, n3], extra?: n, rule?: 'echo' }.
+  // extra: that many blocks of slot 1 end every stop's opening, from outside the bag, in place of that many drawn ones
+  // (job 5: the opening keeps its count; on top of it the warrior's plain bot won the tier II road 21 points more).
+  charms: [
+    // Job 5: 4 / 3 / 2 was tried and dropped (it kept little of the play change and the mage was still over); the plain bot's numbers stay as measured.
+    { id: 'heavy_pouch', name: 'Heavy Pouch', icon: 'bag', text: 'The bag holds 5 of your first kind and 1 of your third.', bag: [5, 3, 1] },
+    { id: 'scouts_horn', name: "Scout's Horn", icon: 'more', text: 'Every stop opens with a pair of your first kind.', extra: 2 },
+    { id: 'echo_stone', name: 'Echo Stone', icon: 'mark', text: 'After a run of 3, the next block is the same kind.', rule: 'echo' },
+  ],
+  roads: {
+    thornwood: {
+      name: 'Thornwood', potions: 3,
+      stops: [
+        { name: 'Thornwood Path', room: 'thornwood_path', monsters: ['mossling', 'thornback_boar', 'mossling'] },
+        { name: 'Deep Thornwood', room: 'thornwood_deep', monsters: ['bramble_bandit', 'ash_imp', 'barkshell_beetle'] },
+      ],
+      camp: { name: 'Briar Wall', room: 'briar_wall' },
+      // Each tier: every monster moved `level` levels up the Spire's curve, its HP x `hp`, with the twists; then the end fight.
+      tiers: [
+        { level: 0, hp: 1.15, twists: [],
+          end: { name: 'Thornheart Hollow', room: 'thornheart_hollow', monsters: ['thornback_boar'], elite: 'hulking' } },
+        { level: 2, hp: 0.6, twists: ['fury'],
+          end: { name: 'Thornheart Hollow', room: 'thornheart_hollow', monsters: ['thornheart'] } },
+      ],
+    },
+  },
+};

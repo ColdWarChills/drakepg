@@ -22,6 +22,9 @@ namespace Drakepg.Rules
             return list[rng.RandInt(0, list.Count - 1)].Id;
         }
 
+        /// <summary>May this monster spawn as an Elite for a hero of `heroLevel`? Every monster's Elite waits until the hero has reached the Elite's level (its level + `Elite.Levels`), so an Elite is never above the hero.</summary>
+        public static bool EliteAllowed(MonsterDef def, int heroLevel) => heroLevel >= def.Level + B.Elite.Levels;
+
         public static MonsterDef MakeElite(MonsterDef def, string affixId)
         {
             var a = Db.Affix(affixId);
@@ -168,7 +171,7 @@ namespace Drakepg.Rules
             return rng.Chance(B.Chest.MimicChance);
         }
 
-        public static Rewards RollChestLoot(ZoneDef zone, IRng rng, bool extras = true, bool withMaterials = true)
+        public static Rewards RollChestLoot(ZoneDef zone, IRng rng, bool extras = true, bool withMaterials = true, string cap = "eclipse")
         {
             var level = ZoneLevel(zone);
             var items = new List<ItemGrant>();
@@ -182,7 +185,7 @@ namespace Drakepg.Rules
             }
             if (potions.Count > 0 && rng.Chance(Cheats.Boosted(0.35))) items.Add(new ItemGrant { ItemId = potions[rng.RandInt(0, potions.Count - 1)].ItemId });
             var table = ZoneLootTable(zone);
-            var gear = table != null ? Loot.RollLoot(table, "chest", rng, 0, extras) : null;
+            var gear = table != null ? Loot.RollLoot(table, "chest", rng, 0, extras, null, cap) : null;
             if (gear != null) items.Add(gear.Grant);
             return new Rewards { Xp = 0, Gold = rng.RandInt(8, 14) * level * Cheats.Rates, Items = items };
         }
@@ -213,7 +216,7 @@ namespace Drakepg.Rules
     public static class Lucky
     {
         /// <summary>The Impling's jackpot: a piece of the area's gear as a Sigil with its mods.</summary>
-        public static ItemGrant LuckySigil(string tableId, IRng rng)
+        public static ItemGrant LuckySigil(string tableId, IRng rng, string cap = "eclipse")
         {
             var table = Db.LootTable(tableId);
             var itemId = Loot.RollLoot(tableId, "elite", rng, 0, false)?.Grant.ItemId;
@@ -223,7 +226,7 @@ namespace Drakepg.Rules
                 foreach (var t in new[] { "common", "uncommon", "rare" }) if (table.Tiers.TryGetValue(t, out var l)) all.AddRange(l);
                 itemId = rng.WeightedPick(all, e => e.Weight ?? 1).ItemId;
             }
-            var tier = rng.WeightedPick(Items.SigilTiers, t => Db.B.Lucky.SigilTiers[t]);
+            var tier = Items.CapSigil(rng.WeightedPick(Items.SigilTiers, t => Db.B.Lucky.SigilTiers[t]), cap);
             var def = Db.Item(itemId);
             var grant = new ItemGrant { ItemId = itemId, Rolls = Items.RollGear(def, rng, null, tier), Sigil = tier };
             var mods = Items.ModSlots(def, tier);
@@ -243,6 +246,13 @@ namespace Drakepg.Rules
 
         /// <summary>Undoes a worse rework roll. A material: no bag slot.</summary>
         public const string AnchorStone = "anchor_stone";
+
+        /// <summary>
+        /// Can a kill in this area drop an Anchor Stone? Not on the prologue road (the new hero's starting room's area):
+        /// the stone only matters at a shop's Rework tab, which a hero there has never seen. Checked before the roll, so a
+        /// road fight makes no Anchor Stone roll at all.
+        /// </summary>
+        public static bool AnchorCanDrop(string zoneId) => zoneId != Db.Room(Db.Data.Start.RoomId).ZoneId;
 
         public static List<string> ReworkLines(Gear gear) => Items.RollKeys(Items.GearDef(gear), gear.Sigil).Where(k => Lines.Contains(k)).ToList();
 

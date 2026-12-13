@@ -36,6 +36,9 @@ namespace Drakepg.Rules
                 if (file.Version < 16) MigrateToBooks(file.Player);
                 if (file.Version < 18) RefundStones(file.Player);
                 // v19 -> v20 (the legs slot): Sanitize gives every save the slots it lacks, empty.
+                // v20 -> v21 (the Bank): Sanitize gives every save without a bank an empty one.
+                // v21 -> v22 (perks, prizes): Sanitize gives every save without them empty lists.
+                if (file.Version < 23) MigrateToLevelBooks(file.Player);
                 return new Player(Sanitize(file.Player));
             }
             catch (Exception)
@@ -62,6 +65,20 @@ namespace Drakepg.Rules
             var levelSkills = new HashSet<string>(Db.Class(p.ClassId).Skills.Select(s => s.SkillId));
             p.Learned = old.Where(o => o.level <= Math.Max(1, p.Level) && !levelSkills.Contains(o.id)).Select(o => o.id).ToList();
             p.BookPity = new Dictionary<string, double>();
+        }
+
+        /// <summary>
+        /// v22 -> v23 (like SaveSystem.ts): a level brings its skill's book, not the skill. Nobody loses a skill: every
+        /// level skill the hero's level had taught (above level 1) goes into Learned, in the class's order and ahead of the
+        /// books read, so the known skills, their order and the loadout stay the same. No book is held back (BookWait 0).
+        /// </summary>
+        static void MigrateToLevelBooks(PlayerData p)
+        {
+            // A missing or unknown class loads as a Warrior (Sanitize), so its level list is the Warrior's.
+            var classId = Db.HasClass(p.ClassId) ? p.ClassId : "warrior";
+            var taught = Db.Class(classId).Skills.Where(s => s.Level > 1 && s.Level <= p.Level).Select(s => s.SkillId).ToList();
+            p.Learned = taught.Concat((p.Learned ?? new List<string>()).Where(id => !taught.Contains(id))).ToList();
+            p.BookWait = 0;
         }
 
         /// <summary>The roll stones of save v17 and older, paid back at their shop price.</summary>
@@ -95,6 +112,26 @@ namespace Drakepg.Rules
             return gear;
         }
 
+        /// <summary>
+        /// The perks a hero of this class and level can hold: an option of one of the class's pairs whose level is reached,
+        /// at most one per pair (the first listed wins). Anything else is dropped (sanitizePerks in SaveSystem.ts).
+        /// </summary>
+        static List<string> SanitizePerks(List<string> raw, string classId, int level)
+        {
+            var output = new List<string>();
+            var pairs = Db.Class(classId).Perks;
+            var taken = new HashSet<int>();
+            foreach (var id in raw ?? new List<string>())
+            {
+                if (id == null) continue;
+                var at = pairs.FindIndex(p => p.Level <= level && p.Options.Contains(id));
+                if (at < 0 || taken.Contains(at)) continue;
+                taken.Add(at);
+                output.Add(id);
+            }
+            return output;
+        }
+
         /// <summary>Fill missing fields and drop references to things that no longer exist (sanitize() in SaveSystem.ts).</summary>
         public static PlayerData Sanitize(PlayerData raw)
         {
@@ -126,6 +163,8 @@ namespace Drakepg.Rules
                     gear.Add(clean);
                 }
             }
+            // v20 -> v21: the Bank. A save without one gets it empty; banked gear counts for the uids below.
+            var bank = Bank.Sanitize(raw.Bank, seen, g => SanitizeGear(g));
             int highest = 0;
             foreach (var uid in seen) if (uid.Length > 1 && int.TryParse(uid.Substring(1), out var n)) highest = Math.Max(highest, n);
 
@@ -169,7 +208,12 @@ namespace Drakepg.Rules
                 BookPity = (raw.BookPity ?? new Dictionary<string, double>()).Where(kv => Db.HasLootTable(kv.Key) && Finite(kv.Value) && kv.Value > 0).ToDictionary(kv => kv.Key, kv => Math.Floor(kv.Value)),
                 // v16 -> v17: the tower starts empty.
                 Tower = new TowerState { Best = Math.Max(0, Math.Min(Tower.LastFloor, raw.Tower?.Best ?? 0)), Marks = Math.Max(0, raw.Tower?.Marks ?? 0) },
+                Bank = bank,
+                // v21 -> v22: no perks, no prizes taken yet.
+                Prizes = (raw.Prizes ?? new List<string>()).Where(id => id != null).Distinct().ToList(),
+                BookWait = Math.Max(0, Math.Min(Db.B.Books.LevelWait, raw.BookWait)),
             };
+            data.Perks = SanitizePerks(raw.Perks, classId, data.Level);
 
             var player = new Player(data);
             var known = new HashSet<string>(player.KnownSkills.Select(s => s.Id));

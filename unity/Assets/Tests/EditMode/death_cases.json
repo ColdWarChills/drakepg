@@ -1,0 +1,395 @@
+{
+ "setups": {
+  "road": {
+   "rooms": [
+    "road_cart",
+    "road_mill",
+    "road_gate"
+   ],
+   "gate": false
+  },
+  "ch1": {
+   "rooms": [
+    "road_cart",
+    "road_mill",
+    "road_gate",
+    "brindlemoor",
+    "thornwood_path",
+    "fallen_oak",
+    "woodcutters_clearing",
+    "thornwood_deep"
+   ],
+   "gate": true
+  },
+  "camp": {
+   "rooms": [
+    "road_cart",
+    "road_mill",
+    "road_gate",
+    "brindlemoor",
+    "thornwood_path",
+    "fallen_oak",
+    "woodcutters_clearing",
+    "thornwood_deep",
+    "hunters_camp"
+   ],
+   "gate": true
+  },
+  "briar": {
+   "rooms": [
+    "road_cart",
+    "road_mill",
+    "road_gate",
+    "brindlemoor",
+    "thornwood_path",
+    "fallen_oak",
+    "woodcutters_clearing",
+    "thornwood_deep",
+    "hunters_camp",
+    "briar_wall",
+    "thornheart_hollow"
+   ],
+   "gate": true
+  },
+  "fen": {
+   "rooms": [
+    "road_cart",
+    "road_mill",
+    "road_gate",
+    "brindlemoor",
+    "thornwood_path",
+    "fallen_oak",
+    "woodcutters_clearing",
+    "thornwood_deep",
+    "hunters_camp",
+    "briar_wall",
+    "thornheart_hollow",
+    "fen_road",
+    "reedwatch",
+    "sunken_causeway",
+    "whispering_reeds",
+    "stilt_village",
+    "bog_hollow"
+   ],
+   "gate": true
+  },
+  "north": {
+   "rooms": [
+    "road_cart",
+    "road_mill",
+    "road_gate",
+    "brindlemoor",
+    "thornwood_path",
+    "fallen_oak",
+    "woodcutters_clearing",
+    "thornwood_deep",
+    "hunters_camp",
+    "briar_wall",
+    "frostfang_pass",
+    "hearthold",
+    "windscour_ridge",
+    "steamvent_caves",
+    "hot_springs",
+    "high_trail",
+    "rangers_lookout"
+   ],
+   "gate": true
+  }
+ },
+ "cases": [
+  {
+   "name": "no fire found: Brindlemoor, by the inn as before",
+   "setup": "ch1",
+   "room": "thornwood_deep",
+   "gold": 100,
+   "monster": "thornback_boar",
+   "want": {
+    "roomId": "brindlemoor",
+    "x": 660,
+    "y": 650,
+    "fire": false,
+    "goldLost": 10
+   }
+  },
+  {
+   "name": "Hunters Camp found: there (Brindlemoor as far, the fire wins the tie)",
+   "setup": "camp",
+   "room": "thornwood_deep",
+   "gold": 100,
+   "monster": "thornback_boar",
+   "want": {
+    "roomId": "hunters_camp",
+    "x": 622,
+    "y": 586,
+    "fire": true,
+    "goldLost": 10
+   }
+  },
+  {
+   "name": "a nearer fire not found yet is ignored",
+   "setup": "camp",
+   "room": "woodcutters_clearing",
+   "gold": 100,
+   "monster": "mossling",
+   "want": {
+    "roomId": "hunters_camp",
+    "x": 622,
+    "y": 586,
+    "fire": true,
+    "goldLost": 10
+   }
+  },
+  {
+   "name": "the nearest of two found",
+   "setup": "briar",
+   "room": "thornwood_deep",
+   "gold": 100,
+   "monster": "thornback_boar",
+   "want": {
+    "roomId": "briar_wall",
+    "x": 470,
+    "y": 640,
+    "fire": true,
+    "goldLost": 10
+   }
+  },
+  {
+   "name": "a town and a fire both next door: the fire",
+   "setup": "briar",
+   "room": "thornwood_path",
+   "gold": 100,
+   "monster": "mossling",
+   "want": {
+    "roomId": "hunters_camp",
+    "x": 622,
+    "y": 586,
+    "fire": true,
+    "goldLost": 10
+   }
+  },
+  {
+   "name": "a boss room: the fire before it",
+   "setup": "briar",
+   "room": "thornheart_hollow",
+   "gold": 100,
+   "monster": "thornheart",
+   "want": {
+    "roomId": "briar_wall",
+    "x": 470,
+    "y": 640,
+    "fire": true,
+    "goldLost": 10
+   }
+  },
+  {
+   "name": "the Bogmother: Stilt Village",
+   "setup": "fen",
+   "room": "bog_hollow",
+   "gold": 100,
+   "monster": "bogmother",
+   "want": {
+    "roomId": "stilt_village",
+    "x": 810,
+    "y": 640,
+    "fire": true,
+    "goldLost": 10
+   }
+  },
+  {
+   "name": "Fen Road: a town next door, not the camp three rooms back (two towns: his last one)",
+   "setup": "fen",
+   "room": "fen_road",
+   "gold": 100,
+   "monster": "mire_toad",
+   "want": {
+    "roomId": "reedwatch",
+    "x": 707,
+    "y": 650,
+    "fire": false,
+    "goldLost": 10
+   }
+  },
+  {
+   "name": "Fen Road before Reedwatch: Brindlemoor next door",
+   "setup": "camp",
+   "room": "fen_road",
+   "gold": 100,
+   "monster": "mire_toad",
+   "want": {
+    "roomId": "brindlemoor",
+    "x": 660,
+    "y": 650,
+    "fire": false,
+    "goldLost": 10
+   }
+  },
+  {
+   "name": "Frostfang Pass: Hearthold next door, not the camp",
+   "setup": "north",
+   "room": "frostfang_pass",
+   "gold": 100,
+   "monster": "drift_wolf",
+   "want": {
+    "roomId": "hearthold",
+    "x": 866,
+    "y": 650,
+    "fire": false,
+    "goldLost": 10
+   }
+  },
+  {
+   "name": "the road: no fire, no town, where it wakes today",
+   "setup": "road",
+   "room": "road_mill",
+   "gold": 30,
+   "monster": "burrow_rat",
+   "want": {
+    "roomId": "road_cart",
+    "x": 920,
+    "y": 640,
+    "fire": false,
+    "goldLost": 3
+   }
+  },
+  {
+   "name": "Windscour Ridge: Hearthold next door before the fires two rooms off",
+   "setup": "north",
+   "room": "windscour_ridge",
+   "gold": 100,
+   "monster": "drift_wolf",
+   "want": {
+    "roomId": "hearthold",
+    "x": 866,
+    "y": 650,
+    "fire": false,
+    "goldLost": 10
+   }
+  },
+  {
+   "name": "the High Trail: the Lookout",
+   "setup": "north",
+   "room": "high_trail",
+   "gold": 100,
+   "monster": "drift_wolf",
+   "want": {
+    "roomId": "rangers_lookout",
+    "x": 510,
+    "y": 650,
+    "fire": true,
+    "goldLost": 10
+   }
+  },
+  {
+   "name": "0 gold",
+   "setup": "camp",
+   "room": "fallen_oak",
+   "gold": 0,
+   "monster": "mossling",
+   "want": {
+    "roomId": "hunters_camp",
+    "x": 622,
+    "y": 586,
+    "fire": true,
+    "goldLost": 0
+   }
+  },
+  {
+   "name": "9 gold",
+   "setup": "camp",
+   "room": "fallen_oak",
+   "gold": 9,
+   "monster": "mossling",
+   "want": {
+    "roomId": "hunters_camp",
+    "x": 622,
+    "y": 586,
+    "fire": true,
+    "goldLost": 0
+   }
+  },
+  {
+   "name": "10 gold",
+   "setup": "camp",
+   "room": "fallen_oak",
+   "gold": 10,
+   "monster": "mossling",
+   "want": {
+    "roomId": "hunters_camp",
+    "x": 622,
+    "y": 586,
+    "fire": true,
+    "goldLost": 1
+   }
+  },
+  {
+   "name": "70 gold",
+   "setup": "camp",
+   "room": "fallen_oak",
+   "gold": 70,
+   "monster": "mossling",
+   "want": {
+    "roomId": "hunters_camp",
+    "x": 622,
+    "y": 586,
+    "fire": true,
+    "goldLost": 7
+   }
+  },
+  {
+   "name": "109 gold",
+   "setup": "camp",
+   "room": "fallen_oak",
+   "gold": 109,
+   "monster": "mossling",
+   "want": {
+    "roomId": "hunters_camp",
+    "x": 622,
+    "y": 586,
+    "fire": true,
+    "goldLost": 10
+   }
+  },
+  {
+   "name": "1234 gold",
+   "setup": "camp",
+   "room": "fallen_oak",
+   "gold": 1234,
+   "monster": "mossling",
+   "want": {
+    "roomId": "hunters_camp",
+    "x": 622,
+    "y": 586,
+    "fire": true,
+    "goldLost": 123
+   }
+  },
+  {
+   "name": "the gate guard (the lesson): no gold",
+   "setup": "road",
+   "room": "road_gate",
+   "gold": 30,
+   "monster": "millstone_crab",
+   "want": {
+    "roomId": "road_gate",
+    "x": 1120,
+    "y": 640,
+    "fire": false,
+    "goldLost": 0
+   }
+  },
+  {
+   "name": "a road monster in the gate room",
+   "setup": "road",
+   "room": "road_gate",
+   "gold": 30,
+   "monster": "mossling",
+   "want": {
+    "roomId": "road_gate",
+    "x": 1120,
+    "y": 640,
+    "fire": false,
+    "goldLost": 3
+   }
+  }
+ ]
+}

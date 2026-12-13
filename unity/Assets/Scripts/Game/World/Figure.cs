@@ -44,6 +44,37 @@ namespace Drakepg
             return f;
         }
 
+        /// <summary>
+        /// The paper hero's figure (World/DollHero.cs): one picture, drawn every frame, at today's hero's scale (from the
+        /// look's bare art), no weapon of the game's (it holds its own), no soft bones (paper doesn't bend).
+        /// </summary>
+        public static Figure CreateDoll(Transform parent, float x, float y, Look look, Sprite picture, int facing = 1)
+        {
+            var go = new GameObject("Figure");
+            go.transform.SetParent(parent, false);
+            var f = go.AddComponent<Figure>();
+            f.group = go.AddComponent<SortingGroup>();
+            f.Look = look;
+            f.Facing = facing;
+            f.IsDoll = true;
+            f.art = new GameObject("art").transform;
+            f.art.SetParent(go.transform, false);
+            var bare = look.Bare?.Find(b => Rules.Db.Loaded && Art.Has(b.Art));
+            var size = Art.Size(bare != null ? Art.Get(bare.Art) : picture);
+            var s = Mathf.Min(ArtHeight / size.y, ArtMaxWidth / size.x);
+            f.DrawnHeight = size.y * s;
+            f.DrawnWidth = size.x * s;
+            f.AddShadow(f.DrawnWidth * 0.7f);
+            f.Body = f.AddSprite(picture, f.art, 10, s);
+            f.hasArt = true;
+            go.transform.localScale = new Vector3((float)look.Scale * facing, (float)look.Scale, 1);
+            f.SetFeet(x, y);
+            return f;
+        }
+
+        /// <summary>The paper hero (CreateDoll): one picture drawn by its DollHero, no weapon sprites, no Bend.</summary>
+        public bool IsDoll { get; private set; }
+
         void Build(Look look, int facing, ItemDef weapon, string sigil)
         {
             Facing = facing;
@@ -66,7 +97,7 @@ namespace Drakepg
                 var wSprite = Art.Get(weaponArt);
                 var wSize = Art.Size(wSprite);
                 var grip = (float)(weapon.Grip ?? 0.85);
-                foreach (var hand in bare.Hands)
+                foreach (var hand in bare.Hands.Fists())
                 {
                     var pivot = new GameObject("hand").transform;
                     pivot.SetParent(art, false);
@@ -100,7 +131,7 @@ namespace Drakepg
                         var pose = Art.Get(key);
                         var poseSize = Art.Size(pose);
                         var pic = new Picture { Body = AddSprite(pose, art, 10, s) };
-                        foreach (var hand in kv.Value)
+                        foreach (var hand in kv.Value.Fists())
                         {
                             // A cover hand is the second fist on a two-handed grip: drawn over the shaft, holding nothing.
                             if (!hand.Cover) pic.Hands.Add((HandAt(hand, poseSize, s), Quaternion.Euler(0, 0, -(float)hand.Angle), FrontOf(hand, s)));
@@ -166,8 +197,8 @@ namespace Drakepg
         {
             var pose = Db.ReadyPose(weapon);
             if (pose != null && bare.Poses != null && bare.Poses.TryGetValue(pose, out var hands) && hands != null && Art.Has(bare.Art + "_" + pose))
-                return (bare.Art + "_" + pose, hands);
-            return (bare.Art, bare.Hands);
+                return (bare.Art + "_" + pose, hands.Fists());
+            return (bare.Art, bare.Hands?.Fists() ?? new List<Hand>());
         }
 
         /// <summary>Has a drawn key pose by this name (BareLook.Poses with art).</summary>
@@ -416,15 +447,34 @@ namespace Drakepg
             }
         }
 
-        /// <summary>Tint every part (white = normal).</summary>
+        /// <summary>Tint every part (white = normal), under the room's light.</summary>
         public void SetTint(Color c)
         {
             foreach (var r in Renderers)
             {
                 if (r == null || r.name == "shadow") continue;
-                r.color = new Color(c.r, c.g, c.b, r.color.a);
+                r.color = new Color(c.r * Light.r, c.g * Light.g, c.b * Light.b, r.color.a);
             }
         }
+
+        /// <summary>The light of the room the figure stands in (white = none), multiplied onto every part.</summary>
+        public Color Light { get; private set; } = Color.white;
+
+        /// <summary>Light the figure with its room's light (`RoomDef.Light`); parts added later come in unlit.</summary>
+        public void SetLight(Color c)
+        {
+            c = new Color(Mathf.Max(c.r, 0.05f), Mathf.Max(c.g, 0.05f), Mathf.Max(c.b, 0.05f), 1);
+            foreach (var r in Renderers)
+            {
+                if (r == null || r.name == "shadow") continue;
+                var k = r.color;
+                r.color = new Color(k.r / Light.r * c.r, k.g / Light.g * c.g, k.b / Light.b * c.b, k.a);
+            }
+            Light = c;
+        }
+
+        /// <summary>A room's light as a colour (white when the room has none).</summary>
+        public static Color LightOf(Rules.RoomDef room) => room?.Light is long hex ? Design.Hex(hex) : Color.white;
 
         /// <summary>
         /// Let the picture bend on soft bones (breathing, weight shift, poses; see Bend). Null for placeholder shapes, or
@@ -432,7 +482,7 @@ namespace Drakepg
         /// </summary>
         public Bend EnableBend()
         {
-            if (Bend != null || !Bend.On || !hasArt) return Bend;
+            if (Bend != null || !Bend.On || !hasArt || IsDoll) return Bend;
             Bend = gameObject.AddComponent<Bend>();
             var parts = new List<SpriteRenderer>();
             foreach (var r in Renderers)

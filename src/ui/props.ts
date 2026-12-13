@@ -40,7 +40,7 @@ export function drawCampfire(scene: Phaser.Scene, x: number, y: number): Phaser.
 export function drawProp(scene: Phaser.Scene, def: InspectDef, glint: boolean): Phaser.GameObjects.Container {
   const c = scene.add.container(def.x, def.y).setDepth(def.y);
   const g = scene.add.graphics();
-  g.fillStyle(0x000000, 0.3).fillEllipse(0, 2, 70, 14);
+  if (def.look !== 'spot' && def.look !== 'prints') g.fillStyle(0x000000, 0.3).fillEllipse(0, 2, 70, 14);
   switch (def.look) {
     case 'note':
       g.fillStyle(0xe8dcb5, 1).fillPoints([new Phaser.Math.Vector2(-24, -4), new Phaser.Math.Vector2(18, -12), new Phaser.Math.Vector2(26, 2), new Phaser.Math.Vector2(-16, 8)], true);
@@ -64,7 +64,7 @@ export function drawProp(scene: Phaser.Scene, def: InspectDef, glint: boolean): 
   }
   c.add(g);
   if (glint) {
-    const star = scene.add.image(0, def.look === 'sign' ? -96 : -26, 'fx_star').setBlendMode('ADD').setScale(0.9).setAlpha(0);
+    const star = scene.add.image(0, (def.look === 'sign' ? -96 : -26) - (def.rise ?? 0), 'fx_star').setBlendMode('ADD').setScale(0.9).setAlpha(0);
     c.add(star);
     scene.tweens.add({ targets: star, alpha: 1, angle: 90, duration: 700, yoyo: true, repeat: -1, repeatDelay: 900, ease: 'Sine.easeInOut' });
   }

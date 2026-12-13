@@ -1,6 +1,7 @@
 import { BALANCE } from '../config';
 import { db } from '../data/db';
 import { START } from '../data/world';
+import { CLASSES } from '../data/classes';
 import {
   accessoryValue,
   ALL_SLOTS,
@@ -26,10 +27,13 @@ import {
   type SigilTier,
 } from './Items';
 import type { GuildState } from './Guild';
+import { scaleBoon } from './Perks';
 import { setBonusTotals, type SetBonusTotals } from './Sets';
+import { emptyBank, type BankState } from './Bank';
 import { emptyTower, type TowerState } from './Tower';
 import type {
   ArmorDef,
+  BoonDef,
   ClassDef,
   ClassId,
   ConsumableDef,
@@ -129,12 +133,31 @@ export interface PlayerData {
   guardsBeaten: string[];
   /** Adventurers' Guild rank, rank points, board and taken hunts (src/game/Guild.ts). Added in save version 15. */
   guild: GuildState;
-  /** Skills learned from books, in the order read (src/game/Books.ts). Added in save version 16. */
+  /**
+   * Skills learned from books, in the order read (src/game/Books.ts). Added in save version 16. Since version 23 the
+   * level skills above level 1 are here too (their books are handed over one at a time).
+   */
   learned: string[];
   /** Elite kills without a book drop, per loot table (`BALANCE.books.drop`). Added in save version 16. */
   bookPity: Record<string, number>;
   /** The tower: highest floor cleared and marks (src/game/Tower.ts). Added in save version 17. */
   tower: TowerState;
+  /** The Bank: rows bought, stored gear and stacks (src/game/Bank.ts). Added in save version 21. */
+  bank: BankState;
+  /** The perks picked at level-ups, at most one per pair of the class (src/game/Perks.ts). Added in save version 22. */
+  perks: string[];
+  /** One-time finds already taken (nothing uses them yet). Added in save version 22. */
+  prizes: string[];
+  /**
+   * Won fights still needed before the next level skill's book is handed over (`BALANCE.books.levelWait` after one is
+   * read; 0 = none). Added in save version 23.
+   */
+  bookWait: number;
+}
+
+/** A level skill's book (above level 1, src/data/items.ts): handed over by level, read on the spot or later, never sold. */
+export function isLevelBook(itemId: string): boolean {
+  return CLASSES.some((c) => c.skills.some((s) => s.level > 1 && `book_${s.skillId}` === itemId));
 }
 
 export interface Rewards {
@@ -194,6 +217,10 @@ export class Player {
       learned: [],
       bookPity: {},
       tower: emptyTower(),
+      bank: emptyBank(),
+      perks: [],
+      prizes: [],
+      bookWait: 0,
     });
     player.data.loadout = player.defaultLoadout();
     player.data.equipment.weapon = player.makeGear(cls.weapon);
@@ -307,10 +334,11 @@ export class Player {
     const classBare = cls.bare === undefined ? [] : Array.isArray(cls.bare) ? cls.bare : [cls.bare];
     const base = classBare[0]?.art.replace(/_bare$/, '') ?? `char_${this.data.classId}`;
     const art = `${base}_${armor.id}`;
-    const hands = armor.hands?.[this.data.classId] ?? classBare[0]?.hands ?? [];
+    const hands = armor.hands?.[this.data.classId] ?? classBare[0]?.hands;
     const classArt = cls.art === undefined ? [] : Array.isArray(cls.art) ? cls.art : [cls.art];
     const poses = classBare[0]?.poses;
-    return { ...cls, art: [art, ...classArt], bare: [{ art, hands, ...(poses ? { poses } : {}) }, ...classBare] };
+    const outfit = hands ? [{ art, hands, ...(poses ? { poses } : {}) }] : [];
+    return { ...cls, art: [art, ...classArt], bare: [...outfit, ...classBare] };
   }
 
   private traitsOf(slot: EquipSlot): GearTraits {
@@ -322,8 +350,8 @@ export class Player {
     return wornSlots(this.data.equipment).map((s) => this.data.equipment[s]);
   }
 
-  /** Every worn piece with its item. */
-  private get wornPieces(): { def: GearDef; gear: Gear }[] {
+  /** Every worn piece with its item (never the spare slot or the bag). */
+  get wornPieces(): { def: GearDef; gear: Gear }[] {
     return this.worn.filter((g): g is Gear => !!g).map((gear) => ({ def: gearDef(gear), gear }));
   }
 
@@ -358,7 +386,10 @@ export class Player {
     let pct = this.setBonus.hpPct / 100;
     for (const { def, gear } of this.wornPieces) if (def.type === 'armor') pct += lineBonus(def, 'hp', gear.rolls);
     const base = (40 + this.level * 10 + this.stats.end * 4) * (1 + pct);
-    return Math.round(base) + modTotal(this.worn, 'hp') + this.accessoryTotal('hp');
+    const value = Math.round(base) + modTotal(this.worn, 'hp') + this.accessoryTotal('hp');
+    // Perks come last: a percent of everything, skipped (not multiplied by 1) without one.
+    const perk = this.boonTotal('hpPct');
+    return perk > 0 ? Math.round(value * (1 + perk)) : value;
   }
 
   get maxMp(): number {
@@ -385,6 +416,91 @@ export class Player {
     }
     add(this.setBonus.resists);
     return out;
+  }
+
+  /**
+   * Extra damage on a target that carries `status`, as a fraction: every worn ring or necklace with that `payoff`, its
+   * whole percent at its Power roll and Sigil (`accessoryValue`). Two add up. The spare slot and the bag don't count.
+   */
+  gearPayoff(status: string): number {
+    let total = 0;
+    for (const { def, gear } of this.wornPieces) {
+      if (def.type === 'accessory' && def.payoff?.status === status) total += accessoryValue(def.payoff.bonus * 100, gear) / 100;
+    }
+    return total;
+  }
+
+  /**
+   * Every boon the hero has: the picked perks, then those of every worn ring and necklace (never the spare slot or the
+   * bag), the percent ones at the piece's Power roll and Sigil (`scaleBoon`). The only place they are listed.
+   */
+  private get boons(): BoonDef[] {
+    const list = this.data.perks.map((id) => db.perk(id).boon);
+    for (const { def, gear } of this.wornPieces) if (def.type === 'accessory') for (const b of def.boons ?? []) list.push(scaleBoon(b, gear));
+    return list;
+  }
+
+  /** The sum of the hero's boons of one kind (those with a `status` only for that status, or 'any': every status). */
+  private boonTotal(kind: BoonDef['kind'], status?: string): number {
+    let total = 0;
+    for (const b of this.boons) {
+      if (b.kind !== kind || (status !== undefined && 'status' in b && b.status !== status && b.status !== 'any')) continue;
+      switch (b.kind) {
+        case 'payoff':
+        case 'dot':
+        case 'opener':
+        case 'heal':
+          total += b.bonus;
+          break;
+        case 'applyChance':
+        case 'statusTurns':
+        case 'crit':
+          total += b.add;
+          break;
+        case 'comboMp':
+          total += b.mp;
+          break;
+        case 'hpPct':
+          total += b.pct;
+          break;
+      }
+    }
+    return total;
+  }
+
+  /** Extra damage on a target that carries `status`, from perks, as a fraction. Not part of `gearPayoff` (the UI names rings apart). */
+  perkPayoff(status: string): number {
+    return this.boonTotal('payoff', status);
+  }
+
+  /** Added to the odds of the hero's rolls to put `status` on the enemy (0.25 = 25 points). */
+  applyBonus(status: string): number {
+    return this.boonTotal('applyChance', status);
+  }
+
+  /** Turns added to `status` when the hero puts it on the enemy. */
+  turnsBonus(status: string): number {
+    return this.boonTotal('statusTurns', status);
+  }
+
+  /** Extra on the ticks of damage-over-time statuses the hero puts on the enemy, as a fraction. */
+  get dotBonus(): number {
+    return this.boonTotal('dot');
+  }
+
+  /** MP a skill gives back when its own payoff fires. */
+  get comboMp(): number {
+    return this.boonTotal('comboMp');
+  }
+
+  /** Extra on the hero's first landed hit of a fight, as a fraction. */
+  get opener(): number {
+    return this.boonTotal('opener');
+  }
+
+  /** Extra healing of the hero's skills and Regen, as a fraction. */
+  get healBonus(): number {
+    return this.boonTotal('heal');
   }
 
   /** Extra damage dealt from set bonuses, as a fraction. Battle multiplies the hero's hits by 1 + this. */
@@ -422,11 +538,11 @@ export class Player {
     return weapon ? rolledProcChance(weapon, this.traitsOf(this.handSlot)) : 0;
   }
 
-  /** Crit chance added by the weapon's Crit line, crit mods, accessories and set bonuses. */
+  /** Crit chance added by the weapon's Crit line, crit mods, accessories, set bonuses and perks. */
   get critBonus(): number {
     let accessories = 0;
     for (const { def, gear } of this.wornPieces) if (def.type === 'accessory' && def.crit) accessories += accessoryValue(def.crit, gear, 1);
-    return rollBonus('crit', this.traitsOf(this.handSlot).rolls) + (modTotal(this.worn, 'crit') + accessories + this.setBonus.crit) / 100;
+    return rollBonus('crit', this.traitsOf(this.handSlot).rolls) + (modTotal(this.worn, 'crit') + accessories + this.setBonus.crit) / 100 + this.boonTotal('crit');
   }
 
   /** Crit chance before battle buffs. For UI; Battle works it out the same way. */
@@ -453,14 +569,22 @@ export class Player {
     return xpToNext(this.level);
   }
 
-  /** Level skills unlocked at the current level, then skills learned from books (in the order read). */
+  /**
+   * The class's level 1 skill, then skills learned from books in the order read. Every other level skill comes as a
+   * book once its level is reached (`ClassDef.skills`, src/game/Books.ts `handOverLevelBook`).
+   */
   get knownSkills(): SkillDef[] {
-    const fromLevels = this.classDef.skills.filter((s) => s.level <= this.level).map((s) => s.skillId);
-    return [...fromLevels, ...this.data.learned.filter((id) => !fromLevels.includes(id))].map((id) => db.skill(id));
+    const first = this.firstSkills;
+    return [...first, ...this.data.learned.filter((id) => !first.includes(id))].map((id) => db.skill(id));
   }
 
   knowsSkill(skillId: string): boolean {
-    return this.data.learned.includes(skillId) || this.classDef.skills.some((s) => s.skillId === skillId && s.level <= this.level);
+    return this.data.learned.includes(skillId) || this.firstSkills.includes(skillId);
+  }
+
+  /** The skills every hero of the class starts with (level 1 in `ClassDef.skills`). */
+  private get firstSkills(): string[] {
+    return this.classDef.skills.filter((s) => s.level <= 1).map((s) => s.skillId);
   }
 
   /** Known skills carried into battle, in loadout order. */
@@ -503,7 +627,10 @@ export class Player {
     return true;
   }
 
-  /** Skills that unlock after `fromLevel`, up to the current level. */
+  /**
+   * Level skills whose level was reached after `fromLevel`, up to the current level. Since save v23 a level brings the
+   * skill's book, not the skill (src/game/Books.ts), so screens no longer announce these as learned.
+   */
   skillsLearnedSince(fromLevel: number): SkillDef[] {
     return this.classDef.skills
       .filter((s) => s.level > fromLevel && s.level <= this.level)
@@ -796,7 +923,8 @@ export class Player {
 
   /** Sell one consumable. Returns the gold earned (0 = none left). */
   sellItem(itemId: string): number {
-    if (!this.removeItem(itemId)) return 0;
+    // A level skill's book is kept until read (it is handed over once).
+    if (isLevelBook(itemId) || !this.removeItem(itemId)) return 0;
     const gold = sellValue(db.item(itemId));
     this.data.gold += gold;
     return gold;

@@ -75,7 +75,7 @@ export const MONSTERS: MonsterDef[] = [
     ],
     xp: 35,
     gold: [12, 18],
-    loot: 'gate_garb',
+    loot: 'gate_cap',
     drops: [{ itemId: 'health_potion', chance: 1 }],
   },
   {
@@ -98,7 +98,7 @@ export const MONSTERS: MonsterDef[] = [
     ],
     xp: 35,
     gold: [12, 18],
-    loot: 'gate_robe',
+    loot: 'gate_hood',
     drops: [{ itemId: 'mana_potion', chance: 1 }],
   },
   {
@@ -121,7 +121,7 @@ export const MONSTERS: MonsterDef[] = [
     ],
     xp: 35,
     gold: [12, 18],
-    loot: 'gate_garb',
+    loot: 'gate_cap',
     drops: [{ itemId: 'health_potion', chance: 1 }],
   },
   {
@@ -143,6 +143,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 14,
     gold: [3, 7],
     loot: 'thornwood',
+    favours: 'helm',
     drops: [{ itemId: 'health_potion', chance: 0.2 }, { itemId: 'moss_clump', chance: 0.6 }, { itemId: 'essence_earth', chance: 0.15 }],
   },
   {
@@ -164,6 +165,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 22,
     gold: [5, 10],
     loot: 'thornwood',
+    favours: 'boots',
     drops: [
       { itemId: 'health_potion', chance: 0.15 },
       { itemId: 'boar_tusk', chance: 0.5 },
@@ -196,6 +198,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 38,
     gold: [12, 18],
     loot: 'thornwood',
+    favours: 'ring',
     drops: [
       { itemId: 'mana_potion', chance: 0.25 },
       { itemId: 'essence_fire', chance: 0.5 },
@@ -220,6 +223,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 32,
     gold: [10, 18],
     loot: 'thornwood',
+    favours: 'gloves',
     drops: [
       { itemId: 'health_potion', chance: 0.3 },
       { itemId: 'scrap', chance: 0.5, qty: 2 },
@@ -249,6 +253,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 50,
     gold: [14, 22],
     loot: 'thornwood',
+    favours: 'necklace',
     drops: [
       { itemId: 'health_potion', chance: 0.25 },
       { itemId: 'scrap', chance: 0.4, qty: 2 },
@@ -322,6 +327,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 45,
     gold: [12, 20],
     loot: 'fen',
+    favours: 'boots',
     drops: [
       { itemId: 'health_potion', chance: 0.2 },
       { itemId: 'fen_hide', chance: 0.5 },
@@ -343,12 +349,13 @@ export const MONSTERS: MonsterDef[] = [
     trait: 'Flickers out of reach every 3rd move (-40% to hit it).',
     attacks: [
       { name: 'Static Bolt', damageType: 'magic', power: 1, weight: 3, applies: [{ status: 'shock', turns: 2, chance: 0.3 }] },
-      { name: 'Flicker', damageType: 'magic', power: 0, weight: 1, every: 3, applies: [{ status: 'evasive', turns: 2, self: true }] },
+      { name: 'Flicker', damageType: 'magic', power: 0, weight: 1, every: 3, applies: [{ status: 'evasive', turns: 1, self: true }] },
       { name: 'Arc', damageType: 'magic', power: 1.3, weight: 1 },
     ],
     xp: 52,
     gold: [14, 22],
     loot: 'fen',
+    favours: 'gloves',
     drops: [
       { itemId: 'mana_potion', chance: 0.25 },
       { itemId: 'essence_energy', chance: 0.5 },
@@ -374,6 +381,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 58,
     gold: [14, 24],
     loot: 'fen',
+    favours: 'legs',
     drops: [
       { itemId: 'health_potion', chance: 0.2 },
       { itemId: 'fen_hide', chance: 0.6 },
@@ -400,6 +408,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 68,
     gold: [18, 28],
     loot: 'fen',
+    favours: 'helm',
     drops: [
       { itemId: 'greater_health_potion', chance: 0.08 },
       { itemId: 'mana_potion', chance: 0.2 },
@@ -432,6 +441,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 80,
     gold: [20, 32],
     loot: 'fen',
+    favours: 'necklace',
     drops: [
       { itemId: 'greater_health_potion', chance: 0.08 },
       { itemId: 'storm_scale', chance: 0.5 },
@@ -460,6 +470,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 72,
     gold: [18, 28],
     loot: 'fen',
+    favours: 'ring',
     drops: [
       { itemId: 'mana_potion', chance: 0.2 },
       { itemId: 'essence_energy', chance: 0.4 },
@@ -473,26 +484,26 @@ export const MONSTERS: MonsterDef[] = [
     look: { shape: 'blob', color: 0x4a5d3a, accent: 0x2a3320, scale: 1.5, art: 'mon_bogmother', blood: { kind: 'liquid', color: 0x5f7f3a } },
     hp: 340,
     stats: { str: 12, int: 12, dex: 6, end: 14 },
-    damage: [20, 26],
+    damage: [32, 42],
     element: 'water',
     // Layers of mud soak up spells; blades cut through.
     defense: { melee: 6, pierce: 6, magic: 14 },
     resists: { water: 75, energy: -50, earth: 25 },
     immune: ['stun'],
-    // Boss test: burst damage. Her Regen undoes slow, careful play.
-    trait: 'Every 3rd: Drag Under (Defend!). Every 4th: heals 12%.',
+    // Boss test: preparation. Her Wallow out-heals a hero without Energy; bring it (a book or a weapon) and Defend the drag.
+    trait: 'Every 3rd: Drag Under (Defend!). Every 4th: heals 35%.',
     attacks: [
       { name: 'Mire Slap', damageType: 'melee', power: 1, weight: 4 },
       { name: 'Bile Spit', damageType: 'magic', power: 0.9, weight: 2, applies: [{ status: 'weaken', turns: 2, chance: 0.6 }] },
       {
         name: 'Drag Under',
         damageType: 'melee',
-        power: 3.2,
+        power: 4,
         weight: 2,
         every: 3,
         windup: 'The Bogmother sinks into the mire, reaching for your legs... (Defend or heal!)',
       },
-      { name: 'Wallow', damageType: 'melee', power: 0, weight: 1, every: 4, heal: 0.12 },
+      { name: 'Wallow', damageType: 'melee', power: 0, weight: 1, every: 4, heal: 0.35 },
     ],
     heroic: {
       text: 'Leech Swarm every 4th move: a long Poison.',
@@ -587,6 +598,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 95,
     gold: [20, 30],
     loot: 'frostfang',
+    favours: 'boots',
     drops: [
       { itemId: 'health_potion', chance: 0.2 },
       { itemId: 'frost_pelt', chance: 0.5 },
@@ -619,6 +631,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 100,
     gold: [20, 32],
     loot: 'frostfang',
+    favours: 'helm',
     drops: [
       { itemId: 'health_potion', chance: 0.2 },
       { itemId: 'ram_horn', chance: 0.5 },
@@ -645,6 +658,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 110,
     gold: [22, 34],
     loot: 'frostfang',
+    favours: 'gloves',
     drops: [
       { itemId: 'mana_potion', chance: 0.25 },
       { itemId: 'essence_wind', chance: 0.5 },
@@ -670,6 +684,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 125,
     gold: [25, 38],
     loot: 'frostfang',
+    favours: 'body',
     drops: [
       { itemId: 'greater_mana_potion', chance: 0.1 },
       { itemId: 'essence_ice', chance: 0.5 },
@@ -699,6 +714,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 180,
     gold: [35, 50],
     loot: 'frostfang',
+    favours: 'necklace',
     drops: [
       { itemId: 'rime_shard', chance: 0.6 },
       { itemId: 'essence_ice', chance: 1, qty: 2 },
@@ -725,6 +741,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 125,
     gold: [25, 38],
     loot: 'frostfang',
+    favours: 'legs',
     drops: [
       { itemId: 'health_potion', chance: 0.2 },
       { itemId: 'salamander_scale', chance: 0.5 },
@@ -756,6 +773,7 @@ export const MONSTERS: MonsterDef[] = [
     xp: 190,
     gold: [38, 52],
     loot: 'frostfang',
+    favours: 'ring',
     drops: [
       { itemId: 'salamander_scale', chance: 0.6 },
       { itemId: 'essence_fire', chance: 1, qty: 2 },

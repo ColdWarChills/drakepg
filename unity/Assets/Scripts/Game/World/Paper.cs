@@ -105,6 +105,7 @@ namespace Drakepg
             InitElements();
             r.sharedMaterial = live;
             Push();
+            // Always: the fold any fall can come back to, and the picture's outline the elements read (OnPaper).
             StartPrebuild();
         }
 

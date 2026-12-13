@@ -63,12 +63,34 @@ namespace Drakepg
             Application.targetFrameRate = 60;
             if (!Db.Loaded) Db.Load(Resources.Load<TextAsset>("Data/game").text);
             Saves.Init();
+            PlayLog.Begin();
             Fx.CreateTextures();
             SetupCamera();
             SetupUi();
         }
 
-        void Start() => Go(new TitleScreen(), 0);
+        /// <summary>
+        /// The Title, after the studio splash once per launch (Core/BootSplash.cs: not in tests, self-tests or the editor
+        /// unless switched on). Without it the Title shows at once, as before; after it the Title is made a frame later
+        /// (so the key that skipped it, or one pressed on its last frame, presses nothing) and fades in from black.
+        /// </summary>
+        void Start()
+        {
+            if (!BootSplash.Begin(() => StartCoroutine(TitleNextFrame()))) Go(new TitleScreen(), 0);
+        }
+
+        IEnumerator TitleNextFrame()
+        {
+            // Black under the splash's last frame, until the Title's fade-in takes it away.
+            if (fade.parent == null) DesignRoot.Add(fade);
+            fade.style.opacity = 1;
+            yield return null;
+            fadeFrom = 1;
+            Go(new TitleScreen(), 0);
+        }
+
+        /// <summary>The next fade's start, when its opacity was set this frame (resolvedStyle lags a layout pass).</summary>
+        float? fadeFrom;
 
         void SetupCamera()
         {
@@ -96,6 +118,8 @@ namespace Drakepg
         }
 
         SpriteRenderer[] bars;
+        /// <summary>The letterbox bars (the paper theatre test, World/Stage3D.cs, moves them while it draws).</summary>
+        internal SpriteRenderer[] Bars => bars;
         /// <summary>Camera zoom (1 = the whole 1280x720 design area).</summary>
         float zoom = 1;
 
@@ -179,7 +203,8 @@ namespace Drakepg
 
         Task FadeTo(float to, float duration)
         {
-            var from = fade.resolvedStyle.opacity;
+            var from = fadeFrom ?? fade.resolvedStyle.opacity;
+            fadeFrom = null;
             if (fade.parent == null) DesignRoot.Add(fade);
             fade.BringToFront();
             fade.pickingMode = to > 0 ? PickingMode.Position : PickingMode.Ignore;
@@ -210,6 +235,16 @@ namespace Drakepg
         }
 
         Anim.Handle viewTween;
+
+        /// <summary>
+        /// A room wider than the screen: the view's left edge at `left` design px of the room (zoom 1, level). Set at
+        /// once, so labels moved the same frame stay on what they name.
+        /// </summary>
+        public void Pan(float left)
+        {
+            cameraHome = new Vector3(left / Design.PixelsPerUnit, 0, -10);
+            if (shakeTime <= 0 && kick == Vector2.zero) Camera.transform.position = cameraHome;
+        }
 
         /// <summary>Pan the camera's center to (x, y) design px, zoom and tilt it (cam.pan + zoomTo + rotateTo).</summary>
         public Anim.Handle View(float x, float y, float zoom, float duration, Ease ease = Ease.CubicOut, float rotateRadians = 0)
@@ -291,6 +326,9 @@ namespace Drakepg
             if (warming) warming = Sfx.WarmUpStep();
 #if !UNITY_WEBGL || UNITY_EDITOR
             if (Keyboard.current != null && Keyboard.current.f12Key.wasPressedThisFrame) Snapshot();
+            // F11: a note for the play record (Ui/NoteBox.cs). Not F9 (the editor's Profiler record toggle) nor F10 (Windows
+            // sends it to the window's menu bar).
+            if (Keyboard.current != null && Keyboard.current.f11Key.wasPressedThisFrame && !Keys.Catching) NoteBox.Press();
 #endif
             Anim.Tick(dt);
             Layout();
@@ -317,6 +355,8 @@ namespace Drakepg
             off += new Vector2(kick.x, -kick.y);
             if (shakeTime > 0 || off != Vector2.zero || Camera.transform.position != cameraHome)
                 Camera.transform.position = cameraHome + (Vector3)(off / Design.PixelsPerUnit);
+            // The note box takes the keys before any screen (and holds the game still while it is up).
+            NoteBox.Step();
             // A key being caught for Options goes there and nowhere else.
             Keys.CatchStep();
             if (Screen != null)
@@ -329,6 +369,9 @@ namespace Drakepg
         void LateUpdate()
         {
             if (DesignRoot != null) UiSmooth.Pass(DesignRoot, DesignRoot.resolvedStyle.scale.value.x);
+            // The play record's watcher: gold, level and quest steps changed this frame.
+            try { PlayLog.Step(); }
+            catch (Exception e) { Debug.LogException(e); }
         }
 
         /// <summary>Fit the design area in the window (black bars on the sides) and center the UI over it.</summary>
@@ -350,10 +393,13 @@ namespace Drakepg
             }
             var side = Mathf.Max(0, halfW - innerW);
             var cap = Mathf.Max(0, halfH - innerH);
-            Bar(bars[0], -(innerW + side / 2), 0, side + 0.02f, halfH * 2 + 0.02f);
-            Bar(bars[1], innerW + side / 2, 0, side + 0.02f, halfH * 2 + 0.02f);
-            Bar(bars[2], 0, innerH + cap / 2, halfW * 2 + 0.02f, cap + 0.02f);
-            Bar(bars[3], 0, -(innerH + cap / 2), halfW * 2 + 0.02f, cap + 0.02f);
+            // A bar reaches only 0.1 design px into the picture (under half a screen pixel), so it never covers the
+            // picture's outermost row or column of pixels.
+            const float overlap = 0.002f;
+            Bar(bars[0], -(innerW + side / 2), 0, side + overlap, halfH * 2 + 0.02f);
+            Bar(bars[1], innerW + side / 2, 0, side + overlap, halfH * 2 + 0.02f);
+            Bar(bars[2], 0, innerH + cap / 2, halfW * 2 + 0.02f, cap + overlap);
+            Bar(bars[3], 0, -(innerH + cap / 2), halfW * 2 + 0.02f, cap + overlap);
             if (side < 0.001f) bars[0].enabled = bars[1].enabled = false;
             if (cap < 0.001f) bars[2].enabled = bars[3].enabled = false;
 

@@ -42,7 +42,9 @@ namespace Drakepg
 
         public static UiModal OpenCheatMenu(Player player, CheatHooks hooks)
         {
-            var modal = new UiModal(W, H, "Cheats", () => { });
+            // Cheats are on from here until reload (the new-hero screen then shows "Start at").
+            Cheats.Unlocked = true;
+            var modal = new UiModal(W, H, "Cheats", () => { }, log: "cheats");
             var c = modal.Content;
             var rng = new SystemRng();
 
@@ -145,6 +147,7 @@ namespace Drakepg
                     var gold = golds[i];
                     Btn(150 + i * 130, 260, "+" + gold.ToString("N0", CultureInfo.InvariantCulture), () =>
                     {
+                        PlayLog.Cause("cheat");
                         player.Data.Gold += gold;
                         Changed($"+{gold} gold");
                     }, 120);
@@ -194,6 +197,14 @@ namespace Drakepg
                 Toggle(4, "All unlocks", () => Cheats.AllFeatures, v => Cheats.AllFeatures = v,
                     "Forge, Sigils, chests and the rest without finishing chapters.");
 
+                // The block fight in the main game (BlockMode.Fights): "Old fights" brings back the turn-based fight on the map.
+                Btn(40, 540, $"Old fights: {(BlockMode.Fights ? "off" : "ON")}", () =>
+                {
+                    BlockMode.Fights = !BlockMode.Fights;
+                    Render();
+                }, 202, BlockMode.Fights ? (Color?)null : On);
+                Ui.Text(c, 252, 538, "Turn-based fights on the map. Next fight, until reload.", 14, Palette.TextDim, wrap: 200);
+
                 // The soft-bone animation test (Bend): compare fighters with and without it.
                 Btn(700, 600, $"Bend fighters: {(Bend.On ? "ON" : "off")}", () =>
                 {
@@ -210,12 +221,20 @@ namespace Drakepg
                 }, 220, Paper.On ? On : (Color?)null);
                 Ui.Text(c, 930, 538, "Paper damage, on in the game: creases, tears, red scraps, burn holes, a fold at death. Off: blood and the old deaths. Next fight.", 14, Palette.TextDim, wrap: 240);
 
+                // Statuses on the bodies (Fx/FxStatusLooks.cs): off shows them only as chips, like before.
+                Btn(300, 600, $"Status looks: {(Fx.StatusLooksOn ? "ON" : "off")}", () =>
+                {
+                    Fx.StatusLooksOn = !Fx.StatusLooksOn;
+                    Render();
+                }, 200, Fx.StatusLooksOn ? On : (Color?)null);
+                Ui.Text(c, 510, 598, "Burn, poison, buffs... shown on the body. Next change.", 14, Palette.TextDim, wrap: 180);
+
                 Btn(40, 600, "Reset character...", ConfirmReset, 220, Danger);
             }
 
             void ConfirmReset()
             {
-                var m = new UiModal(640, 260, "Start over?");
+                var m = new UiModal(640, 260, "Start over?", log: "start_over");
                 Ui.Text(m.Content, 320, 100, $"{player.Name} goes back to level 1 with starting gear.\nThis replaces your save.", 20, Palette.Text, false,
                     0.5f, 0.5f, align: TextAnchor.MiddleCenter);
                 new UiButton(m.Content, 200, 200, "Reset", () =>
@@ -421,7 +440,7 @@ namespace Drakepg
                     var wh = (float)(weapon.Size ?? 0.6) * h;
                     var ww = wSize.x * wh / wSize.y;
                     var grip = (float)(weapon.Grip ?? 0.85);
-                    var fists = bare.Hands?.Count ?? 0;
+                    var fists = bare.Hands?.Fists().Count ?? 0;
                     foreach (var hand in hands ?? new List<Hand>())
                     {
                         // As many weapons as the class has fists for; a cover hand holds none.

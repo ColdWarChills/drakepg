@@ -63,7 +63,10 @@ namespace Drakepg
             return root;
         }
 
-        /// <summary>A note, sign, claw marks or bones on the ground, with a slow glint until it's been read.</summary>
+        /// <summary>
+        /// A note, sign, claw marks, bones or footprints on the ground, or nothing ("spot": the thing is in the room's
+        /// picture), with a slow glint until it's been read.
+        /// </summary>
         public static Transform Prop(Transform parent, InspectDef def, bool glint, out SpriteRenderer star)
         {
             var root = new GameObject("prop " + def.Id).transform;
@@ -71,7 +74,7 @@ namespace Drakepg
             float x = (float)def.X, y = (float)def.Y;
             var order = Design.Depth(y);
             var g = Shapes.Create(root, x, y, order);
-            g.Ellipse(new Color(0, 0, 0, 0.3f), 0, 2, 70, 14);
+            if (def.Look != "spot" && def.Look != "prints") g.Ellipse(new Color(0, 0, 0, 0.3f), 0, 2, 70, 14);
             switch (def.Look)
             {
                 case "note":
@@ -93,11 +96,21 @@ namespace Drakepg
                     g.Circle(bone, 14, -16, 10);
                     g.Circle(Design.Hex(0x2b2620), 10, -17, 2.5f).Circle(Design.Hex(0x2b2620), 18, -17, 2.5f);
                     break;
+                case "prints":
+                    // Big pressed-in prints walking off to the right: a pad and three toes each, left and right feet apart.
+                    var print = new Color(0.36f, 0.43f, 0.52f, 0.55f);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float px = -66 + i * 44, py = i % 2 == 0 ? 4 : -8;
+                        g.Ellipse(print, px, py, 22, 12);
+                        for (int t = -1; t <= 1; t++) g.Ellipse(print, px + 13, py + t * 6, 7, 5);
+                    }
+                    break;
             }
             star = null;
             if (glint)
             {
-                var s = Glow(root, x, y + (def.Look == "sign" ? -96 : -26), Design.Hex(0xfff6c4, 0), 0.9f, 0.9f, order + 1);
+                var s = Glow(root, x, y + (def.Look == "sign" ? -96 : -26) - (float)def.Rise, Design.Hex(0xfff6c4, 0), 0.9f, 0.9f, order + 1);
                 star = s;
                 Anim.Float(0, 1, 0.7f, t =>
                 {

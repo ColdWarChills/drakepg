@@ -88,13 +88,29 @@ export interface Blood {
 
 export interface BareLook {
   art: string;
-  hands: Hand[];
+  hands: Hands;
   /**
    * Key poses for the big skills (`SkillDef.epic`; Unity battle): pose name (`charge`, `leap`, `land`) -> the weapon
    * hands on `<art>_<pose>`. The pose art (scripts/hero_poses.py) is drawn at this art's scale with the feet on its
    * baseline; an outfit uses `<outfit art>_<pose>` when that exists and otherwise keeps its one picture.
    */
-  poses?: Record<string, Hand[]>;
+  poses?: Record<string, Hands>;
+}
+
+/**
+ * A hero picture's two fists, named by HIS sides (CLAUDE.md "Hard rules"). Hero pictures face right: his right arm is the
+ * near one (its shoulder nearer to us; where an arm crosses his body the near one is drawn over it), his left the far
+ * one. The weapon is only ever drawn in `right`. `left` is given when it holds something: the off-hand piece (the
+ * rogue's second dagger) or, with `cover`, the second fist closed over a two-handed shaft.
+ */
+export interface Hands {
+  right: Hand;
+  left?: Hand;
+}
+
+/** His fists in drawing order: `right` (the weapon) first, then `left` when given. */
+export function fists(h: Hands): Hand[] {
+  return h.left ? [h.right, h.left] : [h.right];
 }
 
 /**
@@ -119,7 +135,7 @@ export interface Hand {
    * the rest goes behind the body. A two-handed hold across the chest gives the whole shaft.
    */
   front?: number;
-  /** A second fist on the same weapon (a pose's two-handed grip): it holds nothing itself, it is only drawn over the shaft. */
+  /** `left` only: the second fist on a two-handed weapon; it holds nothing itself, it is only drawn over the shaft. */
   cover?: boolean;
 }
 
@@ -157,6 +173,8 @@ export interface SkillDef {
   lifesteal?: number;
   /** A crushing skill: hits harder on monsters weak to Blunt (`MonsterDef.weakTo`). */
   blunt?: boolean;
+  /** Damage skills: each hit deals `bonus` more (0.4 = +40%) while the target carries `status`. Named on the skill, "COMBO!" on the hit. */
+  payoff?: { status: string; bonus: number };
   applies?: Apply[];
   /** Battle visual. Defaults: melee/pierce -> 'slash', magic -> 'bolt', heal -> 'heal', buff -> 'buff'. */
   fx?: SkillFx;
@@ -170,6 +188,40 @@ export type SkillFx = 'slash' | 'heavy' | 'bolt' | 'heal' | 'buff';
 export type FamilyShape = 'strike' | 'knives' | 'bolt';
 
 export type ClassId = 'warrior' | 'mage' | 'rogue';
+
+/** One small rule a perk carries (later also a ring or necklace). Sizes are fractions: 0.25 = 25%. */
+export type BoonDef =
+  /** The hero's hits deal +`bonus` on an enemy carrying `status`. */
+  | { kind: 'payoff'; status: string; bonus: number }
+  /** The hero's rolls to put `status` on the enemy get +`add` (0.25 = 25 points), capped at 1. `status` may be 'any' (every status the hero puts on the enemy). */
+  | { kind: 'applyChance'; status: string; add: number }
+  /** `status` put on the enemy by the hero lasts `add` turns longer. `status` may be 'any' (every status the hero puts on the enemy). */
+  | { kind: 'statusTurns'; status: string; add: number }
+  /** Ticks of damage-over-time statuses the hero puts on the enemy are +`bonus`. */
+  | { kind: 'dot'; bonus: number }
+  /** +`add` crit chance. */
+  | { kind: 'crit'; add: number }
+  /** A skill whose own payoff fires gives back `mp` MP, once per skill use. */
+  | { kind: 'comboMp'; mp: number }
+  /** The hero's first landed hit of a fight deals +`bonus`. */
+  | { kind: 'opener'; bonus: number }
+  /** The hero's skills and Regen heal +`bonus`. */
+  | { kind: 'heal'; bonus: number }
+  /** +`pct` max HP. */
+  | { kind: 'hpPct'; pct: number };
+
+/** A level-up perk: carries exactly one boon. Lives in perks.ts. */
+export interface PerkDef {
+  id: string;
+  name: string;
+  boon: BoonDef;
+}
+
+/** At `level` the hero picks one of two perks (and may swap to the other later). */
+export interface PerkPair {
+  level: number;
+  options: [string, string];
+}
 
 export interface ClassDef {
   id: ClassId;
@@ -193,6 +245,8 @@ export interface ClassDef {
   heroicBook?: string;
   /** Rage: MP gained each time an enemy hit lands on you. Shown on the class card and Character panel. */
   mpOnHit?: number;
+  /** Level-up perks: at each pair's level the hero picks one of its two (src/game/Perks.ts). */
+  perks: PerkPair[];
   look: Look;
 }
 
@@ -262,10 +316,18 @@ export interface ArmorDef extends ItemBase {
   /** Set this piece belongs to (src/data/sets.ts). */
   set?: string;
   /**
+   * The paper hero's kit (src/data/doll.ts `kits`) whose drawings this piece puts on the pieces of its slot. Default
+   * 'a'; an empty slot wears kit 'a' too. A stand-in until the art plan for gear looks (week plan job 4, 2026-12-03):
+   * plate and other heavy metal armor wear kit 'b' (steel plate), leather and hide kit 'c' (week plan job 5,
+   * 2026-12-04), cloth robes and their hoods, wraps, trousers and slippers kit 'd', the Thornwarden set kit 'e' (bark and bramble),
+   * Traveler's Garb kit 'f' (a cream linen shirt), the Stormwatch helm kit 'g' (blue steel, copper crest), everything else kit 'a'.
+   */
+  kit?: string;
+  /**
    * Body armor only: wearing it, a hero is drawn from `char_<class>_<armor id>` (empty-handed, like `char_<class>_bare`)
    * when that art exists. Its fist anchors default to the class's bare art; set them here per class once measured.
    */
-  hands?: Partial<Record<ClassId, Hand[]>>;
+  hands?: Partial<Record<ClassId, Hands>>;
 }
 
 export type AccessorySlot = 'ring' | 'necklace';
@@ -287,6 +349,10 @@ export interface AccessoryDef extends ItemBase {
   crit?: number;
   resists?: Resists;
   set?: string;
+  /** The hero's hits deal `bonus` more (0.15 = +15% on a plain ring, raised by Power like every ring number) while the target carries `status`. */
+  payoff?: { status: string; bonus: number };
+  /** Small rules the piece gives while worn (named finds: no stats, only the boon). Percent boons grow with the piece's Power roll like a ring's payoff; whole-number ones don't. */
+  boons?: BoonDef[];
 }
 
 export interface ConsumableDef extends ItemBase {
@@ -399,6 +465,11 @@ export interface MonsterDef {
   drops: { itemId: string; chance: number; qty?: number }[];
   /** Loot table id (src/data/loot.ts) for gear: one cascading roll per kill, rarest tier first. */
   loot?: string;
+  /**
+   * The gear slot kind its ordinary and Elite kills drop more often (`BALANCE.loot.favour`, rules in src/game/Loot.ts).
+   * Rings are one kind for both ring slots, weapons one kind for either hand.
+   */
+  favours?: 'weapon' | ArmorSlot | AccessorySlot;
   /** Bosses can't be fled from and get a bigger presence on screen. */
   boss?: boolean;
   /** Stronger than its level suggests; tagged "Tough" so players bring the counter its weaknesses ask for. */
@@ -469,6 +540,15 @@ export interface FloorDef {
   twists: string[];
   /** Bosses fight as their Heroic version. */
   heroic?: boolean;
+}
+
+/** What a 5th or 10th floor's first clear also pays (src/data/tower.ts `MILESTONES`): a one-of-a-kind piece, or Anchor Stones. */
+export interface MilestoneDef {
+  floor: number;
+  /** A named piece (an item id), granted once per hero. */
+  itemId?: string;
+  /** Anchor Stones. */
+  anchors?: number;
 }
 
 /** Ten floors that open together after a story quest. */
@@ -606,10 +686,16 @@ export interface FeatureDef {
   name: string;
   /** One or two lines for the "New!" popup. */
   text: string;
-  /** Turning in this quest unlocks it. */
-  unlockedBy: string;
+  /** Its hover line on the Menu page (Unity): the effect in under about 8 words, from `text`. Enabled ones only. */
+  short?: string;
+  /** Turning in this quest unlocks it. A feature has this or `unlockedByVisit`. */
+  unlockedBy?: string;
+  /** Walking into any of these rooms unlocks it (`PlayerData.visited`). */
+  unlockedByVisit?: string[];
   /** Switched off for now: never unlocks or gets announced (the code stays for later). */
   disabled?: boolean;
+  /** On, but never announced with a "New!" card: it is met by playing, or has an info button where it lives (its `text` is that explainer). */
+  quiet?: boolean;
   /** The picture on its "New!" card (Unity): a picture from the game (`art` key), or items drawn as in the bag. */
   picture?: FeaturePicture;
 }
@@ -653,7 +739,7 @@ export interface RoomExit {
   requiresQuest?: string;
   /** Exit isn't there at all (not drawn, not on the map) until this system opens, e.g. the Spire's door. */
   requiresFeature?: string;
-  /** Exit stays blocked while the room's gate guard (a `boss` without a quest) stands. */
+  /** Exit stays blocked until the room's boss is beaten: a gate guard (no quest) gone, or a story boss killed once. */
   guarded?: boolean;
   /** What blocks it until then. Default thorns. */
   blocker?: Blocker;
@@ -663,6 +749,36 @@ export type Blocker = 'thorns' | 'barricade' | 'reeds' | 'snowdrift';
 
 export type Ambient = 'dust' | 'leaves' | 'fireflies' | 'rain' | 'mist' | 'snow' | 'embers';
 
+/** One paper part of a room built from parts (`RoomDef.scene`). Positions in design px. */
+export interface ScenePart {
+  art: string;
+  /** Its middle. Default the middle of the screen. */
+  x?: number;
+  /** Its bottom edge. */
+  y: number;
+  /** Width on screen; the height follows the picture. Default the art's own size. */
+  w?: number;
+  /** Height on screen, stretching the picture (for ground strips). Default: follows the width. */
+  h?: number;
+  /**
+   * How far away it is: 1 = the ground the hero walks on (never slides), 0 = the sky (slides most, the way he walks),
+   * above 1 = in front of him (slides the other way).
+   */
+  depth: number;
+  /** Drawn in front of the hero and monsters. */
+  front?: boolean;
+  flip?: boolean;
+  /**
+   * Moves by itself: `spin` turns around its middle, `sway` rocks from its foot, `drift` floats sideways and comes back
+   * round, `breathe` swells and settles slowly from its foot.
+   */
+  move?: 'spin' | 'sway' | 'drift' | 'breathe';
+  /** Degrees a second (spin, minus = the other way), degrees of rock (sway), px a second (drift), % of swell (breathe). */
+  speed?: number;
+  /** Multiplies the picture's colours (0xffffff = as drawn), so one kit's pieces darken for dusk rooms. */
+  tint?: number;
+}
+
 /** One walkable screen. Walk off a side with an exit to enter the next room. */
 export interface RoomDef {
   id: string;
@@ -671,20 +787,33 @@ export interface RoomDef {
   backdrop: Backdrop;
   /** Feet can move between these y values (the ground strip). */
   walk: [number, number];
+  /** Design px across (default one screen, 1280). A wider room scrolls: the view follows the hero (Unity only). */
+  width?: number;
   exits: RoomExit[];
   npcs: NpcDef[];
   ambient?: Ambient[];
-  /** Monsters roaming here come from this zone; battles use its scenery. */
+  /**
+   * The room built from paper parts instead of one `background` picture (`scene_*` art, scripts/room_parts.py), back
+   * to front. The parts slide a little as the hero walks (parallax) and some move by themselves.
+   */
+  scene?: ScenePart[];
+  /**
+   * The room's light on everyone standing in it (hero, monsters, townsfolk), as a colour multiplied onto their
+   * pictures: near white for daylight, darker and coloured at dusk or in caves. Battles in the room use it too.
+   */
+  light?: number;
+  /** Monsters roaming here come from this zone; battles use its scenery (or the room's `scene`, when it has one). */
   zoneId?: string;
   monsterCount?: number;
   /**
    * Side rooms: a real chest (never a mimic) always stands here when the room first fills each play session; refills roll
    * as usual. Needs the chests feature. `book`: a skill whose book that first chest also holds, until you know or hold it.
+   * `prize`: a one-of-a-kind piece (an item id) the chest holds, once per hero (`PlayerData.prizes`, src/game/Prizes.ts).
    */
-  chest?: { x: number; y: number; book?: string };
+  chest?: { x: number; y: number; book?: string; prize?: string };
   /**
-   * A boss standing in the room. With `questId`: there once that quest is accepted, and it stays after the quest for
-   * rematches (less XP and gold). Without: a gate guard, there from the start and gone for good once beaten
+   * A boss standing in the room. With `questId`: there from the start (killing it counts for that quest, taken or
+   * not), and it stays after for rematches (less XP and gold); `guarded` exits open once it has been killed. Without: a gate guard, there from the start and gone for good once beaten
    * (`PlayerData.guardsBeaten`); exits marked `guarded` stay shut while it stands. `byClass`: a different monster per class.
    */
   boss?: { monsterId: string; byClass?: Partial<Record<ClassId, string>>; x: number; y: number; questId?: string; intro?: string };
@@ -709,8 +838,13 @@ export interface InspectDef {
   label: string;
   x: number;
   y: number;
-  /** How it's drawn until it has art. */
-  look: 'note' | 'sign' | 'marks' | 'bones';
+  /**
+   * How it's drawn: a shape (note, sign, marks, bones, prints), or `spot` when the thing is already in the room's
+   * picture (nothing drawn, only its glint and name).
+   */
+  look: 'note' | 'sign' | 'marks' | 'bones' | 'prints' | 'spot';
+  /** For a `spot`: how far above x/y (where you stand to look) the thing is in the picture; its glint and name go there. */
+  rise?: number;
   lines: string[];
 }
 
@@ -751,4 +885,14 @@ export interface QuestDef {
   rewards: { xp: number; gold: number; items?: string[]; classItems?: Partial<Record<ClassId, string>>; classBooks?: Partial<Record<ClassId, string>> };
   /** Last quest of a chapter: shows the chapter-complete banner. */
   endsChapter?: string;
+  /** Get ready first: the hero is pointed at a seller until they carry this many (the tracker line and the seller's marker; it counts itself done, nothing is saved). */
+  prep?: QuestPrep;
+}
+
+/** `QuestDef.prep`: stock up on `count` of an item, sold by an NPC. */
+export interface QuestPrep {
+  itemId: string;
+  count: number;
+  /** The NPC who sells it (their name and room are the pointer). */
+  npcId: string;
 }

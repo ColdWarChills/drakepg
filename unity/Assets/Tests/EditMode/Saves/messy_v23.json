@@ -1,0 +1,358 @@
+{
+  "version": 23,
+  "savedAt": 1796000000000,
+  "player": {
+    "name": "Tamsin",
+    "level": 13,
+    "xp": 1171,
+    "gold": 2300,
+    "baseStats": {
+      "str": 27,
+      "int": 2,
+      "dex": 39,
+      "end": 5
+    },
+    "hp": 136,
+    "mp": 32,
+    "equipment": {
+      "weapon": {
+        "uid": "g2",
+        "itemId": "coilfang",
+        "rolls": {
+          "damage": 40,
+          "crit": 40
+        }
+      },
+      "offhand": {
+        "uid": "g8",
+        "itemId": "rusty_dagger",
+        "rolls": {
+          "damage": 44
+        }
+      },
+      "helm": {
+        "uid": "g4",
+        "itemId": "scale_coif",
+        "rolls": {
+          "defense": 40,
+          "hp": 40
+        }
+      },
+      "body": {
+        "uid": "g3",
+        "itemId": "scale_mail",
+        "reworks": 3,
+        "rolls": {
+          "defense": 40,
+          "hp": 40
+        }
+      },
+      "gloves": {
+        "uid": "g5",
+        "itemId": "scale_gauntlets",
+        "rolls": {
+          "defense": 40,
+          "hp": 40
+        }
+      },
+      "legs": {
+        "uid": "g9",
+        "itemId": "scale_leggings",
+        "rolls": {
+          "defense": 52,
+          "hp": 52
+        }
+      },
+      "boots": {
+        "uid": "g7",
+        "itemId": "scale_boots",
+        "rolls": {
+          "defense": 40,
+          "hp": 40
+        }
+      },
+      "necklace": {
+        "uid": "g12",
+        "itemId": "oak_pendant",
+        "rolls": {
+          "power": 48
+        }
+      },
+      "ring1": {
+        "uid": "g10",
+        "itemId": "fox_ring",
+        "rolls": {
+          "power": 72
+        }
+      },
+      "ring2": {
+        "uid": "g11",
+        "itemId": "moonstone_ring",
+        "rolls": {
+          "power": 30
+        }
+      },
+      "spare": {
+        "uid": "g13",
+        "itemId": "iron_sword",
+        "rolls": {
+          "damage": 35
+        }
+      }
+    },
+    "inventory": [
+      {
+        "itemId": "mana_potion",
+        "qty": 1
+      },
+      {
+        "itemId": "recall_scroll",
+        "qty": 5
+      },
+      {
+        "itemId": "greater_health_potion",
+        "qty": 5
+      },
+      {
+        "itemId": "greater_mana_potion",
+        "qty": 3
+      },
+      {
+        "itemId": "scrap",
+        "qty": 6
+      },
+      {
+        "itemId": "book_envenom",
+        "qty": 1
+      },
+      {
+        "itemId": "anchor_stone",
+        "qty": 1
+      },
+      {
+        "itemId": "no_such_potion",
+        "qty": 3
+      }
+    ],
+    "gear": [
+      {
+        "uid": "g6",
+        "itemId": "scale_leggings",
+        "rolls": {
+          "defense": 40,
+          "hp": 40
+        }
+      },
+      {
+        "uid": "g14",
+        "itemId": "leather_gloves",
+        "rolls": {
+          "defense": 55
+        },
+        "plus": 2
+      },
+      {
+        "uid": "g15",
+        "itemId": "rusty_dagger",
+        "locked": true,
+        "isNew": true,
+        "rolls": {
+          "damage": 64,
+          "crit": 64
+        },
+        "sigil": "dusk",
+        "mods": [
+          {
+            "key": "end",
+            "roll": 12
+          }
+        ]
+      },
+      {
+        "uid": "g16",
+        "itemId": "copper_band",
+        "locked": true,
+        "rolls": {
+          "power": 81
+        }
+      },
+      {
+        "uid": "g2",
+        "itemId": "iron_sword",
+        "rolls": {
+          "damage": 10
+        }
+      },
+      {
+        "uid": "g14",
+        "itemId": "leather_gloves",
+        "rolls": {
+          "defense": 55
+        },
+        "plus": 2
+      },
+      {
+        "uid": "g40",
+        "itemId": "no_such_blade",
+        "rolls": {}
+      }
+    ],
+    "nextUid": 18,
+    "location": {
+      "roomId": "hearthold",
+      "x": 640,
+      "y": 560
+    },
+    "classId": "rogue",
+    "statPoints": 1,
+    "quests": {
+      "heart_of_thorns": {
+        "status": "done",
+        "count": 1
+      },
+      "rising_waters": {
+        "status": "done",
+        "count": 4
+      },
+      "mother_of_the_mire": {
+        "status": "done",
+        "count": 1
+      },
+      "eye_of_the_storm": {
+        "status": "done",
+        "count": 1
+      },
+      "cold_scale": {
+        "status": "active",
+        "count": 1
+      },
+      "no_such_quest": {
+        "status": "active",
+        "count": 2
+      }
+    },
+    "lootPity": {
+      "frostfang": 5,
+      "no_such_zone": 3
+    },
+    "bossGrit": {
+      "bogmother": 1
+    },
+    "seen": [
+      "skill:gas_shot",
+      "skill:twin_cut",
+      "skill:bandage",
+      "skill:flurry",
+      "skill:assassinate",
+      "skill:smoke_bomb",
+      "skill:shadowstep",
+      "feature:guild",
+      "feature:bank"
+    ],
+    "freshSkills": [
+      "no_such_skill"
+    ],
+    "loadout": [
+      "gas_shot",
+      "twin_cut",
+      "bandage",
+      "flurry",
+      "assassinate",
+      "no_such_skill"
+    ],
+    "visited": [
+      "road_cart",
+      "road_mill",
+      "road_gate",
+      "brindlemoor",
+      "spire_foot",
+      "thornwood_path",
+      "fen_road",
+      "reedwatch",
+      "eel_pools",
+      "stormlit_flats",
+      "frostfang_pass",
+      "hearthold",
+      "windscour_ridge",
+      "no_such_room"
+    ],
+    "lastTown": "hearthold",
+    "guardsBeaten": [
+      "road_gate",
+      "no_such_room"
+    ],
+    "guild": {
+      "rank": 2,
+      "points": 1,
+      "done": 7,
+      "board": [
+        "gather:causeway",
+        "kill:gust_sprite",
+        "kill:mire_toad",
+        "elite:mire_toad"
+      ],
+      "hunts": [
+        {
+          "key": "kill:drift_wolf",
+          "count": 1
+        }
+      ]
+    },
+    "learned": [
+      "twin_cut",
+      "bandage",
+      "flurry",
+      "assassinate",
+      "smoke_bomb",
+      "shadowstep",
+      "no_such_skill"
+    ],
+    "bookPity": {
+      "fen": 2
+    },
+    "tower": {
+      "best": 9,
+      "marks": 61
+    },
+    "bank": {
+      "rows": 1,
+      "gear": [
+        {
+          "uid": "g17",
+          "itemId": "leather_cap",
+          "rolls": {
+            "defense": 40
+          }
+        },
+        {
+          "uid": "g15",
+          "itemId": "leather_cap",
+          "rolls": {
+            "defense": 5
+          }
+        }
+      ],
+      "items": [
+        {
+          "itemId": "health_potion",
+          "qty": 2
+        },
+        {
+          "itemId": "no_such_potion",
+          "qty": 1
+        }
+      ]
+    },
+    "perks": [
+      "toxic",
+      "opportunist",
+      "momentum",
+      "no_such_perk"
+    ],
+    "prizes": [
+      "chest:hot_springs",
+      "spire:5"
+    ],
+    "bookWait": 2
+  }
+}

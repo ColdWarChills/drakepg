@@ -101,6 +101,39 @@ namespace Drakepg.Rules
         }
 
         /// <summary>
+        /// What the weapon's kind does to the plain Attack (Balance.WeaponAttack; attackRule in Items.ts). `Strikes`/`Share`:
+        /// a dagger's quick strikes, each for that share of a hit. `Mp`: a staff's or wand's MP back when the Attack lands.
+        /// `Short`: the Attack button's line; `Text`: its hover and the item card.
+        /// </summary>
+        public class AttackRuleInfo
+        {
+            public int Strikes;
+            public double Share, Mp;
+            public string Short, Text;
+        }
+
+        /// <summary>The weapon's Attack rule, or null for a plain one (sword, axe, hammer, bare hands).</summary>
+        public static AttackRuleInfo AttackRule(ItemDef def)
+        {
+            if (def == null || !def.IsWeapon) return null;
+            var kind = Db.WeaponKind(def);
+            var w = B.WeaponAttack;
+            if (w == null) return null;
+            if (kind == "dagger" && w.Dagger != null && w.Dagger.Strikes > 1)
+            {
+                var pct = JsMath.Round(w.Dagger.Share * 100);
+                return new AttackRuleInfo
+                {
+                    Strikes = w.Dagger.Strikes, Share = w.Dagger.Share, Short = $"{w.Dagger.Strikes} strikes",
+                    Text = $"Attack: {w.Dagger.Strikes} strikes, {JsMath.Str(pct)}% each",
+                };
+            }
+            if ((kind == "staff" || kind == "wand") && w.RodMp > 0)
+                return new AttackRuleInfo { Strikes = 1, Share = 1, Mp = w.RodMp, Short = $"+{JsMath.Str(w.RodMp)} MP", Text = $"Attack: +{JsMath.Str(w.RodMp)} MP when it lands" };
+            return null;
+        }
+
+        /// <summary>
         /// The hands, as the rules see them (hands() in Items.ts). `main`: the slot of the weapon that strikes (the main
         /// hand's, or the off hand's when the main hand is empty); its damage type, element, special and Crit line are the
         /// hero's. `off`: a second one-handed weapon fights along: `Balance.Hands.OffhandDamage` of its damage is added,
@@ -168,11 +201,12 @@ namespace Drakepg.Rules
         }
 
         /// <summary>Gear gets rolled (maybe a Sigil and mods), consumables don't.</summary>
-        public static ItemGrant GrantFor(string itemId, IRng rng, string source = "quest", bool extras = true)
+        /// <summary>`cap`: the rarest Sigil tier open yet (`Features.SigilCap`); a rarer roll falls to it.</summary>
+        public static ItemGrant GrantFor(string itemId, IRng rng, string source = "quest", bool extras = true, string cap = "eclipse")
         {
             var def = Db.Item(itemId);
             if (!def.IsGear) return new ItemGrant { ItemId = itemId };
-            var sigil = source == "quest" || !extras ? null : RollSigil(rng, source);
+            var sigil = source == "quest" || !extras ? null : RollSigil(rng, source, cap);
             var grant = new ItemGrant { ItemId = itemId, Rolls = RollGear(def, rng, null, sigil) };
             if (sigil == null) return grant;
             grant.Sigil = sigil;
@@ -181,8 +215,12 @@ namespace Drakepg.Rules
             return grant;
         }
 
-        /// <summary>Rarest tier checked first, so each chance is its own.</summary>
-        public static string RollSigil(IRng rng, string source)
+        /// <summary>A tier above `cap` falls to `cap`, so a drop keeps its Sigil, only a lower one.</summary>
+        public static string CapSigil(string tier, string cap) =>
+            Array.IndexOf(SigilTiers, tier) > Array.IndexOf(SigilTiers, cap) ? cap : tier;
+
+        /// <summary>Rarest tier checked first, so each chance is its own. `cap`: the rarest tier open yet.</summary>
+        public static string RollSigil(IRng rng, string source, string cap = "eclipse")
         {
             var table = B.SigilChance[source];
             var r = rng.Next();
@@ -190,7 +228,7 @@ namespace Drakepg.Rules
             for (int i = SigilTiers.Length - 1; i >= 0; i--)
             {
                 edge += Cheats.Boosted(table[SigilTiers[i]]);
-                if (r < edge) return SigilTiers[i];
+                if (r < edge) return CapSigil(SigilTiers[i], cap);
             }
             return null;
         }

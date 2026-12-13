@@ -40,6 +40,8 @@ namespace Drakepg
         int chapter = 1;
         /// <summary>1: the character, 2: the class.</summary>
         int step;
+        /// <summary>The "Start at" picker is on this class step (cheats only).</summary>
+        bool pickerShown;
         NameBox nameInput;
         Transform stepWorld;
         VisualElement stepUi;
@@ -65,8 +67,10 @@ namespace Drakepg
             if (nameInput != null) heroName = nameInput.Value;
             stepUi?.RemoveFromHierarchy();
             if (stepWorld != null) Object.Destroy(stepWorld.gameObject);
+            FreeTries();
             cards.Clear();
             nameInput = null;
+            pickerShown = false;
             step = which;
             stepWorld = new GameObject("step " + which).transform;
             stepWorld.SetParent(World, false);
@@ -132,9 +136,9 @@ namespace Drakepg
             new UiButton(panel, 40 + 270 + 75, 101, "Random", () =>
             {
                 nameInput.Value = Names[Random.Range(0, Names.Length)];
-                Sfx.Play("open");
+                Sfx.Menu("open");
             }, 120, 50, 18);
-            Ui.Text(panel, 40, 150, "Click the box to type. Your class comes next: it decides your weapon, skills and starting gear.",
+            Ui.Text(panel, 40, 150, "Type a name. Your class comes next: it decides your weapon, skills and starting gear.",
                 17, Palette.TextDim, wrap: panelW - 80);
 
             new UiButton(stepUi, 80, 40, "Back", () => GameRoot.I.Go(new TitleScreen()), 120, 44, 18);
@@ -153,9 +157,19 @@ namespace Drakepg
             for (int i = 0; i < classes.Count; i++) BuildCard(classes[i], w / 2 + (i - 1) * (CardW + 30), i);
             Select(selected, false);
 
-            new UiButton(stepUi, w / 2, 668, "Begin Adventure", Begin, 300, 60, 24);
-            BuildChapterPicker(40, 668);
-            new UiButton(stepUi, 80, 40, "Back", () => ShowStep(1), 120, 44, 18);
+            var begin = new UiButton(stepUi, w / 2, 668, "Begin Adventure", Begin, 300, 60, 24);
+            if (Cheats.Unlocked) ShowChapterPicker();
+            ClassStepKeys(begin, new UiButton(stepUi, 80, 40, "Back", () => ShowStep(1), 120, 44, 18));
+        }
+
+        /// <summary>
+        /// The class page's keys, as every window's: Begin Adventure on E / Space / Enter, Back on Esc, drawn on them. The
+        /// name page keeps Enter alone and no tag: E and Space are letters of the name being typed.
+        /// </summary>
+        public static void ClassStepKeys(UiButton begin, UiButton back)
+        {
+            UiKeys.Confirm(begin);
+            UiKeys.Cancel(back);
         }
 
         void BuildCard(ClassDef cls, float x, int index)
@@ -172,8 +186,7 @@ namespace Drakepg
             card.Fill.sortingOrder = -1000;
             go.transform.position = Design.World(x, cy, 4);
             card.FigY = CardY + 215;
-            card.Fig = Figure.Create(stepWorld, x, card.FigY, cls.Look, 1, Db.Item(cls.Weapon));
-            card.Fig.SetScale(0.72f);
+            card.Fig = CardFigure(stepWorld, cls, x, card.FigY, 0.72f);
 
             // The frame, texts and click area are UI over the world-drawn fill and hero.
             var box = new VisualElement { pickingMode = PickingMode.Position };
@@ -187,16 +200,190 @@ namespace Drakepg
             const float mid = CardW / 2, top = CardH / 2;
             Fonts.Title(Ui.Text(box, mid, top + 30, cls.Name, 32, Palette.TextGold, false, 0.5f, 0.5f));
             Ui.Text(box, mid, top + 66, cls.Tagline, 17, Palette.Text, ax: 0.5f, ay: 0.5f, wrap: CardW - 40, align: TextAnchor.MiddleCenter);
-            Ui.Text(box, mid, top + 106, string.Join("   ", Stat.Keys.Select(k => $"{Player.StatLabels[k]} {cls.Stats[k]}")), 16, Palette.TextDim, ax: 0.5f, ay: 0.5f);
-            var early = cls.Skills.Where(s => s.Level <= 4).ToList();
-            var later = cls.Skills.Count - early.Count;
-            var parts = early.Select(s => Db.Skill(s.SkillId).Name + (s.Level > 1 ? $" (Lv {s.Level})" : "")).ToList();
-            if (later > 0) parts.Add($"+{later} more by Lv {cls.Skills.Max(s => s.Level)}");
-            Ui.Text(box, mid, top + 150, string.Join("  ·  ", parts), 15, Palette.TextMagic, ax: 0.5f, ay: 0.5f, wrap: CardW - 40, align: TextAnchor.MiddleCenter);
+            StatBars(box, cls, top + 100);
+            // Only the opening skill: the rest of the list is a lot to take in on the first screen (his note 1, 2026-12-06).
+            var first = cls.Skills.Where(s => s.Level <= 1).Select(s => Db.Skill(s.SkillId).Name);
+            Ui.Text(box, mid, top + 166, "Starts with " + string.Join(" and ", first), 16, Palette.TextMagic, ax: 0.5f, ay: 0.5f, wrap: CardW - 40, align: TextAnchor.MiddleCenter);
             // Its number key on a sewing button, like the battle buttons.
-            Felt.SewnButton(box, -8, -10, $"{index + 1}");
+            Felt.SewnButton(box, -8, -10, $"{index + 1}", fontSize: 16);
             cards.Add(card);
         }
+
+        /// <summary>
+        /// The class's four starting stats as short bars with their number, two by two from `y` (his note 1, 2026-12-07: "we
+        /// should show stats on a bar instead of just numbers"). One scale for every class, the highest starting stat of any
+        /// class filling a bar, so the cards compare at a glance. Paper colours of their own (FeltPass.Keep).
+        /// </summary>
+        static void StatBars(VisualElement box, ClassDef cls, float y)
+        {
+            var most = Db.Data.Classes.Max(c => Stat.Keys.Max(k => c.Stats[k]));
+            const float colW = 150, gap = 10, rowStep = 26, barW = 70, barH = 8;
+            var left = (CardW - 2 * colW - gap) / 2;
+            for (int i = 0; i < Stat.Keys.Length; i++)
+            {
+                var k = Stat.Keys[i];
+                var x = left + i % 2 * (colW + gap);
+                var cy = y + i / 2 * rowStep;
+                Ui.Text(box, x, cy, Player.StatLabels[k], 15, Palette.TextDim, true, 0, 0.5f);
+                var track = Ui.Rect(box, x + 44, cy - barH / 2, barW, barH, PanelKit.WithAlpha(Felt.Groove, 0.18f), barH / 2);
+                track.AddToClassList(FeltPass.Keep);
+                var value = cls.Stats[k];
+                if (value > 0)
+                {
+                    var fill = Ui.Rect(box, x + 44, cy - barH / 2, Mathf.Max(barH, barW * (float)(value / System.Math.Max(1, most))), barH, Palette.TextGold, barH / 2);
+                    fill.AddToClassList(FeltPass.Keep);
+                }
+                Ui.Text(box, x + 44 + barW + 10, cy, JsMath.Str(value), 15, Palette.Text, true, 0, 0.5f);
+            }
+        }
+
+        /// <summary>
+        /// A class card's hero, feet at (x, y), at `scale`: today's drawn hero holding the class's weapon in its ready
+        /// stance (StanceTry 0).
+        /// </summary>
+        public static Figure CardFigure(Transform parent, ClassDef cls, float x, float y, float scale)
+        {
+            if (StanceTry > 0)
+            {
+                var doll = TryFigure(parent, cls, x, y, scale);
+                if (doll != null) return doll;
+            }
+            var weapon = Db.Item(cls.Weapon);
+            var fig = Figure.Create(parent, x, y, cls.Look, 1, weapon);
+            fig.SetScale(scale);
+            if (weapon != null && Db.WeaponKind(weapon) is "staff" or "wand") HeldInFront(fig);
+            return fig;
+        }
+
+        /// <summary>
+        /// The class page's stance tries (job 7 of the 2026-12-07 playtest plan; tries only, waiting for his look): 0 today's
+        /// drawn hero; 1 try A, 2 try B: the paper hero standing in a stance of its own per class; 3 the control; 4
+        /// (StanceMatch) the paper hero in the shirt, standing like the drawn one. Read only by the class
+        /// page; the fights, rooms and menus never read it.
+        /// </summary>
+        public static int StanceTry = 0;
+
+        /// <summary>The tries' control: StanceTry at this shows the paper hero in idle's first frame (no stance), to judge
+        /// a stance apart from the paper look.</summary>
+        public const int StanceControl = 3;
+
+        /// <summary>
+        /// StanceTry at this: the paper hero made to look like the drawn one (his yes, 2026-12-08 evening): each class in
+        /// the cream shirt (MatchShirt's kit f, whatever a new hero of the class starts with) and standing in the class's
+        /// third stance, matched to its drawn figure. Off like the others until he decides.
+        /// </summary>
+        public const int StanceMatch = 4;
+
+        /// <summary>The body armor the matched figures wear: Traveler's Garb, kit f (the cream linen shirt).</summary>
+        public const string MatchShirt = "travel_garb";
+
+        /// <summary>The stance (and held try) a switch value picks from a class's list: try A, try B, the matched one;
+        /// -1 for the control and today.</summary>
+        public static int StanceIndex(int stanceTry) => stanceTry == StanceMatch ? 2 : stanceTry is 1 or 2 ? stanceTry - 1 : -1;
+
+        /// <summary>For the tries' pictures only: the weapon the tries hold instead of the class's (null: the class's).</summary>
+        public static string TryWeapon;
+
+        static readonly List<DollPaint> tryPaints = new List<DollPaint>();
+
+        /// <summary>Frees what the tries made for the class page (nothing while StanceTry is 0).</summary>
+        public static void FreeTries()
+        {
+            foreach (var p in tryPaints) p.Dispose();
+            tryPaints.Clear();
+        }
+
+        public override void Exit() => FreeTries();
+
+        /// <summary>
+        /// The paper hero for a card while StanceTry is on: dressed as a new hero of the class starts, standing in the
+        /// class's try (src/data/doll.ts `stances`) drawn once into its own picture (one picture, so a faded card fades it
+        /// evenly). Null if the paper hero can't be drawn (then today's figure).
+        /// </summary>
+        static Figure TryFigure(Transform parent, ClassDef cls, float x, float y, float scale)
+        {
+            var rig = DollHero.Rig(out var why);
+            if (rig == null) { Debug.Log("drakepg stance try: " + why); return null; }
+            var doll = Db.Data.Doll;
+            DollStance stance = null;
+            var index = StanceIndex(StanceTry);
+            if (StanceTry != StanceControl && (index < 0 || doll.Stances == null || !doll.Stances.TryGetValue(cls.Id, out var list)
+                || list.Count <= index || (stance = list[index]) == null)) return null;
+            var player = TryPlayer(cls);
+            DollPaint paint;
+            try { paint = new DollPaint(rig, DollHero.Look, DollHero.Kit, TryPad); }
+            catch (System.Exception e) { Debug.Log("drakepg stance try: " + e.Message); return null; }
+            tryPaints.Add(paint);
+            var dress = new DollDress(rig, doll, paint, DollHero.Look, DollHero.Kit);
+            dress.Dress(player);
+            var pose = new DollPose(rig);
+            var idle = rig.Move("idle");
+            if (stance == null) pose.Solve(idle, 0, null, 0, 0, 0);
+            else
+            {
+                var weapon = dress.Weapon;
+                var held = weapon != null ? DollGear.HeldOf(weapon, doll) : null;
+                var grip = held?.Tries != null && held.Tries.Count > index ? held.Tries[index] : stance.Grip ?? 0;
+                pose.Stance(idle, (float)(stance.Stride ?? 1), stance.Dirs, (float)grip);
+                // the rogue's second dagger: the same weapon square across the far fist
+                var art = weapon?.Art != null && Art.Has(weapon.Art) ? Art.Get(weapon.Art) : null;
+                var far = rig.IndexOf("hand_far");
+                if (stance.OffGrip is double off && art != null && far >= 0)
+                {
+                    var (size, pin, _) = DollGear.Hold(rig, doll, weapon, art.textureRect.size, DollGear.HeroTexels(rig, player.Look));
+                    var t = art.texture;
+                    var px = art.textureRect;
+                    // the near fist's grip spot mirrored across the far fist's drawing (the far fist is its mirror)
+                    var gripAt = new Vector2(rig.Size[far].x - rig.At[rig.Weapon].x, rig.At[rig.Weapon].y);
+                    paint.HoldOff(t, new Rect(px.x / t.width, px.y / t.height, px.width / t.width, px.height / t.height), size, pin, gripAt,
+                        pose.Dir(far) + 90 + (float)off);
+                }
+            }
+            paint.Draw(pose);
+            var fig = Figure.CreateDoll(parent, x, y, cls.Look, paint.Sprite);
+            fig.SetScale(scale);
+            return fig;
+        }
+
+        /// <summary>
+        /// The hero a try dresses: a new hero of the class (TryWeapon in his hand when set); at StanceMatch in the shirt
+        /// (MatchShirt) and nothing else on the body slots.
+        /// </summary>
+        public static Player TryPlayer(ClassDef cls)
+        {
+            var player = Player.CreateNew("Try", cls.Id);
+            void Put(string id)
+            {
+                var g = player.MakeGear(id);
+                player.Data.Gear.Add(g);
+                player.Equip(g.Uid);
+            }
+            if (TryWeapon != null) Put(TryWeapon);
+            if (StanceTry == StanceMatch)
+            {
+                foreach (var slot in DollGear.ArmorSlots) player.Data.Equipment[slot] = null;
+                Put(MatchShirt);
+            }
+            return player;
+        }
+
+        /// <summary>Room round the tries' picture for weapons held high or far out (texels: left, right, below, above).</summary>
+        static readonly Vector4 TryPad = new Vector4(500, 500, 0, 500);
+
+        /// <summary>
+        /// A staff is held across the body in the near hand: its whole picture drawn over the body (Figure draws a weapon
+        /// behind it, leaning away), still under the grip copy and the fist (orders 15 and 20). Playtest step 7: the
+        /// mage's staff showed behind his chest.
+        /// </summary>
+        static void HeldInFront(Figure fig)
+        {
+            foreach (var pivot in fig.Weapons)
+                foreach (var r in pivot.GetComponentsInChildren<SpriteRenderer>(true))
+                    if (r.sortingOrder == StaffBehind) r.sortingOrder = StaffInFront;
+        }
+
+        /// <summary>Figure's order for a weapon behind the body (5; the body is 10), and the staff's here.</summary>
+        const int StaffBehind = 5, StaffInFront = 12;
 
         void StepClass(int dir)
         {
@@ -228,7 +415,8 @@ namespace Drakepg
                     c.Fill.transform.localScale = new Vector3(c.Scale, c.Scale, 1);
                     c.Fill.color = new Color(1, 1, 1, a);
                     c.Fig.SetScale(0.72f * c.Scale);
-                    c.Fig.SetAlpha(a);
+                    // The hero stays solid on a card that is not picked (the card itself dims): faded part by part, the
+                    // weapon showed through the hand and the grip's fist copy as a darker disc (his note, 2026-12-07).
                     PlaceFigure(c, 0);
                 }, Ease.BackOut);
                 if (on && feedback)
@@ -238,7 +426,7 @@ namespace Drakepg
                     Fx.Burst(stepWorld, card.X, CardY + 120, "fx_star", 10, 60, 200, 0.8f, 0.5f, Design.Hex(0xffe066), true);
                 }
             }
-            if (feedback) Sfx.Play("open");
+            if (feedback) Sfx.Menu("open");
         }
 
         /// <summary>The hero sits in the card, scaled with it around the card's center, hopping by `hop`.</summary>
@@ -246,6 +434,14 @@ namespace Drakepg
         {
             var cy = CardY + CardH / 2;
             c.Fig.SetFeet(c.X, cy + (c.FigY - cy) * c.Scale + hop);
+        }
+
+        /// <summary>The picker in the class step's bottom left, once (cheats only: backtick or the cheat menu turns it on).</summary>
+        void ShowChapterPicker()
+        {
+            if (pickerShown || step != 2) return;
+            pickerShown = true;
+            BuildChapterPicker(40, 668);
         }
 
         /// <summary>"Start at: Ch 1 / Ch 2 / Ch 3": skip ahead to test a later chapter with a fitting level and gear.</summary>
@@ -274,11 +470,18 @@ namespace Drakepg
         {
             nameInput?.Tick(dt);
             if (!InputEnabled || UiModal.OpenCount > 0) return;
+            // Backtick (the room's cheat menu key) turns cheats on for the session; the class step then shows "Start at".
+            if (Keys.Pressed(Key.Backquote))
+            {
+                Cheats.Unlocked = true;
+                ShowChapterPicker();
+            }
             if (step == 1)
             {
                 if (Keys.Pressed(Key.Enter) || Keys.Pressed(Key.NumpadEnter)) ShowStep(2);
                 return;
             }
+            if (UiKeys.Handle()) return;
             if (Keys.Pressed(Key.Digit1)) Select("warrior");
             if (Keys.Pressed(Key.Digit2)) Select("mage");
             if (Keys.Pressed(Key.Digit3)) Select("rogue");
@@ -297,6 +500,8 @@ namespace Drakepg
             if (name.Length > MaxName) name = name.Substring(0, MaxName);
             Saves.Clear();
             var player = Player.CreateNew(name, selected);
+            // Without cheats there is no picker: chapter 1, the prologue road.
+            var chapter = Cheats.StartChapter(this.chapter);
             var start = Db.Data.ChapterStarts.Find(s => s.Chapter == chapter);
             if (start != null && start.Chapter > 1) DevTools.ApplyChapterStart(player, start);
             // A chapter start already knows its skills; a new hero's first skill is tagged NEW.

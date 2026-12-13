@@ -15,8 +15,6 @@ namespace Drakepg
         static readonly string[] RevealOrder = { "plain", "fine", "superior", "masterwork", "dawn", "dusk", "eclipse" };
 
         readonly BattleResult data;
-        Action go;
-        float keysFrom = float.MaxValue;
 
         public ResultScreen(BattleResult data) => this.data = data;
 
@@ -48,10 +46,13 @@ namespace Drakepg
             // sits on top.
             var go = new GameObject("panel");
             go.transform.SetParent(World, false);
-            go.transform.position = Design.World(cx, Design.Height / 2, 4);
+            // A loss with extra lines (DefeatGrow) grows the sheet downward; the title stays put.
+            var grow = !won && data.Tower == null ? DefeatGrow() : 0;
+            go.transform.position = Design.World(cx, Design.Height / 2 + grow / 2, 4);
             var panel = go.AddComponent<SpriteRenderer>();
-            panel.sprite = Felt.PatchSprite(first != null ? 860 : 720, first != null ? 600 : 520, 77, Felt.Patch.Menu());
-            panel.sortingOrder = -30000;
+            sheet = panel;
+            panel.sprite = Felt.PatchSprite(first != null ? 860 : 720, (first != null ? 600 : 520) + grow, 77, Felt.Patch.Menu());
+            panel.sortingOrder = SheetOrder;
             panel.color = new Color(1, 1, 1, 0);
             Anim.Float(0, 1, 0.3f, t =>
             {
@@ -97,7 +98,8 @@ namespace Drakepg
             var player = Session.Player;
             var rewards = data.Rewards;
             var first = data.FirstKill;
-            Anim.After(0.25f, () => Fx.Confetti(World));
+            // Behind the sheet (over the rays): it rains around the card, never over its words.
+            Anim.After(0.25f, () => Fx.Confetti(World, BehindSheet));
             Sfx.Play("victory");
 
             // The column the rows sit in: the card's middle, or right of the boss on a first kill.
@@ -106,7 +108,7 @@ namespace Drakepg
             if (first != null)
             {
                 BossPortrait(first.Monster, 405, 360, 548);
-                var turns = first.Turns == 1 ? "1 turn" : $"{first.Turns} turns";
+                var turns = first.Seconds > 0 ? $"{Math.Round(first.Seconds)} s" : first.Turns == 1 ? "1 turn" : $"{first.Turns} turns";
                 Ui.Text(Root, x, 180, $"Beaten in {turns}.", 24, ax: 0.5f, ay: 0.5f);
             }
             else Ui.Text(Root, cx, 240, $"You defeated {The(data.MonsterName)}.", 24, ax: 0.5f, ay: 0.5f);
@@ -175,8 +177,8 @@ namespace Drakepg
             else ContinueButton("Continue", ToRoom(data.Back), buttonY);
         }
 
-        /// <summary>"Turning it in opens: ..." under a story boss's quest line, or null.</summary>
-        static string OpensText(FirstKill first) => first.Quest != null && first.Opens.Count > 0 ? $"Turning it in opens: {string.Join(", ", first.Opens)}." : null;
+        /// <summary>"Now open: ..." under a story boss's quest line (what the kill opened), or null.</summary>
+        static string OpensText(FirstKill first) => first.Quest != null && first.Opens.Count > 0 ? $"Now open: {string.Join(", ", first.Opens)}." : null;
 
         /// <summary>Lines of the "opens" text at 17 px in 460 px (~7 px a letter).</summary>
         static int OpensLines(string text) => text == null ? 0 : Mathf.CeilToInt(text.Length * 7.4f / 460);
@@ -196,7 +198,7 @@ namespace Drakepg
             lines.Add(Ui.Text(Root, x, y, $"✔  {first.Quest.Name}", 21, Palette.TextGood, true, 0.5f, 0.5f));
             Anim.After(1.1f, () => Sfx.Play("quest"));
             var where = first.GiverRoom != null ? $" in {first.GiverRoom}" : "";
-            lines.Add(Ui.Text(Root, x, y + 30, $"Return to {first.Giver}{where}.", 19, Palette.Text, false, 0.5f, 0.5f));
+            lines.Add(Ui.Text(Root, x, y + 30, $"Reward waiting: return to {first.Giver}{where}.", 19, Palette.Text, false, 0.5f, 0.5f));
             var opens = OpensText(first);
             if (opens != null) lines.Add(Ui.Text(Root, x, y + 46, opens, 17, Palette.TextDim, false, 0.5f, 0, wrap: 460, align: TextAnchor.UpperCenter));
             return y + OpenedHeight(first);
@@ -244,7 +246,8 @@ namespace Drakepg
 
         /// <summary>
         /// Defeated, and why: its biggest hit on you, the hits of yours it resisted, its weak spots (icons, the words on
-        /// hover, as on the battle's monster sheet), grit, then where you go. A room's boss offers Try again at its door.
+        /// hover, as on the battle's monster sheet), grit, then where he wakes and the gold it cost (already done and
+        /// saved: Travel.DeathOf). One button, Wake up.
         /// </summary>
         void DefeatCard(float cx)
         {
@@ -252,6 +255,36 @@ namespace Drakepg
             const float labelX = 548, valueX = 566;
             float y = 292;
             var shown = 0;
+            // The weapon's element resisted: one line in words with its icon, and what it is weak to (LossHints).
+            if (WeaponHint() is WeaponHint weapon)
+            {
+                string L(string e) => Db.Data.ElementLabels.TryGetValue(e, out var l) ? l : e;
+                var row = new VisualElement { pickingMode = PickingMode.Ignore };
+                row.style.flexDirection = FlexDirection.Row;
+                row.style.alignItems = Align.Center;
+                Ui.Place(row, cx, 280, 0.5f, 0.5f);
+                // Its weak spots, the hover as on the "Weak to" row (which this line stands in for).
+                var weak = weapon.Weak.Select(e => ("el_" + e, L(e), $"Takes {JsMath.Str(-ResistOf(data.Monster, e))}% more from {L(e)}.")).ToList();
+                if (weapon.WeakBlunt) weak.Add(("spot_blunt", "Blunt", $"Takes {JsMath.Str(data.Monster.WeakTo.Blunt.Value)}% more from Blunt skills."));
+                if (weapon.WeakPoison) weak.Add(("spot_poison", "Poison", $"Poison hurts it {JsMath.Str(data.Monster.WeakTo.Poison.Value)}% more."));
+                // More than two weak spots don't fit one line: they stay on the wrapping "Weak to" row below.
+                if (!WeakOnLine(weapon)) weak.Clear();
+                var does = weapon.Effect == "absorbed" ? "heal it" : weapon.Effect == "no effect" ? "do nothing to it" : "do less to it";
+                row.Add(Token("el_" + weapon.Element, $"{L(weapon.Element)} weapon", $"Your weapon's {L(weapon.Element)} hits {does}."));
+                row.Add(Word($"{L(weapon.Element)} weapon: {weapon.Effect}.", 21, Palette.TextBad, true, 2, weak.Count > 0 ? 14 : 0));
+                if (weak.Count > 0) row.Add(Word("Weak to", 21, Palette.Text, false, 0, 8));
+                for (int i = 0; i < weak.Count; i++)
+                {
+                    row.Add(Token(weak[i].Item1, $"Weak to {weak[i].Item2}", weak[i].Item3));
+                    row.Add(Word(weak[i].Item2 + (i < weak.Count - 1 ? "," : ""), 21, Palette.Text, true, 2, 8));
+                }
+                Root.Add(row);
+                // It fades in first, then the rows under it, one after another.
+                row.style.opacity = 0;
+                Anim.Float(0, 1, 0.25f, a => row.style.opacity = a, Ease.Linear, 0.35f + shown * 0.15f);
+                shown++;
+                y += LineStep;
+            }
             // `wrap`: parts carry their width (userData, a float) and go on more lines rather than past `wrap` px.
             void Row(string label, List<VisualElement> parts, string note = null, float wrap = 0)
             {
@@ -319,7 +352,8 @@ namespace Drakepg
                 }
                 Row("Resisted", parts);
             }
-            if (data.Monster != null)
+            // The weapon line above already names its weak spots.
+            if (data.Monster != null && !WeakOnLine(WeaponHint()))
             {
                 var spots = WeakSpots(data.Monster);
                 Row("Weak to", spots.Count > 0 ? spots : new List<VisualElement> { Word("nothing", 20, Palette.TextDim, false) }, wrap: 410);
@@ -329,31 +363,76 @@ namespace Drakepg
                 var max = grit >= Db.B.Grit.Max ? " (max)" : "";
                 Row("Grit", new List<VisualElement> { Word($"+{Math.Round(grit * 100)}% damage against it next time{max}", 20, Palette.TextGood, false) });
             }
-            var town = Db.Room(data.Wake.RoomId).Name;
-            var wake = ToRoom(RoomArrival.Spawn(data.Wake.RoomId, (float)data.Wake.X, (float)data.Wake.Y));
-            var lineY = Mathf.Max(486, y + 4);
-            // A tall card (a wrapped weak row): the buttons step down rather than crowd the line.
-            var buttonY = Mathf.Max(Mathf.Min(570, lineY + 56), lineY + 46);
-            if (data.Door == null)
+            // A short card (few rows): the last lines follow the rows up and the sheet ends that much sooner, so no empty
+            // band is left above them (the old rule kept them at 486 whatever the rows above).
+            var lift = Mathf.Max(0, 486 - (y + 4));
+            // Unspent stat points: one line, over where you go.
+            if (RoomScreen.PointsHint(Session.Player) is string hint)
             {
-                Ui.Text(Root, cx, lineY, $"You wake up in {town}, fully rested.", 21, Palette.TextDim, false, 0.5f, 0.5f);
-                ContinueButton("Wake up", wake, buttonY);
-                return;
+                var pointsY = Mathf.Max(486 - lift, y + 4);
+                var line = Ui.Text(Root, cx, pointsY, hint, 20, Palette.TextGold, true, 0.5f, 0.5f);
+                line.style.opacity = 0;
+                Anim.Float(0, 1, 0.25f, a => line.style.opacity = a, Ease.Linear, 0.35f + shown * 0.15f);
+                y = pointsY + LineStep - 4;
             }
-            // A boss: at its door. A monster on the map: where the fight began, the monster still there.
-            var where = data.Door.Via == "battle" ? "where you fell" : "at its door";
-            Ui.Text(Root, cx, lineY, $"Fully rested: try again {where}, or wake up in {town}.", 21, Palette.TextDim, false, 0.5f, 0.5f);
-            var tryAgain = ToRoom(data.Door);
-            go = tryAgain;
-            var b1 = new UiButton(Root, cx - 150, buttonY, "Try again", tryAgain, 260, 56);
-            var b2 = new UiButton(Root, cx + 150, buttonY, "Wake up", wake, 260, 56);
-            foreach (var b in new[] { b1, b2 })
+            var wake = ToRoom(RoomArrival.Spawn(data.Wake.RoomId, (float)data.Wake.X, (float)data.Wake.Y, woke: true));
+            var lineY = Mathf.Max(486 - lift, y + 4);
+            // A tall card (a wrapped weak row): the button steps down rather than crowd the line.
+            var buttonY = Mathf.Max(Mathf.Min(570 + DefeatGrow() - lift, lineY + 56), lineY + 46);
+            if (lift > 0 && sheet != null)
             {
-                b.style.opacity = 0;
-                Anim.Float(0, 1, 0.3f, a => b.style.opacity = a, Ease.Linear, 0.7f);
+                var grow = DefeatGrow();
+                sheet.sprite = Felt.PatchSprite(720, 520 + grow - lift, 77, Felt.Patch.Menu());
+                sheet.transform.position = Design.World(cx, Design.Height / 2 + (grow - lift) / 2, 4);
             }
-            keysFrom = Time.time + 0.7f;
+            Ui.Text(Root, cx, lineY, WakeLine(Db.Room(data.Wake.RoomId).Name, data.Fire, data.GoldLost, Palette.TextBad), 21, Palette.TextDim, false, 0.5f, 0.5f);
+            var button = WakeButton(Root, cx, buttonY, wake, 0.7f);
+            button.style.opacity = 0;
+            Anim.Float(0, 1, 0.3f, a => button.style.opacity = a, Ease.Linear, 0.7f);
         }
+
+        /// <summary>The loss card's one button, Wake up: E / Space / Enter (after `delay` s), and Esc.</summary>
+        public static UiButton WakeButton(VisualElement root, float x, float y, Action run, float delay = 0)
+        {
+            var button = UiKeys.Confirm(new UiButton(root, x, y, "Wake up", run, 280, 56), delay);
+            UiKeys.Cancel(button, false);
+            return button;
+        }
+
+        /// <summary>
+        /// The loss card's last line: where he wakes, and the gold it took (no gold words when none), those words in
+        /// `cost`'s colour when given (the card's red, as "Defeated").
+        /// </summary>
+        public static string WakeLine(string roomName, bool fire, double goldLost, Color? cost = null)
+        {
+            var where = fire ? $"You wake by the fire at {roomName}." : $"You wake in {roomName}.";
+            if (goldLost <= 0) return where;
+            var lost = $"Lost {JsMath.Str(goldLost)} g.";
+            return $"{where} {(cost is Color c ? Ui.Colored(lost, c) : lost)}";
+        }
+
+        /// <summary>The paper sheet's sorting order; confetti falls just under it, over the rays (-31000).</summary>
+        const int SheetOrder = -30000, BehindSheet = SheetOrder - 500;
+
+        /// <summary>The paper sheet (a short loss card makes it shorter once its rows are laid out).</summary>
+        SpriteRenderer sheet;
+
+        /// <summary>The height of one extra line on the loss card.</summary>
+        const float LineStep = 34;
+
+        /// <summary>How much taller the loss card's sheet is for its extra lines (unspent stat points).</summary>
+        // (A weapon line that names the weak spots takes the "Weak to" row's place, so only a line without them needs room.)
+        float DefeatGrow()
+        {
+            var weapon = WeaponHint();
+            return (RoomScreen.PointsHint(Session.Player) != null ? LineStep : 0) + (weapon != null && !WeakOnLine(weapon) ? LineStep : 0);
+        }
+
+        /// <summary>The weapon line names the weak spots when there are at most two (more go on the wrapping "Weak to" row).</summary>
+        static bool WeakOnLine(WeaponHint w) => w != null && w.Weak.Count + (w.WeakBlunt ? 1 : 0) + (w.WeakPoison ? 1 : 0) <= 2;
+
+        /// <summary>The weapon in hand's element resisted (LossHints), or null.</summary>
+        WeaponHint WeaponHint() => LossHints.Weapon(data.Monster, Session.Player?.WeaponElement, Db.Data.Elements);
 
         static Label Word(string text, float size, Color color, bool bold, float marginLeft = 0, float marginRight = 0)
         {
@@ -428,9 +507,8 @@ namespace Drakepg
         void LevelPage(bool intro)
         {
             page = 2;
-            go = null;
             Root.Clear();
-            var title = LevelUpPage.Draw(Root, Session.Player, data.Before, data.NewSkills, PlacePoint, placedHere.Count > 0 ? UndoPoint : (Action)null);
+            var title = LevelUpPage.Draw(Root, Session.Player, data.Before, PlacePoint, placedHere.Count > 0 ? UndoPoint : (Action)null);
             if (intro)
             {
                 LevelUpPage.TitleIntro(title);
@@ -447,7 +525,7 @@ namespace Drakepg
             if (!player.SpendStatPoint(stat)) return;
             placedHere.Add(stat);
             Saves.Save(player);
-            Sfx.Play("equip");
+            Sfx.Menu("equip");
             LevelPage(false);
         }
 
@@ -534,11 +612,11 @@ namespace Drakepg
                 // "Fine 52%" / "Sigil of Dusk" under gear names.
                 if (c.Def.IsGear)
                 {
-                    var sub = c.Info.Sigil != null ? Items.SigilNames[c.Info.Sigil] : ItemUi.GradeLabel(c.Info);
-                    var subLabel = Ui.Text(card, 0, 54, sub, 13, Palette.TextDim, ax: 0.5f);
+                    var sub = c.Info.Sigil != null ? Items.SigilNames[c.Info.Sigil] : ItemUi.IsNamed(c.Def) ? ItemUi.OneOfAKind : ItemUi.GradeLabel(c.Info);
+                    var subLabel = Ui.Text(card, 0, 54, sub, 15, Palette.TextDim, ax: 0.5f);
                     label.RegisterCallback<GeometryChangedEvent>(_ => subLabel.style.top = 36 + label.layout.height);
                 }
-                if (c.IsLost) Ui.Text(card, 0, -10, "Bag full", 13, Palette.TextBad, true, 0.5f, 0.5f);
+                if (c.IsLost) Ui.Text(card, 0, -10, "Bag full", 15, Palette.TextBad, true, 0.5f, 0.5f);
                 if (c.Info.Sigil != null && !c.IsLost) ItemUi.AnimateSigilIcon(icon, c.Info.Sigil, 52);
 
                 // Where the card sits on screen (for effects in the world).
@@ -630,20 +708,34 @@ namespace Drakepg
             var player = Session.Player;
             if (won)
             {
-                Anim.After(0.25f, () => Fx.Confetti(World));
+                // Behind the sheet, as on the Victory card: it rains around the card, never over its words.
+                Anim.After(0.25f, () => Fx.Confetti(World, BehindSheet));
                 Sfx.Play("victory");
                 Ui.Text(Root, cx, 240, $"Floor {t.Floor} cleared!", 28, Palette.Text, true, 0.5f, 0.5f);
+                // Gear on a first clear: the Sigil piece and the milestone's named piece, revealed like drops.
+                var reveal = new List<ItemGrant>();
                 if (t.Clear != null)
                 {
-                    var marks = Ui.Text(Root, cx, 290, "+0 marks", 30, Palette.TextGold, true, 0.5f, 0.5f);
+                    var anchors = t.Clear.Anchors ?? 0;
+                    // The marks, and the milestone's Anchor Stones beside them (like XP and gold on the Victory card).
+                    var marks = Ui.Text(Root, anchors > 0 ? cx - 150 : cx, 290, "+0 marks", 30, Palette.TextGold, true, 0.5f, 0.5f);
                     CountUp(marks, t.Clear.Marks, " marks", 0.4f);
-                    // Gear (the Sigil piece) revealed like a drop.
-                    var gear = t.Clear.Items.Where(g => Db.Item(g.ItemId).IsGear).ToList();
-                    if (gear.Count > 0) DropReveal(cx, 360, gear, data.Lost);
+                    if (anchors > 0)
+                    {
+                        var stones = Ui.Text(Root, cx + 170, 290, "+0", 30, Palette.TextGood, true, 0.5f, 0.5f);
+                        CountUp(stones, anchors, $" {Db.Item(Rework.AnchorStone).Name}{(anchors == 1 ? "" : "s")}", 0.6f);
+                    }
+                    reveal.AddRange(t.Clear.Items.Where(g => Db.Item(g.ItemId).IsGear));
+                    if (t.Clear.Prize != null) reveal.Add(new ItemGrant { ItemId = t.Clear.Prize });
+                    if (reveal.Count > 0) DropReveal(cx, 360, reveal, data.Lost);
                 }
                 else Ui.Text(Root, cx, 290, "Practice run: this floor paid out on its first clear.", 20, Palette.TextDim, false, 0.5f, 0.5f);
-                var hasGear = t.Clear?.Items.Any(g => Db.Item(g.ItemId).IsGear) == true;
-                Ui.Text(Root, cx, hasGear ? 470 : 400, $"Marks: {player.Data.Tower.Marks}   ·   Best floor: {player.Data.Tower.Best} / {Tower.LastFloor}", 19, Palette.TextDim, false, 0.5f, 0.5f);
+                var hasGear = reveal.Count > 0;
+                var statsY = hasGear ? 470 : 400;
+                Ui.Text(Root, cx, statsY, $"Marks: {player.Data.Tower.Marks}   ·   Best floor: {player.Data.Tower.Best} / {Tower.LastFloor}", 19, Palette.TextDim, false, 0.5f, 0.5f);
+                // A named piece that did not fit the bag stays with the Warden (the Spire panel hands it over when there is room).
+                var held = t.Clear?.Lost.Select(g => Db.Item(g.ItemId)).FirstOrDefault(ItemUi.IsNamed);
+                if (held != null) Ui.Text(Root, cx, hasGear ? statsY + 34 : 345, $"Bag full: the Warden keeps your {held.Name}.", 19, Palette.TextBad, true, 0.5f, 0.5f);
                 if (t.Next is int next) TowerButtons("Next floor", () => TowerPanel.StartFloor(player, next), 560);
                 else ContinueButton("Back", ToRoom(data.Back), 560);
             }
@@ -669,39 +761,31 @@ namespace Drakepg
                 gone = true;
                 a();
             };
-            go = Once(main);
-            var a1 = new UiButton(Root, Design.Width / 2 - 160, y, label, go, 280, 64);
-            var a2 = new UiButton(Root, Design.Width / 2 + 160, y, "Back", Once(() => GameRoot.I.Go(new RoomScreen(data.Back))), 280, 64);
+            var a1 = UiKeys.Confirm(new UiButton(Root, Design.Width / 2 - 160, y, label, Once(main), 280, 64), 0.7f);
+            var a2 = UiKeys.Cancel(new UiButton(Root, Design.Width / 2 + 160, y, "Back", Once(() => GameRoot.I.Go(new RoomScreen(data.Back))), 280, 64));
             foreach (var b in new[] { a1, a2 })
             {
                 b.style.opacity = 0;
                 Anim.Float(0, 1, 0.3f, a => b.style.opacity = a, Ease.Linear, 0.7f);
             }
-            keysFrom = Time.time + 0.7f;
         }
 
-        /// <summary>The button at the bottom (also Space, Enter or E), usable `delay` s in.</summary>
+        /// <summary>The button at the bottom (also E, Space or Enter, `delay` s in).</summary>
         void ContinueButton(string label, Action run, float y, float delay = 0.7f)
         {
-            go = run;
-            var btn = new UiButton(Root, Design.Width / 2, y, label, run, 280, 56);
-            keysFrom = Time.time + delay;
+            var btn = UiKeys.Confirm(new UiButton(Root, Design.Width / 2, y, label, run, 280, 56), delay);
             if (delay <= 0) return;
             btn.style.opacity = 0;
             Anim.Float(0, 1, 0.3f, a => btn.style.opacity = a, Ease.Linear, delay);
         }
 
+        /// <summary>
+        /// Keys: the page's buttons are UiKeys bindings (Continue and the like on E / Space / Enter once they show, Wake up
+        /// and Back on Esc; on the level page 1-4 place a point and Backspace undoes one).
+        /// </summary>
         public override void Tick(float dt)
         {
-            if (!InputEnabled) return;
-            if (page == 2)
-            {
-                // The battle's buttons 1-4 (keys 1-4 unless changed in Options) place a stat point.
-                for (int i = 0; i < 4; i++)
-                    if (Controls.Pressed("act" + (i + 1))) { PlacePoint(Stat.Keys[i]); return; }
-            }
-            if (go == null || Time.time < keysFrom) return;
-            if (Keys.Pressed(Key.Space) || Keys.Pressed(Key.Enter) || Controls.Pressed("talk")) go();
+            if (InputEnabled) UiKeys.Handle();
         }
     }
 }

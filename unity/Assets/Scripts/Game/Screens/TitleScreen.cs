@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Drakepg.Rules;
 using UnityEngine;
 
@@ -31,22 +32,48 @@ namespace Drakepg
                 logo.style.scale = new UnityEngine.UIElements.Scale(Vector3.one * v);
                 logo.style.opacity = Mathf.InverseLerp(0.6f, 1, v);
             }, Ease.BackOut).OnComplete(() => Anim.Float(170, 178, 2.2f, v => logo.style.top = v, Ease.SineInOut, repeat: -1, yoyo: true));
-            var tagline = Ui.Text(Root, cx, 252, "a turn-based adventure", 26, Design.Hex(0xd9c7a0), false, 0.5f, 0.5f, stroke: true);
+            var tagline = Ui.Text(Root, cx, 252, BlockMode.On ? "A real-time adventure" : BlockMode.Fights ? "a real-time adventure" : "a turn-based adventure", 26, Design.Hex(0xd9c7a0), false, 0.5f, 0.5f, stroke: true);
             Fonts.Title(tagline);
             tagline.style.unityTextOutlineColor = Felt.Ink;
 
+            if (BlockMode.On)
+            {
+                var blocks = new UiButton(Root, cx, 381, "Block fight", () => BlockMode.Menu(), 314, 75, 31);
+                var leave = new UiButton(Root, cx, 487, "Quit", Application.Quit, 218, 53);
+                UiKeys.MakeRow(new List<UiButton> { blocks, leave }, 0);
+                return;
+            }
+
+            // In the editor the block loop's road test is one small click away, in a corner (the block build gets the title
+            // above from "-blocks"); New Game and Continue lead to the main game, whose fights are block fights.
+            if (Application.isEditor)
+                new UiButton(Root, Design.Width - 100, Design.Height - 34, "Road test", () => BlockMode.Menu(), 160, 40, 17).name = "road-test";
+
             var hasSave = Saves.HasSave;
-            new UiButton(Root, cx, 380, "New Game", () =>
+            // Moved up a little to make room for Quit under Options, clear of the version line.
+            var newGame = new UiButton(Root, cx, 370, "New Game", () =>
             {
                 if (hasSave) ConfirmOverwrite();
                 else StartNew();
             }, 280, 64, 26);
-            new UiButton(Root, cx, 465, "Continue", ContinueGame, 280, 64, 26).SetEnabled(hasSave);
+            var cont = new UiButton(Root, cx, 452, "Continue", ContinueGame, 280, 64, 26).SetEnabled(hasSave);
             // The browser opens a file picker only inside a click, so there it's asked for on the press (Saves.PickFile).
             Saves.PreparePicker();
-            var import =new UiButton(Root, cx, 548, "Import save", () => { if (!Saves.PickOnPress) Saves.PickFile(Imported); }, 220, 44, 18);
+            var import =new UiButton(Root, cx, 532, "Import save", () => { if (!Saves.PickOnPress) Saves.PickFile(Imported); }, 220, 44, 18);
             import.RegisterCallback<UnityEngine.UIElements.PointerDownEvent>(_ => { if (Saves.PickOnPress) Saves.PickFile(Imported); });
-            new UiButton(Root, cx, 604, "Options", () => OptionsPanel.Open(), 220, 44, 18);
+            var options = new UiButton(Root, cx, 586, "Options", () => OptionsPanel.Open(), 220, 44, 18);
+            // The desktop game's way out (a web page is closed with its tab).
+            UiButton quit = null;
+            if (Application.platform != RuntimePlatform.WebGLPlayer)
+                quit = new UiButton(Root, cx, 640, "Quit", Application.Quit, 220, 44, 18);
+            // The arrows (or the walk keys) move a gold frame up and down the buttons, E / Space / Enter press it; it
+            // starts on Continue when there is a hero to go on with. Import save stays off the row on the web (its
+            // file picker opens only inside a real click).
+            var row = new List<UiButton> { newGame, cont };
+            if (!Saves.PickOnPress) row.Add(import);
+            row.Add(options);
+            if (quit != null) row.Add(quit);
+            UiKeys.MakeRow(row, hasSave ? 1 : 0);
             Ui.Text(Root, cx, Design.Height - 30, "v0.8 · Chapter 3 · Unity", 16, Palette.TextDim, ax: 0.5f, ay: 0.5f);
             if (note != null) Ui.Toast(note, Palette.TextGood);
         }
@@ -54,7 +81,8 @@ namespace Drakepg
         /// <summary>Esc closes the top window (Options, a question), as in a room.</summary>
         public override void Tick(float dt)
         {
-            if (InputEnabled && Keys.Pressed(UnityEngine.InputSystem.Key.Escape)) UiModal.Top?.Escape();
+            if (!InputEnabled || UiKeys.Handle()) return;
+            if (Keys.Pressed(UnityEngine.InputSystem.Key.Escape)) UiModal.Top?.Escape();
         }
 
         /// <summary>A picked file: a save from the web version (Export save on its title) becomes this game's save.</summary>
@@ -65,7 +93,7 @@ namespace Drakepg
             {
                 var bad = new UiModal(640, 260, "Can't import");
                 Ui.Text(bad.Content, 320, 100, "That file isn't a drakepg save.", 22, ax: 0.5f, ay: 0.5f);
-                new UiButton(bad.Content, 320, 190, "OK", () => bad.Close(), 220);
+                UiKeys.Confirm(new UiButton(bad.Content, 320, 190, "OK", () => bad.Close(), 220));
                 return;
             }
             var current = Saves.HasSave ? Saves.Load() : null;
@@ -78,7 +106,10 @@ namespace Drakepg
             Ui.Text(modal.Content, 340, 110, $"{current.Name} (Lv {current.Level}) is replaced by\n{player.Name} (Lv {player.Level}) from the file.", 22,
                 ax: 0.5f, ay: 0.5f, align: TextAnchor.MiddleCenter);
             new UiButton(modal.Content, 210, 210, "Import", () => Keep(player), 220);
-            new UiButton(modal.Content, 470, 210, "Cancel", () => modal.Close(), 220);
+            // It replaces the hero in the save: the keys' default is Cancel; Import is the mouse's.
+            var cancel = new UiButton(modal.Content, 470, 210, "Cancel", () => modal.Close(), 220);
+            UiKeys.Confirm(cancel);
+            UiKeys.Cancel(cancel, false);
         }
 
         static void Keep(Player player)
@@ -105,9 +136,17 @@ namespace Drakepg
         void ConfirmOverwrite()
         {
             var modal = new UiModal(640, 260, "Start over?");
-            Ui.Text(modal.Content, 320, 100, "Your current save is replaced once you begin.", 22, ax: 0.5f, ay: 0.5f);
-            new UiButton(modal.Content, 200, 190, "New character", StartNew, 220);
-            new UiButton(modal.Content, 440, 190, "Cancel", () => modal.Close(), 220);
+            // Name what is lost: the hero in the save, or the old line if it can't be read.
+            var current = Saves.HasSave ? Saves.Load() : null;
+            var lost = current != null
+                ? $"{current.Name}, level {current.Level} {current.ClassDef?.Name ?? "hero"}, is replaced once you begin."
+                : "Your current save is replaced once you begin.";
+            Ui.Text(modal.Content, 320, 100, lost, 22, ax: 0.5f, ay: 0.5f, wrap: 580, align: TextAnchor.MiddleCenter);
+            // The hero in the save is lost: E / Space / Enter and Esc cancel; New character has a key of its own (N).
+            UiKeys.Fixed(new UiButton(modal.Content, 200, 190, "New character", StartNew, 220), UnityEngine.InputSystem.Key.N);
+            var cancel = new UiButton(modal.Content, 440, 190, "Cancel", () => modal.Close(), 220);
+            UiKeys.Confirm(cancel);
+            UiKeys.Cancel(cancel, false);
         }
     }
 }

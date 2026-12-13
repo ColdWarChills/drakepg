@@ -1,8 +1,9 @@
 import type { QuestDef } from './types';
 
 /**
- * The story: each quest unlocks the next, and the boss quests also need an Adventurers' Guild rank (`requiresRank`).
- * Errands between them are the Guild's hunts now (src/game/Guild.ts).
+ * The story: five boss quests, all open from the start (each boss stands in its room, and killing it counts even if
+ * the quest was never taken: the reward waits at the giver). The two "kill 4" quests are optional errands that open
+ * once the boss before them is down. Other errands are the Guild's hunts (src/game/Guild.ts).
  * Chapter 1: The Restless Thornwood. Chapter 2: Rising Waters. Chapter 3: The Frozen Roost.
  */
 export const QUESTS: QuestDef[] = [
@@ -10,19 +11,16 @@ export const QUESTS: QuestDef[] = [
     id: 'heart_of_thorns',
     name: 'Heart of Thorns',
     giver: 'elder_maren',
-    requiresRank: 'E',
     objective: { kind: 'kill', monsterId: 'thornheart', count: 1 },
     goal: 'Defeat the Thornheart',
     offer: [
-      'The moss, the bandits, the imps... it all points to one thing.',
-      'An ancient heartwood tree has woken in the hollow past the Deep Thornwood. The Thornheart. The thorn wall that blocks the path will part for you now.',
-      'Watch it closely. When it gathers its strength, brace yourself: Defend, or heal.',
+      'An ancient heartwood tree has woken in the hollow past the Deep Thornwood: the Thornheart.',
+      'When it gathers its strength, brace yourself: Defend, or heal.',
     ],
-    reminder: 'The Thornheart waits in the hollow past the Deep Thornwood. Stock up on potions first.',
+    reminder: 'The Thornheart waits in the hollow past the Deep Thornwood.',
     complete: [
-      'You did it. Listen... the forest is already quieter.',
+      'You did it. The forest is already quieter.',
       'This was carved from the Thornheart itself. It belongs with you now.',
-      'I fear this is only the beginning. But tonight, Brindlemoor celebrates you.',
     ],
     rewards: {
       xp: 250,
@@ -32,6 +30,8 @@ export const QUESTS: QuestDef[] = [
       classBooks: { warrior: 'shield_bash', mage: 'meteor', rogue: 'expose_weakness' },
     },
     endsChapter: 'Chapter 1: The Restless Thornwood',
+    // Pointed at Tobin's stall until the hero carries 5 potions (counts itself done).
+    prep: { itemId: 'health_potion', count: 5, npcId: 'tobin' },
   },
 
   // Chapter 2: Rising Waters
@@ -45,11 +45,11 @@ export const QUESTS: QuestDef[] = [
     offer: [
       'The Thornheart is gone, yet the land is still uneasy. Last night the river west of town burst its banks.',
       'The Mirewater Fen is creeping toward our fields, and folk say it crackles like a storm that never breaks.',
-      "I've told Garrick to take down the barricade on the west road. Clear the Mire Toads off the Fen Road, four of them, then come back to me.",
+      'Clear the Mire Toads off the Fen Road, west of town, four of them, then come back to me.',
     ],
     reminder: 'Four Mire Toads on the Fen Road, west of town. Mind their tongues.',
     complete: [
-      'Good. The road is passable again.',
+      'Good. The road is safer for it.',
       'Past the Fen Road stands Reedwatch, an old outpost. Captain Hale holds it. Tell him I sent you, and take these: the fen is no place to run dry.',
     ],
     rewards: { xp: 150, gold: 80, items: ['greater_health_potion', 'greater_health_potion'] },
@@ -58,13 +58,11 @@ export const QUESTS: QuestDef[] = [
     id: 'mother_of_the_mire',
     name: 'Mother of the Mire',
     giver: 'captain_hale',
-    requires: 'rising_waters',
-    requiresRank: 'D',
     objective: { kind: 'kill', monsterId: 'bogmother', count: 1 },
     goal: 'Defeat the Bogmother',
     offer: [
       'The toads, the lurkers... they all crawl out of Bog Hollow, past the causeway. Something huge lives in that pool. We call her the Bogmother.',
-      "My men will cut a path through the reeds for you. She'll sink into the mud before a big strike: brace yourself.",
+      "She'll sink into the mud before a big strike: brace yourself.",
     ],
     reminder: 'Bog Hollow is past the Sunken Causeway. When she sinks into the mire, defend or heal.',
     complete: [
@@ -77,12 +75,11 @@ export const QUESTS: QuestDef[] = [
     id: 'eye_of_the_storm',
     name: 'Eye of the Storm',
     giver: 'captain_hale',
-    requires: 'mother_of_the_mire',
     objective: { kind: 'kill', monsterId: 'stormcoil', count: 1 },
     goal: 'Defeat the Stormcoil',
     offer: [
       'The storms, the wisps, the flood: it all comes from the Drowned Shrine. A great serpent coils there, around something that glows.',
-      "We'll clear the reeds past Bog Hollow. Be warned: my scouts swear it changed color while they watched. Bring more than one trick.",
+      "The shrine lies past Bog Hollow. Be warned: my scouts swear it changed color while they watched. Bring more than one trick.",
     ],
     reminder: 'The Drowned Shrine lies past Bog Hollow. Lightning first, then water. Bring both, or something neutral.',
     complete: [
@@ -110,9 +107,9 @@ export const QUESTS: QuestDef[] = [
     offer: [
       'Let me see that scale. Hm. A dragon\'s scale should be warm, even shed. This one is cold as river ice, and look: frost, in my own kitchen.',
       'The old dragon flew north to the Frostfangs, years ago. If something up there is chilling it, I want to know what.',
-      'I will have Garrick dig out the north gate. Mind the wolves on the pass: four of them, and the road is yours.',
+      'Mind the wolves on the pass, north of town: four of them, and the road is yours.',
     ],
-    reminder: 'The north gate is open. Four Drift Wolves on the Frostfang Pass, then on to Hearthold.',
+    reminder: 'Four Drift Wolves on the Frostfang Pass, north of town, then on to Hearthold.',
     complete: ['Hearthold is just past the pass. Ask for Sabine; she knows those peaks better than anyone.', 'And take these. It is colder than it looks.'],
     rewards: { xp: 300, gold: 120, items: ['superior_health_potion', 'superior_health_potion'] },
   },
@@ -120,8 +117,6 @@ export const QUESTS: QuestDef[] = [
     id: 'the_old_one',
     name: 'The Old One in the Den',
     giver: 'ranger_sabine',
-    requires: 'cold_scale',
-    requiresRank: 'C',
     objective: { kind: 'kill', monsterId: 'old_snowmaw', count: 1 },
     goal: 'Defeat Old Snowmaw',
     offer: [
@@ -137,7 +132,6 @@ export const QUESTS: QuestDef[] = [
     id: 'the_frozen_roost',
     name: 'The Frozen Roost',
     giver: 'ranger_sabine',
-    requires: 'the_old_one',
     objective: { kind: 'kill', monsterId: 'frostbinder', count: 1 },
     goal: 'Defeat the Frostbinder',
     offer: [

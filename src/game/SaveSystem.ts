@@ -3,6 +3,7 @@ import { readableBy } from './Books';
 import { db } from '../data/db';
 import { TOWN_START } from '../data/world';
 import type { EquipSlot } from '../data/types';
+import { bankable, emptyBank, type BankState } from './Bank';
 import { sanitizeGuild } from './Guild';
 import { ALL_SLOTS, fitsSlot, isGearDef, sanitizeTraits, type Gear } from './Items';
 import { emptyEquipment, Player, STAT_KEYS, type PlayerData } from './Player';
@@ -43,8 +44,8 @@ export const SaveSystem = {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return null;
-      const file = migrate(JSON.parse(raw));
-      return file ? new Player(sanitize(file.player)) : null;
+      const data = readSave(raw);
+      return data ? new Player(data) : null;
     } catch (err) {
       console.warn('Load failed', err);
       return null;
@@ -80,6 +81,25 @@ export const SaveSystem = {
 };
 
 /**
+ * Save text to a hero's data: upgraded (migrate) and cleaned up (sanitize), with no storage involved. Null when it
+ * can't be read: empty, broken, not a save, or from a newer version. Never throws. Used by `load()` and by
+ * scripts/saves.ts (`npm run saves`, the kept saves of every version; docs/SAVE_FORMAT.md).
+ */
+export function readSave(text: string): PlayerData | null {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const file = parsed as SaveFile;
+    if (!file.player || typeof file.player !== 'object' || Array.isArray(file.player)) return null;
+    const upgraded = migrate(file);
+    return upgraded ? sanitize(upgraded.player) : null;
+  } catch (err) {
+    console.warn('Load failed', err);
+    return null;
+  }
+}
+
+/**
  * Upgrade old save files here when PlayerData changes. Bump SAVE_VERSION alongside.
  * v1 -> v2: added `location`; sanitize() fills it with the start position.
  * v2 -> v3: added `classId` (old saves become Warriors), `statPoints`, `quests`; dropped `skills`
@@ -110,6 +130,11 @@ export const SaveSystem = {
  * v18 -> v19: two hands. `equipment.weapon` is now the main hand and `equipment.offhand` is new and starts empty, so
  *             every hero keeps the weapon where it was.
  * v19 -> v20: a legs slot (`equipment.legs`), between gloves and boots; it starts empty.
+ * v20 -> v21: the Bank (`bank`: rows bought, stored gear and stacks); it starts empty.
+ * v21 -> v22: level-up perks (`perks`) and one-time finds taken (`prizes`); both start empty.
+ * v22 -> v23: a level brings its skill's book, not the skill (`bookWait`: won fights before the next one). Nobody loses
+ *             a skill: every level skill the hero's level had taught (above level 1) goes into `learned`, in the class's
+ *             order and ahead of the books read, so the known skills, their order and the loadout stay the same.
  */
 /** The roll stones of save v17 and older, paid back at their shop price. */
 const OLD_STONES = ['stone_of_might', 'stone_of_precision', 'stone_of_warding', 'stone_of_vigor'];
@@ -218,6 +243,27 @@ function migrate(file: SaveFile): SaveFile | null {
     if (p.equipment && typeof p.equipment === 'object') (p.equipment as Record<string, unknown>).legs = null;
     file.version = 20;
   }
+  if (file.version < 21) {
+    (file.player as Partial<PlayerData>).bank = emptyBank();
+    file.version = 21;
+  }
+  if (file.version < 22) {
+    const p = file.player as Partial<PlayerData>;
+    p.perks = [];
+    p.prizes = [];
+    file.version = 22;
+  }
+  if (file.version < 23) {
+    const p = file.player as Partial<PlayerData>;
+    // A missing or unknown class loads as a Warrior (sanitize), so its level list is the Warrior's.
+    const classId = typeof p.classId === 'string' && db.hasClass(p.classId) ? p.classId : 'warrior';
+    const level = typeof p.level === 'number' && Number.isFinite(p.level) ? p.level : 1;
+    const taught = db.class(classId).skills.filter((s) => s.level > 1 && s.level <= level).map((s) => s.skillId);
+    const learned = Array.isArray(p.learned) ? p.learned : [];
+    p.learned = [...taught, ...learned.filter((id) => !taught.includes(id))];
+    p.bookWait = 0;
+    file.version = 23;
+  }
   return file;
 }
 
@@ -226,6 +272,51 @@ function sanitizeTower(raw: unknown): TowerState {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<TowerState>;
   const whole = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0);
   return { best: whole(r.best, lastFloor()), marks: whole(r.marks, Number.MAX_SAFE_INTEGER) };
+}
+
+/**
+ * The bank: whole rows within what can be bought, gear whose uid is not already worn or in the bag (`seen` gets the
+ * kept ones, so new uids never collide with banked gear), and one stack per bankable item.
+ */
+function sanitizeBank(raw: unknown, seen: Set<string>): BankState {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<BankState>;
+  const bank = emptyBank();
+  const maxBought = BALANCE.bank.maxRows - BALANCE.bank.freeRows;
+  bank.rows = typeof r.rows === 'number' && Number.isFinite(r.rows) ? Math.max(0, Math.min(maxBought, Math.floor(r.rows))) : 0;
+  for (const g of Array.isArray(r.gear) ? r.gear : []) {
+    const clean = sanitizeGear(g);
+    if (clean && !seen.has(clean.uid)) {
+      seen.add(clean.uid);
+      bank.gear.push(clean);
+    }
+  }
+  for (const e of Array.isArray(r.items) ? r.items : []) {
+    if (!e || typeof e.itemId !== 'string' || !bankable(e.itemId) || isGearDef(db.item(e.itemId))) continue;
+    const qty = typeof e.qty === 'number' && Number.isFinite(e.qty) ? Math.floor(e.qty) : 0;
+    if (qty <= 0) continue;
+    const stack = bank.items.find((s) => s.itemId === e.itemId);
+    if (stack) stack.qty += qty;
+    else bank.items.push({ itemId: e.itemId, qty });
+  }
+  return bank;
+}
+
+/**
+ * The perks a hero of this class and level can hold: an option of one of the class's pairs whose level is reached, at
+ * most one per pair (the first listed wins). Anything else is dropped.
+ */
+function sanitizePerks(raw: unknown, classId: string, level: number): string[] {
+  const out: string[] = [];
+  if (!Array.isArray(raw)) return out;
+  const taken = new Set<number>();
+  for (const id of raw) {
+    if (typeof id !== 'string') continue;
+    const at = db.class(classId as PlayerData['classId']).perks.findIndex((p) => p.level <= level && (p.options as string[]).includes(id));
+    if (at < 0 || taken.has(at)) continue;
+    taken.add(at);
+    out.push(id);
+  }
+  return out;
 }
 
 /** Kill counters for loot tables that still exist. */
@@ -299,7 +390,8 @@ function sanitize(raw: Partial<PlayerData>): PlayerData {
       gear.push(clean);
     }
   }
-  // New uids must not collide with saved ones.
+  const bank = sanitizeBank(raw.bank, seen);
+  // New uids must not collide with saved ones (worn, in the bag or in the bank).
   const highest = Math.max(0, ...[...seen].map((uid) => Number(uid?.slice(1)) || 0));
 
   const data: PlayerData = {
@@ -338,7 +430,12 @@ function sanitize(raw: Partial<PlayerData>): PlayerData {
       : [],
     bookPity: sanitizePity(raw.bookPity),
     tower: sanitizeTower(raw.tower),
+    bank,
+    perks: [],
+    prizes: Array.isArray(raw.prizes) ? [...new Set(raw.prizes.filter((id): id is string => typeof id === 'string'))] : [],
+    bookWait: Math.max(0, Math.min(BALANCE.books.levelWait, Math.floor(num(raw.bookWait, 0)))),
   };
+  data.perks = sanitizePerks(raw.perks, classId, data.level);
 
   const player = new Player(data);
   const known = new Set(player.knownSkills.map((s) => s.id));

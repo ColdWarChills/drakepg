@@ -1,0 +1,268 @@
+{
+  "version": 20,
+  "savedAt": 1792540800000,
+  "player": {
+    "name": "Hadda",
+    "level": 12,
+    "xp": 1039,
+    "gold": 660,
+    "baseStats": {
+      "str": 52,
+      "int": 2,
+      "dex": 5,
+      "end": 29
+    },
+    "hp": 196,
+    "mp": 26,
+    "equipment": {
+      "weapon": {
+        "uid": "g2",
+        "itemId": "thunderhead_maul",
+        "rolls": {
+          "damage": 40,
+          "crit": 40
+        }
+      },
+      "offhand": null,
+      "helm": {
+        "uid": "g4",
+        "itemId": "scale_coif",
+        "rolls": {
+          "defense": 40,
+          "hp": 40
+        },
+        "reworks": 2
+      },
+      "body": {
+        "uid": "g3",
+        "itemId": "scale_mail",
+        "rolls": {
+          "defense": 40,
+          "hp": 40
+        }
+      },
+      "gloves": {
+        "uid": "g5",
+        "itemId": "scale_gauntlets",
+        "rolls": {
+          "defense": 40,
+          "hp": 40
+        }
+      },
+      "legs": {
+        "uid": "g14",
+        "itemId": "scale_leggings",
+        "rolls": {
+          "defense": 52,
+          "hp": 52
+        }
+      },
+      "boots": {
+        "uid": "g7",
+        "itemId": "scale_boots",
+        "rolls": {
+          "defense": 40,
+          "hp": 40
+        }
+      },
+      "necklace": {
+        "uid": "g10",
+        "itemId": "oak_pendant",
+        "rolls": {
+          "power": 48
+        }
+      },
+      "ring1": {
+        "uid": "g9",
+        "itemId": "copper_band",
+        "rolls": {
+          "power": 72
+        }
+      },
+      "ring2": null,
+      "spare": {
+        "uid": "g8",
+        "itemId": "iron_sword",
+        "rolls": {
+          "damage": 35
+        }
+      }
+    },
+    "inventory": [
+      {
+        "itemId": "health_potion",
+        "qty": 4
+      },
+      {
+        "itemId": "mana_potion",
+        "qty": 1
+      },
+      {
+        "itemId": "recall_scroll",
+        "qty": 5
+      },
+      {
+        "itemId": "greater_health_potion",
+        "qty": 5
+      },
+      {
+        "itemId": "greater_mana_potion",
+        "qty": 3
+      },
+      {
+        "itemId": "scrap",
+        "qty": 6
+      }
+    ],
+    "gear": [
+      {
+        "uid": "g11",
+        "itemId": "leather_cap",
+        "rolls": {
+          "defense": 55
+        },
+        "plus": 2
+      },
+      {
+        "uid": "g12",
+        "itemId": "fox_ring",
+        "rolls": {
+          "power": 81
+        },
+        "locked": true
+      },
+      {
+        "uid": "g13",
+        "itemId": "iron_sword",
+        "rolls": {
+          "damage": 64,
+          "crit": 64
+        },
+        "sigil": "dusk",
+        "mods": [
+          {
+            "key": "int",
+            "roll": 7
+          }
+        ],
+        "locked": true,
+        "isNew": true
+      },
+      {
+        "uid": "g6",
+        "itemId": "scale_leggings",
+        "rolls": {
+          "defense": 40,
+          "hp": 40
+        }
+      }
+    ],
+    "nextUid": 15,
+    "location": {
+      "roomId": "windscour_ridge",
+      "x": 612,
+      "y": 548
+    },
+    "classId": "warrior",
+    "statPoints": 2,
+    "quests": {
+      "heart_of_thorns": {
+        "status": "done",
+        "count": 1
+      },
+      "rising_waters": {
+        "status": "done",
+        "count": 4
+      },
+      "mother_of_the_mire": {
+        "status": "done",
+        "count": 1
+      },
+      "eye_of_the_storm": {
+        "status": "done",
+        "count": 1
+      },
+      "cold_scale": {
+        "status": "active",
+        "count": 1
+      }
+    },
+    "lootPity": {
+      "fen": 7,
+      "thornwood": 3
+    },
+    "bossGrit": {
+      "bogmother": 1
+    },
+    "seen": [
+      "skill:heavy_strike",
+      "skill:second_wind",
+      "skill:war_cry",
+      "skill:skull_splitter",
+      "skill:sunder",
+      "skill:cleave",
+      "feature:guild",
+      "skill:shield_bash"
+    ],
+    "freshSkills": [],
+    "loadout": [
+      "heavy_strike",
+      "second_wind",
+      "war_cry",
+      "skull_splitter",
+      "sunder"
+    ],
+    "visited": [
+      "road_cart",
+      "road_mill",
+      "road_gate",
+      "brindlemoor",
+      "thornwood_path",
+      "hunters_camp",
+      "fallen_oak",
+      "thornheart_hollow",
+      "fen_road",
+      "reedwatch",
+      "sunken_causeway",
+      "eel_pools",
+      "bog_hollow",
+      "stormlit_flats",
+      "drowned_shrine",
+      "frostfang_pass",
+      "hearthold",
+      "windscour_ridge",
+      "spire_foot"
+    ],
+    "lastTown": "hearthold",
+    "guardsBeaten": [
+      "road_gate"
+    ],
+    "guild": {
+      "rank": 2,
+      "points": 1,
+      "board": [
+        "gather:windscour",
+        "elite:mire_toad",
+        "elite:sunken_revenant",
+        "kill:sunken_revenant"
+      ],
+      "hunts": [
+        {
+          "key": "gather:causeway",
+          "count": 1
+        }
+      ],
+      "done": 6
+    },
+    "learned": [
+      "shield_bash"
+    ],
+    "bookPity": {
+      "fen": 2
+    },
+    "tower": {
+      "best": 7,
+      "marks": 55
+    }
+  }
+}

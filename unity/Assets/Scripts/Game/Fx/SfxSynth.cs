@@ -12,7 +12,7 @@ namespace Drakepg
     /// sounds keep a few drifted renders and pick one at random. Playback is a small pool of AudioSources so sounds
     /// overlap. Recorded files at Resources/Sfx/&lt;name&gt;, &lt;name&gt;_2, &lt;name&gt;_3 ... (scripts/make_sfx.py
     /// --install) play in place of the synth sound of that name: one of them at random per play, never the same one
-    /// twice in a row, each turned down to the synth's loudness and with the same pitch drift.
+    /// twice in a row, each turned down to the synth's loudness and with the same pitch drift (or their own, TakeFeel).
     /// </summary>
     public static partial class Sfx
     {
@@ -29,7 +29,7 @@ namespace Drakepg
             { "dark", "void" },
         };
 
-        /// <summary>Remembered on this device (the M key / speaker button).</summary>
+        /// <summary>The game's sounds off ("Sound: Off"; menu sounds have their own volume). Remembered on this device.</summary>
         public static bool Muted
         {
             get => Saves.Muted;
@@ -58,6 +58,21 @@ namespace Drakepg
             public float Gain;
         }
 
+        /// <summary>
+        /// How the designer's paper-craft takes play (2026-12-07), in place of the pitch drift: a pitch spread per play
+        /// (+- semitones), a random dip in volume (0 to Dip dB) and a level trim against the synth sound (dB). As played
+        /// (gated RMS, both groups at 100%): hit -22.8 dB, crit -20.4; the click -36.5 to -38.0 with its dip (13.7-15.2 dB
+        /// under hit, 16.1-17.6 under crit); the page turn ~-35.2 (the synth's page hiss alone would sit 12 dB under the click).
+        /// </summary>
+        static readonly Dictionary<string, (float Semitones, float Dip, float Trim)> TakeFeel = new Dictionary<string, (float, float, float)>
+        {
+            { "click", (0.35f, 1.5f, 1f) },
+            { "page", (0.5f, 1f, 14f) },
+            { "slash", (1f, 0, 0) },
+            { "hit", (1f, 0, 0) },
+            { "crit", (0.5f, 0, 0) },
+        };
+
         sealed class Sound
         {
             public bool Drifts;
@@ -83,16 +98,100 @@ namespace Drakepg
         /// <summary>Forgets every looked-up sound (tests).</summary>
         internal static void ResetCache() => sounds.Clear();
 
-        static partial void PlayImpl(string name)
+        /// <summary>A group's volume, 0-1: the game's ("Sound": Muted or Volume) or the menus' ("Menu sounds": MenuVolume).</summary>
+        internal static float Level(bool menu) => menu ? Mathf.Clamp(Saves.MenuVolume, 0, 100) / 100f : Saves.Muted ? 0 : Mathf.Clamp(Saves.Volume, 0, 100) / 100f;
+
+        /// <summary>The last sound asked for, for checks: its name, group and the volume it plays at (0: its group is off).</summary>
+        internal static (string Name, bool Menu, float Volume, int Frame) Last;
+        /// <summary>Voices started per group since play began (checks).</summary>
+        internal static int GameVoices, MenuVoices;
+
+        /// <summary>The menu voice started this frame: a second ask for the same sound re-levels it instead of doubling it.</summary>
+        static int menuFrame = -1;
+        static string menuName;
+        static AudioSource menuSource;
+        static AudioClip menuClip;
+        static float menuGain;
+
+        /// <summary>Sounds asked for so far (Press: did the button's action play a sound of its own?).</summary>
+        static int asks;
+        /// <summary>Two clicks never sound within this many seconds of each other.</summary>
+        const float ClickGap = 0.06f;
+        static float lastClick = -1;
+        /// <summary>The page turn playing now: a new one waits its turn (is skipped) instead of stacking on it.</summary>
+        static AudioSource pageSource;
+        static AudioClip pageClip;
+        /// <summary>Voices started per sound name, and clicks / page turns skipped by the two rules above (checks).</summary>
+        internal static readonly Dictionary<string, int> Started = new Dictionary<string, int>();
+        internal static int ClicksSkipped, PagesSkipped;
+
+        /// <summary>
+        /// A press on a button (UiButton, FeltButton, a panel's X, a picked row): runs its action, then plays the click,
+        /// unless the action asked for a sound of its own (a coin, denied, equip, the page turn of a panel it opens, a
+        /// volume preview): one sound per press.
+        /// </summary>
+        public static void Press(Action action)
         {
-            if (Muted || !Application.isPlaying || string.IsNullOrEmpty(name)) return;
+            int before = asks;
+            action?.Invoke();
+            if (asks == before) PlayImpl("click", true);
+        }
+
+        static partial void PlayImpl(string name, bool menu)
+        {
+            asks++;
+            if (!Application.isPlaying || string.IsNullOrEmpty(name)) return;
+            var level = Level(menu);
+            // A volume button's own click, then its preview in the same frame: one click, at the new level.
+            if (menu && menuFrame == Time.frameCount && menuName == name && menuSource != null && menuSource.clip == menuClip)
+            {
+                menuSource.volume = level * menuGain;
+                Last = (name, true, menuSource.volume, Time.frameCount);
+                return;
+            }
+            Last = (name, menu, 0, Time.frameCount);
+            if (level <= 0) return;
+            var now = Time.unscaledTime;
+            // Button clicks only (a fight's tally ticks are game-group clicks with their own rhythm). A new play session
+            // restarts the clock, so a stamp from the one before (since < 0) doesn't count.
+            if (name == "click" && menu && now - lastClick >= 0 && now - lastClick < ClickGap)
+            {
+                ClicksSkipped++;
+                return;
+            }
+            if (name == "page" && pageSource != null && pageSource.isPlaying && pageSource.clip == pageClip)
+            {
+                PagesSkipped++;
+                // Not this press's own sound after all: a button that opened this panel still clicks (Press).
+                asks--;
+                return;
+            }
             var clip = ClipFor(name, out float gain, out float pitch);
             if (clip == null) return;
             var source = FreeSource();
             source.clip = clip;
-            source.volume = Saves.Volume / 100f * gain;
+            source.volume = level * gain;
             source.pitch = pitch; // pooled sources: a synth clip always resets it to 1
             source.Play();
+            Last = (name, menu, source.volume, Time.frameCount);
+            Started[name] = Started.TryGetValue(name, out int n) ? n + 1 : 1;
+            if (name == "click" && menu) lastClick = now;
+            if (name == "page")
+            {
+                pageSource = source;
+                pageClip = clip;
+            }
+            if (!menu)
+            {
+                GameVoices++;
+                return;
+            }
+            MenuVoices++;
+            menuFrame = Time.frameCount;
+            menuName = name;
+            menuSource = source;
+            menuClip = clip;
+            menuGain = gain;
         }
 
         /// <summary>
@@ -115,7 +214,12 @@ namespace Drakepg
             {
                 sound.Last = take;
                 gain = sound.Takes[take].Gain;
-                if (sound.Drifts) pitch = 1 + (float)(Drift * (UnityEngine.Random.value - 0.5));
+                if (TakeFeel.TryGetValue(name, out var feel))
+                {
+                    pitch = Mathf.Pow(2, feel.Semitones * (2 * UnityEngine.Random.value - 1) / 12);
+                    gain *= Mathf.Pow(10, -feel.Dip * UnityEngine.Random.value / 20);
+                }
+                else if (sound.Drifts) pitch = 1 + (float)(Drift * (UnityEngine.Random.value - 0.5));
                 return sound.Takes[take].File;
             }
             int k = sound.Drifts ? UnityEngine.Random.Range(0, DriftSteps) : 0;
@@ -180,7 +284,8 @@ namespace Drakepg
                 }
                 // Its own noise seed, so the synth sounds that do play keep today's noise.
                 if (synthLevel < 0) synthLevel = Loudness(plain.Render(new System.Random(20261128)), Rate);
-                takes.Add(new Take { File = file, Gain = Mathf.Min(1, synthLevel / fileLevel) });
+                float trim = TakeFeel.TryGetValue(name, out var feel) ? Mathf.Pow(10, feel.Trim / 20) : 1;
+                takes.Add(new Take { File = file, Gain = Mathf.Min(1, synthLevel / fileLevel * trim) });
             }
             // Synth slots stay, so takes whose assets all go away mid-session fall back to the synth.
             return new Sound { Drifts = drifts, Takes = takes.ToArray(), Clips = new AudioClip[drifts ? DriftSteps : 1] };
@@ -291,10 +396,12 @@ namespace Drakepg
                 case "slash":
                     m.Hiss(0, 0.16, 0.5, Pass.Bandpass, 5000 * v, 900, 2);
                     return true;
+                case "paper_light":
                 case "hit":
                     m.Tone(0, Wave.Sine, 160 * v, 50, 0.16, 0.7);
                     m.Hiss(0, 0.09, 0.45, Pass.Lowpass, 3000, 400);
                     return true;
+                case "paper_crush":
                 case "crit":
                     m.Tone(0, Wave.Sine, 200 * v, 40, 0.28, 0.9);
                     m.Tone(0, Wave.Square, 1300, 600, 0.12, 0.12);
@@ -427,6 +534,7 @@ namespace Drakepg
                     m.Hiss(0, 0.24, 0.3, Pass.Bandpass, 1500 * v, 4200, 1.3);
                     m.Hiss(0.03, 0.2, 0.12, Pass.Highpass, 4000, 8000);
                     return true;
+                case "paper_land":
                 case "thud":
                     // A body hitting the ground.
                     m.Tone(0, Wave.Sine, 95 * v, 38, 0.32, 0.9);
@@ -435,6 +543,12 @@ namespace Drakepg
                 case "whoosh":
                     // A quick lunge through the air.
                     m.Hiss(0, 0.14, 0.22, Pass.Bandpass, 900 * v, 2600, 1.5);
+                    return true;
+                case "dash":
+                    // A dash in a room: a soft push-off from the ground and a short airy rush past the ear.
+                    m.Hiss(0, 0.05, 0.1, Pass.Lowpass, 500 * v, 160);
+                    m.Hiss(0.01, 0.18, 0.16, Pass.Bandpass, 1400 * v, 650, 1.1);
+                    m.Hiss(0.02, 0.1, 0.05, Pass.Highpass, 3500 * v, 2200);
                     return true;
                 case "block":
                     // Blow glancing off a guard: a dull knock and a bright ring.

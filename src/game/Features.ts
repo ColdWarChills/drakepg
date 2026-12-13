@@ -1,19 +1,29 @@
 import { db } from '../data/db';
 import type { FeatureDef, SkillDef } from '../data/types';
 import { cheats } from './cheats';
+import type { SigilTier } from './Items';
 import type { Player } from './Player';
+import { questBeaten } from './Quests';
 
 /**
  * Chapter-by-chapter unlocks (src/data/features.ts) and the "New!" popups that announce them and new skills.
  * What has been announced is kept in `PlayerData.seen` as 'feature:<id>' / 'skill:<id>'.
  */
 
-/** Is this system open yet? (Its unlocking quest has been turned in.) */
+/** Is this system open yet? (Its unlocking quest's objective is met, its boss killed, or the hero has walked into one of its rooms.) */
 export function featureOn(player: Player, id: string): boolean {
   const f = db.feature(id);
   if (f.disabled) return false;
   if (cheats.allFeatures) return true;
-  return player.data.quests[f.unlockedBy]?.status === 'done';
+  if (f.unlockedBy && questBeaten(player, f.unlockedBy)) return true;
+  return !!f.unlockedByVisit?.some((room) => player.data.visited.includes(room));
+}
+
+/** The rarest Sigil tier that can drop yet (Stormcoil opens Dawn, Old Snowmaw Dusk, the Frostbinder Eclipse); none before. */
+export function sigilCap(player: Player): SigilTier | undefined {
+  if (featureOn(player, 'sigils_eclipse')) return 'eclipse';
+  if (featureOn(player, 'sigils_dusk')) return 'dusk';
+  return featureOn(player, 'sigils') ? 'dawn' : undefined;
 }
 
 export interface News {
@@ -25,7 +35,7 @@ export interface News {
 export function unseenNews(player: Player): News {
   const seen = new Set(player.data.seen);
   return {
-    features: db.features().filter((f) => featureOn(player, f.id) && !seen.has(`feature:${f.id}`)),
+    features: db.features().filter((f) => !f.quiet && featureOn(player, f.id) && !seen.has(`feature:${f.id}`)),
     skills: player.knownSkills.filter((s) => !seen.has(`skill:${s.id}`)),
   };
 }

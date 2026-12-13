@@ -157,30 +157,111 @@ namespace Drakepg
 
         static readonly Dictionary<GameScreen, int> toasts = new Dictionary<GameScreen, int>();
 
-        /// <summary>Damage numbers, "+40 HP": pops in, drifts up and fades (floatText()).</summary>
-        public static void FloatText(float x, float y, string text, Color color, float size = 32, string tag = null)
+        /// <summary>A floating label's half height (its inked text with the outline) per px of font size.</summary>
+        const float FloatHalf = 0.32f;
+
+        /// <summary>How far a floating number drifts up as it fades, and its tag line.</summary>
+        const float FloatRise = 80, TagRise = 60;
+        /// <summary>The biggest a number gets as it pops in.</summary>
+        const float FloatPop = 1.3f;
+        /// <summary>Under a ceiling the drift may be cut short, but never below this share of it (the numbers still rise).</summary>
+        const float MinRise = 0.4f;
+        /// <summary>
+        /// The tag line's hard dark outline, so "WEAK! COMBO!" reads on fire, snow and dark rooms: dark copies of the words
+        /// around the gold ones, `TagOutline` px out per 25 px of type. (The text's own outline sits on the letters' edge
+        /// and thins the gold; copies only grow outward.)
+        /// </summary>
+        const float TagOutline = 1f;
+        const int TagCopies = 8;
+        static readonly Color TagInk = Design.Hex(0x1a1410);
+
+        /// <summary>
+        /// Damage numbers, "+40 HP": pops in, drifts up and fades (floatText()). `ceiling`: the highest y any of its text's
+        /// top edge (the number's and its tag's) may reach at any moment of its life, pop and drift included (no ceiling: free).
+        /// </summary>
+        public static Label FloatText(float x, float y, string text, Color color, float size = 32, string tag = null,
+            float ceiling = float.NegativeInfinity, float? jitterX = null)
         {
             var screen = GameRoot.I.Screen;
-            if (screen?.Root == null) return;
-            var jitter = UnityEngine.Random.Range(-24f, 24f);
+            if (screen?.Root == null) return null;
+            var tagSize = Mathf.Round(size * 0.5f);
+            var tagAbove = size * 0.9f;
+            y = FloatStartY(y, size, tag, ceiling, out var rise);
+            // A caller that places its numbers itself (the fight's, kept apart) gives the sideways wobble; else it is random.
+            var jitter = jitterX ?? UnityEngine.Random.Range(-24f, 24f);
             var label = Text(screen.Root, x + jitter, y, text, size, color, true, 0.5f, 0.5f, stroke: true);
             label.style.scale = new Scale(Vector3.one * 0.3f);
-            Anim.Float(0.3f, 1.3f, 0.11f, v => label.style.scale = new Scale(Vector3.one * v), Ease.BackOut);
-            Anim.Float(1.3f, 1f, 0.12f, v => label.style.scale = new Scale(Vector3.one * v), Ease.Linear, 0.11f);
+            Anim.Float(0.3f, FloatPop, 0.11f, v => label.style.scale = new Scale(Vector3.one * v), Ease.BackOut);
+            Anim.Float(FloatPop, 1f, 0.12f, v => label.style.scale = new Scale(Vector3.one * v), Ease.Linear, 0.11f);
             Anim.Float(0, 1, 0.8f, v =>
             {
-                label.style.top = y - 80 * v;
+                label.style.top = y - FloatRise * rise * v;
                 label.style.left = x + jitter + jitter * 0.6f * v;
                 label.style.opacity = 1 - v;
             }, Ease.CubicIn, 0.48f).OnComplete(label.RemoveFromHierarchy);
-            if (tag == null) return;
-            var t = Text(screen.Root, x + jitter, y - size * 0.9f, tag, Mathf.Round(size * 0.5f), Palette.TextGold, true, 0.5f, 0.5f, stroke: true);
-            t.style.rotate = new Rotate(-8);
+            if (tag == null) return label;
+            var t = OutlinedTag(screen.Root, x + jitter, y - tagAbove, tag, tagSize, out var copies, out var face);
             Anim.Float(0, 1, 0.7f, v =>
             {
-                t.style.top = y - size * 0.9f - 60 * v;
-                t.style.opacity = 1 - v;
+                t.style.top = y - tagAbove - TagRise * rise * v;
+                // The copies overlap, so each fades faster: together they fade like one outline, not a darkening smudge.
+                var copy = 1 - Mathf.Pow(v, 1f / TagCopies);
+                foreach (var c in copies) c.style.opacity = copy;
+                face.style.opacity = 1 - v;
             }, Ease.Linear, 0.5f).OnComplete(t.RemoveFromHierarchy);
+            return label;
+        }
+
+        /// <summary>A floating number's tag line: its half height over its centre (its letters, the tilt across its length and its outline).</summary>
+        public static float TagHalf(string tag, float size)
+        {
+            var tagSize = Mathf.Round(size * 0.5f);
+            return tag == null ? 0 : FloatHalf * tagSize + 0.5f * tag.Length * 0.55f * tagSize * Mathf.Sin(8 * Mathf.Deg2Rad) + 0.06f * tagSize;
+        }
+
+        /// <summary>The y a floating number really starts at under `ceiling` (FloatText's rule; the same y again gives itself back).</summary>
+        public static float FloatStartY(float y, float size, string tag, float ceiling, out float rise)
+        {
+            var tagAbove = size * 0.9f;
+            var tagHalf = TagHalf(tag, size);
+            rise = 1f;
+            if (!float.IsNegativeInfinity(ceiling))
+            {
+                // The lowest centre that starts the number (at its biggest, popping in) and its tag under the ceiling.
+                var minY = ceiling + FloatHalf * size * FloatPop;
+                if (tag != null) minY = Mathf.Max(minY, ceiling + tagHalf + tagAbove);
+                // Too high: mirrored below the line, so later hits of a combo spread downward instead of piling on it.
+                if (y < minY) y = minY + (minY - y);
+                // The drift up stops at the ceiling: cut short (number and tag alike) where it would reach it, and started
+                // lower when even the shortest drift would.
+                float Room(float top) => tag == null ? top : Mathf.Min(top, (y - tagAbove - tagHalf - ceiling) / TagRise);
+                y = Mathf.Max(y, ceiling + FloatHalf * size + MinRise * FloatRise);
+                if (tag != null) y = Mathf.Max(y, ceiling + tagAbove + tagHalf + MinRise * TagRise);
+                rise = Mathf.Clamp(Room((y - FloatHalf * size - ceiling) / FloatRise), MinRise, 1);
+            }
+            return y;
+        }
+
+        /// <summary>A gold tag line ("WEAK! COMBO!") tilted up, its centre at (x, y), with a hard dark outline around it.</summary>
+        static VisualElement OutlinedTag(VisualElement parent, float x, float y, string tag, float size, out List<Label> copies, out Label face)
+        {
+            var box = new VisualElement { pickingMode = PickingMode.Ignore };
+            Place(box, x, y);
+            box.style.rotate = new Rotate(-8);
+            parent.Add(box);
+            var d = TagOutline * size / 25f;
+            copies = new List<Label>();
+            for (int k = 0; k < TagCopies; k++)
+            {
+                var a = k * Mathf.PI * 2 / TagCopies;
+                var c = Text(box, d * Mathf.Cos(a), d * Mathf.Sin(a), tag, size, TagInk, true, 0.5f, 0.5f);
+                // A little fuller, so the ring has no gaps between the copies.
+                c.style.unityTextOutlineWidth = 0.6f;
+                c.style.unityTextOutlineColor = TagInk;
+                copies.Add(c);
+            }
+            face = Text(box, 0, 0, tag, size, Palette.TextGold, true, 0.5f, 0.5f);
+            return box;
         }
 
         public static string Css(Color c) => "#" + ColorUtility.ToHtmlStringRGB(c);
@@ -220,6 +301,7 @@ namespace Drakepg
             style.alignItems = Align.Center;
             sheet = new Felt.PatchView(Felt.Patch.Button(), seed).Fill();
             Add(sheet);
+            still = new StillHit(this, width, height);
             label = new Label(text) { pickingMode = PickingMode.Ignore };
             label.style.fontSize = fontSize;
             label.style.color = Felt.Brown;
@@ -253,9 +335,8 @@ namespace Drakepg
                 down = false;
                 Paint();
                 if (!enabled || !was || GameRoot.I.Screen?.InputEnabled == false) return;
-                Sfx.Play("click");
                 e.StopPropagation();
-                this.onClick?.Invoke();
+                Sfx.Press(this.onClick);
             });
             Paint();
             parent?.Add(this);
@@ -277,10 +358,17 @@ namespace Drakepg
             var dark = Felt.IsDark(cloth);
             label.style.color = dark ? Felt.Cream : Felt.Brown;
             if (sub != null) sub.style.color = dark ? Felt.Cream : Felt.BrownDim;
-            style.translate = new Translate(0, !enabled ? 0 : down ? 1 : hover ? -2 : 0);
-            style.scale = new Scale(Vector3.one * (down && enabled ? 0.97f : 1));
+            var lift = !enabled ? 0 : down ? 1 : hover ? -2 : 0;
+            var scale = down && enabled ? 0.97f : 1;
+            style.translate = new Translate(0, lift);
+            style.scale = new Scale(Vector3.one * scale);
             style.opacity = enabled ? 1 : 0.5f;
+            still.Follow(new Vector2(0, lift), scale, 0);
+            // Only the still area feels the mouse (Tooltip.Attach switches the owner's picking on: off again here).
+            pickingMode = PickingMode.Ignore;
         }
+
+        readonly StillHit still;
 
         public new UiButton SetEnabled(bool on)
         {
@@ -308,6 +396,116 @@ namespace Drakepg
         public void Click()
         {
             if (enabled) onClick?.Invoke();
+        }
+
+        /// <summary>
+        /// A key pressed it (UiKeys): the same path as a mouse press, so it sounds and acts the same (Sfx.Press, nothing
+        /// while the screen takes no input or the button is off), with the press look for a moment.
+        /// </summary>
+        public void Press()
+        {
+            if (!enabled || GameRoot.I?.Screen?.InputEnabled == false) return;
+            down = true;
+            Paint();
+            schedule.Execute(() =>
+            {
+                down = false;
+                Paint();
+            }).StartingIn(110);
+            Sfx.Press(onClick);
+        }
+
+        VisualElement keyTag, ring;
+        static readonly Color PickedRim = Design.Hex(0xc9a227);
+
+        /// <summary>How far a key tag sticks out above its button's top edge.</summary>
+        public const float TagRise = 9;
+
+        /// <summary>
+        /// The key that presses it, drawn as the fight buttons draw theirs: an ink dot with the letter at the top-left corner
+        /// (`beside`: left of the button, for small ones like "+" and Undo). Null takes it away.
+        /// </summary>
+        public UiButton KeyTag(string text, bool beside = false)
+        {
+            keyTag?.RemoveFromHierarchy();
+            keyTag = null;
+            if (string.IsNullOrEmpty(text)) return this;
+            if (beside)
+            {
+                const float size = 22;
+                keyTag = Felt.SewnButton(this, -size - 8, (height - size) / 2, text, size, 15);
+            }
+            else keyTag = Felt.SewnButton(this, -7, -TagRise, text, 26, 15);
+            return this;
+        }
+
+        public string KeyTagText => keyTag?.Q<Label>()?.text;
+
+        /// <summary>The picked one of a row the arrows move (UiKeys.Row): a gold frame around it.</summary>
+        public bool Picked
+        {
+            get => ring != null && ring.style.display != DisplayStyle.None;
+            set
+            {
+                if (ring == null)
+                {
+                    if (!value) return;
+                    ring = new VisualElement { pickingMode = PickingMode.Ignore, name = "picked" };
+                    Ui.Place(ring, -7, -7);
+                    Ui.Size(ring, width + 14, height + 14);
+                    Ui.Round(ring, 12);
+                    Ui.Border(ring, 3.5f, PickedRim);
+                    Insert(0, ring);
+                }
+                ring.style.display = value ? DisplayStyle.Flex : DisplayStyle.None;
+                hover = value;
+                Paint();
+            }
+        }
+    }
+
+    /// <summary>
+    /// The part of a button that feels the mouse, kept where the button rests (his note 9, 2026-12-07: "close button is
+    /// jumping up and down and twitches"). A button that lifts or shrinks under the mouse took its own edge out from under a
+    /// mouse resting near that edge, dropped back, and lifted again, every frame or two. This invisible child undoes the
+    /// button's move (lift, press, shrink and turn), so the area that feels the mouse stays the resting one whatever the
+    /// button shows; the button still gets the mouse's events (they come up from its child). The button itself is not
+    /// picked (`PickingMode.Ignore`, set again on every repaint): picked at its lifted place it kept a hover alive in the
+    /// lip above its resting top edge, and a press there moved it down from under the mouse and lost the click.
+    /// </summary>
+    public class StillHit : VisualElement
+    {
+        public StillHit(VisualElement owner, float width, float height)
+        {
+            name = "still hit";
+            pickingMode = PickingMode.Position;
+            style.position = Position.Absolute;
+            style.left = 0;
+            style.top = 0;
+            style.width = width;
+            style.height = height;
+            style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
+            owner.Insert(0, this);
+        }
+
+        /// <summary>
+        /// What undoes its owner's move about the same middle: `translate` and `scale` on an owner that rests turned by
+        /// `rotate` degrees (UI Toolkit applies translate, then the turn, then the scale). The turn is part of the resting
+        /// place and stays; the move is undone by 1 / scale and the translate turned back and shrunk: -R⁻¹·t / s.
+        /// </summary>
+        public static (Vector2 translate, float scale) Undo(Vector2 translate, float scale, float rotate)
+        {
+            var s = Mathf.Abs(scale) < 1e-4f ? 1e-4f : scale;
+            var back = Quaternion.Euler(0, 0, -rotate) * new Vector3(translate.x, translate.y, 0);
+            return (-new Vector2(back.x, back.y) / s, 1 / s);
+        }
+
+        /// <summary>Keep to the resting place after the owner (resting turned by `rotate`) moved by `translate` and `scale`.</summary>
+        public void Follow(Vector2 translate, float scale, float rotate)
+        {
+            var (t, s) = Undo(translate, scale, rotate);
+            style.translate = new Translate(t.x, t.y);
+            style.scale = new Scale(new Vector3(s, s, 1));
         }
     }
 
@@ -339,7 +537,7 @@ namespace Drakepg
             inner = width - 6;
             chip = Strip(Color.Lerp(cloth, Felt.Groove, 0.55f), height);
             fill = Strip(cloth, height);
-            label = Ui.Text(this, width / 2, height / 2, "", Mathf.Max(12, height - 8), Felt.Cream, false, 0.5f, 0.5f);
+            label = Ui.Text(this, width / 2, height / 2, "", Mathf.Max(15, height - 8), Felt.Cream, false, 0.5f, 0.5f);
             Fonts.Heavy(label);
             label.style.unityTextOutlineWidth = 0.2f;
             label.style.unityTextOutlineColor = Design.Hex(0x1a1410);
@@ -409,7 +607,8 @@ namespace Drakepg
         public static int OpenCount { get { open.RemoveAll(m => m.Closed || m.Root.panel == null); return open.Count; } }
         public static UiModal Top { get { open.RemoveAll(m => m.Closed || m.Root.panel == null); return open.Count > 0 ? open[open.Count - 1] : null; } }
 
-        public UiModal(float width, float height, string title, Action onClose = null, bool closeButton = true)
+        /// <param name="log">The panel's name in the play record (PlayLog) when the title changes (an NPC's name); else the title.</param>
+        public UiModal(float width, float height, string title, Action onClose = null, bool closeButton = true, string log = null)
         {
             Width = width;
             Height = height;
@@ -421,7 +620,7 @@ namespace Drakepg
             Root.style.backgroundColor = new Color(0.13f, 0.1f, 0.07f, 0.45f);
             parent.Add(Root);
             var left = (Design.Width - width) / 2;
-            var top = (Design.Height - height) / 2;
+            top = (Design.Height - height) / 2;
             Panel = Ui.Sheet(Root, left, top, width, height, true, Felt.Patch.Menu());
             var heading = Ui.Text(Panel, width / 2, 32, title, 30, Felt.Text, false, 0.5f, 0.5f);
             Fonts.Title(heading);
@@ -429,12 +628,19 @@ namespace Drakepg
             Ui.Place(Content, 0, 0);
             Ui.Size(Content, width, height);
             Panel.Add(Content);
-            if (closeButton && onClose != null) CloseSeal(Panel, width - 50, 12, () => Close(onClose));
-            Sfx.Play("open");
+            hasX = closeButton && onClose != null;
+            if (hasX) CloseSeal(Panel, width - 50, 12, () => Close(onClose));
+            Sfx.Menu("page");
             Root.style.opacity = 0;
             Anim.Float(0, 1, 0.15f, v => Root.style.opacity = v, Ease.Linear);
             Anim.Float(24, 0, 0.2f, v => Panel.style.top = top + v, Ease.BackOut);
             open.Add(this);
+            PlayLog.PanelOpen(this, log ?? title);
+            // Closed, or gone with its screen: either way it is off the panel.
+            Root.RegisterCallback<DetachFromPanelEvent>(e =>
+            {
+                if ((object)e.target == Root) PlayLog.PanelClose(this);
+            });
         }
 
         /// <summary>The close button: an ink dot with an X, a little bigger on hover.</summary>
@@ -450,14 +656,54 @@ namespace Drakepg
             hit.RegisterCallback<PointerUpEvent>(e =>
             {
                 if (GameRoot.I.Screen?.InputEnabled == false) return;
-                Sfx.Play("click");
                 e.StopPropagation();
-                run();
+                Sfx.Press(run);
             });
             parent.Add(hit);
         }
 
         public void Clear() => Content.Clear();
+
+        readonly bool hasX;
+        VisualElement escTag;
+
+        /// <summary>"Esc" drawn just left of the X, on its middle line (the window closes on Esc). Once; nothing without an X.</summary>
+        public UiModal EscTag()
+        {
+            if (!hasX || escTag != null) return this;
+            // The X's dot spans Width - 46 .. Width - 16, middle 31; the pill (38 wide, 26 tall) ends 8 px left of it.
+            escTag = Felt.SewnButton(Panel, Width - 86, 18, "Esc", 26, 15);
+            return this;
+        }
+
+        /// <summary>Tests and pictures: the drawn "Esc" beside the X, or null.</summary>
+        public string EscTagText => escTag?.Q<Label>()?.text;
+
+        float top;
+
+        /// <summary>The clear space every card keeps between its lowest line of text and the key tags on the buttons under it.</summary>
+        public const float TextGap = 14;
+
+        /// <summary>
+        /// How far the buttons must move down (0: none) so the text ending at `textBottom` stays `TextGap` clear of a key
+        /// tag on a button whose top is at `buttonTop` (the tag sticks out `UiButton.TagRise` above it).
+        /// </summary>
+        public static float PushFor(float textBottom, float buttonTop) =>
+            Mathf.Max(0, Mathf.Ceil(textBottom + TextGap - (buttonTop - UiButton.TagRise)));
+
+        /// <summary>How much taller the card has grown than it was made (Grow).</summary>
+        public float Grown { get; private set; }
+
+        /// <summary>The card grows `by` taller and stays centered (text that runs long pushes its buttons down by as much).</summary>
+        public void Grow(float by)
+        {
+            if (by <= 0 || Closed) return;
+            Grown += by;
+            Ui.Size(Panel, Width, Height + Grown);
+            Ui.Size(Content, Width, Height + Grown);
+            top = (Design.Height - Height - Grown) / 2;
+            Panel.style.top = top;
+        }
 
         public void Close(Action after = null)
         {
@@ -468,8 +714,18 @@ namespace Drakepg
             after?.Invoke();
         }
 
+        /// <summary>Esc's own job in this window, before closing it; true when it did something else (a talk's pages jump to the last).</summary>
+        public Func<bool> OnEscape;
+
+        /// <summary>Close as its X does: with its close action (the fight menu's resume, a card's Later), skipping Esc's own job.</summary>
+        public void CloseAsX() => Close(onClose);
+
         /// <summary>Esc: close with the close action (if it has an X button), else just close.</summary>
-        public void Escape() => Close(onClose);
+        public void Escape()
+        {
+            if (OnEscape != null && OnEscape()) return;
+            Close(onClose);
+        }
     }
 
     /// <summary>Top-left status block on a paper sheet: name, level, HP, MP, XP, gold (Hud.ts).</summary>
@@ -480,22 +736,19 @@ namespace Drakepg
         public readonly VisualElement Root;
 
         /// <summary>
-        /// What the hero is levelling toward: the next level that teaches a skill ("Level 9: Cleave"), or else the next
-        /// one that lets a book be read ("Level 11: read Frost Nova"). Null when no level ahead holds anything.
+        /// What the hero is levelling toward: the next level skill's book as the Skills button says it (Hub.NextSkill: "Unread
+        /// book: Second Wind", "War Cry book: 2 more wins", "Level 3: War Cry book"), or else the next level that lets another
+        /// book be read ("Level 11: can read the Frost Nova book"). Null when no level ahead holds anything.
         /// </summary>
         public static string NextUnlock(Rules.Player player)
         {
-            var ahead = Rules.Books.Spellbook(player).Where(e => !e.Known && e.Level > player.Level).ToList();
-            foreach (var books in new[] { false, true })
-            {
-                var pool = ahead.Where(e => (e.Group != "level") == books).ToList();
-                if (pool.Count == 0) continue;
-                var level = pool.Min(e => e.Level);
-                var names = pool.Where(e => e.Level == level).Select(e => e.Skill.Name).ToList();
-                if (!books) return $"Level {level}: {string.Join(", ", names)}";
-                return names.Count <= 2 ? $"Level {level}: read {string.Join(", ", names)}" : $"Level {level}: {names.Count} new books to read";
-            }
-            return null;
+            var levelBook = Rules.Hub.NextSkill(player);
+            if (levelBook != null) return levelBook;
+            var pool = Rules.Books.Spellbook(player).Where(e => !e.Known && e.Level > player.Level && e.Group != "level").ToList();
+            if (pool.Count == 0) return null;
+            var level = pool.Min(e => e.Level);
+            var names = pool.Where(e => e.Level == level).Select(e => e.Skill.Name).ToList();
+            return names.Count == 1 ? $"Level {level}: can read the {names[0]} book" : $"Level {level}: can read {names.Count} more skill books";
         }
 
         /// <param name="player">Given: the sheet grows a line for what the next levels bring (`NextUnlock`).</param>
@@ -503,7 +756,7 @@ namespace Drakepg
         {
             var next = player != null ? NextUnlock(player) : null;
             Root = Ui.Panel(parent, x, y, 340, next != null ? 170 : 150, 0.85f, false);
-            if (next != null) nextText = Ui.Text(Root, 170, 149, next, 14, Felt.TextDim, false, 0.5f, 0.5f);
+            if (next != null) nextText = Ui.Text(Root, 170, 149, next, 15, Felt.TextDim, false, 0.5f, 0.5f);
             nameText = Ui.Text(Root, 18, 10, "", 23, Felt.Text);
             Fonts.Title(nameText);
             goldText = Ui.Text(Root, 322, 13, "", 20, Felt.Gold, false, 1, 0);

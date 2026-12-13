@@ -559,6 +559,10 @@ namespace Drakepg
                     lines.Add(def.Element != null ? $"Element: {ElementLabel(def.Element)}" : "Element: Neutral");
                     if (def.Stats != null) lines.Add(BonusText(def.Stats));
                     if (def.Proc != null) lines.Add($"Special: {def.Proc.Name}, {N(JsMath.Round(Items.RolledProcChance(def, g) * 100))}% on Attack");
+                    // What its kind does to the plain Attack (a dagger's strikes, a staff's MP), from the kind, not per item.
+                    // It reads the main hand only (a one-handed one could sit in the off hand, where it does nothing).
+                    if (Items.AttackRule(def) is Items.AttackRuleInfo rule)
+                        lines.Add(Items.TwoHanded(def) ? rule.Text : rule.Text.Replace("Attack:", "Attack (main hand):"));
                     break;
                 }
                 case "armor":
@@ -583,6 +587,9 @@ namespace Drakepg
                     if (def.Resists != null) foreach (var kv in def.Resists) res[kv.Key] = Items.AccessoryValue(kv.Value, g);
                     var rt = ResistText(res, "Resists ");
                     if (rt != "") lines.Add(rt);
+                    if (def.Payoff != null) lines.Add(PayoffLine(def, g));
+                    // A named piece: its boon lines at its own Power roll and Sigil.
+                    lines.AddRange(Perks.GearBoonLines(def, g));
                     break;
                 }
                 case "consumable":
@@ -599,6 +606,28 @@ namespace Drakepg
             }
             return lines;
         }
+
+        /// <summary>The mark of a named piece: said once, on its card.</summary>
+        public const string OneOfAKind = "One of a kind";
+
+        /// <summary>Is it a named find (a ring or necklace with a boon of its own)?</summary>
+        public static bool IsNamed(ItemDef def) => def != null && def.IsAccessory && def.Boons != null && def.Boons.Count > 0;
+
+        /// <summary>
+        /// A piece's title and body for a hover note: its name, then its lines (a named piece leads with "One of a kind").
+        /// The one builder every icon-with-a-tooltip uses, so the lines are the card's own.
+        /// </summary>
+        public static (string title, string body) TipText(ItemDef def, GearTraits g = null)
+        {
+            var lines = new List<string>();
+            if (IsNamed(def)) lines.Add(OneOfAKind);
+            lines.AddRange(ItemLines(def, g).Where(l => !string.IsNullOrEmpty(l)));
+            return (ItemName(def, g), string.Join(((char)10).ToString(), lines));
+        }
+
+        /// <summary>A status ring's line at its Power roll: "+15% damage on a target with Burn."</summary>
+        public static string PayoffLine(ItemDef def, GearTraits g) =>
+            $"+{N(Items.AccessoryValue(def.Payoff.Bonus * 100, g ?? new GearTraits()))}% damage on a target with {Db.Status(def.Payoff.Status).Name}.";
 
         /// <summary>What a roll line adds at its quality, e.g. "+11%".</summary>
         public static string RollEffectText(ItemDef def, string key, Dictionary<string, double> rolls)
@@ -694,10 +723,10 @@ namespace Drakepg
             var worn = new HashSet<string>(equipment.Values.Where(g => g != null).Select(g => g.ItemId));
             var lines = new List<SetCardLine>
             {
-                // "Helm ✓ · Gloves · Boots ✓ · Band": worn pieces ticked.
+                // "Helm ✓ · Gloves · Boots ✓ · Band": worn pieces ticked (a no-break space keeps a tick with its name when the line wraps).
                 new SetCardLine
                 {
-                    Text = string.Join(" · ", set.Pieces.Select(id => ReplaceFirst(Db.Item(id).Name, set.Name + " ", "") + (worn.Contains(id) ? " ✓" : ""))),
+                    Text = string.Join(" · ", set.Pieces.Select(id => ReplaceFirst(Db.Item(id).Name, set.Name + " ", "") + (worn.Contains(id) ? " ✓" : ""))),
                     On = false,
                 },
             };
@@ -745,6 +774,8 @@ namespace Drakepg
             public readonly Dictionary<string, double> Defense = new Dictionary<string, double> { ["melee"] = 0, ["pierce"] = 0, ["magic"] = 0 };
             public Dictionary<string, double> Stats = new Dictionary<string, double>();
             public Dictionary<string, double> Resists = new Dictionary<string, double>();
+            /// <summary>A status ring's whole percent by status id.</summary>
+            public Dictionary<string, double> Payoffs = new Dictionary<string, double>();
         }
 
         static readonly string[] DamageTypes = { "melee", "pierce", "magic" };
@@ -786,6 +817,7 @@ namespace Drakepg
                 o.Crit += Items.AccessoryValue(def.Crit ?? 0, g, 1);
                 if (def.Resists != null)
                     foreach (var kv in def.Resists) o.Resists[kv.Key] = Get(o.Resists, kv.Key) + Items.AccessoryValue(kv.Value, g);
+                if (def.Payoff != null) o.Payoffs[def.Payoff.Status] = Items.AccessoryValue(def.Payoff.Bonus * 100, g);
             }
             return o;
         }
@@ -816,6 +848,8 @@ namespace Drakepg
             Add("Max MP", a.Mp - b.Mp);
             foreach (var k in Stat.Keys) Add(StatLabel(k), Get(a.Stats, k) - Get(b.Stats, k));
             foreach (var e in Db.Data.Elements) Add($"{ElementLabel(e)} resist", Get(a.Resists, e) - Get(b.Resists, e));
+            foreach (var s in Db.Data.Statuses)
+                if (a.Payoffs.ContainsKey(s.Id) || b.Payoffs.ContainsKey(s.Id)) Add($"Damage on {s.Name}", Get(a.Payoffs, s.Id) - Get(b.Payoffs, s.Id), "%");
             if (def.IsWeapon && equippedDef != null && equippedDef.IsWeapon)
             {
                 var was = equippedDef;
@@ -830,6 +864,20 @@ namespace Drakepg
                     });
                 }
             }
+            return lines;
+        }
+
+        /// <summary>
+        /// Boons that wearing `def` instead of what is in the slot would add (good) or take away (bad), one line each. Two pieces
+        /// with the same line (a plain ring against a plain ring: none at all) cancel out.
+        /// </summary>
+        public static List<CompareLine> BoonCompareLines(ItemDef def, GearTraits g, ItemDef equippedDef, GearTraits equippedGear)
+        {
+            var lines = new List<CompareLine>();
+            var now = IsNamed(equippedDef) ? Perks.GearBoonLines(equippedDef, equippedGear ?? new GearTraits()) : new List<string>();
+            var next = IsNamed(def) ? Perks.GearBoonLines(def, g ?? new GearTraits()) : new List<string>();
+            foreach (var l in next.Where(l => !now.Contains(l))) lines.Add(new CompareLine { Text = $"Gains: {l}", Tone = "good" });
+            foreach (var l in now.Where(l => !next.Contains(l))) lines.Add(new CompareLine { Text = $"Loses: {l}", Tone = "bad" });
             return lines;
         }
 

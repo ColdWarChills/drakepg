@@ -25,7 +25,7 @@ const HAND_WRITTEN: SkillDef[] = [
   {
     id: 'second_wind',
     name: 'Second Wind',
-    description: 'Catch your breath. Heal 25% of max HP.',
+    description: 'Catch your breath. Heal 25% of max HP plus your INT.',
     mpCost: 6,
     cooldown: 4,
     kind: 'heal',
@@ -49,6 +49,7 @@ const HAND_WRITTEN: SkillDef[] = [
     cooldown: 3,
     kind: 'damage',
     power: 2.4,
+    payoff: { status: 'expose', bonus: 0.5 },
     fx: 'heavy',
   },
   {
@@ -108,6 +109,7 @@ const HAND_WRITTEN: SkillDef[] = [
     kind: 'damage',
     power: 1.6,
     lifesteal: 0.5,
+    payoff: { status: 'expose', bonus: 1 },
   },
   {
     id: 'earthshaker',
@@ -129,7 +131,7 @@ const HAND_WRITTEN: SkillDef[] = [
     name: 'Rallying Roar',
     classId: 'warrior',
     readLevel: 11,
-    description: 'Heal 20% of max HP, then Regen for 3 turns.',
+    description: 'Heal 20% of max HP plus your INT, then Regen for 3 turns.',
     mpCost: 14,
     cooldown: 6,
     kind: 'heal',
@@ -146,6 +148,7 @@ const HAND_WRITTEN: SkillDef[] = [
     cooldown: 7,
     kind: 'damage',
     power: 4,
+    payoff: { status: 'weaken', bonus: 1 },
     fx: 'heavy',
     epic: true,
   },
@@ -165,7 +168,7 @@ const HAND_WRITTEN: SkillDef[] = [
   {
     id: 'mend',
     name: 'Mend',
-    description: 'Heal 30% of max HP.',
+    description: 'Heal 30% of max HP plus your INT.',
     mpCost: 8,
     cooldown: 3,
     kind: 'heal',
@@ -195,6 +198,7 @@ const HAND_WRITTEN: SkillDef[] = [
     damageType: 'magic',
     element: 'fire',
     power: 3,
+    payoff: { status: 'chill', bonus: 1 },
     fx: 'heavy',
   },
   {
@@ -208,6 +212,7 @@ const HAND_WRITTEN: SkillDef[] = [
     element: 'energy',
     power: 0.7,
     hits: 3,
+    payoff: { status: 'chill', bonus: 0.5 },
     applies: [{ status: 'shock', turns: 2, chance: 0.3 }],
   },
   {
@@ -260,6 +265,7 @@ const HAND_WRITTEN: SkillDef[] = [
     element: 'light',
     power: 2,
     lifesteal: 0.4,
+    payoff: { status: 'shadow_rot', bonus: 1 },
   },
   {
     id: 'shadow_hex',
@@ -323,11 +329,12 @@ const HAND_WRITTEN: SkillDef[] = [
     kind: 'damage',
     power: 0.8,
     hits: 2,
+    payoff: { status: 'poison', bonus: 0.5 },
   },
   {
     id: 'bandage',
     name: 'Bandage',
-    description: 'Heal 15% of max HP, then Regen for 3 turns.',
+    description: 'Heal 15% of max HP plus your INT, then Regen for 3 turns.',
     mpCost: 6,
     cooldown: 4,
     kind: 'heal',
@@ -365,6 +372,7 @@ const HAND_WRITTEN: SkillDef[] = [
     kind: 'damage',
     power: 2.6,
     critBonus: 0.3,
+    payoff: { status: 'expose', bonus: 0.5 },
   },
   {
     id: 'smoke_bomb',
@@ -412,6 +420,7 @@ const HAND_WRITTEN: SkillDef[] = [
     kind: 'damage',
     power: 0.5,
     hits: 5,
+    payoff: { status: 'bleed', bonus: 1 },
   },
   {
     id: 'hemorrhage',
@@ -491,7 +500,7 @@ function familySkill(shape: FamilyShape, element: Element): SkillDef {
     readLevel: BALANCE.books.levels[element],
     family: shape,
     description: `${hits} ${effect}`,
-    tip: `+${Math.round(BALANCE.books.match * 100)}% with a ${label} weapon.`,
+    tip: `+${Math.round(BALANCE.books.match * 100)}% with ${/^[AEIOU]/.test(label) ? 'an' : 'a'} ${label} weapon.`,
     mpCost: n.mpCost,
     cooldown: n.cooldown,
     kind: 'damage',
@@ -525,7 +534,7 @@ const GENERIC: SkillDef[] = [
     id: 'field_dressing',
     name: 'Field Dressing',
     readLevel: 2,
-    description: 'Patch yourself up. Heal 12% of max HP.',
+    description: 'Patch yourself up. Heal 12% of max HP plus your INT.',
     mpCost: 4,
     cooldown: 3,
     kind: 'heal',

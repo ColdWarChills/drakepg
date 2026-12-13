@@ -1,0 +1,228 @@
+{
+  "version": 17,
+  "savedAt": 1792281600000,
+  "player": {
+    "name": "Bram",
+    "level": 9,
+    "xp": 675,
+    "gold": 657,
+    "baseStats": {
+      "str": 40,
+      "int": 2,
+      "dex": 5,
+      "end": 23
+    },
+    "hp": 147,
+    "mp": 21,
+    "equipment": {
+      "weapon": {
+        "uid": "g2",
+        "itemId": "thornheart_blade",
+        "rolls": {
+          "damage": 40,
+          "crit": 40
+        }
+      },
+      "helm": {
+        "uid": "g4",
+        "itemId": "leather_cap",
+        "rolls": {
+          "defense": 40
+        }
+      },
+      "body": {
+        "uid": "g3",
+        "itemId": "leather_armor",
+        "rolls": {
+          "defense": 40
+        }
+      },
+      "gloves": {
+        "uid": "g5",
+        "itemId": "leather_gloves",
+        "rolls": {
+          "defense": 40
+        }
+      },
+      "boots": {
+        "uid": "g6",
+        "itemId": "leather_boots",
+        "rolls": {
+          "defense": 40
+        }
+      },
+      "necklace": {
+        "uid": "g9",
+        "itemId": "oak_pendant",
+        "rolls": {
+          "power": 48
+        }
+      },
+      "ring1": {
+        "uid": "g8",
+        "itemId": "copper_band",
+        "rolls": {
+          "power": 72
+        }
+      },
+      "ring2": null,
+      "spare": {
+        "uid": "g7",
+        "itemId": "iron_sword",
+        "rolls": {
+          "damage": 35
+        }
+      }
+    },
+    "inventory": [
+      {
+        "itemId": "health_potion",
+        "qty": 9
+      },
+      {
+        "itemId": "mana_potion",
+        "qty": 4
+      },
+      {
+        "itemId": "recall_scroll",
+        "qty": 5
+      },
+      {
+        "itemId": "scrap",
+        "qty": 6
+      },
+      {
+        "itemId": "stone_of_might",
+        "qty": 3
+      },
+      {
+        "itemId": "stone_of_vigor",
+        "qty": 2
+      }
+    ],
+    "gear": [
+      {
+        "uid": "g10",
+        "itemId": "leather_cap",
+        "rolls": {
+          "defense": 55
+        },
+        "plus": 2
+      },
+      {
+        "uid": "g11",
+        "itemId": "fox_ring",
+        "rolls": {
+          "power": 81
+        },
+        "locked": true
+      },
+      {
+        "uid": "g12",
+        "itemId": "iron_sword",
+        "rolls": {
+          "damage": 64,
+          "crit": 64
+        },
+        "sigil": "dusk",
+        "mods": [
+          {
+            "key": "mp",
+            "roll": 63
+          }
+        ],
+        "locked": true,
+        "isNew": true
+      }
+    ],
+    "nextUid": 13,
+    "location": {
+      "roomId": "sunken_causeway",
+      "x": 612,
+      "y": 548
+    },
+    "classId": "warrior",
+    "statPoints": 2,
+    "quests": {
+      "heart_of_thorns": {
+        "status": "done",
+        "count": 1
+      },
+      "rising_waters": {
+        "status": "active",
+        "count": 1
+      }
+    },
+    "lootPity": {
+      "fen": 7,
+      "thornwood": 3,
+      "gate_garb": 2
+    },
+    "bossGrit": {
+      "bogmother": 1
+    },
+    "seen": [
+      "skill:heavy_strike",
+      "skill:second_wind",
+      "skill:war_cry",
+      "skill:skull_splitter",
+      "skill:sunder",
+      "skill:cleave",
+      "feature:guild",
+      "skill:shield_bash"
+    ],
+    "freshSkills": [],
+    "loadout": [
+      "heavy_strike",
+      "second_wind",
+      "war_cry",
+      "skull_splitter",
+      "sunder"
+    ],
+    "visited": [
+      "road_cart",
+      "road_mill",
+      "road_gate",
+      "brindlemoor",
+      "thornwood_path",
+      "hunters_camp",
+      "fallen_oak",
+      "thornheart_hollow",
+      "fen_road",
+      "reedwatch",
+      "sunken_causeway",
+      "spire_foot"
+    ],
+    "lastTown": "reedwatch",
+    "guardsBeaten": [
+      "road_gate"
+    ],
+    "guild": {
+      "rank": 1,
+      "points": 1,
+      "board": [
+        "kill:volt_eel",
+        "kill:ash_imp",
+        "kill:spark_wisp",
+        "kill:bog_lurker"
+      ],
+      "hunts": [
+        {
+          "key": "gather:causeway",
+          "count": 1
+        }
+      ],
+      "done": 6
+    },
+    "learned": [
+      "shield_bash"
+    ],
+    "bookPity": {
+      "fen": 2
+    },
+    "tower": {
+      "best": 4,
+      "marks": 52
+    }
+  }
+}

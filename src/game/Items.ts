@@ -78,6 +78,33 @@ export function twoHanded(def: WeaponDef): boolean {
 }
 
 /**
+ * What the weapon's kind does to the plain Attack (`BALANCE.weaponAttack`), or null for a plain one (sword, axe, hammer,
+ * bare hands). `strikes`/`share`: a dagger's quick strikes, each for that share of a hit. `mp`: a staff's or wand's MP
+ * back when the Attack lands. `short`: the Attack button's line; `text`: the hover and the item card.
+ */
+export interface AttackRule {
+  strikes: number;
+  share: number;
+  mp: number;
+  short: string;
+  text: string;
+}
+
+export function attackRule(def: WeaponDef | null | undefined): AttackRule | null {
+  if (!def) return null;
+  const kind = weaponKind(def);
+  const w = BALANCE.weaponAttack;
+  if (kind === 'dagger' && w.dagger.strikes > 1) {
+    const pct = Math.round(w.dagger.share * 100);
+    return { strikes: w.dagger.strikes, share: w.dagger.share, mp: 0, short: `${w.dagger.strikes} strikes`, text: `Attack: ${w.dagger.strikes} strikes, ${pct}% each` };
+  }
+  if ((kind === 'staff' || kind === 'wand') && w.rodMp > 0) {
+    return { strikes: 1, share: 1, mp: w.rodMp, short: `+${w.rodMp} MP`, text: `Attack: +${w.rodMp} MP when it lands` };
+  }
+  return null;
+}
+
+/**
  * The hands, as the rules see them. `main`: the slot of the weapon that strikes (the main hand's, or the off hand's
  * when the main hand is empty); its damage type, element, special and Crit line are the hero's. `off`: a second
  * one-handed weapon fights along: `BALANCE.hands.offhandDamage` of its damage is added, and its stats and added lines
@@ -194,11 +221,11 @@ export function rollGear(def: GearDef, rng: Rng = defaultRng, quality?: number, 
 }
 
 /** Item grant for a dropped or rewarded item: gear gets rolled (and maybe a Sigil and mods), consumables don't. */
-export function grantFor(itemId: string, rng: Rng = defaultRng, source: DropSource = 'quest', extras = true): ItemGrant {
+export function grantFor(itemId: string, rng: Rng = defaultRng, source: DropSource = 'quest', extras: Extras = true): ItemGrant {
   const def = db.item(itemId);
   if (!isGearDef(def)) return { itemId };
-  // `extras` off: no Sigils or mods yet (they unlock in a later chapter).
-  const sigil = source === 'quest' || !extras ? undefined : rollSigil(rng, source);
+  // `extras` off: no Sigils or mods yet (they unlock in a later chapter); a tier: the rarest one open yet.
+  const sigil = source === 'quest' || !extras ? undefined : rollSigil(rng, source, extras === true ? 'eclipse' : extras);
   const grant: ItemGrant = { itemId, rolls: rollGear(def, rng, undefined, sigil) };
   if (!sigil) return grant;
   // A Sigil's extra lines: first any quality line the tier cap left out, then mods.
@@ -208,14 +235,22 @@ export function grantFor(itemId: string, rng: Rng = defaultRng, source: DropSour
   return grant;
 }
 
-/** Rarest tier is checked first, so each chance in `BALANCE.sigilChance` is its own. */
-export function rollSigil(rng: Rng, source: Exclude<DropSource, 'quest'>): SigilTier | undefined {
+/** What drops may carry: true = Sigils of every tier, false = none, a tier = Sigils up to that tier (`sigilCap`). */
+export type Extras = boolean | SigilTier;
+
+/** A tier above `cap` falls to `cap`, so a drop keeps its Sigil, only a lower one. */
+export function capSigil(tier: SigilTier, cap: SigilTier): SigilTier {
+  return SIGIL_TIERS.indexOf(tier) > SIGIL_TIERS.indexOf(cap) ? cap : tier;
+}
+
+/** Rarest tier is checked first, so each chance in `BALANCE.sigilChance` is its own. `cap`: the rarest tier open yet. */
+export function rollSigil(rng: Rng, source: Exclude<DropSource, 'quest'>, cap: SigilTier = 'eclipse'): SigilTier | undefined {
   const table = BALANCE.sigilChance[source];
   const r = rng.next();
   let edge = 0;
   for (const tier of [...SIGIL_TIERS].reverse()) {
     edge += boosted(table[tier]);
-    if (r < edge) return tier;
+    if (r < edge) return capSigil(tier, cap);
   }
   return undefined;
 }

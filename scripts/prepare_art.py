@@ -65,7 +65,10 @@ SPILL_FADE = 2.5  # ...and how fast green-dominated pixels there fade out
 MAGENTA_SPILL = {"icon_stormwatch_amulet", "mon_stormcoil", "mon_rime_acolyte", "mon_frostbinder"}
 # Processed files fixed by hand afterwards (key-color spill in steam, glows and glass). A full run skips them, so the
 # fix isn't lost; `--force` reprocesses them anyway (a new raw image for one of these: remove it from this list).
-HAND_EDITED: set[str] = set()
+HAND_EDITED: set[str] = {
+    # The pale edge pulled in by scripts/paper_edge.py (2026-12-01, the road first).
+    "mon_burrow_rat", "mon_dew_slug", "mon_hedge_pixie", "mon_millstone_crab", "mon_dusk_wraith", "mon_hedge_troll",
+}
 # Transparent sources: alpha below this (0-255) is cleared. Qwen-Image 2.1 leaves values of 1-9 over about a
 # third of the "empty" canvas, which would otherwise stretch the trim box to the whole image.
 ALPHA_FLOOR = 10
@@ -196,6 +199,32 @@ def _pose_base(key: str) -> Path | None:
     if len(parts) < 3 or parts[0] != "char" or not POSE_NAME.search(key):
         return None
     return next((p for p in RAW.glob(f"char_{parts[1]}_bare.*") if p.suffix.lower() in EXTS), None)
+
+
+def process_scene_part(src: Path, key: str) -> Path:
+    """Room layers and parts (`scene_*`, scripts/room_parts.py): made at 2x their game size, kept at that size. A
+    transparent one is trimmed to what's drawn; an opaque one (a sky) is kept whole. A `*_wheel` turns around its
+    middle in the game, so it is put on a square canvas centred on its hub (the centre of its drawn mass)."""
+    source = Image.open(src)
+    alpha = _real_alpha(source)
+    img = source.convert("RGBA" if alpha is not None else "RGB")
+    if alpha is not None and key.endswith("_wheel"):
+        a = (alpha * 255).astype(np.uint8)
+        img.putalpha(Image.fromarray(a))
+        ys, xs = np.nonzero(alpha > 0.08)
+        w = alpha[ys, xs]
+        cx, cy = (xs * w).sum() / w.sum(), (ys * w).sum() / w.sum()
+        r = int(np.ceil(np.sqrt(((xs - cx) ** 2 + (ys - cy) ** 2).max()))) + 4
+        square = Image.new("RGBA", (2 * r, 2 * r), (0, 0, 0, 0))
+        square.alpha_composite(img, (int(round(r - cx)), int(round(r - cy))))
+        img = square
+    elif alpha is not None:
+        a = (alpha * 255).astype(np.uint8)
+        img.putalpha(Image.fromarray(a))
+        img = img.crop(_trim_box(alpha))
+    out = art_file(key, RES)
+    img.save(out, quality=90, method=6)
+    return out
 
 
 def process_sprite(src: Path, key: str, max_res: int) -> Path:
@@ -362,7 +391,8 @@ def main() -> None:
         print(f"{src.name}")
         for old in [*OUT.glob(f"{key}.*"), *OUT.glob(f"{key}@*")]:
             old.unlink()
-        out = process_background(src, key, max_res) if key.startswith("bg_") else process_sprite(src, key, max_res)
+        out = (process_background(src, key, max_res) if key.startswith("bg_") else
+               process_scene_part(src, key) if key.startswith("scene_") else process_sprite(src, key, max_res))
         with Image.open(out) as done:
             print(f"  -> {out.relative_to(ROOT)} ({done.width}x{done.height}, {out.stat().st_size // 1024} KB)")
 

@@ -556,43 +556,53 @@ namespace Drakepg
         }
 
         /// <summary>A key number's dot: an ink disc with a soft shadow, 3 px of room for it.</summary>
-        public static Texture2D ButtonTexture(float size)
+        public static Texture2D ButtonTexture(float size, float width = 0)
         {
             var k = Density;
-            return Cached($"keydot|{size}|{k}", () =>
+            // `width` wider than `size`: a pill of the dot's height (a word key like "Esc"), round at both ends.
+            var length = Mathf.Max(0, width - size);
+            return Cached($"keydot|{size}|{length}|{k}", () =>
             {
                 const float pad = 3;
-                int W = Mathf.CeilToInt((size + pad * 2) * k);
+                int W = Mathf.CeilToInt((size + length + pad * 2) * k), H = Mathf.CeilToInt((size + pad * 2) * k);
                 var c = pad + size / 2;
                 var r = size * 12f / 26f;
-                var px = new Color[W * W];
-                for (int y = 0; y < W; y++)
+                var px = new Color[W * H];
+                // Distance to the pill's middle line (a point for a round dot).
+                float Dist(Vector2 p, float ox, float oy) => Vector2.Distance(p, new Vector2(Mathf.Clamp(p.x, c + ox, c + ox + length), c + oy));
+                for (int y = 0; y < H; y++)
                 {
                     for (int x = 0; x < W; x++)
                     {
                         var p = new Vector2((x + 0.5f) / k, (y + 0.5f) / k);
-                        var d = Vector2.Distance(p, new Vector2(c, c));
-                        var sd = Vector2.Distance(p, new Vector2(c + 0.8f, c + 1.8f));
+                        var d = Dist(p, 0, 0);
+                        var sd = Dist(p, 0.8f, 1.8f);
                         var col = new Color(ShadowColor.r, ShadowColor.g, ShadowColor.b, 0.4f * (1 - Smooth(r - 1.5f, r + 2f, sd)));
                         px[y * W + x] = Over(col, Ink, Mathf.Clamp01((r - d) * k + 0.5f));
                     }
                 }
-                return ToTexture(px, W, W, "key dot");
+                return ToTexture(px, W, H, "key dot");
             });
         }
 
         /// <summary>A key dot with a number on it, its top-left at (x, y) (`size` px across, plus shadow room).</summary>
-        public static VisualElement SewnButton(VisualElement parent, float x, float y, string text, float size = 26, float fontSize = 14)
+        public static VisualElement SewnButton(VisualElement parent, float x, float y, string text, float size = 26, float fontSize = 15)
         {
             const float pad = 3;
+            // A key of three letters ("Esc", "F10", "Tab") keeps its letter size (15 is the least a Steam Deck reads well)
+            // and the dots' height: the dot stretches sideways into a pill that fits the word, on the same center.
+            var width = size;
+            if (text.Length > 2)
+            {
+                width = Mathf.Max(size, Mathf.Round(text.Length * fontSize * 0.62f) + 10);
+                x -= (width - size) / 2;
+            }
             var e = new VisualElement { pickingMode = PickingMode.Ignore, name = "key" };
             e.AddToClassList(FeltPass.Keep);
             Ui.Place(e, x - pad, y - pad);
-            Ui.Size(e, size + pad * 2, size + pad * 2);
-            e.style.backgroundImage = new StyleBackground(ButtonTexture(size));
-            // A changed key can be two or three letters ("F10", "Tab"): smaller, so it stays inside the dot.
-            if (text.Length > 1) fontSize *= text.Length == 2 ? 0.86f : 0.74f;
-            var n = Ui.Text(e, pad + size / 2, pad + size / 2, text, fontSize, Cream, false, 0.5f, 0.5f);
+            Ui.Size(e, width + pad * 2, size + pad * 2);
+            e.style.backgroundImage = new StyleBackground(ButtonTexture(size, width));
+            var n = Ui.Text(e, pad + width / 2, pad + size / 2, text, fontSize, Cream, false, 0.5f, 0.5f);
             Fonts.Heavy(n);
             parent?.Add(e);
             return e;
@@ -658,7 +668,30 @@ namespace Drakepg
         static Font title, body, bold, heavy;
         static Font Load(ref Font f, string name) => f != null ? f : f = Resources.Load<Font>("Fonts/" + name);
 
-        public static void Title(VisualElement e) => Set(e, Load(ref title, "Alegreya-ExtraBold"));
+        /// <summary>
+        /// The title font, built once without the font's pair spacing: the spacing Unity reads from Alegreya ExtraBold
+        /// opens a gap of most of a space after "e" before "f" and "g" ("De feated", "Be gin"); without it those words
+        /// close up, and the other pairs move by a pixel or two at title sizes.
+        /// </summary>
+        static UnityEngine.TextCore.Text.FontAsset titleAsset;
+
+        public static void Title(VisualElement e)
+        {
+            var f = Load(ref title, "Alegreya-ExtraBold");
+            if (f == null) return;
+            if (titleAsset == null)
+            {
+                titleAsset = UnityEngine.TextCore.Text.FontAsset.CreateFontAsset(f);
+                if (titleAsset != null) titleAsset.getFontFeatures = false;
+            }
+            if (titleAsset == null)
+            {
+                Set(e, f);
+                return;
+            }
+            e.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(titleAsset));
+            e.style.unityFontStyleAndWeight = FontStyle.Normal;
+        }
         public static void Body(VisualElement e) => Set(e, Load(ref body, "AlegreyaSans-Medium"));
         public static void Bold(VisualElement e) => Set(e, Load(ref bold, "AlegreyaSans-Bold"));
         public static void Heavy(VisualElement e) => Set(e, Load(ref heavy, "AlegreyaSans-ExtraBold"));
@@ -818,11 +851,15 @@ namespace Drakepg
             var ink = dark ? Felt.Cream : Felt.Brown;
             Ui.Place(this, x - width / 2, y - height / 2);
             Ui.Size(this, width, height);
-            pickingMode = PickingMode.Position;
+            // Only its still child feels the mouse (StillHit); the events come up to it from there.
+            pickingMode = PickingMode.Ignore;
             AddToClassList(FeltPass.Keep);
             style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
             if (rotate != 0) style.rotate = new Rotate(rotate);
+            turn = rotate;
             Add(new Felt.PatchView(Felt.Patch.Button(face), seed).Fill());
+            // The area that feels the mouse stays where the button rests (StillHit, his note 9).
+            still = new StillHit(this, width, height);
 
             var column = new VisualElement { pickingMode = PickingMode.Ignore };
             Ui.Place(column, 0, 0);
@@ -869,9 +906,8 @@ namespace Drakepg
                 down = false;
                 Paint();
                 if (!enabled || !was || GameRoot.I.Screen?.InputEnabled == false) return;
-                Sfx.Play("click");
                 e.StopPropagation();
-                this.onClick?.Invoke();
+                Sfx.Press(this.onClick);
             });
             parent?.Add(this);
         }
@@ -891,10 +927,17 @@ namespace Drakepg
         void Paint()
         {
             var lift = !enabled ? 0 : down ? 3 : hover ? -3 : 0;
+            var scale = down && enabled ? 0.97f : 1;
             style.translate = new Translate(0, lift);
-            style.scale = new Scale(Vector3.one * (down && enabled ? 0.97f : 1));
+            style.scale = new Scale(Vector3.one * scale);
             style.opacity = enabled ? 1 : 0.55f;
+            still.Follow(new Vector2(0, lift), scale, turn);
+            // Tooltip.Attach switches the owner's picking on: off again here (only the still area feels the mouse).
+            pickingMode = PickingMode.Ignore;
         }
+
+        readonly StillHit still;
+        readonly float turn;
 
         public new FeltButton SetEnabled(bool on)
         {

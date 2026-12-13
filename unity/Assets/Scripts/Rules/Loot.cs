@@ -45,12 +45,26 @@ namespace Drakepg.Rules
             public ItemGrant Grant;
         }
 
-        public static Drop RollLoot(string tableId, string source, IRng rng, double misses = 0, bool extras = true)
+        /// <summary>The gear slot kind a piece is for (`MonsterDef.Favours`): weapon, an armor slot, ring or necklace; null for non-gear.</summary>
+        public static string GearKind(ItemDef def) =>
+            def.IsWeapon ? "weapon" : def.IsArmor ? def.Slot ?? "body" : def.IsAccessory ? def.Slot : null;
+
+        /// <summary>
+        /// One kill's gear. `favours` (ordinary and Elite kills only): after the tier cascade, ONE chance call only if
+        /// that tier holds a piece of that kind; on a hit the weighted pick is among those pieces. Same calls as Loot.ts.
+        /// </summary>
+        public static Drop RollLoot(string tableId, string source, IRng rng, double misses = 0, bool extras = true, string favours = null, string cap = "eclipse")
         {
             var tier = RollLootTier(tableId, source, rng, misses);
             if (tier == null) return null;
-            var entry = rng.WeightedPick(Db.LootTable(tableId).Tiers[tier], e => e.Weight ?? 1);
-            return new Drop { Tier = tier, Grant = Items.GrantFor(entry.ItemId, rng, source, extras) };
+            var pool = Db.LootTable(tableId).Tiers[tier];
+            if (favours != null)
+            {
+                var favoured = pool.Where(e => GearKind(Db.Item(e.ItemId)) == favours).ToList();
+                if (favoured.Count > 0 && rng.Chance(Db.B.Loot.Favour)) pool = favoured;
+            }
+            var entry = rng.WeightedPick(pool, e => e.Weight ?? 1);
+            return new Drop { Tier = tier, Grant = Items.GrantFor(entry.ItemId, rng, source, extras, cap) };
         }
 
         /// <summary>Exact chance per kill of each tier (and "none").</summary>
@@ -136,11 +150,20 @@ namespace Drakepg.Rules
         /// <summary>Testing rates: XP, gold and every drop chance are multiplied by this.</summary>
         public static double Rates = 1;
 
+        /// <summary>
+        /// Cheats are on for this session: the cheat menu was opened, or backtick was pressed on the new-hero screen.
+        /// Shows the "Start at" chapter picker there. Until reload, never saved.
+        /// </summary>
+        public static bool Unlocked;
+
         public static double Boosted(double p) => Math.Min(1, p * Rates);
+
+        /// <summary>The chapter a new hero starts in: the picked one with cheats on, else 1 (the prologue road).</summary>
+        public static int StartChapter(int picked) => Unlocked ? picked : 1;
 
         public static void Reset()
         {
-            God = OneHit = Elites = Lucky = AllFeatures = false;
+            God = OneHit = Elites = Lucky = AllFeatures = Unlocked = false;
             Rates = 1;
         }
     }
@@ -153,8 +176,13 @@ namespace Drakepg.Rules
             var f = Db.Feature(id);
             if (f.Disabled) return false;
             if (Cheats.AllFeatures) return true;
-            return player.Data.Quests.TryGetValue(f.UnlockedBy, out var q) && q.Status == "done";
+            if (f.UnlockedBy != null && Quests.Beaten(player, f.UnlockedBy)) return true;
+            return f.UnlockedByVisit != null && f.UnlockedByVisit.Any(room => player.Data.Visited.Contains(room));
         }
+
+        /// <summary>The rarest Sigil tier that can drop yet (Stormcoil opens Dawn, Old Snowmaw Dusk, the Frostbinder Eclipse); null before.</summary>
+        public static string SigilCap(Player player) =>
+            On(player, "sigils_eclipse") ? "eclipse" : On(player, "sigils_dusk") ? "dusk" : On(player, "sigils") ? "dawn" : null;
 
         public class News
         {
@@ -168,7 +196,7 @@ namespace Drakepg.Rules
             var seen = new HashSet<string>(player.Data.Seen);
             return new News
             {
-                Features = Db.Features().Where(f => On(player, f.Id) && !seen.Contains("feature:" + f.Id)).ToList(),
+                Features = Db.Features().Where(f => !f.Quiet && On(player, f.Id) && !seen.Contains("feature:" + f.Id)).ToList(),
                 Skills = player.KnownSkills.Where(s => !seen.Contains("skill:" + s.Id)).ToList(),
             };
         }

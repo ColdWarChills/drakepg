@@ -6,8 +6,8 @@ import { ROOMS, START } from '../data/world';
 import type { Blocker, InspectDef, MonsterDef, NpcDef, QuestDef, RoomDef, RoomExit } from '../data/types';
 import { chestBook, shopStock } from '../game/Books';
 import { cheats } from '../game/cheats';
-import { featureOn, markSeen, unseenNews } from '../game/Features';
-import { makeElite, rollElite } from '../game/Elites';
+import { featureOn, markSeen, sigilCap, unseenNews } from '../game/Features';
+import { eliteAllowed, makeElite, rollElite } from '../game/Elites';
 import { activeHunts, anyHuntReady, huntGoal, huntWantsElite, rankId, type TurnInHunt } from '../game/Guild';
 import { isLucky, makeImpling, rollLucky } from '../game/Lucky';
 import { Player } from '../game/Player';
@@ -183,6 +183,8 @@ export class RoomScene extends Phaser.Scene {
     if (data.via !== 'battle') session.restedAt = null;
     this.drawThings();
 
+    // Before the people: walking into a room can unlock a feature that brings one (the coach driver in a second town).
+    const firstVisit = visitRoom(session.player, this.room.id);
     // Some people only show up once their chapter unlocks them (Hulda and her forge).
     for (const def of this.room.npcs) if (!def.feature || featureOn(session.player, def.feature)) this.addNpc(def);
     this.spawnPlayer(data);
@@ -218,7 +220,6 @@ export class RoomScene extends Phaser.Scene {
     kb.on('keydown-SPACE', talk);
     this.input.on('pointerdown', this.onPointerDown, this);
 
-    const firstVisit = visitRoom(session.player, this.room.id);
     this.saveLocation();
     if (data.via === 'spawn' && data.recalled) {
       sfx.play(this, 'recall');
@@ -336,7 +337,7 @@ export class RoomScene extends Phaser.Scene {
     if (!taken.some((m) => isLucky(m.monsterId)) && rollLucky()) return { uid: this.nextUid++, monsterId: 'lucky_impling', ...pos };
     const monsterId = weightedPick(defaultRng, zone.encounters, (e) => e.weight).monsterId;
     const elites = taken.filter((m) => m.elite).length;
-    const elitesOn = featureOn(session.player, 'elites') || cheats.elites;
+    const elitesOn = (featureOn(session.player, 'elites') && eliteAllowed(db.monster(monsterId), session.player.level)) || cheats.elites;
     const elite = elitesOn && (elites < BALANCE.elite.maxPerRoom || cheats.elites) ? rollElite(defaultRng, questWantsElite(session.player) || huntWantsElite(session.player)) : undefined;
     return { uid: this.nextUid++, monsterId, elite, ...pos };
   }
@@ -444,7 +445,7 @@ export class RoomScene extends Phaser.Scene {
     if (c.data.mimic) return this.springMimic(c.fig, c.data);
 
     const player = session.player;
-    const rewards = rollChestLoot(db.zone(this.room.zoneId!), undefined, featureOn(player, 'sigils'), featureOn(player, 'materials'));
+    const rewards = rollChestLoot(db.zone(this.room.zoneId!), undefined, sigilCap(player) ?? false, featureOn(player, 'materials'));
     const book = c.data.book ? chestBook(player, this.room) : null;
     if (book) rewards.items.push({ itemId: book });
     const { lost } = player.grantRewards(rewards, !!book);

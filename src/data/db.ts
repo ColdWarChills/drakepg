@@ -7,16 +7,25 @@ import { ITEMS } from './items';
 import { LOOT_TABLES } from './loot';
 import { MAP_AREAS } from './map';
 import { MONSTERS } from './monsters';
+import { PERKS } from './perks';
 import { QUESTS } from './quests';
 import { SETS } from './sets';
 import { SKILLS } from './skills';
 import { STATUSES } from './statuses';
-import { FLIGHTS, FLOORS, TWISTS, VENDOR } from './tower';
+import { FLIGHTS, FLOORS, MILESTONES, TWISTS, VENDOR } from './tower';
 import { ROOMS, ZONES } from './world';
-import type { Apply, ClassDef, ClassId, EliteAffixDef, FeatureDef, FlightDef, FloorDef, ItemDef, TwistDef, VendorDef, LootTableDef, MonsterDef, QuestDef, RecipeDef, RoomDef, SetDef, SkillDef, StatusDef, ZoneDef } from './types';
+import type { Apply, BoonDef, ClassDef, ClassId, EliteAffixDef, FeatureDef, FlightDef, FloorDef, ItemDef, TwistDef, VendorDef, LootTableDef, MilestoneDef, MonsterDef, PerkDef, QuestDef, RecipeDef, RoomDef, SetDef, SkillDef, StatusDef, ZoneDef } from './types';
 
 const GEAR_TYPES: ItemDef['type'][] = ['weapon', 'armor', 'accessory'];
 const isGearType = (t: ItemDef['type']) => GEAR_TYPES.includes(t);
+
+/** The gear slot kind a piece is for (`MonsterDef.favours`): weapon, an armor slot, ring or necklace. None for non-gear. */
+export function gearKind(def: ItemDef): MonsterDef['favours'] {
+  if (def.type === 'weapon') return 'weapon';
+  if (def.type === 'armor') return def.slot ?? 'body';
+  if (def.type === 'accessory') return def.slot;
+  return undefined;
+}
 
 /** Build an id -> def lookup and fail loudly on duplicate ids. */
 function index<T extends { id: string }>(kind: string, list: T[]): Map<string, T> {
@@ -42,6 +51,7 @@ const lootTables = index('loot table', LOOT_TABLES);
 const features = index('feature', FEATURES);
 const sets = index('set', SETS);
 const twists = index('tower twist', TWISTS);
+const perks = index('perk', PERKS);
 
 function get<T>(kind: string, map: Map<string, T>, id: string): T {
   const def = map.get(id);
@@ -63,8 +73,12 @@ export const db = {
   lootTable: (id: string): LootTableDef => get('loot table', lootTables, id),
   feature: (id: string): FeatureDef => get('feature', features, id),
   set: (id: string): SetDef => get('set', sets, id),
+  perk: (id: string): PerkDef => get('perk', perks, id),
   features: (): readonly FeatureDef[] => FEATURES,
   affixes: (): readonly EliteAffixDef[] => ELITE_AFFIXES,
+  perks: (): readonly PerkDef[] => PERKS,
+  statuses: (): readonly StatusDef[] => STATUSES,
+  hasPerk: (id: string) => perks.has(id),
   hasClass: (id: string) => classes.has(id),
   quests: (): readonly QuestDef[] => QUESTS,
   skills: (): readonly SkillDef[] => SKILLS,
@@ -77,6 +91,7 @@ export const db = {
   floors: (): readonly FloorDef[] => FLOORS,
   flights: (): readonly FlightDef[] => FLIGHTS,
   vendor: (): readonly VendorDef[] => VENDOR,
+  milestones: (): readonly MilestoneDef[] => MILESTONES,
 };
 
 /** Catch broken cross-references (e.g. a drop pointing at a deleted item) at startup. */
@@ -88,13 +103,22 @@ export function validateData(): void {
       if (isGearType(t)) throw new Error(`Monster ${m.id}: gear ${d.itemId} belongs in a loot table, not drops`);
     }
     if (m.loot) db.lootTable(m.loot);
+    if (m.favours) {
+      const tiers = m.loot ? Object.values(db.lootTable(m.loot).tiers) : [];
+      if (!tiers.some((list) => list.some((e) => gearKind(db.item(e.itemId)) === m.favours)))
+        throw new Error(`Monster ${m.id}: favours ${m.favours} but its loot table has no piece for it`);
+    }
     if (m.attacks.length === 0) throw new Error(`Monster ${m.id} has no attacks`);
     m.attacks.forEach((a) => checkApplies(a.applies));
     m.phase?.attacks?.forEach((a) => checkApplies(a.applies));
     m.immune?.forEach((id) => db.status(id));
   }
   for (const s of SKILLS) checkApplies(s.applies);
-  for (const f of FEATURES) db.quest(f.unlockedBy);
+  for (const f of FEATURES) {
+    if (!f.unlockedBy && !f.unlockedByVisit?.length) throw new Error(`Feature ${f.id} has no unlockedBy or unlockedByVisit`);
+    if (f.unlockedBy) db.quest(f.unlockedBy);
+    f.unlockedByVisit?.forEach((id) => db.room(id));
+  }
   for (const table of LOOT_TABLES) {
     for (const entries of Object.values(table.tiers)) {
       for (const e of entries) {
@@ -149,6 +173,32 @@ export function validateData(): void {
     c.skills.forEach((s) => db.skill(s.skillId));
     for (const id of c.books) if (db.skill(id).classId !== c.id) throw new Error(`Class ${c.id}: book ${id} needs classId '${c.id}'`);
     if (c.heroicBook) db.item(`book_${c.heroicBook}`);
+    // Perk pairs: known perks, a perk in at most one pair of a class, one pair per level.
+    const used = new Set<string>();
+    const levels = new Set<number>();
+    for (const pair of c.perks) {
+      if (levels.has(pair.level)) throw new Error(`Class ${c.id}: two perk pairs at level ${pair.level}`);
+      levels.add(pair.level);
+      for (const id of pair.options) {
+        db.perk(id);
+        if (used.has(id)) throw new Error(`Class ${c.id}: perk ${id} is in more than one pair`);
+        used.add(id);
+      }
+    }
+  }
+  // Boons (perks and worn pieces): a status must exist; 'any' (every status the hero puts on the enemy) only for the two kinds that read it.
+  const checkBoon = (owner: string, boon: BoonDef) => {
+    if (!('status' in boon)) return;
+    if (boon.status === 'any') {
+      if (boon.kind !== 'applyChance' && boon.kind !== 'statusTurns') throw new Error(`${owner}: a ${boon.kind} boon can't take status 'any'`);
+    } else db.status(boon.status);
+  };
+  for (const perk of PERKS) checkBoon(`Perk ${perk.id}`, perk.boon);
+  for (const item of ITEMS) if (item.type === 'accessory') for (const boon of item.boons ?? []) checkBoon(`Item ${item.id}`, boon);
+  for (const m of MILESTONES) {
+    if (!m.itemId === !m.anchors) throw new Error(`Spire milestone ${m.floor}: needs an itemId or anchors, not both`);
+    if (m.floor < 1 || m.floor > FLOORS.length) throw new Error(`Spire milestone ${m.floor}: no such floor`);
+    if (m.itemId && db.item(m.itemId).type !== 'accessory') throw new Error(`Spire milestone ${m.floor}: ${m.itemId} must be a ring or necklace`);
   }
   const npcIds = new Set(ROOMS.flatMap((r) => r.npcs.map((n) => n.id)));
   for (const q of QUESTS) {
@@ -171,6 +221,7 @@ export function validateData(): void {
   for (const r of ROOMS) {
     if (r.zoneId) db.zone(r.zoneId);
     if (r.chest?.book) db.item(`book_${r.chest.book}`);
+    if (r.chest?.prize && db.item(r.chest.prize).type !== 'accessory') throw new Error(`Room ${r.id}: chest prize ${r.chest.prize} must be a ring or necklace`);
     if (!MAP_AREAS.some((a) => a.id === r.map.area)) throw new Error(`Room ${r.id}: unknown map area ${r.map.area}`);
     const spot = `${r.map.area}:${r.map.x},${r.map.y}`;
     if (mapSpots.has(spot)) throw new Error(`Room ${r.id}: another room already sits at map spot ${spot}`);
@@ -182,7 +233,7 @@ export function validateData(): void {
     }
     for (const exit of r.exits) {
       db.room(exit.to);
-      if (exit.guarded && (!r.boss || r.boss.questId)) throw new Error(`Room ${r.id}: guarded exit to ${exit.to} needs a gate guard (a boss with no quest)`);
+      if (exit.guarded && !r.boss) throw new Error(`Room ${r.id}: guarded exit to ${exit.to} needs a boss in the room`);
       if ((exit.side === 'back' || exit.side === 'down') && exit.x === undefined) throw new Error(`Room ${r.id}: ${exit.side} exit to ${exit.to} needs an x`);
       if (exit.requiresQuest) db.quest(exit.requiresQuest);
     }

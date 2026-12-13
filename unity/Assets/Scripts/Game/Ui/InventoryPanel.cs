@@ -21,6 +21,22 @@ namespace Drakepg
         public static UiModal Open(Player player, Action onChange, Action onRecall = null) =>
             new View(player, "bag", "Inventory", new List<string>(), onChange, onRecall).Modal;
 
+        /// <summary>The filter tabs' bottom edge (the row over the grid at y 96, 40 tall), in the window's content px.</summary>
+        public const float MarkTabsBottom = 116;
+
+        /// <summary>
+        /// Where a mark's small note goes (its top-left) for a hovered cell: centred above the cell, 4 px clear; below it
+        /// instead when it would reach into the filter tabs (or past the window's top); never past the window's sides.
+        /// </summary>
+        public static Vector2 MarkNoteSpot(Rect cell, Vector2 note, float windowWidth, float tabsBottom = MarkTabsBottom)
+        {
+            const float gap = 4, margin = 8;
+            var x = Mathf.Max(margin, Mathf.Min(cell.center.x - note.x / 2, windowWidth - margin - note.x));
+            var y = cell.yMin - gap - note.y;
+            if (y < tabsBottom) y = cell.yMax + gap;
+            return new Vector2(x, y);
+        }
+
         /// <summary>Same as `Open`, named like the TS.</summary>
         public static UiModal OpenInventory(Player player, Action onChange, Action onRecall = null) => Open(player, onChange, onRecall);
 
@@ -76,7 +92,8 @@ namespace Drakepg
                 top = y - size.y * s * k;
                 // The hands that hold a weapon: as many as the class has fists for (a cover hand only hides the shaft).
                 var holding = hands.FindAll(fist => !fist.Cover);
-                if (holding.Count > (bare.Hands?.Count ?? 0)) holding.RemoveRange(bare.Hands?.Count ?? 0, holding.Count - (bare.Hands?.Count ?? 0));
+                var fists = bare.Hands?.Fists().Count ?? 0;
+                if (holding.Count > fists) holding.RemoveRange(fists, holding.Count - fists);
                 foreach (var hand in holding)
                 {
                     var hx = x + ((float)hand.X - size.x / 2) * s * k;
@@ -129,6 +146,45 @@ namespace Drakepg
         }
 
         /// <summary>
+        /// The paper hero standing in a menu, feet at (x, y), as big as HeroFigure draws today's hero (the bare art's
+        /// scale times the look's scale and `scale`), on a soft shadow. Null when it can't be drawn (then today's hero).
+        /// </summary>
+        public static VisualElement DollFigure(VisualElement parent, float x, float y, Look look, float scale = 1)
+        {
+            var bare = look?.Bare?.Find(b => b != null && Art.Has(b.Art));
+            if (bare == null) return null;
+            var size = Art.Size(Art.Get(bare.Art));
+            var k = (float)look.Scale * scale;
+            var s = Mathf.Min(Figure.ArtHeight / size.y, Figure.ArtMaxWidth / size.x);
+            return DollPicture(parent, x, y, s * k, () => Shadow(null, x, y, size.x * s * k * 0.7f, 26 * k));
+        }
+
+        /// <summary>
+        /// The paper hero's picture in a menu (DollHero.PanelPicture: the one on the screen, else one drawn standing for
+        /// this menu, freed when it closes), its feet spot at (x, y), `perPx` menu px per design px of art (the bare
+        /// art's scale). `under`: drawn first (a shadow). Null when it can't be drawn.
+        /// </summary>
+        public static VisualElement DollPicture(VisualElement parent, float x, float y, float perPx, Func<VisualElement> under = null)
+        {
+            var root = new VisualElement { pickingMode = PickingMode.Ignore, name = "paper hero" };
+            Ui.Place(root, 0, 0);
+            var tex = DollHero.PanelPicture(root, out var sprite) as Texture2D;
+            if (tex == null || sprite == null) return null;
+            if (under != null) root.Add(under());
+            var art = Art.Size(sprite);
+            float w = art.x * perPx, h = art.y * perPx;
+            var img = new VisualElement { pickingMode = PickingMode.Ignore, name = "picture" };
+            // the sprite's pivot (the feet, as on today's hero's art) on the spot
+            Ui.Place(img, x - sprite.pivot.x / sprite.rect.width * w, y - (1 - sprite.pivot.y / sprite.rect.height) * h);
+            Ui.Size(img, w, h);
+            img.style.backgroundImage = new StyleBackground(tex);
+            img.style.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Percent(100));
+            root.Add(img);
+            parent?.Add(root);
+            return root;
+        }
+
+        /// <summary>
         /// The menus' version of Figure's circle of the fist over the grip (hands without a fingers sprite): the body's own
         /// pixels inside `poly` (1x art px from the art's top-left) as a textured mesh. The art's top-left is drawn at
         /// (left, top) with `scale` UI px per 1x px.
@@ -156,8 +212,8 @@ namespace Drakepg
                         {
                             position = new Vector3(p.x * scale, p.y * scale, Vertex.nearZ),
                             tint = Color.white,
-                            uv = mesh.uvRegion.position + Vector2.Scale(mesh.uvRegion.size,
-                                new Vector2((body.rect.x + p.x * k) / tex.width, (body.rect.y + (size.y - p.y) * k) / tex.height)),
+                            // The texture's own 0..1 coordinates: the renderer remaps them into an atlas itself (Unity 6).
+                            uv = new Vector2((body.rect.x + p.x * k) / tex.width, (body.rect.y + (size.y - p.y) * k) / tex.height),
                         });
                     for (int i = 1; i + 1 < poly.Count; i++)
                     {
@@ -169,7 +225,7 @@ namespace Drakepg
             }
         }
 
-        static void Shadow(VisualElement parent, float x, float y, float w, float h)
+        static VisualElement Shadow(VisualElement parent, float x, float y, float w, float h)
         {
             var e = new VisualElement { pickingMode = PickingMode.Ignore };
             Ui.Place(e, x - w / 2, y - h / 2);
@@ -177,7 +233,8 @@ namespace Drakepg
             e.style.backgroundImage = new StyleBackground(Art.Soft);
             e.style.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Percent(100));
             e.style.unityBackgroundImageTintColor = new Color(0, 0, 0, 0.45f);
-            parent.Add(e);
+            parent?.Add(e);
+            return e;
         }
 
         /// <summary>The padlock drawn on locked gear, centered on (x, y) (lockBadge).</summary>
@@ -231,7 +288,22 @@ namespace Drakepg
             public ItemDef Def;
             public string Slot;
             public int Qty;
+            /// <summary>A piece sold this shop visit (the Sold tab): bought back for its gold.</summary>
+            public SoldPiece Sold;
             public bool IsGear => Kind == EntryKind.Gear;
+        }
+
+        /// <summary>
+        /// Which of an item card's buttons answers to E / Space / Enter: the first that isn't Lock / Unlock (Equip, Read,
+        /// Use, Buy, Sell ...), and only while the card shows the cell picked by a click or an arrow; none for a sale that
+        /// always asks (`alwaysAsks`: selling that by key would skip its question). -1: none.
+        /// </summary>
+        public static int CardKey(IList<string> labels, bool pickedCell, bool alwaysAsks)
+        {
+            if (!pickedCell || alwaysAsks) return -1;
+            for (int i = 0; i < labels.Count; i++)
+                if (labels[i] != "Lock" && labels[i] != "Unlock") return i;
+            return -1;
         }
 
         sealed class CardButton
@@ -248,6 +320,8 @@ namespace Drakepg
             const int Cols = 6, Rows = 5, PerPage = Cols * Rows;
             const float GridX = 316, GridY = 132, GridW = Cols * Cell + (Cols - 1) * Gap;
             const float CardX = 858, CardY = 70, CardW = 358, CardH = 590;
+            /// <summary>The price line, from the card's foot: high enough that the main button's key tag stays UiModal.TextGap clear of it.</summary>
+            const float PriceY = 112;
             /// <summary>The hero's equipment slot size.</summary>
             const float EqSize = 58;
             const float GhostSize = 70;
@@ -263,6 +337,12 @@ namespace Drakepg
             static readonly Color CardBg = Design.Hex(0x241d30);
             static readonly Color BarBg = Design.Hex(0x111111);
             static readonly Color NewDot = Design.Hex(0xffd34d);
+            /// <summary>An empty worn slot on the Buy tab, and a shop piece that would fill one.</summary>
+            static readonly Color Want = Design.Hex(0xd9a441);
+            static readonly Color AskRed = Design.Hex(0xc8402e);
+            static readonly Color MarkGood = Design.Hex(0x3f9a4a);
+            static readonly Color MarkOwned = Design.Hex(0x5d6b8c);
+            static readonly Color TipBg = new Color(Felt.Paper.r, Felt.Paper.g, Felt.Paper.b, 0.98f);
 
             /// <summary>The hero's equipment slots: left column armor, right column weapon and jewelry; the spare weapon beside the weapon.</summary>
             static readonly Dictionary<string, Vector2> EqPos = new Dictionary<string, Vector2>
@@ -327,6 +407,10 @@ namespace Drakepg
             List<string> statsBefore;
             /// <summary>HP and MP before a potion drunk in the bag, so the render after it fills the bars from there.</summary>
             double? hpBefore, mpBefore;
+            /// <summary>Pieces sold in this shop visit, bought back for the same gold until the shop closes (one per window, never static).</summary>
+            readonly SoldList sold = new SoldList();
+            /// <summary>The words of a cell's mark, over the cell while it is hovered.</summary>
+            VisualElement tip;
 
             static float Now => Time.realtimeSinceStartup;
             static bool InputBlocked => GameRoot.I != null && GameRoot.I.Screen?.InputEnabled == false;
@@ -338,18 +422,89 @@ namespace Drakepg
                 this.stock = stock;
                 this.onChange = onChange;
                 this.onRecall = onRecall;
-                Modal = new UiModal(W, H, title, () => { });
+                Modal = new UiModal(W, H, title, () => { }, log: mode == "bag" ? "inventory" : "shop");
                 Modal.Root.RegisterCallback<DetachFromPanelEvent>(e =>
                 {
                     if ((object)e.target != Modal.Root || finished) return;
                     finished = true;
                     CancelDragVisuals();
+                    // Leaving the shop: nothing sold can be bought back any more.
+                    sold.Clear();
                     // Everything seen while open is no longer new.
                     foreach (var g in player.Data.Gear) g.IsNew = null;
                     // Skip when the whole screen is going away (the modal wasn't closed, its screen was).
                     if (!Modal.Closed) return;
                     onChange?.Invoke();
                 });
+                // Keys: Esc closes (drawn by the X); the arrows pick a cell as a click does, E / Space / Enter press the
+                // card's main button; Tab steps the tabs (the bag's All / Weapons ..., the shop's Buy / Sell / Rework).
+                Modal.EscTag();
+                var grid = UiKeys.MakeGrid(Modal.Root, Cols, () => entries.Count, () => entries.FindIndex(e => e.Key == selected), KeyPick, TabStep, TabLive);
+                // Paged with the mouse and nothing picked on this page: the first arrow starts on this page, not page 1.
+                grid.PageStart = () => page * PerPage;
+                grid.PageSize = PerPage;
+                Render();
+            }
+
+            /// <summary>The bag's key (I) closes the bag, so in the bag Tab can't be it.</summary>
+            string[] TabLive => mode == "bag" ? new[] { "bag" } : new string[0];
+
+            /// <summary>An arrow picked cell `i`: what a click on it does (the white frame, its card), on its page.</summary>
+            void KeyPick(int i)
+            {
+                if (i < 0 || i >= entries.Count) return;
+                selected = entries[i].Key;
+                page = i / PerPage;
+                Sfx.Menu("click");
+                Render();
+            }
+
+            /// <summary>The bag's item tabs shown now.</summary>
+            List<(string tab, string label)> ItemTabs()
+            {
+                var hasMaterials = player.Data.Inventory.Any(e => Db.Item(e.ItemId).Type == "material");
+                return Tabs.Where(t => t.tab != "material" || hasMaterials || Features.On(player, "materials")).ToList();
+            }
+
+            /// <summary>The shop's tabs: Buy, Sell, Sold (once something is sold this visit), Rework.</summary>
+            List<(string mode, string label)> ShopModes()
+            {
+                var modes = new List<(string, string)> { ("buy", "Buy"), ("sell", "Sell") };
+                if (sold.Pieces.Count > 0) modes.Add(("sold", "Sold"));
+                modes.Add(("rework", "Rework"));
+                return modes;
+            }
+
+            /// <summary>Tab (+1) or Shift+Tab (-1): the next tab, as its click does; round at the ends.</summary>
+            void TabStep(int d)
+            {
+                if (mode == "bag")
+                {
+                    var tabs = ItemTabs();
+                    var at = Math.Max(0, tabs.FindIndex(t => t.tab == rememberedTab));
+                    SetTab(tabs[(at + d + tabs.Count) % tabs.Count].tab);
+                }
+                else
+                {
+                    var modes = ShopModes();
+                    var at = Math.Max(0, modes.FindIndex(m => m.mode == mode));
+                    SetMode(modes[(at + d + modes.Count) % modes.Count].mode);
+                }
+            }
+
+            void SetTab(string tab)
+            {
+                rememberedTab = tab;
+                page = 0;
+                Render();
+            }
+
+            void SetMode(string m)
+            {
+                mode = m;
+                PlayLog.PanelTab("shop:" + m);
+                page = 0;
+                selected = null;
                 Render();
             }
 
@@ -374,6 +529,11 @@ namespace Drakepg
                 return list.Where(e => Rework.ReworkLines(e.Gear).Count > 0).ToList();
             }
 
+            /// <summary>The Sold tab: this visit's sales, newest first, gear as the very piece it was.</summary>
+            List<Entry> SoldEntries() => sold.Pieces.Select((p, i) => p.Gear != null
+                ? new Entry { Kind = EntryKind.Gear, Key = "sold:" + p.Gear.Uid, Gear = p.Gear, Def = Items.GearDef(p.Gear), Sold = p }
+                : new Entry { Kind = EntryKind.Stack, Key = $"sold:{p.ItemId}:{i}", Def = Db.Item(p.ItemId), Qty = p.Qty, Sold = p }).ToList();
+
             Entry EquippedEntry(string slot)
             {
                 var g = Worn(slot);
@@ -384,7 +544,7 @@ namespace Drakepg
             {
                 var all = mode == "buy"
                     ? stock.Select(id => new Entry { Kind = EntryKind.Stock, Key = "stock:" + id, Def = Db.Item(id) }).ToList()
-                    : mode == "rework" ? ReworkEntries() : BagEntries();
+                    : mode == "rework" ? ReworkEntries() : mode == "sold" ? SoldEntries() : BagEntries();
                 // Materials live in their own pouch (no bag slots), so only their tab shows them.
                 // Scrolls and books sit with the potions under Items.
                 string TabOf(string t) => t == "scroll" || t == "book" ? "consumable" : t;
@@ -440,6 +600,9 @@ namespace Drakepg
                 cells.Clear();
                 slotViews.Clear();
                 heroView = null;
+                tip = null;
+                // Everything bought back: back to the bag.
+                if (mode == "sold" && sold.Pieces.Count == 0) mode = "sell";
                 entries = Shown();
                 if (selected != null && Find(selected) == null) selected = null;
 
@@ -447,19 +610,15 @@ namespace Drakepg
                 else RenderShopSide();
 
                 // Tabs. Materials tab once materials drop, or as soon as you carry one (a quest item).
-                var hasMaterials = player.Data.Inventory.Any(e => Db.Item(e.ItemId).Type == "material");
-                var tabs = Tabs.Where(t => t.tab != "material" || hasMaterials || Features.On(player, "materials")).ToList();
+                var tabs = ItemTabs();
                 if (!tabs.Any(t => t.tab == rememberedTab)) rememberedTab = "all";
                 for (int i = 0; i < tabs.Count; i++)
                 {
                     var t = tabs[i];
                     var active = rememberedTab == t.tab;
-                    new UiButton(c, GridX + 42 + i * 88, 96, t.label, () =>
-                    {
-                        rememberedTab = t.tab;
-                        page = 0;
-                        Render();
-                    }, 84, 40, 14, null, active ? ActiveButton : Palette.Button);
+                    var b = new UiButton(c, GridX + 42 + i * 88, 96, t.label, () => SetTab(t.tab), 84, 40, 15, null, active ? ActiveButton : Palette.Button);
+                    // In the bag Tab steps this row: its key on the row's first tab. (In the shop Tab steps Buy / Sell / Rework.)
+                    if (i == 0 && mode == "bag" && UiKeys.TabFree(TabLive)) b.KeyTag("Tab");
                 }
 
                 // Grid area (also the drop target for unequipping).
@@ -510,17 +669,25 @@ namespace Drakepg
                 ShowCard(Find(selected));
             }
 
+            /// <summary>The hero in what he wears and the worn slots around him, `dy` lower than in the bag (the shop's Buy tab).</summary>
+            void RenderWorn(float dy)
+            {
+                var c = Modal.Content;
+                // the paper hero when it is on (in the gear just put on: DollHero.PanelPicture), else today's hero in the gear
+                heroView = (DollHero.For(player) ? DollFigure(c, 150, 352 + dy, player.Look, 0.8f) : null) ?? HeroFigure(c, 150, 352 + dy, player.Look, player.Weapon, 0.8f);
+
+                foreach (var slot in HeroSlots) Slot(c, EqPos[slot].x, EqPos[slot].y + dy, EquippedEntry(slot), slot, EqSize);
+                // A filled spare slot looks like any weapon: name it.
+                if (Worn("spare") != null) Ui.Text(c, EqPos["spare"].x, EqPos["spare"].y + dy - EqSize / 2 - 3, "Spare", 15, Palette.TextDim, ax: 0.5f, ay: 1);
+                // Filled hand slots look alike: name them. An off-hand piece beside a two-handed weapon waits.
+                if (Worn("offhand") != null)
+                    Ui.Text(c, EqPos["offhand"].x, EqPos["offhand"].y + dy - EqSize / 2 - 3, player.OffhandIdle ? "Waits" : "Off hand", 15, Palette.TextDim, ax: 0.5f, ay: 1);
+            }
+
             void RenderHero()
             {
                 var c = Modal.Content;
-                heroView = HeroFigure(c, 150, 352, player.Look, player.Weapon, 0.8f);
-
-                foreach (var slot in HeroSlots) Slot(c, EqPos[slot].x, EqPos[slot].y, EquippedEntry(slot), slot, EqSize);
-                // A filled spare slot looks like any weapon: name it.
-                if (Worn("spare") != null) Ui.Text(c, EqPos["spare"].x, EqPos["spare"].y - EqSize / 2 - 3, "Spare", 12, Palette.TextDim, ax: 0.5f, ay: 1);
-                // Filled hand slots look alike: name them. An off-hand piece beside a two-handed weapon waits.
-                if (Worn("offhand") != null)
-                    Ui.Text(c, EqPos["offhand"].x, EqPos["offhand"].y - EqSize / 2 - 3, player.OffhandIdle ? "Waits" : "Off hand", 12, Palette.TextDim, ax: 0.5f, ay: 1);
+                RenderWorn(0);
 
                 var lines = StatLines();
                 var col = Flow(c);
@@ -554,7 +721,7 @@ namespace Drakepg
                     foreach (var b in set.Bonuses)
                     {
                         var on = active.Any(a => a.set.Id == id && ReferenceEquals(a.bonus, b));
-                        var bt = FlowText(col, $"({b.Pieces}) {ItemUi.SetBonusText(b)}", 13, on ? Palette.TextGood : Palette.TextDim, false, 270);
+                        var bt = FlowText(col, $"({b.Pieces}) {ItemUi.SetBonusText(b)}", 15, on ? Palette.TextGood : Palette.TextDim, false, 270);
                         bt.style.marginLeft = 8;
                         bt.style.marginBottom = 2;
                     }
@@ -593,34 +760,41 @@ namespace Drakepg
             {
                 var c = Modal.Content;
                 Ui.Text(c, 30, 70, $"Gold: {N(player.Gold)}", 26, Palette.TextGold, true);
-                var modes = new[] { ("buy", "Buy"), ("sell", "Sell"), ("rework", "Rework") };
-                for (int i = 0; i < modes.Length; i++)
+                // A Sold tab once something is sold this visit (buy it back until the shop closes).
+                var modes = ShopModes();
+                var four = modes.Count > 3;
+                // Tab steps these tabs: its key on the first one, the row 4 px in so the key stays on the sheet
+                // and Rework keeps a gap to the shelf.
+                var tabKey = UiKeys.TabFree(TabLive);
+                var dx = tabKey ? 4 : 0;
+                for (int i = 0; i < modes.Count; i++)
                 {
                     var (m, label) = modes[i];
-                    new UiButton(c, 62 + i * 96, 150, label, () =>
-                    {
-                        mode = m;
-                        page = 0;
-                        selected = null;
-                        Render();
-                    }, 90, 48, 20, null, mode == m ? ActiveButton : Palette.Button);
+                    var b = new UiButton(c, (four ? 46 + i * 72 : 62 + i * 96) + dx, 150, label, () => SetMode(m),
+                        four ? 68 : 90, 48, four ? 17 : 20, null, mode == m ? ActiveButton : Palette.Button);
+                    if (i == 0 && tabKey) b.KeyTag("Tab");
                 }
+                // Buy: the hero in what he wears, under the tabs, so each shop piece reads against it.
+                const float wornDy = 118;
+                if (mode == "buy") RenderWorn(wornDy);
                 var hint = mode == "buy" ? "Shop gear is always Standard (0%). Gear from monsters can roll better."
-                    : mode == "sell" ? "Better grades sell for more, Sigils far more. Locked items are never sold."
+                    : mode == "sell" ? "Right-click sells. Better grades and Sigils sell for more. Locked items are never sold."
+                    : mode == "sold" ? "Sold this visit: buy it back for the same gold until you leave."
                     : "Roll a line again for gold: the new value replaces the old. Each rework of a piece costs more.";
-                Ui.Text(c, 30, 196, hint, 16, Palette.TextDim, wrap: 260);
+                Ui.Text(c, 30, mode == "buy" ? 520 : 196, hint, 16, Palette.TextDim, wrap: 260);
 
                 if (mode == "sell")
                 {
-                    var junk = player.Data.Gear
-                        .Where(g => g.Locked != true && g.Sigil == null && (g.Plus ?? 0) == 0 && Items.Grade(Items.GearDef(g), g.Rolls, g.Sigil) < JunkBelow)
-                        .ToList();
+                    // Never a piece that always asks on a right click (for an empty slot, or better than worn).
+                    var junk = Shop.Junk(player, JunkBelow);
                     var value = junk.Sum(g => Items.SellValue(Items.GearDef(g), g));
                     new UiButton(c, 150, 310, "Sell junk", () =>
                     {
                         double gold = 0;
-                        foreach (var g in junk) gold += player.SellGear(g.Uid);
-                        Sfx.Play("coin");
+                        PlayLog.Cause("shop_sell");
+                        foreach (var g in junk) gold += sold.SellGear(player, g.Uid);
+                        PlayLog.ShopSell("junk", junk.Count, gold, "junk");
+                        Sfx.Menu("coin");
                         Ui.Toast($"Sold {junk.Count} item{(junk.Count > 1 ? "s" : "")} for {N(gold)} g", Palette.TextGold);
                         Changed();
                     }, 250, 60, 22, junk.Count > 0 ? $"{junk.Count} Standard/Fair · {N(value)} g" : "Nothing to sell").SetEnabled(junk.Count > 0);
@@ -635,7 +809,11 @@ namespace Drakepg
                 Ui.Size(s, size, size);
                 parent.Add(s);
                 var info = entry != null ? ItemUi.GradeInfo(entry.Def, entry.IsGear ? entry.Gear : null) : null;
-                var bg = Ui.Rect(s, 0, 0, size, size, SlotBg, 8, entry != null ? 3 : 2, info != null ? info.Frame : EmptyBorder, true);
+                // The Buy tab: an empty worn slot stands out (not the spare or the off hand, empty by choice), and so does a
+                // shop piece that would fill one.
+                var wanted = mode == "buy" && (equipSlot != null ? entry == null && equipSlot != "spare" && equipSlot != "offhand"
+                    : entry != null && entry.Kind == EntryKind.Stock && Shop.Mark(player, entry.Def) == Shop.Empty);
+                var bg = Ui.Rect(s, 0, 0, size, size, SlotBg, 8, entry != null || wanted ? 3 : 2, wanted ? Want : info != null ? info.Frame : EmptyBorder, true);
                 s.style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
                 if (equipSlot != null)
                 {
@@ -646,42 +824,74 @@ namespace Drakepg
                 if (entry == null)
                 {
                     if (equipSlot != null && Items.SlotLabels.TryGetValue(equipSlot, out var label))
-                        Ui.Text(s, size / 2, size / 2, label, 12, Palette.TextDim, ax: 0.5f, ay: 0.5f, align: TextAnchor.MiddleCenter);
+                        Ui.Text(s, size / 2, size / 2, label, 15, wanted ? Want : Palette.TextDim, ax: 0.5f, ay: 0.5f, align: TextAnchor.MiddleCenter);
                     return s;
                 }
 
                 if (entry.Key == selected) Ui.Rect(s, -4, -4, size + 8, size + 8, Color.clear, 11, 3, Color.white);
                 var iconSize = Mathf.Round(size * 0.75f);
-                var icon = ItemUi.DrawItemIcon(s, size / 2, size / 2, iconSize, entry.Def);
+                // A shop cell lifts its icon (same size) so the price fits under it instead of over its foot.
+                var stock = entry.Kind == EntryKind.Stock;
+                var icon = ItemUi.DrawItemIcon(s, size / 2, stock || entry.Sold != null ? size / 2 - 9 : size / 2, iconSize, entry.Def);
                 if (info.Sigil != null)
                 {
                     ItemUi.AnimateSigilIcon(icon, info.Sigil, iconSize);
                     Ui.Text(s, 5, size - 2, "✦", 16, ItemUi.SigilColors[info.Sigil].TextColor, true, 0, 1, stroke: true);
                 }
                 if (entry.Kind == EntryKind.Stack && entry.Qty > 1)
-                    Ui.Text(s, size / 2 + Cell / 2 - 6, size / 2 + Cell / 2 - 4, entry.Qty.ToString(), 17, null, true, 1, 1, stroke: true);
-                if (entry.Kind == EntryKind.Stock)
-                    Ui.Text(s, size / 2, size / 2 + Cell / 2 - 3, $"{N(entry.Def.Price)} g", 14, Palette.TextGold, true, 0.5f, 1, stroke: true);
+                {
+                    // On the Sold tab the price sits at the foot, so the count goes to the top right.
+                    if (entry.Sold != null) Ui.Text(s, size - 6, 4, "x" + entry.Qty, 17, null, true, 1, 0, stroke: true);
+                    else Ui.Text(s, size / 2 + Cell / 2 - 6, size / 2 + Cell / 2 - 4, entry.Qty.ToString(), 17, null, true, 1, 1, stroke: true);
+                }
+                if (stock)
+                    Ui.Text(s, size / 2, size - 1, $"{N(entry.Def.Price)} g", 15, Palette.TextGold, true, 0.5f, 1, stroke: true);
+                // The Sold tab: what buying it back costs.
+                if (entry.Sold != null)
+                    Ui.Text(s, size / 2, size - 1, $"{N(entry.Sold.Gold)} g", 15, Palette.TextGold, true, 0.5f, 1, stroke: true);
                 VisualElement newDot = null;
                 if (entry.IsGear)
                 {
                     if (entry.Gear.Locked == true) LockBadge(s, 13, 13);
                     if (entry.Gear.IsNew == true) newDot = Ui.Rect(s, size - 16, 4, 12, 12, NewDot, 6, 2, Color.black);
-                    if (equipSlot == null && info.Tier != "standard")
-                        Ui.Text(s, size / 2 + Cell / 2 - 5, size / 2 + Cell / 2 - 3, $"{N(info.Grade)}%", 12, info.TextColor, true, 1, 1, stroke: true);
+                    if (equipSlot == null && entry.Sold == null && info.Tier != "standard")
+                        Ui.Text(s, size / 2 + Cell / 2 - 5, size / 2 + Cell / 2 - 3, $"{N(info.Grade)}%", 15, info.TextColor, true, 1, 1, stroke: true);
                 }
 
-                Interactive(bg, entry, mode == "bag" && entry.IsGear, newDot);
+                // The shop's marks, in the padlock's corner (a locked piece is never sold): red on a Sell-tab piece that
+                // always asks before a right-click sale; on a Buy-tab piece worn, owned, for an empty slot or better. Words on hover.
+                string markWords = null;
+                if (equipSlot == null && mode == "sell" && entry.Kind != EntryKind.Stock && !(entry.IsGear && entry.Gear.Locked == true) && !Player.IsLevelBook(entry.Def.Id))
+                {
+                    var why = Shop.AlwaysAsk(player, entry.Def, entry.IsGear ? entry.Gear : null);
+                    if (why != null)
+                    {
+                        AskMark(s, 14, 14);
+                        markWords = "Always asks: " + AskWords(why, entry.Def);
+                    }
+                }
+                else if (equipSlot == null && stock)
+                {
+                    var mark = Shop.Mark(player, entry.Def);
+                    if (mark != null)
+                    {
+                        ShopMarkIcon(s, 14, 14, mark);
+                        markWords = MarkWords(mark, entry.Def);
+                    }
+                }
+
+                Interactive(bg, entry, mode == "bag" && entry.IsGear, newDot, markWords, new Rect(x - size / 2, y - size / 2, size, size));
                 return s;
             }
 
-            /// <summary>Hover shows the card, a click selects (double-click equips/uses), and bag gear drags.</summary>
-            void Interactive(VisualElement bg, Entry entry, bool draggable, VisualElement newDot)
+            /// <summary>Hover shows the card (and a mark's words over the cell), a click selects (double-click equips/uses), and bag gear drags.</summary>
+            void Interactive(VisualElement bg, Entry entry, bool draggable, VisualElement newDot, string markWords = null, Rect tipCell = default)
             {
                 bg.RegisterCallback<PointerEnterEvent>(_ =>
                 {
                     if (dragging) return;
                     bg.style.backgroundColor = SlotHover;
+                    ShowTip(markWords, tipCell);
                     if (entry.IsGear && entry.Gear.IsNew == true)
                     {
                         entry.Gear.IsNew = null;
@@ -692,6 +902,7 @@ namespace Drakepg
                 bg.RegisterCallback<PointerLeaveEvent>(_ =>
                 {
                     bg.style.backgroundColor = SlotBg;
+                    ShowTip(null, default);
                     if (!dragging) ShowCard(Find(selected));
                 });
                 bg.RegisterCallback<PointerDownEvent>(e =>
@@ -702,6 +913,20 @@ namespace Drakepg
                         e.StopPropagation();
                         selected = entry.Key;
                         Primary(entry);
+                        return;
+                    }
+                    // Right-click on the Sell tab sells (asking first, see RightSell); on the Sold tab it buys back.
+                    if (e.button == 1 && mode == "sell" && entry != null && entry.Kind != EntryKind.Stock && entry.Slot == null && !InputBlocked)
+                    {
+                        e.StopPropagation();
+                        selected = entry.Key;
+                        RightSell(entry, e.shiftKey);
+                        return;
+                    }
+                    if (e.button == 1 && mode == "sold" && entry?.Sold != null && !InputBlocked)
+                    {
+                        e.StopPropagation();
+                        BuyBack(entry);
                         return;
                     }
                     if (e.button != 0 || InputBlocked) return;
@@ -753,6 +978,107 @@ namespace Drakepg
 
             /// <summary>A panel-space pointer position in the modal's content coordinates (design px from the panel's top-left).</summary>
             Vector2 Local(Vector2 panelPos) => Modal.Content.WorldToLocal(panelPos);
+
+            // --- The shop's marks ---
+
+            /// <summary>A mark's words on a small note (the look of Tooltip's) by the hovered `cell`, placed by MarkNoteSpot once its size is known (null words: the note goes).</summary>
+            void ShowTip(string words, Rect cell)
+            {
+                tip?.RemoveFromHierarchy();
+                tip = null;
+                if (words == null) return;
+                // Sized by its words; `no-felt` keeps the paper pass from repainting its fill and ink.
+                tip = new VisualElement { pickingMode = PickingMode.Ignore, name = "mark-words" };
+                tip.style.backgroundColor = TipBg;
+                tip.style.paddingLeft = tip.style.paddingRight = 10;
+                tip.style.paddingTop = 4;
+                tip.style.paddingBottom = 5;
+                Ui.Round(tip, 8);
+                Ui.Border(tip, 1.5f, new Color(Felt.Trim.r, Felt.Trim.g, Felt.Trim.b, 0.9f));
+                tip.AddToClassList(FeltPass.Keep);
+                var words_ = Ui.Text(null, 0, 0, words, 16, Felt.Ink);
+                words_.style.position = Position.Relative;
+                Fonts.Body(words_);
+                tip.Add(words_);
+                // Hidden until laid out, then put by its own size (above the cell, or below it when the tabs are in the way).
+                Ui.Place(tip, cell.center.x, cell.yMin);
+                tip.style.opacity = 0;
+                var shown = tip;
+                tip.RegisterCallback<GeometryChangedEvent>(_ =>
+                {
+                    if (shown != tip) return;
+                    var size = new Vector2(shown.resolvedStyle.width, shown.resolvedStyle.height);
+                    if (float.IsNaN(size.x) || float.IsNaN(size.y)) return;
+                    var at = MarkNoteSpot(cell, size, W);
+                    shown.style.left = at.x;
+                    shown.style.top = at.y;
+                    shown.style.opacity = 1;
+                });
+                Modal.Content.Add(tip);
+            }
+
+            /// <summary>The red mark of a piece that always asks before a right-click sale, centered on (x, y).</summary>
+            static VisualElement AskMark(VisualElement parent, float x, float y) =>
+                ItemUi.Paint(parent, x - 11, y - 11, 22, 22, g =>
+                {
+                    g.FillCircle(AskRed, 0, 0, 9.5f);
+                    g.StrokeCircle(Design.Hex(0x2a2236), 1.5f, 0, 0, 9.5f);
+                    g.FillRect(Color.white, -1.5f, -6, 3, 7.5f);
+                    g.FillCircle(Color.white, 0, 4.6f, 1.9f);
+                });
+
+            /// <summary>A shop piece's mark centered on (x, y): a tick (worn), a bag (owned), a plus (empty slot), an up arrow (better).</summary>
+            static VisualElement ShopMarkIcon(VisualElement parent, float x, float y, string mark) =>
+                ItemUi.Paint(parent, x - 11, y - 11, 22, 22, g =>
+                {
+                    var fill = mark == Shop.Owned ? MarkOwned : mark == Shop.Empty ? Want : MarkGood;
+                    g.FillCircle(fill, 0, 0, 9.5f);
+                    g.StrokeCircle(Design.Hex(0x2a2236), 1.5f, 0, 0, 9.5f);
+                    var w = Color.white;
+                    switch (mark)
+                    {
+                        case Shop.Worn:
+                            g.Line(w, 2.6f, -4.5f, 0.2f, -1.2f, 3.8f);
+                            g.Line(w, 2.6f, -1.2f, 3.8f, 4.8f, -3.6f);
+                            break;
+                        case Shop.Owned:
+                            g.FillCircle(w, 0, 2, 4.4f);
+                            g.FillRect(w, -2, -5.2f, 4, 3.4f);
+                            break;
+                        case Shop.Empty:
+                            g.FillRect(w, -5.5f, -1.5f, 11, 3);
+                            g.FillRect(w, -1.5f, -5.5f, 3, 11);
+                            break;
+                        default:
+                            g.FillTriangle(w, 0, -6.5f, -5.5f, 0.5f, 5.5f, 0.5f);
+                            g.FillRect(w, -1.8f, 0, 3.6f, 6);
+                            break;
+                    }
+                });
+
+            string WornName(ItemDef def)
+            {
+                var worn = Shop.WornFor(player, def);
+                return worn != null ? Items.GearDef(worn).Name : "";
+            }
+
+            /// <summary>Why a sale always asks, in a few words.</summary>
+            string AskWords(string why, ItemDef def) => why switch
+            {
+                Shop.Sigil => "it has a Sigil",
+                Shop.Better => $"better than your {WornName(def)}",
+                Shop.Empty => "nothing worn there",
+                _ => "a skill book",
+            };
+
+            /// <summary>A shop piece's mark, in a few words.</summary>
+            string MarkWords(string mark, ItemDef def) => mark switch
+            {
+                Shop.Worn => "You wear one",
+                Shop.Owned => "One is in your bag",
+                Shop.Empty => "Nothing worn there",
+                _ => $"Better than your {WornName(def)}",
+            };
 
             /// <summary>Drag bag gear onto the hero side to equip it; drag equipped gear onto the grid to take it off.</summary>
             void StartDrag(VisualElement bg, Entry entry, Vector2 at)
@@ -838,6 +1164,7 @@ namespace Drakepg
             /// <summary>Pay and roll the line again: the new value replaces the old, unless an Anchor Stone undoes a worse roll.</summary>
             void StartRework(Gear piece, string key)
             {
+                PlayLog.Cause("rework");
                 var res = Rework.Run(player, piece, key, rng);
                 if (res == null) return;
                 var (before, after) = res.Value;
@@ -850,11 +1177,12 @@ namespace Drakepg
                     return;
                 }
                 // A worse roll and an Anchor Stone in the pouch: keep the new value (closing does that too) or undo it.
-                var ask = new UiModal(460, 290, "Rework", () => { });
+                var ask = new UiModal(460, 290, "Rework", () => { }, log: "rework_undo");
                 var c = ask.Content;
                 Ui.Text(c, 230, 100, line, 26, Palette.TextBad, true, 0.5f, 0.5f);
                 Ui.Text(c, 230, 140, $"Anchor Stones: {player.CountItem(Rework.AnchorStone)}", 16, Palette.TextDim, false, 0.5f, 0.5f);
-                new UiButton(c, 125, 215, $"Keep {N(after)}%", () => ask.Close(), 190, 60, 20);
+                // Keeping is what closing does too, so it is the keys' default; Undo spends a stone and stays the mouse's.
+                UiKeys.Confirm(new UiButton(c, 125, 215, $"Keep {N(after)}%", () => ask.Close(), 190, 60, 20));
                 new UiButton(c, 335, 215, $"Undo: {N(before)}%", () =>
                 {
                     Rework.Anchor(player, piece, key, before);
@@ -876,7 +1204,7 @@ namespace Drakepg
                     Render();
                     return;
                 }
-                Sfx.Play("equip");
+                Sfx.Menu("equip");
                 selected = entry.Gear.Uid;
                 Changed();
                 var landed = HeroSlots.FirstOrDefault(sl => Worn(sl)?.Uid == entry.Gear.Uid);
@@ -899,7 +1227,7 @@ namespace Drakepg
                     Render();
                     return;
                 }
-                Sfx.Play("equip");
+                Sfx.Menu("equip");
                 Changed();
                 foreach (var sl in new[] { "weapon", "spare" })
                     if (slotViews.TryGetValue(sl, out var view)) Land(view, EqPos[sl], EqSize);
@@ -915,12 +1243,12 @@ namespace Drakepg
                 if (!player.SwapHands())
                 {
                     statsBefore = null;
-                    Sfx.Play("denied");
+                    Sfx.Menu("denied");
                     Ui.Toast("That weapon needs both hands", Palette.TextBad);
                     Render();
                     return;
                 }
-                Sfx.Play("equip");
+                Sfx.Menu("equip");
                 Changed();
                 foreach (var sl in new[] { "weapon", "offhand" })
                     if (slotViews.TryGetValue(sl, out var view)) Land(view, EqPos[sl], EqSize);
@@ -936,11 +1264,11 @@ namespace Drakepg
                 if (!player.Unequip(slot))
                 {
                     statsBefore = null;
-                    Sfx.Play("denied");
+                    Sfx.Menu("denied");
                     Ui.Toast("Your bag is full", Palette.TextBad);
                     return;
                 }
-                Sfx.Play("equip");
+                Sfx.Menu("equip");
                 Changed();
                 // Back into the bag: it flies from the slot to its cell (when that cell is on this page).
                 if (gear != null && cells.TryGetValue(gear.Uid, out var cell)) Fly(Items.GearDef(gear), EqPos[slot], cell.at, cell.view, Cell);
@@ -964,7 +1292,7 @@ namespace Drakepg
                 flyer.style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
                 var lift = Mathf.Min(90, 30 + Vector2.Distance(a, to) * 0.18f);
                 var end = landSize * 0.75f / size;
-                Sfx.Play("whoosh");
+                Sfx.Menu("whoosh");
                 Anim.Float(0, 1, 0.3f, t =>
                 {
                     var p = Vector2.LerpUnclamped(a, to, t) + Vector2.down * Mathf.Sin(t * Mathf.PI) * lift;
@@ -1040,6 +1368,7 @@ namespace Drakepg
                 if (r == null) hpBefore = mpBefore = null;
                 if (r != null)
                 {
+                    PlayLog.Drink(def.Id, "bag", r.Value.hp, r.Value.mp);
                     Sfx.Play("heal");
                     Ui.Toast(ItemUi.RestoreText(r.Value.hp, r.Value.mp), Palette.TextGood);
                 }
@@ -1056,10 +1385,11 @@ namespace Drakepg
                 {
                     Sfx.Play("levelup");
                     Ui.Toast($"Learned {skill.Name}!", Palette.TextMagic);
+                    if (Player.IsLevelBook(def.Id)) PlayLog.BookRead(skill.Id, "bag");
                 }
                 else
                 {
-                    Sfx.Play("denied");
+                    Sfx.Menu("denied");
                     Ui.Toast(result switch
                     {
                         "class" => "Another class's book",
@@ -1072,26 +1402,149 @@ namespace Drakepg
 
             void Buy(ItemDef def)
             {
+                PlayLog.Cause("shop_buy");
                 var result = player.Buy(def.Id);
                 if (result == "ok")
                 {
-                    Sfx.Play("coin");
+                    Sfx.Menu("coin");
                     Ui.Toast($"Bought {def.Name}", Palette.TextGood);
                 }
                 else
                 {
-                    Sfx.Play("denied");
+                    Sfx.Menu("denied");
                     Ui.Toast(result == "gold" ? "Not enough gold" : "Your bag is full", Palette.TextBad);
                 }
                 Changed();
             }
 
-            void Sell(Entry entry)
+            /// <summary>The card's Sell button: one piece (one of a stack) at once, as before.</summary>
+            void Sell(Entry entry) => DoSell(entry, 1, "card");
+
+            /// <summary>Sell `qty` (gear: the piece) and keep it on the Sold tab for buying back. `via` is for the play log.</summary>
+            void DoSell(Entry entry, int qty, string via)
             {
-                var gold = entry.IsGear ? player.SellGear(entry.Gear.Uid) : entry.Kind == EntryKind.Stack ? player.SellItem(entry.Def.Id) : 0;
+                PlayLog.Cause("shop_sell");
+                var gold = entry.IsGear ? sold.SellGear(player, entry.Gear.Uid) : entry.Kind == EntryKind.Stack ? sold.SellItem(player, entry.Def.Id, qty) : 0;
                 if (gold <= 0) return;
-                Sfx.Play("coin");
-                Ui.Toast($"Sold {entry.Def.Name} for {N(gold)} g", Palette.TextGold);
+                var count = entry.IsGear ? 1 : (int)Math.Round(gold / Math.Max(1, Items.SellValue(entry.Def)));
+                PlayLog.ShopSell(entry.Def.Id, count, gold, via);
+                Sfx.Menu("coin");
+                Ui.Toast($"Sold {entry.Def.Name}{(count > 1 ? $" x{count}" : "")} for {N(gold)} g", Palette.TextGold);
+                Changed();
+            }
+
+            /// <summary>What selling `qty` of this entry fetches.</summary>
+            static double SaleValue(Entry entry, int qty) => entry.IsGear ? Items.SellValue(entry.Def, entry.Gear) : Items.SellValue(entry.Def) * qty;
+
+            /// <summary>
+            /// A right click on the Sell tab: a stack sells one (Shift: the whole stack). The first time a sheet asks, until
+            /// "Don't ask again" is ticked (Saves.SellAsk); pieces that matter always ask (Shop.AlwaysAsk). Locked pieces and
+            /// level books are never sold.
+            /// </summary>
+            void RightSell(Entry entry, bool shift)
+            {
+                if (entry.IsGear && entry.Gear.Locked == true || Player.IsLevelBook(entry.Def.Id))
+                {
+                    Sfx.Menu("denied");
+                    Ui.Toast(entry.IsGear ? "Locked: unlock it to sell it" : "Read it: it can't be sold", Palette.TextBad);
+                    Render();
+                    return;
+                }
+                var qty = entry.Kind == EntryKind.Stack && shift ? Math.Max(1, entry.Qty) : 1;
+                var why = Shop.AlwaysAsk(player, entry.Def, entry.IsGear ? entry.Gear : null);
+                if (why == null && !Saves.SellAsk)
+                {
+                    DoSell(entry, qty, "right");
+                    return;
+                }
+                AskSell(entry, qty, why);
+            }
+
+            /// <summary>
+            /// The small sheet before a right-click sale: "Sell X for N g?", Sell and Cancel. A piece that always asks says why
+            /// (with its red mark); any other carries the "Don't ask again" tick.
+            /// </summary>
+            void AskSell(Entry entry, int qty, string why)
+            {
+                Render();
+                var gold = SaleValue(entry, qty);
+                var ask = new UiModal(500, 320, "Sell", () => { }, log: "shop_sell_ask");
+                var c = ask.Content;
+                var name = ItemUi.ItemName(entry.Def, entry.IsGear ? entry.Gear : null) + (qty > 1 ? $" x{qty}" : "");
+                ItemUi.Icon(c, 70, 128, 64, entry.Def, entry.IsGear ? entry.Gear : null);
+                Ui.Text(c, 118, 128, $"Sell {name} for {N(gold)} g?", 20, Palette.Text, true, 0, 0.5f, wrap: 350);
+                var dontAsk = false;
+                if (why != null)
+                {
+                    AskMark(c, 52, 194);
+                    Ui.Text(c, 70, 194, "Always asks: " + AskWords(why, entry.Def), 16, AskRed, true, 0, 0.5f);
+                }
+                else
+                {
+                    // The tick: a box and its words, both clickable.
+                    var row = new VisualElement { name = "dont-ask" };
+                    Ui.Place(row, 40, 180);
+                    Ui.Size(row, 260, 30);
+                    c.Add(row);
+                    var box = Ui.Rect(row, 0, 3, 24, 24, Color.white, 4, 2, Design.Hex(0x6b5a2e));
+                    var check = ItemUi.Paint(box, 0, 0, 24, 24, g =>
+                    {
+                        g.Line(Design.Hex(0x3f7a3a), 3, -6, 0, -2, 5);
+                        g.Line(Design.Hex(0x3f7a3a), 3, -2, 5, 7, -6);
+                    });
+                    check.style.display = DisplayStyle.None;
+                    Ui.Text(row, 34, 15, "Don't ask again", 17, Palette.Text, false, 0, 0.5f);
+                    row.RegisterCallback<PointerDownEvent>(e =>
+                    {
+                        if (e.button != 0) return;
+                        e.StopPropagation();
+                        dontAsk = !dontAsk;
+                        check.style.display = dontAsk ? DisplayStyle.Flex : DisplayStyle.None;
+                        Sfx.Menu("click");
+                    });
+                }
+                var sell = new UiButton(c, 150, 268, "Sell", () =>
+                {
+                    if (dontAsk)
+                    {
+                        Saves.SellAsk = false;
+                        Saves.SaveSettings();
+                    }
+                    ask.Close();
+                    DoSell(entry, qty, "asked");
+                }, 170, 56, 20);
+                var cancel = new UiButton(c, 350, 268, "Cancel", () => ask.Close(), 170, 56, 20);
+                // Keys: Esc cancels. E / Space / Enter sell, but a piece that always asks (the red mark) takes them as
+                // Cancel: selling it needs the mouse.
+                if (why == null)
+                {
+                    UiKeys.Confirm(sell);
+                    UiKeys.Cancel(cancel);
+                }
+                else
+                {
+                    UiKeys.Confirm(cancel);
+                    UiKeys.Cancel(cancel, false);
+                }
+            }
+
+            /// <summary>A piece sold this visit back into the bag for the gold it fetched.</summary>
+            void BuyBack(Entry entry)
+            {
+                var piece = entry.Sold;
+                var result = sold.BuyBack(player, piece);
+                if (result == "ok")
+                {
+                    PlayLog.BuyBack(piece.ItemId, piece.Qty, piece.Gold);
+                    Sfx.Menu("coin");
+                    Ui.Toast($"Bought back {entry.Def.Name}{(piece.Qty > 1 ? $" x{piece.Qty}" : "")}", Palette.TextGood);
+                    selected = null;
+                }
+                else
+                {
+                    Sfx.Menu("denied");
+                    Ui.Toast(result == "gold" ? "Not enough gold" : "Your bag is full", Palette.TextBad);
+                }
                 Changed();
             }
 
@@ -1107,7 +1560,9 @@ namespace Drakepg
                 Ui.Rect(card, 0, 0, CardW, CardH, CardBg, 12, info?.Sigil != null ? 3 : 2, border);
                 if (entry == null || info == null)
                 {
-                    var hint = mode == "bag" ? "Hover or tap an item.\n\nDouble-click or drag gear\nonto the hero to equip it.\nRight-click to use or read." : "Hover or tap an item.";
+                    var hint = mode == "bag" ? "Hover or tap an item.\n\nDouble-click or drag gear\nonto the hero to equip it.\nRight-click to use or read."
+                        : mode == "sell" ? "Hover or tap an item.\n\nRight-click to sell.\nShift + right-click: a whole stack."
+                        : mode == "sold" ? "Hover or tap an item.\n\nRight-click to buy it back." : "Hover or tap an item.";
                     Ui.Text(card, CardW / 2, CardH / 2, hint, 18, Palette.TextDim, ax: 0.5f, ay: 0.5f, align: TextAnchor.MiddleCenter);
                     return;
                 }
@@ -1132,16 +1587,20 @@ namespace Drakepg
                 Ui.Size(iconSpace, 92, 76);
                 iconSpace.style.marginBottom = 18;
                 var head = Flow(header);
-                head.style.width = CardW - 120;
+                // The header's lines wrap inside the card: what is left of its width beside the icon.
+                const float headW = CardW - 2 * left - 92;
+                head.style.width = headW;
                 head.style.marginBottom = 10;
-                FlowText(head, ItemUi.ItemName(entry.Def, gear), 22, info.NameColor, true, CardW - 120).style.marginBottom = 2;
-                if (info.Sigil != null) FlowText(head, ItemUi.SigilLabel(info.Sigil), 17, ItemUi.SigilColors[info.Sigil].TextColor, true).style.marginBottom = 2;
+                FlowText(head, ItemUi.ItemName(entry.Def, gear), 22, info.NameColor, true, headW).style.marginBottom = 2;
+                if (info.Sigil != null) FlowText(head, ItemUi.SigilLabel(info.Sigil), 17, ItemUi.SigilColors[info.Sigil].TextColor, true, headW).style.marginBottom = 2;
+                // A named find carries its mark once, under the name.
+                if (ItemUi.IsNamed(entry.Def)) FlowText(head, ItemUi.OneOfAKind, 17, Palette.TextGold, true, headW).style.marginBottom = 2;
                 var kind = entry.Def.IsGear ? Items.KindLabel(entry.Def) : NonGearKind.TryGetValue(entry.Def.Type, out var k) ? k : entry.Def.Type;
                 // Gear shows its tier, which also sets how many modifier lines it can carry.
                 var tiered = entry.Def.IsGear ? $"Tier {entry.Def.Tier} {kind}" : kind;
                 var wornText = entry.IsGear && entry.Slot != null ? (entry.Slot == "spare" ? " · Spare" : entry.Slot == "offhand" ? " · Off hand" : entry.Slot == "weapon" ? " · Main hand" : " · Equipped") : "";
                 var sub = entry.IsGear ? $"{tiered} · {ItemUi.GradeLabel(info)}{wornText}" : entry.Kind == EntryKind.Stack ? $"{kind} · x{entry.Qty}" : tiered;
-                FlowText(head, sub, 15, Palette.TextDim);
+                FlowText(head, sub, 15, Palette.TextDim, false, headW);
 
                 Label Line(string text, Color color, float size = 16)
                 {
@@ -1152,6 +1611,13 @@ namespace Drakepg
 
                 var traits = entry.IsGear ? (GearTraits)entry.Gear : new GearTraits();
                 foreach (var l in ItemUi.ItemLines(entry.Def, traits)) Line(l, Palette.Text);
+                // A weapon's special puts its status on the enemy through the same rules as a skill's, so the hero's bonuses change it
+                // (the card's own numbers don't say turns or ticks): said for a weapon he could swing (the hand or the bag, not the off hand or the spare).
+                if (entry.IsGear && entry.Def.IsWeapon && entry.Def.Proc != null && (entry.Slot == null || entry.Slot == "weapon"))
+                {
+                    var procNotes = SkillUi.ProcNotes(player, entry.Def.Proc);
+                    if (procNotes.Count > 0) Line("Bonus: " + string.Join(", ", procNotes), Palette.TextMagic, 15);
+                }
                 // A skill book says whether you can read it now.
                 if (Books.BookSkill(entry.Def) is SkillDef bookSkill)
                 {
@@ -1185,10 +1651,10 @@ namespace Drakepg
                         foreach (var key in Rework.ReworkLines(piece))
                         {
                             var row = Row(body, 36);
-                            new UiButton(row, 159, 15, $"Rework {ItemUi.RollLabel(key)}: {N(price)} g", () => StartRework(piece, key), 318, 30, 14)
+                            new UiButton(row, 159, 15, $"Rework {ItemUi.RollLabel(key)}: {N(price)} g", () => StartRework(piece, key), 318, 30, 15)
                                 .SetEnabled(player.Gold >= price);
                         }
-                        Line($"Anchor Stones: {player.CountItem(Rework.AnchorStone)} (undo a bad roll)", Palette.TextDim, 14);
+                        Line($"Anchor Stones: {player.CountItem(Rework.AnchorStone)} (undo a bad roll)", Palette.TextDim, 15);
                     }
                     // Mods: the blue lines.
                     foreach (var m in ItemUi.ModLines(traits))
@@ -1223,7 +1689,7 @@ namespace Drakepg
                 {
                     Row(body, 4);
                     Line(set.Title, Palette.TextGold, 15);
-                    foreach (var l in set.Lines) Line(l.Text, l.On ? Palette.TextGood : Palette.TextDim, 14);
+                    foreach (var l in set.Lines) Line(l.Text, l.On ? Palette.TextGood : Palette.TextDim, 15);
                 }
 
                 // Compare with what is worn in the slot it would go to, for gear that isn't worn.
@@ -1235,6 +1701,8 @@ namespace Drakepg
                     double StatBonus(string t) => Math.Floor(player.StatForType(t) * Db.B.StatDamageScale);
                     var piece = entry.IsGear ? entry.Gear : new Gear { Uid = "", ItemId = entry.Def.Id, Rolls = new Dictionary<string, double>() };
                     var diff = ItemUi.CompareGear(entry.Def, traits, wornDef, worn, StatBonus);
+                    // A named piece's boon (or the one it would lose) is part of the difference, so "Same as equipped" stays true.
+                    diff.InsertRange(0, ItemUi.BoonCompareLines(entry.Def, traits, wornDef, worn));
                     diff.AddRange(ItemUi.SetCompareLines(player.Data.Equipment, slot, piece));
                     Row(body, 6);
                     Line(worn != null ? $"Compared to your {wornDef.Name}:" : "Nothing equipped in that slot.", Palette.TextGold, 15);
@@ -1248,7 +1716,7 @@ namespace Drakepg
                         {
                             var y0 = labels[0].layout.y;
                             if (float.IsNaN(y0)) return;
-                            var room = Math.Max(1, (int)Math.Floor((CardH - 100 - y0) / 20));
+                            var room = Math.Max(1, (int)Math.Floor((CardH - PriceY - 8 - y0) / 20));
                             for (int i = room; i < labels.Count; i++)
                                 if (labels[i].resolvedStyle.display != DisplayStyle.None) labels[i].style.display = DisplayStyle.None;
                         });
@@ -1256,10 +1724,13 @@ namespace Drakepg
                 }
 
                 // Value and buttons.
+                // A level book is never sold, so it shows no price.
                 var valueText = entry.Kind == EntryKind.Stock
                     ? $"Price {N(entry.Def.Price)} g"
+                    : entry.Sold != null ? $"Sold for {N(entry.Sold.Gold)} g"
+                    : Player.IsLevelBook(entry.Def?.Id) ? null
                     : $"Sells for {N(entry.IsGear ? Items.SellValue(entry.Def, entry.Gear) : Items.SellValue(entry.Def))} g";
-                Ui.Text(card, left, CardH - 92, valueText, 16, Palette.TextGold);
+                if (valueText != null) Ui.Text(card, left, CardH - PriceY, valueText, 16, Palette.TextGold);
 
                 var buttons = new List<CardButton>();
                 void Add(string label, Action run, bool enabled = true) => buttons.Add(new CardButton { Label = label, Run = run, Enabled = enabled });
@@ -1294,27 +1765,44 @@ namespace Drakepg
                 {
                     Add($"Buy {N(entry.Def.Price)} g", () => Buy(entry.Def), player.Gold >= entry.Def.Price);
                 }
+                else if (mode == "sold" && entry.Sold != null)
+                {
+                    Add($"Buy back {N(entry.Sold.Gold)} g", () => BuyBack(entry), player.Gold >= entry.Sold.Gold);
+                }
                 else if (mode == "sell" && entry.Kind != EntryKind.Stock)
                 {
-                    var locked = entry.IsGear && entry.Gear.Locked == true;
+                    var locked = entry.IsGear && entry.Gear.Locked == true || Player.IsLevelBook(entry.Def?.Id);
                     Add(locked ? "Locked" : "Sell", () => Sell(entry), !locked);
                 }
-                if (entry.IsGear)
+                if (entry.IsGear && entry.Sold == null)
                 {
                     Add(entry.Gear.Locked == true ? "Unlock" : "Lock", () =>
                     {
                         player.ToggleLock(entry.Gear.Uid);
-                        Sfx.Play("click");
+                        Sfx.Menu("click");
                         Changed();
                     });
                 }
                 var bw = buttons.Count > 2 ? 104f : 150f;
                 var gap = buttons.Count > 2 ? 8f : 12f;
+                var font = 18f;
+                // Four buttons (a weapon in the bag: Equip, Off hand, As spare, Lock) share the card's width inside its edges.
+                if (buttons.Count > 3)
+                {
+                    gap = 6;
+                    bw = (CardW - 2 * 12 - (buttons.Count - 1) * gap) / buttons.Count;
+                    font = 16;
+                }
+                // The main button answers to E / Space / Enter while the card shows the picked cell (not a hovered one, not a
+                // worn piece: its first button is Unequip); a sale that always asks (the red mark) stays the mouse's.
+                var keyed = CardKey(buttons.Select(b => b.Label).ToList(), entries.Contains(entry) && entry.Key == selected,
+                    mode == "sell" && entry.Kind != EntryKind.Stock && Shop.AlwaysAsk(player, entry.Def, entry.IsGear ? entry.Gear : null) != null);
                 for (int i = 0; i < buttons.Count; i++)
                 {
                     var b = buttons[i];
                     var x = CardW / 2 + (i - (buttons.Count - 1) / 2f) * (bw + gap);
-                    new UiButton(card, x, CardH - 40, b.Label, b.Run, bw, 48, 18).SetEnabled(b.Enabled);
+                    var made = new UiButton(card, x, CardH - 40, b.Label, b.Run, bw, 48, font).SetEnabled(b.Enabled);
+                    if (i == keyed) UiKeys.Confirm(made);
                 }
             }
         }

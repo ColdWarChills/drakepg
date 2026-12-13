@@ -93,6 +93,8 @@ namespace Drakepg
             public bool Main;
             /// <summary>Damage skills: the expected damage, marked on the monster's HP bar while hovered.</summary>
             public double? Mark;
+            /// <summary>A new skill worth pressing right now (Books.GlowsNow), or the Skills button holding one: a gold rim pulses round it.</summary>
+            public bool Glow;
         }
 
         /// <summary>A fighter on screen: position, tilt and squash applied to its figure every frame.</summary>
@@ -167,9 +169,13 @@ namespace Drakepg
 
             Anim.Handle shaping;
 
+            /// <summary>The paper hero: stiff paper pieces, so no squash, stretch or breathing (its moves do the work).</summary>
+            public bool Stiff => Fig != null && Fig.IsDoll;
+
             /// <summary>Ease the body's squash/stretch to (sx, sy) and hold it (feet stay planted: the pivot is at the feet).</summary>
             public void Shape(float sx, float sy, float seconds, Ease ease = Ease.QuadOut)
             {
+                if (Stiff) return;
                 shaping?.Stop();
                 float fromX = Sx, fromY = Sy;
                 shaping = Track(Anim.Float(0, 1, seconds, t =>
@@ -182,6 +188,7 @@ namespace Drakepg
             /// <summary>Snap to (sx, sy), then spring back to normal: landings, impacts, getting hit.</summary>
             public void Squash(float sx, float sy, float seconds = 0.22f)
             {
+                if (Stiff) return;
                 shaping?.Stop();
                 Sx = sx;
                 Sy = sy;
@@ -192,6 +199,9 @@ namespace Drakepg
         readonly BattleSetup back;
         Battle battle;
         ZoneDef zone;
+        /// <summary>The room fought in (null on Spire floors), and its paper parts when it is built from them.</summary>
+        RoomDef room;
+        RoomLayers layers;
         MonsterDef monster;
         Fighter hero, foe;
         FeltBar playerHp, playerMp, enemyHp;
@@ -202,6 +212,8 @@ namespace Drakepg
         readonly List<string> log = new List<string>();
         VisualElement menu;
         List<MenuButton> menuButtons = new List<MenuButton>();
+        /// <summary>The list on the buttons now ("main", "skills", "items"; null while a turn plays): Esc in a list goes back.</summary>
+        string menuShown;
         /// <summary>The holder of the button just used (it punches out while the others drop away).</summary>
         VisualElement pressedHolder;
         /// <summary>Status chips already on screen (side -> ids), so only new ones pop in.</summary>
@@ -234,9 +246,13 @@ namespace Drakepg
         Anim.Handle dimTween;
         /// <summary>This turn's killing blows (the last hit before each "defeated").</summary>
         readonly HashSet<BattleEvent> finishers = new HashSet<BattleEvent>();
+        /// <summary>This turn's skills that already floated "COMBO!": it shows once per use, on the first hit that fed on the status.</summary>
+        readonly HashSet<string> comboTagged = new HashSet<string>();
         Anim.Handle recoil;
         int comboHits;
         float enemyTextShift;
+        /// <summary>The highest y a hit number's text may start at on each side: under the sheet and its status chips.</summary>
+        float heroTextCeiling = float.NegativeInfinity, enemyTextCeiling = float.NegativeInfinity;
         /// <summary>Statuses as shown so far during playback (status id -> turns). The battle itself is already a turn ahead.</summary>
         readonly Dictionary<string, List<KeyValuePair<string, int>>> shown = new Dictionary<string, List<KeyValuePair<string, int>>>
         {
@@ -249,8 +265,41 @@ namespace Drakepg
         Blood MonsterBlood => monster.Look.Blood;
         /// <summary>The monster as paper (`Paper.On`, on unless switched off in the cheat menu), else null.</summary>
         Paper paper;
+        /// <summary>Statuses shown on the fighters' bodies while they last (Fx/FxStatusLooks.cs), kept in step with the chips.</summary>
+        Fx.StatusLooks statusLooks;
         /// <summary>Sorting order of things lying on the ground (splats, pools): under the fighters.</summary>
         static int GroundOrder => Design.Depth(GroundY) - 60;
+
+        /// <summary>
+        /// The paper hero (the "Paper hero" option, the moves baked: DollHero.For), else null: today's hero. It plays its
+        /// moves on the beats the blows below give it (melee and pierce blows the attack, magic the cast: StyleOf picks
+        /// slash or bolt by damage type); its figure shows the picture it draws, in the hero's gear.
+        /// </summary>
+        DollHero heroDoll;
+        bool heroDollTried;
+
+        /// <summary>The paper hero, if this fighter is the hero and fights as it.</summary>
+        DollHero Doll(Fighter f) => f != null && f == hero ? heroDoll : null;
+
+        /// <summary>The hero's figure: the paper hero's picture when it fights as one, else today's hero with the weapon.</summary>
+        Figure HeroFigure(float x, ItemDef weapon, string sigil)
+        {
+            if (!heroDollTried)
+            {
+                heroDollTried = true;
+                if (DollHero.For(Session.Player))
+                {
+                    var holder = new GameObject("paper hero");
+                    holder.transform.SetParent(World, false);
+                    heroDoll = DollHero.Make(holder.transform);
+                    // dressed here, as each figure is made: a weapon swap shows when the spin rebuilds the figure
+                    if (heroDoll != null) heroDoll.FollowGear = false;
+                }
+            }
+            heroDoll?.Refresh();
+            return heroDoll != null ? Figure.CreateDoll(World, x, GroundY, PlayerLook, heroDoll.Sprite)
+                : Figure.Create(World, x, GroundY, PlayerLook, 1, weapon, sigil);
+        }
 
         public BattleScreen(BattleSetup setup) => back = setup;
 
@@ -265,17 +314,35 @@ namespace Drakepg
             else if (monster.IsHeroic) battle.RewardScale = Db.B.Heroic.Rewards;
             // A boss no quest wants is a rematch, except a gate guard: that's only ever fought until beaten.
             else if (monster.Boss && !Quests.NeedsKill(Session.Player, monster.Id) && !Travel.IsGuard(Db.Room(back.RoomId))) battle.RewardScale = Db.B.BossRepeatRewards;
+            // The gate guard's fight is the tutorial: low HP points at the potion, and the potion refills HP and MP (his note 3, 2026-12-06).
+            // A hero out of health potions gets one, so the fight can't be failed for lack of it.
+            var guardRoom = back.TowerFloor == 0 && Db.HasRoom(back.RoomId) ? Db.Room(back.RoomId) : null;
+            var potionGiven = false;
+            if (guardRoom != null && Travel.IsGuard(guardRoom) && !Session.Player.Data.GuardsBeaten.Contains(back.RoomId))
+            {
+                battle.Tutorial = true;
+                // Said in the fight's log, so the potion doesn't just appear.
+                potionGiven = Session.Player.CountItem("health_potion") == 0;
+                if (potionGiven) Session.Player.AddItem("health_potion", 1);
+            }
             busy = true;
 
             // Tower floors are fought in the Spire's hall for their flight.
             var background = back.TowerFloor > 0 ? Tower.FlightOf(back.TowerFloor).Background ?? zone.Background : zone.Background;
-            Backdrop.Draw(World, background, zone.Backdrop, BgRaise);
+            // A room built from paper parts is fought in its own parts (still, the moving ones moving), lit by its light.
+            room = back.TowerFloor > 0 || !Db.HasRoom(back.RoomId) ? null : Db.Room(back.RoomId);
+            // The paper theatre test (World/Stage3D.cs, off unless Stage3D.On): the Thornheart fight only.
+            var stage = back.TowerFloor == 0 && monster.Id == "thornheart" ? Stage3D.Begin(this, GroundY, -150, Design.Width / 2) : null;
+            if (room?.Scene != null) layers = RoomLayers.Build(World, room.Scene, Design.Width / 2, BgRaise);
+            else Backdrop.Draw(World, background, zone.Backdrop, BgRaise);
             var foeFigure = Figure.Create(World, Design.Width + 200, GroundY, monster.Look, -1);
+            foeFigure.SetLight(Figure.LightOf(room));
             Stage(foeFigure);
-            hero = new Fighter { Fig = Figure.Create(World, -200, GroundY, PlayerLook, 1, Session.Player.Weapon, Session.Player.WeaponSigil), X = -200, Base = (float)PlayerLook.Scale * StageScale };
+            hero = new Fighter { Fig = HeroFigure(-200, Session.Player.Weapon, Session.Player.WeaponSigil), X = -200, Base = (float)PlayerLook.Scale * StageScale };
+            hero.Fig.SetLight(Figure.LightOf(room));
             hero.Fig.EnableBend();
             hero.ReadWeapons();
-            if (Session.Player.WeaponSigil != null) Fx.SigilGlow(hero.Fig, Session.Player.WeaponSigil);
+            if (Session.Player.WeaponSigil != null && heroDoll == null) Fx.SigilGlow(hero.Fig, Session.Player.WeaponSigil);
             if (monster.Elite != null || monster.Lucky)
             {
                 var color = monster.Lucky ? LuckyGlow : EliteGlow;
@@ -296,6 +363,7 @@ namespace Drakepg
             foe.ReadWeapons();
             hero.Apply();
             foe.Apply();
+            if (stage != null) Stage3DSetup.Fight(stage, layers, () => hero?.Fig, () => foe?.Fig);
 
             heroHud = UiMotion.Layer(Root, "hero-hud");
             enemyHud = UiMotion.Layer(Root, "enemy-hud");
@@ -308,7 +376,9 @@ namespace Drakepg
             DrawBottomPanel();
             Anim.Speed = Saves.BattleSpeed;
             DrawSpeedButton();
+            DrawMenuButton();
             RefreshBars(false);
+            statusLooks = new Fx.StatusLooks(World);
             // A tower twist's starting statuses show from the first moment.
             if (battle.StartEvents.Count > 0) SyncStatuses();
             var elite = monster.Elite != null ? Db.Affix(monster.Elite.Affix) : null;
@@ -327,6 +397,8 @@ namespace Drakepg
                         : monster.Tough
                             ? $"A tough {monster.Name} (Lv {monster.Level}) blocks the way! Hit it where it is weak."
                             : $"A wild {monster.Name} (Lv {monster.Level}) appears in the {zone.Name}!");
+            if (potionGiven) PushLog("You get a Health Potion for this fight.");
+            PlayLog.FightStart(back, monster, battle.Player);
             Intro();
         }
 
@@ -360,6 +432,7 @@ namespace Drakepg
             busy = false;
             FadeIntent(true);
             ShowMenu("main", true);
+            PlayLog.Ready();
         }
 
         /// <summary>A boss's name on a red paper band that sweeps across the screen, holds, and sweeps off.</summary>
@@ -393,18 +466,61 @@ namespace Drakepg
         /// <summary>Breathing: the bent picture breathes by itself (Bend), a stiff one stretches a little.</summary>
         static void Idle(Fighter f)
         {
-            if (f.Fig != null && f.Fig.Bend != null) return;
+            if (f.Fig != null && (f.Fig.Bend != null || f.Stiff)) return;
             f.Track(Anim.Float(1, 1.03f, 0.9f, v => f.Breath = v, Ease.SineInOut, repeat: -1, yoyo: true));
         }
 
+        /// <summary>Left without an ending (a chat's Drive, play stopped): the record still closes the fight.</summary>
+        public override void Exit() => PlayLog.FightLeft(battle?.Turn ?? 0);
+
         public override void Tick(float dt)
         {
+            layers?.Tick(Design.Width / 2, dt);
+            // The fight's menu: Esc opens it (once a flash or hit pause is over), closes Options over it, or resumes. In the
+            // Skills or Items list it goes back to the main buttons first, as Esc goes back everywhere else.
+            if (InputEnabled && Keys.Pressed(Key.Escape))
+            {
+                if (!paused && !busy && UiModal.Top == null && (menuShown == "skills" || menuShown == "items")) ShowMenu("main");
+                else if (!paused) RequestPause();
+                else if (UiModal.Top != null && UiModal.Top != pauseMenu) UiModal.Top.Escape();
+                else Resume();
+            }
+            if (pauseWanted && !paused && !quitting && !finished && CanPause()) OpenPause();
+            if (paused || quitting)
+            {
+                // Still while the menu is up (whatever set the clock since, a hit pause can't end it).
+                if (paused) Anim.TimeScale = 0;
+                return;
+            }
             hero?.Apply();
             foe?.Apply();
+            if (statusLooks != null)
+            {
+                try
+                {
+                    statusLooks.Step();
+                    if (hero != null) statusLooks.Follow("player", hero.X, hero.Y, hero.Fig);
+                    if (foe != null) statusLooks.Follow("enemy", foe.X, foe.Y, foe.Fig);
+                }
+                catch (Exception ex)
+                {
+                    // Once, not every frame: the looks go off for this fight.
+                    Debug.LogWarning("drakepg: status looks off for this fight: " + ex.Message);
+                    try
+                    {
+                        statusLooks.Clear("player");
+                        statusLooks.Clear("enemy");
+                    }
+                    catch (Exception)
+                    {
+                        // Already failing: leave them.
+                    }
+                    statusLooks = null;
+                }
+            }
             // Battle speed works while a turn plays too.
             if (InputEnabled && Controls.Pressed("speed")) ToggleSpeed();
-            if (InputEnabled && leavePayout != null && Time.time >= leavePayoutFrom
-                && (Keys.Pressed(Key.Space) || Keys.Pressed(Key.Enter) || Controls.Pressed("talk"))) leavePayout();
+            if (InputEnabled) payout?.Tick();
             if (!InputEnabled || busy) return;
             for (int i = 0; i < 6; i++)
             {
@@ -482,6 +598,8 @@ namespace Drakepg
         }
 
         const float EnemyPanelX = 1280 - 14 - 430, LineX = EnemyPanelX + 48, LineStep = 30;
+        /// <summary>A status chip's height (Felt.Chip at font 15).</summary>
+        const float ChipHeight = 15 + 9;
 
         /// <summary>An info line under the enemy's HP bar: an ink icon, then the text.</summary>
         Label EnemyLine(ref float y, string icon, string rich, float size = 18, Color? color = null)
@@ -555,6 +673,9 @@ namespace Drakepg
 
             playerStatusRow = StatusRow(heroHud, 18, 16 + 122 + 12);
             enemyStatusRow = StatusRow(enemyHud, EnemyPanelX + 4, 16 + panelH + 12);
+            // Hit numbers stay 10 px clear of each row of chips (a chip is 15 + 9 px tall), the sheet's jolt on a hit included.
+            heroTextCeiling = 16 + 122 + 12 + ChipHeight + 10;
+            enemyTextCeiling = 16 + panelH + 12 + ChipHeight + 10;
             DrawIntentTag(16 + panelH);
         }
 
@@ -574,7 +695,22 @@ namespace Drakepg
         {
             public string Icon, Title, Note;
             public Color Ring;
+            /// <summary>A word in place of the icon (the favoured gear slot: there are no slot icons).</summary>
+            public string Word;
         }
+
+        static readonly Dictionary<string, string> FavourWords = new Dictionary<string, string>
+        {
+            ["weapon"] = "Weapon", ["helm"] = "Helm", ["body"] = "Body", ["gloves"] = "Gloves", ["legs"] = "Legs", ["boots"] = "Boots",
+            ["necklace"] = "Necklace", ["ring"] = "Ring",
+        };
+
+        /// <summary>The favoured slot's pieces in the hover line ("Drops rings more often").</summary>
+        static readonly Dictionary<string, string> FavourPieces = new Dictionary<string, string>
+        {
+            ["weapon"] = "weapons", ["helm"] = "helms", ["body"] = "body armor", ["gloves"] = "gloves", ["legs"] = "leg armor", ["boots"] = "boots",
+            ["necklace"] = "necklaces", ["ring"] = "rings",
+        };
 
         /// <summary>The rules this monster plays by, one badge each: Elite affix, tower twists (a Shell is its own line), its signature move, its Heroic move, its loot.</summary>
         List<BadgeInfo> Badges(EliteAffixDef affix, string heroic)
@@ -593,6 +729,12 @@ namespace Drakepg
             if (heroic != "") list.Add(new BadgeInfo { Icon = "star", Title = "Heroic", Note = m.Heroic.Text, Ring = Felt.Gold });
             if (m.Lucky && m.Loot != null) list.Add(new BadgeInfo { Icon = "bag", Title = "Lucky loot", Note = LuckyNote(), Ring = Felt.Readable(Design.Css("#ff9550")) });
             else if (m.Loot != null) list.Add(new BadgeInfo { Icon = "bag", Title = "Loot", Note = LootNote(m.Loot), Ring = Felt.TextDim });
+            // Shown exactly where the rule applies: ordinary and Elite kills (not bosses, mimics, the Impling or Spire floors).
+            if (m.Favours != null && m.Loot != null && m.Tower == null && !m.Boss && !m.ChestLoot && !m.Lucky)
+            {
+                var word = FavourWords.TryGetValue(m.Favours, out var w) ? w : m.Favours;
+                list.Add(new BadgeInfo { Word = word, Title = "Favoured drop", Note = $"Drops {(FavourPieces.TryGetValue(m.Favours, out var pieces) ? pieces : m.Favours)} more often", Ring = Felt.TextDim });
+            }
             return list;
         }
 
@@ -606,18 +748,34 @@ namespace Drakepg
             foreach (var info in badges)
             {
                 var b = new VisualElement { pickingMode = PickingMode.Position };
-                b.style.width = 34;
+                if (info.Word == null) b.style.width = 34;
                 b.style.height = 28;
                 b.style.marginRight = 7;
                 b.style.backgroundColor = Design.Hex(0xebdcbd);
                 Ui.Round(b, 7);
                 Ui.Border(b, 1.5f, PanelKit.WithAlpha(info.Ring, 0.8f));
                 b.AddToClassList(FeltPass.Keep);
-                var ic = Felt.Icon(null, 0, 0, 22, info.Icon);
-                ic.style.position = Position.Relative;
-                ic.style.marginLeft = 4.5f;
-                ic.style.marginTop = 1.5f;
-                b.Add(ic);
+                if (info.Word != null)
+                {
+                    var word = new Label(info.Word) { pickingMode = PickingMode.Ignore };
+                    word.style.fontSize = 15;
+                    word.style.color = Felt.Text;
+                    word.style.unityTextAlign = TextAnchor.MiddleCenter;
+                    word.style.height = 25;
+                    word.style.marginLeft = word.style.marginRight = word.style.marginTop = word.style.marginBottom = 0;
+                    word.style.paddingLeft = word.style.paddingRight = 8;
+                    word.style.paddingTop = word.style.paddingBottom = 0;
+                    Fonts.Bold(word);
+                    b.Add(word);
+                }
+                else
+                {
+                    var ic = Felt.Icon(null, 0, 0, 22, info.Icon);
+                    ic.style.position = Position.Relative;
+                    ic.style.marginLeft = 4.5f;
+                    ic.style.marginTop = 1.5f;
+                    b.Add(ic);
+                }
                 Tooltip.Attach(b, info.Title, info.Note);
                 row.Add(b);
             }
@@ -662,6 +820,8 @@ namespace Drakepg
             // Hidden until the intro is over; it drops in with the hero's first turn.
             intentTag.style.opacity = 0;
             Root.Add(intentTag);
+            // A badge's hover note opens clear of it.
+            Tooltip.KeepClear(intentTag);
             intentTag.Add(new Felt.PatchView(Felt.Patch.Tag(), 91).Fill());
             // A small paper point on the tag, pointing at the monster.
             intentMarker = intentBeside
@@ -976,9 +1136,11 @@ namespace Drakepg
         /// "(its element)  Weak (fire)(wind)(hammer)  Resists (water)": the monster's element, weak spots, resists and
         /// absorbs as icons, two short words between them; hover or tap an icon for its number (empty if it has none).
         /// </summary>
-        List<VisualElement> AffinityParts()
+        List<VisualElement> AffinityParts() => AffinityParts(monster);
+
+        /// <summary>The affinity icons of any monster (also the Guild's Bosses page).</summary>
+        public static List<VisualElement> AffinityParts(MonsterDef m)
         {
-            var m = monster;
             var resists = m.Resists ?? new Dictionary<string, double>();
             double R(string e) => resists.TryGetValue(e, out var v) ? v : 0;
             // A bonus to every element (Warded Elites) is shown once as "All +25" instead of listing all eight.
@@ -1083,6 +1245,7 @@ namespace Drakepg
         {
             foreach (var side in new[] { "player", "enemy" })
             {
+                SyncLooks(side);
                 var row = side == "player" ? playerStatusRow : enemyStatusRow;
                 if (row == null) continue;
                 row.Clear();
@@ -1102,6 +1265,40 @@ namespace Drakepg
                     UiMotion.Pop(chip, 0.2f, 0.28f);
                 }
                 chipsShown[side] = new HashSet<string>(shown[side].Select(k => k.Key));
+            }
+        }
+
+        /// <summary>
+        /// The statuses on `side`'s body, in step with its chips. Never throws into the turn that called it: a failure
+        /// switches the looks off for this fight (a warning).
+        /// </summary>
+        void SyncLooks(string side)
+        {
+            if (statusLooks == null) return;
+            try
+            {
+                var f = FighterOf(side);
+                if (f == null) return;
+                // The body as drawn (a rat is short; BodyOf's floor of 120 px is for marks over the head).
+                var (_, width) = BodyOf(side);
+                var height = f.Fig != null ? Mathf.Clamp(f.Fig.DrawnHeight * f.Base, 40, 320) : 120;
+                var list = shown[side].Select(kv => Db.Status(kv.Key)).Where(d => d != null).Select(d => (d.Id, d.Harmful, StatusColor(d))).ToList();
+                // Started at the fighter's home spot (a fire on the ground stays there while it dashes off).
+                statusLooks.Sync(side, list, HomeX(side), f.Y, width, height, f.Facing, f.Fig);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("drakepg: status looks off for this fight: " + ex.Message);
+                try
+                {
+                    statusLooks.Clear("player");
+                    statusLooks.Clear("enemy");
+                }
+                catch (Exception)
+                {
+                    // Already failing: leave them.
+                }
+                statusLooks = null;
             }
         }
 
@@ -1138,6 +1335,102 @@ namespace Drakepg
             Saves.SaveSettings();
             Anim.Speed = Saves.BattleSpeed;
             if (speedLabel != null) speedLabel.text = $"x{Saves.BattleSpeed}";
+        }
+
+        // --- The fight's menu (Ui/FightMenu.cs): Resume, Options, Quit to title ---
+
+        UiModal pauseMenu, pauseOptions;
+        /// <summary>The menu is up: the fight stands still (Anim.TimeScale 0).</summary>
+        bool paused;
+        /// <summary>Esc or the button was pressed while a flash, a hit pause or the screen's fade was running: it opens after.</summary>
+        bool pauseWanted;
+        /// <summary>Quit to title: the fight is dropped and nothing of it may be saved.</summary>
+        bool quitting;
+        /// <summary>The fight has ended (Finish ran, the save is written): no menu any more.</summary>
+        bool finished;
+        float timeScaleBefore = 1;
+
+        /// <summary>The menu's button: top center left of the speed button (the room keeps its Menu in the right column,
+        /// where a fight has the monster's sheet). Key Esc.</summary>
+        void DrawMenuButton()
+        {
+            var b = new FeltButton(Root, Design.Width / 2 - 52 - 14 - 52, 40, "Menu", RequestPause, 104, 46, null, null, null, 10, 0, "Esc", 21, 20);
+            Tooltip.Attach(b, "Menu", "Options or quit. The fight waits.");
+        }
+
+        void RequestPause()
+        {
+            if (paused || quitting || finished) return;
+            pauseWanted = true;
+        }
+
+        /// <summary>
+        /// Nothing running on the real clock that the freeze can't hold: no hit pause or slow motion (they end on real
+        /// time and would set the clock back) and no flash or screen fade on top (GameRoot's, they would hang over the menu).
+        /// </summary>
+        bool CanPause()
+        {
+            if (Anim.TimeScale != 1) return false;
+            foreach (var c in GameRoot.I.DesignRoot.Children())
+            {
+                if (c == Root || c.name == "tooltip" || c.name == "note" || c.resolvedStyle.display == DisplayStyle.None) continue;
+                // Opacity not set by a tween yet: fully there.
+                var o = c.style.opacity;
+                if (o.keyword != StyleKeyword.Undefined || o.value > 0.001f) return false;
+            }
+            return true;
+        }
+
+        void OpenPause()
+        {
+            pauseWanted = false;
+            paused = true;
+            timeScaleBefore = Anim.TimeScale;
+            Anim.TimeScale = 0;
+            pauseMenu = FightMenu.Open(Resume, OpenPauseOptions, QuitToTitle);
+        }
+
+        void OpenPauseOptions()
+        {
+            if (!paused || pauseMenu == null) return;
+            pauseMenu.Root.style.display = DisplayStyle.None;
+            pauseOptions = FightMenu.Still(() => OptionsPanel.Open(() =>
+            {
+                pauseOptions = null;
+                if (pauseMenu != null && !pauseMenu.Closed) pauseMenu.Root.style.display = DisplayStyle.Flex;
+                if (speedLabel != null) speedLabel.text = $"x{Saves.BattleSpeed}";
+            }));
+        }
+
+        /// <summary>The fight goes on exactly where it stood, at the battle speed Options left.</summary>
+        void Resume()
+        {
+            if (!paused) return;
+            paused = false;
+            pauseOptions?.Close();
+            pauseMenu?.Close();
+            pauseOptions = pauseMenu = null;
+            Anim.TimeScale = timeScaleBefore;
+            Anim.Speed = Saves.BattleSpeed;
+            if (speedLabel != null) speedLabel.text = $"x{Saves.BattleSpeed}";
+        }
+
+        /// <summary>
+        /// Back to the title without the fight: its tweens stop (the turn waiting on them never ends) and Finish won't run,
+        /// so the save keeps the hero as he was before it; Continue reloads that.
+        /// </summary>
+        void QuitToTitle()
+        {
+            if (quitting || finished) return;
+            quitting = true;
+            paused = pauseWanted = false;
+            pauseOptions?.Close();
+            pauseMenu?.Close();
+            pauseOptions = pauseMenu = null;
+            Anim.Clear(this);
+            // The screen fade runs on the clock.
+            Anim.TimeScale = 1;
+            GameRoot.I.Go(new TitleScreen());
         }
 
         /// <summary>All bars caught up with the battle (the start, the end of a turn).</summary>
@@ -1198,22 +1491,33 @@ namespace Drakepg
         MenuButton SkillButton(SkillDef skill)
         {
             var cd = battle.CooldownLeft(skill.Id);
+            // A new skill says NEW from the read until it is pressed once; its gold rim shows only when pressing it now is
+            // worth it (Books.GlowsNow): a heal at full HP or a buff after the first turn waits without the rim.
+            var glow = Books.GlowsNow(battle, skill);
             var fresh = battle.Player.Data.FreshSkills.Contains(skill.Id) ? "NEW · " : "";
             // A weapon-element skill (Staff Bolt) names the element of the weapon in hand.
             var element = battle.SkillElement(skill);
-            var kind = skill.Element == "weapon" ? (element != null ? Db.Data.ElementLabels[element] : "Neutral") : SkillUi.KindWord(skill);
+            // A heal says what it would heal now, as Attack says its damage (his note 11: "mend heal should show how much I will heal").
+            var kind = skill.Element == "weapon" ? (element != null ? Db.Data.ElementLabels[element] : "Neutral")
+                : skill.Kind == "heal" ? RestoreWord(HealNow(battle, skill), null) : SkillUi.KindWord(skill);
             // Teach weak spots: the button says when this skill lands on one; and when the weapon's element matches.
             var effect = battle.SkillEffect(skill);
             var match = battle.Matched(skill) ? $" · +{JsMath.Round(Db.B.Books.Match * 100)}%" : "";
-            var sub = cd > 0 ? $"Ready in {cd}" : $"{fresh}{JsMath.Str(skill.MpCost)} MP{(kind != null ? $" · {kind}" : "")}{(effect != null ? $" · {EffectLabels[effect]}" : "")}{match}";
             var hit = battle.ExpectedSkillHit(skill);
+            // A live status payoff on a hit that deals damage (the number on the button already counts it): the skill's own
+            // ("COMBO", sized with any status ring's and perk's part added) or only theirs ("+N%"). The first-hit bonus is not in it.
+            var payoff = battle.SkillPayoff(skill);
+            var deals = hit != null && !hit.Absorbed && hit.PerHit > 0;
+            var gear = deals ? battle.GearPayoffNow() + battle.BoonPayoffNow() : 0;
+            var combo = payoff != null && deals ? $" · COMBO {SkillUi.BonusSize(payoff.Bonus + gear)}" : gear > 0 ? $" · +{JsMath.Round(gear * 100)}%" : "";
+            var sub = cd > 0 ? ReadyIn(cd) :$"{fresh}{JsMath.Str(skill.MpCost)} MP{(kind != null ? $" · {kind}" : "")}{(effect != null ? $" · {EffectLabels[effect]}" : "")}{match}{combo}";
             // Each skill's own drawing (scripts/ui_icons.py), else a related one or one by kind.
             var icon = SkillUi.Icon(skill);
             return new MenuButton
             {
                 Label = skill.Name, Sub = sub, Enabled = battle.CanUseSkill(skill.Id), Hover = SkillHover(skill, hit),
                 Mark = hit != null && hit.Total > 0 ? hit.Total : (double?)null,
-                Run = () => Act(() => battle.UseSkill(skill.Id)), Accent = SkillColor(skill), Icon = icon,
+                Run = () => Act(() => battle.UseSkill(skill.Id), "skill:" + skill.Id), Accent = SkillColor(skill), Icon = icon, Glow = glow,
             };
         }
 
@@ -1240,13 +1544,14 @@ namespace Drakepg
                 // Crit and lifesteal only mean something on a hit that deals damage.
                 var deals = !hit.Absorbed && hit.PerHit > 0;
                 if (deals && (skill.CritBonus ?? 0) > 0) what += $" + {JsMath.Round(skill.CritBonus.Value * 100)}% crit";
-                if (deals && (skill.Lifesteal ?? 0) > 0) what += $" + heals you {JsMath.Round(skill.Lifesteal.Value * 100)}% of it";
+                if (deals && (skill.Lifesteal ?? 0) > 0) what += $" + heals you {JsMath.Round(skill.Lifesteal.Value * (1 + p.HealBonus) * 100)}% of it";
                 var type = battle.SkillDamageType(skill);
                 foreach (var a in skill.Applies ?? new List<Apply>())
                 {
                     var def = Db.Status(a.Status);
                     // Freeze shows its odds on this monster right now (they change with your stat, its Ice resist and Thawed).
-                    var chance = def.Freeze ? battle.FreezeChance(type, a.Chance ?? 1) : a.Chance ?? 1;
+                    // The odds on the monster include a perk's added chance (not for Freeze, whose odds are its own, nor on yourself).
+                    var chance = def.Freeze ? battle.FreezeChance(type, a.Chance ?? 1) : a.Self ? a.Chance ?? 1 : Math.Min(1, (a.Chance ?? 1) + p.ApplyBonus(def.Id));
                     // A boss that shrugs it off (Battle.PushApply's immune rule): said, no odds.
                     var immune = battle.Enemy.Def.Immune ?? new List<string>();
                     if (!a.Self && (immune.Contains(def.Id) || (def.Stun && immune.Contains("stun")))) what += $" + {def.Name}: immune";
@@ -1255,7 +1560,7 @@ namespace Drakepg
             }
             else if (skill.Kind == "heal")
             {
-                var heal = Math.Min(battle.HealAmount(skill), p.MaxHp - p.Hp);
+                var heal = HealNow(battle, skill);
                 what = heal > 0 ? $"heals {JsMath.Str(heal)} HP{(heal < battle.HealAmount(skill) ? " (to full)" : "")}" : "you are at full HP";
             }
             else if (skill.Kind == "mana")
@@ -1264,25 +1569,95 @@ namespace Drakepg
                 what = mp > 0 ? $"restores {JsMath.Str(mp)} MP{(mp < battle.ManaAmount(skill) ? " (to full)" : "")}" : "your MP is full";
             }
             else what = skill.Description;
-            return $"{skill.Name}: {what}{cooldown}";
+            // A status payoff, on a hit that deals damage: its size and status, or COMBO while the monster carries it (sized
+            // with the status rings' and the perks' part); then the status rings and perks that pay on it right now, named as theirs.
+            var combo = "";
+            var deals2 = hit != null && !hit.Absorbed && hit.PerHit > 0;
+            var ring = deals2 ? battle.GearPayoffNow() : 0;
+            var perk = deals2 ? battle.BoonPayoffNow() : 0;
+            var gear = ring + perk;
+            // While the skill's own bonus is live the COMBO size is the total, so their share is named inside it
+            // (not as a second "+N%" that reads as more on top).
+            var live = deals2 && battle.SkillPayoff(skill) != null;
+            if (deals2 && skill.Payoff != null)
+            {
+                var status = Db.Status(skill.Payoff.Status).Name;
+                var parts = ring > 0 && perk > 0 ? $"ring +{JsMath.Round(ring * 100)}%, perk +{JsMath.Round(perk * 100)}%"
+                    : ring > 0 ? $"ring +{JsMath.Round(ring * 100)}%" : $"perk +{JsMath.Round(perk * 100)}%";
+                combo = live
+                    ? $" · COMBO {SkillUi.BonusSize(skill.Payoff.Bonus + gear)}: it has {status}{(gear > 0 ? $" ({parts})" : "")}"
+                    : $" · {SkillUi.PayoffSize(skill.Payoff)} on {status}";
+            }
+            if (gear > 0 && !live)
+            {
+                var on = battle.Statuses("enemy").Select(s => s.Def.Id).Distinct().Where(id => battle.Player.GearPayoff(id) > 0 || battle.Player.PerkPayoff(id) > 0).Select(id => Db.Status(id).Name);
+                combo += $" · +{JsMath.Round(gear * 100)}% on {string.Join(" and ", on)} ({(ring > 0 && perk > 0 ? "ring and perk" : ring > 0 ? "ring" : "perk")})";
+            }
+            // What the perks change on this skill, then the first-hit bonus while it is unspent (the button's number counts it).
+            var first = deals2 && battle.OpenerNow > 0 ? $" · first hit +{JsMath.Round(battle.OpenerNow * 100)}%" : "";
+            return $"{skill.Name}: {what}{cooldown}{combo}{SkillUi.PerkSuffix(p, skill, true)}{first}";
+        }
+
+        /// <summary>
+        /// The Items button's small line, hover and whether it opens. An item keeps the turn, then items rest
+        /// (Battle.ItemRestLeft): while they rest the button is off and reads "Ready in 2 turns" ("Ready in 1 turn"; a
+        /// skill on cooldown says it the same way, ReadyIn). `hurt`: the gate lesson asks for its potion (only while items
+        /// are ready). A No Potions floor: as before (it opens, its rows are off and say why).
+        /// </summary>
+        public static (string sub, string hover, bool enabled) ItemsButtonText(int restLeft, int rest, bool noItems, bool hurt)
+        {
+            if (noItems) return (null, null, true);
+            if (restLeft > 0) return (ReadyIn(restLeft), ItemRuleLine(rest), false);
+            if (hurt) return ("Drink a potion!", "Health Potion: refills all your HP and MP in this fight.", true);
+            return (null, ItemRuleLine(rest), true);
+        }
+
+        /// <summary>A button's small line while it waits: "Ready in 2 turns", "Ready in 1 turn" (items resting, a skill's cooldown).</summary>
+        public static string ReadyIn(int turns) => $"Ready in {turns} turn{(turns == 1 ? "" : "s")}";
+
+        /// <summary>
+        /// A several-strike Attack in the hover, in the words the Attack button and the weapon's card use (Items.AttackRule's
+        /// Short, "2 strikes"); `hits` when the weapon has no rule of its own.
+        /// </summary>
+        public static string StrikesWords(ItemDef weapon, int hits) => Items.AttackRule(weapon)?.Short ?? $"{hits} strikes";
+
+        /// <summary>The rule in one line, with the game's number: "A potion keeps your turn. Then potions rest 3 turns."</summary>
+        public static string ItemRuleLine(int rest) =>
+            rest > 0 ? $"A potion keeps your turn. Then potions rest {rest} turn{(rest == 1 ? "" : "s")}." : "A potion keeps your turn.";
+
+        /// <summary>
+        /// Attack's hover, written like a skill's: the expected hit right now (average roll, no crit, this monster, your
+        /// statuses and bonuses), how its element lands, the weapon's on-hit effect and its odds, the first-hit bonus.
+        /// </summary>
+        string AttackHover(Battle.HitPreview hit)
+        {
+            var p = battle.Player;
+            var el = hit.Element != null ? $"{Db.Data.ElementLabels[hit.Element]} " : "";
+            string what;
+            var effect = hit.Effect != null ? $" ({EffectLabels[hit.Effect]})" : "";
+            if (hit.Absorbed) what = $"it absorbs {el.Trim()}: heals it";
+            else if (hit.PerHit <= 0) what = $"no damage: immune to {el.Trim()}";
+            // A dagger's strikes: each one's damage ("~2 x 14 dmg"), or the sum when a shell breaks partway.
+            else if (hit.Hits > 1 && hit.Differ) what = $"{StrikesWords(p.Weapon, hit.Hits)}, ~{JsMath.Str(hit.Total)} {el}dmg in all{effect}";
+            else if (hit.Hits > 1) what = $"{StrikesWords(p.Weapon, hit.Hits)}, ~{hit.Hits} x {JsMath.Str(hit.PerHit)} {el}dmg{effect}";
+            else what = $"~{JsMath.Str(hit.PerHit)} {el}dmg{effect}";
+            var deals = !hit.Absorbed && hit.PerHit > 0;
+            var proc = p.Weapon?.Proc;
+            if (deals && proc != null) what += $" + {proc.Name} {JsMath.Round(p.ProcChance * 100)}%{(hit.Hits > 1 ? " once" : "")}";
+            // The weapon's own Attack rule in full (a staff's MP back; a dagger's strikes are already in the number).
+            var rule = Items.AttackRule(p.Weapon);
+            if (rule != null && rule.Mp > 0) what += $" · +{JsMath.Str(rule.Mp)} MP when it lands";
+            var gear = deals ? battle.GearPayoffNow() + battle.BoonPayoffNow() : 0;
+            if (gear > 0) what += $" · +{JsMath.Round(gear * 100)}% on its status";
+            var first = deals && battle.OpenerNow > 0 ? $" · first hit +{JsMath.Round(battle.OpenerNow * 100)}%" : "";
+            return $"Attack: {what}{first}";
         }
 
         /// <summary>
         /// A skill's color: green heals, gold buffs, attacks in their element's color (a weapon-element attack in the
         /// weapon's), poison green-yellow, plain attacks steel.
         /// </summary>
-        Color SkillColor(SkillDef skill)
-        {
-            if (skill.Kind == "heal") return Design.Hex(0x5cc85c);
-            if (skill.Kind == "mana") return Design.Hex(0x4d8fe0);
-            if (skill.Kind == "flee") return Design.Hex(0x9a9a9a);
-            if (skill.Kind == "buff" && SkillUi.ElementOf(skill) is string ward) return SkillUi.ElementColor(ward);
-            if (skill.Kind == "buff") return Design.Hex(0xe0b040);
-            var element = skill.Element == "weapon" ? battle.Player.WeaponElement : skill.Element;
-            if (element != null) return Design.Hex(ColorsOf(element)[1]);
-            if (skill.Applies?.Any(a => a.Status == "poison" && !a.Self) == true) return Design.Css("#8fe36b");
-            return Design.Hex(0x9fb4c8);
-        }
+        Color SkillColor(SkillDef skill) => SkillUi.FightColor(skill, battle.Player);
 
         /// <summary>Swap to the spare weapon: its element and how it would land, or a hint when there's no spare.</summary>
         MenuButton SwapButton()
@@ -1305,13 +1680,14 @@ namespace Drakepg
             {
                 Label = "Swap", Sub = $"{elName}{(effect != null ? $" · {EffectLabels[effect]}" : "")}", Enabled = battle.CanSwapWeapon, Icon = "swap",
                 Hover = $"Swap to your {name} ({JsMath.Str(range[0])}-{JsMath.Str(range[1])} {type}, {elName}{(effect != null ? $", {EffectLabels[effect]}" : "")}). Costs your turn.",
-                Run = () => Act(() => battle.SwapWeapon()),
+                Run = () => Act(() => battle.SwapWeapon(), "swap"),
             };
         }
 
         /// <summary>`turnStart`: the hero's turn begins (Attack pops up with a ring and a sound, the rest slide up after it).</summary>
         void ShowMenu(string which, bool turnStart = false)
         {
+            menuShown = which;
             menu.Clear();
             MarkEnemyHit(null);
             pressedHolder = null;
@@ -1320,15 +1696,35 @@ namespace Drakepg
 
             if (which == "main")
             {
+                // Carried new skills (not pressed yet) are counted on the Skills button ("2 NEW"); it glows only while one of
+                // them is worth pressing right now (Books.GlowsNow).
                 var fresh = p.CarriedSkills.Count(sk => p.Data.FreshSkills.Contains(sk.Id));
-                buttons.Add(new MenuButton { Label = "Attack", Icon = "sword", Main = true, Run = () => Act(() => battle.Attack()) });
-                buttons.Add(new MenuButton { Label = "Skills", Icon = "book", Sub = fresh > 0 ? $"{fresh} NEW" : null, Run = () => ShowMenu("skills") });
-                buttons.Add(new MenuButton { Label = "Items", Icon = "bag", Run = () => ShowMenu("items") });
-                buttons.Add(new MenuButton { Label = "Defend", Icon = "shield", Sub = "-60% dmg, +MP", Run = () => Act(() => battle.Defend()) });
+                var glowNow = p.CarriedSkills.Any(sk => Books.GlowsNow(battle, sk));
+                // Attack's hover and the mark on the monster's HP bar, like a skill's: the expected hit right now.
+                var attackHit = battle.ExpectedAttackHit();
+                buttons.Add(new MenuButton
+                {
+                    Label = "Attack", Icon = "sword", Main = true, Run = () => Act(() => battle.Attack(), "attack"),
+                    // The weapon's rule in a few words ("2 strikes", "+2 MP"); plain weapons have none.
+                    Sub = Items.AttackRule(p.Weapon)?.Short,
+                    Hover = AttackHover(attackHit), Mark = attackHit.Total > 0 ? attackHit.Total : (double?)null,
+                });
+                buttons.Add(new MenuButton { Label = "Skills", Icon = "book", Sub = fresh > 0 ? $"{fresh} NEW" : null, Glow = glowNow, Run = () => ShowMenu("skills") });
+                // The tutorial fight: hurt (and items ready), the Items button asks for the potion (and says what it does).
+                var hurt = battle.Tutorial && battle.ItemRestLeft == 0 && p.Hp < p.MaxHp * Db.B.Tutorial.PotionBelow && p.CountItem("health_potion") > 0;
+                if (hurt && turnStart) PushLog("You are hurt. Open Items and drink the Health Potion: it refills your HP and MP.");
+                // An item keeps the turn, then items rest (Battle.ItemRestLeft): the button counts it down like a skill's cooldown.
+                var (itemsSub, itemsHover, itemsOn) = ItemsButtonText(battle.ItemRestLeft, battle.ItemRest, battle.NoItems, hurt);
+                buttons.Add(new MenuButton
+                {
+                    Label = "Items", Icon = "bag", Run = () => ShowMenu("items"), Sub = itemsSub, Enabled = itemsOn,
+                    Accent = hurt ? Palette.TextBad : (Color?)null, Hover = itemsHover,
+                });
+                buttons.Add(new MenuButton { Label = "Defend", Icon = "shield", Sub = "-60% dmg, +MP", Run = () => Act(() => battle.Defend(), "defend") });
                 buttons.Add(new MenuButton
                 {
                     Label = "Flee", Icon = "boot", Sub = battle.CanFlee ? $"{Math.Round(battle.FleeChance * 100)}%" : "Boss", Enabled = battle.CanFlee,
-                    Run = () => Act(() => battle.Flee()),
+                    Run = () => Act(() => battle.Flee(), "flee"),
                 });
                 if (Features.On(p, "weapon_swap") || p.Data.Equipment["spare"] != null) buttons.Add(SwapButton());
             }
@@ -1355,22 +1751,34 @@ namespace Drakepg
             }
             else
             {
-                var usable = p.Data.Inventory.Where(e => Db.Item(e.ItemId).Type == "consumable").Take(5).ToList();
+                // The tutorial fight lists the Health Potion first (key 1), the one its lesson asks for.
+                var usable = p.Data.Inventory.Where(e => Db.Item(e.ItemId).Type == "consumable")
+                    .OrderBy(e => battle.Tutorial && e.ItemId == "health_potion" ? 0 : 1).Take(5).ToList();
+                // Each row says what it gives now; every item keeps the turn (Battle.ItemRest), the Items button holds the rest.
+                var noItems = battle.NoItems;
                 foreach (var entry in usable)
                 {
                     var item = Db.Item(entry.ItemId);
+                    // In the tutorial fight a healing potion refills everything, and its row and hover say so.
+                    var fills = battle.Tutorial && item.Restore.Hp is double th && th != 0;
+                    // What it gives now, as a heal skill says (his note 11).
+                    var (hpNow, mpNow) = RestoreNow(battle.Player, item);
+                    var (sub, hover) = ItemRowText(item.Name, item.Description, entry.Qty, fills, noItems, hpNow, mpNow);
                     buttons.Add(new MenuButton
                     {
-                        Label = item.Name, Sub = $"x{entry.Qty}", Hover = $"{item.Name}: {item.Description}", Icon = "potion", ArtIcon = "icon_" + item.Id,
+                        Label = item.Name, Sub = sub, Hover = hover, Enabled = !noItems, Icon = "potion", ArtIcon = "icon_" + item.Id,
                         Accent = item.IconColor.HasValue ? Design.Hex(item.IconColor.Value) : (Color?)null,
                         Run = () =>
                         {
-                            if (!battle.CanUseItem(item.Id)) PushLog($"{item.Name} would have no effect right now.");
-                            else Act(() => battle.UseItem(item.Id));
+                            if (battle.NoItems) PushLog(NoPotionsLine + ".");
+                            else if (!battle.CanUseItem(item.Id)) PushLog($"{item.Name} would have no effect right now.");
+                            else Act(() => battle.UseItem(item.Id), "item:" + item.Id);
                         },
                     });
                 }
                 if (usable.Count == 0) PushLog("You have no usable items.");
+                // A Spire floor with No Potions: the rows are off, and the log says why.
+                else if (noItems) PushLog(NoPotionsLine + ".");
                 buttons.Add(new MenuButton { Label = "Back", Icon = "back", Run = () => ShowMenu("main") });
             }
 
@@ -1391,7 +1799,7 @@ namespace Drakepg
                 else if (lead)
                 {
                     var j = i - 1;
-                    (w, h, size, iconSize, subSize, angle) = (150f, 60f, 21f, 22f, 13f, 0f);
+                    (w, h, size, iconSize, subSize, angle) = (150f, 60f, 21f, 22f, 15f, 0f);
                     (x, y) = (798 + j % 3 * 158 + w / 2, 568 + j / 3 * 70 + h / 2);
                 }
                 else
@@ -1412,6 +1820,7 @@ namespace Drakepg
                     pressedHolder = holder;
                     run();
                 };
+                if (b.Glow) GlowRim(holder, x, y, w, h);
                 var btn = new FeltButton(holder, x, y, b.Label, () => b.Run(), w, h, b.Sub, b.Icon, cloth, 31 + i,
                     angle, Controls.Short("act" + (i + 1)), size, iconSize, subSize);
                 if (b.ArtIcon != null && Art.Has(b.ArtIcon))
@@ -1420,10 +1829,13 @@ namespace Drakepg
                     var ic = btn.Q("icon " + b.Icon);
                     if (ic != null) ic.style.backgroundImage = new StyleBackground(Art.Get(b.ArtIcon));
                 }
-                if ((b.Sub?.Length ?? 0) > 20)
+                // A very long small line ("NEW · 5 MP · Lightning · Weak!") takes 14 so it stays on the paper (bold 14 still
+                // reaches 9 px on a Steam Deck); the longest ("6 MP · Lightning · Weak! · +15% · COMBO x2") keep the old 13.
+                var subLength = b.Sub?.Length ?? 0;
+                if (subLength > 34)
                 {
                     var texts = btn.Query<Label>().ToList();
-                    if (texts.Count > 1) texts[1].style.fontSize = 13;
+                    if (texts.Count > 1) texts[1].style.fontSize = subLength > 39 ? 13 : 14;
                 }
                 if (!b.Enabled) btn.SetEnabled(false);
                 if (b.Hover != null)
@@ -1445,7 +1857,7 @@ namespace Drakepg
                     UiMotion.FadeIn(holder, 0.08f);
                     UiMotion.Pop(holder, 0.35f, 0.38f, 0, Ease.ElasticOut);
                     UiMotion.Ring(menu, x, y, 120, Felt.Cream, 5, 0.5f, 0.05f);
-                    Sfx.Play("turn");
+                    Sfx.Menu("turn");
                 }
                 else if (turnStart)
                 {
@@ -1459,6 +1871,87 @@ namespace Drakepg
                     UiMotion.SlideIn(holder, new Vector2(54, 0), 0.26f, i * 0.035f);
                 }
             }
+        }
+
+        /// <summary>The Items list's line when the Spire floor forbids potions (Battle.NoItems).</summary>
+        public const string NoPotionsLine = "No potions on this floor";
+
+        /// <summary>
+        /// An Items row's small line and hover: how many and what it gives now, the tutorial's full refill; on a No Potions
+        /// floor only that. No turn word: every item keeps the turn (Battle.ItemRest; the Items button says the rule).
+        /// </summary>
+        public static (string sub, string hover) ItemRowText(string name, string description, int qty, bool fills, bool noItems,
+            double? hp = null, double? mp = null)
+        {
+            if (noItems) return (NoPotionsLine, $"{name}: {NoPotionsLine}.");
+            // What it gives now ("+50 HP"), when known: the tutorial's full refill says so instead.
+            var gives = fills ? "full HP + MP" : RestoreWord(hp, mp);
+            var sub = gives != null ? $"x{qty} · {gives}" : $"x{qty}";
+            var hover = $"{name}: {(fills ? "refills all your HP and MP in this fight." : description)}";
+            return (sub, hover);
+        }
+
+        /// <summary>
+        /// HP a heal skill would give now: the rule's amount (Battle.HealAmount) as Player.Heal caps it at max HP, the number
+        /// UseSkill's heal event carries.
+        /// </summary>
+        public static double HealNow(Battle battle, SkillDef skill)
+        {
+            var p = battle.Player;
+            return Math.Max(0, Math.Min(p.MaxHp, p.Hp + battle.HealAmount(skill)) - p.Hp);
+        }
+
+        /// <summary>
+        /// HP and MP a potion would give now (null: it gives none of that): its amounts as Player.UseConsumable gives them,
+        /// capped at max as Player.Heal and RestoreMp cap them.
+        /// </summary>
+        public static (double? hp, double? mp) RestoreNow(Player p, ItemDef item)
+        {
+            var r = item.Restore;
+            double? hp = r?.Hp is double h && h != 0 ? Math.Max(0, Math.Min(p.MaxHp, p.Hp + h) - p.Hp) : (double?)null;
+            double? mp = r?.Mp is double m && m != 0 ? Math.Max(0, Math.Min(p.MaxMp, p.Mp + m) - p.Mp) : (double?)null;
+            return (hp, mp);
+        }
+
+        /// <summary>"+62 HP", "+30 MP", both ("+50 HP · +20 MP"), "HP full" when it would give none (your HP is full, not "fills it"); null with nothing to say.</summary>
+        public static string RestoreWord(double? hp, double? mp)
+        {
+            var parts = new List<string>();
+            if (hp.HasValue) parts.Add(hp.Value > 0 ? $"+{JsMath.Str(hp.Value)} HP" : "HP full");
+            if (mp.HasValue) parts.Add(mp.Value > 0 ? $"+{JsMath.Str(mp.Value)} MP" : "MP full");
+            return parts.Count > 0 ? string.Join(" · ", parts) : null;
+        }
+
+        /// <summary>
+        /// The "New" glow round a button centred on (x, y): a gold rim that breathes until the menu is cleared (a new skill worth
+        /// pressing now, Books.GlowsNow). The pulse runs on the rim's own scheduler, so it stops when the rim leaves the screen.
+        /// </summary>
+        static void GlowRim(VisualElement holder, float x, float y, float w, float h)
+        {
+            const float pad = 8;
+            var gold = Design.Hex(0xffd34d);
+            // A soft halo behind a bright rim: plain gold reads olive on the green felt.
+            var halo = new VisualElement { pickingMode = PickingMode.Ignore, name = "glow" };
+            Ui.Place(halo, x - w / 2 - pad - 6, y - h / 2 - pad - 6);
+            Ui.Size(halo, w + pad * 2 + 12, h + pad * 2 + 12);
+            Ui.Round(halo, 20);
+            Ui.Border(halo, 6, new Color(gold.r, gold.g, gold.b, 0.35f));
+            halo.style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
+            var rim = new VisualElement { pickingMode = PickingMode.Ignore };
+            Ui.Place(rim, 0, 0); // inside the halo's 6 px border
+            Ui.Size(rim, w + pad * 2, h + pad * 2);
+            Ui.Round(rim, 14);
+            Ui.Border(rim, 5, gold);
+            rim.style.backgroundColor = new Color(gold.r, gold.g, gold.b, 0.18f);
+            halo.Add(rim);
+            holder.Add(halo);
+            halo.schedule.Execute(() =>
+            {
+                var t = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4.2f);
+                halo.style.opacity = Mathf.Lerp(0.6f, 1f, t);
+                var s = Mathf.Lerp(1f, 1.04f, t);
+                halo.style.scale = new Scale(new Vector3(s, s, 1));
+            }).Every(16);
         }
 
         /// <summary>The buttons leave as a turn plays: the one used punches out, the others drop into the runner.</summary>
@@ -1498,19 +1991,27 @@ namespace Drakepg
 
         // --- Turn playback ---
 
-        async void Act(Func<List<BattleEvent>> action)
+        /// <param name="use">What it was, for the play record (attack, skill:id ...).</param>
+        async void Act(Func<List<BattleEvent>> action, string use = null)
         {
             if (busy) return;
+            PlayLog.Before(battle);
+            var turnBefore = battle.Turn;
             var events = action();
             if (events.Count == 0) return;
+            // An item (Battle.ItemRest): the turn goes on, nothing ticks, the hero still acts.
+            var free = events.Any(e => e.Kind == "heal" && e.Free) && !battle.IsOver && battle.Turn == turnBefore;
+            PlayLog.Used(use, free);
             busy = true;
-            // A new round: wet paper dries a step, frost fades (looks only).
-            if (paper != null) paper.Turn();
+            // A new round: wet paper dries a step, frost fades (looks only). Not on a free drink: no round passed.
+            if (paper != null && !free) paper.Turn();
             menuButtons = new List<MenuButton>();
+            menuShown = null;
             DropMenu();
             RestoreLog();
-            FadeIntent(false);
+            if (!free) FadeIntent(false);
             finishers.Clear();
+            comboTagged.Clear();
             for (int i = 0; i < events.Count; i++)
             {
                 if (events[i].Kind != "defeated") continue;
@@ -1521,7 +2022,12 @@ namespace Drakepg
                     break;
                 }
             }
-            for (int i = 0; i < events.Count; i++) await Play(events[i], i > 0 ? events[i - 1] : null, i + 1 < events.Count ? events[i + 1] : null);
+            for (int i = 0; i < events.Count; i++)
+            {
+                await Play(events[i], i > 0 ? events[i - 1] : null, i + 1 < events.Count ? events[i + 1] : null);
+                // Quit to title from the fight's menu: the rest of the turn is dropped.
+                if (quitting) return;
+            }
             RefreshBars();
             SyncStatuses();
             RefreshIntent();
@@ -1530,6 +2036,8 @@ namespace Drakepg
 
             if (battle.IsOver)
             {
+                statusLooks?.Clear("player");
+                statusLooks?.Clear("enemy");
                 await Anim.Wait(0.25f);
                 HudOut();
                 await Anim.Wait(0.45f);
@@ -1538,8 +2046,18 @@ namespace Drakepg
             else
             {
                 busy = false;
-                FadeIntent(true);
-                ShowMenu("main", true);
+                if (free)
+                {
+                    // Still the hero's turn: the menu comes back without the "your turn" pop and sound.
+                    PushLog("Still your turn.");
+                    ShowMenu("main");
+                }
+                else
+                {
+                    FadeIntent(true);
+                    ShowMenu("main", true);
+                }
+                PlayLog.Ready();
             }
         }
 
@@ -1600,6 +2118,9 @@ namespace Drakepg
 
         async Task Play(BattleEvent e, BattleEvent prev, BattleEvent next)
         {
+            // Paper theatre test: the card turns once round as its move starts (not waited for: timing as before).
+            if (Stage3D.Current is Stage3D stage && !SameMove(prev, e) && (e.Kind == "hit" || e.Kind == "miss") && FighterOf(e.Source)?.Fig is Figure actor)
+                stage.Flip(actor);
             await PlayEvent(e, new Chain { First = !SameMove(prev, e), Last = next == null || !SameMove(e, next), Finisher = finishers.Contains(e),
                 Grand = finishers.Contains(e) && (monster.Boss || e.Source == "enemy") });
             // An enemy action resolves the player's guard and the boss's wind-up.
@@ -1628,7 +2149,64 @@ namespace Drakepg
             }
         }
 
-        void Float(float x, float y, string text, Color color, float size, string tag = null) => Ui.FloatText(x, y, text, color, size, tag);
+        /// <summary>
+        /// Floating text over a side; `underChips` (hit and tick numbers, "FINISH!"): it stays under that side's sheet and
+        /// status chips its whole life, and never starts on one still up on that side (`FreeSpot`).
+        /// </summary>
+        void Float(float x, float y, string text, Color color, float size, string tag = null, bool underChips = false)
+        {
+            if (!underChips)
+            {
+                Ui.FloatText(x, y, text, color, size, tag);
+                return;
+            }
+            var side = x > Design.Width / 2;
+            var ceiling = side ? enemyTextCeiling : heroTextCeiling;
+            var jitter = Random.Range(-24f, 24f);
+            y = Ui.FloatStartY(y, size, tag, ceiling, out _);
+            var box = FreeSpot(side, ref x, ref y, jitter, text, size, tag);
+            var label = Ui.FloatText(x, y, text, color, size, tag, ceiling, jitter);
+            if (label != null) floating.Add((label, side, box));
+        }
+
+        /// <summary>Numbers and words floating now ("FINISH!", hits, ticks, misses): their label, side and the box they started in.</summary>
+        readonly List<(Label label, bool side, Rect box)> floating = new List<(Label, bool, Rect)>();
+
+        /// <summary>
+        /// A spot where a new floating number (with its tag and sideways drift) touches none still up on its side: the
+        /// wanted one, else a step sideways (right, left, further out), else a row lower. A box counts as taken while the
+        /// new one would start above its bottom (the older one only rises away from anything under it). Returns the box.
+        /// </summary>
+        Rect FreeSpot(bool side, ref float x, ref float y, float jitter, string text, float size, string tag)
+        {
+            floating.RemoveAll(f => f.label.parent == null);
+            const float gap = 10;
+            // Letters about 0.6 of the size wide; the tag line's letters 0.55 of its half size, tilted 8 degrees.
+            var half = Mathf.Max(0.3f * size * text.Length, tag == null ? 0 : 0.5f * 0.55f * Mathf.Round(size * 0.5f) * tag.Length);
+            var top = tag == null ? y - 0.32f * size * 1.3f : y - size * 0.9f - Ui.TagHalf(tag, size);
+            var bottom = y + 0.32f * size * 1.3f;
+            // The drift takes it 0.6 of its wobble further the same way.
+            var y0 = y;
+            Rect BoxAt(float cx, float cy) => Rect.MinMaxRect(cx + Mathf.Min(jitter, jitter * 1.6f) - half, top + cy - y0,
+                cx + Mathf.Max(jitter, jitter * 1.6f) + half, bottom + cy - y0);
+            bool Free(Rect r) => !floating.Any(f => f.side == side && r.xMin < f.box.xMax + gap && r.xMax > f.box.xMin - gap && r.yMin < f.box.yMax + 4);
+            var step = 2 * half + Mathf.Abs(jitter) * 0.6f + gap;
+            var rowStep = bottom - top + 4;
+            for (int row = 0; row < 4; row++)
+            {
+                foreach (var k in new[] { 0, 1, -1, 2, -2 })
+                {
+                    var cx = x + k * step;
+                    var cy = y + row * rowStep;
+                    var r = BoxAt(cx, cy);
+                    if (!Free(r)) continue;
+                    x = cx;
+                    y = cy;
+                    return r;
+                }
+            }
+            return BoxAt(x, y);
+        }
 
         static string RestoreText(double hp, double mp)
         {
@@ -1677,7 +2255,7 @@ namespace Drakepg
                         PushLog($"{who} {e.Move}, but {(e.Source == "player" ? enemyName : "you")} absorb{(e.Source == "player" ? "s" : "")} it: +{dmg} HP!");
                     else if (e.Kind == "hit")
                     {
-                        var notes = (e.Crit ? " Critical!" : "") + (e.Effect == "weak" ? " Weak spot!" : "") + (e.Effect == "resisted" ? " Resisted." : "") + (e.Effect == "immune" ? " Immune!" : "");
+                        var notes = (e.Crit ? " Critical!" : "") + (e.Effect == "weak" ? " Weak spot!" : "") + (e.Payoff != null ? " Combo!" : "") + (e.Opener ? " First hit!" : "") + (e.Effect == "resisted" ? " Resisted." : "") + (e.Effect == "immune" ? " Immune!" : "");
                         PushLog(e.MoveId == "proc" ? $"{e.Move}! {dmg} damage.{notes}" : $"{who} {e.Move}: {dmg} damage.{notes}");
                     }
                     else PushLog(e.Source == "player" ? $"You use {e.Move}, but miss." : $"{enemyName} uses {e.Move}, but misses.");
@@ -1704,7 +2282,8 @@ namespace Drakepg
                     {
                         Sfx.Play("charge");
                         Fx.CastCircle(World, x, GroundY, color, 280);
-                        await Fx.ChargeUp(World, x + 30, GroundY - Chest, color, 280);
+                        if (e.Source == "player") await ChargeOnWeapon(f, HeroWeaponKind(), color, 280);
+                        else await Fx.ChargeUp(World, x + 30, GroundY - Chest, color, 280);
                     }
                     else if (!afterHit)
                     {
@@ -1738,7 +2317,8 @@ namespace Drakepg
                     var color = e.Source == "player" ? 0xffe08a : monster.Look.Accent;
                     Sfx.Play("charge");
                     Fx.CastCircle(World, x, GroundY, color, 320);
-                    await Fx.ChargeUp(World, x, GroundY - Chest, color, 320);
+                    if (e.Source == "player") await ChargeOnWeapon(FighterOf(e.Source), HeroWeaponKind(), color, 320);
+                    else await Fx.ChargeUp(World, x, GroundY - Chest, color, 320);
                     Fx.Shockwave(World, x, GroundY, color, 2.2f, 0.35f);
                     Fx.Aura(World, x, GroundY, color);
                     PushLog($"{(e.Source == "player" ? "You use" : $"{enemyName} uses")} {e.Move}.");
@@ -1770,7 +2350,8 @@ namespace Drakepg
                     else if (def.Stun)
                     {
                         Sfx.Play("stun");
-                        Fx.StunStars(World, x, head - 10);
+                        // The lasting stars (status looks) take over from the short burst when they are on.
+                        if (statusLooks == null || !Fx.StatusLooksOn) Fx.StunStars(World, x, head - 10);
                     }
                     else
                     {
@@ -1819,7 +2400,7 @@ namespace Drakepg
                         f.Track(Anim.Float(0, tilt, 0.06f, v => f.Angle = v, Ease.CubicOut, yoyo: true)).OnComplete(() => f.Angle = 0);
                         f.Squash(0.95f, 1.04f, 0.2f);
                         UiMotion.Jolt(e.Target == "player" ? heroHud : enemyHud, 3);
-                        Float(x, TextY(e.Target, GroundY - 220), JsMath.Str(e.Damage), color, 28, e.Effect != null ? EffectTags[e.Effect] : def.Name);
+                        Float(x, TextY(e.Target, GroundY - 220), JsMath.Str(e.Damage), color, 28, e.Effect != null ? EffectTags[e.Effect] : def.Name, true);
                         PushLog($"{def.Name}: {JsMath.Str(e.Damage)} damage to {(e.Target == "player" ? "you" : enemyName)}.{(e.Effect == "weak" ? " Weak spot!" : "")}");
                     }
                     else
@@ -1883,11 +2464,12 @@ namespace Drakepg
                     Sfx.Play("equip");
                     await hero.Track(Anim.Float(1, 0, 0.11f, v => hero.Sx = v, Ease.QuadIn)).Task;
                     UnityEngine.Object.Destroy(hero.Fig.gameObject);
-                    hero.Fig = Figure.Create(World, PlayerX, GroundY, PlayerLook, 1, p.Weapon, p.WeaponSigil);
+                    hero.Fig = HeroFigure(PlayerX, p.Weapon, p.WeaponSigil);
+                    hero.Fig.SetLight(Figure.LightOf(room));
                     hero.Fig.EnableBend();
                     hero.Base = (float)PlayerLook.Scale * StageScale;
                     hero.ReadWeapons();
-                    if (p.WeaponSigil != null) Fx.SigilGlow(hero.Fig, p.WeaponSigil);
+                    if (p.WeaponSigil != null && heroDoll == null) Fx.SigilGlow(hero.Fig, p.WeaponSigil);
                     hero.Sx = 0;
                     hero.Apply();
                     await hero.Track(Anim.Float(0, 1, 0.14f, v => hero.Sx = v, Ease.BackOut)).Task;
@@ -1971,6 +2553,27 @@ namespace Drakepg
                     ShowMp();
                     break;
                 }
+                case "boon" when e.Boon == "weaponMp":
+                {
+                    // A staff's or wand's Attack landed: its MP back, small on the hero like Rage's.
+                    Float(PlayerX + 70, GroundY - 170, $"+{JsMath.Str(e.Mp)} MP", Palette.TextMagic, 22);
+                    PushLog($"Your {battle.Player.Weapon?.Name ?? "weapon"}: +{JsMath.Str(e.Mp)} MP.");
+                    ShowMp();
+                    break;
+                }
+                case "boon":
+                {
+                    // A boon's own gain (a COMBO hit gives MP back), shown like Rage's, under the name of where it comes from: the perk
+                    // (Momentum), the worn piece (Echo Pendant), or just COMBO when both (or more than one) give it.
+                    var sources = battle.Player.Data.Perks.Select(Db.Perk).Where(pk => pk.Boon.Kind == e.Boon).Select(pk => pk.Name)
+                        .Concat(battle.Player.WornPieces.Where(w => w.def.IsAccessory && w.def.Boons != null && w.def.Boons.Any(bn => bn.Kind == e.Boon)).Select(w => w.def.Name))
+                        .ToList();
+                    var perkName = sources.Count == 1 ? sources[0] : "COMBO";
+                    Float(PlayerX + 70, GroundY - 170, $"{perkName} +{JsMath.Str(e.Mp)} MP", Palette.TextMagic, 22);
+                    PushLog($"Combo: +{JsMath.Str(e.Mp)} MP.");
+                    ShowMp();
+                    break;
+                }
                 case "phase":
                 {
                     // The battle already holds the new form; catch the screen's copy up and show it off.
@@ -2042,6 +2645,7 @@ namespace Drakepg
                 case "defeated":
                 {
                     var f = FighterOf(e.Side);
+                    statusLooks?.Clear(e.Side);
                     f.Kill();
                     recoil = null;
                     if (e.Side == "enemy")
@@ -2102,11 +2706,21 @@ namespace Drakepg
                         Sfx.Play("defeat");
                         GameRoot.I.Flash(0.3f, new Color(160 / 255f, 0, 0));
                         GameRoot.I.Shake(0.25f, 8);
-                        await f.Track(Anim.Float(0, 1, 0.6f, t =>
+                        if (heroDoll != null)
                         {
-                            f.Angle = -80 * t;
-                            f.Fig.SetAlpha(1 - 0.5f * t);
-                        }, Ease.BounceOut)).Task;
+                            // The paper hero falls in its own move (no tilt of the whole picture), fading a little; the
+                            // defeat keeps its 0.6 s, the fall plays on to its end by itself.
+                            heroDoll.Play("die");
+                            recoil?.Stop();
+                            f.Angle = 0;
+                            await f.Track(Anim.Float(0, 1, 0.6f, t => f.Fig.SetAlpha(1 - 0.5f * t), Ease.QuadOut)).Task;
+                        }
+                        else
+                            await f.Track(Anim.Float(0, 1, 0.6f, t =>
+                            {
+                                f.Angle = -80 * t;
+                                f.Fig.SetAlpha(1 - 0.5f * t);
+                            }, Ease.BounceOut)).Task;
                         ViewOut();
                     }
                     break;
@@ -2188,15 +2802,19 @@ namespace Drakepg
             var b = BlowOf(kind);
             var reach = target.x - (170 * StageScale - b.Closer) * dir;
             // Drawn key poses for this weapon kind (wind-up, lunge step, strike), when the hero has them: the arms and
-            // legs move between them, the bend and the weapon's turn add the in-between motion.
-            var posed = PoseOf(f, kind, "wind") != null && PoseOf(f, kind, "strike") != null;
+            // legs move between them, the bend and the weapon's turn add the in-between motion. A kind without a usable
+            // wind-up picture winds up in its ready stance.
+            var posed = PoseOf(f, kind, "strike") != null;
             if (chain.Grand)
             {
                 // The last blow: the scene darkens and the camera leans in as it winds up, a glint, then it strikes.
                 Dim(0.35f, 0.18f);
                 ViewIn((home + target.x) / 2, GroundY - 150, 1.08f, 0.2f);
             }
-            if (posed) SwapPose(f, source, PoseOf(f, kind, "wind"));
+            if (posed && PoseOf(f, kind, "wind") is string wind) SwapPose(f, source, wind);
+            // The paper hero raises the sword over the wind-up, holds it, strikes over the lunge and lands it on contact.
+            var doll = Doll(f);
+            doll?.Wind("attack", b.Antic + (chain.Grand ? 0.06f : 0));
             await Anticipate(f, dir, b.Antic + (chain.Grand ? 0.06f : 0), b.Hold + (chain.Grand ? 0.06f : 0), chain.Grand ? 1 : b.Power, posed,
                 posed ? 14 : b.Back);
             if (chain.Grand)
@@ -2206,6 +2824,7 @@ namespace Drakepg
                 Sfx.Play("glint");
             }
             var stepPose = posed ? PoseOf(f, kind, "step") : null;
+            doll?.Strike(b.Lunge);
             var lunge = Lunge(f, source, dir, reach, b.Lunge, stepPose == "leap" ? Mathf.Max(b.Hop, 60) : b.Hop, trail);
             if (stepPose != null) Anim.After(b.Lunge * 0.15f, () => SwapPose(f, source, stepPose));
             // The swing ends right at contact, so the freeze on impact holds the blow at its extreme. With drawn poses
@@ -2230,7 +2849,9 @@ namespace Drakepg
                 GameRoot.I.Kick(2 * dir, kind == "hammer" ? 9 : 6);
                 Sfx.Play("thud");
             }
+            doll?.Impact();
             onContact();
+            doll?.Recover(0.09f + b.FollowHold + (chain.Last ? b.Recover : 0.05f));
             await FollowThrough(f, dir, b.Follow, 0.09f);
             if (b.FollowHold > 0) await Anim.Wait(b.FollowHold);
             if (posed && chain.Last) await Anim.Wait(0.08f);
@@ -2414,6 +3035,76 @@ namespace Drakepg
         }
 
         /// <summary>
+        /// Where the hero's weapon is now (design px): its grip and its far end (a blade's tip, a staff's head). The paper
+        /// hero from his pose, today's hero from the weapon drawn in his hand. False with none drawn.
+        /// </summary>
+        bool WeaponEnds(Fighter f, out Vector2 grip, out Vector2 tip)
+        {
+            grip = tip = default;
+            if (f == null || f.Fig == null) return false;
+            var doll = Doll(f);
+            if (doll != null) return f.Fig.Body != null && doll.WeaponEnds(f.Fig.Body.transform, out grip, out tip);
+            var t = BladeTip(f);
+            if (t == null) return false;
+            grip = HandPoint(f, f.Facing);
+            tip = t.Value;
+            return true;
+        }
+
+        /// <summary>
+        /// Where a skill gathers on a fighter, read again every frame as it moves: a staff's or wand's head; a blade's
+        /// handle, the light running down to it from `from`, the tip; the weapon hand when it is empty. Monsters: in front
+        /// of the chest, as before.
+        /// </summary>
+        (Func<Vector2> at, Func<Vector2> from) FocusOf(Fighter f, string weapon)
+        {
+            if (f == null) return (() => new Vector2(HomeX("player") + 50, GroundY - Chest - 10), null);
+            Func<Vector2> chest = () => new Vector2(f.X + 50 * f.Facing, GroundY - Chest - 10);
+            if (f != hero) return (chest, null);
+            Func<Vector2> hand = () =>
+            {
+                var doll = Doll(f);
+                if (doll != null && f.Fig != null && f.Fig.Body != null && doll.HandAt(f.Fig.Body.transform, out var h)) return h;
+                return HandPoint(f, f.Facing);
+            };
+            if (!WeaponEnds(f, out _, out _)) return (hand, null);
+            Func<Vector2> grip = () => WeaponEnds(f, out var g, out _) ? g : hand();
+            Func<Vector2> tip = () => WeaponEnds(f, out _, out var t) ? t : hand();
+            if (weapon == "staff" || weapon == "wand") return (tip, null);
+            if (weapon == "bow") return (grip, null);
+            return (grip, tip);
+        }
+
+        /// <summary>The charge of a skill on its weapon (see FocusOf); in front of the chest, as before, if that fails.</summary>
+        Task ChargeOnWeapon(Fighter f, string weapon, long color, float ms)
+        {
+            try
+            {
+                var (at, from) = FocusOf(f, weapon);
+                return Fx.ChargeOn(World, at, color, ms, from);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("drakepg: the charge on the weapon failed, at the chest instead: " + ex.Message);
+                return Fx.ChargeUp(World, f.X + 50 * f.Facing, GroundY - Chest - 10, color, ms);
+            }
+        }
+
+        /// <summary>Where the hero's spell leaves from: the weapon's head (a staff's, a wand's, a blade's tip), else the hand.</summary>
+        Vector2 SpellStart(Fighter f)
+        {
+            try
+            {
+                return FocusOf(f, "staff").at();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("drakepg: the spell's start on the weapon failed, at the chest instead: " + ex.Message);
+                return new Vector2(f.X + 50 * f.Facing, GroundY - Chest - 10);
+            }
+        }
+
+        /// <summary>
         /// A skill gathering power before the blow: the hero sinks into a crouch and strains (shaking), the weapon
         /// cocks, power in the skill's color gathers to the weapon hand over a glow on the ground, and a glint runs to the
         /// tip as it peaks.
@@ -2434,16 +3125,17 @@ namespace Drakepg
                 posed = true;
             }
             if (posed) f.Squash(1.1f, 0.9f, 0.24f);
+            // The paper hero raises the sword and holds it through the charge; the blow strikes from there.
+            Doll(f)?.Wind("attack", 0.2f);
             f.Pose(posed ? -3 : -7, posed ? 0.15f : heavy ? 0.9f : 0.6f);
             f.Strain(heavy ? 2.2f : 1.4f);
             Cock(f, 0.2f, posed ? 10 : 40);
             Fx.CastCircle(World, f.X, GroundY, color, heavy ? 520 : 380);
             Fx.Dust(World, f.X - 50, GroundY, 3, Design.Depth(GroundY) + 1);
             Fx.Dust(World, f.X + 50, GroundY, 3, Design.Depth(GroundY) + 1);
-            var hand = HandPoint(f, dir);
-            await Fx.ChargeUp(World, hand.x, hand.y, color, heavy ? 520 : 380);
+            await ChargeOnWeapon(f, style.Weapon, color, heavy ? 520 : 380);
             f.Strain(0);
-            var tip = BladeTip(f) ?? hand;
+            var tip = WeaponEnds(f, out _, out var end) ? end : BladeTip(f) ?? HandPoint(f, dir);
             Fx.Glint(World, tip.x, tip.y, 0xffffff, heavy ? 2.2f : 1.7f);
             Sfx.Play("glint");
             Dim(0, 0.35f);
@@ -2559,8 +3251,9 @@ namespace Drakepg
         {
             var f = FighterOf(side);
             if (f.Fig == null) return;
-            var copy = side == "player"
-                ? Figure.Create(World, f.X, f.Y, PlayerLook, 1, Session.Player.Weapon)
+            // The paper hero leaves a copy of the picture it shows right now.
+            var copy = side == "player" && heroDoll != null ? Figure.CreateDoll(World, f.X, f.Y, PlayerLook, heroDoll.Snapshot())
+                : side == "player" ? Figure.Create(World, f.X, f.Y, PlayerLook, 1, Session.Player.Weapon)
                 : Figure.Create(World, f.X, f.Y, monster.Look, -1);
             copy.transform.localScale = f.Fig.transform.localScale;
             copy.transform.localRotation = f.Fig.transform.localRotation;
@@ -2632,9 +3325,12 @@ namespace Drakepg
                 var blow = BlowOf(style.Weapon);
                 var comboPosed = source == "player" && PoseOf(f, style.Weapon, "wind") != null && PoseOf(f, style.Weapon, "strike") != null;
                 if (comboPosed) SwapPose(f, source, PoseOf(f, style.Weapon, "wind"));
+                var comboDoll = Doll(f);
+                comboDoll?.Wind("attack", 0.05f);
                 f.Pose(-5, 0.35f);
                 Cock(f, 0.05f, comboPosed ? 10 : blow.Back * 0.6f);
                 await Tw(f, 0.05f, t => f.X = Mathf.LerpUnclamped(fromX, back, t), Ease.CubicOut);
+                comboDoll?.Strike(0.05f);
                 f.Pose(18, 0.3f);
                 if (!comboPosed) Turns(f, (blow.Through, 0.06f, Ease.QuadIn), (0, blow.SwingOut, Ease.QuadOut));
                 await Tw(f, 0.05f, t => f.X = Mathf.LerpUnclamped(back, reach, t), Ease.QuadIn);
@@ -2644,7 +3340,9 @@ namespace Drakepg
                     Turns(f, (-14, 0.04f, Ease.QuadOut), (0, blow.SwingOut, Ease.QuadOut));
                 }
                 Sfx.Play("slash");
+                comboDoll?.Impact();
                 onContact();
+                comboDoll?.Recover(0.06f + (chain.Last ? 0.28f : 0.05f));
                 await FollowThrough(f, dir, 12, 0.06f);
                 if (chain.Last)
                 {
@@ -2698,7 +3396,11 @@ namespace Drakepg
                     }
                     // Top skills keep their drawn poses: the power stance coils a little more, then the leap and the landing.
                     var posed = style.Epic && f.Fig != null && f.Fig.PoseName == "charge";
+                    // The paper hero: the sword up over the crouch, held through the rise, brought down as it drops.
+                    var heavyDoll = Doll(f);
+                    heavyDoll?.Wind("attack", 0.18f);
                     await Anticipate(f, dir, 0.18f, 0.08f, posed ? 0.3f : 1, posed);
+                    if (heavyDoll != null) Anim.After(0.23f, () => heavyDoll.Strike(0.11f));
                     Fx.Dust(World, f.X, GroundY, 6, Design.Depth(GroundY) + 1);
                     Sfx.Play("whoosh");
                     var kindPosed = !posed && source == "player" && PoseOf(f, style.Weapon, "wind") != null && PoseOf(f, style.Weapon, "strike") != null;
@@ -2732,7 +3434,9 @@ namespace Drakepg
                     f.Squash(posed ? 1.12f : 1.22f, posed ? 0.9f : 0.8f, 0.3f);
                     if (posed) f.Pose(6, 0.3f, 0.3f);
                     else f.Pose(26, 1, 0.3f);
+                    heavyDoll?.Impact();
                     onContact();
+                    heavyDoll?.Recover((posed ? 0.3f : 0.16f) + (chain.Last ? 0.34f : 0.05f));
                     Fx.Dust(World, f.X, GroundY, 12, Design.Depth(GroundY) + 1);
                     GameRoot.I.Shake(0.12f, 6);
                     GameRoot.I.Kick(0, 6);
@@ -2749,9 +3453,14 @@ namespace Drakepg
                 case "enemy-spit":
                 {
                     var spit = style.Kind == "enemy-spit";
+                    // The paper hero gathers the spell over the charge and throws it as it leaves (combo bolts: thrown at once).
+                    var castDoll = Doll(f);
                     if (chain.First)
                     {
                         // Gathering the spell: drawn up tall.
+                        var gather = 0.12f + (style.Big ? 520 : 300) / 1000f;
+                        castDoll?.Wind("cast", gather - 0.07f);
+                        if (castDoll != null) Anim.After(gather - 0.07f, () => castDoll.Strike(0.07f));
                         f.Shape(0.95f, 1.06f, 0.12f);
                         f.Pose(-8, 0.25f);
                         await MoveX(f, home - 20 * dir, 0.12f, Ease.CubicOut);
@@ -2769,7 +3478,8 @@ namespace Drakepg
                         else if (!spit && style.Weapon == "staff") Turns(f, (400, charge / 1000f, Ease.SineInOut));
                         else if (!spit && style.Weapon == "wand") Turns(f, (55, 0.14f, Ease.CubicOut));
                         f.Strain(spit ? 1.4f : style.Big ? 2.2f : 1.2f);
-                        await Fx.ChargeUp(World, f.X + 50 * dir, GroundY - Chest - 10, style.Colors[1], charge);
+                        if (!spit && source == "player") await ChargeOnWeapon(f, style.Weapon, style.Colors[1], charge);
+                        else await Fx.ChargeUp(World, f.X + 50 * dir, GroundY - Chest - 10, style.Colors[1], charge);
                         f.Strain(0);
                     }
                     var castPosed = !spit && source == "player" && PoseOf(f, style.Weapon, "strike") != null;
@@ -2795,11 +3505,18 @@ namespace Drakepg
                         Turns(f, (point, style.Weapon == "staff" ? 0.07f : 0.05f, Ease.QuadIn), (point, 0.12f, Ease.Linear), (0, 0.28f, Ease.QuadOut));
                         await Anim.Wait(0.05f);
                     }
-                    var hand = (source == "player" ? BladeTip(f) : null) ?? new Vector2(f.X + 50 * dir, GroundY - Chest - 10);
+                    // The spell leaves from the weapon's head (a staff's, a wand's, a blade's tip), else the hand.
+                    var hand = source == "player" ? SpellStart(f) : new Vector2(f.X + 50 * dir, GroundY - Chest - 10);
                     Sfx.Play(style.Element == "energy" ? "zap" : "fireball");
                     // Combo bolts fly faster, without a new wind-up.
                     var flight = !chain.First ? 260 : spit ? 360 : style.Big ? 520 : 420;
                     var flying = Fx.Projectile(World, hand, aim, style.Colors, flight, style.Element);
+                    if (castDoll != null)
+                    {
+                        if (!chain.First) castDoll.Wind("cast", 0.01f);
+                        castDoll.Impact();
+                        castDoll.Recover();
+                    }
                     f.Squash(1.1f, 0.92f, 0.2f);
                     f.Pose(16, 0.2f, 0.3f);
                     GameRoot.I.Kick(-3 * dir, 0);
@@ -2829,6 +3546,18 @@ namespace Drakepg
             }
         }
 
+        /// <summary>Paper theatre test: the card springs back, the camera pushes in on a crit, paper scraps and coins fly.</summary>
+        void StageHit(Stage3D stage, BattleEvent e, Fighter f, string targetSide, float hx, float hy, int dir, float weight, bool big, bool soft, bool finisher)
+        {
+            stage.Bend(f.Fig, dir, soft ? 0.1f : Mathf.Clamp01(weight * 1.6f + (big ? 0.35f : 0)));
+            if (e.Crit) stage.CritPush(dir);
+            var enemy = targetSide == "enemy";
+            var colors = enemy ? new[] { Design.Hex(monster.Look.Color), Design.Hex(monster.Look.Accent), Design.Hex(monster.Look.Color) * 1.3f } : null;
+            var scraps = soft ? 3 : Mathf.RoundToInt(7 + weight * 22 + (e.Crit ? 8 : 0) + (finisher ? 16 : 0));
+            var coins = enemy && !soft ? (finisher ? 9 : e.Crit ? 4 : 2) : 0;
+            stage.Burst(new Vector2(hx, hy), 1, colors, scraps, coins, dir);
+        }
+
         void Impact(BattleEvent e, Style style, Chain chain)
         {
             var targetSide = Other(e.Source);
@@ -2850,13 +3579,17 @@ namespace Drakepg
                 Fx.HealSparkles(World, x, GroundY, 0x7dff9a);
                 Fx.WhiteFlash(f.Fig, 160, 0x7dff9a);
                 Sfx.Play("heal");
-                Float(x, TextY(targetSide, GroundY - 230), $"+{JsMath.Str(e.Damage)}", Palette.TextGood, 40, EffectTags["absorb"]);
+                Float(x, TextY(targetSide, GroundY - 230), $"+{JsMath.Str(e.Damage)}", Palette.TextGood, 40, EffectTags["absorb"], true);
                 ShowHp(targetSide, e.Damage);
                 ShowMp();
                 return;
             }
             var dull = e.Effect == "resisted" || e.Effect == "immune";
-            var big = e.Crit || e.Effect == "weak" || style.Kind == "heavy" || style.Big;
+            // A status payoff ("COMBO!") lands as big as a crit or a weak spot.
+            var combo = e.Payoff != null;
+            // The first hit of a fight (the First Blood perk) lands as big as a COMBO.
+            var landsBig = combo || e.Opener;
+            var big = e.Crit || e.Effect == "weak" || landsBig || style.Kind == "heavy" || style.Big;
             // Combo hits in the middle of a chain land lighter, so long skills stay snappy.
             var quick = !chain.Last;
 
@@ -2881,7 +3614,18 @@ namespace Drakepg
 
             // Sparks, then the element on top: flames, shards, splash, gust, rocks, crackle, light or shadow.
             Fx.HitSparks(World, hx, hy, magic, e.Crit, dull ? new[] { 0xddddddL, 0x999999L, 0x666666L } : palette);
-            if (e.Element != null && !dull) Fx.ElementBurst(World, hx, hy, e.Element, big ? 1 : 0.35f + weight);
+            if (e.Element != null && !dull)
+            {
+                float pw = big ? 1 : 0.35f + weight;
+                var body = f.Fig != null ? f.Fig.Body : null;
+                // Fire and ice land as game effects on the body they hit; the rest as the paper pop, spreading over the
+                // body following its shape.
+                if (!(Saves.PaperHits && Fx.BodyHit(World, body, hx, hy, e.Element, pw)))
+                {
+                    Fx.ElementBurst(World, hx, hy, e.Element, pw);
+                    if (Saves.PaperHits) Fx.BodySplash(World, body, hx, hy, e.Element, pw);
+                }
+            }
             if (e.Effect == "weak") Fx.Shockwave(World, hx, hy, palette != null ? palette[1] : 0xffe08a, 3.2f, 1);
             if (e.Crit)
             {
@@ -2905,7 +3649,7 @@ namespace Drakepg
             // knocked the way the blow travels and springs back.
             var stop = quick ? 40 : e.Crit ? 150 : big ? 130 : Mathf.Min(150, 70 + weight * 120);
             Fx.HitStop(monster.Boss ? stop : Mathf.Min(stop, 70));
-            GameRoot.I.Shake(e.Crit ? 0.14f : 0.09f, ((guarded || dull ? 0.001f : 0.002f) + weight * (quick ? 0.005f : 0.011f)) * Design.Width);
+            GameRoot.I.Shake(e.Crit || landsBig ? 0.14f : 0.09f, ((guarded || dull ? 0.001f : 0.002f) + weight * (quick ? 0.005f : 0.011f)) * Design.Width);
             var kickPx = (guarded || dull ? 2 : 4 + weight * 14 + (e.Crit ? 4 : 0)) * (quick ? 0.5f : 1);
             GameRoot.I.Kick(kickPx * dir, big ? 2 : 1);
             if (big && !quick) Sfx.Play("thud");
@@ -2937,10 +3681,13 @@ namespace Drakepg
                 }, Ease.SineInOut, 0.05f));
             });
 
+            // The paper hero flinches (a guarded blow only rocks it).
+            if (targetSide == "player" && !guarded) heroDoll?.Play("hit");
             // The body gives under the blow (squashed, then springing back), and the target's HUD piece shakes with it.
             f.Squash(guarded ? 0.97f : 0.86f - weight * 0.12f, guarded ? 1.02f : 1.08f + weight * 0.08f, 0.26f);
             // Rocked back by the blow, the head snapping after.
             f.Pose(guarded ? -3 : -(9 + weight * 34 + (e.Crit ? 8 : 0)), guarded ? 0.5f : 0.2f + weight, 0.16f);
+            if (Stage3D.Current is Stage3D stage) StageHit(stage, e, f, targetSide, hx, hy, dir, weight, big, guarded || e.Effect == "immune" || e.Damage <= 0, chain.Finisher);
             UiMotion.Jolt(targetSide == "player" ? heroHud : enemyHud, (guarded || dull ? 3 : 5) + weight * 22 + (e.Crit ? 5 : 0));
 
             // Monsters spill blood (or chips, or wisps): more for heavier blows, a gush for the last one.
@@ -2952,7 +3699,7 @@ namespace Drakepg
             }
             if (targetSide == "enemy" && e.Effect != "immune")
             {
-                var amount = (0.2f + weight * 1.6f + (e.Crit ? 0.35f : 0) + (e.Effect == "weak" ? 0.2f : 0)) * (e.Effect == "resisted" ? 0.5f : 1);
+                var amount = (0.2f + weight * 1.6f + (e.Crit ? 0.35f : 0) + (e.Effect == "weak" || landsBig ? 0.2f : 0)) * (e.Effect == "resisted" ? 0.5f : 1);
                 if (chain.Finisher) amount = 2;
                 Spill(x - 40 * dir, y + Random.Range(-20f, 20f), dir, amount);
                 if (paper != null) Anim.After(0.03f, () => Sfx.Play("crinkle"));
@@ -2961,9 +3708,11 @@ namespace Drakepg
             if (chain.Finisher) FinishingBlow(targetSide, x, y, dir, style, e, chain.Grand);
 
             var color2 = e.Element != null ? Palette.ElementText(e.Element) : magic ? Palette.TextMagic : e.Source == "enemy" ? Palette.TextBad : Color.white;
-            var tags = string.Join(" ", new[] { e.Crit ? "CRIT!" : "", e.Effect != null ? EffectTags[e.Effect] : "", guarded ? "Guarded" : "" }.Where(s => s != ""));
+            // "COMBO!" once per skill use: the later hits keep their numbers and other tags.
+            var comboTag = combo && comboTagged.Add(e.Source + ":" + e.MoveId);
+            var tags = string.Join(" ", new[] { e.Crit ? "CRIT!" : "", e.Opener ? "FIRST HIT!" : "", e.Effect != null ? EffectTags[e.Effect] : "", comboTag ? "COMBO!" : "", guarded ? "Guarded" : "" }.Where(s => s != ""));
             var spot = NumberSpot();
-            Float(x + spot[0], TextY(targetSide, GroundY - 230) + spot[1], JsMath.Str(e.Damage), color2, e.Crit || e.Effect == "weak" ? 50 : 36, tags != "" ? tags : null);
+            Float(x + spot[0], TextY(targetSide, GroundY - 230) + spot[1], JsMath.Str(e.Damage), color2, e.Crit || e.Effect == "weak" || landsBig ? 50 : 36, tags != "" ? tags : null, true);
             ShowHp(targetSide, -e.Damage);
             ShowMp();
         }
@@ -2989,7 +3738,8 @@ namespace Drakepg
             Fx.Shockwave(World, x, GroundY, color, 5, 0.3f);
             Sfx.Play("crit");
             Sfx.Play("explode");
-            if (targetSide == "enemy") Float(x, TextY("enemy", GroundY - 300), "FINISH!", Design.Css("#ffd36b"), 50);
+            // Under the chips like the hit text, and never on the killing hit's number (Float keeps them apart).
+            if (targetSide == "enemy") Float(x, TextY("enemy", GroundY - 300), "FINISH!", Design.Css("#ffd36b"), 50, null, true);
         }
 
         void Dodge(string side)
@@ -3006,7 +3756,7 @@ namespace Drakepg
             f.Track(Anim.Float(0, 1, 0.12f, t => f.X = home + 60 * away * t, Ease.QuadOut))
                 .OnComplete(() => f.Track(Anim.Float(1, 0, 0.12f, t => f.X = home + 60 * away * t, Ease.QuadOut, 0.12f)));
             var spot = NumberSpot();
-            Float(home + spot[0], TextY(side, GroundY - 220) + spot[1], "Miss", Palette.TextDim, 30);
+            Float(home + spot[0], TextY(side, GroundY - 220) + spot[1], "Miss", Palette.TextDim, 30, null, true);
         }
 
         /// <summary>Where floating text over a side starts: the enemy's starts lower under a tall info panel.</summary>
@@ -3022,7 +3772,11 @@ namespace Drakepg
         {
             var player = battle.Player;
             var won = battle.State == "victory";
+            PlayLog.Cause("tower");
             var clear = won ? Tower.ClearFloor(player, back.TowerFloor, Rng) : null;
+            // HP and MP as the floor ended, before they go back to what you came in with.
+            PlayLog.FightEnd(PlayLog.Result(battle.State), player, battle.Turn, 0, 0, clear?.Items.Select(i => i.ItemId));
+            Books.FightOver(player, battle.State);
             player.Data.Hp = back.EntryHp;
             player.Data.Mp = back.EntryMp;
             player.ClampVitals();
@@ -3042,184 +3796,25 @@ namespace Drakepg
 
         void Finish()
         {
+            // Quit to title from the fight's menu: nothing of this fight is saved.
+            if (quitting) return;
+            // Saved from here on: a menu asked for during the last blow doesn't open any more.
+            finished = true;
+            pauseWanted = false;
             if (back.TowerFloor > 0)
             {
                 FinishTower();
                 return;
             }
-            var player = battle.Player;
-            var monsterName = monster.Name;
-            var backTo = RoomArrival.Battle(back.RoomId, "victory", back.X, back.Y);
-
-            switch (battle.State)
-            {
-                case "victory":
-                {
-                    var rewards = battle.Rewards ?? new Rewards();
-                    var before = HeroBefore.Of(player);
-                    var levelBefore = before.Level;
-                    var (levelsGained, lost) = player.GrantRewards(rewards);
-                    var guards = player.Data.GuardsBeaten.Count;
-                    Travel.RecordGuard(player, back.RoomId, monster.Id);
-                    var kills = Quests.RecordKill(player, monster);
-                    var firstKill = FirstKill.Of(monster, battle.Turn, kills, player.Data.GuardsBeaten.Count > guards, back.RoomId);
-                    var quests = kills
-                        .Select(q => new QuestTick { Name = q.Quest.Name, Goal = q.Quest.Goal, Count = q.Count, Target = q.Target, TurnIn = Quests.GiverName(q.Quest), Quest = q.Quest }).ToList();
-                    // Guild hunts: kills counted, and gather items picked up this fight.
-                    string HuntName(int rank) => $"Hunt ({Guild.RankId(rank)})";
-                    foreach (var u in Guild.RecordHuntKill(player, monster))
-                        quests.Add(new QuestTick { Name = HuntName(u.Hunt.Rank), Goal = Guild.Goal(u.Hunt), Count = u.Count, Target = u.Target, TurnIn = "a Guild Clerk" });
-                    foreach (var s in player.Data.Guild.Hunts)
-                    {
-                        var h = Guild.HuntDef(s.Key);
-                        if (h?.Kind != "gather" || !rewards.Items.Any(i => i.ItemId == h.ItemId)) continue;
-                        quests.Add(new QuestTick
-                        {
-                            Name = HuntName(h.Rank), Goal = Guild.Goal(h), Count = Math.Min(h.Count, player.CountItem(h.ItemId)), Target = h.Count, TurnIn = "a Guild Clerk",
-                        });
-                    }
-                    if (Db.B.RestoreAfterBattle) player.RestoreFull();
-                    Saves.Save(player);
-                    var newSkills = player.SkillsLearnedSince(levelBefore).Select(s => s.Name).ToList();
-                    var result = new BattleResult
-                    {
-                        Outcome = "victory", MonsterName = monsterName, Rewards = rewards, Lost = lost, LevelsGained = levelsGained, NewSkills = newSkills,
-                        Quests = quests, Back = backTo, Before = before, FirstKill = firstKill,
-                    };
-                    // An everyday win pays out right here; a boss, a level-up or gear gets the Victory card.
-                    var big = monster.Boss || levelsGained > 0 || lost.Count > 0
-                        || rewards.Items.Any(i => Db.Item(i.ItemId).IsGear || Db.Item(i.ItemId).Type == "book");
-                    if (big) GameRoot.I.Go(new ResultScreen(result));
-                    else PayOut(result);
-                    break;
-                }
-                case "defeat":
-                {
-                    // No penalty: wake up at the nearest inn.
-                    player.RestoreFull();
-                    Saves.Save(player);
-                    GameRoot.I.Go(new ResultScreen(new BattleResult
-                    {
-                        Outcome = "defeat", MonsterName = monsterName, Wake = Db.Room(back.RoomId).WakeAt ?? Db.Data.InnSpawn,
-                        Grit = monster.Boss ? battle.Grit : (double?)null,
-                        Recap = battle.Recap, Monster = battle.Enemy.Def,
-                        // Try again: a boss at its door; a monster that was walking on the map, where the fight began.
-                        Door = monster.Boss ? RoomArrival.BossDoor(back.RoomId, back.Y)
-                            : back.OnMap && !monster.Lucky ? RoomArrival.Battle(back.RoomId, "retry", back.X, back.Y) : null,
-                    }));
-                    break;
-                }
-                case "fled":
-                    Saves.Save(player);
-                    GameRoot.I.Go(new RoomScreen(RoomArrival.Battle(back.RoomId, "fled", back.X, back.Y)));
-                    break;
-                case "escaped":
-                    Saves.Save(player);
-                    GameRoot.I.Go(new RoomScreen(RoomArrival.Battle(back.RoomId, "escaped", back.X, back.Y)));
-                    break;
-            }
+            // The rest is shared with the block fight (FightEnd): rewards, counts, the death rule, the save, what comes next.
+            FightEnd.Finish(battle, back, monster, false, PayOut);
         }
 
-        /// <summary>Leaves the payout slip for the room (Space, Enter, E or a click skip the wait).</summary>
-        Action leavePayout;
-        float leavePayoutFrom;
+        /// <summary>The everyday win's pay-out slip while it is up (Space, Enter or E skip its wait).</summary>
+        PayoutSlip payout;
 
-        /// <summary>
-        /// An everyday win pays out on the battlefield: a slip of paper where the menu was counts up the XP and gold and
-        /// fills the XP bar, small loot hops over from the body, hunt and quest counters tick; then it is straight back
-        /// to the room. (Level-ups, gear and bosses get the Victory card: ResultScreen.)
-        /// </summary>
-        void PayOut(BattleResult r)
-        {
-            var player = battle.Player;
-            // Stacking loot (potions, hunt items) as one icon each, "x2".
-            var stacks = new List<(ItemDef def, int qty)>();
-            foreach (var g in r.Rewards.Items)
-            {
-                var at = stacks.FindIndex(s => s.def.Id == g.ItemId);
-                if (at >= 0) stacks[at] = (stacks[at].def, stacks[at].qty + 1);
-                else stacks.Add((Db.Item(g.ItemId), 1));
-            }
-            const float w = 520;
-            var h = 98f + (stacks.Count > 0 ? 40 : 0) + r.Quests.Count * 26;
-            var left = (Design.Width - w) / 2;
-            var top = Design.Height - 34 - h;
-            const float cx = Design.Width / 2;
-
-            var layer = UiMotion.Layer(Root, "payout");
-            // A click anywhere skips the wait.
-            var hit = Ui.Rect(layer, 0, 0, Design.Width, Design.Height, new Color(0, 0, 0, 0), blocksClicks: true);
-            hit.RegisterCallback<PointerDownEvent>(_ => { if (Time.time >= leavePayoutFrom) leavePayout?.Invoke(); });
-            Felt.MakePatch(layer, left, top, w, h, 23, blocksClicks: false);
-            UiMotion.SlideIn(layer, new Vector2(0, 90), 0.28f);
-
-            void CountUp(Label text, double to, string suffix, float delay, string sound)
-            {
-                Anim.Float(0, (float)to, 0.4f, v => text.text = $"+{Math.Round(v)}{suffix}", Ease.CubicOut, delay).OnComplete(() =>
-                {
-                    text.text = $"+{JsMath.Str(to)}{suffix}";
-                    if (to > 0 && sound != null) Sfx.Play(sound);
-                    Anim.Float(1, 1.2f, 0.09f, s => text.style.scale = new Scale(new Vector3(s, s, 1)), Ease.Linear, yoyo: true);
-                });
-            }
-            var xpText = Ui.Text(layer, cx - 110, top + 32, "+0 XP", 28, Felt.Good, true, 0.5f, 0.5f);
-            var goldText = Ui.Text(layer, cx + 110, top + 32, "+0 gold", 28, Felt.Gold, true, 0.5f, 0.5f);
-            CountUp(xpText, r.Rewards.Xp, " XP", 0.1f, null);
-            CountUp(goldText, r.Rewards.Gold, " gold", 0.2f, "coin");
-
-            // The XP bar fills from where it stood before this fight.
-            var bar = new FeltBar(layer, left + 30, top + 68, w - 60, 22, Design.Hex(0xc9a227), "XP ", 31, 14);
-            bar.SetValue(r.Before.Xp, r.Before.XpNeeded, false);
-            Anim.After(0.3f, () => bar.SetValue(player.Xp, player.XpNeeded));
-
-            // Small loot hops from where the monster fell to its place on the slip.
-            var y = top + 98;
-            if (stacks.Count > 0)
-            {
-                var step = Mathf.Min(170, (w - 60) / stacks.Count);
-                for (int i = 0; i < stacks.Count; i++)
-                {
-                    var (def, qty) = stacks[i];
-                    var x = cx + (i - (stacks.Count - 1) / 2f) * step;
-                    var item = new VisualElement { pickingMode = PickingMode.Ignore };
-                    Ui.Place(item, x, y + 8);
-                    layer.Add(item);
-                    var name = stacks.Count <= 3 ? $"{def.Name}{(qty > 1 ? $" x{qty}" : "")}" : qty > 1 ? $"x{qty}" : "";
-                    ItemUi.DrawItemIcon(item, name != "" ? -step / 2 + 26 : 0, 0, 32, def);
-                    if (name != "") Ui.Text(item, -step / 2 + 48, 0, name, 15, Felt.Text, false, 0, 0.5f, step - 52);
-                    var from = new Vector2(EnemyX - x, GroundY - 60 - (y + 8));
-                    item.style.opacity = 0;
-                    Anim.Float(0, 1, 0.34f, t =>
-                    {
-                        item.style.opacity = Mathf.Clamp01(t * 4);
-                        item.style.translate = new Translate(from.x * (1 - t), from.y * (1 - t) - 90 * Mathf.Sin(t * Mathf.PI));
-                    }, Ease.QuadOut, 0.25f + i * 0.1f).OnComplete(() => Sfx.Play("click"));
-                }
-                y += 40;
-            }
-            for (int i = 0; i < r.Quests.Count; i++)
-            {
-                var q = r.Quests[i];
-                var done = q.Count >= q.Target;
-                var line = Ui.Text(layer, cx, y + 4 + i * 26, $"{q.Name}: {q.Goal} {q.Count}/{q.Target}{(done ? $"  ✔ Return to {q.TurnIn ?? "the quest giver"}" : "")}",
-                    17, done ? Felt.Good : Felt.Gold, done, 0.5f, 0.5f);
-                line.style.opacity = 0;
-                Anim.Float(0, 1, 0.25f, a => line.style.opacity = a, Ease.Linear, 0.45f + i * 0.12f);
-                if (done) Anim.After(0.45f + i * 0.12f, () => Sfx.Play("quest"));
-            }
-
-            var gone = false;
-            leavePayout = () =>
-            {
-                if (gone) return;
-                gone = true;
-                GameRoot.I.Go(new RoomScreen(r.Back));
-            };
-            leavePayoutFrom = Time.time + 0.3f;
-            // Long enough to read at either battle speed: x2 plays the slip faster but holds it about a second.
-            var hold = 1.25f + (stacks.Count > 0 ? 0.3f : 0) + (r.Quests.Count > 0 ? 0.5f : 0);
-            Anim.After(Anim.Speed > 1 ? (hold - 0.25f) * Anim.Speed : hold, () => leavePayout?.Invoke());
-        }
+        /// <summary>An everyday win pays out on the battlefield (PayoutSlip), loot hopping from where the monster fell.</summary>
+        void PayOut(BattleResult r) => payout = PayoutSlip.Show(Root, battle.Player, r, new Vector2(EnemyX, GroundY - 60));
 
         /// <summary>1st, 2nd, 3rd, 4th...</summary>
         static string Ordinal(int n)

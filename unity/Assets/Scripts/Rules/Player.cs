@@ -42,12 +42,20 @@ namespace Drakepg.Rules
         public string LastTown;
         public List<string> GuardsBeaten = new List<string>();
         public GuildState Guild = new GuildState();
-        /// <summary>Skills learned from books, in the order read (Books.cs). Save v16.</summary>
+        /// <summary>Skills learned from books, in the order read (Books.cs). Save v16; since v23 the level skills above level 1 too.</summary>
         public List<string> Learned = new List<string>();
         /// <summary>Elite kills without a book drop, per loot table. Save v16.</summary>
         public Dictionary<string, double> BookPity = new Dictionary<string, double>();
         /// <summary>The tower: highest floor cleared and marks (Tower.cs). Save v17.</summary>
         public TowerState Tower = new TowerState();
+        /// <summary>The Bank: rows bought, stored gear and stacks (Bank.cs). Save v21.</summary>
+        public BankState Bank = new BankState();
+        /// <summary>The perks picked at level-ups, at most one per pair of the class (Perks.cs). Save v22.</summary>
+        public List<string> Perks = new List<string>();
+        /// <summary>One-time finds already taken (nothing uses them yet). Save v22.</summary>
+        public List<string> Prizes = new List<string>();
+        /// <summary>Won fights still needed before the next level skill's book is handed over (0 = none). Save v23.</summary>
+        public int BookWait;
     }
 
     public class Rewards
@@ -105,6 +113,8 @@ namespace Drakepg.Rules
                 Location = Db.Data.Start.Clone(),
                 ClassId = classId,
                 Guild = new GuildState(),
+                Perks = new List<string>(),
+                Prizes = new List<string>(),
             });
             player.Data.Loadout = player.DefaultLoadout();
             player.Data.Equipment["weapon"] = player.MakeGear(cls.Weapon);
@@ -179,9 +189,9 @@ namespace Drakepg.Rules
                 var baseArt = classBare.Count > 0 && classBare[0].Art.EndsWith("_bare") ? classBare[0].Art.Substring(0, classBare[0].Art.Length - 5)
                     : classBare.Count > 0 ? classBare[0].Art : "char_" + Data.ClassId;
                 var art = baseArt + "_" + armor.Id;
-                List<Hand> hands = null;
+                Hands hands = null;
                 if (armor.Hands != null) armor.Hands.TryGetValue(Data.ClassId, out hands);
-                hands ??= classBare.Count > 0 ? classBare[0].Hands : new List<Hand>();
+                hands ??= classBare.Count > 0 ? classBare[0].Hands : new Hands();
                 var look = cls.Clone();
                 look.Art = new List<string> { art };
                 if (cls.Art != null) look.Art.AddRange(cls.Art);
@@ -196,7 +206,8 @@ namespace Drakepg.Rules
         /// <summary>The gear that counts: every worn slot, without an off-hand piece that waits beside a two-handed weapon.</summary>
         IEnumerable<Gear> Worn => Items.WornSlots(Data.Equipment).Select(s => Data.Equipment[s]);
 
-        IEnumerable<(ItemDef def, Gear gear)> WornPieces => Worn.Where(g => g != null).Select(g => (Items.GearDef(g), g));
+        /// <summary>Every worn piece with its item (never the spare slot or the bag).</summary>
+        public IEnumerable<(ItemDef def, Gear gear)> WornPieces => Worn.Where(g => g != null).Select(g => (Items.GearDef(g), g));
 
         public SetBonusTotals SetBonus => Sets.SetBonusTotals(Data.Equipment);
 
@@ -239,7 +250,10 @@ namespace Drakepg.Rules
                 var pct = SetBonus.HpPct / 100;
                 foreach (var (def, gear) in WornPieces) if (def.IsArmor) pct += Items.LineBonus(def, "hp", gear.Rolls);
                 var b = (40 + Level * 10 + Stats.End * 4) * (1 + pct);
-                return JsMath.Round(b) + Items.ModTotal(Worn, "hp") + AccessoryTotal("hp");
+                var value = JsMath.Round(b) + Items.ModTotal(Worn, "hp") + AccessoryTotal("hp");
+                // Perks come last: a percent of everything, skipped (not multiplied by 1) without one.
+                var perk = BoonTotal("hpPct");
+                return perk > 0 ? JsMath.Round(value * (1 + perk)) : value;
             }
         }
 
@@ -275,6 +289,85 @@ namespace Drakepg.Rules
             }
         }
 
+        /// <summary>
+        /// Extra damage on a target that carries `status`, as a fraction: every worn ring or necklace with that Payoff, its
+        /// whole percent at its Power roll and Sigil (Items.AccessoryValue). Two add up. The spare slot and the bag don't count.
+        /// </summary>
+        public double GearPayoff(string status)
+        {
+            double total = 0;
+            foreach (var (def, gear) in WornPieces)
+                if (def.IsAccessory && def.Payoff != null && def.Payoff.Status == status) total += Items.AccessoryValue(def.Payoff.Bonus * 100, gear) / 100;
+            return total;
+        }
+
+        /// <summary>
+        /// Every boon the hero has: the picked perks, then those of every worn ring and necklace (never the spare slot or the
+        /// bag), the percent ones at the piece's Power roll and Sigil (Perks.ScaleBoon). The only place they are listed.
+        /// </summary>
+        IEnumerable<BoonDef> Boons
+        {
+            get
+            {
+                foreach (var id in Data.Perks) yield return Db.Perk(id).Boon;
+                foreach (var (def, gear) in WornPieces)
+                    if (def.IsAccessory && def.Boons != null)
+                        foreach (var b in def.Boons) yield return Perks.ScaleBoon(b, gear);
+            }
+        }
+
+        /// <summary>The sum of the hero's boons of one kind (those with a Status only for that status, or "any": every status).</summary>
+        double BoonTotal(string kind, string status = null)
+        {
+            double total = 0;
+            foreach (var b in Boons)
+            {
+                if (b.Kind != kind || (status != null && b.Status != null && b.Status != status && b.Status != "any")) continue;
+                switch (b.Kind)
+                {
+                    case "payoff":
+                    case "dot":
+                    case "opener":
+                    case "heal":
+                        total += b.Bonus;
+                        break;
+                    case "applyChance":
+                    case "statusTurns":
+                    case "crit":
+                        total += b.Add;
+                        break;
+                    case "comboMp":
+                        total += b.Mp;
+                        break;
+                    case "hpPct":
+                        total += b.Pct;
+                        break;
+                }
+            }
+            return total;
+        }
+
+        /// <summary>Extra damage on a target that carries `status`, from perks, as a fraction. Not part of GearPayoff (the UI names rings apart).</summary>
+        public double PerkPayoff(string status) => BoonTotal("payoff", status);
+
+        /// <summary>Added to the odds of the hero's rolls to put `status` on the enemy (0.25 = 25 points).</summary>
+        public double ApplyBonus(string status) => BoonTotal("applyChance", status);
+
+        /// <summary>Turns added to `status` when the hero puts it on the enemy.</summary>
+        public double TurnsBonus(string status) => BoonTotal("statusTurns", status);
+
+        /// <summary>Extra on the ticks of damage-over-time statuses the hero puts on the enemy, as a fraction.</summary>
+        public double DotBonus => BoonTotal("dot");
+
+        /// <summary>MP a skill gives back when its own payoff fires.</summary>
+        public double ComboMp => BoonTotal("comboMp");
+
+        /// <summary>Extra on the hero's first landed hit of a fight, as a fraction.</summary>
+        public double Opener => BoonTotal("opener");
+
+        /// <summary>Extra healing of the hero's skills and Regen, as a fraction.</summary>
+        public double HealBonus => BoonTotal("heal");
+
         public double DamageBonus => SetBonus.DamagePct / 100;
 
         public string WeaponDamageType => Weapon?.DamageType ?? "melee";
@@ -309,7 +402,7 @@ namespace Drakepg.Rules
             {
                 double accessories = 0;
                 foreach (var (def, gear) in WornPieces) if (def.IsAccessory && def.Crit.HasValue && def.Crit.Value != 0) accessories += Items.AccessoryValue(def.Crit.Value, gear, 1);
-                return Items.RollBonus("crit", TraitsOf(HandSlot).Rolls) + (Items.ModTotal(Worn, "crit") + accessories + SetBonus.Crit) / 100;
+                return Items.RollBonus("crit", TraitsOf(HandSlot).Rolls) + (Items.ModTotal(Worn, "crit") + accessories + SetBonus.Crit) / 100 + BoonTotal("crit");
             }
         }
 
@@ -330,18 +423,27 @@ namespace Drakepg.Rules
         public double Xp => Data.Xp;
         public double XpNeeded => XpToNext(Level);
 
-        /// <summary>Level skills unlocked at the current level, then skills learned from books (in the order read).</summary>
+        /// <summary>
+        /// The class's level 1 skill, then skills learned from books in the order read. Every other level skill comes as a
+        /// book once its level is reached (ClassDef.Skills, Books.HandOverLevelBook; save v23).
+        /// </summary>
         public List<SkillDef> KnownSkills
         {
             get
             {
-                var fromLevels = ClassDef.Skills.Where(s => s.Level <= Level).Select(s => s.SkillId).ToList();
-                return fromLevels.Concat(Data.Learned.Where(id => !fromLevels.Contains(id))).Select(Db.Skill).ToList();
+                var first = FirstSkills;
+                return first.Concat(Data.Learned.Where(id => !first.Contains(id))).Select(Db.Skill).ToList();
             }
         }
 
-        public bool KnowsSkill(string skillId) =>
-            Data.Learned.Contains(skillId) || ClassDef.Skills.Any(s => s.SkillId == skillId && s.Level <= Level);
+        public bool KnowsSkill(string skillId) => Data.Learned.Contains(skillId) || FirstSkills.Contains(skillId);
+
+        /// <summary>The skills every hero of the class starts with (level 1 in ClassDef.Skills).</summary>
+        List<string> FirstSkills => ClassDef.Skills.Where(s => s.Level <= 1).Select(s => s.SkillId).ToList();
+
+        /// <summary>A level skill's book (above level 1, items.ts levelBook): handed over by level, never sold.</summary>
+        public static bool IsLevelBook(string itemId) =>
+            itemId != null && Db.Data.Classes.Any(c => c.Skills.Any(s => s.Level > 1 && "book_" + s.SkillId == itemId));
 
         public List<SkillDef> CarriedSkills
         {
@@ -385,6 +487,10 @@ namespace Drakepg.Rules
             return true;
         }
 
+        /// <summary>
+        /// Level skills whose level was reached after `fromLevel`. Since save v23 a level brings the skill's book, not the
+        /// skill (Books.cs), so screens no longer announce these as learned.
+        /// </summary>
         public List<SkillDef> SkillsLearnedSince(int fromLevel) =>
             ClassDef.Skills.Where(s => s.Level > fromLevel && s.Level <= Level).Select(s => Db.Skill(s.SkillId)).ToList();
 
@@ -679,7 +785,8 @@ namespace Drakepg.Rules
 
         public double SellItem(string itemId)
         {
-            if (!RemoveItem(itemId)) return 0;
+            // A level skill's book is kept until read (it is handed over once).
+            if (IsLevelBook(itemId) || !RemoveItem(itemId)) return 0;
             var gold = Items.SellValue(Db.Item(itemId));
             Data.Gold += gold;
             return gold;

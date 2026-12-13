@@ -9,6 +9,7 @@ Run with the model's own Python (everything lives in C:\\Users\\Epic\\moss-sfx\\
     ... --install crit_blade:1 crit_ring:3  # several picks for one game name: crit.wav, crit_2.wav ... in the order given
                                          # (the game plays one of them at random); that name's older extra takes are removed
     ... --uninstall slash [hit ...]      # remove every take of that game name and their .meta (and the Sfx folder once it is empty)
+    ... --replace-his                    # needed with --install / --uninstall for a name in the table's "his" list (his own recordings)
 --page-only, --install and --uninstall don't load the model. The game name is the row's "game" field, else its "name".
 A file that is overwritten keeps its .meta (same GUID and import settings). At most 9 takes per game name (MaxTakes in SfxSynth.cs).
 
@@ -73,7 +74,15 @@ def installed_takes(game):
     return sorted(p for p in GAME_SFX.iterdir() if p.is_file() and pattern.match(p.name))
 
 
-def install(table, out, picks):
+def guard_his(his, games, replace_his):
+    """The designer's own recordings (the table's "his" list) are never written over or removed by accident."""
+    own = sorted(g for g in games if g in his)
+    if own and not replace_his:
+        sys.exit(f"{', '.join(own)}: the game plays the designer's own recording under this name "
+                 f"(\"his\" in {TABLE.name}); add --replace-his to write over or remove it")
+
+
+def install(table, out, picks, his=(), replace_his=False):
     # Check every pick before touching anything, so a bad one can't leave half an install.
     groups = {}
     for pick in picks:
@@ -87,6 +96,7 @@ def install(table, out, picks):
     for game, srcs in groups.items():
         if len(srcs) > MAX_TAKES:
             sys.exit(f"{len(srcs)} picks for {game}, the game plays at most {MAX_TAKES}")
+    guard_his(his, groups, replace_his)
 
     GAME_SFX.mkdir(parents=True, exist_ok=True)
     for game, srcs in groups.items():
@@ -102,7 +112,8 @@ def install(table, out, picks):
             print(f"installed {src.name} -> {dst}")
 
 
-def uninstall(table, names):
+def uninstall(table, names, his=(), replace_his=False):
+    guard_his(his, [game_name(table, n) for n in names], replace_his)
     for name in names:
         game = game_name(table, name)
         gone = installed_takes(game)
@@ -289,14 +300,17 @@ def main():
     ap.add_argument("--page-only", action="store_true", help="only rebuild listen.html")
     ap.add_argument("--install", nargs="+", metavar="NAME:TAKE", help="put takes into the game (Resources/Sfx), no model")
     ap.add_argument("--uninstall", nargs="+", metavar="NAME", help="take installed sounds out of the game, no model")
+    ap.add_argument("--replace-his", action="store_true",
+                    help="let --install / --uninstall touch a name that holds the designer's own recording")
     args = ap.parse_args()
 
-    table = json.loads(TABLE.read_text(encoding="utf-8"))["sounds"]
+    whole = json.loads(TABLE.read_text(encoding="utf-8"))
+    table, his = whole["sounds"], set(whole.get("his", []))
     if args.install or args.uninstall:
         if args.uninstall:
-            uninstall(table, args.uninstall)
+            uninstall(table, args.uninstall, his, args.replace_his)
         if args.install:
-            install(table, Path(args.out), args.install)
+            install(table, Path(args.out), args.install, his, args.replace_his)
         return
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

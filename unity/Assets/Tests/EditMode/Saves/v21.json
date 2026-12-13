@@ -1,0 +1,239 @@
+{
+  "version": 21,
+  "savedAt": 1792627200000,
+  "player": {
+    "name": "Mirel",
+    "level": 7,
+    "xp": 463,
+    "gold": 661,
+    "baseStats": {
+      "str": 2,
+      "int": 27,
+      "dex": 5,
+      "end": 18
+    },
+    "hp": 118,
+    "mp": 56,
+    "equipment": {
+      "weapon": {
+        "uid": "g2",
+        "itemId": "heartwood_staff",
+        "rolls": {
+          "damage": 40,
+          "crit": 40
+        }
+      },
+      "offhand": null,
+      "helm": {
+        "uid": "g4",
+        "itemId": "apprentice_hood",
+        "rolls": {
+          "defense": 40
+        },
+        "reworks": 2
+      },
+      "body": {
+        "uid": "g3",
+        "itemId": "apprentice_robe",
+        "rolls": {
+          "defense": 40
+        }
+      },
+      "gloves": {
+        "uid": "g5",
+        "itemId": "apprentice_wraps",
+        "rolls": {
+          "defense": 40
+        }
+      },
+      "legs": {
+        "uid": "g6",
+        "itemId": "apprentice_trousers",
+        "rolls": {
+          "defense": 40
+        }
+      },
+      "boots": {
+        "uid": "g7",
+        "itemId": "apprentice_slippers",
+        "rolls": {
+          "defense": 40
+        }
+      },
+      "necklace": {
+        "uid": "g10",
+        "itemId": "oak_pendant",
+        "rolls": {
+          "power": 48
+        }
+      },
+      "ring1": {
+        "uid": "g9",
+        "itemId": "moonstone_ring",
+        "rolls": {
+          "power": 72
+        }
+      },
+      "ring2": null,
+      "spare": {
+        "uid": "g8",
+        "itemId": "oak_staff",
+        "rolls": {
+          "damage": 35
+        }
+      }
+    },
+    "inventory": [
+      {
+        "itemId": "health_potion",
+        "qty": 7
+      },
+      {
+        "itemId": "mana_potion",
+        "qty": 4
+      },
+      {
+        "itemId": "recall_scroll",
+        "qty": 5
+      },
+      {
+        "itemId": "scrap",
+        "qty": 6
+      }
+    ],
+    "gear": [
+      {
+        "uid": "g12",
+        "itemId": "silver_band",
+        "rolls": {
+          "power": 81
+        },
+        "locked": true
+      },
+      {
+        "uid": "g13",
+        "itemId": "oak_staff",
+        "rolls": {
+          "damage": 64,
+          "crit": 64
+        },
+        "sigil": "dusk",
+        "mods": [
+          {
+            "key": "dex",
+            "roll": 8
+          }
+        ],
+        "locked": true,
+        "isNew": true
+      }
+    ],
+    "nextUid": 14,
+    "location": {
+      "roomId": "sunken_causeway",
+      "x": 612,
+      "y": 548
+    },
+    "classId": "mage",
+    "statPoints": 2,
+    "quests": {
+      "heart_of_thorns": {
+        "status": "done",
+        "count": 1
+      },
+      "rising_waters": {
+        "status": "active",
+        "count": 1
+      }
+    },
+    "lootPity": {
+      "fen": 7,
+      "thornwood": 3
+    },
+    "bossGrit": {
+      "bogmother": 1
+    },
+    "seen": [
+      "skill:light_bolt",
+      "skill:ember_bolt",
+      "skill:mend",
+      "skill:frost_lance",
+      "skill:spark_chain",
+      "skill:stone_skin",
+      "feature:guild",
+      "skill:meteor"
+    ],
+    "freshSkills": [],
+    "loadout": [
+      "light_bolt",
+      "ember_bolt",
+      "mend",
+      "frost_lance",
+      "spark_chain"
+    ],
+    "visited": [
+      "road_cart",
+      "road_mill",
+      "road_gate",
+      "brindlemoor",
+      "thornwood_path",
+      "hunters_camp",
+      "fallen_oak",
+      "thornheart_hollow",
+      "fen_road",
+      "reedwatch",
+      "sunken_causeway",
+      "spire_foot"
+    ],
+    "lastTown": "reedwatch",
+    "guardsBeaten": [
+      "road_gate"
+    ],
+    "guild": {
+      "rank": 1,
+      "points": 1,
+      "board": [
+        "kill:spark_wisp",
+        "gather:fen",
+        "kill:sunken_revenant",
+        "gather:causeway"
+      ],
+      "hunts": [
+        {
+          "key": "kill:bog_lurker",
+          "count": 1
+        }
+      ],
+      "done": 4
+    },
+    "learned": [
+      "meteor"
+    ],
+    "bookPity": {
+      "fen": 2
+    },
+    "tower": {
+      "best": 8,
+      "marks": 56
+    },
+    "bank": {
+      "rows": 1,
+      "gear": [
+        {
+          "uid": "g11",
+          "itemId": "apprentice_hood",
+          "rolls": {
+            "defense": 55
+          },
+          "plus": 2
+        }
+      ],
+      "items": [
+        {
+          "itemId": "health_potion",
+          "qty": 2
+        }
+      ]
+    }
+  }
+}

@@ -1,5 +1,5 @@
 {
- "saveVersion": 20,
+ "saveVersion": 23,
  "balance": {
   "restoreAfterBattle": false,
   "innCost": 5,
@@ -7,7 +7,11 @@
   "coach": {
    "farePerRoom": 5
   },
+  "death": {
+   "goldLoss": 0.1
+  },
   "baseHitChance": 0.9,
+  "hitPerDex": 0.01,
   "minHitChance": 0.6,
   "maxHitChance": 0.98,
   "baseCritChance": 0.05,
@@ -17,6 +21,13 @@
   "hands": {
    "offhandDamage": 0.25,
    "twoHandedDamage": 1.25
+  },
+  "weaponAttack": {
+   "dagger": {
+    "strikes": 2,
+    "share": 0.5
+   },
+   "rodMp": 2
   },
   "baseFleeChance": 0.5,
   "maxLevel": 50,
@@ -37,7 +48,8 @@
    "drop": {
     "chance": 0.3,
     "sureAfter": 4
-   }
+   },
+   "levelWait": 4
   },
   "families": {
    "strike": {
@@ -155,12 +167,20 @@
     "chest": 0.05
    }
   },
+  "bank": {
+   "cols": 6,
+   "freeRows": 2,
+   "maxRows": 8,
+   "rowPrice": 100,
+   "rowGrowth": 2
+  },
   "statPointsPerLevel": 3,
   "statReset": {
    "goldPerLevelSq": 2
   },
   "defendDamage": 0.4,
   "defendMp": 4,
+  "itemRest": 3,
   "maxPlayerResist": 80,
   "minResist": -100,
   "gearRolls": {
@@ -205,9 +225,9 @@
   },
   "loot": {
    "mob": {
-    "rare": 0.01,
-    "uncommon": 0.05,
-    "common": 0.06
+    "rare": 0.015,
+    "uncommon": 0.07,
+    "common": 0.12
    },
    "elite": {
     "rare": 0.05,
@@ -233,7 +253,8 @@
    },
    "pityAfter": 80,
    "pityStep": 0.001,
-   "pityMax": 0.2
+   "pityMax": 0.2,
+   "favour": 0.5
   },
   "sigilChance": {
    "mob": {
@@ -421,7 +442,7 @@
      "toNext": 0
     }
    ],
-   "reach": 2,
+   "reach": 1,
    "boardSize": 5,
    "maxActive": 3,
    "kills": 5,
@@ -433,17 +454,29 @@
    "xp": 1,
    "gold": 1.2
   },
-  "respawnSeconds": 45,
+  "tutorial": {
+   "potionBelow": 0.5
+  },
+  "danger": {
+   "gap": 3
+  },
+  "respawnSeconds": 40,
   "chest": {
    "chance": 0.3,
    "mimicChance": 0.25
   },
   "walkSpeed": 300,
+  "dash": {
+   "distance": 200,
+   "seconds": 0.2,
+   "gap": 0.15,
+   "charges": 2,
+   "rechargeSeconds": 3
+  },
   "monsterWanderSpeed": 50,
   "monsterChaseSpeed": 150,
   "monsterAggroRange": 200,
-  "fleeGraceSeconds": 2,
-  "retryGraceSeconds": 3
+  "fleeGraceSeconds": 2
  },
  "elements": [
   "fire",
@@ -552,12 +585,12 @@
  },
  "townStart": {
   "roomId": "brindlemoor",
-  "x": 620,
+  "x": 640,
   "y": 650
  },
  "innSpawn": {
   "roomId": "brindlemoor",
-  "x": 760,
+  "x": 660,
   "y": 650
  },
  "classes": [
@@ -614,6 +647,29 @@
    ],
    "family": "strike",
    "mpOnHit": 3,
+   "perks": [
+    {
+     "level": 5,
+     "options": [
+      "first_blood",
+      "deep_breath"
+     ]
+    },
+    {
+     "level": 8,
+     "options": [
+      "armor_breaker",
+      "keen_edge"
+     ]
+    },
+    {
+     "level": 12,
+     "options": [
+      "momentum",
+      "bulwark"
+     ]
+    }
+   ],
    "look": {
     "shape": "humanoid",
     "color": 3049182,
@@ -622,222 +678,203 @@
     "art": "char_hero_bare",
     "bare": {
      "art": "char_hero_bare",
-     "hands": [
-      {
-       "x": 235.1,
-       "y": 133.5,
-       "angle": -10,
-       "fingers": {
-        "art": "part_hero_fingers",
-        "x": 190,
-        "y": 95
-       }
+     "hands": {
+      "right": {
+       "x": 50,
+       "y": 268,
+       "angle": 35,
+       "front": 400
       }
-     ],
+     },
      "poses": {
-      "charge": [
-       {
+      "charge": {
+       "right": {
         "x": 186.7,
         "y": 48,
         "angle": -30
        }
-      ],
-      "leap": [
-       {
+      },
+      "leap": {
+       "right": {
         "x": 139.7,
         "y": 28,
         "angle": -120
        }
-      ],
-      "land": [
-       {
+      },
+      "land": {
+       "right": {
         "x": 417.7,
         "y": 305,
         "angle": 128
        }
-      ],
-      "sword_wind": [
-       {
-        "x": 133.7,
-        "y": 68,
-        "angle": -75
+      },
+      "sword_wind": {
+       "right": {
+        "x": 137.5,
+        "y": 74.3,
+        "angle": 0,
+        "fingers": {
+         "art": "part_hero_fingers_sword_wind",
+         "x": 93.5,
+         "y": 28
+        }
        }
-      ],
-      "sword_step": [
-       {
+      },
+      "sword_step": {
+       "right": {
         "x": 128.7,
         "y": 21,
         "angle": -45
        }
-      ],
-      "sword_strike": [
-       {
+      },
+      "sword_strike": {
+       "right": {
         "x": 331.7,
         "y": 388,
         "angle": 115
        }
-      ],
-      "axe_wind": [
-       {
+      },
+      "axe_wind": {
+       "right": {
         "x": 145.7,
         "y": 23,
         "angle": -110
        }
-      ],
-      "axe_step": [
-       {
+      },
+      "axe_step": {
+       "right": {
         "x": 158.7,
         "y": 21,
         "angle": -90
        }
-      ],
-      "axe_strike": [
-       {
+      },
+      "axe_strike": {
+       "right": {
         "x": 350.7,
         "y": 292,
         "angle": 115
        }
-      ],
-      "hammer_wind": [
-       {
+      },
+      "hammer_wind": {
+       "right": {
         "x": 56.7,
         "y": 267,
         "angle": -150
        }
-      ],
-      "hammer_strike": [
-       {
+      },
+      "hammer_strike": {
+       "right": {
         "x": 296.7,
         "y": 383,
         "angle": 112
        }
-      ],
-      "dagger_wind": [
-       {
-        "x": 329.7,
-        "y": 240,
-        "angle": 70
-       },
-       {
+      },
+      "dagger_wind": {
+       "right": {
         "x": 89.7,
         "y": 233,
         "angle": -130
-       }
-      ],
-      "dagger_step": [
-       {
-        "x": 387.7,
-        "y": 238,
-        "angle": 60
        },
-       {
+       "left": {
+        "x": 329.7,
+        "y": 240,
+        "angle": 70
+       }
+      },
+      "dagger_step": {
+       "right": {
         "x": 135.7,
         "y": 238,
         "angle": -120
-       }
-      ],
-      "dagger_strike": [
-       {
-        "x": 473.7,
-        "y": 125,
-        "angle": 90
        },
-       {
+       "left": {
+        "x": 387.7,
+        "y": 238,
+        "angle": 60
+       }
+      },
+      "dagger_strike": {
+       "right": {
         "x": 173.7,
         "y": 238,
         "angle": -140
+       },
+       "left": {
+        "x": 473.7,
+        "y": 125,
+        "angle": 90
        }
-      ],
-      "staff_wind": [
-       {
+      },
+      "staff_wind": {
+       "right": {
         "x": 104.7,
         "y": 21,
         "angle": 0
        }
-      ],
-      "staff_step": [
-       {
+      },
+      "staff_step": {
+       "right": {
         "x": 215.7,
         "y": 35,
         "angle": 30
        }
-      ],
-      "staff_strike": [
-       {
-        "x": 408.7,
-        "y": 123,
-        "angle": 80
-       }
-      ],
-      "wand_wind": [
-       {
+      },
+      "wand_wind": {
+       "right": {
         "x": 125.7,
         "y": 79,
         "angle": -12
        }
-      ],
-      "wand_step": [
-       {
+      },
+      "wand_step": {
+       "right": {
         "x": 246.7,
         "y": 133,
         "angle": 40
        }
-      ],
-      "wand_strike": [
-       {
-        "x": 386.7,
-        "y": 100,
-        "angle": 75
+      },
+      "sword_ready": {
+       "right": {
+        "x": 156,
+        "y": 244,
+        "angle": 45,
+        "front": 400
        }
-      ],
-      "sword_ready": [
-       {
-        "x": 244,
-        "y": 262,
-        "angle": 55
-       }
-      ],
-      "dagger_ready": [
-       {
-        "x": 274,
-        "y": 214,
-        "angle": 30
-       },
-       {
+      },
+      "dagger_ready": {
+       "right": {
         "x": 127,
         "y": 241,
         "angle": -140,
         "front": 150
+       },
+       "left": {
+        "x": 274,
+        "y": 214,
+        "angle": 30
        }
-      ],
-      "wand_ready": [
-       {
+      },
+      "wand_ready": {
+       "right": {
         "x": 213,
         "y": 138,
         "angle": 48
        }
-      ],
-      "hammer_ready": [
-       {
+      },
+      "hammer_ready": {
+       "right": {
         "x": 148,
         "y": 222,
         "angle": 59,
         "front": 270
        },
-       {
+       "left": {
         "x": 272,
         "y": 147,
         "angle": 59,
         "cover": true
        }
-      ],
-      "staff_ready": [
-       {
-        "x": 278,
-        "y": 213,
-        "angle": -4
-       }
-      ]
+      }
      }
     }
    }
@@ -896,6 +933,29 @@
    ],
    "family": "bolt",
    "heroicBook": "shadow_hex",
+   "perks": [
+    {
+     "level": 4,
+     "options": [
+      "biting_cold",
+      "deep_breath"
+     ]
+    },
+    {
+     "level": 8,
+     "options": [
+      "lingering_frost",
+      "keen_edge"
+     ]
+    },
+    {
+     "level": 12,
+     "options": [
+      "momentum",
+      "first_blood"
+     ]
+    }
+   ],
    "look": {
     "shape": "humanoid",
     "color": 8207512,
@@ -904,222 +964,203 @@
     "art": "char_hero_bare",
     "bare": {
      "art": "char_hero_bare",
-     "hands": [
-      {
-       "x": 235.1,
-       "y": 133.5,
-       "angle": -10,
-       "fingers": {
-        "art": "part_hero_fingers",
-        "x": 190,
-        "y": 95
-       }
+     "hands": {
+      "right": {
+       "x": 50,
+       "y": 268,
+       "angle": 35,
+       "front": 400
       }
-     ],
+     },
      "poses": {
-      "charge": [
-       {
+      "charge": {
+       "right": {
         "x": 186.7,
         "y": 48,
         "angle": -30
        }
-      ],
-      "leap": [
-       {
+      },
+      "leap": {
+       "right": {
         "x": 139.7,
         "y": 28,
         "angle": -120
        }
-      ],
-      "land": [
-       {
+      },
+      "land": {
+       "right": {
         "x": 417.7,
         "y": 305,
         "angle": 128
        }
-      ],
-      "sword_wind": [
-       {
-        "x": 133.7,
-        "y": 68,
-        "angle": -75
+      },
+      "sword_wind": {
+       "right": {
+        "x": 137.5,
+        "y": 74.3,
+        "angle": 0,
+        "fingers": {
+         "art": "part_hero_fingers_sword_wind",
+         "x": 93.5,
+         "y": 28
+        }
        }
-      ],
-      "sword_step": [
-       {
+      },
+      "sword_step": {
+       "right": {
         "x": 128.7,
         "y": 21,
         "angle": -45
        }
-      ],
-      "sword_strike": [
-       {
+      },
+      "sword_strike": {
+       "right": {
         "x": 331.7,
         "y": 388,
         "angle": 115
        }
-      ],
-      "axe_wind": [
-       {
+      },
+      "axe_wind": {
+       "right": {
         "x": 145.7,
         "y": 23,
         "angle": -110
        }
-      ],
-      "axe_step": [
-       {
+      },
+      "axe_step": {
+       "right": {
         "x": 158.7,
         "y": 21,
         "angle": -90
        }
-      ],
-      "axe_strike": [
-       {
+      },
+      "axe_strike": {
+       "right": {
         "x": 350.7,
         "y": 292,
         "angle": 115
        }
-      ],
-      "hammer_wind": [
-       {
+      },
+      "hammer_wind": {
+       "right": {
         "x": 56.7,
         "y": 267,
         "angle": -150
        }
-      ],
-      "hammer_strike": [
-       {
+      },
+      "hammer_strike": {
+       "right": {
         "x": 296.7,
         "y": 383,
         "angle": 112
        }
-      ],
-      "dagger_wind": [
-       {
-        "x": 329.7,
-        "y": 240,
-        "angle": 70
-       },
-       {
+      },
+      "dagger_wind": {
+       "right": {
         "x": 89.7,
         "y": 233,
         "angle": -130
-       }
-      ],
-      "dagger_step": [
-       {
-        "x": 387.7,
-        "y": 238,
-        "angle": 60
        },
-       {
+       "left": {
+        "x": 329.7,
+        "y": 240,
+        "angle": 70
+       }
+      },
+      "dagger_step": {
+       "right": {
         "x": 135.7,
         "y": 238,
         "angle": -120
-       }
-      ],
-      "dagger_strike": [
-       {
-        "x": 473.7,
-        "y": 125,
-        "angle": 90
        },
-       {
+       "left": {
+        "x": 387.7,
+        "y": 238,
+        "angle": 60
+       }
+      },
+      "dagger_strike": {
+       "right": {
         "x": 173.7,
         "y": 238,
         "angle": -140
+       },
+       "left": {
+        "x": 473.7,
+        "y": 125,
+        "angle": 90
        }
-      ],
-      "staff_wind": [
-       {
+      },
+      "staff_wind": {
+       "right": {
         "x": 104.7,
         "y": 21,
         "angle": 0
        }
-      ],
-      "staff_step": [
-       {
+      },
+      "staff_step": {
+       "right": {
         "x": 215.7,
         "y": 35,
         "angle": 30
        }
-      ],
-      "staff_strike": [
-       {
-        "x": 408.7,
-        "y": 123,
-        "angle": 80
-       }
-      ],
-      "wand_wind": [
-       {
+      },
+      "wand_wind": {
+       "right": {
         "x": 125.7,
         "y": 79,
         "angle": -12
        }
-      ],
-      "wand_step": [
-       {
+      },
+      "wand_step": {
+       "right": {
         "x": 246.7,
         "y": 133,
         "angle": 40
        }
-      ],
-      "wand_strike": [
-       {
-        "x": 386.7,
-        "y": 100,
-        "angle": 75
+      },
+      "sword_ready": {
+       "right": {
+        "x": 156,
+        "y": 244,
+        "angle": 45,
+        "front": 400
        }
-      ],
-      "sword_ready": [
-       {
-        "x": 244,
-        "y": 262,
-        "angle": 55
-       }
-      ],
-      "dagger_ready": [
-       {
-        "x": 274,
-        "y": 214,
-        "angle": 30
-       },
-       {
+      },
+      "dagger_ready": {
+       "right": {
         "x": 127,
         "y": 241,
         "angle": -140,
         "front": 150
+       },
+       "left": {
+        "x": 274,
+        "y": 214,
+        "angle": 30
        }
-      ],
-      "wand_ready": [
-       {
+      },
+      "wand_ready": {
+       "right": {
         "x": 213,
         "y": 138,
         "angle": 48
        }
-      ],
-      "hammer_ready": [
-       {
+      },
+      "hammer_ready": {
+       "right": {
         "x": 148,
         "y": 222,
         "angle": 59,
         "front": 270
        },
-       {
+       "left": {
         "x": 272,
         "y": 147,
         "angle": 59,
         "cover": true
        }
-      ],
-      "staff_ready": [
-       {
-        "x": 278,
-        "y": 213,
-        "angle": -4
-       }
-      ]
+      }
      }
     }
    }
@@ -1178,6 +1219,29 @@
    ],
    "family": "knives",
    "heroicBook": "death_mark",
+   "perks": [
+    {
+     "level": 4,
+     "options": [
+      "toxic",
+      "first_blood"
+     ]
+    },
+    {
+     "level": 8,
+     "options": [
+      "opportunist",
+      "keen_edge"
+     ]
+    },
+    {
+     "level": 12,
+     "options": [
+      "momentum",
+      "deep_breath"
+     ]
+    }
+   ],
    "look": {
     "shape": "humanoid",
     "color": 2600544,
@@ -1187,212 +1251,202 @@
     "bare": {
      "art": "char_hero_bare",
      "poses": {
-      "charge": [
-       {
+      "charge": {
+       "right": {
         "x": 186.7,
         "y": 48,
         "angle": -30
        }
-      ],
-      "leap": [
-       {
+      },
+      "leap": {
+       "right": {
         "x": 139.7,
         "y": 28,
         "angle": -120
        }
-      ],
-      "land": [
-       {
+      },
+      "land": {
+       "right": {
         "x": 417.7,
         "y": 305,
         "angle": 128
        }
-      ],
-      "sword_wind": [
-       {
-        "x": 133.7,
-        "y": 68,
-        "angle": -75
+      },
+      "sword_wind": {
+       "right": {
+        "x": 137.5,
+        "y": 74.3,
+        "angle": 0,
+        "fingers": {
+         "art": "part_hero_fingers_sword_wind",
+         "x": 93.5,
+         "y": 28
+        }
        }
-      ],
-      "sword_step": [
-       {
+      },
+      "sword_step": {
+       "right": {
         "x": 128.7,
         "y": 21,
         "angle": -45
        }
-      ],
-      "sword_strike": [
-       {
+      },
+      "sword_strike": {
+       "right": {
         "x": 331.7,
         "y": 388,
         "angle": 115
        }
-      ],
-      "axe_wind": [
-       {
+      },
+      "axe_wind": {
+       "right": {
         "x": 145.7,
         "y": 23,
         "angle": -110
        }
-      ],
-      "axe_step": [
-       {
+      },
+      "axe_step": {
+       "right": {
         "x": 158.7,
         "y": 21,
         "angle": -90
        }
-      ],
-      "axe_strike": [
-       {
+      },
+      "axe_strike": {
+       "right": {
         "x": 350.7,
         "y": 292,
         "angle": 115
        }
-      ],
-      "hammer_wind": [
-       {
+      },
+      "hammer_wind": {
+       "right": {
         "x": 56.7,
         "y": 267,
         "angle": -150
        }
-      ],
-      "hammer_strike": [
-       {
+      },
+      "hammer_strike": {
+       "right": {
         "x": 296.7,
         "y": 383,
         "angle": 112
        }
-      ],
-      "dagger_wind": [
-       {
-        "x": 329.7,
-        "y": 240,
-        "angle": 70
-       },
-       {
+      },
+      "dagger_wind": {
+       "right": {
         "x": 89.7,
         "y": 233,
         "angle": -130
-       }
-      ],
-      "dagger_step": [
-       {
-        "x": 387.7,
-        "y": 238,
-        "angle": 60
        },
-       {
+       "left": {
+        "x": 329.7,
+        "y": 240,
+        "angle": 70
+       }
+      },
+      "dagger_step": {
+       "right": {
         "x": 135.7,
         "y": 238,
         "angle": -120
-       }
-      ],
-      "dagger_strike": [
-       {
-        "x": 473.7,
-        "y": 125,
-        "angle": 90
        },
-       {
+       "left": {
+        "x": 387.7,
+        "y": 238,
+        "angle": 60
+       }
+      },
+      "dagger_strike": {
+       "right": {
         "x": 173.7,
         "y": 238,
         "angle": -140
+       },
+       "left": {
+        "x": 473.7,
+        "y": 125,
+        "angle": 90
        }
-      ],
-      "staff_wind": [
-       {
+      },
+      "staff_wind": {
+       "right": {
         "x": 104.7,
         "y": 21,
         "angle": 0
        }
-      ],
-      "staff_step": [
-       {
+      },
+      "staff_step": {
+       "right": {
         "x": 215.7,
         "y": 35,
         "angle": 30
        }
-      ],
-      "staff_strike": [
-       {
-        "x": 408.7,
-        "y": 123,
-        "angle": 80
-       }
-      ],
-      "wand_wind": [
-       {
+      },
+      "wand_wind": {
+       "right": {
         "x": 125.7,
         "y": 79,
         "angle": -12
        }
-      ],
-      "wand_step": [
-       {
+      },
+      "wand_step": {
+       "right": {
         "x": 246.7,
         "y": 133,
         "angle": 40
        }
-      ],
-      "wand_strike": [
-       {
-        "x": 386.7,
-        "y": 100,
-        "angle": 75
+      },
+      "sword_ready": {
+       "right": {
+        "x": 156,
+        "y": 244,
+        "angle": 45,
+        "front": 400
        }
-      ],
-      "sword_ready": [
-       {
-        "x": 244,
-        "y": 262,
-        "angle": 55
-       }
-      ],
-      "dagger_ready": [
-       {
-        "x": 274,
-        "y": 214,
-        "angle": 30
-       },
-       {
+      },
+      "dagger_ready": {
+       "right": {
         "x": 127,
         "y": 241,
         "angle": -140,
         "front": 150
+       },
+       "left": {
+        "x": 274,
+        "y": 214,
+        "angle": 30
        }
-      ],
-      "wand_ready": [
-       {
+      },
+      "wand_ready": {
+       "right": {
         "x": 213,
         "y": 138,
         "angle": 48
        }
-      ],
-      "hammer_ready": [
-       {
+      },
+      "hammer_ready": {
+       "right": {
         "x": 148,
         "y": 222,
         "angle": 59,
         "front": 270
        },
-       {
+       "left": {
         "x": 272,
         "y": 147,
         "angle": 59,
         "cover": true
        }
-      ],
-      "staff_ready": [
-       {
-        "x": 278,
-        "y": 213,
-        "angle": -4
-       }
-      ]
+      }
      },
-     "hands": [
-      {
+     "hands": {
+      "right": {
+       "x": 50,
+       "y": 268,
+       "angle": -130
+      },
+      "left": {
        "x": 235.1,
        "y": 133.5,
        "angle": -10,
@@ -1401,13 +1455,8 @@
         "x": 190,
         "y": 95
        }
-      },
-      {
-       "x": 50,
-       "y": 268,
-       "angle": -130
       }
-     ]
+     }
     }
    }
   }
@@ -1519,6 +1568,40 @@
     "dex": 1
    },
    "kind": "dagger"
+  },
+  {
+   "id": "briar_axe",
+   "type": "weapon",
+   "tier": 1,
+   "name": "Briar Axe",
+   "description": "Found on the Thornwood road. Slow and heavy.",
+   "price": 10,
+   "damage": [
+    4,
+    7
+   ],
+   "damageType": "melee",
+   "art": "wpn_snowmaw_cleaver",
+   "grip": 0.8,
+   "size": 0.7,
+   "kind": "axe"
+  },
+  {
+   "id": "briar_wand",
+   "type": "weapon",
+   "tier": 1,
+   "name": "Briar Wand",
+   "description": "Found on the Thornwood road. Quick and light.",
+   "price": 15,
+   "damage": [
+    5,
+    9
+   ],
+   "damageType": "magic",
+   "art": "wpn_ember_wand",
+   "grip": 0.78,
+   "size": 0.45,
+   "kind": "wand"
   },
   {
    "id": "iron_sword",
@@ -2115,6 +2198,7 @@
   },
   {
    "id": "travel_garb",
+   "kit": "f",
    "type": "armor",
    "tier": 1,
    "name": "Traveler's Garb",
@@ -2129,6 +2213,7 @@
   },
   {
    "id": "novice_robe",
+   "kit": "d",
    "type": "armor",
    "tier": 1,
    "name": "Novice Robe",
@@ -2156,10 +2241,14 @@
    },
    "stats": {
     "end": 1
-   }
+   },
+   "kit": "c",
+   "set": "leather"
   },
   {
    "id": "apprentice_robe",
+   "kit": "d",
+   "set": "apprentice",
    "type": "armor",
    "tier": 1,
    "name": "Apprentice Robe",
@@ -2197,6 +2286,7 @@
   },
   {
    "id": "reedweave_robe",
+   "kit": "d",
    "type": "armor",
    "tier": 2,
    "name": "Reedweave Robe",
@@ -2230,10 +2320,12 @@
    },
    "stats": {
     "end": 1
-   }
+   },
+   "kit": "c"
   },
   {
    "id": "stormweave_robe",
+   "kit": "d",
    "type": "armor",
    "tier": 2,
    "name": "Stormweave Robe",
@@ -2347,12 +2439,14 @@
     "pierce": 15,
     "magic": 6
    },
+   "kit": "b",
    "stats": {
     "end": 2
    }
   },
   {
    "id": "fleecewool_robe",
+   "kit": "d",
    "type": "armor",
    "tier": 3,
    "name": "Fleecewool Robe",
@@ -2550,10 +2644,12 @@
    },
    "stats": {
     "end": 1
-   }
+   },
+   "kit": "c"
   },
   {
    "id": "galeweave_robe",
+   "kit": "d",
    "type": "armor",
    "tier": 3,
    "name": "Galeweave Robe",
@@ -2802,6 +2898,8 @@
     "pierce": 2,
     "magic": 1
    },
+   "set": "leather",
+   "kit": "c",
    "tier": 1
   },
   {
@@ -2817,6 +2915,8 @@
     "pierce": 2,
     "magic": 1
    },
+   "set": "leather",
+   "kit": "c",
    "tier": 1
   },
   {
@@ -2832,6 +2932,8 @@
     "pierce": 1,
     "magic": 1
    },
+   "set": "leather",
+   "kit": "c",
    "tier": 1
   },
   {
@@ -2847,6 +2949,8 @@
     "pierce": 2,
     "magic": 1
    },
+   "set": "leather",
+   "kit": "c",
    "tier": 1
   },
   {
@@ -2862,6 +2966,8 @@
     "pierce": 1,
     "magic": 2
    },
+   "set": "apprentice",
+   "kit": "d",
    "tier": 1
   },
   {
@@ -2877,6 +2983,8 @@
     "pierce": 1,
     "magic": 2
    },
+   "set": "apprentice",
+   "kit": "d",
    "tier": 1
   },
   {
@@ -2892,6 +3000,8 @@
     "pierce": 1,
     "magic": 2
    },
+   "set": "apprentice",
+   "kit": "d",
    "tier": 1
   },
   {
@@ -2907,6 +3017,8 @@
     "pierce": 1,
     "magic": 2
    },
+   "set": "apprentice",
+   "kit": "d",
    "tier": 1
   },
   {
@@ -2973,6 +3085,7 @@
     "pierce": 3,
     "magic": 1
    },
+   "kit": "b",
    "tier": 2
   },
   {
@@ -2988,6 +3101,7 @@
     "pierce": 2,
     "magic": 1
    },
+   "kit": "b",
    "tier": 2
   },
   {
@@ -3003,6 +3117,7 @@
     "pierce": 2,
     "magic": 1
    },
+   "kit": "b",
    "tier": 2
   },
   {
@@ -3018,6 +3133,7 @@
     "pierce": 2,
     "magic": 1
    },
+   "kit": "b",
    "tier": 2
   },
   {
@@ -3033,6 +3149,7 @@
     "pierce": 1,
     "magic": 4
    },
+   "kit": "d",
    "tier": 2
   },
   {
@@ -3048,6 +3165,7 @@
     "pierce": 1,
     "magic": 3
    },
+   "kit": "d",
    "tier": 2
   },
   {
@@ -3063,6 +3181,7 @@
     "pierce": 1,
     "magic": 3
    },
+   "kit": "d",
    "tier": 2
   },
   {
@@ -3078,6 +3197,7 @@
     "pierce": 1,
     "magic": 3
    },
+   "kit": "d",
    "tier": 2
   },
   {
@@ -3125,6 +3245,62 @@
    "tier": 2
   },
   {
+   "id": "cinder_ring",
+   "type": "accessory",
+   "slot": "ring",
+   "name": "Cinder Ring",
+   "description": "Warm to the touch.",
+   "price": 160,
+   "iconColor": 14704688,
+   "payoff": {
+    "status": "burn",
+    "bonus": 0.4
+   },
+   "tier": 2
+  },
+  {
+   "id": "viper_ring",
+   "type": "accessory",
+   "slot": "ring",
+   "name": "Viper Ring",
+   "description": "A coiled snake bites its own tail.",
+   "price": 160,
+   "iconColor": 6269002,
+   "payoff": {
+    "status": "poison",
+    "bonus": 0.25
+   },
+   "tier": 2
+  },
+  {
+   "id": "hunters_signet",
+   "type": "accessory",
+   "slot": "ring",
+   "name": "Hunter's Signet",
+   "description": "A hunters' guild mark.",
+   "price": 160,
+   "iconColor": 13148240,
+   "payoff": {
+    "status": "expose",
+    "bonus": 0.25
+   },
+   "tier": 2
+  },
+  {
+   "id": "shiver_ring",
+   "type": "accessory",
+   "slot": "ring",
+   "name": "Shiver Ring",
+   "description": "Cold enough to sting.",
+   "price": 160,
+   "iconColor": 9425128,
+   "payoff": {
+    "status": "chill",
+    "bonus": 0.4
+   },
+   "tier": 2
+  },
+  {
    "id": "stormglass_amulet",
    "type": "accessory",
    "slot": "necklace",
@@ -3151,6 +3327,7 @@
     "pierce": 4,
     "magic": 2
    },
+   "kit": "b",
    "tier": 3
   },
   {
@@ -3166,6 +3343,7 @@
     "pierce": 3,
     "magic": 1
    },
+   "kit": "b",
    "tier": 3
   },
   {
@@ -3181,6 +3359,7 @@
     "pierce": 3,
     "magic": 1
    },
+   "kit": "b",
    "tier": 3
   },
   {
@@ -3196,6 +3375,7 @@
     "pierce": 3,
     "magic": 1
    },
+   "kit": "b",
    "tier": 3
   },
   {
@@ -3211,6 +3391,7 @@
     "pierce": 2,
     "magic": 5
    },
+   "kit": "d",
    "tier": 3
   },
   {
@@ -3226,6 +3407,7 @@
     "pierce": 1,
     "magic": 4
    },
+   "kit": "d",
    "tier": 3
   },
   {
@@ -3241,6 +3423,7 @@
     "pierce": 1,
     "magic": 4
    },
+   "kit": "d",
    "tier": 3
   },
   {
@@ -3256,6 +3439,7 @@
     "pierce": 1,
     "magic": 4
    },
+   "kit": "d",
    "tier": 3
   },
   {
@@ -3330,6 +3514,7 @@
     "magic": 2
    },
    "set": "thornwarden",
+   "kit": "e",
    "stats": {
     "end": 1
    },
@@ -3349,6 +3534,7 @@
     "magic": 1
    },
    "set": "thornwarden",
+   "kit": "e",
    "tier": 1
   },
   {
@@ -3365,6 +3551,7 @@
     "magic": 1
    },
    "set": "thornwarden",
+   "kit": "e",
    "tier": 1
   },
   {
@@ -3381,6 +3568,7 @@
     "magic": 1
    },
    "set": "thornwarden",
+   "kit": "e",
    "tier": 1
   },
   {
@@ -3414,6 +3602,7 @@
     "magic": 3
    },
    "set": "stormwatch",
+   "kit": "g",
    "stats": {
     "end": 1
    },
@@ -3433,6 +3622,7 @@
     "magic": 2
    },
    "set": "stormwatch",
+   "kit": "c",
    "tier": 2
   },
   {
@@ -3449,6 +3639,7 @@
     "magic": 2
    },
    "set": "stormwatch",
+   "kit": "c",
    "tier": 2
   },
   {
@@ -3465,6 +3656,7 @@
     "magic": 2
    },
    "set": "stormwatch",
+   "kit": "c",
    "tier": 2
   },
   {
@@ -3497,6 +3689,7 @@
    "stats": {
     "end": 2
    },
+   "kit": "b",
    "tier": 3
   },
   {
@@ -3513,6 +3706,7 @@
     "magic": 2
    },
    "set": "frostward",
+   "kit": "b",
    "tier": 3
   },
   {
@@ -3529,6 +3723,7 @@
     "magic": 2
    },
    "set": "frostward",
+   "kit": "b",
    "tier": 3
   },
   {
@@ -3545,6 +3740,7 @@
     "magic": 2
    },
    "set": "frostward",
+   "kit": "b",
    "tier": 3
   },
   {
@@ -3562,6 +3758,118 @@
    "resists": {
     "ice": 10
    },
+   "tier": 3
+  },
+  {
+   "id": "thornbite_charm",
+   "type": "accessory",
+   "slot": "necklace",
+   "name": "Thornbite Charm",
+   "description": "A thorn that never dulled.",
+   "price": 70,
+   "iconColor": 8034874,
+   "hp": 12,
+   "boons": [
+    {
+     "kind": "opener",
+     "bonus": 0.25
+    }
+   ],
+   "tier": 1
+  },
+  {
+   "id": "blightthorn_ring",
+   "type": "accessory",
+   "slot": "ring",
+   "name": "Blightthorn Ring",
+   "description": "The wood still seeps.",
+   "price": 60,
+   "iconColor": 7031434,
+   "stats": {
+    "end": 2
+   },
+   "boons": [
+    {
+     "kind": "dot",
+     "bonus": 0.4
+    }
+   ],
+   "tier": 1
+  },
+  {
+   "id": "leech_pearl",
+   "type": "accessory",
+   "slot": "ring",
+   "name": "Leech Pearl",
+   "description": "It drinks, and gives back.",
+   "price": 160,
+   "iconColor": 11549274,
+   "stats": {
+    "end": 3
+   },
+   "boons": [
+    {
+     "kind": "heal",
+     "bonus": 0.35
+    }
+   ],
+   "tier": 2
+  },
+  {
+   "id": "stormcallers_loop",
+   "type": "accessory",
+   "slot": "ring",
+   "name": "Stormcaller's Loop",
+   "description": "It hums before the rain.",
+   "price": 320,
+   "iconColor": 6990056,
+   "stats": {
+    "end": 3
+   },
+   "mp": 10,
+   "boons": [
+    {
+     "kind": "applyChance",
+     "status": "any",
+     "add": 0.2
+    }
+   ],
+   "tier": 3
+  },
+  {
+   "id": "ventglass_pendant",
+   "type": "accessory",
+   "slot": "necklace",
+   "name": "Vent-Glass Pendant",
+   "description": "Steam, caught in glass.",
+   "price": 360,
+   "iconColor": 14214380,
+   "hp": 30,
+   "boons": [
+    {
+     "kind": "statusTurns",
+     "status": "any",
+     "add": 1
+    }
+   ],
+   "tier": 3
+  },
+  {
+   "id": "echo_pendant",
+   "type": "accessory",
+   "slot": "necklace",
+   "name": "Echo Pendant",
+   "description": "Every blow comes back to you.",
+   "price": 360,
+   "iconColor": 14725184,
+   "hp": 30,
+   "mp": 10,
+   "boons": [
+    {
+     "kind": "comboMp",
+     "mp": 5
+    }
+   ],
    "tier": 3
   },
   {
@@ -3811,7 +4119,7 @@
    "type": "book",
    "skillId": "bloodlust",
    "name": "Bloodlust Book",
-   "description": "Teaches Bloodlust (Warrior only, level 10): 1.6x damage. Heal half the damage dealt.",
+   "description": "Teaches Bloodlust (Warrior only, level 10): 1.6x damage. Heal half the damage dealt. Double damage on a target with Expose.",
    "price": 400,
    "iconColor": 9268835
   },
@@ -3829,7 +4137,7 @@
    "type": "book",
    "skillId": "rallying_roar",
    "name": "Rallying Roar Book",
-   "description": "Teaches Rallying Roar (Warrior only, level 11): Heal 20% of max HP, then Regen for 3 turns.",
+   "description": "Teaches Rallying Roar (Warrior only, level 11): Heal 20% of max HP plus your INT, then Regen for 3 turns.",
    "price": 440,
    "iconColor": 9268835
   },
@@ -3838,7 +4146,7 @@
    "type": "book",
    "skillId": "titans_wrath",
    "name": "Titan's Wrath Book",
-   "description": "Teaches Titan's Wrath (Warrior only, level 20): A blow that shakes mountains. 4x damage.",
+   "description": "Teaches Titan's Wrath (Warrior only, level 20): A blow that shakes mountains. 4x damage. Double damage on a target with Weaken.",
    "price": 800,
    "iconColor": 9268835
   },
@@ -3847,7 +4155,7 @@
    "type": "book",
    "skillId": "meteor",
    "name": "Meteor Book",
-   "description": "Teaches Meteor (Mage only, level 5): Call down a falling star. 3x Fire damage.",
+   "description": "Teaches Meteor (Mage only, level 5): Call down a falling star. 3x Fire damage. Double damage on a target with Chill.",
    "price": 200,
    "iconColor": 16754483
   },
@@ -3874,7 +4182,7 @@
    "type": "book",
    "skillId": "sunburst",
    "name": "Sunburst Book",
-   "description": "Teaches Sunburst (Mage only, level 8): 2x Light damage. Heal 40% of the damage dealt.",
+   "description": "Teaches Sunburst (Mage only, level 8): 2x Light damage. Heal 40% of the damage dealt. Double damage on a target with Shadow Rot.",
    "price": 320,
    "iconColor": 16775382
   },
@@ -3937,7 +4245,7 @@
    "type": "book",
    "skillId": "fan_of_knives",
    "name": "Fan of Knives Book",
-   "description": "Teaches Fan of Knives (Rogue only, level 7): Five thrown knives at 0.5x each.",
+   "description": "Teaches Fan of Knives (Rogue only, level 7): Five thrown knives at 0.5x each. Double damage on a target with Bleed.",
    "price": 280,
    "iconColor": 9268835
   },
@@ -3991,7 +4299,7 @@
    "type": "book",
    "skillId": "ice_strike",
    "name": "Ice Strike Book",
-   "description": "Teaches Ice Strike (Warrior only, level 11): 1.5x Ice damage. 30% chance to Freeze it (loses its next turn), more with STR, at most 40%. +20% with a Ice weapon.",
+   "description": "Teaches Ice Strike (Warrior only, level 11): 1.5x Ice damage. 30% chance to Freeze it (loses its next turn), more with STR, at most 40%. +20% with an Ice weapon.",
    "price": 220,
    "iconColor": 12580095
   },
@@ -4009,7 +4317,7 @@
    "type": "book",
    "skillId": "earth_strike",
    "name": "Earth Strike Book",
-   "description": "Teaches Earth Strike (Warrior only, level 3): 1.5x Earth damage. 30% chance of Stone Skin on you for 1 turn. +20% with a Earth weapon.",
+   "description": "Teaches Earth Strike (Warrior only, level 3): 1.5x Earth damage. 30% chance of Stone Skin on you for 1 turn. +20% with an Earth weapon.",
    "price": 60,
    "iconColor": 13214298
   },
@@ -4018,7 +4326,7 @@
    "type": "book",
    "skillId": "energy_strike",
    "name": "Energy Strike Book",
-   "description": "Teaches Energy Strike (Warrior only, level 7): 1.5x Energy damage. 30% chance to Shock it (takes 15% more) for 2 turns. +20% with a Energy weapon.",
+   "description": "Teaches Energy Strike (Warrior only, level 7): 1.5x Energy damage. 30% chance to Shock it (takes 15% more) for 2 turns. +20% with an Energy weapon.",
    "price": 140,
    "iconColor": 16773754
   },
@@ -4063,7 +4371,7 @@
    "type": "book",
    "skillId": "ice_knives",
    "name": "Ice Knives Book",
-   "description": "Teaches Ice Knives (Rogue only, level 11): Three thrown knives at 0.5x Ice each. 30% chance to Freeze it (loses its next turn), more with DEX, at most 40%. +20% with a Ice weapon.",
+   "description": "Teaches Ice Knives (Rogue only, level 11): Three thrown knives at 0.5x Ice each. 30% chance to Freeze it (loses its next turn), more with DEX, at most 40%. +20% with an Ice weapon.",
    "price": 220,
    "iconColor": 12580095
   },
@@ -4081,7 +4389,7 @@
    "type": "book",
    "skillId": "earth_knives",
    "name": "Earth Knives Book",
-   "description": "Teaches Earth Knives (Rogue only, level 3): Three thrown knives at 0.5x Earth each. 30% chance of Stone Skin on you for 1 turn. +20% with a Earth weapon.",
+   "description": "Teaches Earth Knives (Rogue only, level 3): Three thrown knives at 0.5x Earth each. 30% chance of Stone Skin on you for 1 turn. +20% with an Earth weapon.",
    "price": 60,
    "iconColor": 13214298
   },
@@ -4090,7 +4398,7 @@
    "type": "book",
    "skillId": "energy_knives",
    "name": "Energy Knives Book",
-   "description": "Teaches Energy Knives (Rogue only, level 7): Three thrown knives at 0.5x Energy each. 30% chance to Shock it (takes 15% more) for 2 turns. +20% with a Energy weapon.",
+   "description": "Teaches Energy Knives (Rogue only, level 7): Three thrown knives at 0.5x Energy each. 30% chance to Shock it (takes 15% more) for 2 turns. +20% with an Energy weapon.",
    "price": 140,
    "iconColor": 16773754
   },
@@ -4135,7 +4443,7 @@
    "type": "book",
    "skillId": "ice_bolt",
    "name": "Ice Bolt Book",
-   "description": "Teaches Ice Bolt (Mage only, level 11): 1.5x Ice damage. 25% chance to Freeze it (loses its next turn), more with INT, at most 40%. +20% with a Ice weapon.",
+   "description": "Teaches Ice Bolt (Mage only, level 11): 1.5x Ice damage. 25% chance to Freeze it (loses its next turn), more with INT, at most 40%. +20% with an Ice weapon.",
    "price": 220,
    "iconColor": 12580095
   },
@@ -4153,7 +4461,7 @@
    "type": "book",
    "skillId": "earth_bolt",
    "name": "Earth Bolt Book",
-   "description": "Teaches Earth Bolt (Mage only, level 3): 1.5x Earth damage. 25% chance of Stone Skin on you for 1 turn. +20% with a Earth weapon.",
+   "description": "Teaches Earth Bolt (Mage only, level 3): 1.5x Earth damage. 25% chance of Stone Skin on you for 1 turn. +20% with an Earth weapon.",
    "price": 60,
    "iconColor": 13214298
   },
@@ -4162,7 +4470,7 @@
    "type": "book",
    "skillId": "energy_bolt",
    "name": "Energy Bolt Book",
-   "description": "Teaches Energy Bolt (Mage only, level 7): 1.5x Energy damage. 25% chance to Shock it (takes 15% more) for 2 turns. +20% with a Energy weapon.",
+   "description": "Teaches Energy Bolt (Mage only, level 7): 1.5x Energy damage. 25% chance to Shock it (takes 15% more) for 2 turns. +20% with an Energy weapon.",
    "price": 140,
    "iconColor": 16773754
   },
@@ -4252,7 +4560,7 @@
    "type": "book",
    "skillId": "field_dressing",
    "name": "Field Dressing Book",
-   "description": "Teaches Field Dressing (any class, level 2): Patch yourself up. Heal 12% of max HP.",
+   "description": "Teaches Field Dressing (any class, level 2): Patch yourself up. Heal 12% of max HP plus your INT.",
    "price": 40,
    "iconColor": 9268835
   },
@@ -4273,6 +4581,141 @@
    "description": "Teaches Meditate (any class, level 7): Breathe and gather yourself. Restore 25% of max MP instead of attacking.",
    "price": 140,
    "iconColor": 9268835
+  },
+  {
+   "id": "book_second_wind",
+   "type": "book",
+   "skillId": "second_wind",
+   "name": "Second Wind Book",
+   "description": "Teaches Second Wind (Warrior, level 2): Catch your breath. Heal 25% of max HP plus your INT.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_war_cry",
+   "type": "book",
+   "skillId": "war_cry",
+   "name": "War Cry Book",
+   "description": "Teaches War Cry (Warrior, level 3): Roar for courage. Deal 30% more damage for 3 turns.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_skull_splitter",
+   "type": "book",
+   "skillId": "skull_splitter",
+   "name": "Skull Splitter Book",
+   "description": "Teaches Skull Splitter (Warrior, level 4): Everything into one swing. 2.4x damage. +50% damage on a target with Expose.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_sunder",
+   "type": "book",
+   "skillId": "sunder",
+   "name": "Sunder Book",
+   "description": "Teaches Sunder (Warrior, level 6): 1.3x damage and Expose: -25 to all its resistances for 3 turns.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_cleave",
+   "type": "book",
+   "skillId": "cleave",
+   "name": "Cleave Book",
+   "description": "Teaches Cleave (Warrior, level 9): Two wide swings at 1.1x each.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_ember_bolt",
+   "type": "book",
+   "skillId": "ember_bolt",
+   "name": "Staff Bolt Book",
+   "description": "Teaches Staff Bolt (Mage, level 2): 1.5x damage in your staff's element (neutral staff: no element).",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_mend",
+   "type": "book",
+   "skillId": "mend",
+   "name": "Mend Book",
+   "description": "Teaches Mend (Mage, level 2): Heal 30% of max HP plus your INT.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_frost_lance",
+   "type": "book",
+   "skillId": "frost_lance",
+   "name": "Frost Lance Book",
+   "description": "Teaches Frost Lance (Mage, level 3): 2x Ice damage. 50% chance to Chill (-15% hit) for 2 turns.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_spark_chain",
+   "type": "book",
+   "skillId": "spark_chain",
+   "name": "Spark Chain Book",
+   "description": "Teaches Spark Chain (Mage, level 5): Three arcs of Energy at 0.7x. 30% chance to Shock (takes +15%) for 2 turns. +50% damage on a target with Chill.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_stone_skin",
+   "type": "book",
+   "skillId": "stone_skin",
+   "name": "Stone Skin Book",
+   "description": "Teaches Stone Skin (Mage, level 7): Take 30% less damage and +25 Earth resistance for 3 turns.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_twin_cut",
+   "type": "book",
+   "skillId": "twin_cut",
+   "name": "Twin Cut Book",
+   "description": "Teaches Twin Cut (Rogue, level 2): Two quick slashes at 0.8x each. +50% damage on a target with Poison.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_bandage",
+   "type": "book",
+   "skillId": "bandage",
+   "name": "Bandage Book",
+   "description": "Teaches Bandage (Rogue, level 2): Heal 15% of max HP plus your INT, then Regen for 3 turns.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_flurry",
+   "type": "book",
+   "skillId": "flurry",
+   "name": "Flurry Book",
+   "description": "Teaches Flurry (Rogue, level 3): Three rapid strikes at 0.65x each.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_assassinate",
+   "type": "book",
+   "skillId": "assassinate",
+   "name": "Assassinate Book",
+   "description": "Teaches Assassinate (Rogue, level 5): Strike a vital spot. 2.6x damage, +30% crit chance. +50% damage on a target with Expose.",
+   "price": 0,
+   "iconColor": 9268835
+  },
+  {
+   "id": "book_smoke_bomb",
+   "type": "book",
+   "skillId": "smoke_bomb",
+   "name": "Smoke Bomb Book",
+   "description": "Teaches Smoke Bomb (Rogue, level 7): Vanish in smoke. Attacks against you have -40% hit chance for 2 turns.",
+   "price": 0,
+   "iconColor": 9268835
   }
  ],
  "skills": [
@@ -4290,7 +4733,7 @@
   {
    "id": "second_wind",
    "name": "Second Wind",
-   "description": "Catch your breath. Heal 25% of max HP.",
+   "description": "Catch your breath. Heal 25% of max HP plus your INT.",
    "mpCost": 6,
    "cooldown": 4,
    "kind": "heal",
@@ -4320,6 +4763,10 @@
    "cooldown": 3,
    "kind": "damage",
    "power": 2.4,
+   "payoff": {
+    "status": "expose",
+    "bonus": 0.5
+   },
    "fx": "heavy"
   },
   {
@@ -4395,7 +4842,11 @@
    "cooldown": 4,
    "kind": "damage",
    "power": 1.6,
-   "lifesteal": 0.5
+   "lifesteal": 0.5,
+   "payoff": {
+    "status": "expose",
+    "bonus": 1
+   }
   },
   {
    "id": "earthshaker",
@@ -4422,7 +4873,7 @@
    "name": "Rallying Roar",
    "classId": "warrior",
    "readLevel": 11,
-   "description": "Heal 20% of max HP, then Regen for 3 turns.",
+   "description": "Heal 20% of max HP plus your INT, then Regen for 3 turns.",
    "mpCost": 14,
    "cooldown": 6,
    "kind": "heal",
@@ -4445,6 +4896,10 @@
    "cooldown": 7,
    "kind": "damage",
    "power": 4,
+   "payoff": {
+    "status": "weaken",
+    "bonus": 1
+   },
    "fx": "heavy",
    "epic": true
   },
@@ -4462,7 +4917,7 @@
   {
    "id": "mend",
    "name": "Mend",
-   "description": "Heal 30% of max HP.",
+   "description": "Heal 30% of max HP plus your INT.",
    "mpCost": 8,
    "cooldown": 3,
    "kind": "heal",
@@ -4498,6 +4953,10 @@
    "damageType": "magic",
    "element": "fire",
    "power": 3,
+   "payoff": {
+    "status": "chill",
+    "bonus": 1
+   },
    "fx": "heavy"
   },
   {
@@ -4511,6 +4970,10 @@
    "element": "energy",
    "power": 0.7,
    "hits": 3,
+   "payoff": {
+    "status": "chill",
+    "bonus": 0.5
+   },
    "applies": [
     {
      "status": "shock",
@@ -4579,7 +5042,11 @@
    "damageType": "magic",
    "element": "light",
    "power": 2,
-   "lifesteal": 0.4
+   "lifesteal": 0.4,
+   "payoff": {
+    "status": "shadow_rot",
+    "bonus": 1
+   }
   },
   {
    "id": "shadow_hex",
@@ -4650,12 +5117,16 @@
    "cooldown": 1,
    "kind": "damage",
    "power": 0.8,
-   "hits": 2
+   "hits": 2,
+   "payoff": {
+    "status": "poison",
+    "bonus": 0.5
+   }
   },
   {
    "id": "bandage",
    "name": "Bandage",
-   "description": "Heal 15% of max HP, then Regen for 3 turns.",
+   "description": "Heal 15% of max HP plus your INT, then Regen for 3 turns.",
    "mpCost": 6,
    "cooldown": 4,
    "kind": "heal",
@@ -4703,7 +5174,11 @@
    "cooldown": 4,
    "kind": "damage",
    "power": 2.6,
-   "critBonus": 0.3
+   "critBonus": 0.3,
+   "payoff": {
+    "status": "expose",
+    "bonus": 0.5
+   }
   },
   {
    "id": "smoke_bomb",
@@ -4761,7 +5236,11 @@
    "cooldown": 3,
    "kind": "damage",
    "power": 0.5,
-   "hits": 5
+   "hits": 5,
+   "payoff": {
+    "status": "bleed",
+    "bonus": 1
+   }
   },
   {
    "id": "hemorrhage",
@@ -4859,7 +5338,7 @@
    "readLevel": 11,
    "family": "strike",
    "description": "1.5x Ice damage. 30% chance to Freeze it (loses its next turn), more with STR, at most 40%.",
-   "tip": "+20% with a Ice weapon.",
+   "tip": "+20% with an Ice weapon.",
    "mpCost": 6,
    "cooldown": 1,
    "kind": "damage",
@@ -4901,7 +5380,7 @@
    "readLevel": 3,
    "family": "strike",
    "description": "1.5x Earth damage. 30% chance of Stone Skin on you for 1 turn.",
-   "tip": "+20% with a Earth weapon.",
+   "tip": "+20% with an Earth weapon.",
    "mpCost": 6,
    "cooldown": 1,
    "kind": "damage",
@@ -4923,7 +5402,7 @@
    "readLevel": 7,
    "family": "strike",
    "description": "1.5x Energy damage. 30% chance to Shock it (takes 15% more) for 2 turns.",
-   "tip": "+20% with a Energy weapon.",
+   "tip": "+20% with an Energy weapon.",
    "mpCost": 6,
    "cooldown": 1,
    "kind": "damage",
@@ -5032,7 +5511,7 @@
    "readLevel": 11,
    "family": "knives",
    "description": "Three thrown knives at 0.5x Ice each. 30% chance to Freeze it (loses its next turn), more with DEX, at most 40%.",
-   "tip": "+20% with a Ice weapon.",
+   "tip": "+20% with an Ice weapon.",
    "mpCost": 6,
    "cooldown": 1,
    "kind": "damage",
@@ -5076,7 +5555,7 @@
    "readLevel": 3,
    "family": "knives",
    "description": "Three thrown knives at 0.5x Earth each. 30% chance of Stone Skin on you for 1 turn.",
-   "tip": "+20% with a Earth weapon.",
+   "tip": "+20% with an Earth weapon.",
    "mpCost": 6,
    "cooldown": 1,
    "kind": "damage",
@@ -5099,7 +5578,7 @@
    "readLevel": 7,
    "family": "knives",
    "description": "Three thrown knives at 0.5x Energy each. 30% chance to Shock it (takes 15% more) for 2 turns.",
-   "tip": "+20% with a Energy weapon.",
+   "tip": "+20% with an Energy weapon.",
    "mpCost": 6,
    "cooldown": 1,
    "kind": "damage",
@@ -5211,7 +5690,7 @@
    "readLevel": 11,
    "family": "bolt",
    "description": "1.5x Ice damage. 25% chance to Freeze it (loses its next turn), more with INT, at most 40%.",
-   "tip": "+20% with a Ice weapon.",
+   "tip": "+20% with an Ice weapon.",
    "mpCost": 6,
    "cooldown": 0,
    "kind": "damage",
@@ -5255,7 +5734,7 @@
    "readLevel": 3,
    "family": "bolt",
    "description": "1.5x Earth damage. 25% chance of Stone Skin on you for 1 turn.",
-   "tip": "+20% with a Earth weapon.",
+   "tip": "+20% with an Earth weapon.",
    "mpCost": 6,
    "cooldown": 0,
    "kind": "damage",
@@ -5278,7 +5757,7 @@
    "readLevel": 7,
    "family": "bolt",
    "description": "1.5x Energy damage. 25% chance to Shock it (takes 15% more) for 2 turns.",
-   "tip": "+20% with a Energy weapon.",
+   "tip": "+20% with an Energy weapon.",
    "mpCost": 6,
    "cooldown": 0,
    "kind": "damage",
@@ -5478,7 +5957,7 @@
    "id": "field_dressing",
    "name": "Field Dressing",
    "readLevel": 2,
-   "description": "Patch yourself up. Heal 12% of max HP.",
+   "description": "Patch yourself up. Heal 12% of max HP plus your INT.",
    "mpCost": 4,
    "cooldown": 3,
    "kind": "heal",
@@ -5995,7 +6474,7 @@
     12,
     18
    ],
-   "loot": "gate_garb",
+   "loot": "gate_cap",
    "drops": [
     {
      "itemId": "health_potion",
@@ -6063,7 +6542,7 @@
     12,
     18
    ],
-   "loot": "gate_robe",
+   "loot": "gate_hood",
    "drops": [
     {
      "itemId": "mana_potion",
@@ -6125,7 +6604,7 @@
     12,
     18
    ],
-   "loot": "gate_garb",
+   "loot": "gate_cap",
    "drops": [
     {
      "itemId": "health_potion",
@@ -6212,6 +6691,7 @@
     7
    ],
    "loot": "thornwood",
+   "favours": "helm",
    "drops": [
     {
      "itemId": "health_potion",
@@ -6287,6 +6767,7 @@
     10
    ],
    "loot": "thornwood",
+   "favours": "boots",
    "drops": [
     {
      "itemId": "health_potion",
@@ -6388,6 +6869,7 @@
     18
    ],
    "loot": "thornwood",
+   "favours": "ring",
    "drops": [
     {
      "itemId": "mana_potion",
@@ -6466,6 +6948,7 @@
     18
    ],
    "loot": "thornwood",
+   "favours": "gloves",
    "drops": [
     {
      "itemId": "health_potion",
@@ -6561,6 +7044,7 @@
     22
    ],
    "loot": "thornwood",
+   "favours": "necklace",
    "drops": [
     {
      "itemId": "health_potion",
@@ -6777,6 +7261,7 @@
     20
    ],
    "loot": "fen",
+   "favours": "boots",
    "drops": [
     {
      "itemId": "health_potion",
@@ -6853,7 +7338,7 @@
      "applies": [
       {
        "status": "evasive",
-       "turns": 2,
+       "turns": 1,
        "self": true
       }
      ]
@@ -6871,6 +7356,7 @@
     22
    ],
    "loot": "fen",
+   "favours": "gloves",
    "drops": [
     {
      "itemId": "mana_potion",
@@ -6953,6 +7439,7 @@
     24
    ],
    "loot": "fen",
+   "favours": "legs",
    "drops": [
     {
      "itemId": "health_potion",
@@ -7041,6 +7528,7 @@
     28
    ],
    "loot": "fen",
+   "favours": "helm",
    "drops": [
     {
      "itemId": "greater_health_potion",
@@ -7148,6 +7636,7 @@
     32
    ],
    "loot": "fen",
+   "favours": "necklace",
    "drops": [
     {
      "itemId": "greater_health_potion",
@@ -7238,6 +7727,7 @@
     28
    ],
    "loot": "fen",
+   "favours": "ring",
    "drops": [
     {
      "itemId": "mana_potion",
@@ -7273,8 +7763,8 @@
     "end": 14
    },
    "damage": [
-    20,
-    26
+    32,
+    42
    ],
    "element": "water",
    "defense": {
@@ -7290,7 +7780,7 @@
    "immune": [
     "stun"
    ],
-   "trait": "Every 3rd: Drag Under (Defend!). Every 4th: heals 12%.",
+   "trait": "Every 3rd: Drag Under (Defend!). Every 4th: heals 35%.",
    "attacks": [
     {
      "name": "Mire Slap",
@@ -7314,7 +7804,7 @@
     {
      "name": "Drag Under",
      "damageType": "melee",
-     "power": 3.2,
+     "power": 4,
      "weight": 2,
      "every": 3,
      "windup": "The Bogmother sinks into the mire, reaching for your legs... (Defend or heal!)"
@@ -7325,7 +7815,7 @@
      "power": 0,
      "weight": 1,
      "every": 4,
-     "heal": 0.12
+     "heal": 0.35
     }
    ],
    "heroic": {
@@ -7586,6 +8076,7 @@
     30
    ],
    "loot": "frostfang",
+   "favours": "boots",
    "drops": [
     {
      "itemId": "health_potion",
@@ -7661,6 +8152,7 @@
     32
    ],
    "loot": "frostfang",
+   "favours": "helm",
    "drops": [
     {
      "itemId": "health_potion",
@@ -7748,6 +8240,7 @@
     34
    ],
    "loot": "frostfang",
+   "favours": "gloves",
    "drops": [
     {
      "itemId": "mana_potion",
@@ -7828,6 +8321,7 @@
     38
    ],
    "loot": "frostfang",
+   "favours": "body",
    "drops": [
     {
      "itemId": "greater_mana_potion",
@@ -7923,6 +8417,7 @@
     50
    ],
    "loot": "frostfang",
+   "favours": "necklace",
    "drops": [
     {
      "itemId": "rime_shard",
@@ -8005,6 +8500,7 @@
     38
    ],
    "loot": "frostfang",
+   "favours": "legs",
    "drops": [
     {
      "itemId": "health_potion",
@@ -8100,6 +8596,7 @@
     52
    ],
    "loot": "frostfang",
+   "favours": "ring",
    "drops": [
     {
      "itemId": "salamander_scale",
@@ -8985,6 +9482,155 @@
    "ambient": [
     "leaves"
    ],
+   "light": 16645612,
+   "scene": [
+    {
+     "art": "scene_road_sky",
+     "y": 720,
+     "w": 1520,
+     "depth": 0
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 180,
+     "y": 170,
+     "w": 230,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 8
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 700,
+     "y": 120,
+     "w": 170,
+     "depth": 0.05,
+     "flip": true,
+     "move": "drift",
+     "speed": 5
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 1120,
+     "y": 210,
+     "w": 270,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 11
+    },
+    {
+     "art": "scene_road_far",
+     "y": 440,
+     "w": 1500,
+     "depth": 0.2
+    },
+    {
+     "art": "scene_road_meadow",
+     "y": 612,
+     "w": 1560,
+     "depth": 0.4
+    },
+    {
+     "art": "scene_road_tree",
+     "x": 120,
+     "y": 500,
+     "w": 190,
+     "depth": 0.55
+    },
+    {
+     "art": "scene_road_tree_2",
+     "x": 430,
+     "y": 495,
+     "w": 140,
+     "depth": 0.55,
+     "flip": true
+    },
+    {
+     "art": "scene_road_tree",
+     "x": 760,
+     "y": 500,
+     "w": 200,
+     "depth": 0.55
+    },
+    {
+     "art": "scene_road_tree_2",
+     "x": 1180,
+     "y": 495,
+     "w": 160,
+     "depth": 0.55,
+     "flip": true
+    },
+    {
+     "art": "scene_road_hedge",
+     "x": 380,
+     "y": 548,
+     "w": 820,
+     "depth": 0.75
+    },
+    {
+     "art": "scene_road_hedge",
+     "x": 1150,
+     "y": 548,
+     "w": 820,
+     "depth": 0.75,
+     "flip": true
+    },
+    {
+     "art": "scene_road_tree",
+     "x": 230,
+     "y": 560,
+     "w": 330,
+     "depth": 0.9
+    },
+    {
+     "art": "scene_road_ground",
+     "y": 745,
+     "w": 1700,
+     "depth": 1
+    },
+    {
+     "art": "scene_road_bush",
+     "x": 1010,
+     "y": 560,
+     "w": 150,
+     "depth": 1
+    },
+    {
+     "art": "scene_road_cart",
+     "x": 600,
+     "y": 572,
+     "w": 360,
+     "depth": 1
+    },
+    {
+     "art": "scene_road_rocks",
+     "x": 1230,
+     "y": 562,
+     "w": 120,
+     "depth": 1
+    },
+    {
+     "art": "scene_near_ferns",
+     "x": 60,
+     "y": 745,
+     "w": 300,
+     "depth": 1.35,
+     "front": true,
+     "move": "sway",
+     "speed": 1.5
+    },
+    {
+     "art": "scene_near_ferns_2",
+     "x": 1250,
+     "y": 750,
+     "w": 280,
+     "depth": 1.3,
+     "front": true,
+     "flip": true,
+     "move": "sway",
+     "speed": 1.5
+    }
+   ],
    "exits": [
     {
      "side": "left",
@@ -8997,7 +9643,7 @@
      "id": "odo",
      "name": "Odo",
      "title": "Carter",
-     "x": 1080,
+     "x": 780,
      "y": 610,
      "look": {
       "shape": "humanoid",
@@ -9046,6 +9692,147 @@
    "ambient": [
     "dust"
    ],
+   "light": 16645612,
+   "scene": [
+    {
+     "art": "scene_road_sky",
+     "y": 720,
+     "w": 1520,
+     "depth": 0
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 260,
+     "y": 190,
+     "w": 250,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 9
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 820,
+     "y": 130,
+     "w": 190,
+     "depth": 0.05,
+     "flip": true,
+     "move": "drift",
+     "speed": 6
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 1180,
+     "y": 250,
+     "w": 300,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 12
+    },
+    {
+     "art": "scene_road_far",
+     "x": 560,
+     "y": 440,
+     "w": 1500,
+     "depth": 0.2
+    },
+    {
+     "art": "scene_road_meadow",
+     "x": 700,
+     "y": 612,
+     "w": 1560,
+     "depth": 0.4
+    },
+    {
+     "art": "scene_road_tree_2",
+     "x": 640,
+     "y": 500,
+     "w": 150,
+     "depth": 0.55
+    },
+    {
+     "art": "scene_road_tree",
+     "x": 930,
+     "y": 500,
+     "w": 190,
+     "depth": 0.55,
+     "flip": true
+    },
+    {
+     "art": "scene_road_tree_2",
+     "x": 1200,
+     "y": 495,
+     "w": 165,
+     "depth": 0.55,
+     "flip": true
+    },
+    {
+     "art": "scene_mill_wall_2",
+     "x": 760,
+     "y": 566,
+     "w": 1340,
+     "h": 112,
+     "depth": 0.8
+    },
+    {
+     "art": "scene_mill_house_2",
+     "x": 320,
+     "y": 562,
+     "w": 320,
+     "depth": 0.8,
+     "flip": true
+    },
+    {
+     "art": "scene_mill_wheel",
+     "x": 175,
+     "y": 548,
+     "w": 160,
+     "depth": 0.8,
+     "move": "spin",
+     "speed": -40
+    },
+    {
+     "art": "scene_road_ground",
+     "y": 745,
+     "w": 1700,
+     "depth": 1
+    },
+    {
+     "art": "scene_road_bush",
+     "x": 1000,
+     "y": 560,
+     "w": 130,
+     "depth": 1
+    },
+    {
+     "art": "scene_near_ferns_2",
+     "x": 1180,
+     "y": 745,
+     "w": 360,
+     "depth": 1.3,
+     "front": true,
+     "flip": true,
+     "move": "sway",
+     "speed": 1.5
+    },
+    {
+     "art": "scene_near_tree",
+     "x": 20,
+     "y": 750,
+     "w": 230,
+     "depth": 1.4,
+     "front": true
+    },
+    {
+     "art": "scene_near_ferns",
+     "x": 140,
+     "y": 740,
+     "w": 320,
+     "depth": 1.35,
+     "front": true,
+     "move": "sway",
+     "speed": 1.5
+    }
+   ],
    "exits": [
     {
      "side": "right",
@@ -9088,6 +9875,134 @@
    ],
    "ambient": [
     "dust"
+   ],
+   "light": 16645612,
+   "scene": [
+    {
+     "art": "scene_road_sky",
+     "y": 720,
+     "w": 1520,
+     "depth": 0
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 520,
+     "y": 150,
+     "w": 210,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 7
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 980,
+     "y": 110,
+     "w": 260,
+     "depth": 0.05,
+     "flip": true,
+     "move": "drift",
+     "speed": 10
+    },
+    {
+     "art": "scene_road_far",
+     "y": 440,
+     "w": 1500,
+     "depth": 0.2,
+     "flip": true
+    },
+    {
+     "art": "scene_road_meadow",
+     "y": 612,
+     "w": 1560,
+     "depth": 0.4,
+     "flip": true
+    },
+    {
+     "art": "scene_road_tree",
+     "x": 640,
+     "y": 500,
+     "w": 170,
+     "depth": 0.55
+    },
+    {
+     "art": "scene_road_tree_2",
+     "x": 880,
+     "y": 495,
+     "w": 180,
+     "depth": 0.55,
+     "flip": true
+    },
+    {
+     "art": "scene_road_tree",
+     "x": 1100,
+     "y": 500,
+     "w": 160,
+     "depth": 0.55
+    },
+    {
+     "art": "scene_road_hedge",
+     "x": 800,
+     "y": 548,
+     "w": 820,
+     "depth": 0.75
+    },
+    {
+     "art": "scene_road_hedge",
+     "x": 1500,
+     "y": 548,
+     "w": 820,
+     "depth": 0.75,
+     "flip": true
+    },
+    {
+     "art": "scene_road_tree",
+     "x": 1150,
+     "y": 560,
+     "w": 340,
+     "depth": 0.9,
+     "flip": true
+    },
+    {
+     "art": "scene_road_ground",
+     "y": 745,
+     "w": 1700,
+     "depth": 1,
+     "flip": true
+    },
+    {
+     "art": "scene_gate_house",
+     "x": 265,
+     "y": 560,
+     "w": 700,
+     "depth": 1,
+     "flip": true
+    },
+    {
+     "art": "scene_road_bush",
+     "x": 680,
+     "y": 558,
+     "w": 140,
+     "depth": 1,
+     "flip": true
+    },
+    {
+     "art": "scene_road_rocks",
+     "x": 860,
+     "y": 560,
+     "w": 110,
+     "depth": 1
+    },
+    {
+     "art": "scene_near_ferns_2",
+     "x": 1200,
+     "y": 748,
+     "w": 320,
+     "depth": 1.3,
+     "front": true,
+     "flip": true,
+     "move": "sway",
+     "speed": 1.5
+    }
    ],
    "exits": [
     {
@@ -9162,7 +10077,7 @@
     "y": 1
    },
    "town": {
-    "x": 620,
+    "x": 640,
     "y": 650
    },
    "background": "bg_brindlemoor",
@@ -9173,15 +10088,98 @@
     590,
     700
    ],
+   "width": 2560,
    "ambient": [
     "dust"
    ],
+   "scene": [
+    {
+     "art": "scene_brindlemoor_far",
+     "x": 1120,
+     "y": 378,
+     "w": 2160,
+     "depth": 0.45
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 200,
+     "y": 120,
+     "w": 230,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 6
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 660,
+     "y": 95,
+     "w": 200,
+     "depth": 0.05,
+     "flip": true,
+     "move": "drift",
+     "speed": 5
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 980,
+     "y": 80,
+     "w": 190,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 7
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 1180,
+     "y": 120,
+     "w": 150,
+     "depth": 0.05,
+     "flip": true,
+     "move": "drift",
+     "speed": 4
+    },
+    {
+     "art": "scene_brindlemoor_town_a",
+     "x": 644,
+     "y": 720,
+     "w": 1288,
+     "depth": 1
+    },
+    {
+     "art": "scene_brindlemoor_town",
+     "x": 1920,
+     "y": 720,
+     "w": 1280,
+     "depth": 1
+    },
+    {
+     "art": "scene_near_ferns",
+     "x": 30,
+     "y": 745,
+     "w": 260,
+     "depth": 1.35,
+     "front": true,
+     "move": "sway",
+     "speed": 1.5
+    },
+    {
+     "art": "scene_near_ferns_2",
+     "x": 2530,
+     "y": 750,
+     "w": 280,
+     "depth": 1.3,
+     "front": true,
+     "flip": true,
+     "move": "sway",
+     "speed": 1.5
+    }
+   ],
+   "light": 16775919,
    "exits": [
     {
      "side": "left",
      "to": "fen_road",
      "label": "Mirewater Fen",
-     "requiresQuest": "rising_waters",
      "blocker": "barricade"
     },
     {
@@ -9191,15 +10189,14 @@
     },
     {
      "side": "back",
-     "x": 1108,
+     "x": 2360,
      "to": "frostfang_pass",
      "label": "Frostfang Pass",
-     "requiresQuest": "cold_scale",
      "blocker": "snowdrift"
     },
     {
      "side": "back",
-     "x": 247,
+     "x": 2050,
      "to": "spire_foot",
      "label": "The Spire",
      "requiresFeature": "tower"
@@ -9210,8 +10207,8 @@
      "id": "elder_maren",
      "name": "Elder Maren",
      "title": "Town Elder",
-     "x": 150,
-     "y": 615,
+     "x": 540,
+     "y": 602,
      "look": {
       "shape": "humanoid",
       "color": 8359053,
@@ -9223,17 +10220,17 @@
       "kind": "talk"
      },
      "dialogue": [
-      "Ah, a new face. Welcome to Brindlemoor.",
-      "Since the old dragon went quiet, the Thornwood has grown restless. Imps, boars, bandits...",
-      "Grow strong out there. Visit Tobin for gear and Ilsa when you need rest. The forest is east, through the gate."
+      "Welcome to Brindlemoor.",
+      "The Thornwood has grown restless. Imps, boars, bandits...",
+      "Tobin has gear, Ilsa a bed. The forest is east, through the gate."
      ]
     },
     {
      "id": "tobin",
      "name": "Tobin",
      "title": "Shopkeeper",
-     "x": 500,
-     "y": 605,
+     "x": 950,
+     "y": 602,
      "look": {
       "shape": "humanoid",
       "color": 12154638,
@@ -9276,8 +10273,8 @@
      "id": "hulda",
      "name": "Hulda",
      "title": "Smith",
-     "x": 320,
-     "y": 610,
+     "x": 2180,
+     "y": 690,
      "look": {
       "shape": "humanoid",
       "color": 7228202,
@@ -9336,8 +10333,8 @@
      "id": "ilsa",
      "name": "Ilsa",
      "title": "Innkeeper",
-     "x": 850,
-     "y": 610,
+     "x": 760,
+     "y": 690,
      "look": {
       "shape": "humanoid",
       "color": 11088422,
@@ -9356,8 +10353,8 @@
      "id": "guild_tamsin",
      "name": "Tamsin",
      "title": "Guild Clerk",
-     "x": 680,
-     "y": 605,
+     "x": 1810,
+     "y": 602,
      "look": {
       "shape": "humanoid",
       "color": 3046747,
@@ -9369,15 +10366,15 @@
       "kind": "guild"
      },
      "dialogue": [
-      "Adventurers' Guild. Pick a notice, bring proof, get paid. Do enough and the Guild ranks you up."
+      "Pick a notice. Bring proof. Get paid."
      ]
     },
     {
      "id": "odo_coach",
      "name": "Odo",
      "title": "Coach Driver",
-     "x": 985,
-     "y": 612,
+     "x": 1490,
+     "y": 645,
      "look": {
       "shape": "humanoid",
       "color": 8219215,
@@ -9418,6 +10415,89 @@
    "ambient": [
     "dust"
    ],
+   "scene": [
+    {
+     "art": "scene_spire_foot_far",
+     "y": 618,
+     "w": 1440,
+     "depth": 0.45
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 170,
+     "y": 175,
+     "w": 240,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 6
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 420,
+     "y": 230,
+     "w": 170,
+     "depth": 0.05,
+     "flip": true,
+     "move": "drift",
+     "speed": 5
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 720,
+     "y": 150,
+     "w": 170,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 5
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 950,
+     "y": 70,
+     "w": 190,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 7
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 1180,
+     "y": 145,
+     "w": 210,
+     "depth": 0.05,
+     "flip": true,
+     "move": "drift",
+     "speed": 4
+    },
+    {
+     "art": "scene_spire_foot_town",
+     "y": 720,
+     "w": 1280,
+     "depth": 1
+    },
+    {
+     "art": "scene_near_ferns",
+     "x": 30,
+     "y": 745,
+     "w": 260,
+     "depth": 1.35,
+     "front": true,
+     "move": "sway",
+     "speed": 1.5
+    },
+    {
+     "art": "scene_near_ferns_2",
+     "x": 1250,
+     "y": 750,
+     "w": 280,
+     "depth": 1.3,
+     "front": true,
+     "flip": true,
+     "move": "sway",
+     "speed": 1.5
+    }
+   ],
+   "light": 16776949,
    "exits": [
     {
      "side": "down",
@@ -9431,7 +10511,7 @@
      "id": "spire_warden",
      "name": "Osric",
      "title": "Spire Warden",
-     "x": 830,
+     "x": 790,
      "y": 610,
      "look": {
       "shape": "humanoid",
@@ -9470,6 +10550,130 @@
    "ambient": [
     "leaves"
    ],
+   "light": 15462619,
+   "scene": [
+    {
+     "art": "scene_road_sky",
+     "y": 720,
+     "w": 1520,
+     "depth": 0
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 240,
+     "y": 150,
+     "w": 220,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 7
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 980,
+     "y": 110,
+     "w": 170,
+     "depth": 0.05,
+     "flip": true,
+     "move": "drift",
+     "speed": 5
+    },
+    {
+     "art": "scene_forest_far",
+     "y": 440,
+     "w": 1500,
+     "depth": 0.2
+    },
+    {
+     "art": "scene_forest_floor",
+     "y": 640,
+     "w": 1560,
+     "depth": 0.4
+    },
+    {
+     "art": "scene_forest_mid",
+     "y": 545,
+     "w": 1560,
+     "depth": 0.45
+    },
+    {
+     "art": "scene_forest_oak",
+     "x": 90,
+     "y": 552,
+     "w": 250,
+     "depth": 0.75
+    },
+    {
+     "art": "scene_forest_pine",
+     "x": 420,
+     "y": 548,
+     "w": 150,
+     "depth": 0.75
+    },
+    {
+     "art": "scene_forest_pine",
+     "x": 900,
+     "y": 548,
+     "w": 170,
+     "depth": 0.75,
+     "flip": true
+    },
+    {
+     "art": "scene_forest_oak",
+     "x": 1180,
+     "y": 552,
+     "w": 280,
+     "depth": 0.75,
+     "flip": true
+    },
+    {
+     "art": "scene_road_ground",
+     "y": 745,
+     "w": 1700,
+     "depth": 1,
+     "tint": 14271394
+    },
+    {
+     "art": "scene_trail_down",
+     "x": 640,
+     "y": 745,
+     "w": 300,
+     "h": 150,
+     "depth": 1
+    },
+    {
+     "art": "scene_road_bush",
+     "x": 1030,
+     "y": 556,
+     "w": 140,
+     "depth": 1
+    },
+    {
+     "art": "scene_road_rocks",
+     "x": 560,
+     "y": 552,
+     "w": 100,
+     "depth": 1
+    },
+    {
+     "art": "scene_near_ferns",
+     "x": 40,
+     "y": 745,
+     "w": 300,
+     "depth": 1.35,
+     "front": true,
+     "move": "sway",
+     "speed": 1.5
+    },
+    {
+     "art": "scene_near_tree",
+     "x": 1265,
+     "y": 760,
+     "w": 220,
+     "depth": 1.4,
+     "front": true,
+     "flip": true
+    }
+   ],
    "exits": [
     {
      "side": "left",
@@ -9493,7 +10697,7 @@
      "id": "gate_guard",
      "name": "Garrick",
      "title": "Guard",
-     "x": 170,
+     "x": 280,
      "y": 610,
      "look": {
       "shape": "humanoid",
@@ -9537,6 +10741,152 @@
    "ambient": [
     "fireflies"
    ],
+   "light": 14673358,
+   "scene": [
+    {
+     "art": "scene_forest_sky_dusk",
+     "y": 720,
+     "w": 1520,
+     "depth": 0
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 860,
+     "y": 140,
+     "w": 200,
+     "depth": 0.05,
+     "tint": 15259840,
+     "move": "drift",
+     "speed": 5
+    },
+    {
+     "art": "scene_forest_far",
+     "x": 700,
+     "y": 440,
+     "w": 1500,
+     "depth": 0.2,
+     "flip": true,
+     "tint": 15131346
+    },
+    {
+     "art": "scene_forest_floor",
+     "x": 600,
+     "y": 640,
+     "w": 1560,
+     "depth": 0.4,
+     "tint": 15656662
+    },
+    {
+     "art": "scene_forest_mid",
+     "x": 560,
+     "y": 545,
+     "w": 1560,
+     "depth": 0.45,
+     "flip": true,
+     "tint": 15393488
+    },
+    {
+     "art": "scene_forest_pine",
+     "x": 150,
+     "y": 548,
+     "w": 170,
+     "depth": 0.75
+    },
+    {
+     "art": "scene_forest_pine",
+     "x": 540,
+     "y": 546,
+     "w": 130,
+     "depth": 0.75,
+     "flip": true
+    },
+    {
+     "art": "scene_forest_oak",
+     "x": 760,
+     "y": 550,
+     "w": 220,
+     "depth": 0.75
+    },
+    {
+     "art": "scene_forest_pine",
+     "x": 1150,
+     "y": 548,
+     "w": 180,
+     "depth": 0.75
+    },
+    {
+     "art": "scene_road_ground",
+     "y": 745,
+     "w": 1700,
+     "depth": 1,
+     "tint": 14271394
+    },
+    {
+     "art": "scene_trail_back",
+     "x": 687,
+     "y": 612,
+     "w": 420,
+     "h": 110,
+     "depth": 1,
+     "flip": true
+    },
+    {
+     "art": "scene_road_bush",
+     "x": 850,
+     "y": 548,
+     "w": 130,
+     "depth": 1
+    },
+    {
+     "art": "scene_camp_tent",
+     "x": 300,
+     "y": 568,
+     "w": 330,
+     "depth": 1
+    },
+    {
+     "art": "scene_camp_firering",
+     "x": 532,
+     "y": 606,
+     "w": 190,
+     "depth": 1
+    },
+    {
+     "art": "scene_forest_log",
+     "x": 965,
+     "y": 628,
+     "w": 260,
+     "depth": 1
+    },
+    {
+     "art": "scene_road_bush",
+     "x": 1230,
+     "y": 560,
+     "w": 150,
+     "depth": 1
+    },
+    {
+     "art": "scene_near_ferns_2",
+     "x": 1240,
+     "y": 750,
+     "w": 280,
+     "depth": 1.3,
+     "front": true,
+     "flip": true,
+     "move": "sway",
+     "speed": 1.5
+    },
+    {
+     "art": "scene_near_ferns",
+     "x": 30,
+     "y": 745,
+     "w": 260,
+     "depth": 1.35,
+     "front": true,
+     "move": "sway",
+     "speed": 1.5
+    }
+   ],
    "exits": [
     {
      "side": "back",
@@ -9554,8 +10904,8 @@
     {
      "id": "hunters_note",
      "label": "Torn note",
-     "x": 880,
-     "y": 610,
+     "x": 760,
+     "y": 640,
      "look": "note",
      "lines": [
       "The boars are running the wrong way: out of the deep wood, not into it.",
@@ -9565,9 +10915,10 @@
     {
      "id": "hunters_marks",
      "label": "Scored log",
-     "x": 1110,
-     "y": 660,
-     "look": "marks",
+     "x": 965,
+     "y": 618,
+     "look": "spot",
+     "rise": 25,
      "lines": [
       "Deep grooves across a fallen trunk. Not claws: roots, dragged through the wood like fingers."
      ]
@@ -9604,6 +10955,128 @@
    "ambient": [
     "leaves"
    ],
+   "scene": [
+    {
+     "art": "scene_road_sky",
+     "y": 720,
+     "w": 1520,
+     "depth": 0
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 420,
+     "y": 160,
+     "w": 230,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 6
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 1100,
+     "y": 120,
+     "w": 160,
+     "depth": 0.05,
+     "flip": true,
+     "move": "drift",
+     "speed": 4
+    },
+    {
+     "art": "scene_forest_far",
+     "x": 600,
+     "y": 440,
+     "w": 1500,
+     "depth": 0.2
+    },
+    {
+     "art": "scene_forest_floor",
+     "x": 700,
+     "y": 640,
+     "w": 1560,
+     "depth": 0.4
+    },
+    {
+     "art": "scene_forest_mid",
+     "x": 720,
+     "y": 545,
+     "w": 1560,
+     "depth": 0.45
+    },
+    {
+     "art": "scene_forest_pine",
+     "x": 110,
+     "y": 548,
+     "w": 160,
+     "depth": 0.75
+    },
+    {
+     "art": "scene_forest_oak",
+     "x": 1010,
+     "y": 552,
+     "w": 240,
+     "depth": 0.75,
+     "flip": true
+    },
+    {
+     "art": "scene_forest_pine",
+     "x": 1225,
+     "y": 548,
+     "w": 150,
+     "depth": 0.75,
+     "flip": true
+    },
+    {
+     "art": "scene_fallen_oak",
+     "x": 560,
+     "y": 562,
+     "w": 640,
+     "depth": 0.9,
+     "tint": 15133402
+    },
+    {
+     "art": "scene_road_ground",
+     "y": 745,
+     "w": 1700,
+     "depth": 1,
+     "tint": 14271394
+    },
+    {
+     "art": "scene_road_bush",
+     "x": 250,
+     "y": 558,
+     "w": 140,
+     "depth": 1
+    },
+    {
+     "art": "scene_road_rocks",
+     "x": 905,
+     "y": 556,
+     "w": 90,
+     "depth": 1
+    },
+    {
+     "art": "scene_near_ferns_2",
+     "x": 1250,
+     "y": 750,
+     "w": 280,
+     "depth": 1.3,
+     "front": true,
+     "flip": true,
+     "move": "sway",
+     "speed": 1.5
+    },
+    {
+     "art": "scene_near_ferns",
+     "x": 30,
+     "y": 745,
+     "w": 260,
+     "depth": 1.35,
+     "front": true,
+     "move": "sway",
+     "speed": 1.5
+    }
+   ],
+   "light": 15922655,
    "exits": [
     {
      "side": "left",
@@ -9617,6 +11090,10 @@
     }
    ],
    "npcs": [],
+   "chest": {
+    "x": 980,
+    "y": 655
+   },
    "zoneId": "thornwood",
    "monsterCount": 2
   },
@@ -9644,6 +11121,133 @@
     "leaves",
     "dust"
    ],
+   "scene": [
+    {
+     "art": "scene_road_sky",
+     "y": 720,
+     "w": 1520,
+     "depth": 0
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 200,
+     "y": 170,
+     "w": 240,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 7
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 760,
+     "y": 120,
+     "w": 180,
+     "depth": 0.05,
+     "flip": true,
+     "move": "drift",
+     "speed": 5
+    },
+    {
+     "art": "scene_cloud_1",
+     "x": 1160,
+     "y": 200,
+     "w": 260,
+     "depth": 0.05,
+     "move": "drift",
+     "speed": 9
+    },
+    {
+     "art": "scene_forest_far",
+     "x": 680,
+     "y": 450,
+     "w": 1500,
+     "depth": 0.2
+    },
+    {
+     "art": "scene_forest_floor",
+     "x": 640,
+     "y": 650,
+     "w": 1560,
+     "depth": 0.4
+    },
+    {
+     "art": "scene_forest_mid",
+     "x": 600,
+     "y": 520,
+     "w": 1420,
+     "depth": 0.4,
+     "flip": true
+    },
+    {
+     "art": "scene_forest_oak",
+     "x": 60,
+     "y": 552,
+     "w": 260,
+     "depth": 0.75
+    },
+    {
+     "art": "scene_forest_pine",
+     "x": 1230,
+     "y": 548,
+     "w": 170,
+     "depth": 0.75
+    },
+    {
+     "art": "scene_road_ground",
+     "y": 745,
+     "w": 1700,
+     "depth": 1,
+     "tint": 14271394
+    },
+    {
+     "art": "scene_forest_stump",
+     "x": 470,
+     "y": 556,
+     "w": 80,
+     "depth": 1
+    },
+    {
+     "art": "scene_forest_stump",
+     "x": 640,
+     "y": 552,
+     "w": 62,
+     "depth": 1,
+     "flip": true
+    },
+    {
+     "art": "scene_wood_pile",
+     "x": 1060,
+     "y": 560,
+     "w": 230,
+     "depth": 1
+    },
+    {
+     "art": "scene_forest_stump",
+     "x": 1220,
+     "y": 566,
+     "w": 76,
+     "depth": 1,
+     "flip": true
+    },
+    {
+     "art": "scene_stump_sprout",
+     "x": 785,
+     "y": 612,
+     "w": 110,
+     "depth": 1
+    },
+    {
+     "art": "scene_near_ferns",
+     "x": 30,
+     "y": 745,
+     "w": 260,
+     "depth": 1.35,
+     "front": true,
+     "move": "sway",
+     "speed": 1.5
+    }
+   ],
+   "light": 16054498,
    "exits": [
     {
      "side": "left",
@@ -9672,9 +11276,10 @@
     {
      "id": "sprouting_stump",
      "label": "Old stump",
-     "x": 900,
-     "y": 650,
-     "look": "marks",
+     "x": 785,
+     "y": 600,
+     "look": "spot",
+     "rise": 20,
      "lines": [
       "Cut a week ago, by the look of it. It already has new shoots as long as your arm."
      ]
@@ -9711,6 +11316,135 @@
    "ambient": [
     "leaves",
     "fireflies"
+   ],
+   "light": 12437682,
+   "scene": [
+    {
+     "art": "scene_forest_sky_dusk",
+     "y": 720,
+     "w": 1520,
+     "depth": 0
+    },
+    {
+     "art": "scene_forest_far",
+     "x": 640,
+     "y": 450,
+     "w": 1500,
+     "depth": 0.2,
+     "tint": 10663594
+    },
+    {
+     "art": "scene_forest_floor",
+     "x": 640,
+     "y": 640,
+     "w": 1560,
+     "depth": 0.4,
+     "tint": 9610378
+    },
+    {
+     "art": "scene_forest_mid",
+     "x": 600,
+     "y": 545,
+     "w": 1560,
+     "depth": 0.45,
+     "flip": true,
+     "tint": 9085072
+    },
+    {
+     "art": "scene_forest_oak",
+     "x": 130,
+     "y": 556,
+     "w": 340,
+     "depth": 0.75,
+     "tint": 8951944
+    },
+    {
+     "art": "scene_forest_pine",
+     "x": 520,
+     "y": 548,
+     "w": 170,
+     "depth": 0.75,
+     "tint": 8951944
+    },
+    {
+     "art": "scene_forest_oak",
+     "x": 1140,
+     "y": 556,
+     "w": 330,
+     "depth": 0.75,
+     "flip": true,
+     "tint": 8951944
+    },
+    {
+     "art": "scene_bramble_band",
+     "x": 640,
+     "y": 572,
+     "w": 1500,
+     "h": 130,
+     "depth": 0.85,
+     "tint": 8951944
+    },
+    {
+     "art": "scene_road_ground",
+     "y": 745,
+     "w": 1700,
+     "depth": 1,
+     "tint": 11049598
+    },
+    {
+     "art": "scene_trail_down",
+     "x": 900,
+     "y": 745,
+     "w": 280,
+     "h": 150,
+     "depth": 1,
+     "tint": 14208180
+    },
+    {
+     "art": "scene_glow_mushrooms",
+     "x": 300,
+     "y": 566,
+     "w": 70,
+     "depth": 1
+    },
+    {
+     "art": "scene_glow_mushrooms",
+     "x": 700,
+     "y": 560,
+     "w": 46,
+     "depth": 1,
+     "flip": true
+    },
+    {
+     "art": "scene_glow_mushrooms",
+     "x": 1040,
+     "y": 568,
+     "w": 58,
+     "depth": 1
+    },
+    {
+     "art": "scene_near_ferns",
+     "x": 30,
+     "y": 745,
+     "w": 280,
+     "depth": 1.35,
+     "front": true,
+     "tint": 9215116,
+     "move": "sway",
+     "speed": 1.5
+    },
+    {
+     "art": "scene_near_ferns_2",
+     "x": 1250,
+     "y": 750,
+     "w": 260,
+     "depth": 1.3,
+     "front": true,
+     "flip": true,
+     "tint": 9215116,
+     "move": "sway",
+     "speed": 1.5
+    }
    ],
    "exits": [
     {
@@ -9758,6 +11492,101 @@
    "ambient": [
     "fireflies"
    ],
+   "scene": [
+    {
+     "art": "scene_forest_sky_dusk",
+     "y": 720,
+     "w": 1520,
+     "depth": 0
+    },
+    {
+     "art": "scene_forest_far",
+     "x": 560,
+     "y": 450,
+     "w": 1500,
+     "depth": 0.2,
+     "flip": true,
+     "tint": 10663594
+    },
+    {
+     "art": "scene_forest_floor",
+     "x": 600,
+     "y": 640,
+     "w": 1560,
+     "depth": 0.4,
+     "flip": true,
+     "tint": 9610378
+    },
+    {
+     "art": "scene_forest_mid",
+     "x": 680,
+     "y": 545,
+     "w": 1560,
+     "depth": 0.45,
+     "tint": 9085072
+    },
+    {
+     "art": "scene_road_ground",
+     "y": 745,
+     "w": 1700,
+     "depth": 1,
+     "tint": 11049598
+    },
+    {
+     "art": "scene_trail_back",
+     "x": 593,
+     "y": 612,
+     "w": 420,
+     "h": 110,
+     "depth": 1,
+     "tint": 13945008
+    },
+    {
+     "art": "scene_bramble_den",
+     "x": 320,
+     "y": 562,
+     "w": 480,
+     "depth": 0.95,
+     "tint": 8951944
+    },
+    {
+     "art": "scene_bramble_den",
+     "x": 965,
+     "y": 562,
+     "w": 480,
+     "depth": 0.95,
+     "flip": true,
+     "tint": 8951944
+    },
+    {
+     "art": "scene_bandit_crates",
+     "x": 340,
+     "y": 586,
+     "w": 140,
+     "depth": 1,
+     "tint": 14209216
+    },
+    {
+     "art": "scene_bandit_tent",
+     "x": 1000,
+     "y": 574,
+     "w": 250,
+     "depth": 1,
+     "tint": 14209216
+    },
+    {
+     "art": "scene_near_ferns",
+     "x": 30,
+     "y": 745,
+     "w": 260,
+     "depth": 1.35,
+     "front": true,
+     "tint": 9215116,
+     "move": "sway",
+     "speed": 1.5
+    }
+   ],
+   "light": 13884101,
    "exits": [
     {
      "side": "back",
@@ -9782,9 +11611,10 @@
     {
      "id": "stolen_crates",
      "label": "Stolen crates",
-     "x": 1120,
-     "y": 640,
-     "look": "marks",
+     "x": 340,
+     "y": 575,
+     "look": "spot",
+     "rise": 30,
      "lines": [
       "Crates stamped with Tobin's mark. So that is where his spring stock went."
      ]
@@ -9793,7 +11623,8 @@
    "chest": {
     "x": 960,
     "y": 668,
-    "book": "play_dead"
+    "book": "play_dead",
+    "prize": "thornbite_charm"
    },
    "zoneId": "bramble_hideout",
    "monsterCount": 2
@@ -9813,14 +11644,100 @@
    ],
    "backdrop": {
     "kind": "forest",
-    "shade": 0.45
+    "shade": 0.2
    },
    "walk": [
-    530,
+    560,
     700
    ],
    "ambient": [
     "fireflies"
+   ],
+   "light": 10923439,
+   "scene": [
+    {
+     "art": "scene_forest_sky_night",
+     "y": 720,
+     "w": 1520,
+     "depth": 0
+    },
+    {
+     "art": "scene_forest_far",
+     "x": 640,
+     "y": 460,
+     "w": 1500,
+     "depth": 0.2,
+     "tint": 8030884
+    },
+    {
+     "art": "scene_forest_floor",
+     "x": 640,
+     "y": 650,
+     "w": 1560,
+     "depth": 0.4,
+     "tint": 7241356
+    },
+    {
+     "art": "scene_forest_mid",
+     "x": 560,
+     "y": 560,
+     "w": 1560,
+     "depth": 0.45,
+     "tint": 7109776
+    },
+    {
+     "art": "scene_forest_oak",
+     "x": 110,
+     "y": 572,
+     "w": 340,
+     "depth": 0.75,
+     "tint": 6977672
+    },
+    {
+     "art": "scene_forest_pine",
+     "x": 380,
+     "y": 566,
+     "w": 160,
+     "depth": 0.75,
+     "flip": true,
+     "tint": 6977672
+    },
+    {
+     "art": "scene_briar_wall",
+     "x": 962,
+     "y": 605,
+     "w": 840,
+     "depth": 0.95,
+     "tint": 8158862,
+     "move": "breathe",
+     "speed": 1.5
+    },
+    {
+     "art": "scene_road_ground",
+     "y": 760,
+     "w": 1700,
+     "depth": 1,
+     "tint": 9077880
+    },
+    {
+     "art": "scene_camp_firering",
+     "x": 380,
+     "y": 660,
+     "w": 170,
+     "depth": 1,
+     "tint": 11054264
+    },
+    {
+     "art": "scene_near_ferns",
+     "x": 30,
+     "y": 745,
+     "w": 280,
+     "depth": 1.35,
+     "front": true,
+     "tint": 7371916,
+     "move": "sway",
+     "speed": 1.5
+    }
    ],
    "exits": [
     {
@@ -9829,10 +11746,10 @@
      "label": "Deep Thornwood"
     },
     {
-     "side": "right",
+     "side": "back",
+     "x": 1070,
      "to": "thornheart_hollow",
-     "label": "Thornheart Hollow",
-     "requiresQuest": "heart_of_thorns"
+     "label": "Thornheart Hollow"
     }
    ],
    "npcs": [],
@@ -9854,9 +11771,10 @@
     {
      "id": "briar_thorns",
      "label": "Thorns",
-     "x": 1020,
-     "y": 600,
-     "look": "marks",
+     "x": 700,
+     "y": 610,
+     "look": "spot",
+     "rise": 90,
      "lines": [
       "The thorns lean toward you while you look. When you step back, they settle."
      ]
@@ -9895,6 +11813,97 @@
     "fireflies",
     "leaves"
    ],
+   "scene": [
+    {
+     "art": "scene_forest_sky_night",
+     "y": 720,
+     "w": 1520,
+     "depth": 0
+    },
+    {
+     "art": "scene_forest_far",
+     "x": 700,
+     "y": 450,
+     "w": 1500,
+     "depth": 0.2,
+     "flip": true,
+     "tint": 8030884
+    },
+    {
+     "art": "scene_forest_floor",
+     "x": 600,
+     "y": 640,
+     "w": 1560,
+     "depth": 0.4,
+     "tint": 7241356
+    },
+    {
+     "art": "scene_forest_mid",
+     "x": 640,
+     "y": 545,
+     "w": 1560,
+     "depth": 0.45,
+     "flip": true,
+     "tint": 7109776
+    },
+    {
+     "art": "scene_forest_oak",
+     "x": 120,
+     "y": 556,
+     "w": 330,
+     "depth": 0.75,
+     "tint": 6977672
+    },
+    {
+     "art": "scene_forest_pine",
+     "x": 420,
+     "y": 548,
+     "w": 150,
+     "depth": 0.75,
+     "tint": 6977672
+    },
+    {
+     "art": "scene_hollow_roots",
+     "x": 930,
+     "y": 590,
+     "w": 760,
+     "depth": 0.9
+    },
+    {
+     "art": "scene_road_ground",
+     "y": 745,
+     "w": 1700,
+     "depth": 1,
+     "tint": 9077880
+    },
+    {
+     "art": "scene_glow_mushrooms",
+     "x": 560,
+     "y": 566,
+     "w": 60,
+     "depth": 1
+    },
+    {
+     "art": "scene_glow_mushrooms",
+     "x": 1240,
+     "y": 570,
+     "w": 70,
+     "depth": 1,
+     "flip": true
+    },
+    {
+     "art": "scene_near_ferns",
+     "x": 30,
+     "y": 745,
+     "w": 280,
+     "depth": 1.35,
+     "front": true,
+     "tint": 7371916,
+     "move": "sway",
+     "speed": 1.5
+    }
+   ],
+   "light": 11384759,
    "exits": [
     {
      "side": "left",
@@ -9957,7 +11966,7 @@
     "y": 0
    },
    "town": {
-    "x": 840,
+    "x": 707,
     "y": 650
    },
    "background": "bg_reedwatch",
@@ -9988,7 +11997,7 @@
      "id": "captain_hale",
      "name": "Captain Hale",
      "title": "Reedwatch Captain",
-     "x": 210,
+     "x": 273,
      "y": 615,
      "look": {
       "shape": "humanoid",
@@ -10009,7 +12018,7 @@
      "id": "wren",
      "name": "Wren",
      "title": "Quartermaster",
-     "x": 560,
+     "x": 583,
      "y": 605,
      "look": {
       "shape": "humanoid",
@@ -10042,7 +12051,11 @@
        "reedweave_hood",
        "reedweave_wraps",
        "reedweave_trousers",
-       "reedweave_slippers"
+       "reedweave_slippers",
+       "cinder_ring",
+       "viper_ring",
+       "hunters_signet",
+       "shiver_ring"
       ]
      },
      "dialogue": [
@@ -10053,7 +12066,7 @@
      "id": "ottilie",
      "name": "Sister Ottilie",
      "title": "Healer",
-     "x": 900,
+     "x": 852,
      "y": 610,
      "look": {
       "shape": "humanoid",
@@ -10073,7 +12086,7 @@
      "id": "guild_ivo",
      "name": "Ivo",
      "title": "Guild Clerk",
-     "x": 385,
+     "x": 428,
      "y": 605,
      "look": {
       "shape": "humanoid",
@@ -10093,7 +12106,7 @@
      "id": "ferry_nell",
      "name": "Nell",
      "title": "Ferrywoman",
-     "x": 1090,
+     "x": 1007,
      "y": 612,
      "look": {
       "shape": "humanoid",
@@ -10159,7 +12172,7 @@
    "monsterCount": 3,
    "wakeAt": {
     "roomId": "reedwatch",
-    "x": 840,
+    "x": 707,
     "y": 650
    }
   },
@@ -10200,9 +12213,10 @@
     {
      "id": "eel_warning",
      "label": "Warning post",
-     "x": 230,
-     "y": 620,
-     "look": "sign",
+     "x": 215,
+     "y": 625,
+     "look": "spot",
+     "rise": 180,
      "lines": [
       "Scratched into the post: DON'T HIT THE EELS WITH LIGHTNING.",
       "Under it, in another hand: we know now."
@@ -10214,11 +12228,12 @@
    "chest": {
     "x": 1130,
     "y": 660,
-    "book": "meditate"
+    "book": "meditate",
+    "prize": "leech_pearl"
    },
    "wakeAt": {
     "roomId": "reedwatch",
-    "x": 840,
+    "x": 707,
     "y": 650
    }
   },
@@ -10264,7 +12279,7 @@
    "monsterCount": 2,
    "wakeAt": {
     "roomId": "reedwatch",
-    "x": 840,
+    "x": 707,
     "y": 650
    }
   },
@@ -10302,7 +12317,6 @@
      "side": "left",
      "to": "bog_hollow",
      "label": "Bog Hollow",
-     "requiresQuest": "mother_of_the_mire",
      "blocker": "reeds"
     }
    ],
@@ -10326,9 +12340,10 @@
     {
      "id": "gnawed_stilt",
      "label": "Gnawed stilt",
-     "x": 220,
-     "y": 640,
-     "look": "marks",
+     "x": 745,
+     "y": 590,
+     "look": "spot",
+     "rise": 40,
      "lines": [
       "A stilt as thick as a man, bitten halfway through. The tooth marks are the size of your hand."
      ]
@@ -10343,7 +12358,7 @@
    },
    "wakeAt": {
     "roomId": "reedwatch",
-    "x": 840,
+    "x": 707,
     "y": 650
    }
   },
@@ -10382,7 +12397,7 @@
      "side": "left",
      "to": "stormlit_flats",
      "label": "Stormlit Flats",
-     "requiresQuest": "eye_of_the_storm",
+     "guarded": true,
      "blocker": "reeds"
     }
    ],
@@ -10397,7 +12412,7 @@
    },
    "wakeAt": {
     "roomId": "reedwatch",
-    "x": 840,
+    "x": 707,
     "y": 650
    }
   },
@@ -10443,7 +12458,7 @@
    "monsterCount": 3,
    "wakeAt": {
     "roomId": "reedwatch",
-    "x": 840,
+    "x": 707,
     "y": 650
    }
   },
@@ -10492,9 +12507,10 @@
     {
      "id": "shrine_carving",
      "label": "Worn carving",
-     "x": 520,
-     "y": 610,
-     "look": "sign",
+     "x": 400,
+     "y": 560,
+     "look": "spot",
+     "rise": 150,
      "lines": [
       "A shrine to the river, older than Reedwatch.",
       "Someone has scratched a coiled serpent over the old carvings, again and again."
@@ -10503,9 +12519,10 @@
     {
      "id": "shrine_offerings",
      "label": "Offerings",
-     "x": 250,
-     "y": 650,
-     "look": "bones",
+     "x": 300,
+     "y": 590,
+     "look": "spot",
+     "rise": 75,
      "lines": [
       "Fish bones and copper coins on the top step. Fresh. Someone still comes here to ask the storm for mercy."
      ]
@@ -10520,7 +12537,7 @@
    },
    "wakeAt": {
     "roomId": "reedwatch",
-    "x": 840,
+    "x": 707,
     "y": 650
    }
   },
@@ -10567,7 +12584,7 @@
    },
    "wakeAt": {
     "roomId": "reedwatch",
-    "x": 840,
+    "x": 707,
     "y": 650
    }
   },
@@ -10607,7 +12624,7 @@
    "monsterCount": 3,
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -10620,7 +12637,7 @@
     "y": 1
    },
    "town": {
-    "x": 900,
+    "x": 866,
     "y": 650
    },
    "background": "bg_hearthold",
@@ -10651,7 +12668,7 @@
      "id": "ranger_sabine",
      "name": "Sabine",
      "title": "Ranger",
-     "x": 230,
+     "x": 280,
      "y": 615,
      "look": {
       "shape": "humanoid",
@@ -10672,7 +12689,7 @@
      "id": "gunnar",
      "name": "Gunnar",
      "title": "Trader",
-     "x": 620,
+     "x": 600,
      "y": 610,
      "look": {
       "shape": "humanoid",
@@ -10723,7 +12740,7 @@
      "id": "hearthkeeper_moll",
      "name": "Moll",
      "title": "Hearthkeeper",
-     "x": 1000,
+     "x": 1007,
      "y": 610,
      "look": {
       "shape": "humanoid",
@@ -10743,7 +12760,7 @@
      "id": "guild_edda",
      "name": "Edda",
      "title": "Guild Clerk",
-     "x": 425,
+     "x": 440,
      "y": 605,
      "look": {
       "shape": "humanoid",
@@ -10763,7 +12780,7 @@
      "id": "sled_bram",
      "name": "Bram",
      "title": "Sled Driver",
-     "x": 790,
+     "x": 742,
      "y": 612,
      "look": {
       "shape": "humanoid",
@@ -10828,7 +12845,7 @@
    "monsterCount": 3,
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -10869,11 +12886,12 @@
    "monsterCount": 3,
    "chest": {
     "x": 1100,
-    "y": 660
+    "y": 660,
+    "prize": "ventglass_pendant"
    },
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -10935,7 +12953,7 @@
    },
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -10980,7 +12998,7 @@
    "monsterCount": 2,
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -11018,7 +13036,6 @@
      "side": "right",
      "to": "snowmaw_den",
      "label": "Snowmaw's Den",
-     "requiresQuest": "the_old_one",
      "blocker": "snowdrift"
     }
    ],
@@ -11042,9 +13059,10 @@
     {
      "id": "lookout_door",
      "label": "Clawed door",
-     "x": 880,
-     "y": 600,
-     "look": "marks",
+     "x": 885,
+     "y": 560,
+     "look": "spot",
+     "rise": 160,
      "lines": [
       "Deep claw marks on the door, on the outside. Whatever made them wanted in, then gave up."
      ]
@@ -11059,7 +13077,7 @@
    },
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -11097,7 +13115,7 @@
      "side": "right",
      "to": "whiteout_ledge",
      "label": "Whiteout Ledge",
-     "requiresQuest": "the_frozen_roost",
+     "guarded": true,
      "blocker": "snowdrift"
     }
    ],
@@ -11112,7 +13130,7 @@
    },
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -11158,7 +13176,7 @@
    "monsterCount": 3,
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -11193,7 +13211,8 @@
      "label": "Whiteout Ledge"
     },
     {
-     "side": "right",
+     "side": "back",
+     "x": 700,
      "to": "frozen_roost",
      "label": "The Frozen Roost"
     }
@@ -11207,9 +13226,10 @@
     {
      "id": "rune_pillar",
      "label": "Rune pillar",
-     "x": 760,
-     "y": 600,
-     "look": "sign",
+     "x": 965,
+     "y": 565,
+     "look": "spot",
+     "rise": 120,
      "lines": [
       "The same rune Sabine found in the golem's core. Up close, the ice hums.",
       "This cold is not weather. Someone is making it."
@@ -11219,8 +13239,8 @@
      "id": "roost_footprints",
      "label": "Footprints",
      "x": 1040,
-     "y": 660,
-     "look": "marks",
+     "y": 650,
+     "look": "prints",
      "lines": [
       "Small bare footprints in the snow. Whoever made them does not feel the cold."
      ]
@@ -11235,7 +13255,7 @@
    },
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   },
@@ -11282,7 +13302,7 @@
    },
    "wakeAt": {
     "roomId": "hearthold",
-    "x": 900,
+    "x": 866,
     "y": 650
    }
   }
@@ -11292,7 +13312,6 @@
    "id": "heart_of_thorns",
    "name": "Heart of Thorns",
    "giver": "elder_maren",
-   "requiresRank": "E",
    "objective": {
     "kind": "kill",
     "monsterId": "thornheart",
@@ -11300,15 +13319,13 @@
    },
    "goal": "Defeat the Thornheart",
    "offer": [
-    "The moss, the bandits, the imps... it all points to one thing.",
-    "An ancient heartwood tree has woken in the hollow past the Deep Thornwood. The Thornheart. The thorn wall that blocks the path will part for you now.",
-    "Watch it closely. When it gathers its strength, brace yourself: Defend, or heal."
+    "An ancient heartwood tree has woken in the hollow past the Deep Thornwood: the Thornheart.",
+    "When it gathers its strength, brace yourself: Defend, or heal."
    ],
-   "reminder": "The Thornheart waits in the hollow past the Deep Thornwood. Stock up on potions first.",
+   "reminder": "The Thornheart waits in the hollow past the Deep Thornwood.",
    "complete": [
-    "You did it. Listen... the forest is already quieter.",
-    "This was carved from the Thornheart itself. It belongs with you now.",
-    "I fear this is only the beginning. But tonight, Brindlemoor celebrates you."
+    "You did it. The forest is already quieter.",
+    "This was carved from the Thornheart itself. It belongs with you now."
    ],
    "rewards": {
     "xp": 250,
@@ -11324,7 +13341,12 @@
      "rogue": "expose_weakness"
     }
    },
-   "endsChapter": "Chapter 1: The Restless Thornwood"
+   "endsChapter": "Chapter 1: The Restless Thornwood",
+   "prep": {
+    "itemId": "health_potion",
+    "count": 5,
+    "npcId": "tobin"
+   }
   },
   {
    "id": "rising_waters",
@@ -11340,11 +13362,11 @@
    "offer": [
     "The Thornheart is gone, yet the land is still uneasy. Last night the river west of town burst its banks.",
     "The Mirewater Fen is creeping toward our fields, and folk say it crackles like a storm that never breaks.",
-    "I've told Garrick to take down the barricade on the west road. Clear the Mire Toads off the Fen Road, four of them, then come back to me."
+    "Clear the Mire Toads off the Fen Road, west of town, four of them, then come back to me."
    ],
    "reminder": "Four Mire Toads on the Fen Road, west of town. Mind their tongues.",
    "complete": [
-    "Good. The road is passable again.",
+    "Good. The road is safer for it.",
     "Past the Fen Road stands Reedwatch, an old outpost. Captain Hale holds it. Tell him I sent you, and take these: the fen is no place to run dry."
    ],
    "rewards": {
@@ -11360,8 +13382,6 @@
    "id": "mother_of_the_mire",
    "name": "Mother of the Mire",
    "giver": "captain_hale",
-   "requires": "rising_waters",
-   "requiresRank": "D",
    "objective": {
     "kind": "kill",
     "monsterId": "bogmother",
@@ -11370,7 +13390,7 @@
    "goal": "Defeat the Bogmother",
    "offer": [
     "The toads, the lurkers... they all crawl out of Bog Hollow, past the causeway. Something huge lives in that pool. We call her the Bogmother.",
-    "My men will cut a path through the reeds for you. She'll sink into the mud before a big strike: brace yourself."
+    "She'll sink into the mud before a big strike: brace yourself."
    ],
    "reminder": "Bog Hollow is past the Sunken Causeway. When she sinks into the mire, defend or heal.",
    "complete": [
@@ -11396,7 +13416,6 @@
    "id": "eye_of_the_storm",
    "name": "Eye of the Storm",
    "giver": "captain_hale",
-   "requires": "mother_of_the_mire",
    "objective": {
     "kind": "kill",
     "monsterId": "stormcoil",
@@ -11405,7 +13424,7 @@
    "goal": "Defeat the Stormcoil",
    "offer": [
     "The storms, the wisps, the flood: it all comes from the Drowned Shrine. A great serpent coils there, around something that glows.",
-    "We'll clear the reeds past Bog Hollow. Be warned: my scouts swear it changed color while they watched. Bring more than one trick."
+    "The shrine lies past Bog Hollow. Be warned: my scouts swear it changed color while they watched. Bring more than one trick."
    ],
    "reminder": "The Drowned Shrine lies past Bog Hollow. Lightning first, then water. Bring both, or something neutral.",
    "complete": [
@@ -11443,9 +13462,9 @@
    "offer": [
     "Let me see that scale. Hm. A dragon's scale should be warm, even shed. This one is cold as river ice, and look: frost, in my own kitchen.",
     "The old dragon flew north to the Frostfangs, years ago. If something up there is chilling it, I want to know what.",
-    "I will have Garrick dig out the north gate. Mind the wolves on the pass: four of them, and the road is yours."
+    "Mind the wolves on the pass, north of town: four of them, and the road is yours."
    ],
-   "reminder": "The north gate is open. Four Drift Wolves on the Frostfang Pass, then on to Hearthold.",
+   "reminder": "Four Drift Wolves on the Frostfang Pass, north of town, then on to Hearthold.",
    "complete": [
     "Hearthold is just past the pass. Ask for Sabine; she knows those peaks better than anyone.",
     "And take these. It is colder than it looks."
@@ -11463,8 +13482,6 @@
    "id": "the_old_one",
    "name": "The Old One in the Den",
    "giver": "ranger_sabine",
-   "requires": "cold_scale",
-   "requiresRank": "C",
    "objective": {
     "kind": "kill",
     "monsterId": "old_snowmaw",
@@ -11500,7 +13517,6 @@
    "id": "the_frozen_roost",
    "name": "The Frozen Roost",
    "giver": "ranger_sabine",
-   "requires": "the_old_one",
    "objective": {
     "kind": "kill",
     "monsterId": "frostbinder",
@@ -12221,11 +14237,11 @@
  ],
  "lootTables": [
   {
-   "id": "gate_garb",
+   "id": "gate_cap",
    "tiers": {
     "common": [
      {
-      "itemId": "travel_garb"
+      "itemId": "leather_cap"
      }
     ],
     "uncommon": [],
@@ -12233,11 +14249,11 @@
    }
   },
   {
-   "id": "gate_robe",
+   "id": "gate_hood",
    "tiers": {
     "common": [
      {
-      "itemId": "novice_robe"
+      "itemId": "apprentice_hood"
      }
     ],
     "uncommon": [],
@@ -12412,6 +14428,22 @@
      },
      {
       "itemId": "eelskin_ring"
+     },
+     {
+      "itemId": "cinder_ring",
+      "weight": 0.5
+     },
+     {
+      "itemId": "viper_ring",
+      "weight": 0.5
+     },
+     {
+      "itemId": "hunters_signet",
+      "weight": 0.5
+     },
+     {
+      "itemId": "shiver_ring",
+      "weight": 0.5
      },
      {
       "itemId": "stormglass_amulet"
@@ -12646,26 +14678,56 @@
  "features": [
   {
    "id": "elites",
+   "quiet": true,
    "name": "Elite monsters",
    "text": "Now and then a monster spawns as an Elite: bigger, glowing gold, with one affix. Tougher, but 3x XP and gold and a guaranteed piece of gear.",
-   "unlockedBy": "heart_of_thorns",
+   "short": "Tougher, 3x XP and gold, always drop gear.",
+   "unlockedByVisit": [
+    "brindlemoor",
+    "reedwatch",
+    "hearthold"
+   ],
    "picture": {
     "art": "news_elites"
    }
   },
   {
    "id": "chests",
+   "quiet": true,
    "name": "Treasure chests",
    "text": "Some monster rooms hide a chest. Walk into it for gold, materials and often gear.",
-   "unlockedBy": "heart_of_thorns",
+   "short": "Some monster rooms hide a chest.",
+   "unlockedByVisit": [
+    "brindlemoor",
+    "reedwatch",
+    "hearthold"
+   ],
    "picture": {
     "art": "news_chests"
+   }
+  },
+  {
+   "id": "bank",
+   "quiet": true,
+   "name": "Bank",
+   "text": "Your own storage, opened from the Menu in any town. Keep gear and items you are not carrying, and buy more rows for gold.",
+   "short": "Store gear and items in any town.",
+   "unlockedByVisit": [
+    "brindlemoor",
+    "reedwatch",
+    "hearthold"
+   ],
+   "picture": {
+    "items": [
+     "iron_sword"
+    ]
    }
   },
   {
    "id": "weapon_swap",
    "name": "Spare weapon",
    "text": "Carry a second weapon in the Spare slot (Inventory) and swap to it mid-fight with Swap. It costs your turn, so bring one of the element your foe is weak to.",
+   "short": "Swap to a second weapon mid-fight.",
    "unlockedBy": "heart_of_thorns",
    "picture": {
     "items": [
@@ -12678,6 +14740,7 @@
    "id": "tower",
    "name": "The Spire",
    "text": "The Warden has opened the Spire behind Brindlemoor: floor after floor of hard fights, each with a twist. First clears pay marks for his wares.",
+   "short": "Floor after floor of hard fights.",
    "unlockedBy": "heart_of_thorns",
    "picture": {
     "art": "news_spire"
@@ -12693,10 +14756,24 @@
   {
    "id": "coach",
    "name": "Travel between towns",
-   "text": "Every town has a driver now. Ride to any town you have walked into, for a few gold. Odo waits by the north gate in Brindlemoor.",
-   "unlockedBy": "rising_waters",
+   "text": "Every town has a driver now. Ride to any town you have walked into, for a few gold. Odo waits by his wagon on the square in Brindlemoor.",
+   "short": "Ride to any town you have walked into.",
+   "unlockedByVisit": [
+    "reedwatch",
+    "hearthold"
+   ],
    "picture": {
     "art": "npc_odo"
+   }
+  },
+  {
+   "id": "mimics",
+   "name": "Mimics",
+   "text": "Some chests bite. Watch for one that breathes, or whose lid twitches when you come near.",
+   "short": "Some chests bite.",
+   "unlockedBy": "mother_of_the_mire",
+   "picture": {
+    "art": "mon_mimic"
    }
   },
   {
@@ -12710,6 +14787,7 @@
    "id": "sigils",
    "name": "Sigils",
    "text": "Dropped gear can now be a rare Sigil version: stronger, glowing, and with extra lines (Dawn +1, Dusk +2, Eclipse +3). Bosses drop them most.",
+   "short": "Rare, stronger gear with extra lines.",
    "unlockedBy": "eye_of_the_storm",
    "picture": {
     "items": [
@@ -12719,16 +14797,77 @@
    }
   },
   {
-   "id": "mimics",
-   "name": "Mimics",
-   "text": "Some chests bite. Watch for one that breathes, or whose lid twitches when you come near.",
-   "unlockedBy": "eye_of_the_storm",
+   "id": "sigils_dusk",
+   "name": "Dusk Sigils",
+   "text": "Dusk Sigils can drop: two extra lines.",
+   "short": "Dusk Sigils can drop: two extra lines.",
+   "unlockedBy": "the_old_one",
    "picture": {
-    "art": "mon_mimic"
+    "items": [
+     "iron_sword"
+    ],
+    "sigil": "dusk"
+   }
+  },
+  {
+   "id": "sigils_eclipse",
+   "name": "Eclipse Sigils",
+   "text": "Eclipse Sigils can drop: three extra lines.",
+   "short": "Eclipse Sigils can drop: three extra lines.",
+   "unlockedBy": "the_frozen_roost",
+   "picture": {
+    "items": [
+     "iron_sword"
+    ],
+    "sigil": "eclipse"
    }
   }
  ],
  "sets": [
+  {
+   "id": "leather",
+   "name": "Leather",
+   "pieces": [
+    "leather_armor",
+    "leather_cap",
+    "leather_gloves",
+    "leather_leggings",
+    "leather_boots"
+   ],
+   "bonuses": [
+    {
+     "pieces": 2,
+     "hpPct": 4
+    },
+    {
+     "pieces": 4,
+     "crit": 3
+    }
+   ]
+  },
+  {
+   "id": "apprentice",
+   "name": "Apprentice",
+   "pieces": [
+    "apprentice_robe",
+    "apprentice_hood",
+    "apprentice_wraps",
+    "apprentice_trousers",
+    "apprentice_slippers"
+   ],
+   "bonuses": [
+    {
+     "pieces": 2,
+     "stats": {
+      "int": 2
+     }
+    },
+    {
+     "pieces": 4,
+     "damagePct": 4
+    }
+   ]
+  },
   {
    "id": "thornwarden",
    "name": "Thornwarden",
@@ -12802,6 +14941,92 @@
      "damagePct": 10
     }
    ]
+  }
+ ],
+ "perks": [
+  {
+   "id": "first_blood",
+   "name": "First Blood",
+   "boon": {
+    "kind": "opener",
+    "bonus": 0.4
+   }
+  },
+  {
+   "id": "deep_breath",
+   "name": "Deep Breath",
+   "boon": {
+    "kind": "heal",
+    "bonus": 0.3
+   }
+  },
+  {
+   "id": "keen_edge",
+   "name": "Keen Edge",
+   "boon": {
+    "kind": "crit",
+    "add": 0.12
+   }
+  },
+  {
+   "id": "momentum",
+   "name": "Momentum",
+   "boon": {
+    "kind": "comboMp",
+    "mp": 6
+   }
+  },
+  {
+   "id": "bulwark",
+   "name": "Bulwark",
+   "boon": {
+    "kind": "hpPct",
+    "pct": 0.15
+   }
+  },
+  {
+   "id": "armor_breaker",
+   "name": "Armor Breaker",
+   "boon": {
+    "kind": "statusTurns",
+    "status": "expose",
+    "add": 2
+   }
+  },
+  {
+   "id": "biting_cold",
+   "name": "Biting Cold",
+   "boon": {
+    "kind": "applyChance",
+    "status": "chill",
+    "add": 0.25
+   }
+  },
+  {
+   "id": "lingering_frost",
+   "name": "Lingering Frost",
+   "boon": {
+    "kind": "statusTurns",
+    "status": "chill",
+    "add": 1
+   }
+  },
+  {
+   "id": "toxic",
+   "name": "Toxic",
+   "boon": {
+    "kind": "dot",
+    "bonus": 0.3
+   }
+  },
+  {
+   "id": "opportunist",
+   "name": "Opportunist",
+   "boon": {
+    "kind": "payoff",
+    "status": "poison",
+    "bonus": 0.15
+   }
   }
  ],
  "mapAreas": [
@@ -13589,5 +15814,1489 @@
    "marks": 120,
    "gold": 3000
   }
- ]
+ ],
+ "milestones": [
+  {
+   "floor": 5,
+   "itemId": "blightthorn_ring"
+  },
+  {
+   "floor": 10,
+   "anchors": 2
+  },
+  {
+   "floor": 15,
+   "itemId": "stormcallers_loop"
+  },
+  {
+   "floor": 20,
+   "anchors": 3
+  },
+  {
+   "floor": 25,
+   "itemId": "echo_pendant"
+  },
+  {
+   "floor": 30,
+   "anchors": 4
+  }
+ ],
+ "doll": {
+  "kits": [
+   "a",
+   "b",
+   "c",
+   "d",
+   "e",
+   "f",
+   "g"
+  ],
+  "held": {
+   "sword": {
+    "turn": 0
+   },
+   "axe": {
+    "turn": 0
+   },
+   "hammer": {
+    "turn": 0
+   },
+   "dagger": {
+    "turn": 0
+   },
+   "staff": {
+    "turn": 0
+   },
+   "wand": {
+    "turn": 0,
+    "tries": [
+     -75,
+     -5
+    ]
+   }
+  },
+  "stances": {
+   "warrior": [
+    {
+     "idea": "plough: hilt by the right hip, point up and forward at the face",
+     "stride": 1.1,
+     "grip": -20,
+     "dirs": {
+      "arm_near_upper": -100,
+      "arm_near_lower": -10,
+      "hand_near": -40,
+      "arm_far_upper": -80,
+      "arm_far_lower": -20,
+      "hand_far": -30
+     }
+    },
+    {
+     "idea": "high guard: the right arm raised forward, blade near upright in front of him",
+     "stride": 1.25,
+     "grip": -20,
+     "dirs": {
+      "arm_near_upper": -60,
+      "arm_near_lower": 30,
+      "hand_near": 0,
+      "arm_far_upper": -100,
+      "arm_far_lower": -60,
+      "hand_far": -70
+     }
+    },
+    {
+     "idea": "as drawn: the right fist low at the hip, the blade up and forward across him, the left fist hanging in front",
+     "stride": 1.1,
+     "grip": 10,
+     "dirs": {
+      "arm_near_upper": -110,
+      "arm_near_lower": -45,
+      "hand_near": -55,
+      "arm_far_upper": -75,
+      "arm_far_lower": -25,
+      "hand_far": -40
+     }
+    }
+   ],
+   "mage": [
+    {
+     "idea": "staff stood near upright in the right fist, top leaning forward, the left fist raised to cast",
+     "stride": 0.8,
+     "grip": -40,
+     "dirs": {
+      "arm_near_upper": -95,
+      "arm_near_lower": 25,
+      "hand_near": 25,
+      "arm_far_upper": -30,
+      "arm_far_lower": 60,
+      "hand_far": 70
+     }
+    },
+    {
+     "idea": "staff guard: both hands on it, low across the body, the head forward and up",
+     "stride": 1.2,
+     "grip": -20,
+     "dirs": {
+      "arm_near_upper": -95,
+      "arm_near_lower": -20,
+      "hand_near": -45,
+      "arm_far_upper": -73,
+      "arm_far_lower": 20,
+      "hand_far": -5
+     }
+    },
+    {
+     "idea": "as drawn: the staff in the right fist by the hip, its foot on the ground behind, its head by the chin; the left fist up to cast",
+     "stride": 1.1,
+     "grip": 15,
+     "dirs": {
+      "arm_near_upper": -120,
+      "arm_near_lower": -45,
+      "hand_near": -50,
+      "arm_far_upper": -70,
+      "arm_far_lower": 35,
+      "hand_far": 45
+     }
+    }
+   ],
+   "rogue": [
+    {
+     "idea": "knife guard: lead dagger high in front, the right one low by the hip, both points forward",
+     "stride": 1.15,
+     "grip": -10,
+     "offGrip": -30,
+     "dirs": {
+      "arm_near_upper": -105,
+      "arm_near_lower": -15,
+      "hand_near": -50,
+      "arm_far_upper": -40,
+      "arm_far_lower": 20,
+      "hand_far": -20
+     }
+    },
+    {
+     "idea": "low crouch: the right dagger up by the chest, the lead one low and forward",
+     "stride": 1.4,
+     "grip": -40,
+     "offGrip": -20,
+     "dirs": {
+      "arm_near_upper": -80,
+      "arm_near_lower": 40,
+      "hand_near": 10,
+      "arm_far_upper": -75,
+      "arm_far_lower": -20,
+      "hand_far": -40
+     }
+    },
+    {
+     "idea": "as drawn: the right dagger low by the hip pointing down and back, the left fist forward with its dagger up",
+     "stride": 1.1,
+     "grip": -157,
+     "offGrip": -31,
+     "dirs": {
+      "arm_near_upper": -110,
+      "arm_near_lower": -45,
+      "hand_near": -60,
+      "arm_far_upper": -85,
+      "arm_far_lower": 15,
+      "hand_far": 5
+     }
+    }
+   ]
+  },
+  "pieces": [
+   {
+    "name": "hips",
+    "parent": null,
+    "slot": "legs",
+    "size": [
+     162,
+     127
+    ],
+    "pin": [
+     80.54,
+     62.91
+    ],
+    "tip": [
+     80.29,
+     31.42
+    ],
+    "order": 9
+   },
+   {
+    "name": "chest",
+    "parent": "hips",
+    "slot": "body",
+    "size": [
+     191,
+     256
+    ],
+    "pin": [
+     113.55,
+     241.62
+    ],
+    "tip": [
+     110.8,
+     36.37
+    ],
+    "at": [
+     80.29,
+     31.42
+    ],
+    "order": 8
+   },
+   {
+    "name": "head",
+    "parent": "chest",
+    "slot": "helm",
+    "size": [
+     276,
+     258
+    ],
+    "pin": [
+     169.86,
+     231.99
+    ],
+    "tip": [
+     169.86,
+     13.6
+    ],
+    "at": [
+     110.8,
+     36.37
+    ],
+    "order": 7
+   },
+   {
+    "name": "arm_near_upper",
+    "parent": "chest",
+    "slot": "body",
+    "size": [
+     144,
+     236
+    ],
+    "pin": [
+     77.31,
+     54.9
+    ],
+    "tip": [
+     53.52,
+     191.08
+    ],
+    "at": [
+     25.4,
+     47.58
+    ],
+    "order": 17
+   },
+   {
+    "name": "arm_near_lower",
+    "parent": "arm_near_upper",
+    "slot": "gloves",
+    "size": [
+     83,
+     183
+    ],
+    "pin": [
+     41.86,
+     40.07
+    ],
+    "tip": [
+     41.66,
+     156.32
+    ],
+    "at": [
+     53.52,
+     191.08
+    ],
+    "order": 16
+   },
+   {
+    "name": "hand_near",
+    "parent": "arm_near_lower",
+    "slot": "gloves",
+    "size": [
+     96,
+     134
+    ],
+    "pin": [
+     38.14,
+     23.44
+    ],
+    "tip": [
+     45,
+     125.08
+    ],
+    "at": [
+     41.66,
+     156.32
+    ],
+    "order": 15
+   },
+   {
+    "name": "sword",
+    "parent": "hand_near",
+    "slot": "weapon",
+    "size": [
+     147,
+     640
+    ],
+    "pin": [
+     71,
+     498
+    ],
+    "tip": [
+     73,
+     4
+    ],
+    "at": [
+     42.39,
+     86.46
+    ],
+    "order": 14
+   },
+   {
+    "name": "arm_far_upper",
+    "parent": "chest",
+    "slot": "body",
+    "size": [
+     144,
+     236
+    ],
+    "pin": [
+     65.28,
+     54.81
+    ],
+    "tip": [
+     89.34,
+     190.8
+    ],
+    "at": [
+     176.87,
+     67.3
+    ],
+    "order": 3
+   },
+   {
+    "name": "arm_far_lower",
+    "parent": "arm_far_upper",
+    "slot": "gloves",
+    "size": [
+     83,
+     182
+    ],
+    "pin": [
+     39.38,
+     39.28
+    ],
+    "tip": [
+     39.72,
+     155.53
+    ],
+    "at": [
+     89.34,
+     190.8
+    ],
+    "order": 2
+   },
+   {
+    "name": "hand_far",
+    "parent": "arm_far_lower",
+    "slot": "gloves",
+    "size": [
+     96,
+     134
+    ],
+    "pin": [
+     56.44,
+     23.53
+    ],
+    "tip": [
+     48.52,
+     125.08
+    ],
+    "at": [
+     39.72,
+     155.53
+    ],
+    "order": 1
+   },
+   {
+    "name": "leg_near_upper",
+    "parent": "hips",
+    "slot": "legs",
+    "size": [
+     135,
+     286
+    ],
+    "pin": [
+     68.11,
+     52.13
+    ],
+    "tip": [
+     65,
+     243.34
+    ],
+    "at": [
+     37.58,
+     89.53
+    ],
+    "order": 12
+   },
+   {
+    "name": "leg_near_lower",
+    "parent": "leg_near_upper",
+    "slot": "boots",
+    "top": "legs",
+    "cut": 0.49,
+    "size": [
+     122,
+     281
+    ],
+    "pin": [
+     57.3,
+     49.56
+    ],
+    "tip": [
+     59.98,
+     250.14
+    ],
+    "at": [
+     65,
+     243.34
+    ],
+    "order": 11
+   },
+   {
+    "name": "foot_near",
+    "parent": "leg_near_lower",
+    "slot": "boots",
+    "size": [
+     161,
+     115
+    ],
+    "pin": [
+     42.11,
+     27.71
+    ],
+    "tip": [
+     149.95,
+     93.22
+    ],
+    "at": [
+     59.98,
+     250.14
+    ],
+    "order": 10
+   },
+   {
+    "name": "leg_far_upper",
+    "parent": "hips",
+    "slot": "legs",
+    "size": [
+     135,
+     286
+    ],
+    "pin": [
+     68.11,
+     52.13
+    ],
+    "tip": [
+     65,
+     243.34
+    ],
+    "at": [
+     105.62,
+     78.71
+    ],
+    "order": 6
+   },
+   {
+    "name": "leg_far_lower",
+    "parent": "leg_far_upper",
+    "slot": "boots",
+    "top": "legs",
+    "cut": 0.49,
+    "size": [
+     122,
+     281
+    ],
+    "pin": [
+     57.3,
+     49.56
+    ],
+    "tip": [
+     59.98,
+     250.14
+    ],
+    "at": [
+     65,
+     243.34
+    ],
+    "order": 5
+   },
+   {
+    "name": "foot_far",
+    "parent": "leg_far_lower",
+    "slot": "boots",
+    "size": [
+     161,
+     115
+    ],
+    "pin": [
+     42.11,
+     27.71
+    ],
+    "tip": [
+     149.95,
+     93.22
+    ],
+    "at": [
+     59.98,
+     250.14
+    ],
+    "order": 4
+   },
+   {
+    "name": "skirt",
+    "parent": "hips",
+    "slot": "body",
+    "size": [
+     240,
+     300
+    ],
+    "pin": [
+     120,
+     22
+    ],
+    "tip": [
+     120,
+     290
+    ],
+    "at": [
+     80.3,
+     45
+    ],
+    "order": 13,
+    "sway": {
+     "with": [
+      "leg_near_upper",
+      "leg_far_upper"
+     ],
+     "share": 0.5
+    }
+   }
+  ]
+ },
+ "blocks": {
+  "potion": "health_potion",
+  "potionRest": 14,
+  "slots": 9,
+  "opening": 6,
+  "drop": 1.5,
+  "fastDrop": 1.3,
+  "fastCast": 1.2,
+  "quickCast": 4.9,
+  "turn": 5.2,
+  "hands": 0.45,
+  "focus": 3,
+  "slow": 0.2,
+  "refill": 0.45,
+  "unlock": 0.35,
+  "refund": 0.8,
+  "flow": 0.15,
+  "pocketRest": 12,
+  "defend": 1.2,
+  "rest": 6,
+  "cleanRest": 2,
+  "cleanFocus": 0.6,
+  "shield": 2.2,
+  "guardTime": 7.6,
+  "haste": 0.55,
+  "walkIn": 1.2,
+  "bag": [
+   3,
+   3,
+   3
+  ],
+  "play": 1,
+  "statuses": {
+   "chill": {
+    "text": "Casts 45% slower and hits 15% less often.",
+    "cast": -0.45
+   },
+   "expose": {
+    "text": "Takes 25% more damage.",
+    "taken": 0.25
+   }
+  },
+  "defaultCast": 7.2,
+  "bossCast": 7.6,
+  "main": {
+   "normal": {
+    "hp": 2,
+    "damage": 1
+   },
+   "tough": {
+    "hp": 1.5,
+    "damage": 1
+   },
+   "guard": {
+    "hp": 1,
+    "damage": 1
+   },
+   "boss": {
+    "hp": 2,
+    "damage": 1.65
+   }
+  },
+  "fights": {
+   "thornback_boar": {
+    "room": "thornwood_path",
+    "cast": 7.2
+   },
+   "thornheart": {
+    "room": "thornheart_hollow",
+    "cast": 7.6,
+    "moves": {
+     "Root Crush": 4.9,
+     "Bark Hide": 4.9
+    }
+   },
+   "mossling": {
+    "cast": 7.2,
+    "moves": {
+     "Spore Burst": 6.5,
+     "Spore Puff": 7.6
+    }
+   },
+   "bramble_bandit": {
+    "cast": 7.2,
+    "moves": {
+     "Dirty Trick": 7.9,
+     "Slash": 7.9
+    }
+   },
+   "ash_imp": {
+    "cast": 7.2,
+    "moves": {
+     "Claw": 6.8,
+     "Cinder Spit": 7.9
+    }
+   },
+   "barkshell_beetle": {
+    "cast": 7.2,
+    "moves": {
+     "Ram": 7.9
+    }
+   }
+  },
+  "classes": {
+   "warrior": {
+    "points": {
+     "str": 6
+    },
+    "kinds": [
+     {
+      "id": "strike",
+      "name": "Strike",
+      "icon": "skill_heavy_strike",
+      "dye": 15966568,
+      "text": "A run of 2 may Shock, a run of 3 always does.",
+      "power": [
+       0.26,
+       0.63,
+       1.15
+      ],
+      "status": "shock",
+      "turns": [
+       2,
+       2,
+       2
+      ],
+      "odds": [
+       0,
+       0.5,
+       1
+      ]
+     },
+     {
+      "id": "guard",
+      "name": "Guard",
+      "icon": "skill_iron_skin",
+      "dye": 8833245,
+      "text": "Softens the next blow; a run of 3 also Weakens.",
+      "power": [
+       0.18,
+       0.44,
+       0.82
+      ],
+      "guard": [
+       0.65,
+       0.48,
+       0.35
+      ],
+      "status": "weaken",
+      "turns": [
+       2,
+       2,
+       2
+      ],
+      "odds": [
+       0,
+       0,
+       1
+      ]
+     },
+     {
+      "id": "shout",
+      "name": "Shout",
+      "icon": "skill_war_cry",
+      "dye": 16766571,
+      "text": "You hit 30% harder; a run of 3 heals you too.",
+      "status": "war_cry",
+      "self": true,
+      "turns": [
+       1,
+       2,
+       4
+      ],
+      "heal": [
+       0,
+       0,
+       0.25
+      ]
+     },
+     {
+      "id": "sunder",
+      "name": "Sunder",
+      "icon": "skill_sunder",
+      "dye": 14701898,
+      "text": "A run of 2 may Expose the foe, a run of 3 always does.",
+      "power": [
+       0.24,
+       0.58,
+       1.05
+      ],
+      "status": "expose",
+      "turns": [
+       3,
+       3,
+       3
+      ],
+      "odds": [
+       0,
+       0.5,
+       1
+      ]
+     },
+     {
+      "id": "bash",
+      "name": "Bash",
+      "icon": "skill_shield_bash",
+      "dye": 10325976,
+      "text": "Blunt. A run pushes the foe's cast back 1.5 or 3.5 s.",
+      "power": [
+       0.22,
+       0.52,
+       0.95
+      ],
+      "blunt": true,
+      "delay": [
+       0,
+       1.5,
+       3.5
+      ]
+     }
+    ],
+    "specials": [
+     {
+      "id": "breaker",
+      "name": "Breaker",
+      "icon": "skill_skull_splitter",
+      "text": "A big hit and a short shield; 50% harder if Exposed.",
+      "pattern": [
+       3,
+       1,
+       2
+      ],
+      "power": [
+       1.48
+      ],
+      "shield": true,
+      "payoff": {
+       "status": "expose",
+       "bonus": 0.5
+      }
+     },
+     {
+      "id": "warbreaker",
+      "name": "Warbreaker",
+      "icon": "skill_titans_wrath",
+      "text": "A big hit: 35% harder at half HP or less, 50% if Exposed.",
+      "pattern": [
+       1,
+       3,
+       1
+      ],
+      "power": [
+       1.65
+      ],
+      "low": 0.35,
+      "payoff": {
+       "status": "expose",
+       "bonus": 0.5
+      }
+     }
+    ],
+    "weapons": [
+     {
+      "id": "sword",
+      "name": "Sword",
+      "item": "training_sword",
+      "icon": "sword",
+      "text": "A run of 3 hits 15% harder.",
+      "swing": 2.3,
+      "power": 0.26,
+      "run": 3,
+      "bonus": 0.15
+     },
+     {
+      "id": "axe",
+      "name": "Axe",
+      "item": "briar_axe",
+      "icon": "claw",
+      "text": "Slow, heavy swings. A run of 2 hits 50% harder.",
+      "swing": 3,
+      "power": 0.3,
+      "run": 2,
+      "bonus": 0.5
+     }
+    ],
+    "start": {
+     "kinds": [
+      "strike",
+      "guard",
+      "shout"
+     ],
+     "special": "breaker",
+     "weapon": "sword",
+     "charms": []
+    },
+    "chests": [
+     [
+      {
+       "type": "kind",
+       "id": "bash"
+      },
+      {
+       "type": "charm",
+       "id": "heavy_pouch"
+      },
+      {
+       "type": "charm",
+       "id": "scouts_horn"
+      }
+     ],
+     [
+      {
+       "type": "weapon",
+       "id": "axe"
+      },
+      {
+       "type": "special",
+       "id": "warbreaker"
+      },
+      {
+       "type": "kind",
+       "id": "sunder"
+      },
+      {
+       "type": "charm",
+       "id": "echo_stone"
+      }
+     ]
+    ]
+   },
+   "mage": {
+    "points": {},
+    "kinds": [
+     {
+      "id": "fire",
+      "name": "Fire",
+      "icon": "skill_ember_bolt",
+      "dye": 16748900,
+      "text": "Fire. A run of 2 may Burn, a run of 3 always does.",
+      "power": [
+       0.26,
+       0.63,
+       1.15
+      ],
+      "element": "fire",
+      "status": "burn",
+      "turns": [
+       3,
+       3,
+       3
+      ],
+      "odds": [
+       0,
+       0.5,
+       1
+      ]
+     },
+     {
+      "id": "wind",
+      "name": "Wind",
+      "icon": "skill_gale",
+      "dye": 7789003,
+      "text": "Wind. A run of 2 may Weaken, a run of 3 always does.",
+      "power": [
+       0.26,
+       0.63,
+       1.15
+      ],
+      "element": "wind",
+      "status": "weaken",
+      "turns": [
+       2,
+       2,
+       2
+      ],
+      "odds": [
+       0,
+       0.5,
+       1
+      ]
+     },
+     {
+      "id": "support",
+      "name": "Support",
+      "icon": "skill_mend",
+      "dye": 16767352,
+      "text": "Heals you; a run of 3 also shields you.",
+      "heal": [
+       0.08,
+       0.21,
+       0.42
+      ],
+      "shield": true
+     },
+     {
+      "id": "frost",
+      "name": "Frost",
+      "icon": "skill_frost_lance",
+      "dye": 10274047,
+      "text": "Ice. A run of 2 may Chill, a run of 3 always does.",
+      "power": [
+       0.2,
+       0.47,
+       0.83
+      ],
+      "element": "ice",
+      "status": "chill",
+      "turns": [
+       2,
+       2,
+       2
+      ],
+      "odds": [
+       0,
+       0.5,
+       1
+      ]
+     },
+     {
+      "id": "spark",
+      "name": "Spark",
+      "icon": "skill_spark_chain",
+      "dye": 13148927,
+      "text": "Energy, 2 to 4 hits. Every run brings the next block sooner.",
+      "power": [
+       0.13,
+       0.21,
+       0.29
+      ],
+      "hits": [
+       2,
+       3,
+       4
+      ],
+      "element": "energy",
+      "haste": [
+       0.3,
+       0.5,
+       0.8
+      ]
+     }
+    ],
+    "specials": [
+     {
+      "id": "firestorm",
+      "name": "Firestorm",
+      "icon": "skill_cataclysm",
+      "text": "A fire hit that Burns and Weakens the foe.",
+      "pattern": [
+       1,
+       2,
+       1
+      ],
+      "power": [
+       1.6
+      ],
+      "element": "fire",
+      "status": "burn",
+      "turns": [
+       3
+      ],
+      "extra": {
+       "status": "weaken",
+       "turns": 2
+      }
+     },
+     {
+      "id": "icestorm",
+      "name": "Icestorm",
+      "icon": "el_ice",
+      "text": "An ice hit that Chills and Weakens the foe.",
+      "pattern": [
+       1,
+       2,
+       1
+      ],
+      "power": [
+       1.6
+      ],
+      "element": "ice",
+      "status": "chill",
+      "turns": [
+       3
+      ],
+      "extra": {
+       "status": "weaken",
+       "turns": 2
+      }
+     },
+     {
+      "id": "meteor",
+      "name": "Meteor",
+      "icon": "skill_meteor",
+      "text": "A big fire hit that Burns, and 1 s of Focus back.",
+      "pattern": [
+       1,
+       2,
+       3
+      ],
+      "power": [
+       1.85
+      ],
+      "element": "fire",
+      "status": "burn",
+      "turns": [
+       3
+      ],
+      "focus": [
+       1
+      ]
+     }
+    ],
+    "weapons": [
+     {
+      "id": "staff",
+      "name": "Staff",
+      "item": "worn_staff",
+      "icon": "spark",
+      "text": "A bolt that lands brings the next block sooner.",
+      "swing": 2.4,
+      "power": 0.27,
+      "boltHaste": true
+     },
+     {
+      "id": "wand",
+      "name": "Wand",
+      "item": "briar_wand",
+      "icon": "star",
+      "text": "Quick, light bolts. A Special drops 2 of your first kind.",
+      "swing": 1.5,
+      "power": 0.24,
+      "burst": 2
+     }
+    ],
+    "start": {
+     "kinds": [
+      "fire",
+      "wind",
+      "support"
+     ],
+     "special": "firestorm",
+     "weapon": "staff",
+     "charms": []
+    },
+    "chests": [
+     [
+      {
+       "type": "kind",
+       "id": "frost"
+      },
+      {
+       "type": "charm",
+       "id": "heavy_pouch"
+      },
+      {
+       "type": "charm",
+       "id": "scouts_horn"
+      }
+     ],
+     [
+      {
+       "type": "weapon",
+       "id": "wand"
+      },
+      {
+       "type": "special",
+       "id": "meteor"
+      },
+      {
+       "type": "kind",
+       "id": "spark"
+      },
+      {
+       "type": "charm",
+       "id": "echo_stone"
+      }
+     ]
+    ]
+   },
+   "rogue": {
+    "points": {
+     "dex": 2,
+     "end": 3
+    },
+    "kinds": [
+     {
+      "id": "poison",
+      "name": "Poison",
+      "icon": "skill_envenom",
+      "dye": 11393387,
+      "text": "A light hit that may Poison; a run of 3 always does.",
+      "power": [
+       0.18,
+       0.44,
+       0.82
+      ],
+      "status": "poison",
+      "turns": [
+       3,
+       3,
+       3
+      ],
+      "odds": [
+       0.25,
+       0.65,
+       1
+      ]
+     },
+     {
+      "id": "cut",
+      "name": "Cut",
+      "icon": "skill_twin_cut",
+      "dye": 16686974,
+      "text": "Hits 50% harder on a Poisoned or Exposed foe.",
+      "power": [
+       0.26,
+       0.63,
+       1.15
+      ],
+      "payoff": {
+       "status": "poison",
+       "bonus": 0.5
+      },
+      "also": [
+       "expose"
+      ]
+     },
+     {
+      "id": "trick",
+      "name": "Trick",
+      "icon": "skill_smoke_bomb",
+      "dye": 13349102,
+      "text": "A light hit that may make you Evasive.",
+      "power": [
+       0.18,
+       0.44,
+       0.82
+      ],
+      "status": "evasive",
+      "self": true,
+      "turns": [
+       1,
+       2,
+       3
+      ],
+      "odds": [
+       0.25,
+       0.65,
+       1
+      ]
+     },
+     {
+      "id": "bandage",
+      "name": "Bandage",
+      "icon": "skill_bandage",
+      "dye": 15787208,
+      "text": "Heals you; a run of 2 or 3 adds Regen.",
+      "heal": [
+       0.05,
+       0.1,
+       0.16
+      ],
+      "status": "regen",
+      "self": true,
+      "turns": [
+       0,
+       2,
+       3
+      ],
+      "odds": [
+       0,
+       1,
+       1
+      ]
+     },
+     {
+      "id": "knives",
+      "name": "Knives",
+      "icon": "skill_fan_of_knives",
+      "dye": 9678532,
+      "text": "2 to 5 small hits; every run brings the next block sooner.",
+      "power": [
+       0.13,
+       0.21,
+       0.23
+      ],
+      "hits": [
+       2,
+       3,
+       5
+      ],
+      "haste": [
+       0.3,
+       0.5,
+       0.8
+      ]
+     },
+     {
+      "id": "expose",
+      "name": "Expose",
+      "icon": "skill_expose_weakness",
+      "dye": 16760133,
+      "text": "A run of 2 may Expose the foe, a run of 3 always does.",
+      "power": [
+       0.22,
+       0.52,
+       0.98
+      ],
+      "status": "expose",
+      "turns": [
+       3,
+       3,
+       3
+      ],
+      "odds": [
+       0,
+       0.6,
+       1
+      ]
+     }
+    ],
+    "specials": [
+     {
+      "id": "ambush",
+      "name": "Ambush",
+      "icon": "skill_assassinate",
+      "text": "Hits harder on a Poisoned foe, then Poisons it.",
+      "pattern": [
+       1,
+       2,
+       3
+      ],
+      "power": [
+       1.32
+      ],
+      "payoff": {
+       "status": "poison",
+       "bonus": 0.5
+      },
+      "status": "poison",
+      "turns": [
+       3
+      ]
+     },
+     {
+      "id": "death_mark",
+      "name": "Death Mark",
+      "icon": "skill_death_mark",
+      "text": "A big hit that Marks the foe and pushes its cast back 2 s.",
+      "pattern": [
+       1,
+       3,
+       1
+      ],
+      "power": [
+       1.5
+      ],
+      "status": "marked",
+      "turns": [
+       4
+      ],
+      "delay": [
+       2
+      ]
+     }
+    ],
+    "weapons": [
+     {
+      "id": "dagger",
+      "name": "Dagger",
+      "item": "rusty_dagger",
+      "icon": "fast",
+      "text": "Two strikes. A single block played brings the next sooner.",
+      "swing": 2.1,
+      "strikes": 2,
+      "power": 0.15,
+      "singleHaste": true
+     }
+    ],
+    "start": {
+     "kinds": [
+      "poison",
+      "cut",
+      "trick"
+     ],
+     "special": "ambush",
+     "weapon": "dagger",
+     "charms": []
+    },
+    "chests": [
+     [
+      {
+       "type": "kind",
+       "id": "bandage"
+      },
+      {
+       "type": "charm",
+       "id": "heavy_pouch"
+      },
+      {
+       "type": "charm",
+       "id": "scouts_horn"
+      }
+     ],
+     [
+      {
+       "type": "kind",
+       "id": "knives"
+      },
+      {
+       "type": "special",
+       "id": "death_mark"
+      },
+      {
+       "type": "kind",
+       "id": "expose"
+      },
+      {
+       "type": "charm",
+       "id": "echo_stone"
+      }
+     ]
+    ]
+   }
+  },
+  "charms": [
+   {
+    "id": "heavy_pouch",
+    "name": "Heavy Pouch",
+    "icon": "bag",
+    "text": "The bag holds 5 of your first kind and 1 of your third.",
+    "bag": [
+     5,
+     3,
+     1
+    ]
+   },
+   {
+    "id": "scouts_horn",
+    "name": "Scout's Horn",
+    "icon": "more",
+    "text": "Every stop opens with a pair of your first kind.",
+    "extra": 2
+   },
+   {
+    "id": "echo_stone",
+    "name": "Echo Stone",
+    "icon": "mark",
+    "text": "After a run of 3, the next block is the same kind.",
+    "rule": "echo"
+   }
+  ],
+  "roads": {
+   "thornwood": {
+    "name": "Thornwood",
+    "potions": 3,
+    "stops": [
+     {
+      "name": "Thornwood Path",
+      "room": "thornwood_path",
+      "monsters": [
+       "mossling",
+       "thornback_boar",
+       "mossling"
+      ]
+     },
+     {
+      "name": "Deep Thornwood",
+      "room": "thornwood_deep",
+      "monsters": [
+       "bramble_bandit",
+       "ash_imp",
+       "barkshell_beetle"
+      ]
+     }
+    ],
+    "camp": {
+     "name": "Briar Wall",
+     "room": "briar_wall"
+    },
+    "tiers": [
+     {
+      "level": 0,
+      "hp": 1.15,
+      "twists": [],
+      "end": {
+       "name": "Thornheart Hollow",
+       "room": "thornheart_hollow",
+       "monsters": [
+        "thornback_boar"
+       ],
+       "elite": "hulking"
+      }
+     },
+     {
+      "level": 2,
+      "hp": 0.6,
+      "twists": [
+       "fury"
+      ],
+      "end": {
+       "name": "Thornheart Hollow",
+       "room": "thornheart_hollow",
+       "monsters": [
+        "thornheart"
+       ]
+      }
+     }
+    ]
+   }
+  }
+ }
 }

@@ -30,10 +30,12 @@ namespace Drakepg.Tests
         {
             var p = Player.CreateNew("Golden", cls);
             if (chapter > 1) DevTools.ApplyChapterStart(p, Db.Data.ChapterStarts.First(s => s.Chapter == chapter));
-            foreach (var f in new[] { "materials", "sigils", "elites", "chests" })
+            foreach (var f in new[] { "materials", "sigils", "sigils_dusk", "sigils_eclipse", "elites", "chests" })
             {
-                var unlock = Db.Feature(f).UnlockedBy;
-                if (!p.Data.Quests.ContainsKey(unlock)) p.Data.Quests[unlock] = new QuestState { Status = "done", Count = 0 };
+                var def = Db.Feature(f);
+                var unlock = def.UnlockedBy;
+                if (unlock != null && !p.Data.Quests.ContainsKey(unlock)) p.Data.Quests[unlock] = new QuestState { Status = "done", Count = 0 };
+                if (def.UnlockedByVisit != null && def.UnlockedByVisit.Count > 0 && !p.Data.Visited.Contains(def.UnlockedByVisit[0])) p.Data.Visited.Add(def.UnlockedByVisit[0]);
             }
             return p;
         }
@@ -49,6 +51,7 @@ namespace Drakepg.Tests
                 case "impling fen": return Monsters.MakeImpling(Db.Zone("fen"));
                 default:
                     if (name.StartsWith("tower ")) return Tower.FloorMonster(int.Parse(name.Substring(6)));
+                    if (name.StartsWith("road ")) return Db.Monster(name.Substring(5));
                     return Db.Monster(name.StartsWith("books ") ? name.Substring(6) : name);
             }
         }
@@ -90,9 +93,33 @@ namespace Drakepg.Tests
                 if (f["books"] != null && f["books"].Type != JTokenType.Null)
                 {
                     var books = f["books"].Select(t => (string)t).ToList();
-                    player.Data.Learned = new List<string>(books);
+                    player.Data.Learned = player.Data.Learned.Concat(books.Where(b => !player.Data.Learned.Contains(b))).ToList();
                     var heal = player.ClassDef.Skills.Select(s => Db.Skill(s.SkillId)).First(s => s.Kind == "heal");
                     player.Data.Loadout = new[] { heal.Id }.Concat(books).ToList();
+                }
+                // Status rings in ring1, ring2 at their Power roll (scripts/golden.ts `rings`).
+                if (f["rings"] is JArray rings)
+                    for (int i = 0; i < rings.Count; i++)
+                    {
+                        var ring = player.MakeGear((string)rings[i]["id"], new GearTraits { Rolls = new Dictionary<string, double> { ["power"] = (double)rings[i]["power"] } });
+                        player.Data.Gear.Add(ring);
+                        player.Equip(ring.Uid, i == 0 ? "ring1" : "ring2");
+                    }
+                // Named finds: worn ones in their slots, then the ones that only sit in the bag (scripts/golden.ts `worn`, `bag`).
+                if (f["worn"] is JArray worn)
+                    foreach (var w in worn)
+                    {
+                        var piece = player.MakeGear((string)w["id"], new GearTraits { Rolls = new Dictionary<string, double> { ["power"] = (double)w["power"] } });
+                        player.Data.Gear.Add(piece);
+                        player.Equip(piece.Uid, (string)w["slot"]);
+                    }
+                if (f["bag"] is JArray bag)
+                    foreach (var id in bag) player.Data.Gear.Add(player.MakeGear((string)id));
+                // Level-up perks go in last, then HP and MP are full again (Bulwark's extra HP; scripts/golden.ts `perks`).
+                if (f["perks"] is JArray perks)
+                {
+                    player.Data.Perks = perks.Select(t => (string)t).ToList();
+                    player.RestoreFull();
                 }
                 var rng = new Mulberry32((uint)(seed * 7919 + name.Length));
                 var battle = new Battle(player, MonsterFor(name), rng);
@@ -194,6 +221,16 @@ namespace Drakepg.Tests
             Assert.IsTrue(JToken.DeepEquals(rw["gear"], ToJson(piece)), $"reworked gear\nTS {rw["gear"]}\nC# {ToJson(piece)}");
             Assert.AreEqual((double)rw["gold"], reworker.Data.Gold, "gold after reworking");
             Assert.AreEqual((int)rw["anchors"], reworker.CountItem(Rework.AnchorStone), "Anchor Stones left");
+
+            // Favoured slots: each case rolls 60 gear drops on its own seed (scripts/golden.ts `extras.favour`).
+            var cases = (JArray)x["favour"];
+            for (int i = 0; i < cases.Count; i++)
+            {
+                var c = cases[i];
+                var caseRng = new Mulberry32((uint)(9100 + i));
+                var drops = Enumerable.Range(0, 60).Select(_ => Loot.RollLoot((string)c["table"], (string)c["source"], caseRng, 0, true, (string)c["favours"])).ToList();
+                Assert.IsTrue(JToken.DeepEquals(c["drops"], ToJson(drops)), $"favour case {i} ({c["table"]} {c["source"]} {c["favours"]})\nTS {c["drops"]}\nC# {ToJson(drops)}");
+            }
         }
 
         [Test]

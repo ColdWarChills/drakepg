@@ -6,8 +6,8 @@ namespace Drakepg.Rules
 {
     /// <summary>
     /// What happened during a turn, in order; the battle screen plays these back. One class for the TS union: `Kind`
-    /// is hit, miss, heal, buff, status, immune, tick, expire, stunned, flee, defend, swap, windup, rage, phase, shell,
-    /// enrage, escape or defeated.
+    /// is hit, miss, heal, buff, status, immune, tick, expire, stunned, flee, defend, swap, windup, rage, boon, phase,
+    /// shell, enrage, escape or defeated.
     /// </summary>
     public class BattleEvent
     {
@@ -22,6 +22,14 @@ namespace Drakepg.Rules
         public bool Crit, Absorbed, Success;
         public int? ShellLeft;
         public int Left;
+        /// <summary>heal: an item, which never ends the turn (Battle.ItemRest): the hero still acts. Not in ToString.</summary>
+        public bool Free;
+        /// <summary>hit: the status this hit fed on (the skill's SkillDef.Payoff fired, "COMBO!"); null when it didn't.</summary>
+        public string Payoff;
+        /// <summary>hit: the hero's first landed hit of the fight carried the opener perk's bonus.</summary>
+        public bool Opener;
+        /// <summary>boon: which paid MP back (comboMp: a perk's COMBO; weaponMp: a staff's or wand's landed Attack); its MP is Mp.</summary>
+        public string Boon;
 
         /// <summary>A compact line for logs and the parity tests (the same text as scripts/golden.ts writes).</summary>
         public override string ToString()
@@ -29,7 +37,7 @@ namespace Drakepg.Rules
             string n(double v) => JsMath.Str(v);
             return Kind switch
             {
-                "hit" => $"hit {Source} {MoveId} {n(Damage)}{(Crit ? " crit" : "")}{(Effect != null ? " " + Effect : "")}{(Absorbed ? " absorbed" : "")}{(ShellLeft.HasValue ? " shell" + ShellLeft : "")}",
+                "hit" => $"hit {Source} {MoveId} {n(Damage)}{(Crit ? " crit" : "")}{(Effect != null ? " " + Effect : "")}{(Absorbed ? " absorbed" : "")}{(ShellLeft.HasValue ? " shell" + ShellLeft : "")}{(Payoff != null ? " payoff " + Payoff : "")}{(Opener ? " opener" : "")}",
                 "miss" => $"miss {Source} {MoveId}",
                 "heal" => $"heal {Source} {MoveId} {n(Hp)} {n(Mp)}",
                 "buff" => $"buff {Source} {MoveId}",
@@ -43,6 +51,7 @@ namespace Drakepg.Rules
                 "swap" => $"swap {Weapon}",
                 "windup" => $"windup {Move}",
                 "rage" => $"rage {n(Mp)}",
+                "boon" => $"boon {Boon} {n(Mp)}",
                 "phase" => $"phase {Element}",
                 "shell" => $"shell {Left}",
                 "enrage" => $"enrage {n(Bonus)}",
@@ -103,7 +112,7 @@ namespace Drakepg.Rules
     }
 
     /// <summary>One fight, a port of src/game/Battle.ts. Never touches Unity.</summary>
-    public class Battle
+    public partial class Battle
     {
         public readonly Enemy Enemy;
         public readonly Player Player;
@@ -113,7 +122,18 @@ namespace Drakepg.Rules
         /// <summary>How the fight went (the Defeated card).</summary>
         public readonly FightRecap Recap = new FightRecap();
         public double RewardScale = 1;
+        /// <summary>The gate guard's tutorial fight: a health potion drunk in it restores all HP and MP (BALANCE.tutorial). Set before the first turn.</summary>
+        public bool Tutorial;
         public string ZoneId;
+        /// <summary>
+        /// The hero's turns every item rests after one is used (Balance.ItemRest; 0 = no rest). An item never ends the turn.
+        /// Set before the first turn.
+        /// </summary>
+        public int ItemRest = Db.B.ItemRest;
+        /// <summary>Hero turns until items can be used again, this one included (0 = ready). Counts down at the end of each hero turn.</summary>
+        public int ItemRestLeft;
+        /// <summary>Items used so far this fight.</summary>
+        public int ItemsUsed;
         public MonsterAttack Charging;
         public MonsterAttack Intent;
         public int Turn;
@@ -124,6 +144,11 @@ namespace Drakepg.Rules
         bool shellReformed;
         int enemyTurns;
         bool defending;
+        /// <summary>
+        /// The hero's first landed hit is spent (the opener boon applies to that hit only, with or without the perk; a dagger's
+        /// opening Attack counts as one first hit, so both its strikes carry it).
+        /// </summary>
+        bool openerSpent;
         // Insertion order matters for the countdown, like a JS Map.
         readonly List<string> cooldownOrder = new List<string>();
         readonly Dictionary<string, int> cooldowns = new Dictionary<string, int>();
@@ -169,15 +194,32 @@ namespace Drakepg.Rules
 
         // --- Player actions ---
 
+        /// <summary>
+        /// The plain Attack. The weapon's kind may change it (Items.AttackRule): a dagger strikes twice, each strike for a
+        /// share of a hit and rolled on its own (hit, crit, defense, resist); a staff or wand gives MP back when it lands.
+        /// The Attack counts once: the weapon's special is rolled once, after the strikes, if one landed, and the opener
+        /// perk's first-hit bonus goes to every strike of the Attack that opens the fight (the whole Attack is the first hit).
+        /// </summary>
         public List<BattleEvent> Attack()
         {
             if (IsOver) return new List<BattleEvent>();
             var p = Player;
             var events = new List<BattleEvent>();
-            var hit = Strike("player", "Attack", "attack", p.WeaponDamageType, p.WeaponElement, 1);
-            events.Add(hit);
+            var rule = Items.AttackRule(p.Weapon);
+            var strikes = rule?.Strikes ?? 1;
+            var power = strikes > 1 ? rule.Share : 1;
+            var opener = OpenerNow;
+            bool landed = false, dealt = false;
+            for (int i = 0; i < strikes && Enemy.Hp > 0; i++)
+            {
+                var hit = Strike("player", "Attack", "attack", p.WeaponDamageType, p.WeaponElement, power, 0, false, null, opener);
+                events.Add(hit);
+                if (hit.Kind != "hit") continue;
+                landed = true;
+                if (!hit.Absorbed && hit.Effect != "immune") dealt = true;
+            }
             var proc = p.Weapon?.Proc;
-            if (hit.Kind == "hit" && proc != null && Enemy.Hp > 0 && rng.Chance(p.ProcChance))
+            if (landed && proc != null && Enemy.Hp > 0 && rng.Chance(p.ProcChance))
             {
                 var element = proc.Element ?? p.WeaponElement;
                 for (int i = 0; i < (proc.Hits ?? 1) && proc.Power > 0 && Enemy.Hp > 0; i++)
@@ -186,6 +228,12 @@ namespace Drakepg.Rules
                 foreach (var a in proc.Applies ?? new List<Apply>()) PushApply(events, "player", a, element, p.WeaponDamageType);
                 if (proc.Heal.HasValue && proc.Heal.Value != 0)
                     events.Add(new BattleEvent { Kind = "heal", Source = "player", Move = proc.Name, MoveId = "proc", Hp = p.Heal(JsMath.Round(p.MaxHp * proc.Heal.Value)) });
+            }
+            // A staff or wand: MP back when the Attack landed for damage (not on a miss or an absorbed hit; never above max MP).
+            if (rule != null && rule.Mp > 0 && dealt)
+            {
+                var mp = p.RestoreMp(rule.Mp);
+                if (mp > 0) events.Add(new BattleEvent { Kind = "boon", Boon = "weaponMp", Mp = mp });
             }
             return EndPlayerTurn(events);
         }
@@ -210,7 +258,7 @@ namespace Drakepg.Rules
         public double SkillPower(SkillDef skill) => skill.Power * (Matched(skill) ? 1 + B.Books.Match : 1);
 
         /// <summary>HP a heal skill restores before the cap at max HP.</summary>
-        public double HealAmount(SkillDef skill) => JsMath.Round(Player.MaxHp * skill.Power + Player.Stats.Int);
+        public double HealAmount(SkillDef skill) => JsMath.Round((Player.MaxHp * skill.Power + Player.Stats.Int) * (1 + Player.HealBonus));
 
         /// <summary>MP a mana skill restores before the cap at max MP.</summary>
         public double ManaAmount(SkillDef skill) => JsMath.Round(Player.MaxMp * skill.Power);
@@ -236,28 +284,67 @@ namespace Drakepg.Rules
         public HitPreview ExpectedSkillHit(SkillDef skill)
         {
             if (skill.Kind != "damage") return null;
-            var type = SkillDamageType(skill);
-            var element = SkillElement(skill);
+            // A live status payoff counts on every hit, as Strike adds it.
+            return PreviewHits(SkillDamageType(skill), SkillElement(skill), SkillPower(skill), skill.Hits ?? 1, skill.Blunt, SkillPayoff(skill)?.Bonus ?? 0);
+        }
+
+        /// <summary>
+        /// The plain Attack's expected hit on the monster right now: the weapon's damage type and element, average roll,
+        /// no crit, the hit landing (the weapon's on-hit effect is left out, like a crit). The same math as a real hit.
+        /// </summary>
+        public HitPreview ExpectedAttackHit()
+        {
+            // A dagger's strikes (Items.AttackRule): each its share of a hit; the total is what the HP bar's mark shows.
+            var rule = Items.AttackRule(Player.Weapon);
+            var strikes = rule?.Strikes ?? 1;
+            // Half-size strikes round on each hit, so they are averaged over every roll (everyRoll), not at the average roll.
+            // The Attack is one hit for the opener: an opening dagger Attack carries it on both strikes, as Attack does.
+            return PreviewHits(Player.WeaponDamageType, Player.WeaponElement, strikes > 1 ? rule.Share : 1, strikes, false, 0, strikes > 1, true);
+        }
+
+        /// <summary>
+        /// Expected hits of a move: every hit landing, average roll, no crit. A shell is followed hit by hit as Strike
+        /// counts it down, so hits after it breaks land unshielded. `payoffBonus`: a live status payoff on every hit.
+        /// `everyRoll`: each hit is the mean of the landed damage over every roll of the range (rounded per hit as Strike
+        /// does), then rounded; the total is the rounded sum of those means (a dagger's small strikes).
+        /// `oneHit`: the move counts as one hit for the opener (every hit keeps it: the plain Attack).
+        /// </summary>
+        HitPreview PreviewHits(string type, string element, double power, int hits, bool blunt, double payoffBonus, bool everyRoll = false, bool oneHit = false)
+        {
             var range = RollOf("player");
-            var roll = ((int)range[0] + (int)range[1]) / 2.0;
-            var raw = RawHit("player", type, roll, SkillPower(skill));
+            int lo = (int)range[0], hi = (int)range[1];
+            var raw = RawHit("player", type, (lo + hi) / 2.0, power);
             var shell = Enemy.Def.Shell;
             var shellLeft = Shell;
-            var preview = new HitPreview { Hits = skill.Hits ?? 1, Element = element };
+            // The opener perk's bonus goes to the first hit that lands (Strike spends it the same way), or to every hit of a
+            // move that counts as one hit (`oneHit`: a dagger's opening Attack).
+            var opener = OpenerNow;
+            double sum = 0;
+            var preview = new HitPreview { Hits = hits, Element = element };
             for (int i = 0; i < preview.Hits; i++)
             {
-                var land = Land("player", "enemy", type, element, raw, skill.Blunt, shellLeft);
+                var land = Land("player", "enemy", type, element, raw, blunt, shellLeft, payoffBonus, opener);
+                var mean = land.Final;
+                if (everyRoll && hi >= lo)
+                {
+                    double all = 0;
+                    for (int r = lo; r <= hi; r++) all += Land("player", "enemy", type, element, RawHit("player", type, r, power), blunt, shellLeft, payoffBonus, opener).Final;
+                    mean = all / (hi - lo + 1);
+                }
+                var shown = JsMath.Round(mean);
+                if (land.Spends && !oneHit) opener = 0;
                 if (i == 0)
                 {
-                    preview.PerHit = land.Final;
+                    preview.PerHit = shown;
                     preview.Effect = land.Effect;
                     preview.Absorbed = land.Absorbed;
                 }
-                else if (land.Final != preview.PerHit) preview.Differ = true;
-                if (!land.Absorbed) preview.Total += land.Final;
+                else if (shown != preview.PerHit) preview.Differ = true;
+                if (!land.Absorbed) sum += mean;
                 // Strike's rule: a shielded, landed (not absorbed) hit of the shell's element takes one off.
                 if (!land.Absorbed && land.Shielded && element == shell.Element) shellLeft--;
             }
+            preview.Total = JsMath.Round(sum);
             return preview;
         }
 
@@ -300,7 +387,7 @@ namespace Drakepg.Rules
                 var power = SkillPower(skill);
                 for (int i = 0; i < (skill.Hits ?? 1) && Enemy.Hp > 0; i++)
                 {
-                    var e = Strike("player", skill.Name, skill.Id, type, element, power, skill.CritBonus ?? 0, skill.Blunt);
+                    var e = Strike("player", skill.Name, skill.Id, type, element, power, skill.CritBonus ?? 0, skill.Blunt, skill.Payoff);
                     events.Add(e);
                     if (e.Kind == "hit")
                     {
@@ -309,7 +396,13 @@ namespace Drakepg.Rules
                     }
                 }
                 if (skill.Lifesteal.HasValue && skill.Lifesteal.Value != 0 && dealt > 0)
-                    events.Add(new BattleEvent { Kind = "heal", Source = "player", Move = skill.Name, MoveId = skill.Id, Hp = p.Heal(JsMath.Round(dealt * skill.Lifesteal.Value)) });
+                    events.Add(new BattleEvent { Kind = "heal", Source = "player", Move = skill.Name, MoveId = skill.Id, Hp = p.Heal(JsMath.Round(dealt * skill.Lifesteal.Value * (1 + p.HealBonus))) });
+                // Momentum: a COMBO hit gives MP back, once per use however many hits fed on the status.
+                if (p.ComboMp > 0 && events.Any(e => e.Kind == "hit" && e.Payoff != null))
+                {
+                    var mp = p.RestoreMp(p.ComboMp);
+                    if (mp > 0) events.Add(new BattleEvent { Kind = "boon", Boon = "comboMp", Mp = mp });
+                }
             }
 
             foreach (var a in skill.Applies ?? new List<Apply>())
@@ -326,22 +419,37 @@ namespace Drakepg.Rules
             cooldowns[id] = turns;
         }
 
+        /// <summary>False if the item is missing, would restore nothing (e.g. a health potion at full HP), or items are resting.</summary>
         public bool CanUseItem(string itemId)
         {
             var item = Db.Item(itemId);
-            if (IsOver || (Enemy.Def.Tower?.NoItems ?? false) || item.Type != "consumable" || Player.CountItem(itemId) == 0) return false;
+            if (IsOver || NoItems || ItemRestLeft > 0 || item.Type != "consumable" || Player.CountItem(itemId) == 0) return false;
             var p = Player;
             return (item.Restore.Hp is double h && h != 0 && p.Hp < p.MaxHp) || (item.Restore.Mp is double m && m != 0 && p.Mp < p.MaxMp);
         }
 
+        /// <summary>A tower floor's "No Potions" twist: no item can be used in this fight.</summary>
+        public bool NoItems => Enemy.Def.Tower?.NoItems ?? false;
+
+        /// <summary>
+        /// Drink a potion. It never ends the turn (the hero then still acts; statuses, cooldowns and the monster's next move
+        /// don't move); then every item rests ItemRest of the hero's turns, this one included. Refused while resting.
+        /// </summary>
         public List<BattleEvent> UseItem(string itemId)
         {
-            if (IsOver) return new List<BattleEvent>();
+            if (IsOver || NoItems || ItemRestLeft > 0) return new List<BattleEvent>();
             var item = Db.Item(itemId);
             var restored = Player.UseConsumable(itemId);
             if (restored == null) return new List<BattleEvent>();
-            var events = new List<BattleEvent> { new BattleEvent { Kind = "heal", Source = "player", Move = item.Name, MoveId = item.Id, Hp = restored.Value.hp, Mp = restored.Value.mp } };
-            return EndPlayerTurn(events);
+            var (hpBack, mpBack) = restored.Value;
+            if (Tutorial && item.Restore.Hp is double rh && rh != 0)
+            {
+                hpBack += Player.Heal(Player.MaxHp);
+                mpBack += Player.RestoreMp(Player.MaxMp);
+            }
+            ItemsUsed++;
+            ItemRestLeft = Math.Max(0, ItemRest);
+            return new List<BattleEvent> { new BattleEvent { Kind = "heal", Source = "player", Move = item.Name, MoveId = item.Id, Hp = hpBack, Mp = mpBack, Free = true } };
         }
 
         public List<BattleEvent> Defend()
@@ -375,6 +483,38 @@ namespace Drakepg.Rules
             if ((skill.Blunt && (weak.Blunt ?? 0) != 0) || ((weak.Poison ?? 0) != 0 && (skill.Applies?.Any(a => a.Status == "poison" && !a.Self) ?? false))) return "weak";
             return effect;
         }
+
+        /// <summary>
+        /// The skill's status payoff if the enemy carries that status right now, else null (for the skill buttons and
+        /// bots). It doesn't look at the element: on an immune or absorbing enemy the hits still get no bonus.
+        /// </summary>
+        public Payoff SkillPayoff(SkillDef skill) =>
+            skill.Payoff != null && effects["enemy"].Any(s => s.Def.Id == skill.Payoff.Status) ? skill.Payoff : null;
+
+        /// <summary>
+        /// The worn status rings' bonus against the enemy right now (Player.GearPayoff summed over the distinct statuses it
+        /// carries), as a fraction. Every hero hit that deals damage gets it (Land adds it). For the skill buttons and bots too.
+        /// </summary>
+        public double GearPayoffNow()
+        {
+            double total = 0;
+            foreach (var id in effects["enemy"].Select(s => s.Def.Id).Distinct()) total += Player.GearPayoff(id);
+            return total;
+        }
+
+        /// <summary>
+        /// The hero's perk payoff against the enemy right now (Player.PerkPayoff summed over the distinct statuses it
+        /// carries), as a fraction. Like GearPayoffNow, every hero hit that deals damage gets it (Land adds it).
+        /// </summary>
+        public double BoonPayoffNow()
+        {
+            double total = 0;
+            foreach (var id in effects["enemy"].Select(s => s.Def.Id).Distinct()) total += Player.PerkPayoff(id);
+            return total;
+        }
+
+        /// <summary>The opener perk's bonus the hero's next landed hit would get: 0 once a hit has landed.</summary>
+        public double OpenerNow => openerSpent ? 0 : Player.Opener;
 
         public bool CanFlee => !Enemy.Def.Boss;
 
@@ -552,7 +692,8 @@ namespace Drakepg.Rules
                 }
                 if (s.Def.Regen.HasValue && s.Def.Regen.Value != 0)
                 {
-                    var heal = HealSide(side, JsMath.Round(MaxHpOf(side) * s.Def.Regen.Value));
+                    // Deep Breath: the hero's Regen heals more (the monster's never).
+                    var heal = HealSide(side, JsMath.Round(MaxHpOf(side) * s.Def.Regen.Value * (side == "player" ? 1 + Player.HealBonus : 1)));
                     events.Add(new BattleEvent { Kind = "tick", Target = side, Status = s.Def.Id, Damage = 0, Heal = heal });
                 }
                 if (HpOf(side) <= 0) return;
@@ -588,6 +729,7 @@ namespace Drakepg.Rules
                     }
                     else cooldowns[id] = left - 1;
                 }
+                if (ItemRestLeft > 0) ItemRestLeft--;
             }
         }
 
@@ -700,7 +842,10 @@ namespace Drakepg.Rules
             var def = Db.Status(a.Status);
             // Freeze: the odds grow with the stat and drop with Ice resist; a thawed target can't be frozen right away.
             if (def.Freeze && effects[target].Any(s => s.Def.Id == "thawed")) return;
-            var odds = def.Freeze && source == "player" ? FreezeChance(type, a.Chance ?? 1) : a.Chance ?? 1;
+            // The hero's perks work on what he puts on the enemy: more odds (not Freeze, which has its own rule), more turns, bigger ticks.
+            var onEnemy = source == "player" && target == "enemy";
+            var baseOdds = a.Chance ?? 1;
+            var odds = def.Freeze && source == "player" ? FreezeChance(type, baseOdds) : onEnemy ? Math.Min(1, baseOdds + Player.ApplyBonus(def.Id)) : baseOdds;
             if (!rng.Chance(odds)) return;
             // Bosses that shrug off stuns shrug off Freeze too.
             var immune = Enemy.Def.Immune ?? new List<string>();
@@ -710,23 +855,24 @@ namespace Drakepg.Rules
                 return;
             }
             var weakPct = target == "enemy" && def.Id == "poison" ? (Enemy.Def.WeakTo?.Poison ?? 0) : 0;
-            var tick = def.Dot != null ? Math.Max(1, JsMath.Round(BaseHit(source, type) * def.Dot.Power * (1 + weakPct / 100))) : 0;
+            var tick = def.Dot != null ? Math.Max(1, JsMath.Round(BaseHit(source, type) * def.Dot.Power * (1 + weakPct / 100) * (onEnemy ? 1 + Player.DotBonus : 1))) : 0;
+            var turns = onEnemy ? a.Turns + (int)Player.TurnsBonus(def.Id) : a.Turns;
             var dotElement = def.Dot?.Element == "weapon" ? element : def.Dot?.Element;
             var fresh = target == source;
             var weak = weakPct > 0;
             var existing = effects[target].FirstOrDefault(s => s.Def.Id == def.Id);
             if (existing != null)
             {
-                existing.Turns = Math.Max(existing.Turns, a.Turns);
+                existing.Turns = Math.Max(existing.Turns, turns);
                 existing.Tick = Math.Max(existing.Tick, tick);
                 existing.Fresh = existing.Fresh || fresh;
                 existing.Weak = existing.Weak || weak;
             }
             else
             {
-                effects[target].Add(new ActiveStatus { Def = def, Turns = a.Turns, Fresh = fresh, Tick = tick, Element = dotElement, Weak = weak });
+                effects[target].Add(new ActiveStatus { Def = def, Turns = turns, Fresh = fresh, Tick = tick, Element = dotElement, Weak = weak });
             }
-            events.Add(new BattleEvent { Kind = "status", Target = target, Status = def.Id, Turns = a.Turns });
+            events.Add(new BattleEvent { Kind = "status", Target = target, Status = def.Id, Turns = turns });
         }
 
         double Mod(string side, string key)
@@ -800,6 +946,12 @@ namespace Drakepg.Rules
             /// <summary>The damage dealt, or when Absorbed the HP given back to the target (before its cap).</summary>
             public double Final;
             public bool Absorbed, Shielded;
+            /// <summary>A status payoff bonus was added (never on an absorbed or immune hit).</summary>
+            public bool PaidOff;
+            /// <summary>The opener perk's bonus was in this hit (the first landed hit of a fight, or a strike of the Attack that opened it).</summary>
+            public bool Opened;
+            /// <summary>A hero hit that deals damage (not absorbed, not immune): it uses up the opener, perk or not.</summary>
+            public bool Spends;
             public string Effect;
         }
 
@@ -808,7 +960,9 @@ namespace Drakepg.Rules
         /// shell and the cheats. Changes nothing (Strike applies it), so the skill preview runs the very same math.
         /// </summary>
         /// <param name="shellLeft">The shell's hits left to use instead of the battle's (the preview walking a multi-hit skill).</param>
-        Landing Land(string source, string target, string damageType, string element, double damage, bool blunt, int? shellLeft = null)
+        /// <param name="payoffBonus">A live status payoff (0.4 = +40%), its own factor after the scaling; 0 = none.</param>
+        /// <param name="opener">The opener perk's bonus this hit may carry (Strike passes OpenerNow); 0 = none.</param>
+        Landing Land(string source, string target, string damageType, string element, double damage, bool blunt, int? shellLeft = null, double payoffBonus = 0, double opener = 0)
         {
             damage = Mitigate(damage, DefenseOf(target, damageType));
             var affinity = ElementMultiplier(target, element);
@@ -818,6 +972,15 @@ namespace Drakepg.Rules
             if (mult < 0)
                 return new Landing { Final = Math.Max(1, JsMath.Round(ScaleHit(source, target, damage, -mult))), Absorbed = true, Effect = effect };
             damage = ScaleHit(source, target, damage, mult);
+            // A status payoff: the hero's skill feeds on a status the enemy carries (never on an immune hit), and so do
+            // status rings (GearPayoffNow), perks (BoonPayoffNow) and the opener perk's first hit (spent on the first hit that
+            // lands for damage, perk or not; every strike of a dagger's opening Attack carries it). One factor after the scaling: they add, never multiply.
+            var paidOff = payoffBonus != 0 && source == "player" && mult > 0;
+            var gear = source == "player" && mult > 0 ? GearPayoffNow() : 0;
+            var boon = source == "player" && mult > 0 ? BoonPayoffNow() : 0;
+            var first = source == "player" && mult > 0 ? opener : 0;
+            var bonus = (paidOff ? payoffBonus : 0) + gear + boon + first;
+            if (bonus > 0) damage *= 1 + bonus;
             if (target == "player" && defending) damage *= B.DefendDamage;
             var shell = Enemy.Def.Shell;
             var shielded = target == "enemy" && shell != null && (shellLeft ?? Shell) > 0;
@@ -826,17 +989,18 @@ namespace Drakepg.Rules
             double final = mult > 0 ? Math.Max(1, JsMath.Round(damage)) : 0;
             if (Cheats.God && target == "player") final = 0;
             if (Cheats.OneHit && target == "enemy") final = Math.Max(final, Enemy.Hp);
-            return new Landing { Final = final, Shielded = shielded, Effect = effect };
+            return new Landing { Final = final, Shielded = shielded, PaidOff = paidOff, Opened = first > 0, Spends = source == "player" && mult > 0, Effect = effect };
         }
 
-        BattleEvent Strike(string source, string move, string moveId, string damageType, string element, double power, double critBonus = 0, bool blunt = false)
+        /// <param name="opener">The opener bonus this hit may carry instead of OpenerNow (every strike of a dagger's opening Attack).</param>
+        BattleEvent Strike(string source, string move, string moveId, string damageType, string element, double power, double critBonus = 0, bool blunt = false, Payoff payoff = null, double? opener = null)
         {
             var target = Other(source);
             var atk = StatsOf(source);
             var def = StatsOf(target);
             BattleEvent Base(string kind) => new BattleEvent { Kind = kind, Source = source, Move = move, MoveId = moveId, DamageType = damageType, Element = element };
 
-            var rolled = JsMath.Clamp(B.BaseHitChance + (atk.Dex - def.Dex) * 0.01, B.MinHitChance, B.MaxHitChance);
+            var rolled = JsMath.Clamp(B.BaseHitChance + (atk.Dex - def.Dex) * B.HitPerDex, B.MinHitChance, B.MaxHitChance);
             var hitChance = JsMath.Clamp(rolled + Mod(source, "hitChance") - Mod(target, "evasion"), 0.05, B.MaxHitChance);
             if (!rng.Chance(hitChance)) return Base("miss");
 
@@ -848,7 +1012,10 @@ namespace Drakepg.Rules
             var crit = rng.Chance(critChance);
             if (crit) damage *= B.CritMultiplier;
 
-            var land = Land(source, target, damageType, element, damage, blunt);
+            // Checked at each hit against the enemy's statuses right now (a multi-hit skill checks every hit).
+            var fed = source == "player" && payoff != null && effects["enemy"].Any(s => s.Def.Id == payoff.Status) ? payoff : null;
+            var land = Land(source, target, damageType, element, damage, blunt, null, fed?.Bonus ?? 0, source == "player" ? (opener ?? OpenerNow) : 0);
+            if (land.Spends) openerSpent = true;
             var effect = land.Effect;
             if (land.Absorbed)
             {
@@ -871,6 +1038,8 @@ namespace Drakepg.Rules
             result.Damage = final;
             result.Crit = crit;
             result.Effect = effect;
+            if (land.PaidOff) result.Payoff = fed.Status;
+            if (land.Opened) result.Opener = true;
             if (shielded && element == shell.Element)
             {
                 Shell--;
@@ -886,7 +1055,9 @@ namespace Drakepg.Rules
             if (m.Tower != null) return new Rewards { Xp = 0, Gold = 0 };
             var source = m.Boss ? "boss" : m.Elite != null ? "elite" : m.ChestLoot ? "chest" : "mob";
             var materials = Features.On(Player, "materials");
-            var extras = Features.On(Player, "sigils");
+            // Sigils only up to the rarest tier open yet; none before they unlock.
+            var cap = Features.SigilCap(Player);
+            var extras = cap != null;
             var xp = JsMath.Round(m.Xp * RewardScale * Cheats.Rates);
             double Gold() => JsMath.Round(rng.RandInt((int)m.Gold[0], (int)m.Gold[1]) * RewardScale * Cheats.Rates);
             if (m.Lucky)
@@ -894,7 +1065,7 @@ namespace Drakepg.Rules
                 // `{ xp, gold: gold(), items: ... }`: the gold roll comes before the Sigil roll.
                 var luckyGold = Gold();
                 var luckyItems = new List<ItemGrant>();
-                if (m.Loot != null && rng.Chance(Cheats.Boosted(B.Lucky.SigilChance))) luckyItems.Add(Lucky.LuckySigil(m.Loot, rng));
+                if (m.Loot != null && rng.Chance(Cheats.Boosted(B.Lucky.SigilChance))) luckyItems.Add(Lucky.LuckySigil(m.Loot, rng, cap ?? "dawn"));
                 return new Rewards { Xp = xp, Gold = luckyGold, Items = luckyItems };
             }
             // Like the TS filter chain: every drop's chance is rolled first, then the items are granted.
@@ -902,12 +1073,13 @@ namespace Drakepg.Rules
             var dropped = allowed.Where(d => rng.Chance(Cheats.Boosted(d.Chance))).ToList();
             var items = new List<ItemGrant>();
             foreach (var d in dropped)
-                for (int i = 0; i < (d.Qty ?? 1); i++) items.Add(Items.GrantFor(d.ItemId, rng, source, extras));
+                for (int i = 0; i < (d.Qty ?? 1); i++) items.Add(Items.GrantFor(d.ItemId, rng, source, extras, cap));
             if (ZoneId != null) items.AddRange(Guild.HuntDrops(Player, ZoneId, rng));
             for (int i = 0; m.Loot != null && i < (m.IsHeroic ? B.Heroic.LootRolls : 1); i++)
             {
                 var pity = Player.Data.LootPity;
-                var gear = Loot.RollLoot(m.Loot, source, rng, pity.TryGetValue(m.Loot, out var pm) ? pm : 0, extras);
+                // A favoured slot only steers ordinary and Elite kills (not bosses, mimics or the Spire).
+                var gear = Loot.RollLoot(m.Loot, source, rng, pity.TryGetValue(m.Loot, out var pm) ? pm : 0, extras, source == "mob" || source == "elite" ? m.Favours : null, cap);
                 if (gear?.Tier == "rare") pity.Remove(m.Loot);
                 else pity[m.Loot] = (pity.TryGetValue(m.Loot, out var pv) ? pv : 0) + 1;
                 if (gear != null) items.Add(gear.Grant);
@@ -915,7 +1087,7 @@ namespace Drakepg.Rules
                 if (set != null && (source == "elite" || source == "boss") && rng.Chance(Cheats.Boosted(B.SetDrop[source])))
                 {
                     var pieces = Db.Set(set).Pieces;
-                    items.Add(Items.GrantFor(pieces[rng.RandInt(0, pieces.Count - 1)], rng, source, extras));
+                    items.Add(Items.GrantFor(pieces[rng.RandInt(0, pieces.Count - 1)], rng, source, extras, cap));
                 }
             }
             // Skill books: Elites may drop their area's element books; the first Heroic win teaches a class skill.
@@ -926,8 +1098,8 @@ namespace Drakepg.Rules
             }
             var heroic = m.IsHeroic ? Books.HeroicBook(Player) : null;
             if (heroic != null) items.Add(new ItemGrant { ItemId = heroic });
-            // A rare Anchor Stone (undoes a worse rework roll at the shop counter).
-            if (rng.Chance(Cheats.Boosted(B.Rework.AnchorDrop[source]))) items.Add(new ItemGrant { ItemId = Rework.AnchorStone });
+            // A rare Anchor Stone (undoes a worse rework roll at the shop counter); none on the prologue road.
+            if (Rework.AnchorCanDrop(ZoneId) && rng.Chance(Cheats.Boosted(B.Rework.AnchorDrop[source]))) items.Add(new ItemGrant { ItemId = Rework.AnchorStone });
             return new Rewards { Xp = xp, Gold = Gold(), Items = items };
         }
 

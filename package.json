@@ -11,7 +11,8 @@
     "sim": "rolldown scripts/sim.ts -p node -f esm -o .sim/sim.mjs && node .sim/sim.mjs",
     "pace": "rolldown scripts/pace.ts -p node -f esm -o .sim/pace.mjs && node .sim/pace.mjs",
     "export-data": "rolldown scripts/export-data.ts -p node -f esm -o .sim/export-data.mjs && node .sim/export-data.mjs",
-    "golden": "rolldown scripts/golden.ts -p node -f esm -o .sim/golden.mjs && node .sim/golden.mjs"
+    "golden": "rolldown scripts/golden.ts -p node -f esm -o .sim/golden.mjs && node .sim/golden.mjs",
+    "saves": "rolldown scripts/saves.ts -p node -f esm -o .sim/saves.mjs && node .sim/saves.mjs"
   },
   "dependencies": {
     "phaser": "^4.2.1"

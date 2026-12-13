@@ -8,7 +8,7 @@ export const DESIGN = { width: GAME_WIDTH, height: GAME_HEIGHT } as const;
 export const FONT = 'Georgia, "Times New Roman", serif';
 
 export const SAVE_KEY = 'drakepg.save';
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 23;
 
 /** Design knobs. Tune here instead of hunting through code. */
 export const BALANCE = {
@@ -20,8 +20,19 @@ export const BALANCE = {
   startingRecallScrolls: 5,
   /** Town drivers (src/game/Travel.ts): the fare is this much gold per room on the shortest road between the two towns. */
   coach: { farePerRoom: 5 },
+  /**
+   * A lost fight (src/game/Travel.ts deathOf): he wakes at the nearest campfire he has found or town he
+   * has walked into, rested, and loses this
+   * share of the gold he carries, rounded down (none to a gate guard he hasn't beaten: that fight is the lesson).
+   */
+  death: { goldLoss: 0.1 },
   /** Base hit chance before DEX difference is applied. */
   baseHitChance: 0.9,
+  /**
+   * Hit chance per point of DEX the attacker has over the defender (both ways: the hero's hit and his dodge). The
+   * level-up page's words (Unity's LevelUpPage) read it to say what a DEX point gives.
+   */
+  hitPerDex: 0.01,
   minHitChance: 0.6,
   maxHitChance: 0.98,
   baseCritChance: 0.05,
@@ -35,6 +46,14 @@ export const BALANCE = {
    * needs both hands hits for `twoHandedDamage` of its damage, so a staff keeps up with two daggers.
    */
   hands: { offhandDamage: 0.25, twoHandedDamage: 1.25 },
+  /**
+   * What the weapon's kind does to the plain Attack (`attackRule` in src/game/Items.ts). A dagger strikes `dagger.strikes`
+   * times, each for `dagger.share` of a hit (hit, crit, defense and resist per strike; its special once per Attack). A
+   * staff or wand gives back `rodMp` MP when the Attack lands. Every other kind: one plain hit. Share 0.5 (sim "Weapon
+   * attack"): a dagger's Attack stays within 5% of a sword of its tier (the starter dagger's +1 DEX puts it above at Lv 1)
+   * and +0-4% over the old single hit; 0.55 put the shop daggers up to 12% over the sword.
+   */
+  weaponAttack: { dagger: { strikes: 2, share: 0.5 }, rodMp: 2 },
   baseFleeChance: 0.5,
   maxLevel: 50,
   /** Skills a hero carries into battle (picked in the Character panel; new skills fill free slots). */
@@ -43,12 +62,15 @@ export const BALANCE = {
    * Skill books (docs/BUILD_VARIETY_SPEC.md). `levels`: the level an element's books need (they follow the story).
    * `price`: gold per read level (class books x2). `match`: extra damage of a family skill with a weapon of its element.
    * `drop`: an Elite's chance at one of its area's element books while one is missing; sure on the `sureAfter`th Elite.
+   * `levelWait`: won fights after reading a level skill's book before the next one is handed over (src/game/Books.ts
+   * `handOverLevelBook`), so two skills of one level, or of two close levels, don't land together. The first needs none.
    */
   books: {
     levels: { fire: 3, earth: 3, wind: 3, water: 7, energy: 7, ice: 11, light: 16, dark: 16 },
     price: 20,
     match: 0.2,
     drop: { chance: 0.3, sureAfter: 4 },
+    levelWait: 4,
   },
   /** Element families (skills.ts `FAMILIES`): each class's shape, the same numbers in every element. `chance`: its element effect. */
   families: {
@@ -84,6 +106,12 @@ export const BALANCE = {
    * undoes a worse roll), by kind of monster.
    */
   rework: { base: 30, growth: 1.5, anchorDrop: { mob: 0.02, elite: 0.1, boss: 0.2, chest: 0.05 } },
+  /**
+   * The Bank (src/game/Bank.ts): the hero's own storage, opened from the Menu page in a town. Rows are `cols` slots
+   * wide (the bag grid's width); `freeRows` to start, up to `maxRows` in all. The next row costs `rowPrice` gold x
+   * `rowGrowth` for every row already bought (100, 200, 400, 800, 1600, 3200).
+   */
+  bank: { cols: 6, freeRows: 2, maxRows: 8, rowPrice: 100, rowGrowth: 2 },
   /** Free stat points per level up (class growth is added on top). */
   statPointsPerLevel: 3,
   /**
@@ -95,6 +123,16 @@ export const BALANCE = {
   defendDamage: 0.4,
   /** MP regained when defending. */
   defendMp: 4,
+  /**
+   * An item never ends the turn: the potion is drunk and the hero still acts (no status, cooldown or enemy move ticks).
+   * Then every item rests this many of the hero's own turns (one shared rest; a turn lost to a stun counts): drunk on
+   * turn T, items are back on turn T + itemRest, and the Items button reads "Ready in N" like a skill on cooldown.
+   * 0 = no rest (tests only). Chosen by chapter 1 only (the gate guards and the Thornheart; 2026-12-07, sim tables in
+   * art/tests/potion/sim_table.txt of the unity-port worktree): 3 keeps the Thornheart's win rate as before (more HP
+   * left) and doesn't make the gate guards harder, as 6 did. Later bosses (the Bogmother) get easier at 3: look again
+   * when chapter 2 is tested.
+   */
+  itemRest: 3,
   /** Highest elemental resistance a player can reach from gear and buffs (100 would be immune). */
   maxPlayerResist: 80,
   /** Monsters can go from -100 (double damage) to 100 (immune). */
@@ -137,7 +175,8 @@ export const BALANCE = {
    * A `common` of 1 means something always drops (Elites, bosses).
    */
   loot: {
-    mob: { rare: 0.01, uncommon: 0.05, common: 0.06 },
+    /** About one ordinary win in five drops gear. */
+    mob: { rare: 0.015, uncommon: 0.07, common: 0.12 },
     elite: { rare: 0.05, uncommon: 0.4, common: 1 },
     boss: { rare: 0.35, uncommon: 0.5, common: 1 },
     /** Treasure chests and mimics: gear about two times in three. */
@@ -152,6 +191,11 @@ export const BALANCE = {
     pityAfter: 80,
     pityStep: 0.001,
     pityMax: 0.2,
+    /**
+     * A monster's favoured slot (`MonsterDef.favours`): when its gear drop hits a tier that holds pieces for that slot,
+     * this chance narrows the pick to those pieces. Not a drop chance (cheat rates don't touch it).
+     */
+    favour: 0.5,
   },
   /** Chance that a gear drop is a Sigil, per tier. */
   sigilChance: {
@@ -216,7 +260,8 @@ export const BALANCE = {
   heroic: { levels: 3, damage: 1.25, rewards: 1, lootRolls: 2 },
   /**
    * Elites: tougher roaming monsters with one affix (src/data/elites.ts). `chance` per roaming spawn
-   * (`questChance` while a quest wants an Elite), at most `maxPerRoom`. `levels` is added to the shown level;
+   * (`questChance` while a quest wants an Elite), at most `maxPerRoom`. `levels` is added to the shown level, and a
+   * monster may spawn as an Elite only once the hero's level reaches its level + `levels` (`eliteAllowed`);
    * hp/damage/rewards multiply the base monster; `size` scales the figure. Every Elite drops one gear
    * piece from its loot table (`loot.elite` odds). Their Sigil odds are `sigilChance.elite`.
    */
@@ -275,7 +320,7 @@ export const BALANCE = {
       { id: 'A', minLevel: 15, toNext: 10 },
       { id: 'S', minLevel: 20, toNext: 0 },
     ] as { id: RankId; minLevel: number; toNext: number }[],
-    reach: 2,
+    reach: 1,
     boardSize: 5,
     maxActive: 3,
     kills: 5,
@@ -289,23 +334,34 @@ export const BALANCE = {
   },
 
   // Exploration
-  /** A cleared room refills one monster per this many seconds you spend away from it. */
-  respawnSeconds: 45,
+  /**
+   * The first fight (a gate guard, src/game/Travel.ts isGuard) is a tutorial that cannot be failed: below `potionBelow`
+   * of max HP the fight points at the Items button, and a health potion drunk in it restores all HP and MP.
+   * Danger: an exit into an area whose lowest recommended level is `danger.gap` or more above the hero's level wears a red mark.
+   */
+  tutorial: { potionBelow: 0.5 },
+  danger: { gap: 3 },
+  /**
+   * A fight room short of its monsters gets one back per this many seconds. Unity: the room's clock runs while you
+   * stand in it or are away and stops during a fight from it (`RoomRefill` in Rules/Session.cs). Web: only while you are away.
+   */
+  respawnSeconds: 40,
   /** Chance a freshly filled monster room has a treasure chest, and that a chest is a mimic. */
   chest: { chance: 0.3, mimicChance: 0.25 },
   /** Player walk speed in px/s (horizontal; vertical is 70% of this). */
   walkSpeed: 300,
+  /**
+   * The dash in rooms (Unity: Rules/Dash.cs, RoomScreen): a burst of `distance` px in `seconds` (vertical scaled as
+   * walking), no fight starts by touch during it. A room with no live monster: free, `gap` s between bursts. With
+   * monsters: `charges`, each spent one back after `rechargeSeconds` (one at a time), full on entering the room.
+   */
+  dash: { distance: 200, seconds: 0.2, gap: 0.15, charges: 2, rechargeSeconds: 3 },
   monsterWanderSpeed: 50,
   monsterChaseSpeed: 150,
   /** Distance at which a roaming monster notices and chases you. */
   monsterAggroRange: 200,
   /** Seconds of safety after fleeing, so the same monster can't instantly re-engage. */
   fleeGraceSeconds: 2,
-  /**
-   * "Try again" after losing to a monster on the map: seconds of safety back in the room (the monsters nearby also
-   * step back out of reach, so you can change skills or gear first).
-   */
-  retryGraceSeconds: 3,
 };
 
 export const COLORS = {

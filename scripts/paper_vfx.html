@@ -1,0 +1,304 @@
+<!doctype html><meta charset="utf-8"><title>Drakepg paper effect sheets</title>
+<style>body{background:#20302d;color:ivory;font:18px system-ui}a{color:wheat;display:block;margin:10px}canvas,img{width:min(87vw,680px);background:#14231d}</style>
+<h1>Paper effects</h1>
+<script>
+// Original 4x4 transparent flipbooks. Open locally and click a filename to export it.
+const {sin,cos,PI,pow,min,max}=Math;
+const ivory='#fff3c9',deep='#253550';
+let g;
+function poly(points,fill,edge,width=1) {
+ g.beginPath();for(let i=0;i<points.length;i+=2)g.lineTo(points[i],points[i+1]);
+ g.closePath();g.fillStyle=fill;g.fill();
+ if(edge){g.lineJoin='round';g.strokeStyle=edge;g.lineWidth=width;g.stroke()}
+}
+function scale(x){return min(1,max(0,x))}
+function ease(x){x=scale(x);return x*x*(3-2*x)}
+function shear(t){
+ // Two torn cutting edges. The outer tip sweeps clockwise, then the back of the arc catches it.
+ let head=-.19+1.69*(1-pow(1-scale(t/.62),3)), tail=-1.52+2.99*ease(t),
+ w=(1-ease((t-.18)/.8))*max(.1,scale(.5+6*t));
+ g.translate(-41,0);
+ function stroke(radius,a,b,width,color,ragged) {
+   let p=[],q=[];
+   for(let j=0;j<=60;j++){
+     let f=j/60,d=a+(b-a)*f, h=width*pow(sin(f*PI),.64)*(.55+f*.79);
+     let r=radius-h*(ragged&&j%6===1?.60:1);
+     p.push(cos(d)*radius,sin(d)*radius);q.unshift(cos(d)*r,sin(d)*r);
+   }
+   poly(p.concat(q),color);
+ }
+ stroke(225,tail-.045,head,64*w,'#7c301e',true);
+ stroke(224,tail-.02,head,59*w,'#fa702c',true);
+ stroke(222,tail,head,45*w,'#ffb631',true);
+ stroke(223,tail,head,22*w,ivory);
+ stroke(219,tail+.18,head,10*w,'#fff');
+ stroke(240,tail+.1,head-.12,6*w,ivory);
+ stroke(150,tail+.07,head-.08,12*w,'#ffa33a',true);
+ for(let i=0;i<8;i++){
+   let a=tail+(head-tail)*(.16+.064*i);
+   let r=114+24*sin(i*8+t*4);
+   g.save();g.translate(r*cos(a),r*sin(a));g.rotate(a);
+   poly([0,-14*w,6*w,12*w,-8*w,5*w],i%2?ivory:'#ffd03c');g.restore();
+ }
+}
+function guard(t){
+ const unfold=.18+.82*ease(t*5.7),v=1-ease((t-.67)*3.1);
+ g.scale(unfold*v,.88+.12*unfold);
+ // Stacked facets turn outward from the spine.
+ for(let sign of [1,-1]){
+   g.save();g.scale(sign,1);
+   const w=168-18*cos(PI*unfold);
+   poly([0,-200,w,-128,w*.84,52,0,208],deep,ivory,10);
+   poly([0,-189,w-12,-120,w*.78,47,0,192],sign>0?'#266692':'#519ec0');
+   poly([0,-189,w-12,-120,0,-92],'#b3eaf0');
+   poly([w-12,-120,0,-92,w*.78,47],sign>0?'#387fa0':'#72cbda');
+   poly([0,8,w*.78,47,0,192],sign>0?'#17415d':'#367496');
+   poly([0,-102,w*.58,-56,w*.53,16,0,101],'#203d56','#f7da8d',5);
+   poly([0,-75,18,-16,68,-5,18,11,0,76],sign>0?'#ffbf45':ivory);
+   g.restore();
+ }
+}
+function ink(t){
+ function drop(x,y,r,angle,col){
+   g.save();g.translate(x,y);g.rotate(angle);g.scale(r,r);
+   g.beginPath();g.moveTo(-1.45,0);g.bezierCurveTo(-.5,-.4,.32,-1.7,.89,-.42);g.bezierCurveTo(1.48,1.08,-.55,.9,-1.45,0);g.fillStyle=col;g.fill();
+   g.restore();
+ }
+ for(let i=0;i<23;i++){
+   let a=i*13.612,q=1-pow(1-t,3),r=24+(92+79*sin(i*3.51))*q;
+   let b=(9+16*(1+sin(i*11)))*(1-ease(t))*(.36+.64*ease(t*7));
+   drop(r*cos(a),r*sin(a)+31*t,b,a,i%4?'#609826':'#d6ee47');
+   drop(r*cos(a),r*sin(a)+31*t,b*.55,a,'#a2db18');
+ }
+ for(let j=0;j<3;j++){
+   let pts=[];
+   for(let i=0;i<64;i++){
+     let a=PI*i/32,s=(91-20*j+10*sin(7*a+t*8)+16*cos(11*a))*(.51+.49*ease(t*6))*(1-ease((t-.19)*1.3));
+     pts.push(s*cos(a),s*sin(a));
+   }
+   poly(pts,['#324b26','#84bc25','#e9fc77'][j]);
+ }
+}
+function crystal(t){
+ for(let i=0;i<12;i++){
+  const a=i*PI/6+.13*sin(i*14),s=22+130*(1-pow(1-t,3)),h=(32+39*(1+sin(i*34)))*(1-ease(t)),w=22*(1-ease(t));
+  g.save();g.rotate(a);g.translate(s,0);g.rotate(.26*sin(i+t*4));
+  poly([-h*.3,0,0,-w,h,-w*.22,w*.6,w],'#569bc5',ivory,2);
+  poly([-h*.3,0,h,-w*.22,0,-w],'#c4fafa');poly([0,-w,h,-w*.22,h*.3,-w*.6],'#fff');
+  g.restore();
+ }
+}
+// A paper firework. Folded red kites spring out behind the ivory contact and turn edge-on.
+function blaze(t){
+ let reach=1-pow(1-scale(t/.77),3), fade=1-ease((t-.35)/.65);
+ g.rotate(.08);
+ for(let i=0;i<11;i++){
+   let f=(i*.61803398875)%1, a=i*PI*2/11+.13*cos(i*19),
+    r=(122+f*104)*reach, tail=r*ease(t*1.14),
+    length=(r-tail), w=(.14+.15*f)*length*fade, twist=sin(4.2*t+2*i);
+   if(w<.75) continue;
+   g.save();g.rotate(a);g.translate(tail,0);
+   let tip=twist*length*.17;
+   poly([0,0,length*.58,-w,length,tip,length*.78,w*.3,length*.40,w*.63],i%2?'#9d1c24':'#c72610','#601926',2);
+   poly([0,0,length*.58,-w,length,tip,length*.53,-w*.23],i%2?'#ff8b16':'#f74b18');
+   poly([length*.58,-w,length,tip,length*.66,-w*.50],ivory);
+   poly([0,0,length*.53,-w*.23,length,tip,length*.42,w*.32],'#ffce3c');
+   poly([0,0,length*.53,-w*.23,length*.34,w*.18],ivory);
+   g.restore();
+ }
+}
+for(let [name,fn] of Object.entries({Shear:shear,Aegis:guard,Ink:ink,Crystal:crystal,Blaze:blaze})){
+ let c=document.createElement('canvas');c.width=c.height=2048;g=c.getContext('2d');
+ for(let i=0;i<16;i++){
+  g.save();g.translate((i%4)*512+256,Math.floor(i/4)*512+256);
+  g.beginPath();g.rect(-253,-253,506,506);g.clip();fn((i+.4)/16);g.restore();
+ }
+ let link=document.createElement('a');link.download=link.textContent=name+'.png';link.href=c.toDataURL();document.body.append(link,c)
+}
+// Source for the five sheets from the impact study. Scoped separately to share the original drawing math.
+{
+const enemy='moss';
+let ctx;
+const {sin,cos,abs,min,max,sqrt,pow,PI}=Math, TAU=2*PI;
+const cl=(x,a=0,b=1)=>max(a,min(x,b)),smooth=(a,b,t)=>{let r=cl((t-a)/(b-a));return r*r*(3-2*r)};
+const make=(x,y)=>{let c=document.createElement('canvas');c.width=x;c.height=y;return c};
+function random(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
+const paper='#fff2c7',sun='#ffbe31',ink='#401b1c',red='#f13722',yellow='#ffdc59';
+function poly(pts,c,s,w=1){
+ ctx.beginPath();for(let i=0;i<pts.length;i+=2)ctx.lineTo(pts[i],pts[i+1]);ctx.closePath();
+ if(c){ctx.fillStyle=c;ctx.fill()}if(s){ctx.strokeStyle=s;ctx.lineWidth=w;ctx.lineJoin='round';ctx.stroke()}
+}
+function oval(x,y,a,b,c,o=1){if(a<=0||b<=0)return;ctx.save();ctx.globalAlpha*=o;ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,TAU);ctx.fill();ctx.restore()}
+function pin(x,y,b,h,c,a=0){
+ ctx.save();ctx.translate(x,y);ctx.rotate(a);
+ poly([-b,0,-b*.15,-h*.13,0,-h,b*.15,-h*.13,b,0,b*.15,h*.13,0,h,-b*.15,h*.13],c);ctx.restore();
+}
+function ribbon(path,w,c,fold=0){
+ let pts=[],back=[];
+ for(let i=0;i<=36;i++){
+  const t=i/36, [x,y]=path(t), [x1,y1]=path(t+.002),a=Math.atan2(y1-y,x1-x);
+  const r=w*(.045+pow(max(0,sin(PI*t)),.64));
+  pts.push(x-sin(a)*r,y+cos(a)*r);back.unshift(x+sin(a)*r*fold,y-cos(a)*r*fold);
+ }
+ poly(pts.concat(back),c);
+}
+// Folded aerial attacker, with wings hinged on the spine. Forward is local +X.
+function swift(x,y,angle,size,phase,big){
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(size,size);
+ const flap=sin(phase),turn=cos(phase);
+ const far=[-22,-7,-105,-85+flap*44,-15,-40+flap*16,31,-6];
+ const near=[-42,-8,-76,102+flap*40,-6,57+flap*19,28,5];
+ poly(far,'#c0201d',paper,3.8);poly([-22,-7,far[2],far[3],far[4],far[5]],'#ff7850');
+ poly([-19,-10,-139,-31,-80,2,-140,41,0,18],red,paper,4);
+ poly([-11,-7,-139,-31,-80,2],sun);
+ poly([-30,8,-80,2,-140,41],'#8c1724');
+ poly([-78,0,-7,-26,24,-15,64,-39,99,-12,65,-13,30,17,-22,19],red,paper,4.2);
+ poly([-78,0,-7,-26,24,-15],sun);
+ poly([-78,0,24,-15,-5,9],'#ff6835');
+ poly([-78,0,30,17,65,-13,-5,9],'#981425');
+ poly([24,-15,64,-39,51,-13],yellow);
+ poly([64,-39,99,-12,70,-17],paper);
+ poly([54,-22,71,-26,61,-19],ink);
+ poly(near,'#e63122',paper,3.6);
+ poly([-42,-8,near[2],near[3],-8,20+turn*10],'#ff9341');
+ poly([near[2],near[3],near[4],near[5],-8,20+turn*10],sun);
+ poly([near[2],near[3],-8,20+turn*10,28,5],'#aa1521');
+ if(big){
+  pin(-8,-5,18,22,paper,PI*.28);pin(-8,-5,7,10,sun,.7);
+  poly([-11,-13,-51,-25,-25,-4],paper);
+ }
+ ctx.restore();
+}
+function radial(age,big,cx,cy,behind){
+ if(age<0||age>(behind?.31:.21))return;
+ let r=smooth(-.004,.074,age), end=smooth(.054,behind?.31:.21,age);
+ let speed=big?1:.52, radius=(.57+r*.51)*speed;
+ ctx.save();ctx.translate(cx,cy);ctx.scale(radius,radius);ctx.rotate(big?-.35:.15);
+ if(behind){
+   for(let j=0;j<3;j++){
+    ctx.save();ctx.rotate((j-1)*.067);ctx.translate(30,0);
+    let len=[580,530,320][j], wd=[59,39,14][j]*(1-end);
+    poly([-260+end*630,0,20+end*410,-wd,len+74*end,0,39+end*430,wd],[ink,'#ef3017','#ffce30'][j]);ctx.restore();
+   }
+   for(let j=0;j<2;j++){
+    let p=age*3.1, rr=(.6+1.24*p)*130;
+    ctx.save();ctx.scale(.68,1.3);
+    for(let i=0;i<5;i++){
+      let a=i*TAU/5+p*.4;
+      ribbon(u=>[(rr+j*6)*cos(a+u*1.1),(rr+j*6)*sin(a+u*1.1)],(1-end)*(j?4:10),j?paper:red,.55)
+    }
+    ctx.restore();
+   }
+ }else{
+   let rng=random(184);
+   const spikes=[];
+   for(let i=0;i<13;i++)spikes.push([i*TAU/13+rng()*.19,72+rng()*138,i%4===0?1.45:1]);
+   for(let k=0;k<4;k++){
+    let pts=[],scale=[1.11,1,.77,.57][k]*(1-end);
+    for(let [a,l,u] of spikes){
+      let z=l*scale*u,b=(36+6*k)*scale;
+      pts.push(b*cos(a-.30),b*sin(a-.30),z*cos(a),z*sin(a),b*cos(a+.13),b*sin(a+.13))
+    }
+    poly(pts,[ink,red,sun,'#fff8cc'][k]);
+   }
+   if(age<.105){
+    pin(0,0,310*(1-end),144*(1-end),'#fffdec',.1);
+    pin(0,0,65,56,'white',.52);
+   }
+ }
+ ctx.restore();
+}
+// Angled pieces of printed stock with a light underside, drag, axial flutter and ballistic fall.
+function flakes(age,big,cx,cy,floor,layer,ground=false){
+ if(age<0||age>1.18)return;
+ let rng=random(101+Number(big)*29+layer);
+ let pal=enemy==='moss'?['#c5c930','#7b8b21','#536121']:enemy==='boar'?['#a37d21','#554022','#312f1c']:['#435126','#5f6b26','#352f1b'];
+ let N=ground?30:big?62:28;
+ for(let i=0;i<N;i++){
+  let a=rng()*TAU,d=.15+rng()*.83,u=(big?1:.61),speed=340+850*rng(),
+  vx=ground?(rng()-.5)*760:(cos(a)*speed+230)*u,
+  vy=ground?-70-rng()*280:(sin(a)*speed*.72-245)*u,
+  drag=1.6+rng()*2.2, k=(1-Math.exp(-drag*age))/drag, life=.31+.76*rng(),
+  x=cx+vx*k,y=cy+vy*k+690*age*age,spin=3+rng()*9,r=spin*age+i,
+  b=(ground?2:5)+rng()*(ground?7:big?15:9),z=cos(r);
+  if(age>life)continue;
+  if(y>floor){y=floor-abs(y-floor)*.07;z*=.41}
+  b*=1-smooth(.61,1,age/life);
+  ctx.save();ctx.translate(x,y);ctx.rotate(r*.68);
+  let fill=i%4===0?red:i%4===1?sun:pal[i%3];
+  if(i%8===0&&!ground)pin(0,0,b*.69,b*1.47,paper,.4);
+  else{
+   let w=b*(.13+.86*abs(z));
+   poly([-b*.84,-w*.53,b,-w*.32,b*.7,w*.6,-b*.63,w*.41],z<0?paper:fill);
+   poly([-b*.84,-w*.53,b,-w*.32,-b*.63,w*.41],z<0?'#dca568':i%3?fill:paper);
+  }
+  ctx.restore();
+ }
+}
+function streaks(a,big,cx,cy){
+ if(a<0||a>.32)return;
+ let rng=random(755),q=cl(a/.32);
+ for(let j=0;j<(big?35:18);j++){
+   let theta=rng()*TAU, len=36+rng()*220,r=42+rng()*152;
+   let d=r+(1-pow(1-q,3))*len*.94,w=(.74+rng()*6)*(1-q);
+   ctx.save();ctx.translate(cx,cy);ctx.rotate(theta);ctx.scale(big?1:.6,big?1:.6);
+   poly([d,0,d+len*(1-q),w,d+len*(1-q),-w],j%4===0?red:j%2?paper:sun);
+   if(j%7===1)pin(d+len*.85,0,7*(1-q),17*(1-q),paper);ctx.restore();
+ }
+}
+function crushDust(age,x,floor){
+ if(age<0||age>.59)return;
+ const r=smooth(0,.58,age),rng=random(532);
+ for(let direction of [-1,1]){
+  ctx.save();ctx.translate(x,floor);ctx.scale(direction,1);
+  for(let i=0;i<12;i++){
+   let t=age/(.25+.32*rng()), e=cl(t),s=16+rng()*21;
+   let dx=14+(188+rng()*114)*(1-pow(1-e,3))*(.36+i/17), dy=(-13-i*4)*sin(e*2.12);
+   let w=s*(1-e),h=w*(.48+rng()*.36);
+   poly([dx-w*1.8,dy+h,dx-w,dy-h,dx+w*.21,dy-h*1.2,dx+w*1.25,dy+.31*h,dx+w*.7,dy+h],i%3?'#d1a96b':'#f5dca0');
+  }
+  ribbon(u=>[u*246*r+12,-4-10*sin(u*PI)],9*(1-r),'#ffdf81');
+  ctx.restore();
+ }
+ flakes(age,true,x,floor,floor,1,true);
+}
+
+function petals(age,x,y,big){
+ if(age<0||age>.36)return;
+ let r=random(71),a=smooth(0,.35,age),newborn=cl(.27+age*28);
+ ctx.save();ctx.translate(x,y);
+ ctx.scale(big?1:.45,big?1:.45);
+ for(let i=0;i<14;i++){
+   let ang=i*TAU/14+r()*.33-.35,dist=(.55+r()*.78)*(a*171+7),width=(7+r()*11)*newborn,
+   l=(63+r()*94)*(1-a)*newborn;
+   ctx.save();ctx.rotate(ang+sin(i)*a*.31);
+   ctx.translate(dist,0);ctx.rotate(cos(i*7)*a*1.52);ctx.scale(1,(1-a)*(.45+.55*abs(cos(ang+a*3))));
+   poly([0,0,l*.4,-width,l,width*-.86,l*.62,width*.67],i%3?'#d81c17':'#fd7820',paper,2.1);
+   poly([0,0,l,width*-.86,l*.62,width*.67],i%2?'#f68e14':'#ffce3c');
+   ctx.restore();
+ }
+ ctx.restore();
+}
+
+function atlas(which){
+ let tmp=make(2048,2048),prior=ctx;ctx=tmp.getContext('2d');
+ for(let i=0;i<16;i++){
+   let f=i/16,time=.012+.34*f;ctx.save();
+   ctx.translate(256+(i%4)*512,256+Math.floor(i/4)*512);
+   ctx.beginPath();ctx.rect(-254,-254,508,508);ctx.clip();
+   if(which==='Crane'){ctx.scale(1.59,1.59);swift(26,-15,0,1,f*TAU,true)}
+   if(which==='Petals'){ctx.scale(.67,.67);petals(time,0,0,true);radial(time,true,0,0,false)}
+   if(which==='Wake'){ctx.scale(.356,.356);radial(time,true,0,0,true);streaks(time,true,0,0)}
+   if(which==='Dust'){ctx.scale(.794,.794);crushDust(.012+.56*f,0,0)}
+   if(which==='Flecks'){ctx.scale(.47,.47);flakes(.024+.97*f,true,0,0,202,0)}
+   ctx.restore();
+ }
+ ctx=prior;return tmp.toDataURL('image/png').split(',')[1];
+}
+for (const name of ['Crane','Petals','Wake','Dust','Flecks']){
+ let link=document.createElement('a'),img=document.createElement('img');
+ link.download=link.textContent=name+'.png';link.href=img.src='data:image/png;base64,'+atlas(name);
+ document.body.append(link,img);
+}
+}
+</script>

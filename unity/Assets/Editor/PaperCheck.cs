@@ -352,7 +352,9 @@ namespace Drakepg.EditorTools
                     SetHp(battle, shown, System.Math.Floor(battle.Enemy.MaxHp * battle.Enemy.Def.Phase.At) + 1);
                 List<BattleEvent> events = null;
                 System.Func<List<BattleEvent>> act = () => events = move == "attack" ? battle.Attack() : battle.UseSkill(move);
-                Drive.Call("Act", act);
+                // BattleScreen.Act(action, use): a call by name fills no optional parameter, so `use` is passed too.
+                var use = move == "attack" ? "attack" : "skill:" + move;
+                Drive.Call("Act", act, use);
                 Debug.Log($"drakepg paper sequence: {step} at frame {recFrame}");
                 if (kill)
                 {
@@ -365,7 +367,7 @@ namespace Drakepg.EditorTools
                         Debug.LogWarning("drakepg paper sequence: the killing blow missed, again");
                         yield return new WaitForSeconds(0.5f);
                         SetHp(battle, shown, 1);
-                        Drive.Call("Act", act);
+                        Drive.Call("Act", act, use);
                     }
                     yield return new WaitForSeconds(5f);
                     Debug.Log($"drakepg paper sequence: the killing blow to 5 s after it {ProbeEnd()}; {(battle.Enemy.Hp <= 0 ? "killed" : "NOT killed")}");
@@ -382,7 +384,7 @@ namespace Drakepg.EditorTools
                     p.Data.Mp = 999;
                     (cooldowns?.GetValue(battle) as Dictionary<string, int>)?.Clear();
                     (cooldownOrder?.GetValue(battle) as List<string>)?.Clear();
-                    Drive.Call("Act", act);
+                    Drive.Call("Act", act, use);
                     yield return new WaitForSeconds(0.3f);
                     yield return new WaitUntil(() => !(GameRoot.I.Screen is BattleScreen) || MenuReady());
                     yield return new WaitForSeconds(0.7f);

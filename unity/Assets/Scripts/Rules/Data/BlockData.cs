@@ -1,0 +1,194 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Drakepg.Rules
+{
+    /// <summary>The block fight's data (src/data/blocks.ts, Db.Data.Blocks).</summary>
+    public sealed class BlockData
+    {
+        public string Potion;
+        public int Slots, Opening;
+        public double PotionRest, Drop, FastDrop, FastCast, QuickCast, Turn, Hands, Focus, Slow, Refill, Unlock,
+            Refund, Flow, PocketRest, Defend, Rest, CleanRest, CleanFocus, Shield, GuardTime, Haste;
+        /// <summary>Seconds the next monster of a chain walks in.</summary>
+        public double WalkIn = 1.2;
+        /// <summary>Blocks of slot 1, 2 and 3 in the bag (a charm's Bag replaces it).</summary>
+        public int[] Bag = { 3, 3, 3 };
+        /// <summary>The hero's knob: a scale on the damage of every run and Special.</summary>
+        public double Play = 1;
+        public Dictionary<string, BlockEncounter> Fights;
+        /// <summary>Seconds an ordinary move of a monster with no Fights entry takes to cast (a boss: BossCast).</summary>
+        public double DefaultCast = 7.2, BossCast = 7.6;
+        /// <summary>The main game's map fights by kind (normal, tough, guard, boss): HP and damage scales, block fights only (BlockMain.Start).</summary>
+        public Dictionary<string, BlockScale> Main = new Dictionary<string, BlockScale>();
+        public Dictionary<string, BlockClass> Classes;
+        public List<BlockCharm> Charms = new List<BlockCharm>();
+        public Dictionary<string, BlockRoadDef> Roads = new Dictionary<string, BlockRoadDef>();
+        /// <summary>What a status does in the block fight on top of (or instead of) its story meaning, by status id.</summary>
+        public Dictionary<string, BlockStatus> Statuses = new Dictionary<string, BlockStatus>();
+
+        /// <summary>The menu's single fights: those with a room.</summary>
+        public IEnumerable<string> Singles => Fights.Where(p => p.Value.Room != null).Select(p => p.Key);
+
+        /// <summary>
+        /// A monster's cast times: its own Fights entry, else the one rule for every other monster (DefaultCast, a boss
+        /// BossCast, no moves by name: a wind-up or a move with no power is QuickCast, as for every monster).
+        /// </summary>
+        public BlockEncounter EncounterOf(MonsterDef m) =>
+            Fights != null && Fights.TryGetValue(m.Id, out var e) ? e : new BlockEncounter { Cast = m.Boss ? BossCast : DefaultCast };
+
+        public BlockCharm Charm(string id) =>
+            Charms.FirstOrDefault(c => c.Id == id) ?? throw new Exception($"Unknown block charm: {id}");
+    }
+
+    /// <summary>A status's block-fight line: the words the fight shows, and the numbers behind them.</summary>
+    public sealed class BlockStatus
+    {
+        /// <summary>The block fight's own line for the status (shown where the fight shows statuses).</summary>
+        public string Text;
+        /// <summary>The carrier's cast runs this much faster (-0.2: 20% slower).</summary>
+        public double Cast;
+        /// <summary>Hits and ticks with no element on the carrier deal this much more (0.25: 25% more).</summary>
+        public double Taken;
+    }
+
+    /// <summary>A scale on a monster's HP and damage (1: its own).</summary>
+    public sealed class BlockScale
+    {
+        public double Hp = 1, Damage = 1;
+    }
+
+    public sealed class BlockEncounter
+    {
+        public string Room;
+        public double Cast;
+        public Dictionary<string, double> Moves = new Dictionary<string, double>();
+    }
+
+    /// <summary>What a class can ever own (lists that grow), its stat points, its starting build and its chests.</summary>
+    public sealed class BlockClass
+    {
+        public Dictionary<string, int> Points;
+        public List<BlockMove> Kinds = new List<BlockMove>();
+        public List<BlockMove> Specials = new List<BlockMove>();
+        public List<BlockWeapon> Weapons = new List<BlockWeapon>();
+        public BlockLoadout Start;
+        /// <summary>Chests[tier - 1]: what that tier's chest gives, in order.</summary>
+        public List<List<BlockDrop>> Chests = new List<List<BlockDrop>>();
+
+        public BlockMove Kind(string id) =>
+            Kinds.FirstOrDefault(k => k.Id == id) ?? throw new Exception($"Unknown block kind: {id}");
+        public BlockMove Special(string id) =>
+            Specials.FirstOrDefault(k => k.Id == id) ?? throw new Exception($"Unknown block Special: {id}");
+        public BlockWeapon Weapon(string id) =>
+            Weapons.FirstOrDefault(k => k.Id == id) ?? throw new Exception($"Unknown block weapon: {id}");
+    }
+
+    /// <summary>A kind (slots 1 to 3) or a Special. Arrays are by run size (1, 2, 3); a Special has one entry.</summary>
+    public sealed class BlockMove
+    {
+        public string Id, Name, Element, Status, Icon, Text;
+        /// <summary>A kind's tile colour, 0xRRGGBB.</summary>
+        public int? Dye;
+        public int[] Pattern, Turns;
+        public double[] Power, Odds, Guard, Heal;
+        /// <summary>Hits of Power each, by run size (null: one).</summary>
+        public int[] Hits;
+        /// <summary>Seconds the enemy's cast is pushed back, by run size.</summary>
+        public double[] Delay;
+        /// <summary>Seconds the next block comes sooner, by run size.</summary>
+        public double[] Haste;
+        /// <summary>Seconds of Focus given back, by run size (a Special: its one entry).</summary>
+        public double[] Focus;
+        /// <summary>Hits this much harder on an enemy at half HP or less (0.35: 35%).</summary>
+        public double Low;
+        public bool Self, Shield;
+        /// <summary>Its hits are Blunt (a monster weak to Blunt takes more).</summary>
+        public bool Blunt;
+        public Apply Extra;
+        public Payoff Payoff;
+        /// <summary>Other statuses that fire the Payoff too, with its bonus (Cut: Poisoned or Exposed).</summary>
+        public string[] Also;
+        /// <summary>Touches only the hero (no attack, no status on the enemy): may be played while the next monster walks in.</summary>
+        public bool Harmless => Power == null && (Status == null || Self) && (Extra == null || Extra.Self);
+    }
+
+    /// <summary>A weapon's rule: the swing and how it changes the row.</summary>
+    public sealed class BlockWeapon
+    {
+        public string Id, Name, Icon, Text;
+        /// <summary>The item the hero holds (its art is the weapon's picture); null keeps the class's own.</summary>
+        public string Item;
+        public double Swing, Power;
+        public int Strikes = 1;
+        /// <summary>A run of exactly this size hits Bonus harder (0 = none).</summary>
+        public int Run;
+        public double Bonus;
+        /// <summary>A landed swing brings the next block Haste sooner.</summary>
+        public bool BoltHaste;
+        /// <summary>A single block played brings the next block Haste sooner.</summary>
+        public bool SingleHaste;
+        /// <summary>A Special fired drops this many blocks of the first kind at once, from outside the bag (0 = none).</summary>
+        public int Burst;
+    }
+
+    /// <summary>A block-only item; two slots in a build.</summary>
+    public sealed class BlockCharm
+    {
+        public string Id, Name, Icon, Text;
+        /// <summary>Replaces the bag's counts of slot 1, 2 and 3.</summary>
+        public int[] Bag;
+        /// <summary>A stop (a fight) opens with this many more blocks, of the first kind, after the drawn ones (not from the bag).</summary>
+        public int Extra;
+        /// <summary>A rule switch the fight reads with BlockBuild.Has (job 2: "echo").</summary>
+        public string Rule;
+    }
+
+    /// <summary>A build by ids: three kinds for slots 1 to 3, a Special, a weapon, up to two charms.</summary>
+    public sealed class BlockLoadout
+    {
+        public List<string> Kinds = new List<string>();
+        public string Special, Weapon;
+        public List<string> Charms = new List<string>();
+
+        public BlockLoadout Clone() => new BlockLoadout
+        {
+            Kinds = new List<string>(Kinds), Special = Special, Weapon = Weapon, Charms = Charms != null ? new List<string>(Charms) : new List<string>(),
+        };
+    }
+
+    /// <summary>A chest's prize. Type: kind, special, weapon or charm.</summary>
+    public sealed class BlockDrop
+    {
+        public string Type, Id;
+        public override string ToString() => Type + ":" + Id;
+    }
+
+    public sealed class BlockRoadDef
+    {
+        public string Name;
+        public int Potions = 3;
+        public List<BlockStop> Stops = new List<BlockStop>();
+        public BlockStop Camp;
+        /// <summary>Tiers[tier - 1].</summary>
+        public List<BlockTier> Tiers = new List<BlockTier>();
+    }
+
+    /// <summary>A stop: one chain of monsters in a room (Elite: an affix that makes each of them an Elite).</summary>
+    public sealed class BlockStop
+    {
+        public string Name, Room, Elite;
+        public List<string> Monsters = new List<string>();
+    }
+
+    public sealed class BlockTier
+    {
+        /// <summary>Levels every monster moves up the Spire's curve.</summary>
+        public int Level;
+        /// <summary>A scale on every monster's HP after the move.</summary>
+        public double Hp = 1;
+        public List<string> Twists = new List<string>();
+        public BlockStop End;
+    }
+}

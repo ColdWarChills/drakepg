@@ -11,7 +11,12 @@ namespace Drakepg.Rules
         public bool RestoreAfterBattle;
         public double InnCost, StartingRecallScrolls;
         public CoachTuning Coach;
+        /// <summary>A lost fight (Travel.DeathOf): the share of the gold he carries it takes, rounded down.</summary>
+        public DeathTuning Death;
         public HandsTuning Hands;
+        public WeaponAttackTuning WeaponAttack;
+        /// <summary>Hit chance per point of DEX over the defender (both ways: hit and dodge); BALANCE.hitPerDex.</summary>
+        public double HitPerDex;
         public double BaseHitChance, MinHitChance, MaxHitChance;
         public double BaseCritChance, CritPerDex, CritMultiplier;
         public double StatDamageScale, BaseFleeChance;
@@ -22,8 +27,11 @@ namespace Drakepg.Rules
         public FreezeTuning Freeze;
         public TowerTuning Tower;
         public ReworkTuning Rework;
+        public BankTuning Bank;
         public StatResetTuning StatReset;
         public double DefendDamage, DefendMp, MaxPlayerResist, MinResist;
+        /// <summary>An item never ends the turn; then every item rests this many of the hero's turns (0 = no rest, tests only).</summary>
+        public int ItemRest;
 
         public Dictionary<string, double> GearRolls;
         public Dictionary<string, double> ArmorHpShare;
@@ -46,9 +54,19 @@ namespace Drakepg.Rules
         public LuckyTuning Lucky;
         public Dictionary<string, double> DropReveal;
         public GuildTuning Guild;
+        public TutorialTuning Tutorial;
+        public DangerTuning Danger;
         public double RespawnSeconds;
         public ChestTuning Chest;
-        public double WalkSpeed, MonsterWanderSpeed, MonsterChaseSpeed, MonsterAggroRange, FleeGraceSeconds, RetryGraceSeconds;
+        public double WalkSpeed, MonsterWanderSpeed, MonsterChaseSpeed, MonsterAggroRange, FleeGraceSeconds;
+        public DashTuning Dash;
+    }
+
+    /// <summary>The dash in rooms (Rules/Dash.cs): burst length and time, the gap between bursts, charges where monsters are.</summary>
+    public class DashTuning
+    {
+        public double Distance, Seconds, Gap, RechargeSeconds;
+        public int Charges;
     }
 
     /// <summary>Taking back every placed stat point (Player.ResetStatPoints) costs GoldPerLevelSq x level x level gold.</summary>
@@ -66,6 +84,27 @@ namespace Drakepg.Rules
         public double OffhandDamage, TwoHandedDamage;
     }
 
+    /// <summary>
+    /// What the weapon's kind does to the plain Attack (Items.AttackRule): a dagger strikes `Dagger.Strikes` times, each for
+    /// `Dagger.Share` of a hit; a staff or wand gives back `RodMp` MP when the Attack lands.
+    /// </summary>
+    public class WeaponAttackTuning
+    {
+        public DaggerAttackTuning Dagger;
+        public double RodMp;
+    }
+
+    public class DaggerAttackTuning
+    {
+        public int Strikes;
+        public double Share;
+    }
+
+    public class DeathTuning
+    {
+        public double GoldLoss;
+    }
+
     /// <summary>Town drivers (Travel.CoachStops): gold per room on the shortest road between two towns.</summary>
     public class CoachTuning
     {
@@ -79,6 +118,8 @@ namespace Drakepg.Rules
         public Dictionary<string, int> Levels;
         public double Price, Match;
         public BookDropTuning Drop;
+        /// <summary>Won fights after reading a level skill's book before the next one is handed over (Books.HandOverLevelBook).</summary>
+        public int LevelWait;
     }
 
     public class BookDropTuning
@@ -113,6 +154,13 @@ namespace Drakepg.Rules
         public VeilTuning Veil;
         public ShellTuning Shell;
         public MilestoneTuning Milestone;
+    }
+
+    /// <summary>The Bank (BALANCE.bank): rows as wide as the bag grid, the free rows, the most rows, and the gold for a row (rowPrice x rowGrowth per row already bought).</summary>
+    public class BankTuning
+    {
+        public int Cols, FreeRows, MaxRows;
+        public double RowPrice, RowGrowth;
     }
 
     /// <summary>Rework at the shop counter (BALANCE.rework): base gold x tier, x growth per earlier rework; the Anchor Stone's drop chance by kind of monster.</summary>
@@ -154,6 +202,8 @@ namespace Drakepg.Rules
         public Dictionary<string, double> Mob, Elite, Boss, Chest;
         public Dictionary<string, Dictionary<string, double>> TableMob;
         public double PityAfter, PityStep, PityMax;
+        /// <summary>A favoured slot's chance to narrow a gear pick to that slot's pieces (not a drop chance).</summary>
+        public double Favour;
 
         /// <summary>`BALANCE.loot[source]`.</summary>
         public Dictionary<string, double> For(string source) => source switch
@@ -173,6 +223,16 @@ namespace Drakepg.Rules
         public int[] HoneGain;
         public double HoneDriftChance;
         public int[] HoneDrift;
+    }
+
+    public class TutorialTuning
+    {
+        public double PotionBelow;
+    }
+
+    public class DangerTuning
+    {
+        public int Gap;
     }
 
     public class EnrageTuning

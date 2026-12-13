@@ -4,9 +4,10 @@ using System.Linq;
 namespace Drakepg.Rules
 {
     /// <summary>
-    /// Skill books (docs/BUILD_VARIETY_SPEC.md), a port of src/game/Books.ts: levels teach each class its core skills,
-    /// every other skill is a book. Towns sell element books, story bosses teach class skills, Elites, guild promotions,
-    /// Heroic wins and sure chests are extras. A book is used up when read.
+    /// Skill books (docs/BUILD_VARIETY_SPEC.md), a port of src/game/Books.ts: every skill but the class's level 1 one is a
+    /// book. A level skill's book is handed over once its level is reached, one at a time (HandOverLevelBook, save v23).
+    /// Towns sell element books, story bosses teach class skills, Elites, guild promotions, Heroic wins and sure chests
+    /// are extras. A book is used up when read.
     /// </summary>
     public static class Books
     {
@@ -17,7 +18,12 @@ namespace Drakepg.Rules
         /// <summary>The skill a book teaches, or null for any other item.</summary>
         public static SkillDef BookSkill(ItemDef def) => def.Type == "book" ? Db.Skill(def.SkillId) : null;
 
-        public static int ReadLevelOf(SkillDef skill) => skill.ReadLevel ?? 1;
+        /// <summary>The level a book can be read from: a class's level skill (a level book, Player.IsLevelBook) at its level, else ReadLevel.</summary>
+        public static int ReadLevelOf(SkillDef skill)
+        {
+            var levels = Db.Data.Classes.SelectMany(c => c.Skills).Where(s => s.SkillId == skill.Id && s.Level > 1).Select(s => s.Level).ToList();
+            return levels.Count > 0 ? levels.Min() : skill.ReadLevel ?? 1;
+        }
 
         /// <summary>Class books teach only their class; generic ones anyone.</summary>
         public static bool ReadableBy(SkillDef skill, string classId) => skill.ClassId == null || skill.ClassId == classId;
@@ -31,7 +37,10 @@ namespace Drakepg.Rules
             return "ok";
         }
 
-        /// <summary>Read a book from the bag: learn its skill and use the book up. Returns what CanRead said.</summary>
+        /// <summary>
+        /// Read a book from the bag: learn its skill and use the book up. Returns what CanRead said. A level skill's book
+        /// starts the wait before the next one (Balance.Books.LevelWait won fights).
+        /// </summary>
         public static string ReadBook(Player player, string itemId)
         {
             var skill = BookSkill(Db.Item(itemId));
@@ -40,11 +49,111 @@ namespace Drakepg.Rules
             if (check != "ok") return check;
             player.RemoveItem(itemId);
             player.Data.Learned.Add(skill.Id);
+            if (Player.IsLevelBook(itemId)) player.Data.BookWait = B.Books.LevelWait;
             return "ok";
         }
 
         /// <summary>Known, or its book is in the bag: drops and chests skip it.</summary>
         public static bool KnowsOrHolds(Player player, string skillId) => player.KnowsSkill(skillId) || player.CountItem(BookId(skillId)) > 0;
+
+        // --- Level skills: their books come one at a time (save v23), a port of the same part of Books.ts ---
+
+        public static bool IsLevelBook(string itemId) => Player.IsLevelBook(itemId);
+
+        /// <summary>The class's level skills above level 1, in level order: the books HandOverLevelBook gives.</summary>
+        static IEnumerable<ClassSkill> LevelBookSkills(Player player) => player.ClassDef.Skills.Where(s => s.Level > 1);
+
+        /// <summary>A level book in the bag or the bank, not read yet: it holds back the next one.</summary>
+        public static SkillDef HeldLevelBook(Player player)
+        {
+            bool Banked(string id) => player.Data.Bank.Items.Any(e => e.ItemId == id && e.Qty > 0);
+            var held = LevelBookSkills(player).FirstOrDefault(s => !player.KnowsSkill(s.SkillId)
+                && (player.CountItem(BookId(s.SkillId)) > 0 || Banked(BookId(s.SkillId))));
+            return held != null ? Db.Skill(held.SkillId) : null;
+        }
+
+        /// <summary>The first level skill the hero has reached but neither knows nor holds.</summary>
+        static ClassSkill NextLevelSkill(Player player) =>
+            LevelBookSkills(player).FirstOrDefault(s => s.Level <= player.Level && !player.KnowsSkill(s.SkillId));
+
+        /// <summary>
+        /// The level skill whose book is due now, or null: its level reached, no level book unread (bag or bank), and
+        /// BookWait won fights passed since the last one was read (the first needs none).
+        /// </summary>
+        public static SkillDef LevelBookDue(Player player)
+        {
+            if (player.Data.BookWait > 0 || HeldLevelBook(player) != null) return null;
+            var next = NextLevelSkill(player);
+            return next != null ? Db.Skill(next.SkillId) : null;
+        }
+
+        /// <summary>Hand over the level book that is due (into the bag, even a full one): its skill, or null when none is due.</summary>
+        public static SkillDef HandOverLevelBook(Player player)
+        {
+            var skill = LevelBookDue(player);
+            if (skill != null) player.AddItem(BookId(skill.Id));
+            return skill;
+        }
+
+        /// <summary>A fight won: one less to wait for the next level book.</summary>
+        public static void WonFight(Player player)
+        {
+            if (player.Data.BookWait > 0) player.Data.BookWait -= 1;
+        }
+
+        /// <summary>A fight ended (Battle.State): only a win counts toward the next level book (a loss, flight or escape doesn't).</summary>
+        public static void FightOver(Player player, string state)
+        {
+            if (state == "victory") WonFight(player);
+        }
+
+        /// <summary>
+        /// Bots and chapter starts: every level skill up to `upTo` (default the hero's level) learned in the class's order,
+        /// as a player who read every book at once. Known ones are skipped; their books in the bag go. Each one learned is
+        /// carried while a battle slot is free (Player.CarryNew), as reading its book does.
+        /// </summary>
+        public static void LearnLevelSkills(Player player, int? upTo = null)
+        {
+            var cap = upTo ?? player.Level;
+            foreach (var s in LevelBookSkills(player).ToList())
+            {
+                if (s.Level > cap || player.KnowsSkill(s.SkillId)) continue;
+                player.RemoveItem(BookId(s.SkillId));
+                player.Data.Learned.Add(s.SkillId);
+                player.CarryNew(s.SkillId);
+            }
+        }
+
+        /// <summary>When a skill is worth pressing, in a few plain words built from its kind (the read card says it).</summary>
+        public static string WhenToPress(SkillDef skill) => skill.Kind switch
+        {
+            "damage" => "Press it any turn it is ready: it hits harder than Attack.",
+            "heal" => "Press it when your HP falls under half.",
+            "buff" => "Press it on a fight's first turn.",
+            "mana" => "Press it when your MP runs low.",
+            _ => "Press it to get away from a fight.",
+        };
+
+        /// <summary>
+        /// A new skill's "New" glow on its battle button (Data.FreshSkills, until pressed once) shows only when pressing it
+        /// now is worth it, so it never invites a wasted press: it can be used, and a damage skill hurts this monster, a
+        /// heal finds the hero under half HP, a buff is on the fight's first turn, a mana skill finds MP under half.
+        /// </summary>
+        public static bool GlowsNow(Battle battle, SkillDef skill)
+        {
+            var p = battle.Player;
+            if (!p.Data.FreshSkills.Contains(skill.Id) || !battle.CanUseSkill(skill.Id)) return false;
+            switch (skill.Kind)
+            {
+                case "damage":
+                    var hit = battle.ExpectedSkillHit(skill);
+                    return hit != null && !hit.Absorbed && hit.PerHit > 0;
+                case "heal": return p.Hp < p.MaxHp * 0.5;
+                case "buff": return battle.Turn == 0;
+                case "mana": return p.Mp < p.MaxMp * 0.5;
+                default: return false;
+            }
+        }
 
         /// <summary>The family book and the Ward of an element that this class can read (skill ids).</summary>
         public static List<string> ElementBooks(string classId, string element) =>
@@ -121,7 +230,7 @@ namespace Drakepg.Rules
                 Known = player.KnowsSkill(skill.Id),
                 Group = group,
                 Level = level,
-                Sources = group == "level" ? new List<string> { $"Level {level}" } : BookSources(skill.Id),
+                Sources = group == "level" ? LevelSources(player, skill, level) : BookSources(skill.Id),
             };
             var levelIds = new HashSet<string>(cls.Skills.Select(s => s.SkillId));
             var list = new List<Entry>();
@@ -129,8 +238,32 @@ namespace Drakepg.Rules
             list.AddRange(cls.Books.Select(id => Make(Db.Skill(id), "class", ReadLevelOf(Db.Skill(id)))));
             list.AddRange(Db.Data.Elements.Select(e => Db.Skill(e + "_" + cls.Family)).Where(s => !levelIds.Contains(s.Id))
                 .Select(s => Make(s, "family", ReadLevelOf(s))));
-            list.AddRange(Db.Data.Skills.Where(s => s.ClassId == null).Select(s => Make(s, "generic", ReadLevelOf(s))));
+            // The data's read level as before: level skills sit here too, and their class level would move the hint's "Level N".
+            list.AddRange(Db.Data.Skills.Where(s => s.ClassId == null).Select(s => Make(s, "generic", s.ReadLevel ?? 1)));
             return list;
+        }
+
+        /// <summary>
+        /// Where a level skill comes from for this hero: "Level 6" (its book comes then); "its book is in your bag" when
+        /// held; once the level is reached but the book isn't out yet, what it waits for (a book to read, or won fights).
+        /// </summary>
+        static List<string> LevelSources(Player player, SkillDef skill, int level)
+        {
+            string Line()
+            {
+                if (level <= 1 || player.KnowsSkill(skill.Id)) return $"Level {level}";
+                var book = BookId(skill.Id);
+                if (player.CountItem(book) > 0) return $"Level {level}: its book is in your bag";
+                if (player.Data.Bank.Items.Any(e => e.ItemId == book)) return $"Level {level}: its book is in your bank";
+                if (level > player.Level) return $"Level {level}";
+                var held = HeldLevelBook(player);
+                if (held != null) return $"Level {level}: after you read {held.Name}";
+                var next = NextLevelSkill(player);
+                if (next != null && next.SkillId != skill.Id) return $"Level {level}: after {Db.Skill(next.SkillId).Name}";
+                var wait = player.Data.BookWait;
+                return wait > 0 ? $"Level {level}: in {wait} more won fight{(wait > 1 ? "s" : "")}" : $"Level {level}: on your way";
+            }
+            return new List<string> { Line() };
         }
 
         static Dictionary<string, List<string>> sourceIndex;
@@ -141,7 +274,7 @@ namespace Drakepg.Rules
         {
             if (sourceIndex == null || indexedData != Db.Data) BuildSources();
             if (sourceIndex.TryGetValue(skillId, out var found) && found.Count > 0) return found;
-            return new List<string> { ReadLevelOf(Db.Skill(skillId)) >= 20 ? "Class quest at level 20 (later)" : "Later in the story" };
+            return new List<string> { ReadLevelOf(Db.Skill(skillId)) >= 20 ? "A class quest at level 20" : "Later in the story" };
         }
 
         static void BuildSources()

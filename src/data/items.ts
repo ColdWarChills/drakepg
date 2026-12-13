@@ -5,7 +5,16 @@ import { ELEMENT_COLORS, ELEMENTS } from './elements';
 import { EQUIPMENT } from './equipment';
 import { HUNT_ITEMS } from './guild';
 import { SKILLS } from './skills';
+import { STATUSES } from './statuses';
 import type { BookDef, ItemDef, SkillDef } from './types';
+
+/** A skill's status payoff as a sentence for its book (the game's skill text builds the same one, `SkillUi.PayoffLine`). */
+function payoffText(skill: SkillDef): string {
+  if (!skill.payoff) return '';
+  const status = STATUSES.find((s) => s.id === skill.payoff!.status)!.name;
+  const size = skill.payoff.bonus === 1 ? 'Double' : `+${Math.round(skill.payoff.bonus * 100)}%`;
+  return ` ${size} damage on a target with ${status}.`;
+}
 
 /** Level skills are learned by leveling; every other skill comes as a book. */
 const LEVEL_SKILLS = new Set(CLASSES.flatMap((c) => c.skills.map((s) => s.skillId)));
@@ -25,13 +34,32 @@ function book(skill: SkillDef): BookDef {
     type: 'book',
     skillId: skill.id,
     name: `${skill.name} Book`,
-    description: `Teaches ${skill.name} (${cls ? `${cls.name} only` : 'any class'}, level ${level}): ${skill.description}${skill.tip ? ` ${skill.tip}` : ''}`,
+    description: `Teaches ${skill.name} (${cls ? `${cls.name} only` : 'any class'}, level ${level}): ${skill.description}${skill.tip ? ` ${skill.tip}` : ''}${payoffText(skill)}`,
     price: BALANCE.books.price * level * (classBook ? 2 : 1),
     iconColor: element ? ELEMENT_COLORS[element][1] : 0x8d6e63,
   };
 }
 
-export const BOOKS: BookDef[] = SKILLS.filter((s) => !LEVEL_SKILLS.has(s.id)).map(book);
+/**
+ * A level skill's book (above level 1): handed over one at a time once the level is reached (src/game/Books.ts
+ * `handOverLevelBook`). It is never sold, bought or dropped, so it has no price. The Lv 1 skill needs none.
+ */
+function levelBook(skill: SkillDef, className: string, level: number): BookDef {
+  return {
+    id: `book_${skill.id}`,
+    type: 'book',
+    skillId: skill.id,
+    name: `${skill.name} Book`,
+    description: `Teaches ${skill.name} (${className}, level ${level}): ${skill.description}${skill.tip ? ` ${skill.tip}` : ''}${payoffText(skill)}`,
+    price: 0,
+    iconColor: 0x8d6e63,
+  };
+}
+
+export const BOOKS: BookDef[] = [
+  ...SKILLS.filter((s) => !LEVEL_SKILLS.has(s.id)).map(book),
+  ...CLASSES.flatMap((c) => c.skills.filter((s) => s.level > 1).map((s) => levelBook(SKILLS.find((k) => k.id === s.skillId)!, c.name, s.level))),
+];
 
 export const ITEMS: ItemDef[] = [
   // Consumables
@@ -115,6 +143,37 @@ export const ITEMS: ItemDef[] = [
     size: 0.3,
     stats: { dex: 1 },
     kind: 'dagger',
+  },
+
+  // The block fight's found weapons (src/data/blocks.ts): they hit like the starting sword and staff. In no shop or loot.
+  {
+    id: 'briar_axe',
+    type: 'weapon',
+    tier: 1,
+    name: 'Briar Axe',
+    description: 'Found on the Thornwood road. Slow and heavy.',
+    price: 10,
+    damage: [4, 7],
+    damageType: 'melee',
+    art: 'wpn_snowmaw_cleaver',
+    grip: 0.8,
+    size: 0.7,
+    kind: 'axe',
+  },
+  {
+    id: 'briar_wand',
+    type: 'weapon',
+    tier: 1,
+    name: 'Briar Wand',
+    description: 'Found on the Thornwood road. Quick and light.',
+    price: 15,
+    // The worn staff's [4, 7] in both hands (x1.25), held in one.
+    damage: [5, 9],
+    damageType: 'magic',
+    art: 'wpn_ember_wand',
+    grip: 0.78,
+    size: 0.45,
+    kind: 'wand',
   },
 
   // Shop weapons
@@ -502,6 +561,7 @@ export const ITEMS: ItemDef[] = [
   // Armor
   {
     id: 'travel_garb',
+    kit: 'f',
     type: 'armor',
     tier: 1,
     name: "Traveler's Garb",
@@ -512,6 +572,7 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: 'novice_robe',
+    kit: 'd',
     type: 'armor',
     tier: 1,
     name: 'Novice Robe',
@@ -530,9 +591,13 @@ export const ITEMS: ItemDef[] = [
     iconColor: 0x8a5a32,
     defense: { melee: 6, pierce: 7, magic: 3 },
     stats: { end: 1 },
+    kit: 'c',
+    set: 'leather',
   },
   {
     id: 'apprentice_robe',
+    kit: 'd',
+    set: 'apprentice',
     type: 'armor',
     tier: 1,
     name: 'Apprentice Robe',
@@ -558,6 +623,7 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: 'reedweave_robe',
+    kit: 'd',
     type: 'armor',
     tier: 2,
     name: 'Reedweave Robe',
@@ -578,9 +644,11 @@ export const ITEMS: ItemDef[] = [
     defense: { melee: 9, pierce: 10, magic: 5 },
     resists: { water: 15 },
     stats: { end: 1 },
+    kit: 'c',
   },
   {
     id: 'stormweave_robe',
+    kit: 'd',
     type: 'armor',
     tier: 2,
     name: 'Stormweave Robe',
@@ -667,10 +735,12 @@ export const ITEMS: ItemDef[] = [
     price: 620,
     iconColor: 0x607d8b,
     defense: { melee: 15, pierce: 15, magic: 6 },
+    kit: 'b',
     stats: { end: 2 },
   },
   {
     id: 'fleecewool_robe',
+    kit: 'd',
     type: 'armor',
     tier: 3,
     name: 'Fleecewool Robe',
@@ -799,9 +869,11 @@ export const ITEMS: ItemDef[] = [
     defense: { melee: 13, pierce: 13, magic: 7 },
     resists: { ice: 15 },
     stats: { end: 1 },
+    kit: 'c',
   },
   {
     id: 'galeweave_robe',
+    kit: 'd',
     type: 'armor',
     tier: 3,
     name: 'Galeweave Robe',

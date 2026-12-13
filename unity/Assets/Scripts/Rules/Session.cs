@@ -26,15 +26,48 @@ namespace Drakepg.Rules
         public string RoomId;
         public List<RoamingMonster> Monsters = new List<RoamingMonster>();
         public int FightingUid;
+        /// <summary>When the fight began (real seconds): the room's refill clock stops for the fight.</summary>
+        public double At;
     }
 
-    /// <summary>A room as you left it: who was still alive, and when you walked out.</summary>
+    /// <summary>A room as you left it: who was still alive, and when its next monster is due.</summary>
     public class RoomMemory
     {
         public List<RoamingMonster> Monsters = new List<RoamingMonster>();
         public Chest Chest;
-        /// <summary>Seconds (game clock) when you left.</summary>
-        public double LeftAt;
+        /// <summary>The room's refill clock (real seconds): when its next monster wanders back. Null while it is full.</summary>
+        public double? RefillAt;
+    }
+
+    /// <summary>
+    /// A fight room refills one monster per `BALANCE.respawnSeconds` while you stand in it or are away (the clock stops
+    /// during a fight from it: RoomScreen moves it on by the fight's length).
+    /// One clock per room: it starts when the room drops below its count, each tick brings one monster back, and it
+    /// stops once the room is full again.
+    /// </summary>
+    public static class RoomRefill
+    {
+        /// <summary>
+        /// How many monsters come back at `now` for a room holding `have` of `count`, moving the clock `dueAt` on
+        /// (several when the clock was left behind: every whole interval that passed, never above the count).
+        /// </summary>
+        public static int Step(ref double? dueAt, double now, int have, int count, double seconds)
+        {
+            if (count <= 0 || seconds <= 0)
+            {
+                dueAt = null;
+                return 0;
+            }
+            var add = 0;
+            if (have < count && dueAt is double due && due <= now)
+            {
+                add = System.Math.Min(count - have, 1 + (int)System.Math.Floor((now - due) / seconds));
+                dueAt = due + add * seconds;
+            }
+            if (have + add >= count) dueAt = null;
+            else if (dueAt == null) dueAt = now + seconds;
+            return add;
+        }
     }
 
     /// <summary>The character being played plus transient world state. A port of src/game/session.ts.</summary>

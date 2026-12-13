@@ -11,7 +11,7 @@ import { db, validateData } from '../src/data/db';
 import type { ClassId, MonsterDef, QuestDef, RankId, RoomDef, SkillDef, StatKey } from '../src/data/types';
 import { ROOMS } from '../src/data/world';
 import { Battle } from '../src/game/Battle';
-import { makeElite, rollElite } from '../src/game/Elites';
+import { eliteAllowed, makeElite, rollElite } from '../src/game/Elites';
 import { featureOn } from '../src/game/Features';
 import {
   activeHunts,
@@ -32,10 +32,11 @@ import {
 import { rollGear, type Gear, type GearDef } from '../src/game/Items';
 import { emptyEquipment, Player } from '../src/game/Player';
 import { learnBooks, pickLoadout, readAll } from './bookplay';
-import { acceptQuest, questStarted, questStatus, questWantsElite, recordKill, turnInQuest } from '../src/game/Quests';
+import { handOverLevelBook, wonFight } from '../src/game/Books';
+import { acceptQuest, isBossQuest, questStarted, questWantsElite, recordKill, turnInQuest } from '../src/game/Quests';
 import { visitRoom } from '../src/game/Travel';
 import { chance, seeded, weightedPick, type Rng } from '../src/game/rng';
-import { isGuard, recordGuard, roomBoss } from '../src/game/Travel';
+import { exitOpen, isGuard, recordGuard, roomBoss } from '../src/game/Travel';
 
 const RUNS = Number(process.argv[2] ?? 10);
 
@@ -117,6 +118,9 @@ const CHAPTERS: Chapter[] = [
     quests: [],
   },
 ];
+/** The Guild rank the bot climbs to before a boss: the story's old rank gates, kept as the bots' pacing. */
+const RANK_BEFORE: Record<string, RankId> = { heart_of_thorns: 'E', mother_of_the_mire: 'D', the_old_one: 'C' };
+
 // Quests in order, split where a chapter ends.
 {
   let i = 1;
@@ -145,6 +149,12 @@ class Run {
   fights = 0;
   losses = 0;
   bossLevels: string[] = [];
+  /** Per boss (and gate guard) met, in order: the level skills the hero knew (level books come one at a time, save v23). */
+  bossSkills: string[][] = [];
+  /** Won fights between a level book's hand-over and the one before it. */
+  bookGaps: number[] = [];
+  private winsAtLastBook = 0;
+  private wins = 0;
   potion = 'health_potion';
   weapons: Gear[] = [];
 
@@ -169,8 +179,11 @@ class Run {
     while (queue.length) {
       const id = queue.shift()!;
       if (id === to) break;
-      for (const e of db.room(id).exits) {
+      const room = db.room(id);
+      for (const e of room.exits) {
         if (prev.has(e.to) || (e.requiresQuest && !questStarted(this.p, e.requiresQuest))) continue;
+        // A way held by a story boss is shut until it's killed (a gate guard's is walked through: entering fights it).
+        if (e.guarded && !isGuard(room) && !exitOpen(this.p, room, e)) continue;
         prev.set(e.to, id);
         queue.push(e.to);
       }
@@ -222,6 +235,7 @@ class Run {
   guard(room: RoomDef, monsterId: string): void {
     const def = db.monster(monsterId);
     this.bossLevels.push(`${def.name} L${def.level}: hero L${this.p.level}`);
+    this.bossSkills.push(this.levelSkillsKnown());
     for (let tries = 0; tries < 10; tries++) {
       if (this.battle(def, 2).state === 'victory') {
         this.gain(def.xp);
@@ -236,7 +250,7 @@ class Run {
   spawn(room: RoomDef): Roamer {
     const zone = db.zone(room.zoneId!);
     const monsterId = weightedPick(this.rng, zone.encounters, (e) => e.weight).monsterId;
-    const elite = featureOn(this.p, 'elites') ? rollElite(this.rng, questWantsElite(this.p) || huntWantsElite(this.p)) : undefined;
+    const elite = featureOn(this.p, 'elites') && eliteAllowed(db.monster(monsterId), this.p.level) ? rollElite(this.rng, questWantsElite(this.p) || huntWantsElite(this.p)) : undefined;
     return { monsterId, elite };
   }
 
@@ -260,7 +274,27 @@ class Run {
     }
     this.fights++;
     this.clock += TIME.fight + turns * TIME.turn;
+    if (b.state === 'victory') this.afterWin();
     return b;
+  }
+
+  /**
+   * A fight won: one less to wait, then back in the room the level book that is due is handed over and read at once
+   * (a player who reads every book the moment it comes; the 4-fight wait is real).
+   */
+  afterWin(): void {
+    this.wins++;
+    wonFight(this.p);
+    if (handOverLevelBook(this.p)) {
+      this.bookGaps.push(this.wins - this.winsAtLastBook);
+      this.winsAtLastBook = this.wins;
+      readAll(this.p);
+    }
+  }
+
+  /** The class's level skills the hero knows now (the level 1 skill included). */
+  levelSkillsKnown(): string[] {
+    return this.p.classDef.skills.filter((s) => this.p.knowsSkill(s.skillId)).map((s) => db.skill(s.skillId).name);
   }
 
   fight(room: RoomDef, r: Roamer): void {
@@ -288,6 +322,7 @@ class Run {
     this.walkTo(roomId);
     const def = db.monster(monsterId);
     this.bossLevels.push(`${def.name} L${def.level}: hero L${this.p.level}`);
+    this.bossSkills.push(this.levelSkillsKnown());
     for (let tries = 0; tries < 10; tries++) {
       if (this.battle(def, 3).state === 'victory') {
         this.gain(def.xp);
@@ -329,17 +364,25 @@ class Run {
     this.weapons = [p.data.equipment.weapon!, ...(spare ? [p.makeGear(spare, { rolls: rollGear(db.item(spare) as GearDef, undefined, 0) })] : [])];
   }
 
-  /** Talk to the giver, do the job, come back. A rank gate first sends it to the Guild. */
+  /**
+   * Do the job and turn it in. Before a boss it climbs the Guild to the rank the story used to ask for there (its own
+   * pacing, so runs compare with the old ones). A boss is killed without taking its quest (the kill counts); an errand
+   * is taken from the giver first.
+   */
   quest(q: QuestDef): void {
-    if (questStatus(this.p, q) === 'rank') this.guild(q.requiresRank!);
+    const rank = q.requiresRank ?? RANK_BEFORE[q.id];
+    if (rank && !hasRank(this.p, rank)) this.guild(rank);
     const giver = ROOMS.find((r) => r.npcs.some((n) => n.id === q.giver))!;
-    this.walkTo(giver.id);
-    acceptQuest(this.p, q);
-    this.clock += TIME.offer;
     const o = q.objective;
-    const bossRoom = o.kind === 'kill' && o.monsterId ? ROOMS.find((r) => r.boss?.monsterId === o.monsterId) : undefined;
+    const bossRoom = isBossQuest(q) ? ROOMS.find((r) => r.boss?.questId === q.id) : undefined;
     if (bossRoom) this.boss(bossRoom.id, bossRoom.boss!.monsterId);
-    else this.farm(q);
+    else {
+      this.walkTo(giver.id);
+      acceptQuest(this.p, q);
+      this.clock += TIME.offer;
+      this.farm(q);
+    }
+    if (o.kind === 'kill' && (this.p.data.quests[q.id]?.count ?? 0) < o.count) throw new Error(`${q.id} not done after its fight`);
     this.walkTo(giver.id);
     if (!turnInQuest(this.p, q)) throw new Error(`Could not turn in ${q.id}`);
     this.clock += TIME.turnIn;
@@ -378,7 +421,11 @@ class Run {
       // Most rank points for the least fighting; Elite bounties only when nothing else is up.
       const work = (h: Hunt) => (h.kind === 'gather' ? h.count / BALANCE.guild.gatherChance : h.kind === 'elite' ? 40 : h.count);
       const board = this.p.data.guild.board.map((k) => huntDef(k)!).sort((a, b) => huntPoints(this.p, b) * 20 - work(b) - (huntPoints(this.p, a) * 20 - work(a)));
-      for (const h of board) if (canTakeHunt(this.p)) takeHunt(this.p, h.key);
+      // Hunts whose foe is far above the hero stay on the board (the Fen and the pass are open from town now).
+      const foe = (h: Hunt) => (h.monsterId ? db.monster(h.monsterId).level : Math.max(...db.zone(h.zoneId!).encounters.map((e) => db.monster(e.monsterId).level)));
+      let fits = board.filter((h) => foe(h) <= this.p.level + 2);
+      if (fits.length === 0) fits = [...board].sort((a, b) => foe(a) - foe(b)).slice(0, 1);
+      for (const h of fits) if (canTakeHunt(this.p)) takeHunt(this.p, h.key);
       for (const a of activeHunts(this.p)) {
         const h = a.hunt;
         const wants = (room: RoomDef) =>
@@ -482,8 +529,10 @@ validateData();
 for (const line of checkExits()) console.log(`WARNING: ${line}`);
 
 const classes: ClassId[] = ['warrior', 'mage', 'rogue'];
-type Totals = { minutes: number; fights: number; losses: number; levelIn: number; levelOut: number; hunts: number; rank: number; bosses: string[][] };
+type Totals = { minutes: number; fights: number; losses: number; levelIn: number; levelOut: number; hunts: number; rank: number; bosses: string[][]; skills: string[][] };
 const totals = new Map<string, Totals[]>();
+/** Won fights between two level books' hand-overs, per class (all runs). */
+const gaps = new Map<ClassId, number[]>();
 const rng = seeded(1234);
 for (const classId of classes) {
   for (let run = 0; run < RUNS; run++) {
@@ -493,6 +542,7 @@ for (const classId of classes) {
     for (const ch of CHAPTERS) {
       const start = { clock: bot.clock, fights: bot.fights, losses: bot.losses, level: p.level, hunts: p.data.guild.done };
       bot.bossLevels = [];
+      bot.bossSkills = [];
       bot.outfit(ch.gear[classId], ch.spare?.[classId]);
       bot.potion = ch.potion;
       // The hero starts in the first room of the road: its pests count too.
@@ -511,9 +561,11 @@ for (const classId of classes) {
         hunts: p.data.guild.done - start.hunts,
         rank: p.data.guild.rank,
         bosses: [bot.bossLevels],
+        skills: bot.bossSkills,
       };
       totals.set(`${ch.name}|${classId}`, [...(totals.get(`${ch.name}|${classId}`) ?? []), t]);
     }
+    gaps.set(classId, [...(gaps.get(classId) ?? []), ...bot.bookGaps.slice(1)]);
   }
 }
 
@@ -534,4 +586,27 @@ for (const ch of CHAPTERS) {
         (bosses.length ? `; ${bosses.join(', ')}` : ''),
     );
   }
+}
+
+// Level skills arrive as books, one at a time (save v23): the bot reads each the moment it comes, and the next waits for
+// BALANCE.books.levelWait won fights. What the hero knew of the class's level skills at each boss and gate guard.
+console.log(`
+Level skills known at each boss (books read at once, the next after ${BALANCE.books.levelWait} won fights): fewest-most of the class's 6, and the usual set`);
+for (const ch of CHAPTERS) {
+  for (const classId of classes) {
+    const ts = totals.get(`${ch.name}|${classId}`)!;
+    const cells = ts[0].bosses[0].map((label, i) => {
+      const sets = ts.map((t) => t.skills[i] ?? []);
+      const counts = sets.map((x) => x.length);
+      const tally = new Map<string, number>();
+      for (const x of sets) tally.set(x.join(', '), (tally.get(x.join(', ')) ?? 0) + 1);
+      const usual = [...tally.entries()].sort((a, b) => b[1] - a[1])[0][0];
+      return `${label.split(': ')[0]}: ${Math.min(...counts)}-${Math.max(...counts)} (${usual})`;
+    });
+    if (cells.length) console.log(`  ${ch.name.padEnd(10)} ${classId.padEnd(8)} ${cells.join('; ')}`);
+  }
+}
+for (const classId of classes) {
+  const g = gaps.get(classId) ?? [];
+  if (g.length) console.log(`  won fights between level books, ${classId}: average ${avg(g).toFixed(1)}, fewest ${Math.min(...g)}, most ${Math.max(...g)}`);
 }

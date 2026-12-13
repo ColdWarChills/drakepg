@@ -18,6 +18,14 @@ export function rollElite(rng: Rng = defaultRng, questWantsOne = false): string 
   return list[randInt(rng, 0, list.length - 1)].id;
 }
 
+/**
+ * May this monster spawn as an Elite for a hero of `heroLevel`? Every monster's Elite waits until the hero has reached
+ * the Elite's level (its level + `BALANCE.elite.levels`), so an Elite is never above the hero.
+ */
+export function eliteAllowed(def: MonsterDef, heroLevel: number): boolean {
+  return heroLevel >= def.level + BALANCE.elite.levels;
+}
+
 /** Only an affix's own effects on `def` (a tower twist): no Elite size-up, rewards or name change. */
 export function applyAffix(def: MonsterDef, affixId: string): MonsterDef {
   const a = db.affix(affixId);

@@ -10,7 +10,7 @@ namespace Drakepg.EditorTools
     /// <summary>
     /// A bot that plays the whole game on the game's own rules, like a player with no help (scripts/pace.ts gives its bot
     /// the gear and books; this one pays): it starts with a new hero's 30 g, buys gear, books and potions in town, keeps
-    /// its HP and MP between fights (campfires and inns heal, potions cost gold), wakes at the inn when it loses, equips
+    /// its HP and MP between fights (campfires and inns heal, potions cost gold), wakes by a campfire when it loses (Travel.Die), equips
     /// better drops, sells the rest and reads the books it finds. Quests, bosses and Guild ranks as in pace.ts. It plays
     /// carefully: heals to 80% before Tough monsters, Elites and bosses, holds the bag weapon a monster resists least,
     /// walks around a monster that beat it twice, and puts spare gold into reworking its gear at the shop counter.
@@ -35,6 +35,8 @@ namespace Drakepg.EditorTools
 
         public class Stats
         {
+            /// <summary>Potions drunk in fights (Potions counts those between fights too).</summary>
+            public double FightPotions;
             public double Minutes, Fights, Deaths, Flees, Rests, Potions, LevelIn, LevelOut, GoldOut, Gear, Books, PotionGold, Inn, Read, Lost, Rework, Anchors, Avoided;
             /// <summary>The tower: best floor at the chapter's end, fights and losses there, marks earned, gold the vendor took, farming rounds when stuck.</summary>
             public double TowerBest, TowerFights, TowerLosses, Marks, VendorGold, TowerFarms;
@@ -47,12 +49,16 @@ namespace Drakepg.EditorTools
             public List<string> Bought = new List<string>();
             public string Kit;
             public double Sold;
+            /// <summary>Gold carried at each boss's first try ("The Thornheart" -> gold), and gold a lost fight took (Travel.Die).</summary>
+            public Dictionary<string, double> BossGold = new Dictionary<string, double>();
+            public double GoldLost;
         }
 
         class RoomState
         {
             public List<(string monster, string elite)> Monsters = new List<(string, string)>();
-            public double LeftAt;
+            /// <summary>The room's refill clock (RoomRefill, bot seconds): when the next monster wanders back. Null while full.</summary>
+            public double? RefillAt;
         }
 
         class Bot
@@ -87,8 +93,9 @@ namespace Drakepg.EditorTools
                     var room = Db.Room(id);
                     foreach (var e in room.Exits)
                     {
-                        // A guarded exit counts: walking in fights the guard first.
+                        // A gate guard's exit counts: walking in fights the guard first. One held by a story boss is shut until it's killed.
                         if (prev.ContainsKey(e.To) || (e.RequiresQuest != null && !Quests.Started(P, e.RequiresQuest))) continue;
+                        if (e.Guarded && !Travel.IsGuard(room) && !Travel.ExitOpen(P, room, e)) continue;
                         prev[e.To] = id;
                         queue.Enqueue(e.To);
                     }
@@ -118,17 +125,11 @@ namespace Drakepg.EditorTools
                 var steps = Route(to) ?? throw new Exception($"No way from {Here} to {to}");
                 foreach (var id in steps)
                 {
-                    Leave();
                     Here = id;
                     Clock += T.Room;
                     Travel.VisitRoom(P, id);
                 }
                 Arrive();
-            }
-
-            void Leave()
-            {
-                if (rooms.TryGetValue(Here, out var prev)) prev.LeftAt = Clock;
             }
 
             /// <summary>Things done in any room on arrival: rest at a campfire, shop in town.</summary>
@@ -145,10 +146,8 @@ namespace Drakepg.EditorTools
             }
 
             /// <summary>Step into a room: first-visit scene, rest or shop, then fight what roams there.</summary>
-            public void Enter(string id, bool farming = false)
+            public void Enter(string id)
             {
-                Leave();
-                if (farming && rooms.TryGetValue(id, out var next)) Clock = Math.Max(Clock, next.LeftAt + Db.B.RespawnSeconds - T.Room);
                 Here = id;
                 Clock += T.Room;
                 Travel.VisitRoom(P, id);
@@ -165,19 +164,53 @@ namespace Drakepg.EditorTools
                 var zone = Db.Zone(room.ZoneId);
                 if (!rooms.TryGetValue(id, out var state))
                 {
-                    state = new RoomState { LeftAt = Clock };
+                    state = new RoomState();
                     for (int i = 0; i < room.MonsterCount; i++) state.Monsters.Add(Spawn(zone, state));
                     rooms[id] = state;
                     if (!Chest(room, true)) return;
                 }
                 else
                 {
+                    // The room's clock ran while the bot was away: what came back, and a chest if it filled up.
                     var missing = room.MonsterCount.Value - state.Monsters.Count;
-                    var back = (int)Math.Floor((Clock - state.LeftAt) / Db.B.RespawnSeconds);
-                    for (int i = Math.Min(back, missing); i > 0; i--) state.Monsters.Add(Spawn(zone, state));
+                    var back = Refill(room, state);
                     if (missing > 0 && back >= missing && !Chest(room, false)) return;
                 }
-                while (state.Monsters.Count > 0)
+                FightHere(room, state);
+            }
+
+            /// <summary>Farm where you stand: wait for the room's next monster (it refills while you are in it), then fight.</summary>
+            void Stay()
+            {
+                var room = Db.Room(Here);
+                if (!rooms.TryGetValue(Here, out var state))
+                {
+                    Enter(Here);
+                    return;
+                }
+                // Ones already standing there (back during the last round's fights) are fought at once; else wait for the next.
+                if (state.Monsters.Count == 0 && state.RefillAt is double due) Clock = Math.Max(Clock, due);
+                Refill(room, state);
+                FightHere(room, state);
+            }
+
+            /// <summary>Run the room's refill clock (RoomRefill) up to now; returns how many monsters came back.</summary>
+            int Refill(RoomDef room, RoomState state)
+            {
+                var add = RoomRefill.Step(ref state.RefillAt, Clock, state.Monsters.Count, room.MonsterCount ?? 0, Db.B.RespawnSeconds);
+                var zone = Db.Zone(room.ZoneId);
+                for (int i = 0; i < add; i++) state.Monsters.Add(Spawn(zone, state));
+                return add;
+            }
+
+            /// <summary>
+            /// Fight the monsters that were roaming when the bot got here. Ones that wander back meanwhile join the room
+            /// (the clock keeps running) but are left for the next visit or farming round, as a player walks past them.
+            /// </summary>
+            void FightHere(RoomDef room, RoomState state)
+            {
+                var id = room.Id;
+                for (var left = state.Monsters.Count; left > 0 && state.Monsters.Count > 0; )
                 {
                     var (monster, elite) = state.Monsters[0];
                     var def = Db.Monster(monster);
@@ -186,15 +219,23 @@ namespace Drakepg.EditorTools
                     var careful = def.Tough || elite != null;
                     if (!ReadyToFight(careful ? 0.8 : 0.5)) Retreat(careful ? 0.8 : 0.5);
                     var b = Battle(def, room.ZoneId);
+                    // The clock ran during the fight (this one still counted until it fell); it starts if the room is now short.
+                    void Gone()
+                    {
+                        Refill(room, state);
+                        state.Monsters.RemoveAt(0);
+                        left--;
+                        Refill(room, state);
+                    }
                     if (b.State == "victory")
                     {
-                        state.Monsters.RemoveAt(0);
+                        Gone();
                         continue;
                     }
                     // Ran from it, or it won twice in a row: a player walks around that one from now on.
                     if (b.State == "fled" || (lostTo == (id, monster, elite) && b.State == "defeat"))
                     {
-                        state.Monsters.RemoveAt(0);
+                        Gone();
                         S.Avoided++;
                         lostTo = default;
                     }
@@ -208,7 +249,7 @@ namespace Drakepg.EditorTools
             {
                 var monsterId = rng.WeightedPick(zone.Encounters, e => e.Weight).MonsterId;
                 var elites = state.Monsters.Count(m => m.elite != null);
-                var elite = Features.On(P, "elites") && elites < Db.B.Elite.MaxPerRoom
+                var elite = Features.On(P, "elites") && Monsters.EliteAllowed(Db.Monster(monsterId), P.Level) && elites < Db.B.Elite.MaxPerRoom
                     ? Monsters.RollElite(rng, Quests.WantsElite(P) || Guild.HuntWantsElite(P))
                     : null;
                 return (monsterId, elite);
@@ -257,16 +298,17 @@ namespace Drakepg.EditorTools
                         Travel.RecordGuard(P, Here, def.Id);
                         Quests.RecordKill(P, def);
                         Guild.RecordHuntKill(P, def);
+                        // Level skills come as books one at a time (save v23): back in the room the due one is handed
+                        // over, and the bot reads it at once.
+                        Books.WonFight(P);
+                        if (Books.HandOverLevelBook(P) != null) ReadAll();
                         break;
                     case "defeat":
                         S.Deaths++;
                         var hunted = Guild.ActiveHunts(P).Any(h => !h.Ready && h.Hunt.MonsterId == def.Id);
                         var killer = $"{def.Name} L{def.Level} vs hero L{P.Level} ({P.Weapon?.Id}{(P.WeaponElement != null ? " " + P.WeaponElement : "")}){(hunted ? " hunting it" : "")}";
                         S.Killers[killer] = (S.Killers.TryGetValue(killer, out var k) ? k : 0) + 1;
-                        P.RestoreFull();
-                        var wake = Db.Room(Here).WakeAt ?? Db.Data.InnSpawn;
-                        Leave();
-                        Here = wake.RoomId;
+                        S.GoldLost += WakeAfterLoss(P, Here, def.Id, out Here);
                         Clock += T.Wake;
                         Travel.VisitRoom(P, Here);
                         Arrive();
@@ -285,6 +327,17 @@ namespace Drakepg.EditorTools
                 var skills = p.CarriedSkills.Where(s => b.CanUseSkill(s.Id)).ToList();
                 var heal = skills.FirstOrDefault(s => s.Kind == "heal");
                 var hpPct = p.Hp / p.MaxHp;
+                // The bots' one potion policy (the same as scripts/sim.ts `drinkPotion`): items ready (not resting,
+                // Balance.ItemRest), and HP under 35% or the potion's whole heal fits: drink it. An item never ends the
+                // turn, so the bot then still acts.
+                if (BestPotion("hp") is string drink && b.CanUseItem(drink) && (hpPct < 0.35 || p.MaxHp - p.Hp >= Db.Item(drink).Restore.Hp.Value))
+                {
+                    b.UseItem(drink);
+                    S.Potions++;
+                    S.FightPotions++;
+                    if (!b.IsOver) Act(b);
+                    return;
+                }
                 if (b.Charging != null)
                 {
                     if (heal != null && hpPct < 0.6) { b.UseSkill(heal.Id); return; }
@@ -294,13 +347,6 @@ namespace Drakepg.EditorTools
                 if (hpPct < 0.35)
                 {
                     if (heal != null) { b.UseSkill(heal.Id); return; }
-                    var potion = BestPotion("hp");
-                    if (potion != null && b.CanUseItem(potion))
-                    {
-                        b.UseItem(potion);
-                        S.Potions++;
-                        return;
-                    }
                     if (hpPct < 0.2 && b.CanFlee && b.Enemy.Hp / b.Enemy.MaxHp > 0.3) { b.Flee(); return; }
                 }
                 var reserve = heal != null ? 0 : p.CarriedSkills.FirstOrDefault(s => s.Kind == "heal")?.MpCost ?? 0;
@@ -392,6 +438,7 @@ namespace Drakepg.EditorTools
             bool Guard(RoomDef room, string monsterId)
             {
                 var def = Db.Monster(monsterId);
+                S.BossGold[def.Name] = P.Gold;
                 for (int tries = 1; tries <= 10; tries++)
                 {
                     if (!ReadyToFight(0.8)) Retreat(0.8);
@@ -414,11 +461,15 @@ namespace Drakepg.EditorTools
                 {
                     WalkTo(roomId);
                     Retreat(0.8);
+                    if (tries == 1) S.BossGold[def.Name] = P.Gold;
                     if (Battle(def, Db.Room(roomId).ZoneId).State == "victory")
                     {
                         S.Bosses.Add($"{def.Name} L{def.Level}: {tries} {(tries == 1 ? "try" : "tries")} at L{P.Level}");
                         return;
                     }
+                    // A loss wakes it by the fire next to the boss: like a player, it goes back to town to stock up
+                    // (and fights its way back) rather than throw itself at the boss again as it is.
+                    if (P.Data.LastTown != null) WalkTo(P.Data.LastTown);
                 }
                 throw new Exception($"Stuck on {def.Name} at L{P.Level}");
             }
@@ -717,17 +768,29 @@ namespace Drakepg.EditorTools
 
             // --- Quests and the Guild (pace.ts) ---
 
+            /// <summary>The Guild rank the bot climbs to before a boss: the story's old rank gates, kept as the bots' pacing (as in pace.ts).</summary>
+            static readonly Dictionary<string, string> RankBefore = new Dictionary<string, string>
+            {
+                ["heart_of_thorns"] = "E", ["mother_of_the_mire"] = "D", ["the_old_one"] = "C",
+            };
+
+            /// <summary>Do the job and turn it in. A boss is killed without taking its quest (the kill counts); an errand is taken first.</summary>
             public void Quest(QuestDef q)
             {
-                if (Quests.Status(P, q) == "rank") GuildUntil(q.RequiresRank);
+                var rank = q.RequiresRank ?? (RankBefore.TryGetValue(q.Id, out var r0) ? r0 : null);
+                if (rank != null && !Guild.HasRank(P, rank)) GuildUntil(rank);
                 var giver = Db.Data.Rooms.First(r => r.Npcs.Any(n => n.Id == q.Giver));
-                WalkTo(giver.Id);
-                Quests.Accept(P, q);
-                Clock += T.Offer;
                 var o = q.Objective;
-                var bossRoom = o.Kind == "kill" && o.MonsterId != null ? Db.Data.Rooms.FirstOrDefault(r => r.Boss?.MonsterId == o.MonsterId) : null;
+                var bossRoom = Quests.IsBossQuest(q) ? Db.Data.Rooms.First(r => r.Boss?.QuestId == q.Id) : null;
                 if (bossRoom != null) Boss(bossRoom.Id, bossRoom.Boss.MonsterId);
-                else Farm(q);
+                else
+                {
+                    WalkTo(giver.Id);
+                    Quests.Accept(P, q);
+                    Clock += T.Offer;
+                    Farm(q);
+                }
+                if (Quests.Status(P, q) != "ready") throw new Exception($"{q.Id} is {Quests.Status(P, q)} after its fight");
                 WalkTo(giver.Id);
                 var before = P.Level;
                 if (Quests.TurnIn(P, q, rng) == null) throw new Exception($"Could not turn in {q.Id}");
@@ -775,7 +838,11 @@ namespace Drakepg.EditorTools
                     double Work(Hunt h) => h.Kind == "gather" ? h.Count / Db.B.Guild.GatherChance : h.Kind == "elite" ? 40 : h.Count;
                     var board = P.Data.Guild.Board.Select(Guild.HuntDef).Where(h => h != null)
                         .OrderByDescending(h => Guild.HuntPoints(P, h) * 20 - Work(h)).ToList();
-                    foreach (var h in board) if (Guild.CanTakeHunt(P)) Guild.TakeHunt(P, h.Key);
+                    // Hunts whose foe is far above the hero stay on the board (the Fen and the pass are open from town now).
+                    double Foe(Hunt h) => h.MonsterId != null ? Db.Monster(h.MonsterId).Level : Db.Zone(h.ZoneId).Encounters.Max(e => Db.Monster(e.MonsterId).Level);
+                    var fits = board.Where(h => Foe(h) <= P.Level + 2).ToList();
+                    if (fits.Count == 0) fits = board.OrderBy(Foe).Take(1).ToList();
+                    foreach (var h in fits) if (Guild.CanTakeHunt(P)) Guild.TakeHunt(P, h.Key);
                     foreach (var a in Guild.ActiveHunts(P))
                     {
                         var h = a.Hunt;
@@ -800,11 +867,8 @@ namespace Drakepg.EditorTools
                         WalkTo(spot);
                         continue;
                     }
-                    // Step into a neighbour and back in, so monsters wander back.
-                    var room = Db.Room(spot);
-                    var other = targets.Count > 1 && Distance(targets[1].Id) <= 1 ? targets[1].Id : room.Exits.First(e => Travel.ExitOpen(P, room, e)).To;
-                    Enter(other, true);
-                    if (Here == other) Enter(spot, true);
+                    // Stand in the room: monsters wander back while you wait.
+                    Stay();
                 }
             }
         }
@@ -828,6 +892,17 @@ namespace Drakepg.EditorTools
             var heal = known.Where(s => s.Kind == "heal").OrderByDescending(s => s.Power).FirstOrDefault();
             var damage = known.Where(s => s.Kind == "damage").OrderByDescending(s => SkillValueVs(p, s, m)).Select(s => s.Id);
             return (heal != null ? new[] { heal.Id } : new string[0]).Concat(damage).Take(Db.B.SkillSlots).ToList();
+        }
+
+        /// <summary>
+        /// A lost fight, by the game's own rule (Travel.Die): the gold goes, HP and MP are full, and `woke` is the room he
+        /// wakes in (the nearest campfire he has found, else the room's wake place or the inn). Returns the gold lost.
+        /// </summary>
+        public static double WakeAfterLoss(Player p, string here, string monsterId, out string woke)
+        {
+            var death = Travel.Die(p, here, monsterId);
+            woke = death.RoomId;
+            return death.GoldLost;
         }
 
         // --- Running it ---
@@ -901,13 +976,16 @@ namespace Drakepg.EditorTools
                     if (!results.TryGetValue($"{name}|{classId}", out var list)) continue;
                     double A(Func<Stats, double> f) => list.Average(f);
                     sb.AppendLine($"  {classId,-8} {A(s => s.Minutes),3:0} min, {A(s => s.Fights),3:0} fights, {A(s => s.Deaths):0.0} deaths, {A(s => s.Flees):0.0} fled, {A(s => s.Avoided):0.0} avoided, " +
-                        $"{A(s => s.Rests):0} rests, {A(s => s.Potions):0} potions, level {A(s => s.LevelIn):0.0} -> {A(s => s.LevelOut):0.0}; " +
+                        $"{A(s => s.Rests):0} rests, {A(s => s.Potions):0} potions ({A(s => s.FightPotions):0.0} in fights), level {A(s => s.LevelIn):0.0} -> {A(s => s.LevelOut):0.0}; " +
                         $"spent {A(s => s.Gear):0} g gear, {A(s => s.Books):0} g books, {A(s => s.PotionGold):0} g potions, {A(s => s.Rework):0} g rework ({A(s => s.Anchors):0.0} Anchor Stones used), {A(s => s.Inn):0} g inn; " +
                         $"{A(s => s.Read):0.0} books read, {A(s => s.GoldOut):0} g left, {A(s => s.Lost):0.0} drops lost");
                     var bosses = list.SelectMany(s => s.Bosses).GroupBy(b => b.Split(':')[0]).Select(g => $"{g.Key}: {string.Join(", ", g.Select(b => b.Split(':')[1].Trim()))}");
                     foreach (var b in bosses) sb.AppendLine($"           {b}");
                     var killers = list.SelectMany(s => s.Killers).GroupBy(kv => kv.Key).Select(g => (who: g.Key, n: g.Sum(kv => kv.Value))).OrderByDescending(x => x.n).Take(6);
                     if (killers.Any()) sb.AppendLine($"           deaths: {string.Join(", ", killers.Select(x => $"{x.who} x{x.n}"))}");
+                    var bossGold = list.SelectMany(s => s.BossGold).GroupBy(kv => kv.Key)
+                        .Select(g => $"{g.Key} {g.Average(kv => kv.Value):0} g (min {g.Min(kv => kv.Value):0})");
+                    sb.AppendLine($"           gold at the boss: {string.Join(", ", bossGold)}; lost to deaths {A(s => s.GoldLost):0.0} g");
                     if (list.Any(s => s.TowerFights > 0))
                     {
                         var bests = list.Select(s => (int)s.TowerBest).OrderBy(b => b).ToList();

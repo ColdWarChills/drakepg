@@ -43,6 +43,13 @@ namespace Drakepg.Rules
         public bool Self;
     }
 
+    /// <summary>A skill's status payoff (SkillDef.Payoff): Bonus more damage per hit while the enemy carries Status.</summary>
+    public class Payoff
+    {
+        public string Status;
+        public double Bonus;
+    }
+
     public class DotDef
     {
         public double Power;
@@ -74,6 +81,26 @@ namespace Drakepg.Rules
         };
     }
 
+    /// <summary>
+    /// A hero picture's two fists, named by HIS sides (CLAUDE.md "Hard rules"). Hero pictures face right: his right arm is
+    /// the near one. The weapon is only ever drawn in Right; Left holds the off-hand piece (the rogue's second dagger) or,
+    /// with Cover, closes over a two-handed shaft.
+    /// </summary>
+    public class Hands
+    {
+        public Hand Right;
+        public Hand Left;
+
+        /// <summary>His fists in drawing order: Right (the weapon) first, then Left when given.</summary>
+        public List<Hand> Fists()
+        {
+            var list = new List<Hand>();
+            if (Right != null) list.Add(Right);
+            if (Left != null) list.Add(Left);
+            return list;
+        }
+    }
+
     public class Hand
     {
         public double X, Y, Angle;
@@ -95,9 +122,9 @@ namespace Drakepg.Rules
     public class BareLook
     {
         public string Art;
-        public List<Hand> Hands = new List<Hand>();
-        /// <summary>Key poses for the big skills: pose name -> the weapon hands on `{Art}_{pose}` (drawn at Art's scale, feet on its baseline).</summary>
-        public Dictionary<string, List<Hand>> Poses;
+        public Hands Hands = new Hands();
+        /// <summary>Key poses for the big skills: pose name -> his fists on `{Art}_{pose}` (drawn at Art's scale, feet on its baseline).</summary>
+        public Dictionary<string, Hands> Poses;
     }
 
     public class Look
@@ -148,6 +175,8 @@ namespace Drakepg.Rules
         public int? Hits;
         public double? CritBonus, Lifesteal;
         public bool Blunt;
+        /// <summary>Damage skills: each hit deals Bonus more (0.4 = +40%) while the target carries Status. Named on the skill, "COMBO!" on the hit.</summary>
+        public Payoff Payoff;
         public List<Apply> Applies;
         public string Fx;
         /// <summary>A top skill: the hero takes drawn key poses for its charge-up and blow (BareLook.Poses).</summary>
@@ -158,6 +187,31 @@ namespace Drakepg.Rules
     {
         public string SkillId;
         public int Level;
+    }
+
+    /// <summary>
+    /// One small rule a perk carries (BoonDef in types.ts, one flat class here): Kind is payoff (Status, Bonus), applyChance
+    /// (Status, Add), statusTurns (Status, Add), dot (Bonus), crit (Add), comboMp (Mp), opener (Bonus), heal (Bonus) or
+    /// hpPct (Pct). Status may be "any" for applyChance and statusTurns (every status the hero puts on the enemy). Sizes are fractions: 0.25 = 25%.
+    /// </summary>
+    public class BoonDef
+    {
+        public string Kind, Status;
+        public double Bonus, Add, Mp, Pct;
+    }
+
+    /// <summary>A level-up perk: carries exactly one boon (src/data/perks.ts).</summary>
+    public class PerkDef
+    {
+        public string Id, Name;
+        public BoonDef Boon;
+    }
+
+    /// <summary>At Level the hero picks one of two perks (and may swap to the other later).</summary>
+    public class PerkPair
+    {
+        public int Level;
+        public List<string> Options = new List<string>();
     }
 
     public class ClassDef
@@ -176,6 +230,8 @@ namespace Drakepg.Rules
         /// <summary>A skill whose book the first Heroic win gives.</summary>
         public string HeroicBook;
         public double? MpOnHit;
+        /// <summary>Level-up perks: at each pair's level the hero picks one of its two (Perks.cs).</summary>
+        public List<PerkPair> Perks = new List<PerkPair>();
         public Look Look;
     }
 
@@ -219,9 +275,15 @@ namespace Drakepg.Rules
         public Dictionary<string, double> Defense;
         public Dictionary<string, double> Resists;
         public string Set;
-        public Dictionary<string, List<Hand>> Hands;
+        public Dictionary<string, Hands> Hands;
+        /// <summary>The paper hero's kit its pieces wear (DollDef.Kits; null: kit a). A stand-in until the gear art plan.</summary>
+        public string Kit;
         // accessory
         public double? Hp, Mp, Crit;
+        /// <summary>The hero's hits deal Bonus more (0.15 = +15% on a plain ring, raised by Power) while the target carries Status.</summary>
+        public Payoff Payoff;
+        /// <summary>Small rules the piece gives while worn (named finds: no stats, only the boon). Percent boons grow with Power; whole-number ones don't.</summary>
+        public List<BoonDef> Boons;
         // consumable
         public Restore Restore;
         // scroll
@@ -340,6 +402,14 @@ namespace Drakepg.Rules
         public bool Heroic;
     }
 
+    /// <summary>What a 5th or 10th floor's first clear also pays (MILESTONES in src/data/tower.ts): a named piece (ItemId) or Anchor Stones.</summary>
+    public class MilestoneDef
+    {
+        public int Floor;
+        public string ItemId;
+        public int? Anchors;
+    }
+
     public class FlightDef
     {
         public string Id, Name, OpensAfter, LootTable, Sigil;
@@ -391,6 +461,8 @@ namespace Drakepg.Rules
         public double[] Gold;
         public List<Drop> Drops = new List<Drop>();
         public string Loot;
+        /// <summary>The gear slot kind its ordinary and Elite kills drop more often (`Loot.RollLoot`): weapon, an armor slot, ring or necklace.</summary>
+        public string Favours;
         public bool Boss, Tough, ChestLoot, Lucky;
         public int? EscapeAfter;
         public EliteInfo Elite;
@@ -492,10 +564,10 @@ namespace Drakepg.Rules
         public double X, Y;
     }
 
-    /// <summary>A side room's sure chest; `Book`: a skill whose book it also holds until you know or hold it.</summary>
+    /// <summary>A side room's sure chest; `Book`: a skill whose book it also holds until you know or hold it; `Prize`: a one-of-a-kind piece (an item id), once per hero.</summary>
     public class RoomChest : Spot
     {
-        public string Book;
+        public string Book, Prize;
     }
 
     public class RoomBoss
@@ -504,6 +576,56 @@ namespace Drakepg.Rules
         public Dictionary<string, string> ByClass;
         public double X, Y;
         public string QuestId, Intro;
+    }
+
+    /// <summary>The paper hero (src/data/doll.ts): stiff pieces turned about their pins, each wearing its slot's kit.</summary>
+    public class DollDef
+    {
+        public List<string> Kits = new List<string>();
+        public List<DollPieceDef> Pieces = new List<DollPieceDef>();
+        /// <summary>Per weapon kind: how its art sits in the near fist in place of the kit's sword.</summary>
+        public Dictionary<string, DollHeld> Held = new Dictionary<string, DollHeld>();
+        /// <summary>The class page's stance tries per class id (try A, try B); read only while CreateScreen.StanceTry is on.</summary>
+        public Dictionary<string, List<DollStance>> Stances = new Dictionary<string, List<DollStance>>();
+    }
+
+    /// <summary>A class page stance try (src/data/doll.ts DollStance): idle's legs scaled by `Stride`, pieces in `Dirs`
+    /// turned to a direction of their own (degrees, 0 forward, 90 up), the weapon square across the near fist turned by
+    /// `Grip`, and a second one across the far fist by `OffGrip` (null: none).</summary>
+    public class DollStance
+    {
+        public string Idea;
+        public double? Stride, Grip, OffGrip;
+        public Dictionary<string, double> Dirs = new Dictionary<string, double>();
+    }
+
+    /// <summary>A weapon kind in the paper hero's fist: an extra turn (degrees, + counterclockwise facing right) and a
+    /// factor on the item's own size (null: 1).</summary>
+    public class DollHeld
+    {
+        public double Turn;
+        public double? Size;
+        /// <summary>The stance tries only: this kind's grip turn per try instead of the stance's own (null: the stance's).</summary>
+        public List<double> Tries;
+    }
+
+    /// <summary>One piece: its drawing's size, pin and axis tip, where it hangs on its parent (px, y down), drawing order,
+    /// slot, the slot whose worn piece dresses it instead (`Over`: the thighs' leg armor), and for a worn extra with no
+    /// moves of its own (the robe's skirt) how it swings (`Sway`; null: a piece of the baked moves).</summary>
+    public class DollPieceDef
+    {
+        public string Name, Parent, Slot, Over, Top;
+        public double[] Size, Pin, Tip, At; public double Cut;
+        public int Order;
+        public DollSway Sway;
+    }
+
+    /// <summary>A worn extra's swing: its parent's turn plus `Share` x the mean turn of the `With` pieces away from the
+    /// parent's (0 in the rest pose: it hangs as drawn). Its drawing is optional per kit.</summary>
+    public class DollSway
+    {
+        public List<string> With = new List<string>();
+        public double Share;
     }
 
     public class Location
@@ -524,6 +646,8 @@ namespace Drakepg.Rules
     {
         public string Id, Label, Look;
         public double X, Y;
+        /// <summary>For look "spot": how far above X/Y the thing stands in the room's picture (its glint and name go there).</summary>
+        public double Rise;
         public List<string> Lines = new List<string>();
     }
 
@@ -533,15 +657,34 @@ namespace Drakepg.Rules
         public double? PanTo;
     }
 
+    /// <summary>One paper part of a room built from parts (design px; see ScenePart in types.ts).</summary>
+    public class ScenePart
+    {
+        public string Art;
+        public double? X, W, H, Speed;
+        public double Y, Depth;
+        public bool Front, Flip;
+        /// <summary>spin, sway, drift or breathe.</summary>
+        public string Move;
+        /// <summary>Multiplies the picture's colours (hex), so one kit's pieces darken for dusk rooms.</summary>
+        public long? Tint;
+    }
+
     public class RoomDef
     {
         public string Id, Name;
         [JsonConverter(typeof(OneOrManyConverter<string>))] public List<string> Background;
         public Backdrop Backdrop;
         public double[] Walk;
+        /// <summary>Design px across (null: one screen, 1280). A wider room scrolls: the view follows the hero.</summary>
+        public double? Width;
         public List<RoomExit> Exits = new List<RoomExit>();
         public List<NpcDef> Npcs = new List<NpcDef>();
         public List<string> Ambient;
+        /// <summary>The room built from paper parts instead of one background picture, back to front.</summary>
+        public List<ScenePart> Scene;
+        /// <summary>The room's light on everyone in it, multiplied onto their pictures (null: none).</summary>
+        public long? Light;
         public string ZoneId;
         public int? MonsterCount;
         public RoomChest Chest;
@@ -562,7 +705,13 @@ namespace Drakepg.Rules
     public class FeatureDef
     {
         public string Id, Name, Text, UnlockedBy;
+        /// <summary>Its hover line on the Menu page: the effect in a few words (enabled features only).</summary>
+        public string Short;
+        /// <summary>Walking into any of these rooms unlocks it (a feature has this or `UnlockedBy`).</summary>
+        public List<string> UnlockedByVisit;
         public bool Disabled;
+        /// <summary>On, but never announced with a "New!" card: met by playing, or explained by an info button where it lives (its `Text`).</summary>
+        public bool Quiet;
         /// <summary>The picture on its "New!" card.</summary>
         public FeaturePicture Picture;
     }
@@ -603,6 +752,14 @@ namespace Drakepg.Rules
         public List<string> Complete = new List<string>();
         public QuestRewards Rewards;
         public string EndsChapter;
+        /// <summary>Get ready first: the hero is pointed at a seller until they carry this many (tracker line, seller's marker; counts itself done, nothing saved).</summary>
+        public QuestPrep Prep;
+    }
+
+    public class QuestPrep
+    {
+        public string ItemId, NpcId;
+        public int Count;
     }
 
     public class PromotionDef

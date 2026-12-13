@@ -1,0 +1,227 @@
+{
+  "version": 16,
+  "savedAt": 1792195200000,
+  "player": {
+    "name": "Sable",
+    "level": 8,
+    "xp": 565,
+    "gold": 656,
+    "baseStats": {
+      "str": 20,
+      "int": 2,
+      "dex": 30,
+      "end": 5
+    },
+    "hp": 95,
+    "mp": 20,
+    "equipment": {
+      "weapon": {
+        "uid": "g2",
+        "itemId": "briar_fang",
+        "rolls": {
+          "damage": 40,
+          "crit": 40
+        }
+      },
+      "helm": {
+        "uid": "g4",
+        "itemId": "leather_cap",
+        "rolls": {
+          "defense": 40
+        }
+      },
+      "body": {
+        "uid": "g3",
+        "itemId": "leather_armor",
+        "rolls": {
+          "defense": 40
+        }
+      },
+      "gloves": {
+        "uid": "g5",
+        "itemId": "leather_gloves",
+        "rolls": {
+          "defense": 40
+        }
+      },
+      "boots": {
+        "uid": "g6",
+        "itemId": "leather_boots",
+        "rolls": {
+          "defense": 40
+        }
+      },
+      "necklace": {
+        "uid": "g9",
+        "itemId": "oak_pendant",
+        "rolls": {
+          "power": 48
+        }
+      },
+      "ring1": {
+        "uid": "g8",
+        "itemId": "fox_ring",
+        "rolls": {
+          "power": 72
+        }
+      },
+      "ring2": null,
+      "spare": {
+        "uid": "g7",
+        "itemId": "rusty_dagger",
+        "rolls": {
+          "damage": 35
+        }
+      }
+    },
+    "inventory": [
+      {
+        "itemId": "health_potion",
+        "qty": 9
+      },
+      {
+        "itemId": "mana_potion",
+        "qty": 4
+      },
+      {
+        "itemId": "recall_scroll",
+        "qty": 5
+      },
+      {
+        "itemId": "scrap",
+        "qty": 6
+      },
+      {
+        "itemId": "stone_of_might",
+        "qty": 3
+      },
+      {
+        "itemId": "stone_of_vigor",
+        "qty": 2
+      },
+      {
+        "itemId": "book_envenom",
+        "qty": 1
+      }
+    ],
+    "gear": [
+      {
+        "uid": "g10",
+        "itemId": "leather_gloves",
+        "rolls": {
+          "defense": 55
+        },
+        "plus": 2
+      },
+      {
+        "uid": "g11",
+        "itemId": "copper_band",
+        "rolls": {
+          "power": 81
+        },
+        "locked": true
+      },
+      {
+        "uid": "g12",
+        "itemId": "rusty_dagger",
+        "rolls": {
+          "damage": 64,
+          "crit": 64
+        },
+        "sigil": "dusk",
+        "mods": [
+          {
+            "key": "end",
+            "roll": 55
+          }
+        ],
+        "locked": true,
+        "isNew": true
+      }
+    ],
+    "nextUid": 13,
+    "location": {
+      "roomId": "sunken_causeway",
+      "x": 612,
+      "y": 548
+    },
+    "classId": "rogue",
+    "statPoints": 2,
+    "quests": {
+      "heart_of_thorns": {
+        "status": "done",
+        "count": 1
+      },
+      "rising_waters": {
+        "status": "active",
+        "count": 1
+      }
+    },
+    "lootPity": {
+      "fen": 7,
+      "thornwood": 3,
+      "gate_garb": 2
+    },
+    "bossGrit": {
+      "bogmother": 1
+    },
+    "seen": [
+      "skill:gas_shot",
+      "skill:twin_cut",
+      "skill:bandage",
+      "skill:flurry",
+      "skill:assassinate",
+      "skill:smoke_bomb",
+      "feature:guild",
+      "skill:shadowstep"
+    ],
+    "freshSkills": [],
+    "loadout": [
+      "gas_shot",
+      "twin_cut",
+      "bandage",
+      "flurry",
+      "assassinate"
+    ],
+    "visited": [
+      "road_cart",
+      "road_mill",
+      "road_gate",
+      "brindlemoor",
+      "thornwood_path",
+      "hunters_camp",
+      "fallen_oak",
+      "thornheart_hollow",
+      "fen_road",
+      "reedwatch",
+      "sunken_causeway"
+    ],
+    "lastTown": "reedwatch",
+    "guardsBeaten": [
+      "road_gate"
+    ],
+    "guild": {
+      "rank": 1,
+      "points": 1,
+      "board": [
+        "elite:ash_imp",
+        "gather:causeway",
+        "gather:fen",
+        "elite:spark_wisp"
+      ],
+      "hunts": [
+        {
+          "key": "kill:ash_imp",
+          "count": 1
+        }
+      ],
+      "done": 5
+    },
+    "learned": [
+      "shadowstep"
+    ],
+    "bookPity": {
+      "fen": 2
+    }
+  }
+}

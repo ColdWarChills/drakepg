@@ -16,16 +16,30 @@ namespace Drakepg
         const string ShakeKey = "drakepg.shake";
         const string FlashKey = "drakepg.flashes";
         const string VolumeKey = "drakepg.volume";
+        const string PaperHeroKey = "drakepg.paperHero";
+        const string PaperHitsKey = "drakepg.paperHits";
+        const string MenuVolumeKey = "drakepg.menuVolume";
+        const string SellAskKey = "drakepg.sellAsk";
 
         /// <summary>Show the full story dialogue for quests (off: one short line).</summary>
         public static bool StoryText;
         public static bool Muted;
+        /// <summary>The hero fights as the pinned paper doll (World/DollHero.cs; on by default, the designer 2026-12-03).</summary>
+        public static bool PaperHero = true;
+        /// <summary>Elements land as cut-paper shapes (Fx/FxPaperHits.cs) instead of particles (on by default, the designer
+        /// 2026-12-05).</summary>
+        public static bool PaperHits = true;
         /// <summary>How fast battles play: 1 or 2 (the x2 button in battle).</summary>
         public static int BattleSpeed = 1;
         /// <summary>Screen shake and flashes (Options): 0 full, 1 low, 2 off.</summary>
         public static int Shake, Flashes;
-        /// <summary>Sound volume in percent (25-100); Muted is off.</summary>
+        /// <summary>The game's sound volume in percent (25-100); Muted is off.</summary>
         public static int Volume = 100;
+        /// <summary>Menu sounds (clicks, panels, the bag, a shop's coin: Sfx.Menu) in percent: 0 (off), 25-100.</summary>
+        public static int MenuVolume = 100;
+        /// <summary>A right-click sale in a shop asks first (InventoryPanel); "Don't ask again" turns it off, Options back on.
+        /// Pieces that matter always ask (Rules.Shop.AlwaysAsk).</summary>
+        public static bool SellAsk = true;
 
         public static float ShakeScale => Shake == 0 ? 1 : Shake == 1 ? 0.4f : 0;
         public static float FlashScale => Flashes == 0 ? 1 : Flashes == 1 ? 0.35f : 0;
@@ -34,10 +48,15 @@ namespace Drakepg
         {
             StoryText = PlayerPrefs.GetInt(StoryKey, 0) == 1;
             Muted = PlayerPrefs.GetInt(MuteKey, 0) == 1;
+            PaperHero = PlayerPrefs.GetInt(PaperHeroKey, 1) == 1;
+            PaperHits = PlayerPrefs.GetInt(PaperHitsKey, 1) == 1;
+            SellAsk = PlayerPrefs.GetInt(SellAskKey, 1) == 1;
             BattleSpeed = PlayerPrefs.GetInt(SpeedKey, 1) == 2 ? 2 : 1;
             Shake = Mathf.Clamp(PlayerPrefs.GetInt(ShakeKey, 0), 0, 2);
             Flashes = Mathf.Clamp(PlayerPrefs.GetInt(FlashKey, 0), 0, 2);
             Volume = Mathf.Clamp(PlayerPrefs.GetInt(VolumeKey, 100) / 25 * 25, 25, 100);
+            // Not set yet on this device: as loud as the game, or off where the game's sound is off.
+            MenuVolume = PlayerPrefs.HasKey(MenuVolumeKey) ? Mathf.Clamp(PlayerPrefs.GetInt(MenuVolumeKey) / 25 * 25, 0, 100) : Muted ? 0 : 100;
             Controls.Load();
         }
 
@@ -45,10 +64,14 @@ namespace Drakepg
         {
             PlayerPrefs.SetInt(StoryKey, StoryText ? 1 : 0);
             PlayerPrefs.SetInt(MuteKey, Muted ? 1 : 0);
+            PlayerPrefs.SetInt(PaperHeroKey, PaperHero ? 1 : 0);
+            PlayerPrefs.SetInt(PaperHitsKey, PaperHits ? 1 : 0);
+            PlayerPrefs.SetInt(SellAskKey, SellAsk ? 1 : 0);
             PlayerPrefs.SetInt(SpeedKey, BattleSpeed);
             PlayerPrefs.SetInt(ShakeKey, Shake);
             PlayerPrefs.SetInt(FlashKey, Flashes);
             PlayerPrefs.SetInt(VolumeKey, Volume);
+            PlayerPrefs.SetInt(MenuVolumeKey, MenuVolume);
             PlayerPrefs.Save();
         }
 

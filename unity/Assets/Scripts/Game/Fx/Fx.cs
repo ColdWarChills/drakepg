@@ -501,6 +501,7 @@ namespace Drakepg
         public static void ElementBurst(Transform parent, float x, float y, string element, float power = 0.6f)
         {
             if (element == null || Root(parent) == null) return;
+            if (Saves.PaperHits && PaperBurst(parent, x, y, element, power)) return;
             var c = Colors(element);
             if (c.Length < 4) return;
             int N(float k) => Mathf.Max(2, RoundJs(k * (0.5f + power)));
@@ -1156,12 +1157,13 @@ namespace Drakepg
             return Task.WhenAll(flights);
         }
 
-        /// <summary>Confetti rain over the whole screen.</summary>
-        public static void Confetti(Transform parent)
+        /// <summary>Confetti rain over the whole screen (at sorting `order`: under a result card's sheet, it never covers its text).</summary>
+        public static void Confetti(Transform parent, int order = OrderFx)
         {
             const float w = Design.Width;
             Burst(parent, w / 2, -20, Tex.Leaf, 60, new Emit
             {
+                Order = order,
                 Zone = new Rect(-w / 2, 0, w, 10),
                 SpeedY = Val.Rand(120, 320),
                 SpeedX = Val.Rand(-60, 60),

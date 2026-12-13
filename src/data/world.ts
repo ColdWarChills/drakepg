@@ -209,9 +209,9 @@ const ROAD_WAKE = { roomId: 'road_cart', x: 920, y: 640 };
 /** A loss to the gate guard: wake by Pell, at the far side of the gate room (HP is restored after a loss). */
 const GATE_WAKE = { roomId: 'road_gate', x: 1120, y: 640 };
 /** After a loss in the fen beyond Reedwatch you wake at its healer instead of walking back from Brindlemoor. */
-const REEDWATCH_WAKE = { roomId: 'reedwatch', x: 840, y: 650 };
+const REEDWATCH_WAKE = { roomId: 'reedwatch', x: 707, y: 650 };
 /** Chapter 3: wake at Hearthold's fire. */
-const HEARTHOLD_WAKE = { roomId: 'hearthold', x: 900, y: 650 };
+const HEARTHOLD_WAKE = { roomId: 'hearthold', x: 866, y: 650 };
 
 export const ROOMS: RoomDef[] = [
   // Prologue: three rooms of road walked right to left, one way into Brindlemoor's east gate (the town has no exit back).
@@ -224,6 +224,30 @@ export const ROOMS: RoomDef[] = [
     backdrop: { kind: 'forest' },
     walk: [540, 700],
     ambient: ['leaves'],
+    // Warm daylight on everyone here (worked out from the room's own colours, docs/PLANS.md fit rule).
+    light: 0xfdfdec,
+    // Built from the road's paper kit (chapter 1 first, his call 2026-12-01): calm flat paper, the same pieces in all three rooms.
+    scene: [
+      { art: 'scene_road_sky', y: 720, w: 1520, depth: 0 },
+      { art: 'scene_cloud_1', x: 180, y: 170, w: 230, depth: 0.05, move: 'drift', speed: 8 },
+      { art: 'scene_cloud_1', x: 700, y: 120, w: 170, depth: 0.05, flip: true, move: 'drift', speed: 5 },
+      { art: 'scene_cloud_1', x: 1120, y: 210, w: 270, depth: 0.05, move: 'drift', speed: 11 },
+      { art: 'scene_road_far', y: 440, w: 1500, depth: 0.2 },
+      { art: 'scene_road_meadow', y: 612, w: 1560, depth: 0.4 },
+      { art: 'scene_road_tree', x: 120, y: 500, w: 190, depth: 0.55 },
+      { art: 'scene_road_tree_2', x: 430, y: 495, w: 140, depth: 0.55, flip: true },
+      { art: 'scene_road_tree', x: 760, y: 500, w: 200, depth: 0.55 },
+      { art: 'scene_road_tree_2', x: 1180, y: 495, w: 160, depth: 0.55, flip: true },
+      { art: 'scene_road_hedge', x: 380, y: 548, w: 820, depth: 0.75 },
+      { art: 'scene_road_hedge', x: 1150, y: 548, w: 820, depth: 0.75, flip: true },
+      { art: 'scene_road_tree', x: 230, y: 560, w: 330, depth: 0.9 },
+      { art: 'scene_road_ground', y: 745, w: 1700, depth: 1 },
+      { art: 'scene_road_bush', x: 1010, y: 560, w: 150, depth: 1 },
+      { art: 'scene_road_cart', x: 600, y: 572, w: 360, depth: 1 },
+      { art: 'scene_road_rocks', x: 1230, y: 562, w: 120, depth: 1 },
+      { art: 'scene_near_ferns', x: 60, y: 745, w: 300, depth: 1.35, front: true, move: 'sway', speed: 1.5 },
+      { art: 'scene_near_ferns_2', x: 1250, y: 750, w: 280, depth: 1.3, front: true, flip: true, move: 'sway', speed: 1.5 },
+    ],
     exits: [
       { side: 'left', to: 'road_mill', label: 'Old Mill Road' },
     ],
@@ -232,7 +256,7 @@ export const ROOMS: RoomDef[] = [
         id: 'odo',
         name: 'Odo',
         title: 'Carter',
-        x: 1080,
+        x: 780,
         y: 610,
         look: { shape: 'humanoid', color: 0x7d6a4f, accent: 0xd9c7a3, scale: 1, art: 'npc_odo' },
         role: { kind: 'talk' },
@@ -255,6 +279,28 @@ export const ROOMS: RoomDef[] = [
     backdrop: { kind: 'forest' },
     walk: [540, 700],
     ambient: ['dust'],
+    // Warm daylight on everyone here (worked out from the room's own colours, docs/PLANS.md fit rule).
+    light: 0xfdfdec,
+    // Built from the road's paper kit (his idea, 2026-12-01): the parts slide as you walk and the mill wheel turns.
+    scene: [
+      { art: 'scene_road_sky', y: 720, w: 1520, depth: 0 },
+      { art: 'scene_cloud_1', x: 260, y: 190, w: 250, depth: 0.05, move: 'drift', speed: 9 },
+      { art: 'scene_cloud_1', x: 820, y: 130, w: 190, depth: 0.05, flip: true, move: 'drift', speed: 6 },
+      { art: 'scene_cloud_1', x: 1180, y: 250, w: 300, depth: 0.05, move: 'drift', speed: 12 },
+      { art: 'scene_road_far', x: 560, y: 440, w: 1500, depth: 0.2 },
+      { art: 'scene_road_meadow', x: 700, y: 612, w: 1560, depth: 0.4 },
+      { art: 'scene_road_tree_2', x: 640, y: 500, w: 150, depth: 0.55 },
+      { art: 'scene_road_tree', x: 930, y: 500, w: 190, depth: 0.55, flip: true },
+      { art: 'scene_road_tree_2', x: 1200, y: 495, w: 165, depth: 0.55, flip: true },
+      { art: 'scene_mill_wall_2', x: 760, y: 566, w: 1340, h: 112, depth: 0.8 },
+      { art: 'scene_mill_house_2', x: 320, y: 562, w: 320, depth: 0.8, flip: true },
+      { art: 'scene_mill_wheel', x: 175, y: 548, w: 160, depth: 0.8, move: 'spin', speed: -40 },
+      { art: 'scene_road_ground', y: 745, w: 1700, depth: 1 },
+      { art: 'scene_road_bush', x: 1000, y: 560, w: 130, depth: 1 },
+      { art: 'scene_near_ferns_2', x: 1180, y: 745, w: 360, depth: 1.3, front: true, flip: true, move: 'sway', speed: 1.5 },
+      { art: 'scene_near_tree', x: 20, y: 750, w: 230, depth: 1.4, front: true },
+      { art: 'scene_near_ferns', x: 140, y: 740, w: 320, depth: 1.35, front: true, move: 'sway', speed: 1.5 },
+    ],
     exits: [
       { side: 'right', to: 'road_cart', label: 'Overturned Cart' },
       { side: 'left', to: 'road_gate', label: 'Brindlemoor Gate' },
@@ -272,6 +318,27 @@ export const ROOMS: RoomDef[] = [
     backdrop: { kind: 'forest' },
     walk: [540, 700],
     ambient: ['dust'],
+    // Warm daylight on everyone here (worked out from the room's own colours, docs/PLANS.md fit rule).
+    light: 0xfdfdec,
+    // Built from the road's paper kit; the town gate's door stands where the way into town is (x 225).
+    scene: [
+      { art: 'scene_road_sky', y: 720, w: 1520, depth: 0 },
+      { art: 'scene_cloud_1', x: 520, y: 150, w: 210, depth: 0.05, move: 'drift', speed: 7 },
+      { art: 'scene_cloud_1', x: 980, y: 110, w: 260, depth: 0.05, flip: true, move: 'drift', speed: 10 },
+      { art: 'scene_road_far', y: 440, w: 1500, depth: 0.2, flip: true },
+      { art: 'scene_road_meadow', y: 612, w: 1560, depth: 0.4, flip: true },
+      { art: 'scene_road_tree', x: 640, y: 500, w: 170, depth: 0.55 },
+      { art: 'scene_road_tree_2', x: 880, y: 495, w: 180, depth: 0.55, flip: true },
+      { art: 'scene_road_tree', x: 1100, y: 500, w: 160, depth: 0.55 },
+      { art: 'scene_road_hedge', x: 800, y: 548, w: 820, depth: 0.75 },
+      { art: 'scene_road_hedge', x: 1500, y: 548, w: 820, depth: 0.75, flip: true },
+      { art: 'scene_road_tree', x: 1150, y: 560, w: 340, depth: 0.9, flip: true },
+      { art: 'scene_road_ground', y: 745, w: 1700, depth: 1, flip: true },
+      { art: 'scene_gate_house', x: 265, y: 560, w: 700, depth: 1, flip: true },
+      { art: 'scene_road_bush', x: 680, y: 558, w: 140, depth: 1, flip: true },
+      { art: 'scene_road_rocks', x: 860, y: 560, w: 110, depth: 1 },
+      { art: 'scene_near_ferns_2', x: 1200, y: 748, w: 320, depth: 1.3, front: true, flip: true, move: 'sway', speed: 1.5 },
+    ],
     exits: [
       { side: 'right', to: 'road_mill', label: 'Old Mill Road' },
       // Through the town gate drawn in the picture; you come into Brindlemoor from the front (the road stays one way).
@@ -312,40 +379,63 @@ export const ROOMS: RoomDef[] = [
     id: 'brindlemoor',
     name: 'Brindlemoor',
     map: { area: 'thornwood', x: 0, y: 1 },
-    town: { x: 620, y: 650 },
+    town: { x: 640, y: 650 },
     background: 'bg_brindlemoor',
     backdrop: { kind: 'town' },
     walk: [590, 700],
+    // Two screens wide (2026-12-02, his "bigger scenes with more space to talk"): the view follows the hero. The street
+    // was painted to a layout plan (his "Yes, the square", 2026-12-02; art/tests/rooms/town/plan2_square.png): the fen gate
+    // and the elder's cottage, the inn, an open square with a fountain under the castle tower (Tobin's stall, Odo's coach),
+    // the guild hall, the arch to the Spire, the forge and the north gate. Each person has their own spot at their own depth.
+    width: 2560,
     ambient: ['dust'],
+    // One picture (2026-12-02, his "looks crazy sad, should look way bigger and nicer"): a busy walled town in the look of the town picture he loved, the lane arch to the Spire, Tobin's striped stall, the guild hall, the inn with flower boxes, the open north gate.
+    // Split into layers (his "Yes, add layers"): the far sky, mountains and hills slide slower than the town, clouds drift; the town layer is the picture's own pixels.
+    scene: [
+      // Placed so the old half looks as before when the view is at the right end.
+      { art: 'scene_brindlemoor_far', x: 1120, y: 378, w: 2160, depth: 0.45 },
+      { art: 'scene_cloud_1', x: 200, y: 120, w: 230, depth: 0.05, move: 'drift', speed: 6 },
+      { art: 'scene_cloud_1', x: 660, y: 95, w: 200, depth: 0.05, flip: true, move: 'drift', speed: 5 },
+      { art: 'scene_cloud_1', x: 980, y: 80, w: 190, depth: 0.05, move: 'drift', speed: 7 },
+      { art: 'scene_cloud_1', x: 1180, y: 120, w: 150, depth: 0.05, flip: true, move: 'drift', speed: 4 },
+      // The town in two halves (Unity takes pictures up to 4096 px); the left one runs 8 px under the right one.
+      { art: 'scene_brindlemoor_town_a', x: 644, y: 720, w: 1288, depth: 1 },
+      { art: 'scene_brindlemoor_town', x: 1920, y: 720, w: 1280, depth: 1 },
+      { art: 'scene_near_ferns', x: 30, y: 745, w: 260, depth: 1.35, front: true, move: 'sway', speed: 1.5 },
+      { art: 'scene_near_ferns_2', x: 2530, y: 750, w: 280, depth: 1.3, front: true, flip: true, move: 'sway', speed: 1.5 },
+    ],
+    // The room's light on everyone here, worked out from the room's own colours (docs/PLANS.md fit rule).
+    light: 0xfffaef,
     exits: [
-      { side: 'left', to: 'fen_road', label: 'Mirewater Fen', requiresQuest: 'rising_waters', blocker: 'barricade' },
+      { side: 'left', to: 'fen_road', label: 'Mirewater Fen', blocker: 'barricade' },
       { side: 'right', to: 'thornwood_path', label: 'Thornwood' },
-      // The north gate to the Frostfangs: the arched door in the town wall at the right of the art.
-      { side: 'back', x: 1108, to: 'frostfang_pass', label: 'Frostfang Pass', requiresQuest: 'cold_scale', blocker: 'snowdrift' },
-      // The cottage door at the left of the art leads out to the Spire (its Warden comes with the tower feature).
-      { side: 'back', x: 247, to: 'spire_foot', label: 'The Spire', requiresFeature: 'tower' },
+      // The north gate to the Frostfangs: the open gate in the town wall at the right of the picture (left of its middle,
+      // so the arrow keeps clear of the Thornwood exit's name).
+      { side: 'back', x: 2360, to: 'frostfang_pass', label: 'Frostfang Pass', blocker: 'snowdrift' },
+      // The arch with steps going up, between the guild hall's row and the forge: the lane to the Spire (its Warden comes with the tower feature).
+      { side: 'back', x: 2050, to: 'spire_foot', label: 'The Spire', requiresFeature: 'tower' },
     ],
     npcs: [
       {
         id: 'elder_maren',
         name: 'Elder Maren',
         title: 'Town Elder',
-        x: 150,
-        y: 615,
+        x: 540,
+        y: 602,
         look: { shape: 'humanoid', color: 0x7f8c8d, accent: 0xecf0f1, scale: 1, art: 'npc_elder_maren' },
         role: { kind: 'talk' },
         dialogue: [
-          'Ah, a new face. Welcome to Brindlemoor.',
-          'Since the old dragon went quiet, the Thornwood has grown restless. Imps, boars, bandits...',
-          'Grow strong out there. Visit Tobin for gear and Ilsa when you need rest. The forest is east, through the gate.',
+          'Welcome to Brindlemoor.',
+          'The Thornwood has grown restless. Imps, boars, bandits...',
+          'Tobin has gear, Ilsa a bed. The forest is east, through the gate.',
         ],
       },
       {
         id: 'tobin',
         name: 'Tobin',
         title: 'Shopkeeper',
-        x: 500,
-        y: 605,
+        x: 950,
+        y: 602,
         look: { shape: 'humanoid', color: 0xb9770e, accent: 0x5d3a0a, scale: 1, art: 'npc_tobin' },
         role: {
           kind: 'shop',
@@ -376,8 +466,8 @@ export const ROOMS: RoomDef[] = [
         id: 'hulda',
         name: 'Hulda',
         title: 'Smith',
-        x: 320,
-        y: 610,
+        x: 2180,
+        y: 690,
         look: { shape: 'humanoid', color: 0x6e4b2a, accent: 0x2b2b2b, scale: 1.05, art: 'npc_hulda' },
         role: { kind: 'forge', recipes: RECIPES.map((r) => r.id) },
         feature: 'forge',
@@ -390,8 +480,8 @@ export const ROOMS: RoomDef[] = [
         id: 'ilsa',
         name: 'Ilsa',
         title: 'Innkeeper',
-        x: 850,
-        y: 610,
+        x: 760,
+        y: 690,
         look: { shape: 'humanoid', color: 0xa93226, accent: 0xf5cba7, scale: 1, art: 'npc_ilsa' },
         role: { kind: 'inn' },
         dialogue: ['A warm bed and a hot meal. You look like you need both.'],
@@ -401,19 +491,19 @@ export const ROOMS: RoomDef[] = [
         id: 'guild_tamsin',
         name: 'Tamsin',
         title: 'Guild Clerk',
-        x: 680,
-        y: 605,
+        x: 1810,
+        y: 602,
         look: { shape: 'humanoid', color: 0x2e7d5b, accent: 0xf0d9a8, scale: 1, art: 'npc_guild_tamsin' },
         role: { kind: 'guild' },
-        dialogue: ["Adventurers' Guild. Pick a notice, bring proof, get paid. Do enough and the Guild ranks you up."],
+        dialogue: ['Pick a notice. Bring proof. Get paid.'],
       },
       {
         // The carter from the prologue road, his cart mended: he drives between the towns now (src/game/Travel.ts).
         id: 'odo_coach',
         name: 'Odo',
         title: 'Coach Driver',
-        x: 985,
-        y: 612,
+        x: 1490,
+        y: 645,
         look: { shape: 'humanoid', color: 0x7d6a4f, accent: 0xd9c7a3, scale: 1, art: 'npc_odo' },
         role: { kind: 'coach' },
         feature: 'coach',
@@ -430,13 +520,28 @@ export const ROOMS: RoomDef[] = [
     backdrop: { kind: 'town', shade: 0.2 },
     walk: [590, 700],
     ambient: ['dust'],
+    // One picture (2026-12-02, his "looks crazy sad, should look way bigger and nicer"): the Spire, a huge ivy-grown stone tower with blue star banners and a big door up a few steps, trees and the town around it.
+    // Split into layers (his "Yes, add layers"): the far sky, mountains and hills slide slower than the town, clouds drift behind the tower.
+    scene: [
+      { art: 'scene_spire_foot_far', y: 618, w: 1440, depth: 0.45 },
+      { art: 'scene_cloud_1', x: 170, y: 175, w: 240, depth: 0.05, move: 'drift', speed: 6 },
+      { art: 'scene_cloud_1', x: 420, y: 230, w: 170, depth: 0.05, flip: true, move: 'drift', speed: 5 },
+      { art: 'scene_cloud_1', x: 720, y: 150, w: 170, depth: 0.05, move: 'drift', speed: 5 },
+      { art: 'scene_cloud_1', x: 950, y: 70, w: 190, depth: 0.05, move: 'drift', speed: 7 },
+      { art: 'scene_cloud_1', x: 1180, y: 145, w: 210, depth: 0.05, flip: true, move: 'drift', speed: 4 },
+      { art: 'scene_spire_foot_town', y: 720, w: 1280, depth: 1 },
+      { art: 'scene_near_ferns', x: 30, y: 745, w: 260, depth: 1.35, front: true, move: 'sway', speed: 1.5 },
+      { art: 'scene_near_ferns_2', x: 1250, y: 750, w: 280, depth: 1.3, front: true, flip: true, move: 'sway', speed: 1.5 },
+    ],
+    // The room's light on everyone here, worked out from the room's own colours (docs/PLANS.md fit rule).
+    light: 0xfffef5,
     exits: [{ side: 'down', x: 640, to: 'brindlemoor', label: 'Brindlemoor' }],
     npcs: [
       {
         id: 'spire_warden',
         name: 'Osric',
         title: 'Spire Warden',
-        x: 830,
+        x: 790,
         y: 610,
         look: { shape: 'humanoid', color: 0x4a4e69, accent: 0xc9a227, scale: 1.05, art: 'npc_spire_warden' },
         role: { kind: 'tower' },
@@ -456,6 +561,27 @@ export const ROOMS: RoomDef[] = [
     backdrop: { kind: 'forest' },
     walk: [530, 700],
     ambient: ['leaves'],
+    // The room's light on everyone here, worked out from the room's own colours (docs/PLANS.md fit rule).
+    light: 0xebf0db,
+    // Built from the forest kit (chapter 1 step 2, 2026-12-02): the same paper pieces in all 8 Thornwood rooms.
+    scene: [
+      { art: 'scene_road_sky', y: 720, w: 1520, depth: 0 },
+      { art: 'scene_cloud_1', x: 240, y: 150, w: 220, depth: 0.05, move: 'drift', speed: 7 },
+      { art: 'scene_cloud_1', x: 980, y: 110, w: 170, depth: 0.05, flip: true, move: 'drift', speed: 5 },
+      { art: 'scene_forest_far', y: 440, w: 1500, depth: 0.2 },
+      { art: 'scene_forest_floor', y: 640, w: 1560, depth: 0.4 },
+      { art: 'scene_forest_mid', y: 545, w: 1560, depth: 0.45 },
+      { art: 'scene_forest_oak', x: 90, y: 552, w: 250, depth: 0.75 },
+      { art: 'scene_forest_pine', x: 420, y: 548, w: 150, depth: 0.75 },
+      { art: 'scene_forest_pine', x: 900, y: 548, w: 170, depth: 0.75, flip: true },
+      { art: 'scene_forest_oak', x: 1180, y: 552, w: 280, depth: 0.75, flip: true },
+      { art: 'scene_road_ground', y: 745, w: 1700, depth: 1, tint: 0xd9c3a2 },
+      { art: 'scene_trail_down', x: 640, y: 745, w: 300, h: 150, depth: 1 },
+      { art: 'scene_road_bush', x: 1030, y: 556, w: 140, depth: 1 },
+      { art: 'scene_road_rocks', x: 560, y: 552, w: 100, depth: 1 },
+      { art: 'scene_near_ferns', x: 40, y: 745, w: 300, depth: 1.35, front: true, move: 'sway', speed: 1.5 },
+      { art: 'scene_near_tree', x: 1265, y: 760, w: 220, depth: 1.4, front: true, flip: true },
+    ],
     exits: [
       { side: 'left', to: 'brindlemoor', label: 'Brindlemoor' },
       { side: 'right', to: 'fallen_oak', label: 'Fallen Oak' },
@@ -466,7 +592,7 @@ export const ROOMS: RoomDef[] = [
         id: 'gate_guard',
         name: 'Garrick',
         title: 'Guard',
-        x: 170,
+        x: 280,
         y: 610,
         look: { shape: 'humanoid', color: 0x34495e, accent: 0xbdc3c7, scale: 1.05, art: 'npc_gate_guard' },
         role: { kind: 'talk' },
@@ -488,15 +614,39 @@ export const ROOMS: RoomDef[] = [
     backdrop: { kind: 'forest', shade: 0.15 },
     walk: [530, 700],
     ambient: ['fireflies'],
+    // The room's light on everyone here, worked out from the room's own colours (docs/PLANS.md fit rule).
+    light: 0xdfe5ce,
+    // The forest kit at evening: the trail back up to the path at the way out, the lean-to, the stone ring under the
+    // campfire and the scored log on its look-at spot.
+    scene: [
+      { art: 'scene_forest_sky_dusk', y: 720, w: 1520, depth: 0 },
+      { art: 'scene_cloud_1', x: 860, y: 140, w: 200, depth: 0.05, tint: 0xe8d8c0, move: 'drift', speed: 5 },
+      { art: 'scene_forest_far', x: 700, y: 440, w: 1500, depth: 0.2, flip: true, tint: 0xe6e2d2 },
+      { art: 'scene_forest_floor', x: 600, y: 640, w: 1560, depth: 0.4, tint: 0xeee6d6 },
+      { art: 'scene_forest_mid', x: 560, y: 545, w: 1560, depth: 0.45, flip: true, tint: 0xeae2d0 },
+      { art: 'scene_forest_pine', x: 150, y: 548, w: 170, depth: 0.75 },
+      { art: 'scene_forest_pine', x: 540, y: 546, w: 130, depth: 0.75, flip: true },
+      { art: 'scene_forest_oak', x: 760, y: 550, w: 220, depth: 0.75 },
+      { art: 'scene_forest_pine', x: 1150, y: 548, w: 180, depth: 0.75 },
+      { art: 'scene_road_ground', y: 745, w: 1700, depth: 1, tint: 0xd9c3a2 },
+      { art: 'scene_trail_back', x: 687, y: 612, w: 420, h: 110, depth: 1, flip: true },
+      { art: 'scene_road_bush', x: 850, y: 548, w: 130, depth: 1 },
+      { art: 'scene_camp_tent', x: 300, y: 568, w: 330, depth: 1 },
+      { art: 'scene_camp_firering', x: 532, y: 606, w: 190, depth: 1 },
+      { art: 'scene_forest_log', x: 965, y: 628, w: 260, depth: 1 },
+      { art: 'scene_road_bush', x: 1230, y: 560, w: 150, depth: 1 },
+      { art: 'scene_near_ferns_2', x: 1240, y: 750, w: 280, depth: 1.3, front: true, flip: true, move: 'sway', speed: 1.5 },
+      { art: 'scene_near_ferns', x: 30, y: 745, w: 260, depth: 1.35, front: true, move: 'sway', speed: 1.5 },
+    ],
     exits: [{ side: 'back', x: 640, to: 'thornwood_path', label: 'Thornwood Path' }],
     npcs: [],
-    campfire: { x: 532, y: 586 }, // in the art's stone ring
+    campfire: { x: 532, y: 586 }, // in the stone ring
     inspect: [
       {
         id: 'hunters_note',
         label: 'Torn note',
-        x: 880,
-        y: 610,
+        x: 760,
+        y: 640,
         look: 'note',
         lines: [
           'The boars are running the wrong way: out of the deep wood, not into it.',
@@ -506,9 +656,10 @@ export const ROOMS: RoomDef[] = [
       {
         id: 'hunters_marks',
         label: 'Scored log',
-        x: 1110,
-        y: 660,
-        look: 'marks',
+        x: 965,
+        y: 618,
+        look: 'spot',
+        rise: 25,
         lines: ['Deep grooves across a fallen trunk. Not claws: roots, dragged through the wood like fingers.'],
       },
     ],
@@ -528,11 +679,34 @@ export const ROOMS: RoomDef[] = [
     backdrop: { kind: 'forest', shade: 0.15 },
     walk: [530, 700],
     ambient: ['leaves'],
+    // The forest kit: the great oak lies behind the path.
+    scene: [
+      { art: 'scene_road_sky', y: 720, w: 1520, depth: 0 },
+      { art: 'scene_cloud_1', x: 420, y: 160, w: 230, depth: 0.05, move: 'drift', speed: 6 },
+      { art: 'scene_cloud_1', x: 1100, y: 120, w: 160, depth: 0.05, flip: true, move: 'drift', speed: 4 },
+      { art: 'scene_forest_far', x: 600, y: 440, w: 1500, depth: 0.2 },
+      { art: 'scene_forest_floor', x: 700, y: 640, w: 1560, depth: 0.4 },
+      { art: 'scene_forest_mid', x: 720, y: 545, w: 1560, depth: 0.45 },
+      { art: 'scene_forest_pine', x: 110, y: 548, w: 160, depth: 0.75 },
+      { art: 'scene_forest_oak', x: 1010, y: 552, w: 240, depth: 0.75, flip: true },
+      { art: 'scene_forest_pine', x: 1225, y: 548, w: 150, depth: 0.75, flip: true },
+      { art: 'scene_fallen_oak', x: 560, y: 562, w: 640, depth: 0.9, tint: 0xe6eada },
+      { art: 'scene_road_ground', y: 745, w: 1700, depth: 1, tint: 0xd9c3a2 },
+      { art: 'scene_road_bush', x: 250, y: 558, w: 140, depth: 1 },
+      { art: 'scene_road_rocks', x: 905, y: 556, w: 90, depth: 1 },
+      { art: 'scene_near_ferns_2', x: 1250, y: 750, w: 280, depth: 1.3, front: true, flip: true, move: 'sway', speed: 1.5 },
+      { art: 'scene_near_ferns', x: 30, y: 745, w: 260, depth: 1.35, front: true, move: 'sway', speed: 1.5 },
+    ],
+    // The room's light on everyone here, worked out from the room's own colours (docs/PLANS.md fit rule).
+    light: 0xf2f5df,
     exits: [
       { side: 'left', to: 'thornwood_path', label: 'Thornwood Path' },
       { side: 'right', to: 'woodcutters_clearing', label: "Woodcutters' Clearing" },
     ],
     npcs: [],
+    // His note 5 (2026-12-06, "first chests could be forced appeared early"): a sure chest in the second Thornwood room. It
+    // holds the area's usual chest loot, nothing named; once opened its `chest:fallen_oak` key in `prizes` keeps it from coming back.
+    chest: { x: 980, y: 655 },
     zoneId: 'thornwood',
     monsterCount: 2,
   },
@@ -545,6 +719,27 @@ export const ROOMS: RoomDef[] = [
     backdrop: { kind: 'forest', shade: 0.2 },
     walk: [530, 700],
     ambient: ['leaves', 'dust'],
+    // The forest kit, opened up: stumps with the axes still in them, the woodpile, the sprouting stump on its look-at spot.
+    scene: [
+      { art: 'scene_road_sky', y: 720, w: 1520, depth: 0 },
+      { art: 'scene_cloud_1', x: 200, y: 170, w: 240, depth: 0.05, move: 'drift', speed: 7 },
+      { art: 'scene_cloud_1', x: 760, y: 120, w: 180, depth: 0.05, flip: true, move: 'drift', speed: 5 },
+      { art: 'scene_cloud_1', x: 1160, y: 200, w: 260, depth: 0.05, move: 'drift', speed: 9 },
+      { art: 'scene_forest_far', x: 680, y: 450, w: 1500, depth: 0.2 },
+      { art: 'scene_forest_floor', x: 640, y: 650, w: 1560, depth: 0.4 },
+      { art: 'scene_forest_mid', x: 600, y: 520, w: 1420, depth: 0.4, flip: true },
+      { art: 'scene_forest_oak', x: 60, y: 552, w: 260, depth: 0.75 },
+      { art: 'scene_forest_pine', x: 1230, y: 548, w: 170, depth: 0.75 },
+      { art: 'scene_road_ground', y: 745, w: 1700, depth: 1, tint: 0xd9c3a2 },
+      { art: 'scene_forest_stump', x: 470, y: 556, w: 80, depth: 1 },
+      { art: 'scene_forest_stump', x: 640, y: 552, w: 62, depth: 1, flip: true },
+      { art: 'scene_wood_pile', x: 1060, y: 560, w: 230, depth: 1 },
+      { art: 'scene_forest_stump', x: 1220, y: 566, w: 76, depth: 1, flip: true },
+      { art: 'scene_stump_sprout', x: 785, y: 612, w: 110, depth: 1 },
+      { art: 'scene_near_ferns', x: 30, y: 745, w: 260, depth: 1.35, front: true, move: 'sway', speed: 1.5 },
+    ],
+    // The room's light on everyone here, worked out from the room's own colours (docs/PLANS.md fit rule).
+    light: 0xf4f8e2,
     exits: [
       { side: 'left', to: 'fallen_oak', label: 'Fallen Oak' },
       { side: 'right', to: 'thornwood_deep', label: 'Deep Thornwood' },
@@ -562,9 +757,10 @@ export const ROOMS: RoomDef[] = [
       {
         id: 'sprouting_stump',
         label: 'Old stump',
-        x: 900,
-        y: 650,
-        look: 'marks',
+        x: 785,
+        y: 600,
+        look: 'spot',
+        rise: 20,
         lines: ['Cut a week ago, by the look of it. It already has new shoots as long as your arm.'],
       },
     ],
@@ -581,6 +777,26 @@ export const ROOMS: RoomDef[] = [
     backdrop: { kind: 'forest', shade: 0.35 },
     walk: [530, 700],
     ambient: ['leaves', 'fireflies'],
+    // The room's light on everyone here, worked out from the room's own colours (docs/PLANS.md fit rule).
+    light: 0xbdc8b2,
+    // The forest kit at dusk: the same pieces darkened, brambles and pale mushrooms, the side path down at the way to the hideout.
+    scene: [
+      { art: 'scene_forest_sky_dusk', y: 720, w: 1520, depth: 0 },
+      { art: 'scene_forest_far', x: 640, y: 450, w: 1500, depth: 0.2, tint: 0xa2b6aa },
+      { art: 'scene_forest_floor', x: 640, y: 640, w: 1560, depth: 0.4, tint: 0x92a48a },
+      { art: 'scene_forest_mid', x: 600, y: 545, w: 1560, depth: 0.45, flip: true, tint: 0x8aa090 },
+      { art: 'scene_forest_oak', x: 130, y: 556, w: 340, depth: 0.75, tint: 0x889888 },
+      { art: 'scene_forest_pine', x: 520, y: 548, w: 170, depth: 0.75, tint: 0x889888 },
+      { art: 'scene_forest_oak', x: 1140, y: 556, w: 330, depth: 0.75, flip: true, tint: 0x889888 },
+      { art: 'scene_bramble_band', x: 640, y: 572, w: 1500, h: 130, depth: 0.85, tint: 0x889888 },
+      { art: 'scene_road_ground', y: 745, w: 1700, depth: 1, tint: 0xa89a7e },
+      { art: 'scene_trail_down', x: 900, y: 745, w: 280, h: 150, depth: 1, tint: 0xd8ccb4 },
+      { art: 'scene_glow_mushrooms', x: 300, y: 566, w: 70, depth: 1 },
+      { art: 'scene_glow_mushrooms', x: 700, y: 560, w: 46, depth: 1, flip: true },
+      { art: 'scene_glow_mushrooms', x: 1040, y: 568, w: 58, depth: 1 },
+      { art: 'scene_near_ferns', x: 30, y: 745, w: 280, depth: 1.35, front: true, tint: 0x8c9c8c, move: 'sway', speed: 1.5 },
+      { art: 'scene_near_ferns_2', x: 1250, y: 750, w: 260, depth: 1.3, front: true, flip: true, tint: 0x8c9c8c, move: 'sway', speed: 1.5 },
+    ],
     exits: [
       { side: 'left', to: 'woodcutters_clearing', label: "Woodcutters' Clearing" },
       { side: 'right', to: 'briar_wall', label: 'Briar Wall' },
@@ -599,6 +815,22 @@ export const ROOMS: RoomDef[] = [
     backdrop: { kind: 'forest', shade: 0.4 },
     walk: [530, 700],
     ambient: ['fireflies'],
+    // The forest kit at dusk: two bramble dens with the trail back between them, the stolen crates on their look-at spot, the bandits' tent.
+    scene: [
+      { art: 'scene_forest_sky_dusk', y: 720, w: 1520, depth: 0 },
+      { art: 'scene_forest_far', x: 560, y: 450, w: 1500, depth: 0.2, flip: true, tint: 0xa2b6aa },
+      { art: 'scene_forest_floor', x: 600, y: 640, w: 1560, depth: 0.4, flip: true, tint: 0x92a48a },
+      { art: 'scene_forest_mid', x: 680, y: 545, w: 1560, depth: 0.45, tint: 0x8aa090 },
+      { art: 'scene_road_ground', y: 745, w: 1700, depth: 1, tint: 0xa89a7e },
+      { art: 'scene_trail_back', x: 593, y: 612, w: 420, h: 110, depth: 1, tint: 0xd4c8b0 },
+      { art: 'scene_bramble_den', x: 320, y: 562, w: 480, depth: 0.95, tint: 0x889888 },
+      { art: 'scene_bramble_den', x: 965, y: 562, w: 480, depth: 0.95, flip: true, tint: 0x889888 },
+      { art: 'scene_bandit_crates', x: 340, y: 586, w: 140, depth: 1, tint: 0xd8d0c0 },
+      { art: 'scene_bandit_tent', x: 1000, y: 574, w: 250, depth: 1, tint: 0xd8d0c0 },
+      { art: 'scene_near_ferns', x: 30, y: 745, w: 260, depth: 1.35, front: true, tint: 0x8c9c8c, move: 'sway', speed: 1.5 },
+    ],
+    // The room's light on everyone here, worked out from the room's own colours (docs/PLANS.md fit rule).
+    light: 0xd3dac5,
     exits: [{ side: 'back', x: 640, to: 'thornwood_deep', label: 'Deep Thornwood' }],
     npcs: [],
     inspect: [
@@ -613,14 +845,15 @@ export const ROOMS: RoomDef[] = [
       {
         id: 'stolen_crates',
         label: 'Stolen crates',
-        x: 1120,
-        y: 640,
-        look: 'marks',
+        x: 340,
+        y: 575,
+        look: 'spot',
+        rise: 30,
         lines: ["Crates stamped with Tobin's mark. So that is where his spring stock went."],
       },
     ],
-    // The bandits' stash: a sure chest from the return trips on (chests open after Chapter 1, when hunts send you back).
-    chest: { x: 960, y: 668, book: 'play_dead' },
+    // The bandits' stash: a sure chest on the room's first fill (chests open on reaching Brindlemoor).
+    chest: { x: 960, y: 668, book: 'play_dead', prize: 'thornbite_charm' },
     zoneId: 'bramble_hideout',
     monsterCount: 2,
   },
@@ -630,12 +863,30 @@ export const ROOMS: RoomDef[] = [
     name: 'Briar Wall',
     map: { area: 'thornwood', x: 5, y: 1 },
     background: ['bg_briar_wall', 'bg_thornwood_deep', 'bg_thornwood'],
-    backdrop: { kind: 'forest', shade: 0.45 },
-    walk: [530, 700],
+    // The picture is dusk already: a light tint keeps the tunnel visible.
+    backdrop: { kind: 'forest', shade: 0.2 },
+    // From the thorn wall's foot down.
+    walk: [560, 700],
     ambient: ['fireflies'],
+    // The room's light on everyone here, worked out from the room's own colours (docs/PLANS.md fit rule).
+    light: 0xa6adaf,
+    // The forest kit at night: the thorn wall breathes, its tunnel is the way on; the stone ring under the campfire.
+    scene: [
+      { art: 'scene_forest_sky_night', y: 720, w: 1520, depth: 0 },
+      { art: 'scene_forest_far', x: 640, y: 460, w: 1500, depth: 0.2, tint: 0x7a8aa4 },
+      { art: 'scene_forest_floor', x: 640, y: 650, w: 1560, depth: 0.4, tint: 0x6e7e8c },
+      { art: 'scene_forest_mid', x: 560, y: 560, w: 1560, depth: 0.45, tint: 0x6c7c90 },
+      { art: 'scene_forest_oak', x: 110, y: 572, w: 340, depth: 0.75, tint: 0x6a7888 },
+      { art: 'scene_forest_pine', x: 380, y: 566, w: 160, depth: 0.75, flip: true, tint: 0x6a7888 },
+      { art: 'scene_briar_wall', x: 962, y: 605, w: 840, depth: 0.95, tint: 0x7c7e8e, move: 'breathe', speed: 1.5 },
+      { art: 'scene_road_ground', y: 760, w: 1700, depth: 1, tint: 0x8a8478 },
+      { art: 'scene_camp_firering', x: 380, y: 660, w: 170, depth: 1, tint: 0xa8acb8 },
+      { art: 'scene_near_ferns', x: 30, y: 745, w: 280, depth: 1.35, front: true, tint: 0x707c8c, move: 'sway', speed: 1.5 },
+    ],
     exits: [
       { side: 'left', to: 'thornwood_deep', label: 'Deep Thornwood' },
-      { side: 'right', to: 'thornheart_hollow', label: 'Thornheart Hollow', requiresQuest: 'heart_of_thorns' },
+      // Into the tunnel drawn through the thorn wall.
+      { side: 'back', x: 1070, to: 'thornheart_hollow', label: 'Thornheart Hollow' },
     ],
     npcs: [],
     campfire: { x: 380, y: 640 },
@@ -651,9 +902,10 @@ export const ROOMS: RoomDef[] = [
       {
         id: 'briar_thorns',
         label: 'Thorns',
-        x: 1020,
-        y: 600,
-        look: 'marks',
+        x: 700,
+        y: 610,
+        look: 'spot',
+        rise: 90,
         lines: ['The thorns lean toward you while you look. When you step back, they settle.'],
       },
     ],
@@ -670,6 +922,22 @@ export const ROOMS: RoomDef[] = [
     backdrop: { kind: 'forest', shade: 0.5 },
     walk: [530, 700],
     ambient: ['fireflies', 'leaves'],
+    // The forest kit at night: the root arch of the Hollow behind its keeper, pale mushrooms.
+    scene: [
+      { art: 'scene_forest_sky_night', y: 720, w: 1520, depth: 0 },
+      { art: 'scene_forest_far', x: 700, y: 450, w: 1500, depth: 0.2, flip: true, tint: 0x7a8aa4 },
+      { art: 'scene_forest_floor', x: 600, y: 640, w: 1560, depth: 0.4, tint: 0x6e7e8c },
+      { art: 'scene_forest_mid', x: 640, y: 545, w: 1560, depth: 0.45, flip: true, tint: 0x6c7c90 },
+      { art: 'scene_forest_oak', x: 120, y: 556, w: 330, depth: 0.75, tint: 0x6a7888 },
+      { art: 'scene_forest_pine', x: 420, y: 548, w: 150, depth: 0.75, tint: 0x6a7888 },
+      { art: 'scene_hollow_roots', x: 930, y: 590, w: 760, depth: 0.9 },
+      { art: 'scene_road_ground', y: 745, w: 1700, depth: 1, tint: 0x8a8478 },
+      { art: 'scene_glow_mushrooms', x: 560, y: 566, w: 60, depth: 1 },
+      { art: 'scene_glow_mushrooms', x: 1240, y: 570, w: 70, depth: 1, flip: true },
+      { art: 'scene_near_ferns', x: 30, y: 745, w: 280, depth: 1.35, front: true, tint: 0x707c8c, move: 'sway', speed: 1.5 },
+    ],
+    // The room's light on everyone here, worked out from the room's own colours (docs/PLANS.md fit rule).
+    light: 0xadb7b7,
     exits: [{ side: 'left', to: 'briar_wall', label: 'Briar Wall' }],
     npcs: [],
     zoneId: 'thornheart_hollow',
@@ -697,7 +965,7 @@ export const ROOMS: RoomDef[] = [
     id: 'reedwatch',
     name: 'Reedwatch',
     map: { area: 'fen', x: 7, y: 0 },
-    town: { x: 840, y: 650 },
+    town: { x: 707, y: 650 },
     background: 'bg_reedwatch',
     backdrop: { kind: 'outpost' },
     walk: [590, 700],
@@ -711,7 +979,7 @@ export const ROOMS: RoomDef[] = [
         id: 'captain_hale',
         name: 'Captain Hale',
         title: 'Reedwatch Captain',
-        x: 210,
+        x: 273,
         y: 615,
         look: { shape: 'humanoid', color: 0x2e5e4e, accent: 0xb0bec5, scale: 1.05, art: 'npc_captain_hale' },
         role: { kind: 'talk' },
@@ -724,7 +992,7 @@ export const ROOMS: RoomDef[] = [
         id: 'wren',
         name: 'Wren',
         title: 'Quartermaster',
-        x: 560,
+        x: 583,
         y: 605,
         look: { shape: 'humanoid', color: 0x8d6e63, accent: 0x3e2723, scale: 0.95, art: 'npc_wren' },
         role: {
@@ -749,6 +1017,10 @@ export const ROOMS: RoomDef[] = [
             'reedweave_wraps',
             'reedweave_trousers',
             'reedweave_slippers',
+            'cinder_ring',
+            'viper_ring',
+            'hunters_signet',
+            'shiver_ring',
           ],
         },
         dialogue: ['Steel from the city, potions from the Sister. Dry goods, mostly. Mostly dry.'],
@@ -757,7 +1029,7 @@ export const ROOMS: RoomDef[] = [
         id: 'ottilie',
         name: 'Sister Ottilie',
         title: 'Healer',
-        x: 900,
+        x: 852,
         y: 610,
         look: { shape: 'humanoid', color: 0xe8e2d0, accent: 0x5c7a8a, scale: 1, art: 'npc_ottilie' },
         role: { kind: 'inn' },
@@ -767,7 +1039,7 @@ export const ROOMS: RoomDef[] = [
         id: 'guild_ivo',
         name: 'Ivo',
         title: 'Guild Clerk',
-        x: 385,
+        x: 428,
         y: 605,
         look: { shape: 'humanoid', color: 0x2e7d5b, accent: 0x8d6e63, scale: 1, art: 'npc_guild_ivo' },
         role: { kind: 'guild' },
@@ -777,7 +1049,7 @@ export const ROOMS: RoomDef[] = [
         id: 'ferry_nell',
         name: 'Nell',
         title: 'Ferrywoman',
-        x: 1090,
+        x: 1007,
         y: 612,
         look: { shape: 'humanoid', color: 0x4f6b4a, accent: 0xc9b98a, scale: 1, art: 'npc_ferry_nell' },
         role: { kind: 'coach' },
@@ -819,15 +1091,16 @@ export const ROOMS: RoomDef[] = [
       {
         id: 'eel_warning',
         label: 'Warning post',
-        x: 230,
-        y: 620,
-        look: 'sign',
+        x: 215,
+        y: 625,
+        look: 'spot',
+        rise: 180,
         lines: ["Scratched into the post: DON'T HIT THE EELS WITH LIGHTNING.", 'Under it, in another hand: we know now.'],
       },
     ],
     zoneId: 'eel_pools',
     monsterCount: 2,
-    chest: { x: 1130, y: 660, book: 'meditate' },
+    chest: { x: 1130, y: 660, book: 'meditate', prize: 'leech_pearl' },
     wakeAt: REEDWATCH_WAKE,
   },
   {
@@ -858,7 +1131,7 @@ export const ROOMS: RoomDef[] = [
     ambient: ['mist'],
     exits: [
       { side: 'right', to: 'whispering_reeds', label: 'Whispering Reeds' },
-      { side: 'left', to: 'bog_hollow', label: 'Bog Hollow', requiresQuest: 'mother_of_the_mire', blocker: 'reeds' },
+      { side: 'left', to: 'bog_hollow', label: 'Bog Hollow', blocker: 'reeds' },
     ],
     npcs: [],
     campfire: { x: 900, y: 640 },
@@ -874,9 +1147,10 @@ export const ROOMS: RoomDef[] = [
       {
         id: 'gnawed_stilt',
         label: 'Gnawed stilt',
-        x: 220,
-        y: 640,
-        look: 'marks',
+        x: 745,
+        y: 590,
+        look: 'spot',
+        rise: 40,
         lines: ['A stilt as thick as a man, bitten halfway through. The tooth marks are the size of your hand.'],
       },
     ],
@@ -896,7 +1170,7 @@ export const ROOMS: RoomDef[] = [
     ambient: ['mist', 'fireflies'],
     exits: [
       { side: 'right', to: 'stilt_village', label: 'Stilt Village' },
-      { side: 'left', to: 'stormlit_flats', label: 'Stormlit Flats', requiresQuest: 'eye_of_the_storm', blocker: 'reeds' },
+      { side: 'left', to: 'stormlit_flats', label: 'Stormlit Flats', guarded: true, blocker: 'reeds' },
     ],
     npcs: [],
     zoneId: 'bog_hollow',
@@ -946,17 +1220,19 @@ export const ROOMS: RoomDef[] = [
       {
         id: 'shrine_carving',
         label: 'Worn carving',
-        x: 520,
-        y: 610,
-        look: 'sign',
+        x: 400,
+        y: 560,
+        look: 'spot',
+        rise: 150,
         lines: ['A shrine to the river, older than Reedwatch.', 'Someone has scratched a coiled serpent over the old carvings, again and again.'],
       },
       {
         id: 'shrine_offerings',
         label: 'Offerings',
-        x: 250,
-        y: 650,
-        look: 'bones',
+        x: 300,
+        y: 590,
+        look: 'spot',
+        rise: 75,
         lines: ['Fish bones and copper coins on the top step. Fresh. Someone still comes here to ask the storm for mercy.'],
       },
     ],
@@ -1008,7 +1284,7 @@ export const ROOMS: RoomDef[] = [
     id: 'hearthold',
     name: 'Hearthold',
     map: { area: 'frostfang', x: 1, y: 1 },
-    town: { x: 900, y: 650 },
+    town: { x: 866, y: 650 },
     background: 'bg_hearthold',
     backdrop: { kind: 'village' },
     walk: [590, 700],
@@ -1022,7 +1298,7 @@ export const ROOMS: RoomDef[] = [
         id: 'ranger_sabine',
         name: 'Sabine',
         title: 'Ranger',
-        x: 230,
+        x: 280,
         y: 615,
         look: { shape: 'humanoid', color: 0x2e7d32, accent: 0xd7ccc8, scale: 1, art: 'npc_ranger_sabine' },
         role: { kind: 'talk' },
@@ -1035,7 +1311,7 @@ export const ROOMS: RoomDef[] = [
         id: 'gunnar',
         name: 'Gunnar',
         title: 'Trader',
-        x: 620,
+        x: 600,
         y: 610,
         look: { shape: 'humanoid', color: 0x8d6e63, accent: 0x3e2723, scale: 1.1, art: 'npc_gunnar' },
         role: {
@@ -1077,7 +1353,7 @@ export const ROOMS: RoomDef[] = [
         id: 'hearthkeeper_moll',
         name: 'Moll',
         title: 'Hearthkeeper',
-        x: 1000,
+        x: 1007,
         y: 610,
         look: { shape: 'humanoid', color: 0xc62828, accent: 0xffe0b2, scale: 1, art: 'npc_hearthkeeper_moll' },
         role: { kind: 'inn' },
@@ -1087,7 +1363,7 @@ export const ROOMS: RoomDef[] = [
         id: 'guild_edda',
         name: 'Edda',
         title: 'Guild Clerk',
-        x: 425,
+        x: 440,
         y: 605,
         look: { shape: 'humanoid', color: 0x2e7d5b, accent: 0xcfd8dc, scale: 1, art: 'npc_guild_edda' },
         role: { kind: 'guild' },
@@ -1097,7 +1373,7 @@ export const ROOMS: RoomDef[] = [
         id: 'sled_bram',
         name: 'Bram',
         title: 'Sled Driver',
-        x: 790,
+        x: 742,
         y: 612,
         look: { shape: 'humanoid', color: 0x6b3a2a, accent: 0xe8dcc8, scale: 1, art: 'npc_sled_bram' },
         role: { kind: 'coach' },
@@ -1139,7 +1415,7 @@ export const ROOMS: RoomDef[] = [
     npcs: [],
     zoneId: 'steamvent',
     monsterCount: 3,
-    chest: { x: 1100, y: 660 },
+    chest: { x: 1100, y: 660, prize: 'ventglass_pendant' },
     wakeAt: HEARTHOLD_WAKE,
   },
   // Quiet side room past the caves: the one warm place on the mountain.
@@ -1198,7 +1474,7 @@ export const ROOMS: RoomDef[] = [
     ambient: ['snow'],
     exits: [
       { side: 'left', to: 'high_trail', label: 'The High Trail' },
-      { side: 'right', to: 'snowmaw_den', label: "Snowmaw's Den", requiresQuest: 'the_old_one', blocker: 'snowdrift' },
+      { side: 'right', to: 'snowmaw_den', label: "Snowmaw's Den", blocker: 'snowdrift' },
     ],
     npcs: [],
     campfire: { x: 420, y: 650 },
@@ -1217,9 +1493,10 @@ export const ROOMS: RoomDef[] = [
       {
         id: 'lookout_door',
         label: 'Clawed door',
-        x: 880,
-        y: 600,
-        look: 'marks',
+        x: 885,
+        y: 560,
+        look: 'spot',
+        rise: 160,
         lines: ['Deep claw marks on the door, on the outside. Whatever made them wanted in, then gave up.'],
       },
     ],
@@ -1239,7 +1516,7 @@ export const ROOMS: RoomDef[] = [
     ambient: ['snow'],
     exits: [
       { side: 'left', to: 'rangers_lookout', label: "Ranger's Lookout" },
-      { side: 'right', to: 'whiteout_ledge', label: 'Whiteout Ledge', requiresQuest: 'the_frozen_roost', blocker: 'snowdrift' },
+      { side: 'right', to: 'whiteout_ledge', label: 'Whiteout Ledge', guarded: true, blocker: 'snowdrift' },
     ],
     npcs: [],
     zoneId: 'snowmaw_den',
@@ -1280,7 +1557,8 @@ export const ROOMS: RoomDef[] = [
     ambient: ['snow'],
     exits: [
       { side: 'left', to: 'whiteout_ledge', label: 'Whiteout Ledge' },
-      { side: 'right', to: 'frozen_roost', label: 'The Frozen Roost' },
+      // Up the stairs drawn in the picture.
+      { side: 'back', x: 700, to: 'frozen_roost', label: 'The Frozen Roost' },
     ],
     npcs: [],
     campfire: { x: 400, y: 650 },
@@ -1288,17 +1566,18 @@ export const ROOMS: RoomDef[] = [
       {
         id: 'rune_pillar',
         label: 'Rune pillar',
-        x: 760,
-        y: 600,
-        look: 'sign',
+        x: 965,
+        y: 565,
+        look: 'spot',
+        rise: 120,
         lines: ["The same rune Sabine found in the golem's core. Up close, the ice hums.", 'This cold is not weather. Someone is making it.'],
       },
       {
         id: 'roost_footprints',
         label: 'Footprints',
         x: 1040,
-        y: 660,
-        look: 'marks',
+        y: 650,
+        look: 'prints',
         lines: ['Small bare footprints in the snow. Whoever made them does not feel the cold.'],
       },
     ],
@@ -1333,5 +1612,6 @@ export const ROOMS: RoomDef[] = [
 /** Where new characters start: the prologue road. */
 export const START = { roomId: 'road_cart', x: 920, y: 640 };
 /** Brindlemoor's square: where chapter starts (and a lost save location) put you. */
-export const TOWN_START = { roomId: 'brindlemoor', x: 620, y: 650 };
-export const INN_SPAWN = { roomId: 'brindlemoor', x: 760, y: 650 };
+export const TOWN_START = { roomId: 'brindlemoor', x: 640, y: 650 };
+/** Waking at Brindlemoor's inn after a lost fight: beside Ilsa, not on her (she stands at x 760). */
+export const INN_SPAWN = { roomId: 'brindlemoor', x: 660, y: 650 };
