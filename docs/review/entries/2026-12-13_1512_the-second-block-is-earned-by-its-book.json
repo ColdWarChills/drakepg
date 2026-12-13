@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-13_1512_the-second-block-is-earned-by-its-book",
+  "at": "2026-12-13T15:12:59",
+  "job": "block-choice",
+  "kind": "visuals",
+  "title": "The second block is earned by its book",
+  "line": "The path works end to end, but the book's card still talks about MP and turns; only its last line is about the block.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_1512_the-second-block-is-earned-by-its-book/blocks_locked.png",
+      "label": "Not found yet"
+    },
+    {
+      "src": "2026-12-13_1512_the-second-block-is-earned-by-its-book/frost_book_card.png",
+      "label": "The book's card"
+    }
+  ]
+}
