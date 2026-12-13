@@ -410,9 +410,9 @@ namespace Drakepg
             x += FoeWidth(t) * .3f;
             GameRoot.I.Flash(.32f, new Color(.12f, .04f, .2f, .45f));
             // the scythe: a huge crescent swinging down through it, kept in front of him (its back tip short of his chest)
-            // (a narrow sweep: its back tip reaches at most ~40 px a scale behind its middle)
+            // (the crescent reaches ~64 px a scale from its middle: its tips stay short of his front)
             float room = x + 10 - (home + heroShift + bodyX.Now + 70);
-            float scy = Mathf.Clamp(room / 40f, .9f, 2.4f * w);
+            float scy = Mathf.Clamp(room / 64f, .8f, 2.4f * w);
             var rim = Take("crescent_rim", 0xb070ff, 1, Fx.OrderFx + 5);
             var blade = Take("crescent", 0x2c1a40, 1, Fx.OrderFx + 6);
             var edge = Take("crescent_core", 0xe8d8ff, 1, Fx.OrderFx + 7);
@@ -422,14 +422,14 @@ namespace Drakepg
                 Play(rr, .34f, u =>
                 {
                     float sw = 1 - (1 - Mathf.Min(1, u / .5f)) * (1 - Mathf.Min(1, u / .5f));
-                    float deg = Mathf.Lerp(-10, 40, sw), fade = u < .55f ? 1 : 1 - (u - .55f) / .45f;
+                    float deg = Mathf.Lerp(-10, 25, sw), fade = u < .55f ? 1 : 1 - (u - .55f) / .45f;
                     Place(rr, x + 10, y - 10, deg, scy, scy * (.7f + .3f * fade));
                     Alpha(rr, fade);
                 });
             }
             // the X it leaves
-            Cut(x, y, 1.6f * w, 40, 0x5b2a7a);
-            Anim.After(.06f, () => Cut(x + 4, y + 2, 1.6f * w, 140, 0xc8323c));
+            Cut(x, y, 1.15f * w, 40, 0x5b2a7a);
+            Anim.After(.06f, () => Cut(x + 4, y + 2, 1.15f * w, 140, 0xc8323c));
             Core(x, y, 1.1f, 0xe8d8ff);
             Scraps(x, y, Ink, 14, -40, 120, 640);
             t.Tilt = 9;
