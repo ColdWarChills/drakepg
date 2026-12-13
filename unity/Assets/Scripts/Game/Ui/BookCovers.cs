@@ -55,12 +55,39 @@ namespace Drakepg
             return e;
         }
 
+        /// <summary>A caption's name line, its text size and the height of one wrapped line of that text (design px).</summary>
+        public const float NameLine = 22, TextSize = 13, TextLine = 17;
+
+        /// <summary>The one line under a cover: what the book does, or where it is found while it is not his.</summary>
+        public static string Line(Player hero, BlockMove book, bool owned) => owned ? book.Text : BlockBooks.Source(hero, book);
+
+        /// <summary>
+        /// How tall a caption is at this width: the name line and the text wrapped word by word, a letter taken as half the
+        /// text size wide (Alegreya Sans runs a little narrower, so the guess errs on the tall side).
+        /// </summary>
+        public static float CaptionHeight(string text, float width)
+        {
+            float perLetter = TextSize * 0.5f, used = 0;
+            int lines = 1;
+            foreach (var word in (text ?? "").Split(' '))
+            {
+                float w = word.Length * perLetter;
+                if (used > 0 && used + perLetter + w > width)
+                {
+                    lines++;
+                    used = w;
+                }
+                else used += (used > 0 ? perLetter : 0) + w;
+            }
+            return NameLine + lines * TextLine;
+        }
+
         /// <summary>The name and the one effect line under a cover (centred on cx), the rest of its words on hover over `hover`.</summary>
         public static void Caption(VisualElement parent, VisualElement hover, float cx, float y, float width, BlockMove book, Player hero, bool owned = true)
         {
             var name = Ui.Text(parent, cx, y, book.Name, 17, owned ? Felt.Text : Felt.TextDim, true, .5f, 0);
             Fonts.Title(name);
-            Ui.Text(parent, cx - width / 2, y + 22, owned ? book.Text : BlockBooks.Source(hero, book), 13, Felt.TextDim, false, 0, 0, width,
+            Ui.Text(parent, cx - width / 2, y + NameLine, Line(hero, book, owned), TextSize, Felt.TextDim, false, 0, 0, width,
                 align: TextAnchor.UpperCenter);
             Tooltip.Attach(hover, book.Name, Hover(hero, book, owned));
         }

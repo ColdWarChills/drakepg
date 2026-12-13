@@ -18,6 +18,19 @@ namespace Drakepg
     /// </summary>
     public static class SpellbookPanel
     {
+        /// <summary>
+        /// "12 MP  ·  cooldown 2  ·  kind": the MP cost is left out while fights are block fights (a block hero has no MP;
+        /// the shops hide mana by the same switch).
+        /// </summary>
+        static string CostLine(SkillDef s)
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            if (!BlockMode.Fights) parts.Add($"{PanelKit.Num(s.MpCost)} MP");
+            if (s.Cooldown > 0) parts.Add($"cooldown {s.Cooldown}");
+            if (SkillUi.KindWord(s) is string kind) parts.Add(kind);
+            return string.Join("  ·  ", parts);
+        }
+
         const float W = 1180, H = 640;
 
         // "Not found yet": today's list and card.
@@ -481,9 +494,7 @@ namespace Drakepg
                 var icon = Felt.Icon(strip, GridX + 10, StripY + 14, 56, SkillUi.Icon(s), tint != null);
                 if (tint is Color t) icon.style.unityBackgroundImageTintColor = Felt.Readable(t);
                 Ui.Text(strip, GridX + 80, StripY + 10, s.Name, 24, Palette.Text, true);
-                var cd = s.Cooldown > 0 ? $"  ·  cooldown {s.Cooldown}" : "";
-                var kind = SkillUi.KindWord(s);
-                Ui.Text(strip, GridX + 80, StripY + 44, $"{PanelKit.Num(s.MpCost)} MP{cd}{(kind != null ? $"  ·  {kind}" : "")}", 17, Palette.TextGold);
+                Ui.Text(strip, GridX + 80, StripY + 44, CostLine(s), 17, Palette.TextGold);
                 // What it does, then its numbers as the fight writes them (the damage itself waits for the monster).
                 var payoff = SkillUi.PayoffLine(s);
                 var text = payoff != null ? $"{s.FullDescription} <b>{Ui.Colored(payoff, Palette.TextGold)}</b>" : s.FullDescription;
@@ -585,9 +596,7 @@ namespace Drakepg
                 _ => $"Any class · read at level {entry.Level}",
             };
             Ui.Text(c, CardX + 88, CardY + 40, who, 16, Palette.TextDim);
-            var cd = s.Cooldown > 0 ? $"  ·  cooldown {s.Cooldown}" : "";
-            var kind = SkillUi.KindWord(s);
-            Ui.Text(c, CardX + 8, CardY + 92, $"{PanelKit.Num(s.MpCost)} MP{cd}{(kind != null ? $"  ·  {kind}" : "")}", 18, Palette.TextGold);
+            Ui.Text(c, CardX + 8, CardY + 92, CostLine(s), 18, Palette.TextGold);
             var payoff = SkillUi.PayoffLine(s);
             var text = payoff != null ? $"{s.FullDescription}\n<b>{Ui.Colored(payoff, Palette.TextGold)}</b>" : s.FullDescription;
             Ui.Text(c, CardX + 8, CardY + 124, text, 18, Palette.Text, wrap: CardW - 16);
