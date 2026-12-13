@@ -241,7 +241,7 @@ namespace Drakepg
         {
             public long Cloud, Belly;
             public long[] Bits;
-            public bool Ice;
+            public bool Ice, Bolt;
         }
 
         static readonly StormKit FireStorm = new StormKit
@@ -257,7 +257,7 @@ namespace Drakepg
         // one piece arriving with each of its hits, a few more onto the ground between them.
         void StormHero(Foe t, int n, StormKit kit)
         {
-            if (BlockLooks.Weight) BodyFor(kit.Ice ? "icestorm" : "firestorm", true, n, true, null);
+            if (BlockLooks.Weight) BodyFor(kit.Bolt ? "thunderstorm" : kit.Ice ? "icestorm" : "firestorm", true, n, true, null);
             else Gesture(true);
             var foes = new List<Foe>();
             for (int p = 0; p < lineUp.Count && p < countAt.Length; p++)
@@ -285,8 +285,9 @@ namespace Drakepg
                     Alpha(cl, 1 - outU);
                 }, delay);
             }
-            Sfx.Play(kit.Ice ? "freeze" : "fireball");
-            // what falls: one per hit on each monster, timed to land with it
+            Sfx.Play(kit.Bolt ? "charge" : kit.Ice ? "freeze" : "fireball");
+            // what falls: one per hit on each monster, timed to land with it (a thunderstorm's bolts come at the hit)
+            if (kit.Bolt) return;
             for (int p = 0; p < foes.Count; p++)
             {
                 var f2 = foes[p];
@@ -346,6 +347,7 @@ namespace Drakepg
         // Each strike bursts on the monster: fire leaves a flare of flames at its feet, ice a crown of shards.
         void StormLand(Foe t, BattleEvent e, Blow b, StormKit kit)
         {
+            if (kit.Bolt) { BoltDown(t, b, kit); return; }
             float k = b.K == 0 ? 1 : .7f;
             float x = t.X + Random.Range(-.15f, .15f) * FoeWidth(t), y = t.Aim + Random.Range(-10, 20f);
             t.Paper?.Hit(x, y, .45f * k, kit.Ice ? "ice" : "fire");
@@ -659,6 +661,349 @@ namespace Drakepg
             }
         }
 
+        // ------------------------------------------------------------------ Thunderstorm
+
+        static readonly StormKit ThunderKit = new StormKit
+        {
+            Cloud = 0x4a5068, Belly = 0x2e3344, Bits = new[] { 0xffe066L, 0xfff6c2L, 0xffffffL, 0x8fa4d4L }, Bolt = true,
+        };
+
+        // Each of its bolts: a jagged paper bolt cracks down from the cloud onto it, a forked spark at the end.
+        void BoltDown(Foe t, Blow b, StormKit kit)
+        {
+            float x = t.X + Random.Range(-.18f, .18f) * FoeWidth(t), y = t.Aim + Random.Range(-15, 20f), top = 228;
+            float len = Mathf.Max(60, y - top), lean = Random.Range(-10, 10f);
+            var rim = Take("zap_rim", 0xffffff, 1, Fx.OrderFx + 6);
+            var bolt = Take("zap", 0xffd84a, 1, Fx.OrderFx + 7);
+            foreach (var r in new[] { rim, bolt })
+            {
+                var me = r;
+                Play(me, .22f, u =>
+                {
+                    float draw = Mathf.Min(1, u / .08f);
+                    Place(me, x - lean, top, 90 + lean * .5f + 3 * Mathf.Sin(u * 70), len / 100f * draw, 2.4f);
+                    Alpha(me, u < .5f ? 1 : 1 - (u - .5f) / .5f);
+                });
+            }
+            Core(x, y, b.K == 0 ? 1 : .6f, 0xfff6c2);
+            Scraps(x, y, kit.Bits, b.K == 0 ? 8 : 4, -90, 120, 420);
+            Sparks(x, y, 5, -90, 160, 0xffe066, 900);
+            t.Paper?.Hit(x, y, b.K == 0 ? .5f : .3f, "energy");
+            Push(t, 6, true);
+            Takes(t, b, 0xfff6c2);
+            if (b.Place == 0) Sfx.Play("zap");
+            if (b.Place == 0 && b.K == 0)
+            {
+                GameRoot.I.Flash(.12f, new Color(1, 1, .85f, .3f));
+                Fx.HitStop(55 * Anim.Speed);
+                GameRoot.I.Shake(.2f, 8);
+            }
+        }
+
+        // ------------------------------------------------------------------ Earthshaker
+
+        const float QuakeWind = .14f, QuakeStrike = .07f, QuakeRun = .2f;
+        static readonly long[] Turf = { 0x6b4a2e, 0x8a6440, 0x7fae4a, 0x4e3420 };
+
+        // He brings the blade down into the ground and a hump of turf heaves up at his feet and rolls along the ground,
+        // reaching each monster as its hit lands, lifting it.
+        void QuakeHero(Foe t, int n)
+        {
+            if (!BlockLooks.Weight || doll == null) Blow2("attack", QuakeWind, QuakeStrike, .1f, 50);
+            else Swing(.43f, QuakeWind, QuakeStrike, .34f, .74f, .48f, 3, 40, 10, 18, .14f);
+            var foes = new List<Foe>();
+            for (int p = 0; p < lineUp.Count && p < countAt.Length; p++) foes.Add(lineUp[p]);
+            if (foes.Count == 0 && t != null) foes.Add(t);
+            if (foes.Count == 0) return;
+            float start = QuakeWind + QuakeStrike, lead = start + QuakeRun, end = lead + (foes.Count - 1) * LineTravel;
+            float x0 = FeetX + 90;
+            var xs = new float[foes.Count];
+            for (int p = 0; p < foes.Count; p++) xs[p] = foes[p].X - FoeWidth(foes[p]) * .1f;
+            var mound = Take("mound", 0xffffff, 1, Design.Depth(Ground) + 6);
+            float life = end + .25f;
+            float lastBit = 0;
+            Play(mound, life, u =>
+            {
+                float tt = u * life;
+                if (tt < start) { Alpha(mound, 0); return; }
+                float x, h;
+                if (tt < lead) { float v = (tt - start) / QuakeRun; x = Mathf.Lerp(x0, xs[0], v); h = .55f + .45f * v; }
+                else if (tt < end) { float k = (tt - lead) / LineTravel; int i = Mathf.Min((int)k, foes.Count - 2); x = Mathf.Lerp(xs[i], xs[i + 1], k - i); h = 1; }
+                else { x = xs[foes.Count - 1] + 120 * (tt - end) / .25f; h = 1 - (tt - end) / .25f; }
+                float wob = 1 + .08f * Mathf.Sin(tt * 40);
+                Place(mound, x, Ground + 6, 4 * Mathf.Sin(tt * 30), 1.4f * wob, 1.7f * h);
+                Alpha(mound, 1);
+                if (tt - lastBit > .04f)
+                {
+                    lastBit = tt;
+                    Scraps(x - 30, Ground - 8, Turf, 2, -120, 40, 260);
+                }
+            });
+            Anim.After(start, () =>
+            {
+                Core(x0 - 20, Ground - 10, .9f, 0xfff0d8);
+                Scraps(x0 - 20, Ground - 10, Turf, 8, -90, 70, 420);
+                Fx.Dust(world, x0, Ground, 6, Design.Depth(Ground) + 1);
+                GameRoot.I.Shake(.2f, 8);
+                Sfx.Play("quake");
+            });
+        }
+
+        // The hump reaches it: thrown up off its feet a moment (a jolt and a tilt), turf and earth burst round it.
+        void QuakeLand(Foe t, BattleEvent e, Blow b)
+        {
+            float x = t.X, y = t.Aim;
+            t.Paper?.Hit(x, y, b.K == 0 ? .55f : .3f, "earth");
+            if (b.K > 0)
+            {
+                Scraps(x, Ground - 20, Turf, 4, -90, 60, 320);
+                Takes(t, b, 0xfff0d8);
+                return;
+            }
+            float k = b.Place == 0 ? 1 : .8f;
+            Core(x, Ground - 30, .9f * k, 0xfff0d8);
+            Scraps(x, Ground - 20, Turf, (int)(12 * k), -90, 80, 600 * k);
+            Fx.Dust(world, x, Ground, 6, Design.Depth(Ground) + 1);
+            Push(t, 14 * k, true);
+            t.Tilt = -14 * k;
+            Takes(t, b, 0xfff0d8);
+            if (b.Place == 0)
+            {
+                Fx.HitStop(70 * Anim.Speed);
+                GameRoot.I.Shake(.3f, 12);
+                Sfx.Play("thud");
+            }
+        }
+
+        // ------------------------------------------------------------------ Shadowstep
+
+        const float StepSink = .12f, StepRun = .12f, StepRise = .08f, StepHold = .14f, StepBack = .12f;
+
+        // A dark pool opens at his feet and he sinks into it; a shadow runs along the ground to the monster; he rises out
+        // of the pool under its front with a cut upward, sinks again and comes back up out of his own.
+        void StepHero(Foe t, int n)
+        {
+            int id = BodyStart();
+            assId = id;
+            float rise = StepSink + StepRun, total = rise + StepRise + StepHold + StepBack;
+            assBack = kindClock + total + .1f;
+            // the Evasive copy (Trick's) waits until he is back
+            evadeHold = kindClock + total + .05f;
+            float hx = home + heroShift;
+            float tx = t.X - FoeWidth(t) * .45f, dx = tx - hx;
+            Pool(hx + 4, StepSink + .1f, 0);
+            Pool(tx, StepRun + StepRise + StepHold + .1f, StepSink);
+            Pool(hx + 4, StepBack + .2f, rise + StepRise + StepHold);
+            bodyHop.Set(StepSink, -40);
+            bodySq.Set(StepSink, .08f);
+            Sfx.Play("void");
+            At(id, StepSink, () =>
+            {
+                HideHero(true);
+                // the shadow running along the ground
+                var run = Take("dot", 0x1a1024, .9f, Design.Depth(Ground) + 2);
+                Play(run, StepRun, u =>
+                {
+                    float head = Mathf.Lerp(hx, tx, u), tail = Mathf.Lerp(hx, tx, Mathf.Max(0, u - .4f) / .6f);
+                    Place(run, (head + tail) / 2, Ground + 4, 0, Mathf.Max(.4f, (head - tail) / 34f), .35f);
+                });
+            });
+            At(id, rise, () =>
+            {
+                bodyX.Set(.01f, dx);
+                bodyHop.Set(.01f, -50, StepRise, 6);
+                bodySq.Set(.01f, -.06f, StepRise, 0);
+                bodyLean.Set(.01f, -12, StepRise, 10);
+                if (doll != null) { doll.Go("attack", doll.ImpactOf("attack") * .5f, .01f); doll.Span(doll.ImpactOf("attack"), StepRise, 2, true); }
+                HideHero(false);
+                Scraps(tx, Ground - 10, Ink, 6, -90, 50, 380);
+            });
+            At(id, rise + StepRise + StepHold, () =>
+            {
+                bodyHop.Set(.08f, -40);
+                At(id, .08f, () => HideHero(true));
+            });
+            At(id, total, () =>
+            {
+                bodyX.Set(.01f, 0);
+                bodyLean.Set(.01f, 0);
+                bodySq.Set(.01f, 0);
+                bodyHop.Set(.01f, -40, .12f, 0);
+                if (doll != null) doll.Go("attack", doll.Length("attack"), .06f);
+                HideHero(false);
+            });
+        }
+
+        // A flat dark pool on the ground at x, opening after `delay`, gone after `life`.
+        void Pool(float x, float life, float delay)
+        {
+            var pool = Take("dot", 0x1a1024, .92f, Design.Depth(Ground) + 1);
+            var rim = Take("dot", 0x6e3aa0, .8f, Design.Depth(Ground));
+            foreach (var r in new[] { rim, pool })
+            {
+                var me = r;
+                bool isRim = me == rim;
+                Play(me, life, u =>
+                {
+                    float open = Mathf.Min(1, u / .25f), close = u < .7f ? 1 : 1 - (u - .7f) / .3f;
+                    float w = (isRim ? 3.9f : 3.4f) * open * close;
+                    Place(me, x, Ground + 4, 0, w, w * .26f);
+                }, delay);
+            }
+        }
+
+        void StepLand(Foe t, BattleEvent e, Blow b)
+        {
+            float x = t.X - FoeWidth(t) * .25f, y = t.Aim + 10;
+            t.Paper?.Hit(x, y, .5f, "dark");
+            Cut(x, y, b.K == 0 ? 1.7f : 1.1f, -68, 0x4a2a66);
+            Core(x, y, b.K == 0 ? 1 : .5f, 0xe8d8ff);
+            Scraps(x, y, Ink, b.K == 0 ? 12 : 5, -70, 60, 560);
+            Takes(t, b, 0xe8d8ff);
+            if (b.K == 0 && b.Place == 0)
+            {
+                GameRoot.I.Flash(.2f, new Color(.12f, .04f, .2f, .35f));
+                Fx.HitStop(70 * Anim.Speed);
+                GameRoot.I.Shake(.22f, 9);
+                Sfx.Play("slash");
+            }
+        }
+
+        // ------------------------------------------------------------------ Sunburst
+
+        static readonly float[] SunLead = { .2f, .22f, .26f };
+
+        // A paper sun gathers at his hand and is thrown, turning, onto the monster.
+        void SunHero(Foe t, int n)
+        {
+            int s = Sz(n);
+            if (BlockLooks.Weight) BodyFor("fire", false, n, n == 3, null);
+            else Gesture(n == 3);
+            var from = Hand;
+            var to = new Vector2(t.X - FoeWidth(t) * .2f, t.Aim);
+            float size = .55f + .2f * s, fly = SunLead[s];
+            var sun = Take("sun", 0xffffff, 1, Fx.OrderFx + 6);
+            Play(sun, fly, u =>
+            {
+                float grow = Mathf.Min(1, u / .35f);
+                var p = Vector2.Lerp(from, to, u * u) + new Vector2(0, -40 * Mathf.Sin(u * Mathf.PI));
+                Place(sun, p.x, p.y, 360 * u, size * (.4f + .6f * grow), size * (.4f + .6f * grow));
+            });
+            Sfx.Play("charge");
+        }
+
+        // It bursts: a flash, its rays thrown out all round, gold scraps.
+        void SunLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            float x = t.X - FoeWidth(t) * .2f, y = t.Aim;
+            t.Paper?.Hit(x, y, .3f + .2f * s, "light");
+            Core(x, y, (.6f + .3f * s) * (b.K == 0 ? 1 : .6f), 0xfff6d8);
+            int rays = b.K == 0 ? 6 + 2 * s : 4;
+            for (int i = 0; i < rays; i++)
+            {
+                float a = i * 360f / rays + Random.Range(-8, 8f);
+                var rim = Take("ray_rim", 0xffffff, 1, Fx.OrderFx + 4);
+                var ray = Take("ray", 0xffd25a, 1, Fx.OrderFx + 5);
+                foreach (var r in new[] { rim, ray })
+                {
+                    var me = r;
+                    Play(me, .34f, u =>
+                    {
+                        float o = 1 - (1 - u) * (1 - u), rad = a * Mathf.Deg2Rad, dist = 20 + (70 + 30 * s) * o;
+                        Place(me, x + Mathf.Cos(rad) * dist, y + Mathf.Sin(rad) * dist, a, .45f * (1 - .5f * u), .7f + .2f * s);
+                        Alpha(me, u < .5f ? 1 : 1 - (u - .5f) / .5f);
+                    });
+                }
+            }
+            Scraps(x, y, Gold, 4 + 3 * s, -90, 120, 380 + 100 * s);
+            Takes(t, b, 0xfff6d8);
+            if (b.Place == 0 && b.K == 0) Sfx.Play(s == 2 ? "holy" : "glint");
+        }
+
+        // ------------------------------------------------------------------ Rallying Roar
+
+        // He plants a war banner beside him and roars: it springs up and flutters, green pluses rise round him (the heal),
+        // the bigger the run the bigger the banner.
+        void RallyHero(Foe t, int n)
+        {
+            int s = Sz(n);
+            if (BlockLooks.Weight) BodyFor("shout", false, n, n == 3, null);
+            else Gesture(n == 3);
+            float bx = home + heroShift - 150, size = .8f + .2f * s, life = 1.1f + .3f * s;
+            var banner = Take("banner", 0xffffff, 1, hero.Order - 1);
+            Play(banner, life, u =>
+            {
+                float tt = u * life, up = Mathf.Min(1, tt / .16f);
+                up = 1 + 2.2f * Mathf.Pow(up - 1, 3) + 1.2f * Mathf.Pow(up - 1, 2);
+                float wave = 4 * Mathf.Sin(tt * 14), fade = tt < life - .25f ? 1 : 1 - (tt - life + .25f) / .25f;
+                Place(banner, bx, Ground + 4, wave * .4f, size * (1 + .03f * Mathf.Sin(tt * 20)), size * up);
+                Alpha(banner, fade);
+            });
+            Anim.After(.1f, () =>
+            {
+                Core(bx, Ground - 150 * size, .5f + .15f * s, 0xfff6d8);
+                Scraps(bx + 30, Ground - 130 * size, new[] { 0xc8323cL, 0xffc24aL, 0xfff6d8L }, 5 + 3 * s, -90, 80, 300);
+                Sfx.Play("charge");
+            });
+            for (int i = 0; i < 3 + 2 * s; i++)
+            {
+                var plus = Take("plus", 0x8ee03a, 1, hero.Order + 3);
+                float px = home + heroShift + Random.Range(-50, 50f), py = chest + Random.Range(-20, 40f), d = .15f + .08f * i;
+                Play(plus, .7f, u =>
+                {
+                    Place(plus, px + 6 * Mathf.Sin(u * 8 + i), py - 90 * u, 0, .5f * Mathf.Min(1, u * 5), .5f * Mathf.Min(1, u * 5));
+                    Alpha(plus, u < .6f ? 1 : 1 - (u - .6f) / .4f);
+                }, d);
+            }
+        }
+
+        // ------------------------------------------------------------------ Sand Toss
+
+        static readonly long[] Sand = { 0xd9c08a, 0xc9a66b, 0xb08a52, 0xf2e2b8 };
+
+        // A low flick of the hand: a spray of sand fans out down the line.
+        void SandHero(Foe t, int n)
+        {
+            int s = Sz(n);
+            if (BlockLooks.Weight) BodyFor("sand_toss", false, n, n == 3, null);
+            else Gesture(n == 3);
+            var h = Hand;
+            Fx.BlockBurst(world, h.x, h.y + 10, "dot", 14 + 8 * s, new Fx.Emit
+            {
+                Speed = Fx.Val.Rand(500, 900 + 200 * s), Angle = Fx.Val.Rand(-20, 6), GravityY = 500,
+                Scale = Fx.Val.Life(.22f, .08f), Lifespan = Fx.Val.Rand(300, 520 + 100 * s), Tints = Sand, Order = Fx.OrderFx + 2,
+            });
+            Sfx.Play("swish");
+        }
+
+        // It reaches each one: sand puffs round its eyes, a few grains falling.
+        void SandLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            float k = b.Place == 0 ? 1 : .8f;
+            float x = t.X - FoeWidth(t) * .2f, y = t.Top + Mathf.Max(30, t.Fig.TopY * .3f);
+            t.Paper?.Hit(x, y, .25f, null);
+            for (int i = 0; i < 2 + s; i++)
+            {
+                var p = Take("puff", Sand[i % 3], 1, Fx.OrderFx + 3 - i);
+                float ox = Random.Range(-20, 30f), oy = Random.Range(-14, 14f), sz = (.6f + .15f * s) * k * Random.Range(.85f, 1.15f);
+                Play(p, .55f, u =>
+                {
+                    float o = 1 - (1 - u) * (1 - u);
+                    Place(p, x + ox + 26 * o, y + oy - 10 * o, 20 * u, sz * (.6f + .6f * o), sz * (.6f + .5f * o));
+                    Alpha(p, u < .35f ? .95f : .95f * (1 - (u - .35f) / .65f));
+                }, .03f * i);
+            }
+            Fx.BlockBurst(world, x, y, "dot", 5 + 3 * s, new Fx.Emit
+            {
+                Speed = Fx.Val.Rand(40, 160), Angle = Fx.Val.Rand(-30, 60), GravityY = 900,
+                Scale = Fx.Val.Life(.16f, .06f), Lifespan = Fx.Val.Rand(400, 700), Tints = Sand, Order = Fx.OrderFx + 2,
+            });
+            Takes(t, b, 0xfff3dc);
+            if (b.Place == 0 && b.K == 0) Sfx.Play("crinkle");
+        }
+
         // ------------------------------------------------------------------ Ambush
 
         static readonly long[] Venom = { 0x2f7a1f, 0x8ee03a, 0xd4f58a, 0x4a3d5c };
@@ -783,6 +1128,55 @@ namespace Drakepg
                 Gap = .11f,
                 Hero = (fx, t, n) => fx.AmbushHero(t, n),
                 Land = (fx, t, e, b) => fx.AmbushLand(t, e, b),
+            };
+            Looks["thunderstorm"] = new MoveLook
+            {
+                Plays = "storm clouds roll out over the whole line from above him, then a jagged paper bolt cracks down onto a monster with each of its hits (a flash and a freeze on the first), sparks and scraps",
+                Owns = true,
+                OwnFlight = true,
+                LeadOf = n => StormGather + .05f,
+                Gap = .11f,
+                Hero = (fx, t, n) => fx.StormHero(t, n, ThunderKit),
+                Land = (fx, t, e, b) => fx.StormLand(t, e, b, ThunderKit),
+            };
+            Looks["earthshaker"] = new MoveLook
+            {
+                Plays = "he drives the blade into the ground and a hump of turf heaves up at his feet and rolls along the ground under the whole line, throwing each monster up as it reaches it (turf, earth, dust); its cast is pushed back",
+                Owns = true,
+                LeadOf = n => QuakeWind + QuakeStrike + QuakeRun,
+                Hero = (fx, t, n) => fx.QuakeHero(t, n),
+                Land = (fx, t, e, b) => fx.QuakeLand(t, e, b),
+            };
+            Looks["shadowstep"] = new MoveLook
+            {
+                Plays = "a dark pool opens at his feet and he sinks into it; a shadow runs along the ground to the monster and he rises out of a pool under its front with an upward cut, sinks again and comes back up out of his own; then his Evasive copy",
+                Owns = true,
+                LeadOf = n => StepSink + StepRun + StepRise,
+                Hero = (fx, t, n) => fx.StepHero(t, n),
+                Land = (fx, t, e, b) => fx.StepLand(t, e, b),
+            };
+            Looks["sunburst"] = new MoveLook
+            {
+                Plays = "a paper sun gathers at his hand and is thrown turning onto the monster, where it bursts into a ring of gold rays and scraps, bigger by the run",
+                Owns = true,
+                OwnFlight = true,
+                LeadOf = n => SunLead[Sz(n)],
+                Hero = (fx, t, n) => fx.SunHero(t, n),
+                Land = (fx, t, e, b) => fx.SunLand(t, e, b),
+            };
+            Looks["rally"] = new MoveLook
+            {
+                Plays = "he roars and a war banner springs up beside him and flutters, green pluses rising round him (the heal); bigger by the run",
+                Owns = true,
+                Hero = (fx, t, n) => fx.RallyHero(t, n),
+            };
+            Looks["sand_toss"] = new MoveLook
+            {
+                Plays = "a low flick of the hand throws a spray of sand down the line; sand puffs burst round each monster's eyes, grains falling",
+                Owns = true,
+                LeadOf = n => .12f,
+                Hero = (fx, t, n) => fx.SandHero(t, n),
+                Land = (fx, t, e, b) => fx.SandLand(t, e, b),
             };
             Looks["death_mark"] = new MoveLook
             {

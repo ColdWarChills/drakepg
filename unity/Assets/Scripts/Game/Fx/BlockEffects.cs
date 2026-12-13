@@ -621,7 +621,7 @@ namespace Drakepg
                             // a deep look shows the push-back when its blow lands, not on the click
                             var st = at;
                             var de = e;
-                            bool bash = id == "bash";
+                            bool bash = id == "bash" || id == "earthshaker";
                             Anim.After(last, () =>
                             {
                                 Stagger(st, de);

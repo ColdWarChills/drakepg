@@ -92,6 +92,56 @@ namespace Drakepg
                     c.Fill(Inside(d, Poly(-140, 34, 140, 34, 140, 52, -140, 52)), 0x9a9a9a, 1);
                     break;
                 }
+                // --- Earthshaker ---
+                case "mound":
+                {
+                    // A hump of turf heaving up from the ground, its foot on the pivot (the canvas middle), 140 wide, 70 tall: dark
+                    // earth, a green grass cap with a few blades, a paper rim.
+                    c = new Canvas(-80, -80, 80, 80);
+                    var hump = Union(Oval(0, 0, 70, 62, 0, d), Inside(d, Poly(-78, 4, 78, 4, 78, 0, -78, 0)));
+                    var body = Minus(hump, Inside(d, Poly(-90, 2, 90, 2, 90, 90, -90, 90)));
+                    c.Fill(Grow(body, 3.5f), 0xffffff, 1);
+                    c.Fill(body, 0x6b4a2e, 1);
+                    c.Fill(Minus(body, Oval(0, 6, 62, 46, 0, d)), 0x7fae4a, 1);
+                    c.Fill(Union(Segment(-30, -40, -36, -58, 3, d), Segment(-8, -54, -6, -72, 3, d), Segment(22, -46, 30, -64, 3, d)), 0x7fae4a, 1);
+                    c.Fill(Union(Disc(-24, -14, 5, d), Disc(18, -20, 4, d), Disc(2, -6, 3, d)), 0x4e3420, 1);
+                    break;
+                }
+                // --- Sunburst ---
+                case "sun":
+                {
+                    // A paper sun: twelve pointed rays round a disc, a gold rim, a pale heart.
+                    c = new Canvas(-70, -70, 70, 70);
+                    var rays = new List<Func<float, float, float>>();
+                    for (int i = 0; i < 12; i++)
+                    {
+                        float a = i * 30 * Mathf.Deg2Rad, b1 = a - .16f, b2 = a + .16f, r = i % 2 == 0 ? 64 : 52;
+                        rays.Add(Inside(d, Poly(Mathf.Cos(b1) * 30, Mathf.Sin(b1) * 30, Mathf.Cos(a) * r, Mathf.Sin(a) * r, Mathf.Cos(b2) * 30, Mathf.Sin(b2) * 30)));
+                    }
+                    rays.Add(Disc(0, 0, 36, d));
+                    var all = Union(rays.ToArray());
+                    c.Fill(Grow(all, 3.5f), 0xd89a2a, 1);
+                    c.Fill(all, 0xffd25a, 1);
+                    c.Fill(Disc(0, 0, 30, d), 0xfff2c2, 1);
+                    c.Fill(Disc(-6, -6, 12, d), 0xffffff, 1);
+                    break;
+                }
+                // --- Rallying Roar ---
+                case "banner":
+                {
+                    // A war banner: a pole from its foot (the pivot, the canvas middle) up 150 px, a swallowtail pennant off its
+                    // top, red with a gold border and a gold chevron.
+                    c = new Canvas(-20, -160, 120, 160);
+                    c.Fill(Grow(Segment(0, 0, 0, -150, 3.5f, d), 3), 0xffffff, 1);
+                    c.Fill(Segment(0, 0, 0, -150, 3.5f, d), 0x6b4a2e, 1);
+                    c.Fill(Disc(0, -152, 6, d), 0xffc24a, 1);
+                    var flag = Inside(d, Poly(3, -146, 104, -140, 84, -116, 104, -92, 3, -86));
+                    c.Fill(Grow(flag, 3.5f), 0xffffff, 1);
+                    c.Fill(flag, 0xffc24a, 1);
+                    c.Fill(Inside(d, Poly(6, -141, 92, -136, 76, -116, 92, -96, 6, -91)), 0xc8323c, 1);
+                    c.Fill(Inside(d, Poly(18, -128, 40, -116, 62, -128, 62, -120, 40, -106, 18, -120)), 0xffc24a, 1);
+                    break;
+                }
                 default:
                     return null;
             }
