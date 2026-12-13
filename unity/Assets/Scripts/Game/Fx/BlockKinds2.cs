@@ -1056,6 +1056,7 @@ namespace Drakepg
 
         static void Kinds2()
         {
+            Specials();
             Looks["rend"] = new MoveLook
             {
                 Plays = "a low wind-up and the sword ripped upward (a red arc, a red crescent rising, red scraps); while it Bleeds red paper ribbons hang from the wound, one for each turn left, one dropping off at each tick",

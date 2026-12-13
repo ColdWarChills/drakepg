@@ -202,28 +202,6 @@ namespace Drakepg
                     return true;
                 },
             },
-            ["meteor"] = new MoveLook
-            {
-                Plays = "a cast circle, one big burning rock falling from the upper left, an explosion, a shake",
-                Lead = .55f, OwnFlight = true,
-                Start = (fx, t, e, big) =>
-                {
-                    Fx.CastCircle(fx.world, t.X, Ground, 0xff6a2a, 800);
-                    Sfx.Play("fireball");
-                    fx.Meteor(new Vector2(t.X - 470, -80), new Vector2(t.X, t.Aim + 20), .55f);
-                },
-                Hit = (fx, t, e, big, bonus) =>
-                {
-                    Fx.Explosion(fx.world, t.X, t.Aim + 20, Fx.Colors("fire"));
-                    Fx.ElementBurst(fx.world, t.X, t.Aim, "fire", 1.2f);
-                    Fx.Shockwave(fx.world, t.X, Ground, 0xff7a2a, 4.4f, .3f);
-                    Fx.Dust(fx.world, t.X, Ground, 10);
-                    Fx.HitStop(70 * Anim.Speed);
-                    GameRoot.I.Shake(.28f, 10);
-                    Sfx.Play("explode");
-                    return true;
-                },
-            },
             // --- the rogue's finds ---
             ["knives"] = new MoveLook
             {
@@ -273,40 +251,6 @@ namespace Drakepg
         public static IEnumerable<(string id, string plays)> Table()
         {
             foreach (var kv in Looks) yield return (kv.Key, kv.Value.Plays);
-        }
-
-        // A burning rock: a soft fire glow with a hot core, embers off its tail, falling along a slight arc.
-        void Meteor(Vector2 from, Vector2 to, float seconds)
-        {
-            // Sized for the screen: a burning rock about a monster's head across, in a wide fire glow.
-            var glow = Fx.Image(world, Fx.Tex.Soft, from.x, from.y, 0xff7a2a, .9f, 7f, true);
-            var core = Fx.Image(world, Fx.Tex.Soft, from.x, from.y, 0xffe9a0, 1, 3.4f, true);
-            var rock = Fx.Image(world, Fx.Tex.Rock, from.x, from.y, 0x5a3424, 1, 3.2f);
-            float lastEmber = 0;
-            Anim.Float(0, 1, seconds, u =>
-            {
-                var p = Vector2.Lerp(from, to, u) + new Vector2(0, -60 * Mathf.Sin(u * Mathf.PI));
-                foreach (var r in new[] { glow, core, rock })
-                    if (r != null) r.transform.position = Design.World(p.x, p.y, r.transform.position.z);
-                if (rock != null) rock.transform.localRotation = Quaternion.Euler(0, 0, -400 * u);
-                if (u - lastEmber > .05f)
-                {
-                    lastEmber = u;
-                    Fx.Burst(world, p.x, p.y, Fx.Tex.Soft, 5, new Fx.Emit
-                    {
-                        Speed = Fx.Val.Rand(20, 90),
-                        Scale = Fx.Val.Life(2.4f, 0),
-                        Alpha = Fx.Val.Life(.9f, 0),
-                        Lifespan = 320,
-                        Colors = new long[] { 0xff7a2a, 0xffb347, 0xffe27a },
-                        Add = true,
-                    });
-                }
-            }, Ease.QuadIn).OnComplete(() =>
-            {
-                foreach (var r in new[] { glow, core, rock })
-                    if (r != null) Object.Destroy(r.gameObject);
-            });
         }
 
         // A thin soft streak flying from `from` to `to` in `seconds` (a thrown knife).

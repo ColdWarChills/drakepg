@@ -217,7 +217,7 @@ namespace Drakepg
                     break;
                 }
                 default:
-                    return null;
+                    return SpecialArt(key);
             }
             return c;
         }
