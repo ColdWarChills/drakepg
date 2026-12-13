@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-13_1716_the-books-page-and-the-pick-of-three",
+  "at": "2026-12-13T17:16:01",
+  "job": "books and weapons: the collection",
+  "kind": "visuals",
+  "title": "The books page and the pick of three",
+  "line": "Both work and read at a glance: covers in the three slots, a click to place, sealed books that say where they come from; after an Elite or a boss, sealed books to unfold and keep one. The pool is small until the next six books are in (a level 6 mage has two left), and the sealed book here is still the plain brown one.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_1716_the-books-page-and-the-pick-of-three/books_page.png",
+      "label": "The books page (K)"
+    },
+    {
+      "src": "2026-12-13_1716_the-books-page-and-the-pick-of-three/book_pick.png",
+      "label": "The pick after an Elite or a boss"
+    }
+  ]
+}

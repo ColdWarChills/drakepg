@@ -1,0 +1,63 @@
+{
+  "id": "2026-12-13_1708_guard-support-and-shout-the-hero-s-own-l",
+  "at": "2026-12-13T17:08:32",
+  "job": "books and weapons: effects",
+  "kind": "visuals",
+  "title": "Guard, Support and Shout: the hero's own look",
+  "line": "Guard: the warrior shoves in, then a paper shield unfolds low in front of him (bigger for a bigger run); it stays while the guard holds and cracks apart on the blow it softens. Reads clearly; it is a plain blue shield, nothing fancy.\n\nSupport: leaves and petals spiral up round the mage, more and bigger for a bigger run; run 3 leaves a ring of leaves turning round his chest while the shield holds, flaring on a blow it stops. Run 1 is quiet behind the 'Full HP' text.\n\nShout: the warrior roars and gold paper rays burst from his head, more and longer by the run, and a gold sunburst turns on his head while he hits harder. The old red mouth streamer of the war cry still plays on top and hides run 1's rays: one of the two should go.\n\nPoison: blots now pale yellow-green in a dark rim, and they fall with the monster when it dies.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_1708_guard-support-and-shout-the-hero-s-own-l/guard_run2.jpg",
+      "label": "Guard, run of 2"
+    },
+    {
+      "src": "2026-12-13_1708_guard-support-and-shout-the-hero-s-own-l/guard_run3.jpg",
+      "label": "Guard, run of 3"
+    },
+    {
+      "src": "2026-12-13_1708_guard-support-and-shout-the-hero-s-own-l/guard_crack.jpg",
+      "label": "Guard: the blow cracks it"
+    },
+    {
+      "src": "2026-12-13_1708_guard-support-and-shout-the-hero-s-own-l/support_run1.jpg",
+      "label": "Support, run of 1"
+    },
+    {
+      "src": "2026-12-13_1708_guard-support-and-shout-the-hero-s-own-l/support_run2.jpg",
+      "label": "Support, run of 2"
+    },
+    {
+      "src": "2026-12-13_1708_guard-support-and-shout-the-hero-s-own-l/support_run3.jpg",
+      "label": "Support, run of 3: the leaf ring"
+    },
+    {
+      "src": "2026-12-13_1708_guard-support-and-shout-the-hero-s-own-l/support_blocked.jpg",
+      "label": "Support: the ring stops a blow"
+    },
+    {
+      "src": "2026-12-13_1708_guard-support-and-shout-the-hero-s-own-l/shout_run1.jpg",
+      "label": "Shout, run of 1"
+    },
+    {
+      "src": "2026-12-13_1708_guard-support-and-shout-the-hero-s-own-l/shout_run2.jpg",
+      "label": "Shout, run of 2"
+    },
+    {
+      "src": "2026-12-13_1708_guard-support-and-shout-the-hero-s-own-l/shout_run3.jpg",
+      "label": "Shout, run of 3"
+    },
+    {
+      "src": "2026-12-13_1708_guard-support-and-shout-the-hero-s-own-l/shout_stays.jpg",
+      "label": "Shout: the sunburst stays"
+    },
+    {
+      "src": "2026-12-13_1708_guard-support-and-shout-the-hero-s-own-l/poison_pale.jpg",
+      "label": "Poison: the pale blots"
+    },
+    {
+      "src": "2026-12-13_1708_guard-support-and-shout-the-hero-s-own-l/poison_kill.jpg",
+      "label": "Poison: the blots fall with it"
+    }
+  ]
+}
