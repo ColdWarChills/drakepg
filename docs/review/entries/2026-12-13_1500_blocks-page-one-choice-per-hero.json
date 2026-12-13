@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-13_1500_blocks-page-one-choice-per-hero",
+  "at": "2026-12-13T15:00:51",
+  "job": "block-choice",
+  "kind": "visuals",
+  "title": "Blocks page: one choice per hero",
+  "line": "Plainer than the first one and the combo now turns to ice with Frost; the Switch button under one tile still looks a bit stuck on.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_1500_blocks-page-one-choice-per-hero/blocks_panel.png",
+      "label": "First"
+    },
+    {
+      "src": "2026-12-13_1500_blocks-page-one-choice-per-hero/blocks_panel2.png",
+      "label": "Now"
+    }
+  ]
+}
