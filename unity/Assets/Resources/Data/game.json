@@ -16576,7 +16576,7 @@
       "name": "Guard",
       "icon": "skill_iron_skin",
       "dye": 8833245,
-      "text": "Near. Softens the next blow; a run of 3 Weakens; harder on a Shocked foe.",
+      "text": "Near. Softens a blow; a run of 3 Weakens; harder if Shocked.",
       "reach": "near",
       "power": [
        0.18,

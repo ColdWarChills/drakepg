@@ -130,7 +130,8 @@ namespace Drakepg.Tests
             var next = f.Events.Single(e => e.Kind == "next");
             Assert.AreEqual("Mossling", next.Move);
             Assert.AreEqual(1, next.Left);
-            Assert.AreEqual(f.Enemy.MaxHp, f.Enemy.Hp);
+            Assert.Less(f.Enemy.Hp, f.Enemy.MaxHp);      // Strike goes through: the next one arrives hurt
+            Assert.Greater(f.Enemy.Hp, 0);
             CollectionAssert.AreEqual(row, f.Row);
             CollectionAssert.AreEqual(pocket, f.Pocket);
             Assert.AreEqual(hp, f.Hero.Hp);
@@ -145,7 +146,8 @@ namespace Drakepg.Tests
             Assert.AreEqual(.8, f.Cover);
             Assert.AreSame(cry, f.Battle.Statuses("player").Single(s => s.Def.Id == "war_cry"));
             Assert.AreEqual(left, f.Remaining(cry), 1e-9);
-            Assert.AreEqual(0, f.Battle.Statuses("enemy").Count);   // the dead monster's Shock went with it
+            // The new front one keeps only what reached it down the line (Strike goes through, so it may be Shocked).
+            Assert.IsTrue(f.Battle.Statuses("enemy").All(s => s.Def.Id == "shock"));
             Assert.AreEqual(1, f.MonsterSeconds.Count);
         }
 

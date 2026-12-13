@@ -70,13 +70,13 @@ namespace Drakepg.Tests
         [Test] public void NearHitsOnlyTheOneInFront()
         {
             var f = Line("warrior");
-            Set(f, 1, 1, 1);                                  // Strike x3: near, Shock
+            Set(f, 2, 2, 2);                                  // Guard x3: near, Weaken
             Assert.IsTrue(f.Play(0));
             Assert.AreEqual(1, Hits(f, 0).Count);
             Assert.IsFalse(f.Events.Any(e => e.Place > 0));
             Assert.AreEqual(f.Line[1].Enemy.MaxHp, f.Line[1].Enemy.Hp);
             Assert.IsFalse(f.Line[1].Statuses("enemy").Any());
-            Assert.AreEqual(1, f.Reached(f.Kit.Kinds[0], 3, false));
+            Assert.AreEqual(1, f.Reached(f.Kit.Kinds[1], 3, false));
         }
 
         [Test] public void ThroughHitsEveryOneInSightLessOnEachBehind()

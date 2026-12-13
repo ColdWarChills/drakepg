@@ -83,7 +83,7 @@ export const BLOCKS = {
         { id: 'strike', name: 'Strike', icon: 'skill_heavy_strike', dye: 0xf3a168, text: 'Through. Runs may Shock; harder on a Weakened foe.', reach: 'through',
           power: hit, status: 'shock', turns: [2, 2, 2], odds: normal,
           payoff: { status: 'weaken', bonus: warloop } },
-        { id: 'guard', name: 'Guard', icon: 'skill_iron_skin', dye: 0x86c8dd, text: 'Near. Softens the next blow; a run of 3 Weakens; harder on a Shocked foe.', reach: 'near',
+        { id: 'guard', name: 'Guard', icon: 'skill_iron_skin', dye: 0x86c8dd, text: 'Near. Softens a blow; a run of 3 Weakens; harder if Shocked.', reach: 'near',
           power: light, guard: [0.65, 0.48, 0.35], status: 'weaken', turns: [2, 2, 2], odds: [0, 0, 1],
           payoff: { status: 'shock', bonus: warloop } },
         { id: 'shout', name: 'Shout', icon: 'skill_war_cry', dye: 0xffd66b, text: 'You hit 30% harder; a run of 3 heals you too.',
