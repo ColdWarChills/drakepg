@@ -22,7 +22,8 @@ namespace Drakepg.Rules
     /// (`BlockMove.With`: Icestorm with Frost) and every book kept from a pick of three (BlockSave.Found). He carries any
     /// three owned kinds in slots 1 to 3 and one owned Special (BlockSave.Kinds, Special); nothing set is the class's
     /// start, so a hero who never changed anything fights as before. The pick of three comes after a won map block fight
-    /// against an Elite or a story boss: three books he does not own, he keeps one, the others stay in the pool.
+    /// against an Elite or a story boss's first defeat: three books he does not own, he keeps one, the others stay in the
+    /// pool; a pick he leaves the game on stays owed (a "bookpick:" key in Prizes) and comes back in the next room.
     /// </summary>
     public static class BlockBooks
     {
@@ -40,6 +41,27 @@ namespace Drakepg.Rules
         /// <summary>A kind (true) or a Special (false) of the class.</summary>
         public static bool IsKind(string classId, string id) => Shelf(classId).Kinds.Any(k => k.Id == id);
 
+        /// <summary>
+        /// Skill books that give a block book beyond a kind's own `book` in the data (Frost Lance, Shield Bash, Fan of
+        /// Knives): the level books of docs/BOOKS_SPEC.md 6 whose block book exists, and the sure books of a story boss's
+        /// first defeat and the first Heroic win (BOOKS_SPEC 1, "Where found"). Class -> skill -> book id. Kept here because
+        /// this job could not touch src/data/blocks.ts; each line belongs there as the book's `book` one day.
+        /// </summary>
+        static readonly Dictionary<string, Dictionary<string, string>> SkillGives = new Dictionary<string, Dictionary<string, string>>
+        {
+            ["warrior"] = new Dictionary<string, string> { ["sunder"] = "sunder" },
+            ["mage"] = new Dictionary<string, string> { ["spark_chain"] = "spark", ["meteor"] = "meteor" },
+            ["rogue"] = new Dictionary<string, string> { ["bandage"] = "bandage", ["expose_weakness"] = "expose", ["death_mark"] = "death_mark" },
+        };
+
+        /// <summary>The skill whose book gives this book of the class (null: none; it comes from a pick, or with another book).</summary>
+        public static string SkillOf(string classId, BlockMove book)
+        {
+            if (book == null) return null;
+            if (book.Book != null) return book.Book;
+            return classId != null && SkillGives.TryGetValue(classId, out var map) ? map.FirstOrDefault(kv => kv.Value == book.Id).Key : null;
+        }
+
         /// <summary>He owns this book of his class.</summary>
         public static bool Owns(Player hero, BlockMove book)
         {
@@ -47,7 +69,8 @@ namespace Drakepg.Rules
             var cls = Shelf(hero.Data.ClassId);
             if (book.With != null) return Owns(hero, Find(hero.Data.ClassId, book.With));
             if (cls.Start.Kinds.Contains(book.Id) || cls.Start.Special == book.Id) return true;
-            if (book.Book != null && hero.KnowsSkill(book.Book)) return true;
+            var skill = SkillOf(hero.Data.ClassId, book);
+            if (skill != null && hero.KnowsSkill(skill)) return true;
             return State(hero).Found.Contains(book.Id);
         }
 
@@ -79,16 +102,64 @@ namespace Drakepg.Rules
             return true;
         }
 
-        /// <summary>A pick of three is due after a won map fight against this monster: an Elite or a story boss (not a road's gate guard).</summary>
-        public static bool PickDue(MonsterDef monster, string roomId) => monster.Elite != null || BlockMain.Kind(monster, roomId) == "boss";
+        /// <summary>
+        /// A pick of three is due after a won map fight against this monster: every Elite, and a story boss on its first
+        /// defeat only (`firstDefeat`: this kill finished its quest, FirstKill). A rematch, a Heroic rematch and a road's
+        /// gate guard give none.
+        /// </summary>
+        public static bool PickDue(MonsterDef monster, string roomId, bool firstDefeat) =>
+            monster.Elite != null || (firstDefeat && !monster.IsHeroic && BlockMain.Kind(monster, roomId) == "boss");
+
+        /// <summary>
+        /// The gold a pick gives when he owns every book it could offer: the monster's own gold once more (the middle of
+        /// its range, an Elite's already x3), times Blocks.PickGold (src/data/blocks.ts), times the cheat rates. A chapter 1
+        /// Elite gives about 15, the Thornheart about 70, a chapter 3 Elite about 100: worth one more kill, never a farm.
+        /// </summary>
+        public static double PickGold(MonsterDef monster)
+        {
+            var g = monster?.Gold;
+            double mid = g != null && g.Length >= 2 ? (g[0] + g[1]) / 2 : 0;
+            return Math.Max(1, JsMath.Round(mid * Db.Data.Blocks.PickGold * Cheats.Rates));
+        }
 
         /// <summary>The pool is empty: the pick gives this much gold instead (added here). The caller saves.</summary>
-        public static double GiveGold(Player hero)
+        public static double GiveGold(Player hero, double gold)
         {
-            var gold = Db.Data.Blocks.PickGold;
             hero.Data.Gold += gold;
             return gold;
         }
+
+        // --- An owed pick: earned and not kept yet (he left the game on it). A key in Prizes, no save field. ---
+
+        const string OwedKey = "bookpick:";
+
+        /// <summary>
+        /// A pick he has earned: a key "bookpick:&lt;n&gt;:&lt;gold&gt;" in Prizes (n keeps keys apart, since Prizes holds each
+        /// once; gold is what it gives if no book is left by then). Made before the pick shows, taken away when he keeps a
+        /// book (Paid). Returns the key. The caller saves.
+        /// </summary>
+        public static string Owe(Player hero, double gold)
+        {
+            var used = hero.Data.Prizes.Where(k => k != null && k.StartsWith(OwedKey))
+                .Select(k => int.TryParse(k.Substring(OwedKey.Length).Split(':')[0], out var n) ? n : 0).DefaultIfEmpty(0).Max();
+            var key = $"{OwedKey}{used + 1}:{JsMath.Round(gold).ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+            hero.Data.Prizes.Add(key);
+            return key;
+        }
+
+        /// <summary>The oldest pick still owed (its key), or null.</summary>
+        public static string Owed(Player hero) => hero.Data.Prizes.FirstOrDefault(k => k != null && k.StartsWith(OwedKey));
+
+        /// <summary>The gold an owed pick gives when no book is left.</summary>
+        public static double OwedGold(string key)
+        {
+            var parts = key?.Split(':');
+            return parts != null && parts.Length >= 3 && double.TryParse(parts[2], System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var g) ? g : 0;
+        }
+
+        /// <summary>The pick is settled (a book kept, or its gold given): the key goes. The caller saves.</summary>
+        public static void Paid(Player hero, string key) => hero.Data.Prizes.Remove(key);
 
         static bool ValidKinds(Player hero, List<string> kinds) =>
             kinds != null && kinds.Count == 3 && kinds.Distinct().Count() == 3
@@ -140,19 +211,46 @@ namespace Drakepg.Rules
             return true;
         }
 
-        /// <summary>The kind of this class that knowing `skillId` gives (for the words when its book is read), or null.</summary>
+        /// <summary>The book (kind or Special) of this class that knowing `skillId` gives (for the words when its book is read), or null.</summary>
         public static BlockMove GivenBy(string classId, string skillId) =>
-            skillId == null || !Db.Data.Blocks.Classes.ContainsKey(classId ?? "") ? null : Shelf(classId).Kinds.FirstOrDefault(k => k.Book == skillId);
+            skillId == null || !Db.Data.Blocks.Classes.ContainsKey(classId ?? "") ? null : All(classId).FirstOrDefault(b => b.With == null && SkillOf(classId, b) == skillId);
+
+        /// <summary>
+        /// A level book's block book for a block hero (BOOKS_SPEC 6): the book this level skill gives, while it is worth a
+        /// card (he does not own the book another way, a pick). Null: the level book brings no card and holds nothing up.
+        /// </summary>
+        public static BlockMove LevelBlock(Player hero, string skillId)
+        {
+            var book = GivenBy(hero.Data.ClassId, skillId);
+            return book != null && (hero.KnowsSkill(skillId) || !Owns(hero, book)) ? book : null;
+        }
+
+        /// <summary>
+        /// What a book plays well with, by name (BOOKS_SPEC "Plays well with"): his class's books that hit harder on what it
+        /// sets, and those that set what it hits harder on. Kinds first, three at most; empty for a book with neither.
+        /// </summary>
+        public static List<string> PlaysWellWith(string classId, BlockMove book)
+        {
+            string Sets(BlockMove b) => b.Self ? null : b.Status;
+            string Extra(BlockMove b) => b.Extra != null && !b.Extra.Self ? b.Extra.Status : null;
+            bool PaysOn(BlockMove b, string status) => status != null && (b.Payoff?.Status == status || (b.Also?.Contains(status) ?? false));
+            bool SetsIt(BlockMove b, string status) => status != null && (Sets(b) == status || Extra(b) == status);
+            bool Fits(BlockMove other) => other.Id != book.Id
+                && (PaysOn(other, Sets(book)) || PaysOn(other, Extra(book)) || SetsIt(other, book.Payoff?.Status)
+                    || (book.Also ?? new string[0]).Any(s => SetsIt(other, s)));
+            return All(classId).Where(Fits).Select(b => b.Name).Distinct().Take(3).ToList();
+        }
 
         /// <summary>Where a book he does not own comes from, in one line.</summary>
         public static string Source(Player hero, BlockMove book)
         {
             if (book.With != null) return $"Comes with {Find(hero.Data.ClassId, book.With)?.Name ?? book.With}.";
-            if (book.Book != null && Db.HasSkill(book.Book))
+            var skillId = SkillOf(hero.Data.ClassId, book);
+            if (skillId != null && Db.HasSkill(skillId))
             {
-                var skill = Db.Skill(book.Book);
+                var skill = Db.Skill(skillId);
                 var byLevel = hero.ClassDef.Skills.FirstOrDefault(s => s.SkillId == skill.Id && s.Level > 1);
-                if (byLevel != null) return $"From the {skill.Name} book ({Books.LevelSources(hero, skill, byLevel.Level)[0]}), or a pick of three.";
+                if (byLevel != null) return $"From the {skill.Name} book ({Books.LevelSources(hero, skill, byLevel.Level, blocks: true)[0]}), or a pick of three.";
                 if (hero.CountItem(Books.BookId(skill.Id)) > 0) return $"The {skill.Name} book is in your bag: read it.";
                 var sources = Books.BookSources(skill.Id);
                 return sources.Count > 0 ? $"From the {skill.Name} book ({sources[0]}), or a pick of three." : "From a pick of three.";

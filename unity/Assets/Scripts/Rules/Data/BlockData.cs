@@ -17,8 +17,8 @@ namespace Drakepg.Rules
         public int[] Bag = { 3, 3, 3 };
         /// <summary>The hero's knob: a scale on the damage of every run and Special.</summary>
         public double Play = 1;
-        /// <summary>Gold a pick of three gives when the hero owns every book it could offer (Rules/BlockBooks.cs).</summary>
-        public double PickGold = 25;
+        /// <summary>A pick of three when the hero owns every book it could offer gives the monster's own gold times this (Rules/BlockBooks.cs PickGold).</summary>
+        public double PickGold = 1;
         public Dictionary<string, BlockEncounter> Fights;
         /// <summary>Seconds an ordinary move of a monster with no Fights entry takes to cast (a boss: BossCast).</summary>
         public double DefaultCast = 7.2, BossCast = 7.6;

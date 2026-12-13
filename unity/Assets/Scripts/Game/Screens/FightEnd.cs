@@ -65,7 +65,8 @@ namespace Drakepg
                     var big = monster.Boss || win.LevelsGained > 0 || win.Lost.Count > 0
                         || rewards.Items.Any(i => Db.Item(i.ItemId).IsGear || Db.Item(i.ItemId).Type == "book");
                     // After an Elite or a story boss in a block fight: the pick of three first (Game/Ui/BookPick.cs).
-                    BookPick.After(player, monster, back.RoomId, blocks, () =>
+                    // A story boss gives one on its first defeat only (the kill that finished its quest: firstKill.Quest).
+                    BookPick.After(player, monster, back.RoomId, blocks, firstKill?.Quest != null, () =>
                     {
                         if (big || payOut == null) GameRoot.I.Go(new ResultScreen(result));
                         else payOut(result);

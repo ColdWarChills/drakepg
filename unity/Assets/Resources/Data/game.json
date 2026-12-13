@@ -16405,7 +16405,7 @@
  "blocks": {
   "potion": "health_potion",
   "potionRest": 14,
-  "pickGold": 25,
+  "pickGold": 1,
   "slots": 9,
   "opening": 6,
   "drop": 1.5,

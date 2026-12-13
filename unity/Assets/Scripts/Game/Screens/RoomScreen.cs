@@ -638,6 +638,19 @@ namespace Drakepg
         }
 
         /// <summary>
+        /// A pick of three he earned and left the game on (BlockBooks.Owed, a key in Prizes) comes back here, at a quiet
+        /// moment, while map fights are block fights (BookPick.Offer).
+        /// </summary>
+        void OfferOwedPick()
+        {
+            if (ModalOpen || leaving || !BlockMode.Fights) return;
+            var key = BlockBooks.Owed(P);
+            if (key == null) return;
+            moveTarget = null;
+            BookPick.Offer(P, key, Refresh);
+        }
+
+        /// <summary>
         /// A level skill's book, when one is due (Books.HandOverLevelBook: its level reached, the last level book read and
         /// Balance.Books.LevelWait won fights since): into the bag, and one card at a quiet moment in the room with the skill,
         /// what it does, when to press it, and Read (learns it on the spot) or Later (the book waits in the bag, which is
@@ -646,7 +659,8 @@ namespace Drakepg
         void OfferLevelBook()
         {
             if (ModalOpen || leaving) return;
-            var s = Books.HandOverLevelBook(P);
+            // A block hero's level books: only those that give a block book (docs/BOOKS_SPEC.md 6).
+            var s = Books.HandOverLevelBook(P, BlockMode.Fights);
             if (s == null) return;
             moveTarget = null;
             PlayLog.BookGiven(s.Id, P.Level);
@@ -660,6 +674,28 @@ namespace Drakepg
                 newsNext = null;
                 Ui.Toast($"The book waits in your bag ({Controls.Label("bag")})", Palette.TextDim);
                 Refresh();
+            }
+            // A block hero's card shows the block book it gives (BookPick.LevelCard), not the old skill.
+            if (BlockMode.Fights && BlockBooks.LevelBlock(P, s.Id) is BlockMove given)
+            {
+                void ReadBlock()
+                {
+                    newsNext = null;
+                    if (Books.ReadBook(P, bookId) == "ok")
+                    {
+                        Features.MarkSeen(P, new Features.News { Skills = { s } });
+                        PlayLog.BookRead(s.Id, "card");
+                        Sfx.Play("levelup");
+                        BlockChoicePanel.SayIfBlock(P, s);
+                        Save(false);
+                    }
+                    Refresh();
+                }
+                UiModal card = null;
+                card = BookPick.LevelCard(P, s, given, ReadBlock, Later);
+                newsNext = () => card.Close(ReadBlock);
+                Sfx.Play("quest");
+                return;
             }
             var modal = new UiModal(w, h, "New skill book", Later, log: "level_book");
             var box = modal.Content;
@@ -2203,6 +2239,7 @@ namespace Drakepg
                 newsAt = Now + 0.5f;
                 ShowNews();
                 OfferLevelBook();
+                OfferOwedPick();
                 AskPerks();
             }
             UpdatePrompt(blocked);
@@ -3661,7 +3698,7 @@ namespace Drakepg
         /// </summary>
         void BookMark()
         {
-            var held = Books.HeldLevelBook(P);
+            var held = Books.HeldLevelBook(P, BlockMode.Fights);
             var unread = held != null && P.CountItem(Books.BookId(held.Id)) > 0;
             bookPulse?.Stop();
             bookPulse = null;

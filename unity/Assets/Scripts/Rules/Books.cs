@@ -60,37 +60,45 @@ namespace Drakepg.Rules
 
         public static bool IsLevelBook(string itemId) => Player.IsLevelBook(itemId);
 
-        /// <summary>The class's level skills above level 1, in level order: the books HandOverLevelBook gives.</summary>
-        static IEnumerable<ClassSkill> LevelBookSkills(Player player) => player.ClassDef.Skills.Where(s => s.Level > 1);
+        /// <summary>
+        /// The class's level skills above level 1, in level order: the books HandOverLevelBook gives. `blocks` (map fights
+        /// are block fights, BlockMode.Fights): only those that give him a block book he has not got another way
+        /// (BlockBooks.LevelBlock, docs/BOOKS_SPEC.md 6); the others bring no card and hold nothing up.
+        /// </summary>
+        static IEnumerable<ClassSkill> LevelBookSkills(Player player, bool blocks = false) =>
+            player.ClassDef.Skills.Where(s => s.Level > 1 && (!blocks || BlockBooks.LevelBlock(player, s.SkillId) != null));
 
-        /// <summary>A level book in the bag or the bank, not read yet: it holds back the next one.</summary>
-        public static SkillDef HeldLevelBook(Player player)
+        /// <summary>A level book in the bag or the bank, not read yet: it holds back the next one (`blocks`: LevelBookSkills).</summary>
+        public static SkillDef HeldLevelBook(Player player, bool blocks = false)
         {
             bool Banked(string id) => player.Data.Bank.Items.Any(e => e.ItemId == id && e.Qty > 0);
-            var held = LevelBookSkills(player).FirstOrDefault(s => !player.KnowsSkill(s.SkillId)
+            var held = LevelBookSkills(player, blocks).FirstOrDefault(s => !player.KnowsSkill(s.SkillId)
                 && (player.CountItem(BookId(s.SkillId)) > 0 || Banked(BookId(s.SkillId))));
             return held != null ? Db.Skill(held.SkillId) : null;
         }
 
         /// <summary>The first level skill the hero has reached but neither knows nor holds.</summary>
-        static ClassSkill NextLevelSkill(Player player) =>
-            LevelBookSkills(player).FirstOrDefault(s => s.Level <= player.Level && !player.KnowsSkill(s.SkillId));
+        static ClassSkill NextLevelSkill(Player player, bool blocks = false) =>
+            LevelBookSkills(player, blocks).FirstOrDefault(s => s.Level <= player.Level && !player.KnowsSkill(s.SkillId));
 
         /// <summary>
         /// The level skill whose book is due now, or null: its level reached, no level book unread (bag or bank), and
         /// BookWait won fights passed since the last one was read (the first needs none).
         /// </summary>
-        public static SkillDef LevelBookDue(Player player)
+        public static SkillDef LevelBookDue(Player player, bool blocks = false)
         {
-            if (player.Data.BookWait > 0 || HeldLevelBook(player) != null) return null;
-            var next = NextLevelSkill(player);
+            if (player.Data.BookWait > 0 || HeldLevelBook(player, blocks) != null) return null;
+            var next = NextLevelSkill(player, blocks);
             return next != null ? Db.Skill(next.SkillId) : null;
         }
 
-        /// <summary>Hand over the level book that is due (into the bag, even a full one): its skill, or null when none is due.</summary>
-        public static SkillDef HandOverLevelBook(Player player)
+        /// <summary>
+        /// Hand over the level book that is due (into the bag, even a full one): its skill, or null when none is due.
+        /// `blocks`: a block hero's, only the level books that give a block book (the mage's first is Frost Lance at 3).
+        /// </summary>
+        public static SkillDef HandOverLevelBook(Player player, bool blocks = false)
         {
-            var skill = LevelBookDue(player);
+            var skill = LevelBookDue(player, blocks);
             if (skill != null) player.AddItem(BookId(skill.Id));
             return skill;
         }
@@ -247,7 +255,7 @@ namespace Drakepg.Rules
         /// Where a level skill comes from for this hero: "Level 6" (its book comes then); "its book is in your bag" when
         /// held; once the level is reached but the book isn't out yet, what it waits for (a book to read, or won fights).
         /// </summary>
-        public static List<string> LevelSources(Player player, SkillDef skill, int level)
+        public static List<string> LevelSources(Player player, SkillDef skill, int level, bool blocks = false)
         {
             string Line()
             {
@@ -256,9 +264,9 @@ namespace Drakepg.Rules
                 if (player.CountItem(book) > 0) return $"Level {level}: its book is in your bag";
                 if (player.Data.Bank.Items.Any(e => e.ItemId == book)) return $"Level {level}: its book is in your bank";
                 if (level > player.Level) return $"Level {level}";
-                var held = HeldLevelBook(player);
+                var held = HeldLevelBook(player, blocks);
                 if (held != null) return $"Level {level}: after you read {held.Name}";
-                var next = NextLevelSkill(player);
+                var next = NextLevelSkill(player, blocks);
                 if (next != null && next.SkillId != skill.Id) return $"Level {level}: after {Db.Skill(next.SkillId).Name}";
                 var wait = player.Data.BookWait;
                 return wait > 0 ? $"Level {level}: in {wait} more won fight{(wait > 1 ? "s" : "")}" : $"Level {level}: on your way";
