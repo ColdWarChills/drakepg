@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-13_2247_weapon-art-darts-maul-orb",
+  "at": "2026-12-13T22:47:40",
+  "job": "books and weapons as the collection: weapon kinds",
+  "kind": "visuals",
+  "title": "Weapon art: darts, maul, orb",
+  "line": "Darts: three separate darts with bright red feathers. At fight size they read as darts beside the dagger, but the shafts are still thin; Qwen kept joining the three into one point, so this pick is a bolder edit of a cleaner design.\n\nMaul: a big block head on a short haft, the clearest of the three at fight size.\n\nOrb: a glass ball with blue paper swirls in a wooden cup; at fight size the swirls blur into a pale blue ball.\n\nAll three are drawn and prepared; only the darts are being wired, the maul and orb wait.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_2247_weapon-art-darts-maul-orb/darts.png",
+      "label": "Darts"
+    },
+    {
+      "src": "2026-12-13_2247_weapon-art-darts-maul-orb/maul.png",
+      "label": "Maul"
+    },
+    {
+      "src": "2026-12-13_2247_weapon-art-darts-maul-orb/orb.png",
+      "label": "Orb"
+    }
+  ]
+}
