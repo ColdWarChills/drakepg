@@ -330,6 +330,18 @@ namespace Drakepg.Rules
                 Cast -= move.Delay[n] * CastSpeed;
                 Events.Add(new BattleEvent { Kind = "delay", Move = move.Name, MoveId = move.Id, Bonus = move.Delay[n] });
             }
+            // The weapon's own push (the Maul): a run of 3 of any kind pushes the cast back too.
+            if (w.Delay > 0 && !special && size == 3 && Enemy.Hp > 0 && !Walking)
+            {
+                Cast -= w.Delay * CastSpeed;
+                Events.Add(new BattleEvent { Kind = "delay", Move = w.Name, MoveId = w.Id, Bonus = w.Delay });
+            }
+            // The weapon's own Focus (the Orb): a run of 3 or a Special gives some back.
+            if (w.Focus > 0 && big)
+            {
+                Refund(w.Focus);
+                Events.Add(new BattleEvent { Kind = "focus", Move = w.Name, MoveId = w.Id, Bonus = w.Focus });
+            }
             if (move.Haste != null && move.Haste[n] > 0)
             {
                 Drop += move.Haste[n];
@@ -732,7 +744,7 @@ namespace Drakepg.Rules
                         foreach (var (b, place, share) in Targets(w.Reach, w.Reach == "far" ? 2 : 1, false))
                         {
                             if (place > 0 && b.Enemy.Hp <= 0) continue;
-                            var e = b.BlockStrike(Hero.Weapon?.Name ?? w.Name, null, Kit.Power * share * Plain(b, null), null, true);
+                            var e = b.BlockStrike(Hero.Weapon?.Name ?? w.Name, null, Kit.Power * share * Plain(b, null), null, true, w.Blunt);
                             e.Place = place;
                             Events.Add(e);
                             if (place == 0 && w.BoltHaste && e.Kind == "hit") Drop += Rules.Haste;

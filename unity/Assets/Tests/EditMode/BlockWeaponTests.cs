@@ -134,6 +134,87 @@ namespace Drakepg.Tests
             }
         }
 
+        // A `cls` hero swinging `weapon` at a lone `monster` too tough to fall.
+        static BlockFight Alone(string cls, string weapon, string monster = "mossling")
+        {
+            var b = BlockBuild.Of(cls, Data.Classes[cls].Start);
+            b.Weapon = BlockMain.Rule(weapon);
+            var f = new BlockFight(BlockFight.Starter(cls, b), b, new List<MonsterDef> { Db.Monster(monster) }, new Dice(), false);
+            f.Advance(.01, false);
+            f.Enemy.MaxHp = f.Enemy.Hp = 100000;
+            f.Lock = 0;
+            f.Cast = 0;
+            f.Events.Clear();
+            return f;
+        }
+
+        static void Run(BlockFight f, params int[] slots)
+        {
+            var row = (List<int>)f.Row;
+            row.Clear();
+            row.AddRange(slots);
+            Assert.IsTrue(f.Play(0));
+        }
+
+        [Test] public void AMaulsRunOfThreePushesTheCastBack()
+        {
+            var f = Alone("warrior", "maul");
+            Run(f, 1, 1, 1);
+            var push = f.Events.Single(e => e.Kind == "delay" && e.MoveId == "maul");
+            Assert.AreEqual(1, push.Bonus);
+            Assert.AreEqual(-1 * f.CastSpeed, f.Cast, .001, "the cast a second back");
+            var g = Alone("warrior", "maul");
+            Run(g, 1, 1);
+            Assert.IsFalse(g.Events.Any(e => e.Kind == "delay" && e.MoveId == "maul"), "a pair pushes nothing");
+            var h = Alone("warrior", "axe");
+            Run(h, 1, 1, 1);
+            Assert.IsFalse(h.Events.Any(e => e.Kind == "delay" && e.MoveId == "axe"), "the axe pushes nothing");
+            StringAssert.Contains("pushes the cast back 1 s", Data.Classes["warrior"].Weapon("maul").Text);
+        }
+
+        [Test] public void AMaulSwingIsBlunt()
+        {
+            double Swung(string weapon)
+            {
+                var f = Alone("warrior", weapon, "millstone_crab");   // weak to Blunt
+                f.Kit.Weapon.Power = .4;
+                SwingOnce(f);
+                return f.Events.Where(e => e.Kind == "hit" && e.Source == "player").Sum(e => e.Damage);
+            }
+            Assert.Greater(Swung("maul"), Swung("axe") * 1.5, "the same swing, Blunt, on a monster weak to it");
+        }
+
+        [Test] public void AnOrbsRunOfThreeGivesFocusBack()
+        {
+            double After(string weapon, params int[] run)
+            {
+                var f = Alone("mage", weapon);
+                f.Focus = 1;
+                Run(f, run);
+                return f.Focus;
+            }
+            Assert.AreEqual(After("staff", 1, 1, 1) + .5, After("orb", 1, 1, 1), .001, "half a second more than the staff");
+            Assert.AreEqual(After("staff", 1, 1), After("orb", 1, 1), .001, "a pair gives nothing back");
+            var f2 = Alone("mage", "orb");
+            Run(f2, 1, 1, 1);
+            Assert.AreEqual(.5, f2.Events.Single(e => e.Kind == "focus" && e.MoveId == "orb").Bonus);
+            StringAssert.Contains("0.5 s of Focus back", Data.Classes["mage"].Weapon("orb").Text);
+        }
+
+        [Test] public void MaulsAndOrbsAreSoldInBrindlemoorAndFoundInTheFen()
+        {
+            var shop = Db.Room("brindlemoor").Npcs.SelectMany(x => x.Role?.Stock ?? new List<string>()).ToList();
+            CollectionAssert.IsSubsetOf(new[] { "iron_maul", "glass_orb" }, shop, "sold beside the Iron Sword and the Oak Staff");
+            foreach (var (item, kind) in new[] { ("iron_maul", "maul"), ("glass_orb", "orb"), ("bogstone_maul", "maul"), ("marshglass_orb", "orb") })
+            {
+                Assert.AreEqual(kind, Db.WeaponKind(Db.Item(item)), item);
+                foreach (var cls in new[] { "warrior", "mage", "rogue" })
+                    Assert.AreEqual(kind, BlockMain.WeaponFor(Db.Item(item), cls).Id, cls + " " + item);
+            }
+            var fen = Db.LootTable("fen").Tiers["common"].Select(e => e.ItemId).ToList();
+            CollectionAssert.IsSubsetOf(new[] { "bogstone_maul", "marshglass_orb" }, fen);
+        }
+
         [Test] public void ADartReachesTheOneBehindAtHalf()
         {
             var f = Line("darts");

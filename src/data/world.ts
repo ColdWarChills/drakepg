@@ -447,6 +447,8 @@ export const ROOMS: RoomDef[] = [
             'iron_sword',
             'hunting_knife',
             'trapper_darts',
+            'iron_maul',
+            'glass_orb',
             'oak_staff',
             'leather_armor',
             'leather_cap',
