@@ -875,8 +875,8 @@ namespace Drakepg
             float sq = Mathf.Clamp(bodySq.Now, -.12f, .12f);
             b.localScale = new Vector3(bodyScale0.x * (1 + .5f * sq), bodyScale0.y * (1 - sq), bodyScale0.z);
             if (doll == null || f.Over) return;
-            // a brace lets go once its shield is down
-            if (braceId == gesture && bodyClock >= braceUntil && f.Cover <= 0 && f.Shield <= 0)
+            // a brace lets go once its shield is down (Defend's cover, Support's shield, Guard's sheet)
+            if (braceId == gesture && bodyClock >= braceUntil && f.Cover <= 0 && f.Shield <= 0 && f.Guard <= 0)
             {
                 braceId = -1;
                 doll.Span(doll.Length(ranged ? "cast" : "attack"), .3f, 3);

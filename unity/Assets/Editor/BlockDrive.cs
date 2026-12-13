@@ -754,6 +754,8 @@ namespace Drakepg.EditorTools
             LateField?.SetValue(null, 0);
             System.IO.Directory.CreateDirectory(dir);
             Time.captureFramerate = fps;
+            float speed0 = Anim.Speed;
+            Anim.Speed = StageSpeed;
             int next = 0;
             float swingFree = -1, castFree = -1;
             for (int i = 0; i < frames && Screen == bs; i++)
@@ -810,6 +812,7 @@ namespace Drakepg.EditorTools
                 UnityEngine.Object.Destroy(tex);
             }
             Time.captureFramerate = 0;
+            Anim.Speed = speed0;
             StageLog += $"; late blows {LateField?.GetValue(null)}; done";
         }
 
@@ -830,7 +833,7 @@ namespace Drakepg.EditorTools
         {
             ["warrior"] = ("strike,guard,shout", "breaker", "1x3@0.3, 3x2@1.5, c@2.7, 0x0@3.7, s@4.9, 1x3@6.1:14", 9f, true),
             ["mage"] = ("fire,wind,support", "firestorm", "1x3@0.3, 2x3@1.6, d@2.9, c@3.0, 0x0@4.3", 6f, false),
-            ["rogue"] = ("poison,cut,trick", "ambush", "3x2@0.3, 1x3@1.7, c@3.0, 2x3@4.1, 0x0@5.4", 7f, false),
+            ["rogue"] = ("poison,cut,trick", "ambush", "1x3@0.3, 2x3@1.6, c@2.9, 0x0@4.0, 3x2@5.6", 7f, false),
         };
 
         /// <summary>Record the fight takes of `classes` into `root` + class (effects on unless `noFx`). WeightLog ends with "all done".</summary>
@@ -857,6 +860,40 @@ namespace Drakepg.EditorTools
         }
 
         public static string WeightLog = "";
+
+        /// <summary>The battle speed a staged take runs at (2 = the x2 option), from its first captured frame.</summary>
+        public static float StageSpeed = 1;
+
+        /// <summary>
+        /// Takes one after another, `specs` split by '|', each "dir;class;kinds;plays;frames;fps;noFx;weight;speed"
+        /// (noFx and weight 0/1). WeightLog ends with "all done".
+        /// </summary>
+        public static string Takes(string specs)
+        {
+            if (running) return "already running";
+            GameRoot.I.StartCoroutine(TakesLoop(specs));
+            return "takes";
+        }
+
+        static IEnumerator TakesLoop(string specs)
+        {
+            WeightLog = "";
+            bool was = BlockLooks.Weight;
+            foreach (var spec in specs.Split('|'))
+            {
+                var p = spec.Split(';');
+                BlockLooks.Weight = p[7] == "1";
+                StageSpeed = float.Parse(p[8], System.Globalization.CultureInfo.InvariantCulture);
+                StageLog = "";
+                Stage(p[0], p[1], p[2], null, p[3], int.Parse(p[4]), int.Parse(p[5]), false, 11, false, p[6] == "1", true);
+                while (!StageLog.EndsWith("done") && !StageLog.Contains("no fight")) yield return null;
+                WeightLog += p[0] + ": " + StageLog + " || ";
+            }
+            BlockLooks.Weight = was;
+            StageSpeed = 1;
+            WeightLog += "all done";
+            Debug.Log("drakepg weight takes: " + WeightLog);
+        }
 
         /// <summary>
         /// Record the weight takes of `classes` (space separated) into `root` + class, at `fps`, effects off, with the
