@@ -87,7 +87,7 @@ namespace Drakepg
     /// </summary>
     internal sealed partial class BlockEffects
     {
-        const float Ground = BlockStage.Ground, Target = 950;
+        const float Ground = BlockStage.Ground, Target = 760;
         // The next monster shows this many seconds into the rules' walk-in (the fallen one has gone down by then).
         const float EnterAt = .35f;
 
@@ -135,7 +135,7 @@ namespace Drakepg
         // the order the rules made them ("sight" adds one at the back, "fell" takes one out, "next" the front), so a hit's
         // Place always names the monster the rules meant.
 
-        const float WalkSlots = 1.6f, WalkPx = 300, BarW = 84, Overlap = .56f;
+        const float WalkSlots = 1.6f, WalkPx = 300, BarW = 84, LineGap = 22;
         readonly List<Foe> lineUp = new List<Foe>();
         // The ones behind close up only once a fallen one has gone down (seconds of game time left).
         float holdLine;
@@ -146,18 +146,39 @@ namespace Drakepg
         static float SlotScale(float slot) => 1 - .2f * Mathf.Clamp(slot, 0, 2);
         static float SlotAlpha(float slot) => 1 - .15f * Mathf.Clamp(slot, 0, 2);
 
-        // Where a place in the line stands: each one behind its neighbour by part of their widths (as drawn at their sizes),
-        // so a big one behind a small one still shows; past the last one the same step goes on.
+        // Where a place in the line stands: each one behind its neighbour by both half widths (as drawn at their sizes) and a
+        // gap, so every outline reads whole. When the ones in sight would run past the right edge (more than a tenth of the
+        // last one cut, or its bar), the gaps close up evenly, never below the one behind showing nearly half of itself. Past the last
+        // one the same step goes on.
+        readonly float[] gaps = new float[9];
         float SlotX(float slot)
         {
             if (slot <= 0 || lineUp.Count == 0) return Target;
-            float x = Target, prev = FoeWidth(lineUp[0]);
+            float prev = FoeWidth(lineUp[0]), full = 0, least = 0, room = 0;
+            int sight = Mathf.Min(lineUp.Count - 1, 2);
             for (int i = 1; i < 9; i++)
             {
                 float w = i < lineUp.Count ? FoeWidth(lineUp[i]) : prev;
                 float pw = prev * SlotScale(i - 1), ww = w * SlotScale(i);
-                // a small one behind a big one still shows nearly half of itself past the big one's back
-                float gap = Mathf.Max((pw + ww) / 2 * Overlap, pw / 2 - ww * .05f);
+                gaps[i] = (pw + ww) / 2 + LineGap;
+                if (i <= sight)
+                {
+                    full += gaps[i];
+                    least += Mathf.Min(gaps[i], pw / 2 - ww * .05f);
+                    // the last one cut by a tenth at most, its bar always whole
+                    if (i == sight) room = Design.Width - Mathf.Max(ww * .4f, BarW / 2 + 10) - Target;
+                }
+                prev = w;
+            }
+            // squeezed between the least the gaps may be and the whole gap
+            float k = full > room && full > least ? Mathf.Clamp01((room - least) / (full - least)) : 1;
+            float x = Target;
+            prev = FoeWidth(lineUp[0]);
+            for (int i = 1; i < 9; i++)
+            {
+                float w = i < lineUp.Count ? FoeWidth(lineUp[i]) : prev;
+                float pw = prev * SlotScale(i - 1), ww = w * SlotScale(i);
+                float low = Mathf.Min(gaps[i], pw / 2 - ww * .05f), gap = low + (gaps[i] - low) * k;
                 if (slot <= i) return x + gap * (slot - (i - 1));
                 x += gap;
                 prev = w;
@@ -198,7 +219,7 @@ namespace Drakepg
             f = fight;
             var p = f.Hero;
             ranged = p.WeaponDamageType == "magic";
-            home = ranged ? 330 : 690;
+            home = ranged ? 280 : 500;
             (layers, light) = BlockStage.Room(world, f.Room ?? f.Encounter.Room);
             (hero, doll) = BlockStage.Hero(world, p, home, light);
             // what the effects switch keeps drawn: the room and the hero, as built so far
