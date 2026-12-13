@@ -248,16 +248,6 @@ namespace Drakepg
                     Sfx.Play("whoosh");
                 },
             },
-            ["expose"] = new MoveLook
-            {
-                Plays = "one quick stab; the Expose mark flares as it lands",
-                Hit = (fx, t, e, big, bonus) =>
-                {
-                    Fx.Stab(fx.world, t.X - 6, t.Aim - 8, 1, 0xffd9a8);
-                    return true;
-                },
-                Status = (fx, t, e) => { if (e.Status == "expose") fx.BigSign(t, "expose", 0xff9a4d, false); },
-            },
             ["death_mark"] = new MoveLook
             {
                 Plays = "a dark cut, then the Marked sign large over the monster shrinking to its place, the omen sound",

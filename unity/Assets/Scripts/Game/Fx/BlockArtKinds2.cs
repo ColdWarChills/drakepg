@@ -112,6 +112,31 @@ namespace Drakepg
                     c.Fill(Union(Segment(-8, -1.5f, 2, -1.5f, 3, d), Segment(-1.5f, -8, -1.5f, 2, 3, d)), 0xb9f0a0, 1);
                     break;
                 }
+                // --- Expose ---
+                case "seam":
+                case "seam_rim":
+                {
+                    // An open seam, long along x: a dark slit torn open, the orange stitches across it cut, their ends splayed.
+                    c = new Canvas(-40, -22, 40, 22);
+                    var slit = Lens(28, 7, d);
+                    var stitches = new List<Func<float, float, float>>();
+                    for (int i = -2; i <= 2; i++)
+                    {
+                        float x = i * 10.5f;
+                        stitches.Add(Segment(x - 3, -15, x + 1, -6, 2.8f, d));
+                        stitches.Add(Segment(x + 3, 15, x - 1, 6, 2.8f, d));
+                    }
+                    var st = Union(stitches.ToArray());
+                    if (key == "seam_rim")
+                    {
+                        c.Fill(Grow(Union(slit, st), 3), 0xffffff, 1);
+                        break;
+                    }
+                    c.Fill(slit, 0x2a1410, 1);
+                    c.Fill(Lens(18, 2.4f, d), 0x6a2a18, 1);
+                    c.Fill(st, 0xff9a4d, 1);
+                    break;
+                }
                 default:
                     return null;
             }

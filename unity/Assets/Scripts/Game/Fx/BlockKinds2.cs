@@ -565,10 +565,52 @@ namespace Drakepg
             }
         }
 
+        // ------------------------------------------------------------------ Expose
+
+        const float ExposeStrike = .05f;
+
+        // A marking jab: in on a hop, the point held in a moment.
+        void ExposeHero(int n)
+        {
+            int s = Sz(n);
+            if (BlockLooks.Weight) Swing(.28f, 0, .04f, .14f + .04f * s, .64f, .32f, 1 + s, 20 + 8 * s, 5 + 2 * s, 8 + 2 * s, .05f + .01f * s);
+            else Blow2("attack", .05f, .04f, .08f, 18 + 6 * s);
+        }
+
+        // The point goes in and tears the seam open: it stays, open, while the monster is Exposed (like Sunder's crack).
+        void ExposeLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            float x = t.X - FoeWidth(t) * .18f, y = t.Aim - Mathf.Min(30, t.Fig.TopY * .12f);
+            t.Paper?.Hit(x, y, .25f + .2f * s, e.Element);
+            Fx.Stab(world, x - 4, y, 1, 0xffe3d0);
+            Core(x, y, .36f * FlashOf[s], 0xffe3d0);
+            Sparks(x, y, 3 + 2 * s, 0, 40, 0xffc46a, 800);
+            Scraps(x, y, BitsOf(t), 3 + 3 * s, -20, 45, 300 + 100 * s);
+            Cap(t, "expose", 3);
+            float sx = .9f + .15f * s, sy = .85f + .15f * s;
+            var seam = new Stuck { R = Take("seam", 0xffffff, 1, Fx.OrderFx - 3), Under = Take("seam_rim", 0xfff0dc, 1, Fx.OrderFx - 4),
+                Angle = -38 + Random.Range(-8, 8f), Until = "expose", Grace = .5f, Sx = sx, Sy = .1f };
+            Stick(t, seam, x + 6, y);
+            // torn open: from a closed line to the open slit
+            Anim.Float(.1f, sy, .12f, v => seam.Sy = v, Ease.BackOut);
+            Takes(t, b, 0xffe3d0);
+            if (b.Place == 0) Sfx.Play("rip");
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static void Kinds2()
         {
+            Looks["expose"] = new MoveLook
+            {
+                Plays = "a marking jab tears an open seam in the monster (a dark slit, its orange stitches cut), which stays while it is Exposed; the seam flares as Expose lands",
+                Owns = true,
+                LeadOf = n => ExposeStrike,
+                Hero = (fx, t, n) => fx.ExposeHero(n),
+                Land = (fx, t, e, b) => fx.ExposeLand(t, e, b),
+                Status = (fx, t, e) => { if (e.Status == "expose") fx.ExposeFlare(t); },
+            };
             Looks["bandage"] = new MoveLook
             {
                 Plays = "strips of cloth spiral up round him from his feet to his chest and draw in tight; while Regen lasts a pale green ring pulses out from his feet with two small pluses rising",
