@@ -1,0 +1,32 @@
+{
+  "id": "2026-12-14_0134_a-far-standing-hero-steps-in-for-strike",
+  "at": "2026-12-14T01:34:41",
+  "job": "books and weapons: effects",
+  "kind": "visuals",
+  "title": "A far-standing hero steps in for Strike; the Maul and the Orb in every hand",
+  "line": "A staff, wand, Orb or Darts holder now leaps in for Strike, Cut, Bash and the other hand-struck blocks and back, on time; the Maul thumps, the Orb pulses, the thrown fan leaves his hand. The leap is quick and reads, the Orb's plain bolts are still big white balls.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-14_0134_a-far-standing-hero-steps-in-for-strike/maul_orb_hands.jpg",
+      "label": "Maul (top) and Orb (bottom) in the near fist at 3x: warrior, mage, rogue"
+    },
+    {
+      "src": "2026-12-14_0134_a-far-standing-hero-steps-in-for-strike/staff_strike_sheet.jpg",
+      "label": "Staff warrior: Strike x1 and x3, leap in and back"
+    },
+    {
+      "src": "2026-12-14_0134_a-far-standing-hero-steps-in-for-strike/maul_swing.jpg",
+      "label": "Maul: up high, down hard, ground shake"
+    },
+    {
+      "src": "2026-12-14_0134_a-far-standing-hero-steps-in-for-strike/orb_pulse.jpg",
+      "label": "Orb: the bolts leave the ball with a pulse"
+    },
+    {
+      "src": "2026-12-14_0134_a-far-standing-hero-steps-in-for-strike/darts_fan.jpg",
+      "label": "Darts: the fan gone while thrown, back as he returns"
+    }
+  ],
+  "clip": "2026-12-14_0134_a-far-standing-hero-steps-in-for-strike/staff_strike.mp4"
+}
