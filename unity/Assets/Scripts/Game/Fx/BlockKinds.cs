@@ -226,6 +226,8 @@ namespace Drakepg
         static readonly float[] PoisonWind = { .1f, .12f, .15f };
         const float PoisonStrike = .045f, GlobFlight = .2f;
         static readonly long[] Greens = { 0x2f7a1f, 0x8ee03a, 0xd4f58a };
+        // the blots: a pale yellow-green inside a dark rim, so they read on a green monster too
+        const long Blot = 0xd9ef6a, BlotRim = 0x22461a;
 
         // A flick: the dagger hand cocked back low while a glob swells in it, then snapped forward from where he stands.
         void PoisonHero(Foe t, int n)
@@ -299,7 +301,7 @@ namespace Drakepg
         // A splat that pops open and fades: a pale rim, the dark green, the bright green on top.
         void Splat(float x, float y, float size, float seconds, int order, float squash = 1)
         {
-            var layers = new[] { Take("splat_rim", 0xf3ffe2, 1, order), Take("splat", Greens[0], 1, order + 1), Take("splat_hi", Greens[1], 1, order + 2) };
+            var layers = new[] { Take("splat_rim", BlotRim, 1, order), Take("splat", Blot, 1, order + 1), Take("splat_hi", 0xf6ffd0, 1, order + 2) };
             // flat on the ground: not turned (a turned, squashed blot reads as a slanted strip)
             float spin = squash < 1 ? (Random.value < .5f ? 0 : 180) : Random.Range(0, 360f);
             for (int i = 0; i < 3; i++)
@@ -320,13 +322,13 @@ namespace Drakepg
         {
             var blot = new Stuck
             {
-                R = Take("splat", Greens[0], 1, Fx.OrderFx - 2), Under = Take("splat_rim", 0xf3ffe2, 1, Fx.OrderFx - 3),
+                R = Take("splat", Blot, 1, Fx.OrderFx - 2), Under = Take("splat_rim", BlotRim, 1, Fx.OrderFx - 3),
                 Angle = Random.Range(0, 360f), Until = "poison", Grace = .45f, Sx = .4f + .08f * s, Sy = .4f + .08f * s,
             };
             Stick(t, blot, at.x + Random.Range(-4, 4f), at.y + Random.Range(-4, 4f));
             var drip = new Stuck
             {
-                R = Take("drip", Greens[0], 1, Fx.OrderFx - 2), Under = Take("drip_rim", 0xf3ffe2, 1, Fx.OrderFx - 3),
+                R = Take("drip", Blot, 1, Fx.OrderFx - 2), Under = Take("drip_rim", BlotRim, 1, Fx.OrderFx - 3),
                 Until = "poison", Grace = .45f, Drip = .9f + .3f * s, DripTo = 1 + .2f * s, Sx = 1, Sy = .85f + .1f * s, Next = .6f + Random.Range(0, .6f),
             };
             Stick(t, drip, at.x + Random.Range(-5, 5f), at.y + 6);
