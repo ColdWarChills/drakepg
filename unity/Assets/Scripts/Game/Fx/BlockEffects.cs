@@ -155,7 +155,9 @@ namespace Drakepg
             for (int i = 1; i < 9; i++)
             {
                 float w = i < lineUp.Count ? FoeWidth(lineUp[i]) : prev;
-                float gap = (prev * SlotScale(i - 1) + w * SlotScale(i)) / 2 * Overlap;
+                float pw = prev * SlotScale(i - 1), ww = w * SlotScale(i);
+                // a small one behind a big one still shows nearly half of itself past the big one's back
+                float gap = Mathf.Max((pw + ww) / 2 * Overlap, pw / 2 - ww * .05f);
                 if (slot <= i) return x + gap * (slot - (i - 1));
                 x += gap;
                 prev = w;
@@ -712,12 +714,12 @@ namespace Drakepg
                 else if (!ranged || e.MoveId == "block") Fx.Slash(world, x, y, 1, e.Move == "Poison" ? 0xaaff75 : 0xffeaae, Random.Range(-34, 34), big);
             }
             if (Printed && e.Damage > 0) OtherPaper(t, skill, big, e.Crit);
-            else if (big && t == foe) Fx.CritFlare(world, x, y, 0xffda73);
+            else if (big && e.Place == 0) Fx.CritFlare(world, x, y, 0xffda73);
             Fx.HitSparks(world, x, y, e.DamageType == "magic", e.Crit);
             Flash(t.Fig, Printed ? 28 : big ? 110 : 55);
             // A hit that did nothing says why, never a bare "0": the foe's resist ate it. Further down the line, smaller.
             string said = e.Absorbed ? "Absorbed" : e.Damage >= .5 ? e.Damage.ToString("0") : "Resisted";
-            bool back = t != foe;
+            bool back = e.Place > 0;
             Ui.FloatText(x, y - 28, said, e.Crit ? Design.Hex(0xffca49) : Felt.Cream,
                 said.Length > 4 ? 27 : back ? (e.Crit ? 30 : 25) : big || e.Crit ? 43 : 31, said.Length > 4 ? null : e.Payoff != null ? Db.Status(e.Payoff)?.Name ?? e.Payoff : e.Crit ? "Critical" : null,
                 207, (lane++ % 3 - 1) * 42);

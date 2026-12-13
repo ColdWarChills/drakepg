@@ -92,7 +92,7 @@ namespace Drakepg
         {
             int s = b.S, count = ShardsOf[s];
             var from = b.From ?? HandNow();
-            Sfx.Play("whoosh");
+            if (b.From == null) Sfx.Play("whoosh");
             for (int k = 0; k < count; k++)
             {
                 float spread = count > 1 ? (k - (count - 1) / 2f) / ((count - 1) / 2f) : 0;
@@ -190,7 +190,7 @@ namespace Drakepg
             }
             if (s == 2) FrostRing(t);
             Takes(t, b, 0xe6f6ff);
-            Sfx.Play("freeze");
+            if (b.Place == 0) Sfx.Play("freeze");
         }
 
         // A run of 3: a ring of ice spikes shoots up round the monster's feet, stands a moment and sinks.
@@ -252,7 +252,7 @@ namespace Drakepg
         {
             int s = b.S, count = 1 + s;
             var from = b.From ?? HandNow();
-            Sfx.Play("swish");
+            if (b.From == null) Sfx.Play("swish");
             for (int k = 0; k < count; k++)
             {
                 bool main = k == 0;
@@ -388,7 +388,7 @@ namespace Drakepg
             StickBlot(t, at, s);
             if (Printed && e.Damage > 0) Buckle(t, .3f + s * .2f, .2f);
             Takes(t, b, 0xdcffc4);
-            Sfx.Play("splat");
+            if (b.Place == 0) Sfx.Play("splat");
         }
 
         // ------------------------------------------------------------------ Wind
@@ -529,7 +529,7 @@ namespace Drakepg
             Takes(t, b, 0xeafff6);
             // the wind carries it further than a blow does
             Push(t, 18 + 16 * s, true);
-            Sfx.Play("gust");
+            if (b.Place == 0) Sfx.Play("gust");
         }
 
         // A run of 3: the gust lifts scraps and leaves off the ground round its feet and makes its paper flutter.
@@ -1074,7 +1074,7 @@ namespace Drakepg
             Stick(t, crack, x + 8, top);
             Anim.Float(.1f, sy, .1f, v => crack.Sy = v, Ease.CubicOut);
             Takes(t, b, 0xffe3d0);
-            Sfx.Play(s == 2 ? "paper_crush" : "slash");
+            if (b.Place == 0) Sfx.Play(s == 2 ? "paper_crush" : "slash");
         }
 
         // Exposed: the crack flares, orange bits jump out of it.
@@ -1143,7 +1143,7 @@ namespace Drakepg
             // rocked back on its heels, the further the bigger the run
             Push(t, 14 + 18 * s, true);
             t.Tilt = -(10 + 8 * s);
-            Sfx.Play(s == 2 ? "quake" : "thud");
+            if (b.Place == 0) Sfx.Play(s == 2 ? "quake" : "thud");
         }
 
         // Its cast pushed back: lavender chevrons blown back off its head, away from him.
@@ -1230,9 +1230,9 @@ namespace Drakepg
                         Angle = k == 0 ? 34 : -34, Life = .7f, Sx = .6f + .2f * s, Sy = 1.6f + .3f * s };
                     Stick(t, mark, x + 26, y + 2);
                 }
-                Sfx.Play("crit");
+                if (b.Place == 0) Sfx.Play("crit");
             }
-            else Sfx.Play("slash");
+            else if (b.Place == 0) Sfx.Play("slash");
             var bb = b;
             if (pay != 0) bb.N = Mathf.Min(3, b.N + 1);
             Takes(t, bb, pay != 0 ? 0xfff0d0 : 0xfff4dc);

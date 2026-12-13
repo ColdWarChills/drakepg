@@ -603,13 +603,13 @@ namespace Drakepg
             t.Tilt = full ? -(4 + 5 * s) : -3;
             foreach (var k in t.Stuck) if (k.Knife) k.Wobble += full ? 9 + 4 * s : 6;
             if (!full) return;
-            if (StopOf[s] > 0)
+            if (StopOf[s] > 0 && b.Place == 0)
             {
                 Fx.HitStop(StopOf[s] * Anim.Speed);
                 Flash(t.Fig, 1, flash);
             }
             else Flash(t.Fig, 20, flash);
-            if (ShakeOf[s] > 0) GameRoot.I.Shake(.1f + .03f * s, ShakeOf[s]);
+            if (ShakeOf[s] > 0 && b.Place == 0) GameRoot.I.Shake(.1f + .03f * s, ShakeOf[s]);
             if (s >= 1) Fx.Dust(world, t.X + 30, Ground, 2 + 3 * s, Design.Depth(Ground) + 1);
         }
 
@@ -974,7 +974,7 @@ namespace Drakepg
             }
             if (s == 2) Fx.Shockwave(world, t.X, Ground, 0xff8a3a, 2.6f, .3f);
             Takes(t, b, 0xffe9b0);
-            Sfx.Play("burn");
+            if (b.Place == 0) Sfx.Play("burn");
         }
 
         // ------------------------------------------------------------------ the throw (the rogue's Knives)
@@ -1028,7 +1028,7 @@ namespace Drakepg
             rib.Look(0xdfe8f0, 0xffffff, 0xffffff, -.3f, .3f, .3f, true, Fx.OrderFx + 2);
             var trail = new List<Vector2>();
             float heading = 0;
-            Sfx.Play("whoosh");
+            if (b.From == null) Sfx.Play("whoosh");
             // Version 2 (tried): knives spun end over end on a higher arc, instead of flat darts.
             bool spun = BlockLooks.Throw == 2;
             Fly(from, t, off, FlightOf(b, KnifeFlight), spun ? 34 : 10, (p, h, u) =>
@@ -1080,7 +1080,7 @@ namespace Drakepg
                 if (s > 0) Sheet("Crystal", at.x, at.y, 98 + 44 * s, .23f, angle: dir, dye: 0xe9caff);
             }
             Takes(t, b, 0xf2f8ff, b.Last);
-            if (!Printed || !b.Last) Sfx.Play(b.Last ? "slash" : "hit");
+            if (b.Place == 0 && (!Printed || !b.Last)) Sfx.Play(b.Last ? "slash" : "hit");
         }
 
         // ------------------------------------------------------------------ the table entries
