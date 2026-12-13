@@ -14,12 +14,13 @@ namespace Drakepg
         public const float Ground = 500;
 
         /// <summary>The room's picture (paper layers when it has them) and ambient, and its light as the figures take it.</summary>
-        public static (RoomLayers layers, Color light) Room(Transform world, string roomId)
+        /// <param name="raise">How far the picture is lifted (the fights lift it over their row; the camp, with no row, does not).</param>
+        public static (RoomLayers layers, Color light) Room(Transform world, string roomId, float raise = 90)
         {
             var room = Db.Room(roomId);
             RoomLayers layers = null;
-            if (room.Scene != null) layers = RoomLayers.Build(world, room.Scene, 640, 90);
-            else Backdrop.Draw(world, room.Background, room.Backdrop, 90);
+            if (room.Scene != null) layers = RoomLayers.Build(world, room.Scene, 640, raise);
+            else Backdrop.Draw(world, room.Background, room.Backdrop, raise);
             if (room.Ambient != null) Fx.Ambient(world, room.Ambient);
             return (layers, Color.Lerp(Figure.LightOf(room), Color.white, .4f));
         }

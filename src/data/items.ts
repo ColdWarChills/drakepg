@@ -155,9 +155,9 @@ export const ITEMS: ItemDef[] = [
     price: 10,
     damage: [4, 7],
     damageType: 'melee',
-    art: 'wpn_stormcleaver',
-    grip: 0.78,
-    size: 0.66,
+    art: 'wpn_snowmaw_cleaver',
+    grip: 0.8,
+    size: 0.7,
     kind: 'axe',
   },
   {

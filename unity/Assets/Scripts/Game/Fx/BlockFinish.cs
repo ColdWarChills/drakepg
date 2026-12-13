@@ -15,8 +15,8 @@ namespace Drakepg
     {
         static readonly long[] PaperBits = { 0xefe7d2, 0xd9ceb3, 0xc8372d, 0xe0483a };
 
-        // Knocked back off balance by the blow, its idle stopped.
-        static void Stun(Foe t)
+        // Knocked back off balance by the blow, its idle stopped; a white flash of `flash` ms of game time (0: none).
+        static void Stun(Foe t, float flash = 120)
         {
             var bend = t.Fig.Bend;
             if (bend != null)
@@ -26,7 +26,7 @@ namespace Drakepg
                 bend.Tremble = 0;
                 bend.Pose(-22, .25f);
             }
-            Fx.WhiteFlash(t.Fig, 120);
+            if (flash > 0) Fx.WhiteFlash(t.Fig, flash);
         }
 
         /// <summary>
@@ -127,7 +127,7 @@ namespace Drakepg
         void FullDeath(Foe t)
         {
             var fig = t.Fig;
-            Stun(t);
+            Stun(t, 60);
             if (t.Paper != null)
             {
                 var paper = t.Paper;
@@ -152,6 +152,9 @@ namespace Drakepg
             var fig = t.Fig;
             if (fig == null) return;
             float x = t.X, y = t.Aim;
+            // The white of the last hit's own flash would last the whole hit-stop and slow motion (its clock is the slowed
+            // one): it ends at once, so the monster's own picture shows through the blow; the blasts flash briefly.
+            Fx.WhiteFlash(fig, 1);
             Fx.HitStop(170);
             Fx.SlowMo(.3f, 950);
             ViewIn(x - 90, Ground - 160, 1.3f, .14f);
@@ -159,10 +162,11 @@ namespace Drakepg
             Fx.Slash(world, x, y, 1, 0xfff0c0, .3f, true);
             Fx.CritFlare(world, x, y, 0xffda73);
             Fx.Shockwave(world, x, Ground, 0xffd469, 4.5f, .3f);
-            Ui.FloatText(x, t.Top - 40, "FINISH!", Design.Hex(0xffe08a), 46, jitterX: 0);
+            // Between the fighters, under the monster's plate and its cast bar (y 214) for the whole rise.
+            Ui.FloatText(x - 70, Ground - 210, "FINISH!", Design.Hex(0xffe08a), 46, ceiling: 222, jitterX: 0);
             Sfx.Play("crit");
             Sfx.Play("explode");
-            Stun(t);
+            Stun(t, 0);
             var colors = t.Def.Element != null ? Fx.Colors(t.Def.Element) : new[] { 0xffffffL, t.Def.Look.Color, t.Def.Look.Accent };
             int blasts = t.Def.Boss ? 3 : 2;
             if (fig.Bend != null) fig.Bend.Tremble = 3;
@@ -175,7 +179,7 @@ namespace Drakepg
                     float bx = x + Random.Range(-fig.DrawnWidth * t.Scale / 3, fig.DrawnWidth * t.Scale / 3);
                     float by = Random.Range(t.Top + 30, Ground - 40);
                     Fx.Explosion(world, bx, by, colors);
-                    Fx.WhiteFlash(fig, 90);
+                    Fx.WhiteFlash(fig, 25);
                     Sfx.Play("explode");
                     GameRoot.I.Shake(.12f, 7);
                 });
@@ -243,9 +247,31 @@ namespace Drakepg
                     Anim.After(.8f, then);
                     return;
                 }
-                Fx.HealSparkles(world, x, y, 0xffd34d);
-                var glow = Props.Glow(world, x, y - 100, Design.Hex(0xffd36b, 0), 6, 6, Design.Depth(y) + 1);
-                Anim.Float(0, 1, .5f, u => { if (glow != null) glow.color = Design.Hex(0xffd36b, .55f * u); });
+                // Light from the open chest: one soft glow over its mouth and a few faint motes rising (a dense additive
+                // burst at its feet piled up into a hard-edged band).
+                Fx.Burst(world, x, y - 88, Fx.Tex.Soft, 9, new Fx.Emit
+                {
+                    Zone = new Rect(-40, -6, 80, 12),
+                    SpeedY = Fx.Val.Rand(-150, -60),
+                    SpeedX = Fx.Val.Rand(-25, 25),
+                    Scale = Fx.Val.Life(.7f, 0),
+                    Alpha = Fx.Val.Life(.45f, 0),
+                    Lifespan = 900,
+                    Tint = 0xffd34d,
+                    Add = true,
+                });
+                Fx.Burst(world, x, y - 150, Fx.Tex.Star, 6, new Fx.Emit
+                {
+                    Zone = new Rect(-70, -60, 140, 110),
+                    Speed = Fx.Val.Rand(10, 40),
+                    Scale = Fx.Val.Life(.8f, 0),
+                    Rotate = Fx.Val.Rand(0, 180),
+                    Lifespan = 800,
+                    Tint = 0xffffff,
+                    Add = true,
+                });
+                var glow = Props.Glow(world, x, y - 95, Design.Hex(0xffd36b, 0), 9, 6, Design.Depth(y) + 1);
+                Anim.Float(0, 1, .5f, u => { if (glow != null) glow.color = Design.Hex(0xffd36b, .45f * u); });
                 Anim.After(.25f, () => Sfx.Play("rare"));
                 Rise(c, prize, x, y - 95);
                 Anim.After(1.45f, then);

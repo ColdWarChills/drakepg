@@ -174,15 +174,35 @@ namespace Drakepg.EditorTools
 
         public static string Log = "";
 
+        /// <summary>The real clock of the last PlayRoad, a screen at a time: "Thornwood Path 41.2s (fight 33.0s); ...".</summary>
+        public static string Times = "";
+        /// <summary>Real seconds since the last PlayRoad began, at its end (the lap's real time, cards included).</summary>
+        public static float Lap;
+
+        static string Where(GameScreen sc) => sc is BlockBattleScreen bs
+            ? (bs.Road == null ? "fight" : bs.Road.Stage == "camp" ? "camp " + bs.Road.Place.Name : bs.Road.Place.Name)
+            : sc?.GetType().Name;
+
         static IEnumerator RoadLoop(string stopAt, float speed)
         {
             running = true;
             Log = "";
+            Times = "";
             Time.timeScale = speed;
-            float guard = 0;
+            float guard = 0, began = Time.realtimeSinceStartup, since = began;
+            GameScreen seen = Screen;
+            string seenName = Where(seen);
             while (running && guard < 900)
             {
                 guard += Time.unscaledDeltaTime;
+                if (Screen != seen)
+                {
+                    var fight = seen is BlockBattleScreen ob && ob.Road?.Stage != "camp" ? $" (fight {ob.Fight.Time:0.0}s)" : "";
+                    Times += $"{seenName} {Time.realtimeSinceStartup - since:0.0}s{fight}; ";
+                    seen = Screen;
+                    seenName = Where(seen);
+                    since = Time.realtimeSinceStartup;
+                }
                 if (Screen is BlockBattleScreen bs)
                 {
                     bool ended = (bool)typeof(BlockBattleScreen).GetField("ended", Any).GetValue(bs);
@@ -207,6 +227,10 @@ namespace Drakepg.EditorTools
                 else if (Screen is BlockPageScreen) { Log += "page"; break; }
                 yield return null;
             }
+            if (Screen == seen && seen is BlockBattleScreen last)
+                Times += $"{seenName} {Time.realtimeSinceStartup - since:0.0}s (fight {last.Fight.Time:0.0}s, on its card); ";
+            Lap = Time.realtimeSinceStartup - began;
+            Times += $"lap {Lap:0.0}s";
             Time.timeScale = 1;
             running = false;
         }
@@ -299,6 +323,10 @@ namespace Drakepg.EditorTools
         // --- The visuals job's clips (job 4) ---
 
         public const string Visuals = "C:/Users/Epic/Desktop/dragonfab/.claude/worktrees/unity-port/art/tests/loop/visuals";
+        /// <summary>The last pass's clips and pictures (job 5).</summary>
+        public const string Final = "C:/Users/Epic/Desktop/dragonfab/.claude/worktrees/unity-port/art/tests/loop/final";
+        /// <summary>Where Clip and ClipAt write (job 4's folder stays as it was: its clips are the "before").</summary>
+        public static string Out = Final;
 
         /// <summary>
         /// A road for a fresh hero of `cls` (not the page's session), seeded: tier 2 counts tier 1 as cleared; `all` gives
@@ -328,8 +356,59 @@ namespace Drakepg.EditorTools
         /// <summary>Record `frames` frames at 20 fps, 1920 wide, into visuals/`name` (game time steps 1/20 s a frame).</summary>
         public static string Clip(string name, int frames, int fps = 20)
         {
-            Drive.Record(System.IO.Path.Combine(Visuals, name), frames, fps, 1920);
+            Drive.Record(System.IO.Path.Combine(Out, name), frames, fps, 1920);
             return "recording " + name;
+        }
+
+        /// <summary>Record `frames` frames into Out/`name`, and `lead` game seconds in stage a death with Kill(how, slot, hp).</summary>
+        public static string ClipKill(string name, int frames, string how, int slot = 1, double hp = 12, float lead = .6f)
+        {
+            Clip(name, frames);
+            GameRoot.I.StartCoroutine(KillLater(how, slot, hp, lead));
+            return "recording " + name + ", kill in " + lead + "s";
+        }
+
+        public static string Staged = "";
+
+        static IEnumerator KillLater(string how, int slot, double hp, float lead)
+        {
+            yield return new WaitForSeconds(lead);
+            Staged = Kill(how, slot, hp);
+        }
+
+        /// <summary>
+        /// Wait for the next walk-in on the fight on screen, then play a run of `run` of the kind in `slot` (a harmless one:
+        /// Guard, Shout, Support) the way a click does. `Staged` says what the rules answered.
+        /// </summary>
+        public static string WalkInPlay(int slot, int run = 2)
+        {
+            GameRoot.I.StartCoroutine(WalkInLoop(slot, run));
+            return "waiting for a walk-in";
+        }
+
+        static IEnumerator WalkInLoop(int slot, int run)
+        {
+            Staged = "waiting";
+            float guard = 0;
+            while (guard < 120)
+            {
+                guard += Time.unscaledDeltaTime;
+                if (Screen is BlockBattleScreen bs && bs.Fight.Walking && bs.Fight.WalkIn < bs.Fight.Rules.WalkIn - .3)
+                {
+                    var f = bs.Fight;
+                    hold = true;
+                    var row = RowOf(f);
+                    row.Clear();
+                    for (int i = 0; i < run; i++) row.Add(slot);
+                    bool can = f.CanPlay(0);
+                    ActOn(bs, () => f.Play(0));
+                    Staged = $"walk-in of {f.Enemy.Def.Name} ({f.WalkIn:0.00}s left): {f.Kit.Kinds[slot - 1].Id} x{run}, CanPlay {can}, events {string.Join(",", f.Events.Select(e => e.Kind))}";
+                    hold = false;
+                    yield break;
+                }
+                yield return null;
+            }
+            Staged = "no walk-in";
         }
 
         /// <summary>

@@ -25,7 +25,7 @@ namespace Drakepg
         bool leaving;
         BlockRow row;
         FeltBar hp, enemy;
-        VisualElement swing, cast, window, tint, overlay, pips;
+        VisualElement swing, cast, castBack, window, tint, overlay, pips;
         Label clock, move, phase, enemyName, enemyLevel, weakText;
         UiButton mode;
         readonly VisualElement[] statusRows = new VisualElement[2];
@@ -100,7 +100,7 @@ namespace Drakepg
             clock = Ui.Text(Root, 596, 44, "0:00", 25, Felt.Cream, true, .5f, .5f, stroke: true);
             mode = new UiButton(Root, 730, 44, "", () => { if (!ended && !paused) { f.Toggle(); BlockMode.Board = f.Board; } }, 176, 41, 19);
             Tooltip.Attach(mode, "Switch Special mode", "Pocket keeps the blocks you stored. Board uses three neighbours in the row.");
-            Ui.Rect(Root, 796, 181, 308, 33, Design.Hex(0x231e21, .94f), 6, 2, Felt.Sand);
+            castBack = Ui.Rect(Root, 796, 181, 308, 33, Design.Hex(0x231e21, .94f), 6, 2, Felt.Sand);
             cast = Ui.Rect(Root, 800, 185, 0, 25, Felt.Leaf, 3);
             window = Ui.Rect(Root, 1040, 185, 0, 25, Design.Hex(0xffda73, .42f), 1, 2, Gold);
             move = Ui.Text(Root, 811, 197, "", 18, Felt.Cream, true, 0, .5f, stroke: true);
@@ -212,6 +212,10 @@ namespace Drakepg
             ended = true;
             Anim.Speed = 1;
             tint.style.opacity = 0;
+            // The last monster is down: its cast bar goes with it (it would stand through the fold and the chest).
+            if (Fight.Won)
+                foreach (var e in new[] { castBack, cast, window, move })
+                    e.style.display = DisplayStyle.None;
             Anim.After(fx.Finish(), Results);
         }
 
@@ -373,13 +377,13 @@ namespace Drakepg
             }
         }
 
-        VisualElement Sheet(string name, float height)
+        VisualElement Sheet(string name, float height, float left = 360, float dim = .62f)
         {
             overlay?.RemoveFromHierarchy();
             Clicks.Clear();
             CardTitle = name;
-            overlay = Ui.Rect(Root, 0, 0, 1280, 720, Design.Hex(0x0d1d1b, .62f), blocksClicks: true);
-            var content = Felt.MakePatch(overlay, 360, 360 - height / 2, 560, height, 76, Felt.Patch.Menu()).Content;
+            overlay = Ui.Rect(Root, 0, 0, 1280, 720, Design.Hex(0x0d1d1b, dim), blocksClicks: true);
+            var content = Felt.MakePatch(overlay, left, 360 - height / 2, 560, height, 76, Felt.Patch.Menu()).Content;
             Fonts.Title(Ui.Text(content, 280, 47, name, 37, Felt.Text, false, .5f, .5f));
             return content;
         }
@@ -399,7 +403,15 @@ namespace Drakepg
             if (ended) return;
             paused = !paused;
             Anim.Speed = paused ? 0 : 1;
-            if (!paused) { overlay?.RemoveFromHierarchy(); overlay = null; return; }
+            if (!paused)
+            {
+                overlay?.RemoveFromHierarchy();
+                overlay = null;
+                // The card is gone: nothing reads "Paused" any more, and its buttons are not there to press.
+                CardTitle = null;
+                Clicks.Clear();
+                return;
+            }
             var panel = Sheet("Paused", 360);
             Ui.Text(panel, 280, 107, "Click joined blocks to play them together.\nHold right mouse or Space to slow the fight.\nAt full speed, triples and Specials gain 15%.",
                 20, Felt.Text, false, .5f, .5f, align: TextAnchor.MiddleCenter);
@@ -460,7 +472,8 @@ namespace Drakepg
 
         void CampCard()
         {
-            var panel = Sheet("You rest at the fire", 300);
+            // Right of the fire, so the fire and the hero by it stay in sight under a lighter dim.
+            var panel = Sheet("You rest at the fire", 300, 620, .4f);
             Ui.Text(panel, 280, 104, $"{Road.Place.Name}:  HP full      Potions {Fight.Potions}", 21, Felt.Text, true, .5f, .5f);
             Ui.Text(panel, 280, 146, $"Next: {Road.TierDef.End.Name}", 20, Felt.TextDim, false, .5f, .5f);
             Button(panel, 280, 226, "Go on", () =>
