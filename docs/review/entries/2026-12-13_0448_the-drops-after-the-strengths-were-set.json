@@ -1,0 +1,296 @@
+{
+  "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set",
+  "at": "2026-12-13T04:48:07",
+  "job": "the loop: job 5, the last pass",
+  "kind": "balance",
+  "title": "The drops after the strengths were set",
+  "line": "Set by the bots only; nothing here was played by hand yet. Two things changed: Bash hits a little lighter, and Scout's Horn's pair now sits inside the opening six blocks instead of on top, so it reads as a smaller change than before.\n\nHeavy Pouch stays bold on purpose. A player who defends wins the hard road with it as before, and faster. A mage who only plays blocks as they come loses nearly every time with it at the starting order, and wins more than at the start once the three kinds are re-slotted. I tried a milder bag (4 and 2) and dropped it: it barely changed the row and the mage still lost.\n\n13 of 21 drops change how the row is played, 7 a little. The win column is the change in the hard road's win rate against the starting build, for a player who plays blocks as they come, in two test runs; the limit I aimed for was 15 points.",
+  "state": "built",
+  "table": {
+    "columns": [
+      "Verdict",
+      "Class",
+      "Drop",
+      "What it changes",
+      "Easy road: before -> after",
+      "Hard road: before -> after",
+      "Hard road wins vs the start",
+      "Set in this pass"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#warrior-bash",
+        "cells": [
+          "changes play",
+          "Warrior",
+          "Bash",
+          "monster casts a minute",
+          "5.6 -> 4.3",
+          "6.4 -> 5.3",
+          "+12.0 / +14.0",
+          "Hits a little lighter now (was +16)."
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#warrior-heavy-pouch",
+        "cells": [
+          "changes play",
+          "Warrior",
+          "Heavy Pouch",
+          "share of runs that are runs of 2",
+          "18% -> 11%",
+          "16% -> 10%",
+          "+17.0 / +15.8",
+          "Left bold on purpose. By the order of the three kinds it swings from -47 to +20."
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#warrior-scout-s-horn",
+        "cells": [
+          "little",
+          "Warrior",
+          "Scout's Horn",
+          "share of runs that are single blocks",
+          "51% -> 49%",
+          "51% -> 50%",
+          "+13.0 / +10.5",
+          "The pair now sits inside the opening six blocks, not on top of them (was +22)."
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#warrior-axe",
+        "cells": [
+          "changes play",
+          "Warrior",
+          "Axe",
+          "share of runs that are runs of 2",
+          "18% -> 46%",
+          "16% -> 48%",
+          "+13.0 / +8.8",
+          ""
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#warrior-warbreaker",
+        "cells": [
+          "changes play",
+          "Warrior",
+          "Warbreaker",
+          "Specials a minute (saved for a hurt or Exposed foe)",
+          "3.6 -> 3.2",
+          "3.6 -> 2.8",
+          "+6.8 / +4.3",
+          ""
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#warrior-sunder",
+        "cells": [
+          "changes play",
+          "Warrior",
+          "Sunder",
+          "Specials a minute (Breaker waits for Expose)",
+          "3.6 -> 2.6",
+          "3.6 -> 2.4",
+          "+11.8 / +8.3",
+          ""
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#warrior-echo-stone",
+        "cells": [
+          "changes play",
+          "Warrior",
+          "Echo Stone",
+          "Specials a minute",
+          "3.6 -> 4.1",
+          "3.6 -> 4.1",
+          "+3.3 / +0.0",
+          ""
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#mage-frost",
+        "cells": [
+          "changes play",
+          "Mage",
+          "Frost",
+          "monster casts a minute",
+          "6.4 -> 5.4",
+          "7.2 -> 6.1",
+          "+14.8 / +13.8",
+          "Unchanged: inside the limit once measured on more roads."
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#mage-heavy-pouch",
+        "cells": [
+          "changes play",
+          "Mage",
+          "Heavy Pouch",
+          "share of runs that are runs of 2",
+          "19% -> 10%",
+          "18% -> 11%",
+          "-46.0 / -52.0",
+          "Left bold on purpose. Bad at the starting order; by the order of the three kinds it swings from -49 to +26."
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#mage-scout-s-horn",
+        "cells": [
+          "little",
+          "Mage",
+          "Scout's Horn",
+          "share of runs that are single blocks",
+          "58% -> 57%",
+          "56% -> 54%",
+          "+3.3 / +2.3",
+          "The pair now sits inside the opening six blocks."
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#mage-wand",
+        "cells": [
+          "changes play",
+          "Mage",
+          "Wand",
+          "share of runs that are single blocks",
+          "58% -> 49%",
+          "56% -> 49%",
+          "-11.2 / -12.2",
+          ""
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#mage-meteor",
+        "cells": [
+          "the bots cannot tell",
+          "Mage",
+          "Meteor",
+          "seconds of the end fight",
+          "18.3 -> 16.3",
+          "40.9 -> 36.7",
+          "-16.7 / -22.0",
+          "Left as it is: the bots cannot use the slow time it gives back."
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#mage-spark",
+        "cells": [
+          "little",
+          "Mage",
+          "Spark",
+          "Specials a minute",
+          "3.7 -> 3.8",
+          "3.6 -> 3.7",
+          "+8.8 / +3.5",
+          ""
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#mage-echo-stone",
+        "cells": [
+          "little",
+          "Mage",
+          "Echo Stone",
+          "Specials a minute",
+          "3.7 -> 3.7",
+          "3.6 -> 3.7",
+          "+2.8 / -0.7",
+          ""
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#rogue-bandage",
+        "cells": [
+          "changes play",
+          "Rogue",
+          "Bandage",
+          "potions drunk a road",
+          "0.31 -> 0.00",
+          "1.57 -> 1.01",
+          "+10.3 / +19.2",
+          "Unchanged: over the limit in only one of the two test runs."
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#rogue-heavy-pouch",
+        "cells": [
+          "changes play",
+          "Rogue",
+          "Heavy Pouch",
+          "share of runs that are runs of 2",
+          "18% -> 11%",
+          "17% -> 11%",
+          "-24.7 / -20.5",
+          "Left bold on purpose. By the order of the three kinds it swings from -23 to +15."
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#rogue-scout-s-horn",
+        "cells": [
+          "little",
+          "Rogue",
+          "Scout's Horn",
+          "share of runs that are single blocks",
+          "53% -> 51%",
+          "52% -> 49%",
+          "-2.7 / +2.7",
+          "The pair now sits inside the opening six blocks."
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#rogue-knives",
+        "cells": [
+          "little",
+          "Rogue",
+          "Knives",
+          "share of runs that are single blocks",
+          "53% -> 53%",
+          "52% -> 50%",
+          "+1.3 / +9.2",
+          ""
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#rogue-death-mark",
+        "cells": [
+          "changes play",
+          "Rogue",
+          "Death Mark",
+          "Specials a minute (saved for a cast about to land)",
+          "3.7 -> 2.9",
+          "3.6 -> 2.6",
+          "+12.3 / +19.0",
+          "Unchanged: over the limit in only one of the two test runs."
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#rogue-expose",
+        "cells": [
+          "little",
+          "Rogue",
+          "Expose",
+          "share of runs that are runs of 3",
+          "29% -> 30%",
+          "31% -> 32%",
+          "-0.7 / +4.7",
+          ""
+        ]
+      },
+      {
+        "id": "2026-12-13_0448_the-drops-after-the-strengths-were-set#rogue-echo-stone",
+        "cells": [
+          "changes play",
+          "Rogue",
+          "Echo Stone",
+          "Specials a minute",
+          "3.7 -> 4.2",
+          "3.6 -> 4.1",
+          "-2.0 / +0.0",
+          ""
+        ]
+      }
+    ]
+  }
+}

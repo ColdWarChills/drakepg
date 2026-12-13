@@ -76,19 +76,20 @@ No charm makes blocks faster or adds slots: in the bot runs of 2026-12-12 speed 
 
 A drop must move something the fight already counts (runs of 1, 2 and 3, Specials, Defends, seconds a monster), shown in a bot table beside the starter build. A drop that only raises the win rate is not loot.
 
-## Where the loot stands (bots, 2026-12-13)
+## Where the loot stands (bots, 2026-12-13, after the strengths pass)
 
-- By the bots 15 of 21 drops change play, 5 a little. For Meteor the bots cannot tell.
+- By the bots 13 of 21 drops change play, 7 a little (the three Scout's Horn rows among them). For Meteor the bots cannot tell.
 - Each class's first chest passes at two seeds.
 - Weak: the mage's second road. Only the wand clearly changes play.
-- Strengths still to set in the last pass: the plain bot's win rate on the hard road (tier II) moves by about 15 points or more with the warrior's Scout's Horn (+21), the mage's Frost (+16), the rogue's Bandage (+16.5), the warrior's Bash (+15) and the rogue's Death Mark (+14.5 to +17.5). Heavy Pouch swings with the order of the three kinds.
+- Strengths as set in the last pass (the plain bot's win rate on the hard road against the class's start, two runs of 400 roads; the limit aimed at was 15 points): Bash +12 / +14 (its own, lighter hits), the warrior's Scout's Horn +13 / +10.5 (the pair is inside the opening six now), Frost +15 / +14, Bandage +10 / +19 and Death Mark +12 / +19 (over in one run only, left).
+- Heavy Pouch stays 5 / 3 / 1 on purpose. At the starting order: warrior +17 / +16, mage -46 / -52, rogue -25 / -21; by the order of the three kinds it swings from -49 to +26 (mage). The good bot wins the hard road every time with it, and faster. A 4 / 3 / 2 bag was tried and dropped: it barely changed the row and the mage still lost 26 to 30 points.
 - Nothing has been played by hand yet.
 
 ## Strengths
 
 - **Provisional, for job 1, with the starter build.** Tier I: a normal monster falls to the good bot in 5 to 9 s and the Elite in 15 to 25 s; the plain bot wins the road 90% or more; the bot that never presses loses it 80% or more; a lap is 90 to 150 s of fighting. Tier II: plain bot 35 to 60%, good bot 80% or more.
 - **One knob a side:** a scale on what block plays do, and each tier's level shift and HP scale. No kind is tuned by itself before the last pass.
-- **Final strengths** are set once, after the kinds, weapons and charms exist.
+- **Final strengths** were set once, after the kinds, weapons and charms existed (2026-12-13, bots only; see "Where the loot stands"). The tiers and the scale on block plays did not move, so the starter numbers above stand: tier I the plain bot 100%, a lap 83 to 138 s of fighting; tier II the plain bot 40 to 56%, the good bot 100%. Not met and left for play to judge: a normal monster takes the good bot 10 to 17 s, not 5 to 9.
 
 ## Jobs and their files
 
