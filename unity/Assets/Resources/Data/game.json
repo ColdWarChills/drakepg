@@ -16548,8 +16548,8 @@
       "name": "Strike",
       "icon": "skill_heavy_strike",
       "dye": 15966568,
-      "text": "Near. A run of 2 may Shock, a run of 3 always does.",
-      "reach": "near",
+      "text": "Through. Runs may Shock; harder on a Weakened foe.",
+      "reach": "through",
       "power": [
        0.26,
        0.63,
@@ -16565,14 +16565,18 @@
        0,
        0.5,
        1
-      ]
+      ],
+      "payoff": {
+       "status": "weaken",
+       "bonus": 0.5
+      }
      },
      {
       "id": "guard",
       "name": "Guard",
       "icon": "skill_iron_skin",
       "dye": 8833245,
-      "text": "Near. Softens the next blow; a run of 3 also Weakens.",
+      "text": "Near. Softens the next blow; a run of 3 Weakens; harder on a Shocked foe.",
       "reach": "near",
       "power": [
        0.18,
@@ -16594,7 +16598,11 @@
        0,
        0,
        1
-      ]
+      ],
+      "payoff": {
+       "status": "shock",
+       "bonus": 0.5
+      }
      },
      {
       "id": "shout",
