@@ -577,7 +577,8 @@ namespace Drakepg
 
         void PlaceArm()
         {
-            bool seen = ArmAt(out var p, out var deg);
+            // hidden while Guard's big shield stands in front of him (one shield at a time)
+            bool seen = ArmAt(out var p, out var deg) && shieldL == null;
             float size = .58f * armPop, kick = armKick;
             foreach (var r in new[] { armL, armR })
             {
@@ -594,7 +595,7 @@ namespace Drakepg
         /// <summary>A blow his Shield took: the shield is knocked into his arm and cracks (up to twice), still held.</summary>
         void ArmHit()
         {
-            if (armL == null) return;
+            if (armL == null || shieldL != null) return;
             armKick = 1;
             if (armCracks.Count < 2) armCracks.Add(Take("crack", 0x2e3c4c, 1, hero.Order + 4));
             ArmAt(out var p, out _);
@@ -881,7 +882,7 @@ namespace Drakepg
             else Gesture(n == 3);
             var from = Hand;
             var to = new Vector2(t.X - FoeWidth(t) * .2f, t.Aim);
-            float size = .55f + .2f * s, fly = SunLead[s];
+            float size = (.55f + .2f * s) * 1.33f, fly = SunLead[s];
             var sun = Take("sun", 0xffffff, 1, Fx.OrderFx + 6);
             Play(sun, fly, u =>
             {
@@ -898,7 +899,7 @@ namespace Drakepg
             int s = b.S;
             float x = t.X - FoeWidth(t) * .2f, y = t.Aim;
             t.Paper?.Hit(x, y, .3f + .2f * s, "light");
-            Core(x, y, (.6f + .3f * s) * (b.K == 0 ? 1 : .6f), 0xfff6d8);
+            Core(x, y, (.6f + .3f * s) * 1.33f * (b.K == 0 ? 1 : .6f), 0xfff6d8);
             int rays = b.K == 0 ? 6 + 2 * s : 4;
             for (int i = 0; i < rays; i++)
             {
@@ -910,13 +911,13 @@ namespace Drakepg
                     var me = r;
                     Play(me, .34f, u =>
                     {
-                        float o = 1 - (1 - u) * (1 - u), rad = a * Mathf.Deg2Rad, dist = 20 + (70 + 30 * s) * o;
-                        Place(me, x + Mathf.Cos(rad) * dist, y + Mathf.Sin(rad) * dist, a, .45f * (1 - .5f * u), .7f + .2f * s);
+                        float o = 1 - (1 - u) * (1 - u), rad = a * Mathf.Deg2Rad, dist = 26 + (93 + 40 * s) * o;
+                        Place(me, x + Mathf.Cos(rad) * dist, y + Mathf.Sin(rad) * dist, a, .6f * (1 - .5f * u), (.7f + .2f * s) * 1.33f);
                         Alpha(me, u < .5f ? 1 : 1 - (u - .5f) / .5f);
                     });
                 }
             }
-            Scraps(x, y, Gold, 4 + 3 * s, -90, 120, 380 + 100 * s);
+            Scraps(x, y, Gold, 6 + 4 * s, -90, 120, 500 + 130 * s);
             Takes(t, b, 0xfff6d8);
             if (b.Place == 0 && b.K == 0) Sfx.Play(s == 2 ? "holy" : "glint");
         }
@@ -969,10 +970,10 @@ namespace Drakepg
             if (BlockLooks.Weight) BodyFor("sand_toss", false, n, n == 3, null);
             else Gesture(n == 3);
             var h = Hand;
-            Fx.BlockBurst(world, h.x, h.y + 10, "dot", 14 + 8 * s, new Fx.Emit
+            Fx.BlockBurst(world, h.x, h.y + 10, "dot", 19 + 11 * s, new Fx.Emit
             {
-                Speed = Fx.Val.Rand(500, 900 + 200 * s), Angle = Fx.Val.Rand(-20, 6), GravityY = 500,
-                Scale = Fx.Val.Life(.22f, .08f), Lifespan = Fx.Val.Rand(300, 520 + 100 * s), Tints = Sand, Order = Fx.OrderFx + 2,
+                Speed = Fx.Val.Rand(500, 900 + 200 * s), Angle = Fx.Val.Rand(-24, 8), GravityY = 500,
+                Scale = Fx.Val.Life(.29f, .1f), Lifespan = Fx.Val.Rand(300, 520 + 100 * s), Tints = Sand, Order = Fx.OrderFx + 2,
             });
             Sfx.Play("swish");
         }
@@ -987,7 +988,7 @@ namespace Drakepg
             for (int i = 0; i < 2 + s; i++)
             {
                 var p = Take("puff", Sand[i % 3], 1, Fx.OrderFx + 3 - i);
-                float ox = Random.Range(-20, 30f), oy = Random.Range(-14, 14f), sz = (.6f + .15f * s) * k * Random.Range(.85f, 1.15f);
+                float ox = Random.Range(-26, 40f), oy = Random.Range(-18, 18f), sz = (.6f + .15f * s) * 1.33f * k * Random.Range(.85f, 1.15f);
                 Play(p, .55f, u =>
                 {
                     float o = 1 - (1 - u) * (1 - u);
@@ -995,10 +996,10 @@ namespace Drakepg
                     Alpha(p, u < .35f ? .95f : .95f * (1 - (u - .35f) / .65f));
                 }, .03f * i);
             }
-            Fx.BlockBurst(world, x, y, "dot", 5 + 3 * s, new Fx.Emit
+            Fx.BlockBurst(world, x, y, "dot", 7 + 4 * s, new Fx.Emit
             {
-                Speed = Fx.Val.Rand(40, 160), Angle = Fx.Val.Rand(-30, 60), GravityY = 900,
-                Scale = Fx.Val.Life(.16f, .06f), Lifespan = Fx.Val.Rand(400, 700), Tints = Sand, Order = Fx.OrderFx + 2,
+                Speed = Fx.Val.Rand(50, 210), Angle = Fx.Val.Rand(-30, 60), GravityY = 900,
+                Scale = Fx.Val.Life(.21f, .08f), Lifespan = Fx.Val.Rand(400, 700), Tints = Sand, Order = Fx.OrderFx + 2,
             });
             Takes(t, b, 0xfff3dc);
             if (b.Place == 0 && b.K == 0) Sfx.Play("crinkle");
