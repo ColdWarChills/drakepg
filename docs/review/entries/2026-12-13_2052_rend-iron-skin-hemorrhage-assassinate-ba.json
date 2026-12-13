@@ -1,0 +1,56 @@
+{
+  "id": "2026-12-13_2052_rend-iron-skin-hemorrhage-assassinate-ba",
+  "at": "2026-12-13T20:52:37",
+  "job": "books and weapons: effects",
+  "kind": "visuals",
+  "title": "Rend, Iron Skin, Hemorrhage, Assassinate; Bandage wraps, Trick's copy",
+  "line": "Each of the four books has its own look now, Bleed reads as the same red ribbons for both classes, and Assassinate's drop is quick enough to miss at size 1.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_2052_rend-iron-skin-hemorrhage-assassinate-ba/rend_tear.jpg",
+      "label": "Rend: the tear rising"
+    },
+    {
+      "src": "2026-12-13_2052_rend-iron-skin-hemorrhage-assassinate-ba/rend_ribbons.jpg",
+      "label": "Rend: ribbons while it Bleeds (Bleed tick)"
+    },
+    {
+      "src": "2026-12-13_2052_rend-iron-skin-hemorrhage-assassinate-ba/iron_plates.jpg",
+      "label": "Iron Skin: plates while it lasts"
+    },
+    {
+      "src": "2026-12-13_2052_rend-iron-skin-hemorrhage-assassinate-ba/iron_clang.jpg",
+      "label": "Iron Skin: a blow clangs off"
+    },
+    {
+      "src": "2026-12-13_2052_rend-iron-skin-hemorrhage-assassinate-ba/iron_drop.jpg",
+      "label": "Iron Skin: the plates drop off at the end"
+    },
+    {
+      "src": "2026-12-13_2052_rend-iron-skin-hemorrhage-assassinate-ba/hem_cut.jpg",
+      "label": "Hemorrhage: the low cut"
+    },
+    {
+      "src": "2026-12-13_2052_rend-iron-skin-hemorrhage-assassinate-ba/hem_ribbons.jpg",
+      "label": "Hemorrhage: the same ribbons"
+    },
+    {
+      "src": "2026-12-13_2052_rend-iron-skin-hemorrhage-assassinate-ba/ass_above.jpg",
+      "label": "Assassinate: down from above out of the smoke"
+    },
+    {
+      "src": "2026-12-13_2052_rend-iron-skin-hemorrhage-assassinate-ba/ass_marked.jpg",
+      "label": "Assassinate: Death Mark's sign, the Marked mark stays"
+    },
+    {
+      "src": "2026-12-13_2052_rend-iron-skin-hemorrhage-assassinate-ba/bandage_wraps.jpg",
+      "label": "Bandage: wraps round him"
+    },
+    {
+      "src": "2026-12-13_2052_rend-iron-skin-hemorrhage-assassinate-ba/trick_copy.jpg",
+      "label": "Trick: the copy stands clear (behind once the boar steps up)"
+    }
+  ],
+  "clip": "2026-12-13_2052_rend-iron-skin-hemorrhage-assassinate-ba/four_books.mp4"
+}

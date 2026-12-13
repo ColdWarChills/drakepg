@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-13_2106_the-class-pick-card",
+  "at": "2026-12-13T21:06:21",
+  "job": "books and weapons: the hero",
+  "kind": "visuals",
+  "title": "The class pick card",
+  "line": "Each class now shows Health, Power, Crit and its three starting books with one short line; it reads clean, though the three heroes differ only by weapon, so the books carry the choice.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_2106_the-class-pick-card/class_pick_old.jpg",
+      "label": "Before (covers on the numbers)"
+    },
+    {
+      "src": "2026-12-13_2106_the-class-pick-card/class_pick_new.jpg",
+      "label": "Now"
+    }
+  ]
+}
