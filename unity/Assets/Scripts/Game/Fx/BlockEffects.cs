@@ -623,13 +623,20 @@ namespace Drakepg
                         break;
                     case "heal":
                         // Support and Shout draw their own (BlockKinds.cs): only the pluses and the number here
-                        bool ownHeal = id == "support" || id == "shout";
+                        bool ownHeal = id == "support" || id == "shout" || OwnHeal(id);
                         if (Printed && e.Hp > 0 && !ownHeal)
                             Sheet("Crystal", home, chest, 227, .43f, dye: 0x98ff9b, reverse: true);
                         if (!ownHeal) Fx.HealSparkles(world, home, Ground);
-                        Fx.HealPluses(world, home, Ground, 0x91f58a);
-                        Ui.FloatText(home, chest, e.Hp > 0 ? $"+{e.Hp}" : "Full HP", Design.Hex(0xbaff97));
-                        Sfx.Play("heal");
+                        // a look that brings the heal to him later shows its number then (Tidal Wave's wash)
+                        var healed = e;
+                        void Healed()
+                        {
+                            Fx.HealPluses(world, home, Ground, 0x91f58a);
+                            Ui.FloatText(home, chest, healed.Hp > 0 ? $"+{healed.Hp}" : "Full HP", Design.Hex(0xbaff97));
+                            Sfx.Play("heal");
+                        }
+                        float hd = HealDelay(id);
+                        if (hd > 0) Anim.After(hd, Healed); else Healed();
                         break;
                     case "tick":
                         bool foeTick = e.Target == "enemy";

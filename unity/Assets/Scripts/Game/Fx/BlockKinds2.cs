@@ -17,6 +17,18 @@ namespace Drakepg
         {
         }
 
+        // The kinds here that draw their own heal on him (the plain heal's sparkles and sheet are left out).
+        static bool OwnHeal(string id) => id == "tidal_wave" || id == "bandage";
+
+        // How long after the click the heal reaches him (its number shows then).
+        float HealDelay(string id)
+        {
+            if (id != "tidal_wave" || tideHeal <= 0) return 0;
+            float d = tideHeal;
+            tideHeal = 0;
+            return d;
+        }
+
         // ------------------------------------------------------------------ Shadow Hex
 
         static readonly float[] HexGather = { .13f, .15f, .19f };
@@ -147,10 +159,163 @@ namespace Drakepg
             Cap(t, "shadow_rot", 4);
         }
 
+        // ------------------------------------------------------------------ Tidal Wave
+
+        const float TideGather = .24f, TideRoll = .22f, TidePass = .16f, TideBack = .34f;
+        /// <summary>When the wash comes back to him (seconds from the click): the heal shows then.</summary>
+        float tideHeal;
+
+        // He lifts the staff: water wells up at his feet into a crest, which rolls down the whole line, reaching each
+        // monster as its hit lands and smaller at each; past the last it sinks, and a wash slides back to him.
+        void TideHero(Foe t, int n)
+        {
+            if (BlockLooks.Weight) BodyFor("tidal_wave", true, n, true, null);
+            else Gesture(true);
+            // who it reaches: the front and every one behind that the rules hit
+            var foes = new List<Foe>();
+            for (int p = 0; p < lineUp.Count && p < countAt.Length; p++)
+                if (p == 0 || countAt[p] > 0) foes.Add(lineUp[p]);
+                else break;
+            if (foes.Count == 0 && t != null) foes.Add(t);
+            float lead = TideGather + TideRoll, end = lead + (foes.Count - 1) * LineTravel;
+            float x0 = FeetX + 70;
+            float XOf(int p) => foes[p].X - FoeWidth(foes[p]) * .25f;
+            float SizeOf(int p) => Mathf.Pow(.82f, p);
+            var rim = Take("wave_rim", 0xffffff, 1, Fx.OrderFx + 1);
+            var wave = Take("wave", 0xffffff, 1, Fx.OrderFx + 2);
+            float life = end + TidePass;
+            // welling up at his feet
+            Fx.BlockBurst(world, x0, Ground - 4, "dot", 8, new Fx.Emit
+            {
+                X = Fx.Val.Rand(-30, 30), Speed = Fx.Val.Rand(80, 200), Angle = Fx.Val.Rand(-120, -60), GravityY = 700,
+                Scale = Fx.Val.Life(.28f, .1f), Lifespan = Fx.Val.Rand(300, 480), Tints = Sea, Order = Fx.OrderFx + 1,
+            });
+            Sfx.Play("splash");
+            Anim.Float(0, life, life, clock =>
+            {
+                float x, size, rise = 1, alpha = 1;
+                if (clock < TideGather)
+                {
+                    // rising out of the ground where he stands
+                    float u = clock / TideGather;
+                    x = x0;
+                    size = .55f;
+                    rise = 1 - (1 - u) * (1 - u);
+                }
+                else if (clock < lead)
+                {
+                    float u = (clock - TideGather) / TideRoll;
+                    x = Mathf.Lerp(x0, XOf(0), u * u * (3 - 2 * u) * .3f + u * .7f);
+                    size = Mathf.Lerp(.55f, 1, u);
+                }
+                else if (clock < end)
+                {
+                    float q = (clock - lead) / LineTravel;
+                    int p = Mathf.Min(foes.Count - 2, (int)q);
+                    float u = q - p;
+                    x = Mathf.Lerp(XOf(p), XOf(p + 1), u);
+                    size = Mathf.Lerp(SizeOf(p), SizeOf(p + 1), u);
+                }
+                else
+                {
+                    // past the last: on a little and sinking into the ground
+                    float u = (clock - end) / TidePass;
+                    x = XOf(foes.Count - 1) + 90 * u;
+                    size = SizeOf(foes.Count - 1);
+                    rise = 1 - u * u;
+                    alpha = 1 - u * u;
+                }
+                float sc = 1.15f * size;
+                float bob = 1 + .05f * Mathf.Sin(clock * 30);
+                Place(rim, x, Ground + 6, 0, sc * bob, sc * rise);
+                Place(wave, x, Ground + 6, 0, sc * bob, sc * rise);
+                Alpha(rim, alpha);
+                Alpha(wave, alpha);
+            }, Ease.Linear).OnComplete(() =>
+            {
+                Give(rim);
+                Give(wave);
+                Wash(XOf(foes.Count - 1));
+            });
+            tideHeal = life + TideBack;
+        }
+
+        static readonly long[] Sea = { 0x2a6cb8, 0x5aa8e6, 0xbfe8fb, 0xffffff };
+
+        // A low tongue of water slides back along the ground to him; he is washed over and healed.
+        void Wash(float from)
+        {
+            var r = Take("wash", 0xffffff, 1, Design.Depth(Ground) + 3);
+            float to = FeetX + 30;
+            Play(r, TideBack, u =>
+            {
+                float e = 1 - (1 - u) * (1 - u);
+                float x = Mathf.Lerp(from, to, e);
+                Place(r, x, Ground + 4, 0, 1.3f * (1 - .25f * u), 1.7f * (1 - .4f * u));
+                Alpha(r, u < .8f ? 1 : 1 - (u - .8f) / .2f);
+            });
+            Anim.After(TideBack * .9f, () =>
+            {
+                float hx = FeetX + 10;
+                Core(hx, chest, .45f, 0xdff4ff);
+                Fx.BlockBurst(world, hx, Ground - 6, "dot", 14, new Fx.Emit
+                {
+                    X = Fx.Val.Rand(-50, 50), SpeedY = Fx.Val.Rand(-260, -140), SpeedX = Fx.Val.Rand(-30, 30), GravityY = 500,
+                    Scale = Fx.Val.Life(.3f, .08f), Lifespan = Fx.Val.Rand(380, 600), Tints = Sea, Order = hero.Order + 2,
+                });
+                var ring = Take("ring", 0x9ddcf7, 1, Design.Depth(Ground) + 2);
+                Play(ring, .35f, u =>
+                {
+                    float sc = .6f + 1.1f * u;
+                    Place(ring, hx, Ground, 0, sc * 1.4f, sc * .35f);
+                    Alpha(ring, 1 - u);
+                });
+            });
+        }
+
+        // The crest breaks over it: a spray thrown up and on, a foam ring at its feet, a shove back; smaller behind.
+        void TideLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            float k = b.K > 0 ? .6f : Mathf.Pow(.82f, b.Place);
+            float x = t.X - FoeWidth(t) * .15f, y = t.Aim + 10;
+            t.Paper?.Hit(x + 10, y, .3f * k, "water");
+            Core(x, y, .5f * k, 0xdff4ff);
+            Fx.BlockBurst(world, x, Ground - t.Fig.TopY * .5f, "dot", (int)(14 * k) + 3, new Fx.Emit
+            {
+                Speed = Fx.Val.Rand(260, 560 * k + 80), Angle = Fx.Val.Rand(-110, -20), GravityY = 1300,
+                Scale = Fx.Val.Life(.34f * k + .06f, .1f), Lifespan = Fx.Val.Rand(420, 650), Tints = Sea, Order = Fx.OrderFx + 2,
+            });
+            if (b.K == 0)
+            {
+                var ring = Take("ring", 0xf4fbff, 1, Design.Depth(Ground) + 2);
+                float w = Mathf.Max(1, FoeWidth(t) / 110);
+                Play(ring, .4f, u =>
+                {
+                    float sc = (.5f + .9f * u) * w * k;
+                    Place(ring, t.X, Ground, 0, sc * 1.4f, sc * .3f);
+                    Alpha(ring, 1 - u);
+                });
+                Push(t, 18 * k, true);
+                t.Tilt = 6 * k;
+            }
+            Scraps(x, y, BitsOf(t), 2 + (int)(3 * k), -30, 50, 300);
+            Takes(t, b, 0xdff4ff);
+            if (b.Place == 0 && b.K == 0) Sfx.Play("splash");
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static void Kinds2()
         {
+            Looks["tidal_wave"] = new MoveLook
+            {
+                Plays = "water wells up at his feet into a paper wave that rolls down the whole line, breaking over each monster as it is hit and smaller at each; past the last it sinks, and a wash slides back along the ground to heal him",
+                Owns = true,
+                LeadOf = n => TideGather + TideRoll,
+                Hero = (fx, t, n) => fx.TideHero(t, n),
+                Land = (fx, t, e, b) => fx.TideLand(t, e, b),
+            };
             Looks["shadow_hex"] = new MoveLook
             {
                 Plays = "a dark paper seal grows spinning at the staff's head and is thrown; it slaps flat on the monster with a dark ring and shadow puffs and stays there, a drip of rot running from it, while Shadow Rot lasts; a run of 2 or 3 sends smaller seals on down the line",

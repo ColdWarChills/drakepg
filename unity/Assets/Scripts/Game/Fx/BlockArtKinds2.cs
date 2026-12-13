@@ -54,6 +54,43 @@ namespace Drakepg
                     c.Fill(Disc(0, 0, 3.8f, d), 0x1c1028, 1);
                     break;
                 }
+                // --- Tidal Wave ---
+                case "wave":
+                case "wave_rim":
+                {
+                    // A breaking wave standing on its foot (the pivot, the canvas middle), rolling +x: a long back slope, a
+                    // crest, the lip curling over a hollow open to the front, foam scallops along the top. The rim: grown.
+                    c = new Canvas(-110, -120, 110, 120);
+                    var body = Union(Inside(d, Poly(-100, 0, -72, -22, -38, -56, -4, -86, 26, -104, 56, -106, 82, -96, 97, -76, 97, -56,
+                        89, -44, 80, -41, 75, -50, 65, -57, 54, -51, 50, -36, 58, -18, 80, -6, 102, 0)), Disc(80, -40, 5.5f, d));
+                    var foam = new List<Func<float, float, float>>();
+                    float[] fp = { -84, -12, -64, -29, -44, -48, -22, -66, 0, -84, 24, -98, 50, -104, 74, -98, 92, -82 };
+                    for (int i = 0; i < fp.Length; i += 2) foam.Add(Disc(fp[i], fp[i + 1], 6 + 1.5f * (i / 2 % 2), d));
+                    var all = Union(body, Union(foam.ToArray()));
+                    if (key == "wave_rim")
+                    {
+                        c.Fill(Grow(all, 4), 0xffffff, 1);
+                        break;
+                    }
+                    c.Fill(body, 0x2a6cb8, 1);
+                    Func<float, float, float> low = (x, y) => body(x + 6, y - 22);
+                    c.Fill(Minus(body, low), 0x5aa8e6, 1);
+                    // the hollow's shade under the lip
+                    c.Fill(Minus(Inside(d, Poly(52, -52, 66, -58, 76, -50, 70, -38, 56, -34)), (x, y) => 1 - body(x, y)), 0x1b4a86, 1);
+                    c.Fill(Union(foam.ToArray()), 0xf4fbff, 1);
+                    break;
+                }
+                case "wash":
+                {
+                    // A low tongue of water sliding -x along the ground: a round nose with foam, a long thin tail.
+                    c = new Canvas(-96, -28, 96, 28);
+                    var body = Union(Oval(10, 0, 80, 10, 0, d), Disc(-64, -3, 12, d));
+                    c.Fill(Grow(body, 3), 0xffffff, 1);
+                    c.Fill(body, 0x3a88cc, 1);
+                    c.Fill(Union(Oval(14, -4, 66, 3.5f, 0, d), Disc(-62, -6, 6, d)), 0x9ddcf7, 1);
+                    c.Fill(Union(Disc(-74, -10, 5, d), Disc(-62, -14, 4, d), Disc(-50, -10, 3.5f, d)), 0xf4fbff, 1);
+                    break;
+                }
                 default:
                     return null;
             }
