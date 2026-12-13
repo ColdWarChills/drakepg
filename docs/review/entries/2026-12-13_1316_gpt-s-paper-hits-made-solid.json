@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-13_1316_gpt-s-paper-hits-made-solid",
+  "at": "2026-12-13T13:16:02",
+  "job": "paper hits: step 1, fixes",
+  "kind": "visuals",
+  "title": "GPT's paper hits, made solid",
+  "line": "Nine faults a review found in GPT's code are fixed; no new effects. What you can see: knives stay on their spot while the monster buckles, the effect sheets are sharp instead of blown up 3x, and no card or chest cuts over a fold.\n\nSmall to look at on purpose. A flap seen edge-on is still a little stepped at 3x.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-13_1316_gpt-s-paper-hits-made-solid/c_knives_hit_before_after.png",
+      "label": "Knives through a hit, before and after"
+    },
+    {
+      "src": "2026-12-13_1316_gpt-s-paper-hits-made-solid/a_sheet_peak_3x.png",
+      "label": "A sheet at its peak, 3x, before and after"
+    }
+  ]
+}
