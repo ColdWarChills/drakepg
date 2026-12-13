@@ -4,7 +4,7 @@
   "job": "books and weapons: effects",
   "kind": "visuals",
   "title": "A far-standing hero steps in for Strike; the Maul and the Orb in every hand",
-  "line": "A staff, wand, Orb or Darts holder now leaps in for Strike, Cut, Bash and the other hand-struck blocks and back, on time; the Maul thumps, the Orb pulses, the thrown fan leaves his hand. The leap is quick and reads, the Orb's plain bolts are still big white balls.",
+  "line": "A staff, wand, Orb or Darts holder now leaps in for Strike, Cut, Bash and the other hand-struck blocks and back, on time; the Maul thumps, the Orb pulses, the thrown fan leaves his hand. The leap is quick and reads, the Orb's plain bolts are still big white balls. Near Specials now leap in too; the darts show first a little above his hand.",
   "state": "built",
   "pictures": [
     {
@@ -26,6 +26,18 @@
     {
       "src": "2026-12-14_0134_a-far-standing-hero-steps-in-for-strike/darts_fan.jpg",
       "label": "Darts: the fan gone while thrown, back as he returns"
+    },
+    {
+      "src": "2026-12-14_0134_a-far-standing-hero-steps-in-for-strike/near_specials.jpg",
+      "label": "Specials from the far spot: Breaker, Ambush, Death Mark leap in; Shadowstep keeps its own path; Meteor stays"
+    },
+    {
+      "src": "2026-12-14_0134_a-far-standing-hero-steps-in-for-strike/map_fight_frame.jpg",
+      "label": "Real map fight: a warrior with a wand leaps in for Strike"
+    },
+    {
+      "src": "2026-12-14_0134_a-far-standing-hero-steps-in-for-strike/darts_far.jpg",
+      "label": "Darts thrown from the far spot, full size"
     }
   ],
   "clip": "2026-12-14_0134_a-far-standing-hero-steps-in-for-strike/staff_strike.mp4"
