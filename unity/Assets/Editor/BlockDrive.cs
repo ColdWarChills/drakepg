@@ -340,6 +340,9 @@ namespace Drakepg.EditorTools
             if (all || kinds != null)
                 foreach (var list in s.Class.Chests)
                     foreach (var d in list) s.Give(d);
+            // the asked-for kinds and Special owned too (a book's kind is in no chest)
+            if (kinds != null) foreach (var k in kinds.Split(',')) s.Kinds.Add(k.Trim());
+            if (special != null) s.Specials.Add(special);
             if (tier > 1) s.Cleared[BlockMode.RoadId] = tier - 1;
             if (kinds != null && !s.SetBuild(new BlockLoadout
                 {

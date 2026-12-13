@@ -347,7 +347,7 @@ namespace Drakepg
                 Fx.BlockBurst(world, p.x, p.y, "dot", 1, new Fx.Emit
                 {
                     SpeedX = Fx.Val.Rand(-6, 6), SpeedY = Fx.Val.Rand(20, 60), GravityY = 1100,
-                    Scale = Fx.Val.Rand(.16f, .22f), Lifespan = 420, Tints = Greens, Order = Fx.OrderFx - 1,
+                    Scale = Fx.Val.Rand(.16f, .22f), Lifespan = 420, Tints = s.Tints ?? Greens, Order = Fx.OrderFx - 1,
                 });
             }
         }
@@ -565,6 +565,7 @@ namespace Drakepg
             StepShield(dt);
             StepWreath(dt);
             StepHalo(dt);
+            StepKinds2(dt);
         }
 
         // The freeze and shake of a run that hits nothing (Guard's bash has its own through Takes).
@@ -1242,6 +1243,7 @@ namespace Drakepg
 
         static void Kinds()
         {
+            Kinds2();
             Looks["frost"] = new MoveLook
             {
                 Plays = "shards gather at his hands as he crouches, pushed out in a fan (1, 3, 5) that bursts in crystal spikes; they stay stuck while it is Chilled; a run of 3 rings its feet with ice spikes",

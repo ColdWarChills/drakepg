@@ -260,7 +260,7 @@ namespace Drakepg
                     break;
                 }
                 default:
-                    return null;
+                    return KindArt2(key);
             }
             return c;
         }
