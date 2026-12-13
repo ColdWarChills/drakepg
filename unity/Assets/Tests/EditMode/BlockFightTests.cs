@@ -98,6 +98,38 @@ namespace Drakepg.Tests
             Assert.AreEqual(12, f.Events.Single(e => e.Kind == "hit").Damage);
         }
 
+        [Test] public void CutPaysNowWhilePoisonLasts()
+        {
+            var f = Fight("rogue");
+            var cut = f.Kit.Kinds[1];
+            Set(f, 1, 1, 1, 2);
+            Assert.IsNull(f.PaysNow(cut));
+            Assert.IsNull(f.PaysNow(f.Kit.Kinds[0]), "Poison has no payoff");
+            f.Play(0);
+            f.Advance(.5, false);
+            Assert.AreEqual("poison", f.PaysNow(cut).Status);
+            Assert.AreEqual("Hits 50% harder: the foe is Poisoned", f.PaysNowLine(cut));
+            f.Advance(30, false);
+            if (f.Battle.Statuses("enemy").All(s => s.Def.Id != "poison")) Assert.IsNull(f.PaysNow(cut));
+        }
+
+        [Test] public void MageLoopPayoffs()
+        {
+            var m = Db.Data.Blocks.Classes["mage"];
+            Assert.AreEqual("chill", m.Kind("wind").Payoff.Status);
+            Assert.AreEqual("weaken", m.Kind("fire").Payoff.Status);
+            Assert.AreEqual("burn", m.Kind("frost").Payoff.Status);
+            Assert.AreEqual(m.Kind("wind").Payoff.Bonus, m.Kind("fire").Payoff.Bonus);
+            Assert.AreEqual(m.Kind("wind").Payoff.Bonus, m.Kind("frost").Payoff.Bonus);
+            // Wind's run of 3 always Weakens: Fire pays now, Wind does not.
+            var f = Fight();
+            Set(f, 2, 2, 2, 1);
+            f.Play(0);
+            f.Advance(.5, false);
+            Assert.AreEqual("weaken", f.PaysNow(f.Kit.Kinds[0])?.Status);
+            Assert.IsNull(f.PaysNow(f.Kit.Kinds[1]));
+        }
+
         [Test] public void StaffAndFirestormThroughPair()
         {
             var f = Fight(board: true);

@@ -13,6 +13,8 @@ const sure = [0, 0.5, 1];
 // Job 2b: every run brings the next block sooner (Spark, Knives); Breaker and Warbreaker pay off on Expose.
 const rush = [0.3, 0.5, 0.8];
 const exposed = { status: 'expose', bonus: 0.5 };
+// The mage's loop: Frost sets Chill, Wind pays on it; Wind sets Weaken, Fire pays on it; Fire sets Burn, Frost pays on it.
+const loop = 0.5;
 export const BLOCKS = {
   potion: 'health_potion', potionRest: 14,
   // The pick of three when the hero owns every book it could offer: this much gold instead (Rules/BlockBooks.cs).
@@ -96,15 +98,18 @@ export const BLOCKS = {
     mage: {
       points: {},
       kinds: [
-        { id: 'fire', name: 'Fire', icon: 'skill_ember_bolt', dye: 0xff9164, text: 'Fire. A run of 2 may Burn, a run of 3 always does.',
-          power: hit, element: 'fire', status: 'burn', turns: [3, 3, 3], odds: normal },
-        { id: 'wind', name: 'Wind', icon: 'skill_gale', dye: 0x76d9cb, text: 'Wind. A run of 2 may Weaken, a run of 3 always does.',
-          power: hit, element: 'wind', status: 'weaken', turns: [2, 2, 2], odds: normal },
+        { id: 'fire', name: 'Fire', icon: 'skill_ember_bolt', dye: 0xff9164, text: 'Fire. Runs may Burn; harder on a Weakened foe.',
+          power: hit, element: 'fire', status: 'burn', turns: [3, 3, 3], odds: normal,
+          payoff: { status: 'weaken', bonus: loop } },
+        { id: 'wind', name: 'Wind', icon: 'skill_gale', dye: 0x76d9cb, text: 'Wind. Runs may Weaken; harder on a Chilled foe.',
+          power: hit, element: 'wind', status: 'weaken', turns: [2, 2, 2], odds: normal,
+          payoff: { status: 'chill', bonus: loop } },
         { id: 'support', name: 'Support', icon: 'skill_mend', dye: 0xffd978, text: 'Heals you; a run of 3 also shields you.',
           heal: [0.08, 0.21, 0.42], shield: true },
-        { id: 'frost', name: 'Frost', book: 'frost_lance', icon: 'skill_frost_lance', dye: 0x9cc4ff, text: 'Ice. A run of 2 may Chill, a run of 3 always does.',
+        { id: 'frost', name: 'Frost', book: 'frost_lance', icon: 'skill_frost_lance', dye: 0x9cc4ff, text: 'Ice. Runs may Chill; harder on a Burning foe.',
           // Job 2b: hits x0.75 (was 0.26 / 0.63 / 1.1) for the stronger Chill: the plain bot's tier II road stays near the start's.
-          power: [0.2, 0.47, 0.83], element: 'ice', status: 'chill', turns: [2, 2, 2], odds: sure },
+          power: [0.2, 0.47, 0.83], element: 'ice', status: 'chill', turns: [2, 2, 2], odds: sure,
+          payoff: { status: 'burn', bonus: loop } },
         { id: 'spark', name: 'Spark', icon: 'skill_spark_chain', dye: 0xc8a2ff, text: 'Energy, 2 to 4 hits. Every run brings the next block sooner.',
           power: [0.13, 0.21, 0.29], hits: [2, 3, 4], element: 'energy', haste: rush },
       ],

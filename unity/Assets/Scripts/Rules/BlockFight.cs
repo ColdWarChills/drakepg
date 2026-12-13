@@ -324,6 +324,44 @@ namespace Drakepg.Rules
             return own;
         }
 
+        /// <summary>
+        /// The payoff `move` (a kind or the Special) would get if it hit right now: its own status or one of its Also
+        /// statuses is on the foe in front. Null when none is, when it has no payoff or no hit, or while no foe is here.
+        /// </summary>
+        public Payoff PaysNow(BlockMove move)
+        {
+            if (move?.Payoff == null || move.Power == null || Walking || Enemy.Hp <= 0) return null;
+            var on = Battle.Statuses("enemy");
+            foreach (var s in on) if (s.Def.Id == move.Payoff.Status) return move.Payoff;
+            if (move.Also != null)
+                foreach (string id in move.Also)
+                    foreach (var s in on)
+                        if (s.Def.Id == id) return new Payoff { Status = id, Bonus = move.Payoff.Bonus };
+            return null;
+        }
+
+        /// <summary>The hover line of a kind that pays now ("Hits 50% harder: the foe is Poisoned"), or null.</summary>
+        public string PaysNowLine(BlockMove move)
+        {
+            var p = PaysNow(move);
+            return p == null ? null : $"Hits {p.Bonus * 100:0}% harder: the foe is {FoeIs(p.Status)}";
+        }
+
+        static string FoeIs(string status) => status switch
+        {
+            "poison" => "Poisoned",
+            "expose" => "Exposed",
+            "chill" => "Chilled",
+            "weaken" => "Weakened",
+            "burn" => "Burning",
+            "marked" => "Marked",
+            "shock" => "Shocked",
+            "bleed" => "Bleeding",
+            "stun" => "Stunned",
+            "freeze" => "Frozen",
+            _ => Db.Status(status).Name,
+        };
+
         public bool Defend()
         {
             if (!Ready || Rest > 0) return false;

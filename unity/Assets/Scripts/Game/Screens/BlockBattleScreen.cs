@@ -314,7 +314,74 @@ namespace Drakepg
             Status(0, "player");
             Status(1, "enemy");
             row.Tick(dt);
+            Lit();
             tint.style.opacity = f.Slowed && !ended ? 1 : 0;
+        }
+
+        // Tiles that would hit harder right now (BlockFight.PaysNow): a white sticker rim round the row's tile (or run) and a
+        // small round mark of the status on its corner, still, gone the moment the status ends. The marks sit on the row's
+        // own tiles, so a rebuilt row drops them; hovering a lit tile says why, just above the row's own hover line.
+        Label litLine;
+        BlockMove litHover;
+
+        void Lit()
+        {
+            var f = Fight;
+            for (int i = 0; i < f.Row.Count;)
+            {
+                int n = f.Run(i);
+                var tile = Root.Q<VisualElement>("run-" + i);
+                if (tile != null) LitMark(tile, f.Kit.Kinds[f.Row[i] - 1], BlockRow.Pitch * n - BlockRow.Gap, BlockRow.High, 10);
+                i += n;
+            }
+            var fire = Root.Q<VisualElement>("block-fire");
+            if (fire != null && !float.IsNaN(fire.resolvedStyle.width))
+                LitMark(fire, f.Kit.Special, fire.resolvedStyle.width, fire.resolvedStyle.height, 8);
+            if (litLine == null)
+            {
+                litLine = Ui.Text(Root, 640, 486, "", 17, Honey, true, .5f, .5f, stroke: true);
+                litLine.pickingMode = PickingMode.Ignore;
+                litLine.style.backgroundColor = Design.Hex(0x162e29, .95f);
+                litLine.style.paddingLeft = litLine.style.paddingRight = 12;
+                litLine.style.paddingTop = litLine.style.paddingBottom = 4;
+                Ui.Round(litLine, 4);
+            }
+            string why = ended || litHover == null ? null : f.PaysNowLine(litHover);
+            litLine.text = why ?? "";
+            litLine.style.display = why != null ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        void LitMark(VisualElement tile, BlockMove move, float w, float h, float radius)
+        {
+            if (!tile.ClassListContains("lit-hook"))
+            {
+                tile.AddToClassList("lit-hook");
+                tile.RegisterCallback<PointerEnterEvent>(_ => litHover = move);
+                tile.RegisterCallback<PointerLeaveEvent>(_ => { if (litHover == move) litHover = null; });
+                tile.RegisterCallback<DetachFromPanelEvent>(_ => { if (litHover == move) litHover = null; });
+            }
+            var pays = ended ? null : Fight.PaysNow(move);
+            var mark = tile.Q<VisualElement>("lit");
+            if (pays == null)
+            {
+                mark?.RemoveFromHierarchy();
+                return;
+            }
+            if (mark != null && (string)mark.userData == pays.Status) return;
+            mark?.RemoveFromHierarchy();
+            mark = new VisualElement { name = "lit", pickingMode = PickingMode.Ignore, userData = pays.Status };
+            mark.style.position = Position.Absolute;
+            mark.style.left = mark.style.top = 0;
+            tile.Add(mark);
+            // The rim: just outside the tile, in the gap between tiles; a thin dark line outside it keeps it soft on the felt.
+            Ui.Rect(mark, -6, -6, w + 12, h + 12, Color.clear, radius + 5, 1.5f, Design.Hex(0x152e2a, .55f));
+            Ui.Rect(mark, -4.5f, -4.5f, w + 9, h + 9, Color.clear, radius + 3, 3.5f, Design.Hex(0xfffaf0));
+            // The status's mark: a round sticker of its colour with a white rim and its icon, on the top-left corner.
+            var def = Db.Status(pays.Status);
+            var dye = def.Tint is long t ? Design.Hex(t) : Felt.Bad;
+            var dot = Ui.Rect(mark, -11, -11, 30, 30, dye, 15, 2.5f, Design.Hex(0xfffaf0));
+            string icon = "status_" + pays.Status;
+            if (Felt.HasIcon(icon)) Felt.Icon(dot, 2.5f, 2.5f, 20, icon);
         }
 
         // Statuses as icon chips with the seconds left; rebuilt only when the set changes, the seconds updated in place.

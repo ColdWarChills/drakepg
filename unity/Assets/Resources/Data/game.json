@@ -16742,7 +16742,7 @@
       "name": "Fire",
       "icon": "skill_ember_bolt",
       "dye": 16748900,
-      "text": "Fire. A run of 2 may Burn, a run of 3 always does.",
+      "text": "Fire. Runs may Burn; harder on a Weakened foe.",
       "power": [
        0.26,
        0.63,
@@ -16759,14 +16759,18 @@
        0,
        0.5,
        1
-      ]
+      ],
+      "payoff": {
+       "status": "weaken",
+       "bonus": 0.5
+      }
      },
      {
       "id": "wind",
       "name": "Wind",
       "icon": "skill_gale",
       "dye": 7789003,
-      "text": "Wind. A run of 2 may Weaken, a run of 3 always does.",
+      "text": "Wind. Runs may Weaken; harder on a Chilled foe.",
       "power": [
        0.26,
        0.63,
@@ -16783,7 +16787,11 @@
        0,
        0.5,
        1
-      ]
+      ],
+      "payoff": {
+       "status": "chill",
+       "bonus": 0.5
+      }
      },
      {
       "id": "support",
@@ -16804,7 +16812,7 @@
       "book": "frost_lance",
       "icon": "skill_frost_lance",
       "dye": 10274047,
-      "text": "Ice. A run of 2 may Chill, a run of 3 always does.",
+      "text": "Ice. Runs may Chill; harder on a Burning foe.",
       "power": [
        0.2,
        0.47,
@@ -16821,7 +16829,11 @@
        0,
        0.5,
        1
-      ]
+      ],
+      "payoff": {
+       "status": "burn",
+       "bonus": 0.5
+      }
      },
      {
       "id": "spark",
