@@ -226,7 +226,8 @@ namespace Drakepg
             {
                 switch (e.Kind)
                 {
-                    case "next": Ui.FloatText(950, 260, $"Next: {e.Move}", Design.Hex(0xffe3a8), 27); break;
+                    // Below the cast bar its whole life: the next foe's bar appears while it still fades.
+                    case "next": Ui.FloatText(950, 260, $"Next: {e.Move}", Design.Hex(0xffe3a8), 27, ceiling: 222); break;
                     // Each sign rings where it acts: the cast bar, the Next block, the Focus meter.
                     case "delay":
                         Ui.FloatText(950, 238, $"Cast pushed back {e.Bonus:0.#}s", Design.Hex(0xc9b8ff), 23);

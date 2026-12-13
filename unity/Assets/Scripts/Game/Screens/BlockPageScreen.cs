@@ -229,8 +229,7 @@ namespace Drakepg
                     var count = Ui.Text(tile.Content, SlotW - 20, 37, bag[i].ToString(), 17, Felt.TextDim, true, .5f, .5f);
                     count.pickingMode = PickingMode.Ignore;
                 }
-                Clickable(tile.Content, "slot-kind-" + i, () => Pick("kind", id, slot), k.Name,
-                    bag != null && i < bag.Length ? $"{k.Text}\nThe bag holds {bag[i]} of it." : k.Text, D("kind", id), c, x + SlotW + 6, SlotY - 14);
+                Clickable(tile.Content, "slot-kind-" + i, () => Pick("kind", id, slot), k.Name, k.Text, D("kind", id), c, x + SlotW + 6, SlotY - 14);
                 if (Same(held, D("kind", id))) BlockUi.Frame(c, x, SlotY, SlotW, SlotH);
             }
             var spare = Cls.Kinds.Where(k => s.Kinds.Contains(k.Id) && !draft.Kinds.Contains(k.Id)).ToList();
