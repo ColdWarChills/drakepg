@@ -85,17 +85,17 @@ namespace Drakepg.Tests
             BlockBooks.Take(rogue, BlockBooks.Pool(rogue)[0].Id);
             CollectionAssert.IsEmpty(BlockBooks.Roll(rogue, rng), "none left");
             var gold = rogue.Gold;
-            Assert.Greater(BlockBooks.GiveGold(rogue), 0);
+            Assert.AreEqual(10, BlockBooks.GiveGold(rogue, 10));
             Assert.Greater(rogue.Gold, gold);
         }
 
         [Test] public void APickIsDueAfterAnEliteOrAStoryBossOnly()
         {
-            Assert.IsTrue(BlockBooks.PickDue(Monsters.MakeElite(Db.Monster("thornback_boar"), Db.Data.Affixes[0].Id), "thornwood_path"));
-            Assert.IsTrue(BlockBooks.PickDue(Db.Monster("thornheart"), "thornheart_hollow"));
-            Assert.IsFalse(BlockBooks.PickDue(Db.Monster("mossling"), "thornwood_path"));
+            Assert.IsTrue(BlockBooks.PickDue(Monsters.MakeElite(Db.Monster("thornback_boar"), Db.Data.Affixes[0].Id), "thornwood_path", false));
+            Assert.IsTrue(BlockBooks.PickDue(Db.Monster("thornheart"), "thornheart_hollow", true));
+            Assert.IsFalse(BlockBooks.PickDue(Db.Monster("mossling"), "thornwood_path", false));
             var guard = Db.Room("road_gate").Boss.ByClass.Values.First();
-            Assert.IsFalse(BlockBooks.PickDue(Db.Monster(guard), "road_gate"), "a road's gate guard is no story boss");
+            Assert.IsFalse(BlockBooks.PickDue(Db.Monster(guard), "road_gate", true), "a road's gate guard is no story boss");
         }
 
         [Test] public void AnyOwnedKindGoesInAnySlotAndAnyOwnedSpecial()

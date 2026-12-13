@@ -17,8 +17,10 @@ const exposed = { status: 'expose', bonus: 0.5 };
 const loop = 0.5;
 export const BLOCKS = {
   potion: 'health_potion', potionRest: 14,
-  // The pick of three when the hero owns every book it could offer: this much gold instead (Rules/BlockBooks.cs).
-  pickGold: 25,
+  // The pick of three when the hero owns every book it could offer: the monster's own gold once more, times this
+  // (the middle of its range; an Elite's is already x3): about 15 for a chapter 1 Elite, 70 for the Thornheart
+  // (Rules/BlockBooks.cs PickGold).
+  pickGold: 1,
   // The feed: 9 slots, a block every 1.5 s (1.3 s in a boss's second half), 6 to start.
   slots: 9, opening: 6, drop: 1.5, fastDrop: 1.3, fastCast: 1.2, quickCast: 4.9,
   turn: 5.2, hands: 0.45, focus: 3, slow: 0.2, refill: 0.45, unlock: 0.35,
