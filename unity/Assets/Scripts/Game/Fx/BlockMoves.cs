@@ -166,23 +166,6 @@ namespace Drakepg
                     Sfx.Play("whoosh");
                 },
             },
-            ["death_mark"] = new MoveLook
-            {
-                Plays = "a dark cut, then the Marked sign large over the monster shrinking to its place, the omen sound",
-                Hit = (fx, t, e, big, bonus) =>
-                {
-                    Fx.Slash(fx.world, t.X, t.Aim, -1, 0x5b2a7a, -.4f, true);
-                    Fx.Slash(fx.world, t.X + 8, t.Aim + 10, -1, 0x2a1438, -.6f, false);
-                    Fx.Impact(fx.world, t.X, t.Aim, 0x7a3aa0, 1.3f);
-                    return true;
-                },
-                Status = (fx, t, e) =>
-                {
-                    if (e.Status != "marked") return;
-                    Sfx.Play("omen");
-                    fx.BigSign(t, "marked", 0xff4d4d, true);
-                },
-            },
         };
 
         float HeroX => home + heroShift;

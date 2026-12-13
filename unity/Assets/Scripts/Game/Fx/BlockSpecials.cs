@@ -380,6 +380,65 @@ namespace Drakepg
             }
         }
 
+        // ------------------------------------------------------------------ Death Mark
+
+        const float MarkLead = .09f;
+        static readonly long[] Ink = { 0x2c1a40, 0x4a2a66, 0x7a3aa0, 0xc8323c };
+
+        // His strike: the biggest of his cuts (the Special's own blow).
+        void MarkHero(Foe t, int n)
+        {
+            if (BlockLooks.Weight) BodyFor("death_mark", true, n, true, null);
+            else Gesture(true);
+        }
+
+        // The stage goes dark for a beat and a giant dark scythe sweeps across the monster, leaving a deep X cut; ink and
+        // red slivers fly. Later hits are small cuts. The Marked sign (large, with the omen) comes from its Status.
+        void MarkLand(Foe t, BattleEvent e, Blow b)
+        {
+            float x = t.X, y = t.Aim;
+            float w = Mathf.Clamp(FoeWidth(t) / 130f, .9f, 1.8f);
+            if (b.K > 0)
+            {
+                Cut(x + Random.Range(-25, 25f), y + Random.Range(-25, 25f), .9f, Random.Range(20, 70f), 0x4a2a66);
+                Scraps(x, y, Ink, 3, -60, 80, 300);
+                Takes(t, b, 0xe8d8ff);
+                return;
+            }
+            t.Paper?.Hit(x, y, .6f, "dark");
+            // the Special's knock carries it back: the marks go where it ends up
+            x += FoeWidth(t) * .3f;
+            GameRoot.I.Flash(.32f, new Color(.12f, .04f, .2f, .45f));
+            // the scythe: a huge crescent swinging down through it
+            var rim = Take("crescent_rim", 0xb070ff, 1, Fx.OrderFx + 5);
+            var blade = Take("crescent", 0x2c1a40, 1, Fx.OrderFx + 6);
+            var edge = Take("crescent_core", 0xe8d8ff, 1, Fx.OrderFx + 7);
+            foreach (var r in new[] { rim, blade, edge })
+            {
+                var rr = r;
+                Play(rr, .34f, u =>
+                {
+                    float sw = 1 - (1 - Mathf.Min(1, u / .5f)) * (1 - Mathf.Min(1, u / .5f));
+                    float deg = Mathf.Lerp(-70, 60, sw), fade = u < .55f ? 1 : 1 - (u - .55f) / .45f;
+                    Place(rr, x, y - 10, deg, 2.6f * w, 2.6f * w * (.7f + .3f * fade));
+                    Alpha(rr, fade);
+                });
+            }
+            // the X it leaves
+            Cut(x, y, 1.6f * w, 40, 0x5b2a7a);
+            Anim.After(.06f, () => Cut(x + 4, y + 2, 1.6f * w, 140, 0xc8323c));
+            Core(x, y, 1.1f, 0xe8d8ff);
+            Scraps(x, y, Ink, 14, -40, 120, 640);
+            t.Tilt = 9;
+            Takes(t, b, 0xe8d8ff);
+            if (b.Place == 0)
+            {
+                Fx.HitStop(80 * Anim.Speed);
+                GameRoot.I.Shake(.24f, 9);
+                Sfx.Play("void");
+            }
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static MoveLook Storm2(StormKit kit, string element) => new MoveLook
@@ -414,6 +473,20 @@ namespace Drakepg
             };
             Looks["firestorm"] = Storm2(FireStorm, "fire");
             Looks["icestorm"] = Storm2(IceStorm, "ice");
+            Looks["death_mark"] = new MoveLook
+            {
+                Plays = "the stage goes dark for a beat and a giant dark scythe sweeps across the monster, leaving a deep purple and red X cut, ink and slivers flying; later hits are small cuts; then the Marked sign large over it shrinking to its place, the omen sound",
+                Owns = true,
+                LeadOf = n => MarkLead,
+                Hero = (fx, t, n) => fx.MarkHero(t, n),
+                Land = (fx, t, e, b) => fx.MarkLand(t, e, b),
+                Status = (fx, t, e) =>
+                {
+                    if (e.Status != "marked") return;
+                    Sfx.Play("omen");
+                    fx.BigSign(t, "marked", 0xff4d4d, true);
+                },
+            };
         }
     }
 }
