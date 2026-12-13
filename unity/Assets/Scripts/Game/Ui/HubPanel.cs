@@ -72,7 +72,8 @@ namespace Drakepg
             {
                 ("Character", "character", hooks.Character),
                 ("Inventory", "bag", hooks.Inventory),
-                ("Skills", "spellbook", hooks.Skills),
+                // While map fights are block fights, Skills shows the blocks and the one choice; the spellbook is a button there.
+                ("Skills", "spellbook", BlockMode.Fights ? () => BlockChoicePanel.Open(player, hooks.Skills) : hooks.Skills),
                 ("Map", "map", hooks.Map),
             };
             const float bw = HeroW, bh = BtnH;

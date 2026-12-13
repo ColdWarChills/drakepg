@@ -32,10 +32,13 @@ namespace Drakepg.Rules
         public static bool HasOwnRule(ItemDef weapon) =>
             weapon?.Kind != null && Db.Data.Blocks.Classes.Values.Any(c => c.Weapons.Any(w => w.Id == weapon.Kind));
 
-        /// <summary>The build a hero fights with on a map: his class's three starting kinds and Special, the weapon in his hand's rule.</summary>
+        /// <summary>
+        /// The build a hero fights with on a map, made fresh each time: his class's starting kinds and Special with his one
+        /// choice (BlockChoice) in its slot, the weapon in his hand's rule.
+        /// </summary>
         public static BlockBuild Build(Player hero)
         {
-            var b = BlockBuild.Start(hero.Data.ClassId);
+            var b = BlockBuild.Of(hero.Data.ClassId, BlockChoice.Loadout(hero));
             b.Weapon = WeaponFor(hero.Weapon, hero.Data.ClassId);
             return b;
         }
