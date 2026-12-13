@@ -1019,6 +1019,65 @@ namespace Drakepg
             Takes(t, b, 0xf3e8ff, b.Last);
         }
 
+        // ------------------------------------------------------------------ Sunder
+
+        static readonly float[] ChopWind = { .1f, .12f, .15f };
+        const float ChopStrike = .055f;
+
+        // Up high and down hard: a heavy chop with a red arc behind it.
+        void SunderHero(int n)
+        {
+            int s = Sz(n);
+            float w = ChopWind[s];
+            int id = BlockLooks.Weight
+                ? Swing(.34f + .05f * s, w, ChopStrike, .12f + .05f * s, .66f + .03f * s, .34f + .04f * s, 2 + s, 14 + 10 * s, 10 + 6 * s, 10 + 4 * s, .05f + .025f * s)
+                : Blow2("attack", w, ChopStrike, .08f, 30 + 10 * s);
+            Arc(id, s, w, ChopStrike, 0xff7a5c, 0xffffff, 0xfff0e8);
+        }
+
+        void SunderLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            float w = FoeWidth(t), x = t.X - w * .12f, top = t.Aim - Mathf.Min(70, t.Fig.TopY * .28f);
+            t.Paper?.Hit(x, t.Aim, .35f + .25f * s, e.Element);
+            Core(x, t.Aim - 10, .5f * FlashOf[s], 0xffe3d0);
+            // the chop's crescent, straight down
+            const float cut = 78;
+            var rim = Take("crescent_rim", 0xfff6e2, 1, Fx.OrderFx + 1);
+            var main = Take("crescent", 0xff7a5c, 1, Fx.OrderFx + 2);
+            var core = Take("crescent_core", 0xffffff, 1, Fx.OrderFx + 3);
+            float f = FlashOf[s];
+            foreach (var r in new[] { rim, main, core })
+            {
+                var rr = r;
+                Play(rr, .16f, u =>
+                {
+                    float thin = u < .35f ? 1 : 1 - (u - .35f) / .65f, slide = 30 * u, sc = f * .62f * (1 + .1f * u);
+                    Place(rr, x + 6, t.Aim - 24 + slide, cut - 50 + 22 * Mathf.Min(1, u * 3), sc * thin, sc);
+                });
+            }
+            Scraps(x, t.Aim, BitsOf(t), 6 + 5 * s, 80, 40, 360 + 140 * s);
+            Sparks(x, t.Aim, 3 + 3 * s, 70, 30, 0xffc46a, 900);
+            if (s >= 1) Fx.Dust(world, t.X, Ground, 3 + 3 * s, Design.Depth(Ground) + 1);
+            // the crack: torn down its body from where the blade bit; it stays while it is Exposed
+            Cap(t, "expose", 3);
+            float sx = .8f + .15f * s, sy = .7f + .25f * s;
+            var crack = new Stuck { R = Take("crack", 0x2a1410, 1, Fx.OrderFx - 3), Under = Take("crack_rim", 0xfff0dc, 1, Fx.OrderFx - 4),
+                Angle = Random.Range(-8, 8f), Until = "expose", Grace = .5f, Sx = sx, Sy = .1f };
+            Stick(t, crack, x + 8, top);
+            Anim.Float(.1f, sy, .1f, v => crack.Sy = v, Ease.CubicOut);
+            Takes(t, b, 0xffe3d0);
+            Sfx.Play(s == 2 ? "paper_crush" : "slash");
+        }
+
+        // Exposed: the crack flares, orange bits jump out of it.
+        void ExposeFlare(Foe t)
+        {
+            float x = t.X - FoeWidth(t) * .1f;
+            Core(x, t.Aim, .4f, 0xffb070);
+            Scraps(x, t.Aim, new[] { 0xff9a4dL, 0xffd2a0L, 0x2a1410L }, 6, -90, 70, 300);
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static void Kinds()
@@ -1083,6 +1142,15 @@ namespace Drakepg
                 Hero = (fx, t, n) => fx.SparkHero(t, n),
                 Fly = (fx, t, e, b, land) => fx.SparkFly(t, e, b, land),
                 Land = (fx, t, e, b) => fx.SparkLand(t, e, b),
+            };
+            Looks["sunder"] = new MoveLook
+            {
+                Plays = "up high and down hard with a red arc; a straight-down crescent and a crack torn down its body that stays while it is Exposed (it flares when Expose takes)",
+                Owns = true,
+                LeadOf = n => ChopWind[Sz(n)] + ChopStrike,
+                Hero = (fx, t, n) => fx.SunderHero(n),
+                Land = (fx, t, e, b) => fx.SunderLand(t, e, b),
+                Status = (fx, t, e) => { if (e.Status == "expose") fx.ExposeFlare(t); },
             };
         }
     }
