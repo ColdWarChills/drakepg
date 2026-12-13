@@ -815,7 +815,7 @@ namespace Drakepg
         void StepAssassin()
         {
             if (assHid.Count == 0) return;
-            if (assId != gesture || kindClock > assBack || f.Over)
+            if (assId != gesture || kindClock > assBack || f == null || f.Over)
             {
                 HideHero(false);
                 if (assId == gesture) BodyRest(.1f);
@@ -961,7 +961,7 @@ namespace Drakepg
             if (has == true) ironUntil = kindClock + .4f;
             bool want = has == true && !f.Over && kindClock >= ironHold;
             if (want && plates == null) FoldPlates();
-            else if ((has == false || f.Over) && plates != null) DropPlates();
+            else if (plates != null && (has == false || f != null && f.Over)) DropPlates();
             plateKick = Mathf.Max(0, plateKick - dt * 6);
             if (plates != null) PlacePlates();
         }
@@ -1023,12 +1023,14 @@ namespace Drakepg
                 var p = Design.FromWorld(r.transform.position);
                 float deg = -r.transform.localEulerAngles.z, sx = r.transform.localScale.x, sy = r.transform.localScale.y;
                 float spin = Random.Range(-120, 120f), vx = Random.Range(-40, 20f), fall = Mathf.Max(30, Ground - p.y - 6);
-                Play(r, .55f, u =>
+                // one after another, each held where it was until it lets go (Play gives it back at the end)
+                float wait = .06f * i, all = .55f + wait;
+                Play(r, all, w =>
                 {
+                    float u = Mathf.Max(0, (w * all - wait) / .55f);
                     Place(r, p.x + vx * u, p.y + Mathf.Min(fall, 700 * u * u * .55f), deg + spin * u, sx * (1 - .3f * u), sy);
                     Alpha(r, u < .6f ? 1 : 1 - (u - .6f) / .4f);
-                }, .06f * i);
-                Anim.After(.06f * i + .58f, () => Give(r));
+                });
             }
         }
 
