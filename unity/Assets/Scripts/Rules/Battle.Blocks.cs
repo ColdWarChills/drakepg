@@ -20,11 +20,14 @@ namespace Drakepg.Rules
 
     public partial class Battle
     {
-        internal BattleEvent BlockStrike(string name, string element, double power, Payoff payoff, bool swing, bool blunt = false)
+        /// <param name="paid">The payoff is already decided (by the monster in front, for a hit on one behind it): it applies
+        /// whatever this monster carries.</param>
+        internal BattleEvent BlockStrike(string name, string element, double power, Payoff payoff, bool swing, bool blunt = false,
+            bool paid = false)
         {
             ((BlockDice)rng).Sure = !swing;
             return Strike("player", name, swing ? "swing" : "block", Player.WeaponDamageType,
-                element ?? Player.WeaponElement, power, blunt: blunt, payoff: payoff);
+                element ?? Player.WeaponElement, power, blunt: blunt, payoff: payoff, paid: paid);
         }
 
         internal void BlockApply(List<BattleEvent> log, Apply status, string element) =>
@@ -58,8 +61,9 @@ namespace Drakepg.Rules
 
         internal void BlockExpire(string side, ActiveStatus status) => effects[side].Remove(status);
 
-        // The next monster of a chain: the hero keeps his own statuses (the same objects, so their clocks still hold).
-        internal void BlockCarry(Battle from) => effects["player"].AddRange(from.effects["player"]);
+        // A monster of the line: the hero's statuses are one list for every monster's fight (the same objects, so their
+        // clocks hold, and a War Cry counts on every monster a hit reaches).
+        internal void BlockShare(Battle from) => effects["player"] = from.effects["player"];
 
         // A new monster's starting statuses (a twist's, on either side) wait until it arrives: taken off here, unrolled.
         internal List<(string side, ActiveStatus status)> BlockHold()

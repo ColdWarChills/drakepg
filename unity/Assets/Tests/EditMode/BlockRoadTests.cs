@@ -184,21 +184,26 @@ namespace Drakepg.Tests
             Assert.IsTrue(f.Play(0));
         }
 
-        [Test] public void TickKillMovesOnWithoutTouchingTheNext()
+        // Poison x3 is far: the one behind is Poisoned too, ticks on its own and walks in hurt, still Poisoned.
+        [Test] public void TickKillMovesOnAndTheNextKeepsItsPoison()
         {
             var f = Chain("rogue", "mossling", "mossling");
             f.Enemy.Hp = 500;
             Set(f, 1, 1, 1);
             Assert.IsTrue(f.Play(0));                     // Poison x3
             Assert.IsTrue(f.Battle.Statuses("enemy").Any(s => s.Def.Id == "poison"));
+            Assert.IsTrue(f.Line[1].Statuses("enemy").Any(s => s.Def.Id == "poison"));
+            f.Line[1].Enemy.Hp = f.Line[1].Enemy.MaxHp;
             f.Advance(5.1, false);
             f.Enemy.Hp = 1;
             f.Swing = 0;
             f.Advance(.2, false);
             Assert.AreEqual(1, f.Beaten);
-            Assert.AreEqual(1, f.Events.Count(e => e.Kind == "tick" && e.Target == "enemy"));
+            Assert.AreEqual(1, f.Events.Count(e => e.Kind == "tick" && e.Target == "enemy" && e.Place == 0));
+            Assert.AreEqual(1, f.Events.Count(e => e.Kind == "tick" && e.Target == "enemy" && e.Place == 1));
             Assert.IsTrue(f.Events.Any(e => e.Kind == "next"));
-            Assert.AreEqual(f.Enemy.MaxHp, f.Enemy.Hp);
+            Assert.Less(f.Enemy.Hp, f.Enemy.MaxHp);
+            Assert.IsTrue(f.Battle.Statuses("enemy").Any(s => s.Def.Id == "poison"), "its poison came with it");
         }
 
         [Test] public void FirstDaggerStrikeKillLeavesTheSecondUnswung()
@@ -208,8 +213,9 @@ namespace Drakepg.Tests
             f.Swing = f.Kit.Swing - .01;
             f.Advance(.05, false);
             Assert.AreEqual(1, f.Beaten);
-            Assert.AreEqual(1, f.Events.Count(e => e.Source == "player" && (e.Kind == "hit" || e.Kind == "miss")));
-            Assert.AreEqual(f.Enemy.MaxHp, f.Enemy.Hp);
+            Assert.AreEqual(1, f.Events.Count(e => e.Source == "player" && e.Place == 0 && (e.Kind == "hit" || e.Kind == "miss")));
+            // The dagger goes through: its first strike also reached the one behind (rolled on its own), the second never came.
+            Assert.AreEqual(1, f.Events.Count(e => e.Source == "player" && e.Place == 1 && (e.Kind == "hit" || e.Kind == "miss")));
         }
 
         [Test] public void LastKillWinsTheChain()

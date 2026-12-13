@@ -294,5 +294,48 @@ namespace Drakepg.Tests
             Assert.IsTrue(f.Won);
             Assert.IsTrue(before == Saves.Export(), "Stored player changed");
         }
+
+        // Batch 1 of the books (docs/BOOKS_SPEC.md 2): Rend's run of 3 Bleeds, and the Bleed ticks on its clock like Poison.
+        [Test] public void RendBleedTicksInABlockFight()
+        {
+            var ids = Db.Data.Blocks.Classes["warrior"].Start.Clone();
+            ids.Kinds = new List<string> { "rend", "guard", "shout" };
+            var build = BlockBuild.Of("warrior", ids);
+            var f = new BlockFight(BlockFight.Starter("warrior", build), build, new[] { Db.Monster("thornheart") }, dice);
+            Set(f, 1, 1, 1);
+            Assert.IsTrue(f.Play(0));
+            var bleed = f.Battle.Statuses("enemy").Single(s => s.Def.Id == "bleed");
+            Assert.Greater(bleed.Tick, 0);
+            Assert.AreEqual(15.6, f.Remaining(bleed), .001);
+            f.Advance(5.2, false);
+            var tick = f.Events.Single(e => e.Kind == "tick" && e.Status == "bleed");
+            Assert.Greater(tick.Damage, 0);
+            Assert.AreEqual("enemy", tick.Target);
+        }
+
+        // Blind (-30% hit) on the monster reaches its cast's hit roll in the block fight, the way Chill's -15% does.
+        [Test] public void BlindMakesTheMonsterMissMore()
+        {
+            double Misses(bool blind)
+            {
+                var f = new BlockFight("warrior", "thornheart", false, new Mulberry32(7));
+                if (blind) ((List<ActiveStatus>)f.Battle.Statuses("enemy")).Add(new ActiveStatus { Def = Db.Status("blind"), Turns = 99 });
+                int miss = 0, all = 0;
+                for (int i = 0; i < 20000 && all < 200; i++)
+                {
+                    f.Advance(.1, false);
+                    f.Hero.Data.Hp = f.Hero.MaxHp;
+                    f.Enemy.Hp = f.Enemy.MaxHp;
+                    foreach (var e in f.Events.Where(e => e.Source == "enemy" && (e.Kind == "hit" || e.Kind == "miss")))
+                    {
+                        all++;
+                        if (e.Kind == "miss") miss++;
+                    }
+                }
+                Assert.Greater(all, 50);
+                return (double)miss / all;
+            }
+            Assert.Greater(Misses(true), Misses(false) + .15);
+        }
     }
 }

@@ -112,14 +112,16 @@ namespace Drakepg
             void Row(System.Collections.Generic.List<BlockMove> books, float y)
             {
                 float w = ShelfH * BookCovers.Aspect;
+                // A long shelf (the rogue's eight kinds) closes up to fit the page.
+                float pitch = Mathf.Min(ShelfPitch, (W - 60) / books.Count);
                 for (int i = 0; i < books.Count; i++)
                 {
                     var book = books[i];
-                    float cx = W / 2 + (i - (books.Count - 1) / 2f) * ShelfPitch, x = cx - w / 2;
+                    float cx = W / 2 + (i - (books.Count - 1) / 2f) * pitch, x = cx - w / 2;
                     bool owned = BlockBooks.Owns(player, book);
                     var e = owned ? BookCovers.Cover(c, x, y, ShelfH, book, 71 + i) : BookCovers.Sealed(c, x, y, ShelfH);
                     e.name = "book " + book.Id;
-                    BookCovers.Caption(c, e, cx, y + ShelfH + 6, ShelfPitch - 14, book, player, owned);
+                    BookCovers.Caption(c, e, cx, y + ShelfH + 6, pitch - 14, book, player, owned);
                     int at = Array.FindIndex(build.Kinds.ToArray(), k => k.Id == book.Id);
                     var where = at >= 0 ? $"Slot {at + 1}" : build.Special.Id == book.Id ? "Special" : null;
                     if (where != null) Ui.Text(c, cx, y - 8, where, 13, Felt.Gold, true, .5f, .5f);

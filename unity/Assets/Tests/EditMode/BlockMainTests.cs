@@ -77,7 +77,8 @@ namespace Drakepg.Tests
         static (Battle battle, WinRecord win) BlockWin(Player p, string monster, string zone, string room, uint seed)
         {
             var f = Start(p, monster, zone, room, seed);
-            f.Enemy.Hp = 0;
+            // The whole line falls (an everyday monster comes as a line of copies; it pays once, as the turn-based fight).
+            foreach (var b in f.Line) b.Enemy.Hp = 0;
             f.Advance(.1, false);
             Assert.IsTrue(f.Won, monster);
             Assert.IsTrue(f.Battle.BlockEnd());

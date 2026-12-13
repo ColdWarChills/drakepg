@@ -51,6 +51,9 @@ namespace Drakepg.Rules
             return list;
         }
 
+        /// <summary>The runner's builds by class (mode=main with kinds= or special=); null: every hero carries his class's start.</summary>
+        public static Dictionary<string, BlockLoadout> Books;
+
         /// <summary>A hero of the class at `level` (points placed by the class's list), in the starting weapon or the chapter 1 set, with `potions` Health Potions.</summary>
         public static Player Hero(string cls, int level, bool shop, int potions)
         {
@@ -66,6 +69,15 @@ namespace Drakepg.Rules
             p.Data.Gear.Clear();
             if (p.CountItem("health_potion") > 0) p.RemoveItem("health_potion", p.CountItem("health_potion"));
             if (potions > 0) p.AddItem("health_potion", potions);
+            if (Books != null && Books.TryGetValue(cls, out var books))
+            {
+                // The runner's build for this class (kinds= special=): its books found, then carried.
+                var save = BlockBooks.State(p);
+                foreach (var id in books.Kinds.Append(books.Special))
+                    if (!BlockBooks.Owns(p, id)) save.Found.Add(id);
+                save.Kinds = new List<string>(books.Kinds);
+                save.Special = books.Special;
+            }
             p.RestoreFull();
             return p;
         }
@@ -160,8 +172,10 @@ namespace Drakepg.Rules
         }
 
         /// <summary>
-        /// The chapter 1 table: per class and monster, the plain and the good bot over `fights` fights each (two potions in
-        /// the bag, full HP): Win%, seconds a fight (wins and losses), HP left after a win, potions drunk.
+        /// The chapter 1 table: per class and monster, the line the map fight brings (Line: how many, HP each), then the plain
+        /// and the good bot over `fights` fights each (two potions in the bag, full HP): Win%, seconds a fight (wins and
+        /// losses), seconds a monster in front (arrival to death), HP left after a win, potions drunk, monsters that arrived
+        /// hurt and that fell on the way (a fight's average); last the XP and gold a won fight pays (the plain bot's wins).
         /// </summary>
         public static string Report(int fights = 100, uint seedBase = 40000, string onlyClass = null, double drinkBelow = 0)
         {
@@ -172,7 +186,8 @@ namespace Drakepg.Rules
                 .Append('\n');
             text.Append("Map scales (HP x, damage x): " + string.Join(", ", data.Main.Select(k => FormattableString.Invariant($"{k.Key} {k.Value.Hp}/{k.Value.Damage}"))) + "\n");
             text.Append("Two Health Potions in the bag, full HP. Gear: Road, Gate, Thornwood = the starting weapon only; Deep, Boss = the chapter 1 shop set.\n");
-            text.Append("Class    Place      Monster           Kind   Lv  HP |  Plain%  Plain s  HPleft  Pots |  Good%  Good s  HPleft  Pots\n");
+            text.Append("Line: the monsters a fight brings x their HP each. Mon s: seconds a monster in front. Hurt / Fell: monsters a fight that arrived hurt / fell on the way.\n");
+            text.Append("Class    Place      Monster           Kind   Lv  HP  Line   |  Plain%  Plain s  Mon s  HPleft  Pots  Hurt  Fell |  Good%  Good s  Mon s  HPleft  Pots  Hurt  Fell |   XP  Gold\n");
             foreach (string cls in data.Classes.Keys)
             {
                 if (onlyClass != null && cls != onlyClass) continue;
@@ -182,10 +197,12 @@ namespace Drakepg.Rules
                     var m = Db.Monster(id);
                     string kind = m.Boss ? "boss" : m.Tough ? "tough" : "normal";
                     var cols = new List<string>();
-                    double maxHp = 0;
+                    double maxHp = 0, xp = 0, gold = 0, paid = 0;
+                    var lineOf = BlockMain.Line(m, meet.Room);
                     foreach (var style in new[] { BlockBot.Style.Plain, BlockBot.Style.Good })
                     {
-                        double won = 0, secs = 0, left = 0, pots = 0;
+                        double won = 0, secs = 0, left = 0, pots = 0, hurt = 0, fell = 0;
+                        var mon = new List<double>();
                         for (uint i = 0; i < fights; i++)
                         {
                             uint seed = seedBase + i * 37;
@@ -195,13 +212,24 @@ namespace Drakepg.Rules
                             var f = Play(hero, meet, id, bot, seed);
                             secs += f.Real;
                             pots += f.Drunk;
+                            hurt += f.ArrivedHurt;
+                            fell += f.FellOnWay;
+                            mon.AddRange(f.MonsterSeconds);
                             if (f.Won) { won++; left += hero.Hp; }
+                            if (f.Won && style == BlockBot.Style.Plain)
+                            {
+                                paid++;
+                                xp += f.Battle.Rewards.Xp;
+                                gold += f.Battle.Rewards.Gold;
+                            }
                         }
-                        cols.Add(string.Format(CultureInfo.InvariantCulture, "{0,6:F1}  {1,7:F1}  {2,6}  {3,4:F2}", 100 * won / fights, secs / fights,
-                            won > 0 ? (left / won).ToString("F0", CultureInfo.InvariantCulture) : "-", pots / fights));
+                        cols.Add(string.Format(CultureInfo.InvariantCulture, "{0,6:F1}  {1,7:F1}  {2,5:F1}  {3,6}  {4,4:F2}  {5,4:F2}  {6,4:F2}",
+                            100 * won / fights, secs / fights, mon.Count > 0 ? mon.Average() : 0,
+                            won > 0 ? (left / won).ToString("F0", CultureInfo.InvariantCulture) : "-", pots / fights, hurt / fights, fell / fights));
                     }
-                    text.AppendFormat(CultureInfo.InvariantCulture, "{0,-8} {1,-10} {2,-17} {3,-6} {4,2} {5,3} | {6} | {7}\n",
-                        cls, meet.Place, id, kind, meet.Level, maxHp, cols[0], cols[1]);
+                    text.AppendFormat(CultureInfo.InvariantCulture, "{0,-8} {1,-10} {2,-17} {3,-6} {4,2} {5,3}  {6,-6} | {7} | {8} | {9,4:F1}  {10,4:F1}\n",
+                        cls, meet.Place, id, kind, meet.Level, maxHp, $"{lineOf.Count}x{lineOf[0].Hp}", cols[0], cols[1],
+                        paid > 0 ? xp / paid : 0, paid > 0 ? gold / paid : 0);
                 }
             }
             return text.ToString();
