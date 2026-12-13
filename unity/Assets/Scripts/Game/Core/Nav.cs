@@ -104,6 +104,8 @@ namespace Drakepg
     {
         public MonsterDef Monster;
         public int Turns;
+        /// <summary>A block fight's length in seconds (0: a turn-based fight, counted in Turns).</summary>
+        public double Seconds;
         /// <summary>A story boss: its quest, who to see and where (null for a gate guard).</summary>
         public QuestDef Quest;
         public string Giver, GiverRoom;

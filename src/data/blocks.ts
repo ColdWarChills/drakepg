@@ -32,6 +32,19 @@ export const BLOCKS = {
     chill: { text: 'Casts 45% slower and hits 15% less often.', cast: -0.45 },
     expose: { text: 'Takes 25% more damage.', taken: 0.25 },
   },
+  // A monster with no entry in `fights` (the main game's every other monster) casts an ordinary move in `defaultCast`
+  // seconds, a boss in `bossCast`; a wind-up or a move with no power is quick (`quickCast`), as for every monster.
+  defaultCast: 7.2, bossCast: 7.6,
+  // The main game's map fights, by kind: a scale on the monster's HP and damage in a block fight only (the turn-based
+  // fight and the road test keep the monster's own). `guard` is a road's gate guard; an Elite keeps its monster's kind.
+  main: {
+    // Tuned on chapter 1 (scripts/blockrun mode=main, art/tests/loop/main/chapter1_bots.md): an everyday fight 6-14 s
+    // for a good player, a Tough above it, the guard as it is, the Thornheart a real wall for a plain one.
+    normal: { hp: 2, damage: 1 },
+    tough: { hp: 1.5, damage: 1 },
+    guard: { hp: 1, damage: 1 },
+    boss: { hp: 2, damage: 1.65 },
+  },
   // Cast times: `cast` for an ordinary move, `moves` by name. A fight with a `room` is one of the menu's single fights.
   fights: {
     thornback_boar: { room: 'thornwood_path', cast: 7.2 },

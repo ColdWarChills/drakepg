@@ -1,6 +1,10 @@
 // The headless block-fight runner: the C# rules' bots outside the Unity editor (build: scripts/blockrun/build.ps1).
 // run.exe <game.json> [key=value ...]
-//   mode=road (default) | fights | drops
+//   mode=road (default) | fights | drops | main | smoke
+//     smoke: BlockMainBots.Smoke, every way into a map block fight run to its end once
+//     main: BlockMainBots.Report, chapter 1 of the main game (fights=100 a row, drink=0.4: bots drink below 40% HP,
+//           cast.<monster>=s: that monster's ordinary cast; defaultcast= bosscast= the rule for monsters without numbers;
+//           main.<kind>.hp= main.<kind>.damage=: the map scales by kind, normal tough guard boss)
 //     road: BlockBot.RoadReport; fights: the old single-fight table (BlockBot.Report);
 //     drops: BlockDrops.Report, the starting build against it with each chest drop in (csv=1 for scripts, only=<label prefix>;
 //            orders=1: the Heavy Pouch at each slot order of the starting kinds, with and without it, instead)
@@ -22,7 +26,8 @@ class Run
         Db.Load(System.IO.File.ReadAllText(a[0]));
         var b = Db.Data.Blocks;
         string mode = "road", cls = null, bot = null, road = "thornwood";
-        int tier = 0, roads = 200;
+        int tier = 0, roads = 200, fights = 100;
+        double drink = 0;
         uint seed = 30000;
         string kinds = null, special = null, weapon = null, charms = null, only = null;
         bool csv = false, orders = false;
@@ -49,7 +54,23 @@ class Run
                 case "csv": csv = value == "1" || value == "true"; break;
                 case "only": only = value; break;
                 case "orders": orders = value == "1" || value == "true"; break;
+                case "fights": fights = int.Parse(value); break;
+                case "drink": drink = Num(value); break;
                 default:
+                    if (key.StartsWith("main."))
+                    {
+                        var part = key.Split('.');
+                        if (!b.Main.TryGetValue(part[1], out var sc)) b.Main[part[1]] = sc = new BlockScale();
+                        if (part[2] == "hp") sc.Hp = Num(value); else sc.Damage = Num(value);
+                        break;
+                    }
+                    if (key.StartsWith("cast."))
+                    {
+                        string id = key.Substring(5);
+                        if (!b.Fights.TryGetValue(id, out var enc)) b.Fights[id] = enc = new BlockEncounter();
+                        enc.Cast = Num(value);
+                        break;
+                    }
                     if (key.StartsWith("tier") && key.Contains("."))
                     {
                         tierSets.Add((key, value));
@@ -81,7 +102,9 @@ class Run
             if (weapon != null) build.Weapon = weapon;
             if (charms != null) build.Charms = charms.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).ToList();
         }
-        Console.Write(mode == "fights" ? BlockBot.Report(roads)
+        Console.Write(mode == "smoke" ? BlockMainBots.Smoke()
+            : mode == "main" ? BlockMainBots.Report(fights, seed == 30000 ? 40000 : seed, cls, drink)
+            : mode == "fights" ? BlockBot.Report(roads)
             : mode == "drops" ? BlockDrops.Report(cls, tier, bot, roads, seed, csv, only, orders)
             : BlockBot.RoadReport(roads, road, cls, tier, bot, build, seed));
         return 0;

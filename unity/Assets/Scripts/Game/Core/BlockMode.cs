@@ -15,6 +15,12 @@ namespace Drakepg
     {
         public static bool On = Array.Exists(Environment.GetCommandLineArgs(), a => a == "-blocks");
 
+        /// <summary>
+        /// Fights a map starts are block fights (MapFight.Screen; those it cannot show yet stay turn-based). Off: the old
+        /// fight everywhere (the cheat menu's "Old fights", bots and tools). Not saved.
+        /// </summary>
+        public static bool Fights = true;
+
         /// <summary>The road the page shows (step 1 has one).</summary>
         public const string RoadId = "thornwood";
 

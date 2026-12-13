@@ -108,7 +108,7 @@ namespace Drakepg
             if (first != null)
             {
                 BossPortrait(first.Monster, 405, 360, 548);
-                var turns = first.Turns == 1 ? "1 turn" : $"{first.Turns} turns";
+                var turns = first.Seconds > 0 ? $"{Math.Round(first.Seconds)} s" : first.Turns == 1 ? "1 turn" : $"{first.Turns} turns";
                 Ui.Text(Root, x, 180, $"Beaten in {turns}.", 24, ax: 0.5f, ay: 0.5f);
             }
             else Ui.Text(Root, cx, 240, $"You defeated {The(data.MonsterName)}.", 24, ax: 0.5f, ay: 0.5f);

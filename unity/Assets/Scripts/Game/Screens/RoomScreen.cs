@@ -982,7 +982,7 @@ namespace Drakepg
             RememberRoom();
             SaveLocation();
             var setup = new BattleSetup { ZoneId = room.ZoneId, MonsterId = "mimic", Mimic = true, RoomId = room.Id, X = player.X, Y = player.Y };
-            Anim.After(0.65f, () => GameRoot.I.Go(new BattleScreen(setup), 0.2f));
+            Anim.After(0.65f, () => GameRoot.I.Go(MapFight.Screen(setup), 0.2f));
         }
 
         // --- Where things stand: one gap rule for monsters, chests, people and exits ---
@@ -3050,7 +3050,7 @@ namespace Drakepg
             GameRoot.I.Flash(0.18f, Color.white);
             GameRoot.I.View((m.X + player.X) / 2, m.Y - 120, 1.6f, 0.45f, Ease.CubicIn, 0.08f);
             var setup = new BattleSetup { ZoneId = room.ZoneId, MonsterId = m.Def.Id, Elite = m.Elite, RoomId = room.Id, X = player.X, Y = player.Y };
-            Anim.After(0.38f, () => GameRoot.I.Go(new BattleScreen(setup), 0.2f));
+            Anim.After(0.38f, () => GameRoot.I.Go(MapFight.Screen(setup), 0.2f));
         }
 
         // --- NPCs and menus ---
@@ -3895,7 +3895,7 @@ namespace Drakepg
             GameRoot.I.Flash(0.3f, new Color(1, 0.235f, 0.235f));
             GameRoot.I.View(viewX + Design.Width / 2, Design.Height / 2, 1.4f, 0.6f, Ease.CubicIn);
             var setup = new BattleSetup { ZoneId = room.ZoneId, MonsterId = boss.Def.Id, RoomId = room.Id, X = player.X, Y = player.Y, Heroic = heroic };
-            Anim.After(0.6f, () => GameRoot.I.Go(new BattleScreen(setup), 0.3f));
+            Anim.After(0.6f, () => GameRoot.I.Go(MapFight.Screen(setup), 0.3f));
         }
     }
 }
