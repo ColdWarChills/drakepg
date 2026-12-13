@@ -1,0 +1,802 @@
+{
+  "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind",
+  "at": "2026-12-13T16:19:04",
+  "job": "books and weapons as the collection",
+  "kind": "skills",
+  "title": "The book list: 62 books and 9 weapon kinds",
+  "line": "Every book sets one thing and hits harder on one thing, so each class's books feed each other in a loop; 16 of the 23 that exist get a new 'hits harder on' that the bots must tune before it ships, and 12 of the later ones wait for a line of monsters or a rule of their own. Full list with covers, moves and effects: docs/BOOKS_SPEC.md.",
+  "state": "planned",
+  "table": {
+    "columns": [
+      "id",
+      "Name",
+      "Shelf",
+      "What it does",
+      "Plays well with",
+      "Where found"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#strike",
+        "cells": [
+          "strike",
+          "Strike",
+          "Warrior",
+          "A hit; a run of 3 Shocks",
+          "sets Shock; harder on Weakened (new)",
+          "start"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#guard",
+        "cells": [
+          "guard",
+          "Guard",
+          "Warrior",
+          "Softens the next blow; a run of 3 Weakens",
+          "sets Weaken; harder on Shocked (new)",
+          "start"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#shout",
+        "cells": [
+          "shout",
+          "Shout",
+          "Warrior",
+          "You hit 30% harder; a run of 3 heals",
+          "sets War Cry on you",
+          "start"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#sunder",
+        "cells": [
+          "sunder",
+          "Sunder",
+          "Warrior",
+          "A hit; a run of 3 Exposes",
+          "sets Expose; harder on Shocked (new)",
+          "level book, lv 6"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#bash",
+        "cells": [
+          "bash",
+          "Bash",
+          "Warrior",
+          "Blunt hit that pushes the foe's cast back",
+          "harder on Chilled (new)",
+          "The Thornheart"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#breaker",
+        "cells": [
+          "breaker",
+          "Breaker",
+          "Warrior",
+          "Special: big hit and a short shield",
+          "harder on Exposed",
+          "start"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#warbreaker",
+        "cells": [
+          "warbreaker",
+          "Warbreaker",
+          "Warrior",
+          "Special: big hit, more at half HP",
+          "harder on Exposed",
+          "first Heroic win"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#fire",
+        "cells": [
+          "fire",
+          "Fire",
+          "Mage",
+          "Fire hit; a run of 3 Burns",
+          "sets Burn; harder on Weakened (new)",
+          "start"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#wind",
+        "cells": [
+          "wind",
+          "Wind",
+          "Mage",
+          "Wind hit; a run of 3 Weakens",
+          "sets Weaken; harder on Chilled (new)",
+          "start"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#support",
+        "cells": [
+          "support",
+          "Support",
+          "Mage",
+          "Heals; a run of 3 shields",
+          "-",
+          "start"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#frost",
+        "cells": [
+          "frost",
+          "Frost",
+          "Mage",
+          "Ice hit; a run of 3 Chills (slower casts)",
+          "sets Chill; harder on Burning (new)",
+          "level book, lv 3"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#spark",
+        "cells": [
+          "spark",
+          "Spark",
+          "Mage",
+          "2 to 4 small hits; next block sooner",
+          "harder on Chilled (new)",
+          "level book, lv 5"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#firestorm",
+        "cells": [
+          "firestorm",
+          "Firestorm",
+          "Mage",
+          "Special: fire hit, Burns and Weakens",
+          "harder on Chilled (new)",
+          "start"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#icestorm",
+        "cells": [
+          "icestorm",
+          "Icestorm",
+          "Mage",
+          "Special: ice hit, Chills and Weakens",
+          "harder on Burning (new)",
+          "with Frost"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#meteor",
+        "cells": [
+          "meteor",
+          "Meteor",
+          "Mage",
+          "Special: big fire hit, Burns, Focus back",
+          "harder on Weakened (new)",
+          "The Thornheart"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#poison",
+        "cells": [
+          "poison",
+          "Poison",
+          "Rogue",
+          "Light hit; a run of 3 Poisons",
+          "sets Poison; harder on Exposed (new)",
+          "start"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#cut",
+        "cells": [
+          "cut",
+          "Cut",
+          "Rogue",
+          "A hit",
+          "harder on Poisoned or Exposed",
+          "start"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#trick",
+        "cells": [
+          "trick",
+          "Trick",
+          "Rogue",
+          "Light hit; may make you Evasive",
+          "sets Evasive on you; harder on Marked (new)",
+          "start"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#bandage",
+        "cells": [
+          "bandage",
+          "Bandage",
+          "Rogue",
+          "Heals; runs of 2 and 3 add Regen",
+          "sets Regen on you",
+          "level book, lv 2"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#knives",
+        "cells": [
+          "knives",
+          "Knives",
+          "Rogue",
+          "2 to 5 small hits; next block sooner",
+          "harder on Exposed (new)",
+          "Guild rank D"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#expose",
+        "cells": [
+          "expose",
+          "Expose",
+          "Rogue",
+          "A hit; a run of 3 Exposes",
+          "sets Expose; harder on Poisoned (new)",
+          "The Thornheart"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#ambush",
+        "cells": [
+          "ambush",
+          "Ambush",
+          "Rogue",
+          "Special: hit, then Poisons",
+          "harder on Poisoned",
+          "start"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#death-mark",
+        "cells": [
+          "death_mark",
+          "Death Mark",
+          "Rogue",
+          "Special: big hit, Marks, pushes the cast back",
+          "sets Marked; harder on Exposed (new)",
+          "first Heroic win"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#rend",
+        "cells": [
+          "rend",
+          "Rend",
+          "Warrior",
+          "Batch 1: a hit that makes the foe Bleed",
+          "sets Bleed; harder on Exposed",
+          "pick of three"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#iron-skin",
+        "cells": [
+          "iron_skin",
+          "Iron Skin",
+          "Warrior",
+          "Batch 1: light hit; you take 40% less",
+          "harder on Weakened",
+          "The Bogmother"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#shadow-hex",
+        "cells": [
+          "shadow_hex",
+          "Shadow Hex",
+          "Mage",
+          "Batch 1: dark hit that Rots (ticks, lower resists)",
+          "sets Rot; harder on Weakened",
+          "first Heroic win"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#tidal-wave",
+        "cells": [
+          "tidal_wave",
+          "Tidal Wave",
+          "Mage",
+          "Batch 1 Special: water hit, heals, Regen",
+          "harder on Burning",
+          "The Stormcoil"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#hemorrhage",
+        "cells": [
+          "hemorrhage",
+          "Hemorrhage",
+          "Rogue",
+          "Batch 1: light hit that makes the foe Bleed",
+          "sets Bleed; harder on Marked",
+          "Old Snowmaw"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#assassinate",
+        "cells": [
+          "assassinate",
+          "Assassinate",
+          "Rogue",
+          "Batch 1: a hit that Marks (+30% taken)",
+          "sets Marked; harder on Bleeding",
+          "level book, lv 5"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#earthshaker",
+        "cells": [
+          "earthshaker",
+          "Earthshaker",
+          "Warrior",
+          "Batch 2 Special: earth slam, Weakens, cast back",
+          "harder on Chilled",
+          "Old Snowmaw"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#rally",
+        "cells": [
+          "rally",
+          "Rallying Roar",
+          "Warrior",
+          "Batch 2: heals and Regen",
+          "sets Regen on you",
+          "Guild rank C"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#sunburst",
+        "cells": [
+          "sunburst",
+          "Sunburst",
+          "Mage",
+          "Batch 2: light hit; more crits for you",
+          "harder on Rotting",
+          "The Bogmother"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#thunderstorm",
+        "cells": [
+          "thunderstorm",
+          "Thunderstorm",
+          "Mage",
+          "Batch 2 Special: 4 bolts, Shocks",
+          "sets Shock; harder on Chilled",
+          "Guild rank C"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#shadowstep",
+        "cells": [
+          "shadowstep",
+          "Shadowstep",
+          "Rogue",
+          "Batch 2 Special: dark strike from behind, Evasive",
+          "harder on Marked",
+          "The Stormcoil"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#sand-toss",
+        "cells": [
+          "sand_toss",
+          "Sand Toss",
+          "Rogue",
+          "Batch 2: Blinds the foe (misses more)",
+          "sets Blind; harder on Poisoned",
+          "pick of three"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#cleave",
+        "cells": [
+          "cleave",
+          "Cleave",
+          "Warrior",
+          "Batch 3: a hit through the line, Weakens",
+          "harder on Bleeding",
+          "level book, lv 9"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#titans-wrath",
+        "cells": [
+          "titans_wrath",
+          "Titan's Wrath",
+          "Warrior",
+          "Batch 3 Special: huge hit, Shocks",
+          "harder on Weakened",
+          "class quest"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#hoarfrost",
+        "cells": [
+          "hoarfrost",
+          "Hoarfrost",
+          "Mage",
+          "Batch 3: a run of 3 freezes the cast bar",
+          "harder on Chilled",
+          "pick of three"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#tempest",
+        "cells": [
+          "tempest",
+          "Tempest",
+          "Mage",
+          "Batch 3 Special: wind hit, Weakens, cast back",
+          "harder on Shocked",
+          "Old Snowmaw"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#thousand-cuts",
+        "cells": [
+          "thousand_cuts",
+          "Thousand Cuts",
+          "Rogue",
+          "Batch 3 Special: 8 quick hits, next block sooner",
+          "harder on Bleeding",
+          "class quest"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#caltrops",
+        "cells": [
+          "caltrops",
+          "Caltrops",
+          "Rogue",
+          "Batch 3: spikes that Chill, also for the next monster",
+          "sets Chill; harder on Bleeding",
+          "pick of three"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#whirlwind",
+        "cells": [
+          "whirlwind",
+          "Whirlwind",
+          "Warrior",
+          "Later Special: hits every monster in the line",
+          "harder on Bleeding",
+          "pick (needs the line)"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#shoulder-charge",
+        "cells": [
+          "shoulder_charge",
+          "Shoulder Charge",
+          "Warrior",
+          "Later: pushes back two monsters' casts",
+          "harder on Chilled",
+          "pick (needs the line)"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#chain-arc",
+        "cells": [
+          "chain_arc",
+          "Chain Arc",
+          "Mage",
+          "Later: lightning jumps down the line",
+          "harder on Chilled",
+          "pick (needs the line)"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#comet",
+        "cells": [
+          "comet",
+          "Comet",
+          "Mage",
+          "Later Special: also lands on the next monster",
+          "harder on Weakened",
+          "pick (needs the line)"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#ricochet",
+        "cells": [
+          "ricochet",
+          "Ricochet",
+          "Rogue",
+          "Later: a knife bounces to the one behind",
+          "harder on Exposed",
+          "pick (needs the line)"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#volley",
+        "cells": [
+          "volley",
+          "Volley",
+          "Rogue",
+          "Later Special: knives on the whole line, Poison",
+          "harder on Poisoned",
+          "pick (needs the line)"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#crimson-tithe",
+        "cells": [
+          "crimson_tithe",
+          "Crimson Tithe",
+          "Warrior",
+          "Own rule: pay HP to hit harder",
+          "harder on Weakened",
+          "a boss"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#bloodlust",
+        "cells": [
+          "bloodlust",
+          "Bloodlust",
+          "Warrior",
+          "Own rule: runs heal you",
+          "harder on Bleeding",
+          "a boss"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#mirror-page",
+        "cells": [
+          "mirror_page",
+          "Mirror Page",
+          "Mage",
+          "Own rule: copies your last run",
+          "-",
+          "a boss"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#ash-bird",
+        "cells": [
+          "ash_bird",
+          "Ash Bird",
+          "Mage",
+          "Own rule: a Burning monster bursts on death",
+          "harder on Burning",
+          "a boss (needs the line)"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#pinned-steel",
+        "cells": [
+          "pinned_steel",
+          "Pinned Steel",
+          "Rogue",
+          "Own rule: stuck knives fly again",
+          "harder on Exposed",
+          "a boss"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#venom-burst",
+        "cells": [
+          "venom_burst",
+          "Venom Burst",
+          "Rogue",
+          "Own rule: Poison ticks twice at once",
+          "harder on Poisoned",
+          "The Bogmother"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#field-dressing",
+        "cells": [
+          "field_dressing",
+          "Field Dressing",
+          "Shared",
+          "Heals; a run of 3 shields",
+          "-",
+          "Brindlemoor shop"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#cinder",
+        "cells": [
+          "cinder",
+          "Cinder",
+          "Shared",
+          "Fire in your class's move; Burns",
+          "sets Burn; harder on Weakened",
+          "Brindlemoor shop"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#squall",
+        "cells": [
+          "squall",
+          "Squall",
+          "Shared",
+          "Wind in your class's move; Weakens",
+          "sets Weaken; harder on Chilled",
+          "Brindlemoor shop"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#stone",
+        "cells": [
+          "stone",
+          "Stone",
+          "Shared",
+          "Light earth hit; you take 30% less",
+          "harder on Shocked",
+          "Brindlemoor shop"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#tide",
+        "cells": [
+          "tide",
+          "Tide",
+          "Shared",
+          "Light water hit; Regen for you",
+          "harder on Burning",
+          "Reedwatch shop"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#arc",
+        "cells": [
+          "arc",
+          "Arc",
+          "Shared",
+          "Energy in your class's move; Shocks",
+          "sets Shock; harder on Chilled",
+          "Reedwatch shop"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#rime",
+        "cells": [
+          "rime",
+          "Rime",
+          "Shared",
+          "Ice in your class's move; Chills",
+          "sets Chill; harder on Burning",
+          "Hearthold shop"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#dawn",
+        "cells": [
+          "dawn",
+          "Dawn",
+          "Shared",
+          "Light hit; more crits for you",
+          "harder on Rotting",
+          "chapter 4 shop"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#dusk",
+        "cells": [
+          "dusk",
+          "Dusk",
+          "Shared",
+          "Dark hit; Rots",
+          "sets Rot; harder on Exposed",
+          "chapter 4 shop"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#w-sword",
+        "cells": [
+          "w_sword",
+          "Sword",
+          "Weapon (Warrior)",
+          "Runs of 3 hit 15% harder",
+          "-",
+          "start"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#w-axe",
+        "cells": [
+          "w_axe",
+          "Axe",
+          "Weapon (Warrior)",
+          "Slow; runs of 2 hit 50% harder",
+          "-",
+          "chest"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#w-maul",
+        "cells": [
+          "w_maul",
+          "Maul (new)",
+          "Weapon (Warrior)",
+          "Blunt; runs of 3 push the cast back",
+          "Bash",
+          "pick or chest, ch 2"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#w-staff",
+        "cells": [
+          "w_staff",
+          "Staff",
+          "Weapon (Mage)",
+          "A bolt that lands brings the next block sooner",
+          "-",
+          "start"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#w-wand",
+        "cells": [
+          "w_wand",
+          "Wand",
+          "Weapon (Mage)",
+          "Quick bolts; a Special drops 2 blocks",
+          "-",
+          "chest"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#w-orb",
+        "cells": [
+          "w_orb",
+          "Orb (new)",
+          "Weapon (Mage)",
+          "Runs of 3 and Specials give Focus back",
+          "Meteor",
+          "pick or chest, ch 2"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#w-dagger",
+        "cells": [
+          "w_dagger",
+          "Dagger",
+          "Weapon (Rogue)",
+          "Two strikes; a single brings the next sooner",
+          "-",
+          "start"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#w-darts",
+        "cells": [
+          "w_darts",
+          "Darts (new)",
+          "Weapon (Rogue)",
+          "Darts may Poison",
+          "Cut, Ambush, Expose",
+          "chest, in place of Knives"
+        ]
+      },
+      {
+        "id": "2026-12-13_1619_the-book-list-62-books-and-9-weapon-kind#w-shortbow",
+        "cells": [
+          "w_shortbow",
+          "Shortbow (new)",
+          "Weapon (Rogue)",
+          "Runs of 3 also shoot the next monster",
+          "-",
+          "pick or chest (needs the line)"
+        ]
+      }
+    ]
+  }
+}
