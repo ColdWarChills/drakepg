@@ -48,7 +48,10 @@ namespace Drakepg.Tests
         /// </summary>
         static JObject PlacedLikeCSharp(JObject expected)
         {
-            var p = new Player(JsonConvert.DeserializeObject<PlayerData>(expected.ToString(Formatting.None), Json.Settings));
+            var data = JsonConvert.DeserializeObject<PlayerData>(expected.ToString(Formatting.None), Json.Settings);
+            // The TypeScript loader leaves out the slots it never knew (offhand, legs): a Player needs every slot present.
+            foreach (var slot in Items.AllSlots) if (!data.Equipment.ContainsKey(slot)) data.Equipment[slot] = null;
+            var p = new Player(data);
             p.PlaceStatPoints();
             p.ClampVitals();
             return AsJson(p.Data);
