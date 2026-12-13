@@ -175,6 +175,21 @@ export const ITEMS: ItemDef[] = [
     size: 0.45,
     kind: 'wand',
   },
+  {
+    id: 'darts',
+    type: 'weapon',
+    tier: 1,
+    name: 'Darts',
+    description: 'Found on the Thornwood road. Thrown from the shoulder.',
+    price: 15,
+    // The rusty dagger's numbers. Its picture is being made (art falls back to the bare hero until then).
+    damage: [4, 7],
+    damageType: 'pierce',
+    art: 'wpn_darts',
+    grip: 0.85,
+    size: 0.3,
+    kind: 'darts',
+  },
 
   // Shop weapons
   {

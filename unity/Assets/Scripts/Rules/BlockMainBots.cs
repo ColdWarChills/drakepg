@@ -54,6 +54,13 @@ namespace Drakepg.Rules
         /// <summary>The runner's builds by class (mode=main with kinds= or special=); null: every hero carries his class's start.</summary>
         public static Dictionary<string, BlockLoadout> Books;
 
+        /// <summary>
+        /// The runner's weapon tries for every class (mode=main): `Wield` swings that block weapon kind's way with the hero's own
+        /// weapon item (its numbers and damage type); `WieldItem` puts that weapon item in his hand instead (its kind's rule,
+        /// its numbers and damage type). Null: his own.
+        /// </summary>
+        public static string Wield, WieldItem;
+
         /// <summary>A hero of the class at `level` (points placed by the class's list), in the starting weapon or the chapter 1 set, with `potions` Health Potions.</summary>
         public static Player Hero(string cls, int level, bool shop, int potions)
         {
@@ -66,6 +73,12 @@ namespace Drakepg.Rules
                     p.Data.Gear.Add(g);
                     p.Equip(g.Uid);
                 }
+            if (WieldItem != null)
+            {
+                var w = p.MakeGear(WieldItem);
+                p.Data.Gear.Add(w);
+                p.Equip(w.Uid, "weapon");
+            }
             p.Data.Gear.Clear();
             if (p.CountItem("health_potion") > 0) p.RemoveItem("health_potion", p.CountItem("health_potion"));
             if (potions > 0) p.AddItem("health_potion", potions);
@@ -86,6 +99,7 @@ namespace Drakepg.Rules
         public static BlockFight Play(Player hero, Meet meet, string monsterId, BlockBot bot, uint seed)
         {
             var f = BlockMain.Start(hero, Db.Monster(monsterId), meet.Zone, meet.Room, new Mulberry32(seed), false, out _);
+            if (Wield != null) f.Kit.Weapon = BlockMain.Rule(Wield) ?? throw new InvalidOperationException("Unknown block weapon: " + Wield);
             while (!f.Over && f.Real < 900)
             {
                 bot.Act(f);
@@ -186,6 +200,7 @@ namespace Drakepg.Rules
                 .Append('\n');
             text.Append("Map scales (HP x, damage x): " + string.Join(", ", data.Main.Select(k => FormattableString.Invariant($"{k.Key} {k.Value.Hp}/{k.Value.Damage}"))) + "\n");
             text.Append("Two Health Potions in the bag, full HP. Gear: Road, Gate, Thornwood = the starting weapon only; Deep, Boss = the chapter 1 shop set.\n");
+            if (Wield != null || WieldItem != null) text.Append($"Every hero swings {(Wield != null ? "the " + Wield + "'s way with his own weapon item" : "a " + WieldItem)}.\n");
             text.Append("Line: the monsters a fight brings x their HP each. Mon s: seconds a monster in front. Hurt / Fell: monsters a fight that arrived hurt / fell on the way.\n");
             text.Append("Class    Place      Monster           Kind   Lv  HP  Line   |  Plain%  Plain s  Mon s  HPleft  Pots  Hurt  Fell |  Good%  Good s  Mon s  HPleft  Pots  Hurt  Fell |   XP  Gold\n");
             foreach (string cls in data.Classes.Keys)

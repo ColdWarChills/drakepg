@@ -1481,6 +1481,7 @@
   "axe": "sword_ready",
   "hammer": "hammer_ready",
   "dagger": "dagger_ready",
+  "darts": "dagger_ready",
   "staff": "staff_ready",
   "wand": "wand_ready"
  },
@@ -1617,6 +1618,23 @@
    "grip": 0.78,
    "size": 0.45,
    "kind": "wand"
+  },
+  {
+   "id": "darts",
+   "type": "weapon",
+   "tier": 1,
+   "name": "Darts",
+   "description": "Found on the Thornwood road. Thrown from the shoulder.",
+   "price": 15,
+   "damage": [
+    4,
+    7
+   ],
+   "damageType": "pierce",
+   "art": "wpn_darts",
+   "grip": 0.85,
+   "size": 0.3,
+   "kind": "darts"
   },
   {
    "id": "iron_sword",
@@ -15879,6 +15897,9 @@
    "dagger": {
     "turn": 0
    },
+   "darts": {
+    "turn": 0
+   },
    "staff": {
     "turn": 0
    },
@@ -17604,6 +17625,20 @@
       "strikes": 2,
       "power": 0.15,
       "singleHaste": true
+     },
+     {
+      "id": "darts",
+      "name": "Darts",
+      "item": "darts",
+      "icon": "arrow",
+      "text": "Far. Two darts; one that lands may Poison (25%).",
+      "reach": "far",
+      "swing": 2.1,
+      "strikes": 2,
+      "power": 0.15,
+      "status": "poison",
+      "odds": 0.25,
+      "turns": 3
      }
     ],
     "start": {
@@ -17633,8 +17668,8 @@
      ],
      [
       {
-       "type": "kind",
-       "id": "knives"
+       "type": "weapon",
+       "id": "darts"
       },
       {
        "type": "special",

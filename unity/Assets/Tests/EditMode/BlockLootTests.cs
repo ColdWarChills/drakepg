@@ -592,7 +592,7 @@ namespace Drakepg.Tests
                 ["mage"] = new[] { new[] { "kind:frost", "charm:heavy_pouch", "charm:scouts_horn" },
                     new[] { "weapon:wand", "special:meteor", "kind:spark", "charm:echo_stone" } },
                 ["rogue"] = new[] { new[] { "kind:bandage", "charm:heavy_pouch", "charm:scouts_horn" },
-                    new[] { "kind:knives", "special:death_mark", "kind:expose", "charm:echo_stone" } },
+                    new[] { "weapon:darts", "special:death_mark", "kind:expose", "charm:echo_stone" } },
             };
             foreach (var pair in expect)
             {

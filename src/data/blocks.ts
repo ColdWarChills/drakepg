@@ -227,12 +227,16 @@ export const BLOCKS = {
           pattern: [2, 1, 2], power: [1.0], element: 'dark', status: 'evasive', self: true, turns: [2], pull: [2],
           payoff: { status: 'marked', bonus: 0.5 } },
       ],
-      weapons: [{ id: 'dagger', name: 'Dagger', item: 'rusty_dagger', icon: 'fast', text: 'Through. Two strikes; a single block brings the next sooner.', reach: 'through', swing: 2.1, strikes: 2, power: 0.15, singleHaste: true }],
+      weapons: [{ id: 'dagger', name: 'Dagger', item: 'rusty_dagger', icon: 'fast', text: 'Through. Two strikes; a single block brings the next sooner.', reach: 'through', swing: 2.1, strikes: 2, power: 0.15, singleHaste: true },
+        // BOOKS_SPEC section 4: the dagger's swing, thrown. status / odds / turns: a dart that lands may set the status (rolled per dart).
+        { id: 'darts', name: 'Darts', item: 'darts', icon: 'arrow', text: 'Far. Two darts; one that lands may Poison (25%).', reach: 'far',
+          swing: 2.1, strikes: 2, power: 0.15, status: 'poison', odds: 0.25, turns: 3 },
+      ],
       start: { kinds: ['poison', 'cut', 'trick'], special: 'ambush', weapon: 'dagger', charms: [] },
-      // The rogue has no second weapon kind yet (it needs new art): Knives stands in on tier II.
+      // Tier II brings Darts, the rogue's second weapon kind (BOOKS_SPEC section 4; Knives stood in before and is now a book only).
       chests: [
         [{ type: 'kind', id: 'bandage' }, { type: 'charm', id: 'heavy_pouch' }, { type: 'charm', id: 'scouts_horn' }],
-        [{ type: 'kind', id: 'knives' }, { type: 'special', id: 'death_mark' }, { type: 'kind', id: 'expose' }, { type: 'charm', id: 'echo_stone' }],
+        [{ type: 'weapon', id: 'darts' }, { type: 'special', id: 'death_mark' }, { type: 'kind', id: 'expose' }, { type: 'charm', id: 'echo_stone' }],
       ],
     },
   },

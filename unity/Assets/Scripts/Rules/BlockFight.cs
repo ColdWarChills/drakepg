@@ -727,14 +727,19 @@ namespace Drakepg.Rules
                 if (Swing + Epsilon >= Kit.Swing)
                 {
                     Swing -= Kit.Swing;
+                    var w = Kit.Weapon;
                     for (int i = 0; i < Kit.Strikes && !Over && Enemy.Hp > 0; i++)
-                        foreach (var (b, place, share) in Targets(Kit.Weapon.Reach, 1, false))
+                        foreach (var (b, place, share) in Targets(w.Reach, w.Reach == "far" ? 2 : 1, false))
                         {
                             if (place > 0 && b.Enemy.Hp <= 0) continue;
-                            var e = b.BlockStrike(Hero.Weapon?.Name ?? Kit.Weapon.Name, null, Kit.Power * share * Plain(b, null), null, true);
+                            var e = b.BlockStrike(Hero.Weapon?.Name ?? w.Name, null, Kit.Power * share * Plain(b, null), null, true);
                             e.Place = place;
                             Events.Add(e);
-                            if (place == 0 && Kit.Weapon.BoltHaste && e.Kind == "hit") Drop += Rules.Haste;
+                            if (place == 0 && w.BoltHaste && e.Kind == "hit") Drop += Rules.Haste;
+                            // The weapon's own status (Darts: Poison), rolled for each strike that lands, on the monster it hit.
+                            if (w.Status != null && e.Kind == "hit" && b.Enemy.Hp > 0)
+                                Apply(new List<(Battle, int, double)> { (b, place, share) },
+                                    new Apply { Status = w.Status, Turns = w.Turns, Chance = w.Odds }, null);
                         }
                 }
                 if (Over) return;

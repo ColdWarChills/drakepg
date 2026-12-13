@@ -152,7 +152,8 @@ namespace Drakepg.Rules
     public sealed class BlockWeapon
     {
         public string Id, Name, Icon, Text;
-        /// <summary>Which monsters of the line a swing reaches (near or through; a swing is one block, so far reaches only the one in front).</summary>
+        /// <summary>Which monsters of the line a swing reaches: near the one in front, through all in sight (Reach.Through),
+        /// far (thrown) the one in front and the next at a far run of 2's share (Reach.Far[1]).</summary>
         public string Reach;
         /// <summary>The item the hero holds (its art is the weapon's picture); null keeps the class's own.</summary>
         public string Item;
@@ -167,6 +168,10 @@ namespace Drakepg.Rules
         public bool SingleHaste;
         /// <summary>A Special fired drops this many blocks of the first kind at once, from outside the bag (0 = none).</summary>
         public int Burst;
+        /// <summary>A strike that lands may set this status on the monster it hit (Odds a strike, for Turns); null = none (Darts: poison).</summary>
+        public string Status;
+        public double Odds;
+        public int Turns;
     }
 
     /// <summary>A block-only item; two slots in a build.</summary>

@@ -12,25 +12,25 @@ namespace Drakepg.Rules
     public static class BlockMain
     {
         /// <summary>
-        /// The block weapon rule for a weapon item: the block weapon named by its kind (sword, axe, dagger, staff, wand), from
-        /// any class's list; a kind with none (hammer) or no weapon at all gets the class's starting weapon.
+        /// The block weapon rule for a weapon item, whoever holds it: the block weapon named by its kind (Db.WeaponKind: sword,
+        /// axe, dagger, darts, staff, wand), from any class's list, so a warrior with a staff swings the staff's way; a kind
+        /// with none (hammer) or no weapon at all gets the class's starting weapon. Its hits gain from the holder's own class
+        /// stat (Player.HitStat), as all gear does.
         /// </summary>
         public static BlockWeapon WeaponFor(ItemDef weapon, string classId)
         {
-            var data = Db.Data.Blocks;
-            if (weapon?.Kind != null)
-                foreach (var c in data.Classes.Values)
-                {
-                    var w = c.Weapons.FirstOrDefault(x => x.Id == weapon.Kind);
-                    if (w != null) return w;
-                }
-            var cls = data.Classes[classId];
+            var w = weapon != null && weapon.IsWeapon ? Rule(Db.WeaponKind(weapon)) : null;
+            if (w != null) return w;
+            var cls = Db.Data.Blocks.Classes[classId];
             return cls.Weapon(cls.Start.Weapon);
         }
 
+        /// <summary>The block weapon of this kind from any class's list, or null.</summary>
+        public static BlockWeapon Rule(string kind) =>
+            kind == null ? null : Db.Data.Blocks.Classes.Values.SelectMany(c => c.Weapons).FirstOrDefault(w => w.Id == kind);
+
         /// <summary>True when this weapon item has its own block weapon (false: it falls to the class's starting one).</summary>
-        public static bool HasOwnRule(ItemDef weapon) =>
-            weapon?.Kind != null && Db.Data.Blocks.Classes.Values.Any(c => c.Weapons.Any(w => w.Id == weapon.Kind));
+        public static bool HasOwnRule(ItemDef weapon) => weapon != null && weapon.IsWeapon && Rule(Db.WeaponKind(weapon)) != null;
 
         /// <summary>
         /// The build a hero fights with on a map, made fresh each time: the three kinds and the Special he set (BlockBooks;

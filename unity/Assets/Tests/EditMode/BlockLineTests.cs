@@ -256,7 +256,7 @@ namespace Drakepg.Tests
                 }
                 foreach (var w in c.Weapons)
                 {
-                    Assert.Contains(w.Reach, new[] { "near", "through" }, w.Id);
+                    Assert.Contains(w.Reach, new[] { "near", "through", "far" }, w.Id);
                     StringAssert.Contains(w.Reach, w.Text.ToLowerInvariant(), w.Id);
                 }
                 // Each class starts with a kind that reaches behind the front, or a weapon that does.
