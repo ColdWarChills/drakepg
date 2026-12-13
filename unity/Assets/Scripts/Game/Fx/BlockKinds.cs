@@ -683,8 +683,134 @@ namespace Drakepg
         }
 
         // ------------------------------------------------------------------ Support
-        void StepWreath(float dt) { }
-        void Blocked() { }
+
+        static readonly int[] LeavesOf = { 7, 12, 18 };
+        const float SupportRise = .16f;
+
+        // He gathers and pushes his hands out; leaves and petals lift off the ground round him in a spiral.
+        void SupportHero(Foe t, int n)
+        {
+            int s = Sz(n);
+            if (BlockLooks.Weight) BodyFor("support", false, n, false, null);
+            else Gesture(n == 3);
+            Anim.After(SupportRise / Mathf.Max(.01f, Anim.Speed), () => Bloom(s, n == 3));
+        }
+
+        void Bloom(int s, bool wreath)
+        {
+            float x0 = FeetX;
+            Core(x0 + 10, chest, .3f + .12f * s, 0xeaffd8);
+            Beat(s);
+            int count = LeavesOf[s];
+            for (int i = 0; i < count; i++)
+            {
+                bool petal = i % (s == 2 ? 2 : 3) == 2;
+                var r = Take(petal ? "petal" : "leaf", 0xffffff, 1, hero.Order + 2);
+                float a0 = i * Mathf.PI * 2 / count + Random.Range(-.2f, .2f);
+                float turn = (1.3f + .3f * s) * Mathf.PI * (i % 2 == 0 ? 1 : .8f);
+                float rx = 62 + 10 * s + Random.Range(-8, 8), ry = 16;
+                float top = Ground - hero.TopY * (.75f + .12f * s) - Random.Range(0, 40);
+                float life = .75f + .2f * s + Random.Range(-.08f, .08f);
+                float size = (1.25f + .15f * s) * Random.Range(.85f, 1.15f);
+                float spin = Random.Range(8f, 14f);
+                float delay = i * (.18f / count);
+                Play(r, life, u =>
+                {
+                    float a = a0 + turn * u;
+                    float y = Mathf.Lerp(Ground - 8, top, 1 - (1 - u) * (1 - u));
+                    float rad = Mathf.Lerp(1, .7f, u);
+                    float x = x0 + 8 + Mathf.Cos(a) * rx * rad;
+                    y += Mathf.Sin(a) * ry * rad;
+                    // round the front of him or behind him
+                    r.sortingOrder = Mathf.Sin(a) > 0 ? hero.Order + 2 : hero.Order - 2;
+                    float grow = u < .15f ? u / .15f : 1 - Mathf.Max(0, u - .7f) / .3f * .6f;
+                    // a paper flip as it turns
+                    float flip = Mathf.Cos(u * spin + i);
+                    Place(r, x, y, (a * Mathf.Rad2Deg) % 360 + 90, size * grow * (Mathf.Abs(flip) * .8f + .2f), size * grow);
+                    Alpha(r, u < .75f ? 1 : 1 - (u - .75f) / .25f);
+                }, delay);
+            }
+            if (s >= 1)
+                Fx.BlockBurst(world, x0 + 10, Ground - 6, "scrap1", 6 + 4 * s, new Fx.Emit
+                {
+                    Speed = Fx.Val.Rand(60, 160), Angle = Fx.Val.Rand(-150, -30), Scale = Fx.Val.Rand(.25f, .45f),
+                    Lifespan = Fx.Val.Rand(500, 800), GravityY = -60, Tints = new[] { 0x8ee03aL, 0xffc94aL, 0xd4f58aL },
+                    Rotate = Fx.Val.Rand(-300, 300), Order = hero.Order + 2,
+                });
+            if (wreath) Wreath();
+        }
+
+        // Run 3's shield: a ring of leaves turning round his chest while it holds.
+        readonly List<SpriteRenderer> wreath = new List<SpriteRenderer>();
+        float wreathAge, wreathPulse;
+        int wreathGone;
+        const int WreathLeaves = 9;
+
+        void Wreath()
+        {
+            if (wreath.Count == 0)
+                for (int i = 0; i < WreathLeaves; i++)
+                    wreath.Add(Take(i % 3 == 1 ? "petal" : "leaf", 0xffffff, 1, hero.Order + 2));
+            wreathAge = 0;
+            wreathGone = 0;
+            wreathPulse = 1;
+        }
+
+        void StepWreath(float dt)
+        {
+            if (wreath.Count == 0) return;
+            wreathAge += dt;
+            wreathPulse = Mathf.MoveTowards(wreathPulse, 0, dt * 3.5f);
+            float x0 = FeetX + 8, y0 = chest + 6;
+            float open = Mathf.Min(1, wreathAge / .25f);
+            open = 1 + 2.2f * Mathf.Pow(open - 1, 3) + 1.2f * Mathf.Pow(open - 1, 2);
+            for (int i = 0; i < wreath.Count; i++)
+            {
+                var r = wreath[i];
+                float a = i * Mathf.PI * 2 / wreath.Count + wreathAge * 2.4f;
+                float rad = open * (1 + .35f * wreathPulse);
+                float x = x0 + Mathf.Cos(a) * 82 * rad, y = y0 + Mathf.Sin(a) * 26 * rad - 8 * Mathf.Sin(wreathAge * 3 + i);
+                r.sortingOrder = Mathf.Sin(a) > 0 ? hero.Order + 2 : hero.Order - 2;
+                float flip = Mathf.Cos(wreathAge * 6 + i * 1.7f);
+                float size = 1.25f * open;
+                Place(r, x, y, a * Mathf.Rad2Deg + 90, size * (Mathf.Abs(flip) * .7f + .3f), size);
+            }
+            if (wreathAge > .3f && (f.Shield <= 0 || f.Over))
+            {
+                if (++wreathGone >= 2) Scatter();
+            }
+            else wreathGone = 0;
+        }
+
+        // The shield over: its leaves blow off outward and fall.
+        void Scatter()
+        {
+            float x0 = FeetX + 8, y0 = chest + 6;
+            for (int i = 0; i < wreath.Count; i++)
+            {
+                var r = wreath[i];
+                float a = i * Mathf.PI * 2 / wreath.Count + wreathAge * 2.4f;
+                float x = x0 + Mathf.Cos(a) * 82, y = y0 + Mathf.Sin(a) * 26;
+                float vx = Mathf.Cos(a) * 140 + Random.Range(-30, 30), vy = -80 + Random.Range(-30, 30);
+                float spin = Random.Range(-400, 400);
+                Play(r, .6f, u =>
+                {
+                    float t = u * .6f;
+                    Place(r, x + vx * t, y + vy * t + 500 * t * t, a * Mathf.Rad2Deg + 90 + spin * t, 1.25f * (1 - .4f * u), 1.25f * (1 - .4f * u));
+                    Alpha(r, 1 - u * u);
+                });
+            }
+            wreath.Clear();
+        }
+
+        /// <summary>A blow the shield (or the cover) held off: the wreath flares out and flashes.</summary>
+        void Blocked()
+        {
+            if (wreath.Count == 0) return;
+            wreathPulse = 1;
+            Core(FeetX + 70, chest, .45f, 0xeaffd8);
+            Scraps(FeetX + 70, chest, new[] { 0x8ee03aL, 0xd4f58aL, 0xffc94aL }, 6, 200, 60, 300);
+        }
 
         // ------------------------------------------------------------------ Shout
         void StepHalo(float dt) { }
@@ -730,6 +856,12 @@ namespace Drakepg
                 LeadOf = n => GuardWind[Sz(n)] + GuardStrike,
                 Hero = (fx, t, n) => fx.GuardHero(t, n),
                 Land = (fx, t, e, b) => fx.GuardLand(t, e, b),
+            };
+            Looks["support"] = new MoveLook
+            {
+                Plays = "he gathers and pushes his hands out; leaves and petals lift off the ground round him in a spiral (more for a bigger run); run 3's shield is a ring of leaves turning round his chest that flares on a blow it holds off and blows away when it ends",
+                Owns = true,
+                Hero = (fx, t, n) => fx.SupportHero(t, n),
             };
         }
     }

@@ -508,9 +508,11 @@ namespace Drakepg
                         Stagger(at, e);
                         break;
                     case "heal":
-                        if (Printed && e.Hp > 0)
+                        // Support and Shout draw their own (BlockKinds.cs): only the pluses and the number here
+                        bool ownHeal = id == "support" || id == "shout";
+                        if (Printed && e.Hp > 0 && !ownHeal)
                             Sheet("Crystal", home, chest, 227, .43f, dye: 0x98ff9b, reverse: true);
-                        Fx.HealSparkles(world, home, Ground);
+                        if (!ownHeal) Fx.HealSparkles(world, home, Ground);
                         Fx.HealPluses(world, home, Ground, 0x91f58a);
                         Ui.FloatText(home, chest, e.Hp > 0 ? $"+{e.Hp}" : "Full HP", Design.Hex(0xbaff97));
                         Sfx.Play("heal");
