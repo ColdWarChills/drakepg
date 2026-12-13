@@ -18,6 +18,10 @@ namespace Drakepg.Rules
         /// <summary>The hero's knob: a scale on the damage of every run and Special.</summary>
         public double Play = 1;
         public Dictionary<string, BlockEncounter> Fights;
+        /// <summary>Seconds an ordinary move of a monster with no Fights entry takes to cast (a boss: BossCast).</summary>
+        public double DefaultCast = 7.2, BossCast = 7.6;
+        /// <summary>The main game's map fights by kind (normal, tough, guard, boss): HP and damage scales, block fights only (BlockMain.Start).</summary>
+        public Dictionary<string, BlockScale> Main = new Dictionary<string, BlockScale>();
         public Dictionary<string, BlockClass> Classes;
         public List<BlockCharm> Charms = new List<BlockCharm>();
         public Dictionary<string, BlockRoadDef> Roads = new Dictionary<string, BlockRoadDef>();
@@ -26,6 +30,13 @@ namespace Drakepg.Rules
 
         /// <summary>The menu's single fights: those with a room.</summary>
         public IEnumerable<string> Singles => Fights.Where(p => p.Value.Room != null).Select(p => p.Key);
+
+        /// <summary>
+        /// A monster's cast times: its own Fights entry, else the one rule for every other monster (DefaultCast, a boss
+        /// BossCast, no moves by name: a wind-up or a move with no power is QuickCast, as for every monster).
+        /// </summary>
+        public BlockEncounter EncounterOf(MonsterDef m) =>
+            Fights != null && Fights.TryGetValue(m.Id, out var e) ? e : new BlockEncounter { Cast = m.Boss ? BossCast : DefaultCast };
 
         public BlockCharm Charm(string id) =>
             Charms.FirstOrDefault(c => c.Id == id) ?? throw new Exception($"Unknown block charm: {id}");
@@ -40,6 +51,12 @@ namespace Drakepg.Rules
         public double Cast;
         /// <summary>Hits and ticks with no element on the carrier deal this much more (0.25: 25% more).</summary>
         public double Taken;
+    }
+
+    /// <summary>A scale on a monster's HP and damage (1: its own).</summary>
+    public sealed class BlockScale
+    {
+        public double Hp = 1, Damage = 1;
     }
 
     public sealed class BlockEncounter

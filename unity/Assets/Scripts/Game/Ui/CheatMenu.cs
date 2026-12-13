@@ -197,6 +197,14 @@ namespace Drakepg
                 Toggle(4, "All unlocks", () => Cheats.AllFeatures, v => Cheats.AllFeatures = v,
                     "Forge, Sigils, chests and the rest without finishing chapters.");
 
+                // The block fight in the main game (BlockMode.Fights): "Old fights" brings back the turn-based fight on the map.
+                Btn(40, 540, $"Old fights: {(BlockMode.Fights ? "off" : "ON")}", () =>
+                {
+                    BlockMode.Fights = !BlockMode.Fights;
+                    Render();
+                }, 202, BlockMode.Fights ? (Color?)null : On);
+                Ui.Text(c, 252, 538, "Turn-based fights on the map. Next fight, until reload.", 14, Palette.TextDim, wrap: 200);
+
                 // The soft-bone animation test (Bend): compare fighters with and without it.
                 Btn(700, 600, $"Bend fighters: {(Bend.On ? "ON" : "off")}", () =>
                 {

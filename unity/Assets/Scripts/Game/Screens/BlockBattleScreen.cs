@@ -18,6 +18,8 @@ namespace Drakepg
         public readonly BlockFight Fight;
         /// <summary>The road this fight is a stop of (null: a single fight).</summary>
         public readonly BlockRoad Road;
+        /// <summary>The fight a map started (null: the road test or a menu fight): its setup and its end (BlockMapFight.cs).</summary>
+        public readonly MapFight Map;
         BlockEffects fx;
         // The campfire's stage (the road at its camp: no fight runs on this screen).
         BlockCamp camp;
@@ -53,6 +55,13 @@ namespace Drakepg
         {
             Road = road;
             Fight = road.Fight;
+        }
+
+        /// <summary>A fight a map started, against one monster, with the hero as he stands.</summary>
+        public BlockBattleScreen(MapFight map)
+        {
+            Map = map;
+            Fight = map.Fight;
         }
 
         internal BlockRow Row => row;
@@ -113,14 +122,15 @@ namespace Drakepg
             row = new BlockRow(Root, f, Act);
             ShowEnemy();
             UpdateHud(0);
+            Map?.Entered(this);
         }
 
         // The hero's sheet, top left: name, weapon, HP bar and the swing bar.
         void HeroPlate(Player p)
         {
             Felt.MakePatch(Root, 14, 16, 420, 122, 11, blocksClicks: false);
-            Fonts.Title(Ui.Text(Root, 34, 43, p.Name + "   <size=19>Lv 5</size>", 29, Felt.Text, false, 0, .5f));
-            Ui.Text(Root, 410, 44, p.Weapon.Name, 18, Felt.TextDim, true, 1, .5f);
+            Fonts.Title(Ui.Text(Root, 34, 43, p.Name + $"   <size=19>Lv {p.Level}</size>", 29, Felt.Text, false, 0, .5f));
+            Ui.Text(Root, 410, 44, p.Weapon?.Name ?? "", 18, Felt.TextDim, true, 1, .5f);
             hp = new FeltBar(Root, 52, 80, 359, 26, Felt.Hp, "", 21, 17);
             Felt.Token(Root, 44, 80, 37, Felt.Heart, Felt.Red, 1, Felt.Groove);
             Felt.Icon(Root, 31, 100, 25, "sword");
@@ -168,6 +178,9 @@ namespace Drakepg
             enemyName.style.fontSize = m.Name.Length > 18 ? 24 : 29;
             enemyLevel.text = $"Lv {m.Level}" + (m.Boss ? "   Boss" : "");
             var weak = (m.Resists ?? new Dictionary<string, double>()).Where(r => r.Value < 0).Select(r => Db.Data.ElementLabels[r.Key]).ToList();
+            // Weak spots besides elements go on the same line (Blunt kinds hit harder, Poison ticks bigger).
+            if ((m.WeakTo?.Blunt ?? 0) > 0) weak.Add("Blunt");
+            if ((m.WeakTo?.Poison ?? 0) > 0) weak.Add("Poison");
             weakText.text = weak.Count > 0 ? "Weak: " + string.Join(", ", weak) : "";
             oldEnemy = -1;
             pips.Clear();
@@ -373,6 +386,8 @@ namespace Drakepg
             {
                 // The finish and the walk off still move on the stage.
                 fx.Step(dt);
+                // A map fight's pay-out slip: Space, Enter or E skip its wait.
+                Map?.Tick();
                 // The road's camp fills his HP at once in the rules; the bar shows it filling at the fire, not here.
                 if (oldHp != Fight.Hero.Hp && Road?.Stage != "camp") UpdateHud(0);
             }
@@ -433,11 +448,13 @@ namespace Drakepg
                 new UiButton(panel, 280, 308, "Give up the road", GiveUp, 260, 44, 19);
                 Clicks["Give up the road"] = GiveUp;
             }
+            else if (Map != null) Map.PauseCard(panel, Clicks, Pause);
             else new UiButton(panel, 280, 308, "Leave fight", () => { Anim.Speed = 1; BlockMode.Menu(); }, 244, 44, 19);
         }
 
         void Results()
         {
+            if (Map != null) { Map.Over(this); return; }
             if (Road == null) { Single(); return; }
             var was = Road.Place;
             Road.Continue();
@@ -515,6 +532,10 @@ namespace Drakepg
             Button(panel, 280, 180, "Back", () => BlockMode.Menu());
         }
 
-        public override void Exit() => Anim.Speed = 1;
+        public override void Exit()
+        {
+            Anim.Speed = 1;
+            Map?.Left();
+        }
     }
 }

@@ -16429,6 +16429,26 @@
     "taken": 0.25
    }
   },
+  "defaultCast": 7.2,
+  "bossCast": 7.6,
+  "main": {
+   "normal": {
+    "hp": 2,
+    "damage": 1
+   },
+   "tough": {
+    "hp": 1.5,
+    "damage": 1
+   },
+   "guard": {
+    "hp": 1,
+    "damage": 1
+   },
+   "boss": {
+    "hp": 2,
+    "damage": 1.75
+   }
+  },
   "fights": {
    "thornback_boar": {
     "room": "thornwood_path",

@@ -29,6 +29,9 @@ namespace Drakepg.Rules
             rng = new Mulberry32(seed);
         }
 
+        /// <summary>Drinks below this share of max HP (0: the road's rule, 42 / 48 HP missing, made for a level 5 hero).</summary>
+        public double DrinkBelow;
+
         public bool Slow(BlockFight f) => f.Real < focusUntil;
 
         public void Act(BlockFight f)
@@ -46,7 +49,8 @@ namespace Drakepg.Rules
                 saw = f.Casts;
                 defend = good || (f.Heavy && rng.Chance(.5));
             }
-            if (f.Hero.MaxHp - f.Hero.Hp >= (good ? 42 : 48) && f.PotionRest <= 0) f.Potion();
+            bool low = DrinkBelow > 0 ? f.Hero.Hp < f.Hero.MaxHp * DrinkBelow : f.Hero.MaxHp - f.Hero.Hp >= (good ? 42 : 48);
+            if (low && f.PotionRest <= 0) f.Potion();
             if (good && f.Heavy && f.UntilHit < 1.6 && f.UntilHit > 1.4 && f.Focus > .9 && focusUntil < f.Real - 2)
                 focusUntil = f.Real + .75;
             if (!f.Ready) return;

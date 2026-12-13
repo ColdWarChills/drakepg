@@ -1,0 +1,114 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Drakepg.Rules
+{
+    /// <summary>
+    /// The block fight in the main game: the build a hero fights with on a map (worked out, never saved), which fights it
+    /// takes, and a fight made ready with the story fight's own settings (reward scale, the gate guard's lesson, the zone
+    /// for gather drops). The screens are Game/Screens/BlockMapFight.cs and BlockBattleScreen; the end is FightPay + FightEnd.
+    /// </summary>
+    public static class BlockMain
+    {
+        /// <summary>
+        /// The block weapon rule for a weapon item: the block weapon named by its kind (sword, axe, dagger, staff, wand), from
+        /// any class's list; a kind with none (hammer) or no weapon at all gets the class's starting weapon.
+        /// </summary>
+        public static BlockWeapon WeaponFor(ItemDef weapon, string classId)
+        {
+            var data = Db.Data.Blocks;
+            if (weapon?.Kind != null)
+                foreach (var c in data.Classes.Values)
+                {
+                    var w = c.Weapons.FirstOrDefault(x => x.Id == weapon.Kind);
+                    if (w != null) return w;
+                }
+            var cls = data.Classes[classId];
+            return cls.Weapon(cls.Start.Weapon);
+        }
+
+        /// <summary>True when this weapon item has its own block weapon (false: it falls to the class's starting one).</summary>
+        public static bool HasOwnRule(ItemDef weapon) =>
+            weapon?.Kind != null && Db.Data.Blocks.Classes.Values.Any(c => c.Weapons.Any(w => w.Id == weapon.Kind));
+
+        /// <summary>The build a hero fights with on a map: his class's three starting kinds and Special, the weapon in his hand's rule.</summary>
+        public static BlockBuild Build(Player hero)
+        {
+            var b = BlockBuild.Start(hero.Data.ClassId);
+            b.Weapon = WeaponFor(hero.Weapon, hero.Data.ClassId);
+            return b;
+        }
+
+        /// <summary>
+        /// Why a fight stays on the old (turn-based) fight, or null: it is a block fight. `def` is the monster before an Elite
+        /// affix (an affix adds numbers and a status on hit, both shown). The block fight does not show or run yet: a Spire
+        /// floor, a Heroic rematch, a monster that runs away (the Lucky Impling), changes form or element, has a shell, heals
+        /// itself, or stuns or freezes the hero.
+        /// </summary>
+        public static string OldFightReason(MonsterDef def, bool heroic = false, int towerFloor = 0)
+        {
+            if (towerFloor > 0) return "a Spire floor";
+            if (heroic || def.IsHeroic) return "a Heroic rematch";
+            if (Monsters.IsLucky(def.Id) || def.Lucky || (def.EscapeAfter ?? 0) > 0) return "it runs away";
+            if (def.Phase != null) return "it changes form";
+            if (def.Shell != null) return "it has a shell";
+            var attacks = def.Attacks.Concat(def.Phase?.Attacks ?? new List<MonsterAttack>());
+            if (attacks.Any(a => (a.Heal ?? 0) != 0)) return "it heals itself";
+            if (attacks.Any(a => a.Applies != null && a.Applies.Any(x => !x.Self && Db.Status(x.Status).Stun))) return "it stuns";
+            return null;
+        }
+
+        /// <summary>A map fight's kind for its block numbers (BlockData.Main): guard (a road's gate guard), boss, tough or normal.</summary>
+        public static string Kind(MonsterDef m, string roomId) =>
+            m.Boss && Db.HasRoom(roomId) && Travel.IsGuard(Db.Room(roomId)) ? "guard" : m.Boss ? "boss" : m.Tough ? "tough" : "normal";
+
+        /// <summary>
+        /// The monster as a map's block fight has it: HP and damage scaled by its kind's block numbers, on a copy (the
+        /// data and the turn-based fight keep the monster's own; the id, rewards and everything else stay).
+        /// </summary>
+        public static MonsterDef Scaled(MonsterDef m, string roomId)
+        {
+            var main = Db.Data.Blocks.Main;
+            if (main == null || !main.TryGetValue(Kind(m, roomId), out var s) || (s.Hp == 1 && s.Damage == 1)) return m;
+            var c = m.Clone();
+            c.Hp = Math.Max(1, JsMath.Round(m.Hp * s.Hp));
+            c.Damage = new[] { JsMath.Round(m.Damage[0] * s.Damage), JsMath.Round(m.Damage[1] * s.Damage) };
+            return c;
+        }
+
+        /// <summary>The story fight's reward scale (BattleScreen.Enter): a boss no quest wants is a rematch, a gate guard never is.</summary>
+        public static double RewardScale(Player hero, MonsterDef monster, string roomId)
+        {
+            if (monster.IsHeroic) return Db.B.Heroic.Rewards;
+            if (monster.Boss && !Quests.NeedsKill(hero, monster.Id) && !(Db.HasRoom(roomId) && Travel.IsGuard(Db.Room(roomId))))
+                return Db.B.BossRepeatRewards;
+            return 1;
+        }
+
+        /// <summary>A gate guard not beaten yet: the fight is the lesson (BattleScreen.Enter's Tutorial).</summary>
+        public static bool Lesson(Player hero, string roomId) =>
+            Db.HasRoom(roomId) && Travel.IsGuard(Db.Room(roomId)) && !hero.Data.GuardsBeaten.Contains(roomId);
+
+        /// <summary>
+        /// A map fight against one monster, ready to run: this hero as he stands (HP, gear, bag), his build, the story fight's
+        /// settings on its Battle. A gate guard's lesson gives one Health Potion to a hero with none (`potionGiven`).
+        /// </summary>
+        public static BlockFight Start(Player hero, MonsterDef monster, string zoneId, string roomId, IRng rng, bool board,
+            out bool potionGiven)
+        {
+            potionGiven = false;
+            bool lesson = Lesson(hero, roomId);
+            if (lesson && hero.CountItem("health_potion") == 0)
+            {
+                hero.AddItem("health_potion", 1);
+                potionGiven = true;
+            }
+            var f = new BlockFight(hero, Build(hero), new[] { Scaled(monster, roomId) }, rng, board, roomId);
+            f.Battle.ZoneId = zoneId;
+            f.Battle.RewardScale = RewardScale(hero, monster, roomId);
+            f.Battle.Tutorial = lesson;
+            return f;
+        }
+    }
+}

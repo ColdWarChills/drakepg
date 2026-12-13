@@ -32,7 +32,7 @@ namespace Drakepg
                 logo.style.scale = new UnityEngine.UIElements.Scale(Vector3.one * v);
                 logo.style.opacity = Mathf.InverseLerp(0.6f, 1, v);
             }, Ease.BackOut).OnComplete(() => Anim.Float(170, 178, 2.2f, v => logo.style.top = v, Ease.SineInOut, repeat: -1, yoyo: true));
-            var tagline = Ui.Text(Root, cx, 252, BlockMode.On ? "A real-time adventure" : "a turn-based adventure", 26, Design.Hex(0xd9c7a0), false, 0.5f, 0.5f, stroke: true);
+            var tagline = Ui.Text(Root, cx, 252, BlockMode.On ? "A real-time adventure" : BlockMode.Fights ? "a real-time adventure" : "a turn-based adventure", 26, Design.Hex(0xd9c7a0), false, 0.5f, 0.5f, stroke: true);
             Fonts.Title(tagline);
             tagline.style.unityTextOutlineColor = Felt.Ink;
 
@@ -44,10 +44,10 @@ namespace Drakepg
                 return;
             }
 
-            // In the editor the block loop is one click from the normal title (the block build gets the title above
-            // from "-blocks"); the main build's title is unchanged.
+            // In the editor the block loop's road test is one small click away, in a corner (the block build gets the title
+            // above from "-blocks"); New Game and Continue lead to the main game, whose fights are block fights.
             if (Application.isEditor)
-                new UiButton(Root, cx + 300, 370, "Block fight", () => BlockMode.Menu(), 250, 64, 24).name = "block-fight";
+                new UiButton(Root, Design.Width - 100, Design.Height - 34, "Road test", () => BlockMode.Menu(), 160, 40, 17).name = "road-test";
 
             var hasSave = Saves.HasSave;
             // Moved up a little to make room for Quit under Options, clear of the version line.

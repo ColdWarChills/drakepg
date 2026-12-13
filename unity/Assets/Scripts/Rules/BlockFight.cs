@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Drakepg.Rules
 {
@@ -22,9 +23,8 @@ namespace Drakepg.Rules
         public readonly BlockData Rules = Db.Data.Blocks;
         /// <summary>The build in play.</summary>
         public readonly BlockBuild Kit;
-        /// <summary>The cast times of the monster in front.</summary>
-        public BlockEncounter Encounter => Rules.Fights.TryGetValue(Enemy.Def.Id, out var e) ? e
-            : throw new Exception($"No block numbers for {Enemy.Def.Id}");
+        /// <summary>The cast times of the monster in front (its own, or the rule for a monster with none: BlockData.EncounterOf).</summary>
+        public BlockEncounter Encounter => Rules.EncounterOf(Enemy.Def);
         /// <summary>The room the fight is drawn in.</summary>
         public readonly string Room;
         /// <summary>The monsters, in order. Chain[Beaten] is the one in front (or walking in) until the chain is won.</summary>
@@ -67,7 +67,19 @@ namespace Drakepg.Rules
         public bool Ready => !Over && Lock <= 0;
         public bool Armed => Board ? Match >= 0 : Pocket[0] != 0 && !Wrong(0) && Pocket[1] != 0 && !Wrong(1)
             && Pocket[2] != 0 && !Wrong(2);
-        public int Potions => Hero.CountItem(Rules.Potion);
+        /// <summary>Healing potions in his bag (every consumable that restores HP).</summary>
+        public int Potions => Hero.Data.Inventory.Where(e => Heals(e.ItemId)).Sum(e => e.Qty);
+        /// <summary>The potion the button drinks: the block data's potion while he has one, else the smallest healing potion he has.</summary>
+        public string PotionId => Hero.CountItem(Rules.Potion) > 0 ? Rules.Potion
+            : Hero.Data.Inventory.Where(e => e.Qty > 0 && Heals(e.ItemId)).OrderBy(e => Db.Item(e.ItemId).Restore.Hp.Value)
+                .Select(e => e.ItemId).FirstOrDefault() ?? Rules.Potion;
+        /// <summary>HP the next potion gives back.</summary>
+        public double PotionHeal => Db.Item(PotionId).Restore?.Hp ?? 0;
+        static bool Heals(string itemId)
+        {
+            var def = Db.Item(itemId);
+            return def.Type == "consumable" && (def.Restore?.Hp ?? 0) > 0;
+        }
         public IReadOnlyList<int> Row => row;
         public readonly List<BattleEvent> Events = new List<BattleEvent>();
         readonly List<int> row = new List<int>();
@@ -324,10 +336,11 @@ namespace Drakepg.Rules
 
         public bool Potion()
         {
-            if (Over || PotionRest > 0 || Hero.Hp >= Hero.MaxHp || !Hero.RemoveItem(Rules.Potion)) return false;
+            string id = PotionId;
+            if (Over || PotionRest > 0 || Hero.Hp >= Hero.MaxHp || !Hero.RemoveItem(id)) return false;
             PotionRest = Rules.PotionRest;
             Drunk++;
-            Heal(Db.Item(Rules.Potion).Restore.Hp.Value, "Potion");
+            Heal(Db.Item(id).Restore.Hp.Value, "Potion");
             return true;
         }
 
@@ -530,7 +543,7 @@ namespace Drakepg.Rules
                     Swing -= Kit.Swing;
                     for (int i = 0; i < Kit.Strikes && !Over && Enemy.Hp > 0; i++)
                     {
-                        var e = Battle.BlockStrike(Hero.Weapon.Name, null, Kit.Power * Plain(null), null, true);
+                        var e = Battle.BlockStrike(Hero.Weapon?.Name ?? Kit.Weapon.Name, null, Kit.Power * Plain(null), null, true);
                         Events.Add(e);
                         if (Kit.Weapon.BoltHaste && e.Kind == "hit") Drop += Rules.Haste;
                     }

@@ -126,7 +126,7 @@ namespace Drakepg
             defend.name = "block-defend";
             shieldRing = new Ring(panel, SideX - SideW / 2 - 8, 594, 28);
             Felt.Icon(shieldRing, 5, 5, 18, "shield");
-            potion = new UiButton(panel, SideX, 677, "Potion", () => act(f.Potion), SideW, 58, 18, "+40 HP", Design.Hex(0xfaa288));
+            potion = new UiButton(panel, SideX, 677, "Potion", () => act(f.Potion), SideW, 58, 18, $"+{f.PotionHeal:0} HP", Design.Hex(0xfaa288));
             potion.name = "block-potion";
             fire = new UiButton(panel, FireX, FireY, "", () =>
             {
@@ -371,7 +371,7 @@ namespace Drakepg
             defend.SetText(now ? "Defend!" : "Defend", f.Cover > 0 ? "Blocking" : f.Rest > 0 ? $"{f.Rest:0.0}s" : "Ready");
             shieldRing.style.display = now ? DisplayStyle.None : DisplayStyle.Flex;
             shieldRing.Set(f.Cover > 0 ? f.Cover / f.Rules.Defend : 1 - f.Rest / f.Rules.Rest, f.Cover > 0 ? Ice : Felt.Good);
-            potion.SetText("Potion x" + f.Potions, f.PotionRest > 0 ? $"{f.PotionRest:0.0}s" : "+40 HP");
+            potion.SetText(f.Potions > 0 ? "Potion x" + f.Potions : "No potions", f.PotionRest > 0 ? $"{f.PotionRest:0.0}s" : $"+{f.PotionHeal:0} HP");
             bool canDrink = f.PotionRest <= 0 && f.Potions > 0 && f.Hero.Hp < f.Hero.MaxHp;
             if (potion.Enabled != canDrink) potion.SetEnabled(canDrink);
             potion.style.opacity = canDrink ? 1 : .7f;
