@@ -333,7 +333,7 @@ namespace Drakepg.EditorTools
         /// every chest's drop first (then the chest has nothing new); a build is worn when `kinds` is given.
         /// </summary>
         public static string Begin(string cls, int tier = 1, uint seed = 11, string kinds = null, string special = null, string weapon = null,
-            string charms = "", bool all = false)
+            string charms = "", bool all = false, string wield = null)
         {
             BlockMode.On = true;
             var s = new BlockSession(cls);
@@ -352,8 +352,18 @@ namespace Drakepg.EditorTools
                 return "build refused: " + s.Check(new BlockLoadout { Kinds = kinds.Split(',').ToList(), Special = special, Weapon = weapon });
             var r = s.Start(BlockMode.RoadId, tier, new Mulberry32(seed));
             if (r == null) return "road refused";
+            // Another weapon item in hand, any class (editor staging only), and its kind's rule with it, as a map fight
+            // takes it from the item in hand (BlockMain.WeaponFor); set before the screen is built, so it is built once.
+            string held = "";
+            if (!string.IsNullOrEmpty(wield))
+            {
+                var hero = r.Fight.Hero;
+                hero.Data.Equipment["weapon"] = hero.MakeGear(wield);
+                r.Fight.Kit.Weapon = BlockMain.Rule(Db.WeaponKind(Db.Item(wield))) ?? r.Fight.Kit.Weapon;
+                held = $"; holds {wield} ({r.Fight.Kit.Weapon.Id})";
+            }
             GameRoot.I.Go(new BlockBattleScreen(r), 0);
-            return $"road {cls} tier {tier} seed {seed} build {Build(s.Loadout)}";
+            return $"road {cls} tier {tier} seed {seed} build {Build(s.Loadout)}{held}";
         }
 
         /// <summary>Record `frames` frames at 20 fps, 1920 wide, into visuals/`name` (game time steps 1/20 s a frame).</summary>
@@ -694,8 +704,8 @@ namespace Drakepg.EditorTools
 
         /// <summary>
         /// Several stages one after another (editor checks): specs separated by ';', each
-        /// "dir|class|kinds|special|plays|frames|fps|wield" (wield: an item in hand, any class, its kind's rule with it;
-        /// empty: the build's). StageLog collects each one's log; "all done" at the end.
+        /// "dir|class|kinds|special|plays|frames|fps|wield|weapon" (wield: an item in hand, any class, its kind's rule
+        /// with it; weapon: a block weapon of the class's own for the build; empty: the build's). StageLog collects each one's log; "all done" at the end.
         /// </summary>
         public static string StageMany(string specs)
         {
@@ -713,12 +723,13 @@ namespace Drakepg.EditorTools
             {
                 var a = spec.Split('|');
                 StageWield = a.Length > 7 && a[7].Length > 0 ? a[7] : null;
+                StageWeapon = a.Length > 8 && a[8].Length > 0 ? a[8] : null;
                 Stage(a[0], a[1], a[2], a[3], a[4], int.Parse(a[5]), a.Length > 6 ? int.Parse(a[6]) : 30, jpg: true);
                 yield return null;
                 while (running) yield return null;
                 ManyLog += a[0] + ": " + StageLog + "\n";
             }
-            StageWield = null;
+            StageWield = StageWeapon = null;
             ManyLog += "all done";
         }
 
@@ -747,7 +758,7 @@ namespace Drakepg.EditorTools
         static IEnumerator StageInner(string dir, string cls, string kinds, string special, string plays, int frames, int fps, bool last, uint seed,
             bool endFight, bool jpg)
         {
-            StageLog = Begin(cls, stageTier, seed, kinds, special, StageWeapon);
+            StageLog = Begin(cls, stageTier, seed, kinds, special, StageWeapon, wield: StageWield);
             yield return new WaitForSeconds(2f);
             // A line of map fights in place of the stop's monsters (editor staging only).
             if (!string.IsNullOrEmpty(stageChain) && Screen is BlockBattleScreen atStop && atStop.Road != null)
@@ -776,17 +787,6 @@ namespace Drakepg.EditorTools
                 GameRoot.I.Go(new BlockBattleScreen(road), 0);
                 StageLog += "; end fight";
                 yield return new WaitForSeconds(3f);
-            }
-            // Another weapon in his hand (editor staging only): the screen made again round the re-armed hero.
-            if (!string.IsNullOrEmpty(StageWield) && Screen is BlockBattleScreen armed && armed.Road != null)
-            {
-                var hero = armed.Fight.Hero;
-                hero.Data.Equipment["weapon"] = hero.MakeGear(StageWield);
-                // its kind's rule too, as a map fight takes it from the item in hand (BlockMain.WeaponFor)
-                armed.Fight.Kit.Weapon = BlockMain.Rule(Db.WeaponKind(Db.Item(StageWield))) ?? armed.Fight.Kit.Weapon;
-                GameRoot.I.Go(new BlockBattleScreen(armed.Road), 0);
-                StageLog += "; holds " + StageWield + " (" + armed.Fight.Kit.Weapon.Id + ")";
-                yield return new WaitForSeconds(2.5f);
             }
             if (!(Screen is BlockBattleScreen bs)) { StageLog += " no fight"; running = false; yield break; }
             var f = bs.Fight;
