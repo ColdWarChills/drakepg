@@ -623,7 +623,7 @@ namespace Drakepg
         Vector2 ripAt;
 
         // A low wind-up (the sword down where a chop would end), then ripped up through it to the raised pose: the attack
-        // played backwards, a red trail behind the blade's tip, the body lifted on the finish.
+        // played backwards, the body lifted on the finish.
         void RendHero(int n)
         {
             int s = Sz(n);
@@ -702,6 +702,48 @@ namespace Drakepg
                     float grow = Mathf.Min(1, u / .16f), shut = u < .6f ? 1 : 1 - (u - .6f) / .4f;
                     Place(rr, x, y, deg, size * (.4f + .6f * shut), size * grow * (1 + .08f * (1 - shut)));
                     Alpha(rr, shut);
+                });
+            }
+        }
+
+        // ------------------------------------------------------------------ Hemorrhage
+
+        const float HemWind = .06f, HemStrike = .035f;
+
+        // Low and quick: a crouch, the blade drawn flat across.
+        void HemHero(int n)
+        {
+            int s = Sz(n);
+            if (BlockLooks.Weight) Swing(.3f, HemWind, HemStrike, .08f + .03f * s, .66f, .26f, 1 + s, 24 + 8 * s, 0, 12 + 3 * s, .12f + .03f * s);
+            else Blow2("attack", HemWind, HemStrike, .07f, 20 + 6 * s);
+        }
+
+        // A thin red cut drawn fast and low across it; small red scraps thrown on along it.
+        void HemLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            float x = t.X - FoeWidth(t) * .15f, y = Mathf.Min(t.Aim + 26, Ground - 70);
+            ripAt = new Vector2(x + 4, y - 4);
+            t.Paper?.Hit(x, y, .2f + .2f * s, e.Element);
+            Cut(x + FoeWidth(t) * .14f, y, .75f + .2f * s, -7);
+            Scraps(x + 14, y, new[] { 0xc8323cL, 0x8a1e28L, t.Def.Look.Color }, 3 + 3 * s, -8, 25, 360 + 100 * s);
+            Takes(t, b, 0xffe0dc);
+            if (b.Place == 0) Sfx.Play("slash");
+        }
+
+        /// <summary>A thin red slash drawn through (x, y) left to right in a few hundredths of a second, then thinning out.</summary>
+        void Cut(float x, float y, float size, float deg, long color = 0xd83a44)
+        {
+            var rim = Take("slit_rim", 0xfff6e2, 1, Fx.OrderFx + 1);
+            var main = Take("slit", color, 1, Fx.OrderFx + 2);
+            foreach (var r in new[] { rim, main })
+            {
+                var rr = r;
+                Play(rr, .32f, u =>
+                {
+                    float draw = Mathf.Min(1, u / .14f), thin = u < .35f ? 1 : 1 - (u - .35f) / .65f;
+                    float back = 26 * size * (1 - draw), rad = deg * Mathf.Deg2Rad;
+                    Place(rr, x - back * Mathf.Cos(rad), y - back * Mathf.Sin(rad), deg, size * 1.3f * draw, size * (rr == rim ? 1.2f : 1.4f) * thin);
                 });
             }
         }
@@ -901,6 +943,15 @@ namespace Drakepg
                 Hero = (fx, t, n) => fx.ExposeHero(n),
                 Land = (fx, t, e, b) => fx.ExposeLand(t, e, b),
                 Status = (fx, t, e) => { if (e.Status == "expose") fx.ExposeFlare(t); },
+            };
+            Looks["hemorrhage"] = new MoveLook
+            {
+                Plays = "a crouch and a quick flat cut: a thin red slash drawn fast and low across the monster; while it Bleeds the same red paper ribbons as Rend hang from the cut, one per turn left, one dropping at each tick",
+                Owns = true,
+                LeadOf = n => HemWind + HemStrike,
+                Hero = (fx, t, n) => fx.HemHero(n),
+                Land = (fx, t, e, b) => fx.HemLand(t, e, b),
+                Status = (fx, t, e) => fx.BleedRibbons(t, e, fx.ripAt),
             };
             Looks["iron_skin"] = new MoveLook
             {
