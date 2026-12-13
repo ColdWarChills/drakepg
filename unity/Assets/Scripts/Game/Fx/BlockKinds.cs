@@ -923,6 +923,102 @@ namespace Drakepg
             else haloOff = 0;
         }
 
+        // ------------------------------------------------------------------ Spark
+
+        static readonly float[] SparkGather = { .1f, .11f, .13f };
+        const float ZapFlight = .05f, ZapGap = .085f;
+        Vector2? zapFrom;
+
+        // A flick of the staff; crackles round its head while it gathers, then each hit is a bolt jumping on from the last.
+        void SparkHero(Foe t, int n)
+        {
+            int s = Sz(n);
+            float g = SparkGather[s];
+            int id = BlockLooks.Weight
+                ? Throw(g, .1f + .05f * s, .58f + .03f * s, .26f + .05f * s, 1 + s, 8 + 10 * s, 3 + 3 * s, 4 + 3 * s, .02f + .015f * s)
+                : Blow2("attack", g, .05f, .08f, 14 + 6 * s);
+            for (int i = 0; i < 2 + s; i++)
+                Anim.After(g * i / (2 + s), () =>
+                {
+                    if (id != gesture) return;
+                    var tip = Ends(out _, out var tp) ? tp : HandNow();
+                    Zap(tip, tip + Random.insideUnitCircle.normalized * Random.Range(26, 40), .6f, .07f, Fx.OrderFx + 3);
+                });
+            zapFrom = null;
+        }
+
+        /// <summary>A jagged paper bolt from `from` to `to`, gone in `life` seconds (it flickers over once).</summary>
+        void Zap(Vector2 from, Vector2 to, float thick, float life, int order)
+        {
+            // a long way is several short bolts end to end, bent at each joint (one stretched bolt reads as a thin wave)
+            float far = (to - from).magnitude;
+            if (far > 150)
+            {
+                int parts = Mathf.CeilToInt(far / 120);
+                var n = new Vector2(-(to - from).y, (to - from).x) / far;
+                var a = from;
+                for (int i = 1; i <= parts; i++)
+                {
+                    var b = i == parts ? to : Vector2.Lerp(from, to, i / (float)parts) + n * Random.Range(-26f, 26f);
+                    ZapPiece(a, b, thick, life, order);
+                    a = b;
+                }
+                return;
+            }
+            ZapPiece(from, to, thick, life, order);
+        }
+
+        void ZapPiece(Vector2 from, Vector2 to, float thick, float life, int order)
+        {
+            var dv = to - from;
+            float len = dv.magnitude / 100, deg = Mathf.Atan2(dv.y, dv.x) * Mathf.Rad2Deg;
+            float side = Random.value < .5f ? 1 : -1;
+            var rim = Take("zap_rim", 0xfaf4ff, 1, order);
+            var body = Take("zap", 0xa57cff, 1, order + 1);
+            foreach (var r in new[] { rim, body })
+            {
+                var me = r;
+                Play(me, life, u =>
+                {
+                    float flip = u < .5f ? side : -side;
+                    Place(me, from.x, from.y, deg, len, thick * flip * (u < .5f ? 1 : .8f));
+                    Alpha(me, u < .6f ? 1 : 1 - (u - .6f) / .4f);
+                });
+            }
+        }
+
+        void SparkFly(Foe t, BattleEvent e, Blow b, Action land)
+        {
+            // the first leaves the staff's head, or his hand while the head is still swung back behind him
+            var hand = HandNow();
+            var from = b.K == 0 || zapFrom == null ? (Ends(out _, out var tp) && tp.x > hand.x ? tp : hand) : zapFrom.Value;
+            float w = FoeWidth(t), h = Mathf.Min(80, t.Fig.TopY * .32f);
+            // the hits jump about the near half of its body, never twice in one spot
+            var to = new Vector2(t.X - w * Random.Range(.06f, .24f), t.Aim + (b.K % 2 == 0 ? -1 : 1) * Random.Range(.2f, 1f) * h);
+            Zap(from, to, b.K == 0 ? .9f : .75f, .12f, Fx.OrderFx + 3);
+            zapFrom = to;
+            Sfx.Play("zap");
+            Anim.After(ZapFlight, () =>
+            {
+                lastAt = to;
+                land();
+            });
+        }
+
+        void SparkLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            var at = lastAt;
+            t.Paper?.Hit(at.x, at.y, b.Last ? .2f + .2f * s : .12f, "energy");
+            Core(at.x, at.y, b.Last ? .36f * FlashOf[s] : .24f, 0xf3e8ff);
+            // forks off the spot where it bit
+            for (int i = 0; i < (b.Last ? 3 + s : 2); i++)
+                Zap(at, at + Random.insideUnitCircle.normalized * Random.Range(30, 50 + 15 * s), .5f, .08f, Fx.OrderFx + 3);
+            Sparks(at.x, at.y, b.Last ? 4 + 3 * s : 2, 200, 90, 0xe6d6ff, 700);
+            Scraps(at.x, at.y, BitsOf(t), b.Last ? 3 + 3 * s : 1, -10, 60, 260 + 80 * s);
+            Takes(t, b, 0xf3e8ff, b.Last);
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static void Kinds()
@@ -976,6 +1072,17 @@ namespace Drakepg
                 Plays = "he gathers and roars up: gold and orange paper rays burst from his head (more and longer for a bigger run), the monster flinches; a gold sunburst turns behind his head while the war cry lasts",
                 Owns = true,
                 Hero = (fx, t, n) => fx.ShoutHero(t, n),
+            };
+            Looks["spark"] = new MoveLook
+            {
+                Plays = "a flick of the staff with crackles round its head; one jagged paper bolt per hit, each jumping on from where the last bit, forks off every spot",
+                Owns = true, OwnFlight = true,
+                LeadOf = n => SparkGather[Sz(n)] + ZapFlight,
+                Gap = ZapGap,
+                Flight = ZapFlight,
+                Hero = (fx, t, n) => fx.SparkHero(t, n),
+                Fly = (fx, t, e, b, land) => fx.SparkFly(t, e, b, land),
+                Land = (fx, t, e, b) => fx.SparkLand(t, e, b),
             };
         }
     }
