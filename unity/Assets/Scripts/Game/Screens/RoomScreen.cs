@@ -710,7 +710,7 @@ namespace Drakepg
             Fonts.Title(title);
             var element = s.Element != null && s.Element != "weapon" ? $"  ·  {Db.Data.ElementLabels[s.Element]}" : "";
             var cd = s.Cooldown > 0 ? $"  ·  cooldown {s.Cooldown}" : "";
-            Ui.Text(box, w / 2, 282, $"{s.MpCost} MP{element}{cd}", 16, Palette.TextDim, false, 0.5f, 0.5f);
+            Ui.Text(box, w / 2, 282, BlockMode.Fights ? (element + cd).TrimStart(' ', '·') : $"{s.MpCost} MP{element}{cd}", 16, Palette.TextDim, false, 0.5f, 0.5f);
             // What it does and when to press it (from its kind), and a note when the battle slots are full: stacked, so a
             // two-line description pushes the rest down.
             var lines = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -935,7 +935,7 @@ namespace Drakepg
                 SpringMimic(c);
                 return;
             }
-            var rewards = Monsters.RollChestLoot(Db.Zone(room.ZoneId), Rng, Features.SigilCap(P) != null, Features.On(P, "materials"), Features.SigilCap(P) ?? "eclipse");
+            var rewards = Monsters.RollChestLoot(Db.Zone(room.ZoneId), Rng, Features.SigilCap(P) != null, Features.On(P, "materials"), Features.SigilCap(P) ?? "eclipse", BlockMode.Fights);
             var book = c.Data.Book != null ? Books.ChestBook(P, room) : null;
             if (book != null) rewards.Items.Add(new ItemGrant { ItemId = book });
             PlayLog.Cause("chest");
@@ -3203,6 +3203,7 @@ namespace Drakepg
                 {
                     var old = P;
                     var fresh = Player.CreateNew(old.Name, old.Data.ClassId);
+                    if (BlockMode.Fights) CreateScreen.SwapStartMana(fresh);
                     Session.Start(fresh, true);
                     Saves.Save(fresh);
                     leaving = true;

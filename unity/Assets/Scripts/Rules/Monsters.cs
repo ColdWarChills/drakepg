@@ -171,7 +171,8 @@ namespace Drakepg.Rules
             return rng.Chance(B.Chest.MimicChance);
         }
 
-        public static Rewards RollChestLoot(ZoneDef zone, IRng rng, bool extras = true, bool withMaterials = true, string cap = "eclipse")
+        /// <param name="noMana">The hero's fights are block fights: a mana potion comes as a health potion (Items.SwapMana).</param>
+        public static Rewards RollChestLoot(ZoneDef zone, IRng rng, bool extras = true, bool withMaterials = true, string cap = "eclipse", bool noMana = false)
         {
             var level = ZoneLevel(zone);
             var items = new List<ItemGrant>();
@@ -187,7 +188,9 @@ namespace Drakepg.Rules
             var table = ZoneLootTable(zone);
             var gear = table != null ? Loot.RollLoot(table, "chest", rng, 0, extras, null, cap) : null;
             if (gear != null) items.Add(gear.Grant);
-            return new Rewards { Xp = 0, Gold = rng.RandInt(8, 14) * level * Cheats.Rates, Items = items };
+            var r = new Rewards { Xp = 0, Gold = rng.RandInt(8, 14) * level * Cheats.Rates, Items = items };
+            if (noMana) Items.SwapMana(r);
+            return r;
         }
 
         public static MonsterDef MakeMimic(ZoneDef zone, IRng rng)
