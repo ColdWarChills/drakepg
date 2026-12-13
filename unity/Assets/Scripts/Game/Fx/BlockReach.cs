@@ -29,20 +29,22 @@ namespace Drakepg
         float HeroAt => home + heroShift + dash;
 
         // Kinds whose own look takes him to the monster and back (Assassinate's smoke): no leap added.
-        static readonly HashSet<string> OwnTravel = new HashSet<string> { "assassinate" };
+        static readonly HashSet<string> OwnTravel = new HashSet<string> { "assassinate", "shadowstep" };
         // Kinds struck by his own hand though their hits reach on down the line (Strike's cut goes through): he steps in
         // for these too. A block that flies (a thrown sun, a bolt) or is through or far by any other means stays put.
         static readonly HashSet<string> HandStruck = new HashSet<string> { "strike" };
 
         /// <summary>
-        /// A kind's run begins (events[i]): if he stands far and it is a near block that strikes, he leaps in to the melee
+        /// A kind's run or a Special begins (events[i]): if he stands far and it is a near one that strikes, he leaps in to the melee
         /// spot before its first blow lands (at most 0.12 s, less if the blow comes sooner). True when he did.
         /// </summary>
         bool StepIn(List<BattleEvent> events, int i, string kindId, MoveLook look, int runN)
         {
             float by = MeleeSpot - home;
-            if (!farStand || by <= 0 || kindId == null || OwnTravel.Contains(kindId) || f.Kit?.Kinds == null) return false;
-            var kind = f.Kit.Kinds.FirstOrDefault(x => x != null && x.Id == kindId);
+            if (!farStand || by <= 0 || kindId == null || OwnTravel.Contains(kindId) || f.Kit == null) return false;
+            // a kind of the build, or its Special (a near Special is played at the monster as a near kind is)
+            var kind = f.Kit.Kinds?.FirstOrDefault(x => x != null && x.Id == kindId)
+                ?? (f.Kit.Special != null && f.Kit.Special.Id == kindId ? f.Kit.Special : null);
             if (kind == null || look?.OwnFlight == true) return false;
             if ((kind.Reach ?? "near") != "near" && !HandStruck.Contains(kindId)) return false;
             if (!Strikes(events, i)) return false;

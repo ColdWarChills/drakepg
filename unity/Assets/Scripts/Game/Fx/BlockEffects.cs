@@ -531,7 +531,7 @@ namespace Drakepg
                         for (int p = 0; p < countAt.Length; p++) countAt[p] = HitsAfter(events, i, p);
                         count = countAt[0];
                         // A deep look plays the hero's own blow and puts its freeze and shake on the impact, not the click.
-                        if (e.Kind == "run" && StepIn(events, i, id, look, runN)) stepped = true;
+                        if (StepIn(events, i, id, look, runN)) stepped = true;
                         if (look?.Hero != null) look.Hero(this, at, runN);
                         else if (BlockLooks.Weight) BodyFor(id, e.Kind == "special", runN, big, look);
                         else Gesture(big);

@@ -375,17 +375,20 @@ namespace Drakepg.EditorTools
         /// outcome, any stage-against-rules line warning or error met on the way, the farthest leap in and the late blows.
         /// It writes a new save: put his back after.
         /// </summary>
-        public static string MapRun(string cls, string wield, string monster, string zone, string room)
+        public static string MapRun(string cls, string wield, string monster, string zone, string room, string dir = null)
         {
             if (running) return "already running";
             Drive.NewGame(cls);
             Drive.Wield(wield);
-            GameRoot.I.StartCoroutine(MapLoop(monster, zone, room));
+            GameRoot.I.StartCoroutine(MapLoop(monster, zone, room, dir));
             return "map fight starting";
         }
 
-        static IEnumerator MapLoop(string monster, string zone, string room)
+        static IEnumerator MapLoop(string monster, string zone, string room, string dir)
         {
+            if (dir != null) System.IO.Directory.CreateDirectory(dir);
+            int shot = 0;
+            float nextShot = 0;
             running = true;
             MapLog = "";
             var heard = new List<string>();
@@ -413,6 +416,15 @@ namespace Drakepg.EditorTools
                 bool ended = (bool)typeof(BlockBattleScreen).GetField("ended", Any).GetValue(bs);
                 if (ended) break;
                 if (bs.InputEnabled) { act(() => { b.Act(bs.Fight); plays++; return true; }); }
+                // a frame every fifth of a second of the fight, for a look (`dir`)
+                if (dir != null && guard >= nextShot)
+                {
+                    nextShot = guard + .2f;
+                    yield return new WaitForEndOfFrame();
+                    var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, $"m{shot++:000}.jpg"), tex.EncodeToJPG(90));
+                    UnityEngine.Object.Destroy(tex);
+                }
                 yield return null;
             }
             MapLog += $"ended after {bs.Fight.Time:0.0}s, {plays} plays, won {bs.Fight.Won}, beaten {bs.Fight.Beaten}; ";
