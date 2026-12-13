@@ -165,6 +165,19 @@ NEW = {
                            "and a leather-wrapped grip, shown alone as a game item."),
     "wpn_worn_staff": ("9:16", "A single worn wooden apprentice staff, a simple straight shaft with a knotted top and "
                        "a small cloth wrap, shown alone as a game item."),
+    # The weapon kinds of docs/BOOKS_SPEC.md section 4 (2026-12-13): darts first, then the maul and the orb.
+    "wpn_darts": ("9:16", "Three separate short stubby throwing darts held together in a fan, as if gripped between the "
+                  "fingers: the three darts cross each other near their back ends and spread apart toward their "
+                  "points; they are not joined. Each dart, from top to bottom: a big dark iron leaf-shaped point, a "
+                  "short thick round light wooden shaft, and at its very back end a big bright red feather fletching "
+                  "with three vanes. Bold, chunky, readable shapes, shown alone as a game item."),
+    "wpn_maul": ("9:16", "A single heavy war maul with a huge head: a big plain square block of dark iron, as wide as it "
+                 "is tall, banded with a strip of brass, taking up the top third of the weapon, on a short thick "
+                 "wooden haft wrapped in leather, just long enough for two fists. Bold, chunky, readable shapes, shown "
+                 "alone as a game item."),
+    "wpn_orb": ("9:16", "A single magic orb: a round clear glass ball with swirls of blue and pale violet paper ribbons "
+                "curling inside it, held in a small dark wooden cup with a short stub handle below it. Bold, simple, "
+                "readable shapes, shown alone as a game item."),
     "wpn_rusty_dagger": ("9:16", "A single short dagger with a slightly rusty blade, a plain crossguard and a cord-"
                          "wrapped grip, shown alone as a game item."),
     "wpn_iron_sword": ("9:16", "A single sturdy iron sword with a straight blade, a squared crossguard and a leather "
