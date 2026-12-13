@@ -70,7 +70,7 @@ namespace Drakepg
         /// Make `fig`'s picture paper. `heightPx`: the biggest it is ever drawn on screen (the fold canvas is made that
         /// big). Null for a figure without art, or where the shaders can't run.
         /// </summary>
-        public static Paper Attach(Figure fig, float heightPx)
+        public static Paper Attach(Figure fig, float heightPx, bool prepareFold = true)
         {
             var r = fig != null ? fig.Body : null;
             if (r == null || r.sprite == null || r.sprite.texture == null) return null;
@@ -83,11 +83,11 @@ namespace Drakepg
             if (foldShader == null) foldShader = Resources.Load<Shader>("Fx/PaperFold");
             if (foldShader == null || !foldShader.isSupported) return null;
             var p = fig.gameObject.AddComponent<Paper>();
-            p.Init(r, fig.Bend, heightPx);
+            p.Init(r, fig.Bend, heightPx, prepareFold);
             return p;
         }
 
-        void Init(SpriteRenderer r, Bend b, float h)
+        void Init(SpriteRenderer r, Bend b, float h, bool prepareFold)
         {
             body = r;
             bend = b;
@@ -105,7 +105,8 @@ namespace Drakepg
             InitElements();
             r.sharedMaterial = live;
             Push();
-            StartPrebuild();
+            // Block fights can choose the impact mesh, which has its own creases.
+            if (prepareFold) StartPrebuild();
         }
 
         float R() => (float)rng.NextDouble();

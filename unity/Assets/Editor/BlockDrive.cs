@@ -574,7 +574,7 @@ namespace Drakepg.EditorTools
 
         public static string BatchLog = "";
         /// <summary>The kill style a batch goes back to (the default kept in BlockLooks).</summary>
-        const int BlockLooksKill = 1;
+        const int BlockLooksKill = BlockLooks.DefaultKill;
         static bool hitSlow, hitSwing;
         static FieldInfo LateField => typeof(BlockBattleScreen).Assembly.GetType("Drakepg.BlockEffects")?.GetField("LateBlows", BindingFlags.Static | BindingFlags.Public);
 

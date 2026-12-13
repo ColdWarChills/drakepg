@@ -132,6 +132,7 @@ namespace Drakepg
         {
             var fig = t.Fig;
             t.Fallen = true;
+            if (FoldOut(t, quick: false)) return;
             if (!endFight && !BlockLooks.Old && Fall2(t)) return;
             DropStuck(t);
             Stun(t, 60);

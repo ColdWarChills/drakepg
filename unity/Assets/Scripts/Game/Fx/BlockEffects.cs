@@ -27,6 +27,14 @@ namespace Drakepg
             public MonsterDef Def;
             public Figure Fig;
             public Paper Paper;
+            public PaperImpactMesh Stock;
+            public int InFlight;
+            public Action Finish;
+            public void OnLanded(Action action)
+            {
+                if (InFlight == 0) action();
+                else Finish = action;
+            }
             public Fx.StatusLooks Looks;
             public float Scale, Aim, X = Target, Lean, Tilt, Recoil, Knock, Lunge, Squash, Off;
             // The next one of a chain, walking in (a death seen in the same frame, before its batch, never walks the fallen one off).
@@ -96,7 +104,7 @@ namespace Drakepg
             t.Fig.SetLight(light);
             t.Fig.EnableBend();
             t.Aim = Ground - t.Fig.TopY * .54f;
-            t.Paper = Paper.On ? Paper.Attach(t.Fig, t.Fig.TopY * 2.6f) : null;
+            t.Paper = Paper.On ? Paper.Attach(t.Fig, t.Fig.TopY * 2.6f, !CanFold) : null;
             t.Looks = new Fx.StatusLooks(world);
             charged = false;
             windLean = 0;
@@ -299,6 +307,8 @@ namespace Drakepg
                             }
                             if (e.Success) Ui.FloatText(home - 104, chest - 70, "Flow +15%", Design.Hex(0xffdf83), 25, jitterX: 0);
                         }
+                        if (Printed && id == "guard")
+                            Sheet("Aegis", home + 65, chest, 103 + runN * 25, .48f, aspect: 1.12f);
                         look?.Start?.Invoke(this, at, e, big);
                         break;
                     case "miss":
@@ -329,7 +339,19 @@ namespace Drakepg
                             var ev0 = e;
                             var tg = at;
                             var mv0 = look;
-                            void Land() => Impact(tg, ev0, mv0, blow, frac0, hold);
+                            // A tween launched by another tween starts next frame. Its arrival can follow
+                            // the predicted time at low fps, so the outgoing figure waits for actual contact.
+                            tg.InFlight++;
+                            void Land()
+                            {
+                                Impact(tg, ev0, mv0, blow, frac0, hold);
+                                if (--tg.InFlight == 0 && tg.Finish != null)
+                                {
+                                    var finish = tg.Finish;
+                                    tg.Finish = null;
+                                    finish();
+                                }
+                            }
                             if (look.Fly != null)
                             {
                                 float launch = Mathf.Max(0, delay - look.Flight);
@@ -353,10 +375,11 @@ namespace Drakepg
                         var ev = e;
                         var target = at;
                         var mv = look;
+                        var skill = id;
                         bool b = big;
                         double bon = bonus;
-                        if (delay <= 0) Impact(target, ev, mv, b, bon, frac);
-                        else Anim.After(delay, () => Impact(target, ev, mv, b, bon, frac));
+                        if (delay <= 0) Impact(target, ev, mv, b, bon, frac, skill);
+                        else Anim.After(delay, () => Impact(target, ev, mv, b, bon, frac, skill));
                         break;
                     case "status":
                         if (before || e.Target != "enemy" || !at.Down) Applied(e, e.Target == "enemy" ? at : null, last, id);
@@ -368,6 +391,8 @@ namespace Drakepg
                         Stagger(at, e);
                         break;
                     case "heal":
+                        if (Printed && e.Hp > 0)
+                            Sheet("Crystal", home, chest, 227, .43f, dye: 0x98ff9b, reverse: true);
                         Fx.HealSparkles(world, home, Ground);
                         Fx.HealPluses(world, home, Ground, 0x91f58a);
                         Ui.FloatText(home, chest, e.Hp > 0 ? $"+{e.Hp}" : "Full HP", Design.Hex(0xbaff97));
@@ -390,11 +415,13 @@ namespace Drakepg
                         }
                         break;
                     case "defend":
+                        if (Printed) Sheet("Aegis", home + 60, chest, 142, .51f, aspect: 1.12f);
                         Fx.Aura(world, home, Ground, 0x89eaff);
                         Fx.CastCircle(world, home, Ground, 0x89eaff, 500);
                         Sfx.Play("equip");
                         break;
                     case "clean":
+                        if (Printed) Sheet("Crystal", home + 60, chest, 235, .31f);
                         Fx.Deflect(world, home + 45, chest, -1, 0x95edff);
                         Fan(home, chest, 0x9df6ff, 10);
                         Ui.FloatText(home, chest - 50, "Clean block!", Ice, 27);
@@ -444,7 +471,7 @@ namespace Drakepg
         }
 
         // One of the hero's hits landing on `t` (it may be going down already: its own figure, never the next one's).
-        void Impact(Foe t, BattleEvent e, MoveLook look, bool big, double bonus, float frac)
+        void Impact(Foe t, BattleEvent e, MoveLook look, bool big, double bonus, float frac, string skill)
         {
             if (t.Fig == null) return;
             float x = t.X, y = t.Aim;
@@ -458,9 +485,10 @@ namespace Drakepg
                 if (e.Element != null) Fx.ElementBurst(world, x, y, e.Element, big ? 1 : .48f);
                 else if (!ranged || e.MoveId == "block") Fx.Slash(world, x, y, 1, e.Move == "Poison" ? 0xaaff75 : 0xffeaae, Random.Range(-34, 34), big);
             }
-            if (big) Fx.CritFlare(world, x, y, 0xffda73);
+            if (Printed && e.Damage > 0) OtherPaper(t, skill, big, e.Crit);
+            else if (big) Fx.CritFlare(world, x, y, 0xffda73);
             Fx.HitSparks(world, x, y, e.DamageType == "magic", e.Crit);
-            Fx.WhiteFlash(t.Fig, big ? 110 : 55);
+            Fx.WhiteFlash(t.Fig, Printed ? 28 : big ? 110 : 55);
             // A hit that did nothing says why, never a bare "0": the foe's resist ate it.
             string said = e.Absorbed ? "Absorbed" : e.Damage >= .5 ? e.Damage.ToString("0") : "Resisted";
             Ui.FloatText(x, y - 28, said, e.Crit ? Design.Hex(0xffca49) : Felt.Cream,
@@ -508,7 +536,8 @@ namespace Drakepg
                 said.Length > 4 ? null : e.Payoff != null ? Db.Status(e.Payoff)?.Name ?? e.Payoff : e.Crit ? "Critical" : null,
                 207, (lane++ % 3 - 1) * 42);
             if (!b.Last) return;
-            Sfx.Play(b.Big || e.Crit ? "crit" : look == LookOf("fire") ? "explode" : "slash");
+            if (Printed && e.Damage > 0) Sfx.Play(b.Big || e.Crit ? "paper_crush" : "paper_light");
+            else Sfx.Play(b.Big || e.Crit ? "crit" : look == LookOf("fire") ? "explode" : "slash");
         }
 
         // A status landing: chevrons up or down over the one it lands on (as it lands: after the move's last hit), the
@@ -573,7 +602,7 @@ namespace Drakepg
             foe.Off = Design.Width + FoeWidth(foe) / 2 + 40 - Target;
             foe.Fig.SetFeet(Target + foe.Off, Ground);
             // A new kill starts on its last impact (a run of five knives lands its last at about 0.35 s); the old waits at most 0.3 s.
-            Anim.After(BlockLooks.Old ? Mathf.Min(after, .3f) : Mathf.Min(after + .02f, .5f), () => ChainDeath(t));
+            Anim.After(BlockLooks.Old ? Mathf.Min(after, .3f) : Mathf.Min(after + .02f, .5f), () => t.OnLanded(() => ChainDeath(t)));
         }
 
         /// <summary>
@@ -597,8 +626,8 @@ namespace Drakepg
             var t = foe;
             t.Down = true;
             float wait = wonDelay + (BlockLooks.Old ? 0 : .02f);
-            if (end) Anim.After(wait, () => LastBlow(t));
-            else Anim.After(wait, () => { Sfx.Play("victory"); FullDeath(t, false); });
+            if (end) Anim.After(wait, () => t.OnLanded(() => LastBlow(t)));
+            else Anim.After(wait, () => t.OnLanded(() => { Sfx.Play("victory"); FullDeath(t, false); }));
             return wait + (end ? 2.7f : 1.14f);
         }
     }

@@ -35,7 +35,9 @@ namespace Drakepg
         {
             var fig = t.Fig;
             var body = fig != null ? fig.Body : null;
-            if (body == null || body.sprite == null || CutMat() == null) return false;
+            if (body == null || body.sprite == null) return false;
+            if (FoldOut(t, quick: true)) return true;
+            if (CutMat() == null) return false;
             DropStuck(t);
             t.Looks.Clear("enemy");
             Sfx.Play("crit");

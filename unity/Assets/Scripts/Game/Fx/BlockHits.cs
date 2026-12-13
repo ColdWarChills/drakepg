@@ -16,8 +16,10 @@ namespace Drakepg
         public static bool Old;
         /// <summary>Versions tried: the warrior's Strike, the mage's Fire, the rogue's Knives (1 = the one kept).</summary>
         public static int Slash = 1, Bolt = 1, Throw = 1;
-        /// <summary>How an ordinary monster falls: 1 cut in two along the blow, 2 knocked off the top right, spinning.</summary>
-        public static int Kill = 1;
+        /// <summary>How an ordinary monster falls: 1 cut, 2 knocked away, 3 folded on the last blow.</summary>
+        public const int DefaultKill = 3;
+        public static int Kill = DefaultKill;
+        public static bool Paper = true;
     }
 
     /// <summary>
@@ -144,6 +146,7 @@ namespace Drakepg
                          "scrap0", "scrap1", "scrap2", "knife", "knife_stuck", "bolt" })
                 Fx.BlockArt(key);
             CutMat();
+            if (Printed) foreach (var sheet in sheets) Book(sheet);
             var warm = new List<SpriteRenderer>();
             for (int i = 0; i < 24; i++) warm.Add(Take("dot", 0xffffff));
             foreach (var r in warm) Give(r);
@@ -404,16 +407,19 @@ namespace Drakepg
         {
             lungeAge += dt;
             float a = lungeAge, w = lungeWind, s = lungeStrike;
-            if (a < w) return -lungeAmp * .14f * Mathf.Sin(a / w * Mathf.PI * .5f);
+            float pull = Printed ? .32f : .14f;
+            if (a < w) return -lungeAmp * pull * Mathf.Sin(a / w * Mathf.PI * .5f);
             if (a < w + s)
             {
                 float u = (a - w) / s;
-                return lungeAmp * Mathf.Lerp(-.14f, 1, u * u * (3 - 2 * u));
+                return lungeAmp * Mathf.Lerp(-pull, 1, u * u * (3 - 2 * u));
             }
             float b = a - w - s;
             if (b < .08f) return lungeAmp;
             float r = Mathf.Clamp01((b - .08f) / .32f);
-            return lungeAmp * (1 - r * r * (3 - 2 * r));
+            // A small overshoot as the front foot takes the body's weight.
+            float follow = Printed ? .095f * Mathf.Sin(Mathf.PI * 2 * r) : 0;
+            return lungeAmp * (1 - r * r * (3 - 2 * r) + follow);
         }
 
         /// <summary>The doll's own move on new timing: wind-up, a quick strike, held at the impact, then recover.</summary>
@@ -549,7 +555,11 @@ namespace Drakepg
         {
             int s = Sz(n);
             float w = SlashWind[s];
-            int id = Blow2("attack", w, SlashStrike, .07f, 34 + 12 * s);
+            int id = Blow2("attack", w, SlashStrike, Printed ? .046f + .015f * s : .07f, 34 + 12 * s);
+            if (Printed && s > 0) Anim.After(w, () =>
+            {
+                if (id == gesture) Fx.Dust(world, home - 27, Ground, 3 + s);
+            });
             // A glint on the blade as it is raised: the wind-up the eye catches.
             Anim.After(w * .6f, () =>
             {
@@ -644,7 +654,16 @@ namespace Drakepg
             const float cut = 32;
             t.Paper?.Hit(x + 20, y, .3f + .25f * s, e.Element);
             Core(x, y, .55f * f);
-            // The shaped flash: a crescent of the cut, a pale rim round it, a white line inside.
+            if (Printed && e.Damage > 0) StrikePaper(t, x, y, s);
+            else ClassicCut(x, y, cut, f);
+            // Bits along the blow: paper scraps in its colours and a few hard sparks.
+            Scraps(x + 20, y, BitsOf(t), 6 + 5 * s, cut, 34, 380 + 140 * s);
+            Sparks(x + 10, y, 4 + 3 * s, cut, 22, 0xffe08a, 900 + 250 * s);
+            MarkCut(t, b, x, y, cut, s);
+        }
+
+        void ClassicCut(float x, float y, float cut, float f)
+        {
             var rim = Take("crescent_rim", 0xfff6e2, 1, Fx.OrderFx + 1);
             var main = Take("crescent", BlockLooks.Slash == 2 ? 0xfff0c8 : 0xffb93a, 1, Fx.OrderFx + 2);
             var core = Take("crescent_core", 0xffffff, 1, Fx.OrderFx + 3);
@@ -662,9 +681,10 @@ namespace Drakepg
                         sc * thin, sc);
                 });
             }
-            // Bits along the blow: paper scraps in its colours and a few hard sparks.
-            Scraps(x + 20, y, BitsOf(t), 6 + 5 * s, cut, 34, 380 + 140 * s);
-            Sparks(x + 10, y, 4 + 3 * s, cut, 22, 0xffe08a, 900 + 250 * s);
+        }
+
+        void MarkCut(Foe t, Blow b, float x, float y, float cut, int s)
+        {
             // What lingers: the cut left on the body for a moment.
             var mark = new Stuck { R = Take("slit", 0x3a1c16, 1, Fx.OrderFx - 3), Under = Take("slit_rim", 0xfff3dc, 1, Fx.OrderFx - 4), Angle = cut + Random.Range(-6, 6f),
                 Life = .55f, Sx = .55f + .2f * s, Sy = 1.5f + .3f * s };
@@ -675,7 +695,7 @@ namespace Drakepg
         // ------------------------------------------------------------------ the bolt (the mage's Fire)
 
         static readonly float[] Gather = { .13f, .15f, .19f };
-        const float BoltFlight = .16f;
+        const float BoltFlight = .222f;
 
         void BoltHero(Foe t, int n)
         {
@@ -719,16 +739,27 @@ namespace Drakepg
         {
             int s = b.S;
             var from = Ends(out _, out var tip) ? tip : Hand;
-            var bolt = Take("bolt", 0xffffff, 1, Fx.OrderFx + 3);
+            var bird = Printed ? Book("Crane") : null;
+            var bolt = bird == null ? Take("bolt", 0xffffff, 1, Fx.OrderFx + 3)
+                : Take(bird[0], 0xffffff, 1, Fx.OrderFx + 3, Fx.AlphaMaterial);
             var rib = TakeRibbon();
             rib.Look(0xff6a1f, 0xffbf3a, 0xfff3dc, -.45f, .45f, .22f, true, Fx.OrderFx + 2);
             var trail = new List<Vector2>();
             float sc = 1 + .3f * s, lastEmber = 0;
             Sfx.Play("fireball");
-            Fly(from, t, new Vector2(-FoeWidth(t) * .2f, 0), BoltFlight, 16, (p, heading, u) =>
+            Fly(from, t, new Vector2(-FoeWidth(t) * .2f, 0), BoltFlight, Printed ? 33 + s * 12 : 16, (p, heading, u) =>
             {
                 float flick = 1 + .07f * Mathf.Sin(u * 60);
-                Place(bolt, p.x, p.y, heading, sc * flick, sc / flick);
+                if (bird != null)
+                {
+                    bolt.sprite = bird[Mathf.Min(15, (int)(u * 16))];
+                    float scale = .94f + .44f * s;
+                    var tangent = new Vector2(Mathf.Cos(heading * Mathf.Deg2Rad), Mathf.Sin(heading * Mathf.Deg2Rad));
+                    var center = p - tangent * (36 * scale);
+                    Place(bolt, center.x, center.y, heading + 5, scale * flick, scale / flick);
+                    p = center - tangent * 12;
+                }
+                else Place(bolt, p.x, p.y, heading, sc * flick, sc / flick);
                 trail.Add(p);
                 // a short tail: the last ~120 px of its way
                 while (trail.Count > 2 && (trail[trail.Count - 1] - trail[1]).magnitude > 120) trail.RemoveAt(0);
@@ -763,8 +794,14 @@ namespace Drakepg
             float f = FlashOf[s];
             float x = t.X - FoeWidth(t) * .2f, y = t.Aim;
             t.Paper?.Hit(x + 15, y, .3f + .25f * s, "fire");
-            Core(x, y, .6f * f, 0xfff0a8);
-            // The shaped flash: a burst of flame petals in three tones, popping and turning away.
+            Core(x, y, (Printed ? .47f : .6f) * f, 0xfff0a8);
+            if (Printed && e.Damage > 0) BurstPaper(t, x, y, s);
+            else ClassicFlame(x, y, f);
+            Embers(t, b, s, x, y);
+        }
+
+        void ClassicFlame(float x, float y, float f)
+        {
             var layers = new[] { Take("petals", 0xfff3dc, 1, Fx.OrderFx + 1), Take("petals", 0xff5f1f, 1, Fx.OrderFx + 2), Take("petals", 0xffb52e, 1, Fx.OrderFx + 3) };
             float[] size = { 1.16f, 1, .62f }, turn = { 12, 18, -30 };
             float spin0 = Random.Range(0, 45f);
@@ -779,6 +816,10 @@ namespace Drakepg
                     Place(r, x + 18 * u, y - 10 * u, spin0 + tn * u, sz * sc, sz * sc);
                 });
             }
+        }
+
+        void Embers(Foe t, Blow b, int s, float x, float y)
+        {
             // Bits: embers and scraps thrown on along the bolt's way.
             Fx.BlockBurst(world, x, y, "dot", 7 + 5 * s, new Fx.Emit
             {
@@ -868,8 +909,13 @@ namespace Drakepg
             // What lingers: the knife, stuck where it landed.
             var stuck = new Stuck { R = Take("knife_stuck", 0xffffff, 1, Fx.OrderFx - 1), Angle = dir + Random.Range(-9, 9f), Knife = true };
             Stick(t, stuck, at.x - 8 * Mathf.Cos(dir * Mathf.Deg2Rad), at.y - 8 * Mathf.Sin(dir * Mathf.Deg2Rad));
+            if (Printed && b.Last && e.Damage > 0)
+            {
+                Buckle(t, .44f + s * .22f, -.21f);
+                if (s > 0) Sheet("Crystal", at.x, at.y, 98 + 44 * s, .23f, angle: dir, dye: 0xe9caff);
+            }
             Takes(t, b, 0xf2f8ff, b.Last);
-            Sfx.Play(b.Last ? "slash" : "hit");
+            if (!Printed || !b.Last) Sfx.Play(b.Last ? "slash" : "hit");
         }
 
         // ------------------------------------------------------------------ the table entries
@@ -889,7 +935,7 @@ namespace Drakepg
             };
             Looks["fire"] = new MoveLook
             {
-                Plays = "a flame gathers at the staff's head, a fire bolt flies; a burst of flame petals, embers, scraps, smoke, a scorch",
+                Plays = "a flame gathers at the staff's head and launches a folded bird into a burst of fire, embers and scorched paper",
                 Owns = true, OwnFlight = true,
                 LeadOf = n => Gather[Sz(n)] + BoltFlight,
                 Flight = BoltFlight,

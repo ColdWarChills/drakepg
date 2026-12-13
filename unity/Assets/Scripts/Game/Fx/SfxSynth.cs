@@ -396,10 +396,12 @@ namespace Drakepg
                 case "slash":
                     m.Hiss(0, 0.16, 0.5, Pass.Bandpass, 5000 * v, 900, 2);
                     return true;
+                case "paper_light":
                 case "hit":
                     m.Tone(0, Wave.Sine, 160 * v, 50, 0.16, 0.7);
                     m.Hiss(0, 0.09, 0.45, Pass.Lowpass, 3000, 400);
                     return true;
+                case "paper_crush":
                 case "crit":
                     m.Tone(0, Wave.Sine, 200 * v, 40, 0.28, 0.9);
                     m.Tone(0, Wave.Square, 1300, 600, 0.12, 0.12);
@@ -532,6 +534,7 @@ namespace Drakepg
                     m.Hiss(0, 0.24, 0.3, Pass.Bandpass, 1500 * v, 4200, 1.3);
                     m.Hiss(0.03, 0.2, 0.12, Pass.Highpass, 4000, 8000);
                     return true;
+                case "paper_land":
                 case "thud":
                     // A body hitting the ground.
                     m.Tone(0, Wave.Sine, 95 * v, 38, 0.32, 0.9);
