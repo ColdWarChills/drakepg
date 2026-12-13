@@ -16586,7 +16586,7 @@
       "id": "sunder",
       "name": "Sunder",
       "icon": "skill_sunder",
-      "dye": 14701898,
+      "dye": 15040424,
       "text": "A run of 2 may Expose the foe, a run of 3 always does.",
       "power": [
        0.24,
@@ -16623,6 +16623,61 @@
        1.5,
        3.5
       ]
+     },
+     {
+      "id": "rend",
+      "name": "Rend",
+      "icon": "bk_rend",
+      "dye": 16172982,
+      "text": "Runs may Bleed the foe; harder on an Exposed foe.",
+      "power": [
+       0.26,
+       0.63,
+       1.15
+      ],
+      "status": "bleed",
+      "turns": [
+       3,
+       3,
+       3
+      ],
+      "odds": [
+       0,
+       0.5,
+       1
+      ],
+      "payoff": {
+       "status": "expose",
+       "bonus": 0.5
+      }
+     },
+     {
+      "id": "iron_skin",
+      "name": "Iron Skin",
+      "icon": "bk_iron_skin",
+      "dye": 14067578,
+      "text": "Runs of 2 or 3 harden you; harder on a Weakened foe.",
+      "power": [
+       0.18,
+       0.44,
+       0.82
+      ],
+      "status": "iron_skin",
+      "self": true,
+      "turns": [
+       1,
+       1,
+       2
+      ],
+      "odds": [
+       0,
+       0.65,
+       1
+      ],
+      "payoff": {
+       "status": "weaken",
+       "bonus": 0.5
+      }
      }
     ],
     "specials": [
@@ -16857,6 +16912,34 @@
        0.5,
        0.8
       ]
+     },
+     {
+      "id": "shadow_hex",
+      "name": "Shadow Hex",
+      "icon": "bk_shadow_hex",
+      "dye": 13220072,
+      "text": "Dark. Runs may rot the foe; harder on a Weakened foe.",
+      "power": [
+       0.26,
+       0.63,
+       1.15
+      ],
+      "element": "dark",
+      "status": "shadow_rot",
+      "turns": [
+       3,
+       3,
+       3
+      ],
+      "odds": [
+       0,
+       0.5,
+       1
+      ],
+      "payoff": {
+       "status": "weaken",
+       "bonus": 0.5
+      }
      }
     ],
     "specials": [
@@ -16928,6 +17011,33 @@
       "focus": [
        1
       ]
+     },
+     {
+      "id": "tidal_wave",
+      "name": "Tidal Wave",
+      "icon": "bk_tidal_wave",
+      "text": "A water hit that heals you and adds Regen; harder on a Burning foe.",
+      "pattern": [
+       2,
+       3,
+       2
+      ],
+      "power": [
+       1.6
+      ],
+      "element": "water",
+      "heal": [
+       0.21
+      ],
+      "status": "regen",
+      "self": true,
+      "turns": [
+       2
+      ],
+      "payoff": {
+       "status": "burn",
+       "bonus": 0.5
+      }
      }
     ],
     "weapons": [
@@ -17138,6 +17248,60 @@
        0.6,
        1
       ]
+     },
+     {
+      "id": "hemorrhage",
+      "name": "Hemorrhage",
+      "icon": "bk_hemorrhage",
+      "dye": 15255768,
+      "text": "A light hit that may Bleed the foe; harder on a Marked foe.",
+      "power": [
+       0.18,
+       0.44,
+       0.82
+      ],
+      "status": "bleed",
+      "turns": [
+       3,
+       3,
+       3
+      ],
+      "odds": [
+       0.25,
+       0.65,
+       1
+      ],
+      "payoff": {
+       "status": "marked",
+       "bonus": 0.5
+      }
+     },
+     {
+      "id": "assassinate",
+      "name": "Assassinate",
+      "icon": "bk_assassinate",
+      "dye": 15916192,
+      "text": "Runs may Mark the foe; harder on a Bleeding foe.",
+      "power": [
+       0.24,
+       0.58,
+       1.05
+      ],
+      "status": "marked",
+      "turns": [
+       2,
+       2,
+       2
+      ],
+      "odds": [
+       0,
+       0.5,
+       1
+      ],
+      "payoff": {
+       "status": "bleed",
+       "bonus": 0.5
+      }
      }
     ],
     "specials": [

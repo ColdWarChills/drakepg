@@ -69,11 +69,19 @@ export const BLOCKS = {
           power: light, guard: [0.65, 0.48, 0.35], status: 'weaken', turns: [2, 2, 2], odds: [0, 0, 1] },
         { id: 'shout', name: 'Shout', icon: 'skill_war_cry', dye: 0xffd66b, text: 'You hit 30% harder; a run of 3 heals you too.',
           status: 'war_cry', self: true, turns: [1, 2, 4], heal: [0, 0, 0.25] },
-        { id: 'sunder', name: 'Sunder', icon: 'skill_sunder', dye: 0xe0554a, text: 'A run of 2 may Expose the foe, a run of 3 always does.',
+        { id: 'sunder', name: 'Sunder', icon: 'skill_sunder', dye: 0xe57fa8, text: 'A run of 2 may Expose the foe, a run of 3 always does.',
           power: chip, status: 'expose', turns: [3, 3, 3], odds: sure },
         { id: 'bash', name: 'Bash', book: 'shield_bash', icon: 'skill_shield_bash', dye: 0x9d8fd8, text: 'Blunt. A run pushes the foe\'s cast back 1.5 or 3.5 s.',
           // Job 5: its own hits, chip x0.9 (was chip): with chip the plain bot won the tier II road 16 points more than the start.
           power: [0.22, 0.52, 0.95], blunt: true, delay: [0, 1.5, 3.5] },
+        // Batch 1 of docs/BOOKS_SPEC.md (pick of three only for now). Rend: Strike's numbers, Bleed in place of Shock.
+        { id: 'rend', name: 'Rend', icon: 'bk_rend', dye: 0xf6c7b6, text: 'Runs may Bleed the foe; harder on an Exposed foe.',
+          power: hit, status: 'bleed', turns: [3, 3, 3], odds: normal, payoff: { status: 'expose', bonus: 0.5 } },
+        // Iron Skin: Trick's hits, the hero takes 40% less while it lasts. Bots (chapter 1, in Shout's slot, 200 fights): Trick's
+        // turns and odds won the plain bot's Thornheart 18-21 points more than the start; 1 / 1 / 2 turns and no single-block
+        // chance keep it within 3.
+        { id: 'iron_skin', name: 'Iron Skin', icon: 'bk_iron_skin', dye: 0xd6a77a, text: 'Runs of 2 or 3 harden you; harder on a Weakened foe.',
+          power: light, status: 'iron_skin', self: true, turns: [1, 1, 2], odds: [0, 0.65, 1], payoff: { status: 'weaken', bonus: 0.5 } },
       ],
       specials: [
         // Both warrior Specials pay off on Expose (Sunder sets it up), like Ambush on Poison.
@@ -112,6 +120,9 @@ export const BLOCKS = {
           payoff: { status: 'burn', bonus: loop } },
         { id: 'spark', name: 'Spark', icon: 'skill_spark_chain', dye: 0xc8a2ff, text: 'Energy, 2 to 4 hits. Every run brings the next block sooner.',
           power: [0.13, 0.21, 0.29], hits: [2, 3, 4], element: 'energy', haste: rush },
+        // Batch 1: Fire's numbers in dark, Shadow Rot in place of Burn.
+        { id: 'shadow_hex', name: 'Shadow Hex', icon: 'bk_shadow_hex', dye: 0xc9b8e8, text: 'Dark. Runs may rot the foe; harder on a Weakened foe.',
+          power: hit, element: 'dark', status: 'shadow_rot', turns: [3, 3, 3], odds: normal, payoff: { status: 'weaken', bonus: 0.5 } },
       ],
       specials: [
         { id: 'firestorm', name: 'Firestorm', icon: 'skill_cataclysm', text: 'A fire hit that Burns and Weakens the foe.', pattern: [1, 2, 1], power: [1.6], element: 'fire',
@@ -122,6 +133,10 @@ export const BLOCKS = {
           status: 'chill', turns: [3], extra: { status: 'weaken', turns: 2 } },
         { id: 'meteor', name: 'Meteor', icon: 'skill_meteor', text: 'A big fire hit that Burns, and 1 s of Focus back.', pattern: [1, 2, 3], power: [1.85], element: 'fire',
           status: 'burn', turns: [3], focus: [1] },
+        // Batch 1: Firestorm's hit in water, Support's run-of-2 heal, then Regen.
+        { id: 'tidal_wave', name: 'Tidal Wave', icon: 'bk_tidal_wave', text: 'A water hit that heals you and adds Regen; harder on a Burning foe.',
+          pattern: [2, 3, 2], power: [1.6], element: 'water', heal: [0.21], status: 'regen', self: true, turns: [2],
+          payoff: { status: 'burn', bonus: 0.5 } },
       ],
       weapons: [
         { id: 'staff', name: 'Staff', item: 'worn_staff', icon: 'spark', text: 'A bolt that lands brings the next block sooner.', swing: 2.4, power: 0.27, boltHaste: true },
@@ -150,6 +165,13 @@ export const BLOCKS = {
           power: [0.13, 0.21, 0.23], hits: [2, 3, 5], haste: rush },
         { id: 'expose', name: 'Expose', icon: 'skill_expose_weakness', dye: 0xffbd45, text: 'A run of 2 may Expose the foe, a run of 3 always does.',
           power: [0.22, 0.52, 0.98], status: 'expose', turns: [3, 3, 3], odds: [0, 0.6, 1] },
+        // Batch 1: Poison's numbers, Bleed in place of Poison.
+        { id: 'hemorrhage', name: 'Hemorrhage', icon: 'bk_hemorrhage', dye: 0xe8c8d8, text: 'A light hit that may Bleed the foe; harder on a Marked foe.',
+          power: light, status: 'bleed', turns: [3, 3, 3], odds: sneaky, payoff: { status: 'marked', bonus: 0.5 } },
+        // Batch 1: Strike's numbers, Marked in place of Shock. Bots (chapter 1, in Cut's slot): Strike's hits won the plain
+        // bot's Thornheart 15 points more than the start; Sunder's (chip) keep it within 10.
+        { id: 'assassinate', name: 'Assassinate', icon: 'bk_assassinate', dye: 0xf2dca0, text: 'Runs may Mark the foe; harder on a Bleeding foe.',
+          power: chip, status: 'marked', turns: [2, 2, 2], odds: normal, payoff: { status: 'bleed', bonus: 0.5 } },
       ],
       specials: [
         { id: 'ambush', name: 'Ambush', icon: 'skill_assassinate', text: 'Hits harder on a Poisoned foe, then Poisons it.', pattern: [1, 2, 3], power: [1.32], payoff, status: 'poison', turns: [3] },
