@@ -282,12 +282,13 @@ namespace Drakepg.Rules
             {
                 var skill = Db.Skill(skillId);
                 var byLevel = hero.ClassDef.Skills.FirstOrDefault(s => s.SkillId == skill.Id && s.Level > 1);
-                if (byLevel != null) return $"From the {skill.Name} book ({Books.LevelSources(hero, skill, byLevel.Level, blocks: true)[0]}), or a pick of three.";
-                if (hero.CountItem(Books.BookId(skill.Id)) > 0) return $"The {skill.Name} book is in your bag: read it.";
+                // Short, so a shelf caption stays within three lines: where its sure source stands, or a pick.
+                if (byLevel != null) return $"{Books.LevelSources(hero, skill, byLevel.Level, blocks: true)[0]}, or a pick.";
+                if (hero.CountItem(Books.BookId(skill.Id)) > 0) return "In your bag: read it.";
                 var sources = Books.BookSources(skill.Id);
-                return sources.Count > 0 ? $"From the {skill.Name} book ({sources[0]}), or a pick of three." : "From a pick of three.";
+                return sources.Count > 0 ? $"{sources[0]}, or a pick." : "A pick of three.";
             }
-            return "From a pick of three: beat an Elite or a story boss.";
+            return "A pick of three: Elites and bosses.";
         }
 
         /// <summary>The old save's keys for "the other kind is in the slot" (save v22-v23, one choice per class): the slot and the Special that came with it.</summary>
