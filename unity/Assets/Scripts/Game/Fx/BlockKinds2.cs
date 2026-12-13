@@ -761,7 +761,7 @@ namespace Drakepg
 
         // ------------------------------------------------------------------ Assassinate
 
-        const float AssGone = .12f, AssDrop = .08f, AssHold = .14f, AssAway = .12f;
+        const float AssGone = .12f, AssHang = .11f, AssDrop = .11f, AssHold = .14f, AssAway = .12f;
         int assId = -1;
         float assBack;
         readonly List<Renderer> assHid = new List<Renderer>();
@@ -773,7 +773,7 @@ namespace Drakepg
             int s = Sz(n);
             int id = BodyStart();
             assId = id;
-            float total = AssGone + AssDrop + AssHold + AssAway;
+            float total = AssGone + AssHang + AssDrop + AssHold + AssAway;
             assBack = kindClock + total + .1f;
             float hx = home + heroShift;
             float tx = t.X - FoeWidth(t) * .42f, dx = tx - hx, high = 100 + 15 * s;
@@ -783,19 +783,21 @@ namespace Drakepg
             At(id, AssGone, () =>
             {
                 bodyX.Set(.01f, dx);
-                bodyHop.Set(.01f, high);
+                // there at once, then a beat up there, blade raised, rising a little, so the drop reads
+                bodyHop.Set(.01f, high, AssHang, high + 14);
                 bodyLean.Set(.01f, 14);
                 doll?.Go("attack", 0, .01f);
                 HideHero(false);
                 SmokePuff(tx, Ground - high - 150, .8f);
-                At(id, .02f, () =>
+                if (doll != null) doll.Span(doll.ImpactOf("attack") * .35f, AssHang, 1);
+                At(id, AssHang, () =>
                 {
-                    if (doll != null) doll.Span(doll.ImpactOf("attack"), AssDrop - .02f, 2, true);
-                    bodyHop.Set(AssDrop - .02f, 10);
-                    bodyLean.Set(AssDrop - .02f, 22);
+                    if (doll != null) doll.Span(doll.ImpactOf("attack"), AssDrop, 2, true);
+                    bodyHop.Set(AssDrop, 10);
+                    bodyLean.Set(AssDrop, 22);
                 });
             });
-            At(id, AssGone + AssDrop + AssHold, () =>
+            At(id, AssGone + AssHang + AssDrop + AssHold, () =>
             {
                 SmokePuff(tx, chest + 10, .9f);
                 HideHero(true);
@@ -1085,7 +1087,7 @@ namespace Drakepg
             {
                 Plays = "he is gone in a puff of dark smoke and drops on the monster from above out of a second puff (a steep dark slash), then is gone again and back home out of a third; Death Mark's sign when Marked lands",
                 Owns = true,
-                LeadOf = n => AssGone + AssDrop,
+                LeadOf = n => AssGone + AssHang + AssDrop,
                 Hero = (fx, t, n) => fx.AssHero(t, n),
                 Land = (fx, t, e, b) => fx.AssLand(t, e, b),
                 Status = (fx, t, e) => fx.MarkSign(t, e),

@@ -357,7 +357,8 @@ namespace Drakepg
             var fig = player ? hero : foe.Fig;
             marks.Clear();
             foreach (var s in f.Battle.Statuses(side))
-                marks.Add((s.Def.Id, s.Def.Harmful, s.Def.Tint ?? (s.Def.Id == "burn" ? 0xff7629 : 0x9ade83)));
+                // a monster's Bleed is its ribbons (BlockKinds2.cs), not a paint
+                if (player || s.Def.Id != "bleed") marks.Add((s.Def.Id, s.Def.Harmful, s.Def.Tint ?? (s.Def.Id == "burn" ? 0xff7629 : 0x9ade83)));
             (player ? heroLooks : foe.Looks).Sync(side, marks, player ? home : Target, Ground, fig.DrawnWidth * fig.transform.localScale.y,
                 fig.TopY, fig.Facing, fig);
         }
@@ -707,6 +708,8 @@ namespace Drakepg
             if (ranged || e.DamageType == "magic")
                 _ = Fx.Projectile(world, new Vector2(t.X - 50, t.Aim), new Vector2(x, y), Fx.Colors(e.Element), 170, e.Element);
             if (e.Kind == "miss") { Ui.FloatText(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
+            // a shield or Guard takes the blow (even as it cracks): the plates stay quiet
+            bool clang = PlatesUp && shieldL == null && f.Cover <= 0 && f.Shield <= 0;
             // a softened blow cracks Guard's shield; a blocked one shakes Support's wreath
             if (f.Cover <= 0 && f.Shield <= 0) CrackShield();
             else Blocked();
@@ -724,12 +727,13 @@ namespace Drakepg
                 bodyX.Set(.05f, bodyX.Now - 5, .25f, bodyX.Now);
             }
             Fx.HitSparks(world, x, y, e.DamageType == "magic", e.Crit);
-            if (PlatesUp) PlateClang();
+            if (clang) PlateClang();
             Flash(hero, 55);
             string said = e.Absorbed ? "Absorbed" : e.Damage >= .5 ? e.Damage.ToString("0") : "Blocked";
             Ui.FloatText(x, y - 28, said, Design.Hex(0xff947f), said.Length > 4 ? 27 : e.Crit ? 43 : 31,
                 said.Length > 4 ? null : e.Crit ? "Critical" : null, 207, (lane++ % 3 - 1) * 42);
-            Sfx.Play(e.Crit ? "crit" : "hit");
+            // off a plate the clang is the sound
+            if (!clang) Sfx.Play(e.Crit ? "crit" : "hit");
         }
 
         // One of the hero's hits landing on `t` (it may be going down already: its own figure, never the next one's).
@@ -1045,7 +1049,7 @@ namespace Drakepg
             // its status looks too (a burn's flames, poison's drips), the same as the front's
             if (!t.Down)
             {
-                var looks = list.Select(x => (x.Def.Id, x.Def.Harmful, x.Def.Tint ?? (x.Def.Id == "burn" ? 0xff7629 : 0x9ade83))).ToList();
+                var looks = list.Where(x => x.Def.Id != "bleed").Select(x => (x.Def.Id, x.Def.Harmful, x.Def.Tint ?? (x.Def.Id == "burn" ? 0xff7629 : 0x9ade83))).ToList();
                 t.Looks.Sync("enemy", looks, t.X, Ground, t.Fig.DrawnWidth * t.Fig.transform.localScale.y, t.Fig.TopY, t.Fig.Facing, t.Fig);
             }
             t.Marks.Clear();
