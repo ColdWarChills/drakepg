@@ -233,7 +233,7 @@ namespace Drakepg
             // what the effects switch keeps drawn: the room and the hero, as built so far
             foreach (Transform c in world) kept.Add(c);
             chest = Ground - hero.TopY * .53f;
-            heroLooks = new Fx.StatusLooks(world) { OwnWarCry = true, OwnEvasive = true, OwnRegen = true };
+            heroLooks = new Fx.StatusLooks(world) { OwnWarCry = true, OwnEvasive = true, OwnRegen = true, OwnIronSkin = true };
             warning = Props.Glow(world, Target, Ground - 140, Color.clear, 7, 7, Design.Depth(Ground) - 1);
             beaten = f.Beaten;
             barLayer = new VisualElement { pickingMode = PickingMode.Ignore, name = "line-bars" };
@@ -724,6 +724,7 @@ namespace Drakepg
                 bodyX.Set(.05f, bodyX.Now - 5, .25f, bodyX.Now);
             }
             Fx.HitSparks(world, x, y, e.DamageType == "magic", e.Crit);
+            if (PlatesUp) PlateClang();
             Flash(hero, 55);
             string said = e.Absorbed ? "Absorbed" : e.Damage >= .5 ? e.Damage.ToString("0") : "Blocked";
             Ui.FloatText(x, y - 28, said, Design.Hex(0xff947f), said.Length > 4 ? 27 : e.Crit ? 43 : 31,

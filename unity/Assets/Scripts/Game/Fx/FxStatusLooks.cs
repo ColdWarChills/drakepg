@@ -304,7 +304,7 @@ namespace Drakepg
             public bool OwnWarCry;
 
             /// <summary>Evasive and Regen draw nothing here: the block fight draws its own on the hero (BlockKinds2.cs).</summary>
-            public bool OwnEvasive, OwnRegen;
+            public bool OwnEvasive, OwnRegen, OwnIronSkin;
 
             /// <summary>
             /// The looks `side` should show for its statuses (id, harmful, color), in the order shown: harmful first,
@@ -1301,7 +1301,7 @@ namespace Drakepg
                 }
                 // The body, relative to the feet: the middle three fifths of its width, from the knees to the shoulders.
                 var body = new Rect(-w * 0.3f, -h * 0.85f, w * 0.6f, h * 0.65f);
-                if (OwnEvasive && id == "evasive" || OwnRegen && id == "regen") return l;
+                if (OwnEvasive && id == "evasive" || OwnRegen && id == "regen" || OwnIronSkin && id == "iron_skin") return l;
                 if (PaperStatusLooks && PaperLook(l, id, color, k, fig)) return l;
                 switch (id)
                 {

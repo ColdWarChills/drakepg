@@ -21,6 +21,7 @@ namespace Drakepg
             kindClock += dt;
             StepEvade(dt);
             StepRegen(dt);
+            StepIron(dt);
         }
 
         /// <summary>Whether he has the status now; null while that can't be read (a monster walking in, no battle): hold.</summary>
@@ -753,6 +754,132 @@ namespace Drakepg
             Anim.After(.62f, () => Give(u0));
         }
 
+        // ------------------------------------------------------------------ Iron Skin
+
+        const float IronStrike = .05f;
+        // the plates: chest, upper arm, forearm (the near arm), each pinned to its piece of him
+        static readonly string[] PlatePiece = { "chest", "arm_near_upper", "arm_near_lower" };
+        // two points down each piece's picture (texels, y up): its top and its foot, the plate's middle between them
+        static readonly Vector2[] PlateTop = { new Vector2(115, 180), new Vector2(72, 200), new Vector2(41, 160) },
+            PlateFoot = { new Vector2(115, 50), new Vector2(72, 40), new Vector2(41, 40) };
+        static readonly float[] PlateSize = { .92f, 1.1f, 1.05f };
+        SpriteRenderer[] plates;
+        readonly float[] plateFold = new float[3];
+        float ironHold, ironUntil, plateKick;
+
+        // A short jab; the plates fold over him once it is in.
+        void IronHero(int n)
+        {
+            int s = Sz(n);
+            if (BlockLooks.Weight) Swing(.28f, 0, IronStrike, .12f + .03f * s, .64f, .3f, 1 + s, 16 + 6 * s, 4 + 2 * s, 7 + 2 * s, .05f);
+            else Blow2("attack", .05f, IronStrike, .08f, 16 + 6 * s);
+            ironHold = kindClock + IronStrike + .12f;
+        }
+
+        void IronLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            float x = t.X - FoeWidth(t) * .2f, y = t.Aim;
+            t.Paper?.Hit(x, y, .2f + .15f * s, e.Element);
+            Core(x, y, .4f * FlashOf[s], 0xeef2f6);
+            Sparks(x, y, 2 + s, 0, 40, 0xdfe6ee, 700);
+            Takes(t, b, 0xeef2f6);
+            if (b.Place == 0) Sfx.Play("hit");
+        }
+
+        void StepIron(float dt)
+        {
+            var has = HeroHas("iron_skin");
+            if (has == true) ironUntil = kindClock + .4f;
+            bool want = has == true && !f.Over && kindClock >= ironHold;
+            if (want && plates == null) FoldPlates();
+            else if ((has == false || f.Over) && plates != null) DropPlates();
+            plateKick = Mathf.Max(0, plateKick - dt * 6);
+            if (plates != null) PlacePlates();
+        }
+
+        // Blows on him clang off the plates while they are up (a moment's grace past the status, for a blow in the same beat).
+        bool PlatesUp => plates != null || kindClock < ironUntil;
+
+        void FoldPlates()
+        {
+            plates = new SpriteRenderer[3];
+            for (int i = 0; i < 3; i++)
+            {
+                int k = i;
+                plates[i] = Take(i == 0 ? "plate_chest" : "plate_arm", 0xffffff, 1, hero.Order + (i == 0 ? 1 : 2));
+                plateFold[i] = 0;
+                Anim.Float(0, 1, .2f, v => plateFold[k] = v, Ease.BackOut, .09f * i);
+                Anim.After(.09f * i, () => { if (plates != null) Sfx.Play("click"); });
+            }
+            PlacePlates();
+        }
+
+        bool PlateAt(int i, out Vector2 mid, out float deg, out float len)
+        {
+            mid = default;
+            deg = 0;
+            len = 0;
+            if (doll == null || hero.Body == null || !hero.Body.enabled) return false;
+            if (!doll.PiecePoint(hero.Body.transform, PlatePiece[i], PlateTop[i], out var a)) return false;
+            if (!doll.PiecePoint(hero.Body.transform, PlatePiece[i], PlateFoot[i], out var b)) return false;
+            var v = b - a;
+            mid = (a + b) * .5f;
+            len = v.magnitude;
+            deg = Mathf.Atan2(-v.x, v.y) * Mathf.Rad2Deg;
+            return true;
+        }
+
+        void PlacePlates()
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                var r = plates[i];
+                if (r == null) continue;
+                if (!PlateAt(i, out var m, out var deg, out var len)) { Alpha(r, 0); continue; }
+                float art = i == 0 ? 68 : 52, sc = len * PlateSize[i] / art * (i == 0 ? 1.6f : 1);
+                float kick = i == 0 ? plateKick : plateKick * .5f;
+                Place(r, m.x - 6 * kick, m.y, deg + 6 * kick, sc * plateFold[i], sc * Mathf.Min(1, .4f + plateFold[i]));
+                Alpha(r, 1);
+            }
+        }
+
+        void DropPlates()
+        {
+            var ps = plates;
+            plates = null;
+            for (int i = 0; i < ps.Length; i++)
+            {
+                var r = ps[i];
+                if (r == null) continue;
+                var p = Design.FromWorld(r.transform.position);
+                float deg = -r.transform.localEulerAngles.z, sx = r.transform.localScale.x, sy = r.transform.localScale.y;
+                float spin = Random.Range(-120, 120f), vx = Random.Range(-40, 20f), fall = Mathf.Max(30, Ground - p.y - 6);
+                Play(r, .55f, u =>
+                {
+                    Place(r, p.x + vx * u, p.y + Mathf.Min(fall, 700 * u * u * .55f), deg + spin * u, sx * (1 - .3f * u), sy);
+                    Alpha(r, u < .6f ? 1 : 1 - (u - .6f) / .4f);
+                }, .06f * i);
+                Anim.After(.06f * i + .58f, () => Give(r));
+            }
+        }
+
+        // A blow on him rings off the chest plate: white sparks thrown back, a small star, the plate knocked.
+        void PlateClang()
+        {
+            Vector2 at = new Vector2(home + heroShift + 10, chest);
+            if (plates != null && PlateAt(0, out var m, out _, out _)) at = m + new Vector2(12, -6);
+            plateKick = 1;
+            Sparks(at.x, at.y, 6, -20, 70, 0xf4f7fa, 900);
+            var st = Take("star4", 0xffffff, 1, hero.Order + 4);
+            Play(st, .14f, u =>
+            {
+                float sz = u < .3f ? Mathf.Lerp(.3f, 1f, u / .3f) : Mathf.Lerp(1f, .2f, (u - .3f) / .7f);
+                Place(st, at.x, at.y, 20 * u, sz, sz);
+            });
+            Sfx.Play("block");
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static void Kinds2()
@@ -774,6 +901,14 @@ namespace Drakepg
                 Hero = (fx, t, n) => fx.ExposeHero(n),
                 Land = (fx, t, e, b) => fx.ExposeLand(t, e, b),
                 Status = (fx, t, e) => { if (e.Status == "expose") fx.ExposeFlare(t); },
+            };
+            Looks["iron_skin"] = new MoveLook
+            {
+                Plays = "a short jab; then grey paper plates fold over his chest, upper arm and forearm one by one and stay while Iron Skin lasts, moving with him; a blow on him clangs off the chest plate (white sparks, the plate knocked); when it ends they drop off",
+                Owns = true,
+                LeadOf = n => IronStrike,
+                Hero = (fx, t, n) => fx.IronHero(n),
+                Land = (fx, t, e, b) => fx.IronLand(t, e, b),
             };
             Looks["bandage"] = new MoveLook
             {

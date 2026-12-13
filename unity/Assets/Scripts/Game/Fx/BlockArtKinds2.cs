@@ -159,6 +159,33 @@ namespace Drakepg
                     c.Fill(Inside(d, Poly(-5, -3, 5, -3, 4, 6, -4, 6)), 0x8a1e28, 1);
                     break;
                 }
+                // --- Iron Skin's plates ---
+                case "plate_arm":
+                {
+                    // A curved grey arm plate, long along y: a lighter top band, two rivets, a white paper rim.
+                    c = new Canvas(-20, -30, 20, 30);
+                    var body = Union(Oval(0, 0, 13, 24, 0, d), Inside(d, Poly(-13, -10, 13, -10, 12, 12, -12, 12)));
+                    c.Fill(Grow(body, 2.6f), 0xffffff, 1);
+                    c.Fill(body, 0x7d8794, 1);
+                    c.Fill(Minus(body, Inside(d, Poly(-20, -9, 20, -9, 20, 40, -20, 40))), 0xb0b9c3, 1);
+                    c.Fill(Segment(-11, 6, 11, 6, 1.6f, d), 0x6c7682, 1);
+                    c.Fill(Disc(-7, 14, 2.2f, d), 0x55606c, 1);
+                    c.Fill(Disc(7, 14, 2.2f, d), 0x55606c, 1);
+                    break;
+                }
+                case "plate_chest":
+                {
+                    // A breastplate: wide shoulders, a pointed foot, a light ridge down the middle, rivets at the shoulders.
+                    c = new Canvas(-36, -40, 36, 40);
+                    var body = Inside(d, Poly(-26, -30, -8, -34, 8, -34, 26, -30, 28, 2, 16, 24, 0, 34, -16, 24, -28, 2));
+                    c.Fill(Grow(body, 2.8f), 0xffffff, 1);
+                    c.Fill(body, 0x7d8794, 1);
+                    c.Fill(Minus(body, Inside(d, Poly(-40, -18, 40, -18, 40, 50, -40, 50))), 0xa4adb8, 1);
+                    c.Fill(Segment(0, -30, 0, 28, 3.2f, d), 0xd6dde5, 1);
+                    c.Fill(Disc(-18, -24, 2.4f, d), 0x55606c, 1);
+                    c.Fill(Disc(18, -24, 2.4f, d), 0x55606c, 1);
+                    break;
+                }
                 case "tear":
                 case "tear_rim":
                 {
