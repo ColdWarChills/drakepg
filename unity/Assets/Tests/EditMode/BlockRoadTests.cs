@@ -76,7 +76,7 @@ namespace Drakepg.Tests
                 Assert.IsFalse(f.Walking);
             }
             var kinds = Data.Classes.Values.SelectMany(c => c.Kinds).ToList();
-            Assert.AreEqual(16, kinds.Count);           // nine to start, seven to find (job 2)
+            Assert.AreEqual(21, kinds.Count);           // nine to start, twelve to find (job 2, then batch 1 of the books)
             Assert.IsTrue(kinds.All(k => k.Icon != null && k.Dye != null && k.Text != "" && k.Id != null));
             var strike = Data.Classes["warrior"].Kind("strike");
             Assert.AreEqual("skill_heavy_strike", strike.Icon);

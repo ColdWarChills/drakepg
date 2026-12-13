@@ -52,18 +52,18 @@ namespace Drakepg.Tests
         [Test] public void ThePoolIsHisClassBooksHeDoesNotOwn()
         {
             var mage = Player.CreateNew("Test", "mage");
-            CollectionAssert.AreEqual(new[] { "frost", "meteor", "spark" }, Ids(BlockBooks.Pool(mage)));
+            CollectionAssert.AreEqual(new[] { "frost", "meteor", "shadow_hex", "spark", "tidal_wave" }, Ids(BlockBooks.Pool(mage)));
             Assert.IsFalse(BlockBooks.Owns(mage, "icestorm"));
             // The Frost Lance book read: Frost is his, and Icestorm with it; neither is offered.
             mage.Data.Learned.Add("frost_lance");
             Assert.IsTrue(BlockBooks.Owns(mage, "frost"));
             Assert.IsTrue(BlockBooks.Owns(mage, "icestorm"));
-            CollectionAssert.AreEqual(new[] { "meteor", "spark" }, Ids(BlockBooks.Pool(mage)));
+            CollectionAssert.AreEqual(new[] { "meteor", "shadow_hex", "spark", "tidal_wave" }, Ids(BlockBooks.Pool(mage)));
             Assert.AreSame(Db.Data.Blocks.Classes["mage"].Kind("frost"), BlockBooks.GivenBy("mage", "frost_lance"));
             Assert.IsNull(BlockBooks.GivenBy("mage", "light_bolt"));
             // No other class's book is ever in it.
             var warrior = Player.CreateNew("Test", "warrior");
-            CollectionAssert.AreEqual(new[] { "bash", "sunder", "warbreaker" }, Ids(BlockBooks.Pool(warrior)));
+            CollectionAssert.AreEqual(new[] { "bash", "iron_skin", "rend", "sunder", "warbreaker" }, Ids(BlockBooks.Pool(warrior)));
             Assert.IsFalse(BlockBooks.Take(warrior, "frost"));
         }
 
@@ -71,14 +71,15 @@ namespace Drakepg.Tests
         {
             var rogue = Player.CreateNew("Test", "rogue");
             var rng = new Mulberry32(5);
+            int pool = BlockBooks.Pool(rogue).Count;
             var three = BlockBooks.Roll(rogue, rng);
             Assert.AreEqual(3, three.Count);
             Assert.AreEqual(3, three.Select(b => b.Id).Distinct().Count());
             Assert.IsTrue(three.All(b => !BlockBooks.Owns(rogue, b)));
             Assert.IsTrue(BlockBooks.Take(rogue, three[0].Id));
             Assert.IsFalse(BlockBooks.Take(rogue, three[0].Id), "kept once");
-            // The two left go back: four books were in the pool, three are now.
-            Assert.AreEqual(3, BlockBooks.Pool(rogue).Count);
+            // The two left go back: the pool is one book smaller.
+            Assert.AreEqual(pool - 1, BlockBooks.Pool(rogue).Count);
             CollectionAssert.Contains(BlockBooks.Pool(rogue).Select(b => b.Id).ToList(), three[1].Id);
             foreach (var b in BlockBooks.Pool(rogue).ToList().Skip(1)) BlockBooks.Take(rogue, b.Id);
             Assert.AreEqual(1, BlockBooks.Roll(rogue, rng).Count, "fewer than three: what is left");
