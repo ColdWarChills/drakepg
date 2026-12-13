@@ -214,8 +214,8 @@ Any class can hold any weapon kind in a block fight (built 2026-12-14). The swin
 | staff | Staff | Mage | 0.22 every 2.4 s | a bolt that lands brings the next block sooner | exists | start |
 | wand | Wand | Mage | 0.175 every 1.5 s | a Special drops 2 of the first kind | exists | (road II chest); Briar Wand item |
 | dagger | Dagger | Rogue | 2 strikes of 0.08 every 2.1 s | a single block played brings the next sooner (**the one book or weapon that rewards singles**) | exists | start |
-| maul | Maul | Warrior, proposed | the axe's 0.30 every 3.0 s, Blunt | a run of 3 also pushes the cast back 1 s (Bash's rule, on the weapon) | art, a two-handed hold, the rule wired to a weapon | a pick or a chest, chapter 2 |
-| orb | Orb | Mage, proposed | the staff's 0.27 every 2.4 s | a run of 3 or a Special gives 0.5 s of Focus back (Meteor's rule) | art, an off-hand hold | a pick or a chest, chapter 2 |
+| maul | Maul | Warrior (**built 2026-12-14**) | 0.475 every 3.0 s, Blunt | a run of 3 also pushes the cast back 1 s (Bash's rule, on the weapon) | exists (held like the axe, no two-handed hold) | Iron Maul in Brindlemoor's shop; Bogstone Maul in the fen's loot |
+| orb | Orb | Mage (**built 2026-12-14**) | 0.385 every 2.4 s | a run of 3 or a Special gives 0.5 s of Focus back (Meteor's rule) | exists (held like the staff, in the near hand) | Glass Orb in Brindlemoor's shop; Marshglass Orb in the fen's loot |
 | darts | Darts | Rogue (**built 2026-12-14**) | 2 strikes of 0.15 every 2.1 s, far | a dart that lands may Poison (25%); no reward for singles | exists; its own throwing move is being built | road II chest in place of Knives; Trapper's Darts in Brindlemoor's shop |
 | shortbow | Shortbow | Rogue, proposed | the axe's 0.30 every 3.0 s | a run of 3 also shoots the monster walking in | art, a two-handed bow hold, **line** | a pick or a chest, chapter 3 |
 

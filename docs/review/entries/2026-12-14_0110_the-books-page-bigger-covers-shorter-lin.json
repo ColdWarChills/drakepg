@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-14_0110_the-books-page-bigger-covers-shorter-lin",
+  "at": "2026-12-14T01:10:29",
+  "job": "books and weapons: the books page",
+  "kind": "visuals",
+  "title": "The books page: bigger covers, shorter lines",
+  "line": "The shelf's covers are a good size now and a book you don't have says where it comes from in one short line; I'd call this page done until you play it.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-14_0110_the-books-page-bigger-covers-shorter-lin/books_rogue3.jpg",
+      "label": "Before (small covers, long lines)"
+    },
+    {
+      "src": "2026-12-14_0110_the-books-page-bigger-covers-shorter-lin/books_rogue5.jpg",
+      "label": "Now"
+    }
+  ]
+}

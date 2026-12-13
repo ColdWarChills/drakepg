@@ -1,0 +1,28 @@
+{
+  "id": "2026-12-14_0046_any-class-with-any-weapon-the-weapon-dec",
+  "at": "2026-12-14T00:46:37",
+  "job": "books and weapons: effects",
+  "kind": "visuals",
+  "title": "Any class with any weapon: the weapon decides the hold and the swing; the Darts get their own throw",
+  "line": "The twelve off-class pairs already held and swung by the weapon, not the class (one shared paper body); new is the Darts' throw: two flicks, a dart to each monster struck, a green puff on Poison. A staff or wand holder still plays Strike or Cut from the caster's spot, farther back.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-14_0046_any-class-with-any-weapon-the-weapon-dec/pairs_hands.jpg",
+      "label": "Standing, the weapon hand at 3x. Rows: warrior with staff, wand, dagger, Darts; mage with sword, axe, dagger, Darts; rogue with sword, axe, staff, wand"
+    },
+    {
+      "src": "2026-12-14_0046_any-class-with-any-weapon-the-weapon-dec/pairs_swing_a.jpg",
+      "label": "The weapon's swing and a book. Rows: warrior with staff, wand, dagger, Darts; mage with sword, axe"
+    },
+    {
+      "src": "2026-12-14_0046_any-class-with-any-weapon-the-weapon-dec/pairs_swing_b.jpg",
+      "label": "Rows: mage with dagger, Darts; rogue with sword, axe, staff, wand (Cut, a melee book, from the caster's spot)"
+    },
+    {
+      "src": "2026-12-14_0046_any-class-with-any-weapon-the-weapon-dec/darts_sheet.jpg",
+      "label": "The Darts' throw, two swings, a Poison on the second"
+    }
+  ],
+  "clip": "2026-12-14_0046_any-class-with-any-weapon-the-weapon-dec/darts_throw.mp4"
+}
