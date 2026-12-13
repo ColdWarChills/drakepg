@@ -742,8 +742,9 @@ namespace Drakepg
         /// </summary>
         public static string NextUnlock(Rules.Player player)
         {
-            var levelBook = Rules.Hub.NextSkill(player);
-            if (levelBook != null) return levelBook;
+            // A block hero: only a level book that brings him a card (none left: no line); skill books to read are the old fight's.
+            var levelBook = Rules.Hub.NextSkill(player, BlockMode.Fights);
+            if (levelBook != null || BlockMode.Fights) return levelBook;
             var pool = Rules.Books.Spellbook(player).Where(e => !e.Known && e.Level > player.Level && e.Group != "level").ToList();
             if (pool.Count == 0) return null;
             var level = pool.Min(e => e.Level);

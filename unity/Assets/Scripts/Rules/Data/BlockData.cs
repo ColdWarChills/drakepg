@@ -113,7 +113,7 @@ namespace Drakepg.Rules
         /// <summary>Which monsters of the line its hits reach: near (the one in front, the default), through (less on each
         /// one behind) or far (a bigger run or a Special also lands on those behind). BlockData.Reach has the numbers.</summary>
         public string Reach;
-        /// <summary>A kind: the skill whose book gives it in the main game (the hero owns the kind once he knows the skill); null: not from a book.</summary>
+        /// <summary>The skill whose book gives this kind or Special in the main game (the hero owns it once he knows the skill); null: not from a book.</summary>
         public string Book;
         /// <summary>A Special that comes with this kind of its class (Icestorm with Frost): owned with it, never offered alone.</summary>
         public string With;

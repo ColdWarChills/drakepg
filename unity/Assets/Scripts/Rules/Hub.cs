@@ -140,21 +140,25 @@ namespace Drakepg.Rules
         /// Where the next level skill's book stands (level skills come as books, Books.HandOverLevelBook): one unread in the
         /// bag or bank ("Unread book: Second Wind"), one reached by level and waiting on won fights ("War Cry book: 2 more
         /// wins"; "soon" once it is due), else the next one ahead ("Level 3: War Cry book"). Null when none is left.
+        /// `blocks` (map fights are block fights): only the level books that bring a block hero a card, by the block book's
+        /// name ("Level 3: Frost book"; docs/BOOKS_SPEC.md 6); none left, null.
         /// </summary>
-        public static string NextSkill(Player player)
+        public static string NextSkill(Player player, bool blocks = false)
         {
-            var unread = Books.HeldLevelBook(player);
+            var unread = Books.HeldLevelBook(player, blocks);
             if (unread != null) return $"Unread book: {unread.Name}";
-            var levelSkills = player.ClassDef.Skills.Where(s => s.Level > 1 && !player.KnowsSkill(s.SkillId)).OrderBy(s => s.Level).ToList();
+            var levelSkills = player.ClassDef.Skills.Where(s => s.Level > 1 && !player.KnowsSkill(s.SkillId)
+                && (!blocks || BlockBooks.LevelBlock(player, s.SkillId) != null)).OrderBy(s => s.Level).ToList();
+            string Name(ClassSkill s) => blocks ? BlockBooks.LevelBlock(player, s.SkillId).Name : Db.Skill(s.SkillId).Name;
             var reached = levelSkills.FirstOrDefault(s => s.Level <= player.Level);
             if (reached != null)
             {
                 var wait = player.Data.BookWait;
-                var name = Db.Skill(reached.SkillId).Name;
+                var name = Name(reached);
                 return wait > 0 ? $"{name} book: {wait} more win{(wait == 1 ? "" : "s")}" : $"{name} book: soon";
             }
             var next = levelSkills.FirstOrDefault();
-            return next == null ? null : $"Level {next.Level}: {Db.Skill(next.SkillId).Name} book";
+            return next == null ? null : $"Level {next.Level}: {Name(next)} book";
         }
     }
 }

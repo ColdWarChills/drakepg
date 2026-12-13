@@ -42,25 +42,10 @@ namespace Drakepg.Rules
         public static bool IsKind(string classId, string id) => Shelf(classId).Kinds.Any(k => k.Id == id);
 
         /// <summary>
-        /// Skill books that give a block book beyond a kind's own `book` in the data (Frost Lance, Shield Bash, Fan of
-        /// Knives): the level books of docs/BOOKS_SPEC.md 6 whose block book exists, and the sure books of a story boss's
-        /// first defeat and the first Heroic win (BOOKS_SPEC 1, "Where found"). Class -> skill -> book id. Kept here because
-        /// this job could not touch src/data/blocks.ts; each line belongs there as the book's `book` one day.
+        /// The skill whose book gives this book of the class (its `book` in src/data/blocks.ts: a level book, a story boss's
+        /// sure book, a Guild rank's, the first Heroic win's); null: none, it comes from a pick or with another book.
         /// </summary>
-        static readonly Dictionary<string, Dictionary<string, string>> SkillGives = new Dictionary<string, Dictionary<string, string>>
-        {
-            ["warrior"] = new Dictionary<string, string> { ["sunder"] = "sunder" },
-            ["mage"] = new Dictionary<string, string> { ["spark_chain"] = "spark", ["meteor"] = "meteor" },
-            ["rogue"] = new Dictionary<string, string> { ["bandage"] = "bandage", ["expose_weakness"] = "expose", ["death_mark"] = "death_mark" },
-        };
-
-        /// <summary>The skill whose book gives this book of the class (null: none; it comes from a pick, or with another book).</summary>
-        public static string SkillOf(string classId, BlockMove book)
-        {
-            if (book == null) return null;
-            if (book.Book != null) return book.Book;
-            return classId != null && SkillGives.TryGetValue(classId, out var map) ? map.FirstOrDefault(kv => kv.Value == book.Id).Key : null;
-        }
+        public static string SkillOf(string classId, BlockMove book) => book?.Book;
 
         /// <summary>He owns this book of his class.</summary>
         public static bool Owns(Player hero, BlockMove book)
@@ -80,10 +65,57 @@ namespace Drakepg.Rules
         public static List<BlockMove> Pool(Player hero) =>
             All(hero.Data.ClassId).Where(b => b.With == null && !Owns(hero, b)).ToList();
 
-        /// <summary>A pick of three: up to `count` books from the pool, at random; empty when he owns them all.</summary>
+        /// <summary>
+        /// The books a sure source is about to give him in this chapter, held back from a pick (docs/BOOKS_SPEC.md 5): the
+        /// sure books of this chapter's story bosses not beaten yet, the level books up to this chapter's last boss's level,
+        /// and the next Guild rank's book when that rank opens by then. This chapter: the story quests after the last one
+        /// that ended a chapter and was beaten, through the next one that ends a chapter. Every chapter done: none. (The
+        /// first Heroic win's book is not held: Heroic rematches are a choice, not the road.)
+        /// </summary>
+        public static HashSet<string> HeldBack(Player hero)
+        {
+            var held = new HashSet<string>();
+            var cls = hero.Data.ClassId;
+            var chapter = new List<QuestDef>();
+            foreach (var q in Db.Quests())
+            {
+                chapter.Add(q);
+                if (q.EndsChapter == null) continue;
+                if (!Quests.Beaten(hero, q.Id)) break;
+                chapter.Clear();
+            }
+            if (chapter.Count == 0 || chapter.All(q => Quests.Beaten(hero, q.Id))) return held;
+            void Add(string skillId)
+            {
+                var book = GivenBy(cls, skillId);
+                if (book != null && !Owns(hero, book)) held.Add(book.Id);
+            }
+            int top = 0;
+            foreach (var q in chapter)
+            {
+                if (q.Objective?.Kind == "kill" && q.Objective.MonsterId != null && Db.Data.Monsters.Any(m => m.Id == q.Objective.MonsterId))
+                    top = Math.Max(top, Db.Monster(q.Objective.MonsterId).Level);
+                if (!Quests.Beaten(hero, q.Id) && q.Rewards?.ClassBooks != null && q.Rewards.ClassBooks.TryGetValue(cls, out var sk)) Add(sk);
+            }
+            foreach (var s in hero.ClassDef.Skills.Where(s => s.Level > 1 && s.Level <= top && !hero.KnowsSkill(s.SkillId))) Add(s.SkillId);
+            var next = hero.Data.Guild.Rank + 1;
+            if (next <= Guild.MaxRank && Db.B.Guild.Ranks[next].MinLevel <= top
+                && Db.Data.Promotions.TryGetValue(Guild.RankId(next), out var promo) && promo?.ClassBooks != null
+                && promo.ClassBooks.TryGetValue(cls, out var rankSkill)) Add(rankSkill);
+            return held;
+        }
+
+        /// <summary>What a pick can show him now: the pool without the books a sure source is about to give (HeldBack).</summary>
+        public static List<BlockMove> Offered(Player hero)
+        {
+            var held = HeldBack(hero);
+            return Pool(hero).Where(b => !held.Contains(b.Id)).ToList();
+        }
+
+        /// <summary>A pick of three: up to `count` books he can be offered (Offered), at random; empty when none is left.</summary>
         public static List<BlockMove> Roll(Player hero, IRng rng, int count = 3)
         {
-            var pool = Pool(hero);
+            var pool = Offered(hero);
             var picked = new List<BlockMove>();
             while (picked.Count < count && pool.Count > 0)
             {

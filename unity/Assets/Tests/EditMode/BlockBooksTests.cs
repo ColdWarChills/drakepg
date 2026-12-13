@@ -81,9 +81,10 @@ namespace Drakepg.Tests
             // The two left go back: the pool is one book smaller.
             Assert.AreEqual(pool - 1, BlockBooks.Pool(rogue).Count);
             CollectionAssert.Contains(BlockBooks.Pool(rogue).Select(b => b.Id).ToList(), three[1].Id);
-            foreach (var b in BlockBooks.Pool(rogue).ToList().Skip(1)) BlockBooks.Take(rogue, b.Id);
+            // (A pick offers only what no sure source of this chapter is about to give: BlockBooks.Offered.)
+            foreach (var b in BlockBooks.Offered(rogue).Skip(1)) BlockBooks.Take(rogue, b.Id);
             Assert.AreEqual(1, BlockBooks.Roll(rogue, rng).Count, "fewer than three: what is left");
-            BlockBooks.Take(rogue, BlockBooks.Pool(rogue)[0].Id);
+            BlockBooks.Take(rogue, BlockBooks.Offered(rogue)[0].Id);
             CollectionAssert.IsEmpty(BlockBooks.Roll(rogue, rng), "none left");
             var gold = rogue.Gold;
             Assert.AreEqual(10, BlockBooks.GiveGold(rogue, 10));
