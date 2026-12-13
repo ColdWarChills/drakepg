@@ -139,6 +139,76 @@ namespace Drakepg
                     c.Fill(g > 0 ? Grow(strip, g) : strip, 0xffffff, 1);
                     break;
                 }
+                // --- Guard ---
+                case "shield_l":
+                case "shield_r":
+                {
+                    // One half of a paper heater shield, its fold on the pivot (x = 0): the left half lit, the right half in
+                    // the fold's shade; a pale rim, an inner band, half a brass boss.
+                    bool left = key == "shield_l";
+                    float m = left ? 1 : -1;
+                    c = new Canvas(-52, -66, 52, 66);
+                    var half = Inside(d, Poly(-46 * m, -56, 0, -56, 0, 60, -18 * m, 40, -38 * m, 12, -46 * m, -12));
+                    var band = Inside(d, Poly(-36 * m, -46, 0, -46, 0, 46, -14 * m, 30, -30 * m, 8, -36 * m, -10));
+                    c.Fill(Grow(half, 3), 0xfff4e2, 1);
+                    c.Fill(half, left ? 0x6fa8cc : 0x4f86ad, 1);
+                    c.Fill(band, left ? 0x9fcde6 : 0x77aacb, 1);
+                    c.Fill(Inside(d, Poly(-36 * m, -46, 0, -46, 0, -40, -36 * m, -40)), 0xffffff, .55f);
+                    var boss = Minus(Disc(0, -4, 12, d), Inside(d, Poly(0, -20, 20 * m, -20, 20 * m, 20, 0, 20)));
+                    c.Fill(Grow(boss, 1.5f), 0xfff4e2, 1);
+                    c.Fill(boss, left ? 0xe0b04a : 0xb98a32, 1);
+                    break;
+                }
+                // --- Support ---
+                case "leaf":
+                {
+                    // A paper leaf along +x: a pale rim, a lit half and a shaded half, the midrib.
+                    c = new Canvas(-20, -10, 20, 10);
+                    var leaf = Inside(d, (x, y) => { float u = (x + 17) / 34; return u >= 0 && u <= 1 && Mathf.Abs(y) <= 8 * Mathf.Sin(u * Mathf.PI) * (1 - .25f * u); });
+                    c.Fill(Grow(leaf, 1.8f), 0xf6ffe8, 1);
+                    c.Fill(leaf, 0x5fb85a, 1);
+                    c.Fill((x, y) => y < 0 ? leaf(x, y) : 0, 0x8fdc6e, 1);
+                    c.Fill(Segment(-15, 0, 14, 0, 1.2f, d), 0xe9ffd6, 1);
+                    break;
+                }
+                case "petal":
+                {
+                    // A gold petal, round end out (+x).
+                    c = new Canvas(-14, -9, 14, 9);
+                    var petal = Union(Disc(4, 0, 7, d), Inside(d, Poly(4, -7, -12, 0, 4, 7)));
+                    c.Fill(Grow(petal, 1.6f), 0xfff8e0, 1);
+                    c.Fill(petal, 0xffc94a, 1);
+                    c.Fill(Disc(5, -2, 3.5f, d), 0xffe9a0, 1);
+                    break;
+                }
+                // --- Shout ---
+                case "ray":
+                case "ray_rim":
+                {
+                    // A ray going out +x from the pivot: wide at its root, a sharp tip.
+                    float g = key == "ray_rim" ? 2.2f : 0;
+                    c = new Canvas(-66, -10, 66, 10);
+                    var ray = Inside(d, Poly(6, -5, 60, 0, 6, 5));
+                    c.Fill(g > 0 ? Grow(ray, g) : ray, 0xffffff, 1);
+                    break;
+                }
+                case "halo":
+                {
+                    // A sunburst crown of twelve short points round a hole, gold with a pale rim.
+                    c = new Canvas(-50, -50, 50, 50);
+                    var pts = new List<float>();
+                    for (int i = 0; i < 24; i++)
+                    {
+                        float a = i * Mathf.PI / 12, r = i % 2 == 0 ? 46 : 33;
+                        pts.Add(Mathf.Cos(a) * r);
+                        pts.Add(Mathf.Sin(a) * r);
+                    }
+                    var star = Minus(Inside(d, Poly(pts.ToArray())), Disc(0, 0, 24, d));
+                    c.Fill(Grow(star, 2.2f), 0xfff6dc, 1);
+                    c.Fill(star, 0xffbf3a, 1);
+                    c.Fill(Minus(Disc(0, 0, 33, d), Disc(0, 0, 28, d)), 0xffe28a, 1);
+                    break;
+                }
                 default:
                     return null;
             }

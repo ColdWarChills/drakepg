@@ -283,6 +283,7 @@ namespace Drakepg
             layers?.Tick(640, dt);
             heroLooks.Step();
             heroLooks.Follow("player", home + heroShift, Ground, hero);
+            StepKinds(dt);
             if (BlockLooks.Weight) StepBody(dt);
             else
             {
@@ -429,8 +430,6 @@ namespace Drakepg
                             }
                             if (e.Success) Ui.FloatText(home - 104, chest - 70, "Flow +15%", Design.Hex(0xffdf83), 25, jitterX: 0);
                         }
-                        if (Printed && id == "guard")
-                            Sheet("Aegis", home + 65, chest, 103 + runN * 25, .48f, aspect: 1.12f);
                         look?.Start?.Invoke(this, at, e, big);
                         break;
                     case "miss":
@@ -575,6 +574,9 @@ namespace Drakepg
             if (ranged || e.DamageType == "magic")
                 _ = Fx.Projectile(world, new Vector2(t.X - 50, t.Aim), new Vector2(x, y), Fx.Colors(e.Element), 170, e.Element);
             if (e.Kind == "miss") { Ui.FloatText(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
+            // a softened blow cracks Guard's shield; a blocked one shakes Support's wreath
+            if (f.Cover <= 0 && f.Shield <= 0) CrackShield();
+            else Blocked();
             if (f.Cover <= 0 && f.Shield <= 0)
             {
                 gesture++;

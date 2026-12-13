@@ -545,6 +545,150 @@ namespace Drakepg
             }
         }
 
+        // ------------------------------------------------------------------ the hero's own kinds (Guard, Support, Shout)
+
+        // His feet now (the body's travel included) and his head.
+        float FeetX => home + heroShift + (BlockLooks.Weight ? bodyX.Now : 0);
+        float HeadY => Ground - hero.TopY * .86f;
+
+        /// <summary>Each frame (Step): what stays on him follows him and goes when its rule is over.</summary>
+        void StepKinds(float dt)
+        {
+            StepShield(dt);
+            StepWreath(dt);
+            StepHalo(dt);
+        }
+
+        // The freeze and shake of a run that hits nothing (Guard's bash has its own through Takes).
+        void Beat(int s)
+        {
+            if (StopOf[s] > 0) Fx.HitStop(StopOf[s] * Anim.Speed);
+            if (ShakeOf[s] > 0) GameRoot.I.Shake(.1f + .03f * s, ShakeOf[s]);
+        }
+
+        // ------------------------------------------------------------------ Guard
+
+        static readonly float[] GuardWind = { .08f, .1f, .12f };
+        const float GuardStrike = .045f;
+
+        SpriteRenderer shieldL, shieldR;
+        float shieldAge, shieldSize, shieldOut;
+        int shieldGone;
+
+        // He draws the sword back, shoves in behind it (the bash lands), then braces while the shield folds up in front.
+        void GuardHero(Foe t, int n)
+        {
+            int s = Sz(n);
+            float w = GuardWind[s];
+            int id = BlockLooks.Weight
+                ? Swing(.3f, w, GuardStrike, .12f, .64f, .3f, 1 + s, 12 + 6 * s, 3, 6 + 2 * s, .04f + .015f * s)
+                : Blow2("attack", w, GuardStrike, .08f, 20 + 6 * s);
+            float up = w + GuardStrike + .1f;
+            if (BlockLooks.Weight) At(id, up, () => Brace(.32f + .1f * s, .04f + .015f * s));
+            Shield(s, up);
+        }
+
+        // The shield: its two halves open from the fold in front of him (the lit one first), a bigger run a bigger shield.
+        void Shield(int s, float after)
+        {
+            if (shieldL != null) { Give(shieldL); Give(shieldR); }
+            int order = hero.Order + 3;
+            shieldL = Take("shield_l", 0xffffff, 1, order);
+            shieldR = Take("shield_r", 0xffffff, 1, order);
+            shieldAge = -after;
+            shieldSize = .72f + .16f * s;
+            shieldOut = s;
+            shieldGone = 0;
+        }
+
+        // low and out in front, so his face shows over its rim
+        Vector2 ShieldAt => new Vector2(FeetX + (ranged ? 78 : 96) + 8 * shieldOut, chest + 42 + 2.5f * Mathf.Sin(shieldAge * 3));
+
+        void StepShield(float dt)
+        {
+            if (shieldL == null) return;
+            shieldAge += dt;
+            float a = shieldAge;
+            // Unfolded with a small overshoot: the right half, then the left.
+            float Open(float u) => u <= 0 ? 0 : u >= 1 ? 1 : 1 + 2.2f * Mathf.Pow(u - 1, 3) + 1.2f * Mathf.Pow(u - 1, 2);
+            float r = Open(a / .11f), l = Open((a - .05f) / .11f);
+            var p = ShieldAt;
+            float lean = -4 + (BlockLooks.Weight ? bodyLean.Now * .5f : 0);
+            Place(shieldR, p.x, p.y, lean, shieldSize * r, shieldSize * Mathf.Max(.001f, Mathf.Min(1, .4f + r)));
+            Place(shieldL, p.x, p.y, lean, shieldSize * l, shieldSize * Mathf.Max(.001f, Mathf.Min(1, .4f + l)));
+            if (a > 0 && a - dt <= 0)
+            {
+                // the moment it stands: a flick of light on its face, the freeze and shake by the run
+                Core(p.x - 10, p.y - 20, .3f + .1f * shieldOut, 0xeaf6ff);
+                Beat((int)shieldOut);
+                Sfx.Play("equip");
+            }
+            // gone without a blow (the guard ran out, the fight ended): folded shut
+            if (a > .3f && (f.Guard <= 0 || f.Over))
+            {
+                if (++shieldGone >= 2) FoldShield();
+            }
+            else shieldGone = 0;
+        }
+
+        void FoldShield()
+        {
+            var L = shieldL;
+            var R = shieldR;
+            shieldL = shieldR = null;
+            var p = ShieldAt;
+            float size = shieldSize;
+            Play(L, .16f, u => { Place(L, p.x, p.y, -4, size * (1 - u), size * (1 - .4f * u)); });
+            Play(R, .2f, u => { Place(R, p.x, p.y, -4, size * (1 - u), size * (1 - .4f * u)); Alpha(R, 1 - u * u); });
+        }
+
+        /// <summary>The blow the guard softened: the shield cracks along its fold and its halves fly off.</summary>
+        void CrackShield()
+        {
+            if (shieldL == null || shieldAge < 0) return;
+            var L = shieldL;
+            var R = shieldR;
+            shieldL = shieldR = null;
+            var p = ShieldAt;
+            float size = shieldSize;
+            Core(p.x + 6, p.y - 6, .55f, 0xeaf6ff);
+            Scraps(p.x + 6, p.y, new[] { 0x6fa8ccL, 0x9fcde6L, 0xfff4e2L, 0x4f86adL }, 10, 200, 50, 420);
+            Fx.Dust(world, p.x, Ground, 3, Design.Depth(Ground) + 1);
+            Play(L, .55f, u =>
+            {
+                float t = u * .55f;
+                Place(L, p.x - 70 * t, p.y - 120 * t + 900 * t * t, -4 - 80 * u, size * (1 - .35f * u), size * (1 - .35f * u));
+                Alpha(L, u < .35f ? 1 : 1 - (u - .35f) / .65f);
+            });
+            Play(R, .55f, u =>
+            {
+                float t = u * .55f;
+                Place(R, p.x + 30 * t, p.y - 60 * t + 1000 * t * t, -4 + 110 * u, size * (1 - .35f * u), size * (1 - .35f * u));
+                Alpha(R, u < .35f ? 1 : 1 - (u - .35f) / .65f);
+            });
+            Sfx.Play("rip");
+        }
+
+        // The bash of the shove: a blunt paper knock, thrown back by the run.
+        void GuardLand(Foe t, BattleEvent e, Blow b)
+        {
+            int s = b.S;
+            float x = t.X - FoeWidth(t) * .3f, y = t.Aim + 10;
+            t.Paper?.Hit(x + 10, y, .25f + .2f * s, null);
+            Core(x, y, .45f * FlashOf[s], 0xeaf6ff);
+            Scraps(x + 10, y, BitsOf(t), 4 + 3 * s, 0, 30, 320 + 100 * s);
+            if (Printed && e.Damage > 0) Buckle(t, .35f + .2f * s, .2f);
+            Takes(t, b, 0xeaf6ff);
+            Sfx.Play("thud");
+        }
+
+        // ------------------------------------------------------------------ Support
+        void StepWreath(float dt) { }
+        void Blocked() { }
+
+        // ------------------------------------------------------------------ Shout
+        void StepHalo(float dt) { }
+
         // ------------------------------------------------------------------ the table entries
 
         static void Kinds()
@@ -578,6 +722,14 @@ namespace Drakepg
                 Hero = (fx, t, n) => fx.WindHero(t, n),
                 Fly = (fx, t, e, b, land) => fx.WindFly(t, e, b, land),
                 Land = (fx, t, e, b) => fx.WindLand(t, e, b),
+            };
+            Looks["guard"] = new MoveLook
+            {
+                Plays = "he draws back and shoves in (a blunt knock), then braces as a paper shield unfolds in front of him in two halves; it stays while the guard holds, cracks and flies apart on the blow it softens, folds shut if none comes",
+                Owns = true,
+                LeadOf = n => GuardWind[Sz(n)] + GuardStrike,
+                Hero = (fx, t, n) => fx.GuardHero(t, n),
+                Land = (fx, t, e, b) => fx.GuardLand(t, e, b),
             };
         }
     }

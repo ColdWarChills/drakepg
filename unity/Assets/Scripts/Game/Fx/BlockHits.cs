@@ -151,7 +151,8 @@ namespace Drakepg
         {
             foreach (var key in new[] { "dot", "star4", "crescent", "crescent_rim", "crescent_core", "slit", "slit_rim", "lens", "petals", "puff",
                          "scrap0", "scrap1", "scrap2", "knife", "knife_stuck", "bolt", "shard", "shard_stuck", "spikes", "spikes_rim", "spike", "ring",
-                "glob", "splat", "splat_rim", "splat_hi", "drip", "drip_rim", "strip", "strip_rim" })
+                "glob", "splat", "splat_rim", "splat_hi", "drip", "drip_rim", "strip", "strip_rim",
+                "shield_l", "shield_r", "leaf", "petal", "ray", "ray_rim", "halo" })
                 Fx.BlockArt(key);
             CutMat();
             if (Printed) foreach (var sheet in sheets) Book(sheet);
