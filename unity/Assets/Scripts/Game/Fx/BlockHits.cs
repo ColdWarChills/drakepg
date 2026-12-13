@@ -160,7 +160,7 @@ namespace Drakepg
                 "glob", "splat", "splat_rim", "splat_hi", "drip", "drip_rim", "strip", "strip_rim",
                 "shield_l", "shield_r", "leaf", "petal", "ray", "ray_rim", "halo",
                 "zap", "zap_rim", "crack", "crack_rim", "bump", "bump_rim",
-                "ribbon", "ribbon_rim", "tear", "tear_rim", "rock", "flame", "flame_rim" })
+                "ribbon", "ribbon_rim", "tear", "tear_rim", "rock", "flame", "flame_rim", "rift", "slab", "slab_rim" })
                 Fx.BlockArt(key);
             CutMat();
             if (Printed) foreach (var sheet in sheets) Book(sheet);

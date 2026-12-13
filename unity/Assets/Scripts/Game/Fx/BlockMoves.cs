@@ -134,38 +134,6 @@ namespace Drakepg
                     return true;
                 },
             },
-            ["warbreaker"] = new MoveLook
-            {
-                Plays = "two crossing heavy cuts, a hit-stop, a ring, a shake; a white flare when its wounded bonus applies",
-                Hit = (fx, t, e, big, bonus) =>
-                {
-                    Fx.Slash(fx.world, t.X, t.Aim - 6, 1, 0xffd27a, .9f, true);
-                    var tx = t.X;
-                    var aim = t.Aim;
-                    Anim.After(.06f, () => Fx.Slash(fx.world, tx, aim + 6, -1, 0xffd27a, -.9f, true));
-                    // through the line: the ones behind get the cuts and a smaller ring; the freeze, shake and flare are the front's
-                    if (e.Place > 0)
-                    {
-                        Fx.Shockwave(fx.world, t.X, Ground, 0xffb03e, 2.6f, .25f);
-                        fx.Fan(t.X, t.Aim, 0xffdc83, 6);
-                        return true;
-                    }
-                    Fx.HitStop(90 * Anim.Speed);
-                    Fx.Shockwave(fx.world, t.X, Ground, 0xffb03e, 4.2f, .3f);
-                    GameRoot.I.Shake(.2f, 8);
-                    if (bonus > 0)
-                    {
-                        // The bonus at half HP or less: a brighter flare, so he learns when to fire it.
-                        Fx.CritFlare(fx.world, t.X, t.Aim, 0xffffff);
-                        Fx.Glint(fx.world, t.X, t.Aim - 20, 0xffffff, 3);
-                        GameRoot.I.Flash(.16f, new Color(1, .95f, .8f, .3f));
-                        Ui.FloatText(t.X, t.Top - 30, "Wounded: +35%", Design.Hex(0xfff0b0), 25, jitterX: 0);
-                    }
-                    fx.Fan(t.X, t.Aim, 0xffdc83, 14);
-                    Sfx.Play("explode");
-                    return true;
-                },
-            },
             // --- the mage's finds ---
             ["frost"] = new MoveLook
             {

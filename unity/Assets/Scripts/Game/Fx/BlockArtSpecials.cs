@@ -45,6 +45,40 @@ namespace Drakepg
                     c.Fill(Disc(0, -16, 6, d), 0xfff2c2, 1);
                     break;
                 }
+                // --- Warbreaker ---
+                case "rift":
+                {
+                    // A jagged crack in the ground running right from its left end (the pivot, the canvas middle) 600 px: dark
+                    // inside, a gold edge, a few short branches.
+                    c = new Canvas(-610, -30, 610, 30);
+                    var pts = new List<float>();
+                    float[] xs = { 0, 40, 85, 130, 180, 225, 275, 320, 370, 420, 465, 515, 560, 600 };
+                    float[] ys = { 0, -5, 4, -6, 3, -4, 6, -3, 5, -6, 2, -5, 3, 0 };
+                    float[] hw = { 1, 5, 7, 8, 8, 7.5f, 7, 6.5f, 6, 5, 4, 3, 2, .5f };
+                    for (int i = 0; i < xs.Length; i++) { pts.Add(xs[i]); pts.Add(ys[i] - hw[i]); }
+                    for (int i = xs.Length - 1; i >= 0; i--) { pts.Add(xs[i]); pts.Add(ys[i] + hw[i]); }
+                    var line = Union(Inside(d, Poly(pts.ToArray())), Segment(130, -6, 150, -22, 3, d), Segment(275, 6, 296, 20, 3, d),
+                        Segment(420, -6, 438, -20, 2.5f, d));
+                    c.Fill(Grow(line, 3), 0xffc24a, 1);
+                    c.Fill(line, 0x2a1a10, 1);
+                    break;
+                }
+                case "slab":
+                case "slab_rim":
+                {
+                    // A jagged stone slab jutting up from its foot (the pivot, the canvas middle) 130 px: a lit face, a dark side.
+                    c = new Canvas(-46, -140, 46, 140);
+                    var body = Inside(d, Poly(-32, 0, -26, -70, -8, -132, 10, -96, 22, -112, 34, 0));
+                    if (key == "slab_rim")
+                    {
+                        c.Fill(Grow(body, 3.5f), 0xffffff, 1);
+                        break;
+                    }
+                    c.Fill(body, 0x6e6152, 1);
+                    c.Fill(Minus(body, Inside(d, Poly(-8, -140, 4, 0, 60, 0, 60, -140))), 0x9c8b74, 1);
+                    c.Fill(Union(Segment(-18, -40, -10, -58, 2.2f, d), Segment(14, -30, 20, -52, 2.2f, d)), 0x4a4036, 1);
+                    break;
+                }
                 default:
                     return null;
             }

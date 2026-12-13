@@ -139,6 +139,102 @@ namespace Drakepg
             }
         }
 
+        // ------------------------------------------------------------------ Warbreaker
+
+        const float BreakWind = .17f, BreakStrike = .07f;
+        static readonly long[] Rubble = { 0x6e6152, 0x9c8b74, 0xffc24a, 0x4a4036 };
+
+        // He leaps with the blade raised high and slams it into the ground in front of the monster.
+        void BreakHero(Foe t, int n)
+        {
+            if (!BlockLooks.Weight || doll == null)
+            {
+                Blow2("attack", BreakWind, BreakStrike, .1f, 60);
+                return;
+            }
+            Swing(.43f, BreakWind, BreakStrike, .36f, .74f, .48f, 3, 62, 26, 15, .13f);
+            // up into the leap as he raises it (this replaces Swing's settle), down with the blow
+            bodyHop.Set(BreakWind, 48);
+            Sfx.Play("whoosh");
+        }
+
+        // The front: the ground breaks where the blade went in and a crack runs out along it under the whole line. Each
+        // monster as the crack reaches it: stone slabs burst up under it, rubble thrown up, a jolt. Later hits are sparks.
+        void BreakLand(Foe t, BattleEvent e, Blow b)
+        {
+            float x = t.X, y = t.Aim;
+            t.Paper?.Hit(x, y, b.K == 0 ? .6f : .3f, "earth");
+            if (b.K > 0)
+            {
+                Sparks(x + Random.Range(-20, 20f), y + Random.Range(-20, 20f), 5, -60, 90, 0xffd27a);
+                Takes(t, b, 0xfff0c8);
+                return;
+            }
+            float w = FoeWidth(t);
+            if (b.Place == 0)
+            {
+                float x0 = x - w * .5f - 70;
+                Rift(x0, lineUp.Count > 1 ? lineUp[lineUp.Count - 1].X + 90 : x + w * .6f, (lineUp.Count - 1) * LineTravel);
+                Core(x0, Ground - 10, 1.2f, 0xfff0c8);
+                Scraps(x0, Ground - 10, Rubble, 12, -90, 70, 640);
+                Fx.HitStop(90 * Anim.Speed);
+                GameRoot.I.Shake(.3f, 11);
+                Sfx.Play("explode");
+                if (b.Bonus > 0)
+                {
+                    // the bonus at half HP or less: a brighter flare, so he learns when to fire it
+                    Fx.CritFlare(world, x, y, 0xffffff);
+                    GameRoot.I.Flash(.16f, new Color(1, .95f, .8f, .3f));
+                    Ui.FloatText(x, t.Top - 30, "Wounded: +35%", Design.Hex(0xfff0b0), 25, jitterX: 0);
+                }
+            }
+            float k = b.Place == 0 ? 1 : .85f;
+            Slabs(t, x, w, k);
+            Scraps(x, Ground - 20, Rubble, 8, -90, 55, 520 * k);
+            Push(t, 22 * k, true);
+            t.Tilt = 8 * k;
+            Takes(t, b, 0xfff0c8);
+        }
+
+        // Three slabs jut up around a monster `w` wide, behind it (it stays seen in front), fast, hold, sink back.
+        void Slabs(Foe t, float x, float w, float k)
+        {
+            float[] at = { -.42f, .05f, .44f }, tall = { .85f, 1.3f, .95f }, lean = { -20, 3, 22 };
+            int behind = t.Fig != null ? t.Fig.Order - 3 : Design.Depth(Ground);
+            for (int i = 0; i < 3; i++)
+            {
+                float sx = x + w * at[i] + Random.Range(-8, 8f), h = tall[i] * k * Mathf.Clamp(w / 150, .8f, 1.6f), dg = lean[i];
+                bool flip = i == 2;
+                var rim = Take("slab_rim", 0xffffff, 1, behind);
+                var sl = Take("slab", 0xffffff, 1, behind + 1);
+                foreach (var r in new[] { rim, sl })
+                {
+                    var rr = r;
+                    Play(rr, .62f, u =>
+                    {
+                        float up = u < .12f ? 1 - (1 - u / .12f) * (1 - u / .12f) * (1 - u / .12f) : u < .62f ? 1 : 1 - (u - .62f) / .38f;
+                        float over = u < .12f ? 1 : 1 + .08f * Mathf.Sin((u - .12f) * 40) * Mathf.Max(0, 1 - (u - .12f) * 6);
+                        Place(rr, sx, Ground + 8, dg, (flip ? -1 : 1) * h * .9f, h * up * over);
+                    }, .015f * i);
+                }
+            }
+        }
+
+        // The crack runs from x0 to x1 along the ground in `seconds`, stays, fades.
+        void Rift(float x0, float x1, float seconds)
+        {
+            var r = Take("rift", 0xffffff, 1, Design.Depth(Ground) + 1);
+            float len = Mathf.Max(80, x1 - x0) / 600f, run = Mathf.Max(.06f, seconds);
+            Play(r, run + .9f, u =>
+            {
+                float tt = u * (run + .9f);
+                float grow = Mathf.Clamp01(tt / run);
+                // the canvas runs from its middle to the right: place its middle at x0
+                Place(r, x0, Ground + 6, 0, len * grow, 1.6f);
+                Alpha(r, tt < run + .5f ? 1 : 1 - (tt - run - .5f) / .4f);
+            });
+        }
+
         // ------------------------------------------------------------------ the table entries
 
         static void Specials()
@@ -151,6 +247,14 @@ namespace Drakepg
                 LeadOf = n => MeteorFall,
                 Hero = (fx, t, n) => fx.MeteorHero(t, n),
                 Land = (fx, t, e, b) => fx.MeteorLand(t, e, b),
+            };
+            Looks["warbreaker"] = new MoveLook
+            {
+                Plays = "he leaps and slams the blade into the ground; a gold-edged crack runs along the ground under the whole line and stone slabs burst up under each monster as it reaches it (rubble, a jolt); a white flare and \"Wounded: +35%\" when its bonus applies",
+                Owns = true,
+                LeadOf = n => BreakWind + BreakStrike,
+                Hero = (fx, t, n) => fx.BreakHero(t, n),
+                Land = (fx, t, e, b) => fx.BreakLand(t, e, b),
             };
         }
     }
