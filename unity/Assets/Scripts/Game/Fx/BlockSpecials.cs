@@ -92,20 +92,18 @@ namespace Drakepg
                 float a = -60 + 20 * i + Random.Range(-6, 6f);
                 FlameAt(x + a * .8f, Ground - 16, 2.1f - Mathf.Abs(a) / 60f * .7f, .02f * Mathf.Abs(i - 3), .55f, a * .7f);
             }
-            // the wall of flames running out along the ground
-            for (float dx = 60; dx < 1400; dx += 52)
-                foreach (int side in new[] { 1, -1 })
-                {
-                    float fx = x + side * dx;
-                    if (side < 0 && dx > 170) continue;
-                    if (fx > Design.Width + 40) continue;
-                    float k = Mathf.Max(.45f, 1.5f - dx / 900f);
-                    FlameAt(fx + Random.Range(-10, 10f), Ground + 6, k, dx / 1100f, .5f, Random.Range(-12, 12f));
-                }
+            // a ring of flames round its feet, only under the one it hit (Meteor hits the front alone)
+            float fw = FoeWidth(t);
+            for (float dx = -fw * .7f; dx <= fw * .7f; dx += 30)
+            {
+                float k = Mathf.Lerp(1.5f, .7f, Mathf.Abs(dx) / (fw * .7f));
+                FlameAt(x + dx + Random.Range(-6, 6f), Ground + 6, k, Mathf.Abs(dx) / 1200f, .55f, Random.Range(-12, 12f));
+            }
+            float rw = Mathf.Max(1, fw / 110f);
             var ring = Take("ring", 0xffb347, 1, Design.Depth(Ground) + 2);
             Play(ring, .45f, u =>
             {
-                float sc = 1 + 5 * (1 - (1 - u) * (1 - u));
+                float sc = (.6f + 1.6f * (1 - (1 - u) * (1 - u))) * rw;
                 Place(ring, x, Ground, 0, sc * 1.4f, sc * .28f);
                 Alpha(ring, 1 - u);
             });
@@ -409,7 +407,10 @@ namespace Drakepg
             // the Special's knock carries it back: the marks go where it ends up
             x += FoeWidth(t) * .3f;
             GameRoot.I.Flash(.32f, new Color(.12f, .04f, .2f, .45f));
-            // the scythe: a huge crescent swinging down through it
+            // the scythe: a huge crescent swinging down through it, kept in front of him (its back tip short of his chest)
+            // (a narrow sweep: its back tip reaches at most ~40 px a scale behind its middle)
+            float room = x + 10 - (home + heroShift + bodyX.Now + 70);
+            float scy = Mathf.Clamp(room / 40f, .9f, 2.4f * w);
             var rim = Take("crescent_rim", 0xb070ff, 1, Fx.OrderFx + 5);
             var blade = Take("crescent", 0x2c1a40, 1, Fx.OrderFx + 6);
             var edge = Take("crescent_core", 0xe8d8ff, 1, Fx.OrderFx + 7);
@@ -419,8 +420,8 @@ namespace Drakepg
                 Play(rr, .34f, u =>
                 {
                     float sw = 1 - (1 - Mathf.Min(1, u / .5f)) * (1 - Mathf.Min(1, u / .5f));
-                    float deg = Mathf.Lerp(-70, 60, sw), fade = u < .55f ? 1 : 1 - (u - .55f) / .45f;
-                    Place(rr, x, y - 10, deg, 2.6f * w, 2.6f * w * (.7f + .3f * fade));
+                    float deg = Mathf.Lerp(-10, 40, sw), fade = u < .55f ? 1 : 1 - (u - .55f) / .45f;
+                    Place(rr, x + 10, y - 10, deg, scy, scy * (.7f + .3f * fade));
                     Alpha(rr, fade);
                 });
             }
@@ -519,10 +520,142 @@ namespace Drakepg
             if (b.Bonus > 0) Fx.CritFlare(world, x, y, 0xffffff);
             if (b.Place == 0)
             {
+                // the Shield it gives him: on his arm once the charge's shield has gone
+                armWant = true;
+                armFrom = kindClock + .3f;
                 Fx.HitStop(80 * Anim.Speed);
                 GameRoot.I.Shake(.26f, 10);
                 Sfx.Play("quake");
                 Sfx.Play("zap");
+            }
+        }
+
+        // --- Breaker's Shield: a paper kite shield on his forearm while it lasts, cracked by each blow it takes ---
+
+        SpriteRenderer armL, armR;
+        readonly List<SpriteRenderer> armCracks = new List<SpriteRenderer>();
+        bool armWant;
+        float armFrom, armPop, armKick;
+
+        void StepSpecials(float dt)
+        {
+            if (f == null) return;
+            if (armL == null)
+            {
+                if (!armWant) return;
+                if (kindClock >= armFrom && f.Shield > 0 && !f.Over) ArmUp();
+                else if (kindClock > armFrom + .6f) armWant = false;
+                return;
+            }
+            if (f.Shield <= 0 || f.Over) { ArmDown(); return; }
+            armKick = Mathf.MoveTowards(armKick, 0, dt * 4);
+            PlaceArm();
+        }
+
+        void ArmUp()
+        {
+            armWant = false;
+            armL = Take("shield_l", 0xffffff, 1, hero.Order + 3);
+            armR = Take("shield_r", 0xffffff, 1, hero.Order + 3);
+            armPop = 0;
+            Anim.Float(0, 1, .2f, v => armPop = v, Ease.BackOut);
+            Sfx.Play("equip");
+            PlaceArm();
+        }
+
+        bool ArmAt(out Vector2 p, out float deg)
+        {
+            p = new Vector2(FeetX + 70, chest + 10);
+            deg = -6;
+            if (!PlateAt(2, out var m, out var d, out _)) return doll == null;
+            p = m + new Vector2(14, 4);
+            deg = -6 + d * .15f;
+            return true;
+        }
+
+        void PlaceArm()
+        {
+            bool seen = ArmAt(out var p, out var deg);
+            float size = .58f * armPop, kick = armKick;
+            foreach (var r in new[] { armL, armR })
+            {
+                Place(r, p.x - 8 * kick, p.y, deg - 10 * kick, size, size);
+                Alpha(r, seen ? 1 : 0);
+            }
+            for (int i = 0; i < armCracks.Count; i++)
+            {
+                Place(armCracks[i], p.x - 8 * kick + (i == 0 ? -6 : 9), p.y - 34 * armPop, deg - 10 * kick + (i == 0 ? 8 : -14), size * 1.1f, size * .9f);
+                Alpha(armCracks[i], seen ? 1 : 0);
+            }
+        }
+
+        /// <summary>A blow his Shield took: the shield is knocked into his arm and cracks (up to twice), still held.</summary>
+        void ArmHit()
+        {
+            if (armL == null) return;
+            armKick = 1;
+            if (armCracks.Count < 2) armCracks.Add(Take("crack", 0x2e3c4c, 1, hero.Order + 4));
+            ArmAt(out var p, out _);
+            Core(p.x + 8, p.y - 10, .45f, 0xeaf6ff);
+            Scraps(p.x + 8, p.y, new[] { 0x6fa8ccL, 0x9fcde6L, 0xfff4e2L, 0x4f86adL }, 7, 200, 50, 380);
+            Sfx.Play("block");
+            PlaceArm();
+        }
+
+        // The Shield over: its halves and cracks drop off his arm and fall.
+        void ArmDown()
+        {
+            ArmAt(out var p, out var deg);
+            var all = new List<SpriteRenderer> { armL, armR };
+            all.AddRange(armCracks);
+            armL = armR = null;
+            armCracks.Clear();
+            float size = .58f * armPop;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var r = all[i];
+                float dir = i % 2 == 0 ? -1 : 1, spin = (i % 2 == 0 ? -70 : 90);
+                Play(r, .5f, u =>
+                {
+                    float tt = u * .5f;
+                    Place(r, p.x + dir * 40 * tt, p.y - 80 * tt + 1100 * tt * tt, deg + spin * u, size * (1 - .3f * u), size * (1 - .3f * u));
+                    Alpha(r, u < .4f ? 1 : 1 - (u - .4f) / .6f);
+                });
+            }
+            Sfx.Play("rip");
+        }
+
+        // ------------------------------------------------------------------ Strike through the line
+
+        // From the front's cut the sweep carries on: a crescent travels down the line, reaching each one behind as its
+        // hit lands (LineTravel apart), smaller past each (the 100 / 60 / 35% of the rules).
+        void StrikeCarry(Foe t, Blow b)
+        {
+            int n = Mathf.Min(lineUp.Count, 3);
+            if (n < 2 || lineUp[0] != t) return;
+            float f = FlashOf[b.S], x0 = t.X - FoeWidth(t) * .16f + 30, y0 = t.Aim - 6;
+            var xs = new float[n];
+            var ys = new float[n];
+            for (int p = 0; p < n; p++) { xs[p] = p == 0 ? x0 : lineUp[p].X - FoeWidth(lineUp[p]) * .16f + 20; ys[p] = p == 0 ? y0 : lineUp[p].Aim - 6; }
+            float[] size = { 1, .6f, .35f };
+            float run = (n - 1) * LineTravel, life = run + .12f;
+            var rim = Take("crescent_rim", 0xfff6e2, 1, Fx.OrderFx + 1);
+            var main = Take("crescent", 0xffb93a, 1, Fx.OrderFx + 2);
+            var core = Take("crescent_core", 0xffffff, 1, Fx.OrderFx + 3);
+            foreach (var r in new[] { rim, main, core })
+            {
+                var rr = r;
+                Play(rr, life, u =>
+                {
+                    float tt = u * life, k = Mathf.Clamp(tt / LineTravel, 0, n - 1);
+                    int i = Mathf.Min((int)k, n - 2);
+                    float v = k - i;
+                    float x = Mathf.Lerp(xs[i], xs[i + 1], v), y = Mathf.Lerp(ys[i], ys[i + 1], v);
+                    float sc = Mathf.Lerp(size[i], size[i + 1], v) * f * .7f;
+                    float fade = tt < run ? 1 : 1 - (tt - run) / .12f;
+                    Place(rr, x, y, -18 + 8 * Mathf.Sin(tt * 30), sc * (.6f + .4f * fade), sc * 1.15f);
+                    Alpha(rr, fade);
+                });
             }
         }
 
@@ -548,11 +681,13 @@ namespace Drakepg
             for (int j = b.K == 0 ? 0 : b.K % 3; j < (b.K == 0 ? 3 : b.K % 3 + 1); j++)
             {
                 int k = j;
-                float px = x + side[k] * w, py = y + hgt[k] * Mathf.Max(80, t.Fig.TopY) * .5f;
+                float top = Mathf.Max(80, t.Fig.TopY);
                 Anim.After(b.K == 0 ? .07f * k : 0, () =>
                 {
-                    SmokePuff(px, py, .7f);
-                    Cut(x, y, 1.6f, ang[k] + Random.Range(-8, 8f), k == 1 ? 0x8ee03a : 0x4a2a66);
+                    // where it is now (the knock carries it back), a little ahead of it
+                    float cx = t.X + w * .3f, cy = t.Aim;
+                    SmokePuff(cx + side[k] * w, cy + hgt[k] * top * .5f, .7f);
+                    Cut(cx, cy, 1.6f, ang[k] + Random.Range(-8, 8f), k == 1 ? 0x8ee03a : 0x4a2a66);
                     if (k > 0) Sfx.Play("swish");
                 });
             }
@@ -563,12 +698,13 @@ namespace Drakepg
             if (b.K == 0 && b.Place == 0)
             {
                 GameRoot.I.Flash(.22f, new Color(.08f, .12f, .06f, .3f));
-                Fx.HitStop(55 * Anim.Speed);
+                // one freeze a hit: a lone hit freezes on its poison burst
+                if (!b.Last) Fx.HitStop(55 * Anim.Speed);
                 GameRoot.I.Shake(.18f, 7);
                 Sfx.Play("rip");
             }
             if (b.Last)
-                Anim.After(b.K == 0 ? .16f : 0, () => AmbushBurst(t, b, x, y, w));
+                Anim.After(b.K == 0 ? .16f : 0, () => AmbushBurst(t, b, t.X + w * .3f, t.Aim, w));
         }
 
         void AmbushBurst(Foe t, Blow b, float x, float y, float w)
@@ -614,7 +750,7 @@ namespace Drakepg
         {
             Looks["meteor"] = new MoveLook
             {
-                Plays = "he calls it down: a burning paper rock falls from the upper left trailing flames, its shadow growing under the monster; it bursts on it (rock and fire scraps, a fan of flames) and a wall of paper flames runs out along the ground down the whole line; later hits flare smaller",
+                Plays = "he calls it down: a burning paper rock falls from the upper left trailing flames, its shadow growing under the monster; it bursts on it (rock and fire scraps, a fan of flames) and a ring of paper flames stands up round its feet (only the front is hit); later hits flare smaller",
                 Owns = true,
                 OwnFlight = true,
                 LeadOf = n => MeteorFall,
@@ -633,7 +769,7 @@ namespace Drakepg
             Looks["icestorm"] = Storm2(IceStorm, "ice");
             Looks["breaker"] = new MoveLook
             {
-                Plays = "he charges in behind the big kite shield and slams it into the monster: a paper lightning bolt cracks down onto it, a gold star bursts on its face, a gold ring runs along the ground, it is thrown back; later hits are gold sparks",
+                Plays = "he charges in behind the big kite shield and slams it into the monster: a paper lightning bolt cracks down onto it, a gold star bursts on its face, a gold ring runs along the ground, it is thrown back; later hits are gold sparks; then a paper shield on his forearm while his Shield lasts, cracked by each blow it takes, dropping off when it ends",
                 Owns = true,
                 LeadOf = n => BreakerWind + BreakerStrike,
                 Hero = (fx, t, n) => fx.BreakerHero(t, n),

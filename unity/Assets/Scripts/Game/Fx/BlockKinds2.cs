@@ -23,6 +23,7 @@ namespace Drakepg
             StepRegen(dt);
             StepIron(dt);
             StepAssassin();
+            StepSpecials(dt);
         }
 
         /// <summary>Whether he has the status now; null while that can't be read (a monster walking in, no battle): hold.</summary>

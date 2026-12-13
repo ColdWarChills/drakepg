@@ -796,6 +796,8 @@ namespace Drakepg
             Scraps(x + 20, y, BitsOf(t), 6 + 5 * s, cut, 34, 380 + 140 * s);
             Sparks(x + 10, y, 4 + 3 * s, cut, 22, 0xffe08a, 900 + 250 * s);
             MarkCut(t, b, x, y, cut, s);
+            // Strike goes through: the sweep carries on down the line from the front's cut
+            if (b.Place == 0 && b.K == 0) StrikeCarry(t, b);
         }
 
         void ClassicCut(float x, float y, float cut, float f)

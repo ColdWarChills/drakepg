@@ -713,6 +713,8 @@ namespace Drakepg
             // a softened blow cracks Guard's shield; a blocked one shakes Support's wreath
             if (f.Cover <= 0 && f.Shield <= 0) CrackShield();
             else Blocked();
+            // Breaker's Shield on his arm takes it
+            if (f.Shield > 0) ArmHit();
             if (f.Cover <= 0 && f.Shield <= 0)
             {
                 gesture++;
