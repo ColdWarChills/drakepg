@@ -38,6 +38,9 @@ namespace Drakepg
         {
             var fig = t.Fig;
             if (fig == null) return;
+            t.Fallen = true;
+            if (!BlockLooks.Old && Fall2(t)) return;
+            DropStuck(t);
             Stun(t);
             float x0 = t.X;
             Anim.Float(0, 1, .12f, u => { if (fig != null) fig.SetFeet(x0 + 24 * u, Ground); }, Ease.QuadOut);
@@ -123,10 +126,14 @@ namespace Drakepg
             });
         }
 
-        // A stop's last monster: the full fold (the finish of before), then a puff.
-        void FullDeath(Foe t)
+        // A stop's last monster: the full fold (the finish of before), then a puff. An ordinary one (not the end fight's
+        // last blow) falls like a chain's with the new looks.
+        void FullDeath(Foe t, bool endFight = true)
         {
             var fig = t.Fig;
+            t.Fallen = true;
+            if (!endFight && !BlockLooks.Old && Fall2(t)) return;
+            DropStuck(t);
             Stun(t, 60);
             if (t.Paper != null)
             {
@@ -192,7 +199,7 @@ namespace Drakepg
                 Fx.Shockwave(world, x, Ground, colors.Length > 1 ? colors[1] : 0xffffff, 5, .3f);
                 GameRoot.I.View(Design.Width / 2, Design.Height / 2, 1, .5f, Ease.CubicInOut);
                 Sfx.Play("victory");
-                FullDeath(t);
+                FullDeath(t, true);
             });
         }
 

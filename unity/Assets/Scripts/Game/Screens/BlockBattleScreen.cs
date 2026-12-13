@@ -280,7 +280,9 @@ namespace Drakepg
             if (!f.Walking && f.Beaten != shownBeaten && !f.Won) ShowEnemy();
             if (oldHp != f.Hero.Hp) hp.SetValue(oldHp = f.Hero.Hp, f.Hero.MaxHp);
             // During a walk-in the one that fell stays on the sheet at 0 until the next arrives.
-            double foeHp = f.Beaten != shownBeaten ? 0 : f.Enemy.Hp;
+            // A blow's damage shows on the bar when the stage shows it landing (BlockEffects.Held).
+            double foeHp = Math.Min((f.Beaten != shownBeaten ? 0 : f.Enemy.Hp) + (fx?.Held ?? 0), f.Beaten != shownBeaten ? shownMax : f.Enemy.MaxHp);
+            if ((fx?.Held ?? 0) > 0 && oldEnemy >= 0) foeHp = Math.Min(foeHp, oldEnemy);
             if (oldEnemy != foeHp) enemy.SetValue(oldEnemy = foeHp, f.Beaten != shownBeaten ? shownMax : f.Enemy.MaxHp);
             swing.style.width = 347 * Mathf.Clamp01((float)(f.Swing / f.Kit.Swing));
             clock.text = $"{(int)f.Time / 60}:{(int)f.Time % 60:00}";
@@ -374,7 +376,7 @@ namespace Drakepg
                 // The finish and the walk off still move on the stage.
                 fx.Step(dt);
                 // The road's camp fills his HP at once in the rules; the bar shows it filling at the fire, not here.
-                if (oldHp != Fight.Hero.Hp && Road?.Stage != "camp") UpdateHud(0);
+                if ((oldHp != Fight.Hero.Hp || fx.HeldChanged()) && Road?.Stage != "camp") UpdateHud(0);
             }
         }
 

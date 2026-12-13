@@ -26,9 +26,19 @@ namespace Drakepg
             public Action<BlockEffects, Foe, BattleEvent, bool> Start;
             public Func<BlockEffects, Foe, BattleEvent, bool, double, bool> Hit;
             public Action<BlockEffects, Foe, BattleEvent> Status;
+            // --- the deep looks (BlockHits.cs) ---
+            /// <summary>The look draws the whole impact itself (no plain sparks, flash or glow added) and its own freeze and shake.</summary>
+            public bool Owns;
+            /// <summary>The first impact's delay by the run's size (over Lead).</summary>
+            public Func<int, float> LeadOf;
+            /// <summary>The hero's own blow for the run (over the plain gesture).</summary>
+            public Action<BlockEffects, Foe, int> Hero;
+            /// <summary>Seconds a flyer takes: `Fly` launches one per hit that long before its impact and lands it on arrival.</summary>
+            public float Flight;
+            public Action<BlockEffects, Foe, BattleEvent, Blow, Action> Fly;
+            /// <summary>The impact (with Owns).</summary>
+            public Action<BlockEffects, Foe, BattleEvent, Blow> Land;
         }
-
-        static MoveLook LookOf(string id) => id != null && Looks.TryGetValue(id, out var l) ? l : null;
 
         /// <summary>The table: move id to its look.</summary>
         static readonly Dictionary<string, MoveLook> Looks = new Dictionary<string, MoveLook>

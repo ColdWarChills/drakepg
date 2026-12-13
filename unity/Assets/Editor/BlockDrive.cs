@@ -542,6 +542,174 @@ namespace Drakepg.EditorTools
             }
         }
 
+        // --- The effects job's clips (job 6): one staged hit, the same seed and framing old and new ---
+
+        public const string Fx1 = "C:/Users/Epic/Desktop/dragonfab/.claude/worktrees/unity-port/art/tests/loop/fx1";
+        public static string HitLog = "";
+
+        /// <summary>
+        /// One staged hit, recorded: a fresh tier-1 road of `cls` with the build `kinds` (seeded), the intro let run, the
+        /// monster's HP set to `hp` (4000: it stands; low: the run kills it), its cast and the hero's auto-swing held back
+        /// for the clip, Unity's Random seeded, then `frames` frames at `fps` into Fx1/`name` with a run of `run` of the
+        /// kind in `slot` played `lead` s in, the way a click does. HitLog says what was played.
+        /// </summary>
+        public static string HitClip(string name, string cls, string kinds, int slot, int run, uint seed = 11, int frames = 40, int fps = 30,
+            double hp = 4000, float lead = .3f, string weapon = null)
+        {
+            if (running) return "already running";
+            GameRoot.I.StartCoroutine(HitLoop(name, cls, kinds, slot, run, seed, frames, fps, hp, lead, weapon));
+            return "staging " + name;
+        }
+
+        /// <summary>
+        /// Several HitClips one after another: specs separated by '|', each "name cls kinds slot run [hp] [frames] [seed]".
+        /// HitLog ends with "batch done".
+        /// </summary>
+        public static string HitBatch(string specs)
+        {
+            if (running) return "already running";
+            GameRoot.I.StartCoroutine(BatchLoop(specs));
+            return "batch";
+        }
+
+        public static string BatchLog = "";
+        /// <summary>The kill style a batch goes back to (the default kept in BlockLooks).</summary>
+        const int BlockLooksKill = 1;
+        static bool hitSlow, hitSwing;
+        static FieldInfo LateField => typeof(BlockBattleScreen).Assembly.GetType("Drakepg.BlockEffects")?.GetField("LateBlows", BindingFlags.Static | BindingFlags.Public);
+
+        static IEnumerator BatchLoop(string specs)
+        {
+            BatchLog = "";
+            foreach (var spec in specs.Split('|'))
+            {
+                // "name cls kinds slot run [hp] [frames] [seed] [old=1] [slash=2] [bolt=2] [throw=2] [kill=2] [slow=1]"
+                var all = spec.Trim().Split(' ');
+                var p = all.Where(x => !x.Contains('=')).ToArray();
+                var sw = all.Where(x => x.Contains('=')).Select(x => x.Split('=')).ToDictionary(x => x[0], x => int.Parse(x[1]));
+                int Sw(string k, int def) => sw.TryGetValue(k, out var v) ? v : def;
+                BlockLooks.Old = Sw("old", 0) == 1;
+                BlockLooks.Slash = Sw("slash", 1);
+                BlockLooks.Bolt = Sw("bolt", 1);
+                BlockLooks.Throw = Sw("throw", 1);
+                BlockLooks.Kill = Sw("kill", BlockLooksKill);
+                hitSlow = Sw("slow", 0) == 1;
+                hitSwing = Sw("swing", 0) == 1;
+                double hp = p.Length > 5 ? double.Parse(p[5], System.Globalization.CultureInfo.InvariantCulture) : 4000;
+                int frames = p.Length > 6 ? int.Parse(p[6]) : 40;
+                uint seed = p.Length > 7 ? uint.Parse(p[7]) : 11;
+                yield return HitLoop(p[0], p[1], p[2], int.Parse(p[3]), int.Parse(p[4]), seed, frames, 30, hp, .3f, null);
+                BatchLog += p[0] + ": " + HitLog + " || ";
+            }
+            BlockLooks.Old = false;
+            BlockLooks.Slash = BlockLooks.Bolt = BlockLooks.Throw = 1;
+            BlockLooks.Kill = BlockLooksKill;
+            hitSlow = hitSwing = false;
+            BatchLog += "batch done";
+        }
+
+        static IEnumerator HitLoop(string name, string cls, string kinds, int slot, int run, uint seed, int frames, int fps, double hp, float lead, string weapon)
+        {
+            running = true;
+            HitLog = Begin(cls, 1, seed, kinds, null, weapon);
+            yield return new WaitForSeconds(2f);
+            if (!(Screen is BlockBattleScreen bs)) { HitLog += " no fight"; running = false; yield break; }
+            var f = bs.Fight;
+            if (hp >= f.Enemy.MaxHp) f.Enemy.MaxHp = hp;
+            f.Enemy.Hp = hp;
+            f.Swing = 0;
+            f.Cast = 0;
+            yield return null;
+            UnityEngine.Random.InitState((int)seed);
+            if (hitSlow) Slow(true);
+            Drive.Record(System.IO.Path.Combine(Fx1, name), frames, fps, 1920);
+            float t = 0, total = frames / (float)fps;
+            bool played = false;
+            float swingAt = -1;
+            bool swingLogged = false;
+            while (t < total && Screen == bs)
+            {
+                // "swing=1": the weapon's own swing goes off just after the play, while its blows are still in flight
+                if (hitSwing && played && swingAt < 0) { swingAt = t; f.Swing = f.Kit.Swing - .04; }
+                if (!f.Over && !(hitSwing && played))
+                {
+                    f.Swing = 0;
+                    if (!f.Walking) f.Cast = Math.Min(f.Cast, 1);
+                }
+                if (!played && t >= lead)
+                {
+                    played = true;
+                    var row = RowOf(f);
+                    row.Clear();
+                    for (int i = 0; i < run; i++) row.Add(slot);
+                    LateField?.SetValue(null, 0);
+                    ActOn(bs, () => f.Play(0));
+                    HitLog += $"; played {f.Kit.Kinds[slot - 1].Id} x{run}, foe hp {f.Enemy.Hp:0}";
+                }
+                if (hitSwing && swingAt >= 0 && !swingLogged && t - swingAt >= .2f) { swingLogged = true; HitLog += $"; after the swing foe hp {f.Enemy.Hp:0}, over {f.Over}"; }
+                yield return null;
+                t += Time.deltaTime;
+            }
+            if (hitSlow) Slow(false);
+            yield return new WaitForSecondsRealtime(.5f);
+            // the effects class is internal to the game's assembly: read through reflection
+            var fxNow = Screen == bs ? typeof(BlockBattleScreen).GetField("fx", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(bs) : null;
+            var heldNow = fxNow?.GetType().GetProperty("Held")?.GetValue(fxNow);
+            HitLog += $"; late blows {LateField?.GetValue(null)}, held {(heldNow is double h ? h.ToString("R") : "-")}";
+            HitLog += "; done";
+            running = false;
+        }
+
+        public static string HitchLog = "";
+
+        /// <summary>
+        /// Smoothness: `times` runs of `run` blocks of `slot`, each as soon as the hands are free, at real time (no
+        /// recording); logs the longest frame and the frames over 50 ms while they play.
+        /// </summary>
+        public static string Hitch(string cls, string kinds, int slot = 1, int run = 3, int times = 3)
+        {
+            if (running) return "already running";
+            GameRoot.I.StartCoroutine(HitchLoop(cls, kinds, slot, run, times));
+            return "hitch";
+        }
+
+        static IEnumerator HitchLoop(string cls, string kinds, int slot, int run, int times)
+        {
+            running = true;
+            HitchLog = Begin(cls, 1, 11, kinds);
+            yield return new WaitForSeconds(2f);
+            if (!(Screen is BlockBattleScreen bs)) { HitchLog += " no fight"; running = false; yield break; }
+            var f = bs.Fight;
+            f.Enemy.MaxHp = f.Enemy.Hp = 4000;
+            int played = 0, slow = 0, frames = 0;
+            float worst = 0, t = 0;
+            string where = "";
+            while (played < times || t < 1.2f)
+            {
+                if (!f.Over) { f.Swing = 0; f.Cast = Math.Min(f.Cast, 1); }
+                if (played < times && f.Ready)
+                {
+                    var row = RowOf(f);
+                    row.Clear();
+                    for (int i = 0; i < run; i++) row.Add(slot);
+                    ActOn(bs, () => f.Play(0));
+                    played++;
+                    t = 0;
+                }
+                yield return null;
+                frames++;
+                t += Time.deltaTime;
+                worst = Mathf.Max(worst, Time.unscaledDeltaTime);
+                if (Time.unscaledDeltaTime > .05f)
+                {
+                    slow++;
+                    where += $" [run {played} +{t:0.00}s: {Time.unscaledDeltaTime * 1000:0} ms]";
+                }
+            }
+            HitchLog += $"; {(BlockLooks.Old ? "old" : "new")} looks: {played} runs of {run}, {frames} frames, longest {worst * 1000:0} ms, over 50 ms: {slow}{where}";
+            running = false;
+        }
+
         /// <summary>Hold slow time (Space) in the game's own input, not the OS's: on or off.</summary>
         public static string Slow(bool on)
         {
