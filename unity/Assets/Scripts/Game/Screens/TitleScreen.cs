@@ -44,6 +44,11 @@ namespace Drakepg
                 return;
             }
 
+            // In the editor the block loop is one click from the normal title (the block build gets the title above
+            // from "-blocks"); the main build's title is unchanged.
+            if (Application.isEditor)
+                new UiButton(Root, cx + 300, 370, "Block fight", () => BlockMode.Menu(), 250, 64, 24).name = "block-fight";
+
             var hasSave = Saves.HasSave;
             // Moved up a little to make room for Quit under Options, clear of the version line.
             var newGame = new UiButton(Root, cx, 370, "New Game", () =>
