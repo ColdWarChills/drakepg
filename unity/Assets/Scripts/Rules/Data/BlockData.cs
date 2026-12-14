@@ -28,6 +28,11 @@ namespace Drakepg.Rules
         public double DefaultCast = 7.2, BossCast = 7.6;
         /// <summary>The main game's map fights by kind (normal, tough, guard, boss): HP and damage scales, block fights only (BlockMain.Start).</summary>
         public Dictionary<string, BlockScale> Main = new Dictionary<string, BlockScale>();
+        /// <summary>
+        /// The Spire's floors by flight (thornwood, fen, frostfang): a scale on the floor monster's HP and damage on top of Main,
+        /// its damage rising by Rise a floor up the flight; `boss` in place of the flight's on a Heroic boss floor. Block fights only (BlockMain.Floor).
+        /// </summary>
+        public Dictionary<string, BlockScale> Tower = new Dictionary<string, BlockScale>();
         public Dictionary<string, BlockClass> Classes;
         public List<BlockCharm> Charms = new List<BlockCharm>();
         public Dictionary<string, BlockRoadDef> Roads = new Dictionary<string, BlockRoadDef>();
@@ -67,6 +72,8 @@ namespace Drakepg.Rules
     {
         public double Hp = 1, Damage = 1, Each;
         public int Most = 1;
+        /// <summary>The Spire only (BlockData.Tower): the damage scale grows by this much a floor above the flight's first.</summary>
+        public double Rise;
     }
 
     /// <summary>

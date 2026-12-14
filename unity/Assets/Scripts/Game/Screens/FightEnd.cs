@@ -16,6 +16,37 @@ namespace Drakepg
     public static class FightEnd
     {
         /// <summary>
+        /// A Spire floor's end, shared by the turn-based BattleScreen and the block fight: the first clear pays (Tower.ClearFloor;
+        /// nothing else pays), HP and MP go back to what he came in with, no death rule; then the floor's result card (Next
+        /// floor or Retry), or the room when he left the floor.
+        /// </summary>
+        public static void Tower(Battle battle, BattleSetup back, MonsterDef monster, IRng rng)
+        {
+            var player = battle.Player;
+            var won = battle.State == "victory";
+            PlayLog.Cause("tower");
+            var clear = won ? Rules.Tower.ClearFloor(player, back.TowerFloor, rng) : null;
+            // HP and MP as the floor ended, before they go back to what you came in with.
+            PlayLog.FightEnd(PlayLog.Result(battle.State), player, battle.Turn, 0, 0, clear?.Items.Select(i => i.ItemId));
+            Books.FightOver(player, battle.State);
+            player.Data.Hp = back.EntryHp;
+            player.Data.Mp = back.EntryMp;
+            player.ClampVitals();
+            Saves.Save(player);
+            var arrival = RoomArrival.Battle(back.RoomId, won ? "victory" : "fled", back.X, back.Y);
+            if (battle.State == "fled")
+            {
+                GameRoot.I.Go(new RoomScreen(arrival));
+                return;
+            }
+            GameRoot.I.Go(new ResultScreen(new BattleResult
+            {
+                Outcome = won ? "victory" : "defeat", MonsterName = monster.Name, Rewards = new Rewards(), Lost = clear?.Lost ?? new List<ItemGrant>(), Back = arrival,
+                Tower = new TowerOutcome { Floor = back.TowerFloor, Clear = clear, Next = Rules.Tower.NextFloor(player), Twists = monster.Tower.Twists },
+            }));
+        }
+
+        /// <summary>
         /// The battle has ended (State victory, defeat, fled or escaped). `monster` is the one the fight was started with
         /// (an Elite's or a Heroic's copy). `blocks`: a block fight, whose first kill counts seconds (its win moves the level
         /// books on like any other: a level book can give a block, Rules/BlockBooks.cs). `payOut` shows an everyday win's slip.

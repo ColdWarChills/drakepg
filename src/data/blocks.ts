@@ -67,6 +67,19 @@ export const BLOCKS = {
     guard: { hp: 1, damage: 1 },
     boss: { hp: 2, damage: 1.65 },
   },
+  // The Spire's floors (Rules/BlockMain.cs Floor), by flight: a scale on the floor monster's HP and damage on top of `main`'s
+  // numbers for its kind, block fights only (the turn-based floors keep BALANCE.tower's). A floor brings its one monster.
+  // `rise`: the damage scale grows by this much a floor above the flight's first. `boss`: the Heroic boss floors' scale,
+  // in place of their flight's (no rise).
+  // Tuned 2026-12-14 (scripts/blockrun mode=tower, art/tests/loop/spire): each class as the flight opens, the best build he
+  // owns for each floor, the plain bot, aiming at TOWER_SPEC's bands (a flight's floors 1-4 90%+, 5-8 55-85%, 9 30-60%,
+  // its boss 20-45%). Less HP and more damage than the map (the spec: hard from damage, not HP): a floor is 20-130 s.
+  tower: {
+    thornwood: { hp: 0.7, damage: 1.75, rise: 0.04 },
+    fen: { hp: 0.7, damage: 1.9, rise: 0 },
+    frostfang: { hp: 0.7, damage: 1.3, rise: 0 },
+    boss: { hp: 1, damage: 0.95 },
+  },
   // Cast times: `cast` for an ordinary move, `moves` by name. A fight with a `room` is one of the menu's single fights.
   fights: {
     thornback_boar: { room: 'thornwood_path', cast: 7.2 },

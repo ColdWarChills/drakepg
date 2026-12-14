@@ -249,5 +249,209 @@ namespace Drakepg.Rules
             }
             return text.ToString();
         }
+
+        // --- The Spire (docs/TOWER_SPEC.md) as block fights ---
+
+        /// <summary>What a hero brings to a flight when it opens: his level (TOWER_SPEC's playthrough: 5-6, 11-12, 16-17), the shop set of the chapter just done (scripts/pace.ts), its potion.</summary>
+        static readonly (int level, string potion, Dictionary<string, string[]> gear)[] Flights =
+        {
+            (6, "health_potion", Chapter1),
+            (11, "greater_health_potion", new Dictionary<string, string[]>
+            {
+                ["warrior"] = new[] { "steel_broadsword", "scale_mail", "scale_coif", "scale_gauntlets", "scale_leggings", "scale_boots" },
+                ["mage"] = new[] { "yew_staff", "reedweave_robe", "reedweave_hood", "reedweave_wraps", "reedweave_trousers", "reedweave_slippers" },
+                ["rogue"] = new[] { "fenwatch_stiletto", "scale_mail", "scale_coif", "scale_gauntlets", "scale_leggings", "scale_boots" },
+            }),
+            (16, "superior_health_potion", new Dictionary<string, string[]>
+            {
+                ["warrior"] = new[] { "hearthfire_blade", "ridgeplate", "ridgeplate_helm", "ridgeplate_gauntlets", "ridgeplate_legguards", "ridgeplate_boots" },
+                ["mage"] = new[] { "kindling_rod", "fleecewool_robe", "fleecewool_hood", "fleecewool_mittens", "fleecewool_leggings", "fleecewool_boots" },
+                ["rogue"] = new[] { "salamander_kris", "ridgeplate", "ridgeplate_helm", "ridgeplate_gauntlets", "ridgeplate_legguards", "ridgeplate_boots" },
+            }),
+        };
+
+        /// <summary>The second weapon a hero carries into a flight (pace.ts's chapter 3 spare: no element, for a monster that drinks Fire).</summary>
+        static readonly Dictionary<string, string>[] Spares =
+        {
+            null, null,
+            new Dictionary<string, string> { ["warrior"] = "tempered_longsword", ["mage"] = "larchwood_staff", ["rogue"] = "ridgerunner_kris" },
+        };
+
+        /// <summary>Potions a Spire bot brings.</summary>
+        public const int TowerPotions = 3;
+
+        /// <summary>
+        /// A hero of the class as flight `flight` (1-3) opens: its level with the level books read, the story done up to the
+        /// flight's quest with each story boss's sure book read, the shop set of the chapter just done, TowerPotions of its
+        /// potion. No picks of three (they are random): his books are the sure ones.
+        /// </summary>
+        public static Player TowerHero(string cls, int flight)
+        {
+            var (level, potion, gear) = Flights[flight - 1];
+            var fl = Db.Data.Flights[flight - 1];
+            var p = Player.CreateNew("Bot", cls);
+            DevTools.AddLevels(p, level - 1);
+            Drakepg.Rules.Books.LearnLevelSkills(p);
+            DevTools.CompleteQuestChain(p, Db.Quest(fl.OpensAfter));
+            foreach (var q in Db.Quests().Where(q => Quests.Beaten(p, q.Id)))
+                if (q.Rewards?.ClassBooks != null && q.Rewards.ClassBooks.TryGetValue(cls, out var sk) && !p.KnowsSkill(sk)) p.Data.Learned.Add(sk);
+            foreach (var id in gear[cls])
+            {
+                var g = p.MakeGear(id);
+                p.Data.Gear.Add(g);
+                p.Equip(g.Uid);
+            }
+            if (Spares[flight - 1] != null)
+            {
+                var sp = p.MakeGear(Spares[flight - 1][cls]);
+                p.Data.Gear.Add(sp);
+                p.Equip(sp.Uid, "spare");
+            }
+            p.Data.Gear.Clear();
+            p.RemoveItem("health_potion", p.CountItem("health_potion"));
+            p.AddItem(potion, TowerPotions);
+            p.RestoreFull();
+            return p;
+        }
+
+        /// <summary>The builds a hero owns: every three of his kinds with every Special of his.</summary>
+        public static List<BlockLoadout> Owned(Player p)
+        {
+            var cls = p.Data.ClassId;
+            var kinds = BlockBooks.All(cls).Where(b => BlockBooks.IsKind(cls, b.Id) && BlockBooks.Owns(p, b)).Select(b => b.Id).ToList();
+            var specials = BlockBooks.All(cls).Where(b => !BlockBooks.IsKind(cls, b.Id) && BlockBooks.Owns(p, b)).Select(b => b.Id).ToList();
+            var list = new List<BlockLoadout>();
+            for (int a = 0; a < kinds.Count; a++)
+                for (int b = a + 1; b < kinds.Count; b++)
+                    for (int c = b + 1; c < kinds.Count; c++)
+                        foreach (var sp in specials)
+                        {
+                            var l = Db.Data.Blocks.Classes[cls].Start.Clone();
+                            l.Kinds = new List<string> { kinds[a], kinds[b], kinds[c] };
+                            l.Special = sp;
+                            list.Add(l);
+                        }
+            return list;
+        }
+
+        static void Carry(Player p, BlockLoadout l)
+        {
+            var save = BlockBooks.State(p);
+            save.Kinds = new List<string>(l.Kinds);
+            save.Special = l.Special;
+        }
+
+        /// <summary>One Spire floor played by a bot from full HP with TowerPotions of the flight's potion (the hero is reused).</summary>
+        public static BlockFight PlayFloor(Player hero, int floor, BlockBot bot, uint seed)
+        {
+            hero.RestoreFull();
+            var potion = Flights[Db.Data.Flights.FindIndex(x => x == Tower.FlightOf(floor))].potion;
+            hero.RemoveItem(potion, hero.CountItem(potion));
+            hero.AddItem(potion, TowerPotions);
+            // He reads the floor: a monster that drinks his weapon's element (resist 100 or more) gets his spare, if it doesn't.
+            bool swap = Drinks(floor, hero.Weapon) && hero.Data.Equipment.TryGetValue("spare", out var spare) && spare != null
+                && !Drinks(floor, Db.Item(spare.ItemId)) && hero.SwapWeapons();
+            var f = BlockMain.StartFloor(hero, floor, new Mulberry32(seed), false);
+            while (!f.Over && f.Real < 900)
+            {
+                bot.Act(f);
+                f.Advance(.1, bot.Slow(f));
+            }
+            if (!f.Over) throw new InvalidOperationException("Spire block fight timed out: floor " + floor);
+            if (!f.Battle.BlockEnd()) throw new InvalidOperationException($"floor {floor}: BlockEnd left the fight open");
+            if (swap) hero.SwapWeapons();
+            if (f.Won && (f.Battle.Rewards.Xp != 0 || f.Battle.Rewards.Gold != 0 || f.Battle.Rewards.Items.Count != 0))
+                throw new InvalidOperationException($"floor {floor}: a floor paid on its own");
+            return f;
+        }
+
+        /// <summary>The floor's monster drinks this weapon's element (resist 100 or more absorbs).</summary>
+        static bool Drinks(int floor, ItemDef weapon)
+        {
+            var e = weapon?.Element;
+            var r = Tower.FloorMonster(floor).Resists;
+            return e != null && r != null && r.TryGetValue(e, out var v) && v >= 100;
+        }
+
+        /// <summary>The builds the Spire bots carry by class and floor (the runner's picks=); a floor without one: search or the class's start.</summary>
+        public static readonly Dictionary<(string cls, int floor), BlockLoadout> Picks = new Dictionary<(string, int), BlockLoadout>();
+
+        /// <summary>The Spire table plays the good bot too (false: the plain bot only, for tuning).</summary>
+        public static bool TowerGood = true;
+
+        /// <summary>
+        /// The Spire as block fights: each class as each flight opens (TowerHero), every floor `fights` times by the plain and the
+        /// good bot. He reads each floor before he goes in: with `search` > 0 every build he owns first plays it `search` times
+        /// (plain bot) and he carries the one that wins most there (printed as a "pick" line); else Picks, else the class's start.
+        /// </summary>
+        public static string TowerReport(int fights = 200, uint seedBase = 50000, string onlyClass = null, int onlyFlight = 0, int search = 0)
+        {
+            var text = new StringBuilder();
+            var data = Db.Data.Blocks;
+            text.Append(FormattableString.Invariant($"Spire floors as block fights: {fights} a floor, seeds {seedBase} + i*37 + floor*1009 (bot +17). Full HP, {TowerPotions} of the flight's potion.\n"));
+            text.Append("Spire scales (HP x, damage x, rise a floor): " + string.Join(", ", data.Tower.Select(k => FormattableString.Invariant($"{k.Key} {k.Value.Hp}/{k.Value.Damage}/{k.Value.Rise}"))) + "\n");
+            text.Append("Class    Fl Floor Monster               Lv  HP   Dmg     Twists                     |  Plain%  Plain s  HPleft  Pots |  Good%  Good s  HPleft  Pots | build\n");
+            foreach (string cls in data.Classes.Keys)
+            {
+                if (onlyClass != null && cls != onlyClass) continue;
+                for (int fi = 1; fi <= Db.Data.Flights.Count; fi++)
+                {
+                    if (onlyFlight > 0 && fi != onlyFlight) continue;
+                    var fl = Db.Data.Flights[fi - 1];
+                    var hero = TowerHero(cls, fi);
+                    text.Append(FormattableString.Invariant($"{cls} flight {fi} ({fl.Name}): level {hero.Level}, {hero.Weapon?.Id}{(hero.SpareWeapon != null ? " (spare " + hero.SpareWeapon.Id + ")" : "")}; owns {string.Join(",", BlockBooks.All(cls).Where(b => BlockBooks.Owns(hero, b)).Select(b => b.Id))}\n"));
+                    var start = BlockBooks.Loadout(hero);
+                    for (int n = fl.First; n <= fl.Last; n++)
+                    {
+                        var fd = Tower.FloorDef(n);
+                        var why = BlockMain.FloorOldReason(n);
+                        string twists = string.Join(",", fd.Twists);
+                        if (why != null)
+                        {
+                            text.AppendFormat(CultureInfo.InvariantCulture, "{0,-8} {1,2} {2,5} {3,-21} {4,2}  old fight: {5} ({6})\n", cls, fi, n, fd.MonsterId, fd.Level, why, twists);
+                            continue;
+                        }
+                        BlockLoadout carry = start;
+                        if (Books != null && Books.TryGetValue(cls, out var given)) carry = given;
+                        else if (search > 0)
+                        {
+                            double bestWins = -1;
+                            foreach (var l in Owned(hero))
+                            {
+                                Carry(hero, l);
+                                double w = 0;
+                                for (uint i = 0; i < search; i++)
+                                    if (PlayFloor(hero, n, new BlockBot(BlockBot.Style.Plain, seedBase + 900 + i * 41), seedBase + 900 + i * 41 + (uint)n).Won) w++;
+                                if (w > bestWins) { bestWins = w; carry = l; }
+                            }
+                            text.Append($"pick {cls} {n} {string.Join(",", carry.Kinds)} {carry.Special}\n");
+                        }
+                        else if (Picks.TryGetValue((cls, n), out var picked)) carry = picked;
+                        Carry(hero, carry);
+                        var m = BlockMain.Floor(n);
+                        var cols = new List<string>();
+                        foreach (var style in TowerGood ? new[] { BlockBot.Style.Plain, BlockBot.Style.Good } : new[] { BlockBot.Style.Plain })
+                        {
+                            double won = 0, secs = 0, left = 0, pots = 0;
+                            for (uint i = 0; i < fights; i++)
+                            {
+                                uint seed = seedBase + i * 37 + (uint)n * 1009;
+                                var f = PlayFloor(hero, n, new BlockBot(style, seed + 17), seed);
+                                secs += f.Real;
+                                pots += f.Drunk;
+                                if (f.Won) { won++; left += hero.Hp; }
+                            }
+                            cols.Add(string.Format(CultureInfo.InvariantCulture, "{0,6:F1}  {1,7:F1}  {2,6}  {3,4:F2}",
+                                100 * won / fights, secs / fights, won > 0 ? (left / won).ToString("F0", CultureInfo.InvariantCulture) : "-", pots / fights));
+                        }
+                        if (cols.Count == 1) cols.Add("     -        -       -     -");
+                        text.AppendFormat(CultureInfo.InvariantCulture, "{0,-8} {1,2} {2,5} {3,-21} {4,2} {5,4} {6,-7} {7,-26} | {8} | {9} | {10}\n",
+                            cls, fi, n, m.Id, m.Level, m.Hp, $"{m.Damage[0]}-{m.Damage[1]}", twists, cols[0], cols[1], $"{string.Join(",", carry.Kinds)}+{carry.Special}");
+                    }
+                    Carry(hero, start);
+                }
+            }
+            return text.ToString();
+        }
     }
 }
