@@ -270,6 +270,7 @@ namespace Drakepg
                         UiMotion.Ring(Root, 1100, 197, 30, Design.Hex(0xc9b8ff), 4, .45f);
                         UiMotion.Jolt(cast, 6);
                         break;
+                    case "steady": Ui.FloatText(950, 238, "Unshakable: no push back", Design.Hex(0xc9b8ff), 23); break;
                     case "haste":
                         Ui.FloatText(1053, NextSignY(), "Sooner", Honey, 20, jitterX: 0);
                         UiMotion.Ring(Root, NextX, NextY, 44, Honey, 4, .4f);

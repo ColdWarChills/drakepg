@@ -11,6 +11,8 @@ namespace Drakepg
     /// A fight a map starts, as a block fight (BlockBattleScreen with this as its Map): the monster made as the story
     /// fight makes it (a mimic sized to the zone, an Elite's affix), the hero as he stands (BlockMain.Start), the flee rule
     /// on the pause card, and the end through FightEnd, shared with the turn-based fight. No chest, page or tier.
+    /// A Spire floor (Setup.TowerFloor) is one too: the floor's monster with its twists (BlockMain.StartFloor), its twists
+    /// said and on the monster's notes, and the Spire's end (FightEnd.Tower: the first clear pays, HP as he came).
     /// </summary>
     public sealed class MapFight
     {
@@ -28,8 +30,8 @@ namespace Drakepg
         /// </summary>
         public static GameScreen Screen(BattleSetup setup)
         {
-            if (!BlockMode.Fights || !Session.HasPlayer || setup.TowerFloor > 0) return new BattleScreen(setup);
-            var baseDef = Db.Monster(setup.Mimic ? "mimic" : setup.MonsterId);
+            if (!BlockMode.Fights || !Session.HasPlayer) return new BattleScreen(setup);
+            var baseDef = setup.TowerFloor > 0 ? null : Db.Monster(setup.Mimic ? "mimic" : setup.MonsterId);
             if (BlockMain.OldFightReason(baseDef, setup.Heroic, setup.TowerFloor) != null) return new BattleScreen(setup);
             return new BlockBattleScreen(new MapFight(setup));
         }
@@ -37,6 +39,12 @@ namespace Drakepg
         MapFight(BattleSetup setup)
         {
             Setup = setup;
+            if (setup.TowerFloor > 0)
+            {
+                Fight = BlockMain.StartFloor(Session.Player, setup.TowerFloor, Dice.Rng, BlockMode.Board);
+                Monster = Fight.Enemy.Def;
+                return;
+            }
             var zone = Db.Zone(setup.ZoneId);
             var baseDef = setup.Mimic ? Monsters.MakeMimic(zone, Dice.Rng) : Db.Monster(setup.MonsterId);
             Monster = setup.Elite != null ? Monsters.MakeElite(baseDef, setup.Elite) : baseDef;
@@ -47,6 +55,11 @@ namespace Drakepg
         public void Entered(BlockBattleScreen screen)
         {
             PlayLog.FightStart(Setup, Monster, Fight.Hero);
+            if (Setup.TowerFloor > 0)
+            {
+                FloorEntered(screen);
+                return;
+            }
             var affix = Monster.Elite != null ? Db.Affix(Monster.Elite.Affix) : null;
             if (affix != null) Ui.Toast($"Elite {affix.Name}: {affix.Description}", Palette.TextGold);
             double grit = Fight.Battle.Grit;
@@ -59,6 +72,29 @@ namespace Drakepg
             if (!string.IsNullOrEmpty(Monster.Trait)) lines.Add(Monster.Trait);
             if (grit > 0) lines.Add($"Grit: you deal +{Math.Round(grit * 100)}% damage to it.");
             if (lines.Count == 0) return;
+            var hover = Ui.Rect(screen.Root, 836, 16, 430, 112, new Color(0, 0, 0, 0));
+            hover.pickingMode = PickingMode.Position;
+            hover.name = "foe-notes";
+            Tooltip.Attach(hover, Monster.Name, string.Join("\n", lines));
+        }
+
+        /// <summary>
+        /// A Spire floor's screen is up: each twist said once (its block fight meaning, BlockMain.TwistText), and the monster's
+        /// notes on hover: the floor, each twist, when it enrages, its trait. Starting statuses show as the fight's own chips.
+        /// </summary>
+        void FloorEntered(BlockBattleScreen screen)
+        {
+            var lines = new List<string> { $"Spire floor {Setup.TowerFloor}" };
+            foreach (var id in Monster.Tower.Twists)
+            {
+                var tw = Db.Twist(id);
+                var text = BlockMain.TwistText(tw);
+                Ui.Toast($"{tw.Name}: {text}", Palette.TextGold);
+                lines.Add($"{tw.Name}: {text}");
+            }
+            if (Monster.Tower.EnrageAt == null) lines.Add($"Enrages after {Math.Round(BlockMain.EnrageSeconds(Monster))} s.");
+            if (Monster.Tough) lines.Add("Tough: it hits hard. Hit it where it is weak.");
+            if (!string.IsNullOrEmpty(Monster.Trait)) lines.Add(Monster.Trait);
             var hover = Ui.Rect(screen.Root, 836, 16, 430, 112, new Color(0, 0, 0, 0));
             hover.pickingMode = PickingMode.Position;
             hover.name = "foe-notes";
@@ -88,7 +124,8 @@ namespace Drakepg
                     b.BlockFled();
                     Anim.Speed = 1;
                     Sfx.Play("swish");
-                    FightEnd.Finish(b, Setup, Monster, true, null, Fight.Real);
+                    if (Setup.TowerFloor > 0) FightEnd.Tower(b, Setup, Monster, Dice.Rng);
+                    else FightEnd.Finish(b, Setup, Monster, true, null, Fight.Real);
                     return;
                 }
                 resume();
@@ -105,6 +142,11 @@ namespace Drakepg
             if (done) return;
             done = true;
             Fight.Battle.BlockEnd();
+            if (Setup.TowerFloor > 0)
+            {
+                FightEnd.Tower(Fight.Battle, Setup, Monster, Dice.Rng);
+                return;
+            }
             // Loot hops from where the monster fell (BlockEffects' foe spot, a little above the ground).
             FightEnd.Finish(Fight.Battle, Setup, Monster, true,
                 r => payout = PayoutSlip.Show(screen.Root, Fight.Hero, r, new Vector2(950, 440)), Fight.Real);

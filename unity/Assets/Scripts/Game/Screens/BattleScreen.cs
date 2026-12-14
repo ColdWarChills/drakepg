@@ -3767,32 +3767,8 @@ namespace Drakepg
 
         // --- Outcome ---
 
-        /// <summary>A tower floor: the first clear pays, HP and MP go back to what you came in with, no inn on a loss.</summary>
-        void FinishTower()
-        {
-            var player = battle.Player;
-            var won = battle.State == "victory";
-            PlayLog.Cause("tower");
-            var clear = won ? Tower.ClearFloor(player, back.TowerFloor, Rng) : null;
-            // HP and MP as the floor ended, before they go back to what you came in with.
-            PlayLog.FightEnd(PlayLog.Result(battle.State), player, battle.Turn, 0, 0, clear?.Items.Select(i => i.ItemId));
-            Books.FightOver(player, battle.State);
-            player.Data.Hp = back.EntryHp;
-            player.Data.Mp = back.EntryMp;
-            player.ClampVitals();
-            Saves.Save(player);
-            var arrival = RoomArrival.Battle(back.RoomId, won ? "victory" : "fled", back.X, back.Y);
-            if (battle.State == "fled")
-            {
-                GameRoot.I.Go(new RoomScreen(arrival));
-                return;
-            }
-            GameRoot.I.Go(new ResultScreen(new BattleResult
-            {
-                Outcome = won ? "victory" : "defeat", MonsterName = monster.Name, Rewards = new Rewards(), Lost = clear?.Lost ?? new List<ItemGrant>(), Back = arrival,
-                Tower = new TowerOutcome { Floor = back.TowerFloor, Clear = clear, Next = Tower.NextFloor(player), Twists = monster.Tower.Twists },
-            }));
-        }
+        /// <summary>A tower floor: the shared Spire end (FightEnd.Tower).</summary>
+        void FinishTower() => FightEnd.Tower(battle, back, monster, Rng);
 
         void Finish()
         {

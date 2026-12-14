@@ -1,6 +1,8 @@
 // The headless block-fight runner: the C# rules' bots outside the Unity editor (build: scripts/blockrun/build.ps1).
 // run.exe <game.json> [key=value ...]
-//   mode=road (default) | fights | drops | main | smoke
+//   mode=road (default) | fights | drops | main | smoke | tower
+//   mode=tower: the Spire's floors as block fights; flight=1|2|3 (omit = all), search=N (try every build he owns N fights a floor
+//            first; prints "pick" lines), picks=<file> (carry those builds), goodbot=0 (plain bot only), tower.<flight|boss>.<hp|damage|rise>=x
 //     smoke: BlockMainBots.Smoke, every way into a map block fight run to its end once
 //     main: BlockMainBots.Report, chapter 1 of the main game (fights=100 a row, drink=0.4: bots drink below 40% HP,
 //           cast.<monster>=s: that monster's ordinary cast; defaultcast= bosscast= the rule for monsters without numbers;
@@ -33,6 +35,7 @@ class Run
         string mode = "road", cls = null, bot = null, road = "thornwood";
         int tier = 0, roads = 200, fights = 100;
         double drink = 0;
+        int flight = 0, search = 0;
         uint seed = 30000;
         string kinds = null, special = null, weapon = null, charms = null, only = null;
         bool csv = false, orders = false;
@@ -60,6 +63,9 @@ class Run
                 case "only": only = value; break;
                 case "orders": orders = value == "1" || value == "true"; break;
                 case "fights": fights = int.Parse(value); break;
+                case "flight": flight = int.Parse(value); break;
+                case "search": search = int.Parse(value); break;
+                case "goodbot": BlockMainBots.TowerGood = value != "0"; break;
                 case "drink": drink = Num(value); break;
                 case "wield": BlockMainBots.Wield = value; break;
                 case "wielditem": BlockMainBots.WieldItem = value; break;
@@ -73,6 +79,31 @@ class Run
                         else if (part[2] == "each") sc.Each = Num(value);
                         else if (part[2] == "most") sc.Most = (int)Num(value);
                         else throw new Exception("unknown " + key);
+                        break;
+                    }
+                    if (key.StartsWith("tower."))
+                    {
+                        // tower.<flight id|boss>.<hp|damage|rise>=x: the Spire's block numbers (BlockData.Tower).
+                        var part = key.Split('.');
+                        if (!b.Tower.TryGetValue(part[1], out var ts)) b.Tower[part[1]] = ts = new BlockScale();
+                        if (part[2] == "hp") ts.Hp = Num(value);
+                        else if (part[2] == "damage") ts.Damage = Num(value);
+                        else if (part[2] == "rise") ts.Rise = Num(value);
+                        else throw new Exception("unknown " + key);
+                        break;
+                    }
+                    if (key.StartsWith("picks"))
+                    {
+                        // picks=<file>: the builds the Spire bots carry, a line "pick <class> <floor> <k1,k2,k3> <special>" each (mode=tower search= prints them).
+                        foreach (var line in System.IO.File.ReadAllLines(value))
+                        {
+                            var p = line.Trim().Split(' ');
+                            if (p.Length != 5 || p[0] != "pick") continue;
+                            var l = b.Classes[p[1]].Start.Clone();
+                            l.Kinds = p[3].Split(',').ToList();
+                            l.Special = p[4];
+                            BlockMainBots.Picks[(p[1], int.Parse(p[2]))] = l;
+                        }
                         break;
                     }
                     if (key.StartsWith("hits."))
@@ -134,6 +165,7 @@ class Run
         if (build != null) BlockMainBots.Books = new System.Collections.Generic.Dictionary<string, BlockLoadout> { [cls] = build };
         Console.Write(mode == "smoke" ? BlockMainBots.Smoke()
             : mode == "main" ? BlockMainBots.Report(fights, seed == 30000 ? 40000 : seed, cls, drink)
+            : mode == "tower" ? BlockMainBots.TowerReport(fights, seed == 30000 ? 50000 : seed, cls, flight, search)
             : mode == "fights" ? BlockBot.Report(roads)
             : mode == "drops" ? BlockDrops.Report(cls, tier, bot, roads, seed, csv, only, orders)
             : BlockBot.RoadReport(roads, road, cls, tier, bot, build, seed));

@@ -82,7 +82,8 @@ namespace Drakepg.Rules
         public bool Armed => Board ? Match >= 0 : Pocket[0] != 0 && !Wrong(0) && Pocket[1] != 0 && !Wrong(1)
             && Pocket[2] != 0 && !Wrong(2);
         /// <summary>Healing potions in his bag (every consumable that restores HP).</summary>
-        public int Potions => Hero.Data.Inventory.Where(e => Heals(e.ItemId)).Sum(e => e.Qty);
+        /// <summary>Potions he can drink here: none on a floor with items off (the Spire's No Potions).</summary>
+        public int Potions => Battle.NoItems ? 0 : Hero.Data.Inventory.Where(e => Heals(e.ItemId)).Sum(e => e.Qty);
         /// <summary>The potion the button drinks: the block data's potion while he has one, else the smallest healing potion he has.</summary>
         public string PotionId => Hero.CountItem(Rules.Potion) > 0 ? Rules.Potion
             : Hero.Data.Inventory.Where(e => e.Qty > 0 && Heals(e.ItemId)).OrderBy(e => Db.Item(e.ItemId).Restore.Hp.Value)
@@ -324,14 +325,14 @@ namespace Drakepg.Rules
                 Apply(targets, new Apply { Status = move.Status, Self = move.Self, Turns = move.Turns[n], Chance = move.Odds?[n] }, move.Element);
             if (move.Extra != null) Apply(targets, move.Extra, move.Element);
             Track(first);
-            if (move.Delay != null && move.Delay[n] > 0 && Enemy.Hp > 0 && !Walking)
+            if (move.Delay != null && move.Delay[n] > 0 && Enemy.Hp > 0 && !Walking && Unshaken(move.Name, move.Id))
             {
                 // The cast is pushed back: its bar may sit below empty until the pushed seconds have passed.
                 Cast -= move.Delay[n] * CastSpeed;
                 Events.Add(new BattleEvent { Kind = "delay", Move = move.Name, MoveId = move.Id, Bonus = move.Delay[n] });
             }
             // The weapon's own push (the Maul): a run of 3 of any kind pushes the cast back too.
-            if (w.Delay > 0 && !special && size == 3 && Enemy.Hp > 0 && !Walking)
+            if (w.Delay > 0 && !special && size == 3 && Enemy.Hp > 0 && !Walking && Unshaken(w.Name, w.Id))
             {
                 Cast -= w.Delay * CastSpeed;
                 Events.Add(new BattleEvent { Kind = "delay", Move = w.Name, MoveId = w.Id, Bonus = w.Delay });
@@ -472,7 +473,7 @@ namespace Drakepg.Rules
         public bool Potion()
         {
             string id = PotionId;
-            if (Over || PotionRest > 0 || Hero.Hp >= Hero.MaxHp || !Hero.RemoveItem(id)) return false;
+            if (Over || Battle.NoItems || PotionRest > 0 || Hero.Hp >= Hero.MaxHp || !Hero.RemoveItem(id)) return false;
             PotionRest = Rules.PotionRest;
             Drunk++;
             Heal(Db.Item(id).Restore.Hp.Value, "Potion");
@@ -481,6 +482,18 @@ namespace Drakepg.Rules
 
         void Heal(double amount, string name) => Events.Add(new BattleEvent
             { Kind = "heal", Source = "player", Move = name, Hp = Hero.Heal(amount) });
+
+        /// <summary>
+        /// A push on the cast may land: false on a Spire floor with the Unshakable twist (its turn-based meaning, no stun or
+        /// Freeze, has nothing to hold in a block fight: here nothing pushes its cast back); it says so ("steady"). A monster
+        /// immune to stun on a map (the guards, the bosses) still has its cast pushed back.
+        /// </summary>
+        bool Unshaken(string name, string id)
+        {
+            if (!(Enemy.Def.Tower?.Twists.Any(t => Db.Twist(t).Unshakable) ?? false)) return true;
+            Events.Add(new BattleEvent { Kind = "steady", Move = name, MoveId = id });
+            return false;
+        }
 
         void Refund(double seconds) => Focus = Math.Min(Rules.Focus, Focus + seconds);
 
