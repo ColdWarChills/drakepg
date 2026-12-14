@@ -45,14 +45,15 @@ namespace Drakepg.Rules
 
         /// <summary>
         /// Why a fight stays on the old (turn-based) fight, or null: it is a block fight. `def` is the monster before an Elite
-        /// affix (an affix adds numbers and a status on hit, both shown). The block fight does not show or run yet: a Spire
-        /// floor, a Heroic rematch, a monster that runs away (the Lucky Impling), changes form or element, has a shell, heals
-        /// itself, or stuns or freezes the hero.
+        /// affix (an affix adds numbers and a status on hit, both shown). The block fight does not show or run yet: a Heroic
+        /// rematch, a monster that runs away (the Lucky Impling), changes form or element, has a shell, heals itself, or stuns
+        /// or freezes the hero. A Spire floor (`towerFloor`) is judged by its floor's monster, twists and all (FloorOldReason).
         /// </summary>
         public static string OldFightReason(MonsterDef def, bool heroic = false, int towerFloor = 0)
         {
-            if (towerFloor > 0) return "a Spire floor";
-            if (heroic || def.IsHeroic) return "a Heroic rematch";
+            if (towerFloor > 0) return FloorOldReason(towerFloor);
+            // A Spire floor's Heroic boss is a floor monster like any other (its pay is the floor's): only a rematch waits.
+            if ((heroic || def.IsHeroic) && def.Tower == null) return "a Heroic rematch";
             if (Monsters.IsLucky(def.Id) || def.Lucky || (def.EscapeAfter ?? 0) > 0) return "it runs away";
             if (def.Phase != null) return "it changes form";
             if (def.Shell != null) return "it has a shell";
@@ -60,6 +61,68 @@ namespace Drakepg.Rules
             if (attacks.Any(a => (a.Heal ?? 0) != 0)) return "it heals itself";
             if (attacks.Any(a => a.Applies != null && a.Applies.Any(x => !x.Self && Db.Status(x.Status).Stun))) return "it stuns";
             return null;
+        }
+
+        /// <summary>Why a Spire floor stays on the old fight, or null: its monster as the floor makes it (a Shell twist is a shell).</summary>
+        public static string FloorOldReason(int floor) => OldFightReason(Tower.FloorMonster(floor));
+
+        /// <summary>
+        /// A Spire floor's monster in a block fight: the floor's monster (moved up the level curve, Heroic for a boss floor,
+        /// twists on), then the map's block numbers for its kind (Scaled), then the Spire's (BlockData.Tower): its flight's,
+        /// whose damage rises by Rise a floor above the flight's first; a Heroic boss floor takes `boss` instead. One
+        /// monster: a floor's data names one.
+        /// </summary>
+        public static MonsterDef Floor(int floor)
+        {
+            var raw = Tower.FloorMonster(floor);
+            var m = Scaled(raw, "spire_foot");
+            var t = Db.Data.Blocks.Tower;
+            var fl = Tower.FlightOf(floor);
+            bool boss = Tower.FloorDef(floor).Heroic;
+            if (t == null || !t.TryGetValue(boss ? "boss" : fl.Id, out var s)) return m;
+            double damage = s.Damage * (boss ? 1 : 1 + s.Rise * (floor - fl.First));
+            if (s.Hp == 1 && damage == 1) return m;
+            var c = m.Clone();
+            c.Hp = Math.Max(1, JsMath.Round(m.Hp * s.Hp));
+            c.Damage = new[] { JsMath.Round(m.Damage[0] * damage), JsMath.Round(m.Damage[1] * damage) };
+            return c;
+        }
+
+        /// <summary>
+        /// A Spire floor as a block fight, ready to run: this hero as he stands (TowerPanel.StartFloor fills his HP first; the
+        /// end puts back what he came with), his build, the floor's monster (Floor). It pays nothing of its own (the floor
+        /// monster has no rewards: the first clear pays through Tower.ClearFloor); no gather drops, no mana. Its twists ride
+        /// on the monster (MonsterDef.Tower): the starting statuses start on (timed from the first moment), the enrage turn
+        /// is the block fight's turn clock (Rules.Turn seconds a turn), No Potions turns the Potion button off.
+        /// </summary>
+        public static BlockFight StartFloor(Player hero, int floor, IRng rng, bool board)
+        {
+            var f = new BlockFight(hero, Build(hero), new List<MonsterDef> { Floor(floor) }, rng, board, "spire_foot");
+            foreach (var b in f.Line)
+            {
+                b.ZoneId = null;
+                b.NoMana = true;
+            }
+            return f;
+        }
+
+        /// <summary>Seconds into a fight a monster starts to enrage (its enrage turn on the block fight's turn clock).</summary>
+        public static double EnrageSeconds(MonsterDef m) =>
+            (m.Tower?.EnrageAt ?? (int)(m.Boss ? Db.B.Enrage.BossTurns : Db.B.Enrage.Turns)) * Db.Data.Blocks.Turn;
+
+        /// <summary>
+        /// A twist's line as the block fight has it: a turn count becomes seconds (Short Fuse's enrage, a starting status's
+        /// length); Unshakable (no stun or Freeze: none in a block fight) keeps its cast from being pushed back (BlockFight);
+        /// the rest reads as written.
+        /// </summary>
+        public static string TwistText(TwistDef tw)
+        {
+            double turn = Db.Data.Blocks.Turn;
+            if (tw.Unshakable) return "Its cast can't be pushed back.";
+            if (tw.ShortFuse) return $"Enrages after {Math.Round(Db.B.Tower.ShortFuse * turn)} s.";
+            if (tw.Starts != null && tw.Starts.Count > 0)
+                return $"{tw.Text.TrimEnd('.')} for {Math.Round(tw.Starts.Max(a => a.Turns) * turn)} s.";
+            return tw.Text;
         }
 
         /// <summary>A map fight's kind for its block numbers (BlockData.Main): guard (a road's gate guard), boss, tough or normal.</summary>

@@ -158,6 +158,7 @@ namespace Drakepg
             foreach (var key in new[] { "dot", "star4", "crescent", "crescent_rim", "crescent_core", "slit", "slit_rim", "lens", "petals", "puff",
                          "scrap0", "scrap1", "scrap2", "knife", "knife_stuck", "bolt", "shard", "shard_stuck", "spikes", "spikes_rim", "spike", "ring",
                 "glob", "splat", "splat_rim", "splat_hi", "drip", "drip_rim", "strip", "strip_rim",
+                "sweep", "sweep_rim", "sweep_core", "gash", "gash_rim", "lslab", "lslab_rim", "kite", "kite_rim", "kite_line", "flat", "flat_rim", "chev", "sq",
                 "shield_l", "shield_r", "leaf", "petal", "ray", "ray_rim", "halo",
                 "zap", "zap_rim", "crack", "crack_rim", "bump", "bump_rim",
                 "ribbon", "ribbon_rim", "tear", "tear_rim", "rock", "flame", "flame_rim", "rift", "slab", "slab_rim", "cloud", "mound", "sun", "banner", "dart", "dart_stuck" })
@@ -709,7 +710,8 @@ namespace Drakepg
                     Place(g, tip.x, tip.y, 45 * u, sc, sc);
                 });
             });
-            Arc(id, s, w, SlashStrike);
+            // the run ladder: a tap is the cut alone, no arc behind the blade
+            if (!(Laddered && s == 0)) Arc(id, s, w, SlashStrike);
         }
 
         // The cut-paper arc behind the blade: the tip's way from the raised sword down to the blow, drawn as it goes
@@ -783,6 +785,13 @@ namespace Drakepg
 
         void SlashLand(Foe t, BattleEvent e, Blow b)
         {
+            // the run ladder (BlockLadder.cs) on the front; the ones behind take the sweep carried on as before
+            if (Laddered && b.Place == 0)
+            {
+                StrikeLadder(t, e, b);
+                if (b.K == 0) StrikeCarry(t, b);
+                return;
+            }
             int s = b.S;
             float f = FlashOf[s];
             float x = t.X - FoeWidth(t) * .16f, y = t.Aim - 6;
@@ -1101,7 +1110,7 @@ namespace Drakepg
             oldKnives = Looks.TryGetValue("knives", out var k) ? k : null;
             Looks["strike"] = new MoveLook
             {
-                Plays = "a glint on the raised blade, an arc behind the swing; a crescent cut, scraps, sparks, a cut mark; thrown back by the run",
+                Plays = "a glint on the raised blade; one: a small crescent cut; two: an arc behind the swing and two parallel cuts, a short freeze on the second; three: a long gold sweep a third of the stage wide, a freeze, the camera in, a gold wash, a burning scar and a gash on the ground (BlockLadder.cs)",
                 Owns = true,
                 LeadOf = n => SlashWind[Sz(n)] + SlashStrike,
                 Hero = (fx, t, n) => fx.SlashHero(n),

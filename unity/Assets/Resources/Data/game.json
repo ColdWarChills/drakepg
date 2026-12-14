@@ -16633,6 +16633,27 @@
     "damage": 1.65
    }
   },
+  "tower": {
+   "thornwood": {
+    "hp": 0.7,
+    "damage": 1.75,
+    "rise": 0.04
+   },
+   "fen": {
+    "hp": 0.7,
+    "damage": 1.9,
+    "rise": 0
+   },
+   "frostfang": {
+    "hp": 0.7,
+    "damage": 1.3,
+    "rise": 0
+   },
+   "boss": {
+    "hp": 1,
+    "damage": 0.95
+   }
+  },
   "fights": {
    "thornback_boar": {
     "room": "thornwood_path",

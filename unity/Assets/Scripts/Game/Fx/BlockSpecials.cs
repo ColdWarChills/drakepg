@@ -542,6 +542,7 @@ namespace Drakepg
         void StepSpecials(float dt)
         {
             StepFan();
+            StepLadder(dt);
             if (f == null) return;
             if (armL == null)
             {

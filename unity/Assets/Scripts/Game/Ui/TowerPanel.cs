@@ -28,7 +28,8 @@ namespace Drakepg
                 TowerFloor = floor, EntryHp = player.Hp, EntryMp = player.Mp,
             };
             player.RestoreFull();
-            GameRoot.I.Go(new BattleScreen(setup), 0.2f);
+            // A block fight while the block fight is on and can play this floor's monster (MapFight.Screen), else the old fight.
+            GameRoot.I.Go(MapFight.Screen(setup), 0.2f);
         }
 
         /// <summary>A twist's icon, or the star while it has none.</summary>
