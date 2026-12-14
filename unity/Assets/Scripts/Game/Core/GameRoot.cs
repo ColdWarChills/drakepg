@@ -61,12 +61,16 @@ namespace Drakepg
             }
             I = this;
             Application.targetFrameRate = 60;
-            if (!Db.Loaded) Db.Load(Resources.Load<TextAsset>("Data/game").text);
+            if (!Db.Loaded)
+                using (LoadLog.Time("data game.json"))
+                    Db.Load(Resources.Load<TextAsset>("Data/game").text);
             Saves.Init();
             PlayLog.Begin();
-            Fx.CreateTextures();
+            using (LoadLog.Time("fx textures")) Fx.CreateTextures();
             SetupCamera();
-            SetupUi();
+            using (LoadLog.Time("ui setup")) SetupUi();
+            // First-use loads done now, behind the black window (Core/Warmup.cs).
+            Warmup.AtBoot();
         }
 
         /// <summary>
@@ -182,7 +186,9 @@ namespace Drakepg
                 DesignRoot.Add(next.Root);
                 Screen = next;
                 Anim.DefaultOwner = next;
-                try { next.Enter(); } catch (Exception e) { Debug.LogException(e); }
+                LoadLog.Mark("enter " + next.GetType().Name);
+                using (LoadLog.Time("enter " + next.GetType().Name))
+                    try { next.Enter(); } catch (Exception e) { Debug.LogException(e); }
                 DesignRoot.Add(fade);
                 fade.BringToFront();
                 await FadeTo(0, duration > 0 ? duration : 0.25f);
@@ -323,6 +329,7 @@ namespace Drakepg
         void Update()
         {
             var dt = Time.deltaTime;
+            LoadLog.Frame();
             if (warming) warming = Sfx.WarmUpStep();
 #if !UNITY_WEBGL || UNITY_EDITOR
             if (Keyboard.current != null && Keyboard.current.f12Key.wasPressedThisFrame) Snapshot();

@@ -32,7 +32,7 @@ namespace Drakepg
         {
             if (!Has(key)) return null;
             if (cache.TryGetValue(key, out var s)) return s;
-            s = Resources.Load<Sprite>("Art/" + key);
+            using (LoadLog.Time("art " + key)) s = Resources.Load<Sprite>("Art/" + key);
             cache[key] = s;
             return s;
         }

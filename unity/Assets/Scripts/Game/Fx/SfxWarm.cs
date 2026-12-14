@@ -10,7 +10,7 @@ namespace Drakepg
             "click", "open", "slash", "hit", "crit", "miss", "charge", "fireball", "explode", "heal", "coin", "levelup", "step", "alert", "encounter",
             "victory", "defeat", "quest", "warning", "denied", "equip", "rare", "sigil", "eclipse", "recall", "omen", "page", "whoosh", "block",
             "debuff", "stun", "burn", "freeze", "splash", "gust", "quake", "zap", "holy", "void", "turn", "swish", "glint", "splat", "thud",
-            "crinkle", "rip", "paper_light", "paper_crush", "paper_land",
+            "crinkle", "rip", "paper_light", "paper_crush", "paper_land", "dash",
         };
 
         static int warmName, warmClip;
@@ -27,7 +27,7 @@ namespace Drakepg
                 var name = AllNames[warmName];
                 if (!sounds.TryGetValue(name, out var sound))
                 {
-                    sound = Describe(name);
+                    using (LoadLog.Time("sound " + name)) sound = Describe(name);
                     sounds[name] = sound;
                 }
                 if (sound == null || warmClip >= sound.Clips.Length)
@@ -39,7 +39,7 @@ namespace Drakepg
                 var k = warmClip++;
                 if (sound.Clips[k] != null) continue;
                 double v = sound.Drifts ? 1 + Drift * ((k + 0.5) / DriftSteps - 0.5) : 1;
-                sound.Clips[k] = Render(sound.Drifts ? name + "_" + k : name, name, v);
+                using (LoadLog.Time("sound render " + name + " " + k)) sound.Clips[k] = Render(sound.Drifts ? name + "_" + k : name, name, v);
                 return true;
             }
             return false;
