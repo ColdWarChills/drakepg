@@ -1,0 +1,24 @@
+{
+  "id": "2026-12-14_1819_a-run-of-one-two-and-three-looks-differe",
+  "at": "2026-12-14T18:19:48",
+  "job": "books and weapons: effects",
+  "kind": "visuals",
+  "title": "A run of one, two and three looks different: Strike, Guard and Bash",
+  "line": "One is a small tap, two is a double (two shapes, frozen on the second), three is a finisher (a big shape, a freeze, the camera in, a colour wash, marks left). Each block keeps its own shape: Strike cuts on the diagonal, Guard stands up as ice slabs and then a tall shield, Bash sends flat rings along the ground. The row's tiles fly to him: two fuse on the way, three fuse into one big glowing tile. Weak: the hero's pose is the same at every size, and the big three-tile covers his back leg during the freeze.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-14_1819_a-run-of-one-two-and-three-looks-differe/nine_labelled.jpg",
+      "label": "The nine (rows Strike, Guard, Bash; one, two, three)"
+    },
+    {
+      "src": "2026-12-14_1819_a-run-of-one-two-and-three-looks-differe/nine_check.jpg",
+      "label": "My check: the same nine small, no labels, and in grey"
+    },
+    {
+      "src": "2026-12-14_1819_a-run-of-one-two-and-three-looks-differe/strike_three_old_new.jpg",
+      "label": "Strike three: old (left), new (right)"
+    }
+  ],
+  "clip": "2026-12-14_1819_a-run-of-one-two-and-three-looks-differe/nine_fight.mp4"
+}
