@@ -170,7 +170,7 @@ namespace Drakepg
                     break;
                 }
                 default:
-                    return null;
+                    return LadderArt(key);
             }
             return c;
         }

@@ -528,6 +528,7 @@ namespace Drakepg
                         k = 0;
                         Array.Clear(kAt, 0, kAt.Length);
                         runN = e.Kind == "special" ? 3 : e.Left;
+                        if (e.Kind == "run") BlockRow.Played = id;
                         for (int p = 0; p < countAt.Length; p++) countAt[p] = HitsAfter(events, i, p);
                         count = countAt[0];
                         // A deep look plays the hero's own blow and puts its freeze and shake on the impact, not the click.

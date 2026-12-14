@@ -681,6 +681,7 @@ namespace Drakepg
         // The bash of the shove: a blunt paper knock, thrown back by the run.
         void GuardLand(Foe t, BattleEvent e, Blow b)
         {
+            if (Laddered) { GuardLadder(t, e, b); return; }
             int s = b.S;
             float x = t.X - FoeWidth(t) * .3f, y = t.Aim + 10;
             t.Paper?.Hit(x + 10, y, .25f + .2f * s, null);
@@ -1119,6 +1120,7 @@ namespace Drakepg
 
         void BashLand(Foe t, BattleEvent e, Blow b)
         {
+            if (Laddered) { BashLadder(t, e, b); return; }
             int s = b.S;
             float x = t.X - FoeWidth(t) * .2f, y = t.Aim + 6;
             t.Paper?.Hit(x + 10, y, .3f + .2f * s, null);

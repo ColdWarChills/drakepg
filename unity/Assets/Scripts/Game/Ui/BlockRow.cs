@@ -11,7 +11,7 @@ namespace Drakepg
     /// the Next ring, the pocket's three sockets and the Special on the right. Every place comes from the constants below.
     /// The hand is independent of Anim.Speed. Keep the pointer captured even when the next block drops.
     /// </summary>
-    internal sealed class BlockRow
+    internal sealed partial class BlockRow
     {
         // The row: slot i's left edge is Left + Pitch * i; a slot is Tile wide (a run of n: Pitch * n - Gap).
         public const float Left = 150, Pitch = 96, Gap = 8, Tile = Pitch - Gap, Top = 586, High = 104;
@@ -314,6 +314,7 @@ namespace Drakepg
 
         public void Tick(float dt)
         {
+            Launch(dt);
             bool changed = previous.Count != f.Row.Count || oldMode != f.Board;
             for (int i = 0; !changed && i < f.Row.Count; i++) changed = previous[i] != f.Row[i];
             if (changed && pointer < 0) Build();

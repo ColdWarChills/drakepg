@@ -30,6 +30,10 @@ namespace Drakepg
             Fx.ResetStatics();
         }
 
+        /// <summary>The real clock a hit-stop runs on: real time, or while frames are being recorded (Time.captureFramerate)
+        /// the recorded frames' own time, so a clip shows a freeze as long as a player sees it.</summary>
+        static float Clock => Time.captureFramerate > 0 ? Time.frameCount / (float)Time.captureFramerate : Time.unscaledTime;
+
         internal static void Register(FxSystem s)
         {
             Ensure();
@@ -40,7 +44,7 @@ namespace Drakepg
         internal static void EndHitStopIn(float seconds)
         {
             Ensure();
-            stopUntil = Mathf.Max(stopUntil, Time.unscaledTime + seconds);
+            stopUntil = Mathf.Max(stopUntil, Clock + seconds);
         }
 
         /// <summary>Run game time at `scale` for `seconds` of real time (Fx.SlowMo).</summary>
@@ -48,7 +52,7 @@ namespace Drakepg
         {
             Ensure();
             slowScale = scale;
-            slowUntil = Mathf.Max(slowUntil, Time.unscaledTime + seconds);
+            slowUntil = Mathf.Max(slowUntil, Clock + seconds);
         }
 
         static void Ensure()
@@ -68,12 +72,15 @@ namespace Drakepg
 
         void Update()
         {
-            if (stopUntil > 0 && Time.unscaledTime >= stopUntil)
+            // a stop set on the other clock (recording just began or ended) ends now rather than hang for minutes
+            if (stopUntil > Clock + 2) stopUntil = Clock;
+            if (slowUntil > Clock + 10) slowUntil = Clock;
+            if (stopUntil > 0 && Clock >= stopUntil)
             {
                 stopUntil = 0;
-                Anim.TimeScale = slowUntil > Time.unscaledTime ? slowScale : 1;
+                Anim.TimeScale = slowUntil > Clock ? slowScale : 1;
             }
-            if (slowUntil > 0 && Time.unscaledTime >= slowUntil)
+            if (slowUntil > 0 && Clock >= slowUntil)
             {
                 slowUntil = 0;
                 if (stopUntil <= 0) Anim.TimeScale = 1;
