@@ -45,6 +45,10 @@ namespace Drakepg
         internal struct Blow
         {
             public int N, K, Count;
+            /// <summary>Where in the line the monster it lands on stands (0 the front).</summary>
+            public int Place;
+            /// <summary>For one behind: where the blow passes on from (the monster in front of it), in LineTravel seconds.</summary>
+            public Vector2? From;
             public bool Big;
             public double Bonus;
             public bool Last => K >= Count - 1;
@@ -53,6 +57,8 @@ namespace Drakepg
 
         /// <summary>Damage the rules took that the stage has not shown landing yet (the monster's bar holds it back).</summary>
         public double Held => held;
+        /// <summary>The monster the front's held damage was last taken from (the old front's, while its killing blows still fly).</summary>
+        public Battle HeldFor { get; private set; }
         double held, heldShown = -1;
         bool syncHeld;
         /// <summary>Blows that arrived after their monster began to fall and drew nothing (counted for the editor checks).</summary>
@@ -150,7 +156,11 @@ namespace Drakepg
         void Warm()
         {
             foreach (var key in new[] { "dot", "star4", "crescent", "crescent_rim", "crescent_core", "slit", "slit_rim", "lens", "petals", "puff",
-                         "scrap0", "scrap1", "scrap2", "knife", "knife_stuck", "bolt" })
+                         "scrap0", "scrap1", "scrap2", "knife", "knife_stuck", "bolt", "shard", "shard_stuck", "spikes", "spikes_rim", "spike", "ring",
+                "glob", "splat", "splat_rim", "splat_hi", "drip", "drip_rim", "strip", "strip_rim",
+                "shield_l", "shield_r", "leaf", "petal", "ray", "ray_rim", "halo",
+                "zap", "zap_rim", "crack", "crack_rim", "bump", "bump_rim",
+                "ribbon", "ribbon_rim", "tear", "tear_rim", "rock", "flame", "flame_rim", "rift", "slab", "slab_rim", "cloud", "mound", "sun", "banner", "dart", "dart_stuck" })
                 Fx.BlockArt(key);
             CutMat();
             if (Printed) foreach (var sheet in sheets) Book(sheet);
@@ -329,6 +339,21 @@ namespace Drakepg
             public Vector2 Spot;
             public float Turn;
             public bool OnPicture;
+            // --- the kinds' leftovers (BlockKinds.cs) ---
+            /// <summary>Stays while the monster has this status (a grace of `Grace` s first, as the status lands after the
+            /// hit), then shrinks away; null: by Life as before.</summary>
+            public string Until;
+            public float Grace = .7f;
+            /// <summary>Falls to the ground like a knife when the monster goes down (an ice shard).</summary>
+            public bool Drops;
+            /// <summary>Grows down its picture over this many seconds to `DripTo` times its length (a poison drip).</summary>
+            public float Drip, DripTo = 1, Next;
+            /// <summary>A Bleed ribbon (one drops off at each tick).</summary>
+            public bool Ribbon;
+            /// <summary>The drops' colours (null: Poison's greens).</summary>
+            public long[] Tints;
+            /// <summary>Flaps in the wind: degrees each way and how fast (a torn strip).</summary>
+            public float Flutter, FlutterRate = 17;
         }
 
         // A spot's next point up the picture, to read how the picture is turned there.
@@ -407,6 +432,12 @@ namespace Drakepg
                 var s = t.Stuck[i];
                 s.Clock += dt;
                 s.Wobble *= Mathf.Exp(-dt * 7);
+                // a status-bound piece: once its grace is over and the status is not on, it goes
+                if (s.Until != null && s.Life <= 0 && s.Clock > s.Grace && !FoeHas(t, s.Until))
+                {
+                    s.Life = .01f;
+                    s.Age = 0;
+                }
                 if (s.Life > 0)
                 {
                     s.Age += dt;
@@ -419,6 +450,7 @@ namespace Drakepg
                 }
             }
             PlaceStuck(t);
+            Drops(t);
         }
 
         // The stuck things on their spots of the picture as it is drawn now; again after a recoil frame is drawn (the
@@ -430,7 +462,7 @@ namespace Drakepg
             float relX = Mathf.Abs(t.Fig.transform.localScale.x) / Mathf.Max(.001f, t.Scale);
             foreach (var s in t.Stuck)
             {
-                float deg = s.Angle + s.Wobble * Mathf.Sin(s.Clock * 38);
+                float deg = s.Angle + s.Wobble * Mathf.Sin(s.Clock * 38) + s.Flutter * Mathf.Sin(s.Clock * s.FlutterRate + s.Dx);
                 float x, y;
                 if (s.OnPicture)
                 {
@@ -445,8 +477,18 @@ namespace Drakepg
                     y = Ground + s.Dy * rel;
                 }
                 float shrink = s.Life > 0 ? 1 - Mathf.Clamp01((s.Age - s.Life) / .22f) : 1;
-                Place(s.R, x, y, deg, s.Sx, s.Sy * shrink);
-                if (s.Under != null) Place(s.Under, x, y, deg, s.Sx, s.Sy * shrink);
+                float sy = s.Sy * shrink, sx = s.Sx;
+                // a drip runs down from where it landed, quick then slow
+                if (s.Drip > 0)
+                {
+                    float u = Mathf.Clamp01(s.Clock / s.Drip);
+                    sy *= Mathf.Lerp(.25f, s.DripTo, 1 - (1 - u) * (1 - u));
+                    sx *= Mathf.Lerp(1.15f, 1, u);
+                }
+                // a strip in the wind: its free end beats in and out
+                if (s.Flutter > 0) sx *= 1 + .14f * Mathf.Sin(s.Clock * s.FlutterRate * 1.7f + s.Dy);
+                Place(s.R, x, y, deg, sx, sy);
+                if (s.Under != null) Place(s.Under, x, y, deg, sx, sy);
             }
         }
 
@@ -455,7 +497,7 @@ namespace Drakepg
         {
             foreach (var s in t.Stuck)
             {
-                if (s.Knife) DropKnife(s, Design.FromWorld(s.R.transform.position).x);
+                if ((s.Knife || s.Drops) && s.R != null) DropKnife(s, Design.FromWorld(s.R.transform.position).x);
                 else
                 {
                     var r = s.R;
@@ -568,13 +610,13 @@ namespace Drakepg
             t.Tilt = full ? -(4 + 5 * s) : -3;
             foreach (var k in t.Stuck) if (k.Knife) k.Wobble += full ? 9 + 4 * s : 6;
             if (!full) return;
-            if (StopOf[s] > 0)
+            if (StopOf[s] > 0 && b.Place == 0)
             {
                 Fx.HitStop(StopOf[s] * Anim.Speed);
                 Flash(t.Fig, 1, flash);
             }
             else Flash(t.Fig, 20, flash);
-            if (ShakeOf[s] > 0) GameRoot.I.Shake(.1f + .03f * s, ShakeOf[s]);
+            if (ShakeOf[s] > 0 && b.Place == 0) GameRoot.I.Shake(.1f + .03f * s, ShakeOf[s]);
             if (s >= 1) Fx.Dust(world, t.X + 30, Ground, 2 + 3 * s, Design.Depth(Ground) + 1);
         }
 
@@ -672,7 +714,7 @@ namespace Drakepg
 
         // The cut-paper arc behind the blade: the tip's way from the raised sword down to the blow, drawn as it goes
         // (round the hand), then eaten from its tail.
-        void Arc(int id, int s, float wind, float strike)
+        void Arc(int id, int s, float wind, float strike, long fill = 0xffcf55, long band = 0xffffff, long rim = 0xfff8ea)
         {
             if (BlockLooks.Slash == 2) return;
             // The blade's tip where the strike begins (the top of the wind-up) and where it is now, round the hand: the
@@ -709,7 +751,7 @@ namespace Drakepg
             {
                 if (!have || id != gesture || !Ends(out var g, out var tip)) return;
                 rib ??= TakeRibbon();
-                rib.Look(0xffcf55, 0xffffff, 0xfff8ea, -.95f, -.4f, .28f, false, Fx.OrderFx + 1);
+                rib.Look(fill, band, rim, -.95f, -.4f, .28f, false, Fx.OrderFx + 1);
                 pts = Circle(g, tip);
                 rib.Set(pts, width, ArcOuter(pts));
             }, Ease.Linear, wind + .017f).OnComplete(() =>
@@ -754,6 +796,8 @@ namespace Drakepg
             Scraps(x + 20, y, BitsOf(t), 6 + 5 * s, cut, 34, 380 + 140 * s);
             Sparks(x + 10, y, 4 + 3 * s, cut, 22, 0xffe08a, 900 + 250 * s);
             MarkCut(t, b, x, y, cut, s);
+            // Strike goes through: the sweep carries on down the line from the front's cut
+            if (b.Place == 0 && b.K == 0) StrikeCarry(t, b);
         }
 
         void ClassicCut(float x, float y, float cut, float f)
@@ -835,16 +879,16 @@ namespace Drakepg
         void BoltFly(Foe t, BattleEvent e, Blow b, Action land)
         {
             int s = b.S;
-            var from = Ends(out _, out var tip) ? tip : Hand;
+            var from = b.From ?? (Ends(out _, out var tip) ? tip : Hand);
             var bird = Printed ? Book("Crane") : null;
             var bolt = bird == null ? Take("bolt", 0xffffff, 1, Fx.OrderFx + 3)
                 : Take(bird[0], 0xffffff, 1, Fx.OrderFx + 3, Fx.AlphaMaterial);
             var rib = TakeRibbon();
             rib.Look(0xff6a1f, 0xffbf3a, 0xfff3dc, -.45f, .45f, .22f, true, Fx.OrderFx + 2);
             var trail = new List<Vector2>();
-            float sc = 1 + .3f * s, lastEmber = 0;
-            Sfx.Play("fireball");
-            Fly(from, t, new Vector2(-FoeWidth(t) * .2f, 0), BoltFlight, Printed ? 33 + s * 12 : 16, (p, heading, u) =>
+            float sc = (1 + .3f * s) * (b.From != null ? .8f : 1), lastEmber = 0;
+            if (b.From == null) Sfx.Play("fireball");
+            Fly(from, t, new Vector2(-FoeWidth(t) * .2f, 0), FlightOf(b, BoltFlight), b.From != null ? 8 : Printed ? 33 + s * 12 : 16, (p, heading, u) =>
             {
                 float flick = 1 + .07f * Mathf.Sin(u * 60);
                 if (bird != null)
@@ -939,7 +983,7 @@ namespace Drakepg
             }
             if (s == 2) Fx.Shockwave(world, t.X, Ground, 0xff8a3a, 2.6f, .3f);
             Takes(t, b, 0xffe9b0);
-            Sfx.Play("burn");
+            if (b.Place == 0) Sfx.Play("burn");
         }
 
         // ------------------------------------------------------------------ the throw (the rogue's Knives)
@@ -983,7 +1027,7 @@ namespace Drakepg
 
         void KnifeFly(Foe t, BattleEvent e, Blow b, Action land)
         {
-            var from = HandNow();
+            var from = b.From ?? HandNow();
             float spread = b.Count > 1 ? (b.K - (b.Count - 1) / 2f) / Mathf.Max(1, b.Count - 1) : 0;
             // spread over the near half of the body, top to bottom, a little in and out (not one stack of handles)
             var off = new Vector2(-FoeWidth(t) * (.18f + Random.Range(-.08f, .08f)) + Mathf.Abs(spread) * FoeWidth(t) * .12f,
@@ -993,10 +1037,10 @@ namespace Drakepg
             rib.Look(0xdfe8f0, 0xffffff, 0xffffff, -.3f, .3f, .3f, true, Fx.OrderFx + 2);
             var trail = new List<Vector2>();
             float heading = 0;
-            Sfx.Play("whoosh");
+            if (b.From == null) Sfx.Play("whoosh");
             // Version 2 (tried): knives spun end over end on a higher arc, instead of flat darts.
             bool spun = BlockLooks.Throw == 2;
-            Fly(from, t, off, KnifeFlight, spun ? 34 : 10, (p, h, u) =>
+            Fly(from, t, off, FlightOf(b, KnifeFlight), spun ? 34 : 10, (p, h, u) =>
             {
                 heading = h;
                 Place(knife, p.x, p.y, spun ? h - 540 * u + 180 : h, 1, 1);
@@ -1045,7 +1089,7 @@ namespace Drakepg
                 if (s > 0) Sheet("Crystal", at.x, at.y, 98 + 44 * s, .23f, angle: dir, dye: 0xe9caff);
             }
             Takes(t, b, 0xf2f8ff, b.Last);
-            if (!Printed || !b.Last) Sfx.Play(b.Last ? "slash" : "hit");
+            if (b.Place == 0 && (!Printed || !b.Last)) Sfx.Play(b.Last ? "slash" : "hit");
         }
 
         // ------------------------------------------------------------------ the table entries
@@ -1084,6 +1128,7 @@ namespace Drakepg
                 Fly = (fx, t, e, b, land) => fx.KnifeFly(t, e, b, land),
                 Land = (fx, t, e, b) => fx.KnifeLand(t, e, b),
             };
+            Kinds();
         }
 
         /// <summary>The look of a move, the old one when the switch says so.</summary>

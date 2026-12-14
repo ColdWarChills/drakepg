@@ -512,15 +512,22 @@ namespace Drakepg
 
         public static string ElementLabel(string element) => element != null && Db.Data.ElementLabels.TryGetValue(element, out var l) ? l : element;
 
+        /// <summary>A potion that gives MP back.</summary>
+        public static bool IsMana(ItemDef d) => d != null && d.Type == "consumable" && (d.Restore?.Mp ?? 0) > 0 && (d.Restore?.Hp ?? 0) == 0;
+
+        /// <summary>Block fights have no MP: "+N Max MP" lines are left off cards and compares (they still count).</summary>
+        static bool HideMp => BlockMode.Fights;
+
         static string StatLabel(string key) => Player.StatLabels.TryGetValue(key, out var l) ? l : key;
 
-        /// <summary>"+2 STR  +1 END" (bonusText).</summary>
+        /// <summary>"Power +2  Health +4" (bonusText).</summary>
         public static string BonusText(Dictionary<string, double> stats)
         {
-            if (stats == null) return "";
+            // STR, DEX and INT count as the wearer's class stat (Power); END is shown as the HP it gives.
+            var (power, health) = Player.GearPowerHealth(stats);
             var parts = new List<string>();
-            foreach (var k in Stat.Keys)
-                if (stats.TryGetValue(k, out var v) && v != 0) parts.Add($"+{N(v)} {StatLabel(k)}");
+            if (power != 0) parts.Add($"Power {(power > 0 ? "+" : "")}{N(power)}");
+            if (health != 0) parts.Add($"Health {(health > 0 ? "+" : "")}{N(health)}");
             return string.Join("  ", parts);
         }
 
@@ -557,6 +564,9 @@ namespace Drakepg
                     var d = Items.RolledDamage(def, g);
                     lines.Add($"{N(d[0])}-{N(d[1])} {DamageTypeLabel(def.DamageType)} damage");
                     lines.Add(def.Element != null ? $"Element: {ElementLabel(def.Element)}" : "Element: Neutral");
+                    // In a block fight the weapon's element goes on every swing and block that has none of its own
+                    // (Battle.BlockStrike): a fire weapon cannot hurt a fire-immune monster with them.
+                    if (def.Element != null && BlockMode.Fights) lines.Add($"Swings and plain blocks hit as {ElementLabel(def.Element)}");
                     if (def.Stats != null) lines.Add(BonusText(def.Stats));
                     if (def.Proc != null) lines.Add($"Special: {def.Proc.Name}, {N(JsMath.Round(Items.RolledProcChance(def, g) * 100))}% on Attack");
                     // What its kind does to the plain Attack (a dagger's strikes, a staff's MP), from the kind, not per item.
@@ -581,7 +591,7 @@ namespace Drakepg
                         if (def.Stats != null && def.Stats.TryGetValue(k, out var v) && v != 0) stats[k] = Items.AccessoryValue(v, g);
                     if (stats.Count > 0) lines.Add(BonusText(stats));
                     if (def.Hp is double hp && hp != 0) lines.Add($"+{N(Items.AccessoryValue(hp, g))} Max HP");
-                    if (def.Mp is double mp && mp != 0) lines.Add($"+{N(Items.AccessoryValue(mp, g))} Max MP");
+                    if (def.Mp is double mp && mp != 0 && !HideMp) lines.Add($"+{N(Items.AccessoryValue(mp, g))} Max MP");
                     if (def.Crit is double crit && crit != 0) lines.Add($"+{Fixed(Items.AccessoryValue(crit, g, 1), 1)}% Crit chance");
                     var res = new Dictionary<string, double>();
                     if (def.Resists != null) foreach (var kv in def.Resists) res[kv.Key] = Items.AccessoryValue(kv.Value, g);
@@ -598,7 +608,7 @@ namespace Drakepg
                     break;
                 case "book":
                     // What it teaches is the description; the inventory card adds whether you can read it.
-                    lines.Add(Books.BookSkill(def) is SkillDef skill ? $"{skill.Name}: {JsMath.Str(skill.MpCost)} MP{(skill.Cooldown > 0 ? $", cooldown {skill.Cooldown}" : "")}" : "");
+                    lines.Add(Books.BookSkill(def) is SkillDef skill ? (HideMp ? skill.Name : $"{skill.Name}: {JsMath.Str(skill.MpCost)} MP") + (skill.Cooldown > 0 ? $", cooldown {skill.Cooldown}" : "") : "");
                     break;
                 case "scroll":
                     // The card's description says it all.
@@ -655,7 +665,7 @@ namespace Drakepg
                 Quality = Get(rolls, key),
             }).ToList();
 
-        /// <summary>"+3 STR", "+2.5% Crit chance", "+14 Fire resist"</summary>
+        /// <summary>"Power +3", "Health +8", "+2.5% Crit chance", "+14 Fire resist"</summary>
         public static string ModText(Mod mod)
         {
             var v = Items.ModValue(mod);
@@ -665,6 +675,8 @@ namespace Drakepg
                 case "hp": return $"+{N(v)} Max HP";
                 case "mp": return $"+{N(v)} Max MP";
                 case "resist": return $"+{N(v)} {(mod.Element != null ? ElementLabel(mod.Element) : "")} resist";
+                case "end": return $"Health +{N(v * Player.HpPerEnd)}";
+                case "str": case "dex": case "int": return $"Power +{N(v)}";
                 default: return $"+{N(v)} {StatLabel(mod.Key)}";
             }
         }
@@ -677,7 +689,7 @@ namespace Drakepg
         }
 
         public static List<ModLine> ModLines(GearTraits g) =>
-            (g?.Mods ?? new List<Mod>()).Select(m => new ModLine { Text = ModText(m), Quality = m.Roll }).ToList();
+            (g?.Mods ?? new List<Mod>()).Where(m => !(HideMp && m.Key == "mp")).Select(m => new ModLine { Text = ModText(m), Quality = m.Roll }).ToList();
 
         /// <summary>"+8% Max HP, Earth +15"</summary>
         public static string SetBonusText(SetBonus b)
@@ -845,8 +857,11 @@ namespace Drakepg
             foreach (var t in DamageTypes) Add($"DEF {DamageTypeLabel(t)}", a.Defense[t] - b.Defense[t]);
             Add("Max HP", a.Hp - b.Hp, "%");
             Add("Max HP", a.HpFlat - b.HpFlat);
-            Add("Max MP", a.Mp - b.Mp);
-            foreach (var k in Stat.Keys) Add(StatLabel(k), Get(a.Stats, k) - Get(b.Stats, k));
+            if (!HideMp) Add("Max MP", a.Mp - b.Mp);
+            var (powerA, healthA) = Player.GearPowerHealth(a.Stats);
+            var (powerB, healthB) = Player.GearPowerHealth(b.Stats);
+            Add("Power", powerA - powerB);
+            Add("Health", healthA - healthB);
             foreach (var e in Db.Data.Elements) Add($"{ElementLabel(e)} resist", Get(a.Resists, e) - Get(b.Resists, e));
             foreach (var s in Db.Data.Statuses)
                 if (a.Payoffs.ContainsKey(s.Id) || b.Payoffs.ContainsKey(s.Id)) Add($"Damage on {s.Name}", Get(a.Payoffs, s.Id) - Get(b.Payoffs, s.Id), "%");

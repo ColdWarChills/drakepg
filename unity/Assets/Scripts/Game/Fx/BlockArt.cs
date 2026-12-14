@@ -63,7 +63,8 @@ namespace Drakepg
 
         static Sprite DrawBlockArt(string key)
         {
-            Canvas c;
+            Canvas c = KindArt(key);
+            if (c != null) return c.ToSprite("block_" + key);
             const float d = Density;
             switch (key)
             {

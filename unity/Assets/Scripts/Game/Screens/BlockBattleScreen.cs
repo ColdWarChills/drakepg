@@ -34,7 +34,12 @@ namespace Drakepg
         readonly string[] last = new string[2];
         readonly List<(Label label, Func<double> left)>[] chips = { new List<(Label, Func<double>)>(), new List<(Label, Func<double>)>() };
         double oldHp = -1, oldEnemy = -1;
-        int shownBeaten = -1;
+        // The monster in front the sheet shows (a new one takes the sheet once it has walked in), and the line its pips show.
+        Battle shownFront;
+        string shownPips;
+        // Every monster that has stood behind the front: when it steps up it needs no "Next" sign or walk-in bar.
+        readonly HashSet<Battle> seenBehind = new HashSet<Battle>();
+        bool SteppedUp => seenBehind.Contains(Fight.Battle);
         MonsterDef shown;
         double shownMax;
         bool ended, paused, slowing, gaveUp;
@@ -172,7 +177,7 @@ namespace Drakepg
             var f = Fight;
             shown = f.Enemy.Def;
             shownMax = f.Enemy.MaxHp;
-            shownBeaten = f.Beaten;
+            shownFront = f.Battle;
             var m = shown;
             enemyName.text = m.Name;
             enemyName.style.fontSize = m.Name.Length > 18 ? 24 : 29;
@@ -183,8 +188,21 @@ namespace Drakepg
             if ((m.WeakTo?.Poison ?? 0) > 0) weak.Add("Poison");
             weakText.text = weak.Count > 0 ? "Weak: " + string.Join(", ", weak) : "";
             oldEnemy = -1;
+            shownPips = null;
+            Pips();
+        }
+
+        // The line as it stands, one pip a monster: the beaten (dim), the one in front (filled), the ones in sight behind it
+        // (a ring with a dot), the ones still waiting past the edge (an empty ring). Redrawn when any of these changes.
+        void Pips()
+        {
+            var f = Fight;
+            int n = f.Chain.Count, sight = Math.Max(0, f.Line.Count - 1), wait = f.Waiting;
+            int beaten = Math.Max(0, n - f.Line.Count - wait);
+            string key = $"{beaten}|{sight}|{wait}";
+            if (key == shownPips) return;
+            shownPips = key;
             pips.Clear();
-            int n = f.Chain.Count;
             if (n > 1)
             {
                 const float size = 13, step = 19;
@@ -193,11 +211,14 @@ namespace Drakepg
                 Ui.Size(pips, step * (n - 1) + size + 8, 22);
                 for (int i = 0; i < n; i++)
                 {
-                    bool done = i < f.Beaten, now = i == f.Beaten;
+                    bool done = i < beaten, now = i == beaten, seen = i > beaten && i <= beaten + sight;
                     Ui.Rect(pips, 4 + step * i, 4, size, size, done ? Felt.TextDim : now ? Felt.Bad : new Color(0, 0, 0, 0), size / 2, 2,
                         done ? Felt.TextDim : Felt.Bad);
+                    if (seen) Ui.Rect(pips, 4 + step * i + 3.5f, 7.5f, size - 7, size - 7, Felt.Bad, (size - 7) / 2);
                 }
-                Tooltip.Attach(pips, $"Monster {Math.Min(n, f.Beaten + 1)} of {n}", n - f.Beaten > 1 ? $"Then: {f.After?.Name}" : "The last of this stop");
+                string body = sight > 0 ? $"Behind it: {string.Join(", ", f.Line.Skip(1).Select(b => b.Enemy.Def.Name))}" : "None behind it";
+                body += wait > 0 ? $"\nStill to come: {wait}" : "\nNone still to come";
+                Tooltip.Attach(pips, $"{sight + 1} in sight   ·   {n - beaten} left of {n}", body);
                 phase.style.left = x0 - 14;
             }
             else
@@ -217,8 +238,10 @@ namespace Drakepg
 
         void Process()
         {
-            fx.Show(Fight.Events);
-            Signs(Fight.Events);
+            // Every event goes to the stage: what happened to the ones behind is drawn at them (BattleEvent.Place).
+            var events = Fight.Events.ToList();
+            fx.Show(events);
+            Signs(events.Where(e => e.Place == 0).ToList());
             if (!Fight.Over || ended) return;
             // The bars show the last blow before the card comes.
             UpdateHud(0);
@@ -240,7 +263,7 @@ namespace Drakepg
                 switch (e.Kind)
                 {
                     // Below the cast bar its whole life: the next foe's bar appears while it still fades.
-                    case "next": Ui.FloatText(950, 260, $"Next: {e.Move}", Design.Hex(0xffe3a8), 27, ceiling: 222); break;
+                    case "next" when !SteppedUp: Ui.FloatText(950, 260, $"Next: {e.Move}", Design.Hex(0xffe3a8), 27, ceiling: 222); break;
                     // Each sign rings where it acts: the cast bar, the Next block, the Focus meter.
                     case "delay":
                         Ui.FloatText(950, 238, $"Cast pushed back {e.Bonus:0.#}s", Design.Hex(0xc9b8ff), 23);
@@ -259,6 +282,10 @@ namespace Drakepg
                         Ui.FloatText(1053, NextSignY(), $"+{e.Left} {Fight.Kit.Kinds[0].Name}", Honey, 22, jitterX: 0);
                         UiMotion.Ring(Root, NextX, NextY, 44, Honey, 5, .45f);
                         UiMotion.Ring(Root, NextX, NextY, 60, Honey, 3, .5f, .1f);
+                        break;
+                    case "pull":
+                        Ui.FloatText(1053, NextSignY(), $"+{e.Left} blocks", Honey, 22, jitterX: 0);
+                        UiMotion.Ring(Root, NextX, NextY, 44, Honey, 5, .45f);
                         break;
                     case "echo":
                         Ui.FloatText(1053, NextSignY(), $"Echo: {e.Move}", Honey, 22, jitterX: 0);
@@ -290,13 +317,19 @@ namespace Drakepg
         void UpdateHud(float dt)
         {
             var f = Fight;
-            if (!f.Walking && f.Beaten != shownBeaten && !f.Won) ShowEnemy();
+            for (int i = 1; i < f.Line.Count; i++) seenBehind.Add(f.Line[i]);
+            // One that stood behind is shown on the sheet the moment it steps up; one from past the edge once it has walked in.
+            if ((!f.Walking || SteppedUp) && f.Battle != shownFront && !f.Won) ShowEnemy();
+            bool newFront = f.Battle != shownFront;
+            if (!f.Won) Pips();
             if (oldHp != f.Hero.Hp) hp.SetValue(oldHp = f.Hero.Hp, f.Hero.MaxHp);
             // During a walk-in the one that fell stays on the sheet at 0 until the next arrives.
             // A blow's damage shows on the bar when the stage shows it landing (BlockEffects.Held).
-            double foeHp = Math.Min((f.Beaten != shownBeaten ? 0 : f.Enemy.Hp) + (fx?.Held ?? 0), f.Beaten != shownBeaten ? shownMax : f.Enemy.MaxHp);
-            if ((fx?.Held ?? 0) > 0 && oldEnemy >= 0) foeHp = Math.Min(foeHp, oldEnemy);
-            if (oldEnemy != foeHp) enemy.SetValue(oldEnemy = foeHp, f.Beaten != shownBeaten ? shownMax : f.Enemy.MaxHp);
+            // (only its own: the old front's killing blows still in flight belong to the old one)
+            double held = fx != null && (fx.HeldFor == null || fx.HeldFor == f.Battle) ? fx.Held : 0;
+            double foeHp = Math.Min((newFront ? 0 : f.Enemy.Hp) + held, newFront ? shownMax : f.Enemy.MaxHp);
+            if (held > 0 && oldEnemy >= 0) foeHp = Math.Min(foeHp, oldEnemy);
+            if (oldEnemy != foeHp) enemy.SetValue(oldEnemy = foeHp, newFront ? shownMax : f.Enemy.MaxHp);
             swing.style.width = 347 * Mathf.Clamp01((float)(f.Swing / f.Kit.Swing));
             clock.text = $"{(int)f.Time / 60}:{(int)f.Time % 60:00}";
             mode.SetText(f.Board ? "Special: Board" : "Special: Pocket");
@@ -309,12 +342,79 @@ namespace Drakepg
             window.style.left = 1100 - zone;
             window.style.width = zone;
             window.style.display = harmful && !f.Walking ? DisplayStyle.Flex : DisplayStyle.None;
-            move.text = f.Walking ? $"{f.Enemy.Def.Name} walks in   {f.WalkIn:0.0}s" :
+            move.text = f.Walking ? (SteppedUp ? f.Battle.Intent.Name : $"{f.Enemy.Def.Name} walks in   {f.WalkIn:0.0}s") :
                 $"{f.Battle.Intent.Name}    {f.UntilHit:0.0}s" + (harmful && f.UntilHit <= f.Rules.Defend ? "    Defend!" : "");
             Status(0, "player");
             Status(1, "enemy");
             row.Tick(dt);
+            Lit();
             tint.style.opacity = f.Slowed && !ended ? 1 : 0;
+        }
+
+        // Tiles that would hit harder right now (BlockFight.PaysNow): a white sticker rim round the row's tile (or run) and a
+        // small round mark of the status on its corner, still, gone the moment the status ends. The marks sit on the row's
+        // own tiles, so a rebuilt row drops them; hovering a lit tile says why, just above the row's own hover line.
+        Label litLine;
+        BlockMove litHover;
+
+        void Lit()
+        {
+            var f = Fight;
+            for (int i = 0; i < f.Row.Count;)
+            {
+                int n = f.Run(i);
+                var tile = Root.Q<VisualElement>("run-" + i);
+                if (tile != null) LitMark(tile, f.Kit.Kinds[f.Row[i] - 1], BlockRow.Pitch * n - BlockRow.Gap, BlockRow.High, 10);
+                i += n;
+            }
+            var fire = Root.Q<VisualElement>("block-fire");
+            if (fire != null && !float.IsNaN(fire.resolvedStyle.width))
+                LitMark(fire, f.Kit.Special, fire.resolvedStyle.width, fire.resolvedStyle.height, 8);
+            if (litLine == null)
+            {
+                litLine = Ui.Text(Root, 640, 486, "", 17, Honey, true, .5f, .5f, stroke: true);
+                litLine.pickingMode = PickingMode.Ignore;
+                litLine.style.backgroundColor = Design.Hex(0x162e29, .95f);
+                litLine.style.paddingLeft = litLine.style.paddingRight = 12;
+                litLine.style.paddingTop = litLine.style.paddingBottom = 4;
+                Ui.Round(litLine, 4);
+            }
+            string why = ended || litHover == null ? null : f.PaysNowLine(litHover);
+            litLine.text = why ?? "";
+            litLine.style.display = why != null ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        void LitMark(VisualElement tile, BlockMove move, float w, float h, float radius)
+        {
+            if (!tile.ClassListContains("lit-hook"))
+            {
+                tile.AddToClassList("lit-hook");
+                tile.RegisterCallback<PointerEnterEvent>(_ => litHover = move);
+                tile.RegisterCallback<PointerLeaveEvent>(_ => { if (litHover == move) litHover = null; });
+                tile.RegisterCallback<DetachFromPanelEvent>(_ => { if (litHover == move) litHover = null; });
+            }
+            var pays = ended ? null : Fight.PaysNow(move);
+            var mark = tile.Q<VisualElement>("lit");
+            if (pays == null)
+            {
+                mark?.RemoveFromHierarchy();
+                return;
+            }
+            if (mark != null && (string)mark.userData == pays.Status) return;
+            mark?.RemoveFromHierarchy();
+            mark = new VisualElement { name = "lit", pickingMode = PickingMode.Ignore, userData = pays.Status };
+            mark.style.position = Position.Absolute;
+            mark.style.left = mark.style.top = 0;
+            tile.Add(mark);
+            // The rim: just outside the tile, in the gap between tiles; a thin dark line outside it keeps it soft on the felt.
+            Ui.Rect(mark, -6, -6, w + 12, h + 12, Color.clear, radius + 5, 1.5f, Design.Hex(0x152e2a, .55f));
+            Ui.Rect(mark, -4.5f, -4.5f, w + 9, h + 9, Color.clear, radius + 3, 3.5f, Design.Hex(0xfffaf0));
+            // The status's mark: a round sticker of its colour with a white rim and its icon, on the top-left corner.
+            var def = Db.Status(pays.Status);
+            var dye = def.Tint is long t ? Design.Hex(t) : Felt.Bad;
+            var dot = Ui.Rect(mark, -11, -11, 30, 30, dye, 15, 2.5f, Design.Hex(0xfffaf0));
+            string icon = "status_" + pays.Status;
+            if (Felt.HasIcon(icon)) Felt.Icon(dot, 2.5f, 2.5f, 20, icon);
         }
 
         // Statuses as icon chips with the seconds left; rebuilt only when the set changes, the seconds updated in place.
@@ -322,7 +422,7 @@ namespace Drakepg
         {
             var f = Fight;
             // No chips on a foe that is gone or not here yet, and none that have run out.
-            bool gone = side == "enemy" && (f.Walking || f.Enemy.Hp <= 0);
+            bool gone = side == "enemy" && (f.Walking && !SteppedUp || f.Enemy.Hp <= 0);
             var list = gone ? new List<ActiveStatus>() : f.Battle.Statuses(side).Where(s => f.Remaining(s) > 0).ToList();
             string ids = string.Join(",", list.Select(s => s.Def.Id)) + (index == 0 ? $"|{f.Guard > 0}|{f.Shield > 0}" : "") + "|" + f.Beaten;
             if (ids != last[index])

@@ -23,12 +23,59 @@ namespace Drakepg.Tests
 
         static readonly string[] Classes = { "warrior", "mage", "rogue" };
 
-        static Player Hero(string cls, int chapter = 1, int levels = 0)
+        /// <summary>
+        /// A hero of the class. `byHand` (the default) takes back the points the levels placed by the class's list, so
+        /// the old by-hand rules (spend, refund, reset), which stay for the bots' test builds, have points to work on.
+        /// </summary>
+        static Player Hero(string cls, int chapter = 1, int levels = 0, bool byHand = true)
         {
             var p = Player.CreateNew("Points", cls);
             if (chapter > 1) DevTools.ApplyChapterStart(p, Db.Data.ChapterStarts.First(s => s.Chapter == chapter));
             if (levels > 0) DevTools.AddLevels(p, levels);
+            if (byHand) p.UnplaceStatPoints();
             return p;
+        }
+
+        [Test]
+        public void EachLevelPlacesItsPointsByTheClassList()
+        {
+            foreach (var cls in Classes)
+            {
+                var p = Hero(cls, levels: 4, byHand: false);
+                var plan = p.ClassDef.StatPlan;
+                Assert.AreEqual(Db.B.StatPointsPerLevel, plan.Count, $"{cls}: one list entry per point of a level");
+                Assert.AreEqual(0, p.Data.StatPoints, $"{cls}: nothing left to place");
+                foreach (var stat in Stat.Keys)
+                    Assert.AreEqual(4 * plan.Count(s => s == stat), p.PlacedPoints(stat), $"{cls} {stat}");
+            }
+        }
+
+        [Test]
+        public void LoadPlacesLeftPointsAndKeepsHandPlacedOnes()
+        {
+            var p = Hero("mage", levels: 2);
+            Assert.IsTrue(p.SpendStatPoint(Stat.Dex)); // placed by hand before the change: it stays
+            Assert.AreEqual(5, p.Data.StatPoints);
+            var back = SaveFile.Read(SaveFile.Write(p));
+            Assert.AreEqual(0, back.Data.StatPoints, "every point placed on load");
+            Assert.AreEqual(1, back.PlacedPoints(Stat.Dex), "the hand-placed point stays");
+            Assert.AreEqual(4, back.PlacedPoints(Stat.Int), "int int end, int int (5 points)");
+            Assert.AreEqual(1, back.PlacedPoints(Stat.End));
+        }
+
+        [Test]
+        public void EveryHitGainsFromTheClassStatWhateverTheWeapon()
+        {
+            var p = Hero("mage", levels: 3, byHand: false);
+            var staff = p.AttackRange;
+            var sword = p.MakeGear("training_sword");
+            p.Data.Gear.Add(sword);
+            Assert.IsTrue(p.Equip(sword.Uid) || p.Data.Equipment["weapon"]?.Uid == sword.Uid);
+            var bonus = Math.Floor(p.Stats.Int * Db.B.StatDamageScale);
+            Assert.AreEqual(p.WeaponDamage[0] + bonus, p.AttackRange[0], "a mage's sword hits by INT");
+            Assert.AreEqual("melee", p.WeaponDamageType, "the hit's type still comes from the weapon");
+            Assert.AreNotEqual(staff[0], p.AttackRange[0]);
+            Assert.AreEqual(Math.Round((p.AttackRange[0] + p.AttackRange[1]) / 2), p.Power, "Power: the average plain hit");
         }
 
         static string Snapshot(Player p) =>
@@ -108,7 +155,7 @@ namespace Drakepg.Tests
                 Assert.AreEqual(3, grown.PlacedTotal);
 
                 // A chapter-3 start places every point by its plan.
-                var ch3 = Hero(cls, chapter: 3);
+                var ch3 = Hero(cls, chapter: 3, byHand: false);
                 Assert.AreEqual(0, ch3.Data.StatPoints, $"{cls} chapter 3 has all placed");
                 Assert.AreEqual(Db.B.StatPointsPerLevel * (ch3.Level - 1), ch3.PlacedTotal, $"{cls} chapter 3 placed");
                 Assert.Greater(ch3.PlacedPoints(ch3.ClassDef.MainStat), 0, $"{cls} chapter 3 main stat");
@@ -120,7 +167,7 @@ namespace Drakepg.Tests
         {
             foreach (var cls in Classes)
             {
-                var p = Hero(cls, chapter: 3);
+                var p = Hero(cls, chapter: 3, byHand: false);
                 p.Data.Hp = Math.Floor(p.MaxHp / 2);
                 p.Data.Mp = Math.Floor(p.MaxMp / 2);
                 var price = p.StatResetPrice;
@@ -143,7 +190,7 @@ namespace Drakepg.Tests
         [Test]
         public void ResetIsRefusedWithTooLittleGoldOrNothingPlaced()
         {
-            var p = Hero("rogue", chapter: 3);
+            var p = Hero("rogue", chapter: 3, byHand: false);
             p.Data.Gold = p.StatResetPrice - 1;
             var before = Snapshot(p);
             Assert.IsFalse(p.ResetStatPoints(), "gold short");
@@ -197,9 +244,9 @@ namespace Drakepg.Tests
             Assert.AreEqual("damage,hit,crit,dodge", Tags(rogue, Stat.Dex));
             Assert.AreEqual("", Tags(rogue, Stat.Str), "the dagger and the rogue's skills hit with DEX");
 
-            // A magic book skill on a warrior: INT feeds that one skill.
+            // A magic book skill on a warrior: its hits gain from STR like every hit of his (one Power), INT gives MP only.
             warrior.Data.Learned.Add("meteor");
-            Assert.AreEqual("skills1,mp", Tags(warrior, Stat.Int));
+            Assert.AreEqual("mp", Tags(warrior, Stat.Int));
         }
     }
 }

@@ -333,13 +333,16 @@ namespace Drakepg.EditorTools
         /// every chest's drop first (then the chest has nothing new); a build is worn when `kinds` is given.
         /// </summary>
         public static string Begin(string cls, int tier = 1, uint seed = 11, string kinds = null, string special = null, string weapon = null,
-            string charms = "", bool all = false)
+            string charms = "", bool all = false, string wield = null)
         {
             BlockMode.On = true;
             var s = new BlockSession(cls);
             if (all || kinds != null)
                 foreach (var list in s.Class.Chests)
                     foreach (var d in list) s.Give(d);
+            // the asked-for kinds and Special owned too (a book's kind is in no chest)
+            if (kinds != null) foreach (var k in kinds.Split(',')) s.Kinds.Add(k.Trim());
+            if (special != null) s.Specials.Add(special);
             if (tier > 1) s.Cleared[BlockMode.RoadId] = tier - 1;
             if (kinds != null && !s.SetBuild(new BlockLoadout
                 {
@@ -349,8 +352,88 @@ namespace Drakepg.EditorTools
                 return "build refused: " + s.Check(new BlockLoadout { Kinds = kinds.Split(',').ToList(), Special = special, Weapon = weapon });
             var r = s.Start(BlockMode.RoadId, tier, new Mulberry32(seed));
             if (r == null) return "road refused";
+            // Another weapon item in hand, any class (editor staging only), and its kind's rule with it, as a map fight
+            // takes it from the item in hand (BlockMain.WeaponFor); set before the screen is built, so it is built once.
+            string held = "";
+            if (!string.IsNullOrEmpty(wield))
+            {
+                var hero = r.Fight.Hero;
+                hero.Data.Equipment["weapon"] = hero.MakeGear(wield);
+                r.Fight.Kit.Weapon = BlockMain.Rule(Db.WeaponKind(Db.Item(wield))) ?? r.Fight.Kit.Weapon;
+                held = $"; holds {wield} ({r.Fight.Kit.Weapon.Id})";
+            }
             GameRoot.I.Go(new BlockBattleScreen(r), 0);
-            return $"road {cls} tier {tier} seed {seed} build {Build(s.Loadout)}";
+            return $"road {cls} tier {tier} seed {seed} build {Build(s.Loadout)}{held}";
+        }
+
+        /// <summary>The last MapRun: how the fight went, start to end.</summary>
+        public static string MapLog = "";
+
+        /// <summary>
+        /// One real map fight, entered the way a room enters it (MapFight.Screen): a new hero of `cls` holding `wield`,
+        /// against `monster` of `zone` in `room`, played by the bot to its end and back to the room. The log says the
+        /// outcome, any stage-against-rules line warning or error met on the way, the farthest leap in and the late blows.
+        /// It writes a new save: put his back after.
+        /// </summary>
+        public static string MapRun(string cls, string wield, string monster, string zone, string room, string dir = null)
+        {
+            if (running) return "already running";
+            Drive.NewGame(cls);
+            Drive.Wield(wield);
+            GameRoot.I.StartCoroutine(MapLoop(monster, zone, room, dir));
+            return "map fight starting";
+        }
+
+        static IEnumerator MapLoop(string monster, string zone, string room, string dir)
+        {
+            if (dir != null) System.IO.Directory.CreateDirectory(dir);
+            int shot = 0;
+            float nextShot = 0;
+            running = true;
+            MapLog = "";
+            var heard = new List<string>();
+            void Hear(string text, string stack, LogType type)
+            {
+                if (type == LogType.Error || type == LogType.Exception || text.StartsWith("Line:")) heard.Add(text.Split('\n')[0]);
+            }
+            Application.logMessageReceived += Hear;
+            yield return new WaitForSecondsRealtime(1.5f);
+            LateField?.SetValue(null, 0);
+            var sc = MapFight.Screen(new BattleSetup { MonsterId = monster, ZoneId = zone, RoomId = room, X = 640, Y = 600 });
+            MapLog += $"{Session.Player.Data.ClassId} holding {Session.Player.Data.Equipment["weapon"]?.ItemId}; screen {sc.GetType().Name}; ";
+            GameRoot.I.Go(sc, 0);
+            yield return new WaitForSecondsRealtime(1f);
+            var bs = Screen as BlockBattleScreen;
+            if (bs == null) { MapLog += "no block fight"; Application.logMessageReceived -= Hear; running = false; yield break; }
+            MapLog += $"rule weapon {bs.Fight.Kit.Weapon?.Id} ({bs.Fight.Kit.Weapon?.Reach}); line {bs.Fight.Line.Count}; ";
+            var b = new BlockBot(BlockBot.Style.Good, 7);
+            float guard = 0;
+            int plays = 0;
+            var act = (Action<Func<bool>>)Delegate.CreateDelegate(typeof(Action<Func<bool>>), bs, typeof(BlockBattleScreen).GetMethod("Act", Any));
+            while (guard < 240 && Screen == bs)
+            {
+                guard += Time.unscaledDeltaTime;
+                bool ended = (bool)typeof(BlockBattleScreen).GetField("ended", Any).GetValue(bs);
+                if (ended) break;
+                if (bs.InputEnabled) { act(() => { b.Act(bs.Fight); plays++; return true; }); }
+                // a frame every fifth of a second of the fight, for a look (`dir`)
+                if (dir != null && guard >= nextShot)
+                {
+                    nextShot = guard + .2f;
+                    yield return new WaitForEndOfFrame();
+                    var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, $"m{shot++:000}.jpg"), tex.EncodeToJPG(90));
+                    UnityEngine.Object.Destroy(tex);
+                }
+                yield return null;
+            }
+            MapLog += $"ended after {bs.Fight.Time:0.0}s, {plays} plays, won {bs.Fight.Won}, beaten {bs.Fight.Beaten}; ";
+            // the payout, then back to the room as the game does it
+            yield return new WaitForSecondsRealtime(4f);
+            var peak = typeof(BlockBattleScreen).Assembly.GetType("Drakepg.BlockEffects")?.GetField("DashPeak", BindingFlags.Static | BindingFlags.Public)?.GetValue(null);
+            MapLog += $"now {Screen?.GetType().Name}; leap in {peak:0}px; late blows {LateField?.GetValue(null)}; heard {heard.Count}: {string.Join(" | ", heard)}; done";
+            Application.logMessageReceived -= Hear;
+            running = false;
         }
 
         /// <summary>Record `frames` frames at 20 fps, 1920 wide, into visuals/`name` (game time steps 1/20 s a frame).</summary>
@@ -661,6 +744,12 @@ namespace Drakepg.EditorTools
         }
 
         public static string StageLog = "";
+        /// <summary>A weapon item the next staged fights' hero holds in place of his build's (any class, any kind); null: the build's.</summary>
+        public static string StageWield;
+        /// <summary>A block weapon of the class (its rule, and its item in hand) for the next staged fights; null: the start one.</summary>
+        public static string StageWeapon;
+        static int stageTier = 1;
+        static string stageChain;
 
         /// <summary>
         /// A staged fight for stills (the paper fixes): a fresh tier-1 road of `cls` with `kinds` (and `special`), seeded;
@@ -670,13 +759,48 @@ namespace Drakepg.EditorTools
         /// </summary>
         /// <remarks>Also in `plays`: "c@seconds" lets the monster's blow land a moment later; "s@seconds" lets the weapon's own swing go off a quarter second later (its wind-up
         /// shows first), "d@seconds" Defends. `noFx`: the blow effects left undrawn (BlockLooks.NoFx), screen shake and
-        /// flashes off, all put back after. `jpg`: frames as f000.jpg (quality 93) instead of PNGs.</remarks>
+        /// flashes off, all put back after. `jpg`: frames as f000.jpg (quality 93) instead of PNGs. `tier`: the road's tier
+        /// (2 ends at the boss). `chain`: in place of the stop, a line of map fights, "room:monster" separated by ','; each
+        /// brings the copies a map fight there brings (BlockMain.Line), so a line can run longer than the three in sight.</remarks>
         public static string Stage(string dir, string cls, string kinds, string special, string plays, int frames, int fps = 30,
-            bool last = false, uint seed = 11, bool endFight = false, bool noFx = false, bool jpg = false)
+            bool last = false, uint seed = 11, bool endFight = false, bool noFx = false, bool jpg = false, int tier = 1, string chain = null)
         {
             if (running) return "already running";
+            stageTier = tier;
+            stageChain = chain;
             GameRoot.I.StartCoroutine(StageLoop(dir, cls, kinds, special, plays, frames, fps, last, seed, endFight, noFx, jpg));
             return "staging " + dir;
+        }
+
+        /// <summary>
+        /// Several stages one after another (editor checks): specs separated by ';', each
+        /// "dir|class|kinds|special|plays|frames|fps|wield|weapon" (wield: an item in hand, any class, its kind's rule
+        /// with it; weapon: a block weapon of the class's own for the build; empty: the build's). StageLog collects each one's log; "all done" at the end.
+        /// </summary>
+        public static string StageMany(string specs)
+        {
+            if (running) return "already running";
+            GameRoot.I.StartCoroutine(ManyLoop(specs));
+            return "staging many";
+        }
+
+        public static string ManyLog = "";
+
+        static IEnumerator ManyLoop(string specs)
+        {
+            ManyLog = "";
+            foreach (var spec in specs.Split(';').Select(x => x.Trim()).Where(x => x.Length > 0))
+            {
+                var a = spec.Split('|');
+                StageWield = a.Length > 7 && a[7].Length > 0 ? a[7] : null;
+                StageWeapon = a.Length > 8 && a[8].Length > 0 ? a[8] : null;
+                Stage(a[0], a[1], a[2], a[3], a[4], int.Parse(a[5]), a.Length > 6 ? int.Parse(a[6]) : 30, jpg: true);
+                yield return null;
+                while (running) yield return null;
+                ManyLog += a[0] + ": " + StageLog + "\n";
+            }
+            StageWield = StageWeapon = null;
+            ManyLog += "all done";
         }
 
         static IEnumerator StageLoop(string dir, string cls, string kinds, string special, string plays, int frames, int fps, bool last, uint seed,
@@ -704,8 +828,26 @@ namespace Drakepg.EditorTools
         static IEnumerator StageInner(string dir, string cls, string kinds, string special, string plays, int frames, int fps, bool last, uint seed,
             bool endFight, bool jpg)
         {
-            StageLog = Begin(cls, 1, seed, kinds, special);
+            StageLog = Begin(cls, stageTier, seed, kinds, special, StageWeapon, wield: StageWield);
             yield return new WaitForSeconds(2f);
+            // A line of map fights in place of the stop's monsters (editor staging only).
+            if (!string.IsNullOrEmpty(stageChain) && Screen is BlockBattleScreen atStop && atStop.Road != null)
+            {
+                var road = atStop.Road;
+                var foes = new List<MonsterDef>();
+                string room = null;
+                foreach (var part in stageChain.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0))
+                {
+                    var rm = part.Split(':');
+                    room = rm[0];
+                    foes.AddRange(BlockMain.Line(Db.Monster(rm[1]), room));
+                }
+                var line = new BlockFight(road.Hero, road.Build, foes, new Mulberry32(seed), road.Board, room);
+                typeof(BlockRoad).GetProperty("Fight").SetValue(road, line);
+                GameRoot.I.Go(new BlockBattleScreen(road), 0);
+                StageLog += $"; chain {string.Join(" ", foes.Select(m => m.Name + " " + m.Hp))}";
+                yield return new WaitForSeconds(3f);
+            }
             // The road's end fight at once: its step set past the stops and campfire, the fight begun there (editor staging only).
             if (endFight && Screen is BlockBattleScreen first && first.Road != null)
             {
@@ -738,18 +880,25 @@ namespace Drakepg.EditorTools
             while ((f.Walking || !f.Ready) && guard < 60) { guard += Time.deltaTime; f.Swing = 0; yield return null; }
             // a moment at rest, the weapon's own swing held off so no wind-up of it is left hanging into the take
             for (float rest = 0; rest < .6f; rest += Time.deltaTime) { f.Swing = 0; yield return null; }
-            f.Enemy.MaxHp = Math.Max(f.Enemy.MaxHp, 4000);
-            f.Enemy.Hp = 4000;
             var steps = plays.Split(',').Select(s => s.Trim()).Where(s => s.Length > 0).Select(s =>
             {
-                if (s.StartsWith("s@") || s.StartsWith("d@") || s.StartsWith("c@"))
-                    return (slot: s[0] == 's' ? -1 : s[0] == 'd' ? -2 : -3, run: 0, t: float.Parse(s.Substring(2), System.Globalization.CultureInfo.InvariantCulture), hp: -1.0);
                 var hpPart = s.Split(':');
+                if (s.StartsWith("s@") || s.StartsWith("d@") || s.StartsWith("c@"))
+                    return (slot: s[0] == 's' ? -1 : s[0] == 'd' ? -2 : -3, run: 0, t: float.Parse(hpPart[0].Substring(2), System.Globalization.CultureInfo.InvariantCulture),
+                        hp: hpPart.Length > 1 ? double.Parse(hpPart[1].Split('/')[0], System.Globalization.CultureInfo.InvariantCulture) : -1.0,
+                        behind: hpPart.Length > 1 && hpPart[1].Contains('/') ? hpPart[1].Substring(hpPart[1].IndexOf('/') + 1) : (string)null);
                 var at = hpPart[0].Split('@');
                 var sr = at[0].Split('x');
                 return (slot: int.Parse(sr[0]), run: int.Parse(sr[1]), t: float.Parse(at[1], System.Globalization.CultureInfo.InvariantCulture),
-                    hp: hpPart.Length > 1 ? double.Parse(hpPart[1], System.Globalization.CultureInfo.InvariantCulture) : -1);
+                    hp: hpPart.Length > 1 ? double.Parse(hpPart[1].Split('/')[0], System.Globalization.CultureInfo.InvariantCulture) : -1,
+                    behind: hpPart.Length > 1 && hpPart[1].Contains('/') ? hpPart[1].Substring(hpPart[1].IndexOf('/') + 1) : null);
             }).ToList();
+            // the front made hard to kill, unless the first play gives its HP (then its own max stays, so the bar reads true)
+            if (!(steps.Count > 0 && steps[0].hp > 0))
+            {
+                f.Enemy.MaxHp = Math.Max(f.Enemy.MaxHp, 4000);
+                f.Enemy.Hp = 4000;
+            }
             StageLog += $"; monster {f.Enemy.Def.Name} ({f.Beaten + 1} of {f.Chain.Count})";
             UnityEngine.Random.InitState((int)seed);
             LateField?.SetValue(null, 0);
@@ -766,7 +915,14 @@ namespace Drakepg.EditorTools
                 while (next < steps.Count && t >= steps[next].t)
                 {
                     var p = steps[next++];
-                    if (p.hp > 0) f.Enemy.Hp = p.hp;
+                    if (p.hp > 0) f.Enemy.Hp = Math.Min(f.Enemy.MaxHp, p.hp);
+                    // ":front/second/third" sets the ones behind in the line too (a line of monsters)
+                    if (p.behind != null)
+                    {
+                        var hps = p.behind.Split('/');
+                        for (int k = 0; k < hps.Length && k + 1 < f.Line.Count; k++)
+                            f.Line[k + 1].Enemy.Hp = Math.Min(f.Line[k + 1].Enemy.MaxHp, double.Parse(hps[k], System.Globalization.CultureInfo.InvariantCulture));
+                    }
                     if (p.slot == -1)
                     {
                         // the swing a quarter second off, the clock left to run to it
@@ -804,7 +960,7 @@ namespace Drakepg.EditorTools
                         ActOn(bs, () => f.Play(0));
                         StageLog += $"; {t:0.00}s played {f.Kit.Kinds[p.slot - 1].Id} x{p.run}";
                     }
-                    StageLog += $" (hp {f.Enemy.Hp:0}, over {f.Over})";
+                    StageLog += $" (hp {f.Enemy.Hp:0}" + (f.Line.Count > 1 ? $", behind {string.Join("/", f.Line.Skip(1).Select(x => x.Enemy.Hp.ToString("0")))}" : "") + $", waiting {f.Waiting}, over {f.Over})";
                 }
                 yield return new WaitForEndOfFrame();
                 var tex = ScreenCapture.CaptureScreenshotAsTexture();
@@ -814,7 +970,8 @@ namespace Drakepg.EditorTools
             }
             Time.captureFramerate = 0;
             Anim.Speed = speed0;
-            StageLog += $"; late blows {LateField?.GetValue(null)}; done";
+            var peak = typeof(BlockBattleScreen).Assembly.GetType("Drakepg.BlockEffects")?.GetField("DashPeak", BindingFlags.Static | BindingFlags.Public)?.GetValue(null);
+            StageLog += $"; leap in {peak:0}px; late blows {LateField?.GetValue(null)}; done";
         }
 
         // --- The hero's weight (clips old beside new, effects off) ---

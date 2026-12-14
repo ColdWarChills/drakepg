@@ -5,40 +5,40 @@ using System.Linq;
 namespace Drakepg.Rules
 {
     /// <summary>
-    /// The block fight in the main game: the build a hero fights with on a map (worked out, never saved), which fights it
+    /// The block fight in the main game: the build a hero fights with on a map (from his saved books, BlockBooks), which fights it
     /// takes, and a fight made ready with the story fight's own settings (reward scale, the gate guard's lesson, the zone
     /// for gather drops). The screens are Game/Screens/BlockMapFight.cs and BlockBattleScreen; the end is FightPay + FightEnd.
     /// </summary>
     public static class BlockMain
     {
         /// <summary>
-        /// The block weapon rule for a weapon item: the block weapon named by its kind (sword, axe, dagger, staff, wand), from
-        /// any class's list; a kind with none (hammer) or no weapon at all gets the class's starting weapon.
+        /// The block weapon rule for a weapon item, whoever holds it: the block weapon named by its kind (Db.WeaponKind: sword,
+        /// axe, dagger, darts, staff, wand), from any class's list, so a warrior with a staff swings the staff's way; a kind
+        /// with none (hammer) or no weapon at all gets the class's starting weapon. Its hits gain from the holder's own class
+        /// stat (Player.HitStat), as all gear does.
         /// </summary>
         public static BlockWeapon WeaponFor(ItemDef weapon, string classId)
         {
-            var data = Db.Data.Blocks;
-            if (weapon?.Kind != null)
-                foreach (var c in data.Classes.Values)
-                {
-                    var w = c.Weapons.FirstOrDefault(x => x.Id == weapon.Kind);
-                    if (w != null) return w;
-                }
-            var cls = data.Classes[classId];
+            var w = weapon != null && weapon.IsWeapon ? Rule(Db.WeaponKind(weapon)) : null;
+            if (w != null) return w;
+            var cls = Db.Data.Blocks.Classes[classId];
             return cls.Weapon(cls.Start.Weapon);
         }
 
+        /// <summary>The block weapon of this kind from any class's list, or null.</summary>
+        public static BlockWeapon Rule(string kind) =>
+            kind == null ? null : Db.Data.Blocks.Classes.Values.SelectMany(c => c.Weapons).FirstOrDefault(w => w.Id == kind);
+
         /// <summary>True when this weapon item has its own block weapon (false: it falls to the class's starting one).</summary>
-        public static bool HasOwnRule(ItemDef weapon) =>
-            weapon?.Kind != null && Db.Data.Blocks.Classes.Values.Any(c => c.Weapons.Any(w => w.Id == weapon.Kind));
+        public static bool HasOwnRule(ItemDef weapon) => weapon != null && weapon.IsWeapon && Rule(Db.WeaponKind(weapon)) != null;
 
         /// <summary>
-        /// The build a hero fights with on a map, made fresh each time: his class's starting kinds and Special with his one
-        /// choice (BlockChoice) in its slot, the weapon in his hand's rule.
+        /// The build a hero fights with on a map, made fresh each time: the three kinds and the Special he set (BlockBooks;
+        /// the class's start until he sets them), the weapon in his hand's rule.
         /// </summary>
         public static BlockBuild Build(Player hero)
         {
-            var b = BlockBuild.Of(hero.Data.ClassId, BlockChoice.Loadout(hero));
+            var b = BlockBuild.Of(hero.Data.ClassId, BlockBooks.Loadout(hero));
             b.Weapon = WeaponFor(hero.Weapon, hero.Data.ClassId);
             return b;
         }
@@ -80,6 +80,25 @@ namespace Drakepg.Rules
             return c;
         }
 
+        /// <summary>
+        /// The line a map fight brings: the monster as Scaled makes it, split into copies sharing its HP when its kind's block
+        /// numbers say so (BlockScale.Each: about that much HP a monster, at most Most). A boss, an Elite and a mimic keep
+        /// their size and come alone. The line pays the monster's own reward once, at its end (the last Battle's rewards).
+        /// </summary>
+        public static List<MonsterDef> Line(MonsterDef m, string roomId)
+        {
+            var one = Scaled(m, roomId);
+            var main = Db.Data.Blocks.Main;
+            if (main == null || !main.TryGetValue(Kind(m, roomId), out var s) || s.Each <= 0 || m.Boss || m.Elite != null
+                || m.ChestLoot || m.Id == "mimic")
+                return new List<MonsterDef> { one };
+            int count = Math.Max(1, Math.Min(Math.Max(1, s.Most), (int)JsMath.Round(one.Hp / s.Each)));
+            if (count == 1) return new List<MonsterDef> { one };
+            var each = one.Clone();
+            each.Hp = Math.Max(1, JsMath.Round(one.Hp / (double)count));
+            return Enumerable.Repeat(each, count).ToList();
+        }
+
         /// <summary>The story fight's reward scale (BattleScreen.Enter): a boss no quest wants is a rematch, a gate guard never is.</summary>
         public static double RewardScale(Player hero, MonsterDef monster, string roomId)
         {
@@ -94,7 +113,7 @@ namespace Drakepg.Rules
             Db.HasRoom(roomId) && Travel.IsGuard(Db.Room(roomId)) && !hero.Data.GuardsBeaten.Contains(roomId);
 
         /// <summary>
-        /// A map fight against one monster, ready to run: this hero as he stands (HP, gear, bag), his build, the story fight's
+        /// A map fight against the line a monster brings (Line), ready to run: this hero as he stands (HP, gear, bag), his build, the story fight's
         /// settings on its Battle. A gate guard's lesson gives one Health Potion to a hero with none (`potionGiven`).
         /// </summary>
         public static BlockFight Start(Player hero, MonsterDef monster, string zoneId, string roomId, IRng rng, bool board,
@@ -107,10 +126,14 @@ namespace Drakepg.Rules
                 hero.AddItem("health_potion", 1);
                 potionGiven = true;
             }
-            var f = new BlockFight(hero, Build(hero), new[] { Scaled(monster, roomId) }, rng, board, roomId);
-            f.Battle.ZoneId = zoneId;
-            f.Battle.RewardScale = RewardScale(hero, monster, roomId);
-            f.Battle.Tutorial = lesson;
+            var f = new BlockFight(hero, Build(hero), Line(monster, roomId), rng, board, roomId);
+            foreach (var b in f.Line)
+            {
+                b.ZoneId = zoneId;
+                b.RewardScale = RewardScale(hero, monster, roomId);
+                b.Tutorial = lesson;
+                b.NoMana = true;
+            }
             return f;
         }
     }

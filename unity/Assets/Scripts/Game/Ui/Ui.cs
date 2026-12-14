@@ -742,8 +742,9 @@ namespace Drakepg
         /// </summary>
         public static string NextUnlock(Rules.Player player)
         {
-            var levelBook = Rules.Hub.NextSkill(player);
-            if (levelBook != null) return levelBook;
+            // A block hero: only a level book that brings him a card (none left: no line); skill books to read are the old fight's.
+            var levelBook = Rules.Hub.NextSkill(player, BlockMode.Fights);
+            if (levelBook != null || BlockMode.Fights) return levelBook;
             var pool = Rules.Books.Spellbook(player).Where(e => !e.Known && e.Level > player.Level && e.Group != "level").ToList();
             if (pool.Count == 0) return null;
             var level = pool.Min(e => e.Level);
@@ -755,15 +756,19 @@ namespace Drakepg
         public Hud(VisualElement parent, float x, float y, Rules.Player player = null)
         {
             var next = player != null ? NextUnlock(player) : null;
-            Root = Ui.Panel(parent, x, y, 340, next != null ? 170 : 150, 0.85f, false);
-            if (next != null) nextText = Ui.Text(Root, 170, 149, next, 15, Felt.TextDim, false, 0.5f, 0.5f);
+            // Block fights have no MP: the MP bar goes and the XP bar moves up into its place.
+            var noMp = BlockMode.Fights;
+            var lift = noMp ? 32 : 0;
+            Root = Ui.Panel(parent, x, y, 340, (next != null ? 170 : 150) - lift, 0.85f, false);
+            if (next != null) nextText = Ui.Text(Root, 170, 149 - lift, next, 15, Felt.TextDim, false, 0.5f, 0.5f);
             nameText = Ui.Text(Root, 18, 10, "", 23, Felt.Text);
             Fonts.Title(nameText);
             goldText = Ui.Text(Root, 322, 13, "", 20, Felt.Gold, false, 1, 0);
             Fonts.Heavy(goldText);
             hp = new UiBar(Root, 16, 58, 308, 24, Palette.Hp, "HP ");
             mp = new UiBar(Root, 16, 90, 308, 24, Palette.Mp, "MP ");
-            xp = new UiBar(Root, 16, 124, 308, 18, Palette.Xp, "XP ");
+            if (noMp) mp.style.display = DisplayStyle.None;
+            xp = new UiBar(Root, 16, 124 - lift, 308, 18, Palette.Xp, "XP ");
         }
 
         public void Refresh(Rules.Player player, bool animate = true)

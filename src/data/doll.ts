@@ -105,7 +105,12 @@ export const DOLL: DollDef = {
     axe: { turn: 0 },
     hammer: { turn: 0 },
     dagger: { turn: 0 },
+    // Darts: the dagger's hold until its own is drawn (three darts fanned between the fingers, BOOKS_SPEC section 4).
+    darts: { turn: 0 },
+    // Maul and Orb: the axe's and the staff's holds for now (an effects session makes holds follow the weapon).
+    maul: { turn: 0 },
     staff: { turn: 0 },
+    orb: { turn: 0 },
     wand: { turn: 0, tries: [-75, -5] },
   },
   // Tries only (job 7): his right arm is the near one, its pieces `arm_near_*` / `hand_near`; the far arm is his left.

@@ -51,7 +51,8 @@ namespace Drakepg.Tests
         static void Put(BlockFight f, string side, string status) =>
             ((List<ActiveStatus>)f.Battle.Statuses(side)).Add(new ActiveStatus { Def = Db.Status(status), Turns = 3 });
 
-        static double Hit(BlockFight f) => f.Events.Where(e => e.Kind == "hit" && e.Source == "player").Sum(e => e.Damage);
+        // The hits on the monster in front (a through or far hit also lands on the one behind it: Place 1).
+        static double Hit(BlockFight f) => f.Events.Where(e => e.Kind == "hit" && e.Source == "player" && e.Place == 0).Sum(e => e.Damage);
 
         // Expose (-25 resist) does nothing to a hit with no element: the warrior's and rogue's block hits and every swing.
         // The block fight gives it its own line (Takes 25% more damage) for those hits; elemental hits keep the resist rule.
@@ -268,13 +269,14 @@ namespace Drakepg.Tests
             var f = Fight("mage", With("mage", l => l.Kinds[0] = "spark"));
             Set(f, 1, 1, 1);
             Assert.IsTrue(f.Play(0));
-            Assert.AreEqual(4, f.Events.Count(e => e.Kind == "hit" && e.Source == "player"));
+            Assert.AreEqual(4, f.Events.Count(e => e.Kind == "hit" && e.Source == "player" && e.Place == 0));
+            Assert.AreEqual(4, f.Events.Count(e => e.Kind == "hit" && e.Source == "player" && e.Place == 1), "Spark goes through");
             Assert.IsTrue(f.Events.All(e => e.Kind != "hit" || e.Element == "energy"));
             var g = Fight("rogue", With("rogue", l => l.Kinds[1] = "knives"));
             g.Enemy.Hp = 1;
             Set(g, 2, 2, 2);
             Assert.IsTrue(g.Play(0));
-            Assert.AreEqual(1, g.Events.Count(e => e.Kind == "hit" && e.Source == "player"));
+            Assert.AreEqual(1, g.Events.Count(e => e.Kind == "hit" && e.Source == "player" && e.Place == 0));
             Assert.AreEqual(1, g.Beaten);
         }
 
@@ -315,7 +317,7 @@ namespace Drakepg.Tests
             Assert.IsTrue(f.Play(0));
             Assert.AreEqual(drop + .8, f.Drop, 1e-9);
             Assert.AreEqual(.8, f.Events.Single(e => e.Kind == "haste").Bonus, 1e-9);
-            Assert.AreEqual(5, f.Events.Count(e => e.Kind == "hit" && e.Source == "player"));
+            Assert.AreEqual(5, f.Events.Count(e => e.Kind == "hit" && e.Source == "player" && e.Place == 0));
             f.Advance(.45, false);
             drop = f.Drop;
             Assert.IsTrue(f.Play(0));                        // a pair: 0.5 s
@@ -465,7 +467,8 @@ namespace Drakepg.Tests
                 Assert.AreEqual(a.WeaponDamageType, b.WeaponDamageType);
                 Assert.IsNull(b.WeaponElement);
                 double perSecond(BlockWeapon w) => w.Power * w.Strikes / w.Swing;
-                double expected = found == "axe" ? .30 / 3.0 : .24 / 1.5;
+                // The weapon kinds evened by the bots (2026-12-13): axe 0.38 every 3.0 s, wand 0.175 every 1.5 s.
+                double expected = found == "axe" ? .38 / 3.0 : .175 / 1.5;
                 Assert.AreEqual(expected, perSecond(c.Weapon(found)), 1e-9, cls);
                 if (found == "axe") Assert.Less(perSecond(c.Weapon(found)), perSecond(c.Weapon(start)), "the axe a second below the sword");
                 else Assert.Greater(perSecond(c.Weapon(found)), perSecond(c.Weapon(start)), "the wand a second above the staff");
@@ -590,7 +593,7 @@ namespace Drakepg.Tests
                 ["mage"] = new[] { new[] { "kind:frost", "charm:heavy_pouch", "charm:scouts_horn" },
                     new[] { "weapon:wand", "special:meteor", "kind:spark", "charm:echo_stone" } },
                 ["rogue"] = new[] { new[] { "kind:bandage", "charm:heavy_pouch", "charm:scouts_horn" },
-                    new[] { "kind:knives", "special:death_mark", "kind:expose", "charm:echo_stone" } },
+                    new[] { "weapon:darts", "special:death_mark", "kind:expose", "charm:echo_stone" } },
             };
             foreach (var pair in expect)
             {

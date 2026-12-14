@@ -56,6 +56,8 @@ namespace Drakepg.Rules
         public List<string> Prizes = new List<string>();
         /// <summary>Won fights still needed before the next level skill's book is handed over (0 = none). Save v23.</summary>
         public int BookWait;
+        /// <summary>His books for the block fight: kept from picks of three, and the three kinds and Special he carries (Rules/BlockBooks.cs, save v24).</summary>
+        public BlockSave Blocks = new BlockSave();
     }
 
     public class Rewards
@@ -211,7 +213,12 @@ namespace Drakepg.Rules
 
         public SetBonusTotals SetBonus => Sets.SetBonusTotals(Data.Equipment);
 
-        /// <summary>Base stats plus equipment bonuses (item stats, accessories, stat mods and set bonuses).</summary>
+        /// <summary>
+        /// Base stats plus equipment bonuses (item stats, accessories, stat mods and set bonuses). Since 2026-12-13 a STR,
+        /// DEX or INT line on gear counts as that much of the wearer's own class stat ("Power +N", GearStatKey), whoever
+        /// wears it; END stays END ("Health +N"). So DEX's crit, hit and dodge and INT's max MP and heals grow only from
+        /// the hero's own grown stat, plus gear lines when that stat is his class's.
+        /// </summary>
         public Stats Stats
         {
             get
@@ -224,12 +231,31 @@ namespace Drakepg.Rules
                     foreach (var key in Stat.Keys)
                     {
                         var v = def.StatOf(key);
-                        total[key] += def.IsAccessory ? Items.AccessoryValue(v, gear) : v;
+                        total[GearStatKey(key)] += def.IsAccessory ? Items.AccessoryValue(v, gear) : v;
                     }
                 }
-                foreach (var key in Stat.Keys) total[key] += Items.ModTotal(Worn, key) + (set.Stats.TryGetValue(key, out var s) ? s : 0);
+                foreach (var key in Stat.Keys) total[GearStatKey(key)] += Items.ModTotal(Worn, key) + (set.Stats.TryGetValue(key, out var s) ? s : 0);
                 return total;
             }
+        }
+
+        /// <summary>Where a gear line of `key` goes for this hero: END to END, STR/DEX/INT to the class's own stat.</summary>
+        public string GearStatKey(string key) => GearStatKey(key, ClassDef);
+
+        public static string GearStatKey(string key, ClassDef cls) => key == Stat.End || cls?.MainStat == null ? key : cls.MainStat;
+
+        /// <summary>Max HP one point of END gives (before the set's and perks' percents).</summary>
+        public const double HpPerEnd = 4;
+
+        /// <summary>
+        /// A gear line's stats as the player reads them: Power = its STR + DEX + INT (each counts as the wearer's class
+        /// stat), Health = its END times HpPerEnd.
+        /// </summary>
+        public static (double power, double health) GearPowerHealth(Dictionary<string, double> stats)
+        {
+            if (stats == null) return (0, 0);
+            double Get(string k) => stats.TryGetValue(k, out var v) ? v : 0;
+            return (Get(Stat.Str) + Get(Stat.Dex) + Get(Stat.Int), Get(Stat.End) * HpPerEnd);
         }
 
         double AccessoryTotal(string key)
@@ -249,7 +275,7 @@ namespace Drakepg.Rules
             {
                 var pct = SetBonus.HpPct / 100;
                 foreach (var (def, gear) in WornPieces) if (def.IsArmor) pct += Items.LineBonus(def, "hp", gear.Rolls);
-                var b = (40 + Level * 10 + Stats.End * 4) * (1 + pct);
+                var b = (40 + Level * 10 + Stats.End * HpPerEnd) * (1 + pct);
                 var value = JsMath.Round(b) + Items.ModTotal(Worn, "hp") + AccessoryTotal("hp");
                 // Perks come last: a percent of everything, skipped (not multiplied by 1) without one.
                 var perk = BoonTotal("hpPct");
@@ -408,7 +434,27 @@ namespace Drakepg.Rules
 
         public double CritChance => B.BaseCritChance + Stats.Dex * B.CritPerDex + CritBonus;
 
-        public double StatForType(string type) => StatFor(Stats, type);
+        /// <summary>
+        /// The stat a hero's hit gains from: since 2026-12-13 always the class's own stat (ClassDef.MainStat), whatever
+        /// weapon is in the hand ("one Power"). `type` is kept for callers; the hit's type still picks the monster's defence.
+        /// </summary>
+        public double StatForType(string type) => HitStat(Stats, ClassDef);
+
+        /// <summary>The stat a hero's hits gain from: the class's own (warrior STR, mage INT, rogue DEX).</summary>
+        public static double HitStat(Stats stats, ClassDef cls) => stats[cls.MainStat];
+
+        /// <summary>
+        /// The sheet's Power: the average plain weapon hit before the monster's armor (with the set's damage bonus).
+        /// A block's power 1.0 is this hit (src/data/blocks.ts).
+        /// </summary>
+        public double Power
+        {
+            get
+            {
+                var r = AttackRange;
+                return JsMath.Round((r[0] + r[1]) / 2 * (1 + DamageBonus));
+            }
+        }
 
         public double[] AttackRange
         {
@@ -505,6 +551,24 @@ namespace Drakepg.Rules
             return true;
         }
 
+        /// <summary>
+        /// Every unplaced point goes where the class's list says (ClassDef.StatPlan, in turn from its start); the hero never
+        /// places them by hand. Called on each level gained and on load; points placed by hand earlier stay where they are.
+        /// </summary>
+        public void PlaceStatPoints()
+        {
+            var plan = ClassDef.StatPlan;
+            if (plan == null || plan.Count == 0) return;
+            for (int i = 0; Data.StatPoints > 0; i++) SpendStatPoint(plan[i % plan.Count]);
+        }
+
+        /// <summary>Every placed point back as a point to place, free (the bots' hand-placed test builds).</summary>
+        public void UnplaceStatPoints()
+        {
+            foreach (var k in Stat.Keys) TakeBack(k, Math.Floor(PlacedPoints(k)));
+            ClampVitals();
+        }
+
         /// <summary>A stat with no placed points: the class's start plus its growth for every level up. Placed points sit on top.</summary>
         public double StatFloor(string stat)
         {
@@ -572,13 +636,8 @@ namespace Drakepg.Rules
             var uses = new List<StatUse>();
             if (stat != Stat.End)
             {
-                if (DamageStat(WeaponDamageType) == stat) uses.Add(new StatUse { Tag = "damage" });
-                else
-                {
-                    string TypeOf(SkillDef s) => s.DamageType == null || s.DamageType == "weapon" ? WeaponDamageType : s.DamageType;
-                    var skills = KnownSkills.Count(s => s.Kind == "damage" && DamageStat(TypeOf(s)) == stat);
-                    if (skills > 0) uses.Add(new StatUse { Tag = "skills", Count = skills });
-                }
+                // One Power (2026-12-13): every hit, weapon or skill, gains from the class's own stat.
+                if (ClassDef.MainStat == stat) uses.Add(new StatUse { Tag = "damage" });
             }
             if (stat == Stat.Int)
             {
@@ -640,6 +699,7 @@ namespace Drakepg.Rules
                 var growth = ClassDef.Growth;
                 foreach (var key in Stat.Keys) Data.BaseStats[key] += growth.TryGetValue(key, out var g) ? g : 0;
                 Data.StatPoints += B.StatPointsPerLevel;
+                PlaceStatPoints();
                 gained += 1;
             }
             if (Level >= B.MaxLevel) Data.Xp = 0;

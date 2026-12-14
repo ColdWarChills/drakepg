@@ -638,6 +638,19 @@ namespace Drakepg
         }
 
         /// <summary>
+        /// A pick of three he earned and left the game on (BlockBooks.Owed, a key in Prizes) comes back here, at a quiet
+        /// moment, while map fights are block fights (BookPick.Offer).
+        /// </summary>
+        void OfferOwedPick()
+        {
+            if (ModalOpen || leaving || !BlockMode.Fights) return;
+            var key = BlockBooks.Owed(P);
+            if (key == null) return;
+            moveTarget = null;
+            BookPick.Offer(P, key, Refresh);
+        }
+
+        /// <summary>
         /// A level skill's book, when one is due (Books.HandOverLevelBook: its level reached, the last level book read and
         /// Balance.Books.LevelWait won fights since): into the bag, and one card at a quiet moment in the room with the skill,
         /// what it does, when to press it, and Read (learns it on the spot) or Later (the book waits in the bag, which is
@@ -646,7 +659,8 @@ namespace Drakepg
         void OfferLevelBook()
         {
             if (ModalOpen || leaving) return;
-            var s = Books.HandOverLevelBook(P);
+            // A block hero's level books: only those that give a block book (docs/BOOKS_SPEC.md 6).
+            var s = Books.HandOverLevelBook(P, BlockMode.Fights);
             if (s == null) return;
             moveTarget = null;
             PlayLog.BookGiven(s.Id, P.Level);
@@ -661,6 +675,28 @@ namespace Drakepg
                 Ui.Toast($"The book waits in your bag ({Controls.Label("bag")})", Palette.TextDim);
                 Refresh();
             }
+            // A block hero's card shows the block book it gives (BookPick.LevelCard), not the old skill.
+            if (BlockMode.Fights && BlockBooks.LevelBlock(P, s.Id) is BlockMove given)
+            {
+                void ReadBlock()
+                {
+                    newsNext = null;
+                    if (Books.ReadBook(P, bookId) == "ok")
+                    {
+                        Features.MarkSeen(P, new Features.News { Skills = { s } });
+                        PlayLog.BookRead(s.Id, "card");
+                        Sfx.Play("levelup");
+                        BlockChoicePanel.SayIfBlock(P, s);
+                        Save(false);
+                    }
+                    Refresh();
+                }
+                UiModal card = null;
+                card = BookPick.LevelCard(P, s, given, ReadBlock, Later);
+                newsNext = () => card.Close(ReadBlock);
+                Sfx.Play("quest");
+                return;
+            }
             var modal = new UiModal(w, h, "New skill book", Later, log: "level_book");
             var box = modal.Content;
             // The book, and the skill it teaches.
@@ -674,7 +710,7 @@ namespace Drakepg
             Fonts.Title(title);
             var element = s.Element != null && s.Element != "weapon" ? $"  ·  {Db.Data.ElementLabels[s.Element]}" : "";
             var cd = s.Cooldown > 0 ? $"  ·  cooldown {s.Cooldown}" : "";
-            Ui.Text(box, w / 2, 282, $"{s.MpCost} MP{element}{cd}", 16, Palette.TextDim, false, 0.5f, 0.5f);
+            Ui.Text(box, w / 2, 282, BlockMode.Fights ? (element + cd).TrimStart(' ', '·') : $"{s.MpCost} MP{element}{cd}", 16, Palette.TextDim, false, 0.5f, 0.5f);
             // What it does and when to press it (from its kind), and a note when the battle slots are full: stacked, so a
             // two-line description pushes the rest down.
             var lines = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -689,6 +725,9 @@ namespace Drakepg
             }
             Line(s.FullDescription, 17, Palette.Text, false, 12);
             Line(Books.WhenToPress(s), 17, Palette.TextGold, true, 10);
+            // A book that also gives a block for the row says so.
+            if (BlockMode.Fights && BlockBooks.GivenBy(P.Data.ClassId, s.Id) is BlockMove block)
+                Line($"It also gives you the {block.Name} block.", 16, Palette.Text, true, 10);
             if (P.Data.Loadout.Count >= Db.B.SkillSlots)
                 Line($"Your {Db.B.SkillSlots} skill slots are full: carry it from the Spellbook ({Controls.Label("spellbook")}).", 15, Palette.TextDim, false, 0);
             void Read()
@@ -701,6 +740,7 @@ namespace Drakepg
                     PlayLog.BookRead(s.Id, "card");
                     Sfx.Play("levelup");
                     Ui.Toast($"Learned {s.Name}!", Palette.TextMagic);
+                    BlockChoicePanel.SayIfBlock(P, s);
                     Save(false);
                 }
                 Refresh();
@@ -895,7 +935,7 @@ namespace Drakepg
                 SpringMimic(c);
                 return;
             }
-            var rewards = Monsters.RollChestLoot(Db.Zone(room.ZoneId), Rng, Features.SigilCap(P) != null, Features.On(P, "materials"), Features.SigilCap(P) ?? "eclipse");
+            var rewards = Monsters.RollChestLoot(Db.Zone(room.ZoneId), Rng, Features.SigilCap(P) != null, Features.On(P, "materials"), Features.SigilCap(P) ?? "eclipse", BlockMode.Fights);
             var book = c.Data.Book != null ? Books.ChestBook(P, room) : null;
             if (book != null) rewards.Items.Add(new ItemGrant { ItemId = book });
             PlayLog.Cause("chest");
@@ -2026,6 +2066,7 @@ namespace Drakepg
                 new Func<(string, string)>[] { DashTip, PotionTip, ManaTip, RecallTip });
             // Back from a fight (won, fled, or woken after a loss): a key still down from it does nothing here.
             if (data.Via == "battle" || data.Woke) quickBar.HoldKeys(Time.realtimeSinceStartupAsDouble);
+            if (BlockMode.Fights) quickBar.HideSlot(2);
             RefreshQuickBar();
         }
 
@@ -2095,7 +2136,12 @@ namespace Drakepg
         void DrinkPotion() => DrinkFor(RoomPotion(P), P.Hp >= P.MaxHp, "No health potions", "HP is full", true);
 
         /// <summary>The mana potion slot or its key: one mana potion (RoomManaPotion's pick).</summary>
-        void DrinkMana() => DrinkFor(RoomManaPotion(P), P.Mp >= P.MaxMp, "No mana potions", "MP is full", false);
+        void DrinkMana()
+        {
+            // Block fights have no MP: no mana slot, and its key does nothing.
+            if (BlockMode.Fights) return;
+            DrinkFor(RoomManaPotion(P), P.Mp >= P.MaxMp, "No mana potions", "MP is full", false);
+        }
 
         /// <param name="log">The play record counts health potions drunk in rooms (PlayLog.RoomPotion); a mana potion is not one.</param>
         void DrinkFor(string id, bool full, string none, string fullText, bool log)
@@ -2199,6 +2245,7 @@ namespace Drakepg
                 newsAt = Now + 0.5f;
                 ShowNews();
                 OfferLevelBook();
+                OfferOwedPick();
                 AskPerks();
             }
             UpdatePrompt(blocked);
@@ -3124,7 +3171,7 @@ namespace Drakepg
             CharacterPanel.OpenCharacterPanel(P, Refresh, ToggleInventory, ToggleSpellbook);
         }
 
-        /// <summary>K (or the Character panel's button) opens the spellbook, and closes it again.</summary>
+        /// <summary>K (or the Character panel's button) opens the spellbook (the books page in block fights), and closes it again.</summary>
         void ToggleSpellbook()
         {
             if (spellbook != null && !spellbook.Closed)
@@ -3134,7 +3181,8 @@ namespace Drakepg
             }
             if (ModalOpen || leaving) return;
             moveTarget = null;
-            spellbook = SpellbookPanel.Open(P, Refresh);
+            // A hero whose fights are block fights: his books page (its Old skills button opens the spellbook).
+            spellbook = BlockMode.Fights ? BlockChoicePanel.Open(P, () => spellbook = SpellbookPanel.Open(P, Refresh)) : SpellbookPanel.Open(P, Refresh);
         }
 
         void OpenCheats()
@@ -3155,6 +3203,7 @@ namespace Drakepg
                 {
                     var old = P;
                     var fresh = Player.CreateNew(old.Name, old.Data.ClassId);
+                    if (BlockMode.Fights) CreateScreen.SwapStartMana(fresh);
                     Session.Start(fresh, true);
                     Saves.Save(fresh);
                     leaving = true;
@@ -3343,7 +3392,7 @@ namespace Drakepg
                 Ui.Toast("The fire has burned low. Come back another time.", Palette.TextDim);
                 return;
             }
-            if (P.Hp >= P.MaxHp && P.Mp >= P.MaxMp)
+            if (P.Hp >= P.MaxHp && (BlockMode.Fights || P.Mp >= P.MaxMp))
             {
                 Ui.Toast("You are already rested.", Palette.TextDim);
                 return;
@@ -3354,7 +3403,7 @@ namespace Drakepg
             {
                 Fx.HealSparkles(World, player.X, player.Y, 0xffb347);
                 Sfx.Play("heal");
-                Ui.Toast("You rest by the fire. HP and MP restored.", Palette.TextGood);
+                Ui.Toast(BlockMode.Fights ? "You rest by the fire. HP restored." : "You rest by the fire. HP and MP restored.", Palette.TextGood);
                 Refresh();
             });
         }
@@ -3634,10 +3683,10 @@ namespace Drakepg
             charBtn.SetText("Character");
             if (pointsTag != null)
             {
-                // Stat points first; with none left, an owed perk (the picker only opens by itself once per perk level).
+                // An owed perk (the picker only opens by itself once per perk level); stat points place themselves (2026-12-13).
                 var perkOwed = Perks.Pending(P) != null;
-                pointsText.text = points > 0 ? PointsToSpend(points) : "Pick a perk";
-                pointsTag.style.display = points > 0 || perkOwed ? DisplayStyle.Flex : DisplayStyle.None;
+                pointsText.text = "Pick a perk";
+                pointsTag.style.display = perkOwed ? DisplayStyle.Flex : DisplayStyle.None;
             }
             var fresh = P.Data.Gear.Count(g => g.IsNew == true);
             invBtn.SetText(fresh > 0 ? $"Inventory ({fresh})" : "Inventory");
@@ -3656,7 +3705,7 @@ namespace Drakepg
         /// </summary>
         void BookMark()
         {
-            var held = Books.HeldLevelBook(P);
+            var held = Books.HeldLevelBook(P, BlockMode.Fights);
             var unread = held != null && P.CountItem(Books.BookId(held.Id)) > 0;
             bookPulse?.Stop();
             bookPulse = null;
@@ -3738,14 +3787,10 @@ namespace Drakepg
 
         static string GiverName(QuestDef quest) => Quests.GiverName(quest);
 
-        /// <summary>The room's tag by the Character button: "9 points to spend".</summary>
-        static string PointsToSpend(int points) => $"{points} point{(points == 1 ? "" : "s")} to spend";
-
-        /// <summary>The line on the boss's ask card and the loss card ("9 stat points to spend - open Character"), or null with none.</summary>
+        /// <summary>The line on the boss's ask card and the loss card; always null since stat points place themselves (2026-12-13).</summary>
         public static string PointsHint(Player player)
         {
-            var points = player?.Data.StatPoints ?? 0;
-            return points > 0 ? $"{points} stat point{(points == 1 ? "" : "s")} to spend - open Character" : null;
+            return null; // stat points place themselves since 2026-12-13
         }
 
         /// <summary>A level from a quest: the burst and one toast. Its skill comes as a book on a card of its own (OfferLevelBook).</summary>
@@ -3756,7 +3801,7 @@ namespace Drakepg
             {
                 Fx.LevelUpBurst(World, player.X, player.Y);
                 Sfx.Play("levelup");
-                Ui.Toast($"Level up! Now level {P.Level}. +{levelsGained * Db.B.StatPointsPerLevel} stat points ({Controls.Label("character")})", Palette.TextGood);
+                Ui.Toast($"Level up! Now level {P.Level}.", Palette.TextGood);
             });
         }
 

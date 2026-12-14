@@ -13,6 +13,9 @@ namespace Drakepg.Rules
     // payoff waits for its status when a kind of the build sets that status on the foe (not when the Special sets it
     // itself, like Ambush; let go on a nearly full row), and a Special that pushes the cast back is saved for a cast about to
     // land. None of these touches a starting build, so the starting builds play exactly as before.
+    // The line: both bots play the group that lands on the most monsters (a through or far kind with more than the one in
+    // front in sight) where they would play one; the good bot plays its pair at once on a front monster that is nearly dead
+    // (22 HP, or a quarter of its HP with more behind it) instead of holding it for a run of 3.
     public sealed class BlockBot
     {
         public enum Style { Idle, Plain, Good }
@@ -67,29 +70,44 @@ namespace Drakepg.Rules
                 if (count < 2) return;
                 int socket = f.Socket(row[0]);
                 if (!f.Board && socket >= 0 && row[0] == f.Kit.Special.Pattern[socket] && rng.Chance(.5) && f.Store(0)) return;
-                f.Play(0);
+                f.Play(Widest(f, 0));
                 return;
             }
-            int pair = -1, join = -1, bank = -1;
+            int pair = -1, join = -1, bank = -1, three = -1;
             for (int i = 0; i < count;)
             {
                 int n = f.Run(i);
                 var kind = f.Kit.Kinds[row[i] - 1];
                 // A heal with nothing else to it (or only a Regen) is wasted at high HP.
                 bool waste = OnlyHeals(kind) && f.Hero.Hp > f.Hero.MaxHp * .85;
-                if (n == 3 && !waste && f.Play(i)) return;
-                if (n == 2 && !waste && f.Kit.Weapon.Run == 2 && f.Play(i)) return;
-                if (n == 2 && !waste && f.CanPlay(i)) pair = i;
+                if (n == 3 && !waste && f.CanPlay(i) && (three < 0 || Lands(f, i) > Lands(f, three))) three = i;
+                if (n == 2 && !waste && f.Kit.Weapon.Run == 2 && three < 0 && f.Play(i)) return;
+                if (n == 2 && !waste && f.CanPlay(i) && (pair < 0 || Lands(f, i) >= Lands(f, pair))) pair = i;
                 if (n == 1 && i > 0 && i < count - 1 && row[i - 1] == row[i + 1] && f.CanPlay(i)) join = i;
                 int socket = f.Socket(row[i]);
                 if (!f.Board && f.PocketRest <= 0 && n == 1 && socket >= 0 && row[i] == f.Kit.Special.Pattern[socket])
                     bank = i;
                 i += n;
             }
+            if (three >= 0 && f.Play(three)) return;
             if (bank >= 0 && (join < 0 || join == bank)) f.Store(bank);
             else if (join >= 0) f.Play(join);
-            else if (count >= f.Rules.Slots - 1 || f.Enemy.Hp <= 22) f.Play(pair >= 0 ? pair : 0);
+            else if (count >= f.Rules.Slots - 1 || NearlyDead(f)) f.Play(pair >= 0 ? pair : Widest(f, 0));
         }
+
+        // How many monsters the group at i would land on now (a group with no hit counts as one: only more than one is preferred).
+        static int Lands(BlockFight f, int i) => Math.Max(1, f.Reached(f.Kit.Kinds[f.Row[i] - 1], f.Run(i), false));
+
+        // The first group that lands on more than one monster, else `fallback`.
+        static int Widest(BlockFight f, int fallback)
+        {
+            if (f.Line.Count < 2) return fallback;
+            for (int i = 0; i < f.Row.Count; i += f.Run(i))
+                if (Lands(f, i) > 1 && f.CanPlay(i)) return i;
+            return fallback;
+        }
+
+        static bool NearlyDead(BlockFight f) => f.Enemy.Hp <= 22 || f.Line.Count > 1 && f.Enemy.Hp <= f.Enemy.MaxHp / 4;
 
         static bool OnlyHeals(BlockMove k) => k.Power == null && k.Extra == null
             && (k.Status == null || (k.Self && (Db.Status(k.Status).Regen ?? 0) > 0));
@@ -166,7 +184,8 @@ namespace Drakepg.Rules
         /// Won% roads won; Fight s real seconds of fighting a road (losses too, walk-ins in); Lap s the same for won roads;
         /// Mon s seconds a stop monster, from its arrival to its death (walk-in left out); End s the same for the end fight;
         /// HP1 / HP2 / HPe the hero's HP at the end of each stop and of the end fight (roads that got there);
-        /// Pots potions drunk; R1 R2 R3 runs of that size played; Spec Specials; Def Defends; Lost blocks lost to a full row.
+        /// Pots potions drunk; R1 R2 R3 runs of that size played; Spec Specials; Def Defends; Lost blocks lost to a full row;
+        /// Hurt monsters that stepped into the front hurt; Fell monsters that fell on the way (behind the front).
         /// </summary>
         public static string RoadReport(int roads = 200, string road = "thornwood", string onlyClass = null, int onlyTier = 0,
             string onlyBot = null, BlockLoadout build = null, uint seedBase = 30000)
@@ -179,7 +198,7 @@ namespace Drakepg.Rules
             for (int t = 0; t < def.Tiers.Count; t++)
                 text.Append(FormattableString.Invariant(
                     $"Tier {t + 1}: level +{def.Tiers[t].Level}, HP x{def.Tiers[t].Hp}, twists [{string.Join(",", def.Tiers[t].Twists)}]")).Append('\n');
-            text.Append("Class    T Bot     Won%  Fight s  Lap s  Mon s  End s   HP1   HP2   HPe  Pots    R1    R2    R3  Spec   Def  Lost").Append('\n');
+            text.Append("Class    T Bot     Won%  Fight s  Lap s  Mon s  End s   HP1   HP2   HPe  Pots    R1    R2    R3  Spec   Def  Lost  Hurt  Fell").Append('\n');
             foreach (string cls in data.Classes.Keys)
             {
                 if (onlyClass != null && cls != onlyClass) continue;
@@ -189,7 +208,7 @@ namespace Drakepg.Rules
                     foreach (Style style in Enum.GetValues(typeof(Style)))
                     {
                         if (onlyBot != null && !string.Equals(style.ToString(), onlyBot, StringComparison.OrdinalIgnoreCase)) continue;
-                        double won = 0, fight = 0, lap = 0, pots = 0, specials = 0, defends = 0, lost = 0;
+                        double won = 0, fight = 0, lap = 0, pots = 0, specials = 0, defends = 0, lost = 0, hurt = 0, fell = 0;
                         var runs = new double[4];
                         var mon = new List<double>();
                         var end = new List<double>();
@@ -213,15 +232,17 @@ namespace Drakepg.Rules
                                 specials += f.Specials;
                                 defends += f.Defends;
                                 lost += f.Lost;
+                                hurt += f.ArrivedHurt;
+                                fell += f.FellOnWay;
                             }
                         }
                         string avg(List<double> v) => v.Count == 0 ? "-" : v.Average().ToString("F1", CultureInfo.InvariantCulture);
                         string avg0(List<double> v) => v.Count == 0 ? "-" : v.Average().ToString("F0", CultureInfo.InvariantCulture);
                         text.AppendFormat(CultureInfo.InvariantCulture,
-                            "{0,-8} {1} {2,-6} {3,5:F1} {4,8:F1} {5,6} {6,6} {7,6} {8,5} {9,5} {10,5} {11,5:F2} {12,5:F1} {13,5:F1} {14,5:F1} {15,5:F1} {16,5:F1} {17,5:F1}\n",
+                            "{0,-8} {1} {2,-6} {3,5:F1} {4,8:F1} {5,6} {6,6} {7,6} {8,5} {9,5} {10,5} {11,5:F2} {12,5:F1} {13,5:F1} {14,5:F1} {15,5:F1} {16,5:F1} {17,5:F1} {18,5:F1} {19,5:F1}\n",
                             cls, tier, style, 100 * won / roads, fight / roads, won > 0 ? (lap / won).ToString("F1", CultureInfo.InvariantCulture) : "-",
                             avg(mon), avg(end), avg0(hp[0]), avg0(hp[1]), avg0(hp[def.Stops.Count]), pots / roads,
-                            runs[1] / roads, runs[2] / roads, runs[3] / roads, specials / roads, defends / roads, lost / roads);
+                            runs[1] / roads, runs[2] / roads, runs[3] / roads, specials / roads, defends / roads, lost / roads, hurt / roads, fell / roads);
                     }
                 }
             }

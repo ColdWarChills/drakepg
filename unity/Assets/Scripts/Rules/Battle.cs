@@ -22,6 +22,8 @@ namespace Drakepg.Rules
         public bool Crit, Absorbed, Success;
         public int? ShellLeft;
         public int Left;
+        /// <summary>A block fight's line: the place of the monster it happened to (0 the one in front, 1 and 2 the ones behind it in sight).</summary>
+        public int Place;
         /// <summary>heal: an item, which never ends the turn (Battle.ItemRest): the hero still acts. Not in ToString.</summary>
         public bool Free;
         /// <summary>hit: the status this hit fed on (the skill's SkillDef.Payoff fired, "COMBO!"); null when it didn't.</summary>
@@ -124,6 +126,8 @@ namespace Drakepg.Rules
         public double RewardScale = 1;
         /// <summary>The gate guard's tutorial fight: a health potion drunk in it restores all HP and MP (BALANCE.tutorial). Set before the first turn.</summary>
         public bool Tutorial;
+        /// <summary>A fight with no MP (a block fight): its drops leave out mana potions.</summary>
+        public bool NoMana;
         public string ZoneId;
         /// <summary>
         /// The hero's turns every item rests after one is used (Balance.ItemRest; 0 = no rest). An item never ends the turn.
@@ -888,6 +892,9 @@ namespace Drakepg.Rules
 
         Stats StatsOf(string side) => side == "player" ? Player.Stats : Enemy.Def.Stats;
 
+        /// <summary>The stat a side's hit gains from: the hero's class stat whatever the type (one Power), a monster's by the hit's type.</summary>
+        double HitStatOf(string side, string type) => side == "player" ? Player.HitStat(Player.Stats, Player.ClassDef) : Player.StatFor(StatsOf(side), type);
+
         double[] RollOf(string side)
         {
             if (side == "player") return Player.WeaponDamage;
@@ -918,7 +925,7 @@ namespace Drakepg.Rules
         double BaseHit(string side, string type)
         {
             var r = RollOf(side);
-            return (r[0] + r[1]) / 2 + Math.Floor(Player.StatFor(StatsOf(side), type) * B.StatDamageScale);
+            return (r[0] + r[1]) / 2 + Math.Floor(HitStatOf(side, type) * B.StatDamageScale);
         }
 
         (double mult, string effect) ElementMultiplier(string target, string element)
@@ -939,7 +946,7 @@ namespace Drakepg.Rules
 
         /// <summary>A hit before armor: the roll plus the stat bonus, times the move's power.</summary>
         double RawHit(string source, string damageType, double roll, double power) =>
-            (roll + Math.Floor(Player.StatFor(StatsOf(source), damageType) * B.StatDamageScale)) * power;
+            (roll + Math.Floor(HitStatOf(source, damageType) * B.StatDamageScale)) * power;
 
         struct Landing
         {
@@ -993,7 +1000,7 @@ namespace Drakepg.Rules
         }
 
         /// <param name="opener">The opener bonus this hit may carry instead of OpenerNow (every strike of a dagger's opening Attack).</param>
-        BattleEvent Strike(string source, string move, string moveId, string damageType, string element, double power, double critBonus = 0, bool blunt = false, Payoff payoff = null, double? opener = null)
+        BattleEvent Strike(string source, string move, string moveId, string damageType, string element, double power, double critBonus = 0, bool blunt = false, Payoff payoff = null, double? opener = null, bool paid = false)
         {
             var target = Other(source);
             var atk = StatsOf(source);
@@ -1013,7 +1020,7 @@ namespace Drakepg.Rules
             if (crit) damage *= B.CritMultiplier;
 
             // Checked at each hit against the enemy's statuses right now (a multi-hit skill checks every hit).
-            var fed = source == "player" && payoff != null && effects["enemy"].Any(s => s.Def.Id == payoff.Status) ? payoff : null;
+            var fed = source == "player" && payoff != null && (paid || effects["enemy"].Any(s => s.Def.Id == payoff.Status)) ? payoff : null;
             var land = Land(source, target, damageType, element, damage, blunt, null, fed?.Bonus ?? 0, source == "player" ? (opener ?? OpenerNow) : 0);
             if (land.Spends) openerSpent = true;
             var effect = land.Effect;
@@ -1069,7 +1076,8 @@ namespace Drakepg.Rules
                 return new Rewards { Xp = xp, Gold = luckyGold, Items = luckyItems };
             }
             // Like the TS filter chain: every drop's chance is rolled first, then the items are granted.
-            var allowed = m.Drops.Where(d => materials || Db.Item(d.ItemId).Type != "material" || Quests.QuestWantsItem(Player, d.ItemId)).ToList();
+            var allowed = m.Drops.Where(d => materials || Db.Item(d.ItemId).Type != "material" || Quests.QuestWantsItem(Player, d.ItemId))
+                .Where(d => !NoMana || !(Db.Item(d.ItemId).Type == "consumable" && (Db.Item(d.ItemId).Restore?.Mp ?? 0) > 0)).ToList();
             var dropped = allowed.Where(d => rng.Chance(Cheats.Boosted(d.Chance))).ToList();
             var items = new List<ItemGrant>();
             foreach (var d in dropped)

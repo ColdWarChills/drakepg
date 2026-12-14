@@ -233,6 +233,8 @@ export interface ClassDef {
   growth: Partial<Stats>;
   /** The stat its points are best placed in (the level-up card's and Character panel's "Recommended" mark). */
   mainStat: StatKey;
+  /** Where each level's stat points go, in turn (placed at once on level up; the hero never places them by hand). */
+  statPlan: StatKey[];
   weapon: string;
   armor: string;
   /** Level skills and the level each unlocks at. */
@@ -299,7 +301,7 @@ export interface WeaponDef extends ItemBase {
 }
 
 /** The family a weapon's attack animation comes from. */
-export type WeaponKind = 'sword' | 'axe' | 'hammer' | 'dagger' | 'staff' | 'wand';
+export type WeaponKind = 'sword' | 'axe' | 'hammer' | 'dagger' | 'staff' | 'wand' | 'darts' | 'maul' | 'orb';
 
 /** Where an armor piece is worn. Default: body. */
 export type ArmorSlot = 'body' | 'helm' | 'gloves' | 'legs' | 'boots';

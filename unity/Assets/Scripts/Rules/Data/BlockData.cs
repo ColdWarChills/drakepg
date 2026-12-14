@@ -13,10 +13,16 @@ namespace Drakepg.Rules
             Refund, Flow, PocketRest, Defend, Rest, CleanRest, CleanFocus, Shield, GuardTime, Haste;
         /// <summary>Seconds the next monster of a chain walks in.</summary>
         public double WalkIn = 1.2;
+        /// <summary>Monsters of a line in sight behind the one in front (the rest wait past the edge).</summary>
+        public int Sight = 2;
+        /// <summary>How much of a hit reaches the monsters behind the one in front, by reach (BlockMove.Reach).</summary>
+        public BlockReach Reach = new BlockReach();
         /// <summary>Blocks of slot 1, 2 and 3 in the bag (a charm's Bag replaces it).</summary>
         public int[] Bag = { 3, 3, 3 };
         /// <summary>The hero's knob: a scale on the damage of every run and Special.</summary>
         public double Play = 1;
+        /// <summary>A pick of three when the hero owns every book it could offer gives the monster's own gold times this (Rules/BlockBooks.cs PickGold).</summary>
+        public double PickGold = 1;
         public Dictionary<string, BlockEncounter> Fights;
         /// <summary>Seconds an ordinary move of a monster with no Fights entry takes to cast (a boss: BossCast).</summary>
         public double DefaultCast = 7.2, BossCast = 7.6;
@@ -53,10 +59,25 @@ namespace Drakepg.Rules
         public double Taken;
     }
 
-    /// <summary>A scale on a monster's HP and damage (1: its own).</summary>
+    /// <summary>
+    /// A scale on a monster's HP and damage (1: its own), and how a map fight splits it into a line: Each &gt; 0 makes a line of
+    /// copies of the monster sharing its scaled HP, about Each HP a monster (at most Most of them); 0 keeps one monster.
+    /// </summary>
     public sealed class BlockScale
     {
-        public double Hp = 1, Damage = 1;
+        public double Hp = 1, Damage = 1, Each;
+        public int Most = 1;
+    }
+
+    /// <summary>
+    /// What a hit's reach does to the monsters behind the one in front, by place in the line (0 the one in front).
+    /// Through: every hit, Through[place]. Far: a kind's run of n reaches Far[n - 1][place]; a Special FarSpecial[place].
+    /// </summary>
+    public sealed class BlockReach
+    {
+        public double[] Through = { 1, .6, .35 };
+        public double[][] Far = { new double[] { 1 }, new double[] { 1, .5 }, new double[] { 1, .5, .5 } };
+        public double[] FarSpecial = { 1, 1, 1 };
     }
 
     public sealed class BlockEncounter
@@ -70,6 +91,12 @@ namespace Drakepg.Rules
     public sealed class BlockClass
     {
         public Dictionary<string, int> Points;
+        /// <summary>
+        /// One number for all the class's own hits (its kinds' and Specials' power; not the weapon's swing, statuses or heals):
+        /// the weapon kinds are worth the same in every hand, so each class's strength is set here, and its moves keep their
+        /// sizes against each other.
+        /// </summary>
+        public double Hits = 1;
         public List<BlockMove> Kinds = new List<BlockMove>();
         public List<BlockMove> Specials = new List<BlockMove>();
         public List<BlockWeapon> Weapons = new List<BlockWeapon>();
@@ -89,6 +116,13 @@ namespace Drakepg.Rules
     public sealed class BlockMove
     {
         public string Id, Name, Element, Status, Icon, Text;
+        /// <summary>Which monsters of the line its hits reach: near (the one in front, the default), through (less on each
+        /// one behind) or far (a bigger run or a Special also lands on those behind). BlockData.Reach has the numbers.</summary>
+        public string Reach;
+        /// <summary>The skill whose book gives this kind or Special in the main game (the hero owns it once he knows the skill); null: not from a book.</summary>
+        public string Book;
+        /// <summary>A Special that comes with this kind of its class (Icestorm with Frost): owned with it, never offered alone.</summary>
+        public string With;
         /// <summary>A kind's tile colour, 0xRRGGBB.</summary>
         public int? Dye;
         public int[] Pattern, Turns;
@@ -101,6 +135,12 @@ namespace Drakepg.Rules
         public double[] Haste;
         /// <summary>Seconds of Focus given back, by run size (a Special: its one entry).</summary>
         public double[] Focus;
+        /// <summary>Blocks of the first kind dropped into the row at once, by run size (from outside the bag; a full row loses them).</summary>
+        public int[] Bring;
+        /// <summary>Blocks drawn from the bag into the row at once, by run size (the next ones, sooner; a full row loses them).</summary>
+        public int[] Pull;
+        /// <summary>After a run of 3 of it, the next block to drop is the same kind (the Echo Stone's rule on one book).</summary>
+        public bool Echo;
         /// <summary>Hits this much harder on an enemy at half HP or less (0.35: 35%).</summary>
         public double Low;
         public bool Self, Shield;
@@ -118,6 +158,9 @@ namespace Drakepg.Rules
     public sealed class BlockWeapon
     {
         public string Id, Name, Icon, Text;
+        /// <summary>Which monsters of the line a swing reaches: near the one in front, through all in sight (Reach.Through),
+        /// far (thrown) the one in front and the next at a far run of 2's share (Reach.Far[1]).</summary>
+        public string Reach;
         /// <summary>The item the hero holds (its art is the weapon's picture); null keeps the class's own.</summary>
         public string Item;
         public double Swing, Power;
@@ -131,6 +174,16 @@ namespace Drakepg.Rules
         public bool SingleHaste;
         /// <summary>A Special fired drops this many blocks of the first kind at once, from outside the bag (0 = none).</summary>
         public int Burst;
+        /// <summary>A strike that lands may set this status on the monster it hit (Odds a strike, for Turns); null = none (Darts: poison).</summary>
+        public string Status;
+        public double Odds;
+        public int Turns;
+        /// <summary>Its swings are Blunt (the Maul): harder on a monster weak to Blunt.</summary>
+        public bool Blunt;
+        /// <summary>A run of 3 also pushes the monster's cast back this many seconds (the Maul; 0 = none).</summary>
+        public double Delay;
+        /// <summary>A run of 3 or a Special gives this many seconds of Focus back (the Orb; 0 = none).</summary>
+        public double Focus;
     }
 
     /// <summary>A block-only item; two slots in a build.</summary>
@@ -175,7 +228,7 @@ namespace Drakepg.Rules
         public List<BlockTier> Tiers = new List<BlockTier>();
     }
 
-    /// <summary>A stop: one chain of monsters in a room (Elite: an affix that makes each of them an Elite).</summary>
+    /// <summary>A stop: one line of monsters in a room (Elite: an affix that makes each of them an Elite).</summary>
     public sealed class BlockStop
     {
         public string Name, Room, Elite;

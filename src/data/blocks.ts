@@ -1,6 +1,8 @@
 // The block fight (docs/LOOP_STEP1.md). Rules: unity/Assets/Scripts/Rules/BlockFight.cs, BlockRoad.cs.
 // Slots are numbered from 1, just like the recipes. Every kind, Special, weapon and charm has an `id`;
 // `icon` is a UiIcons key, `text` one effect line for the page, `dye` a kind's tile colour (0xRRGGBB).
+// A kind's or Special's `book` is the skill whose book gives it in the main game (Rules/BlockBooks.cs): known skill,
+// owned book. A level book, a story boss's sure book, a Guild rank's or the first Heroic win's (docs/BOOKS_SPEC.md).
 const hit = [0.26, 0.63, 1.15];
 const light = [0.18, 0.44, 0.82];
 const normal = [0, 0.5, 1];
@@ -12,15 +14,30 @@ const sure = [0, 0.5, 1];
 // Job 2b: every run brings the next block sooner (Spark, Knives); Breaker and Warbreaker pay off on Expose.
 const rush = [0.3, 0.5, 0.8];
 const exposed = { status: 'expose', bonus: 0.5 };
+// The mage's loop: Frost sets Chill, Wind pays on it; Wind sets Weaken, Fire pays on it; Fire sets Burn, Frost pays on it.
+const loop = 0.5;
+// The warrior's loop: Strike sets Shock, Guard pays on it; Guard's run of 3 sets Weaken, Strike pays on it.
+const warloop = 0.5;
 export const BLOCKS = {
   potion: 'health_potion', potionRest: 14,
+  // The pick of three when the hero owns every book it could offer: the monster's own gold once more, times this
+  // (the middle of its range; an Elite's is already x3): about 15 for a chapter 1 Elite, 70 for the Thornheart
+  // (Rules/BlockBooks.cs PickGold).
+  pickGold: 1,
   // The feed: 9 slots, a block every 1.5 s (1.3 s in a boss's second half), 6 to start.
   slots: 9, opening: 6, drop: 1.5, fastDrop: 1.3, fastCast: 1.2, quickCast: 4.9,
   turn: 5.2, hands: 0.45, focus: 3, slow: 0.2, refill: 0.45, unlock: 0.35,
   refund: 0.8, flow: 0.15, pocketRest: 12, defend: 1.2, rest: 6, cleanRest: 2,
   cleanFocus: 0.6, shield: 2.2, guardTime: 7.6, haste: 0.55,
-  // The next monster of a chain walks in for this long; blocks of each slot in the bag (a charm may change it).
+  // The next monster of a line walks in for this long; blocks of each slot in the bag (a charm may change it).
   walkIn: 1.2, bag: [3, 3, 3],
+  // The line of monsters (Rules/BlockFight.cs): the one in front fights, `sight` more stand in sight behind it, the rest
+  // wait past the edge. A move's `reach` says who its hits land on: near (the one in front, the default), through (every
+  // one in sight, `reach.through` of the hit by place: 100% / 60% / 35%) or far (a kind's run of 1 / 2 / 3 by `reach.far`,
+  // a Special by `reach.farSpecial`). A status the move sets goes on every monster it hits, at its odds. A weapon swing is
+  // one block: through reaches like a kind, far only the one in front.
+  sight: 2,
+  reach: { through: [1, 0.6, 0.35], far: [[1], [1, 0.5], [1, 0.5, 0.5]], farSpecial: [1, 1, 1] },
   // The hero's knob: a scale on the damage of every run and Special.
   play: 1,
   // What a status does in the block fight beside its story meaning (its line is shown where the fight shows statuses).
@@ -40,8 +57,13 @@ export const BLOCKS = {
   main: {
     // Tuned on chapter 1 (scripts/blockrun mode=main, art/tests/loop/main/chapter1_bots.md): an everyday fight 6-14 s
     // for a good player, a Tough above it, the guard as it is, the Thornheart a real wall for a plain one.
-    normal: { hp: 2, damage: 1 },
-    tough: { hp: 1.5, damage: 1 },
+    // `each`, `most`: the line an everyday or Tough fight brings, copies of the monster sharing its HP, about `each` HP
+    // a monster, at most `most` (Rules/BlockMain.cs Line; a boss, an Elite and a mimic come alone). The line pays the
+    // monster's own reward once. 45 (art/tests/loop/line): the road's rats come alone, Thornwood's monsters in twos,
+    // the deeper ones in twos and threes; the plain bot spends 4-8 s a monster (the mage on the Ash Imp 12) and each fight
+    // stays within 15% of its time as one monster (the gaps of the walk-ins included).
+    normal: { hp: 2, damage: 1, each: 45, most: 4 },
+    tough: { hp: 1.5, damage: 1, each: 45, most: 4 },
     guard: { hp: 1, damage: 1 },
     boss: { hp: 2, damage: 1.65 },
   },
@@ -56,32 +78,62 @@ export const BLOCKS = {
   },
   classes: {
     warrior: {
+      // hits: one number on the class's own kinds' and Specials' hits (BlockClass.Hits), set with the weapon kinds above so the
+      // class's own weapon wins the Thornheart as before.
+      hits: 0.8,
       points: { str: 6 },
       kinds: [
-        { id: 'strike', name: 'Strike', icon: 'skill_heavy_strike', dye: 0xf3a168, text: 'A run of 2 may Shock, a run of 3 always does.',
-          power: hit, status: 'shock', turns: [2, 2, 2], odds: normal },
-        { id: 'guard', name: 'Guard', icon: 'skill_iron_skin', dye: 0x86c8dd, text: 'Softens the next blow; a run of 3 also Weakens.',
-          power: light, guard: [0.65, 0.48, 0.35], status: 'weaken', turns: [2, 2, 2], odds: [0, 0, 1] },
+        { id: 'strike', name: 'Strike', icon: 'skill_heavy_strike', dye: 0xf3a168, text: 'Through. Runs may Shock; harder on a Weakened foe.', reach: 'through',
+          power: hit, status: 'shock', turns: [2, 2, 2], odds: normal,
+          payoff: { status: 'weaken', bonus: warloop } },
+        { id: 'guard', name: 'Guard', icon: 'skill_iron_skin', dye: 0x86c8dd, text: 'Near. Softens a blow; a run of 3 Weakens; harder if Shocked.', reach: 'near',
+          power: light, guard: [0.65, 0.48, 0.35], status: 'weaken', turns: [2, 2, 2], odds: [0, 0, 1],
+          payoff: { status: 'shock', bonus: warloop } },
         { id: 'shout', name: 'Shout', icon: 'skill_war_cry', dye: 0xffd66b, text: 'You hit 30% harder; a run of 3 heals you too.',
           status: 'war_cry', self: true, turns: [1, 2, 4], heal: [0, 0, 0.25] },
-        { id: 'sunder', name: 'Sunder', icon: 'skill_sunder', dye: 0xe0554a, text: 'A run of 2 may Expose the foe, a run of 3 always does.',
+        { id: 'sunder', name: 'Sunder', book: 'sunder', icon: 'skill_sunder', dye: 0xe57fa8, text: 'Near. A run of 2 may Expose the foe, a run of 3 always does.', reach: 'near',
           power: chip, status: 'expose', turns: [3, 3, 3], odds: sure },
-        { id: 'bash', name: 'Bash', icon: 'skill_shield_bash', dye: 0x9d8fd8, text: 'Blunt. A run pushes the foe\'s cast back 1.5 or 3.5 s.',
+        { id: 'bash', name: 'Bash', book: 'shield_bash', icon: 'skill_shield_bash', dye: 0x9d8fd8, text: 'Near, Blunt. A run pushes the foe\'s cast back 1.5 or 3.5 s.', reach: 'near',
           // Job 5: its own hits, chip x0.9 (was chip): with chip the plain bot won the tier II road 16 points more than the start.
           power: [0.22, 0.52, 0.95], blunt: true, delay: [0, 1.5, 3.5] },
+        // Batch 1 of docs/BOOKS_SPEC.md (pick of three only for now). Rend: Strike's numbers, Bleed in place of Shock.
+        { id: 'rend', name: 'Rend', icon: 'bk_rend', dye: 0xf6c7b6, text: 'Near. Runs may Bleed the foe; harder on an Exposed foe.', reach: 'near',
+          power: hit, status: 'bleed', turns: [3, 3, 3], odds: normal, payoff: { status: 'expose', bonus: 0.5 } },
+        // Iron Skin: Trick's hits, the hero takes 40% less while it lasts. Bots (chapter 1, in Shout's slot, 200 fights): Trick's
+        // turns and odds won the plain bot's Thornheart 18-21 points more than the start; 1 / 1 / 2 turns and no single-block
+        // chance keep it within 3.
+        { id: 'iron_skin', name: 'Iron Skin', book: 'iron_skin', icon: 'bk_iron_skin', dye: 0xd6a77a, text: 'Near. Runs of 2 or 3 harden you; harder on a Weakened foe.', reach: 'near',
+          power: light, status: 'iron_skin', self: true, turns: [1, 1, 2], odds: [0, 0.65, 1], payoff: { status: 'weaken', bonus: 0.5 } },
+        // Batch 2: a small heal, and a run of 2 or 3 drops 1 or 2 blocks of the first kind (`bring`). Bots (chapter 1, in
+        // Shout's slot, 200 fights): with Bandage's heals and Regen the plain bot won the Thornheart 50 points more than the
+        // start; no Regen and 2 / 5 / 8% keep it within 8.
+        { id: 'rally', name: 'Rallying Roar', book: 'rallying_roar', icon: 'skill_rallying_roar', dye: 0x9fd88a,
+          text: 'Heals a little; runs of 2-3 drop 1-2 of your first kind.',
+          heal: [0.02, 0.05, 0.08], bring: [0, 1, 2] },
       ],
       specials: [
         // Both warrior Specials pay off on Expose (Sunder sets it up), like Ambush on Poison.
-        { id: 'breaker', name: 'Breaker', icon: 'skill_skull_splitter', text: 'A big hit and a short shield; 50% harder if Exposed.', pattern: [3, 1, 2], power: [1.48], shield: true,
+        { id: 'breaker', name: 'Breaker', icon: 'skill_skull_splitter', text: 'Near. A big hit and a short shield; 50% harder if Exposed.', reach: 'near', pattern: [3, 1, 2], power: [1.48], shield: true,
           payoff: exposed },
-        { id: 'warbreaker', name: 'Warbreaker', icon: 'skill_titans_wrath', text: 'A big hit: 35% harder at half HP or less, 50% if Exposed.',
+        { id: 'warbreaker', name: 'Warbreaker', icon: 'skill_titans_wrath', text: 'Through. A big hit: 35% harder at half HP, 50% if Exposed.', reach: 'through',
           pattern: [1, 3, 1], power: [1.65], low: 0.35, payoff: exposed },
+        // Batch 2: Breaker's hit, Blunt, down the line; Weakens them, the front one's cast back 2 s (Death Mark's). The list's
+        // earth is dropped: the Thornheart resists earth 75 and the plain bot won it 18-20 points less than with Breaker.
+        // Plain at 1.48 it won 11 more at level 5; 1.4 keeps it within 6.
+        { id: 'earthshaker', name: 'Earthshaker', book: 'earthshaker', icon: 'skill_earthshaker', text: 'Through, Blunt. Weakens them; the cast back 2 s.', reach: 'through',
+          pattern: [2, 1, 2], power: [1.4], blunt: true, status: 'weaken', turns: [2], delay: [2],
+          payoff: { status: 'chill', bonus: 0.5 } },
       ],
       weapons: [
-        { id: 'sword', name: 'Sword', item: 'training_sword', icon: 'sword', text: 'A run of 3 hits 15% harder.', swing: 2.3, power: 0.26, run: 3, bonus: 0.15 },
-        // Slower, heavier swings. Its item has the sword's damage roll. Job 2b: the swing is 0.30 (was 0.34, the sword's damage
-        // a second): with +50% on a pair the plain bot won the tier II road 17 points more than with the sword.
-        { id: 'axe', name: 'Axe', item: 'briar_axe', icon: 'claw', text: 'Slow, heavy swings. A run of 2 hits 50% harder.', swing: 3.0, power: 0.30, run: 2, bonus: 0.5 },
+        // Weapon kinds even (any class holds any kind, 2026-12-13): powers set by the bots against the Thornheart so no kind
+        // beats a class's own weapon by more than 10 points and none falls more than about 17 below it (art/tests/loop/even).
+        { id: 'sword', name: 'Sword', item: 'training_sword', icon: 'sword', text: 'Swings go through. A run of 3 hits 15% harder.', reach: 'through', swing: 2.3, power: 0.36, run: 3, bonus: 0.15 },
+        // Slower, heavier swings. Its item has the sword's damage roll.
+        { id: 'axe', name: 'Axe', item: 'briar_axe', icon: 'claw', text: 'Near. Slow, heavy swings. A run of 2 hits 50% harder.', reach: 'near', swing: 3.0, power: 0.38, run: 2, bonus: 0.5 },
+        // BOOKS_SPEC section 4: the axe's rhythm, Blunt; Bash's push on a run of 3, on the weapon.
+        { id: 'maul', name: 'Maul', item: 'iron_maul', icon: 'skill_heavy_strike', text: 'Near, Blunt. A run of 3 also pushes the cast back 1 s.', reach: 'near',
+          // Power by the bots against the Thornheart (2026-12-14): with it no class is 10 points above its own weapon or 17 below.
+          swing: 3.0, power: 0.475, blunt: true, delay: 1 },
       ],
       start: { kinds: ['strike', 'guard', 'shout'], special: 'breaker', weapon: 'sword', charms: [] },
       // What the chest of tier I and tier II gives, in order: { type: kind|special|weapon|charm, id }.
@@ -91,34 +143,58 @@ export const BLOCKS = {
       ],
     },
     mage: {
+      hits: 1.07,
       points: {},
       kinds: [
-        { id: 'fire', name: 'Fire', icon: 'skill_ember_bolt', dye: 0xff9164, text: 'Fire. A run of 2 may Burn, a run of 3 always does.',
-          power: hit, element: 'fire', status: 'burn', turns: [3, 3, 3], odds: normal },
-        { id: 'wind', name: 'Wind', icon: 'skill_gale', dye: 0x76d9cb, text: 'Wind. A run of 2 may Weaken, a run of 3 always does.',
-          power: hit, element: 'wind', status: 'weaken', turns: [2, 2, 2], odds: normal },
+        { id: 'fire', name: 'Fire', icon: 'skill_ember_bolt', dye: 0xff9164, text: 'Fire, far. Runs may Burn; harder on a Weakened foe.', reach: 'far',
+          power: hit, element: 'fire', status: 'burn', turns: [3, 3, 3], odds: normal,
+          payoff: { status: 'weaken', bonus: loop } },
+        { id: 'wind', name: 'Wind', icon: 'skill_gale', dye: 0x76d9cb, text: 'Wind, through. Runs may Weaken; harder on a Chilled foe.', reach: 'through',
+          power: hit, element: 'wind', status: 'weaken', turns: [2, 2, 2], odds: normal,
+          payoff: { status: 'chill', bonus: loop } },
         { id: 'support', name: 'Support', icon: 'skill_mend', dye: 0xffd978, text: 'Heals you; a run of 3 also shields you.',
           heal: [0.08, 0.21, 0.42], shield: true },
-        { id: 'frost', name: 'Frost', icon: 'skill_frost_lance', dye: 0x9cc4ff, text: 'Ice. A run of 2 may Chill, a run of 3 always does.',
+        { id: 'frost', name: 'Frost', book: 'frost_lance', icon: 'skill_frost_lance', dye: 0x9cc4ff, text: 'Ice, far. Runs may Chill; harder on a Burning foe.', reach: 'far',
           // Job 2b: hits x0.75 (was 0.26 / 0.63 / 1.1) for the stronger Chill: the plain bot's tier II road stays near the start's.
-          power: [0.2, 0.47, 0.83], element: 'ice', status: 'chill', turns: [2, 2, 2], odds: sure },
-        { id: 'spark', name: 'Spark', icon: 'skill_spark_chain', dye: 0xc8a2ff, text: 'Energy, 2 to 4 hits. Every run brings the next block sooner.',
+          power: [0.2, 0.47, 0.83], element: 'ice', status: 'chill', turns: [2, 2, 2], odds: sure,
+          payoff: { status: 'burn', bonus: loop } },
+        { id: 'spark', name: 'Spark', book: 'spark_chain', icon: 'skill_spark_chain', dye: 0xc8a2ff, text: 'Energy, through, 2 to 4 hits; the next block comes sooner.', reach: 'through',
           power: [0.13, 0.21, 0.29], hits: [2, 3, 4], element: 'energy', haste: rush },
+        // Batch 1: Fire's numbers in dark, Shadow Rot in place of Burn.
+        { id: 'shadow_hex', name: 'Shadow Hex', book: 'shadow_hex', icon: 'bk_shadow_hex', dye: 0xc9b8e8, text: 'Dark, far. Runs may rot the foe; harder on a Weakened foe.', reach: 'far',
+          power: hit, element: 'dark', status: 'shadow_rot', turns: [3, 3, 3], odds: normal, payoff: { status: 'weaken', bonus: 0.5 } },
+        // Batch 2: Fire's numbers in light; Keen (+25% crit) on himself; after a run of 3 the next block is a Sunburst (`echo`).
+        { id: 'sunburst', name: 'Sunburst', book: 'sunburst', icon: 'skill_sunburst', dye: 0xe8a33a, text: 'Light, near. May make you Keen; a run of 3 brings another.', reach: 'near',
+          power: hit, element: 'light', status: 'focus', self: true, turns: [2, 2, 2], odds: normal, echo: true,
+          payoff: { status: 'shadow_rot', bonus: 0.5 } },
       ],
       specials: [
-        { id: 'firestorm', name: 'Firestorm', icon: 'skill_cataclysm', text: 'A fire hit that Burns and Weakens the foe.', pattern: [1, 2, 1], power: [1.6], element: 'fire',
+        { id: 'firestorm', name: 'Firestorm', icon: 'skill_cataclysm', text: 'Through. A fire hit that Burns and Weakens the foe.', reach: 'through', pattern: [1, 2, 1], power: [1.6], element: 'fire',
           status: 'burn', turns: [3], extra: { status: 'weaken', turns: 2 } },
-        // Firestorm's ice twin (same numbers): the Mage's Special while Frost is his first block (Rules/BlockChoice.cs). In no chest.
-        { id: 'icestorm', name: 'Icestorm', icon: 'el_ice', text: 'An ice hit that Chills and Weakens the foe.', pattern: [1, 2, 1], power: [1.6], element: 'ice',
+        // Firestorm's ice twin (same numbers): owned with Frost (`with`), never offered alone (Rules/BlockBooks.cs). In no chest.
+        { id: 'icestorm', name: 'Icestorm', icon: 'el_ice', text: 'Through. An ice hit that Chills and Weakens the foe.', reach: 'through', pattern: [1, 2, 1], power: [1.6], element: 'ice',
+          with: 'frost',
           status: 'chill', turns: [3], extra: { status: 'weaken', turns: 2 } },
-        { id: 'meteor', name: 'Meteor', icon: 'skill_meteor', text: 'A big fire hit that Burns, and 1 s of Focus back.', pattern: [1, 2, 3], power: [1.85], element: 'fire',
+        { id: 'meteor', name: 'Meteor', book: 'meteor', icon: 'skill_meteor', text: 'Near. A big fire hit that Burns, and 1 s of Focus back.', reach: 'near', pattern: [1, 2, 3], power: [1.85], element: 'fire',
           status: 'burn', turns: [3], focus: [1] },
+        // Batch 1: Firestorm's hit in water, Support's run-of-2 heal, then Regen.
+        { id: 'tidal_wave', name: 'Tidal Wave', book: 'tidal_wave', icon: 'bk_tidal_wave', text: 'Water, through. Heals you, adds Regen; harder if Burning.', reach: 'through',
+          pattern: [2, 3, 2], power: [1.6], element: 'water', heal: [0.21], status: 'regen', self: true, turns: [2],
+          payoff: { status: 'burn', bonus: 0.5 } },
+        // Batch 2: four bolts of energy down the line; Shock. Meteor's 1.85 as 4 x 0.46 won the Thornheart 11 points less
+        // than Firestorm at level 4 (200 fights); 4 x 0.5 keeps it within 6.
+        { id: 'thunderstorm', name: 'Thunderstorm', book: 'thunderstorm', icon: 'skill_thunderstorm', text: 'Energy, through. Four bolts that Shock; harder if Chilled.', reach: 'through',
+          pattern: [2, 1, 2], power: [0.5], hits: [4], element: 'energy', status: 'shock', turns: [2],
+          payoff: { status: 'chill', bonus: 0.5 } },
       ],
       weapons: [
-        { id: 'staff', name: 'Staff', item: 'worn_staff', icon: 'spark', text: 'A bolt that lands brings the next block sooner.', swing: 2.4, power: 0.27, boltHaste: true },
-        // Quick, light bolts. Its item has the staff's damage in one hand. Job 2b: a bolt is 0.24 (was 0.17, the staff's damage
-        // a second): with no bolt haste the plain bot won the tier II road 18 points less than with the staff.
-        { id: 'wand', name: 'Wand', item: 'briar_wand', icon: 'star', text: 'Quick, light bolts. A Special drops 2 of your first kind.', swing: 1.5, power: 0.24, burst: 2 },
+        { id: 'staff', name: 'Staff', item: 'worn_staff', icon: 'spark', text: 'Near. A bolt that lands brings the next block sooner.', reach: 'near', swing: 2.4, power: 0.22, boltHaste: true },
+        // Quick, light bolts. Its item has the staff's damage in one hand.
+        { id: 'wand', name: 'Wand', item: 'briar_wand', icon: 'star', text: 'Near. Quick bolts. A Special drops 2 of your first kind.', reach: 'near', swing: 1.5, power: 0.175, burst: 2 },
+        // BOOKS_SPEC section 4: the staff's rhythm; Meteor's Focus back on a run of 3 or a Special, on the weapon.
+        { id: 'orb', name: 'Orb', item: 'glass_orb', icon: 'status_focus', text: 'Near. A run of 3 or a Special gives 0.5 s of Focus back.', reach: 'near',
+          // Power by the bots (2026-12-14): the staff's bolt haste is worth far more than the Orb's Focus, so its bolts are heavier.
+          swing: 2.4, power: 0.385, focus: 0.5 },
       ],
       start: { kinds: ['fire', 'wind', 'support'], special: 'firestorm', weapon: 'staff', charms: [] },
       chests: [
@@ -127,32 +203,53 @@ export const BLOCKS = {
       ],
     },
     rogue: {
+      hits: 1.26,
       points: { dex: 2, end: 3 },
       kinds: [
-        { id: 'poison', name: 'Poison', icon: 'skill_envenom', dye: 0xadd96b, text: 'A light hit that may Poison; a run of 3 always does.',
+        { id: 'poison', name: 'Poison', icon: 'skill_envenom', dye: 0xadd96b, text: 'Far. A light hit that may Poison; a run of 3 always does.', reach: 'far',
           power: light, status: 'poison', turns: [3, 3, 3], odds: sneaky },
-        { id: 'cut', name: 'Cut', icon: 'skill_twin_cut', dye: 0xfe9f7e, text: 'Hits 50% harder on a Poisoned or Exposed foe.', power: hit, payoff, also: ['expose'] },
-        { id: 'trick', name: 'Trick', icon: 'skill_smoke_bomb', dye: 0xcbb0ee, text: 'A light hit that may make you Evasive.',
+        { id: 'cut', name: 'Cut', icon: 'skill_twin_cut', dye: 0xfe9f7e, text: 'Near. Hits 50% harder on a Poisoned or Exposed foe.', reach: 'near', power: hit, payoff, also: ['expose'] },
+        { id: 'trick', name: 'Trick', icon: 'skill_smoke_bomb', dye: 0xcbb0ee, text: 'Near. A light hit that may make you Evasive.', reach: 'near',
           power: light, status: 'evasive', self: true, turns: [1, 2, 3], odds: sneaky },
-        { id: 'bandage', name: 'Bandage', icon: 'skill_bandage', dye: 0xf0e4c8, text: 'Heals you; a run of 2 or 3 adds Regen.',
+        { id: 'bandage', name: 'Bandage', book: 'bandage', icon: 'skill_bandage', dye: 0xf0e4c8, text: 'Heals you; a run of 2 or 3 adds Regen.',
           // The brief's 7 / 15 / 24% won the plain bot's tier II road 82% against the start's 40%: brought near (job 2).
           heal: [0.05, 0.1, 0.16], status: 'regen', self: true, turns: [0, 2, 3], odds: [0, 1, 1] },
-        { id: 'knives', name: 'Knives', icon: 'skill_fan_of_knives', dye: 0x93aec4, text: '2 to 5 small hits; every run brings the next block sooner.',
+        { id: 'knives', name: 'Knives', book: 'fan_of_knives', icon: 'skill_fan_of_knives', dye: 0x93aec4, text: 'Through. 2 to 5 small hits; the next block comes sooner.', reach: 'through',
           power: [0.13, 0.21, 0.23], hits: [2, 3, 5], haste: rush },
-        { id: 'expose', name: 'Expose', icon: 'skill_expose_weakness', dye: 0xffbd45, text: 'A run of 2 may Expose the foe, a run of 3 always does.',
+        { id: 'expose', name: 'Expose', book: 'expose_weakness', icon: 'skill_expose_weakness', dye: 0xffbd45, text: 'Near. A run of 2 may Expose the foe, a run of 3 always does.', reach: 'near',
           power: [0.22, 0.52, 0.98], status: 'expose', turns: [3, 3, 3], odds: [0, 0.6, 1] },
+        // Batch 1: Poison's numbers, Bleed in place of Poison.
+        { id: 'hemorrhage', name: 'Hemorrhage', book: 'hemorrhage', icon: 'bk_hemorrhage', dye: 0xe8c8d8, text: 'Near. A light hit that may Bleed; harder on a Marked foe.', reach: 'near',
+          power: light, status: 'bleed', turns: [3, 3, 3], odds: sneaky, payoff: { status: 'marked', bonus: 0.5 } },
+        // Batch 1: Strike's numbers, Marked in place of Shock. Bots (chapter 1, in Cut's slot): Strike's hits won the plain
+        // bot's Thornheart 15 points more than the start; Sunder's (chip) keep it within 10.
+        { id: 'assassinate', name: 'Assassinate', book: 'assassinate', icon: 'bk_assassinate', dye: 0xf2dca0, text: 'Near. Runs may Mark the foe; harder on a Bleeding foe.', reach: 'near',
+          power: chip, status: 'marked', turns: [2, 2, 2], odds: normal, payoff: { status: 'bleed', bonus: 0.5 } },
+        // Batch 2: Trick's numbers, but the Blind goes on the foes down the line, 10.4 / 10.4 / 15.6 s (Trick's 5.2 s for a
+        // run of 1 won the Thornheart 10 points less than Trick at level 4). From a pick only.
+        { id: 'sand_toss', name: 'Sand Toss', icon: 'bk_sand_toss', dye: 0xc9a66b, text: 'Through. A light spray that may Blind; harder if Poisoned.', reach: 'through',
+          power: light, status: 'blind', turns: [2, 2, 3], odds: sneaky, payoff },
       ],
       specials: [
-        { id: 'ambush', name: 'Ambush', icon: 'skill_assassinate', text: 'Hits harder on a Poisoned foe, then Poisons it.', pattern: [1, 2, 3], power: [1.32], payoff, status: 'poison', turns: [3] },
-        { id: 'death_mark', name: 'Death Mark', icon: 'skill_death_mark', text: 'A big hit that Marks the foe and pushes its cast back 2 s.', pattern: [1, 3, 1], power: [1.5],
+        { id: 'ambush', name: 'Ambush', icon: 'skill_assassinate', text: 'Near. Hits harder on a Poisoned foe, then Poisons it.', reach: 'near', pattern: [1, 2, 3], power: [1.32], payoff, status: 'poison', turns: [3] },
+        { id: 'death_mark', name: 'Death Mark', book: 'death_mark', icon: 'skill_death_mark', text: 'Near. A big hit; Marks the foe and pushes its cast back 2 s.', reach: 'near', pattern: [1, 3, 1], power: [1.5],
           status: 'marked', turns: [4], delay: [2] },
+        // Batch 2: a dark hit; Evasive, and the next 2 blocks drop at once (`pull`). Death Mark's 1.5 won the Thornheart
+        // 14-17 points more than Ambush (the pull is worth a lot); 1.0 keeps it within 9.
+        { id: 'shadowstep', name: 'Shadowstep', book: 'shadowstep', icon: 'skill_shadowstep', text: 'Dark, near. Evasive; the next 2 blocks drop now.', reach: 'near',
+          pattern: [2, 1, 2], power: [1.0], element: 'dark', status: 'evasive', self: true, turns: [2], pull: [2],
+          payoff: { status: 'marked', bonus: 0.5 } },
       ],
-      weapons: [{ id: 'dagger', name: 'Dagger', item: 'rusty_dagger', icon: 'fast', text: 'Two strikes. A single block played brings the next sooner.', swing: 2.1, strikes: 2, power: 0.15, singleHaste: true }],
+      weapons: [{ id: 'dagger', name: 'Dagger', item: 'rusty_dagger', icon: 'fast', text: 'Through. Two strikes; a single block brings the next sooner.', reach: 'through', swing: 2.1, strikes: 2, power: 0.08, singleHaste: true },
+        // BOOKS_SPEC section 4: the dagger's rhythm, thrown (its single-block haste is worth more than Poison, so its strikes are lighter). status / odds / turns: a dart that lands may set the status (rolled per dart).
+        { id: 'darts', name: 'Darts', item: 'darts', icon: 'arrow', text: 'Far. Two darts; one that lands may Poison (25%).', reach: 'far',
+          swing: 2.1, strikes: 2, power: 0.15, status: 'poison', odds: 0.25, turns: 3 },
+      ],
       start: { kinds: ['poison', 'cut', 'trick'], special: 'ambush', weapon: 'dagger', charms: [] },
-      // The rogue has no second weapon kind yet (it needs new art): Knives stands in on tier II.
+      // Tier II brings Darts, the rogue's second weapon kind (BOOKS_SPEC section 4; Knives stood in before and is now a book only).
       chests: [
         [{ type: 'kind', id: 'bandage' }, { type: 'charm', id: 'heavy_pouch' }, { type: 'charm', id: 'scouts_horn' }],
-        [{ type: 'kind', id: 'knives' }, { type: 'special', id: 'death_mark' }, { type: 'kind', id: 'expose' }, { type: 'charm', id: 'echo_stone' }],
+        [{ type: 'weapon', id: 'darts' }, { type: 'special', id: 'death_mark' }, { type: 'kind', id: 'expose' }, { type: 'charm', id: 'echo_stone' }],
       ],
     },
   },

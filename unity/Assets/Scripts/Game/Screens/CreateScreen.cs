@@ -19,7 +19,7 @@ namespace Drakepg
             "Orrin", "Perrin", "Quill", "Rowan", "Sable", "Tamsin", "Ulric", "Vesper", "Wren",
         };
         const int MaxName = 14;
-        const float CardW = 340, CardH = 400, CardY = 180;
+        const float CardW = 340, CardH = 400, CardY = 180, FigScale = 0.64f;
 
         class Card
         {
@@ -185,8 +185,8 @@ namespace Drakepg
             card.Fill.sprite = card.Plain;
             card.Fill.sortingOrder = -1000;
             go.transform.position = Design.World(x, cy, 4);
-            card.FigY = CardY + 215;
-            card.Fig = CardFigure(stepWorld, cls, x, card.FigY, 0.72f);
+            card.FigY = CardY + 195;
+            card.Fig = CardFigure(stepWorld, cls, x, card.FigY, FigScale);
 
             // The frame, texts and click area are UI over the world-drawn fill and hero.
             var box = new VisualElement { pickingMode = PickingMode.Position };
@@ -198,42 +198,57 @@ namespace Drakepg
             stepUi.Add(box);
             card.Box = box;
             const float mid = CardW / 2, top = CardH / 2;
-            Fonts.Title(Ui.Text(box, mid, top + 30, cls.Name, 32, Palette.TextGold, false, 0.5f, 0.5f));
-            Ui.Text(box, mid, top + 66, cls.Tagline, 17, Palette.Text, ax: 0.5f, ay: 0.5f, wrap: CardW - 40, align: TextAnchor.MiddleCenter);
-            StatBars(box, cls, top + 100);
-            // Only the opening skill: the rest of the list is a lot to take in on the first screen (his note 1, 2026-12-06).
-            var first = cls.Skills.Where(s => s.Level <= 1).Select(s => Db.Skill(s.SkillId).Name);
-            Ui.Text(box, mid, top + 166, "Starts with " + string.Join(" and ", first), 16, Palette.TextMagic, ax: 0.5f, ay: 0.5f, wrap: CardW - 40, align: TextAnchor.MiddleCenter);
+            // Top to bottom, nothing touching: the hero (feet at 195), name, one line, three numbers, the three books.
+            Fonts.Title(Ui.Text(box, mid, top + 20, cls.Name, 32, Palette.TextGold, false, 0.5f, 0.5f));
+            Ui.Text(box, mid, top + 50, cls.Tagline, 16, Palette.Text, ax: 0.5f, ay: 0.5f, align: TextAnchor.MiddleCenter);
+            SheetNumbers(box, cls, top + 80);
+            StartBooks(box, cls, top + 98);
             // Its number key on a sewing button, like the battle buttons.
             Felt.SewnButton(box, -8, -10, $"{index + 1}", fontSize: 16);
             cards.Add(card);
         }
 
-        /// <summary>
-        /// The class's four starting stats as short bars with their number, two by two from `y` (his note 1, 2026-12-07: "we
-        /// should show stats on a bar instead of just numbers"). One scale for every class, the highest starting stat of any
-        /// class filling a bar, so the cards compare at a glance. Paper colours of their own (FeltPass.Keep).
-        /// </summary>
-        static void StatBars(VisualElement box, ClassDef cls, float y)
+        /// <summary>A new hero whose fights are block fights starts with a health potion in place of the mana potion (Items.ManaSwap).</summary>
+        public static void SwapStartMana(Player p)
         {
-            var most = Db.Data.Classes.Max(c => Stat.Keys.Max(k => c.Stats[k]));
-            const float colW = 150, gap = 10, rowStep = 26, barW = 70, barH = 8;
-            var left = (CardW - 2 * colW - gap) / 2;
-            for (int i = 0; i < Stat.Keys.Length; i++)
+            foreach (var e in p.Data.Inventory.ToList())
             {
-                var k = Stat.Keys[i];
-                var x = left + i % 2 * (colW + gap);
-                var cy = y + i / 2 * rowStep;
-                Ui.Text(box, x, cy, Player.StatLabels[k], 15, Palette.TextDim, true, 0, 0.5f);
-                var track = Ui.Rect(box, x + 44, cy - barH / 2, barW, barH, PanelKit.WithAlpha(Felt.Groove, 0.18f), barH / 2);
-                track.AddToClassList(FeltPass.Keep);
-                var value = cls.Stats[k];
-                if (value > 0)
-                {
-                    var fill = Ui.Rect(box, x + 44, cy - barH / 2, Mathf.Max(barH, barW * (float)(value / System.Math.Max(1, most))), barH, Palette.TextGold, barH / 2);
-                    fill.AddToClassList(FeltPass.Keep);
-                }
-                Ui.Text(box, x + 44 + barW + 10, cy, JsMath.Str(value), 15, Palette.Text, true, 0, 0.5f);
+                var id = Items.ManaSwap(e.ItemId, out var gold);
+                if (id == e.ItemId) continue;
+                p.Data.Inventory.Remove(e);
+                if (id != null) p.AddItem(id, e.Qty);
+                else p.Data.Gold += gold * e.Qty;
+            }
+        }
+
+        /// <summary>
+        /// The class's level 1 numbers as his sheet shows them (2026-12-13: no STR, DEX, INT or END on screen): Health,
+        /// Power and Crit in one row at `y`, read from a fresh hero of the class (Defense is 0 for all three at the start).
+        /// </summary>
+        static void SheetNumbers(VisualElement box, ClassDef cls, float y)
+        {
+            var p = Player.CreateNew("", cls.Id);
+            var rows = new (string name, string value)[]
+            {
+                ("Health", PanelKit.Num(p.MaxHp)), ("Power", PanelKit.Num(p.Power)), ("Crit", $"{PanelKit.Fixed1(p.CritChance * 100)}%"),
+            };
+            var dim = "#" + ColorUtility.ToHtmlStringRGB(Palette.TextDim);
+            for (int i = 0; i < rows.Length; i++)
+                Ui.Text(box, CardW * (i + 1) / 4f, y, $"<color={dim}>{rows[i].name}</color> {rows[i].value}", 15, Palette.Text, true, 0.5f, 0.5f);
+        }
+
+        /// <summary>The class's three starting books (its block fight's start kinds): covers with their names, from `y`.</summary>
+        static void StartBooks(VisualElement box, ClassDef cls, float y)
+        {
+            if (Db.Data.Blocks?.Classes == null || !Db.Data.Blocks.Classes.TryGetValue(cls.Id, out var shelf) || shelf.Start == null) return;
+            var books = shelf.Start.Kinds.Select(id => BlockBooks.Find(cls.Id, id)).Where(b => b != null).ToList();
+            const float h = 42, colW = 100;
+            var left = CardW / 2 - colW * books.Count / 2;
+            for (int i = 0; i < books.Count; i++)
+            {
+                var cx = left + colW * (i + 0.5f);
+                BookCovers.Cover(box, cx - h * BookCovers.Aspect / 2, y, h, books[i]);
+                Ui.Text(box, cx, y + h + 14, books[i].Name, 14, Palette.TextMagic, true, 0.5f, 0.5f);
             }
         }
 
@@ -414,7 +429,7 @@ namespace Drakepg
                     c.Box.style.opacity = a;
                     c.Fill.transform.localScale = new Vector3(c.Scale, c.Scale, 1);
                     c.Fill.color = new Color(1, 1, 1, a);
-                    c.Fig.SetScale(0.72f * c.Scale);
+                    c.Fig.SetScale(FigScale * c.Scale);
                     // The hero stays solid on a card that is not picked (the card itself dims): faded part by part, the
                     // weapon showed through the hand and the grip's fist copy as a darker disc (his note, 2026-12-07).
                     PlaceFigure(c, 0);
@@ -500,6 +515,7 @@ namespace Drakepg
             if (name.Length > MaxName) name = name.Substring(0, MaxName);
             Saves.Clear();
             var player = Player.CreateNew(name, selected);
+            if (BlockMode.Fights) SwapStartMana(player);
             // Without cheats there is no picker: chapter 1, the prologue road.
             var chapter = Cheats.StartChapter(this.chapter);
             var start = Db.Data.ChapterStarts.Find(s => s.Chapter == chapter);

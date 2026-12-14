@@ -39,6 +39,7 @@ namespace Drakepg.Rules
                 // v20 -> v21 (the Bank): Sanitize gives every save without a bank an empty one.
                 // v21 -> v22 (perks, prizes): Sanitize gives every save without them empty lists.
                 if (file.Version < 23) MigrateToLevelBooks(file.Player);
+                if (file.Version < 24) BlockBooks.MoveOldKey(file.Player);
                 return new Player(Sanitize(file.Player));
             }
             catch (Exception)
@@ -221,6 +222,9 @@ namespace Drakepg.Rules
                 ? raw.Loadout.Where(known.Contains).Distinct().Take(Db.B.SkillSlots).ToList()
                 : player.DefaultLoadout();
             foreach (var s in player.KnownSkills) if (!data.Seen.Contains("skill:" + s.Id)) player.CarryNew(s.Id);
+            // v23 -> v24: his books for the block fight (an old save: none found, the class's start; Read moved the old choice in).
+            data.Blocks = BlockBooks.Sanitize(raw.Blocks, player);
+            player.PlaceStatPoints(); // points left unplaced before 2026-12-13 go by the class's list; hand-placed ones stay
             player.ClampVitals();
             if (player.Hp <= 0) player.RestoreFull();
             return player.Data;

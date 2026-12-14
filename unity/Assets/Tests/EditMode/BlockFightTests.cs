@@ -75,9 +75,10 @@ namespace Drakepg.Tests
             CollectionAssert.AreEqual(new[] { 1 }, f.Row);
         }
 
-        [TestCase("mage", true, 14)]
-        [TestCase("mage", false, 17)]
-        [TestCase("warrior", true, 21)]
+        // The class numbers on its own hits (BlockClass.Hits: mage 1.07, warrior 0.8) are in these.
+        [TestCase("mage", true, 15)]
+        [TestCase("mage", false, 18)]
+        [TestCase("warrior", true, 17)]
         public void Triple(string cls, bool slow, int expected)
         {
             var f = Fight(cls);
@@ -95,20 +96,71 @@ namespace Drakepg.Tests
             f.Play(0);
             f.Advance(.5, false);
             f.Play(0);
-            Assert.AreEqual(12, f.Events.Single(e => e.Kind == "hit").Damage);
+            Assert.AreEqual(15, f.Events.Single(e => e.Kind == "hit").Damage); // rogue's hits x1.26
+        }
+
+        [Test] public void CutPaysNowWhilePoisonLasts()
+        {
+            var f = Fight("rogue");
+            var cut = f.Kit.Kinds[1];
+            Set(f, 1, 1, 1, 2);
+            Assert.IsNull(f.PaysNow(cut));
+            Assert.IsNull(f.PaysNow(f.Kit.Kinds[0]), "Poison has no payoff");
+            f.Play(0);
+            f.Advance(.5, false);
+            Assert.AreEqual("poison", f.PaysNow(cut).Status);
+            Assert.AreEqual("Hits 50% harder: the foe is Poisoned", f.PaysNowLine(cut));
+            f.Advance(30, false);
+            if (f.Battle.Statuses("enemy").All(s => s.Def.Id != "poison")) Assert.IsNull(f.PaysNow(cut));
+        }
+
+        [Test] public void MageLoopPayoffs()
+        {
+            var m = Db.Data.Blocks.Classes["mage"];
+            Assert.AreEqual("chill", m.Kind("wind").Payoff.Status);
+            Assert.AreEqual("weaken", m.Kind("fire").Payoff.Status);
+            Assert.AreEqual("burn", m.Kind("frost").Payoff.Status);
+            Assert.AreEqual(m.Kind("wind").Payoff.Bonus, m.Kind("fire").Payoff.Bonus);
+            Assert.AreEqual(m.Kind("wind").Payoff.Bonus, m.Kind("frost").Payoff.Bonus);
+            // Wind's run of 3 always Weakens: Fire pays now, Wind does not.
+            var f = Fight();
+            Set(f, 2, 2, 2, 1);
+            f.Play(0);
+            f.Advance(.5, false);
+            Assert.AreEqual("weaken", f.PaysNow(f.Kit.Kinds[0])?.Status);
+            Assert.IsNull(f.PaysNow(f.Kit.Kinds[1]));
+        }
+
+        [Test] public void WarriorLoopPayoffs()
+        {
+            var w = Db.Data.Blocks.Classes["warrior"];
+            Assert.AreEqual("through", w.Kind("strike").Reach);
+            Assert.AreEqual("weaken", w.Kind("strike").Payoff.Status);
+            Assert.AreEqual("shock", w.Kind("guard").Payoff.Status);
+            // Strike's run of 3 always Shocks: Guard pays now, Strike does not; Guard's run of 3 Weakens: then Strike pays too.
+            var f = Fight("warrior");
+            Set(f, 1, 1, 1, 2, 2, 2);
+            f.Play(0);
+            f.Advance(.5, false);
+            Assert.AreEqual("shock", f.PaysNow(f.Kit.Kinds[1])?.Status);
+            Assert.IsNull(f.PaysNow(f.Kit.Kinds[0]));
+            Assert.AreEqual("Hits 50% harder: the foe is Shocked", f.PaysNowLine(f.Kit.Kinds[1]));
+            f.Play(0);
+            f.Advance(.5, false);
+            Assert.AreEqual("weaken", f.PaysNow(f.Kit.Kinds[0])?.Status);
         }
 
         [Test] public void StaffAndFirestormThroughPair()
         {
             var f = Fight(board: true);
             f.Advance(2.4, false);
-            Assert.AreEqual(3, f.Events.Single(e => e.Kind == "hit").Damage);
+            Assert.AreEqual(2, f.Events.Single(e => e.Kind == "hit").Damage); // the staff's bolt 0.22
             Assert.AreEqual(2.95, f.Drop, .001);
             f.Advance(.05, true);
             Set(f, 1, 1, 2, 1, 2);
             Assert.AreEqual(1, f.Match);
             Assert.IsTrue(f.Fire());
-            Assert.AreEqual(20, f.Events.Single(e => e.Kind == "hit").Damage);
+            Assert.AreEqual(21, f.Events.Single(e => e.Kind == "hit").Damage); // mage hits x1.07
             CollectionAssert.AreEqual(new[] { 1, 2 }, f.Row);
             Assert.AreEqual(0, f.PocketRest);
         }
@@ -261,6 +313,116 @@ namespace Drakepg.Tests
             f.Advance(100, false);
             Assert.IsTrue(f.Won);
             Assert.IsTrue(before == Saves.Export(), "Stored player changed");
+        }
+
+        // Batch 1 of the books (docs/BOOKS_SPEC.md 2): Rend's run of 3 Bleeds, and the Bleed ticks on its clock like Poison.
+        [Test] public void RendBleedTicksInABlockFight()
+        {
+            var ids = Db.Data.Blocks.Classes["warrior"].Start.Clone();
+            ids.Kinds = new List<string> { "rend", "guard", "shout" };
+            var build = BlockBuild.Of("warrior", ids);
+            var f = new BlockFight(BlockFight.Starter("warrior", build), build, new[] { Db.Monster("thornheart") }, dice);
+            Set(f, 1, 1, 1);
+            Assert.IsTrue(f.Play(0));
+            var bleed = f.Battle.Statuses("enemy").Single(s => s.Def.Id == "bleed");
+            Assert.Greater(bleed.Tick, 0);
+            Assert.AreEqual(15.6, f.Remaining(bleed), .001);
+            f.Advance(5.2, false);
+            var tick = f.Events.Single(e => e.Kind == "tick" && e.Status == "bleed");
+            Assert.Greater(tick.Damage, 0);
+            Assert.AreEqual("enemy", tick.Target);
+        }
+
+        // A hero of the class carrying these books (the start's for any left null) against `count` Thornhearts in a line.
+        BlockFight Built(string cls, string special, string[] kinds, int count = 1)
+        {
+            var ids = Db.Data.Blocks.Classes[cls].Start.Clone();
+            if (kinds != null) ids.Kinds = kinds.ToList();
+            if (special != null) ids.Special = special;
+            var build = BlockBuild.Of(cls, ids);
+            return new BlockFight(BlockFight.Starter(cls, build), build, Enumerable.Repeat(Db.Monster("thornheart"), count).ToList(), dice);
+        }
+
+        // Batch 2 (docs/BOOKS_SPEC.md 2): Rallying Roar's run of 3 heals and drops 2 of the first kind at once.
+        [Test] public void RallyingRoarDropsBlocksOfTheFirstKind()
+        {
+            var f = Built("warrior", null, new[] { "strike", "guard", "rally" });
+            f.Hero.Data.Hp = f.Hero.MaxHp / 2;
+            Set(f, 2, 3, 3, 3);
+            Assert.IsTrue(f.Play(1));
+            CollectionAssert.AreEqual(new[] { 2, 1, 1 }, f.Row.ToList());
+            Assert.AreEqual(2, f.Events.Single(e => e.Kind == "burst").Left);
+            Assert.Greater(f.Hero.Hp, f.Hero.MaxHp / 2);
+            // A run of 1 drops none.
+            Set(f, 3);
+            f.Advance(1, false);
+            int count = f.Row.Count;
+            Assert.IsTrue(f.Play(count - 1));
+            Assert.AreEqual(count - 1, f.Row.Count);
+        }
+
+        // Shadowstep: the Special makes him Evasive and the next two blocks of the bag drop at once.
+        [Test] public void ShadowstepDropsTheNextTwoBlocksAtOnce()
+        {
+            var f = Built("rogue", "shadowstep", null);
+            Set(f);
+            int next = f.Next;
+            for (int i = 0; i < 3; i++) f.Pocket[i] = f.Kit.Special.Pattern[i];
+            Assert.IsTrue(f.Fire());
+            Assert.AreEqual(2, f.Row.Count);
+            Assert.AreEqual(next, f.Row[0]);
+            Assert.AreEqual(2, f.Events.Single(e => e.Kind == "pull").Left);
+            Assert.IsTrue(f.Battle.Statuses("player").Any(s => s.Def.Id == "evasive"));
+        }
+
+        // Sunburst: a run of 3 makes the next block a Sunburst (its own echo, no charm); a run of 2 does not.
+        [Test] public void SunburstsRunOfThreeBringsAnother()
+        {
+            var f = Built("mage", null, new[] { "sunburst", "wind", "support" });
+            Assert.IsFalse(f.Kit.Has("echo"));
+            Set(f, 1, 1, 2);
+            f.Play(0);
+            Assert.IsFalse(f.Events.Any(e => e.Kind == "echo"));
+            f.Advance(1, false);
+            Set(f, 1, 1, 1);
+            f.Play(0);
+            Assert.AreEqual(1, f.Next);
+            Assert.AreEqual(1, f.Events.Count(e => e.Kind == "echo"));
+        }
+
+        // Sand Toss goes through: a run of 3 Blinds every monster in sight.
+        [Test] public void SandTossBlindsDownTheLine()
+        {
+            var f = Built("rogue", null, new[] { "poison", "cut", "sand_toss" }, 3);
+            Assert.AreEqual(3, f.InSight.Count);
+            Set(f, 3, 3, 3);
+            Assert.IsTrue(f.Play(0));
+            Assert.IsTrue(f.InSight.All(m => m.Statuses.Any(s => s.Def.Id == "blind")));
+        }
+
+        // Blind (-30% hit) on the monster reaches its cast's hit roll in the block fight, the way Chill's -15% does.
+        [Test] public void BlindMakesTheMonsterMissMore()
+        {
+            double Misses(bool blind)
+            {
+                var f = new BlockFight("warrior", "thornheart", false, new Mulberry32(7));
+                if (blind) ((List<ActiveStatus>)f.Battle.Statuses("enemy")).Add(new ActiveStatus { Def = Db.Status("blind"), Turns = 99 });
+                int miss = 0, all = 0;
+                for (int i = 0; i < 20000 && all < 200; i++)
+                {
+                    f.Advance(.1, false);
+                    f.Hero.Data.Hp = f.Hero.MaxHp;
+                    f.Enemy.Hp = f.Enemy.MaxHp;
+                    foreach (var e in f.Events.Where(e => e.Source == "enemy" && (e.Kind == "hit" || e.Kind == "miss")))
+                    {
+                        all++;
+                        if (e.Kind == "miss") miss++;
+                    }
+                }
+                Assert.Greater(all, 50);
+                return (double)miss / all;
+            }
+            Assert.Greater(Misses(true), Misses(false) + .15);
         }
     }
 }

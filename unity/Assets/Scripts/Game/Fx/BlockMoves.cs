@@ -36,75 +36,20 @@ namespace Drakepg
             /// <summary>Seconds a flyer takes: `Fly` launches one per hit that long before its impact and lands it on arrival.</summary>
             public float Flight;
             public Action<BlockEffects, Foe, BattleEvent, Blow, Action> Fly;
+            /// <summary>Every flyer leaves the hero's hand, one for a monster further back too (flying a LineTravel longer
+            /// for each place), instead of passing on from the monster in front of it (the Darts).</summary>
+            public bool FromHand;
             /// <summary>The impact (with Owns).</summary>
             public Action<BlockEffects, Foe, BattleEvent, Blow> Land;
         }
 
         /// <summary>A storm Special of an element (Firestorm, Icestorm): a cast circle, three bolts from above, a fan.</summary>
-        static MoveLook Storm(string element, long circle, long fan) => new MoveLook
-        {
-            Plays = $"a cast circle, three {element} bolts from above, a fan",
-            Lead = .2f, OwnFlight = true,
-            Start = (fx, t, e, big) =>
-            {
-                Fx.CastCircle(fx.world, t.X, Ground, circle, 600);
-                for (int i = -1; i <= 1; i++)
-                {
-                    int k = i;
-                    var tx = t.X;
-                    var aim = t.Aim;
-                    Anim.After((k + 1) * .075f, () =>
-                    {
-                        var at = new Vector2(tx + k * 65, aim + 36);
-                        _ = Fx.Projectile(fx.world, at + new Vector2(-155, -245), at, Fx.Colors(element), 195, element);
-                        Anim.After(.195f, () => Fx.ElementBurst(fx.world, at.x, at.y, element, .85f));
-                    });
-                }
-                fx.Fan(t.X, t.Aim, fan, 16);
-                Sfx.Play("explode");
-            },
-            Hit = (fx, t, e, big, bonus) => true,
-        };
-
         /// <summary>The table: move id to its look.</summary>
         static readonly Dictionary<string, MoveLook> Looks = new Dictionary<string, MoveLook>
         {
             // --- the starting kinds that need one ---
             ["guard"] = new MoveLook { Plays = "a blue aura round the hero", Start = (fx, t, e, big) => { Fx.Aura(fx.world, fx.HeroX, Ground, 0x85e2ff); Sfx.Play("charge"); } },
             ["shout"] = new MoveLook { Plays = "a gold aura round the hero", Start = (fx, t, e, big) => { Fx.Aura(fx.world, fx.HeroX, Ground, 0xffb445); Sfx.Play("charge"); } },
-            // --- the three starting Specials (their looks of before, moved here) ---
-            ["breaker"] = new MoveLook
-            {
-                Plays = "a ground ring, a bolt from above, a fan of stars",
-                Start = (fx, t, e, big) =>
-                {
-                    Fx.Shockwave(fx.world, t.X, Ground, 0xffb03e, 3.8f, .32f);
-                    Fx.Lightning(fx.world, new Vector2(t.X - 58, 206), new Vector2(t.X, Ground), 0xffd469, 2);
-                    fx.Fan(t.X, t.Aim, 0xffdc83, 18);
-                    Sfx.Play("explode");
-                },
-            },
-            ["firestorm"] = Storm("fire", 0xff842f, 0xffcd6b),
-            // Firestorm's ice twin (the Mage's Special while Frost is his first block): the same cast in ice.
-            ["icestorm"] = Storm("ice", 0x7fd6ff, 0xd6f1ff),
-            ["ambush"] = new MoveLook
-            {
-                Plays = "three crossing cuts, a fan",
-                Start = (fx, t, e, big) =>
-                {
-                    for (int i = 0; i < 3; i++)
-                    {
-                        int k = i;
-                        var tx = t.X;
-                        var aim = t.Aim;
-                        Anim.After(k * .09f, () => Fx.Slash(fx.world, tx + (k - 1) * 47, aim + k * 14, k == 1 ? -1 : 1,
-                            k == 1 ? 0xb9ff6c : 0xd5a3ff, .5f * (k - 1), true));
-                    }
-                    fx.Fan(t.X, t.Aim, 0xb4e86a, 14);
-                    Sfx.Play("explode");
-                },
-                Hit = (fx, t, e, big, bonus) => true,
-            },
             // --- the warrior's finds ---
             ["sunder"] = new MoveLook
             {
@@ -131,31 +76,6 @@ namespace Drakepg
                     t.Knock = big ? 1.45f : 1.25f;
                     GameRoot.I.Shake(.12f, 5);
                     Sfx.Play("quake");
-                    return true;
-                },
-            },
-            ["warbreaker"] = new MoveLook
-            {
-                Plays = "two crossing heavy cuts, a hit-stop, a ring, a shake; a white flare when its wounded bonus applies",
-                Hit = (fx, t, e, big, bonus) =>
-                {
-                    Fx.Slash(fx.world, t.X, t.Aim - 6, 1, 0xffd27a, .9f, true);
-                    var tx = t.X;
-                    var aim = t.Aim;
-                    Anim.After(.06f, () => Fx.Slash(fx.world, tx, aim + 6, -1, 0xffd27a, -.9f, true));
-                    Fx.HitStop(90 * Anim.Speed);
-                    Fx.Shockwave(fx.world, t.X, Ground, 0xffb03e, 4.2f, .3f);
-                    GameRoot.I.Shake(.2f, 8);
-                    if (bonus > 0)
-                    {
-                        // The bonus at half HP or less: a brighter flare, so he learns when to fire it.
-                        Fx.CritFlare(fx.world, t.X, t.Aim, 0xffffff);
-                        Fx.Glint(fx.world, t.X, t.Aim - 20, 0xffffff, 3);
-                        GameRoot.I.Flash(.16f, new Color(1, .95f, .8f, .3f));
-                        Ui.FloatText(t.X, t.Top - 30, "Wounded: +35%", Design.Hex(0xfff0b0), 25, jitterX: 0);
-                    }
-                    fx.Fan(t.X, t.Aim, 0xffdc83, 14);
-                    Sfx.Play("explode");
                     return true;
                 },
             },
@@ -195,39 +115,7 @@ namespace Drakepg
                     return true;
                 },
             },
-            ["meteor"] = new MoveLook
-            {
-                Plays = "a cast circle, one big burning rock falling from the upper left, an explosion, a shake",
-                Lead = .55f, OwnFlight = true,
-                Start = (fx, t, e, big) =>
-                {
-                    Fx.CastCircle(fx.world, t.X, Ground, 0xff6a2a, 800);
-                    Sfx.Play("fireball");
-                    fx.Meteor(new Vector2(t.X - 470, -80), new Vector2(t.X, t.Aim + 20), .55f);
-                },
-                Hit = (fx, t, e, big, bonus) =>
-                {
-                    Fx.Explosion(fx.world, t.X, t.Aim + 20, Fx.Colors("fire"));
-                    Fx.ElementBurst(fx.world, t.X, t.Aim, "fire", 1.2f);
-                    Fx.Shockwave(fx.world, t.X, Ground, 0xff7a2a, 4.4f, .3f);
-                    Fx.Dust(fx.world, t.X, Ground, 10);
-                    Fx.HitStop(70 * Anim.Speed);
-                    GameRoot.I.Shake(.28f, 10);
-                    Sfx.Play("explode");
-                    return true;
-                },
-            },
             // --- the rogue's finds ---
-            ["bandage"] = new MoveLook
-            {
-                Plays = "green sparkles and pluses on the hero; the Regen mark",
-                Start = (fx, t, e, big) =>
-                {
-                    Fx.CastCircle(fx.world, fx.HeroX, Ground, 0x7dff9a, 500);
-                    Fx.HealSparkles(fx.world, fx.HeroX, Ground, 0x7dff9a);
-                    Fx.HealPluses(fx.world, fx.HeroX, Ground, 0x91f58a);
-                },
-            },
             ["knives"] = new MoveLook
             {
                 Plays = "one thin fast streak per hit, fanned from his hand to the monster, one after another",
@@ -251,75 +139,14 @@ namespace Drakepg
                     Sfx.Play("whoosh");
                 },
             },
-            ["expose"] = new MoveLook
-            {
-                Plays = "one quick stab; the Expose mark flares as it lands",
-                Hit = (fx, t, e, big, bonus) =>
-                {
-                    Fx.Stab(fx.world, t.X - 6, t.Aim - 8, 1, 0xffd9a8);
-                    return true;
-                },
-                Status = (fx, t, e) => { if (e.Status == "expose") fx.BigSign(t, "expose", 0xff9a4d, false); },
-            },
-            ["death_mark"] = new MoveLook
-            {
-                Plays = "a dark cut, then the Marked sign large over the monster shrinking to its place, the omen sound",
-                Hit = (fx, t, e, big, bonus) =>
-                {
-                    Fx.Slash(fx.world, t.X, t.Aim, -1, 0x5b2a7a, -.4f, true);
-                    Fx.Slash(fx.world, t.X + 8, t.Aim + 10, -1, 0x2a1438, -.6f, false);
-                    Fx.Impact(fx.world, t.X, t.Aim, 0x7a3aa0, 1.3f);
-                    return true;
-                },
-                Status = (fx, t, e) =>
-                {
-                    if (e.Status != "marked") return;
-                    Sfx.Play("omen");
-                    fx.BigSign(t, "marked", 0xff4d4d, true);
-                },
-            },
         };
 
-        float HeroX => home + heroShift;
+        float HeroX => HeroAt;
 
         /// <summary>The move ids with a look of their own and what each plays (for the report).</summary>
         public static IEnumerable<(string id, string plays)> Table()
         {
             foreach (var kv in Looks) yield return (kv.Key, kv.Value.Plays);
-        }
-
-        // A burning rock: a soft fire glow with a hot core, embers off its tail, falling along a slight arc.
-        void Meteor(Vector2 from, Vector2 to, float seconds)
-        {
-            // Sized for the screen: a burning rock about a monster's head across, in a wide fire glow.
-            var glow = Fx.Image(world, Fx.Tex.Soft, from.x, from.y, 0xff7a2a, .9f, 7f, true);
-            var core = Fx.Image(world, Fx.Tex.Soft, from.x, from.y, 0xffe9a0, 1, 3.4f, true);
-            var rock = Fx.Image(world, Fx.Tex.Rock, from.x, from.y, 0x5a3424, 1, 3.2f);
-            float lastEmber = 0;
-            Anim.Float(0, 1, seconds, u =>
-            {
-                var p = Vector2.Lerp(from, to, u) + new Vector2(0, -60 * Mathf.Sin(u * Mathf.PI));
-                foreach (var r in new[] { glow, core, rock })
-                    if (r != null) r.transform.position = Design.World(p.x, p.y, r.transform.position.z);
-                if (rock != null) rock.transform.localRotation = Quaternion.Euler(0, 0, -400 * u);
-                if (u - lastEmber > .05f)
-                {
-                    lastEmber = u;
-                    Fx.Burst(world, p.x, p.y, Fx.Tex.Soft, 5, new Fx.Emit
-                    {
-                        Speed = Fx.Val.Rand(20, 90),
-                        Scale = Fx.Val.Life(2.4f, 0),
-                        Alpha = Fx.Val.Life(.9f, 0),
-                        Lifespan = 320,
-                        Colors = new long[] { 0xff7a2a, 0xffb347, 0xffe27a },
-                        Add = true,
-                    });
-                }
-            }, Ease.QuadIn).OnComplete(() =>
-            {
-                foreach (var r in new[] { glow, core, rock })
-                    if (r != null) Object.Destroy(r.gameObject);
-            });
         }
 
         // A thin soft streak flying from `from` to `to` in `seconds` (a thrown knife).

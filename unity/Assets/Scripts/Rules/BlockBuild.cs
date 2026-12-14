@@ -24,6 +24,8 @@ namespace Drakepg.Rules
         public double Swing => Weapon.Swing;
         public double Power => Weapon.Power;
         public int Strikes => Weapon.Strikes;
+        /// <summary>The class's number on its own hits (BlockClass.Hits).</summary>
+        public double Hits = 1;
         /// <summary>A charm's rule switch is on.</summary>
         public bool Has(string rule) => Charms.Any(c => c.Rule == rule);
 
@@ -41,6 +43,7 @@ namespace Drakepg.Rules
                 Weapon = cls.Weapon(ids.Weapon),
                 Charms = (ids.Charms ?? Enumerable.Empty<string>()).Select(data.Charm).ToArray(),
                 Bag = (int[])data.Bag.Clone(),
+                Hits = cls.Hits,
             };
             if (b.Kinds.Length != 3) throw new Exception("A block build needs three kinds");
             foreach (var c in b.Charms)

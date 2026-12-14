@@ -1,5 +1,5 @@
 {
- "saveVersion": 23,
+ "saveVersion": 24,
  "balance": {
   "restoreAfterBattle": false,
   "innCost": 5,
@@ -597,7 +597,7 @@
   {
    "id": "warrior",
    "name": "Warrior",
-   "tagline": "Tough and steady. Big HP, heavy hits. Rage: gains MP when hit.",
+   "tagline": "Heavy strikes and a guard that soaks hits.",
    "stats": {
     "str": 8,
     "int": 2,
@@ -609,6 +609,11 @@
     "end": 1
    },
    "mainStat": "str",
+   "statPlan": [
+    "str",
+    "str",
+    "end"
+   ],
    "weapon": "training_sword",
    "armor": "travel_garb",
    "skills": [
@@ -882,7 +887,7 @@
   {
    "id": "mage",
    "name": "Mage",
-   "tagline": "Fragile, but burns and freezes everything.",
+   "tagline": "Fragile, but mixes fire and wind for big hits.",
    "stats": {
     "str": 2,
     "int": 9,
@@ -894,6 +899,11 @@
     "end": 1
    },
    "mainStat": "int",
+   "statPlan": [
+    "int",
+    "int",
+    "end"
+   ],
    "weapon": "worn_staff",
    "armor": "novice_robe",
    "skills": [
@@ -1168,7 +1178,7 @@
   {
    "id": "rogue",
    "name": "Rogue",
-   "tagline": "Quick and deadly. Strikes twice, crits often.",
+   "tagline": "Poison and quick cuts that crit often.",
    "stats": {
     "str": 6,
     "int": 2,
@@ -1180,6 +1190,11 @@
     "str": 1
    },
    "mainStat": "dex",
+   "statPlan": [
+    "dex",
+    "dex",
+    "str"
+   ],
    "weapon": "rusty_dagger",
    "armor": "travel_garb",
    "skills": [
@@ -1466,6 +1481,9 @@
   "axe": "sword_ready",
   "hammer": "hammer_ready",
   "dagger": "dagger_ready",
+  "darts": "dagger_ready",
+  "maul": "sword_ready",
+  "orb": "staff_ready",
   "staff": "staff_ready",
   "wand": "wand_ready"
  },
@@ -1604,6 +1622,26 @@
    "kind": "wand"
   },
   {
+   "id": "darts",
+   "type": "weapon",
+   "tier": 1,
+   "name": "Darts",
+   "description": "Found on the Thornwood road. Thrown from the shoulder.",
+   "price": 15,
+   "damage": [
+    4,
+    7
+   ],
+   "damageType": "pierce",
+   "art": "wpn_darts",
+   "grip": 0.65,
+   "size": 0.3,
+   "stats": {
+    "dex": 1
+   },
+   "kind": "darts"
+  },
+  {
    "id": "iron_sword",
    "type": "weapon",
    "tier": 1,
@@ -1625,7 +1663,7 @@
    "type": "weapon",
    "tier": 1,
    "name": "Oak Staff",
-   "description": "Hits with magic. Scales with INT.",
+   "description": "Hits with magic. Grows with your Power.",
    "price": 100,
    "damage": [
     5,
@@ -1679,6 +1717,64 @@
     "dex": 1
    },
    "kind": "dagger"
+  },
+  {
+   "id": "trapper_darts",
+   "type": "weapon",
+   "tier": 1,
+   "name": "Trapper's Darts",
+   "description": "Thrown from the shoulder. The hunting knife's weight, in three.",
+   "price": 110,
+   "damage": [
+    6,
+    10
+   ],
+   "damageType": "pierce",
+   "art": "wpn_darts",
+   "grip": 0.65,
+   "size": 0.32,
+   "stats": {
+    "dex": 1
+   },
+   "kind": "darts"
+  },
+  {
+   "id": "iron_maul",
+   "type": "weapon",
+   "tier": 1,
+   "name": "Iron Maul",
+   "description": "A short-handled block hammer. It thumps.",
+   "price": 120,
+   "damage": [
+    7,
+    11
+   ],
+   "damageType": "melee",
+   "art": "wpn_maul",
+   "grip": 0.78,
+   "size": 0.62,
+   "twoHanded": true,
+   "kind": "maul"
+  },
+  {
+   "id": "glass_orb",
+   "type": "weapon",
+   "tier": 1,
+   "name": "Glass Orb",
+   "description": "Swirled glass that pulses with each bolt.",
+   "price": 100,
+   "damage": [
+    5,
+    9
+   ],
+   "damageType": "magic",
+   "art": "wpn_orb",
+   "grip": 0.81,
+   "size": 0.3,
+   "stats": {
+    "int": 3
+   },
+   "kind": "orb"
   },
   {
    "id": "cinder_fang",
@@ -1849,6 +1945,44 @@
    "kind": "dagger"
   },
   {
+   "id": "bogstone_maul",
+   "type": "weapon",
+   "tier": 2,
+   "name": "Bogstone Maul",
+   "description": "A fen stone on a short haft.",
+   "price": 320,
+   "damage": [
+    11,
+    16
+   ],
+   "damageType": "melee",
+   "art": "wpn_maul",
+   "grip": 0.78,
+   "size": 0.66,
+   "twoHanded": true,
+   "kind": "maul"
+  },
+  {
+   "id": "marshglass_orb",
+   "type": "weapon",
+   "tier": 2,
+   "name": "Marshglass Orb",
+   "description": "Green glass from the fen, cold to hold.",
+   "price": 300,
+   "damage": [
+    8,
+    13
+   ],
+   "damageType": "magic",
+   "art": "wpn_orb",
+   "grip": 0.81,
+   "size": 0.32,
+   "stats": {
+    "int": 4
+   },
+   "kind": "orb"
+  },
+  {
    "id": "steel_broadsword",
    "type": "weapon",
    "tier": 2,
@@ -1871,7 +2005,7 @@
    "type": "weapon",
    "tier": 2,
    "name": "Yew Staff",
-   "description": "Hits with magic. Scales with INT.",
+   "description": "Hits with magic. Grows with your Power.",
    "price": 300,
    "damage": [
     8,
@@ -10251,6 +10385,9 @@
        "recall_scroll",
        "iron_sword",
        "hunting_knife",
+       "trapper_darts",
+       "iron_maul",
+       "glass_orb",
        "oak_staff",
        "leather_armor",
        "leather_cap",
@@ -14417,6 +14554,12 @@
      },
      {
       "itemId": "reedweave_trousers"
+     },
+     {
+      "itemId": "bogstone_maul"
+     },
+     {
+      "itemId": "marshglass_orb"
      }
     ],
     "uncommon": [
@@ -15864,7 +16007,16 @@
    "dagger": {
     "turn": 0
    },
+   "darts": {
+    "turn": 0
+   },
+   "maul": {
+    "turn": 0
+   },
    "staff": {
+    "turn": 0
+   },
+   "orb": {
     "turn": 0
    },
    "wand": {
@@ -16390,6 +16542,7 @@
  "blocks": {
   "potion": "health_potion",
   "potionRest": 14,
+  "pickGold": 1,
   "slots": 9,
   "opening": 6,
   "drop": 1.5,
@@ -16418,6 +16571,33 @@
    3,
    3
   ],
+  "sight": 2,
+  "reach": {
+   "through": [
+    1,
+    0.6,
+    0.35
+   ],
+   "far": [
+    [
+     1
+    ],
+    [
+     1,
+     0.5
+    ],
+    [
+     1,
+     0.5,
+     0.5
+    ]
+   ],
+   "farSpecial": [
+    1,
+    1,
+    1
+   ]
+  },
   "play": 1,
   "statuses": {
    "chill": {
@@ -16434,11 +16614,15 @@
   "main": {
    "normal": {
     "hp": 2,
-    "damage": 1
+    "damage": 1,
+    "each": 45,
+    "most": 4
    },
    "tough": {
     "hp": 1.5,
-    "damage": 1
+    "damage": 1,
+    "each": 45,
+    "most": 4
    },
    "guard": {
     "hp": 1,
@@ -16492,6 +16676,7 @@
   },
   "classes": {
    "warrior": {
+    "hits": 0.8,
     "points": {
      "str": 6
     },
@@ -16501,7 +16686,8 @@
       "name": "Strike",
       "icon": "skill_heavy_strike",
       "dye": 15966568,
-      "text": "A run of 2 may Shock, a run of 3 always does.",
+      "text": "Through. Runs may Shock; harder on a Weakened foe.",
+      "reach": "through",
       "power": [
        0.26,
        0.63,
@@ -16517,14 +16703,19 @@
        0,
        0.5,
        1
-      ]
+      ],
+      "payoff": {
+       "status": "weaken",
+       "bonus": 0.5
+      }
      },
      {
       "id": "guard",
       "name": "Guard",
       "icon": "skill_iron_skin",
       "dye": 8833245,
-      "text": "Softens the next blow; a run of 3 also Weakens.",
+      "text": "Near. Softens a blow; a run of 3 Weakens; harder if Shocked.",
+      "reach": "near",
       "power": [
        0.18,
        0.44,
@@ -16545,7 +16736,11 @@
        0,
        0,
        1
-      ]
+      ],
+      "payoff": {
+       "status": "shock",
+       "bonus": 0.5
+      }
      },
      {
       "id": "shout",
@@ -16569,9 +16764,11 @@
      {
       "id": "sunder",
       "name": "Sunder",
+      "book": "sunder",
       "icon": "skill_sunder",
-      "dye": 14701898,
-      "text": "A run of 2 may Expose the foe, a run of 3 always does.",
+      "dye": 15040424,
+      "text": "Near. A run of 2 may Expose the foe, a run of 3 always does.",
+      "reach": "near",
       "power": [
        0.24,
        0.58,
@@ -16592,9 +16789,11 @@
      {
       "id": "bash",
       "name": "Bash",
+      "book": "shield_bash",
       "icon": "skill_shield_bash",
       "dye": 10325976,
-      "text": "Blunt. A run pushes the foe's cast back 1.5 or 3.5 s.",
+      "text": "Near, Blunt. A run pushes the foe's cast back 1.5 or 3.5 s.",
+      "reach": "near",
       "power": [
        0.22,
        0.52,
@@ -16606,6 +16805,82 @@
        1.5,
        3.5
       ]
+     },
+     {
+      "id": "rend",
+      "name": "Rend",
+      "icon": "bk_rend",
+      "dye": 16172982,
+      "text": "Near. Runs may Bleed the foe; harder on an Exposed foe.",
+      "reach": "near",
+      "power": [
+       0.26,
+       0.63,
+       1.15
+      ],
+      "status": "bleed",
+      "turns": [
+       3,
+       3,
+       3
+      ],
+      "odds": [
+       0,
+       0.5,
+       1
+      ],
+      "payoff": {
+       "status": "expose",
+       "bonus": 0.5
+      }
+     },
+     {
+      "id": "iron_skin",
+      "name": "Iron Skin",
+      "book": "iron_skin",
+      "icon": "bk_iron_skin",
+      "dye": 14067578,
+      "text": "Near. Runs of 2 or 3 harden you; harder on a Weakened foe.",
+      "reach": "near",
+      "power": [
+       0.18,
+       0.44,
+       0.82
+      ],
+      "status": "iron_skin",
+      "self": true,
+      "turns": [
+       1,
+       1,
+       2
+      ],
+      "odds": [
+       0,
+       0.65,
+       1
+      ],
+      "payoff": {
+       "status": "weaken",
+       "bonus": 0.5
+      }
+     },
+     {
+      "id": "rally",
+      "name": "Rallying Roar",
+      "book": "rallying_roar",
+      "icon": "skill_rallying_roar",
+      "dye": 10475658,
+      "text": "Heals a little; runs of 2-3 drop 1-2 of your first kind.",
+      "heal": [
+       0.02,
+       0.05,
+       0.08
+      ],
+      "bring": [
+       0,
+       1,
+       2
+      ]
      }
     ],
     "specials": [
@@ -16613,7 +16888,8 @@
       "id": "breaker",
       "name": "Breaker",
       "icon": "skill_skull_splitter",
-      "text": "A big hit and a short shield; 50% harder if Exposed.",
+      "text": "Near. A big hit and a short shield; 50% harder if Exposed.",
+      "reach": "near",
       "pattern": [
        3,
        1,
@@ -16632,7 +16908,8 @@
       "id": "warbreaker",
       "name": "Warbreaker",
       "icon": "skill_titans_wrath",
-      "text": "A big hit: 35% harder at half HP or less, 50% if Exposed.",
+      "text": "Through. A big hit: 35% harder at half HP, 50% if Exposed.",
+      "reach": "through",
       "pattern": [
        1,
        3,
@@ -16646,6 +16923,34 @@
        "status": "expose",
        "bonus": 0.5
       }
+     },
+     {
+      "id": "earthshaker",
+      "name": "Earthshaker",
+      "book": "earthshaker",
+      "icon": "skill_earthshaker",
+      "text": "Through, Blunt. Weakens them; the cast back 2 s.",
+      "reach": "through",
+      "pattern": [
+       2,
+       1,
+       2
+      ],
+      "power": [
+       1.4
+      ],
+      "blunt": true,
+      "status": "weaken",
+      "turns": [
+       2
+      ],
+      "delay": [
+       2
+      ],
+      "payoff": {
+       "status": "chill",
+       "bonus": 0.5
+      }
      }
     ],
     "weapons": [
@@ -16654,9 +16959,10 @@
       "name": "Sword",
       "item": "training_sword",
       "icon": "sword",
-      "text": "A run of 3 hits 15% harder.",
+      "text": "Swings go through. A run of 3 hits 15% harder.",
+      "reach": "through",
       "swing": 2.3,
-      "power": 0.26,
+      "power": 0.36,
       "run": 3,
       "bonus": 0.15
      },
@@ -16665,11 +16971,24 @@
       "name": "Axe",
       "item": "briar_axe",
       "icon": "claw",
-      "text": "Slow, heavy swings. A run of 2 hits 50% harder.",
+      "text": "Near. Slow, heavy swings. A run of 2 hits 50% harder.",
+      "reach": "near",
       "swing": 3,
-      "power": 0.3,
+      "power": 0.38,
       "run": 2,
       "bonus": 0.5
+     },
+     {
+      "id": "maul",
+      "name": "Maul",
+      "item": "iron_maul",
+      "icon": "skill_heavy_strike",
+      "text": "Near, Blunt. A run of 3 also pushes the cast back 1 s.",
+      "reach": "near",
+      "swing": 3,
+      "power": 0.475,
+      "blunt": true,
+      "delay": 1
      }
     ],
     "start": {
@@ -16718,6 +17037,7 @@
     ]
    },
    "mage": {
+    "hits": 1.07,
     "points": {},
     "kinds": [
      {
@@ -16725,7 +17045,8 @@
       "name": "Fire",
       "icon": "skill_ember_bolt",
       "dye": 16748900,
-      "text": "Fire. A run of 2 may Burn, a run of 3 always does.",
+      "text": "Fire, far. Runs may Burn; harder on a Weakened foe.",
+      "reach": "far",
       "power": [
        0.26,
        0.63,
@@ -16742,14 +17063,19 @@
        0,
        0.5,
        1
-      ]
+      ],
+      "payoff": {
+       "status": "weaken",
+       "bonus": 0.5
+      }
      },
      {
       "id": "wind",
       "name": "Wind",
       "icon": "skill_gale",
       "dye": 7789003,
-      "text": "Wind. A run of 2 may Weaken, a run of 3 always does.",
+      "text": "Wind, through. Runs may Weaken; harder on a Chilled foe.",
+      "reach": "through",
       "power": [
        0.26,
        0.63,
@@ -16766,7 +17092,11 @@
        0,
        0.5,
        1
-      ]
+      ],
+      "payoff": {
+       "status": "chill",
+       "bonus": 0.5
+      }
      },
      {
       "id": "support",
@@ -16784,9 +17114,11 @@
      {
       "id": "frost",
       "name": "Frost",
+      "book": "frost_lance",
       "icon": "skill_frost_lance",
       "dye": 10274047,
-      "text": "Ice. A run of 2 may Chill, a run of 3 always does.",
+      "text": "Ice, far. Runs may Chill; harder on a Burning foe.",
+      "reach": "far",
       "power": [
        0.2,
        0.47,
@@ -16803,14 +17135,20 @@
        0,
        0.5,
        1
-      ]
+      ],
+      "payoff": {
+       "status": "burn",
+       "bonus": 0.5
+      }
      },
      {
       "id": "spark",
       "name": "Spark",
+      "book": "spark_chain",
       "icon": "skill_spark_chain",
       "dye": 13148927,
-      "text": "Energy, 2 to 4 hits. Every run brings the next block sooner.",
+      "text": "Energy, through, 2 to 4 hits; the next block comes sooner.",
+      "reach": "through",
       "power": [
        0.13,
        0.21,
@@ -16827,6 +17165,68 @@
        0.5,
        0.8
       ]
+     },
+     {
+      "id": "shadow_hex",
+      "name": "Shadow Hex",
+      "book": "shadow_hex",
+      "icon": "bk_shadow_hex",
+      "dye": 13220072,
+      "text": "Dark, far. Runs may rot the foe; harder on a Weakened foe.",
+      "reach": "far",
+      "power": [
+       0.26,
+       0.63,
+       1.15
+      ],
+      "element": "dark",
+      "status": "shadow_rot",
+      "turns": [
+       3,
+       3,
+       3
+      ],
+      "odds": [
+       0,
+       0.5,
+       1
+      ],
+      "payoff": {
+       "status": "weaken",
+       "bonus": 0.5
+      }
+     },
+     {
+      "id": "sunburst",
+      "name": "Sunburst",
+      "book": "sunburst",
+      "icon": "skill_sunburst",
+      "dye": 15246138,
+      "text": "Light, near. May make you Keen; a run of 3 brings another.",
+      "reach": "near",
+      "power": [
+       0.26,
+       0.63,
+       1.15
+      ],
+      "element": "light",
+      "status": "focus",
+      "self": true,
+      "turns": [
+       2,
+       2,
+       2
+      ],
+      "odds": [
+       0,
+       0.5,
+       1
+      ],
+      "echo": true,
+      "payoff": {
+       "status": "shadow_rot",
+       "bonus": 0.5
+      }
      }
     ],
     "specials": [
@@ -16834,7 +17234,8 @@
       "id": "firestorm",
       "name": "Firestorm",
       "icon": "skill_cataclysm",
-      "text": "A fire hit that Burns and Weakens the foe.",
+      "text": "Through. A fire hit that Burns and Weakens the foe.",
+      "reach": "through",
       "pattern": [
        1,
        2,
@@ -16857,7 +17258,8 @@
       "id": "icestorm",
       "name": "Icestorm",
       "icon": "el_ice",
-      "text": "An ice hit that Chills and Weakens the foe.",
+      "text": "Through. An ice hit that Chills and Weakens the foe.",
+      "reach": "through",
       "pattern": [
        1,
        2,
@@ -16867,6 +17269,7 @@
        1.6
       ],
       "element": "ice",
+      "with": "frost",
       "status": "chill",
       "turns": [
        3
@@ -16879,8 +17282,10 @@
      {
       "id": "meteor",
       "name": "Meteor",
+      "book": "meteor",
       "icon": "skill_meteor",
-      "text": "A big fire hit that Burns, and 1 s of Focus back.",
+      "text": "Near. A big fire hit that Burns, and 1 s of Focus back.",
+      "reach": "near",
       "pattern": [
        1,
        2,
@@ -16897,6 +17302,63 @@
       "focus": [
        1
       ]
+     },
+     {
+      "id": "tidal_wave",
+      "name": "Tidal Wave",
+      "book": "tidal_wave",
+      "icon": "bk_tidal_wave",
+      "text": "Water, through. Heals you, adds Regen; harder if Burning.",
+      "reach": "through",
+      "pattern": [
+       2,
+       3,
+       2
+      ],
+      "power": [
+       1.6
+      ],
+      "element": "water",
+      "heal": [
+       0.21
+      ],
+      "status": "regen",
+      "self": true,
+      "turns": [
+       2
+      ],
+      "payoff": {
+       "status": "burn",
+       "bonus": 0.5
+      }
+     },
+     {
+      "id": "thunderstorm",
+      "name": "Thunderstorm",
+      "book": "thunderstorm",
+      "icon": "skill_thunderstorm",
+      "text": "Energy, through. Four bolts that Shock; harder if Chilled.",
+      "reach": "through",
+      "pattern": [
+       2,
+       1,
+       2
+      ],
+      "power": [
+       0.5
+      ],
+      "hits": [
+       4
+      ],
+      "element": "energy",
+      "status": "shock",
+      "turns": [
+       2
+      ],
+      "payoff": {
+       "status": "chill",
+       "bonus": 0.5
+      }
      }
     ],
     "weapons": [
@@ -16905,9 +17367,10 @@
       "name": "Staff",
       "item": "worn_staff",
       "icon": "spark",
-      "text": "A bolt that lands brings the next block sooner.",
+      "text": "Near. A bolt that lands brings the next block sooner.",
+      "reach": "near",
       "swing": 2.4,
-      "power": 0.27,
+      "power": 0.22,
       "boltHaste": true
      },
      {
@@ -16915,10 +17378,22 @@
       "name": "Wand",
       "item": "briar_wand",
       "icon": "star",
-      "text": "Quick, light bolts. A Special drops 2 of your first kind.",
+      "text": "Near. Quick bolts. A Special drops 2 of your first kind.",
+      "reach": "near",
       "swing": 1.5,
-      "power": 0.24,
+      "power": 0.175,
       "burst": 2
+     },
+     {
+      "id": "orb",
+      "name": "Orb",
+      "item": "glass_orb",
+      "icon": "status_focus",
+      "text": "Near. A run of 3 or a Special gives 0.5 s of Focus back.",
+      "reach": "near",
+      "swing": 2.4,
+      "power": 0.385,
+      "focus": 0.5
      }
     ],
     "start": {
@@ -16967,6 +17442,7 @@
     ]
    },
    "rogue": {
+    "hits": 1.26,
     "points": {
      "dex": 2,
      "end": 3
@@ -16977,7 +17453,8 @@
       "name": "Poison",
       "icon": "skill_envenom",
       "dye": 11393387,
-      "text": "A light hit that may Poison; a run of 3 always does.",
+      "text": "Far. A light hit that may Poison; a run of 3 always does.",
+      "reach": "far",
       "power": [
        0.18,
        0.44,
@@ -17000,7 +17477,8 @@
       "name": "Cut",
       "icon": "skill_twin_cut",
       "dye": 16686974,
-      "text": "Hits 50% harder on a Poisoned or Exposed foe.",
+      "text": "Near. Hits 50% harder on a Poisoned or Exposed foe.",
+      "reach": "near",
       "power": [
        0.26,
        0.63,
@@ -17019,7 +17497,8 @@
       "name": "Trick",
       "icon": "skill_smoke_bomb",
       "dye": 13349102,
-      "text": "A light hit that may make you Evasive.",
+      "text": "Near. A light hit that may make you Evasive.",
+      "reach": "near",
       "power": [
        0.18,
        0.44,
@@ -17041,6 +17520,7 @@
      {
       "id": "bandage",
       "name": "Bandage",
+      "book": "bandage",
       "icon": "skill_bandage",
       "dye": 15787208,
       "text": "Heals you; a run of 2 or 3 adds Regen.",
@@ -17065,9 +17545,11 @@
      {
       "id": "knives",
       "name": "Knives",
+      "book": "fan_of_knives",
       "icon": "skill_fan_of_knives",
       "dye": 9678532,
-      "text": "2 to 5 small hits; every run brings the next block sooner.",
+      "text": "Through. 2 to 5 small hits; the next block comes sooner.",
+      "reach": "through",
       "power": [
        0.13,
        0.21,
@@ -17087,9 +17569,11 @@
      {
       "id": "expose",
       "name": "Expose",
+      "book": "expose_weakness",
       "icon": "skill_expose_weakness",
       "dye": 16760133,
-      "text": "A run of 2 may Expose the foe, a run of 3 always does.",
+      "text": "Near. A run of 2 may Expose the foe, a run of 3 always does.",
+      "reach": "near",
       "power": [
        0.22,
        0.52,
@@ -17106,6 +17590,92 @@
        0.6,
        1
       ]
+     },
+     {
+      "id": "hemorrhage",
+      "name": "Hemorrhage",
+      "book": "hemorrhage",
+      "icon": "bk_hemorrhage",
+      "dye": 15255768,
+      "text": "Near. A light hit that may Bleed; harder on a Marked foe.",
+      "reach": "near",
+      "power": [
+       0.18,
+       0.44,
+       0.82
+      ],
+      "status": "bleed",
+      "turns": [
+       3,
+       3,
+       3
+      ],
+      "odds": [
+       0.25,
+       0.65,
+       1
+      ],
+      "payoff": {
+       "status": "marked",
+       "bonus": 0.5
+      }
+     },
+     {
+      "id": "assassinate",
+      "name": "Assassinate",
+      "book": "assassinate",
+      "icon": "bk_assassinate",
+      "dye": 15916192,
+      "text": "Near. Runs may Mark the foe; harder on a Bleeding foe.",
+      "reach": "near",
+      "power": [
+       0.24,
+       0.58,
+       1.05
+      ],
+      "status": "marked",
+      "turns": [
+       2,
+       2,
+       2
+      ],
+      "odds": [
+       0,
+       0.5,
+       1
+      ],
+      "payoff": {
+       "status": "bleed",
+       "bonus": 0.5
+      }
+     },
+     {
+      "id": "sand_toss",
+      "name": "Sand Toss",
+      "icon": "bk_sand_toss",
+      "dye": 13215339,
+      "text": "Through. A light spray that may Blind; harder if Poisoned.",
+      "reach": "through",
+      "power": [
+       0.18,
+       0.44,
+       0.82
+      ],
+      "status": "blind",
+      "turns": [
+       2,
+       2,
+       3
+      ],
+      "odds": [
+       0.25,
+       0.65,
+       1
+      ],
+      "payoff": {
+       "status": "poison",
+       "bonus": 0.5
+      }
      }
     ],
     "specials": [
@@ -17113,7 +17683,8 @@
       "id": "ambush",
       "name": "Ambush",
       "icon": "skill_assassinate",
-      "text": "Hits harder on a Poisoned foe, then Poisons it.",
+      "text": "Near. Hits harder on a Poisoned foe, then Poisons it.",
+      "reach": "near",
       "pattern": [
        1,
        2,
@@ -17134,8 +17705,10 @@
      {
       "id": "death_mark",
       "name": "Death Mark",
+      "book": "death_mark",
       "icon": "skill_death_mark",
-      "text": "A big hit that Marks the foe and pushes its cast back 2 s.",
+      "text": "Near. A big hit; Marks the foe and pushes its cast back 2 s.",
+      "reach": "near",
       "pattern": [
        1,
        3,
@@ -17151,6 +17724,35 @@
       "delay": [
        2
       ]
+     },
+     {
+      "id": "shadowstep",
+      "name": "Shadowstep",
+      "book": "shadowstep",
+      "icon": "skill_shadowstep",
+      "text": "Dark, near. Evasive; the next 2 blocks drop now.",
+      "reach": "near",
+      "pattern": [
+       2,
+       1,
+       2
+      ],
+      "power": [
+       1
+      ],
+      "element": "dark",
+      "status": "evasive",
+      "self": true,
+      "turns": [
+       2
+      ],
+      "pull": [
+       2
+      ],
+      "payoff": {
+       "status": "marked",
+       "bonus": 0.5
+      }
      }
     ],
     "weapons": [
@@ -17159,11 +17761,26 @@
       "name": "Dagger",
       "item": "rusty_dagger",
       "icon": "fast",
-      "text": "Two strikes. A single block played brings the next sooner.",
+      "text": "Through. Two strikes; a single block brings the next sooner.",
+      "reach": "through",
+      "swing": 2.1,
+      "strikes": 2,
+      "power": 0.08,
+      "singleHaste": true
+     },
+     {
+      "id": "darts",
+      "name": "Darts",
+      "item": "darts",
+      "icon": "arrow",
+      "text": "Far. Two darts; one that lands may Poison (25%).",
+      "reach": "far",
       "swing": 2.1,
       "strikes": 2,
       "power": 0.15,
-      "singleHaste": true
+      "status": "poison",
+      "odds": 0.25,
+      "turns": 3
      }
     ],
     "start": {
@@ -17193,8 +17810,8 @@
      ],
      [
       {
-       "type": "kind",
-       "id": "knives"
+       "type": "weapon",
+       "id": "darts"
       },
       {
        "type": "special",

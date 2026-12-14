@@ -20,6 +20,7 @@ namespace Drakepg.Rules
             var levels = player.Level - 1;
             foreach (var key in Stat.Keys) player.Data.BaseStats[key] = cls.Stats[key] + (cls.Growth.TryGetValue(key, out var g) ? g : 0) * levels;
             player.Data.StatPoints = B.StatPointsPerLevel * levels;
+            player.PlaceStatPoints(); // back to the class's list (hand-placed points from older saves go)
             player.ClampVitals();
         }
 
@@ -82,20 +83,12 @@ namespace Drakepg.Rules
             return n;
         }
 
-        static readonly Dictionary<string, string[]> StatPlan = new Dictionary<string, string[]>
-        {
-            ["warrior"] = new[] { "str", "str", "end" },
-            ["mage"] = new[] { "int", "int", "end" },
-            ["rogue"] = new[] { "dex", "dex", "str" },
-        };
-
         public static void ApplyChapterStart(Player player, ChapterStart start)
         {
             var cls = player.Data.ClassId;
             AddLevels(player, start.Level - player.Level);
             Books.LearnLevelSkills(player); // a hero at this point of the story has read the level books by now (save v23)
-            var plan = StatPlan[cls];
-            for (int i = 0; player.Data.StatPoints > 0; i++) player.SpendStatPoint(plan[i % plan.Length]);
+            player.PlaceStatPoints();
             if (start.After != null) CompleteQuestChain(player, Db.Quest(start.After));
             var ids = new List<string>();
             if (start.Weapon != null && start.Weapon.TryGetValue(cls, out var w)) ids.Add(w);

@@ -419,7 +419,8 @@ namespace Drakepg
             {
                 this.player = player;
                 this.mode = mode;
-                this.stock = stock;
+                // Block fights have no MP: mana potions aren't sold (the ones he owns stay in the bag).
+                this.stock = BlockMode.Fights && stock != null ? stock.Where(id => !ItemUi.IsMana(Db.Item(id))).ToList() : stock;
                 this.onChange = onChange;
                 this.onRecall = onRecall;
                 Modal = new UiModal(W, H, title, () => { }, log: mode == "bag" ? "inventory" : "shop");
@@ -697,7 +698,9 @@ namespace Drakepg
                 var bars = Row(col, 60);
                 bars.style.marginBottom = 8;
                 Bar(bars, 12, Palette.Hp, "HP ", player.Hp, player.MaxHp, hpBefore);
-                Bar(bars, 44, Palette.Mp, "MP ", player.Mp, player.MaxMp, mpBefore);
+                // Block fights have no MP: only the HP bar.
+                if (BlockMode.Fights) bars.style.height = 28;
+                else Bar(bars, 44, Palette.Mp, "MP ", player.Mp, player.MaxMp, mpBefore);
                 hpBefore = mpBefore = null;
                 for (int i = 0; i < lines.Count; i++)
                 {
@@ -1334,7 +1337,7 @@ namespace Drakepg
                     ["Attack"] = r != null && r.Length > 1 ? Math.Round((r[0] + r[1]) / 2) : 0,
                     ["Defense"] = Math.Round(player.DefenseFor("melee") + player.DefenseFor("pierce") + player.DefenseFor("magic")),
                     ["Max HP"] = player.MaxHp,
-                    ["Max MP"] = player.MaxMp,
+                    ["Max MP"] = BlockMode.Fights ? 0 : player.MaxMp,
                     ["Crit %"] = Math.Round(player.CritChance * 1000) / 10,
                 };
             }
@@ -1385,6 +1388,7 @@ namespace Drakepg
                 {
                     Sfx.Play("levelup");
                     Ui.Toast($"Learned {skill.Name}!", Palette.TextMagic);
+                    BlockChoicePanel.SayIfBlock(player, skill);
                     if (Player.IsLevelBook(def.Id)) PlayLog.BookRead(skill.Id, "bag");
                 }
                 else

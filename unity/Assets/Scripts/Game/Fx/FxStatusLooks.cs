@@ -300,6 +300,12 @@ namespace Drakepg
 
             public StatusLooks(Transform parent) => this.parent = parent;
 
+            /// <summary>War Cry draws nothing here: the block fight's Shout has its own look (BlockKinds.cs); the turn fight keeps this one.</summary>
+            public bool OwnWarCry;
+
+            /// <summary>Evasive and Regen draw nothing here: the block fight draws its own on the hero (BlockKinds2.cs).</summary>
+            public bool OwnEvasive, OwnRegen, OwnIronSkin;
+
             /// <summary>
             /// The looks `side` should show for its statuses (id, harmful, color), in the order shown: harmful first,
             /// then helpful, the first MaxPerFighter that have a look. Standing at (x, feetY), body w x h, facing 1 = right.
@@ -1295,6 +1301,7 @@ namespace Drakepg
                 }
                 // The body, relative to the feet: the middle three fifths of its width, from the knees to the shoulders.
                 var body = new Rect(-w * 0.3f, -h * 0.85f, w * 0.6f, h * 0.65f);
+                if (OwnEvasive && id == "evasive" || OwnRegen && id == "regen" || OwnIronSkin && id == "iron_skin") return l;
                 if (PaperStatusLooks && PaperLook(l, id, color, k, fig)) return l;
                 switch (id)
                 {
@@ -1532,6 +1539,7 @@ namespace Drakepg
                         break;
                     }
                     case "war_cry":
+                        if (OwnWarCry) break;
                         if (WarCryStyle == 5 && AddShout(l)) break;
                         if (WarCryStyle == 2 && fig != null && AddOutline(l, 0, Design.Hex(color), 7 * Mathf.Max(0.7f, k), 0) != null) break;
                         if (WarCryStyle == 4)
