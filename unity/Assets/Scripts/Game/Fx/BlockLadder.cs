@@ -44,23 +44,31 @@ namespace Drakepg
             t.Squash = (s == 0 ? .3f : s == 1 ? 1f : 2.3f) * squash;
             t.Tilt = -(s == 0 ? 2 : s == 1 ? 8 : 17) * tilt;
             foreach (var k in t.Stuck) if (k.Knife) k.Wobble += 6 + 5 * s;
-            if (!front || s == 0)
+            // a double's freeze waits for its second beat (Beat2), so the frozen frame holds both shapes
+            if (!front || s < 2)
             {
                 Flash(t.Fig, s == 0 ? 18 : 30, flash);
                 return;
             }
             Fx.HitStop(LadStop[s] * Anim.Speed);
             Flash(t.Fig, 1, flash);
-            if (s == 1)
-            {
-                GameRoot.I.Shake(.1f, 3);
-                GameRoot.I.Kick(dir.x * 7, dir.y * 7);
-                return;
-            }
             GameRoot.I.Shake(.26f, 7);
             GameRoot.I.Kick(dir.x * 18, dir.y * 18);
             Punch(at);
             Wash(wash, .34f, .3f);
+        }
+
+        /// <summary>A double's second beat landing: the short freeze, a small shake, the camera knocked the blow's way
+        /// (the front only). False when the monster is gone (nothing more is drawn on it).</summary>
+        bool Beat2(Foe t, Blow b, long flash, Vector2 dir)
+        {
+            if (t.Fig == null || t.Fallen) return false;
+            if (b.Place != 0 || b.K != 0) return true;
+            Fx.HitStop(LadStop[1] * Anim.Speed);
+            Flash(t.Fig, 1, flash);
+            GameRoot.I.Shake(.1f, 3);
+            GameRoot.I.Kick(dir.x * 7, dir.y * 7);
+            return true;
         }
 
         /// <summary>The camera punched in toward the blow for the freeze, then eased back out (unless the fight's own
@@ -85,6 +93,9 @@ namespace Drakepg
         /// <summary>A wash of colour over the stage, under the figures, gone in `seconds`.</summary>
         void Wash(long color, float seconds, float alpha)
         {
+            // the options' soft or no flashes
+            alpha *= Saves.FlashScale;
+            if (alpha <= 0) return;
             var r = Take("sq", color, alpha, Design.Depth(Ground) - 200);
             Play(r, seconds, u =>
             {
@@ -198,13 +209,11 @@ namespace Drakepg
                     Sparks(x + 10, y, 5, StrikeCut, 22, 0xffe08a, 1000);
                     Anim.After(.075f, () =>
                     {
-                        if (t.Fig == null) return;
+                        if (!Beat2(t, b, 0xfff4dc, dir)) return;
                         Core(x + 6, y + 19, .55f, 0xffffff);
                         Sliver(x + 6, y + 19, .95f, 0xfff2c4, 0);
                         Slit(t, x + 10, y + 21, .7f, 1.8f, 1.2f, 0x3a1c16);
                         Sparks(x + 6, y + 19, 6, StrikeCut, 18, 0xffffff, 1150);
-                        GameRoot.I.Kick(dir.x * 6, dir.y * 6);
-                        Flash(t.Fig, 25, 0xfff4dc);
                         Sfx.Play("slash");
                     });
                     break;
@@ -290,12 +299,10 @@ namespace Drakepg
                     Fx.Dust(world, x - 16, Ground, 2, Design.Depth(Ground) + 1);
                     Anim.After(.075f, () =>
                     {
-                        if (t.Fig == null) return;
+                        if (!Beat2(t, b, 0xeaf6ff, up)) return;
                         Slab(x + 20, 1.12f, 0);
                         Core(x + 20, y - 30, .4f, 0xeaf6ff);
                         Fx.Dust(world, x + 20, Ground, 3, Design.Depth(Ground) + 1);
-                        GameRoot.I.Kick(0, -6);
-                        Flash(t.Fig, 25, 0xeaf6ff);
                         Sfx.Play("thud");
                     });
                     Scraps(x + 10, y, BitsOf(t), 7, -70, 40, 380);
@@ -387,11 +394,9 @@ namespace Drakepg
                     FlatRing(x, y, .42f, 0, 60, 0);
                     Anim.After(.075f, () =>
                     {
-                        if (t.Fig == null) return;
+                        if (!Beat2(t, b, 0xf0eaff, new Vector2(1, 0))) return;
                         FlatRing(x + 30, y + 6, .6f, 0, 90, 0);
                         Chevrons(x + 50, y, 2, .7f);
-                        GameRoot.I.Kick(7, 0);
-                        Flash(t.Fig, 25, 0xf0eaff);
                         Sfx.Play("thud");
                     });
                     Fx.Dust(world, t.X + 20, Ground, 3, Design.Depth(Ground) + 1);

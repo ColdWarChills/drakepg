@@ -1278,7 +1278,7 @@ namespace Drakepg
             };
             Looks["guard"] = new MoveLook
             {
-                Plays = "he draws back and shoves in (a blunt knock), then braces as a paper shield unfolds in front of him in two halves; it stays while the guard holds, cracks and flies apart on the blow it softens, folds shut if none comes",
+                Plays = "he draws back and shoves in (a blunt knock): one ice slab stands up at it, two slabs for two (a short freeze on the second), a tall shield out of the ground for three (a freeze, the camera in, a blue wash); then he braces as a paper shield unfolds in front of him in two halves; it stays while the guard holds, cracks and flies apart on the blow it softens, folds shut if none comes",
                 Owns = true,
                 LeadOf = n => GuardWind[Sz(n)] + GuardStrike,
                 Hero = (fx, t, n) => fx.GuardHero(t, n),
@@ -1318,7 +1318,7 @@ namespace Drakepg
             };
             Looks["bash"] = new MoveLook
             {
-                Plays = "he shoves in behind a paper shield; a flat round ring knocks on its face and it rocks back on its heels; a cast pushed back blows lavender chevrons off its head",
+                Plays = "he shoves in behind a paper shield; a flat violet ring races on from its face (two rings and chevrons for two, a short freeze on the second; for three a ring a third of the stage wide on the ground, a freeze, the camera in, a violet wash, it is flung and sits dazed under stars); a cast pushed back blows lavender chevrons off its head",
                 Owns = true,
                 LeadOf = n => ShoveWind[Sz(n)] + ShoveStrike,
                 Hero = (fx, t, n) => fx.BashHero(n),

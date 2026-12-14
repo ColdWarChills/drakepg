@@ -1110,7 +1110,7 @@ namespace Drakepg
             oldKnives = Looks.TryGetValue("knives", out var k) ? k : null;
             Looks["strike"] = new MoveLook
             {
-                Plays = "a glint on the raised blade, an arc behind the swing; a crescent cut, scraps, sparks, a cut mark; thrown back by the run",
+                Plays = "a glint on the raised blade; one: a small crescent cut; two: an arc behind the swing and two parallel cuts, a short freeze on the second; three: a long gold sweep a third of the stage wide, a freeze, the camera in, a gold wash, a burning scar and a gash on the ground (BlockLadder.cs)",
                 Owns = true,
                 LeadOf = n => SlashWind[Sz(n)] + SlashStrike,
                 Hero = (fx, t, n) => fx.SlashHero(n),
