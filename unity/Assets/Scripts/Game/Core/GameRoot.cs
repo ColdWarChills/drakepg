@@ -78,8 +78,8 @@ namespace Drakepg
         /// </summary>
         void Start()
         {
-            // Keep the title for explicit modes and automated campaign runs.
-            if (!Application.isBatchMode && !BlockMode.On && !Array.Exists(Environment.GetCommandLineArgs(),
+            // Keep the title for explicit modes, automated campaign runs and the editor's switch (menu Drakepg, Start at the title).
+            if (!Application.isBatchMode && !BlockMode.On && !StartAtTitle && !Array.Exists(Environment.GetCommandLineArgs(),
                 arg => arg == "-title" || arg == "-selftest" || arg == "-runTests"))
             {
                 Go(new BlockBattleScreen(OpeningRun.Wood), 0);
@@ -87,6 +87,14 @@ namespace Drakepg
             }
             if (!BootSplash.Begin(() => StartCoroutine(TitleNextFrame()))) Go(new TitleScreen(), 0);
         }
+
+        /// <summary>The editor's switch (menu Drakepg, Start at the title; off by default): Play opens the Title, not the opening fight.</summary>
+        public const string StartAtTitleKey = "Drakepg.StartAtTitle";
+#if UNITY_EDITOR
+        public static bool StartAtTitle => UnityEditor.EditorPrefs.GetBool(StartAtTitleKey, false);
+#else
+        public static bool StartAtTitle => false;
+#endif
 
         IEnumerator TitleNextFrame()
         {

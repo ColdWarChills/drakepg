@@ -304,6 +304,49 @@ export const BLOCKS = {
     { id: 'scouts_horn', name: "Scout's Horn", icon: 'more', text: 'Every stop opens with a pair of your first kind.', extra: 2 },
     { id: 'echo_stone', name: 'Echo Stone', icon: 'mark', text: 'After a run of 3, the next block is the same kind.', rule: 'echo' },
   ],
+  // The opening (Rules/OpeningRun.cs): two stages the game starts in, played by a fixed mage (Heartwood Staff; Fire, Wind,
+  // Frost). Not the line rules above: monsters stream in. Each sets out far past the right edge and is in the line (hit by
+  // through and far shots, by place) from then on; the line holds at most `cap` (the front one and those on the way). The
+  // next sets out `every` s after the last group began, `packGap` s after the one before it in a pack, and at once while
+  // fewer than `least` are alive. The front one falling hands the front to the next at once (no walk-in): its cast starts
+  // then. `drop`: a block every this many s. `counter`: blocks a clean Defend deals. `reach`: as `reach` above, by place, for
+  // the opening only. `small`: a small one is drawn this size and hits this hard (`smallHit`). Each stage: `cast` scales
+  // every cast time; `start` monsters are in the line at the start; `hand` the first six blocks; `roster` in order, a `big`
+  // one with its `hp`, or a pack of `small` ones with theirs (`hps`). The fixed seed makes Retry deal the same fight.
+  stream: {
+    drop: 0.83, counter: 2, cap: 5, least: 2, every: 2.6, packGap: 0.55, small: 0.7, smallHit: 0.5,
+    reach: { through: [1, 0.6, 0.35, 0.25, 0.2], far: [[1], [1, 0.5], [1, 0.5, 0.5]], farSpecial: [1, 1, 1, 1, 1] },
+    stages: {
+      wood: {
+        name: 'Thornwood', art: 'bg_wave_wood', seed: 556, cast: 0.65, hit: 1.6, start: 3, hand: [1, 1, 2, 1, 3, 2],
+        roster: [
+          { big: 'thornback_boar', hp: 290 },
+          { small: ['hedge_pixie', 'hedge_pixie', 'hedge_pixie'], hps: [5, 5, 5] },
+          { big: 'bramble_bandit', hp: 290 },
+          { small: ['mossling', 'mossling', 'mossling'], hps: [18, 18, 18] },
+          { big: 'barkshell_beetle', hp: 290 },
+          { small: ['hedge_pixie', 'mossling', 'hedge_pixie'], hps: [14, 18, 14] },
+          { big: 'thornback_boar', hp: 310 },
+          { small: ['mossling', 'hedge_pixie', 'mossling', 'hedge_pixie'], hps: [34, 30, 34, 30] },
+          { big: 'bramble_bandit', hp: 340 },
+        ],
+      },
+      bridge: {
+        name: 'The bridge', art: 'bg_wave_bridge', seed: 811, cast: 0.55, hit: 1.75, start: 3, hand: [1, 1, 2, 1, 3, 2],
+        roster: [
+          { big: 'bramble_bandit', hp: 310 },
+          { small: ['hedge_pixie', 'hedge_pixie', 'mossling'], hps: [14, 14, 18] },
+          { big: 'thornback_boar', hp: 340 },
+          { small: ['ash_imp', 'ash_imp', 'ash_imp'], hps: [16, 16, 16] },
+          { big: 'barkshell_beetle', hp: 340 },
+          { small: ['mossling', 'hedge_pixie', 'mossling'], hps: [34, 30, 34] },
+          { big: 'hedge_troll', hp: 390 },
+          { small: ['ash_imp', 'hedge_pixie', 'ash_imp', 'mossling'], hps: [40, 36, 40, 42] },
+          { big: 'bramble_bandit', hp: 390 },
+        ],
+      },
+    },
+  },
   roads: {
     thornwood: {
       name: 'Thornwood', potions: 3,

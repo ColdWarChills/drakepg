@@ -28,8 +28,30 @@ namespace Drakepg.Rules
         public readonly BlockData Rules = Db.Data.Blocks;
         /// <summary>The build in play.</summary>
         public readonly BlockBuild Kit;
+        /// <summary>The opening's stage (null in every other fight): its monsters stream in (BlockData.Stream, OpeningRun).</summary>
         public readonly OpeningRun RunStage;
-        public int Wave => RunStage == null ? 1 : Math.Min(RunStage.Waves, 1 + Beaten / OpeningRun.Pack);
+        /// <summary>The opening's numbers (null in every other fight).</summary>
+        public BlockStream Stream => RunStage?.Stream;
+        /// <summary>The opening's monsters as they set out, in the Chain's order (null in every other fight).</summary>
+        public readonly IReadOnlyList<OpeningRun.Spawn> Spawns;
+        readonly Dictionary<MonsterDef, OpeningRun.Spawn> spawnOf = new Dictionary<MonsterDef, OpeningRun.Spawn>();
+        /// <summary>The opening: one of the small ones (drawn smaller, a light blow).</summary>
+        public bool IsSmall(MonsterDef def) => def != null && spawnOf.TryGetValue(def, out var s) && s.Small;
+        /// <summary>How big a monster is drawn: a small one of the opening Stream.Small, every other 1.</summary>
+        public double SizeOf(MonsterDef def) => IsSmall(def) ? Stream.Small : 1;
+        /// <summary>Its place in the Chain (the opening's roster), -1 if none.</summary>
+        public int IndexOf(MonsterDef def) => spawnOf.TryGetValue(def, out var s) ? s.Index : -1;
+        /// <summary>Seconds until the next monster sets out (the opening; it may wait for room in the line).</summary>
+        public double SetOutIn => setOut;
+        double setOut;
+        /// <summary>
+        /// Every monster killed, in order: its place in the Chain, what dealt the killing damage ("1", "2", "3": a played run
+        /// of that size, "gold": a single that fired as a triple, "special", "swing", "tick"), and how many plays, swings or
+        /// ticks hurt it in all (1: it fell to the first thing that touched it).
+        /// </summary>
+        public readonly List<(int index, string cause, int touches, double real)> Kills = new List<(int, string, int, double)>();
+        readonly Dictionary<Battle, int> touches = new Dictionary<Battle, int>();
+        string cause = "tick";
         /// <summary>The cast times of the monster in front (its own, or the rule for a monster with none: BlockData.EncounterOf).</summary>
         public BlockEncounter Encounter => Rules.EncounterOf(Enemy.Def);
         /// <summary>The room the fight is drawn in.</summary>
@@ -65,7 +87,7 @@ namespace Drakepg.Rules
         public bool SecondHalf { get; private set; }
         public double Real, Time, SlowTime, Focus, Lock, Drop, Swing, Cast, Rest, Cover, Shield, Guard, GuardFactor,
             PotionRest, PocketRest;
-        public double DropTime => RunStage != null ? .83 : SecondHalf ? Rules.FastDrop : Rules.Drop;
+        public double DropTime => RunStage != null ? Stream.Drop : SecondHalf ? Rules.FastDrop : Rules.Drop;
         /// <summary>How fast the cast fills: a boss's second half, and statuses with a block-fight Cast (Chill: 20% slower).</summary>
         public double CastSpeed => (SecondHalf ? Rules.FastCast : 1) * Math.Max(.1, 1 + BlockMod("enemy", s => s.Cast));
         /// <summary>The sum of a block-fight status number over the statuses a side carries (the enemy side: the one in front).</summary>
@@ -141,11 +163,13 @@ namespace Drakepg.Rules
 
         /// <summary>A chain of monsters fought one after another by this hero (HP and potions are on the Player).</summary>
         public BlockFight(Player hero, BlockBuild build, IReadOnlyList<MonsterDef> chain, IRng rolls = null,
-            bool board = false, string room = null, OpeningRun openingRun = null)
+            bool board = false, string room = null, OpeningRun openingRun = null, IReadOnlyList<OpeningRun.Spawn> spawns = null)
         {
             if (chain == null || chain.Count == 0) throw new ArgumentException("A block fight needs a monster");
             Board = board;
             RunStage = openingRun;
+            Spawns = spawns;
+            if (spawns != null) foreach (var s in spawns) spawnOf[s.Def] = s;
             rng = rolls ?? new SystemRng();
             Kit = build;
             Link = BlockLink.For(hero.Weapon);
@@ -158,7 +182,12 @@ namespace Drakepg.Rules
             Battle = new Battle(hero, chain[0], new BlockDice(rng));
             line.Add(Battle);
             nextIn = 1;
-            Fill(false);
+            if (RunStage == null) Fill(false);
+            else
+            {
+                while (line.Count < Math.Min(Stream.Cap, RunStage.Def.Start) && nextIn < Chain.Count) SetOut(false);
+                setOut = nextIn < Chain.Count ? GapBefore(nextIn) : 0;
+            }
             Focus = Rules.Focus;
             StartCast();
             Arrive(false);
@@ -169,6 +198,13 @@ namespace Drakepg.Rules
             for (int i = 0; i < count - extra; i++) row.Add(Draw());
             Next = Draw();
             for (int i = 0; i < extra; i++) row.Add(1);
+            // The opening's first hand is in its data (Retry deals the same).
+            var hand = RunStage?.Def.Hand;
+            if (hand != null && hand.Length > 0)
+            {
+                row.Clear();
+                row.AddRange(hand.Take(Rules.Slots));
+            }
         }
 
         int Draw()
@@ -248,6 +284,7 @@ namespace Drakepg.Rules
                 PocketRest = Rules.PocketRest;
             }
             Specials++;
+            cause = "special";
             OnSpecial();
             Resolve(Kit.Special, 1, true);
             // The weapon's burst: a Special drops blocks of the first kind at once (from outside the bag; a full row loses them).
@@ -272,6 +309,7 @@ namespace Drakepg.Rules
             var move = Kit.Kinds[kind - 1];
             bool linked = size == 1 && Lights(start);
             NotePlay(kind, size, linked);
+            cause = linked ? "gold" : size.ToString();
             row.RemoveRange(start, size);
             CheckRemainder(size);
             Runs[size]++;
@@ -330,9 +368,12 @@ namespace Drakepg.Rules
                             e.ShellLeft = --b.Shell;
                         e.Place = place;
                         Events.Add(e);
+                        if (e.Damage > 0) touched.Add(b);
                     }
                 }
             }
+            foreach (var b in touched) touches[b] = (touches.TryGetValue(b, out int tn) ? tn : 0) + 1;
+            touched.Clear();
             if (move.Heal != null && move.Heal[n] > 0) Heal(JsMath.Round(Hero.MaxHp * move.Heal[n] * scale), move.Name);
             if (move.Guard != null) { Guard = Rules.GuardTime; GuardFactor = move.Guard[n]; }
             if (big && move.Shield) Shield = Rules.Shield;
@@ -395,6 +436,8 @@ namespace Drakepg.Rules
             Fell();
         }
 
+        readonly HashSet<Battle> touched = new HashSet<Battle>();
+
         void Apply(List<(Battle b, int place, double share)> targets, Apply status, string element)
         {
             if (status.Self)
@@ -419,7 +462,7 @@ namespace Drakepg.Rules
         public List<(Battle b, int place, double share)> Targets(string reach, int size, bool special)
         {
             var list = new List<(Battle, int, double)> { (Battle, 0, 1.0) };
-            var r = Rules.Reach;
+            var r = RunStage != null ? Stream.Reach : Rules.Reach;
             double[] shares = reach == "through" ? r.Through
                 : reach == "far" ? (special ? r.FarSpecial : r.Far[Math.Max(1, Math.Min(size, r.Far.Length)) - 1]) : null;
             if (shares == null) return list;
@@ -526,7 +569,7 @@ namespace Drakepg.Rules
             var move = Battle.Intent;
             CastTime = Healing ? Encounter.Cast : Encounter.Moves.TryGetValue(move.Name, out double time) ? time :
                 Heavy || move.Power == 0 ? Rules.QuickCast : Encounter.Cast;
-            if (RunStage != null) CastTime *= RunStage == OpeningRun.Wood ? .65 : .55;
+            if (RunStage != null) CastTime *= RunStage.Def.Cast;
         }
 
         void FinishCast()
@@ -548,7 +591,7 @@ namespace Drakepg.Rules
                 Events.Add(new BattleEvent { Kind = "clean" });
                 if (RunStage != null)
                 {
-                    int extra = Math.Min(2, Rules.Slots - row.Count);
+                    int extra = Math.Min(Stream.Counter, Rules.Slots - row.Count);
                     for (int i = 0; i < extra; i++) DropBlock();
                     if (extra > 0) Events.Add(new BattleEvent { Kind = "counter", Left = extra });
                 }
@@ -561,18 +604,38 @@ namespace Drakepg.Rules
         // Battle with the hero's statuses shared and the map fight's settings; its twist statuses wait for its arrival in front.
         void Fill(bool shown)
         {
-            int limit = RunStage == null ? Chain.Count : Wave * OpeningRun.Pack;
-            while (line.Count < 1 + Math.Max(0, Rules.Sight) && nextIn < limit)
-            {
-                var def = Chain[nextIn++];
-                var b = new Battle(Hero, def, new BlockDice(rng))
-                    { ZoneId = Battle.ZoneId, RewardScale = Battle.RewardScale, Tutorial = Battle.Tutorial };
-                held[b] = b.BlockHold();
-                b.BlockShare(Battle);
-                line.Add(b);
-                if (shown) Events.Add(new BattleEvent { Kind = "sight", Place = line.Count - 1, Move = def.Name, MoveId = def.Id,
-                    Left = Chain.Count - Beaten });
-            }
+            while (line.Count < 1 + Math.Max(0, Rules.Sight) && nextIn < Chain.Count) SetOut(shown);
+        }
+
+        // The next monster of the Chain joins the line at its back (the opening: it sets out, far past the right edge).
+        void SetOut(bool shown)
+        {
+            var def = Chain[nextIn++];
+            var b = new Battle(Hero, def, new BlockDice(rng))
+                { ZoneId = Battle.ZoneId, RewardScale = Battle.RewardScale, Tutorial = Battle.Tutorial };
+            held[b] = b.BlockHold();
+            b.BlockShare(Battle);
+            line.Add(b);
+            if (shown) Events.Add(new BattleEvent { Kind = "sight", Place = line.Count - 1, Move = def.Name, MoveId = def.Id,
+                Left = Chain.Count - Beaten });
+            if (RunStage != null) setOut = nextIn < Chain.Count ? GapBefore(nextIn) : 0;
+        }
+
+        double GapBefore(int index) => Spawns != null && index < Spawns.Count ? Spawns[index].Gap : Stream.Every;
+
+        // The opening's clock: the next sets out when its gap has passed and the line has room, at once while fewer than
+        // Least are alive.
+        void StreamOn(double dt)
+        {
+            setOut = Math.Max(0, setOut - dt);
+            while (nextIn < Chain.Count && line.Count < Stream.Cap && (setOut <= Epsilon || line.Count < Stream.Least))
+                SetOut(true);
+        }
+
+        void Killed(Battle b)
+        {
+            Kills.Add((IndexOf(b.Enemy.Def), cause, touches.TryGetValue(b, out int t) ? t : 0, Real));
+            touches.Remove(b);
         }
 
         // Monsters down: one behind the front counts as beaten at once and the line closes up ("fell", at its place); the one
@@ -587,6 +650,7 @@ namespace Drakepg.Rules
                 if (b.Enemy.Hp > 0) continue;
                 Beaten++;
                 FellOnWay++;
+                Killed(b);
                 clocks.RemoveAll(c => c.Owner == b);
                 held.Remove(b);
                 line.RemoveAt(i);
@@ -596,11 +660,12 @@ namespace Drakepg.Rules
             }
             if (Enemy.Hp > 0)
             {
-                if (any) Fill(true);
+                if (any && RunStage == null) Fill(true);
                 return any;
             }
             MonsterSeconds.Add(Real - arrivedReal);
             Beaten++;
+            Killed(Battle);
             var old = Battle;
             clocks.RemoveAll(c => c.Owner == old);
             if (Won)
@@ -609,17 +674,27 @@ namespace Drakepg.Rules
                 return true;
             }
             line.RemoveAt(0);
-            // A new wave has no survivor to promote. "next" creates the front on stage,
-            // then "sight" introduces only its followers, in the same order as the first deal.
-            bool wave = RunStage != null && line.Count == 0;
-            Fill(!wave);
+            if (RunStage != null)
+            {
+                // The opening: the next one is already on its way and takes the front where it stands (one sets out at once
+                // when none is). No walk-in: it can be hit now, and its cast starts now.
+                if (line.Count == 0) SetOut(true);
+                Battle = line[0];
+                SecondHalf = false;
+                WalkIn = WalkDuration = 0;
+                Cast = 0;
+                StartCast();
+                Events.Add(new BattleEvent { Kind = "next", Move = Enemy.Def.Name, MoveId = Enemy.Def.Id, Left = Chain.Count - Beaten });
+                Arrive(true);
+                return true;
+            }
+            Fill(true);
             Battle = line[0];
             SecondHalf = false;
-            WalkIn = WalkDuration = RunStage != null && !wave ? .72 : Rules.WalkIn;
+            WalkIn = WalkDuration = Rules.WalkIn;
             Cast = 0;
             StartCast();
             Events.Add(new BattleEvent { Kind = "next", Move = Enemy.Def.Name, MoveId = Enemy.Def.Id, Left = Chain.Count - Beaten });
-            if (wave) ShowFollowers();
             if (!Walking) Arrive(true);
             return true;
         }
@@ -696,9 +771,11 @@ namespace Drakepg.Rules
                     int place = c.Owner == null ? 0 : Math.Max(0, line.IndexOf(b));
                     if (c.Status.Tick > 0)
                     {
+                        cause = "tick";
                         var e = b.BlockTick(c.Side, c.Status, c.Side == "enemy" && c.Status.Element == null ? Plain(b, null) : 1);
                         e.Place = place;
                         Events.Add(e);
+                        if (c.Side == "enemy" && e.Damage > 0) touches[b] = (touches.TryGetValue(b, out int tn) ? tn : 0) + 1;
                     }
                     if ((c.Status.Def.Regen ?? 0) != 0)
                     {
@@ -784,6 +861,7 @@ namespace Drakepg.Rules
         void Step(double dt)
         {
             Time += dt;
+            if (RunStage != null) StreamOn(dt);
             if (Walking)
             {
                 WalkIn = Down(WalkIn, dt);
@@ -808,6 +886,7 @@ namespace Drakepg.Rules
                 if (Swing + Epsilon >= Kit.Swing)
                 {
                     Swing -= Kit.Swing;
+                    cause = "swing";
                     var w = Kit.Weapon;
                     for (int i = 0; i < Kit.Strikes && !Over && Enemy.Hp > 0; i++)
                         foreach (var (b, place, share) in Targets(w.Reach, w.Reach == "far" ? 2 : 1, false))
@@ -816,6 +895,7 @@ namespace Drakepg.Rules
                             var e = b.BlockStrike(Hero.Weapon?.Name ?? w.Name, null, Kit.Power * share * Plain(b, null), null, true, w.Blunt);
                             e.Place = place;
                             Events.Add(e);
+                            if (e.Damage > 0) touches[b] = (touches.TryGetValue(b, out int tn) ? tn : 0) + 1;
                             if (place == 0 && w.BoltHaste && e.Kind == "hit") Drop += Rules.Haste;
                             // The weapon's own status (Darts: Poison), rolled for each strike that lands, on the monster it hit.
                             if (w.Status != null && e.Kind == "hit" && b.Enemy.Hp > 0)

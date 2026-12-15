@@ -269,6 +269,8 @@ namespace Drakepg
         /// <summary>The run's stride (null: no run, or it never touches the ground).</summary>
         public DollStride RunStride => stride;
         public bool Walking => phase == Phase.Run;
+        /// <summary>Standing with no move or walk under way (a walk may start without cutting a move short).</summary>
+        public bool Resting => phase == Phase.Idle;
 
         /// <summary>Cross-fades between standing and walking (s).</summary>
         public const float StartFade = 0.12f, StopFade = 0.15f;

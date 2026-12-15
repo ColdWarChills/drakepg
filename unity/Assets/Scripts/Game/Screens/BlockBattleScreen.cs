@@ -254,7 +254,8 @@ namespace Drakepg
             if (key == shownPips) return;
             shownPips = key;
             pips.Clear();
-            if (n > 1)
+            // The opening's stream is too long for a pip each (16-18): its count is on the top strip ("5 of 17 down").
+            if (n > 1 && f.RunStage == null)
             {
                 const float size = 13, step = 19;
                 float x0 = 1244 - step * (n - 1) - size;
@@ -426,7 +427,7 @@ namespace Drakepg
             clock.text = $"{seconds / 60}:{seconds % 60:00}";
             if (wave != null)
             {
-                wave.text = $"{f.RunStage.Name}   ·   Wave {f.Wave}/{f.RunStage.Waves}";
+                wave.text = $"{f.RunStage.Name}   ·   {f.Beaten} of {f.Chain.Count} down";
                 if (waitingForPlay)
                 {
                     linkTag.text = "Click a group to start";
@@ -703,7 +704,7 @@ namespace Drakepg
                 var f = Fight;
                 var stage = f.RunStage;
                 bool next = f.Won && stage == OpeningRun.Wood;
-                var card = Sheet(f.Won ? stage.Name + " cleared" : $"Fell in wave {f.Wave}", 328);
+                var card = Sheet(f.Won ? stage.Name + " cleared" : $"Fell in {stage.Name}", 328);
                 bool previous = bestTimes.TryGetValue(stage, out double best);
                 if (f.Won && (!previous || f.Real < best)) bestTimes[stage] = f.Real;
                 string record = previous && f.Won && f.Real < best ? $"New best    ·    Was {best:0.0}s" :

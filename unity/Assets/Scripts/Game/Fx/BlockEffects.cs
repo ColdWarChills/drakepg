@@ -130,6 +130,12 @@ namespace Drakepg
             public VisualElement Bar, Fill, Marks;
             public string MarkIds;
             public float AlphaNow = 1;
+            /// <summary>The opening: its place on the road (design px of the world; the screen shows it at W minus the road's scroll).</summary>
+            public float W;
+            /// <summary>The opening: it has stood in front (its bar stays off while it falls).</summary>
+            public bool WasFront;
+            /// <summary>The opening: a limp in its walk once it is hurt (0-1, eased).</summary>
+            public float Limp;
         }
 
         // ------------------------------------------------------------------ the line (BlockFight.Line)
@@ -161,7 +167,7 @@ namespace Drakepg
         readonly float[] gaps = new float[9], lows = new float[9], used = new float[9];
         float SlotX(float slot)
         {
-            if (slot <= 0 || lineUp.Count == 0) return Target - closing;
+            if (slot <= 0 || lineUp.Count == 0) return Target;
             float prev = FoeWidth(lineUp[0]), full = 0, room = 0;
             int sight = Mathf.Min(lineUp.Count - 1, 2);
             for (int i = 1; i < 9; i++)
@@ -188,7 +194,7 @@ namespace Drakepg
                 need -= take;
                 if (i == sight && gaps[i] > lows[i]) k = (used[i] - lows[i]) / (gaps[i] - lows[i]);
             }
-            float x = Target - closing;
+            float x = Target;
             for (int i = 1; i < 9; i++)
             {
                 float gap = i <= sight ? used[i] : lows[i] + (gaps[i] - lows[i]) * k;
@@ -256,7 +262,10 @@ namespace Drakepg
             ui.Add(barLayer);
             foe = MakeFoe(f.Enemy.Def);
             foe.Battle = f.Battle;
+            foe.W = Target;
+            foe.WasFront = true;
             lineUp.Add(foe);
+            startW = Target;
             if (f.Enemy.Def.Boss)
                 Props.Glow(world, Target, Ground - 145, Design.Hex(0xd0f89d, .24f), 10, 9, Design.Depth(Ground) - 2);
             Warm();
@@ -312,7 +321,8 @@ namespace Drakepg
         {
             var t = new Foe { Def = def };
             t.Fig = Figure.Create(world, Target, Ground, def.Look, -1);
-            t.Fig.SetScale(Mathf.Min(1, (end ? 320 : 268) / Mathf.Max(1, t.Fig.TopY)));
+            // the opening's small ones are drawn small from the start (their size never changes)
+            t.Fig.SetScale(Mathf.Min(1, (end ? 320 : 268) / Mathf.Max(1, t.Fig.TopY)) * (float)f.SizeOf(def));
             t.Scale = t.Fig.transform.localScale.y;
             t.Fig.SetLight(light);
             t.Fig.EnableBend();
@@ -423,7 +433,7 @@ namespace Drakepg
             t.Squash = Mathf.MoveTowards(t.Squash, 0, dt * 5);
             t.Tilt = Mathf.MoveTowards(t.Tilt, 0, dt * 60 * pace);
             float y = Ground;
-            if (marching) y -= Mathf.Abs(Mathf.Sin(walkClock * 10)) * 6;
+            if (marching) y -= Mathf.Abs(Mathf.Sin(walkClock * 9.5f)) * 8;
             // Only for this walk-in: once it is in place it stays (its own death never walks it back off).
             if (!f.Walking) t.Walks = false;
             if (f.Walking && t.Walks)
@@ -431,7 +441,7 @@ namespace Drakepg
                 // The walk-in on the rules' clock (so slow time and pause hold it): off the right edge until EnterAt, then
                 // in at a walk with a little hop per stride, easing onto its place as the walk-in ends.
                 float rule = (float)f.WalkDuration, gone = rule - (float)f.WalkIn;
-                float start = f.RunStage != null && !enteringWave ? .15f : EnterAt;
+                float start = EnterAt;
                 float u = Mathf.Clamp01((gone - start) / Mathf.Max(.05f, rule - start));
                 // Eased in and out from where it stood (behind, or past the edge): still there while the fallen one goes up in its puff.
                 t.Slot = Mathf.Lerp(t.From, 0, u * u * (3 - 2 * u));
@@ -441,7 +451,7 @@ namespace Drakepg
             }
             t.ShoveAge += dt;
             t.ShoveNow = ShoveAt(t);
-            float x = SlotX(t.Slot) + t.Off + 10 * t.Recoil * Mathf.Sin(t.Recoil * 15)
+            float x = (Opening ? t.W - cam : SlotX(t.Slot) + t.Off) + 10 * t.Recoil * Mathf.Sin(t.Recoil * 15)
                       + 70 * Mathf.Sin(Mathf.Min(1, t.Knock) * Mathf.PI * .5f) * t.Knock + t.ShoveNow;
             float squash = .1f * t.Squash;
             Approach(t, dt, ref x, ref y, ref squash);
@@ -731,7 +741,7 @@ namespace Drakepg
                         Sfx.Play("equip");
                         break;
                     case "clean":
-                        if (f.RunStage != null) repelled = true;
+                        if (Opening) repelled = true;
                         if (Printed) Sheet("Crystal", home + 60, chest, 235, .31f);
                         Fx.Deflect(world, home + 45, chest, -1, 0x95edff);
                         Fan(home, chest, 0x9df6ff, 10);
@@ -850,11 +860,29 @@ namespace Drakepg
             // A hit that did nothing says why, never a bare "0": the foe's resist ate it. Further down the line, smaller.
             string said = e.Absorbed ? "Absorbed" : e.Damage >= .5 ? e.Damage.ToString("0") : "Resisted";
             bool back = e.Place > 0;
+            float jx = (lane++ % 3 - 1) * 42;
+            x = PastEdge(x, ref y, ref jx, ref said);
             Ui.FloatText(x, y - 28, said, e.Crit ? Design.Hex(0xffca49) : Felt.Cream,
                 said.Length > 4 ? 27 : back ? (e.Crit ? 30 : 25) : big || e.Crit ? 43 : 31, said.Length > 4 ? null : e.Payoff != null ? Db.Status(e.Payoff)?.Name ?? e.Payoff : e.Crit ? "Critical" : null,
-                207, (lane++ % 3 - 1) * 42);
+                207, jx);
             if (!back) Sfx.Play(big || e.Crit ? "crit" : !ranged ? "slash" : "hit");
         }
+
+        // A hit on one still past the right edge (the opening's stream): its number shows at the edge, pointing on.
+        // Numbers at the edge close together stack upward instead of on top of each other.
+        float PastEdge(float x, ref float y, ref float jitter, ref string said)
+        {
+            if (!Opening || x < Design.Width - 40) return x;
+            said += " \u203a";
+            if (Time.time - edgeAt > .7f) edgeStack = 0;
+            edgeAt = Time.time;
+            y -= 34 * (edgeStack++ % 4);
+            jitter = 0;
+            return Design.Width - 62;
+        }
+
+        float edgeAt = -9;
+        int edgeStack;
 
         // The player's hits after the run at `i`, up to the next run (a knife run's count, for its spread and its last).
         static int HitsAfter(List<BattleEvent> events, int i, int place)
@@ -888,9 +916,12 @@ namespace Drakepg
             float size = said.Length > 4 ? 27 : small ? 27 : NumberOf[b.S] + (e.Crit ? 6 : 0);
             // further down the line, a smaller number
             if (b.Place > 0) size = Mathf.Round(size * (1 - .14f * b.Place));
-            Ui.FloatText(t.X, y - 40 - 8 * b.S, said, e.Crit ? Design.Hex(0xffca49) : Felt.Cream, size,
+            if (b.Place > 0 && Opening) size = Mathf.Max(20, size);
+            float ny = y, jx = (lane++ % 3 - 1) * 42;
+            float nx = PastEdge(t.X, ref ny, ref jx, ref said);
+            Ui.FloatText(nx, ny - 40 - 8 * b.S, said, e.Crit ? Design.Hex(0xffca49) : Felt.Cream, size,
                 said.Length > 4 ? null : e.Payoff != null ? Db.Status(e.Payoff)?.Name ?? e.Payoff : e.Crit ? "Critical" : null,
-                207, (lane++ % 3 - 1) * 42);
+                207, jx);
             if (!b.Last || b.Place > 0) return;
             if (Printed && e.Damage > 0) Sfx.Play(b.Big || e.Crit ? "paper_crush" : "paper_light");
             else Sfx.Play(b.Big || e.Crit ? "crit" : look == LookOf("fire") ? "explode" : "slash");
@@ -937,7 +968,7 @@ namespace Drakepg
         // The next monster has arrived (the rules' walk-in is over): it lands with dust and a thud.
         void Arrived(Foe t)
         {
-            if (!landed) return;
+            if (!landed || Opening) return;
             t.Off = 0;
             t.Slot = t.Goal = 0;
             t.Lean = 0;
@@ -976,16 +1007,27 @@ namespace Drakepg
             windLean = 0;
             // The one behind steps up into its place (one from past the edge when none stood behind).
             lineUp.Remove(t);
-            if (f.RunStage != null) PromoteOpening();
             if (lineUp.Count == 0)
             {
                 var n = MakeFoe(f.Enemy.Def);
                 n.Battle = f.Battle;
+                if (Opening) n.W = SetOutW(n);
                 lineUp.Add(n);
                 n.Off = EdgeOff(n, 0);
-                n.Fig.SetFeet(SlotX(0) + n.Off, Ground);
+                n.Fig.SetFeet(Opening ? n.W - cam : SlotX(0) + n.Off, Ground);
             }
             foe = lineUp[0];
+            if (Opening)
+            {
+                // No walk-in: the next one carries on from where it stands; the fallen one is in its way until it goes down.
+                dying.Add(t);
+                HoldRoad(t);
+                PromoteOpening();
+                Unbar(foe);
+                float w0 = BlockLooks.Old ? Mathf.Min(after, .3f) : after + .02f;
+                Anim.After(w0, () => t.Blows.Then(() => ChainDeath(t), Mathf.Max(.25f, after + .25f - w0)));
+                return;
+            }
             foe.Walks = true;
             foe.From = foe.Slot;
             foe.OffFrom = foe.Off;
@@ -1054,7 +1096,7 @@ namespace Drakepg
             {
                 var t = lineUp[i];
                 if (t == foe) continue;
-                if (holdLine <= 0) t.Goal = i;
+                if (holdLine <= 0 && !Opening) t.Goal = i;
                 StepBehind(t, i, dt);
             }
             foreach (var t in lineUp) Bar(t);
@@ -1072,9 +1114,22 @@ namespace Drakepg
             if (t.Down || t.Fig == null) return;
             t.Looks.Step();
             t.Looks.Follow("enemy", t.X, Ground, t.Fig);
-            t.Slot = Mathf.MoveTowards(t.Slot, t.Goal, dt * WalkSlots);
-            t.Off = enteringWave ? foe.Off : Mathf.MoveTowards(t.Off, 0, dt * WalkPx);
-            bool walking = marching || Mathf.Abs(t.Slot - t.Goal) > .01f || t.Off > .5f;
+            bool walking;
+            if (Opening)
+            {
+                t.Slot = t.Goal = 0;
+                walking = i > 0 && StepStreamer(t, i, dt);
+                // Hurt on its way: hunched, and a limp in its walk.
+                float hpLeft = t.Battle == null ? 1 : (float)(Math.Min(t.Battle.Enemy.MaxHp, Math.Max(0, t.Battle.Enemy.Hp) + t.Held) / Math.Max(1, t.Battle.Enemy.MaxHp));
+                t.Limp = Mathf.MoveTowards(t.Limp, hpLeft < .999f ? Mathf.Clamp01(.4f + (1 - hpLeft) * 1.2f) : 0, dt * 3);
+                if (t.Fig.Bend != null) t.Fig.Bend.Hurt = t.Limp;
+            }
+            else
+            {
+                t.Slot = Mathf.MoveTowards(t.Slot, t.Goal, dt * WalkSlots);
+                t.Off = Mathf.MoveTowards(t.Off, 0, dt * WalkPx);
+                walking = Mathf.Abs(t.Slot - t.Goal) > .01f || t.Off > .5f;
+            }
             t.Lean = walking ? 5 : 0;
             t.Recoil = Mathf.MoveTowards(t.Recoil, 0, dt * 6);
             t.Knock = Mathf.MoveTowards(t.Knock, 0, dt * 2.6f);
@@ -1083,9 +1138,13 @@ namespace Drakepg
             if (t.Fig.Bend != null && landed) t.Fig.Bend.Lean = t.Lean + t.Tilt;
             t.ShoveAge += dt;
             t.ShoveNow = ShoveAt(t);
-            float x = SlotX(t.Slot) + t.Off + 10 * t.Recoil * Mathf.Sin(t.Recoil * 15)
+            float x = (Opening ? t.W - cam : SlotX(t.Slot) + t.Off) + 10 * t.Recoil * Mathf.Sin(t.Recoil * 15)
                       + 70 * Mathf.Sin(Mathf.Min(1, t.Knock) * Mathf.PI * .5f) * t.Knock + t.ShoveNow;
-            float y = Ground - (walking ? Mathf.Abs(Mathf.Sin(walkClock * 9.5f)) * 8 : 0);
+            // A hop per stride; a limping one's every other hop is short.
+            float phase = walkClock * 9.5f + (Opening ? i * 1.3f : 0);
+            float hop = Mathf.Abs(Mathf.Sin(phase)) * 8;
+            if (t.Limp > 0 && Mathf.Sin(phase * .5f) < 0) hop *= 1 - .7f * t.Limp;
+            float y = Ground - (walking ? hop : 0);
             t.X = x;
             t.Fig.SetFeet(x, y);
             t.Fig.Order = Design.Depth(Ground) - 6 - 4 * i;
@@ -1109,7 +1168,9 @@ namespace Drakepg
         // A small HP bar over one behind (its damage held until the stage shows it landing) and its statuses as marks.
         void Bar(Foe t)
         {
-            bool show = t != foe && !t.Fallen && t.Fig != null && t.Battle != null && t.Slot > .5f && t.Slot < 2.6f;
+            bool show = t != foe && !t.Fallen && t.Fig != null && t.Battle != null && (Opening
+                ? !(t.Down && t.WasFront) && t.X > -BarW && t.X < Design.Width + BarW / 2
+                : t.Slot > .5f && t.Slot < 2.6f);
             if (!show)
             {
                 Unbar(t);
@@ -1175,9 +1236,18 @@ namespace Drakepg
             t.Battle = b;
             // at the back of the stage's own line (a front still falling holds its place until "next"), so it never walks
             // on to a spot the one ahead of it still stands on; it closes up with the rest
+            if (Opening)
+            {
+                // it sets out far past the right edge, behind the last one on the road
+                t.W = SetOutW(t);
+                lineUp.Add(t);
+                t.X = t.W - cam;
+                t.Fig.SetFeet(t.X, Ground);
+                return;
+            }
             t.Goal = t.Slot = Mathf.Max(1, lineUp.Count);
             lineUp.Add(t);
-            t.Off = f.RunStage != null ? foe.Off : EdgeOff(t, t.Slot);
+            t.Off = EdgeOff(t, t.Slot);
             t.X = SlotX(t.Slot) + t.Off;
             t.Fig.SetFeet(SlotX(t.Slot) + t.Off, Ground);
         }
@@ -1197,6 +1267,7 @@ namespace Drakepg
             t.Down = true;
             t.Looks.Clear("enemy");
             dying.Add(t);
+            HoldRoad(t);
             float wait = BlockLooks.Old ? Mathf.Min(last, .3f) : last + .02f;
             Anim.After(wait, () => t.Blows.Then(() => ChainDeath(t), Mathf.Max(.25f, last + .25f - wait)));
             holdLine = Mathf.Max(holdLine, wait + .5f);
@@ -1206,7 +1277,7 @@ namespace Drakepg
         // Hits on the line: one behind is struck this long after the one in front of it (the blow passing on).
         const float LineTravel = .1f;
         static float FlightOf(Blow b, float normal) => b.From != null ? LineTravel : normal;
-        readonly int[] kAt = new int[4], countAt = new int[4];
+        readonly int[] kAt = new int[6], countAt = new int[6];
 
         // How much HP a monster has left as a share, for its paper's wounds (one already beaten: none).
         float FracOf(Foe t, bool before)

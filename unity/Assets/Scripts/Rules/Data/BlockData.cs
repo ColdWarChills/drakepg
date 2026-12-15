@@ -46,6 +46,8 @@ namespace Drakepg.Rules
         public Dictionary<string, BlockRoadDef> Roads = new Dictionary<string, BlockRoadDef>();
         /// <summary>What a status does in the block fight on top of (or instead of) its story meaning, by status id.</summary>
         public Dictionary<string, BlockStatus> Statuses = new Dictionary<string, BlockStatus>();
+        /// <summary>The opening's stream of monsters and its two stages (Rules/OpeningRun.cs).</summary>
+        public BlockStream Stream;
 
         /// <summary>The menu's single fights: those with a room.</summary>
         public IEnumerable<string> Singles => Fights.Where(p => p.Value.Room != null).Select(p => p.Key);
@@ -93,6 +95,42 @@ namespace Drakepg.Rules
         public double[] Through = { 1, .6, .35 };
         public double[][] Far = { new double[] { 1 }, new double[] { 1, .5 }, new double[] { 1, .5, .5 } };
         public double[] FarSpecial = { 1, 1, 1 };
+    }
+
+    /// <summary>
+    /// The opening (src/data/blocks.ts `stream`): monsters set out on a clock while the line has room (Cap alive: the front
+    /// one and those on the way), Every s after the last group began, PackGap s apart in a pack, at once while fewer than
+    /// Least are alive. Reach in place of BlockData.Reach; Drop the block feed; Counter blocks a clean Defend deals; a small one
+    /// is drawn Small its size and hits SmallHit as hard.
+    /// </summary>
+    public sealed class BlockStream
+    {
+        public double Drop = .83, Every = 2.6, PackGap = .55, Small = .7, SmallHit = .5;
+        public int Counter = 2, Cap = 5, Least = 2;
+        public BlockReach Reach = new BlockReach();
+        public Dictionary<string, BlockStreamStage> Stages = new Dictionary<string, BlockStreamStage>();
+    }
+
+    /// <summary>One stage of the opening: its picture, seed, cast scale, the monsters in the line at the start, the first hand and the roster.</summary>
+    public sealed class BlockStreamStage
+    {
+        public string Name, Art;
+        public uint Seed;
+        public double Cast = 1;
+        /// <summary>A scale on a big one's blow (a small one's is BlockStream.SmallHit).</summary>
+        public double Hit = 1;
+        public int Start = 3;
+        public int[] Hand;
+        public List<BlockStreamGroup> Roster = new List<BlockStreamGroup>();
+    }
+
+    /// <summary>A big monster with its HP, or a pack of small ones with theirs.</summary>
+    public sealed class BlockStreamGroup
+    {
+        public string Big;
+        public double Hp;
+        public List<string> Small;
+        public List<double> Hps;
     }
 
     public sealed class BlockEncounter

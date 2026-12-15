@@ -35,6 +35,9 @@ namespace Drakepg.Rules
         /// <summary>Drinks below this share of max HP (0: the road's rule, 42 / 48 HP missing, made for a level 5 hero).</summary>
         public double DrinkBelow;
 
+        /// <summary>Never Defends (the opening's table: what the big ones cost a hero who never blocks). Off by default.</summary>
+        public bool NeverDefend;
+
         public bool Slow(BlockFight f) => f.Real < focusUntil;
 
         public void Act(BlockFight f)
@@ -58,7 +61,7 @@ namespace Drakepg.Rules
                 focusUntil = f.Real + .75;
             if (!f.Ready) return;
             if (good && f.Battle.Intent.Power > 0 && !f.Walking && f.UntilHit <= 1.1 && Interrupt(f)) return;
-            if (defend && f.Battle.Intent.Power > 0 && f.UntilHit <= .9 && f.Defend()) return;
+            if (defend && !NeverDefend && f.Battle.Intent.Power > 0 && f.UntilHit <= .9 && f.Defend()) return;
             var row = f.Row;
             int count = row.Count;
             bool hold = good && (f.Kit.Special.Low > 0 && f.Enemy.Hp > f.Enemy.MaxHp / 2

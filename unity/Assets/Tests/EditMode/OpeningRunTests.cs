@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Drakepg.Rules;
@@ -15,47 +16,149 @@ namespace Drakepg.Tests
             Cheats.Reset();
         }
 
+        static List<int> RowOf(BlockFight f) => (List<int>)f.Row;
+
         [Test]
         public void OpeningIsPlayableBeforeTheClockAndRetryRebuildsIt()
         {
             var original = Db.Monster("thornback_boar").Hp;
+            var pixie = Db.Monster("hedge_pixie").Attacks[0].Power;
             var f = OpeningRun.Wood.Start();
-            Assert.AreEqual(2, f.Advance(0, false).Count(e => e.Kind == "sight"));
+            Assert.AreEqual(f.RunStage.Def.Start - 1, f.Advance(0, false).Count(e => e.Kind == "sight"));
             Assert.AreEqual(0, f.Real);
+            CollectionAssert.AreEqual(f.RunStage.Def.Hand, f.Row);
             Assert.IsTrue(f.Play(0));
             Assert.AreEqual(1, f.LitSlots);
             f.Advance(.5, false);
             Assert.IsTrue(f.Play(0));
             Assert.AreEqual(1, f.LinksUsed);
-            Assert.IsTrue(f.Line.All(b => b.Enemy.Hp < b.Enemy.MaxHp));
             var again = OpeningRun.Wood.Start();
             CollectionAssert.AreEqual(new[] { 1, 1, 2, 1, 3, 2 }, again.Row);
             Assert.AreEqual(0, again.LinksUsed);
+            Assert.AreEqual(again.Hero.MaxHp, again.Hero.Hp);
+            // Tuned copies only: the monster database keeps its own numbers.
             Assert.AreEqual(original, Db.Monster("thornback_boar").Hp);
+            Assert.AreEqual(pixie, Db.Monster("hedge_pixie").Attacks[0].Power);
         }
 
         [Test]
-        public void RearKillsNeverPullTheNextPackEarly()
+        public void RetryDealsTheSameFight()
+        {
+            string Run(OpeningRun stage)
+            {
+                var f = stage.Start();
+                var bot = new BlockBot(BlockBot.Style.Plain, 5);
+                var log = new List<string>();
+                while (!f.Over && f.Real < 200)
+                {
+                    f.Advance(.1, bot.Slow(f));
+                    bot.Act(f);
+                    log.Add($"{f.Beaten}:{f.Hero.Hp}:{f.Line.Count}:{string.Join(",", f.Row)}");
+                }
+                return string.Join("|", log);
+            }
+            foreach (var stage in new[] { OpeningRun.Wood, OpeningRun.Bridge })
+                Assert.AreEqual(Run(stage), Run(stage), stage.Name);
+        }
+
+        [Test]
+        public void HpStepsComeFromTheData()
+        {
+            foreach (var stage in new[] { OpeningRun.Wood, OpeningRun.Bridge })
+            {
+                var f = stage.Start();
+                var want = new List<(string id, double hp, bool small)>();
+                foreach (var g in stage.Def.Roster)
+                    if (g.Big != null) want.Add((g.Big, g.Hp, false));
+                    else for (int i = 0; i < g.Small.Count; i++) want.Add((g.Small[i], g.Hps[i], true));
+                Assert.AreEqual(want.Count, f.Chain.Count, stage.Name);
+                Assert.That(f.Chain.Count, Is.InRange(14, 18), stage.Name);
+                for (int i = 0; i < want.Count; i++)
+                {
+                    Assert.AreEqual(want[i].id, f.Chain[i].Id);
+                    Assert.AreEqual(want[i].hp, f.Chain[i].Hp, $"{stage.Name} {i}");
+                    Assert.AreEqual(want[i].small, f.IsSmall(f.Chain[i]));
+                    Assert.AreEqual(want[i].small ? stage.Stream.Small : 1, f.SizeOf(f.Chain[i]));
+                    var own = Db.Monster(want[i].id).Attacks;
+                    for (int k = 0; k < own.Count; k++)
+                        Assert.AreEqual(own[k].Power * (want[i].small ? stage.Stream.SmallHit : stage.Def.Hit), f.Chain[i].Attacks[k].Power, 1e-9);
+                }
+            }
+        }
+
+        [Test]
+        public void MonstersSetOutOnAClockUpToTheCap()
         {
             var f = OpeningRun.Wood.Start();
             f.Advance(0, false);
-            f.Line[2].Enemy.Hp = 0;
-            f.Advance(.01, false);
-            Assert.AreEqual(6, f.Waiting);
-            Assert.AreEqual(2, f.Line.Count);
+            int start = f.Line.Count, cap = f.Stream.Cap;
+            Assert.AreEqual(f.RunStage.Def.Start, start);
+            // Nobody touches anything: the line fills on the clock up to the cap, never past it, with no kill needed.
+            int most = start;
+            for (int i = 0; i < 200; i++)
+            {
+                f.Advance(.1, false);
+                if (f.Over) break;
+                most = Mathf.Max(most, f.Line.Count);
+                Assert.LessOrEqual(f.Line.Count, cap);
+            }
+            Assert.AreEqual(cap, most);
+        }
+
+        [Test]
+        public void AThroughShotHurtsOneStillOnTheWayAndItCounts()
+        {
+            var f = OpeningRun.Wood.Start();
+            f.Advance(0, false);
+            // Let the line fill, then a run of 3 Wind (through) reaches the last one, which has only just set out.
+            while (f.Line.Count < f.Stream.Cap) f.Advance(.1, false);
+            int last = f.Line.Count - 1;
+            var far = f.Line[last];
+            Assert.Greater(f.Stream.Reach.Through.Length, last);
+            var row = RowOf(f);
+            row.Clear();
+            row.AddRange(new[] { 2, 2, 2 });
+            f.Lock = 0;
+            Assert.IsTrue(f.Play(0));
+            Assert.Less(far.Enemy.Hp, far.Enemy.MaxHp, "the one at the back is hurt");
+            Assert.IsTrue(f.Events.Any(e => e.Kind == "hit" && e.Place == last && e.Damage > 0));
+            // Everyone in front of it falls: it reaches the front hurt (or falls on the way).
+            int hurt = f.ArrivedHurt, fell = f.FellOnWay;
+            while (f.Battle != far && !f.Over && far.Enemy.Hp > 0)
+            {
+                foreach (var b in f.Line) if (b != far) b.Enemy.Hp = 0;
+                f.Advance(.05, false);
+            }
+            Assert.IsTrue(f.ArrivedHurt > hurt || f.FellOnWay > fell);
+        }
+
+        [Test]
+        public void NoBlockedTimeWhenTheFrontOneFalls()
+        {
+            var f = OpeningRun.Wood.Start();
+            f.Advance(0, false);
+            f.Advance(.5, false);
+            var next = f.Line[1];
             f.Enemy.Hp = 0;
             f.Advance(.01, false);
-            Assert.AreEqual(1, f.Wave);
-            Assert.Less(f.WalkIn, f.Rules.WalkIn);
-            f.Advance(f.WalkIn + .01, false);
-            f.Enemy.Hp = 0;
-            var events = f.Advance(.01, false);
-            Assert.AreEqual(2, f.Wave);
-            Assert.AreEqual(3, f.Line.Count);
-            Assert.AreEqual(3, f.Waiting);
-            Assert.AreSame(f.Battle, f.Line[0]);
-            CollectionAssert.AreEqual(new[] { "next", "sight", "sight" },
-                events.Where(e => e.Kind == "next" || e.Kind == "sight").Select(e => e.Kind));
+            Assert.AreSame(next, f.Battle, "the next one takes the front at once");
+            Assert.IsFalse(f.Walking);
+            Assert.AreEqual(0, f.WalkIn);
+            Assert.Less(f.Cast, .05 * f.CastSpeed + 1e-6, "its cast starts as it takes the front");
+            var row = RowOf(f);
+            row.Clear();
+            row.Add(1);
+            f.Lock = 0;
+            Assert.IsTrue(f.CanPlay(0));
+            double hp = next.Enemy.Hp;
+            Assert.IsTrue(f.Play(0));
+            Assert.Less(next.Enemy.Hp, hp);
+            // The line never runs dry while there are more to come.
+            foreach (var b in f.Line) b.Enemy.Hp = 0;
+            f.Advance(.01, false);
+            Assert.IsFalse(f.Over);
+            Assert.GreaterOrEqual(f.Line.Count, 1);
+            Assert.IsFalse(f.Walking);
         }
 
         [TestCase(0)]
@@ -67,13 +170,14 @@ namespace Drakepg.Tests
             f.Advance(f.UntilHit - .3, false);
             // Keep the next timed draw outside the observation window.
             f.Drop = 0;
-            var row = (System.Collections.Generic.List<int>)f.Row;
+            var row = RowOf(f);
+            while (row.Count < f.Rules.Slots) row.Add(1);
             row.RemoveRange(row.Count - free, free);
             Assert.IsTrue(f.Defend());
             int lost = f.Lost;
             var events = f.Advance(.31, false);
             Assert.AreEqual(1, f.Clean);
-            int drawn = System.Math.Min(2, free);
+            int drawn = System.Math.Min(f.Stream.Counter, free);
             Assert.AreEqual(f.Rules.Slots - free + drawn, f.Row.Count);
             Assert.AreEqual(lost, f.Lost);
             Assert.AreEqual(drawn, events.Where(e => e.Kind == "counter").Sum(e => e.Left));
@@ -89,17 +193,45 @@ namespace Drakepg.Tests
                 Assert.AreEqual(32f / 9, art.rect.width / art.rect.height, .001f);
                 var f = run.Start();
                 var bot = new BlockBot(BlockBot.Style.Good, 812);
-                while (!f.Over && f.Real < 120)
+                while (!f.Over && f.Real < 200)
                 {
                     f.Advance(.1, bot.Slow(f));
                     bot.Act(f);
-                    Assert.LessOrEqual(f.Line.Count, OpeningRun.Pack);
+                    Assert.LessOrEqual(f.Line.Count, f.Stream.Cap);
                 }
                 Assert.IsTrue(f.Won, run.Name);
                 Assert.AreEqual(f.Chain.Count, f.Beaten);
+                Assert.AreEqual(f.Chain.Count, f.Kills.Count);
                 var retry = run.Start();
                 Assert.AreEqual(retry.Hero.MaxHp, retry.Hero.Hp);
             }
+        }
+
+        [Test]
+        public void TheCampaignLineIsUnchanged()
+        {
+            // A normal chain of six: the line holds the one in front and BlockData.Sight behind it, refills on a kill, and the
+            // next walks in for BlockData.WalkIn with attacks held, as before the opening's stream.
+            var hero = BlockFight.Starter("mage");
+            var chain = new[] { "thornback_boar", "thornback_boar", "thornback_boar", "thornback_boar", "thornback_boar", "thornback_boar" }.Select(Db.Monster).ToArray();
+            var f = new BlockFight(hero, BlockBuild.Start("mage"), chain, new Mulberry32(3));
+            f.Advance(0, false);
+            Assert.IsNull(f.Stream);
+            Assert.AreEqual(1 + f.Rules.Sight, f.Line.Count);
+            Assert.AreEqual(f.Rules.Drop, f.DropTime);
+            f.Advance(4, false);
+            Assert.AreEqual(1 + f.Rules.Sight, f.Line.Count, "no clock sets anyone out");
+            f.Enemy.Hp = 0;
+            f.Advance(.01, false);
+            Assert.IsTrue(f.Walking);
+            Assert.Greater(f.WalkIn, f.Rules.WalkIn - .05);
+            Assert.AreEqual(3, f.Line.Count);
+            var row = RowOf(f);
+            row.Clear();
+            row.Add(1);
+            f.Lock = 0;
+            Assert.IsFalse(f.CanPlay(0), "attacks wait for the walk-in");
+            Assert.AreEqual(2, f.Waiting);
         }
     }
 }
