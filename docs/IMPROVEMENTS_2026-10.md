@@ -1576,3 +1576,11 @@ EditMode 489 / 489. The story game and its save are untouched. Everything he can
 - **Checked:** his test ball lands where his camera maths puts it, to half a pixel, in the tool and in the running game, and its colour matches his to one step in 255; a bot won a full mage block fight with the tick off and again with it on, no errors, no panel left behind; the panel's outer edge changes the picture by exactly nothing, so no rectangle shows.
 - **Cost:** the panel at its size in the fight adds about 0.85 ms a frame at 1920x1080 and 1.5 ms at 2560x1440 for a run of two, 1.5 and 2.4 ms for a run of three (RTX 5070 Ti; a draw test in the editor, not a running fight).
 - **Not done:** his code was never built or run (read only); a second effect; a weak PC; x2 battle speed; a first-throw hitch.
+
+## 2026-12-15  •  The design pack for an outside reviewer (`docs/design_pack/`)
+
+- **Why:** the designer wanted one folder to hand to ChatGPT to review and fix, without the stale documents, with the book knowledge kept as it is and our own notes easy to change.
+- **`game/` (ours, changes with the game):** `GAME_TODAY.md` (the fight's rules and numbers from the C# and `src/data`, classes, books, weapons, the loop, the look; built / decided / proposed; which repo files are current), `DESIGNER_TASTE.md` (his words with dates, and where they pull apart), `LESSONS.md` (tried / result / rule), `MARKET.md` (what we counted, what is unchecked), `OPEN_QUESTIONS.md` (ten open calls). Each starts with a "Last checked" line. Written by two workers; every quote was matched against its source by script.
+- **`fixed/` (never edited):** the 14 reference notes of the game-design-advisor skill and its index, copied byte for byte, with `checksums.sha256`. Left out: that skill's file on another project and its reply rules. Git-ignored until the designer says to publish it (the repo is public).
+- **`README.md`:** the two rules, the reading order, what a reviewer is asked to do, and what is not in the pack and why.
+- `CLAUDE.md` names the pack under Commands.
