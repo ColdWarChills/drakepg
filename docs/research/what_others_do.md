@@ -7,6 +7,70 @@ A place to keep what we learn from other people's threads, repos and videos, so 
 - "How sure" says what the claim rests on: a shown result, the author's own word, or nothing.
 - New packs go on top, with the date.
 
+## 2026-12-15: two GitHub repos (rustlab's effects, pstack's working rules)
+
+The designer sent both links, with "the rustlab effects look insane". Read by Claude (Fable 5.2) from GitHub the same day, against the game on the default branch at e095ea37.
+
+- **rustlab** (`octopus7/rustlab` at 87ede4ee): the readmes, the work log, the three shared shader files, two effect sources in full (Fireball, Chain Lightning), the skill walk-through with its data files, six of its pictures.
+- **pstack** (`cursor/plugins`, folder `pstack`, at aa9d1dfe): the readme, 14 of its skills and routines, its notes for Claude Code, the overnight guide.
+- **Not done:** rustlab was not built or run (Rust is not installed on this PC, and running it was not asked for), so everything said about its look comes from stills, never from motion. The other 715 effect sources and about 35 of pstack's 50 skills were not opened.
+
+### The short answer
+
+- **rustlab is one day old** (all ten commits are from 2026-12-14), MIT, and written by coding agents: its own docs say 16 worked at once, 15 of them on effects, and added 713 of the 717 in one hour. In stills the effects are as good as he says.
+- **It is another look than ours.** Lit, glossy, glowing on near-black; ours is flat cut paper in bright rooms. And most of its 138 picks are glowing objects turning on a stand (a potion, a rose, a padlock, a piggy bank), not a hit landing on a monster.
+- **What is worth most to us is how it was made, not the 717 files:** a tool that draws one effect at chosen moments in under a second without anyone's shared window, and one skill made deep in 15 small passes.
+- **pstack is an engineer's working rules for Cursor**, built around pull requests and test servers we do not have. Not worth installing whole. Three ideas in it are ahead of us.
+- **Both repos say the same thing:** speed comes from a cheap check per piece of work that can be trusted, so that many hands can work at once.
+- **His reaction is itself a finding:** glow, depth and light on a dark ground is what he answered to at once.
+
+### rustlab
+
+Three programs: `sfxlab` (the 717 effects), `skillbook` (one finished skill, "Abyssal Bind": a four-second root where three tentacles take a wooden figure by the legs and waist), `spellstage` (an eight-second duel). An effect is one shader function of about a hundred lines plus three lines of text. No models and no pictures; one small block of noise is shared by all.
+
+Why they look rich, read from the two sources:
+
+- **Fireball** is five things at once: a burning body whose colour runs red, gold, white with heat; two halos, one tight and one wide; 156 sparks that each age and fade; red light on the floor under it; streaks of wind along the ground.
+- **Chain Lightning:** four drifting balls with a bright rim and moving bands; bolts bent by three sizes of wobble; side forks; a pulse that travels down the chain and brightens each ball in turn.
+- **Every glow is a tight bright core plus two wider soft tails**, with values above plain white. On near-black that reads as light.
+
+Ours, for scale: 21 effect shaders (`unity/Assets/Resources/Fx`), all flat shapes on the fighter or on paper. None is lit, none has depth, none throws light on the ground.
+
+| Idea | Verdict | Why, and how sure |
+| :-- | :-- | :-- |
+| A drawing tool outside the shared window: one effect by name, at given moments and angles, pictures and a short report, each run in its own folder | **Ahead of us, the biggest one** | Their words: "The bottleneck was checking each change." Sixteen pictures in 0.58 s, so sixteen agents could each work on their own effect. Ours are checked in the Unity editor, one agent at a time. How sure: their word for the speed; the 717 effects are there. |
+| One skill made in 15 passes, about 30 minutes: first only the timing (when it starts, when it grips, when it lets go), then one named fault per pass, old and new shown at the same instant from the same camera | **Ahead of us** | "Narrow and deep" carried to the end. The faults are about reading, not prettiness: "three straight spikes gave little indication of what would happen next", "the flash obscured the three contacts", "at release the rings simply disappeared". Our effect passes were wide (nine moments at once). Shown: 53 pictures, old beside new. |
+| Every effect in layers (see Fireball above) | **Ahead of us** | The first row of the 12-13 effects table, now with 717 open worked examples under MIT. |
+| A small shared kit for light: the core-plus-two-tails glow, a four-point star, a streak along a line, light thrown on the ground (`sfxlab/src/light.wgsl`, about 100 lines) | **Ahead of us, and the cheapest thing to take** | Plain maths, small to rewrite for Unity (my estimate). Whether glow reads in our bright rooms is untested; theirs always sits on near-black. |
+| Their effects put into our fights as they are | **Not for us as they are; one is worth trying** | Three problems. Another look. Each returns a whole picture with its own black room, so only the ones made of pure light (fire, lightning, sparks) can be laid over a fight; the ones with solid objects need rework. And they cost a lot per pixel (Fireball steps up to a couple of hundred times through the flame for every pixel, then adds the 156 sparks); their notes on the first four fires say speed in real time was not measured, and nothing later gives one. It does fit "matte world, glowing power", which stands in PLANS with no yes or no. |
+| A check for jumps by machine: both figures sampled 240 times a second across the whole move | **Ahead of us**, small | It found an elbow flipping sides within 4 ms. We step through clips by eye. |
+| A skill's beats as data: seven named phases with their times, and the camera's moves (`skill.toml`) | **Later** | Ours live in code, effect by effect. Matters once effects are made in number. |
+| The skill's icon drawn by the same shader as the skill | **Later** | Same shape and colours in the small frame; pass 7 of their 15. |
+| 717 effects in an hour | **Not the point** | Made wide; their own showcase stars 138. What he asked for on 12-13 and 12-14 is a few moves made strong and unmistakable, not a count. |
+
+### pstack
+
+By an engineer at Cursor, MIT: about 50 skills. One router with 22 routines (fix a bug, climb a number, run overnight, land a stack of pull requests), 24 principles of a paragraph each, and skills that fan work out to several agents. It can be added to Claude Code (`/plugin marketplace add cursor/plugins`, then `/plugin install pstack@cursor-plugins`), but its own notes say Claude Code's skill tool refuses most of them, so they are read as plain files.
+
+| Idea | Verdict | Why, and how sure |
+| :-- | :-- | :-- |
+| A rule broken twice becomes a check that fails, not one more sentence; a table that pairs each rule with what enforces it (`/correct`, `/no-prose`) | **Ahead of us** | Our rules are prose: `CLAUDE.md` is 21 KB, there are 52 memory notes, PLANS is 258 KB, and he has had to repeat several (the weapon hand three times, short replies twice, commit without asking). One of ours already works their way: the save format, where `npm run saves` fails. How sure: their word, no result shown; the logic holds. |
+| A run left alone gets a finish line that can pass or fail ("a duration is not a finish condition"), one row per decision with a pointer to the proof, and the log checked against what really happened | **Partly the same, partly ahead** | We have the long-run kit and the review page. The pass-or-fail finish line and the proof per decision are tighter than ours. Their extra reader from another vendor is for night runs only; on a normal job it goes against "minimal checks" (12-13). |
+| The same brief to several models; the scoring list written first and kept from them; a judge from another vendor; one answer taken as the base, one or two things carried over from the others (`/arena`) | **Ahead of us**, small | We already try several looks in a real fight. Writing the scoring list first, and carrying over from the losers, are the additions. Gemini is our other vendor. |
+| Four questions before a brief goes out: what would a top professional do here that I am not asking for; what raw material would they start from; which methods; what, other than us, would show the result is right (`/sharpen`) | **Ahead of us**, tiny | For briefs to workers and to Gemini. |
+| One number, a measuring tool shown to tell good from bad before it is trusted, then one change, one measurement, keep or undo (`hillclimb`) | **Same as us**, one addition | Balance work already runs this way. "Show the measure can tell" is the addition, and it matters now that win rates move to C#. |
+| Workers on Opus, Fable only when named or after two failed tries, checks on the cheaper setting; "the bar in your kickoff is the whole bar, add no check above it" | **Same as us** | `CLAUDE.md` "Advisor" and his 12-13 rule on checks. |
+| Do not stop for the human on what can be undone; "no" is an allowed answer; the best plan is the built thing | **Same as us** | Commit without asking, keep going between waves, build not theory. |
+| A catch-up since his last message where every waiting call can be decided from the reply alone | **Same as us** | The review page. |
+| Routines for pull requests, review bots, landing stacks, bug reports from Slack, TypeScript, proofs | **Not for us** | We push to one branch; no test server, no reviewers. |
+| Installing all of it | **Not for us** | Fifty more skills in a list that is already long, and a router that would pull against our own rules (one job at a time, short replies, the review page). The three ideas can be taken without it. |
+
+### Open facts
+
+- How rustlab's effects look in motion and how fast they run: not seen.
+- Whether a lit, glowing effect sits well on our paper fight, with the room dimmed or not: untried. One of theirs (Fireball) rewritten for Unity and played in a real block fight beside ours would answer it.
+- Which of our repeated rules could become a failing check: not gone through.
+
 ## 2026-12-13: Gemini's wide research (players, screens, effects, lists for the block fight)
 
 The designer asked for it on 2026-12-13 (brief: `docs/gemini/wide_research.md`). Gemini's answer is six files in `C:\Users\Epic\Desktop\DataScrapeGames\wide\` (on his PC, not in the repo, 290 KB) and three tables in `game_intel.db` (`wide_games` 619 rows, `wide_items` 9,780, `wide_sources` 17). Checked by Claude (Fable 5.2) the same day: every count run again in the database; 190 keyword matches read by hand with the review text around them; the game at `claude/unity-port` c338879 for "do we have this already"; three Sonnet checkers on the web for the Unity facts, the licences and prices, and the items said to come from other games' wikis.
