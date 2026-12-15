@@ -13,8 +13,8 @@ namespace Drakepg
     /// </summary>
     internal sealed partial class BlockRow
     {
-        // Where they fly: his chest (design px).
-        const float AimX = 470, AimY = 420;
+        // Send the tile up the outside edge of the hero's shoulder, clear of the legs.
+        Vector2 Rally => new Vector2((f.Hero.WeaponDamageType == "magic" || f.Kit.Weapon.Reach == "far" ? 280 : 500) - 125, 323);
 
         sealed class Flyer
         {
@@ -25,10 +25,6 @@ namespace Drakepg
             public int N;
             public float Age;
         }
-
-        /// <summary>The kind of the run the stage just showed (set by BlockEffects; the rules' events are gone by the
-        /// row's next frame).</summary>
-        public static string Played;
 
         readonly List<Flyer> flyers = new List<Flyer>();
         readonly int[] seenRuns = new int[4];
@@ -51,7 +47,7 @@ namespace Drakepg
             }
         }
 
-        // A run just played: which size (from the rules' counts) and where it stood (where the row first differs).
+        // A run just played: which size (from the rules' counts) and where it stood (even with two identical groups).
         void Spot()
         {
             if (!seenSet)
@@ -65,20 +61,9 @@ namespace Drakepg
                 if (f.Runs[s] != seenRuns[s]) n = s;
             Array.Copy(f.Runs, seenRuns, 4);
             if (n == 0 || previous.Count == 0) return;
-            // the kind the stage was given; where it stood: that kind's run of that size in the row as shown
-            var move = Played != null ? Array.Find(f.Kit.Kinds, m => m.Id == Played) : null;
-            Played = null;
-            int start = -1;
-            for (int i = 0; i < previous.Count;)
-            {
-                int run = 1;
-                while (i + run < previous.Count && previous[i + run] == previous[i]) run++;
-                if (run == n && (move == null || Kind(previous[i]) == move)) { start = i; break; }
-                i += run;
-            }
-            if (move == null && start < 0) return;
-            if (start < 0) start = 0;
-            move ??= Kind(previous[start]);
+            int start = f.LastPlayedSlot;
+            if (start + n > previous.Count) return;
+            var move = Kind(previous[start]);
             var fl = new Flyer { N = n, Parts = new VisualElement[n], From = new Vector2[n] };
             for (int j = 0; j < n; j++)
             {
@@ -120,10 +105,10 @@ namespace Drakepg
         }
 
         // Up and over into his chest: a curve from `a` to the aim.
-        static Vector2 Toward(Vector2 a, float u)
+        Vector2 Toward(Vector2 a, float u)
         {
-            var b = new Vector2(AimX, AimY);
-            var c = new Vector2(Mathf.Lerp(a.x, b.x, .5f), Mathf.Min(a.y, b.y) - 70);
+            var b = Rally;
+            var c = new Vector2(Mathf.Lerp(a.x, b.x, .47f), Mathf.Min(a.y, b.y) - 121);
             float v = 1 - u;
             return v * v * a + 2 * v * u * c + u * u * b;
         }
@@ -139,7 +124,7 @@ namespace Drakepg
                 case 1:
                 {
                     // a tap: straight off, small and quick
-                    const float fly = .22f;
+                    const float fly = .13f;
                     float u = Mathf.Clamp01(t / fly);
                     Put(fl.Parts[0], fl.From[0], Toward(fl.From[0], Out(u)), Mathf.Lerp(.9f, .35f, u), u < .7f ? 1 : (1 - u) / .3f);
                     return t < fly;
@@ -147,7 +132,7 @@ namespace Drakepg
                 case 2:
                 {
                     // a double: the two slide into one, then fly as one
-                    const float meet = .09f, fly = .2f;
+                    const float meet = .04f, fly = .115f;
                     if (t < meet)
                     {
                         float u = Out(t / meet);
@@ -164,7 +149,7 @@ namespace Drakepg
                 default:
                 {
                     // a finisher: the three fuse into one big glowing tile, it swells, then flies
-                    const float meet = .08f, swell = .1f, fly = .2f;
+                    const float meet = .043f, swell = .036f, fly = .09f;
                     if (t < meet)
                     {
                         float u = Out(t / meet);
@@ -183,9 +168,9 @@ namespace Drakepg
                     }
                     float v = Mathf.Clamp01((t - meet - swell) / fly);
                     var at = Toward(from, Out(v));
-                    float a = v < .75f ? 1 : (1 - v) / .25f;
-                    Put(fl.Big, from, at, Mathf.Lerp(1.35f, .7f, v), a);
-                    Put(fl.Glow, from, at, Mathf.Lerp(1.5f, .8f, v), .6f * a);
+                    float a = v < .35f ? 1 : (1 - v) / .65f;
+                    Put(fl.Big, from, at, Mathf.Lerp(1.35f, .21f, v), a);
+                    Put(fl.Glow, from, at, Mathf.Lerp(1.5f, .25f, v), .6f * a);
                     return t < meet + swell + fly;
                 }
             }

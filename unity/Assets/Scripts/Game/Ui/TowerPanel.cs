@@ -14,17 +14,21 @@ namespace Drakepg
     public static class TowerPanel
     {
         const float W = 1180, H = 650;
-        const float CardW = 545, CardH = 72, CardStep = 78, ListY = 142;
-        static readonly Color ActiveButton = Design.Hex(0x6b5320);
+        const float CardW = 545, ListY = 142;
+        static readonly Color ActiveButton = Design.Hex(0x142743);
 
         static string rememberedTab;
 
         /// <summary>Start a floor: full HP and MP for the fight, the HP you came with afterwards.</summary>
         public static void StartFloor(Player player, int floor)
         {
+            if (!Tower.FloorOpen(player, floor)) return;
+            var home = player.Data.Location;
+            bool town = home != null && Db.HasRoom(home.RoomId) && Db.Room(home.RoomId).Town != null;
             var setup = new BattleSetup
             {
-                ZoneId = Tower.FlightOf(floor).Id, MonsterId = Tower.FloorDef(floor).MonsterId, RoomId = "spire_foot", X = 640, Y = 650,
+                ZoneId = Tower.FlightOf(floor).Id, MonsterId = Tower.FloorDef(floor).MonsterId, RoomId = town ? home.RoomId : "spire_foot",
+                X = town ? (float)home.X : 640, Y = town ? (float)home.Y : 650,
                 TowerFloor = floor, EntryHp = player.Hp, EntryMp = player.Mp,
             };
             player.RestoreFull();
@@ -82,8 +86,8 @@ namespace Drakepg
             var flights = Db.Data.Flights;
             var next = Tower.NextFloor(player);
             if (trade) rememberedTab = "trade";
-            else if (rememberedTab == null || rememberedTab == "trade")
-                rememberedTab = Tower.FlightOf(Math.Min(Tower.LastFloor, player.Data.Tower.Best + 1)).Id;
+            else if (rememberedTab == null || rememberedTab == "trade" || !flights.Any(f => f.Id == rememberedTab && Tower.FlightOpen(player, f)))
+                rememberedTab = Tower.FlightOf(next ?? Math.Max(1, player.Data.Tower.Best)).Id;
 
             void Render()
             {
@@ -95,7 +99,7 @@ namespace Drakepg
                 Felt.Icon(c, 38, 40, 34, "mark");
                 Ui.Text(c, 78, 44, $"{t.Marks} marks", 24, Palette.TextGold, true);
                 Ui.Text(c, 78, 74, t.Best == 0 ? "No floor cleared yet." : $"Best floor: {t.Best} / {Tower.LastFloor}", 15, Palette.TextDim);
-                var line = warden.Dialogue != null && warden.Dialogue.Count > 0 ? warden.Dialogue[0] : "";
+                var line = player.Data.Tower.Best > 0 ? "You can now hunt from the Menu in any town." : "Clear the first floor to hunt from any town.";
                 Ui.Text(c, 1140, 54, $"{warden.Name}: \"{line}\"", 15, Palette.TextDim, false, 1, 0, 520, align: TextAnchor.UpperRight);
 
                 // Tabs: a flight each, then Trade.
@@ -104,14 +108,14 @@ namespace Drakepg
                 {
                     var tab = tabs[i];
                     var active = rememberedTab == tab.id;
-                    new UiButton(c, 130 + i * 230, 118, tab.label, () =>
+                    new UiButton(c, 164 + i * 284, 118, tab.label, () =>
                     {
                         rememberedTab = tab.id;
                         selected = null;
                         note = null;
                         page = 0;
                         Render();
-                    }, 220, 40, 16, null, active ? ActiveButton : Palette.Button);
+                    }, 268, 40, 18, null, active ? ActiveButton : Palette.Button);
                 }
 
                 if (rememberedTab == "trade") RenderTrade(c);
@@ -121,45 +125,61 @@ namespace Drakepg
             void RenderFlight(VisualElement c, FlightDef flight)
             {
                 var open = Tower.FlightOpen(player, flight);
-                var t = player.Data.Tower;
-                if (selected == null && next is int n && n >= flight.First && n <= flight.Last) selected = n;
-                for (int f = flight.First; f <= flight.Last; f++)
-                {
-                    var i = f - flight.First;
-                    var x = 30 + (i / 5) * (CardW + 30);
-                    var y = ListY + 22 + (i % 5) * CardStep;
-                    var floor = f;
-                    Card(c, x, y, floor, player, open, floor == selected, () =>
-                    {
-                        selected = floor;
-                        note = null;
-                        Render();
-                    });
-                }
+                int best = player.Data.Tower.Best;
+                int s = selected ?? Mathf.Clamp(next ?? best, flight.First, flight.Last);
+                bool can = Tower.FloorOpen(player, s);
+                var def = BlockMain.Floor(s);
+                var hunt = new SpireHunt(player, s);
+                var map = Ui.Rect(c, 28, 158, 690, 415, Felt.NavyDark, 14);
+                map.AddToClassList(FeltPass.Keep);
+                map.style.overflow = Overflow.Hidden;
+                var hall = Ui.Image(map, 0, 0, 690, 415, Art.Pick(flight.Background));
+                hall.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
+                Ui.Rect(map, 0, 0, 690, 415, Design.Hex(0x121322, .30f));
+                var banner = Felt.MakePatch(map, 212, 13, 266, 42, 17, Felt.Patch.Button(Felt.NavyDark), -1).Content;
+                Fonts.Title(Ui.Text(banner, 133, 20, flight.Name, 22, Felt.Cream, false, .5f, .5f));
+                Route(map, player, flight, s, best, open, floor => { selected = floor; Render(); });
 
-                // Bottom: the picked floor's twists and the Enter button.
-                var help = "Every floor starts at full HP; afterwards you're back at the HP you came in with. Losing costs nothing: try again.";
-                if (!open)
+                // The right-hand sheet stays legible even when the hall is bright.
+                var sheet = Felt.MakePatch(c, 740, 160, 404, 412, 5, Felt.Patch.Tag()).Content;
+                var art = def.Look?.Art?.FirstOrDefault(Art.Has);
+                if (art != null) Ui.Image(sheet, 12, 9, 97, 96, art);
+                Ui.Text(sheet, 116, 22, $"FLOOR {s:00}    ·    Lv {def.Level}" + (def.IsHeroic ? "    ·    Heroic" : ""), 16, Felt.Gold, true);
+                Fonts.Title(Ui.Text(sheet, 116, 49, def.Name, def.Name.Length > 19 ? 19 : 23, Felt.Text, false));
+                Ui.Rect(sheet, 16, 106, 372, 1, PanelKit.WithAlpha(Felt.Trim, .45f));
+                int row = 0;
+                foreach (var tw in def.Tower.Twists.Select(Db.Twist))
                 {
-                    Ui.Text(c, 40, 600, LockText(flight), 18, Palette.TextBad, true, ay: 0.5f);
-                    return;
+                    float y = 116 + 34 * row++;
+                    var icon = Felt.Icon(sheet, 20, y, 27, IconOf(tw));
+                    var label = Ui.Text(sheet, 56, y + 1, tw.Name, 17, Felt.Intent, true);
+                    string effect = BlockMain.TwistText(tw);
+                    Tooltip.Attach(icon, tw.Name, effect);
+                    Tooltip.Attach(label, tw.Name, effect);
+                    if (def.Tower.Twists.Count == 1) Ui.Text(sheet, 23, y + 33, effect, 16, Felt.Brown, wrap: 358);
                 }
-                if (selected is int s && s >= flight.First && s <= flight.Last)
+                if (row > 1) Ui.Text(sheet, 382, 122, "Hover for details", 14, Felt.TextDim, ax: 1);
+                var loot = Db.Item(hunt.Featured);
+                Ui.Rect(sheet, 15, 225, 374, 82, Design.Hex(0xdac28b, .45f), 9, 1, Felt.Trim);
+                Tooltip.Attach(ItemUi.Icon(sheet, 56, 266, 58, loot), () => ItemUi.TipText(loot));
+                Ui.Text(sheet, 98, 239, hunt.Chance == 1 ? "Guaranteed choice" : $"Featured drop   ·   {hunt.Chance * 100:0}%", 16, Felt.Gold, true);
+                Ui.Text(sheet, 98, 263, loot.Name, 20, Felt.Text, true);
+                string xp = hunt.Xp > 0 ? $"{hunt.Xp} XP   ·   " : "";
+                Ui.Text(sheet, 202, 330, $"{xp}{hunt.Gold} gold   ·   {hunt.Marks} marks", 19, Felt.Good, true, .5f, .5f);
+                string extra = hunt.First && s % 5 == 0 ? "Also   ·   " + RewardText(s).Split(new[] { " + " }, 2, StringSplitOptions.None).Last() :
+                    "Pick a weapon, gear or training.";
+                Ui.Text(sheet, 202, 371, extra, 16, Felt.Brown, false, .5f, .5f, 372, align: TextAnchor.MiddleCenter);
+                string hint = !open ? LockText(flight) : !can ? $"Clear floor {s - 1} first." :
+                    $"Start at full HP. No gold lost on defeat. Element resistance caps at {Db.B.Tower.Hunt.ResistCap:0}%.";
+                Ui.Text(c, 42, 606, hint, 17, can ? Felt.Text : Felt.Bad, true, ay: .5f);
+                var enter = new UiButton(c, 942, 604, !can ? "Locked" : s <= best ? $"Hunt floor {s}" : $"Climb to floor {s}", () =>
                 {
-                    var def = Tower.FloorMonster(s);
-                    var twists = def.Tower.Twists.Select(Db.Twist).Select(tw => $"{tw.Name}: {tw.Text}");
-                    var state = s <= t.Best ? "Cleared: fight it again for practice (no reward)." : s == t.Best + 1 ? $"First clear: {RewardText(s)}." : $"Clear floor {s - 1} first.";
-                    Ui.Text(c, 40, 566, $"Floor {s}: {def.Name} (Lv {def.Level}{(def.Tough ? ", Tough" : "")}).  {string.Join("  ", twists)}", 16, Palette.Text, wrap: 900);
-                    Ui.Text(c, 40, 614, note ?? state, 15, note != null ? noteColor : s <= t.Best ? Palette.TextDim : Palette.TextGood, wrap: 900);
-                    var can = Tower.FloorOpen(player, s);
-                    new UiButton(c, 1070, 606, s <= t.Best ? "Again" : "Enter", () =>
-                    {
-                        if (!Tower.FloorOpen(player, s)) return;
-                        modal.Close();
-                        StartFloor(player, s);
-                    }, 150, 56, 22, null, can ? Design.Hex(0x2f5d2f) : Palette.Button).SetEnabled(can);
-                }
-                else Ui.Text(c, 40, 600, help, 16, Palette.TextDim, wrap: 1080, ay: 0.5f);
+                    if (!Tower.FloorOpen(player, s)) return;
+                    modal.Close();
+                    StartFloor(player, s);
+                }, 382, 49, 22, color: Felt.Leaf);
+                enter.SetEnabled(can);
+                if (can) UiKeys.Confirm(enter);
             }
 
             void RenderTrade(VisualElement c)
@@ -268,50 +288,62 @@ namespace Drakepg
 
         static string RowName(VendorRow row) => row.ItemId != null ? Db.Item(row.ItemId).Name : $"{AreaName(row.Entry.LootTable)} Sigil cache";
 
-        /// <summary>A floor: number, the monster's picture, name and level, twist names, first-clear pay, and its state.</summary>
-        static void Card(VisualElement c, float x, float y, int floor, Player player, bool open, bool picked, Action pick)
+        // Follow the thread across, down, and back. Locked floors can be inspected.
+        static void Route(VisualElement map, Player player, FlightDef flight, int selected, int best, bool open, Action<int> pick)
         {
-            var t = player.Data.Tower;
-            var cleared = floor <= t.Best;
-            var isNext = floor == t.Best + 1 && open;
-            var def = Tower.FloorMonster(floor);
-            var border = picked ? Felt.Gold : isNext ? Design.Hex(0x7ddc7d) : PanelKit.WithAlpha(Palette.PanelBorder, 0.45f);
-            var card = Ui.Rect(c, x, y, CardW, CardH, Design.Hex(cleared ? 0x1f2a1d : 0x241e2e), 10, picked || isNext ? 2.5f : 2, border);
-            card.pickingMode = PickingMode.Position;
-            card.style.opacity = open && floor <= t.Best + 1 ? 1 : 0.5f;
-            var boss = floor % 5 == 0;
-            PanelKit.Circle(card, 34, CardH / 2, 22, boss ? Design.Hex(0x6b2a2a) : Design.Hex(0x3a3150), 2, boss ? Felt.Gold : PanelKit.WithAlpha(Palette.PanelBorder, 0.7f));
-            Ui.Text(card, 34, CardH / 2 + 1, floor.ToString(), 20, Felt.Cream, true, 0.5f, 0.5f);
-            var art = def.Look?.Art?.FirstOrDefault(Art.Has);
-            if (art != null) Ui.Image(card, 66, 5, 62, 62, art);
-            var name = def.IsHeroic ? def.Name : def.Name;
-            Ui.Text(card, 140, 7, name, 18, boss ? Palette.TextGold : Palette.Text, true);
-            Ui.Text(card, CardW - 14, 12, $"Lv {def.Level}{(def.Tough ? " · Tough" : "")}", 15, Palette.TextDim, ax: 1);
-            // Twists: each its icon and name.
-            var tx = 140f;
-            foreach (var id in def.Tower.Twists)
+            Vector2 Point(int i) => new Vector2(82 + 130 * (i < 5 ? i : 9 - i),
+                (i < 5 ? 139 : 309) + (i % 2 == 0 ? -10 : 10));
+            var gold = Design.Hex(0xffcd6e);
+            for (int i = 1; i < 10; i++)
             {
-                var tw = Db.Twist(id);
-                var twIcon = Felt.Icon(card, tx, 31, 18, IconOf(tw));
-                var twName = Ui.Text(card, tx + 22, 30, tw.Name, 15, Felt.Gold);
-                Tooltip.Attach(twIcon, tw.Name, tw.Text);
-                Tooltip.Attach(twName, tw.Name, tw.Text);
-                tx += 22 + tw.Name.Length * 7.6f + 14;
+                var a = Point(i - 1);
+                var b = Point(i);
+                bool live = open && flight.First + i <= best + 1;
+                for (int d = 2; d <= 10; d++)
+                {
+                    var p = Vector2.Lerp(a, b, d / 12f);
+                    Ui.Rect(map, p.x - 4, p.y - 3, 8, 8, Felt.NavyDark, 4);
+                    Ui.Rect(map, p.x - 3, p.y - 3, 6, 6, live ? gold : Felt.Stitch, 3);
+                }
             }
-            var state = cleared ? "✔ Cleared" : isNext ? $"Next: {RewardText(floor)}" : open ? RewardText(floor) : "Locked";
-            Ui.Text(card, 140, 50, state, 15, cleared ? Palette.TextGood : isNext ? Palette.TextGold : Palette.TextDim);
-            // A named piece waits on this floor: its icon at the right, the item card's own lines on hover.
-            if (Tower.Milestone(floor)?.ItemId is string prizeId)
+            for (int i = 0; i < 10; i++)
             {
-                var prize = Db.Item(prizeId);
-                Tooltip.Attach(ItemUi.Icon(card, CardW - 32, 48, 36, prize), () => ItemUi.TipText(prize));
+                int n = flight.First + i;
+                var m = Tower.FloorMonster(n);
+                var pos = Point(i);
+                bool live = open && n <= best + 1, milestone = n % 5 == 0, chosen = n == selected;
+                var edge = chosen ? gold : !live ? Design.Hex(0xb7afac) : n <= best ? Design.Hex(0x9de6bb) : Felt.Cream;
+                var node = Ui.Rect(map, pos.x - 53, pos.y - 53, 106, 122, Color.clear, blocksClicks: true);
+                node.name = "floor-" + n;
+                float r = milestone ? 51 : 45;
+                var fill = milestone ? Design.Hex(0x71333a) : Felt.NavyDark;
+                Ui.Rect(node, 52 - r, 57 - r, r * 2 + 2, r * 2, Design.Hex(0x161221, .72f), r);
+                if (chosen) Ui.Rect(node, 46 - r, 46 - r, r * 2 + 14, r * 2 + 14, Design.Hex(0xffc457, .28f), r + 7, 2, gold);
+                Ui.Rect(node, 53 - r, 53 - r, r * 2, r * 2, fill, r, chosen ? 5 : 3, edge);
+                var art = m.Look?.Art?.FirstOrDefault(Art.Has);
+                if (art != null)
+                {
+                    var face = Ui.Image(node, 53, 50, r * 1.65f, r * 1.65f, art, .5f, .5f);
+                    if (!live) face.style.unityBackgroundImageTintColor = Design.Hex(0x898595);
+                }
+                Ui.Rect(node, 25, 82, 56, 32, chosen ? gold : fill, 13, 2, edge);
+                Fonts.Title(Ui.Text(node, 53, 98, n.ToString(), 22, chosen ? Felt.Ink : Felt.Cream, false, .5f, .5f));
+                if (live && n <= best)
+                {
+                    Ui.Rect(node, 10, 7, 25, 25, Felt.Good, 13, 2, Felt.Cream);
+                    Ui.Text(node, 22, 19, "✔", 15, Felt.Cream, true, .5f, .5f);
+                }
+                if (milestone) Felt.Icon(node, 68, 0, 34, "star", true);
+                Tooltip.Attach(node, $"Floor {n}   ·   {m.Name}", $"Lv {m.Level}   ·   " +
+                    (live ? n <= best ? "Hunt again" : "Next floor" : "Locked") + "\n" +
+                    Db.Item(new SpireHunt(player, n).Featured).Name);
+                node.RegisterCallback<PointerUpEvent>(e =>
+                {
+                    if (e.button != 0 || GameRoot.I.Screen?.InputEnabled == false) return;
+                    e.StopPropagation();
+                    Sfx.Press(() => pick(n));
+                });
             }
-            card.RegisterCallback<PointerUpEvent>(e =>
-            {
-                if (GameRoot.I.Screen?.InputEnabled == false) return;
-                e.StopPropagation();
-                Sfx.Press(pick);
-            });
         }
 
         /// <summary>A vendor row: the item's picture, name, what it is, the price and Buy.</summary>

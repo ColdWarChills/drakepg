@@ -167,7 +167,7 @@ namespace Drakepg.Rules
         }
 
         /// <summary>
-        /// Record a won floor. Only the next floor counts (a cleared one is practice: null). A milestone floor also pays its
+        /// Record a won floor. Only the next floor grants first-clear pay. SpireHunt pays repeats. A milestone floor also pays its
         /// milestone, and its key (spire:floor) is recorded only if nothing of it was lost to a full bag.
         /// </summary>
         public static FloorClear ClearFloor(Player player, int n, IRng rng)

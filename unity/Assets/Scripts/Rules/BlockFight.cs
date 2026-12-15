@@ -53,6 +53,8 @@ namespace Drakepg.Rules
         public readonly List<double> MonsterSeconds = new List<double>();
         public readonly int[] Pocket = new int[3];
         public readonly int[] Runs = new int[4];
+        // Exact run start for the row animation, even if the same kind occurs twice.
+        public int LastPlayedSlot { get; private set; }
         public int Specials, Stored, Discarded, Lost, Defends, Clean, Crushes, Blocked, Casts, Next, Drunk;
         public bool Board { get; private set; }
         public bool Slowed { get; private set; }
@@ -77,6 +79,7 @@ namespace Drakepg.Rules
         /// <summary>Seconds until the monster's cast lands (a walk-in counts).</summary>
         public double UntilHit => (CastTime - Cast) / CastSpeed + WalkIn;
         public double CastTime { get; private set; }
+        public bool Healing => Enemy.Def.Tower != null && Battle.Intent.Heal > 0;
         public bool Heavy => Battle.Intent.Windup != null;
         public bool Ready => !Over && Lock <= 0;
         public bool Armed => Board ? Match >= 0 : Pocket[0] != 0 && !Wrong(0) && Pocket[1] != 0 && !Wrong(1)
@@ -258,6 +261,7 @@ namespace Drakepg.Rules
             int start = 0;
             while (start + Run(start) <= index) start += Run(start);
             int size = Run(start);
+            LastPlayedSlot = start;
             int kind = row[start];
             var move = Kit.Kinds[kind - 1];
             row.RemoveRange(start, size);
@@ -311,6 +315,9 @@ namespace Drakepg.Rules
                         if (place > 0 && b.Enemy.Hp <= 0) continue;
                         var e = b.BlockStrike(move.Name, move.Element, power * share * Plain(b, move.Element),
                             place == 0 ? fed : paid ? fed : null, false, move.Blunt, place > 0 && paid);
+                        // One crack on the first hit of a big play. Matching elements already chip on every hit in Strike.
+                        if (big && i == 0 && b.Shell > 0 && e.Kind == "hit" && !e.Absorbed && !e.ShellLeft.HasValue)
+                            e.ShellLeft = --b.Shell;
                         e.Place = place;
                         Events.Add(e);
                     }
@@ -366,6 +373,13 @@ namespace Drakepg.Rules
             {
                 for (int i = 0; i < move.Pull[n]; i++) DropBlock();
                 Events.Add(new BattleEvent { Kind = "pull", Move = move.Name, MoveId = move.Id, Left = move.Pull[n] });
+            }
+            if (big && Healing && Enemy.Hp > 0)
+            {
+                Events.Add(new BattleEvent { Kind = "interrupt", Move = Battle.Intent.Name });
+                Battle.BreakHeal();
+                Cast = 0;
+                StartCast();
             }
             Phase();
             Fell();
@@ -500,7 +514,7 @@ namespace Drakepg.Rules
         void StartCast()
         {
             var move = Battle.Intent;
-            CastTime = Encounter.Moves.TryGetValue(move.Name, out double time) ? time :
+            CastTime = Healing ? Encounter.Cast : Encounter.Moves.TryGetValue(move.Name, out double time) ? time :
                 Heavy || move.Power == 0 ? Rules.QuickCast : Encounter.Cast;
         }
 
@@ -680,7 +694,21 @@ namespace Drakepg.Rules
 
         void Phase()
         {
-            if (SecondHalf || !Enemy.Def.Boss || Enemy.Hp > Enemy.MaxHp / 2 || Enemy.Hp <= 0 || Over || Walking) return;
+            if (Enemy.Hp <= 0 || Over || Walking) return;
+            if (Enemy.Def.Tower != null && (Enemy.Def.Phase != null || Enemy.Def.Shell != null))
+            {
+                var old = Enemy.Def;
+                Battle.CheckPhase(Events);
+                if (old != Enemy.Def)
+                {
+                    // Show the new tell for its full duration, even when the previous cast was almost finished.
+                    Cast = 0;
+                    StartCast();
+                    if (Enemy.Def.Boss) SecondHalf = true;
+                    return;
+                }
+            }
+            if (SecondHalf || !Enemy.Def.Boss || Enemy.Hp > Enemy.MaxHp / 2) return;
             SecondHalf = true;
             Events.Add(new BattleEvent { Kind = "phase" });
         }

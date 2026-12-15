@@ -238,7 +238,8 @@ namespace Drakepg
             DashPeak = 0;
             maul = p.Weapon != null && Db.WeaponKind(p.Weapon) == "maul";
             orb = p.Weapon != null && Db.WeaponKind(p.Weapon) == "orb";
-            (layers, light) = BlockStage.Room(world, f.Room ?? f.Encounter.Room);
+            (layers, light) = f.Enemy.Def.Tower is TowerFight tower
+                ? BlockStage.Spire(world, tower.Floor) : BlockStage.Room(world, f.Room ?? f.Encounter.Room);
             (hero, doll) = BlockStage.Hero(world, p, home, light);
             // what the effects switch keeps drawn: the room and the hero, as built so far
             foreach (Transform c in world) kept.Add(c);
@@ -497,6 +498,7 @@ namespace Drakepg
             bool big = false;
             double bonus = 0;
             int k = 0, runN = 1, count = 1;
+            bool specialCast = false;
             float last = 0;
             bool stepped = false;
             for (int i = 0; i < events.Count; i++)
@@ -527,8 +529,9 @@ namespace Drakepg
                         bonus = e.Bonus;
                         k = 0;
                         Array.Clear(kAt, 0, kAt.Length);
-                        runN = e.Kind == "special" ? 3 : e.Left;
-                        if (e.Kind == "run") BlockRow.Played = id;
+                        specialCast = e.Kind == "special";
+                        runN = specialCast ? 3 : e.Left;
+
                         for (int p = 0; p < countAt.Length; p++) countAt[p] = HitsAfter(events, i, p);
                         count = countAt[0];
                         // A deep look plays the hero's own blow and puts its freeze and shake on the impact, not the click.
@@ -559,7 +562,7 @@ namespace Drakepg
                             // The weapon's own swing: a dagger's two strikes come one after the other.
                             if (id != "swing")
                             {
-                                id = "swing"; look = darts ? DartLook : null; k = 0; Array.Clear(kAt, 0, kAt.Length); big = false; bonus = 0;
+                                id = "swing"; specialCast = false; runN = 1; look = darts ? DartLook : null; k = 0; Array.Clear(kAt, 0, kAt.Length); big = false; bonus = 0;
                                 // a dart's number is small but for the last of its monster's darts
                                 if (darts) { count = f.Kit.Strikes; for (int p = 0; p < countAt.Length; p++) countAt[p] = f.Kit.Strikes; }
                             }
@@ -571,7 +574,7 @@ namespace Drakepg
                         int pl = Mathf.Clamp(e.Place, 0, kAt.Length - 1), kp = kAt[pl]++;
                         float delay = (bolt ? .15f : 0) + (look?.LeadOf?.Invoke(runN) ?? look?.Lead ?? 0) + kp * (look?.Gap ?? (id == "swing" ? .13f : .08f))
                                       + pl * LineTravel;
-                        var blow = new Blow { N = runN, K = kp, Count = pl == 0 ? count : countAt[pl], Big = big, Bonus = bonus, Place = pl };
+                        var blow = new Blow { Kind = id, Special = specialCast, N = runN, K = kp, Count = pl == 0 ? count : countAt[pl], Big = big, Bonus = bonus, Place = pl };
                         if (pl == 0) k++;
                         // Damage not shown landing yet stays on the monster's bar until it does.
                         double hold = e.Kind == "hit" && e.Damage > 0 && !e.Absorbed && delay > 0 && look?.Owns == true ? e.Damage : 0;
@@ -656,7 +659,24 @@ namespace Drakepg
                         }
                         else Stagger(at, e);
                         break;
+                    case "interrupt":
+                        Ui.FloatText(at.X, at.Aim - 92, "Heal stopped!", Ice, 27);
+                        Fx.Deflect(world, at.X, at.Aim, 1, 0x98ffe7);
+                        Sfx.Play("block");
+                        break;
+                    case "shell":
+                        Fx.Aura(world, at.X, Ground, 0x87ceff);
+                        Ui.FloatText(at.X, at.Aim - 96, "Shell regrown", Ice, 25);
+                        break;
                     case "heal":
+                        if (e.Source == "enemy")
+                        {
+                            Fx.HealSparkles(world, at.X, Ground);
+                            Fx.HealPluses(world, at.X, Ground, 0x91f58a);
+                            Ui.FloatText(at.X, at.Aim, $"+{e.Hp}", Design.Hex(0xbaff97));
+                            Sfx.Play("heal");
+                            break;
+                        }
                         // Support and Shout draw their own (BlockKinds.cs): only the pluses and the number here
                         bool ownHeal = id == "support" || id == "shout" || OwnHeal(id);
                         if (Printed && e.Hp > 0 && !ownHeal)
@@ -707,7 +727,7 @@ namespace Drakepg
                     case "buff": Fx.Aura(world, at.X, Ground, 0xb1cd75); break;
                     case "phase":
                     case "enrage":
-                        Ui.FloatText(641, 202, e.Kind == "phase" ? $"{f.Enemy.Def.Name} quickens!" : $"Enraged  +{f.Battle.Enrage:P0}",
+                        Ui.FloatText(641, 202, e.Kind == "phase" ? (e.Element != null ? $"{f.Enemy.Def.Name} shifts to {Db.Data.ElementLabels[e.Element]}!" : $"{f.Enemy.Def.Name} quickens!") : $"Enraged  +{f.Battle.Enrage:P0}",
                             Design.Hex(0xffdfa0), 29);
                         Sfx.Play("omen");
                         Fx.Shockwave(world, at.X, Ground, 0xff782e, 4);
@@ -785,10 +805,31 @@ namespace Drakepg
                 if (e.Element != null) Fx.ElementBurst(world, x, y, e.Element, big ? 1 : .48f);
                 else if (!ranged || e.MoveId == "block") Fx.Slash(world, x, y, 1, e.Move == "Poison" ? 0xaaff75 : 0xffeaae, Random.Range(-34, 34), big);
             }
+            ShellHit(e, x, y);
             if (Printed && e.Damage > 0) OtherPaper(t, skill, big, e.Crit);
             else if (big && e.Place == 0) Fx.CritFlare(world, x, y, 0xffda73);
             Fx.HitSparks(world, x, y, e.DamageType == "magic", e.Crit);
             Flash(t.Fig, Printed ? 28 : big ? 110 : 55);
+            PlainNumber(e, big, x, y);
+        }
+
+        void ShellHit(BattleEvent e, float x, float y)
+        {
+            if (e.ShellLeft is int shell)
+            {
+                Fx.Deflect(world, x, y, 1, 0x90dfff);
+                if (shell == 0)
+                {
+                    Fan(x, y, 0xc3eeff, 18);
+                    Fx.Shockwave(world, x, y, 0x95edff, 3);
+                    Ui.FloatText(x, y - 93, "Shell broken!", Ice, 28);
+                    Sfx.Play("block");
+                }
+            }
+        }
+
+        void PlainNumber(BattleEvent e, bool big, float x, float y)
+        {
             // A hit that did nothing says why, never a bare "0": the foe's resist ate it. Further down the line, smaller.
             string said = e.Absorbed ? "Absorbed" : e.Damage >= .5 ? e.Damage.ToString("0") : "Resisted";
             bool back = e.Place > 0;
@@ -824,6 +865,7 @@ namespace Drakepg
             if (e.Kind == "miss") { Ui.FloatText(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
             t.Paper?.Wounded(frac);
             look.Land(this, t, e, b);
+            ShellHit(e, x, y);
             bool small = !b.Last;
             string said = e.Absorbed ? "Absorbed" : e.Damage >= .5 ? e.Damage.ToString("0") : "Resisted";
             float size = said.Length > 4 ? 27 : small ? 27 : NumberOf[b.S] + (e.Crit ? 6 : 0);

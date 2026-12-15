@@ -99,6 +99,9 @@ export const BALANCE = {
     veil: { up: 50, down: 25 },
     shell: { hits: 3, reduction: 0.5, reformAt: 0.5 },
     milestone: { fifth: 3, tenth: 3 },
+    // Unity Spire. Every win pays. XP follows the floor, so early floors taper naturally.
+    hunt: { resistCap: 60, xpShare: 0.10, goldPerLevel: 1.8, repeatShare: 0.2, milestoneBoost: 1.5,
+      featured: 0.14, featuredMilestone: 0.30, uncommon: 0.45, studyShare: 0.5 },
   },
   /**
    * Rework at the shop counter (src/game/Rework.ts): a line rolled again costs `base` gold x the gear's tier, times

@@ -173,7 +173,7 @@ namespace Drakepg
             Fx.CritFlare(world, x, y, 0xffda73);
             Fx.Shockwave(world, x, Ground, 0xffd469, 4.5f, .3f);
             // Between the fighters, under the monster's plate and its cast bar (y 214) for the whole rise.
-            Ui.FloatText(x - 70, Ground - 210, "FINISH!", Design.Hex(0xffe08a), 46, ceiling: 222, jitterX: 0);
+            Ui.FloatText(x - 198, Ground - 218, "FINISH!", Design.Hex(0xffe08a), 46, ceiling: 222, jitterX: 0);
             Sfx.Play("crit");
             Sfx.Play("explode");
             Stun(t, 0);

@@ -154,6 +154,12 @@ namespace Drakepg.Rules
         public VeilTuning Veil;
         public ShellTuning Shell;
         public MilestoneTuning Milestone;
+        public HuntTuning Hunt;
+    }
+
+    public class HuntTuning
+    {
+        public double ResistCap, XpShare, GoldPerLevel, RepeatShare, MilestoneBoost, Featured, FeaturedMilestone, Uncommon, StudyShare;
     }
 
     /// <summary>The Bank (BALANCE.bank): rows as wide as the bag grid, the free rows, the most rows, and the gold for a row (rowPrice x rowGrowth per row already bought).</summary>

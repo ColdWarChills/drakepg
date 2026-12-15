@@ -590,9 +590,10 @@ namespace Drakepg
             int s = Sz(n);
             float w = GuardWind[s];
             int id = BlockLooks.Weight
-                ? Swing(.3f, w, GuardStrike, .12f, .64f, .3f, 1 + s, 12 + 6 * s, 3, 6 + 2 * s, .04f + .015f * s)
+                ? Swing(.3f, w, GuardStrike, .12f, .64f, .3f, 1 + s, 8 + 12 * s, 2 + 3 * s, 3 + 4 * s, .035f + .026f * s)
                 : Blow2("attack", w, GuardStrike, .08f, 20 + 6 * s);
-            float up = w + GuardStrike + .1f;
+            // His shield opens with the shove, while the foe is recoiling.
+            float up = w + GuardStrike - (s == 2 ? .05f : .03f);
             if (BlockLooks.Weight) At(id, up, () => Brace(.32f + .1f * s, .04f + .015f * s));
             Shield(s, up);
         }
@@ -1278,7 +1279,7 @@ namespace Drakepg
             };
             Looks["guard"] = new MoveLook
             {
-                Plays = "he draws back and shoves in (a blunt knock): one ice slab stands up at it, two slabs for two (a short freeze on the second), a tall shield out of the ground for three (a freeze, the camera in, a blue wash); then he braces as a paper shield unfolds in front of him in two halves; it stays while the guard holds, cracks and flies apart on the blow it softens, folds shut if none comes",
+                Plays = "he draws back and shoves in (a blunt knock): one kite shield stands up at it, two shields for two (a short freeze on the second), a tall shield out of the ground for three (a freeze, the camera in, a blue wash); then he braces as a paper shield unfolds in front of him in two halves; it stays while the guard holds, cracks and flies apart on the blow it softens, folds shut if none comes",
                 Owns = true,
                 LeadOf = n => GuardWind[Sz(n)] + GuardStrike,
                 Hero = (fx, t, n) => fx.GuardHero(t, n),

@@ -10,8 +10,8 @@ namespace Drakepg.Tests
     /// <summary>
     /// The Spire's floors as block fights (BlockMain.Floor / StartFloor): one monster moved up the level curve with the map's
     /// block numbers and its flight's, twists with a block fight meaning (starting statuses on, the enrage turn on the turn
-    /// clock in seconds, No Potions with the Potion button off), no pay of its own (Tower.ClearFloor pays), and the floors
-    /// whose monster the block fight cannot play yet left on the old fight.
+    /// clock in seconds, No Potions with the Potion button off), the monster never pays ordinary loot.
+    /// SpireHunt handles rewards on first and repeat victories.
     /// </summary>
     public sealed class BlockTowerTests
     {
@@ -50,18 +50,135 @@ namespace Drakepg.Tests
             Assert.IsNull(BlockMain.OldFightReason(null, false, 1));
         }
 
-        [Test] public void FloorsTheBlockFightCannotPlayYetKeepTheOldFight()
+        [Test] public void EveryFloorUsesTheRow()
         {
-            Assert.AreEqual("it has a shell", BlockMain.FloorOldReason(17), "a Shell twist is a shell");
-            Assert.AreEqual("it heals itself", BlockMain.FloorOldReason(4));
-            Assert.AreEqual("it changes form", BlockMain.FloorOldReason(20));
-            Assert.IsNull(BlockMain.FloorOldReason(10), "the Heroic Thornheart is a floor monster, not a rematch");
-            Assert.AreEqual("a Heroic rematch", BlockMain.OldFightReason(Monsters.MakeHeroic(Db.Monster("thornheart"))), "a rematch still waits");
-            int old = Enumerable.Range(1, Tower.LastFloor).Count(n => BlockMain.FloorOldReason(n) != null);
-            Assert.AreEqual(11, old, "11 of 30 floors wait for form changes, shells and healing");
+            foreach (int n in Enumerable.Range(1, Tower.LastFloor))
+            {
+                Assert.IsNull(BlockMain.FloorOldReason(n), "floor " + n);
+                Assert.IsNotNull(Floor(n).Enemy.Def.Tower);
+            }
+            Assert.AreEqual("a Heroic rematch", BlockMain.OldFightReason(Monsters.MakeHeroic(Db.Monster("thornheart"))));
         }
 
-        [Test] public void AFloorPaysNothingOfItsOwnOnlyItsFirstClear()
+        static void Triple(BlockFight f)
+        {
+            var row = (List<int>)f.Row;
+            row.Clear();
+            row.AddRange(new[] { 1, 1, 1 });
+            Assert.IsTrue(f.Play(0));
+        }
+
+        [Test] public void ShellCracksWithoutTheRightElementAndRegrowsOnce()
+        {
+            var f = Floor(17);
+            int start = f.Battle.Shell;
+            Assert.Greater(start, 0);
+            Triple(f);
+            Assert.AreEqual(start - 1, f.Battle.Shell);
+            f.Enemy.Hp = f.Enemy.MaxHp * .49;
+            f.Advance(.05, false);
+            Assert.AreEqual(start, f.Battle.Shell);
+            f.Battle.Shell--;
+            f.Advance(.05, false);
+            Assert.AreEqual(start - 1, f.Battle.Shell);
+        }
+
+        [Test] public void PhaseReplacesTheOldCastOnlyOnce()
+        {
+            var f = Floor(20);
+            var phase = f.Enemy.Def.Phase;
+            f.Enemy.Hp = f.Enemy.MaxHp * (phase.At - .01);
+            f.Cast = f.CastTime - .03;
+            var log = f.Advance(.05, false);
+            Assert.AreEqual(1, log.Count(e => e.Kind == "phase"));
+            Assert.IsNull(f.Enemy.Def.Phase);
+            Assert.AreEqual(phase.Element, f.Enemy.Def.Element);
+            Assert.Less(f.Cast, .2);
+        }
+
+        [Test] public void AHealResolvesOnTheFoeUnlessInterrupted()
+        {
+            var f = Floor(4);
+            var heal = f.Enemy.Def.Attacks.First(a => a.Heal > 0);
+            f.Battle.Intent = heal;
+            f.Enemy.Hp = f.Enemy.MaxHp / 2;
+            f.Cast = f.CastTime - .01;
+            Assert.IsTrue(f.Advance(.05, false).Any(e => e.Kind == "heal" && e.Source == "enemy"));
+            Assert.Greater(f.Enemy.Hp, f.Enemy.MaxHp / 2);
+            f.Battle.Intent = heal;
+            f.Cast = f.CastTime - .01;
+            Triple(f);
+            Assert.IsTrue(f.Events.Any(e => e.Kind == "interrupt"));
+            Assert.AreEqual(0, f.Cast);
+        }
+
+        [Test] public void SpireFireResistanceStillAllowsFireDamage()
+        {
+            Assert.AreEqual("resisted", Floor(24, "mage").Battle.EffectOn("fire"));
+        }
+
+        [Test] public void EveryFloorPaysWhatThePreviewSaysAndRollsTwoRealPieces()
+        {
+            var p = BlockMainBots.TowerHero("mage", 3);
+            var rng = new Mulberry32(45342);
+            for (int i = 1; i <= Tower.LastFloor; i++)
+            {
+                var preview = new SpireHunt(p, i);
+                int marks = p.Data.Tower.Marks;
+                var h = SpireHunt.Win(p, i, rng);
+                Assert.IsNotNull(h, "floor " + i);
+                Assert.AreEqual(preview.Marks, p.Data.Tower.Marks - marks);
+                Assert.IsTrue(Db.Item(h.Weapon.ItemId).IsWeapon);
+                Assert.IsTrue(Db.Item(h.Gear.ItemId).IsArmor || Db.Item(h.Gear.ItemId).IsAccessory);
+                if (i % 5 == 0) Assert.AreEqual(preview.Featured, h.Weapon.ItemId);
+                var offered = h.Weapon;
+                Assert.IsTrue(h.Take(p, 0));
+                CollectionAssert.AreEquivalent(offered.Rolls, p.Data.Gear.Last().Rolls);
+                Assert.IsFalse(h.Take(p, 2));
+                p.Data.Gear.Clear(); // Make room for the next test drop. Full bags are covered below.
+            }
+        }
+
+        [Test] public void RepeatPaysBaseAndOneChoiceButNeverAnotherMilestone()
+        {
+            var p = Floor(1).Hero;
+            var dice = new Dice();
+            Assert.IsNull(SpireHunt.Win(p, 2, dice));
+            Assert.IsNull(SpireHunt.Win(p, 11, dice));
+            p.Data.Tower.Best = 4;
+            var first = SpireHunt.Win(p, 5, dice);
+            Assert.IsNotNull(first.Clear.Prize);
+            double xp = p.Xp, gold = p.Gold;
+            int marks = p.Data.Tower.Marks;
+            var again = SpireHunt.Win(p, 5, dice);
+            Assert.IsNull(again.Clear);
+            Assert.AreEqual(5, p.Data.Tower.Best);
+            Assert.Greater(again.Marks, 0);
+            Assert.Less(again.Marks, first.Marks);
+            Assert.AreEqual(xp + again.Xp, p.Xp);
+            Assert.AreEqual(gold + again.Gold, p.Gold);
+            Assert.AreEqual(marks + again.Marks, p.Data.Tower.Marks);
+            while (p.FreeSlots > 0) p.Data.Gear.Add(p.MakeGear(again.Gear.ItemId));
+            Assert.IsFalse(again.Take(p, 1));
+            Assert.IsTrue(again.Take(p, 2));
+            Assert.IsFalse(again.Take(p, 2));
+            Assert.AreEqual(marks + again.Marks + again.StudyMarks, p.Data.Tower.Marks);
+            Assert.AreEqual(xp + again.Xp + again.StudyXp, p.Xp);
+        }
+
+        [Test] public void MaxLevelPaysGoldInstead()
+        {
+            var p = Floor(1).Hero;
+            int gold = new SpireHunt(p, 1).Gold;
+            p.Data.Level = Db.B.MaxLevel;
+            var h = SpireHunt.Win(p, 1, new Dice());
+            Assert.AreEqual(0, h.Xp);
+            Assert.AreEqual(gold * 2, h.Gold);
+            Assert.IsTrue(h.Take(p, 2));
+            Assert.AreEqual(0, p.Xp);
+        }
+
+        [Test] public void TheMonsterNeverPaysOrdinaryMapLoot()
         {
             var f = Floor(1);
             f.Enemy.Hp = 1;
@@ -78,7 +195,7 @@ namespace Drakepg.Tests
             var clear = Tower.ClearFloor(hero, 1, new Dice());
             Assert.AreEqual(Tower.MarksFor(1), clear.Marks);
             Assert.AreEqual(1, hero.Data.Tower.Best);
-            Assert.IsNull(Tower.ClearFloor(hero, 1, new Dice()), "a cleared floor is practice");
+            Assert.IsNull(Tower.ClearFloor(hero, 1, new Dice()), "first-clear pay only once");
         }
 
         [Test] public void NoPotionsMeansNoPotions()

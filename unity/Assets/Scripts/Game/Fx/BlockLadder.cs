@@ -289,18 +289,18 @@ namespace Drakepg
                 case 0:
                     // a tap: one slab stands up against it
                     Core(x, y, .3f, 0xeaf6ff);
-                    Slab(x - 8, .62f, 0);
+                    Kite(x - 8, .51f);
                     Scraps(x + 10, y, BitsOf(t), 3, -60, 30, 300);
                     break;
                 case 1:
                     // a double: a slab, then a taller one a step further, answering it
                     Core(x, y, .45f, 0xeaf6ff);
-                    Slab(x - 16, .8f, 0);
+                    Kite(x - 26, .62f);
                     Fx.Dust(world, x - 16, Ground, 2, Design.Depth(Ground) + 1);
                     Anim.After(.075f, () =>
                     {
                         if (!Beat2(t, b, 0xeaf6ff, up)) return;
-                        Slab(x + 20, 1.12f, 0);
+                        Kite(x + 25, .79f);
                         Core(x + 20, y - 30, .4f, 0xeaf6ff);
                         Fx.Dust(world, x + 20, Ground, 3, Design.Depth(Ground) + 1);
                         Sfx.Play("thud");
@@ -322,17 +322,17 @@ namespace Drakepg
             Sfx.Play("thud");
         }
 
-        // An upright slab (ice blue on a pale rim) standing up out of the ground at `x`, held a beat, then sunk.
-        void Slab(float x, float height, float delay)
+        // A smaller echo of the full shield on short runs.
+        void Kite(float x, float size)
         {
-            foreach (var (art, c, o) in new[] { ("lslab_rim", 0xf2fbffL, 1), ("lslab", GuardIce, 2) })
-                Once(art, c, Fx.OrderFx + o, .22f, u =>
+            foreach (var (art, color, order) in new[] { ("kite_rim", 0xf2fbffL, 1), ("kite", GuardIce, 2), ("kite_line", 0xffffffL, 3) })
+                Once(art, color, Fx.OrderFx + order, .34f, u =>
                 {
-                    float rise = u < .22f ? 1 - (1 - u / .22f) * (1 - u / .22f) : 1;
-                    float sink = u < .6f ? 1 : 1 - (u - .6f) / .4f;
-                    float h = height * (rise * 1.06f - (u > .22f && u < .4f ? .06f * (u - .22f) / .18f : u >= .4f ? .06f : 0)) * sink;
-                    return (x, Ground + 2, -4, .95f + .1f * height, Mathf.Max(.01f, h));
-                }, .55f, delay);
+                    float open = Mathf.Min(1, u * 5);
+                    float angle = open * Mathf.PI * .5f;
+                    return (x + 12 * open, Ground - 22 - 18 * u, -9 + 12 * u, size * (.64f + .42f * Mathf.Sin(angle)),
+                        size * (.85f + .2f * Mathf.Sin(angle)));
+                }, .5f);
         }
 
         // The finisher's wall: a tall kite shield springing up out of the ground, a shaft of light up it, then left

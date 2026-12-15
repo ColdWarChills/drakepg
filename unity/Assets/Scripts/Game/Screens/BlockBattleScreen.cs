@@ -124,6 +124,16 @@ namespace Drakepg
                 var place = Ui.Text(Root, 640, 96, $"{Road.Def.Name} {(Road.Tier == 1 ? "I" : "II")}   ·   {Road.Place.Name}", 18, Felt.Cream, true, .5f, .5f, stroke: true);
                 place.name = "place";
             }
+            if (f.Enemy.Def.Tower is TowerFight tower)
+            {
+                var flight = Tower.FlightOf(tower.Floor);
+                var strip = Felt.MakePatch(Root, 488, 78, 304, 53, 29, Felt.Patch.Button(Felt.NavyDark), -1).Content;
+                Fonts.Title(Ui.Text(strip, 152, 15, $"{flight.Name}   ·   {tower.Floor:00}", 19, Felt.Cream, false, .5f, .5f));
+                var twists = tower.Twists.Select(Db.Twist).ToList();
+                var line = string.Join("  ·  ", twists.Select(t => t.Name));
+                var tag = Ui.Text(strip, 152, 37, line, line.Length > 31 ? 13 : 15, Felt.Sand, true, .5f, .5f);
+                Tooltip.Attach(tag, "Floor twists", string.Join("\n", twists.Select(BlockMain.TwistText)));
+            }
             row = new BlockRow(Root, f, Act);
             ShowEnemy();
             UpdateHud(0);
@@ -320,7 +330,7 @@ namespace Drakepg
             var f = Fight;
             for (int i = 1; i < f.Line.Count; i++) seenBehind.Add(f.Line[i]);
             // One that stood behind is shown on the sheet the moment it steps up; one from past the edge once it has walked in.
-            if ((!f.Walking || SteppedUp) && f.Battle != shownFront && !f.Won) ShowEnemy();
+            if ((!f.Walking || SteppedUp) && (f.Battle != shownFront || f.Enemy.Def != shown) && !f.Won) ShowEnemy();
             bool newFront = f.Battle != shownFront;
             if (!f.Won) Pips();
             if (oldHp != f.Hero.Hp) hp.SetValue(oldHp = f.Hero.Hp, f.Hero.MaxHp);
@@ -334,7 +344,9 @@ namespace Drakepg
             swing.style.width = 347 * Mathf.Clamp01((float)(f.Swing / f.Kit.Swing));
             clock.text = $"{(int)f.Time / 60}:{(int)f.Time % 60:00}";
             mode.SetText(f.Board ? "Special: Board" : "Special: Pocket");
-            phase.text = f.SecondHalf ? "Faster casts" : "";
+            phase.text = f.Battle.Shell > 0 ? $"Shell {f.Battle.Shell}   ·   Triple to crack" : f.SecondHalf ? "Faster casts" : "";
+            if (f.Battle.Shell > 0) weakText.text = Db.Data.ElementLabels[f.Enemy.Def.Shell.Element] + " cracks";
+            else if (weakText.text.EndsWith(" cracks")) ShowEnemy();
             // A push-back can take the cast below empty: the bar stays at empty.
             cast.style.width = f.Walking ? 0 : 300 * Mathf.Clamp01((float)(f.Cast / f.CastTime));
             bool harmful = f.Battle.Intent.Power > 0;
@@ -343,7 +355,8 @@ namespace Drakepg
             window.style.left = 1100 - zone;
             window.style.width = zone;
             window.style.display = harmful && !f.Walking ? DisplayStyle.Flex : DisplayStyle.None;
-            move.text = f.Walking ? (SteppedUp ? f.Battle.Intent.Name : $"{f.Enemy.Def.Name} walks in   {f.WalkIn:0.0}s") :
+            move.style.fontSize = f.Healing ? 16 : 18;
+            move.text = f.Healing ? $"Heal  {f.UntilHit:0.0}s   ·   Triple or Special to stop" : f.Walking ? (SteppedUp ? f.Battle.Intent.Name : $"{f.Enemy.Def.Name} walks in   {f.WalkIn:0.0}s") :
                 $"{f.Battle.Intent.Name}    {f.UntilHit:0.0}s" + (harmful && f.UntilHit <= f.Rules.Defend ? "    Defend!" : "");
             Status(0, "player");
             Status(1, "enemy");

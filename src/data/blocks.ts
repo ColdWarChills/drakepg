@@ -79,6 +79,22 @@ export const BLOCKS = {
     fen: { hp: 0.7, damage: 1.9, rise: 0 },
     frostfang: { hp: 0.7, damage: 1.3, rise: 0 },
     boss: { hp: 1, damage: 0.95 },
+    // Relative to the flight or boss. Budget for shells, healing and potion bans.
+    floor_7:  { hp: 0.92, damage: 1.10 },
+    floor_8:  { hp: 0.90, damage: 0.81 },
+    floor_9:  { hp: 0.87, damage: 1.04 },
+    floor_10: { hp: 0.72, damage: 0.83 },
+    floor_15: { hp: 0.50, damage: 0.50 },
+    floor_17: { hp: 0.74, damage: 0.92 },
+    floor_19: { hp: 0.89, damage: 1.05 },
+    floor_20: { hp: 0.62, damage: 0.80 },
+    floor_23: { hp: 0.64, damage: 1.21 },
+    floor_24: { hp: 0.80, damage: 1.10 },
+    floor_25: { hp: 0.71, damage: 1.04 },
+    floor_26: { hp: 0.78, damage: 1.42 },
+    floor_27: { hp: 0.79, damage: 0.98 },
+    floor_28: { hp: 0.60, damage: 0.80 },
+    floor_30: { hp: 0.51, damage: 0.65 },
   },
   // Cast times: `cast` for an ordinary move, `moves` by name. A fight with a `room` is one of the menu's single fights.
   fights: {

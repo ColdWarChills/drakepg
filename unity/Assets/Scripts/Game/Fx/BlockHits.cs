@@ -49,7 +49,8 @@ namespace Drakepg
             public int Place;
             /// <summary>For one behind: where the blow passes on from (the monster in front of it), in LineTravel seconds.</summary>
             public Vector2? From;
-            public bool Big;
+            public bool Big, Special;
+            public string Kind;
             public double Bonus;
             public bool Last => K >= Count - 1;
             public int S => Sz(N);
@@ -153,16 +154,17 @@ namespace Drakepg
         /// few pooled pieces (the first run of a session hitched ~90 ms in the editor without it; warm, the longest frame
         /// over three runs of three knives was 19 ms).
         /// </summary>
-        void Warm()
-        {
-            foreach (var key in new[] { "dot", "star4", "crescent", "crescent_rim", "crescent_core", "slit", "slit_rim", "lens", "petals", "puff",
+        internal static readonly string[] Pieces = new[] { "dot", "star4", "crescent", "crescent_rim", "crescent_core", "slit", "slit_rim", "lens", "petals", "puff",
                          "scrap0", "scrap1", "scrap2", "knife", "knife_stuck", "bolt", "shard", "shard_stuck", "spikes", "spikes_rim", "spike", "ring",
                 "glob", "splat", "splat_rim", "splat_hi", "drip", "drip_rim", "strip", "strip_rim",
-                "sweep", "sweep_rim", "sweep_core", "gash", "gash_rim", "lslab", "lslab_rim", "kite", "kite_rim", "kite_line", "flat", "flat_rim", "chev", "sq",
+                "sweep", "sweep_rim", "sweep_core", "gash", "gash_rim", "kite", "kite_rim", "kite_line", "flat", "flat_rim", "chev", "sq",
                 "shield_l", "shield_r", "leaf", "petal", "ray", "ray_rim", "halo",
                 "zap", "zap_rim", "crack", "crack_rim", "bump", "bump_rim",
-                "ribbon", "ribbon_rim", "tear", "tear_rim", "rock", "flame", "flame_rim", "rift", "slab", "slab_rim", "cloud", "mound", "sun", "banner", "dart", "dart_stuck" })
-                Fx.BlockArt(key);
+                "ribbon", "ribbon_rim", "tear", "tear_rim", "rock", "flame", "flame_rim", "rift", "slab", "slab_rim", "cloud", "mound", "sun", "banner", "dart", "dart_stuck" };
+
+        void Warm()
+        {
+            Fx.LoadBlockPieces();
             CutMat();
             if (Printed) foreach (var sheet in sheets) Book(sheet);
             var warm = new List<SpriteRenderer>();
@@ -611,6 +613,13 @@ namespace Drakepg
             t.Tilt = full ? -(4 + 5 * s) : -3;
             foreach (var k in t.Stuck) if (k.Knife) k.Wobble += full ? 9 + 4 * s : 6;
             if (!full) return;
+            // A finisher takes the camera once, on its last primary hit. The number of
+            // knives, or the number of enemies in the line, never multiplies the stop.
+            if (Laddered && b.Place == 0 && b.Last && s > 0 && HasAccent(b))
+            {
+                FinishAccent(t, b, flash);
+                return;
+            }
             if (StopOf[s] > 0 && b.Place == 0)
             {
                 Fx.HitStop(StopOf[s] * Anim.Speed);
@@ -691,7 +700,7 @@ namespace Drakepg
             float w = SlashWind[s];
             // a bigger run: deeper into the draw-back, a longer contact, further on a higher hop, tipped and squashed more
             int id = BlockLooks.Weight
-                ? Swing(SlashPull[s], w, SlashStrike, SlashHold[s], SlashSink[s], SlashBack[s], s == 0 ? 2 : 3, 18 + 17 * s, 6 + 5 * s, 6 + 3 * s, .04f + .025f * s)
+                ? Swing(SlashPull[s], w, SlashStrike, SlashHold[s], SlashSink[s], SlashBack[s], s == 0 ? 0 : 3, s == 2 ? 80 : 11 + 24 * s, s == 2 ? 32 : 4 + 8 * s, s == 2 ? 19 : 3 + 5 * s, .022f + .04f * s)
                 : Blow2("attack", w, SlashStrike, Printed ? .046f + .015f * s : .07f, 34 + 12 * s);
             if (Printed && s > 0) Anim.After(w, () =>
             {
@@ -850,7 +859,7 @@ namespace Drakepg
             float g = Gather[s];
             // the bolt leaves at the end of the gather: the staff swung down to point at the monster then, the card pushed back by it
             int id = BlockLooks.Weight
-                ? Throw(g, .13f + .08f * s, .6f + .05f * s, .3f + .06f * s, 1 + s, 12 + 22 * s, 4 + 7 * s, 5 + 4.5f * s, .03f + .03f * s)
+                ? Throw(g, .13f + .08f * s, .6f + .05f * s, .3f + .06f * s, 1 + s, s == 2 ? 69 : 8 + 22 * s, s == 2 ? 36 : 3 + 8 * s, 3 + 6 * s, .02f + .034f * s)
                 : Blow2("cast", g, .05f, .08f, -9 - 3 * s);
             // The gather at the staff's head: a flame that grows there and embers pulled in.
             var rim = Take("dot", 0xfff3dc, 1, Fx.OrderFx + 1);
@@ -1024,8 +1033,8 @@ namespace Drakepg
                 At(id, at - .035f, () =>
                 {
                     doll?.Span(doll.ImpactOf("attack"), .035f, 2, true);
-                    bodyX.Set(.035f, 8 + 10 * kk);
-                    bodyHop.Set(.018f, 4 + 2 * kk, .035f, 0);
+                    bodyX.Set(.035f, 8 + 17 * kk);
+                    bodyHop.Set(.018f, 4 + 7 * kk, .065f, 0);
                     bodyLean.Set(.035f, 6 + 3 * kk);
                     bodySq.Set(.02f, -.02f, .04f, .03f + .015f * kk);
                 });

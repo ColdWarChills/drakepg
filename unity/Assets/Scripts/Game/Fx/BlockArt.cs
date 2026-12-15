@@ -61,10 +61,10 @@ namespace Drakepg
             return Mathf.Clamp01((1 - q) * Mathf.Min(rx, ry) * d + .5f);
         };
 
-        static Sprite DrawBlockArt(string key)
+        static Sprite DrawBlockArt(string key, bool readable = false)
         {
             Canvas c = KindArt(key);
-            if (c != null) return c.ToSprite("block_" + key);
+            if (c != null) return c.ToSprite("block_" + key, readable);
             const float d = Density;
             switch (key)
             {
@@ -158,7 +158,7 @@ namespace Drakepg
                     c.Fill(Disc(0, 0, 3, d), 0xffffff, 1);
                     break;
             }
-            return c.ToSprite("block_" + key);
+            return c.ToSprite("block_" + key, readable);
         }
 
         // A lens `half` long each way and `thick` thick in the middle (two arcs).

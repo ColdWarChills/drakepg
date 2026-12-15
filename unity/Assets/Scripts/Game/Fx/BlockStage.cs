@@ -25,6 +25,21 @@ namespace Drakepg
             return (layers, Color.Lerp(Figure.LightOf(room), Color.white, .4f));
         }
 
+        // Keep spire_foot as the return point, but actually fight in the chapter hall.
+        public static (RoomLayers layers, Color light) Spire(Transform world, int floor, float raise = 90)
+        {
+            var flight = Tower.FlightOf(floor);
+            Backdrop.Draw(world, flight.Background, null, raise);
+            var (air, tint) = flight.Id switch
+            {
+                "thornwood" => (new[] { "leaves", "fireflies" }, 0xfff1cf),
+                "fen" => (new[] { "mist", "fireflies" }, 0xd3ffef),
+                _ => (new[] { "snow", "dust" }, 0xdeeaff)
+            };
+            Fx.Ambient(world, air, -30000);
+            return (null, Design.Hex(tint));
+        }
+
         /// <summary>The hero: the paper doll dressed in his gear (the weapon in his near fist), else today's figure.</summary>
         public static (Figure fig, DollHero doll) Hero(Transform world, Player p, float x, Color light)
         {

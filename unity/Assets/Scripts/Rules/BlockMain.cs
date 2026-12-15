@@ -55,6 +55,7 @@ namespace Drakepg.Rules
             // A Spire floor's Heroic boss is a floor monster like any other (its pay is the floor's): only a rematch waits.
             if ((heroic || def.IsHeroic) && def.Tower == null) return "a Heroic rematch";
             if (Monsters.IsLucky(def.Id) || def.Lucky || (def.EscapeAfter ?? 0) > 0) return "it runs away";
+            if (def.Tower != null) return null;
             if (def.Phase != null) return "it changes form";
             if (def.Shell != null) return "it has a shell";
             var attacks = def.Attacks.Concat(def.Phase?.Attacks ?? new List<MonsterAttack>());
@@ -81,9 +82,15 @@ namespace Drakepg.Rules
             bool boss = Tower.FloorDef(floor).Heroic;
             if (t == null || !t.TryGetValue(boss ? "boss" : fl.Id, out var s)) return m;
             double damage = s.Damage * (boss ? 1 : 1 + s.Rise * (floor - fl.First));
-            if (s.Hp == 1 && damage == 1) return m;
+            double hp = s.Hp;
+            if (t.TryGetValue("floor_" + floor, out var adjustment))
+            {
+                hp *= adjustment.Hp;
+                damage *= adjustment.Damage;
+            }
+            if (hp == 1 && damage == 1) return m;
             var c = m.Clone();
-            c.Hp = Math.Max(1, JsMath.Round(m.Hp * s.Hp));
+            c.Hp = Math.Max(1, JsMath.Round(m.Hp * hp));
             c.Damage = new[] { JsMath.Round(m.Damage[0] * damage), JsMath.Round(m.Damage[1] * damage) };
             return c;
         }
@@ -91,7 +98,7 @@ namespace Drakepg.Rules
         /// <summary>
         /// A Spire floor as a block fight, ready to run: this hero as he stands (TowerPanel.StartFloor fills his HP first; the
         /// end puts back what he came with), his build, the floor's monster (Floor). It pays nothing of its own (the floor
-        /// monster has no rewards: the first clear pays through Tower.ClearFloor); no gather drops, no mana. Its twists ride
+        /// monster has no rewards: SpireHunt pays through FightEnd); no gather drops, no mana. Its twists ride
         /// on the monster (MonsterDef.Tower): the starting statuses start on (timed from the first moment), the enrage turn
         /// is the block fight's turn clock (Rules.Turn seconds a turn), No Potions turns the Potion button off.
         /// </summary>
@@ -119,6 +126,7 @@ namespace Drakepg.Rules
         {
             double turn = Db.Data.Blocks.Turn;
             if (tw.Unshakable) return "Its cast can't be pushed back.";
+            if (tw.Shell != null) return tw.Text + " A damaging triple or Special also cracks it.";
             if (tw.ShortFuse) return $"Enrages after {Math.Round(Db.B.Tower.ShortFuse * turn)} s.";
             if (tw.Starts != null && tw.Starts.Count > 0)
                 return $"{tw.Text.TrimEnd('.')} for {Math.Round(tw.Starts.Max(a => a.Turns) * turn)} s.";

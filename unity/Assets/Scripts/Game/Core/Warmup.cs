@@ -29,12 +29,14 @@ namespace Drakepg
             done = true;
             using (LoadLog.Time("warm-up total"))
             {
-                // Shaders: loaded here, then warmed (a built game uploads each to the GPU at its first draw; the editor
-                // compiles it then). Warming all loaded shaders makes that happen now.
+                // The Editor loads extra URP materials with incompatible local keywords.
+                // Keep the all-shader warm-up in the player only.
                 using (LoadLog.Time("warm-up shaders load"))
                     held.AddRange(Resources.LoadAll<Shader>("Fx"));
+#if !UNITY_EDITOR
                 using (LoadLog.Time("warm-up shaders warm"))
                     Shader.WarmupAllShaders();
+#endif
                 // The shared effect materials (made on first use by Fx's getters).
                 using (LoadLog.Time("warm-up fx materials"))
                 {

@@ -413,7 +413,7 @@ namespace Drakepg
                 }
             }
 
-            public Sprite ToSprite(string name)
+            public Sprite ToSprite(string name, bool readable = false)
             {
                 // Rows run bottom-up in a texture; the canvas is y down like the web.
                 var flipped = new Color[W * H];
@@ -427,7 +427,7 @@ namespace Drakepg
                     filterMode = FilterMode.Bilinear,
                 };
                 tex.SetPixels(flipped);
-                tex.Apply(false, true);
+                tex.Apply(false, !readable);
                 var s = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), D * Design.PixelsPerUnit, 0, SpriteMeshType.FullRect);
                 s.name = name;
                 return s;

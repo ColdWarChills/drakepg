@@ -47,7 +47,7 @@ export const FEATURES: FeatureDef[] = [
   {
     id: 'tower',
     name: 'The Spire',
-    text: 'The Warden has opened the Spire behind Brindlemoor: floor after floor of hard fights, each with a twist. First clears pay marks for his wares.',
+    text: 'North of Brindlemoor, the Warden has opened the Spire. Hunt gear, XP and marks on any floor you clear. Every fifth floor has a special prize.',
     short: 'Floor after floor of hard fights.',
     unlockedBy: 'heart_of_thorns',
     picture: { art: 'news_spire' },

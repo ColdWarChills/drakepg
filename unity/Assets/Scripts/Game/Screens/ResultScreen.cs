@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>After a fight: Victory with rewards counting up and the drops revealed one by one, or Defeated (ResultScene.ts).</summary>
-    public class ResultScreen : GameScreen
+    public partial class ResultScreen : GameScreen
     {
         /// <summary>How a drop is revealed: plain, by grade (Fine and up), or by Sigil.</summary>
         static readonly string[] RevealOrder = { "plain", "fine", "superior", "masterwork", "dawn", "dusk", "eclipse" };
@@ -28,8 +28,13 @@ namespace Drakepg
             const float cx = Design.Width / 2;
             var player = Session.Player;
             var won = data.Outcome == "victory";
+            if (data.Tower != null)
+            {
+                SpireResult();
+                return;
+            }
             // A boss's first kill: a bigger sheet, its name for the title.
-            var first = won && data.Tower == null ? data.FirstKill : null;
+            var first = won ? data.FirstKill : null;
 
             Backdrop.Rect(World, cx, Design.Height / 2, Design.Width, Design.Height, Design.Hex(won ? 0x1d2a1a : 0x2a1418), -32000);
             // Slow light rays behind the panel.
@@ -47,7 +52,7 @@ namespace Drakepg
             var go = new GameObject("panel");
             go.transform.SetParent(World, false);
             // A loss with extra lines (DefeatGrow) grows the sheet downward; the title stays put.
-            var grow = !won && data.Tower == null ? DefeatGrow() : 0;
+            var grow = !won ? DefeatGrow() : 0;
             go.transform.position = Design.World(cx, Design.Height / 2 + grow / 2, 4);
             var panel = go.AddComponent<SpriteRenderer>();
             sheet = panel;
@@ -75,11 +80,6 @@ namespace Drakepg
                 title.style.opacity = Mathf.Clamp01(t);
             }, Ease.BackOut, 0.1f);
 
-            if (data.Tower != null)
-            {
-                TowerResult(cx, won);
-                return;
-            }
             if (won) WonCard(cx);
             else
             {
@@ -699,75 +699,6 @@ namespace Drakepg
                 if (to > 0) Sfx.Play("coin");
                 Anim.Float(1, 1.25f, 0.09f, s => text.style.scale = new Scale(new Vector3(s, s, 1)), Ease.Linear, yoyo: true);
             });
-        }
-
-        /// <summary>A tower floor's result: marks and items on a first clear, the twists again on a loss; Next floor / Retry and Back.</summary>
-        void TowerResult(float cx, bool won)
-        {
-            var t = data.Tower;
-            var player = Session.Player;
-            if (won)
-            {
-                // Behind the sheet, as on the Victory card: it rains around the card, never over its words.
-                Anim.After(0.25f, () => Fx.Confetti(World, BehindSheet));
-                Sfx.Play("victory");
-                Ui.Text(Root, cx, 240, $"Floor {t.Floor} cleared!", 28, Palette.Text, true, 0.5f, 0.5f);
-                // Gear on a first clear: the Sigil piece and the milestone's named piece, revealed like drops.
-                var reveal = new List<ItemGrant>();
-                if (t.Clear != null)
-                {
-                    var anchors = t.Clear.Anchors ?? 0;
-                    // The marks, and the milestone's Anchor Stones beside them (like XP and gold on the Victory card).
-                    var marks = Ui.Text(Root, anchors > 0 ? cx - 150 : cx, 290, "+0 marks", 30, Palette.TextGold, true, 0.5f, 0.5f);
-                    CountUp(marks, t.Clear.Marks, " marks", 0.4f);
-                    if (anchors > 0)
-                    {
-                        var stones = Ui.Text(Root, cx + 170, 290, "+0", 30, Palette.TextGood, true, 0.5f, 0.5f);
-                        CountUp(stones, anchors, $" {Db.Item(Rework.AnchorStone).Name}{(anchors == 1 ? "" : "s")}", 0.6f);
-                    }
-                    reveal.AddRange(t.Clear.Items.Where(g => Db.Item(g.ItemId).IsGear));
-                    if (t.Clear.Prize != null) reveal.Add(new ItemGrant { ItemId = t.Clear.Prize });
-                    if (reveal.Count > 0) DropReveal(cx, 360, reveal, data.Lost);
-                }
-                else Ui.Text(Root, cx, 290, "Practice run: this floor paid out on its first clear.", 20, Palette.TextDim, false, 0.5f, 0.5f);
-                var hasGear = reveal.Count > 0;
-                var statsY = hasGear ? 470 : 400;
-                Ui.Text(Root, cx, statsY, $"Marks: {player.Data.Tower.Marks}   ·   Best floor: {player.Data.Tower.Best} / {Tower.LastFloor}", 19, Palette.TextDim, false, 0.5f, 0.5f);
-                // A named piece that did not fit the bag stays with the Warden (the Spire panel hands it over when there is room).
-                var held = t.Clear?.Lost.Select(g => Db.Item(g.ItemId)).FirstOrDefault(ItemUi.IsNamed);
-                if (held != null) Ui.Text(Root, cx, hasGear ? statsY + 34 : 345, $"Bag full: the Warden keeps your {held.Name}.", 19, Palette.TextBad, true, 0.5f, 0.5f);
-                if (t.Next is int next) TowerButtons("Next floor", () => TowerPanel.StartFloor(player, next), 560);
-                else ContinueButton("Back", ToRoom(data.Back), 560);
-            }
-            else
-            {
-                GameRoot.I.Shake(0.3f, 8);
-                var lines = new List<string> { $"{Capitalize(The(data.MonsterName))} got the better of you on floor {t.Floor}.", "" };
-                lines.AddRange(t.Twists.Select(Db.Twist).Select(tw => $"{tw.Name}: {tw.Text}"));
-                lines.Add("");
-                lines.Add("Your HP is back where it was. Change skills or gear, or go again.");
-                Ui.Text(Root, cx, 340, string.Join("\n", lines), 22, ax: 0.5f, ay: 0.5f, align: TextAnchor.MiddleCenter, wrap: 640);
-                TowerButtons("Retry", () => TowerPanel.StartFloor(player, t.Floor), 540);
-            }
-        }
-
-        /// <summary>Two buttons: `main` (also Space or Enter) and Back to the room.</summary>
-        void TowerButtons(string label, Action main, float y)
-        {
-            var gone = false;
-            Action Once(Action a) => () =>
-            {
-                if (gone) return;
-                gone = true;
-                a();
-            };
-            var a1 = UiKeys.Confirm(new UiButton(Root, Design.Width / 2 - 160, y, label, Once(main), 280, 64), 0.7f);
-            var a2 = UiKeys.Cancel(new UiButton(Root, Design.Width / 2 + 160, y, "Back", Once(() => GameRoot.I.Go(new RoomScreen(data.Back))), 280, 64));
-            foreach (var b in new[] { a1, a2 })
-            {
-                b.style.opacity = 0;
-                Anim.Float(0, 1, 0.3f, a => b.style.opacity = a, Ease.Linear, 0.7f);
-            }
         }
 
         /// <summary>The button at the bottom (also E, Space or Enter, `delay` s in).</summary>

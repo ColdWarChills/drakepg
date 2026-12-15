@@ -3156,6 +3156,17 @@ namespace Drakepg
         /// </summary>
         (Action open, string person)? ServiceHere(string kind)
         {
+            // The first trip is on foot. Once a floor is beaten, every town can send
+            // this hero back to the Warden and bring them home to the same spot.
+            if (kind == "tower" && room.Town != null && P.Data.Tower.Best > 0 && Features.On(P, "tower"))
+            {
+                var warden = Db.Room("spire_foot").Npcs.First(n => n.Role?.Kind == "tower");
+                return (() =>
+                {
+                    SaveLocation();
+                    TowerPanel.Open(P, warden, Refresh);
+                }, "Hunt");
+            }
             // The bank has no person: it opens from the Menu in any town.
             if (kind == "bank") return Bank.CanOpen(P, room) ? ((Action)(() => BankPanel.Open(P, Refresh)), (string)null) : null;
             var npc = npcs.FirstOrDefault(n => n.Def.Role?.Kind == kind);

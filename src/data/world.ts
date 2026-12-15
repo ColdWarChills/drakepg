@@ -551,7 +551,7 @@ export const ROOMS: RoomDef[] = [
         feature: 'tower',
         dialogue: [
           'Thirty floors, and something waiting on every one. Nobody climbs it by luck.',
-          'Clear a floor once and I pay in marks. Spend them here, with a little gold.',
+          'Every win earns marks. First clears earn more. Spend them here, with a little gold.',
         ],
       },
     ],

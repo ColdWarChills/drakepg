@@ -1,4 +1,6 @@
-# Tower spec: harder floors, first-clear rewards, a vendor
+# The Spire
+
+**Unity, 2026-12-14.** The map owns the story and chapter gates. The Spire gives repeatable XP, gold, marks and equipment. After the first floor, Menu → The Spire in any town returns you to the same town after the hunt. The old simulation notes below are historical.
 
 **Built 2026-10-27** (rules in both versions, UI in Unity), for the designer's playtest. From the designer's proposal in `docs/PLANS.md` ("Harder dungeons: a tower", like Summoners War's Trial of Ascension) and the defaults they picked: fresh HP per floor, first-clear rewards, a twist on every floor, a tower-currency vendor. The floor list, levels and scaling below are the built ones (tuned with `npm run sim` and the Unity playthrough bot; see "What the checks said"). Names are placeholders.
 
@@ -8,8 +10,8 @@ Goal: hard content to gear up for. The playthrough bot (2026-10-27) found story 
 
 - **The Spire** (placeholder name), a tower behind Brindlemoor. **30 floors in 3 flights of 10**; each flight opens after a chapter's last boss and is a few levels above it.
 - **Each floor is one fight**: a monster you know, scaled up, plus **one or more twists** shown before you go in ("Unshakable", "No potions", "Short fuse"...). Floor 10, 20 and 30 are Heroic chapter bosses; 15 and 25 are Heroic mini-bosses.
-- **Fresh start:** every attempt starts at full HP and MP; afterwards you're back at the HP you came in with. **Free retries**, no penalty for losing.
-- **Rewards on the first clear only:** tower marks (a currency), more on every 5th and 10th floor, plus a stone bundle on floors 5/15/25 and a Sigil gear piece on 10/20/30. No XP, gold or drops inside the tower.
+- **Fresh start:** every attempt starts at full HP and MP; afterwards you get your entry vitals back unless you gained a level, which restores both. **Free retries**, no penalty for losing.
+- A first clear pays the full mark award. Floors 5, 15 and 25 also give a named accessory. At 10, 20 and 30 you get Anchor Stones and a Sigil piece. Later wins give a smaller mark award and new choices.
 - **The Warden's vendor** sells chapter set pieces (you pick the piece, rolled like a boss drop), Sigil weapon caches and the Light and Dark books for **marks plus gold**: the gold sink the playthrough asked for.
 - Unlocks with the Thornheart's defeat, like Elites and chests ("New!" popup).
 
@@ -17,7 +19,7 @@ Goal: hard content to gear up for. The playthrough bot (2026-10-27) found story 
 
 - A new quiet room, **Spire Foot**, through a back exit in Brindlemoor (a door in the town art, like the Fen and Frostfang exits). The **Warden** stands there: "Climb" opens the floor list, "Trade" opens the vendor.
 - The door is the cottage door at the left of Brindlemoor's art (no gate: before the Thornheart falls the room is there, the Warden isn't).
-- Art: the room background and the Warden (local Qwen, round-15 look). Battles use the flight's area background (Thornwood, Fen, Frostfang); a tower-interior battle background is a later option.
+- Art: the room background and the Warden (local Qwen, round-15 look). Battles use the Thornwood, Fen and Frostfang halls.
 
 ## Flights and floors
 
@@ -83,16 +85,22 @@ Data (`TWISTS` in `src/data/tower.ts`), each with a name and one line of text. S
 | Short fuse | Enrages from turn 6 (normally 15, bosses 30) | Existing enrage; **new:** per-fight enrage turn |
 | No potions | Items can't be used in this fight | **New:** a fight with items off |
 
-## Rewards (first clear only)
+## Rewards
+
+Every victory pays 10% of the XP needed at the floor's level and 1.8 gold per floor level, each rounded. Every fifth floor multiplies both by 1.5. At max level base gold doubles in place of XP. Repeats award 2, 4 or 6 marks by flight, also multiplied by 1.5 on every fifth floor.
+
+Each win then offers a rolled weapon, a rolled piece of armor or jewelry, or Training for another half of base XP and the repeat mark award. A full bag still allows Training. A floor features one rare weapon from that flight, shown in advance. It appears as a choice on 14% of ordinary wins, 30% of repeat milestone wins and every first milestone win. Gear rolls use the existing Elite or Boss chances and respect the flight's Sigil cap. Base rewards save before the choice. The choice saves when taken, so quitting before choosing forfeits the optional pick.
+
+### First-clear marks and Sigil pieces
 
 | | Thornwood flight | Fen flight | Frostfang flight |
 | --- | --- | --- | --- |
 | Marks per floor | 10 | 20 | 30 |
 | Floor 5/15/25 | x3 marks (was x2 + 3 of each roll stone until the shop counter's rework replaced stones, 2026-10-27) | x3 | x3 |
 | Floor 10/20/30 | x3 marks + a Dawn Sigil piece (Thornwood table) | x3 + a Dawn Sigil piece (Fen table) | x3 + a Dusk Sigil piece (Frostfang table) |
-| Marks per flight | 130 | 260 | 390 |
+| Marks per flight | 140 | 280 | 420 |
 
-- Cleared floors can be fought again for practice, without rewards (no farming the easiest floor).
+- First clears and repeats use the same loot pool. Named milestone rewards that did not fit are held by the Warden.
 - Marks are a number on the hero (`PlayerData.tower.marks`), not a bag item.
 
 ## The Warden's vendor (marks + gold)
@@ -148,14 +156,14 @@ The walls it hit most: the Heroic bosses, the Ash Imp floors (Warriors and Rogue
 
 - **Save v17:** `PlayerData.tower = { best, marks }` (best = highest floor cleared; floors are cleared in order). Migration: `{ best: 0, marks: 0 }`.
 - **Feature** `tower` (`src/data/features.ts`), unlocked by the Thornheart quest; flights 2 and 3 also need the Stormcoil and Frostbinder quests done.
-- **Rules** in both versions, like everything in `src/game`: `src/game/Tower.ts` / `Rules/Tower.cs`: `floorMonster(floor)` (scaled, twists applied), `floorOpen`, `clearFloor` (rewards), `vendorStock`. Battle gets three small options: starting statuses (either side), an enrage turn per fight, items off.
+- C# rules live in `Rules/Tower.cs` and `Rules/SpireHunt.cs`. FightEnd pays the win once. Map kills and gather loot stay separate. All 30 floors have block fights. A damaging triple or Special chips a shell, as does each matching elemental hit. A triple or Special during a healing cast cancels it. Element resistance caps at 60% in Spire block fights. New forms get a fresh cast bar.
 - **Data:** `src/data/tower.ts` (floors, twists, flights, vendor), numbers in `BALANCE.tower`.
 
 ## UI (Unity)
 
-- **Floor list** (Warden, "Climb"): three flight tabs; locked ones say "Opens after The Stormcoil". Each floor is a card: number, monster picture and level, twist chips, first-clear reward, a check when cleared. The next floor is highlighted with an **Enter** button.
-- **Battle:** a line per twist on the monster panel (with starting statuses as chips from the first moment), "Floor 7" next to the level, "FLOOR 10 · HEROIC BOSS" on the boss banner.
-- **Result:** win: "Floor 7 cleared!", marks and items, then **Next floor** or **Back**. Loss: what beat you and the twists again (losses must say why), then **Retry** or **Back**.
+- The Warden shows ten monster seals per flight. Select a seal to see the twists, featured drop, odds, XP, gold and marks. The story gates and floor order still apply.
+- The center banner shows the flight, floor and twists. Hover for details.
+- After a win, compare the rolls on hover, take one reward and optionally equip it. Hunt again, climb the next available floor or return to the map. A loss offers Retry or Back.
 - **Vendor** (the Trade tab): rows with the item, what it is, its price in marks and gold, and Buy.
 - Phaser: no tower (like the spellbook).
 

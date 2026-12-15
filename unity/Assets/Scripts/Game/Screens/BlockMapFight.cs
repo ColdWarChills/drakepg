@@ -12,7 +12,7 @@ namespace Drakepg
     /// fight makes it (a mimic sized to the zone, an Elite's affix), the hero as he stands (BlockMain.Start), the flee rule
     /// on the pause card, and the end through FightEnd, shared with the turn-based fight. No chest, page or tier.
     /// A Spire floor (Setup.TowerFloor) is one too: the floor's monster with its twists (BlockMain.StartFloor), its twists
-    /// said and on the monster's notes, and the Spire's end (FightEnd.Tower: the first clear pays, HP as he came).
+    /// said and on the monster's notes, and the Spire's end (FightEnd.Tower: each win pays, entry HP unless he levels up).
     /// </summary>
     public sealed class MapFight
     {
@@ -84,12 +84,11 @@ namespace Drakepg
         /// </summary>
         void FloorEntered(BlockBattleScreen screen)
         {
-            var lines = new List<string> { $"Spire floor {Setup.TowerFloor}" };
+            var lines = new List<string> { $"Spire floor {Setup.TowerFloor}", $"Element resistance capped at {Db.B.Tower.Hunt.ResistCap:0}%." };
             foreach (var id in Monster.Tower.Twists)
             {
                 var tw = Db.Twist(id);
                 var text = BlockMain.TwistText(tw);
-                Ui.Toast($"{tw.Name}: {text}", Palette.TextGold);
                 lines.Add($"{tw.Name}: {text}");
             }
             if (Monster.Tower.EnrageAt == null) lines.Add($"Enrages after {Math.Round(BlockMain.EnrageSeconds(Monster))} s.");

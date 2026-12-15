@@ -150,10 +150,7 @@ namespace Drakepg
     public class TowerOutcome
     {
         public int Floor;
-        /// <summary>A first clear's pay; null for a loss or a practice run.</summary>
-        public FloorClear Clear;
-        /// <summary>The floor to climb next, if open.</summary>
-        public int? Next;
+        public SpireHunt Hunt;
         public List<string> Twists = new List<string>();
     }
 

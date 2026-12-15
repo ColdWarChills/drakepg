@@ -807,7 +807,7 @@ namespace Drakepg.Rules
             if (mp > 0) events.Add(new BattleEvent { Kind = "rage", Mp = mp });
         }
 
-        void CheckPhase(List<BattleEvent> events)
+        internal void CheckPhase(List<BattleEvent> events)
         {
             var def = Enemy.Def;
             var hp = Enemy.Hp;
@@ -932,6 +932,9 @@ namespace Drakepg.Rules
         {
             if (element == null) return (1, null);
             var r = ResistOf(target, element);
+            // Keep elemental weaknesses valuable without making anyone's saved build heal a Spire foe.
+            if (target == "enemy" && Enemy.Def.Tower != null && rng is BlockDice)
+                r = Math.Min(r, B.Tower.Hunt.ResistCap);
             string effect = r > 100 ? "absorb" : r == 100 ? "immune" : r >= 25 ? "resisted" : r <= -25 ? "weak" : null;
             return (1 - r / 100, effect);
         }

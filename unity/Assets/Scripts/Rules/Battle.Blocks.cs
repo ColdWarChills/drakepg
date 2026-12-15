@@ -54,10 +54,15 @@ namespace Drakepg.Rules
             }
             else result = new BattleEvent { Kind = "buff", Move = a.Name, Source = "enemy" };
             log.Add(result);
+            if (a.Heal > 0)
+                log.Add(new BattleEvent { Kind = "heal", Source = "enemy", MoveId = "enemy", Move = a.Name,
+                    Hp = HealSide("enemy", JsMath.Round(Enemy.MaxHp * a.Heal.Value)) });
             if (result.Kind != "miss" && a.Applies != null)
                 foreach (var status in a.Applies) PushApply(log, "enemy", status, element, a.DamageType);
             return result;
         }
+
+        internal void BreakHeal() => Intent = PickIntent();
 
         internal void BlockExpire(string side, ActiveStatus status) => effects[side].Remove(status);
 

@@ -155,6 +155,17 @@
    "milestone": {
     "fifth": 3,
     "tenth": 3
+   },
+   "hunt": {
+    "resistCap": 60,
+    "xpShare": 0.1,
+    "goldPerLevel": 1.8,
+    "repeatShare": 0.2,
+    "milestoneBoost": 1.5,
+    "featured": 0.14,
+    "featuredMilestone": 0.3,
+    "uncommon": 0.45,
+    "studyShare": 0.5
    }
   },
   "rework": {
@@ -10663,7 +10674,7 @@
      "feature": "tower",
      "dialogue": [
       "Thirty floors, and something waiting on every one. Nobody climbs it by luck.",
-      "Clear a floor once and I pay in marks. Spend them here, with a little gold."
+      "Every win earns marks. First clears earn more. Spend them here, with a little gold."
      ]
     }
    ]
@@ -14882,7 +14893,7 @@
   {
    "id": "tower",
    "name": "The Spire",
-   "text": "The Warden has opened the Spire behind Brindlemoor: floor after floor of hard fights, each with a twist. First clears pay marks for his wares.",
+   "text": "North of Brindlemoor, the Warden has opened the Spire. Hunt gear, XP and marks on any floor you clear. Every fifth floor has a special prize.",
    "short": "Floor after floor of hard fights.",
    "unlockedBy": "heart_of_thorns",
    "picture": {
@@ -16652,6 +16663,66 @@
    "boss": {
     "hp": 1,
     "damage": 0.95
+   },
+   "floor_7": {
+    "hp": 0.92,
+    "damage": 1.1
+   },
+   "floor_8": {
+    "hp": 0.9,
+    "damage": 0.81
+   },
+   "floor_9": {
+    "hp": 0.87,
+    "damage": 1.04
+   },
+   "floor_10": {
+    "hp": 0.72,
+    "damage": 0.83
+   },
+   "floor_15": {
+    "hp": 0.5,
+    "damage": 0.5
+   },
+   "floor_17": {
+    "hp": 0.74,
+    "damage": 0.92
+   },
+   "floor_19": {
+    "hp": 0.89,
+    "damage": 1.05
+   },
+   "floor_20": {
+    "hp": 0.62,
+    "damage": 0.8
+   },
+   "floor_23": {
+    "hp": 0.64,
+    "damage": 1.21
+   },
+   "floor_24": {
+    "hp": 0.8,
+    "damage": 1.1
+   },
+   "floor_25": {
+    "hp": 0.71,
+    "damage": 1.04
+   },
+   "floor_26": {
+    "hp": 0.78,
+    "damage": 1.42
+   },
+   "floor_27": {
+    "hp": 0.79,
+    "damage": 0.98
+   },
+   "floor_28": {
+    "hp": 0.6,
+    "damage": 0.8
+   },
+   "floor_30": {
+    "hp": 0.51,
+    "damage": 0.65
    }
   },
   "fights": {
