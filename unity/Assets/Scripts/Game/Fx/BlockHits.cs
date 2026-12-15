@@ -898,6 +898,7 @@ namespace Drakepg
         {
             int s = b.S;
             var from = b.From ?? (Ends(out _, out var tip) ? tip : Hand);
+            if (LabBolt(t, b, from, land)) return;
             var bird = Printed ? Book("Crane") : null;
             var bolt = bird == null ? Take("bolt", 0xffffff, 1, Fx.OrderFx + 3)
                 : Take(bird[0], 0xffffff, 1, Fx.OrderFx + 3, Fx.AlphaMaterial);
