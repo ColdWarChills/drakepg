@@ -1,0 +1,18 @@
+{
+  "id": "2026-12-15_2035_thornwood-and-the-bridge",
+  "at": "2026-12-15T20:35:15",
+  "job": "First fight",
+  "kind": "visuals",
+  "title": "Thornwood and the bridge",
+  "line": "The timed block reads clearly against the boar. The pause when a new enemy steps up still interrupts the rhythm. This silent clip uses scripted inputs in Unity.",
+  "state": "played",
+  "pictures": [
+    {
+      "src": "2026-12-15_2035_thornwood-and-the-bridge/launch.png"
+    },
+    {
+      "src": "2026-12-15_2035_thornwood-and-the-bridge/bridge-final.png"
+    }
+  ],
+  "clip": "2026-12-15_2035_thornwood-and-the-bridge/Thornwood.mp4"
+}
