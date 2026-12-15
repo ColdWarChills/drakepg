@@ -106,6 +106,8 @@ namespace Drakepg.Rules
         {
             public BlockFight Fight;
             public double BigHurt, SmallHurt;
+            /// <summary>Small ones that took the front alive.</summary>
+            public int SmallFronts;
         }
 
         /// <summary>
@@ -118,8 +120,10 @@ namespace Drakepg.Rules
             var jitter = new Mulberry32(seed * 31 + 7);
             var run = new Run { Fight = f };
             f.Advance(0, false);
+            Battle seen = null;
             while (!f.Over && f.Real < limit)
             {
+                if (f.Battle != seen) { seen = f.Battle; if (f.IsSmall(seen.Enemy.Def)) run.SmallFronts++; }
                 double step = .1 + .15 * jitter.Next();
                 var front = f.Enemy.Def;
                 foreach (var e in f.Advance(step, bot.Slow(f)))
@@ -153,12 +157,12 @@ namespace Drakepg.Rules
             var s = Db.Data.Blocks.Stream;
             text.AppendLine(FormattableString.Invariant(
                 $"Stream: cap {s.Cap}, least {s.Least}, every {s.Every}s, pack gap {s.PackGap}s, drop {s.Drop}s, through {string.Join("/", s.Reach.Through)}. {runs} runs a row."));
-            text.AppendLine("Stage       Bot           Won%   Sec    HP   Big  Small  Hurt OnWay  1-shot early  late  first-touch early  late   Smalls by: 1 / 2 / 3 / gold / special / swing / tick");
+            text.AppendLine("Stage       Bot          Won%   Sec      HP   Big Small Sm>0%  Hurt OnWay PastEdge InFront SmFront SmBehind  1-shot e/l   1st-touch e/l   Smalls by: 1 / 2 / 3 / gold / special / swing / tick");
             foreach (var stage in new[] { OpeningRun.Wood, OpeningRun.Bridge })
                 foreach (var (style, never, label) in new[] { (BlockBot.Style.Plain, false, "Plain"), (BlockBot.Style.Good, false, "Good"),
                     (BlockBot.Style.Good, true, "Good no-def") })
                 {
-                    double won = 0, big = 0, small = 0, hurt = 0, onWay = 0;
+                    double won = 0, big = 0, small = 0, hurt = 0, onWay = 0, past = 0, smFront = 0, smBehind = 0, smallRuns = 0, fronts = 0;
                     var secs = new List<double>();
                     var hps = new List<double>();
                     int earlyN = 0, earlyOne = 0, lateN = 0, lateOne = 0, earlyFirst = 0, lateFirst = 0;
@@ -172,12 +176,17 @@ namespace Drakepg.Rules
                         if (f.Won) { won++; secs.Add(f.Real); hps.Add(f.Hero.Hp); }
                         big += r.BigHurt;
                         small += r.SmallHurt;
+                        if (r.SmallHurt > 0) smallRuns++;
+                        fronts += r.SmallFronts;
                         hurt += f.ArrivedHurt;
                         onWay += f.FellOnWay;
                         int n = f.Chain.Count;
                         foreach (var k in f.Kills)
                         {
+                            if (!k.seen) past++;
                             if (k.index < 0 || !f.IsSmall(f.Chain[k.index])) continue;
+                            if (k.seen && k.place == 0) smFront++;
+                            else if (k.seen) smBehind++;
                             by[k.cause] = (by.TryGetValue(k.cause, out int c) ? c : 0) + 1;
                             bool one = k.cause == "1" && k.touches == 1, first = k.touches <= 1;
                             if (k.index < n / 3) { earlyN++; if (one) earlyOne++; if (first) earlyFirst++; }
@@ -186,9 +195,11 @@ namespace Drakepg.Rules
                     }
                     string pct(int a, int b) => b == 0 ? "-" : (100.0 * a / b).ToString("F0", CultureInfo.InvariantCulture) + "%";
                     string causes = string.Join(" / ", new[] { "1", "2", "3", "gold", "special", "swing", "tick" }.Select(c => by.TryGetValue(c, out int v) ? v : 0));
-                    text.AppendFormat(CultureInfo.InvariantCulture, "{0,-11} {1,-12} {2,5:F0} {3,5:F1} {4,3:F0}/{5:F0} {6,5:F0} {7,5:F0} {8,5:F1} {9,5:F1}  {10,11} {11,6}  {13,17} {14,5}   {12}\n",
-                        stage.Name, label, 100 * won / runs, Median(secs), Median(hps), maxHp, big / runs, small / runs, hurt / runs, onWay / runs,
-                        pct(earlyOne, earlyN), pct(lateOne, lateN), causes, pct(earlyFirst, earlyN), pct(lateFirst, lateN));
+                    string med(List<double> v, string f) => v.Count == 0 ? "none" : Median(v).ToString(f, CultureInfo.InvariantCulture);
+                    text.AppendFormat(CultureInfo.InvariantCulture, "{0,-11} {1,-12} {2,4:F0} {3,5} {4,4}/{5:F0} {6,5:F0} {7,5:F1} {8,5:F0} {9,5:F1} {10,5:F1} {11,8:F2} {19,7:F1} {12,7:F1} {13,8:F1}  {14,4}/{15,-4}   {16,4}/{17,-4}    {18}\n",
+                        stage.Name, label, 100 * won / runs, med(secs, "F1"), med(hps, "F0"), maxHp, big / runs, small / runs, 100 * smallRuns / runs,
+                        hurt / runs, onWay / runs, past / runs, smFront / runs, smBehind / runs,
+                        pct(earlyOne, earlyN), pct(lateOne, lateN), pct(earlyFirst, earlyN), pct(lateFirst, lateN), causes, fronts / runs);
                 }
             return text.ToString();
         }

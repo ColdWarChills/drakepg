@@ -49,7 +49,8 @@ namespace Drakepg.Rules
         /// of that size, "gold": a single that fired as a triple, "special", "swing", "tick"), and how many plays, swings or
         /// ticks hurt it in all (1: it fell to the first thing that touched it).
         /// </summary>
-        public readonly List<(int index, string cause, int touches, double real)> Kills = new List<(int, string, int, double)>();
+        /// <summary>Every kill: roster index, what did it, how many plays touched it, when, its place (0 the front), whether it was on screen.</summary>
+        public readonly List<(int index, string cause, int touches, double real, int place, bool seen)> Kills = new List<(int, string, int, double, int, bool)>();
         readonly Dictionary<Battle, int> touches = new Dictionary<Battle, int>();
         string cause = "tick";
         /// <summary>The cast times of the monster in front (its own, or the rule for a monster with none: BlockData.EncounterOf).</summary>
@@ -349,6 +350,7 @@ namespace Drakepg.Rules
             Events.Add(new BattleEvent { Kind = special ? "special" : "run", Move = move.Name, MoveId = move.Id, Left = size, Success = flow,
                 Bonus = low ? move.Low : 0 });
             var targets = Targets(move.Reach, size, special);
+            Unseen();
             if (move.Power != null)
             {
                 int hits = move.Hits?[n] ?? 1;
@@ -361,8 +363,10 @@ namespace Drakepg.Rules
                     foreach (var (b, place, share) in targets)
                     {
                         if (place > 0 && b.Enemy.Hp <= 0) continue;
+                        double before = b.Enemy.Hp;
                         var e = b.BlockStrike(move.Name, move.Element, power * share * Plain(b, move.Element),
                             place == 0 ? fed : paid ? fed : null, false, move.Blunt, place > 0 && paid);
+                        Spared(b, e, before);
                         // One crack on the first hit of a big play. Matching elements already chip on every hit in Strike.
                         if (big && i == 0 && b.Shell > 0 && e.Kind == "hit" && !e.Absorbed && !e.ShellLeft.HasValue)
                             e.ShellLeft = --b.Shell;
@@ -569,7 +573,7 @@ namespace Drakepg.Rules
             var move = Battle.Intent;
             CastTime = Healing ? Encounter.Cast : Encounter.Moves.TryGetValue(move.Name, out double time) ? time :
                 Heavy || move.Power == 0 ? Rules.QuickCast : Encounter.Cast;
-            if (RunStage != null) CastTime *= RunStage.Def.Cast;
+            if (RunStage != null) CastTime *= RunStage.Def.Cast * (IsSmall(Enemy.Def) ? Stream.SmallCast : 1);
         }
 
         void FinishCast()
@@ -616,9 +620,35 @@ namespace Drakepg.Rules
             held[b] = b.BlockHold();
             b.BlockShare(Battle);
             line.Add(b);
+            // The opening: one setting out once the fight runs is past the right edge for Stream.Unseen s (the start's line
+            // stands on screen from the first frame).
+            if (RunStage != null && !opening) outAt[b] = Time;
             if (shown) Events.Add(new BattleEvent { Kind = "sight", Place = line.Count - 1, Move = def.Name, MoveId = def.Id,
                 Left = Chain.Count - Beaten });
             if (RunStage != null) setOut = nextIn < Chain.Count ? GapBefore(nextIn) : 0;
+        }
+
+        readonly Dictionary<Battle, double> outAt = new Dictionary<Battle, double>();
+
+        /// <summary>Whether this one of the line can be seen: the front, the start's line, or one that set out at least
+        /// Stream.Unseen s ago (before that it is past the right edge). Always true outside the opening.</summary>
+        public bool OnScreen(Battle b) => RunStage == null || b == Battle || !outAt.TryGetValue(b, out double t)
+                                          || Time - t + Epsilon >= Stream.Unseen;
+
+        /// <summary>Seconds since this one set out (the view times its walk past the edge by it); large for the start's line.</summary>
+        public double OutFor(Battle b) => outAt.TryGetValue(b, out double t) ? Time - t : 99;
+
+        // Nothing dies unseen: one still past the edge cannot be brought below Stream.Floor.
+        void Unseen()
+        {
+            if (RunStage == null || !Stream.Spare) return;
+            foreach (var b in line) b.Floor = OnScreen(b) ? 0 : Stream.Floor;
+        }
+
+        // A hit on one held up by its floor says what it took, not the whole blow.
+        static void Spared(Battle b, BattleEvent e, double before)
+        {
+            if (b.Floor > 0 && e != null && e.Damage > before - b.Enemy.Hp) e.Damage = Math.Max(0, before - b.Enemy.Hp);
         }
 
         double GapBefore(int index) => Spawns != null && index < Spawns.Count ? Spawns[index].Gap : Stream.Every;
@@ -628,14 +658,26 @@ namespace Drakepg.Rules
         void StreamOn(double dt)
         {
             setOut = Math.Max(0, setOut - dt);
-            while (nextIn < Chain.Count && line.Count < Stream.Cap && (setOut <= Epsilon || line.Count < Stream.Least))
+            while (nextIn < Chain.Count && line.Count < Stream.Cap && (setOut <= Epsilon || line.Count < Stream.Least)
+                   && (Spawns == null || IsSmall(Chain[nextIn]) || line.Count(b => !IsSmall(b.Enemy.Def)) < Stream.Bigs)
+                   && !PackWaits())
                 SetOut(true);
+        }
+
+        // A pack (its first one) waits while a big one stands in front with more than Stream.PackAt of its HP, so it arrives as
+        // that one goes down and comes to the front itself, instead of being cut down behind it by the blows aimed at it.
+        bool PackWaits()
+        {
+            if (Spawns == null || Stream.PackAt <= 0 || nextIn >= Spawns.Count || !Spawns[nextIn].Small) return false;
+            if (nextIn > 0 && Spawns[nextIn - 1].Small) return false;
+            return !IsSmall(Enemy.Def) && Enemy.Hp > Enemy.MaxHp * Stream.PackAt;
         }
 
         void Killed(Battle b)
         {
-            Kills.Add((IndexOf(b.Enemy.Def), cause, touches.TryGetValue(b, out int t) ? t : 0, Real));
+            Kills.Add((IndexOf(b.Enemy.Def), cause, touches.TryGetValue(b, out int t) ? t : 0, Real, Math.Max(0, line.IndexOf(b)), OnScreen(b)));
             touches.Remove(b);
+            outAt.Remove(b);
         }
 
         // Monsters down: one behind the front counts as beaten at once and the line closes up ("fell", at its place); the one
@@ -772,7 +814,9 @@ namespace Drakepg.Rules
                     if (c.Status.Tick > 0)
                     {
                         cause = "tick";
+                        double before = b.Enemy.Hp;
                         var e = b.BlockTick(c.Side, c.Status, c.Side == "enemy" && c.Status.Element == null ? Plain(b, null) : 1);
+                        if (c.Side == "enemy") Spared(b, e, before);
                         e.Place = place;
                         Events.Add(e);
                         if (c.Side == "enemy" && e.Damage > 0) touches[b] = (touches.TryGetValue(b, out int tn) ? tn : 0) + 1;
@@ -862,6 +906,7 @@ namespace Drakepg.Rules
         {
             Time += dt;
             if (RunStage != null) StreamOn(dt);
+            Unseen();
             if (Walking)
             {
                 WalkIn = Down(WalkIn, dt);
@@ -892,7 +937,9 @@ namespace Drakepg.Rules
                         foreach (var (b, place, share) in Targets(w.Reach, w.Reach == "far" ? 2 : 1, false))
                         {
                             if (place > 0 && b.Enemy.Hp <= 0) continue;
+                            double before = b.Enemy.Hp;
                             var e = b.BlockStrike(Hero.Weapon?.Name ?? w.Name, null, Kit.Power * share * Plain(b, null), null, true, w.Blunt);
+                            Spared(b, e, before);
                             e.Place = place;
                             Events.Add(e);
                             if (e.Damage > 0) touches[b] = (touches.TryGetValue(b, out int tn) ? tn : 0) + 1;

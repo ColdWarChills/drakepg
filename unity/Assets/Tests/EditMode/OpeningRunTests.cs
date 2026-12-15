@@ -94,15 +94,29 @@ namespace Drakepg.Tests
             int start = f.Line.Count, cap = f.Stream.Cap;
             Assert.AreEqual(f.RunStage.Def.Start, start);
             // Nobody touches anything: the line fills on the clock up to the cap, never past it, with no kill needed.
-            int most = start;
+            int furthest = start - 1;
             for (int i = 0; i < 200; i++)
             {
                 f.Advance(.1, false);
                 if (f.Over) break;
-                most = Mathf.Max(most, f.Line.Count);
+                furthest = Mathf.Max(furthest, f.Line.Max(b => f.IndexOf(b.Enemy.Def)));
                 Assert.LessOrEqual(f.Line.Count, cap);
+                Assert.LessOrEqual(f.Line.Count(b => !f.IsSmall(b.Enemy.Def)), f.Stream.Bigs);
             }
-            Assert.AreEqual(cap, most);
+            Assert.Greater(furthest, start - 1, "more set out on the clock");
+            // A pack waits while a big one in front still has most of its HP: then it sets out.
+            var g = OpeningRun.Wood.Start();
+            g.Advance(0, false);
+            while (g.IsSmall(g.Enemy.Def) && g.Real < 30)
+            {
+                foreach (var b in g.Line) if (g.IsSmall(b.Enemy.Def)) b.Enemy.Hp = 0;
+                g.Advance(.01, false);
+            }
+            g.Advance(8, false);
+            Assert.IsFalse(g.Line.Skip(1).Any(b => g.IsSmall(b.Enemy.Def)), "the pack waits behind a healthy big one");
+            g.Enemy.Hp = g.Enemy.MaxHp * g.Stream.PackAt * .9;
+            g.Advance(.05, false);
+            Assert.IsTrue(g.Line.Skip(1).Any(b => g.IsSmall(b.Enemy.Def)), "it sets out once that one is low");
         }
 
         [Test]
@@ -111,7 +125,7 @@ namespace Drakepg.Tests
             var f = OpeningRun.Wood.Start();
             f.Advance(0, false);
             // Let the line fill, then a run of 3 Wind (through) reaches the last one, which has only just set out.
-            while (f.Line.Count < f.Stream.Cap) f.Advance(.1, false);
+            while (f.Line.Count < f.Stream.Cap && f.Real < 20) f.Advance(.1, false);
             int last = f.Line.Count - 1;
             var far = f.Line[last];
             Assert.Greater(f.Stream.Reach.Through.Length, last);
@@ -124,12 +138,58 @@ namespace Drakepg.Tests
             Assert.IsTrue(f.Events.Any(e => e.Kind == "hit" && e.Place == last && e.Damage > 0));
             // Everyone in front of it falls: it reaches the front hurt (or falls on the way).
             int hurt = f.ArrivedHurt, fell = f.FellOnWay;
-            while (f.Battle != far && !f.Over && far.Enemy.Hp > 0)
+            while (f.Battle != far && !f.Over && far.Enemy.Hp > 0 && f.Real < 100)
             {
                 foreach (var b in f.Line) if (b != far) b.Enemy.Hp = 0;
                 f.Advance(.05, false);
             }
             Assert.IsTrue(f.ArrivedHurt > hurt || f.FellOnWay > fell);
+        }
+
+        [Test]
+        public void OnePastTheEdgeCannotBeKilledButCanOnceOnScreen()
+        {
+            var f = OpeningRun.Wood.Start();
+            f.Advance(0, false);
+            // The start's line stands on screen; wait for one to set out (it is past the right edge for Stream.Unseen s).
+            while (!f.Line.Any(b => !f.OnScreen(b)) && f.Real < 30) f.Advance(.02, false);
+            var far = f.Line.First(b => !f.OnScreen(b));
+            Assert.IsFalse(f.OnScreen(far));
+            Assert.IsTrue(f.OnScreen(f.Line[0]), "the front is on screen");
+            far.Enemy.Hp = 2;
+            Play(f, 2, 2, 2);
+            Assert.AreEqual(f.Stream.Floor, far.Enemy.Hp, "left at the floor");
+            Assert.IsTrue(f.Line.Contains(far));
+            Assert.IsFalse(f.Kills.Any(k => !k.seen));
+            // On screen now: the same shot kills it, where it can be seen.
+            f.Advance(f.Stream.Unseen, false);
+            Assert.IsTrue(f.OnScreen(far));
+            Play(f, 2, 2, 2);
+            Assert.LessOrEqual(far.Enemy.Hp, 0);
+            f.Advance(.01, false);
+            Assert.IsFalse(f.Line.Contains(far));
+            Assert.IsTrue(f.Kills.All(k => k.seen));
+        }
+
+        static void Play(BlockFight f, params int[] blocks)
+        {
+            var row = RowOf(f);
+            row.Clear();
+            row.AddRange(blocks);
+            f.Lock = 0;
+            Assert.IsTrue(f.Play(0));
+        }
+
+        [Test]
+        public void TheOpeningPackStandsInFrontOnScreen()
+        {
+            foreach (var stage in new[] { OpeningRun.Wood, OpeningRun.Bridge })
+            {
+                var f = stage.Start();
+                f.Advance(0, false);
+                Assert.AreEqual(stage.Def.Start, f.Line.Count);
+                Assert.IsTrue(f.Line.All(b => f.IsSmall(b.Enemy.Def) && f.OnScreen(b)), stage.Name);
+            }
         }
 
         [Test]
@@ -166,7 +226,14 @@ namespace Drakepg.Tests
         [TestCase(3)]
         public void CleanBlockOnlyDrawsIntoFreeSlots(int free)
         {
+            // A big one in front (the opening pack cut down), so the swing cannot end its cast first.
             var f = OpeningRun.Wood.Start();
+            f.Advance(0, false);
+            while (f.IsSmall(f.Enemy.Def) && f.Real < 30)
+            {
+                foreach (var b in f.Line) if (f.IsSmall(b.Enemy.Def)) b.Enemy.Hp = 0;
+                f.Advance(.01, false);
+            }
             f.Advance(f.UntilHit - .3, false);
             // Keep the next timed draw outside the observation window.
             f.Drop = 0;

@@ -18007,6 +18007,12 @@
    "packGap": 0.55,
    "small": 0.7,
    "smallHit": 0.5,
+   "spare": true,
+   "floor": 1,
+   "unseen": 0.5,
+   "bigs": 2,
+   "smallCast": 0.6,
+   "packAt": 0.3,
    "reach": {
     "through": [
      1,
@@ -18043,7 +18049,7 @@
      "art": "bg_wave_wood",
      "seed": 556,
      "cast": 0.65,
-     "hit": 1.6,
+     "hit": 1.35,
      "start": 3,
      "hand": [
       1,
@@ -18054,10 +18060,6 @@
       2
      ],
      "roster": [
-      {
-       "big": "thornback_boar",
-       "hp": 290
-      },
       {
        "small": [
         "hedge_pixie",
@@ -18071,7 +18073,7 @@
        ]
       },
       {
-       "big": "bramble_bandit",
+       "big": "thornback_boar",
        "hp": 290
       },
       {
@@ -18087,7 +18089,7 @@
        ]
       },
       {
-       "big": "barkshell_beetle",
+       "big": "bramble_bandit",
        "hp": 290
       },
       {
@@ -18103,8 +18105,8 @@
        ]
       },
       {
-       "big": "thornback_boar",
-       "hp": 310
+       "big": "barkshell_beetle",
+       "hp": 300
       },
       {
        "small": [
@@ -18114,11 +18116,15 @@
         "hedge_pixie"
        ],
        "hps": [
-        34,
+        42,
         30,
-        34,
+        42,
         30
        ]
+      },
+      {
+       "big": "thornback_boar",
+       "hp": 320
       },
       {
        "big": "bramble_bandit",
@@ -18131,7 +18137,7 @@
      "art": "bg_wave_bridge",
      "seed": 811,
      "cast": 0.55,
-     "hit": 1.75,
+     "hit": 1.6,
      "start": 3,
      "hand": [
       1,
@@ -18142,10 +18148,6 @@
       2
      ],
      "roster": [
-      {
-       "big": "bramble_bandit",
-       "hp": 310
-      },
       {
        "small": [
         "hedge_pixie",
@@ -18159,8 +18161,8 @@
        ]
       },
       {
-       "big": "thornback_boar",
-       "hp": 340
+       "big": "bramble_bandit",
+       "hp": 320
       },
       {
        "small": [
@@ -18169,13 +18171,13 @@
         "ash_imp"
        ],
        "hps": [
-        16,
-        16,
-        16
+        15,
+        15,
+        15
        ]
       },
       {
-       "big": "barkshell_beetle",
+       "big": "thornback_boar",
        "hp": 340
       },
       {
@@ -18185,14 +18187,14 @@
         "mossling"
        ],
        "hps": [
-        34,
+        42,
         30,
-        34
+        42
        ]
       },
       {
-       "big": "hedge_troll",
-       "hp": 390
+       "big": "barkshell_beetle",
+       "hp": 340
       },
       {
        "small": [
@@ -18202,11 +18204,15 @@
         "mossling"
        ],
        "hps": [
-        40,
-        36,
-        40,
-        42
+        34,
+        34,
+        34,
+        46
        ]
+      },
+      {
+       "big": "hedge_troll",
+       "hp": 390
       },
       {
        "big": "bramble_bandit",

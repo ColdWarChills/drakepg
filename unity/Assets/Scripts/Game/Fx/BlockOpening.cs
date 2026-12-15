@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Drakepg.Rules;
 using UnityEngine;
 
@@ -15,12 +16,12 @@ namespace Drakepg
     {
         // Walking pace of the ones on the way, how fast one is pushed back, the front one's pace up to the hero, and how far
         // past the right edge one sets out.
-        const float StreamWalk = 165, StreamPush = 900, FrontWalk = 330, StreamFar = 230;
+        const float StreamWalk = 165, StreamRush = 760, FrontWalk = 330, StreamFar = 40;
         // The front one stops this far right of the hero; the road scrolls over about this many seconds per kill.
         const float ContactGap = 215, ScrollTime = .55f;
         float cam, camVel, startW, roadClock;
         // Bodies still on the ground (a monster's fall, until its figure is hidden or 2.4 s): the road waits for them.
-        readonly System.Collections.Generic.List<(Figure fig, float until)> bodies = new System.Collections.Generic.List<(Figure fig, float until)>();
+        readonly List<(Figure fig, float until)> bodies = new List<(Figure fig, float until)>();
 
         void HoldRoad(Foe t)
         {
@@ -67,20 +68,48 @@ namespace Drakepg
         /// <summary>The road's scroll so far (design px), for the clip tools.</summary>
         public float RoadScroll => cam;
 
-        // A little more room between two on the road than in the campaign's line (wide art, a tail, a raised weapon).
-        float GapOf(Foe a, Foe b) => (FoeWidth(a) + FoeWidth(b)) / 2 + LineGap + 28;
+        // Room between two on the road by their widths: a little more than the campaign's line (wide art, a tail, a raised
+        // weapon), and close between two small ones (a pack walks together).
+        float GapOf(Foe a, Foe b) => (FoeWidth(a) + FoeWidth(b)) / 2 + (f.IsSmall(a.Def) && f.IsSmall(b.Def) ? 6 : LineGap + 24);
 
-        // Where a new one sets out: past the right edge, never on top of the last one on the road.
+        // The furthest right one may stand once it has walked in: most of it on screen.
+        float RightOf(Foe t) => Design.Width - FoeWidth(t) * .45f;
+
+        // Where one stops rushing in from past the edge (then it walks to its place): well inside the screen.
+        float EntryOf(Foe t) => Design.Width - FoeWidth(t) * .35f;
+
+        // Where a new one sets out: just past the right edge (the rules count it unseen for Stream.Unseen s; it rushes in
+        // within that time). The start's line stands at its places from the first frame.
         float SetOutW(Foe t)
         {
+            Foe last = null;
+            for (int i = lineUp.Count - 1; i >= 0 && last == null; i--)
+                if (lineUp[i] != t) last = lineUp[i];
+            if (t.Battle != null && f.OnScreen(t.Battle) && last != null) return last.W + GapOf(last, t);
             float x = Design.Width + FoeWidth(t) / 2 + StreamFar;
-            for (int i = lineUp.Count - 1; i >= 0; i--)
-                if (lineUp[i] != t)
-                {
-                    x = Mathf.Max(x, lineUp[i].W - cam + GapOf(lineUp[i], t));
-                    break;
-                }
+            if (last != null) x = Mathf.Max(x, last.W - cam + GapOf(last, t));
             return x + cam;
+        }
+
+        // How far right each one may stand so the whole line fits on screen (from the back: each its own limit, or the one
+        // behind's limit less their gap). Ones still rushing in from past the edge are not held to it.
+        readonly List<float> limits = new List<float>();
+
+        void Limits()
+        {
+            limits.Clear();
+            for (int i = 0; i < lineUp.Count; i++) limits.Add(float.MaxValue);
+            float next = float.MaxValue;
+            for (int i = lineUp.Count - 1; i >= 0; i--)
+            {
+                var t = lineUp[i];
+                bool coming = t.Battle != null && !f.OnScreen(t.Battle) || t.W - cam > EntryOf(t) + 1;
+                if (coming) { next = float.MaxValue; continue; }
+                float own = RightOf(t);
+                if (i + 1 < lineUp.Count && next < float.MaxValue) own = Mathf.Min(own, next - GapOf(t, lineUp[i + 1]));
+                limits[i] = own;
+                next = own;
+            }
         }
 
         // The one behind took the front: it carries on from where it stands, its walk up to the hero timed by its new cast.
@@ -134,11 +163,14 @@ namespace Drakepg
             var t = foe;
             float x = t.W - cam, contact = home + ContactGap + Mathf.Max(0, FoeWidth(t) / 2 - 90);
             float was = x;
+            Limits();
+            float back = Mathf.Max(contact, Mathf.Min(Target, limits.Count > 0 ? limits[0] : Target));
             if (repelled)
             {
+                // thrown back to its stand, or as far as the line behind it leaves room on screen
                 inContact = false;
-                x = Mathf.MoveTowards(x, Mathf.Max(x, Target), dt * 1050);
-                if (x >= Target - .5f) { repelled = false; startW = x + cam; }
+                x = Mathf.MoveTowards(x, Mathf.Max(x, back), dt * 1050);
+                if (x >= back - .5f) { repelled = false; startW = x + cam; }
             }
             else
             {
@@ -149,21 +181,25 @@ namespace Drakepg
                 x = Mathf.MoveTowards(x, plan, dt * (plan < x ? FrontWalk : 520));
                 x = Mathf.Max(x, contact);
             }
+            // still past the edge (it took the front on its way in): it rushes in first
+            if (was > EntryOf(t)) x = Mathf.Min(x, Mathf.MoveTowards(was, EntryOf(t), dt * StreamRush));
             x = Floor(t, x, was);
             t.W = x + cam;
             marching = Mathf.Abs(was - x) > dt * 8;
         }
 
-        // One on its way: toward its place behind the one ahead of it, at a walk (pushed back at once if that one is thrown
-        // back into it). Returns whether it walks.
+        // One on its way: past the edge it rushes in (it must be seen within Stream.Unseen s), then walks to its place behind
+        // the one ahead of it and slows as it gets there. It never stands closer to the one ahead than their gap (pushed at
+        // once if that one is thrown back into it). Returns whether it walks.
         bool StepStreamer(Foe t, int i, float dt)
         {
             var ahead = lineUp[i - 1];
             float x = t.W - cam, goal = ahead.W - cam + GapOf(ahead, t);
             float was = x;
             if (x > goal) x = Mathf.MoveTowards(x, goal, dt * Mathf.Min(StreamWalk, 25 + 4 * (x - goal)));
-            else x = Mathf.MoveTowards(x, goal, dt * StreamPush);
+            if (was > EntryOf(t)) x = Mathf.Min(x, Mathf.Max(goal, Mathf.MoveTowards(was, EntryOf(t), dt * StreamRush)));
             x = Floor(t, x, was);
+            x = Mathf.Max(x, goal);
             t.W = x + cam;
             return Mathf.Abs(was - x) > dt * 6;
         }

@@ -45,7 +45,7 @@ namespace Drakepg.Rules
                     var m = Db.Monster(g.Big).Clone();
                     m.Hp = g.Hp;
                     m.Attacks = Scaled(m.Attacks, Def.Hit);
-                    list.Add(new Spawn { Def = m, Gap = s.Every, Index = list.Count });
+                    list.Add(new Spawn { Def = m, Gap = g.Gap ?? s.Every, Index = list.Count });
                     continue;
                 }
                 for (int i = 0; i < g.Small.Count; i++)
@@ -54,7 +54,7 @@ namespace Drakepg.Rules
                     m.Hp = g.Hps[i];
                     // a light blow
                     m.Attacks = Scaled(m.Attacks, s.SmallHit);
-                    list.Add(new Spawn { Def = m, Small = true, Gap = i == 0 ? s.Every : s.PackGap, Index = list.Count });
+                    list.Add(new Spawn { Def = m, Small = true, Gap = i == 0 ? g.Gap ?? s.Every : s.PackGap, Index = list.Count });
                 }
             }
             return list;

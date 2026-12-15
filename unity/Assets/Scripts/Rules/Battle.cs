@@ -120,6 +120,9 @@ namespace Drakepg.Rules
         public readonly Player Player;
         /// <summary>player_turn, victory, defeat, fled or escaped.</summary>
         public string State = "player_turn";
+        /// <summary>The lowest the monster's HP can be brought (0: it can die). The opening's stream raises it for one still past
+        /// the right edge (BlockFight), so nothing dies unseen.</summary>
+        public double Floor;
         public Rewards Rewards;
         /// <summary>How the fight went (the Defeated card).</summary>
         public readonly FightRecap Recap = new FightRecap();
@@ -911,7 +914,7 @@ namespace Drakepg.Rules
         void DamageSide(string side, double amount)
         {
             if (side == "player") Player.TakeDamage(amount);
-            else Enemy.Hp = Math.Max(0, Enemy.Hp - amount);
+            else Enemy.Hp = Math.Max(Math.Max(0, Math.Min(Floor, Enemy.Hp)), Enemy.Hp - amount);
         }
 
         double HealSide(string side, double amount)

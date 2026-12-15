@@ -315,33 +315,41 @@ export const BLOCKS = {
   // one with its `hp`, or a pack of `small` ones with theirs (`hps`). The fixed seed makes Retry deal the same fight.
   stream: {
     drop: 0.83, counter: 2, cap: 5, least: 2, every: 2.6, packGap: 0.55, small: 0.7, smallHit: 0.5,
+    // Nothing dies unseen: one that set out less than `unseen` s ago (still past the right edge) can be hurt, never below
+    // `floor` HP; it walks in hurt. At most `bigs` big ones stand in the line at once (so the whole line fits on screen).
+    // A small one casts in `smallCast` of the time (so a pack at the front gets its blow in). A pack waits to set out while
+    // a big one in front has more than `packAt` of its HP, so it reaches the front instead of dying behind it.
+    spare: true, floor: 1, unseen: 0.5, bigs: 2, smallCast: 0.6, packAt: 0.3,
     reach: { through: [1, 0.6, 0.35, 0.25, 0.2], far: [[1], [1, 0.5], [1, 0.5, 0.5]], farSpecial: [1, 1, 1, 1, 1] },
+    // HP steps for the small ones, from the mage's measured damage (OpeningReport.Damage): the opening pack falls to one
+    // block's front hit; mid packs survive a single and fall to a pair; late packs (and the bridge's) survive a pair, a
+    // spill or a through share and need a triple or two plays.
     stages: {
       wood: {
-        name: 'Thornwood', art: 'bg_wave_wood', seed: 556, cast: 0.65, hit: 1.6, start: 3, hand: [1, 1, 2, 1, 3, 2],
+        name: 'Thornwood', art: 'bg_wave_wood', seed: 556, cast: 0.65, hit: 1.35, start: 3, hand: [1, 1, 2, 1, 3, 2],
         roster: [
-          { big: 'thornback_boar', hp: 290 },
           { small: ['hedge_pixie', 'hedge_pixie', 'hedge_pixie'], hps: [5, 5, 5] },
-          { big: 'bramble_bandit', hp: 290 },
+          { big: 'thornback_boar', hp: 290 },
           { small: ['mossling', 'mossling', 'mossling'], hps: [18, 18, 18] },
-          { big: 'barkshell_beetle', hp: 290 },
+          { big: 'bramble_bandit', hp: 290 },
           { small: ['hedge_pixie', 'mossling', 'hedge_pixie'], hps: [14, 18, 14] },
-          { big: 'thornback_boar', hp: 310 },
-          { small: ['mossling', 'hedge_pixie', 'mossling', 'hedge_pixie'], hps: [34, 30, 34, 30] },
+          { big: 'barkshell_beetle', hp: 300 },
+          { small: ['mossling', 'hedge_pixie', 'mossling', 'hedge_pixie'], hps: [42, 30, 42, 30] },
+          { big: 'thornback_boar', hp: 320 },
           { big: 'bramble_bandit', hp: 340 },
         ],
       },
       bridge: {
-        name: 'The bridge', art: 'bg_wave_bridge', seed: 811, cast: 0.55, hit: 1.75, start: 3, hand: [1, 1, 2, 1, 3, 2],
+        name: 'The bridge', art: 'bg_wave_bridge', seed: 811, cast: 0.55, hit: 1.6, start: 3, hand: [1, 1, 2, 1, 3, 2],
         roster: [
-          { big: 'bramble_bandit', hp: 310 },
           { small: ['hedge_pixie', 'hedge_pixie', 'mossling'], hps: [14, 14, 18] },
+          { big: 'bramble_bandit', hp: 320 },
+          { small: ['ash_imp', 'ash_imp', 'ash_imp'], hps: [15, 15, 15] },
           { big: 'thornback_boar', hp: 340 },
-          { small: ['ash_imp', 'ash_imp', 'ash_imp'], hps: [16, 16, 16] },
+          { small: ['mossling', 'hedge_pixie', 'mossling'], hps: [42, 30, 42] },
           { big: 'barkshell_beetle', hp: 340 },
-          { small: ['mossling', 'hedge_pixie', 'mossling'], hps: [34, 30, 34] },
+          { small: ['ash_imp', 'hedge_pixie', 'ash_imp', 'mossling'], hps: [34, 34, 34, 46] },
           { big: 'hedge_troll', hp: 390 },
-          { small: ['ash_imp', 'hedge_pixie', 'ash_imp', 'mossling'], hps: [40, 36, 40, 42] },
           { big: 'bramble_bandit', hp: 390 },
         ],
       },

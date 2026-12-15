@@ -71,6 +71,10 @@ namespace Drakepg.EditorTools
             var figF = foeType.GetField("Fig", Any);
             var downF = foeType.GetField("Down", Any);
             var camP = fxType.GetProperty("RoadScroll", Any);
+            var widthM = fxType.GetMethod("FoeWidth", Any);
+            var downs = new HashSet<object>();
+            int pastEdge = 0;
+            var deathLog = new StringBuilder();
             var act = (Action<Func<bool>>)Delegate.CreateDelegate(typeof(Action<Func<bool>>), bs, typeof(BlockBattleScreen).GetMethod("Act", Any));
             var bot = new BlockBot(style == BlockBot.Style.Idle ? BlockBot.Style.Plain : style, seed);
             bool once = false;
@@ -122,6 +126,18 @@ namespace Drakepg.EditorTools
                         .Append(((float)wF.GetValue(t) - (float)camP.GetValue(fx)).ToString("0.0", CultureInfo.InvariantCulture)).Append(':')
                         .Append(string.Join("/", new[] { "Recoil", "Knock", "ShoveNow", "Lunge", "Gather", "Scale" }
                             .Select(n => ((float)foeType.GetField(n, Any).GetValue(t)).ToString("0.00", CultureInfo.InvariantCulture))));
+                    // its HP (rules) and drawn width
+                    var bt = (Battle)foeType.GetField("Battle", Any).GetValue(t);
+                    float width = (float)widthM.Invoke(fx, new[] { t });
+                    csv.Append(':').Append(bt == null ? "-" : bt.Enemy.Hp.ToString("0", CultureInfo.InvariantCulture))
+                        .Append(':').Append(width.ToString("0", CultureInfo.InvariantCulture));
+                    // a death: where it was drawn when it went down (past the edge = nobody saw it)
+                    if ((bool)downF.GetValue(t) && downs.Add(t))
+                    {
+                        float x = (float)xF.GetValue(t);
+                        if (x - width * .5f >= Design.Width) pastEdge++;
+                        deathLog.Append($"{frame}:{((MonsterDef)defF.GetValue(t)).Id}:{x:0}:{width:0}; ");
+                    }
                 }
                 foreach (var t in (IList)lineUpF.GetValue(fx)) Row(t, "L");
                 foreach (var t in (IList)dyingF.GetValue(fx)) Row(t, "D");
@@ -168,7 +184,8 @@ namespace Drakepg.EditorTools
             if (read != null) Object.Destroy(read);
             File.WriteAllText(Path.Combine(dir, "log.csv"), csv.ToString());
             Application.logMessageReceived -= Hear;
-            Log += $"; screen {size}; {shot} frames; real {f.Real:0.0}s; won {f.Won}; beaten {f.Beaten}/{f.Chain.Count}; hp {f.Hero.Hp}; "
+            File.WriteAllText(Path.Combine(dir, "deaths.txt"), deathLog.ToString());
+            Log += $"; deaths past the edge {pastEdge} of {downs.Count}; screen {size}; {shot} frames; real {f.Real:0.0}s; won {f.Won}; beaten {f.Beaten}/{f.Chain.Count}; hp {f.Hero.Hp}; "
                 + $"hurt {f.ArrivedHurt}; on way {f.FellOnWay}; card {bs.CardTitle}; heard {heard.Count}: {string.Join(" | ", heard.Take(6))}; done";
             endFrames = 0;
             running = false;
