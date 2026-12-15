@@ -1,0 +1,20 @@
+{
+  "id": "2026-12-14_1907_hunt-the-spire-and-wear-what-you-win",
+  "at": "2026-12-14T19:07:36",
+  "job": "spire",
+  "kind": "visuals",
+  "title": "Hunt the Spire and wear what you win",
+  "line": "The map opens each flight. After floor 1, use Menu in any town. Pick a floor for its featured weapon, then take one rolled piece or extra XP and marks. All 30 floors now use blocks. The double shield and triple cut are easy to tell apart. The fire burst still crowds the final damage number. This silent Unity clip uses staged rows and enemy health to show all three classes.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-14_1907_hunt-the-spire-and-wear-what-you-win/map.png",
+      "label": "Pick a floor and see its odds"
+    },
+    {
+      "src": "2026-12-14_1907_hunt-the-spire-and-wear-what-you-win/loot.png",
+      "label": "Compare the rolls and equip your pick"
+    }
+  ],
+  "clip": "2026-12-14_1907_hunt-the-spire-and-wear-what-you-win/Spire.mp4"
+}
