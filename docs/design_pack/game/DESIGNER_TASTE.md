@@ -1,8 +1,9 @@
 # What the designer wants and likes
 
-Last checked: 2026-12-15 against commit 9d9185e3. When this changes, change this file.
+Last checked: 2026-12-15 against commit a9cdf32c.
 
-His words are quoted exactly, typos included, with the date. "Claude's reading" marks an interpretation. Most quotes also sit somewhere in `docs/`. These six were kept only in Claude's private notes, so this file is their record in the repo: "proven, better, new", "simple, clean", "early game should be easy", "All look heavily AI", and the two on control.
+Dated quotes kept as recorded. "Claude's reading" marks an interpretation.
+The original pack attributes "proven, better, new", "simple, clean", "early game should be easy", "All look heavily AI" and the two control quotes to private notes. Originals not checked.
 
 ## The goal
 
@@ -18,12 +19,16 @@ His words are quoted exactly, typos included, with the date. "Claude's reading" 
 - Inspired, not copied: "proven, better, new" (2026-10-12). The blocks come from a mobile game he played years ago; only the mechanic is taken: "I want it to look differently, maybe vertical fall" (2026-12-10).
 - Fewer stats: "think we are overcomplicating things with int/str stats" (2026-12-13). Books and weapons are the collection.
 - Playable, not on paper: "also start implementing, not just theoretically" (2026-11-28).
+- A good sitting ends in progress. "But always should feel like making progress, every sit down." (2026-11-23, PLANS).
+- The story stays on the map. The Spire is for farming XP and gear (2026-12-14, PLANS, Spire follow-up).
 
 ## The fight's feel
 
 - Reach: hits that "go far and wide and some of them come in with low hp or don't at all" (2026-12-13).
 - Crowds and impact: "more monsters coming through when fighting and having attacks pierce, or stick into enemies. that is also really satisfying part" (2026-12-13).
 - Real time over turns: "Turn-Based felt slower, didn't raise my pulse" (on a one-file test, just before the 2026-12-12 pivot).
+- His proposal, clarified 2026-12-15 in the review request, is a fight stage two to three times wider with waves walking up to the hero.
+- He wants more travel time and impact. The stage change is open. See [the review](OPEN_QUESTIONS.md#the-wider-stage).
 
 ## Effects
 
@@ -63,7 +68,7 @@ Both points were said about the old turn-based fight.
   - our hero repainted onto a ready-made animated skeleton, "unappealing, like the character itself" (2026-11-25);
   - houses in a row, "too much of a one after another after another" (2026-12-02);
   - a web version of the game, "the live web game is not needed" (2026-11-28).
-- **Set aside:** look polish, for "something more important" (2026-12-08).
+- He set general polish aside for "something more important" (2026-12-08). He asked for better fight effects on 2026-12-13.
 - **No answer yet:**
   - a flat, dull world where only skills and loot glow;
   - the 2.5D paper theatre try (shown 2026-12-08);
@@ -71,9 +76,8 @@ Both points were said about the old turn-based fight.
 
 ## Where his statements pull apart (not resolved)
 
-- "simple, clean", no grain (2026-10-18) / "the rustlab effects look insane" (an open-source effects project: lit glow on near-black, 2026-12-15).
+- "simple, clean" (2026-10-18) and "the rustlab effects look insane" (2026-12-15). His verdict on the lit trial above asks for both.
 - UI outlines and stickers "tooo mobile like" (2026-10-27) / characters as stickers with thick rims (2026-12-08).
 - The calm, flat paper kit, which suits the road and forest / towns in that same kit "crazy sad" (2026-12-02).
-- Look polish set aside (2026-12-08) / "really really want better visuals" (2026-12-13).
 - "early game should be easy. to everyone" (2026-10-14) / "difficult to master" with no handholding (2026-11-28).
 - "I don't have a lot of control I just get what you spit out me" (2026-10-15) / "keeps questioning and asking at every step" (2026-10-17).

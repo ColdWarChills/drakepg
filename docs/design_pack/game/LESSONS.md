@@ -1,8 +1,8 @@
 # Lessons: what was tried, what failed, what worked
 
-Last checked: 2026-12-15 against commit 9d9185e3. When this changes, change this file.
+Last checked: 2026-12-15 against commit a9cdf32c.
 
-One block per lesson. The file named at the end holds the long version. "Turn-based" marks lessons learned before the fight went real-time on 2026-12-12.
+"Turn-based" marks tests before the 2026-12-12 pivot. Historical results are from the records below. Reruns not checked.
 
 ## How the hero moves
 
@@ -36,9 +36,10 @@ One block per lesson. The file named at the end holds the long version. "Turn-ba
   - Go narrow and deep: a few moves, several versions each, tried in the real fight.
   - Gather references first and write down what they have that ours lacks. That list is the pass test.
   - Build effects in layers: core, glow, sparks or scraps, smoke, a mark left behind.
-  - Soft edges always, clips at 1920 wide.
+  - Keep cut edges sharp in shape and smooth at pixel scale. Check clips at 1920 wide or more.
   - Single, dual and triple differ in kind, not size.
-- Long version: `docs/FX_LAB_REVIEW_BRIEF.md`; `docs/research/what_others_do.md` (2026-12-15).
+- The lab clip shows Wind art before Fire at 1.43 s. The capture changes the hand at the click. Check the visible hand before judging a launch.
+- Long version in the [effects brief](../../FX_LAB_REVIEW_BRIEF.md) and [answer](../../FX_LAB_REVIEW_ANSWER.md).
 
 ## Generated art
 
@@ -93,15 +94,18 @@ One block per lesson. The file named at the end holds the long version. "Turn-ba
 
 - **Tried:** whole-story bots, sims and every-boss tables beside his play.
 - **Result:**
-  - The bot beat every boss with every class. By hand (turn-based, 2026-11-28), a level 9 hero with unspent stat points lost to the chapter 2 boss twice.
+  - The turn-based bot beat every boss with every class. By hand (turn-based, 2026-11-28), a level 9 hero with unspent stat points lost to the chapter 2 boss twice.
   - A bot found a too-strong early monster that killed new heroes (2026-11-26).
-  - In the block fight, bots play every block at once and cannot judge slots.
+  - Today `Rules/BlockBot.cs` distinguishes idle, plain and planning play. It can pick reach, save a push and join neighbours.
+  - The 2026-12-15 comparison tested activation. Neither bot read the gold hint. Both beat the one opponent with every loadout.
+  - The guided opening in `Rules/BuildTrial.cs` changes by weapon. It shows a rule. Independent discovery is not checked.
   - Heavy checking still let a bad hand through: "You had so much testing and still did it bad and still presented it to me" (2026-11-22). Then over-checking got "can you do minimal tests?" (2026-12-13).
 - **Rule:**
-  - Check against chapter 1 only: the worker's tests, one look, one smoke run.
+  - For a chapter 1 change, keep the check small. For a Spire change, test the affected floor.
+  - Old turn-based sims cannot validate the block fight. See PLANS, the 2026-12-13 replacement decision.
   - A pass is "not yet disproved", not "good".
   - He is the playtester for feel; rough edges are told to him in a line.
-- Long version: `docs/RULE_SHEET.md`; `docs/GAME_LOOPS.md`.
+- See `docs/IMPROVEMENTS_2026-10.md`, Weapon combos. The fight row in `docs/GAME_LOOPS.md` is turn-based.
 
 ## The two playtests of the Windows build (turn-based)
 
@@ -120,5 +124,6 @@ One block per lesson. The file named at the end holds the long version. "Turn-ba
 - **Rule:**
   - The play record says more than the notes: read both.
   - In the first minutes, one new thing at a time and a fight soon.
-  - A free death teaches nothing; a death now costs gold.
+  - Ordinary map defeats now cost gold. The gate lesson and Spire stay free of gold loss.
+  - The old gate pile-up is historical. `features.ts` marks Elites, chests and bank quiet. Check current hints separately.
 - Long version: `docs/PLANS.md`, "his first real playtest" and "his second playtest"; `docs/PLANS_ARCHIVE_2026-12.md`, "What the play record adds to the notes".
