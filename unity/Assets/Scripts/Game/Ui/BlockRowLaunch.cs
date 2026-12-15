@@ -64,10 +64,13 @@ namespace Drakepg
             int start = f.LastPlayedSlot;
             if (start + n > previous.Count) return;
             var move = Kind(previous[start]);
+            // A linked single opens like a fan before the three leaves fold together.
+            bool link = n == 1 && (lit & (1 << start)) != 0;
+            if (link) n = 3;
             var fl = new Flyer { N = n, Parts = new VisualElement[n], From = new Vector2[n] };
             for (int j = 0; j < n; j++)
             {
-                float x = SlotX(start + j);
+                float x = link ? SlotX(start) + (j - 1) * 28 : SlotX(start + j);
                 fl.Parts[j] = Chip(x, Top, Tile, High, move, 90 + j);
                 fl.From[j] = new Vector2(x + Tile / 2, Top + High / 2);
             }

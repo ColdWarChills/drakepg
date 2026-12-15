@@ -4,9 +4,17 @@ using System.Linq;
 
 namespace Drakepg.Rules
 {
+    public sealed class BlockLink
+    {
+        public string Rule, Name, Text;
+        public static BlockLink For(ItemDef item) =>
+            item != null && Db.Data.Blocks.Links.TryGetValue(item.Id, out var link) ? link : null;
+    }
+
     /// <summary>The block fight's data (src/data/blocks.ts, Db.Data.Blocks).</summary>
     public sealed class BlockData
     {
+        public Dictionary<string, BlockLink> Links = new Dictionary<string, BlockLink>();
         public string Potion;
         public int Slots, Opening;
         public double PotionRest, Drop, FastDrop, FastCast, QuickCast, Turn, Hands, Focus, Slow, Refill, Unlock,
@@ -122,7 +130,7 @@ namespace Drakepg.Rules
     /// <summary>A kind (slots 1 to 3) or a Special. Arrays are by run size (1, 2, 3); a Special has one entry.</summary>
     public sealed class BlockMove
     {
-        public string Id, Name, Element, Status, Icon, Text;
+        public string Id, Name, Element, Status, Icon, Text, Weave;
         /// <summary>Which monsters of the line its hits reach: near (the one in front, the default), through (less on each
         /// one behind) or far (a bigger run or a Special also lands on those behind). BlockData.Reach has the numbers.</summary>
         public string Reach;

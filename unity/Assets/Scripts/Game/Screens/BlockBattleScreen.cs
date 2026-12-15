@@ -69,6 +69,18 @@ namespace Drakepg
             Fight = map.Fight;
         }
 
+        readonly BuildTrial trial;
+        bool waitingForPlay;
+        Label linkTag, linkHelp;
+        double linkUntil;
+        string linkMove;
+        public BlockBattleScreen(BuildTrial example)
+        {
+            trial = example;
+            Fight = example.Start();
+            waitingForPlay = trial.Link.Rule != "parry";
+        }
+
         internal BlockRow Row => row;
 
         public override void Enter()
@@ -112,7 +124,7 @@ namespace Drakepg
             new UiButton(Root, 501, 44, "Pause", Pause, 94, 41, 20);
             Ui.Rect(Root, 557, 24, 78, 40, Design.Hex(0x182922, .76f), 5);
             clock = Ui.Text(Root, 596, 44, "0:00", 25, Felt.Cream, true, .5f, .5f, stroke: true);
-            mode = new UiButton(Root, 730, 44, "", () => { if (!ended && !paused) { f.Toggle(); BlockMode.Board = f.Board; } }, 176, 41, 19);
+            mode = new UiButton(Root, 730, 44, "", () => { if (!ended && !paused) { f.Toggle(); if (trial == null) BlockMode.Board = f.Board; } }, 176, 41, 19);
             Tooltip.Attach(mode, "Switch Special mode", "Pocket keeps the blocks you stored. Board uses three neighbours in the row.");
             castBack = Ui.Rect(Root, 796, 181, 308, 33, Design.Hex(0x231e21, .94f), 6, 2, Felt.Sand);
             cast = Ui.Rect(Root, 800, 185, 0, 25, Felt.Leaf, 3);
@@ -133,6 +145,16 @@ namespace Drakepg
                 var line = string.Join("  ·  ", twists.Select(t => t.Name));
                 var tag = Ui.Text(strip, 152, 37, line, line.Length > 31 ? 13 : 15, Felt.Sand, true, .5f, .5f);
                 Tooltip.Attach(tag, "Floor twists", string.Join("\n", twists.Select(BlockMain.TwistText)));
+            }
+            if (f.Link != null)
+            {
+                // The Spire needs the centre for the floor's twists.
+                bool side = f.Enemy.Def.Tower != null || Road != null;
+                int width = side ? 430 : 366;
+                var tag = Ui.Rect(Root, side ? 18 : 457, side ? 177 : 77, width, 59, Design.Hex(0x192132, .92f), 7, 2, Felt.Sand);
+                linkTag = Ui.Text(tag, width / 2, 13, "", 17, Honey, true, .5f, .5f);
+                linkHelp = Ui.Text(tag, width / 2, 37, "", 15, Felt.Cream, false, .5f, .5f, width - 18, align: TextAnchor.MiddleCenter);
+                Tooltip.Attach(tag, f.Link.Name, f.Link.Text);
             }
             row = new BlockRow(Root, f, Act);
             ShowEnemy();
@@ -242,7 +264,7 @@ namespace Drakepg
         {
             if (ended || paused || !InputEnabled || NoteBox.Busy) return;
             Fight.Events.Clear();
-            if (action()) Process();
+            if (action()) { waitingForPlay = false; Process(); }
             else Sfx.Play("denied");
         }
 
@@ -272,6 +294,15 @@ namespace Drakepg
             {
                 switch (e.Kind)
                 {
+                    case "link":
+                        Sfx.Play("glint");
+                        linkUntil = Fight.Real + 1.15;
+                        linkMove = Fight.Kit.Kinds.First(k => k.Id == e.MoveId).Name;
+                        UiMotion.Jolt(linkTag.parent, 4);
+                        break;
+                    case "weave":
+                        Ui.FloatText(506, 512, e.Move, Honey, 25, jitterX: 0);
+                        break;
                     // Below the cast bar its whole life: the next foe's bar appears while it still fades.
                     case "next" when !SteppedUp: Ui.FloatText(950, 260, $"Next: {e.Move}", Design.Hex(0xffe3a8), 27, ceiling: 222); break;
                     // Each sign rings where it acts: the cast bar, the Next block, the Focus meter.
@@ -325,9 +356,36 @@ namespace Drakepg
             return 548 - 28 * Math.Min(signs++, 3);
         }
 
+        // One instruction per line. The full rule stays available on hover.
+        static string ShortHint(BlockFight f)
+        {
+            string hint = f.LinkHint;
+            if (hint != f.Link.Text) return hint;
+            return f.Link.Rule switch
+            {
+                "relay" => "Triple, then a different single",
+                "root" => "Pair, then a different single on the left",
+                "pinch" => "Play a single between matching blocks",
+                "parry" => "Time Defend, then play a single",
+                "arc" => "Play three different singles in a row",
+                "shed" => "Fire a Special, then play a single",
+                "mirror" => "Match both ends with 4+ blocks",
+                "gale" => "Play two different pairs in a row",
+                "last" => "Leave two different blocks after a pair or triple",
+                _ => hint
+            };
+        }
+
         void UpdateHud(float dt)
         {
             var f = Fight;
+            if (linkTag != null)
+            {
+                bool opening = trial != null && f.LinksUsed == 0 && (waitingForPlay || (f.Link.Rule == "parry" && f.Casts == 0));
+                linkTag.text = f.Link.Name + (opening ? "   /   Try this first" :
+                    linkUntil > f.Real ? $"   /   {linkMove} x3" : f.LitSlots != 0 ? "   /   Gold plays as x3" : "");
+                linkHelp.text = opening ? trial.Opener : ShortHint(f);
+            }
             for (int i = 1; i < f.Line.Count; i++) seenBehind.Add(f.Line[i]);
             // One that stood behind is shown on the sheet the moment it steps up; one from past the edge once it has walked in.
             if ((!f.Walking || SteppedUp) && (f.Battle != shownFront || f.Enemy.Def != shown) && !f.Won) ShowEnemy();
@@ -486,6 +544,12 @@ namespace Drakepg
             if (paused) return;
             if (!ended)
             {
+                if (waitingForPlay)
+                {
+                    fx.Step(dt);
+                    UpdateHud(dt);
+                    return;
+                }
                 bool slow = Mouse.current?.rightButton.isPressed == true || Keyboard.current?.spaceKey.isPressed == true;
                 Fight.Advance(dt, slow);
                 Anim.Speed = Fight.Slowed ? (float)Fight.Rules.Slow : 1;
@@ -564,6 +628,11 @@ namespace Drakepg
                 new UiButton(panel, 280, 308, "Give up the road", GiveUp, 260, 44, 19);
                 Clicks["Give up the road"] = GiveUp;
             }
+            else if (trial != null)
+            {
+                Button(panel, 151, 303, "Retry", () => { Anim.Speed = 1; GameRoot.I.Go(new BlockBattleScreen(trial)); }, 212, false);
+                Button(panel, 409, 303, "Try another", () => { Anim.Speed = 1; GameRoot.I.Go(new BuildTrialScreen(trial)); }, 212, false);
+            }
             else if (Map != null) Map.PauseCard(panel, Clicks, Pause);
             else new UiButton(panel, 280, 308, "Leave fight", () => { Anim.Speed = 1; BlockMode.Menu(); }, 244, 44, 19);
         }
@@ -571,6 +640,15 @@ namespace Drakepg
         void Results()
         {
             if (Map != null) { Map.Over(this); return; }
+            if (trial != null)
+            {
+                var results = Sheet(Fight.Won ? "Practice won" : "Practice over", 314);
+                Ui.Text(results, 280, 104, $"{trial.Link.Name}   x{Fight.LinksUsed}      •      Row changes   x{Fight.Weaves}", 21, Felt.Text, true, .5f, .5f);
+                Ui.Text(results, 280, 163, trial.Link.Text, 19, Felt.TextDim, false, .5f, .5f, 465, align: TextAnchor.MiddleCenter);
+                Button(results, 151, 245, "Retry", () => GameRoot.I.Go(new BlockBattleScreen(trial)), 212, false);
+                Button(results, 409, 245, "Try another", () => GameRoot.I.Go(new BuildTrialScreen(trial)), 212);
+                return;
+            }
             if (Road == null) { Single(); return; }
             var was = Road.Place;
             Road.Continue();

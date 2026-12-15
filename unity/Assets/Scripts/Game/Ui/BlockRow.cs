@@ -37,6 +37,7 @@ namespace Drakepg
         int pointer = -1;
         float age, lift;
         bool oldMode, oldWalking;
+        int lit, weaves;
         VisualElement ghost, preview;
         Vector2 start;
         static readonly Color Honey = Design.Hex(0xffdb79), Ice = Design.Hex(0x86edf4);
@@ -156,6 +157,16 @@ namespace Drakepg
         void Build()
         {
             hover = null;
+            lit = f.LitSlots;
+            bool reshaped = f.Weaves != weaves;
+            int used = 0;
+            if (reshaped && f.LastPlayedSlot < previous.Count)
+            {
+                int start = f.LastPlayedSlot;
+                for (int j = start; j < previous.Count && j < start + 3 && previous[j] == previous[start]; j++)
+                    used |= 1 << j;
+            }
+            weaves = f.Weaves;
             tiles.Clear();
             arrivals.Clear();
             groups.Clear();
@@ -180,11 +191,36 @@ namespace Drakepg
                 Fonts.Title(Ui.Text(e, width / 2, 67, move.Name, move.Name.Length > 6 ? 18 : 21, Felt.Text, false, .5f, .5f));
                 for (int j = 0; j < n; j++) Diamond(e, width / 2 + (j - (n - 1) * .5f) * 16, 90, 8, Felt.Text);
                 if (n == 3) Ui.Rect(e, 3, 3, width - 6, High - 7, Color.clear, 6, 3, Design.Hex(0xfff0a0));
+                if ((lit & (1 << i)) != 0)
+                {
+                    Ui.Rect(e, 2, 2, width - 4, High - 5, Color.clear, 6, 4, Design.Hex(0xffe379));
+                    var seal = Ui.Rect(e, width - 35, 1, 35, 27, Design.Hex(0x773623), 5, 2, Honey);
+                    Ui.Text(seal, 17, 13, "x3", 17, Honey, true, .5f, .5f);
+                    Diamond(e, width / 2 - 16, 90, 8, Honey);
+                    Diamond(e, width / 2 + 16, 90, 8, Honey);
+                }
                 Capture(e, i, n);
                 bool incoming = previous.Count > 0 && i + n > previous.Count && removed < 0;
                 float offset = removed >= 0 && i >= removed ? removedCount * Pitch
                     : incoming && n == 1 ? RingX - SlotX(i) : 0;
-                arrivals.Add((chip.Root, offset, n > 1 && (incoming || (removed > i && removed < i + n))));
+                // After a book moves the blocks, let them slide from their original
+                // positions. New copies grow out of the row instead of sliding through it.
+                bool merged = n > 1 && (incoming || (removed > i && removed < i + n));
+                if (reshaped)
+                {
+                    float travel = 0;
+                    for (int k = 0; k < n; k++)
+                        for (int j = 0; j < previous.Count; j++)
+                        {
+                            if ((used & (1 << j)) != 0 || previous[j] != f.Row[i]) continue;
+                            used |= 1 << j;
+                            travel += j - (i + k);
+                            break;
+                        }
+                    offset = travel * Pitch / n;
+                    merged = true;
+                }
+                arrivals.Add((chip.Root, offset, merged));
                 groups.Add((chip.Root, i));
                 i += n;
             }
@@ -223,7 +259,7 @@ namespace Drakepg
             e.RegisterCallback<PointerEnterEvent>(_ =>
             {
                 e.style.translate = new Translate(0, -3);
-                hover = Describe(move, n);
+                hover = (lit & (1 << i)) != 0 ? f.Link.Name + "   •   " + Describe(move, 3) : Describe(move, n);
                 hoverTime = 0;
             });
             e.RegisterCallback<PointerLeaveEvent>(_ => { e.style.translate = new Translate(0, 0); hover = null; });
@@ -315,7 +351,7 @@ namespace Drakepg
         public void Tick(float dt)
         {
             Launch(dt);
-            bool changed = previous.Count != f.Row.Count || oldMode != f.Board;
+            bool changed = previous.Count != f.Row.Count || oldMode != f.Board || lit != f.LitSlots;
             for (int i = 0; !changed && i < f.Row.Count; i++) changed = previous[i] != f.Row[i];
             if (changed && pointer < 0) Build();
             else if (oldWalking != f.Walking && pointer < 0) Grey();

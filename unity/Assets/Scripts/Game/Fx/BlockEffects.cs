@@ -103,6 +103,8 @@ namespace Drakepg
             public readonly Landings Blows = new Landings();
             public Fx.StatusLooks Looks;
             public float Scale, Aim, X = Target, Lean, Tilt, Recoil, Knock, Lunge, Squash, Off;
+            public float Gather, Reach;
+            public bool Magic, Strong;
             /// <summary>Where the last dart went in (design px; its Poison puffs there).</summary>
             public Vector2? DartAt;
             // The next one of a chain, walking in (a death seen in the same frame, before its batch, never walks the fallen one off).
@@ -405,7 +407,6 @@ namespace Drakepg
                 if (charged) { Sfx.Play("warning"); Fx.CastCircle(world, Target, Ground, 0xff6046, 630); }
             }
             windLean = Mathf.MoveTowards(windLean, charged ? -11 : 0, dt * (charged ? 55 * pace : 80));
-            if (t.Fig.Bend != null && landed) t.Fig.Bend.Lean = windLean + t.Lean + t.Tilt;
             float ft = (float)f.Time;
             warning.color = Design.Hex(0xff3e1a, charged ? .5f + .2f * Mathf.Sin(ft * 11) : 0);
             if (charged && ft > lastCue + .27)
@@ -414,7 +415,7 @@ namespace Drakepg
                 Fx.Dust(world, Target + Random.Range(-92, 92), Ground, 2);
             }
             t.Recoil = Mathf.MoveTowards(t.Recoil, 0, dt * 6);
-            t.Lunge = Mathf.MoveTowards(t.Lunge, 0, dt * 4 * pace);
+            t.Lunge = Mathf.MoveTowards(t.Lunge, 0, dt * (t.Strong ? 2 : 2.6f) * pace);
             t.Knock = Mathf.MoveTowards(t.Knock, 0, dt * 2.6f);
             t.Squash = Mathf.MoveTowards(t.Squash, 0, dt * 5);
             t.Tilt = Mathf.MoveTowards(t.Tilt, 0, dt * 60 * pace);
@@ -435,15 +436,17 @@ namespace Drakepg
             }
             t.ShoveAge += dt;
             t.ShoveNow = ShoveAt(t);
-            float x = SlotX(t.Slot) + t.Off - 45 * Mathf.Sin(t.Lunge * Mathf.PI) + 10 * t.Recoil * Mathf.Sin(t.Recoil * 15)
+            float x = SlotX(t.Slot) + t.Off + 10 * t.Recoil * Mathf.Sin(t.Recoil * 15)
                       + 70 * Mathf.Sin(Mathf.Min(1, t.Knock) * Mathf.PI * .5f) * t.Knock + t.ShoveNow;
+            float squash = .1f * t.Squash;
+            Approach(t, dt, ref x, ref y, ref squash);
             t.X = x;
             t.Fig.SetFeet(x, y);
             // in front of the ones behind, hopping or not
             t.Fig.Order = Design.Depth(Ground);
-            float breath = 1 + .014f * Mathf.Sin(clock * 3), sq = .1f * t.Squash, size = t.Scale * SlotScale(t.Slot);
+            float breath = 1 + .014f * Mathf.Sin(clock * 3), sq = squash, size = t.Scale * SlotScale(t.Slot);
             t.Fig.transform.localScale = new Vector3(-size * (1 + sq), size * breath * (1 - sq), 1);
-            t.Aim = Ground - t.Top0 * SlotScale(t.Slot) * .54f;
+            t.Aim = y - t.Top0 * SlotScale(t.Slot) * .54f * (1 - sq);
             Fade(t);
             FollowStuck(t, dt);
             warning.transform.position = Design.World(x, t.Aim, warning.transform.position.z);
@@ -521,6 +524,7 @@ namespace Drakepg
                 if (e.Place > 0 && on == at) continue;
                 switch (e.Kind)
                 {
+                    case "link": LinkFan(); break;
                     case "special":
                     case "run":
                         id = e.MoveId;
@@ -745,6 +749,8 @@ namespace Drakepg
         {
             var t = foe;
             t.Lunge = 1;
+            t.Gather = 0;
+            if (!t.Magic) Fx.Dust(world, t.X, Ground, t.Strong ? 7 : 3, Design.Depth(Ground) + 1);
             float x = HeroAt, y = chest;
             if (e.Move == "Root Crush")
             {
@@ -754,7 +760,7 @@ namespace Drakepg
             }
             if ((farStand && dash < 1) || e.DamageType == "magic")
                 _ = Fx.Projectile(world, new Vector2(t.X - 50, t.Aim), new Vector2(x, y), Fx.Colors(e.Element), 170, e.Element);
-            if (e.Kind == "miss") { Ui.FloatText(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
+            if (e.Kind == "miss") { Sidestep(); Ui.FloatText(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
             // a shield or Guard takes the blow (even as it cracks): the plates stay quiet
             bool clang = PlatesUp && shieldL == null && f.Cover <= 0 && f.Shield <= 0;
             // a softened blow cracks Guard's shield; a blocked one shakes Support's wreath
@@ -773,7 +779,8 @@ namespace Drakepg
             {
                 // braced behind the shield: only a jolt goes through
                 bodySq.Set(.04f, bodySq.Now + .03f, .2f, Mathf.Max(0, bodySq.Now));
-                bodyX.Set(.05f, bodyX.Now - 5, .25f, bodyX.Now);
+                bodyX.Set(.065f, bodyX.Now - 13, .21f, 3, .32f, 0);
+                bodyLean.Set(.06f, -5, .19f, 7, .33f, 0);
             }
             Fx.HitSparks(world, x, y, e.DamageType == "magic", e.Crit);
             if (clang) PlateClang();
@@ -794,7 +801,7 @@ namespace Drakepg
                 return;
             }
             float x = t.X, y = t.Aim;
-            if (e.Kind == "miss") { Ui.FloatText(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
+            if (e.Kind == "miss") { Sidestep(); Ui.FloatText(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
             t.Recoil = 1;
             if (maul && skill == "swing" && e.Place == 0) MaulThump(t);
             t.Paper?.Hit(x + Random.Range(-36, 36), y + Random.Range(-30, 30), big ? .85f : .28f, e.Element);
@@ -862,7 +869,7 @@ namespace Drakepg
                 return;
             }
             float x = t.X - FoeWidth(t) * .15f, y = t.Aim;
-            if (e.Kind == "miss") { Ui.FloatText(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
+            if (e.Kind == "miss") { Sidestep(); Ui.FloatText(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
             t.Paper?.Wounded(frac);
             look.Land(this, t, e, b);
             ShellHit(e, x, y);
@@ -1308,8 +1315,9 @@ namespace Drakepg
                 // up over the shoulder (the staff too: its swing is the attack move's)
                 doll.Go("attack", 0, .05f);
                 doll.Span(ranged ? .25f : .3f, PreWind, 1);
-                bodyLean.Set(PreWind, -3);
-                bodySq.Set(PreWind, .02f);
+                bodyLean.Set(PreWind, ranged ? -6 : -8);
+                bodySq.Set(PreWind, .046f);
+                bodyX.Set(PreWind, ranged ? -5 : -11);
             }
             // ...and let go when it didn't come (a walk-in, a pause in the rules)
             if (preId == gesture && bodyClock - preAt > .45f)
@@ -1317,11 +1325,12 @@ namespace Drakepg
                 preId = -1;
                 doll.Span(doll.Length("attack"), .25f, 3);
                 bodyLean.Set(.2f, 0);
+                bodyX.Set(.2f, 0);
                 bodySq.Set(.2f, 0);
             }
         }
 
-        const float PreWind = .1f;
+        const float PreWind = .185f;
 
         /// <summary>A new body move: it takes over from whatever he was doing (a brace, a wind-up, a recovery).</summary>
         int BodyStart()
@@ -1418,7 +1427,8 @@ namespace Drakepg
                     wind = .03f;
                 }
                 // the weight goes back and down as he draws back
-                bodyLean.Set(wind, -tilt * .45f);
+                bodyX.Set(wind, -Mathf.Min(wind * 115, travel * .32f));
+                bodyLean.Set(wind, -tilt * .62f);
                 bodySq.Set(wind, squash * .45f);
                 bodyHop.Set(wind, 0);
             }
@@ -1445,10 +1455,10 @@ namespace Drakepg
             {
                 doll.Span(len, back, 3);
                 // home on a small hop back, never sliding on planted feet
-                bodyX.Set(back * .5f, 0);
-                bodyHop.Set(back * .25f, 4 + lift * .3f, back * .5f, 0);
-                bodyLean.Set(back * .6f, 0);
-                bodySq.Set(back * .3f, 0);
+                bodyX.Set(back * .58f, -Mathf.Min(6, travel * .09f), back, 0);
+                bodyHop.Set(back * .26f, 4 + lift * .35f, back * .58f, 0);
+                bodyLean.Set(back * .54f, -tilt * .28f, back, 0);
+                bodySq.Set(back * .28f, -.02f, back * .6f, squash * .5f, back * .93f, 0);
             });
             return id;
         }
@@ -1476,7 +1486,8 @@ namespace Drakepg
                     gather = .03f;
                 }
                 // gathering: down into the knees, leaning in over it
-                bodySq.Set(gather, squash * .6f);
+                bodyX.Set(gather, Mathf.Min(9, kick * .36f));
+                bodySq.Set(gather, squash * .85f);
                 bodyLean.Set(gather, tilt * .3f);
                 bodyHop.Set(gather, 0);
             }
@@ -1565,7 +1576,7 @@ namespace Drakepg
             {
                 doll.Span(sink, hold, 1);
                 // the throw's push back: off the front foot on a hop, rocked back
-                bodyX.Set(hold * .6f, -kick);
+                bodyX.Set(hold * .18f, 6, hold * .7f, -kick);
                 bodyHop.Set(hold * .3f, lift, hold * .6f, 0);
                 bodyLean.Set(hold * .5f, -tilt * .5f);
                 bodySq.Set(hold * .5f, 0);
@@ -1592,6 +1603,7 @@ namespace Drakepg
             if (doll == null) return;
             if (ranged) { doll.Go("cast", doll.ClipTime > 0 && doll.InPart("cast") ? doll.ClipTime : .42f, .08f); doll.Span(.6f, .25f, 1, false, true); }
             else { doll.Go("attack", .6f, .1f); doll.Span(.7f, .3f, 1, false, true); }
+            bodyX.Set(.1f, 0);
             bodySq.Set(.1f, sink);
             bodyLean.Set(.12f, ranged ? 2 : 5);
             bodyHop.Set(.08f, 0);

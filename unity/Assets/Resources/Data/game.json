@@ -16551,6 +16551,53 @@
   ]
  },
  "blocks": {
+  "links": {
+   "thornheart_blade": {
+    "rule": "relay",
+    "name": "Relay",
+    "text": "Play a triple. Your next single of another kind fires as a triple."
+   },
+   "heartwood_staff": {
+    "rule": "root",
+    "name": "Deep Roots",
+    "text": "Play a pair. A different single at the left edge fires as a triple."
+   },
+   "briar_fang": {
+    "rule": "pinch",
+    "name": "Pincer",
+    "text": "A single between two matching neighbours fires as a triple."
+   },
+   "thunderhead_maul": {
+    "rule": "parry",
+    "name": "Reprisal",
+    "text": "Time a clean Defend. Your next single fires as a triple."
+   },
+   "stormcoil_scepter": {
+    "rule": "arc",
+    "name": "Circuit",
+    "text": "Play three different singles in a row. The third fires as a triple."
+   },
+   "coilfang": {
+    "rule": "shed",
+    "name": "Shed Skin",
+    "text": "Use a Special. Your next single fires as a triple."
+   },
+   "whiteout": {
+    "rule": "mirror",
+    "name": "Mirror",
+    "text": "With 4+ blocks and matching ends, an edge single fires as a triple."
+   },
+   "squall_stave": {
+    "rule": "gale",
+    "name": "Crosswind",
+    "text": "Play two different pairs in a row. Your next single fires as a triple."
+   },
+   "galecutter": {
+    "rule": "last",
+    "name": "Last Word",
+    "text": "Leave two different blocks after a pair or triple. Next single fires as a triple."
+   }
+  },
   "potion": "health_potion",
   "potionRest": 14,
   "pickGold": 1,
@@ -16884,7 +16931,8 @@
       "book": "shield_bash",
       "icon": "skill_shield_bash",
       "dye": 10325976,
-      "text": "Near, Blunt. A run pushes the foe's cast back 1.5 or 3.5 s.",
+      "weave": "copy",
+      "text": "Near, Blunt. Delay on runs. x3 copies the leftmost block.",
       "reach": "near",
       "power": [
        0.22,
@@ -17209,7 +17257,8 @@
       "book": "frost_lance",
       "icon": "skill_frost_lance",
       "dye": 10274047,
-      "text": "Ice, far. Runs may Chill; harder on a Burning foe.",
+      "weave": "sort",
+      "text": "Ice, far. May Chill. Hits harder on Burn. x3 groups blocks.",
       "reach": "far",
       "power": [
        0.2,
@@ -17640,7 +17689,8 @@
       "book": "fan_of_knives",
       "icon": "skill_fan_of_knives",
       "dye": 9678532,
-      "text": "Through. 2 to 5 small hits; the next block comes sooner.",
+      "weave": "deal",
+      "text": "Through. 2–5 hits, faster draw. x3 adds both other kinds.",
       "reach": "through",
       "power": [
        0.13,

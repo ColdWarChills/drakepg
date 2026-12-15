@@ -566,6 +566,8 @@ namespace Drakepg
                     lines.Add(def.Element != null ? $"Element: {ElementLabel(def.Element)}" : "Element: Neutral");
                     // In a block fight the weapon's element goes on every swing and block that has none of its own
                     // (Battle.BlockStrike): a fire weapon cannot hurt a fire-immune monster with them.
+                    if (BlockMode.Fights && BlockLink.For(def) is BlockLink link)
+                        lines.Add("Main hand  •  " + link.Name + "   " + link.Text);
                     if (def.Element != null && BlockMode.Fights) lines.Add($"Swings and plain blocks hit as {ElementLabel(def.Element)}");
                     if (def.Stats != null) lines.Add(BonusText(def.Stats));
                     if (def.Proc != null) lines.Add($"Special: {def.Proc.Name}, {N(JsMath.Round(Items.RolledProcChance(def, g) * 100))}% on Attack");

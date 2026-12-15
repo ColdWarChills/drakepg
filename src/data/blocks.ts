@@ -19,6 +19,19 @@ const loop = 0.5;
 // The warrior's loop: Strike sets Shock, Guard pays on it; Guard's run of 3 sets Weaken, Strike pays on it.
 const warloop = 0.5;
 export const BLOCKS = {
+  // Main-hand relics. A gold single resolves at full strength but costs one physical block.
+  // BlockFight.Links checks the row *before* removal. Hints also appear on the loot card.
+  links: {
+    thornheart_blade:  { rule: 'relay', name: 'Relay', text: 'Play a triple. Your next single of another kind fires as a triple.' },
+    heartwood_staff:   { rule: 'root', name: 'Deep Roots', text: 'Play a pair. A different single at the left edge fires as a triple.' },
+    briar_fang:        { rule: 'pinch', name: 'Pincer', text: 'A single between two matching neighbours fires as a triple.' },
+    thunderhead_maul:  { rule: 'parry', name: 'Reprisal', text: 'Time a clean Defend. Your next single fires as a triple.' },
+    stormcoil_scepter: { rule: 'arc', name: 'Circuit', text: 'Play three different singles in a row. The third fires as a triple.' },
+    coilfang:          { rule: 'shed', name: 'Shed Skin', text: 'Use a Special. Your next single fires as a triple.' },
+    whiteout:          { rule: 'mirror', name: 'Mirror', text: 'With 4+ blocks and matching ends, an edge single fires as a triple.' },
+    squall_stave:      { rule: 'gale', name: 'Crosswind', text: 'Play two different pairs in a row. Your next single fires as a triple.' },
+    galecutter:        { rule: 'last', name: 'Last Word', text: 'Leave two different blocks after a pair or triple. Next single fires as a triple.' },
+  },
   potion: 'health_potion', potionRest: 14,
   // The pick of three when the hero owns every book it could offer: the monster's own gold once more, times this
   // (the middle of its range; an Elite's is already x3): about 15 for a chapter 1 Elite, 70 for the Thornheart
@@ -122,7 +135,7 @@ export const BLOCKS = {
           status: 'war_cry', self: true, turns: [1, 2, 4], heal: [0, 0, 0.25] },
         { id: 'sunder', name: 'Sunder', book: 'sunder', icon: 'skill_sunder', dye: 0xe57fa8, text: 'Near. A run of 2 may Expose the foe, a run of 3 always does.', reach: 'near',
           power: chip, status: 'expose', turns: [3, 3, 3], odds: sure },
-        { id: 'bash', name: 'Bash', book: 'shield_bash', icon: 'skill_shield_bash', dye: 0x9d8fd8, text: 'Near, Blunt. A run pushes the foe\'s cast back 1.5 or 3.5 s.', reach: 'near',
+        { id: 'bash', name: 'Bash', book: 'shield_bash', icon: 'skill_shield_bash', dye: 0x9d8fd8, weave: 'copy', text: 'Near, Blunt. Delay on runs. x3 copies the leftmost block.', reach: 'near',
           // Job 5: its own hits, chip x0.9 (was chip): with chip the plain bot won the tier II road 16 points more than the start.
           power: [0.22, 0.52, 0.95], blunt: true, delay: [0, 1.5, 3.5] },
         // Batch 1 of docs/BOOKS_SPEC.md (pick of three only for now). Rend: Strike's numbers, Bleed in place of Shock.
@@ -183,7 +196,7 @@ export const BLOCKS = {
           payoff: { status: 'chill', bonus: loop } },
         { id: 'support', name: 'Support', icon: 'skill_mend', dye: 0xffd978, text: 'Heals you; a run of 3 also shields you.',
           heal: [0.08, 0.21, 0.42], shield: true },
-        { id: 'frost', name: 'Frost', book: 'frost_lance', icon: 'skill_frost_lance', dye: 0x9cc4ff, text: 'Ice, far. Runs may Chill; harder on a Burning foe.', reach: 'far',
+        { id: 'frost', name: 'Frost', book: 'frost_lance', icon: 'skill_frost_lance', dye: 0x9cc4ff, weave: 'sort', text: 'Ice, far. May Chill. Hits harder on Burn. x3 groups blocks.', reach: 'far',
           // Job 2b: hits x0.75 (was 0.26 / 0.63 / 1.1) for the stronger Chill: the plain bot's tier II road stays near the start's.
           power: [0.2, 0.47, 0.83], element: 'ice', status: 'chill', turns: [2, 2, 2], odds: sure,
           payoff: { status: 'burn', bonus: loop } },
@@ -243,7 +256,7 @@ export const BLOCKS = {
         { id: 'bandage', name: 'Bandage', book: 'bandage', icon: 'skill_bandage', dye: 0xf0e4c8, text: 'Heals you; a run of 2 or 3 adds Regen.',
           // The brief's 7 / 15 / 24% won the plain bot's tier II road 82% against the start's 40%: brought near (job 2).
           heal: [0.05, 0.1, 0.16], status: 'regen', self: true, turns: [0, 2, 3], odds: [0, 1, 1] },
-        { id: 'knives', name: 'Knives', book: 'fan_of_knives', icon: 'skill_fan_of_knives', dye: 0x93aec4, text: 'Through. 2 to 5 small hits; the next block comes sooner.', reach: 'through',
+        { id: 'knives', name: 'Knives', book: 'fan_of_knives', icon: 'skill_fan_of_knives', dye: 0x93aec4, weave: 'deal', text: 'Through. 2–5 hits, faster draw. x3 adds both other kinds.', reach: 'through',
           power: [0.13, 0.21, 0.23], hits: [2, 3, 5], haste: rush },
         { id: 'expose', name: 'Expose', book: 'expose_weakness', icon: 'skill_expose_weakness', dye: 0xffbd45, text: 'Near. A run of 2 may Expose the foe, a run of 3 always does.', reach: 'near',
           power: [0.22, 0.52, 0.98], status: 'expose', turns: [3, 3, 3], odds: [0, 0.6, 1] },

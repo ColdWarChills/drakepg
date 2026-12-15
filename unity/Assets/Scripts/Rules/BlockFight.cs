@@ -16,7 +16,7 @@ namespace Drakepg.Rules
     /// hero's statuses and his swing carry through the whole line. Each monster in sight has its own Battle (Line); the
     /// hero's statuses are one list shared by them all. Events carry the Place of the monster they happened to.
     /// </summary>
-    public sealed class BlockFight
+    public sealed partial class BlockFight
     {
         /// <summary>The fight with the monster in front (Line[0]; each monster of the line has its own Battle, the Player is the same).</summary>
         public Battle Battle { get; private set; }
@@ -144,6 +144,7 @@ namespace Drakepg.Rules
             Board = board;
             rng = rolls ?? new SystemRng();
             Kit = build;
+            Link = BlockLink.For(hero.Weapon);
             Chain = chain;
             Room = room ?? (Rules.Fights.TryGetValue(chain[0].Id, out var e) ? e.Room : null);
             var slots = new List<int>();
@@ -243,6 +244,7 @@ namespace Drakepg.Rules
                 PocketRest = Rules.PocketRest;
             }
             Specials++;
+            OnSpecial();
             Resolve(Kit.Special, 1, true);
             // The weapon's burst: a Special drops blocks of the first kind at once (from outside the bag; a full row loses them).
             if (Kit.Weapon.Burst > 0 && !Over)
@@ -264,10 +266,14 @@ namespace Drakepg.Rules
             LastPlayedSlot = start;
             int kind = row[start];
             var move = Kit.Kinds[kind - 1];
+            bool linked = size == 1 && Lights(start);
+            NotePlay(kind, size, linked);
             row.RemoveRange(start, size);
+            CheckRemainder(size);
             Runs[size]++;
             if (size == 1 && Kit.Weapon.SingleHaste) Drop += Rules.Haste;
-            Resolve(move, size, false);
+            Resolve(move, linked ? 3 : size, false);
+            if (!Over && (linked || size == 3)) Weave(move, kind);
             // Echo (the charm, or a book's own): after a run of 3 the next block to drop is the same kind (the block it replaces goes back in the bag).
             if (size == 3 && (Kit.Has("echo") || move.Echo) && !Over)
             {
@@ -531,6 +537,7 @@ namespace Drakepg.Rules
             if (clean)
             {
                 Clean++;
+                if (Link?.Rule == "parry") saved = true;
                 Rest = Math.Max(0, Rest - Rules.CleanRest);
                 Refund(Rules.CleanFocus);
                 Events.Add(new BattleEvent { Kind = "clean" });

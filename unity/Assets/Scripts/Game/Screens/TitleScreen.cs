@@ -49,6 +49,7 @@ namespace Drakepg
             if (Application.isEditor)
                 new UiButton(Root, Design.Width - 100, Design.Height - 34, "Road test", () => BlockMode.Menu(), 160, 40, 17).name = "road-test";
 
+            var trial = new UiButton(Root, Design.Width - 128, 600, "Try builds", () => GameRoot.I.Go(new BuildTrialScreen()), 208, 54, 22, color: Felt.Leaf);
             var hasSave = Saves.HasSave;
             // Moved up a little to make room for Quit under Options, clear of the version line.
             var newGame = new UiButton(Root, cx, 370, "New Game", () =>
@@ -73,6 +74,7 @@ namespace Drakepg
             if (!Saves.PickOnPress) row.Add(import);
             row.Add(options);
             if (quit != null) row.Add(quit);
+            row.Add(trial);
             UiKeys.MakeRow(row, hasSave ? 1 : 0);
             Ui.Text(Root, cx, Design.Height - 30, "v0.8 · Chapter 3 · Unity", 16, Palette.TextDim, ax: 0.5f, ay: 0.5f);
             if (note != null) Ui.Toast(note, Palette.TextGood);

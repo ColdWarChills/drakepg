@@ -161,7 +161,7 @@ namespace Drakepg
                 var xp = hunt.StudyXp > 0 && p.Level < Db.B.MaxLevel ? $"+{hunt.StudyXp} XP   ·   " : "";
                 var name = def?.Name ?? $"{xp}+{hunt.StudyMarks} marks";
                 var text = def == null ? "Spend marks at the Warden. No bag space needed." :
-                    def.IsWeapon ? BlockMain.WeaponFor(def, p.Data.ClassId).Text :
+                    def.IsWeapon ? BlockLink.For(def)?.Text ?? BlockMain.WeaponFor(def, p.Data.ClassId).Text :
                     string.Join("   ", ItemUi.ItemLines(def, traits).Take(2));
                 var label = Ui.Text(card, 167, 133, name, name.Length > 23 ? 18 : 21, Felt.Ink, true, .5f, .5f);
                 if (def != null) Tooltip.Attach(label, () => SpireTip(p, def, traits));
