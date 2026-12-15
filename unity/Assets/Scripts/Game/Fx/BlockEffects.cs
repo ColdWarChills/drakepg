@@ -161,7 +161,7 @@ namespace Drakepg
         readonly float[] gaps = new float[9], lows = new float[9], used = new float[9];
         float SlotX(float slot)
         {
-            if (slot <= 0 || lineUp.Count == 0) return Target;
+            if (slot <= 0 || lineUp.Count == 0) return Target - closing;
             float prev = FoeWidth(lineUp[0]), full = 0, room = 0;
             int sight = Mathf.Min(lineUp.Count - 1, 2);
             for (int i = 1; i < 9; i++)
@@ -188,7 +188,7 @@ namespace Drakepg
                 need -= take;
                 if (i == sight && gaps[i] > lows[i]) k = (used[i] - lows[i]) / (gaps[i] - lows[i]);
             }
-            float x = Target;
+            float x = Target - closing;
             for (int i = 1; i < 9; i++)
             {
                 float gap = i <= sight ? used[i] : lows[i] + (gaps[i] - lows[i]) * k;
@@ -236,11 +236,12 @@ namespace Drakepg
             darts = p.Weapon != null && Db.WeaponKind(p.Weapon) == "darts";
             // he stands where the weapon says: a caster's weapon or a thrown one from afar, any other at the melee spot
             farStand = ranged || f.Kit?.Weapon?.Reach == "far";
-            home = farStand ? 280 : MeleeSpot;
+            home = f.RunStage != null ? 220 : farStand ? 280 : MeleeSpot;
             DashPeak = 0;
             maul = p.Weapon != null && Db.WeaponKind(p.Weapon) == "maul";
             orb = p.Weapon != null && Db.WeaponKind(p.Weapon) == "orb";
-            (layers, light) = f.Enemy.Def.Tower is TowerFight tower
+            if (f.RunStage != null) light = OpeningLandscape();
+            else (layers, light) = f.Enemy.Def.Tower is TowerFight tower
                 ? BlockStage.Spire(world, tower.Floor) : BlockStage.Room(world, f.Room ?? f.Encounter.Room);
             (hero, doll) = BlockStage.Hero(world, p, home, light);
             // what the effects switch keeps drawn: the room and the hero, as built so far
@@ -265,7 +266,8 @@ namespace Drakepg
                 hooked = true;
                 UnityEngine.Rendering.RenderPipelineManager.beginContextRendering += (_, __) => live?.HideFx();
             }
-            Intro();
+            if (f.RunStage != null) landed = true;
+            else Intro();
         }
 
         // ------------------------------------------------------------------ the effects switch (BlockLooks.NoFx)
@@ -385,6 +387,7 @@ namespace Drakepg
             heroLooks.Step();
             heroLooks.Follow("player", HeroAt, Ground, hero);
             StepKinds(dt);
+            if (f.RunStage != null) StepOpening(dt);
             StepLine(dt);
             if (BlockLooks.Weight) StepBody(dt);
             else
@@ -420,14 +423,16 @@ namespace Drakepg
             t.Squash = Mathf.MoveTowards(t.Squash, 0, dt * 5);
             t.Tilt = Mathf.MoveTowards(t.Tilt, 0, dt * 60 * pace);
             float y = Ground;
+            if (marching) y -= Mathf.Abs(Mathf.Sin(walkClock * 10)) * 6;
             // Only for this walk-in: once it is in place it stays (its own death never walks it back off).
             if (!f.Walking) t.Walks = false;
             if (f.Walking && t.Walks)
             {
                 // The walk-in on the rules' clock (so slow time and pause hold it): off the right edge until EnterAt, then
                 // in at a walk with a little hop per stride, easing onto its place as the walk-in ends.
-                float rule = (float)f.Rules.WalkIn, gone = rule - (float)f.WalkIn;
-                float u = Mathf.Clamp01((gone - EnterAt) / Mathf.Max(.05f, rule - EnterAt));
+                float rule = (float)f.WalkDuration, gone = rule - (float)f.WalkIn;
+                float start = f.RunStage != null && !enteringWave ? .15f : EnterAt;
+                float u = Mathf.Clamp01((gone - start) / Mathf.Max(.05f, rule - start));
                 // Eased in and out from where it stood (behind, or past the edge): still there while the fallen one goes up in its puff.
                 t.Slot = Mathf.Lerp(t.From, 0, u * u * (3 - 2 * u));
                 t.Off = Mathf.Lerp(t.OffFrom, 0, u * u * (3 - 2 * u));
@@ -578,7 +583,11 @@ namespace Drakepg
                         int pl = Mathf.Clamp(e.Place, 0, kAt.Length - 1), kp = kAt[pl]++;
                         float delay = (bolt ? .15f : 0) + (look?.LeadOf?.Invoke(runN) ?? look?.Lead ?? 0) + kp * (look?.Gap ?? (id == "swing" ? .13f : .08f))
                                       + pl * LineTravel;
-                        var blow = new Blow { Kind = id, Special = specialCast, N = runN, K = kp, Count = pl == 0 ? count : countAt[pl], Big = big, Bonus = bonus, Place = pl };
+                        // Keep the gather and hand lock unchanged. Only the longer stretch of open air costs time.
+                        float extraFlight = f.RunStage != null && id == "fire" && look?.OwnFlight == true
+                            ? .105f * Mathf.InverseLerp(240, 540, foe.X - HeroAt) : 0;
+                        delay += extraFlight;
+                        var blow = new Blow { Kind = id, Special = specialCast, N = runN, K = kp, Count = pl == 0 ? count : countAt[pl], Big = big, Bonus = bonus, Place = pl, ExtraFlight = extraFlight };
                         if (pl == 0) k++;
                         // Damage not shown landing yet stays on the monster's bar until it does.
                         double hold = e.Kind == "hit" && e.Damage > 0 && !e.Absorbed && delay > 0 && look?.Owns == true ? e.Damage : 0;
@@ -599,7 +608,7 @@ namespace Drakepg
                             {
                                 // one behind: the blow passes on from the one in front of it, a short hop after that one is struck
                                 var ahead = pl > 0 ? lineUp[pl - 1] : null;
-                                float launch = Mathf.Max(0, delay - (look.FromHand ? look.Flight + pl * LineTravel : ahead != null ? LineTravel : look.Flight));
+                                float launch = Mathf.Max(0, delay - (look.FromHand ? look.Flight + pl * LineTravel : ahead != null ? LineTravel : look.Flight + extraFlight));
                                 void Go()
                                 {
                                     var bb = blow;
@@ -722,6 +731,7 @@ namespace Drakepg
                         Sfx.Play("equip");
                         break;
                     case "clean":
+                        if (f.RunStage != null) repelled = true;
                         if (Printed) Sheet("Crystal", home + 60, chest, 235, .31f);
                         Fx.Deflect(world, home + 45, chest, -1, 0x95edff);
                         Fan(home, chest, 0x9df6ff, 10);
@@ -758,7 +768,7 @@ namespace Drakepg
                 Fx.Dust(world, x, Ground, 12);
                 GameRoot.I.Shake(.16f, 7);
             }
-            if ((farStand && dash < 1) || e.DamageType == "magic")
+            if ((f.RunStage == null && farStand && dash < 1) || e.DamageType == "magic")
                 _ = Fx.Projectile(world, new Vector2(t.X - 50, t.Aim), new Vector2(x, y), Fx.Colors(e.Element), 170, e.Element);
             if (e.Kind == "miss") { Sidestep(); Ui.FloatText(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
             // a shield or Guard takes the blow (even as it cracks): the plates stay quiet
@@ -933,8 +943,8 @@ namespace Drakepg
             t.Lean = 0;
             t.Squash = 1;
             t.Fig.Bend?.Pose(0, .8f, .14f);
-            Fx.Dust(world, Target - 30, Ground + 2, 5, Design.Depth(Ground) + 1);
-            Fx.Dust(world, Target + 30, Ground + 2, 5, Design.Depth(Ground) + 1);
+            Fx.Dust(world, SlotX(0) - 30, Ground + 2, 5, Design.Depth(Ground) + 1);
+            Fx.Dust(world, SlotX(0) + 30, Ground + 2, 5, Design.Depth(Ground) + 1);
             Sfx.Play("thud");
         }
 
@@ -966,6 +976,7 @@ namespace Drakepg
             windLean = 0;
             // The one behind steps up into its place (one from past the edge when none stood behind).
             lineUp.Remove(t);
+            if (f.RunStage != null) PromoteOpening();
             if (lineUp.Count == 0)
             {
                 var n = MakeFoe(f.Enemy.Def);
@@ -1062,8 +1073,8 @@ namespace Drakepg
             t.Looks.Step();
             t.Looks.Follow("enemy", t.X, Ground, t.Fig);
             t.Slot = Mathf.MoveTowards(t.Slot, t.Goal, dt * WalkSlots);
-            t.Off = Mathf.MoveTowards(t.Off, 0, dt * WalkPx);
-            bool walking = Mathf.Abs(t.Slot - t.Goal) > .01f || t.Off > .5f;
+            t.Off = enteringWave ? foe.Off : Mathf.MoveTowards(t.Off, 0, dt * WalkPx);
+            bool walking = marching || Mathf.Abs(t.Slot - t.Goal) > .01f || t.Off > .5f;
             t.Lean = walking ? 5 : 0;
             t.Recoil = Mathf.MoveTowards(t.Recoil, 0, dt * 6);
             t.Knock = Mathf.MoveTowards(t.Knock, 0, dt * 2.6f);
@@ -1166,7 +1177,8 @@ namespace Drakepg
             // on to a spot the one ahead of it still stands on; it closes up with the rest
             t.Goal = t.Slot = Mathf.Max(1, lineUp.Count);
             lineUp.Add(t);
-            t.Off = EdgeOff(t, t.Slot);
+            t.Off = f.RunStage != null ? foe.Off : EdgeOff(t, t.Slot);
+            t.X = SlotX(t.Slot) + t.Off;
             t.Fig.SetFeet(SlotX(t.Slot) + t.Off, Ground);
         }
 

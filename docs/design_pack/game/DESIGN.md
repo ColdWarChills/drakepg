@@ -1,6 +1,6 @@
 # drakepg
 
-Last checked: 2026-12-15 against commit a9cdf32c.
+Last checked: 2026-12-15 with the fixed opening in Unity.
 [Built] means in the code. [Designer] means your decision. [Proposal] means my pick for playtesting.
 
 ## Three pillars
@@ -12,9 +12,13 @@ Last checked: 2026-12-15 against commit a9cdf32c.
 
 ## What the player does
 
-- [Built] Pick Warrior, Mage or Rogue. Bring three kinds of block, a Special and a weapon.
-- [Built] Touch a monster. The weapon swings by itself. Matching neighbours join up to three.
-- [Built] Play a group, lift one block into the Special or wait for the next draw.
+- [Designer] Start in the fight. One hero, a fixed wave and no class screen. Choose skills and perks in town later.
+- [Designer] Prove the fight is worth repeating before building around it.
+- [Built] Start with Fire, Wind, Frost and the Heartwood Staff. Click to start the clock. The staff swings by itself.
+- [Built] Matching neighbours join up to three. Play a group, spend a matching sequence on Firestorm or wait for the next draw.
+- [Built] Time Defend to turn the line back and draw up to two blocks. Clear Thornwood to try the bridge.
+- [Built] Each stage has three waves. Keep your HP, row and cooldowns across waves. A new stage resets the fight.
+- [Built] Retry the same deal and compare your best time this session. The separate campaign still has its class screen.
 - [Built] Wait too long and the row fills or the front monster lands its blow.
 - [Built] Hold Focus to think. Release for the full-speed bonus on a triple or Special.
 - [Proposal] Keep easy wins easy. Mastery should save health or stop the next monster getting a swing.
@@ -47,7 +51,7 @@ Last checked: 2026-12-15 against commit a9cdf32c.
 ## What pushes back
 
 - [Built] A map line shares one reward. Rear monsters can suffer statuses and die early. Only the front casts.
-- [Proposal] Let the front advance during its cast. Keep the hero large and the next targets visible. See [the stage test](OPEN_QUESTIONS.md#the-wider-stage).
+- [Built] In the opening the line advances on the front monster's cast. The stage scrolls between waves at the same scale.
 - [Proposal] Use a mixed line where killing the next attacker early matters. Show its threat before the player spends a pair.
 - [Built] The Thornheart winds up Root Crush. Defend catches it. The Spire already lets triples and Specials interrupt healing.
 - [Proposal] Teach a second answer on a lesser enemy, then let a damaging triple or Special interrupt Root Crush in its wind-up.
@@ -56,9 +60,9 @@ Last checked: 2026-12-15 against commit a9cdf32c.
 
 ## First two hours
 
-- [Built] The Old Road introduces easy solo fights, gear and a class guard before Brindlemoor.
-- [Proposal] First fight, let a player clear a middle block and see a pair form. Offer Focus if they hesitate.
-- [Proposal] At the gate teach Defend on a real blow. Keep the lesson free to lose.
+- [Built] The new opening stands alone. The older campaign starts on the Old Road and reaches Brindlemoor through a class guard.
+- [Proposal] First fight, let the player spend Wind to make three Fires or turn Wind gold with a pair. Watch what they change on retry.
+- [Proposal] After the first clear, take that hero to Brindlemoor. Let the player change one skill and one perk before the bridge.
 - [Proposal] In Brindlemoor offer the weapon comparison as a short practice fight with borrowed gear. Let the player walk past.
 - [Proposal] In Thornwood show a rear kill, then a reason to save a triple. Let a player try a book they find on the next fight.
 - [Proposal] End the opening with a player-chosen target even if the Thornheart is still standing. Time to each milestone is not checked.

@@ -70,6 +70,14 @@ namespace Drakepg
         }
 
         readonly BuildTrial trial;
+        public BlockBattleScreen(OpeningRun stage)
+        {
+            Fight = stage.Start();
+            waitingForPlay = true;
+        }
+
+        Label wave;
+        static readonly Dictionary<OpeningRun, double> bestTimes = new Dictionary<OpeningRun, double>();
         bool waitingForPlay;
         Label linkTag, linkHelp;
         double linkUntil;
@@ -122,10 +130,19 @@ namespace Drakepg
                 statusRows[i] = r;
             }
             new UiButton(Root, 501, 44, "Pause", Pause, 94, 41, 20);
-            Ui.Rect(Root, 557, 24, 78, 40, Design.Hex(0x182922, .76f), 5);
-            clock = Ui.Text(Root, 596, 44, "0:00", 25, Felt.Cream, true, .5f, .5f, stroke: true);
-            mode = new UiButton(Root, 730, 44, "", () => { if (!ended && !paused) { f.Toggle(); if (trial == null) BlockMode.Board = f.Board; } }, 176, 41, 19);
-            Tooltip.Attach(mode, "Switch Special mode", "Pocket keeps the blocks you stored. Board uses three neighbours in the row.");
+            if (f.RunStage != null)
+            {
+                var strip = Ui.Rect(Root, 556, 23, 268, 42, Design.Hex(0x182922, .91f), 6);
+                wave = Ui.Text(strip, 99, 21, "", 18, Gold, true, .5f, .5f);
+                clock = Ui.Text(strip, 231, 21, "", 22, Felt.Cream, true, .5f, .5f);
+            }
+            else
+            {
+                Ui.Rect(Root, 557, 24, 78, 40, Design.Hex(0x182922, .76f), 5);
+                clock = Ui.Text(Root, 596, 44, "0:00", 25, Felt.Cream, true, .5f, .5f, stroke: true);
+                mode = new UiButton(Root, 730, 44, "", () => { if (!ended && !paused) { f.Toggle(); if (trial == null) BlockMode.Board = f.Board; } }, 176, 41, 19);
+                Tooltip.Attach(mode, "Switch Special mode", "Pocket keeps the blocks you stored. Board uses three neighbours in the row.");
+            }
             castBack = Ui.Rect(Root, 796, 181, 308, 33, Design.Hex(0x231e21, .94f), 6, 2, Felt.Sand);
             cast = Ui.Rect(Root, 800, 185, 0, 25, Felt.Leaf, 3);
             window = Ui.Rect(Root, 1040, 185, 0, 25, Design.Hex(0xffda73, .42f), 1, 2, Gold);
@@ -157,6 +174,8 @@ namespace Drakepg
                 Tooltip.Attach(tag, f.Link.Name, f.Link.Text);
             }
             row = new BlockRow(Root, f, Act);
+            // Deal the whole line before the first click, with no free attacks against the player.
+            if (f.RunStage != null) fx.Show(f.Advance(0, false));
             ShowEnemy();
             UpdateHud(0);
             Map?.Entered(this);
@@ -294,6 +313,9 @@ namespace Drakepg
             {
                 switch (e.Kind)
                 {
+                    case "counter":
+                        Ui.FloatText(314, 471, $"+{e.Left} block{(e.Left == 1 ? "" : "s")}", Honey, 26);
+                        break;
                     case "link":
                         Sfx.Play("glint");
                         linkUntil = Fight.Real + 1.15;
@@ -400,8 +422,33 @@ namespace Drakepg
             if (held > 0 && oldEnemy >= 0) foeHp = Math.Min(foeHp, oldEnemy);
             if (oldEnemy != foeHp) enemy.SetValue(oldEnemy = foeHp, newFront ? shownMax : f.Enemy.MaxHp);
             swing.style.width = 347 * Mathf.Clamp01((float)(f.Swing / f.Kit.Swing));
-            clock.text = $"{(int)f.Time / 60}:{(int)f.Time % 60:00}";
-            mode.SetText(f.Board ? "Special: Board" : "Special: Pocket");
+            int seconds = (int)(wave != null ? f.Real : f.Time);
+            clock.text = $"{seconds / 60}:{seconds % 60:00}";
+            if (wave != null)
+            {
+                wave.text = $"{f.RunStage.Name}   ·   Wave {f.Wave}/{f.RunStage.Waves}";
+                if (waitingForPlay)
+                {
+                    linkTag.text = "Click a group to start";
+                    linkHelp.text = f.RunStage == OpeningRun.Wood ? "Try the Fire pair to turn Wind gold" : "Join matching blocks by clearing the gap";
+                }
+                else if (f.Cover > 0 && !f.Walking && f.UntilHit <= f.Cover)
+                {
+                    linkTag.text = "Guard up";
+                    linkHelp.text = "Make room in your row for the counter";
+                }
+                else if (!f.Walking && f.Battle.Intent.Power > 0 && f.UntilHit <= 2 && f.Rest <= 0)
+                {
+                    linkTag.text = f.UntilHit <= f.Rules.Defend ? "Defend now!" : "Watch the yellow zone";
+                    linkHelp.text = "A timed block draws up to two tiles";
+                }
+                else if (f.LitSlots != 0 && !f.Walking)
+                {
+                    linkTag.text = "Gold plays as a triple";
+                    linkHelp.text = "Click the gold block on the left";
+                }
+            }
+            else mode.SetText(f.Board ? "Special: Board" : "Special: Pocket");
             phase.text = f.Battle.Shell > 0 ? $"Shell {f.Battle.Shell}   ·   Triple to crack" : f.SecondHalf ? "Faster casts" : "";
             if (f.Battle.Shell > 0) weakText.text = Db.Data.ElementLabels[f.Enemy.Def.Shell.Element] + " cracks";
             else if (weakText.text.EndsWith(" cracks")) ShowEnemy();
@@ -412,9 +459,10 @@ namespace Drakepg
             float zone = 300 * (float)(f.Rules.Defend * f.CastSpeed / f.CastTime);
             window.style.left = 1100 - zone;
             window.style.width = zone;
-            window.style.display = harmful && !f.Walking ? DisplayStyle.Flex : DisplayStyle.None;
+            window.style.display = harmful && !f.Walking && !f.Over ? DisplayStyle.Flex : DisplayStyle.None;
             move.style.fontSize = f.Healing ? 16 : 18;
-            move.text = f.Healing ? $"Heal  {f.UntilHit:0.0}s   ·   Triple or Special to stop" : f.Walking ? (SteppedUp ? f.Battle.Intent.Name : $"{f.Enemy.Def.Name} walks in   {f.WalkIn:0.0}s") :
+            move.text = wave != null && f.Cover > 0 && harmful && f.UntilHit <= f.Cover ? $"{f.Battle.Intent.Name}    Guard up" :
+                f.Healing ? $"Heal  {f.UntilHit:0.0}s   ·   Triple or Special to stop" : f.Walking ? (SteppedUp ? f.Battle.Intent.Name : $"{f.Enemy.Def.Name} walks in   {f.WalkIn:0.0}s") :
                 $"{f.Battle.Intent.Name}    {f.UntilHit:0.0}s" + (harmful && f.UntilHit <= f.Rules.Defend ? "    Defend!" : "");
             Status(0, "player");
             Status(1, "enemy");
@@ -628,6 +676,11 @@ namespace Drakepg
                 new UiButton(panel, 280, 308, "Give up the road", GiveUp, 260, 44, 19);
                 Clicks["Give up the road"] = GiveUp;
             }
+            else if (Fight.RunStage != null)
+            {
+                Button(panel, 151, 303, "Retry", () => Replay(Fight.RunStage), 212, false);
+                Button(panel, 409, 303, "Title", () => { Anim.Speed = 1; GameRoot.I.Go(new TitleScreen()); }, 212, false);
+            }
             else if (trial != null)
             {
                 Button(panel, 151, 303, "Retry", () => { Anim.Speed = 1; GameRoot.I.Go(new BlockBattleScreen(trial)); }, 212, false);
@@ -637,8 +690,32 @@ namespace Drakepg
             else new UiButton(panel, 280, 308, "Leave fight", () => { Anim.Speed = 1; BlockMode.Menu(); }, 244, 44, 19);
         }
 
+        void Replay(OpeningRun stage)
+        {
+            Anim.Speed = 1;
+            GameRoot.I.Go(new BlockBattleScreen(stage), .12f);
+        }
+
         void Results()
         {
+            if (Fight.RunStage != null)
+            {
+                var f = Fight;
+                var stage = f.RunStage;
+                bool next = f.Won && stage == OpeningRun.Wood;
+                var card = Sheet(f.Won ? stage.Name + " cleared" : $"Fell in wave {f.Wave}", 328);
+                bool previous = bestTimes.TryGetValue(stage, out double best);
+                if (f.Won && (!previous || f.Real < best)) bestTimes[stage] = f.Real;
+                string record = previous && f.Won && f.Real < best ? $"New best    ·    Was {best:0.0}s" :
+                    previous ? $"Session best    {best:0.0}s" : f.Won ? "First clear" : $"{f.Beaten} of {f.Chain.Count} down";
+                Ui.Text(card, 280, 106, $"{f.Real:0.0}s     ·     {record}", 23, Design.Hex(0x754016), true, .5f, .5f);
+                Ui.Text(card, 280, 155, $"Triples  {f.Runs[3]}     ·     Gold plays  {f.LinksUsed}     ·     Timed blocks  {f.Clean}", 19, Felt.Text, true, .5f, .5f);
+                Ui.Text(card, 280, 198, $"{f.Hero.Hp} HP left     ·     {f.FellOnWay} down before reaching the front", 18, Felt.TextDim, false, .5f, .5f);
+                Button(card, 151, 264, next ? "Retry" : stage == OpeningRun.Bridge ? "Thornwood" : "Title",
+                    () => { if (next || stage == OpeningRun.Bridge) Replay(OpeningRun.Wood); else GameRoot.I.Go(new TitleScreen()); }, 212, false);
+                Button(card, 409, 264, next ? "To the bridge" : "Retry", () => Replay(next ? OpeningRun.Bridge : stage), 212);
+                return;
+            }
             if (Map != null) { Map.Over(this); return; }
             if (trial != null)
             {

@@ -1,6 +1,6 @@
 # What the designer wants and likes
 
-Last checked: 2026-12-15 against commit a9cdf32c.
+Last checked: 2026-12-15 after the decision to start in a fixed wave.
 
 Dated quotes kept as recorded. "Claude's reading" marks an interpretation.
 The original pack attributes "proven, better, new", "simple, clean", "early game should be easy", "All look heavily AI" and the two control quotes to private notes. Originals not checked.
@@ -11,6 +11,9 @@ The original pack attributes "proven, better, new", "simple, clean", "early game
 - After the market check: "now we just need to make it awesome learn from mistakes and adapt everything we can." (2026-12-13)
 
 ## Direction
+
+- Decided 2026-12-15. Get into a fixed fight immediately. No hero type selection. Choose skills and perks in the city later.
+- Make the fight fun to repeat first. Leave the systems around it for later.
 
 - Big goals, no handholding: "they can do whatever they want. They can farm wherever they want and so on." (2026-11-28)
 - "easy to get in, difficult to master. that type of game." (2026-11-28). Claude's reading: one new thing at a time, shown rather than explained.
@@ -28,7 +31,7 @@ The original pack attributes "proven, better, new", "simple, clean", "early game
 - Crowds and impact: "more monsters coming through when fighting and having attacks pierce, or stick into enemies. that is also really satisfying part" (2026-12-13).
 - Real time over turns: "Turn-Based felt slower, didn't raise my pulse" (on a one-file test, just before the 2026-12-12 pivot).
 - His proposal, clarified 2026-12-15 in the review request, is a fight stage two to three times wider with waves walking up to the hero.
-- He wants more travel time and impact. The stage change is open. See [the review](OPEN_QUESTIONS.md#the-wider-stage).
+- He wants more travel time and impact. The two-screen version is playable. His verdict is open.
 
 ## Effects
 

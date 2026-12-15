@@ -1,9 +1,20 @@
 # The game today
 
-Last checked: 2026-12-15 against commit a9cdf32c. Spot checks ran in C# against game.json. Unity play not checked.
+Last checked: 2026-12-15 in Unity for the opening. The campaign notes use the a9cdf32c rules and data.
 [Direction](DESIGN.md) · [Plan](PLAN.md) · [Review and waves](OPEN_QUESTIONS.md).
 
-## 1. What opens from the title
+## 1. What opens on Play
+
+- Boot goes straight to Thornwood. The first play starts the clock. No class selection or campaign rewards.
+- Fire, Wind, Frost, the Heartwood Staff and Board Firestorm. The opening deal repeats on Retry.
+- Thornwood and the bridge use two original Qwen panoramas. Each is two screens wide with three waves of three.
+- Keep HP, row, Focus and cooldowns between waves. A new stage starts fresh. Time records last for the session.
+- The front advances during its cast. A clean block pushes the line back and draws up to two blocks into free slots.
+- Each stage uses copies with 2.4× HP. Cast times use 65% of normal in Thornwood and 55% on the bridge.
+- Draws take 0.83 s. A follower steps up in 0.72 s. A fresh wave takes 1.2 s.
+- See `Rules/OpeningRun.cs`, `BlockFight.cs`, `BlockOpening.cs` and `BlockBattleScreen.cs`.
+
+### Pause → Title or launch with `-title`
 
 - A single-hero PC RPG in Unity 6 with cut-paper art. Steam is the plan.
 - **New Game / Continue** is the saved game. Name a hero, pick Warrior, Mage or Rogue, walk single-screen rooms and touch monsters to fight.
@@ -11,7 +22,7 @@ Last checked: 2026-12-15 against commit a9cdf32c. Spot checks ran in C# against 
 - **Road test** in the editor is separate too. It has mixed lines, tiers and a camp. The `-blocks` title calls this Block fight.
 - See `Game/Screens/TitleScreen.cs`, `Game/Core/BlockMode.cs`, `Rules/BuildTrial.cs` and `Rules/BlockRoad.cs`.
 
-## 2. The fight
+## 2. The usual fight outside the opening
 
 - Matching neighbours form groups of up to three. Click a group to play it. The row closes up.
 - Numbers in `src/data/blocks.ts`. Timing and resolution in `Rules/BlockFight.cs`.

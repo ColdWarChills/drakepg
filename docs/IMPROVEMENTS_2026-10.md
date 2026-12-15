@@ -1584,3 +1584,15 @@ EditMode 489 / 489. The story game and its save are untouched. Everything he can
 - **`fixed/` (never edited):** the 14 reference notes of the game-design-advisor skill and its index, copied byte for byte, with `checksums.sha256`. Left out: that skill's file on another project and its reply rules. Git-ignored until the designer says to publish it (the repo is public).
 - **`README.md`:** the two rules, the reading order, what a reviewer is asked to do, and what is not in the pack and why.
 - `CLAUDE.md` names the pack under Commands.
+
+## 2026-12-15 · Fixed opening waves
+
+- Boot starts in Thornwood with a staff, Fire, Wind and Frost. The first play starts the clock. Pause → Title returns to the campaign.
+- The bridge follows a win. Both fights use a fixed order of three waves. HP and the row carry within each stage. Retry resets them.
+- Stage rules are in `OpeningRun.cs` and `BlockFight.cs`. A clean block pushes the line back and draws into up to two free slots.
+- The 3072×864 panoramas came from the local Qwen-Image 2.1 using the game's paper style sheet, seeds 8514 and 8515, 30 steps each.
+- The original PNGs are in `unity/Assets/Resources/Opening`. Generation notes are in `art/tests/opening/pass8514.txt` and `pass8515.txt` on this PC.
+- Unity Play with scripted input cleared both stages. The silent recording is on the review page under [Thornwood and the bridge](review/entries/2026-12-15_2035_thornwood-and-the-bridge.json).
+- The sight of the boar meeting the shield works. I would watch the short wait after kills before adding anything to town.
+- All 152 selected Edit Mode tests passed across the block suites, BootSplash and OpeningRun. Pause → Title, a loss and Retry also worked in Play Mode.
+- No town build choices or wave rewards yet. Human replay interest is not checked.

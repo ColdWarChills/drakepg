@@ -28,6 +28,8 @@ namespace Drakepg.Rules
         public readonly BlockData Rules = Db.Data.Blocks;
         /// <summary>The build in play.</summary>
         public readonly BlockBuild Kit;
+        public readonly OpeningRun RunStage;
+        public int Wave => RunStage == null ? 1 : Math.Min(RunStage.Waves, 1 + Beaten / OpeningRun.Pack);
         /// <summary>The cast times of the monster in front (its own, or the rule for a monster with none: BlockData.EncounterOf).</summary>
         public BlockEncounter Encounter => Rules.EncounterOf(Enemy.Def);
         /// <summary>The room the fight is drawn in.</summary>
@@ -48,6 +50,7 @@ namespace Drakepg.Rules
         public int ArrivedHurt, FellOnWay;
         /// <summary>Seconds left of the walk-in (0 = the monster is here).</summary>
         public double WalkIn { get; private set; }
+        public double WalkDuration { get; private set; }
         public bool Walking => WalkIn > 0;
         /// <summary>Real seconds each beaten monster took, from its arrival to its death (walk-in left out).</summary>
         public readonly List<double> MonsterSeconds = new List<double>();
@@ -62,7 +65,7 @@ namespace Drakepg.Rules
         public bool SecondHalf { get; private set; }
         public double Real, Time, SlowTime, Focus, Lock, Drop, Swing, Cast, Rest, Cover, Shield, Guard, GuardFactor,
             PotionRest, PocketRest;
-        public double DropTime => SecondHalf ? Rules.FastDrop : Rules.Drop;
+        public double DropTime => RunStage != null ? .83 : SecondHalf ? Rules.FastDrop : Rules.Drop;
         /// <summary>How fast the cast fills: a boss's second half, and statuses with a block-fight Cast (Chill: 20% slower).</summary>
         public double CastSpeed => (SecondHalf ? Rules.FastCast : 1) * Math.Max(.1, 1 + BlockMod("enemy", s => s.Cast));
         /// <summary>The sum of a block-fight status number over the statuses a side carries (the enemy side: the one in front).</summary>
@@ -138,10 +141,11 @@ namespace Drakepg.Rules
 
         /// <summary>A chain of monsters fought one after another by this hero (HP and potions are on the Player).</summary>
         public BlockFight(Player hero, BlockBuild build, IReadOnlyList<MonsterDef> chain, IRng rolls = null,
-            bool board = false, string room = null)
+            bool board = false, string room = null, OpeningRun openingRun = null)
         {
             if (chain == null || chain.Count == 0) throw new ArgumentException("A block fight needs a monster");
             Board = board;
+            RunStage = openingRun;
             rng = rolls ?? new SystemRng();
             Kit = build;
             Link = BlockLink.For(hero.Weapon);
@@ -522,6 +526,7 @@ namespace Drakepg.Rules
             var move = Battle.Intent;
             CastTime = Healing ? Encounter.Cast : Encounter.Moves.TryGetValue(move.Name, out double time) ? time :
                 Heavy || move.Power == 0 ? Rules.QuickCast : Encounter.Cast;
+            if (RunStage != null) CastTime *= RunStage == OpeningRun.Wood ? .65 : .55;
         }
 
         void FinishCast()
@@ -541,6 +546,12 @@ namespace Drakepg.Rules
                 Rest = Math.Max(0, Rest - Rules.CleanRest);
                 Refund(Rules.CleanFocus);
                 Events.Add(new BattleEvent { Kind = "clean" });
+                if (RunStage != null)
+                {
+                    int extra = Math.Min(2, Rules.Slots - row.Count);
+                    for (int i = 0; i < extra; i++) DropBlock();
+                    if (extra > 0) Events.Add(new BattleEvent { Kind = "counter", Left = extra });
+                }
             }
             Track(first);
             StartCast();
@@ -550,7 +561,8 @@ namespace Drakepg.Rules
         // Battle with the hero's statuses shared and the map fight's settings; its twist statuses wait for its arrival in front.
         void Fill(bool shown)
         {
-            while (line.Count < 1 + Math.Max(0, Rules.Sight) && nextIn < Chain.Count)
+            int limit = RunStage == null ? Chain.Count : Wave * OpeningRun.Pack;
+            while (line.Count < 1 + Math.Max(0, Rules.Sight) && nextIn < limit)
             {
                 var def = Chain[nextIn++];
                 var b = new Battle(Hero, def, new BlockDice(rng))
@@ -597,13 +609,17 @@ namespace Drakepg.Rules
                 return true;
             }
             line.RemoveAt(0);
-            Fill(true);
+            // A new wave has no survivor to promote. "next" creates the front on stage,
+            // then "sight" introduces only its followers, in the same order as the first deal.
+            bool wave = RunStage != null && line.Count == 0;
+            Fill(!wave);
             Battle = line[0];
             SecondHalf = false;
-            WalkIn = Rules.WalkIn;
+            WalkIn = WalkDuration = RunStage != null && !wave ? .72 : Rules.WalkIn;
             Cast = 0;
             StartCast();
             Events.Add(new BattleEvent { Kind = "next", Move = Enemy.Def.Name, MoveId = Enemy.Def.Id, Left = Chain.Count - Beaten });
+            if (wave) ShowFollowers();
             if (!Walking) Arrive(true);
             return true;
         }
@@ -722,6 +738,13 @@ namespace Drakepg.Rules
 
         static double Down(double timer, double dt) => timer <= dt + Epsilon ? 0 : timer - dt;
 
+        void ShowFollowers()
+        {
+            for (int p = 1; p < line.Count; p++)
+                Events.Add(new BattleEvent { Kind = "sight", Place = p, Move = line[p].Enemy.Def.Name,
+                    MoveId = line[p].Enemy.Def.Id, Left = Chain.Count - Beaten });
+        }
+
         public List<BattleEvent> Advance(double realSeconds, bool slowHeld)
         {
             Events.Clear();
@@ -733,9 +756,7 @@ namespace Drakepg.Rules
                 {
                     Events.Add(ArriveEvent());
                     Events.AddRange(Battle.StartEvents);
-                    for (int p = 1; p < line.Count; p++)
-                        Events.Add(new BattleEvent { Kind = "sight", Place = p, Move = line[p].Enemy.Def.Name, MoveId = line[p].Enemy.Def.Id,
-                            Left = Chain.Count });
+                    ShowFollowers();
                 }
             }
             while (realSeconds > Epsilon && !Over)

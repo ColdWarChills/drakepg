@@ -44,6 +44,7 @@ namespace Drakepg
 
         internal struct Blow
         {
+            public float ExtraFlight;
             public int N, K, Count;
             /// <summary>Where in the line the monster it lands on stands (0 the front).</summary>
             public int Place;
@@ -907,7 +908,7 @@ namespace Drakepg
             var trail = new List<Vector2>();
             float sc = (1 + .3f * s) * (b.From != null ? .8f : 1), lastEmber = 0;
             if (b.From == null) Sfx.Play("fireball");
-            Fly(from, t, new Vector2(-FoeWidth(t) * .2f, 0), FlightOf(b, BoltFlight), b.From != null ? 8 : Printed ? 33 + s * 12 : 16, (p, heading, u) =>
+            Fly(from, t, new Vector2(-FoeWidth(t) * .2f, 0), FlightOf(b, BoltFlight + b.ExtraFlight), b.From != null ? 8 : Printed ? 33 + s * 12 : 16, (p, heading, u) =>
             {
                 float flick = 1 + .07f * Mathf.Sin(u * 60);
                 if (bird != null)

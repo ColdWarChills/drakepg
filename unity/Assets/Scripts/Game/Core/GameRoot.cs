@@ -74,12 +74,17 @@ namespace Drakepg
         }
 
         /// <summary>
-        /// The Title, after the studio splash once per launch (Core/BootSplash.cs: not in tests, self-tests or the editor
-        /// unless switched on). Without it the Title shows at once, as before; after it the Title is made a frame later
-        /// (so the key that skipped it, or one pressed on its last frame, presses nothing) and fades in from black.
+        /// Jump into Thornwood. Explicit title and test launches keep their own startup path.
         /// </summary>
         void Start()
         {
+            // Keep the title for explicit modes and automated campaign runs.
+            if (!Application.isBatchMode && !BlockMode.On && !Array.Exists(Environment.GetCommandLineArgs(),
+                arg => arg == "-title" || arg == "-selftest" || arg == "-runTests"))
+            {
+                Go(new BlockBattleScreen(OpeningRun.Wood), 0);
+                return;
+            }
             if (!BootSplash.Begin(() => StartCoroutine(TitleNextFrame()))) Go(new TitleScreen(), 0);
         }
 

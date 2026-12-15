@@ -1,7 +1,8 @@
 # Design review and open calls
 
-Last checked: 2026-12-15 against commit a9cdf32c.
-I ran the C# rules in memory with Unity's exported game.json. Live play, sales and returns not checked.
+Last checked: 2026-12-15. The review below covers the campaign at a9cdf32c.
+Since then the designer chose a fixed fight before town. [Play the waves](PLAN.md#1-play-the-fixed-waves) from Boot.
+I ran both stages in Unity with scripted input. Voluntary retries, sales and returns are not checked.
 These are risks in order. All picks are proposals. The designer decides.
 [Direction](DESIGN.md) · [Play tests in order](PLAN.md) · [Fire review](../../FX_LAB_REVIEW_ANSWER.md).
 
@@ -58,12 +59,14 @@ These are risks in order. All picks are proposals. The designer decides.
 ## The wider stage
 
 - **Your proposal** · A fight stage 2–3× wider with waves walking right up to the hero.
-- **My pick** · Keep the advance. Keep the current camera scale. Test a longer path before paying for wider rooms.
+- **Built since review** · Thornwood and the bridge each scroll across two screens. The hero stands at x 220. The front starts at 760.
+- Fire gets up to 0.105 s more travel from the staff. Follow-on bolts still take 0.1 s. The figures keep their size.
+- **My pick** · Watch whether players see the rear kill and time Defend before changing the scale again.
 - The strongest moment would be killing the Boar while it closes, then seeing the empty space where its attack would have been.
-- I tried the tier I Mage opening in [step 2](PLAN.md#2-bring-the-line-closer). Fire ×2 left the rear Mossling at 39 HP.
+- I tried the older tier I Mage opening in Road test. Fire ×2 left the rear Mossling at 39 HP.
 - Clearing Wind then playing Fire ×3 left it at 24 HP. Wind took the first point. Fire took the next 14.
 
-### What changes in the code
+### Campaign rules used for the comparison
 
 - `BlockFight.cs:140–167,551–608,763–825` starts with a live front and up to two behind. The rest wait. One line pays once.
 - Near hits front. Through hits 100/60/35%. Far hits front, adds half on the second at two and half on the third at three.
@@ -88,13 +91,12 @@ These are risks in order. All picks are proposals. The designer decides.
 - Wider spacing alone speeds up the picture. Closing distance shortens the visible path just when the hit should look strongest.
 - Damage resolves on play. The HP bar waits for contact. Doubling the triple's flight puts contact at 0.19 + 2 × 0.222 = 0.634 s, past the 0.45 s action lock.
 - A new move can start before the old hit reads. Moving damage to impact changes kills, interrupts and who gets to cast.
-- **Smallest test** · [Step 2](PLAN.md#2-bring-the-line-closer). Keep the first cast live, slide the line, then compare wake length separately.
-- If motion still feels cramped, try a 2× strip of repeated scenery scrolling past fixed-size fighters. Reject it if a legal target or warning disappears.
+- **Next test** · [Step 2](PLAN.md#2-make-the-next-click-matter). Watch for clicks during the walk and missed warnings.
 - **Mechanism** · Telegraph the blow, `fixed/combat-and-enemies.md` [designer opinion]. Keep input immediate, `fixed/ux-onboarding.md` [article].
 
 ## Other open calls · My picks
 
-- Keep Pocket as default and Board optional. Board play by a new player is not checked.
+- Keep Board for the fixed opening. Leave the campaign switch available. Board play by a new player is not checked.
 - Keep class books for now. A shared shelf is a proposal in PLANS. Test the existing cross-class weapons first.
 - Check Warrior timing before adjusting damage. The prior level 5 plain bot won 51% Warrior, 72% Rogue and 94% Mage against the Thornheart.
 - Leave Spire 20 and 28 alone until a real attempt explains the loss. See PLANS, Spire follow-up.
