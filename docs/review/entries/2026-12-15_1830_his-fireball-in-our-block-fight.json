@@ -1,0 +1,24 @@
+{
+  "id": "2026-12-15_1830_his-fireball-in-our-block-fight",
+  "at": "2026-12-15T18:30:25",
+  "job": "effects the rustlab way: step 1",
+  "kind": "visuals",
+  "title": "His Fireball in our block fight",
+  "line": "In flight it is far stronger than today's paper bolt, and it holds on the bright room. It is soft, real-looking fire on a flat paper stage, and bigger: a second look, your call.\n\nRough: the hit is still today's paper star, the wake covers the mage's arm for three frames at the launch, and the light on the floor only shows with the room dimmed (bottom row of the third picture). To play it: Unity menu Drakepg, Fx Lab, tick Trial; then Play, Block fight, Mage, a Fire block.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-15_1830_his-fireball-in-our-block-fight/sheet_today.png",
+      "label": "Today's fire bolt"
+    },
+    {
+      "src": "2026-12-15_1830_his-fireball-in-our-block-fight/sheet_lab.png",
+      "label": "Lab Fireball"
+    },
+    {
+      "src": "2026-12-15_1830_his-fireball-in-our-block-fight/sheet_stills.png",
+      "label": "Five moments: on black, over the fight, room dimmed by half"
+    }
+  ],
+  "clip": "2026-12-15_1830_his-fireball-in-our-block-fight/fireball_clip_today_then_lab.mp4"
+}
