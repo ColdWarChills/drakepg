@@ -630,9 +630,9 @@ namespace Drakepg.Rules
 
         readonly Dictionary<Battle, double> outAt = new Dictionary<Battle, double>();
 
-        /// <summary>Whether this one of the line can be seen: the front, the start's line, or one that set out at least
+        /// <summary>Whether this one of the line can be seen: the start's line, or one that set out at least
         /// Stream.Unseen s ago (before that it is past the right edge). Always true outside the opening.</summary>
-        public bool OnScreen(Battle b) => RunStage == null || b == Battle || !outAt.TryGetValue(b, out double t)
+        public bool OnScreen(Battle b) => RunStage == null || !outAt.TryGetValue(b, out double t)
                                           || Time - t + Epsilon >= Stream.Unseen;
 
         /// <summary>Seconds since this one set out (the view times its walk past the edge by it); large for the start's line.</summary>
