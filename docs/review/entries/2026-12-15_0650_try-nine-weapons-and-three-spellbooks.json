@@ -1,0 +1,24 @@
+{
+  "id": "2026-12-15_0650_try-nine-weapons-and-three-spellbooks",
+  "at": "2026-12-15T06:50:31",
+  "job": "equipment",
+  "kind": "visuals",
+  "title": "Try nine weapons and three spellbooks",
+  "line": "Start with the Mage. One gold Frost groups the row for Wind. The clip uses staged openers and moves the enemy clock forward for the Maul counter. The weapons still need a longer balance test.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-15_0650_try-nine-weapons-and-three-spellbooks/Practice.png",
+      "label": "Switch weapons with the arrows"
+    },
+    {
+      "src": "2026-12-15_0650_try-nine-weapons-and-three-spellbooks/Charged.png",
+      "label": "One Frost turns gold on Spire floor 5"
+    },
+    {
+      "src": "2026-12-15_0650_try-nine-weapons-and-three-spellbooks/Frozen.png",
+      "label": "Frost groups both pairs"
+    }
+  ],
+  "clip": "2026-12-15_0650_try-nine-weapons-and-three-spellbooks/WeaponTrials.mp4"
+}
