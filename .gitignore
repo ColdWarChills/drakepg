@@ -27,5 +27,5 @@ transcripts/
 # scripts/blockrun build output (the headless block-fight runner)
 scripts/blockrun/out/
 docs/review/media/
-# The design pack's book notes come from the designer's own skill files; kept on this PC until he says to publish them
+# The design pack's book notes come from the designer's own skill files; kept on this PC only (his word, 2026-12-15: this repo is public)
 docs/design_pack/fixed/
