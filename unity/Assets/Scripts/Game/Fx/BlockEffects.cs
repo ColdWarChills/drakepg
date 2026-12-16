@@ -132,7 +132,8 @@ namespace Drakepg
             public string MarkIds;
             public float AlphaNow = 1;
             /// <summary>The opening: its place on the road (design px of the world; the screen shows it at W minus the road's scroll).</summary>
-            public float W;
+            public float W, Departure, RepelFrom, DepthY;
+            public bool Repelling;
             /// <summary>The opening: it has stood in front (its bar stays off while it falls).</summary>
             public bool WasFront;
             /// <summary>The opening: a limp in its walk once it is hurt (0-1, eased).</summary>
@@ -263,10 +264,11 @@ namespace Drakepg
             ui.Add(barLayer);
             foe = MakeFoe(f.Enemy.Def);
             foe.Battle = f.Battle;
-            foe.W = Target;
+            foe.W = Opening ? SetOutW(foe) : Target;
+            foe.X = foe.W;
+            if (Opening) foe.Fig.SetFeet(foe.X, Ground);
             foe.WasFront = true;
             lineUp.Add(foe);
-            startW = Target;
             if (Opening) f.Seen = Shown;
             if (f.Enemy.Def.Boss)
                 Props.Glow(world, Target, Ground - 145, Design.Hex(0xd0f89d, .24f), 10, 9, Design.Depth(Ground) - 2);
@@ -416,7 +418,7 @@ namespace Drakepg
             if (charged != heavy)
             {
                 charged = heavy;
-                if (charged) { Sfx.Play("warning"); Fx.CastCircle(world, Target, Ground, 0xff6046, 630); }
+                if (charged) { Sfx.Play("warning"); Fx.CastCircle(world, t.X, Ground, 0xff6046, 630); }
             }
             windLean = Mathf.MoveTowards(windLean, charged ? -11 : 0, dt * (charged ? 55 * pace : 80));
             float ft = (float)f.Time;
@@ -424,7 +426,7 @@ namespace Drakepg
             if (charged && ft > lastCue + .27)
             {
                 lastCue = ft;
-                Fx.Dust(world, Target + Random.Range(-92, 92), Ground, 2);
+                Fx.Dust(world, t.X + Random.Range(-92, 92), Ground, 2);
             }
             t.Recoil = Mathf.MoveTowards(t.Recoil, 0, dt * 6);
             t.Lunge = Mathf.MoveTowards(t.Lunge, 0, dt * (t.Strong ? 2 : 2.6f) * pace);
@@ -432,6 +434,12 @@ namespace Drakepg
             t.Squash = Mathf.MoveTowards(t.Squash, 0, dt * 5);
             t.Tilt = Mathf.MoveTowards(t.Tilt, 0, dt * 60 * pace);
             float y = Ground;
+            if (Opening)
+            {
+                t.DepthY = Mathf.MoveTowards(t.DepthY, DepthOffset(t, 0), dt * 150);
+                y += t.DepthY;
+                t.Lean = Mathf.MoveTowards(t.Lean, marching ? 6 : 0, dt * 55);
+            }
             if (marching) y -= Mathf.Abs(Mathf.Sin(walkClock * 9.5f)) * 8;
             // Only for this walk-in: once it is in place it stays (its own death never walks it back off).
             if (!f.Walking) t.Walks = false;
@@ -457,7 +465,7 @@ namespace Drakepg
             t.X = x;
             t.Fig.SetFeet(x, y);
             // in front of the ones behind, hopping or not
-            t.Fig.Order = Design.Depth(Ground);
+            t.Fig.Order = Opening ? CrowdOrder(t, 0) : Design.Depth(Ground);
             float breath = 1 + .014f * Mathf.Sin(clock * 3), sq = squash, size = t.Scale * SlotScale(t.Slot);
             t.Fig.transform.localScale = new Vector3(-size * (1 + sq), size * breath * (1 - sq), 1);
             t.Aim = y - t.Top0 * SlotScale(t.Slot) * .54f * (1 - sq);
@@ -498,11 +506,10 @@ namespace Drakepg
 
         Vector2 Hand => new Vector2(HeroAt + (ranged ? 62 : 70), chest - (ranged ? 48 : 20));
 
-        /// <summary>
-        /// Show what the rules reported this frame. The rules are already on the next monster when a batch holds its fall,
-        /// so everything before the fall is played on the one in front (at HP 0), and the fall waits for that batch's
-        /// last impact. A move's hits are spread out by its look (BlockMoves), never all in one frame.
-        /// </summary>
+        double lastPress = double.NegativeInfinity;
+        float gatherScale = 1;
+
+        /// <summary>Show each hit on the monster it belongs to, even after the rules promote the next one.</summary>
         public void Show(List<BattleEvent> events)
         {
             // A batch already shown (Give up calls Process again) is not shown twice.
@@ -551,6 +558,8 @@ namespace Drakepg
                         Array.Clear(kAt, 0, kAt.Length);
                         specialCast = e.Kind == "special";
                         runN = specialCast ? 3 : e.Left;
+                        gatherScale = Opening && f.Real - lastPress < f.Stream.Drop ? f.Stream.QuickGather : 1;
+                        lastPress = f.Real;
 
                         for (int p = 0; p < countAt.Length; p++) countAt[p] = HitsAfter(events, i, p);
                         count = countAt[0];
@@ -574,7 +583,7 @@ namespace Drakepg
                     case "hit":
                         if (e.Source != "player")
                         {
-                            Incoming(e);
+                            Incoming(on, e);
                             break;
                         }
                         if (e.MoveId == "swing")
@@ -595,7 +604,13 @@ namespace Drakepg
                         int pl = Mathf.Clamp(e.Place, 0, kAt.Length - 1), kp = kAt[pl]++;
                         float delay = (bolt ? .15f : 0) + (look?.LeadOf?.Invoke(runN) ?? look?.Lead ?? 0) + kp * (look?.Gap ?? (id == "swing" ? .13f : .08f))
                                       + pl * LineTravel;
-                        // Keep the gather and hand lock unchanged. Only the longer stretch of open air costs time.
+                        // Shorten the staff wind-up on consecutive taps. Keep the shot's full travel.
+                        if (gatherScale < 1)
+                        {
+                            int size = Sz(runN);
+                            float gather = id == "fire" ? Gather[size] : id == "wind" ? WindWind[size] : id == "frost" ? FrostGather[size] : 0;
+                            delay -= gather * (1 - gatherScale);
+                        }
                         float extraFlight = f.RunStage != null && id == "fire" && look?.OwnFlight == true
                             ? .105f * Mathf.InverseLerp(240, 540, foe.X - HeroAt) : 0;
                         delay += extraFlight;
@@ -699,9 +714,9 @@ namespace Drakepg
                     case "heal":
                         if (e.Source == "enemy")
                         {
-                            Fx.HealSparkles(world, at.X, Ground);
-                            Fx.HealPluses(world, at.X, Ground, 0x91f58a);
-                            Ui.FloatText(at.X, at.Aim, $"+{e.Hp}", Design.Hex(0xbaff97));
+                            Fx.HealSparkles(world, on.X, Ground);
+                            Fx.HealPluses(world, on.X, Ground, 0x91f58a);
+                            Ui.FloatText(on.X, on.Aim, $"+{e.Hp}", Design.Hex(0xbaff97));
                             Sfx.Play("heal");
                             break;
                         }
@@ -746,15 +761,17 @@ namespace Drakepg
                         Fx.CastCircle(world, home, Ground, 0x89eaff, 500);
                         Sfx.Play("equip");
                         break;
+                    case "repel":
+                        Repel(on);
+                        break;
                     case "clean":
-                        if (Opening) repelled = true;
                         if (Printed) Sheet("Crystal", home + 60, chest, 235, .31f);
                         Fx.Deflect(world, home + 45, chest, -1, 0x95edff);
                         Fan(home, chest, 0x9df6ff, 10);
                         Ui.FloatText(home, chest - 50, "Clean block!", Ice, 27);
                         Sfx.Play("block");
                         break;
-                    case "buff": Fx.Aura(world, at.X, Ground, 0xb1cd75); break;
+                    case "buff": Fx.Aura(world, on.X, Ground, 0xb1cd75); break;
                     case "phase":
                     case "enrage":
                         Ui.FloatText(641, 202, e.Kind == "phase" ? (e.Element != null ? $"{f.Enemy.Def.Name} shifts to {Db.Data.ElementLabels[e.Element]}!" : $"{f.Enemy.Def.Name} quickens!") : $"Enraged  +{f.Battle.Enrage:P0}",
@@ -771,9 +788,8 @@ namespace Drakepg
         static readonly Color Ice = Design.Hex(0x9df6ff);
 
         // The monster's blow on the hero.
-        void Incoming(BattleEvent e)
+        void Incoming(Foe t, BattleEvent e)
         {
-            var t = foe;
             t.Lunge = 1;
             t.Gather = 0;
             if (!t.Magic) Fx.Dust(world, t.X, Ground, t.Strong ? 7 : 3, Design.Depth(Ground) + 1);
@@ -1120,6 +1136,7 @@ namespace Drakepg
                 if (holdLine <= 0 && !Opening) t.Goal = i;
                 StepBehind(t, i, dt);
             }
+            if (Opening) BeginCrowdBars();
             foreach (var t in lineUp) Bar(t);
             for (int i = dying.Count - 1; i >= 0; i--)
             {
@@ -1139,7 +1156,8 @@ namespace Drakepg
             if (Opening)
             {
                 t.Slot = t.Goal = 0;
-                walking = i > 0 && StepStreamer(t, i, dt);
+                walking = March(t, i, dt);
+                t.Lunge = Mathf.MoveTowards(t.Lunge, 0, dt * (t.Strong ? 2 : 2.6f));
                 // Hurt on its way: hunched, and a limp in its walk.
                 float hpLeft = t.Battle == null ? 1 : (float)(Math.Min(t.Battle.Enemy.MaxHp, Math.Max(0, t.Battle.Enemy.Hp) + t.Held) / Math.Max(1, t.Battle.Enemy.MaxHp));
                 t.Limp = Mathf.MoveTowards(t.Limp, hpLeft < .999f ? Mathf.Clamp01(.4f + (1 - hpLeft) * 1.2f) : 0, dt * 3);
@@ -1162,16 +1180,23 @@ namespace Drakepg
             float x = (Opening ? t.W - cam : SlotX(t.Slot) + t.Off) + 10 * t.Recoil * Mathf.Sin(t.Recoil * 15)
                       + 70 * Mathf.Sin(Mathf.Min(1, t.Knock) * Mathf.PI * .5f) * t.Knock + t.ShoveNow;
             // A hop per stride; a limping one's every other hop is short.
-            float phase = walkClock * 9.5f + (Opening ? i * 1.3f : 0);
+            float phase = walkClock * 9.5f + (Opening ? f.IndexOf(t.Def) * 1.3f : 0);
             float hop = Mathf.Abs(Mathf.Sin(phase)) * 8;
             if (t.Limp > 0 && Mathf.Sin(phase * .5f) < 0) hop *= 1 - .7f * t.Limp;
             float y = Ground - (walking ? hop : 0);
+            float sq = .1f * t.Squash;
+            if (Opening)
+            {
+                t.DepthY = Mathf.MoveTowards(t.DepthY, DepthOffset(t, i), dt * 150);
+                y += t.DepthY;
+                if (t.Battle.Enemy.Hp > 0) Approach(t, dt, ref x, ref y, ref sq);
+            }
             t.X = x;
             t.Fig.SetFeet(x, y);
-            t.Fig.Order = Design.Depth(Ground) - 6 - 4 * i;
-            float breath = 1 + .014f * Mathf.Sin(walkClock * 3 + i * 1.7f), sq = .1f * t.Squash, size = t.Scale * SlotScale(t.Slot);
+            t.Fig.Order = Opening ? CrowdOrder(t, i) : Design.Depth(Ground) - 6 - 4 * i;
+            float breath = 1 + .014f * Mathf.Sin(walkClock * 3 + i * 1.7f), size = t.Scale * SlotScale(t.Slot);
             t.Fig.transform.localScale = new Vector3(-size * (1 + sq), size * breath * (1 - sq), 1);
-            t.Aim = Ground - t.Top0 * SlotScale(t.Slot) * .54f;
+            t.Aim = Opening ? y - t.Top0 * .54f * (1 - sq) : Ground - t.Top0 * SlotScale(t.Slot) * .54f;
             Fade(t);
             FollowStuck(t, dt);
         }
@@ -1211,7 +1236,8 @@ namespace Drakepg
                 t.Bar.Add(t.Marks);
                 t.MarkIds = null;
             }
-            Ui.Place(t.Bar, t.X - BarW / 2 - 3, Ground - t.Fig.TopY - 26);
+            if (Opening) PlaceCrowdBar(t);
+            else Ui.Place(t.Bar, t.X - BarW / 2 - 3, Ground - t.Fig.TopY - 26);
             var en = t.Battle.Enemy;
             double hp = Math.Min(en.MaxHp, Math.Max(0, en.Hp) + t.Held);
             t.Fill.style.width = BarW * Mathf.Clamp01((float)(hp / Math.Max(1, en.MaxHp)));

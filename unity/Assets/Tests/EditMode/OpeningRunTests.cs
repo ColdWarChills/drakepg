@@ -104,7 +104,7 @@ namespace Drakepg.Tests
                 Assert.LessOrEqual(f.Line.Count(b => !f.IsSmall(b.Enemy.Def)), f.Stream.Bigs);
             }
             Assert.Greater(furthest, start - 1, "more set out on the clock");
-            // A pack waits while a big one in front still has most of its HP: then it sets out.
+            // A healthy big one no longer holds the next pack back.
             var g = OpeningRun.Wood.Start();
             g.Advance(0, false);
             while (g.IsSmall(g.Enemy.Def) && g.Real < 30)
@@ -112,11 +112,72 @@ namespace Drakepg.Tests
                 foreach (var b in g.Line) if (g.IsSmall(b.Enemy.Def)) b.Enemy.Hp = 0;
                 g.Advance(.01, false);
             }
-            g.Advance(8, false);
-            Assert.IsFalse(g.Line.Skip(1).Any(b => g.IsSmall(b.Enemy.Def)), "the pack waits behind a healthy big one");
-            g.Enemy.Hp = g.Enemy.MaxHp * g.Stream.PackAt * .9;
-            g.Advance(.05, false);
-            Assert.IsTrue(g.Line.Skip(1).Any(b => g.IsSmall(b.Enemy.Def)), "it sets out once that one is low");
+            g.Advance(g.Stream.Every + .05, false);
+            Assert.IsTrue(g.Line.Skip(1).Any(b => g.IsSmall(b.Enemy.Def)));
+            Assert.Greater(g.Enemy.Hp, g.Enemy.MaxHp / 2);
+        }
+
+        [Test]
+        public void PressesSpendTheLiveRowWithoutWaitingForAnAnimation()
+        {
+            var f = OpeningRun.Wood.Start();
+            f.Advance(0, false);
+            Assert.IsTrue(f.Play(0)); // Fire pair
+            Assert.IsTrue(f.Play(0)); // gold Wind
+            Assert.AreEqual(1, f.LinksUsed);
+            Assert.IsTrue(f.Defend());
+            for (int i = 0; i < f.Rules.Slots && f.Row.Count > 0; i++) Assert.IsTrue(f.Play(0));
+            Assert.AreEqual(0, f.Real);
+            Assert.AreEqual(0, f.Row.Count);
+            Assert.IsFalse(f.Play(0));
+            f.Advance(f.Stream.Empty, false);
+            Assert.AreEqual(1, f.Row.Count);
+            Assert.IsTrue(f.Play(0));
+        }
+
+        [Test]
+        public void EveryPixieAttacksWhileTheFirstIsStillAlive()
+        {
+            var f = OpeningRun.Wood.Start();
+            f.Advance(0, false);
+            var front = f.Battle;
+            f.Swing = -10;
+            var hits = f.Advance(f.CastTime + f.Stream.Stagger * 2 + .01, false)
+                .Where(e => e.Source == "enemy" && (e.Kind == "hit" || e.Kind == "miss")).ToList();
+            Assert.AreSame(front, f.Battle);
+            CollectionAssert.AreEquivalent(new[] { 0, 1, 2 }, hits.Select(e => e.Place));
+            Assert.Less(f.Hero.Hp, f.Hero.MaxHp);
+            Assert.IsTrue(f.Line.Take(3).All(b => f.ApproachOf(b) == 1));
+        }
+
+        [Test]
+        public void DefendRepelsThePackAndDealsOneCounter()
+        {
+            var f = OpeningRun.Wood.Start();
+            f.Advance(0, false);
+            f.Swing = -10;
+            f.Advance(f.UntilHit - .1, false);
+            RowOf(f).Clear();
+            Assert.IsTrue(f.Defend());
+            var events = f.Advance(.11 + f.Stream.Stagger * 2, false);
+            CollectionAssert.AreEquivalent(new[] { 0, 1, 2 }, events.Where(e => e.Kind == "repel").Select(e => e.Place));
+            Assert.AreEqual(f.Stream.Counter, events.Where(e => e.Kind == "counter").Sum(e => e.Left));
+            Assert.AreEqual(1, f.Clean);
+            Assert.IsTrue(f.Line.Take(3).All(b => f.ApproachOf(b) < 1));
+        }
+
+        [Test]
+        public void FasterFollowerGivesTheWarningAndAnUnseenOneCannotHit()
+        {
+            var f = OpeningRun.Wood.Start();
+            f.Advance(0, false);
+            f.Swing = -10;
+            f.Cast = -2;
+            Assert.AreSame(f.Line[1], f.NextAttacker);
+            f.Seen = b => b == f.Battle;
+            var events = f.Advance(f.CastTime + 1, false);
+            Assert.IsFalse(events.Any(e => e.Source == "enemy" && e.Place > 0));
+            Assert.AreSame(f.Battle, f.NextAttacker);
         }
 
         [Test]
@@ -221,12 +282,13 @@ namespace Drakepg.Tests
             f.Advance(0, false);
             f.Advance(.5, false);
             var next = f.Line[1];
+            double due = f.SecondsTo(next);
             f.Enemy.Hp = 0;
             f.Advance(.01, false);
             Assert.AreSame(next, f.Battle, "the next one takes the front at once");
             Assert.IsFalse(f.Walking);
             Assert.AreEqual(0, f.WalkIn);
-            Assert.Less(f.Cast, .05 * f.CastSpeed + 1e-6, "its cast starts as it takes the front");
+            Assert.AreEqual(due - .01, f.UntilHit, 1e-6, "its attack carries on as it takes the front");
             var row = RowOf(f);
             row.Clear();
             row.Add(1);

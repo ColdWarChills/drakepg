@@ -1,17 +1,16 @@
 # What to play next
 
-Last checked: 2026-12-15 in Unity with the fixed opening.
+Last checked: 2026-12-16 in Unity with the crowd.
 [Direction](DESIGN.md) · [Review and stage tradeoffs](OPEN_QUESTIONS.md) · [Fire](../../FX_LAB_REVIEW_ANSWER.md).
 The designer wants the fight first. Step 1 is playable. Later steps are proposals.
 
 ## 1. Play the fixed waves
 
-- **Needs** Boot in Unity or the Waves build. No save or hero selection.
-- **Made** two paper landscapes, each two screens across. Clear three groups of three to finish each one.
+- **Needs** Boot in Unity. No save or hero selection.
+- **Made** two paper landscapes, each two screens across. Clear 18 monsters to finish each one.
 - **Play** the Fire pair, then gold Wind. Retry and spend Wind first to join the Fires. Try the ready Firestorm too.
-- In the rules at 0.52 s, pair then Wind left the boar at 44 HP and the last Mossling at 66.
-- Wind then three Fires left them at 67 and 52. Watch which threat the player wants gone first.
-- Watch the back two. Defend in the yellow zone for up to two blocks. Compare HP and the time on the card.
+- Spend one Frost and wait. Watch the pack close in and attack while the first monster is still alive.
+- Defend in the yellow zone. Watch who bounces back and which tiles drop into free slots.
 - On the bridge, see whether you can stop the last group reaching you. Pause lets you retry immediately.
 - **Pass** when someone chooses Retry to try a different first move and can say what it changed.
 - Bots can check the route. Voluntary retries by players are not checked.
@@ -19,9 +18,8 @@ The designer wants the fight first. Step 1 is playable. Later steps are proposal
 ## 2. Make the next click matter
 
 - **Needs** the fixed deal from step 1. Watch an unaided attempt before changing the rules.
-- **Make** one adjustment to the moment that drags. My pick is the short wait after the front falls.
-- If people click during that wait, try remembering one click. Show the queued group. Cancel if its tiles change.
-- **Play** the same wave with and without that change. Watch the rear HP, the arrival, the first warning and the block.
+- **Make** a balance change only if the fastest presses always win. My pick is to tune one late pack first.
+- **Play** by hammering the left edge, then by holding a pair for the next arrival. Compare HP and time.
 - **Pass** if the planned attack lands on the expected enemy and players still read the next threat.
 - If the opening always plays the same, try a shuffled hand after the first clear and watch for a deliberate join.
 - Hold off on town work until the fight earns a replay without promising loot.

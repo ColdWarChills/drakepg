@@ -1608,3 +1608,17 @@ EditMode 489 / 489. The story game and its save are untouched. Everything he can
 - In Unity Play, the Wind single and Fire pair each dropped two opening pixies. The third stayed up.
 - All 30 focused EditMode tests passed across OpeningRun, BlockLine and BlockLanding.
 - Larger targets, the bridge and replay feel were not checked in this pass. Balance is unchanged.
+
+## 2026-12-16 · Crowds and quick presses in Thornwood and the bridge
+
+- Every monster starts its own cast when it sets out. Killing the front leaves the others’ timers running.
+- A pack can pass a healthy big monster or a falling body. Up to five attackers can crowd the mage.
+- The first monster starts at x 910. Reinforcements start 142 px beyond the edge. Small monsters use 88% scale.
+- Each attacker winds up, lunges and recovers. The cast bar follows the next attack and names a rear attacker.
+- One Defend repels every attacker it catches. It awards up to two blocks once.
+- A press spends the group immediately. A quick follow-up shortens the mage’s wind-up and keeps the projectile flight.
+- Tiles fall in every 0.38 s. Spending the last one leaves at most 0.16 s until the next draw.
+- Tune the opening in `src/data/blocks.ts` under `stream`. The campaign keeps its previous timing.
+- All 70 focused EditMode tests passed, including bot clears of both stages.
+- In Thornwood Play, four scripted pointer presses spent four groups in 0.29 s. A draw arrived during the presses.
+- A big monster can still hide behind smaller ones in the pile. Human difficulty and the bridge in Play were not checked.

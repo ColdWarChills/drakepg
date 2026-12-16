@@ -1,6 +1,6 @@
 # drakepg
 
-Last checked: 2026-12-15 with the fixed opening in Unity.
+Last checked: 2026-12-16 with the crowd in Thornwood.
 [Built] means in the code. [Designer] means your decision. [Proposal] means my pick for playtesting.
 
 ## Three pillars
@@ -16,10 +16,12 @@ Last checked: 2026-12-15 with the fixed opening in Unity.
 - [Designer] Prove the fight is worth repeating before building around it.
 - [Built] Start with Fire, Wind, Frost and the Heartwood Staff. Click to start the clock. The staff swings by itself.
 - [Built] Matching neighbours join up to three. Play a group, spend a matching sequence on Firestorm or wait for the next draw.
-- [Built] Time Defend to turn the line back and draw up to two blocks. Clear Thornwood to try the bridge.
-- [Built] Each stage has three waves. Keep your HP, row and cooldowns across waves. A new stage resets the fight.
+- [Designer] Let monsters pile onto the hero. Let the player mash blocks and see more land from above.
+- [Built] Press a group to play it immediately. New tiles drop every 0.38 s, sooner if the row empties.
+- [Built] Defend repels each attacker it catches and deals up to two blocks once. Clear Thornwood to try the bridge.
+- [Built] Each stage sends 18 monsters. Keep HP, row and cooldowns until the next stage.
 - [Built] Retry the same deal and compare your best time this session. The separate campaign still has its class screen.
-- [Built] Wait too long and the row fills or the front monster lands its blow.
+- [Built] Wait too long and the row fills while several monsters wind up together.
 - [Built] Hold Focus to think. Release for the full-speed bonus on a triple or Special.
 - [Proposal] Keep easy wins easy. Mastery should save health or stop the next monster getting a swing.
 - [Proposal] Show the cast at the monster and the targets of the hovered run over their heads. Keep both clear through the flash.
@@ -51,8 +53,8 @@ Last checked: 2026-12-15 with the fixed opening in Unity.
 ## What pushes back
 
 - [Built] A map line shares one reward. Rear monsters can suffer statuses and die early. Only the front casts.
-- [Built] In the opening the line advances on the front monster's cast. The stage scrolls between waves at the same scale.
-- [Proposal] Use a mixed line where killing the next attacker early matters. Show its threat before the player spends a pair.
+- [Built] In the opening, up to five monsters close in together. Each keeps casting when another dies.
+- [Built] The cast bar follows the next attack. A rear attacker gets a gold rim on its health bar in the Defend window.
 - [Built] The Thornheart winds up Root Crush. Defend catches it. The Spire already lets triples and Specials interrupt healing.
 - [Proposal] Teach a second answer on a lesser enemy, then let a damaging triple or Special interrupt Root Crush in its wind-up.
 - [Proposal] Keep Defend as the safe answer. Spending the triple buys safety at the cost of the next setup.

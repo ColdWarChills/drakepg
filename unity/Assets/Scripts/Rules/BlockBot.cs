@@ -61,7 +61,8 @@ namespace Drakepg.Rules
                 focusUntil = f.Real + .75;
             if (!f.Ready) return;
             if (good && f.Battle.Intent.Power > 0 && !f.Walking && f.UntilHit <= 1.1 && Interrupt(f)) return;
-            if (defend && !NeverDefend && f.Battle.Intent.Power > 0 && f.UntilHit <= .9 && f.Defend()) return;
+            var threat = f.NextAttacker;
+            if (defend && !NeverDefend && threat.Intent.Power > 0 && f.SecondsTo(threat) <= .9 && f.Defend()) return;
             var row = f.Row;
             int count = row.Count;
             bool hold = good && (f.Kit.Special.Low > 0 && f.Enemy.Hp > f.Enemy.MaxHp / 2

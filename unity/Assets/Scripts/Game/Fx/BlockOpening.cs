@@ -2,25 +2,15 @@ using System.Collections.Generic;
 using System.Linq;
 using Drakepg.Rules;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace Drakepg
 {
-    /// <summary>
-    /// The opening's stage (BlockFight.RunStage): a stream of monsters on a road two screens wide. Every monster has its own
-    /// place on the road (Foe.W, design px of the world); the screen shows the world moved by `cam`, the road's scroll, which
-    /// moves the landscape and every monster's feet together while the hero walks at the same pace (no sliding feet). The one
-    /// in front walks up to the hero on its cast's clock (from where it stood when it took the front) and is thrown back by a
-    /// clean Defend; each one behind walks toward its place behind the one ahead of it; a new one sets out far past the right
-    /// edge. Sizes never change: a small one is drawn small from the start (BlockFight.SizeOf).
-    /// </summary>
+    /// <summary>Each monster walks in on its own attack clock. The camera follows the road between kills.</summary>
     internal sealed partial class BlockEffects
     {
-        // Walking pace of the ones on the way, how fast one is pushed back, the front one's pace up to the hero, and how far
-        // past the right edge one sets out.
-        const float StreamWalk = 165, StreamRush = 760, FrontWalk = 330, StreamFar = 40;
-        // The front one stops this far right of the hero; the road scrolls over about this many seconds per kill.
-        const float ContactGap = 215, ScrollTime = .55f;
-        float cam, camVel, startW, roadClock;
+        const float ScrollTime = .55f;
+        float cam, camVel, roadClock;
         // Bodies still on the ground (a monster's fall, until its figure is hidden or 2.4 s): the road waits for them.
         readonly List<(Figure fig, float until)> bodies = new List<(Figure fig, float until)>();
 
@@ -28,7 +18,7 @@ namespace Drakepg
         {
             if (Opening && t.Fig != null) bodies.Add((t.Fig, roadClock + 2.4f));
         }
-        bool marching, repelled, inContact, scrolling;
+        bool marching, scrolling;
         SpriteRenderer landscape;
         float span, centreY;
 
@@ -69,60 +59,20 @@ namespace Drakepg
         /// <summary>The road's scroll so far (design px), for the clip tools.</summary>
         public float RoadScroll => cam;
 
-        // Room between two on the road by their widths: a little more than the campaign's line (wide art, a tail, a raised
-        // weapon), and close between two small ones (a pack walks together).
-        float GapOf(Foe a, Foe b) => (FoeWidth(a) + FoeWidth(b)) / 2 + (f.IsSmall(a.Def) && f.IsSmall(b.Def) ? 6 : LineGap + 24);
-
-        // The furthest right one may stand once it has walked in: all of it on screen (where Shown counts it seen).
-        float RightOf(Foe t) => Design.Width - FoeWidth(t) / 2 - 1;
-
-        // Where one stops rushing in from past the edge (then it walks to its place): just inside the screen.
-        float EntryOf(Foe t) => Design.Width - FoeWidth(t) / 2 - 3;
-
-        // Where a new one sets out: just past the right edge (the rules count it unseen for Stream.Unseen s; it rushes in
-        // within that time). The start's line stands at its places from the first frame.
         float SetOutW(Foe t)
         {
-            Foe last = null;
-            for (int i = lineUp.Count - 1; i >= 0 && last == null; i--)
-                if (lineUp[i] != t) last = lineUp[i];
-            // the start's line (never set out on the clock) stands at its places
-            if (t.Battle != null && f.OutFor(t.Battle) > 50 && last != null) return last.W + GapOf(last, t);
-            float x = Design.Width + FoeWidth(t) / 2 + StreamFar;
-            if (last != null) x = Mathf.Max(x, last.W - cam + GapOf(last, t));
-            return x + cam;
+            var cfg = f.Stream;
+            int index = f.IndexOf(t.Def);
+            bool initial = index < f.RunStage.Def.Start;
+            float x = initial ? cfg.StartX + index * cfg.StartGap : Design.Width + FoeWidth(t) / 2 + cfg.Beyond;
+            t.Departure = x + cam;
+            return t.Departure;
         }
 
-        // How far right each one may stand so the whole line fits on screen (from the back: each its own limit, or the one
-        // behind's limit less their gap). Ones still rushing in from past the edge are not held to it.
-        readonly List<float> limits = new List<float>();
-
-        void Limits()
-        {
-            limits.Clear();
-            for (int i = 0; i < lineUp.Count; i++) limits.Add(float.MaxValue);
-            float next = float.MaxValue;
-            for (int i = lineUp.Count - 1; i >= 0; i--)
-            {
-                var t = lineUp[i];
-                bool coming = t.Battle != null && !f.OnScreen(t.Battle) || t.W - cam > EntryOf(t) + 1;
-                if (coming) { next = float.MaxValue; continue; }
-                float own = RightOf(t);
-                if (i + 1 < lineUp.Count && next < float.MaxValue) own = Mathf.Min(own, next - GapOf(t, lineUp[i + 1]));
-                limits[i] = own;
-                next = own;
-            }
-        }
-
-        // The one behind took the front: it carries on from where it stands, its walk up to the hero timed by its new cast,
-        // from no further right than the front's stand (one that took the front near the edge walks in at once, so the
-        // ones behind it have room on screen).
         void PromoteOpening()
         {
-            repelled = inContact = false;
             foe.Slot = foe.Goal = 0;
             foe.WasFront = true;
-            startW = Mathf.Min(foe.W, Target + cam);
         }
 
         // Whether the screen shows this one of the rules' line (BlockFight.Seen): all of it inside the right edge. One the
@@ -142,17 +92,37 @@ namespace Drakepg
         }
         bool shownWarned;
 
-        // Something still falling that a monster walking left must not walk through (gone once its fall has begun): it
-        // stops short of it, never pushed back by it (`was`: where it stood a frame ago).
-        float Floor(Foe t, float x, float was)
+        // Keep a small offset between shoulders, never a full body's width.
+        // A shorter monster steps in front of a taller one so both silhouettes survive the overlap.
+        float Contact(Foe t, int i) => home + f.Stream.Contact + Mathf.Max(0, FoeWidth(t) * .44f - 43) + i * 22;
+
+        void Repel(Foe t)
         {
-            foreach (var d in dying)
+            t.RepelFrom = t.W;
+            t.Departure = t.W + f.Stream.Push;
+            t.Repelling = true;
+            t.Lunge = 0;
+            t.Tilt = -18;
+        }
+
+        bool March(Foe t, int i, float dt)
+        {
+            if (t.Down || t.Battle.Enemy.Hp <= 0 || f.Over) return false;
+            float was = t.W;
+            float u = (float)f.ApproachOf(t.Battle);
+            float contact = Contact(t, i);
+            if (t.Repelling && u < .11f)
             {
-                if (d == t || d.Fallen || d.Fig == null) continue;
-                float dx = d.W - cam;
-                if (dx < x + 1) x = Mathf.Max(x, Mathf.Min(dx + GapOf(d, t), was));
+                t.W = Mathf.Lerp(t.RepelFrom, t.Departure, EaseBeat(u / .11f));
+                return false;
             }
-            return x;
+            if (t.Repelling) u = Mathf.InverseLerp(.11f, 1, u);
+            // Fast through the edge, then ease into range. No monster or falling body blocks the road.
+            float stride = 1 - (1 - u) * (1 - u);
+            float goal = Mathf.Lerp(Mathf.Max(t.Departure - cam, contact), contact, stride);
+            // A promotion closes only the shoulder gap. Keep the feet continuous through it.
+            t.W = Mathf.MoveTowards(was - cam, goal, dt * 1650) + cam;
+            return was - t.W > dt * 8;
         }
 
         void StepOpening(float dt)
@@ -180,50 +150,58 @@ namespace Drakepg
                 else if (scrolling && !walk) { doll.Stand(); scrolling = false; }
             }
             if (f.Over || foe == null || foe.Down) return;
-            // The one in front.
-            var t = foe;
-            float x = t.W - cam, contact = home + ContactGap + Mathf.Max(0, FoeWidth(t) / 2 - 90);
-            float was = x;
-            Limits();
-            float back = Mathf.Max(contact, Mathf.Min(Target, limits.Count > 0 ? limits[0] : Target));
-            if (repelled)
-            {
-                // thrown back to its stand, or as far as the line behind it leaves room on screen
-                inContact = false;
-                x = Mathf.MoveTowards(x, Mathf.Max(x, back), dt * 1050);
-                if (x >= back - .5f) { repelled = false; startW = x + cam; }
-            }
-            else
-            {
-                // Frost, Focus and delays all change the same clock that times the blow.
-                float progress = Mathf.Clamp01((float)(f.Cast / f.CastTime) * 1.12f);
-                if (progress >= 1) inContact = true;
-                float plan = inContact ? contact : Mathf.Lerp(Mathf.Max(contact, startW - cam), contact, Mathf.SmoothStep(0, 1, progress));
-                x = Mathf.MoveTowards(x, plan, dt * (plan < x ? FrontWalk : 520));
-                x = Mathf.Max(x, contact);
-            }
-            // still past the edge (it took the front on its way in): it rushes in first
-            if (was > EntryOf(t)) x = Mathf.Min(x, Mathf.MoveTowards(was, EntryOf(t), dt * StreamRush));
-            x = Floor(t, x, was);
-            t.W = x + cam;
-            marching = Mathf.Abs(was - x) > dt * 8;
+            marching = March(foe, 0, dt);
         }
 
-        // One on its way: past the edge it rushes in (it must be seen within Stream.Unseen s), then walks to its place behind
-        // the one ahead of it and slows as it gets there. It never stands closer to the one ahead than their gap (pushed at
-        // once if that one is thrown back into it). Returns whether it walks.
-        bool StepStreamer(Foe t, int i, float dt)
+        // Stagger the feet as they converge. The one striking comes forward through the pack.
+        float DepthOffset(Foe t, int i)
         {
-            var ahead = lineUp[i - 1];
-            float x = t.W - cam, goal = ahead.W - cam + GapOf(ahead, t);
-            float was = x;
-            if (x > goal) x = Mathf.MoveTowards(x, goal, dt * Mathf.Min(StreamWalk, 25 + 4 * (x - goal)));
-            if (was > EntryOf(t)) x = Mathf.Min(x, Mathf.Max(goal, Mathf.MoveTowards(was, EntryOf(t), dt * StreamRush)));
-            x = Floor(t, x, was);
-            x = Mathf.Max(x, goal);
-            t.W = x + cam;
-            // it walks only forward; pushed back by the one ahead it is carried, not walking
-            return was - x > dt * 6;
+            float near = Mathf.InverseLerp(340, 0, t.W - cam - Contact(t, i));
+            return near * ((i % 2 == 0 ? 1 : -1) * (i + 1) * 4);
+        }
+
+        int CrowdOrder(Foe t, int i)
+        {
+            int layer = f.IsSmall(t.Def) ? 12 : 0;
+            if (t.Lunge > .4f || t.Gather > .3f) layer += 6;
+            return Design.Depth(Ground) + (layer - i) * 4;
+        }
+
+        readonly List<Vector2> crowdBars = new List<Vector2>();
+        Battle nextBlow;
+
+        void BeginCrowdBars()
+        {
+            crowdBars.Clear();
+            nextBlow = f.NextAttacker;
+            if (nextBlow.Intent.Power <= 0 || f.SecondsTo(nextBlow) > f.Rules.Defend) nextBlow = null;
+        }
+
+        // Put damaged monsters' bars above the whole cluster. A gold rim picks out the next attacker.
+        void PlaceCrowdBar(Foe t)
+        {
+            bool next = t.Battle == nextBlow;
+            bool close = t.X - home < 380;
+            bool full = t.Battle.Enemy.Hp + t.Held >= t.Battle.Enemy.MaxHp;
+            bool visible = !t.Down && (!close || next || !full);
+            t.Bar.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!visible) return;
+            t.Bar.style.backgroundColor = Design.Hex(next ? 0xffc530 : 0xfff3dc);
+            float y = Ground - t.Top0 - 26;
+            foreach (var other in lineUp)
+                if (Mathf.Abs(t.X - other.X) < (BarW + FoeWidth(other)) * .5f)
+                    y = Mathf.Min(y, Ground - other.Top0 - 26);
+            // At most one extra row per body. A gap also leaves room for the status marks.
+            for (int i = 0; i < crowdBars.Count; i++)
+            {
+                bool clear = true;
+                foreach (var p in crowdBars)
+                    if (Mathf.Abs(p.x - t.X) < BarW + 8 && Mathf.Abs(p.y - y) < 34) { clear = false; break; }
+                if (clear) break;
+                y -= 34;
+            }
+            crowdBars.Add(new Vector2(t.X, y));
+            Ui.Place(t.Bar, t.X - BarW / 2 - 3, y);
         }
     }
 }

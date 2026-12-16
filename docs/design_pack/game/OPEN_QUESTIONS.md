@@ -1,6 +1,6 @@
 # Design review and open calls
 
-Last checked: 2026-12-15. The review below covers the campaign at a9cdf32c.
+Last checked: 2026-12-16 for the opening. The review below covers the campaign at a9cdf32c.
 Since then the designer chose a fixed fight before town. [Play the waves](PLAN.md#1-play-the-fixed-waves) from Boot.
 I ran both stages in Unity with scripted input. Voluntary retries, sales and returns are not checked.
 These are risks in order. All picks are proposals. The designer decides.
@@ -59,8 +59,8 @@ These are risks in order. All picks are proposals. The designer decides.
 ## The wider stage
 
 - **Your proposal** · A fight stage 2–3× wider with waves walking right up to the hero.
-- **Built since review** · Thornwood and the bridge each scroll across two screens. The hero stands at x 220. The front starts at 760.
-- Fire gets up to 0.105 s more travel from the staff. Follow-on bolts still take 0.1 s. The figures keep their size.
+- **Built since review** · Both stages scroll across two screens. The hero stands at x 220. The first attacker starts at x 910.
+- Fire gets up to 0.105 s more travel from the staff. Minions use 88% scale. Up to five enemies can attack at once.
 - **My pick** · Watch whether players see the rear kill and time Defend before changing the scale again.
 - The strongest moment would be killing the Boar while it closes, then seeing the empty space where its attack would have been.
 - I tried the older tier I Mage opening in Road test. Fire ×2 left the rear Mossling at 39 HP.
@@ -79,7 +79,7 @@ These are risks in order. All picks are proposals. The designer decides.
 - At half boss HP cast speed rises 20%. A full fast Root Crush takes about 4.08 s. A clean Defend cuts its 6 s rest by 2 s.
 - A missed Defend or a late play can leave it unavailable. Catching every blow is not checked.
 - Waiting to cast until contact delays danger. Letting only ranged attacks fire on approach gives them free damage. Several casters compete for one Defend.
-- **Pick** · One attacker. Advance on its cast clock. Keep all current legal targets visible and keep distance out of the damage rules.
+- **Opening decision** · Each monster attacks on its own clock. A Defend can catch several blows together.
 
 ### What changes on screen
 
@@ -91,7 +91,7 @@ These are risks in order. All picks are proposals. The designer decides.
 - Wider spacing alone speeds up the picture. Closing distance shortens the visible path just when the hit should look strongest.
 - Damage resolves on play. The HP bar waits for contact. Doubling the triple's flight puts contact at 0.19 + 2 × 0.222 = 0.634 s, past the 0.45 s action lock.
 - A new move can start before the old hit reads. Moving damage to impact changes kills, interrupts and who gets to cast.
-- **Next test** · [Step 2](PLAN.md#2-make-the-next-click-matter). Watch for clicks during the walk and missed warnings.
+- **Next test** · [Step 2](PLAN.md#2-make-the-next-click-matter). Opening presses now overlap. Watch for missed warnings in a crowd.
 - **Mechanism** · Telegraph the blow, `fixed/combat-and-enemies.md` [designer opinion]. Keep input immediate, `fixed/ux-onboarding.md` [article].
 
 ## Other open calls · My picks

@@ -1,17 +1,18 @@
 # The game today
 
-Last checked: 2026-12-15 in Unity for the opening. The campaign notes use the a9cdf32c rules and data.
+Last checked: 2026-12-16 in Thornwood. The campaign notes use the a9cdf32c rules and data.
 [Direction](DESIGN.md) · [Plan](PLAN.md) · [Review and waves](OPEN_QUESTIONS.md).
 
 ## 1. What opens on Play
 
 - Boot goes straight to Thornwood. The first play starts the clock. No class selection or campaign rewards.
 - Fire, Wind, Frost, the Heartwood Staff and Board Firestorm. The opening deal repeats on Retry.
-- Thornwood and the bridge use two original Qwen panoramas. Each is two screens wide with three waves of three.
-- Keep HP, row, Focus and cooldowns between waves. A new stage starts fresh. Time records last for the session.
-- The front advances during its cast. A clean block pushes the line back and draws up to two blocks into free slots.
-- Each stage uses copies with 2.4× HP. Cast times use 65% of normal in Thornwood and 55% on the bridge.
-- Draws take 0.83 s. A follower steps up in 0.72 s. A fresh wave takes 1.2 s.
+- Thornwood and the bridge use two original Qwen panoramas. Each is two screens wide and sends 18 monsters.
+- Keep HP, row, Focus and cooldowns until the next stage. Time records last for the session.
+- Up to five close in and attack independently. Piercing hits can hurt unseen monsters down to 1 HP.
+- The bar shows the next attack. Defend pushes back each attacker it catches and deals up to two blocks once.
+- Small monsters have 5–44 HP and big ones 290–390. Small ones take 60% of their stage’s usual cast time.
+- Groups fire on press. Draws take 0.38 s. The next tile drops within 0.16 s if the row empties.
 - See `Rules/OpeningRun.cs`, `BlockFight.cs`, `BlockOpening.cs` and `BlockBattleScreen.cs`.
 
 ### Pause → Title or launch with `-title`

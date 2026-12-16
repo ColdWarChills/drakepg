@@ -18,11 +18,14 @@ namespace Drakepg
                 return;
             }
             var b = t.Fig.Bend;
-            var move = f.Battle.Intent;
+            var actor = Opening ? t.Battle : f.Battle;
+            // The stage steps once before it consumes a death from the rules.
+            if (Opening && actor.Enemy.Hp <= 0) return;
+            var move = actor.Intent;
             bool loading = !f.Over && !f.Walking && t.Lunge <= 0;
             bool cast = move.Power <= 0 || move.DamageType == "magic";
-            bool heavyMove = f.Heavy || move.Power >= 1.4;
-            float seconds = (float)f.UntilHit;
+            bool heavyMove = move.Windup != null || move.Power >= 1.4;
+            float seconds = (float)f.SecondsTo(actor);
             float lead = heavyMove ? 1.12f : cast ? .98f : .76f;
             float release = heavyMove ? .21f : .15f;
             float desired = loading ? EaseBeat((lead - seconds) / (lead - release)) : 0;
@@ -34,6 +37,8 @@ namespace Drakepg
                 t.Strong = heavyMove;
                 t.Reach = cast ? 15 : Mathf.Clamp((Target - HeroAt) * .32f, 56, heavyMove ? 111 : 82);
                 if (heavyMove && !cast) t.Reach += 14;
+                if (Opening && !cast)
+                    t.Reach = Mathf.Max(30, t.W - cam - home - 46 - FoeWidth(t) * .36f);
             }
             float recovery = 1 - t.Lunge;
             float rebound = Mathf.Sin(Mathf.PI * EaseBeat((recovery - .17f) / .77f));
@@ -45,10 +50,10 @@ namespace Drakepg
             y -= air + rebound * (t.Magic ? 4 : 11);
             sq += gather * (t.Magic ? -.04f : .062f) + plant * .065f - rebound * .024f;
             if (b == null) return;
-            b.Lean = windLean * (1 - forward) + t.Lean + t.Tilt - gather * (t.Strong ? 9 : 13)
+            b.Lean = (t == foe ? windLean : 0) * (1 - forward) + t.Lean + t.Tilt - gather * (t.Strong ? 9 : 13)
                 + forward * (t.Magic ? 10 : 16) - rebound * 5;
             b.Crouch = gather * (t.Magic ? .12f : .52f) + plant * .33f;
-            b.Hurt = Mathf.Clamp01((.4f - (float)(f.Enemy.Hp / f.Enemy.MaxHp)) * 2.5f);
+            b.Hurt = Mathf.Clamp01((.4f - (float)(actor.Enemy.Hp / actor.Enemy.MaxHp)) * 2.5f);
         }
 
         // A miss gets a separate quick backstep, compression and return. Leave a

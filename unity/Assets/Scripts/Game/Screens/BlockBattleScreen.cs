@@ -173,9 +173,9 @@ namespace Drakepg
                 linkHelp = Ui.Text(tag, width / 2, 37, "", 15, Felt.Cream, false, .5f, .5f, width - 18, align: TextAnchor.MiddleCenter);
                 Tooltip.Attach(tag, f.Link.Name, f.Link.Text);
             }
-            row = new BlockRow(Root, f, Act);
             // Deal the whole line before the first click, with no free attacks against the player.
             if (f.RunStage != null) fx.Show(f.Advance(0, false));
+            row = new BlockRow(Root, f, Act);
             ShowEnemy();
             UpdateHud(0);
             Map?.Entered(this);
@@ -284,7 +284,13 @@ namespace Drakepg
         {
             if (ended || paused || !InputEnabled || NoteBox.Busy) return;
             Fight.Events.Clear();
-            if (action()) { waitingForPlay = false; Process(); }
+            if (action())
+            {
+                waitingForPlay = false;
+                Process();
+                // A second press can arrive before the next Tick, including during hit-stop.
+                if (Fight.RunStage != null && !ended) row.Tick(0);
+            }
             else Sfx.Play("denied");
         }
 
@@ -359,6 +365,7 @@ namespace Drakepg
                         break;
                     // The row was full: the block that came is lost, said by the Next block where it would have dropped.
                     case "full":
+                        if (wave != null) break; // The Next label stays lit until there is room.
                         Ui.FloatText(1053, NextSignY(), "Full: lost", Design.Hex(0xffb08d), 21, jitterX: 0);
                         UiMotion.Ring(Root, NextX, NextY, 44, Design.Hex(0xff8a6a), 4, .4f);
                         break;
@@ -425,6 +432,9 @@ namespace Drakepg
             swing.style.width = 347 * Mathf.Clamp01((float)(f.Swing / f.Kit.Swing));
             int seconds = (int)(wave != null ? f.Real : f.Time);
             clock.text = $"{seconds / 60}:{seconds % 60:00}";
+            var threat = f.NextAttacker;
+            double due = f.SecondsTo(threat);
+            bool harmful = threat.Intent.Power > 0;
             if (wave != null)
             {
                 wave.text = $"{f.RunStage.Name}   ·   {f.Beaten} of {f.Chain.Count} down";
@@ -433,14 +443,14 @@ namespace Drakepg
                     linkTag.text = "Click a group to start";
                     linkHelp.text = f.RunStage == OpeningRun.Wood ? "Try the Fire pair to turn Wind gold" : "Join matching blocks by clearing the gap";
                 }
-                else if (f.Cover > 0 && !f.Walking && f.UntilHit <= f.Cover)
+                else if (f.Cover > 0 && !f.Walking && due <= f.Cover)
                 {
                     linkTag.text = "Guard up";
                     linkHelp.text = "Make room in your row for the counter";
                 }
-                else if (!f.Walking && f.Battle.Intent.Power > 0 && f.UntilHit <= 2 && f.Rest <= 0)
+                else if (!f.Walking && harmful && due <= 2 && f.Rest <= 0)
                 {
-                    linkTag.text = f.UntilHit <= f.Rules.Defend ? "Defend now!" : "Watch the yellow zone";
+                    linkTag.text = due <= f.Rules.Defend ? "Defend now!" : "Watch the yellow zone";
                     linkHelp.text = "A timed block draws up to two tiles";
                 }
                 else if (f.LitSlots != 0 && !f.Walking)
@@ -454,17 +464,18 @@ namespace Drakepg
             if (f.Battle.Shell > 0) weakText.text = Db.Data.ElementLabels[f.Enemy.Def.Shell.Element] + " cracks";
             else if (weakText.text.EndsWith(" cracks")) ShowEnemy();
             // A push-back can take the cast below empty: the bar stays at empty.
-            cast.style.width = f.Walking ? 0 : 300 * Mathf.Clamp01((float)(f.Cast / f.CastTime));
-            bool harmful = f.Battle.Intent.Power > 0;
-            cast.style.backgroundColor = f.Heavy ? Felt.Red : harmful ? Design.Hex(0x98702b) : Felt.Good;
-            float zone = 300 * (float)(f.Rules.Defend * f.CastSpeed / f.CastTime);
+            cast.style.width = f.Walking ? 0 : 300 * Mathf.Clamp01((float)(f.CastOf(threat) / f.PeriodOf(threat)));
+            cast.style.backgroundColor = threat.Intent.Windup != null ? Felt.Red : harmful ? Design.Hex(0x98702b) : Felt.Good;
+            float zone = 300 * (float)(f.Rules.Defend * f.SpeedOf(threat) / f.PeriodOf(threat));
             window.style.left = 1100 - zone;
             window.style.width = zone;
             window.style.display = harmful && !f.Walking && !f.Over ? DisplayStyle.Flex : DisplayStyle.None;
-            move.style.fontSize = f.Healing ? 16 : 18;
-            move.text = wave != null && f.Cover > 0 && harmful && f.UntilHit <= f.Cover ? $"{f.Battle.Intent.Name}    Guard up" :
+            bool behind = threat != f.Battle;
+            move.style.fontSize = behind ? 15 : f.Healing ? 16 : 18;
+            move.text = behind ? $"{threat.Enemy.Def.Name}   ·   {threat.Intent.Name}   {due:0.0}s" :
+                wave != null && f.Cover > 0 && harmful && due <= f.Cover ? $"{threat.Intent.Name}    Guard up" :
                 f.Healing ? $"Heal  {f.UntilHit:0.0}s   ·   Triple or Special to stop" : f.Walking ? (SteppedUp ? f.Battle.Intent.Name : $"{f.Enemy.Def.Name} walks in   {f.WalkIn:0.0}s") :
-                $"{f.Battle.Intent.Name}    {f.UntilHit:0.0}s" + (harmful && f.UntilHit <= f.Rules.Defend ? "    Defend!" : "");
+                $"{threat.Intent.Name}    {due:0.0}s" + (harmful && due <= f.Rules.Defend && (wave == null || f.Rest <= 0) ? "    Defend!" : "");
             Status(0, "player");
             Status(1, "enemy");
             row.Tick(dt);

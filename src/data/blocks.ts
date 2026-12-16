@@ -311,18 +311,23 @@ export const BLOCKS = {
   // Frost). Not the line rules above: monsters stream in. Each sets out far past the right edge and is in the line (hit by
   // through and far shots, by place) from then on; the line holds at most `cap` (the front one and those on the way). The
   // next sets out `every` s after the last group began, `packGap` s after the one before it in a pack, and at once while
-  // fewer than `least` are alive. The front one falling hands the front to the next at once (no walk-in): its cast starts
-  // then. `drop`: a block every this many s. `counter`: blocks a clean Defend deals. `reach`: as `reach` above, by place, for
+  // fewer than `least` are alive. Each starts its own cast on departure and keeps it when the front changes.
+  // `drop`: seconds per tile. `empty`: maximum wait after spending the last tile. `counter`: tiles per clean Defend.
   // the opening only. `small`: a small one is drawn this size and hits this hard (`smallHit`). Each stage: `cast` scales
   // every cast time; `start` monsters are in the line at the start; `hand` the first six blocks; `roster` in order, a `big`
   // one with its `hp`, or a pack of `small` ones with theirs (`hps`). The fixed seed makes Retry deal the same fight.
   stream: {
-    drop: 0.83, counter: 2, cap: 5, least: 2, every: 2.6, packGap: 0.55, small: 0.7, smallHit: 0.5,
+    drop: 0.38, empty: 0.16, counter: 2, cap: 5, least: 3, every: 1.65, packGap: 0.32, small: 0.88, smallHit: 0.5,
+    // Seconds between the first swings of identical monsters setting out together, and time to reach the hero.
+    stagger: 0.19, approach: 1.85,
+    // Staff wind-up on a quick follow-up, as a fraction of the full animation.
+    quickGather: 0.42,
+    // Design pixels. The first pack starts in view. Reinforcements start past the right edge.
+    startX: 910, startGap: 112, beyond: 142, contact: 151, push: 335,
     // Nothing dies unseen: one that set out less than `unseen` s ago (still past the right edge) can be hurt, never below
     // `floor` HP; it walks in hurt. At most `bigs` big ones stand in the line at once (so the whole line fits on screen).
-    // A small one casts in `smallCast` of the time (so a pack at the front gets its blow in). A pack waits to set out while
-    // a big one in front has more than `packAt` of its HP, so it reaches the front instead of dying behind it.
-    spare: true, floor: 1, unseen: 0.5, bigs: 2, smallCast: 0.6, packAt: 0.3,
+    // A small one casts in `smallCast` of the time. A healthy big one never holds the next pack back.
+    spare: true, floor: 1, unseen: 0.5, bigs: 2, smallCast: 0.6,
     reach: { through: [1, 0.6, 0.35, 0.25, 0.2], far: [[1], [1, 0.5], [1, 0.5, 0.5]], farSpecial: [1, 1, 1, 1, 1] },
     // HP steps for the small ones, from the mage's measured damage (OpeningReport.Damage): the opening pack falls to one
     // block's front hit; mid packs survive a single and fall to a pair; late packs (and the bridge's) survive a pair, a

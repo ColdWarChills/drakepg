@@ -117,8 +117,8 @@ namespace Drakepg.Rules
         public double Drop = .83, Every = 2.6, PackGap = .55, Small = .7, SmallHit = .5;
         /// <summary>A small one's casts take this share of their time.</summary>
         public double SmallCast = 1;
-        /// <summary>A pack waits to set out while a big one in front has more than this share of its HP (0: never waits).</summary>
-        public double PackAt;
+        public double Empty, Stagger, Approach;
+        public float StartX, StartGap, Beyond, Contact, Push, QuickGather;
         public int Counter = 2, Cap = 5, Least = 2;
         /// <summary>Nothing dies unseen: one that set out less than `Unseen` s ago is never hurt below `Floor` HP (Spare on).</summary>
         public bool Spare;

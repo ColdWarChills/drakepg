@@ -53,7 +53,7 @@ namespace Drakepg
         void FrostHero(Foe t, int n)
         {
             int s = Sz(n);
-            float g = FrostGather[s];
+            float g = FrostGather[s] * gatherScale;
             // down into the knees gathering, then both hands pushed out at the monster; a bigger run deeper and kicked back further
             int id = BlockLooks.Weight
                 ? Cast(.32f, g, FrostRelease, .14f + .05f * s, .62f, .3f, 1 + s, 10 + 10 * s, 3 + 3 * s, 6 + 4 * s, .04f + .02f * s)
@@ -403,7 +403,7 @@ namespace Drakepg
         void WindHero(Foe t, int n)
         {
             int s = Sz(n);
-            float w = WindWind[s];
+            float w = WindWind[s] * gatherScale;
             int id = BlockLooks.Weight
                 ? Swing(.34f + .04f * s, w, WindStrike, .1f + .04f * s, .62f, .32f, 2 + s, 22 + 14 * s, 4 + 3 * s, 9 + 3 * s, .04f + .015f * s)
                 : Blow2("attack", w, WindStrike, .08f, 20 + 8 * s);

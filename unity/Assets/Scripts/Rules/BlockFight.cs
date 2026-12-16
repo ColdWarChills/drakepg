@@ -186,6 +186,7 @@ namespace Drakepg.Rules
             if (RunStage == null) Fill(false);
             else
             {
+                JoinStream(Battle, 0);
                 while (line.Count < Math.Min(Stream.Cap, RunStage.Def.Start) && nextIn < Chain.Count) SetOut(false);
                 setOut = nextIn < Chain.Count ? GapBefore(nextIn) : 0;
             }
@@ -338,7 +339,9 @@ namespace Drakepg.Rules
 
         void Resolve(BlockMove move, int size, bool special)
         {
-            Lock = Rules.Hands;
+            // Opening attacks can overlap. The row itself limits how fast the mage can cast.
+            Lock = RunStage == null ? Rules.Hands : 0;
+            if (RunStage != null && row.Count == 0) Drop = Math.Max(Drop, Stream.Drop - Stream.Empty);
             int n = size - 1;
             bool big = special || size == 3;
             bool flow = big && !Slowed;
@@ -535,7 +538,8 @@ namespace Drakepg.Rules
             if (!Ready || Rest > 0) return false;
             Rest = Rules.Rest;
             Cover = Rules.Defend;
-            Lock = Rules.Hands;
+            Lock = RunStage == null ? Rules.Hands : 0;
+            counterDealt = false;
             Defends++;
             Events.Add(new BattleEvent { Kind = "defend" });
             return true;
@@ -568,26 +572,89 @@ namespace Drakepg.Rules
 
         void Refund(double seconds) => Focus = Math.Min(Rules.Focus, Focus + seconds);
 
-        void StartCast()
+        double CastLength(Battle b)
         {
-            var move = Battle.Intent;
-            CastTime = Healing ? Encounter.Cast : Encounter.Moves.TryGetValue(move.Name, out double time) ? time :
-                Heavy || move.Power == 0 ? Rules.QuickCast : Encounter.Cast;
-            if (RunStage != null) CastTime *= RunStage.Def.Cast * (IsSmall(Enemy.Def) ? Stream.SmallCast : 1);
+            var move = b.Intent;
+            var def = b.Enemy.Def;
+            var encounter = Rules.EncounterOf(def);
+            double duration = def.Tower != null && move.Heal > 0 ? encounter.Cast :
+                encounter.Moves.TryGetValue(move.Name, out double time) ? time :
+                move.Windup != null || move.Power == 0 ? Rules.QuickCast : encounter.Cast;
+            return RunStage == null ? duration : duration * RunStage.Def.Cast * (IsSmall(def) ? Stream.SmallCast : 1);
         }
 
-        void FinishCast()
+        void StartCast() => CastTime = CastLength(Battle);
+
+        // The front uses Cast and CastTime as usual, including moves that delay or interrupt it.
+        // A follower owns its clock from departure. Promotion transfers it without a fresh wind-up.
+        sealed class AttackClock
         {
-            Cast -= CastTime;
+            public double Cast, Period, Walk;
+        }
+        readonly Dictionary<Battle, AttackClock> attacks = new Dictionary<Battle, AttackClock>();
+        bool counterDealt;
+
+        void JoinStream(Battle b, int together)
+        {
+            attacks[b] = new AttackClock { Cast = -together * Stream.Stagger, Period = CastLength(b) };
+        }
+
+        public double SpeedOf(Battle b) => b == Battle ? CastSpeed : Math.Max(.1, 1 + BlockMod(b, "enemy", s => s.Cast));
+        public double PeriodOf(Battle b) => b == Battle ? CastTime : attacks[b].Period;
+        public double CastOf(Battle b) => b == Battle ? Cast : attacks[b].Cast;
+        public double SecondsTo(Battle b) => b == Battle ? UntilHit : (PeriodOf(b) - CastOf(b)) / SpeedOf(b);
+        public double ApproachOf(Battle b) => attacks.TryGetValue(b, out var a) ? a.Walk : 1;
+
+        // The next damaging attack sets the Defend cue, even if the front is slower or buffing.
+        public Battle NextAttacker
+        {
+            get
+            {
+                if (RunStage == null || Over) return Battle;
+                Battle soonest = null;
+                double seconds = double.PositiveInfinity;
+                foreach (var b in line)
+                {
+                    if (b.Intent.Power <= 0 || !OnScreen(b)) continue;
+                    double due = SecondsTo(b);
+                    if (due < seconds) { seconds = due; soonest = b; }
+                }
+                return soonest ?? Battle;
+            }
+        }
+
+        void AdvanceAttack(Battle b, int place, double dt)
+        {
+            double elapsed = dt * SpeedOf(b);
+            double period = PeriodOf(b);
+            double progress = CastOf(b) + elapsed;
+            if (RunStage != null)
+            {
+                var a = attacks[b];
+                a.Walk = Math.Min(1, a.Walk + elapsed / Math.Min(Stream.Approach, period));
+                if (progress + Epsilon >= period && !OnScreen(b)) progress = 0;
+            }
+            bool due = progress + Epsilon >= period;
+            if (due) progress -= period;
+            if (place == 0) Cast = progress;
+            else attacks[b].Cast = progress;
+            if (!due) return;
             Casts++;
-            var move = Battle.Intent;
+            var move = b.Intent;
             bool clean = move.Power > 0 && Cover > 0;
             int first = Events.Count;
-            var result = Battle.BlockCast(Events, Cover > 0 || Shield > 0, Guard > 0 ? GuardFactor : 1);
+            var result = b.BlockCast(Events, Cover > 0 || Shield > 0, Guard > 0 ? GuardFactor : 1);
+            for (int j = first; j < Events.Count; j++) Events[j].Place = place;
             if (move.Name == "Root Crush") { Crushes++; if (clean || Shield > 0) Blocked++; }
             if (result.Kind == "hit") Guard = 0;
-            if (clean)
+            if (clean && RunStage != null)
             {
+                attacks[b].Walk = 0;
+                Events.Add(new BattleEvent { Kind = "repel", Place = place });
+            }
+            if (clean && (RunStage == null || !counterDealt))
+            {
+                counterDealt = true;
                 Clean++;
                 if (Link?.Rule == "parry") saved = true;
                 Rest = Math.Max(0, Rest - Rules.CleanRest);
@@ -601,7 +668,8 @@ namespace Drakepg.Rules
                 }
             }
             Track(first);
-            StartCast();
+            if (place == 0) StartCast();
+            else attacks[b].Period = CastLength(b);
         }
 
         // Monsters come into sight from past the edge until BlockData.Sight stand behind the one in front. Each gets its own
@@ -622,7 +690,12 @@ namespace Drakepg.Rules
             line.Add(b);
             // The opening: one setting out once the fight runs is past the right edge for Stream.Unseen s (the start's line
             // stands on screen from the first frame).
-            if (RunStage != null && !opening) outAt[b] = Time;
+            if (RunStage != null)
+            {
+                int together = opening ? line.Count - 1 : outAt.Values.Count(t => t == Time);
+                JoinStream(b, together);
+                if (!opening) outAt[b] = Time;
+            }
             if (shown) Events.Add(new BattleEvent { Kind = "sight", Place = line.Count - 1, Move = def.Name, MoveId = def.Id,
                 Left = Chain.Count - Beaten });
             if (RunStage != null) setOut = nextIn < Chain.Count ? GapBefore(nextIn) : 0;
@@ -667,18 +740,8 @@ namespace Drakepg.Rules
         {
             setOut = Math.Max(0, setOut - dt);
             while (nextIn < Chain.Count && line.Count < Stream.Cap && (setOut <= Epsilon || line.Count < Stream.Least)
-                   && (Spawns == null || IsSmall(Chain[nextIn]) || line.Count(b => !IsSmall(b.Enemy.Def)) < Stream.Bigs)
-                   && !PackWaits())
+                   && (Spawns == null || IsSmall(Chain[nextIn]) || line.Count(b => !IsSmall(b.Enemy.Def)) < Stream.Bigs))
                 SetOut(true);
-        }
-
-        // A pack (its first one) waits while a big one stands in front with more than Stream.PackAt of its HP, so it arrives as
-        // that one goes down and comes to the front itself, instead of being cut down behind it by the blows aimed at it.
-        bool PackWaits()
-        {
-            if (Spawns == null || Stream.PackAt <= 0 || nextIn >= Spawns.Count || !Spawns[nextIn].Small) return false;
-            if (nextIn > 0 && Spawns[nextIn - 1].Small) return false;
-            return !IsSmall(Enemy.Def) && Enemy.Hp > Enemy.MaxHp * Stream.PackAt;
         }
 
         void Killed(Battle b)
@@ -686,6 +749,7 @@ namespace Drakepg.Rules
             Kills.Add((IndexOf(b.Enemy.Def), cause, touches.TryGetValue(b, out int t) ? t : 0, Real, Math.Max(0, line.IndexOf(b)), OnScreen(b)));
             touches.Remove(b);
             outAt.Remove(b);
+            attacks.Remove(b);
         }
 
         // Monsters down: one behind the front counts as beaten at once and the line closes up ("fell", at its place); the one
@@ -727,13 +791,13 @@ namespace Drakepg.Rules
             if (RunStage != null)
             {
                 // The opening: the next one is already on its way and takes the front where it stands (one sets out at once
-                // when none is). No walk-in: it can be hit now, and its cast starts now.
+                // when none is). Its walk and attack continue from where they were.
                 if (line.Count == 0) SetOut(true);
                 Battle = line[0];
                 SecondHalf = false;
                 WalkIn = WalkDuration = 0;
-                Cast = 0;
-                StartCast();
+                Cast = attacks[Battle].Cast;
+                CastTime = attacks[Battle].Period;
                 Events.Add(new BattleEvent { Kind = "next", Move = Enemy.Def.Name, MoveId = Enemy.Def.Id, Left = Chain.Count - Beaten });
                 Arrive(true);
                 return true;
@@ -749,7 +813,7 @@ namespace Drakepg.Rules
             return true;
         }
 
-        // The monster in front starts: its clock, and its starting statuses (a twist's) timed from now.
+        // Start tracking time in front and any held twist statuses. Stream attackers keep their own clocks.
         void Arrive(bool shown)
         {
             arrivedReal = Real;
@@ -971,8 +1035,8 @@ namespace Drakepg.Rules
             }
             if (!Walking)
             {
-                Cast += dt * CastSpeed;
-                if (Cast + Epsilon >= CastTime) FinishCast();
+                int attackers = RunStage == null ? 1 : line.Count;
+                for (int i = 0; i < attackers && !Over; i++) AdvanceAttack(line[i], i, dt);
                 Fell();
             }
             Cover = Down(Cover, dt);
