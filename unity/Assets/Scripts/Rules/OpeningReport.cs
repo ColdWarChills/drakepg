@@ -484,13 +484,13 @@ namespace Drakepg.Rules
         /// Impling stays on the turn-based fight (BlockMain.OldFightReason, "it runs away").
         /// </summary>
         public static string Others(int runs = 100, uint seedBase = 80000, string onlyZone = null, bool bridge = true, bool byMonster = false,
-            bool mimic = true)
+            bool mimic = true, Player hero = null)
         {
             var text = new StringBuilder();
-            var start = Arrival(BlockBot.Style.Plain, 49000, bridge);
+            var start = hero ?? Arrival(BlockBot.Style.Plain, 49000, bridge);
             var fast = Db.Data.Blocks.Stream.Fast;
             text.AppendLine(FormattableString.Invariant($"Elites and mimics on the quick feed: the arrival hero L{start.Level} {start.MaxHp}hp {Books(start)}, own gear, plain bot, {runs} a row, seeds {seedBase}; eliteHp {fast?.EliteHp ?? 1}."));
-            text.AppendLine("Zone             Fight                              Won%    Sec  HPlost%  Pots  Mons");
+            text.AppendLine("Zone             Fight                              Won%    Sec  HPlost%  Pots  Mons  Front s");
             foreach (string zone in Db.Data.Blocks.Stream.Patrols.Keys)
             {
                 if (onlyZone != null && zone != onlyZone) continue;
@@ -506,34 +506,36 @@ namespace Drakepg.Rules
                 var per = new Dictionary<string, double[]>();
                 foreach (var (name, make) in fights)
                 {
-                    double won = 0, secs = 0, lost = 0, mons = 0, pots = 0;
+                    double won = 0, secs = 0, lost = 0, mons = 0, pots = 0, front = 0;
                     for (uint i = 0; i < runs; i++)
                     {
                         uint seed = seedBase + i * 37;
-                        var hero = Copy(start);
+                        var h = Copy(start);
                         var m = make(seed);
-                        var f = PlayMap(hero, m, zone, room, BlockBot.Style.Plain, seed, DrinkBelow);
-                        double l = Math.Max(0, hero.MaxHp - hero.Hp) / hero.MaxHp;
+                        var f = PlayMap(h, m, zone, room, BlockBot.Style.Plain, seed, DrinkBelow);
+                        double l = Math.Max(0, h.MaxHp - h.Hp) / h.MaxHp;
                         if (f.Won) won++;
                         secs += f.Real;
                         lost += l;
                         pots += f.Drunk;
                         mons += f.Chain.Count;
+                        double first = f.MonsterSeconds.Count > 0 ? f.MonsterSeconds[0] : f.Real;
+                        front += first;
                         if (m.Elite != null)
                         {
                             string id = m.Name.Substring(m.Name.IndexOf(' ') + 1);
-                            if (!per.TryGetValue(id, out var row)) per[id] = row = new double[5];
-                            row[0]++; row[1] += f.Won ? 1 : 0; row[2] += f.Real; row[3] += l; row[4] += f.Drunk;
+                            if (!per.TryGetValue(id, out var row)) per[id] = row = new double[6];
+                            row[0]++; row[1] += f.Won ? 1 : 0; row[2] += f.Real; row[3] += l; row[4] += f.Drunk; row[5] += first;
                         }
                     }
-                    text.AppendFormat(CultureInfo.InvariantCulture, "{0,-16} {1,-34} {2,5} {3,6:F1} {4,8} {5,5:F2} {6,5:F1}\n",
-                        zone, name, Pct(won, runs, "F1"), secs / runs, Pct(lost, runs), pots / runs, mons / runs);
+                    text.AppendFormat(CultureInfo.InvariantCulture, "{0,-16} {1,-34} {2,5} {3,6:F1} {4,8} {5,5:F2} {6,5:F1} {7,7:F1}\n",
+                        zone, name, Pct(won, runs, "F1"), secs / runs, Pct(lost, runs), pots / runs, mons / runs, front / runs);
                 }
                 if (byMonster)
                     foreach (var kv in per.OrderBy(kv => kv.Key))
-                        text.AppendFormat(CultureInfo.InvariantCulture, "{0,-16} {1,-34} {2,5} {3,6:F1} {4,8} {5,5:F2}   n {6}\n",
+                        text.AppendFormat(CultureInfo.InvariantCulture, "{0,-16} {1,-34} {2,5} {3,6:F1} {4,8} {5,5:F2}   n {6}  front {7:F1}\n",
                             zone, "  Elite " + kv.Key, Pct(kv.Value[1], kv.Value[0], "F1"), kv.Value[2] / kv.Value[0], Pct(kv.Value[3], kv.Value[0]),
-                            kv.Value[4] / kv.Value[0], kv.Value[0]);
+                            kv.Value[4] / kv.Value[0], kv.Value[0], kv.Value[5] / kv.Value[0]);
             }
             return text.ToString();
         }

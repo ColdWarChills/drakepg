@@ -135,29 +135,18 @@ The cause is the quick block feed every fight has once Thornwood is cleared (`Fa
 
 `BlockMain.Start` scales a story boss's HP and damage by `stream.fast` only when the opening is cleared (the mage's quick feed) and only for a boss (not a gate guard, an Elite or a patrol); the monster's data stays. Tried on the way: HP 4.5 with damage 1.2 gave 67.5 / 75%, damage 1.5 gave 49 / 61%, HP 4 with damage 1.1 gave 77 / 85% (80 fights each, then 200 for the last). Damage moves the two levels together, so level 4 stays a little over 70 (about 80) to keep level 5 near 95. Warrior and rogue fight on the slow feed: the warrior row (the bots' chapter 1 hero, Pocket, 200 fights, seeds 40000) is 57/200 won, 54.684 s, 2133 HP left in all at level 4 and 111/200, 53.312 s, 5628 at level 5, the same to the digit before and after.
 
-**Elites under the quick feed** (`stream.fast` `eliteHp` 9, `eliteDamage` 1.5; plain bot, 200 fights a cell, seeds 80000; the arrival hero in his own gear)
+**Elites under the quick feed** (`stream.fast` `eliteHp` 3, `eliteDamage` 1.25; plain bot, 100 fights a cell, seeds 80000; own gear)
 
-Once Thornwood is cleared an Elite met in a zone with a patrol leads that patrol (the same waves, gaps and casts), its HP x `eliteHp` and its damage x `eliteDamage` on top of its map numbers; where a zone has no patrol it gets the same scale alone. Its affix, its own XP and gold (it is the only one that pays), its loot and its pick of three stay; mimics, chests, lesson fights and the Lucky Impling are untouched. HP alone did not do it: at `eliteHp` 14 the Thornwood Elites were 22-33 s and still 100% won (27-35% lost), so a shared damage number was added (the boss's own pair has the same shape).
+Once Thornwood is cleared an Elite met in a zone with a patrol leads that patrol (the same waves, gaps and casts), its HP x `eliteHp` times its monster's own share of the patrol's leader scale (`leaderHp / hp`: the Ash Imp, which resists Fire fully, 1.5 / 2.5) and its damage x `eliteDamage`; where a zone has no patrol it gets the two scales alone. Its affix, its own XP and gold (the only one that pays), its loot and its pick of three stay; mimics, chests, lesson fights and the Lucky Impling are untouched. `eliteHp` was set down from 4 until the Elite stands in front about 12 s at most (at 4: hulking 15.7 s, the Ash Imp 17.2 s).
 
-| Zone | Hero | hulking | frenzied | warded | venomous | ironhide |
+| Zone, hero | hulking | frenzied | warded | venomous | ironhide | Its patrol, same hero |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
-| Thornwood | L5, books 4 | 99.5%, 21 s, 30% | 100%, 17 s, 26% | 100%, 19 s, 28% | 100%, 17 s, 24% | 100%, 17 s, 23% |
-| Thornwood | L4, books 3 | 99.5%, 24 s, 40% | 99.5%, 18 s, 34% | 99.5%, 21 s, 35% | 99.5%, 18 s, 31% | 100%, 18 s, 31% |
-| Deep Thornwood | L5 | 94.5%, 41 s, 50% | 93.0%, 27 s, 46% | 95.5%, 36 s, 47% | 95.5%, 28 s, 45% | 96.0%, 29 s, 44% |
-| Deep Thornwood | L4 (no Beetle Elite yet) | 88.5%, 46 s, 55% | 93.0%, 31 s, 52% | 87.5%, 42 s, 54% | 91.0%, 31 s, 53% | 95.0%, 34 s, 50% |
-| Bramble Hideout | L5 | 99.0%, 36 s, 47% | 98.5%, 24 s, 43% | 99.0%, 32 s, 45% | 97.5%, 24 s, 42% | 99.0%, 25 s, 41% |
-| Bramble Hideout | L4 | 96.0%, 39 s, 53% | 94.5%, 26 s, 52% | 96.0%, 34 s, 49% | 95.0%, 26 s, 51% | 96.5%, 28 s, 50% |
-| Before (L5, Elite alone) | | 100%, 1.3-4.6 s, 0-1% lost, every affix and zone | | | | |
+| Thornwood, L5 | 100%, 15 s, 10% lost, 7.3 s in front | 100%, 14 s, 6%, 5.0 s | 100%, 15 s, 8%, 6.3 s | 100%, 14 s, 6%, 5.0 s | 100%, 14 s, 7%, 5.1 s | 14 s, 5% |
+| Thornwood, L4 books 2 (who meets it first) | 100%, 17 s, 22%, 8.2 s | 100%, 17 s, 17%, 5.5 s | 100%, 17 s, 22%, 6.9 s | 100%, 17 s, 17%, 5.6 s | 100%, 17 s, 17%, 5.7 s | 16 s, 13% |
+| Deep Thornwood, L5 | 100%, 17 s, 21%, 12.0 s | 100%, 15 s, 12%, 8.2 s | 100%, 16 s, 17%, 10.7 s | 100%, 15 s, 12%, 8.3 s | 100%, 15 s, 13%, 8.8 s | 14 s, 4% |
+| Bramble Hideout, L5 | 100%, 15 s, 21%, 12.2 s | 100%, 15 s, 11%, 8.3 s | 100%, 15 s, 18%, 10.6 s | 100%, 15 s, 11%, 8.4 s | 100%, 15 s, 11%, 8.7 s | 14 s, 5% |
 
-Deep Thornwood L5 on seeds 5000: 94.5 / 94.5 / 96.5 / 94.5 / 97.0%, 27-41 s, 43-48%. Potions 0.1-0.9 a fight at L5, 0.2-1.2 at L4. By the monster met (L5, all affixes): Deep Thornwood's Ash Imp Elite 94.6%, 57 s (it resists Fire fully), its Barkshell Beetle Elite 82.9%, 26 s, 62% lost; Thornwood's Mossling Elite 100%, 16 s, 18%. Deep Thornwood's room as an Elite then 2 patrols, back to back (L5, 100 rooms): 95% cleared, 55% HP left, 0.8 potions.
-
-Checks on the same numbers (40 fights a cell unless said):
-- The hero who really meets Thornwood's Elites (the route hero leaving town, L4, books 2): 92.5-97.5% by affix, 20-25 s, 45-52% lost. Skipping the bridge (L3): 85-90%, 21-26 s, 54-59% lost. So the L5 rows above understate Thornwood; for its first visitor it is in or near the aims.
-- An Elite in a zone without a patrol (Deep Thornwood with its patrol taken away in memory, L5): alone, 100% won, 28-42 s, 28-36% lost. This is what every Elite in a later chapter becomes for the mage (no zone there has a patrol yet); it gets the damage scale too, not HP only.
-- Deep Thornwood by monster and affix (L5, 30 fights a cell): the Elite stays in front for most of the fight (18-68 s of it); the Ash Imp Elite is the long one, 46-72 s a fight (hulking 72 s, warded 71 s, the longest 86 s), as it resists Fire fully; the Barkshell Beetle Elite wins least (83-93%). No fight reached the 600 s cap.
-- An Elite Bandit (hulking) now has 2196 HP, more than the Thornheart's 1980.
-
-Where the aims miss: at L5, 3 of the 15 zone and affix cells meet all three (Deep Thornwood frenzied, venomous, ironhide). Thornwood is 99.5-100% and 17-21 s for the L5 hero (but in the aims for the L4 hero who meets it first); Bramble Hideout is 97.5-99%; Deep Thornwood hulking (+50% HP) and warded (+25 to every resist) run 36-41 s. The misses follow the zone and the monster met more than the affix. "Easier than the Thornheart" does not hold everywhere: Deep hulking (41 s) and the Ash Imp Elite (57 s, 79% at L4) are longer than the boss's 40 s, and the Beetle Elite (82.9% at L5) is harder than his 93%. The Elite carries the fight as the patrols' fat leader did (it is in front 80-95% of the time). Not built: an Elite could take its monster's `leaderHp / hp` share of `eliteHp` (the Ash Imp 0.6), the same Fire-resist reason the patrol number has, no number per affix.
+By the monster met (all affixes): in front 5.0 s (Mossling) to 13.0 s (Deep Thornwood's Ash Imp, 24% lost); the Barkshell Beetle 9.2 s, 18% lost. Every cell is won 100%; the Elite costs 2-5 times a patrol's HP in Deep Thornwood and the Hideout, only a little more in Thornwood (6-10% against 5% at L5, 17-22% against 13% at L4). Raising `eliteDamage` to 1.6 moved HP lost by 1-6 points: the loss comes from the waves behind a short-lived Elite. The Thornheart row is unchanged (79.5% / 93.0%). Tried first and dropped: `eliteHp` 9 with `eliteDamage` 1.5 (87.5-100%, 17-46 s, 23-55% lost) made the Elite a sponge, in front 80-95% of a fight and up to 72 s (the Ash Imp), with more HP than the Thornheart.
 
 The mimic was 2.5-4.3 s and is unchanged (a test checks its line and HP with and without the opening cleared). Warrior and rogue (slow feed, level 4, an Elite Boar of each affix, 100 fights): 100/100, 22.392 s, 11975 HP left and 100/100, 14.609 s, 9667, the same to the digit before and after.
 
@@ -173,7 +162,7 @@ The Lucky Impling is not a block fight (it runs away, so `BlockMain.OldFightReas
 | Deep Thornwood patrol: `hp` 1.65 -> 2.5 (`leaderHp` Ash Imp 1.5), 8 monsters in 3 waves, `every` 4, `cast` 0.5 -> 0.85 | 96% won, 11.6 s, 44% lost (100 fights) | 100%, 16.0 s, 12% lost; its room of 3 100% |
 | Bramble Hideout patrol: `hp` 1.75 -> 2.5, 9 monsters in 3 waves, `followerHp` 1.15, `every` 4, `cast` 0.48 -> 0.7 | 7.0 s, 28% lost (100 fights) | 15.9 s, 17% lost |
 | The Thornheart under the quick feed: `fast.bossHp` 4.5 | 100%, 9-10 s at L4 / L5 | 79.5% / 93%, 40-41 s |
-| Elites under the quick feed: `fast.eliteHp` 9, `eliteDamage` 1.5, leading the patrol | 100%, 1.3-4.6 s alone | 87.5-100%, 17-46 s, 23-55% lost (table above) |
+| Elites under the quick feed: `fast.eliteHp` 3 (times the monster's `leaderHp` share), `eliteDamage` 1.25, leading the patrol | 100%, 1.3-4.6 s alone | 100%, 14-17 s, 6-22% lost, at most about 12 s in front (table above) |
 | (Superseded the same day: one leader at `hp` 15 / 7 / 10) | | 18-20 s, 20-26% lost, the leader most of it |
 
 Not measured: the pick of three each stage clear offers is never taken here (the real hero may carry one more book, perhaps a Special); the book-level sweep is the plain bot only; no person has played these numbers.

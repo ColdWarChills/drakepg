@@ -232,9 +232,12 @@ namespace Drakepg.Rules
                 var gaps = new List<double>();
                 if (!monster.Lucky && zoneId != null && stream.Patrols.TryGetValue(zoneId, out patrol))
                 {
-                    // An Elite takes Fast.EliteHp and EliteDamage alone (it keeps its base id, so LeaderHp must not reach it).
-                    var leader = monster.Elite != null ? Tougher(Scaled(monster, roomId), stream.Fast.EliteHp, stream.Fast.EliteDamage)
-                        : Tougher(Scaled(monster, roomId), patrol.LeaderHp != null && patrol.LeaderHp.TryGetValue(monster.Id, out double own) ? own : patrol.Hp, 1);
+                    // A leader's HP scale: the patrol's Hp, or its monster's own LeaderHp. An Elite takes Fast.EliteHp times its
+                    // monster's share of that (LeaderHp / Hp: an Ash Imp, which shrugs off Fire, leads lighter as an Elite too).
+                    double own = patrol.LeaderHp != null && patrol.LeaderHp.TryGetValue(monster.Id, out double o) ? o : patrol.Hp;
+                    var leader = monster.Elite != null
+                        ? Tougher(Scaled(monster, roomId), stream.Fast.EliteHp * (patrol.Hp > 0 ? own / patrol.Hp : 1), stream.Fast.EliteDamage)
+                        : Tougher(Scaled(monster, roomId), own, 1);
                     line = new List<MonsterDef> { leader };
                     gaps.Add(stream.PackGap);
                     var waves = patrol.AllWaves;

@@ -18610,8 +18610,8 @@
    "fast": {
     "bossHp": 4.5,
     "bossDamage": 1,
-    "eliteHp": 9,
-    "eliteDamage": 1.5
+    "eliteHp": 3,
+    "eliteDamage": 1.25
    },
    "quickGather": 0.42,
    "zoom": 0.76,
