@@ -18548,7 +18548,7 @@
     },
     "thornwood_deep": {
      "hp": 7,
-     "cast": 1.1,
+     "cast": 1.25,
      "followers": [
       "ash_imp",
       "barkshell_beetle",

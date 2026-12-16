@@ -399,7 +399,7 @@ export const BLOCKS = {
     // the plain bot wins 95%+, a fight 15-35 s, about a fifth to a third of his HP.
     patrols: {
       thornwood: { hp: 15, cast: .6, followers: ['mossling', 'thornback_boar', 'mossling'] },
-      thornwood_deep: { hp: 7, cast: 1.1, followers: ['ash_imp', 'barkshell_beetle', 'bramble_bandit', 'ash_imp'] },
+      thornwood_deep: { hp: 7, cast: 1.25, followers: ['ash_imp', 'barkshell_beetle', 'bramble_bandit', 'ash_imp'] },
       bramble_hideout: { hp: 10, cast: .85, followers: ['thornback_boar', 'bramble_bandit', 'thornback_boar', 'bramble_bandit'] },
     },
     // Staff wind-up on a quick follow-up, as a fraction of the full animation.
