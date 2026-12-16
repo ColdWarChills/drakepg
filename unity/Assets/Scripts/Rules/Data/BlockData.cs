@@ -48,6 +48,7 @@ namespace Drakepg.Rules
         public Dictionary<string, BlockStatus> Statuses = new Dictionary<string, BlockStatus>();
         /// <summary>The opening's stream of monsters and its two stages (Rules/OpeningRun.cs).</summary>
         public BlockStream Stream;
+        public BlockDefeat Defeat;
 
         /// <summary>The menu's single fights: those with a room.</summary>
         public IEnumerable<string> Singles => Fights.Where(p => p.Value.Room != null).Select(p => p.Key);
@@ -95,6 +96,14 @@ namespace Drakepg.Rules
         public double[] Through = { 1, .6, .35 };
         public double[][] Far = { new double[] { 1 }, new double[] { 1, .5 }, new double[] { 1, .5, .5 } };
         public double[] FarSpecial = { 1, 1, 1 };
+    }
+
+    /// <summary>
+    /// Dimensions and duration of the paper finish. No effect on battle time or damage.
+    /// </summary>
+    public sealed class BlockDefeat
+    {
+        public float Cut, Tear, SmallTime, Hole, SmallHole, ThrowPx, SmallThrowPx;
     }
 
     /// <summary>

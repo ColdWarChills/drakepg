@@ -101,6 +101,7 @@ namespace Drakepg
             public PaperImpactMesh Stock;
             /// <summary>The hero's blows still on their way to it: its fall waits for them.</summary>
             public readonly Landings Blows = new Landings();
+            public FatalHit Fatal;
             public Fx.StatusLooks Looks;
             public float Scale, Aim, X = Target, Lean, Tilt, Recoil, Knock, Lunge, Squash, Off;
             public float Gather, Reach;
@@ -314,10 +315,7 @@ namespace Drakepg
             }
         }
 
-        // The monster's figure at its place (scaled to fit: an end fight's a size larger), lit by the room, paper when the
-        // shaders run (its old fold always prepared, as every fall can come back to it), with status looks of its own. How it
-        // will fall is settled here, once: with the new looks it folds (the end fight's boss too, as he played it), and its
-        // folding sheet is made now, not on the first blow.
+        // Make the sheet with the figure. It takes creases until the last blow cuts, tears or folds it.
         Foe MakeFoe(MonsterDef def)
         {
             var t = new Foe { Def = def };
@@ -520,6 +518,7 @@ namespace Drakepg
             bool specialCast = false;
             float last = 0;
             bool stepped = false;
+            PaperSweep sweep = null;
             for (int i = 0; i < events.Count; i++)
             {
                 var e = events[i];
@@ -543,6 +542,7 @@ namespace Drakepg
                     case "link": LinkFan(); break;
                     case "special":
                     case "run":
+                        sweep = null;
                         id = e.MoveId;
                         look = LookOf(id);
                         big = e.Left == 3 || e.Kind == "special";
@@ -582,6 +582,7 @@ namespace Drakepg
                             // The weapon's own swing: a dagger's two strikes come one after the other.
                             if (id != "swing")
                             {
+                                sweep = null;
                                 id = "swing"; specialCast = false; runN = 1; look = darts ? DartLook : null; k = 0; Array.Clear(kAt, 0, kAt.Length); big = false; bonus = 0;
                                 // a dart's number is small but for the last of its monster's darts
                                 if (darts) { count = f.Kit.Strikes; for (int p = 0; p < countAt.Length; p++) countAt[p] = f.Kit.Strikes; }
@@ -598,6 +599,9 @@ namespace Drakepg
                         float extraFlight = f.RunStage != null && id == "fire" && look?.OwnFlight == true
                             ? .105f * Mathf.InverseLerp(240, 540, foe.X - HeroAt) : 0;
                         delay += extraFlight;
+                        if (!end && Printed && BlockLooks.Kill == BlockLooks.DefaultKill && e.Kind == "hit" && !e.Absorbed
+                            && e.Damage > 0 && on.Battle?.Enemy.Hp <= 0)
+                            MarkDefeat(on, e, id, ref sweep);
                         var blow = new Blow { Kind = id, Special = specialCast, N = runN, K = kp, Count = pl == 0 ? count : countAt[pl], Big = big, Bonus = bonus, Place = pl, ExtraFlight = extraFlight };
                         if (pl == 0) k++;
                         // Damage not shown landing yet stays on the monster's bar until it does.
@@ -719,6 +723,7 @@ namespace Drakepg
                         break;
                     case "tick":
                         bool foeTick = e.Target == "enemy";
+                        if (foeTick && e.Damage > 0) on.Fatal = null;
                         float tx = foeTick ? on.X : home, ty = foeTick ? on.Aim : chest;
                         if (foeTick && e.Status == "bleed") ShedRibbon(on);
                         Fx.StatusPuff(world, tx, ty, Db.Status(e.Status).Tint ?? 0xff9944);
@@ -1025,8 +1030,7 @@ namespace Drakepg
                 HoldRoad(t);
                 PromoteOpening();
                 Unbar(foe);
-                float w0 = BlockLooks.Old ? Mathf.Min(after, .3f) : after + .02f;
-                Anim.After(w0, () => t.Blows.Then(() => ChainDeath(t), Mathf.Max(.25f, after + .25f - w0)));
+                AfterImpact(t, after);
                 return;
             }
             foe.Walks = true;
@@ -1037,6 +1041,17 @@ namespace Drakepg
             holdLine = Mathf.Max(holdLine, after + .45f);
             // The fall starts once the batch's last blow has landed (a run of five knives at about 0.35 s, a Meteor's rock at
             // 0.55 s), never before; a blow lost to an error is given up a quarter second after it was due.
+            AfterImpact(t, after);
+        }
+
+        void AfterImpact(Foe t, float after)
+        {
+            // Each body waits on its own flyers. The last monster in the line can be several hops away.
+            if (t.Fatal != null)
+            {
+                t.Blows.Then(() => ChainDeath(t), after + .25f);
+                return;
+            }
             float wait = BlockLooks.Old ? Mathf.Min(after, .3f) : after + .02f;
             Anim.After(wait, () => t.Blows.Then(() => ChainDeath(t), Mathf.Max(.25f, after + .25f - wait)));
         }
@@ -1049,8 +1064,13 @@ namespace Drakepg
         {
             if (!BlockLooks.Old && t.Fig != null && t.Fig.Body != null && t.Fig.Body.sprite != null)
             {
+                if (t.Fatal != null && CutMat() != null)
+                {
+                    var cfg = f.Rules.Defeat;
+                    return (t.Fatal.Cut ? cfg.Cut : cfg.Tear) * (t.Fatal.Small ? cfg.SmallTime : 1);
+                }
                 if (t.Stock != null) return PaperImpactMesh.Seconds(quick: false);
-                if (CutMat() != null) return BlockLooks.Kill == 2 ? .55f : .46f;
+                if (CutMat() != null) return BlockLooks.Kill == 2 ? .55f : f.Rules.Defeat.Cut;
             }
             // The old fold and its puff; the body's slump, a pause and its puff.
             return t.Paper != null ? 1.3f : 1.05f;
@@ -1269,9 +1289,8 @@ namespace Drakepg
             t.Looks.Clear("enemy");
             dying.Add(t);
             HoldRoad(t);
-            float wait = BlockLooks.Old ? Mathf.Min(last, .3f) : last + .02f;
-            Anim.After(wait, () => t.Blows.Then(() => ChainDeath(t), Mathf.Max(.25f, last + .25f - wait)));
-            holdLine = Mathf.Max(holdLine, wait + .5f);
+            AfterImpact(t, last);
+            holdLine = Mathf.Max(holdLine, (BlockLooks.Old ? Mathf.Min(last, .3f) : last + .02f) + .5f);
         }
 
         bool lineWarned;

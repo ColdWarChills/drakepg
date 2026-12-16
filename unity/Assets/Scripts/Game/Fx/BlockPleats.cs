@@ -40,7 +40,8 @@ namespace Drakepg
                 Buckle(foe, .98f, fan || cross ? -.52f : .57f);
                 Fx.Dust(world, foe.X + 26, Ground, 9, Design.Depth(Ground) + 1);
             }
-            if (!Printed) return;
+            // On a killing blow the body itself opens in the freeze. Keep the camera beat above.
+            if (!Printed || foe.Fatal != null) return;
             var rays = Shapes.Create(world, center.x, center.y, Fx.OrderFx + 4, "Folded paper");
             int count = cross ? (large ? 12 : 4) : large ? (fan || kind == "frost" ? 12 : 16) : 6;
             float radius = large ? (blow.Special ? 245 : 210) : 117;

@@ -197,14 +197,14 @@ namespace Drakepg
                     Sliver(x + 18, y, .5f, 0xffd27a, 0);
                     Scraps(x + 20, y, BitsOf(t), 4, StrikeCut, 30, 320);
                     Sparks(x + 10, y, 3, StrikeCut, 20, 0xffe08a, 800);
-                    Slit(t, x + 22, y + 2, .45f, 1.1f, .35f, 0x3a1c16);
+                    Slit(t, e, x + 22, y + 2, .45f, 1.1f, .35f, 0x3a1c16);
                     break;
                 case 1:
                     // a double: the cut, then a second one answering it, parallel and lower
                     // two parallel cuts a hand apart across the line of the blow (the second lower, brighter)
                     Core(x + 30, y - 19, .5f);
                     Sliver(x + 30, y - 19, .8f, StrikeGold, 0);
-                    Slit(t, x + 34, y - 17, .62f, 1.6f, 1.2f, 0x3a1c16);
+                    Slit(t, e, x + 34, y - 17, .62f, 1.6f, 1.2f, 0x3a1c16);
                     Scraps(x + 20, y, BitsOf(t), 8, StrikeCut, 34, 420);
                     Sparks(x + 10, y, 5, StrikeCut, 22, 0xffe08a, 1000);
                     Anim.After(.075f, () =>
@@ -212,7 +212,7 @@ namespace Drakepg
                         if (!Beat2(t, b, 0xfff4dc, dir)) return;
                         Core(x + 6, y + 19, .55f, 0xffffff);
                         Sliver(x + 6, y + 19, .95f, 0xfff2c4, 0);
-                        Slit(t, x + 10, y + 21, .7f, 1.8f, 1.2f, 0x3a1c16);
+                        Slit(t, e, x + 10, y + 21, .7f, 1.8f, 1.2f, 0x3a1c16);
                         Sparks(x + 6, y + 19, 6, StrikeCut, 18, 0xffffff, 1150);
                         Sfx.Play("slash");
                     });
@@ -223,7 +223,7 @@ namespace Drakepg
                     Sweep(x + 30, y + 6);
                     Scraps(x + 20, y, BitsOf(t), 18, StrikeCut, 40, 620);
                     Sparks(x + 10, y, 12, StrikeCut, 26, 0xffe08a, 1400, 200);
-                    Slit(t, x + 22, y + 4, 1.25f, 2.4f, 2.6f, 0xc4561a, glow: true);
+                    Slit(t, e, x + 22, y + 4, 1.25f, 2.4f, 2.6f, 0xc4561a, glow: true);
                     GroundGash(t, t.X - 10, 1.05f, 0x5a2a12, 0xffc04a, 2.4f, -4);
                     Sfx.Play("rip");
                     break;
@@ -264,7 +264,7 @@ namespace Drakepg
         }
 
         // A cut left on its body for `life` s: dark (or, `glow`, a burning gold with a pale rim).
-        void Slit(Foe t, float x, float y, float sx, float sy, float life, long color, bool glow = false)
+        void Slit(Foe t, BattleEvent e, float x, float y, float sx, float sy, float life, long color, bool glow = false)
         {
             var mark = new Stuck
             {
@@ -273,6 +273,7 @@ namespace Drakepg
                 Angle = StrikeCut + Random.Range(-4, 4f), Life = life, Sx = sx, Sy = sy,
             };
             Stick(t, mark, x, y);
+            AimDefeat(t, e, new Vector2(x, y), mark.Angle);
         }
 
         // ------------------------------------------------------------------ Guard: upright, planted

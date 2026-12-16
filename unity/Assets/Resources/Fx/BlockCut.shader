@@ -2,7 +2,8 @@
 // zw, in the sprite's object space) with a slightly ragged edge, mode 1 keeps a torn box (_Box: middle xy, half size zw)
 // with a ragged edge all round: a scrap of the picture. Where the cut runs through the picture it shows the paper's pale
 // edge (_RimColor, _RimWidth wide), like cut or torn paper. `_Back` 1 draws the scrap's plain back instead (a fluttering
-// piece turned over). Soft edges by fwidth; premultiplied output.
+// piece turned over). Modes 2 and 3 share the same torn opening: the outside and one wedge of the plug.
+// Soft edges by fwidth; premultiplied output.
 Shader "Drakepg/BlockCut"
 {
     Properties
@@ -14,6 +15,7 @@ Shader "Drakepg/BlockCut"
         [PerRendererData] _AlphaTex ("External Alpha", 2D) = "white" {}
         [PerRendererData] _EnableExternalAlpha ("Enable External Alpha", Float) = 0
         [PerRendererData] _Mode ("Mode", Float) = 0
+        [PerRendererData] _Side ("Side of cut", Float) = 1
         [PerRendererData] _Line ("Line", Vector) = (0,0,0,1)
         [PerRendererData] _Box ("Box", Vector) = (0,0,1,1)
         [PerRendererData] _Jag ("Ragged", Float) = 0.02
@@ -26,7 +28,7 @@ Shader "Drakepg/BlockCut"
 
     SubShader
     {
-        Tags { "Queue"="Transparent" "IgnoreProjector"="True" "RenderType"="Transparent" "PreviewType"="Plane" "CanUseSpriteAtlas"="True" }
+        Tags { "Queue"="Transparent" "IgnoreProjector"="True" "RenderType"="Transparent" "PreviewType"="Plane" "CanUseSpriteAtlas"="True" "DisableBatching"="True" }
         Cull Off
         Lighting Off
         ZWrite Off
@@ -40,7 +42,7 @@ Shader "Drakepg/BlockCut"
             #pragma target 2.0
             #include "UnitySprites.cginc"
 
-            float _Mode, _Jag, _Seed, _RimWidth, _Back;
+            float _Mode, _Side, _Jag, _Seed, _RimWidth, _Back;
             float4 _Line, _Box;
             fixed4 _RimColor, _BackColor;
 
@@ -77,17 +79,34 @@ Shader "Drakepg/BlockCut"
                 if (_Mode < 0.5)
                 {
                     float2 n = normalize(_Line.zw), p = IN.obj - _Line.xy;
-                    s = dot(p, n) + _Jag * ragged(dot(p, float2(-n.y, n.x)), _Jag * 3);
+                    s = _Side * (dot(p, n) + _Jag * ragged(dot(p, float2(-n.y, n.x)), _Jag * 3));
                 }
-                else
+                else if (_Mode < 1.5)
                 {
                     float2 q = abs(IN.obj - _Box.xy) - _Box.zw;
                     float along = (IN.obj.x - _Box.x) * 1.7 + (IN.obj.y - _Box.y) * 2.3;
                     s = -max(q.x, q.y) + _Jag * ragged(along, _Jag * 2.5);
                 }
+                else
+                {
+                    // Broad tears and fine fibres, sampled on the unit circle so there is no seam.
+                    float2 p = (IN.obj - _Box.xy) / _Box.zw;
+                    float radius = length(p);
+                    float2 dir = p / max(radius, 1e-4);
+                    float edge = 1 + .34 * ragged(dot(dir, float2(.76,.65)), .19)
+                                   + .14 * ragged(dot(dir, float2(-.65,.76)), .08);
+                    s = radius - edge;
+                    if (_Mode > 2.5)
+                    {
+                        float2 axis = _Line.zw;
+                        float wedge = dot(p, axis) - abs(dot(p, float2(-axis.y,axis.x)));
+                        s = min(-s, wedge);
+                    }
+                    s *= min(_Box.z, _Box.w);
+                }
                 float aa = max(fwidth(s), 1e-5);
-                float keep = saturate(s / aa + 0.5);
-                float rim = saturate((_RimWidth - s) / aa + 0.5);
+                float keep = smoothstep(-aa, aa, s);
+                float rim = 1 - smoothstep(_RimWidth - aa, _RimWidth + aa, s);
                 fixed4 tex = SampleSpriteTexture(IN.uv);
                 fixed3 rgb = tex.rgb * IN.color.rgb;
                 rgb = lerp(rgb, _RimColor.rgb * lerp(1, IN.color.rgb, 0.4), rim);

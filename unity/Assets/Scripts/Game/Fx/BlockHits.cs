@@ -814,7 +814,7 @@ namespace Drakepg
             // Bits along the blow: paper scraps in its colours and a few hard sparks.
             Scraps(x + 20, y, BitsOf(t), 6 + 5 * s, cut, 34, 380 + 140 * s);
             Sparks(x + 10, y, 4 + 3 * s, cut, 22, 0xffe08a, 900 + 250 * s);
-            MarkCut(t, b, x, y, cut, s);
+            MarkCut(t, e, b, x, y, cut, s);
             // Strike goes through: the sweep carries on down the line from the front's cut
             if (b.Place == 0 && b.K == 0) StrikeCarry(t, b);
         }
@@ -840,12 +840,13 @@ namespace Drakepg
             }
         }
 
-        void MarkCut(Foe t, Blow b, float x, float y, float cut, int s)
+        void MarkCut(Foe t, BattleEvent e, Blow b, float x, float y, float cut, int s)
         {
             // What lingers: the cut left on the body for a moment.
             var mark = new Stuck { R = Take("slit", 0x3a1c16, 1, Fx.OrderFx - 3), Under = Take("slit_rim", 0xfff3dc, 1, Fx.OrderFx - 4), Angle = cut + Random.Range(-6, 6f),
                 Life = .55f, Sx = .55f + .2f * s, Sy = 1.5f + .3f * s };
             Stick(t, mark, x + 26, y + 4);
+            AimDefeat(t, e, new Vector2(x + 26, y + 4), mark.Angle);
             Takes(t, b, 0xfff4dc);
         }
 
@@ -907,9 +908,11 @@ namespace Drakepg
             rib.Look(0xff6a1f, 0xffbf3a, 0xfff3dc, -.45f, .45f, .22f, true, Fx.OrderFx + 2);
             var trail = new List<Vector2>();
             float sc = (1 + .3f * s) * (b.From != null ? .8f : 1), lastEmber = 0;
+            float exitAngle = 0;
             if (b.From == null) Sfx.Play("fireball");
             Fly(from, t, new Vector2(-FoeWidth(t) * .2f, 0), FlightOf(b, BoltFlight + b.ExtraFlight), b.From != null ? 8 : Printed ? 33 + s * 12 : 16, (p, heading, u) =>
             {
+                exitAngle = heading;
                 float flick = 1 + .07f * Mathf.Sin(u * 60);
                 if (bird != null)
                 {
@@ -942,6 +945,7 @@ namespace Drakepg
             }, () =>
             {
                 Give(bolt);
+                AimDefeat(t, e, last, exitAngle);
                 var r = rib;
                 var pts = new List<Vector2>(trail);
                 Anim.Float(0, 1, .08f, v => { if (r.Go != null) r.Set(pts, w => w < v ? 0 : 11 * sc * w * (1 - v)); }, Ease.Linear).OnComplete(() => GiveRibbon(r));
@@ -955,6 +959,15 @@ namespace Drakepg
             float f = FlashOf[s];
             float x = t.X - FoeWidth(t) * .2f, y = t.Aim;
             t.Paper?.Hit(x + 15, y, .3f + .25f * s, "fire");
+            if (t.Fatal?.Hit == e)
+            {
+                // Light the torn edge from behind. A full-size burst hides the hole on a pixie.
+                float span = Mathf.Min(FoeWidth(t), t.Fig.TopY);
+                Core(x, y, t.Fatal.Small ? .14f : .28f, 0xfff0a8);
+                Sheet("Blaze", x, y, span, .2f, Design.Depth(Ground) - 1, -13);
+                Takes(t, b, 0xffe9b0);
+                return;
+            }
             Core(x, y, (Printed ? .47f : .6f) * f, 0xfff0a8);
             if (Printed && e.Damage > 0) BurstPaper(t, x, y, s);
             else ClassicFlame(x, y, f);
@@ -1082,6 +1095,7 @@ namespace Drakepg
 
         void KnifeLand(Foe t, BattleEvent e, Blow b)
         {
+            AimDefeat(t, e, lastAt, lastHeading);
             int s = b.S;
             var at = lastAt;
             float dir = lastHeading;

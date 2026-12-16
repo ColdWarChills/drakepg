@@ -160,6 +160,7 @@ namespace Drakepg
 
         void FrostLand(Foe t, BattleEvent e, Blow b)
         {
+            AimDefeat(t, e, lastAt, lastHeading);
             int s = b.S;
             float fl = FlashOf[s];
             var at = lastAt;
@@ -511,11 +512,20 @@ namespace Drakepg
             float fl = FlashOf[s];
             var at = lastAt;
             t.Paper?.Hit(at.x, at.y, .35f + .3f * s, "wind");
+            if (t.Fatal?.Hit == e && t.Fatal.Small)
+            {
+                AimDefeat(t, e, at, lastHeading);
+                Core(at.x, at.y, .14f, 0xeafff6);
+                Takes(t, b, 0xeafff6);
+                if (b.Place == 0) Sfx.Play("gust");
+                return;
+            }
             Core(at.x, at.y, .42f * fl, 0xeafff6);
             // the cut it leaves on the way through, for a moment
             var mark = new Stuck { R = Take("slit", 0x2c3a30, 1, Fx.OrderFx - 3), Under = Take("slit_rim", 0xf2fff8, 1, Fx.OrderFx - 4), Angle = Random.Range(-6, 2f),
                 Life = .5f, Sx = .7f + .25f * s, Sy = 1.2f + .3f * s };
             Stick(t, mark, at.x + 10, at.y);
+            AimDefeat(t, e, at + Vector2.right * 10, mark.Angle);
             // Bits: the monster's paper blown off to the right, hard lines along the gust.
             Scraps(at.x + 20, at.y, BitsOf(t), 6 + 6 * s, -6, 16, 620 + 200 * s);
             Sparks(at.x, at.y, 4 + 3 * s, 0, 5, 0xd8fff0, 1300 + 200 * s, 120);
@@ -1219,6 +1229,7 @@ namespace Drakepg
             long pay = e.Payoff == "poison" ? Blot : e.Payoff != null ? 0xff9a4d : 0;
             float f = FlashOf[s] * (pay != 0 ? 1.4f : 1);
             float x = t.X - FoeWidth(t) * .16f, y = t.Aim - 4;
+            AimDefeat(t, e, new Vector2(x + 26, y + 2), 34);
             t.Paper?.Hit(x + 20, y, (.3f + .2f * s) * (pay != 0 ? 1.4f : 1), e.Element);
             Core(x + 10, y, .5f * f, pay != 0 ? 0xfff0d0 : 0xfff3c8);
             Stroke(x, y, 34, f, pay != 0 ? pay : 0xffb93a);

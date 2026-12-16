@@ -119,6 +119,7 @@ namespace Drakepg
         // It goes in: a small flash and a few scraps, the monster nudged; the dart stays a moment, quivering.
         void DartLand(Foe t, BattleEvent e, Blow b)
         {
+            AimDefeat(t, e, lastAt, lastHeading);
             var at = lastAt;
             float dir = lastHeading, c = Mathf.Cos(dir * Mathf.Deg2Rad), s = Mathf.Sin(dir * Mathf.Deg2Rad);
             t.Paper?.Hit(at.x + 8, at.y, .12f, e.Element);

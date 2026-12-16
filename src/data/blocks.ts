@@ -304,6 +304,9 @@ export const BLOCKS = {
     { id: 'scouts_horn', name: "Scout's Horn", icon: 'more', text: 'Every stop opens with a pair of your first kind.', extra: 2 },
     { id: 'echo_stone', name: 'Echo Stone', icon: 'mark', text: 'After a run of 3, the next block is the same kind.', rule: 'echo' },
   ],
+  // Paper defeats, visual only. Seconds, hole radius as a fraction of the shorter side,
+  // and forward travel in design pixels. The smaller pieces clear the next body's path sooner.
+  defeat: { cut: 0.46, tear: 0.53, smallTime: 0.76, hole: 0.24, smallHole: 0.31, throwPx: 184, smallThrowPx: 114 },
   // The opening (Rules/OpeningRun.cs): two stages the game starts in, played by a fixed mage (Heartwood Staff; Fire, Wind,
   // Frost). Not the line rules above: monsters stream in. Each sets out far past the right edge and is in the line (hit by
   // through and far shots, by place) from then on; the line holds at most `cap` (the front one and those on the way). The

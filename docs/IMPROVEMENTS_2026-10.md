@@ -1596,3 +1596,15 @@ EditMode 489 / 489. The story game and its save are untouched. Everything he can
 - The sight of the boar meeting the shield works. I would watch the short wait after kills before adding anything to town.
 - All 152 selected Edit Mode tests passed across the block suites, BootSplash and OpeningRun. Pause → Title, a loss and Retry also worked in Play Mode.
 - No town build choices or wave rewards yet. Human replay interest is not checked.
+
+## 2026-12-16 · Paper defeats in the opening stream
+
+- Wind splits the print along its cut. The two halves lift apart, slide and fall flat.
+- Fire tears a soft hole and throws four pieces of the monster’s own picture along the shot.
+- The flash sits behind the tear so the hole stays visible on small targets.
+- Each body falls on its own hit. One moving stroke connects the kills from the same attack.
+- Blunt blows, damage over time and the final boss keep their fold.
+- Tune the fall, hole and throw in `src/data/blocks.ts` under `defeat`, then run `npm run export-data`.
+- In Unity Play, the Wind single and Fire pair each dropped two opening pixies. The third stayed up.
+- All 30 focused EditMode tests passed across OpeningRun, BlockLine and BlockLanding.
+- Larger targets, the bridge and replay feel were not checked in this pass. Balance is unchanged.
