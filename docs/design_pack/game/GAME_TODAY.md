@@ -1,32 +1,44 @@
 # The game today
 
-Last checked: 2026-12-16 with the new draw clock and map fight routing. The original campaign notes use a9cdf32c.
+Last checked: 2026-12-16 against the mage opening, progression, Spire results and map routing.
 [Direction](DESIGN.md) · [Plan](PLAN.md) · [Review and waves](OPEN_QUESTIONS.md).
 
 ## 1. What opens on Play
 
-- A new mage starts at level 5 because `OpeningRun.NewMage` uses `BlockFight.Starter`. Thornwood’s map zone recommends levels 1–3.
+- The mage starts at level 1 with 74 HP. Thornwood’s map zone recommends levels 1–3.
 - The first play starts the clock. Later launches resume the mage’s last room.
 - Fire, Wind, Frost, the Heartwood Staff and Board Firestorm. The opening deal repeats on Retry.
 - Thornwood and the bridge use two original Qwen panoramas. The camera shows 32% more road at the same UI size.
 - Each stage sends 18 monsters. Retry resets HP, potions and the deal. Session records stay in memory.
 - First clears pay the roster’s XP and midpoint gold, plus a book pick or extra gold when the pool runs out.
 - Thornwood pays 284 XP and 112 gold. The bridge pays 441 XP and 176 gold. Replays pay nothing.
-- In Brindlemoor choose a perk, equip books in Blocks, start the bridge or take a quest from Elder Maren.
+- First clears alone give level 3 after Thornwood and level 4 after the bridge. The first perk opens at 4.
+- In Brindlemoor open Blocks → Spell paths, equip books, start the bridge or take a quest from Elder Maren.
 - The new mage keeps fast draws and immediate presses in world block fights. Ordinary packs attack independently and pay once.
 - Up to five close in and attack independently. Piercing hits can hurt unseen monsters down to 1 HP.
 - The bar shows the next attack. Defend pushes back each attacker it catches and deals up to two blocks once.
 - Unity moves the painted parts of each monster. Legs bend with distance, wings flap and the attack follows the cast bar.
 - The paper shader adds a light cut edge and a warm shadow. Devices without render texture copying keep the original sprite.
-- Small monsters have 5–44 HP and big ones 290–390. Small ones take 60% of their stage’s usual cast time.
+- Thornwood has 9–30 HP minions and 150–200 HP leaders. The bridge has 14–46 and 215–275.
 - Groups fire on press. The base draw takes 0.5 s of fight time on both stages and in block fights after Thornwood.
 - Emptying the row keeps the next draw on schedule. A timed Defend against a pack can add two blocks at once.
-- See `Rules/OpeningRun.cs`, `BlockFight.cs`, `BlockOpening.cs` and `BlockBattleScreen.cs`.
+- Thornwood, Deep Thornwood and Bramble Hideout give the returning mage three waves with a regular or Elite leader.
+- The Thornheart has ×4.5 HP on the quick feed. The later four story bosses use turns and skip this multiplier.
+- See `Rules/OpeningRun.cs`, `BlockMain.cs`, `BlockFight.cs` and `BlockBattleScreen.cs`.
+
+### A book keeps its level and path when moved or shelved
+
+- All 24 ordinary blocks have an equipped passive and two paths. Specials do not train.
+- A win trains each book played once. In turns it trains all three equipped books. Opening replays give no progress.
+- Levels 1–5 need 0, 1, 4, 10 and 20 wins. Switch paths freely in town from book level 2.
+- Fire, Wind and Frost change behaviour as they level. Other books gain strength. The five steps show on Spell paths.
+- Spire victories show book gains beside the floor rewards. Choosing Train gives separate hero XP and marks.
+- See `src/data/blocks.ts` under `training`, `Rules/SpellProgress.cs` and `BlockFight.Spells.cs`.
 
 ### Title via Pause before the first clear, the town menu or `-title`
 
 - A single-hero PC RPG in Unity 6 with cut-paper art. Steam is the plan.
-- **Continue mage** loads the new slot. **New Game / Continue** use the original slot with Warrior, Mage and Rogue.
+- **Continue mage** loads the level 1 campaign. **Previous mage** opens the earlier mage. **New Game / Continue** use the original slot.
 - **Try builds** is separate practice. Each class can try the nine combo weapons against the Bog Lurker with a staged opening. No campaign pay or save.
 - **Road test** in the editor is separate too. It has mixed lines, tiers and a camp. The `-blocks` title calls this Block fight.
 - See `Game/Screens/TitleScreen.cs`, `Game/Core/BlockMode.cs`, `Rules/BuildTrial.cs` and `Rules/BlockRoad.cs`.
@@ -131,7 +143,7 @@ Last checked: 2026-12-16 with the new draw clock and map fight routing. The orig
 
 - One pinned hero doll across classes. Thirteen rooms specify paper layers. Others use backdrops.
 - Run tiles fly and fuse. Paper hits, stuck knives and death folds are built. Lit Fireball is a trial switch, off by default.
-- **Decided** in PLANS · Replace the remaining turns, keep one hero, farm over time, finish at max level and the last boss.
+- **Decided** in PLANS · Keep both fights for now, keep one hero, farm over time, finish at max level and the last boss.
 - **Decided** · Character creation with man or woman and different head, hair and skin. New Game still asks for name and class.
 - **Proposed** · The 62-book list, shared books and Shortbow in `BOOKS_SPEC.md`. Its reach notes predate the line.
 - Read `docs/PLANS.md` by topic for decisions. Earlier turn-based balance tables and the six-slot fight plan do not describe this build.

@@ -1,6 +1,6 @@
 # What the designer wants and likes
 
-Last checked: 2026-12-16 after the mage playtest on the map.
+Last checked: 2026-12-16 after the decision on spell growth and both combat systems.
 
 Dated quotes kept as recorded. "Claude's reading" marks an interpretation.
 The original pack attributes "proven, better, new", "simple, clean", "early game should be easy", "All look heavily AI" and the two control quotes to private notes. Originals not checked.
@@ -13,9 +13,9 @@ The original pack attributes "proven, better, new", "simple, clean", "early game
 ## Direction
 
 - Feedback 2026-12-16. The blocks arrive so fast that he watches the row and misses the fight.
-- He enjoyed both combat systems. Whether to keep both is open.
+- Decided 2026-12-16. Keep both fights for now. Start the mage at level 1 and rebalance the fights.
 - He wants the feel of a team where each member does one thing well.
-- His idea to try is levelling the spell on a block by using it, with a choice of stronger effects.
+- Decided 2026-12-16. Give the spells on the blocks their own passives, levels and paths chosen in town.
 - At level 5 he beat level 1 enemies without taking damage.
 
 - Decided 2026-12-16. Let monsters pile up and attack together if the player is slow.

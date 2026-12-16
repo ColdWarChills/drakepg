@@ -1,6 +1,6 @@
 # Design review and open calls
 
-Last checked: 2026-12-16 after the draw change. The original campaign review uses a9cdf32c.
+Last checked: 2026-12-16 with the level 1 opening and three-wave patrols. The original campaign review uses a9cdf32c.
 The mage now reaches Brindlemoor from Thornwood. [Play the waves](PLAN.md#1-play-the-fixed-waves) from Boot.
 Check whether a player can read the next attacker in the pile and explain a change of build before the bridge.
 I ran both stages in Unity with scripted input. Voluntary retries, sales and returns are not checked.
@@ -23,12 +23,12 @@ These are risks in order. All picks are proposals. The designer decides.
 
 ## 2. Reach matters least where the best rewards are
 
-- Normal map lines split one monster into copies. After Thornwood they can attack together, if they live long enough.
-- The level 5 mage cleared two Mosslings in one second. Their first attack was due at 7.2 s.
+- Originally a normal map line split one monster into copies. In the first three patrol zones the mage now meets mixed waves.
+- Before patrols the level 5 mage cleared two Mosslings in one second. Their first attack was due at 7.2 s.
 - The same kit at level 1 did it too. Both checks used the rules, seed 7 and leftmost presses every quarter second.
-- My pick is a mixed patrol with one threat that lives through the opening hand. Keep weak return visits quick.
+- My pick is to compare both Wind paths in Deep Thornwood. Does one stop a blow that the other lets through?
 - Rear HP and statuses matter, but the front's status decides the damage payoff even behind it. See `BlockFight.Resolve`.
-- Elites, bosses and every Spire floor are solo. Reach loses much of its value in the fights that pay for builds.
+- Elites now lead patrols there. Bosses and Spire floors are solo. Reach loses much of its value in those fights.
 - A player who learned to line up three kills now needs a reason to hold the same blocks against one foe.
 - A triple or Special already interrupts Spire heals. A damaging one can crack a shell.
 - Root Crush asks for timing. Defend sits outside the row and can earn fresh blocks in a pack.
@@ -52,7 +52,7 @@ These are risks in order. All picks are proposals. The designer decides.
 - The Spire already previews the featured drop, lets you equip it on the result and offers Hunt again. See `TowerPanel` and `ResultScreen.Spire`.
 - Floor 3 features Briar Fang. The guaranteed weapon choices on first clears of 5 and 10 are Heartwood Staff and Thornheart Blade.
 - For a Mage hunting the dagger, more marks can buy gear or a cache. The Warden never sells that dagger directly.
-- The map then sends that build back to turns for the later story bosses. This breaks the practice loop at the payoff.
+- The later story bosses use turns. Passives and path bonuses carry over. The row and pack effects have no direct use there.
 - **Mechanisms** · Self-set goals, `fixed/pincus-katkoff.md` [article], and repeated action with feedback, `fixed/narrative-and-content.md` [designer opinion].
 - **Pick** · Pin the weapon and let marks finish a bad streak. Take it back to a boss that rewards the new play.
 - Watch the long tail. At level 49 from zero XP, level 50 costs 17,150 XP. Floor 30 pays 827 plus 414 if training is chosen.

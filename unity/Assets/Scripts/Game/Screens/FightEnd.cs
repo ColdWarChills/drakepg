@@ -43,7 +43,6 @@ namespace Drakepg
             }
             GameRoot.I.Go(new ResultScreen(new BattleResult
             {
-                SpellGains = battle.Spells?.Result,
                 SpellBooks = battle.Spells?.Gains.ToList() ?? new List<SpellGain>(),
                 Outcome = won ? "victory" : "defeat", MonsterName = monster.Name, Rewards = new Rewards(), Lost = clear?.Lost ?? new List<ItemGrant>(), Back = arrival,
                 Tower = new TowerOutcome { Floor = back.TowerFloor, Hunt = hunt, Twists = monster.Tower.Twists },
@@ -93,7 +92,6 @@ namespace Drakepg
                     var newSkills = blocks ? new List<string>() : player.SkillsLearnedSince(levelBefore).Select(s => s.Name).ToList();
                     var result = new BattleResult
                     {
-                        SpellGains = battle.Spells?.Result,
                         SpellBooks = battle.Spells?.Gains.ToList() ?? new List<SpellGain>(),
                         Outcome = "victory", MonsterName = monsterName, Rewards = rewards, Lost = win.Lost, LevelsGained = win.LevelsGained, NewSkills = newSkills,
                         Quests = quests, Back = backTo, Before = before, FirstKill = firstKill,

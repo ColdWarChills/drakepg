@@ -342,6 +342,8 @@ namespace Drakepg.Tests
             Assert.IsTrue(f.Over);
             Assert.IsFalse(f.Won);
             f.Battle.BlockEnd();
+            Assert.AreEqual("defeat", f.Battle.State);
+            Assert.IsNull(f.Battle.Rewards);
             Assert.IsEmpty(BlockBooks.State(p).Progress);
             p.RestoreFull();
             var fled = Patrol();
@@ -349,6 +351,24 @@ namespace Drakepg.Tests
             fled.Battle.BlockFled();
             Assert.IsTrue(fled.Battle.BlockEnd());
             Assert.IsEmpty(BlockBooks.State(p).Progress);
+        }
+
+        [Test]
+        public void SimultaneousBossKnockoutPaysNothingAndCountsOneLoss()
+        {
+            var boss = Db.Monster("thornheart");
+            var f = BlockMain.Start(p, boss, "thornheart_hollow", "thornheart_hollow", new Mulberry32(7), true, out _);
+            f.Advance(0, false);
+            Play(f, 1);
+            f.Enemy.Hp = p.Data.Hp = 0;
+            Assert.IsTrue(f.Over);
+            Assert.IsFalse(f.Won);
+            Assert.IsTrue(f.Battle.BlockEnd());
+            Assert.IsTrue(f.Battle.BlockEnd());
+            Assert.AreEqual("defeat", f.Battle.State);
+            Assert.IsNull(f.Battle.Rewards);
+            Assert.AreEqual(1, p.Data.BossGrit[boss.Id]);
+            Assert.IsEmpty(f.Battle.Spells.Gains);
         }
 
         [Test]

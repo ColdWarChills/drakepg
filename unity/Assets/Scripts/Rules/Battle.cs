@@ -781,7 +781,8 @@ namespace Drakepg.Rules
             var id = Enemy.Def.Id;
             // Tower bosses are an exam: no grit either way.
             var gritBoss = Enemy.Def.Boss && Enemy.Def.Tower == null;
-            if (Enemy.Hp <= 0)
+            // A simultaneous knockout is a loss, even if a different foe in the line is still alive.
+            if (Enemy.Hp <= 0 && !Player.IsDead)
             {
                 events.Add(new BattleEvent { Kind = "defeated", Side = "enemy" });
                 State = "victory";

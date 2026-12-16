@@ -766,7 +766,8 @@ namespace Drakepg.Rules
         // in front is counted and dropped with its statuses, the line steps up and the next walks in ("next"), or the line is won.
         bool Fell()
         {
-            if (Won) return false;
+            // Both sides can fall in one step. Do not advance the line or pay a win after the hero falls.
+            if (Over) return false;
             Deaths();
             bool any = false;
             for (int i = line.Count - 1; i >= 1; i--)

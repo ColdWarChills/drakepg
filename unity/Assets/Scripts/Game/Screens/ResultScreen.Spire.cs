@@ -91,6 +91,14 @@ namespace Drakepg
                 Anim.Float(fill.style.width.value.value, goal, .34f, v => fill.style.width = v);
             }
             Progress();
+            // Leave all three loot offers in place. The books stay visible after taking a reward.
+            const float bookWidth = 232;
+            float bookH = SpellGainRow.Height(data.SpellBooks, bookWidth);
+            if (bookH > 0)
+            {
+                var books = Felt.MakePatch(Root, 919, 135 - bookH / 2 - 9, bookWidth + 24, bookH + 18, 12).Content;
+                SpellGainRow.Draw(books, bookWidth / 2 + 12, 9, bookWidth, p, data.SpellBooks, .25f);
+            }
             if (hunt.Clear != null)
             {
                 var extras = hunt.Clear.Items.Select(it => Db.Item(it.ItemId).Name + " (Sigil)").ToList();

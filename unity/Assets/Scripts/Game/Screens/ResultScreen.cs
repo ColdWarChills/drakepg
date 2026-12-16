@@ -30,8 +30,6 @@ namespace Drakepg
             var won = data.Outcome == "victory";
             if (data.Tower != null)
             {
-                // The Spire's card (ResultScreen.Spire.cs) has no room for the rows: its trained books stay a line on top.
-                if (!string.IsNullOrEmpty(data.SpellGains)) Ui.Toast(data.SpellGains, Palette.TextGold);
                 SpireResult();
                 return;
             }

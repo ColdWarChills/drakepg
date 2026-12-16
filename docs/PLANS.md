@@ -9,19 +9,18 @@ What other people do (threads, repos, videos he brings), each idea with a verdic
 Combined on 2026-10-14 from three chats ("Progress review and planning", "Drakepg design pass" and the combat design chat).
 
 ## Next up
-- **Decided 2026-12-16 · Spell levels: built on `codex/drakepg-design-review`, waiting for his play.** [GPT's answer](research/2026-12-16_spell_levels_gpt.md). His decision with GPT: the mage starts at level 1, the opening is rebalanced, books get a passive and levels of their own, paths are chosen in town, both fight systems stay. GPT built a first version (`f472f7e5`; it had left it unsaved and untested). Claude checked and improved it the same evening in a second editor (`claude/spell-levels-lab`, brought into the codex branch). What was built: `IMPROVEMENTS_2026-10.md`, "Spell levels checked and improved"; numbers: `BLOCKS_FIGHT_RESULTS.md`.
-  - **Next step: he plays it** (Unity, Play: Thornwood, the town's Blocks page, the bridge, a patrol on the map, the Thornheart). After his yes it goes to the default branch; until then the default branch has none of it.
-  - Every number is from the plain bot; no person has played them.
+- **Built 2026-12-16 on `codex/drakepg-design-review`.** [Spell levels and two fights](research/2026-12-16_spell_levels_gpt.md) · [Play the route](design_pack/game/PLAN.md) · [Numbers](BLOCKS_FIGHT_RESULTS.md).
+  - Keep both fights. Play starts the level 1 mage. After Thornwood, open Blocks → Spell paths in Brindlemoor. Try one on the bridge.
+  - **Next for the designer.** Compare both Wind paths in Deep Thornwood, then fight the Thornheart. Keep the work on this branch until approved.
+  - Scripted Play checked both first clears, town choices and saving. The Spire result shows book gains. A simultaneous knockout pays nothing.
   - Left open, his call or a later job:
     - Only Fire, Wind and Frost change what they do as they level; the other 21 books only get a bigger number.
     - The quick block feed, patrols, tougher Elites and the boss's extra HP reach only the mage (only his start clears the opening). Warrior and rogue fight as before.
-    - The mage's boss scale (4.5 times HP) also reaches later chapters' story bosses; it was set on the Thornheart only. The Spire was not measured.
+    - Thornheart has ×4.5 HP after Thornwood. The four later story bosses use turns and skip this scale. Spire balance with levelled spells is not checked.
     - Elites: the bot wins every one; in Thornwood an Elite costs barely more HP than a patrol. Probably still too easy.
-    - Frostbite's effect barely shows when monsters stand close, which is the usual case. The new sounds (blast, shatter) were written, not listened to.
+    - Frostbite now arcs over closely packed feet. Check it in a crowd. Blast and Shatter sound are not checked.
     - A map win's result stays up 2.6 to 3.4 s when books trained (was 1.25 s); it can be skipped.
     - The "Previous mage" title button and the save key `drakepg.mage.spells` are GPT's playtest shortcut: remove before a demo.
-    - A double knockout (hero and last monster fall in the same step) still pays the win's rewards, an older bug; books no longer train on it.
-    - A Spire win still shows the trained books as one line of text.
     - `npm run saves` fails on the block state: the TS save side is frozen since v24 (`SAVE_FORMAT.md`).
 - **Built 2026-12-16 · Fight to town.** [Play Thornwood, Brindlemoor and the bridge](design_pack/game/PLAN.md) from Boot. [Direction](design_pack/game/DESIGN.md) · [review](design_pack/game/OPEN_QUESTIONS.md) · [Fire](FX_LAB_REVIEW_ANSWER.md).
 - **Proposed by him, 2026-12-15 (said in his prompt for Codex; Codex built a first version on its own branch, see below): bigger fights with room to travel.** His words: "One thing I think would work is having the mpas with monsters 2x-3x, give more time for particles, projectiles to move, feel more impactful. enemies come in waves right up to the player." And on the design work as a whole: "Need more info on how the GD should go through, Claude is having issues with the ideas. Need you to restructure." Claude's reading, his to correct: the fight's stage two to three times wider (it could also mean two to three times the monsters), monsters walking in as waves until they reach the hero. **Handed to Codex the same day** with the effects brief (`docs/FX_LAB_REVIEW_BRIEF.md`) and the design pack: it is asked for a review of the game, one design document and one plan in steps (`docs/design_pack/game/DESIGN.md`, `PLAN.md`) and an answer to the effects brief (`docs/FX_LAB_REVIEW_ANSWER.md`), on its own branch.
@@ -44,8 +43,8 @@ Combined on 2026-10-14 from three chats ("Progress review and planning", "Drakep
       - Each monster keeps its own attack timer. Defend catches every blow in its window and deals one counter.
       - The row fires on press. The base draw is now 0.5 s even when empty. Timed Defend still deals bonus blocks against packs.
     - **Built 2026-12-16 on `codex/drakepg-design-review`.** Wider camera, monster movement and attacks, first clears into the main game.
-      - Play starts a mage in Thornwood or resumes the last room in `drakepg.mage`. Title → Continue still loads `drakepg.save`.
-      - First clears grant XP, gold and a book pick. Equip it in Blocks, pick a perk and try the bridge or take Maren’s quest.
+      - Play uses `drakepg.mage.spells`. Title → Previous mage loads `drakepg.mage`. Continue loads `drakepg.save`.
+      - First clears grant XP, gold and a book pick. Choose a path in town. The first perk opens at level 4.
       - The mage keeps quick presses on the map. Pack members set out separately, attack together and pay one encounter reward.
       - Tune the view in `src/data/blocks.ts` under `stream`, then run `npm run export-data`. See `Rules/OpeningRun.cs` and `Game/Fx/BlockMotion.cs`.
       - All 31 monster paintings now move in pieces. See `Game/World/PaperMonster.Rigs.cs` for the cuts and `Game/Fx/BlockMotion.cs` for attack timing.

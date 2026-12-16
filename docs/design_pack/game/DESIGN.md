@@ -1,12 +1,12 @@
 # drakepg
 
-Last checked: 2026-12-16 after the mage playtest and draw change. Checked the next encounter idea in the rules only.
+Last checked: 2026-12-16 against the level 1 opening, book progression and both fight routes.
 [Built] means in the code. [Designer] means your decision. [Proposal] means my pick for playtesting.
 
 ## Three pillars
 
 - [Designer] **One hero who stays.** Keep the towns, map, tasks and hunts. Let books and weapons change how the hero plays.
-- [Designer] **A real-time row to master.** Blocks replace turns. Getting started should be easy.
+- [Designer] **Combat worth learning.** Keep both real-time blocks and turns for now.
 - [Designer] **Cut paper that hits hard.** Keep shapes clean. Make one, two and three easy to tell apart.
 - [Proposal] Sell all three in one clip. Change the weapon, change the first click and show a monster fall before it can swing.
 
@@ -14,7 +14,7 @@ Last checked: 2026-12-16 after the mage playtest and draw change. Checked the ne
 
 - [Designer] Start in the fight. One hero, a fixed wave and no class screen. Choose skills and perks in town.
 - [Designer] Prove the fight is worth repeating before building around it.
-- [Built] Start with Fire, Wind, Frost and the Heartwood Staff. Click to start the clock. The staff swings by itself.
+- [Built] Start at level 1 with Fire, Wind, Frost and the Heartwood Staff. Click to start. The staff swings by itself.
 - [Built] Matching neighbours join up to three. Play a group, spend a matching sequence on Firestorm or wait for the next draw.
 - [Designer] Let monsters pile onto the hero. Let the player mash blocks and see more land from above.
 - [Built] Press a group to fire immediately. The mage draws every 0.5 s of fight time even when the row is empty.
@@ -47,10 +47,11 @@ Last checked: 2026-12-16 after the mage playtest and draw change. Checked the ne
 - [Designer] Keep one hero. The books and weapon should give the build the variety of a team of specialists.
 - [Built] Frost can slow enemy casts with Chill. Wind hits the line and benefits from Chill. Fire hits harder after Wind applies Weaken.
 - [Proposal] Teach three jobs first. Frost buys time, Wind clears a pack, Fire finishes the dangerous target.
-- [Proposal] Level the book you used. Count a spell once per won encounter, however many times you pressed it.
-- [Proposal] Try one choice on Wind. Change it freely in Brindlemoor.
-- [Proposal] One path carries Burn from the front to enemies behind it. The other spends Chill to push the front cast back.
-- [Proposal] Show the flame jumping or the cast bar moving back. Keep the same three blocks on the row.
+- [Built] A win trains each block used once. Turns train all three equipped books. Stage replays train none.
+- [Built] Books reach levels 1–5 at 0, 1, 4, 10 and 20 wins. At level 2 pick either path in town. Switch freely.
+- [Built] Wind spreads Burn and Chill. Choose stronger Burn across the pack or spend Chill to delay a cast.
+- [Built] Fire makes burning foes explode. At book level 3 the blast spreads Burn and can start a chain.
+- [Built] Frost rewards crits against Chilled foes. At level 3 a dying Chilled foe chills the next one.
 
 ## A weapon changes the answer
 
@@ -64,9 +65,9 @@ Last checked: 2026-12-16 after the mage playtest and draw change. Checked the ne
 
 ## What pushes back
 
-- [Built] Ordinary map packs after Thornwood attack independently and pay once. Bosses and Elites fight alone.
+- [Built] Thornwood patrols attack in waves and pay once. An Elite can lead them. Bosses fight alone.
 - [Built] Some map encounters still switch to turns. The Spire handles healing, shells and phases with blocks.
-- [Proposal] Keep one row across the campaign. Packs test speed. In duels, read the wind-up and save the right spell.
+- [Proposal] Test the same boss both ways. Watch whether the player changes spells for the opponent.
 - [Built] In the opening, up to five monsters close in together. Each keeps casting when another dies.
 - [Built] The cast bar follows the next attack. A rear attacker gets a gold rim on its health bar in the Defend window.
 - [Built] The Thornheart winds up Root Crush. Defend catches it. The Spire already lets triples and Specials interrupt healing.
@@ -78,10 +79,10 @@ Last checked: 2026-12-16 after the mage playtest and draw change. Checked the ne
 
 - [Built] Clear Thornwood to reach Brindlemoor with the same mage. Play resumes the mage in the last saved room.
 - [Built] Take a quest from Elder Maren or open the bridge fight from town. Both use the build you equip.
-- [Built] The title keeps the original character save and Old Road start separate.
+- [Built] The title keeps the previous mage and the original Old Road save separate.
 - [Proposal] First fight, let the player spend Wind to make three Fires or turn Wind gold with a pair. Watch what they change on retry.
-- [Built] Each first clear pays XP, gold and a book choice while eligible books remain. The two clears take a fresh mage from level 5 to 6.
-- [Built] Choose a perk in town. Biting Cold helps Frost apply Chill. Deep Breath boosts Support.
+- [Built] First clears pay XP, gold and a book choice while eligible. Thornwood takes a fresh mage to level 3, the bridge to 4.
+- [Built] Choose a perk at level 4. Biting Cold helps Frost apply Chill. Deep Breath boosts Support.
 - [Built] Open Blocks to equip the new book. The three slots also set the pattern for the Special.
 - [Proposal] In Brindlemoor offer the weapon comparison as a short practice fight with borrowed gear. Let the player walk past.
 - [Proposal] In Thornwood show a rear kill, then a reason to save a triple. Let a player try a book they find on the next fight.

@@ -77,6 +77,7 @@ namespace Drakepg
             string path = PathText(gains);
             if (path != null)
             {
+                if (per == 1) path = "Choose a path in town";
                 var line = Ui.Text(parent, cx, y + h - k.PathLine / 2 + 3, path, k.PathSize, Felt.Gold, true, .5f, .5f);
                 line.AddToClassList(FeltPass.Keep);
                 Fonts.Bold(line);

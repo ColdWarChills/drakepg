@@ -1,6 +1,6 @@
 # What to play next
 
-Last checked: 2026-12-16 after the draw change. The mixed patrol and Wind paths are proposals.
+Last checked: 2026-12-16 after the level 1 start, patrols, book paths and Spire results.
 [Direction](DESIGN.md) · [Review and stage tradeoffs](OPEN_QUESTIONS.md) · [Fire](../../FX_LAB_REVIEW_ANSWER.md).
 The opening and town are playable. Step 2 is the next check.
 
@@ -11,10 +11,10 @@ The opening and town are playable. Step 2 is the next check.
 - **Play** the Fire pair, then gold Wind. Retry and spend Wind first to join the Fires. Try the ready Firestorm too.
 - Spend one Frost and wait. Watch the pack close in and attack while the first monster is still alive.
 - Defend in the yellow zone. Watch who bounces back and which tiles drop into free slots.
-- Go to Brindlemoor, keep a book and pick a perk. Open Blocks and change one slot.
+- Go to Brindlemoor at level 3. Keep a book. Open Blocks → Spell paths and choose a path for Wind.
 - On the bridge, check that change on the first deal. Pause lets you retry immediately.
 - Retry and press Defend first. Watch the bandit plant its foot and swing while the pack crowds the mage.
-- Clear the bridge, return to town and restart Play. Check your level, gear, blocks and perk.
+- Clear the bridge and take a perk at level 4. Restart Play and check the books, their paths and your perk.
 - **Pass** when someone chooses Retry to try a different first move and can say what it changed.
 - Bots can check the route. Voluntary retries by players are not checked.
 
@@ -27,17 +27,17 @@ The opening and town are playable. Step 2 is the next check.
 ### Try one mixed patrol
 
 - **Needs** the new pace and the mage’s town build. Leave the low-level route easy to revisit.
-- **Make** one Deep Thornwood encounter. Use the first stage’s first bandit, then the map’s imps and beetles.
-- **Play** the whole patrol on one hand with the bridge cast speed. Compare mashing with saving Wind for the imps.
+- **Made** three waves in Thornwood, Deep Thornwood and Bramble Hideout. An Elite can lead a patrol.
+- **Play** a Deep Thornwood patrol on one hand. Compare mashing with saving Frost for the Ash Imps.
 - **Pass** when the bandit threatens a blow, a planned answer can prevent it and the patrol pays only once.
 
-### Give Wind one choice
+### Compare two paths
 
-- **Needs** that patrol and a solo enemy. Let a win with Wind earn progress once. Show the unlock at the result.
-- **Make** two effects you can swap in town. Wind carries Burn down the line or spends Chill to delay the front cast.
+- **Needs** a win using Wind and a trip back to town. A win counts once per book played.
+- **Made** two paths for each block. Wind can spread Burn to everyone or spend Chill to delay the front cast.
 - **Play** the same hand twice. Try Fire before Wind against the pack and Frost before Wind against the solo attacker.
 - **Pass** if the player changes spell order for a reason and can see the effect on the monsters.
-- If both paths lead to the same presses, change Wind before building another tree.
+- After four wins using Fire, look for a chain of explosions. Check Frost passing Chill in a tight pack.
 
 ## 3. Finish one Fire move
 
@@ -83,12 +83,12 @@ The opening and town are playable. Step 2 is the next check.
 - **Pass** if the player resumes their own hunt unaided and changes a play with the reward. A week of voluntary returns is stronger evidence than a promised replay.
 - If repeating the easiest floor buys everything fastest, fix the payouts before extending the grind.
 
-## 8. Carry the fight through the game
+## 8. Compare both fights
 
 - **Needs** the boss test and the return test. Start with the Mire Toad and Bogmother.
-- **Make** map versions of the Spire's heal, phase and shell handling. Then cover Heroic pay and the Impling's escape.
-- **Play** all remaining map exceptions with the saved build. Check rewards, owed books, losses and old saves before retiring turns.
+- **Proposal** Let a practice rematch use either system. Keep the same boss, gear and books. Leave the story route intact.
+- **Play** a duel each way. Check rewards, owed books, losses and old saves in both modes.
 - **Pass** when the same build works in packs and duels and each boss tests something learned earlier.
-- You liked turns too. Compare the same boss both ways before retiring any old fight.
+- **Decided** Keep both for now. The four later story bosses use turns.
 - Check floors 20 and 28 with real builds. Trace progress to level 50 before adding book batches, tiers or more XP requirements.
 - Only then scope the public demo and price from the tested game. Publishing stays your call.

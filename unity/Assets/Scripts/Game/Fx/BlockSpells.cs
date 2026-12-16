@@ -582,6 +582,13 @@ namespace Drakepg
             float run = Mathf.Clamp(span / 1500, .2f, .3f);
             int n = Mathf.Clamp(Mathf.RoundToInt(span / 38), 4, 12);
             Sfx.Play("freeze");
+            // Inside a pile there is no visible road between the feet. Lift the ice into the foreground
+            // and curl it out to the side, so even two foes at the same X show a transfer and a landing.
+            if (span < 120)
+            {
+                FrostLeap(x0, to, chill);
+                return;
+            }
             // a pale streak of frost along the ground, its head running from the body to the foe
             var rib = TakeRibbon();
             rib.Look(0xa9dcfb, 0xeaf8ff, 0xf4fbff, -.3f, .3f, .3f, true, Design.Depth(Ground) - 1);
@@ -621,7 +628,36 @@ namespace Drakepg
             }
             Anim.After(run, () =>
             {
-                if (to.Fig != null && !to.Fallen) SpikeRing(to);
+                if (to.Fig != null && !to.Fallen && !to.Down) SpikeRing(to);
+                Carried(to, chill, true, 0x9fd6fb);
+            });
+        }
+
+        void FrostLeap(float x0, Foe to, BattleEvent chill)
+        {
+            var strip = TakeRibbon();
+            strip.Look(0x489fd2, 0xa9dffc, 0xf5fcff, -.34f, .34f, .3f, true, Fx.OrderFx + 1);
+            var ice = Take("shard", 0xffffff, 1, Fx.OrderFx + 2);
+            var points = new List<Vector2>(11);
+            float side = to.X >= x0 ? 1 : -1;
+            float height = Mathf.Clamp(Ground - to.Aim, 88, 146);
+            float x1 = to.X;
+            Vector2 Point(float t) => new Vector2(
+                Mathf.Lerp(x0, x1, t) - side * 48 * Mathf.Sin(2 * Mathf.PI * t),
+                Ground - 9 - height * 4 * t * (1 - t));
+            Anim.Float(0, 1, .32f, u =>
+            {
+                if (to.Fig != null) x1 = to.X;
+                points.Clear();
+                for (int j = 0; j <= 10; j++) points.Add(Point(Mathf.Lerp(Mathf.Max(0, u - .34f), u, j / 10f)));
+                strip.Set(points, v => 12 * Mathf.Sin(v * Mathf.PI * .83f));
+                var p = Point(u);
+                Place(ice, p.x, p.y, side * 360 * u, 1.15f, 1.15f);
+            }, Ease.Linear).OnComplete(() =>
+            {
+                GiveRibbon(strip);
+                Give(ice);
+                if (to.Fig != null && !to.Fallen && !to.Down) SpikeRing(to);
                 Carried(to, chill, true, 0x9fd6fb);
             });
         }

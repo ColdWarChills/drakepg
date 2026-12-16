@@ -1,6 +1,6 @@
 # Lessons: what was tried, what failed, what worked
 
-Last checked: 2026-12-15 against commit a9cdf32c.
+Last checked: 2026-12-16 for the new opening. Older notes use a9cdf32c.
 
 "Turn-based" marks tests before the 2026-12-12 pivot. Historical results are from the records below. Reruns not checked.
 
@@ -102,7 +102,7 @@ Last checked: 2026-12-15 against commit a9cdf32c.
   - Heavy checking still let a bad hand through: "You had so much testing and still did it bad and still presented it to me" (2026-11-22). Then over-checking got "can you do minimal tests?" (2026-12-13).
 - **Rule:**
   - For a chapter 1 change, keep the check small. For a Spire change, test the affected floor.
-  - Old turn-based sims cannot validate the block fight. See PLANS, the 2026-12-13 replacement decision.
+  - Turn-based tests cannot validate blocks. Keep both modes for now and test the same equipped books in each.
   - A pass is "not yet disproved", not "good".
   - He is the playtester for feel; rough edges are told to him in a line.
 - See `docs/IMPROVEMENTS_2026-10.md`, Weapon combos. The fight row in `docs/GAME_LOOPS.md` is turn-based.

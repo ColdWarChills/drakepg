@@ -70,7 +70,6 @@ namespace Drakepg
     public class BattleResult
     {
         /// <summary>A win's trained books as one line (the Spire's toast) and as rows (SpellGainRow: the slip and the Victory card).</summary>
-        public string SpellGains;
         public List<SpellGain> SpellBooks = new List<SpellGain>();
         /// <summary>victory or defeat.</summary>
         public string Outcome;

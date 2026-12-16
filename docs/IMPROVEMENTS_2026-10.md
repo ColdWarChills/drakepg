@@ -1677,3 +1677,15 @@ GPT built spell levels (`f472f7e5`: a level 1 mage, passives, paths chosen in to
 - **Pages.** After a win each trained book shows its cover, level and a bar of wins filling in; a level-up and "New path: choose it in town" show there. The Spell paths page shows the five levels and what each gives, the always-on effect in words, and the two path cards. The Blocks page marks a waiting path.
 - **Effects.** A burning body bursts into paper pieces and throws a flame dart to each foe it hits; each Burst number lands with its dart; chains play link by link. Wind carries Burn or Chill as a warm or pale gust. Shatter has its word, cracks and shards. Frostbite runs frost along the ground (weak when monsters stand close). The mastered flourish plays once a fight. New sounds: blast, shatter.
 - Tools: `OpeningReport` (route hero, stages, patrols, rooms, Elites, Thornheart tables), `BlockMainBots.WearShopSet`.
+
+## 2026-12-16 · Book gains in the Spire and Frostbite at close range
+
+- A simultaneous knockout counts as defeat. The last monster pays nothing. A second call to end the fight adds no extra boss grit.
+- The Spire keeps trained books and their win bars beside the floor rewards. A new path points back to town.
+- When monsters overlap, a folded ice shard carries Chill above their feet. At a distance the frost still runs along the road.
+- Checked the routing in `BlockMapFight.Screen` and `BlockMain.OldFightReason`. Bogmother, Stormcoil, Old Snowmaw and Frostbinder use turns and skip the quick-feed boss multiplier.
+- Scripted Unity Play on the current balance with a temporary save. Thornwood gave level 3. Fire, Wind and Frost unlocked paths.
+- Chose stronger explosions, spreading Burn and extra damage against Chilled foes in town. All three reached the bridge. The win saved level 4 and two wins on each book.
+- The original and previous mage saves kept their hashes. The temporary slot is gone. Unity is out of Play.
+- 177 focused EditMode tests passed. One rules run each at 0.25 s input intervals. The planning bot won both stages. Leftmost presses without Defend or potions lost both.
+- The review page shows the clear, town, a triggered Frostbite and a staged floor 1 reward. Spire balance, sounds and readability in a full crowd are not checked.
