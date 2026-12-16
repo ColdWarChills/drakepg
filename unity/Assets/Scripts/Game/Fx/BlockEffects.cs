@@ -136,6 +136,7 @@ namespace Drakepg
             public float AlphaNow = 1;
             /// <summary>The opening: its place on the road (design px of the world; the screen shows it at W minus the road's scroll).</summary>
             public float W, Departure, RepelFrom, DepthY, Stride, Pace;
+            public float PreviousRoad;
             public bool Repelling;
             /// <summary>The opening: it has stood in front (its bar stays off while it falls).</summary>
             public bool WasFront;
@@ -465,7 +466,7 @@ namespace Drakepg
                 // Eased in and out from where it stood (behind, or past the edge): still there while the fallen one goes up in its puff.
                 t.Slot = Mathf.Lerp(t.From, 0, u * u * (3 - 2 * u));
                 t.Off = Mathf.Lerp(t.OffFrom, 0, u * u * (3 - 2 * u));
-                y -= Mathf.Abs(Mathf.Sin(gone * 9.5f)) * 9 * (1 - u) * (u > 0 ? 1 : 0);
+                if (t.Fig.Monster == null) y -= Mathf.Abs(Mathf.Sin(gone * 9.5f)) * 9 * (1 - u) * (u > 0 ? 1 : 0);
                 t.Lean = u > 0 && u < 1 ? 5 : 0;
             }
             t.ShoveAge += dt;
@@ -475,6 +476,7 @@ namespace Drakepg
             float squash = .1f * t.Squash;
             if (Opening) Stride(t, 0, marching, dt, ref y, ref squash);
             Approach(t, dt, ref x, ref y, ref squash);
+            AnimateMonster(t, dt);
             t.X = x;
             t.Fig.SetFeet(x, y);
             // in front of the ones behind, hopping or not
@@ -1196,13 +1198,14 @@ namespace Drakepg
             float x = (Opening ? t.W - cam : SlotX(t.Slot) + t.Off) + 10 * t.Recoil * Mathf.Sin(t.Recoil * 15)
                       + 70 * Mathf.Sin(Mathf.Min(1, t.Knock) * Mathf.PI * .5f) * t.Knock + t.ShoveNow;
             float y = Ground;
-            if (!Opening && walking) y -= Mathf.Abs(Mathf.Sin(walkClock * 9.5f)) * 8;
+            if (!Opening && walking && t.Fig.Monster == null) y -= Mathf.Abs(Mathf.Sin(walkClock * 9.5f)) * 8;
             float sq = .1f * t.Squash;
             if (Opening)
             {
                 Stride(t, i, walking, dt, ref y, ref sq);
                 if (t.Battle.Enemy.Hp > 0) Approach(t, dt, ref x, ref y, ref sq);
             }
+            AnimateMonster(t, dt);
             t.X = x;
             t.Fig.SetFeet(x, y);
             t.Fig.Order = Opening ? CrowdOrder(t, i) : Design.Depth(Ground) - 6 - 4 * i;

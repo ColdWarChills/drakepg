@@ -2786,6 +2786,7 @@ namespace Drakepg
 
         void UpdateMob(Mob m, float dt, bool blocked)
         {
+            float startX = m.X, startY = m.Y;
             var p = player;
             var dx = p.X - m.X;
             var dy = p.Y - m.Y;
@@ -2910,6 +2911,9 @@ namespace Drakepg
                 }
             }
             ClampToWalk(m, 60, W - 60);
+            if (!blocked && m.Fig?.Monster != null)
+                m.Fig.Monster.Pose(dt, Vector2.Distance(new Vector2(startX,startY), new Vector2(m.X,m.Y)),
+                    m.Fig.TopY, m.State == "alert" ? .55f : 0, 0, 0, false);
             Place(m);
             LiftLabel(m);
             PlaceEliteMarks(m);
@@ -3000,7 +3004,7 @@ namespace Drakepg
             var s = a.Scale * (0.9f + 0.1f * t);
             if (a.Fig == null) return;
             // the paper hero's own moves bob, sway and breathe him
-            var still = a.Fig.IsDoll;
+            var still = a.Fig.IsDoll || a.Fig.Monster != null;
             var bob = a.Moving && !still ? -Mathf.Abs(Mathf.Sin(a.WalkT)) * 8 : 0;
             var breathe = a.Moving || still ? 1 : 1 + Mathf.Sin(Now * 3 + a.X * 0.01f) * 0.015f;
             a.Fig.transform.position = Design.World(a.X, a.Y + bob + a.Hop);

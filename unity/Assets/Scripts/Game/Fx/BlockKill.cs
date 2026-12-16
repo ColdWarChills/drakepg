@@ -169,10 +169,11 @@ namespace Drakepg
             float rad = (t.Fatal?.Angle ?? StrikeCut) * Mathf.Deg2Rad;
             var dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
             var wNormal = new Vector3(dir.y, dir.x, 0);
-            var mid = t.Fatal != null ? Design.World(t.Fatal.At.x, t.Fatal.At.y, bt.position.z) : bt.TransformPoint(sprite.bounds.center);
+            var center = fig.Monster != null ? Vector3.up * (fig.Monster.PrintSize.y / 2) : sprite.bounds.center;
+            var mid = t.Fatal != null ? Design.World(t.Fatal.At.x, t.Fatal.At.y, bt.position.z) : bt.TransformPoint(center);
             var objPoint = bt.InverseTransformPoint(mid);
             var objNormal = bt.localToWorldMatrix.transpose.MultiplyVector(wNormal).normalized;
-            float h = sprite.bounds.size.y;
+            float h = fig.Monster?.PrintSize.y ?? sprite.bounds.size.y;
             float seed = Random.Range(0, 100f);
             var halves = new SpriteRenderer[2];
             for (int i = 0; i < 2; i++)
@@ -263,6 +264,11 @@ namespace Drakepg
             var rotation = bt.rotation;
             var scale = bt.lossyScale;
             var bounds = sprite.bounds;
+            if (t.Fig.Monster != null)
+            {
+                Vector2 print = t.Fig.Monster.PrintSize;
+                bounds = new Bounds(Vector3.up * (print.y / 2), print);
+            }
             float radius = Mathf.Min(bounds.size.x, bounds.size.y) * (hit.Small ? cfg.SmallHole : cfg.Hole);
             float duration = cfg.Tear * (hit.Small ? cfg.SmallTime : 1);
             float distance = (hit.Small ? cfg.SmallThrowPx : cfg.ThrowPx) / Design.PixelsPerUnit;

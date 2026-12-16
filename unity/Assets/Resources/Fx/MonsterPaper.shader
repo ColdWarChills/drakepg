@@ -1,0 +1,75 @@
+// A stack of cutouts painted into one live sprite. Keep alpha for the existing damage and death shaders.
+Shader "Hidden/Drakepg/MonsterPaper"
+{
+    Properties { _MainTex ("Print", 2D) = "white" {} }
+    SubShader
+    {
+        ZTest Always ZWrite Off Cull Off
+        Pass
+        {
+            Blend One OneMinusSrcAlpha
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "UnityCG.cginc"
+            sampler2D _MainTex;
+            struct V { float4 pos : POSITION; float4 tint : COLOR; float2 uv : TEXCOORD0; };
+            struct F { float4 pos : SV_POSITION; float4 tint : COLOR; float2 uv : TEXCOORD0; };
+            F vert(V a)
+            {
+                F o;
+                o.pos = UnityObjectToClipPos(a.pos);
+                o.uv = a.uv;
+                o.tint = a.tint;
+                return o;
+            }
+            float4 frag(F i) : SV_Target
+            {
+                float4 col = i.uv.x < 0 ? i.tint : tex2D(_MainTex, i.uv) * i.tint;
+                return float4(col.rgb * col.a, col.a);
+            }
+            ENDCG
+        }
+        Pass
+        {
+            Blend Off
+            CGPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment paper
+            #include "UnityCG.cginc"
+            sampler2D _MainTex;
+            float4 _MainTex_TexelSize;
+            float pulp(float2 p)
+            {
+                float3 v = frac(float3(p.xyx) * float3(.1031,.1030,.0973));
+                v += dot(v, v.yzx + 33.33);
+                return frac((v.x+v.y)*v.z) - .5;
+            }
+            float4 paper(v2f_img i) : SV_Target
+            {
+                float2 d = abs(_MainTex_TexelSize.xy) * 2.15;
+                float4 c = tex2D(_MainTex, i.uv);
+                float4 n = tex2D(_MainTex, i.uv + float2(0,d.y));
+                float4 w = tex2D(_MainTex, i.uv - float2(d.x,0));
+                float4 s = tex2D(_MainTex, i.uv - float2(0,d.y));
+                float4 e = tex2D(_MainTex, i.uv + float2(d.x,0));
+                float4 sum = n+w+s+e;
+                if (c.a + sum.a < .001) return 0;
+                float3 ink = c.a > .035 ? c.rgb / c.a : sum.rgb / max(.001, sum.a);
+                // Warm reflected light in the shadows, a sunlit cut edge and the same stock across species.
+                float3 grist = float3(.98,.85,.61);
+                float value = dot(ink,float3(.26,.62,.12));
+                ink = lerp(ink,value.xxx,.09) * float3(.93,.90,.86) + float3(.085,.062,.047);
+                float2 p = i.uv*_MainTex_TexelSize.zw;
+                float grain = pulp(floor(p*.68))*.093 + pulp(floor(p*float2(.21,.5)))*.060;
+                ink += grain * (.44 + .65*value);
+                float lip = saturate(1-min(w.a,n.a));
+                float under = saturate(1-min(e.a,s.a));
+                ink = lerp(ink, float3(.20,.105,.065),under*.6);
+                ink = lerp(ink, grist, lip*.82);
+                return float4(ink, max(c.a,.24*max(n.a,w.a)));
+            }
+            ENDCG
+        }
+    }
+}

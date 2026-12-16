@@ -270,6 +270,14 @@ namespace Drakepg
 
         static readonly Dictionary<Sprite, Sprite> grids = new Dictionary<Sprite, Sprite>();
 
+        // A live puppet owns a different texture for every monster, unlike the shared art assets.
+        internal static void ForgetGrid(Sprite sprite)
+        {
+            if (!grids.TryGetValue(sprite, out var copy)) return;
+            grids.Remove(sprite);
+            if (copy != null && copy != sprite) Destroy(copy);
+        }
+
         /// <summary>The same picture on a grid of quads (a sprite's own mesh is too coarse to bend), cached per sprite.</summary>
         public static Sprite Grid(Sprite src)
         {

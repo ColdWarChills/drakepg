@@ -3161,6 +3161,7 @@ namespace Drakepg
             {
                 f.X = Mathf.Lerp(fromX, toX, t);
                 f.Angle = toA * t;
+                f.Fig?.Monster?.Pose(Time.deltaTime, 0, f.Fig.TopY, t, 0, 0, false);
             }, Ease.CubicOut)).Task;
             if (hold <= 0) return;
             f.Strain(0.8f + power);
@@ -3187,6 +3188,7 @@ namespace Drakepg
                 f.X = Mathf.LerpUnclamped(fromX, to, Anim.Apply(Ease.QuadIn, t));
                 f.Y = GroundY - Mathf.Sin(t * Mathf.PI) * hop;
                 f.Angle = Mathf.Lerp(fromA, 5 * dir, t);
+                f.Fig?.Monster?.Pose(Time.deltaTime, 0, f.Fig.TopY, 1, t, 0, false);
             }, Ease.Linear);
         }
 
@@ -3213,6 +3215,7 @@ namespace Drakepg
                 f.X = Mathf.LerpUnclamped(fromX, home, e);
                 f.Y = GroundY - Mathf.Sin(t * Mathf.PI) * hop;
                 f.Angle = Mathf.Lerp(fromA, 0, e);
+                f.Fig?.Monster?.Pose(Time.deltaTime, 0, f.Fig.TopY, 0, 1-e, 0, false);
             }, Ease.Linear);
             f.Y = GroundY;
             f.Squash(1.06f, 0.94f, 0.18f);

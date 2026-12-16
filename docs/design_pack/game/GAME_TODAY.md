@@ -1,6 +1,6 @@
 # The game today
 
-Last checked: 2026-12-16 through Brindlemoor and a Thornwood Path fight. The original campaign notes use a9cdf32c.
+Last checked: 2026-12-16 through Brindlemoor and a Thornwood Path fight. Reviewed all 31 monster poses. The original campaign notes use a9cdf32c.
 [Direction](DESIGN.md) · [Plan](PLAN.md) · [Review and waves](OPEN_QUESTIONS.md).
 
 ## 1. What opens on Play
@@ -15,6 +15,8 @@ Last checked: 2026-12-16 through Brindlemoor and a Thornwood Path fight. The ori
 - The new mage keeps fast draws and immediate presses in world block fights. Ordinary packs attack independently and pay once.
 - Up to five close in and attack independently. Piercing hits can hurt unseen monsters down to 1 HP.
 - The bar shows the next attack. Defend pushes back each attacker it catches and deals up to two blocks once.
+- Unity moves the painted parts of each monster. Legs bend with distance, wings flap and the attack follows the cast bar.
+- The paper shader adds a light cut edge and a warm shadow. Devices without render texture copying keep the original sprite.
 - Small monsters have 5–44 HP and big ones 290–390. Small ones take 60% of their stage’s usual cast time.
 - Groups fire on press. Draws take 0.38 s. The next tile drops within 0.16 s if the row empties.
 - See `Rules/OpeningRun.cs`, `BlockFight.cs`, `BlockOpening.cs` and `BlockBattleScreen.cs`.

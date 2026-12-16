@@ -34,7 +34,9 @@ Combined on 2026-10-14 from three chats ("Progress review and planning", "Drakep
       - First clears grant XP, gold and a book pick. Equip it in Blocks, pick a perk and try the bridge or take Maren’s quest.
       - The mage keeps quick presses on the map. Pack members set out separately, attack together and pay one encounter reward.
       - Tune the view in `src/data/blocks.ts` under `stream`, then run `npm run export-data`. See `Rules/OpeningRun.cs` and `Game/Fx/BlockMotion.cs`.
-      - **Next for the designer.** Spend one Frost and wait. Watch for the pixie dive and boar charge. Defend, then retry with fast presses.
+      - All 31 monster paintings now move in pieces. See `Game/World/PaperMonster.Rigs.cs` for the cuts and `Game/Fx/BlockMotion.cs` for attack timing.
+      - **Next for the designer.** On the bridge, press Defend first and wait. Watch the bandit run in, raise its blade and swing through the pack.
+      - Check the monster colours and paper edges beside the mage. The original paintings still vary in detail.
       - **Open.** Check whether the attack reads through a crowd and whether equipping a book changes the first move on the bridge.
       - Merge and return the worktree to `claude/unity-port` after approval.
 - **The design pack for an outside reviewer (his ask, 2026-12-15: "remove useless information, put things into a folder, I'll ask it to review and fix. The pdfs,, resources, links and all that must not be changed, from books you know. But our custom things are dynamic and must be adaptable."). Built: `docs/design_pack/`, rules in its `README.md`.** `game/` is ours and is corrected as the game changes (the game today, his taste in his words, lessons, the market, open questions; five files, 31 KB). `fixed/` is the game-design-advisor skill's book, article and talk notes, copied byte for byte with a checksum list, never edited.

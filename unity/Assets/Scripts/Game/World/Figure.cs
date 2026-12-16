@@ -23,6 +23,9 @@ namespace Drakepg
         public int Facing = 1;
         /// <summary>The soft bones bending the picture (null until EnableBend).</summary>
         public Bend Bend { get; private set; }
+        public PaperMonster Monster { get; private set; }
+
+        void OnDestroy() => Monster?.Dispose();
         SortingGroup group;
         Transform art;
         /// <summary>Each weapon's hand pivot and the child holding its sprites (tilted by Bend).</summary>
@@ -157,7 +160,8 @@ namespace Drakepg
                     DrawnHeight = size.y * s;
                     DrawnWidth = size.x * s;
                     AddShadow(DrawnWidth * 0.7f);
-                    Body = AddSprite(sprite, art, 10, s);
+                    Monster = PaperMonster.Make(key, sprite);
+                    Body = AddSprite(Monster?.Picture ?? sprite, art, 10, s);
                     hasArt = true;
                 }
                 else BuildShape(look);

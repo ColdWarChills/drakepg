@@ -1,6 +1,6 @@
 # drakepg
 
-Last checked: 2026-12-16 in Thornwood, Brindlemoor, the bridge and a world fight.
+Last checked: 2026-12-16 in Thornwood, Brindlemoor, the bridge and a world fight. Reviewed all 31 monster poses in Unity.
 [Built] means in the code. [Designer] means your decision. [Proposal] means my pick for playtesting.
 
 ## Three pillars
@@ -21,6 +21,7 @@ Last checked: 2026-12-16 in Thornwood, Brindlemoor, the bridge and a world fight
 - [Built] Defend repels each attacker it catches and deals up to two blocks once.
 - [Built] Each stage sends 18 monsters. Damage and spent potions stay in the attempt.
 - [Built] Watch the attacker step out of the crowd. Pixies dive, boars charge and Mosslings jump.
+- [Built] The feet follow the ground. The bandit draws its blade back and the troll swings its club from the shoulder.
 - [Built] Retry the same deal and compare your best time this session. Only the first clear pays.
 - [Built] Wait too long and the row fills while several monsters wind up together.
 - [Built] Hold Focus to think. Release for the full-speed bonus on a triple or Special.

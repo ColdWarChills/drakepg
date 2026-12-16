@@ -1,0 +1,27 @@
+{
+  "id": "2026-12-16_1618_paper-monsters-walk-and-swing",
+  "at": "2026-12-16T16:18:40",
+  "job": "bigger-fights",
+  "kind": "visuals",
+  "title": "Paper monsters walk and swing",
+  "line": "I can see the bandit raise its blade behind the pack. The hit flash still covers the tip for a moment.",
+  "state": "played",
+  "pictures": [
+    {
+      "src": "2026-12-16_1618_paper-monsters-walk-and-swing/joints5.png",
+      "label": "Rest, step, wind-up and contact"
+    },
+    {
+      "src": "2026-12-16_1618_paper-monsters-walk-and-swing/paperBridgeWalk.png",
+      "label": "Running in"
+    },
+    {
+      "src": "2026-12-16_1618_paper-monsters-walk-and-swing/paperBridgeUp.png",
+      "label": "Winding up behind the pack"
+    },
+    {
+      "src": "2026-12-16_1618_paper-monsters-walk-and-swing/paperBridgeHit.png",
+      "label": "Striking through the pack"
+    }
+  ]
+}

@@ -180,8 +180,11 @@ namespace Drakepg
             bool hop = t.Def.Look.Shape == "blob";
             bool charge = t.Def.Look.Shape == "beast";
             float lift = hop ? 29 : charge ? 7 : 12;
-            y -= lift * height;
-            squash += (hop ? .11f : .039f) * (t.Pace - 1.55f * height);
+            if (t.Fig.Monster == null || hop)
+            {
+                y -= lift * height;
+                squash += (hop ? .11f : .039f) * (t.Pace - 1.55f * height);
+            }
             if (t.Fig.Bend != null)
                 t.Fig.Bend.Tremble = t.Strong ? t.Gather * 2 : 0;
             // Each landing leaves one small puff, even while a pack overlaps.

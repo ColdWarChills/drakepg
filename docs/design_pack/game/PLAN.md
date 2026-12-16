@@ -1,6 +1,6 @@
 # What to play next
 
-Last checked: 2026-12-16 in Unity through the bridge and a map fight.
+Last checked: 2026-12-16 in Unity through the bridge and a map fight. Rechecked the bandit’s swing on the bridge.
 [Direction](DESIGN.md) · [Review and stage tradeoffs](OPEN_QUESTIONS.md) · [Fire](../../FX_LAB_REVIEW_ANSWER.md).
 The opening and town are playable. Step 2 is the next check.
 
@@ -13,6 +13,7 @@ The opening and town are playable. Step 2 is the next check.
 - Defend in the yellow zone. Watch who bounces back and which tiles drop into free slots.
 - Go to Brindlemoor, keep a book and pick a perk. Open Blocks and change one slot.
 - On the bridge, check that change on the first deal. Pause lets you retry immediately.
+- Retry and press Defend first. Watch the bandit plant its foot and swing while the pack crowds the mage.
 - Clear the bridge, return to town and restart Play. Check your level, gear, blocks and perk.
 - **Pass** when someone chooses Retry to try a different first move and can say what it changed.
 - Bots can check the route. Voluntary retries by players are not checked.

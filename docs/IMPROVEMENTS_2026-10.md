@@ -1639,3 +1639,15 @@ EditMode 489 / 489. The story game and its save are untouched. Everything he can
 - Kept Tidal Wave, picked Biting Cold, reloaded, equipped Tidal Wave in Blocks and saw both choices in the bridge fight.
 - Started a two-boar map encounter directly in Play. Both attacked. The win paid once and returned to Thornwood Path.
 - Human difficulty, late bosses and a full quest route were not checked.
+
+## 2026-12-16 · Paper monsters walk and swing
+
+- Kept the 31 paintings. Unity cuts and moves their parts at runtime in `Game/World/PaperMonster.cs` and `PaperMonster.Rigs.cs`.
+- Leg joints follow distance. The bandit plants a foot, the troll swings its club and the Bog Lurker opens its jaws.
+- The attack uses the existing cast clock. Damage, draw speed and the rules are unchanged.
+- `MonsterPaper.shader` adds grain, warm shadows and a light edge. The current pose feeds the cut, tear and fold effects.
+- On devices without render texture copying or shader support, the original sprite remains.
+- All 93 focused EditMode tests passed. Checked four poses for all 31 monsters in Unity.
+- Played short checks in Thornwood and on the bridge. The bandit came through the pack. The hit flash briefly hides the blade tip.
+- Checked a bandit lifting its knee and an imp taking a step on patrol in Deep Thornwood. Late fights were not checked.
+- Review has the six creature comparisons and three frames from the bridge. The pictures stay local.

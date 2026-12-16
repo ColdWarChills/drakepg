@@ -9,6 +9,16 @@ namespace Drakepg
         // On contact, freeze that move's reach before the next intent takes over.
         static float EaseBeat(float v) => Mathf.SmoothStep(0, 1, Mathf.Clamp01(v));
 
+        void AnimateMonster(Foe t, float dt)
+        {
+            var rig = t.Fig.Monster;
+            if (rig == null || t.Down || t.Battle?.Enemy.Hp <= 0) return;
+            float road = Opening ? t.W : SlotX(t.Slot) + t.Off;
+            float step = t.PreviousRoad == 0 ? 0 : Mathf.Max(0, t.PreviousRoad - road);
+            t.PreviousRoad = road;
+            rig.Pose(dt, step, t.Top0 * SlotScale(t.Slot), t.Gather, t.Launch, t.Recoil, t.Magic);
+        }
+
         void ClearShot(Foe t)
         {
             if (t.Shot == null) return;
@@ -41,7 +51,7 @@ namespace Drakepg
             if (!landed)
             {
                 float u = Mathf.Clamp01(t.Off / 440);
-                y -= Mathf.Abs(Mathf.Sin(u * Mathf.PI * 2)) * 14;
+                if (t.Fig.Monster == null) y -= Mathf.Abs(Mathf.Sin(u * Mathf.PI * 2)) * 14;
                 return;
             }
             var b = t.Fig.Bend;
@@ -65,7 +75,11 @@ namespace Drakepg
                 t.Reach = cast ? 15 : Mathf.Clamp((Target - HeroAt) * .32f, 56, heavyMove ? 111 : 82);
                 if (heavyMove && !cast) t.Reach += 14;
                 if (Opening && !cast)
-                    t.Reach = Mathf.Max(30, t.W - cam - home - 33 - FoeWidth(t) * .36f);
+                {
+                    // The hand now reaches beyond the print. Land the tip on the hero, not the wrist.
+                    float extension = (t.Fig.Monster?.ArmReach ?? 0) * t.Top0;
+                    t.Reach = Mathf.Max(30, t.W - cam - home - 33 - FoeWidth(t) * .36f - extension);
+                }
             }
             float recovery = 1 - t.Lunge;
             float rebound = Mathf.Sin(Mathf.PI * EaseBeat((recovery - .17f) / .77f));

@@ -1,0 +1,430 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
+
+namespace Drakepg
+{
+    // A monster's painted parts turn about pins in the original drawing. Composite on the GPU
+    // so the hit, hole, slice and fold effects still see one sprite, frozen in its last pose.
+    public sealed partial class PaperMonster : IDisposable
+    {
+        readonly string key;
+        readonly Texture2D texture;
+        readonly Rect uv;
+        readonly float aspect, pixels;
+        readonly int w, h;
+        readonly Texture2D live;
+        static Material material;
+        public readonly Sprite Picture;
+        public readonly Vector2 PrintSize;
+        // Extra distance in body heights from the chest to the striking hand at full extension.
+        public float ArmReach { get; private set; }
+        readonly List<Part> parts = new List<Part>();
+        readonly List<Foot> feet = new List<Foot>();
+        float step, walking, time, load, hit, recoil, reach, untilPaint;
+        bool magic;
+        float stride = 55, contact = .42f;
+        bool floating;
+
+        public static PaperMonster Make(string art, Sprite original)
+        {
+            if (!Application.isPlaying || !art.StartsWith("mon_", StringComparison.Ordinal) || original == null ||
+                (SystemInfo.copyTextureSupport & CopyTextureSupport.RTToTexture) == 0) return null;
+            if (material == null)
+            {
+                var shader = Resources.Load<Shader>("Fx/MonsterPaper");
+                if (shader == null || !shader.isSupported) return null;
+                material = new Material(shader) { hideFlags = HideFlags.DontSave };
+            }
+            try { return new PaperMonster(art.Substring(4), original); }
+            catch (InvalidOperationException ex)
+            {
+                Debug.LogError($"Cannot rig {art}: {ex.Message}");
+                return null;
+            }
+        }
+
+        // Build just the cut lines without a graphics device in EditMode.
+        internal PaperMonster(string id, float ratio, Rect source)
+        {
+            key = id;
+            aspect = ratio;
+            uv = source;
+            Rig();
+        }
+
+        internal bool HasJoints => parts.Count > 1 || feet.Count > 0;
+        internal int FootCount => feet.Count;
+
+        static Rect Source(Sprite sprite)
+        {
+            var r = sprite.rect;
+            var t = sprite.texture;
+            return new Rect(r.x / t.width, r.y / t.height, r.width / t.width, r.height / t.height);
+        }
+
+        PaperMonster(string id, Sprite original) : this(id, original.rect.width / original.rect.height, Source(original))
+        {
+            texture = original.texture;
+            PrintSize = original.rect.size / original.pixelsPerUnit;
+            // The free margin holds the outstretched hand, raised club, and the back foot in flight.
+            pixels = 3.65f / Mathf.Max(1, aspect);
+            w = Mathf.CeilToInt((100 * aspect + reach + 32) * pixels);
+            h = Mathf.CeilToInt(144 * pixels);
+            live = new Texture2D(w, h, TextureFormat.RGBA32, false, true)
+            {
+                name = ArtName, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.DontSave
+            };
+            live.Apply(false, true);
+            Picture = Sprite.Create(live, new Rect(0, 0, w, h), new Vector2((50*aspect + 16)*pixels/w, 8*pixels/h),
+                100*pixels/PrintSize.y, 0, SpriteMeshType.FullRect);
+            Picture.name = ArtName;
+            Paint();
+        }
+
+        string ArtName => "paper " + key;
+
+        public void Dispose()
+        {
+            if (Picture == null) return;
+            Bend.ForgetGrid(Picture);
+            Object.Destroy(Picture);
+            Object.Destroy(live);
+        }
+
+        // Distance is measured on the road, before camera scroll, shake, knockback or a strike.
+        public void Pose(float dt, float distance, float height, float gather, float launch, float hurt, bool casting)
+        {
+            if (dt <= 0) return;
+            time += dt;
+            walking = Mathf.MoveTowards(walking, distance > .025f ? 1 : 0, dt * 13);
+            // Fast runners spend less of the cycle on the ground. Keep the planted foot moving
+            // backwards at road speed without running the animation faster than the eye can read.
+            float advance = distance * 100 / (Mathf.Max(1, height) * stride);
+            float cycle = Mathf.Min(dt * 4.5f, advance);
+            if (advance > 0) contact = .42f * Mathf.Max(.28f, cycle / advance);
+            step = Mathf.Repeat(step + cycle, 1);
+            load = gather;
+            hit = launch;
+            magic = casting;
+            recoil = hurt;
+            untilPaint -= dt;
+            bool busy = walking > .01f || load > 0 || hit > 0 || hurt > 0;
+            if (untilPaint > 0 && !busy) return;
+            untilPaint = busy ? 0 : floating ? .05f : .10f;
+            Paint();
+        }
+
+        // All distances inside a pose are in hundredths of the drawing's height. Pin coordinates
+        // in the rig are percentages of each axis, so a long boar has circular joints too.
+        Vector2 At(float x, float y) => new Vector2(x * aspect, y);
+        static Vector2 V(float x, float y) => new Vector2(x, y);
+        static Vector2 Dir(float degrees) => V(Mathf.Cos(degrees * Mathf.Deg2Rad), Mathf.Sin(degrees * Mathf.Deg2Rad));
+        readonly struct Pin
+        {
+            readonly Vector2 delta, axis;
+            public Pin(Vector2 pin, Vector2 target, float angle)
+            {
+                axis = Dir(angle);
+                delta = target - Rotate(pin, axis);
+            }
+            static Vector2 Rotate(Vector2 p, Vector2 a) => V(p.x*a.x-p.y*a.y, p.x*a.y+p.y*a.x);
+            public Vector2 Move(Vector2 p) => Rotate(p, axis) + delta;
+        }
+
+        void Vertex(Vector2 p)
+        {
+            GL.Vertex3((p.x+16)*pixels, (108-p.y)*pixels, 0);
+        }
+
+        void Paint()
+        {
+            var old = RenderTexture.active;
+            var pre = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var done = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            try
+            {
+                pre.wrapMode = TextureWrapMode.Clamp;
+                Graphics.SetRenderTarget(pre);
+                GL.Clear(false, true, Color.clear);
+                GL.PushMatrix();
+                GL.LoadPixelMatrix(0, w, 0, h);
+                material.mainTexture = texture;
+                material.SetPass(0);
+                GL.Begin(GL.TRIANGLES);
+                try { Draw(); }
+                finally { GL.End(); GL.PopMatrix(); }
+                Graphics.Blit(pre, done, material, 1);
+                Graphics.CopyTexture(done, live);
+            }
+            finally
+            {
+                RenderTexture.active = old;
+                RenderTexture.ReleaseTemporary(pre);
+                RenderTexture.ReleaseTemporary(done);
+            }
+        }
+
+        enum Joint { Body, Head, Jaw, Wing, Weapon, Elbow, Arm, Claw, Tail, Flame, Lid, Tongue, Plume, Eye }
+        sealed class Part
+        {
+            public Joint Joint;
+            public Vector2 Pivot;
+            public Vector2[] Points, UV;
+            public int[] Triangles;
+            public float Pull, Strike, Sway;
+        }
+
+        // Cut polygons once at spawn. Concave outlines keep the empty space inside an elbow or
+        // between a mandible and its shell. UVs stay on the original sheet throughout the swing.
+        void Cut(Joint joint, float x, float y, float pull, float strike, float sway, params int[] outline)
+        {
+            int n = outline.Length / 2;
+            var p = new Part { Joint = joint, Pivot = At(x,y), Pull = pull, Strike = strike, Sway = sway,
+                Points = new Vector2[n], UV = new Vector2[n] };
+            for (int i = 0; i < n; i++)
+            {
+                float ax = outline[2*i], ay = outline[2*i+1];
+                p.Points[i] = At(ax, ay);
+                p.UV[i] = V(uv.x + ax * .01f * uv.width, uv.yMax - ay * .01f * uv.height);
+            }
+            p.Triangles = Triangulate(p.Points);
+            parts.Add(p);
+        }
+
+        void Torso(params int[] points) => Cut(Joint.Body, 50, 60, 0, 0, 0, points);
+
+        static float Cross(Vector2 a, Vector2 b, Vector2 c) => (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+
+        static int[] Triangulate(Vector2[] p)
+        {
+            var ring = new List<int>();
+            var result = new List<int>();
+            float area = 0;
+            for (int i = 0; i < p.Length; i++)
+            {
+                ring.Add(i);
+                area += Cross(Vector2.zero, p[i], p[(i+1)%p.Length]);
+            }
+            if (area < 0) ring.Reverse();
+            for (int pass = 0; pass < p.Length && ring.Count > 2; pass++)
+            {
+                int count = ring.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    int a = ring[(i+count-1)%count], b = ring[i], c = ring[(i+1)%count];
+                    if (Cross(p[a],p[b],p[c]) < -.001f) continue;
+                    bool clear = true;
+                    foreach (var t in ring)
+                    {
+                        if (t == a || t == b || t == c) continue;
+                        if (Cross(p[a],p[b],p[t]) >= 0 && Cross(p[b],p[c],p[t]) >= 0 && Cross(p[c],p[a],p[t]) >= 0)
+                        { clear = false; break; }
+                    }
+                    if (!clear) continue;
+                    result.Add(a); result.Add(b); result.Add(c);
+                    ring.RemoveAt(i);
+                    break;
+                }
+                if (ring.Count == count) throw new InvalidOperationException("Crossed monster cut");
+            }
+            return result.ToArray();
+        }
+
+        void Piece(Part p, Pin parent, float turn, float squeeze = 1)
+        {
+            var pivot = parent.Move(p.Pivot);
+            var pin = new Pin(p.Pivot, pivot, turn);
+            GL.Color(Color.white);
+            foreach (int i in p.Triangles)
+            {
+                var a = p.Points[i];
+                a.x = p.Pivot.x + (a.x-p.Pivot.x)*squeeze;
+                GL.TexCoord2(p.UV[i].x, p.UV[i].y);
+                Vertex(pin.Move(a));
+            }
+        }
+
+        enum Shoe { Hoof, Paw, Boot, Point, Root, Rock, Bird }
+        struct Foot
+        {
+            public Vector2 Hip, Ankle;
+            public float Width, Offset, Bend;
+            public Color Shade;
+            public Shoe Shoe;
+            public bool Far;
+        }
+
+        void Leg(float hipX, float hipY, float footX, float width, int color, float offset, Shoe shoe,
+            bool far = false, float bend = 1)
+        {
+            feet.Add(new Foot
+            {
+                Hip = At(hipX, hipY), Ankle = At(footX, far ? 94 : 98), Width = width, Offset = offset,
+                Shade = Design.Hex(color), Bend = bend, Shoe = shoe, Far = far
+            });
+        }
+
+        static Color Tone(Color c, float f) => new Color(c.r*f,c.g*f,c.b*f,1);
+        void Facet(Color c, Vector2 a, Vector2 b, Vector2 d)
+        {
+            GL.Color(c);
+            GL.TexCoord2(-1,0);
+            Vertex(a); Vertex(b); Vertex(d);
+        }
+        void Quad(Color c, Vector2 a, Vector2 b, Vector2 d, Vector2 e)
+        {
+            Facet(c,a,b,d); Facet(c,d,e,a);
+        }
+
+        // Two shaded faces and a narrow strip where light catches the fold.
+        void Link(Vector2 a, Vector2 b, float upper, float lower, Color color)
+        {
+            var axis = (b-a).normalized;
+            var normal = V(axis.y,-axis.x);
+            a -= axis * (upper*.58f);
+            b += axis * (lower*.55f);
+            var ridgeA = a + normal * (upper*.37f);
+            var ridgeB = b - normal * (lower*.13f);
+            Quad(Tone(color,.67f),a-normal*upper,b-normal*lower,ridgeB,ridgeA);
+            Quad(color,ridgeA,ridgeB,b+normal*lower,a+normal*upper);
+            Facet(Tone(color,1.33f), a+normal*(upper*.63f),a+normal*upper,b+normal*lower);
+            Facet(Tone(color,.84f),a-normal*upper,a+normal*upper,a-axis*upper*.48f);
+        }
+
+        internal static Vector2 FootTravel(float u, float contact, float stride, float legHeight)
+        {
+            float travel = Mathf.InverseLerp(contact,1,u);
+            float lift = Mathf.Sin(travel*Mathf.PI);
+            float x = u < contact ? .5f-u/contact : Mathf.SmoothStep(0,1,travel)-.5f;
+            return V(x * .42f * stride, -lift*Mathf.Min(13,legHeight*.45f));
+        }
+
+        void Walk(Foot foot, Pin torso)
+        {
+            float u = Mathf.Repeat(step+foot.Offset,1);
+            float radius = foot.Width;
+            var hip = torso.Move(foot.Hip);
+            var ankle = foot.Ankle + FootTravel(u, contact, stride, foot.Ankle.y-foot.Hip.y)*walking;
+            if (ArmReach > 0)
+            {
+                // Step into the blow on the forward foot, brace against the back leg.
+                float push = hit * (magic ? .5f : 1);
+                ankle += foot.Far ? V(8*push,-14*push*(1-push)) : V(-2*load,-2*push);
+            }
+            // Keep the planted foot on the road, bend at the knee, lift the heel on the passing step.
+            var axis = ankle-hip;
+            float length = axis.magnitude;
+            float rest = (foot.Ankle-foot.Hip).magnitude;
+            float kink = Mathf.Sqrt(Mathf.Max(0,rest*rest*1.04f-length*length))*.45f;
+            var knee = hip + axis*.51f + V(axis.y,-axis.x) * (kink*foot.Bend/Mathf.Max(1,length));
+            var ink = Tone(foot.Shade, foot.Far ? .62f : 1);
+            if (foot.Shoe == Shoe.Point)
+            {
+                // Insects lift the outside joint over the ankle. A hooked tip stays on the ground.
+                var bend = Vector2.Lerp(hip,ankle,.56f) + V(-radius*1.6f,-radius*1.6f);
+                var heelTip = Vector2.Lerp(bend,ankle,.7f) - V(radius*.77f,0);
+                Link(hip,bend,radius*1.2f,radius,ink);
+                Link(bend,heelTip,radius*.92f,radius*.44f,ink);
+                Link(heelTip,ankle,radius*.5f,.22f,Tone(ink,.65f));
+                return;
+            }
+            Link(hip,knee,radius,radius*.79f,ink);
+            bool booted = foot.Shoe == Shoe.Boot;
+            var boot = booted ? Design.Hex(foot.Far ? 0x39211d : 0x5b3822) : ink;
+            float ends = foot.Shoe == Shoe.Bird ? .38f : .65f;
+            Link(knee,ankle-V(0,radius*.43f),radius*.78f,radius*ends,boot);
+            if (booted)
+            {
+                var cuff = Vector2.Lerp(knee,ankle,.24f);
+                Link(knee,cuff,radius*.99f,radius*.91f,Tone(boot,1.24f));
+                Link(cuff,cuff+V(0,1),radius*.94f,radius*.85f,Tone(boot,.62f));
+                Facet(Design.Hex(0xd49d54),cuff+V(1,-2),cuff+V(4,-2),cuff+V(2,1));
+            }
+            var toe = V(Mathf.Max(4,radius*(booted ? 1.8f : 1.28f)),0);
+            var sole = ankle+V(0,1);
+            var heel = sole-V(radius*.78f,0);
+            var tip = sole + toe;
+            var top = ankle+V(0,-radius*1.14f);
+            var seam = tip-V(radius*.32f,radius*.62f);
+            Quad(boot,heel,top,seam,tip);
+            Facet(Tone(boot,1.31f),top,seam,sole+toe*.64f);
+            Quad(Tone(boot,.55f),heel,sole-V(0,radius*.32f),tip-V(0,radius*.22f),tip);
+            if (foot.Shoe == Shoe.Paw || foot.Shoe == Shoe.Root || foot.Shoe == Shoe.Bird)
+                for (int j=0;j<3;j++)
+                {
+                    var nail = sole+V(radius*(.03f+.38f*j),0);
+                    var shade = foot.Shoe == Shoe.Root ? ink : Design.Hex(0x9c8053);
+                    Facet(shade,nail-V(0,radius*.48f),nail-V(radius*.23f,0),nail+V(radius*.42f,.7f));
+                }
+        }
+
+        void Draw()
+        {
+            float phase = step * Mathf.PI * 2;
+            float breath = Mathf.Sin(time*3.1f);
+            float beat = Mathf.Sin(phase)*walking;
+            float wave = Mathf.Lerp(breath*.17f,Mathf.Sin(phase),walking);
+            float bounce = Mathf.Abs(beat);
+            float brace = load * (1-hit);
+            float drive = hit * (magic ? .5f : 1);
+            float sit = feet.Count > 0 ? 1.9f*brace - 2.4f*bounce : 0;
+            float sway = .62f*breath + wave*1.25f;
+            float pitch = sway - brace*4 + drive*6 - recoil*5;
+            var root = At(50,66);
+            var body = new Pin(root, root+V(drive*(3 + ArmReach*18) - brace*2,sit + breath*.45f), pitch);
+            foreach (var foot in feet) if (foot.Far) Walk(foot,body);
+            foreach (var foot in feet) if (!foot.Far) Walk(foot,body);
+            if (key == "ash_imp")
+            {
+                var rootTail = body.Move(At(47,60));
+                var curve = body.Move(At(45,74));
+                Link(rootTail,curve,1.65f,1.25f,Design.Hex(0x30222b));
+                Link(curve,body.Move(At(58,80)),1.28f,.8f,Design.Hex(0x30222b));
+            }
+            Pin arm = body;
+            foreach (var p in parts)
+            {
+                float angle = pitch + p.Pull*brace + p.Strike*drive + p.Sway*wave;
+                var parent = body;
+                float scale = 1;
+                switch (p.Joint)
+                {
+                    case Joint.Head:
+                        angle -= 1.4f*beat + recoil*6;
+                        break;
+                    case Joint.Wing:
+                        float flap = Mathf.Sin(time*21 + p.Pivot.x*.04f);
+                        scale = .76f + .23f*flap;
+                        angle += 13*flap;
+                        break;
+                    case Joint.Tail:
+                    case Joint.Plume:
+                    case Joint.Flame:
+                        angle += p.Sway*Mathf.Sin(time*5.2f)*.65f;
+                        break;
+                    case Joint.Arm:
+                        arm = new Pin(p.Pivot,body.Move(p.Pivot),angle);
+                        break;
+                    case Joint.Elbow:
+                        parent = arm;
+                        arm = new Pin(p.Pivot,parent.Move(p.Pivot),angle);
+                        break;
+                    case Joint.Weapon:
+                        parent = arm;
+                        break;
+                    case Joint.Eye:
+                        scale = .94f+.13f*brace;
+                        break;
+                    case Joint.Tongue:
+                        scale = 1+drive*(key == "mire_toad" ? .94f : .55f);
+                        break;
+                }
+                Piece(p,parent,angle,scale);
+            }
+        }
+    }
+}
