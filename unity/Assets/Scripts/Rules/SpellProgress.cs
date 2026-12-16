@@ -27,7 +27,7 @@ namespace Drakepg.Rules
         /// <summary>Text: the gift's number line. Detail: the sentence for a gift that does more than its number (null: none).</summary>
         public string Effect, Text, Detail;
         public double Value;
-        public string Describe(int level) => $"{Text}  {Value * SpellProgress.Data.Scale[level - 1]:0.#%}";
+        public string Describe(int level) => $"{Text}  {Value * SpellProgress.Data.Scale[level - 1]:0%}";
     }
 
     public sealed class SpellLesson

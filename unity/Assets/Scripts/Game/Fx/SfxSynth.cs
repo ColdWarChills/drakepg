@@ -422,6 +422,22 @@ namespace Drakepg
                     m.Hiss(0, 0.5, 0.8, Pass.Lowpass, 2500, 80);
                     m.Tone(0, Wave.Sine, 120, 35, 0.4, 0.8);
                     return true;
+                case "blast":
+                    // A burning body bursting (Fire's gift, BlockSpells.cs): a short low thump, a dry paper crackle on top.
+                    m.Tone(0, Wave.Sine, 150 * v, 42, 0.2, 0.85);
+                    m.Hiss(0, 0.13, 0.55, Pass.Lowpass, 3200, 260);
+                    m.Hiss(0.015, 0.05, 0.22, Pass.Bandpass, 3400 * v, 2500, 2);
+                    m.Hiss(0.05, 0.04, 0.14, Pass.Bandpass, 4400 * v, 3600, 2.5);
+                    return true;
+                case "shatter":
+                    // A Chilled foe struck to a crit (Frost's gift): a hard knock and glass breaking into bright bits.
+                    m.Tone(0, Wave.Sine, 260 * v, 90, 0.09, 0.55);
+                    m.Hiss(0, 0.06, 0.5, Pass.Highpass, 3500, 7000);
+                    m.Tone(0.012, Wave.Triangle, 3520 * v, 3300, 0.16, 0.09);
+                    m.Tone(0.04, Wave.Triangle, 2794 * v, 2650, 0.14, 0.08);
+                    m.Tone(0.07, Wave.Triangle, 4186 * v, 3950, 0.12, 0.06);
+                    m.Hiss(0.03, 0.14, 0.16, Pass.Bandpass, 8000, 6000, 3);
+                    return true;
                 case "heal":
                     m.Arpeggio(0, new[] { 523.0, 659, 784, 1047 }, 0.07, Wave.Sine, 0.22, 0.3);
                     return true;

@@ -130,6 +130,16 @@ namespace Drakepg
             public float Top0;
             /// <summary>Damage it took that the stage has not shown landing yet (its small bar holds it back).</summary>
             public double Held;
+            /// <summary>Statuses the rules put on it that are still on their way (a blast's ember, a gust, frost along the
+            /// ground: BlockSpells.cs): kept off its marks and looks until they arrive.</summary>
+            public readonly List<string> Pending = new List<string>();
+            /// <summary>A burning body that bursts when its death is shown (BlockSpells.cs).</summary>
+            public Blast Burst;
+            /// <summary>When the last ember on its way to it lands, on the stage's spell clock (DueOf: seconds from now).</summary>
+            public float SpellAt;
+            /// <summary>Of Held, the embers' share; moved to the front's own hold if it steps up before they land.</summary>
+            public double SpellHeld;
+            public bool SpellAcross;
             /// <summary>Its small HP bar while it stands behind, and its status marks under it.</summary>
             public VisualElement Bar, Fill, Marks;
             public string MarkIds;
@@ -404,7 +414,7 @@ namespace Drakepg
             marks.Clear();
             foreach (var s in f.Battle.Statuses(side))
                 // a monster's Bleed is its ribbons (BlockKinds2.cs), not a paint
-                if (player || s.Def.Id != "bleed") marks.Add((s.Def.Id, s.Def.Harmful, s.Def.Tint ?? (s.Def.Id == "burn" ? 0xff7629 : 0x9ade83)));
+                if (player || (s.Def.Id != "bleed" && !foe.Pending.Contains(s.Def.Id))) marks.Add((s.Def.Id, s.Def.Harmful, s.Def.Tint ?? (s.Def.Id == "burn" ? 0xff7629 : 0x9ade83)));
             (player ? heroLooks : foe.Looks).Sync(side, marks, player ? home : Target, Ground, fig.DrawnWidth * fig.transform.localScale.y,
                 fig.TopY, fig.Facing, fig);
         }
@@ -420,6 +430,7 @@ namespace Drakepg
             StepKinds(dt);
             if (Opening) StepOpening(dt);
             StepLine(dt);
+            StepSpells(dt);
             if (BlockLooks.Weight) StepBody(dt);
             else
             {
@@ -542,9 +553,14 @@ namespace Drakepg
             float last = 0;
             bool stepped = false;
             PaperSweep sweep = null;
+            spellTaken.Clear();
+            emberCount.Clear();
+            gusts = 0;
             for (int i = 0; i < events.Count; i++)
             {
                 var e = events[i];
+                // drawn already by a book's gift (a blast's embers, a frost run: BlockSpells.cs)
+                if (spellTaken.Contains(e)) continue;
                 bool before = fall >= 0 && i < fall;
                 if (i == fall)
                 {
@@ -563,16 +579,14 @@ namespace Drakepg
                 switch (e.Kind)
                 {
                     case "link": LinkFan(); break;
-                    case "burstFire":
-                        Fx.StatusPuff(world, on.X, on.Aim, 0xff8844);
-                        Fan(on.X, on.Aim, 0xffb343, 12);
-                        if (Printed) Sheet("Petals", on.X, on.Aim, 169, .34f, dye: 0xff883e);
-                        break;
+                    case "burstFire": PlanBlast(events, i, on, at, last); break;
+                    case "frostbite": PlanFrostbite(events, i, on, at, last); break;
                     case "special":
                     case "run":
                         sweep = null;
                         id = e.MoveId;
-                        if (f.Battle.Spells?.Mastered(id) == true)
+                        // a mastered book's flourish: its first cast of the fight only
+                        if (f.Battle.Spells?.Mastered(id) == true && masteredShown.Add(id))
                         {
                             int ink = BlockBooks.Find(f.Hero.Data.ClassId, id)?.Dye ?? 0xffd77e;
                             Fan(Hand.x, Hand.y, ink, 7);
@@ -709,7 +723,8 @@ namespace Drakepg
                         else Anim.After(delay, landPlain);
                         break;
                     case "status":
-                        if (e.MoveId == "spread") Fx.StatusPuff(world, on.X, on.Aim, 0x85e4ba);
+                        // Wind carries the front's fresh Burn or Chill down the line (BlockSpells.cs)
+                        if (e.MoveId == "spread" && e.Target == "enemy" && on != at) { Gust(e, at, on, last); break; }
                         if (before || e.Target != "enemy" || !on.Down) Applied(e, e.Target == "enemy" ? on : null, last + (e.Target == "enemy" ? e.Place * LineTravel : 0), id);
                         break;
                     case "arrive":
@@ -910,11 +925,14 @@ namespace Drakepg
             // A hit that did nothing says why, never a bare "0": the foe's resist ate it. Further down the line, smaller.
             string said = e.Absorbed ? "Absorbed" : e.Damage >= .5 ? e.Damage.ToString("0") : "Resisted";
             bool back = e.Place > 0;
-            float jx = (lane++ % 3 - 1) * 42;
+            float jx = (lane++ % 3 - 1) * 42, hx = x, hy = y;
             x = PastEdge(x, ref y, ref jx, ref said);
-            FloatAt(x, y - 28, said, e.Crit ? Design.Hex(0xffca49) : Felt.Cream,
-                said.Length > 4 ? 27 : back ? (e.Crit ? 30 : 25) : big || e.Crit ? 43 : 31, said.Length > 4 ? null : e.Payoff != null ? Db.Status(e.Payoff)?.Name ?? e.Payoff : e.Crit ? "Critical" : null,
+            bool shatter = e.Shatter && e.Damage >= .5;
+            FloatAt(x, y - 28, said, shatter ? ShatterInk : e.Crit ? Design.Hex(0xffca49) : Felt.Cream,
+                said.Length > 4 ? 27 : back ? (e.Crit ? 30 : 25) : big || e.Crit ? 43 : 31,
+                said.Length > 4 ? null : shatter ? "Shatter" : e.Payoff != null ? Db.Status(e.Payoff)?.Name ?? e.Payoff : e.Crit ? "Critical" : null,
                 207, jx);
+            if (shatter) ShatterBurst(hx + 10, hy + 10, back);
             if (!back) Sfx.Play(big || e.Crit ? "crit" : !ranged ? "slash" : "hit");
         }
 
@@ -969,9 +987,11 @@ namespace Drakepg
             if (b.Place > 0 && Opening) size = Mathf.Max(20, size);
             float ny = y, jx = (lane++ % 3 - 1) * 42;
             float nx = PastEdge(t.X, ref ny, ref jx, ref said);
-            FloatAt(nx, ny - 40 - 8 * b.S, said, e.Crit ? Design.Hex(0xffca49) : Felt.Cream, size,
-                said.Length > 4 ? null : e.Payoff != null ? Db.Status(e.Payoff)?.Name ?? e.Payoff : e.Crit ? "Critical" : null,
+            bool shatter = e.Shatter && e.Damage >= .5;
+            FloatAt(nx, ny - 40 - 8 * b.S, said, shatter ? ShatterInk : e.Crit ? Design.Hex(0xffca49) : Felt.Cream, size,
+                said.Length > 4 ? null : shatter ? "Shatter" : e.Payoff != null ? Db.Status(e.Payoff)?.Name ?? e.Payoff : e.Crit ? "Critical" : null,
                 207, jx);
+            if (shatter) ShatterBurst(t.X - FoeWidth(t) * .1f, y + 6, b.Place > 0);
             if (!b.Last || b.Place > 0) return;
             if (Printed && e.Damage > 0) Sfx.Play(b.Big || e.Crit ? "paper_crush" : "paper_light");
             else Sfx.Play(b.Big || e.Crit ? "crit" : look == LookOf("fire") ? "explode" : "slash");
@@ -1052,7 +1072,8 @@ namespace Drakepg
         {
             ClearShot(t);
             t.Down = true;
-            t.Looks.Clear("enemy");
+            // a body about to burst keeps its flames until it does
+            if (t.Burst == null) t.Looks.Clear("enemy");
             warning.color = Color.clear;
             charged = false;
             windLean = 0;
@@ -1068,6 +1089,7 @@ namespace Drakepg
                 n.Fig.SetFeet(Opening ? n.W - cam : SlotX(0) + n.Off, Ground);
             }
             foe = lineUp[0];
+            TakeSpellHold();
             if (Opening)
             {
                 // No walk-in: the next one carries on from where it stands; the fallen one is in its way until it goes down.
@@ -1091,6 +1113,13 @@ namespace Drakepg
 
         void AfterImpact(Foe t, float after)
         {
+            // an ember or frost still on its way to it lands first (BlockSpells.cs); a burning body bursts when it does
+            after = Mathf.Max(after, DueOf(t));
+            if (t.Burst != null)
+            {
+                t.Blows.Then(() => BurstApart(t), after + .4f);
+                return;
+            }
             // Each body waits on its own flyers. The last monster in the line can be several hops away.
             if (t.Fatal != null)
             {
@@ -1132,7 +1161,7 @@ namespace Drakepg
             if (!BlockLooks.Weight || !f.Won) gesture++;
             warning.color = Color.clear;
             heroLooks.Clear("player");
-            foe.Looks.Clear("enemy");
+            if (foe.Burst == null || !f.Won) foe.Looks.Clear("enemy");
             if (!f.Won)
             {
                 Sfx.Play("defeat");
@@ -1145,14 +1174,20 @@ namespace Drakepg
             var t = foe;
             ClearShot(t);
             t.Down = true;
-            float wait = wonDelay + (BlockLooks.Old ? 0 : .02f);
+            float wait = Mathf.Max(wonDelay, DueOf(t)) + (BlockLooks.Old ? 0 : .02f);
             // the weapon raised as the last one goes down
             if (BlockLooks.Weight) Anim.After(wait + .3f, Victory);
+            // A burning last one bursts (BlockSpells.cs); the card waits for the end of its blast's chain too.
+            if (!end && t.Burst != null)
+            {
+                Anim.After(wait, () => t.Blows.Then(() => { Sfx.Play("victory"); BurstApart(t); }, LastLate + .3f));
+                return Mathf.Max(wait + 1.14f, SpellLeft + BurstSeconds + .3f);
+            }
             // The death starts between `wait` and `wait + LastLate`, so the card waits for that and the whole death.
             if (end) Anim.After(wait, () => t.Blows.Then(() => LastBlow(t), LastLate));
             else Anim.After(wait, () => t.Blows.Then(() => { Sfx.Play("victory"); FullDeath(t, false); }, LastLate));
             // The end fight's 2.7 s holds its last blow (about 0.9 s) and its fall (the fold 1.13 s, the old fold and puff 1.3 s).
-            return wait + (end ? 2.7f : Mathf.Max(1.14f, LastLate + DeathSeconds(t) + .05f));
+            return Mathf.Max(wait + (end ? 2.7f : Mathf.Max(1.14f, LastLate + DeathSeconds(t) + .05f)), SpellLeft > 0 ? SpellLeft + BurstSeconds + .3f : 0);
         }
         // The ones behind: they breathe, take their knocks, close up and step on; each frame their bars follow them.
         void StepLine(float dt)
@@ -1269,7 +1304,8 @@ namespace Drakepg
             var en = t.Battle.Enemy;
             double hp = Math.Min(en.MaxHp, Math.Max(0, en.Hp) + t.Held);
             t.Fill.style.width = BarW * Mathf.Clamp01((float)(hp / Math.Max(1, en.MaxHp)));
-            var list = t.Down ? new List<ActiveStatus>() : t.Battle.Statuses("enemy").Where(s => f.Remaining(s) > 0).ToList();
+            // a status still on its way to it (BlockSpells.cs) shows when it arrives
+            var list = t.Down ? new List<ActiveStatus>() : t.Battle.Statuses("enemy").Where(s => f.Remaining(s) > 0 && !t.Pending.Contains(s.Def.Id)).ToList();
             string ids = string.Join(",", list.Select(s => s.Def.Id));
             if (ids == t.MarkIds) return;
             t.MarkIds = ids;
@@ -1341,7 +1377,7 @@ namespace Drakepg
             lineUp.RemoveAt(p);
             ClearShot(t);
             t.Down = true;
-            t.Looks.Clear("enemy");
+            if (t.Burst == null) t.Looks.Clear("enemy");
             dying.Add(t);
             HoldRoad(t);
             AfterImpact(t, last);
