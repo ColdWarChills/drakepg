@@ -21,7 +21,7 @@ namespace Drakepg.Rules
     /// The mage's books in a block fight's line, each by its own level (SpellTraining): Wind carries a fresh Burn or Chill
     /// on the front to Spread more foes (the "fan" path: Burn to all); Fire makes a burning foe that dies explode on the
     /// pack ("burstFire" at its place, "burst" ticks), from Ignite setting Burn on every foe it hits that has none
-    /// (status events with MoveId "ignite"); Frost from Frostbite passes a dying Chilled foe's Chill to the next living foe
+    /// (status events with MoveId "ignite"); Frost from Frostbite passes a dying Chilled foe's Chill to the next living foe behind it
     /// ("frostbite" at the dead one's place, Left the place it went to; status events with MoveId "frostbite").
     /// </summary>
     public sealed partial class BlockFight
@@ -141,8 +141,8 @@ namespace Drakepg.Rules
         void Frostbite(int at)
         {
             int to = -1;
+            // The next living foe behind it in the line (none behind: the Chill goes nowhere).
             for (int j = at + 1; j < line.Count && to < 0; j++) if (line[j].Enemy.Hp > 0) to = j;
-            for (int j = at - 1; j >= 0 && to < 0; j--) if (line[j].Enemy.Hp > 0) to = j;
             if (to < 0) return;
             Events.Add(new BattleEvent { Kind = "frostbite", Place = at, Left = to });
             Put(line[to], to, "chill", "frostbite");

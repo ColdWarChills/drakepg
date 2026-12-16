@@ -19,6 +19,14 @@ namespace Drakepg.Tests
             p = OpeningRun.NewMage();
         }
 
+        // Pack() makes the hero untouchable and some tests change the loaded data: put both back for the next test class.
+        [TearDown]
+        public void Clean()
+        {
+            Cheats.Reset();
+            Db.Load(File.ReadAllText(Path.Combine(Application.dataPath, "Resources/Data/game.json")));
+        }
+
         static void Play(BlockFight f, int slot)
         {
             var row = (List<int>)f.Row;
