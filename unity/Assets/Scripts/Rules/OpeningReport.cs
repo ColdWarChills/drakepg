@@ -478,7 +478,8 @@ namespace Drakepg.Rules
 
         /// <summary>
         /// Chapter 1's other map fights on the quick feed (not patrols), for the arrival hero with the bridge (level 5, own
-        /// gear), the plain bot: an Elite of each affix on each zone's monsters, the zone's mimic, the Lucky Impling.
+        /// gear), the plain bot: an Elite of each affix on each zone's monsters, the zone's mimic (the Lucky Impling stays on the
+        /// turn-based fight: BlockMain.OldFightReason, "it runs away"). The hero is the strongest that meets them, so lengths are a floor.
         /// </summary>
         public static string Others(int runs = 100, uint seedBase = 80000, string onlyZone = null)
         {
@@ -494,8 +495,6 @@ namespace Drakepg.Rules
                 foreach (var a in Db.Data.Affixes)
                     fights.Add(($"Elite ({a.Id})", s => Monsters.MakeElite(Met(zone, s), a.Id)));
                 fights.Add(("Mimic", s => Monsters.MakeMimic(Db.Zone(zone), new Mulberry32(s))));
-                var lucky = Db.Data.Monsters.FirstOrDefault(m => m.Lucky);
-                if (lucky != null) fights.Add(("Lucky " + lucky.Id, s => lucky));
                 foreach (var (name, make) in fights)
                 {
                     double won = 0, secs = 0, lost = 0, mons = 0;
