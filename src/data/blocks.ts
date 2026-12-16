@@ -411,7 +411,8 @@ export const BLOCKS = {
     // fight on the slow feed and never see it.
     // Set by the bots 2026-12-16 (OpeningReport.Thornheart): the route mage wins the Thornheart about 80% at level 4 (bridge
     // skipped), 93% at level 5, a 40 s fight (the slow feed's rates were about 70 / 95).
-    fast: { bossHp: 4.5, bossDamage: 1 },
+    // `eliteHp`: an Elite there leads its zone's patrol (alone where there is none) at its HP and damage times these.
+    fast: { bossHp: 4.5, bossDamage: 1, eliteHp: 9, eliteDamage: 1.5 },
     // Staff wind-up on a quick follow-up, as a fraction of the full animation.
     quickGather: 0.42,
     // The camera shows more road while the HUD stays at full size. Keep the mage and road at these screen coordinates.

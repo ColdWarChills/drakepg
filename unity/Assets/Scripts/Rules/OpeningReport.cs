@@ -477,40 +477,63 @@ namespace Drakepg.Rules
         }
 
         /// <summary>
-        /// Chapter 1's other map fights on the quick feed (not patrols), for the arrival hero with the bridge (level 5, own
-        /// gear), the plain bot: an Elite of each affix on each zone's monsters, the zone's mimic (the Lucky Impling stays on the
-        /// turn-based fight: BlockMain.OldFightReason, "it runs away"). The hero is the strongest that meets them, so lengths are a floor.
+        /// Chapter 1's Elites and mimics on the quick feed (not patrols), plain bot: for each zone an Elite of each affix on the
+        /// zone's monsters met by their weights (only those `Monsters.EliteAllowed` lets the hero meet), then the zone's mimic.
+        /// `bridge`: the arrival hero with the bridge (level 5) or without it (level 4), own gear. Won%, seconds, HP lost a
+        /// fight (% of max), potions, monsters; `byMonster` adds one row per met monster (all affixes together). The Lucky
+        /// Impling stays on the turn-based fight (BlockMain.OldFightReason, "it runs away").
         /// </summary>
-        public static string Others(int runs = 100, uint seedBase = 80000, string onlyZone = null)
+        public static string Others(int runs = 100, uint seedBase = 80000, string onlyZone = null, bool bridge = true, bool byMonster = false,
+            bool mimic = true)
         {
             var text = new StringBuilder();
-            var start = Arrival(BlockBot.Style.Plain, 49000, true);
-            text.AppendLine($"Other chapter 1 fights on the quick feed: the arrival hero L{start.Level} {start.MaxHp}hp, own gear, plain bot, {runs} a row.");
-            text.AppendLine("Zone             Fight                              Won%    Sec  HPlost%  Mons");
+            var start = Arrival(BlockBot.Style.Plain, 49000, bridge);
+            var fast = Db.Data.Blocks.Stream.Fast;
+            text.AppendLine(FormattableString.Invariant($"Elites and mimics on the quick feed: the arrival hero L{start.Level} {start.MaxHp}hp {Books(start)}, own gear, plain bot, {runs} a row, seeds {seedBase}; eliteHp {fast?.EliteHp ?? 1}."));
+            text.AppendLine("Zone             Fight                              Won%    Sec  HPlost%  Pots  Mons");
             foreach (string zone in Db.Data.Blocks.Stream.Patrols.Keys)
             {
                 if (onlyZone != null && zone != onlyZone) continue;
                 string room = RoomOf(zone);
+                var allowed = Db.Zone(zone).Encounters.Where(e => Monsters.EliteAllowed(Db.Monster(e.MonsterId), start.Level)).ToList();
+                if (allowed.Count < Db.Zone(zone).Encounters.Count)
+                    text.AppendLine($"{zone}: no Elite at L{start.Level} for {string.Join(", ", Db.Zone(zone).Encounters.Except(allowed).Select(e => e.MonsterId))}");
                 var fights = new List<(string name, Func<uint, MonsterDef> make)>();
-                foreach (var a in Db.Data.Affixes)
-                    fights.Add(($"Elite ({a.Id})", s => Monsters.MakeElite(Met(zone, s), a.Id)));
-                fights.Add(("Mimic", s => Monsters.MakeMimic(Db.Zone(zone), new Mulberry32(s))));
+                if (allowed.Count > 0)
+                    foreach (var a in Db.Data.Affixes)
+                        fights.Add(($"Elite ({a.Id})", sd => Monsters.MakeElite(Db.Monster(new Mulberry32(sd + 3).WeightedPick(allowed, e => e.Weight).MonsterId), a.Id)));
+                if (mimic) fights.Add(("Mimic", sd => Monsters.MakeMimic(Db.Zone(zone), new Mulberry32(sd))));
+                var per = new Dictionary<string, double[]>();
                 foreach (var (name, make) in fights)
                 {
-                    double won = 0, secs = 0, lost = 0, mons = 0;
+                    double won = 0, secs = 0, lost = 0, mons = 0, pots = 0;
                     for (uint i = 0; i < runs; i++)
                     {
                         uint seed = seedBase + i * 37;
                         var hero = Copy(start);
-                        var f = PlayMap(hero, make(seed), zone, room, BlockBot.Style.Plain, seed, DrinkBelow);
+                        var m = make(seed);
+                        var f = PlayMap(hero, m, zone, room, BlockBot.Style.Plain, seed, DrinkBelow);
+                        double l = Math.Max(0, hero.MaxHp - hero.Hp) / hero.MaxHp;
                         if (f.Won) won++;
                         secs += f.Real;
-                        lost += Math.Max(0, hero.MaxHp - hero.Hp) / hero.MaxHp;
+                        lost += l;
+                        pots += f.Drunk;
                         mons += f.Chain.Count;
+                        if (m.Elite != null)
+                        {
+                            string id = m.Name.Substring(m.Name.IndexOf(' ') + 1);
+                            if (!per.TryGetValue(id, out var row)) per[id] = row = new double[5];
+                            row[0]++; row[1] += f.Won ? 1 : 0; row[2] += f.Real; row[3] += l; row[4] += f.Drunk;
+                        }
                     }
-                    text.AppendFormat(CultureInfo.InvariantCulture, "{0,-16} {1,-34} {2,5} {3,6:F1} {4,8} {5,5:F1}\n",
-                        zone, name, Pct(won, runs, "F1"), secs / runs, Pct(lost, runs), mons / runs);
+                    text.AppendFormat(CultureInfo.InvariantCulture, "{0,-16} {1,-34} {2,5} {3,6:F1} {4,8} {5,5:F2} {6,5:F1}\n",
+                        zone, name, Pct(won, runs, "F1"), secs / runs, Pct(lost, runs), pots / runs, mons / runs);
                 }
+                if (byMonster)
+                    foreach (var kv in per.OrderBy(kv => kv.Key))
+                        text.AppendFormat(CultureInfo.InvariantCulture, "{0,-16} {1,-34} {2,5} {3,6:F1} {4,8} {5,5:F2}   n {6}\n",
+                            zone, "  Elite " + kv.Key, Pct(kv.Value[1], kv.Value[0], "F1"), kv.Value[2] / kv.Value[0], Pct(kv.Value[3], kv.Value[0]),
+                            kv.Value[4] / kv.Value[0], kv.Value[0]);
             }
             return text.ToString();
         }

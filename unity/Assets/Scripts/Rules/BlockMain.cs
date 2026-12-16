@@ -183,6 +183,15 @@ namespace Drakepg.Rules
         public static bool Lesson(Player hero, string roomId) =>
             Db.HasRoom(roomId) && Travel.IsGuard(Db.Room(roomId)) && !hero.Data.GuardsBeaten.Contains(roomId);
 
+        /// <summary>A copy with its HP and damage scaled (the quick feed's boss and Elite numbers, a patrol's leader).</summary>
+        static MonsterDef Tougher(MonsterDef m, double hp, double damage)
+        {
+            var c = m.Clone();
+            c.Hp = Math.Max(1, JsMath.Round(m.Hp * hp));
+            if (damage != 1) c.Damage = new[] { JsMath.Round(m.Damage[0] * damage), JsMath.Round(m.Damage[1] * damage) };
+            return c;
+        }
+
         /// <summary>
         /// A map fight against the line a monster brings (Line), ready to run: this hero as he stands (HP, gear, bag), his build, the story fight's
         /// settings on its Battle. A gate guard's lesson gives one Health Potion to a hero with none (`potionGiven`).
@@ -205,12 +214,17 @@ namespace Drakepg.Rules
             // The quick feed (BlockFight.FastHand) makes a story boss far shorter than it was set for: it gets its own scale there.
             if (fast && stream?.Fast != null && Kind(monster, roomId) == "boss" && line.Count == 1)
             {
-                var boss = line[0].Clone();
-                boss.Hp = Math.Max(1, JsMath.Round(boss.Hp * stream.Fast.BossHp));
-                boss.Damage = new[] { JsMath.Round(boss.Damage[0] * stream.Fast.BossDamage), JsMath.Round(boss.Damage[1] * stream.Fast.BossDamage) };
-                line[0] = boss;
+                line[0] = Tougher(line[0], stream.Fast.BossHp, stream.Fast.BossDamage);
             }
-            if (fast && !lesson && !monster.Boss && monster.Elite == null && !monster.ChestLoot && monster.Id != "mimic")
+            // An Elite after the opening: it leads its zone's patrol (the same waves), its HP x Fast.EliteHp; in a zone without
+            // one it gets only that scale. Its affix, rewards and pick of three stay (PackLeader is the Elite as met).
+            bool elite = fast && !lesson && monster.Elite != null && !monster.Boss && stream?.Fast != null;
+            bool elitePatrol = elite && zoneId != null && stream.Patrols != null && stream.Patrols.ContainsKey(zoneId);
+            if (elite && !elitePatrol && line.Count == 1)
+            {
+                line[0] = Tougher(line[0], stream.Fast.EliteHp, stream.Fast.EliteDamage);
+            }
+            if (fast && !lesson && !monster.Boss && (monster.Elite == null || elitePatrol) && !monster.ChestLoot && monster.Id != "mimic")
             {
                 // Lines normally share a definition. A moving target needs its own identity and clock.
                 pack = new List<OpeningRun.Spawn>();
@@ -218,9 +232,9 @@ namespace Drakepg.Rules
                 var gaps = new List<double>();
                 if (!monster.Lucky && zoneId != null && stream.Patrols.TryGetValue(zoneId, out patrol))
                 {
-                    var leader = Scaled(monster, roomId).Clone();
-                    double scale = patrol.LeaderHp != null && patrol.LeaderHp.TryGetValue(monster.Id, out double own) ? own : patrol.Hp;
-                    leader.Hp = Math.Max(1, JsMath.Round(leader.Hp * scale));
+                    // An Elite takes Fast.EliteHp and EliteDamage alone (it keeps its base id, so LeaderHp must not reach it).
+                    var leader = monster.Elite != null ? Tougher(Scaled(monster, roomId), stream.Fast.EliteHp, stream.Fast.EliteDamage)
+                        : Tougher(Scaled(monster, roomId), patrol.LeaderHp != null && patrol.LeaderHp.TryGetValue(monster.Id, out double own) ? own : patrol.Hp, 1);
                     line = new List<MonsterDef> { leader };
                     gaps.Add(stream.PackGap);
                     var waves = patrol.AllWaves;

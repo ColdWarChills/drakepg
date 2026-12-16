@@ -156,11 +156,12 @@ namespace Drakepg.Rules
 
     /// <summary>
     /// Fights on the quick feed (BlockFight.FastHand: every map fight once the opening's Thornwood is cleared). A story boss
-    /// there has its HP and damage scaled on top of its kind's map numbers; the slow feed (warrior, rogue) keeps its own.
+    /// there has its HP and damage scaled on top of its kind's map numbers; an Elite leads its zone's patrol with its HP x
+    /// EliteHp and damage x EliteDamage (alone in a zone without one, BlockMain.Start). The slow feed (warrior, rogue) keeps its own.
     /// </summary>
     public sealed class BlockFast
     {
-        public double BossHp = 1, BossDamage = 1;
+        public double BossHp = 1, BossDamage = 1, EliteHp = 1, EliteDamage = 1;
     }
 
     /// <summary>One stage of the opening: its picture, seed, cast scale, the monsters in the line at the start, the first hand and the roster.</summary>

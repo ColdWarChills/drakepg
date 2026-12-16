@@ -265,6 +265,35 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void AnEliteAfterTheOpeningLeadsThePatrolPaysOnceAndGivesItsPick()
+        {
+            var fast = Db.Data.Blocks.Stream.Fast;
+            var patrol = Db.Data.Blocks.Stream.Patrols["thornwood_deep"];
+            var elite = Monsters.MakeElite(Db.Monster("bramble_bandit"), Db.Data.Affixes[0].Id);
+            p.Data.Location = Db.Data.TownStart.Clone();
+            // The slow feed (opening not cleared): the Elite alone, at its map HP.
+            var slow = BlockMain.Start(p, elite, "thornwood_deep", "thornwood_deep", new Mulberry32(7), true, out _);
+            Assert.AreEqual(1, slow.Chain.Count);
+            Assert.AreEqual(BlockMain.Scaled(elite, "thornwood_deep").Hp, slow.Chain[0].Hp);
+            var mimic = Monsters.MakeMimic(Db.Zone("thornwood_deep"), new Mulberry32(3));
+            var mimicSlow = BlockMain.Start(p, mimic, "thornwood_deep", "thornwood_deep", new Mulberry32(7), true, out _);
+            p.Data.Prizes.Add("opening:wood");
+            Cheats.God = true;
+            var mimicFast = BlockMain.Start(p, mimic, "thornwood_deep", "thornwood_deep", new Mulberry32(7), true, out _);
+            Assert.AreEqual(mimicSlow.Chain.Count, mimicFast.Chain.Count, "a mimic is untouched");
+            Assert.AreEqual(mimicSlow.Chain[0].Hp, mimicFast.Chain[0].Hp);
+            var f = BlockMain.Start(p, elite, "thornwood_deep", "thornwood_deep", new Mulberry32(7), true, out _);
+            Assert.AreEqual(1 + patrol.AllWaves.Sum(w => w.Count), f.Chain.Count, "it leads the zone's patrol");
+            Assert.IsNotNull(f.Chain[0].Elite);
+            Assert.AreEqual(JsMath.Round(BlockMain.Scaled(elite, "thornwood_deep").Hp * fast.EliteHp), f.Chain[0].Hp);
+            f.Advance(.5, false);
+            Win(f);
+            Assert.IsTrue(f.Battle.BlockEnd());
+            Assert.AreEqual(elite.Xp, f.Battle.Rewards.Xp, "only the Elite pays");
+            Assert.IsTrue(BlockBooks.PickDue(elite, "thornwood_deep", false));
+        }
+
+        [Test]
         public void ASpireFloorWinTrainsTheBooksPlayed()
         {
             p.Data.Prizes.Add("opening:wood");
