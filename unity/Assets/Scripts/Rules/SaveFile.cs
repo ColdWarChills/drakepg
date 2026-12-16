@@ -40,6 +40,7 @@ namespace Drakepg.Rules
                 // v21 -> v22 (perks, prizes): Sanitize gives every save without them empty lists.
                 if (file.Version < 23) MigrateToLevelBooks(file.Player);
                 if (file.Version < 24) BlockBooks.MoveOldKey(file.Player);
+                // v24 -> v25 (spell levels, `blocks.progress`): Sanitize gives every book level 1 and no path.
                 return new Player(Sanitize(file.Player));
             }
             catch (Exception)

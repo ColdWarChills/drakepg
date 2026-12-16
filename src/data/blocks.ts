@@ -20,10 +20,15 @@ const loop = 0.5;
 const warloop = 0.5;
 // Each generated kind has a passive and a choice of two additional effects.
 // A path belongs to the spell, even after it moves to a different slot.
-const gift = (effect: string, value: number, text: string) => ({ effect, value, text });
-const lesson = (passive: ReturnType<typeof gift>, left: ReturnType<typeof gift>, right: ReturnType<typeof gift>) =>
-  ({ passive, paths: [left, right] });
-const opening = gift('opening', .2, 'Stronger opening hit');
+// `detail`: the sentence the spell page prints under a gift that does more than its number (the mage's three books).
+type Gift = { effect: string; value: number; text: string; detail?: string };
+const gift = (effect: string, value: number, text: string, detail?: string): Gift =>
+  detail ? { effect, value, text, detail } : { effect, value, text };
+const told = (g: Gift, detail: string): Gift => ({ ...g, detail });
+// A book with a behaviour of its own: `first` is its level 1 line, `grows` the training numbers that grow with its level.
+const lesson = (passive: Gift, left: Gift, right: Gift, own?: { first: string; grows: string[] }) =>
+  ({ passive, paths: [left, right], ...own });
+const opening = gift('opening', .2, 'Stronger first hit on each foe');
 const finish = gift('finish', .12, 'More damage below half enemy HP');
 const heal = gift('heal', .18, 'More healing from spells');
 const guard = gift('guard', .06, 'Less damage from enemy hits');
@@ -35,14 +40,32 @@ const vs = (status: string, name: string) => gift('vs:' + status, .15, 'More dam
 const resist = (status: string, name: string) => gift('resist:' + status, .16, 'Less damage from ' + name + ' foes');
 const apply = (status: string, name: string) => gift('apply:' + status, .12, 'Extra chance to apply ' + name);
 const element = (id: string, name: string) => gift('element:' + id, .12, 'Stronger ' + name + ' hits');
+const galeDelay = .9;
+const spread = [1, 1, 2, 2, 3];
 const training = {
-  wins: [0, 1, 3, 6, 10], scale: [1, 1.15, 1.3, 1.45, 1.6], pathLevel: 2,
-  // Burst damage is a share of a normal hit. Wind carries effects between foes in a pack.
-  burst: .42, spreadTurns: 1, galeDelay: .9,
+  // A book's level comes from won fights it was played in (a turn fight trains all three carried).
+  wins: [0, 1, 4, 10, 20], scale: [1, 1.15, 1.3, 1.45, 1.6], pathLevel: 2,
+  // The mage's behaviours grow with their own book's level (index = level - 1; a single number: the level it starts).
+  // Fire: an explosion's share of a normal hit, and from `ignite` it sets Burn (1 turn) on every foe it hits that has none.
+  // Wind: how many more foes a fresh Burn or Chill on the front is carried to. Frost: from `frostbite` a Chilled foe that
+  // dies Chills the next living foe (1 turn).
+  burst: [.42, .46, .52, .58, .66], ignite: 3, spread, frostbite: 3, spreadTurns: 1, galeDelay,
+  // Short lines for a book's five levels (SpellProgress.Steps); {0} is the number at that level.
+  words: {
+    path: 'Choose a path', burst: 'Explosion {0} of a hit', ignite: 'Explosions set Burn',
+    spread: 'Spreads to {0} more foes', frostbite: 'Dying Chilled foes chill the next',
+  },
   books: {
-    fire: lesson(gift('tick:burn', .25, 'Stronger Burn ticks'), gift('blast', .45, 'Stronger explosions and final Burn tick'), vs('burn', 'burning')),
-    wind: lesson(element('wind', 'Wind'), gift('fan', .20, 'Stronger Burn ticks'), resist('chill', 'chilled')),
-    frost: lesson(gift('coldCrit', .4, 'Harder critical hits against chilled foes'), apply('chill', 'Chill'), vs('chill', 'chilled')),
+    fire: lesson(gift('tick:burn', .25, 'Stronger Burn ticks', 'Burning foes explode on death and hit the pack.'),
+      gift('blast', .45, 'Stronger explosions and final Burn tick'), vs('burn', 'burning'),
+      { first: 'Burning foes explode on death', grows: ['burst', 'ignite'] }),
+    wind: lesson(told(element('wind', 'Wind'), 'Burn and Chill on the front spread to more foes.'),
+      gift('fan', .20, 'Stronger Burn ticks', 'Burn spreads through the whole pack.'),
+      told(resist('chill', 'chilled'), `Wind spends Chill to delay the front cast by ${galeDelay} s.`),
+      { first: `Burn and Chill spread to ${spread[0]} more foe`, grows: ['spread'] }),
+    frost: lesson(gift('coldCrit', .4, 'Harder crits on Chilled foes', 'A crit on a Chilled foe Shatters.'),
+      apply('chill', 'Chill'), vs('chill', 'chilled'),
+      { first: 'Crits on Chilled foes Shatter', grows: ['frostbite'] }),
     support: lesson(heal, guard, rally),
     spark: lesson(element('energy', 'Energy'), precision, opening),
     shadow_hex: lesson(gift('tick:shadow_rot', .3, 'Stronger Shadow Rot ticks'), vs('shadow_rot', 'rotting'), resist('shadow_rot', 'rotting')),

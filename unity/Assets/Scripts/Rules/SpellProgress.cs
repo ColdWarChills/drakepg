@@ -13,7 +13,8 @@ namespace Drakepg.Rules
 
     public sealed class SpellGift
     {
-        public string Effect, Text;
+        /// <summary>Text: the gift's number line. Detail: the sentence for a gift that does more than its number (null: none).</summary>
+        public string Effect, Text, Detail;
         public double Value;
         public string Describe(int level) => $"{Text}  {Value * SpellProgress.Data.Scale[level - 1]:0.#%}";
     }
@@ -22,6 +23,9 @@ namespace Drakepg.Rules
     {
         public SpellGift Passive;
         public SpellGift[] Paths;
+        /// <summary>A book with a behaviour of its own (the mage's three): its level 1 line, and the training numbers that grow with its level.</summary>
+        public string First;
+        public string[] Grows;
     }
 
     public sealed class SpellTraining
@@ -29,7 +33,14 @@ namespace Drakepg.Rules
         public int[] Wins;
         public double[] Scale;
         public int PathLevel, SpreadTurns;
-        public double Burst, GaleDelay;
+        public double GaleDelay;
+        /// <summary>By the book's level (index level - 1): Fire's explosion as a share of a hit; how many more foes Wind carries Burn or Chill to.</summary>
+        public double[] Burst;
+        public int[] Spread;
+        /// <summary>The level each unlock starts at: Fire's explosions set Burn; a Chilled foe's death Chills the next.</summary>
+        public int Ignite, Frostbite;
+        /// <summary>Short lines for SpellProgress.Steps ({0}: the number at that level).</summary>
+        public Dictionary<string, string> Words;
         public Dictionary<string, SpellLesson> Books;
     }
 
@@ -53,7 +64,9 @@ namespace Drakepg.Rules
             if (id == null || !InTown(p) || !Data.Books.TryGetValue(id, out var lesson) ||
                 !BlockBooks.Owns(p,id) || Level(p,id) < Data.PathLevel ||
                 !lesson.Paths.Any(g => g.Effect == effect)) return false;
-            BlockBooks.State(p).Progress[id].Path = effect;
+            var progress = BlockBooks.State(p).Progress;
+            if (!progress.TryGetValue(id, out var record)) progress[id] = record = new SpellRecord();
+            record.Path = effect;
             return true;
         }
 
@@ -70,6 +83,49 @@ namespace Drakepg.Rules
                 if (Level(wins) < Data.PathLevel || !lesson.Paths.Any(g => g.Effect == path)) path = null;
                 BlockBooks.State(p).Progress[kv.Key] = new SpellRecord { Wins = wins, Path = path };
             }
+        }
+
+        /// <summary>
+        /// Five short lines, one per level, of what each level of a book gives: level 1 its passive (a behaviour book's own
+        /// line), the path level "Choose a path", the others what grows there (an unlock first, then a grown number), else
+        /// the passive's number at that level.
+        /// </summary>
+        public static string[] Steps(string classId, string bookId)
+        {
+            if (BlockBooks.Find(classId, bookId) == null || !Data.Books.TryGetValue(bookId, out var lesson))
+                return new string[0];
+            var lines = new string[MaxLevel];
+            for (int level = 1; level <= MaxLevel; level++)
+            {
+                string line = null;
+                if (level == 1) line = lesson.First ?? lesson.Passive.Describe(1);
+                else if (level == Data.PathLevel) line = Word("path");
+                else
+                {
+                    var grows = lesson.Grows ?? new string[0];
+                    line = grows.Where(k => Unlock(k) == level).Select(Word).FirstOrDefault();
+                    foreach (string key in grows)
+                    {
+                        if (line != null) break;
+                        string now = Grown(key, level);
+                        if (now != null) line = Word(key).Replace("{0}", now);
+                    }
+                    line ??= lesson.Passive.Describe(level);
+                }
+                lines[level - 1] = line;
+            }
+            return lines;
+        }
+
+        static string Word(string key) => Data.Words != null && Data.Words.TryGetValue(key, out var w) ? w : key;
+        static int Unlock(string key) => key == "ignite" ? Data.Ignite : key == "frostbite" ? Data.Frostbite : 0;
+
+        // The number a behaviour has at this level, when it differs from the level before (null: unchanged or not a number).
+        static string Grown(string key, int level)
+        {
+            if (key == "burst" && Data.Burst[level - 1] != Data.Burst[level - 2]) return $"{Data.Burst[level - 1]:0%}";
+            if (key == "spread" && Data.Spread[level - 1] != Data.Spread[level - 2]) return Data.Spread[level - 1].ToString();
+            return null;
         }
 
         readonly Dictionary<string, double> bonuses = new Dictionary<string, double>();
@@ -94,6 +150,8 @@ namespace Drakepg.Rules
         }
 
         public bool Equipped(string id) => levels.ContainsKey(id);
+        /// <summary>A carried book's level (0: not carried in this fight).</summary>
+        public int LevelOf(string id) => levels.TryGetValue(id, out var level) ? level : 0;
         public bool Mastered(string id) => levels.TryGetValue(id, out var level) && level == MaxLevel;
         internal void Used(string id) => played.Add(id);
         public double Bonus(string effect) => bonuses.TryGetValue(effect, out var amount) ? amount : 0;
@@ -119,9 +177,11 @@ namespace Drakepg.Rules
             Result = string.Join("   ·   ", gained);
         }
 
-        internal double Hit(Battle b, bool hero, string element, bool crit, bool opener)
+        /// <param name="shatter">A crit on a Chilled foe with Frost's gift (the screen says "Shatter": BattleEvent.Shatter).</param>
+        internal double Hit(Battle b, bool hero, string element, bool crit, bool opener, out bool shatter)
         {
             double bonus = 0;
+            shatter = false;
             var p = b.Player;
             if (hero)
             {
@@ -140,7 +200,11 @@ namespace Drakepg.Rules
             {
                 string id = status.Def.Id;
                 bonus += hero ? Bonus("vs:" + id) : -Bonus("resist:" + id);
-                if (hero && crit && id == "chill") bonus += Bonus("coldCrit");
+                if (hero && crit && id == "chill" && Bonus("coldCrit") > 0)
+                {
+                    bonus += Bonus("coldCrit");
+                    shatter = true;
+                }
             }
             return Math.Max(0, 1 + bonus);
         }

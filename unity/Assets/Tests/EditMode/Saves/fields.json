@@ -105,6 +105,11 @@
   "blockSave": {
     "found": 24,
     "kinds": 24,
-    "special": 24
+    "special": 24,
+    "progress": 25
+  },
+  "spellRecord": {
+    "wins": 25,
+    "path": 25
   }
 }

@@ -767,7 +767,7 @@ namespace Drakepg.Rules
         bool Fell()
         {
             if (Won) return false;
-            BurningDeaths();
+            Deaths();
             bool any = false;
             for (int i = line.Count - 1; i >= 1; i--)
             {
@@ -795,6 +795,8 @@ namespace Drakepg.Rules
             clocks.RemoveAll(c => c.Owner == old);
             if (Won)
             {
+                // The books train once, when the whole line is down (a stage's hero is a copy: OpeningRun.Collect pays the real one).
+                if (RunStage == null) Battle.Spells?.Award(Hero);
                 Events.Add(new BattleEvent { Kind = "won", Move = Enemy.Def.Name, MoveId = Enemy.Def.Id });
                 return true;
             }

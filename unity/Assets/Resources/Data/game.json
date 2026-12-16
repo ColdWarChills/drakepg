@@ -1,5 +1,5 @@
 {
- "saveVersion": 24,
+ "saveVersion": 25,
  "balance": {
   "restoreAfterBattle": false,
   "innCost": 5,
@@ -16555,9 +16555,9 @@
    "wins": [
     0,
     1,
-    3,
-    6,
-    10
+    4,
+    10,
+    20
    ],
    "scale": [
     1,
@@ -16567,15 +16567,38 @@
     1.6
    ],
    "pathLevel": 2,
-   "burst": 0.42,
+   "burst": [
+    0.42,
+    0.46,
+    0.52,
+    0.58,
+    0.66
+   ],
+   "ignite": 3,
+   "spread": [
+    1,
+    1,
+    2,
+    2,
+    3
+   ],
+   "frostbite": 3,
    "spreadTurns": 1,
    "galeDelay": 0.9,
+   "words": {
+    "path": "Choose a path",
+    "burst": "Explosion {0} of a hit",
+    "ignite": "Explosions set Burn",
+    "spread": "Spreads to {0} more foes",
+    "frostbite": "Dying Chilled foes chill the next"
+   },
    "books": {
     "fire": {
      "passive": {
       "effect": "tick:burn",
       "value": 0.25,
-      "text": "Stronger Burn ticks"
+      "text": "Stronger Burn ticks",
+      "detail": "Burning foes explode on death and hit the pack."
      },
      "paths": [
       {
@@ -16588,32 +16611,45 @@
        "value": 0.15,
        "text": "More damage against burning foes"
       }
+     ],
+     "first": "Burning foes explode on death",
+     "grows": [
+      "burst",
+      "ignite"
      ]
     },
     "wind": {
      "passive": {
       "effect": "element:wind",
       "value": 0.12,
-      "text": "Stronger Wind hits"
+      "text": "Stronger Wind hits",
+      "detail": "Burn and Chill on the front spread to more foes."
      },
      "paths": [
       {
        "effect": "fan",
        "value": 0.2,
-       "text": "Stronger Burn ticks"
+       "text": "Stronger Burn ticks",
+       "detail": "Burn spreads through the whole pack."
       },
       {
        "effect": "resist:chill",
        "value": 0.16,
-       "text": "Less damage from chilled foes"
+       "text": "Less damage from chilled foes",
+       "detail": "Wind spends Chill to delay the front cast by 0.9 s."
       }
+     ],
+     "first": "Burn and Chill spread to 1 more foe",
+     "grows": [
+      "spread"
      ]
     },
     "frost": {
      "passive": {
       "effect": "coldCrit",
       "value": 0.4,
-      "text": "Harder critical hits against chilled foes"
+      "text": "Harder crits on Chilled foes",
+      "detail": "A crit on a Chilled foe Shatters."
      },
      "paths": [
       {
@@ -16626,6 +16662,10 @@
        "value": 0.15,
        "text": "More damage against chilled foes"
       }
+     ],
+     "first": "Crits on Chilled foes Shatter",
+     "grows": [
+      "frostbite"
      ]
     },
     "support": {
@@ -16662,7 +16702,7 @@
       {
        "effect": "opening",
        "value": 0.2,
-       "text": "Stronger opening hit"
+       "text": "Stronger first hit on each foe"
       }
      ]
     },
@@ -16714,7 +16754,7 @@
       {
        "effect": "opening",
        "value": 0.2,
-       "text": "Stronger opening hit"
+       "text": "Stronger first hit on each foe"
       },
       {
        "effect": "apply:shock",
@@ -16746,7 +16786,7 @@
      "passive": {
       "effect": "opening",
       "value": 0.2,
-      "text": "Stronger opening hit"
+      "text": "Stronger first hit on each foe"
      },
      "paths": [
       {
@@ -16790,7 +16830,7 @@
       {
        "effect": "opening",
        "value": 0.2,
-       "text": "Stronger opening hit"
+       "text": "Stronger first hit on each foe"
       },
       {
        "effect": "precision",
@@ -16947,7 +16987,7 @@
       {
        "effect": "opening",
        "value": 0.2,
-       "text": "Stronger opening hit"
+       "text": "Stronger first hit on each foe"
       }
      ]
     },

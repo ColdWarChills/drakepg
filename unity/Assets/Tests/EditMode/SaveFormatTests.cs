@@ -202,6 +202,14 @@ namespace Drakepg.Tests
                 CollectionAssert.AreEqual(raw["blocks"]["kinds"].Values<string>().ToList(), d.Blocks.Kinds, "blocks carried");
                 Assert.AreEqual((string)raw["blocks"]["special"], d.Blocks.Special, "Special carried");
             }
+            // v25: each book's won fights and the path chosen for it.
+            if (v >= 25)
+                foreach (var spell in ((JObject)raw["blocks"]["progress"]).Properties())
+                {
+                    Assert.AreEqual((int)spell.Value["wins"], d.Blocks.Progress[spell.Name].Wins, $"{spell.Name} wins");
+                    Assert.AreEqual((string)spell.Value["path"], d.Blocks.Progress[spell.Name].Path, $"{spell.Name} path");
+                }
+            else Assert.IsEmpty(d.Blocks.Progress, "a save from before spell levels: every book at level 1, no path");
         }
 
         /// <summary>fields.json against each kept save: no field in a file before its version, every later one filled on load.</summary>
@@ -236,6 +244,7 @@ namespace Drakepg.Tests
                 ("towerState", raw["tower"] != null ? new[] { raw["tower"] } : new JToken[0]),
                 ("bankState", raw["bank"] != null ? new[] { raw["bank"] } : new JToken[0]),
                 ("blockSave", raw["blocks"] != null ? new[] { raw["blocks"] } : new JToken[0]),
+                ("spellRecord", raw["blocks"]?["progress"] is JObject spells ? spells.Properties().Select(p => p.Value) : new JToken[0]),
                 ("location", new[] { raw["location"] }),
                 ("stats", new[] { raw["baseStats"] }),
             };
@@ -263,7 +272,7 @@ namespace Drakepg.Tests
                 ("playerData", typeof(PlayerData)), ("gear", typeof(Gear)), ("mod", typeof(Mod)), ("stats", typeof(Stats)),
                 ("inventoryEntry", typeof(InventoryEntry)), ("location", typeof(Location)), ("questState", typeof(QuestState)),
                 ("guildState", typeof(GuildState)), ("huntState", typeof(HuntState)), ("towerState", typeof(TowerState)), ("bankState", typeof(BankState)),
-                ("blockSave", typeof(BlockSave)),
+                ("blockSave", typeof(BlockSave)), ("spellRecord", typeof(SpellRecord)),
             };
             foreach (var (name, type) in types)
             {
@@ -430,6 +439,11 @@ namespace Drakepg.Tests
             BlockBooks.Take(p, "death_mark");
             BlockBooks.Place(p, "expose", 3);
             BlockBooks.SetSpecial(p, "death_mark");
+            // v25: books trained by won fights, one with its path chosen in town (he stands in Hearthold).
+            BlockBooks.State(p).Progress["poison"] = new SpellRecord { Wins = 5 };
+            BlockBooks.State(p).Progress["expose"] = new SpellRecord { Wins = 1 };
+            if (!SpellProgress.Choose(p, "poison", SpellProgress.Data.Books["poison"].Paths[1].Effect))
+                throw new InvalidOperationException("spell path: not chosen");
             p.Data.Xp = Math.Floor(Player.XpToNext(p.Level) / 2);
             p.Data.StatPoints = 0; // since 2026-12-13 points place themselves (on level up and on load)
             p.RestoreFull();

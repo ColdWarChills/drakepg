@@ -6,7 +6,7 @@ This page says what is in a save and how it is kept safe. The checks are `npm ru
 
 ## What a save is
 
-One JSON text: `{ "version": 24, "savedAt": <ms>, "player": { ... } }`. `player` is `PlayerData`
+One JSON text: `{ "version": 25, "savedAt": <ms>, "player": { ... } }`. `player` is `PlayerData`
 (`src/game/Player.ts`, `unity/Assets/Scripts/Rules/Player.cs`, the same shape in both).
 
 - **Unity game:** PlayerPrefs key `drakepg.save` (`Game/Core/Saves.cs`). On Windows that is the registry:
@@ -17,7 +17,7 @@ One JSON text: `{ "version": 24, "savedAt": <ms>, "player": { ... } }`. `player`
 - **Web game:** localStorage key in `SAVE_KEY` (`src/game/SaveSystem.ts`), with `null` for empty slots. Its saves can
   be exported and imported into Unity.
 - **Loading** upgrades an old save step by step to today's version, then cleans it up: anything missing is filled
-  in, and ids of items, rooms, quests and skills that no longer exist are dropped. Unity reads v15 to v24; older
+  in, and ids of items, rooms, quests and skills that no longer exist are dropped. Unity reads v15 to v25; older
   versions were only written by the web game, which upgrades them itself. A save from a newer version, or a broken
   or empty text, gives no hero; it never crashes the loader.
 
@@ -54,7 +54,7 @@ One JSON text: `{ "version": 24, "savedAt": <ms>, "player": { ... } }`. `player`
 | perks | perks picked at level-ups | 22 | none (the picker offers them) |
 | prizes | one-time finds already taken | 22 | none |
 | bookWait | won fights still to go before the next level book is handed over (0: none) | 23 | 0 |
-| blocks | the block fight's books: `found` (kept from picks of three), `kinds` (slots 1-3, empty: the class's start), `special` (none: the class's start) | 24 | none found, the class's start; v23's `block:<kind>` prize key becomes the build |
+| blocks | the block fight's books: `found` (kept from picks of three), `kinds` (slots 1-3, empty: the class's start), `special` (none: the class's start); `progress` (25): each book's won fights and chosen path | 24 | none found, the class's start; v23's `block:<kind>` prize key becomes the build; v24: every book at level 1, no path |
 
 **Equipment slots:** weapon (1), helm, body, gloves, boots, necklace, ring1, ring2 (11; `armor` became `body`),
 spare (13), offhand (19), legs (20). A missing slot loads empty.
@@ -62,7 +62,7 @@ spare (13), offhand (19), legs (20). A missing slot loads empty.
 **A gear piece:** uid, itemId, rolls (4: whole percents per line), locked, isNew (4), sigil, mods (5), plus (6),
 reworks (18). Lines the item can no longer have are dropped on load.
 
-**Inside other fields:** guild hunts `{ key, count }`; tower `{ best, marks }`; bank `{ rows, gear, items }`; quests
+**Inside other fields:** guild hunts `{ key, count }`; tower `{ best, marks }`; bank `{ rows, gear, items }`; blocks progress `{ <book id>: { wins, path } }` (no path: none chosen); quests
 `{ status, count }`; stacks `{ itemId, qty }`; location `{ roomId, x, y }`.
 
 ## Versions
@@ -80,6 +80,7 @@ reworks (18). Lines the item can no longer have are dropped on load.
 | 22 | level-up perks (`perks`) and one-time finds (`prizes`) | both empty |
 | 23 | level skills come as books, one at a time (`bookWait`) | every level skill its level had taught goes into `learned` (same skills, same loadout, no book handed over for them); no wait |
 | 24 | the block fight's books (`blocks`, Rules/BlockBooks.cs), C# only | the `block:frost` / `block:bash` / `block:knives` prize key (one choice per class) becomes the build when he knows its skill; every `block:` key goes |
+| 25 | spell levels (`blocks.progress`, Rules/SpellProgress.cs), C# only | every book at level 1 with no path; a record of a book he doesn't own, with no wins, or with a path it can't have yet is dropped |
 
 ## Not in the save
 

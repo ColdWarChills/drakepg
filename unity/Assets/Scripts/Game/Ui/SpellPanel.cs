@@ -13,15 +13,8 @@ namespace Drakepg
         static readonly Color rule = Design.Hex(0xc9ae7b);
         static readonly Color tint = Design.Hex(0xebe4c5);
 
-        static string Detail(string id, SpellGift gift)
-        {
-            if (id == "fire" && gift.Effect == "tick:burn") return "Burning foes explode on death and hit the pack.";
-            if (id == "wind" && gift.Effect == "element:wind") return "Burn and Chill on the front spread to another foe.";
-            if (gift.Effect == "fan") return "Burn spreads through the whole pack.";
-            if (id == "wind" && gift.Effect == "resist:chill")
-                return $"Wind spends Chill to delay the front cast by {SpellProgress.Data.GaleDelay:0.#} s.";
-            return "";
-        }
+        // The gift's sentence from the data (blocks.ts training: `detail`), empty when it only has its number.
+        static string Detail(string id, SpellGift gift) => gift.Detail ?? "";
 
         public static string Hover(Player player, string id)
         {

@@ -30,6 +30,8 @@ namespace Drakepg.Rules
         public string Payoff;
         /// <summary>hit: the hero's first landed hit of the fight carried the opener perk's bonus.</summary>
         public bool Opener;
+        /// <summary>hit: a crit on a Chilled foe with Frost's gift (the screen prints "Shatter"; SpellProgress.Hit). Not in ToString.</summary>
+        public bool Shatter;
         /// <summary>boon: which paid MP back (comboMp: a perk's COMBO; weaponMp: a staff's or wand's landed Attack); its MP is Mp.</summary>
         public string Boon;
 
@@ -784,7 +786,8 @@ namespace Drakepg.Rules
                 events.Add(new BattleEvent { Kind = "defeated", Side = "enemy" });
                 State = "victory";
                 Rewards = RollRewards();
-                Spells?.Award(Player, !(rng is BlockDice));
+                // A turn fight trains its three carried books here; a block fight trains when its whole line is won (BlockFight.Fell).
+                if (!(rng is BlockDice)) Spells?.Award(Player, true);
                 if (gritBoss) grit.Remove(id);
                 return true;
             }
@@ -1033,7 +1036,8 @@ namespace Drakepg.Rules
             var critChance = B.BaseCritChance + atk.Dex * B.CritPerDex + Mod(source, "critChance") + critBonus + gearCrit;
             var crit = rng.Chance(critChance);
             if (crit) damage *= B.CritMultiplier;
-            if (Spells != null) damage *= Spells.Hit(this, source == "player", element, crit, !openerSpent);
+            bool shatter = false;
+            if (Spells != null) damage *= Spells.Hit(this, source == "player", element, crit, !openerSpent, out shatter);
 
             // Checked at each hit against the enemy's statuses right now (a multi-hit skill checks every hit).
             var fed = source == "player" && payoff != null && (paid || effects["enemy"].Any(s => s.Def.Id == payoff.Status)) ? payoff : null;
@@ -1063,6 +1067,7 @@ namespace Drakepg.Rules
             result.Effect = effect;
             if (land.PaidOff) result.Payoff = fed.Status;
             if (land.Opened) result.Opener = true;
+            result.Shatter = shatter;
             if (shielded && element == shell.Element)
             {
                 Shell--;
