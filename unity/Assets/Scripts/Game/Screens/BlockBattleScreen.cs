@@ -70,9 +70,11 @@ namespace Drakepg
         }
 
         readonly BuildTrial trial;
-        public BlockBattleScreen(OpeningRun stage)
+        readonly Player campaign;
+        public BlockBattleScreen(OpeningRun stage, Player player = null)
         {
-            Fight = stage.Start();
+            campaign = player;
+            Fight = stage.Start(player);
             waitingForPlay = true;
         }
 
@@ -174,7 +176,7 @@ namespace Drakepg
                 Tooltip.Attach(tag, f.Link.Name, f.Link.Text);
             }
             // Deal the whole line before the first click, with no free attacks against the player.
-            if (f.RunStage != null) fx.Show(f.Advance(0, false));
+            if (f.Crowd) fx.Show(f.Advance(0, false));
             row = new BlockRow(Root, f, Act);
             ShowEnemy();
             UpdateHud(0);
@@ -289,7 +291,7 @@ namespace Drakepg
                 waitingForPlay = false;
                 Process();
                 // A second press can arrive before the next Tick, including during hit-stop.
-                if (Fight.RunStage != null && !ended) row.Tick(0);
+                if (Fight.FastHand && !ended) row.Tick(0);
             }
             else Sfx.Play("denied");
         }
@@ -441,7 +443,8 @@ namespace Drakepg
                 if (waitingForPlay)
                 {
                     linkTag.text = "Click a group to start";
-                    linkHelp.text = f.RunStage == OpeningRun.Wood ? "Try the Fire pair to turn Wind gold" : "Join matching blocks by clearing the gap";
+                    linkHelp.text = f.RunStage == OpeningRun.Wood && !TownOpen
+                        ? "Try the Fire pair to turn Wind gold" : "Join matching blocks by clearing the gap";
                 }
                 else if (f.Cover > 0 && !f.Walking && due <= f.Cover)
                 {
@@ -691,7 +694,7 @@ namespace Drakepg
             else if (Fight.RunStage != null)
             {
                 Button(panel, 151, 303, "Retry", () => Replay(Fight.RunStage), 212, false);
-                Button(panel, 409, 303, "Title", () => { Anim.Speed = 1; GameRoot.I.Go(new TitleScreen()); }, 212, false);
+                Button(panel, 409, 303, ExitLabel, LeaveStage, 212, false);
             }
             else if (trial != null)
             {
@@ -702,10 +705,44 @@ namespace Drakepg
             else new UiButton(panel, 280, 308, "Leave fight", () => { Anim.Speed = 1; BlockMode.Menu(); }, 244, 44, 19);
         }
 
+        bool TownOpen => campaign != null && OpeningRun.Wood.Cleared(campaign);
+        string ExitLabel => TownOpen ? "Brindlemoor" : "Title";
+
+        void LeaveStage()
+        {
+            Anim.Speed = 1;
+            if (TownOpen) GameRoot.I.ReturnToWorld(campaign);
+            else GameRoot.I.Go(new TitleScreen());
+        }
+
         void Replay(OpeningRun stage)
         {
             Anim.Speed = 1;
-            GameRoot.I.Go(new BlockBattleScreen(stage), .12f);
+            GameRoot.I.Go(new BlockBattleScreen(stage, campaign), .12f);
+        }
+
+        void CampaignResults(OpeningRun stage)
+        {
+            var f = Fight;
+            bool first = f.Won && !stage.Cleared(campaign);
+            var reward = stage.Collect(campaign, f);
+            bool saved = !first || Saves.Save(campaign);
+            bool previous = bestTimes.TryGetValue(stage, out double best);
+            if (f.Won && (!previous || f.Real < best)) bestTimes[stage] = f.Real;
+            var card = Sheet(f.Won ? stage.Name + " cleared" : $"Fell in {stage.Name}", 346);
+            string pick = reward.book ? "     ·     Book choice" : "";
+            string result = first ? $"+{reward.xp} XP     ·     +{reward.gold} gold{pick}" :
+                f.Won ? $"Practice clear    ·    Session best  {bestTimes[stage]:0.0}s" : $"{f.Beaten} of {f.Chain.Count} down    ·    No items lost";
+            Ui.Text(card, 280, 102, result, 22, Felt.Text, true, .5f, .5f);
+            string level = reward.levels > 0 ? $"Level up!   {campaign.Level}" : $"Level {campaign.Level}";
+            Ui.Text(card, 280, 145, $"{level}     ·     {campaign.Data.Xp} / {campaign.XpNeeded} XP     ·     {f.Real:0.0}s", 20, Felt.Text, true, .5f, .5f);
+            string hint = !saved ? "Save failed. Return to town to save again." :
+                first && stage == OpeningRun.Wood ? "Set your blocks in town, then take on the bridge." :
+                first ? "Talk to Elder Maren in town for quests." :
+                $"Triples  {f.Runs[3]}     ·     Gold plays  {f.LinksUsed}     ·     Timed blocks  {f.Clean}";
+            Ui.Text(card, 280, 198, hint, 18, Felt.TextDim, false, .5f, .5f);
+            Button(card, 151, 274, f.Won ? "Replay" : ExitLabel, () => { if (f.Won) Replay(stage); else LeaveStage(); }, 212, false);
+            Button(card, 409, 274, f.Won ? ExitLabel : "Retry", () => { if (f.Won) LeaveStage(); else Replay(stage); }, 212);
         }
 
         void Results()
@@ -715,6 +752,11 @@ namespace Drakepg
                 var f = Fight;
                 var stage = f.RunStage;
                 bool next = f.Won && stage == OpeningRun.Wood;
+                if (campaign != null)
+                {
+                    CampaignResults(stage);
+                    return;
+                }
                 var card = Sheet(f.Won ? stage.Name + " cleared" : $"Fell in {stage.Name}", 328);
                 bool previous = bestTimes.TryGetValue(stage, out double best);
                 if (f.Won && (!previous || f.Real < best)) bestTimes[stage] = f.Real;

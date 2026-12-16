@@ -73,6 +73,7 @@ namespace Drakepg.EditorTools
             var figF = foeType.GetField("Fig", Any);
             var downF = foeType.GetField("Down", Any);
             var camP = fxType.GetProperty("RoadScroll", Any);
+            float right = (float)fxType.GetProperty("ViewRight", Any).GetValue(fx);
             var widthM = fxType.GetMethod("FoeWidth", Any);
             var downs = new HashSet<object>();
             int pastEdge = 0;
@@ -142,7 +143,7 @@ namespace Drakepg.EditorTools
                     if ((bool)downF.GetValue(t) && downs.Add(t))
                     {
                         float x = (float)xF.GetValue(t);
-                        if (x - width * .5f >= Design.Width) pastEdge++;
+                        if (x - width * .5f >= right) pastEdge++;
                         deathLog.Append($"{frame}:{((MonsterDef)defF.GetValue(t)).Id}:{x:0}:{width:0}; ");
                     }
                 }

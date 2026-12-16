@@ -1622,3 +1622,20 @@ EditMode 489 / 489. The story game and its save are untouched. Everything he can
 - All 70 focused EditMode tests passed, including bot clears of both stages.
 - In Thornwood Play, four scripted pointer presses spent four groups in 0.29 s. A draw arrived during the presses.
 - A big monster can still hide behind smaller ones in the pile. Human difficulty and the bridge in Play were not checked.
+
+## 2026-12-16 · Wider fights and the mage’s route through Brindlemoor
+
+- The camera at 0.76 shows about 32% more road. Buttons, damage numbers and HP bars keep their screen size.
+- Pixies hover and dive, Mosslings jump, boars charge. Shadows stay on the ground.
+- Strides follow distance and survive a change of front. The attacker comes forward through the pack.
+- Enemy magic travels on the cast clock. Multiple staff shots can share one stroke without losing a play.
+- First clears pay roster XP, midpoint gold and a book choice. An empty pool gives gold instead.
+- Thornwood opens Brindlemoor. The bridge takes a fresh mage to level 6 after both clears.
+- Stage attempts use a copy of the town build. Losses and replays leave the bag alone.
+- The perk card shows equipped blocks. Deep Breath now improves healing blocks. Frost benefits from Biting Cold.
+- The mage resumes from a separate save. The original Continue slot still held the same level 5 Spire save after testing.
+- The mage’s map block fights keep fast presses. Ordinary packs close in and attack on separate clocks.
+- All 86 focused EditMode tests passed. The two stages used scripted clears in Play with a temporary save.
+- Kept Tidal Wave, picked Biting Cold, reloaded, equipped Tidal Wave in Blocks and saw both choices in the bridge fight.
+- Started a two-boar map encounter directly in Play. Both attacked. The win paid once and returned to Thornwood Path.
+- Human difficulty, late bosses and a full quest route were not checked.

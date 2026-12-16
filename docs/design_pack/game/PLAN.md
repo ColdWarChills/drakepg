@@ -1,17 +1,19 @@
 # What to play next
 
-Last checked: 2026-12-16 in Unity with the crowd.
+Last checked: 2026-12-16 in Unity through the bridge and a map fight.
 [Direction](DESIGN.md) · [Review and stage tradeoffs](OPEN_QUESTIONS.md) · [Fire](../../FX_LAB_REVIEW_ANSWER.md).
-The designer wants the fight first. Step 1 is playable. Later steps are proposals.
+The opening and town are playable. Step 2 is the next check.
 
 ## 1. Play the fixed waves
 
-- **Needs** Boot in Unity. No save or hero selection.
-- **Made** two paper landscapes, each two screens across. Clear 18 monsters to finish each one.
+- **Needs** Boot in Unity. A fresh mage starts in Thornwood. A returning mage can replay it from Brindlemoor.
+- **Made** two wide paper landscapes and a stage button in town for each. Clear 18 monsters per stage.
 - **Play** the Fire pair, then gold Wind. Retry and spend Wind first to join the Fires. Try the ready Firestorm too.
 - Spend one Frost and wait. Watch the pack close in and attack while the first monster is still alive.
 - Defend in the yellow zone. Watch who bounces back and which tiles drop into free slots.
-- On the bridge, see whether you can stop the last group reaching you. Pause lets you retry immediately.
+- Go to Brindlemoor, keep a book and pick a perk. Open Blocks and change one slot.
+- On the bridge, check that change on the first deal. Pause lets you retry immediately.
+- Clear the bridge, return to town and restart Play. Check your level, gear, blocks and perk.
 - **Pass** when someone chooses Retry to try a different first move and can say what it changed.
 - Bots can check the route. Voluntary retries by players are not checked.
 
@@ -22,7 +24,7 @@ The designer wants the fight first. Step 1 is playable. Later steps are proposal
 - **Play** by hammering the left edge, then by holding a pair for the next arrival. Compare HP and time.
 - **Pass** if the planned attack lands on the expected enemy and players still read the next threat.
 - If the opening always plays the same, try a shuffled hand after the first clear and watch for a deliberate join.
-- Hold off on town work until the fight earns a replay without promising loot.
+- Try a replay from Brindlemoor. The first clear has paid out already.
 
 ## 3. Finish one Fire move
 
@@ -33,10 +35,10 @@ The designer wants the fight first. Step 1 is playable. Later steps are proposal
 - Check the first throw and overlapping hits in a running fight. Keep the old bolt as fallback until the slower machine passes.
 - If a still wins but the hit disappears in play, clear the impact and test again before touching another book.
 
-## 4. Take the hero to town
+## 4. Compare weapons in town
 
-- **Needs** a fight worth repeating. Keep the existing campaign saves readable.
-- **Make** a path into Brindlemoor after the first clear. Keep the same hero. Let them choose a skill and a perk there.
+- **Needs** the town route in step 1 and the existing Try builds screen.
+- **Make** the weapon comparison available beside the town loadout. Keep the existing character saves readable.
 - **Play** the same hand with the Heartwood Staff and Briar Fang in town, then let the player take a build back out.
 - Replace obsolete class hints on the route and check quest credit, gear and HP through a save and reload.
 - **Pass** if the player changes their first click for a reason and knows where to find the next upgrade.

@@ -119,6 +119,7 @@ namespace Drakepg.Rules
         public double SmallCast = 1;
         public double Empty, Stagger, Approach;
         public float StartX, StartGap, Beyond, Contact, Push, QuickGather;
+        public float Zoom, HeroX, FloorY;
         public int Counter = 2, Cap = 5, Least = 2;
         /// <summary>Nothing dies unseen: one that set out less than `Unseen` s ago is never hurt below `Floor` HP (Spare on).</summary>
         public bool Spare;

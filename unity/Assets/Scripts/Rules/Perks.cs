@@ -11,6 +11,7 @@ namespace Drakepg.Rules
         public bool Always;
         /// <summary>Carried skills it works with.</summary>
         public List<string> Skills = new List<string>();
+        public List<BlockMove> Blocks = new List<BlockMove>();
         /// <summary>Worn items it works with (the weapon, a status ring).</summary>
         public List<string> Items = new List<string>();
     }
@@ -61,7 +62,28 @@ namespace Drakepg.Rules
         static bool AppliesTo(List<Apply> applies, Func<string, bool> match, bool chancy) =>
             applies != null && applies.Any(a => !a.Self && match(a.Status) && (!chancy || (a.Chance ?? 1) < 1));
 
-        public static PerkWorksWith WorksWith(Player player, PerkDef perk)
+        public static List<BlockMove> EquippedBlocks(Player player)
+        {
+            var kit = BlockMain.Build(player);
+            return kit.Kinds.Append(kit.Special).ToList();
+        }
+
+        public static bool Helps(BlockMove move, BoonDef boon)
+        {
+            bool Match(string status, bool chancy) => status != null && (boon.Kind switch
+            {
+                "heal" => status == "regen",
+                "dot" => Db.Status(status).Dot != null,
+                "applyChance" => chancy && (boon.Status == "any" || status == boon.Status),
+                "statusTurns" or "payoff" => boon.Status == "any" || status == boon.Status,
+                _ => false
+            });
+            if (boon.Kind == "heal" && move.Heal?.Any(h => h > 0) == true) return true;
+            if (Match(move.Status, move.Odds?.Any(o => o > 0 && o < 1) == true)) return true;
+            return move.Extra != null && Match(move.Extra.Status, (move.Extra.Chance ?? 1) < 1);
+        }
+
+        public static PerkWorksWith WorksWith(Player player, PerkDef perk, bool blocks = false)
         {
             var boon = perk.Boon;
             var output = new PerkWorksWith();
@@ -102,6 +124,11 @@ namespace Drakepg.Rules
                 case "heal":
                     SkillIf(s => s.Kind == "heal" || (s.Lifesteal.HasValue && s.Lifesteal.Value != 0) || (s.Applies != null && s.Applies.Any(a => a.Self && a.Status == "regen")));
                     break;
+            }
+            if (blocks)
+            {
+                output.Skills.Clear();
+                output.Blocks = EquippedBlocks(player).Where(m => Helps(m, boon)).ToList();
             }
             return output;
         }

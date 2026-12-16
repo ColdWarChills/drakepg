@@ -1953,6 +1953,15 @@ namespace Drakepg
             }, Design.Depth(y) + 1);
         }
 
+        void EnterStage(OpeningRun stage)
+        {
+            if (ModalOpen || leaving) return;
+            if (BlockBooks.Owed(P) != null) { OfferOwedPick(); return; }
+            SaveLocation();
+            leaving = true;
+            GameRoot.I.Go(new BlockBattleScreen(stage, P));
+        }
+
         void BuildUi(bool titleCard)
         {
             hud = new Hud(ui, 16, 16, P);
@@ -1980,6 +1989,14 @@ namespace Drakepg
             invBtn = Btn(98, "Inventory", ToggleInventory);
             Btn(156, "Map", ToggleMap);
             Btn(214, "Menu", OpenMenu);
+            if (room.Id == Db.Data.TownStart.RoomId && OpeningRun.Wood.Cleared(P))
+            {
+                var bridge = OpeningRun.Bridge;
+                new UiButton(ui, 477, 96, "Blocks", ToggleSpellbook, 136, 44, 19);
+                new UiButton(ui, 640, 96, bridge.Cleared(P) ? "Replay bridge" : "The bridge",
+                    () => EnterStage(bridge), 162, 46, 20, color: Felt.Leaf);
+                new UiButton(ui, 805, 96, "Thornwood", () => EnterStage(OpeningRun.Wood), 140, 44, 19);
+            }
 
             var title = Ui.Text(ui, Design.Width / 2, 36, room.Name, 32, MapLabel, false, 0.5f, 0.5f, stroke: true);
             Fonts.Title(title);

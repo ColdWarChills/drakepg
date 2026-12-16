@@ -200,7 +200,7 @@ namespace Drakepg
                     Diamond(e, width / 2 - 16, 90, 8, Honey);
                     Diamond(e, width / 2 + 16, 90, 8, Honey);
                 }
-                if (f.RunStage != null)
+                if (f.FastHand)
                 {
                     // The drawing springs into place. Its whole destination accepts the next press immediately.
                     var slot = new VisualElement { name = "press-" + i, pickingMode = PickingMode.Position };
@@ -211,7 +211,7 @@ namespace Drakepg
                     Capture(slot, i, n);
                 }
                 else Capture(e, i, n);
-                bool incoming = (f.RunStage == null ? previous.Count > 0 : dealt) && i + n > previous.Count && removed < 0;
+                bool incoming = (!f.FastHand ? previous.Count > 0 : dealt) && i + n > previous.Count && removed < 0;
                 float offset = removed >= 0 && i >= removed ? removedCount * Pitch
                     : incoming && n == 1 ? RingX - SlotX(i) : 0;
                 // After a book moves the blocks, let them slide from their original
@@ -231,8 +231,8 @@ namespace Drakepg
                     offset = travel * Pitch / n;
                     merged = true;
                 }
-                bool drop = f.RunStage != null && incoming;
-                if (f.RunStage != null) offset = drop ? 0 : Mathf.Min(offset, Pitch * .42f);
+                bool drop = f.FastHand && incoming;
+                if (f.FastHand) offset = drop ? 0 : Mathf.Min(offset, Pitch * .42f);
                 arrivals.Add((chip.Root, offset, merged, drop));
                 groups.Add((chip.Root, i));
                 i += n;
@@ -280,7 +280,7 @@ namespace Drakepg
             e.RegisterCallback<PointerDownEvent>(ev =>
             {
                 if (ev.button != 0 || pointer >= 0 || !f.Ready) return;
-                if (f.RunStage != null && f.Board)
+                if (f.FastHand && f.Board)
                 {
                     ev.StopPropagation();
                     PlayAt(i);
@@ -378,7 +378,7 @@ namespace Drakepg
             else if (oldWalking != f.Walking && pointer < 0) Grey();
             oldWalking = f.Walking;
             age += dt;
-            float duration = f.RunStage == null ? .18f : .13f;
+            float duration = !f.FastHand ? .18f : .13f;
             float t = Mathf.Clamp01(age / duration);
             if (age <= duration + dt)
                 foreach (var a in arrivals)
@@ -423,12 +423,12 @@ namespace Drakepg
             focusText.text = $"Focus {f.Focus:0.0}s";
             help.text = f.Exhausted ? "Recharging..." : f.Slowed ? "Slow motion    /    20% speed" : "Hold right mouse or Space to slow time";
             lockBar.style.width = (float)(rowWidth * f.Lock / f.Rules.Hands);
-            bool full = f.RunStage != null && f.Row.Count == f.Rules.Slots;
+            bool full = f.FastHand && f.Row.Count == f.Rules.Slots;
             nextLabel.text = full ? "Full" : "Next";
             nextLabel.style.color = full ? Honey : Felt.Cream;
             dropRing.Set(f.Drop / f.DropTime, full ? Felt.Red : Honey);
             var threat = f.NextAttacker;
-            bool now = (f.RunStage != null ? threat.Intent.Power > 0 : f.Heavy)
+            bool now = (f.Crowd ? threat.Intent.Power > 0 : f.Heavy)
                 && !f.Walking && f.SecondsTo(threat) <= f.Rules.Defend && f.Rest <= 0;
             hoverTime += dt;
             tip.style.display = hover != null && hoverTime > .32f && pointer < 0 && !now ? DisplayStyle.Flex : DisplayStyle.None;

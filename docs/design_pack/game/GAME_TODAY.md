@@ -1,29 +1,33 @@
 # The game today
 
-Last checked: 2026-12-16 in Thornwood. The campaign notes use the a9cdf32c rules and data.
+Last checked: 2026-12-16 through Brindlemoor and a Thornwood Path fight. The original campaign notes use a9cdf32c.
 [Direction](DESIGN.md) · [Plan](PLAN.md) · [Review and waves](OPEN_QUESTIONS.md).
 
 ## 1. What opens on Play
 
-- Boot goes straight to Thornwood. The first play starts the clock. No class selection or campaign rewards.
+- A new mage starts in Thornwood at level 5. The first play starts the clock. Later launches resume the mage’s last room.
 - Fire, Wind, Frost, the Heartwood Staff and Board Firestorm. The opening deal repeats on Retry.
-- Thornwood and the bridge use two original Qwen panoramas. Each is two screens wide and sends 18 monsters.
-- Keep HP, row, Focus and cooldowns until the next stage. Time records last for the session.
+- Thornwood and the bridge use two original Qwen panoramas. The camera shows 32% more road at the same UI size.
+- Each stage sends 18 monsters. Retry resets HP, potions and the deal. Session records stay in memory.
+- First clears pay the roster’s XP and midpoint gold, plus a book pick or extra gold when the pool runs out.
+- Thornwood pays 284 XP and 112 gold. The bridge pays 441 XP and 176 gold. Replays pay nothing.
+- In Brindlemoor choose a perk, equip books in Blocks, start the bridge or take a quest from Elder Maren.
+- The new mage keeps fast draws and immediate presses in world block fights. Ordinary packs attack independently and pay once.
 - Up to five close in and attack independently. Piercing hits can hurt unseen monsters down to 1 HP.
 - The bar shows the next attack. Defend pushes back each attacker it catches and deals up to two blocks once.
 - Small monsters have 5–44 HP and big ones 290–390. Small ones take 60% of their stage’s usual cast time.
 - Groups fire on press. Draws take 0.38 s. The next tile drops within 0.16 s if the row empties.
 - See `Rules/OpeningRun.cs`, `BlockFight.cs`, `BlockOpening.cs` and `BlockBattleScreen.cs`.
 
-### Pause → Title or launch with `-title`
+### Title via Pause before the first clear, the town menu or `-title`
 
 - A single-hero PC RPG in Unity 6 with cut-paper art. Steam is the plan.
-- **New Game / Continue** is the saved game. Name a hero, pick Warrior, Mage or Rogue, walk single-screen rooms and touch monsters to fight.
+- **Continue mage** loads the new slot. **New Game / Continue** use the original slot with Warrior, Mage and Rogue.
 - **Try builds** is separate practice. Each class can try the nine combo weapons against the Bog Lurker with a staged opening. No campaign pay or save.
 - **Road test** in the editor is separate too. It has mixed lines, tiers and a camp. The `-blocks` title calls this Block fight.
 - See `Game/Screens/TitleScreen.cs`, `Game/Core/BlockMode.cs`, `Rules/BuildTrial.cs` and `Rules/BlockRoad.cs`.
 
-## 2. The usual fight outside the opening
+## 2. The original campaign’s block fight
 
 - Matching neighbours form groups of up to three. Click a group to play it. The row closes up.
 - Numbers in `src/data/blocks.ts`. Timing and resolution in `Rules/BlockFight.cs`.

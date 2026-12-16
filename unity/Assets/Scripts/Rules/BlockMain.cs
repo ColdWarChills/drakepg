@@ -197,7 +197,19 @@ namespace Drakepg.Rules
                 hero.AddItem("health_potion", 1);
                 potionGiven = true;
             }
-            var f = new BlockFight(hero, Build(hero), Line(monster, roomId), rng, board, roomId);
+            var line = Line(monster, roomId);
+            List<OpeningRun.Spawn> pack = null;
+            if (OpeningRun.Wood.Cleared(hero) && !lesson && !monster.Boss && monster.Elite == null && !monster.ChestLoot && monster.Id != "mimic")
+            {
+                // Lines normally share a definition. A moving target needs its own identity and clock.
+                pack = new List<OpeningRun.Spawn>();
+                for (int i = 0; i < line.Count; i++)
+                {
+                    line[i] = line[i].Clone();
+                    pack.Add(new OpeningRun.Spawn { Def = line[i], Index = i, Gap = Db.Data.Blocks.Stream.PackGap });
+                }
+            }
+            var f = new BlockFight(hero, Build(hero), line, rng, board, roomId, spawns: pack);
             foreach (var b in f.Line)
             {
                 b.ZoneId = zoneId;

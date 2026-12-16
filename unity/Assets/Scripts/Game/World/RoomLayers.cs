@@ -79,7 +79,7 @@ namespace Drakepg
         }
 
         /// <summary>`left`: the view's left edge in a wide room (0 in a one-screen room).</summary>
-        public void Tick(float heroX, float dt, float left = 0)
+        public void Tick(float heroX, float dt, float left = 0, bool local = false)
         {
             var target = (heroX - left - Design.Width / 2) * Follow;
             view = dt > 0 ? Mathf.Lerp(view, target, 1 - Mathf.Exp(-Ease * dt)) : target;
@@ -110,9 +110,10 @@ namespace Drakepg
                 var home = Home(p);
                 // The paper theatre test (Stage3D) stands the parts at real depths: the camera makes the slide.
                 var shift = Stage3D.Active ? 0 : (left - home + view) * (1 - (float)p.Data.Depth);
-                var pos = p.Slide.position;
+                var pos = local ? p.Slide.localPosition : p.Slide.position;
                 pos.x = (p.X + shift - Design.Width / 2) / Design.PixelsPerUnit;
-                p.Slide.position = pos;
+                if (local) p.Slide.localPosition = pos;
+                else p.Slide.position = pos;
             }
         }
     }

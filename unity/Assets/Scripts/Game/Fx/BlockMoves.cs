@@ -177,14 +177,14 @@ namespace Drakepg
             if (ui == null || !Felt.HasIcon(icon)) return;
             float size = large ? 150 : 96;
             var box = new VisualElement { pickingMode = PickingMode.Ignore, name = "big sign" };
-            Ui.Place(box, t.X - size / 2, t.Top - size - 10);
+            float x0 = HudX(t.X) - size / 2, y0 = HudY(t.Top) - size - 10;
+            Ui.Place(box, x0, y0);
             Ui.Size(box, size, size);
             ui.Add(box);
             var halo = Ui.Rect(box, 0, 0, size, size, Design.Hex(color, .3f), size / 2);
             halo.pickingMode = PickingMode.Ignore;
             Felt.Icon(box, size * .14f, size * .14f, size * .72f, icon);
             UiMotion.Pop(box, .3f, .22f);
-            float x0 = t.X - size / 2, y0 = t.Top - size - 10;
             Anim.Float(0, 1, .5f, u =>
             {
                 if (box.panel == null) return;

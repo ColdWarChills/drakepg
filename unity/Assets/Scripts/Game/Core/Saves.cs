@@ -9,7 +9,11 @@ namespace Drakepg
     /// </summary>
     public static class Saves
     {
-        const string Key = "drakepg.save";
+        const string OriginalKey = "drakepg.save";
+        const string MageKey = "drakepg.mage";
+        static string Key = OriginalKey;
+        public static bool HasMage => PlayerPrefs.HasKey(MageKey);
+        public static void SelectMage(bool mage) => Key = mage ? MageKey : OriginalKey;
         const string StoryKey = "drakepg.storyText";
         const string MuteKey = "drakepg.muted";
         const string SpeedKey = "drakepg.battleSpeed";
@@ -46,6 +50,7 @@ namespace Drakepg
 
         public static void Init()
         {
+            SelectMage(false);
             StoryText = PlayerPrefs.GetInt(StoryKey, 0) == 1;
             Muted = PlayerPrefs.GetInt(MuteKey, 0) == 1;
             PaperHero = PlayerPrefs.GetInt(PaperHeroKey, 1) == 1;

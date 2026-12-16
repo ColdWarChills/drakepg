@@ -18,6 +18,140 @@ namespace Drakepg.Tests
 
         static List<int> RowOf(BlockFight f) => (List<int>)f.Row;
 
+        static BlockFight Clear(OpeningRun stage, Player hero)
+        {
+            var f = stage.Start(hero);
+            f.Advance(0, false);
+            for (int i = 0; i <= f.Chain.Count && !f.Over; i++)
+            {
+                foreach (var b in f.Line) b.Enemy.Hp = 0;
+                f.Advance(.02, false);
+            }
+            Assert.IsTrue(f.Won);
+            return f;
+        }
+
+        [Test]
+        public void FirstClearsSurviveReloadAndTownChoicesReachTheBridge()
+        {
+            var wood = OpeningRun.Wood;
+            var bridge = OpeningRun.Bridge;
+            var p = OpeningRun.NewMage();
+            Assert.Throws<System.InvalidOperationException>(() => bridge.Start(p));
+            double coins = p.Gold;
+            int level = p.Level;
+            var f = Clear(wood, p);
+            Assert.AreEqual(p.MaxHp, f.Hero.MaxHp);
+            Assert.AreEqual(0, p.Data.StatPoints);
+            var reward = wood.Collect(p, f);
+            Assert.AreEqual(f.Chain.Sum(m => m.Xp), reward.xp);
+            Assert.AreEqual(coins + reward.gold, p.Gold);
+            Assert.Greater(reward.gold, 0);
+            p = SaveFile.Read(SaveFile.Write(p));
+            Assert.AreEqual(Db.Data.TownStart.RoomId, p.Data.Location.RoomId);
+            Assert.AreEqual(p.Data.Location.RoomId, p.Data.LastTown);
+            Assert.AreEqual("heartwood_staff", p.Weapon.Id);
+            Assert.IsTrue(wood.Cleared(p));
+            Assert.IsNotNull(BlockBooks.Owed(p));
+            Assert.IsNull(Books.LevelBookDue(p, true));
+            Assert.AreEqual(0, wood.Collect(p, Clear(wood, p)).xp);
+            Assert.AreEqual(coins + reward.gold, p.Gold);
+            var book = BlockBooks.Offered(p).First();
+            Assert.IsTrue(BlockBooks.Take(p, book.Id));
+            BlockBooks.Paid(p, BlockBooks.Owed(p));
+            Assert.IsTrue(BlockBooks.Place(p, "frost", 1));
+            var perk = Perks.Pending(p).Options[0];
+            Assert.IsTrue(Perks.Pick(p, perk));
+            var b = Clear(bridge, p);
+            Assert.AreEqual("frost", b.Kit.Kinds[0].Id);
+            Assert.Contains(perk, b.Hero.Data.Perks);
+            Assert.IsTrue(BlockBooks.Owns(b.Hero, book));
+            Assert.Greater(bridge.Collect(p, b).levels, 0);
+            p = SaveFile.Read(SaveFile.Write(p));
+            Assert.Greater(p.Level, level);
+            Assert.IsTrue(bridge.Cleared(p));
+            Assert.IsNotNull(BlockBooks.Owed(p));
+        }
+
+        [Test]
+        public void MagePerksRecognizeTheEquippedBooksAndImproveSupport()
+        {
+            var p = OpeningRun.NewMage();
+            var cold = Perks.WorksWith(p, Db.Perk("biting_cold"), true);
+            Assert.IsTrue(cold.Blocks.Any(m => m.Id == "frost"));
+            Assert.IsTrue(Perks.Pick(p, "deep_breath"));
+            Assert.IsTrue(BlockBooks.Place(p, "support", 3));
+            var heal = Perks.WorksWith(p, Db.Perk("deep_breath"), true);
+            Assert.IsTrue(heal.Blocks.Any(m => m.Id == "support"));
+            var f = OpeningRun.Wood.Start(p);
+            f.Hero.Data.Hp = 1;
+            RowOf(f).Clear();
+            RowOf(f).Add(3);
+            Assert.IsTrue(f.Play(0));
+            Assert.Greater(f.Hero.Hp - 1, JsMath.Round(f.Hero.MaxHp * f.Kit.Kinds[2].Heal[0]));
+        }
+
+        [Test]
+        public void AFullShelfPaysGoldWithoutPromisingABook()
+        {
+            var p = OpeningRun.NewMage();
+            foreach (var book in BlockBooks.Pool(p)) BlockBooks.Take(p, book.Id);
+            var stage = OpeningRun.Wood;
+            var f = Clear(stage, p);
+            var before = p.Gold;
+            var reward = stage.Collect(p, f);
+            Assert.IsFalse(reward.book);
+            Assert.IsNull(BlockBooks.Owed(p));
+            Assert.AreEqual(before + reward.gold, p.Gold);
+            Assert.Greater(reward.gold, f.Chain.Sum(m => m.Gold.Average()));
+        }
+
+        [Test]
+        public void LosingDoesNotSpendTownPotionsOrPayOut()
+        {
+            var p = OpeningRun.NewMage();
+            var f = OpeningRun.Wood.Start(p);
+            double coins = p.Gold;
+            int count = p.CountItem(f.PotionId);
+            f.Hero.RemoveItem(f.PotionId);
+            f.Hero.Data.Hp = 0;
+            Assert.AreEqual(0, OpeningRun.Wood.Collect(p, f).gold);
+            Assert.AreEqual(coins, p.Gold);
+            Assert.AreEqual(count, p.CountItem(f.Rules.Potion));
+            Assert.IsFalse(OpeningRun.Wood.Cleared(p));
+            Assert.IsFalse(p.IsDead);
+        }
+
+        [Test]
+        public void MapPackKeepsFastInputAndOneEncounterReward()
+        {
+            var hero = OpeningRun.NewMage();
+            var monster = Db.Monster("thornback_boar");
+            BlockFight Start() => BlockMain.Start(hero, monster, "thornwood", "thornwood_path", new Mulberry32(7), true, out _);
+            Assert.IsFalse(Start().FastHand);
+            OpeningRun.Wood.Collect(hero, Clear(OpeningRun.Wood, hero));
+            var f = Start();
+            Assert.IsNull(f.RunStage);
+            Assert.IsTrue(f.Crowd);
+            Assert.AreEqual(f.Chain.Count, f.Chain.Distinct().Count());
+            Assert.AreEqual(f.Stream.Drop, f.DropTime);
+            f.Advance(0, false);
+            Assert.AreEqual(1, f.Line.Count);
+            f.Advance(f.Stream.PackGap + .01, false);
+            Assert.Greater(f.Line.Count, 1);
+            Assert.IsTrue(f.Play(0));
+            Assert.AreEqual(0, f.Lock);
+            for (int i = 0; i <= f.Chain.Count && !f.Over; i++)
+            {
+                foreach (var target in f.Line) target.Enemy.Hp = 0;
+                f.Advance(.02, false);
+            }
+            Assert.IsTrue(f.Won);
+            Assert.IsTrue(f.Battle.BlockEnd());
+            Assert.IsNotNull(f.Battle.Rewards);
+            Assert.IsTrue(f.Battle.NoMana);
+        }
+
         [Test]
         public void OpeningIsPlayableBeforeTheClockAndRetryRebuildsIt()
         {

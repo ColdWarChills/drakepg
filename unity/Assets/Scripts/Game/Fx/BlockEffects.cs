@@ -104,7 +104,10 @@ namespace Drakepg
             public FatalHit Fatal;
             public Fx.StatusLooks Looks;
             public float Scale, Aim, X = Target, Lean, Tilt, Recoil, Knock, Lunge, Squash, Off;
-            public float Gather, Reach;
+            public float Gather, Reach, Launch, FlightPhase;
+            public Transform Shadow;
+            public SpriteRenderer Shot, Core;
+            public bool Planted = true;
             public bool Magic, Strong;
             /// <summary>Where the last dart went in (design px; its Poison puffs there).</summary>
             public Vector2? DartAt;
@@ -132,7 +135,7 @@ namespace Drakepg
             public string MarkIds;
             public float AlphaNow = 1;
             /// <summary>The opening: its place on the road (design px of the world; the screen shows it at W minus the road's scroll).</summary>
-            public float W, Departure, RepelFrom, DepthY;
+            public float W, Departure, RepelFrom, DepthY, Stride, Pace;
             public bool Repelling;
             /// <summary>The opening: it has stood in front (its bar stays off while it falls).</summary>
             public bool WasFront;
@@ -244,13 +247,27 @@ namespace Drakepg
             darts = p.Weapon != null && Db.WeaponKind(p.Weapon) == "darts";
             // he stands where the weapon says: a caster's weapon or a thrown one from afar, any other at the melee spot
             farStand = ranged || f.Kit?.Weapon?.Reach == "far";
-            home = f.RunStage != null ? 220 : farStand ? 280 : MeleeSpot;
+            home = Opening ? 220 : farStand ? 280 : MeleeSpot;
             DashPeak = 0;
             maul = p.Weapon != null && Db.WeaponKind(p.Weapon) == "maul";
             orb = p.Weapon != null && Db.WeaponKind(p.Weapon) == "orb";
             if (f.RunStage != null) light = OpeningLandscape();
-            else (layers, light) = f.Enemy.Def.Tower is TowerFight tower
-                ? BlockStage.Spire(world, tower.Floor) : BlockStage.Room(world, f.Room ?? f.Encounter.Room);
+            else
+            {
+                var scenery = world;
+                if (f.FastHand)
+                {
+                    scenery = new GameObject("Room backdrop").transform;
+                    scenery.SetParent(world, false);
+                }
+                (layers, light) = f.Enemy.Def.Tower is TowerFight tower
+                    ? BlockStage.Spire(scenery, tower.Floor) : BlockStage.Room(scenery, f.Room ?? f.Encounter.Room);
+                if (f.FastHand)
+                {
+                    scenery.position = FrameRoad();
+                    scenery.localScale = new Vector3(1 / viewScale, 1 / viewScale, 1);
+                }
+            }
             (hero, doll) = BlockStage.Hero(world, p, home, light);
             // what the effects switch keeps drawn: the room and the hero, as built so far
             foreach (Transform c in world) kept.Add(c);
@@ -279,7 +296,7 @@ namespace Drakepg
                 hooked = true;
                 UnityEngine.Rendering.RenderPipelineManager.beginContextRendering += (_, __) => live?.HideFx();
             }
-            if (f.RunStage != null) landed = true;
+            if (Opening) landed = true;
             else Intro();
         }
 
@@ -327,6 +344,8 @@ namespace Drakepg
             t.Scale = t.Fig.transform.localScale.y;
             t.Fig.SetLight(light);
             t.Fig.EnableBend();
+            if (Opening)
+                t.Shadow = t.Fig.GetComponentsInChildren<SpriteRenderer>().FirstOrDefault(r => r.name == "shadow")?.transform;
             t.Aim = Ground - t.Fig.TopY * .54f;
             t.Top0 = t.Fig.TopY;
             t.Paper = Paper.On ? Paper.Attach(t.Fig, t.Fig.TopY * 2.6f) : null;
@@ -394,11 +413,11 @@ namespace Drakepg
         public void Step(float dt)
         {
             dt *= Anim.Speed * Anim.TimeScale;
-            layers?.Tick(640, dt);
+            layers?.Tick(640, dt, local: f.FastHand);
             heroLooks.Step();
             heroLooks.Follow("player", HeroAt, Ground, hero);
             StepKinds(dt);
-            if (f.RunStage != null) StepOpening(dt);
+            if (Opening) StepOpening(dt);
             StepLine(dt);
             if (BlockLooks.Weight) StepBody(dt);
             else
@@ -434,13 +453,6 @@ namespace Drakepg
             t.Squash = Mathf.MoveTowards(t.Squash, 0, dt * 5);
             t.Tilt = Mathf.MoveTowards(t.Tilt, 0, dt * 60 * pace);
             float y = Ground;
-            if (Opening)
-            {
-                t.DepthY = Mathf.MoveTowards(t.DepthY, DepthOffset(t, 0), dt * 150);
-                y += t.DepthY;
-                t.Lean = Mathf.MoveTowards(t.Lean, marching ? 6 : 0, dt * 55);
-            }
-            if (marching) y -= Mathf.Abs(Mathf.Sin(walkClock * 9.5f)) * 8;
             // Only for this walk-in: once it is in place it stays (its own death never walks it back off).
             if (!f.Walking) t.Walks = false;
             if (f.Walking && t.Walks)
@@ -461,6 +473,7 @@ namespace Drakepg
             float x = (Opening ? t.W - cam : SlotX(t.Slot) + t.Off) + 10 * t.Recoil * Mathf.Sin(t.Recoil * 15)
                       + 70 * Mathf.Sin(Mathf.Min(1, t.Knock) * Mathf.PI * .5f) * t.Knock + t.ShoveNow;
             float squash = .1f * t.Squash;
+            if (Opening) Stride(t, 0, marching, dt, ref y, ref squash);
             Approach(t, dt, ref x, ref y, ref squash);
             t.X = x;
             t.Fig.SetFeet(x, y);
@@ -469,6 +482,7 @@ namespace Drakepg
             float breath = 1 + .014f * Mathf.Sin(clock * 3), sq = squash, size = t.Scale * SlotScale(t.Slot);
             t.Fig.transform.localScale = new Vector3(-size * (1 + sq), size * breath * (1 - sq), 1);
             t.Aim = y - t.Top0 * SlotScale(t.Slot) * .54f * (1 - sq);
+            if (t.Shadow != null) t.Shadow.position = Design.World(x, Ground + t.DepthY, t.Shadow.position.z);
             Fade(t);
             FollowStuck(t, dt);
             warning.transform.position = Design.World(x, t.Aim, warning.transform.position.z);
@@ -558,7 +572,7 @@ namespace Drakepg
                         Array.Clear(kAt, 0, kAt.Length);
                         specialCast = e.Kind == "special";
                         runN = specialCast ? 3 : e.Left;
-                        gatherScale = Opening && f.Real - lastPress < f.Stream.Drop ? f.Stream.QuickGather : 1;
+                        gatherScale = f.FastHand && f.Real - lastPress < f.Stream.Drop ? f.Stream.QuickGather : 1;
                         lastPress = f.Real;
 
                         for (int p = 0; p < countAt.Length; p++) countAt[p] = HitsAfter(events, i, p);
@@ -575,7 +589,7 @@ namespace Drakepg
                                 Fx.HitStop(38 * Anim.Speed);
                                 GameRoot.I.Shake(.14f, 5);
                             }
-                            if (e.Success) Ui.FloatText(home - 104, chest - 70, "Flow +15%", Design.Hex(0xffdf83), 25, jitterX: 0);
+                            if (e.Success) FloatAt(home - 104, chest - 70, "Flow +15%", Design.Hex(0xffdf83), 25, jitterX: 0);
                         }
                         look?.Start?.Invoke(this, at, e, big);
                         break;
@@ -611,7 +625,7 @@ namespace Drakepg
                             float gather = id == "fire" ? Gather[size] : id == "wind" ? WindWind[size] : id == "frost" ? FrostGather[size] : 0;
                             delay -= gather * (1 - gatherScale);
                         }
-                        float extraFlight = f.RunStage != null && id == "fire" && look?.OwnFlight == true
+                        float extraFlight = f.FastHand && id == "fire" && look?.OwnFlight == true
                             ? .105f * Mathf.InverseLerp(240, 540, foe.X - HeroAt) : 0;
                         delay += extraFlight;
                         if (!end && Printed && BlockLooks.Kill == BlockLooks.DefaultKill && e.Kind == "hit" && !e.Absorbed
@@ -703,20 +717,20 @@ namespace Drakepg
                         else Stagger(at, e);
                         break;
                     case "interrupt":
-                        Ui.FloatText(at.X, at.Aim - 92, "Heal stopped!", Ice, 27);
+                        FloatAt(at.X, at.Aim - 92, "Heal stopped!", Ice, 27);
                         Fx.Deflect(world, at.X, at.Aim, 1, 0x98ffe7);
                         Sfx.Play("block");
                         break;
                     case "shell":
                         Fx.Aura(world, at.X, Ground, 0x87ceff);
-                        Ui.FloatText(at.X, at.Aim - 96, "Shell regrown", Ice, 25);
+                        FloatAt(at.X, at.Aim - 96, "Shell regrown", Ice, 25);
                         break;
                     case "heal":
                         if (e.Source == "enemy")
                         {
                             Fx.HealSparkles(world, on.X, Ground);
                             Fx.HealPluses(world, on.X, Ground, 0x91f58a);
-                            Ui.FloatText(on.X, on.Aim, $"+{e.Hp}", Design.Hex(0xbaff97));
+                            FloatAt(on.X, on.Aim, $"+{e.Hp}", Design.Hex(0xbaff97));
                             Sfx.Play("heal");
                             break;
                         }
@@ -730,7 +744,7 @@ namespace Drakepg
                         void Healed()
                         {
                             Fx.HealPluses(world, home, Ground, 0x91f58a);
-                            Ui.FloatText(home, chest, healed.Hp > 0 ? $"+{healed.Hp}" : "Full HP", Design.Hex(0xbaff97));
+                            FloatAt(home, chest, healed.Hp > 0 ? $"+{healed.Hp}" : "Full HP", Design.Hex(0xbaff97));
                             Sfx.Play("heal");
                         }
                         float hd = HealDelay(id);
@@ -745,12 +759,12 @@ namespace Drakepg
                         // A tick can be a heal (Regen): show the heal, never a "0".
                         if (e.Heal > 0 && e.Damage <= 0)
                         {
-                            Ui.FloatText(tx, ty, $"+{e.Heal:0}", Design.Hex(0xbaff97), 24, Db.Status(e.Status).Name);
+                            FloatAt(tx, ty, $"+{e.Heal:0}", Design.Hex(0xbaff97), 24, Db.Status(e.Status).Name);
                             Fx.HealPluses(world, home, Ground, 0x91f58a);
                         }
                         else if (e.Damage > 0)
                         {
-                            Ui.FloatText(tx, ty, e.Damage.ToString("0"), Design.Hex(0xfad680), 24, Db.Status(e.Status).Name);
+                            FloatAt(tx, ty, e.Damage.ToString("0"), Design.Hex(0xfad680), 24, Db.Status(e.Status).Name);
                             if (foeTick) { on.Tilt = -6; Flash(on.Fig, 40, Db.Status(e.Status).Tint ?? 0xffffff); }
                         }
                         break;
@@ -768,7 +782,7 @@ namespace Drakepg
                         if (Printed) Sheet("Crystal", home + 60, chest, 235, .31f);
                         Fx.Deflect(world, home + 45, chest, -1, 0x95edff);
                         Fan(home, chest, 0x9df6ff, 10);
-                        Ui.FloatText(home, chest - 50, "Clean block!", Ice, 27);
+                        FloatAt(home, chest - 50, "Clean block!", Ice, 27);
                         Sfx.Play("block");
                         break;
                     case "buff": Fx.Aura(world, on.X, Ground, 0xb1cd75); break;
@@ -800,9 +814,9 @@ namespace Drakepg
                 Fx.Dust(world, x, Ground, 12);
                 GameRoot.I.Shake(.16f, 7);
             }
-            if ((f.RunStage == null && farStand && dash < 1) || e.DamageType == "magic")
+            if (!Opening && ((farStand && dash < 1) || e.DamageType == "magic"))
                 _ = Fx.Projectile(world, new Vector2(t.X - 50, t.Aim), new Vector2(x, y), Fx.Colors(e.Element), 170, e.Element);
-            if (e.Kind == "miss") { Sidestep(); Ui.FloatText(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
+            if (e.Kind == "miss") { Sidestep(); FloatAt(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
             // a shield or Guard takes the blow (even as it cracks): the plates stay quiet
             bool clang = PlatesUp && shieldL == null && f.Cover <= 0 && f.Shield <= 0;
             // a softened blow cracks Guard's shield; a blocked one shakes Support's wreath
@@ -828,7 +842,7 @@ namespace Drakepg
             if (clang) PlateClang();
             Flash(hero, 55);
             string said = e.Absorbed ? "Absorbed" : e.Damage >= .5 ? e.Damage.ToString("0") : "Blocked";
-            Ui.FloatText(x, y - 28, said, Design.Hex(0xff947f), said.Length > 4 ? 27 : e.Crit ? 43 : 31,
+            FloatAt(x, y - 28, said, Design.Hex(0xff947f), said.Length > 4 ? 27 : e.Crit ? 43 : 31,
                 said.Length > 4 ? null : e.Crit ? "Critical" : null, 207, (lane++ % 3 - 1) * 42);
             // off a plate the clang is the sound
             if (!clang) Sfx.Play(e.Crit ? "crit" : "hit");
@@ -843,7 +857,7 @@ namespace Drakepg
                 return;
             }
             float x = t.X, y = t.Aim;
-            if (e.Kind == "miss") { Sidestep(); Ui.FloatText(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
+            if (e.Kind == "miss") { Sidestep(); FloatAt(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
             t.Recoil = 1;
             if (maul && skill == "swing" && e.Place == 0) MaulThump(t);
             t.Paper?.Hit(x + Random.Range(-36, 36), y + Random.Range(-30, 30), big ? .85f : .28f, e.Element);
@@ -871,7 +885,7 @@ namespace Drakepg
                 {
                     Fan(x, y, 0xc3eeff, 18);
                     Fx.Shockwave(world, x, y, 0x95edff, 3);
-                    Ui.FloatText(x, y - 93, "Shell broken!", Ice, 28);
+                    FloatAt(x, y - 93, "Shell broken!", Ice, 28);
                     Sfx.Play("block");
                 }
             }
@@ -884,7 +898,7 @@ namespace Drakepg
             bool back = e.Place > 0;
             float jx = (lane++ % 3 - 1) * 42;
             x = PastEdge(x, ref y, ref jx, ref said);
-            Ui.FloatText(x, y - 28, said, e.Crit ? Design.Hex(0xffca49) : Felt.Cream,
+            FloatAt(x, y - 28, said, e.Crit ? Design.Hex(0xffca49) : Felt.Cream,
                 said.Length > 4 ? 27 : back ? (e.Crit ? 30 : 25) : big || e.Crit ? 43 : 31, said.Length > 4 ? null : e.Payoff != null ? Db.Status(e.Payoff)?.Name ?? e.Payoff : e.Crit ? "Critical" : null,
                 207, jx);
             if (!back) Sfx.Play(big || e.Crit ? "crit" : !ranged ? "slash" : "hit");
@@ -894,13 +908,13 @@ namespace Drakepg
         // Numbers at the edge close together stack upward instead of on top of each other.
         float PastEdge(float x, ref float y, ref float jitter, ref string said)
         {
-            if (!Opening || x < Design.Width - 40) return x;
+            if (!Opening || HudX(x) < Design.Width - 40) return x;
             said += " \u203a";
             if (Time.time - edgeAt > .7f) edgeStack = 0;
             edgeAt = Time.time;
-            y -= 34 * (edgeStack++ % 4);
+            y -= 34 * (edgeStack++ % 4) / viewScale;
             jitter = 0;
-            return Design.Width - 62;
+            return RoadX(Design.Width - 62);
         }
 
         float edgeAt = -9;
@@ -929,7 +943,7 @@ namespace Drakepg
                 return;
             }
             float x = t.X - FoeWidth(t) * .15f, y = t.Aim;
-            if (e.Kind == "miss") { Sidestep(); Ui.FloatText(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
+            if (e.Kind == "miss") { Sidestep(); FloatAt(x, y, "Miss", Felt.Cream, 25); Sfx.Play("miss"); return; }
             t.Paper?.Wounded(frac);
             look.Land(this, t, e, b);
             ShellHit(e, x, y);
@@ -941,7 +955,7 @@ namespace Drakepg
             if (b.Place > 0 && Opening) size = Mathf.Max(20, size);
             float ny = y, jx = (lane++ % 3 - 1) * 42;
             float nx = PastEdge(t.X, ref ny, ref jx, ref said);
-            Ui.FloatText(nx, ny - 40 - 8 * b.S, said, e.Crit ? Design.Hex(0xffca49) : Felt.Cream, size,
+            FloatAt(nx, ny - 40 - 8 * b.S, said, e.Crit ? Design.Hex(0xffca49) : Felt.Cream, size,
                 said.Length > 4 ? null : e.Payoff != null ? Db.Status(e.Payoff)?.Name ?? e.Payoff : e.Crit ? "Critical" : null,
                 207, jx);
             if (!b.Last || b.Place > 0) return;
@@ -1022,6 +1036,7 @@ namespace Drakepg
         // fresh record waits off the right edge, and the fallen one goes down once the blow's last impact has landed.
         void Fall(Foe t, float after)
         {
+            ClearShot(t);
             t.Down = true;
             t.Looks.Clear("enemy");
             warning.color = Color.clear;
@@ -1114,6 +1129,7 @@ namespace Drakepg
                 return 1.14f;
             }
             var t = foe;
+            ClearShot(t);
             t.Down = true;
             float wait = wonDelay + (BlockLooks.Old ? 0 : .02f);
             // the weapon raised as the last one goes down
@@ -1169,7 +1185,7 @@ namespace Drakepg
                 t.Off = Mathf.MoveTowards(t.Off, 0, dt * WalkPx);
                 walking = Mathf.Abs(t.Slot - t.Goal) > .01f || t.Off > .5f;
             }
-            t.Lean = walking ? 5 : 0;
+            if (!Opening) t.Lean = walking ? 5 : 0;
             t.Recoil = Mathf.MoveTowards(t.Recoil, 0, dt * 6);
             t.Knock = Mathf.MoveTowards(t.Knock, 0, dt * 2.6f);
             t.Squash = Mathf.MoveTowards(t.Squash, 0, dt * 5);
@@ -1179,16 +1195,12 @@ namespace Drakepg
             t.ShoveNow = ShoveAt(t);
             float x = (Opening ? t.W - cam : SlotX(t.Slot) + t.Off) + 10 * t.Recoil * Mathf.Sin(t.Recoil * 15)
                       + 70 * Mathf.Sin(Mathf.Min(1, t.Knock) * Mathf.PI * .5f) * t.Knock + t.ShoveNow;
-            // A hop per stride; a limping one's every other hop is short.
-            float phase = walkClock * 9.5f + (Opening ? f.IndexOf(t.Def) * 1.3f : 0);
-            float hop = Mathf.Abs(Mathf.Sin(phase)) * 8;
-            if (t.Limp > 0 && Mathf.Sin(phase * .5f) < 0) hop *= 1 - .7f * t.Limp;
-            float y = Ground - (walking ? hop : 0);
+            float y = Ground;
+            if (!Opening && walking) y -= Mathf.Abs(Mathf.Sin(walkClock * 9.5f)) * 8;
             float sq = .1f * t.Squash;
             if (Opening)
             {
-                t.DepthY = Mathf.MoveTowards(t.DepthY, DepthOffset(t, i), dt * 150);
-                y += t.DepthY;
+                Stride(t, i, walking, dt, ref y, ref sq);
                 if (t.Battle.Enemy.Hp > 0) Approach(t, dt, ref x, ref y, ref sq);
             }
             t.X = x;
@@ -1197,6 +1209,7 @@ namespace Drakepg
             float breath = 1 + .014f * Mathf.Sin(walkClock * 3 + i * 1.7f), size = t.Scale * SlotScale(t.Slot);
             t.Fig.transform.localScale = new Vector3(-size * (1 + sq), size * breath * (1 - sq), 1);
             t.Aim = Opening ? y - t.Top0 * .54f * (1 - sq) : Ground - t.Top0 * SlotScale(t.Slot) * .54f;
+            if (t.Shadow != null) t.Shadow.position = Design.World(x, Ground + t.DepthY, t.Shadow.position.z);
             Fade(t);
             FollowStuck(t, dt);
         }
@@ -1215,7 +1228,7 @@ namespace Drakepg
         void Bar(Foe t)
         {
             bool show = t != foe && !t.Fallen && t.Fig != null && t.Battle != null && (Opening
-                ? !(t.Down && t.WasFront) && t.X > -BarW && t.X < Design.Width + BarW / 2
+                ? !(t.Down && t.WasFront) && HudX(t.X) > -BarW && HudX(t.X) < Design.Width + BarW / 2
                 : t.Slot > .5f && t.Slot < 2.6f);
             if (!show)
             {
@@ -1311,6 +1324,7 @@ namespace Drakepg
             }
             var t = lineUp[p];
             lineUp.RemoveAt(p);
+            ClearShot(t);
             t.Down = true;
             t.Looks.Clear("enemy");
             dying.Add(t);
@@ -1398,6 +1412,24 @@ namespace Drakepg
         Vector3 bodyPos0, bodyScale0;
         bool bodyBase;
         float bodyClock, lastBlow = -9;
+        readonly Track repeatKick = new Track();
+        int castingId = -1;
+        float releasingUntil;
+
+        // Multiple taps inside one staff stroke share its release. Each still launches its own shot.
+        // Keep the planted pose through impact, then blend straight into the next stroke.
+        int StaffGesture(float release, int size, Func<int> begin)
+        {
+            if (!f.FastHand || doll == null) return begin();
+            if (castingId == gesture && bodyClock < releasingUntil)
+            {
+                At(gesture, release, () => repeatKick.Set(.04f, 5 + size * 3, .15f, 0));
+                return gesture;
+            }
+            castingId = begin();
+            releasingUntil = bodyClock + release + .045f;
+            return castingId;
+        }
         // A brace held while a shield is up (Defend, Support's shield, Guard's sheet): its gesture and how long at least.
         int braceId = -1;
         float braceUntil;
@@ -1412,7 +1444,8 @@ namespace Drakepg
             bodyHop.Step(dt);
             bodyLean.Step(dt);
             bodySq.Step(dt);
-            hero.SetFeet(HeroAt + bodyX.Now, Ground - dashLift);
+            repeatKick.Step(dt);
+            hero.SetFeet(HeroAt + bodyX.Now - repeatKick.Now, Ground - dashLift);
             var b = hero.Body != null ? hero.Body.transform : null;
             if (b == null) return;
             if (!bodyBase)
@@ -1479,6 +1512,7 @@ namespace Drakepg
         void BodyRest(float seconds)
         {
             braceId = preId = -1;
+            repeatKick.Set(seconds, 0);
             bodyX.Set(seconds, 0);
             bodyHop.Set(seconds * .6f, 0);
             bodyLean.Set(seconds, 0);
@@ -1547,7 +1581,7 @@ namespace Drakepg
             {
                 if (wind > .03f)
                 {
-                    doll.Go("attack", 0, .05f);
+                    if (!f.FastHand || !doll.InPart("attack")) doll.Go("attack", 0, .05f);
                     doll.Span(pull, wind, 1);
                 }
                 else
@@ -1606,7 +1640,7 @@ namespace Drakepg
             {
                 if (gather > .03f)
                 {
-                    doll.Go("cast", 0, .05f);
+                    if (!f.FastHand || !doll.InPart("cast")) doll.Go("cast", 0, .05f);
                     doll.Span(deep, gather, 1);
                 }
                 else

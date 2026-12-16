@@ -22,7 +22,30 @@ namespace Drakepg
         SpriteRenderer landscape;
         float span, centreY;
 
-        bool Opening => f.RunStage != null;
+        bool Opening => f.Crowd;
+
+        // The orthographic view changes the road only. UI coordinates remain in the 1280 x 720 frame.
+        float viewScale = 1, viewLeft, viewTop;
+        float ViewWidth => Design.Width / viewScale;
+        public float ViewRight => viewLeft + ViewWidth;
+        float HudX(float x) => (x - viewLeft) * viewScale;
+        float HudY(float y) => (y - viewTop) * viewScale;
+        float RoadX(float x) => viewLeft + x / viewScale;
+
+        void FloatAt(float x, float y, string text, Color color, float size = 32, string tag = null,
+            float ceiling = float.NegativeInfinity, float? jitterX = null) =>
+            Ui.FloatText(HudX(x), HudY(y), text, color, size, tag, ceiling, jitterX);
+
+        Vector3 FrameRoad()
+        {
+            var cfg = f.Stream;
+            viewScale = cfg.Zoom;
+            viewLeft = home - cfg.HeroX / viewScale;
+            viewTop = Ground - cfg.FloorY / viewScale;
+            float x = RoadX(Design.Width / 2), y = viewTop + Design.Height / (2 * viewScale);
+            GameRoot.I.View(x, y, viewScale, 0);
+            return Design.World(x, y);
+        }
 
         Color OpeningLandscape()
         {
@@ -39,11 +62,18 @@ namespace Drakepg
             landscape.sprite = sprite;
             landscape.sortingOrder = -32000;
             var size = Art.Size(sprite);
-            float scale = Design.Height / size.y;
-            go.transform.localScale = new Vector3(scale, scale, 1);
-            span = size.x * scale - Design.Width;
+            FrameRoad();
+
+            // The path and bridge have different horizon lines. Anchor their painted floor under the feet
+            // and leave a margin at the top and both ends of the scroll for camera shake.
             bool wood = stage == OpeningRun.Wood;
-            centreY = wood ? 239 : 360;
+            float road = (Ground - (wood ? 239 : 360) + Design.Height / 2) / Design.Height;
+            const float margin = 36;
+            float height = (Ground - viewTop + margin) / road;
+            float scale = height / size.y;
+            go.transform.localScale = new Vector3(scale, scale, 1);
+            span = size.x * scale - ViewWidth - 2 * margin;
+            centreY = Ground - height * (road - .5f);
             Scroll();
             Fx.Ambient(world, wood ? new[] { "leaves", "fireflies" } : new[] { "dust" }, -30000);
             return Design.Hex(wood ? 0xfff3d9 : 0xffebdc);
@@ -53,7 +83,7 @@ namespace Drakepg
         void Scroll()
         {
             if (landscape != null)
-                landscape.transform.position = Design.World(Design.Width / 2 + span * .5f - cam, centreY, 5);
+                landscape.transform.position = Design.World(RoadX(Design.Width / 2) + span * .5f - cam, centreY, 5);
         }
 
         /// <summary>The road's scroll so far (design px), for the clip tools.</summary>
@@ -63,8 +93,10 @@ namespace Drakepg
         {
             var cfg = f.Stream;
             int index = f.IndexOf(t.Def);
-            bool initial = index < f.RunStage.Def.Start;
-            float x = initial ? cfg.StartX + index * cfg.StartGap : Design.Width + FoeWidth(t) / 2 + cfg.Beyond;
+            bool initial = index < f.InitialCount;
+            float x = initial ? RoadX(cfg.StartX + index * cfg.StartGap) : ViewRight + FoeWidth(t) / 2 + cfg.Beyond;
+            t.Stride = index * 1.3f;
+            t.FlightPhase = t.Stride;
             t.Departure = x + cam;
             return t.Departure;
         }
@@ -80,7 +112,7 @@ namespace Drakepg
         bool Shown(Battle b)
         {
             foreach (var t in lineUp)
-                if (t.Battle == b && t.Fig != null) return t.X + FoeWidth(t) / 2 <= Design.Width + 2;
+                if (t.Battle == b && t.Fig != null) return t.X + FoeWidth(t) / 2 <= ViewRight + 2;
             // not drawn (its sight still on its way, or the stage lost track of it): the clock decides, so a lost one can
             // never make the fight unwinnable
             if (!shownWarned && f.Line.Contains(b) && f.OnClock(b))
@@ -94,11 +126,11 @@ namespace Drakepg
 
         // Keep a small offset between shoulders, never a full body's width.
         // A shorter monster steps in front of a taller one so both silhouettes survive the overlap.
-        float Contact(Foe t, int i) => home + f.Stream.Contact + Mathf.Max(0, FoeWidth(t) * .44f - 43) + i * 22;
+        float Contact(Foe t, int i) => home + f.Stream.Contact + Mathf.Max(0, FoeWidth(t) * .44f - 43) + i * Mathf.Clamp(FoeWidth(t) * .24f, 24, 66);
 
         void Repel(Foe t)
         {
-            t.RepelFrom = t.W;
+            t.RepelFrom = t.X + cam;
             t.Departure = t.W + f.Stream.Push;
             t.Repelling = true;
             t.Lunge = 0;
@@ -118,16 +150,56 @@ namespace Drakepg
             }
             if (t.Repelling) u = Mathf.InverseLerp(.11f, 1, u);
             // Fast through the edge, then ease into range. No monster or falling body blocks the road.
-            float stride = 1 - (1 - u) * (1 - u);
+            float stride = u * (1.45f - .45f * u);
             float goal = Mathf.Lerp(Mathf.Max(t.Departure - cam, contact), contact, stride);
             // A promotion closes only the shoulder gap. Keep the feet continuous through it.
             t.W = Mathf.MoveTowards(was - cam, goal, dt * 1650) + cam;
-            return was - t.W > dt * 8;
+            float distance = Mathf.Max(0, was - t.W);
+            t.Stride += Mathf.Min(distance / Mathf.Clamp(FoeWidth(t) * .23f, 23, 55), dt * 17);
+            return distance > dt * 8;
+        }
+
+        // Advance the feet with the distance covered. Carry the phase through a change of front.
+        void Stride(Foe t, int index, bool moving, float dt, ref float y, ref float squash)
+        {
+            t.Pace = Mathf.MoveTowards(t.Pace, moving ? 1 : 0, dt * 9);
+            t.Lean = Mathf.MoveTowards(t.Lean, t.Pace * 6, dt * 55);
+            float wave = Mathf.Sin(t.Stride);
+            float height = Mathf.Abs(wave) * t.Pace;
+            if (wave < 0) height *= 1 - .7f * t.Limp;
+            t.DepthY = Mathf.MoveTowards(t.DepthY, DepthOffset(t, index), dt * 150);
+            y += t.DepthY;
+            if (t.Def.Id == "hedge_pixie")
+            {
+                // A wing beat continues while hovering. The dive starts from that height.
+                t.FlightPhase += dt * (7 + 4 * t.Pace);
+                y -= 36 + 10 * Mathf.Sin(t.FlightPhase);
+                squash += .025f * Mathf.Cos(t.FlightPhase);
+                return;
+            }
+            bool hop = t.Def.Look.Shape == "blob";
+            bool charge = t.Def.Look.Shape == "beast";
+            float lift = hop ? 29 : charge ? 7 : 12;
+            y -= lift * height;
+            squash += (hop ? .11f : .039f) * (t.Pace - 1.55f * height);
+            if (t.Fig.Bend != null)
+                t.Fig.Bend.Tremble = t.Strong ? t.Gather * 2 : 0;
+            // Each landing leaves one small puff, even while a pack overlaps.
+            bool planted = height < .27f;
+            if (planted && !t.Planted && moving && t.W - cam < ViewRight && !f.IsSmall(t.Def))
+                Fx.Dust(world, t.W - cam, Ground + t.DepthY, charge ? 3 : 1, Design.Depth(Ground) - 1);
+            t.Planted = planted;
         }
 
         void StepOpening(float dt)
         {
             marching = false;
+            // Advance has already selected the next intent. Keep the attack pose on the frame
+            // that deals its damage, before Show consumes the hit and starts recovery.
+            if (!f.Over)
+                foreach (var e in f.Events)
+                    if (e.Source == "enemy" && (e.Kind == "hit" || e.Kind == "miss") && e.Place >= 0 && e.Place < lineUp.Count)
+                        lineUp[e.Place].Lunge = 1;
             if (dt <= 0) return;
             // The road scrolls a step after each kill, eased (a chased value, so kills close together never jump it). It
             // eases to a stop while one is still falling, so a body never slides along the ground.
@@ -147,7 +219,7 @@ namespace Drakepg
             if (doll != null)
             {
                 if (walk && (doll.Resting || doll.Walking)) { doll.Walk(BlockStage.Pace(hero, Mathf.Abs(camVel))); scrolling = true; }
-                else if (scrolling && !walk) { doll.Stand(); scrolling = false; }
+                else if (scrolling && !walk) { if (doll.Walking) doll.Stand(); scrolling = false; }
             }
             if (f.Over || foe == null || foe.Down) return;
             marching = March(foe, 0, dt);
@@ -157,13 +229,14 @@ namespace Drakepg
         float DepthOffset(Foe t, int i)
         {
             float near = Mathf.InverseLerp(340, 0, t.W - cam - Contact(t, i));
-            return near * ((i % 2 == 0 ? 1 : -1) * (i + 1) * 4);
+            return near * ((i % 2 == 0 ? 1 : -1) * (i + 1) * 6);
         }
 
         int CrowdOrder(Foe t, int i)
         {
             int layer = f.IsSmall(t.Def) ? 12 : 0;
-            if (t.Lunge > .4f || t.Gather > .3f) layer += 6;
+            if (t.Gather > .3f) layer += 16;
+            if (t.Lunge > .4f || t.Launch > .15f) layer += 32;
             return Design.Depth(Ground) + (layer - i) * 4;
         }
 
@@ -187,21 +260,21 @@ namespace Drakepg
             t.Bar.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
             if (!visible) return;
             t.Bar.style.backgroundColor = Design.Hex(next ? 0xffc530 : 0xfff3dc);
-            float y = Ground - t.Top0 - 26;
+            float x = HudX(t.X), y = HudY(t.Aim - .46f * t.Top0) - 26;
             foreach (var other in lineUp)
-                if (Mathf.Abs(t.X - other.X) < (BarW + FoeWidth(other)) * .5f)
-                    y = Mathf.Min(y, Ground - other.Top0 - 26);
+                if (Mathf.Abs(x - HudX(other.X)) < (BarW + FoeWidth(other) * viewScale) * .5f)
+                    y = Mathf.Min(y, HudY(Ground - other.Top0) - 26);
             // At most one extra row per body. A gap also leaves room for the status marks.
             for (int i = 0; i < crowdBars.Count; i++)
             {
                 bool clear = true;
                 foreach (var p in crowdBars)
-                    if (Mathf.Abs(p.x - t.X) < BarW + 8 && Mathf.Abs(p.y - y) < 34) { clear = false; break; }
+                    if (Mathf.Abs(p.x - x) < BarW + 8 && Mathf.Abs(p.y - y) < 34) { clear = false; break; }
                 if (clear) break;
                 y -= 34;
             }
-            crowdBars.Add(new Vector2(t.X, y));
-            Ui.Place(t.Bar, t.X - BarW / 2 - 3, y);
+            crowdBars.Add(new Vector2(x, y));
+            Ui.Place(t.Bar, x - BarW / 2 - 3, y);
         }
     }
 }

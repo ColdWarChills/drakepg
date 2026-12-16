@@ -322,7 +322,9 @@ export const BLOCKS = {
     stagger: 0.19, approach: 1.85,
     // Staff wind-up on a quick follow-up, as a fraction of the full animation.
     quickGather: 0.42,
-    // Design pixels. The first pack starts in view. Reinforcements start past the right edge.
+    // The camera shows more road while the HUD stays at full size. Keep the mage and road at these screen coordinates.
+    zoom: 0.76, heroX: 202, floorY: 480,
+    // Start the pack at these screen positions. Reinforcement, contact and knockback distances are on the road.
     startX: 910, startGap: 112, beyond: 142, contact: 151, push: 335,
     // Nothing dies unseen: one that set out less than `unseen` s ago (still past the right edge) can be hurt, never below
     // `floor` HP; it walks in hurt. At most `bigs` big ones stand in the line at once (so the whole line fits on screen).

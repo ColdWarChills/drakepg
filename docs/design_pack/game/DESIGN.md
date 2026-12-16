@@ -1,6 +1,6 @@
 # drakepg
 
-Last checked: 2026-12-16 with the crowd in Thornwood.
+Last checked: 2026-12-16 in Thornwood, Brindlemoor, the bridge and a world fight.
 [Built] means in the code. [Designer] means your decision. [Proposal] means my pick for playtesting.
 
 ## Three pillars
@@ -12,15 +12,16 @@ Last checked: 2026-12-16 with the crowd in Thornwood.
 
 ## What the player does
 
-- [Designer] Start in the fight. One hero, a fixed wave and no class screen. Choose skills and perks in town later.
+- [Designer] Start in the fight. One hero, a fixed wave and no class screen. Choose skills and perks in town.
 - [Designer] Prove the fight is worth repeating before building around it.
 - [Built] Start with Fire, Wind, Frost and the Heartwood Staff. Click to start the clock. The staff swings by itself.
 - [Built] Matching neighbours join up to three. Play a group, spend a matching sequence on Firestorm or wait for the next draw.
 - [Designer] Let monsters pile onto the hero. Let the player mash blocks and see more land from above.
 - [Built] Press a group to play it immediately. New tiles drop every 0.38 s, sooner if the row empties.
-- [Built] Defend repels each attacker it catches and deals up to two blocks once. Clear Thornwood to try the bridge.
-- [Built] Each stage sends 18 monsters. Keep HP, row and cooldowns until the next stage.
-- [Built] Retry the same deal and compare your best time this session. The separate campaign still has its class screen.
+- [Built] Defend repels each attacker it catches and deals up to two blocks once.
+- [Built] Each stage sends 18 monsters. Damage and spent potions stay in the attempt.
+- [Built] Watch the attacker step out of the crowd. Pixies dive, boars charge and Mosslings jump.
+- [Built] Retry the same deal and compare your best time this session. Only the first clear pays.
 - [Built] Wait too long and the row fills while several monsters wind up together.
 - [Built] Hold Focus to think. Release for the full-speed bonus on a triple or Special.
 - [Proposal] Keep easy wins easy. Mastery should save health or stop the next monster getting a swing.
@@ -62,9 +63,13 @@ Last checked: 2026-12-16 with the crowd in Thornwood.
 
 ## First two hours
 
-- [Built] The new opening stands alone. The older campaign starts on the Old Road and reaches Brindlemoor through a class guard.
+- [Built] Clear Thornwood to reach Brindlemoor with the same mage. Play resumes the mage in the last saved room.
+- [Built] Take a quest from Elder Maren or open the bridge fight from town. Both use the build you equip.
+- [Built] The title keeps the original character save and Old Road start separate.
 - [Proposal] First fight, let the player spend Wind to make three Fires or turn Wind gold with a pair. Watch what they change on retry.
-- [Proposal] After the first clear, take that hero to Brindlemoor. Let the player change one skill and one perk before the bridge.
+- [Built] Each first clear pays XP, gold and a book choice while eligible books remain. The two clears take a fresh mage from level 5 to 6.
+- [Built] Choose a perk in town. Biting Cold helps Frost apply Chill. Deep Breath boosts Support.
+- [Built] Open Blocks to equip the new book. The three slots also set the pattern for the Special.
 - [Proposal] In Brindlemoor offer the weapon comparison as a short practice fight with borrowed gear. Let the player walk past.
 - [Proposal] In Thornwood show a rear kill, then a reason to save a triple. Let a player try a book they find on the next fight.
 - [Proposal] End the opening with a player-chosen target even if the Thornheart is still standing. Time to each milestone is not checked.

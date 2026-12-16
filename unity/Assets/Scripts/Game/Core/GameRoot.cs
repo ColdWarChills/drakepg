@@ -82,10 +82,31 @@ namespace Drakepg
             if (!Application.isBatchMode && !BlockMode.On && !StartAtTitle && !Array.Exists(Environment.GetCommandLineArgs(),
                 arg => arg == "-title" || arg == "-selftest" || arg == "-runTests"))
             {
-                Go(new BlockBattleScreen(OpeningRun.Wood), 0);
+                PlayMage();
                 return;
             }
             if (!BootSplash.Begin(() => StartCoroutine(TitleNextFrame()))) Go(new TitleScreen(), 0);
+        }
+
+        public void PlayMage()
+        {
+            Saves.SelectMage(true);
+            var hero = Saves.Load();
+            if (hero == null && Saves.HasSave)
+            {
+                Go(new TitleScreen("Could not read the mage save. It has been left intact."), 0);
+                return;
+            }
+            BlockMode.Board = true;
+            Session.Start(hero ?? OpeningRun.NewMage());
+            if (hero == null) Go(new BlockBattleScreen(OpeningRun.Wood, Session.Player), 0);
+            else ReturnToWorld(hero);
+        }
+
+        public void ReturnToWorld(Player hero)
+        {
+            var at = hero.Data.Location;
+            Go(new RoomScreen(RoomArrival.Spawn(at.RoomId, (float)at.X, (float)at.Y)));
         }
 
         /// <summary>The editor's switch (menu Drakepg, Start at the title; off by default): Play opens the Title, not the opening fight.</summary>

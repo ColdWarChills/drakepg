@@ -861,7 +861,7 @@ namespace Drakepg
             float g = Gather[s] * gatherScale;
             // the bolt leaves at the end of the gather: the staff swung down to point at the monster then, the card pushed back by it
             int id = BlockLooks.Weight
-                ? Throw(g, .13f + .08f * s, .6f + .05f * s, .3f + .06f * s, 1 + s, s == 2 ? 69 : 8 + 22 * s, s == 2 ? 36 : 3 + 8 * s, 3 + 6 * s, .02f + .034f * s)
+                ? StaffGesture(g, s, () => Throw(g, .13f + .08f * s, .6f + .05f * s, .3f + .06f * s, 1 + s, s == 2 ? 69 : 8 + 22 * s, s == 2 ? 36 : 3 + 8 * s, 3 + 6 * s, .02f + .034f * s))
                 : Blow2("cast", g, .05f, .08f, -9 - 3 * s);
             // The gather at the staff's head: a flame that grows there and embers pulled in.
             var rim = Take("dot", 0xfff3dc, 1, Fx.OrderFx + 1);

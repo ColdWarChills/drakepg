@@ -14,6 +14,7 @@ namespace Drakepg
 
         public override void Enter()
         {
+            Saves.SelectMage(false);
             var bg = Backdrop.Draw(World, new[] { "bg_title" });
             // Darken a little so the logo and buttons stay readable.
             if (bg != null) Backdrop.Rect(World, Design.Width / 2, Design.Height / 2, Design.Width, Design.Height, new Color(0, 0, 0, 0.25f), -31000);
@@ -49,6 +50,8 @@ namespace Drakepg
             if (Application.isEditor)
                 new UiButton(Root, Design.Width - 100, Design.Height - 34, "Road test", () => BlockMode.Menu(), 160, 40, 17).name = "road-test";
 
+            var mage = new UiButton(Root, 152, 600, Saves.HasMage ? "Continue mage" : "Play Thornwood",
+                GameRoot.I.PlayMage, 250, 54, 22, color: Felt.Leaf);
             var trial = new UiButton(Root, Design.Width - 128, 600, "Try builds", () => GameRoot.I.Go(new BuildTrialScreen()), 208, 54, 22, color: Felt.Leaf);
             var hasSave = Saves.HasSave;
             // Moved up a little to make room for Quit under Options, clear of the version line.
@@ -74,6 +77,7 @@ namespace Drakepg
             if (!Saves.PickOnPress) row.Add(import);
             row.Add(options);
             if (quit != null) row.Add(quit);
+            row.Add(mage);
             row.Add(trial);
             UiKeys.MakeRow(row, hasSave ? 1 : 0);
             Ui.Text(Root, cx, Design.Height - 30, "v0.8 · Chapter 3 · Unity", 16, Palette.TextDim, ax: 0.5f, ay: 0.5f);
@@ -131,8 +135,7 @@ namespace Drakepg
                 return;
             }
             Session.Start(player);
-            var at = player.Data.Location;
-            GameRoot.I.Go(new RoomScreen(RoomArrival.Spawn(at.RoomId, (float)at.X, (float)at.Y)));
+            GameRoot.I.ReturnToWorld(player);
         }
 
         void ConfirmOverwrite()

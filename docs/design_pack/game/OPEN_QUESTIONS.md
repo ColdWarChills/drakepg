@@ -1,7 +1,8 @@
 # Design review and open calls
 
-Last checked: 2026-12-16 for the opening. The review below covers the campaign at a9cdf32c.
-Since then the designer chose a fixed fight before town. [Play the waves](PLAN.md#1-play-the-fixed-waves) from Boot.
+Last checked: 2026-12-16 on the mage route. The review below covers the original campaign at a9cdf32c.
+The mage now reaches Brindlemoor from Thornwood. [Play the waves](PLAN.md#1-play-the-fixed-waves) from Boot.
+Check whether a player can read the next attacker in the pile and explain a change of build before the bridge.
 I ran both stages in Unity with scripted input. Voluntary retries, sales and returns are not checked.
 These are risks in order. All picks are proposals. The designer decides.
 [Direction](DESIGN.md) · [Play tests in order](PLAN.md) · [Fire review](../../FX_LAB_REVIEW_ANSWER.md).

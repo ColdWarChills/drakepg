@@ -23,6 +23,9 @@ namespace Drakepg
 
         static readonly Color Shade = new Color(0, 0, 0, 0.14f);
 
+        static bool ShowBlocks(Player p) => BlockMode.Fights && OpeningRun.Wood.Cleared(p);
+        static PerkWorksWith Matches(Player p, PerkDef perk) => Perks.WorksWith(p, perk, ShowBlocks(p));
+
         // --- Keys (the room's HandleKeys calls this while the picker is on top) ---
 
         static UiModal pickModal;
@@ -62,7 +65,7 @@ namespace Drakepg
             void Refresh()
             {
                 var shown = hovered >= 0 ? hovered : selected;
-                mark(shown >= 0 ? Perks.WorksWith(player, perks[shown]) : null);
+                mark(shown >= 0 ? Matches(player, perks[shown]) : null);
                 for (int i = 0; i < views.Count; i++)
                 {
                     views[i].SetSelected(i == selected);
@@ -145,7 +148,7 @@ namespace Drakepg
                 void Hover(PerkDef perk)
                 {
                     hovered = perk;
-                    mark(perk != null ? Perks.WorksWith(player, perk) : null);
+                    mark(perk != null ? Matches(player, perk) : null);
                 }
 
                 for (int row = 0; row < pairs.Count; row++)
@@ -238,7 +241,7 @@ namespace Drakepg
             Fit(Ui.Text(card, 23, 62, Perks.Line(perk), 18, Palette.Text, wrap: 380, align: TextAnchor.UpperCenter), 380, 68, true);
             Ui.Rect(card, 23, 136, 380, 2, new Color(0, 0, 0, 0.16f));
 
-            var works = Perks.WorksWith(player, perk);
+            var works = Matches(player, perk);
             if (works.Always)
             {
                 Ui.Text(card, CardW / 2 - 2, 196, "Always on", 22, Palette.TextGood, true, 0.5f, 0.5f);
@@ -250,6 +253,9 @@ namespace Drakepg
                 var skill = Db.Skill(id);
                 rows.Add((p, rx, ry, rw) => WorksRow(p, rx, ry, rw, skill.Name, (q, ix, iy, size) => SkillIcon(q, ix, iy, size, skill)));
             }
+            foreach (var move in works.Blocks)
+                rows.Add((p, rx, ry, rw) => WorksRow(p, rx, ry, rw, move.Name,
+                    (q, ix, iy, size) => Felt.Icon(q, ix, iy, size, BlockRow.IconOf(move))));
             foreach (var id in works.Items)
             {
                 var def = Db.Item(id);
@@ -259,6 +265,12 @@ namespace Drakepg
             {
                 Ui.Text(card, CardW / 2 - 2, 176, "Nothing you carry yet", 18, Palette.TextDim, false, 0.5f, 0.5f);
                 var needs = Needs(perk);
+                if (ShowBlocks(player))
+                {
+                    var match = BlockBooks.All(player.Data.ClassId).FirstOrDefault(m =>
+                        BlockBooks.Owns(player, m) && Perks.Helps(m, perk.Boon));
+                    if (match != null) needs = $"Equip {match.Name} in Blocks to use this perk.";
+                }
                 if (needs != null) Fit(Ui.Text(card, 23, 200, needs, 16, Palette.TextDim, wrap: 380, align: TextAnchor.UpperCenter), 380, 44, true);
                 return view;
             }
@@ -327,10 +339,12 @@ namespace Drakepg
             Ui.Text(box, 14, 6, "You carry", 15, Palette.TextDim, true);
             var cells = new List<(VisualElement cell, VisualElement outline, string id, bool item)>();
             var skills = player.CarriedSkills;
+            var blocks = ShowBlocks(player) ? Perks.EquippedBlocks(player) : null;
+            int slots = blocks?.Count ?? skills.Count;
             var rings = player.WornPieces.Where(p => p.def.IsAccessory && p.def.Payoff != null).ToList();
             // Worn named pieces (their boons count like a perk's); a status ring that is also named keeps its one cell above.
             var named = player.WornPieces.Where(p => ItemUi.IsNamed(p.def) && p.def.Payoff == null).ToList();
-            var count = skills.Count + rings.Count + named.Count;
+            var count = slots + rings.Count + named.Count;
             if (count == 0)
             {
                 Ui.Text(box, 14, 52, "No skills carried yet.", 17, Palette.TextDim);
@@ -349,10 +363,20 @@ namespace Drakepg
                 return (cell, outline);
             }
 
-            for (int i = 0; i < skills.Count; i++)
+            for (int i = 0; i < slots; i++)
             {
-                var skill = skills[i];
                 var (cell, outline) = Cell(i);
+                if (blocks != null)
+                {
+                    var move = blocks[i];
+                    Felt.Icon(cell, cw / 2 - 20, 0, 40, BlockRow.IconOf(move));
+                    Fit(Ui.Text(cell, 4, 44, move.Name, 15, Palette.Text, true, align: TextAnchor.UpperCenter), cw - 8, 20, false);
+                    string role = i == slots - 1 ? "Special" : $"Block {i + 1}";
+                    Ui.Text(cell, cw / 2, 74, role, 15, Palette.TextDim, false, .5f, .5f);
+                    cells.Add((cell, outline, move.Id, false));
+                    continue;
+                }
+                var skill = skills[i];
                 SkillIcon(cell, cw / 2 - 20, 0, 40, skill);
                 Fit(Ui.Text(cell, 4, 44, skill.Name, 15, Palette.Text, true, align: TextAnchor.UpperCenter), cw - 8, 20, false);
                 var tag = SkillTag(skill);
@@ -362,7 +386,7 @@ namespace Drakepg
             for (int i = 0; i < rings.Count; i++)
             {
                 var (def, gear) = rings[i];
-                var (cell, outline) = Cell(skills.Count + i);
+                var (cell, outline) = Cell(slots + i);
                 ItemUi.DrawItemIcon(cell, cw / 2, 20, 40, def);
                 Fit(Ui.Text(cell, 4, 44, def.Name, 15, Palette.Text, true, align: TextAnchor.UpperCenter), cw - 8, 20, false);
                 var value = JsMath.Str(Items.AccessoryValue(def.Payoff.Bonus * 100, gear));
@@ -372,7 +396,7 @@ namespace Drakepg
             for (int i = 0; i < named.Count; i++)
             {
                 var (def, gear) = named[i];
-                var (cell, outline) = Cell(skills.Count + rings.Count + i);
+                var (cell, outline) = Cell(slots + rings.Count + i);
                 ItemUi.DrawItemIcon(cell, cw / 2, 20, 40, def);
                 // A named piece's name and boon line are longer than a skill's tag: set a little smaller, and three lines tall, so both
                 // read whole even with eight cells in the row (the full card is on hover).
@@ -388,7 +412,7 @@ namespace Drakepg
                 var on = works != null && !works.Always;
                 foreach (var (cell, outline, id, item) in cells)
                 {
-                    var hit = on && (item ? works.Items.Contains(id) : works.Skills.Contains(id));
+                    var hit = on && (item ? works.Items.Contains(id) : blocks != null ? works.Blocks.Any(m => m.Id == id) : works.Skills.Contains(id));
                     outline.style.display = hit ? DisplayStyle.Flex : DisplayStyle.None;
                     cell.style.opacity = on && !hit ? 0.5f : 1;
                 }

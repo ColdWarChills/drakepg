@@ -75,6 +75,8 @@ namespace Drakepg
         /// camera has taken over meanwhile: a last blow's slow motion).</summary>
         void Punch(Vector2 at)
         {
+            // Keep the entire crowd in frame. A return to zoom 1 would also undo the wider view.
+            if (f.FastHand) return;
             const float z = 1.09f;
             var cam = GameRoot.I.Camera;
             if (cam == null) return;
@@ -99,7 +101,8 @@ namespace Drakepg
             var r = Take("sq", color, alpha, Design.Depth(Ground) - 200);
             Play(r, seconds, u =>
             {
-                Place(r, Design.Width / 2f, Design.Height / 2f, 0, Design.Width / 8f * 1.4f, Design.Height / 8f * 1.4f);
+                Place(r, RoadX(Design.Width / 2), viewTop + Design.Height / (2 * viewScale), 0,
+                    ViewWidth / 8f * 1.4f, Design.Height / viewScale / 8f * 1.4f);
                 Alpha(r, alpha * (1 - u) * (1 - u));
             });
         }

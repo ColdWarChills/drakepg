@@ -56,7 +56,7 @@ namespace Drakepg
             float g = FrostGather[s] * gatherScale;
             // down into the knees gathering, then both hands pushed out at the monster; a bigger run deeper and kicked back further
             int id = BlockLooks.Weight
-                ? Cast(.32f, g, FrostRelease, .14f + .05f * s, .62f, .3f, 1 + s, 10 + 10 * s, 3 + 3 * s, 6 + 4 * s, .04f + .02f * s)
+                ? StaffGesture(g + FrostRelease, s, () => Cast(.32f, g, FrostRelease, .14f + .05f * s, .62f, .3f, 1 + s, 10 + 10 * s, 3 + 3 * s, 6 + 4 * s, .04f + .02f * s))
                 : Blow2("cast", g, .05f, .08f, -9 - 3 * s);
             // The gather: the run's shards grow at his hands, fanned at the monster, and frost motes are drawn in.
             int count = ShardsOf[s];
@@ -405,7 +405,7 @@ namespace Drakepg
             int s = Sz(n);
             float w = WindWind[s] * gatherScale;
             int id = BlockLooks.Weight
-                ? Swing(.34f + .04f * s, w, WindStrike, .1f + .04f * s, .62f, .32f, 2 + s, 22 + 14 * s, 4 + 3 * s, 9 + 3 * s, .04f + .015f * s)
+                ? StaffGesture(w + WindStrike, s, () => Swing(.34f + .04f * s, w, WindStrike, .1f + .04f * s, .62f, .32f, 2 + s, 22 + 14 * s, 4 + 3 * s, 9 + 3 * s, .04f + .015f * s))
                 : Blow2("attack", w, WindStrike, .08f, 20 + 8 * s);
             Arc(id, s, w, WindStrike, 0x8fe8c8, 0xffffff, 0xf2fff8);
             var bits = new List<(SpriteRenderer r, float a, float d)>();
@@ -455,7 +455,7 @@ namespace Drakepg
                     rib.Look(Mints[0], 0xffffff, 0xf2fff8, -.3f, .3f, .3f, true, Fx.OrderFx + 2);
                     var trail = new List<Vector2>();
                     float y0 = from.y, yAim = t.Aim + dy * Mathf.Min(60, t.Fig.TopY * .22f), x0 = from.x;
-                    float speed = Mathf.Max(1500, (t.X - x0) / WindFlight), end = Design.Width + 160;
+                    float speed = Mathf.Max(1500, (t.X - x0) / WindFlight), end = ViewRight + 160;
                     float seconds = (end - x0) / speed, sc = (.62f + .14f * s) * (main ? 1 : .8f);
                     bool passed = false;
                     Anim.Float(0, 1, seconds, u =>

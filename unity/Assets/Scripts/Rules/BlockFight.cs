@@ -30,9 +30,11 @@ namespace Drakepg.Rules
         public readonly BlockBuild Kit;
         /// <summary>The opening's stage (null in every other fight): its monsters stream in (BlockData.Stream, OpeningRun).</summary>
         public readonly OpeningRun RunStage;
-        /// <summary>The opening's numbers (null in every other fight).</summary>
-        public BlockStream Stream => RunStage?.Stream;
-        /// <summary>The opening's monsters as they set out, in the Chain's order (null in every other fight).</summary>
+        public BlockStream Stream => FastHand ? Rules.Stream : null;
+        public bool Crowd => Spawns != null;
+        public readonly bool FastHand;
+        public int InitialCount => RunStage?.Def.Start ?? 1;
+        /// <summary>Individually timed monsters of a stage or a pack on the map.</summary>
         public readonly IReadOnlyList<OpeningRun.Spawn> Spawns;
         readonly Dictionary<MonsterDef, OpeningRun.Spawn> spawnOf = new Dictionary<MonsterDef, OpeningRun.Spawn>();
         /// <summary>The opening: one of the small ones (drawn smaller, a light blow).</summary>
@@ -88,7 +90,7 @@ namespace Drakepg.Rules
         public bool SecondHalf { get; private set; }
         public double Real, Time, SlowTime, Focus, Lock, Drop, Swing, Cast, Rest, Cover, Shield, Guard, GuardFactor,
             PotionRest, PocketRest;
-        public double DropTime => RunStage != null ? Stream.Drop : SecondHalf ? Rules.FastDrop : Rules.Drop;
+        public double DropTime => FastHand ? Stream.Drop : SecondHalf ? Rules.FastDrop : Rules.Drop;
         /// <summary>How fast the cast fills: a boss's second half, and statuses with a block-fight Cast (Chill: 20% slower).</summary>
         public double CastSpeed => (SecondHalf ? Rules.FastCast : 1) * Math.Max(.1, 1 + BlockMod("enemy", s => s.Cast));
         /// <summary>The sum of a block-fight status number over the statuses a side carries (the enemy side: the one in front).</summary>
@@ -170,6 +172,7 @@ namespace Drakepg.Rules
             Board = board;
             RunStage = openingRun;
             Spawns = spawns;
+            FastHand = Crowd || OpeningRun.Wood.Cleared(hero);
             if (spawns != null) foreach (var s in spawns) spawnOf[s.Def] = s;
             rng = rolls ?? new SystemRng();
             Kit = build;
@@ -183,11 +186,11 @@ namespace Drakepg.Rules
             Battle = new Battle(hero, chain[0], new BlockDice(rng));
             line.Add(Battle);
             nextIn = 1;
-            if (RunStage == null) Fill(false);
+            if (!Crowd) Fill(false);
             else
             {
                 JoinStream(Battle, 0);
-                while (line.Count < Math.Min(Stream.Cap, RunStage.Def.Start) && nextIn < Chain.Count) SetOut(false);
+                while (line.Count < Math.Min(Stream.Cap, InitialCount) && nextIn < Chain.Count) SetOut(false);
                 setOut = nextIn < Chain.Count ? GapBefore(nextIn) : 0;
             }
             Focus = Rules.Focus;
@@ -263,7 +266,7 @@ namespace Drakepg.Rules
             Pocket[socket] = row[index];
             row.RemoveAt(index);
             Stored++;
-            Lock = Rules.Hands;
+            Lock = FastHand ? 0 : Rules.Hands;
             return true;
         }
 
@@ -272,7 +275,7 @@ namespace Drakepg.Rules
             if (!Ready || Board || slot < 0 || slot >= Pocket.Length || !Wrong(slot)) return false;
             Pocket[slot] = 0;
             Discarded++;
-            Lock = Rules.Hands;
+            Lock = FastHand ? 0 : Rules.Hands;
             return true;
         }
 
@@ -340,8 +343,8 @@ namespace Drakepg.Rules
         void Resolve(BlockMove move, int size, bool special)
         {
             // Opening attacks can overlap. The row itself limits how fast the mage can cast.
-            Lock = RunStage == null ? Rules.Hands : 0;
-            if (RunStage != null && row.Count == 0) Drop = Math.Max(Drop, Stream.Drop - Stream.Empty);
+            Lock = FastHand ? 0 : Rules.Hands;
+            if (FastHand && row.Count == 0) Drop = Math.Max(Drop, Stream.Drop - Stream.Empty);
             int n = size - 1;
             bool big = special || size == 3;
             bool flow = big && !Slowed;
@@ -381,7 +384,8 @@ namespace Drakepg.Rules
             }
             foreach (var b in touched) touches[b] = (touches.TryGetValue(b, out int tn) ? tn : 0) + 1;
             touched.Clear();
-            if (move.Heal != null && move.Heal[n] > 0) Heal(JsMath.Round(Hero.MaxHp * move.Heal[n] * scale), move.Name);
+            if (move.Heal != null && move.Heal[n] > 0)
+                Heal(JsMath.Round(Hero.MaxHp * move.Heal[n] * scale * (1 + Hero.HealBonus)), move.Name);
             if (move.Guard != null) { Guard = Rules.GuardTime; GuardFactor = move.Guard[n]; }
             if (big && move.Shield) Shield = Rules.Shield;
             int first = Events.Count;
@@ -469,7 +473,7 @@ namespace Drakepg.Rules
         public List<(Battle b, int place, double share)> Targets(string reach, int size, bool special)
         {
             var list = new List<(Battle, int, double)> { (Battle, 0, 1.0) };
-            var r = RunStage != null ? Stream.Reach : Rules.Reach;
+            var r = Crowd ? Stream.Reach : Rules.Reach;
             double[] shares = reach == "through" ? r.Through
                 : reach == "far" ? (special ? r.FarSpecial : r.Far[Math.Max(1, Math.Min(size, r.Far.Length)) - 1]) : null;
             if (shares == null) return list;
@@ -538,7 +542,7 @@ namespace Drakepg.Rules
             if (!Ready || Rest > 0) return false;
             Rest = Rules.Rest;
             Cover = Rules.Defend;
-            Lock = RunStage == null ? Rules.Hands : 0;
+            Lock = FastHand ? 0 : Rules.Hands;
             counterDealt = false;
             Defends++;
             Events.Add(new BattleEvent { Kind = "defend" });
@@ -610,7 +614,7 @@ namespace Drakepg.Rules
         {
             get
             {
-                if (RunStage == null || Over) return Battle;
+                if (!Crowd || Over) return Battle;
                 Battle soonest = null;
                 double seconds = double.PositiveInfinity;
                 foreach (var b in line)
@@ -628,7 +632,7 @@ namespace Drakepg.Rules
             double elapsed = dt * SpeedOf(b);
             double period = PeriodOf(b);
             double progress = CastOf(b) + elapsed;
-            if (RunStage != null)
+            if (Crowd)
             {
                 var a = attacks[b];
                 a.Walk = Math.Min(1, a.Walk + elapsed / Math.Min(Stream.Approach, period));
@@ -647,12 +651,12 @@ namespace Drakepg.Rules
             for (int j = first; j < Events.Count; j++) Events[j].Place = place;
             if (move.Name == "Root Crush") { Crushes++; if (clean || Shield > 0) Blocked++; }
             if (result.Kind == "hit") Guard = 0;
-            if (clean && RunStage != null)
+            if (clean && Crowd)
             {
                 attacks[b].Walk = 0;
                 Events.Add(new BattleEvent { Kind = "repel", Place = place });
             }
-            if (clean && (RunStage == null || !counterDealt))
+            if (clean && (!Crowd || !counterDealt))
             {
                 counterDealt = true;
                 Clean++;
@@ -660,7 +664,7 @@ namespace Drakepg.Rules
                 Rest = Math.Max(0, Rest - Rules.CleanRest);
                 Refund(Rules.CleanFocus);
                 Events.Add(new BattleEvent { Kind = "clean" });
-                if (RunStage != null)
+                if (Crowd)
                 {
                     int extra = Math.Min(Stream.Counter, Rules.Slots - row.Count);
                     for (int i = 0; i < extra; i++) DropBlock();
@@ -684,13 +688,13 @@ namespace Drakepg.Rules
         {
             var def = Chain[nextIn++];
             var b = new Battle(Hero, def, new BlockDice(rng))
-                { ZoneId = Battle.ZoneId, RewardScale = Battle.RewardScale, Tutorial = Battle.Tutorial };
+                { ZoneId = Battle.ZoneId, RewardScale = Battle.RewardScale, Tutorial = Battle.Tutorial, NoMana = Battle.NoMana };
             held[b] = b.BlockHold();
             b.BlockShare(Battle);
             line.Add(b);
             // The opening: one setting out once the fight runs is past the right edge for Stream.Unseen s (the start's line
             // stands on screen from the first frame).
-            if (RunStage != null)
+            if (Crowd)
             {
                 int together = opening ? line.Count - 1 : outAt.Values.Count(t => t == Time);
                 JoinStream(b, together);
@@ -698,14 +702,14 @@ namespace Drakepg.Rules
             }
             if (shown) Events.Add(new BattleEvent { Kind = "sight", Place = line.Count - 1, Move = def.Name, MoveId = def.Id,
                 Left = Chain.Count - Beaten });
-            if (RunStage != null) setOut = nextIn < Chain.Count ? GapBefore(nextIn) : 0;
+            if (Crowd) setOut = nextIn < Chain.Count ? GapBefore(nextIn) : 0;
         }
 
         readonly Dictionary<Battle, double> outAt = new Dictionary<Battle, double>();
 
         /// <summary>Whether this one of the line can be seen: the start's line, or one that set out at least
         /// Stream.Unseen s ago (before that it is past the right edge). Always true outside the opening.</summary>
-        public bool OnScreen(Battle b) => RunStage == null || (Seen != null ? Seen(b) : OnClock(b));
+        public bool OnScreen(Battle b) => !Crowd || (Seen != null ? Seen(b) : OnClock(b));
 
         /// <summary>The clock's word on OnScreen (no view, or one the view has not drawn): set out Stream.Unseen s ago.</summary>
         public bool OnClock(Battle b) => !outAt.TryGetValue(b, out double t) || Time - t + Epsilon >= Stream.Unseen;
@@ -722,7 +726,7 @@ namespace Drakepg.Rules
         // Nothing dies unseen: one still past the edge cannot be brought below Stream.Floor.
         void Unseen()
         {
-            if (RunStage == null || !Stream.Spare) return;
+            if (!Crowd || !Stream.Spare) return;
             foreach (var b in line) b.Floor = OnScreen(b) ? 0 : Stream.Floor;
         }
 
@@ -739,7 +743,7 @@ namespace Drakepg.Rules
         void StreamOn(double dt)
         {
             setOut = Math.Max(0, setOut - dt);
-            while (nextIn < Chain.Count && line.Count < Stream.Cap && (setOut <= Epsilon || line.Count < Stream.Least)
+            while (nextIn < Chain.Count && line.Count < Stream.Cap && (setOut <= Epsilon || (RunStage != null && line.Count < Stream.Least))
                    && (Spawns == null || IsSmall(Chain[nextIn]) || line.Count(b => !IsSmall(b.Enemy.Def)) < Stream.Bigs))
                 SetOut(true);
         }
@@ -774,7 +778,7 @@ namespace Drakepg.Rules
             }
             if (Enemy.Hp > 0)
             {
-                if (any && RunStage == null) Fill(true);
+                if (any && !Crowd) Fill(true);
                 return any;
             }
             MonsterSeconds.Add(Real - arrivedReal);
@@ -788,7 +792,7 @@ namespace Drakepg.Rules
                 return true;
             }
             line.RemoveAt(0);
-            if (RunStage != null)
+            if (Crowd)
             {
                 // The opening: the next one is already on its way and takes the front where it stands (one sets out at once
                 // when none is). Its walk and attack continue from where they were.
@@ -977,7 +981,7 @@ namespace Drakepg.Rules
         void Step(double dt)
         {
             Time += dt;
-            if (RunStage != null) StreamOn(dt);
+            if (Crowd) StreamOn(dt);
             Unseen();
             if (Walking)
             {
@@ -1035,7 +1039,7 @@ namespace Drakepg.Rules
             }
             if (!Walking)
             {
-                int attackers = RunStage == null ? 1 : line.Count;
+                int attackers = !Crowd ? 1 : line.Count;
                 for (int i = 0; i < attackers && !Over; i++) AdvanceAttack(line[i], i, dt);
                 Fell();
             }

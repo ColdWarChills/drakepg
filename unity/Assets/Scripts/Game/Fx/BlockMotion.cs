@@ -9,6 +9,33 @@ namespace Drakepg
         // On contact, freeze that move's reach before the next intent takes over.
         static float EaseBeat(float v) => Mathf.SmoothStep(0, 1, Mathf.Clamp01(v));
 
+        void ClearShot(Foe t)
+        {
+            if (t.Shot == null) return;
+            Give(t.Shot);
+            Give(t.Core);
+            t.Shot = t.Core = null;
+        }
+
+        // Its flight reads the same cast clock as Defend. A delay pulls it back and a kill cancels it.
+        void EnemyShot(Foe t, float x, float y, float seconds, string element)
+        {
+            float flight = Mathf.Clamp01(1 - seconds / .26f);
+            float charge = Mathf.Max(t.Gather, flight);
+            if (charge <= 0) { ClearShot(t); return; }
+            if (t.Shot == null)
+            {
+                var colors = Fx.Colors(element);
+                t.Shot = Take("dot", colors[0], 1, Fx.OrderFx + 1);
+                t.Core = Take("dot", 0xfff1cb, 1, Fx.OrderFx + 2);
+            }
+            float px = Mathf.Lerp(x - FoeWidth(t) * .32f, HeroAt, flight);
+            float py = Mathf.Lerp(y - t.Top0 * .63f, chest, flight) - 25 * Mathf.Sin(Mathf.PI * flight);
+            float size = charge * (t.Strong ? .92f : .68f);
+            Place(t.Shot, px, py, 0, size * (1 + flight), size);
+            Place(t.Core, px, py, 0, size * .5f, size * .5f);
+        }
+
         void Approach(Foe t, float dt, ref float x, ref float y, ref float sq)
         {
             if (!landed)
@@ -20,14 +47,14 @@ namespace Drakepg
             var b = t.Fig.Bend;
             var actor = Opening ? t.Battle : f.Battle;
             // The stage steps once before it consumes a death from the rules.
-            if (Opening && actor.Enemy.Hp <= 0) return;
+            if (Opening && actor.Enemy.Hp <= 0) { ClearShot(t); return; }
             var move = actor.Intent;
             bool loading = !f.Over && !f.Walking && t.Lunge <= 0;
             bool cast = move.Power <= 0 || move.DamageType == "magic";
             bool heavyMove = move.Windup != null || move.Power >= 1.4;
             float seconds = (float)f.SecondsTo(actor);
             float lead = heavyMove ? 1.12f : cast ? .98f : .76f;
-            float release = heavyMove ? .21f : .15f;
+            float release = Opening && cast ? .26f : heavyMove ? .21f : .15f;
             float desired = loading ? EaseBeat((lead - seconds) / (lead - release)) : 0;
             float launch = loading ? EaseBeat(1 - seconds / release) : 0;
             t.Gather = Mathf.MoveTowards(t.Gather, desired * (1 - launch), dt * (loading ? 9 : 14));
@@ -38,17 +65,35 @@ namespace Drakepg
                 t.Reach = cast ? 15 : Mathf.Clamp((Target - HeroAt) * .32f, 56, heavyMove ? 111 : 82);
                 if (heavyMove && !cast) t.Reach += 14;
                 if (Opening && !cast)
-                    t.Reach = Mathf.Max(30, t.W - cam - home - 46 - FoeWidth(t) * .36f);
+                    t.Reach = Mathf.Max(30, t.W - cam - home - 33 - FoeWidth(t) * .36f);
             }
             float recovery = 1 - t.Lunge;
             float rebound = Mathf.Sin(Mathf.PI * EaseBeat((recovery - .17f) / .77f));
             float forward = t.Lunge > 0 ? 1 - EaseBeat((recovery - .17f) / .7f) : launch;
+            t.Launch = forward;
             float gather = t.Gather;
             float air = t.Magic ? gather * 15 : 4 * launch * (1 - launch) * (t.Strong ? 18 : 10);
             float plant = t.Lunge > 0 ? 1 - EaseBeat(recovery / .35f) : 0;
             x += gather * (t.Magic ? 6 : 17) - forward * t.Reach + rebound * 5;
             y -= air + rebound * (t.Magic ? 4 : 11);
             sq += gather * (t.Magic ? -.04f : .062f) + plant * .065f - rebound * .024f;
+            if (Opening)
+            {
+                if (loading && cast && move.Power > 0) EnemyShot(t, x, y, seconds, move.Element ?? t.Def.Element);
+                else ClearShot(t);
+                if (!t.Magic)
+                {
+                    bool beast = t.Def.Look.Shape == "beast";
+                    bool pixie = t.Def.Id == "hedge_pixie";
+                    // A low charge, a diving pinch or a jump into the hero. All plant at impact.
+                    float leap = beast ? 0 : pixie ? 32 : t.Def.Look.Shape == "blob" ? 22 : 9;
+                    float target = Mathf.Max(0, y - t.Top0 * .52f - chest);
+                    float flight = 4 * forward * (1 - forward);
+                    y += gather * (pixie ? -22 : 5) - flight * leap - forward * target;
+                    x += gather * (beast ? 25 : 11);
+                    sq += gather * .04f - flight * .04f;
+                }
+            }
             if (b == null) return;
             b.Lean = (t == foe ? windLean : 0) * (1 - forward) + t.Lean + t.Tilt - gather * (t.Strong ? 9 : 13)
                 + forward * (t.Magic ? 10 : 16) - rebound * 5;
