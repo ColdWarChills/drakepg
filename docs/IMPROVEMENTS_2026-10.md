@@ -1663,3 +1663,17 @@ EditMode 489 / 489. The story game and its save are untouched. Everything he can
 - Tried the first Thornwood stage bandit followed by the map imps and beetles at bridge cast speed on seeds 7, 12, 17 and 22.
 - The planning bot won four. Leftmost presses without Defend or potions won three. Both acted every 0.25 s. These patrols are proposals.
 - The mage still starts at level 5. Map encounters, turn-based fights, spell unlocks and saves are unchanged.
+
+## 2026-12-16 · Spell levels checked and improved
+
+GPT built spell levels (`f472f7e5`: a level 1 mage, passives, paths chosen in town, patrols on the map) and left it unsaved and untested. Checked and improved the same evening by four workers in a second editor. EditMode: 636 tests, 635 passed, 1 skipped. All fight numbers are the plain bot's, 200 fights a row; tables in `BLOCKS_FIGHT_RESULTS.md`.
+
+- **Rules.** Books train once per won fight; a double knockout no longer trains them. Save v25 with its kept save and field list (GPT had added the field without them). `Choose` no longer throws on a book with no record.
+- **Levels change what a book does**, not only a number. Fire: explosions grow, from level 3 they set Burn, so blasts chain. Wind: Burn and Chill spread to 1, 2, 3 more foes. Frost: a crit on a Chilled foe Shatters; from level 3 a dying Chilled foe chills the next. Levels at 0 / 1 / 4 / 10 / 20 wins.
+- **Opening.** Thornwood: won 99.5 to 100%, the hero is hit in 99% of runs (was 83%). The bridge: won 90 to 91.5% (was 82.5%).
+- **Patrols** are the met monster plus two more waves of the zone's own monsters: 8 to 10 monsters, 15 to 16 s, won 100%, 12 to 17% HP lost. GPT's were over in 4 to 12 s. A first try with one leader at 7 to 15 times its HP was dropped as a sponge.
+- **Thornheart** on the mage's quick block feed: 4.5 times HP (`stream.fast`). Won 93% at level 5 and 80% at level 4, about 40 s. It was 98 to 100% in 9 to 17 s. Warrior and rogue numbers did not move.
+- **Elites** on the quick feed lead their zone's patrol at 3 times HP and 1.25 times damage (an Ash Imp at 0.6 of that). 14 to 17 s, won 100%. They died in 1.3 to 4.6 s. 9 times HP was tried and dropped.
+- **Pages.** After a win each trained book shows its cover, level and a bar of wins filling in; a level-up and "New path: choose it in town" show there. The Spell paths page shows the five levels and what each gives, the always-on effect in words, and the two path cards. The Blocks page marks a waiting path.
+- **Effects.** A burning body bursts into paper pieces and throws a flame dart to each foe it hits; each Burst number lands with its dart; chains play link by link. Wind carries Burn or Chill as a warm or pale gust. Shatter has its word, cracks and shards. Frostbite runs frost along the ground (weak when monsters stand close). The mastered flourish plays once a fight. New sounds: blast, shatter.
+- Tools: `OpeningReport` (route hero, stages, patrols, rooms, Elites, Thornheart tables), `BlockMainBots.WearShopSet`.
