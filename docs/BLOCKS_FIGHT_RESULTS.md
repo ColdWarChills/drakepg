@@ -72,7 +72,7 @@ Not measured by any bot: whether slowing time is worth holding. The good bot hol
 
 Measured with `OpeningReport.Stages`, `Patrols` and `Thornheart` (`unity/Assets/Scripts/Rules/OpeningReport.cs`, run through the Unity MCP's `execute_code`). The hero is built the way the game builds him: `OpeningRun.NewMage`, Thornwood won by the bot and collected, then the bridge the same way (a pool of 10 such heroes, used in turn). The bots drink below 40% HP (their own rule, 48 HP missing, was set for a 130 HP hero). Each stage has one fixed deal, so the rates move only with the bot's reaction times. 200 runs a row unless said.
 
-**What the route gives.** Thornwood's 284 XP takes him from level 1 to 3; the bridge's 441 to level 4 (275 / 400). Every book he played gains one win a clear, so he reaches town with Fire, Wind and Frost at level 2, 2 Health Potions and his Heartwood Staff. A patrol pays the met monster's own XP, the same as the line before it (18 / 35 / 30 XP a win in the three zones, with or without patrols), so patrols cost no levels a fight, only time: a fight there took 2-4 s before and takes 18-20 s now. The shortest walk to the Thornheart (Brindlemoor, Thornwood Path 3 monsters, Fallen Oak 2, Woodcutters' Clearing, Deep Thornwood 3, Briar Wall) is 8 fights: 5 x 18 + 3 x 35 = 195 XP. With the bridge played: 275 + 195 = 470 of 400, so he meets the Thornheart at level 5 (70 / 559), his books at 2 + 8 = 10 wins, level 4. With the bridge skipped (nothing makes him play it): level 3 at 93 / 259, plus 195 = level 4 (29 / 400), books 1 + 8 = 9 wins, level 3. Before patrols these fights paid the same, so the same levels. (By arithmetic only, not run: had the old level 5 test hero collected the same stage XP, he would have reached town and the Thornheart at level 6.) Warrior and rogue never meet patrols: the prize `opening:wood` is only given by `OpeningRun.Collect`, which only the mage's start reaches.
+**What the route gives.** Thornwood's 284 XP takes him from level 1 to 3; the bridge's 441 to level 4 (275 / 400). Every book he played gains one win a clear, so he reaches town with Fire, Wind and Frost at level 2, 2 Health Potions and his Heartwood Staff. A patrol pays the met monster's own XP, the same as the line before it (18 / 35 / 30 XP a win in the three zones, with or without patrols), so patrols cost no levels a fight, only time: a fight there took 2-4 s before and takes 15-16 s now (waves, below). The shortest walk to the Thornheart (Brindlemoor, Thornwood Path 3 monsters, Fallen Oak 2, Woodcutters' Clearing, Deep Thornwood 3, Briar Wall) is 8 fights: 5 x 18 + 3 x 35 = 195 XP. With the bridge played: 275 + 195 = 470 of 400, so he meets the Thornheart at level 5 (70 / 559), his books at 2 + 8 = 10 wins, level 4. With the bridge skipped (nothing makes him play it): level 3 at 93 / 259, plus 195 = level 4 (29 / 400), books 1 + 8 = 9 wins, level 3. Before patrols these fights paid the same, so the same levels. (By arithmetic only, not run: had the old level 5 test hero collected the same stage XP, he would have reached town and the Thornheart at level 6.) Warrior and rogue never meet patrols: the prize `opening:wood` is only given by `OpeningRun.Collect`, which only the mage's start reaches.
 
 **The opening** (no paths chosen unless said)
 
@@ -84,54 +84,65 @@ Measured with `OpeningReport.Stages`, `Patrols` and `Thornheart` (`unity/Assets/
 | The bridge | Good | L3, books 2 | 100% | 21.3 | 66% (39%) | 100% | 5.2 | 0.10 | |
 | The bridge, paths chosen (the first of each) | Plain | L3, books 2 | 98.5% | 20.9 | 57% (1%) | 100% | 5.5 | 0.49 | 16 Hedge Troll x3 |
 
-**Patrols** (the route hero at full HP)
+**Patrols, in waves** (corrected the same day; the route hero at full HP, 200 fights a row, seeds 60000)
 
-| Zone | Bot | Won | Seconds (shortest) | HP lost a fight | Potions | Monsters | XP a win |
-| :-- | :-- | --: | --: | --: | --: | --: | --: |
-| Thornwood | Plain | 100% | 18.0 (9.8) | 20% | 0.02 | 4 | 18 |
-| Thornwood | Good | 100% | 19.1 (10.8) | 10% | 0 | 4 | 18 |
-| Deep Thornwood | Plain | 100% | 18.9 (9.9) | 20% | 0.06 | 5 | 35 |
-| Deep Thornwood | Good | 100% | 18.9 (9.9) | 8% | 0 | 5 | 35 |
-| Bramble Hideout | Plain | 100% | 20.3 (11.9) | 26% | 0.07 | 5 | 30 |
-| Bramble Hideout | Good | 100% | 21.1 (12.9) | 14% | 0.01 | 5 | 30 |
-| The three, before patrols (the prize taken away) | Plain | 100% | 1.8 / 3.9 / 3.0 | 0% | 0 | 2-3 | 18 / 35 / 30 |
+The first patrols (one met monster at 7 to 15 times its HP, 3-4 followers) made the leader a sponge and are superseded: a patrol is now the met monster (about 2.5 times its HP, the only one that pays) and the zone's own monsters in three waves. The first wave walks in with it; each later one sets out 4 s after the one before (`every`), at once if the line is empty, never more than 5 on screen (the opening's stream clock, `BlockMain.Start` gives the first of a wave that gap). `followerHp` makes the followers a little sturdier where the waves alone were too short.
 
-On seeds 61000 the plain bot's rows are 100% / 18.0 s / 21%, 100% / 18.9 s / 20% (shortest 7.4 s), 100% / 20.4 s / 26%. The "before" rows are 100 fights.
+| Zone | Bot | Won | Seconds (shortest) | HP lost a fight | Potions | Monsters | Most on screen | Leader in front | Longest monster a fight (longest of all) | XP a win |
+| :-- | :-- | --: | --: | --: | --: | --: | --: | --: | --: | --: |
+| Thornwood | Plain | 100% | 15.8 (11.8) | 22% | 0.06 | 10 | 5 | 2.9 s | 4.4 s (6.8) | 18 |
+| Thornwood | Good | 100% | 14.9 (10.9) | 11% | 0 | 10 | 5 | 3.4 s | 4.9 s (6.8) | 18 |
+| Deep Thornwood | Plain | 100% | 16.0 (12.3) | 12% | 0.03 | 8 | 5 | 5.2 s | 5.9 s (10.6) | 35 |
+| Deep Thornwood | Good | 100% | 15.4 (11.4) | 4% | 0 | 8 | 5 | 5.4 s | 6.1 s (9.2) | 35 |
+| Bramble Hideout | Plain | 100% | 15.9 (12.1) | 17% | 0.08 | 9 | 5 | 5.2 s | 5.4 s (9.9) | 30 |
+| Bramble Hideout | Good | 100% | 15.2 (10.9) | 6% | 0 | 9 | 5 | 5.3 s | 5.6 s (8.0) | 30 |
+| Superseded: one fat leader (`hp` 15 / 7 / 10) | Plain | 100% | 18.0 / 18.9 / 20.3 | 20 / 20 / 26% | | 4 / 5 / 5 | | most of the fight | | 18 / 35 / 30 |
+| Before patrols (the prize taken away) | Plain | 100% | 1.8 / 3.9 / 3.0 | 0% | 0 | 2-3 | | | | 18 / 35 / 30 |
 
-A room is fought without a rest between its monsters. Its fights back to back, HP and potions carried (plain bot, 200 rooms): Thornwood Path's 3 patrols 100% won, 59% HP left after the third (lowest 29%), 0.56 potions, 53 s; Deep Thornwood's 3 patrols 98.5%, 60% left (lowest 17%), 0.49 potions, 55 s (93.5% at `cast` 1.1, so it was eased to 1.25); Bramble Hideout's 2 patrols 99.5%, 59% left. A hero who skipped the bridge (level 3, 110 HP) wins the Thornwood patrol 100%, 19.5 s, 24% HP lost.
+On seeds 5000 the plain bot's rows are 100% / 16.0 s / 16%, 100% / 16.1 s / 13%, 100% / 15.9 s / 16%. A hero who skipped the bridge (level 3, 110 HP) wins the Thornwood patrol 100%, 16.5 s, 26% lost. "Longest of all" is the one slowest monster in 200 fights: Deep Thornwood's 10.6 s and the Hideout's 9.9 s are a Bandit leader on a bad run; the average fight's slowest monster is 4.4-5.9 s. An Ash Imp leading a Deep Thornwood patrol at 2.5 took the plain bot 10.9 s every time (it shrugs off Fire, the bot's first book), so it leads at 1.5 (`leaderHp`); the rest lead at 2.5.
 
-What the leader's `hp` means: a Mossling leading a Thornwood patrol has about 1020 HP, a Boar about 1380, a Deep Thornwood leader 644-882, a Bramble Hideout Bandit about 1080 (a Boar 920); the Thornheart has 440. An everyday patrol (18-20 s) now lasts longer than the Thornheart (17 s in the shop set, 9 s in his own gear, below). The 15-35 s aim forces this while `hp` scales only the met monster and the boss is left as it is.
+Rooms fought back to back, HP and potions carried (plain bot, 200 rooms): Thornwood Path's 3 patrols 100% cleared, 70% HP left (lowest 15%), 0.22 potions, 47 s; skipped bridge 100%, 61% (lowest 5%), 0.55 potions; Deep Thornwood's 3 100%, 74% (lowest 19%); Bramble Hideout's 2 100%, 71% (lowest 11%).
 
-**Book levels in patrols** (plain bot, all three books set to one level)
+**Book levels in wave patrols** (plain bot, all three books at one level)
 
 | Books | Thornwood | Deep Thornwood | Bramble Hideout |
 | :-- | :-- | :-- | :-- |
-| Level 1 | 18.4 s, 20% lost | 19.1 s, 20% lost | 20.6 s, 27% lost |
-| Level 3 | 17.2 s, 18% | 18.2 s, 13% | 19.6 s, 21% |
-| Level 5 | 17.0 s, 18% | 17.9 s, 11% | 18.8 s, 17% |
-| Level 5, paths chosen | 16.0 s (shortest 8.4), 16% | 16.7 s (7.9), 7% | 17.2 s (7.0), 12% |
+| Level 1 | 16.1 s, 16% lost | 16.6 s, 18% | 16.2 s, 19% |
+| Level 3 (Fire's chain on) | 14.5 s, 7% | 15.4 s, 8% | 14.9 s, 9% |
+| Level 5 | 13.8 s (shortest 10.3), 5% | 14.8 s (11.0), 6% | 14.4 s (10.3), 8% |
+| Level 5, paths chosen | 12.1 s (7.9), 3% | 14.3 s (10.3), 5% | 12.8 s (9.4), 5% |
 
-All won 100% (Deep Thornwood rows at `cast` 1.25, the others as set). Book levels move patrols little (8-15% shorter, less HP lost). The 8 s floor holds for the average fight (16-17 s at books 5); the shortest single fights are 7.0-7.9 s at books 5 with paths, and 7.4 s already at books 2. A patrol's length is carried by its leader (the met monster, `hp` x7 to x15), whom Fire's chain hits like any other foe; the explosions clear the small followers, which were never the long part. Fire 3's chain does not make patrols trivial.
+(The level 1 and 5 rows were measured before the Ash Imp's `leaderHp`; Deep Thornwood is now about 0.5 s shorter.) All won 100%. Books at 5 make a patrol 11-14% shorter than books at 1 (up to 25% with paths); Fire 3's chain with the bigger crowd takes off more HP loss than time, as the waves come on their own clock. The 8 s floor holds for every average; one fight in 200 at books 5 with paths was 7.9 s. Tests: a later wave comes before the patrol is won, only the met monster pays, and a book first played after the first kill trains (`SpellProgressTests`).
 
-**The Thornheart** (the route hero raised to the level, Board as in the mage's game)
+**The Thornheart** (first measured the same day, before the boss scale below)
 
 | Hero | Level | Plain bot | Good bot |
 | :-- | --: | :-- | :-- |
 | As in the docs: oak staff and the shop set, Fire / Wind / Support, Pocket, drinks at 48 missing (today's code) | 4 / 5 | 89.0% / 96.5%, 51 s (the docs: about 70 / 96) | |
-| The route hero in the shop set (the oak staff in place of the Heartwood Staff), books 2 | 4 / 5 / 6 | 98.0 / 99.5 / 100%, 16-18 s, 75-82% HP left | 100%, 11-13 s |
-| The route hero in the shop set, books 4 (what the shortest walk there gives) | 5 | 99.5%, 17 s | 100%, 12 s |
-| The route hero in his own gear (Heartwood Staff, no bought gear), books 4 | 5 | 100%, 9.0 s, 96% HP left | |
+| The route hero raised with `AddLevels`, shop set, books 2 | 4 / 5 / 6 | 98.0 / 99.5 / 100%, 16-18 s | 100%, 11-13 s |
 
-The Thornheart is no wall for the mage the opening makes. The main cause is the quick block feed every fight has once Thornwood is cleared (`FastHand`, a block every 0.5 s in place of 1.5 s, `BlockFight.cs`): the same route hero in the shop set wins 96% in 18 s with it and 37% in 38 s without it (100 fights, Board; 55% in Pocket). The rest is the Heartwood Staff. Neither is a number in `stream.stages` or `stream.patrols`. At level 5 the route hero's 99.5% is within 10 points of the docs' 96; at level 4 his 98% is 28 over the docs' 70, in a third of the time. The old hero's own drift (70 to 89 at level 4) is the book passives: with the books' passives and behaviours taken out of the data in memory he wins 69.5% (200 fights, 53 s).
+The cause is the quick block feed every fight has once Thornwood is cleared (`FastHand`, a block every 0.5 s in place of 1.5 s): in the shop set he wins 96% in 18 s with it and 37% in 38 s without it (100 fights, Board). The old hero's drift (70 to 89 at level 4) is the book passives: without them he wins 69.5%.
 
-**Numbers set** (`stream` in `src/data/blocks.ts`; plain bot, before -> after)
+**The Thornheart under the quick feed: `stream.fast`** (the hero as he arrives on the shortest walk: the route hero plus 195 XP, books at 9 wins without the bridge, 10 with it, his own gear; 200 fights)
 
-| What | Before (GPT's guess) | After |
-| :-- | :-- | :-- |
-| Thornwood: `cast` 0.76 -> 0.62 | 99.5% won, 77% HP left, hit in 83% of runs | 99.5% won, 63% HP left, hit in 99% |
-| The bridge: `cast` 0.62 -> 0.65, `hit` 1.18 -> 1.1 | 82.5% won, 45% HP left | 90-91.5% won, 49-51% HP left |
-| Thornwood patrol: `hp` 2 -> 15, `cast` 0.52 -> 0.6 | 3.8 s, 3% HP lost (100 fights) | 18.0 s, 20% lost |
-| Deep Thornwood patrol: `hp` 1.65 -> 7, `cast` 0.5 -> 1.25 | 96% won, 11.6 s, 44% lost (100 fights) | 100%, 18.9 s, 20% lost; its room of 3 in a row 98.5% |
-| Bramble Hideout patrol: `hp` 1.75 -> 10, `cast` 0.48 -> 0.85 | 7.0 s, 28% lost (100 fights) | 20.3 s, 26% lost |
+| Arrival | Bot | Before (no scale) | After (`bossHp` 4.5, `bossDamage` 1) |
+| :-- | :-- | :-- | :-- |
+| Bridge skipped: L4, 128 HP, books 3 | Plain | 100%, 9.7 s, 95% HP left | 79.5%, 41.2 s, 52% left, 0.74 potions (81.5% on seeds 45000) |
+| Bridge played: L5, 146 HP, books 4 | Plain | 100%, 9.0 s, 96% left | 93.0%, 40.0 s, 51% left, 0.72 potions (93.0% on seeds 45000) |
+| Bridge skipped | Good | 100%, 11.0 s | 100%, 49.3 s, 61% left |
+| Bridge played | Good | 100%, 10.3 s | 100%, 45.5 s, 65% left |
+| Bridge skipped / played, shop armour with his staff | Plain | 100% / 100%, 8.8 / 8.1 s | |
+
+`BlockMain.Start` scales a story boss's HP and damage by `stream.fast` only when the opening is cleared (the mage's quick feed) and only for a boss (not a gate guard, an Elite or a patrol); the monster's data stays. Tried on the way: HP 4.5 with damage 1.2 gave 67.5 / 75%, damage 1.5 gave 49 / 61%, HP 4 with damage 1.1 gave 77 / 85% (80 fights each, then 200 for the last). Damage moves the two levels together, so level 4 stays a little over 70 (about 80) to keep level 5 near 95. Warrior and rogue fight on the slow feed: the warrior row (the bots' chapter 1 hero, Pocket, 200 fights, seeds 40000) is 57/200 won, 54.684 s, 2133 HP left in all at level 4 and 111/200, 53.312 s, 5628 at level 5, the same to the digit before and after.
+
+**Other chapter 1 fights on the quick feed** (the arrival hero with the bridge, L5, own gear, plain bot, 100 fights each; nothing changed)
+
+| Fight | Thornwood | Deep Thornwood | Bramble Hideout | What I would do |
+| :-- | :-- | :-- | :-- | :-- |
+| Elite (each of the 5 affixes, on the zone's monsters) | 100%, 1.3-2.2 s | 100%, 3.0-4.6 s | 100%, 2.6-4.2 s | Give Elites the patrol shape (the Elite leads a wave or two) and their own HP scale under the quick feed, about 3x, so a bounty is a 15-20 s fight, not shorter than a plain patrol. |
+| Chest mimic | 100%, 2.5 s | 100%, 4.3 s | 100%, 3.4 s | Leave it short: a mimic is a surprise, not a fight to plan for; at most 2x HP so it lasts a few blocks. |
+| Lucky Impling | 100%, 0.5 s | 100%, 0.5 s | 100%, 0.5 s | Its escape timer is lost on the quick feed (it dies before it can run): give its `escapeAfter` a quick-feed time, or 3-4x HP, so the chase stays a chase. |
+
+Chapter 1 has one story boss (the Thornheart); the road's gate guard is not met by the mage. The Spire's first floors (`BlockMain.StartFloor`) and the later chapters' bosses and Heroic rematches were not measured: the boss scale reaches the later bosses too.
 
 Not measured: the pick of three each stage clear offers is never taken here (the real hero may carry one more book, perhaps a Special); the book-level sweep is the plain bot only; no person has played these numbers.

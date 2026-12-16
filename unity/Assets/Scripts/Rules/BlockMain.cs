@@ -200,22 +200,43 @@ namespace Drakepg.Rules
             var line = Line(monster, roomId);
             List<OpeningRun.Spawn> pack = null;
             BlockPatrol patrol = null;
-            if (OpeningRun.Wood.Cleared(hero) && !lesson && !monster.Boss && monster.Elite == null && !monster.ChestLoot && monster.Id != "mimic")
+            var stream = Db.Data.Blocks.Stream;
+            bool fast = OpeningRun.Wood.Cleared(hero);
+            // The quick feed (BlockFight.FastHand) makes a story boss far shorter than it was set for: it gets its own scale there.
+            if (fast && stream?.Fast != null && Kind(monster, roomId) == "boss" && line.Count == 1)
+            {
+                var boss = line[0].Clone();
+                boss.Hp = Math.Max(1, JsMath.Round(boss.Hp * stream.Fast.BossHp));
+                boss.Damage = new[] { JsMath.Round(boss.Damage[0] * stream.Fast.BossDamage), JsMath.Round(boss.Damage[1] * stream.Fast.BossDamage) };
+                line[0] = boss;
+            }
+            if (fast && !lesson && !monster.Boss && monster.Elite == null && !monster.ChestLoot && monster.Id != "mimic")
             {
                 // Lines normally share a definition. A moving target needs its own identity and clock.
                 pack = new List<OpeningRun.Spawn>();
-                var stream = Db.Data.Blocks.Stream;
+                // Each spawn's gap after the one before it: a later wave's first one waits the patrol's Every (the opening's clock).
+                var gaps = new List<double>();
                 if (!monster.Lucky && zoneId != null && stream.Patrols.TryGetValue(zoneId, out patrol))
                 {
                     var leader = Scaled(monster, roomId).Clone();
-                    leader.Hp = Math.Max(1, JsMath.Round(leader.Hp * patrol.Hp));
+                    double scale = patrol.LeaderHp != null && patrol.LeaderHp.TryGetValue(monster.Id, out double own) ? own : patrol.Hp;
+                    leader.Hp = Math.Max(1, JsMath.Round(leader.Hp * scale));
                     line = new List<MonsterDef> { leader };
-                    foreach (string id in patrol.Followers) line.Add(Scaled(Db.Monster(id), roomId));
+                    gaps.Add(stream.PackGap);
+                    var waves = patrol.AllWaves;
+                    for (int w = 0; w < waves.Count; w++)
+                        for (int k = 0; k < waves[w].Count; k++)
+                        {
+                            var follower = Scaled(Db.Monster(waves[w][k]), roomId).Clone();
+                            follower.Hp = Math.Max(1, JsMath.Round(follower.Hp * patrol.FollowerHp));
+                            line.Add(follower);
+                            gaps.Add(w > 0 && k == 0 ? patrol.Every ?? stream.Every : stream.PackGap);
+                        }
                 }
                 for (int i = 0; i < line.Count; i++)
                 {
                     line[i] = line[i].Clone();
-                    pack.Add(new OpeningRun.Spawn { Def = line[i], Index = i, Gap = stream.PackGap,
+                    pack.Add(new OpeningRun.Spawn { Def = line[i], Index = i, Gap = i < gaps.Count ? gaps[i] : stream.PackGap,
                         CastScale = patrol?.Cast ?? 1, Small = patrol != null && i > 0 });
                 }
             }

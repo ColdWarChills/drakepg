@@ -130,12 +130,37 @@ namespace Drakepg.Rules
         public BlockReach Reach = new BlockReach();
         public Dictionary<string, BlockStreamStage> Stages = new Dictionary<string, BlockStreamStage>();
         public Dictionary<string, BlockPatrol> Patrols = new Dictionary<string, BlockPatrol>();
+        public BlockFast Fast;
     }
 
+    /// <summary>
+    /// A map fight after the opening (src/data/blocks.ts `stream.patrols`): the met monster (its HP x `Hp`, the only one that
+    /// pays) and its followers in `Waves`. The first wave walks in with it; each later wave sets out `Every` s after the last
+    /// one of the wave before it set out (default BlockStream.Every), at once if the line is empty, at most Stream.Cap in the
+    /// line, as a new group does in the opening (BlockFight's stream clock). `FollowerHp`
+    /// scales every follower's HP; `Cast` every cast time. `Followers`: the older one-wave form.
+    /// </summary>
     public sealed class BlockPatrol
     {
         public double Hp, Cast;
+        public double FollowerHp = 1;
+        /// <summary>A met monster's own leader scale in place of Hp (one whose resists make it last much longer than the rest).</summary>
+        public Dictionary<string, double> LeaderHp;
+        public double? Every;
+        public List<List<string>> Waves;
         public List<string> Followers;
+
+        /// <summary>The waves as written (or Followers as one wave).</summary>
+        public List<List<string>> AllWaves => Waves ?? (Followers != null ? new List<List<string>> { Followers } : new List<List<string>>());
+    }
+
+    /// <summary>
+    /// Fights on the quick feed (BlockFight.FastHand: every map fight once the opening's Thornwood is cleared). A story boss
+    /// there has its HP and damage scaled on top of its kind's map numbers; the slow feed (warrior, rogue) keeps its own.
+    /// </summary>
+    public sealed class BlockFast
+    {
+        public double BossHp = 1, BossDamage = 1;
     }
 
     /// <summary>One stage of the opening: its picture, seed, cast scale, the monsters in the line at the start, the first hand and the roster.</summary>

@@ -277,106 +277,187 @@ namespace Drakepg.Rules
         static string RoomOf(string zone) => Db.Data.Rooms.First(r => r.ZoneId == zone && (r.MonsterCount ?? 0) > 0).Id;
 
         /// <summary>One map fight from BlockMain.Start (Board, as the mage's game sets it), the bot jittered as in Play; ended with BlockEnd.</summary>
-        public static BlockFight PlayMap(Player hero, MonsterDef monster, string zone, string room, BlockBot.Style style, uint seed, double drinkBelow)
+        public static BlockFight PlayMap(Player hero, MonsterDef monster, string zone, string room, BlockBot.Style style, uint seed, double drinkBelow) =>
+            PlayMap(hero, monster, zone, room, style, seed, drinkBelow, out _);
+
+        /// <summary>PlayMap; `most`: the most monsters in the line at once.</summary>
+        public static BlockFight PlayMap(Player hero, MonsterDef monster, string zone, string room, BlockBot.Style style, uint seed, double drinkBelow,
+            out int most)
         {
             var f = BlockMain.Start(hero, monster, zone, room, new Mulberry32(seed), true, out _);
             var bot = new BlockBot(style, seed + 17) { DrinkBelow = drinkBelow };
             var jitter = new Mulberry32(seed * 31 + 7);
             f.Advance(0, false);
+            most = f.Line.Count;
             for (int steps = 0; !f.Over && f.Real < 600; steps++)
             {
                 if (steps > 20000) throw new InvalidOperationException($"OpeningReport.PlayMap: {monster.Id} did not end");
                 f.Advance(.1 + .15 * jitter.Next(), bot.Slow(f));
+                most = Math.Max(most, f.Line.Count);
                 bot.Act(f);
             }
             if (f.Over && !f.Battle.BlockEnd()) throw new InvalidOperationException($"{monster.Id}: BlockEnd left the fight open");
             return f;
         }
 
+        /// <summary>His carried books at exactly `wins` won fights each (paths kept).</summary>
+        public static void SetBookWins(Player p, int wins)
+        {
+            var progress = BlockBooks.State(p).Progress;
+            foreach (string id in BlockBooks.State(p).Kinds)
+            {
+                progress.TryGetValue(id, out var old);
+                progress[id] = new SpellRecord { Wins = wins, Path = old?.Path };
+            }
+        }
+
+        static List<Player> Pool(BlockBot.Style style, uint seed, int pool, bool bridge, int bookLevel, int path, bool noPatrol = false)
+        {
+            var heroes = new List<Player>();
+            for (uint k = 0; k < pool; k++)
+            {
+                var h = RouteHero(style, seed + k * 13, bridge);
+                if (bookLevel > 0) SetBookLevel(h, bookLevel);
+                SetPaths(h, path);
+                if (noPatrol) h.Data.Prizes.Remove("opening:" + OpeningRun.Wood.Key);
+                heroes.Add(h);
+            }
+            return heroes;
+        }
+
+        static MonsterDef Met(string zone, uint seed) => Db.Monster(new Mulberry32(seed + 3).WeightedPick(Db.Zone(zone).Encounters, e => e.Weight).MonsterId);
+
         /// <summary>
         /// The first map fights after the opening, as patrols (BlockMain.Start with the opening cleared): each patrol zone's
-        /// monsters met by their weights, the route hero (both stages cleared by the same bot, a pool of `pool` used in turn)
-        /// at full HP with the potions he has. `bookLevel` > 0 sets his three books to that level; `path` chooses paths.
-        /// `noPatrol`: the same fights with the opening prize taken away (the line a map fight brought before patrols).
-        /// Won%, seconds a fight (mean, shortest), HP lost a fight (% of max, wins and losses), potions, the line, XP a win.
+        /// monsters met by their weights, the route hero (Thornwood and, with `bridge`, the bridge cleared by the same bot; a
+        /// pool of `pool` used in turn) at full HP with the potions he has. `bookLevel` > 0 sets his three books to that level;
+        /// `path` chooses paths. `noPatrol`: the same fights with the opening prize taken away (the line before patrols).
+        /// Won%, seconds a fight (mean, shortest), HP lost a fight (% of max, wins and losses), potions, monsters a fight, the
+        /// most in the line at once, the leader's seconds in front, the longest single monster in front (a fight's, averaged;
+        /// and the longest of all), XP a win.
         /// </summary>
         public static string Patrols(int runs = 200, uint seedBase = 60000, int bookLevel = 0, int path = 0, int pool = 10, bool noPatrol = false,
-            string onlyZone = null, string onlyBot = null)
+            string onlyZone = null, string onlyBot = null, bool bridge = true)
         {
             var text = new StringBuilder();
             var stream = Db.Data.Blocks.Stream;
-            text.AppendLine(FormattableString.Invariant($"Patrol fights: {runs} a row, seeds {seedBase} + i*37, bots drink below {DrinkBelow * 100:0}% HP; books {(bookLevel > 0 ? "all at level " + bookLevel : "as the route leaves them")}, paths {(path == 0 ? "none" : path.ToString())}{(noPatrol ? "; NO PATROL (opening prize removed)" : "")}."));
-            text.AppendLine("Zone             Bot    Hero                                            Won%   Sec  min s  HPlost%  Pots  Line          XP/win");
+            text.AppendLine(FormattableString.Invariant($"Patrol fights: {runs} a row, seeds {seedBase} + i*37, bots drink below {DrinkBelow * 100:0}% HP; books {(bookLevel > 0 ? "all at level " + bookLevel : "as the route leaves them")}, paths {(path == 0 ? "none" : path.ToString())}{(bridge ? "" : "; bridge skipped")}{(noPatrol ? "; NO PATROL (opening prize removed)" : "")}."));
+            text.AppendLine("Zone             Bot    Hero                                       Won%   Sec  min s  HPlost%  Pots  Mons  Most  Lead s  Max s (all)  XP/win");
             foreach (string zone in stream.Patrols.Keys)
             {
                 if (onlyZone != null && zone != onlyZone) continue;
                 string room = RoomOf(zone);
-                var encounters = Db.Zone(zone).Encounters;
                 foreach (var (style, label) in Bots)
                 {
                     if (onlyBot != null && label != onlyBot) continue;
-                    var heroes = new List<Player>();
-                    for (uint k = 0; k < pool; k++)
-                    {
-                        var h = RouteHero(style, seedBase + 9000 + k * 13, true);
-                        if (bookLevel > 0) SetBookLevel(h, bookLevel);
-                        SetPaths(h, path);
-                        if (noPatrol) h.Data.Prizes.Remove("opening:" + OpeningRun.Wood.Key);
-                        heroes.Add(h);
-                    }
-                    double won = 0, secs = 0, minSecs = double.MaxValue, lostHp = 0, pots = 0, xp = 0;
-                    var lines = new Dictionary<int, int>();
+                    var heroes = Pool(style, seedBase + 9000, pool, bridge, bookLevel, path, noPatrol);
+                    double won = 0, secs = 0, minSecs = double.MaxValue, lostHp = 0, pots = 0, xp = 0, mons = 0, lead = 0, maxMon = 0, worstMon = 0;
+                    int most = 0;
                     string who = $"L{heroes[0].Level} {heroes[0].MaxHp}hp {heroes[0].CountItem("health_potion")}pot {Books(heroes[0])}";
                     for (uint i = 0; i < runs; i++)
                     {
                         uint seed = seedBase + i * 37;
                         var hero = Copy(heroes[(int)(i % heroes.Count)]);
                         hero.RestoreFull();
-                        var monster = Db.Monster(new Mulberry32(seed + 3).WeightedPick(encounters, e => e.Weight).MonsterId);
-                        var f = PlayMap(hero, monster, zone, room, style, seed, DrinkBelow);
-                        lines[f.Chain.Count] = (lines.TryGetValue(f.Chain.Count, out int c) ? c : 0) + 1;
+                        var f = PlayMap(hero, Met(zone, seed), zone, room, style, seed, DrinkBelow, out int m);
+                        most = Math.Max(most, m);
+                        mons += f.Chain.Count;
                         secs += f.Real;
                         minSecs = Math.Min(minSecs, f.Real);
                         lostHp += Math.Max(0, hero.MaxHp - hero.Hp) / hero.MaxHp;
                         pots += f.Drunk;
+                        if (f.MonsterSeconds.Count > 0)
+                        {
+                            lead += f.MonsterSeconds[0];
+                            maxMon += f.MonsterSeconds.Max();
+                            worstMon = Math.Max(worstMon, f.MonsterSeconds.Max());
+                        }
                         if (f.Won)
                         {
                             won++;
                             xp += f.Battle.Rewards?.Xp ?? 0;
                         }
                     }
-                    text.AppendFormat(CultureInfo.InvariantCulture, "{0,-16} {1,-6} {2,-47} {3,4} {4,5:F1} {5,6:F1} {6,8} {7,5:F2}  {8,-12}  {9,5:F1}\n",
-                        zone, label, who, Pct(won, runs, "F1"), secs / runs, minSecs, Pct(lostHp, runs), pots / runs,
-                        string.Join("/", lines.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}x{kv.Value}")), won > 0 ? xp / won : 0);
+                    text.AppendFormat(CultureInfo.InvariantCulture, "{0,-16} {1,-6} {2,-42} {3,5} {4,5:F1} {5,6:F1} {6,8} {7,5:F2} {8,5:F1} {9,5} {10,7:F1} {11,5:F1} ({12,4:F1}) {13,6:F1}\n",
+                        zone, label, who, Pct(won, runs, "F1"), secs / runs, minSecs, Pct(lostHp, runs), pots / runs, mons / runs, most,
+                        lead / runs, maxMon / runs, worstMon, won > 0 ? xp / won : 0);
                 }
             }
             return text.ToString();
         }
 
         /// <summary>
-        /// The Thornheart for the route hero (both stages cleared by the plain bot) raised to each of `levels`, his books at
-        /// `bookLevel` (0: as the route leaves them), in the chapter 1 shop set, with the potions he has, by the plain and the
-        /// good bot (Board, as the mage's game). Won%, seconds, HP left of a win, potions.
+        /// A room's monsters fought back to back (no rest; HP and potions carried), `count` patrols in `zone`, the plain bot,
+        /// `runs` rooms: rooms cleared, HP left after the last (mean, lowest), potions and seconds a room.
         /// </summary>
-        public static string Thornheart(int runs = 200, uint seedBase = 40000, string levels = "4,5,6", int bookLevel = 0, int path = 0,
-            bool shop = true, string onlyBot = null)
+        public static string Rooms(string zone, int count, int runs = 200, uint seedBase = 70000, bool bridge = true, int pool = 10)
+        {
+            var heroes = Pool(BlockBot.Style.Plain, 69000, pool, bridge, 0, 0);
+            string room = RoomOf(zone);
+            int won = 0;
+            double left = 0, pots = 0, secs = 0, worst = 1;
+            for (uint i = 0; i < runs; i++)
+            {
+                var h = Copy(heroes[(int)(i % heroes.Count)]);
+                h.RestoreFull();
+                bool ok = true;
+                for (uint j = 0; j < count && ok; j++)
+                {
+                    uint seed = seedBase + i * 37 + j * 7919;
+                    var f = PlayMap(h, Met(zone, seed), zone, room, BlockBot.Style.Plain, seed, DrinkBelow);
+                    secs += f.Real;
+                    pots += f.Drunk;
+                    ok = f.Won;
+                }
+                if (!ok) continue;
+                won++;
+                left += h.Hp / h.MaxHp;
+                worst = Math.Min(worst, h.Hp / h.MaxHp);
+            }
+            return string.Format(CultureInfo.InvariantCulture, "{0} room of {1}{2}: cleared {3}%, HP left {4}% (lowest {5}%), potions {6:F2}, {7:F0} s a room\n",
+                zone, count, bridge ? "" : " (bridge skipped)", Pct(won, runs, "F1"), Pct(left, won), won > 0 ? Pct(worst, 1) : "-", pots / runs, secs / runs);
+        }
+
+        /// <summary>
+        /// The hero as he meets the Thornheart on the shortest walk (8 fights, 195 XP: Thornwood Path 3, Fallen Oak 2, Deep
+        /// Thornwood 3): with the bridge, its hero plus 195 XP and books at 10 wins (level 5); without it, the Thornwood hero
+        /// plus 195 XP and books at 9 wins (level 4). `gear`: "own" (his Heartwood Staff and robe), "armor" (the chapter 1 shop
+        /// set but his own staff), "shop" (the whole shop set, its oak staff in place of his).
+        /// </summary>
+        public static Player Arrival(BlockBot.Style style, uint seed, bool bridge, string gear = "own")
+        {
+            var h = RouteHero(style, seed, bridge);
+            h.AddXp(195);
+            SetBookWins(h, bridge ? 10 : 9);
+            if (gear != "own")
+            {
+                var staff = h.Data.Equipment["weapon"];
+                BlockMainBots.WearShopSet(h);
+                if (gear == "armor") h.Data.Equipment["weapon"] = staff;
+            }
+            h.Data.Location = Db.Data.TownStart.Clone();
+            h.RestoreFull();
+            return h;
+        }
+
+        /// <summary>
+        /// The Thornheart for the hero as he arrives (Arrival: level 4 with the bridge skipped, level 5 with it), by the plain
+        /// and the good bot (Board, as the mage's game). Won%, seconds, HP left of a win, potions.
+        /// </summary>
+        public static string Thornheart(int runs = 200, uint seedBase = 40000, string gear = "own", string onlyBot = null, string only = null)
         {
             var text = new StringBuilder();
-            text.AppendLine(FormattableString.Invariant($"The Thornheart: {runs} a row, seeds {seedBase} + i*37, bots drink below {DrinkBelow * 100:0}% HP, {(shop ? "chapter 1 shop set" : "his own gear")}, books {(bookLevel > 0 ? "at level " + bookLevel : "as the route leaves them")}, paths {(path == 0 ? "none" : path.ToString())}."));
-            text.AppendLine("Lv  Bot    Hero                                         Won%    Sec  HPleft%  Pots");
+            var fast = Db.Data.Blocks.Stream.Fast;
+            text.AppendLine(FormattableString.Invariant($"The Thornheart as he arrives: {runs} a row, seeds {seedBase} + i*37, bots drink below {DrinkBelow * 100:0}% HP, gear {gear}; quick-feed boss scale {(fast == null ? "none" : $"HP x{fast.BossHp}, damage x{fast.BossDamage}")}."));
+            text.AppendLine("Arrival        Bot    Hero                                         Won%    Sec  HPleft%  Pots");
             var boss = Db.Monster("thornheart");
             foreach (var (style, label) in Bots)
             {
                 if (onlyBot != null && label != onlyBot) continue;
-                var route = RouteHero(style, seedBase + 9000, true);
-                foreach (int level in levels.Split(',').Select(int.Parse))
+                foreach (bool bridge in new[] { false, true })
                 {
-                    var start = Copy(route);
-                    if (level > start.Level) DevTools.AddLevels(start, level - start.Level);
-                    if (shop) BlockMainBots.WearShopSet(start);
-                    if (bookLevel > 0) SetBookLevel(start, bookLevel);
-                    SetPaths(start, path);
-                    start.RestoreFull();
+                    if (only == "4" && bridge || only == "5" && !bridge) continue;
+                    var start = Arrival(style, seedBase + 9000, bridge, gear);
                     double won = 0, secs = 0, left = 0, pots = 0;
                     for (uint i = 0; i < runs; i++)
                     {
@@ -387,77 +468,51 @@ namespace Drakepg.Rules
                         pots += f.Drunk;
                         if (f.Won) { won++; left += hero.Hp / hero.MaxHp; }
                     }
-                    text.AppendFormat(CultureInfo.InvariantCulture, "{0,2}  {1,-6} {2,-44} {3,4} {4,6:F1} {5,8} {6,5:F2}\n",
-                        level, label, $"L{start.Level} {start.MaxHp}hp {start.CountItem("health_potion")}pot {Books(start)}", Pct(won, runs, "F1"), secs / runs, Pct(left, won), pots / runs);
+                    text.AppendFormat(CultureInfo.InvariantCulture, "{0,-14} {1,-6} {2,-44} {3,5} {4,6:F1} {5,8} {6,5:F2}\n",
+                        bridge ? "bridge played" : "bridge skipped", label, $"L{start.Level} {start.MaxHp}hp {start.CountItem("health_potion")}pot {Books(start)}",
+                        Pct(won, runs, "F1"), secs / runs, Pct(left, won), pots / runs);
                 }
             }
             return text.ToString();
         }
 
-        static double Median(List<double> v)
-        {
-            if (v.Count == 0) return double.NaN;
-            var s = v.OrderBy(x => x).ToList();
-            return s.Count % 2 == 1 ? s[s.Count / 2] : (s[s.Count / 2 - 1] + s[s.Count / 2]) / 2;
-        }
-
         /// <summary>
-        /// The bot table: per stage and bot, `runs` runs (bot seeds seedBase + i). Won% runs won; Sec median seconds of a won run;
-        /// HP median HP left of a won run (of max); Big / Small mean HP lost to big and to small ones; Hurt mean arrived hurt;
-        /// OnWay mean fell on the way; 1-shot early / late: share of the small ones in the first and last third of the roster
-        /// that fell to the first single block that touched them (a single, not gold, with nothing before it); first-touch: the
-        /// same share for anything that killed them with nothing before it (a spill, a swing, a pair).
+        /// Chapter 1's other map fights on the quick feed (not patrols), for the arrival hero with the bridge (level 5, own
+        /// gear), the plain bot: an Elite of each affix on each zone's monsters, the zone's mimic, the Lucky Impling.
         /// </summary>
-        public static string Table(int runs = 40, uint seedBase = 1000)
+        public static string Others(int runs = 100, uint seedBase = 80000, string onlyZone = null)
         {
             var text = new StringBuilder();
-            var s = Db.Data.Blocks.Stream;
-            text.AppendLine(FormattableString.Invariant(
-                $"Stream: cap {s.Cap}, least {s.Least}, every {s.Every}s, pack gap {s.PackGap}s, drop {s.Drop}s, through {string.Join("/", s.Reach.Through)}. {runs} runs a row."));
-            text.AppendLine("Stage       Bot          Won%   Sec      HP   Big Small Sm>0%  Hurt OnWay PastEdge InFront SmFront SmBehind  1-shot e/l   1st-touch e/l   Smalls by: 1 / 2 / 3 / gold / special / swing / tick");
-            foreach (var stage in new[] { OpeningRun.Wood, OpeningRun.Bridge })
-                foreach (var (style, never, label) in new[] { (BlockBot.Style.Plain, false, "Plain"), (BlockBot.Style.Good, false, "Good"),
-                    (BlockBot.Style.Good, true, "Good no-def") })
+            var start = Arrival(BlockBot.Style.Plain, 49000, true);
+            text.AppendLine($"Other chapter 1 fights on the quick feed: the arrival hero L{start.Level} {start.MaxHp}hp, own gear, plain bot, {runs} a row.");
+            text.AppendLine("Zone             Fight                              Won%    Sec  HPlost%  Mons");
+            foreach (string zone in Db.Data.Blocks.Stream.Patrols.Keys)
+            {
+                if (onlyZone != null && zone != onlyZone) continue;
+                string room = RoomOf(zone);
+                var fights = new List<(string name, Func<uint, MonsterDef> make)>();
+                foreach (var a in Db.Data.Affixes)
+                    fights.Add(($"Elite ({a.Id})", s => Monsters.MakeElite(Met(zone, s), a.Id)));
+                fights.Add(("Mimic", s => Monsters.MakeMimic(Db.Zone(zone), new Mulberry32(s))));
+                var lucky = Db.Data.Monsters.FirstOrDefault(m => m.Lucky);
+                if (lucky != null) fights.Add(("Lucky " + lucky.Id, s => lucky));
+                foreach (var (name, make) in fights)
                 {
-                    double won = 0, big = 0, small = 0, hurt = 0, onWay = 0, past = 0, smFront = 0, smBehind = 0, smallRuns = 0, fronts = 0;
-                    var secs = new List<double>();
-                    var hps = new List<double>();
-                    int earlyN = 0, earlyOne = 0, lateN = 0, lateOne = 0, earlyFirst = 0, lateFirst = 0;
-                    var by = new Dictionary<string, int>();
-                    double maxHp = 0;
+                    double won = 0, secs = 0, lost = 0, mons = 0;
                     for (uint i = 0; i < runs; i++)
                     {
-                        var r = Play(stage, style, seedBase + i, never);
-                        var f = r.Fight;
-                        maxHp = f.Hero.MaxHp;
-                        if (f.Won) { won++; secs.Add(f.Real); hps.Add(f.Hero.Hp); }
-                        big += r.BigHurt;
-                        small += r.SmallHurt;
-                        if (r.SmallHurt > 0) smallRuns++;
-                        fronts += r.SmallFronts;
-                        hurt += f.ArrivedHurt;
-                        onWay += f.FellOnWay;
-                        int n = f.Chain.Count;
-                        foreach (var k in f.Kills)
-                        {
-                            if (!k.seen) past++;
-                            if (k.index < 0 || !f.IsSmall(f.Chain[k.index])) continue;
-                            if (k.seen && k.place == 0) smFront++;
-                            else if (k.seen) smBehind++;
-                            by[k.cause] = (by.TryGetValue(k.cause, out int c) ? c : 0) + 1;
-                            bool one = k.cause == "1" && k.touches == 1, first = k.touches <= 1;
-                            if (k.index < n / 3) { earlyN++; if (one) earlyOne++; if (first) earlyFirst++; }
-                            else if (k.index >= n - n / 3) { lateN++; if (one) lateOne++; if (first) lateFirst++; }
-                        }
+                        uint seed = seedBase + i * 37;
+                        var hero = Copy(start);
+                        var f = PlayMap(hero, make(seed), zone, room, BlockBot.Style.Plain, seed, DrinkBelow);
+                        if (f.Won) won++;
+                        secs += f.Real;
+                        lost += Math.Max(0, hero.MaxHp - hero.Hp) / hero.MaxHp;
+                        mons += f.Chain.Count;
                     }
-                    string pct(int a, int b) => b == 0 ? "-" : (100.0 * a / b).ToString("F0", CultureInfo.InvariantCulture) + "%";
-                    string causes = string.Join(" / ", new[] { "1", "2", "3", "gold", "special", "swing", "tick" }.Select(c => by.TryGetValue(c, out int v) ? v : 0));
-                    string med(List<double> v, string f) => v.Count == 0 ? "none" : Median(v).ToString(f, CultureInfo.InvariantCulture);
-                    text.AppendFormat(CultureInfo.InvariantCulture, "{0,-11} {1,-12} {2,4:F0} {3,5} {4,4}/{5:F0} {6,5:F0} {7,5:F1} {8,5:F0} {9,5:F1} {10,5:F1} {11,8:F2} {19,7:F1} {12,7:F1} {13,8:F1}  {14,4}/{15,-4}   {16,4}/{17,-4}    {18}\n",
-                        stage.Name, label, 100 * won / runs, med(secs, "F1"), med(hps, "F0"), maxHp, big / runs, small / runs, 100 * smallRuns / runs,
-                        hurt / runs, onWay / runs, past / runs, smFront / runs, smBehind / runs,
-                        pct(earlyOne, earlyN), pct(lateOne, lateN), pct(earlyFirst, earlyN), pct(lateFirst, lateN), causes, fronts / runs);
+                    text.AppendFormat(CultureInfo.InvariantCulture, "{0,-16} {1,-34} {2,5} {3,6:F1} {4,8} {5,5:F1}\n",
+                        zone, name, Pct(won, runs, "F1"), secs / runs, Pct(lost, runs), mons / runs);
                 }
+            }
             return text.ToString();
         }
     }

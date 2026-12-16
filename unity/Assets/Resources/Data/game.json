@@ -18538,34 +18538,78 @@
    "approach": 1.85,
    "patrols": {
     "thornwood": {
-     "hp": 15,
-     "cast": 0.6,
-     "followers": [
-      "mossling",
-      "thornback_boar",
-      "mossling"
+     "hp": 2.5,
+     "followerHp": 1.8,
+     "cast": 0.72,
+     "every": 4,
+     "waves": [
+      [
+       "mossling",
+       "mossling"
+      ],
+      [
+       "thornback_boar",
+       "mossling",
+       "mossling"
+      ],
+      [
+       "thornback_boar",
+       "mossling",
+       "thornback_boar",
+       "mossling"
+      ]
      ]
     },
     "thornwood_deep": {
-     "hp": 7,
-     "cast": 1.25,
-     "followers": [
-      "ash_imp",
-      "barkshell_beetle",
-      "bramble_bandit",
-      "ash_imp"
+     "hp": 2.5,
+     "leaderHp": {
+      "ash_imp": 1.5
+     },
+     "followerHp": 1,
+     "cast": 0.85,
+     "every": 4,
+     "waves": [
+      [
+       "bramble_bandit",
+       "ash_imp"
+      ],
+      [
+       "barkshell_beetle",
+       "bramble_bandit",
+       "thornback_boar"
+      ],
+      [
+       "ash_imp",
+       "bramble_bandit"
+      ]
      ]
     },
     "bramble_hideout": {
-     "hp": 10,
-     "cast": 0.85,
-     "followers": [
-      "thornback_boar",
-      "bramble_bandit",
-      "thornback_boar",
-      "bramble_bandit"
+     "hp": 2.5,
+     "followerHp": 1.15,
+     "cast": 0.7,
+     "every": 4,
+     "waves": [
+      [
+       "bramble_bandit",
+       "thornback_boar"
+      ],
+      [
+       "bramble_bandit",
+       "bramble_bandit",
+       "thornback_boar"
+      ],
+      [
+       "bramble_bandit",
+       "thornback_boar",
+       "bramble_bandit"
+      ]
      ]
     }
+   },
+   "fast": {
+    "bossHp": 4.5,
+    "bossDamage": 1
    },
    "quickGather": 0.42,
    "zoom": 0.76,

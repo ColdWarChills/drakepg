@@ -393,15 +393,25 @@ export const BLOCKS = {
     drop: 0.5, counter: 2, cap: 5, least: 3, every: 1.65, packGap: 0.32, small: 0.88, smallHit: 0.5,
     // Seconds between the first swings of identical monsters setting out together, and time to reach the hero.
     stagger: 0.19, approach: 1.85,
-    // After the opening, a regular encounter here brings local followers. Only the original pays.
-    // `hp` scales the met monster only (the followers keep their map HP), so it carries the fight's length. Set by the bots
-    // 2026-12-16 (OpeningReport.Patrols, docs/BLOCKS_FIGHT_RESULTS.md) for the mage the opening leaves (level 4, books at 2):
-    // the plain bot wins 95%+, a fight 15-35 s, about a fifth to a third of his HP.
+    // After the opening, a regular encounter here is a patrol (Rules/BlockMain.cs Start): the met monster, its HP x `hp`,
+    // the only one that pays, and the zone's own monsters in `waves`. The first wave walks in with it; each later one sets
+    // out `every` s after the wave before it (at once if the line is empty; never more than `cap` in the line).
+    // `followerHp` scales the followers' HP, `cast` every cast time. `leaderHp`: a met monster's own scale (the Ash Imp
+    // shrugs off Fire, so at 2.5 it took the plain bot 11 s alone; the aim is at most about 8 s a monster).
     patrols: {
-      thornwood: { hp: 15, cast: .6, followers: ['mossling', 'thornback_boar', 'mossling'] },
-      thornwood_deep: { hp: 7, cast: 1.25, followers: ['ash_imp', 'barkshell_beetle', 'bramble_bandit', 'ash_imp'] },
-      bramble_hideout: { hp: 10, cast: .85, followers: ['thornback_boar', 'bramble_bandit', 'thornback_boar', 'bramble_bandit'] },
+      thornwood: { hp: 2.5, followerHp: 1.8, cast: .72, every: 4,
+        waves: [['mossling', 'mossling'], ['thornback_boar', 'mossling', 'mossling'], ['thornback_boar', 'mossling', 'thornback_boar', 'mossling']] },
+      thornwood_deep: { hp: 2.5, leaderHp: { ash_imp: 1.5 }, followerHp: 1, cast: .85, every: 4,
+        waves: [['bramble_bandit', 'ash_imp'], ['barkshell_beetle', 'bramble_bandit', 'thornback_boar'], ['ash_imp', 'bramble_bandit']] },
+      bramble_hideout: { hp: 2.5, followerHp: 1.15, cast: .7, every: 4,
+        waves: [['bramble_bandit', 'thornback_boar'], ['bramble_bandit', 'bramble_bandit', 'thornback_boar'], ['bramble_bandit', 'thornback_boar', 'bramble_bandit']] },
     },
+    // The quick feed (a block every `drop` s, every map fight once Thornwood is cleared) makes a story boss much shorter
+    // than the slow feed it was set for: there its HP and damage are scaled again (BlockMain.Start). Warrior and rogue
+    // fight on the slow feed and never see it.
+    // Set by the bots 2026-12-16 (OpeningReport.Thornheart): the route mage wins the Thornheart about 80% at level 4 (bridge
+    // skipped), 93% at level 5, a 40 s fight (the slow feed's rates were about 70 / 95).
+    fast: { bossHp: 4.5, bossDamage: 1 },
     // Staff wind-up on a quick follow-up, as a fraction of the full animation.
     quickGather: 0.42,
     // The camera shows more road while the HUD stays at full size. Keep the mage and road at these screen coordinates.

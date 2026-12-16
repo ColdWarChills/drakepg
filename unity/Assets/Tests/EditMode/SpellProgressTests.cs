@@ -45,8 +45,19 @@ namespace Drakepg.Tests
             Assert.IsTrue(f.Won);
         }
 
+        // The spell tests check what books do to a crowd, not the patrols' tuning: they pin one wave as the tests were written.
+        static void OneWave(string zone, params string[] followers) =>
+            Db.Data.Blocks.Stream.Patrols[zone] = new BlockPatrol { Hp = 1, Cast = 1, Waves = new List<List<string>> { followers.ToList() } };
+
+        static void PinPatrols()
+        {
+            OneWave("thornwood", "mossling", "thornback_boar", "mossling");
+            OneWave("thornwood_deep", "ash_imp", "barkshell_beetle", "bramble_bandit", "ash_imp");
+        }
+
         BlockFight Patrol()
         {
+            PinPatrols();
             if (!OpeningRun.Wood.Cleared(p)) p.Data.Prizes.Add("opening:wood");
             p.Data.Location = Db.Data.TownStart.Clone();
             var f = BlockMain.Start(p, Db.Monster("bramble_bandit"), "thornwood_deep", "thornwood_deep",
@@ -204,6 +215,56 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void APatrolsLaterWavesComeBeforeItIsWonAndABookFirstPlayedThenTrains()
+        {
+            // The patrols as the data has them (not pinned).
+            var patrol = Db.Data.Blocks.Stream.Patrols["thornwood"];
+            Assert.GreaterOrEqual(patrol.AllWaves.Count, 2);
+            int total = 1 + patrol.AllWaves.Sum(w => w.Count);
+            p.Data.Prizes.Add("opening:wood");
+            p.Data.Location = Db.Data.TownStart.Clone();
+            Cheats.God = true;
+            var f = BlockMain.Start(p, Db.Monster("mossling"), "thornwood", "thornwood_path", new Mulberry32(7), true, out _);
+            Assert.AreEqual(total, f.Chain.Count);
+            f.Advance(1.5, false);
+            Assert.LessOrEqual(f.Line.Count, 1 + patrol.AllWaves[0].Count, "only the first wave walks in with the leader");
+            // The leader and its first wave fall: the next wave sets out at once, nothing is won yet.
+            for (int i = 0; i < 1 + patrol.AllWaves[0].Count; i++)
+            {
+                f.Enemy.Hp = 0;
+                f.Advance(.02, false);
+            }
+            Assert.IsFalse(f.Over, "later waves still to come");
+            Assert.Less(f.Beaten, total);
+            Assert.Greater(f.Line.Count, 0);
+            Play(f,1);
+            Win(f);
+            Assert.IsTrue(f.Battle.BlockEnd());
+            Assert.AreEqual(Db.Monster("mossling").Xp, f.Battle.Rewards.Xp, "only the met monster pays");
+            Assert.AreEqual(1, SpellProgress.Record(p,"fire").Wins);
+        }
+
+        [Test]
+        public void TheQuickFeedScalesAStoryBossOnlyOnceTheWoodIsCleared()
+        {
+            var fast = Db.Data.Blocks.Stream.Fast;
+            fast.BossHp = 3;
+            fast.BossDamage = 2;
+            var boss = Db.Monster("thornheart");
+            double hp = boss.Hp;
+            p.Data.Location = Db.Data.TownStart.Clone();
+            var slow = BlockMain.Start(p, boss, "thornheart_hollow", "thornheart_hollow", new Mulberry32(7), true, out _);
+            p.Data.Prizes.Add("opening:wood");
+            var quick = BlockMain.Start(p, boss, "thornheart_hollow", "thornheart_hollow", new Mulberry32(7), true, out _);
+            Assert.AreEqual(JsMath.Round(slow.Chain[0].Hp * 3.0), quick.Chain[0].Hp);
+            Assert.AreEqual(JsMath.Round(slow.Chain[0].Damage[1] * 2.0), quick.Chain[0].Damage[1]);
+            Assert.AreEqual(hp, Db.Monster("thornheart").Hp, "the monster's own data stays");
+            // A plain map monster is not a boss: its patrol leader keeps the patrol's scale only.
+            var plain = BlockMain.Start(p, Db.Monster("mossling"), "thornwood", "thornwood_path", new Mulberry32(7), true, out _);
+            Assert.AreEqual(JsMath.Round(BlockMain.Scaled(Db.Monster("mossling"), "thornwood_path").Hp * Db.Data.Blocks.Stream.Patrols["thornwood"].Hp), plain.Chain[0].Hp);
+        }
+
+        [Test]
         public void ASpireFloorWinTrainsTheBooksPlayed()
         {
             p.Data.Prizes.Add("opening:wood");
@@ -259,6 +320,7 @@ namespace Drakepg.Tests
         // A map pack well past its walk-in (nothing still floored off screen), the hero untouchable, every foe at 4000 HP.
         BlockFight Pack(string zone, string room, string monster)
         {
+            PinPatrols();
             if (!OpeningRun.Wood.Cleared(p)) p.Data.Prizes.Add("opening:wood");
             p.Data.Location = Db.Data.TownStart.Clone();
             Cheats.God = true;
