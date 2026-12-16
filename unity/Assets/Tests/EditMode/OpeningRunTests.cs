@@ -264,9 +264,29 @@ namespace Drakepg.Tests
             Assert.AreEqual(0, f.Real);
             Assert.AreEqual(0, f.Row.Count);
             Assert.IsFalse(f.Play(0));
-            f.Advance(f.Stream.Empty, false);
+            f.Advance(f.DropTime, false);
             Assert.AreEqual(1, f.Row.Count);
             Assert.IsTrue(f.Play(0));
+        }
+
+        [TestCase(0)]
+        [TestCase(.25)]
+        [TestCase(.9)]
+        public void SpendingTheLastTileKeepsTheNextDrawOnTime(double elapsed)
+        {
+            var f = OpeningRun.Wood.Start();
+            f.Advance(f.DropTime * elapsed, false);
+            var row = RowOf(f);
+            row.Clear();
+            row.Add(1);
+            int next = f.Next;
+            Assert.IsTrue(f.Play(0));
+            Assert.AreEqual(0, f.Lock);
+            Assert.AreEqual(f.DropTime * elapsed, f.Drop, 1e-6);
+            f.Advance(f.DropTime * (1 - elapsed) - .01, false);
+            Assert.IsEmpty(f.Row);
+            f.Advance(.01, false);
+            CollectionAssert.AreEqual(new[] { next }, f.Row);
         }
 
         [Test]

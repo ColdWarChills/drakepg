@@ -1,6 +1,6 @@
 # What to play next
 
-Last checked: 2026-12-16 in Unity through the bridge and a map fight. Rechecked the bandit’s swing on the bridge.
+Last checked: 2026-12-16 after the draw change. The mixed patrol and Wind paths are proposals.
 [Direction](DESIGN.md) · [Review and stage tradeoffs](OPEN_QUESTIONS.md) · [Fire](../../FX_LAB_REVIEW_ANSWER.md).
 The opening and town are playable. Step 2 is the next check.
 
@@ -18,18 +18,30 @@ The opening and town are playable. Step 2 is the next check.
 - **Pass** when someone chooses Retry to try a different first move and can say what it changed.
 - Bots can check the route. Voluntary retries by players are not checked.
 
-## 2. Make the next click matter
+## 2. Look up from the row
 
-- **Needs** the fixed deal from step 1. Watch an unaided attempt before changing the rules.
-- **Make** a balance change only if the fastest presses always win. My pick is to tune one late pack first.
-- **Play** by hammering the left edge, then by holding a pair for the next arrival. Compare HP and time.
-- **Pass** if the planned attack lands on the expected enemy and players still read the next threat.
-- If the opening always plays the same, try a shuffled hand after the first clear and watch for a deliberate join.
-- Try a replay from Brindlemoor. The first clear has paid out already.
+- **Made** a steady draw every 0.5 s of fight time. The opening hand still fires as fast as you press.
+- **Play** the same bridge deal twice. Empty the row, then try spending a pair and watching the bandit.
+- **Pass** if you see the wind-up, can choose Defend or a kill, and still have a block ready when you want it.
+
+### Try one mixed patrol
+
+- **Needs** the new pace and the mage’s town build. Leave the low-level route easy to revisit.
+- **Make** one Deep Thornwood encounter. Use the first stage’s first bandit, then the map’s imps and beetles.
+- **Play** the whole patrol on one hand with the bridge cast speed. Compare mashing with saving Wind for the imps.
+- **Pass** when the bandit threatens a blow, a planned answer can prevent it and the patrol pays only once.
+
+### Give Wind one choice
+
+- **Needs** that patrol and a solo enemy. Let a win with Wind earn progress once. Show the unlock at the result.
+- **Make** two effects you can swap in town. Wind carries Burn down the line or spends Chill to delay the front cast.
+- **Play** the same hand twice. Try Fire before Wind against the pack and Frost before Wind against the solo attacker.
+- **Pass** if the player changes spell order for a reason and can see the effect on the monsters.
+- If both paths lead to the same presses, change Wind before building another tree.
 
 ## 3. Finish one Fire move
 
-- **Needs** the framing from step 2 and your go-ahead for the lab trial. Keep the default untouched.
+- **Needs** a readable fight at the new pace and your go-ahead for the lab trial. Keep the default untouched.
 - **Make** one cut silhouette around the lit core, then carry its folds through the hit. Follow the [effects answer](../../FX_LAB_REVIEW_ANSWER.md).
 - **See** the current bolt, lab fire and folded fire at the same launch, flight, contact and recovery. Play each run against a line and one foe.
 - **Pass** when an unlabelled full-speed clip gives away the run, hit order and next threat while the fire still feels as strong as the lab version.
@@ -76,6 +88,7 @@ The opening and town are playable. Step 2 is the next check.
 - **Needs** the boss test and the return test. Start with the Mire Toad and Bogmother.
 - **Make** map versions of the Spire's heal, phase and shell handling. Then cover Heroic pay and the Impling's escape.
 - **Play** all remaining map exceptions with the saved build. Check rewards, owed books, losses and old saves before retiring turns.
-- **Pass** when every encounter uses blocks and every boss tests something learned earlier.
+- **Pass** when the same build works in packs and duels and each boss tests something learned earlier.
+- You liked turns too. Compare the same boss both ways before retiring any old fight.
 - Check floors 20 and 28 with real builds. Trace progress to level 50 before adding book batches, tiers or more XP requirements.
 - Only then scope the public demo and price from the tested game. Publishing stays your call.

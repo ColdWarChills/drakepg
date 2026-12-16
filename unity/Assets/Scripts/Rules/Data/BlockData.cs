@@ -117,7 +117,7 @@ namespace Drakepg.Rules
         public double Drop = .83, Every = 2.6, PackGap = .55, Small = .7, SmallHit = .5;
         /// <summary>A small one's casts take this share of their time.</summary>
         public double SmallCast = 1;
-        public double Empty, Stagger, Approach;
+        public double Stagger, Approach;
         public float StartX, StartGap, Beyond, Contact, Push, QuickGather;
         public float Zoom, HeroX, FloorY;
         public int Counter = 2, Cap = 5, Least = 2;

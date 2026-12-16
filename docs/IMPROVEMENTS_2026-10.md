@@ -1651,3 +1651,15 @@ EditMode 489 / 489. The story game and its save are untouched. Everything he can
 - Played short checks in Thornwood and on the bridge. The bandit came through the pack. The hit flash briefly hides the blade tip.
 - Checked a bandit lifting its knee and an imp taking a step on patrol in Deep Thornwood. Late fights were not checked.
 - Review has the six creature comparisons and three frames from the bridge. The pictures stay local.
+
+## 2026-12-16 · Time to watch the attack
+
+- The mage draws a block every 0.5 s of fight time on both stages and in block fights after Thornwood. It was 0.38 s.
+- Removed the 0.16 s refill shortcut for an empty row. Kept instant presses, build bonuses and timed Defend.
+- Exported the data. All 96 focused EditMode tests passed, including three checks for spending the last tile mid-draw.
+- In the rules, the planning bot cleared both stages at 0.25, 0.33 and 0.5 s between decisions with the starter kit. Human feel is not checked.
+- Map check, seed 7. A level 5 mage cleared two Mosslings in one second with leftmost presses every 0.25 s. A level 1 mage with the same kit did too.
+- In memory only, a bandit pack, imps and beetles sharing one deal still got no attacks against leftmost presses on seeds 7 and 12.
+- Tried the first Thornwood stage bandit followed by the map imps and beetles at bridge cast speed on seeds 7, 12, 17 and 22.
+- The planning bot won four. Leftmost presses without Defend or potions won three. Both acted every 0.25 s. These patrols are proposals.
+- The mage still starts at level 5. Map encounters, turn-based fights, spell unlocks and saves are unchanged.

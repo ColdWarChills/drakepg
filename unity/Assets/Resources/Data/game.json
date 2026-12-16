@@ -18008,8 +18008,7 @@
    "smallThrowPx": 114
   },
   "stream": {
-   "drop": 0.38,
-   "empty": 0.16,
+   "drop": 0.5,
    "counter": 2,
    "cap": 5,
    "least": 3,

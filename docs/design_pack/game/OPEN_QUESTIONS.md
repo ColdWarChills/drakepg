@@ -1,6 +1,6 @@
 # Design review and open calls
 
-Last checked: 2026-12-16 on the mage route. The review below covers the original campaign at a9cdf32c.
+Last checked: 2026-12-16 after the draw change. The original campaign review uses a9cdf32c.
 The mage now reaches Brindlemoor from Thornwood. [Play the waves](PLAN.md#1-play-the-fixed-waves) from Boot.
 Check whether a player can read the next attacker in the pile and explain a change of build before the bridge.
 I ran both stages in Unity with scripted input. Voluntary retries, sales and returns are not checked.
@@ -23,12 +23,15 @@ These are risks in order. All picks are proposals. The designer decides.
 
 ## 2. Reach matters least where the best rewards are
 
-- The road test mixes monsters. Normal map lines split one monster into copies. Only the front attacks.
+- Normal map lines split one monster into copies. After Thornwood they can attack together, if they live long enough.
+- The level 5 mage cleared two Mosslings in one second. Their first attack was due at 7.2 s.
+- The same kit at level 1 did it too. Both checks used the rules, seed 7 and leftmost presses every quarter second.
+- My pick is a mixed patrol with one threat that lives through the opening hand. Keep weak return visits quick.
 - Rear HP and statuses matter, but the front's status decides the damage payoff even behind it. See `BlockFight.Resolve`.
 - Elites, bosses and every Spire floor are solo. Reach loses much of its value in the fights that pay for builds.
 - A player who learned to line up three kills now needs a reason to hold the same blocks against one foe.
 - A triple or Special already interrupts Spire heals. A damaging one can crack a shell.
-- Root Crush asks for timing. Defend sits outside the puzzle, though it shares the action lock.
+- Root Crush asks for timing. Defend sits outside the row and can earn fresh blocks in a pack.
 - **Mechanism** · Test a learned skill with a boss attack and teach the counter earlier, `fixed/combat-and-enemies.md` [designer opinion].
 - **Pick** · Teach an interrupt on Thorn Charge. Let players save a triple for Root Crush or commit it early and time Defend.
 - Keep ordinary farming light. Defer Auto and extra tiers. Watch for a move that wins without reading the row.

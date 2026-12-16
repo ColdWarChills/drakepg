@@ -1,11 +1,12 @@
 # The game today
 
-Last checked: 2026-12-16 through Brindlemoor and a Thornwood Path fight. Reviewed all 31 monster poses. The original campaign notes use a9cdf32c.
+Last checked: 2026-12-16 with the new draw clock and map fight routing. The original campaign notes use a9cdf32c.
 [Direction](DESIGN.md) · [Plan](PLAN.md) · [Review and waves](OPEN_QUESTIONS.md).
 
 ## 1. What opens on Play
 
-- A new mage starts in Thornwood at level 5. The first play starts the clock. Later launches resume the mage’s last room.
+- A new mage starts at level 5 because `OpeningRun.NewMage` uses `BlockFight.Starter`. Thornwood’s map zone recommends levels 1–3.
+- The first play starts the clock. Later launches resume the mage’s last room.
 - Fire, Wind, Frost, the Heartwood Staff and Board Firestorm. The opening deal repeats on Retry.
 - Thornwood and the bridge use two original Qwen panoramas. The camera shows 32% more road at the same UI size.
 - Each stage sends 18 monsters. Retry resets HP, potions and the deal. Session records stay in memory.
@@ -18,7 +19,8 @@ Last checked: 2026-12-16 through Brindlemoor and a Thornwood Path fight. Reviewe
 - Unity moves the painted parts of each monster. Legs bend with distance, wings flap and the attack follows the cast bar.
 - The paper shader adds a light cut edge and a warm shadow. Devices without render texture copying keep the original sprite.
 - Small monsters have 5–44 HP and big ones 290–390. Small ones take 60% of their stage’s usual cast time.
-- Groups fire on press. Draws take 0.38 s. The next tile drops within 0.16 s if the row empties.
+- Groups fire on press. The base draw takes 0.5 s of fight time on both stages and in block fights after Thornwood.
+- Emptying the row keeps the next draw on schedule. A timed Defend against a pack can add two blocks at once.
 - See `Rules/OpeningRun.cs`, `BlockFight.cs`, `BlockOpening.cs` and `BlockBattleScreen.cs`.
 
 ### Title via Pause before the first clear, the town menu or `-title`

@@ -312,12 +312,13 @@ export const BLOCKS = {
   // through and far shots, by place) from then on; the line holds at most `cap` (the front one and those on the way). The
   // next sets out `every` s after the last group began, `packGap` s after the one before it in a pack, and at once while
   // fewer than `least` are alive. Each starts its own cast on departure and keeps it when the front changes.
-  // `drop`: seconds per tile. `empty`: maximum wait after spending the last tile. `counter`: tiles per clean Defend.
-  // the opening only. `small`: a small one is drawn this size and hits this hard (`smallHit`). Each stage: `cast` scales
+  // The opening and the mage's later block fights share a draw clock. Spending the last tile keeps its place.
+  // `drop`: seconds per tile. `counter`: bonus tiles for a timed Defend against a pack.
+  // `small`: a small one is drawn this size and hits this hard (`smallHit`). Each stage: `cast` scales
   // every cast time; `start` monsters are in the line at the start; `hand` the first six blocks; `roster` in order, a `big`
   // one with its `hp`, or a pack of `small` ones with theirs (`hps`). The fixed seed makes Retry deal the same fight.
   stream: {
-    drop: 0.38, empty: 0.16, counter: 2, cap: 5, least: 3, every: 1.65, packGap: 0.32, small: 0.88, smallHit: 0.5,
+    drop: 0.5, counter: 2, cap: 5, least: 3, every: 1.65, packGap: 0.32, small: 0.88, smallHit: 0.5,
     // Seconds between the first swings of identical monsters setting out together, and time to reach the hero.
     stagger: 0.19, approach: 1.85,
     // Staff wind-up on a quick follow-up, as a fraction of the full animation.

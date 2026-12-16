@@ -342,9 +342,8 @@ namespace Drakepg.Rules
 
         void Resolve(BlockMove move, int size, bool special)
         {
-            // Opening attacks can overlap. The row itself limits how fast the mage can cast.
+            // Presses can overlap. Spending the last tile leaves the draw clock alone.
             Lock = FastHand ? 0 : Rules.Hands;
-            if (FastHand && row.Count == 0) Drop = Math.Max(Drop, Stream.Drop - Stream.Empty);
             int n = size - 1;
             bool big = special || size == 3;
             bool flow = big && !Slowed;

@@ -1,6 +1,6 @@
 # drakepg
 
-Last checked: 2026-12-16 in Thornwood, Brindlemoor, the bridge and a world fight. Reviewed all 31 monster poses in Unity.
+Last checked: 2026-12-16 after the mage playtest and draw change. Checked the next encounter idea in the rules only.
 [Built] means in the code. [Designer] means your decision. [Proposal] means my pick for playtesting.
 
 ## Three pillars
@@ -17,7 +17,7 @@ Last checked: 2026-12-16 in Thornwood, Brindlemoor, the bridge and a world fight
 - [Built] Start with Fire, Wind, Frost and the Heartwood Staff. Click to start the clock. The staff swings by itself.
 - [Built] Matching neighbours join up to three. Play a group, spend a matching sequence on Firestorm or wait for the next draw.
 - [Designer] Let monsters pile onto the hero. Let the player mash blocks and see more land from above.
-- [Built] Press a group to play it immediately. New tiles drop every 0.38 s, sooner if the row empties.
+- [Built] Press a group to fire immediately. The mage draws every 0.5 s of fight time even when the row is empty.
 - [Built] Defend repels each attacker it catches and deals up to two blocks once.
 - [Built] Each stage sends 18 monsters. Damage and spent potions stay in the attempt.
 - [Built] Watch the attacker step out of the crowd. Pixies dive, boars charge and Mosslings jump.
@@ -42,6 +42,16 @@ Last checked: 2026-12-16 in Thornwood, Brindlemoor, the bridge and a world fight
 - [Proposal] Show Guard as a brace, a folded shield, then a shield blow that shows Weaken.
 - [Proposal] Keep the same size cues against one boss. Fold extra faces onto that body without implying extra hits.
 
+## Give each spell a job
+
+- [Designer] Keep one hero. The books and weapon should give the build the variety of a team of specialists.
+- [Built] Frost can slow enemy casts with Chill. Wind hits the line and benefits from Chill. Fire hits harder after Wind applies Weaken.
+- [Proposal] Teach three jobs first. Frost buys time, Wind clears a pack, Fire finishes the dangerous target.
+- [Proposal] Level the book you used. Count a spell once per won encounter, however many times you pressed it.
+- [Proposal] Try one choice on Wind. Change it freely in Brindlemoor.
+- [Proposal] One path carries Burn from the front to enemies behind it. The other spends Chill to push the front cast back.
+- [Proposal] Show the flame jumping or the cast bar moving back. Keep the same three blocks on the row.
+
 ## A weapon changes the answer
 
 - [Built] On a gold single the player spends one block and gets the triple move.
@@ -54,7 +64,9 @@ Last checked: 2026-12-16 in Thornwood, Brindlemoor, the bridge and a world fight
 
 ## What pushes back
 
-- [Built] A map line shares one reward. Rear monsters can suffer statuses and die early. Only the front casts.
+- [Built] Ordinary map packs after Thornwood attack independently and pay once. Bosses and Elites fight alone.
+- [Built] Some map encounters still switch to turns. The Spire handles healing, shells and phases with blocks.
+- [Proposal] Keep one row across the campaign. Packs test speed. In duels, read the wind-up and save the right spell.
 - [Built] In the opening, up to five monsters close in together. Each keeps casting when another dies.
 - [Built] The cast bar follows the next attack. A rear attacker gets a gold rim on its health bar in the Defend window.
 - [Built] The Thornheart winds up Root Crush. Defend catches it. The Spire already lets triples and Specials interrupt healing.

@@ -9,6 +9,10 @@ What other people do (threads, repos, videos he brings), each idea with a verdic
 Combined on 2026-10-14 from three chats ("Progress review and planning", "Drakepg design pass" and the combat design chat).
 
 ## Next up
+- **Mage playtest, 2026-12-16.** He missed the fight while mashing and beat level 1 enemies untouched at level 5.
+  - **Open.** He enjoys turns and blocks. My pick is one row for packs and slower duels. Compare the same boss before retiring turns.
+  - **His proposal.** Level a block’s spell by using it and unlock different effects. He wants each spell to have a job like a specialist on a team.
+  - **My pick.** [Check the slower draw, try one mixed patrol, then branch Wind](design_pack/game/PLAN.md#2-look-up-from-the-row). Count use once per win.
 - **Built 2026-12-16 · Fight to town.** [Play Thornwood, Brindlemoor and the bridge](design_pack/game/PLAN.md) from Boot. [Direction](design_pack/game/DESIGN.md) · [review](design_pack/game/OPEN_QUESTIONS.md) · [Fire](FX_LAB_REVIEW_ANSWER.md).
 - **Proposed by him, 2026-12-15 (said in his prompt for Codex; Codex built a first version on its own branch, see below): bigger fights with room to travel.** His words: "One thing I think would work is having the mpas with monsters 2x-3x, give more time for particles, projectiles to move, feel more impactful. enemies come in waves right up to the player." And on the design work as a whole: "Need more info on how the GD should go through, Claude is having issues with the ideas. Need you to restructure." Claude's reading, his to correct: the fight's stage two to three times wider (it could also mean two to three times the monsters), monsters walking in as waves until they reach the hero. **Handed to Codex the same day** with the effects brief (`docs/FX_LAB_REVIEW_BRIEF.md`) and the design pack: it is asked for a review of the game, one design document and one plan in steps (`docs/design_pack/game/DESIGN.md`, `PLAN.md`) and an answer to the effects brief (`docs/FX_LAB_REVIEW_ANSWER.md`), on its own branch.
   - **Back from Codex 2026-12-15, on branch `codex/drakepg-design-review` (two commits, cba49898 and 3812de08; not merged, waits for his look). It ran out of usage after the second commit; nothing of its was left unsaved.** The Unity worktree (`.claude/worktrees/unity-port`, what the editor opens) is **checked out on that branch**, not on `claude/unity-port`: a chat that commits there lands on Codex's branch, so check `git branch --show-current` first.
@@ -28,7 +32,7 @@ Combined on 2026-10-14 from three chats ("Progress review and planning", "Drakep
       - The timings, hole sizes and throw distances live in `defeat` in `src/data/blocks.ts`. Fight balance is unchanged.
     - **Decided and built 2026-12-16.** Let the monsters pile in and attack together. Let the player mash blocks.
       - Each monster keeps its own attack timer. Defend catches every blow in its window and deals one counter.
-      - The opening row fires on press. Tiles drop from above every 0.38 s, or within 0.16 s of emptying it.
+      - The row fires on press. The base draw is now 0.5 s even when empty. Timed Defend still deals bonus blocks against packs.
     - **Built 2026-12-16 on `codex/drakepg-design-review`.** Wider camera, monster movement and attacks, first clears into the main game.
       - Play starts a mage in Thornwood or resumes the last room in `drakepg.mage`. Title → Continue still loads `drakepg.save`.
       - First clears grant XP, gold and a book pick. Equip it in Blocks, pick a perk and try the bridge or take Maren’s quest.
