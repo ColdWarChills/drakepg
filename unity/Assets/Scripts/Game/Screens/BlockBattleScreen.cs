@@ -729,22 +729,28 @@ namespace Drakepg
             bool saved = !first || Saves.Save(campaign);
             bool previous = bestTimes.TryGetValue(stage, out double best);
             if (f.Won && (!previous || f.Real < best)) bestTimes[stage] = f.Real;
-            var card = Sheet(f.Won ? stage.Name + " cleared" : $"Fell in {stage.Name}", 346);
+            // The books this win trained, as rows between the level line and the hint (the card grows to hold them).
+            var gains = f.Battle.Spells?.Gains ?? new System.Collections.Generic.List<SpellGain>();
+            const float rowsTop = 172, rowsWidth = 470;
+            float rows = SpellGainRow.Height(gains, rowsWidth);
+            float hintY = rows > 0 ? rowsTop + rows + 24 : 216, buttonsY = hintY + 58;
+            var card = Sheet(f.Won ? stage.Name + " cleared" : $"Fell in {stage.Name}", buttonsY + 72);
             string pick = reward.book ? "     ·     Book choice" : "";
             string result = first ? $"+{reward.xp} XP     ·     +{reward.gold} gold{pick}" :
                 f.Won ? $"Practice clear    ·    Session best  {bestTimes[stage]:0.0}s" : $"{f.Beaten} of {f.Chain.Count} down    ·    No items lost";
             Ui.Text(card, 280, 102, result, 22, Felt.Text, true, .5f, .5f);
             string level = reward.levels > 0 ? $"Level up!   {campaign.Level}" : $"Level {campaign.Level}";
             Ui.Text(card, 280, 145, $"{level}     ·     {campaign.Data.Xp} / {campaign.XpNeeded} XP     ·     {f.Real:0.0}s", 20, Felt.Text, true, .5f, .5f);
-            string spells = f.Battle.Spells?.Result;
-            if (!string.IsNullOrEmpty(spells)) Ui.Text(card, 280, 181, spells, 18, Felt.Gold, true, .5f, .5f);
+            SpellGainRow.Draw(card, 280, rowsTop, rowsWidth, campaign, gains, .3f);
+            // The rows already say a path waits in town: the hint then only says where.
+            bool pathLine = SpellGainRow.PathText(gains) != null;
             string hint = !saved ? "Save failed. Return to town to save again." :
-                first && stage == OpeningRun.Wood ? "In town, open Blocks and choose your spell paths." :
+                first && stage == OpeningRun.Wood ? (pathLine ? "Paths are on the Blocks page." : "In town, open Blocks and choose your spell paths.") :
                 first ? "Choose a perk in town and meet Elder Maren." :
                 $"Triples  {f.Runs[3]}     ·     Gold plays  {f.LinksUsed}     ·     Timed blocks  {f.Clean}";
-            Ui.Text(card, 280, 216, hint, 18, Felt.TextDim, false, .5f, .5f);
-            Button(card, 151, 274, f.Won ? "Replay" : ExitLabel, () => { if (f.Won) Replay(stage); else LeaveStage(); }, 212, false);
-            Button(card, 409, 274, f.Won ? ExitLabel : "Retry", () => { if (f.Won) LeaveStage(); else Replay(stage); }, 212);
+            Ui.Text(card, 280, hintY, hint, 18, Felt.TextDim, false, .5f, .5f);
+            Button(card, 151, buttonsY, f.Won ? "Replay" : ExitLabel, () => { if (f.Won) Replay(stage); else LeaveStage(); }, 212, false);
+            Button(card, 409, buttonsY, f.Won ? ExitLabel : "Retry", () => { if (f.Won) LeaveStage(); else Replay(stage); }, 212);
         }
 
         void Results()

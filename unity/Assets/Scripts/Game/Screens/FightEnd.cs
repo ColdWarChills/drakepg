@@ -44,6 +44,7 @@ namespace Drakepg
             GameRoot.I.Go(new ResultScreen(new BattleResult
             {
                 SpellGains = battle.Spells?.Result,
+                SpellBooks = battle.Spells?.Gains.ToList() ?? new List<SpellGain>(),
                 Outcome = won ? "victory" : "defeat", MonsterName = monster.Name, Rewards = new Rewards(), Lost = clear?.Lost ?? new List<ItemGrant>(), Back = arrival,
                 Tower = new TowerOutcome { Floor = back.TowerFloor, Hunt = hunt, Twists = monster.Tower.Twists },
             }));
@@ -93,6 +94,7 @@ namespace Drakepg
                     var result = new BattleResult
                     {
                         SpellGains = battle.Spells?.Result,
+                        SpellBooks = battle.Spells?.Gains.ToList() ?? new List<SpellGain>(),
                         Outcome = "victory", MonsterName = monsterName, Rewards = rewards, Lost = win.Lost, LevelsGained = win.LevelsGained, NewSkills = newSkills,
                         Quests = quests, Back = backTo, Before = before, FirstKill = firstKill,
                     };
@@ -156,7 +158,6 @@ namespace Drakepg
         public static PayoutSlip Show(VisualElement root, Player player, BattleResult r, Vector2 lootFrom)
         {
             var slip = new PayoutSlip();
-            if (!string.IsNullOrEmpty(r.SpellGains)) Ui.Toast(r.SpellGains, Palette.TextGold);
             // Stacking loot (potions, hunt items) as one icon each, "x2".
             var stacks = new List<(ItemDef def, int qty)>();
             foreach (var g in r.Rewards.Items)
@@ -166,7 +167,9 @@ namespace Drakepg
                 else stacks.Add((Db.Item(g.ItemId), 1));
             }
             const float w = 520;
-            var h = 98f + (stacks.Count > 0 ? 40 : 0) + r.Quests.Count * 26;
+            // The books this win trained (SpellGainRow), under the quest lines.
+            var spells = SpellGainRow.Height(r.SpellBooks, w - 50);
+            var h = 98f + (stacks.Count > 0 ? 40 : 0) + r.Quests.Count * 26 + (spells > 0 ? spells + 14 : 0);
             var left = (Design.Width - w) / 2;
             var top = Design.Height - 34 - h;
             const float cx = Design.Width / 2;
@@ -232,6 +235,7 @@ namespace Drakepg
                 Anim.Float(0, 1, 0.25f, a => line.style.opacity = a, Ease.Linear, 0.45f + i * 0.12f);
                 if (done) Anim.After(0.45f + i * 0.12f, () => Sfx.Play("quest"));
             }
+            if (spells > 0) SpellGainRow.Draw(layer, cx, y + r.Quests.Count * 26 + 4, w - 50, player, r.SpellBooks, 0.4f);
 
             var gone = false;
             slip.leave = () =>
@@ -242,7 +246,9 @@ namespace Drakepg
             };
             slip.leaveFrom = Time.time + 0.3f;
             // Long enough to read at either battle speed: x2 plays the slip faster but holds it about a second.
-            var hold = 1.25f + (stacks.Count > 0 ? 0.3f : 0) + (r.Quests.Count > 0 ? 0.5f : 0);
+            // Trained books hold it until the last one's win has filled in and been read (a level-up a little longer).
+            var hold = 1.25f + (stacks.Count > 0 ? 0.3f : 0) + (r.Quests.Count > 0 ? 0.5f : 0)
+                + (spells > 0 ? 0.6f + 0.25f * r.SpellBooks.Count + (r.SpellBooks.Any(g => g.LevelUp) ? 0.8f : 0) : 0);
             Anim.After(Anim.Speed > 1 ? (hold - 0.25f) * Anim.Speed : hold, () => slip.leave?.Invoke());
             return slip;
         }

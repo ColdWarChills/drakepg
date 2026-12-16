@@ -11,6 +11,17 @@ namespace Drakepg.Rules
         public string Path;
     }
 
+    /// <summary>One book a won fight trained: its wins and level before and after (the screens draw it: Game/Ui/SpellGainRow.cs).</summary>
+    public sealed class SpellGain
+    {
+        public string Id, Name;
+        public int WinsBefore, WinsAfter, LevelBefore, LevelAfter;
+        public bool LevelUp => LevelAfter > LevelBefore;
+        /// <summary>This win reached the level that opens the book's two paths.</summary>
+        public bool PathOpens => LevelBefore < SpellProgress.Data.PathLevel && LevelAfter >= SpellProgress.Data.PathLevel;
+        public bool Mastered => LevelAfter >= SpellProgress.MaxLevel;
+    }
+
     public sealed class SpellGift
     {
         /// <summary>Text: the gift's number line. Detail: the sentence for a gift that does more than its number (null: none).</summary>
@@ -133,6 +144,8 @@ namespace Drakepg.Rules
         readonly HashSet<string> played = new HashSet<string>();
         bool paid;
         public string Result { get; private set; }
+        /// <summary>What the win trained, one entry per book, in the order of Result (empty before Award and when nothing trained).</summary>
+        public List<SpellGain> Gains { get; } = new List<SpellGain>();
 
         public SpellProgress(Player p, IEnumerable<string> kinds)
         {
@@ -173,6 +186,7 @@ namespace Drakepg.Rules
                 int after = Level(r.Wins);
                 string name = BlockBooks.Find(player.Data.ClassId,id).Name;
                 gained.Add(after > before ? $"{name} Lv {after}" : $"{name} +1");
+                Gains.Add(new SpellGain { Id = id, Name = name, WinsBefore = r.Wins - 1, WinsAfter = r.Wins, LevelBefore = before, LevelAfter = after });
             }
             Result = string.Join("   ·   ", gained);
         }

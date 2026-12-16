@@ -133,13 +133,16 @@ namespace Drakepg
             Ui.Text(c, 34, 92, "Click a book, then a slot.", 15, Felt.TextDim, false, 0, 0, 150);
             if (hint != null) Ui.Text(c, 34, 140, hint, 14, Felt.Text, true, 0, 0, 150);
             new UiButton(c, W - 34 - 70, 110, "Old skills", () => modal.Close(oldSkills), 140, 34, 15);
-            var ready = build.Kinds.FirstOrDefault(b => SpellProgress.Level(player, b.Id) >= SpellProgress.Data.PathLevel
-                && SpellProgress.Record(player, b.Id).Path == null);
+            // A book (carried first, then the shelf) whose paths are open and none chosen: the button says so, and opens on it.
+            bool Waiting(BlockMove b) => BlockBooks.Owns(player, b) && SpellProgress.Level(player, b.Id) >= SpellProgress.Data.PathLevel
+                && SpellProgress.Record(player, b.Id).Path == null;
+            var ready = build.Kinds.FirstOrDefault(Waiting) ?? Db.Data.Blocks.Classes[cls].Kinds.FirstOrDefault(Waiting);
             var paths = new UiButton(c, W - 104, 161, "Spell paths", () =>
                 Paths(selected != null && BlockBooks.IsKind(cls, selected) ? selected : (ready ?? build.Kinds[0]).Id), 148, 42, 16);
             paths.name = "spell paths";
-            if (ready != null && SpellProgress.InTown(player))
-                Ui.Text(c, W - 104, 204, "Path available", 15, Felt.Gold, true, .5f, .5f);
+            if (ready != null)
+                Fonts.Bold(Ui.Text(c, W - 104, 204, SpellProgress.InTown(player) ? $"New path: {ready.Name}" : "New path: choose in town",
+                    15, Felt.Gold, true, .5f, .5f));
             Ui.Rect(c, 40, KindsY - 34, W - 80, 1.5f, PanelKit.WithAlpha(Felt.Trim, .5f));
 
             // --- Every book of his class: owned ones as covers, the rest sealed with where they are found ---

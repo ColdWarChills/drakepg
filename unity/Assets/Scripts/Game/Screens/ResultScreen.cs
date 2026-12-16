@@ -28,9 +28,10 @@ namespace Drakepg
             const float cx = Design.Width / 2;
             var player = Session.Player;
             var won = data.Outcome == "victory";
-            if (!string.IsNullOrEmpty(data.SpellGains)) Ui.Toast(data.SpellGains, Palette.TextGold);
             if (data.Tower != null)
             {
+                // The Spire's card (ResultScreen.Spire.cs) has no room for the rows: its trained books stay a line on top.
+                if (!string.IsNullOrEmpty(data.SpellGains)) Ui.Toast(data.SpellGains, Palette.TextGold);
                 SpireResult();
                 return;
             }
@@ -121,12 +122,18 @@ namespace Drakepg
             DropReveal(x, dropsY, rewards.Items, data.Lost, first != null ? 460 : 680);
             var y = (first != null ? 392f : 456f) + low;
             var leveled = data.LevelsGained > 0;
+            // The books this win trained (SpellGainRow), under the quest lines; the sheet grows down to hold them.
+            var spellWidth = first != null ? 460f : 680f;
+            var spells = SpellGainRow.Height(data.SpellBooks, spellWidth);
+            var spellsH = spells > 0 ? spells + 12 : 0;
+            float grow = 0;
             if (first != null)
             {
                 // Keep the XP bar and a LEVEL UP under it clear of the button: the lines may move up into the gap under the drops.
                 var others = data.Quests.Count(q => first.Quest == null || q.Quest != first.Quest);
-                var over = y + OpenedHeight(first) + others * 28 + 30 - (leveled ? 530 : 558);
+                var over = y + OpenedHeight(first) + others * 28 + spellsH + 30 - (leveled ? 530 : 558);
                 y -= Mathf.Clamp(over, 0, 28);
+                grow = Mathf.Max(0, over - 28);
             }
             var lines = new List<VisualElement>();
             if (first != null) y = Opened(first, x, y, lines);
@@ -138,6 +145,11 @@ namespace Drakepg
                     19, done ? Palette.TextGood : Palette.TextGold, done, 0.5f, 0.5f));
                 if (done) Anim.After(1.1f, () => Sfx.Play("quest"));
                 y += 28;
+            }
+            if (spells > 0)
+            {
+                SpellGainRow.Draw(Root, x, y - 10, spellWidth, player, data.SpellBooks, 1.2f);
+                y += spellsH;
             }
             for (int i = 0; i < lines.Count; i++)
             {
@@ -173,7 +185,16 @@ namespace Drakepg
             }
 
             // A level-up gets its own page (what grew, the stat points) before the room.
-            var buttonY = first != null ? 616 : Mathf.Min(576, barY + (leveled ? 92 : 62));
+            var buttonY = first != null ? 616 + grow : Mathf.Min(576, barY + (leveled ? 92 : 62));
+            // Trained books may push the button below the sheet's usual bottom: the sheet grows down to keep it on paper.
+            if (first == null && spells > 0) grow = Mathf.Max(0, barY + (leveled ? 92 : 62) - 576);
+            if (first == null) buttonY += grow;
+            if (grow > 0 && sheet != null)
+            {
+                float sw = first != null ? 860 : 720, sh = first != null ? 600 : 520;
+                sheet.sprite = Felt.PatchSprite(sw, sh + grow, 77, Felt.Patch.Menu());
+                sheet.transform.position = Design.World(Design.Width / 2, Design.Height / 2 + grow / 2, 4);
+            }
             if (leveled) ContinueButton("Level up!", () => LevelPage(true), buttonY);
             else ContinueButton("Continue", ToRoom(data.Back), buttonY);
         }

@@ -109,6 +109,30 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void AWinListsEachTrainedBookWithItsWinsAndLevelBeforeAndAfter()
+        {
+            BlockBooks.State(p).Progress["wind"] = new SpellRecord { Wins = 19 };
+            var wood = OpeningRun.Wood;
+            var f = wood.Start(p);
+            f.Advance(0, false);
+            Assert.IsEmpty(f.Battle.Spells.Gains);
+            Play(f,1);
+            Play(f,2);
+            Win(f);
+            wood.Collect(p,f);
+            var gains = f.Battle.Spells.Gains;
+            Assert.AreEqual(2, gains.Count);
+            var fire = gains.Single(g => g.Id == "fire");
+            Assert.AreEqual("Fire", fire.Name);
+            Assert.AreEqual((0, 1, 1, 2), (fire.WinsBefore, fire.WinsAfter, fire.LevelBefore, fire.LevelAfter));
+            Assert.IsTrue(fire.LevelUp && fire.PathOpens && !fire.Mastered);
+            var wind = gains.Single(g => g.Id == "wind");
+            Assert.AreEqual((19, 20, 4, 5), (wind.WinsBefore, wind.WinsAfter, wind.LevelBefore, wind.LevelAfter));
+            Assert.IsTrue(wind.LevelUp && !wind.PathOpens && wind.Mastered);
+            StringAssert.Contains("Fire Lv 2", f.Battle.Spells.Result);
+        }
+
+        [Test]
         public void TownPathSurvivesReorderAndSaveButOnlyAppliesWhileEquipped()
         {
             p.Data.Location = Db.Data.TownStart.Clone();
