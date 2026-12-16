@@ -11,8 +11,7 @@ namespace Drakepg
     /// (its cover, name and level, a bar of the wins toward its next level with this win filling in, and one short line),
     /// side by side as many as fit, then one line when a book's paths opened. A level-up pops the level and the bar starts
     /// over; at rest the tile still shows it (the level on green, "Level up!"), so a late look misses nothing. The compact
-    /// tile (a boss's first-kill card, where room is short) is smaller and has no short line: the green level and the gold
-    /// bar of a mastered book say it.
+    /// tile (a boss's first-kill card, where room is short) is the same, smaller.
     /// </summary>
     public static class SpellGainRow
     {
@@ -30,8 +29,8 @@ namespace Drakepg
 
         static readonly Look Compact = new Look
         {
-            W = 148, H = 36, Gap = 8, RowGap = 8, CoverH = 34, TextX = 31, BarY = 23, BarH = 8, NameSize = 15, LvSize = 14,
-            StampW = 38, StampH = 18, PathLine = 26, PathSize = 16, Caption = false,
+            W = 148, H = 52, Gap = 8, RowGap = 8, CoverH = 48, TextX = 38, BarY = 23, BarH = 8, NameSize = 15, LvSize = 14,
+            StampW = 38, StampH = 18, PathLine = 26, PathSize = 16, Caption = true,
         };
 
         const float SegGap = 3;
@@ -95,12 +94,13 @@ namespace Drakepg
             return (w[level] - w[level - 1], wins - w[level - 1]);
         }
 
-        static string Caption(SpellGain g)
+        /// <summary>The tile's short line; `brief` (the compact tile) leaves out the level it leads to.</summary>
+        static string Caption(SpellGain g, bool brief)
         {
             if (g.Mastered) return "Mastered";
             if (g.LevelUp) return "Level up!";
             int more = SpellProgress.Data.Wins[g.LevelAfter] - g.WinsAfter;
-            return $"{more} more {(more == 1 ? "win" : "wins")} to Lv {g.LevelAfter + 1}";
+            return $"{more} more {(more == 1 ? "win" : "wins")}" + (brief ? "" : $" to Lv {g.LevelAfter + 1}");
         }
 
         static void Tile(VisualElement parent, Look k, float x, float y, Player player, SpellGain g, float delay)
@@ -147,7 +147,7 @@ namespace Drakepg
             Label caption = null;
             if (k.Caption)
             {
-                caption = Ui.Text(box, k.TextX, k.BarY + k.BarH + 4, Caption(g), 14, g.LevelUp ? Lit : Felt.TextDim, g.LevelUp);
+                caption = Ui.Text(box, k.TextX, k.BarY + k.BarH + 4, Caption(g, k == Compact), 14, g.LevelUp ? Lit : Felt.TextDim, g.LevelUp);
                 if (g.LevelUp) Fonts.Bold(caption);
                 caption.style.opacity = 0;
             }

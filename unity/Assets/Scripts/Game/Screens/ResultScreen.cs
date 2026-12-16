@@ -199,8 +199,11 @@ namespace Drakepg
                 float top = Design.Height / 2 - sh / 2, bottom = Design.Height / 2 + sh / 2;
                 lift = Mathf.Clamp(grow - (Design.Height - Edge - bottom), 0, top - Edge);
                 Root.style.top = -lift;
+                var usual = sheet.sprite;
+                var usualAt = sheet.transform.position;
                 sheet.sprite = Felt.PatchSprite(sw, sh + grow, 77, Felt.Patch.Menu());
                 sheet.transform.position = Design.World(Design.Width / 2, Design.Height / 2 + grow / 2 - lift, 4);
+                unGrow = () => { sheet.sprite = usual; sheet.transform.position = usualAt; };
             }
             if (leveled) ContinueButton("Level up!", () => LevelPage(true), buttonY);
             else ContinueButton("Continue", ToRoom(data.Back), buttonY);
@@ -446,6 +449,8 @@ namespace Drakepg
         /// </summary>
         float lift;
         const float Edge = 8;
+        /// <summary>Puts a sheet grown for trained books back to its usual size and place (the level-up page is laid out on that).</summary>
+        Action unGrow;
 
         /// <summary>The paper sheet's sorting order; confetti falls just under it, over the rays (-31000).</summary>
         const int SheetOrder = -30000, BehindSheet = SheetOrder - 500;
@@ -547,6 +552,8 @@ namespace Drakepg
             // The level-up page is laid out for the whole screen: a Victory card's lift ends here.
             lift = 0;
             Root.style.top = 0;
+            unGrow?.Invoke();
+            unGrow = null;
             var title = LevelUpPage.Draw(Root, Session.Player, data.Before, PlacePoint, placedHere.Count > 0 ? UndoPoint : (Action)null);
             if (intro)
             {
