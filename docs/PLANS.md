@@ -9,12 +9,14 @@ What other people do (threads, repos, videos he brings), each idea with a verdic
 Combined on 2026-10-14 from three chats ("Progress review and planning", "Drakepg design pass" and the combat design chat).
 
 ## Next up
+- **Built 2026-12-16 on `codex/drakepg-design-review`.** [All 24 books](design_pack/game/DESIGN.md) · [Try a combo](design_pack/game/PLAN.md#read-a-book-in-motion) · [Review](review/entries/2026-12-16_2324_21-more-books-grow-in-combat.json).
+  - The other 21 learn a block effect at 3 and extend it at 5. Try a Frost pair into gold Spark. At mastery watch the front cast go back.
+  - 257 focused tests passed. Checked all 24 casts in scripted Play. Next check whether the player can read the run while watching a crowd. Balance across builds is not checked.
 - **Built 2026-12-16 on `codex/drakepg-design-review`.** [Spell levels and two fights](research/2026-12-16_spell_levels_gpt.md) · [Play the route](design_pack/game/PLAN.md) · [Numbers](BLOCKS_FIGHT_RESULTS.md).
   - Keep both fights. Play starts the level 1 mage. After Thornwood, open Blocks → Spell paths in Brindlemoor. Try one on the bridge.
   - **Next for the designer.** Compare both Wind paths in Deep Thornwood, then fight the Thornheart. Keep the work on this branch until approved.
   - Scripted Play checked both first clears, town choices and saving. The Spire result shows book gains. A simultaneous knockout pays nothing.
   - Left open, his call or a later job:
-    - Only Fire, Wind and Frost change what they do as they level; the other 21 books only get a bigger number.
     - The quick block feed, patrols, tougher Elites and the boss's extra HP reach only the mage (only his start clears the opening). Warrior and rogue fight as before.
     - Thornheart has ×4.5 HP after Thornwood. The four later story bosses use turns and skip this scale. Spire balance with levelled spells is not checked.
     - Elites: the bot wins every one; in Thornwood an Elite costs barely more HP than a patrol. Probably still too easy.

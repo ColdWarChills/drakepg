@@ -59,8 +59,20 @@ namespace Drakepg
                 Felt.Patch.Button(on ? Dye(move) : Design.Hex(0x27483d)), blocksClicks: false);
             float k = h / 68f, icon = 36 * k;
             Felt.Icon(sheet.Content, (w - icon) / 2, 4 * k, icon, IconOf(move), !on);
-            Ui.Text(sheet.Content, w / 2, h - 16 * k, move.Name, Mathf.Max(13, 16 * k), on ? Felt.Text : Felt.Cream, true, .5f, .5f);
+            var name = Ui.Text(sheet.Content, w / 2, h - 16 * k, move.Name, Mathf.Max(13, 16 * k), on ? Felt.Text : Felt.Cream, true, .5f, .5f);
+            FitName(name, w);
             return sheet.Root;
+        }
+
+        // The small recipe and Next cards also have to fit names like Rallying Roar.
+        static void FitName(Label label, float width)
+        {
+            label.RegisterCallback<GeometryChangedEvent>(e =>
+            {
+                if (e.newRect.width <= 0) return;
+                float scale = Mathf.Min(1, (width - 7) / e.newRect.width);
+                label.style.scale = new Scale(new Vector3(scale, Mathf.Sqrt(scale), 1));
+            });
         }
 
         sealed class Ring : VisualElement
@@ -189,7 +201,9 @@ namespace Drakepg
                         Felt.Icon(e, (j == 0 ? 12 : width - 46), 40, 32, icon).style.opacity = .22f;
                 }
                 Felt.Icon(e, width / 2 - 23, 4, 46, icon);
-                Fonts.Title(Ui.Text(e, width / 2, 67, move.Name, move.Name.Length > 6 ? 18 : 21, Felt.Text, false, .5f, .5f));
+                var name = Ui.Text(e, width / 2, 67, move.Name, move.Name.Length > 6 ? 18 : 21, Felt.Text, false, .5f, .5f);
+                Fonts.Title(name);
+                if (n == 1) FitName(name, width);
                 for (int j = 0; j < n; j++) Diamond(e, width / 2 + (j - (n - 1) * .5f) * 16, 90, 8, Felt.Text);
                 if (n == 3) Ui.Rect(e, 3, 3, width - 6, High - 7, Color.clear, 6, 3, Design.Hex(0xfff0a0));
                 if ((lit & (1 << i)) != 0)
@@ -261,7 +275,9 @@ namespace Drakepg
         string Describe(BlockMove move, int n)
         {
             string run = n == 1 ? "a single" : n == 2 ? "a pair" : "a run of 3";
-            string line = $"{move.Name}, {run}:  {move.Text}";
+            int level = f.Battle.Spells?.LevelOf(move.Id) ?? 0;
+            string rank = level > 0 ? $" Lv {level}" : "";
+            string line = $"{move.Name}{rank}, {run}:  {move.Text}";
             if (n == 3) line += $"   +{f.Rules.Refund:0.#}s Focus";
             if (f.Walking && !move.Harmless) line = $"{move.Name} waits until the foe arrives";
             return line;

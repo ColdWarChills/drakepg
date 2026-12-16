@@ -1,6 +1,6 @@
 # What the designer wants and likes
 
-Last checked: 2026-12-16 after the decision on spell growth and both combat systems.
+Last checked: 2026-12-16 after the request for builds and readable casts.
 
 Dated quotes kept as recorded. "Claude's reading" marks an interpretation.
 The original pack attributes "proven, better, new", "simple, clean", "early game should be easy", "All look heavily AI" and the two control quotes to private notes. Originals not checked.
@@ -16,6 +16,8 @@ The original pack attributes "proven, better, new", "simple, clean", "early game
 - Decided 2026-12-16. Keep both fights for now. Start the mage at level 1 and rebalance the fights.
 - He wants the feel of a team where each member does one thing well.
 - Decided 2026-12-16. Give the spells on the blocks their own passives, levels and paths chosen in town.
+- Decided 2026-12-16. Give the other 21 books their own mechanics as they level. He wants combinations worth building around.
+- Each spell should feel different as the run grows from one to three and as the book levels up.
 - At level 5 he beat level 1 enemies without taking damage.
 
 - Decided 2026-12-16. Let monsters pile up and attack together if the player is slow.

@@ -71,7 +71,8 @@ namespace Drakepg.Rules
         void Put(Battle b, int place, string status, string why)
         {
             int from = Events.Count;
-            b.BlockApply(Events, new Apply { Status = status, Turns = Rules.Training.SpreadTurns }, status == "burn" ? "fire" : "ice");
+            string element = status == "burn" ? "fire" : status == "chill" ? "ice" : null;
+            b.BlockApply(Events, new Apply { Status = status, Turns = Rules.Training.SpreadTurns }, element);
             for (int j = from; j < Events.Count; j++)
             {
                 Events[j].Place = place;
@@ -85,17 +86,19 @@ namespace Drakepg.Rules
         void Deaths()
         {
             var spells = Battle.Spells;
-            if (spells == null || line.Count < 2) return;
+            if (spells == null || line.Count < 2 || !line.Exists(b => b.Enemy.Hp <= 0)) return;
             var t = Rules.Training;
             int fire = spells.LevelOf("fire");
             bool frostbite = spells.LevelOf("frost") >= t.Frostbite;
-            if (fire == 0 && !frostbite) return;
+            bool poison = spells.Learned("poison");
+            if (fire == 0 && !frostbite && !poison) return;
             var exploded = new HashSet<Battle>();
             var bitten = new HashSet<Battle>();
             int first = Events.Count;
-            for (bool more = true; more;)
+            // Each pass can only add newly fallen bodies to the chain.
+            for (int pass = 0; pass < line.Count; pass++)
             {
-                more = false;
+                bool more = false;
                 for (int i = 0; i < line.Count; i++)
                 {
                     var fallen = line[i];
@@ -111,7 +114,13 @@ namespace Drakepg.Rules
                         more = true;
                     }
                 }
+                if (!more) break;
             }
+            if (poison)
+                for (int i = 0; i < line.Count; i++)
+                    if (line[i].Enemy.Hp <= 0 && Carries(line[i], "poison") &&
+                        SpreadFrom(i, "poison", "poison", spells.Mastered("poison")))
+                        Trigger("poison", "Poison spread", i);
             // New statuses get their clocks while the places still match the line.
             Track(first);
         }

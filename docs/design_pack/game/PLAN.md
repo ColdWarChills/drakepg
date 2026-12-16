@@ -1,6 +1,6 @@
 # What to play next
 
-Last checked: 2026-12-16 after the level 1 start, patrols, book paths and Spire results.
+Last checked: 2026-12-16 after the 21 book upgrades and scripted casts.
 [Direction](DESIGN.md) · [Review and stage tradeoffs](OPEN_QUESTIONS.md) · [Fire](../../FX_LAB_REVIEW_ANSWER.md).
 The opening and town are playable. Step 2 is the next check.
 
@@ -38,6 +38,14 @@ The opening and town are playable. Step 2 is the next check.
 - **Play** the same hand twice. Try Fire before Wind against the pack and Frost before Wind against the solo attacker.
 - **Pass** if the player changes spell order for a reason and can see the effect on the monsters.
 - After four wins using Fire, look for a chain of explosions. Check Frost passing Chill in a tight pack.
+
+### Read a book in motion
+
+- **Needs** Spark in the mage’s row. Play it on winning hunts to reach four wins, then twenty.
+- **Made** a combo on each upgraded book page, a different fold for each spell and a visible change at every level.
+- **Play** one Spark, two, then three. At book level 3 Chill the line with Frost first. At 5 watch the front cast.
+- **Pass** if the player can call the run without looking down and see why Frost first matters.
+- On a warrior, try Guard before Bash. On a rogue, try Poison before Cut. Both keep their own book pools.
 
 ## 3. Finish one Fire move
 

@@ -1,6 +1,6 @@
 # The game today
 
-Last checked: 2026-12-16 against the mage opening, progression, Spire results and map routing.
+Last checked: 2026-12-16 against the 24 books, the town page and scripted Unity casts.
 [Direction](DESIGN.md) · [Plan](PLAN.md) · [Review and waves](OPEN_QUESTIONS.md).
 
 ## 1. What opens on Play
@@ -31,9 +31,14 @@ Last checked: 2026-12-16 against the mage opening, progression, Spire results an
 - All 24 ordinary blocks have an equipped passive and two paths. Specials do not train.
 - A win trains each book played once. In turns it trains all three equipped books. Opening replays give no progress.
 - Levels 1–5 need 0, 1, 4, 10 and 20 wins. Switch paths freely in town from book level 2.
-- Fire, Wind and Frost change behaviour as they level. Other books gain strength. The five steps show on Spell paths.
+- Fire, Wind and Frost keep their existing effects. The other 21 get new block rules at levels 3 and 5.
+- Spell paths shows all five steps. Each of the 21 has a suggested combo beside its passive.
+- Mage has seven books, warrior eight and rogue nine. They stay with their class.
+- Try Frost before Spark, Guard before Bash or Poison before Cut.
+- A paper shape opens on a single, two in succession on a pair, three from the centre on a triple or a gold single.
+- Level 2 adds a crease, 3 a face, 4 a bright edge and 5 a gold seam. The book level also appears on hover.
 - Spire victories show book gains beside the floor rewards. Choosing Train gives separate hero XP and marks.
-- See `src/data/blocks.ts` under `training`, `Rules/SpellProgress.cs` and `BlockFight.Spells.cs`.
+- See `src/data/blocks.ts` under `training`, `Rules/SpellProgress.cs`, `BlockFight.Spells.cs` and `BlockFight.Techniques.cs`.
 
 ### Title via Pause before the first clear, the town menu or `-title`
 

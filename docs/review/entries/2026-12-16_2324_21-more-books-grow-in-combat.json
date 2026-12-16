@@ -1,0 +1,43 @@
+{
+  "id": "2026-12-16_2324_21-more-books-grow-in-combat",
+  "at": "2026-12-16T23:24:59",
+  "job": "spell-levels",
+  "kind": "skills",
+  "title": "21 more books grow in combat",
+  "line": "My pick is Frost into Spark. Shock and the delayed cast read clearly. The change from a crease to a bright edge is subtle in a crowd.",
+  "state": "played",
+  "pictures": [
+    {
+      "src": "2026-12-16_2324_21-more-books-grow-in-combat/playedBridge.png",
+      "label": "Bridge in scripted Play. Mastered Frost pair into gold Spark. Normal enemy health."
+    },
+    {
+      "src": "2026-12-16_2324_21-more-books-grow-in-combat/bookCombo.png",
+      "label": "Spark in town. Each book shows what comes next."
+    },
+    {
+      "src": "2026-12-16_2324_21-more-books-grow-in-combat/sparkLow1.png",
+      "label": "Level 1 Spark, single. Staged casts below use extra enemy health."
+    },
+    {
+      "src": "2026-12-16_2324_21-more-books-grow-in-combat/sparkLow2.png",
+      "label": "Level 1 Spark, pair."
+    },
+    {
+      "src": "2026-12-16_2324_21-more-books-grow-in-combat/sparkLow3.png",
+      "label": "Level 1 Spark, triple."
+    },
+    {
+      "src": "2026-12-16_2324_21-more-books-grow-in-combat/finalSpark.png",
+      "label": "Level 5 Spark after Frost. Gold seams and a delayed cast."
+    },
+    {
+      "src": "2026-12-16_2324_21-more-books-grow-in-combat/rallyCheck.png",
+      "label": "Warrior. Shout into Rallying Roar readies Defend."
+    },
+    {
+      "src": "2026-12-16_2324_21-more-books-grow-in-combat/bleedCheck.png",
+      "label": "Rogue. Expose, Knives and Hemorrhage leave Bleed on three foes."
+    }
+  ]
+}

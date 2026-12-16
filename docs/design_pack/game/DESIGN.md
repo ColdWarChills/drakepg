@@ -1,6 +1,6 @@
 # drakepg
 
-Last checked: 2026-12-16 against the level 1 opening, book progression and both fight routes.
+Last checked: 2026-12-16 against the 24 books, the town page and scripted Unity casts.
 [Built] means in the code. [Designer] means your decision. [Proposal] means my pick for playtesting.
 
 ## Three pillars
@@ -37,7 +37,9 @@ Last checked: 2026-12-16 against the level 1 opening, book progression and both 
 - [Proposal] The fold opens like a hinge at contact. Its second face peels through to the next target.
 - [Built] **A triple sets up the next move.** Fire reaches three with a 100% base Burn chance and restores Focus.
 - [Proposal] Unfold a sheet across the line. Leave a cut on each body actually hit and expose the wound before the number rises.
-- [Built] Through moves such as Strike already reach the whole visible line even as singles. Guard stays near.
+- [Built] Through moves such as Strike reach the line even as singles. Guard stays near.
+- [Built] One paper shape snaps out. A pair opens in two beats. On three the middle leads and the sides unfold.
+- [Built] Each level adds a detail. Look for a crease, another face, a lit edge, then a gold seam at mastery.
 - [Proposal] Show Strike as one cut, crossing cuts, then a tear through the line.
 - [Proposal] Show Guard as a brace, a folded shield, then a shield blow that shows Weaken.
 - [Proposal] Keep the same size cues against one boss. Fold extra faces onto that body without implying extra hits.
@@ -52,6 +54,10 @@ Last checked: 2026-12-16 against the level 1 opening, book progression and both 
 - [Built] Wind spreads Burn and Chill. Choose stronger Burn across the pack or spend Chill to delay a cast.
 - [Built] Fire makes burning foes explode. At book level 3 the blast spreads Burn and can start a chain.
 - [Built] Frost rewards crits against Chilled foes. At level 3 a dying Chilled foe chills the next one.
+- [Built] The other 21 learn a move at 3 and extend it at 5. Their town pages each give one combination.
+- [Built] Spark turns Chill or Burn into Shock without consuming it. At mastery it delays the Shocked front.
+- [Built] Guard can Shock an attacker for Strike. Or spend the protected moment on Bash to ready a swing.
+- [Built] Poison jumps on death. Cut makes it tick now. At mastery Cut also Poisons an Exposed foe.
 
 ## A weapon changes the answer
 

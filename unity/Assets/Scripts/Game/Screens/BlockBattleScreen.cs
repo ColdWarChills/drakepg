@@ -165,7 +165,8 @@ namespace Drakepg
                 var tag = Ui.Text(strip, 152, 37, line, line.Length > 31 ? 13 : 15, Felt.Sand, true, .5f, .5f);
                 Tooltip.Attach(tag, "Floor twists", string.Join("\n", twists.Select(BlockMain.TwistText)));
             }
-            if (f.Link != null)
+            // Stages need the same panel for the first press and Defend, even with a basic weapon.
+            if (f.Link != null || f.RunStage != null)
             {
                 // The Spire needs the centre for the floor's twists.
                 bool side = f.Enemy.Def.Tower != null || Road != null;
@@ -173,7 +174,7 @@ namespace Drakepg
                 var tag = Ui.Rect(Root, side ? 18 : 457, side ? 177 : 77, width, 59, Design.Hex(0x192132, .92f), 7, 2, Felt.Sand);
                 linkTag = Ui.Text(tag, width / 2, 13, "", 17, Honey, true, .5f, .5f);
                 linkHelp = Ui.Text(tag, width / 2, 37, "", 15, Felt.Cream, false, .5f, .5f, width - 18, align: TextAnchor.MiddleCenter);
-                Tooltip.Attach(tag, f.Link.Name, f.Link.Text);
+                if (f.Link != null) Tooltip.Attach(tag, f.Link.Name, f.Link.Text);
             }
             // Deal the whole line before the first click, with no free attacks against the player.
             if (f.Crowd) fx.Show(f.Advance(0, false));
@@ -411,7 +412,7 @@ namespace Drakepg
         void UpdateHud(float dt)
         {
             var f = Fight;
-            if (linkTag != null)
+            if (f.Link != null)
             {
                 bool opening = trial != null && f.LinksUsed == 0 && (waitingForPlay || (f.Link.Rule == "parry" && f.Casts == 0));
                 linkTag.text = f.Link.Name + (opening ? "   /   Try this first" :
@@ -443,7 +444,8 @@ namespace Drakepg
                 if (waitingForPlay)
                 {
                     linkTag.text = "Click a group to start";
-                    linkHelp.text = f.RunStage == OpeningRun.Wood && !TownOpen
+                    linkHelp.text = f.RunStage == OpeningRun.Wood && !TownOpen && f.Link?.Rule == "root"
+                        && f.Kit.Kinds[0].Id == "fire" && f.Kit.Kinds[1].Id == "wind"
                         ? "Try the Fire pair to turn Wind gold" : "Join matching blocks by clearing the gap";
                 }
                 else if (f.Cover > 0 && !f.Walking && due <= f.Cover)
@@ -460,6 +462,11 @@ namespace Drakepg
                 {
                     linkTag.text = "Gold plays as a triple";
                     linkHelp.text = "Click the gold block on the left";
+                }
+                else if (f.Link == null)
+                {
+                    linkTag.text = "Join matching blocks";
+                    linkHelp.text = "Clear the gap to make a bigger group";
                 }
             }
             else mode.SetText(f.Board ? "Special: Board" : "Special: Pocket");

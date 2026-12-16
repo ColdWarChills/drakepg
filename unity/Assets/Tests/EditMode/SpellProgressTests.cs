@@ -533,7 +533,13 @@ namespace Drakepg.Tests
             var wind = SpellProgress.Steps("mage", "wind");
             StringAssert.Contains("3 more foes", wind[4]);
             Assert.AreEqual(SpellProgress.Data.Books["wind"].Passive.Describe(4), wind[3], "nothing grows at Wind 4: its number");
-            Assert.AreEqual(SpellProgress.Data.Books["support"].Passive.Describe(3), SpellProgress.Steps("mage", "support")[2]);
+            foreach (var book in SpellProgress.Data.Techniques)
+            {
+                string cls = Db.Data.Blocks.Classes.First(c => c.Value.Kinds.Any(b => b.Id == book.Key)).Key;
+                var steps = SpellProgress.Steps(cls, book.Key);
+                Assert.AreEqual(book.Value.Learn, steps[SpellProgress.Data.TechniqueLevel - 1]);
+                Assert.AreEqual(book.Value.Master, steps.Last());
+            }
             Assert.IsEmpty(SpellProgress.Steps("warrior", "fire"), "not his class's book");
         }
 

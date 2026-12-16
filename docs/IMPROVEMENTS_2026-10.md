@@ -1689,3 +1689,18 @@ GPT built spell levels (`f472f7e5`: a level 1 mage, passives, paths chosen in to
 - The original and previous mage saves kept their hashes. The temporary slot is gone. Unity is out of Play.
 - 177 focused EditMode tests passed. One rules run each at 0.25 s input intervals. The planning bot won both stages. Leftmost presses without Defend or potions lost both.
 - The review page shows the clear, town, a triggered Frostbite and a staged floor 1 reward. Spire balance, sounds and readability in a full crowd are not checked.
+
+## 2026-12-16 · All 24 books grow in combat
+
+- The remaining 21 books learn a block effect at level 3 and extend it at 5. Spell paths gives each one a combination to try.
+- Spark Shocks Chilled or Burning enemies. Guard before Bash readies a swing. Poison jumps when a foe dies and Cut makes it tick.
+- Class pools, level 2 path choices, turn fights and save fields stay as before.
+- One paper shape opens on a single. Two answer each other. On three the middle leads, then the sides unfold.
+- The book adds a crease, a second face, a bright edge and a gold seam as it levels.
+- Passed effects show on the receiving monster. Long names fit the row and preview. Basic weapons now get the stage hint panel.
+- Rules in `BlockFight.Techniques.cs`. Values and town text in `src/data/blocks.ts`. Effects in `BlockCastPaper.cs`.
+- Data export and typecheck passed. 257 focused EditMode tests passed, including 24 books at five levels and three run sizes.
+- Staged casts in Unity used extra enemy HP to see each of the 24 books. Checked Spark in Brindlemoor.
+- Scripted bridge play used mastered books with the regular hand and foes. The Frost pair lit Spark. The next press used the link and triggered Shock.
+- Unity is out of Play. Temporary slot removed. Legacy and previous mage saves unchanged. Pictures on Review under “21 more books grow in combat”.
+- The change from a crease to a bright edge is subtle. Player recognition, sound and balance over a full run are not checked.

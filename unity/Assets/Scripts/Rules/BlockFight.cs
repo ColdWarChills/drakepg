@@ -348,6 +348,7 @@ namespace Drakepg.Rules
             Lock = FastHand ? 0 : Rules.Hands;
             int n = size - 1;
             if (!special) Battle.Spells?.Used(move.Id);
+            int start = Events.Count;
             bool big = special || size == 3;
             bool flow = big && !Slowed;
             var w = Kit.Weapon;
@@ -386,8 +387,13 @@ namespace Drakepg.Rules
             }
             foreach (var b in touched) touches[b] = (touches.TryGetValue(b, out int tn) ? tn : 0) + 1;
             touched.Clear();
+            bool overflow = false;
             if (move.Heal != null && move.Heal[n] > 0)
-                Heal(JsMath.Round(Hero.MaxHp * move.Heal[n] * scale * (1 + Hero.HealBonus + (Battle.Spells?.Bonus("heal") ?? 0))), move.Name);
+            {
+                double amount = JsMath.Round(Hero.MaxHp * move.Heal[n] * scale * (1 + Hero.HealBonus + (Battle.Spells?.Bonus("heal") ?? 0)));
+                overflow = Hero.Hp + amount > Hero.MaxHp;
+                Heal(amount, move.Name);
+            }
             if (move.Guard != null) { Guard = Rules.GuardTime; GuardFactor = move.Guard[n]; }
             if (big && move.Shield) Shield = Rules.Shield;
             int first = Events.Count;
@@ -396,6 +402,7 @@ namespace Drakepg.Rules
                 Apply(targets, new Apply { Status = move.Status, Self = move.Self, Turns = move.Turns[n], Chance = move.Odds?[n] }, move.Element);
             if (move.Extra != null) Apply(targets, move.Extra, move.Element);
             WindEffects(move, first);
+            if (!special) Techniques(move, start, first, overflow);
             Track(first);
             if (move.Delay != null && move.Delay[n] > 0 && Enemy.Hp > 0 && !Walking && Unshaken(move.Name, move.Id))
             {
@@ -653,6 +660,7 @@ namespace Drakepg.Rules
             int first = Events.Count;
             var result = b.BlockCast(Events, Cover > 0 || Shield > 0, Guard > 0 ? GuardFactor : 1);
             for (int j = first; j < Events.Count; j++) Events[j].Place = place;
+            ReactToAttack(result, place);
             if (move.Name == "Root Crush") { Crushes++; if (clean || Shield > 0) Blocked++; }
             if (result.Kind == "hit") Guard = 0;
             if (clean && Crowd)

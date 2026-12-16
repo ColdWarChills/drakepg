@@ -45,6 +45,31 @@ const spread = [1, 1, 2, 2, 3];
 const training = {
   // A book's level comes from won fights it was played in (a turn fight trains all three carried).
   wins: [0, 1, 4, 10, 20], scale: [1, 1.15, 1.3, 1.45, 1.6], pathLevel: 2,
+  // A block technique unlocks at 3. At 5 the second line adds to it. Keep each line short for the town page.
+  techniqueLevel: 3,
+  techniques: {
+    support:     { learn: 'Excess healing guards the next hit', master: 'Support clears one harmful effect', value: .65, combo: 'Play Support at full HP before a heavy hit.' },
+    spark:       { learn: 'Spark Shocks Burning or Chilled foes', master: 'Shock delays the front cast by 0.6s', value: .6, combo: 'Open with Frost or Fire. Follow with Spark for Shock.' },
+    shadow_hex:  { learn: 'Hex drains HP from a rotting foe', master: 'Rot also Weakens on a Hex hit', value: .04, combo: 'Land Rot with a run, then use singles to heal.' },
+    sunburst:    { learn: 'While Keen, Sunburst Marks its foe', master: 'Hit a Mark to draw the next slot', combo: 'At mastery, put the block you want after Sunburst.' },
+    strike:      { learn: 'Strike Weakens Shocked foes', master: 'Hitting Weakened foes adds Shock', combo: 'Let Guard Shock an attacker, then hit it with Strike.' },
+    guard:       { learn: 'A guarded hit Shocks its attacker', master: 'It also shortens Defend rest by 2s', value: 2, combo: 'Take a hit with Guard. Strike the Shocked foe.' },
+    shout:       { learn: 'Join a match to the leftmost block', master: 'Gather up to three matching blocks', combo: 'Leave two Strikes apart. Shout can join them.' },
+    sunder:      { learn: 'Carry Expose to one more foe', master: 'Carry Expose to the whole line', combo: 'Expose the pack before a Strike through the line.' },
+    bash:        { learn: 'Guarded Bash readies a weapon hit', master: 'Iron Skin also triggers it', combo: 'Use Guard, then Bash before the next hit lands.' },
+    rend:        { learn: 'Rend makes Bleed tick at once', master: 'Rend always Bleeds Exposed foes', combo: 'Try Sunder, then Rend. Repeat Rend while Bleed lasts.' },
+    iron_skin:   { learn: 'Hardening clears Weaken and Blind', master: 'Also guard the next hit', value: .5, combo: 'Save a pair to clear Blind before spending a big run.' },
+    rally:       { learn: 'Roar during War Cry adds Regen', master: 'It also readies Defend', combo: 'Use Shout, then Rallying Roar before War Cry ends.' },
+    poison:      { learn: 'Poison jumps on death to one foe', master: 'It jumps to all surviving foes', combo: 'Finish a Poisoned foe. Cut the next one for a tick.' },
+    cut:         { learn: 'Cut triggers a Poison tick', master: 'Cut Poisons Exposed foes first', combo: 'Poison first. Each Cut triggers an extra tick.' },
+    trick:       { learn: 'Evade a hit to draw a block', master: 'Also Blind the attacker', combo: 'Leave space in the row before using Trick.' },
+    bandage:     { learn: 'Bandage Regen cuts potion rest by 4s', master: 'Singles also grant Regen', value: 4, combo: 'Drink a potion, then use a Bandage pair.' },
+    knives:      { learn: 'Critical knives cause Bleed', master: 'Marked foes always Bleed', combo: 'Try a critical hit with Knives, then Hemorrhage.' },
+    expose:      { learn: 'Expose Marks an Exposed target', master: 'Poisoned foes always get Expose', combo: 'Mark with an Expose triple, then use Hemorrhage.' },
+    hemorrhage:  { learn: 'Hit a Bleeding foe to drain HP', master: 'Also spread Bleed to one more foe', value: .04, combo: 'Follow a Bleed from Knives with Hemorrhage to heal.' },
+    assassinate: { learn: 'A kill copies the leftmost block', master: 'Also Mark the next living foe', combo: 'Leave two Knives on the left. Kill for the third.' },
+    sand_toss:   { learn: 'Sand always Blinds Poisoned foes', master: 'Sand also Exposes Blind foes', combo: 'Poison a group first. Sand Toss can Blind them all.' },
+  },
   // The mage's behaviours grow with their own book's level (index = level - 1; a single number: the level it starts).
   // Fire: an explosion's share of a normal hit, and from `ignite` it sets Burn (1 turn) on every foe it hits that has none.
   // Wind: how many more foes a fresh Burn or Chill on the front is carried to. Frost: from `frostbite` a Chilled foe that

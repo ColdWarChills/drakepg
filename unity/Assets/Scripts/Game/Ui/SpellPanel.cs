@@ -25,6 +25,12 @@ namespace Drakepg
             string extra = Detail(id, lesson.Passive);
             string line = $"Lv {level}   ·   {lesson.Passive.Describe(level)}";
             if (extra != "") line += "\n" + extra;
+            if (SpellProgress.Data.Techniques.TryGetValue(id, out var technique))
+            {
+                line += level >= SpellProgress.Data.TechniqueLevel ? "\n" + technique.Learn
+                    : $"\nAt level {SpellProgress.Data.TechniqueLevel}   ·   {technique.Learn}";
+                if (level == SpellProgress.MaxLevel) line += "\n" + technique.Master;
+            }
             if (active != null) line += "\n" + active.Describe(level) + " " + Detail(id, active);
             else if (level >= SpellProgress.Data.PathLevel) line += "\nChoose a path in town.";
             return line.TrimEnd();
@@ -157,11 +163,12 @@ namespace Drakepg
                 // What each level gives.
                 Track(r,322,200,686,SpellProgress.Steps(player.Data.ClassId,id),level,record.Wins);
 
-                // Always on: in plain words first, the number second.
-                string plain = lesson.Passive.Detail ?? lesson.First;
+                // Show one playable combination next to the passive, even for a book on the shelf.
+                bool hasCombo = data.Techniques.TryGetValue(id, out var technique);
+                string plain = hasCombo ? technique.Combo : lesson.Passive.Detail ?? lesson.First;
                 Ui.Rect(r,321,298,688,plain != null ? 78 : 58,Design.Hex(0xf0dfbb),6);
                 var always = Column(r,340,307,650);
-                Flow(always,"Always on",14,Felt.Gold,true,3);
+                Flow(always,hasCombo ? $"Block combo   ·   Level {data.TechniqueLevel}+" : "While equipped",14,Felt.Gold,true,3);
                 if (plain != null) Flow(always,plain,18,Felt.Text,true,3);
                 Flow(always,lesson.Passive.Describe(level),plain != null ? 15 : 18,plain != null ? Felt.TextDim : Felt.Text,plain == null,0);
 

@@ -16567,6 +16567,121 @@
     1.6
    ],
    "pathLevel": 2,
+   "techniqueLevel": 3,
+   "techniques": {
+    "support": {
+     "learn": "Excess healing guards the next hit",
+     "master": "Support clears one harmful effect",
+     "value": 0.65,
+     "combo": "Play Support at full HP before a heavy hit."
+    },
+    "spark": {
+     "learn": "Spark Shocks Burning or Chilled foes",
+     "master": "Shock delays the front cast by 0.6s",
+     "value": 0.6,
+     "combo": "Open with Frost or Fire. Follow with Spark for Shock."
+    },
+    "shadow_hex": {
+     "learn": "Hex drains HP from a rotting foe",
+     "master": "Rot also Weakens on a Hex hit",
+     "value": 0.04,
+     "combo": "Land Rot with a run, then use singles to heal."
+    },
+    "sunburst": {
+     "learn": "While Keen, Sunburst Marks its foe",
+     "master": "Hit a Mark to draw the next slot",
+     "combo": "At mastery, put the block you want after Sunburst."
+    },
+    "strike": {
+     "learn": "Strike Weakens Shocked foes",
+     "master": "Hitting Weakened foes adds Shock",
+     "combo": "Let Guard Shock an attacker, then hit it with Strike."
+    },
+    "guard": {
+     "learn": "A guarded hit Shocks its attacker",
+     "master": "It also shortens Defend rest by 2s",
+     "value": 2,
+     "combo": "Take a hit with Guard. Strike the Shocked foe."
+    },
+    "shout": {
+     "learn": "Join a match to the leftmost block",
+     "master": "Gather up to three matching blocks",
+     "combo": "Leave two Strikes apart. Shout can join them."
+    },
+    "sunder": {
+     "learn": "Carry Expose to one more foe",
+     "master": "Carry Expose to the whole line",
+     "combo": "Expose the pack before a Strike through the line."
+    },
+    "bash": {
+     "learn": "Guarded Bash readies a weapon hit",
+     "master": "Iron Skin also triggers it",
+     "combo": "Use Guard, then Bash before the next hit lands."
+    },
+    "rend": {
+     "learn": "Rend makes Bleed tick at once",
+     "master": "Rend always Bleeds Exposed foes",
+     "combo": "Try Sunder, then Rend. Repeat Rend while Bleed lasts."
+    },
+    "iron_skin": {
+     "learn": "Hardening clears Weaken and Blind",
+     "master": "Also guard the next hit",
+     "value": 0.5,
+     "combo": "Save a pair to clear Blind before spending a big run."
+    },
+    "rally": {
+     "learn": "Roar during War Cry adds Regen",
+     "master": "It also readies Defend",
+     "combo": "Use Shout, then Rallying Roar before War Cry ends."
+    },
+    "poison": {
+     "learn": "Poison jumps on death to one foe",
+     "master": "It jumps to all surviving foes",
+     "combo": "Finish a Poisoned foe. Cut the next one for a tick."
+    },
+    "cut": {
+     "learn": "Cut triggers a Poison tick",
+     "master": "Cut Poisons Exposed foes first",
+     "combo": "Poison first. Each Cut triggers an extra tick."
+    },
+    "trick": {
+     "learn": "Evade a hit to draw a block",
+     "master": "Also Blind the attacker",
+     "combo": "Leave space in the row before using Trick."
+    },
+    "bandage": {
+     "learn": "Bandage Regen cuts potion rest by 4s",
+     "master": "Singles also grant Regen",
+     "value": 4,
+     "combo": "Drink a potion, then use a Bandage pair."
+    },
+    "knives": {
+     "learn": "Critical knives cause Bleed",
+     "master": "Marked foes always Bleed",
+     "combo": "Try a critical hit with Knives, then Hemorrhage."
+    },
+    "expose": {
+     "learn": "Expose Marks an Exposed target",
+     "master": "Poisoned foes always get Expose",
+     "combo": "Mark with an Expose triple, then use Hemorrhage."
+    },
+    "hemorrhage": {
+     "learn": "Hit a Bleeding foe to drain HP",
+     "master": "Also spread Bleed to one more foe",
+     "value": 0.04,
+     "combo": "Follow a Bleed from Knives with Hemorrhage to heal."
+    },
+    "assassinate": {
+     "learn": "A kill copies the leftmost block",
+     "master": "Also Mark the next living foe",
+     "combo": "Leave two Knives on the left. Kill for the third."
+    },
+    "sand_toss": {
+     "learn": "Sand always Blinds Poisoned foes",
+     "master": "Sand also Exposes Blind foes",
+     "combo": "Poison a group first. Sand Toss can Blind them all."
+    }
+   },
    "burst": [
     0.42,
     0.46,

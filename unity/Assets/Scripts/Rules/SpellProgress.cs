@@ -39,8 +39,16 @@ namespace Drakepg.Rules
         public string[] Grows;
     }
 
+    public sealed class SpellTechnique
+    {
+        public string Learn, Master, Combo;
+        public double Value;
+    }
+
     public sealed class SpellTraining
     {
+        public int TechniqueLevel;
+        public Dictionary<string, SpellTechnique> Techniques;
         public int[] Wins;
         public double[] Scale;
         public int PathLevel, SpreadTurns;
@@ -111,6 +119,10 @@ namespace Drakepg.Rules
                 string line = null;
                 if (level == 1) line = lesson.First ?? lesson.Passive.Describe(1);
                 else if (level == Data.PathLevel) line = Word("path");
+                else if (Data.Techniques.TryGetValue(bookId, out var technique) && level == Data.TechniqueLevel)
+                    line = technique.Learn;
+                else if (level == MaxLevel && Data.Techniques.TryGetValue(bookId, out technique))
+                    line = technique.Master;
                 else
                 {
                     var grows = lesson.Grows ?? new string[0];
@@ -163,6 +175,7 @@ namespace Drakepg.Rules
         }
 
         public bool Equipped(string id) => levels.ContainsKey(id);
+        public bool Learned(string id) => LevelOf(id) >= Data.TechniqueLevel && Data.Techniques.ContainsKey(id);
         /// <summary>A carried book's level (0: not carried in this fight).</summary>
         public int LevelOf(string id) => levels.TryGetValue(id, out var level) ? level : 0;
         public bool Mastered(string id) => levels.TryGetValue(id, out var level) && level == MaxLevel;

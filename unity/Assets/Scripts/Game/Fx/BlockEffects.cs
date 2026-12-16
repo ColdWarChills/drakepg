@@ -582,6 +582,7 @@ namespace Drakepg
                 switch (e.Kind)
                 {
                     case "link": LinkFan(); break;
+                    case "technique": ShowTechnique(e); break;
                     case "burstFire": PlanBlast(events, i, on, at, last); break;
                     case "frostbite": PlanFrostbite(events, i, on, at, last); break;
                     case "special":
@@ -602,6 +603,7 @@ namespace Drakepg
                         Array.Clear(kAt, 0, kAt.Length);
                         specialCast = e.Kind == "special";
                         runN = specialCast ? 3 : e.Left;
+                        if (!specialCast) CastPaper(id, runN);
                         gatherScale = f.FastHand && f.Real - lastPress < f.Stream.Drop ? f.Stream.QuickGather : 1;
                         lastPress = f.Real;
 
@@ -1031,7 +1033,11 @@ namespace Drakepg
                 float x = t != null ? t.X : HeroAt, top = t != null ? t.Top : Ground - hero.TopY;
                 Fx.StatusMark(world, x, top - 10, tint, !def.Harmful);
                 if (def.Harmful) Sfx.Play("debuff");
-                if (t != null && LookOf(moveId)?.Status != null) LookOf(moveId).Status(this, t, e);
+                // A book can put a different status on a second body. Its wound belongs to that
+                // body, even if the original blade was aimed at the front or no blade swung at all.
+                if (t != null && e.MoveId != null && SpellProgress.Data.Techniques.ContainsKey(e.MoveId))
+                    TechniqueStatus(t, e);
+                else if (t != null && LookOf(moveId)?.Status != null) LookOf(moveId).Status(this, t, e);
                 if (t != null && darts && moveId == "swing" && def.Id == "poison") DartPoison(t);
             }
             if (delay <= 0) Land();
