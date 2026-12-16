@@ -1,0 +1,96 @@
+{
+  "id": "2026-12-16_2236_spell-levels-gpt-s-build-checked-and-imp",
+  "at": "2026-12-16T22:36:37",
+  "job": "spell levels",
+  "kind": "skills",
+  "title": "Spell levels: GPT's build checked and improved",
+  "line": "A book's level now changes what it does, patrols come as waves, the first boss is a fight again, and the pages show what a level gives. Every number is the bot's and nobody has played it yet. Frostbite's effect is weak when monsters stand close.\n\nPress Play in Unity: Thornwood, the Blocks page in town, the bridge, a patrol on the map.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-16_2236_spell-levels-gpt-s-build-checked-and-imp/page_path_waiting.png",
+      "label": "The spell page"
+    },
+    {
+      "src": "2026-12-16_2236_spell-levels-gpt-s-build-checked-and-imp/opening_card.png",
+      "label": "After a win"
+    },
+    {
+      "src": "2026-12-16_2236_spell-levels-gpt-s-build-checked-and-imp/ac2_f017.jpg",
+      "label": "A burning monster bursts"
+    }
+  ],
+  "table": {
+    "columns": [
+      "Fight (level 1 mage's route, plain bot)",
+      "GPT's build",
+      "Now"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-16_2236_spell-levels-gpt-s-build-checked-and-imp#thornwood-the-opening",
+        "cells": [
+          "Thornwood, the opening",
+          "won 99.5%, hit in 83% of runs",
+          "won 99.5 to 100%, hit in 99% of runs, 63% HP left"
+        ]
+      },
+      {
+        "id": "2026-12-16_2236_spell-levels-gpt-s-build-checked-and-imp#the-bridge",
+        "cells": [
+          "The bridge",
+          "won 82.5%",
+          "won 90 to 91.5% (98.5% with paths chosen)"
+        ]
+      },
+      {
+        "id": "2026-12-16_2236_spell-levels-gpt-s-build-checked-and-imp#thornwood-patrol",
+        "cells": [
+          "Thornwood patrol",
+          "3.8 s, 4 monsters, 3% HP lost",
+          "15.8 s, 10 monsters in 3 waves, 14% HP lost"
+        ]
+      },
+      {
+        "id": "2026-12-16_2236_spell-levels-gpt-s-build-checked-and-imp#deep-thornwood-patrol",
+        "cells": [
+          "Deep Thornwood patrol",
+          "11.6 s, won 96%, 44% HP lost",
+          "16.0 s, won 100%, 8 monsters, 12% HP lost"
+        ]
+      },
+      {
+        "id": "2026-12-16_2236_spell-levels-gpt-s-build-checked-and-imp#bramble-hideout-patrol",
+        "cells": [
+          "Bramble Hideout patrol",
+          "7.0 s, 28% HP lost",
+          "15.9 s, 9 monsters, 17% HP lost"
+        ]
+      },
+      {
+        "id": "2026-12-16_2236_spell-levels-gpt-s-build-checked-and-imp#an-elite",
+        "cells": [
+          "An Elite",
+          "1.3 to 4.6 s, never hurt",
+          "14 to 17 s: it leads a patrol, 3 times its HP"
+        ]
+      },
+      {
+        "id": "2026-12-16_2236_spell-levels-gpt-s-build-checked-and-imp#thornheart-at-level-5",
+        "cells": [
+          "Thornheart at level 5",
+          "won 98 to 100%, 9 to 17 s",
+          "won 93%, 40 s"
+        ]
+      },
+      {
+        "id": "2026-12-16_2236_spell-levels-gpt-s-build-checked-and-imp#thornheart-at-level-4-bridge-skipped",
+        "cells": [
+          "Thornheart at level 4 (bridge skipped)",
+          "won 98 to 100%, 10 to 18 s",
+          "won 80%, 41 s"
+        ]
+      }
+    ]
+  }
+}
