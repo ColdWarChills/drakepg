@@ -124,16 +124,19 @@ namespace Drakepg
             var leveled = data.LevelsGained > 0;
             // The books this win trained (SpellGainRow), under the quest lines; the sheet grows down to hold them.
             var spellWidth = first != null ? 460f : 680f;
-            var spells = SpellGainRow.Height(data.SpellBooks, spellWidth);
-            var spellsH = spells > 0 ? spells + 12 : 0;
+            // A first kill's narrow column takes the compact tiles, three to a row.
+            var spells = SpellGainRow.Height(data.SpellBooks, spellWidth, first != null);
+            var spellsH = spells > 0 ? spells - 4 : 0;
             float grow = 0;
             if (first != null)
             {
-                // Keep the XP bar and a LEVEL UP under it clear of the button: the lines may move up into the gap under the drops.
+                // Keep the XP bar and a LEVEL UP under it clear of the button: the lines may move up into the gap under the drops
+                // (as far as the lines other than the books need; the books grow the sheet instead).
                 var others = data.Quests.Count(q => first.Quest == null || q.Quest != first.Quest);
-                var over = y + OpenedHeight(first) + others * 28 + spellsH + 30 - (leveled ? 530 : 558);
-                y -= Mathf.Clamp(over, 0, 28);
-                grow = Mathf.Max(0, over - 28);
+                var over = y + OpenedHeight(first) + others * 28 + 30 - (leveled ? 530 : 558);
+                var squeeze = Mathf.Clamp(over, 0, 28);
+                y -= squeeze;
+                grow = Mathf.Max(0, over + spellsH - squeeze);
             }
             var lines = new List<VisualElement>();
             if (first != null) y = Opened(first, x, y, lines);
@@ -148,7 +151,7 @@ namespace Drakepg
             }
             if (spells > 0)
             {
-                SpellGainRow.Draw(Root, x, y - 10, spellWidth, player, data.SpellBooks, 1.2f);
+                SpellGainRow.Draw(Root, x, y - 4, spellWidth, player, data.SpellBooks, 1.2f, first != null);
                 y += spellsH;
             }
             for (int i = 0; i < lines.Count; i++)
@@ -171,7 +174,7 @@ namespace Drakepg
                 Anim.After(1.2f, () =>
                 {
                     if (page != 1) return;
-                    Fx.LevelUpBurst(World, x, barY);
+                    Fx.LevelUpBurst(World, x, barY - lift);
                     Sfx.Play("levelup");
                     GameRoot.I.Shake(0.2f, 8);
                     bar.SetValue(player.Xp, player.XpNeeded, false);
@@ -192,8 +195,12 @@ namespace Drakepg
             if (grow > 0 && sheet != null)
             {
                 float sw = first != null ? 860 : 720, sh = first != null ? 600 : 520;
+                // What would run past the screen's foot moves the whole card up instead (its words, and the sheet with them).
+                float top = Design.Height / 2 - sh / 2, bottom = Design.Height / 2 + sh / 2;
+                lift = Mathf.Clamp(grow - (Design.Height - Edge - bottom), 0, top - Edge);
+                Root.style.top = -lift;
                 sheet.sprite = Felt.PatchSprite(sw, sh + grow, 77, Felt.Patch.Menu());
-                sheet.transform.position = Design.World(Design.Width / 2, Design.Height / 2 + grow / 2, 4);
+                sheet.transform.position = Design.World(Design.Width / 2, Design.Height / 2 + grow / 2 - lift, 4);
             }
             if (leveled) ContinueButton("Level up!", () => LevelPage(true), buttonY);
             else ContinueButton("Continue", ToRoom(data.Back), buttonY);
@@ -262,7 +269,7 @@ namespace Drakepg
                 if (page != 1) return;
                 Sfx.Play("thud");
                 GameRoot.I.Shake(0.25f, 10);
-                Fx.Burst(World, x + dx, y + dy, "fx_star", 14, 60, 220, 0.6f, 0.6f, Palette.TextBad, true);
+                Fx.Burst(World, x + dx, y + dy - lift, "fx_star", 14, 60, 220, 0.6f, 0.6f, Palette.TextBad, true);
             });
         }
 
@@ -433,6 +440,13 @@ namespace Drakepg
             return $"{where} {(cost is Color c ? Ui.Colored(lost, c) : lost)}";
         }
 
+        /// <summary>
+        /// How far a Victory card grown by trained books moved up (its Root and sheet) to stay on screen, keeping `Edge` px
+        /// clear at top and foot; effects drawn in the world at a word's place subtract it.
+        /// </summary>
+        float lift;
+        const float Edge = 8;
+
         /// <summary>The paper sheet's sorting order; confetti falls just under it, over the rays (-31000).</summary>
         const int SheetOrder = -30000, BehindSheet = SheetOrder - 500;
 
@@ -530,6 +544,9 @@ namespace Drakepg
         {
             page = 2;
             Root.Clear();
+            // The level-up page is laid out for the whole screen: a Victory card's lift ends here.
+            lift = 0;
+            Root.style.top = 0;
             var title = LevelUpPage.Draw(Root, Session.Player, data.Before, PlacePoint, placedHere.Count > 0 ? UndoPoint : (Action)null);
             if (intro)
             {
@@ -646,8 +663,8 @@ namespace Drakepg
                 var screenY = y - 10 * scale;
                 var windup = Ms(c.Tier);
                 var pop = at + windup;
-                if (windup > 0) Anim.After(at, () => { if (page == 1) WindUp(screenX, screenY, c.Tier, windup); });
-                Anim.After(pop, () => { if (page == 1) PopCard(card, screenX, screenY, c.Tier, c.Info.Frame, label); });
+                if (windup > 0) Anim.After(at, () => { if (page == 1) WindUp(screenX, screenY - lift, c.Tier, windup); });
+                Anim.After(pop, () => { if (page == 1) PopCard(card, screenX, screenY - lift, c.Tier, c.Info.Frame, label); });
                 at = pop + Ms("gap");
             }
         }
@@ -704,7 +721,7 @@ namespace Drakepg
             Anim.Float(1, 0.35f, 0.14f, a => text.style.opacity = a, Ease.Linear, repeat: 3, yoyo: true);
             GameRoot.I.Flash(eclipse ? 0.6f : 0.3f, colors.Color);
             if (eclipse) GameRoot.I.Shake(0.4f, 10);
-            var banner = Ui.Text(Root, Design.Width / 2, 62, $"{Items.SigilNames[tier].ToUpperInvariant()}!", eclipse ? 46 : 36, colors.TextColor, true, 0.5f, 0.5f, stroke: true);
+            var banner = Ui.Text(Root, Design.Width / 2, 62 + lift, $"{Items.SigilNames[tier].ToUpperInvariant()}!", eclipse ? 46 : 36, colors.TextColor, true, 0.5f, 0.5f, stroke: true);
             banner.AddToClassList(FeltPass.Keep);
             banner.style.scale = new Scale(Vector3.zero);
             void Scale(float s) => banner.style.scale = new Scale(new Vector3(s, s, 1));

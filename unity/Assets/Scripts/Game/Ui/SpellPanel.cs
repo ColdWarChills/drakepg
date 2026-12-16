@@ -185,7 +185,7 @@ namespace Drakepg
                             17,current ? green : Felt.TextDim,true,.5f,.5f));
                     else
                     {
-                        var button = new UiButton(card,167,110,"Choose",() =>
+                        var button = new UiButton(card,167,104,"Choose",() =>
                         {
                             string previous = record.Path;
                             if (!SpellProgress.Choose(player,id,gift.Effect)) return;

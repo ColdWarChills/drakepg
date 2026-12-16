@@ -10,25 +10,45 @@ namespace Drakepg
     /// What a won fight trained (SpellProgress.Gains), drawn the same on every card after a fight: one small tile per book
     /// (its cover, name and level, a bar of the wins toward its next level with this win filling in, and one short line),
     /// side by side as many as fit, then one line when a book's paths opened. A level-up pops the level and the bar starts
-    /// over; at rest the tile still shows it (the level on green, "Level up!"), so a late look misses nothing.
+    /// over; at rest the tile still shows it (the level on green, "Level up!"), so a late look misses nothing. The compact
+    /// tile (a boss's first-kill card, where room is short) is smaller and has no short line: the green level and the gold
+    /// bar of a mastered book say it.
     /// </summary>
     public static class SpellGainRow
     {
-        public const float TileW = 214, TileH = 56, Gap = 16, RowGap = 10, PathLine = 30;
-        const float CoverH = 52, TextX = 46, BarY = 27, BarH = 10, SegGap = 3;
+        sealed class Look
+        {
+            public float W, H, Gap, RowGap, CoverH, TextX, BarY, BarH, NameSize, LvSize, StampW, StampH, PathLine, PathSize;
+            public bool Caption;
+        }
+
+        static readonly Look Full = new Look
+        {
+            W = 214, H = 56, Gap = 16, RowGap = 10, CoverH = 52, TextX = 46, BarY = 27, BarH = 10, NameSize = 18, LvSize = 17,
+            StampW = 50, StampH = 22, PathLine = 30, PathSize = 17, Caption = true,
+        };
+
+        static readonly Look Compact = new Look
+        {
+            W = 148, H = 36, Gap = 8, RowGap = 8, CoverH = 34, TextX = 31, BarY = 23, BarH = 8, NameSize = 15, LvSize = 14,
+            StampW = 38, StampH = 18, PathLine = 26, PathSize = 16, Caption = false,
+        };
+
+        const float SegGap = 3;
 
         static readonly Color Lit = Design.Hex(0x356246);
         static readonly Color Empty = Design.Hex(0xd8c49a);
         static readonly Color Fresh = Design.Hex(0xc9a227);
 
-        static int PerRow(float width) => Mathf.Max(1, Mathf.FloorToInt((width + Gap) / (TileW + Gap)));
+        static int PerRow(Look k, float width) => Mathf.Max(1, Mathf.FloorToInt((width + k.Gap) / (k.W + k.Gap)));
 
         /// <summary>How tall Draw draws these gains in `width` (0: none).</summary>
-        public static float Height(IList<SpellGain> gains, float width)
+        public static float Height(IList<SpellGain> gains, float width, bool compact = false)
         {
             if (gains == null || gains.Count == 0) return 0;
-            int rows = Mathf.CeilToInt(gains.Count / (float)PerRow(width));
-            return rows * TileH + (rows - 1) * RowGap + (gains.Any(g => g.PathOpens) ? PathLine : 0);
+            var k = compact ? Compact : Full;
+            int rows = Mathf.CeilToInt(gains.Count / (float)PerRow(k, width));
+            return rows * k.H + (rows - 1) * k.RowGap + (gains.Any(g => g.PathOpens) ? k.PathLine : 0);
         }
 
         /// <summary>The line under the tiles when paths opened (null: none opened).</summary>
@@ -41,22 +61,24 @@ namespace Drakepg
         }
 
         /// <summary>The tiles centred on cx from y (top), in rows of what fits in `width`; the animation starts `delay` s in. Returns the height used.</summary>
-        public static float Draw(VisualElement parent, float cx, float y, float width, Player player, IList<SpellGain> gains, float delay = 0)
+        public static float Draw(VisualElement parent, float cx, float y, float width, Player player, IList<SpellGain> gains, float delay = 0,
+            bool compact = false)
         {
             if (gains == null || gains.Count == 0) return 0;
-            int per = PerRow(width);
+            var k = compact ? Compact : Full;
+            int per = PerRow(k, width);
             for (int i = 0; i < gains.Count; i++)
             {
                 int row = i / per, col = i % per;
                 int inRow = Mathf.Min(per, gains.Count - row * per);
-                float left = cx - (inRow * TileW + (inRow - 1) * Gap) / 2;
-                Tile(parent, left + col * (TileW + Gap), y + row * (TileH + RowGap), player, gains[i], delay + i * 0.25f);
+                float left = cx - (inRow * k.W + (inRow - 1) * k.Gap) / 2;
+                Tile(parent, k, left + col * (k.W + k.Gap), y + row * (k.H + k.RowGap), player, gains[i], delay + i * 0.25f);
             }
-            float h = Height(gains, width);
+            float h = Height(gains, width, compact);
             string path = PathText(gains);
             if (path != null)
             {
-                var line = Ui.Text(parent, cx, y + h - PathLine / 2 + 3, path, 17, Felt.Gold, true, .5f, .5f);
+                var line = Ui.Text(parent, cx, y + h - k.PathLine / 2 + 3, path, k.PathSize, Felt.Gold, true, .5f, .5f);
                 line.AddToClassList(FeltPass.Keep);
                 Fonts.Bold(line);
                 line.style.opacity = 0;
@@ -81,22 +103,22 @@ namespace Drakepg
             return $"{more} more {(more == 1 ? "win" : "wins")} to Lv {g.LevelAfter + 1}";
         }
 
-        static void Tile(VisualElement parent, float x, float y, Player player, SpellGain g, float delay)
+        static void Tile(VisualElement parent, Look k, float x, float y, Player player, SpellGain g, float delay)
         {
             var box = new VisualElement { pickingMode = PickingMode.Ignore, name = "spell gain " + g.Id };
             Ui.Place(box, x, y);
-            Ui.Size(box, TileW, TileH);
+            Ui.Size(box, k.W, k.H);
             box.AddToClassList(FeltPass.Keep);
             parent.Add(box);
             var book = BlockBooks.Find(player.Data.ClassId, g.Id);
-            if (book != null) BookCovers.Cover(box, 2, (TileH - CoverH) / 2, CoverH, book, 91).pickingMode = PickingMode.Ignore;
-            var name = Ui.Text(box, TextX, 2, g.Name, 18, Felt.Text, true);
+            if (book != null) BookCovers.Cover(box, 1, (k.H - k.CoverH) / 2, k.CoverH, book, 91).pickingMode = PickingMode.Ignore;
+            var name = Ui.Text(box, k.TextX, 2, g.Name, k.NameSize, Felt.Text, true);
             Fonts.Bold(name);
 
             // The level: plain gold, or on a green stamp once this win raised it.
-            var stamp = Ui.Rect(box, TileW - 50, 0, 50, 22, Lit, 5);
+            var stamp = Ui.Rect(box, k.W - k.StampW, 0, k.StampW, k.StampH, Lit, 5);
             stamp.style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50));
-            var level = Ui.Text(stamp, 25, 11, $"Lv {g.LevelBefore}", 17, Felt.Gold, true, .5f, .5f);
+            var level = Ui.Text(stamp, k.StampW / 2, k.StampH / 2, $"Lv {g.LevelBefore}", k.LvSize, Felt.Gold, true, .5f, .5f);
             Fonts.Bold(level);
             void LevelShown(bool raised)
             {
@@ -107,8 +129,8 @@ namespace Drakepg
             LevelShown(false);
 
             var bar = new VisualElement { pickingMode = PickingMode.Ignore };
-            Ui.Place(bar, TextX, BarY);
-            Ui.Size(bar, TileW - TextX, BarH);
+            Ui.Place(bar, k.TextX, k.BarY);
+            Ui.Size(bar, k.W - k.TextX, k.BarH);
             box.Add(bar);
             var segs = new List<VisualElement>();
             void Segments(int lvl, int wins, Color fill)
@@ -116,15 +138,23 @@ namespace Drakepg
                 bar.Clear();
                 segs.Clear();
                 var (span, have) = Span(lvl, wins);
-                float w = (TileW - TextX - (span - 1) * SegGap) / span;
+                float w = (k.W - k.TextX - (span - 1) * SegGap) / span;
                 for (int i = 0; i < span; i++)
-                    segs.Add(Ui.Rect(bar, i * (w + SegGap), 0, w, BarH, i < have ? fill : Empty, 2));
+                    segs.Add(Ui.Rect(bar, i * (w + SegGap), 0, w, k.BarH, i < have ? fill : Empty, 2));
             }
             Segments(g.LevelBefore, g.WinsBefore, Lit);
 
-            var caption = Ui.Text(box, TextX, BarY + BarH + 4, Caption(g), 14, g.LevelUp ? Lit : Felt.TextDim, g.LevelUp);
-            if (g.LevelUp) Fonts.Bold(caption);
-            caption.style.opacity = 0;
+            Label caption = null;
+            if (k.Caption)
+            {
+                caption = Ui.Text(box, k.TextX, k.BarY + k.BarH + 4, Caption(g), 14, g.LevelUp ? Lit : Felt.TextDim, g.LevelUp);
+                if (g.LevelUp) Fonts.Bold(caption);
+                caption.style.opacity = 0;
+            }
+            void ShowCaption(float after)
+            {
+                if (caption != null) Anim.Float(0, 1, .25f, a => caption.style.opacity = a, Ease.Linear, after);
+            }
 
             box.style.opacity = 0;
             Anim.Float(0, 1, .2f, a => box.style.opacity = a, Ease.Linear, delay);
@@ -141,7 +171,7 @@ namespace Drakepg
                 if (!g.LevelUp)
                 {
                     Anim.After(.35f, () => seg.style.backgroundColor = Lit);
-                    Anim.Float(0, 1, .25f, a => caption.style.opacity = a, Ease.Linear, .2f);
+                    ShowCaption(.2f);
                 }
             });
             if (!g.LevelUp) return;
@@ -154,7 +184,7 @@ namespace Drakepg
                 Sfx.Play("quest");
                 void Pop(float s) => stamp.style.scale = new Scale(new Vector3(s, s, 1));
                 Anim.Float(1.7f, 1, .3f, Pop, Ease.BackOut);
-                Anim.Float(0, 1, .25f, a => caption.style.opacity = a, Ease.Linear, .1f);
+                ShowCaption(.1f);
             });
         }
     }
