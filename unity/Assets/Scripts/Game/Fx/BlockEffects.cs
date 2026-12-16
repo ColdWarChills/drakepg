@@ -143,6 +143,8 @@ namespace Drakepg
             /// <summary>Its small HP bar while it stands behind, and its status marks under it.</summary>
             public VisualElement Bar, Fill, Marks;
             public string MarkIds;
+            /// <summary>The front's status ids last drawn on it (Sync).</summary>
+            public string SyncedIds;
             public float AlphaNow = 1;
             /// <summary>The opening: its place on the road (design px of the world; the screen shows it at W minus the road's scroll).</summary>
             public float W, Departure, RepelFrom, DepthY, Stride, Pace;
@@ -415,6 +417,7 @@ namespace Drakepg
             foreach (var s in f.Battle.Statuses(side))
                 // a monster's Bleed is its ribbons (BlockKinds2.cs), not a paint
                 if (player || (s.Def.Id != "bleed" && !foe.Pending.Contains(s.Def.Id))) marks.Add((s.Def.Id, s.Def.Harmful, s.Def.Tint ?? (s.Def.Id == "burn" ? 0xff7629 : 0x9ade83)));
+            if (!player) foe.SyncedIds = string.Join(",", marks.Select(m => m.Item1));
             (player ? heroLooks : foe.Looks).Sync(side, marks, player ? home : Target, Ground, fig.DrawnWidth * fig.transform.localScale.y,
                 fig.TopY, fig.Facing, fig);
         }

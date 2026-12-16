@@ -45,6 +45,11 @@ namespace Drakepg
 
         readonly HashSet<BattleEvent> spellTaken = new HashSet<BattleEvent>();
         readonly HashSet<string> masteredShown = new HashSet<string>();
+
+        // A status the foe already shows stays on while a gust or frost brings it again (no blink off and on).
+        static bool Showing(Foe t, string id) => Has(t.MarkIds, id) || Has(t.SyncedIds, id);
+
+        static bool Has(string ids, string id) => !string.IsNullOrEmpty(ids) && Array.IndexOf(ids.Split(','), id) >= 0;
         readonly List<Foe> bursting = new List<Foe>();
         readonly Dictionary<Foe, int> emberCount = new Dictionary<Foe, int>();
         // The stage's own clock for the gifts (game seconds, as Anim runs): when the last of a batch's chain is due.
@@ -128,7 +133,7 @@ namespace Drakepg
                 else
                 {
                     m.Ignite = true;
-                    if (!to.Pending.Contains("burn")) to.Pending.Add("burn");
+                    if (!Showing(to, "burn") && !to.Pending.Contains("burn")) to.Pending.Add("burn");
                 }
             }
             float landAt = spellClock + due + LinkGap;
@@ -477,7 +482,7 @@ namespace Drakepg
         void Gust(BattleEvent e, Foe from, Foe to, float last)
         {
             string status = e.Status;
-            if (!to.Pending.Contains(status)) to.Pending.Add(status);
+            if (!Showing(to, status) && !to.Pending.Contains(status)) to.Pending.Add(status);
             int k = gusts++;
             float start = last + .04f + k * .05f;
             var ev = e;
@@ -559,7 +564,7 @@ namespace Drakepg
             }
             if (chill == null) return;
             spellTaken.Add(chill);
-            if (!to.Pending.Contains("chill")) to.Pending.Add("chill");
+            if (!Showing(to, "chill") && !to.Pending.Contains("chill")) to.Pending.Add("chill");
             float start = Mathf.Max(last, DueOf(src)) + .08f;
             float sx = src.X;
             Anim.After(start, () =>
