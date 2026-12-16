@@ -632,8 +632,16 @@ namespace Drakepg.Rules
 
         /// <summary>Whether this one of the line can be seen: the start's line, or one that set out at least
         /// Stream.Unseen s ago (before that it is past the right edge). Always true outside the opening.</summary>
-        public bool OnScreen(Battle b) => RunStage == null || !outAt.TryGetValue(b, out double t)
-                                          || Time - t + Epsilon >= Stream.Unseen;
+        public bool OnScreen(Battle b) => RunStage == null || (Seen != null ? Seen(b) : OnClock(b));
+
+        /// <summary>The clock's word on OnScreen (no view, or one the view has not drawn): set out Stream.Unseen s ago.</summary>
+        public bool OnClock(Battle b) => !outAt.TryGetValue(b, out double t) || Time - t + Epsilon >= Stream.Unseen;
+
+        /// <summary>
+        /// Whether the screen shows this one of the line (set by the fight's view, which knows where each is drawn): when
+        /// set it decides OnScreen in place of the Stream.Unseen clock, so nothing drawn past the edge can be killed.
+        /// </summary>
+        public Func<Battle, bool> Seen;
 
         /// <summary>Seconds since this one set out (the view times its walk past the edge by it); large for the start's line.</summary>
         public double OutFor(Battle b) => outAt.TryGetValue(b, out double t) ? Time - t : 99;

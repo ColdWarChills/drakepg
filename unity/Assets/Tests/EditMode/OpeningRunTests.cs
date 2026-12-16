@@ -171,6 +171,28 @@ namespace Drakepg.Tests
             Assert.IsTrue(f.Kills.All(k => k.seen));
         }
 
+        [Test]
+        public void TheViewDecidesWhatIsOnScreen()
+        {
+            // With the fight's view saying where each is drawn (BlockFight.Seen), its word counts, not the clock.
+            var f = OpeningRun.Wood.Start();
+            f.Advance(0, false);
+            var front = f.Line[0];
+            bool shown = false;
+            f.Seen = b => shown;
+            Assert.IsFalse(f.OnScreen(front));
+            front.Enemy.Hp = 2;
+            Play(f, 1, 1, 1);
+            Assert.AreEqual(f.Stream.Floor, front.Enemy.Hp, "not drawn yet: left at the floor");
+            f.Advance(.01, false);
+            Assert.IsTrue(f.Line.Contains(front));
+            shown = true;
+            Play(f, 1, 1, 1);
+            f.Advance(.01, false);
+            Assert.IsFalse(f.Line.Contains(front));
+            Assert.IsTrue(f.Kills.All(k => k.seen));
+        }
+
         static void Play(BlockFight f, params int[] blocks)
         {
             var row = RowOf(f);

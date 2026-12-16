@@ -94,7 +94,12 @@ namespace Drakepg.Rules
             var chain = Enumerable.Range(0, 5).Select(i => { var m = Db.Monster(id).Clone(); m.Hp = 10000; return m; }).ToArray();
             var f = new BlockFight(hero, BlockMain.Build(hero), chain, new Mulberry32(seed), board: true, openingRun: OpeningRun.Wood);
             f.Advance(0, false);
-            while (f.Line.Count < 5) f.Advance(.05, false);
+            // capped: an endless wait here freezes whatever runs it (the editor, through execute_code)
+            for (int i = 0; f.Line.Count < 5; i++)
+            {
+                if (i > 4000) throw new InvalidOperationException($"OpeningReport.Bench: the line of {id} never reached 5 (stuck at {f.Line.Count})");
+                f.Advance(.05, false);
+            }
             f.Advance(0, false);
             f.Lock = 0;
             f.Swing = 0;
@@ -121,8 +126,9 @@ namespace Drakepg.Rules
             var run = new Run { Fight = f };
             f.Advance(0, false);
             Battle seen = null;
-            while (!f.Over && f.Real < limit)
+            for (int steps = 0; !f.Over && f.Real < limit; steps++)
             {
+                if (steps > 20000) throw new InvalidOperationException($"OpeningReport.Play: {stage.Name} did not end in 20000 steps (real {f.Real:0.0}s)");
                 if (f.Battle != seen) { seen = f.Battle; if (f.IsSmall(seen.Enemy.Def)) run.SmallFronts++; }
                 double step = .1 + .15 * jitter.Next();
                 var front = f.Enemy.Def;

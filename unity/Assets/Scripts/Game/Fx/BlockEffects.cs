@@ -266,6 +266,7 @@ namespace Drakepg
             foe.WasFront = true;
             lineUp.Add(foe);
             startW = Target;
+            if (Opening) f.Seen = Shown;
             if (f.Enemy.Def.Boss)
                 Props.Glow(world, Target, Ground - 145, Design.Hex(0xd0f89d, .24f), 10, 9, Design.Depth(Ground) - 2);
             Warm();

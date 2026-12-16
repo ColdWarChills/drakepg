@@ -51,6 +51,8 @@ namespace Drakepg.EditorTools
                 if (type == LogType.Error || type == LogType.Exception || text.StartsWith("Line:")) heard.Add(text.Split('\n')[0]);
             }
             Application.logMessageReceived += Hear;
+            try
+            {
             Anim.Speed = 1;
             // just after Play, GameRoot opens the fight itself a frame later: let it, then start ours
             for (int i = 0; i < 20; i++) yield return null;
@@ -90,12 +92,17 @@ namespace Drakepg.EditorTools
             }
             int shot = 0, frame = 0;
             string size = "";
+            // the first move after a second of frames (the fight's clock waits for the first play; a player looks first, and
+            // the clip shows the opening pack standing)
             double nextAct = 0;
             var jitter = new Mulberry32(seed * 31 + 7);
+            int cap = (frames > 0 ? frames : maxSeconds * 120) + 600;
             while (GameRoot.I.Screen == bs && (frames <= 0 || shot < frames) && f.Real < maxSeconds)
             {
+                // a coroutine yields every frame, so this cannot freeze the editor; still, never run on without end
+                if (frame > cap) { Log += $"; frame cap {cap} hit"; break; }
                 bool ended = (bool)typeof(BlockBattleScreen).GetField("ended", Any).GetValue(bs);
-                if (bs.InputEnabled && !ended && f.Real >= nextAct)
+                if (bs.InputEnabled && !ended && f.Real >= nextAct && frame >= fps * 6 / 5)
                 {
                     if (style != BlockBot.Style.Idle || !once)
                     {
@@ -189,6 +196,15 @@ namespace Drakepg.EditorTools
                 + $"hurt {f.ArrivedHurt}; on way {f.FellOnWay}; card {bs.CardTitle}; heard {heard.Count}: {string.Join(" | ", heard.Take(6))}; done";
             endFrames = 0;
             running = false;
+            File.WriteAllText(Path.Combine(dir, "status.txt"), Log);
+            }
+            finally
+            {
+                // also when something above throws: never leave the clock fixed or the drive marked running
+                Time.captureFramerate = 0;
+                Application.logMessageReceived -= Hear;
+                running = false;
+            }
         }
 
         static int endFrames;

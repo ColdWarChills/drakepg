@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Drakepg.Rules;
 using UnityEngine;
 
@@ -72,11 +73,11 @@ namespace Drakepg
         // weapon), and close between two small ones (a pack walks together).
         float GapOf(Foe a, Foe b) => (FoeWidth(a) + FoeWidth(b)) / 2 + (f.IsSmall(a.Def) && f.IsSmall(b.Def) ? 6 : LineGap + 24);
 
-        // The furthest right one may stand once it has walked in: most of it on screen.
-        float RightOf(Foe t) => Design.Width - FoeWidth(t) * .45f;
+        // The furthest right one may stand once it has walked in: all of it on screen (where Shown counts it seen).
+        float RightOf(Foe t) => Design.Width - FoeWidth(t) / 2 - 1;
 
-        // Where one stops rushing in from past the edge (then it walks to its place): well inside the screen.
-        float EntryOf(Foe t) => Design.Width - FoeWidth(t) * .35f;
+        // Where one stops rushing in from past the edge (then it walks to its place): just inside the screen.
+        float EntryOf(Foe t) => Design.Width - FoeWidth(t) / 2 - 3;
 
         // Where a new one sets out: just past the right edge (the rules count it unseen for Stream.Unseen s; it rushes in
         // within that time). The start's line stands at its places from the first frame.
@@ -85,7 +86,8 @@ namespace Drakepg
             Foe last = null;
             for (int i = lineUp.Count - 1; i >= 0 && last == null; i--)
                 if (lineUp[i] != t) last = lineUp[i];
-            if (t.Battle != null && f.OnScreen(t.Battle) && last != null) return last.W + GapOf(last, t);
+            // the start's line (never set out on the clock) stands at its places
+            if (t.Battle != null && f.OutFor(t.Battle) > 50 && last != null) return last.W + GapOf(last, t);
             float x = Design.Width + FoeWidth(t) / 2 + StreamFar;
             if (last != null) x = Mathf.Max(x, last.W - cam + GapOf(last, t));
             return x + cam;
@@ -112,14 +114,33 @@ namespace Drakepg
             }
         }
 
-        // The one behind took the front: it carries on from where it stands, its walk up to the hero timed by its new cast.
+        // The one behind took the front: it carries on from where it stands, its walk up to the hero timed by its new cast,
+        // from no further right than the front's stand (one that took the front near the edge walks in at once, so the
+        // ones behind it have room on screen).
         void PromoteOpening()
         {
             repelled = inContact = false;
             foe.Slot = foe.Goal = 0;
             foe.WasFront = true;
-            startW = foe.W;
+            startW = Mathf.Min(foe.W, Target + cam);
         }
+
+        // Whether the screen shows this one of the rules' line (BlockFight.Seen): all of it inside the right edge. One the
+        // stage has not drawn yet (its "sight" still on its way) is not shown.
+        bool Shown(Battle b)
+        {
+            foreach (var t in lineUp)
+                if (t.Battle == b && t.Fig != null) return t.X + FoeWidth(t) / 2 <= Design.Width + 2;
+            // not drawn (its sight still on its way, or the stage lost track of it): the clock decides, so a lost one can
+            // never make the fight unwinnable
+            if (!shownWarned && f.Line.Contains(b) && f.OnClock(b))
+            {
+                shownWarned = true;
+                Debug.LogWarning($"Line: {b.Enemy.Def.Id} set out {f.OutFor(b):0.00}s ago and is still not drawn; the clock counts it seen");
+            }
+            return f.OnClock(b);
+        }
+        bool shownWarned;
 
         // Something still falling that a monster walking left must not walk through (gone once its fall has begun): it
         // stops short of it, never pushed back by it (`was`: where it stood a frame ago).
@@ -201,7 +222,8 @@ namespace Drakepg
             x = Floor(t, x, was);
             x = Mathf.Max(x, goal);
             t.W = x + cam;
-            return Mathf.Abs(was - x) > dt * 6;
+            // it walks only forward; pushed back by the one ahead it is carried, not walking
+            return was - x > dt * 6;
         }
     }
 }
