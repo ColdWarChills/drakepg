@@ -563,10 +563,21 @@ namespace Drakepg
                 switch (e.Kind)
                 {
                     case "link": LinkFan(); break;
+                    case "burstFire":
+                        Fx.StatusPuff(world, on.X, on.Aim, 0xff8844);
+                        Fan(on.X, on.Aim, 0xffb343, 12);
+                        if (Printed) Sheet("Petals", on.X, on.Aim, 169, .34f, dye: 0xff883e);
+                        break;
                     case "special":
                     case "run":
                         sweep = null;
                         id = e.MoveId;
+                        if (f.Battle.Spells?.Mastered(id) == true)
+                        {
+                            int ink = BlockBooks.Find(f.Hero.Data.ClassId, id)?.Dye ?? 0xffd77e;
+                            Fan(Hand.x, Hand.y, ink, 7);
+                            if (Printed) Sheet(id == "frost" ? "Crystal" : "Petals", Hand.x, Hand.y, 101, .26f, dye: ink);
+                        }
                         look = LookOf(id);
                         big = e.Left == 3 || e.Kind == "special";
                         bonus = e.Bonus;
@@ -698,6 +709,7 @@ namespace Drakepg
                         else Anim.After(delay, landPlain);
                         break;
                     case "status":
+                        if (e.MoveId == "spread") Fx.StatusPuff(world, on.X, on.Aim, 0x85e4ba);
                         if (before || e.Target != "enemy" || !on.Down) Applied(e, e.Target == "enemy" ? on : null, last + (e.Target == "enemy" ? e.Place * LineTravel : 0), id);
                         break;
                     case "arrive":
@@ -766,7 +778,7 @@ namespace Drakepg
                         }
                         else if (e.Damage > 0)
                         {
-                            FloatAt(tx, ty, e.Damage.ToString("0"), Design.Hex(0xfad680), 24, Db.Status(e.Status).Name);
+                            FloatAt(tx, ty, e.Damage.ToString("0"), Design.Hex(0xfad680), 24, e.MoveId == "burst" ? "Burst" : Db.Status(e.Status).Name);
                             if (foeTick) { on.Tilt = -6; Flash(on.Fig, 40, Db.Status(e.Status).Tint ?? 0xffffff); }
                         }
                         break;

@@ -104,7 +104,7 @@ namespace Drakepg.Rules
         /// </summary>
         public static BlockFight StartFloor(Player hero, int floor, IRng rng, bool board)
         {
-            var f = new BlockFight(hero, Build(hero), new List<MonsterDef> { Floor(floor) }, rng, board, "spire_foot");
+            var f = new BlockFight(hero, Build(hero), new List<MonsterDef> { Floor(floor) }, rng, board, "spire_foot", campaign: true);
             foreach (var b in f.Line)
             {
                 b.ZoneId = null;
@@ -199,19 +199,30 @@ namespace Drakepg.Rules
             }
             var line = Line(monster, roomId);
             List<OpeningRun.Spawn> pack = null;
+            BlockPatrol patrol = null;
             if (OpeningRun.Wood.Cleared(hero) && !lesson && !monster.Boss && monster.Elite == null && !monster.ChestLoot && monster.Id != "mimic")
             {
                 // Lines normally share a definition. A moving target needs its own identity and clock.
                 pack = new List<OpeningRun.Spawn>();
+                var stream = Db.Data.Blocks.Stream;
+                if (!monster.Lucky && zoneId != null && stream.Patrols.TryGetValue(zoneId, out patrol))
+                {
+                    var leader = Scaled(monster, roomId).Clone();
+                    leader.Hp = Math.Max(1, JsMath.Round(leader.Hp * patrol.Hp));
+                    line = new List<MonsterDef> { leader };
+                    foreach (string id in patrol.Followers) line.Add(Scaled(Db.Monster(id), roomId));
+                }
                 for (int i = 0; i < line.Count; i++)
                 {
                     line[i] = line[i].Clone();
-                    pack.Add(new OpeningRun.Spawn { Def = line[i], Index = i, Gap = Db.Data.Blocks.Stream.PackGap });
+                    pack.Add(new OpeningRun.Spawn { Def = line[i], Index = i, Gap = stream.PackGap,
+                        CastScale = patrol?.Cast ?? 1, Small = patrol != null && i > 0 });
                 }
             }
-            var f = new BlockFight(hero, Build(hero), line, rng, board, roomId, spawns: pack);
+            var f = new BlockFight(hero, Build(hero), line, rng, board, roomId, spawns: pack, campaign: true);
             foreach (var b in f.Line)
             {
+                if (patrol != null) b.PackLeader = monster;
                 b.ZoneId = zoneId;
                 b.RewardScale = RewardScale(hero, monster, roomId);
                 b.Tutorial = lesson;

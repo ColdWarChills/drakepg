@@ -40,6 +40,7 @@ namespace Drakepg.Tests
             Assert.Throws<System.InvalidOperationException>(() => bridge.Start(p));
             double coins = p.Gold;
             int level = p.Level;
+            Assert.AreEqual(1, level);
             var f = Clear(wood, p);
             Assert.AreEqual(p.MaxHp, f.Hero.MaxHp);
             Assert.AreEqual(0, p.Data.StatPoints);
@@ -60,14 +61,17 @@ namespace Drakepg.Tests
             Assert.IsTrue(BlockBooks.Take(p, book.Id));
             BlockBooks.Paid(p, BlockBooks.Owed(p));
             Assert.IsTrue(BlockBooks.Place(p, "frost", 1));
-            var perk = Perks.Pending(p).Options[0];
-            Assert.IsTrue(Perks.Pick(p, perk));
+            Assert.AreEqual(3, p.Level);
+            Assert.IsNull(Perks.Pending(p));
             var b = Clear(bridge, p);
             Assert.AreEqual("frost", b.Kit.Kinds[0].Id);
-            Assert.Contains(perk, b.Hero.Data.Perks);
             Assert.IsTrue(BlockBooks.Owns(b.Hero, book));
             Assert.Greater(bridge.Collect(p, b).levels, 0);
+            Assert.AreEqual(4, p.Level);
+            var perk = Perks.Pending(p).Options[0];
+            Assert.IsTrue(Perks.Pick(p, perk));
             p = SaveFile.Read(SaveFile.Write(p));
+            Assert.Contains(perk, bridge.Start(p).Hero.Data.Perks);
             Assert.Greater(p.Level, level);
             Assert.IsTrue(bridge.Cleared(p));
             Assert.IsNotNull(BlockBooks.Owed(p));
@@ -77,6 +81,7 @@ namespace Drakepg.Tests
         public void MagePerksRecognizeTheEquippedBooksAndImproveSupport()
         {
             var p = OpeningRun.NewMage();
+            p.AddXp(OpeningRun.Wood.Roster().Concat(OpeningRun.Bridge.Roster()).Sum(s => s.Def.Xp));
             var cold = Perks.WorksWith(p, Db.Perk("biting_cold"), true);
             Assert.IsTrue(cold.Blocks.Any(m => m.Id == "frost"));
             Assert.IsTrue(Perks.Pick(p, "deep_breath"));

@@ -115,7 +115,8 @@ namespace Drakepg
         public static string Hover(Player hero, BlockMove book, bool owned)
         {
             var what = book.Pattern != null ? $"Special: slots {string.Join("-", book.Pattern)}. " : "Block. ";
-            return what + book.Text + (owned ? "" : "\n" + BlockBooks.Source(hero, book));
+            if (!owned) return what + book.Text + "\n" + BlockBooks.Source(hero, book);
+            return what + book.Text + (SpellProgress.Data.Books.ContainsKey(book.Id) ? "\n" + SpellPanel.Hover(hero, book.Id) : "");
         }
     }
 }

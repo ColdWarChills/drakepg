@@ -43,6 +43,7 @@ namespace Drakepg
             }
             GameRoot.I.Go(new ResultScreen(new BattleResult
             {
+                SpellGains = battle.Spells?.Result,
                 Outcome = won ? "victory" : "defeat", MonsterName = monster.Name, Rewards = new Rewards(), Lost = clear?.Lost ?? new List<ItemGrant>(), Back = arrival,
                 Tower = new TowerOutcome { Floor = back.TowerFloor, Hunt = hunt, Twists = monster.Tower.Twists },
             }));
@@ -91,6 +92,7 @@ namespace Drakepg
                     var newSkills = blocks ? new List<string>() : player.SkillsLearnedSince(levelBefore).Select(s => s.Name).ToList();
                     var result = new BattleResult
                     {
+                        SpellGains = battle.Spells?.Result,
                         Outcome = "victory", MonsterName = monsterName, Rewards = rewards, Lost = win.Lost, LevelsGained = win.LevelsGained, NewSkills = newSkills,
                         Quests = quests, Back = backTo, Before = before, FirstKill = firstKill,
                     };
@@ -154,6 +156,7 @@ namespace Drakepg
         public static PayoutSlip Show(VisualElement root, Player player, BattleResult r, Vector2 lootFrom)
         {
             var slip = new PayoutSlip();
+            if (!string.IsNullOrEmpty(r.SpellGains)) Ui.Toast(r.SpellGains, Palette.TextGold);
             // Stacking loot (potions, hunt items) as one icon each, "x2".
             var stacks = new List<(ItemDef def, int qty)>();
             foreach (var g in r.Rewards.Items)

@@ -16551,6 +16551,484 @@
   ]
  },
  "blocks": {
+  "training": {
+   "wins": [
+    0,
+    1,
+    3,
+    6,
+    10
+   ],
+   "scale": [
+    1,
+    1.15,
+    1.3,
+    1.45,
+    1.6
+   ],
+   "pathLevel": 2,
+   "burst": 0.42,
+   "spreadTurns": 1,
+   "galeDelay": 0.9,
+   "books": {
+    "fire": {
+     "passive": {
+      "effect": "tick:burn",
+      "value": 0.25,
+      "text": "Stronger Burn ticks"
+     },
+     "paths": [
+      {
+       "effect": "blast",
+       "value": 0.45,
+       "text": "Stronger explosions and final Burn tick"
+      },
+      {
+       "effect": "vs:burn",
+       "value": 0.15,
+       "text": "More damage against burning foes"
+      }
+     ]
+    },
+    "wind": {
+     "passive": {
+      "effect": "element:wind",
+      "value": 0.12,
+      "text": "Stronger Wind hits"
+     },
+     "paths": [
+      {
+       "effect": "fan",
+       "value": 0.2,
+       "text": "Stronger Burn ticks"
+      },
+      {
+       "effect": "resist:chill",
+       "value": 0.16,
+       "text": "Less damage from chilled foes"
+      }
+     ]
+    },
+    "frost": {
+     "passive": {
+      "effect": "coldCrit",
+      "value": 0.4,
+      "text": "Harder critical hits against chilled foes"
+     },
+     "paths": [
+      {
+       "effect": "apply:chill",
+       "value": 0.12,
+       "text": "Extra chance to apply Chill"
+      },
+      {
+       "effect": "vs:chill",
+       "value": 0.15,
+       "text": "More damage against chilled foes"
+      }
+     ]
+    },
+    "support": {
+     "passive": {
+      "effect": "heal",
+      "value": 0.18,
+      "text": "More healing from spells"
+     },
+     "paths": [
+      {
+       "effect": "guard",
+       "value": 0.06,
+       "text": "Less damage from enemy hits"
+      },
+      {
+       "effect": "rally",
+       "value": 0.14,
+       "text": "More damage below half your HP"
+      }
+     ]
+    },
+    "spark": {
+     "passive": {
+      "effect": "element:energy",
+      "value": 0.12,
+      "text": "Stronger Energy hits"
+     },
+     "paths": [
+      {
+       "effect": "precision",
+       "value": 0.04,
+       "text": "Extra critical chance"
+      },
+      {
+       "effect": "opening",
+       "value": 0.2,
+       "text": "Stronger opening hit"
+      }
+     ]
+    },
+    "shadow_hex": {
+     "passive": {
+      "effect": "tick:shadow_rot",
+      "value": 0.3,
+      "text": "Stronger Shadow Rot ticks"
+     },
+     "paths": [
+      {
+       "effect": "vs:shadow_rot",
+       "value": 0.15,
+       "text": "More damage against rotting foes"
+      },
+      {
+       "effect": "resist:shadow_rot",
+       "value": 0.16,
+       "text": "Less damage from rotting foes"
+      }
+     ]
+    },
+    "sunburst": {
+     "passive": {
+      "effect": "precision",
+      "value": 0.04,
+      "text": "Extra critical chance"
+     },
+     "paths": [
+      {
+       "effect": "critical",
+       "value": 0.12,
+       "text": "Harder critical hits"
+      },
+      {
+       "effect": "element:light",
+       "value": 0.12,
+       "text": "Stronger Light hits"
+      }
+     ]
+    },
+    "strike": {
+     "passive": {
+      "effect": "vs:shock",
+      "value": 0.15,
+      "text": "More damage against shocked foes"
+     },
+     "paths": [
+      {
+       "effect": "opening",
+       "value": 0.2,
+       "text": "Stronger opening hit"
+      },
+      {
+       "effect": "apply:shock",
+       "value": 0.12,
+       "text": "Extra chance to apply Shock"
+      }
+     ]
+    },
+    "guard": {
+     "passive": {
+      "effect": "resist:weaken",
+      "value": 0.16,
+      "text": "Less damage from weakened foes"
+     },
+     "paths": [
+      {
+       "effect": "guard",
+       "value": 0.06,
+       "text": "Less damage from enemy hits"
+      },
+      {
+       "effect": "vs:weaken",
+       "value": 0.15,
+       "text": "More damage against weakened foes"
+      }
+     ]
+    },
+    "shout": {
+     "passive": {
+      "effect": "opening",
+      "value": 0.2,
+      "text": "Stronger opening hit"
+     },
+     "paths": [
+      {
+       "effect": "rally",
+       "value": 0.14,
+       "text": "More damage below half your HP"
+      },
+      {
+       "effect": "critical",
+       "value": 0.12,
+       "text": "Harder critical hits"
+      }
+     ]
+    },
+    "sunder": {
+     "passive": {
+      "effect": "vs:expose",
+      "value": 0.15,
+      "text": "More damage against exposed foes"
+     },
+     "paths": [
+      {
+       "effect": "finish",
+       "value": 0.12,
+       "text": "More damage below half enemy HP"
+      },
+      {
+       "effect": "resist:expose",
+       "value": 0.16,
+       "text": "Less damage from exposed foes"
+      }
+     ]
+    },
+    "bash": {
+     "passive": {
+      "effect": "guard",
+      "value": 0.06,
+      "text": "Less damage from enemy hits"
+     },
+     "paths": [
+      {
+       "effect": "opening",
+       "value": 0.2,
+       "text": "Stronger opening hit"
+      },
+      {
+       "effect": "precision",
+       "value": 0.04,
+       "text": "Extra critical chance"
+      }
+     ]
+    },
+    "rend": {
+     "passive": {
+      "effect": "tick:bleed",
+      "value": 0.25,
+      "text": "Stronger Bleed ticks"
+     },
+     "paths": [
+      {
+       "effect": "vs:bleed",
+       "value": 0.15,
+       "text": "More damage against bleeding foes"
+      },
+      {
+       "effect": "finish",
+       "value": 0.12,
+       "text": "More damage below half enemy HP"
+      }
+     ]
+    },
+    "iron_skin": {
+     "passive": {
+      "effect": "ward",
+      "value": 0.14,
+      "text": "Less damage below half your HP"
+     },
+     "paths": [
+      {
+       "effect": "heal",
+       "value": 0.18,
+       "text": "More healing from spells"
+      },
+      {
+       "effect": "rally",
+       "value": 0.14,
+       "text": "More damage below half your HP"
+      }
+     ]
+    },
+    "rally": {
+     "passive": {
+      "effect": "rally",
+      "value": 0.14,
+      "text": "More damage below half your HP"
+     },
+     "paths": [
+      {
+       "effect": "heal",
+       "value": 0.18,
+       "text": "More healing from spells"
+      },
+      {
+       "effect": "guard",
+       "value": 0.06,
+       "text": "Less damage from enemy hits"
+      }
+     ]
+    },
+    "poison": {
+     "passive": {
+      "effect": "tick:poison",
+      "value": 0.25,
+      "text": "Stronger Poison ticks"
+     },
+     "paths": [
+      {
+       "effect": "vs:poison",
+       "value": 0.15,
+       "text": "More damage against poisoned foes"
+      },
+      {
+       "effect": "apply:poison",
+       "value": 0.12,
+       "text": "Extra chance to apply Poison"
+      }
+     ]
+    },
+    "cut": {
+     "passive": {
+      "effect": "vs:poison",
+      "value": 0.15,
+      "text": "More damage against poisoned foes"
+     },
+     "paths": [
+      {
+       "effect": "finish",
+       "value": 0.12,
+       "text": "More damage below half enemy HP"
+      },
+      {
+       "effect": "critical",
+       "value": 0.12,
+       "text": "Harder critical hits"
+      }
+     ]
+    },
+    "trick": {
+     "passive": {
+      "effect": "critical",
+      "value": 0.12,
+      "text": "Harder critical hits"
+     },
+     "paths": [
+      {
+       "effect": "guard",
+       "value": 0.06,
+       "text": "Less damage from enemy hits"
+      },
+      {
+       "effect": "precision",
+       "value": 0.04,
+       "text": "Extra critical chance"
+      }
+     ]
+    },
+    "bandage": {
+     "passive": {
+      "effect": "heal",
+      "value": 0.18,
+      "text": "More healing from spells"
+     },
+     "paths": [
+      {
+       "effect": "ward",
+       "value": 0.14,
+       "text": "Less damage below half your HP"
+      },
+      {
+       "effect": "dots",
+       "value": 0.18,
+       "text": "Stronger damage over time"
+      }
+     ]
+    },
+    "knives": {
+     "passive": {
+      "effect": "precision",
+      "value": 0.04,
+      "text": "Extra critical chance"
+     },
+     "paths": [
+      {
+       "effect": "vs:bleed",
+       "value": 0.15,
+       "text": "More damage against bleeding foes"
+      },
+      {
+       "effect": "opening",
+       "value": 0.2,
+       "text": "Stronger opening hit"
+      }
+     ]
+    },
+    "expose": {
+     "passive": {
+      "effect": "vs:expose",
+      "value": 0.15,
+      "text": "More damage against exposed foes"
+     },
+     "paths": [
+      {
+       "effect": "precision",
+       "value": 0.04,
+       "text": "Extra critical chance"
+      },
+      {
+       "effect": "resist:expose",
+       "value": 0.16,
+       "text": "Less damage from exposed foes"
+      }
+     ]
+    },
+    "hemorrhage": {
+     "passive": {
+      "effect": "dots",
+      "value": 0.18,
+      "text": "Stronger damage over time"
+     },
+     "paths": [
+      {
+       "effect": "vs:bleed",
+       "value": 0.15,
+       "text": "More damage against bleeding foes"
+      },
+      {
+       "effect": "rally",
+       "value": 0.14,
+       "text": "More damage below half your HP"
+      }
+     ]
+    },
+    "assassinate": {
+     "passive": {
+      "effect": "finish",
+      "value": 0.12,
+      "text": "More damage below half enemy HP"
+     },
+     "paths": [
+      {
+       "effect": "vs:marked",
+       "value": 0.15,
+       "text": "More damage against marked foes"
+      },
+      {
+       "effect": "critical",
+       "value": 0.12,
+       "text": "Harder critical hits"
+      }
+     ]
+    },
+    "sand_toss": {
+     "passive": {
+      "effect": "resist:blind",
+      "value": 0.16,
+      "text": "Less damage from blinded foes"
+     },
+     "paths": [
+      {
+       "effect": "vs:blind",
+       "value": 0.15,
+       "text": "More damage against blinded foes"
+      },
+      {
+       "effect": "guard",
+       "value": 0.06,
+       "text": "Less damage from enemy hits"
+      }
+     ]
+    }
+   }
+  },
   "links": {
    "thornheart_blade": {
     "rule": "relay",
@@ -18018,6 +18496,37 @@
    "smallHit": 0.5,
    "stagger": 0.19,
    "approach": 1.85,
+   "patrols": {
+    "thornwood": {
+     "hp": 2,
+     "cast": 0.52,
+     "followers": [
+      "mossling",
+      "thornback_boar",
+      "mossling"
+     ]
+    },
+    "thornwood_deep": {
+     "hp": 1.65,
+     "cast": 0.5,
+     "followers": [
+      "ash_imp",
+      "barkshell_beetle",
+      "bramble_bandit",
+      "ash_imp"
+     ]
+    },
+    "bramble_hideout": {
+     "hp": 1.75,
+     "cast": 0.48,
+     "followers": [
+      "thornback_boar",
+      "bramble_bandit",
+      "thornback_boar",
+      "bramble_bandit"
+     ]
+    }
+   },
    "quickGather": 0.42,
    "zoom": 0.76,
    "heroX": 202,
@@ -18067,8 +18576,8 @@
      "name": "Thornwood",
      "art": "bg_wave_wood",
      "seed": 556,
-     "cast": 0.65,
-     "hit": 1.35,
+     "cast": 0.76,
+     "hit": 0.78,
      "start": 3,
      "hand": [
       1,
@@ -18086,14 +18595,14 @@
         "hedge_pixie"
        ],
        "hps": [
-        5,
-        5,
-        5
+        9,
+        12,
+        14
        ]
       },
       {
        "big": "thornback_boar",
-       "hp": 290
+       "hp": 150
       },
       {
        "small": [
@@ -18109,7 +18618,7 @@
       },
       {
        "big": "bramble_bandit",
-       "hp": 290
+       "hp": 165
       },
       {
        "small": [
@@ -18125,7 +18634,7 @@
       },
       {
        "big": "barkshell_beetle",
-       "hp": 300
+       "hp": 175
       },
       {
        "small": [
@@ -18135,19 +18644,19 @@
         "hedge_pixie"
        ],
        "hps": [
-        44,
         30,
-        44,
-        30
+        24,
+        30,
+        24
        ]
       },
       {
        "big": "thornback_boar",
-       "hp": 320
+       "hp": 185
       },
       {
        "big": "bramble_bandit",
-       "hp": 340
+       "hp": 200
       }
      ]
     },
@@ -18155,8 +18664,8 @@
      "name": "The bridge",
      "art": "bg_wave_bridge",
      "seed": 811,
-     "cast": 0.55,
-     "hit": 1.6,
+     "cast": 0.62,
+     "hit": 1.18,
      "start": 3,
      "hand": [
       1,
@@ -18181,7 +18690,7 @@
       },
       {
        "big": "bramble_bandit",
-       "hp": 320
+       "hp": 215
       },
       {
        "small": [
@@ -18197,7 +18706,7 @@
       },
       {
        "big": "thornback_boar",
-       "hp": 340
+       "hp": 230
       },
       {
        "small": [
@@ -18213,7 +18722,7 @@
       },
       {
        "big": "barkshell_beetle",
-       "hp": 340
+       "hp": 245
       },
       {
        "small": [
@@ -18231,11 +18740,11 @@
       },
       {
        "big": "hedge_troll",
-       "hp": 390
+       "hp": 275
       },
       {
        "big": "bramble_bandit",
-       "hp": 390
+       "hp": 265
       }
      ]
     }

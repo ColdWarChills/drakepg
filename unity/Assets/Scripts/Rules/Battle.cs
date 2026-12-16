@@ -124,6 +124,9 @@ namespace Drakepg.Rules
         /// the right edge (BlockFight), so nothing dies unseen.</summary>
         public double Floor;
         public Rewards Rewards;
+        public SpellProgress Spells { get; internal set; }
+
+        public void EquipTurnBooks() => Spells = new SpellProgress(Player, BlockBooks.Kinds(Player));
         /// <summary>How the fight went (the Defeated card).</summary>
         public readonly FightRecap Recap = new FightRecap();
         public double RewardScale = 1;
@@ -265,7 +268,8 @@ namespace Drakepg.Rules
         public double SkillPower(SkillDef skill) => skill.Power * (Matched(skill) ? 1 + B.Books.Match : 1);
 
         /// <summary>HP a heal skill restores before the cap at max HP.</summary>
-        public double HealAmount(SkillDef skill) => JsMath.Round((Player.MaxHp * skill.Power + Player.Stats.Int) * (1 + Player.HealBonus));
+        public double HealAmount(SkillDef skill) => JsMath.Round((Player.MaxHp * skill.Power + Player.Stats.Int) *
+            (1 + Player.HealBonus + (Spells?.Bonus("heal") ?? 0)));
 
         /// <summary>MP a mana skill restores before the cap at max MP.</summary>
         public double ManaAmount(SkillDef skill) => JsMath.Round(Player.MaxMp * skill.Power);
@@ -684,6 +688,7 @@ namespace Drakepg.Rules
                 if (s.Tick > 0)
                 {
                     var (mult, effect) = ElementMultiplier(side, s.Element);
+                    if (side == "enemy" && s.Def.Id == "burn" && s.Turns == 1) mult *= 1 + (Spells?.Bonus("blast") ?? 0);
                     if (mult < 0)
                     {
                         var heal = HealSide(side, Math.Max(1, JsMath.Round(s.Tick * -mult)));
@@ -779,6 +784,7 @@ namespace Drakepg.Rules
                 events.Add(new BattleEvent { Kind = "defeated", Side = "enemy" });
                 State = "victory";
                 Rewards = RollRewards();
+                Spells?.Award(Player, !(rng is BlockDice));
                 if (gritBoss) grit.Remove(id);
                 return true;
             }
@@ -852,7 +858,8 @@ namespace Drakepg.Rules
             // The hero's perks work on what he puts on the enemy: more odds (not Freeze, which has its own rule), more turns, bigger ticks.
             var onEnemy = source == "player" && target == "enemy";
             var baseOdds = a.Chance ?? 1;
-            var odds = def.Freeze && source == "player" ? FreezeChance(type, baseOdds) : onEnemy ? Math.Min(1, baseOdds + Player.ApplyBonus(def.Id)) : baseOdds;
+            var odds = def.Freeze && source == "player" ? FreezeChance(type, baseOdds) : onEnemy ?
+                Math.Min(1, baseOdds + Player.ApplyBonus(def.Id) + (Spells?.Bonus("apply:" + def.Id) ?? 0)) : baseOdds;
             if (!rng.Chance(odds)) return;
             // Bosses that shrug off stuns shrug off Freeze too.
             var immune = Enemy.Def.Immune ?? new List<string>();
@@ -862,7 +869,9 @@ namespace Drakepg.Rules
                 return;
             }
             var weakPct = target == "enemy" && def.Id == "poison" ? (Enemy.Def.WeakTo?.Poison ?? 0) : 0;
-            var tick = def.Dot != null ? Math.Max(1, JsMath.Round(BaseHit(source, type) * def.Dot.Power * (1 + weakPct / 100) * (onEnemy ? 1 + Player.DotBonus : 1))) : 0;
+            double extra = onEnemy && Spells != null ? Spells.Bonus("tick:" + def.Id) + Spells.Bonus("dots") +
+                (def.Id == "burn" ? Spells.Bonus("fan") : 0) : 0;
+            var tick = def.Dot != null ? Math.Max(1, JsMath.Round(BaseHit(source, type) * def.Dot.Power * (1 + weakPct / 100) * (onEnemy ? 1 + Player.DotBonus + extra : 1))) : 0;
             var turns = onEnemy ? a.Turns + (int)Player.TurnsBonus(def.Id) : a.Turns;
             var dotElement = def.Dot?.Element == "weapon" ? element : def.Dot?.Element;
             var fresh = target == source;
@@ -1020,10 +1029,11 @@ namespace Drakepg.Rules
             var range = RollOf(source);
             double damage = RawHit(source, damageType, rng.RandInt((int)range[0], (int)range[1]), power);
 
-            var gearCrit = source == "player" ? Player.CritBonus : 0;
+            var gearCrit = source == "player" ? Player.CritBonus + (Spells?.Bonus("precision") ?? 0) : 0;
             var critChance = B.BaseCritChance + atk.Dex * B.CritPerDex + Mod(source, "critChance") + critBonus + gearCrit;
             var crit = rng.Chance(critChance);
             if (crit) damage *= B.CritMultiplier;
+            if (Spells != null) damage *= Spells.Hit(this, source == "player", element, crit, !openerSpent);
 
             // Checked at each hit against the enemy's statuses right now (a multi-hit skill checks every hit).
             var fed = source == "player" && payoff != null && (paid || effects["enemy"].Any(s => s.Def.Id == payoff.Status)) ? payoff : null;
@@ -1061,9 +1071,11 @@ namespace Drakepg.Rules
             return result;
         }
 
+        // A mixed pack pays for the encounter that started it, whichever foe drops last.
+        internal MonsterDef PackLeader;
         Rewards RollRewards()
         {
-            var m = Enemy.Def;
+            var m = PackLeader ?? Enemy.Def;
             // Tower floors pay through the tower (first clears), not per fight.
             if (m.Tower != null) return new Rewards { Xp = 0, Gold = 0 };
             var source = m.Boss ? "boss" : m.Elite != null ? "elite" : m.ChestLoot ? "chest" : "mob";

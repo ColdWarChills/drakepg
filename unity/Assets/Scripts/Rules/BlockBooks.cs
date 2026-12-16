@@ -9,6 +9,7 @@ namespace Drakepg.Rules
     {
         /// <summary>Books kept from a pick of three: kind and Special ids of his class. The start and the sure sources are not listed.</summary>
         public List<string> Found = new List<string>();
+        public Dictionary<string, SpellRecord> Progress = new Dictionary<string, SpellRecord>();
         /// <summary>The kinds in slots 1 to 3; empty: his class's starting three.</summary>
         public List<string> Kinds = new List<string>();
         /// <summary>The Special he carries; null: his class's starting one.</summary>
@@ -332,6 +333,7 @@ namespace Drakepg.Rules
             }
             if (raw?.Kinds != null && ValidKinds(hero, raw.Kinds)) clean.Kinds = new List<string>(raw.Kinds);
             if (raw?.Special != null && !IsKind(hero.Data.ClassId, raw.Special) && Owns(hero, raw.Special)) clean.Special = raw.Special;
+            SpellProgress.Restore(hero, raw?.Progress);
             return clean;
         }
     }

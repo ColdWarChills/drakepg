@@ -736,11 +736,13 @@ namespace Drakepg
             Ui.Text(card, 280, 102, result, 22, Felt.Text, true, .5f, .5f);
             string level = reward.levels > 0 ? $"Level up!   {campaign.Level}" : $"Level {campaign.Level}";
             Ui.Text(card, 280, 145, $"{level}     ·     {campaign.Data.Xp} / {campaign.XpNeeded} XP     ·     {f.Real:0.0}s", 20, Felt.Text, true, .5f, .5f);
+            string spells = f.Battle.Spells?.Result;
+            if (!string.IsNullOrEmpty(spells)) Ui.Text(card, 280, 181, spells, 18, Felt.Gold, true, .5f, .5f);
             string hint = !saved ? "Save failed. Return to town to save again." :
-                first && stage == OpeningRun.Wood ? "Set your blocks in town, then take on the bridge." :
-                first ? "Talk to Elder Maren in town for quests." :
+                first && stage == OpeningRun.Wood ? "In town, open Blocks and choose your spell paths." :
+                first ? "Choose a perk in town and meet Elder Maren." :
                 $"Triples  {f.Runs[3]}     ·     Gold plays  {f.LinksUsed}     ·     Timed blocks  {f.Clean}";
-            Ui.Text(card, 280, 198, hint, 18, Felt.TextDim, false, .5f, .5f);
+            Ui.Text(card, 280, 216, hint, 18, Felt.TextDim, false, .5f, .5f);
             Button(card, 151, 274, f.Won ? "Replay" : ExitLabel, () => { if (f.Won) Replay(stage); else LeaveStage(); }, 212, false);
             Button(card, 409, 274, f.Won ? ExitLabel : "Retry", () => { if (f.Won) LeaveStage(); else Replay(stage); }, 212);
         }

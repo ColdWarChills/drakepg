@@ -69,6 +69,7 @@ namespace Drakepg
     /// <summary>The result screen's input (ResultSceneData).</summary>
     public class BattleResult
     {
+        public string SpellGains;
         /// <summary>victory or defeat.</summary>
         public string Outcome;
         public string MonsterName;

@@ -10,10 +10,12 @@ namespace Drakepg
     public static class Saves
     {
         const string OriginalKey = "drakepg.save";
-        const string MageKey = "drakepg.mage";
+        const string PreviousMageKey = "drakepg.mage";
+        const string MageKey = "drakepg.mage.spells";
         static string Key = OriginalKey;
         public static bool HasMage => PlayerPrefs.HasKey(MageKey);
-        public static void SelectMage(bool mage) => Key = mage ? MageKey : OriginalKey;
+        public static bool HasPreviousMage => PlayerPrefs.HasKey(PreviousMageKey);
+        public static void SelectMage(bool mage, bool previous = false) => Key = !mage ? OriginalKey : previous ? PreviousMageKey : MageKey;
         const string StoryKey = "drakepg.storyText";
         const string MuteKey = "drakepg.muted";
         const string SpeedKey = "drakepg.battleSpeed";

@@ -30,6 +30,7 @@ namespace Drakepg.Rules
             public bool Small;
             /// <summary>Seconds after the one before it sets out (its pack's gap, or the stream's Every for a new group).</summary>
             public double Gap;
+            public double CastScale = 1;
             /// <summary>Its place in the roster (0 the first).</summary>
             public int Index;
         }
@@ -71,9 +72,8 @@ namespace Drakepg.Rules
 
         public static Player NewMage()
         {
-            var hero = BlockFight.Starter("mage");
-            // The starter leaves points for test builds. Use the same class plan as a saved hero.
-            hero.PlaceStatPoints();
+            var hero = Player.CreateNew(Db.Class("mage").Name, "mage");
+            hero.Data.Equipment["body"] = hero.MakeGear(hero.ClassDef.Armor);
             hero.Data.Equipment["weapon"] = hero.MakeGear("heartwood_staff");
             var book = BlockBooks.Find("mage", "frost");
             if (!BlockBooks.Owns(hero, book)) BlockBooks.State(hero).Found.Add(book.Id);
@@ -91,6 +91,8 @@ namespace Drakepg.Rules
             if (player != null && this == Bridge && !Wood.Cleared(player))
                 throw new InvalidOperationException("Clear Thornwood first.");
             var hero = player == null ? NewMage() : SaveFile.Read(SaveFile.Write(player));
+            // A standalone bridge preview starts at the same level as a first clear of the woods.
+            if (player == null && this == Bridge) hero.AddXp(Wood.Roster().Sum(s => s.Def.Xp));
             hero.RestoreFull();
             var roster = Roster();
             var chain = roster.ConvertAll(x => x.Def);
@@ -104,6 +106,7 @@ namespace Drakepg.Rules
             if (fight.RunStage != this || !fight.Won || Cleared(hero) || (this == Bridge && !Wood.Cleared(hero)))
                 return default;
             hero.Data.Prizes.Add("opening:" + Key);
+            fight.Battle.Spells?.Award(hero);
             double xp = fight.Chain.Sum(m => m.Xp);
             double gold = JsMath.Round(fight.Chain.Sum(m => (m.Gold[0] + m.Gold[1]) / 2));
             int levels = hero.AddXp(xp);

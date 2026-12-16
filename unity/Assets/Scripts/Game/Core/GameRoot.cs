@@ -88,9 +88,11 @@ namespace Drakepg
             if (!BootSplash.Begin(() => StartCoroutine(TitleNextFrame()))) Go(new TitleScreen(), 0);
         }
 
-        public void PlayMage()
+        public void PlayMage() => PlayMage(false);
+
+        public void PlayMage(bool previous)
         {
-            Saves.SelectMage(true);
+            Saves.SelectMage(true, previous);
             var hero = Saves.Load();
             if (hero == null && Saves.HasSave)
             {

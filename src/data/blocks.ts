@@ -18,7 +18,56 @@ const exposed = { status: 'expose', bonus: 0.5 };
 const loop = 0.5;
 // The warrior's loop: Strike sets Shock, Guard pays on it; Guard's run of 3 sets Weaken, Strike pays on it.
 const warloop = 0.5;
+// Each generated kind has a passive and a choice of two additional effects.
+// A path belongs to the spell, even after it moves to a different slot.
+const gift = (effect: string, value: number, text: string) => ({ effect, value, text });
+const lesson = (passive: ReturnType<typeof gift>, left: ReturnType<typeof gift>, right: ReturnType<typeof gift>) =>
+  ({ passive, paths: [left, right] });
+const opening = gift('opening', .2, 'Stronger opening hit');
+const finish = gift('finish', .12, 'More damage below half enemy HP');
+const heal = gift('heal', .18, 'More healing from spells');
+const guard = gift('guard', .06, 'Less damage from enemy hits');
+const critical = gift('critical', .12, 'Harder critical hits');
+const precision = gift('precision', .04, 'Extra critical chance');
+const rally = gift('rally', .14, 'More damage below half your HP');
+const dots = gift('dots', .18, 'Stronger damage over time');
+const vs = (status: string, name: string) => gift('vs:' + status, .15, 'More damage against ' + name + ' foes');
+const resist = (status: string, name: string) => gift('resist:' + status, .16, 'Less damage from ' + name + ' foes');
+const apply = (status: string, name: string) => gift('apply:' + status, .12, 'Extra chance to apply ' + name);
+const element = (id: string, name: string) => gift('element:' + id, .12, 'Stronger ' + name + ' hits');
+const training = {
+  wins: [0, 1, 3, 6, 10], scale: [1, 1.15, 1.3, 1.45, 1.6], pathLevel: 2,
+  // Burst damage is a share of a normal hit. Wind carries effects between foes in a pack.
+  burst: .42, spreadTurns: 1, galeDelay: .9,
+  books: {
+    fire: lesson(gift('tick:burn', .25, 'Stronger Burn ticks'), gift('blast', .45, 'Stronger explosions and final Burn tick'), vs('burn', 'burning')),
+    wind: lesson(element('wind', 'Wind'), gift('fan', .20, 'Stronger Burn ticks'), resist('chill', 'chilled')),
+    frost: lesson(gift('coldCrit', .4, 'Harder critical hits against chilled foes'), apply('chill', 'Chill'), vs('chill', 'chilled')),
+    support: lesson(heal, guard, rally),
+    spark: lesson(element('energy', 'Energy'), precision, opening),
+    shadow_hex: lesson(gift('tick:shadow_rot', .3, 'Stronger Shadow Rot ticks'), vs('shadow_rot', 'rotting'), resist('shadow_rot', 'rotting')),
+    sunburst: lesson(precision, critical, element('light', 'Light')),
+    strike: lesson(vs('shock', 'shocked'), opening, apply('shock', 'Shock')),
+    guard: lesson(resist('weaken', 'weakened'), guard, vs('weaken', 'weakened')),
+    shout: lesson(opening, rally, critical),
+    sunder: lesson(vs('expose', 'exposed'), finish, resist('expose', 'exposed')),
+    bash: lesson(guard, opening, precision),
+    rend: lesson(gift('tick:bleed', .25, 'Stronger Bleed ticks'), vs('bleed', 'bleeding'), finish),
+    iron_skin: lesson(gift('ward', .14, 'Less damage below half your HP'), heal, rally),
+    rally: lesson(rally, heal, guard),
+    poison: lesson(gift('tick:poison', .25, 'Stronger Poison ticks'), vs('poison', 'poisoned'), apply('poison', 'Poison')),
+    cut: lesson(vs('poison', 'poisoned'), finish, critical),
+    trick: lesson(critical, guard, precision),
+    bandage: lesson(heal, gift('ward', .14, 'Less damage below half your HP'), dots),
+    knives: lesson(precision, vs('bleed', 'bleeding'), opening),
+    expose: lesson(vs('expose', 'exposed'), precision, resist('expose', 'exposed')),
+    hemorrhage: lesson(dots, vs('bleed', 'bleeding'), rally),
+    assassinate: lesson(finish, vs('marked', 'marked'), critical),
+    sand_toss: lesson(resist('blind', 'blinded'), vs('blind', 'blinded'), guard),
+  },
+};
 export const BLOCKS = {
+  training,
   // Main-hand relics. A gold single resolves at full strength but costs one physical block.
   // BlockFight.Links checks the row *before* removal. Hints also appear on the loot card.
   links: {
@@ -321,6 +370,12 @@ export const BLOCKS = {
     drop: 0.5, counter: 2, cap: 5, least: 3, every: 1.65, packGap: 0.32, small: 0.88, smallHit: 0.5,
     // Seconds between the first swings of identical monsters setting out together, and time to reach the hero.
     stagger: 0.19, approach: 1.85,
+    // After the opening, a regular encounter here brings local followers. Only the original pays.
+    patrols: {
+      thornwood: { hp: 2, cast: .52, followers: ['mossling', 'thornback_boar', 'mossling'] },
+      thornwood_deep: { hp: 1.65, cast: .5, followers: ['ash_imp', 'barkshell_beetle', 'bramble_bandit', 'ash_imp'] },
+      bramble_hideout: { hp: 1.75, cast: .48, followers: ['thornback_boar', 'bramble_bandit', 'thornback_boar', 'bramble_bandit'] },
+    },
     // Staff wind-up on a quick follow-up, as a fraction of the full animation.
     quickGather: 0.42,
     // The camera shows more road while the HUD stays at full size. Keep the mage and road at these screen coordinates.
@@ -332,36 +387,34 @@ export const BLOCKS = {
     // A small one casts in `smallCast` of the time. A healthy big one never holds the next pack back.
     spare: true, floor: 1, unseen: 0.5, bigs: 2, smallCast: 0.6,
     reach: { through: [1, 0.6, 0.35, 0.25, 0.2], far: [[1], [1, 0.5], [1, 0.5, 0.5]], farSpecial: [1, 1, 1, 1, 1] },
-    // HP steps for the small ones, from the mage's measured damage (OpeningReport.Damage): the opening pack falls to one
-    // block's front hit; mid packs survive a single and fall to a pair; late packs (and the bridge's) survive a pair, a
-    // spill or a through share and need a triple or two plays.
+    // The first mage is level 1. The bridge follows the XP from a first Thornwood clear.
     stages: {
       wood: {
-        name: 'Thornwood', art: 'bg_wave_wood', seed: 556, cast: 0.65, hit: 1.35, start: 3, hand: [1, 1, 2, 1, 3, 2],
+        name: 'Thornwood', art: 'bg_wave_wood', seed: 556, cast: 0.76, hit: 0.78, start: 3, hand: [1, 1, 2, 1, 3, 2],
         roster: [
-          { small: ['hedge_pixie', 'hedge_pixie', 'hedge_pixie'], hps: [5, 5, 5] },
-          { big: 'thornback_boar', hp: 290 },
+          { small: ['hedge_pixie', 'hedge_pixie', 'hedge_pixie'], hps: [9, 12, 14] },
+          { big: 'thornback_boar', hp: 150 },
           { small: ['mossling', 'mossling', 'mossling'], hps: [18, 18, 18] },
-          { big: 'bramble_bandit', hp: 290 },
+          { big: 'bramble_bandit', hp: 165 },
           { small: ['hedge_pixie', 'mossling', 'hedge_pixie'], hps: [14, 18, 14] },
-          { big: 'barkshell_beetle', hp: 300 },
-          { small: ['mossling', 'hedge_pixie', 'mossling', 'hedge_pixie'], hps: [44, 30, 44, 30] },
-          { big: 'thornback_boar', hp: 320 },
-          { big: 'bramble_bandit', hp: 340 },
+          { big: 'barkshell_beetle', hp: 175 },
+          { small: ['mossling', 'hedge_pixie', 'mossling', 'hedge_pixie'], hps: [30, 24, 30, 24] },
+          { big: 'thornback_boar', hp: 185 },
+          { big: 'bramble_bandit', hp: 200 },
         ],
       },
       bridge: {
-        name: 'The bridge', art: 'bg_wave_bridge', seed: 811, cast: 0.55, hit: 1.6, start: 3, hand: [1, 1, 2, 1, 3, 2],
+        name: 'The bridge', art: 'bg_wave_bridge', seed: 811, cast: 0.62, hit: 1.18, start: 3, hand: [1, 1, 2, 1, 3, 2],
         roster: [
           { small: ['hedge_pixie', 'hedge_pixie', 'mossling'], hps: [14, 14, 18] },
-          { big: 'bramble_bandit', hp: 320 },
+          { big: 'bramble_bandit', hp: 215 },
           { small: ['ash_imp', 'ash_imp', 'ash_imp'], hps: [15, 15, 15] },
-          { big: 'thornback_boar', hp: 340 },
+          { big: 'thornback_boar', hp: 230 },
           { small: ['mossling', 'hedge_pixie', 'mossling'], hps: [44, 30, 44] },
-          { big: 'barkshell_beetle', hp: 340 },
+          { big: 'barkshell_beetle', hp: 245 },
           { small: ['ash_imp', 'hedge_pixie', 'ash_imp', 'mossling'], hps: [34, 34, 34, 46] },
-          { big: 'hedge_troll', hp: 390 },
-          { big: 'bramble_bandit', hp: 390 },
+          { big: 'hedge_troll', hp: 275 },
+          { big: 'bramble_bandit', hp: 265 },
         ],
       },
     },

@@ -78,6 +78,8 @@ namespace Drakepg
             row.Add(options);
             if (quit != null) row.Add(quit);
             row.Add(mage);
+            if (Saves.HasPreviousMage)
+                row.Add(new UiButton(Root, 152, 660, "Previous mage", () => GameRoot.I.PlayMage(true), 250, 44, 18));
             row.Add(trial);
             UiKeys.MakeRow(row, hasSave ? 1 : 0);
             Ui.Text(Root, cx, Design.Height - 30, "v0.8 · Chapter 3 · Unity", 16, Palette.TextDim, ax: 0.5f, ay: 0.5f);

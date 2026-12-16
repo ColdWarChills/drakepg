@@ -166,7 +166,8 @@ namespace Drakepg.Rules
 
         /// <summary>A chain of monsters fought one after another by this hero (HP and potions are on the Player).</summary>
         public BlockFight(Player hero, BlockBuild build, IReadOnlyList<MonsterDef> chain, IRng rolls = null,
-            bool board = false, string room = null, OpeningRun openingRun = null, IReadOnlyList<OpeningRun.Spawn> spawns = null)
+            bool board = false, string room = null, OpeningRun openingRun = null, IReadOnlyList<OpeningRun.Spawn> spawns = null,
+            bool campaign = false)
         {
             if (chain == null || chain.Count == 0) throw new ArgumentException("A block fight needs a monster");
             Board = board;
@@ -184,6 +185,7 @@ namespace Drakepg.Rules
                 for (int n = 0; n < build.Bag[s]; n++) slots.Add(s + 1);
             bag = slots.ToArray();
             Battle = new Battle(hero, chain[0], new BlockDice(rng));
+            if (campaign || openingRun != null) Battle.Spells = new SpellProgress(hero, build.Kinds.Select(m => m.Id));
             line.Add(Battle);
             nextIn = 1;
             if (!Crowd) Fill(false);
@@ -345,6 +347,7 @@ namespace Drakepg.Rules
             // Presses can overlap. Spending the last tile leaves the draw clock alone.
             Lock = FastHand ? 0 : Rules.Hands;
             int n = size - 1;
+            if (!special) Battle.Spells?.Used(move.Id);
             bool big = special || size == 3;
             bool flow = big && !Slowed;
             var w = Kit.Weapon;
@@ -384,7 +387,7 @@ namespace Drakepg.Rules
             foreach (var b in touched) touches[b] = (touches.TryGetValue(b, out int tn) ? tn : 0) + 1;
             touched.Clear();
             if (move.Heal != null && move.Heal[n] > 0)
-                Heal(JsMath.Round(Hero.MaxHp * move.Heal[n] * scale * (1 + Hero.HealBonus)), move.Name);
+                Heal(JsMath.Round(Hero.MaxHp * move.Heal[n] * scale * (1 + Hero.HealBonus + (Battle.Spells?.Bonus("heal") ?? 0))), move.Name);
             if (move.Guard != null) { Guard = Rules.GuardTime; GuardFactor = move.Guard[n]; }
             if (big && move.Shield) Shield = Rules.Shield;
             int first = Events.Count;
@@ -392,6 +395,7 @@ namespace Drakepg.Rules
             if (move.Status != null && (move.Odds == null || move.Odds[n] > 0))
                 Apply(targets, new Apply { Status = move.Status, Self = move.Self, Turns = move.Turns[n], Chance = move.Odds?[n] }, move.Element);
             if (move.Extra != null) Apply(targets, move.Extra, move.Element);
+            WindEffects(move, first);
             Track(first);
             if (move.Delay != null && move.Delay[n] > 0 && Enemy.Hp > 0 && !Walking && Unshaken(move.Name, move.Id))
             {
@@ -583,7 +587,8 @@ namespace Drakepg.Rules
             double duration = def.Tower != null && move.Heal > 0 ? encounter.Cast :
                 encounter.Moves.TryGetValue(move.Name, out double time) ? time :
                 move.Windup != null || move.Power == 0 ? Rules.QuickCast : encounter.Cast;
-            return RunStage == null ? duration : duration * RunStage.Def.Cast * (IsSmall(def) ? Stream.SmallCast : 1);
+            if (RunStage != null) return duration * RunStage.Def.Cast * (IsSmall(def) ? Stream.SmallCast : 1);
+            return spawnOf.TryGetValue(def, out var spawn) ? duration * spawn.CastScale : duration;
         }
 
         void StartCast() => CastTime = CastLength(Battle);
@@ -690,6 +695,8 @@ namespace Drakepg.Rules
                 { ZoneId = Battle.ZoneId, RewardScale = Battle.RewardScale, Tutorial = Battle.Tutorial, NoMana = Battle.NoMana };
             held[b] = b.BlockHold();
             b.BlockShare(Battle);
+            b.Spells = Battle.Spells;
+            b.PackLeader = Battle.PackLeader;
             line.Add(b);
             // The opening: one setting out once the fight runs is past the right edge for Stream.Unseen s (the start's line
             // stands on screen from the first frame).
@@ -760,6 +767,7 @@ namespace Drakepg.Rules
         bool Fell()
         {
             if (Won) return false;
+            BurningDeaths();
             bool any = false;
             for (int i = line.Count - 1; i >= 1; i--)
             {
@@ -890,7 +898,10 @@ namespace Drakepg.Rules
                     {
                         cause = "tick";
                         double before = b.Enemy.Hp;
-                        var e = b.BlockTick(c.Side, c.Status, c.Side == "enemy" && c.Status.Element == null ? Plain(b, null) : 1);
+                        double scale = c.Side == "enemy" && c.Status.Element == null ? Plain(b, null) : 1;
+                        if (c.Side == "enemy" && c.Status.Def.Id == "burn" && c.Next > c.End + Epsilon)
+                            scale *= 1 + (b.Spells?.Bonus("blast") ?? 0);
+                        var e = b.BlockTick(c.Side, c.Status, scale);
                         if (c.Side == "enemy") Spared(b, e, before);
                         e.Place = place;
                         Events.Add(e);

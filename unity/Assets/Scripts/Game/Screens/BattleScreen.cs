@@ -310,6 +310,7 @@ namespace Drakepg
                 : back.Mimic ? Monsters.MakeMimic(zone, Rng) : Monsters.IsLucky(back.MonsterId) ? Monsters.MakeImpling(zone) : Db.Monster(back.MonsterId);
             monster = back.TowerFloor > 0 ? baseDef : back.Elite != null ? Monsters.MakeElite(baseDef, back.Elite) : back.Heroic ? Monsters.MakeHeroic(baseDef) : baseDef;
             battle = new Battle(Session.Player, monster, Rng) { ZoneId = back.TowerFloor > 0 ? null : back.ZoneId };
+            battle.EquipTurnBooks();
             if (back.TowerFloor > 0) { }
             else if (monster.IsHeroic) battle.RewardScale = Db.B.Heroic.Rewards;
             // A boss no quest wants is a rematch, except a gate guard: that's only ever fought until beaten.

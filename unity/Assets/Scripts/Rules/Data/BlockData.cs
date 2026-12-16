@@ -48,6 +48,7 @@ namespace Drakepg.Rules
         public Dictionary<string, BlockStatus> Statuses = new Dictionary<string, BlockStatus>();
         /// <summary>The opening's stream of monsters and its two stages (Rules/OpeningRun.cs).</summary>
         public BlockStream Stream;
+        public SpellTraining Training;
         public BlockDefeat Defeat;
 
         /// <summary>The menu's single fights: those with a room.</summary>
@@ -128,6 +129,13 @@ namespace Drakepg.Rules
         public int Bigs = 2;
         public BlockReach Reach = new BlockReach();
         public Dictionary<string, BlockStreamStage> Stages = new Dictionary<string, BlockStreamStage>();
+        public Dictionary<string, BlockPatrol> Patrols = new Dictionary<string, BlockPatrol>();
+    }
+
+    public sealed class BlockPatrol
+    {
+        public double Hp, Cast;
+        public List<string> Followers;
     }
 
     /// <summary>One stage of the opening: its picture, seed, cast scale, the monsters in the line at the start, the first hand and the roster.</summary>

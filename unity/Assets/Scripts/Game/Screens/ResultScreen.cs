@@ -28,6 +28,7 @@ namespace Drakepg
             const float cx = Design.Width / 2;
             var player = Session.Player;
             var won = data.Outcome == "victory";
+            if (!string.IsNullOrEmpty(data.SpellGains)) Ui.Toast(data.SpellGains, Palette.TextGold);
             if (data.Tower != null)
             {
                 SpireResult();

@@ -84,6 +84,7 @@ namespace Drakepg
             var cls = player.Data.ClassId;
             var build = BlockMain.Build(player);
             void Again(string sel, string line) => Draw(modal, player, oldSkills, sel, line);
+            void Paths(string id) => SpellPanel.Open(player, id, () => { if (!modal.Closed) Again(null, null); });
 
             // --- What he carries: slots 1 to 3 and the Special ---
             float slotW = SlotH * BookCovers.Aspect;
@@ -92,7 +93,7 @@ namespace Drakepg
                 bool special = i == 3;
                 var book = special ? build.Special : build.Kinds[i];
                 float cx = W / 2 + (i - 1.5f) * SlotPitch + (special ? 24 : 0), x = cx - slotW / 2;
-                Ui.Text(c, cx, SlotY - 14, special ? "Special" : $"Slot {i + 1}", 15, Felt.TextDim, true, .5f, .5f);
+                Ui.Text(c, cx, SlotY - 14, special ? "Special" : $"Slot {i + 1}   ·   Lv {SpellProgress.Level(player, book.Id)}", 15, Felt.TextDim, true, .5f, .5f);
                 var cover = BookCovers.Cover(c, x, SlotY, SlotH, book, 61 + i);
                 cover.name = special ? "slot special" : $"slot {i + 1}";
                 Tooltip.Attach(cover, book.Name, BookCovers.Hover(player, book, true));
@@ -103,6 +104,7 @@ namespace Drakepg
                 {
                     if (selected == null)
                     {
+                        if (!special) { Paths(book.Id); return; }
                         Again(null, "Click a book below first, then this slot.");
                         return;
                     }
@@ -131,6 +133,13 @@ namespace Drakepg
             Ui.Text(c, 34, 92, "Click a book, then a slot.", 15, Felt.TextDim, false, 0, 0, 150);
             if (hint != null) Ui.Text(c, 34, 140, hint, 14, Felt.Text, true, 0, 0, 150);
             new UiButton(c, W - 34 - 70, 110, "Old skills", () => modal.Close(oldSkills), 140, 34, 15);
+            var ready = build.Kinds.FirstOrDefault(b => SpellProgress.Level(player, b.Id) >= SpellProgress.Data.PathLevel
+                && SpellProgress.Record(player, b.Id).Path == null);
+            var paths = new UiButton(c, W - 104, 161, "Spell paths", () =>
+                Paths(selected != null && BlockBooks.IsKind(cls, selected) ? selected : (ready ?? build.Kinds[0]).Id), 148, 42, 16);
+            paths.name = "spell paths";
+            if (ready != null && SpellProgress.InTown(player))
+                Ui.Text(c, W - 104, 204, "Path available", 15, Felt.Gold, true, .5f, .5f);
             Ui.Rect(c, 40, KindsY - 34, W - 80, 1.5f, PanelKit.WithAlpha(Felt.Trim, .5f));
 
             // --- Every book of his class: owned ones as covers, the rest sealed with where they are found ---
