@@ -18538,8 +18538,8 @@
    "approach": 1.85,
    "patrols": {
     "thornwood": {
-     "hp": 2,
-     "cast": 0.52,
+     "hp": 15,
+     "cast": 0.6,
      "followers": [
       "mossling",
       "thornback_boar",
@@ -18547,8 +18547,8 @@
      ]
     },
     "thornwood_deep": {
-     "hp": 1.65,
-     "cast": 0.5,
+     "hp": 7,
+     "cast": 1.1,
      "followers": [
       "ash_imp",
       "barkshell_beetle",
@@ -18557,8 +18557,8 @@
      ]
     },
     "bramble_hideout": {
-     "hp": 1.75,
-     "cast": 0.48,
+     "hp": 10,
+     "cast": 0.85,
      "followers": [
       "thornback_boar",
       "bramble_bandit",
@@ -18616,7 +18616,7 @@
      "name": "Thornwood",
      "art": "bg_wave_wood",
      "seed": 556,
-     "cast": 0.76,
+     "cast": 0.62,
      "hit": 0.78,
      "start": 3,
      "hand": [
@@ -18704,8 +18704,8 @@
      "name": "The bridge",
      "art": "bg_wave_bridge",
      "seed": 811,
-     "cast": 0.62,
-     "hit": 1.18,
+     "cast": 0.65,
+     "hit": 1.1,
      "start": 3,
      "hand": [
       1,

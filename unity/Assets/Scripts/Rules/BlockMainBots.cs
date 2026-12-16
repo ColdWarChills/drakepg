@@ -21,6 +21,18 @@ namespace Drakepg.Rules
             ["rogue"] = new[] { "hunting_knife", "leather_armor", "leather_cap", "leather_gloves", "leather_leggings", "leather_boots" },
         };
 
+        /// <summary>Put the class's chapter 1 shop set on (the gear he would wear at the Thornheart).</summary>
+        public static void WearShopSet(Player p)
+        {
+            foreach (var id in Chapter1[p.Data.ClassId])
+            {
+                var g = p.MakeGear(id);
+                p.Data.Gear.Add(g);
+                p.Equip(g.Uid);
+            }
+            p.Data.Gear.Clear();
+        }
+
         /// <summary>One row of the table: a monster, where he meets it, at which hero level, in which gear.</summary>
         public sealed class Meet
         {

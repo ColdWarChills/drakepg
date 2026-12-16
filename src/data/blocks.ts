@@ -394,10 +394,13 @@ export const BLOCKS = {
     // Seconds between the first swings of identical monsters setting out together, and time to reach the hero.
     stagger: 0.19, approach: 1.85,
     // After the opening, a regular encounter here brings local followers. Only the original pays.
+    // `hp` scales the met monster only (the followers keep their map HP), so it carries the fight's length. Set by the bots
+    // 2026-12-16 (OpeningReport.Patrols, docs/BLOCKS_FIGHT_RESULTS.md) for the mage the opening leaves (level 4, books at 2):
+    // the plain bot wins 95%+, a fight 15-35 s, about a fifth to a third of his HP.
     patrols: {
-      thornwood: { hp: 2, cast: .52, followers: ['mossling', 'thornback_boar', 'mossling'] },
-      thornwood_deep: { hp: 1.65, cast: .5, followers: ['ash_imp', 'barkshell_beetle', 'bramble_bandit', 'ash_imp'] },
-      bramble_hideout: { hp: 1.75, cast: .48, followers: ['thornback_boar', 'bramble_bandit', 'thornback_boar', 'bramble_bandit'] },
+      thornwood: { hp: 15, cast: .6, followers: ['mossling', 'thornback_boar', 'mossling'] },
+      thornwood_deep: { hp: 7, cast: 1.1, followers: ['ash_imp', 'barkshell_beetle', 'bramble_bandit', 'ash_imp'] },
+      bramble_hideout: { hp: 10, cast: .85, followers: ['thornback_boar', 'bramble_bandit', 'thornback_boar', 'bramble_bandit'] },
     },
     // Staff wind-up on a quick follow-up, as a fraction of the full animation.
     quickGather: 0.42,
@@ -410,10 +413,12 @@ export const BLOCKS = {
     // A small one casts in `smallCast` of the time. A healthy big one never holds the next pack back.
     spare: true, floor: 1, unseen: 0.5, bigs: 2, smallCast: 0.6,
     reach: { through: [1, 0.6, 0.35, 0.25, 0.2], far: [[1], [1, 0.5], [1, 0.5, 0.5]], farSpecial: [1, 1, 1, 1, 1] },
-    // The first mage is level 1. The bridge follows the XP from a first Thornwood clear.
+    // The first mage is level 1. The bridge follows the XP from a first Thornwood clear (level 3, books at 2).
+    // `cast` and `hit` set by the bots 2026-12-16 (OpeningReport.Stages): Thornwood about 99% for the plain bot with 60% HP
+    // left and hit in nearly every run; the bridge about 90% with half his HP left.
     stages: {
       wood: {
-        name: 'Thornwood', art: 'bg_wave_wood', seed: 556, cast: 0.76, hit: 0.78, start: 3, hand: [1, 1, 2, 1, 3, 2],
+        name: 'Thornwood', art: 'bg_wave_wood', seed: 556, cast: 0.62, hit: 0.78, start: 3, hand: [1, 1, 2, 1, 3, 2],
         roster: [
           { small: ['hedge_pixie', 'hedge_pixie', 'hedge_pixie'], hps: [9, 12, 14] },
           { big: 'thornback_boar', hp: 150 },
@@ -427,7 +432,7 @@ export const BLOCKS = {
         ],
       },
       bridge: {
-        name: 'The bridge', art: 'bg_wave_bridge', seed: 811, cast: 0.62, hit: 1.18, start: 3, hand: [1, 1, 2, 1, 3, 2],
+        name: 'The bridge', art: 'bg_wave_bridge', seed: 811, cast: 0.65, hit: 1.1, start: 3, hand: [1, 1, 2, 1, 3, 2],
         roster: [
           { small: ['hedge_pixie', 'hedge_pixie', 'mossling'], hps: [14, 14, 18] },
           { big: 'bramble_bandit', hp: 215 },
