@@ -117,6 +117,10 @@ const training = {
 };
 export const BLOCKS = {
   training,
+  // Seconds on the fight clock. A full company keeps its places until the last attack.
+  necromancy: {
+    item: 'necromancer_staff', limit: 2, strikes: 3, first: 1.95, stagger: .45, interval: 1.8, power: .65,
+  },
   // Main-hand relics. A gold single resolves at full strength but costs one physical block.
   // BlockFight.Links checks the row *before* removal. Hints also appear on the loot card.
   links: {

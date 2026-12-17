@@ -442,7 +442,7 @@ namespace Drakepg
             }
             var t = foe;
             // A monster going down is moved by its death alone.
-            if (t.Down || t.Fig == null) return;
+            if (t.Down || t.Fig == null) { StepRaised(dt); return; }
             t.Looks.Step();
             t.Looks.Follow("enemy", t.X, Ground, t.Fig);
             // Chill: the monster breathes, winds up and lunges at about half its pace while it lasts.
@@ -502,6 +502,7 @@ namespace Drakepg
             Fade(t);
             FollowStuck(t, dt);
             warning.transform.position = Design.World(x, t.Aim, warning.transform.position.z);
+            StepRaised(dt);
         }
 
         void Gesture(bool big)
@@ -565,12 +566,13 @@ namespace Drakepg
                 // drawn already by a book's gift (a blast's embers, a frost run: BlockSpells.cs)
                 if (spellTaken.Contains(e)) continue;
                 bool before = fall >= 0 && i < fall;
-                if (i == fall)
+                if (e.Kind == "next" || e.Kind == "won")
                 {
                     beaten = f.Beaten;
                     if (e.Kind == "next") Fall(at, last);
                     else wonDelay = last;
                     at = foe;
+                    fall = events.FindIndex(i + 1, n => n.Kind == "next" || n.Kind == "won");
                     continue;
                 }
                 // The line's own changes, in the order the rules made them; what happened to one behind is drawn in its turn.
@@ -581,6 +583,8 @@ namespace Drakepg
                 if (e.Place > 0 && on == at) continue;
                 switch (e.Kind)
                 {
+                    case "raise": QueueRaise(on, e.Ally); break;
+                    case "raisedHit": RaisedImpact(on, e, before); break;
                     case "link": LinkFan(); break;
                     case "technique": ShowTechnique(e); break;
                     case "burstFire": PlanBlast(events, i, on, at, last); break;

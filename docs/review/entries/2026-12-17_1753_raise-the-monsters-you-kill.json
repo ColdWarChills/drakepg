@@ -1,0 +1,31 @@
+{
+  "id": "2026-12-17_1753_raise-the-monsters-you-kill",
+  "at": "2026-12-17T17:53:19",
+  "job": "necromancer",
+  "kind": "skills",
+  "title": "Raise the monsters you kill",
+  "line": "I can pick out the two jade allies on either side of the mage. A charging enemy can still cover one at the moment it hits.",
+  "state": "played",
+  "pictures": [
+    {
+      "src": "2026-12-17_1753_raise-the-monsters-you-kill/staffTown.png",
+      "label": "Town / Equip the Necromancer Staff from Spellbooks."
+    },
+    {
+      "src": "2026-12-17_1753_raise-the-monsters-you-kill/staffEquippedFinal.png",
+      "label": "Town / Switch back restores the old weapon. The books stay put."
+    },
+    {
+      "src": "2026-12-17_1753_raise-the-monsters-you-kill/jadeTwins.png",
+      "label": "Bridge / The opening Fire pair raised a Hedge Pixie and a Mossling."
+    },
+    {
+      "src": "2026-12-17_1753_raise-the-monsters-you-kill/jadeSlam.png",
+      "label": "Bridge / The Mossling hits the bandit for 8. Two stars remain under the Mossling."
+    },
+    {
+      "src": "2026-12-17_1753_raise-the-monsters-you-kill/jadeCrowd.png",
+      "label": "Bridge / A later kill brought back an Ash Imp. The first pair finished their attacks."
+    }
+  ]
+}

@@ -16,9 +16,13 @@ namespace Drakepg
 
         public static string PatternLine(BlockBuild b) => string.Join("  →  ", b.Special.Pattern.Select(n => b.Kinds[n - 1].Name));
 
-        public static UiModal Open(Player player, Action oldSkills)
+        public static UiModal Open(Player player, Action oldSkills, Action refreshGear = null)
         {
-            var modal = new UiModal(W,H,"Spellbooks",() => { },log:"books");
+            string weaponUid = player.Data.Equipment["weapon"]?.Uid;
+            var modal = new UiModal(W,H,"Spellbooks",() =>
+            {
+                if (weaponUid != player.Data.Equipment["weapon"]?.Uid) refreshGear?.Invoke();
+            },log:"books");
             int first = Array.FindIndex(BlockMain.Build(player).Kinds,b => Ready(player,b));
             Draw(modal,player,oldSkills,first < 0 ? 1 : first+1);
             return modal;
@@ -127,9 +131,29 @@ namespace Drakepg
 
             var link = BlockLink.For(player.Weapon);
             string weapon = player.Weapon?.Name ?? build.Weapon.Name;
-            Fonts.Bold(Ui.Text(board,27,439,link == null ? weapon : $"{weapon}   ·   {link.Name}",18,gold,true));
-            Ui.Text(board,27,469,link?.Text ?? build.Weapon.Text,17,Felt.Cream,false,0,0,480);
-            if (link != null) Ui.Text(board,27,507,build.Weapon.Text,15,mint,false,0,0,480);
+            var choice = NecromancerStaff.Choice(player);
+            var staff = Db.Data.Blocks.Necromancy;
+            bool raising = NecromancerStaff.Wielded(player);
+            string title = link == null ? weapon : $"{weapon}   ·   {link.Name}";
+            if (raising) ItemUi.DrawItemIcon(board,47,449,44,player.Weapon);
+            Fonts.Bold(Ui.Text(board,raising ? 78 : 27,450,title,choice != null && title.Length > 27 ? 14 : 17,gold,true,0,.5f));
+            if (choice != null)
+            {
+                var button = new UiButton(board,400,449,choice,() =>
+                {
+                    if (modal.Closed) return;
+                    string error = NecromancerStaff.Switch(player,Saves.Save);
+                    if (error != null) { Ui.Toast(error,Palette.TextBad); return; }
+                    Sfx.Play("equip");
+                    Draw(modal,player,oldSkills,slot,page,find,$"{player.Weapon.Name} equipped.");
+                },224,36,16,color:Felt.Leaf);
+                button.name = "swap staff";
+                if (!raising) Tooltip.Attach(button,Db.Item(staff.Item).Name,
+                    $"Raise up to {staff.Limit} fallen monsters in block fights. Each attacks {staff.Strikes} times.");
+            }
+            string effect = raising ? $"Raise up to {staff.Limit} fallen monsters. Each attacks {staff.Strikes} times." : link?.Text;
+            Ui.Text(board,27,476,effect ?? build.Weapon.Text,17,Felt.Cream,false,0,0,480);
+            if (effect != null) Ui.Text(board,27,512,build.Weapon.Text,15,mint,false,0,0,480);
 
             var pane = Ui.Rect(c,Right,63,Wide,553,Color.clear);
             pane.AddToClassList(FeltPass.Keep);

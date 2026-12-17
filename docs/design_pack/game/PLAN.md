@@ -1,6 +1,6 @@
 # What to play next
 
-Last checked: 2026-12-17 after the spellbook and reward changes.
+Last checked: 2026-12-17 after the staff swap.
 [Direction](DESIGN.md) · [Review and stage tradeoffs](OPEN_QUESTIONS.md) · [Fire](../../FX_LAB_REVIEW_ANSWER.md).
 The opening and town are playable. Step 2 is the next check.
 
@@ -62,7 +62,9 @@ The opening and town are playable. Step 2 is the next check.
 ## 4. Compare weapons in town
 
 - **Needs** the town route in step 1 and the existing Try builds screen.
-- **Make** the weapon comparison available beside the town loadout. Keep the existing character saves readable.
+- **Made** a Necromancer Staff swap in Spellbooks. Take it to the bridge. Switch back in town.
+- Play the same Fire pair. Look for allies pinching and slamming the bandit instead of a gold Wind.
+- **Make** the full comparison available beside the town loadout.
 - **Play** the same hand with the Heartwood Staff and Briar Fang in town, then let the player take a build back out.
 - Replace obsolete class hints on the route and check quest credit, gear and HP through a save and reload.
 - **Pass** if the player changes their first click for a reason and knows where to find the next upgrade.

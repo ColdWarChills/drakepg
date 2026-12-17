@@ -9,9 +9,12 @@ What other people do (threads, repos, videos he brings), each idea with a verdic
 Combined on 2026-10-14 from three chats ("Progress review and planning", "Drakepg design pass" and the combat design chat).
 
 ## Next up
+
+- **Built 2026-12-17 on `codex/drakepg-design-review`.** [Necromancer Staff](design_pack/game/GAME_TODAY.md) · [Play the bridge](design_pack/game/PLAN.md) · [Review](review/entries/2026-12-17_1753_raise-the-monsters-you-kill.json).
+  - In town, open Spellbooks and equip the staff. Play the Fire pair on the bridge. Two fallen enemies can fight for you, three attacks each. Switch back in town.
 - **Built 2026-12-17 on `codex/drakepg-design-review`.** [Spellbooks](design_pack/game/GAME_TODAY.md) · [Play the route](design_pack/game/PLAN.md) · [Review](review/entries/2026-12-17_0815_choose-a-spell-and-see-where-it-fits.json).
   - Choose one book and equip it or keep it for later. Press K to switch a slot, choose a path or find the next book. 262 focused EditMode tests passed.
-  - **Proposed.** Let weapons define more of the playstyle. Necromancer, summoner and ranger came up. First try a weapon that summons on a kill with the same three spells. Class pools stay for now.
+  - **Proposed.** Compare both staffs with the same spells before trying a summoner or ranger weapon. Class pools stay for now.
 - **Built 2026-12-16 on `codex/drakepg-design-review`.** [All 24 books](design_pack/game/DESIGN.md) · [Try a combo](design_pack/game/PLAN.md#read-a-book-in-motion) · [Review](review/entries/2026-12-16_2324_21-more-books-grow-in-combat.json).
   - The other 21 learn a block effect at 3 and extend it at 5. Try a Frost pair into gold Spark. At mastery watch the front cast go back.
   - 257 focused tests passed. Checked all 24 casts in scripted Play. Next check whether the player can read the run while watching a crowd. Balance across builds is not checked.

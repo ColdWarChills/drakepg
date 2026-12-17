@@ -3214,7 +3214,7 @@ namespace Drakepg
             if (ModalOpen || leaving) return;
             moveTarget = null;
             // The turn-based skills stay available inside the block spellbook.
-            spellbook = BlockMode.Fights ? BlockChoicePanel.Open(P, () => spellbook = SpellbookPanel.Open(P, Refresh)) : SpellbookPanel.Open(P, Refresh);
+            spellbook = BlockMode.Fights ? BlockChoicePanel.Open(P, () => spellbook = SpellbookPanel.Open(P, Refresh), Refresh) : SpellbookPanel.Open(P, Refresh);
         }
 
         void OpenCheats()

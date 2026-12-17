@@ -11,9 +11,17 @@ namespace Drakepg.Rules
             item != null && Db.Data.Blocks.Links.TryGetValue(item.Id, out var link) ? link : null;
     }
 
+    public sealed class Necromancy
+    {
+        public string Item;
+        public int Limit, Strikes;
+        public double First, Stagger, Interval, Power;
+    }
+
     /// <summary>The block fight's data (src/data/blocks.ts, Db.Data.Blocks).</summary>
     public sealed class BlockData
     {
+        public Necromancy Necromancy;
         public Dictionary<string, BlockLink> Links = new Dictionary<string, BlockLink>();
         public string Potion;
         public int Slots, Opening;

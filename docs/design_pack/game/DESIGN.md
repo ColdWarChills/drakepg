@@ -1,6 +1,6 @@
 # drakepg
 
-Last checked: 2026-12-17 against spell choices, slots and the combat row.
+Last checked: 2026-12-17 against staff kills and the town swap.
 [Built] means in the code. [Designer] means your decision. [Proposal] means my pick for playtesting.
 
 ## Three pillars
@@ -68,7 +68,7 @@ Last checked: 2026-12-17 against spell choices, slots and the combat row.
 - [Built] Triple Wind can Weaken the front. Fire pays more while that status holds.
 - [Built] Triple Frost groups the remaining row. Bash copies the left edge. Knives deals the other kinds if there is space.
 - [Built] Spellbooks shows the weapon rule. Class still sets the book pool and damage stat.
-- [Proposal] Try a necromancer weapon that summons on a kill. Test it with the same three spells.
+- [Built] Necromancer Staff raises up to two fallen monsters in block fights. Each attacks three times.
 
 ## What pushes back
 

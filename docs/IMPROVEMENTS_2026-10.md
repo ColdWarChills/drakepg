@@ -1718,3 +1718,15 @@ GPT built spell levels (`f472f7e5`: a level 1 mage, passives, paths chosen in to
 - Loaded the saved build on the bridge. A Fire pair lit a level 2 Frost single gold. Also checked both pages of a full rogue shelf.
 - Startup restored, temporary slot removed and all three existing save hashes unchanged. Unity is out of Play. Five pictures on Review.
 - First-time player comprehension and a full campaign with the changed offers are not checked.
+
+## 2026-12-17 · Necromancer Staff
+
+- Equip the staff in town through Spellbooks. One free, locked weapon per save. Switch back keeps the same gear and rolls.
+- In block fights, two fallen monsters can fight for the hero. A star goes out with each attack. Three attacks each.
+- The exact victim turns, takes a place beside the hero and uses its first damaging move. The staff supplies neutral magic.
+- The blow waits for a visible target. It can finish the fight. Allies earn no extra loot and stay in the fight that raised them.
+- Rules in `BlockFight.Raised.cs` and `NecromancerStaff.cs`. Numbers in `src/data/blocks.ts`. Art and motion in `RaisedPaper.shader` and `BlockRaised.cs`.
+- Export and typecheck passed. All 291 focused EditMode tests passed.
+- Temporary mage in Unity Play. Swapped weapons, reloaded, replayed Thornwood and the bridge. Saw raised pixies, a Mossling and an Ash Imp land hits.
+- Restored startup, removed the temporary save and checked all three existing save hashes. Unity is out of Play.
+- [Five pictures](review/entries/2026-12-17_1753_raise-the-monsters-you-kill.json). A charging enemy can hide an ally for a moment. Every late monster and campaign balance are not checked.

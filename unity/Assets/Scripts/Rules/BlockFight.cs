@@ -178,6 +178,7 @@ namespace Drakepg.Rules
             rng = rolls ?? new SystemRng();
             Kit = build;
             Link = BlockLink.For(hero.Weapon);
+            if (NecromancerStaff.Wielded(hero)) staff = Rules.Necromancy;
             Chain = chain;
             Room = room ?? (Rules.Fights.TryGetValue(chain[0].Id, out var e) ? e.Room : null);
             var slots = new List<int>();
@@ -764,6 +765,7 @@ namespace Drakepg.Rules
 
         void Killed(Battle b)
         {
+            if (staff != null) Raise(b);
             Kills.Add((IndexOf(b.Enemy.Def), cause, touches.TryGetValue(b, out int t) ? t : 0, Real, Math.Max(0, line.IndexOf(b)), OnScreen(b)));
             touches.Remove(b);
             outAt.Remove(b);
@@ -804,6 +806,7 @@ namespace Drakepg.Rules
             clocks.RemoveAll(c => c.Owner == old);
             if (Won)
             {
+                raised.Clear();
                 // The books train once, when the whole line is down (a stage's hero is a copy: OpeningRun.Collect pays the real one).
                 if (RunStage == null) Battle.Spells?.Award(Hero);
                 Events.Add(new BattleEvent { Kind = "won", Move = Enemy.Def.Name, MoveId = Enemy.Def.Id });
@@ -1051,6 +1054,11 @@ namespace Drakepg.Rules
                 Fell();
                 if (Over) return;
                 Phase();
+            }
+            if (raised.Count > 0 && !Over)
+            {
+                AdvanceRaised();
+                if (Over) return;
             }
             Drop += dt;
             if (Drop + Epsilon >= DropTime)

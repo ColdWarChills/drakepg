@@ -1897,6 +1897,27 @@
    "kind": "sword"
   },
   {
+   "id": "necromancer_staff",
+   "type": "weapon",
+   "tier": 2,
+   "name": "Necromancer Staff",
+   "description": "In block fights, fallen monsters rise and fight for you until their last attack.",
+   "price": 400,
+   "damage": [
+    10,
+    15
+   ],
+   "damageType": "magic",
+   "art": "wpn_necromancer_staff",
+   "grip": 0.51,
+   "size": 1.12,
+   "iconColor": 6414779,
+   "stats": {
+    "int": 4
+   },
+   "kind": "staff"
+  },
+  {
    "id": "heartwood_staff",
    "type": "weapon",
    "tier": 2,
@@ -17183,6 +17204,15 @@
      ]
     }
    }
+  },
+  "necromancy": {
+   "item": "necromancer_staff",
+   "limit": 2,
+   "strikes": 3,
+   "first": 1.95,
+   "stagger": 0.45,
+   "interval": 1.8,
+   "power": 0.65
   },
   "links": {
    "thornheart_blade": {

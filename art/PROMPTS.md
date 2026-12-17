@@ -334,3 +334,9 @@ Edit this image (image 1). Change only the outfit: the hero now wears <outfit>. 
 
 After processing, the fist positions get measured and set in the armor's `hands` (src/data/items.ts) if they moved.
 
+## Necromancer Staff
+
+Generated with the built-in image tool on 2026-12-17. [Source](raw/wpn_necromancer_staff.png) · [Game sprite](../src/assets/art/wpn_necromancer_staff@2x.webp)
+
+> Create a single original 2D game equipment sprite, the Necromancer Staff, on a genuinely transparent background. Portrait canvas. The full staff floats alone, perfectly vertical, orthographic front view from its crown to the bottom tip. Center the shaft exactly on the vertical center line. Nearly fill the height. This is a long, slim, two-handed walking staff. Its shaft of ink-dark twisted wood is straight and centered with thin brass bands and a leather grip at the midpoint. The top fifth is a bold, immediately readable, symmetrical ivory ram skull with two curved horns framing a vivid mint-green spirit flame and matching bright jade light in its eye sockets. The crown spans about a fifth of the staff length. At the foot is a small tapered bone ferrule. Illustrated papercut fantasy storybook style, hand-painted gouache, subtly mottled paper, layered angular shapes, dark brown ink contours, broad clear shading. Readable at 150 pixels tall. No ground, text, frame, background, character, extra objects, cast shadow, detached particles, bloom or external glow.
+
