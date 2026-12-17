@@ -120,6 +120,18 @@ export const BLOCKS = {
   // Seconds on the fight clock. A full company keeps its places until the last attack.
   necromancy: {
     item: 'necromancer_staff', limit: 2, strikes: 3, first: 1.95, stagger: .45, interval: 1.8, power: .65,
+    call: .28, ready: 1.48, maxStrikes: 4, sweep: 1.35,
+  },
+  // The slot determines the shot. Its book still resolves and trains on the same play.
+  ranger: {
+    weapon: { id: 'bow', name: 'Bow', item: 'ranger_bow', icon: 'arrow', reach: 'near',
+      text: 'Mark a tough foe, pierce the line or spend marks on extra arrows.', swing: 2.4, power: .22 },
+    marks: 3,
+    shots: [
+      { name: 'Mark', text: 'Mark the healthiest foe once per block.', power: [.20, .36, .55] },
+      { name: 'Pierce', text: 'Shoot through two foes, three or the whole line.', power: [.29, .45, .68], targets: [2,3,5] },
+      { name: 'Volley', text: 'One arrow per block, plus one per mark. Spends marks.', power: [.32, .32, .32] },
+    ],
   },
   // Main-hand relics. A gold single resolves at full strength but costs one physical block.
   // BlockFight.Links checks the row *before* removal. Hints also appear on the loot card.

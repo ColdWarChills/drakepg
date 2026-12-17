@@ -259,7 +259,7 @@ namespace Drakepg
             ranged = p.WeaponDamageType == "magic";
             darts = p.Weapon != null && Db.WeaponKind(p.Weapon) == "darts";
             // he stands where the weapon says: a caster's weapon or a thrown one from afar, any other at the melee spot
-            farStand = ranged || f.Kit?.Weapon?.Reach == "far";
+            farStand = ranged || f.Kit.Ranger || f.Kit.Weapon?.Reach == "far";
             home = Opening ? 220 : farStand ? 280 : MeleeSpot;
             DashPeak = 0;
             maul = p.Weapon != null && Db.WeaponKind(p.Weapon) == "maul";
@@ -432,6 +432,7 @@ namespace Drakepg
             heroLooks.Follow("player", HeroAt, Ground, hero);
             StepKinds(dt);
             if (Opening) StepOpening(dt);
+            if (f.Kit.Ranger) StepMark();
             StepLine(dt);
             StepSpells(dt);
             if (BlockLooks.Weight) StepBody(dt);
@@ -584,6 +585,8 @@ namespace Drakepg
                 switch (e.Kind)
                 {
                     case "raise": QueueRaise(on, e.Ally); break;
+                    case "command": CommandSpirit(e); break;
+                    case "shot": last = Mathf.Max(last, FireArrows(on,e,before)); break;
                     case "raisedHit": RaisedImpact(on, e, before); break;
                     case "link": LinkFan(); break;
                     case "technique": ShowTechnique(e); break;
@@ -591,6 +594,7 @@ namespace Drakepg
                     case "frostbite": PlanFrostbite(events, i, on, at, last); break;
                     case "special":
                     case "run":
+                        if (f.Kit.Ranger) doll?.DrawBow();
                         sweep = null;
                         id = e.MoveId;
                         // a mastered book's flourish: its first cast of the fight only
@@ -642,7 +646,7 @@ namespace Drakepg
                             if (id != "swing")
                             {
                                 sweep = null;
-                                id = "swing"; specialCast = false; runN = 1; look = darts ? DartLook : null; k = 0; Array.Clear(kAt, 0, kAt.Length); big = false; bonus = 0;
+                                id = "swing"; specialCast = false; runN = 1; look = f.Kit.Ranger ? ArrowLook : darts ? DartLook : null; k = 0; Array.Clear(kAt, 0, kAt.Length); big = false; bonus = 0;
                                 // a dart's number is small but for the last of its monster's darts
                                 if (darts) { count = f.Kit.Strikes; for (int p = 0; p < countAt.Length; p++) countAt[p] = f.Kit.Strikes; }
                             }
@@ -1953,6 +1957,7 @@ namespace Drakepg
             bool wound = preId == gesture;
             preId = -1;
             if (darts) { DartsHero(wound); return; }
+            if (f.Kit.Ranger) { doll?.DrawBow(); Throw(.12f,.1f,.42f,.25f,0,9,0,2,.02f,wound); return; }
             if (ranged) Throw(.04f, .12f, .6f, .3f, 1, 8, 4, 4, .03f, wound);
             else if (maul) MaulSwing(wound);
             else Swing(.3f, 0, .04f, .1f, .62f, .3f, 2, 14, 4, 7, .04f, wound);

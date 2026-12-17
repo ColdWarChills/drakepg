@@ -12,11 +12,36 @@ namespace Drakepg.Rules
             public MonsterAttack Move;
             public int Slot, Remaining;
             public double Born, NextHit;
+            public bool Sweep;
         }
 
         readonly Necromancy staff;
         readonly List<Raised> raised = new List<Raised>();
         public IReadOnlyList<Raised> Allies => raised;
+        public bool Necromancer => staff != null;
+
+        // Resolve the spell first. Its own victims get this order, with time to rise.
+        // One hurries the slowest ally. Two sustain the party. Three change the next
+        // attack of each ally into a sweep. A repeated order never postpones a blow.
+        void Command(int size)
+        {
+            if (raised.Count == 0) return;
+            var lead = raised[0];
+            foreach (var a in raised) if (a.NextHit > lead.NextHit) lead = a;
+            int order = 0;
+            foreach (var a in raised)
+            {
+                if (size == 1 && a != lead) continue;
+                if (size == 2) a.Remaining = Math.Min(staff.MaxStrikes, a.Remaining + 1);
+                else
+                {
+                    if (size == 3) a.Sweep = true;
+                    double due = Math.Max(Time + staff.Call, a.Born + staff.Ready) + order++ * staff.Stagger;
+                    a.NextHit = Math.Min(a.NextHit, due);
+                }
+                Events.Add(new BattleEvent { Kind = "command", Ally = a, Left = size });
+            }
+        }
 
         // Killed runs while the victim still occupies its place in the line. Never raise
         // a pack wiped out by the final play. A full party finishes its attacks undisturbed.
@@ -49,12 +74,20 @@ namespace Drakepg.Rules
                 var a = raised[i];
                 if (Time + Epsilon < a.NextHit) continue;
                 cause = "raised";
-                var hit = Battle.RaisedHit(a, staff.Power * Plain(Battle, null));
-                Events.Add(hit);
-                if (hit.Damage > 0) touches[Battle] = (touches.TryGetValue(Battle, out int n) ? n : 0) + 1;
+                for (int j = 0; j < (a.Sweep ? line.Count : 1); j++)
+                {
+                    var b = line[j];
+                    if (b.Enemy.Hp <= 0 || !OnScreen(b)) continue;
+                    var hit = b.RaisedHit(a, staff.Power * Plain(b, null) * (a.Sweep ? staff.Sweep : 1));
+                    hit.Place = j;
+                    hit.Success = a.Sweep;
+                    Events.Add(hit);
+                    if (hit.Damage > 0) touches[b] = (touches.TryGetValue(b, out int n) ? n : 0) + 1;
+                }
+                a.Sweep = false;
                 a.NextHit = Time + staff.Interval;
                 if (--a.Remaining == 0) raised.RemoveAt(i);
-                if (Enemy.Hp <= 0) Fell();
+                Fell();
                 // A second attacker must see the result and wind up on the new front.
                 foreach (var other in raised)
                     other.NextHit = Math.Max(other.NextHit, Time + staff.Stagger);
@@ -70,17 +103,22 @@ namespace Drakepg.Rules
         // hero's opener, rolling a spell proc, or counting the attack as a block play.
         internal BattleEvent RaisedHit(BlockFight.Raised a, double power)
         {
-            var range = RollOf("player");
-            double raw = RawHit("player", "magic", (range[0] + range[1]) / 2, power * (a.Move?.Power ?? 1));
-            var hit = Land("player", "enemy", "magic", null, raw, false);
-            double before = Enemy.Hp;
-            DamageSide("enemy", hit.Final);
-            Recap.Dealt(null, hit.Effect);
             return new BattleEvent
             {
                 Kind = "raisedHit", Ally = a, Source = "ally", MoveId = a.Def.Id, Move = a.Move?.Name ?? a.Def.Name,
-                Damage = before - Enemy.Hp, DamageType = "magic", Left = a.Remaining - 1
+                Damage = WeaponHit("magic", power * (a.Move?.Power ?? 1)), DamageType = "magic", Left = a.Remaining - 1
             };
+        }
+
+        internal double WeaponHit(string type, double power)
+        {
+            var range = RollOf("player");
+            double raw = RawHit("player", type, (range[0] + range[1]) / 2, power);
+            var hit = Land("player", "enemy", type, null, raw, false);
+            double before = Enemy.Hp;
+            DamageSide("enemy", hit.Final);
+            Recap.Dealt(null, hit.Effect);
+            return before - Enemy.Hp;
         }
     }
 }

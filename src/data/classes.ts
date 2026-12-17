@@ -27,6 +27,7 @@ const BASE_HANDS: Hands = { right: { ...RIGHT_LOW, angle: 35, front: 400 } };
  * none yet) the hero stands in the base picture with the weapon upright in `RAISED_FIST`.
  */
 export const READY_POSE: Record<WeaponKind, string> = {
+  bow: 'staff_ready',
   sword: 'sword_ready',
   axe: 'sword_ready',
   hammer: 'hammer_ready',

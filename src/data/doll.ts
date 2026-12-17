@@ -101,6 +101,7 @@ export interface DollDef {
 export const DOLL: DollDef = {
   kits: ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
   held: {
+    bow: { turn: 90 },
     sword: { turn: 0 },
     axe: { turn: 0 },
     hammer: { turn: 0 },

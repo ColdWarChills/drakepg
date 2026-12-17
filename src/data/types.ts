@@ -301,7 +301,7 @@ export interface WeaponDef extends ItemBase {
 }
 
 /** The family a weapon's attack animation comes from. */
-export type WeaponKind = 'sword' | 'axe' | 'hammer' | 'dagger' | 'staff' | 'wand' | 'darts' | 'maul' | 'orb';
+export type WeaponKind = 'sword' | 'axe' | 'hammer' | 'dagger' | 'staff' | 'wand' | 'darts' | 'maul' | 'orb' | 'bow';
 
 /** Where an armor piece is worn. Default: body. */
 export type ArmorSlot = 'body' | 'helm' | 'gloves' | 'legs' | 'boots';

@@ -562,6 +562,24 @@ namespace Drakepg
             UpdateHeadOver();
         }
 
+        // Keep the baked feet, hips and chest. Raise the bow in the near fist and
+        // draw the other hand back to the shoulder. Reattach every piece at its pin.
+        internal void Bow(float aim, float draw)
+        {
+            if (rig.Weapon < 0) return;
+            void At(int i, float degrees) => A[i] = degrees - rig.Rest[i];
+            At(rig.Arm[0], Mathf.Lerp(-55,-5,aim));
+            At(rig.Arm[1], Mathf.Lerp(24,12,aim));
+            At(rig.Arm[2], Mathf.Lerp(9,2,aim));
+            // The held bow has a quarter turn in the doll's weapon table.
+            At(rig.Weapon, Mathf.Lerp(-17,0,aim));
+            At(rig.Far[0], Mathf.Lerp(-74,-134,draw));
+            At(rig.Far[1], Mathf.Lerp(40,69,draw));
+            At(rig.Far[2], Mathf.Lerp(12,21,draw));
+            Hang();
+            UpdateHeadOver();
+        }
+
         /// <summary>The leg pieces a stance's stride scales (the feet keep idle's turn, flat on the ground).</summary>
         public static readonly string[] StanceLegs = { "leg_near_upper", "leg_near_lower", "leg_far_upper", "leg_far_lower" };
 

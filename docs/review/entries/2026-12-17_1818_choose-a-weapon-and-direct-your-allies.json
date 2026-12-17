@@ -1,0 +1,47 @@
+{
+  "id": "2026-12-17_1818_choose-a-weapon-and-direct-your-allies",
+  "at": "2026-12-17T18:18:58",
+  "job": "roles",
+  "kind": "skills",
+  "title": "Choose a weapon and direct your allies",
+  "line": "I could see the bow spend both marks. The Frost burst can hide the second ally as it sweeps.",
+  "state": "played",
+  "pictures": [
+    {
+      "src": "2026-12-17_1818_choose-a-weapon-and-direct-your-allies/bowTownFinal.png",
+      "label": "Town / Choose Ranger. Fire, Wind and Frost stay in place."
+    },
+    {
+      "src": "2026-12-17_1818_choose-a-weapon-and-direct-your-allies/bowEditFinal.png",
+      "label": "Town / Swap the book under Volley or choose its path."
+    },
+    {
+      "src": "2026-12-17_1818_choose-a-weapon-and-direct-your-allies/bowReady2.png",
+      "label": "Bridge / The Fire pair put two marks on the bandit."
+    },
+    {
+      "src": "2026-12-17_1818_choose-a-weapon-and-direct-your-allies/bowVolley2.png",
+      "label": "Bridge / One Frost spends both marks for three arrows."
+    },
+    {
+      "src": "2026-12-17_1818_choose-a-weapon-and-direct-your-allies/orderTownFinal.png",
+      "label": "Town / Switch to Necromancer with the same books."
+    },
+    {
+      "src": "2026-12-17_1818_choose-a-weapon-and-direct-your-allies/necroPair2.png",
+      "label": "Bridge / The Fire pair gives both new allies a fourth attack."
+    },
+    {
+      "src": "2026-12-17_1818_choose-a-weapon-and-direct-your-allies/necroSingle2.png",
+      "label": "Bridge / A Wind single calls the pixie in."
+    },
+    {
+      "src": "2026-12-17_1818_choose-a-weapon-and-direct-your-allies/necroReady2.png",
+      "label": "Bridge / One more Wind joins the three Frost blocks. Both allies are ready."
+    },
+    {
+      "src": "2026-12-17_1818_choose-a-weapon-and-direct-your-allies/necroSweep2.png",
+      "label": "Bridge / The Mossling sweeps the line. The pixie follows."
+    }
+  ]
+}

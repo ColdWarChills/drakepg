@@ -14,14 +14,29 @@ namespace Drakepg.Rules
     public sealed class Necromancy
     {
         public string Item;
-        public int Limit, Strikes;
-        public double First, Stagger, Interval, Power;
+        public int Limit, Strikes, MaxStrikes;
+        public double First, Stagger, Interval, Power, Call, Ready, Sweep;
+    }
+
+    public sealed class Archery
+    {
+        public BlockWeapon Weapon;
+        public int Marks;
+        public BowShot[] Shots;
+    }
+
+    public sealed class BowShot
+    {
+        public string Name, Text;
+        public double[] Power;
+        public int[] Targets;
     }
 
     /// <summary>The block fight's data (src/data/blocks.ts, Db.Data.Blocks).</summary>
     public sealed class BlockData
     {
         public Necromancy Necromancy;
+        public Archery Ranger;
         public Dictionary<string, BlockLink> Links = new Dictionary<string, BlockLink>();
         public string Potion;
         public int Slots, Opening;

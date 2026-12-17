@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-17_1822_one-ally-sweeps-low-one-high",
+  "at": "2026-12-17T18:22:09",
+  "job": "roles",
+  "kind": "skills",
+  "title": "One ally sweeps low, one high",
+  "line": "I can follow the two arcs. Frost still covers the pixie briefly on contact.",
+  "state": "played",
+  "pictures": [
+    {
+      "src": "2026-12-17_1822_one-ally-sweeps-low-one-high/sweepA.png",
+      "label": "Bridge / The Mossling cuts low through the boar."
+    },
+    {
+      "src": "2026-12-17_1822_one-ally-sweeps-low-one-high/sweepB.png",
+      "label": "Bridge / The pixie leaps above the Mossling."
+    },
+    {
+      "src": "2026-12-17_1822_one-ally-sweeps-low-one-high/sweepD.png",
+      "label": "Bridge / The upper cut crosses the Frost hit."
+    }
+  ]
+}

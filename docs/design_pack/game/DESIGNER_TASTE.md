@@ -1,6 +1,6 @@
 # What the designer wants and likes
 
-Last checked: 2026-12-17 after the Necromancer Staff request.
+Last checked: 2026-12-17 after the Ranger and Spellbooks feedback.
 
 Dated quotes kept as recorded. "Claude's reading" marks an interpretation.
 The original pack attributes "proven, better, new", "simple, clean", "early game should be easy", "All look heavily AI" and the two control quotes to private notes. Originals not checked.
@@ -15,7 +15,9 @@ The original pack attributes "proven, better, new", "simple, clean", "early game
 - Feedback 2026-12-17. Combat is fun. Show fewer spells at once and make it easy to equip one.
 - He wants to choose what to learn. A spellbook should show the spell and its level at a glance.
 - Decided 2026-12-17. Equip a Necromancer Staff in town. See the same monsters you killed rise and fight with their own animations.
-- Proposed 2026-12-17. Weapons could also make a summoner or ranger play differently.
+- Decided 2026-12-17. Playing one, two or three blocks should change what raised monsters do.
+- Feedback 2026-12-17. Spellbooks feels scattered. Make it clear how to become a Ranger and what a bow does to the blocks.
+- Proposed 2026-12-17. A weapon could let the hero play as a summoner.
 - Feedback 2026-12-16. The blocks arrive so fast that he watches the row and misses the fight.
 - Decided 2026-12-16. Keep both fights for now. Start the mage at level 1 and rebalance the fights.
 - He wants the feel of a team where each member does one thing well.

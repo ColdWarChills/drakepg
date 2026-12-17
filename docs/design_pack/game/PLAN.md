@@ -1,6 +1,6 @@
 # What to play next
 
-Last checked: 2026-12-17 after the staff swap.
+Last checked: 2026-12-17 with both weapons on the bridge.
 [Direction](DESIGN.md) · [Review and stage tradeoffs](OPEN_QUESTIONS.md) · [Fire](../../FX_LAB_REVIEW_ANSWER.md).
 The opening and town are playable. Step 2 is the next check.
 
@@ -62,8 +62,9 @@ The opening and town are playable. Step 2 is the next check.
 ## 4. Compare weapons in town
 
 - **Needs** the town route in step 1 and the existing Try builds screen.
-- **Made** a Necromancer Staff swap in Spellbooks. Take it to the bridge. Switch back in town.
-- Play the same Fire pair. Look for allies pinching and slamming the bandit instead of a gold Wind.
+- **Made** town weapon swaps in Spellbooks. Take Fire, Wind and Frost to the bridge.
+- Staff. Play the Fire pair, two Wind singles, then triple Frost. Check both allies sweep.
+- Bow. Play the Fire pair and a Frost single. Look for three arrows.
 - **Make** the full comparison available beside the town loadout.
 - **Play** the same hand with the Heartwood Staff and Briar Fang in town, then let the player take a build back out.
 - Replace obsolete class hints on the route and check quest credit, gear and HP through a save and reload.

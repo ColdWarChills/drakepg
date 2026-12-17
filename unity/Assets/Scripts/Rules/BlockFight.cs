@@ -178,7 +178,7 @@ namespace Drakepg.Rules
             rng = rolls ?? new SystemRng();
             Kit = build;
             Link = BlockLink.For(hero.Weapon);
-            if (NecromancerStaff.Wielded(hero)) staff = Rules.Necromancy;
+            if (WeaponRoles.Current(hero) == WeaponRole.Necromancer) staff = Rules.Necromancy;
             Chain = chain;
             Room = room ?? (Rules.Fights.TryGetValue(chain[0].Id, out var e) ? e.Room : null);
             var slots = new List<int>();
@@ -256,7 +256,7 @@ namespace Drakepg.Rules
         }
 
         /// <summary>The group the block at this index belongs to may be played now (a walk-in allows only kinds with no attack).</summary>
-        public bool CanPlay(int index) => Ready && index >= 0 && index < row.Count && (!Walking || Kit.Kinds[row[index] - 1].Harmless);
+        public bool CanPlay(int index) => Ready && index >= 0 && index < row.Count && (!Walking || (!Kit.Ranger && Kit.Kinds[row[index] - 1].Harmless));
 
         // A live switch keeps committed blocks and the pocket's own cooldown.
         public void Toggle() { if (!Over) Board = !Board; }
@@ -322,7 +322,8 @@ namespace Drakepg.Rules
             CheckRemainder(size);
             Runs[size]++;
             if (size == 1 && Kit.Weapon.SingleHaste) Drop += Rules.Haste;
-            Resolve(move, linked ? 3 : size, false);
+            Resolve(move, linked ? 3 : size, false, kind);
+            if (!Over && staff != null) Command(size);
             if (!Over && (linked || size == 3)) Weave(move, kind);
             // Echo (the charm, or a book's own): after a run of 3 the next block to drop is the same kind (the block it replaces goes back in the bag).
             if (size == 3 && (Kit.Has("echo") || move.Echo) && !Over)
@@ -343,7 +344,7 @@ namespace Drakepg.Rules
             Next = Draw();
         }
 
-        void Resolve(BlockMove move, int size, bool special)
+        void Resolve(BlockMove move, int size, bool special, int slot = 0)
         {
             // Presses can overlap. Spending the last tile leaves the draw clock alone.
             Lock = FastHand ? 0 : Rules.Hands;
@@ -454,6 +455,7 @@ namespace Drakepg.Rules
                 Cast = 0;
                 StartCast();
             }
+            if (Kit.Ranger && !special) Shoot(slot, size);
             Phase();
             Fell();
         }
@@ -765,6 +767,7 @@ namespace Drakepg.Rules
 
         void Killed(Battle b)
         {
+            if (MarkedTarget == b) MarkedTarget = null;
             if (staff != null) Raise(b);
             Kills.Add((IndexOf(b.Enemy.Def), cause, touches.TryGetValue(b, out int t) ? t : 0, Real, Math.Max(0, line.IndexOf(b)), OnScreen(b)));
             touches.Remove(b);
@@ -1007,6 +1010,7 @@ namespace Drakepg.Rules
             Time += dt;
             if (Crowd) StreamOn(dt);
             Unseen();
+            if (Marks > 0) AcquireMark();
             if (Walking)
             {
                 WalkIn = Down(WalkIn, dt);

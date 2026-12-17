@@ -95,6 +95,12 @@ namespace Drakepg
             return e;
         }
 
+        public static void Shot(VisualElement parent, float x, float y, float size, int slot)
+        {
+            var e = Canvas(parent,x,y,size,size);
+            e.generateVisualContent += ctx => Draw(ctx.painter2D,"bow" + slot,size/100);
+        }
+
         static void Draw(Painter2D p, string id, float k)
         {
             Color fire = Design.Hex(0xe44621), aqua = Design.Hex(0x207c92), leaf = Design.Hex(0x3c8b49);
@@ -144,6 +150,20 @@ namespace Drakepg
             }
             switch(id)
             {
+                case "bow1":
+                    Disk(46,53,43,Ink); Disk(46,53,37,Cream);
+                    Disk(46,53,28,red); Disk(46,53,19,Cream); Disk(46,53,11,red);
+                    Shape(Gold,5,43,55,64,26,63,12,86,3,83,17,96,17,82,36,72,35);
+                    break;
+                case "bow2":
+                    Shape(leaf,5,6,69,26,49,32,55,63,24,46,22,95,5,78,54,76,37,44,68,51,74,31,94,29,76,9,87,19,68);
+                    Shape(Gold,0,29,67,85,14,71,35);
+                    break;
+                case "bow3":
+                    Blade(45,90,-34,-54,aqua);
+                    Blade(56,90,34,-54,aqua);
+                    Blade(50,92,0,-87,Gold);
+                    break;
                 case "fire": case "firestorm":
                     Shape(fire,6,17,67,15,37,32,47,45,22,42,5,67,24,71,44,84,34,87,62,74,84,52,93,30,84);
                     Shape(Gold,0,33,63,45,69,55,37,71,64,62,83,44,85);

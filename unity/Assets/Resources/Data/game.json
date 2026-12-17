@@ -1488,6 +1488,7 @@
   }
  ],
  "readyPose": {
+  "bow": "staff_ready",
   "sword": "sword_ready",
   "axe": "sword_ready",
   "hammer": "hammer_ready",
@@ -1897,11 +1898,33 @@
    "kind": "sword"
   },
   {
+   "id": "ranger_bow",
+   "type": "weapon",
+   "tier": 2,
+   "name": "Ranger Bow",
+   "description": "Your three blocks also fire Mark, Pierce and Volley. Build marks, then spend them on extra arrows.",
+   "price": 400,
+   "damage": [
+    10,
+    15
+   ],
+   "damageType": "pierce",
+   "art": "wpn_ranger_bow",
+   "grip": 0.51,
+   "size": 0.84,
+   "iconColor": 5343331,
+   "stats": {
+    "dex": 4
+   },
+   "twoHanded": true,
+   "kind": "bow"
+  },
+  {
    "id": "necromancer_staff",
    "type": "weapon",
    "tier": 2,
    "name": "Necromancer Staff",
-   "description": "In block fights, fallen monsters rise and fight for you until their last attack.",
+   "description": "In block fights, kills raise allies. Play one block to call a strike, two to add an attack, three to sweep the line.",
    "price": 400,
    "damage": [
     10,
@@ -16027,6 +16050,9 @@
    "g"
   ],
   "held": {
+   "bow": {
+    "turn": 90
+   },
    "sword": {
     "turn": 0
    },
@@ -17212,7 +17238,58 @@
    "first": 1.95,
    "stagger": 0.45,
    "interval": 1.8,
-   "power": 0.65
+   "power": 0.65,
+   "call": 0.28,
+   "ready": 1.48,
+   "maxStrikes": 4,
+   "sweep": 1.35
+  },
+  "ranger": {
+   "weapon": {
+    "id": "bow",
+    "name": "Bow",
+    "item": "ranger_bow",
+    "icon": "arrow",
+    "reach": "near",
+    "text": "Mark a tough foe, pierce the line or spend marks on extra arrows.",
+    "swing": 2.4,
+    "power": 0.22
+   },
+   "marks": 3,
+   "shots": [
+    {
+     "name": "Mark",
+     "text": "Mark the healthiest foe once per block.",
+     "power": [
+      0.2,
+      0.36,
+      0.55
+     ]
+    },
+    {
+     "name": "Pierce",
+     "text": "Shoot through two foes, three or the whole line.",
+     "power": [
+      0.29,
+      0.45,
+      0.68
+     ],
+     "targets": [
+      2,
+      3,
+      5
+     ]
+    },
+    {
+     "name": "Volley",
+     "text": "One arrow per block, plus one per mark. Spends marks.",
+     "power": [
+      0.32,
+      0.32,
+      0.32
+     ]
+    }
+   ]
   },
   "links": {
    "thornheart_blade": {

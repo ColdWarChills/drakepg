@@ -27,7 +27,8 @@ namespace Drakepg.Rules
 
         /// <summary>The block weapon of this kind from any class's list, or null.</summary>
         public static BlockWeapon Rule(string kind) =>
-            kind == null ? null : Db.Data.Blocks.Classes.Values.SelectMany(c => c.Weapons).FirstOrDefault(w => w.Id == kind);
+            kind == null ? null : kind == "bow" ? Db.Data.Blocks.Ranger.Weapon :
+            Db.Data.Blocks.Classes.Values.SelectMany(c => c.Weapons).FirstOrDefault(w => w.Id == kind);
 
         /// <summary>True when this weapon item has its own block weapon (false: it falls to the class's starting one).</summary>
         public static bool HasOwnRule(ItemDef weapon) => weapon != null && weapon.IsWeapon && Rule(Db.WeaponKind(weapon)) != null;

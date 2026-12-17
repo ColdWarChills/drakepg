@@ -26,6 +26,7 @@ namespace Drakepg.Rules
         public int Place;
         /// <summary>The same combatant on its raise and each of its attacks, even for identical monsters.</summary>
         public BlockFight.Raised Ally;
+        public int ShotSlot;
         /// <summary>heal: an item, which never ends the turn (Battle.ItemRest): the hero still acts. Not in ToString.</summary>
         public bool Free;
         /// <summary>hit: the status this hit fed on (the skill's SkillDef.Payoff fired, "COMBO!"); null when it didn't.</summary>

@@ -10,11 +10,13 @@ Combined on 2026-10-14 from three chats ("Progress review and planning", "Drakep
 
 ## Next up
 
+- **Built 2026-12-17 on `codex/drakepg-design-review`.** [Weapon roles](design_pack/game/GAME_TODAY.md#3-classes-books-and-weapons) · [Try the bridge](design_pack/game/PLAN.md#4-compare-weapons-in-town) · [Town and combat](review/entries/2026-12-17_1818_choose-a-weapon-and-direct-your-allies.json) · [Sweep](review/entries/2026-12-17_1822_one-ally-sweeps-low-one-high.json).
+  - In town press K. Ranger adds Mark, Pierce and Volley to the three books. Necromancer calls a strike with one block, adds an attack with two and sweeps with three.
+
 - **Built 2026-12-17 on `codex/drakepg-design-review`.** [Necromancer Staff](design_pack/game/GAME_TODAY.md) · [Play the bridge](design_pack/game/PLAN.md) · [Review](review/entries/2026-12-17_1753_raise-the-monsters-you-kill.json).
   - In town, open Spellbooks and equip the staff. Play the Fire pair on the bridge. Two fallen enemies can fight for you, three attacks each. Switch back in town.
 - **Built 2026-12-17 on `codex/drakepg-design-review`.** [Spellbooks](design_pack/game/GAME_TODAY.md) · [Play the route](design_pack/game/PLAN.md) · [Review](review/entries/2026-12-17_0815_choose-a-spell-and-see-where-it-fits.json).
   - Choose one book and equip it or keep it for later. Press K to switch a slot, choose a path or find the next book. 262 focused EditMode tests passed.
-  - **Proposed.** Compare both staffs with the same spells before trying a summoner or ranger weapon. Class pools stay for now.
 - **Built 2026-12-16 on `codex/drakepg-design-review`.** [All 24 books](design_pack/game/DESIGN.md) · [Try a combo](design_pack/game/PLAN.md#read-a-book-in-motion) · [Review](review/entries/2026-12-16_2324_21-more-books-grow-in-combat.json).
   - The other 21 learn a block effect at 3 and extend it at 5. Try a Frost pair into gold Spark. At mastery watch the front cast go back.
   - 257 focused tests passed. Checked all 24 casts in scripted Play. Next check whether the player can read the run while watching a crowd. Balance across builds is not checked.

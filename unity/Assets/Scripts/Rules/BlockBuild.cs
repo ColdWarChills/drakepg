@@ -15,6 +15,9 @@ namespace Drakepg.Rules
         public BlockMove[] Kinds;
         public BlockMove Special;
         public BlockWeapon Weapon;
+        public bool Ranger => Weapon?.Id == "bow";
+        public BowShot Shot(int slot) => Ranger ? Db.Data.Blocks.Ranger.Shots[slot-1] : null;
+        public string BlockName(int slot) => Shot(slot)?.Name ?? Kinds[slot-1].Name;
         public BlockCharm[] Charms = new BlockCharm[0];
         /// <summary>Blocks of slot 1, 2 and 3 in the bag.</summary>
         public int[] Bag;

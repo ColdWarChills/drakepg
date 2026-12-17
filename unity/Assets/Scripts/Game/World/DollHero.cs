@@ -266,6 +266,8 @@ namespace Drakepg
         public string Doing => phase + " " + cur?.name;
         /// <summary>The pose drawn last (for checks).</summary>
         public DollPose Pose => pose;
+        float bowAge = 1;
+        public void DrawBow() => bowAge = 0;
         /// <summary>The run's stride (null: no run, or it never touches the ground).</summary>
         public DollStride RunStride => stride;
         public bool Walking => phase == Phase.Run;
@@ -576,6 +578,13 @@ namespace Drakepg
             Glow(dt);
             if (blend < 1) pose.Solve(prev, prev == idle ? idleT : prevT, cur, t, blend, idleT);
             else pose.Solve(cur, t, null, 0, 0, idleT);
+            if (dress.Weapon?.Kind == "bow" && phase != Phase.Down && cur?.name != "hit")
+            {
+                bowAge += dt;
+                float aim = Mathf.SmoothStep(0,1,bowAge/.12f) * Mathf.SmoothStep(1,0,(bowAge-.21f)/.23f);
+                float draw = Mathf.SmoothStep(0,1,bowAge/.12f) * Mathf.SmoothStep(1,0,(bowAge-.13f)/.075f);
+                pose.Bow(aim,draw);
+            }
             // a room walk's leaps on their smooth arc (DollStride.Drop), faded in and out with the walk
             var walking = phase == Phase.Run || (phase == Phase.Idle && prev == run && blend < 1);
             leapW = walking ? Mathf.MoveTowards(leapW, SmoothLeaps ? 1 : 0, dt / LeapFade) : SmoothLeaps ? 1 : 0;

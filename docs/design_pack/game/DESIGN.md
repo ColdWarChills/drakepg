@@ -1,6 +1,6 @@
 # drakepg
 
-Last checked: 2026-12-17 against staff kills and the town swap.
+Last checked: 2026-12-17 on the bridge with both weapons.
 [Built] means in the code. [Designer] means your decision. [Proposal] means my pick for playtesting.
 
 ## Three pillars
@@ -61,14 +61,12 @@ Last checked: 2026-12-17 against staff kills and the town swap.
 
 ## A weapon changes the answer
 
-- [Built] On a gold single the player spends one block and gets the triple move.
-- [Proposal] Deal a Mage Fire · Fire · Wind · Fire · Frost · Wind in practice with each weapon.
-- [Built] Heartwood Staff rewards playing the Fire pair first. Wind becomes a different single at the left edge and lights gold.
-- [Built] Briar Fang lights that same Wind immediately between Fires. Spend it and the Fires form a triple.
-- [Built] Triple Wind can Weaken the front. Fire pays more while that status holds.
-- [Built] Triple Frost groups the remaining row. Bash copies the left edge. Knives deals the other kinds if there is space.
-- [Built] Spellbooks shows the weapon rule. Class still sets the book pool and damage stat.
-- [Built] Necromancer Staff raises up to two fallen monsters in block fights. Each attacks three times.
+- [Built] Class sets your books and damage stat. Change weapons in town to change how you play them.
+- [Built] With Fire · Fire · Wind · Fire, Heartwood Staff turns Wind gold after the pair.
+- [Built] Briar Fang starts that Wind gold. Spend it for triple Wind and join three Fires.
+- [Built] Necromancer Staff raises two allies. One block calls a strike, two give each another attack, three order a sweep.
+- [Built] Ranger Bow adds Mark, Pierce and Volley to slots 1, 2 and 3. Swap the spell under each shot.
+- [Built] A Fire pair in slot 1 adds two marks. One Frost in slot 3 spends both for three arrows.
 
 ## What pushes back
 

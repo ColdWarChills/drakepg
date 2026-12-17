@@ -1,6 +1,6 @@
 # The game today
 
-Last checked: 2026-12-17 against the town staff swap and animated allies in block fights.
+Last checked: 2026-12-17 against Spellbooks and both weapons on the bridge.
 [Direction](DESIGN.md) · [Plan](PLAN.md) · [Review and waves](OPEN_QUESTIONS.md).
 
 ## 1. What opens on Play
@@ -110,12 +110,19 @@ Last checked: 2026-12-17 against the town staff swap and animated allies in bloc
 - Stage clears, Elites and the first defeat of a story boss in blocks offer up to three unowned books. Replaying a stage pays nothing.
 - If any regular spells are eligible, at least one appears. Learn one book and equip it now or keep it for later.
 - `BlockBooks.Offered` holds back some upcoming rewards. An empty offer pays gold. Leaving an owed pick brings it back in a room.
-- **Eight weapon kinds** work across classes. Sword, Axe, Maul, Staff, Wand, Orb, Dagger and Darts each set a swing and rule.
+- **Nine weapon kinds** work across classes. Sword, Axe, Maul, Staff, Wand, Orb, Dagger, Darts and Bow each set a swing and rule.
 - The main hand sets the block weapon. Hits scale with the class's own stat. A Staff hit brings the next draw sooner.
-- In town, open Spellbooks and equip the Necromancer Staff. The first swap gives one locked staff. Switch back restores the previous weapon if still available.
-- In a block fight, up to two fallen enemies return on your side while another target remains. Each strikes three times. The stars count attacks left.
+- Open Spellbooks in town. Equip the Necromancer Staff or Ranger Bow. You get one locked copy of each on first use.
+- Switch back restores the previous weapon if available. Class, books, levels and paths stay with the hero.
+- Necromancer kills raise up to two allies while another enemy remains. Stars show attacks left. Each starts with three.
+- One block calls the ally furthest from attacking. A pair gives each one more attack, up to four, even on the play that raises them.
+- A triple turns each ally’s next attack into a sweep across visible enemies. Each spends one star.
 - Their own move sets the motion and power. The staff supplies neutral magic. Kills count toward the same fight. Allies stay out of saves.
 - Full slots keep their allies. A lone boss leaves no one to raise. Turn fights use the ordinary staff rules.
+- Ranger blocks fire a shot after casting the book. Swapping books changes which spell goes with each shot. Specials give no shot or order.
+- Slot 1, Mark. Add one mark per block, up to three. Aim at the visible enemy with the most HP. Marks carry over on death.
+- Slot 2, Pierce. One block hits up to two visible enemies, two hit three, three hit the whole line.
+- Slot 3, Volley. Spend all marks on a visible target. Fire one arrow per block and one more per mark.
 - **Nine named weapons** turn a single gold. It costs one and resolves as three, including the book effect but excluding triple echo.
 - Charges end with the fight. See `BlockFight.Links.cs` and `BlockFight.Play`.
 

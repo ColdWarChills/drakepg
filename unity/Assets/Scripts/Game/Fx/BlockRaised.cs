@@ -55,7 +55,7 @@ namespace Drakepg
             else fig.SetTint(Design.Hex(Jade));
             foreach (var r in fig.Renderers) if (r.name == "shadow") r.enabled = false;
             s.Circle = Take("ring", Jade, 1, Design.Depth(Ground) - 30);
-            s.Charges = new SpriteRenderer[f.Rules.Necromancy.Strikes];
+            s.Charges = new SpriteRenderer[f.Rules.Necromancy.MaxStrikes];
             for (int i = 0; i < s.Charges.Length; i++) s.Charges[i] = Take("star4", 0xfaffcc);
             Fx.CastCircle(world, s.From, Ground, Jade, 450);
             Fan(s.From, Ground - s.Height * .5f, Jade, 6);
@@ -100,6 +100,11 @@ namespace Drakepg
             }
         }
 
+        // Leave the middle of the enemy free for the spell. The rear ally vaults over
+        // the hero while the front one cuts low. Both meet the arc at contact.
+        static float SweepAim(Foe target, int slot) => target.Aim +
+            (slot == 0 ? Mathf.Min(66, target.Top0 * .28f) : -Mathf.Clamp(target.Top0 * .38f, 62, 106));
+
         void PoseSpirit(Spirit s, float dt)
         {
             var a = s.Actor;
@@ -131,7 +136,8 @@ namespace Drakepg
             float arc = Mathf.Sin(cross * Mathf.PI);
             float floor = Ground + s.Lane * cross;
             float lift = s.Casting ? gather * 22 : 4 * hit * (1 - hit) * (a.Def.Look.Shape == "beast" ? 9 : 32);
-            float up = s.Recovery > 0 ? s.Lift : Mathf.Max(0, floor - s.Height * .52f - foe.Aim);
+            float aim = a.Sweep ? SweepAim(foe,a.Slot) : foe.Aim;
+            float up = s.Recovery > 0 ? s.Lift : Mathf.Max(0, floor - s.Height * .52f - aim);
             float y = floor - arc * (130 + a.Slot * 50) - lift - (s.Casting ? 0 : up * hit) - s.Fade * 70;
             float size = s.Scale * (.56f + .44f * rise) * (1 - .5f * s.Fade);
             float squash = .12f * gather - .07f * hit;
@@ -150,6 +156,8 @@ namespace Drakepg
             // The ring identifies your side. One point of light goes out with each attack.
             float glow = (1 - s.Fade) * rise;
             float radius = Mathf.Clamp(fig.DrawnWidth * s.Scale / 100, .75f, 1.6f);
+            if (a.Sweep) radius += .23f + .1f * Mathf.Sin(age * 20);
+            s.Circle.color = Design.Hex(a.Sweep ? 0xffe491 : Jade);
             Place(s.Circle, x, floor, 0, radius, .19f);
             Alpha(s.Circle, glow * .85f);
             for (int j = 0; j < s.Charges.Length; j++)
@@ -167,7 +175,7 @@ namespace Drakepg
                     s.Star = Take("star4", 0xfffcdc, 1, Fx.OrderFx + 1);
                 }
                 float px = Mathf.Lerp(x + reach, target, launch);
-                float py = Mathf.Lerp(y - s.Height * .64f, foe.Aim, launch) - 42 * Mathf.Sin(launch * Mathf.PI);
+                float py = Mathf.Lerp(y - s.Height * .64f, aim, launch) - 42 * Mathf.Sin(launch * Mathf.PI);
                 float scale = Mathf.Max(launch, gather);
                 Place(s.Flame, px, py, 0, scale * (1 + launch), scale);
                 Place(s.Star, px, py, 65 * launch, scale, scale);
@@ -175,25 +183,59 @@ namespace Drakepg
             else if (s.Flame != null) ClearSpiritShot(s);
         }
 
+        void CommandSpirit(BattleEvent e)
+        {
+            var s = spirits.Find(v => v.Actor == e.Ally);
+            if (s == null) return;
+            Vector2 to = s.Fig != null ? s.Fig.Feet : new Vector2(s.Source.X,Ground);
+            long dye = e.Left == 3 ? 0xffe491 : Jade;
+            var star = Take("star4",dye);
+            Vector2 from = Hand;
+            Play(star,.23f,u =>
+            {
+                var p = Vector2.Lerp(from,to,u);
+                float span = Mathf.Sin(u * Mathf.PI);
+                Place(star,p.x,p.y - 60 * span,u * 130,span,span);
+            });
+            if (e.Left == 2) Fan(to.x,to.y - 36,Jade,5);
+        }
+
         void RaisedImpact(Foe t, BattleEvent e, bool before)
         {
             var s = spirits.Find(v => v.Actor == e.Ally);
-            if (s != null)
+            bool high = e.Success && e.Ally.Slot != 0;
+            float aim = e.Success ? SweepAim(t,e.Ally.Slot) : t.Aim;
+            if (s != null && e.Place == 0)
             {
                 s.Spent = e.Left == 0;
                 s.Recovery = 1;
                 s.Contact = t.X - s.Reach - 12;
-                s.Lift = Mathf.Max(0, Ground + s.Lane - s.Height * .52f - t.Aim);
+                s.Lift = Mathf.Max(0, Ground + s.Lane - s.Height * .52f - aim);
                 ClearSpiritShot(s);
+                if (e.Success)
+                {
+                    float start = t.X - 42, finish = t.X + 115;
+                    foreach (var target in lineUp)
+                        if (target.X < ViewRight) finish = Mathf.Max(finish,target.X + 45);
+                    var arc = Take("crescent",Jade,1,Fx.OrderFx+6);
+                    Play(arc,.29f,u =>
+                    {
+                        float y = aim + (high ? 1 : -1) * u * 52;
+                        Place(arc,Mathf.Lerp(start,finish,u),y,high ? 14 : -14,1.3f,1.45f);
+                        Alpha(arc,1-u*u);
+                    });
+                }
             }
             t.Recoil = 1;
-            t.Paper?.Hit(t.X, t.Aim, .38f, null);
+            t.Paper?.Hit(t.X, aim, .38f, null);
             t.Paper?.Wounded(FracOf(t, before));
             Flash(t.Fig, 50, Jade);
-            if (s?.Casting != true) Fx.Slash(world, t.X, t.Aim, 1, Jade, -29);
-            Fx.HitSparks(world, t.X, t.Aim, true, false, spiritColors);
-            Sfx.Play("hit");
-            FloatAt(t.X + 22, t.Aim - 41, $"{e.Damage:0}", Design.Hex(Jade), 27, e.Ally.Def.Name);
+            if (e.Success && e.Place == 0) Fx.Slash(world, t.X, aim, 1, 0xffe491, high ? 14 : -14, true);
+            if (!e.Success && s?.Casting != true) Fx.Slash(world, t.X, aim, 1, Jade, -29);
+            Fx.HitSparks(world, t.X, aim, true, false, spiritColors);
+            if (e.Place == 0) Sfx.Play("hit");
+            FloatAt(t.X + 22, aim - 41, $"{e.Damage:0}", Design.Hex(Jade), 27,
+                e.Place > 0 ? null : e.Success ? "Sweep" : e.Ally.Def.Name);
         }
     }
 }

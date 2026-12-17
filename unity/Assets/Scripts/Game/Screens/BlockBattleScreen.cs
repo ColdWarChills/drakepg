@@ -166,7 +166,7 @@ namespace Drakepg
                 Tooltip.Attach(tag, "Floor twists", string.Join("\n", twists.Select(BlockMain.TwistText)));
             }
             // Stages need the same panel for the first press and Defend, even with a basic weapon.
-            if (f.Link != null || f.RunStage != null)
+            if (f.Link != null || f.RunStage != null || f.Necromancer || f.Kit.Ranger)
             {
                 // The Spire needs the centre for the floor's twists.
                 bool side = f.Enemy.Def.Tower != null || Road != null;
@@ -188,8 +188,9 @@ namespace Drakepg
         void HeroPlate(Player p)
         {
             Felt.MakePatch(Root, 14, 16, 420, 122, 11, blocksClicks: false);
-            Fonts.Title(Ui.Text(Root, 34, 43, p.Name + $"   <size=19>Lv {p.Level}</size>", 29, Felt.Text, false, 0, .5f));
-            Ui.Text(Root, 410, 44, p.Weapon?.Name ?? "", 18, Felt.TextDim, true, 1, .5f);
+            string hero = Fight.Kit.Ranger ? "Ranger" : Fight.Necromancer ? "Necromancer" : p.Name;
+            Fonts.Title(Ui.Text(Root, 34, 43, hero + $"   <size=19>Lv {p.Level}</size>", Fight.Necromancer ? 23 : 29, Felt.Text, false, 0, .5f));
+            Ui.Text(Root, 410, 44, p.Weapon?.Name ?? "", Fight.Necromancer ? 15 : 18, Felt.TextDim, true, 1, .5f);
             hp = new FeltBar(Root, 52, 80, 359, 26, Felt.Hp, "", 21, 17);
             Felt.Token(Root, 44, 80, 37, Felt.Heart, Felt.Red, 1, Felt.Groove);
             Felt.Icon(Root, 31, 100, 25, "sword");
@@ -323,6 +324,10 @@ namespace Drakepg
             {
                 switch (e.Kind)
                 {
+                    case "command":
+                        order = e.Left == 1 ? "Strike called" : e.Left == 2 ? "Allies reinforced" : "Sweep ready";
+                        orderUntil = Fight.Time + 1;
+                        break;
                     case "counter":
                         Ui.FloatText(314, 471, $"+{e.Left} block{(e.Left == 1 ? "" : "s")}", Honey, 26);
                         break;
@@ -409,6 +414,9 @@ namespace Drakepg
             };
         }
 
+        string order;
+        double orderUntil;
+
         void UpdateHud(float dt)
         {
             var f = Fight;
@@ -470,6 +478,20 @@ namespace Drakepg
                 }
             }
             else mode.SetText(f.Board ? "Special: Board" : "Special: Pocket");
+            if ((f.Necromancer || f.Kit.Ranger) && (wave == null || waitingForPlay ||
+                !(f.Cover > 0 && due <= f.Cover || harmful && due <= 2 && f.Rest <= 0)))
+            {
+                if (f.Kit.Ranger)
+                {
+                    linkTag.text = f.Marks > 0 ? $"Volley   +{f.Marks} arrows" : "Ranger";
+                    linkHelp.text = f.Marks > 0 ? "Fire Volley to spend your marks" : "Play Mark to build up a Volley";
+                }
+                else
+                {
+                    linkTag.text = orderUntil > f.Time ? order : f.Allies.Count > 0 ? $"Raised allies   {f.Allies.Count}" : "Kills raise allies";
+                    linkHelp.text = "1   Strike now      2   Add a strike      3   Sweep";
+                }
+            }
             phase.text = f.Battle.Shell > 0 ? $"Shell {f.Battle.Shell}   ·   Triple to crack" : f.SecondHalf ? "Faster casts" : "";
             if (f.Battle.Shell > 0) weakText.text = Db.Data.ElementLabels[f.Enemy.Def.Shell.Element] + " cracks";
             else if (weakText.text.EndsWith(" cracks")) ShowEnemy();

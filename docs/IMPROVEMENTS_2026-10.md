@@ -1730,3 +1730,15 @@ GPT built spell levels (`f472f7e5`: a level 1 mage, passives, paths chosen in to
 - Temporary mage in Unity Play. Swapped weapons, reloaded, replayed Thornwood and the bridge. Saw raised pixies, a Mossling and an Ash Imp land hits.
 - Restored startup, removed the temporary save and checked all three existing save hashes. Unity is out of Play.
 - [Five pictures](review/entries/2026-12-17_1753_raise-the-monsters-you-kill.json). A charging enemy can hide an ally for a moment. Every late monster and campaign balance are not checked.
+
+## 2026-12-17 · Weapon choices and orders for raised monsters
+
+- Press K in town to equip the Ranger Bow, Necromancer Staff or previous weapon. Select a slot to edit its spell or path.
+- Your class still sets the book pool and damage stat. Spells keep their levels, paths and slot order across weapon changes.
+- Necromancer. One block calls a strike. A pair adds one attack to each ally, up to four. A triple makes each sweep the visible line.
+- Ranger. Slot 1 marks a tough enemy, slot 2 pierces the line and slot 3 spends marks on extra arrows. Each play still casts and trains its spell.
+- The bow uses a two-handed draw. The raised allies sweep low and high. A Frost burst can briefly hide the high strike.
+- Rules in `WeaponRoles.cs`, `BlockFight.Raised.cs` and `BlockFight.Ranger.cs`. Numbers in `src/data/blocks.ts`. [Bow art](../art/PROMPTS.md#ranger-bow).
+- Export and typecheck passed. All 300 focused EditMode tests passed. Rollback tests compare player data so the save timestamp can change.
+- Unity Play with a temporary mage. Checked both weapons on the bridge. Restored startup, removed the test save and verified all three existing save hashes.
+- [Town and combat](review/entries/2026-12-17_1818_choose-a-weapon-and-direct-your-allies.json) · [Both sweeps](review/entries/2026-12-17_1822_one-ally-sweeps-low-one-high.json). Late-game balance and turn combat in Play are not checked.

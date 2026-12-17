@@ -53,13 +53,15 @@ namespace Drakepg
         public static string IconOf(BlockMove move) => move?.Icon != null && Felt.HasIcon(move.Icon) ? move.Icon : "skill_smoke_bomb";
 
         /// <summary>A kind tile: its icon, its name, its dye (`on`), or dark (not yet in the pocket). `w` x `h` design px.</summary>
-        public static VisualElement Badge(VisualElement parent, float x, float y, BlockMove move, bool on, float w = 70, float h = 68, int seed = 61)
+        public static VisualElement Badge(VisualElement parent, float x, float y, BlockMove move, bool on, float w = 70, float h = 68, int seed = 61, int shot = 0)
         {
             var sheet = Felt.MakePatch(parent, x, y, w, h, seed,
                 Felt.Patch.Button(on ? Dye(move) : Design.Hex(0x27483d)), blocksClicks: false);
             float k = h / 68f, icon = 36 * k;
-            SpellArt.Emblem(sheet.Content, (w - icon) / 2, 4 * k, icon, move);
-            var name = Ui.Text(sheet.Content, w / 2, h - 16 * k, move.Name, Mathf.Max(13, 16 * k), on ? Felt.Text : Felt.Cream, true, .5f, .5f);
+            if (shot > 0) SpellArt.Shot(sheet.Content, (w-icon)/2,4*k,icon,shot);
+            else SpellArt.Emblem(sheet.Content, (w - icon) / 2, 4 * k, icon, move);
+            string title = shot > 0 ? Db.Data.Blocks.Ranger.Shots[shot-1].Name : move.Name;
+            var name = Ui.Text(sheet.Content, w / 2, h - 16 * k, title, Mathf.Max(13, 16 * k), on ? Felt.Text : Felt.Cream, true, .5f, .5f);
             FitName(name, w);
             return sheet.Root;
         }
@@ -199,7 +201,19 @@ namespace Drakepg
                     for (int j = 0; j < 2; j++)
                         SpellArt.Emblem(e, j == 0 ? 12 : width - 46, 40, 32, move).style.opacity = .29f;
                 }
-                SpellArt.Emblem(e, width / 2 - 23, 5, 46, move);
+                if (f.Kit.Ranger)
+                {
+                    SpellArt.Shot(e,width/2-29,3,46,f.Row[i]);
+                    SpellArt.Emblem(e,width/2+5,23,29,move);
+                }
+                else if (f.Necromancer)
+                {
+                    SpellArt.Emblem(e,width/2-17,1,34,move);
+                    var tag = Ui.Rect(e,width/2-35,35,70,19,Design.Hex(0x174139),5);
+                    tag.AddToClassList(FeltPass.Keep);
+                    Fonts.Bold(Ui.Text(tag,35,9,n == 1 ? "Strike" : n == 2 ? "+1 attack" : "Sweep",14,Felt.Cream,true,.5f,.5f));
+                }
+                else SpellArt.Emblem(e, width / 2 - 23, 5, 46, move);
                 // Keep the rank physically apart from the diamonds (run size) and upper-right gold link.
                 int level = f.Battle.Spells?.LevelOf(move.Id) ?? 0;
                 if (level > 0)
@@ -209,7 +223,8 @@ namespace Drakepg
                     tag.AddToClassList(FeltPass.Keep);
                     Fonts.Bold(Ui.Text(tag,15,9,"Lv "+level,12,master ? Felt.Ink : Felt.Cream,true,.5f,.5f));
                 }
-                var name = Ui.Text(e, width / 2, 67, move.Name, move.Name.Length > 6 ? 18 : 21, Felt.Text, false, .5f, .5f);
+                string title = f.Kit.BlockName(f.Row[i]);
+                var name = Ui.Text(e, width / 2, 67, title, title.Length > 6 ? 18 : 21, Felt.Text, false, .5f, .5f);
                 Fonts.Title(name);
                 if (n == 1) FitName(name, width);
                 bool linked = (lit & (1 << i)) != 0;
@@ -279,7 +294,7 @@ namespace Drakepg
         void Grey()
         {
             foreach (var (tile, at) in groups)
-                tile.style.opacity = f.Walking && at < f.Row.Count && !Kind(f.Row[at]).Harmless ? .38f : 1;
+                tile.style.opacity = f.Walking && at < f.Row.Count && (f.Kit.Ranger || !Kind(f.Row[at]).Harmless) ? .38f : 1;
         }
 
         string Describe(BlockMove move, int n)
@@ -289,7 +304,12 @@ namespace Drakepg
             string rank = level > 0 ? $" Lv {level}" : "";
             string line = $"{move.Name}{rank}, {run}:  {move.Text}";
             if (n == 3) line += $"   +{f.Rules.Refund:0.#}s Focus";
-            if (f.Walking && !move.Harmless) line = $"{move.Name} waits until the foe arrives";
+            if (f.Kit.Ranger)
+            {
+                var shot = f.Kit.Shot(Array.IndexOf(f.Kit.Kinds,move)+1);
+                line = $"{shot.Name}   ·   {shot.Text}   {move.Name}{rank}   ·   {move.Job}";
+            }
+            if (f.Walking && (f.Kit.Ranger || !move.Harmless)) line = $"{move.Name} waits until the foe arrives";
             return line;
         }
 
@@ -324,7 +344,7 @@ namespace Drakepg
                 Vector2 pos = panel.WorldToLocal(ev.position);
                 lift = start.y - pos.y;
                 if (lift < 10 && ghost == null) return;
-                ghost ??= Badge(panel, 0, 0, move, true);
+                ghost ??= Badge(panel, 0, 0, move, true,shot:f.Kit.Ranger ? Array.IndexOf(f.Kit.Kinds,move)+1 : 0);
                 ghost.style.translate = new Translate(pos.x - 35, pos.y - 37);
                 ghost.style.opacity = lift >= 60 ? 1 : .65f;
             });
@@ -381,7 +401,7 @@ namespace Drakepg
                 int got = f.Board ? 0 : f.Pocket[i];
                 int slot = got == 0 ? f.Kit.Special.Pattern[i] : got;
                 float x = SocketX + SocketStep * i;
-                var b = Badge(sockets, x, Top, Kind(slot), got != 0 || f.Armed, SocketW, SocketH, 61 + i);
+                var b = Badge(sockets, x, Top, Kind(slot), got != 0 || f.Armed, SocketW, SocketH, 61 + i,f.Kit.Ranger ? slot : 0);
                 if (!f.Board && f.Wrong(i))
                 {
                     Ui.Rect(b, 0, 0, SocketW, SocketH, Design.Hex(0xc23236, .34f), 5, 3, Felt.Red);
@@ -422,7 +442,7 @@ namespace Drakepg
             {
                 preview?.RemoveFromHierarchy();
                 oldNext = f.Next;
-                preview = Badge(panel, RingX + (RingD - SocketW) / 2, RingY + (RingD - SocketH) / 2, Kind(f.Next), true, SocketW, SocketH, 77);
+                preview = Badge(panel, RingX + (RingD - SocketW) / 2, RingY + (RingD - SocketH) / 2, Kind(f.Next), true, SocketW, SocketH, 77,f.Kit.Ranger ? f.Next : 0);
             }
             int key = f.Pocket[0] * 16 + f.Pocket[1] * 4 + f.Pocket[2] + (f.Armed ? 64 : 0);
             if (oldSockets != key || oldMode != f.Board)

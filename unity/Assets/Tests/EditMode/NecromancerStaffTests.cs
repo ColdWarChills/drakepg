@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using Drakepg.Rules;
+using Newtonsoft.Json;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -18,7 +19,8 @@ namespace Drakepg.Tests
             p.Data.Location = Db.Data.TownStart.Clone();
         }
 
-        void Swap() => Assert.IsNull(NecromancerStaff.Switch(p, _ => true));
+        WeaponRole Other => WeaponRoles.Current(p) == WeaponRole.Necromancer ? WeaponRole.Original : WeaponRole.Necromancer;
+        void Swap() => Assert.IsNull(WeaponRoles.Equip(p, Other, _ => true));
 
         [Test]
         public void RealGearSwapsBackAfterLoadingAndDoesNotDuplicate()
@@ -29,8 +31,8 @@ namespace Drakepg.Tests
             Assert.IsTrue(staff.Locked);
             Assert.AreEqual("staff", BlockMain.Build(p).Weapon.Id);
             p = SaveFile.Read(SaveFile.Write(p));
-            Assert.IsTrue(NecromancerStaff.Wielded(p));
-            Assert.IsTrue(NecromancerStaff.Wielded(OpeningRun.Wood.Start(p).Hero));
+            Assert.IsTrue(WeaponRoles.Current(p) == WeaponRole.Necromancer);
+            Assert.IsTrue(WeaponRoles.Current(OpeningRun.Wood.Start(p).Hero) == WeaponRole.Necromancer);
             Swap();
             Assert.AreEqual(original, p.Data.Equipment["weapon"].Uid);
             Assert.AreEqual("root", BlockLink.For(p.Weapon).Rule);
@@ -45,14 +47,14 @@ namespace Drakepg.Tests
         public void GiftIsOnlyInTownAndFailedWritesRollBackBothWays()
         {
             p.Data.Location.RoomId = "thornwood_path";
-            Assert.IsNull(NecromancerStaff.Choice(p));
-            Assert.IsNotNull(NecromancerStaff.Switch(p, _ => true));
+            Assert.IsFalse(WeaponRoles.Available(p,Other));
+            Assert.IsNotNull(WeaponRoles.Equip(p, Other, _ => true));
             p.Data.Location = Db.Data.TownStart.Clone();
             for (int i = 0; i < 2; i++)
             {
-                string before = SaveFile.Write(p);
-                Assert.IsNotNull(NecromancerStaff.Switch(p, _ => false));
-                Assert.AreEqual(before, SaveFile.Write(p));
+                string before = JsonConvert.SerializeObject(p.Data, Json.Settings);
+                Assert.IsNotNull(WeaponRoles.Equip(p, Other, _ => false));
+                Assert.AreEqual(before, JsonConvert.SerializeObject(p.Data, Json.Settings));
                 Swap();
             }
         }
@@ -79,7 +81,7 @@ namespace Drakepg.Tests
         {
             int free = p.FreeSlots;
             for (int i = 0; i < free; i++) p.Data.Gear.Add(p.MakeGear("worn_staff"));
-            Assert.IsNotNull(NecromancerStaff.Switch(p, _ => true));
+            Assert.IsNotNull(WeaponRoles.Equip(p, Other, _ => true));
             p.Data.Gear.RemoveAt(0);
             Swap();
             var staff = p.Data.Equipment["weapon"];
@@ -87,7 +89,7 @@ namespace Drakepg.Tests
             Assert.AreEqual(0, p.SellGear(staff.Uid));
             p.ToggleLock(staff.Uid);
             Assert.Greater(p.SellGear(staff.Uid), 0);
-            Assert.IsNull(NecromancerStaff.Choice(p));
+            Assert.IsFalse(WeaponRoles.Available(p,Other));
         }
 
         [Test]
@@ -110,7 +112,7 @@ namespace Drakepg.Tests
             Assert.AreSame(raises[0].Ally, hit.Ally);
             Assert.Greater(hit.Damage, 0);
             Assert.AreEqual(hp - hit.Damage, target.Hp);
-            Assert.AreEqual(cfg.Strikes - 1, hit.Left);
+            Assert.AreEqual(cfg.MaxStrikes - 1, hit.Left, "the opening pair adds a strike");
             Assert.IsEmpty(OpeningRun.Wood.Start(p).Allies);
         }
 

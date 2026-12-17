@@ -68,6 +68,14 @@ namespace Drakepg
             const float d = Density;
             switch (key)
             {
+                case "ranger_arrow":
+                    c = new Canvas(-50,-13,50,13);
+                    c.Fill(Inside(d,Poly(-46,-3,26,-3,22,-11,48,0,22,11,26,3,-46,3)),0x302728,1);
+                    c.Fill(Inside(d,Poly(-44,-1,30,-1,30,1,-44,1)),0xffda85,1);
+                    c.Fill(Inside(d,Poly(26,-7,44,0,26,7,30,0)),0xfff9d1,1);
+                    c.Fill(Inside(d,Poly(-48,-10,-29,-10,-17,0,-29,10,-48,10,-40,0)),0x15382e,1);
+                    c.Fill(Inside(d,Poly(-44,-8,-30,-8,-21,0,-30,8,-44,8,-36,0)),0x80e7a4,1);
+                    break;
                 case "dot":
                     c = new Canvas(-17, -17, 17, 17);
                     c.Fill(Disc(0, 0, 16, d), 0xffffff, 1);
