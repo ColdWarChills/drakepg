@@ -218,7 +218,8 @@ function send({ message, out, name, addDirs = [] }) {
   const logDir = insideRepo(out) ? path.join(os.tmpdir(), 'drakepg-gemini', 'logs') : out;
   mkdirSync(logDir, { recursive: true });
   const log = insideRepo(out) ? path.join(logDir, `${stamp()}-${name}.agy_log.txt`) : file('agy_log.txt');
-  const timeout = DEFAULTS[cmd].timeout;
+  // An xhigh model thinks longer than the 300 s of ask: a 5 KB design brief timed out at 304 s on 2026-12-17.
+  const timeout = /xhigh/.test(model) ? Math.max(DEFAULTS[cmd].timeout, 900) : DEFAULTS[cmd].timeout;
   const args = ['--model', model, '--sandbox', '--output-format', 'json', '--print-timeout', `${timeout}s`, '--log-file', log];
   for (const d of addDirs) args.push('--add-dir', d);
   rmSync(log, { force: true });
