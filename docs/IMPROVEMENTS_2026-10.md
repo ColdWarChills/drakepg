@@ -1742,3 +1742,11 @@ GPT built spell levels (`f472f7e5`: a level 1 mage, passives, paths chosen in to
 - Export and typecheck passed. All 300 focused EditMode tests passed. Rollback tests compare player data so the save timestamp can change.
 - Unity Play with a temporary mage. Checked both weapons on the bridge. Restored startup, removed the test save and verified all three existing save hashes.
 - [Town and combat](review/entries/2026-12-17_1818_choose-a-weapon-and-direct-your-allies.json) · [Both sweeps](review/entries/2026-12-17_1822_one-ally-sweeps-low-one-high.json). Late-game balance and turn combat in Play are not checked.
+
+## 2026-12-17 · Four floors with three masks
+
+- [Review, opening and upgrade](review/entries/2026-12-17_2352_three-masks-and-a-four-floor-climb.json). Unity Play in Boot starts the climb. Pause → Campaign goes back to the mage. Player builds still start as before unless launched with `-climb`.
+- `Rules/MaskClimb.cs` uses the Spire roster. Fire burns, Ranger pierces, Necromancer raises cursed foes. The group removed between matching neighbours gives them its power. Choose one upgrade per cleared floor before the final fight. Restart resets every mask.
+- `MaskClimbScreen`, `ClimbMask` and `MaskClimbStage` draw the fight. A late block throws the attacker farther and the collision transfers momentum down the pack. Right mouse spends Focus to slow time.
+- Six focused EditMode tests passed. The clean branch compiled separately from the unfinished weapon work. In Play, `MaskClimbDrive.Record` cleared all four floors at full health with 33 joins and 2 timed blocks. Also checked Pause, Resume and the opening join with pointer events.
+- Still open for play by hand. The first trio is fixed, the climb has no permanent rewards and the boss may be too easy. The clip is a silent scripted run through the first upgrade and counter.

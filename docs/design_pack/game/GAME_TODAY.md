@@ -1,9 +1,17 @@
 # The game today
 
-Last checked: 2026-12-17 against Spellbooks and both weapons on the bridge.
+Last checked: 2026-12-17 with the four-floor mask climb and the separate mage campaign.
 [Direction](DESIGN.md) · [Plan](PLAN.md) · [Review and waves](OPEN_QUESTIONS.md).
 
 ## 1. What opens on Play
+
+- Unity Play from Boot opens the four-floor climb. In a player build use `-climb`. The usual title and test switches still work.
+- Ranger pierces, Fire burns and Necromancer raises cursed foes. Click Fire between Rangers, then click the joined group to shoot burning arrows.
+- A timed Defend throws the front enemy into the pack. Block later in the gold window to send it farther.
+- Pick a mask to improve after each of the first three floors. A new climb resets every level. The climb never spends campaign items or writes campaign progress.
+- This tests one fixed trio. The full tower, collection, farming and final direction are open.
+
+### Mage campaign via Pause → Campaign
 
 - The mage starts at level 1 with 74 HP. Thornwood’s map zone recommends levels 1–3.
 - The first play starts the clock. Later launches resume the mage’s last room.

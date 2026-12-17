@@ -1,8 +1,13 @@
 # What to play next
 
-Last checked: 2026-12-17 with both weapons on the bridge.
+Last checked: 2026-12-17 with the mask climb in Unity Play.
 [Direction](DESIGN.md) · [Review and stage tradeoffs](OPEN_QUESTIONS.md) · [Fire](../../FX_LAB_REVIEW_ANSWER.md).
-The opening and town are playable. Step 2 is the next check.
+## Try the short climb first
+
+- Press Play in Boot. Click the red mask between the green ones. Click the joined green group.
+- Try a late Defend as the second floor opens. Hold right mouse for slow motion if needed.
+- Try the fire explosion, then give your allies piercing attacks. Watch for a reason to start over with another choice.
+- Pause → Campaign returns to the mage. The previous play checks below are for that mode.
 
 ## 1. Play the fixed waves
 

@@ -1,0 +1,20 @@
+{
+  "id": "2026-12-17_2352_three-masks-and-a-four-floor-climb",
+  "at": "2026-12-17T23:52:53",
+  "job": "Short mask climb",
+  "kind": "skills",
+  "title": "Three masks and a four-floor climb",
+  "line": "Click Fire between the Rangers, then fire the joined group. The timed block throws a monster into the pack. The scripted player finished at full health, so the boss may still be too easy.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-17_2352_three-masks-and-a-four-floor-climb/floor1_Waiting.jpg",
+      "label": "First move"
+    },
+    {
+      "src": "2026-12-17_2352_three-masks-and-a-four-floor-climb/floor1_Choosing.jpg",
+      "label": "First upgrade"
+    }
+  ],
+  "clip": "2026-12-17_2352_three-masks-and-a-four-floor-climb/climb.mp4"
+}

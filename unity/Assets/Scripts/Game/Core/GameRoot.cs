@@ -74,7 +74,7 @@ namespace Drakepg
         }
 
         /// <summary>
-        /// Jump into Thornwood. Explicit title and test launches keep their own startup path.
+        /// Preview the climb in Play. Explicit title and test launches keep their own startup path.
         /// </summary>
         void Start()
         {
@@ -82,7 +82,12 @@ namespace Drakepg
             if (!Application.isBatchMode && !BlockMode.On && !StartAtTitle && !Array.Exists(Environment.GetCommandLineArgs(),
                 arg => arg == "-title" || arg == "-selftest" || arg == "-runTests"))
             {
-                PlayMage();
+#if UNITY_EDITOR
+                Go(new MaskClimbScreen(), 0);
+#else
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "-climb") >= 0) Go(new MaskClimbScreen(), 0);
+                else PlayMage();
+#endif
                 return;
             }
             if (!BootSplash.Begin(() => StartCoroutine(TitleNextFrame()))) Go(new TitleScreen(), 0);

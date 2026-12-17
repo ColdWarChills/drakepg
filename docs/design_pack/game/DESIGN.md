@@ -1,9 +1,15 @@
 # drakepg
 
-Last checked: 2026-12-17 on the bridge with both weapons.
+Last checked: 2026-12-17 with the mask climb in Unity Play.
 [Built] means in the code. [Designer] means your decision. [Proposal] means my pick for playtesting.
 
-## Three pillars
+## Open direction
+
+- [Designer] Try one short climb before deciding about farming or a full tower.
+- [Built] Join masks to share powers, improve one mask between floors and time a block to knock enemies into each other.
+- [Proposal] Watch whether players seek another combination once the first climb ends.
+
+## Earlier campaign direction, now open for review
 
 - [Designer] **One hero who stays.** Keep the towns, map, tasks and hunts. Let books and weapons change how the hero plays.
 - [Designer] **Combat worth learning.** Keep both real-time blocks and turns for now.
