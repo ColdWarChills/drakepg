@@ -31,8 +31,8 @@ namespace Drakepg
         readonly ClimbMask[] masks = new ClimbMask[Slots], badge = new ClimbMask[Slots], extra = new ClimbMask[Slots];
         readonly Label[] lengths = new Label[Slots];
         readonly int[] lastKinds = new int[Slots];
-        Label help, hpText, left, guardText, announce, windText, clock;
-        VisualElement hp, draw, focus, guard, wind, fill, overlay;
+        Label help, hpText, left, guardText, announce, windText, clock, wave;
+        VisualElement hp, draw, focus, guard, wind, zone, fill, overlay;
         ClimbMask next, worn;
         bool paused;
         float messageTime, linger, impactSlow;
@@ -79,7 +79,7 @@ namespace Drakepg
             hp = Ui.Rect(health,18,37,266,16,Design.Hex(0xea6860),4);
             focus = Ui.Rect(health,18,61,266,6,Design.Hex(0x69dbdf),3);
             var head = Panel(Root,438,12,404,84);
-            Ui.Text(head,202,18,$"FLOOR   {Run.Floor}   /   {Last}",17,Brass,true,.5f,.5f);
+            wave = Ui.Text(head,202,18,"",17,Brass,true,.5f,.5f);
             Title(head,202,50,Places[Run.Floor-1],32,Cream);
             for (int j = 0; j < Last; j++) Ui.Rect(head,97+54*j,75,48,3, j < Run.Floor ? Brass : Design.Hex(0x3f5154),1);
             var score = Panel(Root,961,22,195,66);
@@ -87,12 +87,15 @@ namespace Drakepg
             clock = Ui.Text(score,97,46,"",16,Muted,true,.5f,.5f);
             new UiButton(Root,1207,55,"Pause",Pause,94,50,18);
             wind = Panel(Root,430,121,420,60);
-            windText = Ui.Text(wind,210,18,"",19,Cream,true,.5f,.5f);
+            windText = Ui.Text(wind,210,18,"",19,Cream,true,.5f,.5f,390,align:TextAnchor.MiddleCenter);
             Ui.Rect(wind,16,37,388,10,Design.Hex(0x5b4741),4);
-            Ui.Rect(wind,16+388*(1-GuardTime/Windup),37,388*GuardTime/Windup,10,Design.Hex(0xf79641),4);
+            zone = Ui.Rect(wind,16,37,0,10,Brass,4);
             fill = Ui.Rect(wind,16,37,0,10,Cream,4);
-            announce = Ui.Text(Root,640,211,"",30,Cream,true,.5f,.5f,stroke:true);
-            announce.style.unityTextOutlineWidth = 2;
+            announce = Ui.Text(Root,640,211,"",30,Cream,true,.5f,.5f,302,true,TextAnchor.MiddleCenter);
+            announce.style.backgroundColor = Design.Hex(0x10212a,.91f);
+            announce.style.paddingBottom = announce.style.paddingTop = 4;
+            Ui.Round(announce,9);
+            announce.style.unityTextOutlineWidth = .27f;
             announce.style.unityTextOutlineColor = Ink;
         }
 
@@ -100,7 +103,7 @@ namespace Drakepg
         {
             var tray = Ui.Rect(Root,0,535,1280,185,Design.Hex(0x10212a,.97f));
             Ui.Rect(tray,0,0,1280,3,Brass);
-            help = Ui.Text(tray,640,23,"",21,Cream,true,.5f,.5f);
+            help = Ui.Text(tray,640,23,"",21,Cream,true,.5f,.5f,1190,align:TextAnchor.MiddleCenter);
             Ui.Text(tray,74,63,"NEXT",16,Muted,true,.5f,.5f);
             next = new ClimbMask(tray,74,104,57,0);
             for (int i = 0; i < Slots; i++)
@@ -130,10 +133,15 @@ namespace Drakepg
             Ui.Text(tray,952,163,"Hold right mouse to slow",17,Muted,true,1,.5f);
             guard = Ui.Rect(tray,1009,49,236,82,Design.Hex(0x36444b),10,2,Brass);
             guardText = Title(guard,118,28,"Defend",27,Cream);
+            guardText.style.width = 224;
+            guardText.style.unityTextAlign = TextAnchor.MiddleCenter;
             Ui.Text(guard,118,58,"Click or press Space",16,Cream,true,.5f,.5f);
             Click(guard,DefendNow);
             Ui.Text(tray,1127,161,"Block late to throw farther",17,Brass,true,.5f,.5f);
         }
+
+        bool Rising => Run.Lifting || (Run.Attacker?.Airborne == true && !Run.Attacker.Aimed &&
+            Run.Attacker.Flight < Run.Attacker.CrestStart);
 
         public void Play(int slot)
         {
@@ -144,11 +152,18 @@ namespace Drakepg
             int size = Run.Span(start);
             bool joined = Run.Bridges(start,size);
             int target = joined ? Run.Row[start-1].Kind : 0;
+            bool early = size>1 && Rising;
             if (!Run.Play(slot)) return;
             Cast(kind,size);
+            if (early)
+            {
+                announce.text = "EARLY   ·   Low shot";
+                announce.style.color = Cream;
+                shout = .82f;
+            }
             if (joined)
             {
-                message = Names[kind]+" + "+Names[target]+"   ·   Click the joined masks";
+                message = Names[target]+" now carries "+Names[kind]+" power";
                 messageTime = 2;
             }
             else messageTime = 0;
@@ -171,14 +186,28 @@ namespace Drakepg
             left.text = $"{Run.Kills} / {Run.Total} defeated";
             clock.text = $"{(int)Run.Time/60}:{(int)Run.Time%60:00}";
             next.Kind = Run.Next;
-            float fraction = (Run.Attacker?.Winding ?? 0) / Windup;
-            bool ready = fraction >= 1-GuardTime/Windup;
-            Show(wind,fraction > 0);
-            fill.style.width = 388*fraction;
-            windText.text = Run.Guard > 0 ? "Braced" : ready ? "Defend now!" : "Block in the gold zone";
-            guardText.text = Run.Guard > 0 ? "Braced" : Run.Rest > 0 ? $"Ready in {Run.Rest:0.0}" : "Defend";
+            wave.text = $"FLOOR  {Run.Floor} / {Last}      ·      WAVE  {Run.Wave} / {Waves}";
+            var foe = Run.Attacker;
+            bool gap = Run.Break > 0;
+            bool flight = foe?.Airborne == true && !foe.Aimed;
+            bool gold = foe?.AtCrest == true;
+            float fraction = flight ? foe.Flight : gap ? 1-Run.Break/(2*Run.DrawPeriod) : (foe?.Winding ?? 0) / Windup;
+            float startZone = flight ? foe.CrestStart : 1-GuardTime/Windup;
+            bool ready = !flight && !gap && fraction >= startZone;
+            Show(wind,gap || flight || (fraction>0 && foe?.Aimed != true));
+            Show(zone,!gap);
+            zone.style.left = 16+388*startZone;
+            zone.style.width = 388*(1-startZone*(flight?2:1));
+            zone.style.backgroundColor = flight ? Brass : Design.Hex(0xf79641);
+            fill.style.left = flight ? 13 + 388*fraction : 16;
+            fill.style.top = flight ? 32 : 37;
+            fill.style.height = flight ? 20 : 10;
+            fill.style.width = flight ? 7 : 388*fraction;
+            guardText.text = gap ? "Resting" : Run.Guard > 0 ? "Braced" : Run.Rest > 0 ? $"Ready in {Run.Rest:0.0}" : "Defend";
             guard.style.backgroundColor = Run.Guard > 0 ? Design.Hex(0x27776b) : ready ? Design.Hex(0xaf4f2c) : Design.Hex(0x34434c);
+            guard.style.opacity = gap ? .5f : 1;
             string hint = null;
+            bool hasGroup = false, hasSingle = false;
             bool opening = Run.State == Phase.Waiting && Run.Floor == 1;
             for (int i=0; i<Slots; i++)
             {
@@ -190,6 +219,9 @@ namespace Drakepg
                 int first = 0;
                 while (first + Run.Span(first) <= i) first += Run.Span(first);
                 int n = Run.Span(first);
+                if (n > 1) hasGroup = true;
+                else hasSingle = true;
+                bool smash = gold && n > 1;
                 bool hot = hover >= first && hover < first+n;
                 bool bridge = Run.Bridges(first,n);
                 if (hot)
@@ -201,10 +233,10 @@ namespace Drakepg
                     lastKinds[i]=masks[i].Kind=t.Kind;
                 }
                 var offset = Mathf.Max(0,tile.style.translate.value.x.value - 145*dt);
-                tile.style.translate = new Translate(offset, hot || (opening && i==2) ? -5 : 0);
-                tile.style.backgroundColor = Color.Lerp(Design.Hex(Darks[t.Kind]),Cream,hot ? .19f : 0);
-                bool accent = t.Gift != 0 || (opening && i == 2);
-                Ui.Border(tile, accent || hot ? 4 : 2, accent ? Brass : hot ? Cream : Design.Hex(Tints[t.Kind]));
+                tile.style.translate = new Translate(offset, smash ? -8 : hot || (opening && i==2) ? -5 : 0);
+                tile.style.backgroundColor = Color.Lerp(Design.Hex(Darks[t.Kind]),smash ? Brass : Cream,smash ? .42f : hot ? .19f : 0);
+                bool accent = smash || (opening && i == 2);
+                Ui.Border(tile, accent || hot ? 4 : 2, accent ? Brass : hot || t.Gift!=0 ? Cream : Design.Hex(Tints[t.Kind]));
                 lengths[i].text = first == i && n > 1 ? "×"+n : "";
                 int marks = 0;
                 for(int m = 0; m<3; m++) if (Has(t.Gift,m)) (marks++ == 0 ? badge[i] : extra[i]).Kind = m;
@@ -212,10 +244,32 @@ namespace Drakepg
                 Show(extra[i],marks>1);
             }
             messageTime -= dt;
-            help.text = opening ? "Click the red Fire mask to join the three green Rangers" :
-                Run.State == Phase.Waiting && Run.Floor == 2 ? "Click a mask, then Defend in the gold zone to throw the leader back" :
-                messageTime > 0 ? message : hint ?? (Run.State == Phase.Waiting ? "Click a mask to start the next floor" :
-                "Play a mask between matching neighbours to pass on its power");
+            windText.text = gap ? $"Wave {Run.Wave+1} in {Mathf.Max(.1f,Run.Break):0.0} s" :
+                flight ? !hasGroup ? "No pair yet" : gold ? "SMASH  ·  Click a lit group" : Rising ? "Wait for gold" : "Too late" :
+                Run.Guard > 0 ? "Braced" : ready ? "Defend now!" : "Block in the gold zone";
+            windText.style.color = gold ? Brass : Cream;
+            help.style.color = gold ? Brass : Cream;
+            help.text = Prompt(hasSingle,hasGroup,hint);
+        }
+
+        string Prompt(bool single, bool group, string hoverHint)
+        {
+            if (Run.State == Phase.Waiting)
+                return Run.Floor==1 ? "Click the red Fire mask to launch the leader and join the three Rangers" :
+                    "Click a mask to start. Ranger launches low, Necromancer launches high.";
+            if (Run.Break > 0) return "Save a pair. Hits near the peak throw enemies farther.";
+            var foe = Run.Attacker;
+            if (foe == null) return "";
+            if (foe.Aimed || foe.Impact>0) return "A smash carries the mask’s power through the pack";
+            if (!group && (foe.Airborne || Run.Lifting)) return "Join matching masks to set up a smash";
+            if (Rising) return "Watch the leader rise. Wait for the masks to turn gold.";
+            if (foe.AtCrest) return "Click a glowing pair or triple now!";
+            if (foe.Airborne) return "Missed the peak. Low shots pass underneath.";
+            if (foe.CanLift && single && group) return "Launch with a single, then hit a pair or triple at the peak";
+            if (messageTime>0) return message;
+            if (hoverHint!=null) return hoverHint;
+            if (foe.LiftRest>0) return $"Launch ready in {foe.LiftRest:0.0} s    ·    Direct hits still work";
+            return "Play a mask between matching neighbours to pass on its power";
         }
 
         public override void Tick(float dt)
@@ -226,7 +280,8 @@ namespace Drakepg
             if (paused || overlay != null) return;
             if (keys != null && keys.spaceKey.wasPressedThisFrame) DefendNow();
             float before = Run.Time;
-            float rate = impactSlow > 0 ? .28f : 1;
+            bool teach = Run.Floor == 1 && Run.Wave == 1 && Run.Attacker?.Airborne == true && !Run.Attacker.Aimed;
+            float rate = impactSlow > 0 ? .28f : teach ? .55f : 1;
             impactSlow = Mathf.Max(0,impactSlow-dt);
             Run.Advance(Mathf.Min(dt,.12f)*rate,Mouse.current?.rightButton.isPressed == true);
             float step = Run.Time - before;
@@ -293,7 +348,7 @@ namespace Drakepg
                 Ui.Text(overlay,640,158,$"FLOOR {Run.Floor}   /   {Last}",21,Brass,true,.5f,.5f);
                 Title(overlay,640,216,won ? "The Spire is clear" : "The climb ends here",52,Cream);
                 var blocks = Run.Parries == 1 ? "1 timed block" : $"{Run.Parries} timed blocks";
-                Ui.Text(overlay,640,275,$"{Run.Joined} joins      ·      {blocks}",23,Cream,false,.5f,.5f);
+                Ui.Text(overlay,640,275,$"{Run.Smashes} smashes      ·      {Run.Joined} joins      ·      {blocks}",23,Cream,false,.5f,.5f);
                 for(int i=0;i<3;i++)
                 {
                     new ClimbMask(overlay,440+i*200,363,100,i);

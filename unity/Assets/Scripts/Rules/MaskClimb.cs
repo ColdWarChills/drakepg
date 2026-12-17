@@ -8,7 +8,10 @@ namespace Drakepg.Rules
     {
         public const int Bow = 0, Fire = 1, Dead = 2, Slots = 9, Last = 4;
         public const float MaxFocus = 3, GuardTime = .65f, GuardRest = 3.2f, Windup = 1.45f;
-        public const float HandX = 247, Front = 394, Edge = 1280;
+        public const float HandX = 270, Front = 420, Edge = 1600;
+        public const int Waves = 3;
+        public const float Entrance = .55f;
+        const float Gravity = 1050, CrestSpeed = 230;
         public enum Phase { Waiting, Fighting, Choosing, Won, Lost }
         public Phase State { get; private set; }
         public readonly int[] Levels = { 1, 1, 1 };
@@ -18,6 +21,9 @@ namespace Drakepg.Rules
         public int Kills { get; private set; }
         public int Joined { get; private set; }
         public int Parries { get; private set; }
+        public int Smashes { get; private set; }
+        public int Wave { get; private set; }
+        public float Break { get; private set; }
         public float Focus { get; private set; }
         public float Guard { get; private set; }
         public float Rest { get; private set; }
@@ -32,9 +38,17 @@ namespace Drakepg.Rules
         public sealed class Foe
         {
             public int Id, Source, Hp, Full;
-            public bool Boss, Cursed, Counter;
+            public bool Boss, Cursed, Counter, Airborne, Aimed;
+            public int Impact, Chain;
+            public float LiftRest, HitStop;
             public float X, Speed, Mass, Velocity, Height, Lift, Burn, Tick, Winding, Recover;
             public bool Visible => X < Edge - 40;
+            public float LaunchSpeed;
+            public float Apex => LaunchSpeed * LaunchSpeed / (2 * Gravity);
+            public float Flight => Airborne ? .5f - Lift / (2 * LaunchSpeed) : 0;
+            public float CrestStart => Airborne ? .5f - CrestSpeed / (2 * LaunchSpeed) : 0;
+            public bool CanLift => Visible && LiftRest <= 0 && !Airborne && Velocity == 0 && Height == 0;
+            public bool AtCrest => Airborne && !Aimed && Math.Abs(Lift) <= CrestSpeed;
         }
         public sealed class Ally
         {
@@ -45,9 +59,12 @@ namespace Drakepg.Rules
         {
             public int Kind, Power, Effects, Left, Size;
             public float X, From, Wait, Speed;
+            public bool Launcher;
+            public Foe Aim, Skip;
+            public float Precision;
             public readonly HashSet<int> Struck = new HashSet<int>();
         }
-        public enum Effect { Hit, Blast, Death, Raise, Guarded, Hurt, Bump, Burn }
+        public enum Effect { Hit, Blast, Death, Raise, Guarded, Hurt, Bump, Burn, Launch, Smash, Crash }
         public readonly List<(Effect effect, Foe foe, int amount)> Events = new List<(Effect, Foe, int)>();
         public readonly List<Foe> Pack = new List<Foe>();
         public readonly List<Shot> Shots = new List<Shot>();
@@ -55,13 +72,14 @@ namespace Drakepg.Rules
         public IReadOnlyList<Tile> Row => row;
         public int Next { get; private set; }
         public float DrawProgress => draw / DrawPeriod;
-        public float DrawPeriod => .54f - .035f * Floor;
-        public Foe Attacker => Pack.Count == 0 ? null : Pack[0];
+        public float DrawPeriod => .8f - .02f * (Floor-1);
+        public Foe Attacker => Break > 0 || Pack.Count == 0 ? null : Pack[0];
+        public bool Lifting => Attacker?.CanLift == true && Shots.Exists(s => s.Launcher && s.X < Attacker.X);
         readonly List<Tile> row = new List<Tile>();
         readonly Random random;
         readonly int[] bag = { Bow, Fire, Dead, Bow, Fire, Dead, Bow, Fire, Dead };
         int left, spawned;
-        float draw, spawnDelay;
+        float draw;
         bool spent;
         // Indices into the game's existing Spire roster. The last climb ends with the first flight's boss.
         static readonly int[][] Floors = {
@@ -91,7 +109,7 @@ namespace Drakepg.Rules
             Floor++;
             State = Phase.Waiting;
             Focus = MaxFocus;
-            Guard = Rest = Time = spawnDelay = draw = 0;
+            Guard = Rest = Time = Break = draw = 0;
             Slowing = spent = false;
             Kills = spawned = left = 0;
             Pack.Clear();
@@ -105,9 +123,19 @@ namespace Drakepg.Rules
             }
             else for (int i = 0; i < 6; i++) row.Add(new Tile(Draw()));
             Next = Draw();
-            // The second floor opens on a charging guard. Its escorts are already close behind it.
-            int front = Floor == 2 ? 427 : 545;
-            for (int i = 0; i < 4; i++) Spawn(front + i * 174);
+            Wave = 1;
+            LineUp(Wave);
+        }
+
+        void LineUp(int wave)
+        {
+            int waveEnd = wave == Waves ? Total : wave * (Total / Waves);
+            int front = wave > 1 ? 705 - Floor * 25 : Floor == 2 ? 456 : 590;
+            while (spawned < waveEnd)
+            {
+                Spawn(front);
+                front += 174;
+            }
         }
 
         public bool Choose(int kind)
@@ -122,11 +150,11 @@ namespace Drakepg.Rules
         void Spawn(float x)
         {
             bool boss = Floor == Last && roster[spawned] == 10;
-            bool heavy = spawned % 4 == 3;
-            int hp = boss ? 1150 : (36 + Floor * 21) * (heavy ? 2 : 1);
+            bool heavy = Pack.Count == 0;
+            int hp = boss ? 910 : (36 + Floor * 21) * (heavy ? 3 : 1);
             if (Floor == 2 && spawned == 0) hp = 360;
             Pack.Add(new Foe { Id = spawned, Source = roster[spawned], Boss = boss, X = x, Full = hp, Hp = hp,
-                Speed = 82 + 14 * Floor + random.Next(35), Mass = boss ? 2.4f : heavy ? 1.28f : 1f });
+                Speed = 126 + 24 * Floor + random.Next(35), Mass = boss ? 2.4f : heavy ? 1.38f : 1f });
             spawned++;
         }
 
@@ -142,7 +170,8 @@ namespace Drakepg.Rules
 
         public bool Play(int index)
         {
-            if ((State != Phase.Waiting && State != Phase.Fighting) || index < 0 || index >= row.Count) return false;
+            if ((State != Phase.Waiting && State != Phase.Fighting) || Attacker?.Visible != true ||
+                index < 0 || index >= row.Count) return false;
             State = Phase.Fighting;
             int start = 0;
             while (start + Span(start) <= index) start += Span(start);
@@ -170,21 +199,35 @@ namespace Drakepg.Rules
             int pierce = size == 3 ? 5 : size;
             if (arrows) pierce += Levels[Bow] == 4 ? 6 : 1;
             int count = arrows && Levels[Bow] >= 3 ? 3 : arrows && Levels[Bow] >= 2 ? 2 : 1;
-            for (int i = 0; i < count; i++)
-                Launch(kind, effects, i == 0 ? power : power/2, pierce, size, i * .105f);
+            // Timing belongs to the click. A volley fired on the way up cannot catch the crest in transit.
+            var first = Launch(kind, effects, power, pierce, size, 0);
+            var skip = Attacker.Airborne || Lifting ? Attacker : null;
+            if (size == 1) first.Launcher = true;
+            else if (Attacker.AtCrest)
+            {
+                first.Aim = Attacker;
+                first.Precision = 1 - Math.Abs(Attacker.Lift) / CrestSpeed;
+                first.Speed = (Attacker.X - HandX) / .145f;
+                first.Wait = 0;
+                Attacker.Aimed = true;
+            }
+            if (first.Aim == null) first.Skip = skip;
+            for (int i = 1; i < count; i++) Launch(kind, effects, power/2, pierce, size, i * .105f).Skip = skip;
             return true;
         }
 
         public static bool Has(int effects, int kind) => (effects & (1 << kind)) != 0;
-        void Launch(int kind, int effects, int damage, int reach, int size, float wait, float from = HandX)
+        Shot Launch(int kind, int effects, int damage, int reach, int size, float wait, float from = HandX)
         {
-            Shots.Add(new Shot { X = from, From = from, Kind = kind, Effects = effects, Power = damage,
-                Left = reach, Size = size, Wait = wait + .085f, Speed = kind == Bow ? 1790 : 1390 });
+            var shot = new Shot { X = from, From = from, Kind = kind, Effects = effects, Power = damage,
+                Left = reach, Size = size, Wait = wait + .085f, Speed = kind == Bow ? 1790 : 1390 };
+            Shots.Add(shot);
+            return shot;
         }
 
         public bool Defend()
         {
-            if (State != Phase.Fighting || Rest > 0) return false;
+            if (State != Phase.Fighting || Rest > 0 || Break > 0) return false;
             Guard = GuardTime;
             Rest = GuardRest;
             return true;
@@ -196,7 +239,7 @@ namespace Drakepg.Rules
             {
                 float step = Math.Min(dt, 1f/90);
                 if (!hold || Focus >= 1) spent = false;
-                Slowing = hold && !spent && Focus > 0;
+                Slowing = hold && !spent && Focus > 0 && Break <= 0;
                 if (Slowing)
                 {
                     Focus = Math.Max(0, Focus-step);
@@ -218,12 +261,12 @@ namespace Drakepg.Rules
                 draw -= DrawPeriod;
                 if (row.Count < Slots) { row.Add(new Tile(Next)); Next = Draw(); }
             }
-            spawnDelay -= dt;
-            if (spawned < Total && Pack.Count < 6 && (Pack.Count == 0 ||
-                (spawnDelay <= 0 && Pack[Pack.Count-1].X < 1160)))
+            if (Break > 0)
             {
-                Spawn(1300);
-                spawnDelay = 1.35f - Floor*.15f;
+                Break = Math.Max(0, Break - dt);
+                if (Break <= Entrance && Pack.Count == 0) LineUp(Wave+1);
+                if (Break == 0) Wave++;
+                return;
             }
             for (int i = Allies.Count-1; i >= 0; i--)
             {
@@ -239,19 +282,35 @@ namespace Drakepg.Rules
                 if ((s.Wait -= dt) > 0) continue;
                 float prev = s.X;
                 s.X += s.Speed*dt;
+                if (s.Aim != null)
+                {
+                    if (s.X < s.Aim.X) continue;
+                    Smash(s);
+                    Shots.RemoveAt(i);
+                    continue;
+                }
                 foreach (var e in Pack)
                 {
-                    if (e.Hp <= 0 || !e.Visible || e.X > s.X || e.X < prev-12 || !s.Struck.Add(e.Id)) continue;
-                    if (Has(s.Effects, Fire)) { e.Burn = 3.1f; if (e.Tick <= 0) e.Tick = .72f; }
-                    if (Has(s.Effects, Dead)) e.Cursed = true;
+                    if (e == s.Skip || e.Hp <= 0 || e.Airborne || e.Impact > 0 || !e.Visible ||
+                        e.X > s.X || e.X < prev-12 || !s.Struck.Add(e.Id)) continue;
+                    Apply(e, s.Effects);
                     Hit(e, s.Power, Effect.Hit);
+                    if (s.Launcher && e == Attacker && e.Hp > 0 && e.CanLift)
+                    {
+                        e.Airborne = true;
+                        // The bow flicks low, Fire pops higher, and a soul hangs longest. Weight shortens all three.
+                        e.LaunchSpeed = (s.Kind == Bow ? 505 : s.Kind == Fire ? 585 : 655) / (float)Math.Sqrt(e.Mass);
+                        e.Lift = e.LaunchSpeed;
+                        e.LiftRest = 3.8f;
+                        Events.Add((Effect.Launch, e, 0));
+                    }
                     if (--s.Left == 0) break;
                 }
                 if (s.Left <= 0 || s.X > Edge+40) Shots.RemoveAt(i);
             }
             foreach (var e in Pack)
             {
-                if (e.Burn <= 0 || e.Hp <= 0) continue;
+                if (e.Burn <= 0 || e.Hp <= 0 || e.Aimed || e.Impact > 0) continue;
                 e.Burn -= dt;
                 if ((e.Tick -= dt) <= 0)
                 {
@@ -260,15 +319,36 @@ namespace Drakepg.Rules
                 }
             }
             Reap();
-            if (Kills == Total)
-            {
-                State = Floor == Last ? Phase.Won : Phase.Choosing;
-                return;
-            }
             Walk(dt);
             Reap();
             if (Health == 0) State = Phase.Lost;
-            else if (Kills == Total) State = Floor == Last ? Phase.Won : Phase.Choosing;
+            else if (Pack.Count == 0)
+            {
+                Shots.Clear();
+                Guard = 0;
+                if (Kills == Total) State = Floor == Last ? Phase.Won : Phase.Choosing;
+                else Break = 2 * DrawPeriod;
+            }
+        }
+
+        static void Apply(Foe e, int effects)
+        {
+            if (Has(effects, Fire)) { e.Burn = 3.1f; if (e.Tick <= 0) e.Tick = .72f; }
+            if (Has(effects, Dead)) e.Cursed = true;
+        }
+
+        void Smash(Shot s)
+        {
+            var e = s.Aim;
+            e.Airborne = e.Aimed = false;
+            Apply(e, s.Effects);
+            e.Winding = 0;
+            e.Velocity = (540 + 105*s.Size + 510*s.Precision) / e.Mass;
+            e.Lift = -370;
+            e.Impact = (int)(s.Power * (2.5f + s.Precision));
+            e.Chain = s.Effects;
+            Smashes++;
+            Events.Add((Effect.Smash, e, s.Precision >= .64f ? 1 : 0));
         }
 
         void Hit(Foe e, int damage, Effect effect)
@@ -298,7 +378,7 @@ namespace Drakepg.Rules
                 Events.Add((Effect.Blast, e, 0));
                 foreach (var other in Pack)
                 {
-                    if (!other.Visible || Math.Abs(other.X - e.X) > 235) continue;
+                    if (!other.Visible || other.Aimed || other.Impact > 0 || Math.Abs(other.X - e.X) > 235) continue;
                     if (Levels[Fire] >= 3) { other.Burn = 3.1f; other.Tick = .72f; }
                     Hit(other, Levels[Fire] >= 4 ? 72 : 32, Effect.Hit);
                 }
@@ -314,36 +394,66 @@ namespace Drakepg.Rules
             {
                 var e = Pack[i];
                 e.Recover = Math.Max(0, e.Recover - dt);
-                if (e.Velocity > 0 || e.Height > 0)
+                e.LiftRest = Math.Max(0, e.LiftRest - dt);
+                if (e.HitStop > 0) e.HitStop = Math.Max(0, e.HitStop-dt);
+                else if (e.Airborne)
+                {
+                    // Brief hang on a successful click keeps even a heavy target in reach of the shot.
+                    float flightStep = e.Aimed ? dt*.45f : dt;
+                    e.Height += e.Lift*flightStep - Gravity*flightStep*flightStep*.5f;
+                    e.Lift -= Gravity*flightStep;
+                    if (e.Height <= 0)
+                    {
+                        e.Height = e.Lift = 0;
+                        e.Airborne = false;
+                    }
+                }
+                else if (e.Velocity > 0 || e.Height > 0)
                 {
                     e.X += e.Velocity * dt;
-                    e.Velocity = Math.Max(0, e.Velocity - 1450*dt);
+                    if (e.X >= Edge-55) { e.X = Edge-55; e.Velocity = 0; }
+                    e.Velocity = Math.Max(0, e.Velocity - (e.Impact > 0 ? 520 : 1450)*dt);
                     e.Lift -= 1450*dt;
                     e.Height = Math.Max(0, e.Height + e.Lift*dt);
                     bool bumped = false;
                     if (i+1 < Pack.Count && e.Velocity > 120)
                     {
                         var other = Pack[i+1];
-                        if (other.X - e.X < 112 && other.Visible && other.Velocity < e.Velocity)
+                        float gap = other.X - e.X;
+                        float reach = (e.Boss ? 148 : 112) - (e.Impact > 0 ? 34 : 0);
+                        if (gap < reach && e.Height < 79 && other.Visible && other.Velocity < e.Velocity && other.Impact == 0)
                         {
-                            int damage = (int)(e.Velocity*.065f);
-                            Hit(other, damage, Effect.Bump);
-                            Toss(other, e.Velocity*.87f);
-                            e.Velocity *= .18f;
+                            int damage = (int)(e.Velocity*(e.Chain != 0 ? .178f : .065f));
+                            Apply(other, e.Chain);
+                            if (e.Chain != 0)
+                            {
+                                other.Impact = damage;
+                                other.HitStop = .055f;
+                            }
+                            else Hit(other, damage, Effect.Bump);
+                            Toss(other, e.Velocity*(e.Chain != 0 ? .92f : .87f));
+                            other.Chain = e.Chain;
+                            e.Chain = 0;
+                            e.Velocity = 0;
                             bumped = true;
                         }
                     }
-                    // Resolve the counter *on contact* or landing, so even a weak foe can be thrown.
-                    if (e.Counter && (bumped || e.Height <= 0))
+                    // Settle damage on contact, so even a weak target can be used as a projectile.
+                    if ((e.Counter || e.Impact > 0) && (bumped || e.Height <= 0))
                     {
+                        Hit(e, e.Counter ? 38 : e.Impact, e.Counter ? Effect.Hit : Effect.Crash);
+                        if (e.Impact > 0) e.Velocity = 0;
                         e.Counter = false;
-                        Hit(e, 38, Effect.Hit);
+                        e.Impact = 0;
                     }
+                    if (e.Velocity <= 0) e.Chain = 0;
                 }
                 else if (e.Recover <= 0) e.X -= dt * e.Speed;
                 e.X = Math.Max(limit, e.X);
-                limit = e.X + (e.Boss ? 152 : 118);
-                if (i != 0 || e.X > Front + .1f || e.Recover > 0) continue;
+                // Leave room for actual contact. Walking spacing would push the next foe along for free.
+                if (e.Hp <= 0) continue;
+                limit = e.X + (e.Boss ? 152 : 118) - (e.Velocity > 0 || e.Impact > 0 || (!e.Airborne && e.Height > 0) ? 92 : 0);
+                if (i != 0 || e.X > Front + .1f || e.Recover > 0 || e.Airborne || e.Height > 0) continue;
                 if ((e.Winding += dt) < Windup) continue;
                 e.Winding = 0;
                 if (Guard > 0)

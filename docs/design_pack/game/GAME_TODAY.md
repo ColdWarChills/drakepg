@@ -1,12 +1,14 @@
 # The game today
 
-Last checked: 2026-12-17 with the four-floor mask climb and the separate mage campaign.
+Last checked on 2026-12-18 with timed attacks in the four-floor mask climb and the separate mage campaign.
 [Direction](DESIGN.md) · [Plan](PLAN.md) · [Review and waves](OPEN_QUESTIONS.md).
 
 ## 1. What opens on Play
 
 - Unity Play from Boot opens the four-floor climb. In a player build use `-climb`. The usual title and test switches still work.
-- Ranger pierces, Fire burns and Necromancer raises cursed foes. Click Fire between Rangers, then click the joined group to shoot burning arrows.
+- Ranger pierces, Fire burns and Necromancer raises cursed foes. Click the single Fire mask between Rangers. It launches the leader and gives the joined Rangers fire. Click the green triple when it glows gold to knock the leader through the pack. An early shot passes underneath.
+- A single launches the front enemy when ready. Ranger has the lowest arc and Necromancer the highest. A pair or triple near the peak hits harder and throws farther. A missed launch lets the leader resume its attack. Hold the right mouse button to slow time.
+- Each floor has three waves. Your hand carries over and has time for two draws between waves, up to nine masks.
 - A timed Defend throws the front enemy into the pack. Block later in the gold window to send it farther.
 - Pick a mask to improve after each of the first three floors. A new climb resets every level. The climb never spends campaign items or writes campaign progress.
 - This tests one fixed trio. The full tower, collection, farming and final direction are open.

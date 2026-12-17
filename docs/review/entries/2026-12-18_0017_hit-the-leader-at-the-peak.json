@@ -1,0 +1,24 @@
+{
+  "id": "2026-12-18_0017_hit-the-leader-at-the-peak",
+  "at": "2026-12-18T00:17:47",
+  "job": "Mask timing",
+  "kind": "skills",
+  "title": "Hit the leader at the peak",
+  "line": "The same opening played twice. Fire the Rangers early and the leader survives. Wait for gold and the whole wave goes down. I like the hit, but the first floor may teach a single rhythm too well.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-18_0017_hit-the-leader-at-the-peak/f0036.jpg",
+      "label": "Early shot under the leader"
+    },
+    {
+      "src": "2026-12-18_0017_hit-the-leader-at-the-peak/f0043.jpg",
+      "label": "Gold means click a pair or triple"
+    },
+    {
+      "src": "2026-12-18_0017_hit-the-leader-at-the-peak/f0080.jpg",
+      "label": "Four hits and a break to draw"
+    }
+  ],
+  "clip": "2026-12-18_0017_hit-the-leader-at-the-peak/timing.mp4"
+}
