@@ -94,7 +94,7 @@ namespace Drakepg
         {
             var chip = Felt.MakePatch(panel, x, y, w, h, seed, new Felt.Patch { Cloth = Dye(move), Thick = 6, Snip = 8, Wobble = 1.8f }, 0, false);
             float icon = Mathf.Min(w, h) * .55f;
-            Felt.Icon(chip.Content, w / 2 - icon / 2, h / 2 - icon / 2 - 4, icon, IconOf(move));
+            SpellArt.Emblem(chip.Content, w / 2 - icon / 2, h / 2 - icon / 2 - 4, icon, move);
             chip.Root.pickingMode = PickingMode.Ignore;
             return chip.Root;
         }

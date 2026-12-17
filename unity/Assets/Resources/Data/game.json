@@ -17456,6 +17456,8 @@
      {
       "id": "strike",
       "name": "Strike",
+      "job": "Cut through a line",
+      "guide": "Cut through the line. Shock makes your next hits stronger.",
       "icon": "skill_heavy_strike",
       "dye": 15966568,
       "text": "Through. Runs may Shock; harder on a Weakened foe.",
@@ -17484,6 +17486,8 @@
      {
       "id": "guard",
       "name": "Guard",
+      "job": "Soften a hit",
+      "guide": "Soften the next blow. A triple also weakens the enemy.",
       "icon": "skill_iron_skin",
       "dye": 8833245,
       "text": "Near. Softens a blow; a run of 3 Weakens; harder if Shocked.",
@@ -17517,6 +17521,8 @@
      {
       "id": "shout",
       "name": "Shout",
+      "job": "Hit harder",
+      "guide": "Make your attacks stronger. A triple also heals you.",
       "icon": "skill_war_cry",
       "dye": 16766571,
       "text": "You hit 30% harder; a run of 3 heals you too.",
@@ -17536,6 +17542,8 @@
      {
       "id": "sunder",
       "name": "Sunder",
+      "job": "Open their guard",
+      "guide": "Expose the front enemy with a triple so hits hurt more.",
       "book": "sunder",
       "icon": "skill_sunder",
       "dye": 15040424,
@@ -17561,6 +17569,8 @@
      {
       "id": "bash",
       "name": "Bash",
+      "job": "Delay attacks",
+      "guide": "A pair delays an attack. A triple copies the leftmost block.",
       "book": "shield_bash",
       "icon": "skill_shield_bash",
       "dye": 10325976,
@@ -17582,6 +17592,8 @@
      {
       "id": "rend",
       "name": "Rend",
+      "job": "Cause Bleed",
+      "guide": "Make enemies bleed with a triple. Hit Exposed foes harder.",
       "icon": "bk_rend",
       "dye": 16172982,
       "text": "Near. Runs may Bleed the foe; harder on an Exposed foe.",
@@ -17610,6 +17622,8 @@
      {
       "id": "iron_skin",
       "name": "Iron Skin",
+      "job": "Reduce damage",
+      "guide": "Use a triple to harden your armor and take less damage.",
       "book": "iron_skin",
       "icon": "bk_iron_skin",
       "dye": 14067578,
@@ -17640,6 +17654,8 @@
      {
       "id": "rally",
       "name": "Rallying Roar",
+      "job": "Heal and draw",
+      "guide": "Heal yourself. A pair or triple also deals your first spell.",
       "book": "rallying_roar",
       "icon": "skill_rallying_roar",
       "dye": 10475658,
@@ -17660,6 +17676,8 @@
      {
       "id": "breaker",
       "name": "Breaker",
+      "job": "Strike and shield",
+      "guide": "Shield yourself and land a heavy blow on an Exposed foe.",
       "icon": "skill_skull_splitter",
       "text": "Near. A big hit and a short shield; 50% harder if Exposed.",
       "reach": "near",
@@ -17680,6 +17698,8 @@
      {
       "id": "warbreaker",
       "name": "Warbreaker",
+      "job": "Finish the weak",
+      "guide": "Hit harder when the front foe has half its health or less.",
       "icon": "skill_titans_wrath",
       "text": "Through. A big hit: 35% harder at half HP, 50% if Exposed.",
       "reach": "through",
@@ -17700,6 +17720,8 @@
      {
       "id": "earthshaker",
       "name": "Earthshaker",
+      "job": "Stall the line",
+      "guide": "Weaken the line and push back the front attack.",
       "book": "earthshaker",
       "icon": "skill_earthshaker",
       "text": "Through, Blunt. Weakens them; the cast back 2 s.",
@@ -17816,6 +17838,8 @@
      {
       "id": "fire",
       "name": "Fire",
+      "job": "Burn enemies",
+      "guide": "Burn foes with a triple. Burning foes explode when they die.",
       "icon": "skill_ember_bolt",
       "dye": 16748900,
       "text": "Fire, far. Runs may Burn; harder on a Weakened foe.",
@@ -17845,6 +17869,8 @@
      {
       "id": "wind",
       "name": "Wind",
+      "job": "Weaken a line",
+      "guide": "Hit the whole line. A triple weakens enemy attacks.",
       "icon": "skill_gale",
       "dye": 7789003,
       "text": "Wind, through. Runs may Weaken; harder on a Chilled foe.",
@@ -17874,6 +17900,8 @@
      {
       "id": "support",
       "name": "Support",
+      "job": "Heal and shield",
+      "guide": "Heal yourself. Play three together for a shield too.",
       "icon": "skill_mend",
       "dye": 16767352,
       "text": "Heals you; a run of 3 also shields you.",
@@ -17887,6 +17915,8 @@
      {
       "id": "frost",
       "name": "Frost",
+      "job": "Slow attacks",
+      "guide": "Slow enemy attacks with Chill. A triple groups your blocks.",
       "book": "frost_lance",
       "icon": "skill_frost_lance",
       "dye": 10274047,
@@ -17918,6 +17948,8 @@
      {
       "id": "spark",
       "name": "Spark",
+      "job": "Draw faster",
+      "guide": "Fire bolts down the line and get your next block sooner.",
       "book": "spark_chain",
       "icon": "skill_spark_chain",
       "dye": 13148927,
@@ -17943,6 +17975,8 @@
      {
       "id": "shadow_hex",
       "name": "Shadow Hex",
+      "job": "Lower resistance",
+      "guide": "A triple inflicts Rot, dealing damage and lowering resistance.",
       "book": "shadow_hex",
       "icon": "bk_shadow_hex",
       "dye": 13220072,
@@ -17973,6 +18007,8 @@
      {
       "id": "sunburst",
       "name": "Sunburst",
+      "job": "More critical hits",
+      "guide": "A triple raises critical chance and draws Sunburst next.",
       "book": "sunburst",
       "icon": "skill_sunburst",
       "dye": 15246138,
@@ -18007,6 +18043,8 @@
      {
       "id": "firestorm",
       "name": "Firestorm",
+      "job": "Burn and weaken",
+      "guide": "Burn the whole line and weaken enemy attacks.",
       "icon": "skill_cataclysm",
       "text": "Through. A fire hit that Burns and Weakens the foe.",
       "reach": "through",
@@ -18031,6 +18069,8 @@
      {
       "id": "icestorm",
       "name": "Icestorm",
+      "job": "Slow and weaken",
+      "guide": "Slow the whole line and weaken enemy attacks.",
       "icon": "el_ice",
       "text": "Through. An ice hit that Chills and Weakens the foe.",
       "reach": "through",
@@ -18056,6 +18096,8 @@
      {
       "id": "meteor",
       "name": "Meteor",
+      "job": "Refill Focus",
+      "guide": "Burn the front enemy and recover Focus for slow motion.",
       "book": "meteor",
       "icon": "skill_meteor",
       "text": "Near. A big fire hit that Burns, and 1 s of Focus back.",
@@ -18080,6 +18122,8 @@
      {
       "id": "tidal_wave",
       "name": "Tidal Wave",
+      "job": "Heal over time",
+      "guide": "Heal now and over time. Hit Burning enemies harder.",
       "book": "tidal_wave",
       "icon": "bk_tidal_wave",
       "text": "Water, through. Heals you, adds Regen; harder if Burning.",
@@ -18109,6 +18153,8 @@
      {
       "id": "thunderstorm",
       "name": "Thunderstorm",
+      "job": "Shock the line",
+      "guide": "Shock the line with four bolts. Chilled foes take bigger hits.",
       "book": "thunderstorm",
       "icon": "skill_thunderstorm",
       "text": "Energy, through. Four bolts that Shock; harder if Chilled.",
@@ -18225,6 +18271,8 @@
      {
       "id": "poison",
       "name": "Poison",
+      "job": "Poison enemies",
+      "guide": "A triple poisons up to three foes for damage over time.",
       "icon": "skill_envenom",
       "dye": 11393387,
       "text": "Far. A light hit that may Poison; a run of 3 always does.",
@@ -18249,6 +18297,8 @@
      {
       "id": "cut",
       "name": "Cut",
+      "job": "Punish Poison",
+      "guide": "Use after Poison or Expose to hit the front enemy harder.",
       "icon": "skill_twin_cut",
       "dye": 16686974,
       "text": "Near. Hits 50% harder on a Poisoned or Exposed foe.",
@@ -18269,6 +18319,8 @@
      {
       "id": "trick",
       "name": "Trick",
+      "job": "Evade hits",
+      "guide": "A triple helps you dodge incoming attacks for longer.",
       "icon": "skill_smoke_bomb",
       "dye": 13349102,
       "text": "Near. A light hit that may make you Evasive.",
@@ -18294,6 +18346,8 @@
      {
       "id": "bandage",
       "name": "Bandage",
+      "job": "Heal over time",
+      "guide": "Heal now. A pair or triple keeps healing you over time.",
       "book": "bandage",
       "icon": "skill_bandage",
       "dye": 15787208,
@@ -18319,6 +18373,8 @@
      {
       "id": "knives",
       "name": "Knives",
+      "job": "Hit many times",
+      "guide": "Throw several blades. A triple also draws both other spells.",
       "book": "fan_of_knives",
       "icon": "skill_fan_of_knives",
       "dye": 9678532,
@@ -18344,6 +18400,8 @@
      {
       "id": "expose",
       "name": "Expose",
+      "job": "Amplify damage",
+      "guide": "Set up bigger hits on one foe. A triple guarantees Expose.",
       "book": "expose_weakness",
       "icon": "skill_expose_weakness",
       "dye": 16760133,
@@ -18369,6 +18427,8 @@
      {
       "id": "hemorrhage",
       "name": "Hemorrhage",
+      "job": "Cause Bleed",
+      "guide": "You can cause Bleed. Hit a Marked foe harder.",
       "book": "hemorrhage",
       "icon": "bk_hemorrhage",
       "dye": 15255768,
@@ -18398,6 +18458,8 @@
      {
       "id": "assassinate",
       "name": "Assassinate",
+      "job": "Punish Bleed",
+      "guide": "Hit Bleeding enemies harder. A triple marks the target.",
       "book": "assassinate",
       "icon": "bk_assassinate",
       "dye": 15916192,
@@ -18427,6 +18489,8 @@
      {
       "id": "sand_toss",
       "name": "Sand Toss",
+      "job": "Blind the line",
+      "guide": "Sand can blind a whole line. Hit Poisoned foes harder.",
       "icon": "bk_sand_toss",
       "dye": 13215339,
       "text": "Through. A light spray that may Blind; harder if Poisoned.",
@@ -18457,6 +18521,8 @@
      {
       "id": "ambush",
       "name": "Ambush",
+      "job": "Exploit Poison",
+      "guide": "Hit harder after Poison, then poison the enemy again.",
       "icon": "skill_assassinate",
       "text": "Near. Hits harder on a Poisoned foe, then Poisons it.",
       "reach": "near",
@@ -18480,6 +18546,8 @@
      {
       "id": "death_mark",
       "name": "Death Mark",
+      "job": "Mark and delay",
+      "guide": "Delay the front attack and mark the foe for bigger hits.",
       "book": "death_mark",
       "icon": "skill_death_mark",
       "text": "Near. A big hit; Marks the foe and pushes its cast back 2 s.",
@@ -18503,6 +18571,8 @@
      {
       "id": "shadowstep",
       "name": "Shadowstep",
+      "job": "Evade and draw",
+      "guide": "Dodge more attacks and draw two blocks immediately.",
       "book": "shadowstep",
       "icon": "skill_shadowstep",
       "text": "Dark, near. Evasive; the next 2 blocks drop now.",

@@ -1,0 +1,31 @@
+{
+  "id": "2026-12-17_0815_choose-a-spell-and-see-where-it-fits",
+  "at": "2026-12-17T08:15:34",
+  "job": "spellbooks",
+  "kind": "skills",
+  "title": "Choose a spell and see where it fits",
+  "line": "I can follow Fire from book to battle. The level is smallest on single blocks, where the gold triple needs room too.",
+  "state": "played",
+  "pictures": [
+    {
+      "src": "2026-12-17_0815_choose-a-spell-and-see-where-it-fits/spellbooksTown.png",
+      "label": "Spellbooks in town. Select a slot to see compatible books and the next upgrade."
+    },
+    {
+      "src": "2026-12-17_0815_choose-a-spell-and-see-where-it-fits/learnChoice.png",
+      "label": "Scripted level 3 reward. Compare one spell and two Specials."
+    },
+    {
+      "src": "2026-12-17_0815_choose-a-spell-and-see-where-it-fits/learnSlot.png",
+      "label": "Learn Sunburst now or save it for later. The old book keeps its level."
+    },
+    {
+      "src": "2026-12-17_0815_choose-a-spell-and-see-where-it-fits/equippedTown.png",
+      "label": "Wind moved to slot three. Its path moved with it."
+    },
+    {
+      "src": "2026-12-17_0815_choose-a-spell-and-see-where-it-fits/bookCombat.png",
+      "label": "The saved mage on the bridge. A Fire pair lights the level 2 Frost single gold."
+    }
+  ]
+}

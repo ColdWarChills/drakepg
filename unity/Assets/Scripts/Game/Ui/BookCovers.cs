@@ -40,6 +40,7 @@ namespace Drakepg
         /// <summary>A book's cover, h tall at (x, y): its own picture, or its block's tile when the picture is missing.</summary>
         public static VisualElement Cover(VisualElement parent, float x, float y, float h, BlockMove book, int seed = 61)
         {
+            if (book.Job != null) return SpellArt.Volume(parent,x,y,h,book,0);
             if (Texture(book.Id) != null) return Picture(parent, x, y, h, book.Id);
             var w = h * Aspect;
             var tile = BlockRow.Badge(parent, x, y + (h - w) / 2, book, true, w, w, seed);

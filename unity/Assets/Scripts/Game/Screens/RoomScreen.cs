@@ -1992,7 +1992,7 @@ namespace Drakepg
             if (room.Id == Db.Data.TownStart.RoomId && OpeningRun.Wood.Cleared(P))
             {
                 var bridge = OpeningRun.Bridge;
-                new UiButton(ui, 477, 96, "Blocks", ToggleSpellbook, 136, 44, 19);
+                new UiButton(ui, 477, 96, "Spellbooks", ToggleSpellbook, 142, 44, 19);
                 new UiButton(ui, 640, 96, bridge.Cleared(P) ? "Replay bridge" : "The bridge",
                     () => EnterStage(bridge), 162, 46, 20, color: Felt.Leaf);
                 new UiButton(ui, 805, 96, "Thornwood", () => EnterStage(OpeningRun.Wood), 140, 44, 19);
@@ -3213,7 +3213,7 @@ namespace Drakepg
             }
             if (ModalOpen || leaving) return;
             moveTarget = null;
-            // A hero whose fights are block fights: his books page (its Old skills button opens the spellbook).
+            // The turn-based skills stay available inside the block spellbook.
             spellbook = BlockMode.Fights ? BlockChoicePanel.Open(P, () => spellbook = SpellbookPanel.Open(P, Refresh)) : SpellbookPanel.Open(P, Refresh);
         }
 

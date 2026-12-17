@@ -134,7 +134,7 @@ namespace Drakepg
                     tab.name = "paths " + item.Id;
                     // The open book's tab stays green (the felt pass would press it into the paper).
                     if (chosen) tab.AddToClassList(FeltPass.Keep);
-                    BookCovers.Cover(tab,10,5,34,item,83+i);
+                    SpellArt.Volume(tab,10,5,34,item,0).pickingMode = PickingMode.Ignore;
                     Ui.Text(tab,46,22,item.Name,17,chosen ? Felt.Paper : Felt.Text,true,0,.5f);
                     Ui.Text(tab,226,22,(ready ? "•  " : "") + $"Lv {rank}",15,chosen ? Felt.Paper : Felt.Gold,true,1,.5f);
                     tab.RegisterCallback<PointerUpEvent>(ev =>
@@ -152,12 +152,12 @@ namespace Drakepg
                 c.Add(r);
 
                 // Who it is: cover, name, where it is, what it does, its level.
-                BookCovers.Cover(r,322,64,92,book).pickingMode = PickingMode.Ignore;
+                SpellArt.Volume(r,322,64,92,book,level).pickingMode = PickingMode.Ignore;
                 Fonts.Title(Ui.Text(r,406,58,book.Name,31,Felt.Text,true));
                 Fonts.Bold(Ui.Text(r,1007,78,slot < 0 ? "On the shelf" : $"Equipped   ·   Slot {slot+1}",16,
                     slot < 0 ? Felt.TextDim : green,true,1,.5f));
                 var head = Column(r,406,104,600);
-                Flow(head,book.Text,16,Felt.Text,false,6);
+                Flow(head,book.Guide,16,Felt.Text,false,6);
                 Flow(head,full ? $"Level {level}   ·   Mastered" : $"Level {level}   ·   {Wins(MoreWins(record.Wins))} to level {level+1}",17,Felt.Gold,true,0);
 
                 // What each level gives.
@@ -207,7 +207,7 @@ namespace Drakepg
                         button.name = "choose " + gift.Effect;
                     }
                 }
-                new UiButton(c,151,height-46,"Back to books",modal.CloseAsX,219,43,17);
+                new UiButton(c,151,height-46,"Back to spells",modal.CloseAsX,219,43,17);
                 Ui.Text(c,322,height-46,"Use a block in a win to train it once. Turn battles train all three equipped books.",16,Felt.TextDim,false,0,.5f,690);
             }
             Draw(selected);

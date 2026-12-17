@@ -112,7 +112,7 @@ namespace Drakepg
             box.AddToClassList(FeltPass.Keep);
             parent.Add(box);
             var book = BlockBooks.Find(player.Data.ClassId, g.Id);
-            if (book != null) BookCovers.Cover(box, 1, (k.H - k.CoverH) / 2, k.CoverH, book, 91).pickingMode = PickingMode.Ignore;
+            if (book != null) SpellArt.Volume(box, 1, (k.H - k.CoverH) / 2, k.CoverH, book, 0).pickingMode = PickingMode.Ignore;
             var name = Ui.Text(box, k.TextX, 2, g.Name, k.NameSize, Felt.Text, true);
             Fonts.Bold(name);
 

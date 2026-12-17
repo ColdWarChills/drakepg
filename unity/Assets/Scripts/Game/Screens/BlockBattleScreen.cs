@@ -752,7 +752,7 @@ namespace Drakepg
             // The rows already say a path waits in town: the hint then only says where.
             bool pathLine = SpellGainRow.PathText(gains) != null;
             string hint = !saved ? "Save failed. Return to town to save again." :
-                first && stage == OpeningRun.Wood ? (pathLine ? "Paths are on the Blocks page." : "In town, open Blocks and choose your spell paths.") :
+                first && stage == OpeningRun.Wood ? (pathLine ? "Open Spellbooks in town." : "In town, open Spellbooks and choose your paths.") :
                 first ? "Choose a perk in town and meet Elder Maren." :
                 $"Triples  {f.Runs[3]}     ·     Gold plays  {f.LinksUsed}     ·     Timed blocks  {f.Clean}";
             Ui.Text(card, 280, hintY, hint, 18, Felt.TextDim, false, .5f, .5f);

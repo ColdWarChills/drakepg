@@ -35,6 +35,74 @@ namespace Drakepg.Tests
 
         static MonsterDef Elite() => Monsters.MakeElite(Db.Monster("thornback_boar"), Db.Data.Affixes[0].Id);
 
+        [TestCase("mage")]
+        [TestCase("warrior")]
+        [TestCase("rogue")]
+        public void BooksHaveJobsAndOfferAnOrdinarySpellWheneverPossible(string cls)
+        {
+            var p = Hero(cls,1);
+            foreach (var b in BlockBooks.All(cls))
+            {
+                Assert.IsNotEmpty(b.Job,b.Id);
+                Assert.IsNotEmpty(b.Guide,b.Id);
+                Assert.LessOrEqual(b.Guide.Length,65,b.Id);
+                Assert.LessOrEqual(b.Job.Length,18,b.Id);
+            }
+            var available = BlockBooks.Offered(p);
+            for (uint seed=0;seed<12;seed++)
+            {
+                var picks = BlockBooks.Roll(p,new Mulberry32(seed));
+                Assert.IsTrue(picks.Any(b=>b.Pattern==null));
+                Assert.IsTrue(picks.All(available.Contains));
+                Assert.AreEqual(picks.Count,picks.Distinct().Count());
+            }
+            foreach (var b in available.Where(b=>b.Pattern==null)) BlockBooks.Take(p,b.Id);
+            var specials = BlockBooks.Roll(p,new Mulberry32(7));
+            Assert.IsNotEmpty(specials);
+            Assert.IsTrue(specials.All(b=>b.Pattern!=null));
+        }
+
+        [Test] public void TheFirstPickCanReplaceOneSlotAndKeepsTheOldSpellAndRank()
+        {
+            var p = OpeningRun.NewMage();
+            BlockBooks.State(p).Progress["wind"] = new SpellRecord { Wins = SpellProgress.Data.Wins[2] };
+            var key = BlockBooks.Owe(p,25);
+            var book = BlockBooks.Offered(p).First(b=>b.Pattern==null);
+            Assert.IsFalse(BlockBooks.Learn(p,key,book.Id,4));
+            Assert.IsFalse(BlockBooks.Learn(p,key,"fire",1));
+            Assert.AreEqual(key,BlockBooks.Owed(p));
+            Assert.IsFalse(BlockBooks.Owns(p,book));
+            Assert.IsTrue(BlockBooks.Learn(p,key,book.Id,2));
+            Assert.IsFalse(BlockBooks.Learn(p,key,"sunburst",1));
+            var back = SaveFile.Read(SaveFile.Write(p));
+            Assert.IsNull(BlockBooks.Owed(back));
+            CollectionAssert.AreEqual(new[]{"fire",book.Id,"frost"},BlockBooks.Kinds(back));
+            Assert.AreEqual(3,SpellProgress.Level(back,"wind"));
+            var available = BlockBooks.Replacements(back,2);
+            CollectionAssert.AreEquivalent(new[]{"wind","support"},available.Select(b=>b.Id));
+            Assert.IsTrue(BlockBooks.Replacements(back,4).All(b=>b.Pattern!=null));
+            Assert.IsEmpty(BlockBooks.Replacements(back,0));
+            Assert.IsTrue(BlockBooks.Place(back,"wind",2));
+            Assert.AreEqual(3,BlockMain.Build(back).Kinds.Length);
+            Assert.AreEqual(3,SpellProgress.Level(back,"wind"));
+        }
+
+        [Test] public void AChoiceCanGoOnTheShelfOrChangeOnlyTheSpecial()
+        {
+            var p = OpeningRun.NewMage();
+            var before = BlockBooks.Kinds(p);
+            var key = BlockBooks.Owe(p,10);
+            Assert.IsTrue(BlockBooks.Learn(p,key,"shadow_hex",0));
+            CollectionAssert.AreEqual(before,BlockBooks.Kinds(p));
+            Assert.IsTrue(BlockBooks.Replacements(p,1).Any(b=>b.Id=="shadow_hex"));
+            key = BlockBooks.Owe(p,10);
+            Assert.IsFalse(BlockBooks.Learn(p,key,"tidal_wave",2));
+            Assert.IsTrue(BlockBooks.Learn(p,key,"tidal_wave",4));
+            Assert.AreEqual("tidal_wave",BlockBooks.Special(p));
+            CollectionAssert.AreEqual(before,BlockBooks.Kinds(p));
+            Assert.IsTrue(BlockBooks.Replacements(p,4).Any(b=>b.Id=="firestorm"));
+        }
+
         [Test] public void TheMagesFirstLevelCardIsFrostLance()
         {
             var mage = Hero("mage", 2);

@@ -7,18 +7,9 @@ using UnityEngine.UIElements;
 
 namespace Drakepg
 {
-    /// <summary>
-    /// The pick of three (docs/BOOKS_SPEC.md 5; rules in Rules/BlockBooks.cs): after a won map block fight against an
-    /// Elite or a story boss's first defeat, three sealed books from his class's books he does not own. A click unfolds
-    /// one (sealed, unfolding, open, then its cover, name and one line); he keeps one, the other two go back to the pool.
-    /// Fewer than three left: what is left; none: the monster's gold once more. Shown over the fight before what comes
-    /// after it (FightEnd). The pick is owed (saved) from the moment it is earned until a book is kept: left on, it comes
-    /// back in the next room (RoomScreen, Offer). Also the block hero's level book card (LevelCard, BOOKS_SPEC 6).
-    /// </summary>
+    /// <summary>One earned book, optionally equipped straight away. Its prize key stays until the choice saves.</summary>
     public static class BookPick
     {
-        const float W = 840, H = 540, BookH = 264, BookY = 96, Pitch = 262;
-
         /// <summary>
         /// Where a fight's end is handled: a pick when one is due (a won block fight against an Elite, or a story boss's
         /// first defeat: `firstDefeat`), then `next`; else `next` at once. The pick is owed and saved before it shows.
@@ -36,7 +27,7 @@ namespace Drakepg
         }
 
         /// <summary>
-        /// An owed pick (its Prizes key, BlockBooks.Owe): three sealed books, or, with none left in the pool, its gold at
+        /// An owed pick (its Prizes key, BlockBooks.Owe): up to three books, or, with none left in the pool, its gold at
         /// once; settled (the key gone) and saved when a book is kept or the gold given, then `next`.
         /// </summary>
         public static void Offer(Player hero, string key, Action next)
@@ -54,54 +45,79 @@ namespace Drakepg
             Open(hero, books, key, next);
         }
 
-        /// <summary>The three (or fewer) sealed books; keeping one settles the owed pick `key`, saves the hero and runs `next`.</summary>
+        /// <summary>Show all offers face up. Looking at a book never spends the reward.</summary>
         public static UiModal Open(Player hero, List<BlockMove> books, string key, Action next)
         {
-            var modal = new UiModal(W, H, books.Count > 1 ? "Choose a book" : "A book", null, closeButton: false, log: "book pick");
-            // No X and no Esc: the pick ends by keeping one.
-            modal.OnEscape = () => true;
+            const float w = 980, h = 618;
+            var modal = new UiModal(w,h,"Choose a book",null,closeButton:false,log:"book pick");
             var c = modal.Content;
-            Ui.Text(c, W / 2, 64, books.Count > 1 ? "Click a book to unfold it, then keep one. The others may come again." : "Click it to unfold it.",
-                16, Felt.TextDim, false, .5f, .5f);
-            float w = BookH * BookCovers.Aspect;
             bool kept = false;
-            for (int i = 0; i < books.Count; i++)
+            void Keep(BlockMove book, int slot)
             {
-                var book = books[i];
-                float cx = W / 2 + (i - (books.Count - 1) / 2f) * Pitch, x = cx - w / 2;
-                var sealedBook = BookCovers.Sealed(c, x, BookY, BookH);
-                sealedBook.name = "pick " + i;
-                bool open = false;
-                sealedBook.RegisterCallback<PointerUpEvent>(e =>
-                {
-                    if (open || kept || GameRoot.I.Screen?.InputEnabled == false) return;
-                    e.StopPropagation();
-                    open = true;
-                    Sfx.Menu("page");
-                    // Sealed, the seal breaks and the band unfolds, the plain book, then its cover.
-                    BookCovers.Show(sealedBook, "unfolding");
-                    Anim.After(0.16f, () => BookCovers.Show(sealedBook, "open"));
-                    Anim.After(0.3f, () =>
-                    {
-                        if (modal.Closed) return;
-                        sealedBook.RemoveFromHierarchy();
-                        var cover = BookCovers.Cover(c, x, BookY, BookH, book, 61 + i);
-                        BookCovers.Caption(c, cover, cx, BookY + BookH + 14, Pitch - 24, book, hero);
-                        var keep = new UiButton(c, cx, H - 48, $"Keep {book.Name}", () =>
-                        {
-                            if (kept) return;
-                            kept = true;
-                            BlockBooks.Take(hero, book.Id);
-                            BlockBooks.Paid(hero, key);
-                            Saves.Save(hero);
-                            Sfx.Play("levelup");
-                            Ui.Toast($"New book: {book.Name}. {Controls.Label("spellbook")}: set your blocks.", Felt.Gold);
-                            modal.Close(next);
-                        }, Pitch - 40, 44, 17);
-                        keep.name = "keep " + book.Id;
-                    });
-                });
+                if (kept || modal.Closed) return;
+                if (!BlockChoicePanel.SaveChange(hero,()=>BlockBooks.Learn(hero,key,book.Id,slot))) return;
+                kept = true;
+                Sfx.Play("levelup");
+                Ui.Toast(slot == 0 ? $"Learned {book.Name}. Equip it in Spellbooks ({Controls.Label("spellbook")})." :
+                    $"Learned and equipped {book.Name}.",Felt.Gold);
+                modal.Close(next);
             }
+
+            void Place(BlockMove book)
+            {
+                modal.Clear();
+                modal.OnEscape = () => { Compare(); return true; };
+                bool spell = book.Pattern == null;
+                var build = BlockMain.Build(hero);
+                var strip = Ui.Rect(c,42,66,w-84,176,Design.Hex(0x22463e),10);
+                strip.AddToClassList(FeltPass.Keep);
+                SpellArt.Volume(strip,36,10,153,book,spell ? 1 : 0);
+                Fonts.Title(Ui.Text(strip,186,18,book.Name,35,Felt.Cream,true));
+                Fonts.Bold(Ui.Text(strip,187,68,book.Job,19,Design.Hex(0xffda84),true));
+                Ui.Text(strip,187,107,book.Guide,19,Felt.Cream,false,0,0,650);
+                Fonts.Title(Ui.Text(c,w/2,275,spell ? "Which spell should it replace?" : "Change your Special?",24,Felt.Text,true,.5f,.5f));
+                Ui.Text(c,w/2,313,"The old book stays yours at its current level.",17,Felt.TextDim,false,.5f,.5f);
+                var slots = spell ? build.Kinds : new[] { build.Special };
+                for(int i=0;i<slots.Length;i++)
+                {
+                    int slot = spell ? i+1 : 4;
+                    var item = slots[i];
+                    float cx = w/2 + (i-(slots.Length-1)*.5f)*296;
+                    var tile = Ui.Rect(c,cx-138,347,276,127,Design.Hex(0xf0dfbb),8,1,Design.Hex(0xc9ae7b));
+                    SpellArt.Volume(tile,12,16,92,item,spell ? SpellProgress.Level(hero,item.Id) : 0);
+                    Fonts.Bold(Ui.Text(tile,92,19,item.Name,20,Felt.Text,true));
+                    Ui.Text(tile,92,48,item.Job,16,Felt.TextDim);
+                    new UiButton(tile,172,91,spell ? $"Use slot {slot}" : "Equip Special",()=>Keep(book,slot),155,40,17,color:Felt.Leaf).name="learn slot "+slot;
+                }
+                new UiButton(c,224,550,"Compare again",Compare,224,48,18).name="compare books";
+                new UiButton(c,667,550,"Learn without equipping",()=>Keep(book,0),314,48,18).name="keep "+book.Id;
+            }
+
+            void Compare()
+            {
+                modal.Clear();
+                modal.OnEscape = () => true;
+                Ui.Text(c,w/2,74,books.Count > 1 ? "Learn one now. The others can turn up again." : "One book remains.",18,Felt.TextDim,false,.5f,.5f);
+                for(int i=0;i<books.Count;i++)
+                {
+                    var book = books[i];
+                    bool spell = book.Pattern == null;
+                    float cx = w/2 + (i-(books.Count-1)*.5f)*304;
+                    var card = Ui.Rect(c,cx-143,110,286,457,Design.Hex(0xf2e5c4),9,1,Design.Hex(0xbfa271));
+                    card.name = "pick " + i;
+                    card.AddToClassList(FeltPass.Keep);
+                    Fonts.Bold(Ui.Text(card,143,26,spell ? "SPELL   ·   LEVEL 1" : "SPECIAL",15,Felt.Gold,true,.5f,.5f));
+                    var cover = SpellArt.Volume(card,143-88*BookCovers.Aspect,49,176,book,spell ? 1 : 0);
+                    cover.pickingMode = PickingMode.Ignore;
+                    Fonts.Title(Ui.Text(card,143,253,book.Name,26,Felt.Text,true,.5f,.5f));
+                    Fonts.Bold(Ui.Text(card,143,286,book.Job,18,Design.Hex(0x305b42),true,.5f,.5f));
+                    Ui.Text(card,20,311,book.Guide,16,Felt.Text,false,0,0,246,align:TextAnchor.UpperCenter);
+                    BlockChoicePanel.Press(card,()=>Place(book));
+                    new UiButton(card,143,410,"Choose",()=>Place(book),191,47,19,color:Felt.Leaf).name="select "+book.Id;
+                }
+                Ui.Text(c,w/2,588,"Spells appear in your row. Match a pattern to cast a Special.",16,Felt.TextDim,false,.5f,.5f);
+            }
+            Compare();
             return modal;
         }
 
@@ -117,12 +133,12 @@ namespace Drakepg
             var modal = new UiModal(w, h, "New book", later, log: "level_book");
             var c = modal.Content;
             float cw = coverH * BookCovers.Aspect;
-            var cover = BookCovers.Cover(c, (w - cw) / 2, 64, coverH, book, 71);
+            var cover = SpellArt.Volume(c, (w - cw) / 2, 64, coverH, book, book.Pattern == null ? 1 : 0);
             var name = Ui.Text(c, w / 2, 64 + coverH + 22, book.Name, 26, Felt.Text, true, .5f, .5f);
             Fonts.Title(name);
-            Tooltip.Attach(cover, book.Name, BookCovers.Hover(hero, book, true));
+            Tooltip.Attach(cover, book.Name, book.Text);
             float y = 64 + coverH + 44;
-            Ui.Text(c, 40, y, book.Text, 17, Felt.Text, false, 0, 0, w - 80, align: TextAnchor.UpperCenter);
+            Ui.Text(c, 40, y, book.Guide, 17, Felt.Text, false, 0, 0, w - 80, align: TextAnchor.UpperCenter);
             y += 46;
             var cls = hero.Data.ClassId;
             var pals = BlockBooks.PlaysWellWith(cls, book);

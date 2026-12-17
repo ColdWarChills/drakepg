@@ -58,7 +58,7 @@ namespace Drakepg
             var sheet = Felt.MakePatch(parent, x, y, w, h, seed,
                 Felt.Patch.Button(on ? Dye(move) : Design.Hex(0x27483d)), blocksClicks: false);
             float k = h / 68f, icon = 36 * k;
-            Felt.Icon(sheet.Content, (w - icon) / 2, 4 * k, icon, IconOf(move), !on);
+            SpellArt.Emblem(sheet.Content, (w - icon) / 2, 4 * k, icon, move);
             var name = Ui.Text(sheet.Content, w / 2, h - 16 * k, move.Name, Mathf.Max(13, 16 * k), on ? Felt.Text : Felt.Cream, true, .5f, .5f);
             FitName(name, w);
             return sheet.Root;
@@ -189,7 +189,6 @@ namespace Drakepg
                 int n = f.Run(i);
                 float width = Pitch * n - Gap;
                 var move = Kind(f.Row[i]);
-                string icon = IconOf(move);
                 var chip = Felt.MakePatch(tiles, SlotX(i), Top, width, High, 40 + i,
                     new Felt.Patch { Cloth = Dye(move), Thick = 6, Snip = 8, Wobble = 1.8f });
                 var e = chip.Content;
@@ -198,21 +197,32 @@ namespace Drakepg
                 {
                     Ui.Text(e, width - 12, 17, "x" + n, 23, Felt.Text, true, 1, .5f);
                     for (int j = 0; j < 2; j++)
-                        Felt.Icon(e, (j == 0 ? 12 : width - 46), 40, 32, icon).style.opacity = .22f;
+                        SpellArt.Emblem(e, j == 0 ? 12 : width - 46, 40, 32, move).style.opacity = .29f;
                 }
-                Felt.Icon(e, width / 2 - 23, 4, 46, icon);
+                SpellArt.Emblem(e, width / 2 - 23, 5, 46, move);
+                // Keep the rank physically apart from the diamonds (run size) and upper-right gold link.
+                int level = f.Battle.Spells?.LevelOf(move.Id) ?? 0;
+                if (level > 0)
+                {
+                    bool master = level == SpellProgress.MaxLevel;
+                    var tag = Ui.Rect(e, 4, 78, 30, 18, master ? Honey : Design.Hex(0x293535), 4);
+                    tag.AddToClassList(FeltPass.Keep);
+                    Fonts.Bold(Ui.Text(tag,15,9,"Lv "+level,12,master ? Felt.Ink : Felt.Cream,true,.5f,.5f));
+                }
                 var name = Ui.Text(e, width / 2, 67, move.Name, move.Name.Length > 6 ? 18 : 21, Felt.Text, false, .5f, .5f);
                 Fonts.Title(name);
                 if (n == 1) FitName(name, width);
-                for (int j = 0; j < n; j++) Diamond(e, width / 2 + (j - (n - 1) * .5f) * 16, 90, 8, Felt.Text);
+                bool linked = (lit & (1 << i)) != 0;
+                float centre = width / 2 + (linked && level > 0 ? 14 : 0);
+                for (int j = 0; j < n; j++) Diamond(e, centre + (j - (n - 1) * .5f) * 16, 90, 8, Felt.Text);
                 if (n == 3) Ui.Rect(e, 3, 3, width - 6, High - 7, Color.clear, 6, 3, Design.Hex(0xfff0a0));
-                if ((lit & (1 << i)) != 0)
+                if (linked)
                 {
                     Ui.Rect(e, 2, 2, width - 4, High - 5, Color.clear, 6, 4, Design.Hex(0xffe379));
                     var seal = Ui.Rect(e, width - 35, 1, 35, 27, Design.Hex(0x773623), 5, 2, Honey);
                     Ui.Text(seal, 17, 13, "x3", 17, Honey, true, .5f, .5f);
-                    Diamond(e, width / 2 - 16, 90, 8, Honey);
-                    Diamond(e, width / 2 + 16, 90, 8, Honey);
+                    Diamond(e, centre - 16, 90, 8, Honey);
+                    Diamond(e, centre + 16, 90, 8, Honey);
                 }
                 if (f.FastHand)
                 {

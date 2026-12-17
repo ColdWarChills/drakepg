@@ -6,188 +6,237 @@ using UnityEngine.UIElements;
 
 namespace Drakepg
 {
-    /// <summary>
-    /// The books page (K, or Menu, Skills, while map fights are block fights; rules in Rules/BlockBooks.cs): at the top
-    /// the three blocks and the Special he carries, as covers in their slots, and the combo they make; below, every book
-    /// of his class: the ones he owns as covers, the others as sealed books with where they are found. Click a book, then
-    /// a slot, to put it there (a kind already in another slot swaps with what was there); a Special goes in the Special
-    /// slot. Title and one line per book, the rest on hover. "Old skills" opens the spellbook, for the fights that stay
-    /// turn-based.
-    /// </summary>
+    // One slot at a time. The left page stays put while the right shows only compatible books.
     public static class BlockChoicePanel
     {
-        const float W = 1160, H = 704;
-        const float SlotH = 140, SlotY = 84, SlotPitch = 150;
-        // The shelf: covers at most ShelfH tall, at most ShelfPitch apart (closer when a row has many), the kinds' row at
-        // KindsY; the Specials' row starts Gap below the tallest caption of the kinds (the gap between the line above the
-        // shelf and its first covers); the page ends Bottom down. Covers shrink, never the text, when that runs out.
-        const float ShelfH = 110, MinShelfH = 44, ShelfPitch = 156, KindsY = 306, Gap = 34, CaptionTop = 6, Bottom = H - 18;
+        const float W = 1180, H = 694, Right = 596, Wide = 544;
+        const int PerPage = 3;
+        static readonly Color pine = Design.Hex(0x23473e), gold = Design.Hex(0xffda84), mint = Design.Hex(0xcee1c5);
+        static readonly Color green = Design.Hex(0x305b42), rule = Design.Hex(0xc9ae7b), pale = Design.Hex(0xf1dfbc);
 
-        /// <summary>The distance between covers in a shelf row of `count` books.</summary>
-        /// <summary>Draws so far: a measured redraw only replaces the draw that asked for it.</summary>
-        static int draws;
-
-        static float Pitch(int count) => Mathf.Min(ShelfPitch, (W - 60) / Mathf.Max(1, count));
-
-        /// <summary>
-        /// The shelf's sizes for these two rows: the covers' height and where the Specials' row starts. Each row's captions
-        /// are as tall as its tallest (BookCovers.CaptionHeight at that row's width); the covers stay narrower than the pitch.
-        /// </summary>
-        public static (float coverH, float specialsY) ShelfLayout(Player player, System.Collections.Generic.List<BlockMove> kinds,
-            System.Collections.Generic.List<BlockMove> specials)
-        {
-            float Captions(System.Collections.Generic.List<BlockMove> row) => row.Count == 0 ? 0 : row.Max(b =>
-                BookCovers.CaptionHeight(BookCovers.Line(player, b, BlockBooks.Owns(player, b)), Pitch(row.Count) - 14));
-            float kindsCap = Captions(kinds), specialsCap = Captions(specials);
-            float h = (Bottom - KindsY - CaptionTop - kindsCap - Gap - CaptionTop - specialsCap) / 2;
-            h = Mathf.Min(h, ShelfH, (Mathf.Min(Pitch(kinds.Count), Pitch(specials.Count)) - 8) / BookCovers.Aspect);
-            h = Mathf.Max(MinShelfH, Mathf.Floor(h));
-            return (h, KindsY + h + CaptionTop + kindsCap + Gap);
-        }
-
-        /// <summary>The Special's pattern by the build's own block names: "Frost → Wind → Frost".</summary>
         public static string PatternLine(BlockBuild b) => string.Join("  →  ", b.Special.Pattern.Select(n => b.Kinds[n - 1].Name));
 
         public static UiModal Open(Player player, Action oldSkills)
         {
-            var modal = new UiModal(W, H, "Books", () => { }, log: "books");
-            Draw(modal, player, oldSkills, null, null);
+            var modal = new UiModal(W,H,"Spellbooks",() => { },log:"books");
+            int first = Array.FindIndex(BlockMain.Build(player).Kinds,b => Ready(player,b));
+            Draw(modal,player,oldSkills,first < 0 ? 1 : first+1);
             return modal;
         }
 
-        /// <summary>A book was read: when its skill gives this hero a block, say so and where to put it in.</summary>
         public static void SayIfBlock(Player player, SkillDef skill)
         {
             if (!BlockMode.Fights || skill == null) return;
             var kind = BlockBooks.GivenBy(player.Data.ClassId, skill.Id);
-            if (kind != null) Ui.Toast($"New book: {kind.Name}. {Controls.Label("spellbook")}: set your blocks.", Palette.TextGold);
+            if (kind != null) Ui.Toast($"Learned {kind.Name}. Open Spellbooks ({Controls.Label("spellbook")}) to equip it.", Palette.TextGold);
         }
 
-        /// <summary>A click that does nothing while the screen takes no input.</summary>
-        static void OnClick(VisualElement e, Action run)
+        static bool Ready(Player p, BlockMove b) => b.Pattern == null &&
+            SpellProgress.Level(p,b.Id) >= SpellProgress.Data.PathLevel && SpellProgress.Record(p,b.Id).Path == null;
+
+        // Both an earned pick and a normal swap save once. A failed write must leave the same choices available.
+        internal static bool SaveChange(Player p, Func<bool> change)
         {
-            e.pickingMode = PickingMode.Position;
-            e.RegisterCallback<PointerUpEvent>(ev =>
+            var saved = BlockBooks.State(p);
+            var kinds = saved.Kinds;
+            var special = saved.Special;
+            var found = saved.Found.ToList();
+            var prizes = p.Data.Prizes.ToList();
+            if (!change()) return false;
+            if (Saves.Save(p)) return true;
+            saved.Kinds = kinds;
+            saved.Special = special;
+            saved.Found = found;
+            p.Data.Prizes = prizes;
+            Ui.Toast("Could not save your spellbooks. Try again.", Palette.TextBad);
+            return false;
+        }
+
+        internal static void Press(VisualElement tile, Action action)
+        {
+            tile.pickingMode = PickingMode.Position;
+            tile.RegisterCallback<PointerEnterEvent>(_ => tile.style.translate = new Translate(0,-3));
+            tile.RegisterCallback<PointerLeaveEvent>(_ => tile.style.translate = new Translate(0,0));
+            tile.RegisterCallback<PointerUpEvent>(ev =>
             {
-                if (GameRoot.I.Screen?.InputEnabled == false) return;
+                if (ev.button != 0 || GameRoot.I.Screen?.InputEnabled == false || tile.panel == null) return;
                 ev.StopPropagation();
-                run();
+                Sfx.Menu("page");
+                action();
             });
         }
 
-        /// <param name="selected">The book in hand (clicked, waiting for a slot), or null.</param>
-        /// <param name="hint">The line under the help text: what the last click did or why it did nothing.</param>
-        static void Draw(UiModal modal, Player player, Action oldSkills, string selected, string hint)
+        static void Draw(UiModal modal, Player player, Action oldSkills, int slot, int page = 0, bool find = false, string note = null)
         {
+            if (modal.Closed) return;
             modal.Clear();
             var c = modal.Content;
-            var cls = player.Data.ClassId;
             var build = BlockMain.Build(player);
-            void Again(string sel, string line) => Draw(modal, player, oldSkills, sel, line);
-            void Paths(string id) => SpellPanel.Open(player, id, () => { if (!modal.Closed) Again(null, null); });
-
-            // --- What he carries: slots 1 to 3 and the Special ---
-            float slotW = SlotH * BookCovers.Aspect;
-            for (int i = 0; i < 4; i++)
+            var cls = player.Data.ClassId;
+            bool special = slot == 4;
+            var selected = special ? build.Special : build.Kinds[slot-1];
+            void Select(int target) => Draw(modal,player,oldSkills,target);
+            void Show(int n, bool browse) => Draw(modal,player,oldSkills,slot,n,browse);
+            void Paths(string id) => SpellPanel.Open(player,id,() => Select(slot));
+            modal.OnEscape = () => { if (!find) return false; Select(slot); return true; };
+            void Equip(BlockMove book, int target)
             {
-                bool special = i == 3;
-                var book = special ? build.Special : build.Kinds[i];
-                float cx = W / 2 + (i - 1.5f) * SlotPitch + (special ? 24 : 0), x = cx - slotW / 2;
-                Ui.Text(c, cx, SlotY - 14, special ? "Special" : $"Slot {i + 1}   ·   Lv {SpellProgress.Level(player, book.Id)}", 15, Felt.TextDim, true, .5f, .5f);
-                var cover = BookCovers.Cover(c, x, SlotY, SlotH, book, 61 + i);
-                cover.name = special ? "slot special" : $"slot {i + 1}";
-                Tooltip.Attach(cover, book.Name, BookCovers.Hover(player, book, true));
-                var name = Ui.Text(c, cx, SlotY + SlotH + 6, book.Name, 17, Felt.Text, true, .5f, 0);
-                Fonts.Title(name);
-                int slot = i + 1;
-                OnClick(cover, () =>
-                {
-                    if (selected == null)
-                    {
-                        if (!special) { Paths(book.Id); return; }
-                        Again(null, "Click a book below first, then this slot.");
-                        return;
-                    }
-                    var picked = BlockBooks.Find(cls, selected);
-                    bool isKind = BlockBooks.IsKind(cls, selected);
-                    if (special != !isKind)
-                    {
-                        Again(selected, isKind ? "A block goes in slot 1, 2 or 3." : "A Special goes in the Special slot.");
-                        return;
-                    }
-                    bool done = special ? BlockBooks.SetSpecial(player, selected) : BlockBooks.Place(player, selected, slot);
-                    if (done)
-                    {
-                        Saves.Save(player);
-                        Sfx.Menu("page");
-                    }
-                    Again(null, done ? $"{picked.Name} is in {(special ? "the Special slot" : "slot " + slot)}." : null);
-                });
-                // The slot a click on it would fill: framed while a book of its sort is in hand.
-                if (selected != null && special != BlockBooks.IsKind(cls, selected)) BlockUi.Frame(c, x, SlotY, slotW, SlotH);
+                if (modal.Closed || !SaveChange(player,() => target == 4 ?
+                    BlockBooks.SetSpecial(player,book.Id) : BlockBooks.Place(player,book.Id,target))) return;
+                Sfx.Menu("page");
+                Draw(modal,player,oldSkills,target,0,false,target == 4 ? $"{book.Name} is your Special." : $"{book.Name} equipped in slot {target}.");
             }
-            var combo = Ui.Text(c, W / 2, SlotY + SlotH + 36, $"{build.Special.Name}:  {PatternLine(build)}", 15, Felt.TextDim, false, .5f, .5f);
-            combo.name = "block-combo";
 
-            // Help on the left, the old spellbook on the right.
-            Ui.Text(c, 34, 92, "Click a book, then a slot.", 15, Felt.TextDim, false, 0, 0, 150);
-            if (hint != null) Ui.Text(c, 34, 140, hint, 14, Felt.Text, true, 0, 0, 150);
-            new UiButton(c, W - 34 - 70, 110, "Old skills", () => modal.Close(oldSkills), 140, 34, 15);
-            // A book (carried first, then the shelf) whose paths are open and none chosen: the button says so, and opens on it.
-            bool Waiting(BlockMove b) => BlockBooks.Owns(player, b) && SpellProgress.Level(player, b.Id) >= SpellProgress.Data.PathLevel
-                && SpellProgress.Record(player, b.Id).Path == null;
-            var ready = build.Kinds.FirstOrDefault(Waiting) ?? Db.Data.Blocks.Classes[cls].Kinds.FirstOrDefault(Waiting);
-            var paths = new UiButton(c, W - 104, 161, "Spell paths", () =>
-                Paths(selected != null && BlockBooks.IsKind(cls, selected) ? selected : (ready ?? build.Kinds[0]).Id), 148, 42, 16);
-            paths.name = "spell paths";
-            if (ready != null)
-                Fonts.Bold(Ui.Text(c, W - 104, 204, SpellProgress.InTown(player) ? $"New path: {ready.Name}" : "New path: choose in town",
-                    15, Felt.Gold, true, .5f, .5f));
-            Ui.Rect(c, 40, KindsY - 34, W - 80, 1.5f, PanelKit.WithAlpha(Felt.Trim, .5f));
+            var board = Ui.Rect(c,32,63,534,553,pine,12);
+            board.AddToClassList(FeltPass.Keep);
+            Ui.Rect(board,7,7,520,539,Color.clear,9,1,Design.Hex(0x729179));
+            Fonts.Bold(Ui.Text(board,24,29,"EQUIPPED",16,gold,true,0,.5f));
+            Ui.Text(board,510,29,note ?? "Select a slot to change it",16,note == null ? mint : gold,false,1,.5f);
 
-            // --- Every book of his class: owned ones as covers, the rest sealed with where they are found ---
-            var shelf = Db.Data.Blocks.Classes[cls];
-            var (coverH, specialsY) = ShelfLayout(player, shelf.Kinds, shelf.Specials);
-            // The first draw places the rows from guessed caption heights; once the layout has measured a caption that came
-            // out otherwise, the page is drawn once more from the real heights (kept, so later draws start right).
-            int drawn = ++draws;
-            bool again = false;
-            void Remeasured()
+            VisualElement Card(float x,float y,float width,float height,int index)
             {
-                if (again) return;
-                again = true;
-                c.schedule.Execute(() =>
-                {
-                    if (!modal.Closed && drawn == draws) Again(selected, hint);
-                });
+                bool on = index == slot && !find;
+                var tile = Ui.Rect(board,x,y,width,height,on ? Design.Hex(0x406653) : Design.Hex(0x193b35),7);
+                Ui.Rect(tile,0,0,width,height,Color.clear,7,on ? 3 : 1,on ? gold : Design.Hex(0x557868));
+                tile.name = index == 4 ? "slot special" : "slot " + index;
+                Press(tile,() => Select(index));
+                return tile;
             }
-            void Row(System.Collections.Generic.List<BlockMove> books, float y)
+            for (int i=0;i<3;i++)
             {
-                float w = coverH * BookCovers.Aspect;
-                // A long shelf (the rogue's nine kinds) closes up to fit the page.
-                float pitch = Pitch(books.Count);
-                for (int i = 0; i < books.Count; i++)
+                var book = build.Kinds[i];
+                int level = SpellProgress.Level(player,book.Id);
+                var tile = Card(20+168*i,52,157,236,i+1);
+                bool ready = Ready(player,book);
+                Fonts.Bold(Ui.Text(tile,78,20,ready ? $"{i+1}   ·   Path ready" : $"Slot {i+1}",15,ready ? gold : mint,true,.5f,.5f));
+                var vol = SpellArt.Volume(tile,78-69*BookCovers.Aspect,36,138,book,level);
+                vol.pickingMode = PickingMode.Ignore;
+                Fonts.Title(Ui.Text(tile,78,191,book.Name,book.Name.Length>10?18:21,Felt.Cream,true,.5f,.5f));
+                Ui.Text(tile,78,215,book.Job,15,mint,false,.5f,.5f);
+            }
+
+            var combo = Card(20,301,493,117,4);
+            var finisher = build.Special;
+            SpellArt.Volume(combo,16,13,90,finisher,0).pickingMode = PickingMode.Ignore;
+            Fonts.Bold(Ui.Text(combo,100,16,"SPECIAL",14,gold,true));
+            Fonts.Title(Ui.Text(combo,99,36,finisher.Name,24,Felt.Cream,true));
+            var sequence = Ui.Text(combo,100,76,PatternLine(build),16,mint,true,0,0,380);
+            sequence.name = "block-combo";
+            for(int i=0;i<finisher.Pattern.Length;i++)
+                SpellArt.Emblem(combo,323+51*i,22,43,build.Kinds[finisher.Pattern[i]-1]);
+
+            var link = BlockLink.For(player.Weapon);
+            string weapon = player.Weapon?.Name ?? build.Weapon.Name;
+            Fonts.Bold(Ui.Text(board,27,439,link == null ? weapon : $"{weapon}   ·   {link.Name}",18,gold,true));
+            Ui.Text(board,27,469,link?.Text ?? build.Weapon.Text,17,Felt.Cream,false,0,0,480);
+            if (link != null) Ui.Text(board,27,507,build.Weapon.Text,15,mint,false,0,0,480);
+
+            var pane = Ui.Rect(c,Right,63,Wide,553,Color.clear);
+            pane.AddToClassList(FeltPass.Keep);
+            var choices = find ? BlockBooks.All(cls).Where(b => !BlockBooks.Owns(player,b)).ToList()
+                : BlockBooks.Replacements(player,slot);
+            int pages = Math.Max(1,(choices.Count+PerPage-1)/PerPage);
+            page = Mathf.Clamp(page,0,pages-1);
+            if (find)
+            {
+                Fonts.Title(Ui.Text(pane,0,4,"Find books",32,Felt.Text,true));
+                Ui.Text(pane,0,56,"Clear a stage for the first time, beat an Elite or defeat a new story boss to choose a book.",19,Felt.Text,false,0,0,Wide);
+                Ui.Text(pane,0,139,"Some books also come from levels and quests. Read them in your bag.",17,green,true,0,0,Wide);
+                Fonts.Bold(Ui.Text(pane,Wide,24,$"{choices.Count} left",17,green,true,1,.5f));
+            }
+            else
+            {
+                var emblem = SpellArt.Emblem(pane,0,0,56,selected);
+                emblem.pickingMode = PickingMode.Position;
+                Tooltip.Attach(emblem,selected.Name,BookCovers.Hover(player,selected,true));
+                Fonts.Title(Ui.Text(pane,68,1,selected.Name,30,Felt.Text,true));
+                Fonts.Bold(Ui.Text(pane,69,39,selected.Job,16,green,true));
+                Ui.Text(pane,1,72,selected.Guide,18,Felt.Text,false,0,0,Wide-2);
+                if (special)
                 {
-                    var book = books[i];
-                    float cx = W / 2 + (i - (books.Count - 1) / 2f) * pitch, x = cx - w / 2;
-                    bool owned = BlockBooks.Owns(player, book);
-                    var e = owned ? BookCovers.Cover(c, x, y, coverH, book, 71 + i) : BookCovers.Sealed(c, x, y, coverH);
-                    e.name = "book " + book.Id;
-                    BookCovers.Caption(c, e, cx, y + coverH + CaptionTop, pitch - 14, book, player, owned, Remeasured);
-                    int at = Array.FindIndex(build.Kinds.ToArray(), k => k.Id == book.Id);
-                    var where = at >= 0 ? $"Slot {at + 1}" : build.Special.Id == book.Id ? "Special" : null;
-                    if (where != null) Ui.Text(c, cx, y - 8, where, 13, Felt.Gold, true, .5f, .5f);
-                    if (book.Id == selected) BlockUi.Frame(c, x, y, w, coverH);
-                    if (!owned) continue;
-                    OnClick(e, () =>
-                    {
-                        Sfx.Play("click");
-                        Again(book.Id == selected ? null : book.Id, null);
-                    });
+                    Fonts.Bold(Ui.Text(pane,0,136,"Match the spells in this order",17,green,true));
+                    Ui.Text(pane,0,167,PatternLine(build),18,Felt.Text,true,0,0,Wide);
+                }
+                else
+                {
+                    bool waiting = Ready(player,selected) && SpellProgress.InTown(player);
+                    new UiButton(pane,456,26,waiting ? "Choose path" : "Spell paths",()=>Paths(selected.Id),169,46,18,
+                        color:waiting ? Felt.Leaf : (Color?)null).name="spell paths";
+                    Progress(pane,player,selected);
                 }
             }
-            Row(shelf.Kinds, KindsY);
-            Row(shelf.Specials, specialsY);
+
+            Ui.Rect(pane,0,219,Wide,1.5f,rule);
+            string heading = find ? "Still to learn" : special ? "Change Special" : $"Replace {selected.Name}";
+            Fonts.Title(Ui.Text(pane,0,248,heading,23,Felt.Text,true,0,.5f));
+            if (pages>1)
+            {
+                new UiButton(pane,396,247,"Prev",()=>Show((page+pages-1)%pages,find),72,32,15).name="previous books";
+                Ui.Text(pane,452,247,$"{page+1}/{pages}",15,Felt.TextDim,true,.5f,.5f);
+                new UiButton(pane,509,247,"Next",()=>Show((page+1)%pages,find),70,32,15).name="more books";
+            }
+            if (choices.Count==0)
+            {
+                string message = find ? "You know every book for this class." : special ?
+                    "You have one Special. Choose another when you earn a book." :
+                    "All your spells are equipped. Pick a new book after a win or swap the order below.";
+                Ui.Text(pane,0,291,message,18,Felt.TextDim,false,0,0,Wide);
+            }
+            int j=0;
+            foreach (var book in choices.Skip(PerPage*page).Take(PerPage))
+            {
+                bool standard = book.Pattern == null;
+                int level = !find && standard ? SpellProgress.Level(player,book.Id) : 0;
+                var row = Ui.Rect(pane,0,276+93*j++,Wide,86,pale,6);
+                row.name = "book " + book.Id;
+                var cover = SpellArt.Volume(row,11,6,74,book,level);
+                float body = find ? 448 : 327;
+                Fonts.Bold(Ui.Text(row,80,11,book.Name,19,Felt.Text,true));
+                string line = find ? BlockBooks.Source(player,book) : book.Guide;
+                if (find) Ui.Text(row,Wide-13,22,book.Job,15,green,true,1,.5f);
+                Ui.Text(row,80,38,line,15,Felt.TextDim,false,0,0,body);
+                Tooltip.Attach(cover,book.Name,BookCovers.Hover(player,book,!find));
+                if (find) continue;
+                if (standard) Press(cover,()=>Paths(book.Id));
+                new UiButton(row,475,42,"Equip",()=>Equip(book,slot),109,43,17,color:Felt.Leaf).name="equip "+book.Id;
+                if (Ready(player,book)) Ui.Text(row,395,21,"Path ready",14,green,true,1,.5f);
+            }
+            // Reordering preserves the three books. Changing a slot also changes the Special's recipe.
+            new UiButton(c,115,650,"Turn skills",()=>modal.Close(oldSkills),161,43,17).name="turn skills";
+            new UiButton(c,302,650,find ? "Back to spells" : "Find books",()=>Show(0,!find),176,43,17).name="find books";
+            if (!find && !special)
+            {
+                Ui.Text(c,428,650,"Swap with",16,Felt.TextDim,true,0,.5f);
+                int col=0;
+                for(int i=0;i<3;i++)
+                {
+                    if (i==slot-1) continue;
+                    var other = build.Kinds[i];
+                    new UiButton(c,609+168*col++,650,other.Name,()=>Equip(other,slot),152,41,16).name="swap "+other.Id;
+                }
+            }
+            new UiButton(c,1063,650,"Done",modal.CloseAsX,153,46,19,color:Felt.Leaf).name="done spells";
+        }
+
+        static void Progress(VisualElement pane, Player p, BlockMove b)
+        {
+            var record = SpellProgress.Record(p,b.Id);
+            int level = SpellProgress.Level(record.Wins);
+            var data = SpellProgress.Data;
+            bool full = level == SpellProgress.MaxLevel;
+            int missing = full ? 0 : data.Wins[level]-record.Wins;
+            var active = data.Books[b.Id].Paths.FirstOrDefault(path=>path.Effect==record.Path);
+            string state = full ? "Mastered" : $"{missing} more {(missing == 1 ? "win" : "wins")} to level {level+1}";
+            Fonts.Bold(Ui.Text(pane,1,127,$"Level {level}   ·   {state}",16,green,true));
+            float fraction = full ? 1 : (float)(record.Wins-data.Wins[level-1])/(data.Wins[level]-data.Wins[level-1]);
+            Ui.Rect(pane,0,156,Wide,7,rule,3);
+            if (fraction > 0) Ui.Rect(pane,0,156,Wide*fraction,7,green,3);
+            string info = !full ? $"Next   ·   {SpellProgress.Steps(p.Data.ClassId,b.Id)[level]}" :
+                SpellProgress.Steps(p.Data.ClassId,b.Id).Last();
+            Ui.Text(pane,0,175,info,16,Felt.Text,true,0,0,Wide);
+            var path = active?.Describe(level) ?? (level >= data.PathLevel && !SpellProgress.InTown(p) ?
+                "Choose a path in town" : full ? "Mastered" : $"Use {b.Name} in a win");
+            Ui.Text(pane,Wide,137,path,15,Felt.TextDim,false,1,.5f);
         }
     }
 }

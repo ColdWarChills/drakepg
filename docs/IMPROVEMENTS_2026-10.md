@@ -1704,3 +1704,17 @@ GPT built spell levels (`f472f7e5`: a level 1 mage, passives, paths chosen in to
 - Scripted bridge play used mastered books with the regular hand and foes. The Frost pair lit Spark. The next press used the link and triggered Shock.
 - Unity is out of Play. Temporary slot removed. Legacy and previous mage saves unchanged. Pictures on Review under “21 more books grow in combat”.
 - The change from a crease to a bright edge is subtle. Player recognition, sound and balance over a full run are not checked.
+
+## 2026-12-17 · Spellbooks in town and in battle
+
+- The first page shows the equipped spells, Special pattern and weapon rule. Select a slot to see compatible books, three at a time.
+- Equip a replacement or swap two slots. Spell level and path follow the book. Find books shows sources. Turn skills still opens the old spellbook.
+- All 35 books have a purpose and a short explanation. The covers and combat tiles share paper emblems. Regular spells carry a visible level.
+- Choices show up to three books face up. At least one is a regular spell if any are eligible. Chapter rewards still stay out of the roll.
+- Compare before choosing. Learn one on the shelf or equip it in the same step. An unsuccessful save restores the choice.
+- New art in `Game/Ui/SpellArt.cs`. Choices in `BlockChoicePanel.cs` and `BookPick.cs`. Rules in `Rules/BlockBooks.cs`. Copy in `src/data/blocks.ts`.
+- Export and typecheck passed. 262 focused EditMode tests passed.
+- Scripted Unity Play with a temporary level 3 mage. Compared offers, equipped Sunburst, trained a Wind path, changed spells and equipped Icestorm.
+- Loaded the saved build on the bridge. A Fire pair lit a level 2 Frost single gold. Also checked both pages of a full rogue shelf.
+- Startup restored, temporary slot removed and all three existing save hashes unchanged. Unity is out of Play. Five pictures on Review.
+- First-time player comprehension and a full campaign with the changed offers are not checked.

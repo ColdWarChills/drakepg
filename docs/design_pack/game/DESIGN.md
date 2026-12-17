@@ -1,6 +1,6 @@
 # drakepg
 
-Last checked: 2026-12-16 against the 24 books, the town page and scripted Unity casts.
+Last checked: 2026-12-17 against spell choices, slots and the combat row.
 [Built] means in the code. [Designer] means your decision. [Proposal] means my pick for playtesting.
 
 ## Three pillars
@@ -67,7 +67,8 @@ Last checked: 2026-12-16 against the 24 books, the town page and scripted Unity 
 - [Built] Briar Fang lights that same Wind immediately between Fires. Spend it and the Fires form a triple.
 - [Built] Triple Wind can Weaken the front. Fire pays more while that status holds.
 - [Built] Triple Frost groups the remaining row. Bash copies the left edge. Knives deals the other kinds if there is space.
-- [Proposal] Show the weapon rule once. Let the player find it again in a shuffled hand before offering more rules.
+- [Built] Spellbooks shows the weapon rule. Class still sets the book pool and damage stat.
+- [Proposal] Try a necromancer weapon that summons on a kill. Test it with the same three spells.
 
 ## What pushes back
 
@@ -89,7 +90,8 @@ Last checked: 2026-12-16 against the 24 books, the town page and scripted Unity 
 - [Proposal] First fight, let the player spend Wind to make three Fires or turn Wind gold with a pair. Watch what they change on retry.
 - [Built] First clears pay XP, gold and a book choice while eligible. Thornwood takes a fresh mage to level 3, the bridge to 4.
 - [Built] Choose a perk at level 4. Biting Cold helps Frost apply Chill. Deep Breath boosts Support.
-- [Built] Open Blocks to equip the new book. The three slots also set the pattern for the Special.
+- [Built] Learn one book. Pick a slot now or keep it for later. Spellbooks shows a level on each spell.
+- [Built] Select a slot to see replacements. Changing the order changes the Special’s recipe.
 - [Proposal] In Brindlemoor offer the weapon comparison as a short practice fight with borrowed gear. Let the player walk past.
 - [Proposal] In Thornwood show a rear kill, then a reason to save a triple. Let a player try a book they find on the next fight.
 - [Proposal] End the opening with a player-chosen target even if the Thornheart is still standing. Time to each milestone is not checked.

@@ -131,7 +131,7 @@ namespace Drakepg
                         var book = i < 3 ? build.Kinds[i] : build.Special;
                         float h = 150, x = 380 + i * 132 + (i == 3 ? 16 : 0);
                         Ui.Text(c, x + h * BookCovers.Aspect / 2, 236, i < 3 ? $"Slot {i + 1}" : "Special", 14, Palette.TextDim, true, .5f, .5f);
-                        var cover = BookCovers.Cover(c, x, 250, h, book, 61 + i);
+                        var cover = SpellArt.Volume(c, x, 250, h, book, i < 3 ? SpellProgress.Level(player,book.Id) : 0);
                         cover.name = "book " + book.Id;
                         Ui.Text(c, x + h * BookCovers.Aspect / 2, 406, book.Name, 17, Palette.Text, true, .5f, 0);
                         cover.RegisterCallback<PointerEnterEvent>(_ => { if (pinned == null) info.text = $"{book.Name}: {book.Text}"; });

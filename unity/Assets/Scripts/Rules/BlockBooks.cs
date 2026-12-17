@@ -118,11 +118,15 @@ namespace Drakepg.Rules
         {
             var pool = Offered(hero);
             var picked = new List<BlockMove>();
+            // Always teach at least one regular spell if any are available. The rest may be Specials.
+            var spells = pool.Where(b => b.Pattern == null).ToList();
             while (picked.Count < count && pool.Count > 0)
             {
-                int i = Math.Min(pool.Count - 1, (int)(rng.Next() * pool.Count));
-                picked.Add(pool[i]);
-                pool.RemoveAt(i);
+                var choices = picked.Count == 0 && spells.Count > 0 ? spells : pool;
+                int i = Math.Min(choices.Count - 1, (int)(rng.Next() * choices.Count));
+                var chosen = choices[i];
+                picked.Add(chosen);
+                pool.Remove(chosen);
             }
             return picked;
         }
@@ -236,6 +240,32 @@ namespace Drakepg.Rules
             return true;
         }
 
+        /// <summary>Only books that replace this slot. Equipped spells move by swapping, never by duplication.</summary>
+        public static List<BlockMove> Replacements(Player hero, int slot)
+        {
+            if (slot < 1 || slot > 4) return new List<BlockMove>();
+            var ids = Kinds(hero);
+            var special = Special(hero);
+            var shelf = Shelf(hero.Data.ClassId);
+            return (slot == 4 ? shelf.Specials : shelf.Kinds).Where(b =>
+                b.Id != special && !ids.Contains(b.Id) && Owns(hero, b)).ToList();
+        }
+
+        /// <summary>Settle an earned choice once. Slot zero learns the book without changing the loadout.</summary>
+        public static bool Learn(Player hero, string key, string id, int slot)
+        {
+            if (key == null || !key.StartsWith(OwedKey) || !hero.Data.Prizes.Contains(key) || slot < 0 || slot > 4) return false;
+            if (slot != 0 && (slot <= 3) != IsKind(hero.Data.ClassId, id)) return false;
+            if (!Take(hero, id)) return false;
+            if (slot != 0 && !(slot == 4 ? SetSpecial(hero,id) : Place(hero,id,slot)))
+            {
+                State(hero).Found.Remove(id);
+                return false;
+            }
+            Paid(hero,key);
+            return true;
+        }
+
         /// <summary>Carries an owned Special. False: not a Special he owns. The caller saves.</summary>
         public static bool SetSpecial(Player hero, string specialId)
         {
@@ -283,11 +313,12 @@ namespace Drakepg.Rules
             {
                 var skill = Db.Skill(skillId);
                 var byLevel = hero.ClassDef.Skills.FirstOrDefault(s => s.SkillId == skill.Id && s.Level > 1);
-                // Short, so a shelf caption stays within three lines: where its sure source stands, or a pick.
-                if (byLevel != null) return $"{Books.LevelSources(hero, skill, byLevel.Level, blocks: true)[0]}, or a pick.";
-                if (hero.CountItem(Books.BookId(skill.Id)) > 0) return "In your bag: read it.";
+                // Don't advertise a random pick for a book reserved for this chapter.
+                string where = HeldBack(hero).Contains(book.Id) ? "." : ", or a pick.";
+                if (byLevel != null) return Books.LevelSources(hero, skill, byLevel.Level, blocks: true)[0] + where;
+                if (hero.CountItem(Books.BookId(skill.Id)) > 0) return "Read the book in your bag.";
                 var sources = Books.BookSources(skill.Id);
-                return sources.Count > 0 ? $"{sources[0]}, or a pick." : "A pick of three.";
+                return sources.Count > 0 ? sources[0] + where : "A pick of three.";
             }
             return "A pick of three: Elites and bosses.";
         }

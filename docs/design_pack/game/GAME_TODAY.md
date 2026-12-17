@@ -1,6 +1,6 @@
 # The game today
 
-Last checked: 2026-12-16 against the 24 books, the town page and scripted Unity casts.
+Last checked: 2026-12-17 against spell rewards, town equipment and the bridge.
 [Direction](DESIGN.md) · [Plan](PLAN.md) · [Review and waves](OPEN_QUESTIONS.md).
 
 ## 1. What opens on Play
@@ -13,7 +13,9 @@ Last checked: 2026-12-16 against the 24 books, the town page and scripted Unity 
 - First clears pay the roster’s XP and midpoint gold, plus a book pick or extra gold when the pool runs out.
 - Thornwood pays 284 XP and 112 gold. The bridge pays 441 XP and 176 gold. Replays pay nothing.
 - First clears alone give level 3 after Thornwood and level 4 after the bridge. The first perk opens at 4.
-- In Brindlemoor open Blocks → Spell paths, equip books, start the bridge or take a quest from Elder Maren.
+- In Brindlemoor open Spellbooks, start the bridge or take a quest from Elder Maren.
+- Select an equipped spell to see the next upgrade, choose a path, swap slots or equip a replacement.
+- Find books shows how to learn more. Turn skills opens the old spellbook.
 - The new mage keeps fast draws and immediate presses in world block fights. Ordinary packs attack independently and pay once.
 - Up to five close in and attack independently. Piercing hits can hurt unseen monsters down to 1 HP.
 - The bar shows the next attack. Defend pushes back each attacker it catches and deals up to two blocks once.
@@ -36,7 +38,7 @@ Last checked: 2026-12-16 against the 24 books, the town page and scripted Unity 
 - Mage has seven books, warrior eight and rogue nine. They stay with their class.
 - Try Frost before Spark, Guard before Bash or Poison before Cut.
 - A paper shape opens on a single, two in succession on a pair, three from the centre on a triple or a gold single.
-- Level 2 adds a crease, 3 a face, 4 a bright edge and 5 a gold seam. The book level also appears on hover.
+- Level 2 adds a crease, 3 a face, 4 a bright edge and 5 a gold seam. Equipped books and played tiles show the book level.
 - Spire victories show book gains beside the floor rewards. Choosing Train gives separate hero XP and marks.
 - See `src/data/blocks.ts` under `training`, `Rules/SpellProgress.cs`, `BlockFight.Spells.cs` and `BlockFight.Techniques.cs`.
 
@@ -101,10 +103,12 @@ Last checked: 2026-12-16 against the 24 books, the town page and scripted Unity 
 | Rogue | Poison, Cut, Trick | Ambush | Dagger |
 
 - **35 class books** cover 24 kinds and 11 Specials. Equip three kinds and one Special. Frost also grants Icestorm.
+- The fixed opening equips Frost in place of Support. Support stays available.
 - Frost can Chill, Wind pays on Chill and can Weaken, Fire pays on Weaken and can Burn, Frost pays on Burn.
 - **Triple book effects** work with ordinary gear too. Bash copies the first remaining block. Frost groups matching blocks. Knives adds the other kinds if space allows.
 - **Sure sources** include class starts, mapped level books, quest turn-ins, Guild promotions and first Heroic rewards.
-- An Elite or first story boss victory in a map block fight offers up to three unowned books. Keep one. The others can come back.
+- Stage clears, Elites and the first defeat of a story boss in blocks offer up to three unowned books. Replaying a stage pays nothing.
+- If any regular spells are eligible, at least one appears. Learn one book and equip it now or keep it for later.
 - `BlockBooks.Offered` holds back some upcoming rewards. An empty offer pays gold. Leaving an owed pick brings it back in a room.
 - **Eight weapon kinds** work across classes. Sword, Axe, Maul, Staff, Wand, Orb, Dagger and Darts each set a swing and rule.
 - The main hand sets the block weapon. Hits scale with the class's own stat. A Staff hit brings the next draw sooner.

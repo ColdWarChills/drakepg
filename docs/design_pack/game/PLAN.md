@@ -1,6 +1,6 @@
 # What to play next
 
-Last checked: 2026-12-16 after the 21 book upgrades and scripted casts.
+Last checked: 2026-12-17 after the spellbook and reward changes.
 [Direction](DESIGN.md) · [Review and stage tradeoffs](OPEN_QUESTIONS.md) · [Fire](../../FX_LAB_REVIEW_ANSWER.md).
 The opening and town are playable. Step 2 is the next check.
 
@@ -11,7 +11,10 @@ The opening and town are playable. Step 2 is the next check.
 - **Play** the Fire pair, then gold Wind. Retry and spend Wind first to join the Fires. Try the ready Firestorm too.
 - Spend one Frost and wait. Watch the pack close in and attack while the first monster is still alive.
 - Defend in the yellow zone. Watch who bounces back and which tiles drop into free slots.
-- Go to Brindlemoor at level 3. Keep a book. Open Blocks → Spell paths and choose a path for Wind.
+- Go to Brindlemoor at level 3. Compare the books, choose one and equip it or keep it for later.
+- Open Spellbooks. Select Wind, then Choose path. If Wind is on the shelf, equip it first.
+- Switch two spells and check the Special’s pattern. Let a player try it with no instructions.
+- Pass if the player can find the old book, its level and how to get a new one.
 - On the bridge, check that change on the first deal. Pause lets you retry immediately.
 - Retry and press Defend first. Watch the bandit plant its foot and swing while the pack crowds the mage.
 - Clear the bridge and take a perk at level 4. Restart Play and check the books, their paths and your perk.

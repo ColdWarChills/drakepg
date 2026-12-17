@@ -269,7 +269,7 @@ namespace Drakepg
                 {
                     var match = BlockBooks.All(player.Data.ClassId).FirstOrDefault(m =>
                         BlockBooks.Owns(player, m) && Perks.Helps(m, perk.Boon));
-                    if (match != null) needs = $"Equip {match.Name} in Blocks to use this perk.";
+                    if (match != null) needs = $"Equip {match.Name} in Spellbooks to use this perk.";
                 }
                 if (needs != null) Fit(Ui.Text(card, 23, 200, needs, 16, Palette.TextDim, wrap: 380, align: TextAnchor.UpperCenter), 380, 44, true);
                 return view;
