@@ -33,7 +33,7 @@ namespace Drakepg
         float attack, recoil, shout;
         int collisions;
         string smashCall;
-        VisualElement bars, sight;
+        VisualElement bars, sight, lane, footMarker;
         Transform shield;
 
         void MakeStage()
@@ -51,6 +51,18 @@ namespace Drakepg
             hero.SetScale(Mathf.Min(1,221/hero.TopY));
             hero.SetFeet(HeroX,Ground);
             bars = Ui.Rect(Root,0,0,1280,720,Color.clear);
+            float width = HudX(Gate-Front);
+            lane = Ui.Rect(bars,HudX(Front),Ground+4,width,18,Ink,6,2,Brass);
+            for (int i=0;i<5;i++)
+            {
+                float x = width*(i+.5f)/5-8;
+                foreach (int side in new[]{-1,1})
+                {
+                    var stroke = Ui.Rect(lane,x,5+side*2.7f,12,3,Brass,1);
+                    stroke.style.rotate = new Rotate(new Angle(side*30,AngleUnit.Degree));
+                }
+            }
+            footMarker = Ui.Rect(bars,0,Ground-2,9,30,Cream,3,2,Ink);
             sight = Ui.Rect(bars,0,0,150,150,Color.clear,75,3,Brass);
             foreach (int side in new[] {-1,1})
                 Ui.Rect(sight,72+side*75-12,69,24,6,Brass,3);
@@ -133,6 +145,14 @@ namespace Drakepg
             worn.style.left = HudX(px+8);
             worn.style.opacity = Mathf.Clamp01(attack*6);
             Show(sight,false);
+            bool running = Run.Attacker?.Rushing == true && !Run.Attacker.Aimed;
+            Show(lane,running);
+            Show(footMarker,running);
+            if (running)
+            {
+                lane.style.backgroundColor = Run.Attacker.InReach ? Design.Hex(0xc46111) : Design.Hex(0x51331c);
+                footMarker.style.left = HudX(Run.Attacker.X)-4;
+            }
             foreach (var e in Run.Pack) Pose(e,dt);
             Allies(dt);
             bool fighting = Run.State == Phase.Fighting;
@@ -177,7 +197,7 @@ namespace Drakepg
             if (shadow != null) shadow.SetParent(f.transform,false);
             return new Actor { Fig=f, Meter=bar, Shadow=shadow, PreviousX=e.X,
                 Life=Ui.Rect(bar,2,2,88,6,Design.Hex(0xf3795e),3),
-                Status=Ui.Text(bar,46,-15,"",15,Cream,true,.5f,.5f,stroke:true) };
+                Status=Ui.Text(bar,46,-15,"",15,Cream,true,.5f,.5f,130,true,TextAnchor.MiddleCenter) };
         }
 
         void Pose(Foe e,float dt)
@@ -198,12 +218,19 @@ namespace Drakepg
             float feet = Ground - e.Id%3*9;
             // Pull back, then cross the last gap in the final part of the readable wind-up.
             float drive = Mathf.SmoothStep(0,1,Mathf.InverseLerp(.84f,1,progress));
-            float x = stageX + gather*19 - drive*84 - leap*115 + a.Hurt*13;
+            if (e.Rushing)
+            {
+                // Coil in place, then keep the feet over the moving marker until contact.
+                drive = Mathf.SmoothStep(0,1,e.Stride*4);
+                gather = Mathf.SmoothStep(0,1,progress*3)*(1-drive);
+                if (e.Source == 11) hop += 54*Mathf.Sin(e.Stride*Mathf.PI);
+            }
+            float x = stageX + gather*19 - (e.Rushing ? 0 : drive*84) - leap*115 + a.Hurt*13;
             f.SetFeet(x,feet);
             f.Order = Design.Depth(Ground)-e.Id;
             f.ArtRoot.localPosition = new Vector3(0,(hop+e.Height+leap*12)/(100*f.transform.localScale.y),0);
             float roll = e.Airborne ? 26*Mathf.Sin(e.Flight*Mathf.PI) : e.HitStop>0 ? 9 : Mathf.Min(55,e.Velocity*.05f);
-            f.ArtRoot.localRotation = Quaternion.Euler(0,0,roll+a.Hurt*8+gather*7-leap*14);
+            f.ArtRoot.localRotation = Quaternion.Euler(0,0,roll+a.Hurt*8+gather*7-leap*14-(e.Rushing ? 10*drive : 0));
             if (a.Shadow!=null) a.Shadow.localScale = new Vector3(
                 f.DrawnWidth*.7f/64 * Mathf.Clamp(1-e.Height/230,.26f,1),26f/64,1);
             f.Monster?.Pose(dt,travel,f.TopY,gather*(1-drive),Mathf.Max(drive,leap),a.Hurt,false);
@@ -220,10 +247,14 @@ namespace Drakepg
                 sight.style.opacity = e.AtCrest ? 1 : .45f;
                 Ui.Border(sight,e.AtCrest ? 4 : 2,e.AtCrest ? Brass : Cream);
             }
-            Ui.Place(a.Meter,HudX(x)-47,HudY(feet-f.TopY-e.Height)-22);
+            Ui.Place(a.Meter,HudX(x)-47,HudY(feet-f.TopY-e.Height-(e.Rushing ? hop : 0))-22);
             a.Life.style.width = 88*e.Hp/(float)e.Full;
-            a.Status.text = e.AtCrest ? "SMASH" : e.Burn>0 ? (e.Cursed ? "Burn + Curse" : "Burn") : e.Cursed ? "Curse" : "";
-            a.Status.style.color = e.AtCrest ? Brass : Cream;
+            bool charge = e.Rushing && !e.Aimed && Run.Break<=0;
+            a.Status.text = charge ? (e.InReach ? "NOW!" : "CHARGE") :
+                e.AtCrest ? "SMASH" : e.Burn>0 ? (e.Cursed ? "Burn + Curse" : "Burn") : e.Cursed ? "Curse" : "";
+            a.Status.style.backgroundColor = charge ? Ink : Color.clear;
+            a.Status.style.fontSize = charge ? 19 : 15;
+            a.Status.style.color = e.AtCrest || e.InReach ? Brass : Cream;
             a.Status.style.unityTextOutlineWidth = .26f;
             a.Status.style.unityTextOutlineColor = Ink;
         }
@@ -261,6 +292,7 @@ namespace Drakepg
                     Fx.Shockwave(World,x,Ground-10,0x8ae5de,1.3f,.33f);
                     Sfx.Play("whoosh");
                     break;
+                case Effect.Reverse:
                 case Effect.Smash:
                     impactSlow = .16f;
                     Fx.Shockwave(World,x,y,0xffd179,1.55f,1.25f);
@@ -268,7 +300,7 @@ namespace Drakepg
                     GameRoot.I.Kick(7,-3);
                     Sfx.Play("hit");
                     collisions = 0;
-                    smashCall = amount==1 ? "PERFECT" : "SMASH";
+                    smashCall = amount==1 ? "PERFECT" : effect==Effect.Reverse ? "REVERSED" : "SMASH";
                     announce.text = smashCall;
                     announce.style.color = Brass;
                     shout = .58f;

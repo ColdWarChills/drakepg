@@ -44,7 +44,7 @@ namespace Drakepg.EditorTools
                     }
                     bool deciding=c.State==MaskClimb.Phase.Choosing;
                     bool end=c.State==MaskClimb.Phase.Lost || c.State==MaskClimb.Phase.Won;
-                    Status=$"Floor {floor} wave {c.Wave} {c.State} at {c.Time:0.0}s, HP {c.Health}, smashes {c.Smashes}, joins {c.Joined}, counters {c.Parries}";
+                    Status=$"Floor {floor} wave {c.Wave} {c.State} at {c.Time:0.0}s, HP {c.Health}, smashes {c.Smashes}, reversals {c.Reversals}, joins {c.Joined}, counters {c.Parries}";
                     if (delay>0) delay-=Time.deltaTime;
                     else if (earlyOpening)
                     {
@@ -59,6 +59,15 @@ namespace Drakepg.EditorTools
                         {
                             if(end){Status="Done. "+Status; yield break;}
                             s.Choose(floor%3);
+                        }
+                    }
+                    else if (c.Attacker?.Rushing==true)
+                    {
+                        if (c.Attacker.InReach && c.Attacker.X<MaskClimb.Front+85)
+                        {
+                            int group=Pick(c);
+                            if(group>=0) s.Play(group);
+                            else s.DefendNow();
                         }
                     }
                     else if (c.Attacker?.Winding>1.1f && !c.Attacker.Airborne && c.Rest==0) s.DefendNow();
@@ -101,13 +110,14 @@ namespace Drakepg.EditorTools
         {
             var e=c.Attacker;
             if(e.Airborne && (!e.AtCrest || e.Lift>48)) return -1;
-            if(!e.Airborne && (e.Impact>0 || e.Height>0 || (c.Row.Count<4 && e.Winding<.62f))) return -1;
+            bool timed=e.Airborne || e.InReach;
+            if(!timed && (e.Impact>0 || e.Height>0 || (c.Row.Count<4 && e.Winding<.62f))) return -1;
             int pick=-1, best=-1;
             for(int k=0;k<c.Row.Count;k+=c.Span(k))
             {
                 int n=c.Span(k);
-                if(e.Airborne && n==1) continue;
-                int value=e.Airborne ? n*20 : n+(c.Bridges(k,n)?7:0)+(n==1 && e.CanLift?6:0);
+                if(timed && n==1) continue;
+                int value=timed ? n*20 : n+(c.Bridges(k,n)?7:0)+(n==1 && e.CanLift?6:0);
                 if(c.Row[k].Gift!=0) value+=4;
                 if(value>best) { best=value;pick=k; }
             }

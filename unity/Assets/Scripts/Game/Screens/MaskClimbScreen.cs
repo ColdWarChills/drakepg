@@ -153,11 +153,12 @@ namespace Drakepg
             bool joined = Run.Bridges(start,size);
             int target = joined ? Run.Row[start-1].Kind : 0;
             bool early = size>1 && Rising;
+            bool tooFar = size>1 && Run.Attacker?.Rushing==true && !Run.Attacker.InReach && !Run.Attacker.Aimed;
             if (!Run.Play(slot)) return;
             Cast(kind,size);
-            if (early)
+            if (early || tooFar)
             {
-                announce.text = "EARLY   ·   Low shot";
+                announce.text = tooFar ? "EARLY   ·   Out of reach" : "EARLY   ·   Low shot";
                 announce.style.color = Cream;
                 shout = .82f;
             }
@@ -190,11 +191,12 @@ namespace Drakepg
             var foe = Run.Attacker;
             bool gap = Run.Break > 0;
             bool flight = foe?.Airborne == true && !foe.Aimed;
-            bool gold = foe?.AtCrest == true;
+            bool gold = foe?.AtCrest == true || foe?.InReach == true;
             float fraction = flight ? foe.Flight : gap ? 1-Run.Break/(2*Run.DrawPeriod) : (foe?.Winding ?? 0) / Windup;
             float startZone = flight ? foe.CrestStart : 1-GuardTime/Windup;
-            bool ready = !flight && !gap && fraction >= startZone;
-            Show(wind,gap || flight || (fraction>0 && foe?.Aimed != true));
+            bool ready = foe?.Rushing == true ? foe.InReach : !flight && !gap && fraction >= startZone;
+            // A charge has a marker under the enemy. Keep the player's eyes there.
+            Show(wind,gap || flight || (fraction>0 && foe?.Aimed != true && foe?.Rushing != true));
             Show(zone,!gap);
             zone.style.left = 16+388*startZone;
             zone.style.width = 388*(1-startZone*(flight?2:1));
@@ -260,7 +262,15 @@ namespace Drakepg
             if (Run.Break > 0) return "Save a pair. Hits near the peak throw enemies farther.";
             var foe = Run.Attacker;
             if (foe == null) return "";
-            if (foe.Aimed || foe.Impact>0) return "A smash carries the mask’s power through the pack";
+            if (foe.Aimed || foe.Impact>0) return "A collision carries the mask’s power through the pack";
+            if (foe.Rushing)
+            {
+                if (foe.InReach && group) return "Click a lit group now to throw it back!";
+                if (Run.Guard>0) return "Braced";
+                if (foe.InReach) return Run.Rest>0 ? "Defend is recovering" : "Press Space to block the charge";
+                return group ? "When it reaches the gold strip, click a pair or triple. A later hit throws farther." :
+                    "No pair yet. Press Space when it reaches the gold strip.";
+            }
             if (!group && (foe.Airborne || Run.Lifting)) return "Join matching masks to set up a smash";
             if (Rising) return "Watch the leader rise. Wait for the masks to turn gold.";
             if (foe.AtCrest) return "Click a glowing pair or triple now!";
@@ -281,7 +291,8 @@ namespace Drakepg
             if (keys != null && keys.spaceKey.wasPressedThisFrame) DefendNow();
             float before = Run.Time;
             bool teach = Run.Floor == 1 && Run.Wave == 1 && Run.Attacker?.Airborne == true && !Run.Attacker.Aimed;
-            float rate = impactSlow > 0 ? .28f : teach ? .55f : 1;
+            bool teachRush = Run.Floor==1 && Run.Attacker?.Rushing==true && Run.Attacker.Stride>.42f;
+            float rate = impactSlow > 0 ? .28f : teach ? .55f : teachRush ? .66f : 1;
             impactSlow = Mathf.Max(0,impactSlow-dt);
             Run.Advance(Mathf.Min(dt,.12f)*rate,Mouse.current?.rightButton.isPressed == true);
             float step = Run.Time - before;
@@ -348,7 +359,7 @@ namespace Drakepg
                 Ui.Text(overlay,640,158,$"FLOOR {Run.Floor}   /   {Last}",21,Brass,true,.5f,.5f);
                 Title(overlay,640,216,won ? "The Spire is clear" : "The climb ends here",52,Cream);
                 var blocks = Run.Parries == 1 ? "1 timed block" : $"{Run.Parries} timed blocks";
-                Ui.Text(overlay,640,275,$"{Run.Smashes} smashes      ·      {Run.Joined} joins      ·      {blocks}",23,Cream,false,.5f,.5f);
+                Ui.Text(overlay,640,275,$"{Run.Smashes} smashes    ·    {Run.Reversals} reversals    ·    {Run.Joined} joins    ·    {blocks}",23,Cream,false,.5f,.5f);
                 for(int i=0;i<3;i++)
                 {
                     new ClimbMask(overlay,440+i*200,363,100,i);

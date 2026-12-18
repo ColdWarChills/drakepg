@@ -11,6 +11,9 @@ namespace Drakepg.Rules
         public const float HandX = 270, Front = 420, Edge = 1600;
         public const int Waves = 3;
         public const float Entrance = .55f;
+        public const float RushFrom = 975, RushTravel = 1.2f, RushWindow = .44f;
+        public static float RushX(float u) => RushFrom - (RushFrom-Front)*u*u*(2-u);
+        public static float Gate => RushX(1-RushWindow/RushTravel);
         const float Gravity = 1050, CrestSpeed = 230;
         public enum Phase { Waiting, Fighting, Choosing, Won, Lost }
         public Phase State { get; private set; }
@@ -22,6 +25,7 @@ namespace Drakepg.Rules
         public int Joined { get; private set; }
         public int Parries { get; private set; }
         public int Smashes { get; private set; }
+        public int Reversals { get; private set; }
         public int Wave { get; private set; }
         public float Break { get; private set; }
         public float Focus { get; private set; }
@@ -38,7 +42,7 @@ namespace Drakepg.Rules
         public sealed class Foe
         {
             public int Id, Source, Hp, Full;
-            public bool Boss, Cursed, Counter, Airborne, Aimed;
+            public bool Boss, Cursed, Counter, Airborne, Aimed, Rushing;
             public int Impact, Chain;
             public float LiftRest, HitStop;
             public float X, Speed, Mass, Velocity, Height, Lift, Burn, Tick, Winding, Recover;
@@ -47,8 +51,11 @@ namespace Drakepg.Rules
             public float Apex => LaunchSpeed * LaunchSpeed / (2 * Gravity);
             public float Flight => Airborne ? .5f - Lift / (2 * LaunchSpeed) : 0;
             public float CrestStart => Airborne ? .5f - CrestSpeed / (2 * LaunchSpeed) : 0;
-            public bool CanLift => Visible && LiftRest <= 0 && !Airborne && Velocity == 0 && Height == 0;
+            public bool CanLift => Visible && !Rushing && LiftRest <= 0 && !Airborne && Velocity == 0 && Height == 0;
             public bool AtCrest => Airborne && !Aimed && Math.Abs(Lift) <= CrestSpeed;
+            public float RushDuration => RushTravel + (Source == 5 ? 1.14f : Source == 11 ? .6f : .84f);
+            public float Stride => Math.Max(0, 1-(1-Winding/Windup)*RushDuration/RushTravel);
+            public bool InReach => Rushing && !Aimed && X <= Gate;
         }
         public sealed class Ally
         {
@@ -64,7 +71,7 @@ namespace Drakepg.Rules
             public float Precision;
             public readonly HashSet<int> Struck = new HashSet<int>();
         }
-        public enum Effect { Hit, Blast, Death, Raise, Guarded, Hurt, Bump, Burn, Launch, Smash, Crash }
+        public enum Effect { Hit, Blast, Death, Raise, Guarded, Hurt, Bump, Burn, Launch, Smash, Crash, Reverse }
         public readonly List<(Effect effect, Foe foe, int amount)> Events = new List<(Effect, Foe, int)>();
         public readonly List<Foe> Pack = new List<Foe>();
         public readonly List<Shot> Shots = new List<Shot>();
@@ -83,10 +90,10 @@ namespace Drakepg.Rules
         bool spent;
         // Indices into the game's existing Spire roster. The last climb ends with the first flight's boss.
         static readonly int[][] Floors = {
-            new[] {1, 2, 1, 3, 1, 2, 3, 5, 1, 2, 3, 5},
+            new[] {1, 2, 1, 3, 2, 1, 3, 5, 1, 2, 3, 5},
             new[] {4, 6, 3, 5, 7, 4, 7, 4, 6, 3, 5, 7, 5, 4, 7},
-            new[] {11, 12, 14, 16, 13, 12, 11, 16, 14, 13, 12, 14, 11, 13, 16, 12, 14, 13},
-            new[] {2, 3, 5, 7, 3, 1, 5, 2, 7, 3, 5, 7, 10, 2, 1, 3, 5, 2, 1, 7}
+            new[] {13, 12, 14, 16, 11, 12, 11, 16, 14, 13, 12, 14, 14, 13, 16, 12, 11, 13},
+            new[] {3, 2, 5, 7, 3, 1, 5, 2, 7, 3, 5, 7, 10, 2, 1, 3, 5, 2, 1, 7}
         };
         int[] roster => Floors[Floor - 1];
 
@@ -130,12 +137,16 @@ namespace Drakepg.Rules
         void LineUp(int wave)
         {
             int waveEnd = wave == Waves ? Total : wave * (Total / Waves);
-            int front = wave > 1 ? 705 - Floor * 25 : Floor == 2 ? 456 : 590;
+            // Boar, beetle and fen toad have a running start only when they lead the wave.
+            int lead = roster[spawned];
+            bool rush = lead == 2 || lead == 5 || lead == 11;
+            float front = rush ? RushFrom : wave > 1 ? 705 - Floor * 25 : Floor == 2 ? 456 : 590;
             while (spawned < waveEnd)
             {
                 Spawn(front);
                 front += 174;
             }
+            Pack[0].Rushing = rush;
         }
 
         public bool Choose(int kind)
@@ -203,10 +214,11 @@ namespace Drakepg.Rules
             var first = Launch(kind, effects, power, pierce, size, 0);
             var skip = Attacker.Airborne || Lifting ? Attacker : null;
             if (size == 1) first.Launcher = true;
-            else if (Attacker.AtCrest)
+            else if (Attacker.AtCrest || Attacker.InReach)
             {
                 first.Aim = Attacker;
-                first.Precision = 1 - Math.Abs(Attacker.Lift) / CrestSpeed;
+                first.Precision = Attacker.InReach ? (Gate-Attacker.X)/(Gate-Front) :
+                    1 - Math.Abs(Attacker.Lift) / CrestSpeed;
                 first.Speed = (Attacker.X - HandX) / .145f;
                 first.Wait = 0;
                 Attacker.Aimed = true;
@@ -291,7 +303,7 @@ namespace Drakepg.Rules
                 }
                 foreach (var e in Pack)
                 {
-                    if (e == s.Skip || e.Hp <= 0 || e.Airborne || e.Impact > 0 || !e.Visible ||
+                    if (e == s.Skip || e.Hp <= 0 || e.Airborne || e.Aimed || e.Impact > 0 || !e.Visible ||
                         e.X > s.X || e.X < prev-12 || !s.Struck.Add(e.Id)) continue;
                     Apply(e, s.Effects);
                     Hit(e, s.Power, Effect.Hit);
@@ -343,10 +355,18 @@ namespace Drakepg.Rules
             e.Airborne = e.Aimed = false;
             Apply(e, s.Effects);
             e.Winding = 0;
-            e.Velocity = (540 + 105*s.Size + 510*s.Precision) / e.Mass;
-            e.Lift = -370;
             e.Impact = (int)(s.Power * (2.5f + s.Precision));
             e.Chain = s.Effects;
+            if (e.Rushing)
+            {
+                e.Rushing = false;
+                Toss(e, 1040 + 100*s.Size + 655*s.Precision);
+                Reversals++;
+                Events.Add((Effect.Reverse, e, s.Precision >= .64f ? 1 : 0));
+                return;
+            }
+            e.Velocity = (540 + 105*s.Size + 510*s.Precision) / e.Mass;
+            e.Lift = -370;
             Smashes++;
             Events.Add((Effect.Smash, e, s.Precision >= .64f ? 1 : 0));
         }
@@ -395,7 +415,12 @@ namespace Drakepg.Rules
                 var e = Pack[i];
                 e.Recover = Math.Max(0, e.Recover - dt);
                 e.LiftRest = Math.Max(0, e.LiftRest - dt);
-                if (e.HitStop > 0) e.HitStop = Math.Max(0, e.HitStop-dt);
+                if (e.Rushing)
+                {
+                    if (!e.Aimed) e.Winding = Math.Min(Windup,e.Winding + dt*Windup/e.RushDuration);
+                    e.X = RushX(e.Stride);
+                }
+                else if (e.HitStop > 0) e.HitStop = Math.Max(0, e.HitStop-dt);
                 else if (e.Airborne)
                 {
                     // Brief hang on a successful click keeps even a heavy target in reach of the shot.
@@ -453,8 +478,10 @@ namespace Drakepg.Rules
                 // Leave room for actual contact. Walking spacing would push the next foe along for free.
                 if (e.Hp <= 0) continue;
                 limit = e.X + (e.Boss ? 152 : 118) - (e.Velocity > 0 || e.Impact > 0 || (!e.Airborne && e.Height > 0) ? 92 : 0);
-                if (i != 0 || e.X > Front + .1f || e.Recover > 0 || e.Airborne || e.Height > 0) continue;
-                if ((e.Winding += dt) < Windup) continue;
+                if (i != 0 || e.X > Front + .1f || e.Recover > 0 || e.Airborne || e.Height > 0 || e.Aimed) continue;
+                if (!e.Rushing) e.Winding += dt;
+                if (e.Winding < Windup) continue;
+                e.Rushing = false;
                 e.Winding = 0;
                 if (Guard > 0)
                 {

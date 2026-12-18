@@ -144,6 +144,62 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void ChargeChecksTheClickEvenIfTheShotLandsInsideTheStrip()
+        {
+            var early = BoarWave();
+            var timed = BoarWave();
+            early.Advance(1.55f,false);
+            Assert.IsFalse(early.Attacker.InReach);
+            Assert.IsTrue(early.Play(0));
+            early.Advance(1.5f,false);
+            Assert.AreEqual(0,early.Reversals);
+            Assert.Less(early.Health,100);
+
+            var boar=timed.Attacker;
+            timed.Advance(2.01f,false);
+            Assert.IsTrue(boar.InReach);
+            Assert.IsTrue(timed.Play(0));
+            Assert.IsFalse(boar.InReach);
+            // A stray hit cannot steal the target between the player's click and the reversal.
+            timed.Shots.Add(new Shot { X=boar.X-2, Speed=40, Power=999, Left=1 });
+            timed.Advance(.22f,false);
+            Assert.Greater(boar.Velocity,0);
+            timed.Advance(1.25f,false);
+            Assert.AreEqual(1,timed.Reversals);
+            Assert.AreEqual(100,timed.Health);
+            Assert.AreEqual(8,timed.Kills);
+        }
+
+        static MaskClimb BoarWave()
+        {
+            var c=new MaskClimb(12);
+            c.Play(2);
+            c.Advance(.76f,false);
+            c.Play(0);
+            for(int i=0;i<800 && c.Wave==1;i++) c.Advance(.005f,false);
+            Assert.IsTrue(c.Attacker.Rushing);
+            Assert.IsFalse(c.Attacker.CanLift);
+            Assert.AreEqual(3,c.Span(0));
+            return c;
+        }
+
+        [Test]
+        public void BlockCanStopTheRushWithoutSpendingAGroup()
+        {
+            var c=BoarWave();
+            c.Advance(1.75f,false);
+            Assert.IsTrue(c.Attacker.InReach);
+            var before=c.Row.Count;
+            Assert.IsTrue(c.Defend());
+            c.Advance(.45f,false);
+            Assert.AreEqual(1,c.Parries);
+            Assert.AreEqual(0,c.Reversals);
+            Assert.AreEqual(100,c.Health);
+            Assert.GreaterOrEqual(c.Row.Count,before);
+            Assert.AreEqual(3,c.Span(0));
+        }
+
+        [Test]
         public void TimedGuardThrowsTheAttackerIntoItsNeighbour()
         {
             var c = new MaskClimb(18);
@@ -184,14 +240,26 @@ namespace Drakepg.Tests
                 Assert.IsFalse(c.Choose(path));
                 for (int i=0; i<1800 && (c.State==Phase.Fighting || c.State==Phase.Waiting); i++)
                 {
-                    if (i%12==0 && c.Row.Count>0)
+                    var e = c.Attacker;
+                    if (e?.Rushing==true)
+                    {
+                        if (e.InReach && e.X<Front+90)
+                        {
+                            int group=-1;
+                            for(int k=0;k<c.Row.Count;k+=c.Span(k))
+                                if (c.Span(k)>1 && (group<0 || c.Span(k)>c.Span(group))) group=k;
+                            if (group>=0) c.Play(group);
+                            else c.Defend();
+                        }
+                    }
+                    else if (i%12==0 && c.Row.Count>0)
                     {
                         int pick=0;
                         for(int k=0;k<c.Row.Count;k+=c.Span(k))
                             if (c.Bridges(k,c.Span(k))) { pick=k; break; }
                         c.Play(pick);
                     }
-                    if (c.Attacker?.Winding>1 && !c.Attacker.Airborne) c.Defend();
+                    if (e?.Winding>1 && !e.Airborne && !e.Rushing) c.Defend();
                     c.Advance(.05f,false);
                     c.Events.Clear();
                 }
@@ -206,6 +274,7 @@ namespace Drakepg.Tests
                 }
             }
             Assert.AreEqual(Phase.Won,c.State);
+            Assert.Greater(c.Reversals,0);
             Assert.AreEqual(1,new MaskClimb(7).Levels[path]);
         }
     }

@@ -1,0 +1,24 @@
+{
+  "id": "2026-12-18_0912_turn-a-charge-back-on-the-pack",
+  "at": "2026-12-18T09:12:28",
+  "job": "Mask timing",
+  "kind": "skills",
+  "title": "Turn a charge back on the pack",
+  "line": "The boar gives me a reason to keep a triple. Let its marker enter the gold strip, then hit back or block with Space. The later waves still need a human playthrough.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-18_0912_turn-a-charge-back-on-the-pack/f0155.jpg",
+      "label": "Save the triple"
+    },
+    {
+      "src": "2026-12-18_0912_turn-a-charge-back-on-the-pack/f0166.jpg",
+      "label": "Hit as the boar crosses the strip"
+    },
+    {
+      "src": "2026-12-18_0912_turn-a-charge-back-on-the-pack/f0181.jpg",
+      "label": "Throw it through the pack"
+    }
+  ],
+  "clip": "2026-12-18_0912_turn-a-charge-back-on-the-pack/charge.mp4"
+}
