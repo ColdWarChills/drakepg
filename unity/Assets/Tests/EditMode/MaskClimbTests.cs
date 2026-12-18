@@ -252,6 +252,76 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void HoldTheGuardCueUntilTheLiftedLeaderStartsComingDown()
+        {
+            var c=new MaskClimb(12);
+            var e=c.Attacker;
+            e.X=Front;
+            e.Winding=1.1f;
+            Assert.IsTrue(c.Play(2));
+            Assert.IsTrue(c.LiftBeforeStrike);
+            Assert.IsFalse(c.GuardWindow);
+            c.Advance(.21f,false);
+            Assert.IsTrue(e.Airborne);
+            Assert.IsFalse(c.GuardWindow);
+            for (int i=0;i<130 && !c.GuardWindow;i++)
+            {
+                Assert.IsTrue(e.Airborne);
+                c.Advance(.01f,false);
+            }
+            Assert.IsTrue(e.LandingStrike);
+            Assert.IsFalse(e.AtCrest);
+            Assert.IsTrue(c.GuardWindow);
+            Assert.IsTrue(c.Defend());
+            Assert.IsFalse(c.GuardWindow);
+            c.Advance(GuardTime,false);
+            Assert.AreEqual(1,c.Parries);
+        }
+
+        [Test]
+        public void AShortWindupDoesNotInviteAnEarlyBlockOnTheWayDown()
+        {
+            var c=new MaskClimb(12);
+            c.Attacker.X=Front;
+            c.Attacker.Winding=.32f;
+            c.Play(2);
+            c.Advance(.96f,false);
+            Assert.IsTrue(c.Attacker.Airborne);
+            Assert.IsFalse(c.Attacker.AtCrest);
+            Assert.IsFalse(c.Attacker.LandingStrike);
+            Assert.IsFalse(c.GuardWindow);
+        }
+
+        [Test]
+        public void LiftWinsWhenShotAndSwingLandOnTheSameTick()
+        {
+            var c=new MaskClimb(12);
+            c.Attacker.X=Front;
+            c.Attacker.Winding=1.2574f;
+            c.Play(2);
+            Assert.IsTrue(c.LiftBeforeStrike);
+            Assert.IsFalse(c.GuardWindow);
+            c.Advance(.21f,false);
+            Assert.IsTrue(c.Attacker.Airborne);
+            Assert.AreEqual(100,c.Health);
+        }
+
+        [Test]
+        public void KeepTheGuardCueWhenTheSwingBeatsTheLauncher()
+        {
+            var c=new MaskClimb(12);
+            c.Attacker.X=Front;
+            c.Attacker.Winding=Windup-.14f;
+            Assert.IsTrue(c.Play(2));
+            Assert.IsTrue(c.Lifting);
+            Assert.IsFalse(c.LiftBeforeStrike);
+            Assert.IsTrue(c.GuardWindow);
+            Assert.IsTrue(c.Defend());
+            c.Advance(.15f,false);
+            Assert.AreEqual(1,c.Parries);
+        }
+
+        [Test]
         public void TimedGuardThrowsTheAttackerIntoItsNeighbour()
         {
             var c = new MaskClimb(18);

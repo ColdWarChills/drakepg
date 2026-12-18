@@ -71,7 +71,7 @@ namespace Drakepg.EditorTools
                             else s.DefendNow();
                         }
                     }
-                    else if (c.Attacker?.Winding>1.1f && !c.Attacker.Airborne && c.Rest==0) s.DefendNow();
+                    else if (c.Attacker?.Winding>1.1f && c.GuardWindow) s.DefendNow();
                     else if (c.Time>=next && c.Row.Count>0 && c.Attacker?.Visible==true)
                     {
                         int pick=Pick(c);

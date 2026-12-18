@@ -1776,3 +1776,8 @@ GPT built spell levels (`f472f7e5`: a level 1 mage, passives, paths chosen in to
 
 - [Before and after at half speed](review/entries/2026-12-18_1356_bring-two-spirits-home.json) · [Trials D to I](research/2026-12-18_mask_motion.md). A knockout turns around its centre behind the living pack. Damage numbers move away from contact. Cursed creatures flip into allies in midair. The second takes a higher arc so the mask clears the first number.
 - Reuse the same monster and space the next wave’s construction across frames while the pack is out of sight. The median peak climb update during the second summon went from 3.95 to 0.69 ms in the editor. Fifteen tests passed. The self-test player also checked both versions. Its hidden window cannot establish display FPS.
+
+## 2026-12-18 · Block a landing strike
+
+- [See the timing comparison](review/entries/2026-12-18_1407_when-to-block-a-landing-strike.json) · [Results and ratings](research/2026-12-18_mask_motion.md). A single shot can interrupt a swing. Compare their arrival times before lighting Defend. If the player misses the smash, the monster starts to wind up again as it drops. The cue includes the flight time remaining and can appear before landing.
+- No change to damage or block duration. The editor driver now reads the same cue. With fixed inputs the eleven frame rates still give identical opening damage and positions. Nineteen Unity tests passed. The shield parried on the first cue in 11,451 simulated races against a Fire shot, including near ties and slow time.

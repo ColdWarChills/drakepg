@@ -75,3 +75,21 @@ The new wave now builds one figure per frame while the rest are out of sight. Th
 The separate Windows test player completed three repeats on each of D and I. Its hidden window ran thousands of updates per second with vertical sync on. Those numbers cannot measure displayed FPS. Use the player only as a second check of CPU work. Median peak update times in the same three intervals went from 1.07, 0.91 and 0.95 ms to 0.52, 0.42 and 0.42 ms. This was a local test build using a separate product name. In a self-test build only, launch with `-climb -measure-climb <fresh.csv> 0 3`. Displayed performance on a visible standalone window and slower GPUs is still unverified.
 
 Fifteen focused tests passed. The full 60 FPS replay on seed 12 won with 28 health. The 120 FPS bot lost on floor 4. In a separate trace of the same policy the 120 Hz bot spent two blocks while its own launch shot was still travelling. Both blocks expired during the resulting lift. The two runs had different input times and even different Ranger groups at 17.75 seconds. The fixed-input physics test still passes.
+
+## When the shot and the enemy race to hit first
+
+[See the same shot with three guard cues](../review/entries/2026-12-18_1407_when-to-block-a-landing-strike.json). The comparison puts the opening leader at the attack line and fires a single Fire mask. For the falling pose I advanced the shot and lift to the same point in both versions. These are my ratings for how useful the timing information was.
+
+| Cue | Score out of 10 | Reason |
+|---|---:|---|
+| I · Original guard prompt | 4 | The top said to defend and the bottom said to wait for the lift. The shield could expire in the air. |
+| J · Wait until landing | 7.5 | The instructions agree. After a missed smash the landing can leave just a fraction of a second to react. |
+| K · Read the descent | 9 | After the smash window closes, a dangerous landing shows the time to the blow. The creature draws back into its swing during the fall. |
+
+**Keep K.** The forecast compares projectile travel and wind-up time. When the shot wins, the gold guard cue waits. When the swing wins, the player still sees the block cue. During the fall, remaining flight time counts against the shield’s lifetime. A shield can still be spent early. No block, hit or damage is automatic.
+
+In the 120 Hz simulation on seed 12, J blocked at 16.30 seconds on the final floor. K gave the cue at 16.15 seconds for the same blow at 16.46. The editor driver now watches the same cue. Its 120 FPS run went from a loss to a win at 100 health. This is a different decision by a script, so it says little about human difficulty.
+
+I tested a single Fire shot against a healthy enemy already winding up, at three masses (1, 1.38 and 2.4) and the eleven frame rates above. In each trial the script blocked on the first cue and checked that a parry followed. I swept 145 starting wind-ups from 0 to 1.44 seconds. A closer sweep from 1.252 to 1.262 seconds in 0.1 ms increments found 429 false cues out of 3,333 attempts. The original prediction missed ties because shots move on the tick their wait ends and resolve before the swing. K now checks the actual tick order for close calls. The final wide sweep, close sweep and close sweep with focus held passed all 11,451 attempts. This leaves changes of focus during the race and stray shots from other creatures outside the test.
+
+K averaged 149.8 FPS at the normal cap in the editor, with 95% of frames within 9.05 ms and 99% within 10.22 ms. One of 3,629 frames took 35.10 ms. The climb update accounted for 0.43 ms of that frame. Uncapped, K averaged 205.8 FPS. The second summon still peaked at 0.69 ms using the method above.

@@ -247,7 +247,13 @@ namespace Drakepg
             Figure f = a.Fig;
             a.Hurt = Mathf.Max(0,a.Hurt-dt*5);
             a.Strike = Mathf.Max(0,a.Strike-dt*3);
-            float progress = e.Airborne ? 0 : e.Winding / Windup;
+            float progress = e.Winding / Windup;
+            if (e.Airborne)
+            {
+                // Ease back into the held swing as the body drops past the smash window.
+                float landing=Mathf.InverseLerp(1-e.CrestStart,1,e.Flight);
+                progress*=e.Aimed ? 0 : Mathf.SmoothStep(0,1,landing);
+            }
             float gather = Mathf.SmoothStep(0,1,progress*1.3f);
             float leap = Mathf.Sin(a.Strike*Mathf.PI);
             float travel = Mathf.Max(0,a.PreviousX-stageX);

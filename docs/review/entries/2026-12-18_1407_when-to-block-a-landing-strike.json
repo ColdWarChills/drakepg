@@ -1,0 +1,31 @@
+{
+  "id": "2026-12-18_1407_when-to-block-a-landing-strike",
+  "at": "2026-12-18T14:07:35",
+  "job": "Mask movement",
+  "kind": "tests",
+  "title": "When to block a landing strike",
+  "line": "I prefer the warning on the way down. The old cue could waste the shield before the monster landed. The new cue still asks for a block when the enemy will hit first.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-18_1407_when-to-block-a-landing-strike/guard-D.png",
+      "label": "Before. Top says defend while the bottom says wait"
+    },
+    {
+      "src": "2026-12-18_1407_when-to-block-a-landing-strike/guard-K.png",
+      "label": "Same shot. The lift will interrupt the swing"
+    },
+    {
+      "src": "2026-12-18_1407_when-to-block-a-landing-strike/guard-J-fall.png",
+      "label": "First fix. The game still says too late on the way down"
+    },
+    {
+      "src": "2026-12-18_1407_when-to-block-a-landing-strike/guard-K-fall.png",
+      "label": "Second fix. There is time to block the landing strike"
+    },
+    {
+      "src": "2026-12-18_1407_when-to-block-a-landing-strike/guard-K-late.png",
+      "label": "A later shot will lose the race so the shield still lights up"
+    }
+  ]
+}

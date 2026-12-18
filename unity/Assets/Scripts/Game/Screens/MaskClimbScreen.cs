@@ -219,21 +219,23 @@ namespace Drakepg
             }
             var foe = Run.Attacker;
             bool gap = Run.Break > 0;
-            bool flight = foe?.Airborne == true && !foe.Aimed;
+            bool landing = foe?.LandingStrike == true;
+            bool flight = foe?.Airborne == true && !foe.Aimed && !landing;
             bool gold = foe?.AtCrest == true || foe?.InReach == true;
-            float fraction = flight ? foe.Flight : gap ? 1-Run.Break/(2*Run.DrawPeriod) : (foe?.Winding ?? 0) / Windup;
+            float fraction = flight ? foe.Flight : gap ? 1-Run.Break/(2*Run.DrawPeriod) : (foe?.SwingProgress ?? 0) / Windup;
             float startZone = flight ? foe.CrestStart : 1-GuardTime/Windup;
-            bool ready = foe?.Rushing == true ? foe.InReach : !flight && !gap && fraction >= startZone;
+            bool ready = Run.GuardWindow;
+            bool lifting = Run.LiftBeforeStrike;
             // A charge has a marker under the enemy. Keep the player's eyes there.
             Show(wind,gap || flight || (fraction>0 && foe?.Aimed != true && foe?.Rushing != true));
-            Show(zone,!gap);
+            Show(zone,!gap && !lifting);
             zone.style.left = 16+388*startZone;
             zone.style.width = 388*(1-startZone*(flight?2:1));
             zone.style.backgroundColor = flight ? Brass : Design.Hex(0xf79641);
             fill.style.left = flight ? 13 + 388*fraction : 16;
             fill.style.top = flight ? 32 : 37;
             fill.style.height = flight ? 20 : 10;
-            fill.style.width = flight ? 7 : 388*fraction;
+            fill.style.width = flight ? 7 : 388*Mathf.Clamp01(fraction);
             guardText.text = gap ? "Resting" : Run.Guard > 0 ? "Braced" : Run.Rest > 0 ? $"Ready in {Run.Rest:0.0}" : "Defend";
             guard.style.backgroundColor = Run.Guard > 0 ? Design.Hex(0x27776b) : ready ? Design.Hex(0xaf4f2c) : Design.Hex(0x34434c);
             guard.style.opacity = gap ? .5f : 1;
@@ -252,11 +254,17 @@ namespace Drakepg
             }
             messageTime -= dt;
             windText.text = gap ? $"Wave {Run.Wave+1} in {Mathf.Max(.1f,Run.Break):0.0} s" :
+                lifting ? "Lift interrupts the swing" :
                 flight ? !hasGroup ? "No pair yet" : gold ? "SMASH  ·  Click a lit group" : Rising ? "Wait for gold" : "Too late" :
-                Run.Guard > 0 ? "Braced" : ready ? "Defend now!" : "Block in the gold zone";
+                Run.Guard > 0 ? "Braced" : Run.Rest>0 ? "Defend is recovering" : ready ? "Defend now!" : "Block in the gold zone";
             windText.style.color = gold ? Brass : Cream;
             help.style.color = gold ? Brass : Cream;
-            help.text = Prompt(hasSingle,hasGroup,hoverHint);
+            if (ready && foe?.Rushing!=true)
+                help.text = landing ? "Press Space now to block the landing strike." :
+                    Run.Lifting ? "Press Space. The hit will land before your shot." :
+                    "Press Space to block. A later block throws the enemy farther.";
+            else if (landing) help.text = Run.Guard>0 ? "Braced" : "Defend is recovering";
+            else help.text = Prompt(hasSingle,hasGroup,hoverHint);
         }
 
         void RefreshRow(bool opening, bool gold)

@@ -15,6 +15,8 @@ namespace Drakepg.Rules
         public static float RushX(float u) => RushFrom - (RushFrom-Front)*u*u*(2-u);
         public static float Gate => RushX(1-RushWindow/RushTravel);
         const float Gravity = 1050, CrestSpeed = 230;
+        const int TickRate = 600;
+        const float TickDuration = 1f/TickRate;
         public enum Phase { Waiting, Fighting, Choosing, Won, Lost }
         public Phase State { get; private set; }
         public readonly int[] Levels = { 1, 1, 1 };
@@ -54,6 +56,11 @@ namespace Drakepg.Rules
             public float CrestStart => Airborne ? .5f - CrestSpeed / (2 * LaunchSpeed) : 0;
             public bool CanLift => Visible && !Rushing && LiftRest <= 0 && !Airborne && Velocity == 0 && Height == 0;
             public bool AtCrest => Airborne && !Aimed && Math.Abs(Lift) <= CrestSpeed;
+            // Flight ends at -LaunchSpeed. Count the remaining descent against the shield
+            // duration, so a held swing can be read before the feet hit the ground.
+            public float SwingProgress => Winding - (Airborne ? Math.Max(0,LaunchSpeed+Lift)/Gravity : 0);
+            public bool LandingStrike => Airborne && !Aimed && Lift < -CrestSpeed &&
+                SwingProgress > Windup-GuardTime+2*TickDuration;
             public float RushDuration => RushTravel + (Source == 5 ? 1.14f : Source == 11 ? .6f : .84f);
             public float Stride => Math.Max(0, 1-(1-Winding/Windup)*RushDuration/RushTravel);
             public bool InReach => Rushing && !Aimed && X <= Gate;
@@ -92,6 +99,46 @@ namespace Drakepg.Rules
                 return false;
             }
         }
+        // A single can get there before the swing, pausing the wind-up in midair.
+        // A shield raised on that cue would often run out before the swing resumes.
+        public bool LiftBeforeStrike
+        {
+            get
+            {
+                var target=Attacker;
+                if (target?.CanLift!=true || target.Winding<=0 || target.Aimed) return false;
+                foreach (var s in Shots)
+                {
+                    if (!s.Launcher || s.Skip==target || s.X>=target.X || s.Struck.Contains(target.Id)) continue;
+                    float delay=Math.Max(0,s.Wait)+(target.X-s.X)/s.Speed;
+                    float step=Slowing ? TickDuration*.25f : TickDuration;
+                    float margin=Windup-target.Winding-delay;
+                    if (margin>2*step) return true;
+                    if (margin < -2*step) continue;
+                    // Nearly simultaneous. Match Step's order exactly. A shot moves on
+                    // the tick its wait ends and hits before Walk checks the swing.
+                    float wait=s.Wait, x=s.X, wind=target.Winding;
+                    while (wind<Windup)
+                    {
+                        if ((wait-=step)<=0 && (x+=s.Speed*step)>=target.X) return true;
+                        wind+=step;
+                    }
+                }
+                return false;
+            }
+        }
+
+        public bool GuardWindow
+        {
+            get
+            {
+                var e=Attacker;
+                if (State!=Phase.Fighting || e==null || e.Aimed || Rest>0) return false;
+                if (e.Airborne) return e.LandingStrike;
+                return e.Rushing ? e.InReach : e.Winding>Windup-GuardTime+2*TickDuration && !LiftBeforeStrike;
+            }
+        }
+
         readonly List<Tile> row = new List<Tile>();
         readonly Random random;
         readonly int[] bag = { Bow, Fire, Dead, Bow, Fire, Dead, Bow, Fire, Dead };
@@ -262,9 +309,8 @@ namespace Drakepg.Rules
             // Carry partial ticks across frames. The same click times give the same impacts on
             // different displays, with at most 1.67 ms between simulated poses.
             if (State != Phase.Fighting || dt <= 0) return;
-            const int hz = 600;
-            const float step = 1f/hz;
-            pending += (double)dt*hz;
+            const float step = TickDuration;
+            pending += (double)dt*TickRate;
             int ticks = (int)(pending + .0005);
             pending -= ticks;
             for (int i=0; i<ticks && State == Phase.Fighting; i++)
