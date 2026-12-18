@@ -142,3 +142,54 @@ The four variants are close enough that I gave them the same pacing score. At th
 The benchmark now records the time before the climb update and the change in the collection count each frame. Including an initial five replays of K, all seven intervals over 16.67 ms coincided with a garbage collection. Five stalled before the climb update and two after it. In N’s 45.23 ms frame, 39.91 ms elapsed before the update and the update took 0.49 ms. This narrows the search. It does not identify which code allocated the memory or separate editor work from player work.
 
 All 21 focused Unity tests passed. A separate rules sweep checked the gold frames and the first frame after the charge over 11 frame rates, 20 offsets per rate and both normal and slowed time. All 24,096 attempts matched the reversal cue. Seed 12 completed all four floors at both 60 and 120 FPS with full health, nine smashes, four reversals and three counters.
+
+## Which spirit fired?
+
+[See the two pairs at half speed](../review/entries/2026-12-18_1921_two-spirits-two-arcs.json). I compared the boar and the round creature on seed 12, then the round creature and knife fighter on seed 2. In each fight I reused the same clicks and reviewed the landings, the first two stars and the recoil. The scores use the same four criteria as the first comparison.
+
+| Version | Response | Clarity | Weight | Frame pacing | Mean / 10 |
+|---|---:|---:|---:|---:|---:|
+| N · Original | 6 | 5 | 6 | 8 | 6.3 |
+| O · Wider stance | 7 | 7 | 7 | 8 | 7.3 |
+| P · Hover | 8 | 9 | 7 | 8 | 8.0 |
+| Q · Spring up | 9 | 9 | 9 | 8 | 8.8 |
+
+In N the boar hides part of the second creature. The two stars appear at the height of the hero’s staff. O spaces the allies apart and adds recoil, but both stars still look like the hero’s shots. P won that comparison. I could see both launch points and follow the high and low arcs. The boar kept floating between attacks.
+
+**Keep Q.** In the refinement the spirits plant their feet, crouch and spring up just before the shot. Each star grows as it clears its caster. The two paths join the simulation’s horizontal positions by the first place an enemy can be hit. The trajectories change only the drawing. The rules still use the same launch delay, damage, cooldown and number of shots.
+
+The first version of Q left a gap in the formation as soon as the rear spirit spent its last shot. The other moved into that space before the first left. I extended the seed 2 recording to wave three and held each position through the last volley. The stills at frame 431 show the difference. A large approaching enemy can still cover the front spirit briefly as it vanishes.
+
+### Frame pacing with two allies
+
+I measured three replays each for N, O and P and five for Q at the 150 FPS editor cap. Q ran in a later session on the same machine. The last column is the median peak climb update in the second summon interval described above.
+
+| Version | Frames | Average FPS | p95 / p99 | Worst frame | Second summon |
+|---|---:|---:|---:|---:|---:|
+| N | 3,628 | 149.8 | 8.84 / 10.19 ms | 29.64 ms | 0.68 ms |
+| O | 3,627 | 149.7 | 8.90 / 10.16 ms | 44.24 ms | 0.63 ms |
+| P | 3,630 | 149.7 | 8.96 / 10.14 ms | 36.61 ms | 0.61 ms |
+| Q | 6,044 | 149.7 | 8.92 / 10.33 ms | 37.27 ms | 0.66 ms |
+
+The pacing scores tie. Two frames in Q exceeded 16.67 ms and both coincided with a garbage collection. Uncapped, Q averaged 199.9 FPS across three runs. All 22 focused Unity tests passed, including a new last-volley check. The seed 12 driver won with full health at 60 and 120 FPS. I repeated the 60 FPS run after fixing the final formation change.
+
+### What carries over to the Windows player?
+
+I made two hidden test players in a separate project copy. I used 1600 × 900, disabled vertical sync in the test process and requested 150 FPS. That made the engine run at about the same pace as the editor tests. A hidden window still cannot measure what reaches the display.
+
+The development player crashed during startup on Direct3D 11 and 12 in `Shader.WarmupAllShaders()` before the climb opened. I skipped that call only in the scratch development build to collect memory data. The ordinary self-test player started with the original warm-up and completed three replays. Across its 3,636 frame intervals the 95th percentile was 6.76 ms, the 99th was 8.32 ms and the slowest was 10.61 ms. The editor’s long stalls did not reproduce in this short run. I left the shared boot code and collector settings alone.
+
+The development build recorded allocations across the whole player. The wave countdown was formatting a new string every frame while showing the same tenth of a second. I made it update only when the displayed value changes. I also corrected the benchmark to begin at the end of a frame, since the first sample could include part of an earlier tick. The comparison drops those five partial samples from the earlier run.
+
+| Five measured replays | Before | After |
+|---|---:|---:|
+| Full frame intervals | 6,060 | 6,060 |
+| Mean bytes allocated per frame | 252 | 227 |
+| Frames with zero recorded bytes | 51.8% | 71.1% |
+| Mean bytes per frame from 1.74 to 2.70 game seconds | 130 | 45 |
+| Mean bytes per frame during the two returns, 5.51 to 6.12 | 226 | 225 |
+| p95 frame time | 6.78 ms | 6.78 ms |
+
+That saves about 10% of measured allocations over the opening. The largest remaining burst was around the next wave’s entrance. None of the player measurements exceeded 16.67 ms. One collection in the second development run coincided with an 8.59 ms frame.
+
+The final editor rerun averaged 149.9 FPS over 6,045 full intervals, with p95 at 8.80 ms and p99 at 10.18 ms. The longest interval was 12.39 ms. No collection occurred during those samples, so this run cannot establish that the earlier stalls have gone away.

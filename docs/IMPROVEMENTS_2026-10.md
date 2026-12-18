@@ -1786,3 +1786,8 @@ GPT built spell levels (`f472f7e5`: a level 1 mage, passives, paths chosen in to
 
 - [Four versions and two throws with the same pair](review/entries/2026-12-18_1437_catch-the-charge-at-the-gold-end.json) · [Ratings and measurements](research/2026-12-18_mask_motion.md). The enemy crouches, kicks up dust and leans into the throw. A diamond tracks the charge above the hand. The gold end of the strip shows when the strongest reversals start. The choice of when to click still belongs to the player.
 - A late play cleared the first boar wave within 3.8 game seconds on all 512 seeds. Repeated clicks cleared 263 in time and left fewer masks. Both kept full health. All 21 climb tests passed. At the 150 FPS editor cap the final version averaged 149.8 FPS. Its single 45 ms hitch coincided with a garbage collection.
+
+## 2026-12-18 · See who fired each star
+
+- [Two pairs at half speed](review/entries/2026-12-18_1921_two-spirits-two-arcs.json) · [Scores and measurements](research/2026-12-18_mask_motion.md). Each spirit lands separately, springs up, fires and recoils. The two stars take different paths. The front spirit holds its place through the last volley. Damage and attack timing are unchanged.
+- Update the wave countdown only when the displayed tenth changes. In a separate Windows development player this cut measured allocations over the opening from 252 to 227 bytes per frame. The final editor check averaged 149.9 FPS. All 22 focused Unity tests passed. The ordinary Windows self-test build completed three replays.

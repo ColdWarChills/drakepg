@@ -196,6 +196,31 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void LastVolleyKeepsBothCastersAfterTheyLeaveTheFormation()
+        {
+            var c=new MaskClimb(12);
+            c.Play(2);
+            var first=new Ally { Source=2, Hits=1, Wait=.035f };
+            var second=new Ally { Source=1, Hits=1, Wait=.035f };
+            c.Allies.Add(first);
+            c.Allies.Add(second);
+            c.Advance(.05f,false);
+            Assert.IsEmpty(c.Allies);
+            var hero=c.Shots.Single(s=>s.Kind==Fire);
+            Assert.IsNull(hero.Caster);
+            var left=c.Shots.Single(s=>s.Caster==first);
+            var right=c.Shots.Single(s=>s.Caster==second);
+            Assert.AreEqual(275,left.From);
+            Assert.AreEqual(320,right.From);
+            Assert.Greater(left.Wait,0);
+            Assert.AreEqual(left.Wait,right.Wait);
+            c.Advance(.08f,false);
+            Assert.Greater(left.X,left.From);
+            Assert.AreEqual(45,right.X-left.X,.001);
+            Assert.AreEqual(21,right.Power);
+        }
+
+        [Test]
         public void ChargeChecksTheClickEvenIfTheShotLandsInsideTheStrip()
         {
             var early = BoarWave();

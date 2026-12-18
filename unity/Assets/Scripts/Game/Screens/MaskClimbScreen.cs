@@ -39,7 +39,7 @@ namespace Drakepg
         int hover = -1;
         string message, hoverHint;
         int shownHP=-1, shownKills=-1, shownSecond=-1, shownWave=-1;
-        int shownCount=-1, shownHover=-1;
+        int shownCount=-1, shownHover=-1, shownBreak=-1;
         bool shownGold, shownOpening, hasGroup, hasSingle;
         float slideTime;
         int priorRate;
@@ -253,10 +253,22 @@ namespace Drakepg
                 }
             }
             messageTime -= dt;
-            windText.text = gap ? $"Wave {Run.Wave+1} in {Mathf.Max(.1f,Run.Break):0.0} s" :
-                lifting ? "Lift interrupts the swing" :
-                flight ? !hasGroup ? "No pair yet" : gold ? "SMASH  ·  Click a lit group" : Rising ? "Wait for gold" : "Too late" :
-                Run.Guard > 0 ? "Braced" : Run.Rest>0 ? "Defend is recovering" : ready ? "Defend now!" : "Block in the gold zone";
+            if (gap)
+            {
+                int tenths=Mathf.Max(1,Mathf.FloorToInt(Run.Break*10+.5f));
+                if (shownBreak!=tenths)
+                {
+                    shownBreak=tenths;
+                    windText.text=$"Wave {Run.Wave+1} in {tenths*.1f:0.0} s";
+                }
+            }
+            else
+            {
+                shownBreak=-1;
+                windText.text = lifting ? "Lift interrupts the swing" :
+                    flight ? !hasGroup ? "No pair yet" : gold ? "SMASH  ·  Click a lit group" : Rising ? "Wait for gold" : "Too late" :
+                    Run.Guard > 0 ? "Braced" : Run.Rest>0 ? "Defend is recovering" : ready ? "Defend now!" : "Block in the gold zone";
+            }
             windText.style.color = gold ? Brass : Cream;
             help.style.color = gold ? Brass : Cream;
             if (ready && foe?.Rushing!=true)

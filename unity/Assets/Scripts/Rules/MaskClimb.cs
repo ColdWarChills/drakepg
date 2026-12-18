@@ -69,6 +69,7 @@ namespace Drakepg.Rules
         }
         public sealed class Ally
         {
+            public const float Interval = 1.32f;
             public int Source, Hits;
             public float Wait;
         }
@@ -78,6 +79,8 @@ namespace Drakepg.Rules
             public float X, From, Wait, Speed;
             public bool Launcher;
             public Foe Aim, Skip;
+            // The final shot is still in flight after its caster leaves the active pair.
+            public Ally Caster;
             public float Precision;
             public readonly HashSet<int> Struck = new HashSet<int>();
         }
@@ -350,8 +353,8 @@ namespace Drakepg.Rules
             {
                 var a = Allies[i];
                 if ((a.Wait -= dt) > 0 || Attacker == null || !Attacker.Visible) continue;
-                a.Wait = 1.32f;
-                Launch(Dead, Levels[Dead] >= 3 ? 1 << Fire : 0, 21, Levels[Dead] >= 2 ? 3 : 1, 1, 0, 275 + i*45);
+                a.Wait = Ally.Interval;
+                Launch(Dead, Levels[Dead] >= 3 ? 1 << Fire : 0, 21, Levels[Dead] >= 2 ? 3 : 1, 1, 0, 275 + i*45).Caster=a;
                 if (--a.Hits == 0) Allies.RemoveAt(i);
             }
             for (int i = Shots.Count-1; i >= 0; i--)

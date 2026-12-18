@@ -49,7 +49,13 @@ namespace Drakepg
         static float HudY(float y) => Ground + Zoom*(y-Ground);
         readonly Dictionary<Foe, Actor> actors = new Dictionary<Foe, Actor>();
         readonly Dictionary<Ally, Spirit> spirits = new Dictionary<Ally, Spirit>();
-        readonly Dictionary<Shot, Transform> bolts = new Dictionary<Shot, Transform>();
+        struct Bolt
+        {
+            public Transform Art;
+            public Vector2 Muzzle;
+            public float Distance, Arch;
+        }
+        readonly Dictionary<Shot, Bolt> bolts = new Dictionary<Shot, Bolt>();
         readonly List<Shot> expired = new List<Shot>();
         readonly List<Ally> faded = new List<Ally>();
         readonly List<DamageNumber> numbers = new List<DamageNumber>();
@@ -129,7 +135,8 @@ namespace Drakepg
             var root = new GameObject("Mask shot").transform;
             root.SetParent(World,false);
             long tint = Has(s.Effects,Fire) ? 0xff802f : Has(s.Effects,Dead) ? 0xa184ff : Tints[s.Kind];
-            Piece(root,"lens",tint,-45,0,2.2f,.85f,0);
+            if (s.Caster!=null) Piece(root,"lens",tint,-27,0,1.3f,.76f,0);
+            else Piece(root,"lens",tint,-45,0,2.2f,.85f,0);
             if (s.Kind==Bow)
                 Piece(root,"ranger_arrow",0xffffff,0,0,1.12f,1.12f,2);
             else
@@ -217,7 +224,24 @@ namespace Drakepg
             foreach (var s in Run.Shots)
             {
                 if (!fighting || s.Wait>0) continue;
-                if (!bolts.TryGetValue(s,out var t)) bolts[s]=t=Projectile(s);
+                if (!bolts.TryGetValue(s,out var bolt))
+                {
+                    bolt.Art=Projectile(s);
+                    if (s.Caster!=null && spirits.TryGetValue(s.Caster,out var caster))
+                    {
+                        caster.Fire();
+                        bolt.Muzzle=caster.Muzzle;
+                        bolt.Distance=Mathf.Max(Front,Run.Attacker?.X ?? Front)-s.From;
+                        bolt.Arch=(caster.Rear ? .19f : .065f)*Mathf.Min(440,bolt.Distance);
+                    }
+                    bolts[s]=bolt;
+                }
+                if (bolt.Distance>0)
+                {
+                    FlySpiritShot(s,bolt);
+                    continue;
+                }
+                var t=bolt.Art;
                 float range = s.Aim != null ? s.Aim.X-s.From : Edge-s.From;
                 float u = (s.X-s.From)/range;
                 float arc = s.Kind==Bow ? 25 : 48;
@@ -243,8 +267,28 @@ namespace Drakepg
                 t.localRotation = Quaternion.Euler(0,0,Mathf.Atan(slope)*Mathf.Rad2Deg);
             }
             foreach (var p in bolts) if (!fighting || !Run.Shots.Contains(p.Key)) expired.Add(p.Key);
-            foreach (var s in expired) { Object.Destroy(bolts[s].gameObject); bolts.Remove(s); }
+            foreach (var s in expired) { Object.Destroy(bolts[s].Art.gameObject); bolts.Remove(s); }
             expired.Clear();
+        }
+
+        static void FlySpiritShot(Shot s,Bolt bolt)
+        {
+            // Start at the casting creature. Match the rules position by the first possible hit.
+            float delta=s.X-s.From;
+            float dx=bolt.Muzzle.x-s.From;
+            float span=Front-s.From;
+            float x=s.X+dx*Mathf.Max(0,1-delta/span);
+            float speed=delta<span ? 1-dx/span : 1;
+            // Shallow and high arcs ease into level flight when a shot pierces its first target.
+            const float line=Ground-74;
+            float u=Mathf.Clamp01(delta/bolt.Distance), v=1-u;
+            float arch=bolt.Arch*6.75f; // u * (1-u)^2 peaks at 4/27.
+            float lift=line-bolt.Muzzle.y+arch*u;
+            float y=line-lift*v*v;
+            float slope=v*(arch*v-2*lift)/(bolt.Distance*speed);
+            bolt.Art.localScale=Vector3.one*Mathf.Lerp(.29f,.74f,delta/94);
+            bolt.Art.position=Design.World(x,y);
+            bolt.Art.localRotation=Quaternion.Euler(0,0,Mathf.Atan(slope)*Mathf.Rad2Deg);
         }
 
         static MonsterDef Monster(int source) => Db.Monster(Tower.FloorDef(source).MonsterId);
@@ -388,8 +432,11 @@ namespace Drakepg
             readonly Vector3 offset;
             readonly float angle, size, target;
             readonly ClimbMask mask;
-            Spring formation;
-            float age, arc;
+            Spring formation, kick;
+            float age, arc, retiring, strike, castAge=1;
+            int position, shotsLeft=-1;
+            public bool Rear => position==0;
+            public Vector2 Muzzle => new Vector2(Mathf.Min(Front-32,Fig.Feet.x+22),Fig.Feet.y-Fig.TopY*.65f);
 
             public Spirit(Figure fig,VisualElement layer=null)
             {
@@ -398,10 +445,10 @@ namespace Drakepg
                 size=fig.transform.localScale.y;
                 offset=fig.ArtRoot.localPosition;
                 angle=Mathf.DeltaAngle(0,fig.ArtRoot.localEulerAngles.z);
-                target=Mathf.Min(.65f*(float)fig.Look.Scale,94/fig.DrawnHeight);
+                target=Mathf.Min(.65f*(float)fig.Look.Scale,Mathf.Min(94/fig.DrawnHeight,90/fig.DrawnWidth));
                 fig.SetLight(Color.white);
-                fig.SetTint(new Color(.82f,.66f,1.45f));
-                fig.SetAlpha(.82f);
+                fig.SetTint(new Color(.94f,.78f,1.56f));
+                fig.SetAlpha(.89f);
                 fig.SetFacing(1);
                 if (layer==null)
                 {
@@ -411,9 +458,25 @@ namespace Drakepg
                 else mask=new ClimbMask(layer,-31,-31,62,Dead);
             }
 
-            public void Pose(float dt,int slot,float wait)
+            public void Fire()
+            {
+                strike=1;
+                kick.Speed-=355;
+            }
+
+            public bool Leave(float dt,Ally ally)
+            {
+                // Give the last shot time to leave its caster before the spirit lifts away.
+                retiring+=dt;
+                if (retiring>=.32f) return true;
+                Pose(dt,position,ally,false);
+                return false;
+            }
+
+            public void Pose(float dt,int slot,Ally ally,bool fighting)
             {
                 const float flight=.28f;
+                position=slot;
                 if (arc==0)
                 {
                     // The second return goes over the first spirit and its damage number.
@@ -422,9 +485,17 @@ namespace Drakepg
                 }
                 float previous=age;
                 age+=dt;
-                float strike=Mathf.Clamp01((wait-1.04f)*4);
+                // The cast starts when a shot is spent, 85 ms before the bolt leaves.
+                // Let the hop finish even if the wave ends and the rules pause the cooldown.
+                castAge=ally.Hits<shotsLeft ? Ally.Interval-ally.Wait : castAge+dt;
+                shotsLeft=ally.Hits;
+                strike=Mathf.Max(0,strike-dt*6.6f);
                 float place=formation.Step(dt,slot,24,.76f);
-                float x=279+place*65+strike*18, y=Ground+12-place*9;
+                float gather=fighting ? Mathf.Clamp01(1-ally.Wait*6) : 0;
+                float push=kick.Step(dt,-4*gather,24,.54f);
+                float phase=Mathf.Clamp01(castAge/.21f);
+                float hop=4*phase*(1-phase)*(45-place*30);
+                float x=293+place*93+push, y=Ground+14-place*16-hop;
                 if (previous<flight+.105f)
                 {
                     // Flip over in flight and spring up into the first cast at .35 s.
@@ -447,8 +518,14 @@ namespace Drakepg
                     }
                     else if (mask.parent!=null) mask.RemoveFromHierarchy();
                 }
+                if (retiring>.1f)
+                {
+                    float fade=(retiring-.1f)/.22f;
+                    y-=55*fade*fade;
+                    Fig.transform.localScale=Vector3.one*(target*(1-fade*fade));
+                }
                 Fig.SetFeet(x,y);
-                Fig.Monster?.Pose(dt,0,Fig.TopY,Mathf.Clamp01(1-wait*3),strike,0,true);
+                Fig.Monster?.Pose(dt,0,Fig.TopY,gather,strike,0,true);
             }
         }
 
@@ -459,9 +536,13 @@ namespace Drakepg
             {
                 if (!spirits.TryGetValue(a,out var spirit))
                     spirits[a]=spirit=new Spirit(Figure.Create(World,0,0,Monster(a.Source).Look));
-                spirit.Pose(dt,i++,a.Wait);
+                // Keep the front caster in place while the rear one fires its last bolt.
+                // Their cooldowns can be closer together than the time it takes to leave.
+                bool hold=Run.Allies.Count==1 && spirits.Count>1 && !spirit.Rear;
+                spirit.Pose(dt,hold ? 1 : i,a,Run.Break<=0);
+                i++;
             }
-            foreach (var p in spirits) if (!Run.Allies.Contains(p.Key)) faded.Add(p.Key);
+            foreach (var p in spirits) if (!Run.Allies.Contains(p.Key) && p.Value.Leave(dt,p.Key)) faded.Add(p.Key);
             foreach (var a in faded) { Object.Destroy(spirits[a].Fig.gameObject); spirits.Remove(a); }
             faded.Clear();
         }

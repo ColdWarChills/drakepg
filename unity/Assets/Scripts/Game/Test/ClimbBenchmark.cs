@@ -85,6 +85,8 @@ namespace Drakepg
                     GameRoot.I.Go(screen,0);
                     if (cap!=0) Application.targetFrameRate=cap;
                     yield return new WaitForSecondsRealtime(.8f);
+                    // Measure full end-to-end intervals. The current frame's tick may already be over.
+                    yield return wait;
                     if (GameRoot.I.Screen!=screen || !screen.InputEnabled) { Status="Screen unavailable"; yield break; }
                     var c=screen.Run;
                     long last=Stopwatch.GetTimestamp();
