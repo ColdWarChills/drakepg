@@ -38,7 +38,10 @@ namespace Drakepg
             public float LastHeight, LastVelocity;
             public int LastImpact;
             public Color Tint;
-            public Spring Turn, Weight;
+            public Spring Turn, Weight, Crouch;
+            public float Hop;
+            public int LastStride;
+            public bool Charging;
         }
         const float Ground = BlockStage.Ground;
         const float Zoom = 1280 / Edge, HeroX = 190;
@@ -57,7 +60,8 @@ namespace Drakepg
         Spring lean;
         int collisions;
         string smashCall;
-        VisualElement bars, sight, lane, footMarker;
+        VisualElement bars, sight, lane, footMarker, tip, hotZone;
+        int laneState=-1;
         Transform shield;
 
         void MakeStage()
@@ -77,16 +81,20 @@ namespace Drakepg
             bars = Ui.Rect(Root,0,0,1280,720,Color.clear);
             float width = HudX(Gate-Front);
             lane = Ui.Rect(bars,HudX(Front),Ground+4,width,18,Ink,6,2,Brass);
+            float goldWidth=width*(1-Perfect)-2;
+            hotZone=Ui.Rect(lane,0,0,goldWidth,14,Design.Hex(0xf4c154),4);
             for (int i=0;i<5;i++)
             {
                 float x = width*(i+.5f)/5-8;
                 foreach (int side in new[]{-1,1})
                 {
-                    var stroke = Ui.Rect(lane,x,5+side*2.7f,12,3,Brass,1);
+                    var stroke = Ui.Rect(lane,x,5+side*2.7f,12,3,x<goldWidth ? Ink : Brass,1);
                     stroke.style.rotate = new Rotate(new Angle(side*30,AngleUnit.Degree));
                 }
             }
-            footMarker = Ui.Rect(bars,0,Ground-2,9,30,Cream,3,2,Ink);
+            footMarker=Ui.Rect(bars,-11,Ground+2,22,22,Cream,3,3,Ink);
+            footMarker.style.rotate=new Rotate(new Angle(45,AngleUnit.Degree));
+            tip=Ui.Rect(footMarker,4,4,8,8,Ink,1);
             sight = Ui.Rect(bars,0,0,150,150,Color.clear,75,3,Brass);
             foreach (int side in new[] {-1,1})
                 Ui.Rect(sight,72+side*75-12,69,24,6,Brass,3);
@@ -172,13 +180,21 @@ namespace Drakepg
             worn.style.opacity = Mathf.Clamp01(attack*6);
             var target = Run.Attacker;
             Show(sight,target?.Airborne==true && !target.Aimed && target.Flight<=1-target.CrestStart);
-            bool running = Run.Attacker?.Rushing == true && !Run.Attacker.Aimed;
+            bool running = target?.Rushing == true && !target.Aimed;
             Show(lane,running);
             Show(footMarker,running);
             if (running)
             {
-                lane.style.backgroundColor = Run.Attacker.InReach ? Design.Hex(0xc46111) : Design.Hex(0x51331c);
-                footMarker.style.left = HudX(Run.Attacker.X)-4;
+                int state=!target.InReach ? 0 : target.RushPrecision>=Perfect ? 2 : 1;
+                footMarker.style.translate=new Translate(HudX(target.X),0);
+                if (laneState!=state)
+                {
+                    laneState=state;
+                    lane.style.backgroundColor=state==0 ? Design.Hex(0x51331c) : Design.Hex(0xa34b15);
+                    hotZone.style.backgroundColor=Design.Hex(state==0 ? 0xe7a93e : 0xffdf77);
+                    tip.style.backgroundColor=state==0 ? Ink : Design.Hex(state==1 ? 0xd86b14 : 0xffbc2c);
+                    footMarker.style.scale=new Scale(Vector3.one*(state==2 ? 1.22f : 1));
+                }
             }
             // Spread construction over the entrance while the back ranks are still offscreen.
             bool built=false;
@@ -205,8 +221,13 @@ namespace Drakepg
                 float range = s.Aim != null ? s.Aim.X-s.From : Edge-s.From;
                 float u = (s.X-s.From)/range;
                 float arc = s.Kind==Bow ? 25 : 48;
-                float rise = s.Aim != null ? s.Aim.Height+actors[s.Aim].Fig.TopY*.5f-118 : -49;
-                if (s.Aim != null) arc = 7;
+                float rise = -49;
+                if (s.Aim != null)
+                {
+                    var targetActor=actors[s.Aim];
+                    rise=s.Aim.Height+targetActor.Hop+targetActor.Fig.TopY*.5f*(1-targetActor.Crouch.Offset)-118;
+                    arc=7;
+                }
                 float y = Ground-118-rise*u-Mathf.Sin(u*Mathf.PI)*arc;
                 float slope = (arc*Mathf.PI*Mathf.Cos(u*Mathf.PI)+rise)/range;
                 if (s.Skip != null)
@@ -262,13 +283,39 @@ namespace Drakepg
             float feet = Ground - e.Id%3*9;
             // Pull back, then cross the last gap in the final part of the readable wind-up.
             float drive = Mathf.SmoothStep(0,1,Mathf.InverseLerp(.84f,1,progress));
-            if (e.Rushing)
+            float dip=0;
+            if (e.Rushing || a.Crouch.Offset!=0 || a.Crouch.Speed!=0)
             {
-                // Coil in place, then keep the feet over the moving marker until contact.
-                drive = Mathf.SmoothStep(0,1,e.Stride*4);
-                gather = Mathf.SmoothStep(0,1,progress*3)*(1-drive);
-                if (e.Source == 11) hop += 54*Mathf.Sin(e.Stride*Mathf.PI);
+                float load=0;
+                if (e.Rushing && Run.Break<=0)
+                {
+                    float stride=e.Stride;
+                    drive=Mathf.SmoothStep(0,1,stride*4);
+                    float wind=Mathf.Clamp01(progress*e.RushDuration/(e.RushDuration-RushTravel));
+                    gather=Mathf.SmoothStep(0,1,wind)*(1-drive);
+                    // Lower the head as the legs take the weight, then spring clear.
+                    load=.16f*gather + drive*(e.Aimed ? .14f : .03f);
+                    if (e.Aimed) hop=Mathf.MoveTowards(a.Hop,0,dt*550);
+                    else if (e.Source==11) hop+=54*Mathf.Sin(stride*Mathf.PI);
+                    else if (stride>0)
+                    {
+                        float phase=(RushFrom-e.X)/128f;
+                        int step=1+Mathf.FloorToInt(phase);
+                        if (step!=a.LastStride)
+                        {
+                            a.LastStride=step;
+                            a.Crouch.Speed+=2.1f;
+                            Fx.Dust(World,e.X+46,feet,2,Design.Depth(Ground)-50);
+                        }
+                        hop=drive*8*Mathf.Abs(Mathf.Sin(Mathf.PI*phase));
+                    }
+                }
+                dip=a.Crouch.Step(dt,load,34,.56f);
+                if (!e.Rushing && Mathf.Abs(dip)<.001f && Mathf.Abs(a.Crouch.Speed)<.03f)
+                { dip=0; a.Crouch=default; }
+                f.ArtRoot.localScale=new Vector3(1+dip*.66f,1-dip,1);
             }
+            a.Hop=e.Rushing ? hop : 0;
             if (e.Impact>0 && a.LastImpact<=0)
             {
                 a.Turn.Speed += Mathf.Clamp(e.Velocity*.58f,175,680);
@@ -289,8 +336,10 @@ namespace Drakepg
             f.SetFeet(x,feet);
             f.Order = Design.Depth(Ground)-e.Id;
             float spin = e.Airborne ? 5 + e.Lift*.039f : e.HitStop>0 ? 6 : Mathf.Min(39,e.Velocity*.038f);
+            // Carry the downhill pitch into the reversal instead of resetting it on the hit.
+            if (e.Rushing) spin=-10*drive-dip*36;
             float roll = a.Turn.Step(dt,spin,28,.62f);
-            float angle = roll + gather*7-leap*14-(e.Rushing ? 10*drive : 0);
+            float angle = roll + gather*7-leap*14;
             // A thrown body turns around its centre. Plant the feet again for the wind-up.
             float pivot = f.TopY*.48f*Mathf.Clamp01(e.Height/35);
             float rad = angle*Mathf.Deg2Rad;
@@ -313,12 +362,19 @@ namespace Drakepg
                 sight.style.opacity = e.AtCrest ? 1 : .45f;
                 Ui.Border(sight,e.AtCrest ? 4 : 2,e.AtCrest ? Brass : Cream);
             }
-            a.Meter.style.translate = new Translate(HudX(x)-47,HudY(feet-f.TopY-e.Height-(e.Rushing ? hop : 0))-22);
+            float labelX=e.Rushing ? e.X : x;
+            a.Meter.style.translate = new Translate(HudX(labelX)-47,HudY(feet-f.TopY-e.Height-(e.Rushing ? hop : 0))-22);
             a.Life.style.width = 88*e.Hp/(float)e.Full;
             bool charge = e.Rushing && !e.Aimed && Run.Break<=0;
             a.Status.text = charge ? (e.InReach ? "NOW!" : "CHARGE") :
                 e.AtCrest ? "SMASH" : e.Burn>0 ? (e.Cursed ? "Burn + Curse" : "Burn") : e.Cursed ? "Curse" : "";
             a.Status.style.backgroundColor = charge ? Ink : Color.clear;
+            if (a.Charging!=charge)
+            {
+                a.Charging=charge;
+                a.Status.style.width=charge ? 94 : 130;
+                a.Status.style.top=charge ? -19 : -15;
+            }
             a.Status.style.fontSize = charge ? 19 : 15;
             a.Status.style.color = e.AtCrest || e.InReach ? Brass : Cream;
             a.Status.style.unityTextOutlineWidth = .26f;
@@ -414,6 +470,7 @@ namespace Drakepg
         {
             actors.TryGetValue(e,out var a);
             float x=e.X, y=Ground-(a?.Fig.TopY ?? 155)*.52f-e.Height;
+            if (effect==Effect.Reverse && a!=null) y+=a.Fig.TopY*.52f*a.Crouch.Offset-a.Hop;
             switch (effect)
             {
                 case Effect.Launch:
@@ -463,6 +520,7 @@ namespace Drakepg
                     a.Meter.RemoveFromHierarchy();
                     if (e.Raised!=null)
                     {
+                        a.Fig.ArtRoot.localScale=Vector3.one;
                         if (a.Shadow!=null) a.Shadow.gameObject.SetActive(false);
                         spirits[e.Raised]=new Spirit(a.Fig,bars);
                     }

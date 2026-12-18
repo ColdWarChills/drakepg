@@ -11,15 +11,20 @@ namespace Drakepg.EditorTools
     {
         public static string Status = "Idle";
         static bool active;
-        public static string Record(string folder, int frames = 0, bool earlyOpening = false, int fps = 24, bool clipOnly = false)
+        // For a matched pair of clips, open seed 2 and record the first charge at .02 and .95.
+        // Keep the same hand and make just one click in wave two. Skip saving the setup frames.
+        public static string Record(string folder, int frames = 0, bool earlyOpening = false, int fps = 24,
+            bool clipOnly = false, float rushAt = -1)
         {
             if (active || !(GameRoot.I?.Screen is MaskClimbScreen)) return "Open the climb in Play first.";
+            if (rushAt>=0 && (rushAt>=1 || !clipOnly || earlyOpening || frames<=0))
+                return "For a charge use clipOnly, a frame count and a fraction in [0,1).";
             Directory.CreateDirectory(folder);
-            GameRoot.I.StartCoroutine(Loop(folder,frames,earlyOpening,Mathf.Clamp(fps,24,120),clipOnly));
+            GameRoot.I.StartCoroutine(Loop(folder,frames,earlyOpening,Mathf.Clamp(fps,24,120),clipOnly,rushAt));
             return Status;
         }
 
-        static IEnumerator Loop(string folder, int frames, bool earlyOpening, int fps, bool clipOnly)
+        static IEnumerator Loop(string folder, int frames, bool earlyOpening, int fps, bool clipOnly, float rushAt)
         {
             active = true;
             int oldRate = Time.captureFramerate, frame=0, floor=0;
@@ -47,6 +52,16 @@ namespace Drakepg.EditorTools
                     bool end=c.State==MaskClimb.Phase.Lost || c.State==MaskClimb.Phase.Won;
                     Status=$"Floor {floor} wave {c.Wave} {c.State} at {c.Time:0.0}s, HP {c.Health}, smashes {c.Smashes}, reversals {c.Reversals}, joins {c.Joined}, counters {c.Parries}";
                     if (delay>0) delay-=Time.deltaTime;
+                    else if (rushAt>=0)
+                    {
+                        if (c.Wave==1)
+                        {
+                            if (c.State==MaskClimb.Phase.Waiting) s.Play(2);
+                            else if (c.Time>=.76f && next==0) { s.Play(0); next=1; }
+                        }
+                        else if (c.Wave==2 && c.Attacker?.InReach==true && c.Attacker.RushPrecision>=rushAt)
+                            s.Play(0);
+                    }
                     else if (earlyOpening)
                     {
                         if (frame>=frames) { Status="Early shot. "+Status; yield break; }
@@ -81,6 +96,7 @@ namespace Drakepg.EditorTools
                             next=c.Time+.46f;
                         }
                     }
+                    if (rushAt>=0 && c.Wave==1) continue;
                     bool still = (delay>.2f && delay<.25f) || ((end || deciding) && decision>1.8f && decision<1.86f);
                     if (frame>=frames && !still) continue;
                     var tex=ScreenCapture.CaptureScreenshotAsTexture();

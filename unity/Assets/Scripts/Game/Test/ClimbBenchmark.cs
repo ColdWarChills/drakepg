@@ -43,9 +43,9 @@ namespace Drakepg
 #endif
         struct Frame
         {
-            public int Pass, Wave, Kills;
+            public int Pass, Wave, Kills, Collections;
             public float Elapsed;
-            public double Ms, Tick;
+            public double Ms, Tick, Before;
             public long FrameBytes;
         }
 
@@ -88,6 +88,7 @@ namespace Drakepg
                     if (GameRoot.I.Screen!=screen || !screen.InputEnabled) { Status="Screen unavailable"; yield break; }
                     var c=screen.Run;
                     long last=Stopwatch.GetTimestamp();
+                    int collections=GC.CollectionCount(0);
                     screen.Play(2);
                     bool peak=false, counter=false;
                     while (true)
@@ -97,8 +98,11 @@ namespace Drakepg
                             Stopwatch.GetTimestamp()-last>Stopwatch.Frequency*3)
                         { Status="Playback interrupted"; yield break; }
                         long now=Stopwatch.GetTimestamp();
+                        int current=GC.CollectionCount(0);
                         if (pass>0) frames.Add(new Frame { Pass=pass, Wave=c.Wave, Kills=c.Kills, Elapsed=c.Time,
-                            Ms=(now-last)*1000.0/Stopwatch.Frequency, Tick=tickMs, FrameBytes=gc.Valid ? gc.LastValue : -1 });
+                            Ms=(now-last)*1000.0/Stopwatch.Frequency, Tick=tickMs, FrameBytes=gc.Valid ? gc.LastValue : -1,
+                            Before=(began-last)*1000.0/Stopwatch.Frequency, Collections=current-collections });
+                        collections=current;
                         last=now;
                         var e=c.Attacker;
                         if (!peak && e?.AtCrest==true && e.Lift<=35) { screen.Play(0); peak=true; }
@@ -111,10 +115,10 @@ namespace Drakepg
                 using(var output = new StreamWriter(path))
                 {
                     output.WriteLine($"# {Screen.width}x{Screen.height} editor={Application.isEditor} cap={Application.targetFrameRate} vsync={QualitySettings.vSyncCount} refresh={Screen.currentResolution.refreshRateRatio.value:F2} Hz");
-                    output.WriteLine("pass,wave,kills,game_s,frame_ms,tick_ms,gc_frame_bytes");
+                    output.WriteLine("pass,wave,kills,game_s,frame_ms,tick_ms,gc_frame_bytes,before_tick_ms,collections");
                     foreach(var f in frames)
-                        output.WriteLine(string.Format(CultureInfo.InvariantCulture,"{0},{1},{2},{3:F4},{4:F4},{5:F4},{6}",
-                            f.Pass,f.Wave,f.Kills,f.Elapsed,f.Ms,f.Tick,f.FrameBytes));
+                        output.WriteLine(string.Format(CultureInfo.InvariantCulture,"{0},{1},{2},{3:F4},{4:F4},{5:F4},{6},{7:F4},{8}",
+                            f.Pass,f.Wave,f.Kills,f.Elapsed,f.Ms,f.Tick,f.FrameBytes,f.Before,f.Collections));
                 }
                 Status="Done "+frames.Count+" frames";
             }

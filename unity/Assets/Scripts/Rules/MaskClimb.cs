@@ -12,6 +12,7 @@ namespace Drakepg.Rules
         public const int Waves = 3;
         public const float Entrance = .55f;
         public const float RushFrom = 975, RushTravel = 1.2f, RushWindow = .44f;
+        public const float Perfect = .64f;
         public static float RushX(float u) => RushFrom - (RushFrom-Front)*u*u*(2-u);
         public static float Gate => RushX(1-RushWindow/RushTravel);
         const float Gravity = 1050, CrestSpeed = 230;
@@ -64,6 +65,7 @@ namespace Drakepg.Rules
             public float RushDuration => RushTravel + (Source == 5 ? 1.14f : Source == 11 ? .6f : .84f);
             public float Stride => Math.Max(0, 1-(1-Winding/Windup)*RushDuration/RushTravel);
             public bool InReach => Rushing && !Aimed && X <= Gate;
+            public float RushPrecision => (Gate-X)/(Gate-Front);
         }
         public sealed class Ally
         {
@@ -276,7 +278,7 @@ namespace Drakepg.Rules
             else if (Attacker.AtCrest || Attacker.InReach)
             {
                 first.Aim = Attacker;
-                first.Precision = Attacker.InReach ? (Gate-Attacker.X)/(Gate-Front) :
+                first.Precision = Attacker.InReach ? Attacker.RushPrecision :
                     1 - Math.Abs(Attacker.Lift) / CrestSpeed;
                 first.Speed = (Attacker.X - HandX) / .145f;
                 first.Wait = 0;
@@ -426,13 +428,13 @@ namespace Drakepg.Rules
                 e.Rushing = false;
                 Toss(e, 1040 + 100*s.Size + 655*s.Precision);
                 Reversals++;
-                Events.Add((Effect.Reverse, e, s.Precision >= .64f ? 1 : 0));
+                Events.Add((Effect.Reverse, e, s.Precision >= Perfect ? 1 : 0));
                 return;
             }
             e.Velocity = (540 + 105*s.Size + 510*s.Precision) / e.Mass;
             e.Lift = -370;
             Smashes++;
-            Events.Add((Effect.Smash, e, s.Precision >= .64f ? 1 : 0));
+            Events.Add((Effect.Smash, e, s.Precision >= Perfect ? 1 : 0));
         }
 
         void Hit(Foe e, int damage, Effect effect)

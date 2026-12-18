@@ -1781,3 +1781,8 @@ GPT built spell levels (`f472f7e5`: a level 1 mage, passives, paths chosen in to
 
 - [See the timing comparison](review/entries/2026-12-18_1407_when-to-block-a-landing-strike.json) · [Results and ratings](research/2026-12-18_mask_motion.md). A single shot can interrupt a swing. Compare their arrival times before lighting Defend. If the player misses the smash, the monster starts to wind up again as it drops. The cue includes the flight time remaining and can appear before landing.
 - No change to damage or block duration. The editor driver now reads the same cue. With fixed inputs the eleven frame rates still give identical opening damage and positions. Nineteen Unity tests passed. The shield parried on the first cue in 11,451 simulated races against a Fire shot, including near ties and slow time.
+
+## 2026-12-18 · Time the charge from the masks
+
+- [Four versions and two throws with the same pair](review/entries/2026-12-18_1437_catch-the-charge-at-the-gold-end.json) · [Ratings and measurements](research/2026-12-18_mask_motion.md). The enemy crouches, kicks up dust and leans into the throw. A diamond tracks the charge above the hand. The gold end of the strip shows when the strongest reversals start. The choice of when to click still belongs to the player.
+- A late play cleared the first boar wave within 3.8 game seconds on all 512 seeds. Repeated clicks cleared 263 in time and left fewer masks. Both kept full health. All 21 climb tests passed. At the 150 FPS editor cap the final version averaged 149.8 FPS. Its single 45 ms hitch coincided with a garbage collection.

@@ -222,17 +222,52 @@ namespace Drakepg.Tests
             Assert.AreEqual(8,timed.Kills);
         }
 
-        static MaskClimb BoarWave()
+        static MaskClimb BoarWave(int seed=12, int groupSize=3)
         {
-            var c=new MaskClimb(12);
+            var c=new MaskClimb(seed);
             c.Play(2);
             c.Advance(.76f,false);
             c.Play(0);
             for(int i=0;i<800 && c.Wave==1;i++) c.Advance(.005f,false);
             Assert.IsTrue(c.Attacker.Rushing);
             Assert.IsFalse(c.Attacker.CanLift);
-            Assert.AreEqual(3,c.Span(0));
+            Assert.AreEqual(groupSize,c.Span(0));
             return c;
+        }
+
+        [Test]
+        public void ADeepReversalCanClearTheWaveWithTheSamePair()
+        {
+            foreach (float precision in new[]{.02f,.95f})
+            {
+                var c=BoarWave(seed:2,groupSize:2);
+                var e=c.Attacker;
+                for(int i=0;i<500 && e.RushPrecision<precision;i++) c.Advance(.005f,false);
+                Assert.IsTrue(e.InReach);
+                Assert.AreEqual(2,c.Span(0));
+                Assert.IsTrue(c.Play(0));
+                c.Advance(1.5f,false);
+                Assert.AreEqual(1,c.Reversals);
+                Assert.AreEqual(100,c.Health);
+                Assert.AreEqual(precision<Perfect ? 7 : 8,c.Kills);
+            }
+        }
+
+        [Test]
+        public void GoldEndOfTheStripMatchesThePerfectReversal()
+        {
+            foreach (float precision in new[]{.02f,Perfect-.02f,Perfect+.02f,.95f})
+            {
+                var c=BoarWave();
+                var e=c.Attacker;
+                for (int i=0;i<1300 && e.RushPrecision<precision;i++) c.Advance(1f/600,false);
+                Assert.IsTrue(e.InReach);
+                Assert.AreEqual(precision>=Perfect,e.RushPrecision>=Perfect);
+                Assert.IsTrue(c.Play(0));
+                Assert.AreEqual(e.RushPrecision,c.Shots.Last().Precision);
+                c.Advance(.16f,false);
+                Assert.AreEqual(precision>=Perfect ? 1 : 0,c.Events.Single(ev=>ev.effect==Effect.Reverse).amount);
+            }
         }
 
         [Test]

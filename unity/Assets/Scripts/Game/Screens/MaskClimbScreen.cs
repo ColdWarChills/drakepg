@@ -323,11 +323,11 @@ namespace Drakepg
             if (foe.Aimed || foe.Impact>0) return "A collision carries the mask’s power through the pack";
             if (foe.Rushing)
             {
-                if (foe.InReach && group) return "Click a lit group now to throw it back!";
+                if (foe.InReach && group) return "Click a lit group to throw it back. Gold hits harder!";
                 if (Run.Guard>0) return "Braced";
                 if (foe.InReach) return Run.Rest>0 ? "Defend is recovering" : "Press Space to block the charge";
-                return group ? "When it reaches the gold strip, click a pair or triple. A later hit throws farther." :
-                    "No pair yet. Press Space when it reaches the gold strip.";
+                return group ? "Play a pair or triple when the diamond enters the strip. Aim for the gold end." :
+                    "No pair yet. Press Space when the diamond enters the strip.";
             }
             if (!group && (foe.Airborne || Run.Lifting)) return "Join matching masks to set up a smash";
             if (Rising) return "Watch the leader rise. Wait for the masks to turn gold.";

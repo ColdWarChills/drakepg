@@ -93,3 +93,52 @@ In the 120 Hz simulation on seed 12, J blocked at 16.30 seconds on the final flo
 I tested a single Fire shot against a healthy enemy already winding up, at three masses (1, 1.38 and 2.4) and the eleven frame rates above. In each trial the script blocked on the first cue and checked that a parry followed. I swept 145 starting wind-ups from 0 to 1.44 seconds. A closer sweep from 1.252 to 1.262 seconds in 0.1 ms increments found 429 false cues out of 3,333 attempts. The original prediction missed ties because shots move on the tick their wait ends and resolve before the swing. K now checks the actual tick order for close calls. The final wide sweep, close sweep and close sweep with focus held passed all 11,451 attempts. This leaves changes of focus during the race and stray shots from other creatures outside the test.
 
 K averaged 149.8 FPS at the normal cap in the editor, with 95% of frames within 9.05 ms and 99% within 10.22 ms. One of 3,629 frames took 35.10 ms. The climb update accounted for 0.43 ms of that frame. Uncapped, K averaged 205.8 FPS. The second summon still peaked at 0.69 ms using the method above.
+
+## When to send the boar back
+
+[Watch four versions of the charge, then the same pair played twice](../review/entries/2026-12-18_1437_catch-the-charge-at-the-gold-end.json). The first five seconds show seed 12 at half speed. The original footage comes from I, which has the same charge as K. The second half shows seed 2 at normal speed. The player gets a pair of Necromancer masks and the game draws the same next masks in both fights.
+
+| Version | Response | Clarity | Weight | Frame pacing | Mean / 10 |
+|---|---:|---:|---:|---:|---:|
+| K · White line | 7 | 6 | 6 | 8 | 6.8 |
+| L · Lower stance | 8 | 7 | 8 | 8 | 7.8 |
+| M · Diamond | 9 | 8 | 8 | 8 | 8.3 |
+| N · Gold finish | 9 | 9 | 9 | 8 | 8.8 |
+
+**Keep N.** In L the boar crouches and pushes away from the ground, with the steps spaced by distance. Its shorter label clears the next health bar. M won the first comparison. I could track the diamond above the masks, though I had trouble distinguishing the two oranges. In N the end stays yellow with dark arrows, and the diamond grows as it crosses that boundary. The shot follows the compressed body. The boar carries its forward lean into the impact and springs back.
+
+The 440 ms reversal window is unchanged. The last 36% of the distance takes about 174 ms in game time. The first floor slows the charge to 66% speed, so the gold segment takes about 263 ms on screen before any manual slow motion. Force increases continuously. The gold boundary uses the same constant as the PERFECT result. Clicking anywhere in the strip still works.
+
+### Does waiting help?
+
+I tried seeds 1 through 512. The first two clicks were a single Fire mask and the first group at 0.76 seconds. At the start of the second wave, 342 hands had a pair on the left and 170 had a triple. I gave each policy 3.8 game seconds from the start of that wave, stopping early at the break. I checked the strip every 5 ms. The repeated-click policy spent the largest available group every 200 ms, breaking ties to the left and using singles when necessary. No run used the shield or manual slow motion.
+
+| Play | All four down by cutoff | Health still full | Mean plays | Mean masks left |
+|---|---:|---:|---:|---:|
+| First group immediately | 0 / 512 | 0 / 512 | 1 | 7.67 |
+| First group as the strip opens | 170 / 512 | 512 / 512 | 1 | 7.34 |
+| First group 65% through the strip | 170 / 512 | 512 / 512 | 1 | 7.34 |
+| First group 95% through the strip | 512 / 512 | 512 / 512 | 1 | 7.67 |
+| Largest group repeatedly | 263 / 512 | 512 / 512 | 6.59 | 0.38 |
+
+On seed 2 the early throw left the boar with 29 health after the first volley from the two summoned spirits. A second volley finished it. The late throw dealt 138 on contact and the first volley cleared the wave. The real gain here is keeping a hand for the next fight. Repeated clicking still got through the test interval without losing health. These results cover one wave and one opening. A human playtest is still needed to tell whether the reward is clear enough to change that habit.
+
+To reproduce the last two clips, start fresh on seed 2 before each call. Use `MaskClimbDrive.Record(folder,316,false,60,true,.02f)` and repeat in a separate folder with `.95f`. The driver skips saving the setup frames. Both runs use the regular Play action.
+
+### How smooth was the charge?
+
+I recorded frame intervals separately from the clips, in the same editor and at the same resolution as before. After one warm-up I measured three replays per variant and five for the final version.
+
+| Version | Frames | Average FPS | p95 / p99 | Worst frame |
+|---|---:|---:|---:|---:|
+| K rerun | 3,627 | 149.8 | 9.11 / 10.21 ms | 38.07 ms |
+| L | 3,629 | 149.8 | 8.99 / 10.20 ms | 27.63 ms |
+| M | 3,628 | 149.9 | 8.88 / 10.09 ms | 36.46 ms |
+| N | 6,051 | 149.8 | 9.24 / 10.27 ms | 45.23 ms |
+| N uncapped | 4,977 | 205.7 | 5.92 / 6.65 ms | 35.80 ms |
+
+The four variants are close enough that I gave them the same pacing score. At the normal cap 6,050 of N’s 6,051 frames finished within 16.67 ms. The median peak climb update for the second summon stayed at 0.68 ms. These are editor frame intervals. Displayed standalone performance remains unverified.
+
+The benchmark now records the time before the climb update and the change in the collection count each frame. Including an initial five replays of K, all seven intervals over 16.67 ms coincided with a garbage collection. Five stalled before the climb update and two after it. In N’s 45.23 ms frame, 39.91 ms elapsed before the update and the update took 0.49 ms. This narrows the search. It does not identify which code allocated the memory or separate editor work from player work.
+
+All 21 focused Unity tests passed. A separate rules sweep checked the gold frames and the first frame after the charge over 11 frame rates, 20 offsets per rate and both normal and slowed time. All 24,096 attempts matched the reversal cue. Seed 12 completed all four floors at both 60 and 120 FPS with full health, nine smashes, four reversals and three counters.
