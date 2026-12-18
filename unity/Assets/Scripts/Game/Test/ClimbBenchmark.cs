@@ -19,6 +19,28 @@ namespace Drakepg
         static bool active;
         static long began;
         static double tickMs;
+#if DRAKEPG_SELFTEST && !UNITY_EDITOR
+        // Test player only. -climb -measure-climb <fresh.csv> [frame cap] [repeat count]
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static async void PlayerTest()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args,"-measure-climb");
+            if (i<0 || i+1>=args.Length || Array.IndexOf(args,"-climb")<0) return;
+            int cap=0, repeats=3;
+            if (i+2<args.Length && int.TryParse(args[i+2],out int rate)) cap=Mathf.Clamp(rate,-1,360);
+            if (i+3<args.Length && int.TryParse(args[i+3],out int runs)) repeats=Mathf.Clamp(runs,1,12);
+            Application.runInBackground=true;
+            double until=Time.realtimeSinceStartupAsDouble+180;
+            while (!(GameRoot.I?.Screen is MaskClimbScreen) && Time.realtimeSinceStartupAsDouble<until)
+                await System.Threading.Tasks.Task.Yield();
+            var start=Start(args[i+1],repeats,cap);
+            UnityEngine.Debug.Log("Climb benchmark starting. "+start);
+            while (active && Time.realtimeSinceStartupAsDouble<until) await System.Threading.Tasks.Task.Delay(500);
+            UnityEngine.Debug.Log("Climb benchmark ending. "+Status);
+            Application.Quit(Status.StartsWith("Done ") ? 0 : 1);
+        }
+#endif
         struct Frame
         {
             public int Pass, Wave, Kills;

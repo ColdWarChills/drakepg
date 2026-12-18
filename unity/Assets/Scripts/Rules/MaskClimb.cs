@@ -43,6 +43,7 @@ namespace Drakepg.Rules
         {
             public int Id, Source, Hp, Full;
             public bool Boss, Cursed, Counter, Airborne, Aimed, Rushing;
+            public Ally Raised;
             public int Impact, Chain;
             public float LiftRest, HitStop;
             public float X, Speed, Mass, Velocity, Height, Lift, Burn, Tick, Winding, Recover;
@@ -71,7 +72,7 @@ namespace Drakepg.Rules
             public float Precision;
             public readonly HashSet<int> Struck = new HashSet<int>();
         }
-        public enum Effect { Hit, Blast, Death, Raise, Guarded, Hurt, Bump, Burn, Launch, Smash, Crash, Reverse }
+        public enum Effect { Hit, Blast, Death, Guarded, Hurt, Bump, Burn, Launch, Smash, Crash, Reverse }
         public readonly List<(Effect effect, Foe foe, int amount)> Events = new List<(Effect, Foe, int)>();
         public readonly List<Foe> Pack = new List<Foe>();
         public readonly List<Shot> Shots = new List<Shot>();
@@ -407,8 +408,8 @@ namespace Drakepg.Rules
                 Events.Add((Effect.Death, e, 0));
                 if (e.Cursed && Allies.Count < 2)
                 {
-                    Allies.Add(new Ally { Source = e.Source, Wait = .35f, Hits = 3 });
-                    Events.Add((Effect.Raise, e, 0));
+                    e.Raised = new Ally { Source = e.Source, Wait = .35f, Hits = 3 };
+                    Allies.Add(e.Raised);
                     if (Levels[Dead] >= 4) Health = Math.Min(100, Health + 7);
                 }
                 if (e.Burn <= 0 || Levels[Fire] < 2) continue;

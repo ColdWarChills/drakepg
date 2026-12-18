@@ -38,8 +38,40 @@ The test ran in the Unity 6.3 editor on the local RTX 5070 Ti at 2560 × 1440, w
 | Original 120 | 1 | 119.9 | 10.11 ms | 11.11 ms | 1 / 1,011 |
 | Refined 150 | 3 | 149.9 | 8.58 ms | 9.27 ms | 2 / 3,631 |
 
-The climb now requests two frames per refresh on a slower display or one on a faster screen, bounded to 120–240 FPS, when the normal target is 60 and vertical sync is off. Leaving the climb restores the old target. This changes rendering and input sampling. The display still shows about 75 refreshes per second. There were occasional longer frames, including one at 24.58 ms on the new default. Uncapped results measure headroom on this machine. A standalone player and lower-end hardware still need checking.
+The climb now requests two frames per refresh on a slower display or one on a faster screen, bounded to 120–240 FPS, when the normal target is 60 and vertical sync is off. Leaving the climb restores the old target. This changes rendering and input sampling. The display still shows about 75 refreshes per second. There were occasional longer frames, including one at 24.58 ms on the new default. Uncapped results measure headroom on this machine. The second comparison below adds a Windows player check.
 
 ## Physics check
 
 With the earlier variable step, pressing the same masks at 0, 0.76 and 5.15 game seconds gave 372–378 damage on the first impact depending on frame rate. The charging boar could be 17 world units farther ahead. With fixed 1/600-second steps the first impact deals 379 and all eight impacts give identical damage and positions in the regression test at 24, 30, 50, 60, 75, 90, 120, 144, 165, 240 and 360 Hz. The actual time of a human click can still vary by one input frame.
+
+## A closer look at two collisions
+
+The first comparison missed two things in crowded fights. Watch the third hit of the opening throw, then the second time a cursed enemy switches sides. I graded these moments separately on how easy it is to follow the bodies, read the damage and tell what caused the summon. These scores are my visual judgments on the same recorded inputs at 60 FPS. Frame times are separate.
+
+| Trial | Score out of 10 | What I saw |
+|---|---:|---|
+| D · Winner of the first comparison | 6.5 | A falling body crosses the floor. The third number sits on the flash. A new ally appears across the room. |
+| E · Rotate around the torso | 7.5 | The live enemy stays in front. The number still blends into the sparks. |
+| F · Move the numbers | 8 | All three hits read in sequence. Two lightning bolts cross the next collision. |
+| G · Fly back | 8.5 | Reusing the actual creature makes the transfer clear. For a moment it almost disappears when it turns edge-on. |
+| H · Add the mask | 9 | The Necromancer face explains the flip. The second face crosses the first damage number. |
+| I · Two arcs | 9.3 | The second mask clears 247 on its way back. The two spirits still overlap a little on landing. |
+
+**Keep I.** The first spirit takes the short route. The next one flies over the damage from the first and both turn around before their first shot. The survivor eases into the empty position when its neighbour leaves. The same two creatures keep their art and animation rigs. Damage, attack timing, the two-ally limit and the number of shots are unchanged.
+
+## Frame pacing in the second comparison
+
+I reran D during this session because its uncapped frame rate changed considerably between sessions. Compare rows within this table. The first table above is from an earlier session. The method is the same. The peak update times below cover just the climb’s update, including its rendering commands. They leave out later UI layout, the rest of the engine and display presentation. For each of three replays I took the maximum update time in each interval and then the median of the three maxima. The intervals in game seconds were 2.72–2.81, 5.51–5.57 and 5.61–5.68.
+
+| At a 150 FPS target | Average FPS | p95 / p99 | Worst frame | Wave entry | First spirit | Second spirit |
+|---|---:|---:|---:|---:|---:|---:|
+| D rerun | 149.8 | 8.80 / 10.28 ms | 15.59 ms | 2.86 ms | 3.25 ms | 3.95 ms |
+| G | 149.8 | 8.90 / 10.24 ms | 41.37 ms | 0.92 ms | 0.61 ms | 0.64 ms |
+| H | 150.0 | 8.87 / 10.24 ms | 13.01 ms | 0.91 ms | 0.68 ms | 0.69 ms |
+| I | 149.8 | 8.98 / 10.16 ms | 37.07 ms | 0.87 ms | 0.68 ms | 0.69 ms |
+
+The new wave now builds one figure per frame while the rest are out of sight. The two summons no longer construct replacement creatures or draw lightning across the whole screen. Uncapped, D averaged 203.6 FPS, G averaged 205.5 and I averaged 205.7. The repeatable improvement is smaller spikes during those events. One of 3,628 frames in I at the default cap still took 37 ms. Only 0.30 ms of that was inside the climb update. The cause remains open.
+
+The separate Windows test player completed three repeats on each of D and I. Its hidden window ran thousands of updates per second with vertical sync on. Those numbers cannot measure displayed FPS. Use the player only as a second check of CPU work. Median peak update times in the same three intervals went from 1.07, 0.91 and 0.95 ms to 0.52, 0.42 and 0.42 ms. This was a local test build using a separate product name. In a self-test build only, launch with `-climb -measure-climb <fresh.csv> 0 3`. Displayed performance on a visible standalone window and slower GPUs is still unverified.
+
+Fifteen focused tests passed. The full 60 FPS replay on seed 12 won with 28 health. The 120 FPS bot lost on floor 4. In a separate trace of the same policy the 120 Hz bot spent two blocks while its own launch shot was still travelling. Both blocks expired during the resulting lift. The two runs had different input times and even different Ranger groups at 17.75 seconds. The fixed-input physics test still passes.

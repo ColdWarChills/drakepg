@@ -1,0 +1,28 @@
+{
+  "id": "2026-12-18_1356_bring-two-spirits-home",
+  "at": "2026-12-18T13:56:17",
+  "job": "Mask movement",
+  "kind": "visuals",
+  "title": "Bring two spirits home",
+  "line": "I can follow the same boar from the charge to my side. I prefer the second spirit taking the higher arc, although the two still overlap when they land.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-18_1356_bring-two-spirits-home/f0160.jpg",
+      "label": "Before the new knockout"
+    },
+    {
+      "src": "2026-12-18_1356_bring-two-spirits-home/f0160-2.jpg",
+      "label": "Same hit with the numbers pulled clear"
+    },
+    {
+      "src": "2026-12-18_1356_bring-two-spirits-home/f0458.jpg",
+      "label": "Equal arcs cross the first number"
+    },
+    {
+      "src": "2026-12-18_1356_bring-two-spirits-home/f0458-2.jpg",
+      "label": "Higher second arc"
+    }
+  ],
+  "clip": "2026-12-18_1356_bring-two-spirits-home/return.mp4"
+}

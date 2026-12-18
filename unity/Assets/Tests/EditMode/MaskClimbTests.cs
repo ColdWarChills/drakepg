@@ -172,6 +172,30 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void AChargeCanTurnOnlyTwoBodiesIntoAllies()
+        {
+            var c = new MaskClimb(12);
+            c.Play(2);
+            c.Advance(.76f,false);
+            c.Play(0);
+            c.Advance(4.39f,false);
+            c.Events.Clear();
+            Assert.IsTrue(c.Attacker.InReach);
+            Assert.IsTrue(c.Play(0));
+            c.Advance(1.7f,false);
+            var fallen = c.Events.Where(ev=>ev.effect==Effect.Death).Select(ev=>ev.foe).ToArray();
+            Assert.AreEqual(4,fallen.Length);
+            Assert.AreEqual(2,c.Allies.Count);
+            for (int i=0; i<2; i++)
+            {
+                Assert.AreSame(c.Allies[i],fallen[i].Raised);
+                Assert.AreEqual(fallen[i].Source,c.Allies[i].Source);
+            }
+            Assert.IsNull(fallen[2].Raised);
+            Assert.IsNull(fallen[3].Raised);
+        }
+
+        [Test]
         public void ChargeChecksTheClickEvenIfTheShotLandsInsideTheStrip()
         {
             var early = BoarWave();

@@ -45,10 +45,11 @@ namespace Drakepg
         static float HudX(float x) => Zoom*x;
         static float HudY(float y) => Ground + Zoom*(y-Ground);
         readonly Dictionary<Foe, Actor> actors = new Dictionary<Foe, Actor>();
-        readonly Dictionary<Ally, Figure> spirits = new Dictionary<Ally, Figure>();
+        readonly Dictionary<Ally, Spirit> spirits = new Dictionary<Ally, Spirit>();
         readonly Dictionary<Shot, Transform> bolts = new Dictionary<Shot, Transform>();
         readonly List<Shot> expired = new List<Shot>();
         readonly List<Ally> faded = new List<Ally>();
+        readonly List<DamageNumber> numbers = new List<DamageNumber>();
         Figure hero;
         DollHero doll;
         Color light;
@@ -150,6 +151,7 @@ namespace Drakepg
         {
             foreach (var ev in Run.Events) React(ev.effect,ev.foe,ev.amount);
             Run.Events.Clear();
+            foreach (var number in numbers) if (number.Active) number.Step(dt);
             if (announce != null)
             {
                 shout -= dt;
@@ -178,7 +180,22 @@ namespace Drakepg
                 lane.style.backgroundColor = Run.Attacker.InReach ? Design.Hex(0xc46111) : Design.Hex(0x51331c);
                 footMarker.style.left = HudX(Run.Attacker.X)-4;
             }
-            foreach (var e in Run.Pack) Pose(e,dt);
+            // Spread construction over the entrance while the back ranks are still offscreen.
+            bool built=false;
+            float arrival=Mathf.Clamp01(Run.Break/Entrance);
+            float slide=arrival>0 && Run.Pack.Count>0 ? arrival*arrival*(Edge+150-Run.Pack[0].X) : 0;
+            foreach (var e in Run.Pack)
+            {
+                float x=e.X+slide;
+                if (!actors.TryGetValue(e,out var actor))
+                {
+                    if (built && arrival>0 && x>Edge+160) break;
+                    actors[e]=actor=SpawnActor(e);
+                    built=true;
+                }
+                else if (dt<=0) continue;
+                Pose(e,actor,dt,arrival,x);
+            }
             Allies(dt);
             bool fighting = Run.State == Phase.Fighting;
             foreach (var s in Run.Shots)
@@ -225,18 +242,14 @@ namespace Drakepg
                 Status=Ui.Text(bar,46,-15,"",15,Cream,true,.5f,.5f,130,true,TextAnchor.MiddleCenter) };
         }
 
-        void Pose(Foe e,float dt)
+        void Pose(Foe e,Actor a,float dt,float arrival,float stageX)
         {
-            if (!actors.TryGetValue(e,out var a)) actors[e]=a=SpawnActor(e);
             Figure f = a.Fig;
             a.Hurt = Mathf.Max(0,a.Hurt-dt*5);
             a.Strike = Mathf.Max(0,a.Strike-dt*3);
             float progress = e.Airborne ? 0 : e.Winding / Windup;
             float gather = Mathf.SmoothStep(0,1,progress*1.3f);
             float leap = Mathf.Sin(a.Strike*Mathf.PI);
-            // Slide the formation in together so the last few enemies never stack up on the right.
-            float arrival = Mathf.Clamp01(Run.Break/Entrance);
-            float stageX = e.X + arrival*arrival*(Edge+150-Run.Pack[0].X);
             float travel = Mathf.Max(0,a.PreviousX-stageX);
             float speed = dt>0 ? Mathf.Clamp01(travel/dt/95) : 0;
             float hop = Mathf.Abs(Mathf.Sin(stageX*.032f + e.Id))*speed*(5+arrival*10);
@@ -306,26 +319,88 @@ namespace Drakepg
             a.Status.style.unityTextOutlineColor = Ink;
         }
 
+        sealed class Spirit
+        {
+            public readonly Figure Fig;
+            readonly Vector2 start;
+            readonly Vector3 offset;
+            readonly float angle, size, target;
+            readonly ClimbMask mask;
+            Spring formation;
+            float age, arc;
+
+            public Spirit(Figure fig,VisualElement layer=null)
+            {
+                Fig=fig;
+                start=fig.Feet;
+                size=fig.transform.localScale.y;
+                offset=fig.ArtRoot.localPosition;
+                angle=Mathf.DeltaAngle(0,fig.ArtRoot.localEulerAngles.z);
+                target=Mathf.Min(.65f*(float)fig.Look.Scale,94/fig.DrawnHeight);
+                fig.SetLight(Color.white);
+                fig.SetTint(new Color(.82f,.66f,1.45f));
+                fig.SetAlpha(.82f);
+                fig.SetFacing(1);
+                if (layer==null)
+                {
+                    fig.transform.localScale=new Vector3(target,target,1);
+                    age=1;
+                }
+                else mask=new ClimbMask(layer,-31,-31,62,Dead);
+            }
+
+            public void Pose(float dt,int slot,float wait)
+            {
+                const float flight=.28f;
+                if (arc==0)
+                {
+                    // The second return goes over the first spirit and its damage number.
+                    arc=112+slot*64;
+                    formation.Offset=slot;
+                }
+                float previous=age;
+                age+=dt;
+                float strike=Mathf.Clamp01((wait-1.04f)*4);
+                float place=formation.Step(dt,slot,24,.76f);
+                float x=279+place*65+strike*18, y=Ground+12-place*9;
+                if (previous<flight+.105f)
+                {
+                    // Flip over in flight and spring up into the first cast at .35 s.
+                    float t=Mathf.Clamp01(age/flight), arch=4*t*(1-t);
+                    float stretch=1-.18f*Mathf.Sin(Mathf.Clamp01((age-flight)/.105f)*Mathf.PI);
+                    float scale=Mathf.Lerp(size,target,Mathf.SmoothStep(0,1,t));
+                    float face=Mathf.Clamp((t-.36f)*8,-1,1);
+                    Fig.transform.localScale=new Vector3(scale*face/stretch,scale*stretch,1);
+                    x=Mathf.Lerp(start.x,x,t);
+                    y=Mathf.Lerp(start.y,y,t)-arc*arch;
+                    Fig.ArtRoot.localPosition=offset*(1-t);
+                    Fig.ArtRoot.localRotation=Quaternion.Euler(0,0,angle*(1-t)+24*arch);
+                    // The Necromancer face bridges the instant the paper is edge-on.
+                    if (t<.77f)
+                    {
+                        float pulse=Mathf.Sin(t*Mathf.PI/.77f);
+                        mask.style.translate=new Translate(HudX(x),HudY(y-Fig.TopY*.52f));
+                        mask.style.scale=new Scale(Vector3.one*pulse);
+                        mask.style.opacity=Mathf.Min(1,1.5f*pulse);
+                    }
+                    else if (mask.parent!=null) mask.RemoveFromHierarchy();
+                }
+                Fig.SetFeet(x,y);
+                Fig.Monster?.Pose(dt,0,Fig.TopY,Mathf.Clamp01(1-wait*3),strike,0,true);
+            }
+        }
+
         void Allies(float dt)
         {
             int i = 0;
             foreach (var a in Run.Allies)
             {
-                if (!spirits.TryGetValue(a,out var fig))
-                {
-                    fig = Figure.Create(World,0,0,Monster(a.Source).Look);
-                    fig.SetScale(Mathf.Min(.65f,94/fig.TopY));
-                    fig.SetTint(new Color(.82f,.66f,1.45f));
-                    fig.SetAlpha(.82f);
-                    spirits[a] = fig;
-                }
-                float strike = Mathf.Clamp01((a.Wait-1.04f)*4);
-                fig.SetFeet(279+i*65+strike*18,Ground+12-i*9);
-                fig.Monster?.Pose(dt,0,fig.TopY,Mathf.Clamp01(1-a.Wait*3),strike,0,true);
-                i++;
+                if (!spirits.TryGetValue(a,out var spirit))
+                    spirits[a]=spirit=new Spirit(Figure.Create(World,0,0,Monster(a.Source).Look));
+                spirit.Pose(dt,i++,a.Wait);
             }
             foreach (var p in spirits) if (!Run.Allies.Contains(p.Key)) faded.Add(p.Key);
-            foreach (var a in faded) { Object.Destroy(spirits[a].gameObject); spirits.Remove(a); }
+            foreach (var a in faded) { Object.Destroy(spirits[a].Fig.gameObject); spirits.Remove(a); }
             faded.Clear();
         }
 
@@ -376,34 +451,16 @@ namespace Drakepg
                     Fx.Shockwave(World,x,y,0xffb152,1.3f,.95f);
                     GameRoot.I.Kick(3,1);
                     break;
-                case Effect.Raise:
-                    Fx.Lightning(World,new Vector2(x,y),new Vector2(253,Ground-55),Tints[Dead],.63f);
-                    break;
                 case Effect.Death:
                     if (a==null) break;
                     actors.Remove(e);
                     a.Meter.RemoveFromHierarchy();
-                    var f = a.Fig;
-                    if (a.Shadow!=null) a.Shadow.gameObject.SetActive(false);
-                    float scale=f.transform.localScale.y;
-                    Vector2 origin=f.Feet;
-                    float angle=Mathf.DeltaAngle(0,f.ArtRoot.localEulerAngles.z);
-                    // The last measured velocity survives the collision. Keep the existing pose on
-                    // the first frame and let gravity pull the tumbling body back to the floor.
-                    float vx=105+Mathf.Min(245,a.LastVelocity*.18f);
-                    float vy=168+Mathf.Min(165,a.LastVelocity*.14f);
-                    float duration=(vy+Mathf.Sqrt(vy*vy+2*1850*a.LastHeight))/1850;
-                    float spin=125+vx*.64f;
-                    Anim.Float(0,1,duration,u=>
+                    if (e.Raised!=null)
                     {
-                        if (f==null) return;
-                        float t=duration*u;
-                        f.SetFeet(origin.x+vx*t,origin.y+t*(925*t-vy));
-                        f.ArtRoot.localRotation=Quaternion.Euler(0,0,angle+spin*t);
-                        float size=scale*(1-.38f*u*u);
-                        f.transform.localScale=new Vector3(-size,size,1);
-                        f.SetAlpha(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.16f,1,u)));
-                    }, Ease.Linear).OnComplete(()=> { if (f!=null) Object.Destroy(f.gameObject); });
+                        if (a.Shadow!=null) a.Shadow.gameObject.SetActive(false);
+                        spirits[e.Raised]=new Spirit(a.Fig,bars);
+                    }
+                    else Knockout(a,e.Id);
                     break;
                 default:
                     if (a!=null && effect!=Effect.Burn)
@@ -429,10 +486,98 @@ namespace Drakepg
                         if (bump) Fx.Shockwave(World,x,y,0xffdf8d,1.15f,.78f);
                         Sfx.Play("hit");
                     }
-                    Ui.FloatText(HudX(x),HudY(y),amount.ToString(),bump ? Brass : e.Burn>0 ? Design.Hex(0xffc478) : Cream,
-                        effect==Effect.Burn ? 17 : bump ? 31 : 26);
+                    Damage(HudX(x),HudY(y),amount,bump,effect==Effect.Burn,e.Burn>0);
                     break;
             }
+        }
+
+        // Move damage away from the contact, leaving the flash and the next target clear.
+        // Keep the labels on this screen and move by translation without laying out the UI again.
+        sealed class DamageNumber
+        {
+            public readonly Label Text;
+            public float X, Y, Age;
+            public bool Active;
+
+            public DamageNumber(VisualElement parent)
+            {
+                Text=Ui.Text(null,-48,-24,"",26,Cream,true,align:TextAnchor.MiddleCenter);
+                Text.usageHints=UsageHints.DynamicTransform;
+                Ui.Size(Text,96,48);
+                Text.style.unityTextOutlineWidth=.85f;
+                Text.style.unityTextOutlineColor=Ink;
+                parent.Add(Text);
+            }
+
+            public void Step(float dt)
+            {
+                Age+=dt;
+                if (Age>=.78f) { Active=false; Show(Text,false); return; }
+                float pop=Age<.07f ? Mathf.Lerp(.64f,1.14f,Age/.07f) : Mathf.Lerp(1.14f,1,(Age-.07f)/.10f);
+                Text.style.scale=new Scale(Vector3.one*pop);
+                Text.style.translate=new Translate(X-24*Age,Y-Age*(152-121*Age));
+                Text.style.opacity=Mathf.Clamp01((.78f-Age)*4);
+            }
+        }
+
+        void Damage(float x,float y,int amount,bool bump,bool burn,bool burning)
+        {
+            x-=bump ? 53 : 34;
+            y=Mathf.Max(292,y-(bump ? 32 : 16));
+            DamageNumber free=null;
+            foreach (var other in numbers)
+            {
+                if (!other.Active) free=other;
+                else if (Mathf.Abs(other.X-x)<58 && Mathf.Abs(other.Y-y)<31 && other.Age<.45f)
+                    y+=34;
+            }
+            if (free==null) numbers.Add(free=new DamageNumber(Root));
+            free.X=x;
+            free.Y=Mathf.Min(504,y);
+            free.Age=0;
+            free.Active=true;
+            free.Text.text=amount.ToString();
+            free.Text.style.color=bump ? Brass : burning ? Design.Hex(0xffc478) : Cream;
+            free.Text.style.fontSize=burn ? 18 : bump ? 31 : 26;
+            Show(free.Text,true);
+        }
+
+        static void Knockout(Actor a,int id)
+        {
+            var f=a.Fig;
+            if (a.Shadow!=null) a.Shadow.gameObject.SetActive(false);
+            float scale=f.transform.localScale.y, unit=Design.PixelsPerUnit*scale;
+            float halfH=f.TopY*.48f, halfW=f.DrawnWidth*scale*.43f;
+            // Preserve the last pose, including any spring offset. The art faces left and
+            // the stage measures Y downwards, so both axes flip going from local to stage.
+            Vector2 start=f.Feet;
+            float angle=Mathf.DeltaAngle(0,f.ArtRoot.localEulerAngles.z);
+            start.x+=halfH*Mathf.Sin(angle*Mathf.Deg2Rad)-unit*f.ArtRoot.localPosition.x;
+            start.y-=halfH*Mathf.Cos(angle*Mathf.Deg2Rad)+unit*f.ArtRoot.localPosition.y;
+            float floor=Ground-id%3*9;
+            const float gravity=1850;
+            float vx=84+Mathf.Min(166,a.LastVelocity*.15f);
+            float vy=156+Mathf.Min(204,a.LastVelocity*.18f);
+            float duration=(vy+Mathf.Sqrt(vy*vy+2*gravity*Mathf.Max(0,floor-start.y-halfH)))/gravity;
+            float spin=125+vx*.85f;
+            int order=Design.Depth(Ground)-100-id;
+            f.Order=order;
+            Anim.Float(0,1,duration,u=>
+            {
+                if (f==null) return;
+                float t=duration*u, turn=angle+spin*t;
+                float sin=Mathf.Sin(turn*Mathf.Deg2Rad), cos=Mathf.Cos(turn*Mathf.Deg2Rad);
+                float shrink=1-.31f*u*u;
+                // Project the rotating body's ellipse onto the floor. A broad creature
+                // landing sideways needs more clearance than a slim one.
+                float extent=Mathf.Sqrt(halfH*halfH*cos*cos+halfW*halfW*sin*sin)*shrink;
+                float y=Mathf.Min(floor-extent,start.y+t*(.5f*gravity*t-vy));
+                f.transform.position=Design.World(start.x+vx*t,y);
+                f.ArtRoot.localPosition=new Vector3(sin,-cos,0)*(halfH/unit);
+                f.ArtRoot.localRotation=Quaternion.Euler(0,0,turn);
+                f.transform.localScale=new Vector3(-scale*shrink,scale*shrink,1);
+                f.SetAlpha(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.12f,1,u)));
+            }, Ease.Linear).OnComplete(()=> { if (f!=null) Object.Destroy(f.gameObject); });
         }
     }
 }
