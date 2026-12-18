@@ -1,0 +1,66 @@
+{
+  "id": "2026-12-18_0931_three-ways-to-take-a-hit",
+  "at": "2026-12-18T09:31:49",
+  "job": "Mask movement",
+  "kind": "tests",
+  "title": "Three ways to take a hit",
+  "line": "I picked B. The next enemy has already started moving while C is still holding the previous hit. Ratings are mine. FPS comes from separate uncapped editor runs.",
+  "state": "built",
+  "clip": "2026-12-18_0931_three-ways-to-take-a-hit/compare-motion.mp4",
+  "table": {
+    "columns": [
+      "Version",
+      "Response",
+      "Clarity",
+      "Weight",
+      "Frame pacing",
+      "Mean / 10"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-18_0931_three-ways-to-take-a-hit#a-original",
+        "cells": [
+          "A · Original",
+          "7",
+          "6",
+          "6",
+          "8",
+          "6.8"
+        ]
+      },
+      {
+        "id": "2026-12-18_0931_three-ways-to-take-a-hit#b-quick-recovery",
+        "cells": [
+          "B · Quick recovery",
+          "9",
+          "7",
+          "8",
+          "9",
+          "8.3"
+        ]
+      },
+      {
+        "id": "2026-12-18_0931_three-ways-to-take-a-hit#c-long-rebound",
+        "cells": [
+          "C · Long rebound",
+          "7",
+          "7",
+          "8",
+          "9",
+          "7.8"
+        ]
+      },
+      {
+        "id": "2026-12-18_0931_three-ways-to-take-a-hit#b-refined-clear-impacts",
+        "cells": [
+          "B refined · Clear impacts",
+          "9",
+          "9",
+          "9",
+          "9",
+          "9.0"
+        ]
+      }
+    ]
+  }
+}

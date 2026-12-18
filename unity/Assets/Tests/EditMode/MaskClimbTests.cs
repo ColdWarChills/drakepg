@@ -144,6 +144,34 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void SameClicksKeepDamageAndLandingPointsAcrossFrameRates()
+        {
+            (int damage,float x)[] Replay(int rate)
+            {
+                var c = new MaskClimb(12);
+                void Wait(float duration)
+                {
+                    int frames=(int)(duration*rate);
+                    for(int i=0;i<frames;i++) c.Advance(1f/rate,false);
+                    c.Advance(duration-frames/(float)rate,false);
+                }
+                c.Play(2);
+                Wait(.76f);
+                c.Play(0);
+                Wait(4.39f);
+                Assert.IsTrue(c.Attacker.InReach);
+                c.Play(0);
+                Wait(1.7f);
+                Assert.AreEqual(8,c.Kills);
+                return c.Events.Where(ev=>ev.effect==Effect.Crash).Select(ev=>(ev.amount,ev.foe.X)).ToArray();
+            }
+            var expected=Replay(60);
+            Assert.AreEqual(8,expected.Length);
+            foreach(int rate in new[]{24,30,50,75,90,120,144,165,240,360})
+                CollectionAssert.AreEqual(expected,Replay(rate),$"{rate} Hz");
+        }
+
+        [Test]
         public void ChargeChecksTheClickEvenIfTheShotLandsInsideTheStrip()
         {
             var early = BoarWave();

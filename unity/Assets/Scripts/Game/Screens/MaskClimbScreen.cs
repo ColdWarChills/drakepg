@@ -37,11 +37,23 @@ namespace Drakepg
         bool paused;
         float messageTime, linger, impactSlow;
         int hover = -1;
-        string message;
+        string message, hoverHint;
+        int shownHP=-1, shownKills=-1, shownSecond=-1, shownWave=-1;
+        int shownCount=-1, shownHover=-1;
+        bool shownGold, shownOpening, hasGroup, hasSingle;
+        float slideTime;
+        int priorRate;
         public MaskClimbScreen(MaskClimb run = null) { Run = run ?? new MaskClimb(Environment.TickCount); }
 
         public override void Enter()
         {
+            priorRate=Application.targetFrameRate;
+            if (priorRate==60 && QualitySettings.vSyncCount==0)
+            {
+                int refresh=Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
+                // Two opportunities for input per refresh on a slower display. Bound GPU work.
+                Application.targetFrameRate=Mathf.Clamp(refresh<100 ? 2*refresh : refresh,120,240);
+            }
             Root.AddToClassList(FeltPass.Keep);
             // Right mouse is reserved for slow motion, including when held over a button.
             Root.RegisterCallback<PointerDownEvent>(e => { if (e.button != 0) e.StopPropagation(); }, TrickleDown.TrickleDown);
@@ -155,6 +167,7 @@ namespace Drakepg
             bool early = size>1 && Rising;
             bool tooFar = size>1 && Run.Attacker?.Rushing==true && !Run.Attacker.InReach && !Run.Attacker.Aimed;
             if (!Run.Play(slot)) return;
+            shownCount = -1;
             Cast(kind,size);
             if (early || tooFar)
             {
@@ -180,14 +193,30 @@ namespace Drakepg
         static void Show(VisualElement e, bool on) => e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
         void Sync(float dt)
         {
-            hpText.text = Run.Health + " / 100";
-            hp.style.width = 266*Run.Health/100f;
+            if (shownHP!=Run.Health)
+            {
+                shownHP=Run.Health;
+                hpText.text = shownHP + " / 100";
+                hp.style.width = 266*shownHP/100f;
+            }
             focus.style.width = 266*Run.Focus/MaxFocus;
             draw.style.width = (Slots*93-6)*Run.DrawProgress;
-            left.text = $"{Run.Kills} / {Run.Total} defeated";
-            clock.text = $"{(int)Run.Time/60}:{(int)Run.Time%60:00}";
+            if (shownKills!=Run.Kills)
+            {
+                shownKills=Run.Kills;
+                left.text = $"{shownKills} / {Run.Total} defeated";
+            }
+            if (shownSecond!=(int)Run.Time)
+            {
+                shownSecond=(int)Run.Time;
+                clock.text = $"{shownSecond/60}:{shownSecond%60:00}";
+            }
             next.Kind = Run.Next;
-            wave.text = $"FLOOR  {Run.Floor} / {Last}      ·      WAVE  {Run.Wave} / {Waves}";
+            if(shownWave!=Run.Wave)
+            {
+                shownWave=Run.Wave;
+                wave.text = $"FLOOR  {Run.Floor} / {Last}      ·      WAVE  {shownWave} / {Waves}";
+            }
             var foe = Run.Attacker;
             bool gap = Run.Break > 0;
             bool flight = foe?.Airborne == true && !foe.Aimed;
@@ -208,9 +237,36 @@ namespace Drakepg
             guardText.text = gap ? "Resting" : Run.Guard > 0 ? "Braced" : Run.Rest > 0 ? $"Ready in {Run.Rest:0.0}" : "Defend";
             guard.style.backgroundColor = Run.Guard > 0 ? Design.Hex(0x27776b) : ready ? Design.Hex(0xaf4f2c) : Design.Hex(0x34434c);
             guard.style.opacity = gap ? .5f : 1;
-            string hint = null;
-            bool hasGroup = false, hasSingle = false;
             bool opening = Run.State == Phase.Waiting && Run.Floor == 1;
+            if (shownCount!=Run.Row.Count || shownOpening!=opening || shownGold!=gold || shownHover!=hover)
+                RefreshRow(opening,gold);
+            if (slideTime>0 && dt>0)
+            {
+                slideTime -= dt;
+                for(int i=0; i<Run.Row.Count; i++)
+                {
+                    var offset = tiles[i].style.translate.value;
+                    if(offset.x.value>0)
+                        tiles[i].style.translate = new Translate(Mathf.Max(0,offset.x.value-145*dt),offset.y.value);
+                }
+            }
+            messageTime -= dt;
+            windText.text = gap ? $"Wave {Run.Wave+1} in {Mathf.Max(.1f,Run.Break):0.0} s" :
+                flight ? !hasGroup ? "No pair yet" : gold ? "SMASH  ·  Click a lit group" : Rising ? "Wait for gold" : "Too late" :
+                Run.Guard > 0 ? "Braced" : ready ? "Defend now!" : "Block in the gold zone";
+            windText.style.color = gold ? Brass : Cream;
+            help.style.color = gold ? Brass : Cream;
+            help.text = Prompt(hasSingle,hasGroup,hoverHint);
+        }
+
+        void RefreshRow(bool opening, bool gold)
+        {
+            shownCount=Run.Row.Count;
+            shownOpening=opening;
+            shownHover=hover;
+            shownGold=gold;
+            hasGroup=hasSingle=false;
+            hoverHint=null;
             for (int i=0; i<Slots; i++)
             {
                 bool on = i < Run.Row.Count;
@@ -227,14 +283,15 @@ namespace Drakepg
                 bool hot = hover >= first && hover < first+n;
                 bool bridge = Run.Bridges(first,n);
                 if (hot)
-                    hint = bridge ? $"Play {Names[t.Kind]} to join and empower {Names[Run.Row[first-1].Kind]}" :
+                    hoverHint = bridge ? $"Play {Names[t.Kind]} to join and empower {Names[Run.Row[first-1].Kind]}" :
                         Names[t.Kind]+"   ×"+n+"     "+Descriptions[t.Kind,0];
                 if (lastKinds[i]!=t.Kind)
                 {
                     tile.style.translate = new Translate(14,0);
+                    slideTime=.11f;
                     lastKinds[i]=masks[i].Kind=t.Kind;
                 }
-                var offset = Mathf.Max(0,tile.style.translate.value.x.value - 145*dt);
+                float offset = tile.style.translate.value.x.value;
                 tile.style.translate = new Translate(offset, smash ? -8 : hot || (opening && i==2) ? -5 : 0);
                 tile.style.backgroundColor = Color.Lerp(Design.Hex(Darks[t.Kind]),smash ? Brass : Cream,smash ? .42f : hot ? .19f : 0);
                 bool accent = smash || (opening && i == 2);
@@ -245,13 +302,6 @@ namespace Drakepg
                 Show(badge[i],marks>0);
                 Show(extra[i],marks>1);
             }
-            messageTime -= dt;
-            windText.text = gap ? $"Wave {Run.Wave+1} in {Mathf.Max(.1f,Run.Break):0.0} s" :
-                flight ? !hasGroup ? "No pair yet" : gold ? "SMASH  ·  Click a lit group" : Rising ? "Wait for gold" : "Too late" :
-                Run.Guard > 0 ? "Braced" : ready ? "Defend now!" : "Block in the gold zone";
-            windText.style.color = gold ? Brass : Cream;
-            help.style.color = gold ? Brass : Cream;
-            help.text = Prompt(hasSingle,hasGroup,hint);
         }
 
         string Prompt(bool single, bool group, string hoverHint)
@@ -288,6 +338,9 @@ namespace Drakepg
             var keys = Keyboard.current;
             if (keys != null && keys.escapeKey.wasPressedThisFrame) Pause();
             if (paused || overlay != null) return;
+#if UNITY_EDITOR || DRAKEPG_SELFTEST
+            ClimbBenchmark.BeginTick();
+#endif
             if (keys != null && keys.spaceKey.wasPressedThisFrame) DefendNow();
             float before = Run.Time;
             bool teach = Run.Floor == 1 && Run.Wave == 1 && Run.Attacker?.Airborne == true && !Run.Attacker.Aimed;
@@ -298,9 +351,12 @@ namespace Drakepg
             float step = Run.Time - before;
             bool ended = Run.State != Phase.Fighting && Run.State != Phase.Waiting;
             Anim.TimeScale = ended ? 1 : rate*(Run.Slowing ? .25f : 1);
-            Paint(step > 0 ? step : dt);
+            Paint(Run.State == Phase.Fighting ? step : dt);
             Sync(dt);
             if (ended && (linger += dt) >= .78f) Result();
+#if UNITY_EDITOR || DRAKEPG_SELFTEST
+            ClimbBenchmark.EndTick();
+#endif
         }
 
         public void Choose(int kind)
@@ -370,6 +426,10 @@ namespace Drakepg
             }
         }
 
-        public override void Exit() { Anim.TimeScale = 1; }
+        public override void Exit()
+        {
+            Anim.TimeScale = 1;
+            Application.targetFrameRate=priorRate;
+        }
     }
 }

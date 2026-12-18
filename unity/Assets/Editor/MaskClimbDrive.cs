@@ -11,15 +11,15 @@ namespace Drakepg.EditorTools
     {
         public static string Status = "Idle";
         static bool active;
-        public static string Record(string folder, int frames = 0, bool earlyOpening = false)
+        public static string Record(string folder, int frames = 0, bool earlyOpening = false, int fps = 24, bool clipOnly = false)
         {
             if (active || !(GameRoot.I?.Screen is MaskClimbScreen)) return "Open the climb in Play first.";
             Directory.CreateDirectory(folder);
-            GameRoot.I.StartCoroutine(Loop(folder,frames,earlyOpening));
+            GameRoot.I.StartCoroutine(Loop(folder,frames,earlyOpening,Mathf.Clamp(fps,24,120),clipOnly));
             return Status;
         }
 
-        static IEnumerator Loop(string folder, int frames, bool earlyOpening)
+        static IEnumerator Loop(string folder, int frames, bool earlyOpening, int fps, bool clipOnly)
         {
             active = true;
             int oldRate = Time.captureFramerate, frame=0, floor=0;
@@ -29,12 +29,13 @@ namespace Drakepg.EditorTools
             var wait = new WaitForEndOfFrame();
             try
             {
-                Time.captureFramerate = 24;
+                Time.captureFramerate = fps;
                 Status = "Starting";
-                for (int tick=0;tick<6000;tick++)
+                for (int tick=0;tick<250*fps;tick++)
                 {
                     yield return wait;
                     if (!(GameRoot.I.Screen is MaskClimbScreen s)) { Status="Screen changed"; yield break; }
+                    if (clipOnly && frame>=frames) { Status="Clip complete. "+Status; yield break; }
                     var c=s.Run;
                     if (c.Floor!=floor)
                     {

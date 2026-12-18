@@ -31,7 +31,7 @@ namespace Drakepg.Rules
         public float Focus { get; private set; }
         public float Guard { get; private set; }
         public float Rest { get; private set; }
-        public float Time { get; private set; }
+        public float Time => (float)elapsed;
         public bool Slowing { get; private set; }
         public struct Tile
         {
@@ -81,11 +81,21 @@ namespace Drakepg.Rules
         public float DrawProgress => draw / DrawPeriod;
         public float DrawPeriod => .8f - .02f * (Floor-1);
         public Foe Attacker => Break > 0 || Pack.Count == 0 ? null : Pack[0];
-        public bool Lifting => Attacker?.CanLift == true && Shots.Exists(s => s.Launcher && s.X < Attacker.X);
+        public bool Lifting
+        {
+            get
+            {
+                var target = Attacker;
+                if (target?.CanLift != true) return false;
+                foreach (var s in Shots) if (s.Launcher && s.X < target.X) return true;
+                return false;
+            }
+        }
         readonly List<Tile> row = new List<Tile>();
         readonly Random random;
         readonly int[] bag = { Bow, Fire, Dead, Bow, Fire, Dead, Bow, Fire, Dead };
         int left, spawned;
+        double pending, elapsed;
         float draw;
         bool spent;
         // Indices into the game's existing Spire roster. The last climb ends with the first flight's boss.
@@ -116,7 +126,8 @@ namespace Drakepg.Rules
             Floor++;
             State = Phase.Waiting;
             Focus = MaxFocus;
-            Guard = Rest = Time = Break = draw = 0;
+            pending = elapsed = 0;
+            Guard = Rest = Break = draw = 0;
             Slowing = spent = false;
             Kills = spawned = left = 0;
             Pack.Clear();
@@ -247,9 +258,16 @@ namespace Drakepg.Rules
 
         public void Advance(float dt, bool hold)
         {
-            while (dt > 0 && State == Phase.Fighting)
+            // Carry partial ticks across frames. The same click times give the same impacts on
+            // different displays, with at most 1.67 ms between simulated poses.
+            if (State != Phase.Fighting || dt <= 0) return;
+            const int hz = 600;
+            const float step = 1f/hz;
+            pending += (double)dt*hz;
+            int ticks = (int)(pending + .0005);
+            pending -= ticks;
+            for (int i=0; i<ticks && State == Phase.Fighting; i++)
             {
-                float step = Math.Min(dt, 1f/90);
                 if (!hold || Focus >= 1) spent = false;
                 Slowing = hold && !spent && Focus > 0 && Break <= 0;
                 if (Slowing)
@@ -259,13 +277,12 @@ namespace Drakepg.Rules
                 }
                 else Focus = Math.Min(MaxFocus, Focus + step*.36f);
                 Step(Slowing ? step*.25f : step);
-                dt -= step;
             }
         }
 
         void Step(float dt)
         {
-            Time += dt;
+            elapsed += dt;
             Guard = Math.Max(0, Guard-dt);
             Rest = Math.Max(0, Rest-dt);
             if ((draw += dt) >= DrawPeriod)

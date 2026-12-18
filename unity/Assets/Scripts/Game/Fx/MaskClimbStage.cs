@@ -10,6 +10,24 @@ namespace Drakepg
 {
     public sealed partial class MaskClimbScreen
     {
+        // Closed-form damped spring. Offset and speed survive a second hit mid-recovery.
+        struct Spring
+        {
+            public float Offset, Speed;
+            public float Step(float dt,float target,float frequency,float damping)
+            {
+                float delta = Offset-target;
+                float decay = frequency*damping;
+                float omega = frequency*Mathf.Sqrt(1-damping*damping);
+                float fade = Mathf.Exp(-decay*dt);
+                float a = fade*Mathf.Cos(omega*dt);
+                float b = fade*Mathf.Sin(omega*dt)/omega;
+                Offset = target + a*delta + b*(Speed+decay*delta);
+                Speed = a*Speed - b*(decay*Speed+frequency*frequency*delta);
+                return Offset;
+            }
+        }
+
         sealed class Actor
         {
             public Figure Fig;
@@ -17,6 +35,10 @@ namespace Drakepg
             public Label Status;
             public Transform Shadow;
             public float PreviousX, Hurt, Strike;
+            public float LastHeight, LastVelocity;
+            public int LastImpact;
+            public Color Tint;
+            public Spring Turn, Weight;
         }
         const float Ground = BlockStage.Ground;
         const float Zoom = 1280 / Edge, HeroX = 190;
@@ -31,6 +53,7 @@ namespace Drakepg
         DollHero doll;
         Color light;
         float attack, recoil, shout;
+        Spring lean;
         int collisions;
         string smashCall;
         VisualElement bars, sight, lane, footMarker;
@@ -115,6 +138,7 @@ namespace Drakepg
         void Cast(int kind,int size)
         {
             attack = .39f;
+            lean.Speed += 405+size*158;
             worn.Kind = kind;
             worn.style.scale = new Scale(Vector3.one*(.92f+size*.095f));
             doll?.Play(kind==Bow ? "attack" : "cast");
@@ -140,11 +164,12 @@ namespace Drakepg
             }
             attack = Mathf.Max(0,attack-dt);
             recoil = Mathf.Max(0,recoil-dt*4);
-            float px = HeroX + 26*Mathf.Sin(attack/.39f*Mathf.PI) - recoil*32;
+            float px = HeroX + lean.Step(dt,0,22,.68f) - recoil*20;
             hero.SetFeet(px,Ground);
             worn.style.left = HudX(px+8);
             worn.style.opacity = Mathf.Clamp01(attack*6);
-            Show(sight,false);
+            var target = Run.Attacker;
+            Show(sight,target?.Airborne==true && !target.Aimed && target.Flight<=1-target.CrestStart);
             bool running = Run.Attacker?.Rushing == true && !Run.Attacker.Aimed;
             Show(lane,running);
             Show(footMarker,running);
@@ -225,21 +250,43 @@ namespace Drakepg
                 gather = Mathf.SmoothStep(0,1,progress*3)*(1-drive);
                 if (e.Source == 11) hop += 54*Mathf.Sin(e.Stride*Mathf.PI);
             }
-            float x = stageX + gather*19 - (e.Rushing ? 0 : drive*84) - leap*115 + a.Hurt*13;
+            if (e.Impact>0 && a.LastImpact<=0)
+            {
+                a.Turn.Speed += Mathf.Clamp(e.Velocity*.58f,175,680);
+                a.Weight.Speed += Mathf.Min(270,e.Velocity*.24f);
+                if (e.Velocity>900 && e.HitStop<=0) Fx.SpeedLines(World,e.X,feet-e.Height,1,0xffddb4);
+            }
+            if (a.LastHeight>0 && e.Height<=0)
+            {
+                a.Turn.Speed -= Mathf.Min(420,Mathf.Abs(e.Lift)*.7f+125);
+                a.Weight.Speed -= 180;
+                Fx.Dust(World,e.X,feet,3);
+            }
+            a.LastImpact=e.Impact;
+            a.LastHeight=e.Height;
+            a.LastVelocity=e.Velocity;
+            float give = a.Weight.Step(dt,0,30,.68f);
+            float x = stageX + gather*19 - (e.Rushing ? 0 : drive*84) - leap*115 + give;
             f.SetFeet(x,feet);
             f.Order = Design.Depth(Ground)-e.Id;
-            f.ArtRoot.localPosition = new Vector3(0,(hop+e.Height+leap*12)/(100*f.transform.localScale.y),0);
-            float roll = e.Airborne ? 26*Mathf.Sin(e.Flight*Mathf.PI) : e.HitStop>0 ? 9 : Mathf.Min(55,e.Velocity*.05f);
-            f.ArtRoot.localRotation = Quaternion.Euler(0,0,roll+a.Hurt*8+gather*7-leap*14-(e.Rushing ? 10*drive : 0));
+            float spin = e.Airborne ? 5 + e.Lift*.039f : e.HitStop>0 ? 6 : Mathf.Min(39,e.Velocity*.038f);
+            float roll = a.Turn.Step(dt,spin,28,.62f);
+            float angle = roll + gather*7-leap*14-(e.Rushing ? 10*drive : 0);
+            // A thrown body turns around its centre. Plant the feet again for the wind-up.
+            float pivot = f.TopY*.48f*Mathf.Clamp01(e.Height/35);
+            float rad = angle*Mathf.Deg2Rad;
+            f.ArtRoot.localPosition = new Vector3(pivot*Mathf.Sin(rad),hop+e.Height+leap*12+pivot*(1-Mathf.Cos(rad)),0)
+                /(Design.PixelsPerUnit*f.transform.localScale.y);
+            f.ArtRoot.localRotation = Quaternion.Euler(0,0,angle);
             if (a.Shadow!=null) a.Shadow.localScale = new Vector3(
                 f.DrawnWidth*.7f/64 * Mathf.Clamp(1-e.Height/230,.26f,1),26f/64,1);
             f.Monster?.Pose(dt,travel,f.TopY,gather*(1-drive),Mathf.Max(drive,leap),a.Hurt,false);
             a.PreviousX = stageX;
-            f.SetTint(a.Hurt>.68f ? new Color(1.7f,1.5f,1.25f) : e.Burn>0 ? new Color(1.3f,.78f,.6f) :
-                e.Cursed ? new Color(.86f,.77f,1.25f) : Color.white);
+            Color tint = a.Hurt>.68f ? new Color(1.7f,1.5f,1.25f) : e.Burn>0 ? new Color(1.3f,.78f,.6f) :
+                e.Cursed ? new Color(.86f,.77f,1.25f) : Color.white;
+            if (tint!=a.Tint) { a.Tint=tint; f.SetTint(tint); }
             if (e.Airborne && !e.Aimed && e.Flight <= 1-e.CrestStart)
             {
-                Show(sight,true);
                 float radius = e.Boss ? 106 : 75;
                 float scale = radius/75 + Mathf.Abs(e.Flight-.5f)*.65f;
                 sight.style.scale = new Scale(new Vector3(scale,scale,1));
@@ -247,7 +294,7 @@ namespace Drakepg
                 sight.style.opacity = e.AtCrest ? 1 : .45f;
                 Ui.Border(sight,e.AtCrest ? 4 : 2,e.AtCrest ? Brass : Cream);
             }
-            Ui.Place(a.Meter,HudX(x)-47,HudY(feet-f.TopY-e.Height-(e.Rushing ? hop : 0))-22);
+            a.Meter.style.translate = new Translate(HudX(x)-47,HudY(feet-f.TopY-e.Height-(e.Rushing ? hop : 0))-22);
             a.Life.style.width = 88*e.Hp/(float)e.Full;
             bool charge = e.Rushing && !e.Aimed && Run.Break<=0;
             a.Status.text = charge ? (e.InReach ? "NOW!" : "CHARGE") :
@@ -289,12 +336,13 @@ namespace Drakepg
             switch (effect)
             {
                 case Effect.Launch:
+                    if(a!=null) a.Turn.Speed+=e.LaunchSpeed*.53f;
                     Fx.Shockwave(World,x,Ground-10,0x8ae5de,1.3f,.33f);
                     Sfx.Play("whoosh");
                     break;
                 case Effect.Reverse:
                 case Effect.Smash:
-                    impactSlow = .16f;
+                    impactSlow = .084f;
                     Fx.Shockwave(World,x,y,0xffd179,1.55f,1.25f);
                     Fx.HitSparks(World,x,y,false,true);
                     GameRoot.I.Kick(7,-3);
@@ -306,7 +354,7 @@ namespace Drakepg
                     shout = .58f;
                     break;
                 case Effect.Guarded:
-                    impactSlow = .22f;
+                    impactSlow = .115f;
                     Fx.Deflect(World,277,Ground-96,1,0x93f6ec);
                     GameRoot.I.Kick(6,-2);
                     announce.text = "COUNTER";
@@ -316,6 +364,7 @@ namespace Drakepg
                 case Effect.Hurt:
                     if (a!=null) a.Strike=1;
                     recoil=1;
+                    lean.Speed-=400;
                     doll?.Play(Run.Health==0?"die":"hit");
                     Fx.ClawMarks(World,178,Ground-96,-1,0xffab7b);
                     GameRoot.I.Kick(-6,1);
@@ -331,7 +380,6 @@ namespace Drakepg
                     Fx.Lightning(World,new Vector2(x,y),new Vector2(253,Ground-55),Tints[Dead],.63f);
                     break;
                 case Effect.Death:
-                    Fx.DeathPoof(World,x,y,0xffdc9e);
                     if (a==null) break;
                     actors.Remove(e);
                     a.Meter.RemoveFromHierarchy();
@@ -339,32 +387,46 @@ namespace Drakepg
                     if (a.Shadow!=null) a.Shadow.gameObject.SetActive(false);
                     float scale=f.transform.localScale.y;
                     Vector2 origin=f.Feet;
-                    float dir=e.Id%2==0?1:-1;
-                    Anim.Float(0,1,.46f,u=>
+                    float angle=Mathf.DeltaAngle(0,f.ArtRoot.localEulerAngles.z);
+                    // The last measured velocity survives the collision. Keep the existing pose on
+                    // the first frame and let gravity pull the tumbling body back to the floor.
+                    float vx=105+Mathf.Min(245,a.LastVelocity*.18f);
+                    float vy=168+Mathf.Min(165,a.LastVelocity*.14f);
+                    float duration=(vy+Mathf.Sqrt(vy*vy+2*1850*a.LastHeight))/1850;
+                    float spin=125+vx*.64f;
+                    Anim.Float(0,1,duration,u=>
                     {
                         if (f==null) return;
-                        f.SetFeet(origin.x+95*u,origin.y-260*u*(1-u));
-                        f.ArtRoot.localRotation=Quaternion.Euler(0,0,dir*140*u);
-                        f.transform.localScale=new Vector3(-scale*(1-u),scale*(1-u*u),1);
-                        f.SetAlpha(1-u*u);
+                        float t=duration*u;
+                        f.SetFeet(origin.x+vx*t,origin.y+t*(925*t-vy));
+                        f.ArtRoot.localRotation=Quaternion.Euler(0,0,angle+spin*t);
+                        float size=scale*(1-.38f*u*u);
+                        f.transform.localScale=new Vector3(-size,size,1);
+                        f.SetAlpha(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.16f,1,u)));
                     }, Ease.Linear).OnComplete(()=> { if (f!=null) Object.Destroy(f.gameObject); });
                     break;
                 default:
-                    if (a!=null && effect!=Effect.Burn) a.Hurt=1;
+                    if (a!=null && effect!=Effect.Burn)
+                    {
+                        a.Hurt=1;
+                        a.Weight.Speed+=Mathf.Min(440,200+amount*2)/e.Mass;
+                        a.Turn.Speed+=190/e.Mass;
+                    }
                     bool bump=effect==Effect.Bump || effect==Effect.Crash;
                     if (effect==Effect.Crash)
                     {
                         collisions++;
                         announce.text = collisions>1 ? $"{smashCall}   ·   {collisions} hits" : smashCall;
                         shout = .66f;
-                        impactSlow = Mathf.Max(impactSlow,.075f);
+                        impactSlow = Mathf.Max(impactSlow,.029f);
                         GameRoot.I.Kick(3,1);
                     }
                     if (effect!=Effect.Burn)
                     {
-                        Fx.HitSparks(World,x,y,e.Cursed,bump);
+                        if (bump) Fx.Stab(World,x,y,1,e.Cursed ? 0xb7a6ff : 0xffd69b);
+                        else Fx.HitSparks(World,x,y,e.Cursed,false);
                         if (e.Burn>0 && !bump) Fx.ElementBurst(World,x,y,"fire",.38f);
-                        if (bump) Fx.Shockwave(World,x,y,0xffdf8d);
+                        if (bump) Fx.Shockwave(World,x,y,0xffdf8d,1.15f,.78f);
                         Sfx.Play("hit");
                     }
                     Ui.FloatText(HudX(x),HudY(y),amount.ToString(),bump ? Brass : e.Burn>0 ? Design.Hex(0xffc478) : Cream,

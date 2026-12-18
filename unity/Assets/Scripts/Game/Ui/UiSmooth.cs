@@ -20,6 +20,7 @@ namespace Drakepg
         {
             public Color Fill, Border;
             public float Width, Radius;
+            public int Texels;
             public string Key;
         }
 
@@ -70,8 +71,18 @@ namespace Drakepg
                 looks.Add(e, look);
             }
             // After baking, the element's own background and border colors are cleared; anything set since is new.
-            if (rs.backgroundColor.a > 0 || !mine) look.Fill = inked ? FeltPass.Fill(rs.backgroundColor) : rs.backgroundColor;
-            if (rs.borderTopColor.a > 0 || !mine) look.Border = inked ? FeltPass.Border(rs.borderTopColor) : rs.borderTopColor;
+            var fill = rs.backgroundColor.a > 0 || !mine ? (inked ? FeltPass.Fill(rs.backgroundColor) : rs.backgroundColor) : look.Fill;
+            var border = rs.borderTopColor.a > 0 || !mine ? (inked ? FeltPass.Border(rs.borderTopColor) : rs.borderTopColor) : look.Border;
+            // Don't allocate a formatted texture key for every mask and meter on every frame.
+            if (mine && look.Texels == texels && look.Width == rs.borderTopWidth && look.Radius == radius &&
+                look.Fill.Equals(fill) && look.Border.Equals(border))
+            {
+                if (rs.backgroundColor.a > 0 || rs.borderTopColor.a > 0) Clear(e);
+                return;
+            }
+            look.Fill = fill;
+            look.Border = border;
+            look.Texels = texels;
             look.Width = rs.borderTopWidth;
             look.Radius = radius;
             var key = Key(look);

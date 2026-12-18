@@ -1,0 +1,20 @@
+{
+  "id": "2026-12-18_0931_quick-recovery-with-clearer-impacts",
+  "at": "2026-12-18T09:31:49",
+  "job": "Mask movement",
+  "kind": "visuals",
+  "title": "Quick recovery with clearer impacts",
+  "line": "My pick after a second pass. Removing the smoke lets me see the boar carry the hit. The bodies still overlap briefly near the ground.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-18_0931_quick-recovery-with-clearer-impacts/f0148.jpg",
+      "label": "Quick recovery with smoke"
+    },
+    {
+      "src": "2026-12-18_0931_quick-recovery-with-clearer-impacts/f0148-2.jpg",
+      "label": "Same moment after refinement"
+    }
+  ],
+  "clip": "2026-12-18_0931_quick-recovery-with-clearer-impacts/motion.mp4"
+}
