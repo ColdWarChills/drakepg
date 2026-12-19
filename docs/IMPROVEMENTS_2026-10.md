@@ -1627,3 +1627,9 @@ EditMode 489 / 489. The story game and its save are untouched. Everything he can
 - **Cause (Claude's reading, not measured as a feeling):** the hit stop. A triple froze the fight 85 ms on its first hit and 75 ms more on every kill, about a tenth of a second apart, with every effect frozen too: move, freeze, move, freeze.
 - **Fix** (`MaskClimbFeel.cs` `HitStop`): after a stop the fight runs 0.35 s of real time before a hit may stop it again. The player's own block (a turned charge, a guard) always stops. Drawing only, the rules are untouched.
 - **Left:** the first triple within about a second of starting Play costs one 38 to 47 ms frame (a sound still being made that early).
+
+## 2026-12-19  •  Plain hits no longer freeze the mask climb (`codex/mask-climb` at `89d30f44`, not merged)
+
+- **His words:** "still lags, and lags/stutters on hits of enemies".
+- **Change** (`MaskClimbFeel.cs` `HitStop`, `ShortestStop`): a freeze shorter than 80 ms is dropped. That takes out the freeze on single hits (12 ms), pairs (42 ms), kills (75 ms), bumps and crashes (20 to 40 ms), a monster's hit on a mask (40 and 70 ms) and a blast (50 ms), plus the 29 ms slow tail of a crash. Left: a triple's first hit (85 ms) and the player's block.
+- **Not measured as a feeling:** frame times were already clean; this removes what was built to stop the picture on a hit.
