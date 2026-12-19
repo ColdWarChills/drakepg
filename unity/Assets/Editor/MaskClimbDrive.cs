@@ -1,4 +1,6 @@
+using System;
 using System.Collections;
+using System.Reflection;
 using System.IO;
 using Drakepg.Rules;
 using UnityEngine;
@@ -207,6 +209,186 @@ namespace Drakepg.EditorTools
                 Time.captureFramerate=oldRate;
                 Object.Destroy(rt);
                 Object.Destroy(buffer);
+            }
+        }
+
+        // Before and after pictures for a look pass. Open `seed`, play it with the driver's picks, save the first `frames`
+        // frames for a clip and named stills on game events, so both sides match even when hit stop shifts the frames:
+        // wave1 (1.6 s in), perfect (a reversal), spirits (two allies, one firing), x3 (a triple cast), wave3 (floor 1's
+        // last wave). Stills keyed on the rules, not the frame count.
+        public static string Capture(string folder, int seed, int frames = 600, int fps = 60)
+        {
+            if (active || !(GameRoot.I?.Screen is MaskClimbScreen)) return "Open the climb in Play first.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(CaptureLoop(folder,seed,frames,Mathf.Clamp(fps,24,120)));
+            return Status;
+        }
+
+        static IEnumerator CaptureLoop(string folder, int seed, int frames, int fps)
+        {
+            active = true;
+            int oldRate = Time.captureFramerate, frame=0;
+            var rt = new RenderTexture(1920,1080,0);
+            var buffer = new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            var wait = new WaitForEndOfFrame();
+            var stills = new System.Collections.Generic.Dictionary<string,int>();
+            string[] names = { "wave1", "perfect", "spirits", "x3", "wave3" };
+            int reversals=0;
+            float next=0;
+            try
+            {
+                Time.captureFramerate = fps;
+                var screen = new MaskClimbScreen(new MaskClimb(seed));
+                GameRoot.I.Go(screen,0);
+                yield return new WaitForSecondsRealtime(.5f);
+                var c = screen.Run;
+                for (int tick=0;tick<90*fps;tick++)
+                {
+                    yield return wait;
+                    if (GameRoot.I.Screen!=screen) { Status="Screen changed"; yield break; }
+                    bool done = frame>=frames;
+                    foreach (var n in names) if (!stills.ContainsKey(n) || stills[n]>=0) done=false;
+                    if (done || c.State==MaskClimb.Phase.Lost || c.State==MaskClimb.Phase.Won || c.Floor>1) break;
+                    Status=$"Capture seed {seed}: wave {c.Wave} at {c.Time:0.00}s, frame {frame}, stills {stills.Count}";
+                    // Arm each still on its event and save it a few frames on, once the hit's effects are on screen.
+                    void Arm(string n, bool on, int delay) { if (on && !stills.ContainsKey(n)) stills[n]=delay; }
+                    Arm("wave1", c.Wave==1 && c.Time>=1.6f, 0);
+                    Arm("perfect", c.Reversals>reversals, 3);
+                    reversals=c.Reversals;
+                    bool allyShot=false;
+                    foreach (var shot in c.Shots) if (shot.Caster!=null && shot.Wait<=0) allyShot=true;
+                    Arm("spirits", c.Allies.Count==2 && allyShot, 2);
+                    bool triple=false;
+                    foreach (var shot in c.Shots) if (shot.Caster==null && shot.Size==3) triple=true;
+                    Arm("x3", triple, 5);
+                    Arm("wave3", c.Wave==MaskClimb.Waves && c.Attacker!=null && c.Attacker.Visible && c.Break<=0, 30);
+                    string save=null;
+                    foreach (var n in names)
+                        if (stills.TryGetValue(n,out int left) && left>=0)
+                        {
+                            if (left==0 && save==null) save=n;
+                            stills[n]=left-1;
+                        }
+                    if (c.State==MaskClimb.Phase.Fighting || c.State==MaskClimb.Phase.Waiting) Bot(screen,c,ref next);
+                    if (frame>=frames && save==null) continue;
+                    var jpg=Grab(rt,buffer);
+                    if (frame<frames) File.WriteAllBytes(Path.Combine(folder,$"f{frame++:0000}.jpg"),jpg);
+                    if (save!=null) File.WriteAllBytes(Path.Combine(folder,$"seed{seed}_{save}.jpg"),jpg);
+                }
+                Status=$"Captured seed {seed}: {frame} frames, stills "+string.Join(",",stills.Keys);
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+            }
+        }
+
+        static byte[] Grab(RenderTexture rt, Texture2D buffer)
+        {
+            var tex=ScreenCapture.CaptureScreenshotAsTexture();
+            float k0=Mathf.Min(tex.width/Design.Width,tex.height/Design.Height);
+            var scale=new Vector2(Design.Width*k0/tex.width,Design.Height*k0/tex.height);
+            var before=RenderTexture.active;
+            Graphics.Blit(tex,rt,scale,(Vector2.one-scale)*.5f);
+            RenderTexture.active=rt;
+            buffer.ReadPixels(new Rect(0,0,1920,1080),0,0);
+            RenderTexture.active=before;
+            Object.Destroy(tex);
+            return buffer.EncodeToJPG(94);
+        }
+
+        // The look pass's payoff check. The seeds rarely draw a Fire triple, so in a fresh climb this opens the fight, then
+        // adds one triple of a mask to the rules' shots (test only) and plays its cast, for each mask in turn, and times the
+        // frames round it at a 150 fps cap without vsync (like the benchmark). With `folder` it saves every third frame
+        // of each payoff instead, at a fixed 60 fps, for a look.
+        public static string Payoffs(string folder = null)
+        {
+            if (active || !(GameRoot.I?.Screen is MaskClimbScreen)) return "Open the climb in Play first.";
+            if (folder!=null) Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(PayoffLoop(folder));
+            return Status;
+        }
+
+        static IEnumerator PayoffLoop(string folder)
+        {
+            active=true;
+            int oldRate=Time.captureFramerate, oldTarget=Application.targetFrameRate, oldSync=QualitySettings.vSyncCount;
+            var rt=folder!=null ? new RenderTexture(1920,1080,0) : null;
+            var buffer=folder!=null ? new Texture2D(1920,1080,TextureFormat.RGB24,false) : null;
+            var wait=new WaitForEndOfFrame();
+            var report=new System.Text.StringBuilder();
+            var cast=typeof(MaskClimbScreen).GetMethod("Cast",BindingFlags.NonPublic|BindingFlags.Instance);
+            string[] names={ "ranger", "fire", "necro" };
+            try
+            {
+                if (folder!=null) Time.captureFramerate=60;
+                else { QualitySettings.vSyncCount=0; Application.targetFrameRate=150; }
+                foreach (int kind in new[] { MaskClimb.Fire, MaskClimb.Bow, MaskClimb.Dead })
+                {
+                    var screen=new MaskClimbScreen(new MaskClimb(12));
+                    GameRoot.I.Go(screen,0);
+                    yield return new WaitForSecondsRealtime(.6f);
+                    var c=screen.Run;
+                    screen.Play(2);
+                    for (int i=0;i<600 && !(c.Attacker?.Visible==true && c.Shots.Count==0 && c.Attacker.X<1300);i++) yield return wait;
+                    double calm=0;
+                    for (int i=0;i<30;i++) { yield return wait; calm=Math.Max(calm,Time.unscaledDeltaTime*1000); }
+                    c.Shots.Add(new MaskClimb.Shot { X=MaskClimb.HandX, From=MaskClimb.HandX, Kind=kind, Effects=1<<kind, Power=60,
+                        Left=5, Size=3, Speed=kind==MaskClimb.Bow ? 1790 : 1390 });
+                    cast?.Invoke(screen,new object[] { kind, 3 });
+                    double worst=0, sum=0;
+                    int n=0;
+                    for (int i=0;i<90;i++)
+                    {
+                        yield return wait;
+                        if (GameRoot.I.Screen!=screen) break;
+                        double ms=Time.unscaledDeltaTime*1000;
+                        worst=Math.Max(worst,ms);
+                        sum+=ms;
+                        n++;
+                        if (folder!=null && i%3==0 && i<60) File.WriteAllBytes(Path.Combine(folder,$"{names[kind]}_{i:00}.jpg"),Grab(rt,buffer));
+                    }
+                    report.Append($"{names[kind]} worst {worst:0.0} ms mean {sum/Math.Max(1,n):0.0} (calm worst {calm:0.0}); ");
+                }
+                Status="Payoffs: "+report;
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                Application.targetFrameRate=oldTarget;
+                QualitySettings.vSyncCount=oldSync;
+                if (rt!=null) Object.Destroy(rt);
+                if (buffer!=null) Object.Destroy(buffer);
+            }
+        }
+
+        // The driver's play from Loop: open with the Fire mask, turn charges with a group, block a windup in the
+        // window, otherwise play the best group about every half second.
+        static void Bot(MaskClimbScreen s, MaskClimb c, ref float next)
+        {
+            if (c.State==MaskClimb.Phase.Waiting) { s.Play(2); next=c.Time+.46f; return; }
+            if (c.Attacker?.Rushing==true)
+            {
+                if (c.Attacker.InReach && c.Attacker.X<MaskClimb.Front+85)
+                {
+                    int group=Pick(c);
+                    if(group>=0) s.Play(group);
+                    else s.DefendNow();
+                }
+            }
+            else if (c.Attacker?.Winding>1.1f && c.GuardWindow) s.DefendNow();
+            else if (c.Time>=next && c.Row.Count>0 && c.Attacker?.Visible==true)
+            {
+                int pick=Pick(c);
+                if(pick>=0)
+                {
+                    s.Play(pick);
+                    next=c.Time+.46f;
+                }
             }
         }
 

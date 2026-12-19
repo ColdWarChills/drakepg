@@ -7,8 +7,8 @@ namespace Drakepg
     // One crease down the middle. Separate silhouettes so the three moves also read without colour.
     internal sealed class ClimbMask : VisualElement
     {
-        public static readonly long[] Tints = { 0x7ae2c1, 0xff956b, 0xc3acff };
-        public static readonly long[] Darks = { 0x175957, 0x932f32, 0x503472 };
+        public static readonly long[] Tints = { 0x62dcff, 0xff956b, 0xc3acff };
+        public static readonly long[] Darks = { 0x0f4a63, 0x932f32, 0x503472 };
         public static readonly string[] Names = { "Ranger", "Fire", "Necromancer" };
         int kind;
         public int Kind
@@ -31,7 +31,7 @@ namespace Drakepg
         {
             var p = ctx.painter2D;
             float k = contentRect.width / 100;
-            void Paper(long ink, int side, params float[] xy)
+            Shapes(kind, (ink, side, xy) =>
             {
                 p.fillColor = Design.Hex(ink);
                 p.BeginPath();
@@ -40,7 +40,17 @@ namespace Drakepg
                     p.LineTo(new Vector2(50 + xy[i]*side, xy[i+1])*k);
                 p.ClosePath();
                 p.Fill();
-            }
+            });
+        }
+
+        /// <summary>
+        /// The mask's cut pieces in drawing order, in a 100 x 100 box: `paper(ink, side, xy)` gets each piece once per
+        /// half (side -1 left, 1 right; x is measured out from the crease at 50). The icon draws them; the climb also
+        /// prints them into a picture for the big mask behind the hero (MaskClimbPayoff.cs).
+        /// </summary>
+        internal static void Shapes(int kind, System.Action<long, int, float[]> paper)
+        {
+            void Paper(long ink, int side, params float[] xy) => paper(ink, side, xy);
             const long ink = 0x152535, bone = 0xfff0cc, gold = 0xffca53;
             for (int s = -1; s <= 1; s += 2)
             {
@@ -48,8 +58,8 @@ namespace Drakepg
                 if (kind == Bow)
                 {
                     Paper(bone,s, 0,95, 29,78, 40,51, 49,13, 19,25, 0,12);
-                    Paper(lit?0x38baa3:0x148479,s, 0,90, 26,74, 37,47, 45,18, 19,31, 0,18);
-                    Paper(lit?0xabf4d0:0x60ceaa,s, 0,49, 42,25, 24,50, 0,60);
+                    Paper(lit?0x2fa8d8:0x16729e,s, 0,90, 26,74, 37,47, 45,18, 19,31, 0,18);
+                    Paper(lit?0xaeeeff:0x5cc4ea,s, 0,49, 42,25, 24,50, 0,60);
                     Paper(ink,s, 0,55, 33,41, 28,63, 10,73, 0,68);
                     Paper(bone,s, 7,57, 25,50, 21,59, 12,62);
                     Paper(lit?gold:0xe37c35,s, 0,54, 9,66, 0,96);

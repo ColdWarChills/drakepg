@@ -1,0 +1,646 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Drakepg.Rules;
+using UnityEngine;
+using static Drakepg.Rules.MaskClimb;
+using static Drakepg.ClimbMask;
+using Object = UnityEngine.Object;
+using Random = UnityEngine.Random;
+
+namespace Drakepg
+{
+    // The look pass of 2026-12-19, shots and payoffs. Every shot is five layers on the dark stage: a wide coloured glow,
+    // its body, a white-hot core, a streak with afterimages that bend with the arc, and its light on the floor. A pair or
+    // a triple ends in its mask's own moment: Fire bursts in crimson rings and embers (the triple flies as the lab
+    // Fireball), the Ranger calls spears down from the sky, the Necromancer opens a sigil under the pack with mist and
+    // rising souls. A triple also lifts the mask's big ghost behind the hero. Drawing only.
+    public sealed partial class MaskClimbScreen
+    {
+        sealed class ShotLook
+        {
+            public Transform Trail;
+            public SpriteRenderer Floor;
+            public readonly SpriteRenderer[] Echo = new SpriteRenderer[Echoes];
+            public readonly Vector2[] Past = new Vector2[Echoes];
+            public int Count, Head;
+            public Vector2 Last, BallAt;
+            public float Travel, ShedEvery, Born, BallT0;
+            public long[] Bits;
+            public FxLab.Panel Ball;
+            public bool Placed, Stopped;
+        }
+
+        const int Echoes = 4;
+        const float BallK = 300;
+        static readonly long[] Embers = { 0xff5a1e, 0xffb347, 0x3a1410, 0x1c0c08 };
+        static readonly long[] Frost = { 0xd8f8ff, 0x62dcff, 0xffffff, 0x1d6f93 };
+        static readonly long[] Souls = { 0xd6c8ff, 0x8a52ff, 0xf2ecff, 0x2a1450 };
+        readonly HashSet<Shot> paid = new HashSet<Shot>();
+        float lastPayoff = -9;
+
+        // --- The shot ---
+
+        Transform Projectile(Shot s,out ShotLook look)
+        {
+            var root = new GameObject("Mask shot").transform;
+            root.SetParent(World,false);
+            bool ally = s.Caster != null, fire = Has(s.Effects,Fire), dead = Has(s.Effects,Dead);
+            long tint = ally ? 0x8eeaff : s.Kind == Bow ? 0x48d2ff : s.Kind == Fire ? 0xff5a24 : 0x9a6bff;
+            look = new ShotLook
+            {
+                Born = Run.Time,
+                Bits = ally || s.Kind == Dead ? Souls : s.Kind == Fire ? Embers : Frost,
+                ShedEvery = ally ? 0 : s.Size == 3 ? 60 : s.Size == 2 ? 105 : 0,
+            };
+            bool ball = !ally && s.Kind == Fire && s.Size == 3 && !BallInFlight();
+            int o = Fx.OrderFx;
+            Glow(root,Fx.Tex.Soft,-8,0,tint,ball ? .45f : .7f,ally ? 82 : 120+26*s.Size,ally ? 46 : 62+12*s.Size,o);
+            Glow(root,Fx.Tex.Streak,ally ? -48 : -84,0,tint,.85f,ally ? 120 : 210+30*s.Size,ally ? 14 : 22+4*s.Size,o+1);
+            Glow(root,Fx.Tex.Streak,ally ? -30 : -52,0,0xffffff,.8f,ally ? 70 : 120+16*s.Size,ally ? 5 : 7+s.Size,o+2);
+            if (!ball)
+            {
+                if (ally)
+                {
+                    Piece(root,"crescent",0x7fe8ff,0,0,.9f,1.3f,3);
+                    Piece(root,"crescent_core",0xffffff,0,0,.9f,1.3f,4);
+                }
+                else if (s.Kind == Bow) Piece(root,"ranger_arrow",0xffffff,0,0,1.12f,1.12f,4);
+                else if (s.Kind == Fire)
+                {
+                    Piece(root,"lens",0xb8201c,-14,0,1.7f,2.6f,3);
+                    Piece(root,"lens",0xff7a26,-8,0,1.3f,1.8f,4);
+                    Piece(root,"lens",0xffd45a,-2,0,.9f,1.05f,5);
+                }
+                else
+                {
+                    Piece(root,"crescent_rim",0xe9dcff,0,0,1.05f,1.5f,3);
+                    Piece(root,"crescent",0x7d45f0,0,0,1.05f,1.5f,4);
+                    Piece(root,"crescent_core",0xd8c4ff,0,0,1.05f,1.5f,5);
+                }
+                // A gift rides along in its own colour.
+                if (fire && s.Kind != Fire) Glow(root,Fx.Tex.Soft,-26,0,0xff7a2a,.6f,70,34,o+2);
+                if (dead && s.Kind != Dead && !ally) Glow(root,Fx.Tex.Soft,-26,0,0xa47cff,.6f,70,34,o+2);
+                Glow(root,Fx.Tex.Soft,ally ? 0 : 8,0,0xffffff,.95f,ally ? 26 : 30+6*s.Size,ally ? 20 : 24+4*s.Size,o+6);
+            }
+            float scale = .8f + s.Size*.18f;
+            root.localScale = new Vector3(scale,scale,1);
+            // The trail and the floor light stay level and unscaled: they live beside the shot, not on it.
+            var trail = new GameObject("Mask shot trail").transform;
+            trail.SetParent(World,false);
+            look.Trail = trail;
+            look.Floor = Glow(trail,Fx.Tex.Soft,0,0,tint,0,ally ? 120 : 200+40*s.Size,ally ? 16 : 24+4*s.Size,Design.Depth(Ground)-300);
+            for (int i = 0; i < Echoes; i++)
+            {
+                float k = 1-i/(float)Echoes;
+                var echo = Glow(trail,Fx.Tex.Soft,0,0,tint,.42f*k,(ally ? 40 : 54+10*s.Size)*(.5f+.5f*k),(ally ? 30 : 40+8*s.Size)*(.5f+.5f*k),o-1);
+                echo.enabled = false;
+                look.Echo[i] = echo;
+            }
+            if (ball)
+            {
+                look.Ball = FxLab.Spawn("Fireball",World,o+3);
+                if (look.Ball != null)
+                {
+                    look.Ball.Bright = FxLab.TrialBright;
+                    look.Ball.Floor = FxLab.TrialFloor;
+                    look.Ball.Edge = .08f;
+                    look.BallT0 = Random.Range(0,20f);
+                    Sfx.Play("fireball");
+                }
+            }
+            return root;
+        }
+
+        bool BallInFlight()
+        {
+            foreach (var b in bolts.Values)
+                if (b.Look?.Ball != null && b.Look.Ball.Alive) return true;
+            return false;
+        }
+
+        /// <summary>After the shot is moved for this frame: the afterimages, the floor light, shreds and the Fireball follow.</summary>
+        void Placed(Bolt b)
+        {
+            var look = b.Look;
+            if (look == null || b.Art == null) return;
+            var at = Design.FromWorld(b.Art.position);
+            if (!look.Placed)
+            {
+                look.Placed = true;
+                look.Last = at;
+                for (int i = 0; i < Echoes; i++) look.Past[i] = at;
+            }
+            float moved = Vector2.Distance(at,look.Last);
+            if (moved >= 22)
+            {
+                look.Head = (look.Head+1)%Echoes;
+                look.Past[look.Head] = look.Last;
+                look.Last = at;
+                look.Count = Mathf.Min(Echoes,look.Count+1);
+                look.Travel += moved;
+            }
+            for (int i = 0; i < Echoes; i++)
+            {
+                var echo = look.Echo[i];
+                bool on = i < look.Count;
+                echo.enabled = on;
+                if (on)
+                {
+                    var p = look.Past[(look.Head-i+Echoes)%Echoes];
+                    echo.transform.position = Design.World(p.x,p.y);
+                }
+            }
+            float high = Mathf.Clamp01((Ground-at.y)/260);
+            look.Floor.transform.position = Design.World(at.x,Ground-5);
+            var c = look.Floor.color;
+            c.a = .4f*(1-.6f*high);
+            look.Floor.color = c;
+            if (look.ShedEvery > 0 && look.Travel >= look.ShedEvery)
+            {
+                look.Travel -= look.ShedEvery;
+                Shed(at.x-18,at.y,1,-90,60,look.Bits);
+            }
+            if (look.Ball != null) FollowBall(look,at);
+        }
+
+        void FollowBall(ShotLook look,Vector2 at)
+        {
+            var panel = look.Ball;
+            if (!panel.Alive) return;
+            float time = look.BallT0+(Run.Time-look.Born);
+            panel.Time = time;
+            panel.Alpha = Mathf.Clamp01((Run.Time-look.Born)/.08f);
+            // The ball's core sits on the shot; the rest of its card hangs round it.
+            var core = FxLab.Project(BlockEffects.FireballCore(time));
+            var target = new Vector2(at.x-core.x*BallK,at.y+core.y*BallK);
+            float below = (Ground-target.y)/BallK;
+            panel.FloorY = FxLab.FloorFor(below);
+            panel.View = new Vector4(-.95f,Mathf.Min(-.5f,-below-.3f),.95f,.62f);
+            panel.Place(target,BallK);
+            look.BallAt = target;
+        }
+
+        void Retire(Shot s,Bolt b)
+        {
+            paid.Remove(s);
+            if (b.Art != null) Object.Destroy(b.Art.gameObject);
+            var look = b.Look;
+            if (look == null) return;
+            if (look.Trail != null) Object.Destroy(look.Trail.gameObject);
+            var ball = look.Ball;
+            if (ball == null || !ball.Alive) return;
+            // It goes out where it struck, under the burst, in a few frames.
+            float t0 = ball.Time;
+            var at = look.BallAt;
+            Anim.Float(0,1,.12f,v =>
+            {
+                if (!ball.Alive) return;
+                ball.Time = t0+v*.12f;
+                ball.Alpha = 1-v;
+                ball.Place(at,BallK);
+            },Ease.QuadOut).OnComplete(ball.Done);
+        }
+
+        /// <summary>The shot that made this hit (it is still among the bolts while its events are read), or null.</summary>
+        Shot Source(Effect effect,Foe e)
+        {
+            if (effect != Effect.Hit && effect != Effect.Smash && effect != Effect.Reverse) return null;
+            Shot best = null;
+            float gap = 140;
+            foreach (var s in bolts.Keys)
+            {
+                bool mine = effect == Effect.Hit ? s.Aim == null && s.Struck.Contains(e.Id) : s.Aim == e;
+                if (!mine) continue;
+                float d = Mathf.Abs(s.X-e.X);
+                if (d < gap) { gap = d; best = s; }
+            }
+            return best;
+        }
+
+        /// <summary>True once per shot: its first hit gets the full stop, the rest of its pierce only a tick.</summary>
+        bool FirstHit(Shot s)
+        {
+            if (s == null || !bolts.TryGetValue(s,out var b) || b.Look == null || b.Look.Stopped) return false;
+            b.Look.Stopped = true;
+            return true;
+        }
+
+        static SpriteRenderer Glow(Transform parent,Fx.Tex tex,float x,float y,long color,float alpha,float w,float h,int order)
+        {
+            var go = new GameObject("glow");
+            go.transform.SetParent(parent,false);
+            go.transform.localPosition = new Vector3(x,-y,0)/Design.PixelsPerUnit;
+            var r = go.AddComponent<SpriteRenderer>();
+            r.sprite = Fx.Get(tex);
+            r.sharedMaterial = Fx.AdditiveMaterial;
+            Fx.BindTexture(r);
+            r.color = Design.Hex(color,alpha);
+            r.sortingOrder = order;
+            Size(r,w,h);
+            return r;
+        }
+
+        static void Size(SpriteRenderer r,float w,float h)
+        {
+            var b = r.sprite.bounds.size;
+            r.transform.localScale = new Vector3(w/(b.x*Design.PixelsPerUnit),h/(b.y*Design.PixelsPerUnit),1);
+        }
+
+        /// <summary>A light that swells by `grow` and fades over `seconds` of fight time (a hit stop holds it).</summary>
+        void Bloom(float x,float y,Fx.Tex tex,long color,float alpha,float w,float h,float seconds,float grow,int order)
+        {
+            var r = Glow(World,tex,0,0,color,alpha,w,h,order);
+            var t = r.transform;
+            t.position = Design.World(x,y);
+            var start = t.localScale;
+            Anim.Float(0,1,seconds,u =>
+            {
+                if (r == null) return;
+                float k = Mathf.Lerp(1,grow,1-(1-u)*(1-u));
+                t.localScale = new Vector3(start.x*k,start.y*k,1);
+                r.color = Design.Hex(color,alpha*(1-u)*(1-.5f*u));
+            },Ease.Linear).OnComplete(() => { if (r != null) Object.Destroy(r.gameObject); });
+        }
+
+        // --- Payoffs: what a pair or triple of each mask does on the dark stage ---
+
+        void Payoff(Shot s,float x,float y)
+        {
+            if (s.Caster != null || s.Size < 2 || !paid.Add(s)) return;
+            // A volley of three arrows is one payoff, not three.
+            if (Run.Time-lastPayoff < .2f) return;
+            lastPayoff = Run.Time;
+            bool big = s.Size == 3;
+            if (s.Kind == Fire) FirePayoff(x,y,big);
+            else if (s.Kind == Bow) SkyVolley(x,big);
+            else SigilPayoff(x,big);
+        }
+
+        void FirePayoff(float x,float y,bool big)
+        {
+            Fx.Explosion(World,x,y,new long[] { 0xc8141e,0xff5a1e,0xffb347,0xfff0b0 });
+            Fx.Shockwave(World,x,y,0xff3a2a,big ? 2.9f : 2f,.6f);
+            Fx.Shockwave(World,x,Ground-8,0xff9a3a,big ? 3.8f : 2.6f,.2f);
+            Bloom(x,y,Fx.Tex.Soft,0xffffff,.9f,big ? 220 : 150,big ? 220 : 150,.2f,1.5f,Fx.OrderFx+8);
+            Bloom(x,y,Fx.Tex.Soft,0xff4a1a,.75f,big ? 620 : 400,big ? 420 : 280,.55f,1.2f,Fx.OrderFx-3);
+            Bloom(x,Ground-6,Fx.Tex.Soft,0xff5a1e,.6f,big ? 700 : 420,big ? 70 : 46,.9f,1.1f,Design.Depth(Ground)-300);
+            if (big) Fx.PaperEmbers(World,x,y);
+            Fx.ElementBurst(World,x,y,"fire",big ? 1 : .7f);
+            Shed(x,y,big ? 16 : 8,420,760,Embers);
+            Sfx.Play("explode",big ? .9f : 1.05f);
+        }
+
+        void SkyVolley(float x,bool big)
+        {
+            int n = 0;
+            if (big)
+            {
+                foreach (var e in Run.Pack)
+                {
+                    if (!e.Visible || e.Hp <= 0) continue;
+                    Spear(e.X+Random.Range(-14f,14f),n*.05f,true);
+                    if (++n >= 5) break;
+                }
+                Bloom(Mathf.Clamp(x+200,600,1300),40,Fx.Tex.Soft,0x62dcff,.35f,1100,300,.55f,1.1f,Design.Depth(Ground)-310);
+            }
+            for (int i = n; i < (big ? 3 : 2); i++) Spear(x+(i-.5f)*52+Random.Range(-10f,10f),.03f+i*.05f,big);
+            Sfx.Play("gust",big ? .9f : 1.05f);
+        }
+
+        void Spear(float x,float delay,bool big)
+        {
+            Anim.After(delay,() =>
+            {
+                if (World == null) return;
+                var root = new GameObject("sky spear").transform;
+                root.SetParent(World,false);
+                // The arrow art points right; turned a quarter it points down.
+                root.localRotation = Quaternion.Euler(0,0,-90);
+                float s = big ? 1.5f : 1.2f;
+                root.localScale = new Vector3(s,s,1);
+                Glow(root,Fx.Tex.Streak,-110,0,0x48d2ff,.9f,260,20,Fx.OrderFx+1);
+                Glow(root,Fx.Tex.Streak,-70,0,0xffffff,.9f,150,6,Fx.OrderFx+2);
+                Glow(root,Fx.Tex.Soft,-6,0,0x62dcff,.75f,90,46,Fx.OrderFx);
+                Piece(root,"ranger_arrow",0xffffff,0,0,1.12f,1.12f,4);
+                const float top = -180;
+                float land = Ground-26;
+                root.position = Design.World(x,top);
+                Anim.Float(0,1,.17f,u =>
+                {
+                    if (root != null) root.position = Design.World(x,Mathf.Lerp(top,land,u));
+                },Ease.QuadIn).OnComplete(() =>
+                {
+                    if (root != null) Object.Destroy(root.gameObject);
+                    if (World == null) return;
+                    Bloom(x,Ground-170,Fx.Tex.Soft,0x48d2ff,.75f,74,420,.32f,1.15f,Fx.OrderFx-3);
+                    Bloom(x,Ground-160,Fx.Tex.Soft,0xffffff,.9f,22,360,.2f,1.05f,Fx.OrderFx-2);
+                    Fx.Shockwave(World,x,Ground-6,0x9ff0ff,big ? 1.5f : 1.1f,.25f);
+                    Fx.HitSparks(World,x,Ground-30,false,false,Frost);
+                    Fx.Dust(World,x,Ground,2);
+                    Shed(x,Ground-20,3,0,420,Frost,false);
+                    GameRoot.I?.Kick(0,big ? 2.5f : 1.5f);
+                });
+            });
+        }
+
+        void SigilPayoff(float x,bool big)
+        {
+            float sum = x;
+            int n = 1;
+            foreach (var e in Run.Pack) if (e.Visible && e.Hp > 0) { sum += e.X; n++; }
+            float cx = Mathf.Clamp(sum/n,Front+120,1380);
+            float w = big ? 640 : 400;
+            int under = Design.Depth(Ground)-300;
+            FinishArt();
+            if (sigilSprite != null)
+            {
+                Circle(cx,Ground-6,w,.3f,0xa070ff,.95f,big ? 1f : .75f,under,50);
+                Circle(cx,Ground-150-(big ? 40 : 0),w*.72f,1,0x9a6bff,.5f,big ? .9f : .65f,under-10,-35);
+            }
+            Bloom(cx,Ground-130,Fx.Tex.Soft,0xffffff,.75f,big ? 230 : 160,big ? 230 : 160,.26f,1.35f,Fx.OrderFx-2);
+            Bloom(cx,Ground-120,Fx.Tex.Soft,0x8a52ff,.6f,w*1.3f,w*.8f,.7f,1.1f,under-20);
+            for (int i = 0; i < (big ? 8 : 4); i++) Mist(cx,i);
+            int souls = 0;
+            foreach (var e in Run.Pack)
+            {
+                if (!e.Visible || e.Hp <= 0) continue;
+                Wisp(e.X+Random.Range(-20f,20f),Ground-70,Random.Range(0,.15f));
+                if (++souls >= (big ? 5 : 2)) break;
+            }
+            for (int i = 0; i < (big ? 4 : 2); i++) Wisp(cx+Random.Range(-w*.4f,w*.4f),Ground-20,Random.Range(0,.3f));
+            Shed(cx,Ground-80,big ? 10 : 5,0,520,Souls);
+            Sfx.Play("void",big ? .85f : 1);
+        }
+
+        /// <summary>The sigil: pops open, turns, and fades. `squash` lays it flat on the floor (it turns in the floor's plane).</summary>
+        void Circle(float x,float y,float w,float squash,long color,float alpha,float seconds,int order,float spin)
+        {
+            var plane = new GameObject("sigil").transform;
+            plane.SetParent(World,false);
+            plane.position = Design.World(x,y);
+            plane.localScale = new Vector3(1,squash,1);
+            var go = new GameObject("sigil art");
+            go.transform.SetParent(plane,false);
+            var r = go.AddComponent<SpriteRenderer>();
+            r.sprite = sigilSprite;
+            r.sharedMaterial = Fx.AdditiveMaterial;
+            Fx.BindTexture(r);
+            r.sortingOrder = order;
+            float side = w/Design.PixelsPerUnit;
+            Anim.Float(0,1,seconds,u =>
+            {
+                if (r == null) return;
+                float t = u*seconds;
+                float pop = t < .12f ? Mathf.Lerp(.55f,1.06f,t/.12f) : Mathf.Lerp(1.06f,1.1f,(t-.12f)/Mathf.Max(.01f,seconds-.12f));
+                go.transform.localScale = new Vector3(side*pop,side*pop,1);
+                go.transform.localRotation = Quaternion.Euler(0,0,spin*t);
+                float a = t < .06f ? t/.06f : u < .55f ? 1 : 1-(u-.55f)/.45f;
+                r.color = Design.Hex(color,alpha*a);
+            },Ease.Linear).OnComplete(() => { if (plane != null) Object.Destroy(plane.gameObject); });
+        }
+
+        void Mist(float x,int i)
+        {
+            int side = i%2 == 0 ? 1 : -1;
+            float reach = Random.Range(180f,320f)*side, x0 = x+Random.Range(-60f,60f);
+            var r = Glow(World,Fx.Tex.Soft,0,0,0x8a6cff,0,160,46,Design.Depth(Ground)-290);
+            var t = r.transform;
+            var start = t.localScale;
+            Anim.Float(0,1,Random.Range(.8f,1.1f),u =>
+            {
+                if (r == null) return;
+                float k = 1+.7f*u;
+                t.position = Design.World(x0+reach*(1-(1-u)*(1-u)),Ground-12-10*u);
+                t.localScale = new Vector3(start.x*k,start.y*(1+.3f*u),1);
+                r.color = Design.Hex(0x8a6cff,.34f*Mathf.Min(1,u*6)*(1-u));
+            },Ease.Linear).OnComplete(() => { if (r != null) Object.Destroy(r.gameObject); });
+        }
+
+        void Wisp(float x,float y,float delay)
+        {
+            Anim.After(delay,() =>
+            {
+                if (World == null) return;
+                var r = Glow(World,Fx.Tex.Soft,0,0,0xe6dcff,0,30,40,Fx.OrderFx-1);
+                var core = Glow(r.transform,Fx.Tex.Soft,0,0,0xffffff,.9f,10,12,Fx.OrderFx);
+                core.transform.localScale = new Vector3(.35f,.32f,1);
+                var t = r.transform;
+                float rise = Random.Range(170f,250f), seed = Random.Range(0,6f);
+                Anim.Float(0,1,.85f,u =>
+                {
+                    if (r == null) return;
+                    t.position = Design.World(x+Mathf.Sin(seed+u*7)*16,y-rise*(1-(1-u)*(1-u)));
+                    r.color = Design.Hex(0xe6dcff,.85f*Mathf.Min(1,u*8)*(u < .6f ? 1 : (1-u)/.4f));
+                    core.color = new Color(1,1,1,r.color.a);
+                },Ease.Linear).OnComplete(() => { if (r != null) Object.Destroy(r.gameObject); });
+            });
+        }
+
+        /// <summary>A triple lifts the mask's own big ghost behind the hero for a moment.</summary>
+        void MaskGhost(int kind)
+        {
+            FinishArt();
+            if (ghostSprites == null || ghostSprites[kind] == null) return;
+            const float side = 380;
+            float x = HeroX+26, y = Ground-hero.TopY*.6f;
+            int order = Design.Depth(Ground)-400;
+            var glow = Glow(World,Fx.Tex.Soft,0,0,Tints[kind],0,side*1.6f,side*1.4f,order-2);
+            glow.transform.position = Design.World(x,y);
+            var rim = GhostPart(ghostSprites[kind],Fx.FillAdditiveMaterial,x,y,order-1);
+            var face = GhostPart(ghostSprites[kind],Fx.AlphaMaterial,x,y,order);
+            Color tint = Design.Hex(Tints[kind]);
+            Anim.Float(0,1,.6f,u =>
+            {
+                if (face == null) return;
+                float pop = u < .14f ? Mathf.Lerp(.78f,1.08f,u/.14f) : Mathf.Lerp(1.08f,1.2f,(u-.14f)/.86f);
+                float fade = u < .1f ? u/.1f : 1-Smooth(.1f,1,u);
+                float k = side*pop/Design.PixelsPerUnit;
+                face.transform.localScale = new Vector3(k,k,1);
+                rim.transform.localScale = new Vector3(k*1.07f,k*1.07f,1);
+                face.color = new Color(1,1,1,.4f*fade);
+                rim.color = new Color(tint.r,tint.g,tint.b,.45f*fade);
+                glow.color = new Color(tint.r,tint.g,tint.b,.32f*fade);
+            },Ease.Linear).OnComplete(() =>
+            {
+                if (face != null) Object.Destroy(face.gameObject);
+                if (rim != null) Object.Destroy(rim.gameObject);
+                if (glow != null) Object.Destroy(glow.gameObject);
+            });
+        }
+
+        SpriteRenderer GhostPart(Sprite sprite,Material material,float x,float y,int order)
+        {
+            var go = new GameObject("mask ghost");
+            go.transform.SetParent(World,false);
+            go.transform.position = Design.World(x,y);
+            go.transform.localScale = Vector3.zero;
+            var r = go.AddComponent<SpriteRenderer>();
+            r.sprite = sprite;
+            r.sharedMaterial = material;
+            Fx.BindTexture(r);
+            r.sortingOrder = order;
+            r.color = Color.clear;
+            return r;
+        }
+
+        static float Smooth(float a,float b,float x)
+        {
+            float t = Mathf.Clamp01((x-a)/(b-a));
+            return t*t*(3-2*t);
+        }
+
+        // --- The pictures the payoffs need, drawn once off the main thread ---
+
+        static Task<Color32[][]> artJob;
+        static Sprite[] ghostSprites;
+        static Sprite sigilSprite;
+        const int ArtSide = 512;
+
+        static void PrepareArt()
+        {
+            if (sigilSprite != null || artJob != null) return;
+            artJob = Task.Run(() =>
+            {
+                var all = new Color32[4][];
+                for (int k = 0; k < 3; k++) all[k] = RasterMask(k,ArtSide);
+                all[3] = RasterSigil(ArtSide);
+                return all;
+            });
+        }
+
+        /// <summary>Turns the finished pictures into sprites, on the main thread, as soon as they are ready.</summary>
+        static void FinishArt()
+        {
+            if (artJob == null || !artJob.IsCompleted) return;
+            var job = artJob;
+            artJob = null;
+            if (job.IsFaulted || job.IsCanceled)
+            {
+                Debug.LogWarning("Mask climb: the payoff pictures failed: "+job.Exception?.GetBaseException().Message);
+                return;
+            }
+            var all = job.Result;
+            ghostSprites = new Sprite[3];
+            for (int k = 0; k < 3; k++) ghostSprites[k] = ToSprite(all[k],ArtSide,"climb mask ghost "+k);
+            sigilSprite = ToSprite(all[3],ArtSide,"climb sigil");
+        }
+
+        static Sprite ToSprite(Color32[] px,int n,string name)
+        {
+            var tex = new Texture2D(n,n,TextureFormat.RGBA32,true)
+            {
+                name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, hideFlags = HideFlags.DontSave,
+            };
+            tex.SetPixels32(px);
+            tex.Apply(true,true);
+            var sprite = Sprite.Create(tex,new Rect(0,0,n,n),new Vector2(.5f,.5f),n);
+            sprite.hideFlags = HideFlags.DontSave;
+            return sprite;
+        }
+
+        /// <summary>The mask's cut pieces filled at twice the size, then averaged down (straight alpha, first row at the bottom).</summary>
+        static Color32[] RasterMask(int kind,int n)
+        {
+            int s = n*2;
+            var hi = new Color32[s*s];
+            var cross = new List<float>(16);
+            float k = s/100f;
+            Shapes(kind,(ink,side,xy) =>
+            {
+                var c = new Color32((byte)(ink>>16&255),(byte)(ink>>8&255),(byte)(ink&255),255);
+                int count = xy.Length/2;
+                float top = float.MaxValue, bottom = float.MinValue;
+                for (int i = 0; i < count; i++)
+                {
+                    float y = xy[2*i+1]*k;
+                    top = Mathf.Min(top,y);
+                    bottom = Mathf.Max(bottom,y);
+                }
+                for (int row = Mathf.Max(0,(int)top); row <= Mathf.Min(s-1,(int)bottom+1); row++)
+                {
+                    float yc = row+.5f;
+                    cross.Clear();
+                    for (int i = 0; i < count; i++)
+                    {
+                        int j = (i+1)%count;
+                        float y0 = xy[2*i+1]*k, y1 = xy[2*j+1]*k;
+                        if (y0 <= yc == y1 <= yc) continue;
+                        float x0 = (50+xy[2*i]*side)*k, x1 = (50+xy[2*j]*side)*k;
+                        cross.Add(x0+(yc-y0)/(y1-y0)*(x1-x0));
+                    }
+                    cross.Sort();
+                    for (int m = 0; m+1 < cross.Count; m += 2)
+                    {
+                        int a = Mathf.Max(0,Mathf.CeilToInt(cross[m]-.5f)), b = Mathf.Min(s-1,Mathf.FloorToInt(cross[m+1]-.5f));
+                        for (int x = a; x <= b; x++) hi[row*s+x] = c;
+                    }
+                }
+            });
+            var px = new Color32[n*n];
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                int r = 0, g = 0, bl = 0, al = 0;
+                for (int dy = 0; dy < 2; dy++)
+                for (int dx = 0; dx < 2; dx++)
+                {
+                    var p = hi[(2*y+dy)*s+2*x+dx];
+                    r += p.r*p.a; g += p.g*p.a; bl += p.b*p.a; al += p.a;
+                }
+                px[(n-1-y)*n+x] = al == 0 ? default : new Color32((byte)(r/al),(byte)(g/al),(byte)(bl/al),(byte)(al/4));
+            }
+            return px;
+        }
+
+        /// <summary>A white sigil: rings, a ring of ticks, twelve rune circles, short spokes and a six-pointed star.</summary>
+        static Color32[] RasterSigil(int n)
+        {
+            var px = new Color32[n*n];
+            float c = n*.5f, unit = 1/c, aa = 1.4f*unit;
+            float Line(float d,float w) => 1-Smooth(w*.5f,w*.5f+aa,d);
+            const float tau = Mathf.PI*2;
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float dx = (x+.5f-c)*unit, dy = (y+.5f-c)*unit, r = Mathf.Sqrt(dx*dx+dy*dy);
+                if (r > 1) continue;
+                float a = r < .955f ? .07f+.05f*(1-r) : 0;
+                a = Mathf.Max(a,Line(Mathf.Abs(r-.955f),.022f));
+                a = Mathf.Max(a,Line(Mathf.Abs(r-.905f),.009f));
+                a = Mathf.Max(a,Line(Mathf.Abs(r-.64f),.014f));
+                a = Mathf.Max(a,Line(Mathf.Abs(r-.30f),.018f));
+                a = Mathf.Max(a,Line(Mathf.Abs(r-.25f),.006f));
+                float turn = Mathf.Atan2(dy,dx)/tau;
+                if (r > .905f && r < .955f)
+                {
+                    float t = turn*48;
+                    t -= Mathf.Floor(t);
+                    a = Mathf.Max(a,Line(Mathf.Abs(t-.5f)*tau*r/48,.008f));
+                }
+                if (r > .64f && r < .70f)
+                {
+                    float t = turn*24+.5f;
+                    t -= Mathf.Floor(t);
+                    a = Mathf.Max(a,Line(Mathf.Abs(t-.5f)*tau*r/24,.01f));
+                }
+                if (r < .64f)
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float th = (30+60*i)*Mathf.Deg2Rad;
+                        a = Mathf.Max(a,Line(Mathf.Abs(dx*Mathf.Cos(th)+dy*Mathf.Sin(th)-.32f),.012f));
+                    }
+                if (r > .70f && r < .86f)
+                    for (int i = 0; i < 12; i++)
+                    {
+                        float th = i*30*Mathf.Deg2Rad;
+                        float ex = dx-.78f*Mathf.Cos(th), ey = dy-.78f*Mathf.Sin(th);
+                        float d = Mathf.Sqrt(ex*ex+ey*ey);
+                        a = Mathf.Max(a,Line(Mathf.Abs(d-.05f),.01f));
+                        a = Mathf.Max(a,1-Smooth(.016f,.016f+aa,d));
+                    }
+                px[y*n+x] = new Color32(255,255,255,(byte)(Mathf.Clamp01(a)*255));
+            }
+            return px;
+        }
+    }
+}

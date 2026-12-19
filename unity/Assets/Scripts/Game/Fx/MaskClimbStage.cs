@@ -42,6 +42,10 @@ namespace Drakepg
             public float Hop;
             public int LastStride;
             public bool Charging;
+            // The look pass: the white flash, the block meter's spot over its head, and whether a burn hit it last.
+            public float Flash, MeterX, MeterY;
+            public bool Flashing, Burned;
+            public readonly List<Material> Kept = new List<Material>();
         }
         const float Ground = BlockStage.Ground;
         const float Zoom = 1280 / Edge, HeroX = 190;
@@ -54,6 +58,7 @@ namespace Drakepg
             public Transform Art;
             public Vector2 Muzzle;
             public float Distance, Arch;
+            public ShotLook Look;
         }
         readonly Dictionary<Shot, Bolt> bolts = new Dictionary<Shot, Bolt>();
         readonly List<Shot> expired = new List<Shot>();
@@ -62,9 +67,10 @@ namespace Drakepg
         Figure hero;
         DollHero doll;
         Color light;
-        float attack, recoil, shout;
+        float attack, recoil;
         Spring lean;
         int collisions;
+        bool perfectChain;
         string smashCall;
         VisualElement bars, sight, lane, footMarker, tip, hotZone;
         int laneState=-1;
@@ -75,15 +81,18 @@ namespace Drakepg
             // Pull back along the ground line. Keep the painted room and the controls at their original size.
             float cx = Edge*.5f, cy = Ground - (Ground-360)/Zoom;
             GameRoot.I.View(cx,cy,Zoom,0);
+            PrepareArt();
             var room = new GameObject("Climb backdrop").transform;
             room.SetParent(World,false);
-            light = BlockStage.Spire(room, Run.Floor == 3 ? 11 : 1, Run.Floor == 3 ? 83 : 153).light;
+            light = DarkStage(room, Run.Floor == 3 ? 11 : 1, Run.Floor == 3 ? 83 : 153);
             room.localScale = Vector3.one/Zoom;
             room.position = Design.World(cx,cy);
+            Ledge(World);
             var p = OpeningRun.NewMage();
             (hero,doll) = BlockStage.Hero(World,p,HeroX,light);
             hero.SetScale(Mathf.Min(1,221/hero.TopY));
             hero.SetFeet(HeroX,Ground);
+            heroShadow = ContactShadow(World,HeroX,Ground-3,150);
             bars = Ui.Rect(Root,0,0,1280,720,Color.clear);
             float width = HudX(Gate-Front);
             lane = Ui.Rect(bars,HudX(Front),Ground+4,width,18,Ink,6,2,Brass);
@@ -130,27 +139,6 @@ namespace Drakepg
             return tr;
         }
 
-        Transform Projectile(Shot s)
-        {
-            var root = new GameObject("Mask shot").transform;
-            root.SetParent(World,false);
-            long tint = Has(s.Effects,Fire) ? 0xff802f : Has(s.Effects,Dead) ? 0xa184ff : Tints[s.Kind];
-            if (s.Caster!=null) Piece(root,"lens",tint,-27,0,1.3f,.76f,0);
-            else Piece(root,"lens",tint,-45,0,2.2f,.85f,0);
-            if (s.Kind==Bow)
-                Piece(root,"ranger_arrow",0xffffff,0,0,1.12f,1.12f,2);
-            else
-            {
-                Piece(root,"dot",tint,0,0,1.2f,1.2f,1);
-                Piece(root,"star4",0xfff0c9,0,0,1.25f,1.35f,2);
-            }
-            if (s.Size>=2) Piece(root,"star4",tint,-61,13,.83f,.83f,2);
-            if (s.Size==3) Piece(root,"star4",tint,-61,-13,.83f,.83f,2);
-            float scale = .8f + s.Size*.18f;
-            root.localScale = new Vector3(scale,scale,1);
-            return root;
-        }
-
         void Cast(int kind,int size)
         {
             attack = .39f;
@@ -158,20 +146,22 @@ namespace Drakepg
             worn.Kind = kind;
             worn.style.scale = new Scale(Vector3.one*(.92f+size*.095f));
             doll?.Play(kind==Bow ? "attack" : "cast");
-            Sfx.Play(kind==Bow ? "whoosh" : "swish");
-            if (size==3) Fx.Shockwave(World,HeroX+34,Ground-105,Tints[kind],1,.85f);
+            // Bigger groups sound lower and heavier.
+            Sfx.Play(kind==Bow ? "whoosh" : "swish",1.06f-.07f*size);
+            if (size>=2) Sfx.Play(kind==Fire ? "burn" : kind==Bow ? "glint" : "debuff",1.1f-.08f*size);
+            if (size==3)
+            {
+                Fx.Shockwave(World,HeroX+34,Ground-105,Tints[kind],1.3f,.85f);
+                MaskGhost(kind);
+            }
         }
 
         void Paint(float dt)
         {
+            if (artJob != null) FinishArt();
             foreach (var ev in Run.Events) React(ev.effect,ev.foe,ev.amount);
             Run.Events.Clear();
             foreach (var number in numbers) if (number.Active) number.Step(dt);
-            if (announce != null)
-            {
-                shout -= dt;
-                announce.style.opacity = Mathf.Clamp01(shout*4);
-            }
             shield.gameObject.SetActive(Run.Guard>0);
             if (Run.Guard>0)
             {
@@ -183,6 +173,7 @@ namespace Drakepg
             recoil = Mathf.Max(0,recoil-dt*4);
             float px = HeroX + lean.Step(dt,0,22,.68f) - recoil*20;
             hero.SetFeet(px,Ground);
+            if (heroShadow != null) heroShadow.transform.localPosition = new Vector3(px/Design.PixelsPerUnit,-(Ground-3)/Design.PixelsPerUnit,0);
             worn.style.left = HudX(px+8);
             worn.style.opacity = Mathf.Clamp01(attack*6);
             var target = Run.Attacker;
@@ -226,7 +217,7 @@ namespace Drakepg
                 if (!fighting || s.Wait>0) continue;
                 if (!bolts.TryGetValue(s,out var bolt))
                 {
-                    bolt.Art=Projectile(s);
+                    bolt.Art=Projectile(s,out bolt.Look);
                     if (s.Caster!=null && spirits.TryGetValue(s.Caster,out var caster))
                     {
                         caster.Fire();
@@ -239,6 +230,7 @@ namespace Drakepg
                 if (bolt.Distance>0)
                 {
                     FlySpiritShot(s,bolt);
+                    Placed(bolt);
                     continue;
                 }
                 var t=bolt.Art;
@@ -265,9 +257,10 @@ namespace Drakepg
                 }
                 t.position = Design.World(s.X,y);
                 t.localRotation = Quaternion.Euler(0,0,Mathf.Atan(slope)*Mathf.Rad2Deg);
+                Placed(bolt);
             }
             foreach (var p in bolts) if (!fighting || !Run.Shots.Contains(p.Key)) expired.Add(p.Key);
-            foreach (var s in expired) { Object.Destroy(bolts[s].Art.gameObject); bolts.Remove(s); }
+            foreach (var s in expired) { Retire(s,bolts[s]); bolts.Remove(s); }
             expired.Clear();
         }
 
@@ -301,7 +294,13 @@ namespace Drakepg
             f.SetScale(Mathf.Min(height/f.TopY,(e.Boss?285:182)/(f.DrawnWidth*Mathf.Abs(f.transform.localScale.x))));
             var bar = Ui.Rect(bars,0,0,94,12,Ink,5,1,Cream);
             var shadow = f.ArtRoot.Find("shadow");
-            if (shadow != null) shadow.SetParent(f.transform,false);
+            if (shadow != null)
+            {
+                shadow.SetParent(f.transform,false);
+                // A grounded contact shadow on the dark ledge.
+                var shade = shadow.GetComponent<SpriteRenderer>();
+                if (shade != null) shade.color = new Color(0,0,0,.72f);
+            }
             return new Actor { Fig=f, Meter=bar, Shadow=shadow, PreviousX=e.X,
                 Life=Ui.Rect(bar,2,2,88,6,Design.Hex(0xf3795e),3),
                 Status=Ui.Text(bar,46,-15,"",15,Cream,true,.5f,.5f,130,true,TextAnchor.MiddleCenter) };
@@ -396,7 +395,7 @@ namespace Drakepg
             a.PreviousX = stageX;
             Color tint = a.Hurt>.68f ? new Color(1.7f,1.5f,1.25f) : e.Burn>0 ? new Color(1.3f,.78f,.6f) :
                 e.Cursed ? new Color(.86f,.77f,1.25f) : Color.white;
-            if (tint!=a.Tint) { a.Tint=tint; f.SetTint(tint); }
+            if (tint!=a.Tint && !a.Flashing) { a.Tint=tint; f.SetTint(tint); }
             if (e.Airborne && !e.Aimed && e.Flight <= 1-e.CrestStart)
             {
                 float radius = e.Boss ? 106 : 75;
@@ -407,7 +406,9 @@ namespace Drakepg
                 Ui.Border(sight,e.AtCrest ? 4 : 2,e.AtCrest ? Brass : Cream);
             }
             float labelX=e.Rushing ? e.X : x;
-            a.Meter.style.translate = new Translate(HudX(labelX)-47,HudY(feet-f.TopY-e.Height-(e.Rushing ? hop : 0))-22);
+            a.MeterX = HudX(labelX)-47;
+            a.MeterY = HudY(feet-f.TopY-e.Height-(e.Rushing ? hop : 0))-22;
+            a.Meter.style.translate = new Translate(a.MeterX,a.MeterY);
             a.Life.style.width = 88*e.Hp/(float)e.Full;
             bool charge = e.Rushing && !e.Aimed && Run.Break<=0;
             a.Status.text = charge ? (e.InReach ? "NOW!" : "CHARGE") :
@@ -432,6 +433,7 @@ namespace Drakepg
             readonly Vector3 offset;
             readonly float angle, size, target;
             readonly ClimbMask mask;
+            readonly SpriteRenderer aura, core, shade;
             Spring formation, kick;
             float age, arc, retiring, strike, castAge=1;
             int position, shotsLeft=-1;
@@ -447,8 +449,14 @@ namespace Drakepg
                 angle=Mathf.DeltaAngle(0,fig.ArtRoot.localEulerAngles.z);
                 target=Mathf.Min(.65f*(float)fig.Look.Scale,Mathf.Min(94/fig.DrawnHeight,90/fig.DrawnWidth));
                 fig.SetLight(Color.white);
-                fig.SetTint(new Color(.94f,.78f,1.56f));
-                fig.SetAlpha(.89f);
+                SpiritLook(fig);
+                (aura,core,shade)=SpiritAura(fig);
+                // In the figure's own units, so the glow grows and shrinks with it.
+                float u=Design.PixelsPerUnit, side=aura.sprite.bounds.size.x;
+                aura.transform.localPosition=core.transform.localPosition=new Vector3(0,fig.DrawnHeight*.46f/u,0);
+                aura.transform.localScale=Vector3.one*(Mathf.Max(fig.DrawnWidth,fig.DrawnHeight)*1.25f/u/side);
+                core.transform.localScale=Vector3.one*(Mathf.Max(fig.DrawnWidth,fig.DrawnHeight)*.7f/u/side);
+                shade.transform.localScale=new Vector3(fig.DrawnWidth*1.05f/u/side,fig.DrawnWidth*.2f/u/side,1);
                 fig.SetFacing(1);
                 if (layer==null)
                 {
@@ -526,6 +534,14 @@ namespace Drakepg
                 }
                 Fig.SetFeet(x,y);
                 Fig.Monster?.Pose(dt,0,Fig.TopY,gather,strike,0,true);
+                int order=Fig.Body!=null ? Fig.Body.sortingOrder : Design.Depth(Ground);
+                aura.sortingOrder=order-2;
+                core.sortingOrder=order-1;
+                shade.sortingOrder=order-3;
+                // The glow breathes and flares as the spirit casts. Its shadow stays down on the ledge.
+                aura.color=Design.Hex(0x3fd8ff,.32f+.08f*Mathf.Sin(age*3.4f)+.35f*strike);
+                core.color=Design.Hex(0xe8fbff,.18f+.45f*strike);
+                shade.transform.localPosition=new Vector3(0,-hop/(Design.PixelsPerUnit*Mathf.Max(.01f,Mathf.Abs(Fig.transform.localScale.y))),0);
             }
         }
 
@@ -552,6 +568,10 @@ namespace Drakepg
             actors.TryGetValue(e,out var a);
             float x=e.X, y=Ground-(a?.Fig.TopY ?? 155)*.52f-e.Height;
             if (effect==Effect.Reverse && a!=null) y+=a.Fig.TopY*.52f*a.Crouch.Offset-a.Hop;
+            // The shot behind the hit decides how hard it lands: a single taps, a pair thumps, a triple stops the world.
+            var shot=Source(effect,e);
+            int size=shot?.Size ?? 1, kind=shot?.Kind ?? Fire;
+            bool ally=shot?.Caster!=null;
             switch (effect)
             {
                 case Effect.Launch:
@@ -561,44 +581,64 @@ namespace Drakepg
                     break;
                 case Effect.Reverse:
                 case Effect.Smash:
+                {
+                    bool perfect=amount==1;
+                    perfectChain=perfect;
                     impactSlow = .084f;
-                    Fx.Shockwave(World,x,y,0xffd179,1.55f,1.25f);
+                    HitStop(perfect ? .1f : .085f);
+                    FlashWhite(a,perfect ? .1f : .085f);
+                    Fx.Shockwave(World,x,y,perfect ? 0xffe08a : 0xffd179,perfect ? 1.9f : 1.55f,1.25f);
                     Fx.HitSparks(World,x,y,false,true);
-                    GameRoot.I.Kick(7,-3);
-                    Sfx.Play("hit");
+                    Fx.Dust(World,x,Ground,4);
+                    Shed(x,y,perfect ? 14 : 10,640,760);
+                    GameRoot.I.Kick(perfect ? 11 : 9,perfect ? -4 : -3);
+                    Sfx.Play("thud",.85f);
+                    Sfx.Play(perfect ? "crit" : "hit",perfect ? 1.12f : 1);
                     collisions = 0;
-                    smashCall = amount==1 ? "PERFECT" : effect==Effect.Reverse ? "REVERSED" : "SMASH";
-                    announce.text = smashCall;
-                    announce.style.color = Brass;
-                    shout = .58f;
+                    smashCall = perfect ? "PERFECT!" : effect==Effect.Reverse ? "REVERSED" : "SMASH";
+                    Stamp(smashCall,perfect ? Design.Hex(0xffd35a) : Brass,perfect ? 84 : 68,null,.55f);
+                    if (shot!=null) Payoff(shot,x,y);
                     break;
+                }
                 case Effect.Guarded:
                     impactSlow = .115f;
+                    HitStop(.05f);
+                    FlashWhite(a,.05f);
                     Fx.Deflect(World,277,Ground-96,1,0x93f6ec);
+                    Shed(277,Ground-96,5,380,420,Frost,false);
                     GameRoot.I.Kick(6,-2);
-                    announce.text = "COUNTER";
-                    announce.style.color = Cream;
-                    shout = .78f;
+                    Stamp("COUNTER",Cream,60,null,.42f);
+                    Sfx.Play("block");
                     break;
                 case Effect.Hurt:
                     if (a!=null) a.Strike=1;
                     recoil=1;
                     lean.Speed-=400;
+                    HitStop(.035f);
                     doll?.Play(Run.Health==0?"die":"hit");
                     Fx.ClawMarks(World,178,Ground-96,-1,0xffab7b);
-                    GameRoot.I.Kick(-6,1);
-                    Ui.FloatText(HudX(HeroX),HudY(Ground-170),"-"+amount,Design.Hex(0xffcfac),36);
-                    Sfx.Play("hit");
+                    GameRoot.I.Kick(-8,2);
+                    var hurt=Ui.FloatText(HudX(HeroX),HudY(Ground-170),"-"+amount,Design.Hex(0xff9a7a),46);
+                    if (hurt!=null) Fonts.Heavy(hurt);
+                    Sfx.Play("hit",.85f);
                     break;
                 case Effect.Blast:
+                    HitStop(.05f);
                     Fx.Explosion(World,x,y,new long[] {0xff7538,0xffb345,0xffef99});
                     Fx.Shockwave(World,x,y,0xffb152,1.3f,.95f);
-                    GameRoot.I.Kick(3,1);
+                    Shed(x,y,8,260,620,Embers);
+                    GameRoot.I.Kick(4,1);
+                    Sfx.Play("explode",1.1f);
                     break;
                 case Effect.Death:
                     if (a==null) break;
+                    EndFlash(a);
                     actors.Remove(e);
                     a.Meter.RemoveFromHierarchy();
+                    // A kill lands hard, but a burn that finishes one off on its own does not stop the fight.
+                    if (!a.Burned) HitStop(.075f);
+                    Shed(x,Ground-a.Fig.TopY*.45f,e.Raised!=null ? 5 : 8,300,640,e.Raised!=null ? Souls : null);
+                    Fx.Dust(World,x,Ground,3);
                     if (e.Raised!=null)
                     {
                         a.Fig.ArtRoot.localScale=Vector3.one;
@@ -608,31 +648,48 @@ namespace Drakepg
                     else Knockout(a,e.Id);
                     break;
                 default:
-                    if (a!=null && effect!=Effect.Burn)
-                    {
-                        a.Hurt=1;
-                        a.Weight.Speed+=Mathf.Min(440,200+amount*2)/e.Mass;
-                        a.Turn.Speed+=190/e.Mass;
-                    }
+                {
                     bool bump=effect==Effect.Bump || effect==Effect.Crash;
+                    bool burn=effect==Effect.Burn;
+                    bool first=!burn && !ally && FirstHit(shot);
+                    if (a!=null)
+                    {
+                        a.Burned=burn;
+                        if (!burn)
+                        {
+                            a.Hurt=1;
+                            a.Weight.Speed+=Mathf.Min(440,200+amount*2)/e.Mass;
+                            a.Turn.Speed+=190/e.Mass;
+                        }
+                    }
+                    float stop = burn || ally ? 0 : effect==Effect.Crash ? .04f : bump ? .02f : shot==null ? .02f :
+                        !first ? .012f : size>=3 ? .085f : size==2 ? .042f : .012f;
+                    if (stop>0) HitStop(stop);
+                    if (!burn) FlashWhite(a,Mathf.Max(.034f,stop));
                     if (effect==Effect.Crash)
                     {
                         collisions++;
-                        announce.text = collisions>1 ? $"{smashCall}   ·   {collisions} hits" : smashCall;
-                        shout = .66f;
+                        if (collisions>1) StampLine($"{collisions} HITS");
                         impactSlow = Mathf.Max(impactSlow,.029f);
-                        GameRoot.I.Kick(3,1);
+                        Shed(x,y,6,420,520);
                     }
-                    if (effect!=Effect.Burn)
+                    if (!burn)
                     {
+                        // The camera is knocked along the blow, harder for bigger groups.
+                        float push=ally ? 1.5f : bump ? 4 : size>=3 ? 9 : size==2 ? 5 : 2.5f;
+                        GameRoot.I.Kick(push,ally ? 0 : bump ? 1 : -push/3);
                         if (bump) Fx.Stab(World,x,y,1,e.Cursed ? 0xb7a6ff : 0xffd69b);
-                        else Fx.HitSparks(World,x,y,e.Cursed,false);
+                        else Fx.HitSparks(World,x,y,e.Cursed,first && size>=2);
                         if (e.Burn>0 && !bump) Fx.ElementBurst(World,x,y,"fire",.38f);
                         if (bump) Fx.Shockwave(World,x,y,0xffdf8d,1.15f,.78f);
-                        Sfx.Play("hit");
+                        if (first && size==3) Shed(x,y,5,380,520,kind==Fire ? Embers : kind==Bow ? Frost : Souls);
+                        Sfx.Play("hit",ally ? 1.15f : 1+.09f*(size-1));
+                        if (first && size==3) Sfx.Play("crit",.95f);
                     }
-                    Damage(HudX(x),HudY(y),amount,bump,effect==Effect.Burn,e.Burn>0);
+                    if (shot!=null && !ally && effect==Effect.Hit) Payoff(shot,x,y);
+                    Damage(HudX(x),HudY(y),amount,bump,burn,size,ally,kind);
                     break;
+                }
             }
         }
 
@@ -641,14 +698,16 @@ namespace Drakepg
         sealed class DamageNumber
         {
             public readonly Label Text;
-            public float X, Y, Age;
+            public float X, Y, Age, Pop;
             public bool Active;
 
             public DamageNumber(VisualElement parent)
             {
-                Text=Ui.Text(null,-48,-24,"",26,Cream,true,align:TextAnchor.MiddleCenter);
+                Text=Ui.Text(null,-80,-36,"",26,Cream,true,align:TextAnchor.MiddleCenter);
                 Text.usageHints=UsageHints.DynamicTransform;
-                Ui.Size(Text,96,48);
+                Text.pickingMode=PickingMode.Ignore;
+                Ui.Size(Text,160,72);
+                Fonts.Heavy(Text);
                 Text.style.unityTextOutlineWidth=.85f;
                 Text.style.unityTextOutlineColor=Ink;
                 parent.Add(Text);
@@ -658,14 +717,16 @@ namespace Drakepg
             {
                 Age+=dt;
                 if (Age>=.78f) { Active=false; Show(Text,false); return; }
-                float pop=Age<.07f ? Mathf.Lerp(.64f,1.14f,Age/.07f) : Mathf.Lerp(1.14f,1,(Age-.07f)/.10f);
+                // Bigger chains pop bigger.
+                float peak=1.1f+.12f*Pop;
+                float pop=Age<.07f ? Mathf.Lerp(.5f,peak,Age/.07f) : Mathf.Lerp(peak,1,(Age-.07f)/.10f);
                 Text.style.scale=new Scale(Vector3.one*pop);
                 Text.style.translate=new Translate(X-24*Age,Y-Age*(152-121*Age));
                 Text.style.opacity=Mathf.Clamp01((.78f-Age)*4);
             }
         }
 
-        void Damage(float x,float y,int amount,bool bump,bool burn,bool burning)
+        void Damage(float x,float y,int amount,bool bump,bool burn,int size,bool ally,int kind)
         {
             x-=bump ? 53 : 34;
             y=Mathf.Max(292,y-(bump ? 32 : 16));
@@ -682,8 +743,19 @@ namespace Drakepg
             free.Age=0;
             free.Active=true;
             free.Text.text=amount.ToString();
-            free.Text.style.color=bump ? Brass : burning ? Design.Hex(0xffc478) : Cream;
-            free.Text.style.fontSize=burn ? 18 : bump ? 31 : 26;
+            // One size and colour per chain: a single in cream, a pair in its mask's light colour, a triple big and
+            // strong, a perfect reversal's collisions in bright gold.
+            Color color;
+            float font;
+            if (burn) { color=Design.Hex(0xffc478); font=22; }
+            else if (bump) { color=perfectChain ? Design.Hex(0xffd35a) : Brass; font=perfectChain ? 48 : 40; }
+            else if (ally) { color=Design.Hex(0xbff4ff); font=28; }
+            else if (size>=3) { color=Color.Lerp(Design.Hex(Tints[kind]),Color.white,.12f); font=54; }
+            else if (size==2) { color=Color.Lerp(Design.Hex(Tints[kind]),Color.white,.4f); font=43; }
+            else { color=Cream; font=34; }
+            free.Pop=burn || ally ? 0 : bump ? (perfectChain ? 3 : 2) : size;
+            free.Text.style.color=color;
+            free.Text.style.fontSize=font;
             Show(free.Text,true);
         }
 

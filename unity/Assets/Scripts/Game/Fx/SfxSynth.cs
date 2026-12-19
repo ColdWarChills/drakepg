@@ -171,7 +171,7 @@ namespace Drakepg
             var source = FreeSource();
             source.clip = clip;
             source.volume = level * gain;
-            source.pitch = pitch; // pooled sources: a synth clip always resets it to 1
+            source.pitch = pitch * nextPitch; // pooled sources: a synth clip always resets it to 1
             source.Play();
             Last = (name, menu, source.volume, Time.frameCount);
             Started[name] = Started.TryGetValue(name, out int n) ? n + 1 : 1;

@@ -10,6 +10,17 @@ namespace Drakepg
     {
         public static void Play(string name) => PlayImpl(name, false);
 
+        /// <summary>A world sound played higher (pitch above 1) or lower: the mask climb raises its hits with the chain size.</summary>
+        public static void Play(string name, float pitch)
+        {
+            nextPitch = pitch;
+            try { PlayImpl(name, false); }
+            finally { nextPitch = 1; }
+        }
+
+        /// <summary>The pitch the next sound plays at on top of its own (1 = as made).</summary>
+        static float nextPitch = 1;
+
         /// <summary>A menu sound: plays at the "Menu sounds" volume, not the game's.</summary>
         public static void Menu(string name) => PlayImpl(name, true);
 
