@@ -10,7 +10,7 @@ public static class Bots
 {
     public static int RushPlay, RushDefend, RushTotal; public static float Dt = .005f;
 
-    public sealed class Result { public bool Won; public int Floor; public int[] EndHp = { -1, -1, -1, -1 }; public string Why = ""; public int Hurts, HurtRush, HurtLand, Hurt, Guarded, Smash, Rev, Breaks, Left, Bolts, BoltDmg; public float Secs, Empty, Fight;
+    public sealed class Result { public bool Won; public int Floor; public int[] EndHp = { -1, -1, -1, -1 }; public string Why = ""; public int Hurts, HurtRush, HurtLand, Hurt, Guarded, Smash, Rev, Breaks, Left, Bolts, BoltDmg; public float Secs, Empty, Fight, GapMax, GapSum; public int Gaps;
         // click100: clicks refused while the row held blocks, by cause (rest between waves, no leader, leader off screen, other).
         public int Clicks; public readonly int[] Refused = new int[4]; }
 
@@ -43,7 +43,8 @@ public static class Bots
         var c = Setup == null ? new MaskClimb(seed) : new MaskClimb(seed, Setup);
         var r = new Result();
         float clock = 0, next = 0, delay = .9f, floorClock = 0;
-        int floor = 1;
+        int floor = 1, wave = 1;
+        float fell = -1;
         for (long frame = 0; frame < 4_000_000; frame++)
         {
             if (c.State == Phase.Won) { r.Won = true; r.Floor = 4; r.EndHp[3] = c.Health; r.Left = c.Masks.Count(m => m > 0); return r; }
@@ -54,7 +55,11 @@ public static class Bots
                 c.Choose(Strengthen >= 0 ? Strengthen : c.Worn[c.Floor % 3]);
                 continue;
             }
-            if (c.Floor != floor) { floor = c.Floor; delay = .9f; next = 0; floorClock = 0; }
+            if (c.Floor != floor) { floor = c.Floor; delay = .9f; next = 0; floorClock = 0; wave = 1; fell = -1; }
+            // The front wave's last kill to the next leader on screen (the old climb's rest included).
+            if (c.Wave != wave) { wave = c.Wave; if (fell < 0) fell = r.Secs; }
+            if (fell >= 0 && c.Attacker?.Visible == true) { float g = r.Secs - fell; r.Gaps++; r.GapSum += g; r.GapMax = Math.Max(r.GapMax, g); fell = -1; }
+            if (c.Break > 0 && fell < 0 && c.Pack.Count == 0) fell = r.Secs;
             if (floorClock > 600) { r.Floor = c.Floor; var a=c.Attacker; r.Why = $"stuck wave {c.Wave} kills {c.Kills}/{c.Total} hp {c.Health} row {string.Join("",c.Row.Select(t=>t.Kind))} pack {c.Pack.Count} att x{a?.X:0} hp{a?.Hp} wind{a?.Winding:0.00} air{a?.Airborne} rush{a?.Rushing} vis{a?.Visible} rest{c.Rest:0.0} parries {c.Parries} allies {c.Allies.Count} shots {c.Shots.Count}"; return r; }
             if (bot == "click100") { Click100(c, r, clock, ref next); }
             else Act(bot, c, clock, ref next, ref delay);
@@ -215,6 +220,7 @@ public static class Bots
             if (bot=="timing") Console.Error.WriteLine($"   rush answered by group {RushPlay}, by block {RushDefend}");
             Console.Error.WriteLine($"   {bot}: wins with 3/2/1 masks left {rs.Count(x=>x.Won&&x.Left==3)}/{rs.Count(x=>x.Won&&x.Left==2)}/{rs.Count(x=>x.Won&&x.Left==1)}, masks broken per climb {rs.Average(x=>x.Breaks):0.0}");
             Console.Error.WriteLine($"   {bot}: row empty {100*rs.Sum(x=>x.Empty)/Math.Max(1e-6f,rs.Sum(x=>x.Fight)):0.0}% of fight time, {rs.Average(x=>x.Empty):0.0} s per climb");
+            Console.Error.WriteLine($"   {bot}: wave gap (last kill to next leader on screen) mean {rs.Sum(x=>x.GapSum)/Math.Max(1,rs.Sum(x=>x.Gaps)):0.00} s, worst {rs.Max(x=>x.GapMax):0.00} s");
             if (bot=="click100") Console.Error.WriteLine($"   click100: {rs.Average(x=>x.Clicks):0} clicks per climb; refused per climb: rest {rs.Average(x=>x.Refused[0]):0.0} ({rs.Average(x=>x.Refused[0])*.1:0.0} s), no leader {rs.Average(x=>x.Refused[1]):0.0}, leader off screen {rs.Average(x=>x.Refused[2]):0.0}, other {rs.Average(x=>x.Refused[3]):0.0}; climbs with any refusal {rs.Count(x=>x.Refused.Sum()>0)}/{n}");
             Console.Error.WriteLine($"   {bot}: mean hits taken {rs.Average(x=>x.Hurts):0.0} dmg {rs.Average(x=>x.Hurt):0} blocks {rs.Average(x=>x.Guarded):0.0} smashes {rs.Average(x=>x.Smash):0.0} reversals {rs.Average(x=>x.Rev):0.0} bolts {rs.Average(x=>x.Bolts):0.0} bolt dmg {rs.Average(x=>x.BoltDmg):0} minutes {rs.Average(x=>x.Secs)/60:0.0}");
         }
