@@ -18,11 +18,24 @@ namespace Drakepg
         const float LedgeTop = Ground - 44, LedgeLip = Ground + 8, LedgeBottom = Ground + 120;
         SpriteRenderer heroShadow;
 
+        // The Spire flight whose painting a climb floor stands in.
+        static int SpireOf(int tier, int floor) => tier == 2 ? 11 : tier == 3 ? 21 : floor == 3 ? 11 : 1;
+
+        Transform stageRoom;
+
+        /// <summary>Put up another floor's room in place of the one standing (climb 1 goes into the fen on floor 3).</summary>
+        void NewRoom(int floor)
+        {
+            for (int i = stageRoom.childCount - 1; i >= 0; i--) Object.Destroy(stageRoom.GetChild(i).gameObject);
+            DarkStage(stageRoom, Run.Tier, floor);
+        }
+
         /// <summary>The climb's room: the flight's painting baked dark, a little ambience, and the ledge. Climb 1 keeps its
         /// rooms (the fen on floor 3); climb 2 is the fen in a green storm light, climb 3 the frost pass in a cold one.</summary>
         Color DarkStage(Transform room, int tier, int floor)
         {
-            int spire = tier == 2 ? 11 : tier == 3 ? 21 : floor == 3 ? 11 : 1;
+            stageRoom = room;
+            int spire = SpireOf(tier, floor);
             float raise = spire == 1 ? 153 : 83;
             var flight = Tower.FlightOf(spire);
             var picture = Backdrop.Draw(room, flight.Background, null, raise);

@@ -411,8 +411,16 @@ namespace Drakepg.EditorTools
                 GameRoot.I.Go(new MaskClimbScreen(tier>0 ? new MaskClimb(seed,setup) : new MaskClimb(seed)),0);
                 yield return new WaitForSecondsRealtime(.5f);
                 float next=0, decision=0, since=0, waveT=0;
-                int lastWave=-1;
+                int lastWave=-1, lastFloor=-1;
                 int[] seen=new int[32];
+                // The gaps, in game seconds: the front wave's last kill to the next leader on screen, a floor's last kill
+                // to the cards, a pick to the next floor's monsters moving, the climb's end to its result; and frames
+                // mid-floor where a click with blocks in the row would do nothing.
+                var waveGaps=new System.Collections.Generic.List<float>();
+                var cardGaps=new System.Collections.Generic.List<float>();
+                var moveGaps=new System.Collections.Generic.List<float>();
+                float endGap=-1, clock=0, cleared=-1, picked=-1, ended=-1, waveFell=-1, pickedX=0;
+                int blocked=0, fightFrames=0;
                 for (int tick=0;tick<60*400;tick++)
                 {
                     yield return wait;
@@ -420,10 +428,26 @@ namespace Drakepg.EditorTools
                     watch.Restart();
                     if (!(GameRoot.I.Screen is MaskClimbScreen s)) { Status="Screen changed"; yield break; }
                     var c=s.Run;
-                    if (s!=last) { last=s; since=0; next=0; decision=0; Array.Clear(seen,0,seen.Length); }
+                    if (s!=last) { last=s; next=0; Array.Clear(seen,0,seen.Length); }
+                    if (c.Floor!=lastFloor) { lastFloor=c.Floor; since=0; next=0; decision=0; }
                     since+=Time.deltaTime;
                     waveT+=Time.deltaTime;
-                    if (c.Floor*10+c.Wave!=lastWave) { lastWave=c.Floor*10+c.Wave; waveT=0; }
+                    clock+=Time.deltaTime;
+                    bool waveFall=false;
+                    if (c.Floor*10+c.Wave!=lastWave)
+                    {
+                        waveFall=lastWave/10==c.Floor;
+                        if (waveFall) waveFell=clock;
+                        lastWave=c.Floor*10+c.Wave; waveT=0;
+                    }
+                    if (waveFell>=0 && c.Attacker?.Visible==true) { waveGaps.Add(clock-waveFell); waveFell=-1; }
+                    bool inFloor=c.State==MaskClimb.Phase.Fighting || c.State==MaskClimb.Phase.Waiting;
+                    if (inFloor && c.Row.Count>0) { fightFrames++; if (!s.TakesBlocks) blocked++; }
+                    if (c.State==MaskClimb.Phase.Choosing && cleared<0 && cardGaps.Count<c.Floor) cleared=clock;
+                    if (cleared>=0 && s.Cards) { cardGaps.Add(clock-cleared); cleared=-1; }
+                    if (picked>=0 && c.Pack.Count>0 && Math.Abs(c.Pack[0].X-pickedX)>.5f) { moveGaps.Add(clock-picked); picked=-1; }
+                    if ((c.State==MaskClimb.Phase.Won || c.State==MaskClimb.Phase.Lost) && ended<0) ended=clock;
+                    if (ended>=0 && endGap<0 && ResultUp(s)) endGap=clock-ended;
                     bool fight=c.State==MaskClimb.Phase.Fighting;
                     if (folder==null && fight && since>1)
                     {
@@ -465,7 +489,12 @@ namespace Drakepg.EditorTools
                     Arm("stampmid",eliteIn && waveT>.4f && waveT<.55f,0);
                     Arm("elite",elite && fight,20);
                     Arm("boss",boss && fight,20);
-                    Arm("after",c.State==MaskClimb.Phase.Choosing && decision>1.8f,0);
+                    Arm("after",c.State==MaskClimb.Phase.Choosing && s.Cards && decision>.3f,0);
+                    // The front wave's last monster falling while the next walks in.
+                    Arm("flow",waveFall,3);
+                    bool walking=false, standing=false;
+                    foreach (var e in c.Pack) { if (e.Enter>0 && e.Visible) walking=true; else if (e.Enter<=0) standing=true; }
+                    Arm("walkin",walking && standing && c.Pack.Count>=3,0);
                     Arm("result",(c.State==MaskClimb.Phase.Won || c.State==MaskClimb.Phase.Lost) && decision>2.2f,0);
                     for (int i=0;i<seen.Length;i++) seen[i]=s.Seen[i];
                     string save=null;
@@ -481,18 +510,24 @@ namespace Drakepg.EditorTools
                     }
                     if (c.State==MaskClimb.Phase.Choosing)
                     {
-                        decision+=Time.deltaTime;
-                        if (decision>=2.6f) s.Choose(focus>=0 ? focus : c.Worn[c.Floor%3]);
+                        if (s.Cards) decision+=Time.deltaTime;
+                        if (decision>=(folder!=null ? .6f : .4f))
+                        {
+                            s.Choose(focus>=0 ? focus : c.Worn[c.Floor%3]);
+                            if (c.Pack.Count>0) { picked=clock; pickedX=c.Pack[0].X; }
+                        }
                     }
                     else if (c.State==MaskClimb.Phase.Won || c.State==MaskClimb.Phase.Lost)
                     {
                         decision+=Time.deltaTime;
                         if (decision>=2.6f) break;
                     }
-                    else if (since>.9f) Bot(s,c,ref next);
+                    else if (since>(c.Floor==1 ? .9f : 0)) Bot(s,c,ref next);
                 }
                 var end=(GameRoot.I.Screen as MaskClimbScreen)?.Run;
                 string timing=folder==null ? $"; frames {frames}, mean {sum/Math.Max(1,frames):0.0} ms, worst {worst:0.0} ms, over 25 ms {slow}, over 50 ms {verySlow}" : "";
+                string Gaps(System.Collections.Generic.List<float> g) => g.Count==0 ? "-" : string.Join("/",g.ConvertAll(x=>x.ToString("0.00")));
+                timing+=$"; gaps: wave {Gaps(waveGaps)}; cards {Gaps(cardGaps)}; moving {Gaps(moveGaps)}; result {endGap:0.00}; mid-floor frames with blocks {fightFrames}, click refused {blocked}";
                 Status=$"{name}: climb {tier} ended {end?.State} on floor {end?.Floor}, time {end?.ClimbTime:0.0}s, health {end?.Health}, owned {string.Join(",",ClimbStore.Progress.Owned)}, open {ClimbStore.Progress.Open}, wins {string.Join(",",ClimbStore.Progress.Wins)}, file saved {File.Exists(file)}{timing}; stills {string.Join(",",taken)}";
             }
             finally
@@ -610,6 +645,9 @@ namespace Drakepg.EditorTools
                 Object.Destroy(buffer);
             }
         }
+
+        static bool ResultUp(MaskClimbScreen s) =>
+            typeof(MaskClimbScreen).GetField("overlay",BindingFlags.NonPublic|BindingFlags.Instance)?.GetValue(s)!=null;
 
         // The driver's play from Loop: open with the Fire mask, turn charges with a group, block a windup in the
         // window, otherwise play the best group about every half second.

@@ -203,7 +203,8 @@ namespace Drakepg
                 float x=e.X+slide;
                 if (!actors.TryGetValue(e,out var actor))
                 {
-                    if (built && arrival>0 && x>Edge+160) break;
+                    // One new figure a frame while it is still past the right edge, so a wave is never built in one frame.
+                    if (built && x>Edge+40) continue;
                     actors[e]=actor=SpawnActor(e);
                     built=true;
                 }
@@ -332,7 +333,8 @@ namespace Drakepg
             float leap = Mathf.Sin(a.Strike*Mathf.PI);
             float travel = Mathf.Max(0,a.PreviousX-stageX);
             float speed = dt>0 ? Mathf.Clamp01(travel/dt/95) : 0;
-            float hop = Mathf.Abs(Mathf.Sin(stageX*.032f + e.Id))*speed*(5+arrival*10);
+            // Walking in at a march (or sliding in after a rest) the steps bob higher.
+            float hop = Mathf.Abs(Mathf.Sin(stageX*.032f + e.Id))*speed*(5+(e.Enter>0 ? 1 : arrival)*10);
             float feet = Ground - e.Id%3*9;
             // Pull back, then cross the last gap in the final part of the readable wind-up.
             float drive = Mathf.SmoothStep(0,1,Mathf.InverseLerp(.84f,1,progress));

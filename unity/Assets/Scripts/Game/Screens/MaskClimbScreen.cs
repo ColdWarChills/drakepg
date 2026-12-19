@@ -169,9 +169,14 @@ namespace Drakepg
         bool Rising => Run.Lifting || (Run.Attacker?.Airborne == true && !Run.Attacker.Aimed &&
             Run.Attacker.Flight < Run.Attacker.CrestStart);
 
+        /// <summary>Whether a click on the row plays a block now (a setup climb: at every moment of a floor).</summary>
+        public bool TakesBlocks => InputEnabled && !paused && overlay == null && Run.CanPlay;
+        /// <summary>The three upgrade cards are up and take a click or the keys 1, 2, 3.</summary>
+        public bool Cards => InputEnabled && !paused && overlay != null && Run.State == Phase.Choosing;
+
         public void Play(int slot)
         {
-            if (!InputEnabled || paused || overlay != null || slot < 0 || slot >= Run.Row.Count) return;
+            if (!TakesBlocks || slot < 0 || slot >= Run.Row.Count) return;
             int start = 0;
             while (start+Run.Span(start) <= slot) start += Run.Span(start);
             int kind = Run.Row[start].Kind;
@@ -339,7 +344,7 @@ namespace Drakepg
                 fill.style.height = flight ? 13 : 7;
                 fill.style.width = flight ? 4 : 92*Mathf.Clamp01(fraction);
             }
-            guardText.text = gap ? "Resting" : foe?.Rushing == true ? "Can't block" : Run.Guard > 0 ? "Braced" : Run.Rest > 0 ? $"Ready in {Run.Rest:0.0}" : "Defend";
+            guardText.text = foe?.Rushing == true ? "Can't block" : Run.Guard > 0 ? "Braced" : Run.Rest > 0 ? $"Ready in {Run.Rest:0.0}" : "Defend";
             // A warm pulse while a block would land, a bright flash on the press.
             guardFlash = Mathf.Max(0,guardFlash-dt*4.5f);
             float pulse = ready && foe?.Rushing!=true ? .5f+.5f*Mathf.Sin(Run.Time*18) : 0;
@@ -410,6 +415,13 @@ namespace Drakepg
             if (!InputEnabled) return;
             var keys = Keyboard.current;
             if (keys != null && keys.escapeKey.wasPressedThisFrame) Pause();
+            // The upgrade cards also take the keys 1, 2 and 3.
+            if (Cards && keys != null)
+            {
+                if (keys.digit1Key.wasPressedThisFrame || keys.numpad1Key.wasPressedThisFrame) Choose(Run.Worn[0]);
+                else if (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame) Choose(Run.Worn[1]);
+                else if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) Choose(Run.Worn[2]);
+            }
             if (paused || overlay != null) return;
 #if UNITY_EDITOR || DRAKEPG_SELFTEST
             ClimbBenchmark.BeginTick();
@@ -430,7 +442,8 @@ namespace Drakepg
             Sync(dt);
             StepStamp(dt);
             if (ended && !cleared) { cleared = true; EndStamp(); }
-            if (ended && (linger += dt) >= 1.15f) Result();
+            // Quick to the cards and the result: the stage clear is heard and seen, then the next choice is up.
+            if (ended && (linger += dt) >= (Run.State == Phase.Choosing ? .45f : .75f)) Result();
 #if UNITY_EDITOR || DRAKEPG_SELFTEST
             ClimbBenchmark.EndTick();
 #endif
@@ -440,7 +453,26 @@ namespace Drakepg
         {
             if (!InputEnabled || paused || overlay == null || !Run.Choose(kind)) return;
             Sfx.Play("swish");
-            GameRoot.I.Go(new MaskClimbScreen(Run),.12f);
+            NextFloor();
+        }
+
+        // The next floor on the same screen: the stage, masks and row carry on, and the floor's first wave is already
+        // walking in (setup climbs). Only what belongs to one floor is reset.
+        void NextFloor()
+        {
+            overlay.RemoveFromHierarchy();
+            overlay = null;
+            cleared = false;
+            linger = 0;
+            paid.Clear();
+            lastPayoff = -9;
+            twistLine.text = ClimbBook.TwistName(Run.CurrentTwist);
+            if (joinRight >= 0) { JoinMarks(1,0); joinRight = -1; }
+            for (int i = 0; i < Slots; i++) fromX[i] = offsetX[i] = liftY[i] = 0;
+            slideTime = arriving = 0;
+            hover = -1;
+            shownWave = shownKills = shownSecond = shownCount = -1;
+            Sync(0);
         }
 
         void Pause()
@@ -474,13 +506,19 @@ namespace Drakepg
             overlay = Ui.Rect(Root,0,0,1280,720,Design.Hex(0x0c1820,Run.State == Phase.Choosing ? .84f : .94f),blocksClicks:true);
             if (Run.State == Phase.Choosing)
             {
-                Ui.Text(overlay,640,93,$"FLOOR {Run.Floor} CLEARED",21,Brass,true,.5f,.5f);
-                Title(overlay,640,148,"Strengthen a mask",49,Cream);
-                Ui.Text(overlay,640,193,"Choose one upgrade for this climb. Every mask mends 10; a broken one comes back.",21,Muted,false,.5f,.5f);
+                // The next floor's room is put up behind the cards, so the stage carries on when one is picked.
+                if (SpireOf(Run.Tier,Run.Floor+1) != SpireOf(Run.Tier,Run.Floor)) NewRoom(Run.Floor+1);
+                Ui.Text(overlay,640,70,$"FLOOR {Run.Floor} CLEARED",21,Brass,true,.5f,.5f);
+                Title(overlay,640,121,"Strengthen a mask",49,Cream);
+                Ui.Text(overlay,640,164,"Choose one upgrade for this climb. Every mask mends 10; a broken one comes back.",21,Muted,false,.5f,.5f);
                 for (int i=0;i<3;i++)
                 {
                     int kind = Run.Worn[i], lv = Run.Levels[kind];
-                    var card = Panel(overlay,89+i*375,247,352,341);
+                    // Above the row, so a click meant for a block never picks a card.
+                    var card = Panel(overlay,89+i*375,204,352,341);
+                    // Its key, 1 to 3.
+                    var key = Ui.Rect(card,14,14,34,32,Design.Hex(0x0e1219),6,2,Design.Hex(0xbdb39a));
+                    Fonts.Heavy(Ui.Text(key,17,16,(i+1).ToString(),17,Cream,true,.5f,.5f));
                     Ui.Border(card,2,Design.Hex(Tints[kind]));
                     card.pickingMode = PickingMode.Position;
                     new ClimbMask(card,176,68,113,kind);
