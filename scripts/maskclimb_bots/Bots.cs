@@ -10,7 +10,7 @@ public static class Bots
 {
     public static int RushPlay, RushDefend, RushTotal; public static float Dt = .005f;
 
-    public sealed class Result { public bool Won; public int Floor; public int[] EndHp = { -1, -1, -1, -1 }; public string Why = ""; public int Hurts, HurtRush, HurtLand, Hurt, Guarded, Smash, Rev; public float Secs; }
+    public sealed class Result { public bool Won; public int Floor; public int[] EndHp = { -1, -1, -1, -1 }; public string Why = ""; public int Hurts, HurtRush, HurtLand, Hurt, Guarded, Smash, Rev, Breaks, Left; public float Secs; }
 
     static float Rate(MaskClimb c)
     {
@@ -39,7 +39,7 @@ public static class Bots
         int floor = 1;
         for (long frame = 0; frame < 4_000_000; frame++)
         {
-            if (c.State == Phase.Won) { r.Won = true; r.Floor = 4; r.EndHp[3] = c.Health; return r; }
+            if (c.State == Phase.Won) { r.Won = true; r.Floor = 4; r.EndHp[3] = c.Health; r.Left = c.Masks.Count(m => m > 0); return r; }
             if (c.State == Phase.Lost) { r.Floor = c.Floor; r.Why = "lost"; return r; }
             if (c.State == Phase.Choosing)
             {
@@ -56,6 +56,7 @@ public static class Bots
             {
                 if (ev.effect == Effect.Hurt) { r.Hurts++; r.Hurt += ev.amount; }
                 if (ev.effect == Effect.Guarded) r.Guarded++;
+                if (ev.effect == Effect.Break) r.Breaks++;
                 if (ev.effect == Effect.Smash) r.Smash++;
                 if (ev.effect == Effect.Reverse) r.Rev++;
             }
@@ -154,6 +155,7 @@ public static class Bots
             var reached = string.Join("/", Enumerable.Range(1, 4).Select(f => rs.Count(x => x.Floor == f && !x.Won) + (f == 4 ? 0 : 0)));
             Console.WriteLine($"| {bot} | {won}/{n} ({pct(won)}) | {pct(clear(0))} | {pct(clear(1))} | {pct(clear(2))} | lost on {reached} | {Med(rs.Where(x => x.EndHp[0] >= 0).Select(x => x.EndHp[0]))} | {Med(rs.Where(x => x.EndHp[1] >= 0).Select(x => x.EndHp[1]))} | {Med(rs.Where(x => x.EndHp[2] >= 0).Select(x => x.EndHp[2]))} | {Med(rs.Where(x => x.EndHp[3] >= 0).Select(x => x.EndHp[3]))} | {rs.Count(x => x.Why != "lost" && !x.Won)} |");
             if (bot=="timing") Console.Error.WriteLine($"   rush answered by group {RushPlay}, by block {RushDefend}");
+            Console.Error.WriteLine($"   {bot}: wins with 3/2/1 masks left {rs.Count(x=>x.Won&&x.Left==3)}/{rs.Count(x=>x.Won&&x.Left==2)}/{rs.Count(x=>x.Won&&x.Left==1)}, masks broken per climb {rs.Average(x=>x.Breaks):0.0}");
             Console.Error.WriteLine($"   {bot}: mean hits taken {rs.Average(x=>x.Hurts):0.0} dmg {rs.Average(x=>x.Hurt):0} blocks {rs.Average(x=>x.Guarded):0.0} smashes {rs.Average(x=>x.Smash):0.0} reversals {rs.Average(x=>x.Rev):0.0} minutes {rs.Average(x=>x.Secs)/60:0.0}");
         }
     }

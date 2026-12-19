@@ -139,7 +139,7 @@ namespace Drakepg.Tests
             Assert.IsTrue(c.Attacker.Airborne);
             Assert.Greater(c.Attacker.Winding,.75f);
             c.Advance(1.6f,false);
-            Assert.Less(c.Health,100);
+            Assert.Less(c.Health,MaxHealth);
             Assert.AreEqual(0,c.Smashes);
         }
 
@@ -230,7 +230,7 @@ namespace Drakepg.Tests
             Assert.IsTrue(early.Play(0));
             early.Advance(1.5f,false);
             Assert.AreEqual(0,early.Reversals);
-            Assert.Less(early.Health,100);
+            Assert.Less(early.Health,MaxHealth);
 
             var boar=timed.Attacker;
             timed.Advance(2.01f,false);
@@ -243,7 +243,7 @@ namespace Drakepg.Tests
             Assert.Greater(boar.Velocity,0);
             timed.Advance(1.25f,false);
             Assert.AreEqual(1,timed.Reversals);
-            Assert.AreEqual(100,timed.Health);
+            Assert.AreEqual(MaxHealth,timed.Health);
             Assert.AreEqual(8,timed.Kills);
         }
 
@@ -273,7 +273,7 @@ namespace Drakepg.Tests
                 Assert.IsTrue(c.Play(0));
                 c.Advance(1.5f,false);
                 Assert.AreEqual(1,c.Reversals);
-                Assert.AreEqual(100,c.Health);
+                Assert.AreEqual(MaxHealth,c.Health);
                 Assert.AreEqual(precision<Perfect ? 7 : 8,c.Kills);
             }
         }
@@ -308,7 +308,7 @@ namespace Drakepg.Tests
             Assert.AreEqual(0,c.Parries);
             Assert.AreEqual(0,c.Reversals);
             // 13 for a walking floor 1 hit, half again with the run-up.
-            Assert.AreEqual(100-19,c.Health);
+            Assert.AreEqual(MaxHealth-19,c.Health);
             Assert.AreEqual(19,c.Events.Single(ev=>ev.effect==Effect.Hurt).amount);
         }
 
@@ -335,6 +335,71 @@ namespace Drakepg.Tests
             }
         }
 
+        static MaskClimb WindingUp(out Foe attacker)
+        {
+            var c = new MaskClimb(18);
+            c.Play(0);
+            for (int i=0;i<200 && (c.Attacker?.Winding??0)<1;i++) c.Advance(.05f,false);
+            attacker = c.Attacker;
+            Assert.GreaterOrEqual(attacker.Target,0);
+            return c;
+        }
+
+        [Test]
+        public void AnUnansweredSwingLandsOnTheMaskItAimsAt()
+        {
+            var c = WindingUp(out var e);
+            int aim = e.Target;
+            c.Advance(.8f,false);
+            var hurt = c.Events.Single(ev=>ev.effect==Effect.Hurt);
+            Assert.AreSame(e,hurt.foe);
+            Assert.AreEqual(aim,e.LastHit);
+            for (int k=Bow;k<=Dead;k++) Assert.AreEqual(k==aim ? MaskFull-hurt.amount : MaskFull,c.Masks[k]);
+        }
+
+        [Test]
+        public void ABrokenMaskSendsNoBlocksUntilTheNextFloor()
+        {
+            var c = WindingUp(out var e);
+            int aim = e.Target, next = (aim+1)%3;
+            c.Masks[aim] = 5;
+            c.Advance(.8f,false);
+            // The swing breaks its mask and carries the rest into the next one.
+            Assert.AreEqual(0,c.Masks[aim]);
+            Assert.AreEqual(MaskFull-(13-5),c.Masks[next]);
+            Assert.AreEqual(aim,c.Events.Single(ev=>ev.effect==Effect.Break).amount);
+            Assert.AreEqual(next,e.Target);
+            Assert.IsFalse(c.Row.Any(t=>t.Kind==aim));
+            // Keep the other two standing while a dozen blocks are drawn.
+            c.Masks[next] = c.Masks[(aim+2)%3] = 1000;
+            bool cameUp = false;
+            for (int i=0;i<400 && c.State==Phase.Fighting;i++)
+            {
+                if (i%8==0) c.Play(0);
+                c.Advance(.05f,false);
+                cameUp |= c.Next==aim;
+                Assert.IsFalse(c.Row.Any(t=>t.Kind==aim));
+            }
+            Assert.IsTrue(cameUp);
+            ForceFloor(c);
+            Assert.AreEqual(Mend,c.Masks[aim]);
+            Assert.IsFalse(c.Broken(aim));
+        }
+
+        [Test]
+        public void TheClimbIsLostOnlyWhenAllThreeMasksBreak()
+        {
+            var c = WindingUp(out var e);
+            c.Masks[Bow] = c.Masks[Fire] = c.Masks[Dead] = 6;
+            c.Advance(.8f,false);
+            Assert.AreEqual(Phase.Fighting,c.State);
+            Assert.AreEqual(2,c.Events.Count(ev=>ev.effect==Effect.Break));
+            Assert.AreEqual(18-13,c.Health);
+            for (int i=0;i<200 && c.State==Phase.Fighting;i++) c.Advance(.05f,false);
+            Assert.AreEqual(Phase.Lost,c.State);
+            Assert.AreEqual(0,c.Health);
+        }
+
         static void ForceFloor(MaskClimb c)
         {
             if (c.State==Phase.Waiting) c.Play(0);
@@ -347,14 +412,14 @@ namespace Drakepg.Tests
         }
 
         // Pinned with the bots of 2026-12-19: the largest group every 200 ms, no block, no slow time.
-        [TestCase(1,2,62)]
-        [TestCase(2,3,62)]
-        [TestCase(3,3,62)]
-        [TestCase(4,2,62)]
-        [TestCase(5,2,49)]
-        [TestCase(6,3,81)]
-        [TestCase(7,2,62)]
-        [TestCase(8,3,62)]
+        [TestCase(1,2,64)]
+        [TestCase(2,2,64)]
+        [TestCase(3,3,64)]
+        [TestCase(4,2,64)]
+        [TestCase(5,2,51)]
+        [TestCase(6,2,83)]
+        [TestCase(7,2,64)]
+        [TestCase(8,3,64)]
         public void MashingTheLargestGroupDiesByTheThirdFloor(int seed, int diesOn, int firstFloorHealth)
         {
             var c=new MaskClimb(seed);
@@ -437,7 +502,7 @@ namespace Drakepg.Tests
             Assert.IsFalse(c.GuardWindow);
             c.Advance(.21f,false);
             Assert.IsTrue(c.Attacker.Airborne);
-            Assert.AreEqual(100,c.Health);
+            Assert.AreEqual(MaxHealth,c.Health);
         }
 
         [Test]
@@ -465,7 +530,7 @@ namespace Drakepg.Tests
             Assert.IsFalse(c.Defend());
             c.Advance(.8f,false);
             Assert.AreEqual(1,c.Parries);
-            Assert.AreEqual(100,c.Health);
+            Assert.AreEqual(MaxHealth,c.Health);
             Assert.IsTrue(c.Events.Any(e=>e.effect==Effect.Bump));
         }
 
@@ -489,7 +554,8 @@ namespace Drakepg.Tests
         [TestCase(Dead)]
         public void ChoiceOnlyOnceBetweenFloorsAndNeverPersists(int path)
         {
-            var c = new MaskClimb(7);
+            // Seed 3: the scripted player below clears the climb on every path.
+            var c = new MaskClimb(3);
             for (int floor=1; floor<=Last; floor++)
             {
                 Assert.AreEqual(floor,c.Levels[path]);
@@ -531,7 +597,7 @@ namespace Drakepg.Tests
             }
             Assert.AreEqual(Phase.Won,c.State);
             Assert.Greater(c.Reversals,0);
-            Assert.AreEqual(1,new MaskClimb(7).Levels[path]);
+            Assert.AreEqual(1,new MaskClimb(3).Levels[path]);
         }
     }
 }

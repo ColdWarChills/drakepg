@@ -22,7 +22,11 @@ namespace Drakepg.Rules
         public Phase State { get; private set; }
         public readonly int[] Levels = { 1, 1, 1 };
         public int Floor { get; private set; }
-        public int Health { get; private set; } = 100;
+        // Each mask has its own health. Monsters hit the masks; a broken mask sends no blocks until the next floor.
+        public const int MaskFull = 34, MaxHealth = 3*MaskFull, Mend = 10;
+        public readonly int[] Masks = { MaskFull, MaskFull, MaskFull };
+        public int Health => Masks[Bow] + Masks[Fire] + Masks[Dead];
+        public bool Broken(int kind) => Masks[kind] <= 0;
         public int Total => roster.Length;
         public int Kills { get; private set; }
         public int Joined { get; private set; }
@@ -45,6 +49,8 @@ namespace Drakepg.Rules
         public sealed class Foe
         {
             public int Id, Source, Hp, Full;
+            // The mask this monster goes for, kept until that mask breaks. LastHit is the mask its last swing met.
+            public int Target = -1, LastHit = -1;
             public bool Boss, Cursed, Counter, Airborne, Aimed, Rushing;
             public Ally Raised;
             public int Impact, Chain;
@@ -84,7 +90,7 @@ namespace Drakepg.Rules
             public float Precision;
             public readonly HashSet<int> Struck = new HashSet<int>();
         }
-        public enum Effect { Hit, Blast, Death, Guarded, Hurt, Bump, Burn, Launch, Smash, Crash, Reverse }
+        public enum Effect { Hit, Blast, Death, Guarded, Hurt, Bump, Burn, Launch, Smash, Crash, Reverse, Break }
         public readonly List<(Effect effect, Foe foe, int amount)> Events = new List<(Effect, Foe, int)>();
         public readonly List<Foe> Pack = new List<Foe>();
         public readonly List<Shot> Shots = new List<Shot>();
@@ -218,7 +224,8 @@ namespace Drakepg.Rules
         {
             if (State != Phase.Choosing || kind < Bow || kind > Dead) return false;
             Levels[kind]++;
-            Health = Math.Min(100, Health + 30);
+            // Every mask mends between floors; a broken one comes back with the same amount.
+            for (int k = Bow; k <= Dead; k++) Masks[k] = Math.Min(MaskFull, Masks[k] + Mend);
             BeginFloor();
             return true;
         }
@@ -342,7 +349,8 @@ namespace Drakepg.Rules
             if ((draw += dt) >= DrawPeriod)
             {
                 draw -= DrawPeriod;
-                if (row.Count < Slots) { row.Add(new Tile(Next)); Next = Draw(); }
+                // A broken mask's block is drawn and dropped, so the draw order never changes.
+                if (row.Count < Slots) { if (!Broken(Next)) row.Add(new Tile(Next)); Next = Draw(); }
             }
             if (Break > 0)
             {
@@ -459,11 +467,11 @@ namespace Drakepg.Rules
                 Pack.RemoveAt(i);
                 Kills++;
                 Events.Add((Effect.Death, e, 0));
-                if (e.Cursed && Allies.Count < 2)
+                if (e.Cursed && Allies.Count < 2 && !Broken(Dead))
                 {
                     e.Raised = new Ally { Source = e.Source, Wait = .35f, Hits = 3 };
                     Allies.Add(e.Raised);
-                    if (Levels[Dead] >= 4) Health = Math.Min(100, Health + 7);
+                    if (Levels[Dead] >= 4) MendWeakest(7);
                 }
                 if (e.Burn <= 0 || Levels[Fire] < 2) continue;
                 Events.Add((Effect.Blast, e, 0));
@@ -548,6 +556,7 @@ namespace Drakepg.Rules
                 e.X = Math.Max(limit, e.X);
                 // Leave room for actual contact. Walking spacing would push the next foe along for free.
                 if (e.Hp <= 0) continue;
+                if (i == 0 && e.Target < 0) e.Target = Aim(e);
                 limit = e.X + (e.Boss ? 152 : 118) - (e.Velocity > 0 || e.Impact > 0 || (!e.Airborne && e.Height > 0) ? 92 : 0);
                 if (i != 0 || e.X > Front + .1f || e.Recover > 0 || e.Airborne || e.Height > 0 || e.Aimed) continue;
                 if (!e.Rushing) e.Winding += dt;
@@ -555,6 +564,8 @@ namespace Drakepg.Rules
                 bool charged = e.Rushing;
                 e.Rushing = false;
                 e.Winding = 0;
+                if (e.Target < 0) e.Target = Aim(e);
+                e.LastHit = e.Target;
                 if (Guard > 0 && !charged)
                 {
                     Parries++;
@@ -570,12 +581,48 @@ namespace Drakepg.Rules
                     int damage = e.Boss ? 36 : 10 + 3*Floor;
                     // An unanswered charge lands with its run-up.
                     if (charged) damage = damage*3/2;
-                    Health = Math.Max(0, Health - damage);
                     Events.Add((Effect.Hurt, e, damage));
                     e.Recover = .66f;
+                    // A swing that breaks its mask carries the rest into the next one.
+                    for (int left = damage; left > 0 && Health > 0;)
+                    {
+                        int k = e.Target;
+                        int take = Math.Min(left, Masks[k]);
+                        Masks[k] -= take;
+                        left -= take;
+                        if (Masks[k] == 0) { BreakMask(k, e); e.Target = Aim(e); }
+                    }
                 }
             }
         }
+        // Picked from the climb's state, never the random stream: each monster has a favourite mask.
+        int Aim(Foe e)
+        {
+            for (int n = 0; n < 3; n++)
+            {
+                int k = (e.Id + n) % 3;
+                if (!Broken(k)) return k;
+            }
+            return Bow;
+        }
+
+        void BreakMask(int kind, Foe by)
+        {
+            Events.Add((Effect.Break, by, kind));
+            // Its blocks crumble out of the row and its souls go with it.
+            row.RemoveAll(t => t.Kind == kind);
+            if (kind == Dead) Allies.Clear();
+            foreach (var e in Pack) if (e.Target == kind) e.Target = -1;
+        }
+
+        void MendWeakest(int amount)
+        {
+            int weakest = -1;
+            for (int k = Bow; k <= Dead; k++)
+                if (!Broken(k) && (weakest < 0 || Masks[k] < Masks[weakest])) weakest = k;
+            if (weakest >= 0) Masks[weakest] = Math.Min(MaskFull, Masks[weakest] + amount);
+        }
+
         static void Toss(Foe e, float impulse)
         {
             e.Velocity = impulse/e.Mass;
