@@ -407,9 +407,11 @@ namespace Drakepg.EditorTools
                 if (folder!=null) Time.captureFramerate=60;
                 var setup=new ClimbSetup { Tier=tier, Worn=worn };
                 MaskClimbScreen last=null;
-                GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(seed,setup)),0);
+                // Tier 0: the old climb with no setup (the benchmark's), which must never count or save.
+                GameRoot.I.Go(new MaskClimbScreen(tier>0 ? new MaskClimb(seed,setup) : new MaskClimb(seed)),0);
                 yield return new WaitForSecondsRealtime(.5f);
-                float next=0, decision=0, since=0;
+                float next=0, decision=0, since=0, waveT=0;
+                int lastWave=-1;
                 int[] seen=new int[32];
                 for (int tick=0;tick<60*400;tick++)
                 {
@@ -420,6 +422,8 @@ namespace Drakepg.EditorTools
                     var c=s.Run;
                     if (s!=last) { last=s; since=0; next=0; decision=0; Array.Clear(seen,0,seen.Length); }
                     since+=Time.deltaTime;
+                    waveT+=Time.deltaTime;
+                    if (c.Floor*10+c.Wave!=lastWave) { lastWave=c.Floor*10+c.Wave; waveT=0; }
                     bool fight=c.State==MaskClimb.Phase.Fighting;
                     if (folder==null && fight && since>1)
                     {
@@ -433,9 +437,11 @@ namespace Drakepg.EditorTools
                     void Arm(string n,bool on,int delay) { if (on && !taken.Contains(n) && !pending.ContainsKey(n)) pending[n]=delay; }
                     bool New(MaskClimb.Effect e) { int i=(int)e; bool d=s.Seen[i]>seen[i]; return d; }
                     int thorns=0, chilled=0;
-                    bool frozen=false, elite=false, boss=false;
+                    bool frozen=false, elite=false, boss=false, bossIn=false, eliteIn=false;
                     foreach (var e in c.Pack)
                     {
+                        if (e.Boss) bossIn=true;
+                        if (e.Elite) eliteIn=true;
                         if (!e.Visible) continue;
                         thorns=Math.Max(thorns,e.Thorns);
                         if (e.Chill>0) chilled++;
@@ -450,6 +456,8 @@ namespace Drakepg.EditorTools
                     Arm("chill",chilled>=3,0);
                     Arm("frozen",frozen,3);
                     Arm("shatter",New(MaskClimb.Effect.Shatter),2);
+                    Arm("stampboss",bossIn && waveT>.4f && waveT<.55f,0);
+                    Arm("stampmid",eliteIn && waveT>.4f && waveT<.55f,0);
                     Arm("elite",elite && fight,20);
                     Arm("boss",boss && fight,20);
                     Arm("after",c.State==MaskClimb.Phase.Choosing && decision>1.8f,0);
@@ -480,7 +488,7 @@ namespace Drakepg.EditorTools
                 }
                 var end=(GameRoot.I.Screen as MaskClimbScreen)?.Run;
                 string timing=folder==null ? $"; frames {frames}, mean {sum/Math.Max(1,frames):0.0} ms, worst {worst:0.0} ms, over 25 ms {slow}, over 50 ms {verySlow}" : "";
-                Status=$"{name}: climb {tier} ended {end?.State} on floor {end?.Floor}, time {end?.ClimbTime:0.0}s, health {end?.Health}, owned {string.Join(",",ClimbStore.Progress.Owned)}, open {ClimbStore.Progress.Open}{timing}; stills {string.Join(",",taken)}";
+                Status=$"{name}: climb {tier} ended {end?.State} on floor {end?.Floor}, time {end?.ClimbTime:0.0}s, health {end?.Health}, owned {string.Join(",",ClimbStore.Progress.Owned)}, open {ClimbStore.Progress.Open}, wins {string.Join(",",ClimbStore.Progress.Wins)}, file saved {File.Exists(file)}{timing}; stills {string.Join(",",taken)}";
             }
             finally
             {
@@ -520,7 +528,20 @@ namespace Drakepg.EditorTools
                 menu.Show(MaskClimb.Storm);
                 yield return new WaitForSecondsRealtime(.5f);
                 File.WriteAllBytes(Path.Combine(folder,"masks_open.jpg"),Grab(rt,buffer));
-                Status=$"Menu stills saved; file written {File.Exists(file)}";
+                // The real way in: pick climb 2 with Thorn, Ranger, Fire, start, then Restart and the pause menu.
+                menu.Pick(2,MaskClimb.Thorn,MaskClimb.Bow,MaskClimb.Fire);
+                menu.Start();
+                yield return new WaitForSecondsRealtime(.8f);
+                var first=GameRoot.I.Screen as MaskClimbScreen;
+                string a=first==null ? "no climb" : $"climb {first.Run.Tier} worn {string.Join(",",first.Run.Worn)}";
+                typeof(MaskClimbScreen).GetMethod("Restart",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(first,null);
+                yield return new WaitForSecondsRealtime(.8f);
+                var again=GameRoot.I.Screen as MaskClimbScreen;
+                string b=again==null || again==first ? "no restart" : $"climb {again.Run.Tier} worn {string.Join(",",again.Run.Worn)}";
+                typeof(MaskClimbScreen).GetMethod("Pause",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(again,null);
+                yield return new WaitForSecondsRealtime(.5f);
+                File.WriteAllBytes(Path.Combine(folder,"pause.jpg"),Grab(rt,buffer));
+                Status=$"Menu stills saved; file written {File.Exists(file)}, exists {ClimbStore.Exists}; started {a}; restarted {b}; last setup {ClimbStore.LastSetup.Tier} {string.Join(",",ClimbStore.LastSetup.Worn)}";
             }
             finally
             {
@@ -564,6 +585,11 @@ namespace Drakepg.EditorTools
                         bool boss=src%10==0, elite=src==15 || src==25;
                         run.Pack.Add(new MaskClimb.Foe { Id=i, Source=src, Boss=boss, Elite=elite, X=x, Full=100, Hp=100,
                             Speed=150, Mass=boss ? 2.4f : elite ? 1.9f : 1 });
+                        // The first line-up also shows a monster's states standing still: 6 thorns, chilled, frozen.
+                        var f=run.Pack[run.Pack.Count-1];
+                        if (part==0 && i==0) f.Thorns=MaskClimb.ThornCap;
+                        if (part==0 && i==1) f.Chill=30;
+                        if (part==0 && i==2) f.Stun=30;
                         x+=boss ? 250 : 200;
                     }
                     GameRoot.I.Go(new MaskClimbScreen(run),0);

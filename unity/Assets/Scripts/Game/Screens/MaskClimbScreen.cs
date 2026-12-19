@@ -526,7 +526,7 @@ namespace Drakepg
                         new ClimbMask(overlay,440+i*200,330,100,kind);
                         Ui.Text(overlay,440+i*200,403,$"{Names[kind]}   Lv {Run.Levels[kind]}",19,Design.Hex(Tints[kind]),true,.5f,.5f);
                     }
-                    if (won)
+                    if (reward.Won)
                     {
                         int t = Mathf.Clamp(Run.Tier,1,3)-1;
                         string best = reward.NewBest ? "New best" : "Best "+ClimbStore.Clock(ClimbStore.Progress.Best[t]);

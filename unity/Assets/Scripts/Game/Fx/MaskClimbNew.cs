@@ -394,8 +394,9 @@ namespace Drakepg
         // Where each thorn sticks: across the front of the body (fraction of width out from the middle, of height up),
         // and its angle off level.
         static readonly Vector3[] ThornSpots = {
-            new Vector3(.30f,.60f,0), new Vector3(.34f,.42f,-16), new Vector3(.24f,.76f,18),
-            new Vector3(.36f,.28f,-26), new Vector3(.18f,.52f,9), new Vector3(.26f,.36f,22)
+            // Spread over the front half of the body so each one can be counted.
+            new Vector3(.32f,.62f,0), new Vector3(.22f,.36f,-16), new Vector3(.12f,.74f,18),
+            new Vector3(.34f,.30f,-26), new Vector3(.02f,.50f,9), new Vector3(.14f,.20f,22)
         };
 
         /// <summary>Thorns, frost and ice follow the rules' state each frame; nothing is built after the first time.</summary>
@@ -424,8 +425,8 @@ namespace Drakepg
                         // The art points +x; turned round, its tip goes into the body and its root sticks out toward the hero.
                         t.localRotation = Quaternion.Euler(0,0,180+spot.z);
                         float k = 1/Mathf.Max(.05f,sy);
-                        Piece(t,"ray_rim",0x173a14,-6,0,.55f*k,1.7f*k,0);
-                        Piece(t,"ray",i%2 == 0 ? 0x8ade5e : 0xb9ee88,-6,0,.55f*k,1.7f*k,0);
+                        Piece(t,"ray_rim",0x173a14,-6,0,.48f*k,1.5f*k,0);
+                        Piece(t,"ray",i%2 == 0 ? 0x8ade5e : 0xb9ee88,-6,0,.48f*k,1.5f*k,0);
                         m.Thorns[i] = t;
                     }
                     m.Thorns[i].gameObject.SetActive(true);

@@ -83,7 +83,7 @@ namespace Drakepg
                 var name = Ui.Text(card, 145, 30, $"Climb {t}", 30, Cream, false, .5f, .5f);
                 Fonts.Title(name);
                 Ui.Text(card, 145, 66, ClimbStore.BossName(t), 18, Brass, true, .5f, .5f).name = "boss";
-                Ui.Text(card, 145, 94, "", 16, Muted, false, .5f, .5f).name = "note";
+                Ui.Text(card, 0, 94, "", 16, Muted, false, 0, .5f, 290, align: TextAnchor.MiddleCenter).name = "note";
                 Click(card, () =>
                 {
                     if (t > P.Open) return;
@@ -105,7 +105,7 @@ namespace Drakepg
                 new ClimbMask(tile, 75, 70, 104, k);
                 var name = Ui.Text(tile, 75, 136, Names[k], 20, Design.Hex(Tints[k]), true, .5f, .5f);
                 name.name = "name";
-                tileNotes[k] = Ui.Text(tile, 75, 160, "", 14, Muted, false, .5f, .5f);
+                tileNotes[k] = Ui.Text(tile, 0, 160, "", 14, Muted, false, 0, .5f, 150, align: TextAnchor.MiddleCenter);
                 tile.RegisterCallback<PointerEnterEvent>(_ => { hover = kind; Refresh(); });
                 tile.RegisterCallback<PointerLeaveEvent>(_ => { if (hover == kind) { hover = -1; Refresh(); } });
                 Click(tile, () => Toggle(kind));
