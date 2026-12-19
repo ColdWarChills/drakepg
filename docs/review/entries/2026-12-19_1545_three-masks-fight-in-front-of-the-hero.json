@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-19_1545_three-masks-fight-in-front-of-the-hero",
+  "at": "2026-12-19T15:45:38",
+  "job": "mask-climb",
+  "kind": "visuals",
+  "title": "Three masks fight in front of the hero",
+  "line": "The masks float in front, and each one throws its own shots. The hero stands back and takes the hits. The spirits are gone from the screen: a cursed kill's soul flies to the Necromancer mask, which shoots it, so the numbers are unchanged. Dark monsters now have a pale edge. Weak spot: a monster that lunges in covers the masks for a moment.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-19_1545_three-masks-fight-in-front-of-the-hero/three.jpg",
+      "label": "A shot, a block, a hit on the hero"
+    },
+    {
+      "src": "2026-12-19_1545_three-masks-fight-in-front-of-the-hero/seed12_spirits.jpg",
+      "label": "Souls circling the Necromancer mask"
+    }
+  ]
+}

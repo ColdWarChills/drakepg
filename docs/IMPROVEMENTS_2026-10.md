@@ -1594,3 +1594,11 @@ EditMode 489 / 489. The story game and its save are untouched. Everything he can
 - **Checked:** `Rules/MaskClimb.cs` unchanged; 31 climb tests pass; the hand check wins at 60 and 120 FPS. Benchmark (3 runs, cap 150): 148.1 FPS against 149.8, slowest 5% 8.3 ms against 8.4, worst 24.8 ms against 31.4; slowest 1% 14.7 ms in the first run, 11.2 and 10.2 ms in the next two (before: 9.2, 9.7, 9.0); frames under 60 FPS 6, 1 and 3 (before: 0, 2, 0). The logic stays at 0.2 to 0.35 ms on the slow frames, so the cost is in drawing. Contrast: hero and spore 6 against the backdrop (was 1.1 and 1.3), boar and hunter only 1.8 and 1.5.
 - **Tools:** `MaskClimbDrive.Capture(folder, seed)` saves 600 frames at 60 FPS and stills on game events; `MaskClimbDrive.Payoffs(folder)` plays each mask's x3 (a test shot added to the rules' list) and times or saves it.
 - **Not done:** the dark monsters' contrast; the slow frames, half of them at the first cast in flight; where the 0.3 to 0.5 MB fight frames come from (same moment each run; the shot itself was never tested alone).
+
+## 2026-12-19  •  Three masks fight in front of the hero (`codex/mask-climb` at `01dd161c`, not merged)
+
+- **His picks:** each mask fights; the monster spirits go; the dark look stays.
+- **Masks** (`Game/Fx/MaskClimbMasks.cs`): Ranger, Fire and Necromancer float in a column in front of the hero, drawn from the same mask pictures as the x3 ghost, with a cream sticker edge and their own glow. The played group's mask kicks, flashes and throws the shot; the shot leaves it and eases onto the rules' line before any hit. The hero stands back and takes the hits (the masks wobble); the guard stands in front of the masks; the x3 ghost rises from its own mask.
+- **Spirits off screen:** a cursed kill's soul flies to the Necromancer mask, which shows its shots left as circling souls and throws them. The rules still keep them as allies, so the numbers did not move. The Necromancer upgrade texts talk about souls.
+- **Light edge:** every monster has a thin pale paper edge (`StatusOutline` mode 0, bending with the body).
+- **Checked:** rules, tests and bots unchanged; 31/31 climb tests; hand check wins at 60 FPS; one look at a shot, a block and a hit.
