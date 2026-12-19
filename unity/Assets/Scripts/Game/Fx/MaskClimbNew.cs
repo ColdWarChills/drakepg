@@ -1,0 +1,525 @@
+using System.Text;
+using Drakepg.Rules;
+using UnityEngine;
+using static Drakepg.Rules.MaskClimb;
+using static Drakepg.ClimbMask;
+using Object = UnityEngine.Object;
+using Random = UnityEngine.Random;
+
+namespace Drakepg
+{
+    // Thorn, Storm and Frost on the stage (2026-12-19): their shots and pair/triple payoffs, and every new happening drawn
+    // so nothing is hidden: thorns stuck in a monster (one paper thorn each, up to six), their burst, a bolt from the sky on
+    // the far monster and the lightning running forward along the line to the leader, chill on a monster, a frozen
+    // (stunned) leader, a chilled death shattering down the line. Drawing only; per-monster marks are pooled on the Actor
+    // and only change when the rules' state changes.
+    public sealed partial class MaskClimbScreen
+    {
+        static readonly long[] Leaves = { 0x5fb84a, 0x8ade5e, 0x2f7a2a, 0xc8f59a };
+        static readonly long[] Sparks = { 0xffd23c, 0xfff6c8, 0xffb020, 0x5a5272 };
+        // How often each effect was drawn (by Effect), for the driver's stills: the rules' events are gone by end of frame.
+        public readonly int[] Seen = new int[32];
+
+        // --- Per mask tables ---
+
+        static long[] BitsOf(int kind) => kind switch
+        {
+            Bow => Ice, Fire => Embers, Dead => Souls, Thorn => Leaves, Storm => Sparks, _ => Ice
+        };
+
+        static long ShotTint(int kind) => kind switch
+        {
+            Bow => 0x48d2ff, Fire => 0xff5a24, Dead => 0x9a6bff, Thorn => 0x5fd04a, Storm => 0xffd23c, _ => 0xd8f2ff
+        };
+
+        /// <summary>The cast's whoosh, and the second sound of a pair or triple.</summary>
+        static (string first, string group) CastSounds(int kind) => kind switch
+        {
+            Bow => ("whoosh", "glint"), Fire => ("swish", "burn"), Dead => ("swish", "debuff"),
+            Thorn => ("slash", "rip"), Storm => ("whoosh", "zap"), _ => ("swish", "freeze")
+        };
+
+        /// <summary>The body of a Thorn, Storm or Frost shot.</summary>
+        static void NewShotPiece(Transform root,int kind)
+        {
+            if (kind == Thorn)
+            {
+                // A thorn dart: a dark rim, a green thorn, a leaf at its tail.
+                Piece(root,"leaf",0xffffff,-34,0,1.1f,1.1f,3);
+                Piece(root,"ray_rim",0x173a14,-30,0,.95f,1.7f,4);
+                Piece(root,"ray",0x7fd65a,-30,0,.95f,1.7f,5);
+            }
+            else if (kind == Storm)
+            {
+                // A short crackling bolt.
+                Piece(root,"zap_rim",0xffb020,-62,0,.72f,.9f,3);
+                Piece(root,"zap",0xfffbe6,-62,0,.72f,.9f,4);
+            }
+            else
+            {
+                // An ice shard.
+                Piece(root,"shard",0xffffff,0,0,1.7f,1.7f,4);
+            }
+        }
+
+        /// <summary>A Thorn, Storm or Frost gift rides along a shot in its own colour.</summary>
+        static void GiftGlows(Transform root,Shot s,int order)
+        {
+            for (int k = Thorn; k < Kinds; k++)
+                if (Has(s.Effects,k) && s.Kind != k) Glow(root,Fx.Tex.Soft,-26,0,ShotTint(k),.6f,70,34,order);
+        }
+
+        void NewPayoff(int kind,float x,float y,bool big)
+        {
+            if (kind == Thorn) BramblePayoff(x,big);
+            else if (kind == Storm) ThunderPayoff(x,y,big);
+            else FrostPayoff(x,y,big);
+        }
+
+        // --- Payoffs ---
+
+        /// <summary>Thorn: brambles shoot up out of the ledge under the monster hit and, on a triple, under the pack.</summary>
+        void BramblePayoff(float x,bool big)
+        {
+            int n = 0;
+            Bramble(x,0,big ? 1.35f : 1.1f);
+            if (big)
+                foreach (var e in Run.Pack)
+                {
+                    if (!e.Visible || e.Hp <= 0 || Mathf.Abs(e.X-x) < 60) continue;
+                    Bramble(e.X,.04f+n*.05f,1.1f);
+                    if (++n >= 4) break;
+                }
+            Bloom(x,Ground-8,Fx.Tex.Soft,0x5fd04a,.55f,big ? 560 : 360,big ? 60 : 40,.6f,1.1f,Design.Depth(Ground)-300);
+            Fx.Shockwave(World,x,Ground-8,0x8ade5e,big ? 2.6f : 1.8f,.22f);
+            Shed(x,Ground-60,big ? 10 : 6,0,560,Leaves);
+            Sfx.Play("rip",big ? .85f : 1);
+        }
+
+        /// <summary>A clump of thorns rising from the ledge at x, then sinking back.</summary>
+        void Bramble(float x,float delay,float size)
+        {
+            Anim.After(delay,() =>
+            {
+                if (World == null) return;
+                var root = new GameObject("bramble").transform;
+                root.SetParent(World,false);
+                root.position = Design.World(x,Ground+6);
+                for (int i = 0; i < 5; i++)
+                {
+                    float lean = (i-2)*17+Random.Range(-6f,6f), len = (i == 2 ? 1.5f : 1.05f-.12f*Mathf.Abs(i-2))*size;
+                    var spike = new GameObject("thorn").transform;
+                    spike.SetParent(root,false);
+                    spike.localPosition = new Vector3((i-2)*14,0,0)/Design.PixelsPerUnit;
+                    spike.localRotation = Quaternion.Euler(0,0,90-lean);
+                    Piece(spike,"ray_rim",0x173a14,0,0,len,2.1f,0);
+                    Piece(spike,"ray",i%2 == 0 ? 0x5fb84a : 0x8ade5e,0,0,len,2.1f,1);
+                }
+                root.localScale = new Vector3(1,0,1);
+                Anim.Float(0,1,.62f,u =>
+                {
+                    if (root == null) return;
+                    float grow = u < .16f ? Mathf.SmoothStep(0,1.08f,u/.16f) : u < .7f ? 1 : 1-Mathf.SmoothStep(0,1,(u-.7f)/.3f);
+                    root.localScale = new Vector3(1,grow,1);
+                },Ease.Linear).OnComplete(() => { if (root != null) Object.Destroy(root.gameObject); });
+                Fx.Dust(World,x,Ground,2);
+            });
+        }
+
+        /// <summary>Storm: the rules' own bolts and arcs are the show; the pair or triple adds a thunderclap in the sky.</summary>
+        void ThunderPayoff(float x,float y,bool big)
+        {
+            Bloom(Mathf.Clamp(x+120,500,1300),20,Fx.Tex.Soft,0xfff1a8,big ? .55f : .38f,1300,big ? 420 : 300,.42f,1.08f,Design.Depth(Ground)-310);
+            Fx.Shockwave(World,x,y,0xffd23c,big ? 2.4f : 1.7f,.9f);
+            Fx.ElementBurst(World,x,y,"energy",big ? .9f : .6f);
+            Shed(x,y,big ? 10 : 6,380,620,Sparks,false);
+            GameRoot.I.Kick(0,big ? 3 : 2);
+            Sfx.Play("quake",big ? 1 : 1.15f);
+        }
+
+        /// <summary>Frost: a crystal burst where it struck and ice spikes up out of the ledge along the pack.</summary>
+        void FrostPayoff(float x,float y,bool big)
+        {
+            CrystalBurst(x,y,big ? 1.5f : 1.1f);
+            int n = 0;
+            for (float sx = x-50; n < (big ? 7 : 4); sx += big ? 62 : 48, n++) IceSpike(sx+Random.Range(-10f,10f),n*.035f,big ? 1.5f : 1.15f);
+            Bloom(x,Ground-10,Fx.Tex.Soft,0xcfeeff,.5f,big ? 620 : 380,big ? 70 : 46,.8f,1.1f,Design.Depth(Ground)-300);
+            Shed(x,y,big ? 12 : 7,360,600,Ice,false);
+            Sfx.Play("freeze",big ? .9f : 1.05f);
+        }
+
+        void CrystalBurst(float x,float y,float size)
+        {
+            var root = new GameObject("crystal burst").transform;
+            root.SetParent(World,false);
+            root.position = Design.World(x,y);
+            var rim = Piece(root,"spikes_rim",0x6f9fc8,0,0,1,1,0).GetComponent<SpriteRenderer>();
+            var core = Piece(root,"spikes",0xf4fbff,0,0,1,1,1).GetComponent<SpriteRenderer>();
+            float spin = Random.Range(-40f,40f);
+            Anim.Float(0,1,.36f,u =>
+            {
+                if (root == null) return;
+                float k = size*(u < .2f ? Mathf.Lerp(.3f,1.1f,u/.2f) : Mathf.Lerp(1.1f,1.25f,(u-.2f)/.8f));
+                root.localScale = new Vector3(k,k,1);
+                root.localRotation = Quaternion.Euler(0,0,spin*u);
+                float a = u < .55f ? 1 : 1-(u-.55f)/.45f;
+                rim.color = Design.Hex(0x6f9fc8,a);
+                core.color = Design.Hex(0xf4fbff,a);
+            },Ease.Linear).OnComplete(() => { if (root != null) Object.Destroy(root.gameObject); });
+            Bloom(x,y,Fx.Tex.Soft,0xffffff,.85f,140*size,140*size,.2f,1.4f,Fx.OrderFx+8);
+        }
+
+        void IceSpike(float x,float delay,float size)
+        {
+            Anim.After(delay,() =>
+            {
+                if (World == null) return;
+                var root = new GameObject("ice spike").transform;
+                root.SetParent(World,false);
+                root.position = Design.World(x,Ground+4);
+                Piece(root,"spike",0xffffff,0,-40*size,size*Random.Range(.9f,1.2f),size,0);
+                root.localRotation = Quaternion.Euler(0,0,Random.Range(-12f,12f));
+                root.localScale = new Vector3(1,0,1);
+                Anim.Float(0,1,.55f,u =>
+                {
+                    if (root == null) return;
+                    float grow = u < .14f ? Mathf.SmoothStep(0,1.05f,u/.14f) : u < .65f ? 1 : 1-Mathf.SmoothStep(0,1,(u-.65f)/.35f);
+                    root.localScale = new Vector3(1,grow,1);
+                },Ease.Linear).OnComplete(() => { if (root != null) Object.Destroy(root.gameObject); });
+            });
+        }
+
+        // --- The new happenings ---
+
+        // Where the last bolt or arc struck: each arc runs on from there toward the front.
+        Vector2 lastBolt;
+
+        /// <summary>Burst, Bolt, Arc, Stun and Shatter. Returns false for any other effect.</summary>
+        bool ReactNew(Effect effect,Foe e,int amount,Actor a,float x,float y)
+        {
+            switch (effect)
+            {
+                case Effect.Burst:
+                    if (amount <= 0)
+                    {
+                        // A dead monster's thorns fly on to the one behind; its hit follows as its own Burst.
+                        var behind = Behind(e);
+                        float tx = behind != null ? behind.X : x+180;
+                        for (int i = 0; i < 4; i++) FlyingThorn(x,y+Random.Range(-30f,30f),tx,Ground-80+Random.Range(-30f,30f),i*.03f);
+                        Sfx.Play("rip",1.2f);
+                        return true;
+                    }
+                    for (int i = 0; i < 7; i++)
+                    {
+                        float ang = (i/7f)*Mathf.PI*2+Random.Range(-.2f,.2f);
+                        FlyingThorn(x,y,x+Mathf.Cos(ang)*120,y+Mathf.Sin(ang)*90,0);
+                    }
+                    Fx.Shockwave(World,x,y,0x8ade5e,1.5f,.8f);
+                    Shed(x,y,7,260,560,Leaves);
+                    HitBody(a,e,amount);
+                    GameRoot.I.Kick(4,-1);
+                    Sfx.Play("rip");
+                    Damage(HudX(x),HudY(y),amount,false,false,2,false,Thorn);
+                    return true;
+                case Effect.Bolt:
+                {
+                    float head = Ground-(a?.Fig.TopY ?? 150)-e.Height;
+                    SkyBolt(x,head+20);
+                    lastBolt = new Vector2(x,y);
+                    HitBody(a,e,amount);
+                    Fx.HitSparks(World,x,y,false,true,Sparks);
+                    Fx.Shockwave(World,x,y,0xffd23c,1.4f,.8f);
+                    Fx.ElementBurst(World,x,y,"energy",.55f);
+                    GameRoot.I.Kick(0,3.5f);
+                    Sfx.Play("zap");
+                    Damage(HudX(x),HudY(y),amount,false,false,2,false,Storm);
+                    return true;
+                }
+                case Effect.Arc:
+                    // The lightning runs on from the last monster struck toward the front of the line.
+                    ArcBolt(lastBolt,new Vector2(x,y));
+                    lastBolt = new Vector2(x,y);
+                    HitBody(a,e,amount);
+                    Fx.HitSparks(World,x,y,false,false,Sparks);
+                    Sfx.Play("zap",1.25f);
+                    Damage(HudX(x),HudY(y),amount,false,false,2,false,Storm);
+                    return true;
+                case Effect.Stun:
+                    // Frost's triple freezes the leader where it stands.
+                    CrystalBurst(x,y,.9f);
+                    Sfx.Play("freeze",1.2f);
+                    return true;
+                case Effect.Shatter:
+                    // The dead one's chill bursts into shards that fly down the line; the hits on the ones behind follow.
+                    CrystalBurst(x,y,1.3f);
+                    foreach (var other in Run.Pack)
+                        if (other.X > e.X && other.Visible && other.Hp > 0)
+                            FlyingShard(x,y,other.X,Ground-(actors.TryGetValue(other,out var oa) ? oa.Fig.TopY*.5f : 80),
+                                Mathf.Min(.25f,(other.X-e.X)/2600));
+                    Shed(x,y,10,420,520,Ice,false);
+                    GameRoot.I.Kick(5,-1);
+                    Sfx.Play("shatter",1.1f);
+                    return true;
+            }
+            return false;
+        }
+
+        Foe Behind(Foe e)
+        {
+            Foe best = null;
+            foreach (var o in Run.Pack)
+                if (o != e && o.X > e.X && o.Hp > 0 && (best == null || o.X < best.X)) best = o;
+            return best;
+        }
+
+        /// <summary>The hit on the body itself (flash, wobble), as a plain hit has.</summary>
+        static void HitBody(Actor a,Foe e,int amount)
+        {
+            if (a == null) return;
+            a.Hurt = 1;
+            a.Weight.Speed += Mathf.Min(440,200+amount*2)/e.Mass;
+            a.Turn.Speed += 190/e.Mass;
+            FlashWhite(a,.04f);
+        }
+
+        void FlyingThorn(float x0,float y0,float x1,float y1,float delay)
+        {
+            Anim.After(delay,() =>
+            {
+                if (World == null) return;
+                var root = new GameObject("flying thorn").transform;
+                root.SetParent(World,false);
+                Piece(root,"ray_rim",0x173a14,-30,0,.5f,1.3f,6);
+                Piece(root,"ray",0x8ade5e,-30,0,.5f,1.3f,7);
+                root.localRotation = Quaternion.Euler(0,0,Mathf.Atan2(-(y1-y0),x1-x0)*Mathf.Rad2Deg);
+                Anim.Float(0,1,.2f,u =>
+                {
+                    if (root == null) return;
+                    root.position = Design.World(Mathf.Lerp(x0,x1,u),Mathf.Lerp(y0,y1,u)-Mathf.Sin(u*Mathf.PI)*24);
+                    root.localScale = Vector3.one*(1-.4f*u);
+                },Ease.QuadOut).OnComplete(() => { if (root != null) Object.Destroy(root.gameObject); });
+            });
+        }
+
+        void FlyingShard(float x0,float y0,float x1,float y1,float time)
+        {
+            var root = new GameObject("flying shard").transform;
+            root.SetParent(World,false);
+            Piece(root,"shard",0xffffff,0,0,1.4f,1.4f,6);
+            Glow(root,Fx.Tex.Streak,-40,0,0xcfeeff,.7f,120,14,Fx.OrderFx+5);
+            root.localRotation = Quaternion.Euler(0,0,Mathf.Atan2(-(y1-y0),x1-x0)*Mathf.Rad2Deg);
+            root.position = Design.World(x0,y0);
+            Anim.Float(0,1,.08f+time,u =>
+            {
+                if (root == null) return;
+                root.position = Design.World(Mathf.Lerp(x0,x1,u),Mathf.Lerp(y0,y1,u));
+            },Ease.Linear).OnComplete(() =>
+            {
+                if (root != null) Object.Destroy(root.gameObject);
+                if (World == null) return;
+                Fx.HitSparks(World,x1,y1,false,false,Ice);
+            });
+        }
+
+        /// <summary>A lightning bolt from above the stage down onto (x, y): a glow column, three jagged legs, a flicker.</summary>
+        void SkyBolt(float x,float y)
+        {
+            const float top = -220;
+            var root = new GameObject("sky bolt").transform;
+            root.SetParent(World,false);
+            root.position = Design.World(x,top);
+            float length = y-top;
+            const int legs = 3;
+            for (int i = 0; i < legs; i++)
+            {
+                var leg = new GameObject("leg").transform;
+                leg.SetParent(root,false);
+                leg.localPosition = new Vector3((i%2 == 0 ? 1 : -1)*Random.Range(4f,14f),-i*length/legs,0)/Design.PixelsPerUnit;
+                leg.localRotation = Quaternion.Euler(0,0,-90+Random.Range(-8f,8f));
+                float sy = (i%2 == 0 ? 1 : -1)*1.6f;
+                Piece(leg,"zap_rim",0xffc83a,0,0,length/legs/100*1.08f,sy,4);
+                Piece(leg,"zap",0xffffff,0,0,length/legs/100*1.08f,sy,5);
+            }
+            Glow(root,Fx.Tex.Soft,0,length*.5f,0xffe27a,.55f,90,length,Fx.OrderFx+2);
+            Bloom(x,y,Fx.Tex.Soft,0xffffff,.95f,170,170,.18f,1.5f,Fx.OrderFx+8);
+            Bloom(x,Ground-6,Fx.Tex.Soft,0xffd23c,.6f,320,40,.45f,1.1f,Design.Depth(Ground)-300);
+            Bloom(x,top+120,Fx.Tex.Soft,0xfff6c8,.4f,520,220,.35f,1.1f,Design.Depth(Ground)-310);
+            Flicker(root,.26f);
+        }
+
+        /// <summary>The lightning running on: one jagged leg from where it last struck to (b).</summary>
+        void ArcBolt(Vector2 a,Vector2 b)
+        {
+            var root = new GameObject("arc bolt").transform;
+            root.SetParent(World,false);
+            root.position = Design.World(a.x,a.y);
+            var d = b-a;
+            float len = Mathf.Max(20,d.magnitude);
+            root.localRotation = Quaternion.Euler(0,0,Mathf.Atan2(-d.y,d.x)*Mathf.Rad2Deg);
+            Piece(root,"zap_rim",0xffc83a,0,0,len/100,1.3f,4);
+            Piece(root,"zap",0xffffff,0,0,len/100,1.3f,5);
+            Glow(root,Fx.Tex.Streak,len*.5f,0,0xffe27a,.5f,len,26,Fx.OrderFx+2);
+            Flicker(root,.24f);
+        }
+
+        static void Flicker(Transform root,float seconds)
+        {
+            var parts = root.GetComponentsInChildren<SpriteRenderer>();
+            var start = new float[parts.Length];
+            for (int i = 0; i < parts.Length; i++) start[i] = parts[i].color.a;
+            Anim.Float(0,1,seconds,u =>
+            {
+                if (root == null) return;
+                float a = u < .5f ? (Mathf.Sin(u*90) > -.3f ? 1 : .35f) : 1-(u-.5f)/.5f;
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    if (parts[i] == null) continue;
+                    var c = parts[i].color;
+                    c.a = start[i]*a;
+                    parts[i].color = c;
+                }
+            },Ease.Linear).OnComplete(() => { if (root != null) Object.Destroy(root.gameObject); });
+        }
+
+        // --- Marks on a monster: thorns stuck in it, frost while it is chilled, ice on its head while it is frozen ---
+
+        sealed class Marks
+        {
+            public readonly Transform[] Thorns = new Transform[ThornCap];
+            public readonly SpriteRenderer[] Ice = new SpriteRenderer[3];
+            public SpriteRenderer Frost, Rime;
+            public int ShownThorns;
+        }
+
+        // Where each thorn sticks: across the front of the body (fraction of width out from the middle, of height up),
+        // and its angle off level.
+        static readonly Vector3[] ThornSpots = {
+            new Vector3(.30f,.60f,0), new Vector3(.34f,.42f,-16), new Vector3(.24f,.76f,18),
+            new Vector3(.36f,.28f,-26), new Vector3(.18f,.52f,9), new Vector3(.26f,.36f,22)
+        };
+
+        /// <summary>Thorns, frost and ice follow the rules' state each frame; nothing is built after the first time.</summary>
+        void StepMarks(Foe e,Actor a,float x,float feet)
+        {
+            var f = a.Fig;
+            int want = Mathf.Min(e.Thorns,ThornCap);
+            var m = a.Mark;
+            if (m == null)
+            {
+                if (want == 0 && e.Stun <= 0 && e.Chill <= 0) return;
+                m = a.Mark = new Marks();
+            }
+            if (want != m.ShownThorns)
+            {
+                float sy = Mathf.Abs(f.transform.localScale.y), w = f.DrawnWidth, h = f.DrawnHeight;
+                for (int i = 0; i < ThornCap; i++)
+                {
+                    if (i >= want) { if (m.Thorns[i] != null) m.Thorns[i].gameObject.SetActive(false); continue; }
+                    if (m.Thorns[i] == null)
+                    {
+                        var t = new GameObject("stuck thorn").transform;
+                        t.SetParent(f.ArtRoot,false);
+                        var spot = ThornSpots[i];
+                        t.localPosition = new Vector3(spot.x*w,spot.y*h,0)/Design.PixelsPerUnit;
+                        // The art points +x; turned round, its tip goes into the body and its root sticks out toward the hero.
+                        t.localRotation = Quaternion.Euler(0,0,180+spot.z);
+                        float k = 1/Mathf.Max(.05f,sy);
+                        Piece(t,"ray_rim",0x173a14,-6,0,.55f*k,1.7f*k,0);
+                        Piece(t,"ray",i%2 == 0 ? 0x8ade5e : 0xb9ee88,-6,0,.55f*k,1.7f*k,0);
+                        m.Thorns[i] = t;
+                    }
+                    m.Thorns[i].gameObject.SetActive(true);
+                }
+                m.ShownThorns = want;
+            }
+            for (int i = 0; i < want; i++)
+            {
+                var t = m.Thorns[i];
+                t.GetChild(0).GetComponent<SpriteRenderer>().sortingOrder = f.Order+2;
+                t.GetChild(1).GetComponent<SpriteRenderer>().sortingOrder = f.Order+3;
+            }
+            float top = feet-f.TopY-e.Height;
+            float width = f.DrawnWidth*Mathf.Abs(f.transform.localScale.x);
+            bool frozen = e.Stun > 0;
+            for (int i = 0; i < m.Ice.Length; i++)
+            {
+                var s = m.Ice[i];
+                if (s == null)
+                {
+                    if (!frozen) continue;
+                    var t = new GameObject("frozen ice").transform;
+                    t.SetParent(World,false);
+                    s = m.Ice[i] = Piece(t,"spike",0xffffff,0,0,1,1,0).GetComponent<SpriteRenderer>();
+                }
+                s.enabled = frozen;
+                if (!frozen) continue;
+                // Three ice spikes standing on its head while it is held, a little smaller as the hold runs out.
+                float k = .7f+.5f*Mathf.Clamp01(e.Stun/.5f), lean = (i-1)*24;
+                var root = s.transform.parent;
+                root.position = Design.World(x+(i-1)*width*.22f,top+8+Mathf.Abs(i-1)*8);
+                root.localRotation = Quaternion.Euler(0,0,-lean);
+                root.localScale = new Vector3(k*(i == 1 ? 1 : .8f),k*(i == 1 ? 1 : .8f),1);
+                s.sortingOrder = f.Order+4;
+            }
+            bool chilled = e.Chill > 0 || frozen;
+            if (chilled && m.Frost == null)
+            {
+                m.Frost = Glow(World,Fx.Tex.Soft,0,0,0xbfe8ff,.5f,64,64,Design.Depth(Ground)-280);
+                m.Rime = Glow(World,Fx.Tex.Soft,0,0,0xd8f2ff,.3f,64,64,Fx.OrderFx-2);
+            }
+            if (m.Frost != null)
+            {
+                m.Frost.enabled = m.Rime.enabled = chilled;
+                if (chilled)
+                {
+                    float fade = frozen ? 1 : Mathf.Clamp01(e.Chill/.6f);
+                    m.Frost.transform.position = Design.World(x,feet-4);
+                    Size(m.Frost,width*1.2f,30);
+                    m.Frost.color = Design.Hex(0xbfe8ff,.55f*fade);
+                    m.Rime.transform.position = Design.World(x,feet-f.TopY*.5f-e.Height);
+                    Size(m.Rime,width*1.15f,f.TopY*1.05f);
+                    m.Rime.color = Design.Hex(0xd8f2ff,((frozen ? .42f : .2f)+.06f*Mathf.Sin(maskClock*4+e.Id))*fade);
+                }
+            }
+        }
+
+        static void DropMarks(Actor a)
+        {
+            var m = a.Mark;
+            if (m == null) return;
+            foreach (var t in m.Thorns) if (t != null) t.gameObject.SetActive(false);
+            foreach (var s in m.Ice) if (s != null) Object.Destroy(s.transform.parent.gameObject);
+            if (m.Frost != null) Object.Destroy(m.Frost.gameObject);
+            if (m.Rime != null) Object.Destroy(m.Rime.gameObject);
+            a.Mark = null;
+        }
+
+        static readonly StringBuilder statusText = new StringBuilder(48);
+
+        /// <summary>The words over a monster's bar; rebuilt only when what it says changes.</summary>
+        static void StatusWords(Foe e,Actor a,bool charge)
+        {
+            int key = charge ? (e.InReach ? 1 : 2) : e.AtCrest ? 3 :
+                4 | (e.Burn > 0 ? 8 : 0) | (e.Cursed ? 16 : 0) | (e.Chill > 0 ? 32 : 0) | (e.Stun > 0 ? 64 : 0) | (Mathf.Min(e.Thorns,ThornCap) << 7);
+            if (a.StatusKey == key) return;
+            a.StatusKey = key;
+            if (key == 1) { a.Status.text = "NOW!"; return; }
+            if (key == 2) { a.Status.text = "CHARGE"; return; }
+            if (key == 3) { a.Status.text = "SMASH"; return; }
+            var b = statusText;
+            b.Clear();
+            if (e.Stun > 0) Add(b,"Frozen");
+            else if (e.Chill > 0) Add(b,"Chill");
+            if (e.Burn > 0) Add(b,"Burn");
+            if (e.Cursed) Add(b,"Curse");
+            if (e.Thorns > 0) { Add(b,"Thorns "); b.Append(Mathf.Min(e.Thorns,ThornCap)); }
+            a.Status.text = b.ToString();
+        }
+
+        static void Add(StringBuilder b,string word)
+        {
+            if (b.Length > 0) b.Append(" + ");
+            b.Append(word);
+        }
+    }
+}

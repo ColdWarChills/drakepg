@@ -45,6 +45,9 @@ namespace Drakepg
             // The look pass: the white flash, the block meter's spot over its head, and whether a burn hit it last.
             public float Flash, MeterX, MeterY;
             public bool Flashing, Burned;
+            // Thorn, Storm and Frost marks (MaskClimbNew.cs), and what the status words last said.
+            public Marks Mark;
+            public int StatusKey = -1;
             public readonly List<Material> Kept = new List<Material>();
         }
         const float Ground = BlockStage.Ground;
@@ -83,7 +86,7 @@ namespace Drakepg
             PrepareArt();
             var room = new GameObject("Climb backdrop").transform;
             room.SetParent(World,false);
-            light = DarkStage(room, Run.Floor == 3 ? 11 : 1, Run.Floor == 3 ? 83 : 153);
+            light = DarkStage(room, Run.Tier, Run.Floor);
             room.localScale = Vector3.one/Zoom;
             room.position = Design.World(cx,cy);
             Ledge(World);
@@ -144,8 +147,9 @@ namespace Drakepg
             // The mask of the group throws it; the hero stands behind.
             FireMask(kind,size);
             // Bigger groups sound lower and heavier.
-            Sfx.Play(kind==Bow ? "whoosh" : "swish",1.06f-.07f*size);
-            if (size>=2) Sfx.Play(kind==Fire ? "burn" : kind==Bow ? "glint" : "debuff",1.1f-.08f*size);
+            var (first,group) = CastSounds(kind);
+            Sfx.Play(first,1.06f-.07f*size);
+            if (size>=2) Sfx.Play(group,1.1f-.08f*size);
             if (size==3)
             {
                 var at = MaskAt(kind);
@@ -295,9 +299,10 @@ namespace Drakepg
         {
             var f = Figure.Create(World,e.X,Ground,Monster(e.Source).Look,-1);
             f.SetLight(light);
-            float height = e.Boss ? 258 : Mathf.Min(187,110*e.Mass + f.DrawnHeight*.09f);
-            f.SetScale(Mathf.Min(height/f.TopY,(e.Boss?285:182)/(f.DrawnWidth*Mathf.Abs(f.transform.localScale.x))));
-            var bar = Ui.Rect(bars,0,0,94,12,Ink,5,1,Cream);
+            float height = e.Boss ? 258 : e.Elite ? 222 : Mathf.Min(187,110*e.Mass + f.DrawnHeight*.09f);
+            f.SetScale(Mathf.Min(height/f.TopY,(e.Boss?285:e.Elite?240:182)/(f.DrawnWidth*Mathf.Abs(f.transform.localScale.x))));
+            // A boss and a mid boss carry a gold-edged bar.
+            var bar = Ui.Rect(bars,0,0,94,12,Ink,5,e.Boss || e.Elite ? 2 : 1,e.Boss || e.Elite ? Brass : Cream);
             var shadow = f.ArtRoot.Find("shadow");
             if (shadow != null)
             {
@@ -399,7 +404,9 @@ namespace Drakepg
                 f.DrawnWidth*.7f/64 * Mathf.Clamp(1-e.Height/230,.26f,1),26f/64,1);
             f.Monster?.Pose(dt,travel,f.TopY,gather*(1-drive),Mathf.Max(drive,leap),a.Hurt,false);
             a.PreviousX = stageX;
-            Color tint = a.Hurt>.68f ? new Color(1.7f,1.5f,1.25f) : e.Burn>0 ? new Color(1.3f,.78f,.6f) :
+            StepMarks(e,a,x,feet);
+            Color tint = a.Hurt>.68f ? new Color(1.7f,1.5f,1.25f) : e.Stun>0 ? new Color(.78f,.92f,1.3f) :
+                e.Chill>0 ? new Color(.86f,.96f,1.2f) : e.Burn>0 ? new Color(1.3f,.78f,.6f) :
                 e.Cursed ? new Color(.86f,.77f,1.25f) : Color.white;
             if (tint!=a.Tint && !a.Flashing) { a.Tint=tint; f.SetTint(tint); }
             if (e.Airborne && !e.Aimed && e.Flight <= 1-e.CrestStart)
@@ -417,8 +424,7 @@ namespace Drakepg
             a.Meter.style.translate = new Translate(a.MeterX,a.MeterY);
             a.Life.style.width = 88*e.Hp/(float)e.Full;
             bool charge = e.Rushing && !e.Aimed && Run.Break<=0;
-            a.Status.text = charge ? (e.InReach ? "NOW!" : "CHARGE") :
-                e.AtCrest ? "SMASH" : e.Burn>0 ? (e.Cursed ? "Burn + Curse" : "Burn") : e.Cursed ? "Curse" : "";
+            StatusWords(e,a,charge);
             a.Status.style.backgroundColor = charge ? Ink : Color.clear;
             if (a.Charging!=charge)
             {
@@ -438,6 +444,8 @@ namespace Drakepg
             float x=e.X, y=Ground-(a?.Fig.TopY ?? 155)*.52f-e.Height;
             if (effect==Effect.Reverse && a!=null) y+=a.Fig.TopY*.52f*a.Crouch.Offset-a.Hop;
             // The shot behind the hit decides how hard it lands: a single taps, a pair thumps, a triple stops the world.
+            if ((int)effect < Seen.Length) Seen[(int)effect]++;
+            if (ReactNew(effect,e,amount,a,x,y)) return;
             var shot=Source(effect,e);
             int size=shot?.Size ?? 1, kind=shot?.Kind ?? Fire;
             bool ally=shot?.Caster!=null;
@@ -470,9 +478,9 @@ namespace Drakepg
                 case Effect.Guarded:
                     FlashWhite(a,.05f);
                     // The swing meets the guard at the height of the mask it went for.
-                    float guardY=MaskAt(e.LastHit>=0 ? e.LastHit : Fire).y;
+                    float guardY=MaskAt(e.LastHit>=0 ? e.LastHit : Run.Worn[1]).y;
                     Fx.Deflect(World,GuardX,guardY,1,0x93f6ec);
-                    Shed(GuardX,guardY,5,380,420,Frost,false);
+                    Shed(GuardX,guardY,5,380,420,Ice,false);
                     GameRoot.I.Kick(6,-2);
                     Stamp("COUNTER",Cream,60,null,.42f);
                     Sfx.Play("block");
@@ -498,6 +506,7 @@ namespace Drakepg
                 case Effect.Death:
                     if (a==null) break;
                     EndFlash(a);
+                    DropMarks(a);
                     actors.Remove(e);
                     a.Meter.RemoveFromHierarchy();
                     // A kill lands hard, but a burn that finishes one off on its own does not stop the fight.
@@ -541,7 +550,7 @@ namespace Drakepg
                         else Fx.HitSparks(World,x,y,e.Cursed,first && size>=2);
                         if (e.Burn>0 && !bump) Fx.ElementBurst(World,x,y,"fire",.38f);
                         if (bump) Fx.Shockwave(World,x,y,0xffdf8d,1.15f,.78f);
-                        if (first && size==3) Shed(x,y,5,380,520,kind==Fire ? Embers : kind==Bow ? Frost : Souls);
+                        if (first && size==3) Shed(x,y,5,380,520,BitsOf(kind));
                         Sfx.Play("hit",ally ? 1.15f : 1+.09f*(size-1));
                         if (first && size==3) Sfx.Play("crit",.95f);
                     }

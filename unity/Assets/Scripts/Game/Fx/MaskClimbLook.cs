@@ -18,13 +18,22 @@ namespace Drakepg
         const float LedgeTop = Ground - 44, LedgeLip = Ground + 8, LedgeBottom = Ground + 120;
         SpriteRenderer heroShadow;
 
-        /// <summary>The climb's room: the flight's painting baked dark, a little ambience, and the ledge.</summary>
-        Color DarkStage(Transform room, int floor, float raise)
+        /// <summary>The climb's room: the flight's painting baked dark, a little ambience, and the ledge. Climb 1 keeps its
+        /// rooms (the fen on floor 3); climb 2 is the fen in a green storm light, climb 3 the frost pass in a cold one.</summary>
+        Color DarkStage(Transform room, int tier, int floor)
         {
-            var flight = Tower.FlightOf(floor);
+            int spire = tier == 2 ? 11 : tier == 3 ? 21 : floor == 3 ? 11 : 1;
+            float raise = spire == 1 ? 153 : 83;
+            var flight = Tower.FlightOf(spire);
             var picture = Backdrop.Draw(room, flight.Background, null, raise);
-            if (picture != null) picture.sprite = Darken(picture.sprite);
-            string[] air = flight.Id switch
+            if (picture != null)
+            {
+                picture.sprite = Darken(picture.sprite);
+                // A small shift of colour per climb, multiplied over the baked room, so the three climbs differ at a glance.
+                if (tier == 2) picture.color = new Color(.86f, 1f, .8f);
+                else if (tier == 3) picture.color = new Color(.84f, .93f, 1.12f);
+            }
+            string[] air = tier == 2 ? new[] { "rain", "mist" } : tier == 3 ? new[] { "snow", "mist" } : flight.Id switch
             {
                 "thornwood" => new[] { "embers" },
                 "fen" => new[] { "mist", "embers" },

@@ -33,7 +33,7 @@ namespace Drakepg
         const int Echoes = 4;
         const float BallK = 300;
         static readonly long[] Embers = { 0xff5a1e, 0xffb347, 0x3a1410, 0x1c0c08 };
-        static readonly long[] Frost = { 0xd8f8ff, 0x62dcff, 0xffffff, 0x1d6f93 };
+        static readonly long[] Ice = { 0xd8f8ff, 0x62dcff, 0xffffff, 0x1d6f93 };
         static readonly long[] Souls = { 0xd6c8ff, 0x8a52ff, 0xf2ecff, 0x2a1450 };
         readonly HashSet<Shot> paid = new HashSet<Shot>();
         float lastPayoff = -9;
@@ -45,11 +45,11 @@ namespace Drakepg
             var root = new GameObject("Mask shot").transform;
             root.SetParent(World,false);
             bool ally = s.Caster != null, fire = Has(s.Effects,Fire), dead = Has(s.Effects,Dead);
-            long tint = ally ? 0xb89cff : s.Kind == Bow ? 0x48d2ff : s.Kind == Fire ? 0xff5a24 : 0x9a6bff;
+            long tint = ally ? 0xb89cff : ShotTint(s.Kind);
             look = new ShotLook
             {
                 Born = Run.Time,
-                Bits = ally || s.Kind == Dead ? Souls : s.Kind == Fire ? Embers : Frost,
+                Bits = ally ? Souls : BitsOf(s.Kind),
                 ShedEvery = ally ? 0 : s.Size == 3 ? 60 : s.Size == 2 ? 105 : 0,
             };
             bool ball = !ally && s.Kind == Fire && s.Size == 3 && !BallInFlight();
@@ -65,6 +65,7 @@ namespace Drakepg
                     Piece(root,"crescent_core",0xffffff,0,0,.9f,1.3f,4);
                 }
                 else if (s.Kind == Bow) Piece(root,"ranger_arrow",0xffffff,0,0,1.12f,1.12f,4);
+                else if (s.Kind >= Thorn) NewShotPiece(root,s.Kind);
                 else if (s.Kind == Fire)
                 {
                     Piece(root,"lens",0xb8201c,-14,0,1.7f,2.6f,3);
@@ -80,6 +81,7 @@ namespace Drakepg
                 // A gift rides along in its own colour.
                 if (fire && s.Kind != Fire) Glow(root,Fx.Tex.Soft,-26,0,0xff7a2a,.6f,70,34,o+2);
                 if (dead && s.Kind != Dead && !ally) Glow(root,Fx.Tex.Soft,-26,0,0xa47cff,.6f,70,34,o+2);
+                if (!ally) GiftGlows(root,s,o+2);
                 Glow(root,Fx.Tex.Soft,ally ? 0 : 8,0,0xffffff,.95f,ally ? 26 : 30+6*s.Size,ally ? 20 : 24+4*s.Size,o+6);
             }
             float scale = .8f + s.Size*.18f;
@@ -273,7 +275,8 @@ namespace Drakepg
             bool big = s.Size == 3;
             if (s.Kind == Fire) FirePayoff(x,y,big);
             else if (s.Kind == Bow) SkyVolley(x,big);
-            else SigilPayoff(x,big);
+            else if (s.Kind == Dead) SigilPayoff(x,big);
+            else NewPayoff(s.Kind,x,y,big);
         }
 
         void FirePayoff(float x,float y,bool big)
@@ -335,9 +338,9 @@ namespace Drakepg
                     Bloom(x,Ground-170,Fx.Tex.Soft,0x48d2ff,.75f,74,420,.32f,1.15f,Fx.OrderFx-3);
                     Bloom(x,Ground-160,Fx.Tex.Soft,0xffffff,.9f,22,360,.2f,1.05f,Fx.OrderFx-2);
                     Fx.Shockwave(World,x,Ground-6,0x9ff0ff,big ? 1.5f : 1.1f,.25f);
-                    Fx.HitSparks(World,x,Ground-30,false,false,Frost);
+                    Fx.HitSparks(World,x,Ground-30,false,false,Ice);
                     Fx.Dust(World,x,Ground,2);
-                    Shed(x,Ground-20,3,0,420,Frost,false);
+                    Shed(x,Ground-20,3,0,420,Ice,false);
                     GameRoot.I?.Kick(0,big ? 2.5f : 1.5f);
                 });
             });
@@ -504,9 +507,9 @@ namespace Drakepg
             artDone = 0;
             artJob = Task.Run(() =>
             {
-                var all = new Color32[4][];
-                for (int k = 0; k < 3; k++) all[k] = RasterMask(k,ArtSide);
-                all[3] = RasterSigil(ArtSide);
+                var all = new Color32[Kinds+1][];
+                for (int k = 0; k < Kinds; k++) all[k] = RasterMask(k,ArtSide);
+                all[Kinds] = RasterSigil(ArtSide);
                 return all;
             });
         }
@@ -524,10 +527,10 @@ namespace Drakepg
             }
             // One picture a frame: all four at once made one long frame, about a second into the first fight.
             var all = job.Result;
-            ghostSprites ??= new Sprite[3];
-            if (artDone < 3) ghostSprites[artDone] = ToSprite(all[artDone],ArtSide,"climb mask ghost "+artDone);
-            else sigilSprite = ToSprite(all[3],ArtSide,"climb sigil");
-            if (++artDone < 4) artJob = job;
+            ghostSprites ??= new Sprite[Kinds];
+            if (artDone < Kinds) ghostSprites[artDone] = ToSprite(all[artDone],ArtSide,"climb mask ghost "+artDone);
+            else sigilSprite = ToSprite(all[Kinds],ArtSide,"climb sigil");
+            if (++artDone < Kinds+1) artJob = job;
         }
 
         static Sprite ToSprite(Color32[] px,int n,string name)

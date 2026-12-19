@@ -6,10 +6,11 @@ namespace Drakepg
 {
     // A block in the climb's row as a full card (the look pass of 2026-12-19). Each mask owns a hue, a direction and a
     // silhouette, so the row reads at a glance: Fire a horizontal blast to the right, Ranger a volley of arrows straight
-    // down, Necromancer a sweeping arc around a skull. Flat cut paper, drawn in code.
+    // down, Necromancer a sweeping arc around a skull, Thorn a bramble growing up, Storm a bolt coming down from the far
+    // side, Frost ice shards bursting out from the middle. Flat cut paper, drawn in code.
     internal sealed class ClimbCard : VisualElement
     {
-        static readonly long[] Backs = { 0x0a2c44, 0x55101a, 0x260c46 };
+        static readonly long[] Backs = { 0x0a2c44, 0x55101a, 0x260c46, 0x0f2e16, 0x2f2606, 0x1a2636 };
         int kind;
         public int Kind
         {
@@ -81,6 +82,71 @@ namespace Drakepg
                     Poly(0xffffff, 1, x + 11, y1 - 2, x, y1 - 7, x, y1 + 17);
                 }
                 Poly(0x3fd0ff, .55f, 8, H - 9, 92, H - 9, 84, H - 4, 16, H - 4);
+            }
+            else if (kind == Thorn)
+            {
+                // A bramble growing straight up out of the ground: a thick stem that bends, two side shoots, thorns all
+                // along them, a pointed bud at the top.
+                Poly(0x1f4a1c, 1, 6, H - 4, 94, H - 4, 80, H - 12, 62, H - 9, 50, H - 15, 36, H - 9, 20, H - 12);
+                float[] stem = { 50, H - 10, 44, H * .72f, 56, H * .5f, 46, H * .3f, 52, 14 };
+                for (int i = 0; i + 3 < stem.Length; i += 2)
+                {
+                    Line(0x2f7a2a, 1, 11, stem[i], stem[i + 1], stem[i + 2], stem[i + 3]);
+                    Line(0x8fe06a, 1, 3.2f, stem[i] - 1.5f, stem[i + 1], stem[i + 2] - 1.5f, stem[i + 3]);
+                }
+                Line(0x2f7a2a, 1, 7, 46, H * .62f, 22, H * .44f);
+                Line(0x2f7a2a, 1, 7, 53, H * .42f, 80, H * .26f);
+                Line(0x8fe06a, 1, 2.2f, 45, H * .62f, 23, H * .45f);
+                Line(0x8fe06a, 1, 2.2f, 53, H * .41f, 79, H * .27f);
+                Poly(0x2f7a2a, 1, 22, H * .44f - 10, 30, H * .44f + 2, 14, H * .44f + 4);
+                Poly(0x2f7a2a, 1, 80, H * .26f - 10, 88, H * .26f + 2, 72, H * .26f + 4);
+                Poly(0xc8f59a, 1, 52, 2, 59, 18, 52, 24, 45, 18);
+                foreach (var (x, y, d) in new[] { (39f, H * .78f, -1f), (49f, H * .64f, 1f), (61f, H * .5f, 1f), (40f, H * .38f, -1f),
+                             (58f, H * .3f, 1f), (45f, H * .16f, -1f), (32f, H * .52f, 1f), (68f, H * .34f, -1f) })
+                    Poly(0xe9ffd0, 1, x, y - 4, x + 12 * d, y - 9, x, y + 4);
+                Poly(0x5fb85a, 1, 60, H * .74f, 82, H * .64f, 92, H * .7f, 74, H * .8f);
+                Poly(0xb9ee88, 1, 63, H * .73f, 82, H * .66f, 76, H * .74f);
+            }
+            else if (kind == Storm)
+            {
+                // A jagged bolt coming down from the far side: a dark cloud at the top right, the bolt zigzags to the
+                // bottom left, a white-hot core, sparks where it lands.
+                Poly(0x3b3450, 1, 40, 4, 58, 0, 74, 6, 92, 2, 100, 10, 100, 26, 84, 30, 64, 24, 46, 26, 36, 16);
+                Poly(0x5a5272, 1, 52, 6, 70, 9, 88, 7, 96, 14, 82, 20, 60, 16);
+                float[] bolt = { 78, 22, 58, H * .36f, 72, H * .42f, 40, H * .64f, 54, H * .68f, 14, H - 8 };
+                for (int i = 0; i + 3 < bolt.Length; i += 2)
+                    Line(0xffb020, 1, 15, bolt[i], bolt[i + 1], bolt[i + 2], bolt[i + 3]);
+                for (int i = 0; i + 3 < bolt.Length; i += 2)
+                    Line(0xffd84a, 1, 9, bolt[i], bolt[i + 1], bolt[i + 2], bolt[i + 3]);
+                for (int i = 0; i + 3 < bolt.Length; i += 2)
+                    Line(0xfffbe6, 1, 3.2f, bolt[i], bolt[i + 1], bolt[i + 2], bolt[i + 3]);
+                Line(0xffd84a, .8f, 3, 58, H * .36f, 34, H * .4f);
+                Line(0xffd84a, .8f, 3, 40, H * .64f, 22, H * .58f);
+                foreach (var (x, y) in new[] { (8f, H - 20), (26f, H - 6), (4f, H - 4), (30f, H - 18) })
+                    Poly(0xfff1a8, 1, x, y - 4, x + 4, y, x, y + 4, x - 4, y);
+                foreach (var x in new[] { 18f, 34f, 62f, 86f })
+                    Line(0xb7aee0, .3f, 1.4f, x, 30, x - 8, 30 + H * .2f);
+            }
+            else if (kind == Frost)
+            {
+                // Ice shards bursting out from the middle: six angular crystals with a lit face and a shade face, round a
+                // white core, snow specks between them.
+                var c = new Vector2(50, m);
+                for (int i = 0; i < 6; i++)
+                {
+                    float a = (i * 60 - 90) * Mathf.Deg2Rad, len = i % 2 == 0 ? 44 : 34, w = i % 2 == 0 ? 9 : 7;
+                    Vector2 d = new Vector2(Mathf.Cos(a), Mathf.Sin(a)), n = new Vector2(-d.y, d.x);
+                    Vector2 tip = c + d * len, mid = c + d * (len * .62f), root = c + d * 8;
+                    Vector2 l = mid + n * w, r = mid - n * w;
+                    Poly(0xf4fbff, 1, root.x + n.x * 4, root.y + n.y * 4, l.x + n.x * 2, l.y + n.y * 2, tip.x + d.x * 3, tip.y + d.y * 3,
+                        r.x - n.x * 2, r.y - n.y * 2, root.x - n.x * 4, root.y - n.y * 4);
+                    Poly(0xb9e3fb, 1, root.x, root.y, l.x, l.y, tip.x, tip.y);
+                    Poly(0x6f9fc8, 1, root.x, root.y, tip.x, tip.y, r.x, r.y);
+                }
+                Poly(0xffffff, 1, 50, m - 11, 59, m - 5, 59, m + 5, 50, m + 11, 41, m + 5, 41, m - 5);
+                Poly(0xa9d6f6, 1, 50, m - 6, 54, m, 50, m + 6, 46, m);
+                foreach (var (x, y) in new[] { (12f, 12f), (88f, 16f), (16f, H - 14), (86f, H - 18), (30f, m + 30), (72f, m - 32) })
+                    Poly(0xe6f4ff, .8f, x, y - 2.5f, x + 2.5f, y, x, y + 2.5f, x - 2.5f, y);
             }
             else
             {

@@ -4,12 +4,13 @@ using static Drakepg.Rules.MaskClimb;
 
 namespace Drakepg
 {
-    // One crease down the middle. Separate silhouettes so the three moves also read without colour.
+    // One crease down the middle. Separate silhouettes so the six masks also read without colour.
     internal sealed class ClimbMask : VisualElement
     {
-        public static readonly long[] Tints = { 0x62dcff, 0xff956b, 0xc3acff };
-        public static readonly long[] Darks = { 0x0f4a63, 0x932f32, 0x503472 };
-        public static readonly string[] Names = { "Ranger", "Fire", "Necromancer" };
+        // Per mask id (Ranger, Fire, Necromancer, Thorn, Storm, Frost): its light colour, its dark, its name.
+        public static readonly long[] Tints = { 0x62dcff, 0xff956b, 0xc3acff, 0x8ade5e, 0xffd23c, 0xeaf4ff };
+        public static readonly long[] Darks = { 0x0f4a63, 0x932f32, 0x503472, 0x2c5a22, 0x6e5210, 0x4f5f70 };
+        public static readonly string[] Names = Drakepg.Rules.ClimbBook.MaskNames;
         int kind;
         public int Kind
         {
@@ -74,6 +75,41 @@ namespace Drakepg
                     Paper(bone,s, 0,91, 14,60, 33,58, 21,75);
                     Paper(ink,s, 5,60, 31,49, 22,63, 12,66);
                     Paper(ink,s, 0,76, 8,76, 0,85);
+                }
+                else if (kind == Thorn)
+                {
+                    // A green bark face with a crown of thorns growing up and a thorn out of each cheek.
+                    Paper(bone,s, 0,95, 25,85, 40,64, 53,57, 45,46, 53,24, 41,34, 38,9, 29,30, 18,5, 11,28, 0,10);
+                    Paper(lit?0x5fb84a:0x347f2e,s, 0,90, 23,81, 36,62, 46,56, 41,46, 46,31, 38,38, 35,18, 28,35, 18,14, 12,33, 0,18);
+                    Paper(lit?0xb9ee88:0x79c656,s, 0,50, 31,40, 21,57, 0,63);
+                    Paper(0x1f4a1c,s, 33,58, 44,55, 35,66);
+                    Paper(ink,s, 3,58, 31,47, 26,61, 9,67);
+                    Paper(bone,s, 9,58, 24,52, 20,59, 12,61);
+                    Paper(ink,s, 0,77, 11,80, 0,86);
+                    Paper(gold,s, 0,23, 5,35, 0,43);
+                }
+                else if (kind == Storm)
+                {
+                    // A yellow hood with zigzag lightning edges down both sides and a dark cloud band across the eyes.
+                    Paper(bone,s, 0,96, 20,90, 30,72, 43,66, 35,53, 49,41, 39,31, 47,9, 26,21, 0,13);
+                    Paper(lit?0xffd84a:0xd99a1c,s, 0,91, 18,86, 27,70, 37,64, 30,53, 42,41, 33,32, 39,17, 25,27, 0,19);
+                    Paper(0x3b3450,s, 0,41, 38,33, 33,46, 25,56, 0,58);
+                    Paper(0xfff4b8,s, 5,49, 29,41, 24,51, 9,53);
+                    Paper(ink,s, 12,48, 22,45, 19,50, 13,51);
+                    Paper(lit?0xfffbe6:0xffe788,s, 0,21, 8,29, 3,31, 9,40, 0,36);
+                    Paper(ink,s, 0,74, 10,72, 4,81);
+                }
+                else if (kind == Frost)
+                {
+                    // A pale ice face cut in facets: crystal shards standing up off the brow and out of the temples, a pointed chin.
+                    Paper(bone,s, 0,99, 24,81, 36,60, 52,52, 39,42, 50,16, 30,28, 22,1, 11,24, 0,13);
+                    Paper(lit?0xeef8ff:0xa9c4da,s, 0,93, 22,78, 33,58, 46,53, 35,43, 45,22, 29,33, 22,8, 12,30, 0,19);
+                    Paper(lit?0xffffff:0xc9dcea,s, 0,62, 26,55, 18,74, 0,86);
+                    Paper(lit?0xc8e2f4:0x7f9fba,s, 22,8, 29,33, 18,30);
+                    Paper(0x1d3550,s, 2,52, 28,44, 22,58, 6,60);
+                    Paper(0x9fe8ff,s, 8,52, 22,48, 18,55, 10,56);
+                    Paper(0xb9a8ff,s, 0,26, 6,34, 0,42);
+                    Paper(0x1d3550,s, 0,80, 8,79, 0,84);
                 }
                 else
                 {

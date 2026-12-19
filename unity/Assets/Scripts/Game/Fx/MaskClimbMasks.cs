@@ -29,22 +29,25 @@ namespace Drakepg
 
         const float MaskSide = 112, GuardX = 306, GuardY = Ground-214, BarWidth = 82;
         static readonly Color AimRed = Design.Hex(0xff6b5a);
-        readonly FrontMask[] masks = new FrontMask[3];
+        // Indexed by mask id; null for the three not worn this climb.
+        readonly FrontMask[] masks = new FrontMask[Kinds];
         ClimbBox aimRing;
         readonly SpriteRenderer[] soulPips = new SpriteRenderer[6];
         float maskClock;
 
         void MakeMasks()
         {
-            // Top to bottom: Ranger, Fire, Necromancer, the middle one a little forward. The hero stands behind them.
+            // Top to bottom in the order worn (Ranger, Fire, Necromancer for the starters), the middle one a little forward.
+            // The hero stands behind them.
             var homes = new[] { new Vector2(208,Ground-334), new Vector2(220,Ground-202), new Vector2(208,Ground-70) };
             int order = Design.Depth(Ground)+60;
-            for (int k = 0; k < 3; k++)
+            for (int slot = 0; slot < 3; slot++)
             {
+                int k = Run.Worn[slot];
                 var root = new GameObject("Front mask "+k).transform;
                 root.SetParent(World,false);
-                root.position = Design.World(homes[k].x,homes[k].y);
-                var m = new FrontMask { Kind = k, Root = root, Home = homes[k], At = homes[k], Phase = k*2.1f };
+                root.position = Design.World(homes[slot].x,homes[slot].y);
+                var m = new FrontMask { Kind = k, Root = root, Home = homes[slot], At = homes[slot], Phase = slot*2.1f };
                 m.Glow = Glow(root,Fx.Tex.Soft,0,0,Tints[k],0,MaskSide*2.1f,MaskSide*1.9f,order);
                 m.Rim = MaskPart(root,Fx.FillMaterial,order+1);
                 m.Face = MaskPart(root,Fx.AlphaMaterial,order+2);
@@ -65,7 +68,7 @@ namespace Drakepg
             aimRing = new ClimbBox(bars,0,0,100,100,50);
             aimRing.usageHints = UsageHints.DynamicTransform;
             aimRing.style.display = DisplayStyle.None;
-            for (int i = 0; i < soulPips.Length; i++)
+            for (int i = 0; i < soulPips.Length && masks[Dead] != null; i++)
             {
                 var pip = Glow(masks[Dead].Root,Fx.Tex.Soft,0,0,0xe2d6ff,0,22,22,order+4);
                 pip.enabled = false;
@@ -103,14 +106,14 @@ namespace Drakepg
         }
 
         /// <summary>Where a mask is drawn this frame, in design px.</summary>
-        Vector2 MaskAt(int kind) => masks[kind] != null ? masks[kind].At : new Vector2(HandX,Ground-118);
+        Vector2 MaskAt(int kind) => kind >= 0 && kind < Kinds && masks[kind] != null ? masks[kind].At : new Vector2(HandX,Ground-118);
 
         /// <summary>Where a mask's shot starts: just in front of it.</summary>
         Vector2 MuzzleOf(int kind) => MaskAt(kind)+new Vector2(MaskSide*.42f,0);
 
         void FireMask(int kind,int size)
         {
-            var m = masks[kind];
+            var m = kind >= 0 && kind < Kinds ? masks[kind] : null;
             if (m == null) return;
             m.Strike = 1;
             m.Kick.Speed += 520+size*170;
@@ -127,7 +130,7 @@ namespace Drakepg
                 other.Kick.Speed -= 220;
                 other.Tilt.Speed += Random.Range(-1f,1f)*260;
             }
-            var m = kind >= 0 ? masks[kind] : null;
+            var m = kind >= 0 && kind < Kinds ? masks[kind] : null;
             if (m == null) return;
             m.Hurt = 1;
             m.Kick.Speed -= 1100;
@@ -171,8 +174,9 @@ namespace Drakepg
         {
             maskClock += dt;
             var sprites = ghostSprites;
-            for (int k = 0; k < 3; k++)
+            for (int slot = 0; slot < 3; slot++)
             {
+                int k = Run.Worn[slot];
                 var m = masks[k];
                 if (m == null) continue;
                 bool ready = sprites != null && sprites[k] != null;
