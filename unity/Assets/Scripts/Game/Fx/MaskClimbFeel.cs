@@ -16,6 +16,10 @@ namespace Drakepg
         float hitStop, stopRest;
         // After a stop the fight runs on for this long (real time) before a hit may stop it again.
         const float StopRest = .35f;
+        // A stop shorter than this is two to ten frozen frames: it reads as a dropped frame, not as a blow. So plain
+        // hits, pairs, kills, bumps and the monsters' own hits no longer stop the fight (his words 2026-12-19:
+        // "lags/stutters on hits of enemies"); the flash, the knock and the camera carry them.
+        const float ShortestStop = .08f;
 
         /// <summary>
         /// Hold the fight still for `seconds` (the longest asked for wins; stops never add up). One stop per burst: a
@@ -24,7 +28,7 @@ namespace Drakepg
         /// </summary>
         void HitStop(float seconds,bool always = false)
         {
-            if (stopRest > 0 && hitStop <= 0 && !always) return;
+            if (!always && (seconds < ShortestStop || (stopRest > 0 && hitStop <= 0))) return;
             hitStop = Mathf.Max(hitStop,seconds);
             stopRest = StopRest;
         }

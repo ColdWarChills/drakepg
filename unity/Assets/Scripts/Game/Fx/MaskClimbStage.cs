@@ -538,7 +538,6 @@ namespace Drakepg
                     {
                         collisions++;
                         if (collisions>1) StampLine($"{collisions} HITS");
-                        impactSlow = Mathf.Max(impactSlow,.029f);
                         Shed(x,y,6,420,520);
                     }
                     if (!burn)
