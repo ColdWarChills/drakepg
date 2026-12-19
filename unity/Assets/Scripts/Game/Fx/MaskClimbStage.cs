@@ -48,7 +48,7 @@ namespace Drakepg
             public readonly List<Material> Kept = new List<Material>();
         }
         const float Ground = BlockStage.Ground;
-        const float Zoom = 1280 / Edge, HeroX = 140;
+        const float Zoom = 1280 / Edge, HeroX = 96;
         static float HudX(float x) => Zoom*x;
         static float HudY(float y) => Ground + Zoom*(y-Ground);
         readonly Dictionary<Foe, Actor> actors = new Dictionary<Foe, Actor>();
@@ -114,11 +114,12 @@ namespace Drakepg
             MakeMasks();
             shield = new GameObject("Guard").transform;
             shield.SetParent(World,false);
-            Piece(shield,"crescent_rim",0xffedc4,0,0,1.3f,2.5f,0);
-            Piece(shield,"crescent",0x228d88,0,0,1.3f,2.5f,1);
-            Piece(shield,"crescent_core",0x91f9fa,0,0,1.3f,2.5f,2);
-            Piece(shield,"star4",0xffdda1,72,0,.8f,1.4f,3);
-            shield.position = Design.World(GuardX,Ground-134);
+            // Tall enough to stand in front of all three masks.
+            Piece(shield,"crescent_rim",0xffedc4,0,0,1.55f,4.4f,0);
+            Piece(shield,"crescent",0x228d88,0,0,1.55f,4.4f,1);
+            Piece(shield,"crescent_core",0x91f9fa,0,0,1.55f,4.4f,2);
+            Piece(shield,"star4",0xffdda1,84,0,.9f,1.6f,3);
+            shield.position = Design.World(GuardX,GuardY);
             shield.gameObject.SetActive(false);
             Paint(0);
         }
@@ -471,24 +472,25 @@ namespace Drakepg
                     impactSlow = .115f;
                     HitStop(.05f);
                     FlashWhite(a,.05f);
-                    Fx.Deflect(World,GuardX,Ground-134,1,0x93f6ec);
-                    Shed(GuardX,Ground-134,5,380,420,Frost,false);
+                    // The swing meets the guard at the height of the mask it went for.
+                    float guardY=MaskAt(e.LastHit>=0 ? e.LastHit : Fire).y;
+                    Fx.Deflect(World,GuardX,guardY,1,0x93f6ec);
+                    Shed(GuardX,guardY,5,380,420,Frost,false);
                     GameRoot.I.Kick(6,-2);
                     Stamp("COUNTER",Cream,60,null,.42f);
                     Sfx.Play("block");
                     break;
                 case Effect.Hurt:
+                    // The masks take the hits; the hero behind them falls only with the last one.
                     if (a!=null) a.Strike=1;
-                    recoil=1;
-                    lean.Speed-=400;
-                    HitStop(.035f);
-                    doll?.Play(Run.Health==0?"die":"hit");
-                    JoltMasks();
-                    Fx.ClawMarks(World,HeroX-12,Ground-96,-1,0xffab7b);
+                    HitStop(.04f);
+                    if (Run.Health==0) doll?.Play("die");
+                    HurtMask(e.LastHit,amount);
                     GameRoot.I.Kick(-8,2);
-                    var hurt=Ui.FloatText(HudX(HeroX),HudY(Ground-170),"-"+amount,Design.Hex(0xff9a7a),46);
-                    if (hurt!=null) Fonts.Heavy(hurt);
                     Sfx.Play("hit",.85f);
+                    break;
+                case Effect.Break:
+                    BreakFx(amount);
                     break;
                 case Effect.Blast:
                     HitStop(.05f);

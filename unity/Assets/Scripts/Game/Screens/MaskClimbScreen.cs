@@ -23,7 +23,7 @@ namespace Drakepg
             { "Fire burns enemies over time.", "Burning enemies explode when they die.",
               "Explosions set nearby enemies on fire.", "Explosions deal more than twice the damage." },
             { "A cursed foe's soul goes to the mask: three more shots. Two souls at most.", "Soul shots pass through three enemies.",
-              "Soul shots set enemies on fire.", "Recover 7 health for each soul you take." }
+              "Soul shots set enemies on fire.", "Each soul you take mends your weakest mask by 7." }
         };
         static readonly Color Ink = Design.Hex(0x10232b), Cream = Design.Hex(0xffefd0),
             Brass = Design.Hex(0xf6c776), Muted = Design.Hex(0xbdd2cb);
@@ -40,13 +40,13 @@ namespace Drakepg
         readonly float[] fromX=new float[Slots], offsetX=new float[Slots], liftY=new float[Slots];
         int joinRight=-1, giftKind;
         float giftOrigin, slideDuration, arriving;
-        Label hpText, left, guardText, clock, wave, spaceLabel;
-        VisualElement hp, draw, focus, guard, wind, zone, fill, overlay, spaceKey, slowCue, sparkles;
+        Label left, guardText, clock, wave, spaceLabel;
+        VisualElement draw, focus, guard, wind, zone, fill, overlay, spaceKey, slowCue, sparkles;
         ClimbCard nextCard;
         bool paused, cleared;
         float linger, impactSlow, guardFlash, slowCueTime, rowClock, twinkleAt;
         int hover = -1;
-        int shownHP=-1, shownKills=-1, shownSecond=-1, shownWave=-1;
+        int shownKills=-1, shownSecond=-1, shownWave=-1;
         int shownCount=-1, shownHover=-1;
         bool shownGold, shownOpening;
         float slideTime;
@@ -90,16 +90,15 @@ namespace Drakepg
             });
         }
 
-        const float HpWidth = 276;
+        const float FocusWidth = 220;
 
         void Header()
         {
-            var health = Ui.Rect(Root,20,16,300,52,Design.Hex(0x080b12,.66f),9);
-            Ui.Text(health,14,15,"HEALTH",13,Muted,true,0,.5f);
-            hpText = Ui.Text(health,286,15,"",16,Cream,true,1,.5f);
-            Ui.Rect(health,12,27,HpWidth,12,Design.Hex(0x3a2630),4);
-            hp = Ui.Rect(health,12,27,HpWidth,12,Design.Hex(0xea6860),4);
-            focus = Ui.Rect(health,12,43,HpWidth,4,Design.Hex(0x69dbdf),2);
+            // Health is on each mask now; the corner keeps only the slow-time meter.
+            var slow = Ui.Rect(Root,20,16,300,30,Design.Hex(0x080b12,.66f),9);
+            Ui.Text(slow,14,15,"SLOW",13,Muted,true,0,.5f);
+            Ui.Rect(slow,66,12,FocusWidth,6,Design.Hex(0x1d3236),3);
+            focus = Ui.Rect(slow,66,12,FocusWidth,6,Design.Hex(0x69dbdf),3);
             // Floor, wave, kills and time stay small at the top right. The top centre is kept for the stamps.
             wave = Ui.Text(Root,1196,22,"",15,Brass,true,1,.5f,stroke:true);
             left = Ui.Text(Root,1196,43,"",15,Cream,true,1,.5f,stroke:true);
@@ -217,6 +216,41 @@ namespace Drakepg
             hover=-1;
         }
 
+        /// <summary>A mask broke: its blocks fall out of the row and the rest slide together.</summary>
+        void CrumbleRow(int kind)
+        {
+            if (shownCount<0) return;
+            if (joinRight>=0) { JoinMarks(1,0); joinRight=-1; }
+            int kept=0;
+            for (int i=0;i<shownCount;i++)
+            {
+                if (cards[i].Kind!=kind)
+                {
+                    fromX[kept]=offsetX[i]+Pitch*(i-kept);
+                    kept++;
+                    continue;
+                }
+                var tray=tiles[i].parent;
+                var ghost=Ui.Rect(tray,139+Pitch*i+offsetX[i],25+liftY[i],87,114,Design.Hex(Darks[kind]),9,2,Design.Hex(0x5f5850));
+                ghost.pickingMode=PickingMode.Ignore;
+                new ClimbCard(ghost,0,0,83,110,kind);
+                float spin=(i%2==0 ? 1 : -1)*(14+6*(i%3));
+                Anim.Float(0,1,.42f,u =>
+                {
+                    ghost.style.translate=new Translate(spin*.6f*u,60*u*u);
+                    ghost.style.rotate=new Rotate(spin*u);
+                    ghost.style.opacity=1-u*u;
+                },Ease.Linear).OnComplete(() => ghost.RemoveFromHierarchy());
+            }
+            for (int i=kept;i<Slots;i++) fromX[i]=offsetX[i]=0;
+            arriving=0;
+            slideDuration=.16f;
+            slideTime=slideDuration+Settle;
+            // Redraw the row from the rules' new order on the next Sync.
+            shownCount=-1;
+            hover=-1;
+        }
+
         void MoveRow(float dt)
         {
             slideTime=Mathf.Max(0,slideTime-dt);
@@ -255,13 +289,7 @@ namespace Drakepg
 
         void Sync(float dt)
         {
-            if (shownHP!=Run.Health)
-            {
-                shownHP=Run.Health;
-                hpText.text = shownHP + " / 100";
-                hp.style.width = HpWidth*shownHP/100f;
-            }
-            focus.style.width = HpWidth*Run.Focus/MaxFocus;
+            focus.style.width = FocusWidth*Run.Focus/MaxFocus;
             draw.style.width = (Slots*Pitch-6)*Run.DrawProgress;
             if (shownKills!=Run.Kills)
             {
@@ -274,6 +302,8 @@ namespace Drakepg
                 clock.text = $"{shownSecond/60}:{shownSecond%60:00}";
             }
             nextCard.Kind = Run.Next;
+            // A broken mask's block is drawn and dropped: its Next card fades.
+            nextCard.style.opacity = Run.Broken(Run.Next) ? .28f : 1;
             if(shownWave!=Run.Wave)
             {
                 shownWave=Run.Wave;
@@ -438,7 +468,7 @@ namespace Drakepg
             {
                 Ui.Text(overlay,640,93,$"FLOOR {Run.Floor} CLEARED",21,Brass,true,.5f,.5f);
                 Title(overlay,640,148,"Strengthen a mask",49,Cream);
-                Ui.Text(overlay,640,193,"Choose one upgrade for this climb. Recover up to 30 health.",21,Muted,false,.5f,.5f);
+                Ui.Text(overlay,640,193,"Choose one upgrade for this climb. Every mask mends 10; a broken one comes back.",21,Muted,false,.5f,.5f);
                 for (int i=0;i<3;i++)
                 {
                     int kind = i, lv = Run.Levels[i];

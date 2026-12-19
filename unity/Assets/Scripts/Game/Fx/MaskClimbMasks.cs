@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Drakepg.Rules;
 using UnityEngine;
+using UnityEngine.UIElements;
 using static Drakepg.Rules.MaskClimb;
 using static Drakepg.ClimbMask;
 using Object = UnityEngine.Object;
@@ -10,6 +11,7 @@ namespace Drakepg
     // The three masks float in front of the hero and each throws its own shots (drawing only: the rules still launch every
     // shot from the hand line, so a shot leaves its mask and eases onto the rules' path before its first possible hit).
     // A cursed kill's soul flies to the Necromancer mask, which shoots it (the rules' raised allies, no figure on screen).
+    // Each mask has its own health bar; the monster's aim is a closing ring on the mask it goes for; a broken mask goes grey.
     public sealed partial class MaskClimbScreen
     {
         sealed class FrontMask
@@ -18,19 +20,23 @@ namespace Drakepg
             public Transform Root;
             public SpriteRenderer Glow, Rim, Face, Flash;
             public Spring Kick, Pop, Tilt;
-            public float Strike, Shown, Phase;
+            public float Strike, Shown, Phase, Hurt, Crack, Trailing = 1;
             public Vector2 Home, At;
+            public VisualElement Bar, Life, Trail;
+            public readonly List<SpriteRenderer> Cracks = new List<SpriteRenderer>();
         }
 
-        const float MaskSide = 80, GuardX = 334;
+        const float MaskSide = 112, GuardX = 306, GuardY = Ground-214, BarWidth = 82;
+        static readonly Color AimRed = Design.Hex(0xff6b5a);
         readonly FrontMask[] masks = new FrontMask[3];
+        VisualElement aimRing;
         readonly SpriteRenderer[] soulPips = new SpriteRenderer[6];
         float maskClock;
 
         void MakeMasks()
         {
-            // Top to bottom: Ranger, Fire, Necromancer; the middle one a little forward, in the shots' own line.
-            var homes = new[] { new Vector2(246,Ground-228), new Vector2(266,Ground-140), new Vector2(246,Ground-52) };
+            // Top to bottom: Ranger, Fire, Necromancer, the middle one a little forward. The hero stands behind them.
+            var homes = new[] { new Vector2(208,Ground-334), new Vector2(220,Ground-202), new Vector2(208,Ground-70) };
             int order = Design.Depth(Ground)+60;
             for (int k = 0; k < 3; k++)
             {
@@ -41,9 +47,24 @@ namespace Drakepg
                 m.Glow = Glow(root,Fx.Tex.Soft,0,0,Tints[k],0,MaskSide*2.1f,MaskSide*1.9f,order);
                 m.Rim = MaskPart(root,Fx.FillMaterial,order+1);
                 m.Face = MaskPart(root,Fx.AlphaMaterial,order+2);
-                m.Flash = MaskPart(root,Fx.FillAdditiveMaterial,order+3);
+                m.Flash = MaskPart(root,Fx.FillAdditiveMaterial,order+5);
+                // Its health under it, drawn like the monsters' bars, with a pale trail where a hit just landed.
+                m.Bar = Ui.Rect(bars,0,0,BarWidth,12,Design.Hex(0x10232b),5,1,Design.Hex(0xffefd0));
+                m.Bar.usageHints = UsageHints.DynamicTransform;
+                m.Trail = Ui.Rect(m.Bar,2,2,BarWidth-6,6,Design.Hex(0xfff3dc),3);
+                // Green: the masks' own health, never confused with the monsters' red bars.
+                m.Life = Ui.Rect(m.Bar,2,2,BarWidth-6,6,Design.Hex(0x86e07c),3);
+                // A torn line down the face, shown only while the mask is broken: a pale tear with a dark crack inside.
+                var zig = new[] { new Vector2(-4,-50), new Vector2(7,-17), new Vector2(-9,11), new Vector2(5,46) };
+                for (int pass = 0; pass < 2; pass++)
+                    for (int i = 0; i < zig.Length-1; i++)
+                        m.Cracks.Add(CrackLine(root,zig[i],zig[i+1],pass == 0 ? 10 : 4,pass == 0 ? 0xfff3dc : 0x1b1420,order+3+pass));
                 masks[k] = m;
             }
+            aimRing = Ui.Rect(bars,0,0,100,100,Color.clear,50,3,AimRed);
+            aimRing.usageHints = UsageHints.DynamicTransform;
+            aimRing.pickingMode = PickingMode.Ignore;
+            aimRing.style.display = DisplayStyle.None;
             for (int i = 0; i < soulPips.Length; i++)
             {
                 var pip = Glow(masks[Dead].Root,Fx.Tex.Soft,0,0,0xe2d6ff,0,22,22,order+4);
@@ -51,6 +72,23 @@ namespace Drakepg
                 soulPips[i] = pip;
             }
             StepMasks(0);
+        }
+
+        static SpriteRenderer CrackLine(Transform parent,Vector2 a,Vector2 b,float width,long color,int order)
+        {
+            var go = new GameObject("mask crack");
+            go.transform.SetParent(parent,false);
+            var mid = (a+b)*.5f;
+            go.transform.localPosition = new Vector3(mid.x,-mid.y,0)/Design.PixelsPerUnit;
+            go.transform.localRotation = Quaternion.Euler(0,0,Mathf.Atan2(-(b.y-a.y),b.x-a.x)*Mathf.Rad2Deg);
+            var r = go.AddComponent<SpriteRenderer>();
+            r.sprite = Fx.Get(Fx.Tex.Streak);
+            r.sharedMaterial = Fx.AlphaMaterial;
+            Fx.BindTexture(r);
+            r.color = Design.Hex(color,0);
+            r.sortingOrder = order;
+            Size(r,(b-a).magnitude+width,width);
+            return r;
         }
 
         static SpriteRenderer MaskPart(Transform parent,Material material,int order)
@@ -80,15 +118,40 @@ namespace Drakepg
             m.Tilt.Speed -= 160+size*60;
         }
 
-        /// <summary>The monster's swing reaches the hero through the masks: they scatter back and wobble.</summary>
-        void JoltMasks()
+        /// <summary>A swing lands on one mask: it is knocked back and flashes red, the others wobble.</summary>
+        void HurtMask(int kind,int amount)
         {
-            foreach (var m in masks)
+            foreach (var other in masks)
             {
-                if (m == null) continue;
-                m.Kick.Speed -= 380;
-                m.Tilt.Speed += Random.Range(-1f,1f)*420;
+                if (other == null || other.Kind == kind) continue;
+                other.Kick.Speed -= 220;
+                other.Tilt.Speed += Random.Range(-1f,1f)*260;
             }
+            var m = kind >= 0 ? masks[kind] : null;
+            if (m == null) return;
+            m.Hurt = 1;
+            m.Kick.Speed -= 1100;
+            m.Pop.Speed -= 2.5f;
+            m.Tilt.Speed += (Random.value < .5f ? -1 : 1)*720;
+            Fx.ClawMarks(World,m.At.x+10,m.At.y,-1,0xffab7b);
+            var text = Ui.FloatText(HudX(m.At.x),HudY(m.At.y-MaskSide*.62f),"-"+amount,Design.Hex(0xff9a7a),44);
+            if (text != null) Fonts.Heavy(text);
+        }
+
+        /// <summary>A mask's health ran out: it cracks grey, its blocks crumble out of the row, until the next floor.</summary>
+        void BreakFx(int kind)
+        {
+            var m = masks[kind];
+            if (m == null) return;
+            m.Kick.Speed -= 700;
+            m.Tilt.Speed -= 900;
+            Fx.Shockwave(World,m.At.x,m.At.y,0xff6b5a,1.2f,.6f);
+            Shed(m.At.x,m.At.y,12,360,620);
+            HitStop(.07f);
+            GameRoot.I.Kick(-11,3);
+            Sfx.Play("shatter",.9f);
+            Stamp("MASK BROKEN",AimRed,62,Names[kind].ToUpperInvariant()+" RESTS UNTIL THE NEXT FLOOR",.6f);
+            CrumbleRow(kind);
         }
 
         void StepMasks(float dt)
@@ -109,25 +172,47 @@ namespace Drakepg
                 }
                 m.Shown = ready ? Mathf.Min(1,m.Shown+dt*5) : 0;
                 m.Strike = Mathf.Max(0,m.Strike-dt*5.5f);
+                m.Hurt = Mathf.Max(0,m.Hurt-dt*3.5f);
+                bool broken = Run.Broken(k);
+                m.Crack = Mathf.MoveTowards(m.Crack,broken ? 1 : 0,dt*(broken ? 5 : 1.6f));
                 float push = m.Kick.Step(dt,0,20,.5f);
                 float pop = m.Pop.Step(dt,0,26,.45f);
                 float tilt = m.Tilt.Step(dt,0,18,.42f);
-                float bob = Mathf.Sin(maskClock*2.3f+m.Phase)*5;
-                m.At = m.Home+new Vector2(push*.05f,bob);
+                float bob = Mathf.Sin(maskClock*2.3f+m.Phase)*5*(1-m.Crack);
+                // The mask a monster goes for shivers as the swing comes.
+                float dread = aimed == k ? Mathf.Clamp01((aimU-.55f)/.45f) : 0;
+                float shiver = Mathf.Sin(maskClock*71+m.Phase)*7*dread;
+                m.At = m.Home+new Vector2(push*.05f+shiver,bob+m.Crack*22);
                 m.Root.position = Design.World(m.At.x,m.At.y);
-                m.Root.localRotation = Quaternion.Euler(0,0,Mathf.Sin(maskClock*1.7f+m.Phase)*3+tilt*.02f);
+                m.Root.localRotation = Quaternion.Euler(0,0,Mathf.Sin(maskClock*1.7f+m.Phase)*3*(1-m.Crack)+tilt*.02f-m.Crack*17);
                 float side = MaskSide*(1+pop*.03f)*(.85f+.15f*m.Shown);
                 float k0 = side/Design.PixelsPerUnit;
                 m.Face.transform.localScale = new Vector3(k0,k0,1);
                 // A cream sticker edge round the mask, and its own colour glowing behind.
                 m.Rim.transform.localScale = new Vector3(k0*1.13f,k0*1.13f,1);
                 m.Flash.transform.localScale = new Vector3(k0,k0,1);
-                m.Face.color = new Color(1,1,1,m.Shown);
-                m.Rim.color = Design.Hex(0xfff3dc,m.Shown);
-                m.Flash.color = new Color(1,1,1,.85f*m.Strike*m.Shown);
+                // Broken: a dull grey sticker, no glow.
+                var face = Color.Lerp(Color.white,new Color(.4f,.38f,.44f),m.Crack);
+                m.Face.color = new Color(face.r,face.g,face.b,m.Shown*(1-.2f*m.Crack));
+                m.Rim.color = Color.Lerp(Design.Hex(0xfff3dc),Design.Hex(0x5f5850),m.Crack)*new Color(1,1,1,m.Shown);
+                var flash = m.Hurt > m.Strike ? new Color(1,.32f,.26f) : Color.white;
+                m.Flash.color = new Color(flash.r,flash.g,flash.b,.85f*Mathf.Max(m.Strike,m.Hurt)*m.Shown);
                 Color tint = Design.Hex(Tints[k]);
-                m.Glow.color = new Color(tint.r,tint.g,tint.b,(.22f+.06f*Mathf.Sin(maskClock*3+m.Phase)+.55f*m.Strike)*m.Shown);
+                m.Glow.color = new Color(tint.r,tint.g,tint.b,(.22f+.06f*Mathf.Sin(maskClock*3+m.Phase)+.55f*m.Strike)*m.Shown*(1-m.Crack));
+                foreach (var crack in m.Cracks)
+                {
+                    var c = crack.color;
+                    crack.color = new Color(c.r,c.g,c.b,m.Crack*m.Shown);
+                }
+                // Health: the bar sits still under the mask's home; the pale trail catches up after a hit.
+                float life = Mathf.Clamp01(Run.Masks[k]/(float)MaskFull);
+                m.Trailing = life > m.Trailing ? life : Mathf.Max(life,m.Trailing-dt*.8f);
+                m.Bar.style.translate = new Translate(HudX(m.Home.x)-BarWidth*.5f,HudY(m.Home.y+MaskSide*.5f+4));
+                m.Life.style.width = (BarWidth-6)*life;
+                m.Trail.style.width = (BarWidth-6)*m.Trailing;
+                m.Bar.style.opacity = m.Shown*(1-.45f*m.Crack);
             }
+            AimRing();
             // The Necromancer's souls circle its mask, one pip a shot left.
             int souls = 0;
             foreach (var a in Run.Allies) souls += a.Hits;
@@ -142,6 +227,31 @@ namespace Drakepg
                 pip.transform.localPosition = new Vector3(Mathf.Cos(a)*MaskSide*.62f,Mathf.Sin(a)*MaskSide*.34f,0)/Design.PixelsPerUnit;
                 pip.color = Design.Hex(0xe2d6ff,.75f+.25f*Mathf.Sin(maskClock*6+i));
             }
+        }
+
+        // The leader's target, and how far its swing or charge has come (0 to 1). -1: no one is aiming.
+        int aimed = -1;
+        float aimU;
+
+        void AimRing()
+        {
+            var e = Run.Attacker;
+            bool on = e != null && Run.State == Phase.Fighting && !e.Aimed && e.Target >= 0 && !Run.Broken(e.Target) &&
+                (e.Rushing || e.SwingProgress > 0);
+            aimed = on ? e.Target : -1;
+            aimRing.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!on) { aimU = 0; return; }
+            aimU = Mathf.Clamp01(e.Rushing ? e.Stride : e.SwingProgress/Windup);
+            // A ring closes on the mask the monster goes for; it tightens and brightens as the hit comes.
+            var m = masks[aimed];
+            float d = Zoom*MaskSide*Mathf.Lerp(2.1f,1.18f,aimU*aimU);
+            float late = Mathf.Clamp01((aimU-.75f)/.25f);
+            float beat = .5f+.5f*Mathf.Sin(maskClock*26);
+            aimRing.style.width = aimRing.style.height = d;
+            Ui.Border(aimRing,2+3*aimU+2*late*beat,new Color(AimRed.r,AimRed.g,AimRed.b,.35f+.65f*aimU));
+            aimRing.style.borderTopLeftRadius = aimRing.style.borderTopRightRadius =
+                aimRing.style.borderBottomLeftRadius = aimRing.style.borderBottomRightRadius = d*.5f;
+            aimRing.style.translate = new Translate(HudX(m.At.x)-d*.5f,HudY(m.At.y)-d*.5f);
         }
 
         /// <summary>A cursed foe's soul leaves its body and flies to the Necromancer mask.</summary>
