@@ -445,7 +445,7 @@ namespace Drakepg.EditorTools
                     if (inFloor && c.Row.Count>0) { fightFrames++; if (!s.TakesBlocks) blocked++; }
                     if (c.State==MaskClimb.Phase.Choosing && cleared<0 && cardGaps.Count<c.Floor) cleared=clock;
                     if (cleared>=0 && s.Cards) { cardGaps.Add(clock-cleared); cleared=-1; }
-                    if (picked>=0 && c.Pack.Count>0 && Math.Abs(c.Pack[0].X-pickedX)>.5f) { moveGaps.Add(clock-picked); picked=-1; }
+                    if (picked>=0 && c.Attacker?.Visible==true) { moveGaps.Add(clock-picked); picked=-1; }
                     if ((c.State==MaskClimb.Phase.Won || c.State==MaskClimb.Phase.Lost) && ended<0) ended=clock;
                     if (ended>=0 && endGap<0 && ResultUp(s)) endGap=clock-ended;
                     bool fight=c.State==MaskClimb.Phase.Fighting;
@@ -527,7 +527,7 @@ namespace Drakepg.EditorTools
                 var end=(GameRoot.I.Screen as MaskClimbScreen)?.Run;
                 string timing=folder==null ? $"; frames {frames}, mean {sum/Math.Max(1,frames):0.0} ms, worst {worst:0.0} ms, over 25 ms {slow}, over 50 ms {verySlow}" : "";
                 string Gaps(System.Collections.Generic.List<float> g) => g.Count==0 ? "-" : string.Join("/",g.ConvertAll(x=>x.ToString("0.00")));
-                timing+=$"; gaps: wave {Gaps(waveGaps)}; cards {Gaps(cardGaps)}; moving {Gaps(moveGaps)}; result {endGap:0.00}; mid-floor frames with blocks {fightFrames}, click refused {blocked}";
+                timing+=$"; gaps: wave {Gaps(waveGaps)}; cards {Gaps(cardGaps)}; pick to leader on screen {Gaps(moveGaps)}; result {endGap:0.00}; mid-floor frames with blocks {fightFrames}, click refused {blocked}";
                 Status=$"{name}: climb {tier} ended {end?.State} on floor {end?.Floor}, time {end?.ClimbTime:0.0}s, health {end?.Health}, owned {string.Join(",",ClimbStore.Progress.Owned)}, open {ClimbStore.Progress.Open}, wins {string.Join(",",ClimbStore.Progress.Wins)}, file saved {File.Exists(file)}{timing}; stills {string.Join(",",taken)}";
             }
             finally
