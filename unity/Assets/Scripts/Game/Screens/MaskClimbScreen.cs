@@ -27,10 +27,14 @@ namespace Drakepg
         };
         static readonly Color Ink = Design.Hex(0x10232b), Cream = Design.Hex(0xffefd0),
             Brass = Design.Hex(0xf6c776), Muted = Design.Hex(0xbdd2cb);
-        readonly VisualElement[] tiles = new VisualElement[Slots], wells = new VisualElement[Slots];
+        readonly VisualElement[] tiles = new VisualElement[Slots];
         readonly ClimbMask[] masks = new ClimbMask[Slots], badge = new ClimbMask[Slots], extra = new ClimbMask[Slots];
         readonly Label[] lengths = new Label[Slots];
-        readonly int[] lastKinds = new int[Slots];
+        const int Pitch=93;
+        const float Settle=.092f;
+        readonly float[] fromX=new float[Slots], offsetX=new float[Slots], liftY=new float[Slots];
+        int joinRight=-1, giftKind;
+        float giftOrigin, slideDuration, arriving;
         Label help, hpText, left, guardText, announce, windText, clock, wave;
         VisualElement hp, draw, focus, guard, wind, zone, fill, overlay;
         ClimbMask next, worn;
@@ -118,17 +122,18 @@ namespace Drakepg
             help = Ui.Text(tray,640,23,"",21,Cream,true,.5f,.5f,1190,align:TextAnchor.MiddleCenter);
             Ui.Text(tray,74,63,"NEXT",16,Muted,true,.5f,.5f);
             next = new ClimbMask(tray,74,104,57,0);
+            // Draw all the empty wells first, below the moving cards.
+            for (int i=0;i<Slots;i++)
+                Ui.Rect(tray,138+Pitch*i,46,87,87,Design.Hex(0x20343c),9,1,Design.Hex(0x3a4b4d));
             for (int i = 0; i < Slots; i++)
             {
                 int slot = i;
-                int x = 138 + 93*i;
-                wells[i] = Ui.Rect(tray,x,46,87,87,Design.Hex(0x20343c),9,1,Design.Hex(0x3a4b4d));
-                var tile = tiles[i] = Ui.Rect(wells[i],0,0,87,87,Ink,9,2,Muted);
+                var tile = tiles[i] = Ui.Rect(tray,139+Pitch*i,47,87,87,Ink,9,2,Muted);
+                tile.name="climb-mask-"+i;
                 masks[i] = new ClimbMask(tile,41,40,74,0);
                 badge[i] = new ClimbMask(tile,69,66,34,0);
                 extra[i] = new ClimbMask(tile,22,66,34,0);
                 lengths[i] = Ui.Text(tile,73,11,"",16,Cream,true,.5f,.5f,stroke:true);
-                lastKinds[i] = -1;
                 tile.RegisterCallback<PointerEnterEvent>(_ => hover = slot);
                 tile.RegisterCallback<PointerLeaveEvent>(_ => { if (hover == slot) hover = -1; });
                 Click(tile, () => Play(slot));
@@ -167,6 +172,7 @@ namespace Drakepg
             bool early = size>1 && Rising;
             bool tooFar = size>1 && Run.Attacker?.Rushing==true && !Run.Attacker.InReach && !Run.Attacker.Aimed;
             if (!Run.Play(slot)) return;
+            CloseRow(start,size,joined,kind);
             shownCount = -1;
             Cast(kind,size);
             if (early || tooFar)
@@ -191,6 +197,63 @@ namespace Drakepg
         }
 
         static void Show(VisualElement e, bool on) => e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+
+        void CloseRow(int start,int count,bool joined,int kind)
+        {
+            if (joinRight>=0) JoinMarks(1,0);
+            joinRight=joined ? start : -1;
+            giftKind=kind;
+            giftOrigin=Pitch*(start+.5f*(count-1))+43+.5f*(offsetX[start]+offsetX[start+count-1]);
+            arriving=0;
+            // Retarget from the current positions, including any previous move still in flight.
+            for (int i=0;i<Run.Row.Count;i++)
+                fromX[i]=i<start ? offsetX[i] : offsetX[i+count]+Pitch*count;
+            for (int i=Run.Row.Count;i<Slots;i++) fromX[i]=offsetX[i]=0;
+            slideDuration=.099f+count*.019f;
+            // Only a hand reaching the right edge needs to hurry to make room for a draw.
+            int last=Run.Row.Count-1;
+            if(last>=0 && fromX[last]>(Slots-2-last)*Pitch)
+                slideDuration=Mathf.Max(.001f,Mathf.Min(slideDuration,(1-Run.DrawProgress)*Run.DrawPeriod));
+            slideTime=slideDuration+Settle;
+            hover=-1;
+        }
+
+        void MoveRow(float dt)
+        {
+            slideTime=Mathf.Max(0,slideTime-dt);
+            arriving=Mathf.Max(0,arriving-dt);
+            float u=slideTime>Settle ? Mathf.Clamp01(1-(slideTime-Settle)/slideDuration) : 1;
+            float remaining=1-Mathf.Lerp(u,Mathf.SmoothStep(0,1,u),.6f);
+            float bump=slideTime>0 && slideTime<Settle ? Mathf.Sin(Mathf.PI*slideTime/Settle) : 0;
+            for(int i=0;i<Run.Row.Count;i++)
+            {
+                bool moving=fromX[i]>0;
+                float x=fromX[i]*remaining-(moving ? bump*3 : 0);
+                offsetX[i]=x;
+                float hop=moving ? 22*u*(1-u) : 0;
+                float entry=i==Run.Row.Count-1 ? 6*arriving/.1f : 0;
+                tiles[i].style.translate=new Translate(x,liftY[i]-hop+entry);
+            }
+            if (joinRight>=0)
+            {
+                JoinMarks(u,bump);
+                if (slideTime==0) joinRight=-1;
+            }
+        }
+
+        void JoinMarks(float u,float bump)
+        {
+            // Two copies of the spent mask become the power badges on the joining cards.
+            for(int i=joinRight-1;i<=joinRight;i++)
+            {
+                bool first=badge[i].Kind==giftKind;
+                var mark=first ? badge[i] : extra[i];
+                float dx=giftOrigin-Pitch*i-offsetX[i]-(first ? 71 : 24);
+                mark.style.translate=new Translate(-17+dx*(1-u),-17-(18-53*u)*(1-u));
+                mark.style.scale=new Scale(Vector3.one*(1+.29f*(1-u)+bump*.17f));
+            }
+        }
+
         void Sync(float dt)
         {
             if (shownHP!=Run.Health)
@@ -200,7 +263,7 @@ namespace Drakepg
                 hp.style.width = 266*shownHP/100f;
             }
             focus.style.width = 266*Run.Focus/MaxFocus;
-            draw.style.width = (Slots*93-6)*Run.DrawProgress;
+            draw.style.width = (Slots*Pitch-6)*Run.DrawProgress;
             if (shownKills!=Run.Kills)
             {
                 shownKills=Run.Kills;
@@ -240,18 +303,15 @@ namespace Drakepg
             guard.style.backgroundColor = Run.Guard > 0 ? Design.Hex(0x27776b) : ready ? Design.Hex(0xaf4f2c) : Design.Hex(0x34434c);
             guard.style.opacity = gap ? .5f : 1;
             bool opening = Run.State == Phase.Waiting && Run.Floor == 1;
+            if (shownCount>=0 && shownCount<Run.Row.Count)
+            {
+                // A draw during a long slide follows the moving tail, even for the same mask.
+                fromX[shownCount]=shownCount>0 && slideTime>0 ? fromX[shownCount-1] : 0;
+                arriving=.1f;
+            }
             if (shownCount!=Run.Row.Count || shownOpening!=opening || shownGold!=gold || shownHover!=hover)
                 RefreshRow(opening,gold);
-            if (slideTime>0 && dt>0)
-            {
-                slideTime -= dt;
-                for(int i=0; i<Run.Row.Count; i++)
-                {
-                    var offset = tiles[i].style.translate.value;
-                    if(offset.x.value>0)
-                        tiles[i].style.translate = new Translate(Mathf.Max(0,offset.x.value-145*dt),offset.y.value);
-                }
-            }
+            if (slideTime>0 || arriving>0) MoveRow(dt);
             messageTime -= dt;
             if (gap)
             {
@@ -291,7 +351,7 @@ namespace Drakepg
             {
                 bool on = i < Run.Row.Count;
                 Show(tiles[i],on);
-                if (!on) { lastKinds[i]=-1; continue; }
+                if (!on) continue;
                 var t = Run.Row[i];
                 var tile = tiles[i];
                 int first = 0;
@@ -305,14 +365,9 @@ namespace Drakepg
                 if (hot)
                     hoverHint = bridge ? $"Play {Names[t.Kind]} to join and empower {Names[Run.Row[first-1].Kind]}" :
                         Names[t.Kind]+"   ×"+n+"     "+Descriptions[t.Kind,0];
-                if (lastKinds[i]!=t.Kind)
-                {
-                    tile.style.translate = new Translate(14,0);
-                    slideTime=.11f;
-                    lastKinds[i]=masks[i].Kind=t.Kind;
-                }
-                float offset = tile.style.translate.value.x.value;
-                tile.style.translate = new Translate(offset, smash ? -8 : hot || (opening && i==2) ? -5 : 0);
+                masks[i].Kind=t.Kind;
+                liftY[i]=smash ? -8 : hot || (opening && i==2) ? -5 : 0;
+                tile.style.translate=new Translate(offsetX[i],liftY[i]);
                 tile.style.backgroundColor = Color.Lerp(Design.Hex(Darks[t.Kind]),smash ? Brass : Cream,smash ? .42f : hot ? .19f : 0);
                 bool accent = smash || (opening && i == 2);
                 Ui.Border(tile, accent || hot ? 4 : 2, accent ? Brass : hot || t.Gift!=0 ? Cream : Design.Hex(Tints[t.Kind]));

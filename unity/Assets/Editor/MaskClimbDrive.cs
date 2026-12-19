@@ -2,6 +2,7 @@ using System.Collections;
 using System.IO;
 using Drakepg.Rules;
 using UnityEngine;
+using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
 namespace Drakepg.EditorTools
@@ -11,6 +12,92 @@ namespace Drakepg.EditorTools
     {
         public static string Status = "Idle";
         static bool active;
+        // Check real panel picks and pointer callbacks, including a second click mid-slide.
+        public static string CheckHand(int fps)
+        {
+            if (active || !(GameRoot.I?.Screen is MaskClimbScreen) || fps<24 || fps>240)
+                return "Need an idle climb in Play and 24 to 240 fps.";
+            GameRoot.I.StartCoroutine(CheckHandLoop(fps));
+            return Status;
+        }
+
+        static IEnumerator CheckHandLoop(int fps)
+        {
+            active=true;
+            int prior=Time.captureFramerate, picks=0, presses=0;
+            var wait=new WaitForEndOfFrame();
+            try
+            {
+                Time.captureFramerate=fps;
+                Status="Checking hand";
+                for(int pass=0;pass<4;pass++)
+                {
+                    var screen=new MaskClimbScreen(new MaskClimb(12));
+                    GameRoot.I.Go(screen,0);
+                    yield return new WaitForSecondsRealtime(.4f);
+                    var run=screen.Run;
+                    var cards=new VisualElement[MaskClimb.Slots];
+                    for(int i=0;i<cards.Length;i++) cards[i]=screen.Root.Q("climb-mask-"+i);
+                    bool full=false, cleared=false, drew=false;
+                    float restX=0;
+                    int frames=pass==2 ? fps*5 : pass==3 ? fps*2 : fps/2;
+                    for(int tick=0;tick<frames;tick++)
+                    {
+                        yield return wait;
+                        if(GameRoot.I.Screen!=screen || !screen.InputEnabled){ Status="Hand check interrupted"; yield break; }
+                        for(int i=0;i<run.Row.Count;i++)
+                        {
+                            if(!BlockDrive.Reachable(cards[i]))
+                            { Status=$"Covered mask {i} on pass {pass} frame {tick}"; yield break; }
+                            if(i>0 && cards[i].worldBound.xMin<cards[i-1].worldBound.xMax-1)
+                            { Status=$"Overlap at {i} on pass {pass} frame {tick}"; yield break; }
+                            picks++;
+                        }
+                        int slot=-1;
+                        if(tick==0) { restX=cards[0].worldBound.center.x; slot=2; }
+                        else if(pass<2)
+                        {
+                            if(tick==Mathf.RoundToInt(.05f*fps)) slot=pass==0 ? 2 : 3;
+                            if(tick==Mathf.RoundToInt(.09f*fps)) slot=0;
+                        }
+                        else if(pass==2 && !full && run.Row.Count==MaskClimb.Slots && run.DrawProgress>.93f)
+                        { full=true; slot=0; }
+                        else if(pass==3 && !cleared && run.Time>=.74f)
+                        { cleared=true; slot=0; }
+                        else if(pass==3 && cleared && !drew && run.Row.Count==3)
+                        {
+                            if(cards[0].worldBound.center.x<=restX+1)
+                            { Status="Draw missed the moving row"; yield break; }
+                            drew=true;
+                            slot=2;
+                        }
+                        if(slot<0) continue;
+                        var card=cards[slot];
+                        int kind=run.Row[slot].Kind, count=run.Row.Count, first=0;
+                        while(first+run.Span(first)<=slot) first+=run.Span(first);
+                        int size=run.Span(first);
+                        using(var click=PointerDownEvent.GetPooled(new Event { type=EventType.MouseDown, button=0, mousePosition=card.worldBound.center }))
+                        {
+                            var picked=card.panel.Pick(card.worldBound.center);
+                            click.target=picked;
+                            picked.SendEvent(click);
+                        }
+                        if(run.Row.Count!=count-size || run.Shots.Count==0 || run.Shots[run.Shots.Count-1].Kind!=kind)
+                        { Status=$"Wrong play {slot} on pass {pass} frame {tick}"; yield break; }
+                        presses++;
+                    }
+                    if(pass==2 && !full){ Status="Full hand missed"; yield break; }
+                    if(pass==3 && !drew){ Status="New mask missed"; yield break; }
+                }
+                Status=$"Passed hand at {fps} fps, {picks} picks, {presses} plays";
+            }
+            finally
+            {
+                Time.captureFramerate=prior;
+                active=false;
+            }
+        }
+
         // For a matched pair of clips, open seed 2 and record the first charge at .02 and .95.
         // Keep the same hand and make just one click in wave two. Skip saving the setup frames.
         public static string Record(string folder, int frames = 0, bool earlyOpening = false, int fps = 24,
