@@ -18,7 +18,7 @@ Headless bots on the climb's rules (`unity/Assets/Scripts/Rules/MaskClimb*.cs` a
 - timing: the policy of `MaskClimbDrive` (Pick); a floor that opens on a charger (Stampede) is opened with the smallest group.
 - shield: Defend on the cue, one click to open each floor, nothing else.
 
-Between floors every bot strengthens `Worn[Floor % 3]`.
+Between floors every bot strengthens `Worn[Floor % 3]`; `pick=<mask id>` strengthens that one mask every time (to level 4).
 
 Each mask has its own health (`MaskClimb.Masks`); the table's health is their sum (102 when whole), and a second line gives wins by masks left and masks broken per climb.
 
