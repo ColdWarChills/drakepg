@@ -14,4 +14,4 @@ Headless bots on `unity/Assets/Scripts/Rules/MaskClimb.cs` (no Unity, no Play), 
 - timing: the policy of `MaskClimbDrive` (Pick).
 - shield: Defend on the cue, one click to open each floor, nothing else.
 
-Time is real time; the climb runs at the screen's floor 1 teaching rate. Same results as inside Unity on 48 checked runs (2026-12-19). Masher seeds are pinned in `MaskClimbTests`.
+Time is real time; the climb runs at the screen's floor 1 teaching rate. Same results as inside Unity on 48 checked runs (2026-12-19). `MaskClimbTests` pins eight seeds of a masher that runs in 1/60 s steps with no floor 1 slow-down, so its numbers differ from mashA on some seeds.
