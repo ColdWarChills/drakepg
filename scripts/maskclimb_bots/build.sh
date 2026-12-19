@@ -1,11 +1,13 @@
 #!/bin/sh
+# ./build.sh <Rules folder> [out.dll]: compiles the climb's rules files (MaskClimb*.cs, Climb*.cs) with Bots.cs.
 U="/c/Program Files/Unity/Hub/Editor/6000.3.30f1/Editor/Data"
 R='C:\Program Files\dotnet\shared\Microsoft.NETCore.App\8.0.28'
+RULES=$1
 OUT=${2:-bots.dll}
-set --  "$(cygpath -w "$1")" "$OUT"
 rsp=build.rsp
-{ echo -nologo; echo -nostdlib; echo -optimize+; echo -langversion:9; echo "-out:$2"
+{ echo -nologo; echo -nostdlib; echo -optimize+; echo -langversion:9; echo "-out:$OUT"
 for f in System.Runtime System.Console System.Linq System.Linq.Parallel System.Collections System.Private.CoreLib System.Runtime.Extensions System.Collections.Concurrent; do echo "-r:\"$R\\$f.dll\""; done
-echo "\"$1\""; echo Bots.cs; } > $rsp
+for f in "$RULES"/MaskClimb*.cs "$RULES"/Climb*.cs; do echo "\"$(cygpath -w "$f")\""; done
+echo Bots.cs; } > $rsp
 "$U/NetCoreRuntime/dotnet.exe" "$U/DotNetSdkRoslyn/csc.dll" @$rsp || exit 1
-printf '{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"}}}' > ${2%.dll}.runtimeconfig.json
+printf '{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"}}}' > ${OUT%.dll}.runtimeconfig.json

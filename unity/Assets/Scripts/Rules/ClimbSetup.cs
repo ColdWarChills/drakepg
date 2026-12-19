@@ -1,0 +1,75 @@
+using System;
+
+namespace Drakepg.Rules
+{
+    // Kept out of MaskClimb: the screen files import MaskClimb's statics, so new tables there would clash.
+    public enum ClimbTwist { None, Stampede, Swarm, SlowHands, TwinLeaders, RearGuard, FullHand }
+
+    // What a climb is played with. new MaskClimb(seed) is the old fixed climb; new MaskClimb(seed, setup) is this.
+    [Serializable]
+    public sealed class ClimbSetup
+    {
+        // 1 draws from Spire floors 1-10 (boss Thornheart), 2 from 11-20 (Stormcoil), 3 from 21-30 (Frostbinder).
+        public int Tier = 1;
+        // Three different mask ids (MaskClimb.Bow .. MaskClimb.Frost). Their order sets the opening row and the bag.
+        public int[] Worn = { 0, 1, 2 };
+        // Tests and bots only: the twists of floors 2, 3 and 4 (index 0 = floor 2). Null = drawn per climb.
+        public ClimbTwist[] Twists;
+    }
+
+    public static class ClimbBook
+    {
+        public static readonly string[] MaskNames = { "Ranger", "Fire", "Necromancer", "Thorn", "Storm", "Frost" };
+        // [mask, level-1]: the name and words of each level, 1 to 4. The offer after a floor shows [k, Levels[k]].
+        public static readonly string[,] LevelNames = {
+            { "Pierce the line", "Double shot", "Triple shot", "Through the pack" },
+            { "Set foes alight", "Death burst", "Wildfire", "Inferno" },
+            { "Reap souls", "Piercing souls", "Burning souls", "Drain life" },
+            { "Thorns", "Snag", "Splinter", "Bramble" },
+            { "Call lightning", "Chain bolt", "Thunderclap", "Tempest" },
+            { "Chill", "Brittle", "Deep freeze", "Shatter" }
+        };
+        public static readonly string[,] LevelWords = {
+            { "Arrows pass through enemies.", "Fire a second arrow with every bow attack.",
+              "Add a third arrow to each volley.", "Every arrow flies through the entire pack." },
+            { "Fire burns enemies over time.", "Burning enemies explode when they die.",
+              "Explosions set nearby enemies on fire.", "Explosions deal more than twice the damage." },
+            { "A cursed foe's soul goes to the mask: three more shots. Two souls at most.", "Soul shots pass through three enemies.",
+              "Soul shots set enemies on fire.", "Each soul you take mends your weakest mask by 7." },
+            { "Hits leave thorns. Smash, block or kill the monster and they burst.", "Monsters with thorns walk slower.",
+              "A burst also hits the monster behind.", "A burst leaves two thorns in the monster behind." },
+            { "A pair calls a bolt on the farthest monster, a triple two.", "Each bolt jumps to the monster in front for half.",
+              "A struck monster stops for a second.", "Singles call a bolt too, and bolts hit harder." },
+            { "Hits chill: the monster walks and swings slower.", "Chilled monsters take more from smashes and crashes.",
+              "Chill lasts longer, and a triple stops the leader's swing.", "A chilled monster that dies hits everything behind it." }
+        };
+
+        public static string TwistName(ClimbTwist t) => t switch
+        {
+            ClimbTwist.Stampede => "Stampede",
+            ClimbTwist.Swarm => "Swarm",
+            ClimbTwist.SlowHands => "Slow hands",
+            ClimbTwist.TwinLeaders => "Twin leaders",
+            ClimbTwist.RearGuard => "Rear guard",
+            ClimbTwist.FullHand => "Full hand",
+            _ => ""
+        };
+
+        public static string TwistWords(ClimbTwist t) => t switch
+        {
+            ClimbTwist.Stampede => "Every wave is led by a charger.",
+            ClimbTwist.Swarm => "Half again as many monsters, each weaker.",
+            ClimbTwist.SlowHands => "Blocks come a quarter slower.",
+            ClimbTwist.TwinLeaders => "The first two of every wave are heavy.",
+            ClimbTwist.RearGuard => "The heavy one walks at the back.",
+            ClimbTwist.FullHand => "The row starts full and blocks come faster.",
+            _ => ""
+        };
+
+        // The Spire floor (Tower.FloorDef) of each tier's last boss and its mid boss (0 = none).
+        public static readonly int[] Boss = { 10, 20, 30 };
+        public static readonly int[] MidBoss = { 0, 15, 25 };
+        // The mask the first win of each tier gives.
+        public static readonly int[] Prize = { MaskClimb.Thorn, MaskClimb.Storm, MaskClimb.Frost };
+    }
+}

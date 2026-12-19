@@ -31,9 +31,12 @@ public static class Bots
         return pick;
     }
 
+    // Null: the old fixed climb, new MaskClimb(seed). Set by tier=, worn= and twist= on the command line.
+    public static ClimbSetup Setup;
+
     public static Result Run(string bot, int seed)
     {
-        var c = new MaskClimb(seed);
+        var c = Setup == null ? new MaskClimb(seed) : new MaskClimb(seed, Setup);
         var r = new Result();
         float clock = 0, next = 0, delay = .9f, floorClock = 0;
         int floor = 1;
@@ -44,7 +47,7 @@ public static class Bots
             if (c.State == Phase.Choosing)
             {
                 r.EndHp[c.Floor - 1] = c.Health;
-                c.Choose(c.Floor % 3);
+                c.Choose(c.Worn[c.Floor % 3]);
                 continue;
             }
             if (c.Floor != floor) { floor = c.Floor; delay = .9f; next = 0; floorClock = 0; }
@@ -96,7 +99,14 @@ public static class Bots
             case "timing":
                 if (delay > 0) return;
                 var a = c.Attacker;
-                if (a.Rushing)
+                // A floor that opens on a charger (Stampede) waits for a first click: spend the smallest group.
+                if (a.Rushing && c.State == Phase.Waiting)
+                {
+                    int single = -1;
+                    for (int k = 0; k < c.Row.Count; k += c.Span(k)) if (single < 0 || c.Span(k) < c.Span(single)) single = k;
+                    c.Play(single);
+                }
+                else if (a.Rushing)
                 {
                     if (a.InReach && a.X < Front + 85)
                     {
@@ -141,6 +151,30 @@ public static class Bots
 
     public static void Main(string[] args)
     {
+        // tier=1..3, worn=3,1,2 (mask ids) and twist=Swarm (forced on floors 2-4) make a setup climb.
+        var flags = args.Where(a => a.Contains('=')).ToDictionary(a => a.Split('=')[0], a => a.Split('=')[1]);
+        args = args.Where(a => !a.Contains('=')).ToArray();
+        if (flags.Count > 0)
+        {
+            Setup = new ClimbSetup();
+            if (flags.TryGetValue("tier", out var tier)) Setup.Tier = int.Parse(tier);
+            if (flags.TryGetValue("worn", out var worn)) Setup.Worn = worn.Split(',').Select(int.Parse).ToArray();
+            if (flags.TryGetValue("twist", out var twist) && twist != "drawn")
+            {
+                var t = (ClimbTwist)Enum.Parse(typeof(ClimbTwist), twist);
+                Setup.Twists = new[] { t, t, t };
+            }
+            Console.Error.WriteLine($"setup: tier {Setup.Tier}, worn {string.Join(",", Setup.Worn)}, twist {(Setup.Twists == null ? "drawn" : Setup.Twists[0].ToString())}");
+        }
+        if (args.Length > 0 && args[0] == "dump")
+        {
+            // One line per seed and bot, to diff the rules against an earlier build.
+            int count = int.Parse(args[1]);
+            foreach (var bot in args[2].Split(','))
+                foreach (var (s, x) in Enumerable.Range(1, count).AsParallel().AsOrdered().Select(s => (s, Run(bot, s))))
+                    Console.WriteLine($"{bot} {s} {x.Won} {x.Floor} {string.Join(",", x.EndHp)} {x.Secs:0.000} {x.Hurts} {x.Hurt} {x.Guarded} {x.Smash} {x.Rev} {x.Breaks} {x.Left} {x.Why}");
+            return;
+        }
         int n = args.Length > 0 ? int.Parse(args[0]) : 512; var dtEnv = Environment.GetEnvironmentVariable("DT"); if (dtEnv != null) Dt = 1f/float.Parse(dtEnv);
         var bots = args.Length > 1 ? args[1].Split(',') : new[] { "mashA", "mashB", "plain", "timing" };
         if (args.Length > 2) { var r = Run(bots[0], int.Parse(args[2])); Console.WriteLine($"won {r.Won} floor {r.Floor} hp {string.Join(",", r.EndHp)} {r.Why}"); return; }

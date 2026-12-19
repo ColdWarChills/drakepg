@@ -1,0 +1,128 @@
+using System;
+using System.Collections.Generic;
+
+namespace Drakepg.Rules
+{
+    // A setup climb (new MaskClimb(seed, setup)): the tier's monsters drawn fresh, one twist on floors 2 to 4.
+    public sealed partial class MaskClimb
+    {
+        sealed class FloorPlan
+        {
+            public int[] Source;
+            public byte[] Role;
+            // Start[w] is the first monster of wave w+1; Start[Waves] is the floor's count.
+            public int[] Start;
+            public bool[] Rush;
+        }
+        // Rear guard: the line is driven on from behind and walks faster.
+        const float RearPace = 1.25f, RearLine = 1.4f;
+        const byte Plain = 0, Heavy = 1, Chief = 2, Second = 3, Rear = 4, Runner = 5;
+
+        FloorPlan[] plans;
+        readonly ClimbTwist[] twists = new ClimbTwist[Last + 1];
+        readonly Random extra;
+
+        // Spire floors per tier and climb floor. Chargers lead every wave after the first.
+        static readonly int[][][] Pools = {
+            new[] { new[] { 1, 2, 3 }, new[] { 1, 3, 4, 6 }, new[] { 3, 4, 6, 7, 8 }, new[] { 4, 6, 7, 8, 9 } },
+            new[] { new[] { 11, 12, 13 }, new[] { 12, 13, 14 }, new[] { 13, 14, 16, 18 }, new[] { 14, 16, 18, 19 } },
+            new[] { new[] { 21, 23, 24 }, new[] { 23, 24, 26 }, new[] { 24, 26, 27, 28 }, new[] { 26, 27, 28, 29 } }
+        };
+        static readonly int[][] Chargers = { new[] { 2, 5 }, new[] { 11, 17 }, new[] { 21, 22 } };
+        static readonly int[] Counts = { 12, 15, 18, 20 };
+        // Higher tiers hit harder through health, speed and the size of a hit.
+        static readonly float[] HpScale = { 1, 1.08f, 1.18f }, SpeedScale = { 1, 1.04f, 1.08f };
+        static readonly int[] HitAdd = { 0, 1, 3 }, BossHp = { 910, 1150, 1400 }, BossHit = { 36, 42, 48 };
+
+        // The twist of a climb floor (None on floor 1 and in the old fixed climb).
+        public ClimbTwist TwistOf(int floor) => plans == null || floor < 1 || floor > Last ? ClimbTwist.None : twists[floor];
+        public ClimbTwist CurrentTwist => TwistOf(Floor);
+        public ClimbTwist NextTwist => TwistOf(Floor + 1);
+        static float DrawScale(ClimbTwist t) => t == ClimbTwist.SlowHands ? 1.25f : t == ClimbTwist.FullHand ? .8f : 1;
+
+        void Plan()
+        {
+            int t = Setup.Tier - 1;
+            var deck = new List<ClimbTwist> { ClimbTwist.Stampede, ClimbTwist.Swarm, ClimbTwist.SlowHands,
+                ClimbTwist.TwinLeaders, ClimbTwist.RearGuard, ClimbTwist.FullHand };
+            for (int f = 2; f <= Last; f++)
+            {
+                // Drawn even when forced, so a forced twist leaves the rosters as they were.
+                int pick = extra.Next(deck.Count);
+                var drawn = deck[pick];
+                deck.RemoveAt(pick);
+                var forced = Setup.Twists;
+                twists[f] = forced != null && forced.Length > f - 2 ? forced[f - 2] : drawn;
+            }
+            plans = new FloorPlan[Last];
+            for (int f = 1; f <= Last; f++)
+            {
+                var twist = twists[f];
+                int n = twist == ClimbTwist.Swarm ? Counts[f - 1] * 3 / 2 : Counts[f - 1];
+                var p = plans[f - 1] = new FloorPlan { Source = new int[n], Role = new byte[n], Start = new int[Waves + 1], Rush = new bool[Waves] };
+                for (int w = 0; w <= Waves; w++) p.Start[w] = w == Waves ? n : w * (n / Waves);
+                var pool = Pools[t][f - 1];
+                for (int i = 0; i < n; i++) p.Source[i] = pool[extra.Next(pool.Length)];
+                // The first climb opens with the lesson's wave.
+                if (t == 0 && f == 1) Array.Copy(new[] { 1, 2, 1, 3 }, p.Source, 4);
+                for (int w = 0; w < Waves; w++)
+                {
+                    int s = p.Start[w], e = p.Start[w + 1];
+                    bool bossWave = f == Last && w == Waves - 1;
+                    p.Rush[w] = !bossWave && (w > 0 || twist == ClimbTwist.Stampede);
+                    int charger = Chargers[t][extra.Next(2)];
+                    if (p.Rush[w]) p.Source[s] = charger;
+                    if (bossWave) { p.Source[s] = ClimbBook.Boss[t]; p.Role[s] = Chief; }
+                    // Rear guard: a bigger heavy at the back. Stampede: lighter chargers lead every wave.
+                    if (twist == ClimbTwist.RearGuard) p.Role[e - 1] = Rear;
+                    else if (twist == ClimbTwist.Stampede && !bossWave) p.Role[s] = Runner;
+                    else if (!bossWave) p.Role[s] = Heavy;
+                    if (twist == ClimbTwist.TwinLeaders && s + 1 < e) p.Role[s + 1] = Heavy;
+                }
+                // The tier's mid boss walks behind the charger of floor 2's last wave.
+                if (f == 2 && ClimbBook.MidBoss[t] != 0)
+                {
+                    int s = p.Start[Waves - 1];
+                    p.Source[s + 1] = ClimbBook.MidBoss[t];
+                    p.Role[s + 1] = Second;
+                }
+            }
+        }
+
+        void LineUpPlanned(int wave)
+        {
+            var p = plans[Floor - 1];
+            bool rush = p.Rush[wave - 1];
+            float front = rush ? RushFrom : wave > 1 ? 705 - Floor * 25 : Floor == 2 ? 456 : 590;
+            float gap = CurrentTwist == ClimbTwist.Swarm ? 150 : 174;
+            while (spawned < p.Start[wave])
+            {
+                SpawnPlanned(front);
+                front += gap;
+            }
+            Pack[0].Rushing = rush;
+        }
+
+        void SpawnPlanned(float x)
+        {
+            var p = plans[Floor - 1];
+            int t = Setup.Tier - 1;
+            byte role = p.Role[spawned];
+            bool boss = role == Chief, elite = role == Second, heavy = role == Heavy, rear = role == Rear, runner = role == Runner;
+            float scale = HpScale[t] * (CurrentTwist == ClimbTwist.Swarm ? 2f / 3 : CurrentTwist == ClimbTwist.RearGuard && !rear ? RearLine : 1);
+            int hp = boss ? BossHp[t] : (int)((36 + Floor * 21) * (heavy ? 3 : rear ? 4.5f : elite ? 5 : runner ? 1.35f : 1) * scale);
+            if (Floor == 2 && spawned == 0 && heavy) hp = (int)(360 * scale);
+            Pack.Add(new Foe { Id = spawned, Source = p.Source[spawned], Boss = boss, Elite = elite, X = x, Full = hp, Hp = hp,
+                Speed = (126 + 24 * Floor) * SpeedScale[t] * (CurrentTwist == ClimbTwist.RearGuard ? RearPace : 1) + extra.Next(35), Mass = boss ? 2.4f : elite ? 1.9f : rear ? 1.6f : heavy ? 1.38f : runner ? 1.1f : 1f });
+            spawned++;
+        }
+
+        int SwingDamage(Foe e)
+        {
+            int t = Setup.Tier - 1;
+            if (e.Boss) return BossHit[t];
+            int damage = 10 + 3 * Floor + HitAdd[t];
+            return e.Elite ? damage * 3 / 2 : damage;
+        }
+    }
+}

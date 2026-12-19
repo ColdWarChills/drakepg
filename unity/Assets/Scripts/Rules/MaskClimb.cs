@@ -4,9 +4,9 @@ using System.Collections.Generic;
 namespace Drakepg.Rules
 {
     // One session only. The climb never constructs a campaign Battle, reads a save or pays campaign rewards.
-    public sealed class MaskClimb
+    public sealed partial class MaskClimb
     {
-        public const int Bow = 0, Fire = 1, Dead = 2, Slots = 9, Last = 4;
+        public const int Bow = 0, Fire = 1, Dead = 2, Thorn = 3, Storm = 4, Frost = 5, Kinds = 6, Slots = 9, Last = 4;
         public const float MaxFocus = 3, GuardTime = .65f, GuardRest = 3.2f, Windup = 1.45f;
         public const float HandX = 270, Front = 420, Edge = 1600;
         public const int Waves = 3;
@@ -20,13 +20,24 @@ namespace Drakepg.Rules
         const float TickDuration = 1f/TickRate;
         public enum Phase { Waiting, Fighting, Choosing, Won, Lost }
         public Phase State { get; private set; }
-        public readonly int[] Levels = { 1, 1, 1 };
+        // Indexed by mask id. A mask not worn stays at level 1 and 0 health: it counts as broken and is never aimed at.
+        public readonly int[] Levels = { 1, 1, 1, 1, 1, 1 };
         public int Floor { get; private set; }
         // Each mask has its own health. Monsters hit the masks; a broken mask sends no blocks until the next floor.
         public const int MaskFull = 34, MaxHealth = 3*MaskFull, Mend = 10;
-        public readonly int[] Masks = { MaskFull, MaskFull, MaskFull };
-        public int Health => Masks[Bow] + Masks[Fire] + Masks[Dead];
+        public readonly int[] Masks = new int[Kinds];
+        public int Health => Masks[worn[0]] + Masks[worn[1]] + Masks[worn[2]];
         public bool Broken(int kind) => Masks[kind] <= 0;
+        // The three masks of this climb, in the order of the opening row.
+        public IReadOnlyList<int> Worn => worn;
+        public bool Wears(int kind) => kind == worn[0] || kind == worn[1] || kind == worn[2];
+        // Null and 0 for the old fixed climb (new MaskClimb(seed)).
+        public ClimbSetup Setup { get; }
+        public int Tier => Setup?.Tier ?? 0;
+        // The whole climb's time; Time restarts each floor.
+        public float ClimbTime => (float)(before + elapsed);
+        // Set by ClimbProgress.Finish, so a climb pays once.
+        internal bool Counted;
         public int Total => roster.Length;
         public int Kills { get; private set; }
         public int Joined { get; private set; }
@@ -52,6 +63,23 @@ namespace Drakepg.Rules
             // The mask this monster goes for, kept until that mask breaks. LastHit is the mask its last swing met.
             public int Target = -1, LastHit = -1;
             public bool Boss, Cursed, Counter, Airborne, Aimed, Rushing;
+            // Elite: a tier's mid boss (Spire floor 15 or 25), a heavier monster that is not the climb's boss.
+            public bool Elite;
+            // Thorn: thorns stuck in it. Frost: seconds of chill left. Storm L3 and Frost L3: seconds it stands still.
+            public int Thorns;
+            public float Chill, Stun;
+            // Chilled monsters wind up at this rate.
+            public float WindRate => Chill > 0 ? ChillRate : 1;
+            // Seconds until a grounded swing lands, counting a stun and a chill that runs out on the way.
+            public float SwingIn
+            {
+                get
+                {
+                    float left = Math.Max(0, Windup - Winding), chill = Math.Max(0, Chill - Stun);
+                    float slow = Math.Min(left, chill * ChillRate);
+                    return Stun + slow / ChillRate + (left - slow);
+                }
+            }
             public Ally Raised;
             public int Impact, Chain;
             public float LiftRest, HitStop;
@@ -65,10 +93,14 @@ namespace Drakepg.Rules
             public bool AtCrest => Airborne && !Aimed && Math.Abs(Lift) <= CrestSpeed;
             // Flight ends at -LaunchSpeed. Count the remaining descent against the shield
             // duration, so a held swing can be read before the feet hit the ground.
-            public float SwingProgress => Winding - (Airborne ? Math.Max(0,LaunchSpeed+Lift)/Gravity : 0);
+            public float SwingProgress => Chill <= 0 && Stun <= 0
+                ? Winding - (Airborne ? Math.Max(0,LaunchSpeed+Lift)/Gravity : 0)
+                : Windup - SwingIn - (Airborne ? Math.Max(0,LaunchSpeed+Lift)/Gravity : 0);
             public bool LandingStrike => Airborne && !Aimed && Lift < -CrestSpeed &&
                 SwingProgress > Windup-GuardTime+2*TickDuration;
-            public float RushDuration => RushTravel + (Source == 5 ? 1.14f : Source == 11 ? .6f : .84f);
+            // Chargers: boar 2, beetle 5, fen toad 11, drakeling 17, drift wolf 21, crag ram 22.
+            public float RushDuration => RushTravel + (Source == 5 ? 1.14f : Source == 11 ? .6f :
+                Source == 21 ? .62f : Source == 22 ? 1.02f : .84f);
             public float Stride => Math.Max(0, 1-(1-Winding/Windup)*RushDuration/RushTravel);
             public bool InReach => Rushing && !Aimed && X <= Gate;
             public float RushPrecision => (Gate-X)/(Gate-Front);
@@ -90,7 +122,11 @@ namespace Drakepg.Rules
             public float Precision;
             public readonly HashSet<int> Struck = new HashSet<int>();
         }
-        public enum Effect { Hit, Blast, Death, Guarded, Hurt, Bump, Burn, Launch, Smash, Crash, Reverse, Break }
+        // New values only at the end. Burst: thorns burst (amount = damage; also on the monster behind).
+        // Bolt: Storm's bolt from the sky (amount = damage). Arc: a bolt jumping on, right after its Bolt.
+        // Stun: the monster stands still (amount 0). Shatter: a chilled monster died (foe = the dead one; Hit events follow).
+        public enum Effect { Hit, Blast, Death, Guarded, Hurt, Bump, Burn, Launch, Smash, Crash, Reverse, Break,
+            Burst, Bolt, Arc, Stun, Shatter }
         public readonly List<(Effect effect, Foe foe, int amount)> Events = new List<(Effect, Foe, int)>();
         public readonly List<Foe> Pack = new List<Foe>();
         public readonly List<Shot> Shots = new List<Shot>();
@@ -98,7 +134,7 @@ namespace Drakepg.Rules
         public IReadOnlyList<Tile> Row => row;
         public int Next { get; private set; }
         public float DrawProgress => draw / DrawPeriod;
-        public float DrawPeriod => .8f - .02f * (Floor-1);
+        public float DrawPeriod => plans == null ? .8f - .02f * (Floor-1) : (.8f - .02f * (Floor-1)) * DrawScale(CurrentTwist);
         public Foe Attacker => Break > 0 || Pack.Count == 0 ? null : Pack[0];
         public bool Lifting
         {
@@ -122,6 +158,12 @@ namespace Drakepg.Rules
                 {
                     if (!s.Launcher || s.Skip==target || s.X>=target.X || s.Struck.Contains(target.Id)) continue;
                     float delay=Math.Max(0,s.Wait)+(target.X-s.X)/s.Speed;
+                    // A chilled or stunned swing: compare times, without the tick-exact replay below.
+                    if (target.Chill>0 || target.Stun>0)
+                    {
+                        if (target.SwingIn>delay) return true;
+                        continue;
+                    }
                     float step=Slowing ? TickDuration*.25f : TickDuration;
                     float margin=Windup-target.Winding-delay;
                     if (margin>2*step) return true;
@@ -146,15 +188,18 @@ namespace Drakepg.Rules
                 var e=Attacker;
                 if (State!=Phase.Fighting || e==null || e.Aimed || Rest>0) return false;
                 if (e.Airborne) return e.LandingStrike;
+                if (e.Chill>0 || e.Stun>0) return !e.Rushing && e.SwingIn<GuardTime-2*TickDuration && !LiftBeforeStrike;
                 return !e.Rushing && e.Winding>Windup-GuardTime+2*TickDuration && !LiftBeforeStrike;
             }
         }
 
         readonly List<Tile> row = new List<Tile>();
         readonly Random random;
-        readonly int[] bag = { Bow, Fire, Dead, Bow, Fire, Dead, Bow, Fire, Dead };
+        // Three of each worn mask, interleaved like the old bag.
+        readonly int[] bag;
+        readonly int[] worn = { Bow, Fire, Dead };
         int left, spawned;
-        double pending, elapsed;
+        double pending, elapsed, before;
         float draw;
         bool spent;
         // Indices into the game's existing Spire roster. The last climb ends with the first flight's boss.
@@ -165,11 +210,28 @@ namespace Drakepg.Rules
             new[] {13, 12, 14, 16, 11, 12, 11, 16, 14, 13, 12, 14, 11, 13, 16, 12, 14, 13},
             new[] {3, 2, 5, 7, 3, 1, 5, 2, 7, 3, 5, 7, 10, 2, 1, 3, 5, 2, 1, 7}
         };
-        int[] roster => Floors[Floor - 1];
+        int[] roster => plans == null ? Floors[Floor - 1] : plans[Floor - 1].Source;
 
-        public MaskClimb(int seed)
+        public MaskClimb(int seed) : this(seed, null) { }
+
+        public MaskClimb(int seed, ClimbSetup setup)
         {
             random = new Random(seed);
+            if (setup != null)
+            {
+                var w = setup.Worn;
+                if (setup.Tier < 1 || setup.Tier > 3 || w == null || w.Length != 3 ||
+                    Array.Exists(w, k => k < Bow || k >= Kinds) || w[0] == w[1] || w[0] == w[2] || w[1] == w[2])
+                    throw new ArgumentException("A climb needs tier 1 to 3 and three different masks.");
+                Setup = setup;
+                worn = (int[])w.Clone();
+                // Pools, twists and walking speeds come from their own stream, so they never move the block draw.
+                extra = new Random(unchecked(seed * 1103515245 + 12345));
+                Plan();
+            }
+            bag = new int[Slots];
+            for (int i = 0; i < Slots; i++) bag[i] = worn[i % 3];
+            foreach (int k in worn) Masks[k] = MaskFull;
             BeginFloor();
         }
 
@@ -186,6 +248,7 @@ namespace Drakepg.Rules
             Floor++;
             State = Phase.Waiting;
             Focus = MaxFocus;
+            before += elapsed;
             pending = elapsed = 0;
             Guard = Rest = Break = draw = 0;
             Slowing = spent = false;
@@ -197,9 +260,9 @@ namespace Drakepg.Rules
             row.Clear();
             if (Floor == 1)
             {
-                foreach (int kind in new[] { Bow, Bow, Fire, Bow, Dead, Dead }) row.Add(new Tile(kind));
+                foreach (int slot in new[] { 0, 0, 1, 0, 2, 2 }) row.Add(new Tile(worn[slot]));
             }
-            else for (int i = 0; i < 6; i++) row.Add(new Tile(Draw()));
+            else for (int i = 0, n = CurrentTwist == ClimbTwist.FullHand ? Slots : 6; i < n; i++) row.Add(new Tile(Draw()));
             Next = Draw();
             Wave = 1;
             LineUp(Wave);
@@ -207,6 +270,7 @@ namespace Drakepg.Rules
 
         void LineUp(int wave)
         {
+            if (plans != null) { LineUpPlanned(wave); return; }
             int waveEnd = wave == Waves ? Total : wave * (Total / Waves);
             // Boar, beetle and fen toad have a running start only when they lead the wave.
             int lead = roster[spawned];
@@ -222,16 +286,17 @@ namespace Drakepg.Rules
 
         public bool Choose(int kind)
         {
-            if (State != Phase.Choosing || kind < Bow || kind > Dead) return false;
+            if (State != Phase.Choosing || kind < Bow || kind >= Kinds || !Wears(kind)) return false;
             Levels[kind]++;
             // Every mask mends between floors; a broken one comes back with the same amount.
-            for (int k = Bow; k <= Dead; k++) Masks[k] = Math.Min(MaskFull, Masks[k] + Mend);
+            foreach (int k in worn) Masks[k] = Math.Min(MaskFull, Masks[k] + Mend);
             BeginFloor();
             return true;
         }
 
         void Spawn(float x)
         {
+            if (plans != null) { SpawnPlanned(x); return; }
             bool boss = Floor == Last && roster[spawned] == 10;
             bool heavy = Pack.Count == 0;
             int hp = boss ? 910 : (36 + Floor * 21) * (heavy ? 3 : 1);
@@ -275,7 +340,7 @@ namespace Drakepg.Rules
             }
             row.RemoveRange(start, size);
             int effects = gifts | (1 << kind);
-            int power = (kind == Bow ? 22 : kind == Fire ? 18 : 20) * size;
+            int power = PowerOf[kind] * size;
             if (size == 3) power += 18;
             if (gifts != 0) power += 25;
             bool arrows = Has(effects, Bow);
@@ -297,6 +362,8 @@ namespace Drakepg.Rules
             }
             if (first.Aim == null) first.Skip = skip;
             for (int i = 1; i < count; i++) Launch(kind, effects, power/2, pierce, size, i * .105f).Skip = skip;
+            if (Has(effects, Storm)) CallBolts(size);
+            if (kind == Frost && size == 3 && Levels[Frost] >= 3) StunFoe(Attacker, FrostStun);
             return true;
         }
 
@@ -304,7 +371,7 @@ namespace Drakepg.Rules
         Shot Launch(int kind, int effects, int damage, int reach, int size, float wait, float from = HandX)
         {
             var shot = new Shot { X = from, From = from, Kind = kind, Effects = effects, Power = damage,
-                Left = reach, Size = size, Wait = wait + .085f, Speed = kind == Bow ? 1790 : 1390 };
+                Left = reach, Size = size, Wait = wait + .085f, Speed = ShotSpeed[kind] };
             Shots.Add(shot);
             return shot;
         }
@@ -384,13 +451,13 @@ namespace Drakepg.Rules
                 {
                     if (e == s.Skip || e.Hp <= 0 || e.Airborne || e.Aimed || e.Impact > 0 || !e.Visible ||
                         e.X > s.X || e.X < prev-12 || !s.Struck.Add(e.Id)) continue;
-                    Apply(e, s.Effects);
+                    Apply(e, s.Effects, s.Size);
                     Hit(e, s.Power, Effect.Hit);
                     if (s.Launcher && e == Attacker && e.Hp > 0 && e.CanLift)
                     {
                         e.Airborne = true;
                         // The bow flicks low, Fire pops higher, and a soul hangs longest. Weight shortens all three.
-                        e.LaunchSpeed = (s.Kind == Bow ? 505 : s.Kind == Fire ? 585 : 655) / (float)Math.Sqrt(e.Mass);
+                        e.LaunchSpeed = LaunchOf[s.Kind] / (float)Math.Sqrt(e.Mass);
                         e.Lift = e.LaunchSpeed;
                         e.LiftRest = 3.8f;
                         Events.Add((Effect.Launch, e, 0));
@@ -422,19 +489,21 @@ namespace Drakepg.Rules
             }
         }
 
-        static void Apply(Foe e, int effects)
+        void Apply(Foe e, int effects, int size = 1)
         {
             if (Has(effects, Fire)) { e.Burn = 3.1f; if (e.Tick <= 0) e.Tick = .72f; }
             if (Has(effects, Dead)) e.Cursed = true;
+            if (effects >> Thorn != 0) ApplyNew(e, effects, size);
         }
 
         void Smash(Shot s)
         {
             var e = s.Aim;
             e.Airborne = e.Aimed = false;
-            Apply(e, s.Effects);
+            Apply(e, s.Effects, s.Size);
             e.Winding = 0;
             e.Impact = (int)(s.Power * (2.5f + s.Precision));
+            if (e.Chill > 0 && Levels[Frost] >= 2) e.Impact = (int)(e.Impact * Brittle);
             e.Chain = s.Effects;
             if (e.Rushing)
             {
@@ -473,7 +542,9 @@ namespace Drakepg.Rules
                     Allies.Add(e.Raised);
                     if (Levels[Dead] >= 4) MendWeakest(7);
                 }
-                if (e.Burn <= 0 || Levels[Fire] < 2) continue;
+                // Thorns burst into the monster behind; a chilled body shatters over the rest of the line.
+                bool spread = (e.Thorns > 0 || e.Chill > 0) && DeathSpread(e, i);
+                if (e.Burn <= 0 || Levels[Fire] < 2) { if (spread) i = 0; continue; }
                 Events.Add((Effect.Blast, e, 0));
                 foreach (var other in Pack)
                 {
@@ -494,9 +565,14 @@ namespace Drakepg.Rules
                 var e = Pack[i];
                 e.Recover = Math.Max(0, e.Recover - dt);
                 e.LiftRest = Math.Max(0, e.LiftRest - dt);
+                bool stunned = e.Stun > 0;
+                if (stunned) e.Stun = Math.Max(0, e.Stun - dt);
+                bool chilled = e.Chill > 0;
+                if (chilled) e.Chill = Math.Max(0, e.Chill - dt);
                 if (e.Rushing)
                 {
-                    if (!e.Aimed) e.Winding = Math.Min(Windup,e.Winding + dt*Windup/e.RushDuration);
+                    if (!e.Aimed) e.Winding = Math.Min(Windup,chilled ? e.Winding + dt*ChillRate*Windup/e.RushDuration :
+                        e.Winding + dt*Windup/e.RushDuration);
                     e.X = RushX(e.Stride);
                 }
                 else if (e.HitStop > 0) e.HitStop = Math.Max(0, e.HitStop-dt);
@@ -531,6 +607,7 @@ namespace Drakepg.Rules
                             Apply(other, e.Chain);
                             if (e.Chain != 0)
                             {
+                                if (other.Chill > 0 && Levels[Frost] >= 2) damage = (int)(damage * Brittle);
                                 other.Impact = damage;
                                 other.HitStop = .055f;
                             }
@@ -549,17 +626,21 @@ namespace Drakepg.Rules
                         if (e.Impact > 0) e.Velocity = 0;
                         e.Counter = false;
                         e.Impact = 0;
+                        // Smashed, thrown back by a block or crashed: its thorns burst. A dead one's wait for Reap.
+                        if (e.Thorns > 0 && e.Hp > 0) Burst(e, i);
                     }
                     if (e.Velocity <= 0) e.Chain = 0;
                 }
-                else if (e.Recover <= 0) e.X -= dt * e.Speed;
+                else if (e.Recover <= 0 && !stunned)
+                    e.X -= chilled || e.Thorns > 0 ? dt * e.Speed * Pace(e) : dt * e.Speed;
                 e.X = Math.Max(limit, e.X);
                 // Leave room for actual contact. Walking spacing would push the next foe along for free.
                 if (e.Hp <= 0) continue;
                 if (i == 0 && e.Target < 0) e.Target = Aim(e);
                 limit = e.X + (e.Boss ? 152 : 118) - (e.Velocity > 0 || e.Impact > 0 || (!e.Airborne && e.Height > 0) ? 92 : 0);
                 if (i != 0 || e.X > Front + .1f || e.Recover > 0 || e.Airborne || e.Height > 0 || e.Aimed) continue;
-                if (!e.Rushing) e.Winding += dt;
+                if (stunned && !e.Rushing) continue;
+                if (!e.Rushing) e.Winding += chilled ? dt*ChillRate : dt;
                 if (e.Winding < Windup) continue;
                 bool charged = e.Rushing;
                 e.Rushing = false;
@@ -578,7 +659,7 @@ namespace Drakepg.Rules
                 }
                 else
                 {
-                    int damage = e.Boss ? 36 : 10 + 3*Floor;
+                    int damage = plans == null ? (e.Boss ? 36 : 10 + 3*Floor) : SwingDamage(e);
                     // An unanswered charge lands with its run-up.
                     if (charged) damage = damage*3/2;
                     Events.Add((Effect.Hurt, e, damage));
@@ -600,10 +681,10 @@ namespace Drakepg.Rules
         {
             for (int n = 0; n < 3; n++)
             {
-                int k = (e.Id + n) % 3;
+                int k = worn[(e.Id + n) % 3];
                 if (!Broken(k)) return k;
             }
-            return Bow;
+            return worn[0];
         }
 
         void BreakMask(int kind, Foe by)
@@ -618,7 +699,7 @@ namespace Drakepg.Rules
         void MendWeakest(int amount)
         {
             int weakest = -1;
-            for (int k = Bow; k <= Dead; k++)
+            foreach (int k in worn)
                 if (!Broken(k) && (weakest < 0 || Masks[k] < Masks[weakest])) weakest = k;
             if (weakest >= 0) Masks[weakest] = Math.Min(MaskFull, Masks[weakest] + amount);
         }
