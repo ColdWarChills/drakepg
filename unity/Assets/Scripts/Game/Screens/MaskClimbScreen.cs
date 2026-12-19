@@ -11,20 +11,13 @@ namespace Drakepg
     public sealed partial class MaskClimbScreen : GameScreen
     {
         public MaskClimb Run { get; }
-        static readonly string[] Places = { "Thornwood", "The crossing", "The fen", "The Thornheart" };
-        static readonly string[,] Upgrades = {
-            { "Pierce the line", "Double shot", "Triple shot", "Through the pack" },
-            { "Set foes alight", "Death burst", "Wildfire", "Inferno" },
-            { "Reap souls", "Piercing souls", "Burning souls", "Drain life" }
+        // Four places per climb, one per floor; the last is the climb's boss.
+        static readonly string[][] Places = {
+            new[] { "Thornwood", "The crossing", "The fen", "The Thornheart" },
+            new[] { "Reedmarsh", "The drowned causeway", "Thunder fen", "The Stormcoil" },
+            new[] { "Rimefall", "The white pass", "Glass hollow", "The Frostbinder" }
         };
-        static readonly string[,] Descriptions = {
-            { "Arrows pass through enemies.", "Fire a second arrow with every bow attack.",
-              "Add a third arrow to each volley.", "Every arrow flies through the entire pack." },
-            { "Fire burns enemies over time.", "Burning enemies explode when they die.",
-              "Explosions set nearby enemies on fire.", "Explosions deal more than twice the damage." },
-            { "A cursed foe's soul goes to the mask: three more shots. Two souls at most.", "Soul shots pass through three enemies.",
-              "Soul shots set enemies on fire.", "Each soul you take mends your weakest mask by 7." }
-        };
+        string Place(int floor) => Places[Mathf.Clamp(Run.Tier,1,3)-1][Mathf.Clamp(floor,1,Last)-1];
         static readonly Color Ink = Design.Hex(0x10232b), Cream = Design.Hex(0xffefd0),
             Brass = Design.Hex(0xf6c776), Muted = Design.Hex(0xbdd2cb);
         readonly VisualElement[] tiles = new VisualElement[Slots];
@@ -33,14 +26,14 @@ namespace Drakepg
         readonly ClimbBox[] fuses = new ClimbBox[Slots], halos = new ClimbBox[Slots];
         readonly ClimbStar[] stars = new ClimbStar[18];
         readonly float[] bounce = new float[Slots];
-        readonly int[] bestGroup = new int[3];
+        readonly int[] bestGroup = new int[Kinds];
         readonly Label[] lengths = new Label[Slots];
         const int Pitch=93;
         const float Settle=.092f;
         readonly float[] fromX=new float[Slots], offsetX=new float[Slots], liftY=new float[Slots];
         int joinRight=-1, giftKind;
         float giftOrigin, slideDuration, arriving;
-        Label left, guardText, clock, wave, spaceLabel;
+        Label left, guardText, clock, wave, spaceLabel, twistLine;
         VisualElement draw, focus, guard, wind, zone, fill, overlay, slowCue, sparkles;
         // Boxes that pulse every frame are drawn as shapes (ClimbBox), never baked.
         ClimbBox guardBox, spaceKey;
@@ -53,7 +46,9 @@ namespace Drakepg
         bool shownGold, shownOpening;
         float slideTime;
         int priorRate;
-        public MaskClimbScreen(MaskClimb run = null) { Run = run ?? new MaskClimb(Environment.TickCount); }
+        // A climb with no setup given is climb 1 with the three starters.
+        public MaskClimbScreen(MaskClimb run = null) { Run = run ?? new MaskClimb(Environment.TickCount, new ClimbSetup()); }
+        bool Lessons => Run.Tier <= 1;
 
         public override void Enter()
         {
@@ -105,6 +100,8 @@ namespace Drakepg
             wave = Ui.Text(Root,1196,22,"",15,Brass,true,1,.5f,stroke:true);
             left = Ui.Text(Root,1196,43,"",15,Cream,true,1,.5f,stroke:true);
             clock = Ui.Text(Root,1196,62,"",14,Muted,true,1,.5f,stroke:true);
+            // The floor's twist, small, all floor long.
+            twistLine = Ui.Text(Root,1196,81,ClimbBook.TwistName(Run.CurrentTwist),14,Brass,false,1,.5f,stroke:true);
             new UiButton(Root,1238,40,"II",Pause,50,46,18);
             // The swing meter rides on the attacker, under its health bar (Sync places it).
             wind = Ui.Rect(bars,0,0,94,9,Design.Hex(0x0a0d14,.92f),4);
@@ -166,7 +163,7 @@ namespace Drakepg
             var mouse = Ui.Rect(slowCue,0,2,16,22,Design.Hex(0x1c222c),8,2,Muted);
             Ui.Rect(mouse,7,1,6,8,Brass,3);
             Ui.Text(slowCue,24,13,"HOLD  ·  SLOW",13,Muted,true,0,.5f);
-            Show(slowCue,Run.Floor==1);
+            Show(slowCue,Run.Floor==1 && Lessons);
         }
 
         bool Rising => Run.Lifting || (Run.Attacker?.Airborne == true && !Run.Attacker.Aimed &&
@@ -312,7 +309,8 @@ namespace Drakepg
             if(shownWave!=Run.Wave)
             {
                 shownWave=Run.Wave;
-                wave.text = $"FLOOR {Run.Floor}/{Last}  ·  WAVE {shownWave}/{Waves}";
+                wave.text = Run.Tier > 0 ? $"CLIMB {Run.Tier}  ·  FLOOR {Run.Floor}/{Last}  ·  WAVE {shownWave}/{Waves}"
+                    : $"FLOOR {Run.Floor}/{Last}  ·  WAVE {shownWave}/{Waves}";
                 WaveStamp();
             }
             var foe = Run.Attacker;
@@ -377,7 +375,7 @@ namespace Drakepg
             shownHover=hover;
             shownGold=gold;
             // A group that grew (a draw joined it, or a gap closed) bounces once.
-            Span<int> best = stackalloc int[3];
+            Span<int> best = stackalloc int[Kinds];
             for (int i=0;i<Run.Row.Count;i+=Run.Span(i)) best[Run.Row[i].Kind]=Math.Max(best[Run.Row[i].Kind],Run.Span(i));
             for (int i=0; i<Slots; i++)
             {
@@ -400,11 +398,11 @@ namespace Drakepg
                 Ui.Border(tile, accent || hot ? 4 : 2, accent ? Brass : hot || t.Gift!=0 ? Cream : n>1 ? Design.Hex(Tints[t.Kind]) : Design.Hex(0x3a4452));
                 lengths[i].text = first == i && n > 1 ? "×"+n : "";
                 int marks = 0;
-                for(int m = 0; m<3; m++) if (Has(t.Gift,m)) (marks++ == 0 ? badge[i] : extra[i]).Kind = m;
+                for(int m = 0; m<Kinds; m++) if (Has(t.Gift,m) && marks < 2) (marks++ == 0 ? badge[i] : extra[i]).Kind = m;
                 Show(badge[i],marks>0);
                 Show(extra[i],marks>1);
             }
-            for (int k=0;k<3;k++) bestGroup[k]=best[k];
+            for (int k=0;k<Kinds;k++) bestGroup[k]=best[k];
         }
 
         public override void Tick(float dt)
@@ -418,8 +416,9 @@ namespace Drakepg
 #endif
             if (keys != null && keys.spaceKey.wasPressedThisFrame) DefendNow();
             float before = Run.Time;
-            bool teach = Run.Floor == 1 && Run.Wave == 1 && Run.Attacker?.Airborne == true && !Run.Attacker.Aimed;
-            bool teachRush = Run.Floor==1 && Run.Attacker?.Rushing==true && Run.Attacker.Stride>.42f;
+            // The lessons slow only climb 1's first floor.
+            bool teach = Lessons && Run.Floor == 1 && Run.Wave == 1 && Run.Attacker?.Airborne == true && !Run.Attacker.Aimed;
+            bool teachRush = Lessons && Run.Floor==1 && Run.Attacker?.Rushing==true && Run.Attacker.Stride>.42f;
             // A hit never holds or slows the fight; only the first floor's lessons run slower.
             float rate = teach ? .55f : teachRush ? .66f : 1;
             Run.Advance(Mathf.Min(dt,.12f)*rate,Mouse.current?.rightButton.isPressed == true);
@@ -454,11 +453,18 @@ namespace Drakepg
             Title(overlay,640,190,"Climb paused",44,Cream);
             new UiButton(overlay,640,291,"Resume",Pause,310);
             new UiButton(overlay,640,365,"Restart climb",Restart,310);
-            new UiButton(overlay,640,439,"Campaign",Campaign,310);
-            new UiButton(overlay,640,513,"Title",TitleScreen,310);
+            new UiButton(overlay,640,439,"Masks",MasksScreen,310);
+            new UiButton(overlay,640,513,"Campaign",Campaign,310);
+            new UiButton(overlay,640,587,"Title",TitleScreen,310);
         }
 
-        void Restart() { Anim.TimeScale = 1; GameRoot.I.Go(new MaskClimbScreen()); }
+        // Climb again keeps the climb and the masks worn.
+        void Restart()
+        {
+            Anim.TimeScale = 1;
+            GameRoot.I.Go(new MaskClimbScreen(Run.Setup != null ? new MaskClimb(Environment.TickCount,Run.Setup) : null));
+        }
+        void MasksScreen() { Anim.TimeScale = 1; GameRoot.I.Go(new MaskClimbMenu()); }
         void Campaign() { Anim.TimeScale = 1; GameRoot.I.PlayMage(); }
         void TitleScreen() { Anim.TimeScale = 1; GameRoot.I.Go(new Drakepg.TitleScreen()); }
 
@@ -472,35 +478,65 @@ namespace Drakepg
                 Ui.Text(overlay,640,193,"Choose one upgrade for this climb. Every mask mends 10; a broken one comes back.",21,Muted,false,.5f,.5f);
                 for (int i=0;i<3;i++)
                 {
-                    int kind = i, lv = Run.Levels[i];
+                    int kind = Run.Worn[i], lv = Run.Levels[kind];
                     var card = Panel(overlay,89+i*375,247,352,341);
-                    Ui.Border(card,2,Design.Hex(Tints[i]));
+                    Ui.Border(card,2,Design.Hex(Tints[kind]));
                     card.pickingMode = PickingMode.Position;
-                    new ClimbMask(card,176,68,113,i);
-                    Ui.Text(card,176,142,$"{Names[i]}    Lv {lv+1}",20,Design.Hex(Tints[i]),true,.5f,.5f);
-                    Title(card,176,184,Upgrades[i,lv],31,Cream);
-                    Ui.Text(card,176,236,Descriptions[i,lv],20,Cream,false,.5f,.5f,294,align:TextAnchor.MiddleCenter);
+                    new ClimbMask(card,176,68,113,kind);
+                    Ui.Text(card,176,142,$"{Names[kind]}    Lv {lv+1}",20,Design.Hex(Tints[kind]),true,.5f,.5f);
+                    Title(card,176,184,ClimbBook.LevelNames[kind,Mathf.Min(lv,3)],31,Cream);
+                    Ui.Text(card,176,236,ClimbBook.LevelWords[kind,Mathf.Min(lv,3)],20,Cream,false,.5f,.5f,294,align:TextAnchor.MiddleCenter);
                     new UiButton(card,176,299,"Choose",()=>Choose(kind),194,48);
                     card.RegisterCallback<PointerEnterEvent>(_=>card.style.backgroundColor = Design.Hex(0x243b43));
                     card.RegisterCallback<PointerLeaveEvent>(_=>card.style.backgroundColor = Ink);
                     card.RegisterCallback<ClickEvent>(_=>Choose(kind));
                 }
-                Ui.Text(overlay,640,643,"Next   ·   "+Places[Run.Floor],22,Brass,true,.5f,.5f);
+                // Where the next floor is, and its twist with what it does.
+                var twist = Run.NextTwist;
+                string next = "Next   ·   "+Place(Run.Floor+1);
+                if (twist != ClimbTwist.None) next += "   ·   "+ClimbBook.TwistName(twist);
+                Ui.Text(overlay,640,twist != ClimbTwist.None ? 626 : 643,next,22,Brass,true,.5f,.5f);
+                if (twist != ClimbTwist.None) Ui.Text(overlay,640,660,ClimbBook.TwistWords(twist),18,Muted,false,.5f,.5f);
             }
             else
             {
                 bool won = Run.State == Phase.Won;
-                Ui.Text(overlay,640,158,$"FLOOR {Run.Floor}   /   {Last}",21,Brass,true,.5f,.5f);
-                Title(overlay,640,216,won ? "The Spire is clear" : "The climb ends here",52,Cream);
+                var reward = ClimbStore.Finish(Run);
+                Ui.Text(overlay,640,108,Run.Tier > 0 ? $"CLIMB {Run.Tier}   ·   FLOOR {Run.Floor}   /   {Last}" : $"FLOOR {Run.Floor}   /   {Last}",21,Brass,true,.5f,.5f);
+                Title(overlay,640,164,won ? (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier)+" falls" : "The Spire is clear") : "The climb ends here",52,Cream);
                 var blocks = Run.Parries == 1 ? "1 timed block" : $"{Run.Parries} timed blocks";
-                Ui.Text(overlay,640,275,$"{Run.Smashes} smashes    ·    {Run.Reversals} reversals    ·    {Run.Joined} joins    ·    {blocks}",23,Cream,false,.5f,.5f);
-                for(int i=0;i<3;i++)
+                Ui.Text(overlay,640,222,$"{Run.Smashes} smashes    ·    {Run.Reversals} reversals    ·    {Run.Joined} joins    ·    {blocks}",21,Muted,false,.5f,.5f);
+                if (reward.Mask >= 0)
                 {
-                    new ClimbMask(overlay,440+i*200,363,100,i);
-                    Ui.Text(overlay,440+i*200,436,$"{Names[i]}   Lv {Run.Levels[i]}",19,Design.Hex(Tints[i]),true,.5f,.5f);
+                    // A first win: the new mask big, its name and what it does at level 1.
+                    int k = reward.Mask;
+                    Ui.Text(overlay,640,268,"NEW MASK",18,Brass,true,.5f,.5f);
+                    var glow = new ClimbBox(overlay,640-92,288,184,184,92);
+                    glow.Set(Design.Hex(Darks[k],.55f),Design.Hex(Tints[k]),3);
+                    new ClimbMask(overlay,640,380,160,k);
+                    Title(overlay,640,500,Names[k],40,Design.Hex(Tints[k]));
+                    Ui.Text(overlay,640,540,$"Lv 1   ·   {ClimbBook.LevelNames[k,0]}:  {ClimbBook.LevelWords[k,0]}",18,Cream,false,.5f,.5f,900,align:TextAnchor.MiddleCenter);
+                    if (reward.Opened > 0) Ui.Text(overlay,640,578,$"Climb {reward.Opened} is open",22,Brass,true,.5f,.5f);
                 }
-                new UiButton(overlay,640,531,"Climb again",Restart,280,64,25);
-                new UiButton(overlay,640,610,"Title",TitleScreen,180,48,20);
+                else
+                {
+                    for(int i=0;i<3;i++)
+                    {
+                        int kind = Run.Worn[i];
+                        new ClimbMask(overlay,440+i*200,330,100,kind);
+                        Ui.Text(overlay,440+i*200,403,$"{Names[kind]}   Lv {Run.Levels[kind]}",19,Design.Hex(Tints[kind]),true,.5f,.5f);
+                    }
+                    if (won)
+                    {
+                        int t = Mathf.Clamp(Run.Tier,1,3)-1;
+                        string best = reward.NewBest ? "New best" : "Best "+ClimbStore.Clock(ClimbStore.Progress.Best[t]);
+                        Ui.Text(overlay,640,470,$"Time {ClimbStore.Clock(reward.Time)}   ·   {best}",26,reward.NewBest ? Brass : Cream,true,.5f,.5f);
+                        if (reward.Opened > 0) Ui.Text(overlay,640,510,$"Climb {reward.Opened} is open",22,Brass,true,.5f,.5f);
+                    }
+                }
+                new UiButton(overlay,470,640,"Climb again",Restart,260,62,24);
+                new UiButton(overlay,722,640,"Masks",MasksScreen,200,62,24);
+                new UiButton(overlay,900,640,"Title",TitleScreen,130,48,18);
             }
         }
 

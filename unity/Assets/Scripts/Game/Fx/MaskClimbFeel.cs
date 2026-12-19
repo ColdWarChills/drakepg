@@ -242,9 +242,15 @@ namespace Drakepg
         void WaveStamp()
         {
             if (Run.State != Phase.Fighting && Run.State != Phase.Waiting) return;
-            if (Run.Floor == Last && Run.Wave == Waves) Stamp("BOSS",Design.Hex(0xff8a5c),88,$"WAVE {Run.Wave} / {Waves}",.8f);
+            Foe boss = null, elite = null;
+            foreach (var e in Run.Pack) { if (e.Boss) boss = e; if (e.Elite) elite = e; }
+            var twist = Run.CurrentTwist;
+            if (boss != null) Stamp("BOSS",Design.Hex(0xff8a5c),88,Run.Tier > 0 ? Monster(boss.Source).Name.ToUpperInvariant() : $"WAVE {Run.Wave} / {Waves}",.8f);
+            else if (elite != null) Stamp("MID BOSS",Design.Hex(0xff8a5c),80,Monster(elite.Source).Name.ToUpperInvariant(),.8f);
+            // A floor with a twist opens on its name, with what it does underneath, held long enough to read.
+            else if (Run.Wave == 1 && twist != ClimbTwist.None) Stamp(ClimbBook.TwistName(twist).ToUpperInvariant(),Brass,68,ClimbBook.TwistWords(twist),1.9f);
             else Stamp($"WAVE {Run.Wave} / {Waves}",Brass,64,
-                Run.Wave == 1 ? $"FLOOR {Run.Floor}  ·  {Places[Run.Floor-1].ToUpperInvariant()}" : null,.62f);
+                Run.Wave == 1 ? $"FLOOR {Run.Floor}  ·  {Place(Run.Floor).ToUpperInvariant()}" : null,.62f);
         }
 
         void EndStamp()
