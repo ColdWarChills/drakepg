@@ -1619,3 +1619,11 @@ EditMode 489 / 489. The story game and its save are untouched. Everything he can
 - **Numbers, before and after (same run):** frames over 10 ms 183 to 21, over 33 ms 27 to 2, worst 213 ms to 62 ms (that one is the editor's own, not the game), slowest 1% 15.6 ms to 9.4 ms; pictures baked in the run: one a frame to 19 in all.
 - **Tool:** `Drakepg.EditorTools.ClimbLagProbe.Run(seconds, file)` in Play (`Editor/ClimbLagProbe.cs`): writes every slow frame with what the main and the render thread spent it on.
 - **Left:** one 28 ms frame on the first triple of a session (not traced; sounds are still warming that early in the probe), 10 to 13 ms of first-use compiling on the first cast of each kind (editor only), a new glyph in the font atlas now and then (up to 7 ms).
+
+## 2026-12-19  •  Big hits freeze the mask climb once, not again and again (`codex/mask-climb` at `64b483f1`, not merged)
+
+- **His words after the stall fix:** "still lags on bigger effects".
+- **Measured first** (75 s, capped at 150 FPS, a triple forced every 1.5 s): 6 frames over 12.5 ms, all of them the editor's own; no slow frame on any triple. So it was not frame rate.
+- **Cause (Claude's reading, not measured as a feeling):** the hit stop. A triple froze the fight 85 ms on its first hit and 75 ms more on every kill, about a tenth of a second apart, with every effect frozen too: move, freeze, move, freeze.
+- **Fix** (`MaskClimbFeel.cs` `HitStop`): after a stop the fight runs 0.35 s of real time before a hit may stop it again. The player's own block (a turned charge, a guard) always stops. Drawing only, the rules are untouched.
+- **Left:** the first triple within about a second of starting Play costs one 38 to 47 ms frame (a sound still being made that early).
