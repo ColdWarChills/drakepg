@@ -299,9 +299,9 @@ namespace Drakepg
             fill.style.top = flight ? 32 : 37;
             fill.style.height = flight ? 20 : 10;
             fill.style.width = flight ? 7 : 388*Mathf.Clamp01(fraction);
-            guardText.text = gap ? "Resting" : Run.Guard > 0 ? "Braced" : Run.Rest > 0 ? $"Ready in {Run.Rest:0.0}" : "Defend";
+            guardText.text = gap ? "Resting" : foe?.Rushing == true ? "Can't block" : Run.Guard > 0 ? "Braced" : Run.Rest > 0 ? $"Ready in {Run.Rest:0.0}" : "Defend";
             guard.style.backgroundColor = Run.Guard > 0 ? Design.Hex(0x27776b) : ready ? Design.Hex(0xaf4f2c) : Design.Hex(0x34434c);
-            guard.style.opacity = gap ? .5f : 1;
+            guard.style.opacity = gap || foe?.Rushing == true ? .5f : 1;
             bool opening = Run.State == Phase.Waiting && Run.Floor == 1;
             if (shownCount>=0 && shownCount<Run.Row.Count)
             {
@@ -391,10 +391,8 @@ namespace Drakepg
             if (foe.Rushing)
             {
                 if (foe.InReach && group) return "Click a lit group to throw it back. Gold hits harder!";
-                if (Run.Guard>0) return "Braced";
-                if (foe.InReach) return Run.Rest>0 ? "Defend is recovering" : "Press Space to block the charge";
-                return group ? "Play a pair or triple when the diamond enters the strip. Aim for the gold end." :
-                    "No pair yet. Press Space when the diamond enters the strip.";
+                return group ? "A charge can't be blocked. Play a pair or triple in the strip." :
+                    "No pair! A charge can't be blocked and hits harder. Save a pair.";
             }
             if (!group && (foe.Airborne || Run.Lifting)) return "Join matching masks to set up a smash";
             if (Rising) return "Watch the leader rise. Wait for the masks to turn gold.";

@@ -140,7 +140,7 @@ namespace Drakepg.Rules
                 var e=Attacker;
                 if (State!=Phase.Fighting || e==null || e.Aimed || Rest>0) return false;
                 if (e.Airborne) return e.LandingStrike;
-                return e.Rushing ? e.InReach : e.Winding>Windup-GuardTime+2*TickDuration && !LiftBeforeStrike;
+                return !e.Rushing && e.Winding>Windup-GuardTime+2*TickDuration && !LiftBeforeStrike;
             }
         }
 
@@ -153,9 +153,10 @@ namespace Drakepg.Rules
         bool spent;
         // Indices into the game's existing Spire roster. The last climb ends with the first flight's boss.
         static readonly int[][] Floors = {
-            new[] {1, 2, 1, 3, 2, 1, 3, 5, 1, 2, 3, 5},
-            new[] {4, 6, 3, 5, 7, 4, 7, 4, 6, 3, 5, 7, 5, 4, 7},
-            new[] {13, 12, 14, 16, 11, 12, 11, 16, 14, 13, 12, 14, 14, 13, 16, 12, 11, 13},
+            // After each floor's first wave a charger leads, so an empty hand at a wave's start costs health.
+            new[] {1, 2, 1, 3, 2, 1, 3, 1, 5, 2, 3, 5},
+            new[] {4, 6, 3, 4, 7, 5, 7, 4, 6, 3, 5, 7, 5, 4, 7},
+            new[] {13, 12, 14, 16, 11, 12, 11, 16, 14, 13, 12, 14, 11, 13, 16, 12, 14, 13},
             new[] {3, 2, 5, 7, 3, 1, 5, 2, 7, 3, 5, 7, 10, 2, 1, 3, 5, 2, 1, 7}
         };
         int[] roster => Floors[Floor - 1];
@@ -303,7 +304,8 @@ namespace Drakepg.Rules
 
         public bool Defend()
         {
-            if (State != Phase.Fighting || Rest > 0 || Break > 0) return false;
+            // A charge breaks through a raised guard. Only a group in the strip turns it.
+            if (State != Phase.Fighting || Rest > 0 || Break > 0 || Attacker?.Rushing == true) return false;
             Guard = GuardTime;
             Rest = GuardRest;
             return true;
@@ -550,9 +552,10 @@ namespace Drakepg.Rules
                 if (i != 0 || e.X > Front + .1f || e.Recover > 0 || e.Airborne || e.Height > 0 || e.Aimed) continue;
                 if (!e.Rushing) e.Winding += dt;
                 if (e.Winding < Windup) continue;
+                bool charged = e.Rushing;
                 e.Rushing = false;
                 e.Winding = 0;
-                if (Guard > 0)
+                if (Guard > 0 && !charged)
                 {
                     Parries++;
                     Events.Add((Effect.Guarded, e, 0));
@@ -565,6 +568,8 @@ namespace Drakepg.Rules
                 else
                 {
                     int damage = e.Boss ? 36 : 10 + 3*Floor;
+                    // An unanswered charge lands with its run-up.
+                    if (charged) damage = damage*3/2;
                     Health = Math.Max(0, Health - damage);
                     Events.Add((Effect.Hurt, e, damage));
                     e.Recover = .66f;

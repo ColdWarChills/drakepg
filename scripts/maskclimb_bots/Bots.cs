@@ -1,0 +1,160 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Drakepg.Rules;
+using static Drakepg.Rules.MaskClimb;
+
+// Bots on the rules class. Time is real time; the climb advances at the screen's rate
+// (the floor 1 teaching slow-downs), like MaskClimbScreen.Tick. Frames of 5 ms.
+public static class Bots
+{
+    public static int RushPlay, RushDefend, RushTotal; public static float Dt = .005f;
+
+    public sealed class Result { public bool Won; public int Floor; public int[] EndHp = { -1, -1, -1, -1 }; public string Why = ""; public int Hurts, HurtRush, HurtLand, Hurt, Guarded, Smash, Rev; public float Secs; }
+
+    static float Rate(MaskClimb c)
+    {
+        bool teach = c.Floor == 1 && c.Wave == 1 && c.Attacker?.Airborne == true && !c.Attacker.Aimed;
+        bool teachRush = c.Floor == 1 && c.Attacker?.Rushing == true && c.Attacker.Stride > .42f;
+        return teach ? .55f : teachRush ? .66f : 1;
+    }
+
+    static int Largest(MaskClimb c, bool singles)
+    {
+        int pick = -1, best = 0;
+        for (int k = 0; k < c.Row.Count; k += c.Span(k))
+        {
+            int n = c.Span(k);
+            if (n == 1 && !singles) continue;
+            if (n > best) { best = n; pick = k; }
+        }
+        return pick;
+    }
+
+    public static Result Run(string bot, int seed)
+    {
+        var c = new MaskClimb(seed);
+        var r = new Result();
+        float clock = 0, next = 0, delay = .9f, floorClock = 0;
+        int floor = 1;
+        for (long frame = 0; frame < 4_000_000; frame++)
+        {
+            if (c.State == Phase.Won) { r.Won = true; r.Floor = 4; r.EndHp[3] = c.Health; return r; }
+            if (c.State == Phase.Lost) { r.Floor = c.Floor; r.Why = "lost"; return r; }
+            if (c.State == Phase.Choosing)
+            {
+                r.EndHp[c.Floor - 1] = c.Health;
+                c.Choose(c.Floor % 3);
+                continue;
+            }
+            if (c.Floor != floor) { floor = c.Floor; delay = .9f; next = 0; floorClock = 0; }
+            if (floorClock > 600) { r.Floor = c.Floor; var a=c.Attacker; r.Why = $"stuck wave {c.Wave} kills {c.Kills}/{c.Total} hp {c.Health} row {string.Join("",c.Row.Select(t=>t.Kind))} pack {c.Pack.Count} att x{a?.X:0} hp{a?.Hp} wind{a?.Winding:0.00} air{a?.Airborne} rush{a?.Rushing} vis{a?.Visible} rest{c.Rest:0.0} parries {c.Parries} allies {c.Allies.Count} shots {c.Shots.Count}"; return r; }
+            Act(bot, c, clock, ref next, ref delay);
+            float rate = bot == "mashT" ? 1 : Rate(c);
+            c.Advance(Dt * rate, false);
+            foreach (var ev in c.Events)
+            {
+                if (ev.effect == Effect.Hurt) { r.Hurts++; r.Hurt += ev.amount; }
+                if (ev.effect == Effect.Guarded) r.Guarded++;
+                if (ev.effect == Effect.Smash) r.Smash++;
+                if (ev.effect == Effect.Reverse) r.Rev++;
+            }
+            c.Events.Clear();
+            r.Secs += Dt;
+            clock += Dt; floorClock += Dt;
+            if (delay > 0) delay -= Dt;
+        }
+        r.Floor = c.Floor; r.Why = "timeout";
+        return r;
+    }
+
+    static void Act(string bot, MaskClimb c, float clock, ref float next, ref float delay)
+    {
+        if (c.Attacker?.Visible != true) return;
+        switch (bot)
+        {
+            case "mashA":
+                if (clock >= next) { c.Play(Largest(c, true)); next = clock + .2f; }
+                break;
+            case "mashT":
+                if (clock >= next - 1e-4f) { c.Play(Largest(c, true)); next = clock + .2f; }
+                break;
+            case "mashB":
+                if (clock >= next) { c.Play(0); next = clock + .12f; }
+                break;
+            case "plain":
+                if (c.GuardWindow) c.Defend();
+                int g = Largest(c, false);
+                if (g >= 0) c.Play(g);
+                else if (c.Row.Count == Slots || c.State == Phase.Waiting) c.Play(0);
+                break;
+            case "shield":
+                if (c.GuardWindow) c.Defend();
+                if (c.State == Phase.Waiting) c.Play(0);
+                break;
+            case "timing":
+                if (delay > 0) return;
+                var a = c.Attacker;
+                if (a.Rushing)
+                {
+                    if (a.InReach && a.X < Front + 85)
+                    {
+                        int group = Pick(c);
+                        if (group >= 0) { if (c.Play(group)) System.Threading.Interlocked.Increment(ref RushPlay); } else if (c.Defend()) System.Threading.Interlocked.Increment(ref RushDefend);
+                    }
+                }
+                else if (a.Winding > 1.1f && c.GuardWindow) c.Defend();
+                else if (c.Time >= next)
+                {
+                    int pick = Pick(c);
+                    if (pick >= 0) { c.Play(pick); next = c.Time + .46f; }
+                }
+                break;
+        }
+    }
+
+    // Copy of MaskClimbDrive.Pick.
+    static int Pick(MaskClimb c)
+    {
+        var e = c.Attacker;
+        if (e.Airborne && (!e.AtCrest || e.Lift > 48)) return -1;
+        bool timed = e.Airborne || e.InReach;
+        if (!timed && (e.Impact > 0 || e.Height > 0 || (c.Row.Count < 4 && e.Winding < .62f))) return -1;
+        int pick = -1, best = -1;
+        for (int k = 0; k < c.Row.Count; k += c.Span(k))
+        {
+            int n = c.Span(k);
+            if (timed && n == 1) continue;
+            int value = timed ? n * 20 : n + (c.Bridges(k, n) ? 7 : 0) + (n == 1 && e.CanLift ? 6 : 0);
+            if (c.Row[k].Gift != 0) value += 4;
+            if (value > best) { best = value; pick = k; }
+        }
+        return pick;
+    }
+
+    static string Med(IEnumerable<int> xs)
+    {
+        var a = xs.OrderBy(x => x).ToArray();
+        return a.Length == 0 ? "-" : a[a.Length / 2].ToString();
+    }
+
+    public static void Main(string[] args)
+    {
+        int n = args.Length > 0 ? int.Parse(args[0]) : 512; var dtEnv = Environment.GetEnvironmentVariable("DT"); if (dtEnv != null) Dt = 1f/float.Parse(dtEnv);
+        var bots = args.Length > 1 ? args[1].Split(',') : new[] { "mashA", "mashB", "plain", "timing" };
+        if (args.Length > 2) { var r = Run(bots[0], int.Parse(args[2])); Console.WriteLine($"won {r.Won} floor {r.Floor} hp {string.Join(",", r.EndHp)} {r.Why}"); return; }
+        Console.WriteLine("| Bot | Climbs won | Clear F1 | F2 | F3 | Reached 1/2/3/4 | Median HP end F1 | F2 | F3 | F4 | stuck |");
+        Console.WriteLine("|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|");
+        foreach (var bot in bots)
+        {
+            var rs = Enumerable.Range(1, n).AsParallel().Select(s => Run(bot, s)).ToList();
+            int won = rs.Count(x => x.Won);
+            string pct(int k) => $"{100.0 * k / n:0}%";
+            int clear(int f) => rs.Count(x => x.EndHp[f] >= 0);
+            var reached = string.Join("/", Enumerable.Range(1, 4).Select(f => rs.Count(x => x.Floor == f && !x.Won) + (f == 4 ? 0 : 0)));
+            Console.WriteLine($"| {bot} | {won}/{n} ({pct(won)}) | {pct(clear(0))} | {pct(clear(1))} | {pct(clear(2))} | lost on {reached} | {Med(rs.Where(x => x.EndHp[0] >= 0).Select(x => x.EndHp[0]))} | {Med(rs.Where(x => x.EndHp[1] >= 0).Select(x => x.EndHp[1]))} | {Med(rs.Where(x => x.EndHp[2] >= 0).Select(x => x.EndHp[2]))} | {Med(rs.Where(x => x.EndHp[3] >= 0).Select(x => x.EndHp[3]))} | {rs.Count(x => x.Why != "lost" && !x.Won)} |");
+            if (bot=="timing") Console.Error.WriteLine($"   rush answered by group {RushPlay}, by block {RushDefend}");
+            Console.Error.WriteLine($"   {bot}: mean hits taken {rs.Average(x=>x.Hurts):0.0} dmg {rs.Average(x=>x.Hurt):0} blocks {rs.Average(x=>x.Guarded):0.0} smashes {rs.Average(x=>x.Smash):0.0} reversals {rs.Average(x=>x.Rev):0.0} minutes {rs.Average(x=>x.Secs)/60:0.0}");
+        }
+    }
+}

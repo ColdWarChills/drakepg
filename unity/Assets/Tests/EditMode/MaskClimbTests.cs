@@ -296,19 +296,93 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void BlockCanStopTheRushWithoutSpendingAGroup()
+        public void AChargeBreaksThroughTheGuardAndHitsHarder()
         {
             var c=BoarWave();
             c.Advance(1.75f,false);
             Assert.IsTrue(c.Attacker.InReach);
-            var before=c.Row.Count;
-            Assert.IsTrue(c.Defend());
+            Assert.IsFalse(c.GuardWindow);
+            Assert.IsFalse(c.Defend());
+            Assert.AreEqual(0,c.Guard);
             c.Advance(.45f,false);
-            Assert.AreEqual(1,c.Parries);
+            Assert.AreEqual(0,c.Parries);
             Assert.AreEqual(0,c.Reversals);
-            Assert.AreEqual(100,c.Health);
-            Assert.GreaterOrEqual(c.Row.Count,before);
-            Assert.AreEqual(3,c.Span(0));
+            // 13 for a walking floor 1 hit, half again with the run-up.
+            Assert.AreEqual(100-19,c.Health);
+            Assert.AreEqual(19,c.Events.Single(ev=>ev.effect==Effect.Hurt).amount);
+        }
+
+        [Test]
+        public void AfterTheFirstWaveAChargerLeadsAndTheBossLeadsTheLast()
+        {
+            foreach (int floor in new[]{1,2,3,4})
+            {
+                var c=new MaskClimb(5);
+                for (int f=1; f<floor; f++) ForceFloor(c);
+                Assert.AreEqual(floor,c.Floor);
+                Assert.IsFalse(c.Attacker.Rushing);
+                c.Play(0);
+                for (int wave=2; wave<=Waves; wave++)
+                {
+                    while (c.Wave<wave)
+                    {
+                        if (c.Break<=0) foreach (var e in c.Pack) e.Hp=0;
+                        c.Advance(.05f,false);
+                    }
+                    Assert.AreEqual(!(floor==Last && wave==Waves),c.Attacker.Rushing,$"floor {floor} wave {wave}");
+                    Assert.AreEqual(floor==Last && wave==Waves,c.Attacker.Boss);
+                }
+            }
+        }
+
+        static void ForceFloor(MaskClimb c)
+        {
+            if (c.State==Phase.Waiting) c.Play(0);
+            for (int i=0;i<4000 && c.State==Phase.Fighting;i++)
+            {
+                foreach (var e in c.Pack) e.Hp=0;
+                c.Advance(.05f,false);
+            }
+            Assert.IsTrue(c.Choose(Bow));
+        }
+
+        // Pinned with the bots of 2026-12-19: the largest group every 200 ms, no block, no slow time.
+        [TestCase(1,2,62)]
+        [TestCase(2,3,62)]
+        [TestCase(3,3,62)]
+        [TestCase(4,2,62)]
+        [TestCase(5,2,49)]
+        [TestCase(6,3,81)]
+        [TestCase(7,2,62)]
+        [TestCase(8,3,62)]
+        public void MashingTheLargestGroupDiesByTheThirdFloor(int seed, int diesOn, int firstFloorHealth)
+        {
+            var c=new MaskClimb(seed);
+            float clock=0, next=0, dt=1f/60;
+            int afterFirst=-1;
+            for (int frame=0; frame<200000 && c.State!=Phase.Lost && c.State!=Phase.Won; frame++)
+            {
+                if (c.State==Phase.Choosing)
+                {
+                    if (c.Floor==1) afterFirst=c.Health;
+                    c.Choose(c.Floor%3);
+                    continue;
+                }
+                if (c.Attacker?.Visible==true && clock>=next-1e-4f)
+                {
+                    int pick=-1, best=0;
+                    for (int k=0;k<c.Row.Count;k+=c.Span(k))
+                        if (c.Span(k)>best) { best=c.Span(k); pick=k; }
+                    c.Play(pick);
+                    next=clock+.2f;
+                }
+                c.Advance(dt,false);
+                c.Events.Clear();
+                clock+=dt;
+            }
+            Assert.AreEqual(Phase.Lost,c.State);
+            Assert.AreEqual(diesOn,c.Floor);
+            Assert.AreEqual(firstFloorHealth,afterFirst);
         }
 
         [Test]
