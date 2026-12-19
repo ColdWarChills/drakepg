@@ -27,7 +27,14 @@ namespace Drakepg
         void NewRoom(int floor)
         {
             for (int i = stageRoom.childCount - 1; i >= 0; i--) Object.Destroy(stageRoom.GetChild(i).gameObject);
+            // Built the way MakeStage builds it: unscaled at the origin, then sized and placed.
+            var scale = stageRoom.localScale;
+            var at = stageRoom.position;
+            stageRoom.localScale = Vector3.one;
+            stageRoom.localPosition = Vector3.zero;
             DarkStage(stageRoom, Run.Tier, floor);
+            stageRoom.localScale = scale;
+            stageRoom.position = at;
         }
 
         /// <summary>The climb's room: the flight's painting baked dark, a little ambience, and the ledge. Climb 1 keeps its

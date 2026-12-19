@@ -267,7 +267,8 @@ namespace Drakepg
             rowClock += dt;
             var foe = Run.Attacker;
             // Only a pair or triple can turn a charge: singles step back while one comes.
-            bool charge = foe?.Rushing == true && !foe.Aimed && Run.Break <= 0;
+            // A charger still walking in to its mark can be hit with anything: the singles stay lit.
+            bool charge = foe?.Rushing == true && !foe.Aimed && Run.Break <= 0 && foe.Enter <= 0;
             int f = 0;
             for (int i = 0; i < Run.Row.Count; i += Run.Span(i))
             {

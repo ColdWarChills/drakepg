@@ -449,7 +449,8 @@ namespace Drakepg.EditorTools
                     if ((c.State==MaskClimb.Phase.Won || c.State==MaskClimb.Phase.Lost) && ended<0) ended=clock;
                     if (ended>=0 && endGap<0 && ResultUp(s)) endGap=clock-ended;
                     bool fight=c.State==MaskClimb.Phase.Fighting;
-                    if (folder==null && fight && since>1)
+                    // Floor 1 skips its first second (the screen's start); later floors count from their first frame.
+                    if (folder==null && fight && (c.Floor>1 || since>1))
                     {
                         worst=Math.Max(worst,ms); sum+=ms; frames++;
                         if (ms>25) slow++;

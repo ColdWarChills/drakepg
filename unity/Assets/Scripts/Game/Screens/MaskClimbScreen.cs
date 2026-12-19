@@ -183,7 +183,7 @@ namespace Drakepg
             int size = Run.Span(start);
             bool joined = Run.Bridges(start,size);
             bool early = size>1 && Rising;
-            bool tooFar = size>1 && Run.Attacker?.Rushing==true && !Run.Attacker.InReach && !Run.Attacker.Aimed;
+            bool tooFar = size>1 && Run.Attacker?.Rushing==true && !Run.Attacker.InReach && !Run.Attacker.Aimed && Run.Attacker.Enter<=0;
             float flareX = 139+Pitch*(start+.5f*(size-1))+43+.5f*(offsetX[start]+offsetX[start+size-1]);
             if (!Run.Play(slot)) return;
             CloseRow(start,size,joined,kind);
