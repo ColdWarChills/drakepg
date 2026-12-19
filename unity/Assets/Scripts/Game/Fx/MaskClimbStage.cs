@@ -70,7 +70,8 @@ namespace Drakepg
         int collisions;
         bool perfectChain;
         string smashCall;
-        VisualElement bars, sight, lane, footMarker, tip, hotZone;
+        VisualElement bars, lane, footMarker, tip, hotZone;
+        ClimbBox sight;
         int laneState=-1;
         Transform shield;
 
@@ -108,9 +109,9 @@ namespace Drakepg
             footMarker=Ui.Rect(bars,-11,Ground+2,22,22,Cream,3,3,Ink);
             footMarker.style.rotate=new Rotate(new Angle(45,AngleUnit.Degree));
             tip=Ui.Rect(footMarker,4,4,8,8,Ink,1);
-            sight = Ui.Rect(bars,0,0,150,150,Color.clear,75,3,Brass);
+            sight = new ClimbBox(bars,0,0,150,150,75);
             foreach (int side in new[] {-1,1})
-                Ui.Rect(sight,72+side*75-12,69,24,6,Brass,3);
+                Ui.Rect(sight,75+side*75-12,72,24,6,Brass,3);
             MakeMasks();
             shield = new GameObject("Guard").transform;
             shield.SetParent(World,false);
@@ -408,7 +409,7 @@ namespace Drakepg
                 sight.style.scale = new Scale(new Vector3(scale,scale,1));
                 Ui.Place(sight,HudX(e.X)-75,HudY(feet-e.Apex-f.TopY*.5f)-75);
                 sight.style.opacity = e.AtCrest ? 1 : .45f;
-                Ui.Border(sight,e.AtCrest ? 4 : 2,e.AtCrest ? Brass : Cream);
+                sight.Set(Color.clear,e.AtCrest ? Brass : Cream,e.AtCrest ? 4 : 2);
             }
             float labelX=e.Rushing ? e.X : x;
             a.MeterX = HudX(labelX)-47;

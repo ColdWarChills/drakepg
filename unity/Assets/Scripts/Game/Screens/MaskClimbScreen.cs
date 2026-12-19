@@ -30,7 +30,7 @@ namespace Drakepg
         readonly VisualElement[] tiles = new VisualElement[Slots];
         readonly ClimbMask[] badge = new ClimbMask[Slots], extra = new ClimbMask[Slots];
         readonly ClimbCard[] cards = new ClimbCard[Slots];
-        readonly VisualElement[] fuses = new VisualElement[Slots], halos = new VisualElement[Slots];
+        readonly ClimbBox[] fuses = new ClimbBox[Slots], halos = new ClimbBox[Slots];
         readonly ClimbStar[] stars = new ClimbStar[18];
         readonly float[] bounce = new float[Slots];
         readonly int[] bestGroup = new int[3];
@@ -41,7 +41,9 @@ namespace Drakepg
         int joinRight=-1, giftKind;
         float giftOrigin, slideDuration, arriving;
         Label left, guardText, clock, wave, spaceLabel;
-        VisualElement draw, focus, guard, wind, zone, fill, overlay, spaceKey, slowCue, sparkles;
+        VisualElement draw, focus, guard, wind, zone, fill, overlay, slowCue, sparkles;
+        // Boxes that pulse every frame are drawn as shapes (ClimbBox), never baked.
+        ClimbBox guardBox, spaceKey;
         ClimbCard nextCard;
         bool paused, cleared;
         float linger, impactSlow, guardFlash, slowCueTime, rowClock, twinkleAt;
@@ -124,8 +126,8 @@ namespace Drakepg
                 Ui.Rect(tray,138+Pitch*i,24,87,116,Design.Hex(0x141a24),9,1,Design.Hex(0x252d39));
             for (int i=0;i<Slots;i++)
             {
-                halos[i] = Ui.Rect(tray,0,14,10,136,Color.clear,16,6,Color.clear);
-                fuses[i] = Ui.Rect(tray,0,18,10,128,Color.clear,13,4,Color.clear);
+                halos[i] = new ClimbBox(tray,0,14,10,136,16);
+                fuses[i] = new ClimbBox(tray,0,18,10,128,13);
                 Show(halos[i],false);
                 Show(fuses[i],false);
             }
@@ -148,12 +150,15 @@ namespace Drakepg
             sparkles = Ui.Rect(tray,0,0,1280,180,Color.clear);
             for (int i=0;i<stars.Length;i++) stars[i]=new ClimbStar(sparkles);
             draw = Ui.Rect(tray,138,148,0,3,Brass,2);
-            guard = Ui.Rect(tray,1009,24,236,116,Design.Hex(0x2a323c),12,2,Brass);
-            guardText = Title(guard,116,42,"Defend",30,Cream);
+            guard = Ui.Rect(tray,1009,24,236,116,Color.clear);
+            guardBox = new ClimbBox(guard,0,0,236,116,12);
+            guardBox.Set(Design.Hex(0x2a323c),Brass,2);
+            guardText = Title(guard,118,44,"Defend",30,Cream);
             guardText.style.width = 224;
             guardText.style.unityTextAlign = TextAnchor.MiddleCenter;
-            spaceKey = Ui.Rect(guard,74,72,84,28,Design.Hex(0x0e1219),6,2,Design.Hex(0xbdb39a));
-            spaceLabel = Ui.Text(spaceKey,40,12,"SPACE",14,Cream,true,.5f,.5f);
+            spaceKey = new ClimbBox(guard,76,74,84,28,6);
+            spaceKey.Set(Design.Hex(0x0e1219),Design.Hex(0xbdb39a),2);
+            spaceLabel = Ui.Text(spaceKey,42,14,"SPACE",14,Cream,true,.5f,.5f);
             Fonts.Heavy(spaceLabel);
             Click(guard,DefendNow);
             // Slow motion: a small mouse sign at the start of the first floor, then gone.
@@ -341,11 +346,10 @@ namespace Drakepg
             guardFlash = Mathf.Max(0,guardFlash-dt*4.5f);
             float pulse = ready && foe?.Rushing!=true ? .5f+.5f*Mathf.Sin(Run.Time*18) : 0;
             Color baseColor = Run.Guard > 0 ? Design.Hex(0x27776b) : ready ? Design.Hex(0xb5532c) : Design.Hex(0x2a323c);
-            guard.style.backgroundColor = Color.Lerp(baseColor,Design.Hex(0xfff0c8),guardFlash*.85f);
-            Ui.Border(guard,ready ? 3+2*pulse : 2,ready ? Color.Lerp(Brass,Color.white,pulse) : Brass);
+            guardBox.Set(Color.Lerp(baseColor,Design.Hex(0xfff0c8),guardFlash*.85f),ready ? Color.Lerp(Brass,Color.white,pulse) : Brass,ready ? 3+2*pulse : 2);
             guard.style.scale = new Scale(Vector3.one*(1+.05f*guardFlash+.025f*pulse));
             guard.style.opacity = gap || foe?.Rushing == true ? .5f : 1;
-            spaceKey.style.backgroundColor = ready || guardFlash>0 ? Color.Lerp(Design.Hex(0x0e1219),Brass,Mathf.Max(pulse,guardFlash)) : Design.Hex(0x0e1219);
+            spaceKey.Set(ready || guardFlash>0 ? Color.Lerp(Design.Hex(0x0e1219),Brass,Mathf.Max(pulse,guardFlash)) : Design.Hex(0x0e1219),Design.Hex(0xbdb39a),2);
             spaceLabel.style.color = ready || guardFlash>.3f ? Ink : Cream;
             bool opening = Run.State == Phase.Waiting && Run.Floor == 1;
             if (shownCount>=0 && shownCount<Run.Row.Count)

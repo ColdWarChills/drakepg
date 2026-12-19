@@ -30,7 +30,7 @@ namespace Drakepg
         const float MaskSide = 112, GuardX = 306, GuardY = Ground-214, BarWidth = 82;
         static readonly Color AimRed = Design.Hex(0xff6b5a);
         readonly FrontMask[] masks = new FrontMask[3];
-        VisualElement aimRing;
+        ClimbBox aimRing;
         readonly SpriteRenderer[] soulPips = new SpriteRenderer[6];
         float maskClock;
 
@@ -62,9 +62,8 @@ namespace Drakepg
                         m.Cracks.Add(CrackLine(root,zig[i],zig[i+1],pass == 0 ? 10 : 4,pass == 0 ? 0xfff3dc : 0x1b1420,order+3+pass));
                 masks[k] = m;
             }
-            aimRing = Ui.Rect(bars,0,0,100,100,Color.clear,50,3,AimRed);
+            aimRing = new ClimbBox(bars,0,0,100,100,50);
             aimRing.usageHints = UsageHints.DynamicTransform;
-            aimRing.pickingMode = PickingMode.Ignore;
             aimRing.style.display = DisplayStyle.None;
             for (int i = 0; i < soulPips.Length; i++)
             {
@@ -264,9 +263,8 @@ namespace Drakepg
             float late = Mathf.Clamp01((aimU-.75f)/.25f);
             float beat = .5f+.5f*Mathf.Sin(maskClock*26);
             aimRing.style.width = aimRing.style.height = d;
-            Ui.Border(aimRing,2+3*aimU+2*late*beat,new Color(AimRed.r,AimRed.g,AimRed.b,.35f+.65f*aimU));
-            aimRing.style.borderTopLeftRadius = aimRing.style.borderTopRightRadius =
-                aimRing.style.borderBottomLeftRadius = aimRing.style.borderBottomRightRadius = d*.5f;
+            aimRing.Set(Color.clear,new Color(AimRed.r,AimRed.g,AimRed.b,.35f+.65f*aimU),2+3*aimU+2*late*beat);
+            aimRing.Radius = d*.5f;
             aimRing.style.translate = new Translate(HudX(m.At.x)-d*.5f,HudY(m.At.y)-d*.5f);
         }
 

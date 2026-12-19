@@ -284,9 +284,8 @@ namespace Drakepg
                 float pulse = charge || gold ? .5f+.5f*Mathf.Sin(rowClock*(gold ? 17 : 9)) : 0;
                 Color tint = Design.Hex(Tints[kind]);
                 Color edge = gold ? Color.Lerp(Brass,Color.white,pulse) : Color.Lerp(tint,Color.white,.15f+.3f*pulse);
-                fuse.style.backgroundColor = edge;
-                Ui.Border(fuse,4,edge);
-                Ui.Border(halo,6,new Color(edge.r,edge.g,edge.b,.28f+.4f*pulse));
+                fuse.Set(edge,Color.clear,0);
+                halo.Set(Color.clear,new Color(edge.r,edge.g,edge.b,.28f+.4f*pulse),6);
                 Show(fuse,true);
                 Show(halo,true);
                 if (gold && rowClock >= twinkleAt)

@@ -495,11 +495,13 @@ namespace Drakepg
         static Task<Color32[][]> artJob;
         static Sprite[] ghostSprites;
         static Sprite sigilSprite;
+        static int artDone;
         const int ArtSide = 512;
 
         static void PrepareArt()
         {
             if (sigilSprite != null || artJob != null) return;
+            artDone = 0;
             artJob = Task.Run(() =>
             {
                 var all = new Color32[4][];
@@ -520,10 +522,12 @@ namespace Drakepg
                 Debug.LogWarning("Mask climb: the payoff pictures failed: "+job.Exception?.GetBaseException().Message);
                 return;
             }
+            // One picture a frame: all four at once made one long frame, about a second into the first fight.
             var all = job.Result;
-            ghostSprites = new Sprite[3];
-            for (int k = 0; k < 3; k++) ghostSprites[k] = ToSprite(all[k],ArtSide,"climb mask ghost "+k);
-            sigilSprite = ToSprite(all[3],ArtSide,"climb sigil");
+            ghostSprites ??= new Sprite[3];
+            if (artDone < 3) ghostSprites[artDone] = ToSprite(all[artDone],ArtSide,"climb mask ghost "+artDone);
+            else sigilSprite = ToSprite(all[3],ArtSide,"climb sigil");
+            if (++artDone < 4) artJob = job;
         }
 
         static Sprite ToSprite(Color32[] px,int n,string name)

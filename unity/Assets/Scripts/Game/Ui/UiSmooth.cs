@@ -22,12 +22,15 @@ namespace Drakepg
             public float Width, Radius;
             public int Texels;
             public string Key;
+            public int Bakes;
         }
 
         static readonly ConditionalWeakTable<VisualElement, Look> looks = new ConditionalWeakTable<VisualElement, Look>();
         static readonly Dictionary<string, Texture2D> baked = new Dictionary<string, Texture2D>();
         /// <summary>Texels per design px (the UI's screen scale x 2, so corners stay smooth on big screens).</summary>
         static int texels = 2;
+        /// <summary>Pictures baked since the game started. It must stand still in a fight: a box that pulses is a ClimbBox.</summary>
+        public static int Bakes;
 
         /// <summary>Walk the UI and bake any rounded element whose look changed. `scale` = screen px per design px.</summary>
         public static void Pass(VisualElement root, float scale)
@@ -102,6 +105,10 @@ namespace Drakepg
             {
                 tex = Bake(look, texels);
                 baked[key] = tex;
+                Bakes++;
+                // A box whose colour or size moves every frame bakes (and keeps) a picture a frame: say so once.
+                if (++look.Bakes == 24)
+                    Debug.LogWarning($"UiSmooth: '{e.name}' ({e.GetType().Name} under '{e.parent?.name}') was baked 24 times. Draw a box that changes every frame as a shape (ClimbBox).");
             }
             var slice = Corner(look, texels);
             e.style.backgroundImage = new StyleBackground(tex);
