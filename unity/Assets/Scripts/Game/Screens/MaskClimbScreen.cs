@@ -504,6 +504,9 @@ namespace Drakepg
         {
             // The end of a climb covers the fight almost fully, so its words never sit on the dimmed row.
             overlay = Ui.Rect(Root,0,0,1280,720,Design.Hex(0x0c1820,Run.State == Phase.Choosing ? .84f : .94f),blocksClicks:true);
+            // The stage clear stamp is still up this early: take it down so it never shows through.
+            stampAge = stampHold+1;
+            StepStamp(0);
             if (Run.State == Phase.Choosing)
             {
                 // The next floor's room is put up behind the cards, so the stage carries on when one is picked.
