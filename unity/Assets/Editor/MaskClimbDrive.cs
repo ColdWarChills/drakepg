@@ -456,6 +456,11 @@ namespace Drakepg.EditorTools
                     Arm("chill",chilled>=3,0);
                     Arm("frozen",frozen,3);
                     Arm("shatter",New(MaskClimb.Effect.Shatter),2);
+                    Arm("ally",c.Allies.Count>=1 && fight,4);
+                    Arm("allies",c.Allies.Count>=2 && fight,4);
+                    bool triple=false;
+                    foreach (var shot in c.Shots) if (shot.Caster==null && shot.Size==3) triple=true;
+                    Arm("x3",triple,5);
                     Arm("stampboss",bossIn && waveT>.4f && waveT<.55f,0);
                     Arm("stampmid",eliteIn && waveT>.4f && waveT<.55f,0);
                     Arm("elite",elite && fight,20);
