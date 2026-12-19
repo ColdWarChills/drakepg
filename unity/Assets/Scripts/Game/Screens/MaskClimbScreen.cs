@@ -46,7 +46,7 @@ namespace Drakepg
         ClimbBox guardBox, spaceKey;
         ClimbCard nextCard;
         bool paused, cleared;
-        float linger, impactSlow, guardFlash, slowCueTime, rowClock, twinkleAt;
+        float linger, guardFlash, slowCueTime, rowClock, twinkleAt;
         int hover = -1;
         int shownKills=-1, shownSecond=-1, shownWave=-1;
         int shownCount=-1, shownHover=-1;
@@ -420,15 +420,8 @@ namespace Drakepg
             float before = Run.Time;
             bool teach = Run.Floor == 1 && Run.Wave == 1 && Run.Attacker?.Airborne == true && !Run.Attacker.Aimed;
             bool teachRush = Run.Floor==1 && Run.Attacker?.Rushing==true && Run.Attacker.Stride>.42f;
-            // Hit stop holds the fight still for a few frames (drawing only: the rules just get no time), then the
-            // short slow tail of an impact.
-            float rate = hitStop > 0 ? 0 : impactSlow > 0 ? .28f : teach ? .55f : teachRush ? .66f : 1;
-            if (hitStop > 0) hitStop = Mathf.Max(0,hitStop-dt);
-            else
-            {
-                impactSlow = Mathf.Max(0,impactSlow-dt);
-                stopRest = Mathf.Max(0,stopRest-dt);
-            }
+            // A hit never holds or slows the fight; only the first floor's lessons run slower.
+            float rate = teach ? .55f : teachRush ? .66f : 1;
             Run.Advance(Mathf.Min(dt,.12f)*rate,Mouse.current?.rightButton.isPressed == true);
             float step = Run.Time - before;
             bool ended = Run.State != Phase.Fighting && Run.State != Phase.Waiting;

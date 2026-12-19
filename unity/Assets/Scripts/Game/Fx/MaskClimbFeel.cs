@@ -8,30 +8,13 @@ using Random = UnityEngine.Random;
 
 namespace Drakepg
 {
-    // The look pass of 2026-12-19, feel: hit stop, a white flash on every hit, the camera knocked along the blow, cut
+    // The look pass of 2026-12-19, feel: a white flash on every hit, the camera knocked along the blow, cut
     // paper that bounces on the ledge, the stamps in the open top centre, and the row's joined groups and sparkles.
-    // Drawing only: the rules get less time during a hit stop and nothing else.
+    // Drawing only.
     public sealed partial class MaskClimbScreen
     {
-        float hitStop, stopRest;
-        // After a stop the fight runs on for this long (real time) before a hit may stop it again.
-        const float StopRest = .35f;
-        // A stop shorter than this is two to ten frozen frames: it reads as a dropped frame, not as a blow. So plain
-        // hits, pairs, kills, bumps and the monsters' own hits no longer stop the fight (his words 2026-12-19:
-        // "lags/stutters on hits of enemies"); the flash, the knock and the camera carry them.
-        const float ShortestStop = .08f;
-
-        /// <summary>
-        /// Hold the fight still for `seconds` (the longest asked for wins; stops never add up). One stop per burst: a
-        /// triple that went through five monsters stopped on its first hit and again on every kill, about a tenth of a
-        /// second apart, and that read as lag (2026-12-19). `always` is for the player's own block, which is one press.
-        /// </summary>
-        void HitStop(float seconds,bool always = false)
-        {
-            if (!always && (seconds < ShortestStop || (stopRest > 0 && hitStop <= 0))) return;
-            hitStop = Mathf.Max(hitStop,seconds);
-            stopRest = StopRest;
-        }
+        // No hit stop, ever (his words 2026-12-19: "No freezing like that ever"): a hit never holds or slows the fight.
+        // The flash, the knock and the camera carry it.
 
         /// <summary>Real time for flashes, the fight's own pace for everything that moves.</summary>
         void Feel(float dt,float rate)

@@ -453,8 +453,6 @@ namespace Drakepg
                 {
                     bool perfect=amount==1;
                     perfectChain=perfect;
-                    impactSlow = .084f;
-                    HitStop(perfect ? .1f : .085f,true);
                     FlashWhite(a,perfect ? .1f : .085f);
                     Fx.Shockwave(World,x,y,perfect ? 0xffe08a : 0xffd179,perfect ? 1.9f : 1.55f,1.25f);
                     Fx.HitSparks(World,x,y,false,true);
@@ -470,8 +468,6 @@ namespace Drakepg
                     break;
                 }
                 case Effect.Guarded:
-                    impactSlow = .115f;
-                    HitStop(.05f,true);
                     FlashWhite(a,.05f);
                     // The swing meets the guard at the height of the mask it went for.
                     float guardY=MaskAt(e.LastHit>=0 ? e.LastHit : Fire).y;
@@ -484,7 +480,6 @@ namespace Drakepg
                 case Effect.Hurt:
                     // The masks take the hits; the hero behind them falls only with the last one.
                     if (a!=null) a.Strike=1;
-                    HitStop(.04f);
                     if (Run.Health==0) doll?.Play("die");
                     HurtMask(e.LastHit,amount);
                     GameRoot.I.Kick(-8,2);
@@ -494,7 +489,6 @@ namespace Drakepg
                     BreakFx(amount);
                     break;
                 case Effect.Blast:
-                    HitStop(.05f);
                     Fx.Explosion(World,x,y,new long[] {0xff7538,0xffb345,0xffef99});
                     Fx.Shockwave(World,x,y,0xffb152,1.3f,.95f);
                     Shed(x,y,8,260,620,Embers);
@@ -507,7 +501,6 @@ namespace Drakepg
                     actors.Remove(e);
                     a.Meter.RemoveFromHierarchy();
                     // A kill lands hard, but a burn that finishes one off on its own does not stop the fight.
-                    if (!a.Burned) HitStop(.075f);
                     Shed(x,Ground-a.Fig.TopY*.45f,e.Raised!=null ? 5 : 8,300,640,e.Raised!=null ? Souls : null);
                     Fx.Dust(World,x,Ground,3);
                     DropEdge(a.Fig);
@@ -532,7 +525,6 @@ namespace Drakepg
                     }
                     float stop = burn || ally ? 0 : effect==Effect.Crash ? .04f : bump ? .02f : shot==null ? .02f :
                         !first ? .012f : size>=3 ? .085f : size==2 ? .042f : .012f;
-                    if (stop>0) HitStop(stop);
                     if (!burn) FlashWhite(a,Mathf.Max(.034f,stop));
                     if (effect==Effect.Crash)
                     {

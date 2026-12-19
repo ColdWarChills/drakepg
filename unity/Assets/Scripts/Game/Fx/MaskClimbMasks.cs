@@ -158,7 +158,6 @@ namespace Drakepg
             m.Tilt.Speed -= 900;
             Fx.Shockwave(World,m.At.x,m.At.y,0xff6b5a,1.2f,.6f);
             Shed(m.At.x,m.At.y,12,360,620);
-            HitStop(.07f);
             GameRoot.I.Kick(-11,3);
             Sfx.Play("shatter",.9f);
             // The last mask ends the climb, and its own stamp says so.
