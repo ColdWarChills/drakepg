@@ -33,6 +33,8 @@ public static class Bots
 
     // Null: the old fixed climb, new MaskClimb(seed). Set by tier=, worn= and twist= on the command line.
     public static ClimbSetup Setup;
+    // pick=<mask id>: strengthen that mask after every floor (setup climbs only), so it reaches level 4.
+    public static int Strengthen = -1;
 
     public static Result Run(string bot, int seed)
     {
@@ -47,7 +49,7 @@ public static class Bots
             if (c.State == Phase.Choosing)
             {
                 r.EndHp[c.Floor - 1] = c.Health;
-                c.Choose(c.Worn[c.Floor % 3]);
+                c.Choose(Strengthen >= 0 ? Strengthen : c.Worn[c.Floor % 3]);
                 continue;
             }
             if (c.Floor != floor) { floor = c.Floor; delay = .9f; next = 0; floorClock = 0; }
@@ -159,6 +161,7 @@ public static class Bots
             Setup = new ClimbSetup();
             if (flags.TryGetValue("tier", out var tier)) Setup.Tier = int.Parse(tier);
             if (flags.TryGetValue("worn", out var worn)) Setup.Worn = worn.Split(',').Select(int.Parse).ToArray();
+            if (flags.TryGetValue("pick", out var pick)) Strengthen = int.Parse(pick);
             if (flags.TryGetValue("twist", out var twist) && twist != "drawn")
             {
                 var t = (ClimbTwist)Enum.Parse(typeof(ClimbTwist), twist);

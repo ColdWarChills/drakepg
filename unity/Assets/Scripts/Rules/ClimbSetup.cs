@@ -36,7 +36,7 @@ namespace Drakepg.Rules
               "Explosions set nearby enemies on fire.", "Explosions deal more than twice the damage." },
             { "A cursed foe's soul goes to the mask: three more shots. Two souls at most.", "Soul shots pass through three enemies.",
               "Soul shots set enemies on fire.", "Each soul you take mends your weakest mask by 7." },
-            { "Hits leave thorns. Smash, block or kill the monster and they burst.", "Monsters with thorns walk slower.",
+            { "Hits leave thorns. Smash or block the monster and they burst; kill it and they hit the one behind.", "Monsters with thorns walk slower.",
               "A burst also hits the monster behind.", "A burst leaves two thorns in the monster behind." },
             { "A pair calls a bolt on the farthest monster, a triple two.", "Each bolt jumps to the monster in front for half.",
               "A struck monster stops for a second.", "Singles call a bolt too, and bolts hit harder." },
@@ -57,11 +57,11 @@ namespace Drakepg.Rules
 
         public static string TwistWords(ClimbTwist t) => t switch
         {
-            ClimbTwist.Stampede => "Every wave is led by a charger.",
+            ClimbTwist.Stampede => "Every wave is led by a charger, lighter than the usual heavy. Not the boss's wave.",
             ClimbTwist.Swarm => "Half again as many monsters, each weaker.",
             ClimbTwist.SlowHands => "Blocks come a quarter slower.",
             ClimbTwist.TwinLeaders => "The first two of every wave are heavy.",
-            ClimbTwist.RearGuard => "The heavy one walks at the back.",
+            ClimbTwist.RearGuard => "A bigger heavy walks at the back and drives the tougher line in front faster.",
             ClimbTwist.FullHand => "The row starts full and blocks come faster.",
             _ => ""
         };
