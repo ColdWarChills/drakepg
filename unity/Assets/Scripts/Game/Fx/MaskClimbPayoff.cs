@@ -45,7 +45,7 @@ namespace Drakepg
             var root = new GameObject("Mask shot").transform;
             root.SetParent(World,false);
             bool ally = s.Caster != null, fire = Has(s.Effects,Fire), dead = Has(s.Effects,Dead);
-            long tint = ally ? 0x8eeaff : s.Kind == Bow ? 0x48d2ff : s.Kind == Fire ? 0xff5a24 : 0x9a6bff;
+            long tint = ally ? 0xb89cff : s.Kind == Bow ? 0x48d2ff : s.Kind == Fire ? 0xff5a24 : 0x9a6bff;
             look = new ShotLook
             {
                 Born = Run.Time,
@@ -61,7 +61,7 @@ namespace Drakepg
             {
                 if (ally)
                 {
-                    Piece(root,"crescent",0x7fe8ff,0,0,.9f,1.3f,3);
+                    Piece(root,"crescent",0x9a6bff,0,0,.9f,1.3f,3);
                     Piece(root,"crescent_core",0xffffff,0,0,.9f,1.3f,4);
                 }
                 else if (s.Kind == Bow) Piece(root,"ranger_arrow",0xffffff,0,0,1.12f,1.12f,4);
@@ -441,8 +441,9 @@ namespace Drakepg
         {
             FinishArt();
             if (ghostSprites == null || ghostSprites[kind] == null) return;
-            const float side = 380;
-            float x = HeroX+26, y = Ground-hero.TopY*.6f;
+            const float side = 330;
+            var at = MaskAt(kind);
+            float x = at.x, y = at.y;
             int order = Design.Depth(Ground)-400;
             var glow = Glow(World,Fx.Tex.Soft,0,0,Tints[kind],0,side*1.6f,side*1.4f,order-2);
             glow.transform.position = Design.World(x,y);

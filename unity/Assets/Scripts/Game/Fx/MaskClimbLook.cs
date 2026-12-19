@@ -11,7 +11,7 @@ namespace Drakepg
     public sealed partial class MaskClimbScreen
     {
         static readonly Dictionary<Texture, Sprite> darkRooms = new Dictionary<Texture, Sprite>();
-        static Material backdropGrade, spiritPaper;
+        static Material backdropGrade;
         // One warm-white light for hero, monsters and spirits alike.
         static readonly Color StageLight = new Color(1f, .955f, .9f);
         const int LedgeOrder = -31900, ShadowOrder = -31880;
@@ -105,41 +105,6 @@ namespace Drakepg
             var r = Fx.Image(world, Fx.Tex.Soft, x, y, 0x000000, .78f, 1, false, ShadowOrder);
             Stretch(r, w, w * .2f);
             return r;
-        }
-
-        /// <summary>A raised spirit's print: spectral cyan and ivory with a bright inner rim, and a glow behind it.</summary>
-        static void SpiritLook(Figure fig)
-        {
-            if (spiritPaper == null)
-            {
-                var shader = Resources.Load<Shader>("Fx/ClimbSpirit");
-                if (shader != null && shader.isSupported) spiritPaper = new Material(shader) { hideFlags = HideFlags.DontSave };
-            }
-            foreach (var r in fig.Renderers)
-            {
-                if (r == null) continue;
-                if (r.name == "shadow") { r.enabled = false; continue; }
-                if (spiritPaper != null) r.sharedMaterial = spiritPaper;
-            }
-            fig.SetTint(spiritPaper != null ? Color.white : new Color(.7f, 1.05f, 1.15f));
-            fig.SetAlpha(.96f);
-        }
-
-        /// <summary>The glow that floats behind a spirit and the shadow under it (children of the figure: they follow it).</summary>
-        static (SpriteRenderer aura, SpriteRenderer core, SpriteRenderer shade) SpiritAura(Figure fig)
-        {
-            SpriteRenderer Make(long color, float alpha, bool add)
-            {
-                var go = new GameObject("spirit aura");
-                go.transform.SetParent(fig.transform, false);
-                var r = go.AddComponent<SpriteRenderer>();
-                r.sprite = Fx.Get(Fx.Tex.Soft);
-                r.sharedMaterial = add ? Fx.AdditiveMaterial : Fx.AlphaMaterial;
-                r.color = Design.Hex(color, alpha);
-                Fx.BindTexture(r);
-                return r;
-            }
-            return (Make(0x3fd8ff, .45f, true), Make(0xe8fbff, .3f, true), Make(0x000000, .7f, false));
         }
     }
 }

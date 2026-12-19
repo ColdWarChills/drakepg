@@ -15,15 +15,15 @@ namespace Drakepg
         static readonly string[,] Upgrades = {
             { "Pierce the line", "Double shot", "Triple shot", "Through the pack" },
             { "Set foes alight", "Death burst", "Wildfire", "Inferno" },
-            { "Raise the fallen", "Piercing souls", "Burning souls", "Drain life" }
+            { "Reap souls", "Piercing souls", "Burning souls", "Drain life" }
         };
         static readonly string[,] Descriptions = {
             { "Arrows pass through enemies.", "Fire a second arrow with every bow attack.",
               "Add a third arrow to each volley.", "Every arrow flies through the entire pack." },
             { "Fire burns enemies over time.", "Burning enemies explode when they die.",
               "Explosions set nearby enemies on fire.", "Explosions deal more than twice the damage." },
-            { "Cursed foes rise for three attacks. Up to two allies.", "Your allies shoot through three enemies.",
-              "Allies set enemies on fire with every hit.", "Recover 7 health each time you raise an ally." }
+            { "A cursed foe's soul goes to the mask: three more shots. Two souls at most.", "Soul shots pass through three enemies.",
+              "Soul shots set enemies on fire.", "Recover 7 health for each soul you take." }
         };
         static readonly Color Ink = Design.Hex(0x10232b), Cream = Design.Hex(0xffefd0),
             Brass = Design.Hex(0xf6c776), Muted = Design.Hex(0xbdd2cb);
@@ -42,7 +42,6 @@ namespace Drakepg
         float giftOrigin, slideDuration, arriving;
         Label hpText, left, guardText, clock, wave, spaceLabel;
         VisualElement hp, draw, focus, guard, wind, zone, fill, overlay, spaceKey, slowCue, sparkles;
-        ClimbMask worn;
         ClimbCard nextCard;
         bool paused, cleared;
         float linger, impactSlow, guardFlash, slowCueTime, rowClock, twinkleAt;

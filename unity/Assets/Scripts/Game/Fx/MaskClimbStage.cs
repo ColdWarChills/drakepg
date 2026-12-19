@@ -48,11 +48,10 @@ namespace Drakepg
             public readonly List<Material> Kept = new List<Material>();
         }
         const float Ground = BlockStage.Ground;
-        const float Zoom = 1280 / Edge, HeroX = 190;
+        const float Zoom = 1280 / Edge, HeroX = 140;
         static float HudX(float x) => Zoom*x;
         static float HudY(float y) => Ground + Zoom*(y-Ground);
         readonly Dictionary<Foe, Actor> actors = new Dictionary<Foe, Actor>();
-        readonly Dictionary<Ally, Spirit> spirits = new Dictionary<Ally, Spirit>();
         struct Bolt
         {
             public Transform Art;
@@ -62,7 +61,6 @@ namespace Drakepg
         }
         readonly Dictionary<Shot, Bolt> bolts = new Dictionary<Shot, Bolt>();
         readonly List<Shot> expired = new List<Shot>();
-        readonly List<Ally> faded = new List<Ally>();
         readonly List<DamageNumber> numbers = new List<DamageNumber>();
         Figure hero;
         DollHero doll;
@@ -113,15 +111,14 @@ namespace Drakepg
             sight = Ui.Rect(bars,0,0,150,150,Color.clear,75,3,Brass);
             foreach (int side in new[] {-1,1})
                 Ui.Rect(sight,72+side*75-12,69,24,6,Brass,3);
-            worn = new ClimbMask(Root,HudX(HeroX),HudY(Ground-hero.TopY*.82f),76*Zoom,0);
-            worn.style.opacity = 0;
+            MakeMasks();
             shield = new GameObject("Guard").transform;
             shield.SetParent(World,false);
-            Piece(shield,"crescent_rim",0xffedc4,0,0,1.22f,1.78f,0);
-            Piece(shield,"crescent",0x228d88,0,0,1.22f,1.78f,1);
-            Piece(shield,"crescent_core",0x91f9fa,0,0,1.22f,1.78f,2);
+            Piece(shield,"crescent_rim",0xffedc4,0,0,1.3f,2.5f,0);
+            Piece(shield,"crescent",0x228d88,0,0,1.3f,2.5f,1);
+            Piece(shield,"crescent_core",0x91f9fa,0,0,1.3f,2.5f,2);
             Piece(shield,"star4",0xffdda1,72,0,.8f,1.4f,3);
-            shield.position = Design.World(HeroX+49,Ground-101);
+            shield.position = Design.World(GuardX,Ground-134);
             shield.gameObject.SetActive(false);
             Paint(0);
         }
@@ -142,16 +139,15 @@ namespace Drakepg
         void Cast(int kind,int size)
         {
             attack = .39f;
-            lean.Speed += 405+size*158;
-            worn.Kind = kind;
-            worn.style.scale = new Scale(Vector3.one*(.92f+size*.095f));
-            doll?.Play(kind==Bow ? "attack" : "cast");
+            // The mask of the group throws it; the hero stands behind.
+            FireMask(kind,size);
             // Bigger groups sound lower and heavier.
             Sfx.Play(kind==Bow ? "whoosh" : "swish",1.06f-.07f*size);
             if (size>=2) Sfx.Play(kind==Fire ? "burn" : kind==Bow ? "glint" : "debuff",1.1f-.08f*size);
             if (size==3)
             {
-                Fx.Shockwave(World,HeroX+34,Ground-105,Tints[kind],1.3f,.85f);
+                var at = MaskAt(kind);
+                Fx.Shockwave(World,at.x,at.y,Tints[kind],1.3f,.85f);
                 MaskGhost(kind);
             }
         }
@@ -174,8 +170,6 @@ namespace Drakepg
             float px = HeroX + lean.Step(dt,0,22,.68f) - recoil*20;
             hero.SetFeet(px,Ground);
             if (heroShadow != null) heroShadow.transform.localPosition = new Vector3(px/Design.PixelsPerUnit,-(Ground-3)/Design.PixelsPerUnit,0);
-            worn.style.left = HudX(px+8);
-            worn.style.opacity = Mathf.Clamp01(attack*6);
             var target = Run.Attacker;
             Show(sight,target?.Airborne==true && !target.Aimed && target.Flight<=1-target.CrestStart);
             bool running = target?.Rushing == true && !target.Aimed;
@@ -210,7 +204,7 @@ namespace Drakepg
                 else if (dt<=0) continue;
                 Pose(e,actor,dt,arrival,x);
             }
-            Allies(dt);
+            StepMasks(dt);
             bool fighting = Run.State == Phase.Fighting;
             foreach (var s in Run.Shots)
             {
@@ -218,18 +212,20 @@ namespace Drakepg
                 if (!bolts.TryGetValue(s,out var bolt))
                 {
                     bolt.Art=Projectile(s,out bolt.Look);
-                    if (s.Caster!=null && spirits.TryGetValue(s.Caster,out var caster))
+                    if (s.Caster!=null)
                     {
-                        caster.Fire();
-                        bolt.Muzzle=caster.Muzzle;
+                        // A soul shot: the Necromancer mask throws it in a low arc.
+                        FireMask(Dead,0);
+                        bolt.Muzzle=MuzzleOf(Dead);
                         bolt.Distance=Mathf.Max(Front,Run.Attacker?.X ?? Front)-s.From;
-                        bolt.Arch=(caster.Rear ? .19f : .065f)*Mathf.Min(440,bolt.Distance);
+                        bolt.Arch=.065f*Mathf.Min(440,bolt.Distance);
                     }
+                    else bolt.Muzzle=MuzzleOf(s.Kind);
                     bolts[s]=bolt;
                 }
                 if (bolt.Distance>0)
                 {
-                    FlySpiritShot(s,bolt);
+                    FlySoulShot(s,bolt);
                     Placed(bolt);
                     continue;
                 }
@@ -255,8 +251,15 @@ namespace Drakepg
                     y = Ground-118 + 91*low - 52*up;
                     slope = low<1 ? -91/down : up<1 ? 52/235f : 0;
                 }
-                t.position = Design.World(s.X,y);
-                t.localRotation = Quaternion.Euler(0,0,Mathf.Atan(slope)*Mathf.Rad2Deg);
+                // Leave the shot's own mask, then ease onto the rules' line well before the first possible hit
+                // (an aimed shot has only its short flight, so it blends over most of it).
+                float blend = s.Aim != null ? Mathf.Min(140,(s.Aim.X-s.From)*.8f) : 140;
+                float along = Mathf.Clamp01((s.X-s.From)/blend);
+                float w = 1-along*along*(3-2*along), dw = along<1 ? -6*along*(1-along)/blend : 0;
+                float offX = bolt.Muzzle.x-s.From, offY = bolt.Muzzle.y-(Ground-118);
+                float dyDesign = -slope+offY*dw, dxDesign = 1+offX*dw;
+                t.position = Design.World(s.X+offX*w,y+offY*w);
+                t.localRotation = Quaternion.Euler(0,0,Mathf.Atan2(-dyDesign,dxDesign)*Mathf.Rad2Deg);
                 Placed(bolt);
             }
             foreach (var p in bolts) if (!fighting || !Run.Shots.Contains(p.Key)) expired.Add(p.Key);
@@ -264,9 +267,9 @@ namespace Drakepg
             expired.Clear();
         }
 
-        static void FlySpiritShot(Shot s,Bolt bolt)
+        static void FlySoulShot(Shot s,Bolt bolt)
         {
-            // Start at the casting creature. Match the rules position by the first possible hit.
+            // Start at the Necromancer mask. Match the rules position by the first possible hit.
             float delta=s.X-s.From;
             float dx=bolt.Muzzle.x-s.From;
             float span=Front-s.From;
@@ -378,6 +381,7 @@ namespace Drakepg
             float x = stageX + gather*19 - (e.Rushing ? 0 : drive*84) - leap*115 + give;
             f.SetFeet(x,feet);
             f.Order = Design.Depth(Ground)-e.Id;
+            TraceEdge(f);
             float spin = e.Airborne ? 5 + e.Lift*.039f : e.HitStop>0 ? 6 : Mathf.Min(39,e.Velocity*.038f);
             // Carry the downhill pitch into the reversal instead of resetting it on the hit.
             if (e.Rushing) spin=-10*drive-dip*36;
@@ -426,143 +430,6 @@ namespace Drakepg
             a.Status.style.unityTextOutlineColor = Ink;
         }
 
-        sealed class Spirit
-        {
-            public readonly Figure Fig;
-            readonly Vector2 start;
-            readonly Vector3 offset;
-            readonly float angle, size, target;
-            readonly ClimbMask mask;
-            readonly SpriteRenderer aura, core, shade;
-            Spring formation, kick;
-            float age, arc, retiring, strike, castAge=1;
-            int position, shotsLeft=-1;
-            public bool Rear => position==0;
-            public Vector2 Muzzle => new Vector2(Mathf.Min(Front-32,Fig.Feet.x+22),Fig.Feet.y-Fig.TopY*.65f);
-
-            public Spirit(Figure fig,VisualElement layer=null)
-            {
-                Fig=fig;
-                start=fig.Feet;
-                size=fig.transform.localScale.y;
-                offset=fig.ArtRoot.localPosition;
-                angle=Mathf.DeltaAngle(0,fig.ArtRoot.localEulerAngles.z);
-                target=Mathf.Min(.65f*(float)fig.Look.Scale,Mathf.Min(94/fig.DrawnHeight,90/fig.DrawnWidth));
-                fig.SetLight(Color.white);
-                SpiritLook(fig);
-                (aura,core,shade)=SpiritAura(fig);
-                // In the figure's own units, so the glow grows and shrinks with it.
-                float u=Design.PixelsPerUnit, side=aura.sprite.bounds.size.x;
-                aura.transform.localPosition=core.transform.localPosition=new Vector3(0,fig.DrawnHeight*.46f/u,0);
-                aura.transform.localScale=Vector3.one*(Mathf.Max(fig.DrawnWidth,fig.DrawnHeight)*1.25f/u/side);
-                core.transform.localScale=Vector3.one*(Mathf.Max(fig.DrawnWidth,fig.DrawnHeight)*.7f/u/side);
-                shade.transform.localScale=new Vector3(fig.DrawnWidth*1.05f/u/side,fig.DrawnWidth*.2f/u/side,1);
-                fig.SetFacing(1);
-                if (layer==null)
-                {
-                    fig.transform.localScale=new Vector3(target,target,1);
-                    age=1;
-                }
-                else mask=new ClimbMask(layer,-31,-31,62,Dead);
-            }
-
-            public void Fire()
-            {
-                strike=1;
-                kick.Speed-=355;
-            }
-
-            public bool Leave(float dt,Ally ally)
-            {
-                // Give the last shot time to leave its caster before the spirit lifts away.
-                retiring+=dt;
-                if (retiring>=.32f) return true;
-                Pose(dt,position,ally,false);
-                return false;
-            }
-
-            public void Pose(float dt,int slot,Ally ally,bool fighting)
-            {
-                const float flight=.28f;
-                position=slot;
-                if (arc==0)
-                {
-                    // The second return goes over the first spirit and its damage number.
-                    arc=112+slot*64;
-                    formation.Offset=slot;
-                }
-                float previous=age;
-                age+=dt;
-                // The cast starts when a shot is spent, 85 ms before the bolt leaves.
-                // Let the hop finish even if the wave ends and the rules pause the cooldown.
-                castAge=ally.Hits<shotsLeft ? Ally.Interval-ally.Wait : castAge+dt;
-                shotsLeft=ally.Hits;
-                strike=Mathf.Max(0,strike-dt*6.6f);
-                float place=formation.Step(dt,slot,24,.76f);
-                float gather=fighting ? Mathf.Clamp01(1-ally.Wait*6) : 0;
-                float push=kick.Step(dt,-4*gather,24,.54f);
-                float phase=Mathf.Clamp01(castAge/.21f);
-                float hop=4*phase*(1-phase)*(45-place*30);
-                float x=293+place*93+push, y=Ground+14-place*16-hop;
-                if (previous<flight+.105f)
-                {
-                    // Flip over in flight and spring up into the first cast at .35 s.
-                    float t=Mathf.Clamp01(age/flight), arch=4*t*(1-t);
-                    float stretch=1-.18f*Mathf.Sin(Mathf.Clamp01((age-flight)/.105f)*Mathf.PI);
-                    float scale=Mathf.Lerp(size,target,Mathf.SmoothStep(0,1,t));
-                    float face=Mathf.Clamp((t-.36f)*8,-1,1);
-                    Fig.transform.localScale=new Vector3(scale*face/stretch,scale*stretch,1);
-                    x=Mathf.Lerp(start.x,x,t);
-                    y=Mathf.Lerp(start.y,y,t)-arc*arch;
-                    Fig.ArtRoot.localPosition=offset*(1-t);
-                    Fig.ArtRoot.localRotation=Quaternion.Euler(0,0,angle*(1-t)+24*arch);
-                    // The Necromancer face bridges the instant the paper is edge-on.
-                    if (t<.77f)
-                    {
-                        float pulse=Mathf.Sin(t*Mathf.PI/.77f);
-                        mask.style.translate=new Translate(HudX(x),HudY(y-Fig.TopY*.52f));
-                        mask.style.scale=new Scale(Vector3.one*pulse);
-                        mask.style.opacity=Mathf.Min(1,1.5f*pulse);
-                    }
-                    else if (mask.parent!=null) mask.RemoveFromHierarchy();
-                }
-                if (retiring>.1f)
-                {
-                    float fade=(retiring-.1f)/.22f;
-                    y-=55*fade*fade;
-                    Fig.transform.localScale=Vector3.one*(target*(1-fade*fade));
-                }
-                Fig.SetFeet(x,y);
-                Fig.Monster?.Pose(dt,0,Fig.TopY,gather,strike,0,true);
-                int order=Fig.Body!=null ? Fig.Body.sortingOrder : Design.Depth(Ground);
-                aura.sortingOrder=order-2;
-                core.sortingOrder=order-1;
-                shade.sortingOrder=order-3;
-                // The glow breathes and flares as the spirit casts. Its shadow stays down on the ledge.
-                aura.color=Design.Hex(0x3fd8ff,.32f+.08f*Mathf.Sin(age*3.4f)+.35f*strike);
-                core.color=Design.Hex(0xe8fbff,.18f+.45f*strike);
-                shade.transform.localPosition=new Vector3(0,-hop/(Design.PixelsPerUnit*Mathf.Max(.01f,Mathf.Abs(Fig.transform.localScale.y))),0);
-            }
-        }
-
-        void Allies(float dt)
-        {
-            int i = 0;
-            foreach (var a in Run.Allies)
-            {
-                if (!spirits.TryGetValue(a,out var spirit))
-                    spirits[a]=spirit=new Spirit(Figure.Create(World,0,0,Monster(a.Source).Look));
-                // Keep the front caster in place while the rear one fires its last bolt.
-                // Their cooldowns can be closer together than the time it takes to leave.
-                bool hold=Run.Allies.Count==1 && spirits.Count>1 && !spirit.Rear;
-                spirit.Pose(dt,hold ? 1 : i,a,Run.Break<=0);
-                i++;
-            }
-            foreach (var p in spirits) if (!Run.Allies.Contains(p.Key) && p.Value.Leave(dt,p.Key)) faded.Add(p.Key);
-            foreach (var a in faded) { Object.Destroy(spirits[a].Fig.gameObject); spirits.Remove(a); }
-            faded.Clear();
-        }
-
         void React(Effect effect,Foe e,int amount)
         {
             actors.TryGetValue(e,out var a);
@@ -604,8 +471,8 @@ namespace Drakepg
                     impactSlow = .115f;
                     HitStop(.05f);
                     FlashWhite(a,.05f);
-                    Fx.Deflect(World,277,Ground-96,1,0x93f6ec);
-                    Shed(277,Ground-96,5,380,420,Frost,false);
+                    Fx.Deflect(World,GuardX,Ground-134,1,0x93f6ec);
+                    Shed(GuardX,Ground-134,5,380,420,Frost,false);
                     GameRoot.I.Kick(6,-2);
                     Stamp("COUNTER",Cream,60,null,.42f);
                     Sfx.Play("block");
@@ -616,7 +483,8 @@ namespace Drakepg
                     lean.Speed-=400;
                     HitStop(.035f);
                     doll?.Play(Run.Health==0?"die":"hit");
-                    Fx.ClawMarks(World,178,Ground-96,-1,0xffab7b);
+                    JoltMasks();
+                    Fx.ClawMarks(World,HeroX-12,Ground-96,-1,0xffab7b);
                     GameRoot.I.Kick(-8,2);
                     var hurt=Ui.FloatText(HudX(HeroX),HudY(Ground-170),"-"+amount,Design.Hex(0xff9a7a),46);
                     if (hurt!=null) Fonts.Heavy(hurt);
@@ -639,13 +507,10 @@ namespace Drakepg
                     if (!a.Burned) HitStop(.075f);
                     Shed(x,Ground-a.Fig.TopY*.45f,e.Raised!=null ? 5 : 8,300,640,e.Raised!=null ? Souls : null);
                     Fx.Dust(World,x,Ground,3);
-                    if (e.Raised!=null)
-                    {
-                        a.Fig.ArtRoot.localScale=Vector3.one;
-                        if (a.Shadow!=null) a.Shadow.gameObject.SetActive(false);
-                        spirits[e.Raised]=new Spirit(a.Fig,bars);
-                    }
-                    else Knockout(a,e.Id);
+                    DropEdge(a.Fig);
+                    // A cursed kill gives its soul to the Necromancer mask, which shoots it.
+                    if (e.Raised!=null) SoulToMask(x,Ground-a.Fig.TopY*.5f);
+                    Knockout(a,e.Id);
                     break;
                 default:
                 {
@@ -749,7 +614,7 @@ namespace Drakepg
             float font;
             if (burn) { color=Design.Hex(0xffc478); font=22; }
             else if (bump) { color=perfectChain ? Design.Hex(0xffd35a) : Brass; font=perfectChain ? 48 : 40; }
-            else if (ally) { color=Design.Hex(0xbff4ff); font=28; }
+            else if (ally) { color=Design.Hex(0xd6c8ff); font=28; }
             else if (size>=3) { color=Color.Lerp(Design.Hex(Tints[kind]),Color.white,.12f); font=54; }
             else if (size==2) { color=Color.Lerp(Design.Hex(Tints[kind]),Color.white,.4f); font=43; }
             else { color=Cream; font=34; }
