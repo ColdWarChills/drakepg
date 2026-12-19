@@ -1602,3 +1602,11 @@ EditMode 489 / 489. The story game and its save are untouched. Everything he can
 - **Spirits off screen:** a cursed kill's soul flies to the Necromancer mask, which shows its shots left as circling souls and throws them. The rules still keep them as allies, so the numbers did not move. The Necromancer upgrade texts talk about souls.
 - **Light edge:** every monster has a thin pale paper edge (`StatusOutline` mode 0, bending with the body).
 - **Checked:** rules, tests and bots unchanged; 31/31 climb tests; hand check wins at 60 FPS; one look at a shot, a block and a hit.
+
+## 2026-12-19  •  Each mask has its own health (`codex/mask-climb` at `3f0b3111`, not merged)
+
+- **His words after playing the masks in front:** "bigger masks, masks don't have hp as well.."; he picked: each mask has health, monsters hit the masks, a broken mask stops its blocks until the next floor, all three broken loses.
+- **Rules** (`Rules/MaskClimb.cs`, commit `ccbd6d1f`): `Masks[3]` of 34, `Health` their sum; a monster picks a mask when it leads (no random roll) and keeps it until the mask breaks; a swing that breaks its mask carries the rest into the next; a broken mask's blocks leave the row, its draws are dropped, the Necromancer's souls go; every mask mends 10 between floors (a broken one comes back with 10); `Effect.Break`.
+- **Screen** (`MaskClimbMasks.cs`, `MaskClimbStage.cs`, `MaskClimbScreen.cs`): masks 112, a green bar under each with a trail, a closing red ring on the aimed mask, a number on every mask a swing reaches, a grey tilted mask with a torn line when broken, its blocks falling out of the row, its Next card faded; the guard covers all three; the corner keeps only the slow-time meter.
+- **Balance** (bots, 1,024 seeds): mashers 0%, plain 66%, timing 100% (60 FPS frames: 65% and 99%). Without the carry-over the plain bot won 94% to 100%. Block only now loses on floor 3.
+- **Checked:** 34 climb tests, hand check at 60 FPS, one whole losing climb in Play with no errors.
