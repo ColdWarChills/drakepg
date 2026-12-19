@@ -1,0 +1,4 @@
+# Built by build.sh
+build.rsp
+*.dll
+*.runtimeconfig.json

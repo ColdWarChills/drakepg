@@ -26,7 +26,7 @@ namespace Drakepg.Rules
             { "Set foes alight", "Death burst", "Wildfire", "Inferno" },
             { "Reap souls", "Piercing souls", "Burning souls", "Drain life" },
             { "Thorns", "Snag", "Splinter", "Bramble" },
-            { "Call lightning", "Chain bolt", "Thunderclap", "Tempest" },
+            { "Call lightning", "Chain bolt", "Thunderhead", "Tempest" },
             { "Chill", "Brittle", "Deep freeze", "Shatter" }
         };
         public static readonly string[,] LevelWords = {
@@ -38,8 +38,8 @@ namespace Drakepg.Rules
               "Soul shots set enemies on fire.", "Each soul you take mends your weakest mask by 7." },
             { "Hits leave thorns. Smash or block the monster and they burst; kill it and they hit the one behind.", "Monsters with thorns walk slower.",
               "A burst also hits the monster behind.", "A burst leaves two thorns in the monster behind." },
-            { "A pair calls a bolt on the farthest monster, a triple two.", "Each bolt jumps to the monster in front for half.",
-              "A struck monster stops for a second.", "Singles call a bolt too, and bolts hit harder." },
+            { "A pair calls a bolt on the farthest monster, a triple two. It arcs to the leader.", "The arc also strikes every monster on the way for half.",
+              "Bolts hit half again as hard.", "Singles call a bolt too." },
             { "Hits chill: the monster walks and swings slower.", "Chilled monsters take more from smashes and crashes.",
               "Chill lasts longer, and a triple stops the leader's swing.", "A chilled monster that dies hits everything behind it." }
         };

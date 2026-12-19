@@ -213,27 +213,29 @@ namespace Drakepg.Tests
         [Test]
         public void StormCallsBoltsOnTheFarthestMonsters()
         {
+            // A pair: one bolt on the farthest, arcing to the leader for the same; nothing in between at L1.
             var c = Climb(12, worn: new[] { Storm, Fire, Dead });
             c.Play(0);
             var bolt = c.Events.Single(ev => ev.effect == Effect.Bolt);
             Assert.AreSame(c.Pack.Last(), bolt.foe);
             Assert.AreEqual(BoltHit, bolt.amount);
+            var arc = c.Events.Single(ev => ev.effect == Effect.Arc);
+            Assert.AreSame(c.Pack[0], arc.foe);
+            Assert.AreEqual(BoltHit, arc.amount);
 
-            // A triple calls two; L2 jumps on for half; L3 stops the struck monster.
+            // A triple calls two; from L2 the arc strikes every monster on the way for half; L3 hits half again as hard.
             var t = Climb(12, worn: new[] { Storm, Fire, Dead });
             t.Levels[Storm] = 3;
             t.Play(2);
             t.Play(0);
-            var bolts = t.Events.Where(ev => ev.effect == Effect.Bolt).Select(ev => ev.foe).ToList();
-            CollectionAssert.AreEqual(new[] { t.Pack[3], t.Pack[2] }, bolts);
-            Assert.IsTrue(t.Events.Any(ev => ev.effect == Effect.Arc && ev.foe == t.Pack[2] && ev.amount == BoltHit / 2));
-            Assert.AreEqual(BoltStun, t.Pack[3].Stun);
-            var far = t.Pack[3];
-            float x = far.X;
-            // Before the triple's own shot gets there.
-            t.Advance(.3f, false);
-            Assert.AreEqual(x, far.X);
-            Assert.Greater(far.Stun, 0);
+            int hard = BoltHit * 3 / 2;
+            var bolts = t.Events.Where(ev => ev.effect == Effect.Bolt).ToList();
+            CollectionAssert.AreEqual(new[] { t.Pack[3], t.Pack[2] }, bolts.Select(ev => ev.foe));
+            Assert.IsTrue(bolts.All(ev => ev.amount == hard));
+            var arcs = t.Events.Where(ev => ev.effect == Effect.Arc).ToList();
+            // From the farthest: 2 and 1 for half, the leader in full; from the second: 1 for half, the leader in full.
+            CollectionAssert.AreEqual(new[] { t.Pack[2], t.Pack[1], t.Pack[0], t.Pack[1], t.Pack[0] }, arcs.Select(ev => ev.foe));
+            CollectionAssert.AreEqual(new[] { hard / 2, hard / 2, hard, hard / 2, hard }, arcs.Select(ev => ev.amount));
 
             var single = Climb(12, worn: new[] { Storm, Fire, Dead });
             single.Play(3);

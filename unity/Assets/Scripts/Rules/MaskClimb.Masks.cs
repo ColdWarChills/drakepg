@@ -6,15 +6,14 @@ namespace Drakepg.Rules
     public sealed partial class MaskClimb
     {
         // Per mask id: power per block in a group, shot speed, launch speed of its single (the height it throws).
-        static readonly int[] PowerOf = { 22, 18, 20, 21, 20, 22 };
+        static readonly int[] PowerOf = { 22, 18, 20, 21, 24, 22 };
         static readonly float[] ShotSpeed = { 1790, 1390, 1390, 1560, 2150, 1480 };
         static readonly float[] LaunchOf = { 505, 585, 655, 560, 620, 600 };
 
         // Thorn: thorns stuck per hit (single 1, pair 2, triple 4), at most ThornCap; each does ThornHit when it bursts.
         public const int ThornCap = 6, ThornHit = 10;
-        // Storm: a bolt's damage (half again at L4); a struck monster stands still for BoltStun at L3.
-        public const int BoltHit = 30;
-        public const float BoltStun = 1;
+        // Storm: a bolt's damage (half again from L3); its arc gives the leader the same, the monsters between half (L2).
+        public const int BoltHit = 35;
         // Frost: chill seconds (L3 longer); chilled monsters wind up and walk at ChillRate and WalkChill.
         public const float ChillRate = .62f, WalkChill = .6f, Brittle = 1.4f, FrostStun = 1.1f;
         public const int ShardHit = 26;
@@ -90,24 +89,21 @@ namespace Drakepg.Rules
         }
 
         // A pair calls one bolt on the farthest monster that can be struck, a triple two, a single one from L4.
+        // Each bolt then arcs down the line to the leader for its full damage; from L2 it strikes every monster between for half.
+        // Far monsters arrive hurt, and the leader feels every storm: front damage is what saves the masks.
         void CallBolts(int size)
         {
             int calls = size == 3 ? 2 : size == 2 ? 1 : Levels[Storm] >= 4 ? 1 : 0;
-            int damage = Levels[Storm] >= 4 ? BoltHit * 3 / 2 : BoltHit;
+            int damage = Levels[Storm] >= 3 ? BoltHit * 3 / 2 : BoltHit;
+            int front = Pack.FindIndex(Open);
             for (int j = Pack.Count - 1; j >= 0 && calls > 0; j--)
             {
                 var e = Pack[j];
                 if (!Open(e)) continue;
                 calls--;
                 Hit(e, damage, Effect.Bolt);
-                if (Levels[Storm] >= 2)
-                    for (int k = j - 1; k >= 0; k--)
-                    {
-                        if (!Open(Pack[k])) continue;
-                        Hit(Pack[k], damage / 2, Effect.Arc);
-                        break;
-                    }
-                if (Levels[Storm] >= 3) StunFoe(e, BoltStun);
+                for (int k = j - 1; k >= front && k >= 0; k--)
+                    if (Open(Pack[k]) && (k == front || Levels[Storm] >= 2)) Hit(Pack[k], k == front ? damage : damage / 2, Effect.Arc);
             }
         }
 
