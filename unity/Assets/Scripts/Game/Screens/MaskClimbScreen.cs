@@ -470,7 +470,8 @@ namespace Drakepg
 
         void Result()
         {
-            overlay = Ui.Rect(Root,0,0,1280,720,Design.Hex(0x0c1820,.84f),blocksClicks:true);
+            // The end of a climb covers the fight almost fully, so its words never sit on the dimmed row.
+            overlay = Ui.Rect(Root,0,0,1280,720,Design.Hex(0x0c1820,Run.State == Phase.Choosing ? .84f : .94f),blocksClicks:true);
             if (Run.State == Phase.Choosing)
             {
                 Ui.Text(overlay,640,93,$"FLOOR {Run.Floor} CLEARED",21,Brass,true,.5f,.5f);
