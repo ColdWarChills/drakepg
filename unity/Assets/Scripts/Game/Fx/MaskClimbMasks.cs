@@ -21,6 +21,7 @@ namespace Drakepg
             public SpriteRenderer Glow, Rim, Face, Flash;
             public Spring Kick, Pop, Tilt;
             public float Strike, Shown, Phase, Hurt, Crack, Trailing = 1;
+            public int Health = -1;
             public Vector2 Home, At;
             public VisualElement Bar, Life, Trail;
             public readonly List<SpriteRenderer> Cracks = new List<SpriteRenderer>();
@@ -134,7 +135,18 @@ namespace Drakepg
             m.Pop.Speed -= 2.5f;
             m.Tilt.Speed += (Random.value < .5f ? -1 : 1)*720;
             Fx.ClawMarks(World,m.At.x+10,m.At.y,-1,0xffab7b);
-            var text = Ui.FloatText(HudX(m.At.x),HudY(m.At.y-MaskSide*.62f),"-"+amount,Design.Hex(0xff9a7a),44);
+        }
+
+        /// <summary>A number on each mask whose health moved: a swing that breaks one shows what carried into the next.</summary>
+        void MaskNumbers(FrontMask m,int health)
+        {
+            int was = m.Health;
+            m.Health = health;
+            if (was < 0 || was == health || Run.State == Phase.Waiting || Run.State == Phase.Choosing) return;
+            bool lost = health < was;
+            if (lost) m.Hurt = Mathf.Max(m.Hurt,.8f);
+            var text = Ui.FloatText(HudX(m.Home.x+MaskSide*.62f),HudY(m.Home.y-MaskSide*.3f),
+                (lost ? "-" : "+")+Mathf.Abs(health-was),Design.Hex(lost ? 0xff9a7a : 0x9cf08e),lost ? 40 : 34);
             if (text != null) Fonts.Heavy(text);
         }
 
@@ -150,7 +162,10 @@ namespace Drakepg
             HitStop(.07f);
             GameRoot.I.Kick(-11,3);
             Sfx.Play("shatter",.9f);
-            Stamp("MASK BROKEN",AimRed,62,Names[kind].ToUpperInvariant()+" RESTS UNTIL THE NEXT FLOOR",.6f);
+            // The last mask ends the climb, and its own stamp says so.
+            string name = Names[kind].ToUpperInvariant();
+            if (Run.Health > 0)
+                Stamp("MASK BROKEN",AimRed,62,Run.Floor == Last ? "NO MORE "+name+" BLOCKS THIS CLIMB" : name+" RESTS UNTIL THE NEXT FLOOR",.6f);
             CrumbleRow(kind);
         }
 
@@ -204,6 +219,7 @@ namespace Drakepg
                     var c = crack.color;
                     crack.color = new Color(c.r,c.g,c.b,m.Crack*m.Shown);
                 }
+                MaskNumbers(m,Run.Masks[k]);
                 // Health: the bar sits still under the mask's home; the pale trail catches up after a hit.
                 float life = Mathf.Clamp01(Run.Masks[k]/(float)MaskFull);
                 m.Trailing = life > m.Trailing ? life : Mathf.Max(life,m.Trailing-dt*.8f);

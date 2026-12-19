@@ -48,7 +48,7 @@ namespace Drakepg
             public readonly List<Material> Kept = new List<Material>();
         }
         const float Ground = BlockStage.Ground;
-        const float Zoom = 1280 / Edge, HeroX = 96;
+        const float Zoom = 1280 / Edge, HeroX = 112;
         static float HudX(float x) => Zoom*x;
         static float HudY(float y) => Ground + Zoom*(y-Ground);
         readonly Dictionary<Foe, Actor> actors = new Dictionary<Foe, Actor>();
