@@ -86,7 +86,7 @@ namespace Drakepg.EditorTools
                         note = "FORCED triple kind " + kind;
                         kind = (kind + 1) % 3;
                     }
-                    notes.Enqueue($"t{Time.realtimeSinceStartup - start:0.00} shots {c.Shots.Count}" + (note != null ? " " + note : ""));
+                    notes.Enqueue($"t{Time.realtimeSinceStartup - start:0.00} shots {c.Shots.Count} f{c.Floor}w{c.Wave} pack {c.Pack.Count}" + (note != null ? " " + note : ""));
                     while (notes.Count > 6) notes.Dequeue();
                     int last = ProfilerDriver.lastFrameIndex - 1;
                     for (int f = Math.Max(done + 1, ProfilerDriver.firstFrameIndex); f <= last; f++)

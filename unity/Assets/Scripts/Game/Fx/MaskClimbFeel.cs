@@ -13,10 +13,21 @@ namespace Drakepg
     // Drawing only: the rules get less time during a hit stop and nothing else.
     public sealed partial class MaskClimbScreen
     {
-        float hitStop;
+        float hitStop, stopRest;
+        // After a stop the fight runs on for this long (real time) before a hit may stop it again.
+        const float StopRest = .35f;
 
-        /// <summary>Hold the fight still for `seconds` (the longest asked for wins; stops never add up).</summary>
-        void HitStop(float seconds) => hitStop = Mathf.Max(hitStop,seconds);
+        /// <summary>
+        /// Hold the fight still for `seconds` (the longest asked for wins; stops never add up). One stop per burst: a
+        /// triple that went through five monsters stopped on its first hit and again on every kill, about a tenth of a
+        /// second apart, and that read as lag (2026-12-19). `always` is for the player's own block, which is one press.
+        /// </summary>
+        void HitStop(float seconds,bool always = false)
+        {
+            if (stopRest > 0 && hitStop <= 0 && !always) return;
+            hitStop = Mathf.Max(hitStop,seconds);
+            stopRest = StopRest;
+        }
 
         /// <summary>Real time for flashes, the fight's own pace for everything that moves.</summary>
         void Feel(float dt,float rate)

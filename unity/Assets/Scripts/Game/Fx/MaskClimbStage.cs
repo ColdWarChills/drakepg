@@ -454,7 +454,7 @@ namespace Drakepg
                     bool perfect=amount==1;
                     perfectChain=perfect;
                     impactSlow = .084f;
-                    HitStop(perfect ? .1f : .085f);
+                    HitStop(perfect ? .1f : .085f,true);
                     FlashWhite(a,perfect ? .1f : .085f);
                     Fx.Shockwave(World,x,y,perfect ? 0xffe08a : 0xffd179,perfect ? 1.9f : 1.55f,1.25f);
                     Fx.HitSparks(World,x,y,false,true);
@@ -471,7 +471,7 @@ namespace Drakepg
                 }
                 case Effect.Guarded:
                     impactSlow = .115f;
-                    HitStop(.05f);
+                    HitStop(.05f,true);
                     FlashWhite(a,.05f);
                     // The swing meets the guard at the height of the mask it went for.
                     float guardY=MaskAt(e.LastHit>=0 ? e.LastHit : Fire).y;

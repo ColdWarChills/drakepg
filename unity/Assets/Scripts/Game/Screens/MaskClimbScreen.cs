@@ -424,7 +424,11 @@ namespace Drakepg
             // short slow tail of an impact.
             float rate = hitStop > 0 ? 0 : impactSlow > 0 ? .28f : teach ? .55f : teachRush ? .66f : 1;
             if (hitStop > 0) hitStop = Mathf.Max(0,hitStop-dt);
-            else impactSlow = Mathf.Max(0,impactSlow-dt);
+            else
+            {
+                impactSlow = Mathf.Max(0,impactSlow-dt);
+                stopRest = Mathf.Max(0,stopRest-dt);
+            }
             Run.Advance(Mathf.Min(dt,.12f)*rate,Mouse.current?.rightButton.isPressed == true);
             float step = Run.Time - before;
             bool ended = Run.State != Phase.Fighting && Run.State != Phase.Waiting;
