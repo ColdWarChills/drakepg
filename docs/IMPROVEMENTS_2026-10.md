@@ -1633,3 +1633,9 @@ EditMode 489 / 489. The story game and its save are untouched. Everything he can
 - **His words:** "still lags, and lags/stutters on hits of enemies".
 - **Change** (`MaskClimbFeel.cs` `HitStop`, `ShortestStop`): a freeze shorter than 80 ms is dropped. That takes out the freeze on single hits (12 ms), pairs (42 ms), kills (75 ms), bumps and crashes (20 to 40 ms), a monster's hit on a mask (40 and 70 ms) and a blast (50 ms), plus the 29 ms slow tail of a crash. Left: a triple's first hit (85 ms) and the player's block.
 - **Not measured as a feeling:** frame times were already clean; this removes what was built to stop the picture on a hit.
+
+## 2026-12-19  •  No hit stop in the mask climb (`codex/mask-climb` at `3c7b47ac`, not merged)
+
+- **His words:** "No freezing like that ever".
+- **Removed:** `HitStop` and every call to it (a triple's first hit, his block, a turned charge), and the slow tail after a block (28% speed for 84 to 115 ms). A hit is carried by the white flash, the knock, the camera and the effects.
+- **Kept:** the floor 1 teaching slow motion and hold-to-slow.
