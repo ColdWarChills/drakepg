@@ -11,12 +11,17 @@ Headless bots on the climb's rules (`unity/Assets/Scripts/Rules/MaskClimb*.cs` a
     dotnet bots.dll 1024 tier=1 worn=3,4,5 # wear Thorn, Storm, Frost (mask ids: Bow 0 Fire 1 Dead 2 Thorn 3 Storm 4 Frost 5)
     dotnet bots.dll 1024 tier=1 twist=Swarm  # one twist forced on floors 2-4 (None for no twist)
     dotnet bots.dll dump 1024 plain,timing > a.txt   # one line per seed, to diff two builds of the rules
+    dotnet bots.dll 1024 click100 tier=1   # refused clicks with blocks in the row, by cause (rest, no leader, off screen)
+    dotnet bots.dll 1024 tier=1 march=3 hp=1.3 refill=1   # setup climbs' walk-in pace, health on top, quicker draw at 2 blocks or fewer
 
 - mashA: the largest group every 200 ms, ties to the left, singles when nothing else. No block, no slow time.
 - mashB: the leftmost mask every 120 ms.
 - plain: a pair or triple as soon as one exists, Defend when the cue shows, no timing; a single only on a full row or to open a floor.
 - timing: the policy of `MaskClimbDrive` (Pick); a floor that opens on a charger (Stampede) is opened with the smallest group.
 - shield: Defend on the cue, one click to open each floor, nothing else.
+- click100: the largest group every 100 ms on any floor being fought; counts clicks refused with blocks in the row.
+
+In setup climbs the mashers click on through a wave's walk-in (no leader on screen yet); the others wait for one. Every bot also prints how much of the fight its row stood empty.
 
 Between floors every bot strengthens `Worn[Floor % 3]`; `pick=<mask id>` strengthens that one mask every time (to level 4).
 

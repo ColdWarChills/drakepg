@@ -10,7 +10,9 @@ public static class Bots
 {
     public static int RushPlay, RushDefend, RushTotal; public static float Dt = .005f;
 
-    public sealed class Result { public bool Won; public int Floor; public int[] EndHp = { -1, -1, -1, -1 }; public string Why = ""; public int Hurts, HurtRush, HurtLand, Hurt, Guarded, Smash, Rev, Breaks, Left, Bolts, BoltDmg; public float Secs; }
+    public sealed class Result { public bool Won; public int Floor; public int[] EndHp = { -1, -1, -1, -1 }; public string Why = ""; public int Hurts, HurtRush, HurtLand, Hurt, Guarded, Smash, Rev, Breaks, Left, Bolts, BoltDmg; public float Secs, Empty, Fight;
+        // click100: clicks refused while the row held blocks, by cause (rest between waves, no leader, leader off screen, other).
+        public int Clicks; public readonly int[] Refused = new int[4]; }
 
     static float Rate(MaskClimb c)
     {
@@ -54,7 +56,8 @@ public static class Bots
             }
             if (c.Floor != floor) { floor = c.Floor; delay = .9f; next = 0; floorClock = 0; }
             if (floorClock > 600) { r.Floor = c.Floor; var a=c.Attacker; r.Why = $"stuck wave {c.Wave} kills {c.Kills}/{c.Total} hp {c.Health} row {string.Join("",c.Row.Select(t=>t.Kind))} pack {c.Pack.Count} att x{a?.X:0} hp{a?.Hp} wind{a?.Winding:0.00} air{a?.Airborne} rush{a?.Rushing} vis{a?.Visible} rest{c.Rest:0.0} parries {c.Parries} allies {c.Allies.Count} shots {c.Shots.Count}"; return r; }
-            Act(bot, c, clock, ref next, ref delay);
+            if (bot == "click100") { Click100(c, r, clock, ref next); }
+            else Act(bot, c, clock, ref next, ref delay);
             float rate = bot == "mashT" ? 1 : Rate(c);
             c.Advance(Dt * rate, false);
             foreach (var ev in c.Events)
@@ -67,6 +70,7 @@ public static class Bots
                 if (ev.effect == Effect.Reverse) r.Rev++;
             }
             c.Events.Clear();
+            if (c.State == Phase.Fighting) { r.Fight += Dt; if (c.Row.Count == 0) r.Empty += Dt; }
             r.Secs += Dt;
             clock += Dt; floorClock += Dt;
             if (delay > 0) delay -= Dt;
@@ -77,7 +81,9 @@ public static class Bots
 
     static void Act(string bot, MaskClimb c, float clock, ref float next, ref float delay)
     {
-        if (c.Attacker?.Visible != true) return;
+        // In a setup climb the mashers click on through a wave's walk-in, like a player would; the others wait for a leader.
+        bool mash = bot.StartsWith("mash") && Setup != null;
+        if (!mash && c.Attacker?.Visible != true) return;
         switch (bot)
         {
             case "mashA":
@@ -127,6 +133,17 @@ public static class Bots
         }
     }
 
+    // Clicks the largest group every 100 ms of real time on any floor being fought, and counts each refused click
+    // made with blocks in the row. Causes: 0 the rest between waves, 1 no leader, 2 the leader off screen, 3 other.
+    static void Click100(MaskClimb c, Result r, float clock, ref float next)
+    {
+        if (clock < next || (c.State != Phase.Fighting && c.State != Phase.Waiting) || c.Row.Count == 0) return;
+        next = clock + .1f;
+        r.Clicks++;
+        if (c.Play(Largest(c, true))) return;
+        r.Refused[c.Break > 0 ? 0 : c.Attacker == null ? 1 : c.Attacker.Visible != true ? 2 : 3]++;
+    }
+
     // Copy of MaskClimbDrive.Pick.
     static int Pick(MaskClimb c)
     {
@@ -163,12 +180,15 @@ public static class Bots
             if (flags.TryGetValue("tier", out var tier)) Setup.Tier = int.Parse(tier);
             if (flags.TryGetValue("worn", out var worn)) Setup.Worn = worn.Split(',').Select(int.Parse).ToArray();
             if (flags.TryGetValue("pick", out var pick)) Strengthen = int.Parse(pick);
+            if (flags.TryGetValue("march", out var march)) MaskClimb.MarchPace = float.Parse(march, System.Globalization.CultureInfo.InvariantCulture);
+            if (flags.TryGetValue("refill", out var refill)) MaskClimb.Refill = refill == "1";
+            if (flags.TryGetValue("hp", out var hp)) MaskClimb.Tougher = float.Parse(hp, System.Globalization.CultureInfo.InvariantCulture);
             if (flags.TryGetValue("twist", out var twist) && twist != "drawn")
             {
                 var t = (ClimbTwist)Enum.Parse(typeof(ClimbTwist), twist);
                 Setup.Twists = new[] { t, t, t };
             }
-            Console.Error.WriteLine($"setup: tier {Setup.Tier}, worn {string.Join(",", Setup.Worn)}, twist {(Setup.Twists == null ? "drawn" : Setup.Twists[0].ToString())}");
+            Console.Error.WriteLine($"setup: march {MaskClimb.MarchPace}, refill {MaskClimb.Refill}, tier {Setup.Tier}, worn {string.Join(",", Setup.Worn)}, twist {(Setup.Twists == null ? "drawn" : Setup.Twists[0].ToString())}");
         }
         if (args.Length > 0 && args[0] == "dump")
         {
@@ -194,6 +214,8 @@ public static class Bots
             Console.WriteLine($"| {bot} | {won}/{n} ({pct(won)}) | {pct(clear(0))} | {pct(clear(1))} | {pct(clear(2))} | lost on {reached} | {Med(rs.Where(x => x.EndHp[0] >= 0).Select(x => x.EndHp[0]))} | {Med(rs.Where(x => x.EndHp[1] >= 0).Select(x => x.EndHp[1]))} | {Med(rs.Where(x => x.EndHp[2] >= 0).Select(x => x.EndHp[2]))} | {Med(rs.Where(x => x.EndHp[3] >= 0).Select(x => x.EndHp[3]))} | {rs.Count(x => x.Why != "lost" && !x.Won)} |");
             if (bot=="timing") Console.Error.WriteLine($"   rush answered by group {RushPlay}, by block {RushDefend}");
             Console.Error.WriteLine($"   {bot}: wins with 3/2/1 masks left {rs.Count(x=>x.Won&&x.Left==3)}/{rs.Count(x=>x.Won&&x.Left==2)}/{rs.Count(x=>x.Won&&x.Left==1)}, masks broken per climb {rs.Average(x=>x.Breaks):0.0}");
+            Console.Error.WriteLine($"   {bot}: row empty {100*rs.Sum(x=>x.Empty)/Math.Max(1e-6f,rs.Sum(x=>x.Fight)):0.0}% of fight time, {rs.Average(x=>x.Empty):0.0} s per climb");
+            if (bot=="click100") Console.Error.WriteLine($"   click100: {rs.Average(x=>x.Clicks):0} clicks per climb; refused per climb: rest {rs.Average(x=>x.Refused[0]):0.0} ({rs.Average(x=>x.Refused[0])*.1:0.0} s), no leader {rs.Average(x=>x.Refused[1]):0.0}, leader off screen {rs.Average(x=>x.Refused[2]):0.0}, other {rs.Average(x=>x.Refused[3]):0.0}; climbs with any refusal {rs.Count(x=>x.Refused.Sum()>0)}/{n}");
             Console.Error.WriteLine($"   {bot}: mean hits taken {rs.Average(x=>x.Hurts):0.0} dmg {rs.Average(x=>x.Hurt):0} blocks {rs.Average(x=>x.Guarded):0.0} smashes {rs.Average(x=>x.Smash):0.0} reversals {rs.Average(x=>x.Rev):0.0} bolts {rs.Average(x=>x.Bolts):0.0} bolt dmg {rs.Average(x=>x.BoltDmg):0} minutes {rs.Average(x=>x.Secs)/60:0.0}");
         }
     }

@@ -18,6 +18,16 @@ namespace Drakepg.Rules
         const float RearPace = 1.25f, RearLine = 1.4f;
         const byte Plain = 0, Heavy = 1, Chief = 2, Second = 3, Rear = 4, Runner = 5;
 
+        // Setup climbs never rest between waves. When the wave in front is down to its last monster, the next sets off
+        // from beyond the right edge at March times its walk, to where it used to line up (a charger to its mark).
+        const float EnterFrom = Edge + 130;
+        // Tests and bots: the walk-in's speed, and the quicker draw when the row runs low (2 blocks or fewer).
+        internal static float MarchPace = 3;
+        internal static bool Refill = true;
+        // Monsters' health in setup climbs, on top of HpScale: the walk-in gives free hits, so they come a little tougher.
+        internal static float Tougher = 1.3f;
+        int lined;
+
         FloorPlan[] plans;
         readonly ClimbTwist[] twists = new ClimbTwist[Last + 1];
         readonly Random extra;
@@ -92,15 +102,40 @@ namespace Drakepg.Rules
         void LineUpPlanned(int wave)
         {
             var p = plans[Floor - 1];
+            lined = wave;
             bool rush = p.Rush[wave - 1];
+            // Only climb 1's opening wave stands waiting; every other walks in.
+            bool march = Floor > 1 || wave > 1;
             float front = rush ? RushFrom : wave > 1 ? 705 - Floor * 25 : Floor == 2 ? 456 : 590;
             float gap = CurrentTwist == ClimbTwist.Swarm ? 150 : 174;
-            while (spawned < p.Start[wave])
+            int lead = Pack.Count;
+            for (float from = EnterFrom; spawned < p.Start[wave]; front += gap, from += gap)
             {
-                SpawnPlanned(front);
-                front += gap;
+                SpawnPlanned(march ? from : front);
+                if (march) Pack[Pack.Count - 1].Enter = front;
             }
-            Pack[0].Rushing = rush;
+            Pack[lead].Rushing = rush;
+        }
+
+        // The rest of a setup climb's Step: the next wave sets off early, the wave count moves on when the front wave
+        // is gone, and the floor ends with its last monster.
+        void Flow()
+        {
+            var p = plans[Floor - 1];
+            if (lined < Waves && Ahead(p.Start[lined]) <= 1) LineUpPlanned(lined + 1);
+            while (Wave < lined && Ahead(p.Start[Wave]) == 0) Wave++;
+            if (Pack.Count > 0) return;
+            Shots.Clear();
+            Guard = 0;
+            State = Floor == Last ? Phase.Won : Phase.Choosing;
+        }
+
+        // Monsters left with an Id below end (the waves before it).
+        int Ahead(int end)
+        {
+            int n = 0;
+            foreach (var e in Pack) if (e.Id < end) n++;
+            return n;
         }
 
         void SpawnPlanned(float x)
@@ -109,8 +144,8 @@ namespace Drakepg.Rules
             int t = Setup.Tier - 1;
             byte role = p.Role[spawned];
             bool boss = role == Chief, elite = role == Second, heavy = role == Heavy, rear = role == Rear, runner = role == Runner;
-            float scale = HpScale[t] * (CurrentTwist == ClimbTwist.Swarm ? 2f / 3 : CurrentTwist == ClimbTwist.RearGuard && !rear ? RearLine : 1);
-            int hp = boss ? BossHp[t] : (int)((36 + Floor * 21) * (heavy ? 3 : rear ? 4.5f : elite ? 5 : runner ? 1.35f : 1) * scale);
+            float scale = Tougher * HpScale[t] * (CurrentTwist == ClimbTwist.Swarm ? 2f / 3 : CurrentTwist == ClimbTwist.RearGuard && !rear ? RearLine : 1);
+            int hp = boss ? (int)(BossHp[t] * Tougher) : (int)((36 + Floor * 21) * (heavy ? 3 : rear ? 4.5f : elite ? 5 : runner ? 1.35f : 1) * scale);
             if (Floor == 2 && spawned == 0 && heavy) hp = (int)(360 * scale);
             Pack.Add(new Foe { Id = spawned, Source = p.Source[spawned], Boss = boss, Elite = elite, X = x, Full = hp, Hp = hp,
                 Speed = (126 + 24 * Floor) * SpeedScale[t] * (CurrentTwist == ClimbTwist.RearGuard ? RearPace : 1) + extra.Next(35), Mass = boss ? 2.4f : elite ? 1.9f : rear ? 1.6f : heavy ? 1.38f : runner ? 1.1f : 1f });

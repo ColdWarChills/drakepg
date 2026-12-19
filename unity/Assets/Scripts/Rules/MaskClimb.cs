@@ -84,6 +84,8 @@ namespace Drakepg.Rules
             public int Impact, Chain;
             public float LiftRest, HitStop;
             public float X, Speed, Mass, Velocity, Height, Lift, Burn, Tick, Winding, Recover;
+            // Setup climbs: a wave walks in from beyond the right edge at a march until it reaches this X (0: arrived).
+            public float Enter;
             public bool Visible => X < Edge - 40;
             public float LaunchSpeed;
             public float Apex => LaunchSpeed * LaunchSpeed / (2 * Gravity);
@@ -266,6 +268,8 @@ namespace Drakepg.Rules
             Next = Draw();
             Wave = 1;
             LineUp(Wave);
+            // A setup climb's later floors start at once: wave 1 is already walking in.
+            if (plans != null && Floor > 1) State = Phase.Fighting;
         }
 
         void LineUp(int wave)
@@ -316,10 +320,13 @@ namespace Drakepg.Rules
         public bool Bridges(int start, int count) => start > 0 && start + count < row.Count &&
             row[start-1].Kind == row[start+count].Kind && row[start].Kind != row[start-1].Kind;
 
+        // A setup climb takes a block at every moment of a floor: a shot fired before the next wave is in sight flies on
+        // into it. The old climb wants a leader on screen.
+        public bool CanPlay => (State == Phase.Waiting || State == Phase.Fighting) && (plans != null || Attacker?.Visible == true);
+
         public bool Play(int index)
         {
-            if ((State != Phase.Waiting && State != Phase.Fighting) || Attacker?.Visible != true ||
-                index < 0 || index >= row.Count) return false;
+            if (!CanPlay || index < 0 || index >= row.Count) return false;
             State = Phase.Fighting;
             int start = 0;
             while (start + Span(start) <= index) start += Span(start);
@@ -349,9 +356,10 @@ namespace Drakepg.Rules
             int count = arrows && Levels[Bow] >= 3 ? 3 : arrows && Levels[Bow] >= 2 ? 2 : 1;
             // Timing belongs to the click. A volley fired on the way up cannot catch the crest in transit.
             var first = Launch(kind, effects, power, pierce, size, 0);
-            var skip = Attacker.Airborne || Lifting ? Attacker : null;
+            var lead = Attacker;
+            var skip = lead != null && (lead.Airborne || Lifting) ? lead : null;
             if (size == 1) first.Launcher = true;
-            else if (Attacker.AtCrest || Attacker.InReach)
+            else if (lead != null && (lead.AtCrest || lead.InReach))
             {
                 first.Aim = Attacker;
                 first.Precision = Attacker.InReach ? Attacker.RushPrecision :
@@ -363,7 +371,7 @@ namespace Drakepg.Rules
             if (first.Aim == null) first.Skip = skip;
             for (int i = 1; i < count; i++) Launch(kind, effects, power/2, pierce, size, i * .105f).Skip = skip;
             if (Has(effects, Storm)) CallBolts(size);
-            if (kind == Frost && size == 3 && Levels[Frost] >= 3) StunFoe(Attacker, FrostStun);
+            if (kind == Frost && size == 3 && Levels[Frost] >= 3 && lead?.Visible == true) StunFoe(lead, FrostStun);
             return true;
         }
 
@@ -413,7 +421,7 @@ namespace Drakepg.Rules
             elapsed += dt;
             Guard = Math.Max(0, Guard-dt);
             Rest = Math.Max(0, Rest-dt);
-            if ((draw += dt) >= DrawPeriod)
+            if ((draw += plans != null && Refill && row.Count <= 2 ? 2*dt : dt) >= DrawPeriod)
             {
                 draw -= DrawPeriod;
                 // A broken mask's block is drawn and dropped, so the draw order never changes.
@@ -480,6 +488,7 @@ namespace Drakepg.Rules
             Walk(dt);
             Reap();
             if (Health == 0) State = Phase.Lost;
+            else if (plans != null) Flow();
             else if (Pack.Count == 0)
             {
                 Shots.Clear();
@@ -569,7 +578,13 @@ namespace Drakepg.Rules
                 if (stunned) e.Stun = Math.Max(0, e.Stun - dt);
                 bool chilled = e.Chill > 0;
                 if (chilled) e.Chill = Math.Max(0, e.Chill - dt);
-                if (e.Rushing)
+                if (e.Rushing && plans != null && e.Winding <= 0 && (i != 0 || e.X > RushFrom))
+                {
+                    // A charger marches to its mark, and waits there while another monster leads.
+                    if (e.Recover <= 0) e.X = Math.Max(RushFrom, e.X - dt * e.Speed * MarchPace * Pace(e));
+                    if (e.X <= RushFrom) e.Enter = 0;
+                }
+                else if (e.Rushing)
                 {
                     if (!e.Aimed) e.Winding = Math.Min(Windup,chilled ? e.Winding + dt*ChillRate*Windup/e.RushDuration :
                         e.Winding + dt*Windup/e.RushDuration);
@@ -632,7 +647,11 @@ namespace Drakepg.Rules
                     if (e.Velocity <= 0) e.Chain = 0;
                 }
                 else if (e.Recover <= 0 && !stunned)
-                    e.X -= chilled || e.Thorns > 0 ? dt * e.Speed * Pace(e) : dt * e.Speed;
+                {
+                    e.X -= chilled || e.Thorns > 0 ? dt * e.Speed * Pace(e) * (e.Enter > 0 ? MarchPace : 1) :
+                        e.Enter > 0 ? dt * e.Speed * MarchPace : dt * e.Speed;
+                    if (e.Enter > 0 && e.X <= e.Enter) e.Enter = 0;
+                }
                 e.X = Math.Max(limit, e.X);
                 // Leave room for actual contact. Walking spacing would push the next foe along for free.
                 if (e.Hp <= 0) continue;

@@ -81,6 +81,86 @@ namespace Drakepg.Tests
             }
         }
 
+        // His rule of 2026-12-19: no pause where a block can't be played. A masher clicks every 100 ms through whole
+        // climbs (masks kept whole so it reaches every floor); every click with blocks in the row is taken.
+        [TestCase(1, ClimbTwist.None)]
+        [TestCase(1, ClimbTwist.Stampede)]
+        [TestCase(2, ClimbTwist.Swarm)]
+        [TestCase(2, ClimbTwist.RearGuard)]
+        [TestCase(3, ClimbTwist.TwinLeaders)]
+        [TestCase(3, ClimbTwist.SlowHands)]
+        public void ASetupClimbNeverRefusesABlockMidFloor(int tier, ClimbTwist twist)
+        {
+            for (int seed = 1; seed <= 3; seed++)
+            {
+                var c = Climb(seed, tier, worn: seed == 2 ? new[] { Thorn, Storm, Frost } : null, twist: twist);
+                int clicks = 0;
+                for (int step = 0; step < 30000 && c.State != Phase.Won; step++)
+                {
+                    if (c.State == Phase.Choosing) { Assert.IsTrue(c.Choose(c.Worn[c.Floor % 3])); continue; }
+                    foreach (int k in c.Worn) c.Masks[k] = MaskFull;
+                    if (c.Row.Count > 0)
+                    {
+                        int pick = 0;
+                        for (int k = 0; k < c.Row.Count; k += c.Span(k)) if (c.Span(k) > c.Span(pick)) pick = k;
+                        Assert.IsTrue(c.Play(pick), $"seed {seed} floor {c.Floor} wave {c.Wave}: a click refused");
+                        clicks++;
+                    }
+                    Assert.AreEqual(0, c.Break);
+                    c.Advance(.1f, false);
+                    if (c.State == Phase.Fighting) Assert.IsNotNull(c.Attacker, $"seed {seed} floor {c.Floor}: no monster mid-floor");
+                }
+                Assert.AreEqual(Phase.Won, c.State, $"seed {seed}");
+                Assert.Greater(clicks, 100);
+            }
+        }
+
+        [Test]
+        public void TheNextWaveWalksInWhileTheLastOfTheFrontWaveStands()
+        {
+            var c = Climb(5);
+            c.Play(0);
+            int lastWave = 1;
+            bool overlapped = false;
+            for (int i = 0; i < 20000 && c.State == Phase.Fighting; i++)
+            {
+                foreach (int k in c.Worn) c.Masks[k] = MaskFull;
+                // Kill from the front, one at a time.
+                if (i % 40 == 0 && c.Pack.Count > 0) c.Pack[0].Hp = 0;
+                c.Advance(.01f, false);
+                if (c.Pack.Count >= 2 && c.Pack[0].Enter == 0 && c.Pack[c.Pack.Count - 1].Enter > 0) overlapped = true;
+                if (c.Wave != lastWave)
+                {
+                    Assert.AreEqual(lastWave + 1, c.Wave);
+                    // The new front is already on its way: nothing to wait for.
+                    Assert.Greater(c.Pack.Count, 0);
+                    Assert.Less(c.Pack[0].X, Edge + 130 - 1);
+                    lastWave = c.Wave;
+                }
+            }
+            Assert.IsTrue(overlapped);
+            Assert.AreEqual(Waves, lastWave);
+            Assert.AreEqual(Phase.Choosing, c.State);
+        }
+
+        [Test]
+        public void LaterFloorsStartAtOnceWithTheirWaveWalkingIn()
+        {
+            var c = Climb(6, twist: ClimbTwist.Stampede);
+            ClearFloor(c);
+            Assert.IsTrue(c.Choose(c.Worn[0]));
+            Assert.AreEqual(Phase.Fighting, c.State);
+            Assert.IsTrue(c.Pack.All(e => e.X > Edge && e.Enter > 0));
+            Assert.IsTrue(c.Pack[0].Rushing);
+            float from = c.Pack[0].X;
+            c.Advance(.4f, false);
+            Assert.Less(c.Pack[0].X, from - 150);
+            // The charger stops on its mark, then charges.
+            for (int i = 0; i < 400 && c.Pack[0].Winding == 0; i++) c.Advance(.01f, false);
+            Assert.Greater(c.Pack[0].Winding, 0);
+            Assert.LessOrEqual(c.Pack[0].X, RushFrom);
+        }
+
         [Test]
         public void TheFirstClimbKeepsTheLessonWaveAndRow()
         {
