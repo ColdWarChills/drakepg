@@ -163,7 +163,7 @@ namespace Drakepg.EditorTools
                         if (decision>=2.6f)
                         {
                             if(end){Status="Done. "+Status; yield break;}
-                            s.Choose(floor%3);
+                            s.Choose(c.Worn[floor%3]);
                         }
                     }
                     else if (c.Attacker?.Rushing==true)
@@ -363,6 +363,220 @@ namespace Drakepg.EditorTools
                 QualitySettings.vSyncCount=oldSync;
                 if (rt!=null) Object.Destroy(rt);
                 if (buffer!=null) Object.Destroy(buffer);
+            }
+        }
+
+        // --- Setup climbs (2026-12-19): a whole climb of a tier with three masks, stills on what happens, or frame times ---
+
+        static string ProgressFile(string folder) => Path.Combine(folder ?? Application.temporaryCachePath, "climb-progress-test.json");
+
+        /// <summary>
+        /// Play one whole setup climb with the bot (upgrades go round the worn masks). With `folder`, at a fixed 60 fps,
+        /// stills named `name_*` are saved on events (twist, thorns, burst, bolt, chill, frozen, shatter, elite, boss,
+        /// after, result). Without, it plays in real time and reports frame times. Progress goes to a test file (the tier
+        /// open, the worn masks owned), never his. `keepAlive` refills the masks (for stills of a win only); `focus` sends every upgrade to one mask.
+        /// </summary>
+        public static string Climb(string name, int tier, int[] worn, int seed, string folder = null, bool keepAlive = false, int focus = -1)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            if (folder!=null) Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(ClimbLoop(name,tier,worn,seed,folder,keepAlive,focus));
+            return Status;
+        }
+
+        static IEnumerator ClimbLoop(string name, int tier, int[] worn, int seed, string folder, bool keepAlive, int focus)
+        {
+            active=true;
+            int oldRate=Time.captureFramerate;
+            var rt=folder!=null ? new RenderTexture(1920,1080,0) : null;
+            var buffer=folder!=null ? new Texture2D(1920,1080,TextureFormat.RGB24,false) : null;
+            var wait=new WaitForEndOfFrame();
+            var taken=new System.Collections.Generic.HashSet<string>();
+            var pending=new System.Collections.Generic.Dictionary<string,int>();
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            double worst=0, sum=0;
+            int frames=0, slow=0, verySlow=0;
+            string file=ProgressFile(folder);
+            try
+            {
+                if (File.Exists(file)) File.Delete(file);
+                ClimbStore.Use(file);
+                var p=ClimbStore.Progress;
+                p.Open=Mathf.Max(p.Open,tier);
+                foreach (int k in worn) if (!p.Owns(k)) p.Owned.Add(k);
+                if (folder!=null) Time.captureFramerate=60;
+                var setup=new ClimbSetup { Tier=tier, Worn=worn };
+                MaskClimbScreen last=null;
+                GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(seed,setup)),0);
+                yield return new WaitForSecondsRealtime(.5f);
+                float next=0, decision=0, since=0;
+                int[] seen=new int[32];
+                for (int tick=0;tick<60*400;tick++)
+                {
+                    yield return wait;
+                    double ms=watch.Elapsed.TotalMilliseconds;
+                    watch.Restart();
+                    if (!(GameRoot.I.Screen is MaskClimbScreen s)) { Status="Screen changed"; yield break; }
+                    var c=s.Run;
+                    if (s!=last) { last=s; since=0; next=0; decision=0; Array.Clear(seen,0,seen.Length); }
+                    since+=Time.deltaTime;
+                    bool fight=c.State==MaskClimb.Phase.Fighting;
+                    if (folder==null && fight && since>1)
+                    {
+                        worst=Math.Max(worst,ms); sum+=ms; frames++;
+                        if (ms>25) slow++;
+                        if (ms>50) verySlow++;
+                    }
+                    if (keepAlive && fight) foreach (int k in c.Worn) c.Masks[k]=MaskClimb.MaskFull;
+                    Status=$"{name}: climb {tier} floor {c.Floor} wave {c.Wave} {c.State} at {c.Time:0.0}s, health {c.Health}, stills {string.Join(",",taken)}";
+                    // Stills, each once: armed on the rules' state or on what the screen drew, saved a few frames on.
+                    void Arm(string n,bool on,int delay) { if (on && !taken.Contains(n) && !pending.ContainsKey(n)) pending[n]=delay; }
+                    bool New(MaskClimb.Effect e) { int i=(int)e; bool d=s.Seen[i]>seen[i]; return d; }
+                    int thorns=0, chilled=0;
+                    bool frozen=false, elite=false, boss=false;
+                    foreach (var e in c.Pack)
+                    {
+                        if (!e.Visible) continue;
+                        thorns=Math.Max(thorns,e.Thorns);
+                        if (e.Chill>0) chilled++;
+                        if (e.Stun>0) frozen=true;
+                        if (e.Elite && e.X<1300) elite=true;
+                        if (e.Boss && e.X<1300) boss=true;
+                    }
+                    Arm("twist",c.CurrentTwist!=ClimbTwist.None && since>.35f && since<.5f,0);
+                    Arm("thorns",thorns>=4,0);
+                    Arm("burst",New(MaskClimb.Effect.Burst),2);
+                    Arm("bolt",New(MaskClimb.Effect.Bolt),2);
+                    Arm("chill",chilled>=3,0);
+                    Arm("frozen",frozen,3);
+                    Arm("shatter",New(MaskClimb.Effect.Shatter),2);
+                    Arm("elite",elite && fight,20);
+                    Arm("boss",boss && fight,20);
+                    Arm("after",c.State==MaskClimb.Phase.Choosing && decision>1.8f,0);
+                    Arm("result",(c.State==MaskClimb.Phase.Won || c.State==MaskClimb.Phase.Lost) && decision>2.2f,0);
+                    for (int i=0;i<seen.Length;i++) seen[i]=s.Seen[i];
+                    string save=null;
+                    foreach (var n in new System.Collections.Generic.List<string>(pending.Keys))
+                    {
+                        if (pending[n]>0) { pending[n]--; continue; }
+                        if (save==null) { save=n; pending.Remove(n); }
+                    }
+                    if (save!=null && folder!=null)
+                    {
+                        File.WriteAllBytes(Path.Combine(folder,$"{name}_{save}.jpg"),Grab(rt,buffer));
+                        taken.Add(save);
+                    }
+                    if (c.State==MaskClimb.Phase.Choosing)
+                    {
+                        decision+=Time.deltaTime;
+                        if (decision>=2.6f) s.Choose(focus>=0 ? focus : c.Worn[c.Floor%3]);
+                    }
+                    else if (c.State==MaskClimb.Phase.Won || c.State==MaskClimb.Phase.Lost)
+                    {
+                        decision+=Time.deltaTime;
+                        if (decision>=2.6f) break;
+                    }
+                    else if (since>.9f) Bot(s,c,ref next);
+                }
+                var end=(GameRoot.I.Screen as MaskClimbScreen)?.Run;
+                string timing=folder==null ? $"; frames {frames}, mean {sum/Math.Max(1,frames):0.0} ms, worst {worst:0.0} ms, over 25 ms {slow}, over 50 ms {verySlow}" : "";
+                Status=$"{name}: climb {tier} ended {end?.State} on floor {end?.Floor}, time {end?.ClimbTime:0.0}s, health {end?.Health}, owned {string.Join(",",ClimbStore.Progress.Owned)}, open {ClimbStore.Progress.Open}{timing}; stills {string.Join(",",taken)}";
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                ClimbStore.Use(null);
+                if (rt!=null) Object.Destroy(rt);
+                if (buffer!=null) Object.Destroy(buffer);
+            }
+        }
+
+        /// <summary>The masks screen on a test progress file: fresh, then with everything open and Storm shown.</summary>
+        public static string Menu(string folder)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(MenuLoop(folder));
+            return Status;
+        }
+
+        static IEnumerator MenuLoop(string folder)
+        {
+            active=true;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=ProgressFile(folder);
+            try
+            {
+                if (File.Exists(file)) File.Delete(file);
+                ClimbStore.Use(file);
+                var menu=new MaskClimbMenu();
+                GameRoot.I.Go(menu,0);
+                yield return new WaitForSecondsRealtime(.8f);
+                File.WriteAllBytes(Path.Combine(folder,"masks_fresh.jpg"),Grab(rt,buffer));
+                menu.OpenAll();
+                menu.Pick(3,MaskClimb.Thorn,MaskClimb.Storm,MaskClimb.Frost);
+                menu.Show(MaskClimb.Storm);
+                yield return new WaitForSecondsRealtime(.5f);
+                File.WriteAllBytes(Path.Combine(folder,"masks_open.jpg"),Grab(rt,buffer));
+                Status=$"Menu stills saved; file written {File.Exists(file)}";
+            }
+            finally
+            {
+                active=false;
+                ClimbStore.Use(null);
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+            }
+        }
+
+        /// <summary>
+        /// Every monster a climb can draw, standing in two lines-ups (pools, chargers, the mid boss and the boss), for a
+        /// size and readability check on the dark stage. Stills `lineup{tier}_a/b.jpg`.
+        /// </summary>
+        public static string Lineup(string folder, int tier)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(LineupLoop(folder,tier));
+            return Status;
+        }
+
+        static IEnumerator LineupLoop(string folder, int tier)
+        {
+            active=true;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            try
+            {
+                int[][] all = tier==1 ? new[] { new[] {1,2,3,4,10}, new[] {5,6,7,8,9} }
+                    : tier==2 ? new[] { new[] {11,12,13,14,15}, new[] {16,17,18,19,20} }
+                    : new[] { new[] {21,22,23,24,25}, new[] {26,27,28,29,30} };
+                for (int part=0;part<2;part++)
+                {
+                    var run=new MaskClimb(7,new ClimbSetup { Tier=tier, Worn=new[] {3,4,5} });
+                    run.Pack.Clear();
+                    float x=470;
+                    for (int i=0;i<5;i++)
+                    {
+                        int src=all[part][i];
+                        bool boss=src%10==0, elite=src==15 || src==25;
+                        run.Pack.Add(new MaskClimb.Foe { Id=i, Source=src, Boss=boss, Elite=elite, X=x, Full=100, Hp=100,
+                            Speed=150, Mass=boss ? 2.4f : elite ? 1.9f : 1 });
+                        x+=boss ? 250 : 200;
+                    }
+                    GameRoot.I.Go(new MaskClimbScreen(run),0);
+                    yield return new WaitForSecondsRealtime(1.2f);
+                    File.WriteAllBytes(Path.Combine(folder,$"lineup{tier}_{(part==0 ? "a" : "b")}.jpg"),Grab(rt,buffer));
+                }
+                Status=$"Lineup {tier} saved";
+            }
+            finally
+            {
+                active=false;
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
             }
         }
 
