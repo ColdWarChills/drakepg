@@ -17,6 +17,18 @@ and climb_mask_<mask> (centre pivot). The climb swaps them in for climb 1 only (
 
 What worked (2026-12-20): no reference for the first creatures and for the masks; the rest with one sheet of four
 finished new creatures as the style reference ("--ref climb"), told not to copy them.
+
+The picks in the game, to make them again:
+  gen mon_climb_mossling mon_climb_bramble_bandit mon_climb_thornback_boar mon_climb_ash_imp   (no reference)
+  refsheet mon_climb_mossling:4243 mon_climb_bramble_bandit:4243 mon_climb_thornback_boar:4242 mon_climb_ash_imp:4243
+  gen mon_climb_mire_toad mon_climb_barkshell_beetle --ref climb
+  gen mon_climb_spark_wisp --first 4250                                   (no reference: with it, it came out a person)
+  gen mon_climb_thornheart --ref climb --first 4250
+  gen climb_mask_ranger climb_mask_fire climb_mask_necro climb_mask_thorn climb_mask_storm climb_mask_frost
+  pick mon_climb_mossling:4243 mon_climb_bramble_bandit:4243 mon_climb_thornback_boar:4242 mon_climb_ash_imp:4243
+       mon_climb_mire_toad:4242 mon_climb_barkshell_beetle:4242 mon_climb_spark_wisp:4251 mon_climb_thornheart:4250
+       climb_mask_ranger:4242 climb_mask_fire:4243 climb_mask_necro:4242 climb_mask_thorn:4243 climb_mask_storm:4242
+       climb_mask_frost:4243
 """
 import subprocess
 import sys
