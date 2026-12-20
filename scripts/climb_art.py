@@ -29,6 +29,8 @@ The picks in the game, to make them again:
        mon_climb_mire_toad:4242 mon_climb_barkshell_beetle:4242 mon_climb_spark_wisp:4251 mon_climb_thornheart:4250
        climb_mask_ranger:4242 climb_mask_fire:4243 climb_mask_necro:4242 climb_mask_thorn:4243 climb_mask_storm:4242
        climb_mask_frost:4243
+  gen climb_mask_stone climb_mask_shell climb_mask_ram climb_mask_fang     (no reference, 2026-12-20)
+  pick climb_mask_stone:4242 climb_mask_shell:4242 climb_mask_ram:4242 climb_mask_fang:4242
 """
 import subprocess
 import sys
@@ -129,6 +131,19 @@ CLIMB = {
     "climb_mask_frost": (1536, 1536,
         "A frost mask: a pale ice-blue face with tall crystal ice shards standing up off the brow and out of the "
         "temples, and a pointed chin. Colours: pale ice blue and deep steel blue."),
+    "climb_mask_stone": (1536, 1536,
+        "A stone mask: a face carved out of one heavy block of grey-brown rock, square jaw, a thick brow ridge over "
+        "narrow slot eyes, a crack running down one side and a small patch of green moss on the brow. Colours: "
+        "cool grey, grey-brown and a touch of moss green."),
+    "climb_mask_shell": (1536, 1536,
+        "A turtle-shell mask: a rounded face made of a tortoise shell cut into big six-sided plates, round calm eyes "
+        "and a small hooked beak. Colours: sea green and deep teal, the plate seams pale."),
+    "climb_mask_ram": (1536, 1536,
+        "A ram mask: a long ram's face with two big curled horns spiralling out at the sides, a broad nose and "
+        "fierce eyes. Colours: rust red and dark red-brown, the horns pale bone."),
+    "climb_mask_fang": (1536, 1536,
+        "A wolf mask: a wolf's face with tall pointed ears and a snarling muzzle with bared white fangs, narrowed "
+        "fierce eyes. Colours: dark steel blue and slate, the fangs white."),
 }
 
 
