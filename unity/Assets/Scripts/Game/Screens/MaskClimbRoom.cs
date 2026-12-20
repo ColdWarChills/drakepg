@@ -62,7 +62,7 @@ namespace Drakepg
 
         void MakeHero()
         {
-            var (fig, _) = BlockStage.Hero(World, OpeningRun.NewMage(), heroFeet.x, MaskClimbScreen.FigureLight);
+            var (fig, _) = MaskClimbScreen.ClimbHero(World, OpeningRun.NewMage(), heroFeet.x, MaskClimbScreen.FigureLight);
             hero = fig;
             float top = Mathf.Max(1, hero.TopY);
             // The fight sizes him to 221 stage px and shows him at the all-around view's zoom.

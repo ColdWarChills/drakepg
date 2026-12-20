@@ -100,7 +100,7 @@ namespace Drakepg
             backdrop = room;
             Ledge(World);
             var p = OpeningRun.NewMage();
-            (hero,doll) = BlockStage.Hero(World,p,HeroX,light);
+            (hero,doll) = ClimbHero(World,p,HeroX,light);
             hero.SetScale(Mathf.Min(1,221/hero.TopY));
             hero.SetFeet(HeroX,Ground);
             heroShadow = ContactShadow(World,HeroX,Ground-3,150);
@@ -421,13 +421,48 @@ namespace Drakepg
 
         static MonsterDef Monster(int source) => Db.Monster(Tower.FloorDef(source).MonsterId);
 
-        // Climb 1's monsters drawn for the paper look (ink and watercolour, `mon_climb_<id>`, scripts/climb_art.py):
-        // the climb draws them in place of the game's stickers; the other climbs, and any monster without one, keep theirs.
+        // The monsters drawn for the paper look (ink and watercolour, `mon_climb_<id>`, scripts/climb_art.py): climbs 1 to
+        // PaintedTiers draw them in place of the game's stickers; a later climb, and any monster without one, keeps its own.
+        const int PaintedTiers = 1;
         static readonly Dictionary<MonsterDef, Look> climbLooks = new Dictionary<MonsterDef, Look>();
+
+        /// <summary>
+        /// The climb's hero (the fight and the masks room): today's figure in the pictures painted for the paper look
+        /// (`char_hero_ink_<outfit>` with its ready stance, `wpn_ink_<weapon>`, scripts/climb_art.py: edits on the same
+        /// canvas, so the hands, feet and grip are where they were) when they are in the game; else BlockStage.Hero (the
+        /// paper doll where it is baked, else today's figure). The painted pictures win over the doll here.
+        /// </summary>
+        internal static (Figure fig, DollHero doll) ClimbHero(Transform world, Player p, float x, Color light)
+        {
+            var look = p.Look;
+            var bare = look?.Bare != null && look.Bare.Count > 0 ? look.Bare[0] : null;
+            var weapon = p.Weapon;
+            const string hero = "char_hero_";
+            if (bare?.Art != null && bare.Art.StartsWith(hero) && weapon?.Art != null && weapon.Art.StartsWith("wpn_"))
+            {
+                string art = "char_hero_ink_" + bare.Art.Substring(hero.Length), held = "wpn_ink_" + weapon.Art.Substring(4);
+                string ready = Db.ReadyPose(weapon);
+                if (Art.Has(art) && Art.Has(held) && (ready == null || Art.Has(art + "_" + ready)))
+                {
+                    var ink = look.Clone();
+                    ink.Art = new List<string> { art };
+                    ink.Bare = new List<BareLook> { new BareLook { Art = art, Hands = bare.Hands, Poses = bare.Poses } };
+                    // A copy of the weapon with the painted picture (ItemDef has no Clone of its own).
+                    var copy = (ItemDef)typeof(object).GetMethod("MemberwiseClone",
+                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(weapon, null);
+                    copy.Art = held;
+                    var fig = Figure.Create(world, x, BlockStage.Ground, ink, 1, copy);
+                    fig.EnableBend();
+                    fig.SetLight(light);
+                    return (fig, null);
+                }
+            }
+            return BlockStage.Hero(world, p, x, light);
+        }
 
         Look LookOf(MonsterDef def)
         {
-            if (Run.Tier != 1 || def == null) return def?.Look;
+            if (Run.Tier < 1 || Run.Tier > PaintedTiers || def == null) return def?.Look;
             if (climbLooks.TryGetValue(def, out var look)) return look;
             look = def.Look;
             string key = "mon_climb_" + def.Id;

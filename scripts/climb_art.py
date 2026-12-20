@@ -34,6 +34,10 @@ The picks in the game, to make them again:
   gen climb_mask_storm --first 4260 --seeds 4   (new wording: a mask framed by thundercloud wings; the cloud-brow
        wording of 4250-4253 came back an angry man with an afro)
   pick climb_mask_storm:4261
+  hero char_hero_ink_novice_robe_staff_ready char_hero_ink_novice_robe --first 4250    (edits of art/raw; 4242-4243
+       of the first wording kept the old shading)
+  hero wpn_ink_heartwood_staff
+  heropick char_hero_ink_novice_robe:4250 char_hero_ink_novice_robe_staff_ready:4250 wpn_ink_heartwood_staff:4243
 """
 import subprocess
 import sys
@@ -52,8 +56,9 @@ RAW = ROOT / "art" / "raw"
 STYLE = REDO / "_style"
 FIRST_SEED = 4242
 CREAM = (246, 238, 220)
-# Climb 1's gold wash, for judging the tries where they will stand.
-WASH = (222, 186, 118)
+# Each climb's wash (MaskClimbPaper's tones), for judging the tries where they will stand: gold, moss green, blue-grey.
+WASHES = {1: (222, 186, 118), 2: (172, 178, 97), 3: (146, 165, 186)}
+WASH = WASHES[1]
 
 INK = ("A hand-drawn storybook illustration in ink and watercolour on warm cream paper. A dark brown-black ink outline "
        "put down with a brush: the line swells and thins, with a few dry-brush breaks. Inside the line loose, "
@@ -71,6 +76,10 @@ BODY = ("Full body, side view, facing right, the whole figure visible with empty
 FLOAT = ("The whole spirit visible, floating, side view facing right, with empty margin around it. No arms, no legs, no "
          "body below the head: only the round puffy ball with its face, the sparks and the trailing tendrils. Nothing "
          "else in the picture: no ground, no shadow, no background, no text.")
+# A creature that floats with no legs (an eel, a serpent, a wind sprite, a robed caster): no reference sheet for these.
+LEGLESS = ("The whole creature visible, floating in the air, side view facing right, with empty margin around it. It has "
+           "no legs and does not stand: nothing touches the ground. A simple strong silhouette with a big head and a face "
+           "full of character. Nothing else in the picture: no ground, no shadow, no background, no text.")
 FACE = ("A painted mask seen straight from the front, perfectly symmetrical, filling most of the square with a small "
         "empty margin. The eye holes are painted dark ink, not see-through. A clear, simple silhouette of its own. "
         "Only the mask: no strings, no head, no stand, no background, no text.")
@@ -116,6 +125,73 @@ CLIMB = {
         "arms reaching forward away from the body and ending in big clawed root hands, two short thick stump legs set "
         "apart. Few details, lots of bare cream paper in the light parts. Colours: moss green and deep blue-green, a "
         "crimson heart and thorns."),
+    # Climb 2 (Spire floors 11-20; the mire toad and the wisp are climb 1's). Its wash is moss green: no green creature.
+    "mon_climb_bog_lurker": (1536, 1024,
+        "The Bog Lurker: a long low swamp ambusher like a big-headed newt crossed with a crocodile, crouched on four short "
+        "bent legs set apart, a huge wide head with a long jaw full of small teeth, two bulging pale yellow eyes on top, a "
+        "thick tail, lumpy hide. Colours: deep plum purple with muddy ochre blotches, pale yellow eyes."),
+    "mon_climb_sunken_revenant": (1024, 1536,
+        "The Sunken Revenant: a drowned undead knight, standing upright, a big round dented helmet with a dark visor slit "
+        "and two small pale eyes in the dark, a tattered dark indigo cloak, rust-orange armour plates on the chest and "
+        "shoulders, holding a rusty notched sword forward in the near hand, the arm stretched away from the body; legs "
+        "apart with a clear gap between them. Colours: dark indigo and rust orange, a pale bone face in the visor."),
+    "mon_climb_bogmother": (1536, 1408,
+        "The Bogmother: the swamp's huge old mother toad, mid boss, drawn simply with a few big round shapes: a vast round "
+        "squat body, a huge wide mouth with a heavy lower lip, small sly eyes under heavy lids, a crown of reeds and a "
+        "few flowers on her head, short thick legs set apart. Few details, lots of bare cream paper in the light parts. "
+        "Colours: dusky mauve purple and ochre yellow."),
+    "mon_climb_volt_eel": (1536, 1152,
+        "The Volt Eel: a long electric eel curving in an S through the air, a big blunt head with a grumpy face and a "
+        "wide mouth, a fin along its back, bright yellow lightning-stripe markings along a deep navy body, a few zigzag "
+        "sparks crackling round it. Colours: deep navy blue and bright yellow."),
+    "mon_climb_stormscale_drakeling": (1152, 1536,
+        "The Stormcrest Heron: a tall storm heron standing on two long thin legs set apart, a long curved neck, a big "
+        "head with a long sharp beak and a fierce eye, a crest of jagged yellow lightning-shaped feathers, folded wings. "
+        "Colours: slate blue and indigo feathers, a bright yellow crest and beak."),
+    "mon_climb_stormcoil": (1280, 1536,
+        "The Stormcoil: a huge storm serpent dragon, boss of the storm, coiled upright in the air, drawn simply with a few "
+        "big round shapes: a big horned head with fierce eyes and an open roaring mouth, a thick coiled body, small fins, "
+        "big yellow lightning-bolt markings along deep navy scales, a few zigzag sparks. Few details, lots of bare cream "
+        "paper in the light parts. Colours: deep navy blue and bright yellow."),
+    # Climb 3 (Spire floors 21-30). Its wash is blue-grey: warm or dark strong colours, no blue-grey or pale blue creature.
+    "mon_climb_drift_wolf": (1536, 1152,
+        "The Drift Wolf: a lean snow wolf, a big head with sharp ears and a snarling muzzle, a thick ruff, a bushy tail, "
+        "standing on four long legs set apart with clear gaps between them. Pale cream fur on the belly and face, a dark "
+        "charcoal back and tail, a rust-red ruff. Colours: charcoal and rust red."),
+    "mon_climb_crag_ram": (1536, 1280,
+        "The Crag Ram: a stocky mountain ram with a big head and two huge curled horns, a shaggy coat, standing on four "
+        "sturdy legs set apart with clear gaps between them, head lowered to charge. Colours: warm rust brown and dark "
+        "umber, cream horns."),
+    "mon_climb_gust_sprite": (1536, 1152,
+        "The Gust Sprite: a small mischievous wind sprite, a round puffy head with a cheeky grin and big eyes, two tiny "
+        "arms, and below them a swirling tail of curling wind instead of legs, a few wind curls trailing behind. Colours: "
+        "warm coral orange and violet swirls on cream."),
+    "mon_climb_ember_salamander": (1536, 832,
+        "The Ember Salamander: a long low lizard salamander, a big round head with a wide grin, small flames flickering "
+        "along its back, a long curling tail, four short splayed legs set apart. Colours: vivid red-orange with black "
+        "spots, a yellow flame tip."),
+    "mon_climb_old_snowmaw": (1536, 1280,
+        "Old Snowmaw: a huge old shaggy snow beast, mid boss, like a bear crossed with a yeti, standing on four thick legs "
+        "set apart, drawn simply with a few big round shapes: a big head with a wide open maw and two long fangs, a thick "
+        "shaggy coat. Few details, lots of bare cream paper in the light parts. Colours: dark charcoal grey fur with cream "
+        "frosted tips, a crimson mouth."),
+    "mon_climb_glacier_golem": (1280, 1536,
+        "The Glacier Golem: a hulking golem, standing, a small head sunk between huge shoulders, two long heavy arms "
+        "reaching forward away from the body, two short thick legs set apart, its body of dark slate rock with big jagged "
+        "violet ice crystals growing out of its back and shoulders. Colours: dark charcoal rock and deep violet ice."),
+    "mon_climb_rime_acolyte": (1024, 1536,
+        "The Rime Acolyte: a small frost priest floating in a long robe that ends in a ragged hem with nothing below it, a "
+        "big hooded head with a pale stern face, one arm reaching forward holding a short staff topped with a violet ice "
+        "crystal. Colours: deep crimson robe with cream trim, a violet crystal."),
+    "mon_climb_vent_wyrmling": (1536, 1152,
+        "The Vent Tortoise: a stocky tortoise with a big head, its domed shell made of black volcanic rock plates with "
+        "bright orange cracks between them and two small vents puffing smoke on top, four sturdy legs set apart with "
+        "clear gaps between them. Colours: black-brown rock and vivid orange."),
+    "mon_climb_frostbinder": (1280, 1536,
+        "The Frostbinder: a tall frost sorcerer, boss of the peaks, floating in a long robe whose ragged hem ends in the "
+        "air, drawn simply with a few big round shapes: a big head with a pale cold face and a tall jagged crown of ice "
+        "shards, one long arm reaching forward holding a staff of ice. Few details, lots of bare cream paper in the light "
+        "parts. Colours: deep plum purple and gold, the ice cream-white."),
     "climb_mask_ranger": (1536, 1536,
         "A hawk mask: a blue hawk's face with a sharp hooked beak in the middle, swept-back feather tufts at the sides "
         "and fierce eye holes. Colours: bright sky blue and deep blue, a cream beak."),
@@ -155,9 +231,15 @@ CLIMB = {
 }
 
 
+# Creatures with no legs to stand on: the LEGLESS frame, and no reference sheet (with it a floater came out a person).
+FLOATING = {"mon_climb_volt_eel", "mon_climb_stormcoil", "mon_climb_gust_sprite", "mon_climb_rime_acolyte",
+            "mon_climb_frostbinder"}
+
+
 def prompt(key: str, ref: bool) -> str:
     w, h, subject = CLIMB[key]
-    frame = FACE if key.startswith("climb_mask_") else FLOAT if key == "mon_climb_spark_wisp" else BODY
+    frame = (FACE if key.startswith("climb_mask_") else FLOAT if key == "mon_climb_spark_wisp"
+             else LEGLESS if key in FLOATING else BODY)
     style = f"{INK} {REF}" if ref else INK
     return f"{RGBA_OPEN} {subject} {style} {frame} {RGBA_CLOSE}"
 
@@ -189,12 +271,15 @@ HERO = {
     "char_hero_ink_novice_robe_staff_ready": "char_hero_novice_robe_staff_ready",
     "wpn_ink_heartwood_staff": "wpn_heartwood_staff",
 }
-HERO_EDIT = ("Redraw this exact picture as a hand-drawn storybook illustration in ink and watercolour on white paper: a dark "
-             "brown-black brush ink outline that swells and thins, loose transparent watercolour washes inside the line that "
-             "stop a little short of it and pool darker along one side, white paper left bare as the light, flat, no "
-             "rendered shading, no smooth gradients, no glow, no white outline, no sticker border. Keep everything else "
-             "exactly the same: the same {what}, the same pose, the same proportions, the same size and the same position "
-             "in the picture, the same colours. Plain white background, no ground, no shadow.")
+# The first wording (4242-4243) kept the old rendered shading under a paper texture: too close to the old look.
+HERO_EDIT = ("Redraw this exact picture as a simple hand-drawn storybook illustration in ink and watercolour on white "
+             "paper: a bold dark brown-black brush ink outline round the whole figure and its main shapes, the line "
+             "swelling and thinning, a few ink lines for the folds; inside the line flat, loose, transparent watercolour "
+             "washes with almost no shading, stopping a little short of the line and pooling darker along one side, bare "
+             "white paper showing in the light parts of the face, hands and clothes. No rendered shading, no smooth "
+             "gradients, no glow, no white outline, no sticker border. Keep everything else exactly the same: the same "
+             "{what}, the same pose, the same proportions, the same size and the same position in the picture, the same "
+             "colours. Plain white background, no ground, no shadow.")
 HERO_WHAT = {
     "char_hero_ink_novice_robe": "boy with dark hair and a red headband, the purple robe with its rope belt, the brown boots",
     "char_hero_ink_novice_robe_staff_ready": "boy with dark hair and a red headband, the purple robe with its rope belt, "
@@ -341,25 +426,25 @@ def trimmed(img: Image.Image) -> Image.Image:
     return img.crop(box) if box else img
 
 
-def wash_tile(w: int, h: int) -> Image.Image:
-    tile = Image.new("RGB", (w, h), WASH)
+def wash_tile(w: int, h: int, wash: tuple = WASH) -> Image.Image:
+    tile = Image.new("RGB", (w, h), wash)
     rng = np.random.default_rng(3)
     d = ImageDraw.Draw(tile)
     for _ in range(40):
         x, y = rng.integers(0, w), rng.integers(0, h)
         r = rng.integers(20, 90)
-        c = tuple(int(v * rng.uniform(.9, 1.04)) for v in WASH)
+        c = tuple(int(v * rng.uniform(.9, 1.04)) for v in wash)
         d.ellipse((x - r, y - r // 2, x + r, y + r // 2), fill=c)
     return tile
 
 
-def sheet(out: Path, keys: list[str], cell: int = 300) -> None:
+def sheet(out: Path, keys: list[str], cell: int = 300, wash: tuple = WASH) -> None:
     rows = [(k, sorted((REDO / k).glob(f"{k}_s*.png"))) for k in keys]
     rows = [r for r in rows if r[1]]
     cols = max(len(t) for _, t in rows)
     pad, label = 10, 24
     W, H = pad + cols * (cell + pad), pad + len(rows) * (cell + label + pad)
-    im = wash_tile(W, H)
+    im = wash_tile(W, H, wash)
     d = ImageDraw.Draw(im)
     font = ImageFont.load_default()
     for r, (key, tries) in enumerate(rows):
@@ -407,7 +492,9 @@ def main() -> None:
     if not args:
         sys.exit(__doc__)
     cmd, rest = args[0], args[1:]
-    seeds, ref, first = 2, None, FIRST_SEED
+    seeds, ref, first, wash = 2, None, FIRST_SEED, WASH
+    if "--wash" in rest:
+        i = rest.index("--wash"); wash = WASHES[int(rest[i + 1])]; del rest[i:i + 2]
     if "--first" in rest:
         i = rest.index("--first"); first = int(rest[i + 1]); del rest[i:i + 2]
     if "--seeds" in rest:
@@ -417,7 +504,7 @@ def main() -> None:
     if cmd == "gen":
         gen(rest, seeds, ref, first)
     elif cmd == "sheet":
-        sheet(Path(rest[0]), rest[1:])
+        sheet(Path(rest[0]), rest[1:], wash=wash)
     elif cmd == "refsheet":
         refsheet(rest)
     elif cmd == "pick":
