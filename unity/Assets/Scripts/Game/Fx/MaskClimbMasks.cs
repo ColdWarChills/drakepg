@@ -68,6 +68,7 @@ namespace Drakepg
                         m.Cracks.Add(CrackLine(root,zig[i],zig[i+1],pass == 0 ? 10 : 4,pass == 0 ? 0xfff3dc : 0x1b1420,order+3+pass));
                 masks[k] = m;
             }
+            MakeFour();
             aimRing = new ClimbBox(bars,0,0,100,100,50);
             aimRing.usageHints = UsageHints.DynamicTransform;
             aimRing.style.display = DisplayStyle.None;
@@ -248,13 +249,14 @@ namespace Drakepg
                 }
                 MaskNumbers(m,Run.Masks[k]);
                 // Health: the bar sits still under the mask's home; the pale trail catches up after a hit.
-                float life = Mathf.Clamp01(Run.Masks[k]/(float)MaskFull);
+                float life = Mathf.Clamp01(Run.Masks[k]/(float)FullOf(k));
                 m.Trailing = life > m.Trailing ? life : Mathf.Max(life,m.Trailing-dt*.8f);
                 m.Bar.style.translate = new Translate(HudX(m.Home.x)-BarWidth*.5f,HudY(m.Home.y+MaskSide*.5f+4));
                 m.Life.style.width = (BarWidth-6)*life;
                 m.Trail.style.width = (BarWidth-6)*m.Trailing;
                 m.Bar.style.opacity = m.Shown*(1-.45f*m.Crack);
             }
+            StepFour(dt);
             AimRing();
             // The Necromancer's souls circle its mask, one pip a shot left.
             int souls = 0;

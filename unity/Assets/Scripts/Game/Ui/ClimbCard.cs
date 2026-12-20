@@ -10,7 +10,7 @@ namespace Drakepg
     // side, Frost ice shards bursting out from the middle. Flat cut paper, drawn in code.
     internal sealed class ClimbCard : VisualElement
     {
-        static readonly long[] Backs = { 0x0a2c44, 0x55101a, 0x260c46, 0x0f2e16, 0x2f2606, 0x1a2636 };
+        static readonly long[] Backs = { 0x0a2c44, 0x55101a, 0x260c46, 0x0f2e16, 0x2f2606, 0x1a2636, 0x2a2218, 0x0c2a24, 0x3a1206, 0x0e1a2e };
         int kind;
         public int Kind
         {
@@ -147,6 +147,54 @@ namespace Drakepg
                 Poly(0xa9d6f6, 1, 50, m - 6, 54, m, 50, m + 6, 46, m);
                 foreach (var (x, y) in new[] { (12f, 12f), (88f, 16f), (16f, H - 14), (86f, H - 18), (30f, m + 30), (72f, m - 32) })
                     Poly(0xe6f4ff, .8f, x, y - 2.5f, x + 2.5f, y, x, y + 2.5f, x - 2.5f, y);
+            }
+            else if (kind == Stone)
+            {
+                // A wall of cut stone, three rows, a green mend cross on the middle block.
+                float bh = (H - 16) / 3f;
+                for (int r = 0; r < 3; r++)
+                {
+                    float y0 = 8 + r * bh, off = r % 2 == 0 ? 0 : 24;
+                    for (float x0 = -24 + off; x0 < 100; x0 += 48)
+                    {
+                        float a0 = Mathf.Max(4, x0 + 2), a1 = Mathf.Min(96, x0 + 46);
+                        if (a1 - a0 < 8) continue;
+                        Poly(0x4a3f33, 1, a0, y0 + 2, a1, y0 + 2, a1, y0 + bh - 2, a0, y0 + bh - 2);
+                        Poly(r == 1 ? 0xc9b89a : 0xa8987c, 1, a0 + 2, y0 + 3, a1 - 2, y0 + 3, a1 - 4, y0 + bh - 6, a0 + 2, y0 + bh - 5);
+                    }
+                }
+                Poly(0x86e07c, 1, 46, m - 13, 54, m - 13, 54, m - 4, 63, m - 4, 63, m + 4, 54, m + 4, 54, m + 13, 46, m + 13, 46, m + 4, 37, m + 4, 37, m - 4, 46, m - 4);
+            }
+            else if (kind == Shell)
+            {
+                // A sea-green shell dome over the ground, its plates outlined, a pale rim.
+                Poly(0x0f3a30, 1, 6, m + 30, 14, m - 6, 32, m - 30, 50, m - 36, 68, m - 30, 86, m - 6, 94, m + 30);
+                Poly(0x2fa58a, 1, 11, m + 26, 18, m - 4, 34, m - 25, 50, m - 31, 66, m - 25, 82, m - 4, 89, m + 26);
+                Poly(0x8fe3c8, 1, 40, m - 16, 60, m - 16, 66, m + 2, 50, m + 14, 34, m + 2);
+                Poly(0x5cc4a8, 1, 20, m + 2, 32, m - 10, 36, m + 8, 26, m + 22, 14, m + 22);
+                Poly(0x5cc4a8, 1, 80, m + 2, 68, m - 10, 64, m + 8, 74, m + 22, 86, m + 22);
+                Poly(0xe8fff4, 1, 4, m + 28, 96, m + 28, 92, m + 36, 8, m + 36);
+            }
+            else if (kind == Ram)
+            {
+                // A curled horn driving left to right, speed streaks behind it.
+                foreach (var (y, w) in new[] { (m - 26f, 30f), (m, 40f), (m + 26f, 26f) })
+                    Line(0xff9a6a, .7f, 3, 4, y, 4 + w, y);
+                Poly(0x3a1308, 1, 30, m - 34, 70, m - 30, 94, m - 6, 92, m + 18, 74, m + 34, 52, m + 30, 62, m + 14, 70, m - 2, 58, m - 14, 34, m - 12);
+                Poly(0xd8602f, 1, 34, m - 29, 68, m - 25, 88, m - 5, 86, m + 15, 72, m + 28, 58, m + 26, 66, m + 13, 74, m - 3, 60, m - 19, 36, m - 17);
+                Poly(0xffd0b0, 1, 40, m - 26, 66, m - 22, 80, m - 8, 66, m - 12);
+            }
+            else if (kind == Fang)
+            {
+                // A bite: two rows of white fangs closing on the middle, dark steel jaws.
+                Poly(0x1d2f4a, 1, 4, 6, 96, 6, 96, m - 4, 4, m - 4);
+                Poly(0x1d2f4a, 1, 4, m + 4, 96, m + 4, 96, H - 6, 4, H - 6);
+                Poly(0x4e6f96, 1, 4, 6, 96, 6, 96, 14, 4, 14);
+                Poly(0x4e6f96, 1, 4, H - 14, 96, H - 14, 96, H - 6, 4, H - 6);
+                foreach (var x in new[] { 14f, 38f, 62f, 86f })
+                    Poly(0xf4f8ff, 1, x - 9, m - 6, x + 9, m - 6, x, m + (x == 38f || x == 62f ? 16 : 8));
+                foreach (var x in new[] { 26f, 50f, 74f })
+                    Poly(0xdfe8f5, 1, x - 8, m + 6, x + 8, m + 6, x, m - (x == 50f ? 14 : 8));
             }
             else
             {

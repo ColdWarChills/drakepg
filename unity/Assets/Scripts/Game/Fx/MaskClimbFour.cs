@@ -1,0 +1,242 @@
+using Drakepg.Rules;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static Drakepg.Rules.MaskClimb;
+using static Drakepg.ClimbMask;
+using Object = UnityEngine.Object;
+
+namespace Drakepg
+{
+    // Stone, Shell, Ram and Fang on the stage (2026-12-20), and what every mask is for: a small chip by each mask's health
+    // bar (its job's colour, its best group size), Shell's wards as a sea-green shell round the mask they guard, Ram's
+    // streak as a number on its mask that fades as the streak runs out, Stone's mend as a green pulse on the mask it
+    // mends. Their shots and pair or triple payoffs reuse the climb's cut-paper pieces (all in the baked pack). Drawing only.
+    public sealed partial class MaskClimbScreen
+    {
+        static readonly long[] Rubble = { 0xc9b89a, 0x8a7a66, 0x4a3f33, 0x2a241c };
+        static readonly long[] ShellBits = { 0x8fe3c8, 0x2fa58a, 0xe8fff4, 0x0f3a30 };
+        static readonly long[] Rust = { 0xff8a5c, 0xc8552e, 0xffd0b0, 0x3a1308 };
+        static readonly long[] Steel = { 0xdfe8f5, 0x8fb4e8, 0x4e6f96, 0x1d2f4a };
+
+        /// <summary>The job's colour: Tank steel blue, Physical rust, Magic violet.</summary>
+        internal static long JobTint(Job j) => j == Job.Tank ? 0x3f6f96 : j == Job.Physical ? 0xa8502a : 0x6e4cc0;
+
+        readonly Transform[] wardShells = new Transform[Kinds];
+        readonly SpriteRenderer[][] wardParts = new SpriteRenderer[Kinds][];
+        readonly VisualElement[] jobChips = new VisualElement[Kinds];
+        Label streakLabel;
+        int shownStreak = -1;
+
+        /// <summary>The body of a Stone, Shell, Ram or Fang shot.</summary>
+        static void FourShotPiece(Transform root,int kind)
+        {
+            if (kind == Stone)
+            {
+                // A tumbling rock: a dark under-shard and a lit one.
+                Piece(root,"shard",0x3a3128,-4,-4,2.1f,2.1f,3);
+                Piece(root,"shard",0xb7a688,0,0,1.75f,1.75f,4);
+            }
+            else if (kind == Shell)
+            {
+                // A sea-green shell plate, like the guard's but small.
+                Piece(root,"crescent_rim",0xe8fff4,0,0,.9f,1.4f,3);
+                Piece(root,"crescent",0x2fa58a,0,0,.9f,1.4f,4);
+                Piece(root,"crescent_core",0xb8f5e0,0,0,.9f,1.4f,5);
+            }
+            else if (kind == Ram)
+            {
+                // A horn's curl driving forward.
+                Piece(root,"crescent_rim",0x3a1308,0,0,1.2f,1.3f,3);
+                Piece(root,"crescent",0xd8602f,0,0,1.2f,1.3f,4);
+                Piece(root,"crescent_core",0xffd0b0,0,0,1.2f,1.3f,5);
+            }
+            else
+            {
+                // Two fangs, one high, one low.
+                Piece(root,"ray_rim",0x1d2f4a,-18,12,.8f,1.6f,3);
+                Piece(root,"ray",0xe8f0fa,-18,12,.8f,1.6f,4);
+                Piece(root,"ray_rim",0x1d2f4a,-18,-12,.8f,1.6f,3);
+                Piece(root,"ray",0xe8f0fa,-18,-12,.8f,1.6f,4);
+            }
+        }
+
+        void FourPayoff(int kind,float x,float y,bool big)
+        {
+            if (kind == Stone)
+            {
+                // Rock falls on it: dust off the ledge and a heavy thump.
+                Fx.Dust(World,x,hitFloor,big ? 6 : 4);
+                Fx.Shockwave(World,x,hitFloor-8,0x8a7a66,big ? 2.4f : 1.7f,.22f);
+                Shed(x,y-40,big ? 12 : 7,300,520,Rubble,true,hitFloor);
+                GameRoot.I.Kick(0,big ? 4 : 2.5f);
+                Sfx.Play("quake",big ? .95f : 1.1f);
+            }
+            else if (kind == Shell)
+            {
+                Fx.Shockwave(World,x,y,0x4fd8b4,big ? 2.2f : 1.6f,.8f);
+                Bloom(x,y,Fx.Tex.Soft,0x8fe3c8,.6f,big ? 260 : 180,big ? 260 : 180,.3f,1.3f,Fx.OrderFx-2);
+                Shed(x,y,big ? 9 : 5,320,480,ShellBits);
+                Sfx.Play("block",big ? .9f : 1.05f);
+            }
+            else if (kind == Ram)
+            {
+                Fx.SpeedLines(World,x,y,hitOut.x >= 0 ? 1 : -1,0xffb08a);
+                Fx.Shockwave(World,x,y,0xff7a45,big ? 2.3f : 1.7f,.8f);
+                Fx.Dust(World,x,hitFloor,big ? 5 : 3);
+                Shed(x,y,big ? 10 : 6,520,420,Rust);
+                Sfx.Play("thud",big ? .85f : 1);
+            }
+            else
+            {
+                // Claw marks across it, twice for a triple.
+                Fx.ClawMarks(World,x,y,1,0xdfe8f5);
+                if (big) Anim.After(.08f,() => { if (World != null) Fx.ClawMarks(World,x+14,y+10,1,0x9cc0ee); });
+                Fx.HitSparks(World,x,y,false,big,Steel);
+                Shed(x,y,big ? 9 : 5,420,460,Steel);
+                Sfx.Play("slash",big ? .9f : 1.05f);
+            }
+        }
+
+        /// <summary>Warded (a ward took a swing) and Shove (Ram shoved a monster). False for any other effect.</summary>
+        bool ReactFour(Effect effect,Foe e,int amount,Actor a,float x,float y)
+        {
+            if (effect == Effect.Warded)
+            {
+                // The shell on the mask takes the blow and cracks off.
+                var at = MaskAt(amount);
+                if (a != null) a.Strike = 1;
+                Fx.Deflect(World,at.x,at.y,hitOut.x >= 0 ? 1 : -1,0x7ff0d0);
+                Fx.Shockwave(World,at.x,at.y,0x4fd8b4,1.4f,.9f);
+                Shed(at.x,at.y,8,380,420,ShellBits,false);
+                var m = amount >= 0 && amount < Kinds ? masks[amount] : null;
+                if (m != null) { m.Kick.Speed -= 360; m.Pop.Speed += 2; }
+                KickAlong(5,-2);
+                Stamp("WARDED",Design.Hex(0x9ff5dc),58,null,.4f);
+                Sfx.Play("block",.95f);
+                return true;
+            }
+            if (effect == Effect.Shove)
+            {
+                // Ram drives it back: speed lines, a rust ring, and from two in a row the streak's count.
+                Fx.SpeedLines(World,x,y,hitOut.x >= 0 ? 1 : -1,0xffb08a);
+                Fx.Shockwave(World,x,y,0xff7a45,1.2f+.2f*amount,.8f);
+                Fx.Dust(World,x,hitFloor,2+amount);
+                Shed(x,y,3+2*amount,520,360,Rust);
+                HitBody(a,e,10*amount);
+                KickAlong(4+2*amount,-1);
+                if (amount >= 2) StampLine($"RAM x{amount}");
+                Sfx.Play("thud",1.15f-.06f*amount);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Mend (Stone) and Ward (Shell): events on a mask, with no monster.</summary>
+        void ReactMask(Effect effect,int amount)
+        {
+            if (effect == Effect.Mend)
+            {
+                int kind = amount % 16;
+                var m = kind >= 0 && kind < Kinds ? masks[kind] : null;
+                if (m == null) return;
+                // A green pulse; the bar's own "+N" says how much.
+                Fx.Shockwave(World,m.At.x,m.At.y,0x86e07c,.9f,.7f);
+                Bloom(m.At.x,m.At.y,Fx.Tex.Soft,0x9cf08e,.55f,MaskSide*1.6f,MaskSide*1.5f,.45f,1.2f,Fx.OrderFx-2);
+                Shed(m.At.x,m.At.y+30,5,0,380,Rubble,false);
+                m.Pop.Speed += 2.4f;
+                Sfx.Play("heal",1.1f);
+            }
+            else if (effect == Effect.Ward)
+            {
+                var m = amount >= 0 && amount < Kinds ? masks[amount] : null;
+                if (m == null) return;
+                Fx.Shockwave(World,m.At.x,m.At.y,0x4fd8b4,1.1f,.8f);
+                m.Pop.Speed += 3;
+                Sfx.Play("block",1.3f);
+            }
+        }
+
+        void MakeFour()
+        {
+            for (int slot = 0; slot < 3; slot++)
+            {
+                int k = Run.Worn[slot];
+                var m = masks[k];
+                if (m == null) continue;
+                // The shell: two plates closing round the mask, shown while it holds a ward.
+                var shell = new GameObject("ward shell").transform;
+                shell.SetParent(m.Root,false);
+                var parts = new System.Collections.Generic.List<SpriteRenderer>();
+                foreach (int side in new[] { 1,-1 })
+                {
+                    var half = new GameObject("ward half").transform;
+                    half.SetParent(shell,false);
+                    half.localRotation = Quaternion.Euler(0,0,side > 0 ? 0 : 180);
+                    half.localPosition = new Vector3(side*MaskSide*.44f,0,0)/Design.PixelsPerUnit;
+                    parts.Add(Piece(half,"crescent_rim",0xe8fff4,0,0,.75f,2.1f,0).GetComponent<SpriteRenderer>());
+                    parts.Add(Piece(half,"crescent",0x2fa58a,0,0,.75f,2.1f,0).GetComponent<SpriteRenderer>());
+                    parts.Add(Piece(half,"crescent_core",0xb8f5e0,0,0,.75f,2.1f,0).GetComponent<SpriteRenderer>());
+                }
+                int order = view.MaskOrder(slot)+6;
+                for (int i = 0; i < parts.Count; i++) parts[i].sortingOrder = order+i%3;
+                shell.gameObject.SetActive(false);
+                wardShells[k] = shell;
+                wardParts[k] = parts.ToArray();
+                // The job and best size chip, left of the health bar.
+                var chip = jobChips[k] = Ui.Rect(bars,0,0,28,16,Design.Hex(JobTint(JobOf[k])),5,1,Design.Hex(0xffefd0));
+                chip.usageHints = UsageHints.DynamicTransform;
+                chip.pickingMode = PickingMode.Ignore;
+                Fonts.Heavy(Ui.Text(chip,13,7,"x"+BestOf[k],12,Design.Hex(0xfff4dc),true,.5f,.5f));
+            }
+            if (masks[Ram] != null)
+            {
+                streakLabel = Ui.Text(bars,0,0,"",24,Design.Hex(0xffb08a),true,.5f,.5f,stroke:true);
+                Fonts.Heavy(streakLabel);
+                streakLabel.usageHints = UsageHints.DynamicTransform;
+                streakLabel.pickingMode = PickingMode.Ignore;
+            }
+        }
+
+        void StepFour(float dt)
+        {
+            for (int slot = 0; slot < 3; slot++)
+            {
+                int k = Run.Worn[slot];
+                var m = masks[k];
+                if (m == null) continue;
+                var shell = wardShells[k];
+                int wards = Run.Wards[k];
+                if (shell != null)
+                {
+                    bool on = wards > 0 && !Run.Broken(k);
+                    if (shell.gameObject.activeSelf != on) shell.gameObject.SetActive(on);
+                    if (on)
+                    {
+                        // A second ward thickens it; it breathes a little.
+                        float k0 = (1+.04f*Mathf.Sin(maskClock*3+m.Phase))*(wards > 1 ? 1.12f : 1);
+                        shell.localScale = new Vector3(k0,k0,1);
+                        float a = (.85f+.15f*Mathf.Sin(maskClock*4))*m.Shown;
+                        foreach (var r in wardParts[k]) { var c = r.color; c.a = a; r.color = c; }
+                    }
+                }
+                var chip = jobChips[k];
+                if (chip != null)
+                {
+                    chip.style.translate = new Translate(HudX(m.Home.x)-BarWidth*.5f-32,HudY(m.Home.y+MaskSide*.5f+2));
+                    chip.style.opacity = m.Shown*(1-.45f*m.Crack);
+                }
+            }
+            if (streakLabel != null)
+            {
+                var m = masks[Ram];
+                int n = Run.Streak;
+                if (n != shownStreak) { shownStreak = n; streakLabel.text = n >= 2 ? n+" in a row" : ""; }
+                float left = Run.StreakLeft/StreakTime;
+                streakLabel.style.opacity = n >= 2 ? Mathf.Clamp01(left*1.6f)*m.Shown : 0;
+                float pop = 1+.25f*Mathf.Clamp01((left-.85f)/.15f);
+                streakLabel.style.scale = new Scale(new Vector3(pop,pop,1));
+                streakLabel.style.translate = new Translate(HudX(m.At.x+MaskSide*.46f),HudY(m.At.y-MaskSide*.42f));
+            }
+        }
+    }
+}

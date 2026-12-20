@@ -176,7 +176,10 @@ namespace Drakepg
             if (artJob != null) FinishArt();
             GiveSpots();
             view.Step(dt);
-            foreach (var ev in Run.Events) React(ev.effect,ev.foe,ev.amount);
+            // Mask events (Stone's mend, Shell's ward) have no monster.
+            foreach (var ev in Run.Events)
+                if (ev.foe == null) ReactMask(ev.effect,ev.amount);
+                else React(ev.effect,ev.foe,ev.amount);
             Run.Events.Clear();
             bool steered = Steered;
             foreach (var number in numbers)

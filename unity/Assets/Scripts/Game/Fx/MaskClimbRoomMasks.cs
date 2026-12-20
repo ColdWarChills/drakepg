@@ -40,6 +40,8 @@ namespace Drakepg
         {
             new Vector2(332, 452), new Vector2(150, 522), new Vector2(286, 642),
             new Vector2(904, 466), new Vector2(1112, 562), new Vector2(962, 662),
+            // Stone and Shell, the two that guard, stand together back and front of middle; Ram front right; Fang front left.
+            new Vector2(480, 460), new Vector2(470, 690), new Vector2(1200, 690), new Vector2(120, 690),
         };
 
         readonly Stand[] stands = new Stand[Kinds];

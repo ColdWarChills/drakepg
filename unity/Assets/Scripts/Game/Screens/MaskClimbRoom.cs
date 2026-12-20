@@ -305,7 +305,7 @@ namespace Drakepg
             for (int k = 0; k < Kinds; k++)
             {
                 bool owned = P.Owns(k), on = worn.Contains(k);
-                standNotes[k].text = owned ? "" : "Beat " + ClimbStore.BossName(PrizeTier(k));
+                standNotes[k].text = owned ? "" : PrizeTier(k) > 0 ? "Beat " + ClimbStore.BossName(PrizeTier(k)) : "Not won yet";
                 standNames[k].text = on ? Names[k] + "  ·  worn" : Names[k];
             }
             for (int i = 0; i < 3; i++)
@@ -367,7 +367,7 @@ namespace Drakepg
             if (kind < 0) return;
             bool owned = P.Owns(kind), on = worn.Contains(kind);
             const float W = 400, Pad = 22, WordsW = 300;
-            float y = 114;
+            float y = 150;
             var tops = new float[4];
             for (int i = 0; i < 4; i++)
             {
@@ -395,10 +395,18 @@ namespace Drakepg
             if (!owned) face.style.opacity = .35f;
             var name = Ui.Text(card, 116, 44, Names[kind], 32, Design.Hex(Darks[kind]), false, 0, .5f);
             Fonts.Title(name);
-            string state = !owned ? "Beat " + ClimbStore.BossName(PrizeTier(kind)) + " to win it"
+            string state = !owned ? (PrizeTier(kind) > 0 ? "Beat " + ClimbStore.BossName(PrizeTier(kind)) + " to win it" : "Not won in a climb yet")
                 : on ? (worn.IndexOf(kind) == 0 ? "Worn  ·  first, it opens the row" : "Worn")
                 : "On its stand";
             Ui.Text(card, 117, 80, state, 15, owned ? ink : Graphite, true, 0, .5f);
+            // What it is for: its job and its best group size, two small badges and one plain line.
+            var job = new ClimbBox(card, Pad, 106, 78, 22, 7);
+            job.Set(Design.Hex(MaskClimbScreen.JobTint(MaskClimb.JobOf[kind]), owned ? 1 : .5f), Color.clear, 0);
+            Fonts.Heavy(Ui.Text(job, 39, 11, ClimbBook.JobName(MaskClimb.JobOf[kind]), 13, Cream, true, .5f, .5f));
+            var best = new ClimbBox(card, Pad + 86, 106, 40, 22, 7);
+            best.Set(Color.clear, new Color(ink.r, ink.g, ink.b, owned ? .8f : .4f), 1.5f);
+            Fonts.Heavy(Ui.Text(best, 20, 11, "x" + MaskClimb.BestOf[kind], 13, ink, true, .5f, .5f));
+            Ui.Text(card, Pad + 136, 117, ClimbBook.BestWords(kind), 14, Color.Lerp(ink, Graphite, .3f), false, 0, .5f, W - Pad - 150);
             for (int i = 0; i < 4; i++)
             {
                 var badge = new ClimbBox(card, Pad, tops[i] + 1, 34, 20, 6);

@@ -24,19 +24,23 @@ namespace Drakepg
 
         static long[] BitsOf(int kind) => kind switch
         {
-            Bow => Ice, Fire => Embers, Dead => Souls, Thorn => Leaves, Storm => Sparks, _ => Ice
+            Bow => Ice, Fire => Embers, Dead => Souls, Thorn => Leaves, Storm => Sparks, Frost => Ice,
+            Stone => Rubble, Shell => ShellBits, Ram => Rust, Fang => Steel, _ => Ice
         };
 
         static long ShotTint(int kind) => kind switch
         {
-            Bow => 0x48d2ff, Fire => 0xff5a24, Dead => 0x9a6bff, Thorn => 0x5fd04a, Storm => 0xffd23c, _ => 0xd8f2ff
+            Bow => 0x48d2ff, Fire => 0xff5a24, Dead => 0x9a6bff, Thorn => 0x5fd04a, Storm => 0xffd23c, Frost => 0xd8f2ff,
+            Stone => 0xc9b89a, Shell => 0x4fd8b4, Ram => 0xff7a45, Fang => 0x9cc0ee, _ => 0xd8f2ff
         };
 
         /// <summary>The cast's whoosh, and the second sound of a pair or triple.</summary>
         static (string first, string group) CastSounds(int kind) => kind switch
         {
             Bow => ("whoosh", "glint"), Fire => ("swish", "burn"), Dead => ("swish", "debuff"),
-            Thorn => ("slash", "rip"), Storm => ("whoosh", "zap"), _ => ("swish", "freeze")
+            Thorn => ("slash", "rip"), Storm => ("whoosh", "zap"), Frost => ("swish", "freeze"),
+            Stone => ("thud", "quake"), Shell => ("swish", "block"), Ram => ("dash", "thud"), Fang => ("slash", "slash"),
+            _ => ("swish", "freeze")
         };
 
         /// <summary>The body of a Thorn, Storm or Frost shot.</summary>
@@ -55,11 +59,12 @@ namespace Drakepg
                 Piece(root,"zap_rim",0xffb020,-62,0,.72f,.9f,3);
                 Piece(root,"zap",0xfffbe6,-62,0,.72f,.9f,4);
             }
-            else
+            else if (kind == Frost)
             {
                 // An ice shard.
                 Piece(root,"shard",0xffffff,0,0,1.7f,1.7f,4);
             }
+            else FourShotPiece(root,kind);
         }
 
         /// <summary>A Thorn, Storm or Frost gift rides along a shot in its own colour.</summary>
@@ -73,7 +78,8 @@ namespace Drakepg
         {
             if (kind == Thorn) BramblePayoff(x,big);
             else if (kind == Storm) ThunderPayoff(x,y,big);
-            else FrostPayoff(x,y,big);
+            else if (kind == Frost) FrostPayoff(x,y,big);
+            else FourPayoff(kind,x,y,big);
         }
 
         // --- Payoffs ---
@@ -206,6 +212,7 @@ namespace Drakepg
         /// <summary>Burst, Bolt, Arc, Stun and Shatter. Returns false for any other effect.</summary>
         bool ReactNew(Effect effect,Foe e,int amount,Actor a,float x,float y)
         {
+            if (ReactFour(effect,e,amount,a,x,y)) return true;
             switch (effect)
             {
                 case Effect.Burst:

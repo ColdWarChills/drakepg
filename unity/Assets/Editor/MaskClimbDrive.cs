@@ -492,6 +492,8 @@ namespace Drakepg.EditorTools
                     Arm("chill",chilled>=3,0);
                     Arm("frozen",frozen,3);
                     Arm("shatter",New(MaskClimb.Effect.Shatter),2);
+                    // Stone, Shell, Ram and Fang: a shove, a warded swing or a mend on screen.
+                    Arm("four",New(MaskClimb.Effect.Shove) || New(MaskClimb.Effect.Warded),3);
                     Arm("ally",c.Allies.Count>=1 && fight,4);
                     Arm("allies",c.Allies.Count>=2 && fight,4);
                     bool triple=false;
@@ -769,6 +771,58 @@ namespace Drakepg.EditorTools
                 GameRoot.I.Go(new TitleScreen(),0);
                 yield return Frames(10);
                 Status="Room: "+log;
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                if (GameRoot.I.Screen is MaskClimbRoom) GameRoot.I.Go(new TitleScreen(),0);
+                ClimbStore.Use(null);
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+            }
+        }
+
+        /// <summary>
+        /// The room with all ten masks open on a test progress file (`room_ten.jpg`), then Fang's card (`card.jpg`), at a
+        /// fixed 60 fps. Leaves on the title.
+        /// </summary>
+        public static string Ten(string folder)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(TenLoop(folder));
+            return Status;
+        }
+
+        static IEnumerator TenLoop(string folder)
+        {
+            active=true;
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=ProgressFile(folder);
+            IEnumerator Until(Func<bool> done,int most) { for (int i=0;i<most && !done();i++) yield return new WaitForEndOfFrame(); }
+            try
+            {
+                Time.captureFramerate=60;
+                if (File.Exists(file)) File.Delete(file);
+                ClimbStore.Use(file);
+                var room=new MaskClimbRoom();
+                GameRoot.I.Go(room,0);
+                yield return Until(() => room.Settled,1200);
+                room.OpenAll();
+                yield return Frames(30);
+                yield return Until(() => room.Settled,900);
+                yield return Frames(20);
+                File.WriteAllBytes(Path.Combine(folder,"room_ten.jpg"),Grab(rt,buffer));
+                room.Show(MaskClimb.Fang);
+                yield return Frames(6);
+                File.WriteAllBytes(Path.Combine(folder,"card.jpg"),Grab(rt,buffer));
+                room.Hide();
+                Status=$"Ten: owned {string.Join(",",ClimbStore.Progress.Owned)}";
+                GameRoot.I.Go(new TitleScreen(),0);
+                yield return Frames(10);
             }
             finally
             {

@@ -8,8 +8,8 @@ namespace Drakepg
     internal sealed class ClimbMask : VisualElement
     {
         // Per mask id (Ranger, Fire, Necromancer, Thorn, Storm, Frost): its light colour, its dark, its name.
-        public static readonly long[] Tints = { 0x62dcff, 0xff956b, 0xc3acff, 0x8ade5e, 0xffd23c, 0xeaf4ff };
-        public static readonly long[] Darks = { 0x0f4a63, 0x932f32, 0x503472, 0x2c5a22, 0x6e5210, 0x4f5f70 };
+        public static readonly long[] Tints = { 0x62dcff, 0xff956b, 0xc3acff, 0x8ade5e, 0xffd23c, 0xeaf4ff, 0xd6c6a8, 0x5fe0bc, 0xff7a4a, 0x9cc0ee };
+        public static readonly long[] Darks = { 0x0f4a63, 0x932f32, 0x503472, 0x2c5a22, 0x6e5210, 0x4f5f70, 0x5a4a38, 0x1a5a4a, 0x7a2a14, 0x23385a };
         public static readonly string[] Names = Drakepg.Rules.ClimbBook.MaskNames;
         int kind;
         bool painted;
@@ -123,6 +123,51 @@ namespace Drakepg
                     Paper(0x9fe8ff,s, 8,52, 22,48, 18,55, 10,56);
                     Paper(0xb9a8ff,s, 0,26, 6,34, 0,42);
                     Paper(0x1d3550,s, 0,80, 8,79, 0,84);
+                }
+                else if (kind == Stone)
+                {
+                    // A carved block of grey-brown rock: a heavy brow, slot eyes, a crack, a moss stone on the forehead.
+                    Paper(bone,s, 0,96, 30,92, 44,74, 48,40, 40,10, 0,6);
+                    Paper(lit?0xb8a88c:0x7d6c56,s, 0,91, 27,87, 40,71, 43,40, 36,14, 0,11);
+                    Paper(lit?0xd8cbb0:0xa08e74,s, 0,40, 30,34, 38,44, 0,50);
+                    Paper(0x3a3128,s, 6,56, 28,52, 26,62, 8,64);
+                    Paper(0x3a3128,s, 20,18, 33,29, 27,31);
+                    Paper(ink,s, 0,77, 15,77, 15,82, 0,82);
+                    Paper(0x86e07c,s, 0,20, 5,28, 0,35);
+                }
+                else if (kind == Shell)
+                {
+                    // A sea-green turtle shell face, cut in plates, with a small beak.
+                    Paper(bone,s, 0,97, 30,88, 47,62, 48,30, 30,8, 0,3);
+                    Paper(lit?0x3fc6a0:0x1f8a70,s, 0,92, 27,84, 42,60, 43,31, 27,12, 0,8);
+                    Paper(lit?0x9ff0d8:0x5cc4a8,s, 0,14, 16,22, 16,40, 0,46);
+                    Paper(lit?0x7fe0c4:0x3fa88c,s, 20,24, 36,32, 36,47, 20,43);
+                    Paper(0x0f3a30,s, 4,58, 26,52, 24,62, 8,65);
+                    Paper(0xe8fff4,s, 10,57, 20,55, 17,60);
+                    Paper(0x0f3a30,s, 0,77, 10,75, 0,85);
+                }
+                else if (kind == Ram)
+                {
+                    // A rust-red ram: a long face and a pale horn curling out of each side.
+                    Paper(bone,s, 0,96, 18,90, 30,60, 52,62, 56,40, 44,16, 22,14, 0,10);
+                    Paper(lit?0xe0663a:0xa8401e,s, 0,91, 16,86, 26,58, 30,30, 20,18, 0,15);
+                    Paper(lit?0xffd0b0:0xd89a70,s, 30,58, 49,58, 52,40, 42,22, 26,20, 32,32, 40,36, 40,48, 32,50);
+                    Paper(ink,s, 4,50, 22,44, 20,54, 8,56);
+                    Paper(0xffd0b0,s, 10,50, 18,48, 15,52);
+                    Paper(ink,s, 0,81, 8,79, 0,88);
+                    Paper(gold,s, 0,20, 5,30, 0,38);
+                }
+                else if (kind == Fang)
+                {
+                    // A steel-blue wolf: tall ears, a pale muzzle, gold eyes and bared fangs.
+                    Paper(bone,s, 0,97, 22,90, 40,66, 48,40, 46,2, 30,22, 0,18);
+                    Paper(lit?0x5e86b8:0x34547e,s, 0,92, 20,86, 36,64, 43,40, 42,10, 29,28, 0,24);
+                    Paper(lit?0xdfe8f5:0xa9bcd6,s, 0,64, 22,64, 18,84, 0,90);
+                    Paper(ink,s, 4,48, 26,40, 24,52, 8,54);
+                    Paper(0xffd23c,s, 10,47, 20,44, 18,49);
+                    Paper(0x1d2f4a,s, 0,73, 18,71, 14,80, 0,82);
+                    Paper(0xffffff,s, 5,73, 10,73, 8,81);
+                    Paper(0xffffff,s, 13,72, 16,72, 15,78);
                 }
                 else
                 {
