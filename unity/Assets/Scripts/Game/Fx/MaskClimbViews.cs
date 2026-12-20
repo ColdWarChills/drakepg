@@ -187,8 +187,9 @@ namespace Drakepg
             }
             // The paper look starts a fresh sheet in this view: paint round the hero and the monsters, nothing of the last.
             RepaintPaper(!paperOpened);
-            // The zooming camera starts wide on the bare page and eases in as the place paints in.
-            if (Steered) CamWide();
+            // The zooming camera starts at the fixed view's framing and follows the fight from there (later floors open
+            // wide: it eases out behind the cards).
+            if (Steered) CamStart();
         }
 
         /// <summary>Four small buttons under the slow meter, and F1 to F4.</summary>

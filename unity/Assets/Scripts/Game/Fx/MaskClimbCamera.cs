@@ -7,8 +7,9 @@ namespace Drakepg
 {
     // The zooming camera of the all-around view (2026-12-20, F6): it pulls out while monsters are far or many and eases in
     // when the fight is close, so the hero, his masks and the hits are big. A boss on its way in pulls it out. The mouse
-    // wheel zooms by hand; three seconds after the last turn the camera takes over again. A new floor starts wide on the
-    // bare page (eased out behind the cards) and eases in as the place paints in.
+    // wheel zooms by hand; three seconds after the last turn the camera takes over again. Floor 1 starts at the fixed
+    // view's framing (the masks room hands the hero over there); every later floor starts wide on the bare page (eased
+    // out behind the cards) and eases in as the place paints in.
     //
     // How: only the camera moves (its zoom round the view's fixed centre). The paint, the pencil and the flecks are laid in
     // stage space, so they stay where they were put; the room and the paint sheet are made big enough for the widest
@@ -53,10 +54,11 @@ namespace Drakepg
             if (World != null && hero != null) ApplyView();
         }
 
-        /// <summary>Wide at once: the start of the climb, a switched view.</summary>
-        void CamWide()
+        /// <summary>The fixed view's framing at once (the start of the climb, which the masks room hands over at that
+        /// framing, or a switched view); the camera takes it from there.</summary>
+        void CamStart()
         {
-            camZoom = camGoal = Wide;
+            camZoom = camGoal = view.Zoom;
             camSpeed = camWait = handLeft = 0;
             view.Cam = camZoom/view.Zoom;
             GameRoot.I.ViewNow(view.Centre.x,view.Centre.y,camZoom);
@@ -114,9 +116,9 @@ namespace Drakepg
             bool boss = false;
             foreach (var e in Run.Pack)
             {
-                if (e.Boss && e.X > Gate) boss = true;
                 // Only those on the stage: the rest of a wave still queued far out would keep it wide all fight.
                 if (!e.Visible || !actors.TryGetValue(e,out var a) || a.Fig == null) continue;
+                if (e.Boss && e.X > Gate) boss = true;
                 if (near && e.X > Gate+150) continue;
                 var f = a.Fig.Feet;
                 // Its feet, and over its head the bar and words.
