@@ -561,11 +561,13 @@ namespace Drakepg
                 a.Status.style.top=charge ? -19 : -15;
             }
             a.Status.style.fontSize = charge ? 19 : 15;
-            // On paper the words are ink with a cream edge, so they read on bare paper and on paint alike.
-            a.Status.style.color = PaperLook ? (e.AtCrest || e.InReach ? Design.Hex(0x9a4f0c) : Design.Hex(0x2b1a0c))
+            // On paper the loose words are ink with a cream edge, so they read on bare paper and on paint alike; the boxed
+            // CHARGE keeps today's colours on its dark box.
+            bool ink = PaperLook && !charge;
+            a.Status.style.color = ink ? (e.AtCrest || e.InReach ? Design.Hex(0x9a4f0c) : Design.Hex(0x2b1a0c))
                 : e.AtCrest || e.InReach ? Brass : Cream;
-            a.Status.style.unityTextOutlineWidth = PaperLook ? .32f : .26f;
-            a.Status.style.unityTextOutlineColor = PaperLook ? PaperCream : Ink;
+            a.Status.style.unityTextOutlineWidth = ink ? .32f : .26f;
+            a.Status.style.unityTextOutlineColor = ink ? PaperCream : Ink;
         }
 
         void React(Effect effect,Foe e,int amount)

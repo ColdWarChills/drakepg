@@ -724,7 +724,7 @@ namespace Drakepg.EditorTools
                 MaskClimbScreen s=null;
                 int frame=0, last=0;
                 foreach (int n in at) last=Mathf.Max(last,n);
-                bool crowd=!events, charge=!events, hitTaken=!events, floorTaken=!events;
+                bool crowd=!events, charge=!events, hitTaken=!events, floorTaken=!events, floor3Taken=!events;
                 float next=0, since=0, floorSince=0;
                 int hits=-1, hitWait=-1, lastFloor=1;
                 for (int tick=0;tick<60*300;tick++)
@@ -756,8 +756,10 @@ namespace Drakepg.EditorTools
                     if (c.Floor!=lastFloor) { lastFloor=c.Floor; floorSince=0; }
                     floorSince+=Time.deltaTime;
                     if (save==null && !floorTaken && c.Floor==2 && fight && floorSince>.35f) { floorTaken=true; save="floor2"; }
+                    // Climb 1's floor 3 is another room (the fen): the paper's fresh sheet over a rebuilt stage.
+                    if (save==null && !floor3Taken && c.Floor==3 && fight && floorSince>.35f) { floor3Taken=true; save="floor3"; }
                     if (save!=null) { File.WriteAllBytes(Path.Combine(folder,$"{name}_{save}.jpg"),Grab(rt,buffer)); taken.Add(save); }
-                    if (frame>=last && crowd && charge && hitTaken && floorTaken) break;
+                    if (frame>=last && crowd && charge && hitTaken && floorTaken && floor3Taken) break;
                     if (c.State==MaskClimb.Phase.Choosing) { if (s.Cards) s.Choose(c.Worn[c.Floor%3]); }
                     else if (c.State==MaskClimb.Phase.Won || c.State==MaskClimb.Phase.Lost) break;
                     else if (since>.9f) Bot(s,c,ref next);

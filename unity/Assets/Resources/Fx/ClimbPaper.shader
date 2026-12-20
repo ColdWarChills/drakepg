@@ -29,7 +29,7 @@ Shader "Drakepg/ClimbPaper"
         _PoolDark ("Pooled edge darkness", Float) = 0.74
         _Opacity ("Paint opacity", Float) = 0.97
         _EdgeGain ("Pencil contour gain", Float) = 12
-        _BoilAmp ("Boil jitter (design px)", Float) = 9
+        _BoilAmp ("Boil jitter (design px)", Float) = 3
     }
     SubShader
     {
