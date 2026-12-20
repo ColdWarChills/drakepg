@@ -242,7 +242,8 @@ namespace Drakepg.Rules
             }
             bag = new int[Slots];
             for (int i = 0; i < Slots; i++) bag[i] = worn[i % 3];
-            foreach (int k in worn) Masks[k] = FullOf(k);
+            StartLevels();
+            foreach (int k in worn) Masks[k] = Full(k);
             BeginFloor();
         }
 
@@ -258,7 +259,8 @@ namespace Drakepg.Rules
         {
             Floor++;
             State = Phase.Waiting;
-            Focus = MaxFocus;
+            Focus = FocusMax;
+            PicksLeft = PicksFor(Floor);
             before += elapsed;
             pending = elapsed = 0;
             Guard = Rest = Break = draw = 0;
@@ -303,9 +305,12 @@ namespace Drakepg.Rules
         public bool Choose(int kind)
         {
             if (State != Phase.Choosing || kind < Bow || kind >= Kinds || !Wears(kind)) return false;
-            Levels[kind]++;
+            // A mask at its last level takes the pick and stays as it is.
+            if (Levels[kind] < MaxLevel) Levels[kind]++;
+            // "Two upgrades": the cards stay up for a second pick while a worn mask can still grow.
+            if (--PicksLeft > 0 && (Levels[worn[0]] < MaxLevel || Levels[worn[1]] < MaxLevel || Levels[worn[2]] < MaxLevel)) return true;
             // Every mask mends between floors; a broken one comes back with the same amount.
-            foreach (int k in worn) Masks[k] = Math.Min(FullOf(k), Masks[k] + Mend);
+            foreach (int k in worn) Masks[k] = Math.Min(Full(k), Masks[k] + MendAmount);
             BeginFloor();
             return true;
         }
@@ -365,6 +370,8 @@ namespace Drakepg.Rules
             int pierce = GroupReach(kind, size);
             if (arrows) pierce += Levels[Bow] == 4 ? 6 : 1;
             int count = arrows && Levels[Bow] >= 3 ? 3 : arrows && Levels[Bow] >= 2 ? 2 : 1;
+            // Ranger's own line: a Ranger triple fires one more arrow.
+            if (kind == Bow && size == 3 && Sig(Bow)) count++;
             // Timing belongs to the click. A volley fired on the way up cannot catch the crest in transit.
             var first = Launch(kind, effects, power, pierce, size, 0);
             var lead = Attacker;
@@ -406,7 +413,7 @@ namespace Drakepg.Rules
             // A charge breaks through a raised guard. Only a group in the strip turns it.
             if (State != Phase.Fighting || Rest > 0 || Break > 0 || Attacker?.Rushing == true) return false;
             Guard = GuardTime;
-            Rest = GuardRest;
+            Rest = RestTime;
             return true;
         }
 
@@ -428,7 +435,7 @@ namespace Drakepg.Rules
                     Focus = Math.Max(0, Focus-step);
                     if (Focus == 0) spent = true;
                 }
-                else Focus = Math.Min(MaxFocus, Focus + step*.36f);
+                else Focus = Math.Min(FocusMax, Focus + step*.36f);
                 Step(Slowing ? step*.25f : step);
             }
         }
@@ -528,8 +535,9 @@ namespace Drakepg.Rules
         {
             if (Has(effects, Fire))
             {
-                // A setup climb's burn keeps the hottest flame on it while it burns.
-                e.Heat = Math.Max(e.Burn > 0 ? e.Heat : 0, Heat[Math.Max(1, Math.Min(3, size)) - 1]);
+                // A setup climb's burn keeps the hottest flame on it while it burns (Fire's own line: a triple's is hotter).
+                int heat = size >= 3 && Sig(Fire) ? HotHeat : Heat[Math.Max(1, Math.Min(3, size)) - 1];
+                e.Heat = Math.Max(e.Burn > 0 ? e.Heat : 0, heat);
                 e.Burn = 3.1f;
                 if (e.Tick <= 0) e.Tick = .72f;
             }
@@ -581,7 +589,7 @@ namespace Drakepg.Rules
                 Pack.RemoveAt(i);
                 Kills++;
                 Events.Add((Effect.Death, e, 0));
-                if (e.Cursed && Allies.Count < 2 && !Broken(Dead))
+                if (e.Cursed && Allies.Count < (Sig(Dead) ? 3 : 2) && !Broken(Dead))
                 {
                     e.Raised = new Ally { Source = e.Source, Wait = .35f, Hits = plans == null ? 3 : SoulShots[Math.Max(1, Math.Min(3, e.Curses)) - 1] };
                     Allies.Add(e.Raised);
@@ -761,8 +769,8 @@ namespace Drakepg.Rules
         {
             int weakest = -1;
             foreach (int k in worn)
-                if (!Broken(k) && (weakest < 0 || Masks[k] * FullOf(weakest) < Masks[weakest] * FullOf(k))) weakest = k;
-            if (weakest >= 0) Masks[weakest] = Math.Min(FullOf(weakest), Masks[weakest] + amount);
+                if (!Broken(k) && (weakest < 0 || Masks[k] * Full(weakest) < Masks[weakest] * Full(k))) weakest = k;
+            if (weakest >= 0) Masks[weakest] = Math.Min(Full(weakest), Masks[weakest] + amount);
         }
 
         static void Toss(Foe e, float impulse)

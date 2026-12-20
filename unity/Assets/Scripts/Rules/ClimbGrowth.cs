@@ -1,0 +1,69 @@
+using System;
+
+namespace Drakepg.Rules
+{
+    // What grows between climbs: ink, what a climb pays, what ink buys and what a depth does. Kept off MaskClimb, whose
+    // statics the screens import. The numbers here are the whole economy; ClimbProgress spends and keeps, MaskClimb plays.
+    public static class ClimbGrowth
+    {
+        // --- What a climb pays (won or lost) ---
+        // Every wave cleared, every floor cleared (1 to 3), the boss, a floor with a twist cleared, the first win of a
+        // climb at a depth. The sum is multiplied by the climb (1, 1.5, 2) and by the depth (1 + half a depth more).
+        public const int WaveInk = 3, FloorInk = 6, BossInk = 24, TwistInk = 3, FirstInk = 30;
+        static readonly float[] TierPay = { 1, 1.5f, 2 };
+        public static float DepthPay(int depth) => 1 + .5f * (Math.Max(1, depth) - 1);
+
+        /// <summary>The ink of one climb: `waves` cleared (0 to 12), `twists` twisted floors cleared, the boss beaten,
+        /// a first win at this depth.</summary>
+        public static int Pay(int tier, int depth, int waves, int twists, bool won, bool firstWin)
+        {
+            int floors = Math.Min(MaskClimb.Last - 1, waves / MaskClimb.Waves);
+            float sum = waves * WaveInk + floors * FloorInk + twists * TwistInk + (won ? BossInk : 0) + (firstWin ? FirstInk : 0);
+            return (int)Math.Round(sum * TierPay[Math.Max(1, Math.Min(3, tier)) - 1] * DepthPay(depth));
+        }
+
+        // --- Masks bought with ink: the four not given by a boss, the next one for the next price ---
+        public static readonly int[] Buyable = { MaskClimb.Stone, MaskClimb.Shell, MaskClimb.Ram, MaskClimb.Fang };
+        public static readonly int[] MaskPrice = { 60, 120, 180, 260 };
+        public static bool ForSale(int kind) => Array.IndexOf(Buyable, kind) >= 0;
+
+        // --- Mastery: three steps per owned mask ---
+        public const int Steps = 3;
+        public static readonly int[] MasteryPrice = { 60, 140, 280 };
+        // Step 2: more health on that mask (Stone half again).
+        public const int Tougher = 10;
+        public static int ExtraHealth(int kind) => kind == MaskClimb.Stone ? Tougher * 3 / 2 : Tougher;
+        public static string MasteryWords(int kind, int step) => step switch
+        {
+            0 => "Starts every climb at Lv 2.",
+            1 => $"+{ExtraHealth(kind)} health.",
+            _ => ClimbBook.Signature[kind]
+        };
+
+        // --- The hero's own things by his camp: three steps each ---
+        public const int Slow = 0, Guard = 1, Mending = 2, Picks = 3, Things = 4;
+        public static readonly int[] HeroPrice = { 8, 45, 110 };
+        public static readonly string[] HeroNames = { "Slow longer", "Defend sooner", "Mend more", "Two upgrades" };
+        public const float SlowStep = .75f, GuardStep = .4f;
+        public const int MendStep = 5;
+
+        public static float FocusOf(int steps) => MaskClimb.MaxFocus + SlowStep * steps;
+        public static float RestOf(int steps) => MaskClimb.GuardRest - GuardStep * steps;
+        public static int MendOf(int steps) => MaskClimb.Mend + MendStep * steps;
+
+        /// <summary>What a hero thing does at `steps` (0 to 3), in one line.</summary>
+        public static string HeroWords(int thing, int steps) => thing switch
+        {
+            Slow => $"Slow time lasts {FocusOf(steps):0.##} s.",
+            Guard => $"Defend is ready again in {RestOf(steps):0.0} s.",
+            Mending => $"Masks mend {MendOf(steps)} between floors.",
+            _ => steps == 0 ? "One upgrade after each floor." : steps == 1 ? "Two upgrades after floor 1." :
+                steps == 2 ? "Two upgrades after floors 1 and 2." : "Two upgrades after every floor."
+        };
+
+        // --- Depth: the same climb, harder and paying more ---
+        public const int MaxDepth = 10;
+        public static float DepthHealth(int depth) => 1 + .3f * (Math.Max(1, depth) - 1);
+        public static float DepthHit(int depth) => 1 + .15f * (Math.Max(1, depth) - 1);
+    }
+}

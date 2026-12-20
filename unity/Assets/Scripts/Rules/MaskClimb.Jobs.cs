@@ -34,6 +34,8 @@ namespace Drakepg.Rules
 
         // Fire: a setup climb's burn grows with the group that lit it (damage a tick); the old climb burns 6.
         static readonly int[] Heat = { 2, 5, 10 };
+        // Fire's own line (third mastery step): a triple's burn.
+        public const int HotHeat = 15;
 
         // Necromancer in a setup climb: a soul's shots by the curses on its monster (1, 2, 3): singles in a row pay most.
         public static readonly int[] SoulShots = { 3, 7, 12 };
@@ -64,7 +66,8 @@ namespace Drakepg.Rules
             {
                 if (size == 1)
                 {
-                    Streak = StreakLeft > 0 ? Math.Min(StreakMax, Streak + 1) : 1;
+                    // Ram's own line: a new streak starts at 2.
+                    Streak = StreakLeft > 0 ? Math.Min(StreakMax, Streak + 1) : Sig(Ram) ? 2 : 1;
                     StreakLeft = StreakTime;
                     first.Shove = Streak;
                 }
@@ -93,7 +96,7 @@ namespace Drakepg.Rules
             int weakest = Weakest(false);
             if (weakest < 0) return;
             int was = Masks[weakest];
-            Masks[weakest] = Math.Min(FullOf(weakest), was + (Levels[Stone] >= 2 ? StoneMendMore : StoneMend));
+            Masks[weakest] = Math.Min(Full(weakest), was + (Levels[Stone] >= 2 ? StoneMendMore : StoneMend) + (Sig(Stone) ? 4 : 0));
             Events.Add((Effect.Mend, null, weakest + 16 * (Masks[weakest] - was)));
         }
 
@@ -107,7 +110,7 @@ namespace Drakepg.Rules
             foreach (int k in worn)
             {
                 if (Broken(k) || (unwarded && Wards[k] > 0)) continue;
-                float share = Masks[k] / (float)FullOf(k);
+                float share = Masks[k] / (float)Full(k);
                 if (best < 0 || share < bestShare - 1e-4f || (Math.Abs(share - bestShare) <= 1e-4f && k == aim)) { best = k; bestShare = share; }
             }
             return best;
@@ -118,6 +121,8 @@ namespace Drakepg.Rules
             int charges = Levels[Shell] >= 3 ? 2 : 1;
             if (size == 3)
             {
+                // Shell's own line: a triple's wards hold one more swing.
+                if (Sig(Shell)) charges++;
                 foreach (int k in worn) Ward(k, charges);
                 return;
             }
@@ -179,6 +184,8 @@ namespace Drakepg.Rules
             var behind = Levels[Fang] >= 4 ? NextOpen(e) : null;
             FangHit(e, first);
             FangHit(e, second);
+            // Fang's own line: a pair bites a third time.
+            if (Sig(Fang)) FangHit(e, first);
             if (behind != null && behind.Hp > 0) { FangHit(behind, first); FangHit(behind, second); }
         }
 

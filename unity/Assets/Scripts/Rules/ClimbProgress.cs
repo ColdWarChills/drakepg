@@ -9,32 +9,113 @@ namespace Drakepg.Rules
     {
         // The highest tier that can be climbed (1 to 3).
         public int Open = 1;
-        // Mask ids owned: Bow, Fire and Dead from the start; Thorn, Storm and Frost from the first win of tiers 1, 2 and 3.
+        // Mask ids owned: Bow, Fire and Dead from the start; Thorn, Storm and Frost from the first win of tiers 1, 2 and 3;
+        // Stone, Shell, Ram and Fang bought with ink.
         public List<int> Owned = new List<int> { MaskClimb.Bow, MaskClimb.Fire, MaskClimb.Dead };
         // Per tier (index tier-1): climbs won, and the fastest win in climb seconds (0 = none yet).
         public int[] Wins = new int[3];
         public float[] Best = new float[3];
+        // Ink to spend, and all ever earned (the room shows the pot once there is any).
+        public int Ink, Earned;
+        // Per mask id, mastery steps taken (0 to 3).
+        public int[] Mastery = new int[MaskClimb.Kinds];
+        // The hero's things, steps taken (0 to 3), by ClimbGrowth.Slow .. Picks.
+        public int[] Hero = new int[ClimbGrowth.Things];
+        // Per tier, the deepest depth won (0 = never won).
+        public int[] Deep = new int[3];
 
         public bool Owns(int kind) => Owned.Contains(kind);
 
-        // A climb may start with an open tier and three different masks he owns.
+        // A climb may start with an open tier, a depth no deeper than one past its deepest win, and three different masks he owns.
         public bool Allowed(ClimbSetup setup)
         {
             if (setup == null || setup.Tier < 1 || setup.Tier > Open || setup.Worn == null || setup.Worn.Length != 3) return false;
+            if (setup.Depth < 1 || setup.Depth > MaxDepth(setup.Tier)) return false;
             var w = setup.Worn;
             return w[0] != w[1] && w[0] != w[2] && w[1] != w[2] && Owns(w[0]) && Owns(w[1]) && Owns(w[2]);
         }
 
-        // Call once when a climb ends. Pays only a won setup climb, and only the first time it is passed in.
+        /// <summary>The deepest depth that climb can be started at now.</summary>
+        public int MaxDepth(int tier) => tier < 1 || tier > 3 ? 1 : Math.Min(ClimbGrowth.MaxDepth, DeepOf(tier) + 1);
+        int DeepOf(int tier) => Deep != null && Deep.Length >= tier ? Deep[tier - 1] : 0;
+
+        /// <summary>The only place a climb's setup is built from what is kept: the masks' mastery and the hero's steps.</summary>
+        public ClimbSetup Setup(int tier, int[] worn, int depth = 1) => new ClimbSetup
+        {
+            Tier = tier, Worn = worn != null ? (int[])worn.Clone() : null, Depth = Math.Max(1, depth),
+            Mastery = Mastery != null ? (int[])Mastery.Clone() : null, Hero = Hero != null ? (int[])Hero.Clone() : null
+        };
+
+        // --- Spending ink ---
+
+        int BoughtCount()
+        {
+            int n = 0;
+            foreach (int k in ClimbGrowth.Buyable) if (Owns(k)) n++;
+            return n;
+        }
+
+        /// <summary>The ink this mask costs now (0 when it is not for sale or already owned).</summary>
+        public int MaskPrice(int kind) => !ClimbGrowth.ForSale(kind) || Owns(kind) ? 0 :
+            ClimbGrowth.MaskPrice[Math.Min(BoughtCount(), ClimbGrowth.MaskPrice.Length - 1)];
+
+        /// <summary>The next mastery step's price (0 when not owned or all three are taken).</summary>
+        public int MasteryPrice(int kind) => !Owns(kind) || Mastery[kind] >= ClimbGrowth.Steps ? 0 : ClimbGrowth.MasteryPrice[Mastery[kind]];
+
+        /// <summary>The next step of a hero thing's price (0 when all three are taken).</summary>
+        public int HeroPrice(int thing) => Hero[thing] >= ClimbGrowth.Steps ? 0 : ClimbGrowth.HeroPrice[Hero[thing]];
+
+        bool Spend(int price)
+        {
+            if (price <= 0 || Ink < price) return false;
+            Ink -= price;
+            return true;
+        }
+
+        public bool BuyMask(int kind)
+        {
+            if (!Spend(MaskPrice(kind))) return false;
+            Owned.Add(kind);
+            return true;
+        }
+
+        public bool Master(int kind)
+        {
+            if (!Spend(MasteryPrice(kind))) return false;
+            Mastery[kind]++;
+            return true;
+        }
+
+        public bool HeroStep(int thing)
+        {
+            if (thing < 0 || thing >= ClimbGrowth.Things || !Spend(HeroPrice(thing))) return false;
+            Hero[thing]++;
+            return true;
+        }
+
+        // Call once when a climb ends. Pays ink once for a setup climb, won or lost; a win also counts, and may give a mask
+        // or open a climb.
         public ClimbReward Finish(MaskClimb climb)
         {
-            var reward = new ClimbReward { Tier = climb?.Tier ?? 0 };
-            if (climb == null || climb.Setup == null || climb.Counted || climb.State != MaskClimb.Phase.Won) return reward;
+            var reward = new ClimbReward { Tier = climb?.Tier ?? 0, Depth = climb?.Setup?.Depth ?? 1 };
+            if (climb == null || climb.Setup == null || climb.Counted) return reward;
+            bool won = climb.State == MaskClimb.Phase.Won;
+            if (!won && climb.State != MaskClimb.Phase.Lost) return reward;
             climb.Counted = true;
-            int t = climb.Tier - 1;
+            int t = climb.Tier - 1, depth = Math.Max(1, climb.Setup.Depth);
+            bool firstAtDepth = won && Deep[t] < depth;
+            reward.Ink = ClimbGrowth.Pay(climb.Tier, depth, climb.WavesCleared, climb.TwistsCleared, won, firstAtDepth);
+            Ink += reward.Ink;
+            Earned += reward.Ink;
+            if (!won) return reward;
             reward.Won = true;
             reward.Time = climb.ClimbTime;
             reward.FirstWin = Wins[t] == 0;
+            if (firstAtDepth)
+            {
+                Deep[t] = depth;
+                reward.Deeper = depth < ClimbGrowth.MaxDepth;
+            }
             Wins[t]++;
             if (Best[t] <= 0 || climb.ClimbTime < Best[t])
             {
@@ -55,22 +136,27 @@ namespace Drakepg.Rules
             return reward;
         }
 
-        // Testing: every tier open, every mask owned.
+        // Testing: every tier open, every mask owned, and a pile of ink to try the buying.
+        public const int TestInk = 2000;
         public void UnlockAll()
         {
             Open = 3;
             for (int k = 0; k < MaskClimb.Kinds; k++) if (!Owns(k)) Owned.Add(k);
+            Ink += TestInk;
+            Earned += TestInk;
         }
     }
 
-    // What a finished climb newly won. Mask -1 and Opened 0 mean nothing new.
+    // What a finished climb newly won. Mask -1 and Opened 0 mean nothing new; Ink is what it paid.
     [Serializable]
     public sealed class ClimbReward
     {
-        public int Tier;
+        public int Tier, Depth = 1;
         public bool Won, FirstWin, NewBest;
+        // A new deepest win: the next depth of this climb is open.
+        public bool Deeper;
         public float Time;
-        public int Mask = -1, Opened;
+        public int Mask = -1, Opened, Ink;
         public bool Any => Mask >= 0 || Opened > 0;
     }
 }

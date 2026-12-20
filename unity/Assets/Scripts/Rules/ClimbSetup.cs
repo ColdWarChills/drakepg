@@ -13,8 +13,16 @@ namespace Drakepg.Rules
         public int Tier = 1;
         // Three different mask ids (MaskClimb.Bow .. MaskClimb.Fang). Their order sets the opening row and the bag.
         public int[] Worn = { 0, 1, 2 };
-        // Tests and bots only: the twists of floors 2, 3 and 4 (index 0 = floor 2). Null = drawn per climb.
+        // Tests and bots only: the twists of floors 2, 3 and 4 (index 0 = floor 2), and at depth 2 or more floor 1's as a
+        // fourth (index 3). Null or missing = drawn per climb.
         public ClimbTwist[] Twists;
+        // What grows between climbs (ClimbProgress.Setup fills them). At their defaults the climb is today's.
+        // Depth 1 is the climb as it is; each depth more is tougher, and from 2 floor 1 has a twist too.
+        public int Depth = 1;
+        // Per mask id, mastery steps taken (0 to 3): 1 starts it at level 2, 2 gives it more health, 3 its own line.
+        public int[] Mastery;
+        // The hero's steps (0 to 3 each), by ClimbGrowth.Slow, Guard, Mending, Picks.
+        public int[] Hero;
     }
 
     public static class ClimbBook
@@ -54,6 +62,20 @@ namespace Drakepg.Rules
               "Shoves throw and hit half again as hard.", "A shove's crash also hits the monster behind." },
             { "A pair bites the leader twice; the second bite hits double. A triple is a pair, a little stronger.", "A killing bite carries what is left into the next monster.",
               "The second bite hits triple.", "A pair also bites the monster behind the leader." }
+        };
+
+        // Each mask's third mastery step: one line of its own, making it more of what it already is.
+        public static readonly string[] Signature = {
+            "A triple fires one more arrow.",
+            "A triple's fire burns hotter: 15 a tick, not 10.",
+            "Three souls at once, not two.",
+            "A triple leaves 6 thorns, not 4.",
+            "A pair calls one more bolt.",
+            "Chill lasts 2 seconds longer.",
+            "Every cast mends 4 more.",
+            "A triple's wards hold one more swing.",
+            "A new streak starts at 2.",
+            "A pair bites a third time."
         };
 
         public static string JobName(MaskClimb.Job j) => j == MaskClimb.Job.Tank ? "Tank" : j == MaskClimb.Job.Physical ? "Physical" : "Magic";

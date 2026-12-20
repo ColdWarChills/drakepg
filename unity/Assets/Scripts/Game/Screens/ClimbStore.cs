@@ -22,6 +22,8 @@ namespace Drakepg
             // this has SeenKept false: every mask it owns counts as seen.
             public bool SeenKept;
             public System.Collections.Generic.List<int> Seen = new System.Collections.Generic.List<int>();
+            // The depth last picked for each climb (0 in a file from before depths: depth 1).
+            public int[] Depth = { 1, 1, 1 };
         }
 
         static Kept data;
@@ -69,12 +71,27 @@ namespace Drakepg
             if (p.Wins == null || p.Wins.Length != 3) p.Wins = new int[3];
             if (p.Best == null || p.Best.Length != 3) p.Best = new float[3];
             p.Open = Mathf.Clamp(p.Open, 1, 3);
+            // Growth (2026-12-20): a file from before it has no ink and nothing bought.
+            p.Ink = Mathf.Max(0, p.Ink);
+            p.Earned = Mathf.Max(p.Earned, p.Ink);
+            p.Mastery = Fit(p.Mastery, MaskClimb.Kinds, 0, ClimbGrowth.Steps);
+            p.Hero = Fit(p.Hero, ClimbGrowth.Things, 0, ClimbGrowth.Steps);
+            p.Deep = Fit(p.Deep, 3, 0, ClimbGrowth.MaxDepth);
+            data.Depth = Fit(data.Depth, 3, 1, ClimbGrowth.MaxDepth);
             data.Seen ??= new System.Collections.Generic.List<int>();
             if (!data.SeenKept)
             {
                 data.SeenKept = true;
                 foreach (int k in p.Owned) if (!data.Seen.Contains(k)) data.Seen.Add(k);
             }
+        }
+
+        /// <summary>An array of `n` values in min..max, keeping what fits of `a`.</summary>
+        static int[] Fit(int[] a, int n, int min, int max)
+        {
+            var r = new int[n];
+            for (int i = 0; i < n; i++) r[i] = Mathf.Clamp(a != null && i < a.Length ? a[i] : min, min, max);
+            return r;
         }
 
         /// <summary>The room has not shown this owned mask on its stand yet (a first win since the last visit).</summary>
@@ -93,8 +110,9 @@ namespace Drakepg
         {
             get
             {
-                var setup = new ClimbSetup { Tier = Data.Tier, Worn = Data.Worn != null ? (int[])Data.Worn.Clone() : null };
-                return Progress.Allowed(setup) ? setup : new ClimbSetup();
+                int t = Mathf.Clamp(Data.Tier, 1, 3);
+                var setup = Progress.Setup(t, Data.Worn, Mathf.Min(DepthOf(t), Progress.MaxDepth(t)));
+                return Progress.Allowed(setup) ? setup : Progress.Setup(1, new[] { MaskClimb.Bow, MaskClimb.Fire, MaskClimb.Dead });
             }
         }
 
@@ -102,14 +120,33 @@ namespace Drakepg
         {
             Data.Tier = setup.Tier;
             Data.Worn = (int[])setup.Worn.Clone();
+            Data.Depth[Mathf.Clamp(setup.Tier, 1, 3) - 1] = Mathf.Max(1, setup.Depth);
             Save();
+        }
+
+        /// <summary>The depth last picked for climb `tier` (1 if none).</summary>
+        public static int DepthOf(int tier) => Data.Depth[Mathf.Clamp(tier, 1, 3) - 1];
+
+        /// <summary>The same climb and masks again, from what is kept now (a mask bought or a step taken since counts).</summary>
+        public static ClimbSetup Again(ClimbSetup last) =>
+            last == null ? null : Progress.Setup(last.Tier, last.Worn, Mathf.Min(last.Depth, Progress.MaxDepth(last.Tier)));
+
+        // Spending ink, saved at once. False (and nothing saved) without the ink.
+        public static bool BuyMask(int kind) => Saved(Progress.BuyMask(kind));
+        public static bool Master(int kind) => Saved(Progress.Master(kind));
+        public static bool HeroStep(int thing) => Saved(Progress.HeroStep(thing));
+
+        static bool Saved(bool done)
+        {
+            if (done) Save();
+            return done;
         }
 
         /// <summary>Call once when a climb ends: pays a won climb and saves.</summary>
         public static ClimbReward Finish(MaskClimb run)
         {
             var reward = Progress.Finish(run);
-            if (reward.Won) Save();
+            if (reward.Won || reward.Ink > 0) Save();
             return reward;
         }
 

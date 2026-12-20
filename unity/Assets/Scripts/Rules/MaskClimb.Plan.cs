@@ -64,6 +64,15 @@ namespace Drakepg.Rules
                 var forced = Setup.Twists;
                 twists[f] = forced != null && forced.Length > f - 2 ? forced[f - 2] : drawn;
             }
+            // Depth 2 or more: floor 1 has a twist too, drawn after the others (so depth 1 draws as before). Never a
+            // stampede: floor 1's first wave stands waiting, and climb 1 opens with its lesson there.
+            if (Depth >= 2)
+            {
+                deck.Remove(ClimbTwist.Stampede);
+                var drawn = deck[extra.Next(deck.Count)];
+                var forced = Setup.Twists;
+                twists[1] = forced != null && forced.Length > 3 ? forced[3] : drawn;
+            }
             plans = new FloorPlan[Last];
             for (int f = 1; f <= Last; f++)
             {
@@ -144,8 +153,8 @@ namespace Drakepg.Rules
             int t = Setup.Tier - 1;
             byte role = p.Role[spawned];
             bool boss = role == Chief, elite = role == Second, heavy = role == Heavy, rear = role == Rear, runner = role == Runner;
-            float scale = Tougher * HpScale[t] * (CurrentTwist == ClimbTwist.Swarm ? 2f / 3 : CurrentTwist == ClimbTwist.RearGuard && !rear ? RearLine : 1);
-            int hp = boss ? (int)(BossHp[t] * Tougher) : (int)((36 + Floor * 21) * (heavy ? 3 : rear ? 4.5f : elite ? 5 : runner ? 1.35f : 1) * scale);
+            float scale = Tougher * HpScale[t] * ClimbGrowth.DepthHealth(Depth) * (CurrentTwist == ClimbTwist.Swarm ? 2f / 3 : CurrentTwist == ClimbTwist.RearGuard && !rear ? RearLine : 1);
+            int hp = boss ? (int)(BossHp[t] * Tougher * ClimbGrowth.DepthHealth(Depth)) : (int)((36 + Floor * 21) * (heavy ? 3 : rear ? 4.5f : elite ? 5 : runner ? 1.35f : 1) * scale);
             if (Floor == 2 && spawned == 0 && heavy) hp = (int)(360 * scale);
             Pack.Add(new Foe { Id = spawned, Source = p.Source[spawned], Boss = boss, Elite = elite, X = x, Full = hp, Hp = hp,
                 Speed = (126 + 24 * Floor) * SpeedScale[t] * (CurrentTwist == ClimbTwist.RearGuard ? RearPace : 1) + extra.Next(35), Mass = boss ? 2.4f : elite ? 1.9f : rear ? 1.6f : heavy ? 1.38f : runner ? 1.1f : 1f });
@@ -155,9 +164,10 @@ namespace Drakepg.Rules
         int SwingDamage(Foe e)
         {
             int t = Setup.Tier - 1;
-            if (e.Boss) return BossHit[t];
+            float deeper = ClimbGrowth.DepthHit(Depth);
+            if (e.Boss) return (int)Math.Round(BossHit[t] * deeper);
             int damage = 10 + 3 * Floor + HitAdd[t];
-            return e.Elite ? damage * 3 / 2 : damage;
+            return (int)Math.Round((e.Elite ? damage * 3 / 2 : damage) * deeper);
         }
     }
 }

@@ -17,11 +17,13 @@ namespace Drakepg.Rules
         // Frost: chill seconds (L3 longer); chilled monsters wind up and walk at ChillRate and WalkChill.
         public const float ChillRate = .62f, WalkChill = .6f, Brittle = 1.4f, FrostStun = 1.1f;
         public const int ShardHit = 26;
-        float ChillTime => Levels[Frost] >= 3 ? 5f : 3f;
+        // Frost's own line: 2 seconds longer.
+        float ChillTime => (Levels[Frost] >= 3 ? 5f : 3f) + (Sig(Frost) ? 2 : 0);
 
         void ApplyNew(Foe e, int effects, int size)
         {
-            if (Has(effects, Thorn)) e.Thorns = Math.Min(ThornCap, e.Thorns + (size == 3 ? 4 : size));
+            // Thorn's own line: a triple leaves 6.
+            if (Has(effects, Thorn)) e.Thorns = Math.Min(ThornCap, e.Thorns + (size == 3 ? (Sig(Thorn) ? 6 : 4) : size));
             if (Has(effects, Frost))
             {
                 e.Chill = Math.Max(e.Chill, ChillTime);
@@ -94,7 +96,8 @@ namespace Drakepg.Rules
         // Far monsters arrive hurt, and the leader feels every storm: front damage is what saves the masks.
         void CallBolts(int size)
         {
-            int calls = plans != null ? (size >= 2 ? (Levels[Storm] >= 4 ? 2 : 1) : 0)
+            // Storm's own line: a pair calls one more bolt.
+            int calls = plans != null ? (size >= 2 ? (Levels[Storm] >= 4 ? 2 : 1) + (Sig(Storm) ? 1 : 0) : 0)
                 : size == 3 ? 2 : size == 2 ? 1 : Levels[Storm] >= 4 ? 1 : 0;
             int damage = Levels[Storm] >= 3 ? BoltHit * 3 / 2 : BoltHit;
             int front = Pack.FindIndex(Open);
