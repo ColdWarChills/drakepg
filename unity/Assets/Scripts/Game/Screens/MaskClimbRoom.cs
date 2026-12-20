@@ -56,6 +56,7 @@ namespace Drakepg
             StandWords();
             Tower();
             Corners();
+            MakeGrowth();
             Refresh();
         }
 
@@ -244,6 +245,7 @@ namespace Drakepg
             for (int k = 0; k < Kinds; k++) standNotes[k].style.color = Color.Lerp(ink, Graphite, .35f);
             plaqueNote.style.color = ink;
             PaintPlaque();
+            if (inkBox != null) RefreshInk();
         }
 
         // --- What is picked and worn ---
@@ -286,7 +288,7 @@ namespace Drakepg
         void Climb()
         {
             if (!InputEnabled) return;
-            var setup = new ClimbSetup { Tier = tier, Worn = worn.ToArray() };
+            var setup = P.Setup(tier, worn.ToArray(), DepthPicked(tier));
             if (worn.Count != 3 || !P.Allowed(setup)) { Sfx.Play("denied"); plaqueNudge = 1; return; }
             ClimbStore.Remember(setup);
             Sfx.Play("swish");
@@ -326,7 +328,7 @@ namespace Drakepg
                 else
                 {
                     b.Set(inks.Accent, on ? inks.Ink : new Color(inks.Ink.r, inks.Ink.g, inks.Ink.b, .45f), on ? 3.5f : 1.5f, false);
-                    b.Note.text = P.Wins[i] == 0 ? "Not won yet" : $"Won {P.Wins[i]}  ·  Best {ClimbStore.Clock(P.Best[i])}";
+                    b.Note.text = WonNote(i);
                     foreach (var l in new[] { b.Numeral, b.Boss, b.Note }) l.style.color = Cream;
                     bannerAlpha[i] = on ? 1 : .82f;
                 }
@@ -335,6 +337,8 @@ namespace Drakepg
             int missing = 3 - worn.Count;
             plaqueNote.text = missing > 0 ? (missing == 1 ? "Wear 1 more mask" : $"Wear {missing} more masks") : "";
             PaintPlaque();
+            RefreshInk();
+            RefreshSteppers();
             if (card != null) ShowCard(shown);
         }
 
@@ -365,8 +369,11 @@ namespace Drakepg
             card?.RemoveFromHierarchy();
             card = null;
             shown = kind;
+            if (kind == CampCard) { ShowCamp(); return; }
             if (kind < 0) return;
             bool owned = P.Owns(kind), on = worn.Contains(kind);
+            int price = P.MaskPrice(kind);
+            float mastery = MasteryHeight(kind);
             const float W = 400, Pad = 22, WordsW = 300;
             float y = 150;
             var tops = new float[4];
@@ -376,7 +383,7 @@ namespace Drakepg
                 int lines = Mathf.CeilToInt(ClimbBook.LevelWords[kind, i].Length / 44f);
                 y += 24 + lines * 18 + 10;
             }
-            float h = y + (owned ? 62 : 8);
+            float h = y + mastery + (owned || price > 0 ? 62 : 8);
             Vector2 at = on ? wornAt[worn.IndexOf(kind)] : stands[kind].Top;
             // Never over the hero and his three masks: a card from the right of him goes right of that band, any
             // other left of it (over its own group, which the card's picture stands in for).
@@ -396,7 +403,7 @@ namespace Drakepg
             if (!owned) face.style.opacity = .35f;
             var name = Ui.Text(card, 116, 44, Names[kind], 32, Design.Hex(Darks[kind]), false, 0, .5f);
             Fonts.Title(name);
-            string state = !owned ? (PrizeTier(kind) > 0 ? "Beat " + ClimbStore.BossName(PrizeTier(kind)) + " to win it" : "Not won in a climb yet")
+            string state = !owned ? (PrizeTier(kind) > 0 ? "Beat " + ClimbStore.BossName(PrizeTier(kind)) + " to win it" : price > 0 ? "Buy it with ink" : "Not won in a climb yet")
                 : on ? (worn.IndexOf(kind) == 0 ? "Worn  ·  first, it opens the row" : "Worn")
                 : "On its stand";
             Ui.Text(card, 117, 80, state, 15, owned ? ink : Graphite, true, 0, .5f);
@@ -416,6 +423,9 @@ namespace Drakepg
                 Ui.Text(card, 66, tops[i], ClimbBook.LevelNames[kind, i], 17, ink, true, 0, 0);
                 Ui.Text(card, 66, tops[i] + 22, ClimbBook.LevelWords[kind, i], 14, Color.Lerp(ink, Graphite, .45f), false, 0, 0, WordsW);
             }
+            if (owned) MasteryRows(card, kind, y, W);
+            if (!owned && price > 0)
+                PriceButton(card, W * .5f - 100, h - 54, 200, 40, price, Design.Hex(Darks[kind]), "Buy", "room-card-buy", () => ClimbStore.BuyMask(kind));
             if (owned)
             {
                 bool full = !on && worn.Count >= 3;
@@ -449,6 +459,7 @@ namespace Drakepg
             if (stands[0] == null) return;
             StepMasks(dt);
             StepWords(dt);
+            StepCamp(dt);
             if (!InputEnabled) return;
             var keys = Keyboard.current;
             if (keys == null) return;
@@ -476,6 +487,7 @@ namespace Drakepg
                 b.style.visibility = a > 0 ? Visibility.Visible : Visibility.Hidden;
                 b.style.rotate = new Rotate(new Angle(Mathf.Sin(clock * 1.1f + i * 1.9f) * 1.3f, AngleUnit.Degree));
                 b.style.opacity = a * bannerAlpha[i];
+                steppers[i].style.opacity = a;
             }
             float door = Mathf.Clamp01((clock - TowerDue - .3f) / .4f);
             plaqueRoot.style.opacity = door;
@@ -511,6 +523,8 @@ namespace Drakepg
             // The tower, bottom to top, and the banners on their poles.
             float t0 = TowerDue - brushAt - .25f;
             Bloom(new Vector2(Door.center.x, 290), 140, .5f, 14, t0);
+            // The camp beside him, when he has one.
+            if (HasInk) Bloom(CampFeet + new Vector2(0, -30), 92, .5f, 10, CampDue - brushAt - .25f);
             for (int i = 0; i < 4; i++)
             {
                 float x = TowerLeft + 34 + i * 60;
@@ -556,7 +570,10 @@ namespace Drakepg
 
         public void OpenAll()
         {
+            bool camped = HasInk;
             ClimbStore.UnlockAll();
+            // The camp is new on the place: paint it in.
+            if (!camped && brushed) Bloom(CampFeet + new Vector2(0, -30), 92, .5f, 10, 0);
             Refresh();
         }
 

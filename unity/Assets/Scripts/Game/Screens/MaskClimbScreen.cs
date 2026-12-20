@@ -304,7 +304,7 @@ namespace Drakepg
 
         void Sync(float dt)
         {
-            focus.style.width = FocusWidth*Run.Focus/MaxFocus;
+            focus.style.width = FocusWidth*Run.Focus/Run.FocusMax;
             draw.style.width = (Slots*Pitch-6)*Run.DrawProgress;
             if (shownKills!=Run.Kills)
             {
@@ -322,7 +322,8 @@ namespace Drakepg
             if(shownWave!=Run.Wave)
             {
                 shownWave=Run.Wave;
-                wave.text = Run.Tier > 0 ? $"CLIMB {Run.Tier}  ·  FLOOR {Run.Floor}/{Last}  ·  WAVE {shownWave}/{Waves}"
+                string deep = Run.Depth > 1 ? " DEPTH "+Run.Depth : "";
+                wave.text = Run.Tier > 0 ? $"CLIMB {Run.Tier}{deep}  ·  FLOOR {Run.Floor}/{Last}  ·  WAVE {shownWave}/{Waves}"
                     : $"FLOOR {Run.Floor}/{Last}  ·  WAVE {shownWave}/{Waves}";
                 WaveStamp();
             }
@@ -469,7 +470,42 @@ namespace Drakepg
         {
             if (!InputEnabled || paused || overlay == null || !Run.Choose(kind)) return;
             Sfx.Play("swish");
+            // "Two upgrades": the cards come back for the second pick.
+            if (Run.State == Phase.Choosing) { UpgradeCards(); return; }
             NextFloor();
+        }
+
+        VisualElement choice;
+
+        /// <summary>The three upgrade cards and their heading, drawn again for a second pick.</summary>
+        void UpgradeCards()
+        {
+            choice.Clear();
+            bool two = Run.PicksLeft > 1;
+            Title(choice,640,121,two ? "Strengthen two masks" : "Strengthen a mask",49,Cream);
+            Ui.Text(choice,640,164,two ? $"Choose two upgrades for this climb. Every mask then mends {Run.MendAmount}; a broken one comes back."
+                : $"Choose one upgrade for this climb. Every mask mends {Run.MendAmount}; a broken one comes back.",21,Muted,false,.5f,.5f);
+            for (int i=0;i<3;i++)
+            {
+                int kind = Run.Worn[i], lv = Run.Levels[kind];
+                bool full = lv >= MaxLevel;
+                // Above the row, so a click meant for a block never picks a card.
+                var card = Panel(choice,89+i*375,204,352,341);
+                // Its key, 1 to 3.
+                var key = Ui.Rect(card,14,14,34,32,Design.Hex(0x0e1219),6,2,Design.Hex(0xbdb39a));
+                Fonts.Heavy(Ui.Text(key,17,16,(i+1).ToString(),17,Cream,true,.5f,.5f));
+                Ui.Border(card,2,Design.Hex(Tints[kind]));
+                card.pickingMode = PickingMode.Position;
+                new ClimbMask(card,176,68,113,kind);
+                Ui.Text(card,176,142,full ? $"{Names[kind]}    Lv {MaxLevel}" : $"{Names[kind]}    Lv {lv+1}",20,Design.Hex(Tints[kind]),true,.5f,.5f);
+                Title(card,176,184,full ? "At its best" : ClimbBook.LevelNames[kind,lv],31,full ? Muted : Cream);
+                Ui.Text(card,176,236,full ? "Every level is open. Picking it changes nothing." : ClimbBook.LevelWords[kind,lv],20,full ? Muted : Cream,false,.5f,.5f,294,align:TextAnchor.MiddleCenter);
+                new UiButton(card,176,299,"Choose",()=>Choose(kind),194,48);
+                if (full) card.style.opacity = .6f;
+                card.RegisterCallback<PointerEnterEvent>(_=>card.style.backgroundColor = Design.Hex(0x243b43));
+                card.RegisterCallback<PointerLeaveEvent>(_=>card.style.backgroundColor = Ink);
+                card.RegisterCallback<ClickEvent>(_=>Choose(kind));
+            }
         }
 
         // The next floor on the same screen: the stage, masks and row carry on, and the floor's first wave is already
@@ -515,7 +551,7 @@ namespace Drakepg
         void Restart()
         {
             Anim.TimeScale = 1;
-            GameRoot.I.Go(new MaskClimbScreen(Run.Setup != null ? new MaskClimb(Environment.TickCount,Run.Setup) : null));
+            GameRoot.I.Go(new MaskClimbScreen(Run.Setup != null ? new MaskClimb(Environment.TickCount,ClimbStore.Again(Run.Setup)) : null));
         }
         void MasksScreen() { Anim.TimeScale = 1; GameRoot.I.Go(new MaskClimbRoom()); }
         void Campaign() { Anim.TimeScale = 1; GameRoot.I.PlayMage(); }
@@ -535,27 +571,9 @@ namespace Drakepg
                 // A new floor is a fresh sheet, painted in again while the cards are up.
                 FreshSheet();
                 Ui.Text(overlay,640,70,$"FLOOR {Run.Floor} CLEARED",21,Brass,true,.5f,.5f);
-                Title(overlay,640,121,"Strengthen a mask",49,Cream);
-                Ui.Text(overlay,640,164,"Choose one upgrade for this climb. Every mask mends 10; a broken one comes back.",21,Muted,false,.5f,.5f);
-                for (int i=0;i<3;i++)
-                {
-                    int kind = Run.Worn[i], lv = Run.Levels[kind];
-                    // Above the row, so a click meant for a block never picks a card.
-                    var card = Panel(overlay,89+i*375,204,352,341);
-                    // Its key, 1 to 3.
-                    var key = Ui.Rect(card,14,14,34,32,Design.Hex(0x0e1219),6,2,Design.Hex(0xbdb39a));
-                    Fonts.Heavy(Ui.Text(key,17,16,(i+1).ToString(),17,Cream,true,.5f,.5f));
-                    Ui.Border(card,2,Design.Hex(Tints[kind]));
-                    card.pickingMode = PickingMode.Position;
-                    new ClimbMask(card,176,68,113,kind);
-                    Ui.Text(card,176,142,$"{Names[kind]}    Lv {lv+1}",20,Design.Hex(Tints[kind]),true,.5f,.5f);
-                    Title(card,176,184,ClimbBook.LevelNames[kind,Mathf.Min(lv,3)],31,Cream);
-                    Ui.Text(card,176,236,ClimbBook.LevelWords[kind,Mathf.Min(lv,3)],20,Cream,false,.5f,.5f,294,align:TextAnchor.MiddleCenter);
-                    new UiButton(card,176,299,"Choose",()=>Choose(kind),194,48);
-                    card.RegisterCallback<PointerEnterEvent>(_=>card.style.backgroundColor = Design.Hex(0x243b43));
-                    card.RegisterCallback<PointerLeaveEvent>(_=>card.style.backgroundColor = Ink);
-                    card.RegisterCallback<ClickEvent>(_=>Choose(kind));
-                }
+                choice = Ui.Rect(overlay,0,0,1280,560,Color.clear);
+                choice.pickingMode = PickingMode.Ignore;
+                UpgradeCards();
                 // Where the next floor is, and its twist with what it does.
                 var twist = Run.NextTwist;
                 string next = "Next   ·   "+Place(Run.Floor+1);
@@ -567,7 +585,8 @@ namespace Drakepg
             {
                 bool won = Run.State == Phase.Won;
                 var reward = ClimbStore.Finish(Run);
-                Ui.Text(overlay,640,108,Run.Tier > 0 ? $"CLIMB {Run.Tier}   ·   FLOOR {Run.Floor}   /   {Last}" : $"FLOOR {Run.Floor}   /   {Last}",21,Brass,true,.5f,.5f);
+                string depth = Run.Depth > 1 ? $"   ·   DEPTH {Run.Depth}" : "";
+                Ui.Text(overlay,640,108,Run.Tier > 0 ? $"CLIMB {Run.Tier}{depth}   ·   FLOOR {Run.Floor}   /   {Last}" : $"FLOOR {Run.Floor}   /   {Last}",21,Brass,true,.5f,.5f);
                 Title(overlay,640,164,won ? (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier)+" falls" : "The Spire is clear") : "The climb ends here",52,Cream);
                 var blocks = Run.Parries == 1 ? "1 timed block" : $"{Run.Parries} timed blocks";
                 Ui.Text(overlay,640,222,$"{Run.Smashes} smashes    ·    {Run.Reversals} reversals    ·    {Run.Joined} joins    ·    {blocks}",21,Muted,false,.5f,.5f);
@@ -581,7 +600,7 @@ namespace Drakepg
                     new ClimbMask(overlay,640,380,160,k);
                     Title(overlay,640,500,Names[k],40,Design.Hex(Tints[k]));
                     Ui.Text(overlay,640,540,$"Lv 1   ·   {ClimbBook.LevelNames[k,0]}:  {ClimbBook.LevelWords[k,0]}",18,Cream,false,.5f,.5f,900,align:TextAnchor.MiddleCenter);
-                    if (reward.Opened > 0) Ui.Text(overlay,640,578,$"Climb {reward.Opened} is open",22,Brass,true,.5f,.5f);
+                    // Climb N open joins the ink line below.
                 }
                 else
                 {
@@ -599,10 +618,38 @@ namespace Drakepg
                         if (reward.Opened > 0) Ui.Text(overlay,640,510,$"Climb {reward.Opened} is open",22,Brass,true,.5f,.5f);
                     }
                 }
+                InkLine(reward);
                 new UiButton(overlay,470,640,"Climb again",Restart,260,62,24);
                 new UiButton(overlay,722,640,"Masks",MasksScreen,200,62,24);
                 new UiButton(overlay,900,640,"Title",TitleScreen,130,48,18);
             }
+        }
+
+        /// <summary>One short line above the buttons: the ink this climb paid, counted up beside its pot; and what else
+        /// is new that has no line of its own (the next climb open on a mask's first win, the next depth).</summary>
+        void InkLine(ClimbReward reward)
+        {
+            if (Run.Tier <= 0) return;
+            string more = reward.Mask >= 0 && reward.Opened > 0 ? $"   ·   Climb {reward.Opened} is open"
+                : reward.Deeper && reward.Depth >= 1 ? $"   ·   Depth {reward.Depth+1} is open" : "";
+            var row = Ui.Rect(overlay,0,566,1280,34,Color.clear);
+            row.pickingMode = PickingMode.Ignore;
+            // Laid out once with the final words, pot and words centred together; then counted up from 0 in place.
+            var words = Ui.Text(row,640,17,$"+{reward.Ink} ink{more}",24,Brass,true,0,.5f);
+            Fonts.Heavy(words);
+            var pot = new InkPot(row,600,2,30);
+            bool placed = false;
+            words.RegisterCallback<GeometryChangedEvent>(_ =>
+            {
+                if (placed || words.layout.width <= 0) return;
+                placed = true;
+                float left = 640-(words.layout.width+38)*.5f;
+                pot.style.left = left;
+                words.style.left = left+38;
+            });
+            if (reward.Ink <= 0) return;
+            Anim.Float(0,1,.9f,u => words.text = $"+{Mathf.RoundToInt(reward.Ink*u)} ink{more}",Ease.CubicOut);
+            Sfx.Play("glint");
         }
 
         public override void Exit()

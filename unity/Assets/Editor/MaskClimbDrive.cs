@@ -467,7 +467,7 @@ namespace Drakepg.EditorTools
                             spikes.Add($"{ms:0}ms f{c.Floor}w{c.Wave} +{since:0.00}s @{Time.realtimeSinceStartup-called:0.0}s gc{GC.CollectionCount(0)-gc0} [{MaskClimbScreen.PaperNote}]");
                     }
                     MaskClimbScreen.PaperNote="";
-                    if (keepAlive && fight) foreach (int k in c.Worn) c.Masks[k]=MaskClimb.MaskFull;
+                    if (keepAlive && fight) foreach (int k in c.Worn) c.Masks[k]=c.Full(k);
                     Status=$"{name}: climb {tier} floor {c.Floor} wave {c.Wave} {c.State} at {c.Time:0.0}s, health {c.Health}, stills {string.Join(",",taken)}";
                     // Stills, each once: armed on the rules' state or on what the screen drew, saved a few frames on.
                     void Arm(string n,bool on,int delay) { if (on && !taken.Contains(n) && !pending.ContainsKey(n)) pending[n]=delay; }
@@ -829,6 +829,96 @@ namespace Drakepg.EditorTools
                 active=false;
                 Time.captureFramerate=oldRate;
                 if (GameRoot.I.Screen is MaskClimbRoom) GameRoot.I.Go(new TitleScreen(),0);
+                ClimbStore.Use(null);
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+            }
+        }
+
+        /// <summary>
+        /// What grows between climbs, on a test progress file at a fixed 60 fps: climb 1 won fast (every monster is
+        /// killed as it comes, the upgrade cards picked), its end screen with the ink line (`end_ink.jpg`); the room,
+        /// a mask bought and a price card (`room_buy.jpg`); a hero step and the camp open (`hero_spot.jpg`); ink topped
+        /// up on the file for a mastery step; climb 1 at depth 2 started from the door. Leaves on the title.
+        /// </summary>
+        public static string Growth(string folder)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(GrowthLoop(folder));
+            return Status;
+        }
+
+        static IEnumerator GrowthLoop(string folder)
+        {
+            active=true;
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=ProgressFile(folder);
+            var log=new System.Text.StringBuilder();
+            void Save(string n) => File.WriteAllBytes(Path.Combine(folder,n+".jpg"),Grab(rt,buffer));
+            IEnumerator Until(Func<bool> done,int most) { for (int i=0;i<most && !done();i++) yield return new WaitForEndOfFrame(); }
+            try
+            {
+                Time.captureFramerate=60;
+                if (File.Exists(file)) File.Delete(file);
+                ClimbStore.Use(file);
+                var p=ClimbStore.Progress;
+                var fight=new MaskClimbScreen(new MaskClimb(11,p.Setup(1,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead })));
+                GameRoot.I.Go(fight,0);
+                yield return Frames(30);
+                var c=fight.Run;
+                for (int i=0;i<60*120 && c.State!=MaskClimb.Phase.Won && c.State!=MaskClimb.Phase.Lost;i++)
+                {
+                    if (c.State==MaskClimb.Phase.Waiting) fight.Play(0);
+                    else if (c.State==MaskClimb.Phase.Fighting) { foreach (var e in c.Pack) if (e.Visible) e.Hp=0; }
+                    else if (c.State==MaskClimb.Phase.Choosing && fight.Cards) fight.Choose(c.Worn[c.Floor%3]);
+                    Status=$"Growth climb: frame {i}, floor {c.Floor} wave {c.Wave} {c.State}, cards {fight.Cards}, screen {GameRoot.I.Screen?.GetType().Name}";
+                    yield return new WaitForEndOfFrame();
+                }
+                yield return Until(() => ResultUp(fight),600);
+                yield return Frames(80);
+                Save("end_ink");
+                log.Append($"climb: {c.State}, waves {c.WavesCleared}, twists {c.TwistsCleared}; ink {p.Ink}; ");
+                typeof(MaskClimbScreen).GetMethod("MasksScreen",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(fight,null);
+                yield return Until(() => GameRoot.I.Screen is MaskClimbRoom,600);
+                var room=GameRoot.I.Screen as MaskClimbRoom;
+                if (room==null) { Status="Growth: no room after the climb"; yield break; }
+                yield return Until(() => room.Settled,1200);
+                yield return Frames(20);
+                bool bought=room.Buy(MaskClimb.Stone);
+                log.Append($"bought Stone {bought} (owned {p.Owns(MaskClimb.Stone)}), ink {p.Ink}; ");
+                bool step=room.HeroStep(Rules.ClimbGrowth.Slow);
+                log.Append($"hero step {step}, ink {p.Ink}; ");
+                yield return Frames(70);
+                room.Show(MaskClimb.Shell);
+                yield return Frames(6);
+                Save("room_buy");
+                room.ShowCampCard();
+                yield return Frames(6);
+                Save("hero_spot");
+                p.Ink+=100;
+                bool master=room.Master(MaskClimb.Bow);
+                log.Append($"topped up 100; mastery Ranger {master} (steps {p.Mastery[MaskClimb.Bow]}), ink {p.Ink}; ");
+                room.Hide();
+                room.Depth(1,2);
+                log.Append($"depth picked {room.DepthPicked(1)} (max {p.MaxDepth(1)}); ");
+                room.Pick(1,MaskClimb.Stone,MaskClimb.Bow,MaskClimb.Fire);
+                yield return Frames(10);
+                room.Start();
+                yield return Frames(90);
+                var deep=GameRoot.I.Screen as MaskClimbScreen;
+                log.Append(deep==null ? "door: no climb; " : $"door: climb {deep.Run.Tier} depth {deep.Run.Depth}, floor-1 twist {deep.Run.TwistOf(1)}, Ranger Lv {deep.Run.Levels[MaskClimb.Bow]}, slow {deep.Run.FocusMax:0.##}s, lead hp {deep.Run.Pack[0].Full}; ");
+                GameRoot.I.Go(new TitleScreen(),0);
+                yield return Frames(10);
+                Status="Growth: "+log;
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                if (!(GameRoot.I.Screen is TitleScreen)) GameRoot.I.Go(new TitleScreen(),0);
                 ClimbStore.Use(null);
                 Object.Destroy(rt);
                 Object.Destroy(buffer);

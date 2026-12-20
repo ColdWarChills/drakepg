@@ -249,7 +249,7 @@ namespace Drakepg
                 }
                 MaskNumbers(m,Run.Masks[k]);
                 // Health: the bar sits still under the mask's home; the pale trail catches up after a hit.
-                float life = Mathf.Clamp01(Run.Masks[k]/(float)FullOf(k));
+                float life = Mathf.Clamp01(Run.Masks[k]/(float)Run.Full(k));
                 m.Trailing = life > m.Trailing ? life : Mathf.Max(life,m.Trailing-dt*.8f);
                 m.Bar.style.translate = new Translate(HudX(m.Home.x)-BarWidth*.5f,HudY(m.Home.y+MaskSide*.5f+4));
                 m.Life.style.width = (BarWidth-6)*life;
