@@ -399,6 +399,11 @@ namespace Drakepg.EditorTools
             var watch=System.Diagnostics.Stopwatch.StartNew();
             double worst=0, sum=0;
             int frames=0, slow=0, verySlow=0;
+            // Each slow counted frame: its time, where in the climb, wall seconds since the call, GCs since the start and
+            // what the paper look did that frame, so a spike can be pinned to a cause.
+            var spikes=new System.Collections.Generic.List<string>();
+            float called=Time.realtimeSinceStartup;
+            int gc0=GC.CollectionCount(0);
             string file=ProgressFile(folder);
             try
             {
@@ -458,7 +463,10 @@ namespace Drakepg.EditorTools
                         worst=Math.Max(worst,ms); sum+=ms; frames++;
                         if (ms>25) slow++;
                         if (ms>50) verySlow++;
+                        if (ms>25 && spikes.Count<24)
+                            spikes.Add($"{ms:0}ms f{c.Floor}w{c.Wave} +{since:0.00}s @{Time.realtimeSinceStartup-called:0.0}s gc{GC.CollectionCount(0)-gc0} [{MaskClimbScreen.PaperNote}]");
                     }
+                    MaskClimbScreen.PaperNote="";
                     if (keepAlive && fight) foreach (int k in c.Worn) c.Masks[k]=MaskClimb.MaskFull;
                     Status=$"{name}: climb {tier} floor {c.Floor} wave {c.Wave} {c.State} at {c.Time:0.0}s, health {c.Health}, stills {string.Join(",",taken)}";
                     // Stills, each once: armed on the rules' state or on what the screen drew, saved a few frames on.
@@ -529,7 +537,7 @@ namespace Drakepg.EditorTools
                     else if (since>(c.Floor==1 ? .9f : 0)) Bot(s,c,ref next);
                 }
                 var end=(GameRoot.I.Screen as MaskClimbScreen)?.Run;
-                string timing=folder==null ? $"; frames {frames}, mean {sum/Math.Max(1,frames):0.0} ms, worst {worst:0.0} ms, over 25 ms {slow}, over 50 ms {verySlow}" : "";
+                string timing=folder==null ? $"; frames {frames}, mean {sum/Math.Max(1,frames):0.0} ms, worst {worst:0.0} ms, over 25 ms {slow}, over 50 ms {verySlow}, gc {GC.CollectionCount(0)-gc0}; slow: {string.Join(" | ",spikes)}" : "";
                 string Gaps(System.Collections.Generic.List<float> g) => g.Count==0 ? "-" : string.Join("/",g.ConvertAll(x=>x.ToString("0.00")));
                 timing+=$"; gaps: wave {Gaps(waveGaps)}; cards {Gaps(cardGaps)}; pick to leader on screen {Gaps(moveGaps)}; result {endGap:0.00}; mid-floor frames with blocks {fightFrames}, click refused {blocked}";
                 Status=$"{name}: climb {tier} ended {end?.State} on floor {end?.Floor}, time {end?.ClimbTime:0.0}s, health {end?.Health}, owned {string.Join(",",ClimbStore.Progress.Owned)}, open {ClimbStore.Progress.Open}, wins {string.Join(",",ClimbStore.Progress.Wins)}, file saved {File.Exists(file)}{timing}; stills {string.Join(",",taken)}";
@@ -545,6 +553,51 @@ namespace Drakepg.EditorTools
         }
 
         /// <summary>The masks screen on a test progress file: fresh, then with everything open and Storm shown.</summary>
+        /// <summary>
+        /// The screens outside the climb, for a check that the paper look's renderer change leaves them as they were:
+        /// the title, the masks menu and the opening fight of the block game. Stills `title.jpg`, `masks.jpg`,
+        /// `classic_fight.jpg` (the fight two seconds in).
+        /// </summary>
+        public static string Others(string folder)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(OthersLoop(folder));
+            return Status;
+        }
+
+        static IEnumerator OthersLoop(string folder)
+        {
+            active=true;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            try
+            {
+                GameRoot.I.Go(new TitleScreen(),0);
+                yield return new WaitForSecondsRealtime(1.2f);
+                yield return new WaitForEndOfFrame();
+                File.WriteAllBytes(Path.Combine(folder,"title.jpg"),Grab(rt,buffer));
+                ClimbStore.Use(ProgressFile(folder));
+                GameRoot.I.Go(new MaskClimbMenu(),0);
+                yield return new WaitForSecondsRealtime(1f);
+                yield return new WaitForEndOfFrame();
+                File.WriteAllBytes(Path.Combine(folder,"masks.jpg"),Grab(rt,buffer));
+                ClimbStore.Use(null);
+                GameRoot.I.Go(new BlockBattleScreen(OpeningRun.Wood),0);
+                yield return new WaitForSecondsRealtime(2f);
+                yield return new WaitForEndOfFrame();
+                File.WriteAllBytes(Path.Combine(folder,"classic_fight.jpg"),Grab(rt,buffer));
+                Status=$"Others saved; screen {GameRoot.I.Screen?.GetType().Name}";
+            }
+            finally
+            {
+                active=false;
+                ClimbStore.Use(null);
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+            }
+        }
+
         public static string Menu(string folder)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";

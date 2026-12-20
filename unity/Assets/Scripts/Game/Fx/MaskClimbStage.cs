@@ -761,6 +761,22 @@ namespace Drakepg
             else if (size==2) { color=Color.Lerp(Design.Hex(Tints[kind]),Color.white,.4f); font=43; }
             else { color=Cream; font=34; }
             free.Pop=burn || ally ? 0 : bump ? (perfectChain ? 3 : 2) : size;
+            // On paper: the plain numbers (a single, a collision) in the climb's ink with a cream rim, readable on paint
+            // and bare paper alike; the coloured ones (a chain's mask colour, a perfect reversal, burn, allies) keep
+            // their colour inside an ink rim. Set every time: the labels are pooled.
+            // On paper every number gets a cream rim; its fill is the climb's ink for the plain ones and a deeper
+            // shade of its own colour for the rest (light colours vanish on gold paint).
+            Color rim=Ink;
+            if (PaperLook)
+            {
+                rim=PaperCream;
+                if (burn) color=Design.Hex(0xc4430f);
+                else if (bump) color=perfectChain ? Design.Hex(0xd86a00) : Tone.Ink;
+                else if (ally) color=Design.Hex(0x5b3fb8);
+                else if (size>=2) color=Color.Lerp(Design.Hex(Tints[kind]),Color.black,size>=3 ? .18f : .28f);
+                else color=Tone.Ink;
+            }
+            free.Text.style.unityTextOutlineColor=rim;
             free.Text.style.color=color;
             free.Text.style.fontSize=font;
             Show(free.Text,true);

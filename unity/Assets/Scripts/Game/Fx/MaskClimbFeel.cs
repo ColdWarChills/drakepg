@@ -172,6 +172,7 @@ namespace Drakepg
         VisualElement stampBand;
         Label stamp, stampShade, stampSub;
         float stampAge = 9, stampHold;
+        Color stampColour;
 
         void MakeStamps()
         {
@@ -204,7 +205,8 @@ namespace Drakepg
         void Stamp(string text,Color color,float size = 66,string sub = null,float hold = .5f)
         {
             stamp.text = stampShade.text = text;
-            stamp.style.color = color;
+            stampColour = color;
+            PaperStampColour();
             stamp.style.fontSize = stampShade.style.fontSize = size;
             stampSub.text = sub ?? "";
             stampAge = 0;

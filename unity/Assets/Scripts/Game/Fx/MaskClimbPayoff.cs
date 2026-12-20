@@ -234,7 +234,7 @@ namespace Drakepg
             go.transform.localPosition = new Vector3(x,-y,0)/Design.PixelsPerUnit;
             var r = go.AddComponent<SpriteRenderer>();
             r.sprite = Fx.Get(tex);
-            r.sharedMaterial = Fx.AdditiveMaterial;
+            r.sharedMaterial = GlowMaterial;
             Fx.BindTexture(r);
             r.color = Design.Hex(color,alpha);
             r.sortingOrder = order;
@@ -401,7 +401,7 @@ namespace Drakepg
             go.transform.SetParent(plane,false);
             var r = go.AddComponent<SpriteRenderer>();
             r.sprite = sigilSprite;
-            r.sharedMaterial = Fx.AdditiveMaterial;
+            r.sharedMaterial = GlowMaterial;
             Fx.BindTexture(r);
             r.sortingOrder = order;
             float side = w/Design.PixelsPerUnit;

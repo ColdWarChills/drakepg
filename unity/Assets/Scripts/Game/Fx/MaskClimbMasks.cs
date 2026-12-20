@@ -156,9 +156,15 @@ namespace Drakepg
             if (was < 0 || was == health || Run.State == Phase.Waiting || Run.State == Phase.Choosing) return;
             bool lost = health < was;
             if (lost) m.Hurt = Mathf.Max(m.Hurt,.8f);
+            // On paper the same red and green, deepened so they read on cream, with a cream rim.
+            long tint = PaperLook ? (lost ? 0xb8321e : 0x2f7d2a) : (lost ? 0xff9a7a : 0x9cf08e);
             var text = Ui.FloatText(HudX(m.Home.x+MaskSide*.62f),HudY(m.Home.y-MaskSide*.3f),
-                (lost ? "-" : "+")+Mathf.Abs(health-was),Design.Hex(lost ? 0xff9a7a : 0x9cf08e),lost ? 40 : 34);
-            if (text != null) Fonts.Heavy(text);
+                (lost ? "-" : "+")+Mathf.Abs(health-was),Design.Hex(tint),lost ? 40 : 34);
+            if (text != null)
+            {
+                Fonts.Heavy(text);
+                if (PaperLook) text.style.unityTextOutlineColor = PaperCream;
+            }
         }
 
         /// <summary>A mask's health ran out: it cracks grey, its blocks crumble out of the row, until the next floor.</summary>

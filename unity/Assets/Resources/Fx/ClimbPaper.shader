@@ -24,9 +24,11 @@ Shader "Drakepg/ClimbPaper"
         _Hi ("Stage light level", Float) = 0.24
         _Curve ("Ramp curve", Float) = 0.75
         _T ("Edge threshold", Float) = 0.5
-        _EdgeNoise ("Edge noise", Float) = 0.62
-        _Pool ("Pooled edge width", Float) = 0.16
-        _PoolDark ("Pooled edge darkness", Float) = 0.74
+        _EdgeNoise ("Edge noise", Float) = 0.2
+        _Pool ("Wet edge width", Float) = 0.07
+        _PoolDark ("Wet edge darkness", Float) = 0.8
+        _WashR ("Wash depth radius (design px)", Float) = 34
+        _WashEdge ("First wash strength", Float) = 0.5
         _Opacity ("Paint opacity", Float) = 0.97
         _EdgeGain ("Pencil contour gain", Float) = 12
         _BoilAmp ("Boil jitter (design px)", Float) = 3
@@ -53,7 +55,7 @@ Shader "Drakepg/ClimbPaper"
             float4 _MaskRect;
             float _Boil, _Zoom;
             fixed4 _Paper, _Graphite, _Ink, _Sepia, _Ochre, _Gold, _Pale;
-            float _Lo, _Hi, _Curve, _T, _EdgeNoise, _Pool, _PoolDark, _Opacity, _EdgeGain, _BoilAmp;
+            float _Lo, _Hi, _Curve, _T, _EdgeNoise, _Pool, _PoolDark, _Opacity, _EdgeGain, _BoilAmp, _WashR, _WashEdge;
 
             struct appdata { float4 vertex : POSITION; };
             struct v2f { float4 pos : SV_POSITION; float4 screen : TEXCOORD0; float2 p : TEXCOORD1; };
@@ -112,12 +114,23 @@ Shader "Drakepg/ClimbPaper"
                 float2 jit = (float2(hash21(float2(b, 3.1)), hash21(float2(7.7, b))) - 0.5) * _BoilAmp;
                 float2 pj = p + jit;
 
-                // Brush-hair noise: long streaks at a slant, so the painted edge breaks into strokes.
-                float2 pr = rot(pj, -0.42);
-                float n = 0.6 * vnoise(pr * float2(1.0 / 64.0, 1.0 / 5.5)) + 0.4 * vnoise(pr * float2(1.0 / 21.0, 1.0 / 2.4) + 17.0);
+                // The edge is the brush marks' own (bristles, dry ends: ClimbBrush); here only the paper's tooth
+                // roughens it a little, the same in every direction.
+                float n = 0.55 * vnoise(pj / 2.2) + 0.45 * vnoise(pj / 7.0 + 17.0);
                 float e = m.r + (n - 0.5) * _EdgeNoise;
                 float aa = max(fwidth(e) * 0.85, 1e-4);
                 float painted = smoothstep(_T - aa, _T + aa, e);
+                // How deep inside the paint: the mask averaged on two staggered rings. Near the edge it is the light
+                // first wash, further in the deeper gold.
+                float2 wr = (_WashR * 1.5 / max(0.3, _Zoom)) / _MaskRect.zw;
+                float depth = 0;
+                [unroll] for (int k = 0; k < 8; k++)
+                {
+                    float an = k * 0.785398 + 0.39;
+                    float2 o = float2(cos(an), sin(an));
+                    depth += tex2D(_Mask, saturate(muv + o * wr)).r + tex2D(_Mask, saturate(muv + rot(o, 0.39) * wr * 0.5)).r;
+                }
+                depth = saturate((depth / 16.0 - 0.35) / 0.55) * inside;
 
                 // Paper: fine grain, a few fibres, a slow mottle.
                 float grain = 0.55 * vnoise(p * 0.9) + 0.3 * vnoise(p * 0.27 + 3.0) + 0.15 * vnoise(rot(p, 0.3) * float2(0.07, 0.8));
@@ -156,19 +169,28 @@ Shader "Drakepg/ClimbPaper"
                 sketch *= smoothstep(0.32, 0.62, vnoise(pj / 11.0));
                 float graphite = saturate(max(max(contour, hatch * 0.5), sketch * 0.6)) * band;
 
-                // Paint: the stage's own picture through a gold ramp; pigment pools along the edge.
-                float3 paint = Ramp(pow(lvl, _Curve)) * (0.95 + 0.06 * grain + 0.08 * vnoise(pj / 38.0));
-                float inner = smoothstep(_T, _T + _Pool, e);
-                paint *= lerp(_PoolDark, 1, inner);
+                // Paint in washes: the stage's own picture through the climb's ramp (its darks the sepia ink), laid thin
+                // and light at the patch's edge and deeper inside, the paper showing through the first wash.
+                float l = pow(lvl, _Curve);
+                float wash = lerp(_WashEdge, 1.0, smoothstep(0.0, 0.55, depth));
+                float3 tone = Ramp(saturate(l * lerp(1.08, 0.9, depth)));
+                float3 paint = lerp(paper, tone, wash) * (0.96 + 0.05 * grain + 0.06 * vnoise(pj / 38.0));
+                // The stage's darkest lines stay ink at full strength, even in the first wash.
+                float darkLine = smoothstep(0.22, 0.04, lvl);
+                paint = lerp(paint, _Sepia.rgb * (0.9 + 0.1 * grain), darkLine * (1 - wash) * 0.8);
+                // A thin wet edge where the pigment dried darker: only here and there along the rim.
+                float rim = 1 - smoothstep(_T, _T + _Pool, e);
+                float wet = rim * smoothstep(0.55, 0.72, vnoise(pj / 70.0 + 5.0));
+                paint *= lerp(1, _PoolDark, wet);
 
                 float3 col = lerp(paper, _Graphite.rgb, graphite * _Graphite.a);
                 col = lerp(col, paint, painted * _Opacity);
 
-                // Ink blots where drops landed.
-                float bl = m.g + (vnoise(p * 0.12) - 0.5) * 0.22;
+                // Ink where drops landed, the climb's ink, a little uneven like ink on paper.
+                float bl = m.g + (vnoise(p * 0.25) - 0.5) * 0.1;
                 float baa = max(fwidth(bl) * 0.85, 1e-4);
                 float blot = smoothstep(0.5 - baa, 0.5 + baa, bl);
-                col = lerp(col, _Ink.rgb * (0.9 + 0.2 * grain), blot * 0.93);
+                col = lerp(col, _Ink.rgb * (0.92 + 0.16 * grain), blot * 0.88);
                 return fixed4(col, 1);
             }
         ENDCG

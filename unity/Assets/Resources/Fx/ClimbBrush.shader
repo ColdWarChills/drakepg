@@ -23,8 +23,8 @@ Shader "Drakepg/ClimbBrush"
             #pragma target 3.0
             #include "UnityCG.cginc"
 
-            struct appdata { float4 vertex : POSITION; float4 color : COLOR; float4 uv : TEXCOORD0; float4 uv1 : TEXCOORD1; };
-            struct v2f { float4 pos : SV_POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; float3 info : TEXCOORD1; };
+            struct appdata { float4 vertex : POSITION; float4 color : COLOR; float4 uv : TEXCOORD0; float4 uv1 : TEXCOORD1; float4 uv2 : TEXCOORD2; };
+            struct v2f { float4 pos : SV_POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; float3 info : TEXCOORD1; float2 size : TEXCOORD2; };
 
             v2f vert(appdata v)
             {
@@ -33,6 +33,7 @@ Shader "Drakepg/ClimbBrush"
                 o.color = v.color;
                 o.uv = v.uv.xy;
                 o.info = v.uv1.xyz;
+                o.size = max(v.uv2.xy, 1.0);
                 return o;
             }
 
@@ -59,19 +60,36 @@ Shader "Drakepg/ClimbBrush"
                 float cov;
                 if (kind < 0.5)
                 {
-                    // A stroke: wide where the brush lands, tapering into a dry, split tail.
+                    // A stroke, laid from where the brush lands (t 0, a round loaded end) to where it lifts (t 1).
+                    // Toward the lift the hairs part into separate bristle streaks, each running out at its own length,
+                    // so the end thins into dry brush instead of a point. Hairs are measured in mask texels (`size`),
+                    // the same few texels wide on every stroke.
                     float t = q.x * 0.5 + 0.5;
-                    float head = progress * 1.25;
-                    float cut = saturate((head - t) / 0.12);
-                    float hw = 0.92 * smoothstep(0.0, 0.16, t) * (1 - 0.45 * smoothstep(0.55, 1.0, t)) + 0.06;
-                    float hair = 0.6 * vnoise(float2(q.x * 1.6 + seed, q.y * 9.0 + seed * 0.37))
-                               + 0.4 * vnoise(float2(q.x * 4.0 + seed * 1.7, q.y * 21.0));
-                    float across = abs(q.y) + (hair - 0.5) * 0.32;
-                    float body = 1 - smoothstep(hw * 0.62, hw, across);
-                    // Dry brush: toward the tail the hairs part and the paper shows through in streaks.
-                    float dry = smoothstep(0.55, 1.0, t);
-                    body *= lerp(1, smoothstep(0.25, 0.55, hair), dry);
-                    cov = body * cut;
+                    float cut = saturate((progress * 1.25 - t) / 0.12);
+                    // A hand's stroke is never ruled: it bends a little and its sides wander.
+                    float bend = (hash21(float2(seed, 4.2)) - 0.5) * 0.5;
+                    q.y += bend * (q.x * q.x - 0.33);
+                    q.y += (vnoise(float2(t * 3.0 + seed, seed * 0.3)) - 0.5) * 0.14;
+                    float2 tx = q * i.size * 0.5;
+                    float hair = 0.6 * vnoise(float2(tx.x / 70.0 + seed, tx.y / 3.2))
+                               + 0.4 * vnoise(float2(tx.x / 22.0 + seed * 1.7, tx.y / 1.7 + seed));
+                    float cap = sqrt(saturate(t / 0.1));
+                    // Loaded and full where it lands, swelling a little, then thinning as the paint runs out.
+                    float hw = 0.82 * cap * (0.9 + 0.1 * smoothstep(0.05, 0.3, t)) * (1 - 0.35 * smoothstep(0.4, 1.0, t));
+                    float soft = 2.0 / (i.size.y * 0.5);
+                    float across = abs(q.y) + (hair - 0.5) * 0.16;
+                    float body = 1 - smoothstep(hw - soft, hw, across);
+                    // The bristles: lanes about 3.5 texels apart, each with its own end and load.
+                    float laneW = 3.5;
+                    float lane = floor(tx.y / laneW);
+                    float h1 = hash21(float2(lane, seed)), h2 = hash21(float2(seed, lane + 7.1));
+                    float end = lerp(0.8, 1.0, h1);
+                    float inLane = 1 - smoothstep(0.22, 0.42, abs(frac(tx.y / laneW) - 0.5));
+                    float alive = 1 - smoothstep(end - 0.07, end, t);
+                    float fan = 1 - smoothstep(0.96 - soft, 0.96, abs(q.y));
+                    float bristle = inLane * alive * fan * step(0.22, h2);
+                    float dry = smoothstep(0.6, 0.86, t);
+                    cov = lerp(body, max(body * (1 - dry * 0.85), bristle), dry) * cut;
                 }
                 else if (kind < 1.5)
                 {
@@ -82,14 +100,34 @@ Shader "Drakepg/ClimbBrush"
                 }
                 else
                 {
-                    // An ink blot: a lumpy round drop, and a couple of small droplets thrown beside it.
-                    float a = atan2(q.y, q.x);
-                    float r = length(q) * 1.6 + (vnoise(float2(a * 1.8 + seed, seed * 0.5)) - 0.5) * 0.45;
-                    cov = 1 - smoothstep(0.62, 0.9, r);
-                    float2 d1 = q - float2(cos(seed), sin(seed)) * 0.78;
-                    float2 d2 = q - float2(cos(seed * 1.7 + 2.0), sin(seed * 1.7 + 2.0)) * 0.62;
-                    cov = max(cov, 1 - smoothstep(0.08, 0.16, length(d1)));
-                    cov = max(cov, 1 - smoothstep(0.05, 0.11, length(d2)));
+                    // Ink where a drop landed, x along the way it flew. Three kinds by the seed: a fine spatter, a short
+                    // flick (a round head with a tail thinning back the way it came, a droplet beyond), a small blot.
+                    float v = frac(i.info.y * 13.7);
+                    if (v < 0.4)
+                    {
+                        cov = 0;
+                        for (int k = 0; k < 6; k++)
+                        {
+                            float2 c = float2(hash21(float2(k, seed)) * 1.6 - 0.8, (hash21(float2(seed, k + 3.3)) - 0.5) * 1.0);
+                            float rr = lerp(0.05, 0.13, hash21(float2(k + 9.1, seed)));
+                            cov = max(cov, 1 - smoothstep(rr * 0.6, rr, length(q - c)));
+                        }
+                    }
+                    else if (v < 0.8)
+                    {
+                        float hx = 0.45;
+                        float w = 0.26 * smoothstep(-0.95, hx, q.x);
+                        float tail = (1 - smoothstep(w * 0.7, w, abs(q.y))) * step(q.x, hx) * step(-0.95, q.x);
+                        float head = 1 - smoothstep(0.2, 0.3, length(q - float2(hx, 0)));
+                        float drop = 1 - smoothstep(0.05, 0.09, length(q - float2(0.86, (hash21(float2(seed, 2.0)) - 0.5) * 0.3)));
+                        cov = max(max(tail, head), drop);
+                    }
+                    else
+                    {
+                        float a = atan2(q.y, q.x);
+                        float r = length(q) + (vnoise(float2(a * 1.8 + seed, seed * 0.5)) - 0.5) * 0.18;
+                        cov = 1 - smoothstep(0.3, 0.45, r);
+                    }
                 }
                 return i.color * saturate(cov);
             }
