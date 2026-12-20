@@ -229,11 +229,12 @@ namespace Drakepg
                 m.Face.color = new Color(face.r,face.g,face.b,m.Shown*(1-.2f*m.Crack));
                 m.Rim.color = Color.Lerp(Design.Hex(0xfff3dc),Design.Hex(0x5f5850),m.Crack)*new Color(1,1,1,m.Shown);
                 // On paper a flash is a press of colour, not light: added white turns a pale mask on cream into a
-                // blank, so the strike fills it with the climb's glow colour and a hurt with a deep red.
+                // blank, so the strike tints it with a deeper shade of its own colour and a hurt with a deep red.
                 var flashMat = PaperLook ? Fx.FillMaterial : Fx.FillAdditiveMaterial;
                 if (m.Flash.sharedMaterial != flashMat) { m.Flash.sharedMaterial = flashMat; Fx.BindTexture(m.Flash); }
-                var flash = m.Hurt > m.Strike ? (PaperLook ? Design.Hex(0xb8321e) : new Color(1,.32f,.26f)) : PaperLook ? Tone.Core : Color.white;
-                m.Flash.color = new Color(flash.r,flash.g,flash.b,(PaperLook ? .5f : .85f)*Mathf.Max(m.Strike,m.Hurt)*m.Shown);
+                var flash = m.Hurt > m.Strike ? (PaperLook ? Design.Hex(0xb8321e) : new Color(1,.32f,.26f))
+                    : PaperLook ? Color.Lerp(Design.Hex(Tints[k]),Color.black,.25f) : Color.white;
+                m.Flash.color = new Color(flash.r,flash.g,flash.b,(PaperLook ? .38f : .85f)*Mathf.Max(m.Strike,m.Hurt)*m.Shown);
                 Color tint = Design.Hex(Tints[k]);
                 m.Glow.color = new Color(tint.r,tint.g,tint.b,(.22f+.06f*Mathf.Sin(maskClock*3+m.Phase)+.55f*m.Strike)*m.Shown*(1-m.Crack));
                 foreach (var crack in m.Cracks)

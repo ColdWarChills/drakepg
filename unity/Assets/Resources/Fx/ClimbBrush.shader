@@ -73,7 +73,10 @@ Shader "Drakepg/ClimbBrush"
                     float2 tx = q * i.size * 0.5;
                     float hair = 0.6 * vnoise(float2(tx.x / 70.0 + seed, tx.y / 3.2))
                                + 0.4 * vnoise(float2(tx.x / 22.0 + seed * 1.7, tx.y / 1.7 + seed));
-                    float cap = sqrt(saturate(t / 0.1));
+                    // A round loaded end, as wide as the stroke whatever its length (a fraction of a long trail's
+                    // length made a long sharp point).
+                    float fromStart = t * i.size.x / max(0.45 * i.size.y, 1.0);
+                    float cap = sqrt(saturate(1 - (1 - saturate(fromStart)) * (1 - saturate(fromStart))));
                     // Loaded and full where it lands, swelling a little, then thinning as the paint runs out.
                     float hw = 0.82 * cap * (0.9 + 0.1 * smoothstep(0.05, 0.3, t)) * (1 - 0.35 * smoothstep(0.4, 1.0, t));
                     float soft = 2.0 / (i.size.y * 0.5);

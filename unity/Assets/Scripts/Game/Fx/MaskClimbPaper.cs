@@ -23,6 +23,12 @@ namespace Drakepg
         /// <summary>What the paper look did this frame (a clear, a new object, a big batch of stamps), for the timing log.</summary>
         public static string PaperNote = "";
 
+        // The driver clears it every frame; anywhere else it stops at a short line instead of growing.
+        static void Note(string s)
+        {
+            if (PaperNote.Length < 80) PaperNote += s;
+        }
+
         /// <summary>One climb's inks: the wash ramp from the stage's darks to its lights, the ink of blots and words, and
         /// the colours a glow takes on paper. Climb 1 warm gold, climb 2 moss green-gold, climb 3 cold blue-grey.</summary>
         sealed class PaperTone
@@ -374,7 +380,7 @@ namespace Drakepg
 
         void ClearPaper()
         {
-            PaperNote += "clear ";
+            Note("clear ");
             var before = RenderTexture.active;
             RenderTexture.active = paintMask;
             GL.Clear(false,true,Color.clear);
@@ -438,7 +444,7 @@ namespace Drakepg
         /// <summary>A patch painted with strokes sweeping out from the middle over `time` seconds.</summary>
         void Bloom(Vector2 c,float radius,float time,int count,float delay)
         {
-            Add(1,c,radius*.9f,radius*.9f,Rand(0,360),delay,time*.15f,1);
+            Add(1,c,radius*1.15f,radius*1.15f,Rand(0,360),delay,time*.15f,1);
             for (int i = 0; i < count; i++)
             {
                 float k = (i+1f)/count;
@@ -515,7 +521,7 @@ namespace Drakepg
             paperWatch.Restart();
             PaperWork(dt);
             double ms = paperWatch.Elapsed.TotalMilliseconds;
-            if (ms > 2) PaperNote += $"paper {ms:0.0}ms ";
+            if (ms > 2) Note($"paper {ms:0.0}ms ");
         }
 
         void PaperWork(float dt)
@@ -546,7 +552,9 @@ namespace Drakepg
                 if (d.magnitude*view.Zoom < 44) continue;
                 trail[p.Key] = body;
                 float size = a.Fig.TopY*.95f+Px(30);
-                Add(0,(body+last)*.5f,d.magnitude+size*.8f,size*.75f,Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg+Rand(-12,12),0,.14f,1);
+                // Long enough to overlap the last one well past its thinning dry end, so a walk leaves one band of
+                // paint and no slivers of paper between its strokes.
+                Add(0,(body+last)*.5f,d.magnitude+size*1.3f,size*.8f,Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg+Rand(-6,6),0,.14f,1);
             }
             // Shots draw a thin wet line where they fly.
             shotGone.Clear();
@@ -599,7 +607,7 @@ namespace Drakepg
         void DrawStamps()
         {
             if (ready.Count == 0) return;
-            if (ready.Count >= 12) PaperNote += $"stamps {ready.Count} ";
+            if (ready.Count >= 12) Note($"stamps {ready.Count} ");
             var before = RenderTexture.active;
             RenderTexture.active = paintMask;
             GL.PushMatrix();

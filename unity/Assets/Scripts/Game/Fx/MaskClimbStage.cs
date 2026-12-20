@@ -764,17 +764,17 @@ namespace Drakepg
             // On paper: the plain numbers (a single, a collision) in the climb's ink with a cream rim, readable on paint
             // and bare paper alike; the coloured ones (a chain's mask colour, a perfect reversal, burn, allies) keep
             // their colour inside an ink rim. Set every time: the labels are pooled.
-            // On paper every number gets a cream rim; its fill is the climb's ink for the plain ones and a deeper
-            // shade of its own colour for the rest (light colours vanish on gold paint).
+            // On paper the plain numbers are the climb's ink with a cream rim; the coloured ones a deeper shade of
+            // their colour inside an ink rim (light colours vanish on gold paint, a cream rim vanishes on cream).
             Color rim=Ink;
             if (PaperLook)
             {
-                rim=PaperCream;
-                if (burn) color=Design.Hex(0xc4430f);
-                else if (bump) color=perfectChain ? Design.Hex(0xd86a00) : Tone.Ink;
-                else if (ally) color=Design.Hex(0x5b3fb8);
-                else if (size>=2) color=Color.Lerp(Design.Hex(Tints[kind]),Color.black,size>=3 ? .18f : .28f);
-                else color=Tone.Ink;
+                rim=Tone.Ink;
+                if (burn) color=Design.Hex(0xd2501a);
+                else if (bump) { color=perfectChain ? Design.Hex(0xe86c00) : Tone.Ink; if (!perfectChain) rim=PaperCream; }
+                else if (ally) color=Design.Hex(0x7a5ce0);
+                else if (size>=2) color=Color.Lerp(Design.Hex(Tints[kind]),Color.black,size>=3 ? .1f : .18f);
+                else { color=Tone.Ink; rim=PaperCream; }
             }
             free.Text.style.unityTextOutlineColor=rim;
             free.Text.style.color=color;
