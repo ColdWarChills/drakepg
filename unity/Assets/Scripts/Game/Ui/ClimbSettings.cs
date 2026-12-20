@@ -73,16 +73,17 @@ namespace Drakepg
             }
         }
 
-        /// <summary>The sizes that fit the display (at least the smallest).</summary>
+        /// <summary>The sizes smaller than the display (a window as big as the screen is the full screen), the largest
+        /// three at most; at least the smallest.</summary>
         public static List<Vector2Int> FittingSizes
         {
             get
             {
                 var d = DisplaySize;
                 var list = new List<Vector2Int>();
-                foreach (var s in Sizes) if (s.x <= d.x && s.y <= d.y) list.Add(s);
+                foreach (var s in Sizes) if (s.x < d.x && s.y < d.y) list.Add(s);
                 if (list.Count == 0) list.Add(Sizes[0]);
-                return list;
+                return list.Count > 3 ? list.GetRange(list.Count - 3, 3) : list;
             }
         }
 
