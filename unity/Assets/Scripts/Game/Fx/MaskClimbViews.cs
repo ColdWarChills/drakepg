@@ -213,9 +213,7 @@ namespace Drakepg
             for (int i = 0; i < 4; i++)
             {
                 if (viewButtons[i] == null) continue;
-                bool on = i == chosenView;
-                viewButtons[i].style.backgroundColor = on ? Design.Hex(0x3a2e18,.95f) : Design.Hex(0x080b12,.66f);
-                Ui.Border(viewButtons[i],on ? 2 : 1,on ? Brass : Design.Hex(0x4a5260));
+                MarkSmall(viewButtons[i],i == chosenView);
             }
         }
 

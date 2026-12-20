@@ -530,6 +530,8 @@ namespace Drakepg
             // The cut-paper pieces of the shots and payoffs: from the baked pack, never painted mid-fight (a first Thorn
             // triple painted its pieces for 3 s).
             WarmPieces(SlotOf(Bow) >= 0);
+            // The row's ten faces and paper pieces, drawn once unseen, so a mask's first block never loads a picture.
+            WarmFaces();
         }
 
         static readonly string[] ClimbPieces = { "crescent", "crescent_core", "crescent_rim", "leaf", "lens", "ray", "ray_rim",

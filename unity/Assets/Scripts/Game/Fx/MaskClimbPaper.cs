@@ -234,7 +234,7 @@ namespace Drakepg
         {
             PaperLook = on;
             ApplyPaper();
-            MarkPaperButton();
+            ApplyHud();
         }
 
         void PaperButton()
@@ -251,8 +251,7 @@ namespace Drakepg
         void MarkPaperButton()
         {
             if (paperButton == null) return;
-            paperButton.style.backgroundColor = PaperLook ? Design.Hex(0x3a2e18,.95f) : Design.Hex(0x080b12,.66f);
-            Ui.Border(paperButton,PaperLook ? 2 : 1,PaperLook ? Brass : Design.Hex(0x4a5260));
+            MarkSmall(paperButton,PaperLook);
         }
 
         /// <summary>Every piece where the look wants it: the stage's layer, the room's air, shadows, words, the quad.</summary>

@@ -1,0 +1,474 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static Drakepg.Rules.MaskClimb;
+
+namespace Drakepg
+{
+    // The fight's furniture in the paper look (2026-12-20): the row under the fight is a strip of cream paper and each
+    // block a cut-paper piece in its mask's own colour and outline with the painted face on a cream window; two or three
+    // of a mask side by side are one piece. NEXT, Defend, the slow meter, pause, the small test buttons, the upgrade cards
+    // and the end screen in the same hand. F5 (the paper look off) puts back the dark bar, piece for piece. Drawing only.
+    public sealed partial class MaskClimbScreen
+    {
+        VisualElement tray, paperStrip, nextFrame, slowBox, slowTrack, pauseOld, pausePaper;
+        Label nextWord, slowWord;
+        PaperPiece nextPiece;
+        ClimbMask nextFace;
+        readonly List<VisualElement> wells = new List<VisualElement>();
+        readonly PaperPiece[] pieces = new PaperPiece[Slots];
+        readonly ClimbMask[] faces = new ClimbMask[Slots];
+        ClimbBox pauseBox;
+
+        static readonly Color Graphite = new Color(.36f, .34f, .33f);
+
+        /// <summary>The paper pieces of the row, NEXT, the corner and the tray, made next to the dark ones (Hand, Header).</summary>
+        void MakePaperHud()
+        {
+            paperStrip = new PaperStrip(tray);
+            paperStrip.SendToBack();
+            nextPiece = new PaperPiece(tray, 46, 42, 56, 74, 0);
+            nextFace = new ClimbMask(tray, 74, 79, 42, 0);
+            for (int i = 0; i < Slots; i++)
+            {
+                var tile = tiles[i];
+                pieces[i] = new PaperPiece(tile, 0, 0, 87, 114, 0);
+                pieces[i].SendToBack();
+                faces[i] = new ClimbMask(tile, 43.5f, 57, 64, 0);
+                // Under the gift marks and the length.
+                faces[i].PlaceBehind(badge[i]);
+            }
+            pausePaper = Ui.Rect(Root, 1213, 17, 50, 46, Color.clear);
+            pausePaper.name = "climb-pause";
+            pauseBox = new ClimbBox(pausePaper, 0, 0, 50, 46, 9);
+            Fonts.Title(Ui.Text(pausePaper, 25, 23, "II", 20, Tone.Ink, false, .5f, .5f));
+            Click(pausePaper, Pause);
+        }
+
+        /// <summary>Everything the HUD shows for the look now. Cheap and safe to call again (F5, a new view).</summary>
+        void ApplyHud()
+        {
+            if (paperStrip == null) return;
+            bool on = PaperLook;
+            var tone = Tone;
+            tray.style.backgroundColor = on ? Color.clear : Design.Hex(0x0a0d14, .98f);
+            Show(paperStrip, on);
+            foreach (var w in wells) Show(w, !on);
+            Show(nextCard, !on);
+            Show(nextFrame, !on);
+            Show(nextPiece, on);
+            Show(nextFace, on);
+            nextWord.style.color = on ? tone.Ink : Muted;
+            Fonts.Heavy(nextWord);
+            draw.style.backgroundColor = on ? tone.Accent : Brass;
+            for (int i = 0; i < Slots; i++)
+            {
+                Show(cards[i], !on);
+                Show(pieces[i], on);
+                Show(faces[i], on);
+                tiles[i].style.overflow = on ? Overflow.Visible : Overflow.Hidden;
+                lengths[i].style.color = on ? tone.Ink : Cream;
+                lengths[i].style.unityTextOutlineColor = on ? PaperCream : Color.black;
+                // On paper the count sits on the strip above its piece, where ink reads; in the dark bar, in the corner.
+                lengths[i].style.left = on ? 43.5f : 68;
+                lengths[i].style.top = on ? -9 : 14;
+                if (on) { Show(fuses[i], false); Show(halos[i], false); }
+            }
+            ClimbStar.Paper = on;
+            // The corner.
+            slowBox.style.backgroundColor = on ? Color.clear : Design.Hex(0x080b12, .66f);
+            slowWord.style.color = on ? tone.Ink : Muted;
+            slowTrack.style.backgroundColor = on ? new Color(tone.Ink.r, tone.Ink.g, tone.Ink.b, .2f) : Design.Hex(0x1d3236);
+            focus.style.backgroundColor = on ? Design.Hex(0x3f78a8) : Design.Hex(0x69dbdf);
+            Show(pauseOld, !on);
+            Show(pausePaper, on);
+            pauseBox.Set(new Color(PaperCream.r, PaperCream.g, PaperCream.b, .92f), tone.Ink, 2);
+            spaceLabel.style.color = on ? tone.Ink : Cream;
+            guardText.style.color = on ? tone.Ink : Cream;
+            var hint = slowCue.Q<Label>();
+            if (hint != null) hint.style.color = on ? Color.Lerp(tone.Ink, Graphite, .3f) : Muted;
+            MarkViewButtons();
+            MarkPaperButton();
+            MarkZoomButton();
+            // The row is drawn again in the look on the next Sync.
+            shownHover = -99;
+        }
+
+        /// <summary>A small switch button (F1 to F6) in the look: cream with a pencil rim, the one on in the climb's accent.</summary>
+        void MarkSmall(VisualElement b, bool on)
+        {
+            var label = b.Q<Label>();
+            if (PaperLook)
+            {
+                b.style.backgroundColor = on ? Tone.Accent : new Color(PaperCream.r, PaperCream.g, PaperCream.b, .85f);
+                Ui.Border(b, on ? 1.5f : 1, on ? Tone.Ink : new Color(Tone.Ink.r, Tone.Ink.g, Tone.Ink.b, .45f));
+                if (label != null) label.style.color = on ? PaperCream : Tone.Ink;
+                return;
+            }
+            b.style.backgroundColor = on ? Design.Hex(0x3a2e18, .95f) : Design.Hex(0x080b12, .66f);
+            Ui.Border(b, on ? 2 : 1, on ? Brass : Design.Hex(0x4a5260));
+            if (label != null) label.style.color = Cream;
+        }
+
+        /// <summary>One block in the look: its group's piece (caps where the group ends), its face, its state.</summary>
+        void PaperTile(int i, int first, int n, int kind, bool hot, bool accent)
+        {
+            var tile = tiles[i];
+            tile.style.backgroundColor = Color.clear;
+            Ui.Border(tile, 0, Color.clear);
+            pieces[i].Set(kind, first == i, i == first + n - 1, n > 1 && n == BestOf[kind], accent ? 4.5f : hot ? 3.4f : 2);
+            faces[i].Kind = kind;
+        }
+
+        /// <summary>Defend in the look, every frame: cream, the climb's accent while a block would land, green when braced.</summary>
+        void PaperGuard(bool ready, float pulse, bool rushing)
+        {
+            var tone = Tone;
+            Color fill = Run.Guard > 0 ? Design.Hex(0x6f9b52) : ready ? tone.Accent : new Color(PaperCream.r, PaperCream.g, PaperCream.b, .94f);
+            guardBox.Set(Color.Lerp(fill, Color.white, guardFlash * .7f), tone.Ink, ready ? 2.5f + 1.5f * pulse : 2);
+            bool dark = Run.Guard > 0 || ready;
+            guardText.style.color = dark ? PaperCream : tone.Ink;
+            spaceKey.Set(dark ? PaperCream : new Color(1, 1, 1, 0), tone.Ink, 1.5f);
+            spaceLabel.style.color = tone.Ink;
+        }
+
+        /// <summary>A crumbled block's falling ghost in the look.</summary>
+        void PaperGhost(VisualElement ghost, int kind)
+        {
+            ghost.style.backgroundColor = Color.clear;
+            Ui.Border(ghost, 0, Color.clear);
+            new PaperPiece(ghost, 0, 0, 87, 114, kind);
+            new ClimbMask(ghost, 43.5f, 57, 64, kind);
+        }
+
+        // --- Overlays (pause, the upgrade cards, the end) ---
+
+        VisualElement Veil(Color dark)
+        {
+            var c = PaperLook ? new Color(PaperCream.r, PaperCream.g, PaperCream.b, dark.a) : dark;
+            return Ui.Rect(Root, 0, 0, 1280, 720, c, blocksClicks: true);
+        }
+
+        /// <summary>The dark screens' word colours on paper: cream words in the climb's ink, gold in its accent.</summary>
+        Color Word(Color c)
+        {
+            if (!PaperLook) return c;
+            if (c == Cream) return Tone.Ink;
+            if (c == Brass) return Tone.Accent;
+            if (c == Muted) return Color.Lerp(Tone.Ink, Graphite, .45f);
+            return c;
+        }
+
+        VisualElement Button(VisualElement parent, float x, float y, string text, Action action, float w = 200, float h = 56, float size = 22)
+        {
+            if (!PaperLook) return new UiButton(parent, x, y, text, action, w, h, size);
+            return PaperUi.Button(parent, x, y, text, action, w, h, size, Tone.Accent, Tone.Ink);
+        }
+
+        /// <summary>An upgrade card in the look: cream, rimmed in the mask's colour.</summary>
+        VisualElement PaperCard(VisualElement parent, float x, float y, float w, float h, int kind)
+        {
+            var card = Ui.Rect(parent, x, y, w, h, Color.clear);
+            var box = new ClimbBox(card, 0, 0, w, h, 14);
+            var fill = new Color(PaperCream.r, PaperCream.g, PaperCream.b, .97f);
+            box.Set(fill, PaperPiece.Fill(kind), 3);
+            card.RegisterCallback<PointerEnterEvent>(_ => box.Set(Color.Lerp(fill, PaperPiece.Fill(kind), .14f), PaperPiece.Rim(kind), 3.5f));
+            card.RegisterCallback<PointerLeaveEvent>(_ => box.Set(fill, PaperPiece.Fill(kind), 3));
+            return card;
+        }
+
+        /// <summary>Every mask's face picture and piece drawn once, all but invisible, before the fight (Warm).</summary>
+        void WarmFaces()
+        {
+            var hold = Ui.Rect(Root, 0, 600, 87, 114, Color.clear);
+            hold.pickingMode = PickingMode.Ignore;
+            hold.style.opacity = .004f;
+            for (int k = 0; k < Kinds; k++)
+            {
+                if (MaskPainted(k)) Art.Get(MaskArtKeys[k]);
+                new PaperPiece(hold, 0, 0, 87, 114, k);
+                new ClimbMask(hold, 43.5f, 57, 64, k);
+            }
+            Anim.After(.5f, () => hold.RemoveFromHierarchy());
+        }
+
+        /// <summary>Ten tiles side by side in the look, for the lineup picture (the editor's driver): every mask once.</summary>
+        public static VisualElement PaperLineup(VisualElement parent, float x, float y)
+        {
+            var strip = Ui.Rect(parent, x, y, 10 * 104 + 40, 160, Color.clear);
+            new ClimbBox(strip, 0, 0, 10 * 104 + 40, 160, 6).Set(Design.Hex(0xf1e2c0), new Color(.27f, .15f, .06f, .5f), 1.5f);
+            for (int k = 0; k < Kinds; k++)
+            {
+                var tile = Ui.Rect(strip, 28 + 104 * k, 23, 87, 114, Color.clear);
+                new PaperPiece(tile, 0, 0, 87, 114, k);
+                new ClimbMask(tile, 43.5f, 57, 64, k);
+            }
+            return strip;
+        }
+    }
+
+    /// <summary>Paper buttons: cream with an ink rim, or filled in an accent; a darker shade under the pointer.</summary>
+    internal static class PaperUi
+    {
+        public static readonly Color Cream = Design.Hex(0xfff4dc);
+
+        public static VisualElement Button(VisualElement parent, float cx, float cy, string text, Action action, float w, float h, float size,
+            Color accent, Color ink, bool filled = true)
+        {
+            var b = Ui.Rect(parent, cx - w * .5f, cy - h * .5f, w, h, Color.clear);
+            b.pickingMode = PickingMode.Position;
+            var box = new ClimbBox(b, 0, 0, w, h, Mathf.Min(12, h * .25f));
+            var fill = filled ? accent : new Color(Cream.r, Cream.g, Cream.b, .9f);
+            box.Set(fill, ink, 2);
+            var word = Ui.Text(b, w * .5f, h * .5f, text, size, filled ? Cream : ink, false, .5f, .5f);
+            Fonts.Title(word);
+            b.RegisterCallback<PointerEnterEvent>(_ => box.Set(Color.Lerp(fill, filled ? Color.black : accent, filled ? .18f : .2f), ink, 2.5f));
+            b.RegisterCallback<PointerLeaveEvent>(_ => box.Set(fill, ink, 2));
+            b.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.button != 0) return;
+                e.StopPropagation();
+                Sfx.Play("click");
+                action?.Invoke();
+            });
+            return b;
+        }
+    }
+
+    /// <summary>The row's paper: a strip of warmer cream with a deckled top edge and an ink line along it.</summary>
+    internal sealed class PaperStrip : VisualElement
+    {
+        public PaperStrip(VisualElement parent)
+        {
+            pickingMode = PickingMode.Ignore;
+            Ui.Place(this, 0, 0);
+            Ui.Size(this, 1280, 180);
+            parent.Add(this);
+            generateVisualContent += Draw;
+        }
+
+        static float Edge(float x) => 7 + 2.2f * Mathf.Sin(x * .021f) + 1.3f * Mathf.Sin(x * .067f + 1.3f) + .7f * Mathf.Sin(x * .19f + .4f);
+
+        void Draw(MeshGenerationContext ctx)
+        {
+            var p = ctx.painter2D;
+            p.fillColor = Design.Hex(0xf0dfba);
+            p.BeginPath();
+            p.MoveTo(new Vector2(-4, Edge(-4)));
+            for (float x = 8; x <= 1288; x += 12) p.LineTo(new Vector2(x, Edge(x)));
+            p.LineTo(new Vector2(1288, 184));
+            p.LineTo(new Vector2(-4, 184));
+            p.ClosePath();
+            p.Fill();
+            p.strokeColor = new Color(.27f, .15f, .06f, .55f);
+            p.lineWidth = 1.6f;
+            p.lineJoin = LineJoin.Round;
+            p.BeginPath();
+            p.MoveTo(new Vector2(-4, Edge(-4)));
+            for (float x = 8; x <= 1288; x += 12) p.LineTo(new Vector2(x, Edge(x)));
+            p.Stroke();
+            // A pencil rule under the row, where the draw line runs.
+            p.strokeColor = new Color(.36f, .34f, .33f, .3f);
+            p.lineWidth = 1;
+            p.BeginPath();
+            p.MoveTo(new Vector2(136, 149.5f));
+            p.LineTo(new Vector2(138 + 9 * 93 - 4, 149.5f));
+            p.Stroke();
+        }
+    }
+
+    /// <summary>
+    /// A block as cut paper: the mask's own colour cut in its own outline (Ranger an arrow foot, Fire flames, Necro an
+    /// arch, Thorn thorns, Storm a slant, Frost a crystal, Stone a chipped block, Shell a scalloped shell, Ram two horns,
+    /// Fang teeth), an ink edge, and a cream window of the same outline for the face. A side that joins the next block of
+    /// the same mask has no cap: the paper runs on under the gap, so a pair or triple is one piece. Redrawn only on change.
+    /// </summary>
+    internal sealed class PaperPiece : VisualElement
+    {
+        // Per mask id: a strong colour on cream, close pairs set apart by value as well as hue (Fire bright red / Ram dark
+        // rust, Ranger mid blue / Frost pale ice, Thorn bright leaf / Shell deep teal, Stone warm grey / Fang dark slate).
+        public static readonly long[] Fills = { 0x2f86c8, 0xdc3b2a, 0x7444b8, 0x6cb236, 0xf2c12e, 0xbfe4f5, 0xa69a88, 0x146f60, 0x8a3619, 0x39434f };
+        public static Color Fill(int k) => Design.Hex(Fills[Mathf.Clamp(k, 0, Fills.Length - 1)]);
+        public static Color Rim(int k) => Color.Lerp(Fill(k), InkBrown, k == 5 || k == 4 || k == 6 ? .72f : .55f);
+        static readonly Color InkBrown = Design.Hex(0x2b1a0c), Window = Design.Hex(0xfbf3df), Gold = Design.Hex(0xd99a12);
+        const float Bleed = 4.5f;
+
+        int kind;
+        bool capL = true, capR = true, best;
+        float rim = 2;
+        readonly List<Vector2> top = new List<Vector2>(), right = new List<Vector2>(), bottom = new List<Vector2>(), left = new List<Vector2>();
+
+        public PaperPiece(VisualElement parent, float x, float y, float w, float h, int type)
+        {
+            kind = type;
+            pickingMode = PickingMode.Ignore;
+            Ui.Place(this, x, y);
+            Ui.Size(this, w, h);
+            parent.Add(this);
+            generateVisualContent += Draw;
+        }
+
+        public int Kind
+        {
+            get => kind;
+            set { if (kind != value) { kind = value; MarkDirtyRepaint(); } }
+        }
+
+        public void Set(int type, bool leftCap, bool rightCap, bool atBest, float rimWidth)
+        {
+            if (type == kind && leftCap == capL && rightCap == capR && atBest == best && rimWidth == rim) return;
+            kind = type; capL = leftCap; capR = rightCap; best = atBest; rim = rimWidth;
+            MarkDirtyRepaint();
+        }
+
+        static void Arc(List<Vector2> l, float cx, float cy, float r, float a0, float a1, int n)
+        {
+            for (int i = 0; i <= n; i++)
+            {
+                float a = Mathf.Lerp(a0, a1, i / (float)n) * Mathf.Deg2Rad;
+                l.Add(new Vector2(cx + r * Mathf.Cos(a), cy + r * Mathf.Sin(a)));
+            }
+        }
+
+        /// <summary>The outline in a 100-wide box H tall (y down): top left to right, the right side down, the bottom
+        /// right to left, the left side up. An open side runs past the box by the bleed.</summary>
+        void Outline(int k, bool cl, bool cr, float H)
+        {
+            top.Clear(); right.Clear(); bottom.Clear(); left.Clear();
+            float L = cl ? 0 : -Bleed, R = cr ? 100 : 100 + Bleed;
+            switch (k)
+            {
+                case Bow:
+                    top.Add(new Vector2(L, 0)); top.Add(new Vector2(R, 0));
+                    bottom.Add(new Vector2(R, H - 34)); bottom.Add(new Vector2(50, H)); bottom.Add(new Vector2(L, H - 34));
+                    break;
+                case Fire:
+                    foreach (var (x, y) in new[] { (L, 34f), (12f, 46f), (19f, 6f), (36f, 34f), (50f, 0f), (64f, 34f), (81f, 6f), (88f, 46f), (R, 34f) })
+                        top.Add(new Vector2(x, y));
+                    bottom.Add(new Vector2(R, H)); bottom.Add(new Vector2(L, H));
+                    break;
+                case Thorn:
+                {
+                    float xl = cl ? 13 : L, xr = cr ? 87 : R;
+                    foreach (var (x, y) in new[] { (xl, 12f), (40f, 12f), (50f, 0f), (60f, 12f), (xr, 12f) }) top.Add(new Vector2(x, y));
+                    if (cr) foreach (var y in new[] { 30f, 66f, 102f })
+                        { right.Add(new Vector2(87, y)); right.Add(new Vector2(100, y - 10)); right.Add(new Vector2(87, y + 13)); }
+                    foreach (var (x, y) in new[] { (xr, H - 12), (60f, H - 12), (50f, H), (40f, H - 12), (xl, H - 12) }) bottom.Add(new Vector2(x, y));
+                    if (cl) foreach (var y in new[] { 102f, 66f, 30f })
+                        { left.Add(new Vector2(13, y + 13)); left.Add(new Vector2(0, y - 10)); left.Add(new Vector2(13, y)); }
+                    break;
+                }
+                case Storm:
+                    top.Add(new Vector2(L, 0));
+                    if (cr) { top.Add(new Vector2(66, 0)); top.Add(new Vector2(100, 38)); } else top.Add(new Vector2(R, 0));
+                    bottom.Add(new Vector2(R, H));
+                    if (cl) { bottom.Add(new Vector2(34, H)); bottom.Add(new Vector2(0, H - 38)); } else bottom.Add(new Vector2(L, H));
+                    break;
+                case Frost:
+                    top.Add(new Vector2(L, 30)); top.Add(new Vector2(50, 0)); top.Add(new Vector2(R, 30));
+                    bottom.Add(new Vector2(R, H - 30)); bottom.Add(new Vector2(50, H)); bottom.Add(new Vector2(L, H - 30));
+                    break;
+                case Stone:
+                {
+                    const float c = 20;
+                    if (cl) { top.Add(new Vector2(0, c)); top.Add(new Vector2(c, 0)); } else top.Add(new Vector2(L, 0));
+                    if (cr) { top.Add(new Vector2(100 - c, 0)); top.Add(new Vector2(100, c)); } else top.Add(new Vector2(R, 0));
+                    if (cr) { bottom.Add(new Vector2(100, H - c)); bottom.Add(new Vector2(100 - c, H)); } else bottom.Add(new Vector2(R, H));
+                    if (cl) { bottom.Add(new Vector2(c, H)); bottom.Add(new Vector2(0, H - c)); } else bottom.Add(new Vector2(L, H));
+                    break;
+                }
+                case Shell:
+                {
+                    const float r = 40, s = 100 / 6f;
+                    if (cl) Arc(top, r, r, r, 180, 270, 8); else top.Add(new Vector2(L, 0));
+                    if (cr) Arc(top, 100 - r, r, r, 270, 360, 8); else top.Add(new Vector2(R, 0));
+                    bottom.Add(new Vector2(R, H - 16));
+                    for (int i = 2; i >= 0; i--) Arc(bottom, s * (2 * i + 1), H - 16, s, 0, 180, 8);
+                    bottom.Add(new Vector2(L, H - 16));
+                    break;
+                }
+                case Ram:
+                    top.Add(new Vector2(L, 30));
+                    Arc(top, 20, 30, 20, 180, 360, 10);
+                    top.Add(new Vector2(50, 40));
+                    Arc(top, 80, 30, 20, 180, 360, 10);
+                    top.Add(new Vector2(R, 30));
+                    bottom.Add(new Vector2(R, H)); bottom.Add(new Vector2(L, H));
+                    break;
+                case Fang:
+                    top.Add(new Vector2(L, 0)); top.Add(new Vector2(R, 0));
+                    bottom.Add(new Vector2(R, H - 22));
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float x0 = 100 - 25 * i;
+                        bottom.Add(new Vector2(x0 - 12.5f, H));
+                        bottom.Add(new Vector2(x0 - 25, H - 22));
+                    }
+                    bottom[bottom.Count - 1] = new Vector2(L, H - 22);
+                    break;
+                default: // Necromancer: an arch.
+                    top.Add(new Vector2(L, 50));
+                    Arc(top, 50, 50, 50, 180, 360, 18);
+                    top.Add(new Vector2(R, 50));
+                    bottom.Add(new Vector2(R, H)); bottom.Add(new Vector2(L, H));
+                    break;
+            }
+        }
+
+        void Draw(MeshGenerationContext ctx)
+        {
+            var box = contentRect;
+            if (box.width <= 0) return;
+            var p = ctx.painter2D;
+            float k = box.width / 100, H = box.height / k;
+            Vector2 P(Vector2 v) => v * k;
+            Outline(kind, capL, capR, H);
+            // The paper.
+            p.fillColor = Fill(kind);
+            p.BeginPath();
+            p.MoveTo(P(top[0]));
+            for (int i = 1; i < top.Count; i++) p.LineTo(P(top[i]));
+            foreach (var v in right) p.LineTo(P(v));
+            foreach (var v in bottom) p.LineTo(P(v));
+            foreach (var v in left) p.LineTo(P(v));
+            p.ClosePath();
+            p.Fill();
+            // Its edge: top and bottom always, a side only where the piece ends.
+            p.strokeColor = Rim(kind);
+            p.lineWidth = rim;
+            p.lineJoin = LineJoin.Round;
+            p.lineCap = LineCap.Round;
+            void Run(List<Vector2> a, Vector2? from, Vector2? to)
+            {
+                p.BeginPath();
+                if (from.HasValue) p.MoveTo(P(from.Value)); else p.MoveTo(P(a[0]));
+                for (int i = from.HasValue ? 0 : 1; i < a.Count; i++) p.LineTo(P(a[i]));
+                if (to.HasValue) p.LineTo(P(to.Value));
+                p.Stroke();
+            }
+            Run(top, null, null);
+            Run(bottom, null, null);
+            if (capR) Run(right, top[top.Count - 1], bottom[0]);
+            if (capL) Run(left, bottom[bottom.Count - 1], top[0]);
+            // The window for the face: the same outline, smaller, in cream.
+            Outline(kind, true, true, H);
+            var c = new Vector2(50, H * .5f);
+            const float sx = .7f, sy = .64f;
+            Vector2 W(Vector2 v) => P(c + new Vector2((v.x - c.x) * sx, (v.y - c.y) * sy));
+            p.BeginPath();
+            p.MoveTo(W(top[0]));
+            for (int i = 1; i < top.Count; i++) p.LineTo(W(top[i]));
+            foreach (var v in right) p.LineTo(W(v));
+            foreach (var v in bottom) p.LineTo(W(v));
+            foreach (var v in left) p.LineTo(W(v));
+            p.ClosePath();
+            p.fillColor = Window;
+            p.Fill();
+            // A group at its mask's best size: a gold line round each window.
+            p.strokeColor = best ? Gold : new Color(Rim(kind).r, Rim(kind).g, Rim(kind).b, .5f);
+            p.lineWidth = best ? 2.6f : 1.2f;
+            p.Stroke();
+        }
+    }
+}

@@ -42,8 +42,7 @@ namespace Drakepg
         void MarkZoomButton()
         {
             if (zoomButton == null) return;
-            zoomButton.style.backgroundColor = ZoomCam ? Design.Hex(0x3a2e18,.95f) : Design.Hex(0x080b12,.66f);
-            Ui.Border(zoomButton,ZoomCam ? 2 : 1,ZoomCam ? Brass : Design.Hex(0x4a5260));
+            MarkSmall(zoomButton,ZoomCam);
         }
 
         /// <summary>The zooming camera on or off (F6, the Zoom button). Off puts back the fixed view at once.</summary>

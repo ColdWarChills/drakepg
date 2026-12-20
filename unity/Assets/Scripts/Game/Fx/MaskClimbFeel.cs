@@ -294,10 +294,14 @@ namespace Drakepg
                 float pulse = charge || gold ? .5f+.5f*Mathf.Sin(rowClock*(gold ? 17 : 9)) : 0;
                 Color tint = Design.Hex(Tints[kind]);
                 Color edge = gold ? Color.Lerp(Brass,Color.white,pulse) : Color.Lerp(tint,Color.white,.15f+.3f*pulse);
-                fuse.Set(edge,Color.clear,0);
-                halo.Set(Color.clear,new Color(edge.r,edge.g,edge.b,.28f+.4f*pulse),6);
-                Show(fuse,true);
-                Show(halo,true);
+                // On paper the group is one cut piece already: no glow behind it.
+                if (!PaperLook)
+                {
+                    fuse.Set(edge,Color.clear,0);
+                    halo.Set(Color.clear,new Color(edge.r,edge.g,edge.b,.28f+.4f*pulse),6);
+                }
+                Show(fuse,!PaperLook);
+                Show(halo,!PaperLook);
                 if (gold && rowClock >= twinkleAt)
                 {
                     twinkleAt = rowClock+.06f;
@@ -311,6 +315,7 @@ namespace Drakepg
                 if (bounce[i] <= 0) continue;
                 bounce[i] = Mathf.Max(0,bounce[i]-dt*5.5f);
                 cards[i].style.scale = new Scale(Vector3.one*(1+.1f*Mathf.Sin(bounce[i]*Mathf.PI)));
+                if (faces[i] != null) faces[i].style.scale = new Scale(Vector3.one*(1+.14f*Mathf.Sin(bounce[i]*Mathf.PI)));
             }
             foreach (var s in stars) s.Step(dt);
         }
@@ -338,6 +343,9 @@ namespace Drakepg
     /// <summary>A four-pointed white star in the row's sparkle layer: it pops, twinkles and fades.</summary>
     internal sealed class ClimbStar : VisualElement
     {
+        /// <summary>The paper look: white stars vanish on cream, so they are drawn in amber and brown ink.</summary>
+        public static bool Paper;
+        bool drawnPaper;
         public float Age = 9, Life = 1;
         float x, y, vx, vy, size;
 
@@ -356,6 +364,7 @@ namespace Drakepg
         {
             x = x0; y = y0; vx = vx0; vy = vy0; size = side; Life = life; Age = 0;
             style.display = DisplayStyle.Flex;
+            if (drawnPaper != Paper) { drawnPaper = Paper; MarkDirtyRepaint(); }
         }
 
         public void Step(float dt)
@@ -391,6 +400,12 @@ namespace Drakepg
                 p.LineTo(new Vector2(20-w,20-w));
                 p.ClosePath();
                 p.Fill();
+            }
+            if (drawnPaper)
+            {
+                Star4(20,5,new Color(.85f,.55f,.08f,.7f));
+                Star4(15,2.6f,new Color(.42f,.22f,.05f,1));
+                return;
             }
             Star4(20,5,new Color(1,.92f,.6f,.55f));
             Star4(16,3,Color.white);
