@@ -34,12 +34,12 @@ namespace Drakepg
         int joinRight=-1, giftKind;
         float giftOrigin, slideDuration, arriving;
         Label left, guardText, clock, wave, spaceLabel, twistLine;
-        VisualElement draw, focus, guard, wind, zone, fill, overlay, slowCue, sparkles;
+        VisualElement draw, focus, guard, wind, zone, fill, overlay, sparkles;
         // Boxes that pulse every frame are drawn as shapes (ClimbBox), never baked.
         ClimbBox guardBox, spaceKey;
         ClimbCard nextCard;
         bool paused, cleared;
-        float linger, guardFlash, slowCueTime, rowClock, twinkleAt;
+        float linger, guardFlash, rowClock, twinkleAt;
         int hover = -1;
         int shownKills=-1, shownSecond=-1, shownWave=-1;
         int shownCount=-1, shownHover=-1;
@@ -48,7 +48,6 @@ namespace Drakepg
         int priorRate;
         // A climb with no setup given is climb 1 with the three starters.
         public MaskClimbScreen(MaskClimb run = null) { Run = run ?? new MaskClimb(Environment.TickCount, new ClimbSetup()); }
-        bool Lessons => Run.Tier <= 1;
 
         public override void Enter()
         {
@@ -64,6 +63,7 @@ namespace Drakepg
             Header();
             Hand();
             MakePaperHud();
+            MakeLessons();
             ApplyHud();
             Sync(0);
         }
@@ -182,12 +182,7 @@ namespace Drakepg
             spaceLabel = Ui.Text(spaceKey,42,14,"SPACE",14,Cream,true,.5f,.5f);
             Fonts.Heavy(spaceLabel);
             Click(guard,DefendNow);
-            // Slow motion: a small mouse sign at the start of the first floor, then gone.
-            slowCue = Ui.Rect(tray,1086,148,140,26,Color.clear);
-            var mouse = Ui.Rect(slowCue,0,2,16,22,Design.Hex(0x1c222c),8,2,Muted);
-            Ui.Rect(mouse,7,1,6,8,Brass,3);
-            Ui.Text(slowCue,24,13,"HOLD  ·  SLOW",13,Muted,true,0,.5f);
-            Show(slowCue,Run.Floor==1 && Lessons);
+            // Slow motion is taught on the swing itself until he has used it (MaskClimbLessons.cs).
         }
 
         bool Rising => Run.Lifting || (Run.Attacker?.Airborne == true && !Run.Attacker.Aimed &&
@@ -210,6 +205,7 @@ namespace Drakepg
             bool tooFar = size>1 && Run.Attacker?.Rushing==true && !Run.Attacker.InReach && !Run.Attacker.Aimed && Run.Attacker.Enter<=0;
             float flareX = 139+Pitch*(start+.5f*(size-1))+43+.5f*(offsetX[start]+offsetX[start+size-1]);
             if (!Run.Play(slot)) return;
+            LessonCast(kind,size);
             CloseRow(start,size,joined,kind);
             shownCount = -1;
             Cast(kind,size);
@@ -402,12 +398,6 @@ namespace Drakepg
                 RefreshRow(opening,gold);
             if (slideTime>0 || arriving>0) MoveRow(dt);
             StepRow(dt,gold);
-            slowCueTime += dt;
-            if (slowCue.style.display == DisplayStyle.Flex)
-            {
-                slowCue.style.opacity = Mathf.Clamp01((7-slowCueTime)*.8f);
-                if (slowCueTime>7) Show(slowCue,false);
-            }
         }
 
         void RefreshRow(bool opening, bool gold)
@@ -489,7 +479,7 @@ namespace Drakepg
             // Time never slows by itself (not on a hit, a kill, a charge or a lesson; he reads any of it as lag): only his
             // own hold on the right mouse button slows it.
             const float rate = 1;
-            Run.Advance(Mathf.Min(dt,.12f),Mouse.current?.rightButton.isPressed == true);
+            Run.Advance(Mathf.Min(dt,.12f),Mouse.current?.rightButton.isPressed == true || DriveSlow);
             float step = Run.Time - before;
             bool ended = Run.State != Phase.Fighting && Run.State != Phase.Waiting;
             Anim.TimeScale = ended ? 1 : rate*(Run.Slowing ? .25f : 1);
@@ -497,6 +487,7 @@ namespace Drakepg
             PaperStep(dt);
             Feel(dt,ended ? 1 : rate*(Run.Slowing ? .25f : 1));
             Sync(dt);
+            StepLessons(dt);
             StepStamp(dt);
             if (ended && !cleared) { cleared = true; EndStamp(); }
             // Quick to the cards and the result: the stage clear is heard and seen, then the next choice is up.
@@ -660,6 +651,7 @@ namespace Drakepg
         {
             if (!paused || gaveUp) return;
             gaveUp = true;
+            SaveLessons();
             ClimbStore.GiveUp(Run);
             Anim.TimeScale = 1;
             GameRoot.I.Go(new MaskClimbRoom());
@@ -676,6 +668,7 @@ namespace Drakepg
 
         void Result()
         {
+            SaveLessons();
             // The end of a climb covers the fight almost fully, so its words never sit on the dimmed row.
             overlay = Veil(Design.Hex(0x0c1820,Run.State == Phase.Choosing ? .84f : .94f));
             // The stage clear stamp is still up this early: take it down so it never shows through.
@@ -772,6 +765,7 @@ namespace Drakepg
 
         public override void Exit()
         {
+            SaveLessons();
             DropPaper();
             ClimbSettings.Changed -= FrameCap;
             Anim.TimeScale = 1;

@@ -1,0 +1,172 @@
+using System.Collections.Generic;
+using Drakepg.Rules;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static Drakepg.Rules.MaskClimb;
+
+namespace Drakepg
+{
+    // The first minutes (2026-12-20): each thing is shown where it happens, one cue at a time, until he has done it once;
+    // then it is gone for good (ClimbStore's lesson marks). Click: an arrow on a piece. Joined pieces: an arrow on the
+    // biggest group while the leader stands on the ground. Defend: the Space key on the swing, only while a block would
+    // land. Slow: the mouse with its right button on the swing, once Defend is known or from floor 3. Best size: from
+    // floor 2, an arrow on a piece at its mask's best size (its gold line) and a ring on that mask's chip. Nothing here
+    // pauses, slows or waits: the cues come and go with what is on screen.
+    public sealed partial class MaskClimbScreen
+    {
+        /// <summary>The editor's driver only: hold slow time as the right mouse button would.</summary>
+        public static bool DriveSlow;
+
+        ClimbCue cueRow, cueKey, cueMouse;
+        ClimbBox cueRing, chipRing;
+        ClimbLesson? cueOn;
+        int parriesSeen;
+        float slowHeld;
+        /// <summary>For the driver: each cue's first time fully up and each thing learned, in order, with the floor's time.</summary>
+        public readonly List<string> CueLog = new List<string>();
+        readonly HashSet<ClimbLesson> logged = new HashSet<ClimbLesson>();
+
+        /// <summary>The cue up now ("" for none).</summary>
+        public string CueNow => cueOn?.ToString() ?? "";
+
+        void MakeLessons()
+        {
+            var tone = Tone;
+            cueRing = new ClimbBox(tray, 0, 0, 10, 10, 16);
+            cueRing.style.display = DisplayStyle.None;
+            cueRow = new ClimbCue(tray, ClimbCue.Sign.Arrow, "Click", tone.Accent, tone.Ink);
+            chipRing = new ClimbBox(bars, 0, 0, 40, 28, 9);
+            chipRing.usageHints = UsageHints.DynamicTransform;
+            chipRing.style.display = DisplayStyle.None;
+            cueKey = new ClimbCue(bars, ClimbCue.Sign.Key, "Block!", tone.Accent, tone.Ink);
+            cueMouse = new ClimbCue(bars, ClimbCue.Sign.Mouse, "Hold to slow", tone.Accent, tone.Ink);
+            parriesSeen = Run.Parries;
+        }
+
+        static bool Knows(ClimbLesson l) => ClimbStore.Learned(l);
+
+        void Learn(ClimbLesson l)
+        {
+            if (Knows(l)) return;
+            ClimbStore.Learn(l);
+            CueLog.Add($"learned {l} f{Run.Floor} {Run.Time:0.0}s");
+        }
+
+        /// <summary>A piece was cast (Play): the click, a joined piece, a piece at its best size.</summary>
+        void LessonCast(int kind, int size)
+        {
+            Learn(ClimbLesson.Click);
+            if (size >= 2) Learn(ClimbLesson.Together);
+            if (size >= 2 && size == BestOf[kind] && Run.Floor >= 2) Learn(ClimbLesson.BestSize);
+        }
+
+        void StepLessons(float dt)
+        {
+            if (cueRow == null) return;
+            if (Run.Parries > parriesSeen) { parriesSeen = Run.Parries; Learn(ClimbLesson.Defend); }
+            if (Run.Slowing && (slowHeld += dt) >= .5f) Learn(ClimbLesson.Slow);
+            var tone = Tone;
+            foreach (var c in new[] { cueRow, cueKey, cueMouse }) c.Paint(tone.Accent, tone.Ink);
+            ClimbLesson? want = null;
+            int piece = -1, pieceSize = 0;
+            var foe = Run.Attacker;
+            bool live = Run.State == Phase.Fighting && !paused && overlay == null;
+            if (live && foe != null && foe.Visible)
+            {
+                bool grounded = !foe.Airborne && foe.Height <= 0 && !Rising && !foe.Rushing && foe.Impact <= 0;
+                bool winding = !foe.Aimed && !foe.Rushing && foe.SwingProgress > 0;
+                if (!Knows(ClimbLesson.Defend) && Run.GuardWindow && !foe.Rushing) want = ClimbLesson.Defend;
+                else if (!Knows(ClimbLesson.Click) && Run.Row.Count > 0)
+                {
+                    want = ClimbLesson.Click;
+                    // The piece the old opening lifted (tile 2: it joins the two pieces round it), else the first.
+                    piece = Run.Row.Count > 2 ? 2 : 0;
+                }
+                else if (!Knows(ClimbLesson.Together) && grounded && Biggest(out piece, out pieceSize) && pieceSize >= 2)
+                    want = ClimbLesson.Together;
+                else if (!Knows(ClimbLesson.Slow) && (Knows(ClimbLesson.Defend) || Run.Floor >= 3) && winding && !Run.Slowing)
+                    want = ClimbLesson.Slow;
+                else if (!Knows(ClimbLesson.BestSize) && Run.Floor >= 2 && AtBest(out piece)) want = ClimbLesson.BestSize;
+            }
+            cueOn = want;
+            // The row's arrow and ring: on the whole piece holding the tile.
+            bool rowCue = want == ClimbLesson.Click || want == ClimbLesson.Together || want == ClimbLesson.BestSize;
+            cueRow.On = rowCue;
+            if (rowCue && piece >= 0 && piece < Run.Row.Count)
+            {
+                int first = 0;
+                while (first + Run.Span(first) <= piece) first += Run.Span(first);
+                int n = Run.Span(first), last = first + n - 1;
+                float left = 139 + Pitch * first + offsetX[first], right = 139 + Pitch * last + offsetX[last] + 87;
+                float top = 25 + Mathf.Min(liftY[first], 0);
+                cueRow.Point((left + right) * .5f, top - 16);
+                var words = want == ClimbLesson.Click ? "Click" : want == ClimbLesson.Together ? "Joined hits harder" : "Gold edge: best size";
+                cueRow.Q<Label>().text = words;
+                float pulse = .5f + .5f * Mathf.Sin(rowClock * 6);
+                cueRing.style.display = DisplayStyle.Flex;
+                Ui.Place(cueRing, left - 8, top - 8);
+                Ui.Size(cueRing, right - left + 16, 114 + 16);
+                cueRing.Set(Color.clear, new Color(tone.Accent.r, tone.Accent.g, tone.Accent.b, .55f + .45f * pulse), 3 + 1.5f * pulse);
+            }
+            else cueRing.style.display = DisplayStyle.None;
+            cueRow.Step(dt);
+            // The swing's signs hang under the attacker's swing meter.
+            bool swingCue = want == ClimbLesson.Defend || want == ClimbLesson.Slow;
+            cueKey.On = want == ClimbLesson.Defend;
+            cueMouse.On = want == ClimbLesson.Slow;
+            if (swingCue && foe != null && actors.TryGetValue(foe, out var a))
+            {
+                float x = a.MeterX + 47, y = a.MeterY + 34;
+                cueKey.Point(x, y);
+                cueMouse.Point(x, y);
+            }
+            cueKey.Step(dt);
+            cueMouse.Step(dt);
+            // Best size: a ring on that mask's chip too.
+            int chipKind = want == ClimbLesson.BestSize && piece >= 0 && piece < Run.Row.Count ? Run.Row[piece].Kind : -1;
+            var chip = chipKind >= 0 ? jobChips[chipKind] : null;
+            chipRing.style.display = chip != null ? DisplayStyle.Flex : DisplayStyle.None;
+            if (chip != null)
+            {
+                float pulse = .5f + .5f * Mathf.Sin(rowClock * 6);
+                var t = chip.style.translate.value;
+                chipRing.style.translate = new Translate(t.x.value - 6, t.y.value - 6);
+                chipRing.Set(Color.clear, tone.Accent, 2.5f + 1.5f * pulse);
+            }
+            // The driver's log: each cue's first time fully up.
+            foreach (var (l, c) in new[] { (ClimbLesson.Click, cueRow), (ClimbLesson.Together, cueRow), (ClimbLesson.BestSize, cueRow),
+                (ClimbLesson.Defend, (ClimbCue)cueKey), (ClimbLesson.Slow, cueMouse) })
+                if (want == l && c.Up && logged.Add(l)) CueLog.Add($"cue {l} f{Run.Floor} w{Run.Wave} {Run.Time:0.0}s");
+        }
+
+        /// <summary>The first of the row's biggest pieces.</summary>
+        bool Biggest(out int at, out int size)
+        {
+            at = -1;
+            size = 0;
+            for (int i = 0; i < Run.Row.Count; i += Run.Span(i))
+                if (Run.Span(i) > size) { size = Run.Span(i); at = i; }
+            return at >= 0;
+        }
+
+        /// <summary>The first piece at its mask's best size (two or three: the ones with a gold line).</summary>
+        bool AtBest(out int at)
+        {
+            for (int i = 0; i < Run.Row.Count; i += Run.Span(i))
+            {
+                int n = Run.Span(i);
+                if (n > 1 && n == BestOf[Run.Row[i].Kind]) { at = i; return true; }
+            }
+            at = -1;
+            return false;
+        }
+
+        /// <summary>A floor or the climb has ended (or he leaves): the marks taken are saved. A first climb's floor 1
+        /// cleared is its own mark, so the next climb 1 opens as it always does.</summary>
+        void SaveLessons()
+        {
+            if (Run.Lesson && Run.Floor == 1 && Run.State == Phase.Choosing) ClimbStore.Learn(ClimbLesson.FirstFloor);
+            ClimbStore.SaveLearned();
+        }
+    }
+}

@@ -1357,6 +1357,127 @@ namespace Drakepg.EditorTools
 
         // The driver's play from Loop: open with the Fire mask, turn charges with a group, block a windup in the
         // window, otherwise play the best group about every half second.
+        // --- The first minutes (2026-12-20) ---
+
+        /// <summary>
+        /// A new player's first minutes on a test progress file (`fresh` deletes it first; else the same file again): the
+        /// room before any climb, then climb 1 built the way the room builds it (ClimbStore decides the gentle floor), the
+        /// bot through floors 1 and 2 (it waits `idle` seconds first, doing nothing), the cards picked, then the room after
+        /// it. Logs every cue as it comes up and each thing as it is learned. With `pictures`: cue_click, cue_defend and
+        /// room_first (1920x1080) in `folder`. `stopAfter` > 0 ends the climb that many seconds in (the idle check).
+        /// </summary>
+        public static string FirstMinutes(string folder, bool fresh = true, float idle = 0, bool pictures = false, float stopAfter = 0)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(FirstLoop(folder, fresh, idle, pictures, stopAfter));
+            return Status;
+        }
+
+        static IEnumerator FirstLoop(string folder, bool fresh, float idle, bool pictures, float stopAfter)
+        {
+            active=true;
+            Status="First minutes: running";
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=Path.Combine(folder,"first-minutes-progress.json");
+            var log=new System.Text.StringBuilder();
+            void Save(string n) { if (pictures) File.WriteAllBytes(Path.Combine(folder,n+".jpg"),Grab(rt,buffer)); }
+            IEnumerator Until(Func<bool> done,int most) { for (int i=0;i<most && !done();i++) yield return new WaitForEndOfFrame(); }
+            try
+            {
+                Time.captureFramerate=60;
+                if (fresh && File.Exists(file)) File.Delete(file);
+                ClimbStore.Use(file);
+                var room=new MaskClimbRoom();
+                GameRoot.I.Go(room,0);
+                yield return Until(() => room.Settled,1200);
+                yield return Frames(60);
+                log.Append($"room before: cue '{room.CueNow}'; ");
+                var setup=ClimbStore.Lessoned(ClimbStore.Progress.Setup(1,new[] { MaskClimb.Bow, MaskClimb.Fire, MaskClimb.Dead }));
+                var screen=new MaskClimbScreen(new MaskClimb(20261220,setup));
+                GameRoot.I.Go(screen,0);
+                yield return Frames(30);
+                var c=screen.Run;
+                log.Append($"climb: gentle {c.Lesson}, state {c.State}, monsters {c.Pack.Count}; ");
+                float clock=0, next=0, slowUntil=-1;
+                int shownLog=0;
+                bool clickPic=false, defendPic=false, idleNoted=false;
+                for (int tick=0;tick<60*360;tick++)
+                {
+                    yield return new WaitForEndOfFrame();
+                    if (GameRoot.I.Screen!=screen) { log.Append("screen changed; "); break; }
+                    clock+=Time.deltaTime;
+                    MaskClimbScreen.DriveSlow=clock<slowUntil;
+                    // Pictures on the frame a cue is first fully up.
+                    for (;shownLog<screen.CueLog.Count;shownLog++)
+                    {
+                        string e=screen.CueLog[shownLog];
+                        if (!clickPic && e.StartsWith("cue Click")) { clickPic=true; Save("cue_click"); }
+                        if (!defendPic && e.StartsWith("cue Defend")) { defendPic=true; Save("cue_defend"); }
+                    }
+                    if (idle>0 && !idleNoted && clock>=idle)
+                    {
+                        idleNoted=true;
+                        log.Append($"after {idle:0}s idle: state {c.State}, health {c.Health}/{MaskClimb.MaxHealth}, wave {c.Wave}, monsters {c.Pack.Count}, front x {(c.Pack.Count>0 ? c.Pack[0].X : 0):0}, cue '{screen.CueNow}'; ");
+                    }
+                    if (stopAfter>0 && clock>=stopAfter) break;
+                    if (c.State==MaskClimb.Phase.Won || c.State==MaskClimb.Phase.Lost) { log.Append($"climb ended {c.State} on floor {c.Floor}; "); break; }
+                    if (c.State==MaskClimb.Phase.Choosing)
+                    {
+                        if (screen.Cards) { yield return Frames(20); screen.Choose(c.Worn[c.Floor%3]); }
+                        continue;
+                    }
+                    if (c.Floor>=3) break;
+                    if (clock<idle) continue;
+                    // Slow time when its cue asks for it.
+                    if (screen.CueNow=="Slow" && slowUntil<clock) slowUntil=clock+.8f;
+                    Bot(screen,c,ref next);
+                }
+                MaskClimbScreen.DriveSlow=false;
+                log.Append($"floor {c.Floor} wave {c.Wave} health {c.Health}; cues: {string.Join(" | ",screen.CueLog)}; ");
+                if (stopAfter<=0)
+                {
+                    // Back in the room, with the ink the climb paid (the climb's Exit saves its marks).
+                    if (c.State!=MaskClimb.Phase.Won && c.State!=MaskClimb.Phase.Lost) ClimbStore.GiveUp(c);
+                    var after=new MaskClimbRoom();
+                    GameRoot.I.Go(after,0);
+                    yield return Until(() => after.Settled,1200);
+                    yield return Frames(90);
+                    log.Append($"room after: ink {after.Ink}, cue '{after.CueNow}'; ");
+                    Save("room_first");
+                    after.ShowCampCard();
+                    yield return Frames(30);
+                    log.Append($"camp open: cue '{after.CueNow}'; ");
+                    Save("room_camp");
+                    after.HeroStep(ClimbGrowth.Picks);
+                    yield return Frames(30);
+                    log.Append($"after a buy: cue '{after.CueNow}'; ");
+                }
+                string learned="";
+                foreach (ClimbLesson l in Enum.GetValues(typeof(ClimbLesson))) if (ClimbStore.Learned(l)) learned+=l+",";
+                Status="First minutes: "+log+"learned "+learned;
+            }
+            finally
+            {
+                active=false;
+                MaskClimbScreen.DriveSlow=false;
+                Time.captureFramerate=oldRate;
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+            }
+        }
+
+        /// <summary>After FirstMinutes: the title, the test file let go (his own file is pointed at again only then).</summary>
+        public static string ToTitle()
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            GameRoot.I.Go(new MaskClimbTitle(),0);
+            ClimbStore.Use(null);
+            return "Title";
+        }
+
         static void Bot(MaskClimbScreen s, MaskClimb c, ref float next)
         {
             if (c.State==MaskClimb.Phase.Waiting) { s.Play(2); next=c.Time+.46f; return; }

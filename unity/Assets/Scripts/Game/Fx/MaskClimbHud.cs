@@ -85,8 +85,6 @@ namespace Drakepg
             pauseBox.Set(new Color(PaperCream.r, PaperCream.g, PaperCream.b, .92f), tone.Ink, 2);
             spaceLabel.style.color = on ? tone.Ink : Cream;
             guardText.style.color = on ? tone.Ink : Cream;
-            var hint = slowCue.Q<Label>();
-            if (hint != null) hint.style.color = on ? Color.Lerp(tone.Ink, Graphite, .3f) : Muted;
             MarkViewButtons();
             MarkPaperButton();
             MarkZoomButton();

@@ -50,6 +50,8 @@ namespace Drakepg
         {
             pathOverride = path;
             data = null;
+            // Marks taken on another file never spill into this one.
+            learnedDirty = false;
         }
 
         static Kept Data
@@ -193,6 +195,8 @@ namespace Drakepg
 
         static bool Saved(bool done)
         {
+            // The first thing bought with ink: the room's cue is done.
+            if (done) Learn(ClimbLesson.Ink);
             if (done) Save();
             return done;
         }

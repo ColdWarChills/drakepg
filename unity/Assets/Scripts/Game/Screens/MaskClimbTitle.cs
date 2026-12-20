@@ -63,6 +63,18 @@ namespace Drakepg
                     leaving = true;
                     GameRoot.I.Go(new TitleScreen());
                 });
+                // Clears the first minutes' marks, so the next climb 1 opens gentle again with every cue.
+                var again = Ui.Text(Root, 1262, 680, "First minutes again (test)", 14, Graphite, false, 1, .5f);
+                again.name = "title-first-minutes";
+                again.style.opacity = .7f;
+                again.pickingMode = PickingMode.Position;
+                again.RegisterCallback<PointerDownEvent>(e =>
+                {
+                    if (e.button != 0 || leaving) return;
+                    ClimbStore.ForgetLessons();
+                    Sfx.Play("click");
+                    again.text = "First minutes cleared (test)";
+                });
             }
         }
 

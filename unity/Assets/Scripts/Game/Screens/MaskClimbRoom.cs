@@ -57,6 +57,7 @@ namespace Drakepg
             Tower();
             Corners();
             MakeGrowth();
+            MakeRoomLesson();
             Refresh();
         }
 
@@ -464,6 +465,7 @@ namespace Drakepg
             StepMasks(dt);
             StepWords(dt);
             StepCamp(dt);
+            StepRoomLesson(dt);
             if (!InputEnabled) return;
             var keys = Keyboard.current;
             if (keys == null) return;
