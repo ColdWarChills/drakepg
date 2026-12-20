@@ -11,7 +11,7 @@ namespace Drakepg.Rules
     {
         // 1 draws from Spire floors 1-10 (boss Thornheart), 2 from 11-20 (Stormcoil), 3 from 21-30 (Frostbinder).
         public int Tier = 1;
-        // Three different mask ids (MaskClimb.Bow .. MaskClimb.Frost). Their order sets the opening row and the bag.
+        // Three different mask ids (MaskClimb.Bow .. MaskClimb.Fang). Their order sets the opening row and the bag.
         public int[] Worn = { 0, 1, 2 };
         // Tests and bots only: the twists of floors 2, 3 and 4 (index 0 = floor 2). Null = drawn per climb.
         public ClimbTwist[] Twists;
@@ -19,7 +19,7 @@ namespace Drakepg.Rules
 
     public static class ClimbBook
     {
-        public static readonly string[] MaskNames = { "Ranger", "Fire", "Necromancer", "Thorn", "Storm", "Frost" };
+        public static readonly string[] MaskNames = { "Ranger", "Fire", "Necromancer", "Thorn", "Storm", "Frost", "Stone", "Shell", "Ram", "Fang" };
         // [mask, level-1]: the name and words of each level, 1 to 4. The offer after a floor shows [k, Levels[k]].
         public static readonly string[,] LevelNames = {
             { "Pierce the line", "Double shot", "Triple shot", "Through the pack" },
@@ -27,21 +27,42 @@ namespace Drakepg.Rules
             { "Reap souls", "Piercing souls", "Burning souls", "Drain life" },
             { "Thorns", "Snag", "Splinter", "Bramble" },
             { "Call lightning", "Chain bolt", "Thunderhead", "Tempest" },
-            { "Chill", "Brittle", "Deep freeze", "Shatter" }
+            { "Chill", "Brittle", "Deep freeze", "Shatter" },
+            { "Bulwark", "Mortar", "Rebuild", "Spikes" },
+            { "Ward", "Snap back", "Thick shell", "Splinter shell" },
+            { "Ram", "Head of steam", "Battering ram", "Trample" },
+            { "Twin bite", "Carry through", "Savage", "Pack hunt" }
         };
         public static readonly string[,] LevelWords = {
-            { "Arrows pass through enemies.", "Fire a second arrow with every bow attack.",
+            { "Arrows pass through enemies; a triple's through five.", "Fire a second arrow with every bow attack.",
               "Add a third arrow to each volley.", "Every arrow flies through the entire pack." },
-            { "Fire burns enemies over time.", "Burning enemies explode when they die.",
+            { "Fire burns enemies over time; a triple's burns hottest.", "Burning enemies explode when they die.",
               "Explosions set nearby enemies on fire.", "Explosions deal more than twice the damage." },
-            { "A cursed foe's soul goes to the mask: three more shots. Two souls at most.", "Soul shots pass through three enemies.",
+            { "Each cast curses its foe once more, up to three. Its soul shoots 3 times, 7 with two curses, 12 with three. Two souls at most.", "Soul shots pass through three enemies.",
               "Soul shots set enemies on fire.", "Each soul you take mends your weakest mask by 7." },
             { "Hits leave thorns. Smash or block the monster and they burst; kill it and they hit the one behind.", "Monsters with thorns walk slower.",
               "A burst also hits the monster behind.", "A burst leaves two thorns in the monster behind." },
-            { "A pair calls a bolt on the farthest monster, a triple two. It arcs to the leader.", "The arc also strikes every monster on the way for half.",
-              "Bolts hit half again as hard.", "Singles call a bolt too." },
+            { "A pair calls a bolt on the farthest monster. It arcs to the leader. A triple is a pair, a little stronger.", "The arc also strikes every monster on the way for half.",
+              "Bolts hit half again as hard.", "A pair calls two bolts." },
             { "Hits chill: the monster walks and swings slower.", "Chilled monsters take more from smashes and crashes.",
-              "Chill lasts longer, and a triple stops the leader's swing.", "A chilled monster that dies hits everything behind it." }
+              "Chill lasts longer, and a pair stops the leader's swing.", "A chilled monster that dies hits everything behind it." },
+            { "Half again the health; monsters swing at it first. Every cast mends your weakest mask by 6.", "Every cast mends 10.",
+              "A cast brings a broken mask back first, with 12.", "A monster that swings at Stone takes 24." },
+            { "A pair wards your weakest mask against its next swing; a triple wards all three.", "A warded swing is thrown back, as if blocked.",
+              "Wards hold two swings.", "A ward that breaks hits the monsters near it for 30." },
+            { "A single shoves the leader into the one behind. Singles in a row hit harder; a pair or triple ends the streak.", "The streak climbs to 5.",
+              "Shoves throw and hit half again as hard.", "A shove's crash also hits the monster behind." },
+            { "A pair bites the leader twice; the second bite hits double. A triple is a pair, a little stronger.", "A killing bite carries what is left into the next monster.",
+              "The second bite hits triple.", "A pair also bites the monster behind the leader." }
+        };
+
+        public static string JobName(MaskClimb.Job j) => j == MaskClimb.Job.Tank ? "Tank" : j == MaskClimb.Job.Physical ? "Physical" : "Magic";
+        /// <summary>One plain line on the group size a mask is best cast in.</summary>
+        public static string BestWords(int kind) => MaskClimb.BestOf[kind] switch
+        {
+            1 => "Best cast as single blocks",
+            2 => "Best cast as pairs",
+            _ => "Best cast as threes"
         };
 
         public static string TwistName(ClimbTwist t) => t switch

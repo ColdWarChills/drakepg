@@ -1,0 +1,235 @@
+using System;
+
+namespace Drakepg.Rules
+{
+    // What each mask is for (2026-12-20): a job (Tank, Physical, Magic) and the group size it is best cast in (ones, pairs,
+    // threes), made true in the numbers of a setup climb through the power and reach of each group size. And the four
+    // masks after Frost: Stone and Shell keep the masks alive, Ram shoves, Fang bites. The old fixed climb
+    // (new MaskClimb(seed)) keeps its own numbers.
+    public sealed partial class MaskClimb
+    {
+        public enum Job { Tank, Physical, Magic }
+
+        // By mask id: Ranger, Fire, Necromancer, Thorn, Storm, Frost, Stone, Shell, Ram, Fang.
+        public static readonly Job[] JobOf =
+            { Job.Physical, Job.Magic, Job.Magic, Job.Physical, Job.Magic, Job.Magic, Job.Tank, Job.Tank, Job.Physical, Job.Physical };
+        // The group size each mask is best cast in: 1, 2 or 3.
+        public static readonly int[] BestOf = { 3, 3, 1, 3, 2, 2, 1, 3, 1, 2 };
+
+        // Stone has half again the health of the others.
+        public const int StoneFull = MaskFull * 3 / 2;
+        public static int FullOf(int kind) => kind == Stone ? StoneFull : MaskFull;
+
+        // A group's power as a multiple of the mask's power per block, by best count and group size (1, 2, 3).
+        // Ones: a group is about one cast. Pairs: the pair is worth more than three singles; a third block adds a little.
+        // Threes: the triple is worth more than four singles.
+        static readonly float[][] SizePower = { new[] { 1, 1.25f, 1.5f }, new[] { 1, 3.4f, 3.65f }, new[] { 1, 2, 4.2f } };
+        // How many monsters a group's shot goes through.
+        static readonly int[][] SizeReach = { new[] { 1, 1, 1 }, new[] { 1, 2, 2 }, new[] { 1, 2, 5 } };
+
+        int GroupPower(int kind, int size) =>
+            plans == null ? PowerOf[kind] * size + (size == 3 ? 18 : 0) : (int)Math.Round(PowerOf[kind] * SizePower[BestOf[kind] - 1][size - 1]);
+        int GroupReach(int kind, int size) =>
+            plans == null ? (size == 3 ? 5 : size) : kind == Fang || kind == Stone ? 1 : SizeReach[BestOf[kind] - 1][size - 1];
+
+        // Fire: a setup climb's burn grows with the group that lit it (damage a tick); the old climb burns 6.
+        static readonly int[] Heat = { 2, 5, 10 };
+
+        // Necromancer in a setup climb: a soul's shots by the curses on its monster (1, 2, 3): singles in a row pay most.
+        public static readonly int[] SoulShots = { 3, 7, 12 };
+
+        // Stone: what a cast mends (L2 more), the health a broken mask comes back with (L3), what a swing at Stone costs
+        // the monster that swung (L4).
+        public const int StoneMend = 6, StoneMendMore = 10, StoneRebuild = 12, StoneSpikes = 24;
+        // Shell: what a breaking ward does to the monsters near it (L4).
+        public const int SplinterHit = 30;
+        // Ram: a streak holds while the next Ram single comes within StreakTime; each step adds ShoveHit to the crash.
+        public const float StreakTime = 4f;
+        public const int ShoveHit = 16, StreakCap = 3, StreakCapMore = 5;
+
+        // Shell's wards: per mask id, the swings each ward still stops.
+        public readonly int[] Wards = new int[Kinds];
+        // Ram's streak and its seconds left.
+        public int Streak { get; private set; }
+        public float StreakLeft { get; private set; }
+
+        int StreakMax => Levels[Ram] >= 2 ? StreakCapMore : StreakCap;
+
+        /// <summary>A cast's own rule that is not a shot (Stone's mend, Shell's wards, Ram's streak), at the moment of the cast.</summary>
+        void CastRule(int kind, int size, Shot first)
+        {
+            if (plans == null) return;
+            // Ram singles in a row build the streak; any Ram group ends it. A streak not fed in time is gone.
+            if (kind == Ram)
+            {
+                if (size == 1)
+                {
+                    Streak = StreakLeft > 0 ? Math.Min(StreakMax, Streak + 1) : 1;
+                    StreakLeft = StreakTime;
+                    first.Shove = Streak;
+                }
+                else
+                {
+                    Streak = 0;
+                    StreakLeft = 0;
+                    first.Shove = 1;
+                }
+            }
+            if (kind == Stone) StoneCast();
+            if (kind == Shell && size >= 2) WardCast(size);
+        }
+
+        void StoneCast()
+        {
+            // From L3 a broken mask comes back first; else the weakest mask is mended, whatever the group's size.
+            if (Levels[Stone] >= 3)
+                foreach (int k in worn)
+                    if (Broken(k))
+                    {
+                        Masks[k] = StoneRebuild;
+                        Events.Add((Effect.Mend, null, k + 16 * StoneRebuild));
+                        return;
+                    }
+            int weakest = Weakest(false);
+            if (weakest < 0) return;
+            int was = Masks[weakest];
+            Masks[weakest] = Math.Min(FullOf(weakest), was + (Levels[Stone] >= 2 ? StoneMendMore : StoneMend));
+            Events.Add((Effect.Mend, null, weakest + 16 * (Masks[weakest] - was)));
+        }
+
+        /// <summary>The worn mask with the smallest share of its health (not broken); a tie goes to the leader's aim.
+        /// `unwarded`: only masks with no ward on them.</summary>
+        int Weakest(bool unwarded)
+        {
+            int best = -1;
+            float bestShare = 2;
+            int aim = Attacker?.Target ?? -1;
+            foreach (int k in worn)
+            {
+                if (Broken(k) || (unwarded && Wards[k] > 0)) continue;
+                float share = Masks[k] / (float)FullOf(k);
+                if (best < 0 || share < bestShare - 1e-4f || (Math.Abs(share - bestShare) <= 1e-4f && k == aim)) { best = k; bestShare = share; }
+            }
+            return best;
+        }
+
+        void WardCast(int size)
+        {
+            int charges = Levels[Shell] >= 3 ? 2 : 1;
+            if (size == 3)
+            {
+                foreach (int k in worn) Ward(k, charges);
+                return;
+            }
+            int k1 = Weakest(true);
+            if (k1 < 0) k1 = Weakest(false);
+            if (k1 >= 0) Ward(k1, charges);
+        }
+
+        void Ward(int kind, int charges)
+        {
+            if (Broken(kind) || Wards[kind] >= charges) return;
+            Wards[kind] = charges;
+            Events.Add((Effect.Ward, null, kind));
+        }
+
+        /// <summary>A swing (or a charge) on a warded mask: the ward takes all of it. False when there is no ward.</summary>
+        bool Warded(Foe e, int kind)
+        {
+            if (plans == null || kind < 0 || Wards[kind] <= 0) return false;
+            Wards[kind]--;
+            Events.Add((Effect.Warded, e, kind));
+            e.Recover = .66f;
+            // L2: the swing is thrown back as if blocked.
+            if (Levels[Shell] >= 2)
+            {
+                Toss(e, 980);
+                e.Counter = true;
+            }
+            // L4: the ward that breaks hits the monsters near the leader.
+            if (Wards[kind] == 0 && Levels[Shell] >= 4)
+                foreach (var other in Pack)
+                    if (Open(other) && Math.Abs(other.X - e.X) <= 235) Hit(other, SplinterHit, Effect.Hit);
+            return true;
+        }
+
+        /// <summary>Ram: the leader is shoved back into the monster behind it. Its crash grows with the streak.</summary>
+        void Shove(Foe e, int streak, int effects)
+        {
+            float push = Levels[Ram] >= 3 ? 1.5f : 1;
+            Toss(e, 620 * push);
+            e.Lift = Math.Min(e.Lift, 160);
+            e.Impact = (int)(ShoveHit * streak * push);
+            e.Chain = effects;
+            Events.Add((Effect.Shove, e, streak));
+            // L4: the monster behind takes the crash too.
+            if (Levels[Ram] >= 4)
+            {
+                int i = Pack.IndexOf(e);
+                for (int j = i + 1; j < Pack.Count; j++)
+                    if (Open(Pack[j])) { Hit(Pack[j], e.Impact, Effect.Crash); break; }
+            }
+        }
+
+        /// <summary>Fang: a pair bites twice, the second bite for double (L3 triple); L4 also bites the monster behind.</summary>
+        void Bite(Foe e, Shot s)
+        {
+            // The pair's power is one bite and a double one; L3 adds a third bite's worth to the second.
+            int first = s.Power / 3, second = s.Power - first + (Levels[Fang] >= 3 ? first : 0);
+            var behind = Levels[Fang] >= 4 ? NextOpen(e) : null;
+            FangHit(e, first);
+            FangHit(e, second);
+            if (behind != null && behind.Hp > 0) { FangHit(behind, first); FangHit(behind, second); }
+        }
+
+        /// <summary>A Fang hit; from L2 a killing bite carries what is left into the next monster.</summary>
+        void FangHit(Foe e, int damage)
+        {
+            if (e.Hp <= 0)
+            {
+                e = NextOpen(e);
+                if (e == null) return;
+            }
+            int over = damage - e.Hp;
+            Hit(e, damage, Effect.Hit);
+            if (over <= 0 || Levels[Fang] < 2) return;
+            var next = NextOpen(e);
+            if (next != null) Hit(next, over, Effect.Hit);
+        }
+
+        Foe NextOpen(Foe e)
+        {
+            int i = Pack.IndexOf(e);
+            for (int j = i + 1; j < Pack.Count; j++) if (Open(Pack[j])) return Pack[j];
+            return null;
+        }
+
+        /// <summary>A swing landed on Stone: from L4 its spikes hurt the monster that swung.</summary>
+        void StoneSpiked(Foe e, int kind)
+        {
+            if (plans != null && kind == Stone && Levels[Stone] >= 4 && e.Hp > 0) Hit(e, StoneSpikes, Effect.Hit);
+        }
+
+        /// <summary>Tests: play one group of `size` blocks of `kind` now, alone in the row (no gifts). A broken mask has no blocks.</summary>
+        internal bool CastNow(int kind, int size)
+        {
+            if (Broken(kind) || !Wears(kind)) return false;
+            row.Clear();
+            for (int i = 0; i < size; i++) row.Add(new Tile(kind));
+            return Play(0);
+        }
+
+        /// <summary>Tests: the floor starts without a cast.</summary>
+        internal void StartNow()
+        {
+            if (State == Phase.Waiting) State = Phase.Fighting;
+        }
+
+        void StepStreak(float dt)
+        {
+            if (StreakLeft <= 0) return;
+            StreakLeft = Math.Max(0, StreakLeft - dt);
+            if (StreakLeft == 0) Streak = 0;
+        }
+    }
+}

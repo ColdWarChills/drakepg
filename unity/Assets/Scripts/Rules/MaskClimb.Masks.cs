@@ -6,9 +6,9 @@ namespace Drakepg.Rules
     public sealed partial class MaskClimb
     {
         // Per mask id: power per block in a group, shot speed, launch speed of its single (the height it throws).
-        static readonly int[] PowerOf = { 22, 18, 20, 21, 24, 22 };
-        static readonly float[] ShotSpeed = { 1790, 1390, 1390, 1560, 2150, 1480 };
-        static readonly float[] LaunchOf = { 505, 585, 655, 560, 620, 600 };
+        static readonly int[] PowerOf = { 22, 18, 20, 21, 24, 22, 12, 12, 20, 26 };
+        static readonly float[] ShotSpeed = { 1790, 1390, 1390, 1560, 2150, 1480, 1300, 1450, 1500, 2000 };
+        static readonly float[] LaunchOf = { 505, 585, 655, 560, 620, 600, 540, 575, 560, 610 };
 
         // Thorn: thorns stuck per hit (single 1, pair 2, triple 4), at most ThornCap; each does ThornHit when it bursts.
         public const int ThornCap = 6, ThornHit = 10;
@@ -88,12 +88,14 @@ namespace Drakepg.Rules
             return spread;
         }
 
-        // A pair calls one bolt on the farthest monster that can be struck, a triple two, a single one from L4.
+        // The old climb: a pair calls one bolt on the farthest monster that can be struck, a triple two, a single one from L4.
+        // A setup climb (Storm best in pairs): a pair or a triple calls one, from L4 two; a single none.
         // Each bolt then arcs down the line to the leader for its full damage; from L2 it strikes every monster between for half.
         // Far monsters arrive hurt, and the leader feels every storm: front damage is what saves the masks.
         void CallBolts(int size)
         {
-            int calls = size == 3 ? 2 : size == 2 ? 1 : Levels[Storm] >= 4 ? 1 : 0;
+            int calls = plans != null ? (size >= 2 ? (Levels[Storm] >= 4 ? 2 : 1) : 0)
+                : size == 3 ? 2 : size == 2 ? 1 : Levels[Storm] >= 4 ? 1 : 0;
             int damage = Levels[Storm] >= 3 ? BoltHit * 3 / 2 : BoltHit;
             int front = Pack.FindIndex(Open);
             for (int j = Pack.Count - 1; j >= 0 && calls > 0; j--)
