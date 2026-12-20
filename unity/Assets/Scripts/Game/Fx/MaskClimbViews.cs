@@ -30,7 +30,7 @@ namespace Drakepg
         readonly Dictionary<Foe, Spot> spots = new Dictionary<Foe, Spot>();
         int groups, inGroup;
         // Each new group comes from its own side; its followers fan out round its leader.
-        static readonly float[] RingBases = { -12, -168, -90, -48, -132, 22, 158 };
+        static readonly float[] RingBases = { -12, -168, -90, -48, -132, 8, 172 };
         static readonly float[] UpBases = { 0, -150, 150 };
 
         bool SideView => view == null || view.Side;
@@ -61,7 +61,7 @@ namespace Drakepg
             float step = index == 0 ? 0 : ((index & 1) == 1 ? 1 : -1)*((index+1)/2);
             float angle = Mathf.DeltaAngle(0,RingBases[Mathf.Abs(group)%RingBases.Length]+step*34);
             // The row covers the bottom of the screen: nobody comes from straight below.
-            if (angle > 40 && angle < 140) angle = angle < 90 ? 40 : 140;
+            if (angle > 25 && angle < 155) angle = angle < 90 ? 25 : 155;
             float lateral = Mathf.Clamp(UpBases[Mathf.Abs(group)%UpBases.Length]+step*150,-420,420);
             return new Spot { Angle = angle, Lateral = lateral, Offset = -(e.Id%3)*9 };
         }
@@ -151,6 +151,27 @@ namespace Drakepg
             lane.style.scale = new Scale(Vector3.one);
             laneState = -1;
             foreach (var a in actors.Values) a.Facing = 0;
+            // Nothing carries the last view's floor or way over: the next blow sets them again.
+            hitFloor = view.Floor(Front,default).y;
+            hitOut = view.Out(Front,default);
+            // Shots in flight start over from their mask in this view, at the same point of their flight.
+            var flying = new List<Shot>(bolts.Keys);
+            foreach (var s in flying)
+            {
+                var b = bolts[s];
+                b.Started = false;
+                b.Next = null;
+                b.Distance = 0;
+                if (!view.Side) b.Muzzle = MuzzleOf(s.Caster != null ? Dead : s.Kind,s.Aim ?? Run.Attacker);
+                else if (s.Caster != null)
+                {
+                    b.Muzzle = MuzzleOf(Dead);
+                    b.Distance = Mathf.Max(Front,Run.Attacker?.X ?? Front)-s.From;
+                    b.Arch = .065f*Mathf.Min(440,b.Distance);
+                }
+                else b.Muzzle = MuzzleOf(s.Kind);
+                bolts[s] = b;
+            }
             int dead = SlotOf(Dead);
             foreach (var pip in soulPips) if (pip != null && dead >= 0) pip.sortingOrder = view.MaskOrder(dead)+4;
             MarkViewButtons();
@@ -286,7 +307,8 @@ namespace Drakepg
             static readonly Vector2 C = new Vector2(800,330);
             public override float Zoom => .6f;
             public override Vector2 Centre => new Vector2(800,300);
-            static float R(float a) => Mathf.Max(24,R0+(a-Front)*K);
+            // Straight inside the front ring; beyond it farther packs in, so the far edge stays on the screen.
+            static float R(float a) => a <= Front ? Mathf.Max(24,R0+(a-Front)*K) : R0+808*(1-Mathf.Exp(-(a-Front)/1500));
             static Vector2 Dir(float degrees) => new Vector2(Mathf.Cos(degrees*Mathf.Deg2Rad),Squash*Mathf.Sin(degrees*Mathf.Deg2Rad));
             public override Vector2 Floor(float a,Spot s) => C+R(a)*Dir(s.Angle);
             public override Vector2 Out(float a,Spot s) => Dir(s.Angle).normalized;
@@ -318,7 +340,7 @@ namespace Drakepg
         sealed class UpView : StageView
         {
             // The hero stands low; the masks fan over his head; the front line is above them; farther packs in.
-            const float HeroY = 590, Mid = 800, FrontY = 210, G = 440, L = 1200, Inner = 560;
+            const float HeroY = 590, Mid = 800, FrontY = 210, G = 300, L = 500, Inner = 560;
             public override float Zoom => .6f;
             public override Vector2 Centre => new Vector2(800,300);
             // Between the hero and the front line straight; beyond it a little perspective up the shaft.

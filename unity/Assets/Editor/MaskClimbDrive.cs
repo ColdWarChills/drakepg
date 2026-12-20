@@ -657,17 +657,39 @@ namespace Drakepg.EditorTools
         /// Stills of one seeded climb in one view, at a fixed 60 fps with the effects' random seeded too, so two runs of
         /// the same view match frame for frame: `{name}_f{n}.jpg` at each frame in `at`, `{name}_crowd.jpg` (4+ monsters
         /// on screen mid-fight) and `{name}_charge.jpg` (a charger running in, its cue up). Stops after the last still.
+        /// `switchAt`/`switchTo`: change the view mid-fight at those frames (0-3 directly, 10-13 by pressing F1-F4, 20-23
+        /// by clicking the corner button), with a still `{name}_s{frame}.jpg` a few frames after each; `crowd`/`charge`
+        /// off keeps a run going to the last frame in `at`.
         /// </summary>
-        public static string Stills(string folder, string name, int view, int seed, int[] at, int tier = 1, int[] worn = null)
+        public static string Stills(string folder, string name, int view, int seed, int[] at, int tier = 1, int[] worn = null,
+            int[] switchAt = null, int[] switchTo = null, bool events = true)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
             Directory.CreateDirectory(folder);
-            GameRoot.I.StartCoroutine(StillsLoop(folder,name,view,seed,at ?? new int[0],tier,worn ?? new[] { 0,1,2 }));
+            GameRoot.I.StartCoroutine(StillsLoop(folder,name,view,seed,at ?? new int[0],tier,worn ?? new[] { 0,1,2 },
+                switchAt ?? new int[0],switchTo ?? new int[0],events));
             return Status;
         }
 
-        static IEnumerator StillsLoop(string folder, string name, int view, int seed, int[] at, int tier, int[] worn)
+        static void Switch(MaskClimbScreen s, int to)
         {
+            if (to>=20)
+            {
+                var b=s.Root.Q("climb-view-"+(to-20));
+                if (b==null) { Debug.LogError("No view button "+(to-20)); return; }
+                var press=new Event { type=EventType.MouseDown, button=0, mousePosition=b.worldBound.center };
+                using (var ev=PointerDownEvent.GetPooled(press)) { ev.target=b; b.SendEvent(ev); }
+            }
+            else if (to>=10) KeysAudit.Press("F"+(to-9));
+            else SetView(s,to);
+        }
+
+        static IEnumerator StillsLoop(string folder, string name, int view, int seed, int[] at, int tier, int[] worn,
+            int[] switchAt, int[] switchTo, bool events)
+        {
+            var shots=new System.Collections.Generic.List<int>();
+            foreach (int n in switchAt) shots.Add(n+4);
+            if (Array.Exists(switchTo,v => v>=10 && v<20)) KeysAudit.BeginInput();
             active=true;
             int oldRate=Time.captureFramerate;
             var rt=new RenderTexture(1920,1080,0);
@@ -688,7 +710,7 @@ namespace Drakepg.EditorTools
                 MaskClimbScreen s=null;
                 int frame=0, last=0;
                 foreach (int n in at) last=Mathf.Max(last,n);
-                bool crowd=false, charge=false;
+                bool crowd=!events, charge=!events;
                 float next=0, since=0;
                 for (int tick=0;tick<60*300;tick++)
                 {
@@ -701,6 +723,9 @@ namespace Drakepg.EditorTools
                     Status=$"{name}: frame {frame} floor {c.Floor} wave {c.Wave} {c.State}, stills {string.Join(",",taken)}";
                     string save=null;
                     if (Array.IndexOf(at,frame)>=0) save="f"+frame;
+                    int sw=Array.IndexOf(switchAt,frame);
+                    if (sw>=0 && sw<switchTo.Length) Switch(s,switchTo[sw]);
+                    if (save==null && shots.Contains(frame)) save="s"+frame+"_v"+s.ViewIndex;
                     bool fight=c.State==MaskClimb.Phase.Fighting;
                     int shown=0;
                     foreach (var e in c.Pack) if (e.Visible) shown++;
@@ -723,6 +748,7 @@ namespace Drakepg.EditorTools
                 ClimbStore.Use(null);
                 Object.Destroy(rt);
                 Object.Destroy(buffer);
+                if (Array.Exists(switchTo,v => v>=10 && v<20)) KeysAudit.EndInput();
             }
         }
 
