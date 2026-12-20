@@ -1431,9 +1431,21 @@ namespace Drakepg.EditorTools
                     }
                     if (c.Floor>=3) break;
                     if (clock<idle) continue;
-                    // Slow time when its cue asks for it.
-                    if (screen.CueNow=="Slow" && slowUntil<clock) slowUntil=clock+.8f;
-                    Bot(screen,c,ref next);
+                    // A learner: a cue is waited for until it is fully up, then he does what it shows. Until a thing is
+                    // learned he never does it by himself (no joined piece, no block, no best size piece).
+                    string want=screen.CueNow;
+                    bool Up(string n) => screen.CueLog.Exists(e => e.StartsWith("cue "+n));
+                    if (want!="")
+                    {
+                        if (!Up(want)) continue;
+                        if (want=="Defend") screen.DefendNow();
+                        else if (want=="Slow") { if (slowUntil<clock) slowUntil=clock+.8f; }
+                        else if (screen.CuePiece>=0 && c.Time>=next) { screen.Play(screen.CuePiece); next=c.Time+.46f; }
+                        continue;
+                    }
+                    bool joined=ClimbStore.Learned(ClimbLesson.Together), best=ClimbStore.Learned(ClimbLesson.BestSize);
+                    Bot(screen,c,ref next,ClimbStore.Learned(ClimbLesson.Defend),(k,n) =>
+                        (n==1 || joined) && (best || c.Floor<2 || n<2 || n!=MaskClimb.BestOf[c.Row[k].Kind]));
                 }
                 MaskClimbScreen.DriveSlow=false;
                 log.Append($"floor {c.Floor} wave {c.Wave} health {c.Health}; cues: {string.Join(" | ",screen.CueLog)}; ");
@@ -1478,22 +1490,22 @@ namespace Drakepg.EditorTools
             return "Title";
         }
 
-        static void Bot(MaskClimbScreen s, MaskClimb c, ref float next)
+        static void Bot(MaskClimbScreen s, MaskClimb c, ref float next, bool blocks = true, Func<int,int,bool> allow = null)
         {
             if (c.State==MaskClimb.Phase.Waiting) { s.Play(2); next=c.Time+.46f; return; }
             if (c.Attacker?.Rushing==true)
             {
                 if (c.Attacker.InReach && c.Attacker.X<MaskClimb.Front+85)
                 {
-                    int group=Pick(c);
+                    int group=Pick(c,allow);
                     if(group>=0) s.Play(group);
-                    else s.DefendNow();
+                    else if (blocks) s.DefendNow();
                 }
             }
-            else if (c.Attacker?.Winding>1.1f && c.GuardWindow) s.DefendNow();
+            else if (blocks && c.Attacker?.Winding>1.1f && c.GuardWindow) s.DefendNow();
             else if (c.Time>=next && c.Row.Count>0 && c.Attacker?.Visible==true)
             {
-                int pick=Pick(c);
+                int pick=Pick(c,allow);
                 if(pick>=0)
                 {
                     s.Play(pick);
@@ -1502,7 +1514,7 @@ namespace Drakepg.EditorTools
             }
         }
 
-        static int Pick(MaskClimb c)
+        static int Pick(MaskClimb c, Func<int,int,bool> allow = null)
         {
             var e=c.Attacker;
             if(e.Airborne && (!e.AtCrest || e.Lift>48)) return -1;
@@ -1513,6 +1525,7 @@ namespace Drakepg.EditorTools
             {
                 int n=c.Span(k);
                 if(timed && n==1) continue;
+                if(allow!=null && !allow(k,n)) continue;
                 int value=timed ? n*20 : n+(c.Bridges(k,n)?7:0)+(n==1 && e.CanLift?6:0);
                 if(c.Row[k].Gift!=0) value+=4;
                 if(value>best) { best=value;pick=k; }

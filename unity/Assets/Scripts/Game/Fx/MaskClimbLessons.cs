@@ -26,6 +26,8 @@ namespace Drakepg
         public readonly List<string> CueLog = new List<string>();
         readonly HashSet<ClimbLesson> logged = new HashSet<ClimbLesson>();
 
+        /// <summary>The row's piece (its first tile) a cue points at now (-1 for none).</summary>
+        public int CuePiece { get; private set; } = -1;
         /// <summary>The cue up now ("" for none).</summary>
         public string CueNow => cueOn?.ToString() ?? "";
 
@@ -89,6 +91,7 @@ namespace Drakepg
                 else if (!Knows(ClimbLesson.BestSize) && Run.Floor >= 2 && AtBest(out piece)) want = ClimbLesson.BestSize;
             }
             cueOn = want;
+            CuePiece = piece;
             // The row's arrow and ring: on the whole piece holding the tile.
             bool rowCue = want == ClimbLesson.Click || want == ClimbLesson.Together || want == ClimbLesson.BestSize;
             cueRow.On = rowCue;

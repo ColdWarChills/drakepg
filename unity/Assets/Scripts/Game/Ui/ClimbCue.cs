@@ -121,7 +121,7 @@ namespace Drakepg
             {
                 // The down arrow round its tip, turned to point the way asked.
                 var tip = Tip;
-                Vector2 At(float x, float y) => tip + (dir == Dir.Down ? new Vector2(x, y) : dir == Dir.Up ? new Vector2(x, -y) : new Vector2(-y, x));
+                Vector2 At(float x, float y) => tip + (dir == Dir.Down ? new Vector2(x, y) : dir == Dir.Up ? new Vector2(x, -y) : new Vector2(y, x));
                 void Arrow()
                 {
                     p.BeginPath();
