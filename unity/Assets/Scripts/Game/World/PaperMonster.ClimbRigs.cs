@@ -164,7 +164,7 @@ namespace Drakepg
                     stride = 45;
                     DrawnLeg(34,78,12, 10,78, 44,78, 44,100, 10,100);
                     Torso(0,0, 57,0, 57,78, 0,78);
-                    DrawnLeg(62,78,-12, 44,78, 75,78, 75,100, 44,100);
+                    DrawnLeg(62,78,-12, 44,78, 100,78, 100,100, 44,100);
                     Cut(Joint.Head,58,60,-23,14,5, 57,0, 100,0, 100,78, 57,78);
                     return true;
                 case "climb_old_snowmaw":
