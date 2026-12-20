@@ -28,6 +28,13 @@ namespace Drakepg
         static readonly Rect Door = new Rect(1086, 163, 80, 132);
         const float WallFoot = 345, TowerLeft = 1010, TowerRight = 1254;
 
+        /// <summary>Start drawing the room's pictures ahead (the climb's end calls it).</summary>
+        internal static void Prepare()
+        {
+            StartPlace();
+            StartLines();
+        }
+
         static void StartPlace()
         {
             if (placeSprite != null || placeJob != null) return;
