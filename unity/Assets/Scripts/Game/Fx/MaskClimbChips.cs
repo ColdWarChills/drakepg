@@ -214,13 +214,17 @@ namespace Drakepg
 
         int heroTurn;
         Spring heroLift;
+        /// <summary>The lead monster as the cast was played, before the rules resolved it (set in Play).</summary>
+        Foe castAt;
 
         /// <summary>A cast: face the monster it goes for (the other views; the side view always faces right) and thrust
         /// toward it, a little for a single, more for a pair, most for a triple; back in about a quarter second.</summary>
         void HeroCast(int size)
         {
             if (hero == null) return;
-            Foe target = Run.Attacker;
+            // The monster the shot went for, even when it just killed it; else the lead now; else the nearest.
+            Foe target = castAt != null && castAt.Visible ? castAt : Run.Attacker;
+            castAt = null;
             if (target == null || !target.Visible)
             {
                 float best = float.MaxValue;

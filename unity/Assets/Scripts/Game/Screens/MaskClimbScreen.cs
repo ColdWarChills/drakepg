@@ -205,6 +205,8 @@ namespace Drakepg
             bool early = size>1 && Rising;
             bool tooFar = size>1 && Run.Attacker?.Rushing==true && !Run.Attacker.InReach && !Run.Attacker.Aimed && Run.Attacker.Enter<=0;
             float flareX = 139+Pitch*(start+.5f*(size-1))+43+.5f*(offsetX[start]+offsetX[start+size-1]);
+            // Who the shot goes for, read before the rules resolve it (a kill moves the lead on to the next monster).
+            castAt = Run.Attacker;
             if (!Run.Play(slot)) return;
             LessonCast(kind,size);
             CloseRow(start,size,joined,kind);

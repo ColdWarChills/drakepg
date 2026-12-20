@@ -117,7 +117,7 @@ namespace Drakepg
             // Turned and stretched along a charge's own path in the other views, from its left end.
             lane.style.transformOrigin = new TransformOrigin(0,0);
             laneStroke = Image(lane,ClimbGlyphs.Band,-6,-5,width+12,28);
-            laneStroke.style.unityBackgroundImageTintColor = Design.Hex(0x51331c);
+            laneStroke.style.unityBackgroundImageTintColor = Design.Hex(0x3a2412);
             float goldWidth=width*(1-Perfect)-2;
             hotZone=Image(lane,ClimbGlyphs.Band,-2,-1,goldWidth+4,20);
             hotZone.style.unityBackgroundImageTintColor = Design.Hex(0xe7a93e);
@@ -234,8 +234,9 @@ namespace Drakepg
                 if (laneState!=state)
                 {
                     laneState=state;
-                    laneStroke.style.unityBackgroundImageTintColor=state==0 ? Design.Hex(0x51331c) : Design.Hex(0xa34b15);
-                    hotZone.style.unityBackgroundImageTintColor=Design.Hex(state==0 ? 0xe7a93e : 0xffcf4a);
+                    // A dark stroke on paper, a brass one on the dark look; the gold end bright on either.
+                    laneStroke.style.unityBackgroundImageTintColor=state==0 ? Design.Hex(PaperLook ? 0x3a2412 : 0xa8864e) : Design.Hex(0xa34b15);
+                    hotZone.style.unityBackgroundImageTintColor=Design.Hex(state==0 ? 0xf2b232 : 0xffd84a);
                     tip.style.unityBackgroundImageTintColor=state==0 ? Ink : Design.Hex(state==1 ? 0xd86b14 : 0xffbc2c);
                     footMarker.style.unityBackgroundImageTintColor=state==2 ? Design.Hex(0xc07a08) : PaperLook ? Ink : Cream;
                     footMarker.style.scale=new Scale(Vector3.one*(state==2 ? 1.22f : 1));
