@@ -692,6 +692,81 @@ namespace Drakepg
             e.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(titleAsset));
             e.style.unityFontStyleAndWeight = FontStyle.Normal;
         }
+        /// <summary>Every letter, digit and sign the climb's words use (its strings are ASCII plus · and ×), and a few
+        /// common typographic marks.</summary>
+        public const string ClimbLetters = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~·×–—‘’“”…";
+
+        /// <summary>The atlases warmed at boot (UI Toolkit's own asset for each font, and the title's), for the checks.</summary>
+        public static readonly List<UnityEngine.TextCore.Text.FontAsset> Warmed = new List<UnityEngine.TextCore.Text.FontAsset>();
+
+        /// <summary>What WarmLetters found: per font, how many letters it added and any it lacks (or why it could not).</summary>
+        public static string WarmReport { get; private set; } = "not run";
+
+        /// <summary>
+        /// Put every letter the climb shows in the fonts' letter atlases now (GameRoot at boot), so the first wave banner
+        /// or a floor change never pays for drawing new letters into an atlas mid-fight. Body, Bold and Heavy are set as
+        /// plain fonts, which UI Toolkit turns into font assets of its own, kept by the panel's text settings; those very
+        /// assets are asked for (an internal call, so it is looked up by name and skipped with a note if it is gone).
+        /// </summary>
+        public static void WarmLetters(PanelSettings panel)
+        {
+            Warmed.Clear();
+            var report = new System.Text.StringBuilder();
+            void Add(string label, UnityEngine.TextCore.Text.FontAsset asset)
+            {
+                if (asset == null) { report.Append(label).Append(": no asset; "); return; }
+                int before = asset.characterTable.Count;
+                asset.TryAddCharacters(ClimbLetters, out string missing);
+                Warmed.Add(asset);
+                report.Append($"{label} +{asset.characterTable.Count - before}");
+                if (!string.IsNullOrEmpty(missing)) report.Append(" (lacks ").Append(missing).Append(')');
+                report.Append("; ");
+            }
+            try
+            {
+                Title(new Label());
+                Add("title", titleAsset);
+                var settings = PanelTextSettingsOf(panel);
+                var cached = settings?.GetType().GetMethod("GetCachedFontAsset", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public,
+                    null, new[] { typeof(Font) }, null);
+                if (cached == null) report.Append("the panel's font assets were not reachable; ");
+                else
+                    foreach (var (label, font) in new[] { ("body", Load(ref body, "AlegreyaSans-Medium")), ("bold", Load(ref bold, "AlegreyaSans-Bold")), ("heavy", Load(ref heavy, "AlegreyaSans-ExtraBold")) })
+                        if (font != null) Add(label, cached.Invoke(settings, new object[] { font }) as UnityEngine.TextCore.Text.FontAsset);
+            }
+            catch (Exception e)
+            {
+                report.Append("failed: ").Append(e.Message);
+            }
+            WarmReport = report.ToString();
+            Debug.Log("drakepg: letters warmed: " + WarmReport);
+        }
+
+        /// <summary>The text settings a panel draws with: its own, or UI Toolkit's default (internal, looked up by name).</summary>
+        static UnityEngine.TextCore.Text.TextSettings PanelTextSettingsOf(PanelSettings panel)
+        {
+            if (panel != null && panel.textSettings != null) return panel.textSettings;
+            var prop = typeof(PanelTextSettings).GetProperty("defaultPanelTextSettings", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            return prop?.GetValue(null) as UnityEngine.TextCore.Text.TextSettings;
+        }
+
+        /// <summary>The letters held in the warmed atlases now (a rise during a fight is a letter drawn mid-fight).</summary>
+        public static int LetterCount()
+        {
+            int n = 0;
+            foreach (var a in Warmed) if (a != null) n += a.characterTable.Count;
+            return n;
+        }
+
+        /// <summary>The font asset a label is drawn with (internal, for the editor's check that it is a warmed one).</summary>
+        public static UnityEngine.TextCore.Text.FontAsset AssetOf(VisualElement e)
+        {
+            var t = typeof(PanelSettings).Assembly.GetType("UnityEngine.UIElements.TextUtilities");
+            var m = t?.GetMethod("GetFontAsset", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public,
+                null, new[] { typeof(VisualElement) }, null);
+            return m?.Invoke(null, new object[] { e }) as UnityEngine.TextCore.Text.FontAsset;
+        }
+
         public static void Body(VisualElement e) => Set(e, Load(ref body, "AlegreyaSans-Medium"));
         public static void Bold(VisualElement e) => Set(e, Load(ref bold, "AlegreyaSans-Bold"));
         public static void Heavy(VisualElement e) => Set(e, Load(ref heavy, "AlegreyaSans-ExtraBold"));

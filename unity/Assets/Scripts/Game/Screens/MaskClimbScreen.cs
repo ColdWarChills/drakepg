@@ -53,12 +53,8 @@ namespace Drakepg
         public override void Enter()
         {
             priorRate=Application.targetFrameRate;
-            if (priorRate==60 && QualitySettings.vSyncCount==0)
-            {
-                int refresh=Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
-                // Two opportunities for input per refresh on a slower display. Bound GPU work.
-                Application.targetFrameRate=Mathf.Clamp(refresh<100 ? 2*refresh : refresh,120,240);
-            }
+            FrameCap();
+            ClimbSettings.Changed += FrameCap;
             Root.AddToClassList(FeltPass.Keep);
             // Right mouse is reserved for slow motion, including when held over a button.
             Root.RegisterCallback<PointerDownEvent>(e => { if (e.button != 0) e.StopPropagation(); }, TrickleDown.TrickleDown);
@@ -70,6 +66,21 @@ namespace Drakepg
             MakePaperHud();
             ApplyHud();
             Sync(0);
+        }
+
+        /// <summary>
+        /// The fight's frame cap: with vertical sync off, two chances for input per refresh on a slower display (bounded
+        /// GPU work); with it on, the game's own cap (vsync paces the frames). Again when Settings changes vertical sync.
+        /// </summary>
+        void FrameCap()
+        {
+            if (priorRate!=60) return;
+            if (QualitySettings.vSyncCount==0)
+            {
+                int refresh=Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
+                Application.targetFrameRate=Mathf.Clamp(refresh<100 ? 2*refresh : refresh,120,240);
+            }
+            else Application.targetFrameRate=priorRate;
         }
 
         static VisualElement Panel(VisualElement parent, float x, float y, float w, float h)
@@ -106,12 +117,14 @@ namespace Drakepg
             // The floor's twist, small, all floor long.
             twistLine = Ui.Text(Root,1196,81,ClimbBook.TwistName(Run.CurrentTwist),14,Brass,false,1,.5f,stroke:true);
             pauseOld = new UiButton(Root,1238,40,"II",Pause,50,46,18);
-            // Four ways to see the fight, F1 to F4.
-            ViewButtons();
-            // The paper look, F5.
-            PaperButton();
-            // The zooming camera, F6.
-            ZoomButton();
+            // The test switches (the editor and a -dev build only, ClimbDev): four ways to see the fight, F1 to F4; the
+            // paper look, F5; the zooming camera, F6. A player always has the all-around view, paper and the zoom.
+            if (ClimbDev.On)
+            {
+                ViewButtons();
+                PaperButton();
+                ZoomButton();
+            }
             // The swing meter rides on the attacker, under its health bar (Sync places it).
             wind = Ui.Rect(bars,0,0,94,9,Design.Hex(0x0a0d14,.92f),4);
             zone = Ui.Rect(wind,1,1,0,7,Brass,3);
@@ -444,7 +457,13 @@ namespace Drakepg
         {
             if (!InputEnabled) return;
             var keys = Keyboard.current;
-            if (keys != null && keys.escapeKey.wasPressedThisFrame) Pause();
+            if (keys != null && keys.escapeKey.wasPressedThisFrame)
+            {
+                // Esc steps back one sheet at a time: Settings, the give-up question, the pause.
+                if (settingsPanel != null) settingsPanel.Close();
+                else if (asking) PauseButtons();
+                else Pause();
+            }
             // The upgrade cards also take the keys 1, 2 and 3.
             if (Cards && keys != null)
             {
@@ -460,7 +479,7 @@ namespace Drakepg
                 if (Run.State == Phase.Choosing) CameraStep(dt,true);
             }
             if (paused || overlay != null) return;
-            ViewKeys(keys);
+            if (ClimbDev.On) ViewKeys(keys);
             CameraStep(dt,false);
 #if UNITY_EDITOR || DRAKEPG_SELFTEST
             ClimbBenchmark.BeginTick();
@@ -567,19 +586,83 @@ namespace Drakepg
             Sync(0);
         }
 
-        void Pause()
+        ClimbSettingsPanel settingsPanel;
+        bool asking, gaveUp;
+
+        public bool Paused => paused;
+        /// <summary>The climb's end screen is up (won or lost).</summary>
+        public bool EndUp => overlay != null && !paused && (Run.State == Phase.Won || Run.State == Phase.Lost);
+        /// <summary>The stamp's words while one shows (the frame log says what was on screen).</summary>
+        public string StampNow => stamp != null && stamp.resolvedStyle.display == DisplayStyle.Flex && stamp.resolvedStyle.opacity > .01f ? stamp.text : "";
+        public ClimbSettingsPanel SettingsPanel => settingsPanel;
+
+        /// <summary>
+        /// The pause button and Esc: everything in the fight stops (the rules, the tweens, the paint) until Resume. The
+        /// fight never pauses or slows by itself.
+        /// </summary>
+        public void Pause()
         {
             if (!InputEnabled || (!paused && overlay != null)) return;
-            paused = !paused;
-            Anim.TimeScale = paused ? 0 : 1;
-            if (!paused) { overlay.RemoveFromHierarchy(); overlay = null; return; }
+            if (paused) { Resume(); return; }
+            paused = true;
+            Anim.TimeScale = 0;
+            // A stamp mid-slam would show through the veil: hidden until the fight runs again (StepStamp brings it back).
+            foreach (var e in new VisualElement[] { stamp, stampShade, stampBand, stampSub }) Show(e,false);
             overlay = Veil(Design.Hex(0x0b1620,.81f));
-            Title(overlay,640,190,"Climb paused",44,Word(Cream));
-            Button(overlay,640,291,"Resume",Pause,310);
-            Button(overlay,640,365,"Restart climb",Restart,310);
-            Button(overlay,640,439,"Masks",MasksScreen,310);
-            Button(overlay,640,513,"Campaign",Campaign,310);
-            Button(overlay,640,587,"Title",TitleScreen,310);
+            overlay.name = "climb-paused";
+            PauseButtons();
+        }
+
+        public void Resume()
+        {
+            if (!paused || gaveUp) return;
+            settingsPanel?.Close();
+            paused = asking = false;
+            Anim.TimeScale = 1;
+            overlay?.RemoveFromHierarchy();
+            overlay = null;
+        }
+
+        void PauseButtons()
+        {
+            if (overlay == null) return;
+            asking = false;
+            overlay.Clear();
+            Title(overlay,640,206,"Climb paused",44,Word(Cream));
+            Button(overlay,640,309,"Resume",Resume,310).name = "pause-resume";
+            Button(overlay,640,383,"Settings",OpenSettings,310).name = "pause-settings";
+            Button(overlay,640,457,"Give up",AskGiveUp,310).name = "pause-give-up";
+            Button(overlay,640,531,"Title",TitleScreen,310).name = "pause-title";
+        }
+
+        public void OpenSettings()
+        {
+            if (!paused || settingsPanel != null) return;
+            var ink = InksOf(Run.Tier);
+            settingsPanel = ClimbSettingsPanel.Open(Root, ink.Ink, ink.Accent, () => settingsPanel = null);
+        }
+
+        /// <summary>Asked once: "Give up this climb?", with what it pays.</summary>
+        public void AskGiveUp()
+        {
+            if (!paused || overlay == null) return;
+            asking = true;
+            overlay.Clear();
+            Title(overlay,640,236,"Give up this climb?",44,Word(Cream));
+            int ink = ClimbStore.LossInk(Run);
+            Ui.Text(overlay,640,296,ink > 0 ? $"It ends as lost and pays what a loss pays: +{ink} ink." : "It ends as lost.",22,Word(Muted),false,.5f,.5f);
+            Button(overlay,640,383,"Give up",GiveUp,310).name = "pause-give-up-yes";
+            Button(overlay,640,457,"Keep climbing",PauseButtons,310).name = "pause-give-up-no";
+        }
+
+        /// <summary>The climb ends as lost (paid as a loss, saved) and the masks room opens.</summary>
+        public void GiveUp()
+        {
+            if (!paused || gaveUp) return;
+            gaveUp = true;
+            ClimbStore.GiveUp(Run);
+            Anim.TimeScale = 1;
+            GameRoot.I.Go(new MaskClimbRoom());
         }
 
         // Climb again keeps the climb and the masks worn.
@@ -589,7 +672,6 @@ namespace Drakepg
             GameRoot.I.Go(new MaskClimbScreen(Run.Setup != null ? new MaskClimb(Environment.TickCount,ClimbStore.Again(Run.Setup)) : null));
         }
         void MasksScreen() { Anim.TimeScale = 1; GameRoot.I.Go(new MaskClimbRoom()); }
-        void Campaign() { Anim.TimeScale = 1; GameRoot.I.PlayMage(); }
         void TitleScreen() { Anim.TimeScale = 1; GameRoot.I.Go(new MaskClimbTitle()); }
 
         void Result()
@@ -691,6 +773,7 @@ namespace Drakepg
         public override void Exit()
         {
             DropPaper();
+            ClimbSettings.Changed -= FrameCap;
             Anim.TimeScale = 1;
             Application.targetFrameRate=priorRate;
         }

@@ -1239,6 +1239,119 @@ namespace Drakepg.EditorTools
             }
         }
 
+        /// <summary>
+        /// Settings and pause, on a test progress file: the title's Settings opened and the volume moved
+        /// (`settings.jpg`); climb 1 played by the bot to wave 2 (letters counted every frame against the boot warm-up,
+        /// and the labels' font assets checked to be the warmed ones); paused, two pictures 30 frames apart compared;
+        /// Settings from the pause; the pause screen (`pause.jpg`); Give up asked and confirmed, the room reached with the
+        /// loss's ink on the file. The volume and the settings keys are put back. Leaves on the title.
+        /// </summary>
+        public static string Settings(string folder)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(SettingsLoop(folder));
+            return Status = "Settings: started";
+        }
+
+        static IEnumerator SettingsLoop(string folder)
+        {
+            active=true;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=ProgressFile(folder);
+            int oldVolume=ClimbSettings.Volume;
+            bool hadVolume=PlayerPrefs.HasKey("climb.volume");
+            string note="";
+            IEnumerator Until(Func<bool> done,int most) { for (int i=0;i<most && !done();i++) yield return new WaitForEndOfFrame(); }
+            try
+            {
+                if (File.Exists(file)) File.Delete(file);
+                ClimbStore.Use(file);
+                var title=new MaskClimbTitle();
+                GameRoot.I.Go(title,0);
+                yield return Until(() => title.Settled,1200);
+                yield return Frames(30);
+                title.Settings();
+                yield return Frames(3);
+                title.SettingsPanel.DragVolume(60);
+                yield return Frames(3);
+                note+=$"title settings: volume {ClimbSettings.Volume}% listener {AudioListener.volume:0.00}; ";
+                File.WriteAllBytes(Path.Combine(folder,"settings.jpg"),Grab(rt,buffer));
+                title.SettingsPanel.Close();
+                note+=$"closed {title.SettingsPanel==null}; ";
+
+                var setup=ClimbStore.Progress.Setup(1,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead });
+                var s=new MaskClimbScreen(new MaskClimb(7,setup));
+                GameRoot.I.Go(s,0);
+                yield return Frames(40);
+                int letters0=Fonts.LetterCount(), last=letters0, grew=0;
+                float next=0;
+                var c=s.Run;
+                for (int i=0;i<60*40 && c.Wave<2 && c.State!=MaskClimb.Phase.Lost;i++)
+                {
+                    BotStep(s,c,ref next);
+                    yield return null;
+                    int now=Fonts.LetterCount();
+                    if (now!=last) { grew++; note+=$"letters +{now-last} at wave {c.Wave} t {c.Time:0.0}; "; last=now; }
+                }
+                // The wave 2 banner's frames.
+                yield return Frames(30);
+                int now2=Fonts.LetterCount();
+                note+=$"fight to wave {c.Wave} floor {c.Floor}: letters {letters0}->{now2} (frames that added some: {grew}); ";
+                var stampLabel=s.Root.Query<Label>().ToList().Find(l => l.text==s.StampNow && s.StampNow.Length>0);
+                var anyLabel=s.Root.Query<Label>().First();
+                var a1=stampLabel!=null ? Fonts.AssetOf(stampLabel) : null;
+                var a2=anyLabel!=null ? Fonts.AssetOf(anyLabel) : null;
+                note+=$"stamp asset warmed {(a1==null ? "n/a" : Fonts.Warmed.Contains(a1).ToString())}, a label's asset warmed {(a2==null ? "n/a" : Fonts.Warmed.Contains(a2).ToString())}; ";
+
+                int inkBefore=ClimbStore.Progress.Ink, pays=ClimbStore.LossInk(c);
+                s.Pause();
+                yield return Frames(10);
+                var shotA=Grab(rt,buffer);
+                var pixA=buffer.GetPixels32();
+                float time0=c.Time;
+                yield return Frames(30);
+                Grab(rt,buffer);
+                var pixB=buffer.GetPixels32();
+                int differ=0;
+                for (int i=0;i<pixA.Length;i++)
+                    if (Mathf.Abs(pixA[i].r-pixB[i].r)+Mathf.Abs(pixA[i].g-pixB[i].g)+Mathf.Abs(pixA[i].b-pixB[i].b)>24) differ++;
+                note+=$"paused {s.Paused}: rules time {time0:0.000}->{c.Time:0.000}, pixels changed in 30 frames {differ}; ";
+                File.WriteAllBytes(Path.Combine(folder,"pause.jpg"),shotA);
+                s.OpenSettings();
+                yield return Frames(3);
+                File.WriteAllBytes(Path.Combine(folder,"pause_settings.jpg"),Grab(rt,buffer));
+                note+=$"settings from pause {s.SettingsPanel!=null}; ";
+                s.SettingsPanel.Close();
+                s.AskGiveUp();
+                yield return Frames(3);
+                File.WriteAllBytes(Path.Combine(folder,"give_up.jpg"),Grab(rt,buffer));
+                s.GiveUp();
+                yield return Until(() => GameRoot.I.Screen is MaskClimbRoom,300);
+                yield return Frames(60);
+                note+=$"gave up: room {GameRoot.I.Screen is MaskClimbRoom}, ink {inkBefore}->{ClimbStore.Progress.Ink} (a loss pays {pays}), state {c.State}";
+                File.WriteAllBytes(Path.Combine(folder,"room_after.jpg"),Grab(rt,buffer));
+                GameRoot.I.Go(new MaskClimbTitle(),0);
+                yield return Frames(10);
+                Status="Settings: "+note;
+            }
+            finally
+            {
+                active=false;
+                ClimbSettings.SetVolume(oldVolume);
+                if (!hadVolume) PlayerPrefs.DeleteKey("climb.volume");
+                PlayerPrefs.Save();
+                ClimbStore.Use(null);
+                if (File.Exists(file)) File.Delete(file);
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+                if (!Status.StartsWith("Settings: ") || Status=="Settings: started") Status="Settings stopped: "+note;
+            }
+        }
+
+        static void BotStep(MaskClimbScreen s, MaskClimb c, ref float next) => Bot(s,c,ref next);
+
         static bool ResultUp(MaskClimbScreen s) =>
             typeof(MaskClimbScreen).GetField("overlay",BindingFlags.NonPublic|BindingFlags.Instance)?.GetValue(s)!=null;
 

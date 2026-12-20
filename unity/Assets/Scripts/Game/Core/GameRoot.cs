@@ -65,12 +65,16 @@ namespace Drakepg
                 using (LoadLog.Time("data game.json"))
                     Db.Load(Resources.Load<TextAsset>("Data/game").text);
             Saves.Init();
+            // The climb's own settings (sound, vertical sync), apart from the old game's and the progress file.
+            ClimbSettings.Load();
             PlayLog.Begin();
             using (LoadLog.Time("fx textures")) Fx.CreateTextures();
             SetupCamera();
             using (LoadLog.Time("ui setup")) SetupUi();
             // First-use loads done now, behind the black window (Core/Warmup.cs).
             Warmup.AtBoot();
+            // Every letter the climb shows, put in the fonts' atlases now, so no fight frame pays for a new one.
+            using (LoadLog.Time("warm-up letters")) Fonts.WarmLetters(document.panelSettings);
         }
 
         /// <summary>
@@ -82,13 +86,15 @@ namespace Drakepg
             if (!Application.isBatchMode && !BlockMode.On && !StartAtTitle && !Array.Exists(Environment.GetCommandLineArgs(),
                 arg => arg == "-title" || arg == "-selftest" || arg == "-runTests"))
             {
-                // The climb opens on its own title (Play leads to the masks room).
+                // The climb opens on its own title (Play leads to the masks room). A build reaches the older game in this
+                // project only with the start option -oldgame (nothing a player can click leads there); -framelog
+                // plays climb 3 by itself and writes its frame times (Test/ClimbFrameLog.cs).
 #if UNITY_EDITOR
                 Go(new MaskClimbTitle(), 0);
 #else
-                if (Array.IndexOf(Environment.GetCommandLineArgs(), "-climb") >= 0)
-                    Go(new MaskClimbTitle(), 0);
-                else PlayMage();
+                if (ClimbDev.Has("-oldgame")) PlayMage();
+                else if (ClimbFrameLog.FromCommandLine()) { }
+                else Go(new MaskClimbTitle(), 0);
 #endif
                 return;
             }

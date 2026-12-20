@@ -230,7 +230,10 @@ namespace Drakepg
             titleWord = Ui.Text(title, 44, 17, "Title", 17, Graphite, true, .5f, .5f);
             Click(title, ToTitle);
             // Under the Title button: the front-left corner is Fang's stand and its note.
+            // A test link: the editor and a build started with -dev only (ClimbDev).
+            if (!ClimbDev.On) return;
             testLink = Ui.Text(Root, 22, 72, "Open everything (test)", 13, Graphite, false, 0, .5f);
+            testLink.name = "room-open-all";
             testLink.style.opacity = .6f;
             Click(testLink, () => { Sfx.Play("click"); OpenAll(); });
         }
@@ -241,7 +244,7 @@ namespace Drakepg
             var ink = inkNow.Ink;
             titleWord.style.color = ink;
             (titleWord.parent.Q("box") as ClimbBox)?.Set(new Color(Cream.r, Cream.g, Cream.b, .85f), new Color(ink.r, ink.g, ink.b, .7f), 1.5f);
-            testLink.style.color = ink;
+            if (testLink != null) testLink.style.color = ink;
             for (int k = 0; k < Kinds; k++) standNotes[k].style.color = Color.Lerp(ink, Graphite, .35f);
             plaqueNote.style.color = ink;
             PaintPlaque();

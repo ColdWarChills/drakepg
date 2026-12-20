@@ -10,7 +10,7 @@ namespace Drakepg
     /// <summary>
     /// The climb's own title (2026-12-20), the first screen when the project starts: the masks room's painting (the tower
     /// and its town) brushed in on cream paper, the game's name large in ink, the ten masks drifting slowly round it, and
-    /// Play (the masks room), Settings (soon) and Quit. In the editor a small link opens the old game's title.
+    /// Play (the masks room), Settings and Quit. In the editor (or a -dev build) a small link opens the old game's title.
     /// </summary>
     public sealed class MaskClimbTitle : GameScreen
     {
@@ -22,8 +22,9 @@ namespace Drakepg
 
         MaskClimbScreen.Inks ink;
         readonly List<ClimbMask> masks = new List<ClimbMask>();
-        Label name, soon;
-        float clock, soonAge = 9;
+        Label name;
+        ClimbSettingsPanel settingsPanel;
+        float clock;
         bool leaving;
 
         public override void Enter()
@@ -49,9 +50,8 @@ namespace Drakepg
             settings.name = "title-settings";
             var quit = PaperUi.Button(Root, NameX, 602, "Quit", Application.Quit, 210, 50, 22, ink.Accent, ink.Ink, false);
             quit.name = "title-quit";
-            soon = Ui.Text(Root, NameX + 122, 538, "soon", 18, Graphite, true, 0, .5f);
-            soon.style.opacity = 0;
-            if (Application.isEditor)
+            // The old game only for the editor and a build started with -dev (ClimbDev).
+            if (ClimbDev.On)
             {
                 var old = Ui.Text(Root, 1262, 704, "Old game", 14, Graphite, false, 1, .5f);
                 old.name = "title-old-game";
@@ -73,8 +73,14 @@ namespace Drakepg
             GameRoot.I.Go(new MaskClimbRoom());
         }
 
-        // The settings screen is the next job: for now a word beside the button.
-        void Settings() => soonAge = 0;
+        /// <summary>The settings sheet over the title (Back or Esc shuts it).</summary>
+        public void Settings()
+        {
+            if (leaving || settingsPanel != null) return;
+            settingsPanel = ClimbSettingsPanel.Open(Root, ink.Ink, ink.Accent, () => settingsPanel = null);
+        }
+
+        public ClimbSettingsPanel SettingsPanel => settingsPanel;
 
         public override void Tick(float dt)
         {
@@ -99,10 +105,14 @@ namespace Drakepg
                 m.style.scale = new Scale(Vector3.one * (.9f + .16f * (Mathf.Sin(a) * .5f + .5f)));
                 m.style.opacity = Mathf.Clamp01((clock - 1.0f - .08f * k) / .5f);
             }
-            soonAge += dt;
-            soon.style.opacity = soonAge < 1.6f ? Mathf.Clamp01(Mathf.Min(soonAge / .15f, (1.6f - soonAge) / .4f)) : 0;
             if (!InputEnabled) return;
             var keys = Keyboard.current;
+            if (settingsPanel != null)
+            {
+                // The sheet is up: Esc shuts it, nothing under it takes a key.
+                if (keys != null && keys.escapeKey.wasPressedThisFrame) settingsPanel.Close();
+                return;
+            }
             if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame)) Play();
         }
 

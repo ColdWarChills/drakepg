@@ -152,6 +152,30 @@ namespace Drakepg
             return reward;
         }
 
+        /// <summary>
+        /// What giving up now pays: the same as a loss at this point (the waves and twisted floors cleared so far; nothing
+        /// for the old climb with no setup).
+        /// </summary>
+        public static int LossInk(MaskClimb run) => run?.Setup == null ? 0
+            : ClimbGrowth.Pay(run.Tier, Math.Max(1, run.Setup.Depth), run.WavesCleared, run.TwistsCleared, false, false);
+
+        /// <summary>
+        /// The pause screen's Give up: the climb ends as lost and pays what a loss pays, saved at once. A climb that has
+        /// already ended (the moment before its result) is paid as it ended. Call once; the screen is left after it.
+        /// </summary>
+        public static ClimbReward GiveUp(MaskClimb run)
+        {
+            if (run == null) return new ClimbReward();
+            if (run.State == MaskClimb.Phase.Won || run.State == MaskClimb.Phase.Lost) return Finish(run);
+            var reward = new ClimbReward { Tier = run.Tier, Depth = run.Setup?.Depth ?? 1 };
+            reward.Ink = LossInk(run);
+            if (reward.Ink <= 0) return reward;
+            Progress.Ink += reward.Ink;
+            Progress.Earned += reward.Ink;
+            Save();
+            return reward;
+        }
+
         public static void UnlockAll()
         {
             Progress.UnlockAll();
