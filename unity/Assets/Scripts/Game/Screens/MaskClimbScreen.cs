@@ -560,8 +560,6 @@ namespace Drakepg
             {
                 bool won = Run.State == Phase.Won;
                 var reward = ClimbStore.Finish(Run);
-                // The masks room's picture starts now, so it opens already painted.
-                MaskClimbRoom.Prepare();
                 Ui.Text(overlay,640,108,Run.Tier > 0 ? $"CLIMB {Run.Tier}   ·   FLOOR {Run.Floor}   /   {Last}" : $"FLOOR {Run.Floor}   /   {Last}",21,Brass,true,.5f,.5f);
                 Title(overlay,640,164,won ? (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier)+" falls" : "The Spire is clear") : "The climb ends here",52,Cream);
                 var blocks = Run.Parries == 1 ? "1 timed block" : $"{Run.Parries} timed blocks";

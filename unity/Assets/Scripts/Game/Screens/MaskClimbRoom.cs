@@ -69,12 +69,15 @@ namespace Drakepg
             Stretch(heroShadow, 110, 22);
         }
 
-        static void Click(VisualElement target, Action action)
+        void Click(VisualElement target, Action action)
         {
             target.pickingMode = PickingMode.Position;
             target.RegisterCallback<PointerDownEvent>(e =>
             {
-                if (e.button == 0) { e.StopPropagation(); action(); }
+                if (e.button != 0) return;
+                e.StopPropagation();
+                // Once the room is on its way out (the door or the title), clicks wait for the next screen.
+                if (InputEnabled) action();
             });
         }
 
@@ -222,7 +225,7 @@ namespace Drakepg
             var box = new ClimbBox(title, 0, 0, 88, 34, 8);
             box.name = "box";
             titleWord = Ui.Text(title, 44, 17, "Title", 17, Graphite, true, .5f, .5f);
-            Click(title, () => GameRoot.I.Go(new TitleScreen()));
+            Click(title, ToTitle);
             testLink = Ui.Text(Root, 1262, 22, "Open everything (test)", 13, Graphite, false, 1, .5f);
             testLink.style.opacity = .6f;
             Click(testLink, () => { Sfx.Play("click"); OpenAll(); });
@@ -270,8 +273,16 @@ namespace Drakepg
             Refresh();
         }
 
+        void ToTitle()
+        {
+            if (!InputEnabled) return;
+            InputEnabled = false;
+            GameRoot.I.Go(new TitleScreen());
+        }
+
         void Climb()
         {
+            if (!InputEnabled) return;
             var setup = new ClimbSetup { Tier = tier, Worn = worn.ToArray() };
             if (worn.Count != 3 || !P.Allowed(setup)) { Sfx.Play("denied"); plaqueNudge = 1; return; }
             ClimbStore.Remember(setup);
@@ -365,7 +376,12 @@ namespace Drakepg
             float h = y + (owned ? 62 : 8);
             Vector2 at = on ? wornAt[worn.IndexOf(kind)] : stands[kind].Top;
             float left = at.x < 640 ? at.x + 64 : at.x - 64 - W;
-            if (on) left = heroFeet.x - wornSide - 40 - W;
+            if (on)
+            {
+                // Clear of all three worn masks: the right one's card to its right, the others' left of the leftmost.
+                float leftmost = Mathf.Min(wornAt[0].x, Mathf.Min(wornAt[1].x, wornAt[2].x));
+                left = at.x > heroFeet.x + 1 ? at.x + wornSide * .5f + 18 : leftmost - wornSide * .5f - 18 - W;
+            }
             left = Mathf.Clamp(left, 14, 1280 - W - 14);
             float top = Mathf.Clamp(at.y - 90, 14, 720 - h - 14);
             card = Ui.Rect(Root, left, top, W, h, Color.clear);
@@ -430,7 +446,7 @@ namespace Drakepg
             if (keys.escapeKey.wasPressedThisFrame)
             {
                 if (card != null) CloseCard();
-                else GameRoot.I.Go(new TitleScreen());
+                else ToTitle();
             }
             else if (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame) Climb();
         }
@@ -504,11 +520,17 @@ namespace Drakepg
         {
             get
             {
-                if (!brushed || strokes.Count > 0 || clock < TowerDue + 1) return false;
+                if (!brushed || strokes.Count > 0 || clock < TowerDue + 1 || place.sprite == null || lineSprites == null) return false;
+                for (int k = 0; k < Kinds; k++) if (MaskClimbScreen.MaskPicture(k) == null) return false;
                 foreach (var m in figs) if (m != null && (m.Fly < 1 || m.Arriving)) return false;
                 return true;
             }
         }
+
+        /// <summary>Seconds since the brush-in started (-1 before).</summary>
+        public float BrushedFor => brushed ? clock - brushAt : -1;
+        /// <summary>A won mask's ink fill on its first time in the room, 0 to 1 (-1 when it is not arriving).</summary>
+        public float ArrivalInk(int kind) => figs[kind] != null && figs[kind].Arriving ? figs[kind].Ink : -1;
 
         public void Pick(int t, params int[] masks)
         {

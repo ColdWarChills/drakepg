@@ -687,7 +687,8 @@ namespace Drakepg.EditorTools
                 ClimbStore.Use(file);
                 var room=new MaskClimbRoom();
                 GameRoot.I.Go(room,0);
-                yield return Frames(52);
+                // Keyed on the room's state, not frame counts: the place's picture is made in real time.
+                yield return Until(() => room.BrushedFor >= .7f,1200);
                 Save("room_brush_in");
                 yield return Until(() => room.Settled,600);
                 yield return Frames(20);
@@ -743,7 +744,8 @@ namespace Drakepg.EditorTools
                 log.Append($"won file: new Thorn {ClimbStore.IsNew(MaskClimb.Thorn)}; ");
                 var back=new MaskClimbRoom();
                 GameRoot.I.Go(back,0);
-                yield return Frames(80);
+                yield return Until(() => back.ArrivalInk(MaskClimb.Thorn) >= .5f,1200);
+                log.Append($"arrival ink at still {back.ArrivalInk(MaskClimb.Thorn):0.00}; ");
                 Save("back_from_win");
                 yield return Until(() => back.Settled,600);
                 yield return Frames(10);
