@@ -128,7 +128,7 @@ namespace Drakepg
             public float LineWidth = 2;
             public bool Dashed;
             public readonly Label Numeral, Boss, Note;
-            public const float W = 168, H = 76;
+            public const float W = 210, H = 76;
 
             readonly float x;
 
@@ -141,11 +141,11 @@ namespace Drakepg
                 style.transformOrigin = new TransformOrigin(Length.Percent(60), 0);
                 parent.Add(this);
                 generateVisualContent += Draw;
-                Numeral = Ui.Text(this, 26, 44, t == 1 ? "I" : t == 2 ? "II" : "III", 26, Cream, false, .5f, .5f);
+                Numeral = Ui.Text(this, 24, 42, t == 1 ? "I" : t == 2 ? "II" : "III", 26, Cream, false, .5f, .5f);
                 Fonts.Title(Numeral);
-                Boss = Ui.Text(this, 104, 34, ClimbStore.BossName(t), 21, Cream, false, .5f, .5f);
+                Boss = Ui.Text(this, 122, 32, ClimbStore.BossName(t), 18, Cream, false, .5f, .5f);
                 Fonts.Title(Boss);
-                Note = Ui.Text(this, 104, 60, "", 13, Cream, true, .5f, .5f);
+                Note = Ui.Text(this, 122, 58, "", 13, Cream, true, .5f, .5f);
             }
 
             public void Set(Color fill, Color line, float width, bool dashed)
@@ -190,7 +190,7 @@ namespace Drakepg
         }
 
         // Climb 1 lowest, climb 3 highest, each a step nearer the tower: its three levels.
-        static readonly float[] BannerTop = { 206, 116, 26 }, BannerX = { 820, 846, 872 };
+        static readonly float[] BannerTop = { 206, 116, 26 }, BannerX = { 776, 790, 804 };
 
         void Tower()
         {
@@ -226,7 +226,7 @@ namespace Drakepg
             box.name = "box";
             titleWord = Ui.Text(title, 44, 17, "Title", 17, Graphite, true, .5f, .5f);
             Click(title, ToTitle);
-            testLink = Ui.Text(Root, 1262, 22, "Open everything (test)", 13, Graphite, false, 1, .5f);
+            testLink = Ui.Text(Root, 20, 704, "Open everything (test)", 13, Graphite, false, 0, .5f);
             testLink.style.opacity = .6f;
             Click(testLink, () => { Sfx.Play("click"); OpenAll(); });
         }
