@@ -359,7 +359,9 @@ namespace Drakepg
         {
             if (!paperMade || paintMask == null) return;
             var c = view.Centre;
-            float w = 1280/view.Zoom*1.1f, h = 720/view.Zoom*1.1f;
+            // The sheet covers the frame the camera can show: the fixed view's, or the zooming camera's widest.
+            float z = Steered ? Wide : view.Zoom;
+            float w = 1280/z*1.1f, h = 720/z*1.1f;
             maskRect = new Vector4(c.x-w*.5f,c.y-h*.5f,w,h);
             paperQuad.transform.position = Design.World(c.x,c.y);
             paperQuad.transform.localScale = new Vector3(w*1.35f,h*1.35f,100)/Design.PixelsPerUnit;
@@ -470,7 +472,10 @@ namespace Drakepg
 
         bool OnScreen(Vector2 p)
         {
-            float x = HudX(p.x), y = HudY(p.y);
+            // In the widest frame the camera can show (the fixed view's own when it doesn't zoom), never the live one:
+            // a monster a pull-out reveals still brings its patch of paint.
+            float z = Steered ? Wide : view.Zoom;
+            float x = 640+z*(p.x-view.Centre.x), y = 360+z*(p.y-view.Centre.y);
             return x > -80 && x < 1360 && y > -80 && y < 640;
         }
 

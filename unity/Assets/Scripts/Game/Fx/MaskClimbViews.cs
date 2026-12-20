@@ -114,10 +114,12 @@ namespace Drakepg
         {
             int index = Mathf.Clamp(chosenView,0,3);
             view = ViewFor(index);
+            view.Cam = 1;
             GameRoot.I.View(view.Centre.x,view.Centre.y,view.Zoom,0);
             if (backdrop != null)
             {
-                backdrop.localScale = Vector3.one/view.Zoom;
+                // With the zooming camera the room covers its widest frame, so pulling out never shows its edge.
+                backdrop.localScale = Vector3.one*(Steered ? 1.06f/Wide : 1/view.Zoom);
                 backdrop.position = Design.World(view.Centre.x,view.Centre.y);
             }
             foreach (var r in sideGround) if (r != null) r.enabled = view.Side;
@@ -185,6 +187,8 @@ namespace Drakepg
             }
             // The paper look starts a fresh sheet in this view: paint round the hero and the monsters, nothing of the last.
             RepaintPaper(!paperOpened);
+            // The zooming camera starts wide on the bare page and eases in as the place paints in.
+            if (Steered) CamWide();
         }
 
         /// <summary>Four small buttons under the slow meter, and F1 to F4.</summary>
@@ -222,6 +226,7 @@ namespace Drakepg
             else if (keys.f3Key.wasPressedThisFrame) SetView(2);
             else if (keys.f4Key.wasPressedThisFrame) SetView(3);
             else if (keys.f5Key.wasPressedThisFrame) SetPaper(!PaperLook);
+            else if (keys.f6Key.wasPressedThisFrame) SetZoomCam(!ZoomCam);
         }
 
         /// <summary>The charge strip and its gold end along the charger's own path from the front mark to the gate.</summary>
@@ -246,8 +251,12 @@ namespace Drakepg
             public abstract float Zoom { get; }
             /// <summary>The camera's centre, in stage px.</summary>
             public abstract Vector2 Centre { get; }
-            public virtual float HudX(float x) => 640+Zoom*(x-Centre.x);
-            public virtual float HudY(float y) => 360+Zoom*(y-Centre.y);
+            /// <summary>The zooming camera (F6, MaskClimbCamera.cs) on top of the view's zoom: 1 is the fixed view. Only
+            /// the screen's places (bars, words, numbers) follow it; the paint keeps the view's own zoom.</summary>
+            public float Cam = 1;
+            public float Live => Zoom*Cam;
+            public virtual float HudX(float x) => 640+Live*(x-Centre.x);
+            public virtual float HudY(float y) => 360+Live*(y-Centre.y);
             public float Top => Centre.y-360/Zoom;
             /// <summary>The ground under a lane distance on a monster's path.</summary>
             public abstract Vector2 Floor(float a,Spot s);

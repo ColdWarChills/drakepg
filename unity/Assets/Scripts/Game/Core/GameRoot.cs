@@ -316,6 +316,19 @@ namespace Drakepg
             return viewTween;
         }
 
+        /// <summary>
+        /// The view set at once, no tween: centre (x, y) design px and zoom. For a screen that steers its camera every
+        /// frame (the mask climb's zoom): nothing is made per call, and labels placed the same frame match it.
+        /// </summary>
+        public void ViewNow(float x, float y, float zoom)
+        {
+            if (viewTween != null) { viewTween.Stop(); viewTween = null; }
+            cameraHome = Design.World(x, y, -10);
+            this.zoom = zoom;
+            Camera.orthographicSize = FitSize / zoom;
+            if (shakeTime <= 0 && kick == Vector2.zero) Camera.transform.position = cameraHome;
+        }
+
         /// <summary>A full-screen flash of color that fades out (cam.flash).</summary>
         public void Flash(float seconds, Color color)
         {

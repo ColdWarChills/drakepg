@@ -108,6 +108,8 @@ namespace Drakepg
             ViewButtons();
             // The paper look, F5.
             PaperButton();
+            // The zooming camera, F6.
+            ZoomButton();
             // The swing meter rides on the attacker, under its health bar (Sync places it).
             wind = Ui.Rect(bars,0,0,94,9,Design.Hex(0x0a0d14,.92f),4);
             zone = Ui.Rect(wind,1,1,0,7,Brass,3);
@@ -429,9 +431,15 @@ namespace Drakepg
                 else if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) Choose(Run.Worn[2]);
             }
             // Behind the cards the next floor's sheet paints in.
-            if (!paused && overlay != null) PaperStep(dt);
+            if (!paused && overlay != null)
+            {
+                PaperStep(dt);
+                // Behind the cards the camera eases out, so the next floor opens wide.
+                if (Run.State == Phase.Choosing) CameraStep(dt,true);
+            }
             if (paused || overlay != null) return;
             ViewKeys(keys);
+            CameraStep(dt,false);
 #if UNITY_EDITOR || DRAKEPG_SELFTEST
             ClimbBenchmark.BeginTick();
 #endif

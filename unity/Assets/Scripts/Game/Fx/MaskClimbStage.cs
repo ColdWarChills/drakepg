@@ -178,7 +178,13 @@ namespace Drakepg
             view.Step(dt);
             foreach (var ev in Run.Events) React(ev.effect,ev.foe,ev.amount);
             Run.Events.Clear();
-            foreach (var number in numbers) if (number.Active) number.Step(dt);
+            bool steered = Steered;
+            foreach (var number in numbers)
+                if (number.Active)
+                {
+                    if (steered) { number.X = HudX(number.At.x); number.Y = HudY(number.At.y); }
+                    number.Step(dt);
+                }
             shield.gameObject.SetActive(Run.Guard>0);
             if (Run.Guard>0)
             {
@@ -801,6 +807,8 @@ namespace Drakepg
         {
             public readonly Label Text;
             public float X, Y, Age, Pop;
+            // Its spot on the stage, so a zooming camera keeps it on what was hit.
+            public Vector2 At;
             public bool Active;
 
             public DamageNumber(VisualElement parent)
@@ -842,6 +850,7 @@ namespace Drakepg
             if (free==null) numbers.Add(free=new DamageNumber(Root));
             free.X=x;
             free.Y=Mathf.Min(504,y);
+            free.At=new Vector2(view.Centre.x+(free.X-640)/view.Live,view.Centre.y+(free.Y-360)/view.Live);
             free.Age=0;
             free.Active=true;
             free.Text.text=amount.ToString();

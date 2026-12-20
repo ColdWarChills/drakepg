@@ -287,7 +287,7 @@ namespace Drakepg
             aimU = Mathf.Clamp01(e.Rushing ? e.Stride : e.SwingProgress/Windup);
             // A ring closes on the mask the monster goes for; it tightens and brightens as the hit comes.
             var m = masks[aimed];
-            float d = view.Zoom*MaskSide*Mathf.Lerp(2.1f,1.18f,aimU*aimU);
+            float d = view.Live*MaskSide*Mathf.Lerp(2.1f,1.18f,aimU*aimU);
             float late = Mathf.Clamp01((aimU-.75f)/.25f);
             float beat = .5f+.5f*Mathf.Sin(maskClock*26);
             aimRing.style.width = aimRing.style.height = d;

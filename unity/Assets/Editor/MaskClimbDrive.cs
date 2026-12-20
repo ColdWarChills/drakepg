@@ -912,8 +912,9 @@ namespace Drakepg.EditorTools
 
         static void Switch(MaskClimbScreen s, int to)
         {
-            // 40: F5, 41: a click on the Paper button (the paper look on and off).
+            // 40: F5, 41: a click on the Paper button (the paper look on and off), 42: the zooming camera on and off (F6).
             if (to==40) { KeysAudit.Press("F5"); return; }
+            if (to==42) { s.SetZoomCam(!MaskClimbScreen.ZoomCam); return; }
             if (to==41)
             {
                 var p=s.Root.Q("climb-paper");
