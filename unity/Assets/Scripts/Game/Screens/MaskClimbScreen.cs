@@ -457,9 +457,9 @@ namespace Drakepg
             // The upgrade cards also take the keys 1, 2 and 3.
             if (Cards && keys != null)
             {
-                if (keys.digit1Key.wasPressedThisFrame || keys.numpad1Key.wasPressedThisFrame) Choose(Run.Worn[0]);
-                else if (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame) Choose(Run.Worn[1]);
-                else if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) Choose(Run.Worn[2]);
+                if (keys.digit1Key.wasPressedThisFrame || keys.numpad1Key.wasPressedThisFrame) Pick(0);
+                else if (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame) Pick(1);
+                else if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) Pick(2);
             }
             // Behind the cards the next floor's sheet paints in.
             if (!paused && overlay != null)
@@ -497,9 +497,15 @@ namespace Drakepg
 #endif
         }
 
-        public void Choose(int kind)
+        /// <summary>Drivers: take that mask's next level (its card when it is offered).</summary>
+        public void Choose(int kind) => Picked(InputEnabled && !paused && overlay != null && Run.Choose(kind));
+
+        /// <summary>A click or key on upgrade card `index` (0 to 2).</summary>
+        public void Pick(int index) => Picked(InputEnabled && !paused && overlay != null && Run.Pick(index));
+
+        void Picked(bool done)
         {
-            if (!InputEnabled || paused || overlay == null || !Run.Choose(kind)) return;
+            if (!done) return;
             Sfx.Play("swish");
             // "Two upgrades": the cards come back for the second pick.
             if (Run.State == Phase.Choosing) { UpgradeCards(); return; }
@@ -517,10 +523,13 @@ namespace Drakepg
             Title(choice,640,121,two ? "Strengthen two masks" : "Strengthen a mask",49,Word(Cream));
             Ui.Text(choice,640,164,two ? $"Choose two upgrades for this climb. Every mask then mends {Run.MendAmount}; a broken one comes back."
                 : $"Choose one upgrade for this climb. Every mask mends {Run.MendAmount}; a broken one comes back.",21,Word(Muted),false,.5f,.5f);
-            for (int i=0;i<3;i++)
+            for (int i=0;i<Run.Offer.Count;i++)
             {
-                int kind = Run.Worn[i], lv = Run.Levels[kind];
-                bool full = lv >= MaxLevel;
+                var offered = Run.Offer[i];
+                // A card taken for the first of two picks leaves its place empty; the keys stay where they were.
+                if (offered.Taken) continue;
+                int kind = offered.Kind, lv = Run.Levels[kind], index = i;
+                bool line = offered.Line, full = !line && lv >= MaxLevel;
                 // Above the row, so a click meant for a block never picks a card.
                 var card = paper ? PaperCard(choice,89+i*375,204,352,341,kind) : Panel(choice,89+i*375,204,352,341);
                 // Its key, 1 to 3.
@@ -538,18 +547,21 @@ namespace Drakepg
                 }
                 card.pickingMode = PickingMode.Position;
                 new ClimbMask(card,176,68,113,kind);
-                Ui.Text(card,176,142,full ? $"{Names[kind]}    Lv {MaxLevel}" : $"{Names[kind]}    Lv {lv+1}",20,paper ? PaperPiece.Rim(kind) : Design.Hex(Tints[kind]),true,.5f,.5f);
-                Title(card,176,184,full ? "At its best" : ClimbBook.LevelNames[kind,lv],31,Word(full ? Muted : Cream));
-                Ui.Text(card,176,236,full ? "Every level is open. Picking it changes nothing." : ClimbBook.LevelWords[kind,lv],20,Word(full ? Muted : Cream),false,.5f,.5f,294,align:TextAnchor.MiddleCenter);
-                if (paper) PaperUi.Button(card,176,299,"Choose",()=>Choose(kind),194,48,22,PaperPiece.Fill(kind),PaperPiece.Rim(kind));
-                else new UiButton(card,176,299,"Choose",()=>Choose(kind),194,48);
+                // A mask's own line: the same card, "Own line" where the level goes, the line itself as the words.
+                string tag = line ? $"{Names[kind]}    Own line" : full ? $"{Names[kind]}    Lv {MaxLevel}" : $"{Names[kind]}    Lv {lv+1}";
+                Ui.Text(card,176,142,tag,20,paper ? PaperPiece.Rim(kind) : Design.Hex(Tints[kind]),true,.5f,.5f);
+                Title(card,176,184,line ? ClimbBook.LineNames[kind] : full ? "At its best" : ClimbBook.LevelNames[kind,lv],31,Word(full ? Muted : Cream));
+                string words = line ? ClimbBook.Signature[kind]+" This climb only." : full ? "Every level is open. Picking it changes nothing." : ClimbBook.LevelWords[kind,lv];
+                Ui.Text(card,176,236,words,20,Word(full ? Muted : Cream),false,.5f,.5f,294,align:TextAnchor.MiddleCenter);
+                if (paper) PaperUi.Button(card,176,299,"Choose",()=>Pick(index),194,48,22,PaperPiece.Fill(kind),PaperPiece.Rim(kind));
+                else new UiButton(card,176,299,"Choose",()=>Pick(index),194,48);
                 if (full) card.style.opacity = .6f;
                 if (!paper)
                 {
                     card.RegisterCallback<PointerEnterEvent>(_=>card.style.backgroundColor = Design.Hex(0x243b43));
                     card.RegisterCallback<PointerLeaveEvent>(_=>card.style.backgroundColor = Ink);
                 }
-                card.RegisterCallback<ClickEvent>(_=>Choose(kind));
+                card.RegisterCallback<ClickEvent>(_=>Pick(index));
             }
         }
 

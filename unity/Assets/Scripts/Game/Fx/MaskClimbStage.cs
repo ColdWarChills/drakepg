@@ -51,6 +51,10 @@ namespace Drakepg
             public Marks Mark;
             public int StatusKey = -1;
             public readonly List<Material> Kept = new List<Material>();
+            // Armour (depth 2 and deeper): the Shell ward's two plates round the body while it holds (MaskClimbFour.cs).
+            public Transform Armour;
+            public SpriteRenderer[] ArmourParts;
+            public float ArmourPulse;
         }
         const float Ground = BlockStage.Ground;
         const float Zoom = 1280 / Edge, HeroX = 112;
@@ -573,6 +577,8 @@ namespace Drakepg
                 Life=Ui.Rect(bar,2,2,88,6,Design.Hex(0xf3795e),3),
                 Status=Ui.Text(bar,46,-15,"",15,Cream,true,.5f,.5f,130,true,TextAnchor.MiddleCenter) };
             PaperShadow(made);
+            // Built with the monster, so its first frame on stage already wears it.
+            if (e.Armored) MakeArmour(made);
             return made;
         }
 
@@ -674,6 +680,7 @@ namespace Drakepg
             f.Monster?.Pose(dt,travel,f.TopY,gather*(1-drive),Mathf.Max(drive,leap),a.Hurt,false);
             a.PreviousX = stageX;
             StepMarks(e,a,stand.x,stand.y);
+            StepArmour(e,a,stand.x,stand.y,dt);
             Color tint = a.Hurt>.68f ? new Color(1.7f,1.5f,1.25f) : e.Stun>0 ? new Color(.78f,.92f,1.3f) :
                 e.Chill>0 ? new Color(.86f,.96f,1.2f) : e.Burn>0 ? new Color(1.3f,.78f,.6f) :
                 e.Cursed ? new Color(.86f,.77f,1.25f) : Color.white;
@@ -786,6 +793,7 @@ namespace Drakepg
                     if (a==null) break;
                     EndFlash(a);
                     DropMarks(a);
+                    DropArmour(a);
                     actors.Remove(e);
                     a.Meter.RemoveFromHierarchy();
                     // A kill lands hard, but a burn that finishes one off on its own does not stop the fight.

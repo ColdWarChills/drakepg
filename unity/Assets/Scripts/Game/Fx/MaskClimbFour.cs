@@ -97,9 +97,41 @@ namespace Drakepg
             }
         }
 
-        /// <summary>Warded (a ward took a swing) and Shove (Ram shoved a monster). False for any other effect.</summary>
+        /// <summary>Warded (a ward took a swing), Shove (Ram shoved a monster), Bounce and Crack (armour). False for any
+        /// other effect.</summary>
         bool ReactFour(Effect effect,Foe e,int amount,Actor a,float x,float y)
         {
+            if (effect == Effect.Bounce)
+            {
+                // The single glances off the plates: they flash and swell, a spark flies back toward the hero, a high clink.
+                // A soul's shot is a small tick (a soul shoots up to twelve times).
+                bool soul = amount >= 16;
+                if (a != null) a.ArmourPulse = soul ? Mathf.Max(a.ArmourPulse,.5f) : 1;
+                var front = new Vector2(x,y)-hitOut*(a != null ? a.Fig.DrawnWidth*Mathf.Abs(a.Fig.transform.localScale.x)*.42f : 50);
+                Fx.Deflect(World,front.x,front.y,hitOut.x >= 0 ? -1 : 1,0x9ff5dc);
+                if (!soul)
+                {
+                    Fx.Shockwave(World,front.x,front.y,0x8fe3c8,.9f,.75f);
+                    Shed(front.x,front.y,3,300,380,ShellBits,false);
+                    KickAlong(1.5f,0);
+                }
+                Sfx.Play("block",soul ? 1.7f : 1.45f);
+                if (!soul) Sfx.Play("glint",1.3f);
+                return true;
+            }
+            if (effect == Effect.Crack)
+            {
+                // The plates burst off: shell pieces, a sea-green ring, a crunch.
+                if (a != null) DropArmour(a);
+                Fx.Shockwave(World,x,y,0x4fd8b4,1.9f,.9f);
+                Shed(x,y,12,460,520,ShellBits);
+                Bloom(x,y,Fx.Tex.Soft,0x8fe3c8,.55f,220,220,.25f,1.3f,Fx.OrderFx-2);
+                KickAlong(4,-1);
+                StampLine("ARMOUR BROKEN");
+                Sfx.Play("shatter",.85f);
+                Sfx.Play("block",.75f);
+                return true;
+            }
             if (effect == Effect.Warded)
             {
                 // The shell on the mask takes the blow and cracks off.
@@ -154,6 +186,63 @@ namespace Drakepg
                 m.Pop.Speed += 3;
                 Sfx.Play("block",1.3f);
             }
+        }
+
+        /// <summary>The Shell ward's two plates, built round an armoured monster when it is made.</summary>
+        void MakeArmour(Actor a)
+        {
+            var root = new GameObject("armour").transform;
+            root.SetParent(World,false);
+            var parts = new System.Collections.Generic.List<SpriteRenderer>();
+            foreach (int side in new[] { 1,-1 })
+            {
+                var half = new GameObject("armour half").transform;
+                half.SetParent(root,false);
+                half.localRotation = Quaternion.Euler(0,0,side > 0 ? 0 : 180);
+                parts.Add(Piece(half,"crescent_rim",0xe8fff4,0,0,1,1,0).GetComponent<SpriteRenderer>());
+                parts.Add(Piece(half,"crescent",0x2fa58a,0,0,1,1,0).GetComponent<SpriteRenderer>());
+                parts.Add(Piece(half,"crescent_core",0xb8f5e0,0,0,1,1,0).GetComponent<SpriteRenderer>());
+            }
+            a.Armour = root;
+            a.ArmourParts = parts.ToArray();
+        }
+
+        /// <summary>The plates follow the body: one each side, as tall as it, breathing a little; a bounce swells them.</summary>
+        void StepArmour(Foe e,Actor a,float x,float feet,float dt)
+        {
+            if (a.Armour == null) return;
+            if (!e.Armored) { DropArmour(a); return; }
+            var f = a.Fig;
+            a.ArmourPulse = Mathf.Max(0,a.ArmourPulse-dt*4);
+            float width = f.DrawnWidth*Mathf.Abs(f.transform.localScale.x), tall = f.TopY;
+            float pulse = a.ArmourPulse, breathe = 1+.03f*Mathf.Sin(maskClock*3+e.Id);
+            a.Armour.position = Design.World(x,feet-tall*.5f-e.Height);
+            // A crescent piece drawn at scale 2.1 covers a 112 mask: scaled to the body's height and width.
+            float sy = 2.1f*tall*1.02f/MaskSide*breathe*(1+.12f*pulse), sx = .75f*Mathf.Clamp(tall/MaskSide,1,1.5f)*(1+.2f*pulse);
+            float half = width*.5f+8+10*pulse;
+            for (int i = 0; i < 2; i++)
+            {
+                var h = a.Armour.GetChild(i);
+                h.localPosition = new Vector3((i == 0 ? 1 : -1)*half,0,0)/Design.PixelsPerUnit;
+                h.localScale = new Vector3(sx,sy,1);
+            }
+            float alpha = .88f+.12f*pulse;
+            for (int i = 0; i < a.ArmourParts.Length; i++)
+            {
+                var r = a.ArmourParts[i];
+                r.sortingOrder = f.Order+5+i%3;
+                var c = i%3 == 1 ? Color.Lerp(Design.Hex(0x2fa58a),Design.Hex(0x8fe3c8),pulse) : r.color;
+                c.a = alpha;
+                r.color = c;
+            }
+        }
+
+        static void DropArmour(Actor a)
+        {
+            if (a.Armour == null) return;
+            Object.Destroy(a.Armour.gameObject);
+            a.Armour = null;
+            a.ArmourParts = null;
         }
 
         void MakeFour()

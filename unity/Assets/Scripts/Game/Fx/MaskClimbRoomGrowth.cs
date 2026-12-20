@@ -412,7 +412,7 @@ namespace Drakepg
                 (steppers[i].Q("box") as ClimbBox)?.Set(new Color(Cream.r, Cream.g, Cream.b, .9f), picked ? inks.Ink : new Color(inks.Ink.r, inks.Ink.g, inks.Ink.b, .45f), picked ? 2.5f : 1.5f);
                 stepWords[i].text = $"Depth {depthPick[i]}";
                 stepWords[i].style.color = inks.Ink;
-                stepPay[i].text = depthPick[i] > 1 ? $"ink x{ClimbGrowth.DepthPay(depthPick[i]):0.#}" : "ink x1";
+                stepPay[i].text = depthPick[i] > 1 ? $"ink x{ClimbGrowth.DepthPay(depthPick[i]):0.##}" : "ink x1";
                 stepPay[i].style.color = Color.Lerp(inks.Ink, Graphite, .4f);
                 var faded = new Color(Graphite.r, Graphite.g, Graphite.b, .25f);
                 stepLess[i].Paint(depthPick[i] > 1 ? inks.Ink : faded);

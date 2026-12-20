@@ -1463,7 +1463,7 @@ namespace Drakepg.EditorTools
                     yield return Frames(30);
                     log.Append($"camp open: cue '{after.CueNow}'; ");
                     Save("room_camp");
-                    after.HeroStep(ClimbGrowth.Picks);
+                    after.HeroStep(Math.Max(0,ClimbStore.Progress.Cheapest().Thing));
                     yield return Frames(30);
                     log.Append($"after a buy: cue '{after.CueNow}'; ");
                 }
@@ -1476,6 +1476,124 @@ namespace Drakepg.EditorTools
                 active=false;
                 MaskClimbScreen.DriveSlow=false;
                 Time.captureFramerate=oldRate;
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+            }
+        }
+
+        /// <summary>
+        /// Armour and the card pool, on a test progress file: climb 1 at depth 2. The monsters in front of the first
+        /// armoured one are cleared so it leads; `armoured.jpg` with its plates on; a Fire single on it (a bounce: no
+        /// damage, no burn), then a Fire pair (a crack: damage and burn); the floor cleared; `cards_pool.jpg` with the
+        /// cards up, and a card with a mask's own line taken. Leaves on the title.
+        /// </summary>
+        public static string Armour(string folder, int seed = 4)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(ArmourLoop(folder,seed));
+            return Status;
+        }
+
+        static IEnumerator ArmourLoop(string folder, int seed)
+        {
+            active=true;
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=ProgressFile(folder);
+            var log=new System.Text.StringBuilder();
+            void Save(string n) => File.WriteAllBytes(Path.Combine(folder,n+".jpg"),Grab(rt,buffer));
+            var cast=typeof(MaskClimb).GetMethod("CastNow",BindingFlags.NonPublic|BindingFlags.Instance);
+            var start=typeof(MaskClimb).GetMethod("StartNow",BindingFlags.NonPublic|BindingFlags.Instance);
+            try
+            {
+                Time.captureFramerate=60;
+                if (File.Exists(file)) File.Delete(file);
+                ClimbStore.Use(file);
+                var p=ClimbStore.Progress;
+                var fight=new MaskClimbScreen(new MaskClimb(seed,p.Setup(1,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead },2)));
+                GameRoot.I.Go(fight,0);
+                yield return Frames(30);
+                var c=fight.Run;
+                start.Invoke(c,null);
+                MaskClimb.Foe armoured=null;
+                int stage=0, wait=0, bounces=0, cracks=0, hpBefore=0;
+                for (int i=0;i<60*90 && stage<4;i++)
+                {
+                    yield return new WaitForEndOfFrame();
+                    Status=$"Armour: frame {i} stage {stage} floor {c.Floor} {c.State}";
+                    if (c.State==MaskClimb.Phase.Lost || c.State==MaskClimb.Phase.Won) break;
+                    if (armoured==null) foreach (var e in c.Pack) if (e.Armored) { armoured=e; break; }
+                    if (armoured==null) continue;
+                    // Clear the ones in front so the armoured one leads.
+                    foreach (var e in c.Pack) if (e!=armoured && e.Visible && e.Id<armoured.Id) e.Hp=0;
+                    var lead=c.Attacker;
+                    bool grounded=lead==armoured && armoured.Visible && !armoured.Airborne && armoured.Height<=0 && armoured.Velocity<=0 && !armoured.Rushing;
+                    if (stage==0 && grounded && armoured.X<900 && ++wait>20)
+                    {
+                        Save("armoured");
+                        hpBefore=armoured.Hp;
+                        cast.Invoke(c,new object[] { MaskClimb.Fire,1 });
+                        stage=1; wait=0;
+                    }
+                    else if (stage==1 && fight.Seen[(int)MaskClimb.Effect.Bounce]>0)
+                    {
+                        if (wait++==4) Save("armoured_bounce");
+                        if (wait<5) continue;
+                        bounces=fight.Seen[(int)MaskClimb.Effect.Bounce];
+                        log.Append($"single: bounces {bounces}, hp {armoured.Hp}/{hpBefore}, burn {armoured.Burn:0.0}, armoured {armoured.Armored}; ");
+                        stage=2; wait=0;
+                    }
+                    else if (stage==2 && grounded && ++wait>10)
+                    {
+                        cast.Invoke(c,new object[] { MaskClimb.Fire,2 });
+                        stage=3; wait=0;
+                    }
+                    else if (stage==3 && fight.Seen[(int)MaskClimb.Effect.Crack]>0)
+                    {
+                        if (wait++==3) Save("armour_crack");
+                        if (wait<4) continue;
+                        cracks=fight.Seen[(int)MaskClimb.Effect.Crack];
+                        log.Append($"pair: cracks {cracks}, hp {armoured.Hp}/{hpBefore}, burn {armoured.Burn:0.0}, armoured {armoured.Armored}; ");
+                        stage=4;
+                    }
+                }
+                // The rest of floor 1 at once, then the cards.
+                for (int i=0;i<60*60 && c.State!=MaskClimb.Phase.Choosing;i++)
+                {
+                    if (c.State==MaskClimb.Phase.Lost) break;
+                    foreach (var e in c.Pack) if (e.Visible) e.Hp=0;
+                    yield return new WaitForEndOfFrame();
+                }
+                for (int i=0;i<600 && !fight.Cards;i++) yield return new WaitForEndOfFrame();
+                yield return Frames(40);
+                string offer="";
+                int line=-1;
+                for (int i=0;i<c.Offer.Count;i++)
+                {
+                    var k=c.Offer[i];
+                    offer+=(i>0 ? ", " : "")+ClimbBook.MaskNames[k.Kind]+(k.Line ? " line" : " Lv"+(c.Levels[k.Kind]+1));
+                    if (k.Line && line<0) line=i;
+                }
+                Save("cards_pool");
+                log.Append($"cards: {offer}; ");
+                if (line>=0)
+                {
+                    int kind=c.Offer[line].Kind;
+                    fight.Pick(line);
+                    yield return Frames(30);
+                    log.Append($"took {ClimbBook.MaskNames[kind]}'s line: has it {c.HasLine(kind)}, floor {c.Floor} {c.State}; ");
+                }
+                GameRoot.I.Go(new MaskClimbTitle(),0);
+                yield return Frames(10);
+                Status="Armour: "+log;
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                ClimbStore.Use(null);
                 Object.Destroy(rt);
                 Object.Destroy(buffer);
             }

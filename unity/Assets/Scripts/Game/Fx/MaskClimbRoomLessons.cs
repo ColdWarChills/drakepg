@@ -5,15 +5,16 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     // The room's first minutes (2026-12-20): before any climb, an arrow on the door's Climb sign; back from the first
-    // climb with ink enough, an arrow on the camp, then on the one step worth buying first (the cheapest he can afford:
-    // Two upgrades, so the next climb's cards come twice after floor 1). Gone for good after his first buy. Nothing else
-    // in the room is explained.
+    // climb with ink enough, a ring on the cheapest thing he can afford, whatever it is (2026-12-21; on a file that has
+    // bought nothing that is a camp step: an arrow on the camp, then the ring on that step's price). A mask's mastery or
+    // the mask itself is ringed when its card is open. Gone for good after his first buy. Nothing else in the room is
+    // explained.
     public sealed partial class MaskClimbRoom
     {
         ClimbCue roomCue;
         ClimbBox roomRing;
-        // The step the arrow points at in the camp's card.
-        const int FirstStep = ClimbGrowth.Picks;
+        // What the cue rings: the cheapest thing his ink buys now.
+        (int Price, int Thing, int Mask, bool Mastery) FirstBuy => P.Cheapest();
 
         void MakeRoomLesson()
         {
@@ -40,9 +41,20 @@ namespace Drakepg
                 words = "";
                 at = new Vector2(Door.center.x, 297 - 6);
             }
-            else if (settled && !ClimbStore.Learned(ClimbLesson.Ink) && HasInk && P.HeroPrice(FirstStep) > 0 && P.Ink >= P.HeroPrice(FirstStep))
+            else if (settled && !ClimbStore.Learned(ClimbLesson.Ink) && HasInk && FirstBuy is var buy && buy.Price > 0 && buy.Thing < 0)
             {
-                var button = shown == CampCard ? card?.Q("room-hero-" + FirstStep) : null;
+                // A mask or its mastery: the ring on its price while its card is open.
+                var button = shown == buy.Mask ? card?.Q(buy.Mastery ? "room-master" : "room-card-buy") : null;
+                if (button != null && button.worldBound.width > 0)
+                {
+                    var b = Root.WorldToLocal(button.worldBound);
+                    ring = new Rect(b.xMin - 5, b.yMin - 5, b.width + 10, b.height + 10);
+                    if (roomRing.parent.IndexOf(roomRing) != roomRing.parent.childCount - 1) roomRing.BringToFront();
+                }
+            }
+            else if (settled && !ClimbStore.Learned(ClimbLesson.Ink) && HasInk && FirstBuy is var step && step.Price > 0)
+            {
+                var button = shown == CampCard ? card?.Q("room-hero-" + step.Thing) : null;
                 if (button != null && button.worldBound.width > 0)
                 {
                     // In the camp's card: a pulsing ring on the step's price (an arrow there covered the row's pips).
