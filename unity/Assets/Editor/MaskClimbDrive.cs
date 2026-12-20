@@ -1600,6 +1600,122 @@ namespace Drakepg.EditorTools
         }
 
         /// <summary>
+        /// The glance pass (2026-12-21), on a test progress file: climb 1 at depth 2 in the all-around view with paper and
+        /// the zooming camera. `wave.jpg` once four or more stand round the hero (nothing cast before); `status.jpg` with
+        /// statuses set by hand on the monsters (burn and curses on the leader, chill and thorns on one, frozen on another)
+        /// while the leader winds up at a mask; `cast.jpg` a few frames after a pair is cast at a leader on the hero's left
+        /// (or either side after a wait); `bounce.jpg` a few frames after a single bounces off armour, if one does. The bot
+        /// plays between. Leaves on the title.
+        /// </summary>
+        public static string Glance(string folder, int seed = 4)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(GlanceLoop(folder,seed));
+            return Status;
+        }
+
+        static IEnumerator GlanceLoop(string folder, int seed)
+        {
+            active=true;
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=ProgressFile(folder);
+            var log=new System.Text.StringBuilder();
+            void Save(string n) { File.WriteAllBytes(Path.Combine(folder,n+".jpg"),Grab(rt,buffer)); log.Append(n+" "); }
+            var start=typeof(MaskClimb).GetMethod("StartNow",BindingFlags.NonPublic|BindingFlags.Instance);
+            bool paper=MaskClimbScreen.PaperLook, zoom=MaskClimbScreen.ZoomCam;
+            try
+            {
+                Time.captureFramerate=60;
+                if (File.Exists(file)) File.Delete(file);
+                ClimbStore.Use(file);
+                var p=ClimbStore.Progress;
+                MaskClimbScreen.PaperLook=true;
+                MaskClimbScreen.ZoomCam=true;
+                UnityEngine.Random.InitState(seed);
+                var fight=new MaskClimbScreen(new MaskClimb(seed,p.Setup(1,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead },2)));
+                GameRoot.I.Go(fight,0);
+                yield return Frames(20);
+                SetView(fight,1);
+                var c=fight.Run;
+                start.Invoke(c,null);
+                bool wave=false, status=false, cast=false, bounce=false;
+                int statusWait=-1, castWait=-1, bounceWait=-1, bounces=0, sinceCast=0;
+                float next=0;
+                for (int i=0;i<60*120;i++)
+                {
+                    yield return new WaitForEndOfFrame();
+                    Status=$"Glance: frame {i} floor {c.Floor} wave {c.Wave} {c.State}: {log}";
+                    if (c.State==MaskClimb.Phase.Lost || c.State==MaskClimb.Phase.Won) break;
+                    if (c.State==MaskClimb.Phase.Choosing) { if (fight.Cards) fight.Choose(c.Worn[c.Floor%3]); continue; }
+                    int standing=0;
+                    foreach (var e in c.Pack) if (e.Visible && e.Enter<=0 && e.Hp>0) standing++;
+                    if (!wave)
+                    {
+                        if (standing>=4 || i>60*20) { wave=true; Save("wave"); log.Append($"({standing} standing) "); }
+                        continue;
+                    }
+                    var lead=c.Attacker;
+                    if (!status)
+                    {
+                        if (statusWait<0 && lead!=null && lead.Visible && !lead.Rushing && !lead.Airborne && lead.SwingProgress>.35f*MaskClimb.Windup)
+                        {
+                            int n=0;
+                            foreach (var e in c.Pack)
+                            {
+                                if (!e.Visible || e.Hp<=0) continue;
+                                if (n==0) { e.Burn=Mathf.Max(e.Burn,2); e.Cursed=true; e.Curses=Mathf.Max(e.Curses,2); }
+                                else if (n==1) { e.Chill=Mathf.Max(e.Chill,3); e.Thorns=Mathf.Max(e.Thorns,4); }
+                                else if (n==2) e.Stun=Mathf.Max(e.Stun,2);
+                                if (++n>=3) break;
+                            }
+                            statusWait=3;
+                        }
+                        if (statusWait>=0 && statusWait--==0) { status=true; Save("status"); }
+                        continue;
+                    }
+                    if (!cast)
+                    {
+                        sinceCast++;
+                        if (castWait<0 && lead!=null && lead.Visible && (fight.AttackerSide<0 || sinceCast>60*8) && fight.TakesBlocks)
+                        {
+                            int pair=-1;
+                            for (int k=0;k<c.Row.Count;k+=c.Span(k)) if (c.Span(k)>=2 && !c.Broken(c.Row[k].Kind)) { pair=k; break; }
+                            if (pair<0) for (int k=0;k<c.Row.Count;k++) if (!c.Broken(c.Row[k].Kind)) { pair=k; break; }
+                            if (pair>=0) { fight.Play(pair); castWait=3; log.Append($"(side {fight.AttackerSide}) "); }
+                        }
+                        if (castWait>=0 && castWait--==0) { cast=true; Save("cast"); bounces=fight.Seen[(int)MaskClimb.Effect.Bounce]; }
+                        continue;
+                    }
+                    if (!bounce)
+                    {
+                        int seen=fight.Seen[(int)MaskClimb.Effect.Bounce];
+                        if (bounceWait<0 && seen>bounces) bounceWait=4;
+                        if (bounceWait>=0 && bounceWait--==0) { bounce=true; Save("bounce"); }
+                        if (i>60*90) break;
+                    }
+                    else break;
+                    Bot(fight,c,ref next);
+                }
+                GameRoot.I.Go(new MaskClimbTitle(),0);
+                yield return Frames(10);
+                Status="Glance: "+log;
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                ClimbStore.Use(null);
+                MaskClimbScreen.PaperLook=paper;
+                MaskClimbScreen.ZoomCam=zoom;
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+            }
+        }
+
+        /// <summary>
         /// The music (2026-12-21), on a test progress file, in real time (the audio clock is real): the title (room loop),
         /// Settings with the Music slider (`settings_music.jpg` in `folder`, 1920x1080) and both sliders moved, the room (the
         /// same voice, still running), climb 1 (its loop), the pause duck, floors cleared to the boss (the boss loop), the
