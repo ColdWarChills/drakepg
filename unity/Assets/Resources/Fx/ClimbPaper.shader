@@ -19,7 +19,7 @@ Shader "Drakepg/ClimbPaper"
         _Sepia ("Ramp dark", Color) = (0.34,0.20,0.08,1)
         _Ochre ("Ramp low", Color) = (0.66,0.44,0.16,1)
         _Gold ("Ramp high", Color) = (0.86,0.67,0.29,1)
-        _Pale ("Ramp top", Color) = (0.97,0.87,0.58,1)
+        _Pale ("Ramp top", Color) = (0.93,0.79,0.47,1)
         _Lo ("Stage dark level", Float) = 0.03
         _Hi ("Stage light level", Float) = 0.24
         _Curve ("Ramp curve", Float) = 0.75

@@ -20,7 +20,8 @@ namespace Drakepg
     {
         /// <summary>The paper look, on for the session until switched off.</summary>
         public static bool PaperLook = true;
-        const int MaskW = 1024, MaskH = 576;
+        // About one mask texel per screen pixel at 1080p in the zoomed-out views, so the brush edges don't step.
+        const int MaskW = 2048, MaskH = 1152;
         const int FleckOrder = -29000;
 
         struct Stroke
@@ -269,7 +270,8 @@ namespace Drakepg
         {
             if (!paperMade) return;
             ClearPaper();
-            HeroPatch(.9f,.25f);
+            // Quick, so the patch is in even when the next card is picked at once.
+            HeroPatch(.6f,.05f);
         }
 
         void HeroPatch(float time,float delay)
