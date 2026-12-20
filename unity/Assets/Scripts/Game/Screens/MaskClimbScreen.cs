@@ -67,6 +67,8 @@ namespace Drakepg
             Warm();
             Header();
             Hand();
+            MakePaperHud();
+            ApplyHud();
             Sync(0);
         }
 
@@ -93,9 +95,9 @@ namespace Drakepg
         void Header()
         {
             // Health is on each mask now; the corner keeps only the slow-time meter.
-            var slow = Ui.Rect(Root,20,16,300,30,Design.Hex(0x080b12,.66f),9);
-            Ui.Text(slow,14,15,"SLOW",13,Muted,true,0,.5f);
-            Ui.Rect(slow,66,12,FocusWidth,6,Design.Hex(0x1d3236),3);
+            var slow = slowBox = Ui.Rect(Root,20,16,300,30,Design.Hex(0x080b12,.66f),9);
+            slowWord = Ui.Text(slow,14,15,"SLOW",13,Muted,true,0,.5f);
+            slowTrack = Ui.Rect(slow,66,12,FocusWidth,6,Design.Hex(0x1d3236),3);
             focus = Ui.Rect(slow,66,12,FocusWidth,6,Design.Hex(0x69dbdf),3);
             // Floor, wave, kills and time stay small at the top right. The top centre is kept for the stamps.
             wave = Ui.Text(Root,1196,22,"",15,Brass,true,1,.5f,stroke:true);
@@ -103,7 +105,7 @@ namespace Drakepg
             clock = Ui.Text(Root,1196,62,"",14,Muted,true,1,.5f,stroke:true);
             // The floor's twist, small, all floor long.
             twistLine = Ui.Text(Root,1196,81,ClimbBook.TwistName(Run.CurrentTwist),14,Brass,false,1,.5f,stroke:true);
-            new UiButton(Root,1238,40,"II",Pause,50,46,18);
+            pauseOld = new UiButton(Root,1238,40,"II",Pause,50,46,18);
             // Four ways to see the fight, F1 to F4.
             ViewButtons();
             // The paper look, F5.
@@ -121,14 +123,15 @@ namespace Drakepg
 
         void Hand()
         {
-            var tray = Ui.Rect(Root,0,540,1280,180,Design.Hex(0x0a0d14,.98f));
-            Ui.Rect(tray,0,0,1280,2,Design.Hex(0x7a6440));
-            Ui.Text(tray,74,26,"NEXT",13,Muted,true,.5f,.5f);
+            tray = Ui.Rect(Root,0,540,1280,180,Design.Hex(0x0a0d14,.98f));
+            wells.Add(Ui.Rect(tray,0,0,1280,2,Design.Hex(0x7a6440)));
+            nextWord = Ui.Text(tray,74,26,"NEXT",13,Muted,true,.5f,.5f);
             nextCard = new ClimbCard(tray,46,42,56,74,0);
-            Ui.Border(Ui.Rect(tray,44,40,60,78,Color.clear,7),2,Design.Hex(0x39424f));
+            nextFrame = Ui.Rect(tray,44,40,60,78,Color.clear,7);
+            Ui.Border(nextFrame,2,Design.Hex(0x39424f));
             // Draw all the empty wells first, below the moving cards. Joined groups glow between wells and cards.
             for (int i=0;i<Slots;i++)
-                Ui.Rect(tray,138+Pitch*i,24,87,116,Design.Hex(0x141a24),9,1,Design.Hex(0x252d39));
+                wells.Add(Ui.Rect(tray,138+Pitch*i,24,87,116,Design.Hex(0x141a24),9,1,Design.Hex(0x252d39)));
             for (int i=0;i<Slots;i++)
             {
                 halos[i] = new ClimbBox(tray,0,14,10,136,16);
@@ -248,7 +251,8 @@ namespace Drakepg
                 var tray=tiles[i].parent;
                 var ghost=Ui.Rect(tray,139+Pitch*i+offsetX[i],25+liftY[i],87,114,Design.Hex(Darks[kind]),9,2,Design.Hex(0x5f5850));
                 ghost.pickingMode=PickingMode.Ignore;
-                new ClimbCard(ghost,0,0,83,110,kind);
+                if (PaperLook) PaperGhost(ghost,kind);
+                else new ClimbCard(ghost,0,0,83,110,kind);
                 float spin=(i%2==0 ? 1 : -1)*(14+6*(i%3));
                 Anim.Float(0,1,.42f,u =>
                 {
@@ -319,6 +323,12 @@ namespace Drakepg
             nextCard.Kind = Run.Next;
             // A broken mask's block is drawn and dropped: its Next card fades.
             nextCard.style.opacity = Run.Broken(Run.Next) ? .28f : 1;
+            if (PaperLook)
+            {
+                nextPiece.Kind = Run.Next;
+                nextFace.Kind = Run.Next;
+                nextPiece.style.opacity = nextFace.style.opacity = nextCard.style.opacity;
+            }
             if(shownWave!=Run.Wave)
             {
                 shownWave=Run.Wave;
@@ -357,12 +367,17 @@ namespace Drakepg
             // A warm pulse while a block would land, a bright flash on the press.
             guardFlash = Mathf.Max(0,guardFlash-dt*4.5f);
             float pulse = ready && foe?.Rushing!=true ? .5f+.5f*Mathf.Sin(Run.Time*18) : 0;
-            Color baseColor = Run.Guard > 0 ? Design.Hex(0x27776b) : ready ? Design.Hex(0xb5532c) : Design.Hex(0x2a323c);
-            guardBox.Set(Color.Lerp(baseColor,Design.Hex(0xfff0c8),guardFlash*.85f),ready ? Color.Lerp(Brass,Color.white,pulse) : Brass,ready ? 3+2*pulse : 2);
             guard.style.scale = new Scale(Vector3.one*(1+.05f*guardFlash+.025f*pulse));
             guard.style.opacity = gap || foe?.Rushing == true ? .5f : 1;
-            spaceKey.Set(ready || guardFlash>0 ? Color.Lerp(Design.Hex(0x0e1219),Brass,Mathf.Max(pulse,guardFlash)) : Design.Hex(0x0e1219),Design.Hex(0xbdb39a),2);
-            spaceLabel.style.color = ready || guardFlash>.3f ? Ink : Cream;
+            if (PaperLook) PaperGuard(ready && foe?.Rushing != true,pulse,foe?.Rushing == true);
+            else
+            {
+                Color baseColor = Run.Guard > 0 ? Design.Hex(0x27776b) : ready ? Design.Hex(0xb5532c) : Design.Hex(0x2a323c);
+                guardBox.Set(Color.Lerp(baseColor,Design.Hex(0xfff0c8),guardFlash*.85f),ready ? Color.Lerp(Brass,Color.white,pulse) : Brass,ready ? 3+2*pulse : 2);
+                spaceKey.Set(ready || guardFlash>0 ? Color.Lerp(Design.Hex(0x0e1219),Brass,Mathf.Max(pulse,guardFlash)) : Design.Hex(0x0e1219),Design.Hex(0xbdb39a),2);
+                spaceLabel.style.color = ready || guardFlash>.3f ? Ink : Cream;
+                guardText.style.color = Cream;
+            }
             bool opening = Run.State == Phase.Waiting && Run.Floor == 1;
             if (shownCount>=0 && shownCount<Run.Row.Count)
             {
@@ -407,9 +422,13 @@ namespace Drakepg
                 cards[i].Kind=t.Kind;
                 liftY[i]=smash ? -8 : hot || (opening && i==2) ? -5 : 0;
                 tile.style.translate=new Translate(offsetX[i],liftY[i]);
-                tile.style.backgroundColor = Design.Hex(Darks[t.Kind]);
                 bool accent = smash || (opening && i == 2);
-                Ui.Border(tile, accent || hot ? 4 : 2, accent ? Brass : hot || t.Gift!=0 ? Cream : n>1 ? Design.Hex(Tints[t.Kind]) : Design.Hex(0x3a4452));
+                if (PaperLook) PaperTile(i,first,n,t.Kind,hot,accent);
+                else
+                {
+                    tile.style.backgroundColor = Design.Hex(Darks[t.Kind]);
+                    Ui.Border(tile, accent || hot ? 4 : 2, accent ? Brass : hot || t.Gift!=0 ? Cream : n>1 ? Design.Hex(Tints[t.Kind]) : Design.Hex(0x3a4452));
+                }
                 lengths[i].text = first == i && n > 1 ? "×"+n : "";
                 int marks = 0;
                 for(int m = 0; m<Kinds; m++) if (Has(t.Gift,m) && marks < 2) (marks++ == 0 ? badge[i] : extra[i]).Kind = m;
@@ -482,28 +501,42 @@ namespace Drakepg
         {
             choice.Clear();
             bool two = Run.PicksLeft > 1;
-            Title(choice,640,121,two ? "Strengthen two masks" : "Strengthen a mask",49,Cream);
+            bool paper = PaperLook;
+            Title(choice,640,121,two ? "Strengthen two masks" : "Strengthen a mask",49,Word(Cream));
             Ui.Text(choice,640,164,two ? $"Choose two upgrades for this climb. Every mask then mends {Run.MendAmount}; a broken one comes back."
-                : $"Choose one upgrade for this climb. Every mask mends {Run.MendAmount}; a broken one comes back.",21,Muted,false,.5f,.5f);
+                : $"Choose one upgrade for this climb. Every mask mends {Run.MendAmount}; a broken one comes back.",21,Word(Muted),false,.5f,.5f);
             for (int i=0;i<3;i++)
             {
                 int kind = Run.Worn[i], lv = Run.Levels[kind];
                 bool full = lv >= MaxLevel;
                 // Above the row, so a click meant for a block never picks a card.
-                var card = Panel(choice,89+i*375,204,352,341);
+                var card = paper ? PaperCard(choice,89+i*375,204,352,341,kind) : Panel(choice,89+i*375,204,352,341);
                 // Its key, 1 to 3.
-                var key = Ui.Rect(card,14,14,34,32,Design.Hex(0x0e1219),6,2,Design.Hex(0xbdb39a));
-                Fonts.Heavy(Ui.Text(key,17,16,(i+1).ToString(),17,Cream,true,.5f,.5f));
-                Ui.Border(card,2,Design.Hex(Tints[kind]));
+                if (paper)
+                {
+                    var cap = new ClimbBox(card,14,14,34,32,6);
+                    cap.Set(Color.clear,Tone.Ink,1.5f);
+                    Fonts.Heavy(Ui.Text(cap,17,16,(i+1).ToString(),17,Tone.Ink,true,.5f,.5f));
+                }
+                else
+                {
+                    var key = Ui.Rect(card,14,14,34,32,Design.Hex(0x0e1219),6,2,Design.Hex(0xbdb39a));
+                    Fonts.Heavy(Ui.Text(key,17,16,(i+1).ToString(),17,Cream,true,.5f,.5f));
+                    Ui.Border(card,2,Design.Hex(Tints[kind]));
+                }
                 card.pickingMode = PickingMode.Position;
                 new ClimbMask(card,176,68,113,kind);
-                Ui.Text(card,176,142,full ? $"{Names[kind]}    Lv {MaxLevel}" : $"{Names[kind]}    Lv {lv+1}",20,Design.Hex(Tints[kind]),true,.5f,.5f);
-                Title(card,176,184,full ? "At its best" : ClimbBook.LevelNames[kind,lv],31,full ? Muted : Cream);
-                Ui.Text(card,176,236,full ? "Every level is open. Picking it changes nothing." : ClimbBook.LevelWords[kind,lv],20,full ? Muted : Cream,false,.5f,.5f,294,align:TextAnchor.MiddleCenter);
-                new UiButton(card,176,299,"Choose",()=>Choose(kind),194,48);
+                Ui.Text(card,176,142,full ? $"{Names[kind]}    Lv {MaxLevel}" : $"{Names[kind]}    Lv {lv+1}",20,paper ? PaperPiece.Rim(kind) : Design.Hex(Tints[kind]),true,.5f,.5f);
+                Title(card,176,184,full ? "At its best" : ClimbBook.LevelNames[kind,lv],31,Word(full ? Muted : Cream));
+                Ui.Text(card,176,236,full ? "Every level is open. Picking it changes nothing." : ClimbBook.LevelWords[kind,lv],20,Word(full ? Muted : Cream),false,.5f,.5f,294,align:TextAnchor.MiddleCenter);
+                if (paper) PaperUi.Button(card,176,299,"Choose",()=>Choose(kind),194,48,22,PaperPiece.Fill(kind),PaperPiece.Rim(kind));
+                else new UiButton(card,176,299,"Choose",()=>Choose(kind),194,48);
                 if (full) card.style.opacity = .6f;
-                card.RegisterCallback<PointerEnterEvent>(_=>card.style.backgroundColor = Design.Hex(0x243b43));
-                card.RegisterCallback<PointerLeaveEvent>(_=>card.style.backgroundColor = Ink);
+                if (!paper)
+                {
+                    card.RegisterCallback<PointerEnterEvent>(_=>card.style.backgroundColor = Design.Hex(0x243b43));
+                    card.RegisterCallback<PointerLeaveEvent>(_=>card.style.backgroundColor = Ink);
+                }
                 card.RegisterCallback<ClickEvent>(_=>Choose(kind));
             }
         }
@@ -538,13 +571,13 @@ namespace Drakepg
             paused = !paused;
             Anim.TimeScale = paused ? 0 : 1;
             if (!paused) { overlay.RemoveFromHierarchy(); overlay = null; return; }
-            overlay = Ui.Rect(Root,0,0,1280,720,Design.Hex(0x0b1620,.81f),blocksClicks:true);
-            Title(overlay,640,190,"Climb paused",44,Cream);
-            new UiButton(overlay,640,291,"Resume",Pause,310);
-            new UiButton(overlay,640,365,"Restart climb",Restart,310);
-            new UiButton(overlay,640,439,"Masks",MasksScreen,310);
-            new UiButton(overlay,640,513,"Campaign",Campaign,310);
-            new UiButton(overlay,640,587,"Title",TitleScreen,310);
+            overlay = Veil(Design.Hex(0x0b1620,.81f));
+            Title(overlay,640,190,"Climb paused",44,Word(Cream));
+            Button(overlay,640,291,"Resume",Pause,310);
+            Button(overlay,640,365,"Restart climb",Restart,310);
+            Button(overlay,640,439,"Masks",MasksScreen,310);
+            Button(overlay,640,513,"Campaign",Campaign,310);
+            Button(overlay,640,587,"Title",TitleScreen,310);
         }
 
         // Climb again keeps the climb and the masks worn.
@@ -555,12 +588,12 @@ namespace Drakepg
         }
         void MasksScreen() { Anim.TimeScale = 1; GameRoot.I.Go(new MaskClimbRoom()); }
         void Campaign() { Anim.TimeScale = 1; GameRoot.I.PlayMage(); }
-        void TitleScreen() { Anim.TimeScale = 1; GameRoot.I.Go(new Drakepg.TitleScreen()); }
+        void TitleScreen() { Anim.TimeScale = 1; GameRoot.I.Go(new MaskClimbTitle()); }
 
         void Result()
         {
             // The end of a climb covers the fight almost fully, so its words never sit on the dimmed row.
-            overlay = Ui.Rect(Root,0,0,1280,720,Design.Hex(0x0c1820,Run.State == Phase.Choosing ? .84f : .94f),blocksClicks:true);
+            overlay = Veil(Design.Hex(0x0c1820,Run.State == Phase.Choosing ? .84f : .94f));
             // The stage clear stamp is still up this early: take it down so it never shows through.
             stampAge = stampHold+1;
             StepStamp(0);
@@ -570,7 +603,7 @@ namespace Drakepg
                 if (SpireOf(Run.Tier,Run.Floor+1) != SpireOf(Run.Tier,Run.Floor)) NewRoom(Run.Floor+1);
                 // A new floor is a fresh sheet, painted in again while the cards are up.
                 FreshSheet();
-                Ui.Text(overlay,640,70,$"FLOOR {Run.Floor} CLEARED",21,Brass,true,.5f,.5f);
+                Ui.Text(overlay,640,70,$"FLOOR {Run.Floor} CLEARED",21,Word(Brass),true,.5f,.5f);
                 choice = Ui.Rect(overlay,0,0,1280,560,Color.clear);
                 choice.pickingMode = PickingMode.Ignore;
                 UpgradeCards();
@@ -578,28 +611,29 @@ namespace Drakepg
                 var twist = Run.NextTwist;
                 string next = "Next   ·   "+Place(Run.Floor+1);
                 if (twist != ClimbTwist.None) next += "   ·   "+ClimbBook.TwistName(twist);
-                Ui.Text(overlay,640,twist != ClimbTwist.None ? 626 : 643,next,22,Brass,true,.5f,.5f);
-                if (twist != ClimbTwist.None) Ui.Text(overlay,640,660,ClimbBook.TwistWords(twist),18,Muted,false,.5f,.5f);
+                Ui.Text(overlay,640,twist != ClimbTwist.None ? 626 : 643,next,22,Word(Brass),true,.5f,.5f);
+                if (twist != ClimbTwist.None) Ui.Text(overlay,640,660,ClimbBook.TwistWords(twist),18,Word(Muted),false,.5f,.5f);
             }
             else
             {
                 bool won = Run.State == Phase.Won;
                 var reward = ClimbStore.Finish(Run);
                 string depth = Run.Depth > 1 ? $"   ·   DEPTH {Run.Depth}" : "";
-                Ui.Text(overlay,640,108,Run.Tier > 0 ? $"CLIMB {Run.Tier}{depth}   ·   FLOOR {Run.Floor}   /   {Last}" : $"FLOOR {Run.Floor}   /   {Last}",21,Brass,true,.5f,.5f);
-                Title(overlay,640,164,won ? (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier)+" falls" : "The Spire is clear") : "The climb ends here",52,Cream);
+                Ui.Text(overlay,640,108,Run.Tier > 0 ? $"CLIMB {Run.Tier}{depth}   ·   FLOOR {Run.Floor}   /   {Last}" : $"FLOOR {Run.Floor}   /   {Last}",21,Word(Brass),true,.5f,.5f);
+                Title(overlay,640,164,won ? (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier)+" falls" : "The Spire is clear") : "The climb ends here",52,Word(Cream));
                 var blocks = Run.Parries == 1 ? "1 timed block" : $"{Run.Parries} timed blocks";
-                Ui.Text(overlay,640,222,$"{Run.Smashes} smashes    ·    {Run.Reversals} reversals    ·    {Run.Joined} joins    ·    {blocks}",21,Muted,false,.5f,.5f);
+                Ui.Text(overlay,640,222,$"{Run.Smashes} smashes    ·    {Run.Reversals} reversals    ·    {Run.Joined} joins    ·    {blocks}",21,Word(Muted),false,.5f,.5f);
                 if (reward.Mask >= 0)
                 {
                     // A first win: the new mask big, its name and what it does at level 1.
                     int k = reward.Mask;
-                    Ui.Text(overlay,640,268,"NEW MASK",18,Brass,true,.5f,.5f);
+                    Ui.Text(overlay,640,268,"NEW MASK",18,Word(Brass),true,.5f,.5f);
                     var glow = new ClimbBox(overlay,640-92,288,184,184,92);
-                    glow.Set(Design.Hex(Darks[k],.55f),Design.Hex(Tints[k]),3);
+                    if (PaperLook) glow.Set(new Color(PaperPiece.Fill(k).r,PaperPiece.Fill(k).g,PaperPiece.Fill(k).b,.22f),PaperPiece.Rim(k),2.5f);
+                    else glow.Set(Design.Hex(Darks[k],.55f),Design.Hex(Tints[k]),3);
                     new ClimbMask(overlay,640,380,160,k);
-                    Title(overlay,640,500,Names[k],40,Design.Hex(Tints[k]));
-                    Ui.Text(overlay,640,540,$"Lv 1   ·   {ClimbBook.LevelNames[k,0]}:  {ClimbBook.LevelWords[k,0]}",18,Cream,false,.5f,.5f,900,align:TextAnchor.MiddleCenter);
+                    Title(overlay,640,500,Names[k],40,PaperLook ? PaperPiece.Rim(k) : Design.Hex(Tints[k]));
+                    Ui.Text(overlay,640,540,$"Lv 1   ·   {ClimbBook.LevelNames[k,0]}:  {ClimbBook.LevelWords[k,0]}",18,Word(Cream),false,.5f,.5f,900,align:TextAnchor.MiddleCenter);
                     // Climb N open joins the ink line below.
                 }
                 else
@@ -608,20 +642,20 @@ namespace Drakepg
                     {
                         int kind = Run.Worn[i];
                         new ClimbMask(overlay,440+i*200,330,100,kind);
-                        Ui.Text(overlay,440+i*200,403,$"{Names[kind]}   Lv {Run.Levels[kind]}",19,Design.Hex(Tints[kind]),true,.5f,.5f);
+                        Ui.Text(overlay,440+i*200,403,$"{Names[kind]}   Lv {Run.Levels[kind]}",19,PaperLook ? PaperPiece.Rim(kind) : Design.Hex(Tints[kind]),true,.5f,.5f);
                     }
                     if (reward.Won)
                     {
                         int t = Mathf.Clamp(Run.Tier,1,3)-1;
                         string best = reward.NewBest ? "New best" : "Best "+ClimbStore.Clock(ClimbStore.Progress.Best[t]);
-                        Ui.Text(overlay,640,470,$"Time {ClimbStore.Clock(reward.Time)}   ·   {best}",26,reward.NewBest ? Brass : Cream,true,.5f,.5f);
-                        if (reward.Opened > 0) Ui.Text(overlay,640,510,$"Climb {reward.Opened} is open",22,Brass,true,.5f,.5f);
+                        Ui.Text(overlay,640,470,$"Time {ClimbStore.Clock(reward.Time)}   ·   {best}",26,Word(reward.NewBest ? Brass : Cream),true,.5f,.5f);
+                        if (reward.Opened > 0) Ui.Text(overlay,640,510,$"Climb {reward.Opened} is open",22,Word(Brass),true,.5f,.5f);
                     }
                 }
                 InkLine(reward);
-                new UiButton(overlay,470,640,"Climb again",Restart,260,62,24);
-                new UiButton(overlay,722,640,"Masks",MasksScreen,200,62,24);
-                new UiButton(overlay,900,640,"Title",TitleScreen,130,48,18);
+                Button(overlay,470,640,"Climb again",Restart,260,62,24);
+                Button(overlay,722,640,"Masks",MasksScreen,200,62,24);
+                Button(overlay,900,640,"Title",TitleScreen,130,48,18);
             }
         }
 
@@ -635,7 +669,7 @@ namespace Drakepg
             var row = Ui.Rect(overlay,0,566,1280,34,Color.clear);
             row.pickingMode = PickingMode.Ignore;
             // Laid out once with the final words, pot and words centred together; then counted up from 0 in place.
-            var words = Ui.Text(row,640,17,$"+{reward.Ink} ink{more}",24,Brass,true,0,.5f);
+            var words = Ui.Text(row,640,17,$"+{reward.Ink} ink{more}",24,Word(Brass),true,0,.5f);
             Fonts.Heavy(words);
             var pot = new InkPot(row,600,2,30);
             bool placed = false;
