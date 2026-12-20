@@ -1,0 +1,90 @@
+{
+  "id": "2026-12-20_2309_a-first-steam-page-from-counts",
+  "at": "2026-12-20T23:09:43",
+  "job": "mask-climb-steam-page",
+  "kind": "decision",
+  "title": "A first Steam page, from counts",
+  "line": "The text and the tags are ready to use. The counts are sobering: games like this sell little without a publisher, and nothing written on the page changes that; languages and price are the levers we hold. The full file is docs/research/2026-12-20_steam_page/PAGE.md.",
+  "state": "provisional",
+  "table": {
+    "columns": [
+      "Point",
+      "What the counts say",
+      "What I would do"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-20_2309_a-first-steam-page-from-counts#name",
+        "cells": [
+          "Name",
+          "\"Mask Climb\" is free on Steam but its search shows 140 other games first; \"Inkmask\" has no match at all (six other roguelites start with \"Ink\")",
+          "Inkmask"
+        ]
+      },
+      {
+        "id": "2026-12-20_2309_a-first-steam-page-from-counts#short-text",
+        "cells": [
+          "Short text",
+          "\"Monsters come at you from every side, and you fight back with three masks. Each mask fills a row of blocks: one key casts a block, and two or three of the same mask side by side join into one stronger cast. An action roguelite in ink and watercolour. Find your three masks and climb.\"",
+          "Use it"
+        ]
+      },
+      {
+        "id": "2026-12-20_2309_a-first-steam-page-from-counts#games-like-ours",
+        "cells": [
+          "Games like ours",
+          "93 came out in two years. Half have 27 reviews or fewer; without a publisher, 15. Only Slotbound passed 1,000 on its own",
+          "Know it going in"
+        ]
+      },
+      {
+        "id": "2026-12-20_2309_a-first-steam-page-from-counts#what-the-sellers-have",
+        "cells": [
+          "What the sellers have",
+          "A publisher: 17 of 23 against 4 of 46. Simplified Chinese: 15 of 15 against 16 of 30 among self-published. Languages: 9 against 3.5",
+          "Chinese and about nine languages at launch"
+        ]
+      },
+      {
+        "id": "2026-12-20_2309_a-first-steam-page-from-counts#what-makes-no-difference",
+        "cells": [
+          "What makes no difference",
+          "The page's wording, a demo being up, the number of screenshots",
+          "No long polish of the text"
+        ]
+      },
+      {
+        "id": "2026-12-20_2309_a-first-steam-page-from-counts#price",
+        "cells": [
+          "Price",
+          "No gap among self-published games between $9.99 and $14.99; Slotbound costs $9.99",
+          "$9.99"
+        ]
+      },
+      {
+        "id": "2026-12-20_2309_a-first-steam-page-from-counts#calendar",
+        "cells": [
+          "Calendar",
+          "Next Fest 14 to 21 June 2027, sign-up closes 25 April, one fest per game. February's sign-up closes 10 January: too early",
+          "Page up in January or February, demo for June, release July to September"
+        ]
+      },
+      {
+        "id": "2026-12-20_2309_a-first-steam-page-from-counts#wishlists",
+        "cells": [
+          "Wishlists",
+          "150 first-month reviews (the top quarter's line) needs about 30,000 at launch",
+          "Aim for 30,000"
+        ]
+      },
+      {
+        "id": "2026-12-20_2309_a-first-steam-page-from-counts#art-made-with-ai-tools",
+        "cells": [
+          "Art made with AI tools",
+          "\"Hand-painted\" stays off the page; Steam asks for a note on AI content (rule not read yet)",
+          "Read the rule before the page goes up"
+        ]
+      }
+    ]
+  }
+}
