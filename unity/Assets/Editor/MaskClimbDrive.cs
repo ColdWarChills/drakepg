@@ -836,6 +836,83 @@ namespace Drakepg.EditorTools
         }
 
         /// <summary>
+        /// The paper HUD and the climb's title, on a test progress file at a fixed 60 fps: the room on a fresh file (does
+        /// it settle), `title.jpg`, `row_ten.jpg` (all ten tiles), `fight_row.jpg` (a single, a pair and a triple put in
+        /// the row, the triple under the pointer) and `fight_row_dark.jpg` (the same with F5 off). Leaves on the title.
+        /// </summary>
+        public static string Hud(string folder)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(HudLoop(folder));
+            return Status;
+        }
+
+        static IEnumerator HudLoop(string folder)
+        {
+            active=true;
+            int oldRate=Time.captureFramerate;
+            bool oldPaper=MaskClimbScreen.PaperLook;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=ProgressFile(folder);
+            IEnumerator Until(Func<bool> done,int most) { for (int i=0;i<most && !done();i++) yield return new WaitForEndOfFrame(); }
+            string note="";
+            try
+            {
+                Time.captureFramerate=60;
+                if (File.Exists(file)) File.Delete(file);
+                ClimbStore.Use(file);
+                var room=new MaskClimbRoom();
+                GameRoot.I.Go(room,0);
+                yield return Until(() => room.Settled,1200);
+                note+=$"fresh room settled {room.Settled}; ";
+                var title=new MaskClimbTitle();
+                GameRoot.I.Go(title,0);
+                yield return Until(() => title.Settled,1200);
+                yield return Frames(90);
+                File.WriteAllBytes(Path.Combine(folder,"title.jpg"),Grab(rt,buffer));
+                MaskClimbScreen.PaperLook=true;
+                var s=new MaskClimbScreen(new MaskClimb(7,new ClimbSetup { Tier=1, Worn=new[] { 0,1,2 } }));
+                GameRoot.I.Go(s,0);
+                yield return Frames(150);
+                // Ten tiles on a sheet over the fight.
+                var sheet=Ui.Rect(s.Root,0,0,1280,720,Design.Hex(0xfff4dc),blocksClicks:true);
+                MaskClimbScreen.PaperLineup(sheet,100,280);
+                yield return Frames(4);
+                File.WriteAllBytes(Path.Combine(folder,"row_ten.jpg"),Grab(rt,buffer));
+                sheet.RemoveFromHierarchy();
+                // A single, a pair and a triple: Ranger, Necro x2, Fire x3, Ranger.
+                var flags=BindingFlags.NonPublic|BindingFlags.Instance;
+                var row=(System.Collections.Generic.List<MaskClimb.Tile>)typeof(MaskClimb).GetField("row",flags).GetValue(s.Run);
+                row.Clear();
+                foreach (int k in new[] { 0,2,2,1,1,1,0 }) row.Add(new MaskClimb.Tile(k));
+                typeof(MaskClimbScreen).GetField("shownCount",flags).SetValue(s,-1);
+                typeof(MaskClimbScreen).GetField("hover",flags).SetValue(s,3);
+                yield return Frames(3);
+                File.WriteAllBytes(Path.Combine(folder,"fight_row.jpg"),Grab(rt,buffer));
+                s.SetPaper(false);
+                yield return Frames(3);
+                File.WriteAllBytes(Path.Combine(folder,"fight_row_dark.jpg"),Grab(rt,buffer));
+                s.SetPaper(true);
+                yield return Frames(3);
+                note+=$"row {s.Run.Row.Count}, state {s.Run.State}";
+                GameRoot.I.Go(new MaskClimbTitle(),0);
+                yield return Frames(10);
+                Status="Hud: "+note;
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                MaskClimbScreen.PaperLook=oldPaper;
+                ClimbStore.Use(null);
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+            }
+        }
+
+        /// <summary>
         /// What grows between climbs, on a test progress file at a fixed 60 fps: climb 1 won fast (every monster is
         /// killed as it comes, the upgrade cards picked), its end screen with the ink line (`end_ink.jpg`); the room,
         /// a mask bought and a price card (`room_buy.jpg`); a hero step and the camp open (`hero_spot.jpg`); ink topped
