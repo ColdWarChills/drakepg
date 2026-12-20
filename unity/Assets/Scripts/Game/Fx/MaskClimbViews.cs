@@ -183,6 +183,8 @@ namespace Drakepg
                 var h = view.Hero;
                 heroShadow.transform.localPosition = new Vector3(h.x/Design.PixelsPerUnit,-(h.y-3)/Design.PixelsPerUnit,0);
             }
+            // The paper look starts a fresh sheet in this view: paint round the hero and the monsters, nothing of the last.
+            RepaintPaper(!paperOpened);
         }
 
         /// <summary>Four small buttons under the slow meter, and F1 to F4.</summary>
@@ -219,6 +221,7 @@ namespace Drakepg
             else if (keys.f2Key.wasPressedThisFrame) SetView(1);
             else if (keys.f3Key.wasPressedThisFrame) SetView(2);
             else if (keys.f4Key.wasPressedThisFrame) SetView(3);
+            else if (keys.f5Key.wasPressedThisFrame) SetPaper(!PaperLook);
         }
 
         /// <summary>The charge strip and its gold end along the charger's own path from the front mark to the gate.</summary>

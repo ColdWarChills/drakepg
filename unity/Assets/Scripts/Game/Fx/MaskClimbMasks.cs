@@ -362,7 +362,8 @@ namespace Drakepg
             float sx = Mathf.Abs(scale.x/Mathf.Max(1e-5f,Mathf.Abs(root.x))), sy = Mathf.Abs(scale.y/Mathf.Max(1e-5f,Mathf.Abs(root.y)));
             float ppu = sprite.pixelsPerUnit;
             float wPx = rect.width/ppu*Design.PixelsPerUnit*sx, hPx = rect.height/ppu*Design.PixelsPerUnit*sy;
-            const float width = 3.2f;
+            // On paper the pale edge gets a thin ink line outside it, so a monster still reads on cream.
+            float width = PaperLook ? 4.6f : 3.2f;
             float grow = 1+Mathf.Max((width+2)/Mathf.Max(8,wPx*.5f),(width+2)/Mathf.Max(8,hPx));
             // The body's own block first: it carries the bend, so the edge bends with the body.
             body.GetPropertyBlock(edgeBlock);
@@ -374,8 +375,8 @@ namespace Drakepg
             edgeBlock.SetFloat("_Width",width);
             edgeBlock.SetFloat("_Reach",0);
             edgeBlock.SetFloat("_Beat",0);
-            edgeBlock.SetColor("_FillColor",Design.Hex(0xd9cdb4));
-            edgeBlock.SetColor("_RimColor",Design.Hex(0xfff3dc));
+            edgeBlock.SetColor("_FillColor",PaperLook ? Design.Hex(0xfff3dc) : Design.Hex(0xd9cdb4));
+            edgeBlock.SetColor("_RimColor",PaperLook ? Design.Hex(0x3a2412) : Design.Hex(0xfff3dc));
             edgeBlock.SetTexture("_MainTex",tex);
             edgeBlock.SetFloat("_T",0);
             r.SetPropertyBlock(edgeBlock);

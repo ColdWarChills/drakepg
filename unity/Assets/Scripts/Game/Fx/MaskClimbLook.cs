@@ -35,6 +35,7 @@ namespace Drakepg
             DarkStage(stageRoom, Run.Tier, floor);
             stageRoom.localScale = scale;
             stageRoom.position = at;
+            ApplyPaper();
         }
 
         /// <summary>The climb's room: the flight's painting baked dark, a little ambience, and the ledge. Climb 1 keeps its

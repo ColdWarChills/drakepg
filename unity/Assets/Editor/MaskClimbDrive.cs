@@ -376,9 +376,12 @@ namespace Drakepg.EditorTools
         /// after, result). Without, it plays in real time and reports frame times. Progress goes to a test file (the tier
         /// open, the worn masks owned), never his. `keepAlive` refills the masks (for stills of a win only); `focus` sends every upgrade to one mask.
         /// </summary>
-        public static string Climb(string name, int tier, int[] worn, int seed, string folder = null, bool keepAlive = false, int focus = -1, int view = -1)
+        public static string Climb(string name, int tier, int[] worn, int seed, string folder = null, bool keepAlive = false, int focus = -1, int view = -1,
+            int paper = -1)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            // The paper look: 1 on, 0 off, -1 as it is.
+            if (paper >= 0) MaskClimbScreen.PaperLook = paper == 1;
             if (folder!=null) Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(ClimbLoop(name,tier,worn,seed,folder,keepAlive,focus,view));
             return Status;
@@ -662,9 +665,10 @@ namespace Drakepg.EditorTools
         /// off keeps a run going to the last frame in `at`.
         /// </summary>
         public static string Stills(string folder, string name, int view, int seed, int[] at, int tier = 1, int[] worn = null,
-            int[] switchAt = null, int[] switchTo = null, bool events = true)
+            int[] switchAt = null, int[] switchTo = null, bool events = true, int paper = -1)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            if (paper >= 0) MaskClimbScreen.PaperLook = paper == 1;
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(StillsLoop(folder,name,view,seed,at ?? new int[0],tier,worn ?? new[] { 0,1,2 },
                 switchAt ?? new int[0],switchTo ?? new int[0],events));
@@ -673,6 +677,16 @@ namespace Drakepg.EditorTools
 
         static void Switch(MaskClimbScreen s, int to)
         {
+            // 40: F5, 41: a click on the Paper button (the paper look on and off).
+            if (to==40) { KeysAudit.Press("F5"); return; }
+            if (to==41)
+            {
+                var p=s.Root.Q("climb-paper");
+                if (p==null) { Debug.LogError("No paper button"); return; }
+                var down=new Event { type=EventType.MouseDown, button=0, mousePosition=p.worldBound.center };
+                using (var ev=PointerDownEvent.GetPooled(down)) { ev.target=p; p.SendEvent(ev); }
+                return;
+            }
             if (to>=20)
             {
                 var b=s.Root.Q("climb-view-"+(to-20));
@@ -689,7 +703,7 @@ namespace Drakepg.EditorTools
         {
             var shots=new System.Collections.Generic.List<int>();
             foreach (int n in switchAt) shots.Add(n+4);
-            if (Array.Exists(switchTo,v => v>=10 && v<20)) KeysAudit.BeginInput();
+            if (Array.Exists(switchTo,v => (v>=10 && v<20) || v==40)) KeysAudit.BeginInput();
             active=true;
             int oldRate=Time.captureFramerate;
             var rt=new RenderTexture(1920,1080,0);
@@ -710,8 +724,9 @@ namespace Drakepg.EditorTools
                 MaskClimbScreen s=null;
                 int frame=0, last=0;
                 foreach (int n in at) last=Mathf.Max(last,n);
-                bool crowd=!events, charge=!events;
-                float next=0, since=0;
+                bool crowd=!events, charge=!events, hitTaken=!events, floorTaken=!events;
+                float next=0, since=0, floorSince=0;
+                int hits=-1, hitWait=-1, lastFloor=1;
                 for (int tick=0;tick<60*300;tick++)
                 {
                     yield return wait;
@@ -733,8 +748,16 @@ namespace Drakepg.EditorTools
                     if (save==null && !crowd && fight && shown>=4 && since>3 && c.Shots.Count>0) { crowd=true; save="crowd"; }
                     if (save==null && !charge && fight && lead!=null && lead.Rushing && !lead.Aimed && lead.Enter<=0 &&
                         c.Break<=0 && lead.Stride>.3f && lead.Stride<.6f) { charge=true; save="charge"; }
+                    // A hit a few frames on (its splash and ink in the air), and the next floor just begun.
+                    int nowHits=s.Seen[(int)MaskClimb.Effect.Hit];
+                    if (!hitTaken && hitWait<0 && since>4 && hits>=0 && nowHits>hits) hitWait=3;
+                    hits=nowHits;
+                    if (save==null && hitWait>=0 && hitWait--==0) { hitTaken=true; save="hit"; }
+                    if (c.Floor!=lastFloor) { lastFloor=c.Floor; floorSince=0; }
+                    floorSince+=Time.deltaTime;
+                    if (save==null && !floorTaken && c.Floor==2 && fight && floorSince>.35f) { floorTaken=true; save="floor2"; }
                     if (save!=null) { File.WriteAllBytes(Path.Combine(folder,$"{name}_{save}.jpg"),Grab(rt,buffer)); taken.Add(save); }
-                    if (frame>=last && crowd && charge) break;
+                    if (frame>=last && crowd && charge && hitTaken && floorTaken) break;
                     if (c.State==MaskClimb.Phase.Choosing) { if (s.Cards) s.Choose(c.Worn[c.Floor%3]); }
                     else if (c.State==MaskClimb.Phase.Won || c.State==MaskClimb.Phase.Lost) break;
                     else if (since>.9f) Bot(s,c,ref next);
@@ -748,7 +771,7 @@ namespace Drakepg.EditorTools
                 ClimbStore.Use(null);
                 Object.Destroy(rt);
                 Object.Destroy(buffer);
-                if (Array.Exists(switchTo,v => v>=10 && v<20)) KeysAudit.EndInput();
+                if (Array.Exists(switchTo,v => (v>=10 && v<20) || v==40)) KeysAudit.EndInput();
             }
         }
 

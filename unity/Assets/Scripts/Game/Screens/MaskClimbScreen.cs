@@ -105,12 +105,15 @@ namespace Drakepg
             new UiButton(Root,1238,40,"II",Pause,50,46,18);
             // Four ways to see the fight, F1 to F4.
             ViewButtons();
+            // The paper look, F5.
+            PaperButton();
             // The swing meter rides on the attacker, under its health bar (Sync places it).
             wind = Ui.Rect(bars,0,0,94,9,Design.Hex(0x0a0d14,.92f),4);
             zone = Ui.Rect(wind,1,1,0,7,Brass,3);
             fill = Ui.Rect(wind,1,1,0,7,Cream,3);
             wind.usageHints = UsageHints.DynamicTransform;
             MakeStamps();
+            ApplyPaper();
         }
 
         void Hand()
@@ -424,6 +427,8 @@ namespace Drakepg
                 else if (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame) Choose(Run.Worn[1]);
                 else if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) Choose(Run.Worn[2]);
             }
+            // Behind the cards the next floor's sheet paints in.
+            if (!paused && overlay != null) PaperStep(dt);
             if (paused || overlay != null) return;
             ViewKeys(keys);
 #if UNITY_EDITOR || DRAKEPG_SELFTEST
@@ -441,6 +446,7 @@ namespace Drakepg
             bool ended = Run.State != Phase.Fighting && Run.State != Phase.Waiting;
             Anim.TimeScale = ended ? 1 : rate*(Run.Slowing ? .25f : 1);
             Paint(Run.State == Phase.Fighting ? step : dt);
+            PaperStep(dt);
             Feel(dt,ended ? 1 : rate*(Run.Slowing ? .25f : 1));
             Sync(dt);
             StepStamp(dt);
@@ -519,6 +525,8 @@ namespace Drakepg
             {
                 // The next floor's room is put up behind the cards, so the stage carries on when one is picked.
                 if (SpireOf(Run.Tier,Run.Floor+1) != SpireOf(Run.Tier,Run.Floor)) NewRoom(Run.Floor+1);
+                // A new floor is a fresh sheet, painted in again while the cards are up.
+                FreshSheet();
                 Ui.Text(overlay,640,70,$"FLOOR {Run.Floor} CLEARED",21,Brass,true,.5f,.5f);
                 Title(overlay,640,121,"Strengthen a mask",49,Cream);
                 Ui.Text(overlay,640,164,"Choose one upgrade for this climb. Every mask mends 10; a broken one comes back.",21,Muted,false,.5f,.5f);
@@ -592,6 +600,7 @@ namespace Drakepg
 
         public override void Exit()
         {
+            DropPaper();
             Anim.TimeScale = 1;
             Application.targetFrameRate=priorRate;
         }

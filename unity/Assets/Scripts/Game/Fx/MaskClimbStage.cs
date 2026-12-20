@@ -136,6 +136,7 @@ namespace Drakepg
             Piece(shield,"star4",0xffdda1,84,0,.9f,1.6f,3);
             shield.position = Design.World(GuardX,GuardY);
             shield.gameObject.SetActive(false);
+            MakePaper();
             ApplyView();
             Paint(0);
         }
@@ -427,9 +428,11 @@ namespace Drakepg
                 var shade = shadow.GetComponent<SpriteRenderer>();
                 if (shade != null) shade.color = new Color(0,0,0,.72f);
             }
-            return new Actor { Fig=f, Meter=bar, Shadow=shadow, PreviousX=e.X,
+            var made = new Actor { Fig=f, Meter=bar, Shadow=shadow, PreviousX=e.X,
                 Life=Ui.Rect(bar,2,2,88,6,Design.Hex(0xf3795e),3),
                 Status=Ui.Text(bar,46,-15,"",15,Cream,true,.5f,.5f,130,true,TextAnchor.MiddleCenter) };
+            PaperShadow(made);
+            return made;
         }
 
         void Pose(Foe e,Actor a,float dt,float arrival,float stageX)
@@ -558,9 +561,11 @@ namespace Drakepg
                 a.Status.style.top=charge ? -19 : -15;
             }
             a.Status.style.fontSize = charge ? 19 : 15;
-            a.Status.style.color = e.AtCrest || e.InReach ? Brass : Cream;
-            a.Status.style.unityTextOutlineWidth = .26f;
-            a.Status.style.unityTextOutlineColor = Ink;
+            // On paper the words are ink with a cream edge, so they read on bare paper and on paint alike.
+            a.Status.style.color = PaperLook ? (e.AtCrest || e.InReach ? Design.Hex(0x9a4f0c) : Design.Hex(0x2b1a0c))
+                : e.AtCrest || e.InReach ? Brass : Cream;
+            a.Status.style.unityTextOutlineWidth = PaperLook ? .32f : .26f;
+            a.Status.style.unityTextOutlineColor = PaperLook ? PaperCream : Ink;
         }
 
         void React(Effect effect,Foe e,int amount)
@@ -572,6 +577,7 @@ namespace Drakepg
             hitOut=view.Out(e.X,SpotOf(e));
             float x=under.x, y=hitFloor-(a?.Fig.TopY ?? 155)*.52f-e.Height;
             if (effect==Effect.Reverse && a!=null) y+=a.Fig.TopY*.52f*a.Crouch.Offset-a.Hop;
+            PaperHit(effect,e,x,y);
             // The shot behind the hit decides how hard it lands: a single taps, a pair thumps, a triple stops the world.
             if ((int)effect < Seen.Length) Seen[(int)effect]++;
             if (ReactNew(effect,e,amount,a,x,y)) return;
