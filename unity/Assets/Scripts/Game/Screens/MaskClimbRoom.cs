@@ -190,7 +190,7 @@ namespace Drakepg
         }
 
         // Climb 1 lowest, climb 3 highest, each a step nearer the tower: its three levels.
-        static readonly float[] BannerTop = { 206, 116, 26 }, BannerX = { 776, 790, 804 };
+        static readonly float[] BannerTop = { 206, 116, 26 }, BannerX = { 790, 797, 804 };
 
         void Tower()
         {
@@ -375,13 +375,11 @@ namespace Drakepg
             }
             float h = y + (owned ? 62 : 8);
             Vector2 at = on ? wornAt[worn.IndexOf(kind)] : stands[kind].Top;
-            float left = at.x < 640 ? at.x + 64 : at.x - 64 - W;
-            if (on)
-            {
-                // Clear of all three worn masks: the right one's card to its right, the others' left of the leftmost.
-                float leftmost = Mathf.Min(wornAt[0].x, Mathf.Min(wornAt[1].x, wornAt[2].x));
-                left = at.x > heroFeet.x + 1 ? at.x + wornSide * .5f + 18 : leftmost - wornSide * .5f - 18 - W;
-            }
+            // Never over the hero and his three masks: a card from the right of him goes right of that band, any
+            // other left of it (over its own group, which the card's picture stands in for).
+            float leftmost = Mathf.Min(wornAt[0].x, Mathf.Min(wornAt[1].x, wornAt[2].x));
+            float rightmost = Mathf.Max(wornAt[0].x, Mathf.Max(wornAt[1].x, wornAt[2].x));
+            float left = at.x > heroFeet.x + 1 ? rightmost + wornSide * .5f + 18 : leftmost - wornSide * .5f - 18 - W;
             left = Mathf.Clamp(left, 14, 1280 - W - 14);
             float top = Mathf.Clamp(at.y - 90, 14, 720 - h - 14);
             card = Ui.Rect(Root, left, top, W, h, Color.clear);
