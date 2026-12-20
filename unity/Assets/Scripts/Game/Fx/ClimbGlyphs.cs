@@ -11,7 +11,9 @@ namespace Drakepg
     {
         public enum Glyph { Flame, Skull, Snow, Ice, Thorn, Charge }
 
-        static Texture2D disc, rim;
+        static Texture2D disc, rim, band;
+        /// <summary>One straight brush stroke, left to right, for the charge's lane.</summary>
+        public static Texture2D Band { get { Make(); return band; } }
         static readonly Texture2D[] glyphs = new Texture2D[6];
         static Sprite ringThin, ringBold;
 
@@ -47,8 +49,9 @@ namespace Drakepg
             glyphs[(int)Glyph.Ice] = Bake(S, Ice);
             glyphs[(int)Glyph.Thorn] = Bake(S, Thorn);
             glyphs[(int)Glyph.Charge] = Bake(S, Charge);
-            ringThin = Sprite.Create(BrushRing(256, .05f, 3), new Rect(0, 0, 256, 256), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
-            ringBold = Sprite.Create(BrushRing(256, .095f, 7), new Rect(0, 0, 256, 256), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
+            ringThin = Sprite.Create(BrushRing(256, .075f, 3), new Rect(0, 0, 256, 256), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
+            ringBold = Sprite.Create(BrushRing(256, .13f, 7), new Rect(0, 0, 256, 256), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
+            band = BrushBand(256, 48, 5);
             ringThin.name = "climb brush ring thin";
             ringBold.name = "climb brush ring bold";
         }
@@ -120,6 +123,31 @@ namespace Drakepg
             return tex;
         }
 
+        /// <summary>A straight stroke across the picture: a firm press on the left, ragged sides, dry bristles at the right
+        /// end.</summary>
+        static Texture2D BrushBand(int w, int h, int seed)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, true)
+            { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave, name = "climb brush band" };
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float s = (x + .5f) / w, v = (y + .5f) / h * 2 - 1;
+                    float half = .72f * (1 + .12f * (Mathf.PerlinNoise(s * 14 + seed, 0) - .5f)) * (1 - .25f * s * s);
+                    float d = (Mathf.Abs(v - .06f * Mathf.Sin(s * 5 + seed)) - half) * h * .5f;
+                    float a = Mathf.Clamp01(.5f - d / 1.4f);
+                    a *= Mathf.Clamp01((x + .5f) / 4) * Mathf.Clamp01((w - x - .5f) / 10);
+                    float bristle = Mathf.PerlinNoise(v * 6 + seed, s * 4);
+                    float dry = Mathf.SmoothStep(.7f, 1, s) * .7f;
+                    a *= Mathf.Lerp(1, Mathf.SmoothStep(dry - .12f, dry + .12f, bristle), Mathf.Clamp01(dry * 2));
+                    px[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255 * a));
+                }
+            tex.SetPixels32(px);
+            tex.Apply(true, true);
+            return tex;
+        }
+
         // --- Shapes ---
 
         static float Circle(Vector2 p, Vector2 c, float r) => (p - c).magnitude - r;
@@ -168,9 +196,11 @@ namespace Drakepg
 
         static float Flame(Vector2 p)
         {
-            float outer = Teardrop(p, -.82f, .5f, .86f, .16f);
-            // A small inner tongue cut out of it, so it reads as fire and not a drop.
-            float inner = Teardrop(new Vector2(p.x + .02f, p.y), -.55f, .2f, .2f, -.08f);
+            float outer = Teardrop(p, -.86f, .6f, .9f, .18f);
+            // Two side tongues licking up, and a small inner tongue cut out, so it reads as fire and not a drop.
+            outer = Mathf.Min(outer, Teardrop(Turn(p - new Vector2(-.42f, -.2f), 22), -.4f, .2f, .42f, -.05f));
+            outer = Mathf.Min(outer, Teardrop(Turn(p - new Vector2(.44f, -.28f), -20), -.35f, .17f, .34f, .05f));
+            float inner = Teardrop(new Vector2(p.x + .02f, p.y), -.6f, .16f, .05f, -.06f);
             return Mathf.Max(outer, -inner);
         }
 
@@ -218,23 +248,22 @@ namespace Drakepg
         {
             var a = new Vector2(-.5f, -.78f);
             var b = new Vector2(.42f, .7f);
-            float d = Capsule(p, a, b, .075f);
+            float d = Capsule(p, a, b, .11f);
             var along = (b - a).normalized;
             var normal = new Vector2(-along.y, along.x);
-            // Thorns along the stem, alternating sides, pointing up and out.
+            // Thorns along the stem, alternating sides, pointing up and out: broad at the stem, sharp at the tip.
             for (int i = 0; i < 4; i++)
             {
-                float t = .18f + i * .2f;
+                float t = .14f + i * .22f;
                 int side = i % 2 == 0 ? 1 : -1;
                 var at = a + (b - a) * t;
                 var tip = (normal * side * .9f + along * .55f).normalized;
-                var mid = at + tip * .17f;
-                float ang = Mathf.Atan2(tip.y, tip.x) * Mathf.Rad2Deg - 90;
-                d = Mathf.Min(d, Rhombus(Turn(p - mid, ang), new Vector2(.075f, .2f)));
+                var mid = at + tip * .2f;
+                float ang = Mathf.Atan2(-tip.x, tip.y) * Mathf.Rad2Deg;
+                d = Mathf.Min(d, Rhombus(Turn(p - mid, ang), new Vector2(.13f, .27f)));
             }
             // A leaf at the top.
-            var leaf = b + new Vector2(-.05f, .02f);
-            d = Mathf.Min(d, Rhombus(Turn(p - leaf - new Vector2(-.17f, .06f), -55), new Vector2(.13f, .26f)) - .02f);
+            d = Mathf.Min(d, Rhombus(Turn(p - b - new Vector2(-.16f, .1f), -55), new Vector2(.16f, .3f)) - .02f);
             return d;
         }
 

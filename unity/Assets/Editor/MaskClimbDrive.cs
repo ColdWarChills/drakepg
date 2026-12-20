@@ -1679,16 +1679,25 @@ namespace Drakepg.EditorTools
                     if (!cast)
                     {
                         sinceCast++;
-                        if (castWait<0 && lead!=null && lead.Visible && (fight.AttackerSide<0 || sinceCast>60*8) && fight.TakesBlocks)
+                        if (castWait<0 && lead!=null && lead.Visible && (fight.AttackerSide<0 || sinceCast>60*30) && fight.TakesBlocks)
                         {
                             int pair=-1;
                             for (int k=0;k<c.Row.Count;k+=c.Span(k)) if (c.Span(k)>=2 && !c.Broken(c.Row[k].Kind)) { pair=k; break; }
                             if (pair<0) for (int k=0;k<c.Row.Count;k++) if (!c.Broken(c.Row[k].Kind)) { pair=k; break; }
-                            if (pair>=0) { fight.Play(pair); castWait=3; log.Append($"(side {fight.AttackerSide}) "); }
+                            if (pair>=0) { log.Append($"(side {fight.AttackerSide}, before {fight.HeroNow}) "); fight.Play(pair); castWait=4; }
                         }
-                        if (castWait>=0 && castWait--==0) { cast=true; Save("cast"); bounces=fight.Seen[(int)MaskClimb.Effect.Bounce]; }
+                        if (castWait>=0)
+                        {
+                            // The hero's place and turn each frame of the cast, for the log.
+                            log.Append($"[{fight.HeroNow}] ");
+                            if (castWait--==0) { cast=true; Save("cast"); bounces=fight.Seen[(int)MaskClimb.Effect.Bounce]; castWait=-2; }
+                            continue;
+                        }
+                        // The bot plays on while the leader stands on the right, so leaders change.
+                        Bot(fight,c,ref next);
                         continue;
                     }
+                    if (castWait<=-2 && castWait>-20) { log.Append($"[{fight.HeroNow}] "); castWait-=3; }
                     if (!bounce)
                     {
                         int seen=fight.Seen[(int)MaskClimb.Effect.Bounce];

@@ -85,7 +85,7 @@ namespace Drakepg
         int collisions;
         bool perfectChain;
         string smashCall;
-        VisualElement bars, lane, footMarker, tip, hotZone;
+        VisualElement bars, lane, laneStroke, footMarker, tip, hotZone;
         ClimbBox sight;
         int laneState=-1;
         Transform shield;
@@ -112,11 +112,15 @@ namespace Drakepg
             heroShadow = ContactShadow(World,HeroX,Ground-3,150);
             bars = Ui.Rect(Root,0,0,1280,720,Color.clear);
             float width = Zoom*(Gate-Front);
-            lane = Ui.Rect(bars,Zoom*Front,Ground+4,width,18,Ink,6,2,Brass);
+            // The charge's lane: one brush stroke, its gold end a second stroke over it (no flat box: 2026-12-21).
+            lane = Ui.Rect(bars,Zoom*Front,Ground+4,width,18,Color.clear);
             // Turned and stretched along a charge's own path in the other views, from its left end.
             lane.style.transformOrigin = new TransformOrigin(0,0);
+            laneStroke = Image(lane,ClimbGlyphs.Band,-6,-5,width+12,28);
+            laneStroke.style.unityBackgroundImageTintColor = Design.Hex(0x51331c);
             float goldWidth=width*(1-Perfect)-2;
-            hotZone=Ui.Rect(lane,0,0,goldWidth,14,Design.Hex(0xf4c154),4);
+            hotZone=Image(lane,ClimbGlyphs.Band,-2,-1,goldWidth+4,20);
+            hotZone.style.unityBackgroundImageTintColor = Design.Hex(0xe7a93e);
             for (int i=0;i<5;i++)
             {
                 float x = width*(i+.5f)/5-8;
@@ -126,9 +130,12 @@ namespace Drakepg
                     stroke.style.rotate = new Rotate(new Angle(side*30,AngleUnit.Degree));
                 }
             }
-            footMarker=Ui.Rect(bars,-11,Ground+2,22,22,Cream,3,3,Ink);
-            footMarker.style.rotate=new Rotate(new Angle(45,AngleUnit.Degree));
-            tip=Ui.Rect(footMarker,4,4,8,8,Ink,1);
+            // Where the charger's feet are on the lane: a small brush ring round an ink dot.
+            footMarker=Image(bars,ClimbGlyphs.RingBold.texture,-17,Ground-4,34);
+            footMarker.style.unityBackgroundImageTintColor = Ink;
+            footMarker.usageHints = UsageHints.DynamicTransform;
+            tip=Image(footMarker,ClimbGlyphs.Disc,11,11,12);
+            tip.style.unityBackgroundImageTintColor = Ink;
             sight = new ClimbBox(bars,0,0,150,150,75);
             foreach (int side in new[] {-1,1})
                 Ui.Rect(sight,75+side*75-12,72,24,6,Brass,3);
@@ -227,9 +234,10 @@ namespace Drakepg
                 if (laneState!=state)
                 {
                     laneState=state;
-                    lane.style.backgroundColor=state==0 ? Design.Hex(0x51331c) : Design.Hex(0xa34b15);
-                    hotZone.style.backgroundColor=Design.Hex(state==0 ? 0xe7a93e : 0xffdf77);
-                    tip.style.backgroundColor=state==0 ? Ink : Design.Hex(state==1 ? 0xd86b14 : 0xffbc2c);
+                    laneStroke.style.unityBackgroundImageTintColor=state==0 ? Design.Hex(0x51331c) : Design.Hex(0xa34b15);
+                    hotZone.style.unityBackgroundImageTintColor=Design.Hex(state==0 ? 0xe7a93e : 0xffcf4a);
+                    tip.style.unityBackgroundImageTintColor=state==0 ? Ink : Design.Hex(state==1 ? 0xd86b14 : 0xffbc2c);
+                    footMarker.style.unityBackgroundImageTintColor=state==2 ? Design.Hex(0xc07a08) : PaperLook ? Ink : Cream;
                     footMarker.style.scale=new Scale(Vector3.one*(state==2 ? 1.22f : 1));
                 }
             }

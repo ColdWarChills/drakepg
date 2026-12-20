@@ -15,7 +15,7 @@ namespace Drakepg
     // hero turns to the monster he hits and leans into each cast. A single on armour glances off the plates. Drawing only.
     public sealed partial class MaskClimbScreen
     {
-        const float ChipSize = 22, ChipGap = 3;
+        const float ChipSize = 26, ChipGap = 3;
         const int ChipCap = 5;
 
         sealed class Chips
@@ -54,14 +54,14 @@ namespace Drakepg
 
         static readonly Color Tone0Ink = Design.Hex(0x2b1a0c);
 
-        static VisualElement Image(VisualElement parent,Texture2D tex,float x,float y,float size)
+        static VisualElement Image(VisualElement parent,Texture2D tex,float x,float y,float size,float height = -1)
         {
             var e = new VisualElement { pickingMode = PickingMode.Ignore };
             e.style.position = Position.Absolute;
             e.style.left = x;
             e.style.top = y;
             e.style.width = size;
-            e.style.height = size;
+            e.style.height = height > 0 ? height : size;
             e.style.backgroundImage = new StyleBackground(tex);
             parent.Add(e);
             return e;
@@ -101,7 +101,7 @@ namespace Drakepg
                     c.Chip[n].style.unityBackgroundImageTintColor = paper ? PaperCream : Design.Hex(0x10232b,.92f);
                     c.Rim[n].style.unityBackgroundImageTintColor = paper ? Tone.Ink : Design.Hex(0xffefd0,.85f);
                     // The frozen mark fills the chip; the others sit inside it.
-                    float inset = g == Glyph.Ice ? 1.5f : 3.5f;
+                    float inset = g == Glyph.Ice ? 1.5f : 3f;
                     c.Mark[n].style.left = c.Mark[n].style.top = inset;
                     c.Mark[n].style.width = c.Mark[n].style.height = ChipSize-2*inset;
                     c.Count[n].text = count > 0 ? count.ToString() : "";
@@ -204,9 +204,9 @@ namespace Drakepg
             float d = MaskSide*Mathf.Lerp(2.1f,1.22f,aimU*aimU);
             float late = Mathf.Clamp01((aimU-.75f)/.25f);
             float beat = .5f+.5f*Mathf.Sin(maskClock*26);
-            var ink = PaperLook ? Design.Hex(0xb02a1c) : AimRed;
+            var ink = PaperLook ? Design.Hex(0xa8241a) : AimRed;
             int slot = SlotOf(aimed);
-            PlaceBrush(aimBrush,m.At,d*(1+.04f*late*beat),ink,.45f+.55f*aimU,Mathf.SmoothStep(.25f,.85f,aimU),
+            PlaceBrush(aimBrush,m.At,d*(1+.04f*late*beat),ink,.75f+.25f*aimU,Mathf.SmoothStep(.1f,.7f,aimU),
                 view.MaskOrder(Mathf.Max(0,slot))+9,-maskClock*40);
         }
 
@@ -271,6 +271,10 @@ namespace Drakepg
             lean = default;
             heroLift = default;
         }
+
+        /// <summary>For the driver: where the hero's feet are, the way he faces and his width's sign now.</summary>
+        public string HeroNow => hero == null ? "" :
+            $"{hero.Feet.x:0},{hero.Feet.y:0} face {hero.Facing} sx {hero.transform.localScale.x:0.00} lean {(hero.Bend != null ? hero.Bend.Lean : -1):0}";
 
         /// <summary>For the driver: which side of the hero the leader stands on (-1 left, 1 right, 0 none).</summary>
         public int AttackerSide
