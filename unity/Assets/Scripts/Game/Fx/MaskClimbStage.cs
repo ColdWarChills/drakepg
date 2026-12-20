@@ -423,7 +423,7 @@ namespace Drakepg
 
         // The monsters drawn for the paper look (ink and watercolour, `mon_climb_<id>`, scripts/climb_art.py): climbs 1 to
         // PaintedTiers draw them in place of the game's stickers; a later climb, and any monster without one, keeps its own.
-        const int PaintedTiers = 1;
+        const int PaintedTiers = 2;
         static readonly Dictionary<MonsterDef, Look> climbLooks = new Dictionary<MonsterDef, Look>();
 
         /// <summary>

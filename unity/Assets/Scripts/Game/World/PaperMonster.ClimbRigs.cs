@@ -97,6 +97,53 @@ namespace Drakepg
                     // The long root arm reaching forward: lifted on the wind-up, slammed down on the blow.
                     Cut(Joint.Arm,60,50,-30,35,6, 56,48, 64,46, 72,56, 80,60, 86,68, 98,72, 100,80, 92,84, 84,84, 76,80, 68,72, 62,64, 56,58);
                     return true;
+                // Climb 2 (2026-12-20): simpler rigs, no fine cut: the body bobs and leans, the legs swing as blocks
+                // cut on one line under the belly, a head (or a blade arm) carries the blow.
+                case "climb_bog_lurker":
+                    stride = 57;
+                    DrawnLeg(26,72,-12, 21,71, 33,71, 33,95, 21,95);
+                    DrawnLeg(39,72,12, 33,71, 46,71, 46,95, 33,95);
+                    Torso(0,18, 25,10, 45,4, 58,4, 58,71, 10,71, 10,92, 0,92);
+                    DrawnLeg(15,72,12, 10,71, 21,71, 21,95, 10,95);
+                    DrawnLeg(51,72,-12, 46,71, 58,71, 58,100, 46,100);
+                    // The long jaw snaps forward on the blow.
+                    Cut(Joint.Head,60,45,-18,11,4, 58,4, 82,6, 100,48, 100,85, 70,85, 58,71);
+                    return true;
+                case "climb_sunken_revenant":
+                    stride = 80;
+                    ArmReach = .12f;
+                    reach = 30;
+                    DrawnLeg(26,72,12, 10,72, 37,72, 37,100, 10,100);
+                    Torso(0,20, 62,20, 62,36, 42,36, 42,48, 100,56, 100,70, 48,70, 48,100, 37,100, 37,72, 10,72, 10,100, 0,100);
+                    DrawnLeg(58,70,-12, 48,70, 100,70, 100,100, 48,100);
+                    Cut(Joint.Head,38,20,-6,9,3, 10,0, 62,0, 62,20, 10,20);
+                    // The rusty blade held out in front: raised on the wind-up, chopped down on the blow.
+                    Cut(Joint.Arm,42,40,-45,30,6, 42,36, 62,36, 100,42, 100,56, 42,48);
+                    return true;
+                case "climb_bogmother":
+                    stride = 40;
+                    DrawnLeg(35,86,8, 20,86, 50,86, 50,100, 20,100);
+                    Torso(0,0, 100,0, 100,86, 0,86);
+                    DrawnLeg(65,86,-8, 50,86, 80,86, 80,100, 50,100);
+                    return true;
+                case "climb_stormscale_drakeling":
+                    stride = 84;
+                    Torso(0,18, 20,18, 48,20, 52,36, 68,34, 70,20, 100,20, 100,100, 0,100);
+                    // The long neck and beak strike forward.
+                    Cut(Joint.Head,60,34,-24,35,4, 20,0, 100,0, 100,20, 70,20, 68,34, 52,36, 48,20, 20,18);
+                    return true;
+                case "climb_volt_eel":
+                    floating = true;
+                    reach = 43;
+                    Torso(0,0, 62,0, 62,65, 100,65, 100,100, 0,100);
+                    Cut(Joint.Head,64,40,-17,21,8, 62,0, 100,0, 100,65, 62,65);
+                    return true;
+                case "climb_stormcoil":
+                    floating = true;
+                    reach = 42;
+                    Torso(0,0, 48,0, 48,22, 55,28, 62,38, 100,38, 100,100, 0,100);
+                    Cut(Joint.Head,54,30,-21,26,9, 48,0, 100,0, 100,38, 62,38, 55,28, 48,22);
+                    return true;
                 default: return false;
             }
         }

@@ -8,7 +8,7 @@ climb's own wash never shows through a creature), written to art/raw/<key>.png a
 unity_art.py.
 
 Keys: mon_climb_<monster id> (the `mon_` prefix gives the feet pivot in Unity and the paper rig, PaperMonster.ClimbRigs)
-and climb_mask_<mask> (centre pivot). The climb swaps them in for climb 1 only (MaskClimbStage.ClimbLook).
+and climb_mask_<mask> (centre pivot). The climbs up to MaskClimbStage's PaintedTiers swap them in (LookOf).
 
   python scripts/climb_art.py gen mon_climb_mossling mon_climb_bramble_bandit [--seeds 2] [--ref climb]
   python scripts/climb_art.py sheet out.jpg mon_climb_mossling ...       # every try on the gold wash, side by side
@@ -38,6 +38,11 @@ The picks in the game, to make them again:
        of the first wording kept the old shading)
   hero wpn_ink_heartwood_staff
   heropick char_hero_ink_novice_robe:4250 char_hero_ink_novice_robe_staff_ready:4250 wpn_ink_heartwood_staff:4243
+  Climb 2 (sheet with --wash 2):
+  gen mon_climb_bog_lurker mon_climb_sunken_revenant mon_climb_bogmother mon_climb_stormscale_drakeling --ref climb
+  gen mon_climb_volt_eel mon_climb_stormcoil                              (LEGLESS frame, no reference)
+  pick mon_climb_bog_lurker:4243 mon_climb_sunken_revenant:4242 mon_climb_bogmother:4243
+       mon_climb_stormscale_drakeling:4243 mon_climb_volt_eel:4242 mon_climb_stormcoil:4242
 """
 import subprocess
 import sys
