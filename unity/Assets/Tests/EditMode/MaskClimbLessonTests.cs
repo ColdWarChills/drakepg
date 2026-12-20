@@ -81,7 +81,8 @@ namespace Drakepg.Tests
             Assert.AreEqual(1, c.Pack.Count, "the next wave waits until the one in front is all down");
             // Any one block kills the first monster; then two come.
             c.Pack[0].X = Front + 200;
-            Assert.IsTrue(c.CastNow(Bow, 1));
+            // (A mask may have broken while he stood still: cast with one still standing.)
+            Assert.IsTrue(c.CastNow(c.Worn.First(k => !c.Broken(k)), 1));
             for (int i = 0; i < 100 && c.Wave == 1; i++) c.Advance(.01f, false);
             Assert.AreEqual(2, c.Wave);
             Assert.AreEqual(2, c.Pack.Count);
