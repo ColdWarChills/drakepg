@@ -433,6 +433,8 @@ namespace Drakepg
                 try { Screen.Tick(dt); }
                 catch (Exception e) { Debug.LogException(e); }
             }
+            // The mask climb's music, on real time (nothing until a climb screen has opened: never in the old game).
+            ClimbMusic.Step(Time.unscaledDeltaTime);
         }
 
         void LateUpdate()

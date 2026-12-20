@@ -30,6 +30,8 @@ namespace Drakepg
         public override void Enter()
         {
             Saves.SelectMage(false);
+            // The music starts loading here, in the background; the room loop plays once it has.
+            ClimbMusic.Prepare();
             ink = MaskClimbScreen.InksOf(1);
             MakeSheet();
             // The masks first, so the name and the buttons stay on top of them.

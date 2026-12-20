@@ -1599,6 +1599,140 @@ namespace Drakepg.EditorTools
             }
         }
 
+        /// <summary>
+        /// The music (2026-12-21), on a test progress file, in real time (the audio clock is real): the title (room loop),
+        /// Settings with the Music slider (`settings_music.jpg` in `folder`, 1920x1080) and both sliders moved, the room (the
+        /// same voice, still running), climb 1 (its loop), the pause duck, floors cleared to the boss (the boss loop), the
+        /// boss killed (the win stinger over the fading loop), the room again (the room loop back). Read from the audio
+        /// sources. Also each new synth sound's level next to its neighbours (gated RMS, dB). Puts both volumes back.
+        /// </summary>
+        public static string Music(string folder)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(MusicLoop(folder));
+            return Status = "Music: started";
+        }
+
+        static IEnumerator MusicLoop(string folder)
+        {
+            active=true;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=ProgressFile(folder);
+            int oldVolume=ClimbSettings.Volume, oldMusic=ClimbSettings.Music;
+            bool hadVolume=PlayerPrefs.HasKey("climb.volume"), hadMusic=PlayerPrefs.HasKey("climb.music");
+            var log=new System.Text.StringBuilder();
+            IEnumerator Wait(float s) { float end=Time.unscaledTime+s; while (Time.unscaledTime<end) yield return null; }
+            void Note(string what) { log.Append(what+": "+ClimbMusic.Describe()+" | "); Status="Music: "+what; }
+            try
+            {
+                if (File.Exists(file)) File.Delete(file);
+                ClimbStore.Use(file);
+                ClimbSettings.SetVolume(100);
+                ClimbSettings.SetMusic(ClimbSettings.DefaultMusic);
+                var title=new MaskClimbTitle();
+                GameRoot.I.Go(title,0);
+                yield return Wait(3);
+                Note("title");
+                title.Settings();
+                yield return Frames(4);
+                File.WriteAllBytes(Path.Combine(folder,"settings_music.jpg"),Grab(rt,buffer));
+                var voice=Array.Find(ClimbMusic.Sources,v => v.isPlaying && v.loop);
+                float v0=voice!=null ? voice.volume : -1;
+                title.SettingsPanel.DragVolume(30);
+                yield return Frames(3);
+                float v1=voice!=null ? voice.volume : -1, listener1=AudioListener.volume;
+                title.SettingsPanel.DragVolume(100);
+                title.SettingsPanel.DragMusic(80);
+                yield return Frames(3);
+                float v2=voice!=null ? voice.volume : -1, listener2=AudioListener.volume;
+                log.Append($"sliders: effects 30% -> music vol {v0:0.000}->{v1:0.000}, listener {listener1:0.00}; music 80% -> music vol {v2:0.000} (0.8^2={.64f:0.000}), listener {listener2:0.00}; ignoresListener {voice?.ignoreListenerVolume} | ");
+                title.SettingsPanel.DragMusic(ClimbSettings.DefaultMusic);
+                title.SettingsPanel.Close();
+                yield return Frames(3);
+                float roomAt=voice!=null ? voice.time : -1;
+                var room=new MaskClimbRoom();
+                GameRoot.I.Go(room,0);
+                yield return Wait(2);
+                log.Append($"room voice same and running: {voice!=null && voice.isPlaying}, time {roomAt:0.00}->{voice?.time:0.00} | ");
+                Note("room");
+
+                var setup=ClimbStore.Progress.Setup(1,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead });
+                var s=new MaskClimbScreen(new MaskClimb(7,setup));
+                GameRoot.I.Go(s,0);
+                yield return Wait(2.5f);
+                Note("climb floor "+s.Run.Floor);
+                s.Pause();
+                yield return Wait(.6f);
+                Note("paused");
+                s.Resume();
+                yield return Wait(.5f);
+                var c=s.Run;
+                var start=typeof(MaskClimb).GetMethod("StartNow",BindingFlags.NonPublic|BindingFlags.Instance);
+                if (c.State==MaskClimb.Phase.Waiting) start.Invoke(c,null);
+                bool Boss() { if (c.Floor!=MaskClimb.Last) return false; foreach (var e in c.Pack) if (e.Boss) return true; return false; }
+                for (int i=0;i<60*240 && !Boss() && c.State!=MaskClimb.Phase.Lost;i++)
+                {
+                    if (c.State==MaskClimb.Phase.Choosing) { if (s.Cards) s.Choose(c.Worn[c.Floor%3]); }
+                    else
+                    {
+                        if (c.State==MaskClimb.Phase.Waiting) start.Invoke(c,null);
+                        foreach (var e in c.Pack) if (e.Visible) e.Hp=0;
+                    }
+                    if (i%120==0) Status=$"Music: to the boss, floor {c.Floor} wave {c.Wave} {c.State}";
+                    yield return null;
+                }
+                yield return Wait(2.5f);
+                Note($"boss floor {c.Floor} wave {c.Wave}");
+                for (int i=0;i<60*60 && c.State!=MaskClimb.Phase.Won && c.State!=MaskClimb.Phase.Lost;i++)
+                {
+                    foreach (var e in c.Pack) if (e.Visible) e.Hp=0;
+                    yield return null;
+                }
+                yield return Wait(.4f);
+                Note("ended "+c.State+" +0.4 s");
+                yield return Wait(2f);
+                Note("ended +2.4 s");
+                var back=new MaskClimbRoom();
+                GameRoot.I.Go(back,0);
+                yield return Wait(2f);
+                Note("room again");
+                log.Append("first plays: "+string.Join(", ",ClimbMusic.FirstPlays)+" | ");
+
+                // The new sounds' levels next to their neighbours (synth renders, gated RMS).
+                var clipFor=typeof(Sfx).GetMethod("ClipFor",BindingFlags.NonPublic|BindingFlags.Static);
+                var loud=typeof(Sfx).GetMethod("Loudness",BindingFlags.NonPublic|BindingFlags.Static,null,new[] { typeof(float[]),typeof(int) },null);
+                foreach (var n in new[] { "stamp","join","deal","tick","cue","tap","hit","click","swish","glint","page","coin","heal" })
+                {
+                    var args=new object[] { n,0f,0f };
+                    var clip=(AudioClip)clipFor.Invoke(null,args);
+                    if (clip==null) continue;
+                    var data=new float[clip.samples*clip.channels];
+                    clip.GetData(data,0);
+                    float rms=(float)loud.Invoke(null,new object[] { data,clip.frequency*clip.channels })*(float)args[1];
+                    log.Append($"{n} {20*Mathf.Log10(Mathf.Max(rms,1e-6f)):0.0} dB; ");
+                }
+                GameRoot.I.Go(new MaskClimbTitle(),0);
+                yield return Frames(10);
+                Status="Music: "+log;
+            }
+            finally
+            {
+                active=false;
+                ClimbSettings.SetVolume(oldVolume);
+                ClimbSettings.SetMusic(oldMusic);
+                if (!hadVolume) PlayerPrefs.DeleteKey("climb.volume");
+                if (!hadMusic) PlayerPrefs.DeleteKey("climb.music");
+                PlayerPrefs.Save();
+                ClimbStore.Use(null);
+                if (File.Exists(file)) File.Delete(file);
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+                if (!Status.StartsWith("Music: ") || !Status.Contains("first plays")) Status="Music stopped: "+log;
+            }
+        }
+
         /// <summary>After FirstMinutes: the title, the test file let go (his own file is pointed at again only then).</summary>
         public static string ToTitle()
         {
