@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-21_0025_first-minutes-one-cue-at-a-time",
+  "at": "2026-12-21T00:25:55",
+  "job": "mask-climb-first-minutes",
+  "kind": "visuals",
+  "title": "First minutes: one cue at a time",
+  "line": "A new player now gets one weak monster and an arrow that says Click, then one thing more at a time, and nothing waits for him. The cues are plain and a little big. Smashing and turning a charge back are still not taught.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-21_0025_first-minutes-one-cue-at-a-time/cue_click.jpg",
+      "label": "The first cue"
+    },
+    {
+      "src": "2026-12-21_0025_first-minutes-one-cue-at-a-time/cue_defend.jpg",
+      "label": "Block, on the swing"
+    },
+    {
+      "src": "2026-12-21_0025_first-minutes-one-cue-at-a-time/room_first.jpg",
+      "label": "The room after the first climb"
+    }
+  ]
+}
