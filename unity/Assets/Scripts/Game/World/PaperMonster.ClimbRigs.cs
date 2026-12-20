@@ -144,6 +144,74 @@ namespace Drakepg
                     Torso(0,0, 48,0, 48,22, 55,28, 62,38, 100,38, 100,100, 0,100);
                     Cut(Joint.Head,54,30,-21,26,9, 48,0, 100,0, 100,38, 62,38, 55,28, 48,22);
                     return true;
+                // Climb 3 (2026-12-20), the same simple rigs: legs as two blocks (hind pair, fore pair) under the belly.
+                case "climb_drift_wolf":
+                    stride = 80;
+                    DrawnLeg(22,60,10, 10,60, 32,60, 32,100, 10,100);
+                    Torso(0,0, 70,0, 70,58, 100,58, 100,100, 75,100, 75,60, 45,60, 45,100, 32,100, 32,60, 10,60, 10,100, 0,100);
+                    DrawnLeg(60,60,-10, 45,60, 75,60, 75,100, 45,100);
+                    Cut(Joint.Head,72,40,-22,13,4, 70,0, 100,0, 100,58, 70,58);
+                    return true;
+                case "climb_crag_ram":
+                    stride = 55;
+                    DrawnLeg(20,72,10, 5,72, 36,72, 36,100, 5,100);
+                    Torso(0,0, 52,0, 52,45, 60,60, 70,72, 48,72, 48,100, 36,100, 36,72, 5,72, 5,100, 0,100);
+                    DrawnLeg(62,72,-10, 48,72, 76,72, 76,100, 48,100);
+                    // The horns drop for the charge and toss up on the hit.
+                    Cut(Joint.Head,58,45,26,-19,6, 52,0, 100,0, 100,72, 70,72, 60,60, 52,45);
+                    return true;
+                case "climb_ember_salamander":
+                    stride = 45;
+                    DrawnLeg(34,78,12, 10,78, 44,78, 44,100, 10,100);
+                    Torso(0,0, 57,0, 57,78, 0,78);
+                    DrawnLeg(62,78,-12, 44,78, 75,78, 75,100, 44,100);
+                    Cut(Joint.Head,58,60,-23,14,5, 57,0, 100,0, 100,78, 57,78);
+                    return true;
+                case "climb_old_snowmaw":
+                    stride = 55;
+                    DrawnLeg(16,72,8, 0,72, 32,72, 32,100, 0,100);
+                    Torso(0,0, 75,0, 75,72, 48,72, 48,100, 32,100, 32,72, 0,72);
+                    DrawnLeg(62,72,-8, 48,72, 80,72, 80,100, 48,100);
+                    Cut(Joint.Head,77,40,-20,14,4, 75,0, 100,0, 100,72, 75,72);
+                    return true;
+                case "climb_glacier_golem":
+                    stride = 60;
+                    reach = 40;
+                    ArmReach = .06f;
+                    DrawnLeg(22,78,8, 0,78, 42,78, 42,100, 0,100);
+                    Torso(0,0, 100,0, 100,42, 62,42, 62,78, 0,78);
+                    DrawnLeg(62,78,-8, 42,78, 100,78, 100,100, 42,100);
+                    // The heavy fists reaching forward: lifted on the wind-up, slammed down on the blow.
+                    Cut(Joint.Arm,64,48,-30,35,6, 62,42, 100,42, 100,78, 62,78);
+                    return true;
+                case "climb_vent_wyrmling":
+                    stride = 45;
+                    DrawnLeg(15,82,8, 0,82, 36,82, 36,100, 0,100);
+                    Torso(0,0, 100,0, 100,30, 72,30, 72,82, 0,82);
+                    DrawnLeg(58,82,-8, 36,82, 100,82, 100,100, 36,100);
+                    Cut(Joint.Head,74,60,12,-25,6, 72,30, 100,30, 100,82, 72,82);
+                    return true;
+                case "climb_gust_sprite":
+                    floating = true;
+                    reach = 29;
+                    Torso(0,55, 100,55, 100,100, 0,100);
+                    Cut(Joint.Head,55,52,-11,14,3, 0,0, 100,0, 100,55, 0,55);
+                    return true;
+                case "climb_rime_acolyte":
+                    floating = true;
+                    reach = 35;
+                    Torso(0,33, 70,33, 70,58, 76,72, 100,72, 100,100, 0,100);
+                    Cut(Joint.Head,40,32,-11,12,3, 10,0, 70,0, 70,33, 10,33);
+                    // The crystal staff thrust forward on the cast.
+                    Cut(Joint.Arm,72,50,-33,34,4, 70,25, 100,25, 100,72, 76,72, 70,58);
+                    return true;
+                case "climb_frostbinder":
+                    floating = true;
+                    reach = 44;
+                    Torso(0,30, 62,30, 62,48, 70,50, 70,85, 100,85, 100,100, 0,100);
+                    Cut(Joint.Head,45,29,-14,17,4, 28,0, 62,0, 62,30, 28,30);
+                    Cut(Joint.Arm,64,42,-22,26,4, 62,10, 100,10, 100,85, 70,85, 70,50, 62,48);
+                    return true;
                 default: return false;
             }
         }

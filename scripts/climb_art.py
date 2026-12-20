@@ -43,6 +43,13 @@ The picks in the game, to make them again:
   gen mon_climb_volt_eel mon_climb_stormcoil                              (LEGLESS frame, no reference)
   pick mon_climb_bog_lurker:4243 mon_climb_sunken_revenant:4242 mon_climb_bogmother:4243
        mon_climb_stormscale_drakeling:4243 mon_climb_volt_eel:4242 mon_climb_stormcoil:4242
+  Climb 3 (sheet with --wash 3):
+  gen mon_climb_drift_wolf mon_climb_crag_ram mon_climb_ember_salamander mon_climb_old_snowmaw mon_climb_glacier_golem
+      mon_climb_vent_wyrmling --ref climb
+  gen mon_climb_gust_sprite mon_climb_rime_acolyte mon_climb_frostbinder  (LEGLESS frame, no reference)
+  pick mon_climb_drift_wolf:4243 mon_climb_crag_ram:4242 mon_climb_ember_salamander:4242 mon_climb_old_snowmaw:4242
+       mon_climb_glacier_golem:4243 mon_climb_vent_wyrmling:4243 mon_climb_gust_sprite:4242
+       mon_climb_rime_acolyte:4243 mon_climb_frostbinder:4243
 """
 import subprocess
 import sys
@@ -422,6 +429,17 @@ def clean(img: Image.Image, ground: bool = False) -> Image.Image:
             band[int(bottom - (bottom - top) * .13):] = True
             alpha[band & (((lum > 120) & (sat < 45)) | paper)] = 0
     alpha[stray(alpha > 0)] = 0
+    if ground:
+        # A floater's shadow streak drawn on the ground well under it (the robed casters of climb 3): a thin band at
+        # the very bottom, cut off from the figure by an empty gap, goes.
+        rows = np.where(alpha.max(axis=1) > 0)[0]
+        if len(rows):
+            h = alpha.shape[0]
+            gaps = np.where(np.diff(rows) > h * .02)[0]
+            if len(gaps):
+                below = rows[gaps[-1] + 1]
+                if rows[-1] - below < h * .05:
+                    alpha[below:] = 0
     rgb = rgb * (np.array(CREAM, np.float32) / 255)
     return Image.fromarray(np.dstack([rgb, alpha]).clip(0, 255).astype(np.uint8), "RGBA")
 
