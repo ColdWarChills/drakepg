@@ -115,7 +115,7 @@ namespace Drakepg.Rules
         // The monster stands still: no walking, no wind-up. A charge, a throw or a lift is never stopped.
         void StunFoe(Foe e, float seconds)
         {
-            if (e == null || e.Hp <= 0 || e.Rushing || e.Airborne || e.Aimed || e.Impact > 0 || e.Armored) return;
+            if (e == null || e.Hp <= 0 || e.Rushing || e.Airborne || e.Aimed || e.Impact > 0) return;
             e.Stun = Math.Max(e.Stun, seconds);
             Events.Add((Effect.Stun, e, 0));
             KeepGuard(e);
