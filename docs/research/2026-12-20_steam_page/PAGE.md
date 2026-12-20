@@ -113,7 +113,7 @@ Counted on the pool [db: `pool.py`, `misc.py`]. The first figure is the top quar
 
 ## 3. The page text, ready to paste
 
-### Short description (283 characters; counted by script, `sd.txt`)
+### Short description (285 characters; counted by script, `sd.txt`)
 
 How long it may be:
 - **The rule:** Valve's page only says "a few hundred characters" [page: partner.steamgames.com/doc/store/page/description].
@@ -121,7 +121,7 @@ How long it may be:
 
 The first line says what you see and do; the genre word comes in the third sentence, as Valve suggests naming the genre.
 
-> Monsters come at you from every side, and you fight back with three masks. Each mask fills a row of blocks: one key casts a block, and two or three of the same mask side by side join into one stronger cast. An action roguelite in ink and watercolour. Find your three masks and climb.
+> Monsters come at you from every side, and you fight back with three masks. Each mask fills a row of blocks: one click casts a block, and two or three of the same mask side by side join into one stronger cast. An action roguelite in ink and watercolour. Find your three masks and climb.
 
 ### About this game
 
@@ -130,7 +130,7 @@ The first line says what you see and do; the genre word comes in the third sente
 Five feature lines, each with the picture that goes beside it. No counts are printed, for the reason in section 8.
 
 - **You don't swing a weapon. You cast.**
-  - **Line:** A row of blocks keeps filling up, and each block belongs to one of your masks. One key casts the block or group under your cursor. Two or three of the same mask side by side join into one stronger cast.
+  - **Line:** A row of blocks keeps filling up, and each block belongs to one of your masks. One click casts the block or group under your cursor. Two or three of the same mask side by side join into one stronger cast.
   - **Picture:** a looping GIF: two blocks join into a group, it is cast, and the effect lands.
 - **Your build is three masks.**
   - **Line:** Every mask has a job: tank, physical or magic. Some are best cast one at a time, some in pairs, some in threes. You choose which three to wear, and how to cast them.
@@ -250,7 +250,7 @@ The effects in shots 1, 3 and 6 are to be filmed as the game shows them. The bri
 
 | Time | Shot |
 |---|---|
-| 0-3 s | **The first three seconds:** cream paper, the hero in the middle, monsters charge in from all sides, and one key press casts a joined triple that hits them. No logo yet |
+| 0-3 s | **The first three seconds:** cream paper, the hero in the middle, monsters charge in from all sides, and one click casts a joined triple that hits them. No logo yet |
 | 3-7 s | Close on the row: two blocks of the same mask slide together and join, then cast |
 | 7-11 s | Three quick cuts, one per mask job: a tank cast, a physical cast, a magic cast |
 | 11-15 s | A monster lunges at a mask; Defend on the beat; slow time drops in and the hit is turned |
