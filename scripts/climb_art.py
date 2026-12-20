@@ -31,6 +31,9 @@ The picks in the game, to make them again:
        climb_mask_frost:4243
   gen climb_mask_stone climb_mask_shell climb_mask_ram climb_mask_fang     (no reference, 2026-12-20)
   pick climb_mask_stone:4242 climb_mask_shell:4242 climb_mask_ram:4242 climb_mask_fang:4242
+  gen climb_mask_storm --first 4260 --seeds 4   (new wording: a mask framed by thundercloud wings; the cloud-brow
+       wording of 4250-4253 came back an angry man with an afro)
+  pick climb_mask_storm:4261
 """
 import subprocess
 import sys
@@ -125,9 +128,14 @@ CLIMB = {
     "climb_mask_thorn": (1536, 1536,
         "A leaf mask: a green face with calm eye holes and a crown of leaves and thorny twigs round the top, a thorn "
         "growing out of each cheek. Colours: leaf green and deep green."),
+    # The first wording (a yellow face with a cloud band) came back flat, with little ink, and sank into the gold wash.
     "climb_mask_storm": (1536, 1536,
-        "A storm mask: a yellow face with jagged lightning-bolt edges down both sides, a dark grey storm-cloud band "
-        "across the eyes and a small lightning bolt on the brow. Colours: bright yellow and dark slate grey."),
+        "A storm-spirit mask, a carved and painted festival mask, not a human face: a stylised oval mask face in deep "
+        "golden yellow, framed at the top and at both sides by big round puffs of dark violet-grey thundercloud that "
+        "stick out wide like wings, a few slanting rain streaks hanging from the clouds below the cheeks, a big jagged "
+        "lightning bolt running straight down the middle of the face from the brow to the chin, two narrow slanted "
+        "almond eye holes painted solid dark ink, a small straight mouth slit, no nose wrinkles, no hair. Bold brush ink "
+        "line all round. Colours: deep golden yellow and dark violet-grey."),
     "climb_mask_frost": (1536, 1536,
         "A frost mask: a pale ice-blue face with tall crystal ice shards standing up off the brow and out of the "
         "temples, and a pointed chin. Colours: pale ice blue and deep steel blue."),
@@ -171,6 +179,82 @@ def gen(keys: list[str], seeds: int, ref: str | None, first: int = FIRST_SEED) -
             print(out.relative_to(ROOT), flush=True)
             out.write_bytes(comfy.generate(prompt(key, bool(refs)), refs, (w, h), seed, 30))
             write_notes(out.with_suffix(".txt"), comfy.last_graph)
+
+
+# The climb's hero: edits of today's hero (art/raw) in the same canvas, so the pipeline crops and scales them like the
+# old ones (prepare_art: an outfit of char_hero_bare, a pose kept on its canvas, a weapon trimmed) and the hand anchors,
+# the feet and the staff's grip stay where they were. New key: old picture.
+HERO = {
+    "char_hero_ink_novice_robe": "char_hero_novice_robe",
+    "char_hero_ink_novice_robe_staff_ready": "char_hero_novice_robe_staff_ready",
+    "wpn_ink_heartwood_staff": "wpn_heartwood_staff",
+}
+HERO_EDIT = ("Redraw this exact picture as a hand-drawn storybook illustration in ink and watercolour on white paper: a dark "
+             "brown-black brush ink outline that swells and thins, loose transparent watercolour washes inside the line that "
+             "stop a little short of it and pool darker along one side, white paper left bare as the light, flat, no "
+             "rendered shading, no smooth gradients, no glow, no white outline, no sticker border. Keep everything else "
+             "exactly the same: the same {what}, the same pose, the same proportions, the same size and the same position "
+             "in the picture, the same colours. Plain white background, no ground, no shadow.")
+HERO_WHAT = {
+    "char_hero_ink_novice_robe": "boy with dark hair and a red headband, the purple robe with its rope belt, the brown boots",
+    "char_hero_ink_novice_robe_staff_ready": "boy with dark hair and a red headband, the purple robe with its rope belt, "
+                                             "the brown boots, the clenched fists",
+    "wpn_ink_heartwood_staff": "wooden staff",
+}
+
+
+def hero_gen(keys: list[str], seeds: int, first: int) -> None:
+    comfy = Comfy("http://127.0.0.1:8188")
+    comfy.check()
+    for key in keys:
+        src = Image.open(RAW / f"{HERO[key]}.png").convert("RGBA")
+        w, h = src.size
+        pw, ph = -(-w // 16) * 16, -(-h // 16) * 16
+        flat = Image.new("RGB", (pw, ph), (255, 255, 255))
+        flat.paste(src, (0, 0), src)
+        buf = __import__("io").BytesIO()
+        flat.save(buf, "PNG")
+        ref = comfy.upload(f"drakepg_{key}.png", buf.getvalue())
+        for i in range(seeds):
+            seed = first + i
+            out = REDO / key / f"{key}_s{seed}.png"
+            if out.exists():
+                continue
+            out.parent.mkdir(parents=True, exist_ok=True)
+            print(out.relative_to(ROOT), flush=True)
+            data = comfy.generate(HERO_EDIT.format(what=HERO_WHAT[key]), [ref], None, seed, 30)
+            pic = Image.open(__import__("io").BytesIO(data)).convert("RGB")
+            if pic.size != (pw, ph):
+                pic = pic.resize((pw, ph), Image.LANCZOS)
+            pic.crop((0, 0, w, h)).save(out)
+            write_notes(out.with_suffix(".txt"), comfy.last_graph)
+
+
+def hero_cut(key: str, seed: int) -> tuple[Image.Image, dict]:
+    """The edit cut to the old picture's outline (its alpha), less any bare paper the edit left at the edge; with the
+    numbers that say how well it sits on the old one."""
+    old = Image.open(RAW / f"{HERO[key]}.png").convert("RGBA")
+    new = Image.open(REDO / key / f"{key}_s{seed}.png").convert("RGB")
+    keyed = np.asarray(clean(new).getchannel("A")).astype(np.float32)
+    a_old = np.asarray(old.getchannel("A")).astype(np.float32)
+    alpha = np.minimum(a_old, keyed)
+    rgb = np.asarray(clean(new))[..., :3]
+    m_old, m_new = a_old > 128, keyed > 128
+    box = lambda m: Image.fromarray((m * 255).astype(np.uint8)).getbbox()
+    nums = {"iou": float((m_old & m_new).sum() / max(1, (m_old | m_new).sum())), "old_box": box(m_old),
+            "new_box": box(m_new), "kept": float((alpha > 128).sum() / max(1, m_old.sum()))}
+    return Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA"), nums
+
+
+def hero_pick(picks: list[str]) -> None:
+    keys = []
+    for key, seed in parse(picks):
+        pic, nums = hero_cut(key, seed)
+        print(key, seed, nums)
+        pic.save(RAW / f"{key}.png")
+        keys.append(key)
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "prepare_art.py"), *keys], check=True)
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "unity_art.py")], check=True)
 
 
 def flood(open_: np.ndarray) -> np.ndarray:
@@ -338,6 +422,10 @@ def main() -> None:
         refsheet(rest)
     elif cmd == "pick":
         pick(rest)
+    elif cmd == "hero":
+        hero_gen(rest, seeds, first)
+    elif cmd == "heropick":
+        hero_pick(rest)
     else:
         sys.exit(__doc__)
 
