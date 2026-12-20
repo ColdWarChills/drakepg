@@ -228,7 +228,8 @@ namespace Drakepg
             box.name = "box";
             titleWord = Ui.Text(title, 44, 17, "Title", 17, Graphite, true, .5f, .5f);
             Click(title, ToTitle);
-            testLink = Ui.Text(Root, 20, 704, "Open everything (test)", 13, Graphite, false, 0, .5f);
+            // Under the Title button: the front-left corner is Fang's stand and its note.
+            testLink = Ui.Text(Root, 22, 72, "Open everything (test)", 13, Graphite, false, 0, .5f);
             testLink.style.opacity = .6f;
             Click(testLink, () => { Sfx.Play("click"); OpenAll(); });
         }

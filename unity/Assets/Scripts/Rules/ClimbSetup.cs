@@ -38,7 +38,7 @@ namespace Drakepg.Rules
               "Add a third arrow to each volley.", "Every arrow flies through the entire pack." },
             { "Fire burns enemies over time; a triple's burns hottest.", "Burning enemies explode when they die.",
               "Explosions set nearby enemies on fire.", "Explosions deal more than twice the damage." },
-            { "Each cast curses its foe once more, up to three. Its soul shoots 3 times, 7 with two curses, 12 with three. Two souls at most.", "Soul shots pass through three enemies.",
+            { "Each cast curses its foe again, up to 3: its soul shoots 3, 7 or 12 times. Two souls at most.", "Soul shots pass through three enemies.",
               "Soul shots set enemies on fire.", "Each soul you take mends your weakest mask by 7." },
             { "Hits leave thorns. Smash or block the monster and they burst; kill it and they hit the one behind.", "Monsters with thorns walk slower.",
               "A burst also hits the monster behind.", "A burst leaves two thorns in the monster behind." },

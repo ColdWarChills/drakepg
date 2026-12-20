@@ -34,7 +34,7 @@ namespace Drakepg
         // Indexed by mask id; null for the three not worn this climb.
         readonly FrontMask[] masks = new FrontMask[Kinds];
         ClimbBox aimRing;
-        readonly SpriteRenderer[] soulPips = new SpriteRenderer[6];
+        readonly SpriteRenderer[] soulPips = new SpriteRenderer[12];
         float maskClock;
 
         void MakeMasks()
