@@ -514,34 +514,5 @@ namespace Drakepg
             a.Mark = null;
         }
 
-        static readonly StringBuilder statusText = new StringBuilder(48);
-
-        /// <summary>The words over a monster's bar; rebuilt only when what it says changes.</summary>
-        static void StatusWords(Foe e,Actor a,bool charge)
-        {
-            int key = charge ? (e.InReach ? 1 : 2) : e.AtCrest ? 3 :
-                4 | (e.Burn > 0 ? 8 : 0) | (e.Cursed ? 16 : 0) | (e.Chill > 0 ? 32 : 0) | (e.Stun > 0 ? 64 : 0) | (Mathf.Min(e.Thorns,ThornCap) << 7) |
-                (e.Armored ? 1 << 11 : 0);
-            if (a.StatusKey == key) return;
-            a.StatusKey = key;
-            if (key == 1) { a.Status.text = "NOW!"; return; }
-            if (key == 2) { a.Status.text = "CHARGE"; return; }
-            if (key == 3) { a.Status.text = "SMASH"; return; }
-            var b = statusText;
-            b.Clear();
-            if (e.Armored) Add(b,"Armour");
-            if (e.Stun > 0) Add(b,"Frozen");
-            else if (e.Chill > 0) Add(b,"Chill");
-            if (e.Burn > 0) Add(b,"Burn");
-            if (e.Cursed) Add(b,"Curse");
-            if (e.Thorns > 0) { Add(b,"Thorns "); b.Append(Mathf.Min(e.Thorns,ThornCap)); }
-            a.Status.text = b.ToString();
-        }
-
-        static void Add(StringBuilder b,string word)
-        {
-            if (b.Length > 0) b.Append(" + ");
-            b.Append(word);
-        }
     }
 }

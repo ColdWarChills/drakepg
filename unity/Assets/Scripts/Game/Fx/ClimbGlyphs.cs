@@ -1,0 +1,253 @@
+using System;
+using UnityEngine;
+
+namespace Drakepg
+{
+    // The mask climb's small drawn marks (2026-12-21): the round paper chip a monster's status sits on, one ink glyph per
+    // status (flame, skull, snowflake, ice, thorn sprig, charge), and the brush-stroke ring that shows a monster's aim.
+    // Each is a white picture with soft (anti-aliased) edges and mipmaps, tinted where it is used; made once per session
+    // (Warm), never per frame. Shapes are signed distances in a -1..1 square, y up.
+    internal static class ClimbGlyphs
+    {
+        public enum Glyph { Flame, Skull, Snow, Ice, Thorn, Charge }
+
+        static Texture2D disc, rim;
+        static readonly Texture2D[] glyphs = new Texture2D[6];
+        static Sprite ringThin, ringBold;
+
+        public static Texture2D Disc { get { Make(); return disc; } }
+        public static Texture2D Rim { get { Make(); return rim; } }
+        public static Texture2D Of(Glyph g) { Make(); return glyphs[(int)g]; }
+        public static Sprite RingThin { get { Make(); return ringThin; } }
+        public static Sprite RingBold { get { Make(); return ringBold; } }
+
+        /// <summary>Make every picture (about 10 ms once); later calls do nothing.</summary>
+        public static void Make()
+        {
+            if (disc != null) return;
+            const int S = 128;
+            // The chip: a hand-cut paper disc, its edge wandering a little.
+            disc = Bake(S, p =>
+            {
+                float a = Mathf.Atan2(p.y, p.x);
+                float r = .9f + .018f * Mathf.Sin(a * 5 + 1.3f) + .01f * Mathf.Sin(a * 11);
+                return p.magnitude - r;
+            });
+            rim = Bake(S, p =>
+            {
+                float a = Mathf.Atan2(p.y, p.x);
+                float r = .9f + .018f * Mathf.Sin(a * 5 + 1.3f) + .01f * Mathf.Sin(a * 11);
+                // An ink line just inside the edge, a little heavier at the bottom right like a pressed pen.
+                float w = .055f + .025f * Mathf.Max(0, Mathf.Sin(a + 2.4f));
+                return Mathf.Abs(p.magnitude - (r - w)) - w;
+            });
+            glyphs[(int)Glyph.Flame] = Bake(S, Flame);
+            glyphs[(int)Glyph.Skull] = Bake(S, Skull);
+            glyphs[(int)Glyph.Snow] = Bake(S, Snow);
+            glyphs[(int)Glyph.Ice] = Bake(S, Ice);
+            glyphs[(int)Glyph.Thorn] = Bake(S, Thorn);
+            glyphs[(int)Glyph.Charge] = Bake(S, Charge);
+            ringThin = Sprite.Create(BrushRing(256, .05f, 3), new Rect(0, 0, 256, 256), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
+            ringBold = Sprite.Create(BrushRing(256, .095f, 7), new Rect(0, 0, 256, 256), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
+            ringThin.name = "climb brush ring thin";
+            ringBold.name = "climb brush ring bold";
+        }
+
+        // --- Baking ---
+
+        /// <summary>A white picture whose alpha is 1 inside the shape, with an edge about 1.4 texels soft.</summary>
+        static Texture2D Bake(int size, Func<Vector2, float> sdf)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true)
+            { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave, name = "climb glyph" };
+            var px = new Color32[size * size];
+            float texel = 2f / size;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    var p = new Vector2((x + .5f) * texel - 1, (y + .5f) * texel - 1);
+                    float d = sdf(p) / texel;
+                    byte a = (byte)Mathf.RoundToInt(255 * Mathf.Clamp01(.5f - d / 1.4f));
+                    px[y * size + x] = new Color32(255, 255, 255, a);
+                }
+            tex.SetPixels32(px);
+            tex.Apply(true, true);
+            return tex;
+        }
+
+        /// <summary>One brush stroke round a circle (an ensō): pressed on thick, thinning as it goes, its dry tail
+        /// overlapping the start with the bristles showing; ragged at the edges.</summary>
+        static Texture2D BrushRing(int size, float width, int seed)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true)
+            { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave, name = "climb brush ring" };
+            var px = new Color32[size * size];
+            float texel = 2f / size;
+            const float R = .8f, Start = 1.9f, Sweep = 1.09f;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    var p = new Vector2((x + .5f) * texel - 1, (y + .5f) * texel - 1);
+                    float r = p.magnitude;
+                    float a0 = Mathf.Repeat(Mathf.Atan2(p.y, p.x) - Start, Mathf.PI * 2);
+                    float alpha = 0;
+                    for (int k = 0; k < 2; k++)
+                    {
+                        float s = (a0 + k * Mathf.PI * 2) / (Mathf.PI * 2 * Sweep);
+                        if (s > 1) continue;
+                        // Thick where the brush lands, thinner toward the tail; the line wanders a little.
+                        float w = width * (.75f + .25f * Mathf.SmoothStep(0, .06f, s)) * (1 - .55f * Mathf.Pow(s, 1.6f));
+                        float rough = Mathf.PerlinNoise(s * 60 + seed, seed * 1.7f) - .5f;
+                        w *= 1 + .22f * rough;
+                        float rc = R * (1 + .018f * Mathf.Sin(s * 11 + seed) + .008f * Mathf.Sin(s * 31));
+                        float d = (Mathf.Abs(r - rc) - w) / texel;
+                        float a = Mathf.Clamp01(.5f - d / 1.4f);
+                        // Soft ends along the stroke: a rounded press at the start, a lift at the tail.
+                        float along = s * Mathf.PI * 2 * Sweep * R / texel;
+                        float tail = (1 - s) * Mathf.PI * 2 * Sweep * R / texel;
+                        a *= Mathf.Clamp01(along / 3) * Mathf.Clamp01(tail / 10);
+                        // Dry brush: bristle lines along the stroke open up toward the tail.
+                        float across = (r - rc) / Mathf.Max(1e-4f, w);
+                        float bristle = Mathf.PerlinNoise(across * 7.5f + seed * 3.1f, s * 3);
+                        float dry = Mathf.SmoothStep(.45f, 1, s) * .75f;
+                        a *= Mathf.Lerp(1, Mathf.SmoothStep(dry - .12f, dry + .12f, bristle), Mathf.Clamp01(dry * 2));
+                        alpha = Mathf.Max(alpha, a);
+                    }
+                    px[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255 * alpha));
+                }
+            tex.SetPixels32(px);
+            tex.Apply(true, true);
+            return tex;
+        }
+
+        // --- Shapes ---
+
+        static float Circle(Vector2 p, Vector2 c, float r) => (p - c).magnitude - r;
+
+        static float Capsule(Vector2 p, Vector2 a, Vector2 b, float r)
+        {
+            var pa = p - a;
+            var ba = b - a;
+            float h = Mathf.Clamp01(Vector2.Dot(pa, ba) / Vector2.Dot(ba, ba));
+            return (pa - ba * h).magnitude - r;
+        }
+
+        static float Box(Vector2 p, Vector2 c, Vector2 half, float round)
+        {
+            var d = new Vector2(Mathf.Abs(p.x - c.x), Mathf.Abs(p.y - c.y)) - half + new Vector2(round, round);
+            return new Vector2(Mathf.Max(d.x, 0), Mathf.Max(d.y, 0)).magnitude + Mathf.Min(Mathf.Max(d.x, d.y), 0) - round;
+        }
+
+        /// <summary>A rhombus with half diagonals b (iq's sdRhombus).</summary>
+        static float Rhombus(Vector2 p, Vector2 b)
+        {
+            p = new Vector2(Mathf.Abs(p.x), Mathf.Abs(p.y));
+            float ndot(Vector2 u, Vector2 v) => u.x * v.x - u.y * v.y;
+            float h = Mathf.Clamp(ndot(b - 2 * p, b) / Vector2.Dot(b, b), -1, 1);
+            float d = (p - .5f * b * new Vector2(1 - h, 1 + h)).magnitude;
+            return d * Mathf.Sign(p.x * b.y + p.y * b.x - b.x * b.y);
+        }
+
+        static Vector2 Turn(Vector2 p, float degrees)
+        {
+            float a = degrees * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a);
+            return new Vector2(c * p.x + s * p.y, -s * p.x + c * p.y);
+        }
+
+        static float Teardrop(Vector2 p, float bottom, float round, float top, float curl)
+        {
+            // A round base of radius `round` centred `bottom + round`, narrowing to a curled point at `top`.
+            float cy = bottom + round;
+            if (p.y <= cy) return Circle(p, new Vector2(0, cy), round);
+            float s = Mathf.Clamp01((p.y - cy) / (top - cy));
+            float w = round * Mathf.Pow(1 - s, 1.35f);
+            float off = curl * s * s;
+            float d = Mathf.Abs(p.x - off) - w;
+            return p.y > top ? Mathf.Max(d, p.y - top) : d * .85f;
+        }
+
+        static float Flame(Vector2 p)
+        {
+            float outer = Teardrop(p, -.82f, .5f, .86f, .16f);
+            // A small inner tongue cut out of it, so it reads as fire and not a drop.
+            float inner = Teardrop(new Vector2(p.x + .02f, p.y), -.55f, .2f, .2f, -.08f);
+            return Mathf.Max(outer, -inner);
+        }
+
+        static float Skull(Vector2 p)
+        {
+            float head = Circle(p, new Vector2(0, .14f), .62f);
+            float jaw = Box(p, new Vector2(0, -.45f), new Vector2(.36f, .26f), .1f);
+            float d = Mathf.Min(head, jaw);
+            d = Mathf.Max(d, -Circle(p, new Vector2(-.25f, .08f), .17f));
+            d = Mathf.Max(d, -Circle(p, new Vector2(.25f, .08f), .17f));
+            d = Mathf.Max(d, -Rhombus(p - new Vector2(0, -.2f), new Vector2(.07f, .1f)));
+            for (int i = -1; i <= 1; i += 2) d = Mathf.Max(d, -Capsule(p, new Vector2(i * .12f, -.7f), new Vector2(i * .12f, -.42f), .035f));
+            return d;
+        }
+
+        static float Snow(Vector2 p)
+        {
+            float d = Circle(p, Vector2.zero, .16f);
+            for (int arm = 0; arm < 6; arm++)
+            {
+                float ang = arm * 60 + 90;
+                var dir = new Vector2(Mathf.Cos(ang * Mathf.Deg2Rad), Mathf.Sin(ang * Mathf.Deg2Rad));
+                d = Mathf.Min(d, Capsule(p, Vector2.zero, dir * .82f, .075f));
+                var mid = dir * .48f;
+                foreach (int side in new[] { -1, 1 })
+                {
+                    float b = (ang + side * 50) * Mathf.Deg2Rad;
+                    d = Mathf.Min(d, Capsule(p, mid, mid + new Vector2(Mathf.Cos(b), Mathf.Sin(b)) * .26f, .06f));
+                }
+            }
+            return d;
+        }
+
+        static float Ice(Vector2 p)
+        {
+            // A cluster of three ice shards, filling the chip: the frozen mark, heavier than the snowflake.
+            float d = Rhombus(p - new Vector2(0, .02f), new Vector2(.3f, .9f));
+            d = Mathf.Min(d, Rhombus(Turn(p - new Vector2(-.42f, -.22f), -34), new Vector2(.2f, .58f)));
+            d = Mathf.Min(d, Rhombus(Turn(p - new Vector2(.42f, -.22f), 34), new Vector2(.2f, .58f)));
+            // A crack of light down the big one.
+            return Mathf.Max(d, -Capsule(p, new Vector2(-.04f, .45f), new Vector2(.05f, -.3f), .035f));
+        }
+
+        static float Thorn(Vector2 p)
+        {
+            var a = new Vector2(-.5f, -.78f);
+            var b = new Vector2(.42f, .7f);
+            float d = Capsule(p, a, b, .075f);
+            var along = (b - a).normalized;
+            var normal = new Vector2(-along.y, along.x);
+            // Thorns along the stem, alternating sides, pointing up and out.
+            for (int i = 0; i < 4; i++)
+            {
+                float t = .18f + i * .2f;
+                int side = i % 2 == 0 ? 1 : -1;
+                var at = a + (b - a) * t;
+                var tip = (normal * side * .9f + along * .55f).normalized;
+                var mid = at + tip * .17f;
+                float ang = Mathf.Atan2(tip.y, tip.x) * Mathf.Rad2Deg - 90;
+                d = Mathf.Min(d, Rhombus(Turn(p - mid, ang), new Vector2(.075f, .2f)));
+            }
+            // A leaf at the top.
+            var leaf = b + new Vector2(-.05f, .02f);
+            d = Mathf.Min(d, Rhombus(Turn(p - leaf - new Vector2(-.17f, .06f), -55), new Vector2(.13f, .26f)) - .02f);
+            return d;
+        }
+
+        static float Charge(Vector2 p)
+        {
+            // Two chevrons pointing on: a monster coming at a run.
+            float d = 9;
+            foreach (float x in new[] { -.32f, .22f })
+            {
+                d = Mathf.Min(d, Capsule(p, new Vector2(x - .22f, .52f), new Vector2(x + .24f, 0), .13f));
+                d = Mathf.Min(d, Capsule(p, new Vector2(x + .24f, 0), new Vector2(x - .22f, -.52f), .13f));
+            }
+            return d;
+        }
+    }
+}

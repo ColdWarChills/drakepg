@@ -33,7 +33,6 @@ namespace Drakepg
         static readonly Color AimRed = Design.Hex(0xff6b5a);
         // Indexed by mask id; null for the three not worn this climb.
         readonly FrontMask[] masks = new FrontMask[Kinds];
-        ClimbBox aimRing;
         readonly SpriteRenderer[] soulPips = new SpriteRenderer[12];
         float maskClock;
 
@@ -69,9 +68,9 @@ namespace Drakepg
                 masks[k] = m;
             }
             MakeFour();
-            aimRing = new ClimbBox(bars,0,0,100,100,50);
-            aimRing.usageHints = UsageHints.DynamicTransform;
-            aimRing.style.display = DisplayStyle.None;
+            // The aim and the crest sight: brush rings in ink on the stage (MaskClimbChips.cs).
+            aimBrush = MakeBrush("aim ring");
+            sightBrush = MakeBrush("crest sight");
             for (int i = 0; i < soulPips.Length && masks[Dead] != null; i++)
             {
                 var pip = Glow(masks[Dead].Root,Fx.Tex.Soft,0,0,0xe2d6ff,0,22,22,view.MaskOrder(0)+4);
@@ -277,26 +276,6 @@ namespace Drakepg
         // The leader's target, and how far its swing or charge has come (0 to 1). -1: no one is aiming.
         int aimed = -1;
         float aimU;
-
-        void AimRing()
-        {
-            var e = Run.Attacker;
-            bool on = e != null && Run.State == Phase.Fighting && !e.Aimed && e.Target >= 0 && !Run.Broken(e.Target) &&
-                (e.Rushing || e.SwingProgress > 0);
-            aimed = on ? e.Target : -1;
-            aimRing.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!on) { aimU = 0; return; }
-            aimU = Mathf.Clamp01(e.Rushing ? e.Stride : e.SwingProgress/Windup);
-            // A ring closes on the mask the monster goes for; it tightens and brightens as the hit comes.
-            var m = masks[aimed];
-            float d = view.Live*MaskSide*Mathf.Lerp(2.1f,1.18f,aimU*aimU);
-            float late = Mathf.Clamp01((aimU-.75f)/.25f);
-            float beat = .5f+.5f*Mathf.Sin(maskClock*26);
-            aimRing.style.width = aimRing.style.height = d;
-            aimRing.Set(Color.clear,new Color(AimRed.r,AimRed.g,AimRed.b,.35f+.65f*aimU),2+3*aimU+2*late*beat);
-            aimRing.Radius = d*.5f;
-            aimRing.style.translate = new Translate(HudX(m.At.x)-d*.5f,HudY(m.At.y)-d*.5f);
-        }
 
         /// <summary>A cursed foe's soul leaves its body and flies to the Necromancer mask.</summary>
         void SoulToMask(float x,float y)

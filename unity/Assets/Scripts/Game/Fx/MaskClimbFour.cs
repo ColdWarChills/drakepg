@@ -109,6 +109,8 @@ namespace Drakepg
                 if (a != null) a.ArmourPulse = soul ? Mathf.Max(a.ArmourPulse,.5f) : 1;
                 var front = new Vector2(x,y)-hitOut*(a != null ? a.Fig.DrawnWidth*Mathf.Abs(a.Fig.transform.localScale.x)*.42f : 50);
                 Fx.Deflect(World,front.x,front.y,hitOut.x >= 0 ? -1 : 1,0x9ff5dc);
+                // The shot itself glances off, back and up the way it came (MaskClimbChips.cs).
+                Ricochet(front,amount%16,soul);
                 if (!soul)
                 {
                     Fx.Shockwave(World,front.x,front.y,0x8fe3c8,.9f,.75f);
@@ -213,13 +215,15 @@ namespace Drakepg
             if (a.Armour == null) return;
             if (!e.Armored) { DropArmour(a); return; }
             var f = a.Fig;
-            a.ArmourPulse = Mathf.Max(0,a.ArmourPulse-dt*4);
+            a.ArmourPulse = Mathf.Max(0,a.ArmourPulse-dt*3);
             float width = f.DrawnWidth*Mathf.Abs(f.transform.localScale.x), tall = f.TopY;
             float pulse = a.ArmourPulse, breathe = 1+.03f*Mathf.Sin(maskClock*3+e.Id);
             a.Armour.position = Design.World(x,feet-tall*.5f-e.Height);
             // A crescent piece drawn at scale 2.1 covers a 112 mask: scaled to the body's height and width.
-            float sy = 2.1f*tall*1.02f/MaskSide*breathe*(1+.12f*pulse), sx = .75f*Mathf.Clamp(tall/MaskSide,1,1.5f)*(1+.2f*pulse);
-            float half = width*.5f+8+10*pulse;
+            // A bounce slams the plates out and back: they swell, jolt outward and flash pale.
+            float slam = pulse*pulse;
+            float sy = 2.1f*tall*1.02f/MaskSide*breathe*(1+.2f*slam), sx = .75f*Mathf.Clamp(tall/MaskSide,1,1.5f)*(1+.35f*slam);
+            float half = width*.5f+8+18*slam+3*Mathf.Sin(pulse*40)*pulse;
             for (int i = 0; i < 2; i++)
             {
                 var h = a.Armour.GetChild(i);
@@ -227,11 +231,14 @@ namespace Drakepg
                 h.localScale = new Vector3(sx,sy,1);
             }
             float alpha = .88f+.12f*pulse;
+            float flash = Mathf.Clamp01(pulse*1.4f);
             for (int i = 0; i < a.ArmourParts.Length; i++)
             {
                 var r = a.ArmourParts[i];
                 r.sortingOrder = f.Order+5+i%3;
-                var c = i%3 == 1 ? Color.Lerp(Design.Hex(0x2fa58a),Design.Hex(0x8fe3c8),pulse) : r.color;
+                var c = i%3 == 0 ? Color.Lerp(Design.Hex(0xe8fff4),Color.white,flash)
+                    : i%3 == 1 ? Color.Lerp(Design.Hex(0x2fa58a),Design.Hex(0xdffcf2),flash*.85f)
+                    : Color.Lerp(Design.Hex(0xb8f5e0),Color.white,flash);
                 c.a = alpha;
                 r.color = c;
             }

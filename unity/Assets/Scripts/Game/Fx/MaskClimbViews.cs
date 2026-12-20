@@ -41,9 +41,17 @@ namespace Drakepg
             return -1;
         }
 
+        // All around (2026-12-21): a wave comes from every side. Its places round the hero, over the top from low right to
+        // low left (the row covers the bottom); none straight behind a mask, where a body would hide it.
+        static readonly float[] RingSlots = { 20, 5, -10, -25, -70, -110, -155, -170, 175, 160 };
+        // Where each wave's first monster stands, so waves don't all start on one side.
+        static readonly int[] RingStarts = { 2, 7, 4, 0, 9, 5, 3, 8 };
+        int ringWaves;
+
         /// <summary>The views' spots for every monster in the pack, given once, in pack order (so a group is known).</summary>
         void GiveSpots()
         {
+            bool batch = false;
             for (int i = 0; i < Run.Pack.Count; i++)
             {
                 var e = Run.Pack[i];
@@ -52,8 +60,27 @@ namespace Drakepg
                 bool fresh = prev == null || e.X-prev.X > 260;
                 if (fresh) { groups++; inGroup = 0; }
                 else inGroup++;
-                spots[e] = MakeSpot(e,groups-1,inGroup);
+                var s = MakeSpot(e,groups-1,inGroup);
+                if (!batch) { batch = true; ringWaves++; }
+                s.Angle = FreeAngle(RingSlots[RingStarts[(ringWaves-1)%RingStarts.Length]]);
+                spots[e] = s;
             }
+        }
+
+        /// <summary>The place round the hero farthest from every monster standing (the wave's first: its start side).</summary>
+        float FreeAngle(float prefer)
+        {
+            float best = prefer, score = float.MinValue;
+            foreach (float slot in RingSlots)
+            {
+                float near = 360;
+                foreach (var o in Run.Pack)
+                    if (o.Hp > 0 && spots.TryGetValue(o,out var os)) near = Mathf.Min(near,Mathf.Abs(Mathf.DeltaAngle(slot,os.Angle)));
+                // Farthest from the others first; between equals, nearest the wave's start side.
+                float s = near-.01f*Mathf.Abs(Mathf.DeltaAngle(slot,prefer));
+                if (s > score) { score = s; best = slot; }
+            }
+            return best;
         }
 
         static Spot MakeSpot(Foe e,int group,int index)
@@ -156,6 +183,7 @@ namespace Drakepg
             lane.style.scale = new Scale(Vector3.one);
             laneState = -1;
             foreach (var a in actors.Values) a.Facing = 0;
+            ResetHeroTurn();
             // Nothing carries the last view's floor or way over: the next blow sets them again.
             hitFloor = view.Floor(Front,default).y;
             hitOut = view.Out(Front,default);

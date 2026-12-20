@@ -50,6 +50,8 @@ namespace Drakepg
             // Thorn, Storm and Frost marks (MaskClimbNew.cs), and what the status words last said.
             public Marks Mark;
             public int StatusKey = -1;
+            // The status chips beside the bar (MaskClimbChips.cs).
+            public Chips Chip;
             public readonly List<Material> Kept = new List<Material>();
             // Armour (depth 2 and deeper): the Shell ward's two plates round the body while it holds (MaskClimbFour.cs).
             public Transform Armour;
@@ -161,8 +163,9 @@ namespace Drakepg
         void Cast(int kind,int size)
         {
             attack = .39f;
-            // The mask of the group throws it; the hero stands behind.
+            // The mask of the group throws it; the hero behind turns to the monster and leans into it.
             FireMask(kind,size);
+            HeroCast(size);
             // Bigger groups sound lower and heavier.
             var (first,group) = CastSounds(kind);
             Sfx.Play(first,1.06f-.07f*size);
@@ -206,10 +209,12 @@ namespace Drakepg
             recoil = Mathf.Max(0,recoil-dt*4);
             var home = view.Hero;
             float px = home.x + lean.Step(dt,0,22,.68f) - recoil*20;
-            hero.SetFeet(px,home.y);
+            float py = home.y + Mathf.Clamp(heroLift.Step(dt,0,22,.68f),-14,6);
+            hero.SetFeet(px,py);
             if (heroShadow != null) heroShadow.transform.localPosition = new Vector3(px/Design.PixelsPerUnit,-(home.y-3)/Design.PixelsPerUnit,0);
             var target = Run.Attacker;
-            Show(sight,target?.Airborne==true && !target.Aimed && target.Flight<=1-target.CrestStart);
+            Show(sight,false);
+            if (!(target?.Airborne==true && !target.Aimed && target.Flight<=1-target.CrestStart)) HideBrush(sightBrush);
             bool running = target?.Rushing == true && !target.Aimed;
             Show(lane,running);
             Show(footMarker,running);
@@ -536,6 +541,8 @@ namespace Drakepg
             WarmPieces(SlotOf(Bow) >= 0);
             // The row's ten faces and paper pieces, drawn once unseen, so a mask's first block never loads a picture.
             WarmFaces();
+            // The status chips' glyphs and the brush rings.
+            WarmChips();
         }
 
         static readonly string[] ClimbPieces = { "crescent", "crescent_core", "crescent_rim", "leaf", "lens", "ray", "ray_rim",
@@ -575,7 +582,8 @@ namespace Drakepg
             }
             var made = new Actor { Fig=f, Meter=bar, Shadow=shadow, PreviousX=e.X,
                 Life=Ui.Rect(bar,2,2,88,6,Design.Hex(0xf3795e),3),
-                Status=Ui.Text(bar,46,-15,"",15,Cream,true,.5f,.5f,130,true,TextAnchor.MiddleCenter) };
+                Status=Ui.Text(bar,46,-19,"",19,Cream,true,.5f,.5f,130,true,TextAnchor.MiddleCenter) };
+            made.Chip = MakeChips(bar);
             PaperShadow(made);
             // Built with the monster, so its first frame on stage already wears it.
             if (e.Armored) MakeArmour(made);
@@ -685,14 +693,14 @@ namespace Drakepg
                 e.Chill>0 ? new Color(.86f,.96f,1.2f) : e.Burn>0 ? new Color(1.3f,.78f,.6f) :
                 e.Cursed ? new Color(.86f,.77f,1.25f) : Color.white;
             if (tint!=a.Tint && !a.Flashing) { a.Tint=tint; f.SetTint(tint); }
-            if (e.Airborne && !e.Aimed && e.Flight <= 1-e.CrestStart)
+            if (e.Airborne && !e.Aimed && e.Flight <= 1-e.CrestStart && e == Run.Attacker)
             {
+                // The crest sight: a brush ring round the body at the top of its flight, heavy and gold at the crest.
                 float radius = e.Boss ? 106 : 75;
                 float scale = radius/75 + Mathf.Abs(e.Flight-.5f)*.65f;
-                sight.style.scale = new Scale(new Vector3(scale,scale,1));
-                Ui.Place(sight,HudX(here.x)-75,HudY(feet-e.Apex-f.TopY*.5f)-75);
-                sight.style.opacity = e.AtCrest ? 1 : .45f;
-                sight.Set(Color.clear,e.AtCrest ? Brass : Cream,e.AtCrest ? 4 : 2);
+                var ring = PaperLook ? (e.AtCrest ? Design.Hex(0xc07a08) : Tone.Ink) : e.AtCrest ? Brass : Cream;
+                PlaceBrush(sightBrush,new Vector2(here.x,feet-e.Apex-f.TopY*.5f),150*scale/view.Zoom,ring,e.AtCrest ? 1 : .55f,
+                    e.AtCrest ? 1 : 0,f.Order+12,maskClock*30);
             }
             var label=At(e.Rushing ? e.X : x);
             a.MeterX = HudX(label.x)-47;
@@ -701,19 +709,9 @@ namespace Drakepg
             a.Life.style.width = 88*e.Hp/(float)e.Full;
             bool charge = e.Rushing && !e.Aimed && Run.Break<=0;
             StatusWords(e,a,charge);
-            a.Status.style.backgroundColor = charge ? Ink : Color.clear;
-            if (a.Charging!=charge)
-            {
-                a.Charging=charge;
-                a.Status.style.width=charge ? 94 : 130;
-                a.Status.style.top=charge ? -19 : -15;
-            }
-            a.Status.style.fontSize = charge ? 19 : 15;
-            // On paper the loose words are ink with a cream edge, so they read on bare paper and on paint alike; the boxed
-            // CHARGE keeps today's colours on its dark box.
-            bool ink = PaperLook && !charge;
-            a.Status.style.color = ink ? (e.AtCrest || e.InReach ? Design.Hex(0x9a4f0c) : Design.Hex(0x2b1a0c))
-                : e.AtCrest || e.InReach ? Brass : Cream;
+            // Only the timing calls are words (NOW!, SMASH): on paper ink with a cream edge, on the dark stage gold.
+            bool ink = PaperLook;
+            a.Status.style.color = ink ? Design.Hex(0x9a4f0c) : Brass;
             a.Status.style.unityTextOutlineWidth = ink ? .32f : .26f;
             a.Status.style.unityTextOutlineColor = ink ? PaperCream : Ink;
         }
