@@ -82,29 +82,31 @@ namespace Drakepg
         void BramblePayoff(float x,bool big)
         {
             int n = 0;
-            Bramble(x,0,big ? 1.35f : 1.1f);
+            float floor = hitFloor;
+            Bramble(x,0,big ? 1.35f : 1.1f,floor);
             if (big)
                 foreach (var e in Run.Pack)
                 {
-                    if (!e.Visible || e.Hp <= 0 || Mathf.Abs(e.X-x) < 60) continue;
-                    Bramble(e.X,.04f+n*.05f,1.1f);
+                    var at = FloorOf(e);
+                    if (!e.Visible || e.Hp <= 0 || (SideView ? Mathf.Abs(e.X-x) : Vector2.Distance(at,new Vector2(x,floor))) < 60) continue;
+                    Bramble(at.x,.04f+n*.05f,1.1f,at.y);
                     if (++n >= 4) break;
                 }
-            Bloom(x,Ground-8,Fx.Tex.Soft,0x5fd04a,.55f,big ? 560 : 360,big ? 60 : 40,.6f,1.1f,Design.Depth(Ground)-300);
-            Fx.Shockwave(World,x,Ground-8,0x8ade5e,big ? 2.6f : 1.8f,.22f);
-            Shed(x,Ground-60,big ? 10 : 6,0,560,Leaves);
+            Bloom(x,floor-8,Fx.Tex.Soft,0x5fd04a,.55f,big ? 560 : 360,big ? 60 : 40,.6f,1.1f,Under-300);
+            Fx.Shockwave(World,x,floor-8,0x8ade5e,big ? 2.6f : 1.8f,.22f);
+            Shed(x,floor-60,big ? 10 : 6,0,560,Leaves,true,floor);
             Sfx.Play("rip",big ? .85f : 1);
         }
 
         /// <summary>A clump of thorns rising from the ledge at x, then sinking back.</summary>
-        void Bramble(float x,float delay,float size)
+        void Bramble(float x,float delay,float size,float floor)
         {
             Anim.After(delay,() =>
             {
                 if (World == null) return;
                 var root = new GameObject("bramble").transform;
                 root.SetParent(World,false);
-                root.position = Design.World(x,Ground+6);
+                root.position = Design.World(x,floor+6);
                 for (int i = 0; i < 5; i++)
                 {
                     float lean = (i-2)*17+Random.Range(-6f,6f), len = (i == 2 ? 1.5f : 1.05f-.12f*Mathf.Abs(i-2))*size;
@@ -122,14 +124,15 @@ namespace Drakepg
                     float grow = u < .16f ? Mathf.SmoothStep(0,1.08f,u/.16f) : u < .7f ? 1 : 1-Mathf.SmoothStep(0,1,(u-.7f)/.3f);
                     root.localScale = new Vector3(1,grow,1);
                 },Ease.Linear).OnComplete(() => { if (root != null) Object.Destroy(root.gameObject); });
-                Fx.Dust(World,x,Ground,2);
+                Fx.Dust(World,x,floor,2);
             });
         }
 
         /// <summary>Storm: the rules' own bolts and arcs are the show; the pair or triple adds a thunderclap in the sky.</summary>
         void ThunderPayoff(float x,float y,bool big)
         {
-            Bloom(Mathf.Clamp(x+120,500,1300),20,Fx.Tex.Soft,0xfff1a8,big ? .55f : .38f,1300,big ? 420 : 300,.42f,1.08f,Design.Depth(Ground)-310);
+            if (SideView) Bloom(Mathf.Clamp(x+120,500,1300),20,Fx.Tex.Soft,0xfff1a8,big ? .55f : .38f,1300,big ? 420 : 300,.42f,1.08f,Under-310);
+            else Bloom(x,view.Top+145,Fx.Tex.Soft,0xfff1a8,big ? .55f : .38f,1300,big ? 420 : 300,.42f,1.08f,Under-310);
             Fx.Shockwave(World,x,y,0xffd23c,big ? 2.4f : 1.7f,.9f);
             Fx.ElementBurst(World,x,y,"energy",big ? .9f : .6f);
             Shed(x,y,big ? 10 : 6,380,620,Sparks,false);
@@ -142,8 +145,14 @@ namespace Drakepg
         {
             CrystalBurst(x,y,big ? 1.5f : 1.1f);
             int n = 0;
-            for (float sx = x-50; n < (big ? 7 : 4); sx += big ? 62 : 48, n++) IceSpike(sx+Random.Range(-10f,10f),n*.035f,big ? 1.5f : 1.15f);
-            Bloom(x,Ground-10,Fx.Tex.Soft,0xcfeeff,.5f,big ? 620 : 380,big ? 70 : 46,.8f,1.1f,Design.Depth(Ground)-300);
+            // Along the pack: out from the hero from just in front of the one struck.
+            float floor = hitFloor;
+            for (float sx = -50; n < (big ? 7 : 4); sx += big ? 62 : 48, n++)
+            {
+                var at = new Vector2(x,floor)+hitOut*sx;
+                IceSpike(at.x+Random.Range(-10f,10f),n*.035f,big ? 1.5f : 1.15f,at.y);
+            }
+            Bloom(x,floor-10,Fx.Tex.Soft,0xcfeeff,.5f,big ? 620 : 380,big ? 70 : 46,.8f,1.1f,Under-300);
             Shed(x,y,big ? 12 : 7,360,600,Ice,false);
             Sfx.Play("freeze",big ? .9f : 1.05f);
         }
@@ -169,14 +178,14 @@ namespace Drakepg
             Bloom(x,y,Fx.Tex.Soft,0xffffff,.85f,140*size,140*size,.2f,1.4f,Fx.OrderFx+8);
         }
 
-        void IceSpike(float x,float delay,float size)
+        void IceSpike(float x,float delay,float size,float floor)
         {
             Anim.After(delay,() =>
             {
                 if (World == null) return;
                 var root = new GameObject("ice spike").transform;
                 root.SetParent(World,false);
-                root.position = Design.World(x,Ground+4);
+                root.position = Design.World(x,floor+4);
                 Piece(root,"spike",0xffffff,0,-40*size,size*Random.Range(.9f,1.2f),size,0);
                 root.localRotation = Quaternion.Euler(0,0,Random.Range(-12f,12f));
                 root.localScale = new Vector3(1,0,1);
@@ -204,8 +213,8 @@ namespace Drakepg
                     {
                         // A dead monster's thorns fly on to the one behind; its hit follows as its own Burst.
                         var behind = Behind(e);
-                        float tx = behind != null ? behind.X : x+180;
-                        for (int i = 0; i < 4; i++) FlyingThorn(x,y+Random.Range(-30f,30f),tx,Ground-80+Random.Range(-30f,30f),i*.03f);
+                        var to = behind != null ? FloorOf(behind) : new Vector2(x,hitFloor)+hitOut*180;
+                        for (int i = 0; i < 4; i++) FlyingThorn(x,y+Random.Range(-30f,30f),to.x,to.y-80+Random.Range(-30f,30f),i*.03f);
                         Sfx.Play("rip",1.2f);
                         return true;
                     }
@@ -217,14 +226,14 @@ namespace Drakepg
                     Fx.Shockwave(World,x,y,0x8ade5e,1.5f,.8f);
                     Shed(x,y,7,260,560,Leaves);
                     HitBody(a,e,amount);
-                    GameRoot.I.Kick(4,-1);
+                    KickAlong(4,-1);
                     Sfx.Play("rip");
                     Damage(HudX(x),HudY(y),amount,false,false,2,false,Thorn);
                     return true;
                 case Effect.Bolt:
                 {
-                    float head = Ground-(a?.Fig.TopY ?? 150)-e.Height;
-                    SkyBolt(x,head+20);
+                    float head = hitFloor-(a?.Fig.TopY ?? 150)-e.Height;
+                    SkyBolt(x,head+20,hitFloor);
                     lastBolt = new Vector2(x,y);
                     HitBody(a,e,amount);
                     Fx.HitSparks(World,x,y,false,true,Sparks);
@@ -254,10 +263,13 @@ namespace Drakepg
                     CrystalBurst(x,y,1.3f);
                     foreach (var other in Run.Pack)
                         if (other.X > e.X && other.Visible && other.Hp > 0)
-                            FlyingShard(x,y,other.X,Ground-(actors.TryGetValue(other,out var oa) ? oa.Fig.TopY*.5f : 80),
+                        {
+                            var at = FloorOf(other);
+                            FlyingShard(x,y,at.x,at.y-(actors.TryGetValue(other,out var oa) ? oa.Fig.TopY*.5f : 80),
                                 Mathf.Min(.25f,(other.X-e.X)/2600));
+                        }
                     Shed(x,y,10,420,520,Ice,false);
-                    GameRoot.I.Kick(5,-1);
+                    KickAlong(5,-1);
                     Sfx.Play("shatter",1.1f);
                     return true;
             }
@@ -322,9 +334,9 @@ namespace Drakepg
         }
 
         /// <summary>A lightning bolt from above the stage down onto (x, y): a glow column, three jagged legs, a flicker.</summary>
-        void SkyBolt(float x,float y)
+        void SkyBolt(float x,float y,float floor)
         {
-            const float top = -220;
+            float top = SideView ? -220 : view.Top-95;
             var root = new GameObject("sky bolt").transform;
             root.SetParent(World,false);
             root.position = Design.World(x,top);
@@ -342,8 +354,8 @@ namespace Drakepg
             }
             Glow(root,Fx.Tex.Soft,0,length*.5f,0xffe27a,.55f,90,length,Fx.OrderFx+2);
             Bloom(x,y,Fx.Tex.Soft,0xffffff,.95f,170,170,.18f,1.5f,Fx.OrderFx+8);
-            Bloom(x,Ground-6,Fx.Tex.Soft,0xffd23c,.6f,320,40,.45f,1.1f,Design.Depth(Ground)-300);
-            Bloom(x,top+120,Fx.Tex.Soft,0xfff6c8,.4f,520,220,.35f,1.1f,Design.Depth(Ground)-310);
+            Bloom(x,floor-6,Fx.Tex.Soft,0xffd23c,.6f,320,40,.45f,1.1f,Under-300);
+            Bloom(x,top+120,Fx.Tex.Soft,0xfff6c8,.4f,520,220,.35f,1.1f,Under-310);
             Flicker(root,.26f);
         }
 
@@ -465,7 +477,7 @@ namespace Drakepg
             bool chilled = e.Chill > 0 || frozen;
             if (chilled && m.Frost == null)
             {
-                m.Frost = Glow(World,Fx.Tex.Soft,0,0,0xbfe8ff,.5f,64,64,Design.Depth(Ground)-280);
+                m.Frost = Glow(World,Fx.Tex.Soft,0,0,0xbfe8ff,.5f,64,64,Under-280);
                 m.Rime = Glow(World,Fx.Tex.Soft,0,0,0xd8f2ff,.3f,64,64,Fx.OrderFx-2);
             }
             if (m.Frost != null)

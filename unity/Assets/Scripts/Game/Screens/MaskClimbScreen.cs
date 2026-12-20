@@ -103,6 +103,8 @@ namespace Drakepg
             // The floor's twist, small, all floor long.
             twistLine = Ui.Text(Root,1196,81,ClimbBook.TwistName(Run.CurrentTwist),14,Brass,false,1,.5f,stroke:true);
             new UiButton(Root,1238,40,"II",Pause,50,46,18);
+            // Four ways to see the fight, F1 to F4.
+            ViewButtons();
             // The swing meter rides on the attacker, under its health bar (Sync places it).
             wind = Ui.Rect(bars,0,0,94,9,Design.Hex(0x0a0d14,.92f),4);
             zone = Ui.Rect(wind,1,1,0,7,Brass,3);
@@ -423,6 +425,7 @@ namespace Drakepg
                 else if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) Choose(Run.Worn[2]);
             }
             if (paused || overlay != null) return;
+            ViewKeys(keys);
 #if UNITY_EDITOR || DRAKEPG_SELFTEST
             ClimbBenchmark.BeginTick();
 #endif
@@ -472,6 +475,11 @@ namespace Drakepg
             slideTime = arriving = 0;
             hover = -1;
             shownWave = shownKills = shownSecond = shownCount = -1;
+            // The monsters of the floor before are gone; the upward view climbs to the next floor.
+            var gone = new System.Collections.Generic.List<Foe>();
+            foreach (var e in spots.Keys) if (!Run.Pack.Contains(e)) gone.Add(e);
+            foreach (var e in gone) spots.Remove(e);
+            view.Climb();
             Sync(0);
         }
 

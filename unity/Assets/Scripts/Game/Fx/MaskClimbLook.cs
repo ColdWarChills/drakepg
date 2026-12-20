@@ -112,20 +112,24 @@ namespace Drakepg
         {
             float cx = Edge / 2, wide = Edge + 600;
             var top = Design.Hex(0x1b1e2a);
-            Backdrop.Rect(world, cx, (LedgeTop + LedgeLip) / 2, wide, LedgeLip - LedgeTop, top, LedgeOrder);
+            // Every piece is kept, so the other views can hide the ledge.
+            var keep = sideGround;
+            keep.Add(Backdrop.Rect(world, cx, (LedgeTop + LedgeLip) / 2, wide, LedgeLip - LedgeTop, top, LedgeOrder));
             // Fade the back edge into the room.
             for (int i = 1; i <= 4; i++)
-                Backdrop.Rect(world, cx, LedgeTop - 5 * i + 2.5f, wide, 5, Design.Hex(0x1b1e2a, .8f - .19f * i), LedgeOrder);
-            Backdrop.Rect(world, cx, (LedgeLip + LedgeBottom) / 2, wide, LedgeBottom - LedgeLip, Design.Hex(0x0d0f16), LedgeOrder + 1);
-            Backdrop.Rect(world, cx, LedgeLip, wide, 3, Design.Hex(0x6a6c82), LedgeOrder + 2);
-            Backdrop.Rect(world, cx, LedgeLip + 3, wide, 3, Design.Hex(0x05060a), LedgeOrder + 2);
+                keep.Add(Backdrop.Rect(world, cx, LedgeTop - 5 * i + 2.5f, wide, 5, Design.Hex(0x1b1e2a, .8f - .19f * i), LedgeOrder));
+            keep.Add(Backdrop.Rect(world, cx, (LedgeLip + LedgeBottom) / 2, wide, LedgeBottom - LedgeLip, Design.Hex(0x0d0f16), LedgeOrder + 1));
+            keep.Add(Backdrop.Rect(world, cx, LedgeLip, wide, 3, Design.Hex(0x6a6c82), LedgeOrder + 2));
+            keep.Add(Backdrop.Rect(world, cx, LedgeLip + 3, wide, 3, Design.Hex(0x05060a), LedgeOrder + 2));
             for (float x = -140; x < Edge + 300; x += 170)
-                Backdrop.Rect(world, x, (LedgeLip + LedgeBottom) / 2 + 3, 3, LedgeBottom - LedgeLip - 6, Design.Hex(0x06070b), LedgeOrder + 2);
+                keep.Add(Backdrop.Rect(world, x, (LedgeLip + LedgeBottom) / 2 + 3, 3, LedgeBottom - LedgeLip - 6, Design.Hex(0x06070b), LedgeOrder + 2));
             // A warm pool of stage light on the slab where the fight happens.
             var pool = Fx.Image(world, Fx.Tex.Soft, 720, Ground - 16, 0xffc58a, .13f, 1, true, LedgeOrder + 3);
             Stretch(pool, 1500, 70);
             var rim = Fx.Image(world, Fx.Tex.Soft, 720, LedgeLip, 0xffd9a8, .10f, 1, true, LedgeOrder + 3);
             Stretch(rim, 1700, 16);
+            keep.Add(pool);
+            keep.Add(rim);
         }
 
         /// <summary>A dark contact shadow on the ledge, w design px wide.</summary>

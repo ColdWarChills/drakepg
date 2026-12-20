@@ -90,7 +90,7 @@ namespace Drakepg
             var trail = new GameObject("Mask shot trail").transform;
             trail.SetParent(World,false);
             look.Trail = trail;
-            look.Floor = Glow(trail,Fx.Tex.Soft,0,0,tint,0,ally ? 120 : 200+40*s.Size,ally ? 16 : 24+4*s.Size,Design.Depth(Ground)-300);
+            look.Floor = Glow(trail,Fx.Tex.Soft,0,0,tint,0,ally ? 120 : 200+40*s.Size,ally ? 16 : 24+4*s.Size,Under-300);
             for (int i = 0; i < Echoes; i++)
             {
                 float k = 1-i/(float)Echoes;
@@ -121,7 +121,7 @@ namespace Drakepg
         }
 
         /// <summary>After the shot is moved for this frame: the afterimages, the floor light, shreds and the Fireball follow.</summary>
-        void Placed(Bolt b)
+        void Placed(Bolt b,float floor)
         {
             var look = b.Look;
             if (look == null || b.Art == null) return;
@@ -152,20 +152,20 @@ namespace Drakepg
                     echo.transform.position = Design.World(p.x,p.y);
                 }
             }
-            float high = Mathf.Clamp01((Ground-at.y)/260);
-            look.Floor.transform.position = Design.World(at.x,Ground-5);
+            float high = Mathf.Clamp01((floor-at.y)/260);
+            look.Floor.transform.position = Design.World(at.x,floor-5);
             var c = look.Floor.color;
             c.a = .4f*(1-.6f*high);
             look.Floor.color = c;
             if (look.ShedEvery > 0 && look.Travel >= look.ShedEvery)
             {
                 look.Travel -= look.ShedEvery;
-                Shed(at.x-18,at.y,1,-90,60,look.Bits);
+                Shed(at.x-18,at.y,1,-90,60,look.Bits,true,floor);
             }
-            if (look.Ball != null) FollowBall(look,at);
+            if (look.Ball != null) FollowBall(look,at,floor);
         }
 
-        void FollowBall(ShotLook look,Vector2 at)
+        void FollowBall(ShotLook look,Vector2 at,float floor)
         {
             var panel = look.Ball;
             if (!panel.Alive) return;
@@ -175,7 +175,7 @@ namespace Drakepg
             // The ball's core sits on the shot; the rest of its card hangs round it.
             var core = FxLab.Project(BlockEffects.FireballCore(time));
             var target = new Vector2(at.x-core.x*BallK,at.y+core.y*BallK);
-            float below = (Ground-target.y)/BallK;
+            float below = (floor-target.y)/BallK;
             panel.FloorY = FxLab.FloorFor(below);
             panel.View = new Vector4(-.95f,Mathf.Min(-.5f,-below-.3f),.95f,.62f);
             panel.Place(target,BallK);
@@ -283,10 +283,10 @@ namespace Drakepg
         {
             Fx.Explosion(World,x,y,new long[] { 0xc8141e,0xff5a1e,0xffb347,0xfff0b0 });
             Fx.Shockwave(World,x,y,0xff3a2a,big ? 2.9f : 2f,.6f);
-            Fx.Shockwave(World,x,Ground-8,0xff9a3a,big ? 3.8f : 2.6f,.2f);
+            Fx.Shockwave(World,x,hitFloor-8,0xff9a3a,big ? 3.8f : 2.6f,.2f);
             Bloom(x,y,Fx.Tex.Soft,0xffffff,.9f,big ? 220 : 150,big ? 220 : 150,.2f,1.5f,Fx.OrderFx+8);
             Bloom(x,y,Fx.Tex.Soft,0xff4a1a,.75f,big ? 620 : 400,big ? 420 : 280,.55f,1.2f,Fx.OrderFx-3);
-            Bloom(x,Ground-6,Fx.Tex.Soft,0xff5a1e,.6f,big ? 700 : 420,big ? 70 : 46,.9f,1.1f,Design.Depth(Ground)-300);
+            Bloom(x,hitFloor-6,Fx.Tex.Soft,0xff5a1e,.6f,big ? 700 : 420,big ? 70 : 46,.9f,1.1f,Under-300);
             if (big) Fx.PaperEmbers(World,x,y);
             Fx.ElementBurst(World,x,y,"fire",big ? 1 : .7f);
             Shed(x,y,big ? 16 : 8,420,760,Embers);
@@ -301,17 +301,21 @@ namespace Drakepg
                 foreach (var e in Run.Pack)
                 {
                     if (!e.Visible || e.Hp <= 0) continue;
-                    Spear(e.X+Random.Range(-14f,14f),n*.05f,true);
+                    var under = FloorOf(e);
+                    Spear(under.x+Random.Range(-14f,14f),n*.05f,true,under.y);
                     if (++n >= 5) break;
                 }
-                Bloom(Mathf.Clamp(x+200,600,1300),40,Fx.Tex.Soft,0x62dcff,.35f,1100,300,.55f,1.1f,Design.Depth(Ground)-310);
+                if (SideView) Bloom(Mathf.Clamp(x+200,600,1300),40,Fx.Tex.Soft,0x62dcff,.35f,1100,300,.55f,1.1f,Under-310);
+                else Bloom(x,view.Top+165,Fx.Tex.Soft,0x62dcff,.35f,1100,300,.55f,1.1f,Under-310);
             }
-            for (int i = n; i < (big ? 3 : 2); i++) Spear(x+(i-.5f)*52+Random.Range(-10f,10f),.03f+i*.05f,big);
+            for (int i = n; i < (big ? 3 : 2); i++) Spear(x+(i-.5f)*52+Random.Range(-10f,10f),.03f+i*.05f,big,hitFloor);
             Sfx.Play("gust",big ? .9f : 1.05f);
         }
 
-        void Spear(float x,float delay,bool big)
+        void Spear(float x,float delay,bool big,float floor)
         {
+            // From above the top of the screen in every view.
+            float top = SideView ? -180 : view.Top-55;
             Anim.After(delay,() =>
             {
                 if (World == null) return;
@@ -325,8 +329,7 @@ namespace Drakepg
                 Glow(root,Fx.Tex.Streak,-70,0,0xffffff,.9f,150,6,Fx.OrderFx+2);
                 Glow(root,Fx.Tex.Soft,-6,0,0x62dcff,.75f,90,46,Fx.OrderFx);
                 Piece(root,"ranger_arrow",0xffffff,0,0,1.12f,1.12f,4);
-                const float top = -180;
-                float land = Ground-26;
+                float land = floor-26;
                 root.position = Design.World(x,top);
                 Anim.Float(0,1,.17f,u =>
                 {
@@ -335,12 +338,12 @@ namespace Drakepg
                 {
                     if (root != null) Object.Destroy(root.gameObject);
                     if (World == null) return;
-                    Bloom(x,Ground-170,Fx.Tex.Soft,0x48d2ff,.75f,74,420,.32f,1.15f,Fx.OrderFx-3);
-                    Bloom(x,Ground-160,Fx.Tex.Soft,0xffffff,.9f,22,360,.2f,1.05f,Fx.OrderFx-2);
-                    Fx.Shockwave(World,x,Ground-6,0x9ff0ff,big ? 1.5f : 1.1f,.25f);
-                    Fx.HitSparks(World,x,Ground-30,false,false,Ice);
-                    Fx.Dust(World,x,Ground,2);
-                    Shed(x,Ground-20,3,0,420,Ice,false);
+                    Bloom(x,floor-170,Fx.Tex.Soft,0x48d2ff,.75f,74,420,.32f,1.15f,Fx.OrderFx-3);
+                    Bloom(x,floor-160,Fx.Tex.Soft,0xffffff,.9f,22,360,.2f,1.05f,Fx.OrderFx-2);
+                    Fx.Shockwave(World,x,floor-6,0x9ff0ff,big ? 1.5f : 1.1f,.25f);
+                    Fx.HitSparks(World,x,floor-30,false,false,Ice);
+                    Fx.Dust(World,x,floor,2);
+                    Shed(x,floor-20,3,0,420,Ice,false,floor);
                     GameRoot.I?.Kick(0,big ? 2.5f : 1.5f);
                 });
             });
@@ -348,30 +351,42 @@ namespace Drakepg
 
         void SigilPayoff(float x,bool big)
         {
-            float sum = x;
+            float sum = x, floor = hitFloor, cx;
             int n = 1;
-            foreach (var e in Run.Pack) if (e.Visible && e.Hp > 0) { sum += e.X; n++; }
-            float cx = Mathf.Clamp(sum/n,Front+120,1380);
+            if (SideView)
+            {
+                foreach (var e in Run.Pack) if (e.Visible && e.Hp > 0) { sum += e.X; n++; }
+                cx = Mathf.Clamp(sum/n,Front+120,1380);
+                floor = Ground;
+            }
+            else
+            {
+                // Under the middle of the pack on the screen.
+                foreach (var e in Run.Pack) if (e.Visible && e.Hp > 0) { var p = FloorOf(e); sum += p.x; floor += p.y; n++; }
+                cx = sum/n;
+                floor /= n;
+            }
             float w = big ? 640 : 400;
-            int under = Design.Depth(Ground)-300;
+            int under = Under-300;
             FinishArt();
             if (sigilSprite != null)
             {
-                Circle(cx,Ground-6,w,.3f,0xa070ff,.95f,big ? 1f : .75f,under,50);
-                Circle(cx,Ground-150-(big ? 40 : 0),w*.72f,1,0x9a6bff,.5f,big ? .9f : .65f,under-10,-35);
+                Circle(cx,floor-6,w,.3f,0xa070ff,.95f,big ? 1f : .75f,under,50);
+                Circle(cx,floor-150-(big ? 40 : 0),w*.72f,1,0x9a6bff,.5f,big ? .9f : .65f,under-10,-35);
             }
-            Bloom(cx,Ground-130,Fx.Tex.Soft,0xffffff,.75f,big ? 230 : 160,big ? 230 : 160,.26f,1.35f,Fx.OrderFx-2);
-            Bloom(cx,Ground-120,Fx.Tex.Soft,0x8a52ff,.6f,w*1.3f,w*.8f,.7f,1.1f,under-20);
-            for (int i = 0; i < (big ? 8 : 4); i++) Mist(cx,i);
+            Bloom(cx,floor-130,Fx.Tex.Soft,0xffffff,.75f,big ? 230 : 160,big ? 230 : 160,.26f,1.35f,Fx.OrderFx-2);
+            Bloom(cx,floor-120,Fx.Tex.Soft,0x8a52ff,.6f,w*1.3f,w*.8f,.7f,1.1f,under-20);
+            for (int i = 0; i < (big ? 8 : 4); i++) Mist(cx,floor,i);
             int souls = 0;
             foreach (var e in Run.Pack)
             {
                 if (!e.Visible || e.Hp <= 0) continue;
-                Wisp(e.X+Random.Range(-20f,20f),Ground-70,Random.Range(0,.15f));
+                var at = FloorOf(e);
+                Wisp(at.x+Random.Range(-20f,20f),at.y-70,Random.Range(0,.15f));
                 if (++souls >= (big ? 5 : 2)) break;
             }
-            for (int i = 0; i < (big ? 4 : 2); i++) Wisp(cx+Random.Range(-w*.4f,w*.4f),Ground-20,Random.Range(0,.3f));
-            Shed(cx,Ground-80,big ? 10 : 5,0,520,Souls);
+            for (int i = 0; i < (big ? 4 : 2); i++) Wisp(cx+Random.Range(-w*.4f,w*.4f),floor-20,Random.Range(0,.3f));
+            Shed(cx,floor-80,big ? 10 : 5,0,520,Souls,true,floor);
             Sfx.Play("void",big ? .85f : 1);
         }
 
@@ -402,18 +417,18 @@ namespace Drakepg
             },Ease.Linear).OnComplete(() => { if (plane != null) Object.Destroy(plane.gameObject); });
         }
 
-        void Mist(float x,int i)
+        void Mist(float x,float floor,int i)
         {
             int side = i%2 == 0 ? 1 : -1;
             float reach = Random.Range(180f,320f)*side, x0 = x+Random.Range(-60f,60f);
-            var r = Glow(World,Fx.Tex.Soft,0,0,0x8a6cff,0,160,46,Design.Depth(Ground)-290);
+            var r = Glow(World,Fx.Tex.Soft,0,0,0x8a6cff,0,160,46,Under-290);
             var t = r.transform;
             var start = t.localScale;
             Anim.Float(0,1,Random.Range(.8f,1.1f),u =>
             {
                 if (r == null) return;
                 float k = 1+.7f*u;
-                t.position = Design.World(x0+reach*(1-(1-u)*(1-u)),Ground-12-10*u);
+                t.position = Design.World(x0+reach*(1-(1-u)*(1-u)),floor-12-10*u);
                 t.localScale = new Vector3(start.x*k,start.y*(1+.3f*u),1);
                 r.color = Design.Hex(0x8a6cff,.34f*Mathf.Min(1,u*6)*(1-u));
             },Ease.Linear).OnComplete(() => { if (r != null) Object.Destroy(r.gameObject); });
@@ -447,7 +462,7 @@ namespace Drakepg
             const float side = 330;
             var at = MaskAt(kind);
             float x = at.x, y = at.y;
-            int order = Design.Depth(Ground)-400;
+            int order = Under-400;
             var glow = Glow(World,Fx.Tex.Soft,0,0,Tints[kind],0,side*1.6f,side*1.4f,order-2);
             glow.transform.position = Design.World(x,y);
             var rim = GhostPart(ghostSprites[kind],Fx.FillAdditiveMaterial,x,y,order-1);

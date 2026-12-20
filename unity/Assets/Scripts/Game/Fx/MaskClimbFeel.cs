@@ -76,8 +76,10 @@ namespace Drakepg
         /// `count` pieces thrown from (x, y): `push` px/s along x (the blow's way), `lift` px/s up. Paper flutters as
         /// it falls and lies flat; grit bounces harder and stops sooner.
         /// </summary>
-        void Shed(float x,float y,int count,float push,float lift,long[] colors = null,bool paper = true)
+        void Shed(float x,float y,int count,float push,float lift,long[] colors = null,bool paper = true,float floor = float.NaN)
         {
+            // Pushed out along the blow's way (side: to the right); they settle on the floor under the hit.
+            if (float.IsNaN(floor)) floor = hitFloor;
             if (bitRoot == null)
             {
                 bitRoot = new GameObject("Climb debris").transform;
@@ -94,20 +96,21 @@ namespace Drakepg
                     go.transform.SetParent(bitRoot,false);
                     b = new Bit { R = go.AddComponent<SpriteRenderer>() };
                     b.R.sharedMaterial = Fx.AlphaMaterial;
-                    b.R.sortingOrder = Design.Depth(Ground)+40;
                     bits.Add(b);
                 }
                 else b = bits[nextBit++ % MaxBits];
                 b.Paper = paper;
+                b.R.sortingOrder = view.BitOrder(floor);
                 b.R.sprite = paper ? Fx.BlockArt(Scraps[Random.Range(0,3)]) : Fx.Get(Fx.Tex.Rock);
                 Fx.BindTexture(b.R);
                 b.R.color = Design.Hex(colors[Random.Range(0,colors.Length)]);
                 b.R.enabled = true;
                 b.P = new Vector2(x+Random.Range(-16f,16f),y+Random.Range(-22f,22f));
-                b.V = new Vector2(push*Random.Range(.25f,1.15f)+Random.Range(-90f,90f),-lift*Random.Range(.45f,1.1f));
+                float along = push*Random.Range(.25f,1.15f), jitter = Random.Range(-90f,90f), up = -lift*Random.Range(.45f,1.1f);
+                b.V = new Vector2(hitOut.x*along+jitter,hitOut.y*along+up);
                 b.Spin = Random.Range(-760f,760f);
                 b.Angle = Random.Range(0,360f);
-                b.Floor = Ground-Random.Range(0f,30f);
+                b.Floor = floor-Random.Range(0f,30f);
                 b.Size = paper ? Random.Range(.5f,.95f) : Random.Range(.35f,.7f);
                 b.Seed = Random.Range(0,10f);
                 b.Squash = b.Rest = 0;

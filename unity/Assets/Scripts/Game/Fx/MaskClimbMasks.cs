@@ -39,10 +39,11 @@ namespace Drakepg
         {
             // Top to bottom in the order worn (Ranger, Fire, Necromancer for the starters), the middle one a little forward.
             // The hero stands behind them.
-            var homes = new[] { new Vector2(208,Ground-334), new Vector2(220,Ground-202), new Vector2(208,Ground-70) };
-            int order = Design.Depth(Ground)+60;
+            // The view says where (side: these three, ApplyView moves them for the others).
             for (int slot = 0; slot < 3; slot++)
             {
+                var homes = new[] { view.MaskHome(0), view.MaskHome(1), view.MaskHome(2) };
+                int order = view.MaskOrder(slot);
                 int k = Run.Worn[slot];
                 var root = new GameObject("Front mask "+k).transform;
                 root.SetParent(World,false);
@@ -70,7 +71,7 @@ namespace Drakepg
             aimRing.style.display = DisplayStyle.None;
             for (int i = 0; i < soulPips.Length && masks[Dead] != null; i++)
             {
-                var pip = Glow(masks[Dead].Root,Fx.Tex.Soft,0,0,0xe2d6ff,0,22,22,order+4);
+                var pip = Glow(masks[Dead].Root,Fx.Tex.Soft,0,0,0xe2d6ff,0,22,22,view.MaskOrder(0)+4);
                 pip.enabled = false;
                 soulPips[i] = pip;
             }
@@ -106,10 +107,18 @@ namespace Drakepg
         }
 
         /// <summary>Where a mask is drawn this frame, in design px.</summary>
-        Vector2 MaskAt(int kind) => kind >= 0 && kind < Kinds && masks[kind] != null ? masks[kind].At : new Vector2(HandX,Ground-118);
+        Vector2 MaskAt(int kind) => kind >= 0 && kind < Kinds && masks[kind] != null ? masks[kind].At :
+            SideView ? new Vector2(HandX,Ground-118) : view.Hero+new Vector2(0,-118);
 
-        /// <summary>Where a mask's shot starts: just in front of it.</summary>
-        Vector2 MuzzleOf(int kind) => MaskAt(kind)+new Vector2(MaskSide*.42f,0);
+        /// <summary>Where a mask's shot starts: just in front of it (the other views: on its side toward the monster).</summary>
+        Vector2 MuzzleOf(int kind,Foe toward = null)
+        {
+            if (SideView) return MaskAt(kind)+new Vector2(MaskSide*.42f,0);
+            var at = MaskAt(kind);
+            var target = toward != null ? FloorOf(toward)+new Vector2(0,-118) : at+view.Out(Front,default)*100;
+            var d = target-at;
+            return at+(d.sqrMagnitude > 1 ? d.normalized : Vector2.right)*MaskSide*.42f;
+        }
 
         void FireMask(int kind,int size)
         {
@@ -159,6 +168,7 @@ namespace Drakepg
             if (m == null) return;
             m.Kick.Speed -= 700;
             m.Tilt.Speed -= 900;
+            hitFloor = view.MaskFloor(Mathf.Max(0,SlotOf(kind)));
             Fx.Shockwave(World,m.At.x,m.At.y,0xff6b5a,1.2f,.6f);
             Shed(m.At.x,m.At.y,12,360,620);
             GameRoot.I.Kick(-11,3);
@@ -262,7 +272,7 @@ namespace Drakepg
             aimU = Mathf.Clamp01(e.Rushing ? e.Stride : e.SwingProgress/Windup);
             // A ring closes on the mask the monster goes for; it tightens and brightens as the hit comes.
             var m = masks[aimed];
-            float d = Zoom*MaskSide*Mathf.Lerp(2.1f,1.18f,aimU*aimU);
+            float d = view.Zoom*MaskSide*Mathf.Lerp(2.1f,1.18f,aimU*aimU);
             float late = Mathf.Clamp01((aimU-.75f)/.25f);
             float beat = .5f+.5f*Mathf.Sin(maskClock*26);
             aimRing.style.width = aimRing.style.height = d;
