@@ -887,6 +887,8 @@ namespace Drakepg.EditorTools
                 var row=(System.Collections.Generic.List<MaskClimb.Tile>)typeof(MaskClimb).GetField("row",flags).GetValue(s.Run);
                 row.Clear();
                 foreach (int k in new[] { 0,2,2,1,1,1,0 }) row.Add(new MaskClimb.Tile(k));
+                // The last Ranger carries a Fire gift (its badge over the face).
+                var gifted=row[6]; gifted.Gift=1<<1; row[6]=gifted;
                 typeof(MaskClimbScreen).GetField("shownCount",flags).SetValue(s,-1);
                 typeof(MaskClimbScreen).GetField("hover",flags).SetValue(s,3);
                 yield return Frames(3);

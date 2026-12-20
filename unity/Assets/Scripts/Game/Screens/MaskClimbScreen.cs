@@ -420,9 +420,11 @@ namespace Drakepg
                 bool smash = gold && n > 1;
                 bool hot = hover >= first && hover < first+n;
                 cards[i].Kind=t.Kind;
-                liftY[i]=smash ? -8 : hot || (opening && i==2) ? -5 : 0;
+                // The lesson's pick: tile 2 in the dark bar; on paper the whole piece holding it, so a pair never steps.
+                bool lesson = opening && (PaperLook ? first <= 2 && 2 < first+n : i==2);
+                liftY[i]=smash ? -8 : hot || lesson ? -5 : 0;
                 tile.style.translate=new Translate(offsetX[i],liftY[i]);
-                bool accent = smash || (opening && i == 2);
+                bool accent = smash || lesson;
                 if (PaperLook) PaperTile(i,first,n,t.Kind,hot,accent);
                 else
                 {

@@ -60,7 +60,6 @@ namespace Drakepg
             Show(nextPiece, on);
             Show(nextFace, on);
             nextWord.style.color = on ? tone.Ink : Muted;
-            Fonts.Heavy(nextWord);
             draw.style.backgroundColor = on ? tone.Accent : Brass;
             for (int i = 0; i < Slots; i++)
             {
@@ -117,7 +116,8 @@ namespace Drakepg
             var tile = tiles[i];
             tile.style.backgroundColor = Color.clear;
             Ui.Border(tile, 0, Color.clear);
-            pieces[i].Set(kind, first == i, i == first + n - 1, n > 1 && n == BestOf[kind], accent ? 4.5f : hot ? 3.4f : 2);
+            // State is the rim: its own dark hue at rest, near-black ink under the pointer, thick ink when it would smash or the lesson points at it.
+            pieces[i].Set(kind, first == i, i == first + n - 1, n > 1 && n == BestOf[kind], accent ? 5.5f : hot ? 3.5f : 2, accent || hot);
             faces[i].Kind = kind;
         }
 
@@ -295,7 +295,8 @@ namespace Drakepg
         const float Bleed = 4.5f;
 
         int kind;
-        bool capL = true, capR = true, best;
+        bool capL = true, capR = true, best, ink;
+        static readonly Color StateInk = Design.Hex(0x170d05);
         float rim = 2;
         readonly List<Vector2> top = new List<Vector2>(), right = new List<Vector2>(), bottom = new List<Vector2>(), left = new List<Vector2>();
 
@@ -315,10 +316,10 @@ namespace Drakepg
             set { if (kind != value) { kind = value; MarkDirtyRepaint(); } }
         }
 
-        public void Set(int type, bool leftCap, bool rightCap, bool atBest, float rimWidth)
+        public void Set(int type, bool leftCap, bool rightCap, bool atBest, float rimWidth, bool inked = false)
         {
-            if (type == kind && leftCap == capL && rightCap == capR && atBest == best && rimWidth == rim) return;
-            kind = type; capL = leftCap; capR = rightCap; best = atBest; rim = rimWidth;
+            if (type == kind && leftCap == capL && rightCap == capR && atBest == best && rimWidth == rim && inked == ink) return;
+            kind = type; capL = leftCap; capR = rightCap; best = atBest; rim = rimWidth; ink = inked;
             MarkDirtyRepaint();
         }
 
@@ -435,7 +436,7 @@ namespace Drakepg
             p.ClosePath();
             p.Fill();
             // Its edge: top and bottom always, a side only where the piece ends.
-            p.strokeColor = Rim(kind);
+            p.strokeColor = ink ? StateInk : Rim(kind);
             p.lineWidth = rim;
             p.lineJoin = LineJoin.Round;
             p.lineCap = LineCap.Round;
