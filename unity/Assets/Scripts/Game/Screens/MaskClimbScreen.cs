@@ -102,15 +102,16 @@ namespace Drakepg
             });
         }
 
-        const float FocusWidth = 220;
+        const float FocusWidth = 150;
 
         void Header()
         {
-            // Health is on each mask now; the corner keeps only the slow-time meter.
-            var slow = slowBox = Ui.Rect(Root,20,16,300,30,Design.Hex(0x080b12,.66f),9);
-            slowWord = Ui.Text(slow,14,15,"SLOW",13,Muted,true,0,.5f);
-            slowTrack = Ui.Rect(slow,66,12,FocusWidth,6,Design.Hex(0x1d3236),3);
-            focus = Ui.Rect(slow,66,12,FocusWidth,6,Design.Hex(0x69dbdf),3);
+            // Health is on each mask. The slow-time meter sits just above Defend, by the row, where the eyes are.
+            var slow = slowBox = Ui.Rect(Root,1009,503,236,28,Design.Hex(0x080b12,.66f),9);
+            slow.name = "climb-slow";
+            slowWord = Ui.Text(slow,12,14,"SLOW",13,Muted,true,0,.5f);
+            slowTrack = Ui.Rect(slow,72,11,FocusWidth,6,Design.Hex(0x1d3236),3);
+            focus = Ui.Rect(slow,72,11,FocusWidth,6,Design.Hex(0x69dbdf),3);
             // Floor, wave, kills and time stay small at the top right. The top centre is kept for the stamps.
             wave = Ui.Text(Root,1196,22,"",15,Brass,true,1,.5f,stroke:true);
             left = Ui.Text(Root,1196,43,"",15,Cream,true,1,.5f,stroke:true);
@@ -440,7 +441,9 @@ namespace Drakepg
                 else
                 {
                     tile.style.backgroundColor = Design.Hex(Darks[t.Kind]);
-                    Ui.Border(tile, accent || hot ? 4 : 2, accent ? Brass : hot || t.Gift!=0 ? Cream : n>1 ? Design.Hex(Tints[t.Kind]) : Design.Hex(0x3a4452));
+                    // A group at its mask's best size: a thick gold edge (the paper look's gold rim).
+                    bool atBest = n>1 && n==BestOf[t.Kind];
+                    Ui.Border(tile, accent || hot || atBest ? 4 : 2, accent ? Brass : atBest ? Design.Hex(0xffc21a) : hot || t.Gift!=0 ? Cream : n>1 ? Design.Hex(Tints[t.Kind]) : Design.Hex(0x3a4452));
                 }
                 lengths[i].text = first == i && n > 1 ? "×"+n : "";
                 int marks = 0;
@@ -566,11 +569,13 @@ namespace Drakepg
                 }
                 card.pickingMode = PickingMode.Position;
                 new ClimbMask(card,176,68,113,kind);
-                // A mask's own line: the same card, "Own line" where the level goes, the line itself as the words.
-                string tag = line ? $"{Names[kind]}    Own line" : full ? $"{Names[kind]}    Lv {MaxLevel}" : $"{Names[kind]}    Lv {lv+1}";
+                // Its job and best size, as on the chip by its health bar: top right, across from the key.
+                ClimbGlyphs.JobChip(card,352-14-ClimbGlyphs.JobChipWidth("x"+BestOf[kind],26),17,JobOf[kind],"x"+BestOf[kind],26);
+                // A mask's own line: the same card, "This climb" where the level goes, the line itself as the words.
+                string tag = line ? $"{Names[kind]}    This climb" : full ? $"{Names[kind]}    Lv {MaxLevel}" : $"{Names[kind]}    Lv {lv+1}";
                 Ui.Text(card,176,142,tag,20,paper ? PaperPiece.Rim(kind) : Design.Hex(Tints[kind]),true,.5f,.5f);
                 Title(card,176,184,line ? ClimbBook.LineNames[kind] : full ? "At its best" : ClimbBook.LevelNames[kind,lv],31,Word(full ? Muted : Cream));
-                string words = line ? ClimbBook.Signature[kind]+" This climb only." : full ? "Every level is open. Picking it changes nothing." : ClimbBook.LevelWords[kind,lv];
+                string words = line ? ClimbBook.Signature[kind] : full ? "Every level is open. Picking it changes nothing." : ClimbBook.LevelWords[kind,lv];
                 Ui.Text(card,176,236,words,20,Word(full ? Muted : Cream),false,.5f,.5f,294,align:TextAnchor.MiddleCenter);
                 if (paper) PaperUi.Button(card,176,299,"Choose",()=>Pick(index),194,48,22,PaperPiece.Fill(kind),PaperPiece.Rim(kind));
                 else new UiButton(card,176,299,"Choose",()=>Pick(index),194,48);

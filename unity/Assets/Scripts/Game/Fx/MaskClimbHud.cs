@@ -294,7 +294,7 @@ namespace Drakepg
 
         int kind;
         bool capL = true, capR = true, best, ink;
-        static readonly Color StateInk = Design.Hex(0x170d05);
+        static readonly Color StateInk = Design.Hex(0x170d05), BestGold = Design.Hex(0xf2b51c), BestInk = Design.Hex(0x6b4300);
         float rim = 2;
         readonly List<Vector2> top = new List<Vector2>(), right = new List<Vector2>(), bottom = new List<Vector2>(), left = new List<Vector2>();
 
@@ -434,8 +434,6 @@ namespace Drakepg
             p.ClosePath();
             p.Fill();
             // Its edge: top and bottom always, a side only where the piece ends.
-            p.strokeColor = ink ? StateInk : Rim(kind);
-            p.lineWidth = rim;
             p.lineJoin = LineJoin.Round;
             p.lineCap = LineCap.Round;
             void Run(List<Vector2> a, Vector2? from, Vector2? to)
@@ -446,10 +444,24 @@ namespace Drakepg
                 if (to.HasValue) p.LineTo(P(to.Value));
                 p.Stroke();
             }
-            Run(top, null, null);
-            Run(bottom, null, null);
-            if (capR) Run(right, top[top.Count - 1], bottom[0]);
-            if (capL) Run(left, bottom[bottom.Count - 1], top[0]);
+            void Edge()
+            {
+                Run(top, null, null);
+                Run(bottom, null, null);
+                if (capR) Run(right, top[top.Count - 1], bottom[0]);
+                if (capL) Run(left, bottom[bottom.Count - 1], top[0]);
+            }
+            // A group at its mask's best size (2026-12-21): a thick gold rim round the whole piece, under the state ink,
+            // so it is plain from across the screen and stays through hover and smash.
+            if (best)
+            {
+                p.strokeColor = BestGold;
+                p.lineWidth = rim + 10;
+                Edge();
+            }
+            p.strokeColor = ink ? StateInk : best ? BestInk : Rim(kind);
+            p.lineWidth = rim;
+            Edge();
             // The window for the face: the same outline, smaller, in cream.
             Outline(kind, true, true, H);
             var c = new Vector2(50, H * .5f);

@@ -37,7 +37,7 @@ namespace Drakepg
             cueRing = new ClimbBox(tray, 0, 0, 10, 10, 16);
             cueRing.style.display = DisplayStyle.None;
             cueRow = new ClimbCue(tray, ClimbCue.Sign.Arrow, "Click", tone.Accent, tone.Ink);
-            chipRing = new ClimbBox(bars, 0, 0, 40, 28, 9);
+            chipRing = new ClimbBox(bars, 0, 0, JobChipW + 12, JobChipH + 12, 10);
             chipRing.usageHints = UsageHints.DynamicTransform;
             chipRing.style.display = DisplayStyle.None;
             cueKey = new ClimbCue(bars, ClimbCue.Sign.Key, "Block!", tone.Accent, tone.Ink);

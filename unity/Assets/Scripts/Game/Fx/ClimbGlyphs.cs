@@ -9,12 +9,44 @@ namespace Drakepg
     // (Warm), never per frame. Shapes are signed distances in a -1..1 square, y up.
     internal static class ClimbGlyphs
     {
-        public enum Glyph { Flame, Skull, Snow, Ice, Thorn, Charge }
+        // Shield, Blade and Spark (2026-12-21): a mask's job (tank, physical, magic), wherever the job is shown.
+        public enum Glyph { Flame, Skull, Snow, Ice, Thorn, Charge, Shield, Blade, Spark }
 
         static Texture2D disc, rim, band;
         /// <summary>One straight brush stroke, left to right, for the charge's lane.</summary>
         public static Texture2D Band { get { Make(); return band; } }
-        static readonly Texture2D[] glyphs = new Texture2D[6];
+        static readonly Texture2D[] glyphs = new Texture2D[Enum.GetValues(typeof(Glyph)).Length];
+
+        /// <summary>The glyph of a mask's job: shield (tank), blade (physical), spark (magic).</summary>
+        public static Glyph JobGlyph(Rules.MaskClimb.Job j) =>
+            j == Rules.MaskClimb.Job.Tank ? Glyph.Shield : j == Rules.MaskClimb.Job.Physical ? Glyph.Blade : Glyph.Spark;
+
+        public static float JobChipWidth(string text, float h) => text.Length > 0 ? h + 4 + text.Length * h * .42f : h + 2;
+
+        /// <summary>A small job chip: a rounded tag in the job's colour with its glyph in cream, and `text` (a best size
+        /// such as "x2", or nothing) after it. Its top left at (x, y), `h` tall; returns the chip (its width set).</summary>
+        public static UnityEngine.UIElements.VisualElement JobChip(UnityEngine.UIElements.VisualElement parent, float x, float y,
+            Rules.MaskClimb.Job job, string text, float h, float alpha = 1)
+        {
+            float g = h - 4, w = JobChipWidth(text, h);
+            var c = Ui.Rect(parent, x, y, w, h, Design.Hex(MaskClimbScreen.JobTint(job), alpha), h * .32f, 1, Design.Hex(0xfff4dc, .9f * alpha));
+            c.pickingMode = UnityEngine.UIElements.PickingMode.Ignore;
+            var mark = new UnityEngine.UIElements.VisualElement { pickingMode = UnityEngine.UIElements.PickingMode.Ignore };
+            mark.style.position = UnityEngine.UIElements.Position.Absolute;
+            mark.style.left = text.Length > 0 ? 3 : (w - g) * .5f - 1;
+            mark.style.top = 1;
+            mark.style.width = mark.style.height = g;
+            mark.style.backgroundImage = new UnityEngine.UIElements.StyleBackground(Of(JobGlyph(job)));
+            mark.style.unityBackgroundImageTintColor = Design.Hex(0xfff4dc, alpha);
+            c.Add(mark);
+            if (text.Length > 0)
+            {
+                var l = Ui.Text(c, g + 4 + (w - g - 6) * .5f, h * .5f - 1, text, h * .7f, Design.Hex(0xfff4dc, alpha), true, .5f, .5f);
+                Fonts.Heavy(l);
+                l.pickingMode = UnityEngine.UIElements.PickingMode.Ignore;
+            }
+            return c;
+        }
         static Sprite ringThin, ringBold;
 
         public static Texture2D Disc { get { Make(); return disc; } }
@@ -49,6 +81,9 @@ namespace Drakepg
             glyphs[(int)Glyph.Ice] = Bake(S, Ice);
             glyphs[(int)Glyph.Thorn] = Bake(S, Thorn);
             glyphs[(int)Glyph.Charge] = Bake(S, Charge);
+            glyphs[(int)Glyph.Shield] = Bake(S, Shield);
+            glyphs[(int)Glyph.Blade] = Bake(S, Blade);
+            glyphs[(int)Glyph.Spark] = Bake(S, Spark);
             ringThin = Sprite.Create(BrushRing(256, .075f, 3), new Rect(0, 0, 256, 256), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
             ringBold = Sprite.Create(BrushRing(256, .13f, 7), new Rect(0, 0, 256, 256), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
             band = BrushBand(256, 48, 5);
@@ -277,6 +312,33 @@ namespace Drakepg
                 d = Mathf.Min(d, Capsule(p, new Vector2(x + .24f, 0), new Vector2(x - .22f, -.52f), .13f));
             }
             return d;
+        }
+
+        static float Shield(Vector2 p)
+        {
+            // A heater shield: a flat top, its sides curving in to a point; a groove down the middle.
+            float d = Box(p, new Vector2(0, .06f), new Vector2(.68f, .86f), .1f);
+            d = Mathf.Max(d, Mathf.Max(Circle(p, new Vector2(.75f, .45f), 1.45f), Circle(p, new Vector2(-.75f, .45f), 1.45f)));
+            return Mathf.Max(d, -Capsule(p, new Vector2(0, .66f), new Vector2(0, -.5f), .07f));
+        }
+
+        static float Blade(Vector2 p)
+        {
+            // A sword pointing up and right: a pointed blade, the cross guard, the grip and its pommel.
+            var q = Turn(p, -45);
+            float d = Mathf.Min(Rhombus(q - new Vector2(0, .32f), new Vector2(.16f, .64f)), Box(q, new Vector2(0, .1f), new Vector2(.15f, .42f), .02f));
+            d = Mathf.Min(d, Box(q, new Vector2(0, -.36f), new Vector2(.42f, .08f), .05f));
+            d = Mathf.Min(d, Box(q, new Vector2(0, -.6f), new Vector2(.08f, .2f), .03f));
+            return Mathf.Min(d, Circle(q, new Vector2(0, -.84f), .11f));
+        }
+
+        static float Spark(Vector2 p)
+        {
+            // A four-point star, a small one twinkling at its top right.
+            var c = p + new Vector2(.1f, .1f);
+            float d = Mathf.Min(Rhombus(c, new Vector2(.24f, .82f)), Rhombus(c, new Vector2(.82f, .24f)));
+            var s = p - new Vector2(.6f, .6f);
+            return Mathf.Min(d, Mathf.Min(Rhombus(s, new Vector2(.09f, .3f)), Rhombus(s, new Vector2(.3f, .09f))));
         }
     }
 }

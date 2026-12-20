@@ -20,6 +20,8 @@ namespace Drakepg
 
         /// <summary>The job's colour: Tank steel blue, Physical rust, Magic violet.</summary>
         internal static long JobTint(Job j) => j == Job.Tank ? 0x3f6f96 : j == Job.Physical ? 0xa8502a : 0x6e4cc0;
+        // The job chip by a mask's health bar: its height and width (glyph and "xN").
+        const float JobChipH = 20, JobChipW = JobChipH+4+2*JobChipH*.42f;
 
         readonly Transform[] wardShells = new Transform[Kinds];
         readonly SpriteRenderer[][] wardParts = new SpriteRenderer[Kinds][];
@@ -279,10 +281,9 @@ namespace Drakepg
                 wardShells[k] = shell;
                 wardParts[k] = parts.ToArray();
                 // The job and best size chip, left of the health bar.
-                var chip = jobChips[k] = Ui.Rect(bars,0,0,28,16,Design.Hex(JobTint(JobOf[k])),5,1,Design.Hex(0xffefd0));
+                // Its job's glyph (shield, blade, spark) and its best size.
+                var chip = jobChips[k] = ClimbGlyphs.JobChip(bars,0,0,JobOf[k],"x"+BestOf[k],JobChipH);
                 chip.usageHints = UsageHints.DynamicTransform;
-                chip.pickingMode = PickingMode.Ignore;
-                Fonts.Heavy(Ui.Text(chip,13,7,"x"+BestOf[k],12,Design.Hex(0xfff4dc),true,.5f,.5f));
             }
             if (masks[Ram] != null)
             {
@@ -318,7 +319,7 @@ namespace Drakepg
                 var chip = jobChips[k];
                 if (chip != null)
                 {
-                    chip.style.translate = new Translate(HudX(m.Home.x)-BarWidth*.5f-32,HudY(m.Home.y+MaskSide*.5f+2));
+                    chip.style.translate = new Translate(HudX(m.Home.x)-BarWidth*.5f-JobChipW-4,HudY(m.Home.y+MaskSide*.5f+2)-2);
                     chip.style.opacity = m.Shown*(1-.45f*m.Crack);
                 }
             }
