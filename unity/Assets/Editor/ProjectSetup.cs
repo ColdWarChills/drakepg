@@ -132,22 +132,35 @@ namespace Drakepg.EditorTools
         /// build (Game/SelfTest.cs, started by -selftest); the shipped build is made without it. `resultFile` gets the
         /// outcome line and any errors (a chat polls it while the editor is busy building).
         /// </summary>
-        public static void BuildWindows(string folder, bool selfTest, string resultFile = null)
+        public static void BuildWindows(string folder, bool selfTest, string resultFile = null) => BuildWindows(folder, selfTest, resultFile, "drakepg");
+
+        [MenuItem("Drakepg/Build Mask Climb (Windows)")]
+        public static void BuildMaskClimb() => BuildMaskClimb(null);
+
+        /// <summary>
+        /// The mask climb as a Windows game: Build/MaskClimb/MaskClimb.exe (git-ignored; play_climb.bat at the checkout's
+        /// root starts it). It opens on the climb's title with no start option (GameRoot.Start); -dev shows the test
+        /// switches, -oldgame opens the older game, -framelog &lt;file&gt; &lt;seconds&gt; writes frame times. The product and
+        /// company names stay drakepg (the save folder depends on them); only the exe is named for the climb.
+        /// </summary>
+        public static void BuildMaskClimb(string resultFile) => BuildWindows("Build/MaskClimb", false, resultFile, "MaskClimb");
+
+        static void BuildWindows(string folder, bool selfTest, string resultFile, string exe)
         {
             var options = new BuildPlayerOptions
             {
                 scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),
-                locationPathName = folder + "/drakepg.exe",
+                locationPathName = folder + "/" + exe + ".exe",
                 target = BuildTarget.StandaloneWindows64,
                 targetGroup = BuildTargetGroup.Standalone,
                 options = BuildOptions.None,
                 extraScriptingDefines = selfTest ? new[] { "DRAKEPG_SELFTEST" } : null,
             };
             var report = BuildPipeline.BuildPlayer(options);
-            var line = $"drakepg: Windows build {report.summary.result}, {report.summary.totalSize / 1048576f:F1} MB, {report.summary.totalTime}" +
+            var line = $"drakepg: Windows build {exe}.exe {report.summary.result}, {report.summary.totalSize / 1048576f:F1} MB, {report.summary.totalTime}" +
                        (selfTest ? " (self-test)" : "");
             Debug.Log(line);
-            var notToShip = report.summary.result == BuildResult.Succeeded ? NotToShip(folder, report) : null;
+            var notToShip = report.summary.result == BuildResult.Succeeded ? NotToShip(folder, report, exe) : null;
             if (notToShip != null) Debug.LogWarning(notToShip);
             if (resultFile != null)
             {
@@ -162,25 +175,25 @@ namespace Drakepg.EditorTools
         /// Roslyn DLLs (Assets/Plugins/Roslyn) in Managed, the test effect sheets of Resources/FxTest (CC BY, not kept), and
         /// Unity's BurstDebugInformation_DoNotShip folder beside the exe. A warning line naming them, or null when clean.
         /// </summary>
-        static string NotToShip(string folder, BuildReport report)
+        static string NotToShip(string folder, BuildReport report, string exe)
         {
             try
             {
                 var found = new System.Collections.Generic.List<string>();
-                var managed = Path.Combine(folder, "drakepg_Data", "Managed");
+                var managed = Path.Combine(folder, exe + "_Data", "Managed");
                 const string roslyn = "Assets/Plugins/Roslyn";
                 if (Directory.Exists(roslyn) && Directory.Exists(managed))
                 {
                     var dlls = Directory.GetFiles(roslyn, "*.dll").Select(Path.GetFileName)
                         .Where(n => File.Exists(Path.Combine(managed, n))).ToList();
-                    if (dlls.Count > 0) found.Add($"{dlls.Count} Roslyn DLLs in drakepg_Data/Managed ({string.Join(", ", dlls)})");
+                    if (dlls.Count > 0) found.Add($"{dlls.Count} Roslyn DLLs in {exe}_Data/Managed ({string.Join(", ", dlls)})");
                 }
                 // The report lists packed assets only when they were packed this time (an incremental build that keeps
                 // resources.assets lists none), so the built file is searched for each sheet's name as well.
                 var sheets = report.packedAssets.SelectMany(p => p.contents).Select(c => c.sourceAssetPath)
                     .Where(p => p != null && p.StartsWith("Assets/Resources/FxTest/", System.StringComparison.Ordinal)).Select(Path.GetFileName).ToList();
                 const string fxTest = "Assets/Resources/FxTest";
-                var packed = Path.Combine(folder, "drakepg_Data", "resources.assets");
+                var packed = Path.Combine(folder, exe + "_Data", "resources.assets");
                 if (Directory.Exists(fxTest) && File.Exists(packed))
                 {
                     var bytes = System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(packed));
