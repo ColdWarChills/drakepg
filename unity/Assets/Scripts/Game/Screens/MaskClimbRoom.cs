@@ -308,7 +308,8 @@ namespace Drakepg
             for (int k = 0; k < Kinds; k++)
             {
                 bool owned = P.Owns(k), on = worn.Contains(k);
-                standNotes[k].text = owned ? "" : PrizeTier(k) > 0 ? "Beat " + ClimbStore.BossName(PrizeTier(k)) : "Not won yet";
+                int price = P.MaskPrice(k);
+                standNotes[k].text = owned ? "" : PrizeTier(k) > 0 ? "Beat " + ClimbStore.BossName(PrizeTier(k)) : price > 0 ? $"Buy · {price} ink" : "Not won yet";
                 standNames[k].text = on ? Names[k] + "  ·  worn" : Names[k];
             }
             for (int i = 0; i < 3; i++)

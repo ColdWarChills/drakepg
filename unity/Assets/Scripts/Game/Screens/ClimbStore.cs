@@ -77,6 +77,8 @@ namespace Drakepg
             p.Mastery = Fit(p.Mastery, MaskClimb.Kinds, 0, ClimbGrowth.Steps);
             p.Hero = Fit(p.Hero, ClimbGrowth.Things, 0, ClimbGrowth.Steps);
             p.Deep = Fit(p.Deep, 3, 0, ClimbGrowth.MaxDepth);
+            // A climb won before depths existed was won at depth 1.
+            for (int i = 0; i < 3; i++) if (p.Wins[i] > 0) p.Deep[i] = Mathf.Max(p.Deep[i], 1);
             data.Depth = Fit(data.Depth, 3, 1, ClimbGrowth.MaxDepth);
             data.Seen ??= new System.Collections.Generic.List<int>();
             if (!data.SeenKept)

@@ -237,10 +237,14 @@ namespace Drakepg
                 can ? ink : new Color(Graphite.r, Graphite.g, Graphite.b, .55f), can ? 2 : 1.5f);
             Paint(false);
             float size = h >= 36 ? 19 : 15, pot = h >= 36 ? 24 : 18;
-            string number = can ? price.ToString() : $"{price - P.Ink} more";
+            // The price always; what is missing beside a wide button, under a small one.
+            string number = price.ToString();
+            string missing = can ? null : $"{price - P.Ink} more";
+            bool wide = w >= 150;
+            if (wide && missing != null) number += " · " + missing;
             Color words = can ? Cream : Graphite;
             // The group (verb, pot, number) sits in the middle of the button.
-            float numberW = number.Length * size * .56f, verbW = verb == null ? 0 : verb.Length * size * .56f + 10;
+            float numberW = number.Length * size * (wide && missing != null ? .47f : .56f), verbW = verb == null ? 0 : verb.Length * size * .56f + 10;
             float left = (w - (verbW + pot + 6 + numberW)) * .5f;
             if (verb != null) Ui.Text(b, left, h * .5f, verb, size, words, true, 0, .5f);
             var p = new InkPot(b, left + verbW, (h - pot) * .5f, pot);
@@ -248,6 +252,7 @@ namespace Drakepg
             var n = Ui.Text(b, left + verbW + pot + 6, h * .5f, number, size, words, true, 0, .5f);
             Fonts.Heavy(n);
             if (!can) b.style.opacity = .8f;
+            if (!wide && missing != null) Ui.Text(b, w * .5f, h + 2, missing, 12, Graphite, true, .5f, 0);
             Click(b, () =>
             {
                 if (P.Ink < price || !buy()) { Sfx.Play("denied"); Nudge(b); return; }
@@ -271,7 +276,7 @@ namespace Drakepg
         }
 
         static float RowHeight(int kind, int step, bool next) =>
-            6 + 17 * Mathf.CeilToInt(ClimbGrowth.MasteryWords(kind, step).Length / (next ? 30f : 40f));
+            Mathf.Max(next ? 38 : 0, 6 + 17 * Mathf.CeilToInt(ClimbGrowth.MasteryWords(kind, step).Length / (next ? 26f : 40f)));
 
         void MasteryRows(VisualElement card, int kind, float y, float w)
         {
@@ -289,7 +294,7 @@ namespace Drakepg
                 var pip = new ClimbBox(card, 32, y + 3, 12, 12, 2);
                 pip.style.rotate = new Rotate(new Angle(45, AngleUnit.Degree));
                 pip.Set(taken ? dark : Color.clear, taken ? dark : new Color(ink.r, ink.g, ink.b, .7f), 1.5f);
-                Ui.Text(card, 66, y, ClimbGrowth.MasteryWords(kind, s), 15, taken ? ink : Color.Lerp(ink, Graphite, .5f), taken, 0, 0, taken ? 310 : 228);
+                Ui.Text(card, 66, y, ClimbGrowth.MasteryWords(kind, s), 15, taken ? ink : Color.Lerp(ink, Graphite, .5f), taken, 0, 0, taken ? 310 : w - 22 - 96 - 66 - 10);
                 if (!taken)
                     PriceButton(card, w - 22 - 96, y - 3, 96, 26, P.MasteryPrice(kind), dark, null, "room-master", () => ClimbStore.Master(kind));
                 y += h;

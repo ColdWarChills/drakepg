@@ -901,6 +901,9 @@ namespace Drakepg.EditorTools
                 p.Ink+=100;
                 bool master=room.Master(MaskClimb.Bow);
                 log.Append($"topped up 100; mastery Ranger {master} (steps {p.Mastery[MaskClimb.Bow]}), ink {p.Ink}; ");
+                room.Show(MaskClimb.Bow);
+                yield return Frames(6);
+                Save("mastery_card");
                 room.Hide();
                 room.Depth(1,2);
                 log.Append($"depth picked {room.DepthPicked(1)} (max {p.MaxDepth(1)}); ");

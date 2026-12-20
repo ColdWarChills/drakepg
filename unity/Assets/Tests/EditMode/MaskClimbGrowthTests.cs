@@ -182,6 +182,7 @@ namespace Drakepg.Tests
                 var d = new MaskClimb(seed, Plain(2));
                 Assert.AreNotEqual(ClimbTwist.None, d.TwistOf(1));
                 Assert.AreNotEqual(ClimbTwist.Stampede, d.TwistOf(1));
+                Assert.AreNotEqual(ClimbTwist.FullHand, d.TwistOf(1));
             }
 
             // A swing at depth 3 lands harder.
@@ -226,7 +227,7 @@ namespace Drakepg.Tests
                 Assert.AreEqual(0, p.Earned);
                 CollectionAssert.AreEqual(new int[Kinds], p.Mastery);
                 CollectionAssert.AreEqual(new int[ClimbGrowth.Things], p.Hero);
-                CollectionAssert.AreEqual(new int[3], p.Deep);
+                CollectionAssert.AreEqual(new[] { 1, 1, 0 }, p.Deep, "a climb won before depths counts as depth 1 won");
                 Assert.AreEqual(2, p.Wins[0]);
                 var last = ClimbStore.LastSetup;
                 Assert.AreEqual(3, last.Tier);

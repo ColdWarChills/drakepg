@@ -65,10 +65,12 @@ namespace Drakepg.Rules
                 twists[f] = forced != null && forced.Length > f - 2 ? forced[f - 2] : drawn;
             }
             // Depth 2 or more: floor 1 has a twist too, drawn after the others (so depth 1 draws as before). Never a
-            // stampede: floor 1's first wave stands waiting, and climb 1 opens with its lesson there.
+            // stampede (floor 1's first wave stands waiting, and climb 1 opens with its lesson there) and never a full hand
+            // (floor 1 keeps its fixed opening row).
             if (Depth >= 2)
             {
                 deck.Remove(ClimbTwist.Stampede);
+                deck.Remove(ClimbTwist.FullHand);
                 var drawn = deck[extra.Next(deck.Count)];
                 var forced = Setup.Twists;
                 twists[1] = forced != null && forced.Length > 3 ? forced[3] : drawn;
