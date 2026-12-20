@@ -10,6 +10,9 @@ namespace Drakepg
     /// file. The campaign save is PlayerPrefs, which Unity already keeps apart for the editor and a build; a file in
     /// persistentDataPath is shared by both, so the editor's file has its own name. Nothing of the campaign is touched.
     /// </summary>
+    /// <summary>The first minutes' things, each taught once by a cue on the thing itself. New values only at the end.</summary>
+    public enum ClimbLesson { Click, Together, Defend, Slow, BestSize, Card, Ink, FirstFloor }
+
     public static class ClimbStore
     {
         [Serializable]
@@ -24,7 +27,14 @@ namespace Drakepg
             public System.Collections.Generic.List<int> Seen = new System.Collections.Generic.List<int>();
             // The depth last picked for each climb (0 in a file from before depths: depth 1).
             public int[] Depth = { 1, 1, 1 };
+            // The first minutes (2026-12-20): what he has done once, by ClimbLesson, so its cue never comes back. A file
+            // from before this has learned nothing (LearnedKept false), but one with climb 1 won is past the gentle first
+            // floor.
+            public bool LearnedKept;
+            public System.Collections.Generic.List<int> Learned = new System.Collections.Generic.List<int>();
         }
+
+        static bool learnedDirty;
 
         static Kept data;
         static string pathOverride;
@@ -81,6 +91,13 @@ namespace Drakepg
             for (int i = 0; i < 3; i++) if (p.Wins[i] > 0) p.Deep[i] = Mathf.Max(p.Deep[i], 1);
             data.Depth = Fit(data.Depth, 3, 1, ClimbGrowth.MaxDepth);
             data.Seen ??= new System.Collections.Generic.List<int>();
+            data.Learned ??= new System.Collections.Generic.List<int>();
+            learnedDirty = false;
+            if (!data.LearnedKept)
+            {
+                data.LearnedKept = true;
+                if (p.Wins[0] > 0 && !data.Learned.Contains((int)ClimbLesson.FirstFloor)) data.Learned.Add((int)ClimbLesson.FirstFloor);
+            }
             if (!data.SeenKept)
             {
                 data.SeenKept = true;
@@ -107,6 +124,42 @@ namespace Drakepg
             Save();
         }
 
+        // --- The first minutes: one mark per thing done, kept so its cue never comes back ---
+
+        /// <summary>He has done this once (its cue is gone for good).</summary>
+        public static bool Learned(ClimbLesson lesson) => Data.Learned.Contains((int)lesson);
+
+        /// <summary>Marked in memory only (a fight never writes the file); SaveLearned, or any other save, keeps it.</summary>
+        public static void Learn(ClimbLesson lesson)
+        {
+            if (Learned(lesson)) return;
+            Data.Learned.Add((int)lesson);
+            learnedDirty = true;
+        }
+
+        /// <summary>Writes the marks taken since the last save (a floor's end, the result, giving up, leaving the fight).</summary>
+        public static void SaveLearned()
+        {
+            if (learnedDirty) Save();
+        }
+
+        /// <summary>The test link: every lesson mark cleared and saved, so the first minutes play again.</summary>
+        public static void ForgetLessons()
+        {
+            Data.Learned.Clear();
+            Save();
+        }
+
+        /// <summary>
+        /// The climb as he will play it: climb 1 at depth 1 is his first climb (gentle floors 1 and 2, MaskClimb.Lesson)
+        /// until he has once cleared that gentle first floor. Every other climb is left as it is.
+        /// </summary>
+        public static ClimbSetup Lessoned(ClimbSetup setup)
+        {
+            if (setup != null) setup.Lessons = setup.Tier == 1 && setup.Depth <= 1 && !Learned(ClimbLesson.FirstFloor);
+            return setup;
+        }
+
         /// <summary>The climb and masks last started, if they are still allowed; else climb 1 with the three starters.</summary>
         public static ClimbSetup LastSetup
         {
@@ -131,7 +184,7 @@ namespace Drakepg
 
         /// <summary>The same climb and masks again, from what is kept now (a mask bought or a step taken since counts).</summary>
         public static ClimbSetup Again(ClimbSetup last) =>
-            last == null ? null : Progress.Setup(last.Tier, last.Worn, Mathf.Min(last.Depth, Progress.MaxDepth(last.Tier)));
+            last == null ? null : Lessoned(Progress.Setup(last.Tier, last.Worn, Mathf.Min(last.Depth, Progress.MaxDepth(last.Tier))));
 
         // Spending ink, saved at once. False (and nothing saved) without the ink.
         public static bool BuyMask(int kind) => Saved(Progress.BuyMask(kind));
@@ -188,6 +241,7 @@ namespace Drakepg
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
                 File.WriteAllText(FilePath, JsonUtility.ToJson(Data, true));
+                learnedDirty = false;
             }
             catch (Exception e)
             {

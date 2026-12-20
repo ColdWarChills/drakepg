@@ -291,7 +291,7 @@ namespace Drakepg
         void Climb()
         {
             if (!InputEnabled) return;
-            var setup = P.Setup(tier, worn.ToArray(), DepthPicked(tier));
+            var setup = ClimbStore.Lessoned(P.Setup(tier, worn.ToArray(), DepthPicked(tier)));
             if (worn.Count != 3 || !P.Allowed(setup)) { Sfx.Play("denied"); plaqueNudge = 1; return; }
             ClimbStore.Remember(setup);
             Sfx.Play("swish");

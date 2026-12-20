@@ -282,8 +282,9 @@ namespace Drakepg.Rules
             Next = Draw();
             Wave = 1;
             LineUp(Wave);
-            // A setup climb's later floors start at once: wave 1 is already walking in.
-            if (plans != null && Floor > 1) State = Phase.Fighting;
+            // A setup climb's later floors start at once: wave 1 is already walking in. So does a first climb's floor 1:
+            // nothing waits for a click.
+            if (plans != null && (Floor > 1 || LessonFloor)) State = Phase.Fighting;
         }
 
         void LineUp(int wave)

@@ -16,7 +16,16 @@ namespace Drakepg.Rules
         }
         // Rear guard: the line is driven on from behind and walks faster.
         const float RearPace = 1.25f, RearLine = 1.4f;
-        const byte Plain = 0, Heavy = 1, Chief = 2, Second = 3, Rear = 4, Runner = 5;
+        const byte Plain = 0, Heavy = 1, Chief = 2, Second = 3, Rear = 4, Runner = 5, Pupil = 6;
+
+        // A first climb (Setup.Lessons). Floor 1 is three small waves, each with one thing to learn: one weak monster
+        // that any click kills (click a block), two that a joined piece clears in one go (a piece is stronger), then a
+        // sturdy one and one behind it, which reach the masks and swing (Defend, and slowing time). All walk slower and
+        // hit softly; the next wave comes when the one in front is all down. Floor 2 has no twist and no charger.
+        public bool Lesson => Setup != null && Setup.Lessons && Setup.Tier == 1 && Depth == 1;
+        bool LessonFloor => Lesson && Floor == 1;
+        const float LessonPace = .6f, LessonFront = 1150;
+        const int LessonHit = 6, PupilHp = 16;
 
         // Setup climbs never rest between waves. When the wave in front is down to its last monster, the next sets off
         // from beyond the right edge at March times its walk, to where it used to line up (a charger to its mark).
@@ -75,6 +84,8 @@ namespace Drakepg.Rules
                 var forced = Setup.Twists;
                 twists[1] = forced != null && forced.Length > 3 ? forced[3] : drawn;
             }
+            // A first climb's floor 2 keeps one new thing (a piece at its mask's best size), so no twist there.
+            if (Lesson) twists[2] = ClimbTwist.None;
             plans = new FloorPlan[Last];
             for (int f = 1; f <= Last; f++)
             {
@@ -90,7 +101,7 @@ namespace Drakepg.Rules
                 {
                     int s = p.Start[w], e = p.Start[w + 1];
                     bool bossWave = f == Last && w == Waves - 1;
-                    p.Rush[w] = !bossWave && (w > 0 || twist == ClimbTwist.Stampede);
+                    p.Rush[w] = !bossWave && (w > 0 || twist == ClimbTwist.Stampede) && !(Lesson && f <= 2);
                     int charger = Chargers[t][extra.Next(2)];
                     if (p.Rush[w]) p.Source[s] = charger;
                     if (bossWave) { p.Source[s] = ClimbBook.Boss[t]; p.Role[s] = Chief; }
@@ -108,6 +119,15 @@ namespace Drakepg.Rules
                     p.Role[s + 1] = Second;
                 }
             }
+            // Drawn as usual first (so the stream for floors 2 to 4 is the same), then floor 1 is the lesson's.
+            if (Lesson)
+                plans[0] = new FloorPlan
+                {
+                    Source = new[] { 1, 3, 1, 2, 1 },
+                    Role = new[] { Pupil, Plain, Plain, Heavy, Plain },
+                    Start = new[] { 0, 1, 3, 5 },
+                    Rush = new bool[Waves]
+                };
         }
 
         void LineUpPlanned(int wave)
@@ -117,7 +137,7 @@ namespace Drakepg.Rules
             bool rush = p.Rush[wave - 1];
             // Only climb 1's opening wave stands waiting; every other walks in.
             bool march = Floor > 1 || wave > 1;
-            float front = rush ? RushFrom : wave > 1 ? 705 - Floor * 25 : Floor == 2 ? 456 : 590;
+            float front = rush ? RushFrom : wave > 1 ? 705 - Floor * 25 : LessonFloor ? LessonFront : Floor == 2 ? 456 : 590;
             float gap = CurrentTwist == ClimbTwist.Swarm ? 150 : 174;
             int lead = Pack.Count;
             for (float from = EnterFrom; spawned < p.Start[wave]; front += gap, from += gap)
@@ -133,7 +153,8 @@ namespace Drakepg.Rules
         void Flow()
         {
             var p = plans[Floor - 1];
-            if (lined < Waves && Ahead(p.Start[lined]) <= 1) LineUpPlanned(lined + 1);
+            // A first climb's floor 1: the next wave sets off only when the one in front is all down.
+            if (lined < Waves && Ahead(p.Start[lined]) <= (LessonFloor ? 0 : 1)) LineUpPlanned(lined + 1);
             while (Wave < lined && Ahead(p.Start[Wave]) == 0) Wave++;
             if (Pack.Count > 0) return;
             Shots.Clear();
@@ -158,8 +179,12 @@ namespace Drakepg.Rules
             float scale = Tougher * HpScale[t] * ClimbGrowth.DepthHealth(Depth) * (CurrentTwist == ClimbTwist.Swarm ? 2f / 3 : CurrentTwist == ClimbTwist.RearGuard && !rear ? RearLine : 1);
             int hp = boss ? (int)(BossHp[t] * Tougher * ClimbGrowth.DepthHealth(Depth)) : (int)((36 + Floor * 21) * (heavy ? 3 : rear ? 4.5f : elite ? 5 : runner ? 1.35f : 1) * scale);
             if (Floor == 2 && spawned == 0 && heavy) hp = (int)(360 * scale);
+            // The lesson's first monster falls to any one block.
+            if (role == Pupil) hp = PupilHp;
+            float speed = (126 + 24 * Floor) * SpeedScale[t] * (CurrentTwist == ClimbTwist.RearGuard ? RearPace : 1) + extra.Next(35);
+            if (LessonFloor) speed *= LessonPace;
             Pack.Add(new Foe { Id = spawned, Source = p.Source[spawned], Boss = boss, Elite = elite, X = x, Full = hp, Hp = hp,
-                Speed = (126 + 24 * Floor) * SpeedScale[t] * (CurrentTwist == ClimbTwist.RearGuard ? RearPace : 1) + extra.Next(35), Mass = boss ? 2.4f : elite ? 1.9f : rear ? 1.6f : heavy ? 1.38f : runner ? 1.1f : 1f });
+                Speed = speed, Mass = boss ? 2.4f : elite ? 1.9f : rear ? 1.6f : heavy ? 1.38f : runner ? 1.1f : 1f });
             spawned++;
         }
 
@@ -168,6 +193,7 @@ namespace Drakepg.Rules
             int t = Setup.Tier - 1;
             float deeper = ClimbGrowth.DepthHit(Depth);
             if (e.Boss) return (int)Math.Round(BossHit[t] * deeper);
+            if (LessonFloor) return LessonHit;
             int damage = 10 + 3 * Floor + HitAdd[t];
             return (int)Math.Round((e.Elite ? damage * 3 / 2 : damage) * deeper);
         }

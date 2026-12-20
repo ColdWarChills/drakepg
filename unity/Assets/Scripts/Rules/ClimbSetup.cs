@@ -23,6 +23,10 @@ namespace Drakepg.Rules
         public int[] Mastery;
         // The hero's steps (0 to 3 each), by ClimbGrowth.Slow, Guard, Mending, Picks.
         public int[] Hero;
+        // A player's first climb (ClimbStore.Lessoned sets it; climb 1, depth 1 only): floor 1 teaches one thing a wave,
+        // with a few slow monsters that hit softly and walk in at once; floor 2 has no twist and no chargers. False is
+        // today's climb.
+        public bool Lessons;
     }
 
     public static class ClimbBook
