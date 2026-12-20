@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-20_1915_the-camera-moves-in-on-a-close-fight",
+  "at": "2026-12-20T19:15:42",
+  "job": "mask-climb-zoom",
+  "kind": "visuals",
+  "title": "The camera moves in on a close fight",
+  "line": "Close fights look better big; the pull-out is small because this view already shows the far ring, so it reads as zoom in more than zoom out.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-20_1915_the-camera-moves-in-on-a-close-fight/in.jpg",
+      "label": "Close fight, zoomed in"
+    },
+    {
+      "src": "2026-12-20_1915_the-camera-moves-in-on-a-close-fight/out.jpg",
+      "label": "Monsters arriving, pulled out"
+    }
+  ]
+}
