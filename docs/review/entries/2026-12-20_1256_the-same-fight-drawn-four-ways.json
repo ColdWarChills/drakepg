@@ -1,0 +1,27 @@
+{
+  "id": "2026-12-20_1256_the-same-fight-drawn-four-ways",
+  "at": "2026-12-20T12:56:13",
+  "job": "new ways to show the fight: step 1",
+  "kind": "visuals",
+  "title": "The same fight, drawn four ways",
+  "line": "Press Play in the mask-climb Unity, then F1 to F4 inside a fight (or the four buttons under the slow meter).\n\nAll around reads best to me: the fight fills the screen and the masks stand around him. Upward is the plainest (a bare brick shaft, the masks sit on his head). The road reads as a defence lane with the masks as turrets; the den is a dark box.\n\nAll three are plain dark stages for now: the painted look goes on next.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-20_1256_the-same-fight-drawn-four-ways/ring.jpg",
+      "label": "All around (F2)"
+    },
+    {
+      "src": "2026-12-20_1256_the-same-fight-drawn-four-ways/up.jpg",
+      "label": "Upward (F3)"
+    },
+    {
+      "src": "2026-12-20_1256_the-same-fight-drawn-four-ways/road.jpg",
+      "label": "Road with turrets (F4)"
+    },
+    {
+      "src": "2026-12-20_1256_the-same-fight-drawn-four-ways/side.jpg",
+      "label": "Side, as before (F1)"
+    }
+  ]
+}
