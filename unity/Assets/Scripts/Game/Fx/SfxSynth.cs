@@ -622,6 +622,37 @@ namespace Drakepg
                     m.Tone(0, Wave.Sine, 220 * v, 55, 0.35, 0.35);
                     m.Tone(0, Wave.Sawtooth, 110 * v, 60, 0.3, 0.05);
                     return true;
+                // --- The mask climb's quiet events (2026-12-21, Fx/SfxClimb.cs plays them, never two in one moment) ---
+                case "stamp":
+                    // A stamp slammed on the paper (wave, floor, twist, boss): a soft knock and a dry paper slap.
+                    m.Tone(0, Wave.Sine, 170 * v, 70, 0.11, 0.42);
+                    m.Hiss(0, 0.07, 0.3, Pass.Lowpass, 2400, 350);
+                    m.Hiss(0.005, 0.04, 0.1, Pass.Bandpass, 3000 * v, 2200, 1.5);
+                    return true;
+                case "join":
+                    // Two pieces of one mask joining in the row: a small rising snap and a ping.
+                    m.Tone(0, Wave.Triangle, 660 * v, 990 * v, 0.07, 0.12);
+                    m.Tone(0.045, Wave.Sine, 1320 * v, 1320 * v, 0.1, 0.08);
+                    m.Hiss(0, 0.035, 0.08, Pass.Bandpass, 3200, 2600, 2);
+                    return true;
+                case "deal":
+                    // Three cards dealt onto the table: three quick paper flicks.
+                    for (int i = 0; i < 3; i++) m.Hiss(i * 0.07, 0.06, 0.3, Pass.Bandpass, (2200 + 300 * i) * v, 1400, 1.4);
+                    return true;
+                case "tick":
+                    // One step of a number counting up (the ink on the result).
+                    m.Tone(0, Wave.Triangle, 2100 * v, 1900, 0.035, 0.07);
+                    return true;
+                case "cue":
+                    // A cue sign coming up: two soft bell notes, G and D (the music's key).
+                    m.Tone(0, Wave.Sine, 784 * v, 784 * v, 0.09, 0.1);
+                    m.Tone(0.07, Wave.Sine, 1175 * v, 1175 * v, 0.16, 0.09);
+                    return true;
+                case "tap":
+                    // A drawn block landing in the row: the softest paper tap.
+                    m.Hiss(0, 0.04, 0.06, Pass.Lowpass, 1400 * v, 300);
+                    m.Tone(0, Wave.Sine, 260 * v, 170, 0.045, 0.06);
+                    return true;
                 default:
                     return false;
             }

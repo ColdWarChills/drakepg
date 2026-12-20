@@ -52,6 +52,7 @@ namespace Drakepg
         public override void Enter()
         {
             priorRate=Application.targetFrameRate;
+            ClimbMusic.Prepare();
             FrameCap();
             ClimbSettings.Changed += FrameCap;
             Root.AddToClassList(FeltPass.Keep);
@@ -207,6 +208,8 @@ namespace Drakepg
             if (!Run.Play(slot)) return;
             LessonCast(kind,size);
             CloseRow(start,size,joined,kind);
+            // The gap closed: the pieces on both sides joined.
+            if (joined) Sfx.Once("join");
             shownCount = -1;
             Cast(kind,size);
             Flare(flareX,82,size);
@@ -393,6 +396,8 @@ namespace Drakepg
                 // A draw during a long slide follows the moving tail, even for the same mask.
                 fromX[shownCount]=shownCount>0 && slideTime>0 ? fromX[shownCount-1] : 0;
                 arriving=.1f;
+                // A drawn block lands in the row: the softest tap.
+                Sfx.Once("tap",1,.1f);
             }
             if (shownCount!=Run.Row.Count || shownOpening!=opening || shownGold!=gold || shownHover!=hover)
                 RefreshRow(opening,gold);
@@ -408,6 +413,7 @@ namespace Drakepg
             shownGold=gold;
             // A group that grew (a draw joined it, or a gap closed) bounces once.
             Span<int> best = stackalloc int[Kinds];
+            bool grew = false;
             for (int i=0;i<Run.Row.Count;i+=Run.Span(i)) best[Run.Row[i].Kind]=Math.Max(best[Run.Row[i].Kind],Run.Span(i));
             for (int i=0; i<Slots; i++)
             {
@@ -419,7 +425,7 @@ namespace Drakepg
                 int first = 0;
                 while (first + Run.Span(first) <= i) first += Run.Span(first);
                 int n = Run.Span(first);
-                if (n>1 && n==best[t.Kind] && n>bestGroup[t.Kind]) bounce[i]=1;
+                if (n>1 && n==best[t.Kind] && n>bestGroup[t.Kind]) { bounce[i]=1; grew = true; }
                 bool smash = gold && n > 1;
                 bool hot = hover >= first && hover < first+n;
                 cards[i].Kind=t.Kind;
@@ -441,6 +447,8 @@ namespace Drakepg
                 Show(extra[i],marks>1);
             }
             for (int k=0;k<Kinds;k++) bestGroup[k]=best[k];
+            // A group that grew: one soft snap for the whole bounce.
+            if (grew) Sfx.Once("join",.9f);
         }
 
         public override void Tick(float dt)
@@ -498,15 +506,24 @@ namespace Drakepg
         }
 
         /// <summary>Drivers: take that mask's next level (its card when it is offered).</summary>
-        public void Choose(int kind) => Picked(InputEnabled && !paused && overlay != null && Run.Choose(kind));
+        public void Choose(int kind) { int broken = BrokenWorn(); Picked(InputEnabled && !paused && overlay != null && Run.Choose(kind),broken); }
 
         /// <summary>A click or key on upgrade card `index` (0 to 2).</summary>
-        public void Pick(int index) => Picked(InputEnabled && !paused && overlay != null && Run.Pick(index));
+        public void Pick(int index) { int broken = BrokenWorn(); Picked(InputEnabled && !paused && overlay != null && Run.Pick(index),broken); }
 
-        void Picked(bool done)
+        int BrokenWorn()
+        {
+            int n = 0;
+            foreach (int k in Run.Worn) if (Run.Broken(k)) n++;
+            return n;
+        }
+
+        void Picked(bool done, int brokenBefore)
         {
             if (!done) return;
             Sfx.Play("swish");
+            // A broken mask came back with the mend.
+            if (BrokenWorn() < brokenBefore) Sfx.Once("heal",1.25f);
             // "Two upgrades": the cards come back for the second pick.
             if (Run.State == Phase.Choosing) { UpgradeCards(); return; }
             NextFloor();
@@ -608,6 +625,7 @@ namespace Drakepg
             if (!InputEnabled || (!paused && overlay != null)) return;
             if (paused) { Resume(); return; }
             paused = true;
+            Sfx.Play("page");
             Anim.TimeScale = 0;
             // A stamp mid-slam would show through the veil: hidden until the fight runs again (StepStamp brings it back).
             foreach (var e in new VisualElement[] { stamp, stampShade, stampBand, stampSub }) Show(e,false);
@@ -621,6 +639,7 @@ namespace Drakepg
             if (!paused || gaveUp) return;
             settingsPanel?.Close();
             paused = asking = false;
+            Sfx.Play("page",1.12f);
             Anim.TimeScale = 1;
             overlay?.RemoveFromHierarchy();
             overlay = null;
@@ -693,6 +712,8 @@ namespace Drakepg
                 // A new floor is a fresh sheet, painted in again while the cards are up.
                 FreshSheet();
                 Ui.Text(overlay,640,70,$"FLOOR {Run.Floor} CLEARED",21,Word(Brass),true,.5f,.5f);
+                // The three cards dealt.
+                Sfx.Once("deal");
                 choice = Ui.Rect(overlay,0,0,1280,560,Color.clear);
                 choice.pickingMode = PickingMode.Ignore;
                 UpgradeCards();
@@ -771,7 +792,14 @@ namespace Drakepg
                 words.style.left = left+38;
             });
             if (reward.Ink <= 0) return;
-            Anim.Float(0,1,.9f,u => words.text = $"+{Mathf.RoundToInt(reward.Ink*u)} ink{more}",Ease.CubicOut);
+            // Counted up with a tick a step (never two at once, so they thin out as the count slows), a coin at the end.
+            int shownInk = 0;
+            Anim.Float(0,1,.9f,u =>
+            {
+                int now = Mathf.RoundToInt(reward.Ink*u);
+                words.text = $"+{now} ink{more}";
+                if (now != shownInk) { shownInk = now; Sfx.Once("tick",1+.25f*u,.055f); }
+            },Ease.CubicOut).OnComplete(() => Sfx.Play("coin"));
             Sfx.Play("glint");
         }
 

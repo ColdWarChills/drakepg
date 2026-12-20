@@ -74,7 +74,7 @@ namespace Drakepg
             campHit.name = "room-camp";
             campHit.RegisterCallback<PointerEnterEvent>(_ => hover = CampCard);
             campHit.RegisterCallback<PointerLeaveEvent>(_ => { if (hover == CampCard) hover = -1; });
-            Click(campHit, () => { if (HasInk) ShowCard(CampCard); });
+            Click(campHit, () => { if (HasInk) OpenCard(CampCard); });
             campName = Words(Root, CampFeet.x + 10, CampFeet.y + 6, "Camp", 18, Graphite, true, .5f, 0);
             Fonts.Heavy(campName);
         }
@@ -256,6 +256,8 @@ namespace Drakepg
             Click(b, () =>
             {
                 if (P.Ink < price || !buy()) { Sfx.Play("denied"); Nudge(b); return; }
+                // Bought: the ink paid.
+                Sfx.Play("coin");
                 Refresh();
             });
             b.RegisterCallback<PointerEnterEvent>(_ => Paint(true));

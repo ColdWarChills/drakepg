@@ -93,6 +93,8 @@ namespace Drakepg
         public void Step(float dt)
         {
             clock += dt;
+            // Coming up from nothing: two soft bell notes (at most one every half second, however many cues).
+            if (On && shown <= 0) Sfx.Once("cue",1,.5f);
             shown = Mathf.MoveTowards(shown, On ? 1 : 0, dt * (On ? 7 : 5));
             style.display = shown > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (shown <= 0) return;

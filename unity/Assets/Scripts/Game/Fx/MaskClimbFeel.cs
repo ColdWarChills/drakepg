@@ -250,6 +250,8 @@ namespace Drakepg
             Foe boss = null, elite = null;
             foreach (var e in Run.Pack) { if (e.Boss) boss = e; if (e.Elite) elite = e; }
             var twist = Run.CurrentTwist;
+            // The stamp's knock: lower for a boss, a mid boss and a twist (Fx/SfxClimb.cs: never twice at once).
+            Sfx.Once("stamp",boss != null ? .78f : elite != null ? .86f : Run.Wave == 1 && twist != ClimbTwist.None ? .92f : 1);
             if (boss != null) Stamp("BOSS",Design.Hex(0xff8a5c),88,Run.Tier > 0 ? Monster(boss.Source).Name.ToUpperInvariant() : $"WAVE {Run.Wave} / {Waves}",.8f);
             else if (elite != null) Stamp("MID BOSS",Design.Hex(0xff8a5c),80,Monster(elite.Source).Name.ToUpperInvariant(),.8f);
             // A floor with a twist opens on its name, with what it does underneath, held long enough to read.
@@ -262,6 +264,8 @@ namespace Drakepg
         {
             if (Run.State == Phase.Lost) Stamp("DEFEATED",Design.Hex(0xff8f7a),76,null,.9f);
             else Stamp("STAGE CLEAR",Design.Hex(0xffd35a),86,Run.State == Phase.Won ? "THE SPIRE IS CLEAR" : null,.95f);
+            // The climb won: its stinger (Fx/ClimbMusic.cs) plays instead of the synth fanfare, unless the music is off.
+            if (Run.State == Phase.Won && ClimbMusic.Audible) return;
             Sfx.Play(Run.State == Phase.Lost ? "thud" : "victory");
         }
 

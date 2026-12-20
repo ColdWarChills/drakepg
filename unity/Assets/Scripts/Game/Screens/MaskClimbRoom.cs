@@ -43,6 +43,7 @@ namespace Drakepg
         {
             // The climb's payoff pictures are drawn on a worker while the room is up, so the climb opens with them done.
             MaskClimbScreen.PreparePictures();
+            ClimbMusic.Prepare();
             var last = ClimbStore.LastSetup;
             tier = Mathf.Clamp(last.Tier, 1, P.Open);
             worn.AddRange(last.Worn);
@@ -106,7 +107,7 @@ namespace Drakepg
                 hit.name = "room-stand-" + k;
                 hit.RegisterCallback<PointerEnterEvent>(_ => hover = kind);
                 hit.RegisterCallback<PointerLeaveEvent>(_ => { if (hover == kind) hover = -1; });
-                Click(hit, () => ShowCard(kind));
+                Click(hit, () => OpenCard(kind));
                 var name = standNames[k] = Words(Root, s.Top.x, top - 4, Names[k], 18, Design.Hex(Darks[k]), true, .5f, 1);
                 Fonts.Heavy(name);
                 standNotes[k] = Words(Root, s.Feet.x, s.Feet.y + 7, "", 15, Graphite, true, .5f, 0);
@@ -119,7 +120,7 @@ namespace Drakepg
                 hit.name = "room-worn-" + i;
                 hit.RegisterCallback<PointerEnterEvent>(_ => { if (slot < worn.Count) hover = worn[slot]; });
                 hit.RegisterCallback<PointerLeaveEvent>(_ => { if (slot < worn.Count && hover == worn[slot]) hover = -1; });
-                Click(hit, () => { if (slot < worn.Count) ShowCard(worn[slot]); });
+                Click(hit, () => { if (slot < worn.Count) OpenCard(worn[slot]); });
             }
         }
 
@@ -285,6 +286,7 @@ namespace Drakepg
         void ToTitle()
         {
             if (!InputEnabled) return;
+            Sfx.Play("click");
             InputEnabled = false;
             GameRoot.I.Go(new MaskClimbTitle());
         }
@@ -367,6 +369,13 @@ namespace Drakepg
             card?.RemoveFromHierarchy();
             card = null;
             shown = -1;
+        }
+
+        /// <summary>A click on a stand, a worn mask or the camp: its card, with a page turn when it is a new one.</summary>
+        void OpenCard(int kind)
+        {
+            if (kind != shown) Sfx.Once("page");
+            ShowCard(kind);
         }
 
         void ShowCard(int kind)
