@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-20_2348_settings-pause-and-a-windows-build",
+  "at": "2026-12-20T23:48:36",
+  "job": "mask-climb-build",
+  "kind": "visuals",
+  "title": "Settings, pause and a Windows build",
+  "line": "It is now a game someone else could start: a title, settings, a pause with Give up, and a build with the test buttons gone. The settings are few and there is no music to set yet. The build has only been started by its own test so far, not by a plain double-click.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-20_2348_settings-pause-and-a-windows-build/build_fight.jpg",
+      "label": "The build, playing by itself"
+    },
+    {
+      "src": "2026-12-20_2348_settings-pause-and-a-windows-build/settings.jpg",
+      "label": "Settings"
+    },
+    {
+      "src": "2026-12-20_2348_settings-pause-and-a-windows-build/pause.jpg",
+      "label": "Pause"
+    }
+  ]
+}
