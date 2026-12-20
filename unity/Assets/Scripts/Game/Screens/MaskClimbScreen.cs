@@ -841,11 +841,25 @@ namespace Drakepg
             return best;
         }
 
+        /// <summary>A thing he can buy now: the cheapest mask for sale, else the cheapest thing (price 0: nothing).</summary>
+        static (int Price, int Thing, int Mask, bool Mastery) InReachGoal()
+        {
+            var p = ClimbStore.Progress;
+            for (int k = 0; k < Kinds; k++)
+            {
+                int price = p.MaskPrice(k);
+                if (price > 0 && price <= p.Ink) return (price,-1,k,false);
+            }
+            return p.Cheapest();
+        }
+
         /// <summary>The bar under the ink line (none when nothing is out of reach); returns the count-up's step (0 to 1),
         /// which fills it from the ink before this climb to the ink now.</summary>
         Action<float> InkBar(int won)
         {
             var next = NextOutOfReach();
+            // Everything next is in reach: the bar fills up to a thing he can buy now (a mask first), with the mark on Masks.
+            if (next.Price <= 0) next = InReachGoal();
             if (next.Price <= 0) return null;
             int now = ClimbStore.Progress.Ink, before = Mathf.Max(0,now-won);
             const float W = 340, H = 12, Y = 584;
@@ -891,7 +905,7 @@ namespace Drakepg
                 name = "Camp: "+ClimbGrowth.HeroNames[next.Thing];
                 what = ClimbGrowth.HeroWords(next.Thing,ClimbStore.Progress.Hero[next.Thing]+1);
             }
-            Tooltip.Attach(end,name,$"{what}  ({now} of {next.Price} ink)");
+            Tooltip.Attach(end,name,now >= next.Price ? $"{what}  ({next.Price} ink: yours to buy in Masks)" : $"{what}  ({now} of {next.Price} ink)");
             return Fill;
         }
 
