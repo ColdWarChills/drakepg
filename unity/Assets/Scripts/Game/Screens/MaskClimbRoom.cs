@@ -41,6 +41,8 @@ namespace Drakepg
 
         public override void Enter()
         {
+            // The climb's payoff pictures are drawn on a worker while the room is up, so the climb opens with them done.
+            MaskClimbScreen.PreparePictures();
             var last = ClimbStore.LastSetup;
             tier = Mathf.Clamp(last.Tier, 1, P.Open);
             worn.AddRange(last.Worn);

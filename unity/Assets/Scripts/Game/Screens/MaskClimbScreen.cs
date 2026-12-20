@@ -64,6 +64,7 @@ namespace Drakepg
             Root.RegisterCallback<PointerDownEvent>(e => { if (e.button != 0) e.StopPropagation(); }, TrickleDown.TrickleDown);
             Root.RegisterCallback<PointerUpEvent>(e => { if (e.button != 0) e.StopPropagation(); }, TrickleDown.TrickleDown);
             MakeStage();
+            Warm();
             Header();
             Hand();
             Sync(0);
@@ -436,12 +437,10 @@ namespace Drakepg
 #endif
             if (keys != null && keys.spaceKey.wasPressedThisFrame) DefendNow();
             float before = Run.Time;
-            // The lessons slow only climb 1's first floor.
-            bool teach = Lessons && Run.Floor == 1 && Run.Wave == 1 && Run.Attacker?.Airborne == true && !Run.Attacker.Aimed;
-            bool teachRush = Lessons && Run.Floor==1 && Run.Attacker?.Rushing==true && Run.Attacker.Stride>.42f;
-            // A hit never holds or slows the fight; only the first floor's lessons run slower.
-            float rate = teach ? .55f : teachRush ? .66f : 1;
-            Run.Advance(Mathf.Min(dt,.12f)*rate,Mouse.current?.rightButton.isPressed == true);
+            // Time never slows by itself (not on a hit, a kill, a charge or a lesson; he reads any of it as lag): only his
+            // own hold on the right mouse button slows it.
+            const float rate = 1;
+            Run.Advance(Mathf.Min(dt,.12f),Mouse.current?.rightButton.isPressed == true);
             float step = Run.Time - before;
             bool ended = Run.State != Phase.Fighting && Run.State != Phase.Waiting;
             Anim.TimeScale = ended ? 1 : rate*(Run.Slowing ? .25f : 1);

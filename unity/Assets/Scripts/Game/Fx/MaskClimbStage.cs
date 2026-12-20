@@ -412,6 +412,70 @@ namespace Drakepg
 
         static MonsterDef Monster(int source) => Db.Monster(Tower.FloorDef(source).MonsterId);
 
+        /// <summary>The lag fixes of 2026-12-20 (warm-up at the start, pooled hit pieces). Off only for a timing probe's
+        /// "before" run.</summary>
+        public static bool WarmUp = true;
+
+        /// <summary>
+        /// What a climb would otherwise make the first time it is seen mid-fight, made once while the screen opens: every
+        /// monster this climb can send (its picture loaded, its paper rig cut and painted, drawn once with its edge at an
+        /// alpha nobody sees, so its shaders are ready), and the masks' payoff pictures finished.
+        /// </summary>
+        void Warm()
+        {
+            if (!WarmUp) return;
+            int t = Run.Tier;
+            int lo = t > 0 ? (t-1)*10+1 : 1, hi = t > 0 ? t*10 : 16;
+            var seen = new HashSet<MonsterDef>();
+            var made = new List<Figure>();
+            for (int s = lo; s <= hi && s <= Tower.LastFloor; s++)
+            {
+                var def = Monster(s);
+                if (def == null || !seen.Add(def)) continue;
+                var f = Figure.Create(World,view.Centre.x,view.Centre.y,def.Look,-1);
+                f.SetLight(light);
+                f.SetAlpha(.004f);
+                TraceEdge(f);
+                made.Add(f);
+            }
+            Anim.After(.3f,() =>
+            {
+                foreach (var f in made)
+                {
+                    if (f == null) continue;
+                    DropEdge(f);
+                    Object.Destroy(f.gameObject);
+                }
+            });
+            // The payoff pictures (each mask's ghost, the sigil) are drawn on a worker from the Masks room on; turn them all
+            // into textures now instead of one a frame in the first second of the fight.
+            PrepareArt();
+            if (artJob != null && artJob.Wait(5000))
+                for (int i = 0; i <= Kinds && artJob != null; i++) FinishArt();
+            // The cut-paper pieces of the shots and payoffs: from the baked pack, never painted mid-fight (a first Thorn
+            // triple painted its pieces for 3 s).
+            WarmPieces(SlotOf(Bow) >= 0);
+        }
+
+        static readonly string[] ClimbPieces = { "crescent", "crescent_core", "crescent_rim", "leaf", "lens", "ray", "ray_rim",
+            "scrap0", "scrap1", "scrap2", "shard", "spike", "spikes", "spikes_rim", "star4", "zap", "zap_rim" };
+
+        static void WarmPieces(bool arrow)
+        {
+            Fx.LoadBlockPieces();
+            foreach (var key in ClimbPieces) Fx.BlockArt(key);
+            // The one piece not in the baked pack, painted here only when the Ranger is worn.
+            if (arrow) Fx.BlockArt("ranger_arrow");
+        }
+
+        /// <summary>Start drawing the climb's payoff pictures and load its pieces before the climb opens (the Masks room
+        /// calls it).</summary>
+        public static void PreparePictures()
+        {
+            PrepareArt();
+            if (WarmUp) Fx.LoadBlockPieces();
+        }
+
         Actor SpawnActor(Foe e)
         {
             var f = Figure.Create(World,e.X,Ground,Monster(e.Source).Look,-1);
