@@ -16,7 +16,7 @@ namespace Drakepg
     public sealed partial class MaskClimbScreen
     {
         public static readonly string[] ViewNames = { "Side", "Ring", "Up", "Road" };
-        static int chosenView;
+        static int chosenView = 1;
         StageView view;
         readonly StageView[] views = new StageView[4];
         readonly Transform[] grounds = new Transform[4];
