@@ -421,9 +421,19 @@ namespace Drakepg
         /// monster this climb can send (its picture loaded, its paper rig cut and painted, drawn once with its edge at an
         /// alpha nobody sees, so its shaders are ready), and the masks' payoff pictures finished.
         /// </summary>
+        /// <summary>How long the last Warm took, in ms (for the timing probe).</summary>
+        public static double WarmMs;
+
         void Warm()
         {
             if (!WarmUp) return;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            WarmBody();
+            WarmMs = watch.Elapsed.TotalMilliseconds;
+        }
+
+        void WarmBody()
+        {
             int t = Run.Tier;
             int lo = t > 0 ? (t-1)*10+1 : 1, hi = t > 0 ? t*10 : 16;
             var seen = new HashSet<MonsterDef>();
@@ -435,6 +445,8 @@ namespace Drakepg
                 var f = Figure.Create(World,view.Centre.x,view.Centre.y,def.Look,-1);
                 f.SetLight(light);
                 f.SetAlpha(.004f);
+                // SetAlpha leaves the shadow: hide it, or ten shadows stack at the centre.
+                foreach (var r in f.Renderers) if (r != null && r.name == "shadow") r.enabled = false;
                 TraceEdge(f);
                 made.Add(f);
             }
