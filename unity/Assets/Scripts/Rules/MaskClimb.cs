@@ -67,6 +67,9 @@ namespace Drakepg.Rules
             public bool Boss, Cursed, Counter, Airborne, Aimed, Rushing;
             // Elite: a tier's mid boss (Spire floor 15 or 25), a heavier monster that is not the climb's boss.
             public bool Elite;
+            // Armoured (depth 2 and deeper): a single bounces off it, and nothing of the single sticks; any bigger hit
+            // (a pair or a triple, a smash, a crash, a bolt, a burst, a block's throw) breaks the armour and lands.
+            public bool Armored;
             // Thorn: thorns stuck in it. Frost: seconds of chill left. Storm L3 and Frost L3: seconds it stands still.
             public int Thorns;
             // Necromancer in a setup climb: curses laid on it, one a cast (its soul shoots three times a curse). Fire: a tick's burn.
@@ -137,7 +140,10 @@ namespace Drakepg.Rules
             Burst, Bolt, Arc, Stun, Shatter,
             // Mask events with no monster (foe null): Mend (amount = mask + 16 * health back), Ward (amount = mask).
             // Warded: a ward took the swing of foe (amount = mask). Shove: Ram shoved foe (amount = the streak).
-            Mend, Ward, Warded, Shove }
+            Mend, Ward, Warded, Shove,
+            // Bounce: a single struck an armoured monster and did nothing (amount = the shot's mask, +16 for a soul's shot).
+            // Crack: its armour broke (amount 0); the hit that broke it follows.
+            Bounce, Crack }
         public readonly List<(Effect effect, Foe foe, int amount)> Events = new List<(Effect, Foe, int)>();
         public readonly List<Foe> Pack = new List<Foe>();
         public readonly List<Shot> Shots = new List<Shot>();
@@ -228,6 +234,7 @@ namespace Drakepg.Rules
         public MaskClimb(int seed, ClimbSetup setup)
         {
             random = new Random(seed);
+            deal = new Random(unchecked(seed * 214013 + 2531011));
             if (setup != null)
             {
                 var w = setup.Worn;
@@ -239,6 +246,7 @@ namespace Drakepg.Rules
                 // Pools, twists and walking speeds come from their own stream, so they never move the block draw.
                 extra = new Random(unchecked(seed * 1103515245 + 12345));
                 Plan();
+                PlanArmour(new Random(unchecked(seed * 69069 + 1)));
             }
             bag = new int[Slots];
             for (int i = 0; i < Slots; i++) bag[i] = worn[i % 3];
@@ -273,6 +281,7 @@ namespace Drakepg.Rules
             Shots.Clear();
             Allies.Clear();
             Events.Clear();
+            offer.Clear();
             row.Clear();
             if (Floor == 1)
             {
@@ -303,16 +312,16 @@ namespace Drakepg.Rules
             Pack[0].Rushing = rush;
         }
 
+        /// <summary>Tests and drivers: take a worn mask's next level, offered or not (its card in the offer counts as
+        /// taken). It always uses up a pick. The game takes cards with Pick.</summary>
         public bool Choose(int kind)
         {
             if (State != Phase.Choosing || kind < Bow || kind >= Kinds || !Wears(kind)) return false;
+            int i = offer.FindIndex(c => c.Kind == kind && !c.Line && !c.Taken);
+            if (i >= 0) return Pick(i);
             // A mask at its last level takes the pick and stays as it is.
             if (Levels[kind] < MaxLevel) Levels[kind]++;
-            // "Two upgrades": the cards stay up for a second pick while a worn mask can still grow.
-            if (--PicksLeft > 0 && (Levels[worn[0]] < MaxLevel || Levels[worn[1]] < MaxLevel || Levels[worn[2]] < MaxLevel)) return true;
-            // Every mask mends between floors; a broken one comes back with the same amount.
-            foreach (int k in worn) Masks[k] = Math.Min(Full(k), Masks[k] + MendAmount);
-            BeginFloor();
+            AfterPick();
             return true;
         }
 
@@ -485,14 +494,22 @@ namespace Drakepg.Rules
                 {
                     if (e == s.Skip || e.Hp <= 0 || e.Airborne || e.Aimed || e.Impact > 0 || !e.Visible ||
                         e.X > s.X || e.X < prev-12 || !s.Struck.Add(e.Id)) continue;
-                    Apply(e, s.Effects, s.Size);
-                    if (s.Kind == Fang && s.Size >= 2 && plans != null) Bite(e, s);
-                    else if (s.Kind == Fang && plans != null) FangHit(e, s.Power);
-                    else Hit(e, s.Power, Effect.Hit);
+                    // A single (a soul's shot too) bounces off armour: no damage, nothing sticks. It still lifts and shoves.
+                    bool bounce = e.Armored && s.Size == 1;
+                    if (bounce) Events.Add((Effect.Bounce, e, s.Kind + (s.Caster != null ? 16 : 0)));
+                    else
+                    {
+                        // A pair or a triple breaks the armour first, so what it carries sticks.
+                        if (e.Armored) Crack(e);
+                        Apply(e, s.Effects, s.Size);
+                        if (s.Kind == Fang && s.Size >= 2 && plans != null) Bite(e, s);
+                        else if (s.Kind == Fang && plans != null) FangHit(e, s.Power);
+                        else Hit(e, s.Power, Effect.Hit);
+                    }
                     // Ram: the first monster struck is shoved back into the one behind it.
                     if (s.Shove > 0 && e.Hp > 0 && e.Velocity == 0 && e.Height == 0 && !e.Rushing)
                     {
-                        Shove(e, s.Shove, s.Effects);
+                        Shove(e, s.Shove, s.Effects, bounce);
                         s.Shove = 0;
                     }
                     if (s.Launcher && e == Attacker && e.Hp > 0 && e.CanLift)
@@ -527,13 +544,15 @@ namespace Drakepg.Rules
             {
                 Shots.Clear();
                 Guard = 0;
-                if (Kills == Total) State = Floor == Last ? Phase.Won : Phase.Choosing;
+                if (Kills == Total) { if (Floor == Last) State = Phase.Won; else OpenCards(); }
                 else Break = 2 * DrawPeriod;
             }
         }
 
         void Apply(Foe e, int effects, int size = 1)
         {
+            // Nothing sticks to armour; whatever breaks it cracks it before this.
+            if (e.Armored) return;
             if (Has(effects, Fire))
             {
                 // A setup climb's burn keeps the hottest flame on it while it burns (Fire's own line: a triple's is hotter).
@@ -554,6 +573,8 @@ namespace Drakepg.Rules
         {
             var e = s.Aim;
             e.Airborne = e.Aimed = false;
+            // A smash is a pair or a triple: the armour breaks as it lands, not when the body comes down.
+            if (e.Armored) Crack(e);
             Apply(e, s.Effects, s.Size);
             e.Winding = 0;
             e.Impact = (int)(s.Power * (2.5f + s.Precision));
@@ -576,8 +597,16 @@ namespace Drakepg.Rules
         void Hit(Foe e, int damage, Effect effect)
         {
             if (e.Hp <= 0) return;
+            // Every hit that is not a single's shot (those bounce before this) breaks armour, then lands in full.
+            if (e.Armored && damage > 0) Crack(e);
             e.Hp -= damage;
             Events.Add((effect, e, damage));
+        }
+
+        void Crack(Foe e)
+        {
+            e.Armored = false;
+            Events.Add((Effect.Crack, e, 0));
         }
 
         void Reap()
@@ -664,6 +693,8 @@ namespace Drakepg.Rules
                         if (gap < reach && e.Height < 79 && other.Visible && other.Velocity < e.Velocity && other.Impact == 0)
                         {
                             int damage = (int)(e.Velocity*(e.Chain != 0 ? .178f : .065f));
+                            // A body thrown into armour breaks it as it strikes.
+                            if (other.Armored && damage > 0) Crack(other);
                             Apply(other, e.Chain);
                             if (e.Chain != 0)
                             {

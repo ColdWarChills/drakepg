@@ -109,7 +109,8 @@ namespace Drakepg.Tests
             Assert.IsFalse(p.Master(Bow), "three steps");
             for (int i = 0; i < 3; i++) Assert.IsTrue(p.HeroStep(ClimbGrowth.Picks));
             Assert.IsFalse(p.HeroStep(ClimbGrowth.Picks));
-            int spent = ClimbGrowth.MaskPrice[0] + ClimbGrowth.MasteryPrice.Sum() + ClimbGrowth.HeroPrice.Sum();
+            // "Two upgrades" costs what mastery costs.
+            int spent = ClimbGrowth.MaskPrice[0] + ClimbGrowth.MasteryPrice.Sum() + ClimbGrowth.MasteryPrice.Sum();
             Assert.AreEqual(9999 + ClimbGrowth.MaskPrice[0] - spent, p.Ink);
         }
 
@@ -211,6 +212,152 @@ namespace Drakepg.Tests
             var second = p.Finish(Won(2, p.Setup(1, Starters, 2)));
             Assert.Greater(second.Ink, first.Ink);
             Assert.AreEqual(2, p.Deep[0]);
+        }
+
+        [Test]
+        public void TheDepthNumbersAndThePriceOfTwoUpgrades()
+        {
+            Assert.AreEqual(1.15f, ClimbGrowth.DepthHealth(2), 1e-4);
+            Assert.AreEqual(2.35f, ClimbGrowth.DepthHealth(10), 1e-4);
+            Assert.AreEqual(1.35f, ClimbGrowth.DepthPay(2), 1e-4);
+            Assert.AreEqual(1.15f, ClimbGrowth.DepthHit(2), 1e-4);
+            Assert.AreEqual(0, ArmouredPerWave(1));
+            Assert.AreEqual(1, ArmouredPerWave(2));
+            Assert.AreEqual(3, ArmouredPerWave(4));
+            Assert.AreEqual(3, ArmouredPerWave(9));
+            var p = new ClimbProgress { Ink = 9999 };
+            Assert.AreEqual(60, p.HeroPrice(ClimbGrowth.Picks));
+            Assert.AreEqual(8, p.HeroPrice(ClimbGrowth.Slow), "the other camp things keep their prices");
+            p.HeroStep(ClimbGrowth.Picks);
+            Assert.AreEqual(140, p.HeroPrice(ClimbGrowth.Picks));
+            p.HeroStep(ClimbGrowth.Picks);
+            Assert.AreEqual(280, p.HeroPrice(ClimbGrowth.Picks));
+            // The room's first cue: the cheapest thing he can afford, whatever it is.
+            var fresh = new ClimbProgress { Ink = 30 };
+            Assert.AreEqual((8, ClimbGrowth.Slow, -1, false), fresh.Cheapest());
+            fresh.Ink = 7;
+            Assert.AreEqual(0, fresh.Cheapest().Price);
+            fresh.Ink = 70;
+            fresh.Hero = new[] { 3, 3, 3, 0 };
+            Assert.AreEqual((60, ClimbGrowth.Picks, -1, false), fresh.Cheapest(), "a tie goes to the camp");
+        }
+
+        [Test]
+        public void ASingleBouncesOffArmourAndAPairBreaksIt()
+        {
+            var c = new MaskClimb(3, Plain(2, ClimbTwist.None, ClimbTwist.None, ClimbTwist.None, ClimbTwist.SlowHands));
+            c.StartNow();
+            var lead = c.Attacker;
+            Assert.IsTrue(lead.Visible);
+            lead.Armored = true;
+            int full = lead.Hp;
+            Assert.IsTrue(c.CastNow(Fire, 1));
+            for (int i = 0; i < 400 && !c.Events.Any(ev => ev.effect == Effect.Bounce && ev.foe == lead); i++) c.Advance(.005f, false);
+            Assert.IsTrue(c.Events.Any(ev => ev.effect == Effect.Bounce && ev.foe == lead), "the single bounced");
+            Assert.AreEqual(full, lead.Hp, "no damage");
+            Assert.IsTrue(lead.Armored);
+            Assert.AreEqual(0, lead.Burn, "nothing sticks");
+            Assert.IsTrue(lead.Airborne, "it is still lifted");
+            for (int i = 0; i < 2000 && (lead.Airborne || lead.Height > 0 || lead.Velocity > 0); i++) c.Advance(.005f, false);
+            Assert.IsFalse(lead.Airborne);
+            Assert.IsTrue(c.CastNow(Fire, 2));
+            for (int i = 0; i < 400 && lead.Armored; i++) c.Advance(.005f, false);
+            Assert.IsFalse(lead.Armored, "a pair breaks it");
+            Assert.IsTrue(c.Events.Any(ev => ev.effect == Effect.Crack && ev.foe == lead));
+            Assert.Less(lead.Hp, full, "and lands");
+            Assert.Greater(lead.Burn, 0);
+        }
+
+        [Test]
+        public void ArmourComesFromDepthTwoNeverOnABoss()
+        {
+            for (int seed = 0; seed < 10; seed++)
+            {
+                var shallow = new MaskClimb(seed, Plain(1));
+                var deep2 = new MaskClimb(seed, Plain(2));
+                var deep4 = new MaskClimb(seed, new ClimbSetup { Tier = 2, Worn = Starters, Depth = 4 });
+                for (int f = 1; f <= Last; f++)
+                {
+                    Assert.AreEqual(0, shallow.ArmouredOn(f), "depth 1 has none");
+                    Assert.AreEqual(Waves, deep2.ArmouredOn(f), "one a wave at depth 2");
+                    Assert.AreEqual(3 * Waves, deep4.ArmouredOn(f), "three a wave at depth 4");
+                    Assert.IsFalse(deep4.ArmouredBoss(f), "never the boss or the mid boss");
+                }
+                Assert.IsFalse(shallow.Pack.Any(e => e.Armored));
+            }
+            // Depth 1 is today's climb: the same monsters, the same draw, whatever the deal.
+            var a = new MaskClimb(5, Plain(1));
+            var b = new MaskClimb(5, new ClimbSetup { Tier = 1, Worn = Starters });
+            CollectionAssert.AreEqual(a.Pack.Select(e => (e.Hp, e.Speed, e.Source, e.Armored)).ToArray(), b.Pack.Select(e => (e.Hp, e.Speed, e.Source, e.Armored)).ToArray());
+        }
+
+        [Test]
+        public void TheCardsAreDealtByTheClimbsSeed()
+        {
+            bool lines = false;
+            for (int seed = 0; seed < 30; seed++)
+            {
+                var a = new MaskClimb(seed, Plain(1, ClimbTwist.None, ClimbTwist.None, ClimbTwist.None));
+                var b = new MaskClimb(seed, Plain(1, ClimbTwist.None, ClimbTwist.None, ClimbTwist.None));
+                ClearFloor(a);
+                ClearFloor(b);
+                Assert.AreEqual(Phase.Choosing, a.State);
+                CollectionAssert.AreEqual(a.Offer.Select(k => (k.Kind, k.Line)).ToArray(), b.Offer.Select(k => (k.Kind, k.Line)).ToArray(), "same seed, same cards");
+                Assert.AreEqual(3, a.Offer.Count);
+                Assert.AreEqual(3, a.Offer.Select(k => (k.Kind, k.Line)).Distinct().Count(), "no two alike");
+                Assert.IsTrue(a.Offer.Any(k => !k.Line), "at least one level");
+                Assert.IsTrue(a.Offer.All(k => a.Wears(k.Kind)));
+                lines |= a.Offer.Any(k => k.Line);
+                // A taken card cannot be taken again; the floor moves on after the one pick.
+                Assert.IsTrue(a.Pick(0));
+                Assert.AreEqual(2, a.Floor);
+                Assert.IsFalse(a.Pick(0));
+            }
+            Assert.IsTrue(lines, "a mask's own line comes up");
+            // A mask with its line from mastery is never offered it.
+            var q = new ClimbProgress();
+            foreach (int k in Starters) q.Mastery[k] = 3;
+            for (int seed = 0; seed < 10; seed++)
+            {
+                var c = new MaskClimb(seed, q.Setup(1, Starters));
+                ClearFloor(c);
+                Assert.IsFalse(c.Offer.Any(k => k.Line));
+            }
+            // The old fixed climb: the three levels, in the order worn.
+            var old = new MaskClimb(1);
+            ClearFloor(old);
+            Assert.AreEqual(Phase.Choosing, old.State);
+            CollectionAssert.AreEqual(new[] { (Bow, false), (Fire, false), (Dead, false) }, old.Offer.Select(k => (k.Kind, k.Line)).ToArray());
+        }
+
+        [Test]
+        public void ALineTakenFromACardWorksForThatClimbOnly()
+        {
+            var q = new ClimbProgress();
+            q.UnlockAll();
+            var worn = new[] { Thorn, Fire, Dead };
+            var setup = q.Setup(1, worn);
+            setup.Twists = new[] { ClimbTwist.None, ClimbTwist.None, ClimbTwist.None };
+            MaskClimb c = null;
+            int card = -1, seed = 0;
+            for (; seed < 60 && card < 0; seed++)
+            {
+                c = new MaskClimb(seed, setup);
+                ClearFloor(c);
+                card = c.Offer.ToList().FindIndex(k => k.Kind == Thorn && k.Line);
+            }
+            Assert.GreaterOrEqual(card, 0, "some deal offers Thorn's line");
+            Assert.IsFalse(c.HasLine(Thorn));
+            Assert.IsTrue(c.Pick(card));
+            Assert.IsTrue(c.HasLine(Thorn));
+            Assert.AreEqual(2, c.Floor);
+            var lead = c.Attacker;
+            for (int i = 0; i < 4000 && !lead.Visible; i++) c.Advance(.005f, false);
+            Assert.IsTrue(c.CastNow(Thorn, 3));
+            for (int i = 0; i < 400 && lead.Thorns == 0; i++) c.Advance(.005f, false);
+            Assert.AreEqual(6, lead.Thorns, "a triple leaves 6 with the line");
+            // The next climb starts without it.
+            Assert.IsFalse(new MaskClimb(seed - 1, setup).HasLine(Thorn));
         }
 
         [Test]

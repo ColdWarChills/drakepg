@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Drakepg.Rules
 {
@@ -9,8 +10,84 @@ namespace Drakepg.Rules
         public const int MaxLevel = 4;
         int MasteryOf(int kind) => Setup?.Mastery != null && kind >= 0 && kind < Setup.Mastery.Length ? Setup.Mastery[kind] : 0;
         int HeroOf(int thing) => Setup?.Hero != null && thing < Setup.Hero.Length ? Math.Max(0, Math.Min(ClimbGrowth.Steps, Setup.Hero[thing])) : 0;
-        /// <summary>A mask's third mastery step: its own line, in a setup climb only.</summary>
-        bool Sig(int kind) => plans != null && MasteryOf(kind) >= 3;
+        /// <summary>A mask's own line, in a setup climb only: from its third mastery step, or taken from a card this climb.</summary>
+        bool Sig(int kind) => plans != null && (MasteryOf(kind) >= 3 || lineTaken[kind]);
+        /// <summary>The mask's own line works in this climb (mastery, or a card).</summary>
+        public bool HasLine(int kind) => kind >= 0 && kind < Kinds && Sig(kind);
+        readonly bool[] lineTaken = new bool[Kinds];
+
+        // --- The cards between floors: drawn from a pool by the climb's own stream ---
+
+        /// <summary>One upgrade card: the next level of a worn mask, or (Line) its own line for the rest of the climb.</summary>
+        public struct Card
+        {
+            public int Kind;
+            public bool Line, Taken;
+        }
+        readonly List<Card> offer = new List<Card>();
+        /// <summary>The cards up while choosing, in slot order (keys 1 to 3); a taken one stays in its place.</summary>
+        public IReadOnlyList<Card> Offer => offer;
+        // Its own stream, so a deal never moves the block draw, the plan or the walk speeds.
+        readonly Random deal;
+
+        /// <summary>Called as the cards go up: three of the pool (each worn mask's next level, and its own line where it
+        /// has none yet), no two alike, at least one level when there is one. The old climb: the three levels, as always.</summary>
+        void Deal()
+        {
+            offer.Clear();
+            if (plans == null)
+            {
+                foreach (int k in worn) offer.Add(new Card { Kind = k });
+                return;
+            }
+            var pool = new List<Card>();
+            foreach (int k in worn) if (Levels[k] < MaxLevel) pool.Add(new Card { Kind = k });
+            foreach (int k in worn) if (!Sig(k)) pool.Add(new Card { Kind = k, Line = true });
+            for (int i = pool.Count - 1; i > 0; i--)
+            {
+                int j = deal.Next(i + 1);
+                (pool[i], pool[j]) = (pool[j], pool[i]);
+            }
+            int take = Math.Min(3, pool.Count);
+            for (int i = 0; i < take; i++) offer.Add(pool[i]);
+            if (take > 0 && !offer.Exists(c => !c.Line))
+            {
+                int level = pool.FindIndex(take, c => !c.Line);
+                if (level >= 0) offer[take - 1] = pool[level];
+            }
+            // Short of three (every level open and every line taken): the masks at their best, as the cards always showed.
+            foreach (int k in worn)
+                if (offer.Count < 3 && !offer.Exists(c => c.Kind == k && !c.Line)) offer.Add(new Card { Kind = k });
+            offer.Sort((a, b) => a.Kind == b.Kind ? a.Line.CompareTo(b.Line) : Array.IndexOf(worn, a.Kind).CompareTo(Array.IndexOf(worn, b.Kind)));
+        }
+
+        /// <summary>Take card `index` of the offer. False when not choosing, out of range or already taken.</summary>
+        public bool Pick(int index)
+        {
+            if (State != Phase.Choosing || index < 0 || index >= offer.Count || offer[index].Taken) return false;
+            var card = offer[index];
+            card.Taken = true;
+            offer[index] = card;
+            if (card.Line) lineTaken[card.Kind] = true;
+            else if (Levels[card.Kind] < MaxLevel) Levels[card.Kind]++;
+            AfterPick();
+            return true;
+        }
+
+        // "Two upgrades": the cards stay up for a second pick while one left does something.
+        void AfterPick()
+        {
+            if (--PicksLeft > 0 && offer.Exists(c => !c.Taken && (c.Line || Levels[c.Kind] < MaxLevel))) return;
+            // Every mask mends between floors; a broken one comes back with the same amount.
+            foreach (int k in worn) Masks[k] = Math.Min(Full(k), Masks[k] + MendAmount);
+            BeginFloor();
+        }
+
+        void OpenCards()
+        {
+            State = Phase.Choosing;
+            Deal();
+        }
 
         public int Depth => Math.Max(1, Setup?.Depth ?? 1);
 

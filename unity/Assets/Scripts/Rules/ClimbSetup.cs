@@ -81,6 +81,11 @@ namespace Drakepg.Rules
             "A new streak starts at 2.",
             "A pair bites a third time."
         };
+        // The same lines as an upgrade card between floors (for the rest of that climb): a short name for each.
+        public static readonly string[] LineNames = {
+            "Fourth arrow", "White heat", "Third soul", "Thicket", "Second storm",
+            "Long winter", "Mason", "Hard shell", "Running start", "Third bite"
+        };
 
         public static string JobName(MaskClimb.Job j) => j == MaskClimb.Job.Tank ? "Tank" : j == MaskClimb.Job.Physical ? "Physical" : "Magic";
         /// <summary>One plain line on the group size a mask is best cast in.</summary>

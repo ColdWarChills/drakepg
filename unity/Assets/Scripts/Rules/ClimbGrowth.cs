@@ -8,10 +8,10 @@ namespace Drakepg.Rules
     {
         // --- What a climb pays (won or lost) ---
         // Every wave cleared, every floor cleared (1 to 3), the boss, a floor with a twist cleared, the first win of a
-        // climb at a depth. The sum is multiplied by the climb (1, 1.5, 2) and by the depth (1 + half a depth more).
+        // climb at a depth. The sum is multiplied by the climb (1, 1.5, 2) and by the depth (35% more a depth step).
         public const int WaveInk = 3, FloorInk = 6, BossInk = 24, TwistInk = 3, FirstInk = 30;
         static readonly float[] TierPay = { 1, 1.5f, 2 };
-        public static float DepthPay(int depth) => 1 + .5f * (Math.Max(1, depth) - 1);
+        public static float DepthPay(int depth) => 1 + .35f * (Math.Max(1, depth) - 1);
 
         /// <summary>The ink of one climb: `waves` cleared (0 to 12), `twists` twisted floors cleared, the boss beaten,
         /// a first win at this depth.</summary>
@@ -43,6 +43,8 @@ namespace Drakepg.Rules
         // --- The hero's own things by his camp: three steps each ---
         public const int Slow = 0, Guard = 1, Mending = 2, Picks = 3, Things = 4;
         public static readonly int[] HeroPrice = { 8, 45, 110 };
+        /// <summary>The ink of step `step` (0 to 2) of a hero thing: "Two upgrades" costs what a mastery step costs.</summary>
+        public static int HeroPriceOf(int thing, int step) => (thing == Picks ? MasteryPrice : HeroPrice)[Math.Max(0, Math.Min(Steps - 1, step))];
         public static readonly string[] HeroNames = { "Slow longer", "Defend sooner", "Mend more", "Two upgrades" };
         public const float SlowStep = .75f, GuardStep = .4f;
         public const int MendStep = 5;
@@ -61,9 +63,10 @@ namespace Drakepg.Rules
                 steps == 2 ? "Two upgrades after floors 1 and 2." : "Two upgrades after every floor."
         };
 
-        // --- Depth: the same climb, harder and paying more ---
+        // --- Depth: the same climb, harder and paying more. From depth 2 each wave also brings armoured monsters
+        // (MaskClimb.ArmouredPerWave): a single bounces off one, a pair or a triple breaks its armour. ---
         public const int MaxDepth = 10;
-        public static float DepthHealth(int depth) => 1 + .3f * (Math.Max(1, depth) - 1);
+        public static float DepthHealth(int depth) => 1 + .15f * (Math.Max(1, depth) - 1);
         public static float DepthHit(int depth) => 1 + .15f * (Math.Max(1, depth) - 1);
     }
 }

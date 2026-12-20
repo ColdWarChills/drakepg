@@ -158,17 +158,18 @@ namespace Drakepg.Rules
             return true;
         }
 
-        /// <summary>Ram: the leader is shoved back into the monster behind it. Its crash grows with the streak.</summary>
-        void Shove(Foe e, int streak, int effects)
+        /// <summary>Ram: the leader is shoved back into the monster behind it. Its crash grows with the streak. `bounced`:
+        /// the single met armour, so it is thrown as always but its own crash does nothing to it.</summary>
+        void Shove(Foe e, int streak, int effects, bool bounced = false)
         {
             float push = Levels[Ram] >= 3 ? 1.5f : 1;
             Toss(e, 620 * push);
             e.Lift = Math.Min(e.Lift, 160);
-            e.Impact = (int)(ShoveHit * streak * push);
+            e.Impact = bounced ? 0 : (int)(ShoveHit * streak * push);
             e.Chain = effects;
             Events.Add((Effect.Shove, e, streak));
             // L4: the monster behind takes the crash too.
-            if (Levels[Ram] >= 4)
+            if (Levels[Ram] >= 4 && e.Impact > 0)
             {
                 int i = Pack.IndexOf(e);
                 for (int j = i + 1; j < Pack.Count; j++)

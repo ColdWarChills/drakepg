@@ -13,6 +13,8 @@ namespace Drakepg.Rules
             // Start[w] is the first monster of wave w+1; Start[Waves] is the floor's count.
             public int[] Start;
             public bool[] Rush;
+            // Armoured monsters (depth 2 and deeper).
+            public bool[] Armor;
         }
         // Rear guard: the line is driven on from behind and walks faster.
         const float RearPace = 1.25f, RearLine = 1.4f;
@@ -159,7 +161,8 @@ namespace Drakepg.Rules
             if (Pack.Count > 0) return;
             Shots.Clear();
             Guard = 0;
-            State = Floor == Last ? Phase.Won : Phase.Choosing;
+            if (Floor == Last) State = Phase.Won;
+            else OpenCards();
         }
 
         // Monsters left with an Id below end (the waves before it).
@@ -184,8 +187,55 @@ namespace Drakepg.Rules
             float speed = (126 + 24 * Floor) * SpeedScale[t] * (CurrentTwist == ClimbTwist.RearGuard ? RearPace : 1) + extra.Next(35);
             if (LessonFloor) speed *= LessonPace;
             Pack.Add(new Foe { Id = spawned, Source = p.Source[spawned], Boss = boss, Elite = elite, X = x, Full = hp, Hp = hp,
-                Speed = speed, Mass = boss ? 2.4f : elite ? 1.9f : rear ? 1.6f : heavy ? 1.38f : runner ? 1.1f : 1f });
+                Speed = speed, Mass = boss ? 2.4f : elite ? 1.9f : rear ? 1.6f : heavy ? 1.38f : runner ? 1.1f : 1f,
+                Armored = p.Armor != null && p.Armor[spawned] });
             spawned++;
+        }
+
+        /// <summary>Armoured monsters a wave at `depth`: one per depth step past the first, three at most.</summary>
+        public static int ArmouredPerWave(int depth) => Math.Max(0, Math.Min(3, depth - 1));
+
+        /// <summary>From depth 2: each wave's armoured monsters, from their own stream (the plan's draws stay as they
+        /// were). Never the boss or the mid boss; the wave's leader only when the rest are too few.</summary>
+        void PlanArmour(Random pick)
+        {
+            int n = ArmouredPerWave(Depth);
+            if (n == 0) return;
+            foreach (var p in plans)
+            {
+                p.Armor = new bool[p.Source.Length];
+                for (int w = 0; w < Waves; w++)
+                {
+                    int s = p.Start[w], e = p.Start[w + 1];
+                    var rest = new List<int>();
+                    for (int i = s + 1; i < e; i++) if (p.Role[i] != Chief && p.Role[i] != Second) rest.Add(i);
+                    if (rest.Count < n && p.Role[s] != Chief && p.Role[s] != Second) rest.Add(s);
+                    for (int k = 0; k < n && rest.Count > 0; k++)
+                    {
+                        int j = pick.Next(rest.Count);
+                        p.Armor[rest[j]] = true;
+                        rest.RemoveAt(j);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Tests: the armoured monsters planned on a floor.</summary>
+        internal int ArmouredOn(int floor)
+        {
+            var a = plans?[floor - 1].Armor;
+            int n = 0;
+            if (a != null) foreach (bool b in a) if (b) n++;
+            return n;
+        }
+
+        /// <summary>Tests: the planned boss and mid boss carry no armour.</summary>
+        internal bool ArmouredBoss(int floor)
+        {
+            var p = plans[floor - 1];
+            if (p.Armor == null) return false;
+            for (int i = 0; i < p.Armor.Length; i++) if (p.Armor[i] && (p.Role[i] == Chief || p.Role[i] == Second)) return true;
+            return false;
         }
 
         int SwingDamage(Foe e)

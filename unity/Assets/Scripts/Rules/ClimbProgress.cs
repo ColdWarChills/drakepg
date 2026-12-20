@@ -63,7 +63,22 @@ namespace Drakepg.Rules
         public int MasteryPrice(int kind) => !Owns(kind) || Mastery[kind] >= ClimbGrowth.Steps ? 0 : ClimbGrowth.MasteryPrice[Mastery[kind]];
 
         /// <summary>The next step of a hero thing's price (0 when all three are taken).</summary>
-        public int HeroPrice(int thing) => Hero[thing] >= ClimbGrowth.Steps ? 0 : ClimbGrowth.HeroPrice[Hero[thing]];
+        public int HeroPrice(int thing) => Hero[thing] >= ClimbGrowth.Steps ? 0 : ClimbGrowth.HeroPriceOf(thing, Hero[thing]);
+
+        /// <summary>The cheapest thing he can buy with his ink now: a hero step (Thing set), a mastery step or a mask
+        /// (Mask set, Mastery true for a step). Ties go to the camp, then the lower id. Price 0: nothing he can afford.</summary>
+        public (int Price, int Thing, int Mask, bool Mastery) Cheapest()
+        {
+            var best = (Price: 0, Thing: -1, Mask: -1, Mastery: false);
+            void Consider(int price, int thing, int mask, bool mastery)
+            {
+                if (price > 0 && price <= Ink && (best.Price == 0 || price < best.Price)) best = (price, thing, mask, mastery);
+            }
+            for (int i = 0; i < ClimbGrowth.Things; i++) Consider(HeroPrice(i), i, -1, false);
+            for (int k = 0; k < MaskClimb.Kinds; k++) Consider(MasteryPrice(k), -1, k, true);
+            for (int k = 0; k < MaskClimb.Kinds; k++) Consider(MaskPrice(k), -1, k, false);
+            return best;
+        }
 
         bool Spend(int price)
         {
