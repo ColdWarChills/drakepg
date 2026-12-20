@@ -82,12 +82,12 @@ namespace Drakepg
             if (!Application.isBatchMode && !BlockMode.On && !StartAtTitle && !Array.Exists(Environment.GetCommandLineArgs(),
                 arg => arg == "-title" || arg == "-selftest" || arg == "-runTests"))
             {
-                // The climb: straight into climb 1 the first time; once progress is kept, the masks screen first.
+                // The climb opens on its own title (Play leads to the masks room).
 #if UNITY_EDITOR
-                Go(ClimbStore.Exists ? new MaskClimbRoom() : new MaskClimbScreen(), 0);
+                Go(new MaskClimbTitle(), 0);
 #else
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "-climb") >= 0)
-                    Go(ClimbStore.Exists ? new MaskClimbRoom() : new MaskClimbScreen(), 0);
+                    Go(new MaskClimbTitle(), 0);
                 else PlayMage();
 #endif
                 return;

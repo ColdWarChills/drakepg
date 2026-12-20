@@ -282,7 +282,7 @@ namespace Drakepg
         {
             if (!InputEnabled) return;
             InputEnabled = false;
-            GameRoot.I.Go(new TitleScreen());
+            GameRoot.I.Go(new MaskClimbTitle());
         }
 
         void Climb()

@@ -22,13 +22,13 @@ namespace Drakepg
         // The row of the town picture (1x) where the square starts, and the town's own left edge, faded into the forest.
         const float SquareTop = 580, FadeFrom = 0, FadeTo = 110;
         static Sprite placeSprite;
-        static Task<Color32[]> placeJob;
+        internal static Task<Color32[]> placeJob;
 
         /// <summary>The tower's door and the square's back edge, in design px (TownX/TownY applied to the picture).</summary>
         static readonly Rect Door = new Rect(1086, 163, 80, 132);
         const float WallFoot = 345, TowerLeft = 1010, TowerRight = 1254;
 
-        static void StartPlace()
+        internal static void StartPlace()
         {
             if (placeSprite != null || placeJob != null) return;
             var town = Art.Get("scene_spire_foot_town");
@@ -40,7 +40,7 @@ namespace Drakepg
         }
 
         /// <summary>The place's picture once it is ready (one frame after the job ends).</summary>
-        static Sprite Place()
+        internal static Sprite Place()
         {
             if (placeSprite != null) return placeSprite;
             if (placeJob == null || !placeJob.IsCompleted) return null;
