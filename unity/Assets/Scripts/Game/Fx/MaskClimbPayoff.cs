@@ -543,9 +543,32 @@ namespace Drakepg
             // One picture a frame: all four at once made one long frame, about a second into the first fight.
             var all = job.Result;
             ghostSprites ??= new Sprite[Kinds];
-            if (artDone < Kinds) ghostSprites[artDone] = ToSprite(all[artDone],ArtSide,"climb mask ghost "+artDone);
+            if (artDone < Kinds) ghostSprites[artDone] = PaintedMask(artDone) ?? ToSprite(all[artDone],ArtSide,"climb mask ghost "+artDone);
             else sigilSprite = ToSprite(all[Kinds],ArtSide,"climb sigil");
             if (++artDone < Kinds+1) artJob = job;
+        }
+
+        /// <summary>The masks painted in ink and watercolour (`climb_mask_<id>`, scripts/climb_art.py), by mask id.</summary>
+        internal static readonly string[] MaskArtKeys =
+            { "climb_mask_ranger", "climb_mask_fire", "climb_mask_necro", "climb_mask_thorn", "climb_mask_storm", "climb_mask_frost" };
+
+        /// <summary>Whether the mask is the painted picture (no cut-paper rim round it) rather than the drawn crest.</summary>
+        internal static bool MaskPainted(int kind) => kind >= 0 && kind < MaskArtKeys.Length && Art.Has(MaskArtKeys[kind]);
+
+        /// <summary>
+        /// The painted mask as the climb's mask sprite: centre pivot, one unit across its longer side, like the drawn
+        /// crest it replaces. Null when the picture is missing (the crest is drawn instead).
+        /// </summary>
+        static Sprite PaintedMask(int kind)
+        {
+            if (!MaskPainted(kind)) return null;
+            var art = Art.Get(MaskArtKeys[kind]);
+            if (art == null) return null;
+            var rect = art.rect;
+            var sprite = Sprite.Create(art.texture,rect,new Vector2(.5f,.5f),Mathf.Max(rect.width,rect.height),0,SpriteMeshType.FullRect);
+            sprite.name = "climb mask " + kind;
+            sprite.hideFlags = HideFlags.DontSave;
+            return sprite;
         }
 
         static Sprite ToSprite(Color32[] px,int n,string name)

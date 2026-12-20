@@ -28,6 +28,8 @@ namespace Drakepg
         }
 
         const float MaskSide = 112, GuardX = 306, GuardY = Ground-214, BarWidth = 82;
+        /// <summary>How much bigger than a painted mask its cream edge is drawn (the cut-paper crest's is 1.13).</summary>
+        internal const float RimPainted = 1.04f;
         static readonly Color AimRed = Design.Hex(0xff6b5a);
         // Indexed by mask id; null for the three not worn this climb.
         readonly FrontMask[] masks = new FrontMask[Kinds];
@@ -221,8 +223,10 @@ namespace Drakepg
                 float side = MaskSide*(1+pop*.03f)*(.85f+.15f*m.Shown);
                 float k0 = side/Design.PixelsPerUnit;
                 m.Face.transform.localScale = new Vector3(k0,k0,1);
-                // A cream sticker edge round the mask, and its own colour glowing behind.
-                m.Rim.transform.localScale = new Vector3(k0*1.13f,k0*1.13f,1);
+                // A cream sticker edge round the mask, and its own colour glowing behind. A painted mask sits on the paper
+                // as a drawing: only a hairline of cream, so it does not sink into the wash.
+                float rim = MaskPainted(k) ? RimPainted : 1.13f;
+                m.Rim.transform.localScale = new Vector3(k0*rim,k0*rim,1);
                 m.Flash.transform.localScale = new Vector3(k0,k0,1);
                 // Broken: a dull grey sticker, no glow.
                 var face = Color.Lerp(Color.white,new Color(.4f,.38f,.44f),m.Crack);
@@ -374,7 +378,10 @@ namespace Drakepg
             float ppu = sprite.pixelsPerUnit;
             float wPx = rect.width/ppu*Design.PixelsPerUnit*sx, hPx = rect.height/ppu*Design.PixelsPerUnit*sy;
             // On paper the pale edge gets a thin ink line outside it, so a monster still reads on cream.
-            float width = PaperLook ? 4.6f : 3.2f;
+            // A monster painted for the paper look carries its own ink line: a hairline of cream is all it needs.
+            var art = fig.Look?.Art;
+            bool painted = art != null && art.Count > 0 && art[0] != null && art[0].StartsWith("mon_climb_");
+            float width = painted ? 2.2f : PaperLook ? 4.6f : 3.2f;
             float grow = 1+Mathf.Max((width+2)/Mathf.Max(8,wPx*.5f),(width+2)/Mathf.Max(8,hPx));
             // The body's own block first: it carries the bend, so the edge bends with the body.
             body.GetPropertyBlock(edgeBlock);

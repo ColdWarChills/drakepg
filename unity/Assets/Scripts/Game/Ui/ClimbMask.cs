@@ -12,10 +12,11 @@ namespace Drakepg
         public static readonly long[] Darks = { 0x0f4a63, 0x932f32, 0x503472, 0x2c5a22, 0x6e5210, 0x4f5f70 };
         public static readonly string[] Names = Drakepg.Rules.ClimbBook.MaskNames;
         int kind;
+        bool painted;
         public int Kind
         {
             get => kind;
-            set { if (kind != value) { kind = value; MarkDirtyRepaint(); } }
+            set { if (kind != value) { kind = value; Picture(); } }
         }
 
         public ClimbMask(VisualElement parent, float x, float y, float side, int type)
@@ -25,11 +26,23 @@ namespace Drakepg
             Ui.Place(this, x, y, .5f, .5f);
             Ui.Size(this, side, side);
             parent.Add(this);
+            style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
             generateVisualContent += Draw;
+            Picture();
+        }
+
+        /// <summary>The painted mask when its picture exists (scripts/climb_art.py), else the cut crest below.</summary>
+        void Picture()
+        {
+            var art = MaskClimbScreen.MaskPainted(kind) ? Art.Get(MaskClimbScreen.MaskArtKeys[kind]) : null;
+            painted = art != null;
+            style.backgroundImage = painted ? new StyleBackground(art) : new StyleBackground(StyleKeyword.None);
+            MarkDirtyRepaint();
         }
 
         void Draw(MeshGenerationContext ctx)
         {
+            if (painted) return;
             var p = ctx.painter2D;
             float k = contentRect.width / 100;
             Shapes(kind, (ink, side, xy) =>

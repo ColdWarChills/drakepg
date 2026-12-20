@@ -412,6 +412,25 @@ namespace Drakepg
 
         static MonsterDef Monster(int source) => Db.Monster(Tower.FloorDef(source).MonsterId);
 
+        // Climb 1's monsters drawn for the paper look (ink and watercolour, `mon_climb_<id>`, scripts/climb_art.py):
+        // the climb draws them in place of the game's stickers; the other climbs, and any monster without one, keep theirs.
+        static readonly Dictionary<MonsterDef, Look> climbLooks = new Dictionary<MonsterDef, Look>();
+
+        Look LookOf(MonsterDef def)
+        {
+            if (Run.Tier != 1 || def == null) return def?.Look;
+            if (climbLooks.TryGetValue(def, out var look)) return look;
+            look = def.Look;
+            string key = "mon_climb_" + def.Id;
+            if (Art.Has(key))
+            {
+                look = def.Look.Clone();
+                look.Art ??= new List<string>();
+                look.Art.Insert(0, key);
+            }
+            return climbLooks[def] = look;
+        }
+
         /// <summary>The lag fixes of 2026-12-20 (warm-up at the start, pooled hit pieces). Off only for a timing probe's
         /// "before" run.</summary>
         public static bool WarmUp = true;
@@ -442,7 +461,7 @@ namespace Drakepg
             {
                 var def = Monster(s);
                 if (def == null || !seen.Add(def)) continue;
-                var f = Figure.Create(World,view.Centre.x,view.Centre.y,def.Look,-1);
+                var f = Figure.Create(World,view.Centre.x,view.Centre.y,LookOf(def),-1);
                 f.SetLight(light);
                 f.SetAlpha(.004f);
                 // SetAlpha leaves the shadow: hide it, or ten shadows stack at the centre.
@@ -490,7 +509,7 @@ namespace Drakepg
 
         Actor SpawnActor(Foe e)
         {
-            var f = Figure.Create(World,e.X,Ground,Monster(e.Source).Look,-1);
+            var f = Figure.Create(World,e.X,Ground,LookOf(Monster(e.Source)),-1);
             f.SetLight(light);
             float height = e.Boss ? 258 : e.Elite ? 222 : Mathf.Min(187,110*e.Mass + f.DrawnHeight*.09f);
             f.SetScale(Mathf.Min(height/f.TopY,(e.Boss?285:e.Elite?240:182)/(f.DrawnWidth*Mathf.Abs(f.transform.localScale.x))));

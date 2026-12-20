@@ -209,7 +209,8 @@ namespace Drakepg
                 float size = m.Size * (1 + m.Pop + (on || flying ? 0 : .07f * s.Hover));
                 float k0 = size / Design.PixelsPerUnit;
                 m.Face.transform.localScale = new Vector3(k0, k0, 1);
-                m.Rim.transform.localScale = new Vector3(k0 * 1.13f, k0 * 1.13f, 1);
+                float rim = MaskClimbScreen.MaskPainted(k) ? MaskClimbScreen.RimPainted : 1.13f;
+                m.Rim.transform.localScale = new Vector3(k0 * rim, k0 * rim, 1);
                 // Shown with its patch of paint; a mask not won yet is only the drawing.
                 float target = owned ? (on ? HeroShown : s.Shown) * m.Ink : 0;
                 m.Shown = Mathf.MoveTowards(m.Shown, target, dt * 4);
