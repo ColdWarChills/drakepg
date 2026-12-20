@@ -46,6 +46,12 @@ namespace Drakepg.Tests
                 // Other climbs and depths are never gentle.
                 Assert.IsFalse(ClimbStore.Lessoned(ClimbStore.Progress.Setup(2, Starters)).Lessons);
                 Assert.IsFalse(ClimbStore.Lessoned(ClimbStore.Progress.Setup(1, Starters, 2)).Lessons);
+                // The fight's cues show on climb 1 depth 1 only (also after a lost first climb), never on other climbs,
+                // other depths or the old fixed climb.
+                Assert.IsTrue(new MaskClimbScreen(new MaskClimb(9, ClimbStore.Progress.Setup(1, Starters))).FirstClimbCues);
+                Assert.IsFalse(new MaskClimbScreen(new MaskClimb(9, ClimbStore.Progress.Setup(2, Starters))).FirstClimbCues);
+                Assert.IsFalse(new MaskClimbScreen(new MaskClimb(9, ClimbStore.Progress.Setup(1, Starters, 2))).FirstClimbCues);
+                Assert.IsFalse(new MaskClimbScreen(new MaskClimb(9)).FirstClimbCues);
 
                 ClimbStore.Learn(ClimbLesson.FirstFloor);
                 ClimbStore.Learn(ClimbLesson.Click);
@@ -78,11 +84,11 @@ namespace Drakepg.Tests
             Assert.AreEqual(Phase.Fighting, c.State);
             Assert.Less(c.Health, MaxHealth, "the monster reached the masks");
             Assert.Greater(c.Health, MaxHealth / 2);
+            Assert.IsTrue(c.Worn.All(k => !c.Broken(k)), "no mask breaks while he stands still");
             Assert.AreEqual(1, c.Pack.Count, "the next wave waits until the one in front is all down");
             // Any one block kills the first monster; then two come.
             c.Pack[0].X = Front + 200;
-            // (A mask may have broken while he stood still: cast with one still standing.)
-            Assert.IsTrue(c.CastNow(c.Worn.First(k => !c.Broken(k)), 1));
+            Assert.IsTrue(c.CastNow(Bow, 1));
             for (int i = 0; i < 100 && c.Wave == 1; i++) c.Advance(.01f, false);
             Assert.AreEqual(2, c.Wave);
             Assert.AreEqual(2, c.Pack.Count);

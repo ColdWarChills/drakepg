@@ -45,13 +45,10 @@ namespace Drakepg
                 var button = shown == CampCard ? card?.Q("room-hero-" + FirstStep) : null;
                 if (button != null && button.worldBound.width > 0)
                 {
-                    // In the camp's card: a ring on the step's price and a small arrow from the gap beside it.
+                    // In the camp's card: a pulsing ring on the step's price (an arrow there covered the row's pips).
                     var b = Root.WorldToLocal(button.worldBound);
-                    words = "";
-                    dir = ClimbCue.Dir.Right;
-                    at = new Vector2(b.xMin - 6, b.center.y);
                     ring = new Rect(b.xMin - 5, b.yMin - 5, b.width + 10, b.height + 10);
-                    if (roomCue.parent.IndexOf(roomCue) != roomCue.parent.childCount - 1) { roomRing.BringToFront(); roomCue.BringToFront(); }
+                    if (roomRing.parent.IndexOf(roomRing) != roomRing.parent.childCount - 1) roomRing.BringToFront();
                 }
                 else if (card == null && campShown > .9f)
                 {
@@ -80,6 +77,6 @@ namespace Drakepg
         }
 
         /// <summary>For the driver: the room's cue words while one is up ("" for none).</summary>
-        public string CueNow => roomCue == null || !roomCue.On ? "" : roomCue.Q<Label>().text is var w && w.Length > 0 ? w : "arrow " + roomCue.Pointing;
+        public string CueNow => roomRing != null && roomRing.style.display == DisplayStyle.Flex ? "ring" : roomCue == null || !roomCue.On ? "" : roomCue.Q<Label>().text is var w && w.Length > 0 ? w : "arrow " + roomCue.Pointing;
     }
 }

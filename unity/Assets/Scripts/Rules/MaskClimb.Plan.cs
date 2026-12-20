@@ -25,7 +25,7 @@ namespace Drakepg.Rules
         public bool Lesson => Setup != null && Setup.Lessons && Setup.Tier == 1 && Depth == 1;
         bool LessonFloor => Lesson && Floor == 1;
         const float LessonPace = .6f, LessonFront = 1150;
-        const int LessonHit = 6, PupilHp = 16;
+        const int LessonHit = 4, PupilHp = 16;
 
         // Setup climbs never rest between waves. When the wave in front is down to its last monster, the next sets off
         // from beyond the right edge at March times its walk, to where it used to line up (a charger to its mark).

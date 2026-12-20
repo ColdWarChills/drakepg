@@ -72,7 +72,8 @@ namespace Drakepg
             ClimbLesson? want = null;
             int piece = -1, pieceSize = 0;
             var foe = Run.Attacker;
-            bool live = Run.State == Phase.Fighting && !paused && overlay == null;
+            // Only on climb 1 at depth 1 of a setup climb: every other climb is as it always was.
+            bool live = FirstClimbCues && Run.State == Phase.Fighting && !paused && overlay == null;
             if (live && foe != null && foe.Visible)
             {
                 bool grounded = !foe.Airborne && foe.Height <= 0 && !Rising && !foe.Rushing && foe.Impact <= 0;
@@ -82,7 +83,9 @@ namespace Drakepg
                 {
                     want = ClimbLesson.Click;
                     // The piece the old opening lifted (tile 2: it joins the two pieces round it), else the first.
-                    piece = Run.Row.Count > 2 ? 2 : 0;
+                    piece = Run.Row.Count > 2 && !Run.Broken(Run.Row[2].Kind) ? 2 : -1;
+                    for (int i = 0; piece < 0 && i < Run.Row.Count; i++) if (!Run.Broken(Run.Row[i].Kind)) piece = i;
+                    if (piece < 0) want = null;
                 }
                 else if (!Knows(ClimbLesson.Together) && grounded && Biggest(out piece, out pieceSize) && pieceSize >= 2)
                     want = ClimbLesson.Together;
@@ -142,13 +145,16 @@ namespace Drakepg
                 if (want == l && c.Up && logged.Add(l)) CueLog.Add($"cue {l} f{Run.Floor} w{Run.Wave} {Run.Time:0.0}s");
         }
 
-        /// <summary>The first of the row's biggest pieces.</summary>
+        /// <summary>A setup climb at climb 1, depth 1: the only one the fight's cues show on.</summary>
+        public bool FirstClimbCues => Run.Setup != null && Run.Tier == 1 && Run.Depth == 1;
+
+        /// <summary>The first of the row's biggest pieces (of a mask still standing).</summary>
         bool Biggest(out int at, out int size)
         {
             at = -1;
             size = 0;
             for (int i = 0; i < Run.Row.Count; i += Run.Span(i))
-                if (Run.Span(i) > size) { size = Run.Span(i); at = i; }
+                if (Run.Span(i) > size && !Run.Broken(Run.Row[i].Kind)) { size = Run.Span(i); at = i; }
             return at >= 0;
         }
 
@@ -158,7 +164,7 @@ namespace Drakepg
             for (int i = 0; i < Run.Row.Count; i += Run.Span(i))
             {
                 int n = Run.Span(i);
-                if (n > 1 && n == BestOf[Run.Row[i].Kind]) { at = i; return true; }
+                if (n > 1 && n == BestOf[Run.Row[i].Kind] && !Run.Broken(Run.Row[i].Kind)) { at = i; return true; }
             }
             at = -1;
             return false;
