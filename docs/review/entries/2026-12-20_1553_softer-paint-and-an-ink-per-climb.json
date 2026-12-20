@@ -1,0 +1,35 @@
+{
+  "id": "2026-12-20_1553_softer-paint-and-an-ink-per-climb",
+  "at": "2026-12-20T15:53:55",
+  "job": "mask-climb-look",
+  "kind": "visuals",
+  "title": "Softer paint and an ink per climb",
+  "line": "Better than the first round: washes instead of cut shards, numbers you can read, each climb its own colour. Edges are still soft dabs, not the streaky brush ends of your reference.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-20_1553_softer-paint-and-an-ink-per-climb/edge_before_after.png",
+      "label": "Edge, first round and now"
+    },
+    {
+      "src": "2026-12-20_1553_softer-paint-and-an-ink-per-climb/side_hit.jpg",
+      "label": "Climb 1, gold"
+    },
+    {
+      "src": "2026-12-20_1553_softer-paint-and-an-ink-per-climb/climb2_side.jpg",
+      "label": "Climb 2, moss"
+    },
+    {
+      "src": "2026-12-20_1553_softer-paint-and-an-ink-per-climb/climb3_side.jpg",
+      "label": "Climb 3, blue-grey"
+    },
+    {
+      "src": "2026-12-20_1553_softer-paint-and-an-ink-per-climb/ring_late.jpg",
+      "label": "All around"
+    },
+    {
+      "src": "2026-12-20_1553_softer-paint-and-an-ink-per-climb/road_late.jpg",
+      "label": "Road"
+    }
+  ]
+}
