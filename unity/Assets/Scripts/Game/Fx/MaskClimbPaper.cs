@@ -44,7 +44,8 @@ namespace Drakepg
         readonly List<Stroke> strokes = new List<Stroke>();
         readonly List<Stroke> ready = new List<Stroke>();
         readonly System.Random paperRandom = new System.Random(20261220);
-        readonly Vector3[] recent = new Vector3[48];
+        // Recent paint marks, for the flecks: centre and the two half axes of each (design pixels).
+        readonly Vector2[] recent = new Vector2[48], recentAx = new Vector2[48], recentAy = new Vector2[48];
         int recentCount, recentNext;
         readonly Dictionary<Foe, Vector2> trail = new Dictionary<Foe, Vector2>();
         readonly Dictionary<Transform, Vector2> shotTrail = new Dictionary<Transform, Vector2>();
@@ -426,16 +427,19 @@ namespace Drakepg
                 ready.Add(s);
                 if (s.Progress >= 1)
                 {
-                    if (s.Channel == 0) Remember(s.At,Mathf.Max(s.Length,s.Width)*.5f);
+                    if (s.Channel == 0) Remember(s);
                     strokes.RemoveAt(i);
                 }
                 else strokes[i] = s;
             }
         }
 
-        void Remember(Vector2 at,float radius)
+        void Remember(Stroke s)
         {
-            recent[recentNext] = new Vector3(at.x,at.y,radius);
+            float rad = s.Angle*Mathf.Deg2Rad;
+            recent[recentNext] = s.At;
+            recentAx[recentNext] = new Vector2(Mathf.Cos(rad),Mathf.Sin(rad))*(s.Length*.5f);
+            recentAy[recentNext] = new Vector2(-Mathf.Sin(rad),Mathf.Cos(rad))*(s.Width*.5f);
             recentNext = (recentNext+1)%recent.Length;
             recentCount = Mathf.Min(recentCount+1,recent.Length);
         }
@@ -528,9 +532,11 @@ namespace Drakepg
                 }
                 if (f != null)
                 {
-                    var pick = recent[paperRandom.Next(recentCount)];
-                    float a = Rand(0,Mathf.PI*2);
-                    f.P = new Vector2(pick.x,pick.y)+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*pick.z*Rand(.95f,1.35f);
+                    // On the mark's own edge (its ellipse, not a circle as wide as its length), so a fleck
+                    // never floats out on bare paper away from the paint.
+                    int k = paperRandom.Next(recentCount);
+                    float a = Rand(0,Mathf.PI*2), edge = Rand(.75f,1.05f);
+                    f.P = recent[k]+(recentAx[k]*Mathf.Cos(a)+recentAy[k]*Mathf.Sin(a))*edge;
                     f.V = new Vector2(Rand(-14,14),Rand(-24,-6))/view.Zoom;
                     f.Age = 0;
                     f.Life = Rand(2.6f,4.6f);
