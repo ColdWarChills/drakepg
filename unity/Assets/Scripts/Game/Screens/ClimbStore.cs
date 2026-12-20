@@ -239,6 +239,15 @@ namespace Drakepg
             Save();
         }
 
+        /// <summary>The test link (editor or -dev only): climb `tier` can be started at depths up to `upTo`, by counting
+        /// the depths below it as won (so their first-win ink is not paid again on this file). Saved.</summary>
+        public static void OpenDepths(int tier, int upTo)
+        {
+            int t = Mathf.Clamp(tier, 1, 3) - 1;
+            Progress.Deep[t] = Mathf.Max(Progress.Deep[t], Mathf.Clamp(upTo - 1, 0, ClimbGrowth.MaxDepth));
+            Save();
+        }
+
         static void Save()
         {
             try

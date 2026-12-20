@@ -202,11 +202,31 @@ namespace Drakepg
             return l;
         }
 
-        void Stamp(string text,Color color,float size = 66,string sub = null,float hold = .5f)
+        /// <summary>Whether the stamp up now sits low, under the hero (the wave and twist words in the all-around view).</summary>
+        bool stampLow;
+        public bool LowStampUp => stampLow && stampAge < stampHold+.18f;
+
+        /// <summary>A stamp. `low` (the wave and twist words): in the all-around view, smaller, in the open band under the
+        /// hero and above the row, never over him and the masks; elsewhere it is a normal stamp.</summary>
+        void Stamp(string text,Color color,float size = 66,string sub = null,float hold = .5f,bool low = false)
         {
             stamp.text = stampShade.text = text;
             stampColour = color;
             PaperStampColour();
+            stampLow = low && view is RingView;
+            float mainH = stampLow ? 52 : 88, top = 150, subTop = 240, subSize = 18;
+            if (stampLow)
+            {
+                // Just under his feet: the band from there to the row is open.
+                float cy = Mathf.Clamp(HudY(view.Hero.y)+30,300,470);
+                top = cy-mainH*.5f;
+                subTop = cy+mainH*.5f-6;
+                subSize = 15;
+                size *= .55f;
+            }
+            foreach (var l in new VisualElement[] { stamp,stampShade,stampBand }) { l.style.top = top; l.style.height = mainH; }
+            stampSub.style.top = subTop;
+            stampSub.style.fontSize = subSize;
             stamp.style.fontSize = stampShade.style.fontSize = size;
             stampSub.text = sub ?? "";
             stampAge = 0;
@@ -228,7 +248,7 @@ namespace Drakepg
             bool on = stampAge < stampHold+.18f;
             Show(stamp,on);
             Show(stampShade,on);
-            Show(stampBand,on);
+            Show(stampBand,on && !stampLow);
             Show(stampSub,on && stampSub.text.Length > 0);
             if (!on) return;
             float t = stampAge;
@@ -252,12 +272,13 @@ namespace Drakepg
             var twist = Run.CurrentTwist;
             // The stamp's knock: lower for a boss, a mid boss and a twist (Fx/SfxClimb.cs: never twice at once).
             Sfx.Once("stamp",boss != null ? .78f : elite != null ? .86f : Run.Wave == 1 && twist != ClimbTwist.None ? .92f : 1);
-            if (boss != null) Stamp("BOSS",Design.Hex(0xff8a5c),88,Run.Tier > 0 ? Monster(boss.Source).Name.ToUpperInvariant() : $"WAVE {Run.Wave} / {Waves}",.8f);
-            else if (elite != null) Stamp("MID BOSS",Design.Hex(0xff8a5c),80,Monster(elite.Source).Name.ToUpperInvariant(),.8f);
+            // All of them low in the all-around view: under the hero, above the row, never over him and the masks.
+            if (boss != null) Stamp("BOSS",Design.Hex(0xff8a5c),88,Run.Tier > 0 ? Monster(boss.Source).Name.ToUpperInvariant() : $"WAVE {Run.Wave} / {Waves}",.8f,true);
+            else if (elite != null) Stamp("MID BOSS",Design.Hex(0xff8a5c),80,Monster(elite.Source).Name.ToUpperInvariant(),.8f,true);
             // A floor with a twist opens on its name, with what it does underneath, held long enough to read.
-            else if (Run.Wave == 1 && twist != ClimbTwist.None) Stamp(ClimbBook.TwistName(twist).ToUpperInvariant(),Brass,68,ClimbBook.TwistWords(twist),1.9f);
+            else if (Run.Wave == 1 && twist != ClimbTwist.None) Stamp(ClimbBook.TwistName(twist).ToUpperInvariant(),Brass,68,ClimbBook.TwistWords(twist),1.9f,true);
             else Stamp($"WAVE {Run.Wave} / {Waves}",Brass,64,
-                Run.Wave == 1 ? $"FLOOR {Run.Floor}  ·  {Place(Run.Floor).ToUpperInvariant()}" : null,.62f);
+                Run.Wave == 1 ? $"FLOOR {Run.Floor}  ·  {Place(Run.Floor).ToUpperInvariant()}" : null,.62f,true);
         }
 
         void EndStamp()

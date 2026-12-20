@@ -738,19 +738,29 @@ namespace Drakepg
                 string depth = Run.Depth > 1 ? $"   ·   DEPTH {Run.Depth}" : "";
                 Ui.Text(overlay,640,108,Run.Tier > 0 ? $"CLIMB {Run.Tier}{depth}   ·   FLOOR {Run.Floor}   /   {Last}" : $"FLOOR {Run.Floor}   /   {Last}",21,Word(Brass),true,.5f,.5f);
                 Title(overlay,640,164,won ? (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier)+" falls" : "The Spire is clear") : "The climb ends here",52,Word(Cream));
-                var blocks = Run.Parries == 1 ? "1 timed block" : $"{Run.Parries} timed blocks";
-                Ui.Text(overlay,640,222,$"{Run.Smashes} smashes    ·    {Run.Reversals} reversals    ·    {Run.Joined} joins    ·    {blocks}",21,Word(Muted),false,.5f,.5f);
                 if (reward.Mask >= 0)
                 {
-                    // A first win: the new mask big, its name and what it does at level 1.
+                    // A first win: the new mask big, its name, its job and best size as two chips; what it does at level 1
+                    // only on hover.
                     int k = reward.Mask;
-                    Ui.Text(overlay,640,268,"NEW MASK",18,Word(Brass),true,.5f,.5f);
-                    var glow = new ClimbBox(overlay,640-92,288,184,184,92);
+                    Ui.Text(overlay,640,232,"NEW MASK",18,Word(Brass),true,.5f,.5f);
+                    var glow = new ClimbBox(overlay,640-92,254,184,184,92);
                     if (PaperLook) glow.Set(new Color(PaperPiece.Fill(k).r,PaperPiece.Fill(k).g,PaperPiece.Fill(k).b,.22f),PaperPiece.Rim(k),2.5f);
                     else glow.Set(Design.Hex(Darks[k],.55f),Design.Hex(Tints[k]),3);
-                    new ClimbMask(overlay,640,380,160,k);
-                    Title(overlay,640,500,Names[k],40,PaperLook ? PaperPiece.Rim(k) : Design.Hex(Tints[k]));
-                    Ui.Text(overlay,640,540,$"Lv 1   ·   {ClimbBook.LevelNames[k,0]}:  {ClimbBook.LevelWords[k,0]}",18,Word(Cream),false,.5f,.5f,900,align:TextAnchor.MiddleCenter);
+                    new ClimbMask(overlay,640,346,160,k);
+                    Title(overlay,640,462,Names[k],40,PaperLook ? PaperPiece.Rim(k) : Design.Hex(Tints[k]));
+                    const float ChipH = 30;
+                    float bestW = 50, jobW = ClimbGlyphs.JobChipWidth("",ChipH);
+                    float chipsLeft = 640-(jobW+8+bestW)*.5f;
+                    ClimbGlyphs.JobChip(overlay,chipsLeft,496,JobOf[k],"",ChipH);
+                    var bestChip = new ClimbBox(overlay,chipsLeft+jobW+8,496,bestW,ChipH,ChipH*.32f);
+                    var ink = Word(Cream);
+                    bestChip.Set(Color.clear,ink,2);
+                    Fonts.Heavy(Ui.Text(bestChip,bestW*.5f,ChipH*.5f-1,"x"+BestOf[k],19,ink,true,.5f,.5f));
+                    // Its level 1 in words, on hover over the mask, its name or its chips.
+                    var hit = Ui.Rect(overlay,640-150,254,300,276,Color.clear);
+                    Tooltip.Attach(hit,$"{Names[k]}  ·  {ClimbBook.JobName(JobOf[k])}  ·  best x{BestOf[k]}",
+                        $"Lv 1  {ClimbBook.LevelNames[k,0]}: {ClimbBook.LevelWords[k,0]}");
                     // Climb N open joins the ink line below.
                 }
                 else
@@ -770,9 +780,11 @@ namespace Drakepg
                     }
                 }
                 InkLine(reward);
-                Button(overlay,470,640,"Climb again",Restart,260,62,24);
-                Button(overlay,722,640,"Masks",MasksScreen,200,62,24);
-                Button(overlay,900,640,"Title",TitleScreen,130,48,18);
+                // Three buttons of one size; a mark on Masks when the ink buys something now.
+                Button(overlay,390,656,"Climb again",Restart,230,60,24);
+                var masksButton = Button(overlay,640,656,"Masks",MasksScreen,230,60,24);
+                Button(overlay,890,656,"Title",TitleScreen,230,60,24);
+                if (Run.Tier > 0 && ClimbStore.Progress.Cheapest().Price > 0) BuyMark(masksButton,230);
             }
         }
 
@@ -783,7 +795,7 @@ namespace Drakepg
             if (Run.Tier <= 0) return;
             string more = reward.Mask >= 0 && reward.Opened > 0 ? $"   ·   Climb {reward.Opened} is open"
                 : reward.Deeper && reward.Depth >= 1 ? $"   ·   Depth {reward.Depth+1} is open" : "";
-            var row = Ui.Rect(overlay,0,566,1280,34,Color.clear);
+            var row = Ui.Rect(overlay,0,540,1280,34,Color.clear);
             row.pickingMode = PickingMode.Ignore;
             // Laid out once with the final words, pot and words centred together; then counted up from 0 in place.
             var words = Ui.Text(row,640,17,$"+{reward.Ink} ink{more}",24,Word(Brass),true,0,.5f);
@@ -798,6 +810,8 @@ namespace Drakepg
                 pot.style.left = left;
                 words.style.left = left+38;
             });
+            // Under it, how far his ink now is toward the next thing he cannot buy yet, that thing at the bar's end.
+            var fill = InkBar(reward.Ink);
             if (reward.Ink <= 0) return;
             // Counted up with a tick a step (never two at once, so they thin out as the count slows), a coin at the end.
             int shownInk = 0;
@@ -805,9 +819,89 @@ namespace Drakepg
             {
                 int now = Mathf.RoundToInt(reward.Ink*u);
                 words.text = $"+{now} ink{more}";
+                fill?.Invoke(u);
                 if (now != shownInk) { shownInk = now; Sfx.Once("tick",1+.25f*u,.055f); }
             },Ease.CubicOut).OnComplete(() => Sfx.Play("coin"));
             Sfx.Play("glint");
+        }
+
+        /// <summary>The next thing he cannot buy yet: the cheapest priced above his ink (a hero step, a mastery step or a
+        /// mask). Price 0: nothing left out of reach.</summary>
+        static (int Price, int Thing, int Mask, bool Mastery) NextOutOfReach()
+        {
+            var p = ClimbStore.Progress;
+            var best = (Price: 0, Thing: -1, Mask: -1, Mastery: false);
+            void Consider(int price, int thing, int mask, bool mastery)
+            {
+                if (price > p.Ink && (best.Price == 0 || price < best.Price)) best = (price, thing, mask, mastery);
+            }
+            for (int i = 0; i < ClimbGrowth.Things; i++) Consider(p.HeroPrice(i),i,-1,false);
+            for (int k = 0; k < Kinds; k++) Consider(p.MasteryPrice(k),-1,k,true);
+            for (int k = 0; k < Kinds; k++) Consider(p.MaskPrice(k),-1,k,false);
+            return best;
+        }
+
+        /// <summary>The bar under the ink line (none when nothing is out of reach); returns the count-up's step (0 to 1),
+        /// which fills it from the ink before this climb to the ink now.</summary>
+        Action<float> InkBar(int won)
+        {
+            var next = NextOutOfReach();
+            if (next.Price <= 0) return null;
+            int now = ClimbStore.Progress.Ink, before = Mathf.Max(0,now-won);
+            const float W = 340, H = 12, Y = 584;
+            float left = 640-W*.5f-24;
+            var track = new ClimbBox(overlay,left,Y,W,H,H*.5f);
+            var ink = Word(Cream);
+            track.Set(new Color(ink.r,ink.g,ink.b,.12f),new Color(ink.r,ink.g,ink.b,.55f),1.5f);
+            var bar = new ClimbBox(overlay,left,Y,0,H,H*.5f);
+            var gold = Word(Brass);
+            bar.Set(gold,Color.clear,0);
+            bar.pickingMode = PickingMode.Ignore;
+            void Fill(float u)
+            {
+                float w = W*Mathf.Clamp01(Mathf.Lerp(before,now,u)/next.Price);
+                bar.style.width = w;
+                bar.style.display = w < 1 ? DisplayStyle.None : DisplayStyle.Flex;
+            }
+            Fill(won > 0 ? 0 : 1);
+            // The thing itself at the bar's end: a mask's face (a mastery step with its diamond), or the camp's fire.
+            float cx = left+W+30, cy = Y+H*.5f;
+            var end = Ui.Rect(overlay,cx-26,cy-26,52,52,Color.clear);
+            string name, what;
+            if (next.Mask >= 0)
+            {
+                new ClimbMask(end,26,26,46,next.Mask);
+                name = next.Mastery ? $"{Names[next.Mask]}: mastery {ClimbStore.Progress.Mastery[next.Mask]+1}" : Names[next.Mask];
+                what = next.Mastery ? ClimbGrowth.MasteryWords(next.Mask,ClimbStore.Progress.Mastery[next.Mask]) : "A new mask.";
+                if (next.Mastery)
+                {
+                    var pip = new ClimbBox(end,38,36,13,13,2);
+                    pip.style.rotate = new Rotate(new Angle(45,AngleUnit.Degree));
+                    pip.Set(Design.Hex(Darks[next.Mask]),PaperCream,1.5f);
+                }
+            }
+            else
+            {
+                var fire = new VisualElement { pickingMode = PickingMode.Ignore };
+                Ui.Place(fire,6,4);
+                Ui.Size(fire,40,40);
+                fire.style.backgroundImage = new StyleBackground(ClimbGlyphs.Of(ClimbGlyphs.Glyph.Flame));
+                fire.style.unityBackgroundImageTintColor = Design.Hex(0xd0561e);
+                end.Add(fire);
+                name = "Camp: "+ClimbGrowth.HeroNames[next.Thing];
+                what = ClimbGrowth.HeroWords(next.Thing,ClimbStore.Progress.Hero[next.Thing]+1);
+            }
+            Tooltip.Attach(end,name,$"{what}  ({now} of {next.Price} ink)");
+            return Fill;
+        }
+
+        /// <summary>A small ink pot on a cream disc at a button's top right: the ink buys something now.</summary>
+        void BuyMark(VisualElement button,float w)
+        {
+            var disc = new ClimbBox(button,w-18,-12,30,30,15);
+            disc.Set(PaperCream,Tone.Ink,2);
+            disc.pickingMode = PickingMode.Ignore;
+            new InkPot(disc,4,3,22).Paint(Tone.Ink,PaperCream);
         }
 
         public override void Exit()

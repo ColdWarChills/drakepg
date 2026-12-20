@@ -238,6 +238,20 @@ namespace Drakepg
             testLink.name = "room-open-all";
             testLink.style.opacity = .6f;
             Click(testLink, () => { Sfx.Play("click"); OpenAll(); });
+            // Climb 1's depths 2 to 4 open on this progress file, so its armoured monsters can be met without winning first.
+            depthLink = Ui.Text(Root, 22, 92, "Open depths 2-4 (test)", 13, Graphite, false, 0, .5f);
+            depthLink.name = "room-open-depths";
+            depthLink.style.opacity = .6f;
+            Click(depthLink, () => { Sfx.Play("click"); OpenDepths(); });
+        }
+
+        Label depthLink;
+
+        /// <summary>The test link: climb 1 can start at depths 1 to 4 (its depth picker shows by its banner).</summary>
+        public void OpenDepths()
+        {
+            ClimbStore.OpenDepths(1, 4);
+            Refresh();
         }
 
         /// <summary>The words that wear the climb's ink follow it when another climb is picked.</summary>
@@ -247,6 +261,7 @@ namespace Drakepg
             titleWord.style.color = ink;
             (titleWord.parent.Q("box") as ClimbBox)?.Set(new Color(Cream.r, Cream.g, Cream.b, .85f), new Color(ink.r, ink.g, ink.b, .7f), 1.5f);
             if (testLink != null) testLink.style.color = ink;
+            if (depthLink != null) depthLink.style.color = ink;
             for (int k = 0; k < Kinds; k++) standNotes[k].style.color = Color.Lerp(ink, Graphite, .35f);
             plaqueNote.style.color = ink;
             PaintPlaque();

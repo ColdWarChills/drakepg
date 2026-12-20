@@ -97,7 +97,8 @@ namespace Drakepg
             CuePiece = piece;
             // The row's arrow and ring: on the whole piece holding the tile.
             bool rowCue = want == ClimbLesson.Click || want == ClimbLesson.Together || want == ClimbLesson.BestSize;
-            cueRow.On = rowCue;
+            // The arrow and its words step aside while the wave's words sit low in the same band (its ring stays).
+            cueRow.On = rowCue && !LowStampUp;
             if (rowCue && piece >= 0 && piece < Run.Row.Count)
             {
                 int first = 0;

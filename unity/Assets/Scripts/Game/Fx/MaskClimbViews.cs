@@ -41,9 +41,10 @@ namespace Drakepg
             return -1;
         }
 
-        // All around (2026-12-21): a wave comes from every side. Its places round the hero, over the top from low right to
-        // low left (the row covers the bottom); none straight behind a mask, where a body would hide it.
-        static readonly float[] RingSlots = { 20, 5, -10, -25, -70, -110, -155, -170, 175, 160 };
+        // All around (2026-12-21): a wave comes from both sides. Its places round the hero, low right and low left (the
+        // row covers the bottom); none over the top, where the three masks hang and a body would stand on them and their
+        // aim rings (the masks fill the whole upper arc at the front ring).
+        static readonly float[] RingSlots = { 22, 10, -2, -14, -26, -154, -166, -178, 170, 158 };
         // Where each wave's first monster stands, so waves don't all start on one side.
         static readonly int[] RingStarts = { 2, 7, 4, 0, 9, 5, 3, 8 };
         int ringWaves;

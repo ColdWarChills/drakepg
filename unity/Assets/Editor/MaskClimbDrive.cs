@@ -1862,6 +1862,158 @@ namespace Drakepg.EditorTools
             }
         }
 
+        /// <summary>
+        /// The reading fixes (2026-12-21), on a test progress file, climb 1 depth 1 in the all-around view with paper and the
+        /// zooming camera: `row.jpg` (a best-size triple, a pair that is not, the job chips, the slow meter, the wave's words
+        /// low, the first cue up), the hero's turn after a killing shot on his left (logged), the charge lane
+        /// (`glance/lane.jpg`), every floor won by hand to `cards.jpg` (the first offer with a line card) and `end.jpg` (the
+        /// new mask and the ink bar), then the room with the depths link pressed and a mask card (`glance/room_card.jpg`).
+        /// </summary>
+        public static string Fix3(string folder, int seed = 4)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            Directory.CreateDirectory(Path.Combine(folder,"glance"));
+            GameRoot.I.StartCoroutine(Fix3Loop(folder,seed));
+            return Status;
+        }
+
+        static IEnumerator Fix3Loop(string folder, int seed)
+        {
+            active=true;
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=ProgressFile(folder);
+            var log=new System.Text.StringBuilder();
+            void Save(string n) { File.WriteAllBytes(Path.Combine(folder,n+".jpg"),Grab(rt,buffer)); log.Append("["+n+"] "); }
+            IEnumerator Until(Func<bool> done,int most) { for (int i=0;i<most && !done();i++) yield return new WaitForEndOfFrame(); }
+            var flags=BindingFlags.NonPublic|BindingFlags.Instance;
+            var start=typeof(MaskClimb).GetMethod("StartNow",flags);
+            bool paper=MaskClimbScreen.PaperLook, zoom=MaskClimbScreen.ZoomCam;
+            try
+            {
+                Time.captureFramerate=60;
+                if (File.Exists(file)) File.Delete(file);
+                ClimbStore.Use(file);
+                var p=ClimbStore.Progress;
+                MaskClimbScreen.PaperLook=true;
+                MaskClimbScreen.ZoomCam=true;
+                UnityEngine.Random.InitState(seed);
+                var fight=new MaskClimbScreen(new MaskClimb(seed,p.Setup(1,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead })));
+                GameRoot.I.Go(fight,0);
+                yield return Frames(20);
+                SetView(fight,1);
+                var c=fight.Run;
+                start.Invoke(c,null);
+                // Until monsters stand round him.
+                for (int i=0;i<60*8;i++)
+                {
+                    int standing=0;
+                    foreach (var e in c.Pack) if (e.Visible && e.Enter<=0 && e.Hp>0) standing++;
+                    if (standing>=2 && i>90) break;
+                    yield return new WaitForEndOfFrame();
+                }
+                // The row: Fire, a Ranger triple (its best size), Necro, a Fire pair (not its best), Necro, Ranger.
+                var row=(System.Collections.Generic.List<MaskClimb.Tile>)typeof(MaskClimb).GetField("row",flags).GetValue(c);
+                row.Clear();
+                foreach (int k in new[] { 1,0,0,0,2,1,1,2,0 }) row.Add(new MaskClimb.Tile(k));
+                typeof(MaskClimbScreen).GetField("shownCount",flags).SetValue(fight,-1);
+
+                typeof(MaskClimbScreen).GetMethod("WaveStamp",flags).Invoke(fight,null);
+                yield return Frames(14);
+                Save("row");
+                var stamp=(Label)typeof(MaskClimbScreen).GetField("stamp",flags).GetValue(fight);
+                var sub=(Label)typeof(MaskClimbScreen).GetField("stampSub",flags).GetValue(fight);
+                var cue=(VisualElement)typeof(MaskClimbScreen).GetField("cueRow",flags).GetValue(fight);
+                var slow=fight.Root.Q("climb-slow");
+                log.Append($"stamp '{stamp.text}' {stamp.worldBound} sub '{sub.text}' {sub.worldBound} low {fight.LowStampUp}; cue {fight.CueNow} shown {cue.resolvedStyle.display} {cue.worldBound}; slow {slow?.worldBound}; ");
+                yield return Frames(50);
+                log.Append($"after the stamp: cue {fight.CueNow} {cue.resolvedStyle.display} {cue.worldBound}; ");
+                // The hero's turn: a killing shot at a leader on his left.
+                float next=0;
+                bool turned=false, lane=false;
+                for (int i=0;i<60*60 && !(turned && lane);i++)
+                {
+                    yield return new WaitForEndOfFrame();
+                    if (c.State!=MaskClimb.Phase.Fighting && c.State!=MaskClimb.Phase.Waiting) break;
+                    var lead=c.Attacker;
+                    if (!lane && lead!=null && lead.Rushing && !lead.Aimed && lead.Enter<=0)
+                    {
+                        yield return Frames(6);
+                        File.WriteAllBytes(Path.Combine(folder,"glance","lane.jpg"),Grab(rt,buffer));
+                        lane=true;
+                        log.Append("[lane] ");
+                        continue;
+                    }
+                    if (!turned && lead!=null && lead.Visible && !lead.Rushing && fight.AttackerSide<0 && fight.TakesBlocks && c.Row.Count>0)
+                    {
+                        lead.Hp=1;
+                        log.Append($"turn: before {fight.HeroNow}; ");
+                        fight.Play(0);
+                        for (int f=0;f<16;f++) { yield return new WaitForEndOfFrame(); if (f%5==4) log.Append($"[{fight.HeroNow}] "); }
+                        log.Append($"lead dead {lead.Hp<=0}, side now {fight.AttackerSide}; ");
+                        turned=true;
+                        continue;
+                    }
+                    Bot(fight,c,ref next);
+                }
+                // Every floor won by hand; the cards pictured at the first offer with a line card.
+                bool cards=false;
+                for (int i=0;i<60*240 && c.State!=MaskClimb.Phase.Won && c.State!=MaskClimb.Phase.Lost;i++)
+                {
+                    if (c.State==MaskClimb.Phase.Waiting) fight.Play(0);
+                    else if (c.State==MaskClimb.Phase.Fighting) { foreach (var e in c.Pack) if (e.Visible) e.Hp=0; }
+                    else if (c.State==MaskClimb.Phase.Choosing && fight.Cards)
+                    {
+                        bool line=false;
+                        foreach (var k in c.Offer) if (k.Line && !k.Taken) line=true;
+                        if (!cards && (line || c.Floor>=MaskClimb.Last-1))
+                        {
+                            yield return Frames(40);
+                            Save("cards");
+                            log.Append($"cards at floor {c.Floor}, line {line}; ");
+                            cards=true;
+                        }
+                        fight.Choose(c.Worn[c.Floor%3]);
+                    }
+                    Status=$"Fix3: floor {c.Floor} wave {c.Wave} {c.State}: {log}";
+                    yield return new WaitForEndOfFrame();
+                }
+                yield return Until(() => ResultUp(fight),600);
+                yield return Frames(80);
+                Save("end");
+                log.Append($"end: {c.State}, ink {p.Ink}, owned {p.Owned.Count}; ");
+                typeof(MaskClimbScreen).GetMethod("MasksScreen",flags).Invoke(fight,null);
+                yield return Until(() => GameRoot.I.Screen is MaskClimbRoom,600);
+                var room=GameRoot.I.Screen as MaskClimbRoom;
+                if (room!=null)
+                {
+                    yield return Until(() => room.Settled,1200);
+                    int before=p.MaxDepth(1);
+                    room.OpenDepths();
+                    log.Append($"depths: max {before} -> {p.MaxDepth(1)}, link {room.Root.Q("room-open-depths")!=null}; ");
+                    room.Show(MaskClimb.Thorn);
+                    yield return Frames(8);
+                    File.WriteAllBytes(Path.Combine(folder,"glance","room_card.jpg"),Grab(rt,buffer));
+                }
+                GameRoot.I.Go(new MaskClimbTitle(),0);
+                yield return Frames(10);
+                Status="Fix3: "+log;
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                ClimbStore.Use(null);
+                MaskClimbScreen.PaperLook=paper;
+                MaskClimbScreen.ZoomCam=zoom;
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+                if (!Status.StartsWith("Fix3: ") || Status.StartsWith("Fix3: floor")) Status="Fix3 stopped: "+log;
+            }
+        }
+
         /// <summary>After FirstMinutes: the title, the test file let go (his own file is pointed at again only then).</summary>
         public static string ToTitle()
         {
