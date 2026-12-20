@@ -52,7 +52,7 @@ namespace Drakepg
         /// <summary>Loads the clips (in the background) and makes the voices; once, from the climb's screens.</summary>
         public static void Prepare()
         {
-            if (host != null) return;
+            if (host != null || !Application.isPlaying) return;
             using (LoadLog.Time("music load"))
             {
                 for (int i = 1; i < Names.Length; i++) clips[i] = Load(Names[i]);
@@ -145,11 +145,12 @@ namespace Drakepg
             if (sting.isPlaying) sting.volume = gain * StingTrim;
         }
 
-        /// <summary>The top floor's boss wave is in (the BOSS stamp's rule).</summary>
+        /// <summary>The top floor's boss has walked onto the stage (its wave sets off from off stage while the wave
+        /// before still has one monster left: the music waits until it is in view).</summary>
         static bool BossUp(MaskClimb run)
         {
             if (run.Floor != MaskClimb.Last) return false;
-            foreach (var e in run.Pack) if (e.Boss) return true;
+            foreach (var e in run.Pack) if (e.Boss && e.Visible) return true;
             return false;
         }
 
@@ -173,6 +174,15 @@ namespace Drakepg
             }
             else if (restart)
             {
+                // The same track again from the top ("Climb again" soon after the end): the old one keeps fading out on
+                // its voice, the new one starts on the other.
+                if (level[on] > .01f)
+                {
+                    holds[on] = Track.None;
+                    target[on] = 0;
+                    on = 1 - on;
+                    holds[on] = track;
+                }
                 voices[on].Stop();
                 voices[on].clip = null;
                 level[on] = 0;

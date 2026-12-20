@@ -1633,6 +1633,8 @@ namespace Drakepg.EditorTools
                 ClimbSettings.SetMusic(ClimbSettings.DefaultMusic);
                 var title=new MaskClimbTitle();
                 GameRoot.I.Go(title,0);
+                // A Go asked during the start-up's own switch waits its turn: on until this title is the screen.
+                for (int i=0;i<600 && (GameRoot.I.Screen!=title || title.Root==null);i++) yield return null;
                 yield return Wait(3);
                 Note("title");
                 title.Settings();
@@ -1671,7 +1673,7 @@ namespace Drakepg.EditorTools
                 var c=s.Run;
                 var start=typeof(MaskClimb).GetMethod("StartNow",BindingFlags.NonPublic|BindingFlags.Instance);
                 if (c.State==MaskClimb.Phase.Waiting) start.Invoke(c,null);
-                bool Boss() { if (c.Floor!=MaskClimb.Last) return false; foreach (var e in c.Pack) if (e.Boss) return true; return false; }
+                bool Boss() { if (c.Floor!=MaskClimb.Last) return false; foreach (var e in c.Pack) if (e.Boss && e.Visible) return true; return false; }
                 for (int i=0;i<60*240 && !Boss() && c.State!=MaskClimb.Phase.Lost;i++)
                 {
                     if (c.State==MaskClimb.Phase.Choosing) { if (s.Cards) s.Choose(c.Worn[c.Floor%3]); }
@@ -1683,7 +1685,9 @@ namespace Drakepg.EditorTools
                     if (i%120==0) Status=$"Music: to the boss, floor {c.Floor} wave {c.Wave} {c.State}";
                     yield return null;
                 }
-                yield return Wait(2.5f);
+                yield return Wait(.3f);
+                log.Append($"boss on stage: floor {c.Floor} wave {c.Wave}, stamp '{s.StampNow}', music wants {ClimbMusic.Wanted} | ");
+                yield return Wait(2.2f);
                 Note($"boss floor {c.Floor} wave {c.Wave}");
                 for (int i=0;i<60*60 && c.State!=MaskClimb.Phase.Won && c.State!=MaskClimb.Phase.Lost;i++)
                 {
