@@ -59,9 +59,11 @@ namespace Drakepg
         static Spot MakeSpot(Foe e,int group,int index)
         {
             float step = index == 0 ? 0 : ((index & 1) == 1 ? 1 : -1)*((index+1)/2);
-            float angle = Mathf.DeltaAngle(0,RingBases[Mathf.Abs(group)%RingBases.Length]+step*34);
-            // The row covers the bottom of the screen: nobody comes from straight below.
-            if (angle > 25 && angle < 155) angle = angle < 90 ? 25 : 155;
+            float bas = RingBases[Mathf.Abs(group)%RingBases.Length];
+            float angle = Mathf.DeltaAngle(0,bas+step*34);
+            // The row covers the bottom of the screen: nobody comes from straight below; one pushed out of there stays
+            // on its group's side (farther or nearer along the same line as a neighbour, never on top of one).
+            if (angle > 25 && angle < 155) angle = Mathf.Cos(bas*Mathf.Deg2Rad) >= 0 ? 25 : 155;
             float lateral = Mathf.Clamp(UpBases[Mathf.Abs(group)%UpBases.Length]+step*150,-420,420);
             return new Spot { Angle = angle, Lateral = lateral, Offset = -(e.Id%3)*9 };
         }
@@ -136,6 +138,7 @@ namespace Drakepg
                 var m = masks[Run.Worn[slot]];
                 if (m == null) continue;
                 m.Home = view.MaskHome(slot);
+                m.At = m.Home;
                 int order = view.MaskOrder(slot);
                 m.Glow.sortingOrder = order;
                 m.Rim.sortingOrder = order+1;
