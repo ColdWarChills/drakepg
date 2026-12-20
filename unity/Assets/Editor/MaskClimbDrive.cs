@@ -578,7 +578,7 @@ namespace Drakepg.EditorTools
                 yield return new WaitForEndOfFrame();
                 File.WriteAllBytes(Path.Combine(folder,"title.jpg"),Grab(rt,buffer));
                 ClimbStore.Use(ProgressFile(folder));
-                GameRoot.I.Go(new MaskClimbMenu(),0);
+                GameRoot.I.Go(new MaskClimbRoom(),0);
                 yield return new WaitForSecondsRealtime(1f);
                 yield return new WaitForEndOfFrame();
                 File.WriteAllBytes(Path.Combine(folder,"masks.jpg"),Grab(rt,buffer));
@@ -616,7 +616,7 @@ namespace Drakepg.EditorTools
             {
                 if (File.Exists(file)) File.Delete(file);
                 ClimbStore.Use(file);
-                var menu=new MaskClimbMenu();
+                var menu=new MaskClimbRoom();
                 GameRoot.I.Go(menu,0);
                 yield return new WaitForSecondsRealtime(.8f);
                 File.WriteAllBytes(Path.Combine(folder,"masks_fresh.jpg"),Grab(rt,buffer));
@@ -646,6 +646,186 @@ namespace Drakepg.EditorTools
                 ClimbStore.Use(null);
                 Object.Destroy(rt);
                 Object.Destroy(buffer);
+            }
+        }
+
+        // --- The masks room (2026-12-20) ---
+
+        /// <summary>
+        /// The masks room on test progress files, at a fixed 60 fps: a still of each thing it does (room_brush_in,
+        /// room_rest, inspect_worn/locked/owned, two_worn_not_ready, wear_flight, all_open, climb2/3_picked,
+        /// back_from_win), the refused fourth mask, a climb started from its door and the way back to it. Leaves on the
+        /// title, so his own progress file is never pointed at while a room is open.
+        /// </summary>
+        public static string Room(string folder)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(RoomLoop(folder));
+            return Status;
+        }
+
+        static IEnumerator Frames(int n)
+        {
+            for (int i = 0; i < n; i++) yield return new WaitForEndOfFrame();
+        }
+
+        static IEnumerator RoomLoop(string folder)
+        {
+            active=true;
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=ProgressFile(folder), won=Path.Combine(folder,"climb-progress-won.json");
+            var log=new System.Text.StringBuilder();
+            void Save(string n) => File.WriteAllBytes(Path.Combine(folder,n+".jpg"),Grab(rt,buffer));
+            IEnumerator Until(Func<bool> done,int most) { for (int i=0;i<most && !done();i++) yield return new WaitForEndOfFrame(); }
+            try
+            {
+                Time.captureFramerate=60;
+                foreach (var f in new[] { file, won }) if (File.Exists(f)) File.Delete(f);
+                ClimbStore.Use(file);
+                var room=new MaskClimbRoom();
+                GameRoot.I.Go(room,0);
+                yield return Frames(52);
+                Save("room_brush_in");
+                yield return Until(() => room.Settled,600);
+                yield return Frames(20);
+                Save("room_rest");
+                log.Append($"fresh: tier {room.Tier} worn {string.Join(",",room.Wearing)} file {File.Exists(file)}; ");
+                room.Show(MaskClimb.Dead);
+                yield return Frames(4);
+                Save("inspect_worn");
+                room.Show(MaskClimb.Thorn);
+                yield return Frames(4);
+                Save("inspect_locked");
+                room.Hide();
+                room.Toggle(MaskClimb.Fire);
+                yield return Frames(45);
+                room.Show(MaskClimb.Fire);
+                yield return Frames(4);
+                Save("inspect_owned");
+                room.Hide();
+                yield return Frames(4);
+                Save("two_worn_not_ready");
+                room.Start();
+                yield return Frames(4);
+                log.Append($"start with two: screen {GameRoot.I.Screen?.GetType().Name}; ");
+                room.Toggle(MaskClimb.Fire);
+                yield return Frames(13);
+                Save("wear_flight");
+                yield return Frames(40);
+                room.OpenAll();
+                yield return Frames(30);
+                Save("all_open_arriving");
+                yield return Until(() => room.Settled,600);
+                yield return Frames(10);
+                Save("all_open");
+                room.Toggle(MaskClimb.Thorn);
+                yield return Frames(4);
+                log.Append($"fourth refused: worn {string.Join(",",room.Wearing)}; ");
+                room.Pick(2,MaskClimb.Thorn,MaskClimb.Storm,MaskClimb.Frost);
+                yield return Frames(60);
+                Save("climb2_picked");
+                room.Pick(3,MaskClimb.Frost,MaskClimb.Dead,MaskClimb.Bow);
+                yield return Frames(60);
+                Save("climb3_picked");
+                // Back from climb 1's first win: Thorn owned but not yet seen by the room.
+                GameRoot.I.Go(new TitleScreen(),0);
+                yield return Frames(10);
+                ClimbStore.Use(won);
+                var p=ClimbStore.Progress;
+                p.Owned.Add(MaskClimb.Thorn);
+                p.Open=2;
+                p.Wins[0]=1;
+                p.Best[0]=214;
+                ClimbStore.Remember(new ClimbSetup { Tier=1, Worn=new[] { 0,1,2 } });
+                log.Append($"won file: new Thorn {ClimbStore.IsNew(MaskClimb.Thorn)}; ");
+                var back=new MaskClimbRoom();
+                GameRoot.I.Go(back,0);
+                yield return Frames(80);
+                Save("back_from_win");
+                yield return Until(() => back.Settled,600);
+                yield return Frames(10);
+                Save("back_from_win_after");
+                log.Append($"after: Thorn new {ClimbStore.IsNew(MaskClimb.Thorn)}; ");
+                // The door: a climb from the room opens in the all-around view; its Masks button comes back here.
+                back.Pick(2,MaskClimb.Thorn,MaskClimb.Bow,MaskClimb.Fire);
+                yield return Frames(10);
+                back.Start();
+                yield return Frames(60);
+                var fight=GameRoot.I.Screen as MaskClimbScreen;
+                log.Append(fight==null ? "door: no climb; " : $"door: climb {fight.Run.Tier} worn {string.Join(",",fight.Run.Worn)} view {fight.ViewIndex}; ");
+                if (fight!=null)
+                {
+                    yield return Frames(60);
+                    Save("climb_from_room");
+                    typeof(MaskClimbScreen).GetMethod("MasksScreen",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(fight,null);
+                    yield return Frames(40);
+                    log.Append($"masks button: {GameRoot.I.Screen?.GetType().Name}; ");
+                }
+                GameRoot.I.Go(new TitleScreen(),0);
+                yield return Frames(10);
+                Status="Room: "+log;
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                if (GameRoot.I.Screen is MaskClimbRoom) GameRoot.I.Go(new TitleScreen(),0);
+                ClimbStore.Use(null);
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+            }
+        }
+
+        /// <summary>Frame times in the room in real time, like the payoff check (vSync off, a 150 fps cap), for `seconds`.</summary>
+        public static string RoomTiming(string folder, float seconds = 20)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            GameRoot.I.StartCoroutine(RoomTimingLoop(folder,seconds));
+            return Status;
+        }
+
+        static IEnumerator RoomTimingLoop(string folder, float seconds)
+        {
+            active=true;
+            int oldTarget=Application.targetFrameRate, oldSync=QualitySettings.vSyncCount;
+            var wait=new WaitForEndOfFrame();
+            try
+            {
+                QualitySettings.vSyncCount=0;
+                Application.targetFrameRate=150;
+                ClimbStore.Use(ProgressFile(folder));
+                var room=new MaskClimbRoom();
+                GameRoot.I.Go(room,0);
+                yield return new WaitForSecondsRealtime(.5f);
+                double worst=0, sum=0, firstWorst=0;
+                int n=0, slow=0;
+                var watch=System.Diagnostics.Stopwatch.StartNew();
+                float start=Time.realtimeSinceStartup;
+                // Hovering and a wear and take off on the way, so the flights are in the count.
+                bool flew=false;
+                while (Time.realtimeSinceStartup-start<seconds)
+                {
+                    yield return wait;
+                    double ms=watch.Elapsed.TotalMilliseconds;
+                    watch.Restart();
+                    if (n>0) { worst=Math.Max(worst,ms); sum+=ms; if (ms>25) slow++; }
+                    if (Time.realtimeSinceStartup-start<3) firstWorst=Math.Max(firstWorst,ms);
+                    n++;
+                    if (!flew && Time.realtimeSinceStartup-start>6) { flew=true; room.Toggle(room.Wearing[1]); }
+                    if (flew && Time.realtimeSinceStartup-start>9 && room.Wearing.Count<3) room.Toggle(MaskClimb.Fire);
+                }
+                Status=$"Room timing: {n} frames, mean {sum/Math.Max(1,n-1):0.00} ms, worst {worst:0.0} ms (first 3 s worst {firstWorst:0.0}), over 25 ms {slow}";
+            }
+            finally
+            {
+                active=false;
+                Application.targetFrameRate=oldTarget;
+                QualitySettings.vSyncCount=oldSync;
+                if (GameRoot.I.Screen is MaskClimbRoom) GameRoot.I.Go(new TitleScreen(),0);
+                ClimbStore.Use(null);
             }
         }
 

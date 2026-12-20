@@ -84,10 +84,10 @@ namespace Drakepg
             {
                 // The climb: straight into climb 1 the first time; once progress is kept, the masks screen first.
 #if UNITY_EDITOR
-                Go(ClimbStore.Exists ? new MaskClimbMenu() : new MaskClimbScreen(), 0);
+                Go(ClimbStore.Exists ? new MaskClimbRoom() : new MaskClimbScreen(), 0);
 #else
                 if (Array.IndexOf(Environment.GetCommandLineArgs(), "-climb") >= 0)
-                    Go(ClimbStore.Exists ? new MaskClimbMenu() : new MaskClimbScreen(), 0);
+                    Go(ClimbStore.Exists ? new MaskClimbRoom() : new MaskClimbScreen(), 0);
                 else PlayMage();
 #endif
                 return;

@@ -18,6 +18,10 @@ namespace Drakepg
             public ClimbProgress Progress = new ClimbProgress();
             public int Tier = 1;
             public int[] Worn = { MaskClimb.Bow, MaskClimb.Fire, MaskClimb.Dead };
+            // Masks the room has shown on their stands; a won mask not in it yet gets its arrival. A file from before
+            // this has SeenKept false: every mask it owns counts as seen.
+            public bool SeenKept;
+            public System.Collections.Generic.List<int> Seen = new System.Collections.Generic.List<int>();
         }
 
         static Kept data;
@@ -65,6 +69,23 @@ namespace Drakepg
             if (p.Wins == null || p.Wins.Length != 3) p.Wins = new int[3];
             if (p.Best == null || p.Best.Length != 3) p.Best = new float[3];
             p.Open = Mathf.Clamp(p.Open, 1, 3);
+            data.Seen ??= new System.Collections.Generic.List<int>();
+            if (!data.SeenKept)
+            {
+                data.SeenKept = true;
+                foreach (int k in p.Owned) if (!data.Seen.Contains(k)) data.Seen.Add(k);
+            }
+        }
+
+        /// <summary>The room has not shown this owned mask on its stand yet (a first win since the last visit).</summary>
+        public static bool IsNew(int kind) => Progress.Owns(kind) && !Data.Seen.Contains(kind);
+
+        /// <summary>The room showed it: saved only when it was new, so opening the room never makes a file.</summary>
+        public static void MarkSeen(int kind)
+        {
+            if (!IsNew(kind)) return;
+            Data.Seen.Add(kind);
+            Save();
         }
 
         /// <summary>The climb and masks last started, if they are still allowed; else climb 1 with the three starters.</summary>

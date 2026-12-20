@@ -510,7 +510,7 @@ namespace Drakepg
             Anim.TimeScale = 1;
             GameRoot.I.Go(new MaskClimbScreen(Run.Setup != null ? new MaskClimb(Environment.TickCount,Run.Setup) : null));
         }
-        void MasksScreen() { Anim.TimeScale = 1; GameRoot.I.Go(new MaskClimbMenu()); }
+        void MasksScreen() { Anim.TimeScale = 1; GameRoot.I.Go(new MaskClimbRoom()); }
         void Campaign() { Anim.TimeScale = 1; GameRoot.I.PlayMage(); }
         void TitleScreen() { Anim.TimeScale = 1; GameRoot.I.Go(new Drakepg.TitleScreen()); }
 
