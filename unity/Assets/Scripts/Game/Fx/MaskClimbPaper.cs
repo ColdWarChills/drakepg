@@ -132,6 +132,20 @@ namespace Drakepg
             // Everything the look makes later is made now, before the first wave: the drops and flecks it reuses.
             for (int i = 0; i < DropCap; i++) drops.Add(NewDrop());
             for (int i = 0; i < FleckCap; i++) flecks.Add(NewFleck());
+            // And the ink glow drawn once on screen, all but invisible, so the renderer has it ready before a cast.
+            if (inkGlow != null)
+            {
+                var warm = new GameObject("glow warm-up");
+                warm.transform.SetParent(paperRoot,false);
+                warm.transform.position = Design.World(640,360);
+                var wr = warm.AddComponent<SpriteRenderer>();
+                wr.sprite = Fx.Get(Fx.Tex.Soft);
+                wr.sharedMaterial = inkGlow;
+                Fx.BindTexture(wr);
+                wr.color = new Color(1,1,1,.004f);
+                wr.sortingOrder = Fx.OrderFx;
+                Object.Destroy(warm,.3f);
+            }
         }
 
         const int DropCap = 16, FleckCap = 18;
@@ -494,7 +508,17 @@ namespace Drakepg
             d.R.enabled = PaperLook;
         }
 
+        static readonly System.Diagnostics.Stopwatch paperWatch = new System.Diagnostics.Stopwatch();
+
         void PaperStep(float dt)
+        {
+            paperWatch.Restart();
+            PaperWork(dt);
+            double ms = paperWatch.Elapsed.TotalMilliseconds;
+            if (ms > 2) PaperNote += $"paper {ms:0.0}ms ";
+        }
+
+        void PaperWork(float dt)
         {
             if (!paperMade || paintMask == null) return;
             if (!paperOpened) return;
