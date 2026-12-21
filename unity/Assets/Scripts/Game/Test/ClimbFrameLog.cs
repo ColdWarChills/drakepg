@@ -143,6 +143,9 @@ namespace Drakepg
         }
 
         readonly List<string> allFirsts = new List<string>();
+        readonly List<string> titleSpikes = new List<string>();
+        string titleNote = "";
+        double climbStartedAt;
         readonly List<Rec> recs = new List<Rec>();
         ProfilerRecorder mainRec, renderRec, gpuRec, totalRec, drawRec, passRec;
         readonly HashSet<long> drawChecked = new HashSet<long>();
@@ -267,8 +270,25 @@ namespace Drakepg
             {
                 var p = ClimbStore.Progress;
                 p.Open = 3;
+                // -framelogtitle <seconds>: the climb's title first, as a player sees it, so the fight does not start in
+                // the window's first second; its own frames over 25 ms are listed apart (seconds after the game started).
+                float onTitle = float.TryParse(ClimbDev.Has("-framelogtitle") ? ClimbDev.After("-framelogtitle") : null, NumberStyles.Float, CultureInfo.InvariantCulture, out var tv) ? tv : 0;
+                if (onTitle > 0)
+                {
+                    GameRoot.I.Go(new MaskClimbTitle(), 0);
+                    double from = Time.realtimeSinceStartupAsDouble, prev = from;
+                    while (Time.realtimeSinceStartupAsDouble - from < onTitle)
+                    {
+                        yield return null;
+                        double n = Time.realtimeSinceStartupAsDouble, ms = (n - prev) * 1000;
+                        prev = n;
+                        if (ms > 25) titleSpikes.Add(string.Format(CultureInfo.InvariantCulture, "  {0:0.00} s after start  {1:0.0} ms", n, ms));
+                    }
+                    titleNote = string.Format(CultureInfo.InvariantCulture, "the title for {0:0} s before the climb (from {1:0.00} s after start)", onTitle, from);
+                }
                 MaskClimbScreen screen = NewClimb();
                 double climbAt = Time.realtimeSinceStartupAsDouble, resumed = climbAt;
+                climbStartedAt = climbAt;
                 // The switch in (a fade) and the fight's first frames: not counted (but recorded, for the first draws).
                 for (int i = 0; i < 40; i++)
                 {
@@ -399,6 +419,12 @@ namespace Drakepg
             sb.AppendLine("not counted: the fight's first 40 frames" + (left.Count > 0 ? "; " + string.Join("; ", left) : ""));
             sb.AppendLine("frames over 25 ms (second, ms, what the frame before showed):");
             foreach (var s in spikes) sb.AppendLine(string.Format(inv, "  {0:0.00} s  {1:0.0} ms  {2}", s.T, s.Ms, s.What));
+            if (titleNote.Length > 0)
+            {
+                sb.AppendLine(titleNote + "; its frames over 25 ms:" + (titleSpikes.Count == 0 ? " none" : ""));
+                foreach (var s in titleSpikes) sb.AppendLine(s);
+            }
+            sb.AppendLine(string.Format(inv, "the climb started {0:0.00} s after the game started", climbStartedAt));
             sb.AppendLine(string.Format(inv, "the fight's warm-up took {0:0} ms; pipeline states warmed at boot: {1}", MaskClimbScreen.WarmMs, Warmup.PsoReport));
             if (trace != null)
             {
