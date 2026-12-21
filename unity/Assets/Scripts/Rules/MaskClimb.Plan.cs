@@ -56,7 +56,7 @@ namespace Drakepg.Rules
         static readonly int[] Counts = { 12, 15, 18, 20 };
         // Higher tiers hit harder through health, speed and the size of a hit.
         static readonly float[] HpScale = { 1, 1.08f, 1.18f }, SpeedScale = { 1, 1.04f, 1.08f };
-        static readonly int[] HitAdd = { 0, 1, 3 }, BossHp = { 910, 1150, 1400 }, BossHit = { 36, 42, 48 };
+        static readonly int[] HitAdd = { 0, 1, 3 }, BossHp = { 910, 1000, 1400 }, BossHit = { 36, 42, 48 };
         // By climb, since Defend left the climb (2026-12-21: every plain swing lands unless a ward takes it or the monster
         // is stopped first). PlainWind: a plain monster's wind-up rate (below 1: a longer wind-up, so fewer swings land).
         // BossWind: the boss's own wind-up rate (the Stormcoil's haste on top). PlainHit and BossScale: how hard a plain
@@ -65,8 +65,11 @@ namespace Drakepg.Rules
         // THE BALANCE AFTER DEFEND, in one list: these four, MaskFull and Mend (MaskClimb.cs), SwingGap
         // (MaskClimb.Stream.cs), the climb-1 ease (MaskClimb.Ease.cs) and the hero's steps (ClimbGrowth.cs). Set with the
         // bots (skilled, learner, masher; ClimbStreamBot.Grid) on 2026-12-21.
+        // 2026-12-22, climbs 2 and 3 were a wall for the learner: PlainHit there .35 and .33 to .2 and .16, the Stormcoil's
+        // health 1150 to 1000. Boss health alone (620 and 720) reached the same wins but left a skilled player a 3 to 5 s
+        // boss fight, half of the Frostbinder's without one freeze.
         internal static float[] PlainWind = { .8f, .75f, .6f }, BossWind = { .7f, .6f, .5f },
-            PlainHit = { .6f, .35f, .33f }, BossScale = { .5f, .3f, .28f };
+            PlainHit = { .6f, .2f, .16f }, BossScale = { .5f, .3f, .28f };
         /// <summary>The boss's wind-up rate in this climb.</summary>
         float BossRate => BossWind[Setup.Tier - 1];
 

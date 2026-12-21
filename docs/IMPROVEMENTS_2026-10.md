@@ -2171,3 +2171,36 @@ Step 1 of the order decided on 2026-12-22 (PLANS). One advised worker (2 advisor
 - **Small:** the removed WebGL plugin's blocks out of `Saves.cs`; `MaskClimbDrive`'s Menu driver calls `Pause` directly (compiled, not run in Play). Removed too: `PreparePicker` (no callers), the shield bot, the `march=` flag, the dump's Guarded column.
 - **Checked:** his progress file's sha256 unchanged (`29a5d405…`), no Play on it.
 - **Open:** two deleted tests covered weapon hold and gear dressing logic that is still in the code; nothing checks it now.
+
+## 2026-12-22  •  Mask climb balance: the wall on climbs 2 and 3 down, mashing not held back (`codex/mask-climb`, on top of `0e26d5ee`, not merged)
+Step 3 of the order decided on 2026-12-22 (PLANS). One advised worker, headless bots only; the bots and the bosses' rules untouched.
+- **Knobs, old to new** (`Rules/MaskClimb.Plan.cs`): plain hit `PlainHit` climb 2 .35 to .2, climb 3 .33 to .16; the Stormcoil's health `BossHp` 1150 to 1000. Nothing else: climb 1, the Thornheart, the Frostbinder, every boss swing, wind-ups, mending and depth steps are as they were.
+- **A plain hit, floors 1 to 4** (read from the built rules; a charge is half again): climb 2 5/6/7/8 to 3/3/4/5, climb 3 5/6/7/8 to 3/3/4/4. Climb 1 stays 8/10/11/13, the boss 10/13/13.
+- **Wins of 160** (seeds 1 to 160, starting three, depth 1; before, then after):
+
+| Bot | View | Climb 1 | Climb 2 | Climb 3 |
+|---|---|---:|---:|---:|
+| Skilled | one-sided | 160, 160 | 159, 160 | 147, 158 |
+| Skilled | all-around | 160, 160 | 157, 160 | 150, 157 |
+| Middle | one-sided | 133, 133 | 11, 68 | 11, 65 |
+| Middle | all-around | 146, 146 | 26, 118 | 28, 101 |
+| Masher | one-sided | 148, 148 | 24, 98 | 23, 87 |
+| Masher | all-around | 155, 155 | 49, 144 | 62, 136 |
+
+- **Steadier, 480 seeds as wins per 160:** middle 64 and 61 one-sided, 116 and 94 all-around; masher 100 and 83, 143 and 134; skilled 160 and 156, 160 and 159.
+- **Target missed: the masher under 50 on climbs 2 and 3.** It is over by 49 and 38 one-sided, 95 and 87 all-around (it was already at 62 on climb 3 all-around before the change). The masher beat or matched the middle bot under every ordinary number swept: it casts every 0.6 s against 0.75 s, never keeps blocks back, and takes about as many charges. So these bots cannot meet "middle at least 53" and "masher under 50" together by numbers alone. The one try that put the middle bot ahead in some cells made a charge worth 20 plain hits (1.5 today) with plain hits at a quarter and boss hits at a third: middle 92 and 55, masher 106 and 38 one-sided. A different game, not shipped.
+- **Why the plain hit and not only the boss's health.** Boss health alone (620 and 720) met the same middle and skilled targets, but the skilled bot's boss fight fell from 10.2 to 3.4 s and from 16.4 to 4.9 s, 85 of its 159 Frostbinder fights had no freeze, and it ended with 124 and 120 of 132 health (93 and 84 before). As shipped: 8.2 and 15.7 s, both calls made in 157 of 160 fights (1.90 landed a fight, 1.98 before), at least one freeze announced in every fight (1.58 landed, 1.62 before), 108 and 96 health left. Boss health, hit and wind-up cut together (health 900 to 1000 and 1200 to 1400, swings to a third, wind-up .45/.38) never got the middle bot past 45 and 47 (480 seeds, one-sided), and left the skilled bot healthier than the shipped numbers do (111 to 117 and 103 to 111).
+- **Other points on the line** (wins per 160 over 480 seeds, climb 2 / climb 3), if another trade is wanted:
+
+| `BossHp` 2/3 | `PlainHit` 2/3 | Middle | Masher | Middle all-around | Masher all-around | Skilled health |
+|---|---|---:|---:|---:|---:|---:|
+| 1150/1400 (before) | .35/.33 | 9/10 | 21/24 | 28/24 | 49/51 | 93/85 |
+| 1150/1400 | .25/.23 | 23/27 | 47/48 | 62/56 | 98/91 | 100/90 |
+| 620/720 | .35/.33 | 59/55 | 91/75 | 87/78 | 121/108 | 122/119 |
+| 900/1080 | .25/.23 | 55/56 | 85/79 | 102/87 | 134/123 | 111/105 |
+| **1000/1400** | **.2/.16** | **64/61** | **100/83** | **116/94** | **143/134** | **109/95** |
+
+- **One depth deeper** (one-sided, before to after): skilled climb 2 123 to 159, climb 3 111 to 138; middle 1 to 10 and 0 to 4; masher 0 to 16 and 0 to 10. Climb 1 at depth 2 is unchanged and still a wall (skilled 130, middle 2, masher 1).
+- **Tests:** EditMode, headless: 460 total, 457 passed, 0 failed, 3 skipped (the baseline's numbers). No test pinned a changed number, so no test file changed. His progress file's sha256 is unchanged (`29a5d405…`).
+- **Not measured:** the driven Play on a copy of his progress file (pending: it needs the editor open); a human climb; other masks than the starting three; bought steps.
+- **Open:** a plain monster on climbs 2 and 3 now hits for less than half of what one on climb 1 does (3 to 5 against 8 to 13), so those climbs press by numbers and speed, not by the size of a hit; every bot loss there is now on the boss floor; to make mashing lose, a rule has to reward holding a group back, or the masher bot's pace has to be checked against a real clumsy player.
