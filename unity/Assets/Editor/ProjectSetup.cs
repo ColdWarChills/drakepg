@@ -12,7 +12,7 @@ namespace Drakepg.EditorTools
     /// Project settings the port relies on (docs/UNITY_PORT.md): 1280x720 design space as an orthographic camera of size
     /// 3.6, sprites at 2x with 200 pixels per unit, web builds gzipped. Run from the menu or in batch mode:
     ///   Unity -batchmode -projectPath unity -executeMethod Drakepg.EditorTools.ProjectSetup.SetupAndQuit
-    ///   Unity -batchmode -projectPath unity -executeMethod Drakepg.EditorTools.ProjectSetup.BuildWebGL
+    ///   Unity -batchmode -projectPath unity -executeMethod Drakepg.EditorTools.ProjectSetup.BuildMaskClimb
     /// </summary>
     public static class ProjectSetup
     {
@@ -109,48 +109,23 @@ namespace Drakepg.EditorTools
             EditorSceneManager.SaveScene(scene, BootScene);
         }
 
-        [MenuItem("Drakepg/Build WebGL")]
-        public static void BuildWebGL()
-        {
-            var options = new BuildPlayerOptions
-            {
-                scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),
-                locationPathName = "Build/WebGL",
-                target = BuildTarget.WebGL,
-                options = BuildOptions.None,
-            };
-            var report = BuildPipeline.BuildPlayer(options);
-            Debug.Log($"drakepg: WebGL build {report.summary.result}, {report.summary.totalSize / 1048576f:F1} MB, {report.summary.totalTime}");
-            if (Application.isBatchMode) EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
-        }
-
-        [MenuItem("Drakepg/Build Windows")]
-        public static void BuildWindows() => BuildWindows("Build/Windows", false);
-
-        /// <summary>
-        /// The Windows game (64-bit, Mono) as folder/drakepg.exe. `selfTest` adds the DRAKEPG_SELFTEST define for a test
-        /// build (Game/SelfTest.cs, started by -selftest); the shipped build is made without it. `resultFile` gets the
-        /// outcome line and any errors (a chat polls it while the editor is busy building).
-        /// </summary>
-        public static void BuildWindows(string folder, bool selfTest, string resultFile = null) => BuildWindows(folder, selfTest, resultFile, "drakepg");
-
         [MenuItem("Drakepg/Build Mask Climb (Windows)")]
         public static void BuildMaskClimb() => BuildMaskClimb(null);
 
         /// <summary>
         /// The mask climb as a Windows game: Build/MaskClimb/MaskClimb.exe (git-ignored; play_climb.bat at the checkout's
         /// root starts it). It opens on the climb's title with no start option (GameRoot.Start); -dev shows the test
-        /// switches, -oldgame opens the older game, -framelog &lt;file&gt; &lt;seconds&gt; writes frame times. The product and
+        /// switches, -framelog &lt;file&gt; &lt;seconds&gt; writes frame times. The product and
         /// company names stay drakepg (the save folder depends on them); only the exe is named for the climb.
         /// </summary>
-        public static void BuildMaskClimb(string resultFile) => BuildWindows("Build/MaskClimb", false, resultFile, "MaskClimb");
+        public static void BuildMaskClimb(string resultFile) => BuildWindows("Build/MaskClimb", resultFile, "MaskClimb");
 
         /// <summary>The climb as a development build in Build/MaskClimbDev (git-ignored), only for recording which
         /// pipeline states the game makes (-psotrace &lt;file&gt; with -framelog; tracing works in development builds only).
         /// Never the one to play.</summary>
-        public static void BuildMaskClimbDev(string resultFile) => BuildWindows("Build/MaskClimbDev", false, resultFile, "MaskClimb", true);
+        public static void BuildMaskClimbDev(string resultFile) => BuildWindows("Build/MaskClimbDev", resultFile, "MaskClimb", true);
 
-        static void BuildWindows(string folder, bool selfTest, string resultFile, string exe, bool development = false)
+        static void BuildWindows(string folder, string resultFile, string exe, bool development = false)
         {
             var options = new BuildPlayerOptions
             {
@@ -159,7 +134,6 @@ namespace Drakepg.EditorTools
                 target = BuildTarget.StandaloneWindows64,
                 targetGroup = BuildTargetGroup.Standalone,
                 options = development ? BuildOptions.Development : BuildOptions.None,
-                extraScriptingDefines = selfTest ? new[] { "DRAKEPG_SELFTEST" } : null,
             };
             // Direct3D 11 first, Direct3D 12 behind it: with the project's automatic choice the game ran on Direct3D 12 and
             // its boot shader warm-up crashed in 4 of 12 starts (2026-12-21); on Direct3D 11, 0 of 12. Set for this build
@@ -179,8 +153,7 @@ namespace Drakepg.EditorTools
                 // closes without saving would open on Direct3D 11 next time.
                 AssetDatabase.SaveAssets();
             }
-            var line = $"drakepg: Windows build {exe}.exe {report.summary.result}, {report.summary.totalSize / 1048576f:F1} MB, {report.summary.totalTime}" +
-                       (selfTest ? " (self-test)" : "");
+            var line = $"drakepg: Windows build {exe}.exe {report.summary.result}, {report.summary.totalSize / 1048576f:F1} MB, {report.summary.totalTime}";
             Debug.Log(line);
             var notToShip = report.summary.result == BuildResult.Succeeded ? NotToShip(folder, report, exe) : null;
             if (notToShip != null) Debug.LogWarning(notToShip);
