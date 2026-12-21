@@ -535,7 +535,7 @@ namespace Drakepg
                 // Behind the cards the camera eases out, so the next floor opens wide.
                 if (Run.State == Phase.Choosing) CameraStep(dt,true);
             }
-            if (paused || overlay != null) return;
+            if (paused || overlay != null) { if (aim != null) StepAim(dt); return; }
             if (ClimbDev.On) ViewKeys(keys);
             CameraStep(dt,false);
 #if UNITY_EDITOR || DRAKEPG_SELFTEST
@@ -554,6 +554,8 @@ namespace Drakepg
             PaperStep(dt);
             Feel(dt,ended ? 1 : rate*(Run.Slowing ? .25f : 1));
             Sync(dt);
+            // What the block under the pointer would do if clicked now (MaskClimbAim.cs).
+            StepAim(dt);
             StepLessons(dt);
             StepStamp(dt);
             if (ended && !cleared) { cleared = true; EndStamp(); }

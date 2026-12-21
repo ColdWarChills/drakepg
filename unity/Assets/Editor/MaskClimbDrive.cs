@@ -2184,6 +2184,125 @@ namespace Drakepg.EditorTools
             }
         }
 
+        /// <summary>
+        /// The cast preview (2026-12-21), on a test progress file: climb 1 wearing Frost, Necromancer and Shell, paper on.
+        /// Side view: `aim_side.jpg` with the pointer held (DriveAim) on a Frost single once a monster stands at the masks;
+        /// `aim_lifted.jpg` on the same Frost single while a Necromancer single has the leader in the air. All around:
+        /// `aim_ring.jpg` on a Frost pair. Logs what the rules' preview said each time. Leaves on the title.
+        /// </summary>
+        public static string Aim(string folder, int seed = 4)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(AimLoop(folder,seed));
+            return Status;
+        }
+
+        static IEnumerator AimLoop(string folder, int seed)
+        {
+            active=true;
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=ProgressFile(folder);
+            var log=new System.Text.StringBuilder();
+            var flags=BindingFlags.NonPublic|BindingFlags.Instance;
+            bool paper=MaskClimbScreen.PaperLook;
+            try
+            {
+                Time.captureFramerate=60;
+                if (File.Exists(file)) File.Delete(file);
+                ClimbStore.Use(file);
+                var p=ClimbStore.Progress;
+                MaskClimbScreen.PaperLook=true;
+                UnityEngine.Random.InitState(seed);
+                var fight=new MaskClimbScreen(new MaskClimb(seed,p.Setup(1,new[] { MaskClimb.Frost,MaskClimb.Dead,MaskClimb.Shell },1)));
+                GameRoot.I.Go(fight,0);
+                yield return Frames(20);
+                SetView(fight,0);
+                var c=fight.Run;
+                typeof(MaskClimb).GetMethod("StartNow",flags).Invoke(c,null);
+                var row=(System.Collections.Generic.List<MaskClimb.Tile>)typeof(MaskClimb).GetField("row",flags).GetValue(c);
+                var pv=(CastPreview)typeof(MaskClimbScreen).GetField("preview",flags).GetValue(fight);
+                void Lay(params int[] kinds)
+                {
+                    row.Clear();
+                    foreach (int k in kinds) row.Add(new MaskClimb.Tile(k));
+                    typeof(MaskClimbScreen).GetField("shownCount",flags).SetValue(fight,-1);
+                }
+                string Said()
+                {
+                    var s=$"slot {MaskClimbScreen.DriveAim}: {ClimbBook.MaskNames[pv.Kind]} x{pv.Size}, hits";
+                    for (int i=0;i<pv.Count;i++) s+=$" #{pv.Hits[i].Id}({pv.Marks[i]})";
+                    if (pv.Passed!=null) s+=$", passes under #{pv.Passed.Id}";
+                    if (pv.Stunned!=null) s+=$", stuns #{pv.Stunned.Id}";
+                    return s+(pv.FliesOn ? ", flies on" : "")+$", chill {pv.ChillSeconds:0}s";
+                }
+                void Save(string n) { File.WriteAllBytes(Path.Combine(folder,n+".jpg"),Grab(rt,buffer)); log.Append($"[{n}] {Said()}; "); }
+                void Keep() { foreach (int k in c.Worn) c.Masks[k]=Mathf.Max(c.Masks[k],c.Full(k)*3/4); }
+                bool Standing(MaskClimb.Foe e) => e!=null && e.Visible && e.Enter<=0 && !e.Airborne && !e.Rushing && e.Height<=0 && e.Velocity<=0 && e.X<=MaskClimb.Front+1;
+                int frost=MaskClimb.Frost, dead=MaskClimb.Dead, shell=MaskClimb.Shell;
+                int step=0;
+                for (int i=0;i<60*90 && step<3;i++)
+                {
+                    yield return new WaitForEndOfFrame();
+                    Status=$"Aim: frame {i} step {step} floor {c.Floor} wave {c.Wave} {c.State}: {log}";
+                    Keep();
+                    if (c.State==MaskClimb.Phase.Choosing) { if (fight.Cards) fight.Choose(c.Worn[0]); continue; }
+                    if (c.State!=MaskClimb.Phase.Fighting && c.State!=MaskClimb.Phase.Waiting) break;
+                    var lead=c.Attacker;
+                    int seen=0;
+                    foreach (var e in c.Pack) if (e.Visible && e.Hp>0) seen++;
+                    if (step==0 && Standing(lead) && seen>=2)
+                    {
+                        // The Frost single on a grounded front monster.
+                        Lay(frost,shell,dead,frost,frost,shell,dead);
+                        MaskClimbScreen.DriveAim=0;
+                        yield return Frames(4);
+                        Save("aim_side");
+                        // A Necromancer single lifts it; the Frost single then passes under.
+                        fight.Play(2);
+                        step=1;
+                    }
+                    else if (step==1 && lead!=null && lead.Airborne && lead.Height>70)
+                    {
+                        MaskClimbScreen.DriveAim=0;
+                        yield return Frames(1);
+                        Save("aim_lifted");
+                        MaskClimbScreen.DriveAim=-1;
+                        SetView(fight,1);
+                        step=2;
+                    }
+                    else if (step==2 && Standing(lead) && seen>=2)
+                    {
+                        yield return Frames(30);
+                        Lay(frost,shell,frost,frost,shell,dead);
+                        MaskClimbScreen.DriveAim=2;
+                        yield return Frames(4);
+                        Save("aim_ring");
+                        MaskClimbScreen.DriveAim=-1;
+                        step=3;
+                    }
+                }
+                if (step<3) log.Append($"(stopped at step {step}: {c.State}) ");
+                MaskClimbScreen.DriveAim=-1;
+                GameRoot.I.Go(new MaskClimbTitle(),0);
+                yield return Frames(10);
+                Status="Aim: "+log;
+            }
+            finally
+            {
+                active=false;
+                MaskClimbScreen.DriveAim=-1;
+                Time.captureFramerate=oldRate;
+                ClimbStore.Use(null);
+                MaskClimbScreen.PaperLook=paper;
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+                if (!Status.StartsWith("Aim: ") || Status.StartsWith("Aim: frame")) Status="Aim stopped: "+log;
+            }
+        }
+
         /// <summary>The bosses' moves (2026-12-21): for each climb (1 Thornheart, 2 Stormcoil, 3 Frostbinder) the first
         /// three floors are won by hand, the boss's floor cleared down to the boss, and the picture saved .4 s into its
         /// first announced move as `thornheart.jpg`, `serpent.jpg`, `sorcerer.jpg`. Ring view on paper, a test file.</summary>

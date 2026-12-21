@@ -435,25 +435,15 @@ namespace Drakepg.Rules
                 Joined++;
             }
             row.RemoveRange(start, size);
-            int effects = gifts | (1 << kind);
-            int power = GroupPower(kind, size);
-            if (gifts != 0) power += 25;
-            bool arrows = Has(effects, Bow);
-            int pierce = GroupReach(kind, size);
-            if (arrows) pierce += Levels[Bow] == 4 ? 6 : 1;
-            int count = arrows && Levels[Bow] >= 3 ? 3 : arrows && Levels[Bow] >= 2 ? 2 : 1;
-            // Ranger's own line: a Ranger triple fires one more arrow.
-            if (kind == Bow && size == 3 && Sig(Bow)) count++;
+            Shape(kind, size, gifts, out int effects, out int power, out int pierce, out int count);
             // Timing belongs to the click. A volley fired on the way up cannot catch the crest in transit.
             var first = Launch(kind, effects, power, pierce, size, 0);
             var lead = Attacker;
-            var skip = lead != null && (lead.Airborne || Lifting) ? lead : null;
+            var skip = SkipFor(lead);
             // A single lifts the leader (the nearest; a Ram single shoves it instead); a group smashes a charger in reach of
             // its gate (any charger in the stream, first), else the leader at its crest.
-            var rush = Charger;
-            Foe mark = size < 2 ? null : rush != null && rush.InReach && size >= SmashSize ? rush :
-                lead != null && lead.AtCrest ? lead : null;
-            if (size == 1) first.Launcher = kind != Ram || plans == null;
+            Foe mark = MarkFor(size, lead);
+            if (size == 1) first.Launcher = Launches(kind);
             // The Thornheart's charge turns only for a triple: a pair flies on as a plain hit.
             else if (mark != null)
             {
@@ -472,7 +462,7 @@ namespace Drakepg.Rules
             if (kind != Ram) { Streak = 0; StreakLeft = 0; }
             if (Has(effects, Storm)) CallBolts(size);
             // Frost is best in pairs in a setup climb: from L3 a pair or a triple stops the leader's swing.
-            if (kind == Frost && (plans == null ? size == 3 : size >= 2) && Levels[Frost] >= 3 && lead?.Visible == true) StunFoe(lead, FrostStun);
+            if (FrostStuns(kind, size, lead)) StunFoe(lead, FrostStun);
             return true;
         }
 
@@ -560,8 +550,7 @@ namespace Drakepg.Rules
                 }
                 foreach (var e in Pack)
                 {
-                    if (e == s.Skip || e.Hp <= 0 || e.Airborne || e.Aimed || e.Impact > 0 || !e.Visible ||
-                        e.X > s.X || e.X < prev-12 || !s.Struck.Add(e.Id)) continue;
+                    if (!Strikable(e, s.Skip, e.X, e.Airborne) || e.X > s.X || e.X < prev-12 || !s.Struck.Add(e.Id)) continue;
                     // A single (a soul's shot too) bounces off armour: no damage, nothing sticks. It still lifts and shoves.
                     bool bounce = e.Armored && s.Size == 1;
                     if (bounce) Events.Add((Effect.Bounce, e, s.Kind + (s.Caster != null ? 16 : 0)));

@@ -1,0 +1,272 @@
+using System;
+
+namespace Drakepg.Rules
+{
+    /// <summary>
+    /// What a cast would do if it were clicked now (MaskClimb.Preview), filled into one object the screen keeps, so the
+    /// query allocates nothing. Hits are in the order the shot meets them.
+    /// </summary>
+    public sealed class CastPreview
+    {
+        public const int Cap = 8;
+        [Flags] public enum Mark { None = 0, Chill = 1, Bounce = 2, Lift = 4, Smash = 8, Kill = 16 }
+        public bool Valid;
+        public int Start, Size, Kind, Effects, Reach;
+        /// <summary>A single that lifts the nearest monster it strikes (a Ram single shoves instead).</summary>
+        public bool Launcher;
+        /// <summary>A group's aimed smash: this monster, no flight along the lane.</summary>
+        public MaskClimb.Foe Smash;
+        /// <summary>The leader the shot passes under (it is in the air, or a single already on its way lifts it).</summary>
+        public MaskClimb.Foe Passed;
+        /// <summary>Frost from L3: the group stops this monster's swing for StunSeconds.</summary>
+        public MaskClimb.Foe Stunned;
+        public float StunSeconds;
+        /// <summary>The chill a Frost hit gives (seconds), 0 for a cast without Frost.</summary>
+        public float ChillSeconds;
+        public int Count;
+        public readonly MaskClimb.Foe[] Hits = new MaskClimb.Foe[Cap];
+        public readonly Mark[] Marks = new Mark[Cap];
+        /// <summary>Where along the lane (rules X) the shot meets each one.</summary>
+        public readonly float[] Lane = new float[Cap];
+        /// <summary>The shot has reach left after its last hit and flies on out (with no hit at all: it hits nobody).</summary>
+        public bool FliesOn;
+
+        internal void Clear()
+        {
+            Valid = Launcher = FliesOn = false;
+            Smash = Passed = Stunned = null;
+            Count = 0;
+            StunSeconds = ChillSeconds = 0;
+            Array.Clear(Hits, 0, Cap);
+        }
+    }
+
+    // The cast preview (2026-12-21, his note: "skills should be predictable and I should be able to use them to my
+    // advantage"). Before a click the row asks what that group would do now. The choices made at the click (the group's
+    // effects, reach and power, who is passed under, who is smashed, who is stunned) go through the same helpers Play
+    // uses; the shot's flight is played forward tick by tick with the same wait, speed and strike test as Step, against
+    // each monster's own walk, fall or charge. Exact as long as nothing else happens before the shot arrives (another
+    // cast, a swing thrown back, a death).
+    public sealed partial class MaskClimb
+    {
+        /// <summary>A group's effects (its mask and the gifts on its blocks), its first shot's power, its reach and how many
+        /// shots it throws.</summary>
+        void Shape(int kind, int size, int gifts, out int effects, out int power, out int pierce, out int count)
+        {
+            effects = gifts | (1 << kind);
+            power = GroupPower(kind, size);
+            if (gifts != 0) power += 25;
+            bool arrows = Has(effects, Bow);
+            pierce = GroupReach(kind, size);
+            if (arrows) pierce += Levels[Bow] == 4 ? 6 : 1;
+            count = arrows && Levels[Bow] >= 3 ? 3 : arrows && Levels[Bow] >= 2 ? 2 : 1;
+            // Ranger's own line: a Ranger triple fires one more arrow.
+            if (kind == Bow && size == 3 && Sig(Bow)) count++;
+        }
+
+        /// <summary>The leader an unaimed shot passes under: in the air, or about to be lifted by a single on its way.</summary>
+        Foe SkipFor(Foe lead) => lead != null && (lead.Airborne || Lifting) ? lead : null;
+
+        /// <summary>The monster a group smashes: a charger in reach of its gate first, else the leader at its crest.</summary>
+        Foe MarkFor(int size, Foe lead)
+        {
+            if (size < 2) return null;
+            var rush = Charger;
+            return rush != null && rush.InReach && size >= SmashSize ? rush : lead != null && lead.AtCrest ? lead : null;
+        }
+
+        bool Launches(int kind) => kind != Ram || plans == null;
+
+        /// <summary>Frost from L3 (the old climb: a triple; a setup climb: a pair or a triple) stops the leader's swing.</summary>
+        bool FrostStuns(int kind, int size, Foe lead) =>
+            kind == Frost && (plans == null ? size == 3 : size >= 2) && Levels[Frost] >= 3 && lead?.Visible == true;
+
+        static bool Stunnable(Foe e) => e != null && e.Hp > 0 && !e.Rushing && !e.Airborne && !e.Aimed && e.Impact <= 0;
+
+        /// <summary>An unaimed shot can strike this monster (standing at lane x, in the air or not).</summary>
+        static bool Strikable(Foe e, Foe skip, float x, bool airborne) =>
+            e != skip && e.Hp > 0 && !airborne && !e.Aimed && e.Impact <= 0 && x < Edge - 40;
+
+        // One monster as the flight sees it: where it will be, tick by tick.
+        struct Ghost
+        {
+            public float X, Chill, Stun, Recover, Delay, Height, Lift, Winding, Velocity, LiftRest, Stop;
+            public bool Air, Rushing, Pulling, Struck;
+        }
+        Ghost[] ghosts = new Ghost[16];
+        readonly bool[] placeTaken = new bool[2 * Places];
+
+        /// <summary>
+        /// What playing the block at `index` would do now, written into `into` (nothing allocated). False (and into.Valid
+        /// false) when a click there would not play: no climb to play, no block, a frozen block.
+        /// </summary>
+        public bool Preview(int index, CastPreview into)
+        {
+            into.Clear();
+            if (!CanPlay || index < 0 || index >= row.Count) return false;
+            int start = 0;
+            while (start + Span(start) <= index) start += Span(start);
+            if (row[start].Ice > 0) return false;
+            int size = Span(start), kind = row[start].Kind, gifts = 0;
+            for (int i = start; i < start + size; i++) gifts |= row[i].Gift;
+            Shape(kind, size, gifts, out int effects, out int power, out int pierce, out _);
+            into.Valid = true;
+            into.Start = start;
+            into.Size = size;
+            into.Kind = kind;
+            into.Effects = effects;
+            into.Reach = pierce;
+            into.ChillSeconds = Has(effects, Frost) ? ChillTime : 0;
+            var lead = Attacker;
+            if (FrostStuns(kind, size, lead) && Stunnable(lead)) { into.Stunned = lead; into.StunSeconds = FrostStun; }
+            var mark = MarkFor(size, lead);
+            if (mark != null)
+            {
+                into.Smash = mark;
+                into.Hits[0] = mark;
+                into.Lane[0] = mark.X;
+                // A smash breaks the armour as it lands, so what it carries sticks.
+                into.Marks[0] = CastPreview.Mark.Smash | (into.ChillSeconds > 0 ? CastPreview.Mark.Chill : 0);
+                into.Count = 1;
+                return true;
+            }
+            into.Launcher = size == 1 && Launches(kind);
+            var skip = SkipFor(lead);
+            into.Passed = skip;
+            Fly(into, kind, size, power, pierce, skip, lead);
+            return true;
+        }
+
+        void Fly(CastPreview into, int kind, int size, int power, int pierce, Foe skip, Foe lead)
+        {
+            int n = Pack.Count;
+            if (ghosts.Length < n) ghosts = new Ghost[Math.Max(n, ghosts.Length * 2)];
+            int waitingRight = 0, waitingLeft = 0;
+            // The places taken now; a walker with none takes the nearest free one on the next tick (Seat).
+            for (int s = 0; s < 2 * Places; s++) placeTaken[s] = seats[s / Places, s % Places] != null || s % Places >= OpenPlaces;
+            for (int j = 0; j < n; j++)
+            {
+                var e = Pack[j];
+                ref var g = ref ghosts[j];
+                g.X = e.X; g.Chill = e.Chill; g.Stun = e.Stun; g.Recover = e.Recover; g.Delay = e.Delay;
+                g.Height = e.Height; g.Lift = e.Lift; g.Winding = e.Winding; g.Velocity = e.Velocity; g.LiftRest = e.LiftRest;
+                g.Air = e.Airborne; g.Rushing = e.Rushing; g.Pulling = e.Pulling; g.Struck = false;
+                // Frost's stun lands at the click, before the shot sets off.
+                if (e == into.Stunned) g.Stun = Math.Max(g.Stun, into.StunSeconds);
+                // Where a walker stops: its place, or its spot in the waiting line (counted in pack order, as WalkStream).
+                g.Stop = plans == null ? Front : e.Place >= 0 ? Front + e.Place * PlaceGap : WaitLine;
+                if (plans == null || e.Place >= 0 || e.Hp <= 0 || e.Delay > 0 || e.Rushing || e.Pulling || e.Airborne || e.Velocity > 0)
+                    continue;
+                int group = Group(e), free = -1;
+                for (int p = 0; p < Places && free < 0; p++) if (!placeTaken[group * Places + p]) free = p;
+                if (free >= 0) { placeTaken[group * Places + free] = true; g.Stop = Front + free * PlaceGap; }
+                else if (e.Height <= 0) g.Stop = WaitLine + WaitGap * (group == 1 ? waitingLeft++ : waitingRight++);
+            }
+            float dt = TickDuration, wait = 0 + .085f, x = HandX, speed = ShotSpeed[kind];
+            int left = pierce;
+            for (int tick = 0; tick < 2400; tick++)
+            {
+                if ((wait -= dt) <= 0)
+                {
+                    float prev = x;
+                    x += speed * dt;
+                    for (int j = 0; j < n && left > 0; j++)
+                    {
+                        var e = Pack[j];
+                        ref var g = ref ghosts[j];
+                        if (g.Struck || !Strikable(e, skip, g.X, g.Air) || g.X > x || g.X < prev - 12) continue;
+                        g.Struck = true;
+                        Record(into, e, ref g, size, power, lead);
+                        left--;
+                    }
+                    if (left <= 0 || x > Edge + 40) break;
+                }
+                StepGhosts(n, dt);
+            }
+            into.FliesOn = left > 0;
+        }
+
+        void Record(CastPreview into, Foe e, ref Ghost g, int size, int power, Foe lead)
+        {
+            if (into.Count >= CastPreview.Cap) return;
+            var mark = CastPreview.Mark.None;
+            bool bounce = e.Armored && size == 1;
+            if (bounce) mark |= CastPreview.Mark.Bounce;
+            else
+            {
+                if (into.ChillSeconds > 0) mark |= CastPreview.Mark.Chill;
+                int damage = e.Open > 0 ? power * 3 / 2 : power;
+                if (damage >= e.Hp) mark |= CastPreview.Mark.Kill;
+            }
+            // A single lifts the nearest monster it strikes, if that one can be lifted then and lives through the hit.
+            if (into.Launcher && e == lead && (mark & CastPreview.Mark.Kill) == 0 && g.X < Edge - 40 && !g.Rushing && !g.Pulling &&
+                g.LiftRest <= 0 && !g.Air && g.Velocity <= 0 && g.Height <= 0)
+                mark |= CastPreview.Mark.Lift;
+            into.Hits[into.Count] = e;
+            into.Marks[into.Count] = mark;
+            into.Lane[into.Count] = g.X;
+            into.Count++;
+        }
+
+        // Each monster's own motion for one tick, as Walk and WalkStream move it, without the stream's bookkeeping (places,
+        // swings): a walker eases to its stop, a charger winds up along its run, a body in the air falls, one thrown flies.
+        void StepGhosts(int n, float dt)
+        {
+            float limit = Front;
+            for (int j = 0; j < n; j++)
+            {
+                var e = Pack[j];
+                ref var g = ref ghosts[j];
+                if (e.Hp <= 0) continue;
+                g.Recover = Math.Max(0, g.Recover - dt);
+                g.LiftRest = Math.Max(0, g.LiftRest - dt);
+                bool stunned = g.Stun > 0;
+                if (stunned) g.Stun = Math.Max(0, g.Stun - dt);
+                bool chilled = g.Chill > 0;
+                if (chilled) g.Chill = Math.Max(0, g.Chill - dt);
+                float pace = (g.Chill > 0 ? WalkChill : 1) * (e.Thorns > 0 && Levels[Thorn] >= 2 ? .75f : 1);
+                if (plans != null && g.Delay > 0) { g.Delay = Math.Max(0, g.Delay - dt); continue; }
+                if (g.Pulling && g.Velocity == 0 && g.Height == 0 && !g.Air)
+                {
+                    if (!stunned) g.X = Math.Min(RushFrom, g.X + dt * PullSpeed * (chilled ? WalkChill : 1));
+                    if (g.X >= RushFrom) { g.Pulling = false; g.Rushing = true; g.Winding = 0; }
+                }
+                else if (plans != null && g.Rushing && g.Winding <= 0 && g.X > RushFrom + .5f)
+                {
+                    if (g.Recover <= 0 && !stunned) g.X = Math.Max(RushFrom, g.X - dt * e.Speed * pace * Ease(g.X - RushFrom));
+                }
+                else if (g.Rushing)
+                {
+                    if (!e.Aimed) g.Winding = Math.Min(Windup, chilled ? g.Winding + dt * ChillRate * Windup / e.RushDuration :
+                        g.Winding + dt * Windup / e.RushDuration);
+                    g.X = RushX(Math.Max(0, 1 - (1 - g.Winding / Windup) * e.RushDuration / RushTravel));
+                    // The charge lands at the masks: it stands there.
+                    if (g.Winding >= Windup && !e.Aimed && g.Recover <= 0 && !g.Air && g.Height <= 0) { g.Rushing = false; g.Winding = 0; }
+                }
+                else if (g.Air)
+                {
+                    g.Height += g.Lift * dt - Gravity * dt * dt * .5f;
+                    g.Lift -= Gravity * dt;
+                    if (g.Height <= 0) { g.Height = g.Lift = 0; g.Air = false; }
+                }
+                else if (g.Velocity > 0 || g.Height > 0)
+                {
+                    g.X += g.Velocity * dt;
+                    if (g.X >= Edge - 55) { g.X = Edge - 55; g.Velocity = 0; }
+                    g.Velocity = Math.Max(0, g.Velocity - (e.Impact > 0 ? 520 : 1450) * dt);
+                    g.Lift -= 1450 * dt;
+                    g.Height = Math.Max(0, g.Height + g.Lift * dt);
+                }
+                else if (plans != null)
+                {
+                    if (g.Recover <= 0 && !stunned && g.X > g.Stop) g.X = Math.Max(g.Stop, g.X - dt * e.Speed * pace * Ease(g.X - g.Stop));
+                }
+                else if (g.Recover <= 0 && !stunned)
+                    g.X -= chilled || e.Thorns > 0 ? dt * e.Speed * pace : dt * e.Speed;
+                // The old climb's queue: each keeps its distance behind the one ahead.
+                g.X = Math.Max(plans != null ? Front : limit, g.X);
+                if (plans == null) limit = g.X + (e.Boss ? 152 : 118) - (g.Velocity > 0 || e.Impact > 0 || (!g.Air && g.Height > 0) ? 92 : 0);
+            }
+        }
+    }
+}

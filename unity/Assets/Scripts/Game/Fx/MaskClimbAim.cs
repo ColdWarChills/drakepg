@@ -1,0 +1,388 @@
+using System.Collections.Generic;
+using Drakepg.Rules;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
+using static Drakepg.Rules.MaskClimb;
+using static Drakepg.ClimbMask;
+using Glyph = Drakepg.ClimbGlyphs.Glyph;
+
+namespace Drakepg
+{
+    // The cast preview (2026-12-21, his note after playing: "I can't properly plan out ice putting and stuff like that,
+    // skills should be predictable and I should be able to use them to my advantage"). With the pointer on a block or a
+    // group of the row, the stage shows what that cast would do if clicked now, as the rules answer it (MaskClimb.Preview):
+    //  - the shot's way from its mask, dashed, the same line the real shot flies (side view: along the lane, dipping
+    //    under a lifted leader; the other views: from monster to monster); with reach left it runs on out and fades;
+    //  - a ring at the feet of each monster it will strike; one it passes under gets a faint broken ring;
+    //  - Frost: the ring in ice with one dot per second of chill, and the snowflake chip it will get, faint, where its
+    //    chips are; the L3 group's stop the ice chip; a single's lift a small arrow up; a single off armour a grey ring.
+    // Quieter than the charge mark (thin, dashed, under it). Drawing only; the query allocates nothing.
+    public sealed partial class MaskClimbScreen
+    {
+        /// <summary>Drivers: the row slot to preview as if the pointer were on it (-1: the real pointer).</summary>
+        public static int DriveAim = -1;
+
+        sealed class AimMark : VisualElement
+        {
+            public struct Ring
+            {
+                public Vector2 At;
+                public float Rx, Ry, Width;
+                public Color Color;
+                public int Dots;
+                public bool Broken, Lift;
+            }
+            public readonly List<Vector2> Path = new List<Vector2>();
+            // From this point of the path on, the shot flies on out: the dashes fade.
+            public int FadeFrom = int.MaxValue;
+            public readonly List<Ring> Rings = new List<Ring>();
+            public Color Line, Under;
+            public float Alpha;
+
+            public AimMark()
+            {
+                pickingMode = PickingMode.Ignore;
+                style.position = Position.Absolute;
+                style.left = style.top = 0;
+                style.width = 1280;
+                style.height = 720;
+                generateVisualContent += Draw;
+            }
+
+            static Color A(Color c,float a) => new Color(c.r,c.g,c.b,c.a*a);
+
+            void Draw(MeshGenerationContext ctx)
+            {
+                if (Alpha <= .01f) return;
+                var p = ctx.painter2D;
+                p.lineCap = LineCap.Round;
+                p.lineJoin = LineJoin.Round;
+                // The way: short dashes, a soft underlay first so it reads on any floor.
+                for (int pass = 0; pass < 2 && Path.Count > 1; pass++)
+                {
+                    float dash = 11, gap = 8, run = 0;
+                    bool on = true;
+                    p.lineWidth = pass == 0 ? 6.5f : 3.2f;
+                    for (int i = 1; i < Path.Count; i++)
+                    {
+                        Vector2 a = Path[i-1], b = Path[i];
+                        float len = (b-a).magnitude;
+                        if (len < 1e-3f) continue;
+                        float fade = i <= FadeFrom ? 1 : Mathf.Clamp01(1-(i-FadeFrom)/(float)Mathf.Max(1,Path.Count-1-FadeFrom));
+                        float t = 0;
+                        while (t < len)
+                        {
+                            float step = Mathf.Min(len-t,(on ? dash : gap)-run);
+                            if (on && fade > .02f)
+                            {
+                                p.strokeColor = A(pass == 0 ? Under : Line,Alpha*fade);
+                                p.BeginPath();
+                                p.MoveTo(Vector2.Lerp(a,b,t/len));
+                                p.LineTo(Vector2.Lerp(a,b,(t+step)/len));
+                                p.Stroke();
+                            }
+                            t += step;
+                            run += step;
+                            if (run >= (on ? dash : gap) - 1e-3f) { run = 0; on = !on; }
+                        }
+                    }
+                }
+                foreach (var r in Rings)
+                {
+                    // An ellipse round the feet (a ground ring), broken into dashes for the one the shot passes under.
+                    const int Steps = 40;
+                    for (int pass = 0; pass < 2; pass++)
+                    {
+                        p.lineWidth = pass == 0 ? r.Width+3.5f : r.Width;
+                        p.strokeColor = A(pass == 0 ? Under : r.Color,Alpha*(r.Broken ? .7f : 1));
+                        if (r.Broken)
+                        {
+                            for (int k = 0; k < 12; k++)
+                            {
+                                p.BeginPath();
+                                for (int s = 0; s <= 3; s++)
+                                {
+                                    float ang = (k+s/3f*.5f)/12f*Mathf.PI*2;
+                                    var q = r.At+new Vector2(Mathf.Cos(ang)*r.Rx,Mathf.Sin(ang)*r.Ry);
+                                    if (s == 0) p.MoveTo(q); else p.LineTo(q);
+                                }
+                                p.Stroke();
+                            }
+                            continue;
+                        }
+                        p.BeginPath();
+                        for (int s = 0; s <= Steps; s++)
+                        {
+                            float ang = s/(float)Steps*Mathf.PI*2;
+                            var q = r.At+new Vector2(Mathf.Cos(ang)*r.Rx,Mathf.Sin(ang)*r.Ry);
+                            if (s == 0) p.MoveTo(q); else p.LineTo(q);
+                        }
+                        p.ClosePath();
+                        p.Stroke();
+                    }
+                    // How long the chill holds: one dot a second, along the ring's near edge.
+                    for (int d = 0; d < r.Dots; d++)
+                    {
+                        float ang = Mathf.PI*(.5f+(d-(r.Dots-1)*.5f)*.17f);
+                        var q = r.At+new Vector2(Mathf.Cos(ang)*r.Rx,Mathf.Sin(ang)*r.Ry);
+                        p.fillColor = A(Under,Alpha);
+                        p.BeginPath();
+                        p.Arc(q,4.6f,0,360);
+                        p.Fill();
+                        p.fillColor = A(r.Color,Alpha);
+                        p.BeginPath();
+                        p.Arc(q,3.1f,0,360);
+                        p.Fill();
+                    }
+                    // A single's lift: a small arrow up, in front of the ring.
+                    if (r.Lift)
+                    {
+                        var tip = r.At+new Vector2(r.Rx+14,-10);
+                        for (int pass = 0; pass < 2; pass++)
+                        {
+                            p.lineWidth = pass == 0 ? 7 : 3.4f;
+                            p.strokeColor = A(pass == 0 ? Under : r.Color,Alpha);
+                            p.BeginPath();
+                            p.MoveTo(tip+new Vector2(-7,7));
+                            p.LineTo(tip);
+                            p.LineTo(tip+new Vector2(7,7));
+                            p.MoveTo(tip);
+                            p.LineTo(tip+new Vector2(0,18));
+                            p.Stroke();
+                        }
+                    }
+                }
+            }
+        }
+
+        // A faint chip: the status a monster will get, shown where its chips are.
+        sealed class GhostChip { public VisualElement Chip, Rim, Mark; public int Key = -1; }
+
+        AimMark aim;
+        readonly CastPreview preview = new CastPreview();
+        readonly GhostChip[] ghostChips = new GhostChip[CastPreview.Cap+1];
+        VisualElement ghostLayer;
+        float aimShown;
+        int aimHash;
+
+        void MakeAim()
+        {
+            aim = new AimMark();
+            bars.Add(aim);
+            aim.SendToBack();
+            ghostLayer = new VisualElement { pickingMode = PickingMode.Ignore };
+            ghostLayer.style.position = Position.Absolute;
+            ghostLayer.style.left = ghostLayer.style.top = 0;
+            bars.Add(ghostLayer);
+            for (int i = 0; i < ghostChips.Length; i++)
+            {
+                var g = ghostChips[i] = new GhostChip();
+                g.Chip = Image(ghostLayer,ClimbGlyphs.Disc,0,0,ChipSize);
+                g.Chip.usageHints = UsageHints.DynamicTransform;
+                g.Rim = Image(g.Chip,ClimbGlyphs.Rim,0,0,ChipSize);
+                g.Mark = Image(g.Chip,ClimbGlyphs.Of(Glyph.Snow),3,3,ChipSize-6);
+                g.Chip.style.display = DisplayStyle.None;
+            }
+        }
+
+        /// <summary>The row slot the pointer is on now (-1 none), from where it is, so a still mouse after a cast still counts.</summary>
+        int PointedSlot()
+        {
+            if (DriveAim >= 0) return DriveAim;
+            var mouse = Mouse.current;
+            if (mouse == null || Root.panel == null) return -1;
+            var at = mouse.position.ReadValue();
+            var p = RuntimePanelUtils.ScreenToPanel(Root.panel,new Vector2(at.x,Screen.height-at.y));
+            for (int i = 0; i < Run.Row.Count && i < Slots; i++)
+                if (tiles[i].resolvedStyle.display != DisplayStyle.None && tiles[i].worldBound.Contains(p)) return i;
+            return -1;
+        }
+
+        void StepAim(float dt)
+        {
+            if (aim == null) MakeAim();
+            // Under every charge mark, whenever one was made since.
+            if (bars.IndexOf(aim) != 0) aim.SendToBack();
+            int slot = TakesBlocks && Run.Break <= 0 && slideTime <= 0 ? PointedSlot() : -1;
+            // A cast slid the row under a still pointer: the block it now rests on is the one lifted.
+            if (slot >= 0 && hover != slot) hover = slot;
+            bool on = slot >= 0 && Run.Preview(slot,preview);
+            aimShown = Mathf.MoveTowards(aimShown,on ? 1 : 0,dt*(on ? 14 : 9));
+            if (!on)
+            {
+                HideGhosts(0);
+                if (aim.Alpha != aimShown) { aim.Alpha = aimShown; aim.MarkDirtyRepaint(); }
+                if (aimShown <= 0) { aim.Path.Clear(); aim.Rings.Clear(); }
+                return;
+            }
+            BuildAim();
+            int hash = aim.Path.Count*31+aim.Rings.Count;
+            foreach (var q in aim.Path) hash = hash*17+(int)(q.x*2)+(int)(q.y*2)*7919;
+            foreach (var r in aim.Rings) hash = hash*13+(int)(r.At.x*2)+(int)(r.At.y*2)*104729+r.Dots;
+            hash = hash*7+(int)(aimShown*100);
+            if (hash != aimHash) { aimHash = hash; aim.MarkDirtyRepaint(); }
+        }
+
+        void BuildAim()
+        {
+            var pv = preview;
+            bool paper = PaperLook;
+            int kind = pv.Kind;
+            var tint = kind == Frost ? Design.Hex(paper ? 0x2f78b8 : 0xbfe8ff) :
+                paper ? Color.Lerp(Design.Hex(Tints[kind]),InkBrown,.45f) : Design.Hex(Tints[kind]);
+            aim.Alpha = aimShown*(paper ? .9f : .8f);
+            aim.Line = tint;
+            aim.Under = paper ? new Color(PaperCream.r,PaperCream.g,PaperCream.b,.85f) : new Color(.04f,.07f,.09f,.6f);
+            aim.Path.Clear();
+            aim.Rings.Clear();
+            aim.FadeFrom = int.MaxValue;
+            // The way the shot flies (none for a smash: it goes straight to its mark, and a charge's own mark owns that way).
+            if (pv.Smash == null)
+            {
+                Foe last = pv.Count > 0 ? pv.Hits[pv.Count-1] : null;
+                if (SideView) SidePath(pv,last);
+                else ThreadPath(pv);
+            }
+            int ghosts = 0;
+            for (int i = 0; i < pv.Count; i++)
+            {
+                var e = pv.Hits[i];
+                var m = pv.Marks[i];
+                bool chill = (m & CastPreview.Mark.Chill) != 0, bounce = (m & CastPreview.Mark.Bounce) != 0;
+                var ring = RingAt(e);
+                ring.Color = bounce ? (paper ? new Color(.35f,.3f,.26f) : new Color(.62f,.66f,.68f)) : tint;
+                ring.Width = (m & CastPreview.Mark.Smash) != 0 ? 4.4f : 3.2f;
+                ring.Dots = chill ? Mathf.RoundToInt(pv.ChillSeconds) : 0;
+                ring.Lift = (m & CastPreview.Mark.Lift) != 0;
+                aim.Rings.Add(ring);
+                // The snowflake it will get (stopped: the ice), unless it is chilled already and stays so.
+                if (chill && e != pv.Stunned && e.Chill <= 0 && e.Stun <= 0) ShowGhost(ghosts++,e,Glyph.Snow,paper);
+            }
+            if (pv.Passed != null && pv.Passed.Hp > 0)
+            {
+                var ring = RingAt(pv.Passed);
+                ring.Color = tint;
+                ring.Width = 2.6f;
+                ring.Broken = true;
+                aim.Rings.Add(ring);
+            }
+            if (pv.Stunned != null && pv.Stunned.Stun <= 0) ShowGhost(ghosts++,pv.Stunned,Glyph.Ice,paper);
+            HideGhosts(ghosts);
+        }
+
+        AimMark.Ring RingAt(Foe e)
+        {
+            var feet = FeetOf(e);
+            float r = e.Boss ? 62 : e.Mass >= 1.6f ? 52 : 44;
+            var c = Hud(feet);
+            float rx = (Hud(feet+new Vector2(r,0))-c).magnitude;
+            return new AimMark.Ring { At = c, Rx = rx, Ry = rx*.3f };
+        }
+
+        // The side view: the shot's own line (MaskClimbStage.Paint), from its mask along the lane to its last strike, or
+        // on to the edge, fading, with reach left.
+        void SidePath(CastPreview pv,Foe last)
+        {
+            var muzzle = MuzzleOf(pv.Kind);
+            float from = HandX, range = Edge-from;
+            float arc = pv.Kind == Bow ? 25 : 48, rise = -49;
+            float end = last != null ? Mathf.Max(from+40,last.X) : Edge+40;
+            float offX = muzzle.x-from, offY = muzzle.y-(Ground-118);
+            var skip = pv.Passed;
+            const float Step = 14;
+            for (float x = from;; x = Mathf.Min(end,x+Step))
+            {
+                float u = (x-from)/range;
+                float y = Ground-118-rise*u-Mathf.Sin(u*Mathf.PI)*arc;
+                if (skip != null)
+                {
+                    float down = Mathf.Max(80,skip.X-from);
+                    float low = Mathf.Min(1,(x-from)/down);
+                    float up = Mathf.Clamp01((x-skip.X)/235);
+                    y = Ground-118+91*low-52*up;
+                }
+                float along = Mathf.Clamp01((x-from)/140);
+                float w = 1-along*along*(3-2*along);
+                aim.Path.Add(Hud(new Vector2(x+offX*w,y+offY*w)));
+                if (x >= end) break;
+            }
+            if (pv.FliesOn)
+            {
+                // With reach left it flies on: the dashes fade past its last strike (or from the start, hitting nobody).
+                if (last != null)
+                {
+                    aim.FadeFrom = aim.Path.Count-1;
+                    for (float x = end+Step; x <= Mathf.Min(Edge+40,end+420); x += Step)
+                    {
+                        float u = (x-from)/range;
+                        float y = skip != null ? Ground-118+91-52*Mathf.Clamp01((x-skip.X)/235) : Ground-118-rise*u-Mathf.Sin(u*Mathf.PI)*arc;
+                        aim.Path.Add(Hud(new Vector2(x,y)));
+                    }
+                }
+                else aim.FadeFrom = Mathf.Min(aim.Path.Count-1,(int)(380/Step));
+            }
+        }
+
+        // The other views: from the mask to each monster struck in turn (as FlyThreaded flies it), then out.
+        void ThreadPath(CastPreview pv)
+        {
+            var first = pv.Count > 0 ? pv.Hits[0] : Run.Attacker;
+            var at = MuzzleOf(pv.Kind,first);
+            float fromX = HandX;
+            var way = SpotOf(first);
+            aim.Path.Add(Hud(at));
+            for (int i = 0; i < pv.Count; i++)
+            {
+                var e = pv.Hits[i];
+                var feet = FeetOf(e);
+                float body = e.Height+(actors.TryGetValue(e,out var a) && a.Fig != null ? a.Fig.TopY*.52f : 100);
+                var to = feet-new Vector2(0,body);
+                Bend(at,to,pv.Kind);
+                at = to;
+                fromX = e.X;
+                way = SpotOf(e);
+            }
+            if (!pv.FliesOn) return;
+            aim.FadeFrom = pv.Count > 0 ? aim.Path.Count-1 : 1;
+            var outTo = at+view.Out(Mathf.Max(Front,fromX),way)*500*.75f;
+            Bend(at,outTo,pv.Kind);
+        }
+
+        void Bend(Vector2 from,Vector2 to,int kind)
+        {
+            float arc = (kind == Bow ? 16 : 28)*Mathf.Clamp01(Vector2.Distance(from,to)/400);
+            const int Steps = 16;
+            for (int s = 1; s <= Steps; s++)
+            {
+                float u = s/(float)Steps;
+                aim.Path.Add(Hud(from+(to-from)*u-new Vector2(0,Mathf.Sin(u*Mathf.PI)*arc)));
+            }
+        }
+
+        void ShowGhost(int i,Foe e,Glyph glyph,bool paper)
+        {
+            if (i >= ghostChips.Length || !actors.TryGetValue(e,out var a)) return;
+            var g = ghostChips[i];
+            int shown = a.Chip?.Shown ?? 0;
+            float x = a.MeterX+98+shown*(ChipSize+ChipGap);
+            if (x+ChipSize > 1268) x = a.MeterX-4-(shown+1)*(ChipSize+ChipGap);
+            g.Chip.style.display = DisplayStyle.Flex;
+            g.Chip.style.translate = new Translate(x,a.MeterY+6-ChipSize*.5f);
+            g.Chip.style.opacity = .72f*aimShown;
+            int key = (int)glyph*2+(paper ? 1 : 0);
+            if (g.Key == key) return;
+            g.Key = key;
+            g.Mark.style.backgroundImage = new StyleBackground(ClimbGlyphs.Of(glyph));
+            g.Mark.style.unityBackgroundImageTintColor = GlyphTint(glyph,paper,false);
+            g.Chip.style.unityBackgroundImageTintColor = paper ? PaperCream : Design.Hex(0x10232b,.92f);
+            g.Rim.style.unityBackgroundImageTintColor = paper ? Tone.Ink : Design.Hex(0xffefd0,.85f);
+        }
+
+        void HideGhosts(int from)
+        {
+            for (int i = from; i < ghostChips.Length; i++)
+                if (ghostChips[i] != null && ghostChips[i].Chip.style.display != DisplayStyle.None) ghostChips[i].Chip.style.display = DisplayStyle.None;
+        }
+    }
+}
