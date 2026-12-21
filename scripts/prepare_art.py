@@ -76,7 +76,7 @@ EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 
 
 def art_file(key: str, res: int) -> Path:
-    """Where a processed key goes: `<key>.webp` at 1x, `<key>@2x.webp` at 2x (src/ui/art.ts reads the suffix)."""
+    """Where a processed key goes: `<key>.webp` at 1x, `<key>@2x.webp` at 2x."""
     return OUT / (f"{key}.webp" if res == 1 else f"{key}@{res}x.webp")
 
 

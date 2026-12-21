@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy the game's art into the Unity project (docs/UNITY_PORT.md, step 4). Unity can't import WebP, so every file in
+"""Copy the game's art into the Unity project. Unity can't import WebP, so every file in
 src/assets/art/ becomes a PNG (backgrounds: JPG) in unity/Assets/Resources/Art/, keyed like the web version
 (`mon_mossling@2x.webp` -> `mon_mossling@2x.png`). The copies are generated, not committed (git-ignored): run this after
 cloning and after `prepare_art.py`. Unity's import rules (pixels per unit from the @2x suffix, pivots) live in
@@ -53,7 +53,7 @@ def main() -> None:
     for f in sorted(SRC.glob("*.webp")):
         name = f.stem
         key, _, res = name.partition("@")
-        # Both sizes of one key: the sharper file wins (like src/ui/art.ts).
+        # Both sizes of one key: the sharper file wins.
         if key not in best or "@" in name:
             best[key] = f
     keep = keep_list()

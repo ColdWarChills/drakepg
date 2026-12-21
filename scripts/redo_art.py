@@ -146,7 +146,7 @@ NEW = {
                            "light, two iron braziers with small orange flames by the walls, worn stone steps rising "
                            "along the back wall. Only snow, ice, frosted grey stone and iron inside the hall: no trees, "
                            "no plants, no grass and no hills anywhere inside it. " + SPIRE_HALL),
-    # Town drivers (src/game/Travel.ts): Odo drives from Brindlemoor (npc_odo); a ferry in the fen, a sled in the snow.
+    # Town drivers (Rules/Quests.cs): Odo drives from Brindlemoor (npc_odo); a ferry in the fen, a sled in the snow.
     "npc_ferry_nell": ("3:4", "A wiry, weather-beaten middle-aged ferrywoman from a marsh outpost, a long dark-red "
                        "braid under a wide flat woven reed hat, a mossy green oilskin coat over a cream shirt with "
                        "rolled sleeves, tall waders, a coil of rope on her belt, holding a long wooden punt pole "
