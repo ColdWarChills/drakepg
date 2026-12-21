@@ -48,6 +48,8 @@ namespace Drakepg
             public int Facing;
             // The look pass: the white flash, the block meter's spot over its head, and whether a burn hit it last.
             public float Flash, MeterX, MeterY;
+            // Fighters side by side at the masks: the bars of the ones behind sit a step higher, eased (no jump).
+            public float BarLift;
             public bool Flashing, Burned;
             // Thorn, Storm and Frost marks (MaskClimbNew.cs), and what the status words last said.
             public Marks Mark;
@@ -206,15 +208,18 @@ namespace Drakepg
             {
                 float lift = Mathf.Clamp01((GuardTime-Run.Guard)*12);
                 shield.localScale = new Vector3(.84f+.16f*lift,.35f+.65f*lift,1);
-                var (g,turn) = GuardPlace(Run.Attacker,Run.Attacker?.Target ?? -1);
+                var striker = Run.Striker;
+                var (g,turn) = GuardPlace(striker,striker?.Target ?? -1);
                 shield.position = Design.World(g.x,g.y);
                 shield.localRotation = Quaternion.Euler(0,0,28*(lift-1)+turn);
             }
-            var target = Run.Attacker;
+            var lead = Run.Attacker;
             Show(sight,false);
-            if (!(target?.Airborne==true && !target.Aimed && target.Flight<=1-target.CrestStart)) HideBrush(sightBrush);
-            // The Thornheart backing off to charge shows its lane already (the move's announcement).
-            bool running = (target?.Rushing == true || target?.Pulling == true) && !target.Aimed;
+            if (!(lead?.Airborne==true && !lead.Aimed && lead.Flight<=1-lead.CrestStart)) HideBrush(sightBrush);
+            // The nearest charger's lane (in a stream, others may fight at the masks meanwhile). The Thornheart backing
+            // off to charge shows its lane already (the move's announcement).
+            var target = Run.Charger;
+            bool running = target != null && !target.Aimed;
             Show(lane,running);
             Show(footMarker,running);
             if (running)
@@ -727,7 +732,9 @@ namespace Drakepg
             }
             var label=At(e.Rushing ? e.X : x);
             a.MeterX = HudX(label.x)-47;
-            a.MeterY = HudY(label.y-f.TopY-e.Height-(e.Rushing ? hop : 0))-22;
+            float lift = !Run.TwoSided && e.Place > 0 ? 17*e.Place : 0;
+            a.BarLift += (lift-a.BarLift)*Mathf.Min(1,dt*10);
+            a.MeterY = HudY(label.y-f.TopY-e.Height-(e.Rushing ? hop : 0))-22-a.BarLift;
             a.Meter.style.translate = new Translate(a.MeterX,a.MeterY);
             a.Life.style.width = 88*e.Hp/(float)e.Full;
             bool charge = e.Rushing && !e.Aimed && Run.Break<=0;

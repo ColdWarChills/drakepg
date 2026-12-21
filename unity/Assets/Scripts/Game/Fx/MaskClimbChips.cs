@@ -309,16 +309,16 @@ namespace Drakepg
             if (b != null && b.Root.gameObject.activeSelf) b.Root.gameObject.SetActive(false);
         }
 
-        /// <summary>The aim: a brush ring on the mask the leader will hit, from the moment it leads (seconds ahead), closing
-        /// in and darker as the hit comes. Its idle size stays inside the row's spacing.</summary>
+        /// <summary>The aim: a brush ring on the mask whose hit lands next (several may fight at once: the one first to land),
+        /// closing in and darker as the hit comes. Its idle size stays inside the row's spacing.</summary>
         void AimRing()
         {
-            var e = Run.Attacker;
+            var e = Run.Striker;
             bool on = e != null && e.Visible && Run.State == Phase.Fighting && !e.Aimed && e.Target >= 0 && !Run.Broken(e.Target) &&
                 masks[e.Target] != null;
             aimed = on ? e.Target : -1;
             if (!on) { aimU = 0; HideBrush(aimBrush); AimStrokeStep(null,null,0,default,0); return; }
-            aimU = Mathf.Clamp01(e.Rushing ? e.Stride : Mathf.Max(0,e.SwingProgress)/Windup);
+            aimU = Mathf.Clamp01(e.Rushing ? e.Stride : e.Airborne ? Mathf.Max(0,e.SwingProgress)/Windup : 1-Mathf.Min(Windup,Run.LandsIn(e))/Windup);
             var m = masks[aimed];
             float d = MaskSide*Mathf.Lerp(1.42f,1.2f,aimU*aimU);
             float late = Mathf.Clamp01((aimU-.75f)/.25f);
@@ -345,12 +345,12 @@ namespace Drakepg
             }
         }
 
-        /// <summary>For the driver: which side of the row the leader stands on (-1 left, 1 right, 0 none).</summary>
+        /// <summary>For the driver: which side of the row the monster whose hit lands next stands on (-1 left, 1 right, 0 none).</summary>
         public int AttackerSide
         {
             get
             {
-                var e = Run.Attacker;
+                var e = Run.Striker;
                 if (e == null || !e.Visible || view == null) return 0;
                 return view is RingView ? (e.Side < 0 ? -1 : 1) : FloorOf(e).x < view.Hero.x ? -1 : 1;
             }

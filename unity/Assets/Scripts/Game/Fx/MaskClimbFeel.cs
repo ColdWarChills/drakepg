@@ -297,7 +297,7 @@ namespace Drakepg
         void StepRow(float dt,bool gold)
         {
             rowClock += dt;
-            var foe = Run.Attacker;
+            var foe = Run.Charger;
             // Only a pair or triple can turn a charge: singles step back while one comes.
             // A charger still walking in to its mark can be hit with anything: the singles stay lit.
             bool charge = foe?.Rushing == true && !foe.Aimed && Run.Break <= 0 && foe.Enter <= 0;

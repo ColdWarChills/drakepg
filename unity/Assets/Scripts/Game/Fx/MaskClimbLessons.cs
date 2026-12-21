@@ -78,7 +78,7 @@ namespace Drakepg
             {
                 bool grounded = !foe.Airborne && foe.Height <= 0 && !Rising && !foe.Rushing && foe.Impact <= 0;
                 bool winding = !foe.Aimed && !foe.Rushing && foe.SwingProgress > 0;
-                if (!Knows(ClimbLesson.Defend) && Run.GuardWindow && !foe.Rushing) want = ClimbLesson.Defend;
+                if (!Knows(ClimbLesson.Defend) && Run.GuardWindow && Run.Striker?.Rushing != true) want = ClimbLesson.Defend;
                 else if (!Knows(ClimbLesson.Click) && Run.Row.Count > 0)
                 {
                     want = ClimbLesson.Click;

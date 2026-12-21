@@ -34,7 +34,10 @@ namespace Drakepg
         int joinRight=-1, giftKind;
         float giftOrigin, slideDuration, arriving;
         Label left, guardText, clock, wave, spaceLabel, twistLine, climbTag;
-        VisualElement draw, focus, guard, wind, zone, fill, overlay, sparkles;
+        VisualElement draw, focus, guard, overlay, sparkles;
+        // A swing meter for each monster winding up (several fight at once in a setup climb), made as needed.
+        sealed class Meter { public VisualElement Wind, Zone, Fill; }
+        readonly System.Collections.Generic.List<Meter> meters = new System.Collections.Generic.List<Meter>();
         // Boxes that pulse every frame are drawn as shapes (ClimbBox), never baked.
         ClimbBox guardBox, spaceKey;
         ClimbCard nextCard;
@@ -138,11 +141,6 @@ namespace Drakepg
                 PaperButton();
                 ZoomButton();
             }
-            // The swing meter rides on the attacker, under its health bar (Sync places it).
-            wind = Ui.Rect(bars,0,0,94,9,Design.Hex(0x0a0d14,.92f),4);
-            zone = Ui.Rect(wind,1,1,0,7,Brass,3);
-            fill = Ui.Rect(wind,1,1,0,7,Cream,3);
-            wind.usageHints = UsageHints.DynamicTransform;
             MakeStamps();
             ApplyPaper();
         }
@@ -217,8 +215,9 @@ namespace Drakepg
             bool joined = Run.Bridges(start,size);
             bool early = size>1 && Rising;
             // A triple spent while the Thornheart still backs off to charge is early too.
-            bool tooFar = (size>=Run.SmashSize && Run.Attacker?.Rushing==true && !Run.Attacker.InReach && !Run.Attacker.Aimed && Run.Attacker.Enter<=0) ||
-                (size>=3 && Run.Attacker?.Pulling==true && Run.Move==MaskClimb.BossMove.Charge);
+            var rush = Run.Charger;
+            bool tooFar = (size>=Run.SmashSize && rush?.Rushing==true && !rush.InReach && !rush.Aimed && rush.Enter<=0) ||
+                (size>=3 && rush?.Pulling==true && Run.Move==MaskClimb.BossMove.Charge);
             float flareX = 139+Pitch*(start+.5f*(size-1))+43+.5f*(offsetX[start]+offsetX[start+size-1]);
             // Who the shot goes for, read before the rules resolve it (a kill moves the lead on to the next monster).
             castAt = Run.Attacker;
@@ -233,6 +232,16 @@ namespace Drakepg
             Flare(flareX,82,size);
             if (early || tooFar) Stamp("EARLY",Cream,46,tooFar ? "OUT OF REACH" : "LOW SHOT",.42f);
             Sync(0);
+        }
+
+        Meter NewMeter()
+        {
+            var m = new Meter { Wind = Ui.Rect(bars,0,0,94,9,Design.Hex(0x0a0d14,.92f),4) };
+            m.Zone = Ui.Rect(m.Wind,1,1,0,7,Brass,3);
+            m.Fill = Ui.Rect(m.Wind,1,1,0,7,Cream,3);
+            m.Wind.usageHints = UsageHints.DynamicTransform;
+            m.Wind.pickingMode = PickingMode.Ignore;
+            return m;
         }
 
         public void DefendNow()
@@ -371,28 +380,38 @@ namespace Drakepg
             bool gap = Run.Break > 0;
             bool landing = foe?.LandingStrike == true;
             bool flight = foe?.Airborne == true && !foe.Aimed && !landing;
-            bool gold = foe?.AtCrest == true || foe?.InReach == true;
-            float fraction = flight ? foe.Flight : (foe?.SwingProgress ?? 0) / Windup;
-            float startZone = flight ? foe.CrestStart : 1-GuardTime/Windup;
+            bool gold = foe?.AtCrest == true || Run.Charger?.InReach == true;
             bool ready = Run.GuardWindow;
             bool lifting = Run.LiftBeforeStrike;
-            // The swing meter sits under the attacker's health bar: where the eyes already are.
-            Actor marked = null;
-            bool meter = !gap && foe != null && (flight || (fraction>0 && !foe.Aimed && !foe.Rushing)) &&
-                actors.TryGetValue(foe,out marked);
-            Show(wind,meter);
-            if (meter)
+            // A swing meter under each winding monster's health bar: where the eyes already are. The one whose swing lands
+            // next is full strength, the others fainter.
+            int used = 0;
+            if (!gap)
             {
-                wind.style.translate = new Translate(marked.MeterX,marked.MeterY+15);
-                Show(zone,!lifting);
-                zone.style.left = 1+92*startZone;
-                zone.style.width = 92*(1-startZone*(flight?2:1));
-                zone.style.backgroundColor = flight ? Brass : Design.Hex(0xf79641);
-                fill.style.left = flight ? 92*fraction-1 : 1;
-                fill.style.top = flight ? -3 : 1;
-                fill.style.height = flight ? 13 : 7;
-                fill.style.width = flight ? 4 : 92*Mathf.Clamp01(fraction);
+                var next = Run.Striker;
+                foreach (var e in Run.Pack)
+                {
+                    bool fl = e == foe && flight;
+                    if (e.Hp <= 0 || (!fl && (e.Aimed || e.Rushing))) continue;
+                    float fraction = fl ? e.Flight : e.Airborne ? e.SwingProgress/Windup : 1-Mathf.Min(Windup,Run.LandsIn(e))/Windup;
+                    if ((!fl && fraction <= 0) || !actors.TryGetValue(e,out var marked)) continue;
+                    if (used == meters.Count) meters.Add(NewMeter());
+                    var m = meters[used++];
+                    float startZone = fl ? e.CrestStart : 1-GuardTime/Windup;
+                    Show(m.Wind,true);
+                    m.Wind.style.translate = new Translate(marked.MeterX,marked.MeterY+15);
+                    m.Wind.style.opacity = fl || e == next ? 1 : .55f;
+                    Show(m.Zone,!(lifting && e == foe));
+                    m.Zone.style.left = 1+92*startZone;
+                    m.Zone.style.width = 92*(1-startZone*(fl?2:1));
+                    m.Zone.style.backgroundColor = fl ? Brass : Design.Hex(0xf79641);
+                    m.Fill.style.left = fl ? 92*fraction-1 : 1;
+                    m.Fill.style.top = fl ? -3 : 1;
+                    m.Fill.style.height = fl ? 13 : 7;
+                    m.Fill.style.width = fl ? 4 : 92*Mathf.Clamp01(fraction);
+                }
             }
+            for (int i = used; i < meters.Count; i++) Show(meters[i].Wind,false);
             // A charge breaks through a raised guard; the Thornheart's is only softened, so Defend stays open for it.
             bool unblockable = Run.Unblockable;
             guardText.text = unblockable ? "Can't block" : Run.Guard > 0 ? "Braced" : Run.Rest > 0 ? $"Ready in {Run.Rest:0.0}" : "Defend";

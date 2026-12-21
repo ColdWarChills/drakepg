@@ -2349,16 +2349,16 @@ namespace Drakepg.EditorTools
         static void Bot(MaskClimbScreen s, MaskClimb c, ref float next, bool blocks = true, Func<int,int,bool> allow = null)
         {
             if (c.State==MaskClimb.Phase.Waiting) { s.Play(2); next=c.Time+.46f; return; }
-            if (c.Attacker?.Rushing==true)
+            // The nearest charger and the swing that lands next (in a stream others fight at the masks meanwhile).
+            var rush=c.Charger;
+            var strike=c.Striker;
+            if (rush?.Rushing==true && !rush.Aimed && rush.Winding>0 && rush.InReach && rush.X<MaskClimb.Front+85)
             {
-                if (c.Attacker.InReach && c.Attacker.X<MaskClimb.Front+85)
-                {
-                    int group=Pick(c,allow);
-                    if(group>=0) s.Play(group);
-                    else if (blocks) s.DefendNow();
-                }
+                int group=Pick(c,allow);
+                if(group>=0) s.Play(group);
+                else if (blocks) s.DefendNow();
             }
-            else if (blocks && c.Attacker?.Winding>1.1f && c.GuardWindow) s.DefendNow();
+            else if (blocks && strike!=null && !strike.Rushing && c.GuardWindow && c.LandsIn(strike)<.35f) s.DefendNow();
             else if (c.Time>=next && c.Row.Count>0 && c.Attacker?.Visible==true)
             {
                 int pick=Pick(c,allow);
