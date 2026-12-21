@@ -185,6 +185,9 @@ namespace Drakepg
             newSkillFights.Clear();
             noteFrom = -1;
             noteSaved = false;
+            climb = null;
+            climbBreaks = climbFloors = 0;
+            climbBuffer.Clear();
         }
 
         /// <summary>Seconds since the session began (real time: battle speed, slow motion and the note pause don't bend it).</summary>
@@ -982,6 +985,8 @@ namespace Drakepg
         /// </summary>
         static void End()
         {
+            // A climb still going at quitting is written as left (it needs no hero file).
+            if (climb != null && !ended) ClimbEnd(climb, "left", 0);
             if (!open || ended) return;
             try
             {
@@ -1019,5 +1024,129 @@ namespace Drakepg
             Application.logMessageReceived -= OnLog;
             Application.focusChanged -= OnFocus;
         }
+
+        // --- The mask climb (2026-12-21): what each climb was, so the next tuning rests on his play ---
+        // Its own small file beside the session files, climbs-<session>.jsonl (no hero is needed; the oldest past
+        // KeepClimbFiles go). Lines are kept in memory and written only at a floor's end, at the climb's end and when the
+        // climb is left: never per frame, nothing in a fight touches the disk. It stays on this PC.
+
+        public const int KeepClimbFiles = 200;
+        static MaskClimb climb;
+        static int climbBreaks, climbFloors;
+        static readonly List<string> climbBuffer = new List<string>();
+
+        /// <summary>The climb screen opened on `run` (after the view is set): a `climb_start` line, kept until the floor ends.</summary>
+        public static void ClimbStart(MaskClimb run)
+        {
+            try
+            {
+                if (!Active || run == null || run == climb) return;
+                if (climb != null) ClimbEnd(climb, "left", 0);
+                climb = run;
+                climbBreaks = climbFloors = 0;
+                climbBuffer.Add(ClimbStartLine(run, T, Driven));
+            }
+            catch
+            {
+                // Never let the record break the climb.
+            }
+        }
+
+        /// <summary>A floor was cleared (the cards are up): its masks broken and its `climb_floor` line, written now.</summary>
+        public static void ClimbFloor(MaskClimb run)
+        {
+            try
+            {
+                if (run == null || run != climb) return;
+                climbBuffer.AddRange(ClimbLinesSince(run, ref climbBreaks, ref climbFloors, T));
+                ClimbFlush();
+            }
+            catch
+            {
+                // Never let the record break the climb.
+            }
+        }
+
+        /// <summary>The climb ended (`won`, `lost`, `gave_up`, `left`): the rest of its lines and `climb_end`, written now.</summary>
+        public static void ClimbEnd(MaskClimb run, string result, int ink)
+        {
+            try
+            {
+                if (run == null || run != climb) return;
+                climbBuffer.AddRange(ClimbLinesSince(run, ref climbBreaks, ref climbFloors, T));
+                climbBuffer.Add(ClimbEndLine(run, result, ink, T));
+                climb = null;
+                ClimbFlush();
+            }
+            catch
+            {
+                // Never let the record break the climb.
+            }
+        }
+
+        static void ClimbFlush()
+        {
+            if (climbBuffer.Count == 0) return;
+            var lines = string.Join("\n", climbBuffer) + "\n";
+            climbBuffer.Clear();
+            if (!Active) return;
+            try
+            {
+                Directory.CreateDirectory(Folder);
+                var path = Path.Combine(Folder, "climbs-" + (session ?? "unnamed") + ".jsonl");
+                bool fresh = !File.Exists(path);
+                File.AppendAllText(path, lines, Utf8);
+                if (!fresh) return;
+                // A new session's file: the oldest climb files past the cap go (names sort by time).
+                var old = Directory.GetFiles(Folder, "climbs-*.jsonl").Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal).ToList();
+                for (int i = 0; i < old.Count - KeepClimbFiles; i++) File.Delete(Path.Combine(Folder, old[i]));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("drakepg: climb record: " + e.Message);
+            }
+        }
+
+        // The lines themselves: pure (the rules and PlayLogText only), so an EditMode test can read a played climb's.
+
+        static string MaskName(int kind) => kind >= 0 && kind < ClimbBook.MaskNames.Length ? ClimbBook.MaskNames[kind] : "?";
+
+        static string MonsterName(int source)
+        {
+            try { return source < 0 ? null : Tower.FloorDef(source).MonsterId; }
+            catch { return "spire " + source; }
+        }
+
+        public static string ClimbStartLine(MaskClimb run, double t, bool driven = false) => new PlayLogText.Line(t, "climb_start")
+            .Add("at", DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))
+            .Add("tier", run.Tier).Add("depth", run.Depth).Add("view", run.TwoSided ? "all-around" : "one-sided")
+            .Add("worn", run.Worn.Select(MaskName)).Add("seed", run.Seed).Add("lessons", run.Lesson).Add("driven", driven).ToString();
+
+        /// <summary>The `climb_break` and `climb_floor` lines not written yet (`breaks` and `floors` count those written).</summary>
+        public static List<string> ClimbLinesSince(MaskClimb run, ref int breaks, ref int floors, double t)
+        {
+            var lines = new List<string>();
+            for (; breaks < run.Breaks.Count; breaks++)
+            {
+                var b = run.Breaks[breaks];
+                lines.Add(new PlayLogText.Line(t, "climb_break").Add("floor", b.Floor).Add("wave", b.Wave).Add("mask", MaskName(b.Mask))
+                    .Add("by", MonsterName(b.Source)).Add("boss", b.Boss).Add("how", b.Charge ? "charge" : "swing").ToString());
+            }
+            for (; floors < run.FloorsDone.Count; floors++)
+            {
+                var f = run.FloorsDone[floors];
+                var health = new Dictionary<string, int>();
+                for (int i = 0; i < 3; i++) health[MaskName(run.Worn[i])] = f.Health[i];
+                lines.Add(new PlayLogText.Line(t, "climb_floor").Add("floor", f.Floor).Add("s", Math.Round(f.Seconds, 1)).Add("health", health).ToString());
+            }
+            return lines;
+        }
+
+        public static string ClimbEndLine(MaskClimb run, string result, int ink, double t) => new PlayLogText.Line(t, "climb_end")
+            .Add("result", result).Add("floor", run.Floor).Add("wave", run.Wave).Add("s", Math.Round(run.ClimbTime, 1))
+            .Add("swings_landed", run.SwingsLanded).Add("swings_blocked", run.SwingsBlocked).Add("swings_warded", run.SwingsWarded)
+            .Add("defend_wasted", run.GuardsWasted).Add("charges_turned", run.ChargesTurned).Add("charges_taken", run.ChargesTaken)
+            .Add("casts", new Dictionary<string, int> { ["1"] = run.Casts[1], ["2"] = run.Casts[2], ["3"] = run.Casts[3] })
+            .Add("ink", ink).ToString();
     }
 }

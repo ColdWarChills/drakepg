@@ -277,6 +277,7 @@ namespace Drakepg.Rules
 
         public MaskClimb(int seed, ClimbSetup setup)
         {
+            Seed = seed;
             random = new Random(seed);
             deal = new Random(unchecked(seed * 214013 + 2531011));
             if (setup != null)
@@ -463,6 +464,7 @@ namespace Drakepg.Rules
             if (Has(effects, Storm)) CallBolts(size);
             // Frost is best in pairs in a setup climb: from L3 a pair or a triple stops the leader's swing.
             if (FrostStuns(kind, size, lead)) StunFoe(lead, FrostStun);
+            Casts[Math.Min(3, size)]++;
             return true;
         }
 
@@ -477,11 +479,12 @@ namespace Drakepg.Rules
 
         public bool Defend()
         {
-            // A charge breaks through a raised guard. Only a group in the strip turns it. In the stream a guard raised while a
-            // charge comes still stands for the swing after it (the charge passes through it).
-            if (State != Phase.Fighting || Rest > 0 || Break > 0 || (plans == null && Unblockable)) return false;
+            // A charge breaks through a raised guard; only a group in the strip turns it. While the button shows that
+            // (DefendOff) a press does nothing and costs nothing: no guard, no rest.
+            if (State != Phase.Fighting || Rest > 0 || Break > 0 || DefendOff) return false;
             Guard = GuardTime;
             Rest = RestTime;
+            guardOpen = true;
             return true;
         }
 
@@ -513,6 +516,7 @@ namespace Drakepg.Rules
             elapsed += dt;
             StepStreak(dt);
             Guard = Math.Max(0, Guard-dt);
+            if (Guard <= 0) GuardRanOut();
             Rest = Math.Max(0, Rest-dt);
             if ((draw += plans != null && Refill && row.Count <= 2 ? 2*dt : dt) >= DrawPeriod)
             {
@@ -602,7 +606,7 @@ namespace Drakepg.Rules
             {
                 Shots.Clear();
                 Guard = 0;
-                if (Kills == Total) { if (Floor == Last) State = Phase.Won; else OpenCards(); }
+                if (Kills == Total) { FloorCleared(); if (Floor == Last) State = Phase.Won; else OpenCards(); }
                 else Break = 2 * DrawPeriod;
             }
         }
@@ -830,8 +834,10 @@ namespace Drakepg.Rules
             landed = elapsed;
             if (e.Target < 0) e.Target = Aim(e);
             e.LastHit = e.Target;
+            charging = charged;
             if (Guard > 0 && !charged)
             {
+                GuardUsed();
                 Parries++;
                 Events.Add((Effect.Guarded, e, 0));
                 // A last-instant block retains more momentum. Same timing always gives the same throw.
@@ -840,14 +846,15 @@ namespace Drakepg.Rules
                 Rest = 0;
                 Guard = 0;
             }
-            else if (Warded(e, e.Target)) StoneSpiked(e, e.Target);
+            else if (Warded(e, e.Target)) { SwingsWarded++; StoneSpiked(e, e.Target); }
             else
             {
+                if (charged) ChargesTaken++; else SwingsLanded++;
                 int damage = plans == null ? (e.Boss ? 36 : 10 + 3*Floor) : SwingDamage(e);
                 // An unanswered charge lands with its run-up. The Thornheart's costs one swing, half under a raised guard.
                 bool thorn = charged && e.Boss && Move == BossMove.Charge, softened = thorn && Guard > 0;
                 if (charged) damage = thorn ? (softened ? damage/2 : damage) : damage*3/2;
-                if (softened) Guard = 0;
+                if (softened) { Guard = 0; GuardUsed(); }
                 Events.Add((Effect.Hurt, e, damage));
                 e.Recover = .66f;
                 // A swing that breaks its mask carries the rest into the next one.
@@ -881,6 +888,7 @@ namespace Drakepg.Rules
         void BreakMask(int kind, Foe by)
         {
             Events.Add((Effect.Break, by, kind));
+            Breaks.Add(new MaskBreak { Floor = Floor, Wave = Wave, Mask = kind, Source = by?.Source ?? -1, Boss = by?.Boss == true, Charge = charging });
             // Its blocks crumble out of the row and its souls go with it.
             row.RemoveAll(t => t.Kind == kind);
             Wards[kind] = 0;

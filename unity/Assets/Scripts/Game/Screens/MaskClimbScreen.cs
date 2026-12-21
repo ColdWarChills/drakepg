@@ -42,7 +42,7 @@ namespace Drakepg
         ClimbBox guardBox, spaceKey;
         ClimbCard nextCard;
         bool paused, cleared;
-        float linger, guardFlash, rowClock, twinkleAt;
+        float linger, guardFlash, guardNo, rowClock, twinkleAt;
         int hover = -1;
         int shownKills=-1, shownSecond=-1, shownWave=-1;
         int shownCount=-1, shownHover=-1;
@@ -71,6 +71,8 @@ namespace Drakepg
             MakeLessons();
             ApplyHud();
             Sync(0);
+            // The climb's own play record (PlayLog.Climb*): written at a floor's end and the climb's end only.
+            PlayLog.ClimbStart(Run);
         }
 
         /// <summary>
@@ -249,7 +251,11 @@ namespace Drakepg
 
         public void DefendNow()
         {
-            if (!InputEnabled || paused || overlay != null || !Run.Defend()) return;
+            if (!InputEnabled || paused || overlay != null) return;
+            // Switched off (a charge comes that a guard cannot stop): the press does nothing and costs nothing; the button
+            // shakes its head, no words (2026-12-21).
+            if (Run.DefendOff && Run.State == Phase.Fighting && Run.Rest <= 0 && Run.Break <= 0) { guardNo = 1; return; }
+            if (!Run.Defend()) return;
             guardFlash = 1;
             Sfx.Play("swish",1.12f);
         }
@@ -422,8 +428,9 @@ namespace Drakepg
                 }
             }
             for (int i = used; i < meters.Count; i++) Show(meters[i].Wind,false);
-            // A charge breaks through a raised guard; the Thornheart's is only softened, so Defend stays open for it.
-            bool unblockable = Run.Unblockable;
+            // A charge breaks through a raised guard; the Thornheart's is only softened, so Defend stays open for it. Off
+            // exactly when a press does nothing (the rules' DefendOff).
+            bool unblockable = Run.DefendOff;
             // A charge: the button switched off, no words, the struck-out shield, eased in and out (MaskClimbCharge.cs).
             float off = StepNoGuard(unblockable,dt);
             guardText.text = Run.Guard > 0 ? "Braced" : Run.Rest > 0 ? $"Ready in {Run.Rest:0.0}" : "Defend";
@@ -433,6 +440,9 @@ namespace Drakepg
             float flash = guardFlash*(1-off);
             guard.style.scale = new Scale(Vector3.one*((1+.05f*flash+.025f*pulse)*(1-.035f*off)));
             guard.style.opacity = Mathf.Lerp(gap ? .5f : 1,.42f,off);
+            // A press while it is off: a quick small shake, side to side.
+            guardNo = Mathf.Max(0,guardNo-dt/.3f);
+            guard.style.translate = new Translate(guardNo > 0 ? 6*guardNo*Mathf.Sin((1-guardNo)*Mathf.PI*5) : 0,0);
             if (PaperLook) PaperGuard(ready && !unblockable,pulse,off);
             else
             {
@@ -772,6 +782,7 @@ namespace Drakepg
             StepStamp(0);
             if (Run.State == Phase.Choosing)
             {
+                PlayLog.ClimbFloor(Run);
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 // The next floor's room is put up behind the cards, so the stage carries on when one is picked (its dark
                 // picture was made in Warm).
@@ -995,6 +1006,8 @@ namespace Drakepg
 
         public override void Exit()
         {
+            // Left before its end (a climb that ended was written then).
+            PlayLog.ClimbEnd(Run, "left", 0);
             SaveLessons();
             DropPaper();
             ClimbSettings.Changed -= FrameCap;

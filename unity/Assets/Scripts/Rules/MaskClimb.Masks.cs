@@ -36,14 +36,14 @@ namespace Drakepg.Rules
         {
             if (plans == null)
             {
-                if (e == Attacker && Guard > 0 && !e.Rushing && e.SwingIn > Guard) { Guard = 0; Rest = 0; }
+                if (e == Attacker && Guard > 0 && !e.Rushing && e.SwingIn > Guard) { Guard = 0; Rest = 0; GuardUsed(); }
                 return;
             }
             // The stream: the guard was raised for the swing that lands next; when nothing now lands before it runs out, it
             // comes back.
             if (Guard <= 0) return;
             var s = Striker;
-            if (s != null && !s.Rushing && LandsIn(s) > Guard) { Guard = 0; Rest = 0; }
+            if (s != null && !s.Rushing && LandsIn(s) > Guard) { Guard = 0; Rest = 0; GuardUsed(); }
         }
 
         // How fast a slowed monster walks: chilled, and thorned from Thorn L2.

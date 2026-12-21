@@ -54,6 +54,20 @@ namespace Drakepg.Rules
         /// <summary>Defend is no use now: the next blow is a charge, which breaks through a raised guard (the Thornheart's
         /// only softened).</summary>
         public bool Unblockable => Striker is Foe s && s.Rushing && !ThornCharge(s);
+        /// <summary>Defend is shown switched off and a press does nothing (2026-12-21): the next blow is a charge it cannot
+        /// stop, and in the stream no other monster's plain swing lands while a guard raised now would stand (the swings keep
+        /// SwingGap clear of a charge; a lifted one falling onto its swing counts).</summary>
+        public bool DefendOff
+        {
+            get
+            {
+                if (!Unblockable) return false;
+                if (plans == null) return true;
+                foreach (var e in Pack)
+                    if (e.Hp > 0 && !e.Rushing && !e.Aimed && (e.LandingStrike || (Fighting(e) && LandsIn(e) < GuardTime))) return false;
+                return true;
+            }
+        }
 
         /// <summary>The Thornheart's own charge (any other charger, boss or not, keeps the old charge rules).</summary>
         internal bool ThornCharge(Foe e) => e != null && e.Boss && e.Rushing && Move == BossMove.Charge;

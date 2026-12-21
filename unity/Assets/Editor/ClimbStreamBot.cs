@@ -128,9 +128,13 @@ namespace Drakepg.EditorTools
             public int Wins, Seeds;
             public int[] LostOn;
             public double Health, Length, WonLength, Floor;
+            // Over all its climbs: plain swings blocked and landed, Defend presses wasted, charges turned and taken.
+            public long Blocked, Landed, Wasted, Turned, Taken;
             public override string ToString() =>
                 $"wins {Wins}/{Seeds}, lost on floors 1-4 {LostOn[1]},{LostOn[2]},{LostOn[3]},{LostOn[4]}, health {Health:0.0}, " +
-                $"length {Length:0} s (won {WonLength:0} s), floor reached {Floor:0.00}";
+                $"length {Length:0} s (won {WonLength:0} s), floor reached {Floor:0.00}; blocked {Share(Blocked, Landed)} of swings " +
+                $"({Wasted} presses wasted), turned {Share(Turned, Taken)} of charges";
+            static string Share(long a, long b) => a + b == 0 ? "-" : $"{100.0 * a / (a + b):0}%";
         }
 
         /// <summary>One player over `seeds` climbs. Pure rules, no Unity: safe off the main thread.</summary>
@@ -148,6 +152,8 @@ namespace Drakepg.EditorTools
                 foreach (int k in c.Worn) h += c.Masks[k];
                 health += h;
                 length += c.ClimbTime;
+                r.Blocked += c.SwingsBlocked; r.Landed += c.SwingsLanded; r.Wasted += c.GuardsWasted;
+                r.Turned += c.ChargesTurned; r.Taken += c.ChargesTaken;
                 floor += c.Floor;
                 if (c.State == MaskClimb.Phase.Won) { r.Wins++; wonLength += c.ClimbTime; }
                 else r.LostOn[c.Floor]++;

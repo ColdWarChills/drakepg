@@ -206,6 +206,7 @@ namespace Drakepg
         {
             var reward = Progress.Finish(run);
             if (reward.Won || reward.Ink > 0) Save();
+            PlayLog.ClimbEnd(run, reward.Won ? "won" : "lost", reward.Ink);
             return reward;
         }
 
@@ -226,6 +227,7 @@ namespace Drakepg
             if (run.State == MaskClimb.Phase.Won || run.State == MaskClimb.Phase.Lost) return Finish(run);
             var reward = new ClimbReward { Tier = run.Tier, Depth = run.Setup?.Depth ?? 1 };
             reward.Ink = LossInk(run);
+            PlayLog.ClimbEnd(run, "gave_up", reward.Ink);
             if (reward.Ink <= 0) return reward;
             Progress.Ink += reward.Ink;
             Progress.Earned += reward.Ink;

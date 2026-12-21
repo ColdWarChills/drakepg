@@ -167,6 +167,8 @@ namespace Drakepg.Rules
             if (Pack.Count > 0) return;
             Shots.Clear();
             Guard = 0;
+            GuardRanOut();
+            FloorCleared();
             if (Floor == Last) State = Phase.Won;
             else OpenCards();
         }
