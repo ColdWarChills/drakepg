@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     // A rounded box (fill, border, corner radius) drawn as a shape, for boxes whose colour, border or size changes every
-    // frame: the aim ring, the Defend button, the glow round a joined group. A box made with Ui.Rect and a radius is baked
+    // frame: the aim ring, the glow round a joined group (and the Defend button, until Defend left the climb). A box made with Ui.Rect and a radius is baked
     // into a picture per look by UiSmooth, so one that pulses made a new picture every frame (10 to 190 ms a frame, found
     // 2026-12-19). This one has no style radius, so UiSmooth leaves it alone. The border lies inside the box, as in CSS.
     internal sealed class ClimbBox : VisualElement

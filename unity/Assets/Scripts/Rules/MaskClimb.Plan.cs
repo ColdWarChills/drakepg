@@ -66,7 +66,7 @@ namespace Drakepg.Rules
         // (MaskClimb.Stream.cs), the climb-1 ease (MaskClimb.Ease.cs) and the hero's steps (ClimbGrowth.cs). Set with the
         // bots (skilled, learner, masher; ClimbStreamBot.Grid) on 2026-12-21.
         internal static float[] PlainWind = { .8f, .75f, .6f }, BossWind = { .7f, .6f, .5f },
-            PlainHit = { .7f, .4f, .38f }, BossScale = { .6f, .33f, .32f };
+            PlainHit = { .6f, .35f, .33f }, BossScale = { .5f, .3f, .28f };
         /// <summary>The boss's wind-up rate in this climb.</summary>
         float BossRate => BossWind[Setup.Tier - 1];
 

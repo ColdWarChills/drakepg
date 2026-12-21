@@ -113,7 +113,7 @@ namespace Drakepg.Tests
                             if (ev.effect == Effect.Hurt || ev.effect == Effect.Warded) lands.Add(c.ClimbTime);
                         c.Events.Clear();
                     }
-                    Assert.Greater(lands.Count, 15, $"seed {seed} two-sided {two}: swings");   // 20 before SwingGap went to 1.6 s
+                    Assert.Greater(lands.Count, 15, $"seed {seed} two-sided {two}: swings");   // 20 before SwingGap went from 0.9 to 1.2 s
                     for (int i = 1; i < lands.Count; i++)
                         Assert.GreaterOrEqual(lands[i] - lands[i - 1], SwingGap - .02,
                             $"seed {seed} two-sided {two}: swings {i - 1} and {i} at {lands[i - 1]:0.000} and {lands[i]:0.000}");

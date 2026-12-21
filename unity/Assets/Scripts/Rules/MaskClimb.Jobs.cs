@@ -145,7 +145,7 @@ namespace Drakepg.Rules
             Wards[kind]--;
             Events.Add((Effect.Warded, e, kind));
             e.Recover = .66f;
-            // L2: the swing is thrown back as if blocked.
+            // L2: the warded swing is thrown back.
             if (Levels[Shell] >= 2)
             {
                 Toss(e, 980);
