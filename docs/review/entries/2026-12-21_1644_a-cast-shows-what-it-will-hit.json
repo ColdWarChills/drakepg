@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-21_1644_a-cast-shows-what-it-will-hit",
+  "at": "2026-12-21T16:44:39",
+  "job": "mask-climb-target",
+  "kind": "visuals",
+  "title": "A cast shows what it will hit",
+  "line": "Point at a block and the stage shows the shot's path and who it hits; Frost also shows how long the chill lasts. Clear in the side view; in the all-around view a pair's path crosses the masks and looks busy.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-21_1644_a-cast-shows-what-it-will-hit/aim_lifted.jpg",
+      "label": "Frost pair, passing under a lifted monster"
+    },
+    {
+      "src": "2026-12-21_1644_a-cast-shows-what-it-will-hit/aim_ring.jpg",
+      "label": "Frost pair, all-around view"
+    }
+  ]
+}
