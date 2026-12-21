@@ -1187,6 +1187,7 @@ namespace Drakepg.EditorTools
                 int frame=0, last=0;
                 foreach (int n in at) last=Mathf.Max(last,n);
                 bool crowd=!events, charge=!events, hitTaken=!events, floorTaken=!events, floor3Taken=!events, aimTaken=!events;
+                bool threeTaken=false;
                 float next=0, since=0, floorSince=0;
                 int hits=-1, hitWait=-1, lastFloor=1;
                 for (int tick=0;tick<60*300;tick++)
@@ -1214,6 +1215,19 @@ namespace Drakepg.EditorTools
                     { aimTaken=true; save="aim"; }
                     if (save==null && !charge && fight && lead!=null && lead.Rushing && !lead.Aimed && lead.Enter<=0 &&
                         c.Break<=0 && lead.Stride>.3f && lead.Stride<.6f) { charge=true; save="charge"; }
+                    // Three standing at their places on one side, two of them winding up (2026-12-21: told apart).
+                    if (save==null && !threeTaken && fight && since>3)
+                    {
+                        int[] at3=new int[2], wind=new int[2];
+                        foreach (var e in c.Pack)
+                        {
+                            if (e.Hp<=0 || e.Place<0 || e.Rushing || e.X>MaskClimb.Front+e.Place*MaskClimb.PlaceGap+1) continue;
+                            int g=c.TwoSided && e.Side<0 ? 1 : 0;
+                            at3[g]++;
+                            if (e.Winding>.3f) wind[g]++;
+                        }
+                        if ((at3[0]>=3 && wind[0]>=2) || (at3[1]>=3 && wind[1]>=2)) { threeTaken=true; save="three"; }
+                    }
                     // A hit a few frames on (its splash and ink in the air), and the next floor just begun.
                     int nowHits=s.Seen[(int)MaskClimb.Effect.Hit];
                     if (!hitTaken && hitWait<0 && since>4 && hits>=0 && nowHits>hits) hitWait=3;

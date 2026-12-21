@@ -26,7 +26,7 @@ namespace Drakepg
 
         /// <summary>Where a monster walks in a view: its angle round the hero (all around), its place left or right (up),
         /// and the small step back that staggers feet (side, road).</summary>
-        struct Spot { public float Angle, Lateral, Offset; }
+        struct Spot { public float Angle, Lateral, Offset, Push; }
         readonly Dictionary<Foe, Spot> spots = new Dictionary<Foe, Spot>();
         int groups, inGroup;
         // Each new group comes from its own side; its followers fan out round its leader.
@@ -103,7 +103,35 @@ namespace Drakepg
         Spot SpotOf(Foe e)
         {
             if (e == null) return default;
-            return spots.TryGetValue(e,out var s) ? s : MakeSpot(e,0,0);
+            return Placed(e,spots.TryGetValue(e,out var s) ? s : MakeSpot(e,0,0));
+        }
+
+        // Fighters at the masks told apart (2026-12-21): each place stands at its own spot, by its rank (0 to 2 the places,
+        // 3 the waiting line). Side: a diagonal, the place nearest the masks deepest, so each one's face (they face the masks)
+        // shows past the back of the one ahead; the one waiting deeper still, behind the third. All around: each place on
+        // its own line in and a little farther out. Up: each place in its own column. Eased in by distance over the last
+        // stretch of the walk, so nobody hurries or jumps; drawing only (the rules keep one distance per monster).
+        static readonly float[] SideDepth = { -46, -23, 0, -62 };
+        static readonly float[] RingTurn = { 0, 21, -19, 8 }, RingPush = { 0, 34, 70, 96 };
+        static readonly float[] UpLateral = { 0, -195, 195, 0 };
+        const float PlaceEase = 600;
+
+        Spot Placed(Foe e,Spot s)
+        {
+            if (Run.Setup == null || view == null || e.Rushing || e.Pulling || e.Delay > 0) return s;
+            int rank = e.Place >= 0 ? e.Place : MaskClimb.Places;
+            float stop = e.Place >= 0 ? Front + e.Place * PlaceGap : WaitLine;
+            float k = Mathf.SmoothStep(0,1,Mathf.Clamp01(1-(e.X-stop)/PlaceEase));
+            if (k <= 0) return s;
+            if (view.Side) s.Offset = Mathf.Lerp(s.Offset,SideDepth[rank],Mathf.SmoothStep(0,1,Mathf.Clamp01(1-(e.X-stop)/220)));
+            else if (view is RingView)
+            {
+                float to = e.Side < 0 ? 180-RingTurn[rank] : RingTurn[rank];
+                s.Angle += Mathf.DeltaAngle(s.Angle,to)*k;
+                s.Push = RingPush[rank]*k;
+            }
+            else if (view is UpView) s.Lateral = Mathf.Lerp(s.Lateral,UpLateral[rank],k);
+            return s;
         }
 
         // --- Where things are, asked of the view ---
@@ -330,7 +358,8 @@ namespace Drakepg
             public override Vector2 Centre => new Vector2(Edge*.5f,Ground-(Ground-360)/MaskClimbScreen.Zoom);
             public override float HudX(float x) => MaskClimbScreen.Zoom*x;
             public override float HudY(float y) => Ground+MaskClimbScreen.Zoom*(y-Ground);
-            public override Vector2 Floor(float a,Spot s) => new Vector2(a,Ground);
+            // The floor under a monster is where its feet stand (a fighter's place is a step deeper: its hits land on it).
+            public override Vector2 Floor(float a,Spot s) => new Vector2(a,Ground+s.Offset);
             public override Vector2 Feet(float a,Spot s) => new Vector2(a,Ground+s.Offset);
             public override Vector2 Out(float a,Spot s) => Vector2.right;
             public override int Facing(float a,Spot s) => -1;
@@ -339,7 +368,8 @@ namespace Drakepg
             public override int MaskOrder(int slot) => Design.Depth(Ground)+60;
             public override float MaskFloor(int slot) => Ground;
             public override int Under => Design.Depth(Ground);
-            public override int FigureOrder(float feetY,int id) => Design.Depth(Ground)-id;
+            // Deeper feet behind (a place's step is 23 px, more than the id's tie-break), all within the old band.
+            public override int FigureOrder(float feetY,int id) => Design.Depth(Ground)-Mathf.RoundToInt(Ground-feetY)-(id&3);
             public override int BitOrder(float floor) => Design.Depth(Ground)+40;
             public override int DustOrder(float feetY) => Design.Depth(Ground)-50;
             public override float NumberTop => 292;
@@ -355,7 +385,7 @@ namespace Drakepg
             // Straight inside the front ring; beyond it farther packs in, so the far edge stays on the screen.
             static float R(float a) => a <= Front ? Mathf.Max(24,R0+(a-Front)*K) : R0+808*(1-Mathf.Exp(-(a-Front)/1500));
             static Vector2 Dir(float degrees) => new Vector2(Mathf.Cos(degrees*Mathf.Deg2Rad),Squash*Mathf.Sin(degrees*Mathf.Deg2Rad));
-            public override Vector2 Floor(float a,Spot s) => C+R(a)*Dir(s.Angle);
+            public override Vector2 Floor(float a,Spot s) => C+(R(a)+s.Push)*Dir(s.Angle);
             public override Vector2 Out(float a,Spot s) => Dir(s.Angle).normalized;
             // The left half faces right, the rest left: everyone looks in at the hero.
             public override int Facing(float a,Spot s) => Mathf.Cos(s.Angle*Mathf.Deg2Rad) < -.02f ? 1 : -1;

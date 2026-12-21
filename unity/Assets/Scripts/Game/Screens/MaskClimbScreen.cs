@@ -402,7 +402,10 @@ namespace Drakepg
                     float startZone = fl ? e.CrestStart : 1-GuardTime/Windup;
                     Show(m.Wind,true);
                     m.Wind.style.translate = new Translate(marked.MeterX,marked.MeterY+15);
-                    m.Wind.style.opacity = fl || e == next ? 1 : .55f;
+                    // The next to land full size and strength; the others smaller and faint (their bodies a shade back too).
+                    bool lead = fl || e == next;
+                    m.Wind.style.opacity = lead ? 1 : .4f;
+                    m.Wind.style.scale = new Scale(lead ? Vector3.one : new Vector3(.8f,.8f,1));
                     Show(m.Zone,!(lifting && e == foe));
                     m.Zone.style.left = 1+92*startZone;
                     m.Zone.style.width = 92*(1-startZone*(fl?2:1));

@@ -48,8 +48,8 @@ namespace Drakepg
             public int Facing;
             // The look pass: the white flash, the block meter's spot over its head, and whether a burn hit it last.
             public float Flash, MeterX, MeterY;
-            // Fighters side by side at the masks: the bars of the ones behind sit a step higher, eased (no jump).
-            public float BarLift;
+            // The bar's own height over the monster, and how far StackBars lifts it to clear the others (eased, no jump).
+            public float BarY, BarLift, Slot;
             public bool Flashing, Burned;
             // Thorn, Storm and Frost marks (MaskClimbNew.cs), and what the status words last said.
             public Marks Mark;
@@ -243,6 +243,10 @@ namespace Drakepg
             bool built=false;
             float arrival=Mathf.Clamp01(Run.Break/Entrance);
             float slide=arrival>0 && Run.Pack.Count>0 ? arrival*arrival*(Edge+150-Run.Pack[0].X) : 0;
+            strikerShown=Run.Striker;
+            fightersShown=0;
+            foreach (var e in Run.Pack)
+                if (e.Hp>0 && e.Place>=0 && !e.Rushing && e.X<=Front+e.Place*PlaceGap+1) fightersShown++;
             foreach (var e in Run.Pack)
             {
                 float x=e.X+slide;
@@ -256,6 +260,7 @@ namespace Drakepg
                 else if (dt<=0) continue;
                 Pose(e,actor,dt,arrival,x);
             }
+            StackBars(dt);
             StepMasks(dt);
             BossStep(dt);
             bool fighting = Run.State == Phase.Fighting;
@@ -302,7 +307,7 @@ namespace Drakepg
                 if (s.Aim != null)
                 {
                     var targetActor=actors[s.Aim];
-                    rise=s.Aim.Height+targetActor.Hop+targetActor.Fig.TopY*.5f*(1-targetActor.Crouch.Offset)-118;
+                    rise=s.Aim.Height+targetActor.Hop+targetActor.Fig.TopY*.5f*(1-targetActor.Crouch.Offset)-118-SpotOf(s.Aim).Offset;
                     arc=7;
                 }
                 float y = Ground-118-rise*u-Mathf.Sin(u*Mathf.PI)*arc;
@@ -690,7 +695,9 @@ namespace Drakepg
             a.LastHeight=e.Height;
             a.LastVelocity=e.Velocity;
             float give = a.Weight.Step(dt,0,30,.68f);
-            float x = stageX + gather*19 - (e.Rushing ? 0 : drive*84) - leap*115 + give;
+            // The lunge and the blow were sized for the front place: from a place farther back they reach as far again.
+            float reach = 1 + Mathf.Max(0,e.X-Front)/200;
+            float x = stageX + gather*19 - (e.Rushing ? 0 : drive*84*reach) - leap*115*reach + give;
             var stand = At(x);
             f.SetFeet(stand.x,stand.y);
             f.Order = view.FigureOrder(stand.y,e.Id);
@@ -720,6 +727,9 @@ namespace Drakepg
             Color tint = a.Hurt>.68f ? new Color(1.7f,1.5f,1.25f) : e.Stun>0 ? new Color(.78f,.92f,1.3f) :
                 e.Chill>0 ? new Color(.86f,.96f,1.2f) : e.Burn>0 ? new Color(1.3f,.78f,.6f) :
                 e.Cursed ? new Color(.86f,.77f,1.25f) : Color.white;
+            // With several at the masks, the one whose swing lands next is in full colour; the others stand a shade back.
+            if (fightersShown >= 2 && e != strikerShown && e.Place >= 0 && !e.Rushing && a.Hurt <= .68f)
+                tint = new Color(tint.r*.74f,tint.g*.74f,tint.b*.78f);
             if (tint!=a.Tint && !a.Flashing) { a.Tint=tint; f.SetTint(tint); }
             if (e.Airborne && !e.Aimed && e.Flight <= 1-e.CrestStart && e == Run.Attacker)
             {
@@ -730,13 +740,12 @@ namespace Drakepg
                 PlaceBrush(sightBrush,new Vector2(here.x,feet-e.Apex-f.TopY*.5f),150*scale/view.Zoom,ring,e.AtCrest ? 1 : .55f,
                     e.AtCrest ? 1 : 0,f.Order+12,maskClock*30);
             }
-            var label=At(e.Rushing ? e.X : x);
+            // The bar stands over the monster's own spot, not its lunge or its blow, so it never swings over a neighbour's;
+            // StackBars lifts it clear of any other (and places the bar).
+            var label=At(e.X);
             a.MeterX = HudX(label.x)-47;
-            // Only once it stands at its place; a step clears a bar and its swing meter.
-            float lift = !Run.TwoSided && e.Place > 0 && e.X <= Front+e.Place*PlaceGap+1 ? 26*e.Place : 0;
-            a.BarLift += (lift-a.BarLift)*Mathf.Min(1,dt*10);
-            a.MeterY = HudY(label.y-f.TopY-e.Height-(e.Rushing ? hop : 0))-22-a.BarLift;
-            a.Meter.style.translate = new Translate(a.MeterX,a.MeterY);
+            a.BarY = HudY(label.y-f.TopY-e.Height-(e.Rushing ? hop : 0))-22;
+            a.MeterY = a.BarY-a.BarLift;
             a.Life.style.width = 88*e.Hp/(float)e.Full;
             bool charge = e.Rushing && !e.Aimed && Run.Break<=0;
             StatusWords(e,a,charge);
@@ -745,6 +754,48 @@ namespace Drakepg
             a.Status.style.color = ink ? Design.Hex(0x9a4f0c) : Brass;
             a.Status.style.unityTextOutlineWidth = ink ? .32f : .26f;
             a.Status.style.unityTextOutlineColor = ink ? PaperCream : Ink;
+        }
+
+        // The one whose swing lands next and how many stand fighting at their places, for this frame's Pose.
+        Foe strikerShown;
+        int fightersShown;
+        readonly List<Actor> stacked = new List<Actor>();
+        readonly List<Actor> barOrder = new List<Actor>();
+        // A bar and the swing meter under it, with a little air.
+        const float BarStep = 28, FoeBarSpan = 98;
+
+        /// <summary>
+        /// No two bars cross (2026-12-21): from the lowest on the screen up, a bar that would overlap one already placed
+        /// rises just above it; eased, so a bar never jumps.
+        /// </summary>
+        void StackBars(float dt)
+        {
+            barOrder.Clear();
+            foreach (var p in actors)
+            {
+                if (p.Key.Hp > 0 && p.Key.Visible) barOrder.Add(p.Value);
+                // Still past the edge: its bar goes with it, off the screen (never left at the corner).
+                else p.Value.Meter.style.translate = new Translate(p.Value.MeterX,p.Value.MeterY = p.Value.BarY);
+            }
+            barOrder.Sort((u,v) => v.BarY.CompareTo(u.BarY));
+            stacked.Clear();
+            foreach (var a in barOrder)
+            {
+                float y = a.BarY;
+                for (bool moved = true; moved;)
+                {
+                    moved = false;
+                    foreach (var o in stacked)
+                        if (Mathf.Abs(o.MeterX-a.MeterX) < FoeBarSpan && y > o.Slot-BarStep && y < o.Slot+BarStep)
+                        { y = o.Slot-BarStep; moved = true; }
+                }
+                a.Slot = y;
+                float lift = a.BarY-y;
+                if (dt > 0) a.BarLift += (lift-a.BarLift)*Mathf.Min(1,dt*12);
+                a.MeterY = a.BarY-a.BarLift;
+                a.Meter.style.translate = new Translate(a.MeterX,a.MeterY);
+                stacked.Add(a);
+            }
         }
 
         void React(Effect effect,Foe e,int amount)

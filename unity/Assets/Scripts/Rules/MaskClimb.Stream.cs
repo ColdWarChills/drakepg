@@ -20,7 +20,9 @@ namespace Drakepg.Rules
     public sealed partial class MaskClimb
     {
         public const int Places = 3;
-        public const float PlaceGap = 44, WaitBack = 70, WaitGap = 118;
+        // 2026-12-21: 110 apart (was 44, closer than a body: three piled onto one spot), the waiting line a body behind
+        // the third; the views stand each place at its own depth besides (MaskClimbViews.cs, Placed).
+        public const float PlaceGap = 110, WaitBack = 110, WaitGap = 118;
         // The least time between two swings landing: about a second, so each can be read and answered (a parry readies
         // Defend at once). The bot's sweep (0.3, 0.6, 0.9 s) found 0.9 kept the load nearest the queue's, all-around most.
         public static float SwingGap { get; internal set; } = .9f;
