@@ -212,13 +212,6 @@ namespace Drakepg
                 m.Flash.sortingOrder = order+5;
                 for (int i = 0; i < m.Cracks.Count; i++) m.Cracks[i].sortingOrder = order+3+(i < m.Cracks.Count/2 ? 0 : 1);
             }
-            // The lane strip is laid along each charge's own path; it starts level and hidden.
-            Show(lane,false);
-            Show(footMarker,false);
-            lane.style.translate = new Translate(0,0);
-            lane.style.rotate = new Rotate(0);
-            lane.style.scale = new Scale(Vector3.one);
-            laneState = -1;
             foreach (var a in actors.Values) a.Facing = 0;
             // Nothing carries the last view's floor or way over: the next blow sets them again.
             hitFloor = view.Floor(Front,default).y;
@@ -285,20 +278,6 @@ namespace Drakepg
             else if (keys.f4Key.wasPressedThisFrame) SetView(3);
             else if (keys.f5Key.wasPressedThisFrame) SetPaper(!PaperLook);
             else if (keys.f6Key.wasPressedThisFrame) SetZoomCam(!ZoomCam);
-        }
-
-        /// <summary>The charge strip and its gold end along the charger's own path from the front mark to the gate.</summary>
-        void LayLane(Foe target)
-        {
-            if (view.Side) return;
-            var spot = SpotOf(target);
-            var a = Hud(view.Floor(Front,spot));
-            var b = Hud(view.Floor(Gate,spot));
-            var d = b-a;
-            float width = Zoom*(Gate-Front);
-            lane.style.translate = new Translate(a.x-Zoom*Front,a.y-Ground);
-            lane.style.rotate = new Rotate(new Angle(Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg,AngleUnit.Degree));
-            lane.style.scale = new Scale(new Vector3(d.magnitude/width,1,1));
         }
 
         // --- The views ---

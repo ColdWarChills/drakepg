@@ -46,7 +46,7 @@ namespace Drakepg
         int hover = -1;
         int shownKills=-1, shownSecond=-1, shownWave=-1;
         int shownCount=-1, shownHover=-1;
-        bool shownGold, shownOpening;
+        bool shownGold, shownOpening, shownPrimed;
         float slideTime;
         int priorRate;
         // A climb with no setup given is climb 1 with the three starters.
@@ -194,6 +194,7 @@ namespace Drakepg
             spaceLabel = Ui.Text(spaceKey,42,14,"SPACE",14,Cream,true,.5f,.5f);
             Fonts.Heavy(spaceLabel);
             Click(guard,DefendNow);
+            MakeNoGuard();
             // Slow motion is taught on the swing itself until he has used it (MaskClimbLessons.cs).
         }
 
@@ -383,6 +384,10 @@ namespace Drakepg
             bool landing = foe?.LandingStrike == true;
             bool flight = foe?.Airborne == true && !foe.Aimed && !landing;
             bool gold = foe?.AtCrest == true || Run.Charger?.InReach == true;
+            // A charge winding up, not yet in reach: the groups that would turn it stand ready (lifted a little, rimmed,
+            // still); in reach they go gold and beat (2026-12-21).
+            var winding = Run.Charger;
+            bool primed = !gold && winding != null && !winding.Aimed && (winding.Pulling || winding.Rushing && winding.Winding > 0);
             bool ready = Run.GuardWindow;
             bool lifting = Run.LiftBeforeStrike;
             // A swing meter under each winding monster's health bar: where the eyes already are. The one whose swing lands
@@ -419,7 +424,9 @@ namespace Drakepg
             for (int i = used; i < meters.Count; i++) Show(meters[i].Wind,false);
             // A charge breaks through a raised guard; the Thornheart's is only softened, so Defend stays open for it.
             bool unblockable = Run.Unblockable;
-            guardText.text = unblockable ? "Can't block" : Run.Guard > 0 ? "Braced" : Run.Rest > 0 ? $"Ready in {Run.Rest:0.0}" : "Defend";
+            // A charge: no words, the struck-out shield (MaskClimbCharge.cs).
+            ShowNoGuard(unblockable);
+            guardText.text = Run.Guard > 0 ? "Braced" : Run.Rest > 0 ? $"Ready in {Run.Rest:0.0}" : "Defend";
             // A warm pulse while a block would land, a bright flash on the press.
             guardFlash = Mathf.Max(0,guardFlash-dt*4.5f);
             float pulse = ready && !unblockable ? .5f+.5f*Mathf.Sin(Run.Time*18) : 0;
@@ -443,15 +450,16 @@ namespace Drakepg
                 // A drawn block lands in the row: the softest tap.
                 Sfx.Once("tap",1,.1f);
             }
-            if (shownCount!=Run.Row.Count || shownOpening!=opening || shownGold!=gold || shownHover!=hover || IceChanged())
-                RefreshRow(opening,gold);
+            if (shownCount!=Run.Row.Count || shownOpening!=opening || shownGold!=gold || shownPrimed!=primed || shownHover!=hover || IceChanged())
+                RefreshRow(opening,gold,primed);
             StepIceMarks();
             if (slideTime>0 || arriving>0) MoveRow(dt);
             StepRow(dt,gold);
         }
 
-        void RefreshRow(bool opening, bool gold)
+        void RefreshRow(bool opening, bool gold, bool primed = false)
         {
+            shownPrimed=primed;
             shownCount=Run.Row.Count;
             shownOpening=opening;
             shownHover=hover;
@@ -473,13 +481,14 @@ namespace Drakepg
                 if (n>1 && n==best[t.Kind] && n>bestGroup[t.Kind]) { bounce[i]=1; grew = true; }
                 // In reach of the Thornheart's charge only a triple lights up.
                 bool smash = gold && n >= Run.SmashSize && t.Ice <= 0;
-                bool hot = hover >= first && hover < first+n;
+                bool set = primed && n >= Run.SmashSize && t.Ice <= 0;
+                bool hot = set || hover >= first && hover < first+n;
                 cards[i].Kind=t.Kind;
                 // The lesson's pick: tile 2 in the dark bar; on paper the whole piece holding it, so a pair never steps.
                 bool lesson = opening && (PaperLook ? first <= 2 && 2 < first+n : i==2);
-                liftY[i]=smash ? -8 : hot || lesson ? -5 : 0;
+                liftY[i]=smash ? -8 : set ? -5 : hot || lesson ? -5 : 0;
                 tile.style.translate=new Translate(offsetX[i],liftY[i]);
-                bool accent = smash || lesson;
+                bool accent = smash || set || lesson;
                 if (PaperLook) PaperTile(i,first,n,t.Kind,hot,accent);
                 else
                 {

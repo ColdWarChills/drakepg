@@ -50,6 +50,9 @@ namespace Drakepg
             public float Flash, MeterX, MeterY;
             // The bar's own height over the monster, and how far StackBars lifts it to clear the others (eased, no jump).
             public float BarY, BarLift, Slot;
+            // A charger's own mark (MaskClimbCharge.cs) and how far it has grown out of its feet.
+            public ChargeMark Charge;
+            public float MarkGrow;
             public bool Flashing, Burned;
             // Thorn, Storm and Frost marks (MaskClimbNew.cs), and what the status words last said.
             public Marks Mark;
@@ -88,9 +91,8 @@ namespace Drakepg
         int collisions;
         bool perfectChain;
         string smashCall;
-        VisualElement bars, lane, laneStroke, footMarker, tip, hotZone;
+        VisualElement bars;
         ClimbBox sight;
-        int laneState=-1;
         Transform shield;
 
         void MakeStage()
@@ -109,31 +111,6 @@ namespace Drakepg
             backdrop = room;
             Ledge(World);
             bars = Ui.Rect(Root,0,0,1280,720,Color.clear);
-            float width = Zoom*(Gate-Front);
-            // The charge's lane: one brush stroke, its gold end a second stroke over it (no flat box: 2026-12-21).
-            lane = Ui.Rect(bars,Zoom*Front,Ground+4,width,18,Color.clear);
-            // Turned and stretched along a charge's own path in the other views, from its left end.
-            lane.style.transformOrigin = new TransformOrigin(0,0);
-            laneStroke = Image(lane,ClimbGlyphs.Band,-6,-5,width+12,28);
-            laneStroke.style.unityBackgroundImageTintColor = Design.Hex(0x3a2412);
-            float goldWidth=width*(1-Perfect)-2;
-            hotZone=Image(lane,ClimbGlyphs.Band,-2,-1,goldWidth+4,20);
-            hotZone.style.unityBackgroundImageTintColor = Design.Hex(0xe7a93e);
-            for (int i=0;i<5;i++)
-            {
-                float x = width*(i+.5f)/5-8;
-                foreach (int side in new[]{-1,1})
-                {
-                    var stroke = Ui.Rect(lane,x,5+side*2.7f,12,3,x<goldWidth ? Ink : Brass,1);
-                    stroke.style.rotate = new Rotate(new Angle(side*30,AngleUnit.Degree));
-                }
-            }
-            // Where the charger's feet are on the lane: a small brush ring round an ink dot.
-            footMarker=Image(bars,ClimbGlyphs.RingBold.texture,-17,Ground-4,34);
-            footMarker.style.unityBackgroundImageTintColor = Ink;
-            footMarker.usageHints = UsageHints.DynamicTransform;
-            tip=Image(footMarker,ClimbGlyphs.Disc,11,11,12);
-            tip.style.unityBackgroundImageTintColor = Ink;
             sight = new ClimbBox(bars,0,0,150,150,75);
             foreach (int side in new[] {-1,1})
                 Ui.Rect(sight,75+side*75-12,72,24,6,Brass,3);
@@ -216,29 +193,6 @@ namespace Drakepg
             var lead = Run.Attacker;
             Show(sight,false);
             if (!(lead?.Airborne==true && !lead.Aimed && lead.Flight<=1-lead.CrestStart)) HideBrush(sightBrush);
-            // The nearest charger's lane (in a stream, others may fight at the masks meanwhile). The Thornheart backing
-            // off to charge shows its lane already (the move's announcement).
-            var target = Run.Charger;
-            bool running = target != null && !target.Aimed;
-            Show(lane,running);
-            Show(footMarker,running);
-            if (running)
-            {
-                int state=!target.InReach ? 0 : target.RushPrecision>=Perfect ? 2 : 1;
-                var foot=Hud(FloorOf(target));
-                footMarker.style.translate=new Translate(foot.x,foot.y-Ground);
-                LayLane(target);
-                if (laneState!=state)
-                {
-                    laneState=state;
-                    // A dark stroke on paper, a brass one on the dark look; the gold end bright on either.
-                    laneStroke.style.unityBackgroundImageTintColor=state==0 ? Design.Hex(PaperLook ? 0x3a2412 : 0xa8864e) : Design.Hex(0xa34b15);
-                    hotZone.style.unityBackgroundImageTintColor=Design.Hex(state==0 ? 0xf2b232 : 0xffd84a);
-                    tip.style.unityBackgroundImageTintColor=state==0 ? Ink : Design.Hex(state==1 ? 0xd86b14 : 0xffbc2c);
-                    footMarker.style.unityBackgroundImageTintColor=state==2 ? Design.Hex(0xc07a08) : PaperLook ? Ink : Cream;
-                    footMarker.style.scale=new Scale(Vector3.one*(state==2 ? 1.22f : 1));
-                }
-            }
             // Spread construction over the entrance while the back ranks are still offscreen.
             bool built=false;
             float arrival=Mathf.Clamp01(Run.Break/Entrance);
@@ -724,6 +678,7 @@ namespace Drakepg
             a.PreviousX = stageX;
             StepMarks(e,a,stand.x,stand.y);
             StepArmour(e,a,stand.x,stand.y,dt);
+            StepCharge(e,a,dt);
             Color tint = a.Hurt>.68f ? new Color(1.7f,1.5f,1.25f) : e.Stun>0 ? new Color(.78f,.92f,1.3f) :
                 e.Chill>0 ? new Color(.86f,.96f,1.2f) : e.Burn>0 ? new Color(1.3f,.78f,.6f) :
                 e.Cursed ? new Color(.86f,.77f,1.25f) : Color.white;
@@ -873,6 +828,7 @@ namespace Drakepg
                     if (a==null) break;
                     EndFlash(a);
                     DropMarks(a);
+                    DropCharge(a);
                     DropArmour(a);
                     actors.Remove(e);
                     a.Meter.RemoveFromHierarchy();
