@@ -56,7 +56,10 @@ namespace Drakepg.Rules
         public struct Tile
         {
             public int Kind, Gift;
-            public Tile(int kind) { Kind = kind; Gift = 0; }
+            // The Frostbinder (MaskClimb.Boss.cs): seconds this block stays frozen, and its mark while the freeze is announced.
+            public float Ice;
+            public bool Marked;
+            public Tile(int kind) { Kind = kind; Gift = 0; Ice = 0; Marked = false; }
         }
 
         public sealed class Foe
@@ -70,6 +73,11 @@ namespace Drakepg.Rules
             // Armoured (depth 2 and deeper): a single bounces off it, and nothing of the single sticks; any bigger hit
             // (a pair or a triple, a smash, a crash, a bolt, a burst, a block's throw) breaks the armour and lands.
             public bool Armored;
+            // Boss moves (MaskClimb.Boss.cs). Pulling: the Thornheart backs off to its mark before a charge. Called: the
+            // Stormcoil's heavy. Open: seconds a turned Thornheart takes half again. Haste: the wind-up's rate (the Stormcoil
+            // while its heavy stands).
+            public bool Pulling, Called;
+            public float Open, Haste = 1;
             // Thorn: thorns stuck in it. Frost: seconds of chill left. Storm L3 and Frost L3: seconds it stands still.
             public int Thorns;
             // Necromancer in a setup climb: curses laid on it, one a cast (its soul shoots three times a curse). Fire: a tick's burn.
@@ -84,9 +92,11 @@ namespace Drakepg.Rules
                 {
                     float left = Math.Max(0, Windup - Winding), chill = Math.Max(0, Chill - Stun);
                     float slow = Math.Min(left, chill * ChillRate);
-                    return Stun + slow / ChillRate + (left - slow);
+                    return Stun + slow / ChillRate + (left - slow) / Haste;
                 }
             }
+            // A charge's seconds to impact (the Thornheart's Defend window).
+            public float ChargeLeft => (Windup - Winding) / Windup * RushDuration / (Chill > 0 ? ChillRate : 1);
             public Ally Raised;
             public int Impact, Chain;
             public float LiftRest, HitStop;
@@ -98,7 +108,7 @@ namespace Drakepg.Rules
             public float Apex => LaunchSpeed * LaunchSpeed / (2 * Gravity);
             public float Flight => Airborne ? .5f - Lift / (2 * LaunchSpeed) : 0;
             public float CrestStart => Airborne ? .5f - CrestSpeed / (2 * LaunchSpeed) : 0;
-            public bool CanLift => Visible && !Rushing && LiftRest <= 0 && !Airborne && Velocity == 0 && Height == 0;
+            public bool CanLift => Visible && !Rushing && !Pulling && LiftRest <= 0 && !Airborne && Velocity == 0 && Height == 0;
             public bool AtCrest => Airborne && !Aimed && Math.Abs(Lift) <= CrestSpeed;
             // Flight ends at -LaunchSpeed. Count the remaining descent against the shield
             // duration, so a held swing can be read before the feet hit the ground.
@@ -143,7 +153,12 @@ namespace Drakepg.Rules
             Mend, Ward, Warded, Shove,
             // Bounce: a single struck an armoured monster and did nothing (amount = the shot's mask, +16 for a soul's shot).
             // Crack: its armour broke (amount 0); the hit that broke it follows.
-            Bounce, Crack }
+            Bounce, Crack,
+            // Boss moves (MaskClimb.Boss.cs). Cue: the boss announces its move (foe = the boss, amount = (int)BossMove).
+            // Summon: the Stormcoil's heavy lands (foe = the heavy). Freeze: a block of the row froze (foe = the boss, amount =
+            // its index). Thaw: a frozen block thawed (foe null and amount = its index when time ran out; foe = the boss or
+            // null and amount -1 when a cast beside it broke the ice).
+            Cue, Summon, Freeze, Thaw }
         public readonly List<(Effect effect, Foe foe, int amount)> Events = new List<(Effect, Foe, int)>();
         public readonly List<Foe> Pack = new List<Foe>();
         public readonly List<Shot> Shots = new List<Shot>();
@@ -175,8 +190,8 @@ namespace Drakepg.Rules
                 {
                     if (!s.Launcher || s.Skip==target || s.X>=target.X || s.Struck.Contains(target.Id)) continue;
                     float delay=Math.Max(0,s.Wait)+(target.X-s.X)/s.Speed;
-                    // A chilled or stunned swing: compare times, without the tick-exact replay below.
-                    if (target.Chill>0 || target.Stun>0)
+                    // A chilled, stunned or hasted swing: compare times, without the tick-exact replay below.
+                    if (target.Chill>0 || target.Stun>0 || target.Haste!=1)
                     {
                         if (target.SwingIn>delay) return true;
                         continue;
@@ -205,7 +220,10 @@ namespace Drakepg.Rules
                 var e=Attacker;
                 if (State!=Phase.Fighting || e==null || e.Aimed || Rest>0) return false;
                 if (e.Airborne) return e.LandingStrike;
-                if (e.Chill>0 || e.Stun>0) return !e.Rushing && e.SwingIn<GuardTime-2*TickDuration && !LiftBeforeStrike;
+                // The Thornheart's charge is softened by Defend: the window is its last GuardTime seconds.
+                if (e.Rushing && e.Boss && Move == BossMove.Charge) return e.ChargeLeft<GuardTime-2*TickDuration;
+                if (e.Pulling) return false;
+                if (e.Chill>0 || e.Stun>0 || e.Haste!=1) return !e.Rushing && e.SwingIn<GuardTime-2*TickDuration && !LiftBeforeStrike;
                 return !e.Rushing && e.Winding>Windup-GuardTime+2*TickDuration && !LiftBeforeStrike;
             }
         }
@@ -340,12 +358,15 @@ namespace Drakepg.Rules
         public int Span(int start)
         {
             int n = 1;
-            while (n < 3 && start + n < row.Count && row[start+n].Kind == row[start].Kind) n++;
+            // A frozen block stands alone: nothing joins across it.
+            if (row[start].Ice > 0) return 1;
+            while (n < 3 && start + n < row.Count && row[start+n].Kind == row[start].Kind && row[start+n].Ice <= 0) n++;
             return n;
         }
 
         public bool Bridges(int start, int count) => start > 0 && start + count < row.Count &&
-            row[start-1].Kind == row[start+count].Kind && row[start].Kind != row[start-1].Kind;
+            row[start-1].Kind == row[start+count].Kind && row[start].Kind != row[start-1].Kind &&
+            row[start-1].Ice <= 0 && row[start+count].Ice <= 0;
 
         // A setup climb takes a block at every moment of a floor: a shot fired before the next wave is in sight flies on
         // into it. The old climb wants a leader on screen.
@@ -354,11 +375,14 @@ namespace Drakepg.Rules
         public bool Play(int index)
         {
             if (!CanPlay || index < 0 || index >= row.Count) return false;
-            State = Phase.Fighting;
             int start = 0;
             while (start + Span(start) <= index) start += Span(start);
+            // A frozen block cannot be cast.
+            if (row[start].Ice > 0) return false;
+            State = Phase.Fighting;
             int size = Span(start);
             int kind = row[start].Kind;
+            ThawBeside(start, size);
             int gifts = 0;
             for (int i = start; i < start+size; i++) gifts |= row[i].Gift;
             if (Bridges(start, size))
@@ -388,7 +412,8 @@ namespace Drakepg.Rules
             var skip = lead != null && (lead.Airborne || Lifting) ? lead : null;
             // A single lifts the leader (a Ram single shoves it instead); a group at the crest or in reach of a charge smashes.
             if (size == 1) first.Launcher = kind != Ram || plans == null;
-            else if (lead != null && (lead.AtCrest || lead.InReach))
+            // The Thornheart's charge turns only for a triple: a pair flies on as a plain hit.
+            else if (lead != null && (lead.AtCrest || (lead.InReach && size >= SmashSize)))
             {
                 first.Aim = Attacker;
                 first.Precision = Attacker.InReach ? Attacker.RushPrecision :
@@ -421,7 +446,7 @@ namespace Drakepg.Rules
         public bool Defend()
         {
             // A charge breaks through a raised guard. Only a group in the strip turns it.
-            if (State != Phase.Fighting || Rest > 0 || Break > 0 || Attacker?.Rushing == true) return false;
+            if (State != Phase.Fighting || Rest > 0 || Break > 0 || Unblockable) return false;
             Guard = GuardTime;
             Rest = RestTime;
             return true;
@@ -536,6 +561,7 @@ namespace Drakepg.Rules
                 }
             }
             Reap();
+            StepBoss(dt);
             Walk(dt);
             Reap();
             if (Health == 0) State = Phase.Lost;
@@ -584,6 +610,13 @@ namespace Drakepg.Rules
             {
                 e.Rushing = false;
                 Toss(e, 1040 + 100*s.Size + 655*s.Precision);
+                // The Thornheart turned stands open: stunned through its fall and a moment more, taking half again. Set here,
+                // not by StunFoe, which leaves a body in a crash alone.
+                if (e.Boss && Move == BossMove.Charge)
+                {
+                    e.Open = OpenTime;
+                    e.Stun = Math.Max(e.Stun, OpenStun);
+                }
                 Reversals++;
                 Events.Add((Effect.Reverse, e, s.Precision >= Perfect ? 1 : 0));
                 return;
@@ -599,6 +632,8 @@ namespace Drakepg.Rules
             if (e.Hp <= 0) return;
             // Every hit that is not a single's shot (those bounce before this) breaks armour, then lands in full.
             if (e.Armored && damage > 0) Crack(e);
+            // A turned Thornheart stands open: it takes half again.
+            if (e.Open > 0) damage = damage * 3 / 2;
             e.Hp -= damage;
             Events.Add((effect, e, damage));
         }
@@ -617,8 +652,10 @@ namespace Drakepg.Rules
                 var e = Pack[i];
                 if (e.Hp > 0) { i++; continue; }
                 Pack.RemoveAt(i);
-                Kills++;
+                // A called heavy is not one of the floor's count.
+                if (!e.Called) Kills++;
                 Events.Add((Effect.Death, e, 0));
+                if (e.Boss || e.Called) BossDied(e);
                 if (e.Cursed && Allies.Count < (Sig(Dead) ? 3 : 2) && !Broken(Dead))
                 {
                     e.Raised = new Ally { Source = e.Source, Wait = .35f, Hits = plans == null ? 3 : SoulShots[Math.Max(1, Math.Min(3, e.Curses)) - 1] };
@@ -652,7 +689,19 @@ namespace Drakepg.Rules
                 if (stunned) e.Stun = Math.Max(0, e.Stun - dt);
                 bool chilled = e.Chill > 0;
                 if (chilled) e.Chill = Math.Max(0, e.Chill - dt);
-                if (e.Rushing && plans != null && e.Winding <= 0 && (i != 0 || e.X > RushFrom))
+                e.Open = Math.Max(0, e.Open - dt);
+                if (e.Pulling && e.Velocity == 0 && e.Height == 0 && !e.Airborne)
+                {
+                    // The Thornheart backs off to its mark, then charges from there like a charger.
+                    if (!stunned) e.X = Math.Min(RushFrom, e.X + dt * PullSpeed * (chilled ? WalkChill : 1));
+                    if (e.X >= RushFrom)
+                    {
+                        e.Pulling = false;
+                        e.Rushing = true;
+                        e.Winding = 0;
+                    }
+                }
+                else if (e.Rushing && plans != null && e.Winding <= 0 && (i != 0 || e.X > RushFrom))
                 {
                     // A charger marches to its mark, and waits there while another monster leads.
                     if (e.Recover <= 0) e.X = Math.Max(RushFrom, e.X - dt * e.Speed * MarchPace * Pace(e));
@@ -735,7 +784,7 @@ namespace Drakepg.Rules
                 limit = e.X + (e.Boss ? 152 : 118) - (e.Velocity > 0 || e.Impact > 0 || (!e.Airborne && e.Height > 0) ? 92 : 0);
                 if (i != 0 || e.X > Front + .1f || e.Recover > 0 || e.Airborne || e.Height > 0 || e.Aimed) continue;
                 if (stunned && !e.Rushing) continue;
-                if (!e.Rushing) e.Winding += chilled ? dt*ChillRate : dt;
+                if (!e.Rushing) e.Winding += chilled ? dt*ChillRate : dt*e.Haste;
                 if (e.Winding < Windup) continue;
                 bool charged = e.Rushing;
                 e.Rushing = false;
@@ -756,8 +805,10 @@ namespace Drakepg.Rules
                 else
                 {
                     int damage = plans == null ? (e.Boss ? 36 : 10 + 3*Floor) : SwingDamage(e);
-                    // An unanswered charge lands with its run-up.
-                    if (charged) damage = damage*3/2;
+                    // An unanswered charge lands with its run-up. The Thornheart's costs one swing, half under a raised guard.
+                    bool softened = charged && e.Boss && Guard > 0;
+                    if (charged) damage = e.Boss ? (softened ? damage/2 : damage) : damage*3/2;
+                    if (softened) Guard = 0;
                     Events.Add((Effect.Hurt, e, damage));
                     e.Recover = .66f;
                     // A swing that breaks its mask carries the rest into the next one.

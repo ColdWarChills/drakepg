@@ -99,10 +99,12 @@ namespace Drakepg.Tests
                 {
                     if (c.State == Phase.Choosing) { Assert.IsTrue(c.Choose(c.Worn[c.Floor % 3])); continue; }
                     foreach (int k in c.Worn) c.Masks[k] = MaskFull;
-                    if (c.Row.Count > 0)
+                    // The Frostbinder's frozen blocks are the one refusal (2026-12-21): the masher clicks the others.
+                    if (c.Row.Any(t => t.Ice <= 0))
                     {
-                        int pick = 0;
-                        for (int k = 0; k < c.Row.Count; k += c.Span(k)) if (c.Span(k) > c.Span(pick)) pick = k;
+                        int pick = -1;
+                        for (int k = 0; k < c.Row.Count; k += c.Span(k))
+                            if (c.Row[k].Ice <= 0 && (pick < 0 || c.Span(k) > c.Span(pick))) pick = k;
                         Assert.IsTrue(c.Play(pick), $"seed {seed} floor {c.Floor} wave {c.Wave}: a click refused");
                         clicks++;
                     }
