@@ -362,11 +362,9 @@ namespace Drakepg
                 var chip = jobChips[k];
                 if (chip != null)
                 {
-                    // Beside the bar on the side toward the hero (all around: the left mask's chip on its right), so the
-                    // monsters standing out at the sides never reach it (2026-12-21); in the side view, left of the bar.
-                    bool inner = !SideView && m.Home.x < view.Hero.x-1;
-                    float cx = inner ? HudX(m.Home.x)+BarWidth*.5f+4 : HudX(m.Home.x)-BarWidth*.5f-JobChipW-4;
-                    chip.style.translate = new Translate(cx,HudY(m.Home.y+MaskSide*.5f+2)-2);
+                    // Under its bar: the masks stand close in a row, with no room beside the bars (2026-12-21).
+                    float cx = HudX(m.Home.x)-JobChipW*.5f;
+                    chip.style.translate = new Translate(cx,HudY(m.Home.y+MaskSide*.5f+4)+14);
                     chip.style.opacity = m.Shown*(1-.45f*m.Crack);
                 }
             }

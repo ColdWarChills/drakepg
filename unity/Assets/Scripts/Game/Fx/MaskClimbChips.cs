@@ -11,8 +11,8 @@ namespace Drakepg
 {
     // A fight that reads at a glance (2026-12-21). A monster's statuses are small round paper chips beside its health bar,
     // one ink glyph each (flame, skull, snowflake, ice, thorn sprig, charge) with a count where there is one; only the
-    // timing calls (NOW!, SMASH) stay words. The aim ring and the crest sight are brush strokes in ink, not hairlines. The
-    // hero turns to the monster he hits and leans into each cast. A single on armour glances off the plates. Drawing only.
+    // timing calls (NOW!, SMASH) stay words. The aim ring and the crest sight are brush strokes in ink, not hairlines. A
+    // single on armour glances off the plates. Drawing only.
     public sealed partial class MaskClimbScreen
     {
         const float ChipSize = 26, ChipGap = 3;
@@ -263,13 +263,13 @@ namespace Drakepg
             return s;
         }
 
-        /// <summary>The stroke from a winding monster to the ring on the mask it goes for; gone while it charges (the lane
-        /// shows that) and when the swing lands or is stopped (the ring goes then too).</summary>
+        /// <summary>The stroke from the leader to the ring on the mask it goes for, from the moment it leads (2026-12-21: not
+        /// only in the wind-up); gone while it charges (the lane shows that).</summary>
         void AimStrokeStep(Foe e,FrontMask m,float diameter,Color ink,float alpha)
         {
             if (aimStroke == null) return;
             Actor a = null;
-            bool on = e != null && m != null && !e.Rushing && e.SwingProgress > 0 && e.Visible && actors.TryGetValue(e,out a);
+            bool on = e != null && m != null && !(e.Rushing && e.Winding > 0) && e.Visible && actors.TryGetValue(e,out a);
             if (!on)
             {
                 if (aimStroke.style.display != DisplayStyle.None) aimStroke.style.display = DisplayStyle.None;
@@ -289,13 +289,19 @@ namespace Drakepg
             var along = to-from;
             var bow = new Vector2(-along.y,along.x)*.22f;
             if (bow.y > 0) bow = -bow;
+            var colour = new Color(ink.r,ink.g,ink.b,alpha);
+            float weight = Mathf.Lerp(.85f,1.25f,aimU);
+            // Repainted only when it moved or changed (a standing leader's stroke costs nothing).
+            bool moved = (aimStroke.A-from).sqrMagnitude > .25f || (aimStroke.B-to).sqrMagnitude > .25f ||
+                Mathf.Abs(aimStroke.Ink.a-colour.a) > .01f || Mathf.Abs(aimStroke.Weight-weight) > .01f ||
+                Mathf.Abs(aimStroke.Ink.r-colour.r)+Mathf.Abs(aimStroke.Ink.g-colour.g)+Mathf.Abs(aimStroke.Ink.b-colour.b) > .01f;
             aimStroke.A = from;
             aimStroke.B = to;
             aimStroke.C = mid+bow;
-            aimStroke.Ink = new Color(ink.r,ink.g,ink.b,alpha);
-            aimStroke.Weight = Mathf.Lerp(.85f,1.25f,aimU);
-            if (aimStroke.style.display != DisplayStyle.Flex) aimStroke.style.display = DisplayStyle.Flex;
-            aimStroke.MarkDirtyRepaint();
+            aimStroke.Ink = colour;
+            aimStroke.Weight = weight;
+            if (aimStroke.style.display != DisplayStyle.Flex) { aimStroke.style.display = DisplayStyle.Flex; moved = true; }
+            if (moved) aimStroke.MarkDirtyRepaint();
         }
 
         static void HideBrush(BrushRing b)
@@ -303,104 +309,50 @@ namespace Drakepg
             if (b != null && b.Root.gameObject.activeSelf) b.Root.gameObject.SetActive(false);
         }
 
-        /// <summary>The aim: a brush ring closing on the mask a monster goes for, heavier and darker as the hit comes.</summary>
+        /// <summary>The aim: a brush ring on the mask the leader will hit, from the moment it leads (seconds ahead), closing
+        /// in and darker as the hit comes. Its idle size stays inside the row's spacing.</summary>
         void AimRing()
         {
             var e = Run.Attacker;
-            bool on = e != null && Run.State == Phase.Fighting && !e.Aimed && e.Target >= 0 && !Run.Broken(e.Target) &&
-                (e.Rushing || e.SwingProgress > 0) && masks[e.Target] != null;
+            bool on = e != null && e.Visible && Run.State == Phase.Fighting && !e.Aimed && e.Target >= 0 && !Run.Broken(e.Target) &&
+                masks[e.Target] != null;
             aimed = on ? e.Target : -1;
             if (!on) { aimU = 0; HideBrush(aimBrush); AimStrokeStep(null,null,0,default,0); return; }
-            aimU = Mathf.Clamp01(e.Rushing ? e.Stride : e.SwingProgress/Windup);
+            aimU = Mathf.Clamp01(e.Rushing ? e.Stride : Mathf.Max(0,e.SwingProgress)/Windup);
             var m = masks[aimed];
-            float d = MaskSide*Mathf.Lerp(2.1f,1.22f,aimU*aimU);
+            float d = MaskSide*Mathf.Lerp(1.42f,1.2f,aimU*aimU);
             float late = Mathf.Clamp01((aimU-.75f)/.25f);
             float beat = .5f+.5f*Mathf.Sin(maskClock*26);
             var ink = PaperLook ? Design.Hex(0xa8241a) : AimRed;
             int slot = SlotOf(aimed);
-            PlaceBrush(aimBrush,m.At,d*(1+.04f*late*beat),ink,.75f+.25f*aimU,Mathf.SmoothStep(.1f,.7f,aimU),
+            // Half heavy from the start, so the mark reads seconds ahead; full and dark as the swing comes.
+            PlaceBrush(aimBrush,m.At,d*(1+.04f*late*beat),ink,.85f+.15f*aimU,Mathf.Lerp(.5f,1,Mathf.SmoothStep(.1f,.7f,aimU)),
                 view.MaskOrder(Mathf.Max(0,slot))+9,-maskClock*40);
             AimStrokeStep(e,m,d,ink,.55f+.4f*aimU);
         }
 
-        // --- The hero: he turns to what he hits and leans into each cast ---
-
-        int heroTurn;
-        Spring heroLift;
         /// <summary>The lead monster as the cast was played, before the rules resolved it (set in Play).</summary>
         Foe castAt;
 
-        /// <summary>A cast: face the monster it goes for (the other views; the side view always faces right) and thrust
-        /// toward it, a little for a single, more for a pair, most for a triple; back in about a quarter second.</summary>
-        void HeroCast(int size)
+        /// <summary>For the driver (the hero is gone since 2026-12-21): the masks' places now.</summary>
+        public string HeroNow
         {
-            if (hero == null) return;
-            // The monster the shot went for, even when it just killed it; else the lead now; else the nearest.
-            Foe target = castAt != null && castAt.Visible ? castAt : Run.Attacker;
-            castAt = null;
-            if (target == null || !target.Visible)
+            get
             {
-                float best = float.MaxValue;
-                foreach (var e in Run.Pack) if (e.Visible && e.Hp > 0 && e.X < best) { best = e.X; target = e; }
+                var sb = new System.Text.StringBuilder();
+                foreach (int k in Run.Worn) if (masks[k] != null) sb.Append($"{k}@{masks[k].At.x:0},{masks[k].At.y:0} ");
+                return sb.ToString();
             }
-            var home = view.Hero;
-            var to = target != null ? FloorOf(target)-new Vector2(0,60) : home+view.Out(Front,default)*100;
-            var way = to-(home-new Vector2(0,110));
-            way = way.sqrMagnitude > 1 ? way.normalized : Vector2.right;
-            if (!SideView && target != null)
-            {
-                float dx = FloorOf(target).x-home.x;
-                int want = dx > 30 ? 1 : dx < -30 ? -1 : hero.Facing;
-                if (want != hero.Facing) TurnHero(want);
-            }
-            int k = Mathf.Clamp(size,1,3);
-            float push = k == 1 ? 330 : k == 2 ? 520 : 760;
-            lean.Speed += way.x*push;
-            heroLift.Speed += way.y*push*.45f+(k-1)*40;
-            hero.Bend?.Pose(k == 1 ? 5 : k == 2 ? 8 : 12,k == 1 ? .05f : k == 2 ? .1f : .16f,.06f);
         }
 
-        /// <summary>A paper cut-out's turn: its width folds through nothing to the other side, never a wait.</summary>
-        void TurnHero(int to)
-        {
-            int id = ++heroTurn;
-            var t = hero.transform;
-            float sx = Mathf.Abs(t.localScale.x);
-            hero.Facing = to;
-            Anim.Float(0,1,.09f,u =>
-            {
-                if (hero == null || id != heroTurn) return;
-                var s = t.localScale;
-                t.localScale = new Vector3(sx*-to*Mathf.Cos(u*Mathf.PI),s.y,1);
-            },Ease.Linear).OnComplete(() =>
-            {
-                if (hero == null || id != heroTurn) return;
-                hero.SetFacing(to);
-            });
-        }
-
-        /// <summary>A switched view starts him facing right, as it always did.</summary>
-        void ResetHeroTurn()
-        {
-            if (hero == null) return;
-            heroTurn++;
-            hero.SetFacing(1);
-            lean = default;
-            heroLift = default;
-        }
-
-        /// <summary>For the driver: where the hero's feet are, the way he faces and his width's sign now.</summary>
-        public string HeroNow => hero == null ? "" :
-            $"{hero.Feet.x:0},{hero.Feet.y:0} face {hero.Facing} sx {hero.transform.localScale.x:0.00} lean {(hero.Bend != null ? hero.Bend.Lean : -1):0}";
-
-        /// <summary>For the driver: which side of the hero the leader stands on (-1 left, 1 right, 0 none).</summary>
+        /// <summary>For the driver: which side of the row the leader stands on (-1 left, 1 right, 0 none).</summary>
         public int AttackerSide
         {
             get
             {
                 var e = Run.Attacker;
                 if (e == null || !e.Visible || view == null) return 0;
-                return FloorOf(e).x < view.Hero.x ? -1 : 1;
+                return view is RingView ? (e.Side < 0 ? -1 : 1) : FloorOf(e).x < view.Hero.x ? -1 : 1;
             }
         }
 

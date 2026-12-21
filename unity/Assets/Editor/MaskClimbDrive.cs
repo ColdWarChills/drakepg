@@ -1186,7 +1186,7 @@ namespace Drakepg.EditorTools
                 MaskClimbScreen s=null;
                 int frame=0, last=0;
                 foreach (int n in at) last=Mathf.Max(last,n);
-                bool crowd=!events, charge=!events, hitTaken=!events, floorTaken=!events, floor3Taken=!events;
+                bool crowd=!events, charge=!events, hitTaken=!events, floorTaken=!events, floor3Taken=!events, aimTaken=!events;
                 float next=0, since=0, floorSince=0;
                 int hits=-1, hitWait=-1, lastFloor=1;
                 for (int tick=0;tick<60*300;tick++)
@@ -1208,6 +1208,10 @@ namespace Drakepg.EditorTools
                     foreach (var e in c.Pack) if (e.Visible) shown++;
                     var lead=c.Attacker;
                     if (save==null && !crowd && fight && shown>=4 && since>3 && c.Shots.Count>0) { crowd=true; save="crowd"; }
+                    // A mask marked and about to be hit: the leader at the front, most of its wind-up gone.
+                    if (save==null && !aimTaken && fight && since>3 && lead!=null && lead.Visible && !lead.Rushing && !lead.Airborne &&
+                        lead.Target>=0 && lead.SwingProgress>.6f*MaskClimb.Windup && lead.SwingProgress<.85f*MaskClimb.Windup)
+                    { aimTaken=true; save="aim"; }
                     if (save==null && !charge && fight && lead!=null && lead.Rushing && !lead.Aimed && lead.Enter<=0 &&
                         c.Break<=0 && lead.Stride>.3f && lead.Stride<.6f) { charge=true; save="charge"; }
                     // A hit a few frames on (its splash and ink in the air), and the next floor just begun.
@@ -1221,7 +1225,7 @@ namespace Drakepg.EditorTools
                     // Climb 1's floor 3 is another room (the fen): the paper's fresh sheet over a rebuilt stage.
                     if (save==null && !floor3Taken && c.Floor==3 && fight && floorSince>.35f) { floor3Taken=true; save="floor3"; }
                     if (save!=null) { File.WriteAllBytes(Path.Combine(folder,$"{name}_{save}.jpg"),Grab(rt,buffer)); taken.Add(save); }
-                    if (frame>=last && crowd && charge && hitTaken && floorTaken && floor3Taken) break;
+                    if (frame>=last && crowd && charge && hitTaken && floorTaken && floor3Taken && aimTaken) break;
                     if (c.State==MaskClimb.Phase.Choosing) { if (s.Cards) s.Choose(c.Worn[c.Floor%3]); }
                     else if (c.State==MaskClimb.Phase.Won || c.State==MaskClimb.Phase.Lost) break;
                     else if (since>.9f) Bot(s,c,ref next);

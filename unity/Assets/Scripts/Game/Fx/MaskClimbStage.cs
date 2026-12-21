@@ -40,6 +40,8 @@ namespace Drakepg
             public Color Tint;
             public Spring Turn, Weight, Crouch;
             public float Hop;
+            // 0 to 1: how much it rocks while it stands waiting (never a statue in the queue).
+            public float Idle;
             public int LastStride;
             public bool Charging;
             // The way it faces now (0: not set yet, so a switched view turns it).
@@ -77,11 +79,10 @@ namespace Drakepg
         readonly Dictionary<Shot, Bolt> bolts = new Dictionary<Shot, Bolt>();
         readonly List<Shot> expired = new List<Shot>();
         readonly List<DamageNumber> numbers = new List<DamageNumber>();
-        Figure hero;
-        DollHero doll;
+        // No hero in the fight (2026-12-21: "Character is still serving no purpose ... Only the masks"): the masks stand in a
+        // row where he stood. True once the stage is built.
+        bool staged;
         Color light;
-        float attack, recoil;
-        Spring lean;
         int collisions;
         bool perfectChain;
         string smashCall;
@@ -105,11 +106,6 @@ namespace Drakepg
             room.position = Design.World(cx,cy);
             backdrop = room;
             Ledge(World);
-            var p = OpeningRun.NewMage();
-            (hero,doll) = ClimbHero(World,p,HeroX,light);
-            hero.SetScale(Mathf.Min(1,221/hero.TopY));
-            hero.SetFeet(HeroX,Ground);
-            heroShadow = ContactShadow(World,HeroX,Ground-3,150);
             bars = Ui.Rect(Root,0,0,1280,720,Color.clear);
             float width = Zoom*(Gate-Front);
             // The charge's lane: one brush stroke, its gold end a second stroke over it (no flat box: 2026-12-21).
@@ -142,14 +138,15 @@ namespace Drakepg
             MakeMasks();
             shield = new GameObject("Guard").transform;
             shield.SetParent(World,false);
-            // Tall enough to stand in front of all three masks.
-            Piece(shield,"crescent_rim",0xffedc4,0,0,1.55f,4.4f,0);
-            Piece(shield,"crescent",0x228d88,0,0,1.55f,4.4f,1);
-            Piece(shield,"crescent_core",0x91f9fa,0,0,1.55f,4.4f,2);
-            Piece(shield,"star4",0xffdda1,84,0,.9f,1.6f,3);
-            shield.position = Design.World(GuardX,GuardY);
+            // In front of the one mask the swing goes for.
+            Piece(shield,"crescent_rim",0xffedc4,0,0,1.2f,1.9f,0);
+            Piece(shield,"crescent",0x228d88,0,0,1.2f,1.9f,1);
+            Piece(shield,"crescent_core",0x91f9fa,0,0,1.2f,1.9f,2);
+            Piece(shield,"star4",0xffdda1,64,0,.75f,1.2f,3);
+            shield.position = Design.World(view.MaskHome(0).x,view.MaskHome(0).y);
             shield.gameObject.SetActive(false);
             MakePaper();
+            staged = true;
             ApplyView();
             Paint(0);
         }
@@ -169,10 +166,8 @@ namespace Drakepg
 
         void Cast(int kind,int size)
         {
-            attack = .39f;
-            // The mask of the group throws it; the hero behind turns to the monster and leans into it.
-            FireMask(kind,size);
-            HeroCast(size);
+            // The mask of the group throws it: it hops toward the monster the shot goes for.
+            FireMask(kind,size,CastTarget());
             // Bigger groups sound lower and heavier.
             var (first,group) = CastSounds(kind);
             Sfx.Play(first,1.06f-.07f*size);
@@ -208,18 +203,10 @@ namespace Drakepg
             {
                 float lift = Mathf.Clamp01((GuardTime-Run.Guard)*12);
                 shield.localScale = new Vector3(.84f+.16f*lift,.35f+.65f*lift,1);
-                var guardSpot = SpotOf(Run.Attacker);
-                var g = view.GuardAt(guardSpot);
+                var (g,turn) = GuardPlace(Run.Attacker,Run.Attacker?.Target ?? -1);
                 shield.position = Design.World(g.x,g.y);
-                shield.localRotation = Quaternion.Euler(0,0,28*(lift-1)+view.GuardTurn(guardSpot));
+                shield.localRotation = Quaternion.Euler(0,0,28*(lift-1)+turn);
             }
-            attack = Mathf.Max(0,attack-dt);
-            recoil = Mathf.Max(0,recoil-dt*4);
-            var home = view.Hero;
-            float px = home.x + lean.Step(dt,0,22,.68f) - recoil*20;
-            float py = home.y + Mathf.Clamp(heroLift.Step(dt,0,22,.68f),-14,6);
-            hero.SetFeet(px,py);
-            if (heroShadow != null) heroShadow.transform.localPosition = new Vector3(px/Design.PixelsPerUnit,-(home.y-3)/Design.PixelsPerUnit,0);
             var target = Run.Attacker;
             Show(sight,false);
             if (!(target?.Airborne==true && !target.Aimed && target.Flight<=1-target.CrestStart)) HideBrush(sightBrush);
@@ -370,7 +357,7 @@ namespace Drakepg
                 bolt.Started=true;
                 bolt.FromAt=bolt.Muzzle;
                 bolt.FromX=bolt.LastX=s.From;
-                bolt.FromFloor=view.Hero.y;
+                bolt.FromFloor=view.MaskFloor(Mathf.Max(0,SlotOf(s.Caster!=null ? Dead : s.Kind)));
                 bolt.Way=SpotOf(s.Aim ?? Run.Attacker);
             }
             Vector2 to;
@@ -699,7 +686,10 @@ namespace Drakepg
             // Carry the downhill pitch into the reversal instead of resetting it on the hit.
             if (e.Rushing) spin=-10*drive-dip*36;
             float roll = a.Turn.Step(dt,spin,28,.62f);
-            float angle = roll + gather*7-leap*14;
+            // Standing in the queue (not walking, winding, flying or thrown), it rocks a little on its feet.
+            bool waiting = !e.Airborne && e.Height <= 0 && !e.Rushing && e.Velocity <= 0 && !e.Pulling && gather < .02f && leap <= 0;
+            a.Idle = Mathf.MoveTowards(a.Idle,waiting ? 1-speed : 0,dt*2.5f);
+            float angle = roll + gather*7-leap*14 + a.Idle*2.4f*Mathf.Sin(maskClock*2.1f+e.Id*1.7f);
             // A thrown body turns around its centre. Plant the feet again for the wind-up.
             float pivot = f.TopY*.48f*Mathf.Clamp01(e.Height/35);
             float rad = angle*Mathf.Deg2Rad;
@@ -783,9 +773,9 @@ namespace Drakepg
                 }
                 case Effect.Guarded:
                     FlashWhite(a,.05f);
-                    // The swing meets the guard at the height of the mask it went for.
-                    var guardAt=SideView ? new Vector2(GuardX,MaskAt(e.LastHit>=0 ? e.LastHit : Run.Worn[1]).y) : view.GuardAt(SpotOf(e));
-                    if (!SideView) hitFloor=view.MaskFloor(1);
+                    // The swing meets the guard in front of the mask it went for.
+                    var guardAt=GuardPlace(e,e.LastHit).at;
+                    hitFloor=view.MaskFloor(Mathf.Max(0,SlotOf(e.LastHit)));
                     Fx.Deflect(World,guardAt.x,guardAt.y,hitOut.x>=0 ? 1 : -1,0x93f6ec);
                     Shed(guardAt.x,guardAt.y,5,380,420,Ice,false);
                     KickAlong(6,-2);
@@ -793,10 +783,9 @@ namespace Drakepg
                     Sfx.Play("block");
                     break;
                 case Effect.Hurt:
-                    // The masks take the hits; the hero behind them falls only with the last one.
+                    // The mask the swing went for takes it.
                     if (a!=null) a.Strike=1;
-                    if (Run.Health==0) doll?.Play("die");
-                    HurtMask(e.LastHit,amount);
+                    HurtMask(e.LastHit,amount,e);
                     KickAlong(-8,2);
                     Sfx.Play("hit",.85f);
                     break;

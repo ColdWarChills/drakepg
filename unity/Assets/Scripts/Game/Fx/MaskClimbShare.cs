@@ -48,7 +48,7 @@ namespace Drakepg
             feet = Screen(v.Hero);
             // MakeStage sizes the hero to 221 stage px.
             height = 221 * v.Zoom;
-            masksAt = new[] { Screen(v.MaskHome(0)), Screen(v.MaskHome(1)), Screen(v.MaskHome(2)) };
+            masksAt = new[] { Screen(RingView.RoomMaskHome(0)), Screen(RingView.RoomMaskHome(1)), Screen(RingView.RoomMaskHome(2)) };
             maskSide = MaskSide * v.Zoom;
         }
     }

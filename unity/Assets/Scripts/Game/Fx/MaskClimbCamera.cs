@@ -50,7 +50,7 @@ namespace Drakepg
         {
             ZoomCam = on;
             MarkZoomButton();
-            if (World != null && hero != null) ApplyView();
+            if (World != null && staged) ApplyView();
         }
 
         /// <summary>The fixed view's framing at once (the start of the climb, which the masks room hands over at that
@@ -96,21 +96,19 @@ namespace Drakepg
             GameRoot.I.ViewNow(view.Centre.x,view.Centre.y,camZoom);
         }
 
-        /// <summary>The closest zoom that keeps the hero, his masks and every monster on the stage clear of the corner
+        /// <summary>The closest zoom that keeps the masks, their bars and every monster on the stage clear of the corner
         /// words and the row (round the view's fixed centre); a boss still on its way in keeps it wide. `near`: only the
         /// monsters close enough to strike soon (the limit for the wheel).</summary>
         float Fit(bool near)
         {
             var c = view.Centre;
             float z = Close;
-            var h = view.Hero;
-            z = Room(z,c,h.x,h.y+20);
-            z = Room(z,c,h.x,h.y-hero.TopY-10);
             for (int s = 0; s < 3; s++)
             {
                 var m = view.MaskHome(s);
                 z = Room(z,c,m.x-MaskSide*.6f,m.y-MaskSide*.6f);
-                z = Room(z,c,m.x+MaskSide*.6f,m.y+MaskSide*.6f);
+                // Its bar and chip under it.
+                z = Room(z,c,m.x+MaskSide*.6f,m.y+MaskSide*.5f+44);
             }
             bool boss = false;
             foreach (var e in Run.Pack)

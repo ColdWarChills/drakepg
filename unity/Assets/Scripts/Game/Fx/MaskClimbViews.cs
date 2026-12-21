@@ -49,8 +49,6 @@ namespace Drakepg
         // Where each wave's first monster stands, so waves don't all start on one side.
         static readonly int[] RingStarts = { 2, 7, 4, 0, 9, 5, 3, 8 };
         int ringWaves;
-        // The side the last monster given a spot went to (1 right, -1 left): a wave fills left and right in turn.
-        int lastSide;
 
         /// <summary>The views' spots for every monster in the pack, given once, in pack order (so a group is known).</summary>
         void GiveSpots()
@@ -66,14 +64,9 @@ namespace Drakepg
                 else inGroup++;
                 var s = MakeSpot(e,groups-1,inGroup);
                 float prefer = RingSlots[RingStarts[(ringWaves-(batch ? 1 : 0))%RingStarts.Length]];
-                if (!batch) { batch = true; ringWaves++; lastSide = Mathf.Cos(prefer*Mathf.Deg2Rad) >= 0 ? -1 : 1; }
-                // Two balanced sides (2026-12-21): the side with fewer standing, and on a tie the other side from the last.
-                int right = 0, leftCount = 0;
-                foreach (var o in Run.Pack)
-                    if (o != e && o.Hp > 0 && spots.TryGetValue(o,out var os)) { if (Mathf.Cos(os.Angle*Mathf.Deg2Rad) >= 0) right++; else leftCount++; }
-                int side = right < leftCount ? 1 : leftCount < right ? -1 : -lastSide;
-                lastSide = side;
-                s.Angle = FreeAngle(prefer,side);
+                if (!batch) { batch = true; ringWaves++; }
+                // Its side comes from the rules (Foe.Side, balanced at line-up), which aim its swing from there.
+                s.Angle = FreeAngle(prefer,e.Side < 0 ? -1 : 1);
                 spots[e] = s;
             }
         }
@@ -137,7 +130,7 @@ namespace Drakepg
         {
             index = Mathf.Clamp(index,0,3);
             chosenView = index;
-            if (World == null || hero == null) return;
+            if (World == null || !staged) return;
             ApplyView();
         }
 
@@ -154,6 +147,8 @@ namespace Drakepg
             int index = Mathf.Clamp(chosenView,0,3);
             view = ViewFor(index);
             view.Cam = 1;
+            // All around, a monster from the left meets the row's left end first: the rules aim by the view shown.
+            Run.TwoSided = view is RingView;
             GameRoot.I.View(view.Centre.x,view.Centre.y,view.Zoom,0);
             if (backdrop != null)
             {
@@ -195,7 +190,6 @@ namespace Drakepg
             lane.style.scale = new Scale(Vector3.one);
             laneState = -1;
             foreach (var a in actors.Values) a.Facing = 0;
-            ResetHeroTurn();
             // Nothing carries the last view's floor or way over: the next blow sets them again.
             hitFloor = view.Floor(Front,default).y;
             hitOut = view.Out(Front,default);
@@ -220,12 +214,7 @@ namespace Drakepg
             int dead = SlotOf(Dead);
             foreach (var pip in soulPips) if (pip != null && dead >= 0) pip.sortingOrder = view.MaskOrder(dead)+4;
             MarkViewButtons();
-            if (heroShadow != null)
-            {
-                var h = view.Hero;
-                heroShadow.transform.localPosition = new Vector3(h.x/Design.PixelsPerUnit,-(h.y-3)/Design.PixelsPerUnit,0);
-            }
-            // The paper look starts a fresh sheet in this view: paint round the hero and the monsters, nothing of the last.
+            // The paper look starts a fresh sheet in this view: paint round the row and the monsters, nothing of the last.
             RepaintPaper(!paperOpened);
             // The zooming camera starts at the fixed view's framing and follows the fight from there (later floors open
             // wide: it eases out behind the cards).
@@ -309,14 +298,13 @@ namespace Drakepg
             }
             /// <summary>1 faces right, -1 left (the art faces left).</summary>
             public virtual int Facing(float a,Spot s) => Out(a,s).x >= 0 ? -1 : 1;
+            /// <summary>The floor under the middle of the masks' row (where the hero stood before 2026-12-21).</summary>
             public abstract Vector2 Hero { get; }
+            /// <summary>A worn mask's place in the row: slot 0 nearest the monsters (all around: on the right).</summary>
             public abstract Vector2 MaskHome(int slot);
             public virtual int MaskOrder(int slot) => Design.Depth(Hero.y+6)+60;
             /// <summary>The floor under a mask, for its debris.</summary>
             public virtual float MaskFloor(int slot) => Hero.y;
-            public abstract Vector2 GuardAt(Spot s);
-            /// <summary>The guard's turn in degrees (0: it faces right).</summary>
-            public virtual float GuardTurn(Spot s) => 0;
             /// <summary>Below every figure: floor lights, sigils, mist.</summary>
             public virtual int Under => -4000;
             public virtual int FigureOrder(float feetY,int id) => Design.Depth(feetY)-id;
@@ -329,10 +317,12 @@ namespace Drakepg
             public virtual void Climb() { }
         }
 
-        /// <summary>Today's stage: the hero on the left, the monsters walk in along one ground line from the right.</summary>
+        /// <summary>Today's stage: the masks in a row on the left, the first worn in front; the monsters walk in along one
+        /// ground line from the right.</summary>
         sealed class SideStage : StageView
         {
-            static readonly Vector2[] Homes = { new Vector2(208,Ground-334), new Vector2(220,Ground-202), new Vector2(208,Ground-70) };
+            // Close enough that the front mask's shots still leave forward of the rules' hand line (HandX).
+            static readonly Vector2[] Homes = { new Vector2(304,Ground-150), new Vector2(186,Ground-150), new Vector2(68,Ground-150) };
             public override bool Side => true;
             public override float Zoom => MaskClimbScreen.Zoom;
             public override Vector2 Centre => new Vector2(Edge*.5f,Ground-(Ground-360)/MaskClimbScreen.Zoom);
@@ -346,7 +336,6 @@ namespace Drakepg
             public override Vector2 MaskHome(int slot) => Homes[slot];
             public override int MaskOrder(int slot) => Design.Depth(Ground)+60;
             public override float MaskFloor(int slot) => Ground;
-            public override Vector2 GuardAt(Spot s) => new Vector2(GuardX,GuardY);
             public override int Under => Design.Depth(Ground);
             public override int FigureOrder(float feetY,int id) => Design.Depth(Ground)-id;
             public override int BitOrder(float floor) => Design.Depth(Ground)+40;
@@ -369,13 +358,11 @@ namespace Drakepg
             // The left half faces right, the rest left: everyone looks in at the hero.
             public override int Facing(float a,Spot s) => Mathf.Cos(s.Angle*Mathf.Deg2Rad) < -.02f ? 1 : -1;
             public override Vector2 Hero => C;
-            public override Vector2 MaskHome(int slot) => slot == 0 ? C+new Vector2(0,-285) : slot == 1 ? C+new Vector2(178,-118) : C+new Vector2(-178,-118);
-            public override Vector2 GuardAt(Spot s) => C+250*Dir(s.Angle)+new Vector2(0,-150);
-            public override float GuardTurn(Spot s)
-            {
-                var d = Dir(s.Angle);
-                return Mathf.Atan2(-d.y,d.x)*Mathf.Rad2Deg;
-            }
+            // A row through the middle, left to right worn[2], worn[1], worn[0]: a monster from the right meets worn[0]
+            // first, one from the left worn[2].
+            public override Vector2 MaskHome(int slot) => C+new Vector2((1-slot)*150,-118);
+            /// <summary>The masks room still has the hero with the three masks round his head (the old all-around places).</summary>
+            internal static Vector2 RoomMaskHome(int slot) => slot == 0 ? C+new Vector2(0,-285) : slot == 1 ? C+new Vector2(178,-118) : C+new Vector2(-178,-118);
 
             public override void Build(Transform root)
             {
@@ -403,9 +390,8 @@ namespace Drakepg
             public override Vector2 Out(float a,Spot s) => Vector2.down;
             public override int Facing(float a,Spot s) => s.Lateral < -1 ? 1 : -1;
             public override Vector2 Hero => new Vector2(Mid,HeroY);
-            public override Vector2 MaskHome(int slot) => slot == 0 ? new Vector2(Mid-172,330) : slot == 1 ? new Vector2(Mid,284) : new Vector2(Mid+172,330);
-            public override Vector2 GuardAt(Spot s) => new Vector2(Mid+s.Lateral*.35f,236);
-            public override float GuardTurn(Spot s) => 90;
+            // A row down the shaft, stepped aside so each bar stays clear of the next mask: worn[0] nearest the front line.
+            public override Vector2 MaskHome(int slot) => new Vector2(Mid+60-120*slot,290+95*slot);
 
             readonly List<Transform> seams = new List<Transform>();
             float climb, offset;
@@ -517,11 +503,11 @@ namespace Drakepg
             public override Vector2 Feet(float a,Spot s) => Floor(a,s)+new Vector2(0,s.Offset);
             public override int Facing(float a,Spot s) => Out(a,s).x > -.3f ? -1 : 1;
             public override Vector2 Hero => new Vector2(70,548);
-            static readonly Vector2[] Posts = { new Vector2(232,338), new Vector2(374,302), new Vector2(516,338) };
+            // A row of posts along the road, worn[0] nearest the front mark.
+            static readonly Vector2[] Posts = { new Vector2(520,350), new Vector2(390,350), new Vector2(260,350) };
             public override Vector2 MaskHome(int slot) => Posts[slot];
             public override int MaskOrder(int slot) => Design.Depth(500)+60;
             public override float MaskFloor(int slot) => 500;
-            public override Vector2 GuardAt(Spot s) => new Vector2(592,404);
 
             public override void Build(Transform root)
             {

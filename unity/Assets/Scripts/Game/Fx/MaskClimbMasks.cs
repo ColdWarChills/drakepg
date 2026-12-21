@@ -8,10 +8,11 @@ using Object = UnityEngine.Object;
 
 namespace Drakepg
 {
-    // The three masks float in front of the hero and each throws its own shots (drawing only: the rules still launch every
-    // shot from the hand line, so a shot leaves its mask and eases onto the rules' path before its first possible hit).
-    // A cursed kill's soul flies to the Necromancer mask, which shoots it (the rules' raised allies, no figure on screen).
-    // Each mask has its own health bar; the monster's aim is a closing ring on the mask it goes for; a broken mask goes grey.
+    // The three masks stand in a row (no hero since 2026-12-21) and each throws its own shots, hopping toward the monster
+    // (drawing only: the rules still launch every shot from the hand line, so a shot leaves its mask and eases onto the
+    // rules' path before its first possible hit). A cursed kill's soul flies to the Necromancer mask, which shoots it.
+    // Each mask has its own health bar; the mask the leader will hit carries a brush ring from the moment the leader is
+    // known; a broken mask cracks grey and drops.
     public sealed partial class MaskClimbScreen
     {
         sealed class FrontMask
@@ -20,6 +21,8 @@ namespace Drakepg
             public Transform Root;
             public SpriteRenderer Glow, Rim, Face, Flash;
             public Spring Kick, Pop, Tilt;
+            // The way its last cast or hit pushed it (toward the monster: a cast hops along it, a hit knocks it back).
+            public Vector2 Way = Vector2.right;
             public float Strike, Shown, Phase, Hurt, Crack, Trailing = 1;
             public int Health = -1;
             public Vector2 Home, At;
@@ -27,7 +30,7 @@ namespace Drakepg
             public readonly List<SpriteRenderer> Cracks = new List<SpriteRenderer>();
         }
 
-        const float MaskSide = 112, GuardX = 306, GuardY = Ground-214, BarWidth = 82;
+        const float MaskSide = 112, BarWidth = 82;
         /// <summary>How much bigger than a painted mask its cream edge is drawn (the cut-paper crest's is 1.13).</summary>
         internal const float RimPainted = 1.04f;
         static readonly Color AimRed = Design.Hex(0xff6b5a);
@@ -38,9 +41,7 @@ namespace Drakepg
 
         void MakeMasks()
         {
-            // Top to bottom in the order worn (Ranger, Fire, Necromancer for the starters), the middle one a little forward.
-            // The hero stands behind them.
-            // The view says where (side: these three, ApplyView moves them for the others).
+            // A row in the order worn, the first nearest the monsters. The view says where (ApplyView moves them).
             for (int slot = 0; slot < 3; slot++)
             {
                 var homes = new[] { view.MaskHome(0), view.MaskHome(1), view.MaskHome(2) };
@@ -111,7 +112,35 @@ namespace Drakepg
 
         /// <summary>Where a mask is drawn this frame, in design px.</summary>
         Vector2 MaskAt(int kind) => kind >= 0 && kind < Kinds && masks[kind] != null ? masks[kind].At :
-            SideView ? new Vector2(HandX,Ground-118) : view.Hero+new Vector2(0,-118);
+            view.MaskHome(1);
+
+        /// <summary>The monster a cast goes at: the leader as it was played, else the leader now, else the nearest.</summary>
+        Foe CastTarget()
+        {
+            Foe target = castAt != null && castAt.Visible ? castAt : Run.Attacker;
+            castAt = null;
+            if (target != null && target.Visible) return target;
+            target = null;
+            float best = float.MaxValue;
+            foreach (var e in Run.Pack) if (e.Visible && e.Hp > 0 && e.X < best) { best = e.X; target = e; }
+            return target;
+        }
+
+        /// <summary>The way from a mask to a monster on the screen (none: out along the lane).</summary>
+        Vector2 WayTo(Vector2 from,Foe e)
+        {
+            var to = e != null ? FloorOf(e)+new Vector2(0,-118) : from+view.Out(Front,default)*100;
+            var d = to-from;
+            return d.sqrMagnitude > 1 ? d.normalized : Vector2.right;
+        }
+
+        /// <summary>The guard: in front of the mask the swing goes for, turned to the monster (0: facing right).</summary>
+        (Vector2 at,float turn) GuardPlace(Foe e,int mask)
+        {
+            var at = MaskAt(mask >= 0 ? mask : Run.Worn[0]);
+            var d = WayTo(at,e);
+            return (at+d*MaskSide*.74f,Mathf.Atan2(-d.y,d.x)*Mathf.Rad2Deg);
+        }
 
         /// <summary>Where a mask's shot starts: just in front of it (the other views: on its side toward the monster).</summary>
         Vector2 MuzzleOf(int kind,Foe toward = null)
@@ -123,19 +152,21 @@ namespace Drakepg
             return at+(d.sqrMagnitude > 1 ? d.normalized : Vector2.right)*MaskSide*.42f;
         }
 
-        void FireMask(int kind,int size)
+        /// <summary>A mask casts: it hops toward the monster and nods into it (a bigger group, a bigger hop).</summary>
+        void FireMask(int kind,int size,Foe toward = null)
         {
             var m = kind >= 0 && kind < Kinds ? masks[kind] : null;
             if (m == null) return;
             if (ClimbFrameLog.Running) ClimbFrameLog.First("fire:"+kind+"/"+size);
+            m.Way = WayTo(m.Home,toward ?? Run.Attacker);
             m.Strike = 1;
             m.Kick.Speed += 520+size*170;
             m.Pop.Speed += 3.2f+size*1.6f;
-            m.Tilt.Speed -= 160+size*60;
+            m.Tilt.Speed -= (160+size*60)*(m.Way.x >= 0 ? 1 : -1);
         }
 
-        /// <summary>A swing lands on one mask: it is knocked back and flashes red, the others wobble.</summary>
-        void HurtMask(int kind,int amount)
+        /// <summary>A swing lands on one mask: it is knocked back from the monster and flashes red, the others wobble.</summary>
+        void HurtMask(int kind,int amount,Foe by = null)
         {
             foreach (var other in masks)
             {
@@ -145,11 +176,12 @@ namespace Drakepg
             }
             var m = kind >= 0 && kind < Kinds ? masks[kind] : null;
             if (m == null) return;
+            m.Way = WayTo(m.Home,by);
             m.Hurt = 1;
             m.Kick.Speed -= 1100;
             m.Pop.Speed -= 2.5f;
             m.Tilt.Speed += (Random.value < .5f ? -1 : 1)*720;
-            Fx.ClawMarks(World,m.At.x+10,m.At.y,-1,0xffab7b);
+            Fx.ClawMarks(World,m.At.x+m.Way.x*10,m.At.y,m.Way.x >= 0 ? -1 : 1,0xffab7b);
         }
 
         /// <summary>A number on each mask whose health moved: a swing that breaks one shows what carried into the next.</summary>
@@ -162,7 +194,8 @@ namespace Drakepg
             if (lost) m.Hurt = Mathf.Max(m.Hurt,.8f);
             // On paper the same red and green, deepened so they read on cream, with a cream rim.
             long tint = PaperLook ? (lost ? 0xb8321e : 0x2f7d2a) : (lost ? 0xff9a7a : 0x9cf08e);
-            var text = Ui.FloatText(HudX(m.Home.x+MaskSide*.62f),HudY(m.Home.y-MaskSide*.3f),
+            // Over the mask itself: its neighbours in the row stand close at either side.
+            var text = Ui.FloatText(HudX(m.Home.x),HudY(m.Home.y-MaskSide*.62f),
                 (lost ? "-" : "+")+Mathf.Abs(health-was),Design.Hex(tint),lost ? 40 : 34);
             if (text != null)
             {
@@ -171,7 +204,8 @@ namespace Drakepg
             }
         }
 
-        /// <summary>A mask's health ran out: it cracks grey, its blocks crumble out of the row, until the next floor.</summary>
+        /// <summary>A mask's health ran out: it cracks grey and drops, its blocks crumble out of the row, until the next
+        /// floor. No words: the mask shows it.</summary>
         void BreakFx(int kind)
         {
             var m = masks[kind];
@@ -183,10 +217,6 @@ namespace Drakepg
             Shed(m.At.x,m.At.y,12,360,620);
             GameRoot.I.Kick(-11,3);
             Sfx.Play("shatter",.9f);
-            // The last mask ends the climb, and its own stamp says so.
-            string name = Names[kind].ToUpperInvariant();
-            if (Run.Health > 0)
-                Stamp("MASK BROKEN",AimRed,62,Run.Floor == Last ? "NO MORE "+name+" BLOCKS THIS CLIMB" : name+" RESTS UNTIL THE NEXT FLOOR",.6f);
             CrumbleRow(kind);
         }
 
@@ -219,9 +249,10 @@ namespace Drakepg
                 // The mask a monster goes for shivers as the swing comes.
                 float dread = aimed == k ? Mathf.Clamp01((aimU-.55f)/.45f) : 0;
                 float shiver = Mathf.Sin(maskClock*71+m.Phase)*7*dread;
-                m.At = m.Home+new Vector2(push*.05f+shiver,bob+m.Crack*22);
+                // A cast hops it toward its monster, a hit knocks it back; a broken mask sags and drops.
+                m.At = m.Home+m.Way*push*.6f+new Vector2(shiver,bob+m.Crack*34);
                 m.Root.position = Design.World(m.At.x,m.At.y);
-                m.Root.localRotation = Quaternion.Euler(0,0,Mathf.Sin(maskClock*1.7f+m.Phase)*3*(1-m.Crack)+tilt*.02f-m.Crack*17);
+                m.Root.localRotation = Quaternion.Euler(0,0,Mathf.Sin(maskClock*1.7f+m.Phase)*3*(1-m.Crack)+tilt*.25f-m.Crack*17);
                 float side = MaskSide*(1+pop*.03f)*(.85f+.15f*m.Shown);
                 float k0 = side/Design.PixelsPerUnit;
                 m.Face.transform.localScale = new Vector3(k0,k0,1);
