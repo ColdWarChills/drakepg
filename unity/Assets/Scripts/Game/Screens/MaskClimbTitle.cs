@@ -10,7 +10,7 @@ namespace Drakepg
     /// <summary>
     /// The climb's own title (2026-12-20), the first screen when the project starts: the masks room's painting (the tower
     /// and its town) brushed in on cream paper, the game's name large in ink, the ten masks drifting slowly round it, and
-    /// Play (the masks room), Settings and Quit. In the editor (or a -dev build) a small link opens the old game's title.
+    /// Play (the masks room), Settings and Quit. In the editor (or a -dev build) a small test link clears the first minutes' marks.
     /// </summary>
     public sealed class MaskClimbTitle : GameScreen
     {
@@ -52,19 +52,9 @@ namespace Drakepg
             settings.name = "title-settings";
             var quit = PaperUi.Button(Root, NameX, 602, "Quit", Application.Quit, 210, 50, 22, ink.Accent, ink.Ink, false);
             quit.name = "title-quit";
-            // The old game only for the editor and a build started with -dev (ClimbDev).
+            // The test link only for the editor and a build started with -dev (ClimbDev).
             if (ClimbDev.On)
             {
-                var old = Ui.Text(Root, 1262, 704, "Old game", 14, Graphite, false, 1, .5f);
-                old.name = "title-old-game";
-                old.style.opacity = .7f;
-                old.pickingMode = PickingMode.Position;
-                old.RegisterCallback<PointerDownEvent>(e =>
-                {
-                    if (e.button != 0 || leaving) return;
-                    leaving = true;
-                    GameRoot.I.Go(new TitleScreen());
-                });
                 // Clears the first minutes' marks, so the next climb 1 opens gentle again with every cue.
                 var again = Ui.Text(Root, 1262, 680, "First minutes again (test)", 14, Graphite, false, 1, .5f);
                 again.name = "title-first-minutes";

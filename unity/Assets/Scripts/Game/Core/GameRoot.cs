@@ -78,27 +78,15 @@ namespace Drakepg
         }
 
         /// <summary>
-        /// Preview the climb in Play. Explicit title and test launches keep their own startup path.
+        /// The climb opens on its own title (Play leads to the masks room). In a build, -framelog plays climb 3 by itself
+        /// and writes its frame times (Test/ClimbFrameLog.cs).
         /// </summary>
         void Start()
         {
-            // Keep the title for explicit modes, automated campaign runs and the editor's switch (menu Drakepg, Start at the title).
-            if (!Application.isBatchMode && !BlockMode.On && !StartAtTitle && !Array.Exists(Environment.GetCommandLineArgs(),
-                arg => arg == "-title" || arg == "-selftest" || arg == "-runTests"))
-            {
-                // The climb opens on its own title (Play leads to the masks room). A build reaches the older game in this
-                // project only with the start option -oldgame (nothing a player can click leads there); -framelog
-                // plays climb 3 by itself and writes its frame times (Test/ClimbFrameLog.cs).
-#if UNITY_EDITOR
-                Go(new MaskClimbTitle(), 0);
-#else
-                if (ClimbDev.Has("-oldgame")) PlayMage();
-                else if (ClimbFrameLog.FromCommandLine()) { }
-                else Go(new MaskClimbTitle(), 0);
+#if !UNITY_EDITOR
+            if (ClimbFrameLog.FromCommandLine()) return;
 #endif
-                return;
-            }
-            if (!BootSplash.Begin(() => StartCoroutine(TitleNextFrame()))) Go(new TitleScreen(), 0);
+            Go(new MaskClimbTitle(), 0);
         }
 
         public void PlayMage() => PlayMage(false);

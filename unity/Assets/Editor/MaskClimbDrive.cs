@@ -49,7 +49,7 @@ namespace Drakepg.EditorTools
                         if(GameRoot.I.Screen!=screen || !screen.InputEnabled){ Status="Hand check interrupted"; yield break; }
                         for(int i=0;i<run.Row.Count;i++)
                         {
-                            if(!BlockDrive.Reachable(cards[i]))
+                            if(!Reachable(cards[i]))
                             { Status=$"Covered mask {i} on pass {pass} frame {tick}"; yield break; }
                             if(i>0 && cards[i].worldBound.xMin<cards[i-1].worldBound.xMax-1)
                             { Status=$"Overlap at {i} on pass {pass} frame {tick}"; yield break; }
@@ -555,8 +555,7 @@ namespace Drakepg.EditorTools
         /// <summary>The masks screen on a test progress file: fresh, then with everything open and Storm shown.</summary>
         /// <summary>
         /// The screens outside the climb, for a check that the paper look's renderer change leaves them as they were:
-        /// the title, the masks menu and the opening fight of the block game. Stills `title.jpg`, `masks.jpg`,
-        /// `classic_fight.jpg` (the fight two seconds in).
+        /// the title and the masks menu. Stills `title.jpg`, `masks.jpg`.
         /// </summary>
         public static string Others(string folder)
         {
@@ -573,7 +572,7 @@ namespace Drakepg.EditorTools
             var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
             try
             {
-                GameRoot.I.Go(new TitleScreen(),0);
+                GameRoot.I.Go(new MaskClimbTitle(),0);
                 yield return new WaitForSecondsRealtime(1.2f);
                 yield return new WaitForEndOfFrame();
                 File.WriteAllBytes(Path.Combine(folder,"title.jpg"),Grab(rt,buffer));
@@ -582,11 +581,7 @@ namespace Drakepg.EditorTools
                 yield return new WaitForSecondsRealtime(1f);
                 yield return new WaitForEndOfFrame();
                 File.WriteAllBytes(Path.Combine(folder,"masks.jpg"),Grab(rt,buffer));
-                ClimbStore.Use(null);
-                GameRoot.I.Go(new BlockBattleScreen(OpeningRun.Wood),0);
-                yield return new WaitForSecondsRealtime(2f);
-                yield return new WaitForEndOfFrame();
-                File.WriteAllBytes(Path.Combine(folder,"classic_fight.jpg"),Grab(rt,buffer));
+                GameRoot.I.Go(new MaskClimbTitle(),0);
                 Status=$"Others saved; screen {GameRoot.I.Screen?.GetType().Name}";
             }
             finally
@@ -732,7 +727,7 @@ namespace Drakepg.EditorTools
                 yield return Frames(60);
                 Save("climb3_picked");
                 // Back from climb 1's first win: Thorn owned but not yet seen by the room.
-                GameRoot.I.Go(new TitleScreen(),0);
+                GameRoot.I.Go(new MaskClimbTitle(),0);
                 yield return Frames(10);
                 ClimbStore.Use(won);
                 var p=ClimbStore.Progress;
@@ -766,7 +761,7 @@ namespace Drakepg.EditorTools
                     yield return Frames(40);
                     log.Append($"masks button: {GameRoot.I.Screen?.GetType().Name}; ");
                 }
-                GameRoot.I.Go(new TitleScreen(),0);
+                GameRoot.I.Go(new MaskClimbTitle(),0);
                 yield return Frames(10);
                 Status="Room: "+log;
             }
@@ -774,7 +769,7 @@ namespace Drakepg.EditorTools
             {
                 active=false;
                 Time.captureFramerate=oldRate;
-                if (GameRoot.I.Screen is MaskClimbRoom) GameRoot.I.Go(new TitleScreen(),0);
+                if (GameRoot.I.Screen is MaskClimbRoom) GameRoot.I.Go(new MaskClimbTitle(),0);
                 ClimbStore.Use(null);
                 Object.Destroy(rt);
                 Object.Destroy(buffer);
@@ -819,14 +814,14 @@ namespace Drakepg.EditorTools
                 File.WriteAllBytes(Path.Combine(folder,"card.jpg"),Grab(rt,buffer));
                 room.Hide();
                 Status=$"Ten: owned {string.Join(",",ClimbStore.Progress.Owned)}";
-                GameRoot.I.Go(new TitleScreen(),0);
+                GameRoot.I.Go(new MaskClimbTitle(),0);
                 yield return Frames(10);
             }
             finally
             {
                 active=false;
                 Time.captureFramerate=oldRate;
-                if (GameRoot.I.Screen is MaskClimbRoom) GameRoot.I.Go(new TitleScreen(),0);
+                if (GameRoot.I.Screen is MaskClimbRoom) GameRoot.I.Go(new MaskClimbTitle(),0);
                 ClimbStore.Use(null);
                 Object.Destroy(rt);
                 Object.Destroy(buffer);
@@ -993,7 +988,7 @@ namespace Drakepg.EditorTools
                     log.Append($"fight view {fight.ViewIndex}; ");
                 }
                 else log.Append("no climb started; ");
-                GameRoot.I.Go(new TitleScreen(),0);
+                GameRoot.I.Go(new MaskClimbTitle(),0);
                 yield return Frames(10);
                 Status="RoomRow: "+log;
             }
@@ -1001,7 +996,7 @@ namespace Drakepg.EditorTools
             {
                 active=false;
                 Time.captureFramerate=oldRate;
-                if (!(GameRoot.I.Screen is TitleScreen)) GameRoot.I.Go(new TitleScreen(),0);
+                if (!(GameRoot.I.Screen is MaskClimbTitle)) GameRoot.I.Go(new MaskClimbTitle(),0);
                 ClimbStore.Use(null);
                 Object.Destroy(rt);
                 Object.Destroy(buffer);
@@ -1165,7 +1160,7 @@ namespace Drakepg.EditorTools
                 yield return Frames(90);
                 var deep=GameRoot.I.Screen as MaskClimbScreen;
                 log.Append(deep==null ? "door: no climb; " : $"door: climb {deep.Run.Tier} depth {deep.Run.Depth}, floor-1 twist {deep.Run.TwistOf(1)}, Ranger Lv {deep.Run.Levels[MaskClimb.Bow]}, slow {deep.Run.FocusMax:0.##}s, lead hp {deep.Run.Pack[0].Full}; ");
-                GameRoot.I.Go(new TitleScreen(),0);
+                GameRoot.I.Go(new MaskClimbTitle(),0);
                 yield return Frames(10);
                 Status="Growth: "+log;
             }
@@ -1173,7 +1168,7 @@ namespace Drakepg.EditorTools
             {
                 active=false;
                 Time.captureFramerate=oldRate;
-                if (!(GameRoot.I.Screen is TitleScreen)) GameRoot.I.Go(new TitleScreen(),0);
+                if (!(GameRoot.I.Screen is MaskClimbTitle)) GameRoot.I.Go(new MaskClimbTitle(),0);
                 ClimbStore.Use(null);
                 Object.Destroy(rt);
                 Object.Destroy(buffer);
@@ -1225,7 +1220,7 @@ namespace Drakepg.EditorTools
                 active=false;
                 Application.targetFrameRate=oldTarget;
                 QualitySettings.vSyncCount=oldSync;
-                if (GameRoot.I.Screen is MaskClimbRoom) GameRoot.I.Go(new TitleScreen(),0);
+                if (GameRoot.I.Screen is MaskClimbRoom) GameRoot.I.Go(new MaskClimbTitle(),0);
                 ClimbStore.Use(null);
             }
         }
@@ -2806,6 +2801,15 @@ namespace Drakepg.EditorTools
             GameRoot.I.Go(new MaskClimbTitle(),0);
             ClimbStore.Use(null);
             return "Title";
+        }
+
+        /// <summary>Whether a click at `e`'s middle reaches it (nothing covers it).</summary>
+        static bool Reachable(VisualElement e)
+        {
+            if (e?.panel == null) return false;
+            var hit = e.panel.Pick(e.worldBound.center);
+            for (var p = hit; p != null; p = p.parent) if (p == e) return true;
+            return false;
         }
 
         static void Bot(MaskClimbScreen s, MaskClimb c, ref float next, Func<int,int,bool> allow = null)
