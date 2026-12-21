@@ -37,8 +37,9 @@ namespace Drakepg.Rules
         const float EnterFrom = Edge + 130;
         const float EaseIn = 75, EaseFloor = .22f;
         // Tests and bots: the walk-in's pace, and the quicker draw when the row runs low (2 blocks or fewer).
-        // 2.8: a wave's leader reaches its swing about as soon as with the old march (floor 2, seeds 1-6: 2.6 s from its
-        // set-off, was 2.4; a charger at its mark in 1.5 s, was 1.35).
+        // 2.8 (measured 2026-12-21, floor 2, seeds 1-6, each monster killed as it starts its wind-up): a wave's leader
+        // reaches its swing 2.65 s after it sets off (was 2.4 with the march), a charger its mark in 1.6 s (was 1.35-1.45);
+        // the ones behind come on sooner (the 5th of a wave 4.7 s, was 6.0), so that floor took 13 s (was 19.9).
         internal static float EntryPace = 2.8f;
         static float Ease(float gap) => Math.Max(EaseFloor, Math.Min(1, gap / EaseIn));
         internal static bool Refill = true;

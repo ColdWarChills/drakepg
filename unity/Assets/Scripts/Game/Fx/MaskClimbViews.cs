@@ -391,7 +391,7 @@ namespace Drakepg
             public override int Facing(float a,Spot s) => s.Lateral < -1 ? 1 : -1;
             public override Vector2 Hero => new Vector2(Mid,HeroY);
             // A row down the shaft, stepped aside so each bar stays clear of the next mask: worn[0] nearest the front line.
-            public override Vector2 MaskHome(int slot) => new Vector2(Mid+60-120*slot,290+95*slot);
+            public override Vector2 MaskHome(int slot) => new Vector2(Mid+150-150*slot,290+95*slot);
 
             readonly List<Transform> seams = new List<Transform>();
             float climb, offset;
@@ -504,7 +504,7 @@ namespace Drakepg
             public override int Facing(float a,Spot s) => Out(a,s).x > -.3f ? -1 : 1;
             public override Vector2 Hero => new Vector2(70,548);
             // A row of posts along the road, worn[0] nearest the front mark.
-            static readonly Vector2[] Posts = { new Vector2(520,350), new Vector2(390,350), new Vector2(260,350) };
+            static readonly Vector2[] Posts = { new Vector2(540,350), new Vector2(390,350), new Vector2(240,350) };
             public override Vector2 MaskHome(int slot) => Posts[slot];
             public override int MaskOrder(int slot) => Design.Depth(500)+60;
             public override float MaskFloor(int slot) => 500;
