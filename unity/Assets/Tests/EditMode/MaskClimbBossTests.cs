@@ -63,6 +63,9 @@ namespace Drakepg.Tests
             }
         }
 
+        // The Thornheart's swing on climb 1 at depth 1: 36, eased (MaskClimb.Ease.cs, 2026-12-21).
+        static int Hit36 => (int)System.Math.Round(36 * EaseBossHit);
+
         [Test]
         public void TheThornheartChargesAndOnlyATripleTurnsIt()
         {
@@ -97,7 +100,7 @@ namespace Drakepg.Tests
                     if (ev.effect == Effect.Cue) { Assert.AreEqual((int)BossMove.Charge, ev.amount); Assert.IsTrue(b.Pulling, "announced as it backs off"); }
                     if (ev.effect == Effect.Hurt && ev.foe == b && rushing)
                     {
-                        if (stage == 0) { Assert.Less(b.Hp, pairHit, "the pair hit it"); Assert.AreEqual(36, ev.amount, "a missed charge costs one swing"); stage = 1; }
+                        if (stage == 0) { Assert.Less(b.Hp, pairHit, "the pair hit it"); Assert.AreEqual(Hit36, ev.amount, "a missed charge costs one swing"); stage = 1; }
                         else if (stage == 1) { guardedHit = ev.amount; stage = 2; }
                     }
                     if (ev.effect == Effect.Reverse && ev.foe == b) stage = 3;
@@ -105,7 +108,7 @@ namespace Drakepg.Tests
                 c.Events.Clear();
             }
             Assert.AreEqual(3, stage, $"stage {stage}, moves {c.MovesMade}");
-            Assert.AreEqual(18, guardedHit, "Defend halves the charge");
+            Assert.AreEqual(Hit36 / 2, guardedHit, "Defend halves the charge");
             Assert.Greater(b.Open, 0, "turned, it stands open");
             Assert.Greater(b.Stun, 0);
             Assert.AreEqual(1, c.Reversals);

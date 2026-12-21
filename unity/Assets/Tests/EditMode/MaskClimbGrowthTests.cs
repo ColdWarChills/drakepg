@@ -176,7 +176,8 @@ namespace Drakepg.Tests
             Assert.AreEqual(ClimbTwist.None, shallow.TwistOf(1));
             Assert.AreEqual(ClimbTwist.SlowHands, deep.TwistOf(1));
             Assert.Greater(deep.Pack[0].Full, shallow.Pack[0].Full);
-            Assert.AreEqual((int)(shallow.Pack[0].Full * ClimbGrowth.DepthHealth(3)), deep.Pack[0].Full, 2);
+            // Depth 1 of climb 1 is eased (MaskClimb.Ease.cs); the depth step is on the uneased health.
+            Assert.AreEqual((int)(shallow.Pack[0].Full / EaseHp[0] * ClimbGrowth.DepthHealth(3)), deep.Pack[0].Full, 3);
             // A drawn floor-1 twist is never a stampede.
             for (int seed = 0; seed < 40; seed++)
             {

@@ -129,7 +129,8 @@ namespace Drakepg.Rules
             public bool AtCrest => Airborne && !Aimed && Math.Abs(Lift) <= CrestSpeed;
             // Flight ends at -LaunchSpeed. Count the remaining descent against the shield
             // duration, so a held swing can be read before the feet hit the ground.
-            public float SwingProgress => Chill <= 0 && Stun <= 0
+            // A slowed wind-up (climb 1's longer one, Haste below 1) counts by time left, as a chill does.
+            public float SwingProgress => Chill <= 0 && Stun <= 0 && Haste >= 1
                 ? Winding - (Airborne ? Math.Max(0,LaunchSpeed+Lift)/Gravity : 0)
                 : Windup - SwingIn - (Airborne ? Math.Max(0,LaunchSpeed+Lift)/Gravity : 0);
             public bool LandingStrike => Airborne && !Aimed && Lift < -CrestSpeed &&

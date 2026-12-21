@@ -187,8 +187,8 @@ namespace Drakepg.Rules
             int t = Setup.Tier - 1;
             byte role = p.Role[spawned];
             bool boss = role == Chief, elite = role == Second, heavy = role == Heavy, rear = role == Rear, runner = role == Runner;
-            float scale = Tougher * HpScale[t] * ClimbGrowth.DepthHealth(Depth) * (CurrentTwist == ClimbTwist.Swarm ? 2f / 3 : CurrentTwist == ClimbTwist.RearGuard && !rear ? RearLine : 1);
-            int hp = boss ? (int)(BossHp[t] * Tougher * ClimbGrowth.DepthHealth(Depth)) : (int)((36 + Floor * 21) * (heavy ? 3 : rear ? 4.5f : elite ? 5 : runner ? 1.35f : 1) * scale);
+            float scale = (Eased ? EaseHp[Floor - 1] : 1) * Tougher * HpScale[t] * ClimbGrowth.DepthHealth(Depth) * (CurrentTwist == ClimbTwist.Swarm ? 2f / 3 : CurrentTwist == ClimbTwist.RearGuard && !rear ? RearLine : 1);
+            int hp = boss ? (int)(BossHp[t] * Tougher * ClimbGrowth.DepthHealth(Depth) * (Eased ? EaseBossHp : 1)) : (int)((36 + Floor * 21) * (heavy ? 3 : rear ? 4.5f : elite ? 5 : runner ? 1.35f : 1) * scale);
             if (Floor == 2 && spawned == 0 && heavy) hp = (int)(360 * scale);
             // The lesson's first monster falls to any one block.
             if (role == Pupil) hp = PupilHp;
@@ -196,7 +196,7 @@ namespace Drakepg.Rules
             // One speed for its whole walk (MaskClimb.Stream.cs); the same one draw from the plan's stream as before.
             float speed = WalkSpeed(mass, runner, extra.Next(35));
             Pack.Add(new Foe { Id = spawned, Source = p.Source[spawned], Boss = boss, Elite = elite, X = x, Full = hp, Hp = hp,
-                Speed = speed, Mass = mass,
+                Speed = speed, Mass = mass, Haste = boss ? 1 : WindOf(),
                 Armored = p.Armor != null && p.Armor[spawned], Side = NextSide() });
             spawned++;
         }
@@ -251,7 +251,7 @@ namespace Drakepg.Rules
         {
             int t = Setup.Tier - 1;
             float deeper = ClimbGrowth.DepthHit(Depth);
-            if (e.Boss) return (int)Math.Round(BossHit[t] * deeper);
+            if (e.Boss) return (int)Math.Round(BossHit[t] * deeper * (Eased ? EaseBossHit : 1));
             if (LessonFloor) return LessonHit;
             int damage = 10 + 3 * Floor + HitAdd[t];
             return (int)Math.Round((e.Elite ? damage * 3 / 2 : damage) * deeper);

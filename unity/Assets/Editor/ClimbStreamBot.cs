@@ -196,7 +196,7 @@ namespace Drakepg.EditorTools
             float next = 0, press = -1, turnAt = -1;
             var decided = new HashSet<MaskClimb.Foe>();
             MaskClimb.Foe charge = null;
-            bool tryTurn = false;
+            bool tryTurn = false, keep = false;
             for (int steps = 0; steps < 150 * 60 * 14; steps++)
             {
                 if (c.State == MaskClimb.Phase.Won || c.State == MaskClimb.Phase.Lost) return;
@@ -209,10 +209,14 @@ namespace Drakepg.EditorTools
                         press = c.Time + .35f + (float)(rng.NextDouble() - .5) * .24f;
                     if (press >= 0 && c.Time >= press) { c.Defend(); press = -1; }
                     foreach (var e in c.Pack) if (e.Winding < .3f && !e.Rushing) decided.Remove(e);
-                    // One charge in three: once it is in reach, his biggest group after a short reaction.
+                    // One charge in three: from when it shows, he keeps a group big enough back; once it is in reach, he
+                    // plays it after a short reaction.
                     var r = c.Charger;
-                    bool charging = r != null && r.Rushing && !r.Aimed && r.Winding > 0;
-                    if (charging && r != charge) { charge = r; tryTurn = rng.NextDouble() < 1 / 3.0; turnAt = -1; }
+                    bool coming = r != null && r.Rushing && !r.Aimed;
+                    bool charging = coming && r.Winding > 0;
+                    if (coming && r != charge) { charge = r; tryTurn = rng.NextDouble() < 1 / 3.0; turnAt = -1; }
+                    if (!coming) tryTurn = false;
+                    keep = tryTurn;
                     if (charging && tryTurn && r.InReach && turnAt < 0) turnAt = c.Time + .1f + (float)rng.NextDouble() * .15f;
                     if (charging && tryTurn && turnAt >= 0 && c.Time >= turnAt)
                     {
@@ -227,6 +231,7 @@ namespace Drakepg.EditorTools
                 else if (c.Time >= next && inSight && c.Row.Count > 0)
                 {
                     int p = Biggest(c);
+                    if (p >= 0 && keep) p = Spare(c, p);
                     if (p >= 0 && c.Play(p)) next = c.Time + Gap(rng);
                 }
                 if (Hurt != null)
@@ -238,15 +243,29 @@ namespace Drakepg.EditorTools
                 if (Hurt != null)
                     foreach (var ev in c.Events)
                         if (ev.effect == MaskClimb.Effect.Hurt)
-                            Hurt[c.Floor, ev.foe.Boss ? 2 : rushing.Contains(ev.foe) ? 1 : 0] += ev.amount;
+                            Hurt[c.Floor, (ev.foe.Boss ? 2 : 0) + (rushing.Contains(ev.foe) ? 1 : 0)] += ev.amount;
                 c.Events.Clear();
             }
         }
 
-        /// <summary>Diagnosis (one thread only): health lost by floor and by what hit, [floor, 0 plain swing / 1 charge /
-        /// 2 the boss], summed over clumsy climbs while not null.</summary>
+        /// <summary>Diagnosis (one thread only): health lost by floor and by what hit, [floor, 0 a swing / 1 a charge /
+        /// 2 the boss's swing / 3 its charge], summed over clumsy climbs while not null.</summary>
         public static long[,] Hurt;
         static readonly HashSet<MaskClimb.Foe> rushing = new HashSet<MaskClimb.Foe>();
+
+        // While a group is kept back for a charge: the biggest other group (-1: nothing else to click, he waits).
+        static int Spare(MaskClimb c, int biggest)
+        {
+            if (c.Span(biggest) < c.SmashSize) return biggest;
+            int p = -1, best = 0;
+            for (int k = 0; k < c.Row.Count; k += c.Span(k))
+            {
+                if (k == biggest || c.Row[k].Ice > 0) continue;
+                int n = c.Span(k);
+                if (n > best) { best = n; p = k; }
+            }
+            return p;
+        }
 
         static float Gap(System.Random rng) => .6f + (float)(rng.NextDouble() - .5) * .3f;
 
@@ -263,18 +282,68 @@ namespace Drakepg.EditorTools
             return p;
         }
 
+        /// <summary>Tuning: climb 1's way-in numbers at depth 1 (MaskClimb.Ease.cs; internal statics of the rules).</summary>
+        public static void Ease(float[] wind, float[] hp, float bossHit, float bossHp)
+        {
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            void Set(string name, object v) => typeof(MaskClimb).GetField(name, flags).SetValue(null, v);
+            Set("EaseWind", wind);
+            Set("EaseHp", hp);
+            Set("EaseBossHit", bossHit);
+            Set("EaseBossHp", bossHp);
+        }
+
+        /// <summary>Neutral way-in numbers: climb 1 at depth 1 as it was before 2026-12-21 (the before table).</summary>
+        public static void Neutral() => Ease(new[] { 1f, 1f, 1f, 1f }, new[] { 1f, 1f, 1f, 1f }, 1, 1);
+
+        /// <summary>The way-in numbers the game ships with (after a sweep or a before table).</summary>
+        public static void Ship() => typeof(MaskClimb).GetMethod("ShipEase", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).Invoke(null, null);
+
+        /// <summary>Sweeps (a background thread, one config at a time): each `configs` entry is set by `apply`, then the 12
+        /// tier-1 cells (three players, two sets, two views) run at `seeds`; a block of lines per config appended to `path`.
+        /// The shipped numbers are put back at the end.</summary>
+        public static void Sweep(string path, IList<(string label, System.Action apply)> configs, int seeds = 80)
+        {
+            System.IO.File.WriteAllText(path, "");
+            var thread = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    foreach (var (label, apply) in configs)
+                    {
+                        apply();
+                        var cells = new List<(Who who, int[] worn, bool two)>();
+                        foreach (var who in new[] { Who.Skilled, Who.Learner, Who.Masher })
+                            foreach (var worn in new[] { new[] { 0, 1, 2 }, new[] { 5, 2, 7 } })
+                                foreach (bool two in new[] { false, true }) cells.Add((who, worn, two));
+                        var lines = new string[cells.Count];
+                        System.Threading.Tasks.Parallel.For(0, cells.Count, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 6 }, i =>
+                        {
+                            var j = cells[i];
+                            lines[i] = $"  {j.who,-8} {string.Join("/", j.worn)} {(j.two ? "all-around" : "one-sided ")}: {Play(j.who, 1, j.worn, j.two, false, seeds)}";
+                        });
+                        System.IO.File.AppendAllText(path, label + "\n" + string.Join("\n", lines) + "\n");
+                    }
+                }
+                catch (System.Exception e) { System.IO.File.AppendAllText(path, "error " + e + "\n"); }
+                finally { Ship(); System.IO.File.AppendAllText(path, "done\n"); }
+            }) { IsBackground = true };
+            thread.Start();
+        }
+
         /// <summary>The before/after table: every player, tier 1 with both sets of masks, one-sided and all-around; tiers 2
         /// and 3 with the starting three one-sided. On a background thread; each line is appended to `path` as it finishes
         /// (a last line "done"). Run with execute_code: <c>Drakepg.EditorTools.ClimbStreamBot.Table(@"C:\...\table.txt");</c></summary>
         public static void Table(string path, int seeds = 160)
         {
-            var jobs = new List<(Who who, int tier, int[] worn, bool two)>();
+            var jobs = new List<(Who who, int tier, int[] worn, bool two, int depth)>();
             foreach (var who in new[] { Who.Skilled, Who.Learner, Who.Masher })
             {
                 foreach (var worn in new[] { new[] { 0, 1, 2 }, new[] { 5, 2, 7 } })
-                    foreach (bool two in new[] { false, true }) jobs.Add((who, 1, worn, two));
-                jobs.Add((who, 2, new[] { 0, 1, 2 }, false));
-                jobs.Add((who, 3, new[] { 0, 1, 2 }, false));
+                    foreach (bool two in new[] { false, true }) jobs.Add((who, 1, worn, two, 1));
+                jobs.Add((who, 1, new[] { 0, 1, 2 }, false, 2));
+                jobs.Add((who, 2, new[] { 0, 1, 2 }, false, 1));
+                jobs.Add((who, 3, new[] { 0, 1, 2 }, false, 1));
             }
             System.IO.File.WriteAllText(path, "");
             var gate = new object();
@@ -284,11 +353,11 @@ namespace Drakepg.EditorTools
                 System.Threading.Tasks.Parallel.ForEach(jobs, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 6 }, j =>
                 {
                     string line;
-                    try { line = Play(j.who, j.tier, j.worn, j.two, false, seeds).ToString(); }
+                    try { line = Play(j.who, j.tier, j.worn, j.two, false, seeds, 1, j.depth).ToString(); }
                     catch (System.Exception e) { line = "error " + e.Message; }
                     lock (gate)
                     {
-                        System.IO.File.AppendAllText(path, $"{j.who,-8} tier {j.tier} {string.Join("/", j.worn)} {(j.two ? "all-around" : "one-sided ")}: {line}\n");
+                        System.IO.File.AppendAllText(path, $"{j.who,-8} tier {j.tier}{(j.depth > 1 ? " depth " + j.depth : "")} {string.Join("/", j.worn)} {(j.two ? "all-around" : "one-sided ")}: {line}\n");
                         if (--left == 0) System.IO.File.AppendAllText(path, "done\n");
                     }
                 });
