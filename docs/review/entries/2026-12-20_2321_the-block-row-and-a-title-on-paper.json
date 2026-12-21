@@ -1,0 +1,27 @@
+{
+  "id": "2026-12-20_2321_the-block-row-and-a-title-on-paper",
+  "at": "2026-12-20T23:21:28",
+  "job": "mask-climb-hud",
+  "kind": "visuals",
+  "title": "The block row and a title on paper",
+  "line": "The row now belongs to the game and reads at a glance: a colour and an outline per mask, joined pieces are plain to see. The tiles are flatter and brighter than the painted world above them, and the title is the weakest part: plain lettering, masks scattered.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-20_2321_the-block-row-and-a-title-on-paper/fight_c3.jpg",
+      "label": "Before"
+    },
+    {
+      "src": "2026-12-20_2321_the-block-row-and-a-title-on-paper/fight_row.jpg",
+      "label": "After"
+    },
+    {
+      "src": "2026-12-20_2321_the-block-row-and-a-title-on-paper/row_ten.jpg",
+      "label": "The ten blocks"
+    },
+    {
+      "src": "2026-12-20_2321_the-block-row-and-a-title-on-paper/title.jpg",
+      "label": "The title"
+    }
+  ]
+}

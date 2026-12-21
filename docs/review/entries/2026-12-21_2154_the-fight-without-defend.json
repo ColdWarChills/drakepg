@@ -1,0 +1,97 @@
+{
+  "id": "2026-12-21_2154_the-fight-without-defend",
+  "at": "2026-12-21T21:54:51",
+  "job": "mask-climb",
+  "kind": "balance",
+  "title": "The fight without Defend",
+  "line": "A good player wins all three climbs about as often as before, but climb 1 came out easier than I aimed (plain mashing wins 9 in 10), and hits are now many small ones instead of a few big ones, which nobody has felt in play yet.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-21_2154_the-fight-without-defend/fight_f1500.jpg",
+      "label": "No Defend button"
+    }
+  ],
+  "table": {
+    "columns": [
+      "Test player",
+      "Climb",
+      "Won with Defend (of 160)",
+      "Won without Defend (of 160)"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-21_2154_the-fight-without-defend#skilled-climb-1",
+        "cells": [
+          "Skilled",
+          "Climb 1",
+          "160",
+          "160"
+        ]
+      },
+      {
+        "id": "2026-12-21_2154_the-fight-without-defend#skilled-climb-2",
+        "cells": [
+          "Skilled",
+          "Climb 2",
+          "157",
+          "159"
+        ]
+      },
+      {
+        "id": "2026-12-21_2154_the-fight-without-defend#skilled-climb-3",
+        "cells": [
+          "Skilled",
+          "Climb 3",
+          "144",
+          "147"
+        ]
+      },
+      {
+        "id": "2026-12-21_2154_the-fight-without-defend#skilled-climb-1-one-step-deeper",
+        "cells": [
+          "Skilled",
+          "Climb 1, one step deeper",
+          "151",
+          "130"
+        ]
+      },
+      {
+        "id": "2026-12-21_2154_the-fight-without-defend#middle-slower-turns-some-charges-climb-1",
+        "cells": [
+          "Middle (slower, turns some charges)",
+          "Climb 1",
+          "123",
+          "133"
+        ]
+      },
+      {
+        "id": "2026-12-21_2154_the-fight-without-defend#middle-slower-turns-some-charges-climbs",
+        "cells": [
+          "Middle (slower, turns some charges)",
+          "Climbs 2 and 3",
+          "2 and 0",
+          "11 and 11"
+        ]
+      },
+      {
+        "id": "2026-12-21_2154_the-fight-without-defend#only-mashes-climb-1",
+        "cells": [
+          "Only mashes",
+          "Climb 1",
+          "79",
+          "148"
+        ]
+      },
+      {
+        "id": "2026-12-21_2154_the-fight-without-defend#only-mashes-climbs-2-and-3",
+        "cells": [
+          "Only mashes",
+          "Climbs 2 and 3",
+          "0 and 0",
+          "24 and 23"
+        ]
+      }
+    ]
+  }
+}

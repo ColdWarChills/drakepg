@@ -1,0 +1,21 @@
+Traits frozen 2026-12-19 before drawing any unsold sample (all hits had already been read).
+Scored from the game's NAME and SHORT store description only (both exist for every game), plus price/language/demo fields. Never from tags.
+Rule traits (regex, run on every game of the kind):
+ R1 price_u10      price < 10.00
+ R2 physics_hand   desc: physics|ragdoll|throw|toss|carry|grab|pick up|stack|smash|peel|shovel|rake|scrub|wash
+ R3 number_grows   desc: upgrade|money|cash|earn|sell|profit|stronger|million|automat|incremental|idle|grow your|expand
+ R4 comedy_text    desc: funny|hilarious|chaos|chaotic|ridiculous|absurd|silly|comedy|laugh|mayhem|goofy|stupid|dumb|crazy|havoc|chadded
+ R5 players4       desc: a stated player count of 4+ ("1-4 players", "up to 6 players", "5 friends", "for 33 players", "5v1")
+ R6 coop_headline  first sentence: co-op|coop|friends|players|together|multiplayer|team up
+ R7 big_count      desc: a number >= 100 written as a count, or thousands|mountain|entire|giant|huge|endless|hordes
+ R8 short_promise  desc: short|N hours|N-minute|minutes
+ R9 horror_text    desc: horror|monster|scary|creepy|terrif|dread|haunt|cursed|nightmare|jumpscare|scream
+ R10 schinese      Simplified Chinese in languages (today's state)
+ R11 demo          a demo (today's state)
+ R12 short_pitch   first sentence <= 15 words
+Hand traits (Claude's judgment, scored on hits and the 25 unsold):
+ H1 verb_title     the title names what the player does or the job (Fish, Dig, Wash, Sweep, Mine, Tidy Up, Can, Peel...)
+ H2 everyday_job   the main activity is one people know from life (cleaning, fishing, mowing, cooking, sorting, delivering, digging, driving, shopping, card opening)
+ H3 clip_goal      the first sentence names one concrete object + action a 5-second clip would show
+Unsold = self-published, same kind, d30 == 0 (under 100 reviews today); 25 drawn with random.Random(20261219).sample over the kind sorted by appid.
+Off-kind games (tagged into the kind but plainly another kind) are marked by hand on both sides; k of n is given with and without them.

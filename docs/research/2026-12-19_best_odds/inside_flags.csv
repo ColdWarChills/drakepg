@@ -1,0 +1,11 @@
+kind,segment,hits,others,hits_publisher,hits_publisher_share,others_publisher,others_publisher_share,hits_demo,hits_demo_share,others_demo,others_demo_share,hits_schinese,hits_schinese_share,others_schinese,others_schinese_share,hits_early_access,hits_early_access_share,others_early_access,others_early_access_share,hits_with_others,hits_with_others_share,others_with_others,others_with_others_share,hits_median_price,others_median_price,hits_median_langs,others_median_langs
+D,FMV + Multiple Endings + RPG,24,77,5,0.2083,13,0.1688,5,0.2083,19,0.2468,24,1.0000,75,0.9740,0,0.0000,0,0.0000,0,0.0000,2,0.0260,9.9900,9.9900,5.5000,5.0000
+E,Crafting + Multiplayer + Sandbox,13,71,5,0.3846,15,0.2113,3,0.2308,23,0.3239,11,0.8462,48,0.6761,7,0.5385,41,0.5775,13,1.0000,71,1.0000,14.9900,11.9900,12.0000,10.0000
+F,Action RPG + Multiplayer + RPG,12,92,3,0.2500,15,0.1630,4,0.3333,26,0.2826,10,0.8333,53,0.5761,3,0.2500,38,0.4130,12,1.0000,92,1.0000,17.4900,9.9900,11.0000,6.5000
+G,Artificial Intelligence + Multiplayer + Singleplayer,10,77,2,0.2000,13,0.1688,1,0.1000,21,0.2727,8,0.8000,46,0.5974,3,0.3000,22,0.2857,10,1.0000,77,1.0000,7.4900,7.9900,15.5000,7.0000
+H,3D + Crafting + Multiplayer,10,78,2,0.2000,7,0.0897,6,0.6000,24,0.3077,9,0.9000,46,0.5897,1,0.1000,37,0.4744,10,1.0000,78,1.0000,13.9900,9.9900,11.0000,7.5000
+I,Crafting + Physics + Simulation,10,79,4,0.4000,14,0.1772,6,0.6000,32,0.4051,8,0.8000,45,0.5696,2,0.2000,24,0.3038,6,0.6000,24,0.3038,12.4900,9.9900,13.5000,7.0000
+J,Crafting + Horror,11,94,9,0.8182,17,0.1809,4,0.3636,36,0.3830,10,0.9091,41,0.4362,2,0.1818,37,0.3936,5,0.4545,33,0.3511,14.9900,8.9900,11.0000,2.5000
+K,Cleaning + First-Person,13,121,4,0.3077,19,0.1570,2,0.1538,40,0.3306,11,0.8462,97,0.8017,0,0.0000,18,0.1488,7,0.5385,35,0.2893,7.9900,5.9900,15.0000,11.0000
+ALL8,union of the 8 kinds,83,622,27,0.3253,100,0.1608,23,0.2771,206,0.3312,74,0.8916,407,0.6543,13,0.1566,182,0.2926,45,0.5422,348,0.5595,9.9900,9.7400,11.0000,8.0000
+POP,whole population,432,25939,184,0.4259,4802,0.1851,155,0.3588,9468,0.3650,374,0.8657,11927,0.4598,75,0.1736,3857,0.1487,149,0.3449,5316,0.2049,12.9900,7.9900,11.0000,3.0000

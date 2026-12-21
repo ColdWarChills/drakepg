@@ -1,0 +1,35 @@
+{
+  "id": "2026-12-19_2144_three-climbs-six-masks-a-rule-per-floor",
+  "at": "2026-12-19T21:44:17",
+  "job": "mask climb: variety",
+  "kind": "visuals",
+  "title": "Three climbs, six masks, a rule per floor",
+  "line": "Every climb now differs and there is a next one: fresh monsters, a rule on floors 2 to 4, three bosses, each boss's mask kept. Press Play in the mask climb's Unity; Pause, Masks, Open everything (test) to try all six.\n\nHonest: the new masks read on the row and in the fight, but their looks are a first pass. Thorns are plain green triangles, chill is faint on pale monsters in the snow, and the dark knight of climb 2 is hard to see.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-19_2144_three-climbs-six-masks-a-rule-per-floor/masks_open.jpg",
+      "label": "Masks screen, everything open"
+    },
+    {
+      "src": "2026-12-19_2144_three-climbs-six-masks-a-rule-per-floor/c2_twist.jpg",
+      "label": "A floor's rule at its start"
+    },
+    {
+      "src": "2026-12-19_2144_three-climbs-six-masks-a-rule-per-floor/c3_bolt.jpg",
+      "label": "Storm: bolts on the far ones"
+    },
+    {
+      "src": "2026-12-19_2144_three-climbs-six-masks-a-rule-per-floor/frost_shatter.jpg",
+      "label": "Frost: a chilled death shatters"
+    },
+    {
+      "src": "2026-12-19_2144_three-climbs-six-masks-a-rule-per-floor/thorns6_zoom.jpg",
+      "label": "Thorns, chill, frozen"
+    },
+    {
+      "src": "2026-12-19_2144_three-climbs-six-masks-a-rule-per-floor/c2_result.jpg",
+      "label": "A boss's mask won"
+    }
+  ]
+}

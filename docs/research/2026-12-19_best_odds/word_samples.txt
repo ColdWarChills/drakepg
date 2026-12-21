@@ -1,0 +1,272 @@
+
+##### bugs / performance | english | 635 matches (+ recommend, - not)
+ 1. - ollect-a-thon genre however this game in it's current state is poorly optimised and makes me suspicious of AI use. 1. The font used in the game is 
+ 2. + more personal connection with the characters. Real actors, expressive performances, and recognizable environments help establish an atmosphere that tra
+ 3. - was not able to fully complete game. keys were missing and bugs caused for me unable to use the power button. a bit frustrated becaus
+ 4. - Cool concept....... WAY TOO early to buy... performance alone is horrendous. I hope to see it improve and be fun in a year or
+ 5. + Movement, commands, abilities, etc, all functioned smoothly for me. I crashed one time and I think it was because I was holding fish when I opene
+ 6. -  I've  ever heard in a video game which is saying a lot and there are bugs. Like less than a minute into the opening cutscene the game cuts to a
+ 7. - game isn't bad for the dumb reasons ppl put below. Lag okay I get it but without that the game plays fine. Crypto stuff? Yea
+ 8. + Very buggy, lost my hammer and spent 30+ minutes looking for it. Very good game 
+ 9. - Game was going good till after about an hour were it randomly crashed and saved none of my data and wasted my time.
+10. + urrent state of the game makes it incredibly difficult to enjoy.  The lag is excessive to the point where the game becomes unplayable. The bugs
+11. + The game is good, progression is slow but steady and is optimised extremely well. But we need to talk about quality of life changes i
+12. + xcited for the rest of the game to be finished. It has it's flaws and bugs but the core experience was worth the money.
+13. + Love the game and the genre in general. There are a couple of bugs, which are fine. But because of a couple of missing keyboard buttons,
+14. + focus of the base tech.  I ran the Demo through Proton and it would crash to desktop every 5-10 missions.  For the full game the Linux build ne
+15. +  how much i enjoy this game, dont understand all the complaints about performance the game runs beautifully
+
+##### bugs / performance | schinese | 469 matches (+ recommend, - not)
+ 1. - 服务器设置只能在创档时设置的游戏你见过吗 我是第一次见 在某次突然卡死后就搜不到主机了，主机也没法确认服务器信息，也没法直接通过STEAM好友加入  呢你这个联机做的是个啥呢我问问你 最后在大厅硬搜找到一个没名
+ 2. - 从制作角度来说 我愿意给好评 画风ok、优化也好、趣味性够、内容丰富 但从游玩体验而已 我不喜欢 首先是操作没那么顺畅 其次是有点猎奇（恶心） 最后是过于繁琐 进门出门 买东西 卖东西
+ 3. + 可以单人配个能回血的武器放背后慢慢磨过去 目前看来底子很不错，有战争传说的名气在，首发的人数也不少应该够制作组运营一段时间了  至于缺点就是优化有点迷，这游戏的画质不算好，平时帧数很稳定但偶尔会瞬间掉到个位数，貌似是渲染距离的问题 以及远程手感有点差，近战玩起来还不错，但一部分远程只
+ 4. - 部分选项，选别的都会死，只能按照一个选项走，我还不如去看电影，玩什么游戏，女主和李泰人设ooc，，甚至80%画面嘴型都对不上，剧情衔接甚至会卡顿，不知道在干嘛，还想赚钱就赶紧改剧情伺候你45姐
+ 5. - bug比剧情和机制多的游戏，银匕首给我卡墓碑里，做不了结局。
+ 6. +  玩了三遍，内容易懂，乐趣在于优化产线和尝试不同生产方式，但总体上解法相对单一。单人游玩体验一般，大量时间发呆思考，无法同时兼顾建产线和铺砖，但优点在于可以自己掌控产线建设。
+ 7. + 希望优化一下交互范围判定(交互物品，捡东西等)，手柄玩起来不太舒服
+ 8. - 怎末回事，联机无法连接，作者也不优化一下，根本都不想玩了
+ 9. - 8月底大更新延后，所谓大更新拖了这么久实际上4M内容，更新完内部汉化都不完整。地图显示还有新bug
+10. + 梯人会飞出电梯顶卡住 掉线身上东西全丢 奶瓶武器显示有耐久但是用不了 墙上装饰物会自己莫名其面掉下来 出差一趟回到家发现大眼仔给我家踢炸了的bug修了！
+11. + 后已经哈气了  无限时的设定很轻松，但是流程循环里休息环节设计的很弱，导致体感是一直一直在上班（你在游戏里加了什么，好累）  希望游戏后面能优化下这点，最好再加下猫咪自定义功能，可以自由捏脸、挑选自己想操控的小猫形象 
+12. - 很多bug啊，很多次走在路上莫名其妙满血死了，还好手速快读档了很多次。还有选了掉落物变成钱到下一层，加的钱就又没了
+13. + ⭐⭐⭐⭐ 画风很喜欢，风景很美。 比那些室内换皮整理游戏好太多了。 一颗星扣在我遇到的bug上：钥匙如果刷在手推车上，就根本捡不起来。 害我开了四周目才打完全成就。
+14. + 10分能有9分整体玩下来还不错，完整整理一次大概在5到6个小时 不过算上全成就的最后一个不用技能就会很长 优化还不错2k分辨率极高画质完全顺跑100帧以上 不过贴图质量以及清晰度还是需要继续细致点，很多时候依旧看不清楚图片 就是有一些时不时出现的小问
+15. + 葩，不过也有攻略，可以试试看。游戏玩下来，我感觉削的不是土豆，而是我的人生，这游戏通过削土豆这么朴素的玩法，以及出色的画面呈现，几乎没有任何bug，让我体会到了一个底层人物的崛起，是真心好玩的游戏，不推荐我感觉真的说不过去，顺便，也期待游戏作者的最新作品，玩下来真的感慨万千，社畜也是配
+
+##### friends / co-op | english | 692 matches (+ recommend, - not)
+ 1. + me focuses on the quiet emotions that grow between two people brought together by chance. Players step into the role of a young owner of a countrysi
+ 2. + eds some polishing, I'm having a blast with the EA game and so are my friends!
+ 3. + after each completion. definitely a fun casual game for you and a few friends 10/10 we hope to see more levels so we can keep playing
+ 4. + nted.  [b]FREE PRODUCT DISCLOSURE: I received this as a gift from a friend. I have not been compensated in any way for my review & have no relat
+ 5. +  will be more content in the future. For sure worth a try if you have friends to play with.
+ 6. + obot.  My only complaints are 1) progress doesnt save if u play on ur friends "world" 2) current lack of decorative items and how the decorations a
+ 7. + f you like this kind of stuff, you can have hours of things to do. 3. Multiplayer with friends (if you have any). 4. Lots of tracks and cars to choose 
+ 8. + GARANG while going berserk mode. Now talking on discord with the same friend and listening to BANGARANG while going berserk mode! 10/10
+ 9. + e... that was run over by Zombies.  If you want to play alone, with 3 friends (balanced) or even up to 8 and more players is up to you. Game runs p
+10. + rstand. How could you end Li Tai like that, everyone in my family, my friends, my dogs are crying.
+11. + current build. Overall, a very promising early access rpg with a good coop experience well worth it's price in its current build state.
+12. + It’s more like a mobile game!!! + cheap + co-op + more FUUUUUUUN!!! he he I can overlook a lot, but please sort out t
+13. +  be expected from an early access game.  Works great on Linux too, my friend was playing on Manjaro when we did coop.  Already -20 hours from my l
+14. + e? Sure, why not...  I was thinking, maybe this plays better with a friend, but considering that you will have to do the same job, but with more
+15. + ke Diablo set the baseline for it; "B" is bags, "C" is character"  My friend says without skipping a beat: "It's "G" for goblin, it's not that har
+
+##### friends / co-op | schinese | 358 matches (+ recommend, - not)
+ 1. - 纯粹消耗玩家耐心  真的很难想象这是正式发售的游戏，而不是一个没做完的测试 Demo。题材和玩法构想明明很有趣，地精捣蛋搞破坏，本来约上朋友打算好好欢乐一把，结果实际游玩体验堪称灾难，各种低级问题扑面而来。  最离谱的就是**完全没有任何存档机制**，没有自动存档，没有关卡断
+ 2. + 你如果有很多朋友 有大量时间陪你玩多人的话 很推荐  如果你单人就有点牢了 纯矿工牛马来的 后期小游戏会很复杂 你什么都要自己干的话 很忙很忙！ 蛋的有
+ 3. + 一会基地也被推了,三个宝箱还没开就给我算成功结算了,得亏没给我算失败,不然我可就要给差评了.   建议在50off的情况下可以推荐给身边的朋友一起玩(注:光污染严重,4080ti开全低打到后期大半屏的伤害数字会低至40帧)
+ 4. + 太好玩了，我是一名勤劳的洗碗工，而我的另一位好友是主厨。 我的每日目标就是疯狂的收盘子洗盘子然后接客，让我的主厨把锅子都搓起火星子来。嘻嘻
+ 5. - 多人游戏模式中除了主控玩家以外的玩家在蝙蝠形态时不能正常飞行，建造模式中没有办法拆除建筑，我不知道这是不是联机的bug，我可能会一直挂着这个不推荐直到能解决一下这个问题 I found that in multiplayer games, when 
+ 6. + 这个游戏是真的特别好玩呀，我和朋友就是两个人。一个当服务员，一个当大厨。偶尔不小心把朋友做的饭扔掉了，就会爆笑，玩了20小时以后任务就过完了，期待后面的任务。还有期待新的服饰
+ 7. + 跟朋友玩的挺乐呵的，这游戏就是有局外养成的致命公司，玩了一晚上，给XD们一点有帮助的建议。  1、搅碎机只会给你钱和紫币，钱是去商店买道具的，紫币
+ 8. + [h3] 游戏的内容与玩法[/h3] 本作是关于整理商场的整理类游戏，支持多人联机，这是市真利超市里面的各种商品，最重要的是也有小细节做得不错，如果放错了货架，它会提醒你放错了是什么种类的货架。目前可以游玩3幅地图，通过整
+ 9. + [h1]喵喵：我也要拿起武器开始战斗吗？[/h1]  作为一款联机类怪猎的2D横版共斗游戏，《喵喵角斗场》以怪猎里面的猫猫被主人遗弃，然后又惨遭巨龙袭击被其他猫猫救下作为游戏的故事开场，讲述了一群被遗弃的猫
+10. + 非常快乐的游戏 能和朋友们体验愉快上班轻松打卡的美丽生活 游戏里面的小动物也很可爱哦 ！！！！
+11. + 退怪物潮和Boss，历经两次守家加两次Boss挑战后，第五天白天就可以撤离。和一些肉鸽刷宝游戏最不同的点也就在于此，本作的单局时间会很长，和朋友组队玩并且不到五就撤的情况下，一局随便玩上半小时。  [h2]丰富的装备与构筑[/h2] 局内最丰富的设计莫过于装备了，每件装备都带有权柄词
+12. - 整体画面一言难尽，能看的出来是新引擎制作，但是各种动作和交互很生硬，和朋友联机会出现主机看怪闪现到客机脸上，客机看到怪也闪现，开了加速器也联机不稳定。指引做的很生硬，很多细节是反直觉的，比如大多数生存建造的收集资源
+13. + 好暑假带小学的弟弟妹妹玩游戏，怪猎他们玩起来负担太大了，这一款他们反而更喜欢。省去了各种调查痕迹啥的。我感觉这游戏适合带一些玩游戏比较轻量的朋友玩。妹子，弟弟妹妹之类的。
+14. + 有中文 有成就  为何要采用抢先体验这种模式？ 《象棋王国》已具备完整游玩条件。学院模式、AI 对手、锦标赛、多人联机与成长系统均已完全实现。我选择以抢先体验形式发布，是因为我是一名独立开发者，无论独自测试多少次，都无法像真实玩家那样发现所有问题。游戏中难免
+15. - 坑人骗钱的游戏，完全不能联机的，怎么联机都没办法，想买的别买，浪费钱的
+
+##### fun / satisfying | english | 1681 matches (+ recommend, - not)
+ 1. - The game is a fun time. But i cannot recommend it due to all the technical issues and m
+ 2. + Fun sim game where the devs keep adding updates to keep it refreshing. H
+ 3. - ning is mostly fine, with different tools for different tasks and the satisfaction of seeing the dirt disappear and your percent climb, even if lo
+ 4. + really recommend it as part of a Movie Night feature or a straight up fun singleplayer experience but please take on board the request for Awar
+ 5. + Hilariously fun game.  Keeps it simple and straight forward.  It's basically Counter-
+ 6. + The game is pretty fun, but definitely challenging ngl i get the complaints about the lack o
+ 7. + bought this game on sale. it's really fun and has alot more to it than just running a restaurant. there is a st
+ 8. + he town feels really alive with all the NPCs, and there's quite a few fun items to interact and annoy your friends with. In co-op, everyone get
+ 9. + over.  Enjoyed it for a few hours, and that's that. Thanks for the fun!  6/10
+10. + This game is addictive and fun. Right now my biggest complaint is how important garum is 
+11. + A pretty good game if you’re looking to relax and have some free time. However, alongside the positives, the game 
+12. + I am having a lot of fun with the game, some of the reviews are from the game's earlier develo
+13. + /or 2, or Restore Your Island, then this might be a game you can have fun with. It isn't as good as Powerwash Simulator, but it's a fun enough 
+14. + tream to support and help me out when i was stuck overall the game is fun and graphics are clean like really clean runs super super well with a
+15. + Very fun. The gameplay loop is addictive. Love tinkering around with my silly 
+
+##### fun / satisfying | schinese | 836 matches (+ recommend, - not)
+ 1. + DEMO玩的挺上头的，对我来说这个游戏有些贵了所以没有第一时间买，后面整了一张减俩块钱的券还是拿下了。正式版和DEMO 没啥太大区别，就是我讨厌下雨天，天气的
+ 2. + 的味儿，马倩倩演技居然还进步了，陈漫那个魅魔老师人设简直犯规，根本顶不住。  剧情说是抓鬼谈恋爱，听着挺扯，但玩起来居然不违和，反而有点上头。有些地方尬是尬了点，但配上这阵容，谁还管逻辑啊，看得我全程姨母笑。最骚的是它还真有玩法，不是纯看剧——能学法术改选项，能刷好感度和情欲值，
+ 3. + 挺好玩的，就是后面自动化速度上来了之后，水渠传送的速度跟不上自动削皮机削皮的速度，导致好多土豆堵在外面，希望能加强一下水渠流速或者增加水渠宽度。
+ 4. + 好玩是好玩，但是有的物品占俩，有的占三，排列起来很难受。以及有的功能没啥卵用
+ 5. + 好出个生存模式，怪前期就逐渐压过来，好像亿万僵尸那样增加多一点塔防元素，或者类似星河战队那样，还有载具飞船之类的内容那更好，然后上太空打架更爽，总结是一个目前对比其他游戏还算可以一般般，但是未来可期的游戏
+ 6. - 不推荐｜半成品就拿出来卖，纯粹消耗玩家耐心  真的很难想象这是正式发售的游戏，而不是一个没做完的测试 Demo。题材和玩法构想明明很有趣，地精捣蛋搞破坏，本来约上朋友打算好好欢乐一把，结果实际游玩体验堪称灾难，各种低级问题扑面而来。  最离谱的就是**完全没有任何存档机制
+ 7. + 和狼牙棒的材料，到第二天结束的时候得攒够地精手套/背包/弹珠枪这三样武器的材料，然后前两天闯关多捡弹珠，保证至少有三颗，这玩意儿做武器克敌很爽，小型怪对准头两发就死，大型怪三发，还就可以捡来重复用。试玩的MOD正式版也可以用，但是模组开关那个会被覆盖，导致安的所有模组都无法关闭默认
+ 8. + 玩完之后莫名其妙知道了很多骨头的名称（？，打发时间还蛮好玩的
+ 9. + 一部吊足观众胃口的前提下，第二部的呈现并没有的更上一层楼。当然这部依旧保持与第一部精良的制作水准，包括服化道、演员选角、演技等等，还加了一些有趣的小玩法，都很用心。（点赞！！(≧◡≦) ♡）  ※  95作为主线剧情，内容多糖也多，见证了元照从女官-昭仪-皇后-称帝的成长全过程。（p
+10. + 这个恐龙骨架还挺好玩的，全是被动技能没有那种自动上架。不过九个恐龙都不一样我还是能忍受kkk。就是小骨头麻烦，然后也增加了一些其他的寻找小游戏。总体来说还是蛮有
+11. + tps://store.steampowered.com/curator/32969453/]✨大众点评鉴赏家✨[/url]，了解并体验更多好玩游戏[/quote]
+12. + 很累，玩了两个多小时感觉被榨干了，手忙脚乱忙的要死。倒垃圾.拖地.售票.清洁.维修.卖货.等等一大堆。说好玩也就那样。想当牛马的非常推荐
+13. + 体验的第一款收集马拉松游戏，不知道是不是积木这个设定存在额外加成，出乎意料地好玩。
+14. + 好玩是好玩 但是我的电脑在最后几层的时候死机重启了 我的存档损坏了 不知道怎么修复  /(ㄒoㄒ)/~~
+15. + 里面很多有趣的小细节，但是后期来的太快了
+
+##### more content / updates | english | 627 matches (+ recommend, - not)
+ 1. + [b]Early Access Review[/b]   [i]StarRupture[/i] is a good game that could become a ve
+ 2. +  because I respect the dev responding to feedback and with the latest update it is a much better fix, not perfect but I guess with the shelf sizes
+ 3. + ms, though a lot of them are for multiplayer and I'm strictly solo.   Update: The Dev has removed all duplicate items, and the new items are all w
+ 4. + other me, would love to work with the creators if they ever choose to update the solar mechanics. Otherwise wonderful game
+ 5. + colors etc. I think it has around 103 decoration items.  For being in early access it offers enough content to make me play it almost on a daily basis e
+ 6. + o much less polished than Satisfactory, even when Satisfactory was in early access. Yet, somehow, more addicting. I got turned off by all the wildlife,
+ 7. + ite that.  Otherwise the game is great and the devs are active with updates and replying to comments. Thank you for an awesome game! Would recomm
+ 8. + s see if the 2 people dev will actually continue and bring meaningful updates in the future.
+ 9. +  easy. As for the progression and upgrades, instead of useless filler updates, the game offers meaningful improvements that actually make sense. On
+10. - d the lack of disclosure surrounding AI , and also the game not being early access (it most certainly is).  The game quotes its use of AI as being solel
+11. - This game should be labeled early access, there's not a lot of content and my game would randomly crash about 
+12. +  few issues now but im certain this team is making a great game hence early access Give it the time of day and the love it deserves as im certain you wi
+13. + the amount of work the dev is putting in is simply admirable bro - an update every single day for the past 2 weeks shows incredible love for the g
+14. + This is Early Access, and we’re on day 2. Please read that again before you hit refund.  Y
+15. - ee the roadmap contains better controller support in Q3 an 4, so will update my review when things are better
+
+##### more content / updates | schinese | 415 matches (+ recommend, - not)
+ 1. - 4完美结局了来更新评价，演员大多很棒~~不少赏心悦目的镜头画面  但游戏的剧情各方面都非常糟糕，生硬的转折和矛盾的逻辑贯穿全局，少数选项未经打磨明显凑数，而很
+ 2. + 厦门的风景拍的不错，没有经济亲自去厦门，就当旅游宣传片了，虽然流程不长，但是整体故事节奏把握的不错，期待制作组的下一部作品
+ 3. + 新版本更新后中文字体有不少都缺失了。希望官方及时修复一下
+ 4. + 对我说的就是需要用远程武器射掉的孢子）[/spoiler]，但问题在于死的时候会丢失身上除了武器外的所有东西，包括远程武器所用到的箭矢（目前更新为背包道具内东西不会掉但身上的东西会掉）， 并且食物效果会全部消失，不好好吃完食水上去捡遗物约等于继续送死，这导致有些时候回收遗物会变得异常
+ 5. + 者跟玩家专注于游戏的可玩性开发上面（说的就是你，某4代正统续作，国际服收我735RMB国服再割我一次，天天搁那卡门我去好玩爱玩：））。 3、更新频率异常高，感觉游戏每天都在一步步完善并进化，每天登录看更新公告居然也让我感到愉悦，得益于开发者提供了一种更简洁、直观且高效的玩家反馈方式（
+ 6. + Steam 与 Discord 积极收集反馈、整理漏洞报告，吸纳新功能创意。  幸存者们，大家好： 《挖掘岛》抢先体验现已推出新热修复。本次更新基于大家的反馈，聚焦于多项重要的细节修复与易用性优化。感谢你们帮助我们打磨游戏。 热修复说明 篝火提示文本从 “能量不足” 改为 “无燃料”
+ 7. + 会不会有后续的怪物更新和难度更新？目前来看难度适中，手感也还行
+ 8. - 频甩过去，他们又说看不清，含糊其辞，能把你活活气死。所以说活该差评，就让那些人圈地自萌。而且最关键的是，我前面一次反馈时用的是英文界面，后面更新就修复了问题。而这次我后面的视频录制时没有改成英文界面，而是继续中文界面，录制上单一直在小龙处徘徊等到自己家里二塔掉了才离开小龙处的问题，就
+ 9. + 戏，游戏从发售至今的日均在线玩家仅有50人。  但俗话说得好，哀莫大于心死，悲莫过于无行，游戏的制作组杭州愚星科技开发能在这样的的情况下继续更新游戏，完善游戏内容，在国庆期间放出一波更新，并公布了后续的更新路线图。   本作国区售价68元，秋促八折后54.4元，我趁着秋促折扣入手了这
+10. + 还不错的游戏，但是内容太少，建议等打折。建议作者再补充点内容，然后出个无尽模式，无限削土豆
+11. + 只是现在版本内容略显单薄，怪物攻击模式比较固定，构筑虽然有一定深度，但很多时候最终还是走向同一种思路。能看出来制作组是在认真做内容，希望后续更新能够把游戏真正打磨成熟。
+12. + 区别。导致几乎所有能看到的高价值物品都是需要粉碎转换成货币，货币再变成战斗武器进行无尽循环。缺少对于高品质家具多样性的调整和趣味性。需要更多更新和地图还有家具道具以及各种功能性变化来完善内容。
+13. + 我是一名从Demo就开始深度体验的玩家。之前因“建筑支撑系统”严重影响第一人称下的建造体验而给出差评。2025年12月20日的更新后，我决定将评价改为好评： ---------------------- 1. 关键进步：官方回应了核心诉求 此次更新，新增了 “每两块地板
+14. - 初游玩的几小时内，完全的沉浸在了一个新奇的世界中，并享受到了前所未有的崭新乐趣。  可遗憾的是，尽管我个人十分喜欢《炼金工厂》的设计，并十分期待它的后续更新，但就目前版本的内容而言，我并不愿意将它推荐给我的朋友们。   [h2] 优点 [/h2]  ——生产端与销售端的有机结合—— 
+15. + 背景音乐和镜头画面完美互相搭配，氛围感瞬间烘托到位。人物性格刻画细腻真实，剧情选择自由度不错，通关之后依然十分期待解锁剩下的全部结局内容。
+
+##### price / worth it | english | 804 matches (+ recommend, - not)
+ 1. - es game made clear in the first twenty minutes of gameplay. Save your money.
+ 2. + sic is the boring ones found in other games which makes it feel a bit cheap, smaller items like tuna cans and shampoo bottles are waay too many. 
+ 3. + using your hand and a bag to put them in, but as you progress and get money and clear sections of the driving range, you can upgrade your "skills
+ 4. + ssible.  For me, at approximately 31 cents an hour (19h, just under $6 paid), it was literally a perfect Sort-em-up. Cheers, Devs!
+ 5. - dude use the money you made off of this game to pay real artists for the art you generat
+ 6. - experience with many ghost hunting games. Seriously, I wish I could I refund it but I've WASTED my entire time TRYING TO FIGURE OUT HOW TO DO ANYT
+ 7. + For a low price, it's a great game albeit very short as it is possible to complete an
+ 8. - ag and a mandatory bathroom break rather than being anything actually worth absorbing. I didn't time it but I swear one piece of paper goes on fo
+ 9. + ad faster movement speed and FOV slider up to 100 degrees. Definitely worth your money as they are continuing to add QOL enhancements to an alrea
+10. + aign" in a few sessions (less than 10 hours) but I still think it was worth the money.  It definitely goes into KSP territory with its trial & er
+11. + I figured I’d give the game a try and request a refund if it wasn't good enough. I wasn't around on Day 1 when all the serve
+12. + aluable entecine wise; e.g. i had a run where a radioactive plate was worth over 1000 entecine, but the ghost trap only yielded around 120 - the 
+13. + ing able to 100% all the achievements. Fun incremental upgrades game. Worth the money.
+14. - st enough. Buying and upgrading intermediate ones feels like waste of money * Few and strange building options. There are literally 3 vacuums, an
+15. + ate, farm or fish ! Also, you can share items from your inventory and money. Co-op is well designed.  Already a lot of fun, solo or with friends 
+
+##### price / worth it | schinese | 396 matches (+ recommend, - not)
+ 1. - 在创作中鉴证要有足够的文化知识储备……要不然提出问题，要不然抓住矛盾给出意见方法，游戏体验不完整，连输出的观点也不完整，推广倒是买了不少。不值得这个价。
+ 2. + 《夏日恋旅》融合厦门实景与真人表演，剧情多分支，情感互动深刻，电影级画质带你沉浸体验夏日风情与人文故事，是一款值得入手的好游戏，快来试试吧。
+ 3. + 的方向发展，虽然有点理想化，但又何尝不是不是体验梦一般的恋爱。 至于缺点方面，目前就感受到一点，就是男主配音还需要精进，不过转头看到十几块的价格，瞬间感觉票价值了！ [quote] [b]欢迎关注 →→→→→| [url=https://store.steampowered.com/
+ 4. - 先说一句实话：《水上乐园模拟器》的性价比其实不低，几十块钱能玩到一个内容还算丰富的模拟经营游戏，前期确实挺有意思。  但我还是要给不推荐，原因很简单：一个严重的经济漏洞，直接毁
+ 5. + 3000多件物资，我目前才整理到一半，感觉还能玩很久，性价比可以。
+ 6. + 性价比特别高
+ 7. + 适合用于消磨时间 希望后续能出新地图和更多新武器 当然了AK枪族找不同这种就算了 现在游戏里三种AK/M4和416的区别程度就正好 是很值得一玩的游戏
+ 8. + 0%我们就只给你发个非常丑的勋章。  [h1] 规则简介 [/h1] (2026-12-3) 拿钱修炮塔 安全区不刷怪，但是安全区围墙出奇的贵 特殊建筑附近有相当激进的加成 僵尸刷新位置完全随机 僵尸刷新后不少安全区外的岗哨及支援技能都不能立刻投入使用，要先冷却 平民只有见到危险才
+ 9. - 取。目前除了几项基础资源以外，包括铁块和宝石矿这类高级资源在地图上的资源点都不可再生，当然可以靠反复刷boss来单次获得一些金属锭，但效率和性价比太低，而且铁矿这类资源用量还很大，尤其是目前EA后期要刷装备词条的情况下，建议增加入手渠道或者给一些特定的会反复刷新资源的区域。地下城和人力
+10. + 量的游戏的开发经验还不够导致现阶段游玩体验不尽人意，如果你是一名对吸血鬼题材感兴趣或者是对“RPG➕经营建筑”玩法感兴趣的玩家，本作还是相当值得购入的。 游戏的CG，建模，动作美术UI其实都不差，刚开头笔者甚至还幻视了一下《巫师3》但是令笔者不解的是为何CG中看起来高冷帅气的吸血鬼
+11. - 系统算是比较方便的，各种工作台可以共享一个箱子，自动制作完东西会自动放到箱子里面，不需要拿材料跑来跑去；而且箱子的空间可以无限升级，材料也不贵，合成系统的体验算是比较好的； 除此之外的其它内容感觉都平平无奇；初始岛很大但其实并没有什么内容；发电机那一些建筑可以升级但完全不实用； 再
+12. + 》老玩家，整体框架完全对标怪猎：4人联机讨伐BOSS、六种武器分支、刷素材打造装备，软萌卡通猫咪画风也很讨喜，定价29.7元，作为独立小游戏性价比不算高，也不算坑，支持国产小团队完全没问题。   先说能看到的优点： 1. 框架完整，近战武器手感尚可，太刀、大剑、双刀都复刻了怪猎经典操作
+13. - 时。早期火山区域没开放，但是游戏内容也足够爽玩很久了，后面demo更新重开新档，和朋友试试联机又玩了挺久的。  EA一发售我就入了，首先值得肯定的是，中文已经比起之前优化了很多，很亲切。帧率问题单人好像不是很严重，但是多人玩起来我觉得是有掉帧的，而且网络情况好像也不是非常稳定，我
+14. + 内容虽然有点少但是毕竟刚出嘛，现有内容也是值得一玩的。前期别跑酷，传送的时候怪打你也会被打死的 
+15. - 不推荐已退款并且觉得很难玩，男方女方包括老板都有病。当老板讽刺客户你这个公司居然没倒闭？选项约等于没有选项，游戏简介纯纯诈骗，给到一个拉完了
+
+##### repetitive / grind | english | 426 matches (+ recommend, - not)
+ 1. + e of being attacked or the need to deal with raiders.   Yeah, it gets repetitive, and without those threats, there is precious little else to do  b
+ 2. + jective, providing a satisfying sense of accomplishment. However, the repetitive nature of these interactions means that enjoyment depends heavily 
+ 3. - just to not starve, really?  Overall, It's not hard, it's just really tedious to the point of being unfun.
+ 4. + antasy plays well.  Getting info about the best possible minions gets repetitive and annoying fast though. But totally ok, considering the budget a
+ 5. + t quite like that, but I get why they said it.  Old school vibe, very grindy but in a sit back and chill way, not where you feel like you have to
+ 6. + If you love grinding, this game is perfect for you. There's tons of meta-progression: p
+ 7. - Not what I expected game-play wise. Way less satisfying and more grindy.
+ 8. -  masks trying to put a single one on an armor stand randomly as I was grinding out the armor achievement (I did not find them on the ground or an
+ 9. - stly, it was fine at first. But as we kept playing, it quickly became repetitive and boring.  Everything constantly got cluttered, but there was re
+10. - The game is more of a grind than fun. The balance is off, takes way too long to unlock things. Pr
+11. + r-fantasy. But the answer is not definite, due to a weaker third act, repetition, and excess brevity.  Re2 starts with a parody of The Matrix. Af
+12. -  the amount you have to sort is lacking. You are sorting a lot of the same things, just putting them on different shelves (i.e those flipping food bow
+13. +  variety and different challenges can help make the game not feel too repetitive. I imagine after going through all the difficulties it may get rep
+14. + ther Sim-Slop out there. I find these simulators to be fairly hollow, repetitive, and lack an amount of customization I crave in games.   Waterpark
+15. - searchable point of interest is guarded by waves of (largely easy and boring) insect enemies.  In addition, this isn't really a numbers game. Pro
+
+##### repetitive / grind | schinese | 306 matches (+ recommend, - not)
+ 1. - 游戏内容极其枯燥，主线剧情不如让AI来写，游戏联机优化一坨答辩，装备系统可有可无；最搞笑的是战斗系统，只有左键和shift，非常不推荐！
+ 2. + 细节到位，值得一试 但游戏后期重复
+ 3. + 好玩很肝
+ 4. + 的就是内容有点单一，可以多加点角色加点剧情啥的，也许可以再加点配送的，自己和同事轮着配送快递啥的，基本玩法挺好的了，内容太少后期就容易同质化无聊。喵喵岛之后开的几个岛屿也可以加点和快递有关的，期待之后的更新，全成就了，等更新再重新玩一遍嘿嘿。
+ 5. + 比赛BRO vs DK：35分钟只有3个头比赛，这场比赛一倍速一分钟不能跳过去看一遍。 你就能明白能让你红温的ai远远大于两个没有失误的ai无聊到让人犯困的比赛了 
+ 6. + 够无聊 打发时间必备
+ 7. + 主线才能解锁（当然，升级进度会比主线任务要求快一截）。  二是地区区分不大。夜晚只有固定的两个袭击事件，第一次见还有点感觉，后面就只觉得无聊了——这个很致命，希望能更多拓展。  最后，谁不希望在夕阳下一边钓鱼一边看远处的深潜者后空翻呢。
+ 8. + 符合定价的小品游戏，如果有和你一样无聊的朋友一起玩体验还能翻倍（ 
+ 9. + 游戏完美满足了80后想回味下传奇，但是又不想玩充钱私服的愿望，玩了试玩版和正式版，其他都挺好，就提亮点建议： ①没有背景音乐，感觉有点单调； ②道士的高阶召唤，能不能换个造型，真心好丑，而且和游戏有点不搭，感觉更像科幻游戏里的机器人
+10. - 直接忙死，其他人在旁边干看着，这不是纯纯坐牢是什么，而且多人位和单人位是一样的，那我买多人位干嘛。而且后面不断的解锁新东西，你不靠老实赚钱很枯燥吧.jpg这一条路根本维持不了新东西解锁的开支，后面要啥更新好能修复联机问题再改回来
+11. + ）。就是技能不太均衡，有些都没有开的必要，有些又过于好使，我对自动抓取有过度依赖，一进入冷静期注意力就开始不集中跑去刷手机了（。 部分货品重复度太高了点，有的特别迷你的凑一堆，有的一种东西能摆满三块地方。
+12. - 包又太小；同类亮高技能太难用，因为东西太多了根本看不清，我只能让架子挡住透过架子去看才明显； 能玩这么久我也佩服我自己，不过我是因为实在太无聊了，如果后期还能更新是最好，没有更新的话建议有别的选择还是玩别的吧
+13. + 总体来说挺好玩的，烤面包和披萨非常治愈，但是内容有点少，后期基本都是重复的工作，希望后续更新可以增加内容。
+14. + 牛逼 特别肝 别玩
+15. + 很有意思的小游戏，用来打发时间造点船斗蛐蛐还是可以的，就是这种单方块放置造大船肝度很高而且自由度较低，其他的除了优化稍微差一点就没啥毛病了
+
+##### short / length | english | 236 matches (+ recommend, - not)
+ 1. +  small things to correct but the developer is doing so much in such a short time that the game will be soon perfekt, The TV System is just crazy 
+ 2. + monument to himself that would have made even the pharaohs jealous. A short but entertaining game that's well worth its price and would probably 
+ 3. + till enjoyable as is. Mainly the Castle building aspect. The story is short and the features are lacking. I beat the game quickly and easily, you
+ 4. + while one, and ending with 42000 coins unneeded. Good one. Go for it, short or long term project.
+ 5. + and dumping into your garage, again and again and again.  The first 5 hours of gameplay are really fun, unfortunately the content dries up after that. For $9
+ 6. - played the demo and was excited for the full release. Its only been a short time since the release so take my review from that aspect. I can't re
+ 7. + of work into making this a solid experience. The game is a little bit short at the present but its also early access. I do highly recommend getti
+ 8. -  a serious overhaul, starting with its story development. Even in the short time I played, I was immediately aware of what was missing—from the l
+ 9. - ly recommend it in its current state.  This isn't a review based on a short playthrough or a bad first impression. I've spent a significant amoun
+10. + to me. Yes you can click on things, but with most rounds being really short, it probably shouldn't be such a manual exercise to just understand i
+11. - Too short for the asking price and the main aspect of peeling the potatos stops
+12. + Its very fun, just extremely short. The map is tiny so youll get at most 2-3 sessions playing the campai
+13. - Very short. Choices have no impact. No branching paths at all. Effectively just 
+14. + Fun little short game, about 5 hours of gameplay currently. It does get repetitive but
+15. + stigating, looking for secrets etc.). My ending and credit was rather short and unsatisfying. A game like this deserves a bit more sophisticated 
+
+##### short / length | schinese | 253 matches (+ recommend, - not)
+ 1. + 五个小时通关 这个是我第一次玩这样的游戏 而且玩完了，我是没想过会玩完的 但是音乐和我慢慢的拼装骨头 真的很休闲 很放松 ，期待DLC 赞👍
+ 2. + 下脚观察半天了！（苔狐就算了，那不妥妥的袋鼠近亲么！），反正整个星球处处都极具特色！更为难得的是，有这么好的美术水准，游戏的优化竟然还很好，几个小时玩下来竟然没有卡顿和跳出之类的情况出现！这点就真的值得点个赞的！  [h1]一切归零重来的天灾[/h1] 游戏区别于其他开放世界生存探索建造
+ 3. + 第一个评测吗，哈哈哈，简单玩了一下，感觉UI真不错 等我通关了回来重新写个测评
+ 4. + 好玩！！一个人16.8小时通关，这个游戏好就好在成就通关一次就能拿全，不用反复打 就是最后一关的小东西太多了很容易漏掉而且有bug，它会卡在地里，不用技能看不见（只在最后
+ 5. - 看了一条评论说的很对 如果你觉得demo刚刚好 就不要购买本体了 本体我现在通关之后给我的正反馈还没我上班高 太他妈累了。引导做的奇差无比，影响游戏性的bug更是不在少数，积累游戏经验和时长不能让你玩的更爽，最后神人剧情
+ 6. + 单人十五小时终于通关了！！！！！！！！！ 超级好玩的整理类，没有过分枯燥的同时也不会特别轻易地通关，物品精细度也很好，只不过超市物品重复性也挺高的，但是瑕不掩
+ 7. - 单人还是联机，只要闪退、掉线、意外切出去关掉游戏，本局所有进度直接灰飞烟灭。辛辛苦苦打半个多小时，解开一堆机关，搬运一大堆任务物品，眼看就要通关，游戏直接闪退，所有付出直接清零，逼迫你从头再来一遍完整关卡。  这还不是偶发情况，游戏本身就极其容易崩溃，联机的时候网络稍微波动一下直
+ 8. +  超难的题材 历史名画 古典乐 有提示但是很有局限性 加了一些巧妙的易用性设计 比如对准后可以看描线颜色判断区域位置是否正确 是否需要旋转 通关后还能解锁3种挑战模式 +1 有中文 有成就 翻译的不完全 希望继续优化
+ 9. + 全成就达成（67/1000）立志这辈子达成1000个steam游戏全成就的男人！  我玩了一小时才知道原来还可以学技能，之前有个图书馆的游戏跟这个挺像，但他那个成就还要打两遍就没玩，后来选择了这个感觉也比纯图书要好，因为不同种类的物品差
+10. - 打瘦长鬼影降临(2015)矿坑瘦叔+代理人都没能让我玩的如此反胃恶心，我感觉都是硬凹出来的难度有必要吗这  附3（剧透）：[spoiler]通关游戏了，没想到最终boss居然就是红面具刀哥，所以我之前一直跟一个boss性能的家伙玩捉迷藏 因为有了跟刀哥周旋的经验，我轻松打败了他，然而
+11. + 后期随着东西越多操作越复杂的问题也能很好的缓解。一个模拟经营游戏不能自己决定卖哪些东西很不合理对吧？  本来一开始我晕3d的问题很严重只能玩一小时差不多，以为制作组不会改的，没想到后来居然更新了视距解决了一部分晕3d的问题。并且很多手感方面的东西能看到制作组一直在优化，面条的软硬度和种
+12. - 神人制作组 人少了根本做不到通关很多 游戏太过粗糙根本值不到这个价格 人物到处是穿模杀  除了可以smoke 和其他搞怪没有一点卖点
+13. - 【当前版本不推荐，但潜力巨大——一个113小时玩家的深度反馈】  游戏时长：113小时 评价：不推荐（当前版本）  ---  先说优点： 炎浪机制非常有创意，自动化的底子扎实，虚幻5的画面也很棒。如果优化到位，这绝
+14. - 游戏玩法还是可以的，但是科技树和生产效率与目标难度完全不匹配，尤其考虑到这是一款多人游戏（除非你真的想自己扫干净整个月球），通关几乎不可能，至少不如玩过所有内容后直接去玩其他合作游戏。相比之下传送带只有一种速度之类的问题甚至都无关紧要了。说白了这个价格也根本撑不起所需
+15. + 机器人越多算力越大，清扫越快。也就是他并不会模拟所有机器人的行动，机器人不用到指定位置也能清扫该区域。 4、升级内容太少，目前看来唯一有可能通关的方法就是堆大量的机器人，但是机器人没有升级选项。 5、通关之后地球被炸了。
+
+##### story / acting | english | 389 matches (+ recommend, - not)
+ 1. + ear or two of work.  Early Access Criticisms - Sound design and voice acting are complete BUTT. It's hard to tell whether or not the dialog is eve
+ 2. + I was just trying to play through the story normally, then Vivi started relying on me and suddenly my protective 
+ 3. - rks that will change your life, and you choose to play a game with no story, no dev that care about you, nothing that makes you a better person, 
+ 4. + English translation is garbage, story is kinda boring and there is almost no romance ending at all, I was g
+ 5. - es of dialogue if you complete things too fast and so a good chunk of story can be missed as a result. (I missed the letter she left after the fi
+ 6. -  and there isn't enough variety to keep the experience engaging.  The ending is especially anticlimactic. After spending the entire game working t
+ 7. - I read the reviews about there being bad voice acting and the positive reviews being bought and I was like No way there pro
+ 8. - the plot is terribly bad, the voice over is terrible as well  but the actres
+ 9. +  the end and still can resume the game. At least make it to where the ending part is at a certain level, before it's unlocked on the dark shop. Ov
+10. + Qian’s little acting details are so good. A look, a pause, a tiny expression… she can sell
+11. + . You can focus in on any specific player, and see overtime how their story begins to evolve the deeper into a season you get.  My jungler, Brky,
+12. + ther than that well worth the price and on learning there is a second ending I am ready for another run.
+13. + a shallow one dimensional theme that encapsulates every aspect of the story. We get it. Move on.   Research feels empty. No benefit to researchin
+14. -  errand. Need a new rod, tackle, fish, or another item to advance the story? Expect a multi-hour grind. Uh oh! Barnacles have slowed your boat? H
+15. + ity :-)  Combat is fine and mostly satisfying, world is lovely, voice-acting okay, the vampire-power-fantasy plays well.  Getting info about the b
+
+##### story / acting | schinese | 597 matches (+ recommend, - not)
+ 1. + 整的土豆之间的这段爽的时间好像有点短？刚开始自动化，流水线还未成型的阶段反而比手削土豆的过程感觉更坐牢一些（只是个人感觉）。可以不用带脑子看剧情，反正削土豆好玩
+ 2. + 的。 当今国内版本还真是这样的，虽然正常女性仍然存在，但是确实在日渐稀少，尤其能等到大龄走进相亲市场的，更是奇形怪状。 算了不谈了，纵然各位女主长的都很好看，但应该还是玩的十分难受。 
+ 3. - 色为什么还要出所谓的支线伤李泰粉丝的心？是不是既想赚这份钱又想不被骂脱离历史，那你们媚娘篇出那种感情线干嘛呢？甚至到最后还要拉出一个路人提醒女主去过主线任务是吗？你们让我觉得这份钱白花了，我还以为李泰是为了逃离皇宫设计的假死，你们画蛇添足的让女主中剧毒，让女主去算计李泰，甚至最后还要
+ 4. + 应该叫学习2才对。说说好的地方，本作在在法术方面确实下了不少小巧思，例如法术可以改变选项，还有读心术是真能读心，也算了在影游选项的小创新了。剧情上面也是非常轻松搞笑，剧情的完整性也完整了不少。做得不好的方面剧情和学习比恋爱感还是弱了，大部分的女主都没啥感情上的递进。部分游戏的场景连接
+ 5. - 要不是现在没法退款了，我不会继续玩下去，第三章开始 这个顾樱（反正就是这个开头的导演），上来就拿鼻孔看人，整容整得令人发指，同时前两章剧情真的要吐槽 1. 你大师班 上来就6个人，其中两个淘汰掉，同时这么神秘的大师班，可以私下跟任何人接触，这是在开玩笑吗？其他同学，其他同学不
+ 6. + 女主颜值高，剧情完整合理，布景道具用心，不是粗制滥造的产品，值得一玩
+ 7. - 剧情方面看得出来编剧有一些新意, 然而能力不足最后还是落入俗套. 而彩礼桥段更是把我恶心到了, 主角心甘情愿掏空几十万存款给游戏角色当彩礼, 编
+ 8. + 四个女主都很漂亮，最喜欢乐彤，玩完之后有种怅然若失的感觉，果然，生活在阴暗里的老鼠最享受不了这种阳光，哎..
+ 9. + 不得不说文本量还可以，一条线到头。角色选的也有点说法，确实好看。申请加入后宫线，唯一后宫线好像是坏结局，太可惜了。(bushi)
+10. + 只有两位女演员，游戏价格呢 19.8 又是经典的20块钱。还是那句话 如果价格30块钱 我一般什么都不说，但是20块钱看俩身材不错的妹子，嗯~还不错嘛~~
+11. - 都不知道这么多好评究竟是谁刷的 先聊游戏剧情，剪辑乱七八糟，剧情转场莫名其妙的一点连贯性都没有，楼师傅莫名其妙成了鬼王，然后莫名其妙就被打败了，角色和角色之间的感情生硬，不是因为演员请
+12. + 游戏一般，当作厦门的旅游宣传片还行，两位女主也贡献了一些福利，打完结局懒得打全成就了，就这样吧
+13. + 游戏里面的女性角色风格非常多样。而且这也是我见到的展现最完整的打破第四面墙的设定了。开出来最终的那个结局才知道制作组有多用心的设计这款游戏。
+14. + 画质高，剧情好，玩法多，养成要素多，可玩性高，但很少有多女主同框的画面有点可惜，终章内容有点少，结局都有点仓促。个人喜欢维多利亚和晓琪，两个角色的设定和
+15. + 马程序员余乐在“彗星？”影响下，意外穿越进自己曾经玩过的恋爱游戏《有爱》，但这个虚拟世界将在七天后永久关服！为了避免与游戏世界一同沉寂消失，男主必须在期限内获得游戏内某位女性角色的真心、向“游戏世界中的女警”证明自己的确是个真人，争分夺秒面对关服危机、返回现实。  [h2] 剧情：千

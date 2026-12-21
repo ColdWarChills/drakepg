@@ -1,0 +1,154 @@
+{
+  "id": "2026-12-21_0011_a-critic-s-review-and-tonight-s-fixes",
+  "at": "2026-12-21T00:11:33",
+  "job": "mask-climb-critic",
+  "kind": "decision",
+  "title": "A critic's review, and tonight's fixes",
+  "line": "Both reviewers say the same thing in different words: it looks unlike anything else, and it runs out of new things after a few wins. Tonight's fixes go at the second part; the big ones (boss moves, languages, more masks) are days, not hours. Full files: docs/research/2026-12-21_critic.",
+  "state": "provisional",
+  "table": {
+    "columns": [
+      "Finding",
+      "Evidence",
+      "Fix",
+      "When"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-21_0011_a-critic-s-review-and-tonight-s-fixes#the-same-three-upgrade-cards-every-time",
+        "cells": [
+          "The same three upgrade cards every time",
+          "The code offers only the next level of the three worn masks; sellers print 30 to 160 cards",
+          "Cards drawn from a pool",
+          "Tonight"
+        ]
+      },
+      {
+        "id": "2026-12-21_0011_a-critic-s-review-and-tonight-s-fixes#deeper-climbs-are-only-bigger-numbers",
+        "cells": [
+          "Deeper climbs are only bigger numbers",
+          "+30% monster health a step, 3.7 times at depth 10",
+          "Armoured monsters a single only lifts and a pair breaks; health +15% a step",
+          "Tonight"
+        ]
+      },
+      {
+        "id": "2026-12-21_0011_a-critic-s-review-and-tonight-s-fixes#two-upgrades-costs-8-ink",
+        "cells": [
+          "Two upgrades costs 8 ink",
+          "The strongest buy is the cheapest",
+          "Priced like a mastery step",
+          "Tonight"
+        ]
+      },
+      {
+        "id": "2026-12-21_0011_a-critic-s-review-and-tonight-s-fixes#monsters-bunch-on-one-side",
+        "cells": [
+          "Monsters bunch on one side",
+          "Climb 1's picture: the left half is empty (both reviewers, and your own note)",
+          "Waves spread round the ring",
+          "Tonight"
+        ]
+      },
+      {
+        "id": "2026-12-21_0011_a-critic-s-review-and-tonight-s-fixes#words-pile-up-over-monsters",
+        "cells": [
+          "Words pile up over monsters",
+          "Frozen, Thorns 6 and Chill on top of each other",
+          "Icons, no words",
+          "Tonight"
+        ]
+      },
+      {
+        "id": "2026-12-21_0011_a-critic-s-review-and-tonight-s-fixes#the-best-piece-size-is-easy-to-miss",
+        "cells": [
+          "The best piece size is easy to miss",
+          "The gold line is thin; the chips are coloured by job with no icon",
+          "A plain gold seal; a job icon on the chip",
+          "Tonight"
+        ]
+      },
+      {
+        "id": "2026-12-21_0011_a-critic-s-review-and-tonight-s-fixes#the-end-screen-is-a-sentence-and-a-jargo",
+        "cells": [
+          "The end screen is a sentence and a jargon line",
+          "12 smashes, 7 reversals; a paragraph under the new mask",
+          "Picture and chips, an ink bar toward the next buy",
+          "Tonight"
+        ]
+      },
+      {
+        "id": "2026-12-21_0011_a-critic-s-review-and-tonight-s-fixes#a-still-of-the-fight-looks-static",
+        "cells": [
+          "A still of the fight looks static",
+          "Gemini: the hero stands in one pose",
+          "He moves with a cast",
+          "Tonight"
+        ]
+      },
+      {
+        "id": "2026-12-21_0011_a-critic-s-review-and-tonight-s-fixes#no-music",
+        "cells": [
+          "No music",
+          "The game has none",
+          "Being composed",
+          "Tonight"
+        ]
+      },
+      {
+        "id": "2026-12-21_0011_a-critic-s-review-and-tonight-s-fixes#bosses-are-bigger-monsters",
+        "cells": [
+          "Bosses are bigger monsters",
+          "No boss rule anywhere in the code",
+          "One move per boss",
+          "Later, days"
+        ]
+      },
+      {
+        "id": "2026-12-21_0011_a-critic-s-review-and-tonight-s-fixes#monsters-only-walk-up-and-swing",
+        "cells": [
+          "Monsters only walk up and swing",
+          "One attacker at a time; six kinds charge",
+          "A caster to interrupt, two attackers at once",
+          "Later"
+        ]
+      },
+      {
+        "id": "2026-12-21_0011_a-critic-s-review-and-tonight-s-fixes#english-only",
+        "cells": [
+          "English only",
+          "Simplified Chinese: 15 of 15 self-published sellers against 16 of 30",
+          "Chinese and about nine languages",
+          "Later, days"
+        ]
+      },
+      {
+        "id": "2026-12-21_0011_a-critic-s-review-and-tonight-s-fixes#thin-next-to-the-sellers",
+        "cells": [
+          "Thin next to the sellers",
+          "10 masks, 30 upgrade lines, no items, against 20 characters and 30 to 160 cards; everything seen in about an hour (not timed) against 12 hours played",
+          "More masks and cards, an endless climb",
+          "Later"
+        ]
+      },
+      {
+        "id": "2026-12-21_0011_a-critic-s-review-and-tonight-s-fixes#block-tiles-are-loud-next-to-the-paint",
+        "cells": [
+          "Block tiles are loud next to the paint",
+          "Gemini: flat bright colours under watercolour",
+          "Not changed before you have seen them",
+          "Yours"
+        ]
+      },
+      {
+        "id": "2026-12-21_0011_a-critic-s-review-and-tonight-s-fixes#mixed-drawing-styles",
+        "cells": [
+          "Mixed drawing styles",
+          "Gemini: the hero, cute puffballs, a gritty boar and a plain heron look like different games",
+          "Not changed before you have seen them",
+          "Yours"
+        ]
+      }
+    ]
+  }
+}

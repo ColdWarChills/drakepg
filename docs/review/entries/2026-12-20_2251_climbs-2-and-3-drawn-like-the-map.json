@@ -1,0 +1,27 @@
+{
+  "id": "2026-12-20_2251_climbs-2-and-3-drawn-like-the-map",
+  "at": "2026-12-20T22:51:33",
+  "job": "mask-climb-art-2",
+  "kind": "visuals",
+  "title": "Climbs 2 and 3 drawn like the map",
+  "line": "All three climbs now look like one set and the monsters stand out from their paint. The hero came out paler than the monsters, a green toad still sits on the green climb, and the block row at the bottom is now the odd one out.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-20_2251_climbs-2-and-3-drawn-like-the-map/fight_c3.jpg",
+      "label": "Climb 3, a fight"
+    },
+    {
+      "src": "2026-12-20_2251_climbs-2-and-3-drawn-like-the-map/lineup_c3.jpg",
+      "label": "Climb 3, monsters and bosses"
+    },
+    {
+      "src": "2026-12-20_2251_climbs-2-and-3-drawn-like-the-map/lineup_c2.jpg",
+      "label": "Climb 2, monsters and bosses"
+    },
+    {
+      "src": "2026-12-20_2251_climbs-2-and-3-drawn-like-the-map/room_hero.jpg",
+      "label": "The hero and the Storm mask"
+    }
+  ]
+}

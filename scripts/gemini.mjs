@@ -31,7 +31,8 @@
 // - look: the pictures' folders go in --add-dir and their absolute paths in the message (like image --ref, so they
 //   carry the Windows user folder); Gemini may use tools only to view them. Send 1280x720 JPGs, numbered in the brief.
 // - Only Gemini models: agy also serves Claude and GPT ones, so any id not starting with gemini- is refused.
-//   Carbon stalled with no answer three times (2026-11-26).
+//   Carbon stalled with no answer three times (2026-11-26); `gemini-4-carbon-high` answered a look at six pictures in
+//   300 s on 2026-12-21, and the designer asked for it that day ("use carbon high"): pass it with --model.
 // - Size: agy cuts a message off after about 191,000 bytes and Gemini only sees the start (500,000 sent: "truncated
 //   308613 bytes"; 182,000 arrived whole, 2026-11-28). So MAX_MESSAGE is 180,000 bytes: review splits by file into
 //   several runs above it, and ask/tips refuse. One file's diff over FILE_CAP is left out and named (golden.json is a
@@ -219,7 +220,8 @@ function send({ message, out, name, addDirs = [] }) {
   mkdirSync(logDir, { recursive: true });
   const log = insideRepo(out) ? path.join(logDir, `${stamp()}-${name}.agy_log.txt`) : file('agy_log.txt');
   // An xhigh model thinks longer than the 300 s of ask: a 5 KB design brief timed out at 304 s on 2026-12-17.
-  const timeout = /xhigh/.test(model) ? Math.max(DEFAULTS[cmd].timeout, 900) : DEFAULTS[cmd].timeout;
+  // Carbon at high took 300 s for a look at six pictures (2026-12-21), the whole of ask's cap.
+  const timeout = /xhigh|carbon/.test(model) ? Math.max(DEFAULTS[cmd].timeout, 900) : DEFAULTS[cmd].timeout;
   const args = ['--model', model, '--sandbox', '--output-format', 'json', '--print-timeout', `${timeout}s`, '--log-file', log];
   for (const d of addDirs) args.push('--add-dir', d);
   rmSync(log, { force: true });

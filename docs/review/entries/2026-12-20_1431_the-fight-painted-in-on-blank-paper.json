@@ -1,0 +1,35 @@
+{
+  "id": "2026-12-20_1431_the-fight-painted-in-on-blank-paper",
+  "at": "2026-12-20T14:31:30",
+  "job": "new ways to show the fight: step 2",
+  "kind": "visuals",
+  "title": "The fight painted in on blank paper",
+  "line": "Press Play in the mask-climb Unity; F5 (or the Paper button) flips between the paper and the old dark stage, F1 to F4 change the view.\n\nThe idea works: the stage brushes in around him and the monsters, and hits leave paint that stays. It is not at your reference yet: the paint edge looks like cut shards in one flat brown, damage numbers are hard to read on gold, and ink blots look like dirt. A second round on exactly those is running.\n\nThe dark block row under the cream page is untouched.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-20_1431_the-fight-painted-in-on-blank-paper/ring_hit.jpg",
+      "label": "All around, mid-fight"
+    },
+    {
+      "src": "2026-12-20_1431_the-fight-painted-in-on-blank-paper/side_late.jpg",
+      "label": "Side, late in a floor"
+    },
+    {
+      "src": "2026-12-20_1431_the-fight-painted-in-on-blank-paper/road_late.jpg",
+      "label": "Road, late in a floor"
+    },
+    {
+      "src": "2026-12-20_1431_the-fight-painted-in-on-blank-paper/up_late.jpg",
+      "label": "Upward, late in a floor"
+    },
+    {
+      "src": "2026-12-20_1431_the-fight-painted-in-on-blank-paper/side_early.jpg",
+      "label": "Side, the first second"
+    },
+    {
+      "src": "2026-12-20_1431_the-fight-painted-in-on-blank-paper/side.jpg",
+      "label": "Before: the dark stage"
+    }
+  ]
+}

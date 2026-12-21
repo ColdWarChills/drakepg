@@ -1,0 +1,27 @@
+{
+  "id": "2026-12-21_1718_the-masks-room-without-the-hero",
+  "at": "2026-12-21T17:18:52",
+  "job": "mask-climb-room",
+  "kind": "visuals",
+  "title": "The masks room without the hero",
+  "line": "Clearer than before: prices on the stands, one card per mask, and the row of three can be reordered. Weak: the row's masks are small in the big room, and the masks still jump on the way into a side-view climb.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-21_1718_the-masks-room-without-the-hero/1_room_rest.jpg",
+      "label": "The room at rest"
+    },
+    {
+      "src": "2026-12-21_1718_the-masks-room-without-the-hero/2_forsale_card.jpg",
+      "label": "A mask for sale"
+    },
+    {
+      "src": "2026-12-21_1718_the-masks-room-without-the-hero/3_place_pick.jpg",
+      "label": "Choosing a place in the row"
+    },
+    {
+      "src": "2026-12-21_1718_the-masks-room-without-the-hero/note3.jpg",
+      "label": "Before (his note)"
+    }
+  ]
+}

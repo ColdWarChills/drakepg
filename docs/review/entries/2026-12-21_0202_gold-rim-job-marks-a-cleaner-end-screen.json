@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-21_0202_gold-rim-job-marks-a-cleaner-end-screen",
+  "at": "2026-12-21T02:02:38",
+  "job": "mask-climb-review-fixes",
+  "kind": "visuals",
+  "title": "Gold rim, job marks, a cleaner end screen",
+  "line": "The gold triple jumps out of the row now, and the end screen reads without reading. Monsters come from left and right, not from above: the masks take the top. The ink bar was only seen full, since after a first win everything next is affordable.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-21_0202_gold-rim-job-marks-a-cleaner-end-screen/row.jpg",
+      "label": "The row, chips and slow meter"
+    },
+    {
+      "src": "2026-12-21_0202_gold-rim-job-marks-a-cleaner-end-screen/cards.jpg",
+      "label": "Cards"
+    },
+    {
+      "src": "2026-12-21_0202_gold-rim-job-marks-a-cleaner-end-screen/end.jpg",
+      "label": "The end of a won climb"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-19_1619_each-mask-has-its-own-health",
+  "at": "2026-12-19T16:19:16",
+  "job": "mask-climb",
+  "kind": "visuals",
+  "title": "Each mask has its own health",
+  "line": "Monsters now hit the masks: each mask has a green bar, and a red ring closes on the mask a monster is about to hit. A broken mask goes grey with a tear, and its blocks fall out of the row until the next floor; all three broken loses. A hit that breaks a mask carries the rest into the next one, which is what keeps the climb as hard as before (plain player 66%, mashers 0%). Masks are bigger and the hero stands behind them. Weak spot: a charging monster covers the bottom mask for a moment.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-19_1619_each-mask-has-its-own-health/sheet.jpg",
+      "label": "The ring on the aimed mask, a break, the grey cracked mask, a block"
+    },
+    {
+      "src": "2026-12-19_1619_each-mask-has-its-own-health/carry.jpg",
+      "label": "One swing breaks two masks and hits the third"
+    },
+    {
+      "src": "2026-12-19_1619_each-mask-has-its-own-health/guard_crop.jpg",
+      "label": "The guard in front of all three masks"
+    }
+  ]
+}

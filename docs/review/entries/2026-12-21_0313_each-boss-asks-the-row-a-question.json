@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-21_0313_each-boss-asks-the-row-a-question",
+  "at": "2026-12-21T03:13:40",
+  "job": "mask-climb-boss-moves",
+  "kind": "skills",
+  "title": "Each boss asks the row a question",
+  "line": "Three different questions: turn a charge with a triple, deal with a called helper, free an iced block with a pair beside it. The marks are small but there. Every number is a first guess; nobody has played a boss fight with these yet.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-21_0313_each-boss-asks-the-row-a-question/thornheart.jpg",
+      "label": "The Thornheart backing off to charge"
+    },
+    {
+      "src": "2026-12-21_0313_each-boss-asks-the-row-a-question/sorcerer_ice.jpg",
+      "label": "A block iced by the Frostbinder"
+    }
+  ]
+}

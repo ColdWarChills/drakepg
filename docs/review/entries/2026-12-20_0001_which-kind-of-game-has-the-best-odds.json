@@ -1,0 +1,100 @@
+{
+  "id": "2026-12-20_0001_which-kind-of-game-has-the-best-odds",
+  "at": "2026-12-20T00:01:51",
+  "job": "which way: the odds study",
+  "kind": "decision",
+  "title": "Which kind of game has the best odds",
+  "line": "Today's kind sells at or below the market under every count; first-person with friends online is the one kind that held, and the chore games are the hottest but a fresh wave. I trust the order more than the exact rates: the pick rests on about 3 times the market, not 10.\n\nThe full page is docs/research/2026-12-19_best_odds/DECISION.md. Nothing is built from it yet.",
+  "state": "planned",
+  "table": {
+    "columns": [
+      "Kind of game",
+      "Hits / games",
+      "Times the market, cautious",
+      "Biggest 10 hits by first-time teams",
+      "Verdict"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-20_0001_which-kind-of-game-has-the-best-odds#today-s-game-2d-action-roguelike-alone",
+        "cells": [
+          "Today's game: 2D action roguelike, alone",
+          "5 / 655 = 0.8%",
+          "0.2 to 1.2",
+          "not checked",
+          "at or below the market"
+        ]
+      },
+      {
+        "id": "2026-12-20_0001_which-kind-of-game-has-the-best-odds#brick-breaker-version",
+        "cells": [
+          "Brick breaker version",
+          "4 / 400 = 1.0%",
+          "about 1",
+          "0",
+          "at the market"
+        ]
+      },
+      {
+        "id": "2026-12-20_0001_which-kind-of-game-has-the-best-odds#numbers-go-up-alone",
+        "cells": [
+          "\"Numbers go up\", alone",
+          "31 / 1,391 = 2.2%",
+          "1.6",
+          "not checked",
+          "real, small"
+        ]
+      },
+      {
+        "id": "2026-12-20_0001_which-kind-of-game-has-the-best-odds#3d-numbers-go-up",
+        "cells": [
+          "3D \"numbers go up\"",
+          "16 / 344 = 4.7%",
+          "2.7",
+          "3",
+          "good today, a 2026 wave"
+        ]
+      },
+      {
+        "id": "2026-12-20_0001_which-kind-of-game-has-the-best-odds#cleaning-and-tidying",
+        "cells": [
+          "Cleaning and tidying",
+          "13 / 186 = 7.0%",
+          "4.1",
+          "6",
+          "good today, copies fall fast"
+        ]
+      },
+      {
+        "id": "2026-12-20_0001_which-kind-of-game-has-the-best-odds#action-roguelike-with-friends",
+        "cells": [
+          "Action roguelike with friends",
+          "16 / 396 = 4.0%",
+          "0.7 to 1.8",
+          "0",
+          "does not survive"
+        ]
+      },
+      {
+        "id": "2026-12-20_0001_which-kind-of-game-has-the-best-odds#first-person-with-friends-online",
+        "cells": [
+          "First-person with friends online",
+          "33 / 638 = 5.2%",
+          "2.8",
+          "3",
+          "held two years, most big hits"
+        ]
+      },
+      {
+        "id": "2026-12-20_0001_which-kind-of-game-has-the-best-odds#chinese-live-action-film",
+        "cells": [
+          "Chinese live-action film",
+          "23 / 230 = 10.0%",
+          "4.5",
+          "0",
+          "highest, closed to newcomers"
+        ]
+      }
+    ]
+  }
+}

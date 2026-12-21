@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-20_1708_a-room-for-the-masks-at-the-tower-s-foot",
+  "at": "2026-12-20T17:08:01",
+  "job": "mask-climb-room",
+  "kind": "visuals",
+  "title": "A room for the masks at the tower's foot",
+  "line": "It is a place now and everything works from it, but it is thin and pale: empty stands on the left, faint locked masks, plain pedestals. Not rich yet.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-20_1708_a-room-for-the-masks-at-the-tower-s-foot/room_rest.jpg",
+      "label": "The room"
+    },
+    {
+      "src": "2026-12-20_1708_a-room-for-the-masks-at-the-tower-s-foot/inspect_owned.jpg",
+      "label": "A mask's card"
+    },
+    {
+      "src": "2026-12-20_1708_a-room-for-the-masks-at-the-tower-s-foot/all_open.jpg",
+      "label": "All six masks"
+    }
+  ]
+}

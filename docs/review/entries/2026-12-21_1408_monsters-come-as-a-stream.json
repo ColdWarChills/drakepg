@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-21_1408_monsters-come-as-a-stream",
+  "at": "2026-12-21T14:08:22",
+  "job": "mask-climb-stream",
+  "kind": "visuals",
+  "title": "Monsters come as a stream",
+  "line": "Walking in reads well: each at its own steady speed, spread along the lane. Three fighting at once pile onto each other in the side view; that is the next fix.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-21_1408_monsters-come-as-a-stream/1_walkers_spread_side.jpg",
+      "label": "Walking in, spread along the lane"
+    },
+    {
+      "src": "2026-12-21_1408_monsters-come-as-a-stream/2_three_fighting_side.jpg",
+      "label": "Three fighting at once: a pile"
+    }
+  ]
+}

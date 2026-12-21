@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-21_1748_charge-signs-after-an-outside-look",
+  "at": "2026-12-21T17:48:01",
+  "job": "mask-climb-signs",
+  "kind": "visuals",
+  "title": "Charge signs after an outside look",
+  "line": "Better than before: Defend looks switched off, the chevron points the charge's way, and the path runs into the ring on the mask. Weak: while winding up, that ring is plain ink and looks like the ring round a lifted monster.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-21_1748_charge-signs-after-an-outside-look/before_after_1_windup_side.jpg",
+      "label": "Winding up: old above, new below"
+    },
+    {
+      "src": "2026-12-21_1748_charge-signs-after-an-outside-look/new_2_reach_side.jpg",
+      "label": "In reach"
+    }
+  ]
+}

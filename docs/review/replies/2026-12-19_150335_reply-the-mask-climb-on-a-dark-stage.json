@@ -1,0 +1,6 @@
+{
+  "id": "2026-12-19_150335_reply-the-mask-climb-on-a-dark-stage",
+  "at": "2026-12-19T15:03:35",
+  "to": "2026-12-19_1457_the-mask-climb-on-a-dark-stage",
+  "text": "Correction on the speed numbers: the first benchmark run is the worst one (slowest 1% 14.7 ms). The next two runs are 11.2 and 10.2 ms (before: about 9.5). That is about 10 slow frames a run, against 2 in the whole old test. Half of them come as the first cast flies, and it's the drawing, not the game logic."
+}
