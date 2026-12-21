@@ -19,14 +19,15 @@ namespace Drakepg
         sealed class ChargeMark : VisualElement
         {
             public readonly List<Vector2> Path = new List<Vector2>();
-            // Where the gold end starts on the path (an index into Path, the gold end runs from it to the last point).
-            public int GateAt = -1;
+            // Where the reach starts on the path and where its gold (perfect) end starts: indices into Path, each part
+            // running on to the next (the gold end to the last point).
+            public int GateAt = -1, PerfectAt = -1;
             public readonly List<(Vector2 at, Vector2 dir, int state)> Chevrons = new List<(Vector2, Vector2, int)>();
             public Vector2 Head, HeadDir;
             public bool HasHead;
             public Vector2 Ring;
             public float RingRadius, Fill, Alpha = 1, Beat, Width = 14;
-            public bool Hot, HasRing;
+            public bool Hot, Perfect, HasRing;
             public Color InkLine, Lit, GoldDim, GoldHot, RingBack;
 
             public ChargeMark()
@@ -48,6 +49,7 @@ namespace Drakepg
                 p.lineCap = LineCap.Round;
                 p.lineJoin = LineJoin.Round;
                 int gate = GateAt < 0 ? Path.Count-1 : Mathf.Clamp(GateAt,0,Path.Count-1);
+                int best = PerfectAt < 0 ? Path.Count-1 : Mathf.Clamp(PerfectAt,gate,Path.Count-1);
                 // The way in: a soft ink strip from the monster to the gold end.
                 if (gate > 0)
                 {
@@ -58,20 +60,31 @@ namespace Drakepg
                     for (int i = 1; i <= gate; i++) p.LineTo(Path[i]);
                     p.Stroke();
                 }
-                // The gold end, where a group turns it: bright and beating once it is in reach.
-                if (gate < Path.Count-1)
+                // In reach, where a group turns it: the accent, bright once it is there.
+                if (best > gate)
                 {
-                    p.strokeColor = A(Hot ? GoldHot : GoldDim,Alpha);
-                    p.lineWidth = Width+(Hot ? 3+3*Beat : 0);
+                    p.strokeColor = A(Hot ? Lit : new Color(Lit.r,Lit.g,Lit.b,.45f),Alpha);
+                    p.lineWidth = Width+(Hot && !Perfect ? 2+2*Beat : 0);
                     p.BeginPath();
                     p.MoveTo(Path[gate]);
-                    for (int i = gate+1; i < Path.Count; i++) p.LineTo(Path[i]);
+                    for (int i = gate+1; i <= best; i++) p.LineTo(Path[i]);
+                    p.Stroke();
+                }
+                // The gold end, the perfect catch: bright and beating once the charge is on it.
+                if (best < Path.Count-1)
+                {
+                    p.strokeColor = A(Perfect ? GoldHot : GoldDim,Alpha);
+                    p.lineWidth = Width+(Perfect ? 3+3*Beat : 0);
+                    p.BeginPath();
+                    p.MoveTo(Path[best]);
+                    for (int i = best+1; i < Path.Count; i++) p.LineTo(Path[i]);
                     p.Stroke();
                 }
                 // The chevrons, pointing on to the masks: unlit faint, lit in the accent, the gold end's dark on gold.
                 foreach (var (at,dir,state) in Chevrons)
                 {
-                    var c = state == 1 ? Lit : state == 2 ? InkLine : state == 3 ? Color.white : A(InkLine,.9f);
+                    // 0 ahead, unlit; 1 lit by the run-up; 2 on the gold end; 3 bright (in reach or perfect); 4 in reach, not yet.
+                    var c = state == 1 ? Lit : state == 2 || state == 4 ? InkLine : state == 3 ? Color.white : A(InkLine,.9f);
                     float size = Width*.5f*(state == 3 ? 1.15f+.15f*Beat : 1);
                     Chevron(p,at,dir,size,A(c,Alpha*(state == 0 ? .55f : 1)),state == 0 ? 2.6f : 3.6f);
                 }
@@ -88,8 +101,8 @@ namespace Drakepg
                     float fill = Hot ? 1 : Fill;
                     if (fill > .005f)
                     {
-                        p.lineWidth = Hot ? 7+3*Beat : 6;
-                        p.strokeColor = A(Hot ? GoldHot : Lit,Alpha);
+                        p.lineWidth = Perfect ? 7+3*Beat : 6;
+                        p.strokeColor = A(Perfect ? GoldHot : Lit,Alpha);
                         p.BeginPath();
                         p.Arc(Ring,RingRadius,-90,-90+360*fill);
                         p.Stroke();
@@ -148,6 +161,7 @@ namespace Drakepg
             m.GoldHot = Design.Hex(paper ? 0xffc21a : 0xffd84a);
             m.RingBack = paper ? new Color(.23f,.14f,.07f,.6f) : Cream;
             m.Hot = e.InReach;
+            m.Perfect = e.InReach && e.RushPrecision >= MaskClimb.Perfect;
             m.Beat = Mathf.Abs(Mathf.Sin(maskClock*12));
             // The wind-up's clock: 0 as it sets itself, 1 the moment it comes in reach (a chill slows both alike).
             float clock = e.Pulling ? 0 : Mathf.Clamp01(e.Winding/Windup*e.RushDuration/Mathf.Max(.01f,e.RushDuration-RushWindow));
@@ -163,17 +177,21 @@ namespace Drakepg
             const float Step = 18;
             for (float lane = from; lane > end; lane -= Step) lanes.Add(lane);
             lanes.Add(end);
-            if (from > Gate && end < Gate)
-            {
-                int at = 0;
-                while (at < lanes.Count && lanes[at] > Gate) at++;
-                lanes.Insert(at,Gate);
-            }
+            // The perfect catch starts where the charge's precision reaches Perfect.
+            float best = Gate-(Gate-Front)*MaskClimb.Perfect;
+            foreach (float cut in new[] { Gate, best })
+                if (from > cut && end < cut)
+                {
+                    int at = 0;
+                    while (at < lanes.Count && lanes[at] > cut) at++;
+                    lanes.Insert(at,cut);
+                }
             m.Path.Clear();
-            m.GateAt = -1;
+            m.GateAt = m.PerfectAt = -1;
             foreach (float lane in lanes)
             {
                 if (m.GateAt < 0 && lane <= Gate) m.GateAt = m.Path.Count;
+                if (m.PerfectAt < 0 && lane <= best) m.PerfectAt = m.Path.Count;
                 m.Path.Add(P(lane));
             }
             // The steady light: from the charge's mark to the gate on the wind-up's clock.
@@ -187,8 +205,8 @@ namespace Drakepg
                 var at = P(lane);
                 var dir = P(lane-6)-P(lane+6);
                 dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector2.left;
-                bool gold = lane <= Gate;
-                int state = gold ? (m.Hot ? 3 : 2) : !e.Pulling && lane >= sweep ? 1 : 0;
+                bool gold = lane <= best, reach = lane <= Gate;
+                int state = gold ? (m.Perfect ? 3 : 2) : reach ? (m.Hot ? 3 : 4) : !e.Pulling && lane >= sweep ? 1 : 0;
                 m.Chevrons.Add((at,dir,state));
             }
             m.HasHead = !e.Pulling && !m.Hot && sweep < from-10 && sweep >= end;

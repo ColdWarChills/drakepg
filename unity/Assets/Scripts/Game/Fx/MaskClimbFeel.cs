@@ -294,6 +294,8 @@ namespace Drakepg
 
         // --- The row: joined groups as one glowing chunk, a bounce when a group grows, sparkles when it is ready ---
 
+        bool rowBeating;
+
         void StepRow(float dt,bool gold)
         {
             rowClock += dt;
@@ -338,6 +340,15 @@ namespace Drakepg
                 }
             }
             for (; f < Slots; f++) { Show(fuses[f],false); Show(halos[f],false); }
+            // In reach of a charge the groups that turn it beat with its mark (MaskClimbCharge.cs); while it only winds up
+            // they stand still (2026-12-21: ready, then now).
+            if (gold || rowBeating)
+            {
+                float beat = 1+.06f*Mathf.Abs(Mathf.Sin(maskClock*12));
+                for (int i = 0; i < Slots; i++)
+                    if (bounce[i] <= 0) cards[i].style.scale = new Scale(Vector3.one*(gold && i < Run.Row.Count && liftY[i] <= -8 ? beat : 1));
+                rowBeating = gold;
+            }
             for (int i = 0; i < Slots; i++)
             {
                 if (bounce[i] <= 0) continue;
