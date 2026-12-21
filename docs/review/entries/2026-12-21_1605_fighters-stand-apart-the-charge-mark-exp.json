@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-21_1605_fighters-stand-apart-the-charge-mark-exp",
+  "at": "2026-12-21T16:05:10",
+  "job": "mask-climb-front",
+  "kind": "visuals",
+  "title": "Fighters stand apart; the charge mark explains itself",
+  "line": "The three at the masks now stand apart with stacked bars, and the charge mark is one thing tied to its monster. Weak: the front fighter hides behind the guard while Defend is up, and in the all-around view the path is short under a close charger's effects.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-21_1605_fighters-stand-apart-the-charge-mark-exp/part1_1_three_fighting_side.jpg",
+      "label": "Three fighting, apart"
+    },
+    {
+      "src": "2026-12-21_1605_fighters-stand-apart-the-charge-mark-exp/part2_1_windup_side.jpg",
+      "label": "The charge mark, side view"
+    },
+    {
+      "src": "2026-12-21_1605_fighters-stand-apart-the-charge-mark-exp/part2_3_windup_all_around.jpg",
+      "label": "The charge mark, all-around view"
+    }
+  ]
+}
