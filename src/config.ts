@@ -2,7 +2,7 @@ import type { RankId } from './data/types';
 
 export const GAME_WIDTH = 1280;
 export const GAME_HEIGHT = 720;
-/** The design space every scene lays out in (the canvas itself is bigger on big screens, see src/ui/view.ts). */
+/** The design space every scene lays out in (the canvas itself is bigger on big screens). */
 export const DESIGN = { width: GAME_WIDTH, height: GAME_HEIGHT } as const;
 
 export const FONT = 'Georgia, "Times New Roman", serif';
@@ -16,12 +16,12 @@ export const BALANCE = {
   restoreAfterBattle: false,
   /** Gold cost to rest at the inn. */
   innCost: 5,
-  /** Recall Scrolls a new hero starts with (src/game/Travel.ts); after that, town shops sell them. */
+  /** Recall Scrolls a new hero starts with (Rules/Quests.cs); after that, town shops sell them. */
   startingRecallScrolls: 5,
-  /** Town drivers (src/game/Travel.ts): the fare is this much gold per room on the shortest road between the two towns. */
+  /** Town drivers (Rules/Quests.cs): the fare is this much gold per room on the shortest road between the two towns. */
   coach: { farePerRoom: 5 },
   /**
-   * A lost fight (src/game/Travel.ts deathOf): he wakes at the nearest campfire he has found or town he
+   * A lost fight (Rules/Quests.cs DeathOf): he wakes at the nearest campfire he has found or town he
    * has walked into, rested, and loses this
    * share of the gold he carries, rounded down (none to a gate guard he hasn't beaten: that fight is the lesson).
    */
@@ -41,13 +41,13 @@ export const BALANCE = {
   /** Share of the main stat (STR or INT) added to each hit. */
   statDamageScale: 0.6,
   /**
-   * The two hands (`hands` in src/game/Items.ts). A second one-handed weapon in the off hand adds `offhandDamage` of
+   * The two hands (`hands` in Rules/Items.cs). A second one-handed weapon in the off hand adds `offhandDamage` of
    * its damage (its stats and added lines count in full; its special, element and Crit line don't). A weapon that
    * needs both hands hits for `twoHandedDamage` of its damage, so a staff keeps up with two daggers.
    */
   hands: { offhandDamage: 0.25, twoHandedDamage: 1.25 },
   /**
-   * What the weapon's kind does to the plain Attack (`attackRule` in src/game/Items.ts). A dagger strikes `dagger.strikes`
+   * What the weapon's kind does to the plain Attack (`attackRule` in Rules/Items.cs). A dagger strikes `dagger.strikes`
    * times, each for `dagger.share` of a hit (hit, crit, defense and resist per strike; its special once per Attack). A
    * staff or wand gives back `rodMp` MP when the Attack lands. Every other kind: one plain hit. Share 0.5 (sim "Weapon
    * attack"): a dagger's Attack stays within 5% of a sword of its tier (the starter dagger's +1 DEX puts it above at Lv 1)
@@ -62,7 +62,7 @@ export const BALANCE = {
    * Skill books (docs/BUILD_VARIETY_SPEC.md). `levels`: the level an element's books need (they follow the story).
    * `price`: gold per read level (class books x2). `match`: extra damage of a family skill with a weapon of its element.
    * `drop`: an Elite's chance at one of its area's element books while one is missing; sure on the `sureAfter`th Elite.
-   * `levelWait`: won fights after reading a level skill's book before the next one is handed over (src/game/Books.ts
+   * `levelWait`: won fights after reading a level skill's book before the next one is handed over (Rules/Books.cs
    * `handOverLevelBook`), so two skills of one level, or of two close levels, don't land together. The first needs none.
    */
   books: {
@@ -104,13 +104,13 @@ export const BALANCE = {
       featured: 0.14, featuredMilestone: 0.30, uncommon: 0.45, studyShare: 0.5 },
   },
   /**
-   * Rework at the shop counter (src/game/Rework.ts): a line rolled again costs `base` gold x the gear's tier, times
+   * Rework at the shop counter (Rules/Monsters.cs): a line rolled again costs `base` gold x the gear's tier, times
    * `growth` for every earlier rework of that piece. `anchorDrop`: the chance a kill drops an Anchor Stone (which
    * undoes a worse roll), by kind of monster.
    */
   rework: { base: 30, growth: 1.5, anchorDrop: { mob: 0.02, elite: 0.1, boss: 0.2, chest: 0.05 } },
   /**
-   * The Bank (src/game/Bank.ts): the hero's own storage, opened from the Menu page in a town. Rows are `cols` slots
+   * The Bank (Rules/Bank.cs): the hero's own storage, opened from the Menu page in a town. Rows are `cols` slots
    * wide (the bag grid's width); `freeRows` to start, up to `maxRows` in all. The next row costs `rowPrice` gold x
    * `rowGrowth` for every row already bought (100, 200, 400, 800, 1600, 3200).
    */
@@ -173,7 +173,7 @@ export const BALANCE = {
     eclipse: { boost: 0.6, lines: 3, sell: 12 },
   },
   /**
-   * Gear drops (src/game/Loot.ts): one cascading roll per kill, rarest first. Roll `rare`; only if it misses roll
+   * Gear drops (Rules/Loot.cs): one cascading roll per kill, rarest first. Roll `rare`; only if it misses roll
    * `uncommon`, then `common`. The first hit picks an item from that tier of the monster's loot table.
    * A `common` of 1 means something always drops (Elites, bosses).
    */
@@ -225,7 +225,7 @@ export const BALANCE = {
     resist: [5, 20],
   } as Record<'str' | 'int' | 'dex' | 'end' | 'crit' | 'hp' | 'mp' | 'resist', [number, number]>,
   /**
-   * The smith (src/game/Forge.ts). Crafted gear rolls every line at least `craftFloor`%.
+   * The smith. Crafted gear rolls every line at least `craftFloor`%.
    * Reinforcing: each + adds `plusPower` to base damage/defense, up to `maxPlus`; `reinforceChance[plus]` is the
    * odds of the next one; failing from `reinforceRiskFrom` up drops a +. Honing raises one line by `honeGain`;
    * with `honeDriftChance` another line slips by `honeDrift`.
@@ -257,7 +257,7 @@ export const BALANCE = {
   /** XP and gold from beating a boss again after its quest no longer needs it. */
   bossRepeatRewards: 0.5,
   /**
-   * Heroic rematch (src/game/Heroic.ts), open after a boss's quest: `levels` added, damage times `damage`, plus
+   * Heroic rematch (Rules/Monsters.cs), open after a boss's quest: `levels` added, damage times `damage`, plus
    * its heroic moves. XP and gold times `rewards` (instead of the repeat share), and `lootRolls` gear rolls.
    */
   heroic: { levels: 3, damage: 1.25, rewards: 1, lootRolls: 2 },
@@ -279,7 +279,7 @@ export const BALANCE = {
     size: 1.2,
   },
   /**
-   * Lucky Implings (src/game/Lucky.ts): a rare roaming spawn in any monster room from the start, at most one per room
+   * Lucky Implings (Rules/Monsters.cs): a rare roaming spawn in any monster room from the start, at most one per room
    * (`chance` per spawn). It runs from you (`runSpeed`, px/s) and escapes on its `escapeAfter`-th turn in battle.
    * Sized to the area: `hp` x the area monsters' average HP, their best DEX + `dex` (hard to hit), `xp`/`gold` x their
    * average. A win has a `sigilChance` shot at a Sigil piece of the area's gear, tier picked by `sigilTiers`.
@@ -298,13 +298,13 @@ export const BALANCE = {
   },
 
   /**
-   * Result screen drop reveal (src/scenes/ResultScene.ts): ms of wind-up before each item pops in, by how good it is.
+   * Result screen drop reveal: ms of wind-up before each item pops in, by how good it is.
    * Plain drops just pop; better grades and Sigils build up first. Best items are revealed last.
    */
   dropReveal: { start: 900, gap: 160, plain: 0, fine: 0, superior: 200, masterwork: 450, dawn: 700, dusk: 1000, eclipse: 1500 },
 
   /**
-   * Adventurers' Guild (src/game/Guild.ts): hunts pinned on the Guild Clerk's board in every town.
+   * Adventurers' Guild (Rules/Guild.cs): hunts pinned on the Guild Clerk's board in every town.
    * A hunt's rank comes from its monster's level (the highest rank whose `minLevel` it reaches), one higher for a
    * Tough monster or an Elite bounty. You may take hunts up to `reach` ranks above your own. Each hunt gives rank
    * points: 1 at your rank, +1 per rank above, none below. `toNext` points promote you (left-over points carry).
@@ -338,7 +338,7 @@ export const BALANCE = {
 
   // Exploration
   /**
-   * The first fight (a gate guard, src/game/Travel.ts isGuard) is a tutorial that cannot be failed: below `potionBelow`
+   * The first fight (a gate guard, Rules/Quests.cs IsGuard) is a tutorial that cannot be failed: below `potionBelow`
    * of max HP the fight points at the Items button, and a health potion drunk in it restores all HP and MP.
    * Danger: an exit into an area whose lowest recommended level is `danger.gap` or more above the hero's level wears a red mark.
    */

@@ -1,7 +1,7 @@
 import type { ClassId, MaterialDef, RankId } from './types';
 
 /**
- * Adventurers' Guild content. The rules are in src/game/Guild.ts, the numbers in `BALANCE.guild`.
+ * Adventurers' Guild content. The rules are in Rules/Guild.cs, the numbers in `BALANCE.guild`.
  * Hunts aren't written here: the board builds them from the monsters and areas you can reach.
  */
 

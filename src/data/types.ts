@@ -114,8 +114,8 @@ export function fists(h: Hands): Hand[] {
 }
 
 /**
- * A fist on the bare art that holds the weapon. Phaser draws weapons behind the body, so the fist covers the grip;
- * Unity draws the grip end in front and the fist again over it (`fist`).
+ * A fist on the bare art that holds the weapon. Unity draws the weapon's grip end in front of the body and the fist
+ * again over it (`fist`).
  */
 export interface Hand {
   /** Where the weapon's grip point goes, in the bare art's 1x pixels (480px tall as written by prepare_art.py; halve what you measure on a `@2x` file). */
@@ -247,7 +247,7 @@ export interface ClassDef {
   heroicBook?: string;
   /** Rage: MP gained each time an enemy hit lands on you. Shown on the class card and Character panel. */
   mpOnHit?: number;
-  /** Level-up perks: at each pair's level the hero picks one of its two (src/game/Perks.ts). */
+  /** Level-up perks: at each pair's level the hero picks one of its two (Rules/Perks.cs). */
   perks: PerkPair[];
   look: Look;
 }
@@ -296,7 +296,7 @@ export interface WeaponDef extends ItemBase {
   size?: number;
   /** How it's swung in battle (Unity): a sword's arc, an axe's chop, a hammer's smash, a dagger's stabs, a staff's twirl, a wand's flick. */
   kind?: WeaponKind;
-  /** Needs both hands, so nothing goes in the off hand. Default: staffs and hammers (`twoHanded` in src/game/Items.ts). */
+  /** Needs both hands, so nothing goes in the off hand. Default: staffs and hammers (`twoHanded` in Rules/Items.cs). */
   twoHanded?: boolean;
 }
 
@@ -367,7 +367,7 @@ export interface MaterialDef extends ItemBase {
   type: 'material';
 }
 
-/** Recall Scroll: takes you to the last town you visited (src/game/Travel.ts). Not usable in battle. Stacks in the bag. */
+/** Recall Scroll: takes you to the last town you visited (Rules/Quests.cs). Not usable in battle. Stacks in the bag. */
 export interface ScrollDef extends ItemBase {
   type: 'scroll';
   effect: 'recall';
@@ -435,7 +435,7 @@ export interface MonsterAttack {
   /** Heals the monster by this share of its max HP. */
   heal?: number;
   /**
-   * Signature moves (src/game/Battle.ts `pickIntent`) are never picked at random:
+   * Signature moves (Rules/Battle.cs `pickIntent`) are never picked at random:
    * `opener` is always its first move, `every: 3` is every 3rd move, `hpBelow: 0.4` is used once,
    * the first time it picks a move at or under 40% HP.
    */
@@ -468,7 +468,7 @@ export interface MonsterDef {
   /** Loot table id (src/data/loot.ts) for gear: one cascading roll per kill, rarest tier first. */
   loot?: string;
   /**
-   * The gear slot kind its ordinary and Elite kills drop more often (`BALANCE.loot.favour`, rules in src/game/Loot.ts).
+   * The gear slot kind its ordinary and Elite kills drop more often (`BALANCE.loot.favour`, rules in Rules/Loot.cs).
    * Rings are one kind for both ring slots, weapons one kind for either hand.
    */
   favours?: 'weapon' | ArmorSlot | AccessorySlot;
@@ -479,13 +479,13 @@ export interface MonsterDef {
   /** Pays out like a treasure chest (mimics): gear uses `BALANCE.loot.chest` odds. */
   chestLoot?: boolean;
   /**
-   * A rare Lucky spawn (src/game/Lucky.ts): lots of gold, and a `BALANCE.lucky.sigilChance` shot at a Sigil piece
+   * A rare Lucky spawn (Rules/Monsters.cs): lots of gold, and a `BALANCE.lucky.sigilChance` shot at a Sigil piece
    * of its loot table instead of the normal gear roll.
    */
   lucky?: boolean;
   /** Runs away on this many-th of its own turns (a stun holds it for that turn). */
   escapeAfter?: number;
-  /** Only on Elite copies made by `makeElite` (src/game/Elites.ts), never in monsters.ts. */
+  /** Only on Elite copies made by `makeElite` (Rules/Monsters.cs), never in monsters.ts. */
   elite?: EliteInfo;
   /** Changes once, the first time its HP drops to `at` (share of max HP) or below. */
   phase?: MonsterPhase;
@@ -493,11 +493,11 @@ export interface MonsterDef {
   shell?: MonsterShell;
   /** One line on its signature behavior, shown in battle ("Heals once when badly hurt."). */
   trait?: string;
-  /** Bosses: extra moves and a line for the Heroic rematch (src/game/Heroic.ts). */
+  /** Bosses: extra moves and a line for the Heroic rematch (Rules/Monsters.cs). */
   heroic?: { text: string; attacks: MonsterAttack[] };
   /** Only on Heroic copies made by `makeHeroic`. */
   isHeroic?: boolean;
-  /** Only on tower floor copies made by `floorMonster` (src/game/Tower.ts). */
+  /** Only on tower floor copies made by `floorMonster` (Rules/Tower.cs). */
   tower?: TowerFight;
 }
 
@@ -675,11 +675,11 @@ export type NpcRole =
   | { kind: 'shop'; stock: string[]; books?: Element[] }
   | { kind: 'inn' }
   | { kind: 'forge'; recipes: string[] }
-  /** The Adventurers' Guild board: hunts and ranks (src/game/Guild.ts). Every clerk shares one board. */
+  /** The Adventurers' Guild board: hunts and ranks (Rules/Guild.cs). Every clerk shares one board. */
   | { kind: 'guild' }
-  /** The tower's Warden: the floor list and the vendor (src/game/Tower.ts). */
+  /** The tower's Warden: the floor list and the vendor (Rules/Tower.cs). */
   | { kind: 'tower' }
-  /** A town's driver: rides you to any other town you've walked into, for a fare (src/game/Travel.ts). */
+  /** A town's driver: rides you to any other town you've walked into, for a fare (Rules/Quests.cs). */
   | { kind: 'coach' };
 
 /** A system that opens up later in the game (src/data/features.ts). */
@@ -810,7 +810,7 @@ export interface RoomDef {
   /**
    * Side rooms: a real chest (never a mimic) always stands here when the room first fills each play session; refills roll
    * as usual. Needs the chests feature. `book`: a skill whose book that first chest also holds, until you know or hold it.
-   * `prize`: a one-of-a-kind piece (an item id) the chest holds, once per hero (`PlayerData.prizes`, src/game/Prizes.ts).
+   * `prize`: a one-of-a-kind piece (an item id) the chest holds, once per hero (`PlayerData.prizes`, Rules/Prizes.cs).
    */
   chest?: { x: number; y: number; book?: string; prize?: string };
   /**
@@ -874,7 +874,7 @@ export interface QuestDef {
   giver: string;
   /** Quest that must be completed first. */
   requires?: string;
-  /** Adventurers' Guild rank needed before it is offered (src/game/Guild.ts). */
+  /** Adventurers' Guild rank needed before it is offered (Rules/Guild.cs). */
   requiresRank?: RankId;
   objective: QuestObjective;
   /** Short tracker text, e.g. "Mosslings defeated". */

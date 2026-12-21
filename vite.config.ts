@@ -197,17 +197,11 @@ function codexReview(): Plugin {
 }
 
 export default defineConfig({
-  // Relative paths so the build works from any subfolder (itch.io serves games from a CDN path).
-  base: './',
   plugins: [codexNotes(), codexReview()],
   server: {
     // Not the game's source: other chats' worktrees under .claude/ (eight full checkouts, Unity caches included) and
     // .sim/ (script output and an audio lab, about 30,000 files). Watching them kept the dev server busy for a minute
     // or more after a start, the codex blank meanwhile (measured 2026-12-13).
     watch: { ignored: ['**/.claude/**', '**/.sim/**'] },
-  },
-  build: {
-    outDir: 'dist',
-    chunkSizeWarningLimit: 2000,
   },
 });

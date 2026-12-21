@@ -5,7 +5,7 @@ import type { FloorDef, FlightDef, MilestoneDef, TwistDef, VendorDef } from './t
 
 /**
  * The tower (docs/TOWER_SPEC.md): 30 floors in 3 flights, each floor one fight against a known monster moved up to the
- * floor's level, plus twists shown before you go in. Rules: src/game/Tower.ts.
+ * floor's level, plus twists shown before you go in. Rules: Rules/Tower.cs.
  */
 
 const t = BALANCE.tower;
@@ -90,7 +90,7 @@ export const VENDOR: VendorDef[] = [
 
 /**
  * What a 5th or 10th floor's first clear also pays (once per hero, `PlayerData.prizes` key `spire:<floor>`): the named
- * piece of the floor's flight on a 5th floor, Anchor Stones on a 10th. Rules: src/game/Tower.ts `clearFloor` / `owed`.
+ * piece of the floor's flight on a 5th floor, Anchor Stones on a 10th. Rules: Rules/Tower.cs `clearFloor` / `owed`.
  */
 export const MILESTONES: MilestoneDef[] = [
   { floor: 5, itemId: 'blightthorn_ring' },

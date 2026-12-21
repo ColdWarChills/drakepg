@@ -3,7 +3,7 @@ import type { SetDef } from './types';
 /**
  * Gear sets, one per chapter area (five pieces each: helm, gloves, legs, boots and a ring or necklace). Wear 2 or 4
  * different pieces of a set to turn its bonuses on (rules in
- * src/game/Sets.ts). Pieces drop from the area's Elites and bosses (`BALANCE.setDrop`, the loot table's `set`) and
+ * Rules/Loot.cs). Pieces drop from the area's Elites and bosses (`BALANCE.setDrop`, the loot table's `set`) and
  * Hulda crafts them. Items are in src/data/equipment.ts.
  */
 export const SETS: SetDef[] = [

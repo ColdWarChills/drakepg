@@ -117,7 +117,7 @@ export const EQUIPMENT: (ArmorDef | AccessoryDef)[] = [
     ring('frostward_ring', 'Frostward Ring', 'A sliver of glacier set in white gold.', 520, 0xe1f5fe, { set: 'frostward', stats: { end: 3 }, resists: { ice: 10 } }),
   ]),
 
-  // Named finds (src/game/Prizes.ts, MILESTONES in tower.ts): one-of-a-kind rings and necklaces. Each is a plain piece of its tier
+  // Named finds (Rules/Prizes.cs, MILESTONES in tower.ts): one-of-a-kind rings and necklaces. Each is a plain piece of its tier
   // (a necklace's HP, a ring's Endurance: no class's main stat, so any hero wears it) plus one boon, so a find is never worse
   // than the shop piece it replaces (boon only, each lost to the stat piece in the first `npm run sim -- 400 finds`). Three sit
   // in the sure chests (`RoomDef.chest.prize`), three are the Spire's prizes on floors 5 / 15 / 25. In no shop, loot table or

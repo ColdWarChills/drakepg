@@ -1,5 +1,5 @@
 /**
- * Writes the game's content for the Unity port (docs/UNITY_PORT.md, step 2): every data table, BALANCE and the
+ * Writes the game's content for the Unity game: every data table, BALANCE and the
  * world constants, as one JSON file the C# side loads (`Drakepg.Rules.Db`). Content stays written once, in
  * src/data/; run `npm run export-data` after changing it.
  */
@@ -26,7 +26,56 @@ import { SKILLS } from '../src/data/skills';
 import { STATUSES } from '../src/data/statuses';
 import { FLIGHTS, FLOORS, MILESTONES, TWISTS, VENDOR } from '../src/data/tower';
 import { INN_SPAWN, ROOMS, START, TOWN_START, ZONES } from '../src/data/world';
-import { CHAPTER_STARTS } from '../src/game/cheats';
+import type { ClassId } from '../src/data/types';
+
+/**
+ * Start a new character at the beginning of a later chapter, for testing it without replaying the earlier ones:
+ * level, stat points spent, the earlier quests done, and the gear and potions you'd likely have by then.
+ */
+interface ChapterStart {
+  chapter: number;
+  level: number;
+  /** Last quest of the chapter before (marked done with everything it requires). */
+  after?: string;
+  weapon?: Record<ClassId, string>;
+  armor?: Record<ClassId, string>;
+  /** Helm, gloves and boots worn too. */
+  kit?: Record<ClassId, string[]>;
+  potions?: [string, number][];
+  gold?: number;
+}
+
+const CHAPTER_STARTS: ChapterStart[] = [
+  { chapter: 1, level: 1 },
+  {
+    chapter: 2,
+    level: 6,
+    after: 'heart_of_thorns',
+    weapon: { warrior: 'thornheart_blade', mage: 'heartwood_staff', rogue: 'briar_fang' },
+    armor: { warrior: 'leather_armor', mage: 'apprentice_robe', rogue: 'leather_armor' },
+    kit: {
+      warrior: ['leather_cap', 'leather_gloves', 'leather_leggings', 'leather_boots'],
+      mage: ['apprentice_hood', 'apprentice_wraps', 'apprentice_trousers', 'apprentice_slippers'],
+      rogue: ['leather_cap', 'leather_gloves', 'leather_leggings', 'leather_boots'],
+    },
+    potions: [['health_potion', 5], ['mana_potion', 3]],
+    gold: 300,
+  },
+  {
+    chapter: 3,
+    level: 10,
+    after: 'eye_of_the_storm',
+    weapon: { warrior: 'thunderhead_maul', mage: 'stormcoil_scepter', rogue: 'coilfang' },
+    armor: { warrior: 'scale_mail', mage: 'reedweave_robe', rogue: 'scale_mail' },
+    kit: {
+      warrior: ['scale_coif', 'scale_gauntlets', 'scale_leggings', 'scale_boots'],
+      mage: ['reedweave_hood', 'reedweave_wraps', 'reedweave_trousers', 'reedweave_slippers'],
+      rogue: ['scale_coif', 'scale_gauntlets', 'scale_leggings', 'scale_boots'],
+    },
+    potions: [['greater_health_potion', 5], ['greater_mana_potion', 3]],
+    gold: 800,
+  },
+];
 
 const OUT = process.argv[2] ?? 'unity/Assets/Resources/Data/game.json';
 

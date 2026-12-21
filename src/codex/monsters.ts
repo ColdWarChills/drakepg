@@ -6,9 +6,7 @@ import { MAP_AREAS } from '../data/map';
 import { MONSTERS } from '../data/monsters';
 import { FLOORS } from '../data/tower';
 import { ROOMS, ZONES } from '../data/world';
-import type { Element, LootTier, MonsterAttack, MonsterDef, Resists } from '../data/types';
-import { LOOT_TIERS, tierOdds } from '../game/Loot';
-import { statFor } from '../game/Player';
+import type { DamageType, Element, LootTier, MonsterAttack, MonsterDef, Resists, Stats } from '../data/types';
 import { artUrl, iconUrl } from './assets';
 import { esc, recall, remember } from './dom';
 import { monsterNotes, statusText } from './notes';
@@ -63,6 +61,25 @@ const COLUMNS: { key: SortKey | null; label: string; title?: string; num?: boole
   { key: 'xp', label: 'XP', num: true },
   { key: 'gold', label: 'Gold', num: true },
 ];
+
+/** Melee scales with STR, pierce with DEX, magic with INT (the same rule as Rules/Player.cs). */
+const statFor = (stats: Stats, type: DamageType): number => (type === 'magic' ? stats.int : type === 'pierce' ? stats.dex : stats.str);
+
+/** Rarest first: the order tiers are rolled in. */
+const LOOT_TIERS: readonly LootTier[] = ['rare', 'uncommon', 'common'];
+
+/** Chance per kill of each tier: a cascade, rarest first; empty tiers never eat a roll (the same rule as Rules/Loot.cs). */
+function tierOdds(tableId: string, source: 'mob' | 'boss'): Record<LootTier | 'none', number> {
+  const table = db.lootTable(tableId);
+  const odds = (source === 'mob' && BALANCE.loot.tableMob[tableId]) || BALANCE.loot[source];
+  const out = { rare: 0, uncommon: 0, common: 0, none: 1 };
+  for (const tier of LOOT_TIERS) {
+    if (!table.tiers[tier].length) continue;
+    out[tier] = out.none * Math.min(1, odds[tier]);
+    out.none -= out[tier];
+  }
+  return out;
+}
 
 const damageMult = (m: MonsterDef) => (m.boss ? BALANCE.bossDamage : BALANCE.mobDamage);
 

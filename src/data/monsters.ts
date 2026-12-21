@@ -886,7 +886,7 @@ export const MONSTERS: MonsterDef[] = [
       { itemId: 'dust', chance: 1, qty: 3 },
     ],
   },
-  // A treasure chest with teeth. Level-1 base: the game sizes it to the area it is found in (src/game/Chests.ts).
+  // A treasure chest with teeth. Level-1 base: the game sizes it to the area it is found in (Rules/Monsters.cs).
   {
     id: 'mimic',
     name: 'Mimic',
@@ -915,7 +915,7 @@ export const MONSTERS: MonsterDef[] = [
     gold: [5, 10],
     drops: [],
   },
-  // Rare spawn in any monster room, sized to the area by makeImpling (src/game/Lucky.ts). It runs away.
+  // Rare spawn in any monster room, sized to the area by makeImpling (Rules/Monsters.cs). It runs away.
   {
     id: 'lucky_impling',
     name: 'Lucky Impling',

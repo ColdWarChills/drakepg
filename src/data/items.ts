@@ -41,7 +41,7 @@ function book(skill: SkillDef): BookDef {
 }
 
 /**
- * A level skill's book (above level 1): handed over one at a time once the level is reached (src/game/Books.ts
+ * A level skill's book (above level 1): handed over one at a time once the level is reached (Rules/Books.cs
  * `handOverLevelBook`). It is never sold, bought or dropped, so it has no price. The Lv 1 skill needs none.
  */
 function levelBook(skill: SkillDef, className: string, level: number): BookDef {
@@ -1123,7 +1123,7 @@ export const ITEMS: ItemDef[] = [
     proc: { name: 'Tailwind', chance: 0.15, power: 0, applies: [{ status: 'evasive', turns: 2, self: true }] },
     kind: 'dagger',
   },
-  // Travel (src/game/Travel.ts), sold in every town shop.
+  // Travel (Rules/Quests.cs), sold in every town shop.
   {
     id: 'recall_scroll',
     type: 'scroll',
@@ -1133,7 +1133,7 @@ export const ITEMS: ItemDef[] = [
     iconColor: 0xe8d9a8,
     effect: 'recall',
   },
-  // A rare drop for the shop counter's rework (src/game/Rework.ts). A material: no bag slot.
+  // A rare drop for the shop counter's rework (Rules/Monsters.cs). A material: no bag slot.
   {
     id: 'anchor_stone',
     type: 'material',

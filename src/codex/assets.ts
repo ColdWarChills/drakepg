@@ -5,7 +5,7 @@ const iconFiles = import.meta.glob<string>('../../unity/Assets/Resources/UiIcons
 
 const fileName = (path: string) => path.split('/').pop()!.replace(/\.[^.]+$/, '');
 
-/** Art by key; the sharper file wins when both sizes exist (same rule as src/ui/art.ts). */
+/** Art by key; the sharper file wins when both sizes exist. */
 const ART = new Map<string, { url: string; res: number }>();
 for (const [path, url] of Object.entries(artFiles)) {
   const [, key, res] = /^(.*?)(?:@([\d.]+)x)?$/.exec(fileName(path))!;

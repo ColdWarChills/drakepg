@@ -3,7 +3,7 @@ import type { QuestDef } from './types';
 /**
  * The story: five boss quests, all open from the start (each boss stands in its room, and killing it counts even if
  * the quest was never taken: the reward waits at the giver). The two "kill 4" quests are optional errands that open
- * once the boss before them is down. Other errands are the Guild's hunts (src/game/Guild.ts).
+ * once the boss before them is down. Other errands are the Guild's hunts (Rules/Guild.cs).
  * Chapter 1: The Restless Thornwood. Chapter 2: Rising Waters. Chapter 3: The Frozen Roost.
  */
 export const QUESTS: QuestDef[] = [

@@ -490,7 +490,7 @@ export const ROOMS: RoomDef[] = [
         dialogue: ['A warm bed and a hot meal. You look like you need both.'],
       },
       {
-        // The Adventurers' Guild board (src/game/Guild.ts). Every town has a clerk; they share one board.
+        // The Adventurers' Guild board (Rules/Guild.cs). Every town has a clerk; they share one board.
         id: 'guild_tamsin',
         name: 'Tamsin',
         title: 'Guild Clerk',
@@ -501,7 +501,7 @@ export const ROOMS: RoomDef[] = [
         dialogue: ['Pick a notice. Bring proof. Get paid.'],
       },
       {
-        // The carter from the prologue road, his cart mended: he drives between the towns now (src/game/Travel.ts).
+        // The carter from the prologue road, his cart mended: he drives between the towns now (Rules/Quests.cs).
         id: 'odo_coach',
         name: 'Odo',
         title: 'Coach Driver',
@@ -515,7 +515,7 @@ export const ROOMS: RoomDef[] = [
     ],
   },
   {
-    // The tower (docs/TOWER_SPEC.md): the Warden runs the floors and the vendor (src/game/Tower.ts).
+    // The tower (docs/TOWER_SPEC.md): the Warden runs the floors and the vendor (Rules/Tower.cs).
     id: 'spire_foot',
     name: 'Spire Foot',
     map: { area: 'thornwood', x: 0, y: 0 },
