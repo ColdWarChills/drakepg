@@ -2014,6 +2014,151 @@ namespace Drakepg.EditorTools
             }
         }
 
+        /// <summary>
+        /// The review's fourth fixes (2026-12-21), on a test progress file: climb 1 at depth 2 (armour) in the all-around
+        /// view with paper and the zooming camera. `fight.jpg` once four or more stand round the hero, the leader is mid
+        /// wind-up and an armoured one is in view (statuses set by hand on the others: thorns 4 and curses 2, chill, frozen;
+        /// the row staged with a best-size Ranger triple); then every floor won by hand, `cards.jpg` at the first cards and
+        /// `end.jpg` on the end screen. Logs which conditions held, each side's count and the cards' masks. Leaves on the title.
+        /// </summary>
+        public static string Fix4(string folder, int seed = 4)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(Fix4Loop(folder,seed));
+            return Status;
+        }
+
+        static IEnumerator Fix4Loop(string folder, int seed)
+        {
+            active=true;
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=ProgressFile(folder);
+            var log=new System.Text.StringBuilder();
+            void Save(string n) { File.WriteAllBytes(Path.Combine(folder,n+".jpg"),Grab(rt,buffer)); log.Append("["+n+"] "); }
+            IEnumerator Until(Func<bool> done,int most) { for (int i=0;i<most && !done();i++) yield return new WaitForEndOfFrame(); }
+            var flags=BindingFlags.NonPublic|BindingFlags.Instance;
+            var start=typeof(MaskClimb).GetMethod("StartNow",flags);
+            bool paper=MaskClimbScreen.PaperLook, zoom=MaskClimbScreen.ZoomCam;
+            try
+            {
+                Time.captureFramerate=60;
+                if (File.Exists(file)) File.Delete(file);
+                ClimbStore.Use(file);
+                var p=ClimbStore.Progress;
+                MaskClimbScreen.PaperLook=true;
+                MaskClimbScreen.ZoomCam=true;
+                UnityEngine.Random.InitState(seed);
+                var fight=new MaskClimbScreen(new MaskClimb(seed,p.Setup(1,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead },2)));
+                GameRoot.I.Go(fight,0);
+                yield return Frames(20);
+                SetView(fight,1);
+                var c=fight.Run;
+                start.Invoke(c,null);
+                var spots=(System.Collections.IDictionary)typeof(MaskClimbScreen).GetField("spots",flags).GetValue(fight);
+                string Sides()
+                {
+                    int l=0, r=0;
+                    foreach (System.Collections.DictionaryEntry d in spots)
+                    {
+                        var e=(MaskClimb.Foe)d.Key;
+                        if (e.Hp<=0 || !e.Visible) continue;
+                        float a=(float)d.Value.GetType().GetField("Angle").GetValue(d.Value);
+                        if (Mathf.Cos(a*Mathf.Deg2Rad)>=0) r++; else l++;
+                    }
+                    return $"left {l} right {r}";
+                }
+                bool staged=false, statuses=false, shot=false;
+                int statusWait=-1;
+                for (int i=0;i<60*60 && !shot;i++)
+                {
+                    yield return new WaitForEndOfFrame();
+                    Status=$"Fix4: frame {i} floor {c.Floor} wave {c.Wave} {c.State}: {log}";
+                    if (c.State!=MaskClimb.Phase.Fighting && c.State!=MaskClimb.Phase.Waiting) break;
+                    if (c.State==MaskClimb.Phase.Waiting) { fight.Play(0); continue; }
+                    int standing=0;
+                    bool armoured=false;
+                    foreach (var e in c.Pack) if (e.Visible && e.Enter<=0 && e.Hp>0) { standing++; if (e.Armored) armoured=true; }
+                    // The masks stay whole while it waits (nothing is cast).
+                    foreach (int k in c.Worn) c.Masks[k]=Mathf.Max(c.Masks[k],c.Full(k)/2);
+                    if (!staged && standing>=2)
+                    {
+                        var row=(System.Collections.Generic.List<MaskClimb.Tile>)typeof(MaskClimb).GetField("row",flags).GetValue(c);
+                        row.Clear();
+                        foreach (int k in new[] { 1,0,0,0,2,1,1,2 }) row.Add(new MaskClimb.Tile(k));
+                        typeof(MaskClimbScreen).GetField("shownCount",flags).SetValue(fight,-1);
+                        staged=true;
+                    }
+                    var lead=c.Attacker;
+                    bool winding=lead!=null && lead.Visible && !lead.Rushing && !lead.Airborne && lead.SwingProgress>.4f*MaskClimb.Windup;
+                    if (statusWait<0 && staged && (standing>=4 || i>60*40) && (armoured || i>60*40) && winding)
+                    {
+                        int n=0;
+                        foreach (var e in c.Pack)
+                        {
+                            if (!e.Visible || e.Hp<=0 || e==lead) continue;
+                            if (n==0) { e.Thorns=Mathf.Max(e.Thorns,4); e.Cursed=true; e.Curses=Mathf.Max(e.Curses,2); }
+                            else if (n==1) e.Chill=Mathf.Max(e.Chill,3);
+                            else if (n==2) e.Stun=Mathf.Max(e.Stun,2);
+                            if (++n>=3) break;
+                        }
+                        statuses=n>0;
+                        statusWait=3;
+                        log.Append($"(standing {standing}, armoured {armoured}, winding {lead.SwingProgress/MaskClimb.Windup:0.00}, {Sides()}) ");
+                    }
+                    if (statusWait>=0 && statusWait--==0)
+                    {
+                        Save("fight");
+                        var slow=fight.Root.Q("climb-slow");
+                        log.Append($"statuses {statuses}, slow {slow?.worldBound}; ");
+                        shot=true;
+                    }
+                }
+                // Every floor won by hand; the first cards pictured.
+                bool cards=false;
+                for (int i=0;i<60*240 && c.State!=MaskClimb.Phase.Won && c.State!=MaskClimb.Phase.Lost;i++)
+                {
+                    if (c.State==MaskClimb.Phase.Waiting) fight.Play(0);
+                    else if (c.State==MaskClimb.Phase.Fighting) { foreach (var e in c.Pack) if (e.Visible) e.Hp=0; }
+                    else if (c.State==MaskClimb.Phase.Choosing && fight.Cards)
+                    {
+                        if (!cards)
+                        {
+                            yield return Frames(40);
+                            Save("cards");
+                            string offer="";
+                            foreach (var k in c.Offer) offer+=ClimbBook.MaskNames[k.Kind]+(k.Line ? " line" : " Lv")+", ";
+                            log.Append($"cards at floor {c.Floor}: {offer}");
+                            cards=true;
+                        }
+                        fight.Choose(c.Worn[c.Floor%3]);
+                    }
+                    Status=$"Fix4: floor {c.Floor} wave {c.Wave} {c.State}: {log}";
+                    yield return new WaitForEndOfFrame();
+                }
+                yield return Until(() => ResultUp(fight),600);
+                yield return Frames(80);
+                Save("end");
+                log.Append($"end: {c.State}, ink {p.Ink}; ");
+                GameRoot.I.Go(new MaskClimbTitle(),0);
+                yield return Frames(10);
+                Status="Fix4: "+log;
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                ClimbStore.Use(null);
+                MaskClimbScreen.PaperLook=paper;
+                MaskClimbScreen.ZoomCam=zoom;
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+                if (!Status.StartsWith("Fix4: ") || Status.StartsWith("Fix4: floor")) Status="Fix4 stopped: "+log;
+            }
+        }
+
         /// <summary>After FirstMinutes: the title, the test file let go (his own file is pointed at again only then).</summary>
         public static string ToTitle()
         {
