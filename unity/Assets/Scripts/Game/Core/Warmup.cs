@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 
 namespace Drakepg
 {
@@ -56,7 +57,35 @@ namespace Drakepg
                     }
                 using (LoadLog.Time("warm-up fonts"))
                     held.AddRange(Resources.LoadAll<Font>("Fonts"));
+                using (LoadLog.Time("warm-up pipeline states"))
+                    PipelineStates();
             }
+        }
+
+        /// <summary>What the pipeline states warmed at boot came to (for the frame log).</summary>
+        public static string PsoReport = "none";
+
+#if !UNITY_EDITOR
+        static GraphicsStateCollection pso;
+#endif
+
+        /// <summary>
+        /// The pipeline states the climb's fights draw with (shader, keywords, blend and target together; on D3D12 each one
+        /// is built the first time it is drawn), recorded from a development build's run (ClimbFrameLog -psotrace) into
+        /// StreamingAssets/Pso/climb_&lt;graphics API&gt;.graphicsstate, and all made here behind the black window. None for
+        /// an API with no recording (the game draws the same either way).
+        /// </summary>
+        static void PipelineStates()
+        {
+#if !UNITY_EDITOR
+            var path = System.IO.Path.Combine(Application.streamingAssetsPath, "Pso", "climb_" + SystemInfo.graphicsDeviceType + ".graphicsstate");
+            if (!System.IO.File.Exists(path)) { PsoReport = "no recording for " + SystemInfo.graphicsDeviceType; return; }
+            pso = new GraphicsStateCollection();
+            if (!pso.LoadFromFile(path)) { PsoReport = "the recording would not load"; return; }
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            pso.WarmUp().Complete();
+            PsoReport = $"{pso.completedWarmupCount} of {pso.totalGraphicsStateCount} states ({pso.variantCount} variants) in {watch.Elapsed.TotalMilliseconds:0} ms";
+#endif
         }
     }
 }

@@ -619,6 +619,7 @@ namespace Drakepg
         {
             if (ready.Count == 0) return;
             if (ready.Count >= 12) Note($"stamps {ready.Count} ");
+            ClimbFrameLog.Stamps += ready.Count;
             var before = RenderTexture.active;
             RenderTexture.active = paintMask;
             GL.PushMatrix();

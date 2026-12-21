@@ -7,6 +7,7 @@ using System.Text;
 using Drakepg.Rules;
 using Unity.Profiling;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 
 namespace Drakepg
 {
@@ -34,7 +35,13 @@ namespace Drakepg
             var path = ClimbDev.After("-framelog");
             var secs = ClimbDev.After("-framelog", 1);
             if (string.IsNullOrEmpty(path)) return false;
-            float s = float.TryParse(secs, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 45;
+            traceFile = ClimbDev.Has("-psotrace") ? ClimbDev.After("-psotrace") : null;
+            if (!string.IsNullOrEmpty(traceFile))
+            {
+                trace = new GraphicsStateCollection();
+                if (!trace.BeginTrace()) Debug.LogWarning("drakepg: pipeline state tracing would not start (a development build only)");
+            }
+            float s =float.TryParse(secs, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 45;
             Begin(path, s, true);
             return true;
         }
@@ -94,13 +101,50 @@ namespace Drakepg
         {
             public double T, Since, Ms, Early, Resume, Late, End, NextEarly;
             public double Main, Render, Gpu, Total;
-            public int Gc, Renderers;
+            public int Gc, Renderers, Draws, Passes, Stamps;
             public bool Counted;
             public string Notes = "";
         }
 
+        /// <summary>Brush marks the paper look drew into its mask (DrawStamps adds; the log reads and clears it).</summary>
+        public static int Stamps;
+
+        // -psotrace <file> (a development build only): every pipeline state the run makes is recorded, a frame that made
+        // new ones names their shaders, and the collection is saved to <file> at the end (for Warmup.PipelineStates).
+        static GraphicsStateCollection trace;
+        static string traceFile;
+        int traceCount;
+        readonly HashSet<string> traceSeen = new HashSet<string>();
+        readonly List<GraphicsStateCollection.ShaderVariant> traceVariants = new List<GraphicsStateCollection.ShaderVariant>();
+
+        static string VariantName(GraphicsStateCollection.ShaderVariant v)
+        {
+            var sb = new StringBuilder(v.shader != null ? v.shader.name : "?");
+            sb.Append("/p").Append(v.passId.PassIndex);
+            if (v.keywords != null) foreach (var k in v.keywords) sb.Append(' ').Append(k.name);
+            return sb.ToString();
+        }
+
+        string TraceStep()
+        {
+            if (trace == null) return "";
+            int n = trace.totalGraphicsStateCount;
+            if (n == traceCount) return "";
+            string note = $" pso+{n - traceCount}:";
+            traceCount = n;
+            traceVariants.Clear();
+            trace.GetVariants(traceVariants);
+            foreach (var v in traceVariants)
+            {
+                var name = VariantName(v);
+                if (traceSeen.Add(name)) note += " [" + name + "]";
+            }
+            return note;
+        }
+
+        readonly List<string> allFirsts = new List<string>();
         readonly List<Rec> recs = new List<Rec>();
-        ProfilerRecorder mainRec, renderRec, gpuRec, totalRec;
+        ProfilerRecorder mainRec, renderRec, gpuRec, totalRec, drawRec, passRec;
         readonly HashSet<long> drawChecked = new HashSet<long>();
         readonly HashSet<string> drawStates = new HashSet<string>();
         readonly List<string> drawFirsts = new List<string>();
@@ -112,13 +156,19 @@ namespace Drakepg
             renderRec = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Render Thread Frame Time");
             gpuRec = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "GPU Frame Time");
             totalRec = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Total Frame Time");
+            drawRec = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
+            passRec = ProfilerRecorder.StartNew(ProfilerCategory.Render, "SetPass Calls Count");
             lastGc = GC.CollectionCount(0);
+            Stamps = 0;
+            if (trace != null) { traceCount = trace.totalGraphicsStateCount; TraceStep(); }
         }
 
         void StopRecorders()
         {
-            mainRec.Dispose(); renderRec.Dispose(); gpuRec.Dispose(); totalRec.Dispose();
+            mainRec.Dispose(); renderRec.Dispose(); gpuRec.Dispose(); totalRec.Dispose(); drawRec.Dispose(); passRec.Dispose();
         }
+
+        static int Count(ProfilerRecorder r) => r.Valid ? (int)r.LastValue : -1;
 
         static double Ns(ProfilerRecorder r) => r.Valid ? r.LastValue / 1e6 : -1;
 
@@ -133,10 +183,14 @@ namespace Drakepg
             }
             int gc = GC.CollectionCount(0);
             var r = new Rec { T = t, Since = since, Ms = ms, Early = earlyAt, Resume = now, Counted = counted,
-                Main = Ns(mainRec), Render = Ns(renderRec), Gpu = Ns(gpuRec), Total = Ns(totalRec), Gc = gc - lastGc };
+                Main = Ns(mainRec), Render = Ns(renderRec), Gpu = Ns(gpuRec), Total = Ns(totalRec), Gc = gc - lastGc,
+                Draws = Count(drawRec), Passes = Count(passRec), Stamps = Stamps };
+            Stamps = 0;
             lastGc = gc;
             if (scan) r.Renderers = ScanDraws(since, r);
             if (firstNotes.Length > 0) { r.Notes += firstNotes; firstNotes = ""; }
+            r.Notes += TraceStep();
+            if (since < 3 && r.Notes.Length > 0) allFirsts.Add(string.Format(CultureInfo.InvariantCulture, "  climb +{0:0.000} s{1}", since, r.Notes));
             recs.Add(r);
             return r;
         }
@@ -177,18 +231,20 @@ namespace Drakepg
             {
                 if (!recs[i].Counted || recs[i].Ms <= 16) continue;
                 sb.AppendLine(string.Format(inv, " at {0:0.00} s (climb +{1:0.00} s), {2:0.0} ms:", recs[i].T, recs[i].Since, recs[i].Ms));
-                for (int k = -3; k <= 5; k++)
+                for (int k = -8; k <= 5; k++)
                 {
                     int j = i + k;
                     if (j < 0 || j >= recs.Count) continue;
                     var r = recs[j];
                     double upd = (r.Resume - r.Early) * 1000, late = (r.Late - r.Resume) * 1000, draw = (r.End - r.Late) * 1000, gap = (r.NextEarly - r.End) * 1000;
-                    sb.AppendLine(string.Format(inv, "  {0,2} {1,6:0.0} ms | upd {2,5:0.0} late {3,5:0.0} draw {4,5:0.0} gap {5,5:0.0} | main {6,5:0.0} render {7,5:0.0} gpu {8,5:0.0} total {9,5:0.0} | gc {10} | r {11}{12}",
-                        k, r.Ms, upd, late, draw, gap, r.Main, r.Render, r.Gpu, r.Total, r.Gc, r.Renderers, r.Notes));
+                    sb.AppendLine(string.Format(inv, "  {0,2} {1,6:0.0} ms | upd {2,5:0.0} late {3,5:0.0} draw {4,5:0.0} gap {5,5:0.0} | main {6,5:0.0} render {7,5:0.0} gpu {8,5:0.0} total {9,5:0.0} | gc {10} | r {11} dc {12} sp {13} st {14}{15}",
+                        k, r.Ms, upd, late, draw, gap, r.Main, r.Render, r.Gpu, r.Total, r.Gc, r.Renderers, r.Draws, r.Passes, r.Stamps, r.Notes));
                 }
             }
             sb.AppendLine("first draws in the first seconds of each climb (renderer kind | shader | keywords | queue, blend):");
             foreach (var d in drawFirsts) sb.AppendLine(d);
+            sb.AppendLine("every first event, first draw and new pipeline state in each climb's first 3 s:");
+            foreach (var d in allFirsts) sb.AppendLine(d);
         }
 
         IEnumerator Run()
@@ -343,7 +399,13 @@ namespace Drakepg
             sb.AppendLine("not counted: the fight's first 40 frames" + (left.Count > 0 ? "; " + string.Join("; ", left) : ""));
             sb.AppendLine("frames over 25 ms (second, ms, what the frame before showed):");
             foreach (var s in spikes) sb.AppendLine(string.Format(inv, "  {0:0.00} s  {1:0.0} ms  {2}", s.T, s.Ms, s.What));
-            sb.AppendLine(string.Format(inv, "the fight's warm-up took {0:0} ms", MaskClimbScreen.WarmMs));
+            sb.AppendLine(string.Format(inv, "the fight's warm-up took {0:0} ms; pipeline states warmed at boot: {1}", MaskClimbScreen.WarmMs, Warmup.PsoReport));
+            if (trace != null)
+            {
+                trace.EndTrace();
+                bool saved = trace.SaveToFile(traceFile);
+                sb.AppendLine($"pipeline state trace: {trace.totalGraphicsStateCount} states, {trace.variantCount} variants, {trace.graphicsDeviceType}, saved {saved} -> {traceFile}");
+            }
             WriteSplits(sb);
             File.WriteAllText(file, sb.ToString());
             Status = string.Format(inv, "done: mean {0:0.00} ms, worst {1:0.0} ms, over 25 ms {2}, letters added {3}", times.Count > 0 ? sum / times.Count : 0, worst, o25, lettersAdded);

@@ -145,7 +145,12 @@ namespace Drakepg.EditorTools
         /// </summary>
         public static void BuildMaskClimb(string resultFile) => BuildWindows("Build/MaskClimb", false, resultFile, "MaskClimb");
 
-        static void BuildWindows(string folder, bool selfTest, string resultFile, string exe)
+        /// <summary>The climb as a development build in Build/MaskClimbDev (git-ignored), only for recording which
+        /// pipeline states the game makes (-psotrace &lt;file&gt; with -framelog; tracing works in development builds only).
+        /// Never the one to play.</summary>
+        public static void BuildMaskClimbDev(string resultFile) => BuildWindows("Build/MaskClimbDev", false, resultFile, "MaskClimb", true);
+
+        static void BuildWindows(string folder, bool selfTest, string resultFile, string exe, bool development = false)
         {
             var options = new BuildPlayerOptions
             {
@@ -153,7 +158,7 @@ namespace Drakepg.EditorTools
                 locationPathName = folder + "/" + exe + ".exe",
                 target = BuildTarget.StandaloneWindows64,
                 targetGroup = BuildTargetGroup.Standalone,
-                options = BuildOptions.None,
+                options = development ? BuildOptions.Development : BuildOptions.None,
                 extraScriptingDefines = selfTest ? new[] { "DRAKEPG_SELFTEST" } : null,
             };
             var report = BuildPipeline.BuildPlayer(options);
