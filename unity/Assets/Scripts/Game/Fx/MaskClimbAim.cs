@@ -128,11 +128,11 @@ namespace Drakepg
                         var q = r.At+new Vector2(Mathf.Cos(ang)*r.Rx,Mathf.Sin(ang)*r.Ry);
                         p.fillColor = A(Under,Alpha);
                         p.BeginPath();
-                        p.Arc(q,4.6f,0,360);
+                        p.Arc(q,5.8f,0,360);
                         p.Fill();
                         p.fillColor = A(r.Color,Alpha);
                         p.BeginPath();
-                        p.Arc(q,3.1f,0,360);
+                        p.Arc(q,4f,0,360);
                         p.Fill();
                     }
                     // A single's lift: a small arrow up, in front of the ring.
@@ -165,6 +165,9 @@ namespace Drakepg
         VisualElement ghostLayer;
         float aimShown;
         int aimHash;
+        // The hover the preview set itself from the pointer's place (after a cast), and on which slot.
+        bool pointerHover;
+        int pointerSlot = -1;
 
         void MakeAim()
         {
@@ -189,10 +192,9 @@ namespace Drakepg
         /// <summary>The row slot the pointer is on now (-1 none), from where it is, so a still mouse after a cast still counts.</summary>
         int PointedSlot()
         {
-            if (DriveAim >= 0) return DriveAim;
-            var mouse = Mouse.current;
-            if (mouse == null || Root.panel == null) return -1;
-            var at = mouse.position.ReadValue();
+            var pointer = Pointer.current;
+            if (pointer == null || Root.panel == null) return -1;
+            var at = pointer.position.ReadValue();
             var p = RuntimePanelUtils.ScreenToPanel(Root.panel,new Vector2(at.x,Screen.height-at.y));
             for (int i = 0; i < Run.Row.Count && i < Slots; i++)
                 if (tiles[i].resolvedStyle.display != DisplayStyle.None && tiles[i].worldBound.Contains(p)) return i;
@@ -204,9 +206,21 @@ namespace Drakepg
             if (aim == null) MakeAim();
             // Under every charge mark, whenever one was made since.
             if (bars.IndexOf(aim) != 0) aim.SendToBack();
-            int slot = TakesBlocks && Run.Break <= 0 && slideTime <= 0 ? PointedSlot() : -1;
-            // A cast slid the row under a still pointer: the block it now rests on is the one lifted.
-            if (slot >= 0 && hover != slot) hover = slot;
+            int slot = -1;
+            if (TakesBlocks && Run.Break <= 0 && slideTime <= 0)
+            {
+                // The row's own hover first. A cast clears it and slides the row under a still pointer (no new enter
+                // event): then the block the pointer rests on is found from where it is, and lifted, until it moves off.
+                if (pointerHover && hover == pointerSlot)
+                {
+                    int now = PointedSlot();
+                    if (now != hover) { hover = pointerSlot = now; pointerHover = now >= 0; }
+                }
+                else pointerHover = false;
+                if (DriveAim >= 0) slot = DriveAim;
+                else if (hover >= 0) slot = hover;
+                else if ((slot = PointedSlot()) >= 0) { hover = pointerSlot = slot; pointerHover = true; }
+            }
             bool on = slot >= 0 && Run.Preview(slot,preview);
             aimShown = Mathf.MoveTowards(aimShown,on ? 1 : 0,dt*(on ? 14 : 9));
             if (!on)
@@ -369,14 +383,16 @@ namespace Drakepg
             if (x+ChipSize > 1268) x = a.MeterX-4-(shown+1)*(ChipSize+ChipGap);
             g.Chip.style.display = DisplayStyle.Flex;
             g.Chip.style.translate = new Translate(x,a.MeterY+6-ChipSize*.5f);
-            g.Chip.style.opacity = .72f*aimShown;
+            // Not got yet: no chip under it, only its rim and glyph, breathing softly.
+            g.Chip.style.opacity = (.62f+.2f*Mathf.Sin(maskClock*5))*aimShown;
             int key = (int)glyph*2+(paper ? 1 : 0);
             if (g.Key == key) return;
             g.Key = key;
             g.Mark.style.backgroundImage = new StyleBackground(ClimbGlyphs.Of(glyph));
             g.Mark.style.unityBackgroundImageTintColor = GlyphTint(glyph,paper,false);
-            g.Chip.style.unityBackgroundImageTintColor = paper ? PaperCream : Design.Hex(0x10232b,.92f);
-            g.Rim.style.unityBackgroundImageTintColor = paper ? Tone.Ink : Design.Hex(0xffefd0,.85f);
+            g.Chip.style.unityBackgroundImageTintColor = Color.clear;
+            var rim = GlyphTint(glyph,paper,false);
+            g.Rim.style.unityBackgroundImageTintColor = new Color(rim.r,rim.g,rim.b,.8f);
         }
 
         void HideGhosts(int from)

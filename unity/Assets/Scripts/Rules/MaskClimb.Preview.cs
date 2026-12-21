@@ -92,6 +92,8 @@ namespace Drakepg.Rules
         {
             public float X, Chill, Stun, Recover, Delay, Height, Lift, Winding, Velocity, LiftRest, Stop;
             public bool Air, Rushing, Pulling, Struck;
+            // Out of the flight: the shot can no longer meet it, so it is not moved any more (a setup climb only).
+            public bool Done;
         }
         Ghost[] ghosts = new Ghost[16];
         readonly bool[] placeTaken = new bool[2 * Places];
@@ -151,6 +153,11 @@ namespace Drakepg.Rules
                 g.X = e.X; g.Chill = e.Chill; g.Stun = e.Stun; g.Recover = e.Recover; g.Delay = e.Delay;
                 g.Height = e.Height; g.Lift = e.Lift; g.Winding = e.Winding; g.Velocity = e.Velocity; g.LiftRest = e.LiftRest;
                 g.Air = e.Airborne; g.Rushing = e.Rushing; g.Pulling = e.Pulling; g.Struck = false;
+                // Never struck by this shot (dead, aimed at, flying from a smash, the one passed under), or a walker that
+                // cannot come in sight before the shot is past the edge.
+                g.Done = plans != null && (e.Hp <= 0 || e.Aimed || e.Impact > 0 || e == skip ||
+                    (!e.Rushing && !e.Pulling && !e.Airborne && e.Velocity <= 0 && e.Height <= 0 &&
+                     e.X - e.Speed * ((Edge + 40 - HandX) / ShotSpeed[kind] + .1f) > Edge - 40));
                 // Frost's stun lands at the click, before the shot sets off.
                 if (e == into.Stunned) g.Stun = Math.Max(g.Stun, into.StunSeconds);
                 // Where a walker stops: its place, or its spot in the waiting line (counted in pack order, as WalkStream).
@@ -174,12 +181,22 @@ namespace Drakepg.Rules
                     {
                         var e = Pack[j];
                         ref var g = ref ghosts[j];
-                        if (g.Struck || !Strikable(e, skip, g.X, g.Air) || g.X > x || g.X < prev - 12) continue;
+                        if (g.Done || g.Struck) continue;
+                        // Passed by the shot, and only ever coming nearer the masks: out of the flight.
+                        if (plans != null && g.X < prev - 12 && !g.Air && !g.Pulling && g.Velocity <= 0 && g.Height <= 0) { g.Done = true; continue; }
+                        if (!Strikable(e, skip, g.X, g.Air) || g.X > x || g.X < prev - 12) continue;
                         g.Struck = true;
                         Record(into, e, ref g, size, power, lead);
                         left--;
                     }
                     if (left <= 0 || x > Edge + 40) break;
+                }
+                // Nobody left that the shot could still meet: it flies on out.
+                if (plans != null)
+                {
+                    bool open = false;
+                    for (int j = 0; j < n && !open; j++) open = !ghosts[j].Done && !ghosts[j].Struck;
+                    if (!open) break;
                 }
                 StepGhosts(n, dt);
             }
@@ -217,7 +234,7 @@ namespace Drakepg.Rules
             {
                 var e = Pack[j];
                 ref var g = ref ghosts[j];
-                if (e.Hp <= 0) continue;
+                if (e.Hp <= 0 || g.Done) continue;
                 g.Recover = Math.Max(0, g.Recover - dt);
                 g.LiftRest = Math.Max(0, g.LiftRest - dt);
                 bool stunned = g.Stun > 0;

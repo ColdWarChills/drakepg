@@ -2216,7 +2216,11 @@ namespace Drakepg.EditorTools
                 var p=ClimbStore.Progress;
                 MaskClimbScreen.PaperLook=true;
                 UnityEngine.Random.InitState(seed);
-                var fight=new MaskClimbScreen(new MaskClimb(seed,p.Setup(1,new[] { MaskClimb.Frost,MaskClimb.Dead,MaskClimb.Shell },1)));
+                var setup=p.Setup(1,new[] { MaskClimb.Frost,MaskClimb.Dead,MaskClimb.Shell },1);
+                // Not the lesson floor: its words would sit on the marks (the test file has learned every cue).
+                setup.Lessons=false;
+                foreach (ClimbLesson l in Enum.GetValues(typeof(ClimbLesson))) ClimbStore.Learn(l);
+                var fight=new MaskClimbScreen(new MaskClimb(seed,setup));
                 GameRoot.I.Go(fight,0);
                 yield return Frames(20);
                 SetView(fight,0);
@@ -2280,6 +2284,38 @@ namespace Drakepg.EditorTools
                         MaskClimbScreen.DriveAim=2;
                         yield return Frames(4);
                         Save("aim_ring");
+                        MaskClimbScreen.DriveAim=-1;
+                        // The real pointer: a mouse moved onto the Frost single's tile (no drive slot), then off the row.
+                        var tile=fight.Root.Q("climb-mask-0");
+                        var panel=fight.Root.panel;
+                        var o=RuntimePanelUtils.ScreenToPanel(panel,Vector2.zero);
+                        var u=RuntimePanelUtils.ScreenToPanel(panel,new Vector2(100,100))-o;
+                        var centre=tile.worldBound.center;
+                        var screen=new Vector2((centre.x-o.x)/u.x*100,Screen.height-(centre.y-o.y)/u.y*100);
+                        var mouse=UnityEngine.InputSystem.Mouse.current;
+                        string Hovered() => $"hover {typeof(MaskClimbScreen).GetField("hover",flags).GetValue(fight)}, shown {(float)typeof(MaskClimbScreen).GetField("aimShown",flags).GetValue(fight):0.00}, preview {(pv.Valid ? $"slot {pv.Start} x{pv.Size}" : "none")}";
+                        if (mouse!=null)
+                        {
+                            UnityEngine.InputSystem.LowLevel.InputState.Change(mouse.position,screen);
+                            yield return Frames(4);
+                            log.Append($"[pointer on tile 0 at {screen.x:0},{screen.y:0}] {Hovered()}; ");
+                            // Clicked: the row slides under the still pointer; the block now there shows its cast.
+                            fight.Play(0);
+                            yield return Frames(30);
+                            log.Append($"[after the cast, pointer still] {Hovered()}; ");
+                            UnityEngine.InputSystem.LowLevel.InputState.Change(mouse.position,new Vector2(Screen.width*.5f,Screen.height*.9f));
+                            yield return Frames(8);
+                            log.Append($"[pointer off the row] {Hovered()}; ");
+                        }
+                        else log.Append("(no mouse) ");
+                        // The other two views must not break.
+                        for (int v=2;v<4;v++)
+                        {
+                            SetView(fight,v);
+                            MaskClimbScreen.DriveAim=2;
+                            yield return Frames(6);
+                            log.Append($"[view {v}] {Said()}; ");
+                        }
                         MaskClimbScreen.DriveAim=-1;
                         step=3;
                     }

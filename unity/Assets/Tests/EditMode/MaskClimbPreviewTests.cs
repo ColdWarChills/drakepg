@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using Drakepg.Rules;
 using NUnit.Framework;
+using UnityEngine.TestTools.Constraints;
 using static Drakepg.Rules.MaskClimb;
 
 namespace Drakepg.Tests
@@ -205,6 +206,33 @@ namespace Drakepg.Tests
             var (p, _) = Both(c, 0);
             Assert.AreEqual(2, p.Count);
             Assert.Less(p.Lane[0], 980, "it walked in while the shot flew");
+        }
+
+        [Test]
+        public void ThePreviewAllocatesNothingAndIsQuick()
+        {
+            // A long case: past a lifted leader, a wave coming in from beyond the edge that the shot meets late, and a Frost
+            // pair (reach 2) so it flies on after the first.
+            var lifted = Monster(0, Front, 0);
+            lifted.Airborne = true;
+            lifted.LaunchSpeed = lifted.Lift = 450;
+            lifted.Height = 5;
+            var foes = new List<Foe> { lifted };
+            for (int i = 1; i < 12; i++) foes.Add(Monster(i, Edge + 160 + 60 * i));
+            var c = Fight(foes.ToArray());
+            Lay(c, Frost, Frost, Dead);
+            var p = new CastPreview();
+            c.Preview(0, p);
+            TestContext.WriteLine($"hits {p.Count}, flies on {p.FliesOn}");
+            // Unity's own check (it counts the GC allocations of the call); no garbage per frame.
+            Assert.That(() => { for (int i = 0; i < 50; i++) c.Preview(0, p); },
+                NUnit.Framework.Is.Not.AllocatingGCMemory());
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 300; i++) c.Preview(0, p);
+            watch.Stop();
+            TestContext.WriteLine($"{watch.Elapsed.TotalMilliseconds * 1000 / 300:0} µs a preview (a long flight, {c.Pack.Count} monsters)");
+            // And it still says what the cast then does.
+            Both(c, 0);
         }
 
         [Test]
