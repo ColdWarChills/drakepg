@@ -34,7 +34,16 @@ namespace Drakepg.Rules
         // A block raised against a swing that a chill or stun now pushes past it would run out first: give it back.
         void KeepGuard(Foe e)
         {
-            if (e == Attacker && Guard > 0 && !e.Rushing && e.SwingIn > Guard) { Guard = 0; Rest = 0; }
+            if (plans == null)
+            {
+                if (e == Attacker && Guard > 0 && !e.Rushing && e.SwingIn > Guard) { Guard = 0; Rest = 0; }
+                return;
+            }
+            // The stream: the guard was raised for the swing that lands next; when nothing now lands before it runs out, it
+            // comes back.
+            if (Guard <= 0) return;
+            var s = Striker;
+            if (s != null && !s.Rushing && LandsIn(s) > Guard) { Guard = 0; Rest = 0; }
         }
 
         // How fast a slowed monster walks: chilled, and thorned from Thorn L2.

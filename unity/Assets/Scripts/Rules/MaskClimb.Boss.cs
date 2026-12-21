@@ -50,9 +50,10 @@ namespace Drakepg.Rules
         }
 
         /// <summary>The group size that smashes the leader now: three for the Thornheart's charge, else two.</summary>
-        public int SmashSize => Attacker is Foe e && e.Boss && e.Rushing && Move == BossMove.Charge ? 3 : 2;
-        /// <summary>Defend is no use now: a charge breaks through a raised guard (the Thornheart's only softened).</summary>
-        public bool Unblockable => Attacker?.Rushing == true && !ThornCharge(Attacker);
+        public int SmashSize => Charger is Foe e && e.Boss && e.Rushing && Move == BossMove.Charge ? 3 : 2;
+        /// <summary>Defend is no use now: the next blow is a charge, which breaks through a raised guard (the Thornheart's
+        /// only softened).</summary>
+        public bool Unblockable => Striker is Foe s && s.Rushing && !ThornCharge(s);
 
         /// <summary>The Thornheart's own charge (any other charger, boss or not, keeps the old charge rules).</summary>
         internal bool ThornCharge(Foe e) => e != null && e.Boss && e.Rushing && Move == BossMove.Charge;
@@ -94,9 +95,10 @@ namespace Drakepg.Rules
             switch (Move)
             {
                 case BossMove.Charge:
-                    if (b.Pulling || b.Rushing || b != Attacker) return;
+                    // Its clock runs while it stands at the masks (in the stream, at any of the places).
+                    if (b.Pulling || b.Rushing || b.Delay > 0 || b.X > Reach + .5f) return;
                     bossClock += dt;
-                    if (bossClock < (MovesMade == 0 ? ChargeFirst : ChargeEvery) || b.X > Front + .5f || b.Winding > .3f * Windup ||
+                    if (bossClock < (MovesMade == 0 ? ChargeFirst : ChargeEvery) || b.Winding > .3f * Windup ||
                         b.Airborne || b.Aimed || b.Velocity > 0 || b.Height > 0 || b.Impact > 0 || b.Stun > 0 || b.Recover > 0) return;
                     bossClock = 0;
                     MovesMade++;
@@ -169,8 +171,9 @@ namespace Drakepg.Rules
             float scale = Tougher * HpScale[t] * ClimbGrowth.DepthHealth(Depth);
             int hp = (int)((36 + Last * 21) * 2 * scale);
             CallX = Math.Min(Edge - 160, Math.Max(b.X, Front) + 175);
+            // It walks up beside the serpent and swings too (the stream: whoever stands at the masks fights).
             return new Foe { Id = Total + 100 + MovesMade, Source = Pools[t][Last - 1][0], Called = true, X = CallX, Full = hp, Hp = hp,
-                Speed = (126 + 24 * Last) * SpeedScale[t], Mass = 1.38f, Side = b.Side };
+                Speed = WalkSpeed(1.38f, false, 17), Mass = 1.38f, Side = b.Side };
         }
 
         /// <summary>The block the Frostbinder freezes: beside a pair (a triple's end, so a pair stays beside it), else the

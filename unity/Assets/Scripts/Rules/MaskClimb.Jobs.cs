@@ -106,7 +106,7 @@ namespace Drakepg.Rules
         {
             int best = -1;
             float bestShare = 2;
-            int aim = Attacker?.Target ?? -1;
+            int aim = Striker?.Target ?? -1;
             foreach (int k in worn)
             {
                 if (Broken(k) || (unwarded && Wards[k] > 0)) continue;

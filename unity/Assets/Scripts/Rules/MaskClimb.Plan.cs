@@ -29,19 +29,14 @@ namespace Drakepg.Rules
         const float LessonPace = .6f, LessonFront = 1150;
         const int LessonHit = 4, PupilHp = 16;
 
-        // Setup climbs never rest between waves. When the wave in front is down to its last monster, the next sets off
-        // from beyond the right edge and walks in at one pace (EntryPace times its walk) all the way to where it stops: the
-        // leader to the front, a charger to its mark, the rest to their place in the queue. Over the last EaseIn px it eases
-        // to a stop (never slower than EaseFloor of that pace). Once it has stood, it closes up at its plain walk.
-        // 2026-12-21: was a march at 3x to a lined-up spot, then a drop to the walk ("they sprint, then they stop").
+        // Setup climbs never rest between waves. When the wave in front is down to its last monster, the next one's
+        // monsters set off one after another from beyond the right edge (MaskClimb.Stream.cs), each at its own one speed all
+        // the way to where it stops; over the last EaseIn px it eases to a stop (never slower than EaseFloor of its pace).
+        // 2026-12-21: was a march at 3x, then 2.8x to a queue, then a plain walk ("they sprint, then they stop").
         const float EnterFrom = Edge + 130;
         const float EaseIn = 75, EaseFloor = .22f;
-        // Tests and bots: the walk-in's pace, and the quicker draw when the row runs low (2 blocks or fewer).
-        // 2.8 (measured 2026-12-21, floor 2, seeds 1-6, each monster killed as it starts its wind-up): a wave's leader
-        // reaches its swing 2.65 s after it sets off (was 2.4 with the march), a charger its mark in 1.6 s (was 1.35-1.45);
-        // the ones behind come on sooner (the 5th of a wave 4.7 s, was 6.0), so that floor took 13 s (was 19.9).
-        internal static float EntryPace = 2.8f;
         static float Ease(float gap) => Math.Max(EaseFloor, Math.Min(1, gap / EaseIn));
+        // Tests and bots: the quicker draw when the row runs low (2 blocks or fewer).
         internal static bool Refill = true;
         // Monsters' health in setup climbs, on top of HpScale: the walk-in gives free hits, so they come a little tougher.
         internal static float Tougher = 1.3f;
@@ -145,17 +140,20 @@ namespace Drakepg.Rules
             var p = plans[Floor - 1];
             lined = wave;
             bool rush = p.Rush[wave - 1];
-            // Only climb 1's opening wave stands waiting; every other walks in.
+            // Only climb 1's opening wave stands waiting (in a line in sight); every other walks in from beyond the edge.
             bool march = Floor > 1 || wave > 1;
-            float front = rush ? RushFrom : wave > 1 ? 705 - Floor * 25 : LessonFloor ? LessonFront : Floor == 2 ? 456 : 590;
+            float front = rush ? RushFrom : LessonFloor ? LessonFront : 590;
             float gap = CurrentTwist == ClimbTwist.Swarm ? 150 : 174;
             int lead = Pack.Count;
-            for (float from = EnterFrom; spawned < p.Start[wave]; front += gap, from += gap)
+            for (; spawned < p.Start[wave]; front += gap)
             {
-                SpawnPlanned(march ? from : front);
-                if (march) Pack[Pack.Count - 1].Enter = front;
+                SpawnPlanned(march ? EnterFrom : front);
+                var e = Pack[Pack.Count - 1];
+                if (march) e.Enter = 1;
+                e.Rushing = rush && Pack.Count - 1 == lead;
+                // One after another, the first at once.
+                PlanSetOff(e, Pack.Count - 1 == lead);
             }
-            Pack[lead].Rushing = rush;
         }
 
         // The rest of a setup climb's Step: the next wave sets off early, the wave count moves on when the front wave
@@ -164,7 +162,7 @@ namespace Drakepg.Rules
         {
             var p = plans[Floor - 1];
             // A first climb's floor 1: the next wave sets off only when the one in front is all down.
-            if (lined < Waves && Ahead(p.Start[lined]) <= (LessonFloor ? 0 : 1)) LineUpPlanned(lined + 1);
+            if (lined < Waves && Ahead(p.Start[lined]) <= (LessonFloor ? 0 : NextWaveAt)) LineUpPlanned(lined + 1);
             while (Wave < lined && Ahead(p.Start[Wave]) == 0) Wave++;
             if (Pack.Count > 0) return;
             Shots.Clear();
@@ -192,10 +190,11 @@ namespace Drakepg.Rules
             if (Floor == 2 && spawned == 0 && heavy) hp = (int)(360 * scale);
             // The lesson's first monster falls to any one block.
             if (role == Pupil) hp = PupilHp;
-            float speed = (126 + 24 * Floor) * SpeedScale[t] * (CurrentTwist == ClimbTwist.RearGuard ? RearPace : 1) + extra.Next(35);
-            if (LessonFloor) speed *= LessonPace;
+            float mass = boss ? 2.4f : elite ? 1.9f : rear ? 1.6f : heavy ? 1.38f : runner ? 1.1f : 1f;
+            // One speed for its whole walk (MaskClimb.Stream.cs); the same one draw from the plan's stream as before.
+            float speed = WalkSpeed(mass, runner, extra.Next(35));
             Pack.Add(new Foe { Id = spawned, Source = p.Source[spawned], Boss = boss, Elite = elite, X = x, Full = hp, Hp = hp,
-                Speed = speed, Mass = boss ? 2.4f : elite ? 1.9f : rear ? 1.6f : heavy ? 1.38f : runner ? 1.1f : 1f,
+                Speed = speed, Mass = mass,
                 Armored = p.Armor != null && p.Armor[spawned], Side = NextSide() });
             spawned++;
         }

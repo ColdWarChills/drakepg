@@ -147,7 +147,8 @@ namespace Drakepg.Tests
             Assert.IsFalse(lead.Rushing);
             Assert.Greater(lead.Enter, 0);
             const float dt = .01f;
-            float full = lead.Speed * 2.8f, last = lead.X, prev = full;
+            // The stream (2026-12-21): its own one speed all the way, no walk-in pace.
+            float full = lead.Speed, last = lead.X, prev = full;
             bool eased = false;
             for (int i = 0; i < 1000 && lead.Winding <= 0; i++)
             {

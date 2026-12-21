@@ -136,7 +136,8 @@ namespace Drakepg.Tests
                     Assert.AreEqual(lastWave + 1, c.Wave);
                     // The new front is already on its way: nothing to wait for.
                     Assert.Greater(c.Pack.Count, 0);
-                    Assert.Less(c.Pack[0].X, Edge + 130 - 1);
+                    // The stream (2026-12-21): its first set off at once; the next is at most one gap from setting off.
+                    Assert.LessOrEqual(c.Pack.Min(e => e.Delay), c.WaveGap + .01f);
                     lastWave = c.Wave;
                 }
             }
@@ -156,7 +157,8 @@ namespace Drakepg.Tests
             Assert.IsTrue(c.Pack[0].Rushing);
             float from = c.Pack[0].X;
             c.Advance(.4f, false);
-            Assert.Less(c.Pack[0].X, from - 150);
+            // The stream: the first sets off at once, at its own one speed.
+            Assert.AreEqual(from - .4f * c.Pack[0].Speed, c.Pack[0].X, 1);
             // The charger stops on its mark, then charges.
             for (int i = 0; i < 400 && c.Pack[0].Winding == 0; i++) c.Advance(.01f, false);
             Assert.Greater(c.Pack[0].Winding, 0);

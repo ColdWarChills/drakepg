@@ -113,8 +113,13 @@ namespace Drakepg.Rules
             public int Impact, Chain;
             public float LiftRest;
             public float X, Speed, Mass, Velocity, Height, Lift, Burn, Tick, Winding, Recover;
-            // Setup climbs: a wave walks in from beyond the right edge at a march until it reaches this X (0: arrived).
+            // Setup climbs: above 0 while it walks in, until it first stands at its stop.
             public float Enter;
+            // Setup climbs (the stream, MaskClimb.Stream.cs): seconds before it sets off; seconds it stands at the masks before
+            // its wind-up starts (so two swings never land together); its place at the masks (0 nearest, -1 none).
+            public float Delay, Settle;
+            public bool Planned;
+            public int Place = -1;
             public bool Visible => X < Edge - 40;
             public float LaunchSpeed;
             public float Apex => LaunchSpeed * LaunchSpeed / (2 * Gravity);
@@ -198,10 +203,17 @@ namespace Drakepg.Rules
             {
                 var target=Attacker;
                 if (target?.CanLift!=true || target.Winding<=0 || target.Aimed) return false;
+                // In the stream a lift stops only the nearest one's swing: it matters when that swing is the next to land.
+                if (plans!=null && target!=Striker) return false;
                 foreach (var s in Shots)
                 {
                     if (!s.Launcher || s.Skip==target || s.X>=target.X || s.Struck.Contains(target.Id)) continue;
                     float delay=Math.Max(0,s.Wait)+(target.X-s.X)/s.Speed;
+                    if (plans!=null)
+                    {
+                        if (LandsIn(target)>delay) return true;
+                        continue;
+                    }
                     // A chilled, stunned or hasted swing: compare times, without the tick-exact replay below.
                     if (target.Chill>0 || target.Stun>0 || target.Haste!=1)
                     {
@@ -229,12 +241,14 @@ namespace Drakepg.Rules
         {
             get
             {
-                var e=Attacker;
+                // The swing that lands next (in the old climb the leader's).
+                var e=Striker;
                 if (State!=Phase.Fighting || e==null || e.Aimed || Rest>0) return false;
                 if (e.Airborne) return e.LandingStrike;
                 // The Thornheart's charge is softened by Defend: the window is its last GuardTime seconds.
                 if (e.Rushing && e.Boss && Move == BossMove.Charge) return e.ChargeLeft<GuardTime-2*TickDuration;
                 if (e.Pulling) return false;
+                if (plans!=null) return !e.Rushing && LandsIn(e)<GuardTime-2*TickDuration && !LiftBeforeStrike;
                 if (e.Chill>0 || e.Stun>0 || e.Haste!=1) return !e.Rushing && e.SwingIn<GuardTime-2*TickDuration && !LiftBeforeStrike;
                 return !e.Rushing && e.Winding>Windup-GuardTime+2*TickDuration && !LiftBeforeStrike;
             }
@@ -308,6 +322,7 @@ namespace Drakepg.Rules
             StreakLeft = 0;
             Kills = spawned = left = 0;
             Pack.Clear();
+            ClearSeats();
             Shots.Clear();
             Allies.Clear();
             Events.Clear();
@@ -433,17 +448,21 @@ namespace Drakepg.Rules
             var first = Launch(kind, effects, power, pierce, size, 0);
             var lead = Attacker;
             var skip = lead != null && (lead.Airborne || Lifting) ? lead : null;
-            // A single lifts the leader (a Ram single shoves it instead); a group at the crest or in reach of a charge smashes.
+            // A single lifts the leader (the nearest; a Ram single shoves it instead); a group smashes a charger in reach of
+            // its gate (any charger in the stream, first), else the leader at its crest.
+            var rush = Charger;
+            Foe mark = size < 2 ? null : rush != null && rush.InReach && size >= SmashSize ? rush :
+                lead != null && lead.AtCrest ? lead : null;
             if (size == 1) first.Launcher = kind != Ram || plans == null;
             // The Thornheart's charge turns only for a triple: a pair flies on as a plain hit.
-            else if (lead != null && (lead.AtCrest || (lead.InReach && size >= SmashSize)))
+            else if (mark != null)
             {
-                first.Aim = Attacker;
-                first.Precision = Attacker.InReach ? Attacker.RushPrecision :
-                    1 - Math.Abs(Attacker.Lift) / CrestSpeed;
-                first.Speed = (Attacker.X - HandX) / AimFlight;
+                first.Aim = mark;
+                first.Precision = mark.InReach ? mark.RushPrecision :
+                    1 - Math.Abs(mark.Lift) / CrestSpeed;
+                first.Speed = (mark.X - HandX) / AimFlight;
                 first.Wait = 0;
-                Attacker.Aimed = true;
+                mark.Aimed = true;
             }
             if (first.Aim == null) first.Skip = skip;
             for (int i = 1; i < count; i++) Launch(kind, effects, power/2, pierce, size, i * .105f).Skip = skip;
@@ -468,8 +487,9 @@ namespace Drakepg.Rules
 
         public bool Defend()
         {
-            // A charge breaks through a raised guard. Only a group in the strip turns it.
-            if (State != Phase.Fighting || Rest > 0 || Break > 0 || Unblockable) return false;
+            // A charge breaks through a raised guard. Only a group in the strip turns it. In the stream a guard raised while a
+            // charge comes still stands for the swing after it (the charge passes through it).
+            if (State != Phase.Fighting || Rest > 0 || Break > 0 || (plans == null && Unblockable)) return false;
             Guard = GuardTime;
             Rest = RestTime;
             return true;
@@ -701,6 +721,8 @@ namespace Drakepg.Rules
 
         void Walk(float dt)
         {
+            // A setup climb's monsters come as a stream (MaskClimb.Stream.cs); the old fixed climb keeps its queue.
+            if (plans != null) { WalkStream(dt); return; }
             // Keep the pack ordered. A parry transfers momentum down the line, never rolls a hit chance.
             float limit = Front;
             for (int i = 0; i < Pack.Count; i++)
@@ -724,15 +746,6 @@ namespace Drakepg.Rules
                         e.Winding = 0;
                     }
                 }
-                else if (e.Rushing && plans != null && e.Winding <= 0 && (i != 0 || e.X > RushFrom))
-                {
-                    // A charger walks in at the entry pace to its mark, easing to a stop, and waits there while another
-                    // monster leads.
-                    float stop = Math.Max(RushFrom, limit);
-                    if (e.Recover <= 0)
-                        e.X = Math.Max(RushFrom, e.X - dt * e.Speed * (e.Enter > 0 ? EntryPace * Ease(e.X - stop) : 1) * Pace(e));
-                    if (e.X <= stop + .5f) e.Enter = 0;
-                }
                 else if (e.Rushing)
                 {
                     if (!e.Aimed) e.Winding = Math.Min(Windup,chilled ? e.Winding + dt*ChillRate*Windup/e.RushDuration :
@@ -751,60 +764,11 @@ namespace Drakepg.Rules
                         e.Airborne = false;
                     }
                 }
-                else if (e.Velocity > 0 || e.Height > 0)
-                {
-                    e.X += e.Velocity * dt;
-                    if (e.X >= Edge-55) { e.X = Edge-55; e.Velocity = 0; }
-                    e.Velocity = Math.Max(0, e.Velocity - (e.Impact > 0 ? 520 : 1450)*dt);
-                    e.Lift -= 1450*dt;
-                    e.Height = Math.Max(0, e.Height + e.Lift*dt);
-                    bool bumped = false;
-                    if (i+1 < Pack.Count && e.Velocity > 120)
-                    {
-                        var other = Pack[i+1];
-                        float gap = other.X - e.X;
-                        float reach = (e.Boss ? 148 : 112) - (e.Impact > 0 ? 34 : 0);
-                        if (gap < reach && e.Height < 79 && other.Visible && other.Velocity < e.Velocity && other.Impact == 0)
-                        {
-                            int damage = (int)(e.Velocity*(e.Chain != 0 ? .178f : .065f));
-                            // A body thrown into armour breaks it as it strikes.
-                            if (other.Armored && damage > 0) Crack(other);
-                            Apply(other, e.Chain);
-                            if (e.Chain != 0)
-                            {
-                                if (other.Chill > 0 && Levels[Frost] >= 2) damage = (int)(damage * Brittle);
-                                // No hit stop: the struck body is thrown on the same tick (2026-12-21).
-                                other.Impact = damage;
-                            }
-                            else Hit(other, damage, Effect.Bump);
-                            Toss(other, e.Velocity*(e.Chain != 0 ? .92f : .87f));
-                            other.Chain = e.Chain;
-                            e.Chain = 0;
-                            e.Velocity = 0;
-                            bumped = true;
-                        }
-                    }
-                    // Settle damage on contact, so even a weak target can be used as a projectile.
-                    if ((e.Counter || e.Impact > 0) && (bumped || e.Height <= 0))
-                    {
-                        Hit(e, e.Counter ? 38 : e.Impact, e.Counter ? Effect.Hit : Effect.Crash);
-                        if (e.Impact > 0) e.Velocity = 0;
-                        e.Counter = false;
-                        e.Impact = 0;
-                        // Smashed, thrown back by a block or crashed: its thorns burst. A dead one's wait for Reap.
-                        if (e.Thorns > 0 && e.Hp > 0) Burst(e, i);
-                    }
-                    if (e.Velocity <= 0) e.Chain = 0;
-                }
+                else if (e.Velocity > 0 || e.Height > 0) Thrown(e, i, i+1 < Pack.Count ? Pack[i+1] : null, dt);
                 else if (e.Recover <= 0 && !stunned)
                 {
-                    // Walking in: one pace to where it stops (the front, or its place behind the one ahead), easing in.
-                    if (e.Enter > 0)
-                    {
-                        e.X -= dt * e.Speed * EntryPace * Ease(e.X - limit) * Pace(e);
-                        if (e.X <= limit + .5f) e.Enter = 0;
-                    }
-                    else e.X -= chilled || e.Thorns > 0 ? dt * e.Speed * Pace(e) : dt * e.Speed;
+                    // The old fixed climb's queue: each closes up behind the one ahead at its walk.
+                    e.X -= chilled || e.Thorns > 0 ? dt * e.Speed * Pace(e) : dt * e.Speed;
                 }
                 e.X = Math.Max(limit, e.X);
                 // Leave room for actual contact. Walking spacing would push the next foe along for free.
@@ -817,42 +781,96 @@ namespace Drakepg.Rules
                 if (stunned && !e.Rushing) continue;
                 if (!e.Rushing) e.Winding += chilled ? dt*ChillRate : dt*e.Haste;
                 if (e.Winding < Windup) continue;
-                bool charged = e.Rushing;
-                e.Rushing = false;
-                e.Winding = 0;
-                if (e.Target < 0) e.Target = Aim(e);
-                e.LastHit = e.Target;
-                if (Guard > 0 && !charged)
+                Swing(e);
+            }
+        }
+
+        /// <summary>A body thrown back (or falling after a toss): it flies, and may strike `other`, the monster behind it.</summary>
+        void Thrown(Foe e, int i, Foe other, float dt)
+        {
+            e.X += e.Velocity * dt;
+            if (e.X >= Edge-55) { e.X = Edge-55; e.Velocity = 0; }
+            e.Velocity = Math.Max(0, e.Velocity - (e.Impact > 0 ? 520 : 1450)*dt);
+            e.Lift -= 1450*dt;
+            e.Height = Math.Max(0, e.Height + e.Lift*dt);
+            bool bumped = false;
+            if (other != null && e.Velocity > 120)
+            {
+                float gap = other.X - e.X;
+                float reach = (e.Boss ? 148 : 112) - (e.Impact > 0 ? 34 : 0);
+                if (gap < reach && e.Height < 79 && other.Visible && other.Velocity < e.Velocity && other.Impact == 0)
                 {
-                    Parries++;
-                    Events.Add((Effect.Guarded, e, 0));
-                    // A last-instant block retains more momentum. Same timing always gives the same throw.
-                    Toss(e, 920 + 500 * Guard / GuardTime);
-                    e.Counter = true;
-                    Rest = 0;
-                    Guard = 0;
-                }
-                else if (Warded(e, e.Target)) StoneSpiked(e, e.Target);
-                else
-                {
-                    int damage = plans == null ? (e.Boss ? 36 : 10 + 3*Floor) : SwingDamage(e);
-                    // An unanswered charge lands with its run-up. The Thornheart's costs one swing, half under a raised guard.
-                    bool thorn = charged && e.Boss && Move == BossMove.Charge, softened = thorn && Guard > 0;
-                    if (charged) damage = thorn ? (softened ? damage/2 : damage) : damage*3/2;
-                    if (softened) Guard = 0;
-                    Events.Add((Effect.Hurt, e, damage));
-                    e.Recover = .66f;
-                    // A swing that breaks its mask carries the rest into the next one.
-                    for (int left = damage; left > 0 && Health > 0;)
+                    int damage = (int)(e.Velocity*(e.Chain != 0 ? .178f : .065f));
+                    // A body thrown into armour breaks it as it strikes.
+                    if (other.Armored && damage > 0) Crack(other);
+                    Apply(other, e.Chain);
+                    if (e.Chain != 0)
                     {
-                        int k = e.Target;
-                        int take = Math.Min(left, Masks[k]);
-                        Masks[k] -= take;
-                        left -= take;
-                        if (Masks[k] == 0) { BreakMask(k, e); e.Target = Aim(e); }
+                        if (other.Chill > 0 && Levels[Frost] >= 2) damage = (int)(damage * Brittle);
+                        // No hit stop: the struck body is thrown on the same tick (2026-12-21).
+                        other.Impact = damage;
                     }
-                    StoneSpiked(e, e.LastHit);
+                    else Hit(other, damage, Effect.Bump);
+                    Toss(other, e.Velocity*(e.Chain != 0 ? .92f : .87f));
+                    other.Chain = e.Chain;
+                    e.Chain = 0;
+                    e.Velocity = 0;
+                    bumped = true;
                 }
+            }
+            // Settle damage on contact, so even a weak target can be used as a projectile.
+            if ((e.Counter || e.Impact > 0) && (bumped || e.Height <= 0))
+            {
+                Hit(e, e.Counter ? 38 : e.Impact, e.Counter ? Effect.Hit : Effect.Crash);
+                if (e.Impact > 0) e.Velocity = 0;
+                e.Counter = false;
+                e.Impact = 0;
+                // Smashed, thrown back by a block or crashed: its thorns burst. A dead one's wait for Reap.
+                if (e.Thorns > 0 && e.Hp > 0) Burst(e, i);
+            }
+            if (e.Velocity <= 0) e.Chain = 0;
+        }
+
+        /// <summary>A wound-up swing (or a charge at its end) lands on the mask it goes for.</summary>
+        void Swing(Foe e)
+        {
+            bool charged = e.Rushing;
+            e.Rushing = false;
+            e.Winding = 0;
+            e.Planned = false;
+            landed = elapsed;
+            if (e.Target < 0) e.Target = Aim(e);
+            e.LastHit = e.Target;
+            if (Guard > 0 && !charged)
+            {
+                Parries++;
+                Events.Add((Effect.Guarded, e, 0));
+                // A last-instant block retains more momentum. Same timing always gives the same throw.
+                Toss(e, 920 + 500 * Guard / GuardTime);
+                e.Counter = true;
+                Rest = 0;
+                Guard = 0;
+            }
+            else if (Warded(e, e.Target)) StoneSpiked(e, e.Target);
+            else
+            {
+                int damage = plans == null ? (e.Boss ? 36 : 10 + 3*Floor) : SwingDamage(e);
+                // An unanswered charge lands with its run-up. The Thornheart's costs one swing, half under a raised guard.
+                bool thorn = charged && e.Boss && Move == BossMove.Charge, softened = thorn && Guard > 0;
+                if (charged) damage = thorn ? (softened ? damage/2 : damage) : damage*3/2;
+                if (softened) Guard = 0;
+                Events.Add((Effect.Hurt, e, damage));
+                e.Recover = .66f;
+                // A swing that breaks its mask carries the rest into the next one.
+                for (int left = damage; left > 0 && Health > 0;)
+                {
+                    int k = e.Target;
+                    int take = Math.Min(left, Masks[k]);
+                    Masks[k] -= take;
+                    left -= take;
+                    if (Masks[k] == 0) { BreakMask(k, e); e.Target = Aim(e); }
+                }
+                StoneSpiked(e, e.LastHit);
             }
         }
         /// <summary>The mask a monster's swing lands on, from the climb's state alone (never the random stream): Stone while

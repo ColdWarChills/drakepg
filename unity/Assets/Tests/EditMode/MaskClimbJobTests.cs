@@ -93,6 +93,9 @@ namespace Drakepg.Tests
         static int Kept(int kind, int level, int[] sizes, bool cast)
         {
             var c = Lab(kind, level, new[] { kind, Bow, Fire }, 3, 150, 100000);
+            // The stream lets every monster at the masks swing: the second and third set off later, so each leader swings
+            // alone as it did in the queue.
+            for (int i = 1; i < 3; i++) c.Pack[i].Delay = 2.2f * i;
             foreach (int k in c.Worn) c.Masks[k] = k == Stone ? 45 : 20;
             c.StartNow();
             c.Advance(.01f, false);
