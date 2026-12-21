@@ -23,6 +23,8 @@ namespace Drakepg.Rules
         public int[] Hero = new int[ClimbGrowth.Things];
         // Per tier, the deepest depth won (0 = never won).
         public int[] Deep = new int[3];
+        // The ending was earned: set by the first win of climb 3, for good (false in a file from before it).
+        public bool Ended;
 
         public bool Owns(int kind) => Owned.Contains(kind);
 
@@ -148,7 +150,24 @@ namespace Drakepg.Rules
                 Open = climb.Tier + 1;
                 reward.Opened = Open;
             }
+            if (climb.Tier == 3 && !Ended)
+            {
+                Ended = true;
+                reward.Ending = true;
+            }
             return reward;
+        }
+
+        /// <summary>The whole run in numbers, for the ending: each climb's fastest win and their sum, the ink, the masks.</summary>
+        public ClimbTotals EndingTotals()
+        {
+            var t = new ClimbTotals { Best = new float[3], Ink = Earned, Masks = Owned.Count, AllMasks = MaskClimb.Kinds };
+            for (int i = 0; i < 3; i++)
+            {
+                t.Best[i] = Best != null && i < Best.Length ? Math.Max(0, Best[i]) : 0;
+                t.Time += t.Best[i];
+            }
+            return t;
         }
 
         // Testing: every tier open, every mask owned, and a pile of ink to try the buying.
@@ -162,6 +181,24 @@ namespace Drakepg.Rules
         }
     }
 
+    /// <summary>The ending's numbers (ClimbProgress.EndingTotals).</summary>
+    public struct ClimbTotals
+    {
+        // Per climb, the fastest win in seconds (0 = never won), and their sum.
+        public float[] Best;
+        public float Time;
+        // All ink ever earned; masks owned, of how many.
+        public int Ink, Masks, AllMasks;
+
+        /// <summary>Seconds as m:ss, or a dash when there is no win.</summary>
+        public static string Clock(float seconds)
+        {
+            if (seconds <= 0) return "-";
+            int s = (int)Math.Round(seconds);
+            return $"{s / 60}:{s % 60:00}";
+        }
+    }
+
     // What a finished climb newly won. Mask -1 and Opened 0 mean nothing new; Ink is what it paid.
     [Serializable]
     public sealed class ClimbReward
@@ -170,6 +207,8 @@ namespace Drakepg.Rules
         public bool Won, FirstWin, NewBest;
         // A new deepest win: the next depth of this climb is open.
         public bool Deeper;
+        // The first win of climb 3: the ending is shown after this climb's own panel.
+        public bool Ending;
         public float Time;
         public int Mask = -1, Opened, Ink;
         public bool Any => Mask >= 0 || Opened > 0;

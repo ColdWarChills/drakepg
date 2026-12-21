@@ -2204,3 +2204,13 @@ Step 3 of the order decided on 2026-12-22 (PLANS). One advised worker, headless 
 - **Tests:** EditMode, headless: 460 total, 457 passed, 0 failed, 3 skipped (the baseline's numbers). No test pinned a changed number, so no test file changed. His progress file's sha256 is unchanged (`29a5d405…`).
 - **Not measured:** the driven Play on a copy of his progress file (pending: it needs the editor open); a human climb; other masks than the starting three; bought steps.
 - **Open:** a plain monster on climbs 2 and 3 now hits for less than half of what one on climb 1 does (3 to 5 against 8 to 13), so those climbs press by numbers and speed, not by the size of a hit; every bot loss there is now on the boss floor; to make mashing lose, a rule has to reward holding a group back, or the masher bot's pace has to be checked against a real clumsy player.
+
+## 2026-12-22  •  Mask climb: the ending (`codex/mask-climb`, on top of `55dc111c`, not merged)
+His decision of 2026-12-22 ("One run from title to ending"). One advised worker; the fights and the save file's name and place untouched.
+- **Rules** (`Rules/ClimbProgress.cs`): the first win of climb 3 sets `Ended` for good and `ClimbReward.Ending` once; a file from before it reads as not ended. `EndingTotals()` gives the three fastest wins and their sum, all ink earned, and masks owned of 10.
+- **Screen** (`MaskClimbScreen.Ending`): on that win the end panel has one button, "Next", in place of its three, and Next opens the ending: "The Frostbinder down", the three bosses with the fastest win under each (a dash for none), TIME, INK and MASKS, "Climb on: deeper depths are open", and one button, "Masks". That button comes half a second late, so a double click on Next cannot skip it. Giving up in the moment between the last boss's fall and its panel (already paid as a win) shows the ending too.
+- **Tests:** `MaskClimbEndingTests.cs`, 9 cases. EditMode, headless: 469 total, 466 passed, 0 failed, 3 skipped (was 460: 457, 0, 3).
+- **Bots** (`stream`, wins of 160, one-sided): climb 3 skilled 158, middle 65, masher 87, the balance entry's numbers; climbs 1 and 2 the same as there too.
+- **Checked:** his progress file's sha256 unchanged (`29a5d405…`).
+- **Not checked:** the driven Play of the ending on a copy of his progress file (pending: it needs the editor open), and the look of the panel: nobody has seen it.
+- **Open:** the ending is marked as seen when the climb is paid, so closing the game on the panel before it loses it; the ink count-up's ticks and coin go on for up to 0.9 s if Next is clicked at once.

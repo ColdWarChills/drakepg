@@ -720,8 +720,10 @@ namespace Drakepg
             if (!paused || gaveUp) return;
             gaveUp = true;
             SaveLessons();
-            ClimbStore.GiveUp(Run);
+            var reward = ClimbStore.GiveUp(Run);
             Anim.TimeScale = 1;
+            // Paused in the moment between the last boss's fall and its panel: the climb was won, so its ending still comes.
+            if (reward.Ending) { asking = false; Ending(); return; }
             GameRoot.I.Go(new MaskClimbRoom());
         }
 
@@ -819,12 +821,41 @@ namespace Drakepg
                     }
                 }
                 InkLine(reward);
+                // The first win of climb 3: one way on, so no button leaves before the ending is seen.
+                if (reward.Ending) { Button(overlay,640,656,"Next",Ending,230,60,24); return; }
                 // Three buttons of one size; a mark on Masks when the ink buys something now.
                 Button(overlay,390,656,"Climb again",Restart,230,60,24);
                 var masksButton = Button(overlay,640,656,"Masks",MasksScreen,230,60,24);
                 Button(overlay,890,656,"Title",TitleScreen,230,60,24);
                 if (Run.Tier > 0 && ClimbStore.Progress.Cheapest().Price > 0) BuyMark(masksButton,230);
             }
+        }
+
+        /// <summary>The ending, once: the first win of climb 3, after that climb's own panel. The three bosses with the
+        /// fastest win over each, then the whole run's time, ink and masks.</summary>
+        void Ending()
+        {
+            overlay?.RemoveFromHierarchy();
+            var sheet = overlay = Veil(Design.Hex(0x0c1820,.94f));
+            sheet.name = "climb-ending";
+            var totals = ClimbStore.Progress.EndingTotals();
+            Title(sheet,640,140,ClimbStore.BossName(3)+" down",52,Word(Cream));
+            for (int i = 0; i < 3; i++)
+            {
+                Ui.Text(sheet,360+i*280,236,ClimbStore.BossName(i+1),24,Word(Cream),true,.5f,.5f);
+                Ui.Text(sheet,360+i*280,272,ClimbTotals.Clock(totals.Best[i]),26,Word(Brass),true,.5f,.5f);
+            }
+            void Total(float x, string name, string number)
+            {
+                Ui.Text(sheet,x,372,name,18,Word(Brass),true,.5f,.5f);
+                Title(sheet,x,424,number,52,Word(Cream));
+            }
+            Total(360,"TIME",ClimbTotals.Clock(totals.Time));
+            Total(640,"INK",totals.Ink.ToString());
+            Total(920,"MASKS",$"{totals.Masks} / {totals.AllMasks}");
+            Ui.Text(sheet,640,540,"Climb on: deeper depths are open",22,Word(Muted),true,.5f,.5f);
+            // A beat late, so a double click on Next never skips a panel that comes only once.
+            Anim.After(.5f,() => Button(sheet,640,656,"Masks",MasksScreen,230,60,24));
         }
 
         /// <summary>One short line above the buttons: the ink this climb paid, counted up beside its pot; and what else
