@@ -274,17 +274,7 @@ namespace Drakepg.EditorTools
             var s = Screen;
             d["screen"] = s?.GetType().Name ?? "none";
             d["windows"] = string.Join(" > ", ModalTitles());
-            if (s is RoomScreen)
-            {
-                var p = Field(s, "player");
-                if (p != null) d["hero"] = $"{(float)Field(p, "X"):0},{(float)Field(p, "Y"):0}";
-                var mt = Field(s, "moveTarget");
-                d["walkTarget"] = mt == null ? "none" : mt.ToString();
-                d["cutscene"] = Field(s, "cutscene") != null ? "on" : "off";
-                d["news"] = Field(s, "newsNext") != null ? "on" : "off";
-            }
             if (Field(s, "battle") is Battle b) d["battle"] = $"{b.State} turn {b.Turn} you {b.Player.Hp}/{b.Player.MaxHp} foe {b.Enemy.Hp}/{b.Enemy.MaxHp}";
-            if (s is BattleScreen) d["paused"] = Field(s, "paused")?.ToString();
             if (Session.HasPlayer)
             {
                 var pl = Session.Player;
@@ -493,7 +483,6 @@ namespace Drakepg.EditorTools
             var tree = design.panel.visualTree;
             var toScreen = UnityEngine.Screen.width / Mathf.Max(1, tree.layout.width);
             Walk(tree, 1, screen, toScreen, design.panel, list);
-            WorldHits(screen, list);
             // A room's click areas are dead under an open window (its shade takes the click) or under a UI sheet at their middle.
             var anyWindow = UiModal.OpenCount > 0;
             foreach (var e in list)
@@ -572,68 +561,6 @@ namespace Drakepg.EditorTools
             else if (item != null && entry.owner.Contains("View")) entry.words = item + " (cell)";
             if (entry.words == "") entry.words = e.name != "" && e.name != null ? "(" + e.name + ")" : "(no words: " + entry.owner + ")";
             return entry;
-        }
-
-        /// <summary>A room's click areas in the world (people, exits, things, monsters) and its ground (tap to walk).</summary>
-        static void WorldHits(string screen, List<Entry> list)
-        {
-            if (!(Screen is RoomScreen room)) return;
-            var cam = GameRoot.I.Camera;
-            Rect ToScreen(Rect a)
-            {
-                var p0 = cam.WorldToScreenPoint(Design.World(a.xMin, a.yMin));
-                var p1 = cam.WorldToScreenPoint(Design.World(a.xMax, a.yMax));
-                float x0 = Mathf.Min(p0.x, p1.x), x1 = Mathf.Max(p0.x, p1.x);
-                float y0 = UnityEngine.Screen.height - Mathf.Max(p0.y, p1.y), y1 = UnityEngine.Screen.height - Mathf.Min(p0.y, p1.y);
-                return Rect.MinMaxRect(x0, y0, x1, y1);
-            }
-            if (room.GetType().GetField("hits", Any)?.GetValue(room) is IList hits)
-                foreach (var h in hits)
-                {
-                    var area = (Rect)Field(h, "Area");
-                    var click = Field(h, "Click") as Delegate;
-                    var r = ToScreen(area);
-                    if (r.xMax < 0 || r.xMin > UnityEngine.Screen.width) continue;
-                    list.Add(new Entry
-                    {
-                        screen = screen, kind = "world", words = WorldWords(click), x = r.x, y = r.y, w = r.width, h = r.height,
-                        events = "tap", owner = "RoomScreen", hoverWords = Field(h, "Hover") != null,
-                    });
-                }
-            var top = (float)(room.GetType().GetProperty("Top", Any)?.GetValue(room) ?? room.GetType().GetField("Top", Any)?.GetValue(room) ?? 0f);
-            var bottom = (float)(room.GetType().GetProperty("Bottom", Any)?.GetValue(room) ?? room.GetType().GetField("Bottom", Any)?.GetValue(room) ?? 0f);
-            var viewX = (float)(Field(room, "viewX") ?? 0f);
-            if (bottom > top)
-            {
-                var g = ToScreen(Rect.MinMaxRect(viewX, top, viewX + Design.Width, bottom));
-                list.Add(new Entry { screen = screen, kind = "ground", words = "the ground (tap to walk there)", x = 0, y = g.y, w = UnityEngine.Screen.width, h = g.height, events = "tap", owner = "RoomScreen" });
-            }
-        }
-
-        /// <summary>Who or what a world click area is for, from its click action's captured values.</summary>
-        static string WorldWords(Delegate click)
-        {
-            var target = click?.Target;
-            if (target == null) return "(a place in the room)";
-            foreach (var f in target.GetType().GetFields(Any))
-            {
-                var v = f.GetValue(target);
-                if (v == null) continue;
-                var tn = v.GetType().Name;
-                if (v is RoomExit ex) return "exit to " + (Db.Room(ex.To)?.Name ?? ex.To);
-                var def = Field(v, "Def");
-                if (def is NpcDef nd) return nd.Name;
-                if (def is MonsterDef md) return "monster: " + md.Name;
-                if (def != null && Field(def, "Label") is string label) return label;
-                if (tn.Contains("Boss")) return "boss";
-                if (tn.Contains("Chest")) return "chest";
-            }
-            // A closure of a closure: one level down.
-            foreach (var f in target.GetType().GetFields(Any))
-                if (f.GetValue(target) is object inner && inner.GetType().Name.StartsWith("<"))
-                    foreach (var g in inner.GetType().GetFields(Any))
-                        if (g.GetValue(inner) is RoomExit ex2) return "exit to " + (Db.Room(ex2.To)?.Name ?? ex2.To);
-            return "(" + click.Method.Name + ")";
         }
 
         static void ApplyRules(Entry e)

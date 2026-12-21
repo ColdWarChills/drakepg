@@ -130,8 +130,7 @@ namespace Drakepg
             shade.style.backgroundColor = new Color(0.13f, 0.1f, 0.07f, 0.45f);
             root.Add(shade);
             var x = (Design.Width - W) / 2;
-            // In a room near the bottom; in a battle above the buttons along the bottom.
-            var y = GameRoot.I.Screen is BattleScreen ? 460 : Design.Height - H - 30;
+            var y = Design.Height - H - 30;
             var sheet = Ui.Sheet(shade, x, y, W, H, true, Felt.Patch.Panel(), 417);
             var title = Ui.Text(sheet, 22, H / 2, "Note", 22, Felt.Text, false, 0, 0.5f);
             Fonts.Title(title);

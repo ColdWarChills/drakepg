@@ -89,47 +89,6 @@ namespace Drakepg
             Go(new MaskClimbTitle(), 0);
         }
 
-        public void PlayMage() => PlayMage(false);
-
-        public void PlayMage(bool previous)
-        {
-            Saves.SelectMage(true, previous);
-            var hero = Saves.Load();
-            if (hero == null && Saves.HasSave)
-            {
-                Go(new TitleScreen("Could not read the mage save. It has been left intact."), 0);
-                return;
-            }
-            BlockMode.Board = true;
-            Session.Start(hero ?? OpeningRun.NewMage());
-            if (hero == null) Go(new BlockBattleScreen(OpeningRun.Wood, Session.Player), 0);
-            else ReturnToWorld(hero);
-        }
-
-        public void ReturnToWorld(Player hero)
-        {
-            var at = hero.Data.Location;
-            Go(new RoomScreen(RoomArrival.Spawn(at.RoomId, (float)at.X, (float)at.Y)));
-        }
-
-        /// <summary>The editor's switch (menu Drakepg, Start at the title; off by default): Play opens the Title, not the opening fight.</summary>
-        public const string StartAtTitleKey = "Drakepg.StartAtTitle";
-#if UNITY_EDITOR
-        public static bool StartAtTitle => UnityEditor.EditorPrefs.GetBool(StartAtTitleKey, false);
-#else
-        public static bool StartAtTitle => false;
-#endif
-
-        IEnumerator TitleNextFrame()
-        {
-            // Black under the splash's last frame, until the Title's fade-in takes it away.
-            if (fade.parent == null) DesignRoot.Add(fade);
-            fade.style.opacity = 1;
-            yield return null;
-            fadeFrom = 1;
-            Go(new TitleScreen(), 0);
-        }
-
         /// <summary>The next fade's start, when its opacity was set this frame (resolvedStyle lags a layout pass).</summary>
         float? fadeFrom;
 

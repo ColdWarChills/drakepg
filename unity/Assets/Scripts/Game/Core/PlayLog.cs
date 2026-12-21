@@ -116,7 +116,6 @@ namespace Drakepg
 
         // Pictures: the turn last pictured for a long pick; when the room last had something happen, and if pictured since.
         static double pickShotFor = -1, quietSince;
-        static bool stuckShot;
         static int shots;
 
         // A hero turn: when the menu came up, and the two sides just before the pick.
@@ -161,7 +160,6 @@ namespace Drakepg
             learned = 0;
             pickShotFor = -1;
             quietSince = 0;
-            stuckShot = false;
             shots = 0;
             // A check may lower these for one play; every play starts with the real ones.
             PickShotAfter = 20;
@@ -524,13 +522,6 @@ namespace Drakepg
                 var think = now - readyAt;
                 if (Shot("long_pick", l => l.Add("mon", mon).Add("turn", turn).Add("think", Math.Round(think, 1)))) pickShotFor = readyAt;
             }
-            // A long stretch in a room with nothing happening (lost? stuck?): once per stretch.
-            if (fight == null && panels.Count == 0 && roomId != null && !stuckShot && now - quietSince >= StuckAfter
-                && GameRoot.I != null && GameRoot.I.Screen is RoomScreen)
-            {
-                var quiet = now - quietSince;
-                if (Shot("stuck", l => l.Add("quiet_s", Math.Round(quiet)))) stuckShot = true;
-            }
             // His turn with little HP left, once the menu has slid in; asked for each frame of the turn until one is taken.
             if (fight != null && readyAt >= 0 && now - readyAt >= MenuIn && !fight.LowShot && Session.HasPlayer)
             {
@@ -565,7 +556,6 @@ namespace Drakepg
         static void Stir()
         {
             quietSince = T;
-            stuckShot = false;
         }
 
         /// <summary>
@@ -653,12 +643,8 @@ namespace Drakepg
             Emit(new PlayLogText.Line(T, "gold").Add("d", d).Add("total", now).Add("src", cause ?? Context()));
         }
 
-        /// <summary>A change no code named: a fight's if one is on screen, else unknown (never a guess).</summary>
-        static string Context()
-        {
-            var s = GameRoot.I != null ? GameRoot.I.Screen : null;
-            return s is BattleScreen || s is ResultScreen ? "fight" : "unknown";
-        }
+        /// <summary>A change no code named: unknown (never a guess).</summary>
+        static string Context() => "unknown";
 
         // --- Events the screens report ---
 
@@ -669,7 +655,7 @@ namespace Drakepg
             SyncHero();
             if (id == roomId) return;
             var p = Session.HasPlayer ? Session.Player : null;
-            var line = new PlayLogText.Line(T, "room").Add("to", id).Add("from", roomId).Add("s", roomId != null ? Math.Round(T - roomSince, 1) : 0).Add("via", via).Add("dash", RoomScreen.DashesIn(roomId))
+            var line = new PlayLogText.Line(T, "room").Add("to", id).Add("from", roomId).Add("s", roomId != null ? Math.Round(T - roomSince, 1) : 0).Add("via", via)
                 .Add("potion_btn", roomId != null ? roomPotions : 0);
             if (p != null) line.Add("hp", Math.Round(p.Hp)).Add("mp", Math.Round(p.Mp)).Add("max_hp", Math.Round(p.MaxHp));
             // The room just left: its frames (fights in it included).
@@ -991,15 +977,6 @@ namespace Drakepg
             try
             {
                 Step();
-            }
-            catch (Exception e)
-            {
-                Debug.LogException(e);
-            }
-            try
-            {
-                // BattleScreen.Exit only reports the fight as left, with battle.Turn; the screen is still up at quitting.
-                if (fight != null && GameRoot.I != null && GameRoot.I.Screen is BattleScreen bs) bs.Exit();
             }
             catch (Exception e)
             {
