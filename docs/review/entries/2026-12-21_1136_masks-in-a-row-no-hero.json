@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-21_1136_masks-in-a-row-no-hero",
+  "at": "2026-12-21T11:36:06",
+  "job": "mask-climb-row",
+  "kind": "visuals",
+  "title": "Masks in a row, no hero",
+  "line": "The all-around row reads at a glance, who gets hit is marked early; the side row is tight, and the game is likely a bit harder because every hit lands on one mask.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-21_1136_masks-in-a-row-no-hero/ring_f900.jpg",
+      "label": "All-around: the left mask is marked"
+    },
+    {
+      "src": "2026-12-21_1136_masks-in-a-row-no-hero/side_f900.jpg",
+      "label": "Side: the front mask is marked"
+    }
+  ]
+}
