@@ -20,7 +20,10 @@ namespace Drakepg.Rules
     public sealed partial class MaskClimb
     {
         public const int Places = 3;
-        public const float PlaceGap = 44, WaitBack = 70, WaitGap = 118, SwingGap = .3f;
+        public const float PlaceGap = 44, WaitBack = 70, WaitGap = 118;
+        // The least time between two swings landing: about a second, so each can be read and answered (a parry readies
+        // Defend at once). The bot's sweep (0.3, 0.6, 0.9 s) found 0.9 kept the load nearest the queue's, all-around most.
+        public static float SwingGap { get; internal set; } = .9f;
         /// <summary>The far end of the places at the masks: a monster standing nearer fights.</summary>
         public const float Reach = Front + (Places - 1) * PlaceGap;
         /// <summary>Where a monster with no place waits, and the line past which a thrown one gives its place up.</summary>

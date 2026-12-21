@@ -732,7 +732,8 @@ namespace Drakepg
             }
             var label=At(e.Rushing ? e.X : x);
             a.MeterX = HudX(label.x)-47;
-            float lift = !Run.TwoSided && e.Place > 0 ? 17*e.Place : 0;
+            // Only once it stands at its place; a step clears a bar and its swing meter.
+            float lift = !Run.TwoSided && e.Place > 0 && e.X <= Front+e.Place*PlaceGap+1 ? 26*e.Place : 0;
             a.BarLift += (lift-a.BarLift)*Mathf.Min(1,dt*10);
             a.MeterY = HudY(label.y-f.TopY-e.Height-(e.Rushing ? hop : 0))-22-a.BarLift;
             a.Meter.style.translate = new Translate(a.MeterX,a.MeterY);

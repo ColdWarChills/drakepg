@@ -19,12 +19,18 @@ namespace Drakepg.EditorTools
             int windingMax = 0;
             var health = new List<double>();
             var lostOn = new int[MaskClimb.Last + 1];
+            // His note (2026-12-21): "they come near and then wait for their turn". Who stands waiting behind the places,
+            // how many stop more than once before they fight, and how long a fighter stands at its place not winding.
+            double waitSum = 0, holdSec = 0;
+            long waitN = 0, swings = 0, arrivals = 0, stoppedOnce = 0, stoppedTwice = 0;
+            int waitMax = 0;
             for (int seed = firstSeed; seed < firstSeed + seeds; seed++)
             {
                 var c = new MaskClimb(seed, new ClimbSetup { Tier = tier, Worn = (int[])worn.Clone(), Lessons = lessons });
                 c.TwoSided = twoSided;
                 float next = 0;
                 int killed = 0;
+                var track = new Dictionary<MaskClimb.Foe, Track>();
                 for (int steps = 0; steps < 150 * 60 * 14; steps++)
                 {
                     if (c.State == MaskClimb.Phase.Won || c.State == MaskClimb.Phase.Lost) break;
@@ -45,6 +51,32 @@ namespace Drakepg.EditorTools
                     }
                     c.Advance(1f / 150, false);
                     c.Events.Clear();
+                    if (c.State == MaskClimb.Phase.Fighting)
+                    {
+                        int waiting = 0;
+                        foreach (var e in c.Pack)
+                        {
+                            if (!track.TryGetValue(e, out var t)) track[e] = t = new Track { X = e.X };
+                            bool moving = e.X < t.X - 1e-4f;
+                            bool free = e.Hp > 0 && e.Delay <= 0 && !e.Rushing && !e.Pulling && !e.Airborne && e.Velocity <= 0 &&
+                                e.Height <= 0 && e.Recover <= 0 && e.Stun <= 0 && e.Impact == 0;
+                            bool atPlace = e.Place >= 0 && e.X <= MaskClimb.Front + e.Place * MaskClimb.PlaceGap + .01f;
+                            if (!t.Arrived)
+                            {
+                                if (atPlace) { t.Arrived = true; arrivals++; if (t.Stops >= 1) stoppedOnce++; if (t.Stops >= 2) stoppedTwice++; }
+                                else if (t.Moving && !moving && free) t.Stops++;
+                            }
+                            if (free && !moving && e.Place < 0 && e.X > MaskClimb.Reach + 1 && e.Visible) waiting++;
+                            if (atPlace && free && (e.Settle > 0 || e.Winding >= MaskClimb.Windup)) holdSec += 1f / 150;
+                            if (!e.Rushing && t.Wind > 1f && e.Winding < .1f) swings++;
+                            t.X = e.X;
+                            t.Moving = moving;
+                            t.Wind = e.Winding;
+                        }
+                        waitSum += waiting;
+                        waitN++;
+                        if (waiting > waitMax) waitMax = waiting;
+                    }
                     if (steps % 15 == 0)
                     {
                         int f = 0;
@@ -73,9 +105,16 @@ namespace Drakepg.EditorTools
             var sb = new StringBuilder();
             sb.Append($"tier {tier} worn {string.Join("/", worn)}{(twoSided ? " two-sided" : "")}{(lessons ? " lessons" : "")} cast {castGap}: ");
             sb.Append($"wins {wins}/{seeds}, health mean {mean:0.0} sd {sd:0.0}, lost on floors 1-4 {lostOn[1]},{lostOn[2]},{lostOn[3]},{lostOn[4]}, ");
-            sb.Append($"kills {kills}, smashes {smashes}, reversals {reversals}, mean climb {time / seeds:0.0} s, winding mean {windingSum / System.Math.Max(1, windingN):0.00} max {windingMax}");
+            sb.Append($"kills {kills}, smashes {smashes}, reversals {reversals}, mean climb {time / seeds:0.0} s, winding mean {windingSum / System.Math.Max(1, windingN):0.00} max {windingMax}; ");
+            sb.Append($"waiting behind mean {waitSum / System.Math.Max(1, waitN):0.00} max {waitMax}, stopped before their place {stoppedOnce}/{arrivals} (twice+ {stoppedTwice}), ");
+            sb.Append($"standing still at the place {holdSec / System.Math.Max(1, swings):0.00} s a swing");
             return sb.ToString();
         }
+
+        sealed class Track { public float X, Wind; public bool Moving, Arrived; public int Stops; }
+
+        /// <summary>Tuning: the least time between two swings landing.</summary>
+        public static void SwingGap(float gap) => typeof(MaskClimb).GetProperty("SwingGap").SetValue(null, gap);
 
         static int Pick(MaskClimb c, bool groupsOk)
         {

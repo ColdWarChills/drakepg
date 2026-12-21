@@ -27,7 +27,7 @@ namespace Drakepg.Tests
                 var c = Climb(seed);
                 if (c.State == Phase.Waiting) c.Play(0);
                 var last = new Dictionary<Foe, float>();
-                int checkedFar = 0;
+                int checkedFar = 0, checkedPlaced = 0;
                 const float dt = 1f / 600;
                 for (int i = 0; i < 60 * 600 && c.State == Phase.Fighting; i++)
                 {
@@ -50,9 +50,16 @@ namespace Drakepg.Tests
                             Assert.AreEqual(e.Speed, v, e.Speed * .001f, $"seed {seed}: {e.Id} at {e.X}");
                             checkedFar++;
                         }
+                        // On screen too: one with its place at the masks keeps its speed until it eases in (75 px out).
+                        else if (e.Place >= 0 && was > Front + e.Place * PlaceGap + 76)
+                        {
+                            Assert.AreEqual(e.Speed, v, e.Speed * .001f, $"seed {seed}: {e.Id} placed {e.Place} at {e.X}");
+                            checkedPlaced++;
+                        }
                     }
                 }
                 Assert.Greater(checkedFar, 1000);
+                Assert.Greater(checkedPlaced, 200);
             }
         }
 
@@ -128,15 +135,17 @@ namespace Drakepg.Tests
                 c.Advance(.01f, false);
                 foreach (var ev in c.Events) if (ev.effect == Effect.Hurt) ev.foe.Recover = 99;
                 c.Events.Clear();
-                most = System.Math.Max(most, c.Pack.Count(e => e.Winding > 0));
+                // Fighting: at its place, winding up or standing set for its turn (swings land SwingGap apart).
+                most = System.Math.Max(most, c.Pack.Count(e => e.Place >= 0 && e.X <= Front + e.Place * PlaceGap + .01f &&
+                    (e.Winding > 0 || e.Settle > 0)));
             }
-            Assert.AreEqual(Places, most, "three wind up side by side");
+            Assert.AreEqual(Places, most, "three fight side by side");
             var fourth = c.Pack.First(e => e.Id == 3);
             Assert.AreEqual(-1, fourth.Place);
             Assert.AreEqual(WaitLine, fourth.X, .5f, "the fourth stands just behind");
             // A place frees: the fourth walks up and fights.
             c.Pack.First(e => e.Place == 1).Hp = 0;
-            for (int i = 0; i < 400 && fourth.Winding <= 0; i++) { Refill(c); c.Advance(.01f, false); c.Events.Clear(); }
+            for (int i = 0; i < 600 && fourth.Winding <= 0; i++) { Refill(c); c.Advance(.01f, false); c.Events.Clear(); }
             Assert.Greater(fourth.Winding, 0);
             Assert.LessOrEqual(fourth.X, Reach + .5f);
         }

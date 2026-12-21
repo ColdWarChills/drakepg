@@ -215,12 +215,14 @@ namespace Drakepg
             bool joined = Run.Bridges(start,size);
             bool early = size>1 && Rising;
             // A triple spent while the Thornheart still backs off to charge is early too.
+            // Early only when the charger is the nearest: with others in front, the shot goes to them (the rules' aim).
             var rush = Run.Charger;
-            bool tooFar = (size>=Run.SmashSize && rush?.Rushing==true && !rush.InReach && !rush.Aimed && rush.Enter<=0) ||
-                (size>=3 && rush?.Pulling==true && Run.Move==MaskClimb.BossMove.Charge);
+            bool nearest = rush != null && rush == Run.Attacker;
+            bool tooFar = nearest && ((size>=Run.SmashSize && rush.Rushing && !rush.InReach && !rush.Aimed && rush.Enter<=0) ||
+                (size>=3 && rush.Pulling && Run.Move==MaskClimb.BossMove.Charge));
             float flareX = 139+Pitch*(start+.5f*(size-1))+43+.5f*(offsetX[start]+offsetX[start+size-1]);
             // Who the shot goes for, read before the rules resolve it (a kill moves the lead on to the next monster).
-            castAt = Run.Attacker;
+            castAt = size>=Run.SmashSize && rush?.InReach==true ? rush : Run.Attacker;
             if (!Run.Play(slot)) return;
             if (ClimbFrameLog.Running) ClimbFrameLog.Saw(size == 1 ? "cast1" : size == 2 ? "cast2" : "cast3");
             LessonCast(kind,size);

@@ -300,7 +300,8 @@ namespace Drakepg
             var foe = Run.Charger;
             // Only a pair or triple can turn a charge: singles step back while one comes.
             // A charger still walking in to its mark can be hit with anything: the singles stay lit.
-            bool charge = foe?.Rushing == true && !foe.Aimed && Run.Break <= 0 && foe.Enter <= 0;
+            // While others fight in front of it, a single still hits the nearest: only a charger that is the nearest dims them.
+            bool charge = foe?.Rushing == true && !foe.Aimed && Run.Break <= 0 && foe.Enter <= 0 && foe == Run.Attacker;
             int f = 0;
             for (int i = 0; i < Run.Row.Count; i += Run.Span(i))
             {
