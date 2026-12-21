@@ -835,12 +835,39 @@ namespace Drakepg.EditorTools
             }
         }
 
+        // A real press at an element's middle: the event goes to what the pointer would hit there.
+        static string Press(VisualElement e)
+        {
+            if (e?.panel == null) return "missing";
+            var at=e.worldBound.center;
+            var picked=e.panel.Pick(at);
+            bool mine=false;
+            for (var q=picked;q!=null;q=q.parent) if (q==e) mine=true;
+            using (var ev=PointerDownEvent.GetPooled(new Event { type=EventType.MouseDown, button=0, mousePosition=at }))
+            {
+                ev.target=picked;
+                picked?.SendEvent(ev);
+            }
+            return mine ? "pressed "+e.name : $"{e.name} covered by {picked?.name}";
+        }
+
+        static void Move(VisualElement e, Vector2 at)
+        {
+            using (var ev=PointerMoveEvent.GetPooled(new Event { type=EventType.MouseDrag, button=0, mousePosition=at })) { ev.target=e; e.SendEvent(ev); }
+        }
+
+        static void Release(VisualElement e, Vector2 at)
+        {
+            using (var ev=PointerUpEvent.GetPooled(new Event { type=EventType.MouseUp, button=0, mousePosition=at })) { ev.target=e; e.SendEvent(ev); }
+        }
+
         /// <summary>
-        /// The masks room's row and its buying (2026-12-21), on a copy of `from` (a progress file, read only) in `folder`
-        /// with Storm taken away, at a fixed 60 fps: `1_room_rest.jpg`; Fang's card for sale (`2_forsale_card.jpg`); Fang
-        /// bought, then Wear with the row full (`3_place_pick.jpg`); Fang into the middle place; the two ends swapped; a
-        /// fire upgrade; then into a climb, comparing each worn mask's place and size on screen just before and after.
-        /// Leaves on the title.
+        /// The masks room's row and its buying (2026-12-21): a fresh file's room (`0_room_fresh.jpg`), then a copy of
+        /// `from` (a progress file, read only) in `folder` with Storm taken away, at a fixed 60 fps: `1_room_rest.jpg`;
+        /// Ram's card for sale (`2_forsale_card.jpg`); Fang bought by a click on its price tag; Storm's pennant clicked;
+        /// Wear with the row full (`3_place_pick.jpg`); a click on the middle place; a drag from one end to the other; a
+        /// swap button; a fire upgrade's price clicked; then into a climb, comparing each worn mask's place and size on
+        /// screen just before and after. Every step but the cards' opening is a pointer event. Leaves on the title.
         /// </summary>
         public static string RoomRow(string folder, string from)
         {
@@ -872,6 +899,17 @@ namespace Drakepg.EditorTools
             try
             {
                 Time.captureFramerate=60;
+                // The fresh file first (a new player's room): no ink, the first cues.
+                string fresh=Path.Combine(folder,"climb-progress-fresh.json");
+                if (File.Exists(fresh)) File.Delete(fresh);
+                ClimbStore.Use(fresh);
+                var first=new MaskClimbRoom();
+                GameRoot.I.Go(first,0);
+                yield return Until(() => first.Settled,1200);
+                yield return Frames(60);
+                Save("0_room_fresh");
+                log.Append($"fresh: places {string.Join(",",first.Places)} ink {first.Ink} cue '{first.CueNow}'; ");
+
                 File.Copy(from,file,true);
                 ClimbStore.Use(file);
                 var p=ClimbStore.Progress;
@@ -882,32 +920,56 @@ namespace Drakepg.EditorTools
                 yield return Until(() => room.Settled,1200);
                 yield return Frames(20);
                 Save("1_room_rest");
-                log.Append($"rest: places {string.Join(",",room.Places)} ink {room.Ink}; ");
-                room.Show(MaskClimb.Fang);
+                log.Append($"rest: places {string.Join(",",room.Places)} ink {room.Ink} cue '{room.CueNow}'; ");
+                // A for-sale card (Ram: long words). A click on the mask opens it; the hook stands in for that click.
+                room.Show(MaskClimb.Ram);
                 yield return Frames(6);
                 Save("2_forsale_card");
+                room.Hide();
+                yield return Frames(6);
+                // Buy Fang with a real click on its pedestal's price tag.
                 int before=room.Ink;
-                bool bought=room.Buy(MaskClimb.Fang);
+                log.Append($"tag: {Press(room.Root.Q("room-tag-"+MaskClimb.Fang))}; ");
                 yield return Frames(50);
                 var count=room.Root.Q("room-ink")?.Query<Label>().First();
-                log.Append($"buy Fang {bought}: ink {before} -> {room.Ink}, the count shows {count?.text}; ");
+                log.Append($"bought Fang {ClimbStore.Progress.Owns(MaskClimb.Fang)}: ink {before} -> {room.Ink}, the count shows {count?.text}; ");
+                // A prize pennant opens its card.
+                log.Append($"pennant: {Press(room.Root.Q("room-prize-"+MaskClimb.Storm))}, card {room.Shown}; ");
+                yield return Frames(6);
+                // Fang's card, Wear with the row full: a place is asked for.
                 room.Show(MaskClimb.Fang);
-                room.Toggle(MaskClimb.Fang);
+                yield return Frames(6);
+                log.Append($"wear: {Press(room.Root.Q("room-card-action"))}; ");
                 yield return Frames(30);
                 Save("3_place_pick");
-                log.Append($"wear with row full: placing {room.Placing} places {string.Join(",",room.Places)}; ");
-                room.PutAt(MaskClimb.Fang,1);
+                log.Append($"placing {room.Placing} places {string.Join(",",room.Places)}; ");
+                var place1=room.Root.Q("room-worn-1");
+                log.Append($"place 1: {Press(place1)}; ");
+                Release(place1,place1.worldBound.center);
                 yield return Frames(45);
-                log.Append($"into place 1: {string.Join(",",room.Places)}; ");
-                room.Swap(0,2);
+                log.Append($"now {string.Join(",",room.Places)} placing {room.Placing}; ");
+                // A real drag from the right end to the left end.
+                var a=room.Root.Q("room-worn-0");
+                var b=room.Root.Q("room-worn-2");
+                log.Append($"drag: {Press(a)}; ");
+                for (int i=1;i<=12;i++)
+                {
+                    Move(a,Vector2.Lerp(a.worldBound.center,b.worldBound.center,i/12f));
+                    yield return null;
+                }
+                Release(a,b.worldBound.center);
                 yield return Frames(45);
-                log.Append($"swap 0,2: {string.Join(",",room.Places)}; ");
+                log.Append($"after the drag {string.Join(",",room.Places)}; ");
+                log.Append($"swap button: {Press(room.Root.Q("room-swap-0"))}; ");
+                yield return Frames(45);
+                log.Append($"after the swap button {string.Join(",",room.Places)}; ");
+                // The fire: its card and a real click on the first upgrade's price.
                 room.ShowCampCard();
-                yield return Frames(4);
+                yield return Frames(6);
                 before=room.Ink;
-                bool step=room.HeroStep(0);
-                yield return Frames(4);
-                log.Append($"fire step {step}: ink {before} -> {room.Ink}, slow {ClimbStore.Progress.Hero[0]}; ");
+                log.Append($"fire: {Press(room.Root.Q("room-hero-0"))}; ");
+                yield return Frames(6);
+                log.Append($"ink {before} -> {room.Ink}, slow {ClimbStore.Progress.Hero[0]}; ");
                 room.Hide();
                 yield return Frames(30);
                 var places=room.Places;
@@ -916,7 +978,7 @@ namespace Drakepg.EditorTools
                 for (int i=0;i<3;i++)
                 {
                     var m=figs.GetValue(places[i]);
-                    roomAt[i]=OnScreen((Renderer)m.GetType().GetField("Face").GetValue(m));
+                    roomAt[i]=OnScreen((Renderer)m.GetType().GetField("Face").GetValue(m))+$" side {room.MaskSize(places[i]):0}";
                 }
                 room.Start();
                 yield return Until(() => GameRoot.I.Screen is MaskClimbScreen,600);

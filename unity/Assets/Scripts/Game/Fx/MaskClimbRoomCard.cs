@@ -56,6 +56,7 @@ namespace Drakepg
                     pen.name = "room-prize-" + k;
                     pen.style.opacity = t <= P.Open ? 1 : .6f;
                     Tooltip.Attach(pen, "Win " + ClimbStore.BossName(t), "Its first win gives the " + Names[k] + " mask.");
+                    Click(pen, () => OpenCard(kind));
                 }
                 else if (!owned)
                 {
@@ -115,6 +116,13 @@ namespace Drakepg
 
         // --- The card ---
 
+        /// <summary>The first clause of a mask's words (to the first full stop, semicolon or colon): the card's one line.</summary>
+        static string FirstClause(string words)
+        {
+            int cut = words.IndexOfAny(new[] { '.', ';', ':' });
+            return cut > 0 ? words.Substring(0, cut) + "." : words;
+        }
+
         void CloseCard()
         {
             card?.RemoveFromHierarchy();
@@ -144,9 +152,8 @@ namespace Drakepg
             var ink = inkNow.Ink;
             var dark = Design.Hex(Darks[kind]);
             const float W = 340, Pad = 18;
-            string effect = ClimbBook.LevelWords[kind, 0];
-            int lines = Mathf.CeilToInt(effect.Length / 54f);
-            float groupsY = 92 + lines * 18 + 12;
+            string effect = FirstClause(ClimbBook.LevelWords[kind, 0]);
+            float groupsY = 92 + 18 + 12;
             float masteryY = groupsY + 64;
             float actionY = masteryY + (owned ? 62 : 0);
             float h = actionY + (owned || price > 0 || prize > 0 ? 54 : 8);
@@ -178,10 +185,10 @@ namespace Drakepg
                     new ClimbBox(card, 130 + i * 13, 63, 9, 9, 4.5f).Set(mine ? dark : Color.clear, mine ? dark : new Color(dark.r, dark.g, dark.b, .5f), 1.5f);
                 }
             }
-            // One line: what it does. Its four in-climb levels on hover.
-            var words = Ui.Text(card, Pad, 92, effect, 14, Color.Lerp(ink, Graphite, .35f), false, 0, 0, W - 2 * Pad);
+            // One line: what it does. All of it, and its four in-climb levels, on hover.
+            var words = Ui.Text(card, Pad, 92, effect, 14, Color.Lerp(ink, Graphite, .35f), false, 0, 0);
             Tooltip.Attach(words, Names[kind] + " in a climb",
-                $"Lv 2 {ClimbBook.LevelNames[kind, 1]}: {ClimbBook.LevelWords[kind, 1]}\nLv 3 {ClimbBook.LevelNames[kind, 2]}: {ClimbBook.LevelWords[kind, 2]}\nLv 4 {ClimbBook.LevelNames[kind, 3]}: {ClimbBook.LevelWords[kind, 3]}");
+                $"{ClimbBook.LevelWords[kind, 0]}\nLv 2 {ClimbBook.LevelNames[kind, 1]}: {ClimbBook.LevelWords[kind, 1]}\nLv 3 {ClimbBook.LevelNames[kind, 2]}: {ClimbBook.LevelWords[kind, 2]}\nLv 4 {ClimbBook.LevelNames[kind, 3]}: {ClimbBook.LevelWords[kind, 3]}");
             Groups(card, kind, Pad, groupsY, W - 2 * Pad, owned);
             if (owned) MasteryRow(card, kind, Pad, masteryY, W - 2 * Pad);
             // The one button.

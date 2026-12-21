@@ -410,6 +410,7 @@ namespace Drakepg
         public int Ink => P.Ink;
         public int DepthPicked(int t) => depthPick[Mathf.Clamp(t, 1, 3) - 1];
         public void ShowCampCard() => ShowCard(CampCard);
+        public int Shown => shown;
         public bool Buy(int kind) { bool done = ClimbStore.BuyMask(kind); Refresh(); return done; }
         public bool Master(int kind) { bool done = ClimbStore.Master(kind); Refresh(); return done; }
         public bool HeroStep(int thing) { bool done = ClimbStore.HeroStep(thing); Refresh(); return done; }
