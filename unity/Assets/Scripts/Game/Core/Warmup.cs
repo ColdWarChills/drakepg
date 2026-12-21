@@ -16,8 +16,9 @@ namespace Drakepg
         /// <summary>Held so Unity keeps them loaded (nothing calls Resources.UnloadUnusedAssets today; this is a guard).</summary>
         static readonly List<Object> held = new List<Object>();
 
-        /// <summary>Folders under Resources loaded whole at boot (all small textures; about 11 MB of source pictures).</summary>
-        static readonly string[] Folders = { "UiIcons", "UiIconsLight", "Books", "Fx/PaperImpact" };
+        /// <summary>Folders under Resources loaded whole at boot (small textures). None since 2026-12-21: the UI icons, book
+        /// covers and paper-impact sheets left with the old game (the mask climb never asks for them).</summary>
+        static readonly string[] Folders = { };
 
         /// <summary>The status looks' flipbook sheets (FxStatusLooks.Flipbook), one texture each.</summary>
         static readonly string[] Sheets = { "FxTest/burning_status_loop_sheet_1024", "FxTest/rage_aura_loop_sheet_1024" };
@@ -51,6 +52,7 @@ namespace Drakepg
                     using (LoadLog.Time("warm-up " + sheet))
                     {
                         var tex = Resources.Load<Texture2D>(sheet);
+                        LoadTrace.Note(sheet, tex != null);
                         if (tex != null) held.Add(tex);
                     }
                 using (LoadLog.Time("warm-up fonts"))

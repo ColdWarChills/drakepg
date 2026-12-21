@@ -1,0 +1,94 @@
+# The pictures the mask climb can ask for: scripts/unity_art.py copies only these keys from src/assets/art into
+# unity/Assets/Resources/Art (and removes every other copy). One key a line; `#` starts a comment.
+#
+# How it was made (2026-12-21): the keys every Art.Has/Get/Pick asked for in recorded Plays (LoadTrace, Game/Core/
+# LoadTrace.cs: title, the masks room with everything opened, settings, HUD, growth, the line-ups of all 30 floors, the
+# payoffs, all three climbs in views 0-3 with masks 0-9, zoom and paper off, the three bosses, the first minutes, music,
+# a loss), checked against the code that builds keys: the masks (MaskClimbPayoff.MaskArtKeys), the painted monsters
+# (MaskClimbStage.LookOf: mon_climb_<id> in climbs 1-3), the monsters' own art (tier 0 and a missing painted one), the
+# flights' backgrounds (game.json flights[].background, first one found) and the room (MaskClimbRoomPaper).
+#
+# To add a picture: put its key here, then run python scripts/unity_art.py (climb_art.py pick runs it for you; it names
+# every picture it did not copy).
+
+# The masks
+climb_mask_ranger
+climb_mask_fire
+climb_mask_necro
+climb_mask_thorn
+climb_mask_storm
+climb_mask_frost
+climb_mask_stone
+climb_mask_shell
+climb_mask_ram
+climb_mask_fang
+
+# The monsters as painted for the climb (climbs 1-3)
+mon_climb_mossling
+mon_climb_thornback_boar
+mon_climb_bramble_bandit
+mon_climb_ash_imp
+mon_climb_mire_toad
+mon_climb_barkshell_beetle
+mon_climb_spark_wisp
+mon_climb_thornheart
+mon_climb_bog_lurker
+mon_climb_sunken_revenant
+mon_climb_bogmother
+mon_climb_stormscale_drakeling
+mon_climb_volt_eel
+mon_climb_stormcoil
+mon_climb_drift_wolf
+mon_climb_crag_ram
+mon_climb_ember_salamander
+mon_climb_old_snowmaw
+mon_climb_glacier_golem
+mon_climb_vent_wyrmling
+mon_climb_gust_sprite
+mon_climb_rime_acolyte
+mon_climb_frostbinder
+
+# The same monsters' own pictures: drawn in a climb with no setup (tier 0, the benchmark and the payoff check) and
+# the fallback when a painted one is missing. The last eleven were never asked in the recorded Plays (floors 17-30 have
+# a painted picture in every climb); kept as the fallback.
+mon_mossling
+mon_thornback_boar
+mon_bramble_bandit
+mon_ash_imp
+mon_mire_toad
+mon_barkshell_beetle
+mon_spark_wisp
+mon_thornheart
+mon_bog_lurker
+mon_sunken_revenant
+mon_bogmother
+mon_volt_eel
+mon_stormcrest_heron       # stormscale_drakeling's own picture
+mon_stormcoil
+mon_drift_wolf
+mon_crag_ram
+mon_ember_salamander
+mon_old_snowmaw
+mon_glacier_golem
+mon_vent_tortoise          # vent_wyrmling's own picture
+mon_gust_sprite
+mon_rime_acolyte
+mon_frostbinder
+
+# The three flights' rooms (game.json flights[].background: the first is drawn, the second is its fallback)
+bg_spire_thornwood
+bg_thornwood
+bg_spire_fen
+bg_fen_road
+bg_spire_frostfang
+bg_frostfang_pass
+
+# The masks room
+scene_spire_foot_town
+scene_spire_foot_far
+
+# The climb's painted hero (scripts/climb_art.py hero): nothing draws it today (MaskClimbStage.ClimbHero has no
+# caller); kept as the climb's own art.
+char_hero_ink_novice_robe
+char_hero_ink_novice_robe_staff_ready
+wpn_ink_heartwood_staff

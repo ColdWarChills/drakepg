@@ -9,6 +9,10 @@ Sprites (everything but backgrounds) sit in the top-left corner of a power-of-tw
 mipmapped textures with power-of-two sides (otherwise they stay raw RGBA, 4-16x bigger). index.json keeps each picture's
 own size (w, h), and ArtImport cuts the sprite back out of the canvas at that size.
 
+Only the keys on the keep list (scripts/unity_art_keep.txt, the pictures the mask climb can ask for) are copied;
+copies of anything else are removed, with their .meta. A new picture must be added there, or it never reaches the game
+(this script names every source it skips). A key on the list with no source is an error.
+
   python scripts/unity_art.py            # everything that changed
   python scripts/unity_art.py --force    # everything
 """
@@ -21,6 +25,17 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src" / "assets" / "art"
 OUT = ROOT / "unity" / "Assets" / "Resources" / "Art"
+KEEP = Path(__file__).resolve().parent / "unity_art_keep.txt"
+
+
+def keep_list() -> set[str]:
+    """The keys on the keep list: one a line, `#` starts a comment."""
+    keys = set()
+    for line in KEEP.read_text(encoding="utf-8").splitlines():
+        key = line.split("#", 1)[0].strip()
+        if key:
+            keys.add(key)
+    return keys
 
 
 def pow2(n: int) -> int:
@@ -41,6 +56,14 @@ def main() -> None:
         # Both sizes of one key: the sharper file wins (like src/ui/art.ts).
         if key not in best or "@" in name:
             best[key] = f
+    keep = keep_list()
+    missing = sorted(keep - best.keys())
+    if missing:
+        sys.exit(f"ERROR: on {KEEP.name} but no picture in {SRC.relative_to(ROOT)}: {', '.join(missing)}")
+    skipped = sorted(best.keys() - keep)
+    if skipped:
+        print(f"NOT COPIED (not on {KEEP.name}; add a key there to put it in the game): {', '.join(skipped)}")
+    best = {k: f for k, f in best.items() if k in keep}
     # The index goes first: Unity's importer (ArtImport.cs) reads each key's resolution from it.
     index = {}
     for key, f in sorted(best.items()):
