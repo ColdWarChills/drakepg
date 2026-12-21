@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-21_2014_the-blocks-that-turn-a-charge-light-up",
+  "at": "2026-12-21T20:14:48",
+  "job": "mask-climb",
+  "kind": "visuals",
+  "title": "The blocks that turn a charge light up",
+  "line": "Once the charge is in reach the orange groups beside the orange ring are clear; while it only winds up the dark band looks almost like a group's usual outline, so that part says little.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-21_2014_the-blocks-that-turn-a-charge-light-up/new_2_reach_side.jpg",
+      "label": "Before"
+    },
+    {
+      "src": "2026-12-21_2014_the-blocks-that-turn-a-charge-light-up/side_reach.jpg",
+      "label": "After, in reach"
+    },
+    {
+      "src": "2026-12-21_2014_the-blocks-that-turn-a-charge-light-up/side_windup.jpg",
+      "label": "After, winding up"
+    }
+  ]
+}
