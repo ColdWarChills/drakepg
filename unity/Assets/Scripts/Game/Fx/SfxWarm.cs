@@ -11,7 +11,7 @@ namespace Drakepg
             "victory", "defeat", "quest", "warning", "denied", "equip", "rare", "sigil", "eclipse", "recall", "omen", "page", "whoosh", "block",
             "debuff", "stun", "burn", "freeze", "splash", "gust", "quake", "zap", "holy", "void", "turn", "swish", "glint", "splat", "thud",
             "crinkle", "rip", "paper_light", "paper_crush", "paper_land", "dash", "shatter",
-            "stamp", "join", "deal", "tick", "cue", "tap",
+            "stamp", "join", "deal", "tick", "cue", "tap", "boss_charge", "boss_call", "boss_freeze",
         };
 
         static int warmName, warmClip;

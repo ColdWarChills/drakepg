@@ -12,7 +12,9 @@ namespace Drakepg
         // Shield, Blade and Spark (2026-12-21): a mask's job (tank, physical, magic), wherever the job is shown.
         // Pair (2026-12-21): two blocks joined as one, the chip of an armoured monster (a single will not do). Mouse: a mouse
         // with its right button filled, beside the slow meter.
-        public enum Glyph { Flame, Skull, Snow, Ice, Thorn, Charge, Shield, Blade, Spark, Pair, Mouse }
+        // Triple and Bolt (2026-12-21, the bosses' moves): three blocks joined as one (only a triple turns the Thornheart's
+        // charge), a lightning bolt (the Stormcoil's call and its haste).
+        public enum Glyph { Flame, Skull, Snow, Ice, Thorn, Charge, Shield, Blade, Spark, Pair, Mouse, Triple, Bolt }
 
         static Texture2D disc, rim, band;
         /// <summary>One straight brush stroke, left to right, for the charge's lane.</summary>
@@ -98,6 +100,8 @@ namespace Drakepg
             glyphs[(int)Glyph.Spark] = Bake(S, Spark);
             glyphs[(int)Glyph.Pair] = Bake(S, Pair);
             glyphs[(int)Glyph.Mouse] = Bake(S, Mouse);
+            glyphs[(int)Glyph.Triple] = Bake(S, Triple);
+            glyphs[(int)Glyph.Bolt] = Bake(S, Bolt);
             ringThin = Sprite.Create(BrushRing(256, .075f, 3), new Rect(0, 0, 256, 256), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
             ringBold = Sprite.Create(BrushRing(256, .13f, 7), new Rect(0, 0, 256, 256), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
             band = BrushBand(256, 48, 5);
@@ -354,6 +358,27 @@ namespace Drakepg
             float d = Mathf.Min(Mathf.Min(a, b), Box(p, Vector2.zero, new Vector2(.2f, .2f), .03f));
             d = Mathf.Max(d, -Box(p, new Vector2(-.45f, 0), new Vector2(.17f, .17f), .05f));
             return Mathf.Max(d, -Box(p, new Vector2(.45f, 0), new Vector2(.17f, .17f), .05f));
+        }
+
+        static float Triple(Vector2 p)
+        {
+            // Three square blocks in a row, joined by bands into one piece, each with a window: the Pair's grammar, one more.
+            float d = 9;
+            for (int i = -1; i <= 1; i++) d = Mathf.Min(d, Box(p, new Vector2(i * .62f, 0), new Vector2(.28f, .3f), .07f));
+            d = Mathf.Min(d, Box(p, Vector2.zero, new Vector2(.6f, .14f), .03f));
+            for (int i = -1; i <= 1; i++) d = Mathf.Max(d, -Box(p, new Vector2(i * .62f, 0), new Vector2(.12f, .13f), .04f));
+            return d;
+        }
+
+        static float Bolt(Vector2 p)
+        {
+            // A lightning bolt: a thick zigzag from the top right to a point at the bottom left.
+            var a = new Vector2(.34f, .9f);
+            var b = new Vector2(-.18f, .08f);
+            var c = new Vector2(.22f, .04f);
+            var d = new Vector2(-.3f, -.9f);
+            float s = Mathf.Min(Capsule(p, a, b, .15f), Capsule(p, b, c, .13f));
+            return Mathf.Min(s, Capsule(p, c, d, .1f));
         }
 
         static float Mouse(Vector2 p)

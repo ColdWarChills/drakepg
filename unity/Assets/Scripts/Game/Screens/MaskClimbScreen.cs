@@ -64,6 +64,7 @@ namespace Drakepg
             Header();
             Hand();
             MakePaperHud();
+            MakeBossHud();
             MakeLessons();
             ApplyHud();
             Sync(0);
@@ -215,7 +216,7 @@ namespace Drakepg
             int size = Run.Span(start);
             bool joined = Run.Bridges(start,size);
             bool early = size>1 && Rising;
-            bool tooFar = size>1 && Run.Attacker?.Rushing==true && !Run.Attacker.InReach && !Run.Attacker.Aimed && Run.Attacker.Enter<=0;
+            bool tooFar = size>=Run.SmashSize && Run.Attacker?.Rushing==true && !Run.Attacker.InReach && !Run.Attacker.Aimed && Run.Attacker.Enter<=0;
             float flareX = 139+Pitch*(start+.5f*(size-1))+43+.5f*(offsetX[start]+offsetX[start+size-1]);
             // Who the shot goes for, read before the rules resolve it (a kill moves the lead on to the next monster).
             castAt = Run.Attacker;
@@ -389,13 +390,15 @@ namespace Drakepg
                 fill.style.height = flight ? 13 : 7;
                 fill.style.width = flight ? 4 : 92*Mathf.Clamp01(fraction);
             }
-            guardText.text = foe?.Rushing == true ? "Can't block" : Run.Guard > 0 ? "Braced" : Run.Rest > 0 ? $"Ready in {Run.Rest:0.0}" : "Defend";
+            // A charge breaks through a raised guard; the Thornheart's is only softened, so Defend stays open for it.
+            bool unblockable = Run.Unblockable;
+            guardText.text = unblockable ? "Can't block" : Run.Guard > 0 ? "Braced" : Run.Rest > 0 ? $"Ready in {Run.Rest:0.0}" : "Defend";
             // A warm pulse while a block would land, a bright flash on the press.
             guardFlash = Mathf.Max(0,guardFlash-dt*4.5f);
-            float pulse = ready && foe?.Rushing!=true ? .5f+.5f*Mathf.Sin(Run.Time*18) : 0;
+            float pulse = ready && !unblockable ? .5f+.5f*Mathf.Sin(Run.Time*18) : 0;
             guard.style.scale = new Scale(Vector3.one*(1+.05f*guardFlash+.025f*pulse));
-            guard.style.opacity = gap || foe?.Rushing == true ? .5f : 1;
-            if (PaperLook) PaperGuard(ready && foe?.Rushing != true,pulse,foe?.Rushing == true);
+            guard.style.opacity = gap || unblockable ? .5f : 1;
+            if (PaperLook) PaperGuard(ready && !unblockable,pulse,unblockable);
             else
             {
                 Color baseColor = Run.Guard > 0 ? Design.Hex(0x27776b) : ready ? Design.Hex(0xb5532c) : Design.Hex(0x2a323c);
@@ -413,8 +416,9 @@ namespace Drakepg
                 // A drawn block lands in the row: the softest tap.
                 Sfx.Once("tap",1,.1f);
             }
-            if (shownCount!=Run.Row.Count || shownOpening!=opening || shownGold!=gold || shownHover!=hover)
+            if (shownCount!=Run.Row.Count || shownOpening!=opening || shownGold!=gold || shownHover!=hover || IceChanged())
                 RefreshRow(opening,gold);
+            StepIceMarks();
             if (slideTime>0 || arriving>0) MoveRow(dt);
             StepRow(dt,gold);
         }
@@ -440,7 +444,8 @@ namespace Drakepg
                 while (first + Run.Span(first) <= i) first += Run.Span(first);
                 int n = Run.Span(first);
                 if (n>1 && n==best[t.Kind] && n>bestGroup[t.Kind]) { bounce[i]=1; grew = true; }
-                bool smash = gold && n > 1;
+                // In reach of the Thornheart's charge only a triple lights up.
+                bool smash = gold && n >= Run.SmashSize && t.Ice <= 0;
                 bool hot = hover >= first && hover < first+n;
                 cards[i].Kind=t.Kind;
                 // The lesson's pick: tile 2 in the dark bar; on paper the whole piece holding it, so a pair never steps.

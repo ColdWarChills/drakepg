@@ -192,7 +192,8 @@ namespace Drakepg
             view.Step(dt);
             // Mask events (Stone's mend, Shell's ward) have no monster.
             foreach (var ev in Run.Events)
-                if (ev.foe == null) ReactMask(ev.effect,ev.amount);
+                if (ev.effect >= Effect.Cue) ReactBoss(ev.effect,ev.foe,ev.amount);
+                else if (ev.foe == null) ReactMask(ev.effect,ev.amount);
                 else React(ev.effect,ev.foe,ev.amount);
             Run.Events.Clear();
             bool steered = Steered;
@@ -222,7 +223,8 @@ namespace Drakepg
             var target = Run.Attacker;
             Show(sight,false);
             if (!(target?.Airborne==true && !target.Aimed && target.Flight<=1-target.CrestStart)) HideBrush(sightBrush);
-            bool running = target?.Rushing == true && !target.Aimed;
+            // The Thornheart backing off to charge shows its lane already (the move's announcement).
+            bool running = (target?.Rushing == true || target?.Pulling == true) && !target.Aimed;
             Show(lane,running);
             Show(footMarker,running);
             if (running)
@@ -260,6 +262,7 @@ namespace Drakepg
                 Pose(e,actor,dt,arrival,x);
             }
             StepMasks(dt);
+            BossStep(dt);
             bool fighting = Run.State == Phase.Fighting;
             foreach (var s in Run.Shots)
             {
@@ -552,6 +555,8 @@ namespace Drakepg
             WarmFaces();
             // The status chips' glyphs and the brush rings.
             WarmChips();
+            // The boss's move: its marks and its sound.
+            WarmBoss();
             // Every synth sound still unrendered from boot (one a frame there), so a fight entered within a few seconds of
             // boot never renders one on its first play mid-fight. Kept as a safeguard: it was not the cause of the 52 ms
             // frame early in the build's frame log (that frame stayed with all 201 clips made here, 2026-12-21).

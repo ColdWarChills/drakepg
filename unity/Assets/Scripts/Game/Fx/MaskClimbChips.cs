@@ -79,6 +79,7 @@ namespace Drakepg
             Glyph.Ice => paper ? 0x1c5aa0 : 0x9fe8ff,
             Glyph.Thorn => paper ? 0x2f7a2a : 0x8ade5e,
             Glyph.Pair => paper ? 0x146f60 : 0x8fe3c8,
+            Glyph.Bolt => paper ? 0xa87400 : 0xffd84a,
             _ => hot ? (paper ? 0xd07a00 : 0xffd35a) : (paper ? 0xa8461a : 0xf79641)
         });
 
@@ -88,9 +89,13 @@ namespace Drakepg
         {
             bool paper = PaperLook;
             int thorns = Mathf.Min(e.Thorns,ThornCap), curses = Mathf.Min(e.Curses,9);
+            // The bosses' moves (MaskClimbBoss.cs): the Thornheart backing off or charging wants a triple; the Stormcoil
+            // with its heavy standing is hasted; the Frostbinder casting at the row.
+            var boss = BossChip(e);
+            if (boss == 1 && e.Rushing) charge = !e.Aimed;
             int key = (charge ? (e.InReach ? 1 : 2) : e.AtCrest ? 3 : 0) | (e.Burn > 0 ? 8 : 0) | (e.Cursed ? 16 : 0) |
                 (e.Chill > 0 ? 32 : 0) | (e.Stun > 0 ? 64 : 0) | (thorns << 7) | (curses << 11) | (paper ? 1 << 15 : 0) |
-                (e.Armored ? 1 << 16 : 0);
+                (e.Armored ? 1 << 16 : 0) | (boss << 17);
             var c = a.Chip;
             if (a.StatusKey != key)
             {
@@ -120,7 +125,11 @@ namespace Drakepg
                     c.Chip[n].style.scale = new Scale(Vector3.one);
                     n++;
                 }
-                if (charge) { c.ChargeAt = n; Put(Glyph.Charge,0,e.InReach); }
+                // The Thornheart's charge: three joined blocks, beating gold in reach (only a triple turns it).
+                if (boss == 1) { c.ChargeAt = n; Put(Glyph.Triple,0,e.InReach); }
+                else if (charge) { c.ChargeAt = n; Put(Glyph.Charge,0,e.InReach); }
+                if (boss == 2) { c.ChargeAt = n; Put(Glyph.Bolt,0,true); }
+                if (boss == 3) { c.ChargeAt = n; Put(Glyph.Snow,0,false); }
                 // Armour: two blocks joined as one, so "a single will not do" is on screen with no words.
                 if (e.Armored) Put(Glyph.Pair,0,false);
                 if (e.Stun > 0) Put(Glyph.Ice,0,false);
@@ -143,7 +152,8 @@ namespace Drakepg
             // A charge in reach: its chip beats in gold.
             if (c.ChargeAt >= 0)
             {
-                float beat = e.InReach ? 1+.18f*Mathf.Abs(Mathf.Sin(maskClock*12)) : 1;
+                bool beating = e.InReach || (e.Boss && (Run.Cue > 0 || (e.Pulling && Run.Move == BossMove.Charge)));
+                float beat = beating ? 1+.18f*Mathf.Abs(Mathf.Sin(maskClock*12)) : 1;
                 c.Chip[c.ChargeAt].style.scale = new Scale(new Vector3(beat,beat,1));
             }
         }

@@ -645,6 +645,25 @@ namespace Drakepg
                     // One step of a number counting up (the ink on the result).
                     m.Tone(0, Wave.Triangle, 2100 * v, 1900, 0.035, 0.07);
                     return true;
+                // --- The bosses' moves (2026-12-21), one each, played through Once ---
+                case "boss_charge":
+                    // The Thornheart backs off to charge: a low growl and a scrape of feet.
+                    m.Tone(0, Wave.Sawtooth, 95 * v, 62, 0.5, 0.16);
+                    m.Tone(0.02, Wave.Square, 70 * v, 48, 0.42, 0.06);
+                    m.Hiss(0.05, 0.35, 0.12, Pass.Lowpass, 900 * v, 250);
+                    return true;
+                case "boss_call":
+                    // The Stormcoil calls: a rising crackle and a far thunder roll.
+                    m.Tone(0, Wave.Square, 180 * v, 720 * v, 0.28, 0.05);
+                    m.Hiss(0, 0.22, 0.16, Pass.Bandpass, 2600 * v, 5200, 2);
+                    m.Hiss(0.18, 0.55, 0.2, Pass.Lowpass, 260 * v, 90);
+                    return true;
+                case "boss_freeze":
+                    // The Frostbinder casts at the row: a glassy shimmer that climbs.
+                    m.Tone(0, Wave.Sine, 1320 * v, 1980 * v, 0.32, 0.07);
+                    m.Tone(0.06, Wave.Triangle, 2640 * v, 3520 * v, 0.26, 0.05);
+                    m.Hiss(0, 0.3, 0.06, Pass.Highpass, 5000 * v, 8000);
+                    return true;
                 case "cue":
                     // A cue sign coming up: two soft bell notes, G and D (the music's key).
                     m.Tone(0, Wave.Sine, 784 * v, 784 * v, 0.09, 0.1);

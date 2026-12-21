@@ -2159,6 +2159,96 @@ namespace Drakepg.EditorTools
             }
         }
 
+        /// <summary>The bosses' moves (2026-12-21): for each climb (1 Thornheart, 2 Stormcoil, 3 Frostbinder) the first
+        /// three floors are won by hand, the boss's floor cleared down to the boss, and the picture saved .4 s into its
+        /// first announced move as `thornheart.jpg`, `serpent.jpg`, `sorcerer.jpg`. Ring view on paper, a test file.</summary>
+        public static string Bosses(string folder, int seed = 7, int from = 1, int to = 3)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(BossesLoop(folder,seed,from,to));
+            return Status;
+        }
+
+        static IEnumerator BossesLoop(string folder, int seed, int from, int to)
+        {
+            active=true;
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=ProgressFile(folder);
+            var log=new System.Text.StringBuilder();
+            var flags=BindingFlags.NonPublic|BindingFlags.Instance;
+            var start=typeof(MaskClimb).GetMethod("StartNow",flags);
+            bool paper=MaskClimbScreen.PaperLook, zoom=MaskClimbScreen.ZoomCam;
+            string[] names={ "thornheart","serpent","sorcerer" };
+            try
+            {
+                Time.captureFramerate=60;
+                MaskClimbScreen.PaperLook=true;
+                MaskClimbScreen.ZoomCam=true;
+                for (int tier=from;tier<=to;tier++)
+                {
+                    if (File.Exists(file)) File.Delete(file);
+                    ClimbStore.Use(file);
+                    var p=ClimbStore.Progress;
+                    UnityEngine.Random.InitState(seed+tier);
+                    var fight=new MaskClimbScreen(new MaskClimb(seed+tier,p.Setup(tier,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead },1)));
+                    GameRoot.I.Go(fight,0);
+                    yield return Frames(20);
+                    SetView(fight,1);
+                    var c=fight.Run;
+                    start.Invoke(c,null);
+                    bool shot=false, hurt=false;
+                    for (int i=0;i<60*240 && !shot;i++)
+                    {
+                        yield return new WaitForEndOfFrame();
+                        Status=$"Bosses: {names[tier-1]} floor {c.Floor} wave {c.Wave} {c.State} cue {c.Cue:0.00}: {log}";
+                        foreach (int k in c.Worn) c.Masks[k]=Mathf.Max(c.Masks[k],c.Full(k)*3/4);
+                        if (c.State==MaskClimb.Phase.Waiting) { fight.Play(0); continue; }
+                        if (c.State==MaskClimb.Phase.Choosing) { if (fight.Cards) fight.Choose(c.Worn[c.Floor%3]); continue; }
+                        if (c.State!=MaskClimb.Phase.Fighting) break;
+                        var b=c.BossFoe;
+                        foreach (var e in c.Pack)
+                            if (e.Visible && e.Enter<=0 && e!=b && !e.Called) e.Hp=0;
+                        if (b==null) continue;
+                        // The serpent's first call comes at two thirds of its health.
+                        if (tier==2 && !hurt && b.Enter<=0) { b.Hp=b.Full*2/3-1; hurt=true; }
+                        if (c.Cue>0 && c.Cue<=MaskClimb.CueTime-.4f)
+                        {
+                            File.WriteAllBytes(Path.Combine(folder,names[tier-1]+".jpg"),Grab(rt,buffer));
+                            string mark="";
+                            if (tier==2)
+                            {
+                                var bolt=(Transform)typeof(MaskClimbScreen).GetField("callBolt",flags).GetValue(fight);
+                                var art=(SpriteRenderer)typeof(MaskClimbScreen).GetField("callBoltArt",flags).GetValue(fight);
+                                var at=Design.FromWorld(bolt.position);
+                                mark=$", bolt {bolt.gameObject.activeInHierarchy} at {at.x:0},{at.y:0} size {art.bounds.size.x*Design.PixelsPerUnit:0}px alpha {art.color.a:0.00} order {art.sortingOrder}";
+                            }
+                            log.Append($"[{names[tier-1]}] move {c.Move}, boss hp {b.Hp}/{b.Full}, pulling {b.Pulling}, calling {c.Calling!=null}, frozen {c.Frozen}, at {c.Time:0.0}s{mark}; ");
+                            shot=true;
+                        }
+                    }
+                    if (!shot) log.Append($"[{names[tier-1]} no picture: {c.State} floor {c.Floor}] ");
+                    GameRoot.I.Go(new MaskClimbTitle(),0);
+                    yield return Frames(10);
+                }
+                Status="Bosses: "+log;
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                ClimbStore.Use(null);
+                MaskClimbScreen.PaperLook=paper;
+                MaskClimbScreen.ZoomCam=zoom;
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+                if (!Status.StartsWith("Bosses: [") && !Status.StartsWith("Bosses: ")) Status="Bosses stopped: "+log;
+                else if (Status.StartsWith("Bosses: ") && Status.Contains(" floor ")) Status="Bosses stopped: "+log;
+            }
+        }
+
         /// <summary>After FirstMinutes: the title, the test file let go (his own file is pointed at again only then).</summary>
         public static string ToTitle()
         {
