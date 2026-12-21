@@ -1815,3 +1815,15 @@ Drawing only, no rule files touched. One advised worker (2 advisor calls).
 - **A single glances off armour for all to see:** the shot flies back off the plates with a white clink, the plates swell, jolt and flash pale.
 - **Checked:** compiles, console clean; two driven runs of climb 1 at depth 2 in the all-around view; his progress file as it was. Claude looked at the wave and the status pictures.
 - **Open:** the turn after a killing shot (it faced the dead leader's side; fixed, compiled, not seen) and the darker charge lane; the top monster stands against the top mask and its ring; the wave and twist stamps sit on the hero and the masks; the lean is small (about 11 px) and may read as a nudge; the side, up and road views, the look with paper off and the first-climb cues were not looked at.
+
+## 2026-12-21  •  Mask climb, the review's third fixes: the row, the cards, the end screen (`codex/mask-climb` at `6f20d617`, not merged)
+No rule files touched. One advised worker (2 advisor calls).
+- **The best size cannot be missed:** a piece at its mask's best size has a thick gold rim round the whole piece (`Game/Fx/MaskClimbHud.cs`); the first-climb cue "Gold edge: best size" still fits. Only pairs and triples wear it, as before.
+- **A job glyph** (shield, blade, spark; `Game/Fx/ClimbGlyphs.cs`) on the chip by each mask's health bar, on the upgrade cards, on the room's mask card and on the result.
+- **The slow meter** sits just above Defend.
+- **Upgrade cards:** a mask's own line is tagged "This climb"; the sentence "This climb only." is gone.
+- **The end screen:** no counts line; the new mask as picture, name and two chips (job, best size), its line on hover; the ink counts up over a bar that ends in the picture of the next buy (when nothing is out of reach, it fills toward something he can buy now, a mask first); an ink pot on the Masks button when he can buy; three buttons of one size.
+- **Stage:** the wave, twist and boss words sit smaller under the hero in the all-around view, and the first-climb cue's arrow steps aside while they are up. The two top spots are gone: the masks fill the upper arc, so waves now stand in two side fans of five places, left and right, not above.
+- **For testing:** "Open depths 2-4 (test)" in the room (editor, or a build with `-dev`); on that file depths 1 to 3 then count as won, so their first-win ink is not paid.
+- **Checked:** compiles, console clean; two driven runs of climb 1 to a forced win and the room; his progress file as it was. Claude looked at the row, the cards and the end screen.
+- **Open:** the ink bar was only seen full (after a first win every next step is affordable); hover text, a twist or BOSS stamp in the low place, the dark look and the other views were not looked at; the hero's turn after a killing shot is still not proven (the next leader stood on the same side); the depths link was called by the driver, not clicked.
