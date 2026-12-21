@@ -32,6 +32,10 @@ namespace Drakepg.Rules
         public bool Broken(int kind) => Masks[kind] <= 0;
         // The three masks of this climb, in the order of the opening row.
         public IReadOnlyList<int> Worn => worn;
+        // The masks stand in a row, worn[0] nearest the monsters. Two-sided (the all-around view): a monster from the right
+        // meets worn[0] first, one from the left worn[2], so the middle mask is safe while both ends stand. Set by the screen
+        // for the view shown; the same seed, flag and clicks give the same fight.
+        public bool TwoSided { get; set; }
         public bool Wears(int kind) => kind == worn[0] || kind == worn[1] || kind == worn[2];
         // Null and 0 for the old fixed climb (new MaskClimb(seed)).
         public ClimbSetup Setup { get; }
@@ -65,8 +69,12 @@ namespace Drakepg.Rules
         public sealed class Foe
         {
             public int Id, Source, Hp, Full;
-            // The mask this monster goes for, kept until that mask breaks. LastHit is the mask its last swing met.
+            // The mask this monster goes for (the leader's, set every tick: the nearest standing mask). LastHit is the mask
+            // its last swing met.
             public int Target = -1, LastHit = -1;
+            // The side it comes from in the all-around view (1 right, -1 left), set at line-up so the sides stay balanced.
+            // Only a two-sided climb (TwoSided) aims by it.
+            public int Side = 1;
             public bool Boss, Cursed, Counter, Airborne, Aimed, Rushing;
             // Elite: a tier's mid boss (Spire floor 15 or 25), a heavier monster that is not the climb's boss.
             public bool Elite;
@@ -351,8 +359,19 @@ namespace Drakepg.Rules
             int hp = boss ? 910 : (36 + Floor * 21) * (heavy ? 3 : 1);
             if (Floor == 2 && spawned == 0) hp = 360;
             Pack.Add(new Foe { Id = spawned, Source = roster[spawned], Boss = boss, X = x, Full = hp, Hp = hp,
-                Speed = 126 + 24 * Floor + random.Next(35), Mass = boss ? 2.4f : heavy ? 1.38f : 1f });
+                Speed = 126 + 24 * Floor + random.Next(35), Mass = boss ? 2.4f : heavy ? 1.38f : 1f, Side = NextSide() });
             spawned++;
+        }
+
+        int lastSide = -1;
+        // The side with fewer standing gets the next monster; on a tie the other side from the last one. Never the random
+        // stream, so the draws stay as they were.
+        int NextSide()
+        {
+            int right = 0, leftSide = 0;
+            foreach (var o in Pack) if (o.Hp > 0) { if (o.Side > 0) right++; else leftSide++; }
+            int side = right < leftSide ? 1 : leftSide < right ? -1 : -lastSide;
+            return lastSide = side;
         }
 
         public int Span(int start)
@@ -703,9 +722,12 @@ namespace Drakepg.Rules
                 }
                 else if (e.Rushing && plans != null && e.Winding <= 0 && (i != 0 || e.X > RushFrom))
                 {
-                    // A charger marches to its mark, and waits there while another monster leads.
-                    if (e.Recover <= 0) e.X = Math.Max(RushFrom, e.X - dt * e.Speed * MarchPace * Pace(e));
-                    if (e.X <= RushFrom) e.Enter = 0;
+                    // A charger walks in at the entry pace to its mark, easing to a stop, and waits there while another
+                    // monster leads.
+                    float stop = Math.Max(RushFrom, limit);
+                    if (e.Recover <= 0)
+                        e.X = Math.Max(RushFrom, e.X - dt * e.Speed * (e.Enter > 0 ? EntryPace * Ease(e.X - stop) : 1) * Pace(e));
+                    if (e.X <= stop + .5f) e.Enter = 0;
                 }
                 else if (e.Rushing)
                 {
@@ -773,14 +795,20 @@ namespace Drakepg.Rules
                 }
                 else if (e.Recover <= 0 && !stunned)
                 {
-                    e.X -= chilled || e.Thorns > 0 ? dt * e.Speed * Pace(e) * (e.Enter > 0 ? MarchPace : 1) :
-                        e.Enter > 0 ? dt * e.Speed * MarchPace : dt * e.Speed;
-                    if (e.Enter > 0 && e.X <= e.Enter) e.Enter = 0;
+                    // Walking in: one pace to where it stops (the front, or its place behind the one ahead), easing in.
+                    if (e.Enter > 0)
+                    {
+                        e.X -= dt * e.Speed * EntryPace * Ease(e.X - limit) * Pace(e);
+                        if (e.X <= limit + .5f) e.Enter = 0;
+                    }
+                    else e.X -= chilled || e.Thorns > 0 ? dt * e.Speed * Pace(e) : dt * e.Speed;
                 }
                 e.X = Math.Max(limit, e.X);
                 // Leave room for actual contact. Walking spacing would push the next foe along for free.
                 if (e.Hp <= 0) continue;
-                if (i == 0 && e.Target < 0) e.Target = Aim(e);
+                // The leader goes for the nearest standing mask, worked out again every tick (a mask breaks or comes
+                // back, the view turns two-sided), so the mark on it is always where the swing lands.
+                if (i == 0) e.Target = Aim(e);
                 limit = e.X + (e.Boss ? 152 : 118) - (e.Velocity > 0 || e.Impact > 0 || (!e.Airborne && e.Height > 0) ? 92 : 0);
                 if (i != 0 || e.X > Front + .1f || e.Recover > 0 || e.Airborne || e.Height > 0 || e.Aimed) continue;
                 if (stunned && !e.Rushing) continue;
@@ -824,14 +852,17 @@ namespace Drakepg.Rules
                 }
             }
         }
-        // Picked from the climb's state, never the random stream: each monster has a favourite mask.
-        int Aim(Foe e)
+        /// <summary>The mask a monster's swing lands on, from the climb's state alone (never the random stream): Stone while
+        /// it stands, else the nearest standing mask of the row from the monster's side (worn[0] first; from the left in a
+        /// two-sided climb, worn[2] first).</summary>
+        public int Aim(Foe e)
         {
             // Stone draws the swings while it stands.
             if (plans != null && Wears(Stone) && !Broken(Stone)) return Stone;
+            bool left = TwoSided && e.Side < 0;
             for (int n = 0; n < 3; n++)
             {
-                int k = worn[(e.Id + n) % 3];
+                int k = worn[left ? 2 - n : n];
                 if (!Broken(k)) return k;
             }
             return worn[0];

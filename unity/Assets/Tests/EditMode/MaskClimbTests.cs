@@ -411,15 +411,17 @@ namespace Drakepg.Tests
             Assert.IsTrue(c.Choose(Bow));
         }
 
-        // Pinned with the bots of 2026-12-19: the largest group every 200 ms, no block, no slow time.
+        // Pinned with the bots of 2026-12-19: the largest group every 200 ms, no block, no slow time. 2026-12-21: the swings
+        // all go to the nearest standing mask (no more spread by monster), so seeds 3 and 8 break masks sooner and fall on
+        // floor 2 (were floor 3).
         [TestCase(1,2,64)]
         [TestCase(2,2,64)]
-        [TestCase(3,3,64)]
+        [TestCase(3,2,64)]
         [TestCase(4,2,64)]
         [TestCase(5,2,51)]
         [TestCase(6,2,83)]
         [TestCase(7,2,64)]
-        [TestCase(8,3,64)]
+        [TestCase(8,2,64)]
         public void MashingTheLargestGroupDiesByTheThirdFloor(int seed, int diesOn, int firstFloorHealth)
         {
             var c=new MaskClimb(seed);

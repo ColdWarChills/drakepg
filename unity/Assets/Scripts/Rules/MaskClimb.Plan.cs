@@ -30,10 +30,17 @@ namespace Drakepg.Rules
         const int LessonHit = 4, PupilHp = 16;
 
         // Setup climbs never rest between waves. When the wave in front is down to its last monster, the next sets off
-        // from beyond the right edge at March times its walk, to where it used to line up (a charger to its mark).
+        // from beyond the right edge and walks in at one pace (EntryPace times its walk) all the way to where it stops: the
+        // leader to the front, a charger to its mark, the rest to their place in the queue. Over the last EaseIn px it eases
+        // to a stop (never slower than EaseFloor of that pace). Once it has stood, it closes up at its plain walk.
+        // 2026-12-21: was a march at 3x to a lined-up spot, then a drop to the walk ("they sprint, then they stop").
         const float EnterFrom = Edge + 130;
-        // Tests and bots: the walk-in's speed, and the quicker draw when the row runs low (2 blocks or fewer).
-        internal static float MarchPace = 3;
+        const float EaseIn = 75, EaseFloor = .22f;
+        // Tests and bots: the walk-in's pace, and the quicker draw when the row runs low (2 blocks or fewer).
+        // 2.8: a wave's leader reaches its swing about as soon as with the old march (floor 2, seeds 1-6: 2.6 s from its
+        // set-off, was 2.4; a charger at its mark in 1.5 s, was 1.35).
+        internal static float EntryPace = 2.8f;
+        static float Ease(float gap) => Math.Max(EaseFloor, Math.Min(1, gap / EaseIn));
         internal static bool Refill = true;
         // Monsters' health in setup climbs, on top of HpScale: the walk-in gives free hits, so they come a little tougher.
         internal static float Tougher = 1.3f;
@@ -188,7 +195,7 @@ namespace Drakepg.Rules
             if (LessonFloor) speed *= LessonPace;
             Pack.Add(new Foe { Id = spawned, Source = p.Source[spawned], Boss = boss, Elite = elite, X = x, Full = hp, Hp = hp,
                 Speed = speed, Mass = boss ? 2.4f : elite ? 1.9f : rear ? 1.6f : heavy ? 1.38f : runner ? 1.1f : 1f,
-                Armored = p.Armor != null && p.Armor[spawned] });
+                Armored = p.Armor != null && p.Armor[spawned], Side = NextSide() });
             spawned++;
         }
 

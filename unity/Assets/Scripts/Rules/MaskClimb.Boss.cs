@@ -170,7 +170,7 @@ namespace Drakepg.Rules
             int hp = (int)((36 + Last * 21) * 2 * scale);
             CallX = Math.Min(Edge - 160, Math.Max(b.X, Front) + 175);
             return new Foe { Id = Total + 100 + MovesMade, Source = Pools[t][Last - 1][0], Called = true, X = CallX, Full = hp, Hp = hp,
-                Speed = (126 + 24 * Last) * SpeedScale[t], Mass = 1.38f };
+                Speed = (126 + 24 * Last) * SpeedScale[t], Mass = 1.38f, Side = b.Side };
         }
 
         /// <summary>The block the Frostbinder freezes: beside a pair (a triple's end, so a pair stays beside it), else the
