@@ -228,6 +228,8 @@ namespace Drakepg
             stampSub.style.top = subTop;
             stampSub.style.fontSize = subSize;
             stamp.style.fontSize = stampShade.style.fontSize = size;
+            // The low words are one clean ink word: no offset shade under them, a thin edge (2026-12-21).
+            stamp.style.unityTextOutlineWidth = stampLow ? .16f : .34f;
             stampSub.text = sub ?? "";
             stampAge = 0;
             stampHold = hold;
@@ -247,7 +249,7 @@ namespace Drakepg
             stampAge += dt;
             bool on = stampAge < stampHold+.18f;
             Show(stamp,on);
-            Show(stampShade,on);
+            Show(stampShade,on && !stampLow);
             Show(stampBand,on && !stampLow);
             Show(stampSub,on && stampSub.text.Length > 0);
             if (!on) return;

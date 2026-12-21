@@ -16,7 +16,8 @@ namespace Drakepg
     public sealed partial class MaskClimbScreen
     {
         const float ChipSize = 26, ChipGap = 3;
-        const int ChipCap = 5;
+        // Six: charge, ice or snow, flame, skull, thorns and the armour's joined pair can all show at once.
+        const int ChipCap = 6;
 
         sealed class Chips
         {
@@ -43,9 +44,11 @@ namespace Drakepg
                 chip.usageHints = UsageHints.DynamicTransform;
                 c.Rim[i] = Image(chip,ClimbGlyphs.Rim,0,0,ChipSize);
                 c.Mark[i] = Image(chip,ClimbGlyphs.Of(Glyph.Flame),3,3,ChipSize-6);
-                var n = c.Count[i] = Ui.Text(chip,ChipSize-1,ChipSize-3,"",12,Tone0Ink,true,.5f,.5f);
+                // The count (thorns 4, curses 2): big dark figures on the chip's cream face, the glyph moved up and left
+                // to make room (2026-12-21).
+                var n = c.Count[i] = Ui.Text(chip,ChipSize-7,ChipSize-8,"",16,Tone0Ink,true,.5f,.5f);
                 Fonts.Heavy(n);
-                n.style.unityTextOutlineWidth = .3f;
+                n.style.unityTextOutlineWidth = .2f;
                 n.pickingMode = PickingMode.Ignore;
                 chip.style.display = DisplayStyle.None;
             }
@@ -75,6 +78,7 @@ namespace Drakepg
             Glyph.Snow => paper ? 0x2f78b8 : 0xbfe8ff,
             Glyph.Ice => paper ? 0x1c5aa0 : 0x9fe8ff,
             Glyph.Thorn => paper ? 0x2f7a2a : 0x8ade5e,
+            Glyph.Pair => paper ? 0x146f60 : 0x8fe3c8,
             _ => hot ? (paper ? 0xd07a00 : 0xffd35a) : (paper ? 0xa8461a : 0xf79641)
         });
 
@@ -85,7 +89,8 @@ namespace Drakepg
             bool paper = PaperLook;
             int thorns = Mathf.Min(e.Thorns,ThornCap), curses = Mathf.Min(e.Curses,9);
             int key = (charge ? (e.InReach ? 1 : 2) : e.AtCrest ? 3 : 0) | (e.Burn > 0 ? 8 : 0) | (e.Cursed ? 16 : 0) |
-                (e.Chill > 0 ? 32 : 0) | (e.Stun > 0 ? 64 : 0) | (thorns << 7) | (curses << 11) | (paper ? 1 << 15 : 0);
+                (e.Chill > 0 ? 32 : 0) | (e.Stun > 0 ? 64 : 0) | (thorns << 7) | (curses << 11) | (paper ? 1 << 15 : 0) |
+                (e.Armored ? 1 << 16 : 0);
             var c = a.Chip;
             if (a.StatusKey != key)
             {
@@ -100,11 +105,15 @@ namespace Drakepg
                     c.Mark[n].style.unityBackgroundImageTintColor = GlyphTint(g,paper,hot);
                     c.Chip[n].style.unityBackgroundImageTintColor = paper ? PaperCream : Design.Hex(0x10232b,.92f);
                     c.Rim[n].style.unityBackgroundImageTintColor = paper ? Tone.Ink : Design.Hex(0xffefd0,.85f);
-                    // The frozen mark fills the chip; the others sit inside it.
+                    // The frozen mark fills the chip; the others sit inside it; with a count, the glyph is smaller, up and
+                    // left, and the count fills the bottom right.
+                    bool counted = count > 0;
                     float inset = g == Glyph.Ice ? 1.5f : 3f;
-                    c.Mark[n].style.left = c.Mark[n].style.top = inset;
-                    c.Mark[n].style.width = c.Mark[n].style.height = ChipSize-2*inset;
-                    c.Count[n].text = count > 0 ? count.ToString() : "";
+                    float size = counted ? ChipSize*.56f : ChipSize-2*inset;
+                    c.Mark[n].style.left = c.Mark[n].style.top = counted ? 2.5f : inset;
+                    c.Mark[n].style.width = c.Mark[n].style.height = size;
+                    c.Count[n].text = counted ? count.ToString() : "";
+                    // Dark on light: the climb's ink on the cream chip; on the dark stage cream on its dark chip.
                     c.Count[n].style.color = paper ? Tone.Ink : Cream;
                     c.Count[n].style.unityTextOutlineColor = paper ? PaperCream : Ink;
                     c.Chip[n].style.display = DisplayStyle.Flex;
@@ -112,6 +121,8 @@ namespace Drakepg
                     n++;
                 }
                 if (charge) { c.ChargeAt = n; Put(Glyph.Charge,0,e.InReach); }
+                // Armour: two blocks joined as one, so "a single will not do" is on screen with no words.
+                if (e.Armored) Put(Glyph.Pair,0,false);
                 if (e.Stun > 0) Put(Glyph.Ice,0,false);
                 else if (e.Chill > 0) Put(Glyph.Snow,0,false);
                 if (e.Burn > 0) Put(Glyph.Flame,0,false);
@@ -186,6 +197,97 @@ namespace Drakepg
             b.Bold.sortingOrder = order+1;
         }
 
+        // --- Who aims at what: a thin curved ink-red stroke from the winding monster to the ring on its mask ---
+
+        /// <summary>A brush-thin curve on the HUD from A (the monster) to B (the ring's rim), bowed up through C; thin at
+        /// the monster, a little heavier at the ring. Made once; redrawn only while it shows.</summary>
+        sealed class AimStroke : VisualElement
+        {
+            public Vector2 A, B, C;
+            public Color Ink;
+            public float Weight = 1;
+
+            public AimStroke()
+            {
+                pickingMode = PickingMode.Ignore;
+                style.position = Position.Absolute;
+                style.left = style.top = 0;
+                style.width = 1280;
+                style.height = 720;
+                generateVisualContent += Draw;
+            }
+
+            void Draw(MeshGenerationContext ctx)
+            {
+                var p = ctx.painter2D;
+                p.lineCap = LineCap.Round;
+                p.lineJoin = LineJoin.Round;
+                const int N = 14;
+                Vector2 At(float t) => (1-t)*(1-t)*A+2*(1-t)*t*C+t*t*B;
+                var from = At(0);
+                for (int i = 1; i <= N; i++)
+                {
+                    float t = i/(float)N;
+                    var to = At(t);
+                    // Pressed on toward the ring, light where it leaves the monster, a slight wobble like a hand.
+                    p.lineWidth = Weight*Mathf.Lerp(1.3f,3.4f,t*t)*(1+.12f*Mathf.Sin(t*17));
+                    var c = Ink;
+                    c.a *= Mathf.Lerp(.45f,1,t);
+                    p.strokeColor = c;
+                    p.BeginPath();
+                    p.MoveTo(from);
+                    p.LineTo(to);
+                    p.Stroke();
+                    from = to;
+                }
+            }
+        }
+
+        AimStroke aimStroke;
+
+        AimStroke MakeAimStroke()
+        {
+            var s = new AimStroke();
+            bars.Add(s);
+            s.style.display = DisplayStyle.None;
+            return s;
+        }
+
+        /// <summary>The stroke from a winding monster to the ring on the mask it goes for; gone while it charges (the lane
+        /// shows that) and when the swing lands or is stopped (the ring goes then too).</summary>
+        void AimStrokeStep(Foe e,FrontMask m,float diameter,Color ink,float alpha)
+        {
+            if (aimStroke == null) return;
+            Actor a = null;
+            bool on = e != null && m != null && !e.Rushing && e.SwingProgress > 0 && e.Visible && actors.TryGetValue(e,out a);
+            if (!on)
+            {
+                if (aimStroke.style.display != DisplayStyle.None) aimStroke.style.display = DisplayStyle.None;
+                return;
+            }
+            var f = a.Fig;
+            var feet = FeetOf(e);
+            var chest = new Vector2(feet.x,feet.y-f.TopY*.58f-e.Height);
+            var ring = m.At;
+            var way = chest-ring;
+            if (way.sqrMagnitude < 1) { aimStroke.style.display = DisplayStyle.None; return; }
+            way.Normalize();
+            float half = f.DrawnWidth*Mathf.Abs(f.transform.localScale.x)*.28f;
+            var from = Hud(chest-way*half);
+            var to = Hud(ring+way*diameter*.5f);
+            var mid = (from+to)*.5f;
+            var along = to-from;
+            var bow = new Vector2(-along.y,along.x)*.22f;
+            if (bow.y > 0) bow = -bow;
+            aimStroke.A = from;
+            aimStroke.B = to;
+            aimStroke.C = mid+bow;
+            aimStroke.Ink = new Color(ink.r,ink.g,ink.b,alpha);
+            aimStroke.Weight = Mathf.Lerp(.85f,1.25f,aimU);
+            if (aimStroke.style.display != DisplayStyle.Flex) aimStroke.style.display = DisplayStyle.Flex;
+            aimStroke.MarkDirtyRepaint();
+        }
+
         static void HideBrush(BrushRing b)
         {
             if (b != null && b.Root.gameObject.activeSelf) b.Root.gameObject.SetActive(false);
@@ -198,7 +300,7 @@ namespace Drakepg
             bool on = e != null && Run.State == Phase.Fighting && !e.Aimed && e.Target >= 0 && !Run.Broken(e.Target) &&
                 (e.Rushing || e.SwingProgress > 0) && masks[e.Target] != null;
             aimed = on ? e.Target : -1;
-            if (!on) { aimU = 0; HideBrush(aimBrush); return; }
+            if (!on) { aimU = 0; HideBrush(aimBrush); AimStrokeStep(null,null,0,default,0); return; }
             aimU = Mathf.Clamp01(e.Rushing ? e.Stride : e.SwingProgress/Windup);
             var m = masks[aimed];
             float d = MaskSide*Mathf.Lerp(2.1f,1.22f,aimU*aimU);
@@ -208,6 +310,7 @@ namespace Drakepg
             int slot = SlotOf(aimed);
             PlaceBrush(aimBrush,m.At,d*(1+.04f*late*beat),ink,.75f+.25f*aimU,Mathf.SmoothStep(.1f,.7f,aimU),
                 view.MaskOrder(Mathf.Max(0,slot))+9,-maskClock*40);
+            AimStrokeStep(e,m,d,ink,.55f+.4f*aimU);
         }
 
         // --- The hero: he turns to what he hits and leans into each cast ---

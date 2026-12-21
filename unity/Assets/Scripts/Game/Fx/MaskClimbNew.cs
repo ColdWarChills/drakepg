@@ -444,8 +444,22 @@ namespace Drakepg
                         // The art points +x; turned round, its tip goes into the body and its root sticks out toward the hero.
                         t.localRotation = Quaternion.Euler(0,0,180+spot.z);
                         float k = 1/Mathf.Max(.05f,sy);
-                        Piece(t,"ray_rim",0x173a14,-6,0,.48f*k,1.5f*k,0);
-                        Piece(t,"ray",i%2 == 0 ? 0x8ade5e : 0xb9ee88,-6,0,.48f*k,1.5f*k,0);
+                        if (PaperLook)
+                        {
+                            // In ink (2026-12-21): the thorn's own dark copy a size up behind it as an ink outline, then
+                            // the rim and a softer moss wash, each thorn a slightly different green.
+                            Piece(t,"ray",0x24160a,-6,0,.56f*k,1.95f*k,0);
+                            Piece(t,"ray_rim",0x2b3a17,-6,0,.48f*k,1.5f*k,0);
+                            var wash = Piece(t,"ray",ThornWash[i%ThornWash.Length],-6,0,.48f*k,1.5f*k,0).GetComponent<SpriteRenderer>();
+                            var wc = wash.color;
+                            wc.a = .88f;
+                            wash.color = wc;
+                        }
+                        else
+                        {
+                            Piece(t,"ray_rim",0x173a14,-6,0,.48f*k,1.5f*k,0);
+                            Piece(t,"ray",i%2 == 0 ? 0x8ade5e : 0xb9ee88,-6,0,.48f*k,1.5f*k,0);
+                        }
                         m.Thorns[i] = t;
                     }
                     m.Thorns[i].gameObject.SetActive(true);
@@ -455,8 +469,7 @@ namespace Drakepg
             for (int i = 0; i < want; i++)
             {
                 var t = m.Thorns[i];
-                t.GetChild(0).GetComponent<SpriteRenderer>().sortingOrder = f.Order+2;
-                t.GetChild(1).GetComponent<SpriteRenderer>().sortingOrder = f.Order+3;
+                for (int j = 0; j < t.childCount; j++) t.GetChild(j).GetComponent<SpriteRenderer>().sortingOrder = f.Order+2+j;
             }
             float top = feet-f.TopY-e.Height;
             float width = f.DrawnWidth*Mathf.Abs(f.transform.localScale.x);
@@ -469,9 +482,26 @@ namespace Drakepg
                     if (!frozen) continue;
                     var t = new GameObject("frozen ice").transform;
                     t.SetParent(World,false);
-                    s = m.Ice[i] = Piece(t,"spike",0xffffff,0,0,1,1,0).GetComponent<SpriteRenderer>();
+                    if (PaperLook)
+                    {
+                        // In ink (2026-12-21): a dark copy a size up behind as its outline, the spike a lighter, uneven wash.
+                        var outline = Piece(t,"spike",0x1d2a3a,0,-1,1.22f,1.12f,0).GetComponent<SpriteRenderer>();
+                        outline.name = "ice ink";
+                        s = m.Ice[i] = Piece(t,"spike",IceWash[i],0,0,1,1,0).GetComponent<SpriteRenderer>();
+                        var c = s.color;
+                        c.a = .82f;
+                        s.color = c;
+                    }
+                    else s = m.Ice[i] = Piece(t,"spike",0xffffff,0,0,1,1,0).GetComponent<SpriteRenderer>();
                 }
                 s.enabled = frozen;
+                var ink = s.transform.parent.Find("ice ink");
+                if (ink != null)
+                {
+                    var ir = ink.GetComponent<SpriteRenderer>();
+                    ir.enabled = frozen;
+                    ir.sortingOrder = f.Order+3;
+                }
                 if (!frozen) continue;
                 // Three ice spikes standing on its head while it is held, a little smaller as the hold runs out.
                 float k = .7f+.5f*Mathf.Clamp01(e.Stun/.5f), lean = (i-1)*24;
@@ -502,6 +532,10 @@ namespace Drakepg
                 }
             }
         }
+
+        // The thorns' and the ice's washes on paper, one a mark so each reads a little different.
+        static readonly long[] ThornWash = { 0x8aa85a, 0x9cb86a, 0x7f9c50, 0x94b064, 0x86a356, 0xa0bb70 };
+        static readonly long[] IceWash = { 0xeaf2f6, 0xffffff, 0xe0ecf2 };
 
         static void DropMarks(Actor a)
         {

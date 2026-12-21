@@ -13,7 +13,8 @@ namespace Drakepg
     public sealed partial class MaskClimbScreen
     {
         VisualElement tray, paperStrip, nextFrame, slowBox, slowTrack, pauseOld, pausePaper;
-        Label nextWord, slowWord;
+        Label nextWord;
+        VisualElement slowMouse;
         PaperPiece nextPiece;
         ClimbMask nextFace;
         readonly List<VisualElement> wells = new List<VisualElement>();
@@ -44,6 +45,8 @@ namespace Drakepg
             pauseBox = new ClimbBox(pausePaper, 0, 0, 50, 46, 9);
             Fonts.Title(Ui.Text(pausePaper, 25, 23, "II", 20, Tone.Ink, false, .5f, .5f));
             Click(pausePaper, Pause);
+            // The slow meter over the row's tray (made before it), on the strip just above Defend.
+            slowBox.BringToFront();
         }
 
         /// <summary>Everything the HUD shows for the look now. Cheap and safe to call again (F5, a new view).</summary>
@@ -69,15 +72,23 @@ namespace Drakepg
                 tiles[i].style.overflow = on ? Overflow.Visible : Overflow.Hidden;
                 lengths[i].style.color = on ? tone.Ink : Cream;
                 lengths[i].style.unityTextOutlineColor = on ? PaperCream : Color.black;
-                // On paper the count sits on the strip above its piece, where ink reads; in the dark bar, in the corner.
+                // On paper the count sits on its own small cream plate above its piece, clear of the piece's gold rim
+                // (2026-12-21); in the dark bar, in the corner.
                 lengths[i].style.left = on ? 43.5f : 68;
-                lengths[i].style.top = on ? -9 : 14;
+                lengths[i].style.top = on ? -13 : 14;
+                lengths[i].style.fontSize = on ? 16 : 19;
+                lengths[i].style.backgroundColor = on ? new Color(PaperCream.r, PaperCream.g, PaperCream.b, .96f) : Color.clear;
+                float pad = on ? 4 : 0;
+                lengths[i].style.paddingLeft = lengths[i].style.paddingRight = pad;
+                lengths[i].style.borderTopLeftRadius = lengths[i].style.borderTopRightRadius =
+                    lengths[i].style.borderBottomLeftRadius = lengths[i].style.borderBottomRightRadius = on ? 6 : 0;
+                Ui.Border(lengths[i], on ? 1.2f : 0, on ? new Color(tone.Ink.r, tone.Ink.g, tone.Ink.b, .55f) : Color.clear);
                 if (on) { Show(fuses[i], false); Show(halos[i], false); }
             }
             ClimbStar.Paper = on;
             // The corner.
-            slowBox.style.backgroundColor = on ? Color.clear : Design.Hex(0x080b12, .66f);
-            slowWord.style.color = on ? tone.Ink : Muted;
+            slowBox.style.backgroundColor = Color.clear;
+            slowMouse.style.unityBackgroundImageTintColor = on ? tone.Ink : Muted;
             slowTrack.style.backgroundColor = on ? new Color(tone.Ink.r, tone.Ink.g, tone.Ink.b, .2f) : Design.Hex(0x1d3236);
             focus.style.backgroundColor = on ? Design.Hex(0x3f78a8) : Design.Hex(0x69dbdf);
             Show(pauseOld, !on);
@@ -270,8 +281,8 @@ namespace Drakepg
             p.strokeColor = new Color(.36f, .34f, .33f, .3f);
             p.lineWidth = 1;
             p.BeginPath();
-            p.MoveTo(new Vector2(136, 149.5f));
-            p.LineTo(new Vector2(138 + 9 * 93 - 4, 149.5f));
+            p.MoveTo(new Vector2(136, 152.5f));
+            p.LineTo(new Vector2(138 + 9 * 93 - 4, 152.5f));
             p.Stroke();
         }
     }
@@ -453,10 +464,11 @@ namespace Drakepg
             }
             // A group at its mask's best size (2026-12-21): a thick gold rim round the whole piece, under the state ink,
             // so it is plain from across the screen and stays through hover and smash.
+            // 2026-12-21: narrower (4 px past the edge), so it clears the count above the piece and the draw line under it.
             if (best)
             {
                 p.strokeColor = BestGold;
-                p.lineWidth = rim + 10;
+                p.lineWidth = rim + 6;
                 Edge();
             }
             p.strokeColor = ink ? StateInk : best ? BestInk : Rim(kind);

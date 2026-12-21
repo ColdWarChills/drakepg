@@ -10,7 +10,9 @@ namespace Drakepg
     internal static class ClimbGlyphs
     {
         // Shield, Blade and Spark (2026-12-21): a mask's job (tank, physical, magic), wherever the job is shown.
-        public enum Glyph { Flame, Skull, Snow, Ice, Thorn, Charge, Shield, Blade, Spark }
+        // Pair (2026-12-21): two blocks joined as one, the chip of an armoured monster (a single will not do). Mouse: a mouse
+        // with its right button filled, beside the slow meter.
+        public enum Glyph { Flame, Skull, Snow, Ice, Thorn, Charge, Shield, Blade, Spark, Pair, Mouse }
 
         static Texture2D disc, rim, band;
         /// <summary>One straight brush stroke, left to right, for the charge's lane.</summary>
@@ -23,13 +25,23 @@ namespace Drakepg
 
         public static float JobChipWidth(string text, float h) => text.Length > 0 ? h + 4 + text.Length * h * .42f : h + 2;
 
-        /// <summary>A small job chip: a rounded tag in the job's colour with its glyph in cream, and `text` (a best size
-        /// such as "x2", or nothing) after it. Its top left at (x, y), `h` tall; returns the chip (its width set).</summary>
+        /// <summary>A small mask chip, one grammar everywhere (the fight, the cards, the end, the room): a rounded tag in the
+        /// mask's own block colour and rim, its job's glyph (shield, blade, spark), and `text` (a best size such as "x2", or
+        /// nothing) after it; cream marks on the dark colours, the rim's ink on the light ones (Storm, Frost, Stone). Its top
+        /// left at (x, y), `h` tall; returns the chip (its width set).</summary>
         public static UnityEngine.UIElements.VisualElement JobChip(UnityEngine.UIElements.VisualElement parent, float x, float y,
-            Rules.MaskClimb.Job job, string text, float h, float alpha = 1)
+            int kind, string text, float h, float alpha = 1)
         {
             float g = h - 4, w = JobChipWidth(text, h);
-            var c = Ui.Rect(parent, x, y, w, h, Design.Hex(MaskClimbScreen.JobTint(job), alpha), h * .32f, 1, Design.Hex(0xfff4dc, .9f * alpha));
+            var job = Rules.MaskClimb.JobOf[kind];
+            var fill = PaperPiece.Fill(kind);
+            var rim = PaperPiece.Rim(kind);
+            bool light = kind == Rules.MaskClimb.Storm || kind == Rules.MaskClimb.Frost || kind == Rules.MaskClimb.Stone;
+            var markColour = light ? rim : Design.Hex(0xfff4dc);
+            markColour.a = alpha;
+            fill.a = alpha;
+            rim.a = alpha;
+            var c = Ui.Rect(parent, x, y, w, h, fill, h * .32f, 1.5f, rim);
             c.pickingMode = UnityEngine.UIElements.PickingMode.Ignore;
             var mark = new UnityEngine.UIElements.VisualElement { pickingMode = UnityEngine.UIElements.PickingMode.Ignore };
             mark.style.position = UnityEngine.UIElements.Position.Absolute;
@@ -37,11 +49,11 @@ namespace Drakepg
             mark.style.top = 1;
             mark.style.width = mark.style.height = g;
             mark.style.backgroundImage = new UnityEngine.UIElements.StyleBackground(Of(JobGlyph(job)));
-            mark.style.unityBackgroundImageTintColor = Design.Hex(0xfff4dc, alpha);
+            mark.style.unityBackgroundImageTintColor = markColour;
             c.Add(mark);
             if (text.Length > 0)
             {
-                var l = Ui.Text(c, g + 4 + (w - g - 6) * .5f, h * .5f - 1, text, h * .7f, Design.Hex(0xfff4dc, alpha), true, .5f, .5f);
+                var l = Ui.Text(c, g + 4 + (w - g - 6) * .5f, h * .5f - 1, text, h * .7f, markColour, true, .5f, .5f);
                 Fonts.Heavy(l);
                 l.pickingMode = UnityEngine.UIElements.PickingMode.Ignore;
             }
@@ -84,6 +96,8 @@ namespace Drakepg
             glyphs[(int)Glyph.Shield] = Bake(S, Shield);
             glyphs[(int)Glyph.Blade] = Bake(S, Blade);
             glyphs[(int)Glyph.Spark] = Bake(S, Spark);
+            glyphs[(int)Glyph.Pair] = Bake(S, Pair);
+            glyphs[(int)Glyph.Mouse] = Bake(S, Mouse);
             ringThin = Sprite.Create(BrushRing(256, .075f, 3), new Rect(0, 0, 256, 256), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
             ringBold = Sprite.Create(BrushRing(256, .13f, 7), new Rect(0, 0, 256, 256), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
             band = BrushBand(256, 48, 5);
@@ -330,6 +344,27 @@ namespace Drakepg
             d = Mathf.Min(d, Box(q, new Vector2(0, -.36f), new Vector2(.42f, .08f), .05f));
             d = Mathf.Min(d, Box(q, new Vector2(0, -.6f), new Vector2(.08f, .2f), .03f));
             return Mathf.Min(d, Circle(q, new Vector2(0, -.84f), .11f));
+        }
+
+        static float Pair(Vector2 p)
+        {
+            // Two square blocks side by side, joined by a band into one piece, each with a window like the row's pieces.
+            float a = Box(p, new Vector2(-.45f, 0), new Vector2(.4f, .4f), .1f);
+            float b = Box(p, new Vector2(.45f, 0), new Vector2(.4f, .4f), .1f);
+            float d = Mathf.Min(Mathf.Min(a, b), Box(p, Vector2.zero, new Vector2(.2f, .2f), .03f));
+            d = Mathf.Max(d, -Box(p, new Vector2(-.45f, 0), new Vector2(.17f, .17f), .05f));
+            return Mathf.Max(d, -Box(p, new Vector2(.45f, 0), new Vector2(.17f, .17f), .05f));
+        }
+
+        static float Mouse(Vector2 p)
+        {
+            // A mouse seen from above: its outline, the line between its buttons, and the right button filled in.
+            float body = Box(p, Vector2.zero, new Vector2(.56f, .86f), .5f);
+            float d = Mathf.Abs(body) - .085f;
+            d = Mathf.Min(d, Capsule(p, new Vector2(0, .1f), new Vector2(0, .8f), .06f));
+            d = Mathf.Min(d, Capsule(p, new Vector2(-.5f, .1f), new Vector2(.5f, .1f), .06f));
+            float right = Mathf.Max(body, Mathf.Max(-(p.x - .02f), -(p.y - .08f)));
+            return Mathf.Min(d, right);
         }
 
         static float Spark(Vector2 p)

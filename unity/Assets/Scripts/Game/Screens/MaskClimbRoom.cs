@@ -436,21 +436,12 @@ namespace Drakepg
                 : on ? (worn.IndexOf(kind) == 0 ? "Worn  ·  first, it opens the row" : "Worn")
                 : "On its stand";
             Ui.Text(card, 117, 80, state, 15, owned ? ink : Graphite, true, 0, .5f);
-            // What it is for: its job and its best group size, two small badges and one plain line.
-            // The job's glyph (shield, blade, spark) leads its badge, as on the fight's chips.
-            var job = new ClimbBox(card, Pad, 106, 92, 22, 7);
-            job.Set(Design.Hex(MaskClimbScreen.JobTint(MaskClimb.JobOf[kind]), owned ? 1 : .5f), Color.clear, 0);
-            var glyph = new VisualElement { pickingMode = PickingMode.Ignore };
-            Ui.Place(glyph, 4, 2);
-            Ui.Size(glyph, 18, 18);
-            glyph.style.backgroundImage = new StyleBackground(ClimbGlyphs.Of(ClimbGlyphs.JobGlyph(MaskClimb.JobOf[kind])));
-            glyph.style.unityBackgroundImageTintColor = Cream;
-            job.Add(glyph);
-            Fonts.Heavy(Ui.Text(job, 56, 11, ClimbBook.JobName(MaskClimb.JobOf[kind]), 13, Cream, true, .5f, .5f));
-            var best = new ClimbBox(card, Pad + 100, 106, 40, 22, 7);
-            best.Set(Color.clear, new Color(ink.r, ink.g, ink.b, owned ? .8f : .4f), 1.5f);
-            Fonts.Heavy(Ui.Text(best, 20, 11, "x" + MaskClimb.BestOf[kind], 13, ink, true, .5f, .5f));
-            Ui.Text(card, Pad + 150, 117, ClimbBook.BestWords(kind), 14, Color.Lerp(ink, Graphite, .3f), false, 0, .5f, W - Pad - 164);
+            // What it is for: the fight's own chip (its colour, its job's glyph, its best group size), the job's name and
+            // one plain line.
+            float chipW = ClimbGlyphs.JobChipWidth("x" + MaskClimb.BestOf[kind], 24);
+            ClimbGlyphs.JobChip(card, Pad, 105, kind, "x" + MaskClimb.BestOf[kind], 24, owned ? 1 : .5f);
+            Ui.Text(card, Pad + chipW + 10, 117, ClimbBook.JobName(MaskClimb.JobOf[kind]) + "  ·  " + ClimbBook.BestWords(kind), 14,
+                Color.Lerp(ink, Graphite, .3f), false, 0, .5f, W - Pad * 2 - chipW - 10);
             for (int i = 0; i < 4; i++)
             {
                 var badge = new ClimbBox(card, Pad, tops[i] + 1, 34, 20, 6);

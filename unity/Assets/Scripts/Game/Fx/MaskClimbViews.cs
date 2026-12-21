@@ -44,10 +44,13 @@ namespace Drakepg
         // All around (2026-12-21): a wave comes from both sides. Its places round the hero, low right and low left (the
         // row covers the bottom); none over the top, where the three masks hang and a body would stand on them and their
         // aim rings (the masks fill the whole upper arc at the front ring).
-        static readonly float[] RingSlots = { 22, 10, -2, -14, -26, -154, -166, -178, 170, 158 };
+        // 2026-12-21: the top spots a little lower (-26 and -154 were -20 and -160 apart from the side masks' bars).
+        static readonly float[] RingSlots = { 24, 12, 0, -10, -20, -160, -170, 180, 168, 156 };
         // Where each wave's first monster stands, so waves don't all start on one side.
         static readonly int[] RingStarts = { 2, 7, 4, 0, 9, 5, 3, 8 };
         int ringWaves;
+        // The side the last monster given a spot went to (1 right, -1 left): a wave fills left and right in turn.
+        int lastSide;
 
         /// <summary>The views' spots for every monster in the pack, given once, in pack order (so a group is known).</summary>
         void GiveSpots()
@@ -62,18 +65,26 @@ namespace Drakepg
                 if (fresh) { groups++; inGroup = 0; }
                 else inGroup++;
                 var s = MakeSpot(e,groups-1,inGroup);
-                if (!batch) { batch = true; ringWaves++; }
-                s.Angle = FreeAngle(RingSlots[RingStarts[(ringWaves-1)%RingStarts.Length]]);
+                float prefer = RingSlots[RingStarts[(ringWaves-(batch ? 1 : 0))%RingStarts.Length]];
+                if (!batch) { batch = true; ringWaves++; lastSide = Mathf.Cos(prefer*Mathf.Deg2Rad) >= 0 ? -1 : 1; }
+                // Two balanced sides (2026-12-21): the side with fewer standing, and on a tie the other side from the last.
+                int right = 0, leftCount = 0;
+                foreach (var o in Run.Pack)
+                    if (o != e && o.Hp > 0 && spots.TryGetValue(o,out var os)) { if (Mathf.Cos(os.Angle*Mathf.Deg2Rad) >= 0) right++; else leftCount++; }
+                int side = right < leftCount ? 1 : leftCount < right ? -1 : -lastSide;
+                lastSide = side;
+                s.Angle = FreeAngle(prefer,side);
                 spots[e] = s;
             }
         }
 
         /// <summary>The place round the hero farthest from every monster standing (the wave's first: its start side).</summary>
-        float FreeAngle(float prefer)
+        float FreeAngle(float prefer,int side = 0)
         {
             float best = prefer, score = float.MinValue;
             foreach (float slot in RingSlots)
             {
+                if (side != 0 && (Mathf.Cos(slot*Mathf.Deg2Rad) >= 0 ? 1 : -1) != side) continue;
                 float near = 360;
                 foreach (var o in Run.Pack)
                     if (o.Hp > 0 && spots.TryGetValue(o,out var os)) near = Mathf.Min(near,Mathf.Abs(Mathf.DeltaAngle(slot,os.Angle)));

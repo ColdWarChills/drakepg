@@ -234,16 +234,45 @@ namespace Drakepg
             }
             float alpha = .88f+.12f*pulse;
             float flash = Mathf.Clamp01(pulse*1.4f);
+            bool paper = PaperLook;
             for (int i = 0; i < a.ArmourParts.Length; i++)
             {
                 var r = a.ArmourParts[i];
                 r.sortingOrder = f.Order+5+i%3;
-                var c = i%3 == 0 ? Color.Lerp(Design.Hex(0xe8fff4),Color.white,flash)
-                    : i%3 == 1 ? Color.Lerp(Design.Hex(0x2fa58a),Design.Hex(0xdffcf2),flash*.85f)
-                    : Color.Lerp(Design.Hex(0xb8f5e0),Color.white,flash);
-                c.a = alpha;
+                Color c;
+                if (paper)
+                {
+                    // In ink (2026-12-21): an ink rim, a soft sea-green wash the body shows through, a paler core set a
+                    // little off centre so the wash is uneven; a bounce still flashes it pale.
+                    c = PlateInk(i%3,i/3,flash);
+                    c.a *= .85f+.15f*pulse;
+                }
+                else
+                {
+                    c = i%3 == 0 ? Color.Lerp(Design.Hex(0xe8fff4),Color.white,flash)
+                        : i%3 == 1 ? Color.Lerp(Design.Hex(0x2fa58a),Design.Hex(0xdffcf2),flash*.85f)
+                        : Color.Lerp(Design.Hex(0xb8f5e0),Color.white,flash);
+                    c.a = alpha;
+                }
                 r.color = c;
             }
+            // The core of each plate sits a little off its middle on paper (an uneven wash).
+            for (int h = 0; h < 2; h++)
+            {
+                var core = a.ArmourParts[h*3+2].transform;
+                core.localPosition = paper ? new Vector3(h == 0 ? -.05f : .04f,h == 0 ? .06f : -.08f,0) : Vector3.zero;
+            }
+        }
+
+        /// <summary>A Shell plate's colour on paper: part 0 the rim (ink), 1 the wash, 2 the core; `half` 0 or 1 shades the
+        /// two plates a touch apart; `flash` toward pale paper.</summary>
+        static Color PlateInk(int part,int half,float flash)
+        {
+            Color c = part == 0 ? Design.Hex(0x173c34,.95f)
+                : part == 1 ? Design.Hex(half == 0 ? 0x5f9f8a : 0x6aa892,.62f)
+                : Design.Hex(half == 0 ? 0xe3f1e6 : 0xdcece0,.5f);
+            var to = Design.Hex(0xfbf6e6,c.a);
+            return Color.Lerp(c,to,part == 0 ? flash*.4f : flash*.8f);
         }
 
         static void DropArmour(Actor a)
@@ -277,12 +306,19 @@ namespace Drakepg
                 }
                 int order = view.MaskOrder(slot)+6;
                 for (int i = 0; i < parts.Count; i++) parts[i].sortingOrder = order+i%3;
+                // On paper the ward is inked like the armour plates (2026-12-21), not a neon glow.
+                if (PaperLook)
+                    for (int i = 0; i < parts.Count; i++)
+                    {
+                        parts[i].color = PlateInk(i%3,i/3,0);
+                        if (i%3 == 2) parts[i].transform.localPosition = new Vector3(i/3 == 0 ? -.05f : .04f,i/3 == 0 ? .06f : -.08f,0);
+                    }
                 shell.gameObject.SetActive(false);
                 wardShells[k] = shell;
                 wardParts[k] = parts.ToArray();
                 // The job and best size chip, left of the health bar.
                 // Its job's glyph (shield, blade, spark) and its best size.
-                var chip = jobChips[k] = ClimbGlyphs.JobChip(bars,0,0,JobOf[k],"x"+BestOf[k],JobChipH);
+                var chip = jobChips[k] = ClimbGlyphs.JobChip(bars,0,0,k,"x"+BestOf[k],JobChipH);
                 chip.usageHints = UsageHints.DynamicTransform;
             }
             if (masks[Ram] != null)
@@ -313,13 +349,24 @@ namespace Drakepg
                         float k0 = (1+.04f*Mathf.Sin(maskClock*3+m.Phase))*(wards > 1 ? 1.12f : 1);
                         shell.localScale = new Vector3(k0,k0,1);
                         float a = (.85f+.15f*Mathf.Sin(maskClock*4))*m.Shown;
-                        foreach (var r in wardParts[k]) { var c = r.color; c.a = a; r.color = c; }
+                        var parts = wardParts[k];
+                        for (int i = 0; i < parts.Length; i++)
+                        {
+                            var c = parts[i].color;
+                            // Paper keeps each part's own wash strength (ink rim strong, wash and core light).
+                            c.a = PaperLook ? PlateInk(i%3,i/3,0).a*a : a;
+                            parts[i].color = c;
+                        }
                     }
                 }
                 var chip = jobChips[k];
                 if (chip != null)
                 {
-                    chip.style.translate = new Translate(HudX(m.Home.x)-BarWidth*.5f-JobChipW-4,HudY(m.Home.y+MaskSide*.5f+2)-2);
+                    // Beside the bar on the side toward the hero (all around: the left mask's chip on its right), so the
+                    // monsters standing out at the sides never reach it (2026-12-21); in the side view, left of the bar.
+                    bool inner = !SideView && m.Home.x < view.Hero.x-1;
+                    float cx = inner ? HudX(m.Home.x)+BarWidth*.5f+4 : HudX(m.Home.x)-BarWidth*.5f-JobChipW-4;
+                    chip.style.translate = new Translate(cx,HudY(m.Home.y+MaskSide*.5f+2)-2);
                     chip.style.opacity = m.Shown*(1-.45f*m.Crack);
                 }
             }

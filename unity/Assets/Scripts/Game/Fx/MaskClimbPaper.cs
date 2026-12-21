@@ -303,6 +303,12 @@ namespace Drakepg
             PaperWords(left,on ? tone.Ink : Cream);
             PaperWords(clock,on ? Color.Lerp(tone.Ink,PaperCream,.3f) : Muted);
             PaperWords(twistLine,on ? tone.Accent : Brass);
+            if (climbTag != null)
+            {
+                climbTag.style.color = on ? Color.Lerp(tone.Ink,PaperCream,.35f) : Muted;
+                climbTag.style.unityTextOutlineWidth = .2f;
+                climbTag.style.unityTextOutlineColor = on ? PaperCream : Color.black;
+            }
             foreach (var d in drops) if (d.R != null) { d.R.enabled = on && d.Live; d.R.color = tone.Ink; }
             // The floor's title: on paper no stripe, the words in ink on the paper itself.
             if (stampBand != null)

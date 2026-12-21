@@ -71,6 +71,7 @@ namespace Drakepg
             // The aim and the crest sight: brush rings in ink on the stage (MaskClimbChips.cs).
             aimBrush = MakeBrush("aim ring");
             sightBrush = MakeBrush("crest sight");
+            aimStroke = MakeAimStroke();
             for (int i = 0; i < soulPips.Length && masks[Dead] != null; i++)
             {
                 var pip = Glow(masks[Dead].Root,Fx.Tex.Soft,0,0,0xe2d6ff,0,22,22,view.MaskOrder(0)+4);
