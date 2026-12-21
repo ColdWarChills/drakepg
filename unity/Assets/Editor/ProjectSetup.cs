@@ -161,7 +161,24 @@ namespace Drakepg.EditorTools
                 options = development ? BuildOptions.Development : BuildOptions.None,
                 extraScriptingDefines = selfTest ? new[] { "DRAKEPG_SELFTEST" } : null,
             };
-            var report = BuildPipeline.BuildPlayer(options);
+            // Direct3D 11 first, Direct3D 12 behind it: with the project's automatic choice the game ran on Direct3D 12 and
+            // its boot shader warm-up crashed in 4 of 12 starts (2026-12-21); on Direct3D 11, 0 of 12. Set for this build
+            // only and put back after it, so the editor's own settings stay as they were.
+            const BuildTarget win = BuildTarget.StandaloneWindows64;
+            bool wasAuto = PlayerSettings.GetUseDefaultGraphicsAPIs(win);
+            var wasApis = PlayerSettings.GetGraphicsAPIs(win);
+            PlayerSettings.SetUseDefaultGraphicsAPIs(win, false);
+            PlayerSettings.SetGraphicsAPIs(win, new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D11, UnityEngine.Rendering.GraphicsDeviceType.Direct3D12 });
+            BuildReport report;
+            try { report = BuildPipeline.BuildPlayer(options); }
+            finally
+            {
+                if (wasAuto) PlayerSettings.SetUseDefaultGraphicsAPIs(win, true);
+                else PlayerSettings.SetGraphicsAPIs(win, wasApis);
+                // The build wrote the build-only choice to disk; write the editor's own back, or an editor that
+                // closes without saving would open on Direct3D 11 next time.
+                AssetDatabase.SaveAssets();
+            }
             var line = $"drakepg: Windows build {exe}.exe {report.summary.result}, {report.summary.totalSize / 1048576f:F1} MB, {report.summary.totalTime}" +
                        (selfTest ? " (self-test)" : "");
             Debug.Log(line);

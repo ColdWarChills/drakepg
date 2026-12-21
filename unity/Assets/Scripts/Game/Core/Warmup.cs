@@ -6,7 +6,7 @@ namespace Drakepg
 {
     /// <summary>
     /// Work that used to happen the first time something was seen, done at boot instead (GameRoot.Awake, before the first
-    /// frame, so it waits behind the black window and never during play): the effect shaders loaded and warmed, the
+    /// frame, so it waits behind the black window and never during play): the effect shaders loaded, the
     /// shared effect materials made, and the pictures panels and blows load on demand (UI icons, book covers, the
     /// block hits' paper stamps, the status flipbooks) loaded once and held, so a later Resources.Load finds them in
     /// memory. Sounds are warmed separately, one clip a frame (Fx/SfxWarm.cs). Nothing here changes how anything looks.
@@ -30,14 +30,12 @@ namespace Drakepg
             done = true;
             using (LoadLog.Time("warm-up total"))
             {
-                // The Editor loads extra URP materials with incompatible local keywords.
-                // Keep the all-shader warm-up in the player only.
                 using (LoadLog.Time("warm-up shaders load"))
                     held.AddRange(Resources.LoadAll<Shader>("Fx"));
-#if !UNITY_EDITOR
-                using (LoadLog.Time("warm-up shaders warm"))
-                    Shader.WarmupAllShaders();
-#endif
+                // Shader.WarmupAllShaders() stood here (player only) and is gone: it crashed the built game at boot, inside
+                // the engine, in 4 of 12 starts on Direct3D 12 and 1 of 12 on Direct3D 11, the same stack both times
+                // (2026-12-21); with the call skipped, 0 of 12. What a fight draws is readied by its own Warm()
+                // (Fx/MaskClimbStage.cs) and, on Direct3D 12, by the recorded pipeline states below.
                 // The shared effect materials (made on first use by Fx's getters).
                 using (LoadLog.Time("warm-up fx materials"))
                 {
