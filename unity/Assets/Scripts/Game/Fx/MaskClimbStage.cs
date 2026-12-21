@@ -186,6 +186,9 @@ namespace Drakepg
             GiveSpots();
             view.Step(dt);
             // Mask events (Stone's mend, Shell's ward) have no monster.
+            bool logging = ClimbFrameLog.Running;
+            foreach (var ev in Run.Events)
+                if (logging) ClimbFrameLog.Saw(ev.effect);
             foreach (var ev in Run.Events)
                 if (ev.effect >= Effect.Cue) ReactBoss(ev.effect,ev.foe,ev.amount);
                 else if (ev.foe == null) ReactMask(ev.effect,ev.amount);
@@ -506,6 +509,13 @@ namespace Drakepg
         void WarmBody()
         {
             int t = Run.Tier;
+            // Every room this climb stands in, darkened now: the darkening reads the picture back from the graphics card,
+            // which cost a frame of about 17 ms when the cards came up before the fen (2026-12-21).
+            for (int floor = 1; floor <= Last; floor++)
+            {
+                var key = Art.Pick(Tower.FlightOf(SpireOf(t,floor)).Background);
+                if (key != null) Darken(Art.Get(key));
+            }
             int lo = t > 0 ? (t-1)*10+1 : 1, hi = t > 0 ? t*10 : 16;
             var seen = new HashSet<MonsterDef>();
             var made = new List<Figure>();
@@ -663,7 +673,7 @@ namespace Drakepg
             {
                 a.Turn.Speed += Mathf.Clamp(e.Velocity*.58f,175,680);
                 a.Weight.Speed += Mathf.Min(270,e.Velocity*.24f);
-                if (e.Velocity>900 && e.HitStop<=0) Fx.SpeedLines(World,here.x,feet-e.Height,view.Out(e.X,spot).x>=0 ? 1 : -1,0xffddb4);
+                if (e.Velocity>900) Fx.SpeedLines(World,here.x,feet-e.Height,view.Out(e.X,spot).x>=0 ? 1 : -1,0xffddb4);
             }
             if (a.LastHeight>0 && e.Height<=0)
             {
@@ -682,7 +692,7 @@ namespace Drakepg
             int face = view.Facing(x,spot);
             if (a.Facing!=face) { a.Facing=face; f.SetFacing(face); }
             TraceEdge(f);
-            float spin = e.Airborne ? 5 + e.Lift*.039f : e.HitStop>0 ? 6 : Mathf.Min(39,e.Velocity*.038f);
+            float spin = e.Airborne ? 5 + e.Lift*.039f : Mathf.Min(39,e.Velocity*.038f);
             // Carry the downhill pitch into the reversal instead of resetting it on the hit.
             if (e.Rushing) spin=-10*drive-dip*36;
             float roll = a.Turn.Step(dt,spin,28,.62f);
@@ -739,7 +749,8 @@ namespace Drakepg
             float x=under.x, y=hitFloor-(a?.Fig.TopY ?? 155)*.52f-e.Height;
             if (effect==Effect.Reverse && a!=null) y+=a.Fig.TopY*.52f*a.Crouch.Offset-a.Hop;
             PaperHit(effect,e,x,y);
-            // The shot behind the hit decides how hard it lands: a single taps, a pair thumps, a triple stops the world.
+            // The shot behind the hit decides how hard it lands: a single taps, a pair thumps, a triple flashes longest and
+            // kicks hardest. Nothing holds the fight (no hit stop: time never stops on a hit).
             if ((int)effect < Seen.Length) Seen[(int)effect]++;
             if (ReactNew(effect,e,amount,a,x,y)) return;
             var shot=Source(effect,e);

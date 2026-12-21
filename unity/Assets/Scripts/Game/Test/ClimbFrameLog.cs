@@ -12,7 +12,8 @@ using UnityEngine.Experimental.Rendering;
 namespace Drakepg
 {
     /// <summary>
-    /// Frame times in a built game: `MaskClimb.exe -framelog &lt;file&gt; &lt;seconds&gt;` starts climb 3 by itself on a
+    /// Frame times in a built game: `MaskClimb.exe -framelog &lt;file&gt; &lt;seconds&gt;` starts climb 3 (or -framelogtier, with
+    /// -framelogworn a,b,c, -framelogview n, -framelogpaper 0|1, -framelogseed n) by itself on a
     /// test progress file next to `file` (never the player's), plays it with a simple caster (the editor driver's bot,
     /// which also picks the upgrade cards), saves one screenshot at about second 20 next to the file, writes the mean
     /// and worst frame time and the count of frames over 10, 13, 16 and 25 ms, every frame over 25 ms with what was on
@@ -42,8 +43,73 @@ namespace Drakepg
                 if (!trace.BeginTrace()) Debug.LogWarning("drakepg: pipeline state tracing would not start (a development build only)");
             }
             float s =float.TryParse(secs, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 45;
+            // -framelogworn 5,2,7 -framelogtier 1 -framelogview 0 (2026-12-21): the masks, the climb and the view to play.
+            if (ClimbDev.Has("-framelogworn"))
+            {
+                var parts = (ClimbDev.After("-framelogworn") ?? "").Split(',');
+                if (parts.Length == 3 && Array.TrueForAll(parts, x => int.TryParse(x, out _))) Worn = Array.ConvertAll(parts, int.Parse);
+            }
+            if (int.TryParse(ClimbDev.Has("-framelogtier") ? ClimbDev.After("-framelogtier") : null, out var tier)) Tier = tier;
+            if (int.TryParse(ClimbDev.Has("-framelogview") ? ClimbDev.After("-framelogview") : null, out var view)) View = view;
+            if (int.TryParse(ClimbDev.Has("-framelogpaper") ? ClimbDev.After("-framelogpaper") : null, out var paper)) Paper = paper;
+            if (int.TryParse(ClimbDev.Has("-framelogseed") ? ClimbDev.After("-framelogseed") : null, out var seed)) Seed = seed;
+            ScanFirstDraws = ClimbDev.Has("-framelogscan");
             Begin(path, s, true);
             return true;
+        }
+
+        /// <summary>The masks worn, the climb and the view (-1: as chosen) of the next run; set before Begin.</summary>
+        public static int[] Worn = { MaskClimb.Bow, MaskClimb.Fire, MaskClimb.Dead };
+        public static int Tier = 3, View = -1;
+        /// <summary>The paper look on (1), off (0) or as it is (-1) for the next run.</summary>
+        public static int Paper = -1;
+        /// <summary>Scan every renderer for first draws in each climb's first 6 s (costly: off for timing runs).</summary>
+        public static bool ScanFirstDraws;
+        /// <summary>The first climb's seed (each new climb in the run takes the next one); -1: a random fight.</summary>
+        public static int Seed = -1;
+        static int climbs;
+
+        // What the fight did this frame (its rule events as the stage drew them, a cast), for the per-frame list.
+        static readonly StringBuilder frameEvents = new StringBuilder();
+
+        /// <summary>The stage drew a rule event, or a block was cast (noted only while a log runs).</summary>
+        public static void Saw(MaskClimb.Effect effect)
+        {
+            if (!Running) return;
+            int i = (int)effect;
+            Saw(i >= 0 && i < effectNames.Length ? effectNames[i] : "?");
+        }
+
+        static readonly string[] effectNames = Enum.GetNames(typeof(MaskClimb.Effect));
+
+        public static void Saw(string what)
+        {
+            if (!Running) return;
+            if (frameEvents.Length > 0) frameEvents.Append(' ');
+            frameEvents.Append(what);
+        }
+
+        /// <summary>Several runs one after another (the editor, started with one call so nothing touches the editor while
+        /// they run): `runs` holds a view and a paper switch (1 on, 0 off) per run; each writes `folder/name-v&lt;view&gt;p&lt;paper&gt;.txt`.</summary>
+        public static string BeginRuns(string folder, string name, float seconds, params int[] runs)
+        {
+            if (Running || GameRoot.I == null) return "busy or no game";
+            GameRoot.I.StartCoroutine(Sequence(folder, name, seconds, runs));
+            return "runs started";
+        }
+
+        static IEnumerator Sequence(string folder, string name, float seconds, int[] runs)
+        {
+            for (int i = 0; i + 1 < runs.Length; i += 2)
+            {
+                View = runs[i];
+                Paper = runs[i + 1];
+                Begin(Path.Combine(folder, $"{name}-v{View}p{Paper}.txt"), seconds);
+                while (Running) yield return null;
+                // A breath on the title between runs.
+                yield return new WaitForSecondsRealtime(2);
+            }
+            Status = "all runs done";
         }
 
         public static string Begin(string path, float seconds, bool quitAfter = false)
@@ -56,6 +122,7 @@ namespace Drakepg
             log.shot = stem + ".jpg";
             log.seconds = Mathf.Clamp(seconds, 5, 600);
             log.quit = quitAfter;
+            climbs = 0;
             Running = true;
             Status = "starting";
             log.StartCoroutine(log.Run());
@@ -102,8 +169,15 @@ namespace Drakepg
             public double T, Since, Ms, Early, Resume, Late, End, NextEarly;
             public double Main, Render, Gpu, Total;
             public int Gc, Renderers, Draws, Passes, Stamps;
+            public long Alloc;
             public bool Counted;
-            public string Notes = "";
+            public string Notes = "", Events = "";
+            public int Floor, Wave, Phase = -1;
+            public bool Cards, Break;
+            // Holds and speed changes in this frame: a lifted body an aimed shot is on its way to (it hung at 45% speed
+            // until 2026-12-21), a charger standing for an aimed shot, his own slow (right mouse).
+            public int Hang, Stop;
+            public bool Slow;
         }
 
         /// <summary>Brush marks the paper look drew into its mask (DrawStamps adds; the log reads and clears it).</summary>
@@ -147,7 +221,7 @@ namespace Drakepg
         string titleNote = "";
         double climbStartedAt;
         readonly List<Rec> recs = new List<Rec>();
-        ProfilerRecorder mainRec, renderRec, gpuRec, totalRec, drawRec, passRec;
+        ProfilerRecorder mainRec, renderRec, gpuRec, totalRec, drawRec, passRec, allocRec;
         readonly HashSet<long> drawChecked = new HashSet<long>();
         readonly HashSet<string> drawStates = new HashSet<string>();
         readonly List<string> drawFirsts = new List<string>();
@@ -161,6 +235,7 @@ namespace Drakepg
             totalRec = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Total Frame Time");
             drawRec = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
             passRec = ProfilerRecorder.StartNew(ProfilerCategory.Render, "SetPass Calls Count");
+            allocRec = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
             lastGc = GC.CollectionCount(0);
             Stamps = 0;
             if (trace != null) { traceCount = trace.totalGraphicsStateCount; TraceStep(); }
@@ -168,7 +243,7 @@ namespace Drakepg
 
         void StopRecorders()
         {
-            mainRec.Dispose(); renderRec.Dispose(); gpuRec.Dispose(); totalRec.Dispose(); drawRec.Dispose(); passRec.Dispose();
+            mainRec.Dispose(); renderRec.Dispose(); gpuRec.Dispose(); totalRec.Dispose(); drawRec.Dispose(); passRec.Dispose(); allocRec.Dispose();
         }
 
         static int Count(ProfilerRecorder r) => r.Valid ? (int)r.LastValue : -1;
@@ -187,10 +262,25 @@ namespace Drakepg
             int gc = GC.CollectionCount(0);
             var r = new Rec { T = t, Since = since, Ms = ms, Early = earlyAt, Resume = now, Counted = counted,
                 Main = Ns(mainRec), Render = Ns(renderRec), Gpu = Ns(gpuRec), Total = Ns(totalRec), Gc = gc - lastGc,
-                Draws = Count(drawRec), Passes = Count(passRec), Stamps = Stamps };
+                Draws = Count(drawRec), Passes = Count(passRec), Stamps = Stamps, Alloc = allocRec.Valid ? allocRec.LastValue : -1,
+                Events = frameEvents.ToString() };
+            frameEvents.Clear();
+            if (GameRoot.I.Screen is MaskClimbScreen s && s.Run != null)
+            {
+                var c = s.Run;
+                // Kept as numbers (no string made per frame), written out at the end.
+                r.Floor = c.Floor; r.Wave = c.Wave; r.Phase = (int)c.State; r.Cards = s.Cards; r.Break = c.Break > 0;
+                r.Slow = c.Slowing;
+                foreach (var e in c.Pack)
+                {
+                    if (e.Aimed && e.Airborne) r.Hang++;
+                    // A charger an aimed shot is on its way to stands on the lane until it lands.
+                    if (e.Aimed && e.Rushing) r.Stop++;
+                }
+            }
             Stamps = 0;
             lastGc = gc;
-            if (scan) r.Renderers = ScanDraws(since, r);
+            if (scan && ScanFirstDraws) r.Renderers = ScanDraws(since, r);
             if (firstNotes.Length > 0) { r.Notes += firstNotes; firstNotes = ""; }
             r.Notes += TraceStep();
             if (since < 3 && r.Notes.Length > 0) allFirsts.Add(string.Format(CultureInfo.InvariantCulture, "  climb +{0:0.000} s{1}", since, r.Notes));
@@ -262,8 +352,11 @@ namespace Drakepg
             ClimbStore.Use(progress);
             var early = gameObject.AddComponent<EarlyStamp>();
             var lateStamp = gameObject.AddComponent<LateStamp>();
+            int viewBefore = MaskClimbScreen.ChosenView;
+            bool paperBefore = MaskClimbScreen.PaperLook;
             firsts.Clear();
             firstNotes = "";
+            frameEvents.Clear();
             StartRecorders();
             StartCoroutine(Ends());
             try
@@ -371,6 +464,8 @@ namespace Drakepg
                 StopRecorders();
                 Destroy(early);
                 Destroy(lateStamp);
+                MaskClimbScreen.ChosenView = viewBefore;
+                MaskClimbScreen.PaperLook = paperBefore;
             }
             Write(times, spikes, left, worst, worstAt, Fonts.LetterCount() - lettersAtStart);
             Running = false;
@@ -380,8 +475,10 @@ namespace Drakepg
 
         static MaskClimbScreen NewClimb()
         {
-            var setup = ClimbStore.Progress.Setup(3, new[] { MaskClimb.Bow, MaskClimb.Fire, MaskClimb.Dead }, 1);
-            var screen = new MaskClimbScreen(new MaskClimb(Environment.TickCount, setup));
+            if (View >= 0) MaskClimbScreen.ChosenView = View;
+            if (Paper >= 0) MaskClimbScreen.PaperLook = Paper == 1;
+            var setup = ClimbStore.Progress.Setup(Mathf.Clamp(Tier, 1, 3), Worn, 1);
+            var screen = new MaskClimbScreen(new MaskClimb(Seed >= 0 ? Seed + climbs++ : Environment.TickCount, setup));
             GameRoot.I.Go(screen, 0);
             return screen;
         }
@@ -408,8 +505,9 @@ namespace Drakepg
             }
             var inv = CultureInfo.InvariantCulture;
             var sb = new StringBuilder();
-            sb.AppendLine($"# Mask climb frame log, {DateTime.Now:yyyy-MM-dd HH:mm}, {seconds:0} s of climb 3, {(Application.isEditor ? "editor" : "build")}");
+            sb.AppendLine($"# Mask climb frame log, {DateTime.Now:yyyy-MM-dd HH:mm}, {seconds:0} s of climb {Mathf.Clamp(Tier, 1, 3)}, {(Application.isEditor ? "editor" : "build")}");
             sb.AppendLine($"# {Screen.width}x{Screen.height} {Screen.fullScreenMode}, vsync {QualitySettings.vSyncCount}, cap {Application.targetFrameRate}, refresh {Screen.currentResolution.refreshRateRatio.value.ToString("0.##", inv)} Hz, quality {QualitySettings.names[QualitySettings.GetQualityLevel()]}, {SystemInfo.graphicsDeviceName}");
+            sb.AppendLine($"# climb {Tier}, worn {string.Join(",", Worn)}, view {(View >= 0 ? View : MaskClimbScreen.ChosenView)}, paper {(Paper >= 0 ? Paper == 1 : MaskClimbScreen.PaperLook)}, zoom camera {MaskClimbScreen.ZoomCam}, focused {Application.isFocused}, run in background {Application.runInBackground}");
             sb.AppendLine("# letters warmed at boot: " + Fonts.WarmReport);
             sb.AppendLine($"frames {times.Count}");
             sb.AppendLine(string.Format(inv, "mean {0:0.00} ms, worst {1:0.0} ms at {2:0.0} s", times.Count > 0 ? sum / times.Count : 0, worst, worstAt));
@@ -434,8 +532,27 @@ namespace Drakepg
             }
             WriteSplits(sb);
             File.WriteAllText(file, sb.ToString());
+            WriteFrames();
             Status = string.Format(inv, "done: mean {0:0.00} ms, worst {1:0.0} ms, over 25 ms {2}, letters added {3}", times.Count > 0 ? sum / times.Count : 0, worst, o25, lettersAdded);
             Debug.Log("drakepg: frame log " + Status + " -> " + file);
+        }
+
+        /// <summary>Every frame of the run as one CSV row next to the log (`&lt;file&gt;.frames.csv`): its time and where it
+        /// went, garbage made, the fight's state, what it did (rule events, casts) and any hold in it.</summary>
+        void WriteFrames()
+        {
+            var inv = CultureInfo.InvariantCulture;
+            var sb = new StringBuilder("i,since_s,ms,counted,upd,late,draw,gap,main,render,gpu,alloc_b,gc,hang,stop,slow,state,events\n");
+            for (int i = 0; i < recs.Count; i++)
+            {
+                var r = recs[i];
+                double upd = (r.Resume - r.Early) * 1000, late = (r.Late - r.Resume) * 1000, draw = (r.End - r.Late) * 1000, gap = (r.NextEarly - r.End) * 1000;
+                sb.AppendLine(string.Format(inv, "{0},{1:0.0000},{2:0.000},{3},{4:0.00},{5:0.00},{6:0.00},{7:0.00},{8:0.00},{9:0.00},{10:0.00},{11},{12},{13},{14},{15},{16},{17}",
+                    i, r.Since, r.Ms, r.Counted ? 1 : 0, upd, late, draw, gap, r.Main, r.Render, r.Gpu, r.Alloc, r.Gc, r.Hang, r.Stop, r.Slow ? 1 : 0,
+                    r.Phase < 0 ? "-" : $"f{r.Floor}w{r.Wave} {(MaskClimb.Phase)r.Phase}{(r.Cards ? " cards" : "")}{(r.Break ? " break" : "")}", (r.Events + r.Notes).Replace(',', ';').Trim()));
+            }
+            var stem = Path.Combine(Path.GetDirectoryName(file) ?? ".", Path.GetFileNameWithoutExtension(file));
+            File.WriteAllText(stem + ".frames.csv", sb.ToString());
         }
 
         // The editor driver's bot (Editor/MaskClimbDrive.cs): open with the middle block, turn a charge with a group,

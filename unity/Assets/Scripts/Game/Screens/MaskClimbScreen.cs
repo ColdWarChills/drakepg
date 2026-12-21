@@ -223,6 +223,7 @@ namespace Drakepg
             // Who the shot goes for, read before the rules resolve it (a kill moves the lead on to the next monster).
             castAt = Run.Attacker;
             if (!Run.Play(slot)) return;
+            if (ClimbFrameLog.Running) ClimbFrameLog.Saw(size == 1 ? "cast1" : size == 2 ? "cast2" : "cast3");
             LessonCast(kind,size);
             CloseRow(start,size,joined,kind);
             // The gap closed: the pieces on both sides joined.
@@ -734,16 +735,23 @@ namespace Drakepg
             StepStamp(0);
             if (Run.State == Phase.Choosing)
             {
-                // The next floor's room is put up behind the cards, so the stage carries on when one is picked.
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                // The next floor's room is put up behind the cards, so the stage carries on when one is picked (its dark
+                // picture was made in Warm).
                 if (SpireOf(Run.Tier,Run.Floor+1) != SpireOf(Run.Tier,Run.Floor)) NewRoom(Run.Floor+1);
+                long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
                 // A new floor is a fresh sheet, painted in again while the cards are up.
                 FreshSheet();
+                long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (ClimbFrameLog.Running) ClimbFrameLog.Saw($"result:room{(t1-t0)*1000.0/System.Diagnostics.Stopwatch.Frequency:0.0}ms;sheet{(t2-t1)*1000.0/System.Diagnostics.Stopwatch.Frequency:0.0}ms");
                 Ui.Text(overlay,640,70,$"FLOOR {Run.Floor} CLEARED",21,Word(Brass),true,.5f,.5f);
                 // The three cards dealt.
                 Sfx.Once("deal");
                 choice = Ui.Rect(overlay,0,0,1280,560,Color.clear);
                 choice.pickingMode = PickingMode.Ignore;
+                long t3 = System.Diagnostics.Stopwatch.GetTimestamp();
                 UpgradeCards();
+                if (ClimbFrameLog.Running) ClimbFrameLog.Saw($"result:cards{(System.Diagnostics.Stopwatch.GetTimestamp()-t3)*1000.0/System.Diagnostics.Stopwatch.Frequency:0.0}ms");
                 // Where the next floor is, and its twist with what it does.
                 var twist = Run.NextTwist;
                 string next = "Next   ·   "+Place(Run.Floor+1);

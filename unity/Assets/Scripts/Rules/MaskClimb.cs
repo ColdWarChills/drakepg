@@ -17,6 +17,10 @@ namespace Drakepg.Rules
         public static float RushX(float u) => RushFrom - (RushFrom-Front)*u*u*(2-u);
         public static float Gate => RushX(1-RushWindow/RushTravel);
         const float Gravity = 1050, CrestSpeed = 230;
+        // An aimed shot's flight in seconds (2026-12-21). It was .145 s while the lifted body hung at 45% speed; now the body
+        // never slows and the shot takes .145 x .45, so the body still covers the same stretch of its fall before the smash
+        // (it lands in 91 ms at the soonest: the Ranger on a boss at the crest's end).
+        const float AimFlight = .145f * .45f;
         const int TickRate = 600;
         const float TickDuration = 1f/TickRate;
         public enum Phase { Waiting, Fighting, Choosing, Won, Lost }
@@ -107,7 +111,7 @@ namespace Drakepg.Rules
             public float ChargeLeft => (Windup - Winding) / Windup * RushDuration / (Chill > 0 ? ChillRate : 1);
             public Ally Raised;
             public int Impact, Chain;
-            public float LiftRest, HitStop;
+            public float LiftRest;
             public float X, Speed, Mass, Velocity, Height, Lift, Burn, Tick, Winding, Recover;
             // Setup climbs: a wave walks in from beyond the right edge at a march until it reaches this X (0: arrived).
             public float Enter;
@@ -437,7 +441,7 @@ namespace Drakepg.Rules
                 first.Aim = Attacker;
                 first.Precision = Attacker.InReach ? Attacker.RushPrecision :
                     1 - Math.Abs(Attacker.Lift) / CrestSpeed;
-                first.Speed = (Attacker.X - HandX) / .145f;
+                first.Speed = (Attacker.X - HandX) / AimFlight;
                 first.Wait = 0;
                 Attacker.Aimed = true;
             }
@@ -735,13 +739,12 @@ namespace Drakepg.Rules
                         e.Winding + dt*Windup/e.RushDuration);
                     e.X = RushX(e.Stride);
                 }
-                else if (e.HitStop > 0) e.HitStop = Math.Max(0, e.HitStop-dt);
                 else if (e.Airborne)
                 {
-                    // Brief hang on a successful click keeps even a heavy target in reach of the shot.
-                    float flightStep = e.Aimed ? dt*.45f : dt;
-                    e.Height += e.Lift*flightStep - Gravity*flightStep*flightStep*.5f;
-                    e.Lift -= Gravity*flightStep;
+                    // No hang for an aimed shot (2026-12-21: any hold reads as lag): the body flies on at full speed and the
+                    // aimed shot is quick enough (AimFlight) to meet it in the air.
+                    e.Height += e.Lift*dt - Gravity*dt*dt*.5f;
+                    e.Lift -= Gravity*dt;
                     if (e.Height <= 0)
                     {
                         e.Height = e.Lift = 0;
@@ -770,8 +773,8 @@ namespace Drakepg.Rules
                             if (e.Chain != 0)
                             {
                                 if (other.Chill > 0 && Levels[Frost] >= 2) damage = (int)(damage * Brittle);
+                                // No hit stop: the struck body is thrown on the same tick (2026-12-21).
                                 other.Impact = damage;
-                                other.HitStop = .055f;
                             }
                             else Hit(other, damage, Effect.Bump);
                             Toss(other, e.Velocity*(e.Chain != 0 ? .92f : .87f));

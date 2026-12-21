@@ -124,6 +124,8 @@ namespace Drakepg
         // --- Switching ---
 
         public int ViewIndex => chosenView;
+        /// <summary>The view the next fight opens in (the frame log sets it and puts it back).</summary>
+        public static int ChosenView { get => chosenView; set => chosenView = Mathf.Clamp(value,0,3); }
 
         /// <summary>Show the fight another way at once; the rules and the climb carry on.</summary>
         public void SetView(int index)

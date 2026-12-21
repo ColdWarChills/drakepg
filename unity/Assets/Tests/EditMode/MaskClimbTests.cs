@@ -158,7 +158,9 @@ namespace Drakepg.Tests
                 c.Play(2);
                 Wait(.76f);
                 c.Play(0);
-                Wait(4.39f);
+                // 4.39 s until 2026-12-21: the first smash's aimed shot now flies .08 s quicker (no hang), so the charge
+                // comes .08 s sooner.
+                Wait(4.31f);
                 Assert.IsTrue(c.Attacker.InReach);
                 c.Play(0);
                 Wait(1.7f);
@@ -178,7 +180,8 @@ namespace Drakepg.Tests
             c.Play(2);
             c.Advance(.76f,false);
             c.Play(0);
-            c.Advance(4.39f,false);
+            // 4.39 s until 2026-12-21 (the aimed shot is .08 s quicker).
+            c.Advance(4.31f,false);
             c.Events.Clear();
             Assert.IsTrue(c.Attacker.InReach);
             Assert.IsTrue(c.Play(0));
