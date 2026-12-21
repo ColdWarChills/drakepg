@@ -175,22 +175,52 @@ namespace Drakepg
 
         // Chevrons at fixed distances on the way in, from the front mark to the charge's mark (the steady light passes each).
         const int ChevronCount = 9;
-        const float MarkGrowTime = .3f, MarkFadeTime = .18f, RingGrowTime = .16f, RingFlowTime = .14f;
+        const float MarkGrowTime = .3f, MarkFadeTime = .18f, TurnFadeTime = .08f, RingGrowTime = .16f, RingFlowTime = .14f;
         const int TailSteps = 12;
         readonly List<float> lanes = new List<float>();
 
         /// <summary>A charger's mark, every frame from Pose: shown from its wind-up at its mark (or the Thornheart backing
         /// off) until it lands or is turned, grown out of its feet and faded out, never popped.</summary>
+        /// <summary>How a charge shows now, one source for its path, its ring, NOW! and the row (2026-12-21): 0 no mark,
+        /// 1 winding up (ink), 2 in reach (orange), 3 in the perfect catch (gold). A charge turned (its group's shot on the
+        /// way), dead or between waves shows nothing.</summary>
+        int ChargeShown(Foe e)
+        {
+            if (e == null || e.Hp <= 0 || e.Aimed || Run.Break > 0 || Run.State != Phase.Fighting) return 0;
+            if (!((e.Rushing && e.Winding > 0) || e.Pulling)) return 0;
+            if (!e.InReach) return 1;
+            return e.RushPrecision >= MaskClimb.Perfect ? 3 : 2;
+        }
+
+        /// <summary>The charge's inks in the look: the path's ink, the reach's orange, the gold end dim and bright.</summary>
+        static void ChargeInks(bool paper,out Color ink,out Color lit,out Color goldDim,out Color goldHot)
+        {
+            ink = paper ? new Color(.23f,.14f,.07f,.42f) : new Color(.66f,.53f,.31f,.5f);
+            lit = Design.Hex(paper ? 0xd86b14 : 0xff9a3c);
+            goldDim = Design.Hex(paper ? 0xe7a93e : 0xc9922e,.9f);
+            goldHot = Design.Hex(paper ? 0xffc21a : 0xffd84a);
+        }
+
+        /// <summary>The ring's colour at a ChargeShown state, opaque (the path's ink is see-through on the floor; on a block's
+        /// outline the same ink is drawn solid): what the row's answering groups carry.</summary>
+        static Color ChargeColor(int shown,bool paper)
+        {
+            ChargeInks(paper,out var ink,out var lit,out _,out var goldHot);
+            return shown >= 3 ? goldHot : shown == 2 ? lit : new Color(ink.r,ink.g,ink.b,1);
+        }
+
         void StepCharge(Foe e,Actor a,float dt)
         {
-            bool on = e.Hp > 0 && !e.Aimed && Run.Break <= 0 && Run.State == Phase.Fighting &&
-                ((e.Rushing && e.Winding > 0) || e.Pulling);
+            int shown = ChargeShown(e);
+            bool on = shown > 0;
             var m = a.Charge;
             if (!on)
             {
                 if (m == null || m.style.display == DisplayStyle.None) { a.MarkGrow = 0; return; }
-                // Fades where it was (a turned body flies off; its mark does not follow it).
-                m.Alpha = Mathf.Max(0,m.Alpha-dt/MarkFadeTime);
+                // Fades where it was (a turned body flies off; its mark does not follow it). Turned or killed, it is gone
+                // within a tenth of a second, with NOW! and the row's colour (they end the same frame).
+                bool turned = e.Aimed || e.Hp <= 0;
+                m.Alpha = Mathf.Max(0,m.Alpha-dt/(turned ? TurnFadeTime : MarkFadeTime));
                 if (m.Alpha <= 0) { m.style.display = DisplayStyle.None; a.MarkGrow = 0; }
                 m.MarkDirtyRepaint();
                 return;
@@ -205,13 +235,9 @@ namespace Drakepg
             if (m.style.display == DisplayStyle.None) { m.style.display = DisplayStyle.Flex; a.MarkGrow = 0; m.Grow = m.Flow = 0; }
             m.Alpha = 1;
             a.MarkGrow = Mathf.Min(1,a.MarkGrow+dt/MarkGrowTime);
-            bool paper = PaperLook;
-            m.InkLine = paper ? new Color(.23f,.14f,.07f,.42f) : new Color(.66f,.53f,.31f,.5f);
-            m.Lit = Design.Hex(paper ? 0xd86b14 : 0xff9a3c);
-            m.GoldDim = Design.Hex(paper ? 0xe7a93e : 0xc9922e,.9f);
-            m.GoldHot = Design.Hex(paper ? 0xffc21a : 0xffd84a);
-            m.Hot = e.InReach;
-            m.Perfect = e.InReach && e.RushPrecision >= MaskClimb.Perfect;
+            ChargeInks(PaperLook,out m.InkLine,out m.Lit,out m.GoldDim,out m.GoldHot);
+            m.Hot = shown >= 2;
+            m.Perfect = shown == 3;
             m.Beat = Mathf.Abs(Mathf.Sin(maskClock*12));
             // The wind-up's clock: 0 as it sets itself, 1 the moment it comes in reach (a chill slows both alike).
             float clock = e.Pulling ? 0 : Mathf.Clamp01(e.Winding/Windup*e.RushDuration/Mathf.Max(.01f,e.RushDuration-RushWindow));
@@ -308,6 +334,16 @@ namespace Drakepg
                 m.Tail.Add(at);
                 last = at;
             }
+        }
+
+        /// <summary>For the drivers: what a charge shows now: NOW! over it, its mark's strength (0 to 1, 0 when hidden) and
+        /// the row's charge state (ChargeShown of the charger the row answers).</summary>
+        public (bool now, float mark, int row) ChargeSeen(Foe e)
+        {
+            if (e == null || !actors.TryGetValue(e,out var a)) return (false,0,shownCharge);
+            var m = a.Charge;
+            float mark = m == null || m.style.display == DisplayStyle.None ? 0 : m.Alpha;
+            return (a.Status != null && a.Status.text == "NOW!",mark,shownCharge);
         }
 
         static void DropCharge(Actor a)

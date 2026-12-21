@@ -46,7 +46,9 @@ namespace Drakepg
         int hover = -1;
         int shownKills=-1, shownSecond=-1, shownWave=-1;
         int shownCount=-1, shownHover=-1;
-        bool shownGold, shownOpening, shownPrimed;
+        bool shownGold, shownOpening;
+        // The charge the row shows (ChargeShown: 0 none, 1 ink, 2 orange, 3 gold) and the group size that turns it.
+        int shownCharge, shownNeed = 2;
         float slideTime;
         int priorRate;
         // A climb with no setup given is climb 1 with the three starters.
@@ -389,11 +391,18 @@ namespace Drakepg
             bool gap = Run.Break > 0;
             bool landing = foe?.LandingStrike == true;
             bool flight = foe?.Airborne == true && !foe.Aimed && !landing;
-            bool gold = foe?.AtCrest == true || Run.Charger?.InReach == true;
-            // A charge winding up, not yet in reach: the groups that would turn it stand ready (lifted a little, rimmed,
-            // still); in reach they go gold and beat (2026-12-21).
-            var winding = Run.Charger;
-            bool primed = !gold && winding != null && !winding.Aimed && (winding.Pulling || winding.Rushing && winding.Winding > 0);
+            // A charge on its way: the groups that would turn it carry its colour on their outline, the colour its path and
+            // ring have now (ink winding up, orange in reach, gold in the perfect catch), and nothing else (2026-12-21: the
+            // sparkles, lift and beat were read as a crit). The row answers the charger a click turns (Charger, the nearest);
+            // while its group's shot is on the way the row is plain. A group goes where the rules send it: a charger in
+            // reach first, then the leader at its crest (gold, as before), then a charger only winding up.
+            var rush = Run.Charger;
+            int shown = ChargeShown(rush);
+            bool crest = foe?.AtCrest == true;
+            int charge = shown >= 2 || (shown == 1 && !crest) ? shown : 0;
+            // The Thornheart's charge (and its backing off to charge) turns only for a triple.
+            int need = rush != null && rush.Boss && Run.Move == MaskClimb.BossMove.Charge ? 3 : 2;
+            bool gold = crest && charge < 2;
             bool ready = Run.GuardWindow;
             bool lifting = Run.LiftBeforeStrike;
             // A swing meter under each winding monster's health bar: where the eyes already are. The one whose swing lands
@@ -462,16 +471,18 @@ namespace Drakepg
                 // A drawn block lands in the row: the softest tap.
                 Sfx.Once("tap",1,.1f);
             }
-            if (shownCount!=Run.Row.Count || shownOpening!=opening || shownGold!=gold || shownPrimed!=primed || shownHover!=hover || IceChanged())
-                RefreshRow(opening,gold,primed);
+            if (shownCount!=Run.Row.Count || shownOpening!=opening || shownGold!=gold || shownCharge!=charge || shownNeed!=need ||
+                shownHover!=hover || IceChanged())
+                RefreshRow(opening,gold,charge,need);
             StepIceMarks();
             if (slideTime>0 || arriving>0) MoveRow(dt);
             StepRow(dt,gold);
         }
 
-        void RefreshRow(bool opening, bool gold, bool primed = false)
+        void RefreshRow(bool opening, bool gold, int charge = 0, int need = 2)
         {
-            shownPrimed=primed;
+            shownCharge=charge;
+            shownNeed=need;
             shownCount=Run.Row.Count;
             shownOpening=opening;
             shownHover=hover;
@@ -491,23 +502,25 @@ namespace Drakepg
                 while (first + Run.Span(first) <= i) first += Run.Span(first);
                 int n = Run.Span(first);
                 if (n>1 && n==best[t.Kind] && n>bestGroup[t.Kind]) { bounce[i]=1; grew = true; }
-                // In reach of the Thornheart's charge only a triple lights up.
+                // The leader at its crest: a group big enough lifts and goes gold.
                 bool smash = gold && n >= Run.SmashSize && t.Ice <= 0;
-                bool set = primed && n >= Run.SmashSize && t.Ice <= 0;
-                bool hot = set || hover >= first && hover < first+n;
+                // A charge on its way: a group that turns it carries the charge's colour on its outline, nothing more.
+                bool answers = charge > 0 && n >= need && t.Ice <= 0;
+                bool hot = hover >= first && hover < first+n;
                 cards[i].Kind=t.Kind;
                 // The lesson's pick: tile 2 in the dark bar; on paper the whole piece holding it, so a pair never steps.
                 bool lesson = opening && (PaperLook ? first <= 2 && 2 < first+n : i==2);
-                liftY[i]=smash ? -8 : set ? -5 : hot || lesson ? -5 : 0;
+                liftY[i]=smash ? -8 : hot || lesson ? -5 : 0;
                 tile.style.translate=new Translate(offsetX[i],liftY[i]);
-                bool accent = smash || set || lesson;
-                if (PaperLook) PaperTile(i,first,n,t.Kind,hot,accent);
+                bool accent = smash || lesson;
+                var band = answers ? ChargeColor(charge,PaperLook) : Color.clear;
+                if (PaperLook) PaperTile(i,first,n,t.Kind,hot,accent,band);
                 else
                 {
                     tile.style.backgroundColor = Design.Hex(Darks[t.Kind]);
                     // A group at its mask's best size: a thick gold edge (the paper look's gold rim).
                     bool atBest = n>1 && n==BestOf[t.Kind];
-                    Ui.Border(tile, accent || hot || atBest ? 4 : 2, accent ? Brass : atBest ? Design.Hex(0xffc21a) : hot || t.Gift!=0 ? Cream : n>1 ? Design.Hex(Tints[t.Kind]) : Design.Hex(0x3a4452));
+                    Ui.Border(tile, answers || accent || hot || atBest ? 4 : 2, answers ? band : accent ? Brass : atBest ? Design.Hex(0xffc21a) : hot || t.Gift!=0 ? Cream : n>1 ? Design.Hex(Tints[t.Kind]) : Design.Hex(0x3a4452));
                 }
                 lengths[i].text = first == i && n > 1 ? "×"+n : "";
                 // An empty count shows nothing (on paper its plate would still show).

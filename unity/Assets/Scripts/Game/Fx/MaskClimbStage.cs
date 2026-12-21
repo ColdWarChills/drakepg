@@ -702,7 +702,8 @@ namespace Drakepg
             a.BarY = HudY(label.y-f.TopY-e.Height-(e.Rushing ? hop : 0))-22;
             a.MeterY = a.BarY-a.BarLift;
             a.Life.style.width = 88*e.Hp/(float)e.Full;
-            bool charge = e.Rushing && !e.Aimed && Run.Break<=0;
+            // NOW! ends the frame the charge is turned (its group's shot on the way: Aimed) or it dies, with its mark and the row.
+            bool charge = e.Rushing && !e.Aimed && Run.Break<=0 && e.Hp>0;
             StatusWords(e,a,charge);
             // Only the timing calls are words (NOW!, SMASH): on paper ink with a cream edge, on the dark stage gold.
             bool ink = PaperLook;

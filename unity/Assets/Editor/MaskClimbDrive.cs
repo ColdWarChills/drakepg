@@ -1452,6 +1452,108 @@ namespace Drakepg.EditorTools
         }
 
         /// <summary>
+        /// The row answering a charge (2026-12-21), on a test progress file, one seeded climb in one view played by the bot:
+        /// `{name}_windup.jpg` (a charge winding up with a group in the row that turns it), `{name}_reach.jpg` (8 frames into
+        /// its reach) and `{name}_turned.jpg` (3 frames after the bot's group turns a charge). From each turn on, for 12
+        /// frames, it counts the frames NOW!, the mark or the row's colour still show for the turned one: the result is in
+        /// Status ("linger now/mark/row": the last frame after the click each still showed, -1 = gone by the first frame after it). Stops
+        /// after the turned still, or at the end of floor 1.
+        /// </summary>
+        public static string ChargeRow(string folder, string name, int view, int seed, int paper = -1)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            if (paper >= 0) MaskClimbScreen.PaperLook = paper == 1;
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(ChargeRowLoop(folder,name,view,seed));
+            return Status = name+": started";
+        }
+
+        static IEnumerator ChargeRowLoop(string folder, string name, int view, int seed)
+        {
+            active=true;
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            var wait=new WaitForEndOfFrame();
+            var taken=new System.Collections.Generic.List<string>();
+            var lingers=new System.Collections.Generic.List<string>();
+            string file=ProgressFile(folder);
+            try
+            {
+                if (File.Exists(file)) File.Delete(file);
+                ClimbStore.Use(file);
+                var p=ClimbStore.Progress;
+                p.Open=Mathf.Max(p.Open,1);
+                foreach (int k in new[] { 0,1,2 }) if (!p.Owns(k)) p.Owned.Add(k);
+                Time.captureFramerate=60;
+                UnityEngine.Random.InitState(seed);
+                var fresh=new MaskClimbScreen(new MaskClimb(seed,new ClimbSetup { Tier=1, Worn=new[] { 0,1,2 } }));
+                GameRoot.I.Go(fresh,0);
+                MaskClimbScreen s=null;
+                bool windTaken=false, reachTaken=false, turnTaken=false;
+                int reachWait=-1, turnFrame=-1, frame=0;
+                MaskClimb.Foe turned=null;
+                int lastNow=-1, lastMark=-1, lastRow=-1;
+                float next=0, since=0;
+                for (int tick=0;tick<60*120;tick++)
+                {
+                    yield return wait;
+                    // Only this run's own climb (a screen left from an earlier run may still be up for a frame).
+                    if (!(GameRoot.I.Screen is MaskClimbScreen now) || now!=fresh) continue;
+                    if (now!=s) { s=now; UnityEngine.Random.InitState(seed); SetView(s,view); frame=0; }
+                    frame++;
+                    var c=s.Run;
+                    since+=Time.deltaTime;
+                    bool fight=c.State==MaskClimb.Phase.Fighting;
+                    string save=null;
+                    var rush=c.Charger;
+                    var seen=s.ChargeSeen(rush);
+                    // The row in its charge colour (state 1: ink) with a group in it that turns the charge.
+                    if (!windTaken && fight && rush!=null && seen.row==1 && rush.Winding>MaskClimb.Windup*.55f)
+                    {
+                        int need=rush.Boss && c.Move==MaskClimb.BossMove.Charge ? 3 : 2;
+                        for (int k=0;k<c.Row.Count;k+=c.Span(k)) if (c.Span(k)>=need && c.Row[k].Ice<=0) { windTaken=true; save="windup"; break; }
+                    }
+                    if (!reachTaken && fight && rush!=null && rush.InReach) { reachTaken=true; reachWait=8; }
+                    if (save==null && reachWait>=0 && reachWait--==0) save="reach";
+                    // A turn: the charger the row answers has its group's shot on the way.
+                    if (turned==null && rush!=null && rush.Aimed && rush.Rushing && rush.Hp>0) { turned=rush; turnFrame=frame; lastNow=lastMark=lastRow=-1; }
+                    if (turned!=null)
+                    {
+                        int d=frame-turnFrame;
+                        var t=s.ChargeSeen(turned);
+                        if (t.now) lastNow=d;
+                        if (t.mark>0) lastMark=d;
+                        if (t.row>0 && c.Charger==turned) lastRow=d;
+                        if (save==null && !turnTaken && d==3) { turnTaken=true; save="turned"; }
+                        if (d>=12)
+                        {
+                            lingers.Add($"now {lastNow} mark {lastMark} row {lastRow}");
+                            turned=null;
+                        }
+                    }
+                    if (save!=null) { File.WriteAllBytes(Path.Combine(folder,$"{name}_{save}.jpg"),Grab(rt,buffer)); taken.Add(save); }
+                    Status=$"{name}: frame {frame}, stills {string.Join(",",taken)}, linger (frames after the click) {string.Join("; ",lingers)}";
+                    if (windTaken && reachTaken && turnTaken && turned==null) break;
+                    if (c.State==MaskClimb.Phase.Choosing) { if (s.Cards) s.Choose(c.Worn[c.Floor%3]); }
+                    else if (c.State==MaskClimb.Phase.Won || c.State==MaskClimb.Phase.Lost) break;
+                    else if (since>.9f) Bot(s,c,ref next);
+                }
+                Status=$"{name}: done, stills {string.Join(",",taken)}, linger (frames after the click) {string.Join("; ",lingers)}";
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                // Off the climb before the real progress file is back: a climb left running would lose onto it.
+                GameRoot.I.Go(new MaskClimbTitle(),0);
+                ClimbStore.Use(null);
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+            }
+        }
+
+        /// <summary>
         /// Settings and pause, on a test progress file: the title's Settings opened and the volume moved
         /// (`settings.jpg`); climb 1 played by the bot to wave 2 (letters counted every frame against the boot warm-up,
         /// and the labels' font assets checked to be the warmed ones); paused, two pictures 30 frames apart compared;

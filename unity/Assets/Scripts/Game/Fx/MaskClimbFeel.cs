@@ -331,9 +331,12 @@ namespace Drakepg
                 halo.style.left = x0-6;
                 halo.style.width = x1-x0+12;
                 halo.style.top = 13+lift;
-                float pulse = charge || gold ? .5f+.5f*Mathf.Sin(rowClock*(gold ? 17 : 9)) : 0;
+                // Pulsing only for the leader at its crest; a group that turns a charge holds the charge's colour still.
+                bool turns = shownCharge > 0 && answers && n >= shownNeed;
+                float pulse = gold && !turns ? .5f+.5f*Mathf.Sin(rowClock*17) : 0;
                 Color tint = Design.Hex(Tints[kind]);
-                Color edge = gold ? Color.Lerp(Brass,Color.white,pulse) : Color.Lerp(tint,Color.white,.15f+.3f*pulse);
+                Color edge = turns ? ChargeColor(shownCharge,false) : gold ? Color.Lerp(Brass,Color.white,pulse) :
+                    Color.Lerp(tint,Color.white,.15f);
                 // On paper the group is one cut piece already: no glow behind it.
                 if (!PaperLook)
                 {
@@ -350,8 +353,7 @@ namespace Drakepg
                 }
             }
             for (; f < Slots; f++) { Show(fuses[f],false); Show(halos[f],false); }
-            // In reach of a charge the groups that turn it beat with its mark (MaskClimbCharge.cs); while it only winds up
-            // they stand still (2026-12-21: ready, then now).
+            // The leader at its crest: the lifted groups beat (a charge's groups only carry its colour, MaskClimbCharge.cs).
             if (gold || rowBeating)
             {
                 float beat = 1+.06f*Mathf.Abs(Mathf.Sin(maskClock*12));

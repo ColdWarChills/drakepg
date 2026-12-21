@@ -120,13 +120,16 @@ namespace Drakepg
         }
 
         /// <summary>One block in the look: its group's piece (caps where the group ends), its face, its state.</summary>
-        void PaperTile(int i, int first, int n, int kind, bool hot, bool accent)
+        void PaperTile(int i, int first, int n, int kind, bool hot, bool accent, Color band = default)
         {
             var tile = tiles[i];
             tile.style.backgroundColor = Color.clear;
             Ui.Border(tile, 0, Color.clear);
             // State is the rim: its own dark hue at rest, near-black ink under the pointer, thick ink when it would smash or the lesson points at it.
-            pieces[i].Set(kind, first == i, i == first + n - 1, n > 1 && n == BestOf[kind], accent ? 5.5f : hot ? 3.5f : 2, accent || hot);
+            // A group that turns a charge on its way: a band in the charge's colour round the piece, under an ink edge.
+            bool banded = band.a > 0;
+            pieces[i].Set(kind, first == i, i == first + n - 1, n > 1 && n == BestOf[kind],
+                accent ? 5.5f : banded ? 2.5f : hot ? 3.5f : 2, accent || hot || banded, band);
             faces[i].Kind = kind;
         }
 
@@ -312,6 +315,9 @@ namespace Drakepg
         bool capL = true, capR = true, best, ink;
         static readonly Color StateInk = Design.Hex(0x170d05), BestGold = Design.Hex(0xf2b51c), BestInk = Design.Hex(0x6b4300);
         float rim = 2;
+        // A charge's colour round the whole piece (clear: none), in place of the best-size gold while it shows.
+        Color band;
+        const float BandWidth = 9;
         readonly List<Vector2> top = new List<Vector2>(), right = new List<Vector2>(), bottom = new List<Vector2>(), left = new List<Vector2>();
 
         public PaperPiece(VisualElement parent, float x, float y, float w, float h, int type)
@@ -330,10 +336,11 @@ namespace Drakepg
             set { if (kind != value) { kind = value; MarkDirtyRepaint(); } }
         }
 
-        public void Set(int type, bool leftCap, bool rightCap, bool atBest, float rimWidth, bool inked = false)
+        public void Set(int type, bool leftCap, bool rightCap, bool atBest, float rimWidth, bool inked = false, Color bandColor = default)
         {
-            if (type == kind && leftCap == capL && rightCap == capR && atBest == best && rimWidth == rim && inked == ink) return;
-            kind = type; capL = leftCap; capR = rightCap; best = atBest; rim = rimWidth; ink = inked;
+            if (type == kind && leftCap == capL && rightCap == capR && atBest == best && rimWidth == rim && inked == ink &&
+                bandColor == band) return;
+            kind = type; capL = leftCap; capR = rightCap; best = atBest; rim = rimWidth; ink = inked; band = bandColor;
             MarkDirtyRepaint();
         }
 
@@ -470,7 +477,14 @@ namespace Drakepg
             // A group at its mask's best size (2026-12-21): a thick gold rim round the whole piece, under the state ink,
             // so it is plain from across the screen and stays through hover and smash.
             // 2026-12-21: narrower (4 px past the edge), so it clears the count above the piece and the draw line under it.
-            if (best)
+            // A charge on its way that this group turns: the band is in the charge's own colour instead (2026-12-21).
+            if (band.a > 0)
+            {
+                p.strokeColor = band;
+                p.lineWidth = BandWidth;
+                Edge();
+            }
+            else if (best)
             {
                 p.strokeColor = BestGold;
                 p.lineWidth = rim + 6;
