@@ -50,7 +50,10 @@ namespace Drakepg
                 var root = new GameObject("Front mask "+k).transform;
                 root.SetParent(World,false);
                 root.position = Design.World(homes[slot].x,homes[slot].y);
-                var m = new FrontMask { Kind = k, Root = root, Home = homes[slot], At = homes[slot], Phase = slot*2.1f };
+                // Shown at once when its picture is ready (the masks room drew it): the row comes in from the room's row at
+                // its full size, no grow-in.
+                bool ready = ghostSprites != null && ghostSprites[k] != null;
+                var m = new FrontMask { Kind = k, Root = root, Home = homes[slot], At = homes[slot], Phase = slot*2.1f, Shown = ready ? 1 : 0 };
                 m.Glow = Glow(root,Fx.Tex.Soft,0,0,Tints[k],0,MaskSide*2.1f,MaskSide*1.9f,order);
                 m.Rim = MaskPart(root,Fx.FillMaterial,order+1);
                 m.Face = MaskPart(root,Fx.AlphaMaterial,order+2);

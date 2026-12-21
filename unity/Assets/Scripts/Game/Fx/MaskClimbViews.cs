@@ -372,8 +372,6 @@ namespace Drakepg
             // A row through the middle, left to right worn[2], worn[1], worn[0]: a monster from the right meets worn[0]
             // first, one from the left worn[2].
             public override Vector2 MaskHome(int slot) => C+new Vector2((1-slot)*150,-118);
-            /// <summary>The masks room still has the hero with the three masks round his head (the old all-around places).</summary>
-            internal static Vector2 RoomMaskHome(int slot) => slot == 0 ? C+new Vector2(0,-285) : slot == 1 ? C+new Vector2(178,-118) : C+new Vector2(-178,-118);
 
             public override void Build(Transform root)
             {

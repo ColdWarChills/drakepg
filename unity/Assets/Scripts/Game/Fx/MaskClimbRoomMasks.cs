@@ -6,9 +6,10 @@ using static Drakepg.Rules.MaskClimb;
 
 namespace Drakepg
 {
-    // The masks in the room: each on its stone stand at its own spot and depth, or floating by the hero when worn. A mask
-    // not won yet is a pencil drawing on its stand; a worn mask's stand keeps a faint drawing of it. Wearing sends the
-    // mask flying from its stand to the hero with a trail of its colour; taking it off sends it back. The rules' state
+    // The masks in the room: each on its stone stand at its own spot and depth, or floating over its drum in the row when
+    // worn. A mask not won yet is a pencil drawing on its stand; a worn mask's stand keeps a faint drawing of it. Wearing
+    // sends the mask flying from its stand to its place in the row with a trail of its colour; taking it off sends it back;
+    // a drag carries it by hand. The rules' state
     // changes at the click; the flight only follows it (a second click mid-flight turns it round from where it is).
     public sealed partial class MaskClimbRoom
     {
@@ -33,15 +34,15 @@ namespace Drakepg
             public bool Arriving;
         }
 
-        // Each mask's stand (feet in design px). The three starters stand in a loose group left of the hero, the three won
+        // Each mask's stand (feet in design px). The three starters stand in a loose group left of the row, the three won
         // from the climbs near the tower. Kept free for later: more stands front left (about 120,690 and 470,690), front
         // right (1200,690) and back middle (480,460); the open front middle (560-800, 560-720) for two things not designed yet.
         static readonly Vector2[] StandFeet =
         {
             new Vector2(332, 452), new Vector2(150, 522), new Vector2(286, 642),
-            new Vector2(904, 466), new Vector2(1112, 562), new Vector2(962, 662),
+            new Vector2(940, 480), new Vector2(1112, 562), new Vector2(962, 662),
             // Stone and Shell, the two that guard, stand together back and front of middle; Ram front right; Fang front left.
-            new Vector2(480, 460), new Vector2(470, 690), new Vector2(1200, 690), new Vector2(120, 690),
+            new Vector2(420, 470), new Vector2(470, 690), new Vector2(1200, 690), new Vector2(120, 690),
         };
 
         readonly Stand[] stands = new Stand[Kinds];
@@ -49,9 +50,9 @@ namespace Drakepg
         static Sprite[] lineSprites;
         static Task<Color32[][]> lineJob;
         const int LineSide = 256;
-        // The hero, his three mask spots and their size, as the all-around fight draws them.
-        Vector2 heroFeet;
-        float heroHeight, wornSide;
+        // The row: the floor under its middle, its three places and the masks' size, as the all-around fight draws them.
+        Vector2 rowFeet;
+        float wornSide;
         Vector2[] wornAt;
         float maskClock;
         readonly List<(SpriteRenderer r, float age)> trail = new List<(SpriteRenderer, float)>();
@@ -115,19 +116,19 @@ namespace Drakepg
             r.transform.localScale = new Vector3(w / Mathf.Max(1, size.x), h / Mathf.Max(1, size.y), 1);
         }
 
-        int SlotOf(int kind) => worn.IndexOf(kind);
         Vector2 Home(int kind) => SlotOf(kind) is int s && s >= 0 ? wornAt[s] : stands[kind].Top;
         float SideOf(int kind) => SlotOf(kind) >= 0 ? wornSide : stands[kind].Side;
 
-        /// <summary>Send every mask whose home moved on its way from where it is now.</summary>
-        void Retarget()
+        /// <summary>Send every mask whose home moved on its way from where it is now (`also`: that one as well, a mask let go
+        /// from a drag).</summary>
+        void Retarget(int also = -1)
         {
             for (int k = 0; k < Kinds; k++)
             {
                 var m = figs[k];
                 if (m == null) continue;
                 var home = Home(k);
-                if ((home - Target(m)).sqrMagnitude < 1) continue;
+                if (k != also && (home - Target(m)).sqrMagnitude < 1) continue;
                 m.From = m.At;
                 m.SizeFrom = m.Size;
                 m.Fly = 0;
@@ -163,7 +164,7 @@ namespace Drakepg
                 }
                 bool owned = P.Owns(k), on = SlotOf(k) >= 0;
                 // Seen once its patch of paint is down.
-                float due = on ? HeroDue : StandDue(k);
+                float due = on ? RowDue : StandDue(k);
                 s.Shown = Mathf.MoveTowards(s.Shown, brushed && clock >= due ? 1 : 0, dt * 3);
                 if (!on && owned && ClimbStore.IsNew(k) && !m.Arriving && brushed && clock >= due + .35f) Arrive(m);
                 if (m.Arriving)
@@ -182,7 +183,13 @@ namespace Drakepg
                 s.Line.transform.localScale = new Vector3(ls, ls, 1);
                 s.Line.transform.position = Design.World(s.Top.x, s.Top.y - 5 * s.Hover);
                 // The mask itself.
-                if (m.Fly < 1)
+                if (dragKind == k)
+                {
+                    // Carried by hand: it follows the pointer, a little bigger.
+                    m.At = Vector2.Lerp(m.At, dragAt, 1 - Mathf.Exp(-dt * 30));
+                    m.Size = Mathf.MoveTowards(m.Size, wornSide * 1.12f, dt * 200);
+                }
+                else if (m.Fly < 1)
                 {
                     m.Fly = Mathf.Min(1, m.Fly + dt / m.FlyTime);
                     float u = m.Fly, e = u < .5f ? 2 * u * u : 1 - Mathf.Pow(-2 * u + 2, 2) * .5f;
@@ -201,7 +208,7 @@ namespace Drakepg
                 }
                 m.PopSpeed += (-m.Pop * 260 - m.PopSpeed * 14) * dt;
                 m.Pop += m.PopSpeed * dt;
-                bool flying = m.Fly < 1;
+                bool flying = m.Fly < 1 || dragKind == k;
                 float bob = flying ? 0 : Mathf.Sin(maskClock * (on ? 2.3f : 1.4f) + m.Phase) * (on ? 5 : 2.5f);
                 float lift = on || flying ? 0 : -7 * s.Hover;
                 var at = m.At + new Vector2(0, bob + lift);
@@ -214,18 +221,18 @@ namespace Drakepg
                 float rim = MaskClimbScreen.MaskPainted(k) ? MaskClimbScreen.RimPainted : 1.13f;
                 m.Rim.transform.localScale = new Vector3(k0 * rim, k0 * rim, 1);
                 // Shown with its patch of paint; a mask not won yet is only the drawing.
-                float target = owned ? (on ? HeroShown : s.Shown) * m.Ink : 0;
+                float target = owned ? (on ? RowShown : s.Shown) * m.Ink : 0;
                 m.Shown = Mathf.MoveTowards(m.Shown, target, dt * 4);
                 m.Face.color = new Color(1, 1, 1, m.Shown);
                 m.Rim.color = Design.Hex(0xfff3dc, m.Shown);
-                int order = flying ? Design.Depth(720) + 200 : on ? Design.Depth(heroFeet.y + 6) + 60 + (2 - SlotOf(k)) * 3 : Design.Depth(s.Feet.y) + 10;
+                int order = flying ? Design.Depth(720) + 200 : on ? Design.Depth(rowFeet.y + 6) + 60 + (2 - SlotOf(k)) * 3 : Design.Depth(s.Feet.y) + 10;
                 m.Rim.sortingOrder = order;
                 m.Face.sortingOrder = order + 1;
             }
             StepTrail(dt);
         }
 
-        float HeroShown => Mathf.Clamp01((clock - HeroDue) / .3f) * (brushed ? 1 : 0);
+        float RowShown => Mathf.Clamp01((clock - RowDue) / .3f) * (brushed ? 1 : 0);
 
         /// <summary>A won mask's first time in the room: the ink fills its drawing on the stand.</summary>
         void Arrive(Mask m)

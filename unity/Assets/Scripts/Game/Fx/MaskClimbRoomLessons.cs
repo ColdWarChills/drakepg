@@ -6,7 +6,7 @@ namespace Drakepg
 {
     // The room's first minutes (2026-12-20): before any climb, an arrow on the door's Climb sign; back from the first
     // climb with ink enough, a ring on the cheapest thing he can afford, whatever it is (2026-12-21; on a file that has
-    // bought nothing that is a camp step: an arrow on the camp, then the ring on that step's price). A mask's mastery or
+    // bought nothing that is a fire upgrade: an arrow on the fire, then the ring on that step's price). A mask's mastery or
     // the mask itself is ringed when its card is open. Gone for good after his first buy. Nothing else in the room is
     // explained.
     public sealed partial class MaskClimbRoom
@@ -36,15 +36,17 @@ namespace Drakepg
             var dir = ClimbCue.Dir.Down;
             Rect ring = default;
             // Before any climb: a bare arrow on the door's Climb sign (the sign says the rest).
-            if (settled && NeverClimbed && card == null && worn.Count == 3)
+            if (settled && NeverClimbed && card == null && WornCount == 3)
             {
                 words = "";
                 at = new Vector2(Door.center.x, 297 - 6);
             }
             else if (settled && !ClimbStore.Learned(ClimbLesson.Ink) && HasInk && FirstBuy is var buy && buy.Price > 0 && buy.Thing < 0)
             {
-                // A mask or its mastery: the ring on its price while its card is open.
-                var button = shown == buy.Mask ? card?.Q(buy.Mastery ? "room-master" : "room-card-buy") : null;
+                // A mask or its mastery: the ring on its price while its card is open; a mask to buy, on its stand's price
+                // while no card is open.
+                var button = shown == buy.Mask ? card?.Q(buy.Mastery ? "room-master" : "room-card-buy")
+                    : card == null && !buy.Mastery ? standTags[buy.Mask].Q("room-tag-" + buy.Mask) : null;
                 if (button != null && button.worldBound.width > 0)
                 {
                     var b = Root.WorldToLocal(button.worldBound);

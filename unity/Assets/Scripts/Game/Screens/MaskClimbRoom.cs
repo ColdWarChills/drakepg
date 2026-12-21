@@ -9,12 +9,16 @@ using static Drakepg.ClimbMask;
 namespace Drakepg
 {
     /// <summary>
-    /// Between climbs: the foot of the tower, on the climb's paper, brushed in round the hero as he arrives. The six masks
-    /// stand on their own stands about the square (a mask not won yet is a pencil drawing with who gives it); the three
-    /// worn float by the hero, where the all-around fight has them. Click a stand or a worn mask for its card (its four
-    /// levels, Wear or Take off); the mask flies over. The tower carries the three climbs as banners: pick one and the
-    /// place takes its ink; its door starts the climb once three masks are worn. Esc: the card shut, then the title.
-    /// Stage and paper: Fx/MaskClimbRoomPaper.cs; the masks: Fx/MaskClimbRoomMasks.cs.
+    /// Between climbs: the foot of the tower, on the climb's paper, brushed in from the middle. The worn three stand in a
+    /// row on three low drums in the middle, exactly where the fight's row starts (worn[2], worn[1], worn[0] left to right),
+    /// the masks hit first marked; drag one onto another place, or the swap button between two, to change the order. The
+    /// other masks stand on their own stands about the square: one not owned is a pencil drawing with its price (ink) or
+    /// the pennant of the climb that gives it. Click a mask for its card (what it does, its best group size, its mastery,
+    /// Buy, Wear or Take off); Wear with the row full lights the three places: click the one it takes. The fire in front
+    /// of the row keeps the four upgrades of every climb. The tower carries the three climbs as banners; its door starts
+    /// the climb once three masks are worn. Esc: the place pick, then the card, then the title.
+    /// Stage and paper: Fx/MaskClimbRoomPaper.cs; the masks: Fx/MaskClimbRoomMasks.cs; the row: Fx/MaskClimbRoomRow.cs;
+    /// the card and the stands' tags: Fx/MaskClimbRoomCard.cs; ink, fire and depths: Fx/MaskClimbRoomGrowth.cs.
     /// </summary>
     public sealed partial class MaskClimbRoom : GameScreen
     {
@@ -23,15 +27,16 @@ namespace Drakepg
         static ClimbProgress P => ClimbStore.Progress;
 
         int tier;
-        readonly List<int> worn = new List<int>();
+        // The row's three places, by worn index (0 nearest the monsters from the right); -1 an empty place.
+        readonly int[] slots = { -1, -1, -1 };
         int shown = -1, hover = -1;
+        // A mask on its way into the full row: the three places light up until one is clicked.
+        int placing = -1;
         float brushAt = 999;
-        Figure hero;
-        SpriteRenderer heroShadow;
 
         // Words and hit areas on the place.
-        readonly Label[] standNames = new Label[Kinds], standNotes = new Label[Kinds];
-        readonly VisualElement[] standHits = new VisualElement[Kinds], wornHits = new VisualElement[3];
+        readonly Label[] standNames = new Label[Kinds];
+        readonly VisualElement[] standHits = new VisualElement[Kinds];
         readonly Banner[] banners = new Banner[3];
         readonly float[] bannerAlpha = { 1, 1, 1 };
         ClimbBox plaque;
@@ -46,32 +51,20 @@ namespace Drakepg
             ClimbMusic.Prepare();
             var last = ClimbStore.LastSetup;
             tier = Mathf.Clamp(last.Tier, 1, P.Open);
-            worn.AddRange(last.Worn);
-            MaskClimbScreen.RingOnScreen(out heroFeet, out heroHeight, out wornAt, out wornSide);
-            // A click on bare ground puts the card away.
+            for (int i = 0; i < 3; i++) slots[i] = last.Worn != null && i < last.Worn.Length ? last.Worn[i] : -1;
+            MaskClimbScreen.RingOnScreen(out rowFeet, out wornAt, out wornSide);
+            // A click on bare ground puts the card (or the place pick) away.
             var ground = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear, blocksClicks: true);
-            Click(ground, CloseCard);
+            Click(ground, () => { if (placing >= 0) CancelPlacing(); else CloseCard(); });
             MakeSheet();
-            MakeHero();
             MakeStands();
             StandWords();
+            MakeRow();
             Tower();
             Corners();
             MakeGrowth();
             MakeRoomLesson();
             Refresh();
-        }
-
-        void MakeHero()
-        {
-            var (fig, _) = MaskClimbScreen.ClimbHero(World, OpeningRun.NewMage(), heroFeet.x, MaskClimbScreen.FigureLight);
-            hero = fig;
-            float top = Mathf.Max(1, hero.TopY);
-            // The fight sizes him to 221 stage px and shows him at the all-around view's zoom.
-            hero.SetScale(Mathf.Min(1, 221 / top) * heroHeight / 221);
-            hero.SetFeet(heroFeet.x, heroFeet.y);
-            heroShadow = Fx.Image(World, Fx.Tex.Soft, heroFeet.x, heroFeet.y - 2, 0x000000, .4f, 1, false, Design.Depth(heroFeet.y) - 40);
-            Stretch(heroShadow, 110, 22);
         }
 
         void Click(VisualElement target, Action action)
@@ -94,6 +87,12 @@ namespace Drakepg
             return l;
         }
 
+        // --- The worn row: the places ---
+
+        int SlotOf(int kind) => kind < 0 ? -1 : Array.IndexOf(slots, kind);
+        int WornCount => (slots[0] >= 0 ? 1 : 0) + (slots[1] >= 0 ? 1 : 0) + (slots[2] >= 0 ? 1 : 0);
+        bool Worn(int kind) => SlotOf(kind) >= 0;
+
         // --- The stands' words and hit areas ---
 
         void StandWords()
@@ -110,18 +109,8 @@ namespace Drakepg
                 Click(hit, () => OpenCard(kind));
                 var name = standNames[k] = Words(Root, s.Top.x, top - 4, Names[k], 18, Design.Hex(Darks[k]), true, .5f, 1);
                 Fonts.Heavy(name);
-                standNotes[k] = Words(Root, s.Feet.x, s.Feet.y + 7, "", 15, Graphite, true, .5f, 0);
             }
-            for (int i = 0; i < 3; i++)
-            {
-                int slot = i;
-                float side = wornSide * 1.15f;
-                var hit = wornHits[i] = Ui.Rect(Root, wornAt[i].x - side * .5f, wornAt[i].y - side * .5f, side, side, Color.clear);
-                hit.name = "room-worn-" + i;
-                hit.RegisterCallback<PointerEnterEvent>(_ => { if (slot < worn.Count) hover = worn[slot]; });
-                hit.RegisterCallback<PointerLeaveEvent>(_ => { if (slot < worn.Count && hover == worn[slot]) hover = -1; });
-                Click(hit, () => { if (slot < worn.Count) OpenCard(worn[slot]); });
-            }
+            MakeTags();
         }
 
         // --- The tower: three banners for the three climbs, and its door ---
@@ -146,7 +135,7 @@ namespace Drakepg
                 style.transformOrigin = new TransformOrigin(Length.Percent(60), 0);
                 parent.Add(this);
                 generateVisualContent += Draw;
-                Numeral = Ui.Text(this, 24, 42, t == 1 ? "I" : t == 2 ? "II" : "III", 26, Cream, false, .5f, .5f);
+                Numeral = Ui.Text(this, 24, 42, Numerals[t - 1], 26, Cream, false, .5f, .5f);
                 Fonts.Title(Numeral);
                 Boss = Ui.Text(this, 122, 32, ClimbStore.BossName(t), 18, Cream, false, .5f, .5f);
                 Fonts.Title(Boss);
@@ -194,6 +183,8 @@ namespace Drakepg
             }
         }
 
+        static readonly string[] Numerals = { "I", "II", "III" };
+
         // Climb 1 lowest, climb 3 highest, each a step nearer the tower: its three levels.
         static readonly float[] BannerTop = { 206, 116, 26 }, BannerX = { 790, 797, 804 };
 
@@ -231,7 +222,6 @@ namespace Drakepg
             box.name = "box";
             titleWord = Ui.Text(title, 44, 17, "Title", 17, Graphite, true, .5f, .5f);
             Click(title, ToTitle);
-            // Under the Title button: the front-left corner is Fang's stand and its note.
             // A test link: the editor and a build started with -dev only (ClimbDev).
             if (!ClimbDev.On) return;
             testLink = Ui.Text(Root, 22, 72, "Open everything (test)", 13, Graphite, false, 0, .5f);
@@ -262,9 +252,9 @@ namespace Drakepg
             (titleWord.parent.Q("box") as ClimbBox)?.Set(new Color(Cream.r, Cream.g, Cream.b, .85f), new Color(ink.r, ink.g, ink.b, .7f), 1.5f);
             if (testLink != null) testLink.style.color = ink;
             if (depthLink != null) depthLink.style.color = ink;
-            for (int k = 0; k < Kinds; k++) standNotes[k].style.color = Color.Lerp(ink, Graphite, .35f);
             plaqueNote.style.color = ink;
             PaintPlaque();
+            PaintRow();
             if (inkBox != null) RefreshInk();
         }
 
@@ -280,19 +270,53 @@ namespace Drakepg
             Refresh();
         }
 
+        /// <summary>Wear or take off (the card's button): an owned mask goes into the first empty place; with the row
+        /// full, the three places light up for him to pick the one it takes.</summary>
         public void Toggle(int kind)
         {
             if (!P.Owns(kind)) { Sfx.Play("denied"); return; }
-            if (worn.Contains(kind)) worn.Remove(kind);
-            else if (worn.Count < 3) worn.Add(kind);
-            else
-            {
-                // A fourth is refused: the worn three shake and the card's button says why.
-                Sfx.Play("denied");
-                foreach (int k in worn) { figs[k].Pop = 0; figs[k].PopSpeed = -2.5f; }
-                if (card != null) Nudge(card);
-                return;
-            }
+            int at = SlotOf(kind);
+            if (at >= 0) { slots[at] = -1; placing = -1; Moved(); return; }
+            int free = Array.IndexOf(slots, -1);
+            if (free >= 0) { PutAt(kind, free); return; }
+            if (placing == kind) { CancelPlacing(); return; }
+            // The row is full: the places light up; a click on one puts it there.
+            placing = kind;
+            Sfx.Play("click");
+            figs[kind].Pop = 0;
+            figs[kind].PopSpeed = 3;
+            Refresh();
+        }
+
+        /// <summary>`kind` into place `slot`: a mask already there goes back to its stand; one already worn swaps.</summary>
+        public void PutAt(int kind, int slot)
+        {
+            if (kind < 0 || slot < 0 || slot > 2 || !P.Owns(kind)) { Sfx.Play("denied"); return; }
+            int from = SlotOf(kind);
+            if (from == slot) { placing = -1; Refresh(); return; }
+            if (from >= 0) slots[from] = slots[slot];
+            slots[slot] = kind;
+            placing = -1;
+            Moved();
+        }
+
+        /// <summary>Two places trade masks (either may be empty).</summary>
+        public void Swap(int a, int b)
+        {
+            if (a == b || a < 0 || b < 0 || a > 2 || b > 2) return;
+            (slots[a], slots[b]) = (slots[b], slots[a]);
+            Moved();
+        }
+
+        void CancelPlacing()
+        {
+            if (placing < 0) return;
+            placing = -1;
+            Refresh();
+        }
+
+        void Moved()
+        {
             Sfx.Play("swish", 1.1f);
             Retarget();
             Refresh();
@@ -309,8 +333,9 @@ namespace Drakepg
         void Climb()
         {
             if (!InputEnabled) return;
-            var setup = ClimbStore.Lessoned(P.Setup(tier, worn.ToArray(), DepthPicked(tier)));
-            if (worn.Count != 3 || !P.Allowed(setup)) { Sfx.Play("denied"); plaqueNudge = 1; return; }
+            if (WornCount != 3) { Sfx.Play("denied"); plaqueNudge = 1; return; }
+            var setup = ClimbStore.Lessoned(P.Setup(tier, (int[])slots.Clone(), DepthPicked(tier)));
+            if (!P.Allowed(setup)) { Sfx.Play("denied"); plaqueNudge = 1; return; }
             ClimbStore.Remember(setup);
             Sfx.Play("swish");
             InputEnabled = false;
@@ -325,14 +350,11 @@ namespace Drakepg
         void Refresh()
         {
             if (tier > P.Open) tier = P.Open;
-            if (worn.RemoveAll(k => !P.Owns(k)) > 0) Retarget();
-            for (int k = 0; k < Kinds; k++)
-            {
-                bool owned = P.Owns(k), on = worn.Contains(k);
-                int price = P.MaskPrice(k);
-                standNotes[k].text = owned ? "" : PrizeTier(k) > 0 ? "Beat " + ClimbStore.BossName(PrizeTier(k)) : price > 0 ? $"Buy · {price} ink" : "Not won yet";
-                standNames[k].text = on ? Names[k] + "  ·  worn" : Names[k];
-            }
+            bool lost = false;
+            for (int i = 0; i < 3; i++) if (slots[i] >= 0 && !P.Owns(slots[i])) { slots[i] = -1; lost = true; }
+            if (lost) Retarget();
+            if (placing >= 0 && (!P.Owns(placing) || Worn(placing))) placing = -1;
+            for (int k = 0; k < Kinds; k++) standNames[k].text = Names[k];
             for (int i = 0; i < 3; i++)
             {
                 int t = i + 1;
@@ -356,128 +378,39 @@ namespace Drakepg
                 }
                 b.style.scale = new Scale(Vector3.one * (on ? 1.06f : 1));
             }
-            int missing = 3 - worn.Count;
+            int missing = 3 - WornCount;
             plaqueNote.text = missing > 0 ? (missing == 1 ? "Wear 1 more mask" : $"Wear {missing} more masks") : "";
             PaintPlaque();
             RefreshInk();
             RefreshSteppers();
+            RefreshTags();
+            RefreshRow();
             if (card != null) ShowCard(shown);
         }
 
         void PaintPlaque()
         {
             if (plaque == null) return;
-            bool ready = worn.Count == 3;
+            bool ready = WornCount == 3;
             var ink = inkNow.Ink;
             var fill = ready ? (plaqueHover ? Color.Lerp(inkNow.Accent, Color.black, .2f) : inkNow.Accent) : new Color(Cream.r, Cream.g, Cream.b, .7f);
             plaque.Set(fill, ready ? ink : Graphite, ready ? 2.5f : 1.5f);
             plaqueWord.style.color = ready ? Cream : new Color(Graphite.r, Graphite.g, Graphite.b, .6f);
         }
 
-        /// <summary>The climb whose first win gives this mask (the starters: 0).</summary>
+        /// <summary>The climb whose first win gives this mask (the bought ones and the starters: 0).</summary>
         static int PrizeTier(int kind) => Array.IndexOf(ClimbBook.Prize, kind) + 1;
-
-        // --- The inspect card ---
-
-        void CloseCard()
-        {
-            card?.RemoveFromHierarchy();
-            card = null;
-            shown = -1;
-        }
-
-        /// <summary>A click on a stand, a worn mask or the camp: its card, with a page turn when it is a new one.</summary>
-        void OpenCard(int kind)
-        {
-            if (kind != shown) Sfx.Once("page");
-            ShowCard(kind);
-        }
-
-        void ShowCard(int kind)
-        {
-            card?.RemoveFromHierarchy();
-            card = null;
-            shown = kind;
-            if (kind == CampCard) { ShowCamp(); return; }
-            if (kind < 0) return;
-            bool owned = P.Owns(kind), on = worn.Contains(kind);
-            int price = P.MaskPrice(kind);
-            float mastery = MasteryHeight(kind);
-            const float W = 400, Pad = 22, WordsW = 300;
-            float y = 150;
-            var tops = new float[4];
-            for (int i = 0; i < 4; i++)
-            {
-                tops[i] = y;
-                int lines = Mathf.CeilToInt(ClimbBook.LevelWords[kind, i].Length / 44f);
-                y += 24 + lines * 18 + 10;
-            }
-            float h = y + mastery + (owned || price > 0 ? 62 : 8);
-            Vector2 at = on ? wornAt[worn.IndexOf(kind)] : stands[kind].Top;
-            // Never over the hero and his three masks: a card from the right of him goes right of that band, any
-            // other left of it (over its own group, which the card's picture stands in for).
-            float leftmost = Mathf.Min(wornAt[0].x, Mathf.Min(wornAt[1].x, wornAt[2].x));
-            float rightmost = Mathf.Max(wornAt[0].x, Mathf.Max(wornAt[1].x, wornAt[2].x));
-            float left = at.x > heroFeet.x + 1 ? rightmost + wornSide * .5f + 18 : leftmost - wornSide * .5f - 18 - W;
-            left = Mathf.Clamp(left, 14, 1280 - W - 14);
-            float top = Mathf.Clamp(at.y - 90, 14, 720 - h - 14);
-            card = Ui.Rect(Root, left, top, W, h, Color.clear);
-            card.name = "room-card";
-            card.pickingMode = PickingMode.Position;
-            card.RegisterCallback<PointerDownEvent>(e => e.StopPropagation());
-            var ink = inkNow.Ink;
-            new ClimbBox(card, 5, 6, W, h, 14).Set(new Color(ink.r, ink.g, ink.b, .16f), Color.clear, 0);
-            new ClimbBox(card, 0, 0, W, h, 14).Set(Cream, new Color(ink.r, ink.g, ink.b, .8f), 2);
-            var face = new ClimbMask(card, 62, 60, 86, kind);
-            if (!owned) face.style.opacity = .35f;
-            var name = Ui.Text(card, 116, 44, Names[kind], 32, Design.Hex(Darks[kind]), false, 0, .5f);
-            Fonts.Title(name);
-            string state = !owned ? (PrizeTier(kind) > 0 ? "Beat " + ClimbStore.BossName(PrizeTier(kind)) + " to win it" : price > 0 ? "Buy it with ink" : "Not won in a climb yet")
-                : on ? (worn.IndexOf(kind) == 0 ? "Worn  ·  first, it opens the row" : "Worn")
-                : "On its stand";
-            Ui.Text(card, 117, 80, state, 15, owned ? ink : Graphite, true, 0, .5f);
-            // What it is for: the fight's own chip (its colour, its job's glyph, its best group size), the job's name and
-            // one plain line.
-            float chipW = ClimbGlyphs.JobChipWidth("x" + MaskClimb.BestOf[kind], 24);
-            ClimbGlyphs.JobChip(card, Pad, 105, kind, "x" + MaskClimb.BestOf[kind], 24, owned ? 1 : .5f);
-            Ui.Text(card, Pad + chipW + 10, 117, ClimbBook.JobName(MaskClimb.JobOf[kind]) + "  ·  " + ClimbBook.BestWords(kind), 14,
-                Color.Lerp(ink, Graphite, .3f), false, 0, .5f, W - Pad * 2 - chipW - 10);
-            for (int i = 0; i < 4; i++)
-            {
-                var badge = new ClimbBox(card, Pad, tops[i] + 1, 34, 20, 6);
-                badge.Set(Design.Hex(Darks[kind], owned ? 1 : .45f), Color.clear, 0);
-                Ui.Text(badge, 17, 10, "Lv " + (i + 1), 12, Cream, true, .5f, .5f);
-                Ui.Text(card, 66, tops[i], ClimbBook.LevelNames[kind, i], 17, ink, true, 0, 0);
-                Ui.Text(card, 66, tops[i] + 22, ClimbBook.LevelWords[kind, i], 14, Color.Lerp(ink, Graphite, .45f), false, 0, 0, WordsW);
-            }
-            if (owned) MasteryRows(card, kind, y, W);
-            if (!owned && price > 0)
-                PriceButton(card, W * .5f - 100, h - 54, 200, 40, price, Design.Hex(Darks[kind]), "Buy", "room-card-buy", () => ClimbStore.BuyMask(kind));
-            if (owned)
-            {
-                bool full = !on && worn.Count >= 3;
-                var button = Ui.Rect(card, W * .5f - 100, h - 54, 200, 40, Color.clear);
-                button.name = "room-card-action";
-                var box = new ClimbBox(button, 0, 0, 200, 40, 9);
-                var dark = Design.Hex(Darks[kind]);
-                box.Set(full ? new Color(Cream.r, Cream.g, Cream.b, 0) : dark, full ? Graphite : ink, full ? 1.5f : 2);
-                var word = Ui.Text(button, 100, 20, on ? "Take off" : full ? "Take one off first" : "Wear", full ? 15 : 19, full ? Graphite : Cream, true, .5f, .5f);
-                Click(button, () => Toggle(kind));
-                button.RegisterCallback<PointerEnterEvent>(_ => { if (!full) box.Set(Color.Lerp(dark, Color.black, .25f), ink, 2); });
-                button.RegisterCallback<PointerLeaveEvent>(_ => { if (!full) box.Set(dark, ink, 2); });
-            }
-        }
 
         // --- Every frame ---
 
         float StandDue(int k)
         {
             if (!brushed) return 999;
-            float d = (stands[k].Feet - heroFeet).magnitude;
+            float d = (stands[k].Feet - rowFeet).magnitude;
             return brushAt + .35f + d / 900f;
         }
 
-        float HeroDue => brushed ? brushAt + .12f : 999;
+        float RowDue => brushed ? brushAt + .12f : 999;
         float TowerDue => brushed ? brushAt + 1.0f : 999;
 
         public override void Tick(float dt)
@@ -486,6 +419,7 @@ namespace Drakepg
             if (stands[0] == null) return;
             StepMasks(dt);
             StepWords(dt);
+            StepRow(dt);
             StepCamp(dt);
             StepRoomLesson(dt);
             if (!InputEnabled) return;
@@ -493,7 +427,8 @@ namespace Drakepg
             if (keys == null) return;
             if (keys.escapeKey.wasPressedThisFrame)
             {
-                if (card != null) CloseCard();
+                if (placing >= 0) CancelPlacing();
+                else if (card != null) CloseCard();
                 else ToTitle();
             }
             else if (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame) Climb();
@@ -505,9 +440,8 @@ namespace Drakepg
             {
                 var s = stands[k];
                 standNames[k].style.opacity = s.Hover * s.Shown;
-                standNotes[k].style.opacity = s.Shown;
+                standTags[k].style.opacity = s.Shown;
             }
-            float tower = Mathf.Clamp01((clock - TowerDue) / .4f);
             for (int i = 0; i < 3; i++)
             {
                 var b = banners[i];
@@ -524,20 +458,19 @@ namespace Drakepg
             plaqueRoot.style.translate = new Translate(Mathf.Sin(plaqueNudge * 30) * 6 * plaqueNudge, 0);
             if (plaqueHover != lastPlaqueHover) { lastPlaqueHover = plaqueHover; PaintPlaque(); }
             if (inkT >= 1 && !inked) { inked = true; InkWords(); }
-            heroShadow.color = new Color(inkNow.Ink.r, inkNow.Ink.g, inkNow.Ink.b, .4f * Mathf.Clamp01((clock - HeroDue) / .3f));
         }
 
         bool lastPlaqueHover, inked;
 
-        /// <summary>Brush the place in round the hero: him, the square, each stand outward, then the tower.</summary>
+        /// <summary>Brush the place in from the row: its three drums, the square, each stand outward, then the tower.</summary>
         void BrushIn()
         {
             ClearSheet();
             brushAt = clock;
-            var c = new Vector2(heroFeet.x, heroFeet.y - 95);
-            Bloom(c, 205, .7f, 26, 0);
-            Add(0, heroFeet + new Vector2(0, -20), 170, 120, 0, 0, .15f, 1);
-            // The square in front of him, in long sweeps.
+            var c = new Vector2(rowFeet.x, rowFeet.y - 70);
+            Bloom(c, 190, .7f, 24, 0);
+            Sweep(new Vector2(rowFeet.x - 170, rowFeet.y - 30), new Vector2(rowFeet.x + 170, rowFeet.y - 26), 120, 0, .25f);
+            // The square in front of the row, in long sweeps.
             Sweep(new Vector2(470, 398), new Vector2(830, 410), 90, .22f, .32f);
             Sweep(new Vector2(840, 470), new Vector2(430, 480), 120, .32f, .36f);
             Sweep(new Vector2(500, 560), new Vector2(790, 540), 100, .45f, .3f);
@@ -551,7 +484,7 @@ namespace Drakepg
             // The tower, bottom to top, and the banners on their poles.
             float t0 = TowerDue - brushAt - .25f;
             Bloom(new Vector2(Door.center.x, 290), 140, .5f, 14, t0);
-            // The camp beside him, when he has one.
+            // The fire in front of the row, when he has one.
             if (HasInk) Bloom(CampFeet + new Vector2(0, -30), 92, .5f, 10, CampDue - brushAt - .25f);
             for (int i = 0; i < 4; i++)
             {
@@ -565,7 +498,20 @@ namespace Drakepg
         // --- For the driver ---
 
         public int Tier => tier;
-        public IReadOnlyList<int> Wearing => worn;
+        /// <summary>The masks worn, in place order (empty places left out).</summary>
+        public IReadOnlyList<int> Wearing
+        {
+            get
+            {
+                var l = new List<int>(3);
+                foreach (int k in slots) if (k >= 0) l.Add(k);
+                return l;
+            }
+        }
+        /// <summary>The row's three places (-1 empty).</summary>
+        public int[] Places => (int[])slots.Clone();
+        /// <summary>The mask waiting for its place in the full row (-1 none).</summary>
+        public int Placing => placing;
         /// <summary>Every brush stroke and flight has finished.</summary>
         public bool Settled
         {
@@ -582,13 +528,16 @@ namespace Drakepg
         public float BrushedFor => brushed ? clock - brushAt : -1;
         /// <summary>A won mask's ink fill on its first time in the room, 0 to 1 (-1 when it is not arriving).</summary>
         public float ArrivalInk(int kind) => figs[kind] != null && figs[kind].Arriving ? figs[kind].Ink : -1;
+        /// <summary>Where a mask is drawn now (design px) and its size: the driver checks the hand-over to the fight.</summary>
+        public Vector2 MaskNow(int kind) => figs[kind].At;
+        public float MaskSize(int kind) => figs[kind].Size;
 
         public void Pick(int t, params int[] masks)
         {
             tier = Mathf.Clamp(t, 1, P.Open);
             InkTo(tier);
-            worn.Clear();
-            worn.AddRange(masks);
+            for (int i = 0; i < 3; i++) slots[i] = masks != null && i < masks.Length ? masks[i] : -1;
+            placing = -1;
             Retarget();
             Refresh();
         }

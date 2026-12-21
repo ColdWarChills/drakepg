@@ -836,6 +836,119 @@ namespace Drakepg.EditorTools
         }
 
         /// <summary>
+        /// The masks room's row and its buying (2026-12-21), on a copy of `from` (a progress file, read only) in `folder`
+        /// with Storm taken away, at a fixed 60 fps: `1_room_rest.jpg`; Fang's card for sale (`2_forsale_card.jpg`); Fang
+        /// bought, then Wear with the row full (`3_place_pick.jpg`); Fang into the middle place; the two ends swapped; a
+        /// fire upgrade; then into a climb, comparing each worn mask's place and size on screen just before and after.
+        /// Leaves on the title.
+        /// </summary>
+        public static string RoomRow(string folder, string from)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(RoomRowLoop(folder, from));
+            return Status;
+        }
+
+        static IEnumerator RoomRowLoop(string folder, string from)
+        {
+            active=true;
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=ProgressFile(folder);
+            var log=new System.Text.StringBuilder();
+            void Save(string n) => File.WriteAllBytes(Path.Combine(folder,n+".jpg"),Grab(rt,buffer));
+            IEnumerator Until(Func<bool> done,int most) { for (int i=0;i<most && !done();i++) yield return new WaitForEndOfFrame(); }
+            var flags=BindingFlags.NonPublic|BindingFlags.Instance;
+            // A mask's centre and side in screen px, as drawn now (its face sprite's bounds through the game camera).
+            string OnScreen(Renderer r)
+            {
+                var cam=GameRoot.I.Camera;
+                var b=r.bounds;
+                Vector3 a=cam.WorldToScreenPoint(b.min), c=cam.WorldToScreenPoint(b.max);
+                return $"({(a.x+c.x)*.5f:0},{(a.y+c.y)*.5f:0}) {Mathf.Abs(c.x-a.x):0}px";
+            }
+            try
+            {
+                Time.captureFramerate=60;
+                File.Copy(from,file,true);
+                ClimbStore.Use(file);
+                var p=ClimbStore.Progress;
+                p.Owned.Remove(MaskClimb.Storm);
+                ClimbStore.Remember(ClimbStore.LastSetup);
+                var room=new MaskClimbRoom();
+                GameRoot.I.Go(room,0);
+                yield return Until(() => room.Settled,1200);
+                yield return Frames(20);
+                Save("1_room_rest");
+                log.Append($"rest: places {string.Join(",",room.Places)} ink {room.Ink}; ");
+                room.Show(MaskClimb.Fang);
+                yield return Frames(6);
+                Save("2_forsale_card");
+                int before=room.Ink;
+                bool bought=room.Buy(MaskClimb.Fang);
+                yield return Frames(50);
+                var count=room.Root.Q("room-ink")?.Query<Label>().First();
+                log.Append($"buy Fang {bought}: ink {before} -> {room.Ink}, the count shows {count?.text}; ");
+                room.Show(MaskClimb.Fang);
+                room.Toggle(MaskClimb.Fang);
+                yield return Frames(30);
+                Save("3_place_pick");
+                log.Append($"wear with row full: placing {room.Placing} places {string.Join(",",room.Places)}; ");
+                room.PutAt(MaskClimb.Fang,1);
+                yield return Frames(45);
+                log.Append($"into place 1: {string.Join(",",room.Places)}; ");
+                room.Swap(0,2);
+                yield return Frames(45);
+                log.Append($"swap 0,2: {string.Join(",",room.Places)}; ");
+                room.ShowCampCard();
+                yield return Frames(4);
+                before=room.Ink;
+                bool step=room.HeroStep(0);
+                yield return Frames(4);
+                log.Append($"fire step {step}: ink {before} -> {room.Ink}, slow {ClimbStore.Progress.Hero[0]}; ");
+                room.Hide();
+                yield return Frames(30);
+                var places=room.Places;
+                var figs=(Array)typeof(MaskClimbRoom).GetField("figs",flags).GetValue(room);
+                var roomAt=new string[3];
+                for (int i=0;i<3;i++)
+                {
+                    var m=figs.GetValue(places[i]);
+                    roomAt[i]=OnScreen((Renderer)m.GetType().GetField("Face").GetValue(m));
+                }
+                room.Start();
+                yield return Until(() => GameRoot.I.Screen is MaskClimbScreen,600);
+                var fight=GameRoot.I.Screen as MaskClimbScreen;
+                yield return Frames(3);
+                if (fight!=null)
+                {
+                    var masks=(Array)typeof(MaskClimbScreen).GetField("masks",flags).GetValue(fight);
+                    for (int i=0;i<3;i++)
+                    {
+                        var m=masks.GetValue(fight.Run.Worn[i]);
+                        log.Append($"slot {i} ({fight.Run.Worn[i]}): room {roomAt[i]} fight {OnScreen((Renderer)m.GetType().GetField("Face").GetValue(m))}; ");
+                    }
+                    log.Append($"fight view {fight.ViewIndex}; ");
+                }
+                else log.Append("no climb started; ");
+                GameRoot.I.Go(new TitleScreen(),0);
+                yield return Frames(10);
+                Status="RoomRow: "+log;
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                if (!(GameRoot.I.Screen is TitleScreen)) GameRoot.I.Go(new TitleScreen(),0);
+                ClimbStore.Use(null);
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+            }
+        }
+
+        /// <summary>
         /// The paper HUD and the climb's title, on a test progress file at a fixed 60 fps: the room on a fresh file (does
         /// it settle), `title.jpg`, `row_ten.jpg` (all ten tiles), `fight_row.jpg` (a single, a pair and a triple put in
         /// the row, the triple under the pointer) and `fight_row_dark.jpg` (the same with F5 off). Leaves on the title.

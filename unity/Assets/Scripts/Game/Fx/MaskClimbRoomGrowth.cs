@@ -6,15 +6,16 @@ using static Drakepg.ClimbMask;
 
 namespace Drakepg
 {
-    // What grows between climbs, in the room: the ink count by the Title button, prices on the masks' cards, the hero's
-    // camp beside him (its card: four things, three steps each) and a depth picker beside each won climb's banner.
-    // Everything is bought on the thing itself; nothing shows before it first matters (the count and the camp with the
-    // first ink, a banner's depth after its first win).
+    // What grows between climbs, in the room: the ink count by the Title button (it counts down when ink is spent), prices
+    // on the stands and the masks' cards, the camp's fire in front of the row (its card: four upgrades for every climb,
+    // three steps each) and a depth picker beside each won climb's banner. Everything is bought on the thing itself;
+    // nothing shows before it first matters (the count and the fire with the first ink, a banner's depth after its first
+    // win).
     public sealed partial class MaskClimbRoom
     {
         const int CampCard = -2;
-        // The camp's feet (its middle, at the ground), right of the hero and in front of his right mask.
-        static readonly Vector2 CampFeet = new Vector2(756, 430);
+        // The camp's feet (its middle, at the ground): in front of the row, right of its right drum.
+        static readonly Vector2 CampFeet = new Vector2(826, 446);
         const float CampW = 120, CampH = 70;
 
         VisualElement inkBox, campHit;
@@ -75,7 +76,7 @@ namespace Drakepg
             campHit.RegisterCallback<PointerEnterEvent>(_ => hover = CampCard);
             campHit.RegisterCallback<PointerLeaveEvent>(_ => { if (hover == CampCard) hover = -1; });
             Click(campHit, () => { if (HasInk) OpenCard(CampCard); });
-            campName = Words(Root, CampFeet.x + 10, CampFeet.y + 6, "Camp", 18, Graphite, true, .5f, 0);
+            campName = Words(Root, CampFeet.x + 10, CampFeet.y + 6, "Upgrades", 18, Graphite, true, .5f, 0);
             Fonts.Heavy(campName);
         }
 
@@ -209,9 +210,21 @@ namespace Drakepg
             inkBox.style.display = HasInk ? DisplayStyle.Flex : DisplayStyle.None;
             if (shownInk != P.Ink)
             {
-                if (shownInk >= 0) Pop(inkBox);
-                shownInk = P.Ink;
-                inkWord.text = P.Ink.ToString();
+                int from = shownInk, to = P.Ink;
+                shownInk = to;
+                if (from >= 0 && to < from)
+                {
+                    // Spent: the count runs down to what is left, and what was paid floats off the pot.
+                    Pop(inkBox);
+                    Anim.Float(0, 1, .55f, u => inkWord.text = Mathf.RoundToInt(Mathf.Lerp(from, to, u)).ToString(), Ease.CubicOut);
+                    var paid = Ui.FloatText(176, 62, "-" + (from - to), Design.Hex(0xb8321e), 26, jitterX: 0);
+                    if (paid != null) paid.style.unityTextOutlineColor = Cream;
+                }
+                else
+                {
+                    if (from >= 0) Pop(inkBox);
+                    inkWord.text = to.ToString();
+                }
             }
             var ink = inkNow.Ink;
             inkFrame.Set(new Color(Cream.r, Cream.g, Cream.b, .85f), new Color(ink.r, ink.g, ink.b, .7f), 1.5f);
@@ -265,52 +278,15 @@ namespace Drakepg
             return b;
         }
 
-        // --- On a mask's card: its price, or its mastery ---
-
-        /// <summary>Rows of mastery steps taken and the next one, for an owned mask; their height.</summary>
-        float MasteryHeight(int kind)
-        {
-            if (!P.Owns(kind)) return 0;
-            float h = 8;
-            int steps = P.Mastery[kind];
-            for (int s = 0; s < Mathf.Min(ClimbGrowth.Steps, steps + 1); s++) h += RowHeight(kind, s, s >= steps);
-            return h;
-        }
-
-        static float RowHeight(int kind, int step, bool next) =>
-            Mathf.Max(next ? 38 : 0, 6 + 17 * Mathf.CeilToInt(ClimbGrowth.MasteryWords(kind, step).Length / (next ? 26f : 40f)));
-
-        void MasteryRows(VisualElement card, int kind, float y, float w)
-        {
-            int steps = P.Mastery[kind];
-            var ink = inkNow.Ink;
-            var dark = Design.Hex(Darks[kind]);
-            // A thin rule above, so the steps read as their own part of the card.
-            Ui.Rect(card, 22, y, w - 44, 1.5f, new Color(ink.r, ink.g, ink.b, .25f));
-            y += 8;
-            for (int s = 0; s < Mathf.Min(ClimbGrowth.Steps, steps + 1); s++)
-            {
-                bool taken = s < steps;
-                float h = RowHeight(kind, s, !taken);
-                // A diamond per step: filled when taken.
-                var pip = new ClimbBox(card, 32, y + 3, 12, 12, 2);
-                pip.style.rotate = new Rotate(new Angle(45, AngleUnit.Degree));
-                pip.Set(taken ? dark : Color.clear, taken ? dark : new Color(ink.r, ink.g, ink.b, .7f), 1.5f);
-                Ui.Text(card, 66, y, ClimbGrowth.MasteryWords(kind, s), 15, taken ? ink : Color.Lerp(ink, Graphite, .5f), taken, 0, 0, taken ? 310 : w - 22 - 96 - 66 - 10);
-                if (!taken)
-                    PriceButton(card, w - 22 - 96, y - 3, 96, 26, P.MasteryPrice(kind), dark, null, "room-master", () => ClimbStore.Master(kind));
-                y += h;
-            }
-        }
-
         // --- The camp's card: the hero's four things, three steps each ---
 
         void ShowCamp()
         {
-            const float W = 420, Pad = 22, RowH = 70;
-            float h = 96 + RowH * ClimbGrowth.Things + 6;
-            float left = Mathf.Max(wornAt[0].x, Mathf.Max(wornAt[1].x, wornAt[2].x)) + wornSide * .5f + 18;
-            float top = Mathf.Clamp(CampFeet.y - 260, 14, 720 - h - 14);
+            const float W = 360, Pad = 20, RowH = 48, Top = 66;
+            float h = Top + RowH * ClimbGrowth.Things + 8;
+            // Right of the fire, clear of the row and the fire itself.
+            float left = Mathf.Min(CampFeet.x + CampW * .5f + 14, 1280 - W - 14);
+            float top = Mathf.Clamp(CampFeet.y - 250, 14, 720 - h - 14);
             card = Ui.Rect(Root, left, top, W, h, Color.clear);
             card.name = "room-card";
             card.pickingMode = PickingMode.Position;
@@ -318,29 +294,32 @@ namespace Drakepg
             var ink = inkNow.Ink;
             new ClimbBox(card, 5, 6, W, h, 14).Set(new Color(ink.r, ink.g, ink.b, .16f), Color.clear, 0);
             new ClimbBox(card, 0, 0, W, h, 14).Set(Cream, new Color(ink.r, ink.g, ink.b, .8f), 2);
-            var title = Ui.Text(card, Pad, 40, "Camp", 32, ink, false, 0, .5f);
+            var title = Ui.Text(card, Pad, 36, "Upgrades", 30, ink, false, 0, .5f);
             Fonts.Title(title);
-            Ui.Text(card, Pad + 1, 74, "For the hero himself, kept for every climb.", 15, Color.Lerp(ink, Graphite, .3f), true, 0, .5f);
             var fire = Design.Hex(0xb5532c);
             for (int i = 0; i < ClimbGrowth.Things; i++)
             {
                 int thing = i, steps = P.Hero[i];
-                float y = 96 + RowH * i;
+                float y = Top + RowH * i;
                 Ui.Rect(card, Pad, y, W - 2 * Pad, 1.5f, new Color(ink.r, ink.g, ink.b, .2f));
-                Ui.Text(card, Pad, y + 18, ClimbGrowth.HeroNames[i], 18, ink, true, 0, .5f);
+                // The row: its name and its three steps; what it does now and next on hover.
+                var row = Ui.Rect(card, Pad, y + 2, W - 2 * Pad - 104, RowH - 4, Color.clear);
+                row.name = "room-hero-row-" + i;
+                Ui.Text(row, 0, 22, ClimbGrowth.HeroNames[i], 17, ink, true, 0, .5f);
                 for (int s = 0; s < ClimbGrowth.Steps; s++)
                 {
-                    var pip = new ClimbBox(card, Pad + 150 + s * 20, y + 12, 12, 12, 2);
+                    var pip = new ClimbBox(row, 140 + s * 20, 16, 12, 12, 2);
                     pip.style.rotate = new Rotate(new Angle(45, AngleUnit.Degree));
                     pip.Set(s < steps ? fire : Color.clear, s < steps ? fire : new Color(ink.r, ink.g, ink.b, .7f), 1.5f);
                 }
-                // Now, and what the next step makes it.
                 string now = ClimbGrowth.HeroWords(i, steps);
-                string next = steps < ClimbGrowth.Steps ? "Next: " + ClimbGrowth.HeroWords(i, steps + 1) : now;
-                Ui.Text(card, Pad, y + 46, next, 14, Color.Lerp(ink, Graphite, .45f), false, 0, .5f, W - 2 * Pad - 110);
+                Tooltip.Attach(row, ClimbGrowth.HeroNames[i], steps < ClimbGrowth.Steps ? now + "\nNext: " + ClimbGrowth.HeroWords(i, steps + 1) : now);
                 if (steps < ClimbGrowth.Steps)
-                    PriceButton(card, W - Pad - 96, y + 6, 96, 30, P.HeroPrice(i), fire, null, "room-hero-" + i, () => ClimbStore.HeroStep(thing));
-                else Ui.Text(card, W - Pad, y + 21, "All three", 14, ink, true, 1, .5f);
+                {
+                    var b = PriceButton(card, W - Pad - 96, y + 9, 96, 30, P.HeroPrice(i), fire, null, "room-hero-" + i, () => ClimbStore.HeroStep(thing));
+                    Tooltip.Attach(b, "Next", ClimbGrowth.HeroWords(i, steps + 1));
+                }
+                else Ui.Text(card, W - Pad, y + 24, "All three", 14, ink, true, 1, .5f);
             }
         }
 
