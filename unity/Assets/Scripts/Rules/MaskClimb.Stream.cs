@@ -24,7 +24,8 @@ namespace Drakepg.Rules
         // the third; the views stand each place at its own depth besides (MaskClimbViews.cs, Placed).
         public const float PlaceGap = 110, WaitBack = 110, WaitGap = 118;
         // The least time between two swings landing: about a second, so each can be read and answered. The bot's sweep (0.3, 0.6, 0.9 s) found 0.9 kept the load nearest the queue's, all-around most.
-        public static float SwingGap { get; internal set; } = .9f;
+        // 2026-12-21, Defend gone: 1.6 s, so fewer swings come at once and each can still be answered (the bots' sweep).
+        public static float SwingGap { get; internal set; } = 1.6f;
         /// <summary>The far end of the places at the masks: a monster standing nearer fights.</summary>
         public const float Reach = Front + (Places - 1) * PlaceGap;
         /// <summary>Where a monster with no place waits, and the line past which a thrown one gives its place up.</summary>

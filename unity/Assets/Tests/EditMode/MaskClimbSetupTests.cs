@@ -49,7 +49,7 @@ namespace Drakepg.Tests
             c.Play(2);
             for (int i = 0; i < 300; i++) c.Advance(.02f, false);
             Assert.AreEqual(rowAfter, string.Concat(c.Row.Select(t => t.Kind)));
-            Assert.AreEqual(76, c.Health);
+            Assert.AreEqual(MaxHealth - 26, c.Health);   // 76 of 102 while a mask held 34
         }
 
         [Test]

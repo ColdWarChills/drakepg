@@ -64,7 +64,7 @@ namespace Drakepg.Tests
         }
 
         // The Thornheart's swing on climb 1 at depth 1: 36, eased (MaskClimb.Ease.cs, 2026-12-21).
-        static int Hit36 => (int)System.Math.Round(36 * EaseBossHit);
+        static int Hit36 => (int)System.Math.Round(36 * BossScale[0] * EaseBossHit);
 
         [Test]
         public void TheThornheartChargesAndOnlyATripleTurnsIt()
@@ -149,14 +149,14 @@ namespace Drakepg.Tests
             Assert.IsNotNull(h, "the heavy landed");
             Assert.Greater(c.Pack.IndexOf(h), c.Pack.IndexOf(b), "behind the serpent");
             Assert.Greater(h.X, b.X);
-            Assert.AreEqual(HasteRate, b.Haste, "its swings come faster");
-            // Faster: a wind-up from nothing lands in Windup / HasteRate.
+            Assert.AreEqual(HasteRate * BossWind[1], b.Haste, 1e-4f, "its swings come faster");
+            // Faster: a wind-up from nothing lands in Windup / its rate.
             b.Winding = 0;
-            Assert.AreEqual(Windup / HasteRate, b.SwingIn, 1e-3f);
+            Assert.AreEqual(Windup / (HasteRate * BossWind[1]), b.SwingIn, 1e-3f);
             // The heavy falls: the serpent stands still a moment and swings as before; the heavy is not one of the count.
             h.Hp = 0;
             c.Advance(.02f, false);
-            Assert.AreEqual(1, b.Haste);
+            Assert.AreEqual(BossWind[1], b.Haste, 1e-4f, "back to its own rate");
             Assert.Greater(b.Stun, 0);
             Assert.AreEqual(kills, c.Kills);
             // The second call at a third.

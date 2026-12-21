@@ -62,7 +62,11 @@ namespace Drakepg.Rules
         // BossWind: the boss's own wind-up rate (the Stormcoil's haste on top). PlainHit and BossScale: how hard a plain
         // swing and the boss's swing land. Climb 1 at depth 1 is eased on top of these (MaskClimb.Ease.cs). Internal statics
         // so the bots can sweep them (ClimbStreamBot); the game never changes them.
-        internal static float[] PlainWind = { 1, 1, 1 }, BossWind = { 1, 1, 1 }, PlainHit = { 1, 1, 1 }, BossScale = { 1, 1, 1 };
+        // THE BALANCE AFTER DEFEND, in one list: these four, MaskFull and Mend (MaskClimb.cs), SwingGap
+        // (MaskClimb.Stream.cs), the climb-1 ease (MaskClimb.Ease.cs) and the hero's steps (ClimbGrowth.cs). Set with the
+        // bots (skilled, learner, masher; ClimbStreamBot.Grid) on 2026-12-21.
+        internal static float[] PlainWind = { .8f, .75f, .6f }, BossWind = { .7f, .6f, .5f },
+            PlainHit = { .7f, .4f, .38f }, BossScale = { .6f, .33f, .32f };
         /// <summary>The boss's wind-up rate in this climb.</summary>
         float BossRate => BossWind[Setup.Tier - 1];
 

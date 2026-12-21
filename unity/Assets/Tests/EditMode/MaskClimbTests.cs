@@ -410,7 +410,8 @@ namespace Drakepg.Tests
 
         // Pinned with the bots of 2026-12-19: the largest group every 200 ms, no block, no slow time. 2026-12-21: the swings
         // all go to the nearest standing mask (no more spread by monster), so seeds 3 and 8 break masks sooner and fall on
-        // floor 2 (were floor 3).
+        // floor 2 (were floor 3). The health is what is lost on floor 1 (pinned at 102 a climb; masks hold more since Defend
+        // left, so the loss is what is kept).
         [TestCase(1,2,64)]
         [TestCase(2,2,64)]
         [TestCase(3,2,64)]
@@ -446,7 +447,7 @@ namespace Drakepg.Tests
             }
             Assert.AreEqual(Phase.Lost,c.State);
             Assert.AreEqual(diesOn,c.Floor);
-            Assert.AreEqual(firstFloorHealth,afterFirst);
+            Assert.AreEqual(102-firstFloorHealth,MaxHealth-afterFirst);
         }
 
         [Test]

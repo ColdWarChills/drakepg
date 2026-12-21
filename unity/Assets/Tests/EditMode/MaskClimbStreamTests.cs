@@ -70,7 +70,8 @@ namespace Drakepg.Tests
             c.StartNow();
             c.Pack.Clear();
             for (int i = 0; i < 2; i++)
-                c.Pack.Add(new Foe { Id = i, Source = 1, X = Front + PlaceGap * i, Hp = 5000, Full = 5000, Speed = 300, Mass = 1 });
+                c.Pack.Add(new Foe { Id = i, Source = 1, X = Front + PlaceGap * i, Hp = 5000, Full = 5000, Speed = 300, Mass = 1,
+                    Haste = PlainWind[c.Setup.Tier - 1] });   // the climb's wind-up, as a spawned one has
             // Far past the edge: keeps the next wave away.
             c.Pack.Add(new Foe { Id = 9, Source = 1, X = Edge + 600, Hp = 5000, Full = 5000, Speed = 0, Mass = 1 });
             var swung = new HashSet<int>();
@@ -112,7 +113,7 @@ namespace Drakepg.Tests
                             if (ev.effect == Effect.Hurt || ev.effect == Effect.Warded) lands.Add(c.ClimbTime);
                         c.Events.Clear();
                     }
-                    Assert.Greater(lands.Count, 20, $"seed {seed} two-sided {two}: swings");
+                    Assert.Greater(lands.Count, 15, $"seed {seed} two-sided {two}: swings");   // 20 before SwingGap went to 1.6 s
                     for (int i = 1; i < lands.Count; i++)
                         Assert.GreaterOrEqual(lands[i] - lands[i - 1], SwingGap - .02,
                             $"seed {seed} two-sided {two}: swings {i - 1} and {i} at {lands[i - 1]:0.000} and {lands[i]:0.000}");

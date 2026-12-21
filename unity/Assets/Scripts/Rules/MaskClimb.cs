@@ -34,7 +34,7 @@ namespace Drakepg.Rules
         // Each mask has its own health (Stone half again: FullOf). Monsters hit the masks; a broken mask sends no blocks
         // until the next floor.
         // Settable only so the bots can sweep them (ClimbStreamBot); the game never changes them.
-        public static int MaskFull { get; internal set; } = 34;
+        public static int MaskFull { get; internal set; } = 44;   // 34 while Defend was in the climb
         public static int Mend { get; internal set; } = 10;
         public static int MaxHealth => 3*MaskFull;
         public readonly int[] Masks = new int[Kinds];
