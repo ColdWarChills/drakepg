@@ -35,6 +35,7 @@ namespace Drakepg
             {
                 loaded = true;
                 var file = Resources.Load<TextAsset>("DollMotion/doll");
+                LoadTrace.Note("DollMotion/doll", file != null);
                 if (file == null) loadWhy = "no moves file (Resources/DollMotion/doll.json; bake it with DollTest.Bake on the designer's PC)";
                 else
                 {

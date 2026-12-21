@@ -15,7 +15,12 @@ namespace Drakepg
         /// <summary>Width over height of every book picture.</summary>
         public const float Aspect = 324f / 440f;
 
-        public static Texture2D Texture(string key) => Resources.Load<Texture2D>("Books/book_" + key);
+        public static Texture2D Texture(string key)
+        {
+            var tex = Resources.Load<Texture2D>("Books/book_" + key);
+            LoadTrace.Note("Books/book_" + key, tex != null);
+            return tex;
+        }
 
         /// <summary>A picture element of height h at (x, y), showing `key` (a book id, or sealed / unfolding / open).</summary>
         static VisualElement Picture(VisualElement parent, float x, float y, float h, string key)

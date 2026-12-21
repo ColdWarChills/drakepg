@@ -1199,6 +1199,7 @@ namespace Drakepg
             {
                 if (flipbooks.TryGetValue(path, out var got) && got != null && got.Length > 0 && got[0] != null) return got;
                 var tex = Resources.Load<Texture2D>(path);
+                LoadTrace.Note(path, tex != null);
                 if (tex == null) return null;
                 int cw = tex.width / 8, ch = tex.height / 8;
                 var frames = new Sprite[64];

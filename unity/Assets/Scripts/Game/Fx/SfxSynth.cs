@@ -93,7 +93,12 @@ namespace Drakepg
         /// <summary>Finds a recorded file by its name under Resources/Sfx (crit, crit_2 ...), or null; each is looked up once. Tests swap it out.</summary>
         internal static Func<string, AudioClip> LoadFile = DefaultLoadFile;
 
-        internal static AudioClip DefaultLoadFile(string name) => Resources.Load<AudioClip>("Sfx/" + name);
+        internal static AudioClip DefaultLoadFile(string name)
+        {
+            var clip = Resources.Load<AudioClip>("Sfx/" + name);
+            LoadTrace.Note("Sfx/" + name, clip != null);
+            return clip;
+        }
 
         /// <summary>Forgets every looked-up sound (tests).</summary>
         internal static void ResetCache() => sounds.Clear();

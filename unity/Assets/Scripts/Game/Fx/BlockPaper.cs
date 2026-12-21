@@ -12,6 +12,7 @@ namespace Drakepg
         {
             if (books.TryGetValue(name, out var cells) && cells[0] != null) return cells;
             var tex = Resources.Load<Texture2D>("Fx/PaperImpact/" + name);
+            LoadTrace.Note("Fx/PaperImpact/" + name, tex != null);
             if (tex == null) return null;
             cells = new Sprite[16];
             int sz = tex.width / 4;

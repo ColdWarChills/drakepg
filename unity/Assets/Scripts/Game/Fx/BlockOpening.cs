@@ -51,6 +51,7 @@ namespace Drakepg
         {
             var stage = f.RunStage;
             var sprite = Resources.Load<Sprite>("Opening/" + stage.Art);
+            LoadTrace.Note("Opening/" + stage.Art, sprite != null);
             if (sprite == null)
             {
                 Debug.LogError("Missing opening landscape: " + stage.Art);

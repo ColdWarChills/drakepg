@@ -64,7 +64,12 @@ namespace Drakepg
         static readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
 
         /// <summary>A lab effect's shader by its file name (Resources/Fx/Lab/&lt;name&gt;.shader), null if there is none.</summary>
-        public static Shader ShaderOf(string name) => Resources.Load<Shader>(Folder + name);
+        public static Shader ShaderOf(string name)
+        {
+            var shader = Resources.Load<Shader>(Folder + name);
+            LoadTrace.Note(Folder + name, shader != null);
+            return shader;
+        }
 
         /// <summary>The shared material of a lab effect (per-panel values go in a property block), null if missing.</summary>
         public static Material MaterialOf(string name)

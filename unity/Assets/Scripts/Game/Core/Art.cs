@@ -25,7 +25,9 @@ namespace Drakepg
         public static bool Has(string key)
         {
             LoadIndex();
-            return key != null && keys.Contains(key);
+            bool has = key != null && keys.Contains(key);
+            if (key != null) LoadTrace.Note("Art/" + key, has);
+            return has;
         }
 
         public static Sprite Get(string key)

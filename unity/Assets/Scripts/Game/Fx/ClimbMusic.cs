@@ -72,6 +72,7 @@ namespace Drakepg
         static AudioClip Load(string name)
         {
             var clip = Resources.Load<AudioClip>("Music/" + name);
+            LoadTrace.Note("Music/" + name, clip != null);
             if (clip == null) { Debug.LogWarning("Music: no Resources/Music/" + name); return null; }
             if (clip.loadState == AudioDataLoadState.Unloaded) clip.LoadAudioData();
             return clip;

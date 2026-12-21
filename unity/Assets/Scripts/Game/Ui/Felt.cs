@@ -620,6 +620,7 @@ namespace Drakepg
             if (name == null) return false;
             if (!iconExists.TryGetValue(name, out var has))
                 iconExists[name] = has = Resources.Load<Texture2D>("UiIcons/" + name) != null;
+            LoadTrace.Note("UiIcons/" + name, has);
             return has;
         }
 
@@ -652,7 +653,10 @@ namespace Drakepg
             var e = new VisualElement { pickingMode = PickingMode.Ignore, name = "icon " + name };
             Ui.Place(e, x, y);
             Ui.Size(e, size, size);
-            var tex = Resources.Load<Texture2D>((light ? "UiIconsLight/" : "UiIcons/") + name) ?? Resources.Load<Texture2D>("UiIcons/" + name);
+            var first = Resources.Load<Texture2D>((light ? "UiIconsLight/" : "UiIcons/") + name);
+            LoadTrace.Note((light ? "UiIconsLight/" : "UiIcons/") + name, first != null);
+            var tex = first ?? Resources.Load<Texture2D>("UiIcons/" + name);
+            if (first == null && light) LoadTrace.Note("UiIcons/" + name, tex != null);
             if (tex != null) e.style.backgroundImage = new StyleBackground(tex);
             parent?.Add(e);
             return e;
@@ -666,7 +670,13 @@ namespace Drakepg
     public static class Fonts
     {
         static Font title, body, bold, heavy;
-        static Font Load(ref Font f, string name) => f != null ? f : f = Resources.Load<Font>("Fonts/" + name);
+        static Font Load(ref Font f, string name)
+        {
+            if (f != null) return f;
+            f = Resources.Load<Font>("Fonts/" + name);
+            LoadTrace.Note("Fonts/" + name, f != null);
+            return f;
+        }
 
         /// <summary>
         /// The title font, built once without the font's pair spacing: the spacing Unity reads from Alegreya ExtraBold
