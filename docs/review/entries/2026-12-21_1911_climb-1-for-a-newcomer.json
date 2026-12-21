@@ -1,0 +1,82 @@
+{
+  "id": "2026-12-21_1911_climb-1-for-a-newcomer",
+  "at": "2026-12-21T19:11:53",
+  "job": "mask-climb",
+  "kind": "balance",
+  "title": "Climb 1 for a newcomer",
+  "line": "A player who blocks only half the swings now wins climb 1 about 8 times in 10 with the starting masks (was 1 in 7); the 9 in 10 I aimed for was not reached, and climb 2 right after is still a wall for that player.",
+  "state": "built",
+  "table": {
+    "columns": [
+      "Test player",
+      "Masks worn",
+      "Won before",
+      "Wins now (one side / all around)"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-21_1911_climb-1-for-a-newcomer#blocks-half-the-swings-late-bow-fire-dea",
+        "cells": [
+          "Blocks half the swings, late",
+          "Bow, Fire, Dead (the starting three)",
+          "14%",
+          "77% / 84%"
+        ]
+      },
+      {
+        "id": "2026-12-21_1911_climb-1-for-a-newcomer#blocks-half-the-swings-late-frost-dead-s",
+        "cells": [
+          "Blocks half the swings, late",
+          "Frost, Dead, Shell",
+          "61%",
+          "89% / 86%"
+        ]
+      },
+      {
+        "id": "2026-12-21_1911_climb-1-for-a-newcomer#only-mashes-never-defends-bow-fire-dead",
+        "cells": [
+          "Only mashes, never defends",
+          "Bow, Fire, Dead (the starting three)",
+          "under 1%",
+          "49% / 56%"
+        ]
+      },
+      {
+        "id": "2026-12-21_1911_climb-1-for-a-newcomer#only-mashes-never-defends-frost-dead-she",
+        "cells": [
+          "Only mashes, never defends",
+          "Frost, Dead, Shell",
+          "16 to 24%",
+          "69% / 69%"
+        ]
+      },
+      {
+        "id": "2026-12-21_1911_climb-1-for-a-newcomer#skilled-blocks-everything-bow-fire-dead",
+        "cells": [
+          "Skilled (blocks everything)",
+          "Bow, Fire, Dead (the starting three)",
+          "98 to 99%",
+          "100%"
+        ]
+      },
+      {
+        "id": "2026-12-21_1911_climb-1-for-a-newcomer#blocks-half-the-swings-late-climb-2-noth",
+        "cells": [
+          "Blocks half the swings, late",
+          "Climb 2, nothing bought",
+          "2 of 160",
+          "2 of 160 (not changed)"
+        ]
+      },
+      {
+        "id": "2026-12-21_1911_climb-1-for-a-newcomer#blocks-half-the-swings-late-climb-1-one",
+        "cells": [
+          "Blocks half the swings, late",
+          "Climb 1 one step deeper, nothing bought",
+          "not measured",
+          "2%"
+        ]
+      }
+    ]
+  }
+}
