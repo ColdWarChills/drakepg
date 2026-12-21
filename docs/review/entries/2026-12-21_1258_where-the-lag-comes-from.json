@@ -1,0 +1,55 @@
+{
+  "id": "2026-12-21_1258_where-the-lag-comes-from",
+  "at": "2026-12-21T12:58:46",
+  "job": "mask-climb-lag",
+  "kind": "tests",
+  "title": "Where the lag comes from",
+  "line": "Most of it is Unity's editor: the built game runs even; two small holds of the game's own are gone, three first-use frames of 11 to 17 ms a climb are still there.",
+  "state": "built",
+  "table": {
+    "columns": [
+      "Where (same bot fight, 60 s)",
+      "Uneven frames",
+      "Frames over 20 ms",
+      "Worst frame"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-21_1258_where-the-lag-comes-from#unity-s-play-side-view",
+        "cells": [
+          "Unity's Play, side view",
+          "15.1%",
+          "4",
+          "27.0 ms"
+        ]
+      },
+      {
+        "id": "2026-12-21_1258_where-the-lag-comes-from#unity-s-play-all-around-view",
+        "cells": [
+          "Unity's Play, all-around view",
+          "17.2%",
+          "3",
+          "31.5 ms"
+        ]
+      },
+      {
+        "id": "2026-12-21_1258_where-the-lag-comes-from#unity-s-play-road-view-dark-look",
+        "cells": [
+          "Unity's Play, Road view, dark look",
+          "16.3%",
+          "4",
+          "295.6 ms (once, no cause found)"
+        ]
+      },
+      {
+        "id": "2026-12-21_1258_where-the-lag-comes-from#built-game-all-around-view",
+        "cells": [
+          "Built game, all-around view",
+          "0.2%",
+          "1",
+          "41.6 ms (once, no cause found)"
+        ]
+      }
+    ]
+  }
+}
