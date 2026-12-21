@@ -5,7 +5,7 @@ using Drakepg.Rules;
 namespace Drakepg.EditorTools
 {
     /// <summary>Seeded headless climbs on the rules alone (no Play), for the stream's load (2026-12-21): the frame log's bot
-    /// taught several attackers. Defend on the window of the swing that lands next, a pair or a triple saved for a charger at
+    /// taught several attackers. Play/Table: the skilled bot beside two clumsy players (masher, learner). Defend on the window of the swing that lands next, a pair or a triple saved for a charger at
     /// its gate, singles and groups at the nearest otherwise. Run with execute_code:
     /// <c>return Drakepg.EditorTools.ClimbStreamBot.Run(1, new[] { 5, 2, 7 }, false, false, .46f, 160);</c></summary>
     public static class ClimbStreamBot
@@ -112,6 +112,183 @@ namespace Drakepg.EditorTools
         }
 
         sealed class Track { public float X, Wind; public bool Moving, Arrived; public int Stops; }
+
+        // --- Three players for the tuning of 2026-12-21 (he lost every climb; the skilled bot won 160 of 160) ---
+        //  Skilled: the bot above (Defend on every swing's window, every charge turned at its gate), casting every .46 s.
+        //  Masher: clicks the biggest group in the row about every .6 s while a monster is in sight; never defends, never
+        //    times anything (a pair clicked while a charger is in reach turns it by luck).
+        //  Learner: the masher, who also defends about half of the plain swings, late (about .35 s after the window opens,
+        //    so now and then after the swing has landed), and on about one charge in three plays his biggest group once the
+        //    charger is in reach (a short reaction inside the gate), if it is big enough.
+        // Each climb's own seeded Random makes a run repeatable; cards are taken as the skilled bot takes them.
+        public enum Who { Skilled, Masher, Learner }
+
+        public struct Result
+        {
+            public int Wins, Seeds;
+            public int[] LostOn;
+            public double Health, Length, WonLength, Floor;
+            public override string ToString() =>
+                $"wins {Wins}/{Seeds}, lost on floors 1-4 {LostOn[1]},{LostOn[2]},{LostOn[3]},{LostOn[4]}, health {Health:0.0}, " +
+                $"length {Length:0} s (won {WonLength:0} s), floor reached {Floor:0.00}";
+        }
+
+        /// <summary>One player over `seeds` climbs. Pure rules, no Unity: safe off the main thread.</summary>
+        public static Result Play(Who who, int tier, int[] worn, bool twoSided, bool lessons = false, int seeds = 160, int firstSeed = 1, int depth = 1)
+        {
+            var r = new Result { Seeds = seeds, LostOn = new int[MaskClimb.Last + 1] };
+            double health = 0, length = 0, wonLength = 0, floor = 0;
+            for (int seed = firstSeed; seed < firstSeed + seeds; seed++)
+            {
+                var c = new MaskClimb(seed, new ClimbSetup { Tier = tier, Worn = (int[])worn.Clone(), Lessons = lessons, Depth = depth });
+                c.TwoSided = twoSided;
+                var rng = new System.Random(seed * 7919 + (int)who * 104729);
+                if (who == Who.Skilled) Skilled(c, .46f); else Clumsy(c, who == Who.Learner, rng);
+                int h = 0;
+                foreach (int k in c.Worn) h += c.Masks[k];
+                health += h;
+                length += c.ClimbTime;
+                floor += c.Floor;
+                if (c.State == MaskClimb.Phase.Won) { r.Wins++; wonLength += c.ClimbTime; }
+                else r.LostOn[c.Floor]++;
+            }
+            r.Health = health / seeds;
+            r.Length = length / seeds;
+            r.WonLength = r.Wins > 0 ? wonLength / r.Wins : 0;
+            r.Floor = floor / seeds;
+            return r;
+        }
+
+        static void Skilled(MaskClimb c, float castGap)
+        {
+            float next = 0;
+            for (int steps = 0; steps < 150 * 60 * 14; steps++)
+            {
+                if (c.State == MaskClimb.Phase.Won || c.State == MaskClimb.Phase.Lost) return;
+                if (c.State == MaskClimb.Phase.Choosing) { c.Choose(c.Worn[c.Floor % 3]); next = 0; continue; }
+                if (c.State == MaskClimb.Phase.Waiting) { c.Play(2); next = c.Time + castGap; }
+                else
+                {
+                    var r = c.Charger;
+                    bool charging = r != null && r.Rushing && !r.Aimed && r.Winding > 0;
+                    var s = c.Striker;
+                    if (charging && r.InReach && r.X < MaskClimb.Front + 85) { int g = Pick(c, true); if (g >= 0) c.Play(g); }
+                    else if (s != null && !s.Rushing && c.GuardWindow && c.LandsIn(s) < .35f) c.Defend();
+                    else if (c.Time >= next && c.Row.Count > 0 && c.Attacker != null && c.Attacker.Visible)
+                    {
+                        int p = Pick(c, !charging);
+                        if (p >= 0) { c.Play(p); next = c.Time + castGap; }
+                    }
+                }
+                c.Advance(1f / 150, false);
+                c.Events.Clear();
+            }
+        }
+
+        static void Clumsy(MaskClimb c, bool learner, System.Random rng)
+        {
+            float next = 0, press = -1, turnAt = -1;
+            var decided = new HashSet<MaskClimb.Foe>();
+            MaskClimb.Foe charge = null;
+            bool tryTurn = false;
+            for (int steps = 0; steps < 150 * 60 * 14; steps++)
+            {
+                if (c.State == MaskClimb.Phase.Won || c.State == MaskClimb.Phase.Lost) return;
+                if (c.State == MaskClimb.Phase.Choosing) { c.Choose(c.Worn[c.Floor % 3]); next = 0; press = turnAt = -1; decided.Clear(); charge = null; continue; }
+                if (learner && c.State == MaskClimb.Phase.Fighting)
+                {
+                    // Half the plain swings: the window opens, he sees it late.
+                    var s = c.Striker;
+                    if (s != null && !s.Rushing && c.GuardWindow && press < 0 && decided.Add(s) && rng.NextDouble() < .5)
+                        press = c.Time + .35f + (float)(rng.NextDouble() - .5) * .24f;
+                    if (press >= 0 && c.Time >= press) { c.Defend(); press = -1; }
+                    foreach (var e in c.Pack) if (e.Winding < .3f && !e.Rushing) decided.Remove(e);
+                    // One charge in three: once it is in reach, his biggest group after a short reaction.
+                    var r = c.Charger;
+                    bool charging = r != null && r.Rushing && !r.Aimed && r.Winding > 0;
+                    if (charging && r != charge) { charge = r; tryTurn = rng.NextDouble() < 1 / 3.0; turnAt = -1; }
+                    if (charging && tryTurn && r.InReach && turnAt < 0) turnAt = c.Time + .1f + (float)rng.NextDouble() * .15f;
+                    if (charging && tryTurn && turnAt >= 0 && c.Time >= turnAt)
+                    {
+                        tryTurn = false;
+                        int g = Biggest(c);
+                        if (g >= 0 && c.Span(g) >= c.SmashSize) { c.Play(g); next = c.Time + Gap(rng); }
+                    }
+                }
+                bool inSight = false;
+                foreach (var e in c.Pack) if (e.Hp > 0 && e.Visible) { inSight = true; break; }
+                if (c.State == MaskClimb.Phase.Waiting) { c.Play(Biggest(c)); next = c.Time + Gap(rng); }
+                else if (c.Time >= next && inSight && c.Row.Count > 0)
+                {
+                    int p = Biggest(c);
+                    if (p >= 0 && c.Play(p)) next = c.Time + Gap(rng);
+                }
+                if (Hurt != null)
+                {
+                    rushing.Clear();
+                    foreach (var e in c.Pack) if (e.Rushing) rushing.Add(e);
+                }
+                c.Advance(1f / 150, false);
+                if (Hurt != null)
+                    foreach (var ev in c.Events)
+                        if (ev.effect == MaskClimb.Effect.Hurt)
+                            Hurt[c.Floor, ev.foe.Boss ? 2 : rushing.Contains(ev.foe) ? 1 : 0] += ev.amount;
+                c.Events.Clear();
+            }
+        }
+
+        /// <summary>Diagnosis (one thread only): health lost by floor and by what hit, [floor, 0 plain swing / 1 charge /
+        /// 2 the boss], summed over clumsy climbs while not null.</summary>
+        public static long[,] Hurt;
+        static readonly HashSet<MaskClimb.Foe> rushing = new HashSet<MaskClimb.Foe>();
+
+        static float Gap(System.Random rng) => .6f + (float)(rng.NextDouble() - .5) * .3f;
+
+        // The biggest group in the row, the leftmost of equals (no frozen block).
+        static int Biggest(MaskClimb c)
+        {
+            int p = -1, best = 0;
+            for (int k = 0; k < c.Row.Count; k += c.Span(k))
+            {
+                if (c.Row[k].Ice > 0) continue;
+                int n = c.Span(k);
+                if (n > best) { best = n; p = k; }
+            }
+            return p;
+        }
+
+        /// <summary>The before/after table: every player, tier 1 with both sets of masks, one-sided and all-around; tiers 2
+        /// and 3 with the starting three one-sided. On a background thread; each line is appended to `path` as it finishes
+        /// (a last line "done"). Run with execute_code: <c>Drakepg.EditorTools.ClimbStreamBot.Table(@"C:\...\table.txt");</c></summary>
+        public static void Table(string path, int seeds = 160)
+        {
+            var jobs = new List<(Who who, int tier, int[] worn, bool two)>();
+            foreach (var who in new[] { Who.Skilled, Who.Learner, Who.Masher })
+            {
+                foreach (var worn in new[] { new[] { 0, 1, 2 }, new[] { 5, 2, 7 } })
+                    foreach (bool two in new[] { false, true }) jobs.Add((who, 1, worn, two));
+                jobs.Add((who, 2, new[] { 0, 1, 2 }, false));
+                jobs.Add((who, 3, new[] { 0, 1, 2 }, false));
+            }
+            System.IO.File.WriteAllText(path, "");
+            var gate = new object();
+            int left = jobs.Count;
+            var thread = new System.Threading.Thread(() =>
+            {
+                System.Threading.Tasks.Parallel.ForEach(jobs, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 6 }, j =>
+                {
+                    string line;
+                    try { line = Play(j.who, j.tier, j.worn, j.two, false, seeds).ToString(); }
+                    catch (System.Exception e) { line = "error " + e.Message; }
+                    lock (gate)
+                    {
+                        System.IO.File.AppendAllText(path, $"{j.who,-8} tier {j.tier} {string.Join("/", j.worn)} {(j.two ? "all-around" : "one-sided ")}: {line}\n");
+                        if (--left == 0) System.IO.File.AppendAllText(path, "done\n");
+                    }
+                });
+            }) { IsBackground = true };
+            thread.Start();
+        }
 
         /// <summary>Tuning: the least time between two swings landing.</summary>
         public static void SwingGap(float gap) => typeof(MaskClimb).GetProperty("SwingGap").SetValue(null, gap);
