@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using Drakepg.Rules;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace Drakepg
@@ -57,6 +58,139 @@ namespace Drakepg
         struct Spike { public double T, Ms; public string What; }
         int musicBefore, warmedSounds;
 
+        // ---- Where a slow frame's time went (2026-12-21) ----
+        // Stamps in one frame: the earliest Update, this log's coroutine (after every Update), the latest LateUpdate and
+        // the end of the frame (after rendering on the main thread); Unity's own frame timing counters (main thread,
+        // render thread, GPU; they arrive a few frames late, so the log prints a window of frames); garbage collections;
+        // and what was drawn or made for the first time (a new renderer kind with a new material state, the notes the
+        // fight leaves through First).
+        static double earlyAt, lateAt, endAt;
+        static string firstNotes = "";
+        static readonly HashSet<string> firsts = new HashSet<string>();
+
+        /// <summary>A fight's first-time event, noted only while a frame log runs (one note per key).</summary>
+        public static void First(string key)
+        {
+            if (!Running || !firsts.Add(key)) return;
+            firstNotes += " " + key;
+        }
+
+        [DefaultExecutionOrder(-32000)]
+        sealed class EarlyStamp : MonoBehaviour { void Update() => earlyAt = Time.realtimeSinceStartupAsDouble; }
+        [DefaultExecutionOrder(32000)]
+        sealed class LateStamp : MonoBehaviour { void LateUpdate() => lateAt = Time.realtimeSinceStartupAsDouble; }
+
+        IEnumerator Ends()
+        {
+            var wait = new WaitForEndOfFrame();
+            while (Running)
+            {
+                yield return wait;
+                endAt = Time.realtimeSinceStartupAsDouble;
+            }
+        }
+
+        class Rec
+        {
+            public double T, Since, Ms, Early, Resume, Late, End, NextEarly;
+            public double Main, Render, Gpu, Total;
+            public int Gc, Renderers;
+            public bool Counted;
+            public string Notes = "";
+        }
+
+        readonly List<Rec> recs = new List<Rec>();
+        ProfilerRecorder mainRec, renderRec, gpuRec, totalRec;
+        readonly HashSet<long> drawChecked = new HashSet<long>();
+        readonly HashSet<string> drawStates = new HashSet<string>();
+        readonly List<string> drawFirsts = new List<string>();
+        int lastGc;
+
+        void StartRecorders()
+        {
+            mainRec = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Main Thread Frame Time");
+            renderRec = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Render Thread Frame Time");
+            gpuRec = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "GPU Frame Time");
+            totalRec = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Total Frame Time");
+            lastGc = GC.CollectionCount(0);
+        }
+
+        void StopRecorders()
+        {
+            mainRec.Dispose(); renderRec.Dispose(); gpuRec.Dispose(); totalRec.Dispose();
+        }
+
+        static double Ns(ProfilerRecorder r) => r.Valid ? r.LastValue / 1e6 : -1;
+
+        /// <summary>One frame's record (called on the coroutine's resume): fills the last frame's late stamps.</summary>
+        Rec Record(double t, double since, double ms, bool counted, bool scan)
+        {
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (recs.Count > 0)
+            {
+                var prev = recs[recs.Count - 1];
+                prev.Late = lateAt; prev.End = endAt; prev.NextEarly = earlyAt;
+            }
+            int gc = GC.CollectionCount(0);
+            var r = new Rec { T = t, Since = since, Ms = ms, Early = earlyAt, Resume = now, Counted = counted,
+                Main = Ns(mainRec), Render = Ns(renderRec), Gpu = Ns(gpuRec), Total = Ns(totalRec), Gc = gc - lastGc };
+            lastGc = gc;
+            if (scan) r.Renderers = ScanDraws(since, r);
+            if (firstNotes.Length > 0) { r.Notes += firstNotes; firstNotes = ""; }
+            recs.Add(r);
+            return r;
+        }
+
+        /// <summary>Every visible renderer: a renderer kind with a material state not drawn before is noted (on D3D12 a new
+        /// shader, keyword and blend combination builds a pipeline state when it is first drawn).</summary>
+        int ScanDraws(double t, Rec rec)
+        {
+            var all = FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            foreach (var r in all)
+            {
+                if (r == null || !r.enabled || !r.isVisible) continue;
+                var m = r.sharedMaterial;
+                if (m == null) continue;
+                long pair = ((long)r.GetType().GetHashCode() << 32) ^ (uint)m.GetInstanceID();
+                if (!drawChecked.Add(pair)) continue;
+                var sh = m.shader;
+                string state = r.GetType().Name + "|" + (sh != null ? sh.name : "?") + "|" + string.Join(" ", m.shaderKeywords)
+                    + "|q" + m.renderQueue + Blend(m, "_SrcBlend") + Blend(m, "_DstBlend") + Blend(m, "_Surface") + Blend(m, "_Blend");
+                if (!drawStates.Add(state)) continue;
+                string note = $"draw:{state}({r.name})";
+                rec.Notes += " " + note;
+                drawFirsts.Add(string.Format(CultureInfo.InvariantCulture, "  climb +{0:0.00} s  {1}", t, note));
+            }
+            return all.Length;
+        }
+
+        static string Blend(Material m, string prop) => m.HasProperty(prop) ? "," + prop.TrimStart('_') + "=" + m.GetFloat(prop).ToString(CultureInfo.InvariantCulture) : "";
+
+        void WriteSplits(StringBuilder sb)
+        {
+            var inv = CultureInfo.InvariantCulture;
+            sb.AppendLine("frames over 16 ms, each with the frames around it (k = frame offset; ms = this resume minus the last;");
+            sb.AppendLine("  upd = earliest Update to this log (all Updates, Anim, the fight), late = this log and the bot to the last LateUpdate,");
+            sb.AppendLine("  draw = last LateUpdate to end of frame (cameras, URP, UI Toolkit, waits on the render thread), gap = end of frame to");
+            sb.AppendLine("  the next Update (present, frame cap, input); main/render/gpu/total = Unity's frame timing, a few frames late; gc = collections):");
+            for (int i = 0; i < recs.Count; i++)
+            {
+                if (!recs[i].Counted || recs[i].Ms <= 16) continue;
+                sb.AppendLine(string.Format(inv, " at {0:0.00} s (climb +{1:0.00} s), {2:0.0} ms:", recs[i].T, recs[i].Since, recs[i].Ms));
+                for (int k = -3; k <= 5; k++)
+                {
+                    int j = i + k;
+                    if (j < 0 || j >= recs.Count) continue;
+                    var r = recs[j];
+                    double upd = (r.Resume - r.Early) * 1000, late = (r.Late - r.Resume) * 1000, draw = (r.End - r.Late) * 1000, gap = (r.NextEarly - r.End) * 1000;
+                    sb.AppendLine(string.Format(inv, "  {0,2} {1,6:0.0} ms | upd {2,5:0.0} late {3,5:0.0} draw {4,5:0.0} gap {5,5:0.0} | main {6,5:0.0} render {7,5:0.0} gpu {8,5:0.0} total {9,5:0.0} | gc {10} | r {11}{12}",
+                        k, r.Ms, upd, late, draw, gap, r.Main, r.Render, r.Gpu, r.Total, r.Gc, r.Renderers, r.Notes));
+                }
+            }
+            sb.AppendLine("first draws in the first seconds of each climb (renderer kind | shader | keywords | queue, blend):");
+            foreach (var d in drawFirsts) sb.AppendLine(d);
+        }
+
         IEnumerator Run()
         {
             var times = new List<double>();
@@ -67,13 +201,26 @@ namespace Drakepg
             Directory.CreateDirectory(Path.GetDirectoryName(file) ?? ".");
             if (File.Exists(progress)) File.Delete(progress);
             ClimbStore.Use(progress);
+            var early = gameObject.AddComponent<EarlyStamp>();
+            var lateStamp = gameObject.AddComponent<LateStamp>();
+            firsts.Clear();
+            firstNotes = "";
+            StartRecorders();
+            StartCoroutine(Ends());
             try
             {
                 var p = ClimbStore.Progress;
                 p.Open = 3;
                 MaskClimbScreen screen = NewClimb();
-                // The switch in (a fade) and the fight's first frames: not counted.
-                for (int i = 0; i < 40; i++) yield return null;
+                double climbAt = Time.realtimeSinceStartupAsDouble, resumed = climbAt;
+                // The switch in (a fade) and the fight's first frames: not counted (but recorded, for the first draws).
+                for (int i = 0; i < 40; i++)
+                {
+                    yield return null;
+                    double n = Time.realtimeSinceStartupAsDouble;
+                    Record(double.NaN, n - climbAt, (n - resumed) * 1000, false, true);
+                    resumed = n;
+                }
                 lettersAtStart = Fonts.LetterCount();
                 warmedSounds = MaskClimbScreen.WarmSounds;
                 musicBefore = ClimbMusic.FirstPlays.Count;
@@ -90,6 +237,7 @@ namespace Drakepg
                     double now = Time.realtimeSinceStartupAsDouble, ms = (now - last) * 1000;
                     last = now;
                     double t = now - began;
+                    Record(t, now - climbAt, ms, skip == 0, now - climbAt < 6);
                     int letters = Fonts.LetterCount();
                     // What this frame made for the first time: a sound made or rendered on its first play, a music
                     // track's first Play, what the paper look did.
@@ -131,6 +279,7 @@ namespace Drakepg
                             restarts++;
                             left.Add($"a new climb at {t:0.0} s (the last one {(c.State == MaskClimb.Phase.Won ? "won" : "lost")} on floor {c.Floor})");
                             screen = NewClimb();
+                            climbAt = Time.realtimeSinceStartupAsDouble;
                             skip = 40;
                         }
                         continue;
@@ -143,6 +292,9 @@ namespace Drakepg
             {
                 ClimbStore.Use(null);
                 if (File.Exists(progress)) File.Delete(progress);
+                StopRecorders();
+                Destroy(early);
+                Destroy(lateStamp);
             }
             Write(times, spikes, left, worst, worstAt, Fonts.LetterCount() - lettersAtStart);
             Running = false;
@@ -191,6 +343,8 @@ namespace Drakepg
             sb.AppendLine("not counted: the fight's first 40 frames" + (left.Count > 0 ? "; " + string.Join("; ", left) : ""));
             sb.AppendLine("frames over 25 ms (second, ms, what the frame before showed):");
             foreach (var s in spikes) sb.AppendLine(string.Format(inv, "  {0:0.00} s  {1:0.0} ms  {2}", s.T, s.Ms, s.What));
+            sb.AppendLine(string.Format(inv, "the fight's warm-up took {0:0} ms", MaskClimbScreen.WarmMs));
+            WriteSplits(sb);
             File.WriteAllText(file, sb.ToString());
             Status = string.Format(inv, "done: mean {0:0.00} ms, worst {1:0.0} ms, over 25 ms {2}, letters added {3}", times.Count > 0 ? sum / times.Count : 0, worst, o25, lettersAdded);
             Debug.Log("drakepg: frame log " + Status + " -> " + file);

@@ -127,6 +127,7 @@ namespace Drakepg
         {
             var m = kind >= 0 && kind < Kinds ? masks[kind] : null;
             if (m == null) return;
+            if (ClimbFrameLog.Running) ClimbFrameLog.First("fire:"+kind+"/"+size);
             m.Strike = 1;
             m.Kick.Speed += 520+size*170;
             m.Pop.Speed += 3.2f+size*1.6f;

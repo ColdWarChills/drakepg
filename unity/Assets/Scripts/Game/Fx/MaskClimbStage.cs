@@ -536,6 +536,7 @@ namespace Drakepg
             }
             Anim.After(.3f,() =>
             {
+                ClimbFrameLog.First("warm-cleanup");
                 foreach (var f in made)
                 {
                     if (f == null) continue;
@@ -588,6 +589,7 @@ namespace Drakepg
         Actor SpawnActor(Foe e)
         {
             var f = Figure.Create(World,e.X,Ground,LookOf(Monster(e.Source)),-1);
+            if (ClimbFrameLog.Running) ClimbFrameLog.First("spawn:"+e.Source);
             f.SetLight(light);
             float height = e.Boss ? 258 : e.Elite ? 222 : Mathf.Min(187,110*e.Mass + f.DrawnHeight*.09f);
             f.SetScale(Mathf.Min(height/f.TopY,(e.Boss?285:e.Elite?240:182)/(f.DrawnWidth*Mathf.Abs(f.transform.localScale.x))));
@@ -914,7 +916,7 @@ namespace Drakepg
                 else if (Mathf.Abs(other.X-x)<58 && Mathf.Abs(other.Y-y)<31 && other.Age<.45f)
                     y+=34;
             }
-            if (free==null) numbers.Add(free=new DamageNumber(Root));
+            if (free==null) { numbers.Add(free=new DamageNumber(Root)); if (ClimbFrameLog.Running) ClimbFrameLog.First("number#"+numbers.Count); }
             free.X=x;
             free.Y=Mathf.Min(504,y);
             free.At=new Vector2(view.Centre.x+(free.X-640)/view.Live,view.Centre.y+(free.Y-360)/view.Live);

@@ -295,6 +295,7 @@ namespace Drakepg
         static void HitBody(Actor a,Foe e,int amount)
         {
             if (a == null) return;
+            ClimbFrameLog.First("hit-body");
             a.Hurt = 1;
             a.Weight.Speed += Mathf.Min(440,200+amount*2)/e.Mass;
             a.Turn.Speed += 190/e.Mass;
