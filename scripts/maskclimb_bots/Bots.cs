@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Drakepg.EditorTools;
 using Drakepg.Rules;
 using static Drakepg.Rules.MaskClimb;
 
@@ -8,9 +9,9 @@ using static Drakepg.Rules.MaskClimb;
 // (the floor 1 teaching slow-downs), like MaskClimbScreen.Tick. Frames of 5 ms.
 public static class Bots
 {
-    public static int RushPlay, RushDefend, RushTotal; public static float Dt = .005f;
+    public static int RushPlay; public static float Dt = .005f;
 
-    public sealed class Result { public bool Won; public int Floor; public int[] EndHp = { -1, -1, -1, -1 }; public string Why = ""; public int Hurts, HurtRush, HurtLand, Hurt, Guarded, Smash, Rev, Breaks, Left, Bolts, BoltDmg; public float Secs, Empty, Fight, GapMax, GapSum, PickMax, PickSum; public int Gaps, Picks;
+    public sealed class Result { public bool Won; public int Floor; public int[] EndHp = { -1, -1, -1, -1 }; public string Why = ""; public int Hurts, HurtRush, HurtLand, Hurt, Smash, Rev, Breaks, Left, Bolts, BoltDmg; public float Secs, Empty, Fight, GapMax, GapSum, PickMax, PickSum; public int Gaps, Picks;
         // click100: clicks refused while the row held blocks, by cause (rest between waves, no leader, leader off screen, other).
         public int Clicks; public readonly int[] Refused = new int[4]; }
 
@@ -62,7 +63,7 @@ public static class Bots
             if (c.Wave != wave) { wave = c.Wave; if (fell < 0) fell = r.Secs; }
             if (fell >= 0 && c.Attacker?.Visible == true) { float g = r.Secs - fell; r.Gaps++; r.GapSum += g; r.GapMax = Math.Max(r.GapMax, g); fell = -1; }
             if (c.Break > 0 && fell < 0 && c.Pack.Count == 0) fell = r.Secs;
-            if (floorClock > 600) { r.Floor = c.Floor; var a=c.Attacker; r.Why = $"stuck wave {c.Wave} kills {c.Kills}/{c.Total} hp {c.Health} row {string.Join("",c.Row.Select(t=>t.Kind))} pack {c.Pack.Count} att x{a?.X:0} hp{a?.Hp} wind{a?.Winding:0.00} air{a?.Airborne} rush{a?.Rushing} vis{a?.Visible} rest{c.Rest:0.0} parries {c.Parries} allies {c.Allies.Count} shots {c.Shots.Count}"; return r; }
+            if (floorClock > 600) { r.Floor = c.Floor; var a=c.Attacker; r.Why = $"stuck wave {c.Wave} kills {c.Kills}/{c.Total} hp {c.Health} row {string.Join("",c.Row.Select(t=>t.Kind))} pack {c.Pack.Count} att x{a?.X:0} hp{a?.Hp} wind{a?.Winding:0.00} air{a?.Airborne} rush{a?.Rushing} vis{a?.Visible} allies {c.Allies.Count} shots {c.Shots.Count}"; return r; }
             if (bot == "click100") { Click100(c, r, clock, ref next); }
             else Act(bot, c, clock, ref next, ref delay);
             float rate = bot == "mashT" ? 1 : Rate(c);
@@ -70,7 +71,6 @@ public static class Bots
             foreach (var ev in c.Events)
             {
                 if (ev.effect == Effect.Hurt) { r.Hurts++; r.Hurt += ev.amount; }
-                if (ev.effect == Effect.Guarded) r.Guarded++;
                 if (ev.effect == Effect.Break) r.Breaks++;
                 if (ev.effect == Effect.Bolt || ev.effect == Effect.Arc) { r.Bolts++; r.BoltDmg += ev.amount; }
                 if (ev.effect == Effect.Smash) r.Smash++;
@@ -103,14 +103,9 @@ public static class Bots
                 if (clock >= next) { c.Play(0); next = clock + .12f; }
                 break;
             case "plain":
-                if (c.GuardWindow) c.Defend();
                 int g = Largest(c, false);
                 if (g >= 0) c.Play(g);
                 else if (c.Row.Count == Slots || c.State == Phase.Waiting) c.Play(0);
-                break;
-            case "shield":
-                if (c.GuardWindow) c.Defend();
-                if (c.State == Phase.Waiting) c.Play(0);
                 break;
             case "timing":
                 if (delay > 0) return;
@@ -127,10 +122,9 @@ public static class Bots
                     if (a.InReach && a.X < Front + 85)
                     {
                         int group = Pick(c);
-                        if (group >= 0) { if (c.Play(group)) System.Threading.Interlocked.Increment(ref RushPlay); } else if (c.Defend()) System.Threading.Interlocked.Increment(ref RushDefend);
+                        if (group >= 0 && c.Play(group)) System.Threading.Interlocked.Increment(ref RushPlay);
                     }
                 }
-                else if (a.Winding > 1.1f && c.GuardWindow) c.Defend();
                 else if (c.Time >= next)
                 {
                     int pick = Pick(c);
@@ -187,7 +181,6 @@ public static class Bots
             if (flags.TryGetValue("tier", out var tier)) Setup.Tier = int.Parse(tier);
             if (flags.TryGetValue("worn", out var worn)) Setup.Worn = worn.Split(',').Select(int.Parse).ToArray();
             if (flags.TryGetValue("pick", out var pick)) Strengthen = int.Parse(pick);
-            if (flags.TryGetValue("march", out var march)) MaskClimb.MarchPace = float.Parse(march, System.Globalization.CultureInfo.InvariantCulture);
             if (flags.TryGetValue("refill", out var refill)) MaskClimb.Refill = refill == "1";
             if (flags.TryGetValue("hp", out var hp)) MaskClimb.Tougher = float.Parse(hp, System.Globalization.CultureInfo.InvariantCulture);
             if (flags.TryGetValue("twist", out var twist) && twist != "drawn")
@@ -195,7 +188,17 @@ public static class Bots
                 var t = (ClimbTwist)Enum.Parse(typeof(ClimbTwist), twist);
                 Setup.Twists = new[] { t, t, t };
             }
-            Console.Error.WriteLine($"setup: march {MaskClimb.MarchPace}, refill {MaskClimb.Refill}, tier {Setup.Tier}, worn {string.Join(",", Setup.Worn)}, twist {(Setup.Twists == null ? "drawn" : Setup.Twists[0].ToString())}");
+            Console.Error.WriteLine($"setup: refill {MaskClimb.Refill}, tier {Setup.Tier}, worn {string.Join(",", Setup.Worn)}, twist {(Setup.Twists == null ? "drawn" : Setup.Twists[0].ToString())}");
+        }
+        if (args.Length > 0 && args[0] == "stream")
+        {
+            // The editor's bots (unity/Assets/Editor/ClimbStreamBot.cs, compiled in): the starting three, one-sided.
+            int seeds = args.Length > 1 ? int.Parse(args[1]) : 160;
+            var cells = from who in new[] { ClimbStreamBot.Who.Skilled, ClimbStreamBot.Who.Learner, ClimbStreamBot.Who.Masher }
+                        from t in new[] { 1, 2, 3 } select (who, t);
+            foreach (var line in cells.AsParallel().AsOrdered().Select(x =>
+                $"{x.who,-8} climb {x.t}: {ClimbStreamBot.Play(x.who, x.t, new[] { 0, 1, 2 }, false, false, seeds)}")) Console.WriteLine(line);
+            return;
         }
         if (args.Length > 0 && args[0] == "dump")
         {
@@ -203,7 +206,7 @@ public static class Bots
             int count = int.Parse(args[1]);
             foreach (var bot in args[2].Split(','))
                 foreach (var (s, x) in Enumerable.Range(1, count).AsParallel().AsOrdered().Select(s => (s, Run(bot, s))))
-                    Console.WriteLine($"{bot} {s} {x.Won} {x.Floor} {string.Join(",", x.EndHp)} {x.Secs:0.000} {x.Hurts} {x.Hurt} {x.Guarded} {x.Smash} {x.Rev} {x.Breaks} {x.Left} {x.Why}");
+                    Console.WriteLine($"{bot} {s} {x.Won} {x.Floor} {string.Join(",", x.EndHp)} {x.Secs:0.000} {x.Hurts} {x.Hurt} {x.Smash} {x.Rev} {x.Breaks} {x.Left} {x.Why}");
             return;
         }
         int n = args.Length > 0 ? int.Parse(args[0]) : 512; var dtEnv = Environment.GetEnvironmentVariable("DT"); if (dtEnv != null) Dt = 1f/float.Parse(dtEnv);
@@ -219,12 +222,12 @@ public static class Bots
             int clear(int f) => rs.Count(x => x.EndHp[f] >= 0);
             var reached = string.Join("/", Enumerable.Range(1, 4).Select(f => rs.Count(x => x.Floor == f && !x.Won) + (f == 4 ? 0 : 0)));
             Console.WriteLine($"| {bot} | {won}/{n} ({pct(won)}) | {pct(clear(0))} | {pct(clear(1))} | {pct(clear(2))} | lost on {reached} | {Med(rs.Where(x => x.EndHp[0] >= 0).Select(x => x.EndHp[0]))} | {Med(rs.Where(x => x.EndHp[1] >= 0).Select(x => x.EndHp[1]))} | {Med(rs.Where(x => x.EndHp[2] >= 0).Select(x => x.EndHp[2]))} | {Med(rs.Where(x => x.EndHp[3] >= 0).Select(x => x.EndHp[3]))} | {rs.Count(x => x.Why != "lost" && !x.Won)} |");
-            if (bot=="timing") Console.Error.WriteLine($"   rush answered by group {RushPlay}, by block {RushDefend}");
+            if (bot=="timing") Console.Error.WriteLine($"   rush answered by group {RushPlay}");
             Console.Error.WriteLine($"   {bot}: wins with 3/2/1 masks left {rs.Count(x=>x.Won&&x.Left==3)}/{rs.Count(x=>x.Won&&x.Left==2)}/{rs.Count(x=>x.Won&&x.Left==1)}, masks broken per climb {rs.Average(x=>x.Breaks):0.0}");
             Console.Error.WriteLine($"   {bot}: row empty {100*rs.Sum(x=>x.Empty)/Math.Max(1e-6f,rs.Sum(x=>x.Fight)):0.0}% of fight time, {rs.Average(x=>x.Empty):0.0} s per climb");
             Console.Error.WriteLine($"   {bot}: wave gap (last kill to next leader on screen) mean {rs.Sum(x=>x.GapSum)/Math.Max(1,rs.Sum(x=>x.Gaps)):0.00} s, worst {rs.Max(x=>x.GapMax):0.00} s; pick to the next floor's leader on screen mean {rs.Sum(x=>x.PickSum)/Math.Max(1,rs.Sum(x=>x.Picks)):0.00} s, worst {rs.Max(x=>x.PickMax):0.00} s");
             if (bot=="click100") Console.Error.WriteLine($"   click100: {rs.Average(x=>x.Clicks):0} clicks per climb; refused per climb: rest {rs.Average(x=>x.Refused[0]):0.0} ({rs.Average(x=>x.Refused[0])*.1:0.0} s), no leader {rs.Average(x=>x.Refused[1]):0.0}, leader off screen {rs.Average(x=>x.Refused[2]):0.0}, other {rs.Average(x=>x.Refused[3]):0.0}; climbs with any refusal {rs.Count(x=>x.Refused.Sum()>0)}/{n}");
-            Console.Error.WriteLine($"   {bot}: mean hits taken {rs.Average(x=>x.Hurts):0.0} dmg {rs.Average(x=>x.Hurt):0} blocks {rs.Average(x=>x.Guarded):0.0} smashes {rs.Average(x=>x.Smash):0.0} reversals {rs.Average(x=>x.Rev):0.0} bolts {rs.Average(x=>x.Bolts):0.0} bolt dmg {rs.Average(x=>x.BoltDmg):0} minutes {rs.Average(x=>x.Secs)/60:0.0}");
+            Console.Error.WriteLine($"   {bot}: mean hits taken {rs.Average(x=>x.Hurts):0.0} dmg {rs.Average(x=>x.Hurt):0} smashes {rs.Average(x=>x.Smash):0.0} reversals {rs.Average(x=>x.Rev):0.0} bolts {rs.Average(x=>x.Bolts):0.0} bolt dmg {rs.Average(x=>x.BoltDmg):0} minutes {rs.Average(x=>x.Secs)/60:0.0}");
         }
     }
 }

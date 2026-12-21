@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using Drakepg.Rules;
 using NUnit.Framework;
 using UnityEngine;
@@ -7,20 +8,23 @@ namespace Drakepg.Tests
 {
     public sealed class PaperMonsterTests
     {
+        /// <summary>The climb's monsters (the floors its pools draw from): the picture painted for the climb, which the fight
+        /// draws, and the monster's own, its fallback.</summary>
         [Test]
-        public void EveryMonsterHasArtAndMovableCuts()
+        public void EveryClimbMonsterHasArtAndMovableCuts()
         {
             Db.Load(File.ReadAllText(Path.Combine(Application.dataPath, "Resources/Data/game.json")));
-            Assert.That(Db.Data.Monsters, Is.Not.Empty);
-            foreach (var monster in Db.Data.Monsters)
-            {
-                string key = Art.Pick(monster.Look.Art);
-                Assert.That(key, Does.StartWith("mon_"), monster.Id);
-                var sprite = Art.Get(key);
-                Assert.That(sprite, Is.Not.Null, key);
-                using var rig = new PaperMonster(key.Substring(4), sprite.rect.width / sprite.rect.height, sprite.rect);
-                Assert.That(rig.HasJoints, Is.True, key);
-            }
+            var ids = Db.Data.Floors.Select(f => f.MonsterId).Distinct().ToList();
+            Assert.That(ids, Is.Not.Empty);
+            foreach (var id in ids)
+                foreach (var key in new[] { "mon_climb_" + id, Art.Pick(Db.Monster(id).Look.Art) })
+                {
+                    Assert.That(key, Does.StartWith("mon_"), id);
+                    var sprite = Art.Get(key);
+                    Assert.That(sprite, Is.Not.Null, key);
+                    using var rig = new PaperMonster(key.Substring(4), sprite.rect.width / sprite.rect.height, sprite.rect);
+                    Assert.That(rig.HasJoints, Is.True, key);
+                }
         }
 
         [TestCase("bramble_bandit", 2)]

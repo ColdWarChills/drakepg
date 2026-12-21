@@ -120,35 +120,15 @@ namespace Drakepg
 
         // --- Picking a save file (Import on the title) ---
 
-#if UNITY_WEBGL && !UNITY_EDITOR
-        [System.Runtime.InteropServices.DllImport("__Internal")]
-        static extern void DrakepgPickerInit();
-
-        [System.Runtime.InteropServices.DllImport("__Internal")]
-        static extern void DrakepgPickSaveFile(string objectName, string methodName);
-#endif
-
         static System.Action<string> picked;
 
-        /// <summary>The browser starts watching the pointer, so a pick knows whether the button is still held.</summary>
-        public static void PreparePicker()
-        {
-#if UNITY_WEBGL && !UNITY_EDITOR
-            DrakepgPickerInit();
-#endif
-        }
-
         /// <summary>
-        /// Ask for a save file and get its text. In the browser this is called on the press (Plugins/WebGL/SaveFile.jslib
-        /// opens the picker on the release, or at once if the click is already over); the editor shows a file
-        /// dialog; a desktop build reads the clipboard.
+        /// Ask for a save file and get its text: the editor shows a file dialog, a build reads the clipboard.
         /// </summary>
         public static void PickFile(System.Action<string> onText)
         {
             picked = onText;
-#if UNITY_WEBGL && !UNITY_EDITOR
-            DrakepgPickSaveFile(GameRoot.I.gameObject.name, nameof(GameRoot.OnSaveFile));
-#elif UNITY_EDITOR
+#if UNITY_EDITOR
             var path = UnityEditor.EditorUtility.OpenFilePanel("Import a drakepg save", "", "json,txt");
             if (!string.IsNullOrEmpty(path)) Picked(System.IO.File.ReadAllText(path));
 #else
@@ -156,7 +136,7 @@ namespace Drakepg
 #endif
         }
 
-        /// <summary>The picked file's text (GameRoot.OnSaveFile passes it on from the browser).</summary>
+        /// <summary>The picked file's text.</summary>
         public static void Picked(string text)
         {
             var done = picked;

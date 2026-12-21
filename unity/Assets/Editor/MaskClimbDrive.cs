@@ -630,7 +630,7 @@ namespace Drakepg.EditorTools
                 yield return new WaitForSecondsRealtime(.8f);
                 var again=GameRoot.I.Screen as MaskClimbScreen;
                 string b=again==null || again==first ? "no restart" : $"climb {again.Run.Tier} worn {string.Join(",",again.Run.Worn)}";
-                typeof(MaskClimbScreen).GetMethod("Pause",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(again,null);
+                again?.Pause();
                 yield return new WaitForSecondsRealtime(.5f);
                 File.WriteAllBytes(Path.Combine(folder,"pause.jpg"),Grab(rt,buffer));
                 Status=$"Menu stills saved; file written {File.Exists(file)}, exists {ClimbStore.Exists}; started {a}; restarted {b}; last setup {ClimbStore.LastSetup.Tier} {string.Join(",",ClimbStore.LastSetup.Worn)}";
