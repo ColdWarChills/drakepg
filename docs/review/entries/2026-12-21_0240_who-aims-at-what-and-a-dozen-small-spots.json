@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-21_0240_who-aims-at-what-and-a-dozen-small-spots",
+  "at": "2026-12-21T02:40:13",
+  "job": "mask-climb-review-fixes",
+  "kind": "visuals",
+  "title": "Who aims at what, and a dozen small spots",
+  "line": "The fight says more without words now: a red stroke from the attacker to its target, a pair mark on armour, chips in their mask's colour. The left side gets crowded, and one long frame at the start of a fight in the build is still there.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-21_0240_who-aims-at-what-and-a-dozen-small-spots/fight.jpg",
+      "label": "A fight at depth 2"
+    },
+    {
+      "src": "2026-12-21_0240_who-aims-at-what-and-a-dozen-small-spots/end.jpg",
+      "label": "The end of a won climb"
+    }
+  ]
+}

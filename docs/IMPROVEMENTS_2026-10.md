@@ -1827,3 +1827,17 @@ No rule files touched. One advised worker (2 advisor calls).
 - **For testing:** "Open depths 2-4 (test)" in the room (editor, or a build with `-dev`); on that file depths 1 to 3 then count as won, so their first-win ink is not paid.
 - **Checked:** compiles, console clean; two driven runs of climb 1 to a forced win and the room; his progress file as it was. Claude looked at the row, the cards and the end screen.
 - **Open:** the ink bar was only seen full (after a first win every next step is affordable); hover text, a twist or BOSS stamp in the low place, the dark look and the other views were not looked at; the hero's turn after a killing shot is still not proven (the next leader stood on the same side); the depths link was called by the driver, not clicked.
+
+## 2026-12-21  •  Mask climb: Gemini's second look and its small fixes; a Windows build (`codex/mask-climb` at `965aa5bb`, not merged)
+Gemini saw four pictures after the night's fixes (`docs/research/2026-12-21_critic/GEMINI_2.md`): the row no longer reads as match-3 but still as a mobile port; the status icons, the gold rim and the two sides helped. One advised worker built its small points (3 advisor calls, one timed out).
+- **Row and chips:** the gold rim is thinner and clear of its count, which sits on its own cream plate; each chip takes its mask's colour, the glyph says the job (fight, cards, result, room card); status counts are 16 px dark figures.
+- **Who aims at what:** a thin ink-red curve from the monster winding up to the ring round the mask it aims at; not during a charge, which has its lane.
+- **Armour says how to break it:** a chip with two joined blocks beside an armoured monster's bar. Armour plates, thorns and ice spikes have an ink rim and a softer wash (a modest gain: still triangles and spikes).
+- **Two balanced sides:** each new monster goes to the side with fewer standing; the left mask's chip moved to the inner side of its bar.
+- **Cards:** one card per mask first, so three different masks when the pool allows (`Rules/MaskClimb.Growth.cs`, same deal for the same seed); the "Next" lines sit on a paper box.
+- **End screen:** one chip like the fight's; the ink bar has a pale track and a count ("117 / 180") or a gold "Ready".
+- **Small:** the slow meter has Defend's width with a mouse glyph, no word; the wave words lost their doubled shadow; "CLIMB 1 · DEPTH 2" is a quiet tag over floor and wave.
+- **Windows build** of this state: 264.6 MB. A 25 s run of climb 3 in it: 3,733 frames, mean 6.69 ms, 8 over 10 ms, 4 over 16 ms, one over 25 ms.
+- **Not fixed: that one long frame,** 52.6 ms at 0.27 s on the first wave stamp (35.6 ms before the night). Ruled out with the frame log, which now names first plays and first loads: sounds (201 clips were still unmade at a fight's start and are now made there), letters, music, paper work, loads of 8 ms or more. Next lead: the first shot's flight and landing, or a first draw on the graphics side.
+- **Checked:** compiles, console clean; EditMode MaskClimb tests 81 of 81; one driven run at depth 2 to a forced win; his progress file as it was. Claude looked at the fight and the end screen.
+- **Open:** the left mask's chip sits on the hero's staff; an armour plate crosses a neighbour's health bar; the stroke is faint at the monster's end; "Ready" is squeezed between the bar and the ink pot; the room's mask card, the bar's count and the chips on Storm, Frost and Stone were not seen.
