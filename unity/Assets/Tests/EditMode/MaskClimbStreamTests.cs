@@ -94,7 +94,8 @@ namespace Drakepg.Tests
                 foreach (int seed in new[] { 1, 3, 7, 11 })
                 {
                     // Frost chills and (from L3) a pair stuns; Ranger singles lift the nearest; Fire burns.
-                    var c = Climb(seed, new[] { Frost, Bow, Fire });
+                    // Climb 2, so climb 1's eased numbers (MaskClimb.Ease.cs) can be tuned without moving this count.
+                    var c = Climb(seed, new[] { Frost, Bow, Fire }, 2);
                     c.TwoSided = two;
                     c.Levels[Frost] = 3;
                     if (c.State == Phase.Waiting) c.Play(0);
@@ -112,8 +113,7 @@ namespace Drakepg.Tests
                             if (ev.effect == Effect.Hurt || ev.effect == Effect.Guarded || ev.effect == Effect.Warded) lands.Add(c.ClimbTime);
                         c.Events.Clear();
                     }
-                    // Climb 1's longer wind-up (MaskClimb.Ease.cs) lands a few fewer in the same time.
-                    Assert.Greater(lands.Count, 15, $"seed {seed} two-sided {two}: swings");
+                    Assert.Greater(lands.Count, 20, $"seed {seed} two-sided {two}: swings");
                     for (int i = 1; i < lands.Count; i++)
                         Assert.GreaterOrEqual(lands[i] - lands[i - 1], SwingGap - .02,
                             $"seed {seed} two-sided {two}: swings {i - 1} and {i} at {lands[i - 1]:0.000} and {lands[i]:0.000}");

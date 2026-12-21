@@ -25,10 +25,12 @@ namespace Drakepg.Rules
         /// <summary>The numbers the game ships with (bots put them back after a sweep).</summary>
         internal static void ShipEase()
         {
-            EaseWind = new[] { .75f, .75f, .75f, .75f };
-            EaseHp = new[] { .75f, .75f, .75f, 1f };
-            EaseBossHit = .6f;
-            EaseBossHp = .75f;
+            // The kinder of the two measured sets (160 seeds): with the starting three the half-blocker wins 77% one-sided
+            // and 84% all-around (68% with .75 / 1 / .6 / .75), the masher 49% and 56%; the skilled bot wins every climb.
+            EaseWind = new[] { .7f, .7f, .7f, .7f };
+            EaseHp = new[] { .75f, .75f, .75f, .9f };
+            EaseBossHit = .55f;
+            EaseBossHp = .7f;
         }
 
         /// <summary>This climb is climb 1 at depth 1 (the way in): its eased numbers apply (not on the lesson floor).</summary>
