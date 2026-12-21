@@ -1,0 +1,58 @@
+{
+  "id": "2026-12-21_0427_the-built-game-starts-without-crashing",
+  "at": "2026-12-21T04:27:42",
+  "job": "mask-climb",
+  "kind": "tests",
+  "title": "The built game starts without crashing",
+  "line": "It crashed at boot about one start in three and that is gone; the long frame is only explained, not removed by name, and the title's first frame is still slow.",
+  "state": "built",
+  "table": {
+    "columns": [
+      "What",
+      "Before",
+      "After"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-21_0427_the-built-game-starts-without-crashing#built-game-crashes-at-boot",
+        "cells": [
+          "Built game crashes at boot",
+          "4 of 12 starts",
+          "0 of 24 starts"
+        ]
+      },
+      {
+        "id": "2026-12-21_0427_the-built-game-starts-without-crashing#longest-fight-frame-title-shown-first",
+        "cells": [
+          "Longest fight frame, title shown first",
+          "19.1 ms",
+          "18.9 ms"
+        ]
+      },
+      {
+        "id": "2026-12-21_0427_the-built-game-starts-without-crashing#fight-frames-over-25-ms-title-shown-firs",
+        "cells": [
+          "Fight frames over 25 ms, title shown first",
+          "0",
+          "0"
+        ]
+      },
+      {
+        "id": "2026-12-21_0427_the-built-game-starts-without-crashing#the-long-frame-when-a-fight-starts-at-bo",
+        "cells": [
+          "The long frame when a fight starts at boot",
+          "52 to 78 ms, once",
+          "narrowed down: a wait about a second after the window opens, not the fight"
+        ]
+      },
+      {
+        "id": "2026-12-21_0427_the-built-game-starts-without-crashing#title-s-first-frame",
+        "cells": [
+          "Title's first frame",
+          "about 440 ms",
+          "about 440 ms (not looked into)"
+        ]
+      }
+    ]
+  }
+}
