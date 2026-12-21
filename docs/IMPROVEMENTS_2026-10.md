@@ -2214,3 +2214,14 @@ His decision of 2026-12-22 ("One run from title to ending"). One advised worker;
 - **Checked:** his progress file's sha256 unchanged (`29a5d405…`).
 - **Not checked:** the driven Play of the ending on a copy of his progress file (pending: it needs the editor open), and the look of the panel: nobody has seen it.
 - **Open:** the ending is marked as seen when the climb is paid, so closing the game on the panel before it loses it; the ink count-up's ticks and coin go on for up to 0.9 s if Next is clicked at once.
+
+## 2026-12-22  •  Mask climb: the ending is owed until it is shown (`codex/mask-climb`, on top of `3b15a2f6`, not merged)
+Closes the first open point of the entry above. One advised worker.
+- **The bug:** the first win of climb 3 marked the ending as seen when the climb was paid, so closing the game before pressing through it lost it for good.
+- **Rules** (`Rules/ClimbProgress.cs`): `Finish` only says the ending is due and no longer sets `Ended`. `EndingOwed` is true from a win of climb 3 until `SawEnding()`. A file with a climb 3 win from before the ending existed is owed it too.
+- **When it counts as seen:** when the ending's own button, "Masks", is pressed (`ClimbStore.SawEnding`, saved at once). That is its only way out, after a win and after giving up alike. "Next" on the climb's panel only opens the ending, so closing the game on the ending still keeps it.
+- **Shown again:** `MaskClimbRoom.Enter` puts the owed ending up first, on bare paper, before anything of the room is made. Its button then opens the room fresh, so a new mask still gets its arrival. It is the same panel as after a win (`MaskClimbScreen.EndingPanel`): same words, numbers and button.
+- **Tests:** `MaskClimbEndingTests.cs`, 12 cases (was 9). EditMode, headless: 472 total, 469 passed, 0 failed, 3 skipped.
+- **Bots** (`stream`, wins of 160): climb 3 skilled 158, middle 65, masher 87, unchanged.
+- **Checked:** his progress file's sha256 unchanged (`29a5d405…`).
+- **Not checked:** the driven Play on a copy of his progress file (pending: it needs the editor). So nobody has seen the ending yet, neither after a win nor in the masks room, and the button presses were only read in the code.

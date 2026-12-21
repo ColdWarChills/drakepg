@@ -23,8 +23,12 @@ namespace Drakepg.Rules
         public int[] Hero = new int[ClimbGrowth.Things];
         // Per tier, the deepest depth won (0 = never won).
         public int[] Deep = new int[3];
-        // The ending was earned: set by the first win of climb 3, for good (false in a file from before it).
+        // The ending was seen: set when its panel is pressed through (SawEnding), for good (false in a file from before it).
         public bool Ended;
+
+        /// <summary>Climb 3 is won and the ending was never pressed through: it is still to be shown.</summary>
+        public bool EndingOwed => Wins != null && Wins.Length >= 3 && Wins[2] > 0 && !Ended;
+        public void SawEnding() { Ended = true; }
 
         public bool Owns(int kind) => Owned.Contains(kind);
 
@@ -150,11 +154,8 @@ namespace Drakepg.Rules
                 Open = climb.Tier + 1;
                 reward.Opened = Open;
             }
-            if (climb.Tier == 3 && !Ended)
-            {
-                Ended = true;
-                reward.Ending = true;
-            }
+            // Only owed here: Ended waits until the ending is pressed through, so closing the game before that never loses it.
+            reward.Ending = climb.Tier == 3 && !Ended;
             return reward;
         }
 
@@ -207,7 +208,7 @@ namespace Drakepg.Rules
         public bool Won, FirstWin, NewBest;
         // A new deepest win: the next depth of this climb is open.
         public bool Deeper;
-        // The first win of climb 3: the ending is shown after this climb's own panel.
+        // A win of climb 3 with the ending not seen yet: it is shown after this climb's own panel.
         public bool Ending;
         public float Time;
         public int Mask = -1, Opened, Ink;

@@ -831,12 +831,22 @@ namespace Drakepg
             }
         }
 
-        /// <summary>The ending, once: the first win of climb 3, after that climb's own panel. The three bosses with the
-        /// fastest win over each, then the whole run's time, ink and masks.</summary>
+        /// <summary>The ending, once: the first win of climb 3, after that climb's own panel.</summary>
         void Ending()
         {
             overlay?.RemoveFromHierarchy();
-            var sheet = overlay = Veil(Design.Hex(0x0c1820,.94f));
+            overlay = EndingPanel(Root,MasksScreen);
+        }
+
+        /// <summary>The ending's panel, for the fight and for the masks room when it is still owed (the game was closed
+        /// before it): the three bosses with the fastest win over each, then the whole run's time, ink and masks. Always in
+        /// climb 3's inks. Its one button marks the ending seen, then calls `on`.</summary>
+        internal static VisualElement EndingPanel(VisualElement root, Action on)
+        {
+            var tone = Tones[2];
+            Color Word(Color c) => !PaperLook ? c : c == Cream ? tone.Ink : c == Brass ? tone.Accent : Color.Lerp(tone.Ink,Graphite,.45f);
+            var veil = PaperLook ? PaperCream : Design.Hex(0x0c1820);
+            var sheet = Ui.Rect(root,0,0,1280,720,new Color(veil.r,veil.g,veil.b,.94f),blocksClicks: true);
             sheet.name = "climb-ending";
             var totals = ClimbStore.Progress.EndingTotals();
             Title(sheet,640,140,ClimbStore.BossName(3)+" down",52,Word(Cream));
@@ -855,7 +865,13 @@ namespace Drakepg
             Total(920,"MASKS",$"{totals.Masks} / {totals.AllMasks}");
             Ui.Text(sheet,640,540,"Climb on: deeper depths are open",22,Word(Muted),true,.5f,.5f);
             // A beat late, so a double click on Next never skips a panel that comes only once.
-            Anim.After(.5f,() => Button(sheet,640,656,"Masks",MasksScreen,230,60,24));
+            Anim.After(.5f,() =>
+            {
+                void Seen() { ClimbStore.SawEnding(); on(); }
+                if (PaperLook) PaperUi.Button(sheet,640,656,"Masks",Seen,230,60,24,tone.Accent,tone.Ink);
+                else new UiButton(sheet,640,656,"Masks",Seen,230,60,24);
+            });
+            return sheet;
         }
 
         /// <summary>One short line above the buttons: the ink this climb paid, counted up beside its pot; and what else

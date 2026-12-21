@@ -46,6 +46,19 @@ namespace Drakepg
 
         public override void Enter()
         {
+            // Climb 3 was won but the game was closed before its ending was pressed through: the ending comes first, on
+            // bare paper, then the room opens fresh. Nothing of the room is made until then (Tick stops at the stands).
+            if (P.EndingOwed)
+            {
+                Ui.Rect(Root, 0, 0, 1280, 720, Cream);
+                MaskClimbScreen.EndingPanel(Root, () =>
+                {
+                    if (!InputEnabled) return;
+                    InputEnabled = false;
+                    GameRoot.I.Go(new MaskClimbRoom());
+                });
+                return;
+            }
             // The climb's payoff pictures are drawn on a worker while the room is up, so the climb opens with them done.
             MaskClimbScreen.PreparePictures();
             ClimbMusic.Prepare();

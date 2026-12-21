@@ -47,7 +47,20 @@ namespace Drakepg.Tests
             var r = p.Finish(Won(1, 3));
             Assert.IsTrue(r.Won);
             Assert.IsTrue(r.Ending);
-            Assert.IsTrue(p.Ended);
+            Assert.IsFalse(p.Ended, "won, not seen yet");
+        }
+
+        [Test]
+        public void TheEndingIsOwedUntilItIsSeen()
+        {
+            var p = new ClimbProgress { Open = 3 };
+            Assert.IsFalse(p.EndingOwed);
+            Assert.IsTrue(p.Finish(Won(1, 3)).Ending);
+            Assert.IsTrue(p.EndingOwed);
+            Assert.IsTrue(p.Finish(Won(2, 3)).Ending, "won again before it was seen: still to come");
+            Assert.IsTrue(p.EndingOwed);
+            p.SawEnding();
+            Assert.IsFalse(p.EndingOwed);
         }
 
         [Test]
@@ -55,10 +68,37 @@ namespace Drakepg.Tests
         {
             var p = new ClimbProgress { Open = 3 };
             p.Finish(Won(1, 3));
+            p.SawEnding();
             var r = p.Finish(Won(2, 3));
             Assert.IsTrue(r.Won);
             Assert.IsFalse(r.Ending);
             Assert.IsTrue(p.Ended, "it stays ended");
+            Assert.IsFalse(p.EndingOwed);
+        }
+
+        [Test]
+        public void AWinSavedBeforeTheEndingWasSeenLoadsOwed()
+        {
+            var p = new ClimbProgress { Open = 3 };
+            p.Finish(Won(1, 3));
+            var back = JsonUtility.FromJson<ClimbProgress>(JsonUtility.ToJson(p));
+            Assert.AreEqual(1, back.Wins[2]);
+            Assert.IsFalse(back.Ended);
+            Assert.IsTrue(back.EndingOwed);
+            back.SawEnding();
+            Assert.IsFalse(JsonUtility.FromJson<ClimbProgress>(JsonUtility.ToJson(back)).EndingOwed);
+        }
+
+        [Test]
+        public void WithoutAWinOfClimbThreeNoEndingIsOwed()
+        {
+            Assert.IsFalse(new ClimbProgress().EndingOwed);
+            var p = new ClimbProgress { Open = 3 };
+            p.Finish(Won(1, 1));
+            p.Finish(Won(1, 2));
+            p.Finish(Lost(1, 3));
+            Assert.IsFalse(p.EndingOwed);
+            Assert.IsFalse(new ClimbProgress { Wins = null }.EndingOwed);
         }
 
         [TestCase(1)]
@@ -101,7 +141,11 @@ namespace Drakepg.Tests
                 ClimbStore.Use(path);
                 Assert.IsTrue(ClimbStore.Finish(Won(1, 3)).Ending);
                 ClimbStore.Use(path);
+                Assert.IsTrue(ClimbStore.Progress.EndingOwed, "closed before it was seen: owed in the file");
+                ClimbStore.SawEnding();
+                ClimbStore.Use(path);
                 Assert.IsTrue(ClimbStore.Progress.Ended, "read back from the file");
+                Assert.IsFalse(ClimbStore.Progress.EndingOwed);
                 Assert.IsFalse(ClimbStore.Finish(Won(2, 3)).Ending);
             }
             finally

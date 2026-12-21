@@ -236,6 +236,13 @@ namespace Drakepg
             return reward;
         }
 
+        /// <summary>The ending was pressed through: never owed again, saved at once.</summary>
+        public static void SawEnding()
+        {
+            Progress.SawEnding();
+            Save();
+        }
+
         public static void UnlockAll()
         {
             Progress.UnlockAll();
