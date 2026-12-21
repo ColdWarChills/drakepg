@@ -552,7 +552,13 @@ namespace Drakepg
             WarmFaces();
             // The status chips' glyphs and the brush rings.
             WarmChips();
+            // Every synth sound still unrendered from boot (one a frame there): a fight entered within a few seconds of boot
+            // rendered its first draw's tap or its first hit's sound mid-fight (a 52 ms frame in the build's frame log).
+            WarmSounds = Sfx.WarmUpNow();
         }
+
+        /// <summary>For the frame log: how many sound clips the last Warm rendered (0 when boot had warmed them all).</summary>
+        public static int WarmSounds;
 
         static readonly string[] ClimbPieces = { "crescent", "crescent_core", "crescent_rim", "leaf", "lens", "ray", "ray_rim",
             "scrap0", "scrap1", "scrap2", "shard", "spike", "spikes", "spikes_rim", "star4", "zap", "zap_rim" };

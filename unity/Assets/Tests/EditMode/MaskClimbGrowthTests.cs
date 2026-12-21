@@ -305,6 +305,7 @@ namespace Drakepg.Tests
                 CollectionAssert.AreEqual(a.Offer.Select(k => (k.Kind, k.Line)).ToArray(), b.Offer.Select(k => (k.Kind, k.Line)).ToArray(), "same seed, same cards");
                 Assert.AreEqual(3, a.Offer.Count);
                 Assert.AreEqual(3, a.Offer.Select(k => (k.Kind, k.Line)).Distinct().Count(), "no two alike");
+                Assert.AreEqual(3, a.Offer.Select(k => k.Kind).Distinct().Count(), "three different masks");
                 Assert.IsTrue(a.Offer.Any(k => !k.Line), "at least one level");
                 Assert.IsTrue(a.Offer.All(k => a.Wears(k.Kind)));
                 lines |= a.Offer.Any(k => k.Line);

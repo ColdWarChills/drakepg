@@ -55,6 +55,7 @@ namespace Drakepg
         }
 
         struct Spike { public double T, Ms; public string What; }
+        int musicBefore, warmedSounds;
 
         IEnumerator Run()
         {
@@ -74,6 +75,10 @@ namespace Drakepg
                 // The switch in (a fade) and the fight's first frames: not counted.
                 for (int i = 0; i < 40; i++) yield return null;
                 lettersAtStart = Fonts.LetterCount();
+                warmedSounds = MaskClimbScreen.WarmSounds;
+                musicBefore = ClimbMusic.FirstPlays.Count;
+                Sfx.FirstPlayNote = "";
+                MaskClimbScreen.PaperNote = "";
                 double began = Time.realtimeSinceStartupAsDouble, last = began;
                 float next = 0;
                 int skip = 0, lettersBefore = lettersAtStart;
@@ -86,12 +91,20 @@ namespace Drakepg
                     last = now;
                     double t = now - began;
                     int letters = Fonts.LetterCount();
+                    // What this frame made for the first time: a sound made or rendered on its first play, a music
+                    // track's first Play, what the paper look did.
+                    string made = Sfx.FirstPlayNote;
+                    for (int m = musicBefore; m < ClimbMusic.FirstPlays.Count; m++) made += " music:" + ClimbMusic.FirstPlays[m];
+                    if (MaskClimbScreen.PaperNote.Length > 0) made += " paper:" + MaskClimbScreen.PaperNote;
+                    Sfx.FirstPlayNote = "";
+                    MaskClimbScreen.PaperNote = "";
+                    musicBefore = ClimbMusic.FirstPlays.Count;
                     if (skip > 0) skip--;
                     else
                     {
                         times.Add(ms);
                         if (ms > worst) { worst = ms; worstAt = t; }
-                        if (ms > 25) spikes.Add(new Spike { T = t, Ms = ms, What = before + (letters != lettersBefore ? $", +{letters - lettersBefore} letters" : "") });
+                        if (ms > 25) spikes.Add(new Spike { T = t, Ms = ms, What = before + (letters != lettersBefore ? $", +{letters - lettersBefore} letters" : "") + (made.Length > 0 ? ";" + made : "") });
                     }
                     lettersBefore = letters;
                     if (GameRoot.I.Screen is MaskClimbScreen s) screen = s;
@@ -174,6 +187,7 @@ namespace Drakepg
             sb.AppendLine(string.Format(inv, "mean {0:0.00} ms, worst {1:0.0} ms at {2:0.0} s", times.Count > 0 ? sum / times.Count : 0, worst, worstAt));
             sb.AppendLine($"over 10 ms: {o10}, over 13 ms: {o13}, over 16 ms: {o16}, over 25 ms: {o25}");
             sb.AppendLine($"letters added to the atlases during the run: {lettersAdded}");
+            sb.AppendLine($"sound clips rendered in the first fight's Enter (still unwarmed from boot): {warmedSounds}");
             sb.AppendLine("not counted: the fight's first 40 frames" + (left.Count > 0 ? "; " + string.Join("; ", left) : ""));
             sb.AppendLine("frames over 25 ms (second, ms, what the frame before showed):");
             foreach (var s in spikes) sb.AppendLine(string.Format(inv, "  {0:0.00} s  {1:0.0} ms  {2}", s.T, s.Ms, s.What));

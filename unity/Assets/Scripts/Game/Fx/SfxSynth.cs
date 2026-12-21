@@ -206,6 +206,7 @@ namespace Drakepg
             if (!sounds.TryGetValue(name, out var sound))
             {
                 // Not warmed yet (Fx/SfxWarm.cs warms one clip a frame from boot): made now, on its first play.
+                FirstPlayNote += " sound:" + name;
                 using (LoadLog.Time("sound on first play " + name)) sound = Describe(name);
                 sounds[name] = sound; // null for an unknown name, so it warns once
             }
@@ -227,6 +228,7 @@ namespace Drakepg
             if (sound.Clips[k] == null)
             {
                 double v = sound.Drifts ? 1 + Drift * ((k + 0.5) / DriftSteps - 0.5) : 1;
+                FirstPlayNote += " render:" + name + "_" + k;
                 using (LoadLog.Time("sound render on first play " + name + " " + k)) sound.Clips[k] = Render(sound.Drifts ? name + "_" + k : name, name, v);
             }
             return sound.Clips[k];

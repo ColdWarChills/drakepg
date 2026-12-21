@@ -31,7 +31,7 @@ namespace Drakepg.Rules
         readonly Random deal;
 
         /// <summary>Called as the cards go up: three of the pool (each worn mask's next level, and its own line where it
-        /// has none yet), no two alike, at least one level when there is one. The old climb: the three levels, as always.</summary>
+        /// has none yet), no two alike, three different masks when it can, at least one level when there is one. The old climb: the three levels, as always.</summary>
         void Deal()
         {
             offer.Clear();
@@ -48,12 +48,29 @@ namespace Drakepg.Rules
                 int j = deal.Next(i + 1);
                 (pool[i], pool[j]) = (pool[j], pool[i]);
             }
-            int take = Math.Min(3, pool.Count);
-            for (int i = 0; i < take; i++) offer.Add(pool[i]);
-            if (take > 0 && !offer.Exists(c => !c.Line))
+            // Three different masks when the pool allows (2026-12-21: two of three cards were one mask's): the shuffled pool
+            // walked once for one card per mask, then the rest in the same order if fewer than three masks have one.
+            var used = new List<int>();
+            foreach (var c in pool)
+                if (offer.Count < 3 && !offer.Exists(o => o.Kind == c.Kind)) { offer.Add(c); used.Add(pool.IndexOf(c)); }
+            for (int i = 0; i < pool.Count && offer.Count < 3; i++)
+                if (!used.Contains(i)) { offer.Add(pool[i]); used.Add(i); }
+            // At least one level card: a line card gives way to its own mask's level when that is in the pool (the masks stay
+            // different), else the last card to the first level card left.
+            if (offer.Count > 0 && !offer.Exists(c => !c.Line))
             {
-                int level = pool.FindIndex(take, c => !c.Line);
-                if (level >= 0) offer[take - 1] = pool[level];
+                bool swapped = false;
+                for (int i = offer.Count - 1; i >= 0 && !swapped; i--)
+                {
+                    int kind = offer[i].Kind;
+                    int level = pool.FindIndex(c => c.Kind == kind && !c.Line);
+                    if (level >= 0) { offer[i] = pool[level]; swapped = true; }
+                }
+                if (!swapped)
+                {
+                    int level = pool.FindIndex(c => !c.Line);
+                    if (level >= 0) offer[offer.Count - 1] = pool[level];
+                }
             }
             // Short of three (every level open and every line taken): the masks at their best, as the cards always showed.
             foreach (int k in worn)
