@@ -216,7 +216,9 @@ namespace Drakepg
             int size = Run.Span(start);
             bool joined = Run.Bridges(start,size);
             bool early = size>1 && Rising;
-            bool tooFar = size>=Run.SmashSize && Run.Attacker?.Rushing==true && !Run.Attacker.InReach && !Run.Attacker.Aimed && Run.Attacker.Enter<=0;
+            // A triple spent while the Thornheart still backs off to charge is early too.
+            bool tooFar = (size>=Run.SmashSize && Run.Attacker?.Rushing==true && !Run.Attacker.InReach && !Run.Attacker.Aimed && Run.Attacker.Enter<=0) ||
+                (size>=3 && Run.Attacker?.Pulling==true && Run.Move==MaskClimb.BossMove.Charge);
             float flareX = 139+Pitch*(start+.5f*(size-1))+43+.5f*(offsetX[start]+offsetX[start+size-1]);
             // Who the shot goes for, read before the rules resolve it (a kill moves the lead on to the next monster).
             castAt = Run.Attacker;

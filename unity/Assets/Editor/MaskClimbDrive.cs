@@ -2230,6 +2230,90 @@ namespace Drakepg.EditorTools
                         }
                     }
                     if (!shot) log.Append($"[{names[tier-1]} no picture: {c.State} floor {c.Floor}] ");
+                    // Then the answer, played through: a triple into the charge, the heavy landing and felled, the ice
+                    // clicked once and thawed by the pair beside it.
+                    var row=(System.Collections.Generic.List<MaskClimb.Tile>)typeof(MaskClimb).GetField("row",flags).GetValue(c);
+                    void Lay(params int[] kinds)
+                    {
+                        row.Clear();
+                        foreach (int k in kinds) row.Add(new MaskClimb.Tile(k));
+                        typeof(MaskClimbScreen).GetField("shownCount",flags).SetValue(fight,-1);
+                    }
+                    int w0=c.Worn[0], w1=c.Worn[1], w2=c.Worn[2];
+                    if (shot && tier==1) Lay(w0,w0,w0,w1,w2,w1);
+                    int step=0, landed=0;
+                    MaskClimb.Foe heavy=null;
+                    for (int i=0;shot && i<60*10 && step<9 && c.State==MaskClimb.Phase.Fighting;i++)
+                    {
+                        yield return new WaitForEndOfFrame();
+                        foreach (int k in c.Worn) c.Masks[k]=Mathf.Max(c.Masks[k],c.Full(k)*3/4);
+                        var b=c.BossFoe;
+                        if (b==null) { log.Append("(boss gone) "); break; }
+                        if (tier==1)
+                        {
+                            if (step==0 && b.Rushing && b.InReach && b.X<MaskClimb.Front+85)
+                            {
+                                string words=c.Unblockable ? "Can't block" : "Defend";
+                                bool gold=c.SmashSize==3;
+                                fight.Play(0);
+                                yield return Frames(30);
+                                File.WriteAllBytes(Path.Combine(folder,"thornheart_turned.jpg"),Grab(rt,buffer));
+                                log.Append($"triple in reach (smash size 3: {gold}, guard '{words}'): reversals {c.Reversals}, open {b.Open:0.0}, stun {b.Stun:0.0}; ");
+                                step=9;
+                            }
+                        }
+                        else if (tier==2)
+                        {
+                            if (step==0 && c.HelperUp)
+                            {
+                                foreach (var e in c.Pack) if (e.Called) heavy=e;
+                                log.Append($"heavy landed, haste {b.Haste:0.0}; ");
+                                step=1;
+                                landed=i;
+                            }
+                            else if (step==1 && i-landed>=60 && heavy!=null)
+                            {
+                                File.WriteAllBytes(Path.Combine(folder,"serpent_heavy.jpg"),Grab(rt,buffer));
+                                heavy.Hp=0;
+                                step=2;
+                            }
+                            else if (step==2 && !c.HelperUp)
+                            {
+                                log.Append($"heavy felled: haste {b.Haste:0.0}, serpent stun {b.Stun:0.0}; ");
+                                step=9;
+                            }
+                        }
+                        else
+                        {
+                            int f=-1;
+                            for (int k=0;k<row.Count;k++) if (row[k].Ice>0) { f=k; break; }
+                            if (step==0 && f>=0)
+                            {
+                                yield return Frames(20);
+                                File.WriteAllBytes(Path.Combine(folder,"sorcerer_ice.jpg"),Grab(rt,buffer));
+                                int before=row.Count;
+                                fight.Play(f);
+                                log.Append($"frozen block {f}: a click on it took {before-row.Count} blocks; ");
+                                // The pair beside it, of another mask, then cast.
+                                int ice=row[f].Kind, other=ice==w0 ? w1 : w0;
+                                var kinds=new System.Collections.Generic.List<int>();
+                                for (int k=0;k<row.Count;k++) kinds.Add(row[k].Kind==other && k!=f ? (other==w1 ? w2 : w1) : row[k].Kind);
+                                int a=f>=2 ? f-2 : f+1;
+                                kinds[a]=other; kinds[a+1]=other;
+                                float left=row[f].Ice;
+                                Lay(kinds.ToArray());
+                                var iced=row[f];
+                                iced.Ice=left;
+                                row[f]=iced;
+                                yield return Frames(2);
+                                fight.Play(a);
+                                yield return Frames(2);
+                                log.Append($"pair at {a} beside it: frozen {c.Frozen}, sorcerer stun {b.Stun:0.0}; ");
+                                step=9;
+                            }
+                        }
+                    }
+                    if (shot && step<9) log.Append($"(answer not reached: step {step}, {c.State}) ");
                     GameRoot.I.Go(new MaskClimbTitle(),0);
                     yield return Frames(10);
                 }

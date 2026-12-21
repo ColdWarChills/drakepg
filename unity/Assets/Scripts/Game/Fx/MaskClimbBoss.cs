@@ -114,9 +114,10 @@ namespace Drakepg
             Reserve(h);
             var at = view.Floor(Run.CallX,SpotOf(h));
             float u = 1-Run.Cue/CueTime;
-            var ink = PaperLook ? Design.Hex(0x8a5a00) : Design.Hex(0xffd84a);
+            var ink = PaperLook ? Design.Hex(0x6b3f00) : Design.Hex(0xffd84a);
             float d = Mathf.Lerp(250,170,u*u);
-            PlaceBrush(callRing,at,d,ink,.55f+.45f*u,Mathf.SmoothStep(0,1,u),view.Under+30,maskClock*-50);
+            // Laid flat on the floor (squashed, not spun, so it never tilts), heavier as the landing comes.
+            PlaceBrush(callRing,at,d,ink,.8f+.2f*u,Mathf.SmoothStep(.3f,1,u),view.Under+30,0);
             var s = callRing.Root.localScale;
             callRing.Root.localScale = new Vector3(s.x,s.y*.4f,1);
             if (!callBolt.gameObject.activeSelf) callBolt.gameObject.SetActive(true);
@@ -124,7 +125,7 @@ namespace Drakepg
             callBolt.localScale = new Vector3(k,k,1);
             callBolt.position = Design.World(at.x,at.y-62*k);
             float flick = .75f+.25f*Mathf.Abs(Mathf.Sin(maskClock*23));
-            callBoltArt.color = new Color(ink.r,ink.g,ink.b,(.5f+.5f*u)*flick);
+            callBoltArt.color = new Color(ink.r,ink.g,ink.b,(.75f+.25f*u)*flick);
             callBoltArt.sortingOrder = view.FigureOrder(at.y,-3);
         }
 

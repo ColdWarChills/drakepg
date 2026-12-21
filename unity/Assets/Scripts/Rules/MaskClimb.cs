@@ -806,8 +806,8 @@ namespace Drakepg.Rules
                 {
                     int damage = plans == null ? (e.Boss ? 36 : 10 + 3*Floor) : SwingDamage(e);
                     // An unanswered charge lands with its run-up. The Thornheart's costs one swing, half under a raised guard.
-                    bool softened = charged && e.Boss && Guard > 0;
-                    if (charged) damage = e.Boss ? (softened ? damage/2 : damage) : damage*3/2;
+                    bool thorn = charged && e.Boss && Move == BossMove.Charge, softened = thorn && Guard > 0;
+                    if (charged) damage = thorn ? (softened ? damage/2 : damage) : damage*3/2;
                     if (softened) Guard = 0;
                     Events.Add((Effect.Hurt, e, damage));
                     e.Recover = .66f;
