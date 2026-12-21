@@ -115,6 +115,27 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void TheOldDefendStepsNowMakeEveryMaskTougher()
+        {
+            // A progress kept from before 2026-12-21 with "Defend sooner" bought twice: the same slot, now "Tougher masks".
+            var p = new ClimbProgress();
+            p.Hero[ClimbGrowth.Sturdy] = 2;
+            Assert.AreEqual(1, ClimbGrowth.Sturdy);
+            Assert.AreEqual(ClimbGrowth.Things, p.Hero.Length);
+            Assert.AreEqual("Tougher masks", ClimbGrowth.HeroNames[ClimbGrowth.Sturdy]);
+            Assert.AreEqual(ClimbGrowth.HeroPrice[2], p.HeroPrice(ClimbGrowth.Sturdy), "the next step costs what it did");
+            var c = new MaskClimb(2, p.Setup(1, new[] { Stone, Fire, Dead }));
+            foreach (int k in c.Worn)
+            {
+                Assert.AreEqual(FullOf(k) + 2 * ClimbGrowth.SturdyStep, c.Full(k));
+                Assert.AreEqual(c.Full(k), c.Masks[k], "it starts whole");
+            }
+            Assert.AreEqual(FullOf(Stone) + FullOf(Fire) + FullOf(Dead) + 6 * ClimbGrowth.SturdyStep, c.Health);
+            var none = new MaskClimb(2, new ClimbProgress().Setup(1, new[] { Stone, Fire, Dead }));
+            foreach (int k in none.Worn) Assert.AreEqual(FullOf(k), none.Full(k));
+        }
+
+        [Test]
         public void MasteryAndTheHeroReachTheClimb()
         {
             var p = new ClimbProgress();
@@ -125,14 +146,11 @@ namespace Drakepg.Tests
             var c = new MaskClimb(2, p.Setup(1, Starters));
             Assert.AreEqual(2, c.Levels[Bow]);
             Assert.AreEqual(2, c.Levels[Fire]);
-            Assert.AreEqual(MaskFull + ClimbGrowth.Tougher, c.Full(Fire));
+            Assert.AreEqual(MaskFull + ClimbGrowth.Tougher + 3 * ClimbGrowth.SturdyStep, c.Full(Fire));
             Assert.AreEqual(c.Full(Fire), c.Masks[Fire]);
-            Assert.AreEqual(MaskFull, c.Full(Bow));
+            Assert.AreEqual(MaskFull + 3 * ClimbGrowth.SturdyStep, c.Full(Bow));
             Assert.AreEqual(MaxFocus + 3 * ClimbGrowth.SlowStep, c.FocusMax, 1e-4);
             Assert.AreEqual(c.FocusMax, c.Focus, 1e-4);
-            c.Play(0);
-            Assert.IsTrue(c.Defend());
-            Assert.AreEqual(GuardRest - 3 * ClimbGrowth.GuardStep, c.Rest, 1e-4);
 
             // Two upgrades on every floor, and masks mend more.
             ClearFloor(c);

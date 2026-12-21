@@ -13,7 +13,6 @@ namespace Drakepg.Tests
             var c = new MaskClimb(12);
             c.Advance(10, false);
             Assert.AreEqual(0, c.Time);
-            Assert.IsFalse(c.Defend());
             Assert.IsTrue(c.Play(2));
             Assert.AreEqual(3,c.Span(0));
             Assert.IsTrue(c.Play(1));
@@ -113,7 +112,6 @@ namespace Drakepg.Tests
             for(int i=0;i<200 && c.Break==0;i++) c.Advance(.01f,false);
             Assert.Greater(c.Break,1.5f);
             Assert.IsEmpty(c.Shots);
-            Assert.IsFalse(c.Defend());
             Assert.IsFalse(c.Play(0));
             int count=c.Row.Count;
             c.Advance(c.Break-.02f,true);
@@ -299,16 +297,12 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void AChargeBreaksThroughTheGuardAndHitsHarder()
+        public void AnUnansweredChargeHitsHarder()
         {
             var c=BoarWave();
             c.Advance(1.75f,false);
             Assert.IsTrue(c.Attacker.InReach);
-            Assert.IsFalse(c.GuardWindow);
-            Assert.IsFalse(c.Defend());
-            Assert.AreEqual(0,c.Guard);
             c.Advance(.45f,false);
-            Assert.AreEqual(0,c.Parries);
             Assert.AreEqual(0,c.Reversals);
             // 13 for a walking floor 1 hit, half again with the run-up.
             Assert.AreEqual(MaxHealth-19,c.Health);
@@ -456,34 +450,30 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void HoldTheGuardCueUntilTheLiftedLeaderStartsComingDown()
+        public void ALiftedLeaderStrikesAsItComesDownOntoItsSwing()
         {
             var c=new MaskClimb(12);
             var e=c.Attacker;
             e.X=Front;
             e.Winding=1.1f;
             Assert.IsTrue(c.Play(2));
-            Assert.IsTrue(c.LiftBeforeStrike);
-            Assert.IsFalse(c.GuardWindow);
             c.Advance(.21f,false);
             Assert.IsTrue(e.Airborne);
-            Assert.IsFalse(c.GuardWindow);
-            for (int i=0;i<130 && !c.GuardWindow;i++)
+            Assert.IsFalse(e.LandingStrike);
+            for (int i=0;i<130 && !e.LandingStrike;i++)
             {
                 Assert.IsTrue(e.Airborne);
                 c.Advance(.01f,false);
             }
             Assert.IsTrue(e.LandingStrike);
             Assert.IsFalse(e.AtCrest);
-            Assert.IsTrue(c.GuardWindow);
-            Assert.IsTrue(c.Defend());
-            Assert.IsFalse(c.GuardWindow);
-            c.Advance(GuardTime,false);
-            Assert.AreEqual(1,c.Parries);
+            // Nothing to block it with: it lands.
+            for (int i=0;i<150 && c.Health==MaxHealth;i++) c.Advance(.01f,false);
+            Assert.Less(c.Health,MaxHealth);
         }
 
         [Test]
-        public void AShortWindupDoesNotInviteAnEarlyBlockOnTheWayDown()
+        public void AShortWindupIsNoStrikeOnTheWayDown()
         {
             var c=new MaskClimb(12);
             c.Attacker.X=Front;
@@ -493,7 +483,6 @@ namespace Drakepg.Tests
             Assert.IsTrue(c.Attacker.Airborne);
             Assert.IsFalse(c.Attacker.AtCrest);
             Assert.IsFalse(c.Attacker.LandingStrike);
-            Assert.IsFalse(c.GuardWindow);
         }
 
         [Test]
@@ -503,40 +492,22 @@ namespace Drakepg.Tests
             c.Attacker.X=Front;
             c.Attacker.Winding=1.2574f;
             c.Play(2);
-            Assert.IsTrue(c.LiftBeforeStrike);
-            Assert.IsFalse(c.GuardWindow);
             c.Advance(.21f,false);
             Assert.IsTrue(c.Attacker.Airborne);
             Assert.AreEqual(MaxHealth,c.Health);
         }
 
         [Test]
-        public void KeepTheGuardCueWhenTheSwingBeatsTheLauncher()
+        public void TheSwingThatBeatsTheLauncherLands()
         {
             var c=new MaskClimb(12);
             c.Attacker.X=Front;
             c.Attacker.Winding=Windup-.14f;
             Assert.IsTrue(c.Play(2));
             Assert.IsTrue(c.Lifting);
-            Assert.IsFalse(c.LiftBeforeStrike);
-            Assert.IsTrue(c.GuardWindow);
-            Assert.IsTrue(c.Defend());
             c.Advance(.15f,false);
-            Assert.AreEqual(1,c.Parries);
-        }
-
-        [Test]
-        public void TimedGuardThrowsTheAttackerIntoItsNeighbour()
-        {
-            var c = new MaskClimb(18);
-            c.Play(0);
-            for (int i=0;i<200 && (c.Attacker?.Winding??0)<1;i++) c.Advance(.05f,false);
-            Assert.IsTrue(c.Defend());
-            Assert.IsFalse(c.Defend());
-            c.Advance(.8f,false);
-            Assert.AreEqual(1,c.Parries);
-            Assert.AreEqual(MaxHealth,c.Health);
-            Assert.IsTrue(c.Events.Any(e=>e.effect==Effect.Bump));
+            Assert.AreEqual(1,c.SwingsLanded);
+            Assert.Less(c.Health,MaxHealth);
         }
 
         [Test]
@@ -576,7 +547,6 @@ namespace Drakepg.Tests
                             for(int k=0;k<c.Row.Count;k+=c.Span(k))
                                 if (c.Span(k)>1 && (group<0 || c.Span(k)>c.Span(group))) group=k;
                             if (group>=0) c.Play(group);
-                            else c.Defend();
                         }
                     }
                     else if (i%12==0 && c.Row.Count>0)
@@ -586,7 +556,8 @@ namespace Drakepg.Tests
                             if (c.Bridges(k,c.Span(k))) { pick=k; break; }
                         c.Play(pick);
                     }
-                    if (e?.Winding>1 && !e.Airborne && !e.Rushing) c.Defend();
+                    // Kept whole: this is about the cards, not about surviving with no block (2026-12-21: Defend left).
+                    foreach (int k in c.Worn) c.Masks[k]=c.Full(k);
                     c.Advance(.05f,false);
                     c.Events.Clear();
                 }

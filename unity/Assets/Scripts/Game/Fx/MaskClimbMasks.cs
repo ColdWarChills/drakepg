@@ -137,14 +137,6 @@ namespace Drakepg
             return d.sqrMagnitude > 1 ? d.normalized : Vector2.right;
         }
 
-        /// <summary>The guard: in front of the mask the swing goes for, turned to the monster (0: facing right).</summary>
-        (Vector2 at,float turn) GuardPlace(Foe e,int mask)
-        {
-            var at = MaskAt(mask >= 0 ? mask : Run.Worn[0]);
-            var d = WayTo(at,e);
-            return (at+d*MaskSide*.74f,Mathf.Atan2(-d.y,d.x)*Mathf.Rad2Deg);
-        }
-
         /// <summary>Where a mask's shot starts: just in front of it (the other views: on its side toward the monster).</summary>
         Vector2 MuzzleOf(int kind,Foe toward = null)
         {

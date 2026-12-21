@@ -12,8 +12,7 @@ namespace Drakepg.Rules
     // Internal statics so the bots can sweep them (ClimbStreamBot.Ease); the game never changes them.
     public sealed partial class MaskClimb
     {
-        // A plain monster's wind-up rate by floor (Foe.Haste): a longer wind-up, so fewer swings land. The Defend window
-        // stays the last GuardTime of it.
+        // A plain monster's wind-up rate by floor (Foe.Haste): a longer wind-up, so fewer swings land.
         internal static float[] EaseWind;
         // The monsters' health by floor (not the boss's): floors 1 to 3 eased, floor 4's escort as it was.
         internal static float[] EaseHp;
@@ -36,7 +35,7 @@ namespace Drakepg.Rules
         /// <summary>This climb is climb 1 at depth 1 (the way in): its eased numbers apply (not on the lesson floor).</summary>
         public bool Eased => plans != null && Setup.Tier == 1 && Depth == 1 && !LessonFloor;
 
-        /// <summary>A plain monster's own wind-up rate as it spawns.</summary>
-        float WindOf() => Eased ? EaseWind[Floor - 1] : 1;
+        /// <summary>A plain monster's own wind-up rate as it spawns: its climb's (PlainWind), eased on climb 1 at depth 1.</summary>
+        float WindOf() => PlainWind[Setup.Tier - 1] * (Eased ? EaseWind[Floor - 1] : 1);
     }
 }

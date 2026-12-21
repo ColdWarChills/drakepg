@@ -556,7 +556,7 @@ namespace Drakepg
         }
 
         // The editor driver's bot (Editor/MaskClimbDrive.cs): open with the middle block, turn a charge with a group,
-        // block a windup in its window, otherwise play the best group about every half second.
+        // otherwise play the best group about every half second.
         static void Bot(MaskClimbScreen s, MaskClimb c, ref float next)
         {
             if (c.State == MaskClimb.Phase.Waiting) { s.Play(2); next = c.Time + .46f; return; }
@@ -566,10 +566,8 @@ namespace Drakepg
                 {
                     int group = Pick(c);
                     if (group >= 0) s.Play(group);
-                    else s.DefendNow();
                 }
             }
-            else if (c.Attacker?.Winding > 1.1f && c.GuardWindow) s.DefendNow();
             else if (c.Time >= next && c.Row.Count > 0 && c.Attacker?.Visible == true)
             {
                 int pick = Pick(c);

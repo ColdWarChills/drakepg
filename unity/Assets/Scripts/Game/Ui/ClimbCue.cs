@@ -6,20 +6,20 @@ namespace Drakepg
     /// <summary>
     /// The first minutes' cue (2026-12-20): a small sign on the thing itself and at most four words, in the paper look (a
     /// cut-paper shape in the climb's accent with an ink edge and a cream sticker rim). Arrow: points down at a piece or a
-    /// thing, its tip at Point's spot, the words above it, a slow bob. Key: a key cap with the words under it. Mouse: a mouse
-    /// with its right button filled, the words under it. Key and Mouse hang from Point's spot (their top). It fades in and
+    /// thing, its tip at Point's spot, the words above it, a slow bob. Mouse: a mouse with its right button filled, the words
+    /// beside it, hanging from Point's spot (its top). It fades in and
     /// out by itself (On), never takes a click and never stops anything.
     /// </summary>
     internal sealed class ClimbCue : VisualElement
     {
-        public enum Sign { Arrow, Key, Mouse }
+        public enum Sign { Arrow, Mouse }
         /// <summary>Where an arrow points (its words sit at its tail, upright).</summary>
         public enum Dir { Down, Up, Right }
         public const float W = 240, H = 112;
         static readonly Color Cream = Design.Hex(0xfff4dc);
 
         readonly Sign sign;
-        readonly Label words, cap;
+        readonly Label words;
         Color accent, ink;
         float clock, shown, beat;
         Dir dir = Dir.Down;
@@ -39,18 +39,12 @@ namespace Drakepg
             Ui.Size(this, W, H);
             parent.Add(this);
             generateVisualContent += Draw;
-            // An arrow's words above it; a key's or a mouse's to its right.
+            // An arrow's words above it; a mouse's to its right.
             words = kind == Sign.Arrow ? Ui.Text(this, W * .5f, 16, text, 21, ink, true, .5f, .5f)
-                : Ui.Text(this, W * .5f + (kind == Sign.Key ? 60 : 28), kind == Sign.Key ? 21 : 29, text, 21, ink, true, 0, .5f);
+                : Ui.Text(this, W * .5f + 28, 29, text, 21, ink, true, 0, .5f);
             Fonts.Heavy(words);
             words.style.unityTextOutlineWidth = .3f;
             words.style.unityTextOutlineColor = Cream;
-            if (kind == Sign.Key)
-            {
-                cap = Ui.Text(this, W * .5f, 21, "SPACE", 17, ink, true, .5f, .5f);
-                Fonts.Heavy(cap);
-                cap.style.letterSpacing = 2;
-            }
             style.display = DisplayStyle.None;
             style.opacity = 0;
         }
@@ -61,7 +55,6 @@ namespace Drakepg
             accent = accentColor;
             ink = inkColor;
             words.style.color = ink;
-            if (cap != null) cap.style.color = ink;
             MarkDirtyRepaint();
         }
 
@@ -82,7 +75,7 @@ namespace Drakepg
         Vector2 Tip => sign != Sign.Arrow ? new Vector2(W * .5f, 0) : dir == Dir.Down ? new Vector2(W * .5f, H - 4)
             : dir == Dir.Up ? new Vector2(W * .5f, 4) : new Vector2(W - 4, H * .5f);
 
-        /// <summary>Arrow: its tip at (x, y). Key and Mouse: their top middle at (x, y).</summary>
+        /// <summary>Arrow: its tip at (x, y). Mouse: its top middle at (x, y).</summary>
         public void Point(float x, float y)
         {
             var tip = Tip;
@@ -132,13 +125,6 @@ namespace Drakepg
                     p.ClosePath();
                 }
                 Sticker(p, Arrow);
-                return;
-            }
-            if (sign == Sign.Key)
-            {
-                var fill = Color.Lerp(Cream, accent, .35f + .5f * beat);
-                void Key() => Round(p, c - 50, 2, 100, 38, 8);
-                Sticker(p, Key, fill);
                 return;
             }
             // Mouse: a rounded body, the right button filled in the accent.

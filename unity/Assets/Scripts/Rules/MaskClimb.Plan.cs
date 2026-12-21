@@ -22,7 +22,7 @@ namespace Drakepg.Rules
 
         // A first climb (Setup.Lessons). Floor 1 is three small waves, each with one thing to learn: one weak monster
         // that any click kills (click a block), two that a joined piece clears in one go (a piece is stronger), then a
-        // sturdy one and one behind it, which reach the masks and swing (Defend, and slowing time). All walk slower and
+        // sturdy one and one behind it, which reach the masks and swing (slowing time). All walk slower and
         // hit softly; the next wave comes when the one in front is all down. Floor 2 has no twist and no charger.
         public bool Lesson => Setup != null && Setup.Lessons && Setup.Tier == 1 && Depth == 1;
         bool LessonFloor => Lesson && Floor == 1;
@@ -57,6 +57,14 @@ namespace Drakepg.Rules
         // Higher tiers hit harder through health, speed and the size of a hit.
         static readonly float[] HpScale = { 1, 1.08f, 1.18f }, SpeedScale = { 1, 1.04f, 1.08f };
         static readonly int[] HitAdd = { 0, 1, 3 }, BossHp = { 910, 1150, 1400 }, BossHit = { 36, 42, 48 };
+        // By climb, since Defend left the climb (2026-12-21: every plain swing lands unless a ward takes it or the monster
+        // is stopped first). PlainWind: a plain monster's wind-up rate (below 1: a longer wind-up, so fewer swings land).
+        // BossWind: the boss's own wind-up rate (the Stormcoil's haste on top). PlainHit and BossScale: how hard a plain
+        // swing and the boss's swing land. Climb 1 at depth 1 is eased on top of these (MaskClimb.Ease.cs). Internal statics
+        // so the bots can sweep them (ClimbStreamBot); the game never changes them.
+        internal static float[] PlainWind = { 1, 1, 1 }, BossWind = { 1, 1, 1 }, PlainHit = { 1, 1, 1 }, BossScale = { 1, 1, 1 };
+        /// <summary>The boss's wind-up rate in this climb.</summary>
+        float BossRate => BossWind[Setup.Tier - 1];
 
         // The twist of a climb floor (None on floor 1 and in the old fixed climb).
         public ClimbTwist TwistOf(int floor) => plans == null || floor < 1 || floor > Last ? ClimbTwist.None : twists[floor];
@@ -166,8 +174,6 @@ namespace Drakepg.Rules
             while (Wave < lined && Ahead(p.Start[Wave]) == 0) Wave++;
             if (Pack.Count > 0) return;
             Shots.Clear();
-            Guard = 0;
-            GuardRanOut();
             FloorCleared();
             if (Floor == Last) State = Phase.Won;
             else OpenCards();
@@ -196,7 +202,7 @@ namespace Drakepg.Rules
             // One speed for its whole walk (MaskClimb.Stream.cs); the same one draw from the plan's stream as before.
             float speed = WalkSpeed(mass, runner, extra.Next(35));
             Pack.Add(new Foe { Id = spawned, Source = p.Source[spawned], Boss = boss, Elite = elite, X = x, Full = hp, Hp = hp,
-                Speed = speed, Mass = mass, Haste = boss ? 1 : WindOf(),
+                Speed = speed, Mass = mass, Haste = boss ? BossRate : WindOf(),
                 Armored = p.Armor != null && p.Armor[spawned], Side = NextSide() });
             spawned++;
         }
@@ -251,10 +257,10 @@ namespace Drakepg.Rules
         {
             int t = Setup.Tier - 1;
             float deeper = ClimbGrowth.DepthHit(Depth);
-            if (e.Boss) return (int)Math.Round(BossHit[t] * deeper * (Eased ? EaseBossHit : 1));
+            if (e.Boss) return (int)Math.Round(BossHit[t] * BossScale[t] * deeper * (Eased ? EaseBossHit : 1));
             if (LessonFloor) return LessonHit;
             int damage = 10 + 3 * Floor + HitAdd[t];
-            return (int)Math.Round((e.Elite ? damage * 3 / 2 : damage) * deeper);
+            return (int)Math.Round((e.Elite ? damage * 3 / 2 : damage) * PlainHit[t] * deeper);
         }
     }
 }

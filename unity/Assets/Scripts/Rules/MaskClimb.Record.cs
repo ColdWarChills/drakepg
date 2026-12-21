@@ -8,17 +8,13 @@ namespace Drakepg.Rules
     {
         /// <summary>The seed the climb was made with.</summary>
         public int Seed { get; }
-        /// <summary>Plain swings that landed on a mask (not blocked, not warded).</summary>
+        /// <summary>Plain swings that landed on a mask (not warded).</summary>
         public int SwingsLanded { get; private set; }
-        /// <summary>Plain swings a raised guard blocked (Parries counts the same).</summary>
-        public int SwingsBlocked => Parries;
         /// <summary>Swings a ward took.</summary>
         public int SwingsWarded { get; private set; }
-        /// <summary>Defend presses whose guard ran out with nothing blocked.</summary>
-        public int GuardsWasted { get; private set; }
         /// <summary>Charges turned back by a group (Reversals counts the same).</summary>
         public int ChargesTurned => Reversals;
-        /// <summary>Charges that landed on a mask (the Thornheart's softened by a guard counts too).</summary>
+        /// <summary>Charges that landed on a mask.</summary>
         public int ChargesTaken { get; private set; }
         /// <summary>Casts by group size: [1] singles, [2] pairs, [3] triples.</summary>
         public readonly int[] Casts = new int[4];
@@ -41,19 +37,8 @@ namespace Drakepg.Rules
         /// <summary>Each floor cleared, in order (the last floor's when the climb is won).</summary>
         public readonly List<FloorDone> FloorsDone = new List<FloorDone>();
 
-        // A raised guard not yet used: it counts as wasted when it runs out.
-        bool guardOpen;
         // The swing landing now is a charge (set by Swing for BreakMask).
         bool charging;
-
-        void GuardUsed() => guardOpen = false;
-
-        void GuardRanOut()
-        {
-            if (!guardOpen) return;
-            guardOpen = false;
-            GuardsWasted++;
-        }
 
         void FloorCleared() => FloorsDone.Add(new FloorDone
         {

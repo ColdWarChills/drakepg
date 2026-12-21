@@ -72,8 +72,8 @@ namespace Drakepg.Tests
             var c = AtBoss(1, 1);
             var b = c.BossFoe;
             Assert.AreEqual(BossMove.Charge, c.Move);
-            int pairHit = -1, guardedHit = -1, stage = 0;
-            for (int i = 0; i < 8000 && stage < 3 && c.State == Phase.Fighting; i++)
+            int pairHit = -1, stage = 0;
+            for (int i = 0; i < 8000 && stage < 2 && c.State == Phase.Fighting; i++)
             {
                 Whole(c);
                 foreach (var e in c.Pack) if (!e.Boss) e.Hp = 0;
@@ -87,8 +87,7 @@ namespace Drakepg.Tests
                         Assert.IsFalse(b.Aimed, "a pair does not turn the charge");
                         pairHit = hp;
                     }
-                    if (stage == 1 && c.GuardWindow) Assert.IsTrue(c.Defend(), "Defend is open against its charge");
-                    if (stage == 2)
+                    if (stage == 1)
                     {
                         Assert.IsTrue(c.CastNow(Fire, 3));
                         Assert.IsTrue(b.Aimed, "a triple turns the charge");
@@ -101,18 +100,16 @@ namespace Drakepg.Tests
                     if (ev.effect == Effect.Hurt && ev.foe == b && rushing)
                     {
                         if (stage == 0) { Assert.Less(b.Hp, pairHit, "the pair hit it"); Assert.AreEqual(Hit36, ev.amount, "a missed charge costs one swing"); stage = 1; }
-                        else if (stage == 1) { guardedHit = ev.amount; stage = 2; }
                     }
-                    if (ev.effect == Effect.Reverse && ev.foe == b) stage = 3;
+                    if (ev.effect == Effect.Reverse && ev.foe == b) stage = 2;
                 }
                 c.Events.Clear();
             }
-            Assert.AreEqual(3, stage, $"stage {stage}, moves {c.MovesMade}");
-            Assert.AreEqual(Hit36 / 2, guardedHit, "Defend halves the charge");
+            Assert.AreEqual(2, stage, $"stage {stage}, moves {c.MovesMade}");
             Assert.Greater(b.Open, 0, "turned, it stands open");
             Assert.Greater(b.Stun, 0);
             Assert.AreEqual(1, c.Reversals);
-            Assert.GreaterOrEqual(c.MovesMade, 3);
+            Assert.GreaterOrEqual(c.MovesMade, 2);
             // Open: a hit lands for half again.
             int before = b.Hp;
             b.Impact = 0;

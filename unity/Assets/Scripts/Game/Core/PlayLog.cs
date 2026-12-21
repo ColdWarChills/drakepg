@@ -1144,8 +1144,8 @@ namespace Drakepg
 
         public static string ClimbEndLine(MaskClimb run, string result, int ink, double t) => new PlayLogText.Line(t, "climb_end")
             .Add("result", result).Add("floor", run.Floor).Add("wave", run.Wave).Add("s", Math.Round(run.ClimbTime, 1))
-            .Add("swings_landed", run.SwingsLanded).Add("swings_blocked", run.SwingsBlocked).Add("swings_warded", run.SwingsWarded)
-            .Add("defend_wasted", run.GuardsWasted).Add("charges_turned", run.ChargesTurned).Add("charges_taken", run.ChargesTaken)
+            .Add("swings_landed", run.SwingsLanded).Add("swings_warded", run.SwingsWarded)
+            .Add("charges_turned", run.ChargesTurned).Add("charges_taken", run.ChargesTaken)
             .Add("casts", new Dictionary<string, int> { ["1"] = run.Casts[1], ["2"] = run.Casts[2], ["3"] = run.Casts[3] })
             .Add("ink", ink).ToString();
     }

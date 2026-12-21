@@ -41,23 +41,25 @@ namespace Drakepg.Rules
         };
 
         // --- The hero's own things by his camp: three steps each ---
-        public const int Slow = 0, Guard = 1, Mending = 2, Picks = 3, Things = 4;
+        // Thing 1 was "Defend sooner" until Defend left the climb (2026-12-21); its bought steps now make every mask tougher.
+        public const int Slow = 0, Sturdy = 1, Mending = 2, Picks = 3, Things = 4;
         public static readonly int[] HeroPrice = { 8, 45, 110 };
         /// <summary>The ink of step `step` (0 to 2) of a hero thing: "Two upgrades" costs what a mastery step costs.</summary>
         public static int HeroPriceOf(int thing, int step) => (thing == Picks ? MasteryPrice : HeroPrice)[Math.Max(0, Math.Min(Steps - 1, step))];
-        public static readonly string[] HeroNames = { "Slow longer", "Defend sooner", "Mend more", "Two upgrades" };
-        public const float SlowStep = .75f, GuardStep = .4f;
-        public const int MendStep = 5;
+        public static readonly string[] HeroNames = { "Slow longer", "Tougher masks", "Mend more", "Two upgrades" };
+        public const float SlowStep = .75f;
+        public const int MendStep = 5, SturdyStep = 4;
 
         public static float FocusOf(int steps) => MaskClimb.MaxFocus + SlowStep * steps;
-        public static float RestOf(int steps) => MaskClimb.GuardRest - GuardStep * steps;
+        /// <summary>Health added to every worn mask at `steps` of "Tougher masks".</summary>
+        public static int SturdyOf(int steps) => SturdyStep * steps;
         public static int MendOf(int steps) => MaskClimb.Mend + MendStep * steps;
 
         /// <summary>What a hero thing does at `steps` (0 to 3), in one line.</summary>
         public static string HeroWords(int thing, int steps) => thing switch
         {
             Slow => $"Slow time lasts {FocusOf(steps):0.##} s.",
-            Guard => $"Defend is ready again in {RestOf(steps):0.0} s.",
+            Sturdy => $"+{SturdyOf(steps)} health on every mask.",
             Mending => $"Masks mend {MendOf(steps)} between floors.",
             _ => steps == 0 ? "One upgrade after each floor." : steps == 1 ? "Two upgrades after floor 1." :
                 steps == 2 ? "Two upgrades after floors 1 and 2." : "Two upgrades after every floor."

@@ -490,7 +490,7 @@ namespace Drakepg
         void PaperHit(Effect effect,Foe e,float x,float y)
         {
             // A bounce does nothing to the monster: no paint.
-            if (!paperMade || effect == Effect.Hurt || effect == Effect.Break || effect == Effect.Guarded || effect == Effect.Bounce) return;
+            if (!paperMade || effect == Effect.Hurt || effect == Effect.Break || effect == Effect.Bounce) return;
             bool big = effect == Effect.Smash || effect == Effect.Reverse || effect == Effect.Blast || effect == Effect.Death;
             if (effect == Effect.Burn && Rand(0,1) < .7f) return;
             var c = new Vector2(x,y);

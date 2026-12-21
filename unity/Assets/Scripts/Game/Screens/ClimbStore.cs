@@ -11,6 +11,7 @@ namespace Drakepg
     /// persistentDataPath is shared by both, so the editor's file has its own name. Nothing of the campaign is touched.
     /// </summary>
     /// <summary>The first minutes' things, each taught once by a cue on the thing itself. New values only at the end.</summary>
+    // Kept as numbers in the progress file: Defend (2026-12-21: gone from the climb) keeps its place, never taught.
     public enum ClimbLesson { Click, Together, Defend, Slow, BestSize, Card, Ink, FirstFloor }
 
     public static class ClimbStore

@@ -108,14 +108,15 @@ namespace Drakepg.Rules
 
         public int Depth => Math.Max(1, Setup?.Depth ?? 1);
 
-        /// <summary>This climb's full health of a mask: FullOf, and more from its second mastery step.</summary>
-        public int Full(int kind) => FullOf(kind) + (MasteryOf(kind) >= 2 ? ClimbGrowth.ExtraHealth(kind) : 0);
+        /// <summary>This climb's full health of a mask: FullOf, more from its second mastery step and from the hero's
+        /// "Tougher masks".</summary>
+        public int Full(int kind) => FullOf(kind) + (MasteryOf(kind) >= 2 ? ClimbGrowth.ExtraHealth(kind) : 0) +
+            ClimbGrowth.SturdyOf(HeroOf(ClimbGrowth.Sturdy));
         /// <summary>The three worn masks' full health together.</summary>
         public int FullHealth => Full(worn[0]) + Full(worn[1]) + Full(worn[2]);
 
         // The hero's steps.
         public float FocusMax => ClimbGrowth.FocusOf(HeroOf(ClimbGrowth.Slow));
-        public float RestTime => ClimbGrowth.RestOf(HeroOf(ClimbGrowth.Guard));
         public int MendAmount => ClimbGrowth.MendOf(HeroOf(ClimbGrowth.Mending));
 
         // Upgrades still to pick on this floor's cards (two on the first floors with the hero's "Two upgrades").

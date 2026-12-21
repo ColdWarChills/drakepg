@@ -8,7 +8,10 @@ namespace Drakepg.Rules
     {
         public const int Bow = 0, Fire = 1, Dead = 2, Thorn = 3, Storm = 4, Frost = 5, Stone = 6, Shell = 7, Ram = 8, Fang = 9,
             Kinds = 10, Slots = 9, Last = 4;
-        public const float MaxFocus = 3, GuardTime = .65f, GuardRest = 3.2f, Windup = 1.45f;
+        public const float MaxFocus = 3, Windup = 1.45f;
+        // The last part of a wind-up: a lifted monster that comes down this near its swing strikes as it lands (its swing
+        // meter shows in place of the flight's).
+        public const float StrikeCue = .65f;
         public const float HandX = 270, Front = 420, Edge = 1600;
         public const int Waves = 3;
         public const float Entrance = .55f;
@@ -30,7 +33,10 @@ namespace Drakepg.Rules
         public int Floor { get; private set; }
         // Each mask has its own health (Stone half again: FullOf). Monsters hit the masks; a broken mask sends no blocks
         // until the next floor.
-        public const int MaskFull = 34, MaxHealth = 3*MaskFull, Mend = 10;
+        // Settable only so the bots can sweep them (ClimbStreamBot); the game never changes them.
+        public static int MaskFull { get; internal set; } = 34;
+        public static int Mend { get; internal set; } = 10;
+        public static int MaxHealth => 3*MaskFull;
         public readonly int[] Masks = new int[Kinds];
         public int Health => Masks[worn[0]] + Masks[worn[1]] + Masks[worn[2]];
         public bool Broken(int kind) => Masks[kind] <= 0;
@@ -51,14 +57,11 @@ namespace Drakepg.Rules
         public int Total => roster.Length;
         public int Kills { get; private set; }
         public int Joined { get; private set; }
-        public int Parries { get; private set; }
         public int Smashes { get; private set; }
         public int Reversals { get; private set; }
         public int Wave { get; private set; }
         public float Break { get; private set; }
         public float Focus { get; private set; }
-        public float Guard { get; private set; }
-        public float Rest { get; private set; }
         public float Time => (float)elapsed;
         public bool Slowing { get; private set; }
         public struct Tile
@@ -107,7 +110,7 @@ namespace Drakepg.Rules
                     return Stun + slow / ChillRate + (left - slow) / Haste;
                 }
             }
-            // A charge's seconds to impact (the Thornheart's Defend window).
+            // A charge's seconds to impact.
             public float ChargeLeft => (Windup - Winding) / Windup * RushDuration / (Chill > 0 ? ChillRate : 1);
             public Ally Raised;
             public int Impact, Chain;
@@ -134,7 +137,7 @@ namespace Drakepg.Rules
                 ? Winding - (Airborne ? Math.Max(0,LaunchSpeed+Lift)/Gravity : 0)
                 : Windup - SwingIn - (Airborne ? Math.Max(0,LaunchSpeed+Lift)/Gravity : 0);
             public bool LandingStrike => Airborne && !Aimed && Lift < -CrestSpeed &&
-                SwingProgress > Windup-GuardTime+2*TickDuration;
+                SwingProgress > Windup-StrikeCue+2*TickDuration;
             // Chargers: boar 2, beetle 5, fen toad 11, drakeling 17, drift wolf 21, crag ram 22.
             public float RushDuration => RushTravel + (Source == 5 ? 1.14f : Source == 11 ? .6f :
                 Source == 21 ? .62f : Source == 22 ? 1.02f : .84f);
@@ -164,7 +167,7 @@ namespace Drakepg.Rules
         // New values only at the end. Burst: thorns burst (amount = damage; also on the monster behind).
         // Bolt: Storm's bolt from the sky (amount = damage). Arc: a bolt jumping on, right after its Bolt.
         // Stun: the monster stands still (amount 0). Shatter: a chilled monster died (foe = the dead one; Hit events follow).
-        public enum Effect { Hit, Blast, Death, Guarded, Hurt, Bump, Burn, Launch, Smash, Crash, Reverse, Break,
+        public enum Effect { Hit, Blast, Death, Hurt, Bump, Burn, Launch, Smash, Crash, Reverse, Break,
             Burst, Bolt, Arc, Stun, Shatter,
             // Mask events with no monster (foe null): Mend (amount = mask + 16 * health back), Ward (amount = mask).
             // Warded: a ward took the swing of foe (amount = mask). Shove: Ram shoved foe (amount = the streak).
@@ -196,65 +199,6 @@ namespace Drakepg.Rules
                 return false;
             }
         }
-        // A single can get there before the swing, pausing the wind-up in midair.
-        // A shield raised on that cue would often run out before the swing resumes.
-        public bool LiftBeforeStrike
-        {
-            get
-            {
-                var target=Attacker;
-                if (target?.CanLift!=true || target.Winding<=0 || target.Aimed) return false;
-                // In the stream a lift stops only the nearest one's swing: it matters when that swing is the next to land.
-                if (plans!=null && target!=Striker) return false;
-                foreach (var s in Shots)
-                {
-                    if (!s.Launcher || s.Skip==target || s.X>=target.X || s.Struck.Contains(target.Id)) continue;
-                    float delay=Math.Max(0,s.Wait)+(target.X-s.X)/s.Speed;
-                    if (plans!=null)
-                    {
-                        if (LandsIn(target)>delay) return true;
-                        continue;
-                    }
-                    // A chilled, stunned or hasted swing: compare times, without the tick-exact replay below.
-                    if (target.Chill>0 || target.Stun>0 || target.Haste!=1)
-                    {
-                        if (target.SwingIn>delay) return true;
-                        continue;
-                    }
-                    float step=Slowing ? TickDuration*.25f : TickDuration;
-                    float margin=Windup-target.Winding-delay;
-                    if (margin>2*step) return true;
-                    if (margin < -2*step) continue;
-                    // Nearly simultaneous. Match Step's order exactly. A shot moves on
-                    // the tick its wait ends and hits before Walk checks the swing.
-                    float wait=s.Wait, x=s.X, wind=target.Winding;
-                    while (wind<Windup)
-                    {
-                        if ((wait-=step)<=0 && (x+=s.Speed*step)>=target.X) return true;
-                        wind+=step;
-                    }
-                }
-                return false;
-            }
-        }
-
-        public bool GuardWindow
-        {
-            get
-            {
-                // The swing that lands next (in the old climb the leader's).
-                var e=Striker;
-                if (State!=Phase.Fighting || e==null || e.Aimed || Rest>0) return false;
-                if (e.Airborne) return e.LandingStrike;
-                // The Thornheart's charge is softened by Defend: the window is its last GuardTime seconds.
-                if (e.Rushing && e.Boss && Move == BossMove.Charge) return e.ChargeLeft<GuardTime-2*TickDuration;
-                if (e.Pulling) return false;
-                if (plans!=null) return !e.Rushing && LandsIn(e)<GuardTime-2*TickDuration && !LiftBeforeStrike;
-                if (e.Chill>0 || e.Stun>0 || e.Haste!=1) return !e.Rushing && e.SwingIn<GuardTime-2*TickDuration && !LiftBeforeStrike;
-                return !e.Rushing && e.Winding>Windup-GuardTime+2*TickDuration && !LiftBeforeStrike;
-            }
-        }
-
         readonly List<Tile> row = new List<Tile>();
         readonly Random random;
         // Three of each worn mask, interleaved like the old bag.
@@ -317,7 +261,7 @@ namespace Drakepg.Rules
             PicksLeft = PicksFor(Floor);
             before += elapsed;
             pending = elapsed = 0;
-            Guard = Rest = Break = draw = 0;
+            Break = draw = 0;
             Slowing = spent = false;
             Array.Clear(Wards, 0, Wards.Length);
             Streak = 0;
@@ -478,17 +422,6 @@ namespace Drakepg.Rules
             return shot;
         }
 
-        public bool Defend()
-        {
-            // A charge breaks through a raised guard; only a group in the strip turns it. While the button shows that
-            // (DefendOff) a press does nothing and costs nothing: no guard, no rest.
-            if (State != Phase.Fighting || Rest > 0 || Break > 0 || DefendOff) return false;
-            Guard = GuardTime;
-            Rest = RestTime;
-            guardOpen = true;
-            return true;
-        }
-
         public void Advance(float dt, bool hold)
         {
             // Carry partial ticks across frames. The same click times give the same impacts on
@@ -516,9 +449,6 @@ namespace Drakepg.Rules
         {
             elapsed += dt;
             StepStreak(dt);
-            Guard = Math.Max(0, Guard-dt);
-            if (Guard <= 0) GuardRanOut();
-            Rest = Math.Max(0, Rest-dt);
             if ((draw += plans != null && Refill && row.Count <= 2 ? 2*dt : dt) >= DrawPeriod)
             {
                 draw -= DrawPeriod;
@@ -606,7 +536,6 @@ namespace Drakepg.Rules
             else if (Pack.Count == 0)
             {
                 Shots.Clear();
-                Guard = 0;
                 if (Kills == Total) { FloorCleared(); if (Floor == Last) State = Phase.Won; else OpenCards(); }
                 else Break = 2 * DrawPeriod;
             }
@@ -825,7 +754,7 @@ namespace Drakepg.Rules
             if (e.Velocity <= 0) e.Chain = 0;
         }
 
-        /// <summary>A wound-up swing (or a charge at its end) lands on the mask it goes for.</summary>
+        /// <summary>A wound-up swing (or a charge at its end) lands on the mask it goes for, unless a ward takes it.</summary>
         void Swing(Foe e)
         {
             bool charged = e.Rushing;
@@ -836,26 +765,13 @@ namespace Drakepg.Rules
             if (e.Target < 0) e.Target = Aim(e);
             e.LastHit = e.Target;
             charging = charged;
-            if (Guard > 0 && !charged)
-            {
-                GuardUsed();
-                Parries++;
-                Events.Add((Effect.Guarded, e, 0));
-                // A last-instant block retains more momentum. Same timing always gives the same throw.
-                Toss(e, 920 + 500 * Guard / GuardTime);
-                e.Counter = true;
-                Rest = 0;
-                Guard = 0;
-            }
-            else if (Warded(e, e.Target)) { SwingsWarded++; StoneSpiked(e, e.Target); }
+            if (Warded(e, e.Target)) { SwingsWarded++; StoneSpiked(e, e.Target); }
             else
             {
                 if (charged) ChargesTaken++; else SwingsLanded++;
                 int damage = plans == null ? (e.Boss ? 36 : 10 + 3*Floor) : SwingDamage(e);
-                // An unanswered charge lands with its run-up. The Thornheart's costs one swing, half under a raised guard.
-                bool thorn = charged && e.Boss && Move == BossMove.Charge, softened = thorn && Guard > 0;
-                if (charged) damage = thorn ? (softened ? damage/2 : damage) : damage*3/2;
-                if (softened) { Guard = 0; GuardUsed(); }
+                // An unanswered charge lands with its run-up; the Thornheart's costs one swing.
+                if (charged && !(e.Boss && Move == BossMove.Charge)) damage = damage*3/2;
                 Events.Add((Effect.Hurt, e, damage));
                 e.Recover = .66f;
                 // A swing that breaks its mask carries the rest into the next one.

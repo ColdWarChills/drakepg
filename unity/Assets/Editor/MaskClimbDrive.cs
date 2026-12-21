@@ -139,7 +139,7 @@ namespace Drakepg.EditorTools
                     }
                     bool deciding=c.State==MaskClimb.Phase.Choosing;
                     bool end=c.State==MaskClimb.Phase.Lost || c.State==MaskClimb.Phase.Won;
-                    Status=$"Floor {floor} wave {c.Wave} {c.State} at {c.Time:0.0}s, HP {c.Health}, smashes {c.Smashes}, reversals {c.Reversals}, joins {c.Joined}, counters {c.Parries}";
+                    Status=$"Floor {floor} wave {c.Wave} {c.State} at {c.Time:0.0}s, HP {c.Health}, smashes {c.Smashes}, reversals {c.Reversals}, joins {c.Joined}";
                     if (delay>0) delay-=Time.deltaTime;
                     else if (rushAt>=0)
                     {
@@ -172,10 +172,8 @@ namespace Drakepg.EditorTools
                         {
                             int group=Pick(c);
                             if(group>=0) s.Play(group);
-                            else s.DefendNow();
                         }
                     }
-                    else if (c.Attacker?.Winding>1.1f && c.GuardWindow) s.DefendNow();
                     else if (c.Time>=next && c.Row.Count>0 && c.Attacker?.Visible==true)
                     {
                         int pick=Pick(c);
@@ -1444,6 +1442,8 @@ namespace Drakepg.EditorTools
             {
                 active=false;
                 Time.captureFramerate=oldRate;
+                // Off the climb before the real progress file is back: a climb left running would lose onto it.
+                GameRoot.I.Go(new MaskClimbTitle(),0);
                 ClimbStore.Use(null);
                 Object.Destroy(rt);
                 Object.Destroy(buffer);
@@ -1717,7 +1717,7 @@ namespace Drakepg.EditorTools
                 log.Append($"climb: gentle {c.Lesson}, state {c.State}, monsters {c.Pack.Count}; ");
                 float clock=0, next=0, slowUntil=-1;
                 int shownLog=0;
-                bool clickPic=false, defendPic=false, idleNoted=false;
+                bool clickPic=false, idleNoted=false;
                 for (int tick=0;tick<60*360;tick++)
                 {
                     yield return new WaitForEndOfFrame();
@@ -1729,7 +1729,6 @@ namespace Drakepg.EditorTools
                     {
                         string e=screen.CueLog[shownLog];
                         if (!clickPic && e.StartsWith("cue Click")) { clickPic=true; Save("cue_click"); }
-                        if (!defendPic && e.StartsWith("cue Defend")) { defendPic=true; Save("cue_defend"); }
                     }
                     if (idle>0 && !idleNoted && clock>=idle)
                     {
@@ -1746,19 +1745,18 @@ namespace Drakepg.EditorTools
                     if (c.Floor>=3) break;
                     if (clock<idle) continue;
                     // A learner: a cue is waited for until it is fully up, then he does what it shows. Until a thing is
-                    // learned he never does it by himself (no joined piece, no block, no best size piece).
+                    // learned he never does it by himself (no joined piece, no best size piece).
                     string want=screen.CueNow;
                     bool Up(string n) => screen.CueLog.Exists(e => e.StartsWith("cue "+n));
                     if (want!="")
                     {
                         if (!Up(want)) continue;
-                        if (want=="Defend") screen.DefendNow();
-                        else if (want=="Slow") { if (slowUntil<clock) slowUntil=clock+.8f; }
+                        if (want=="Slow") { if (slowUntil<clock) slowUntil=clock+.8f; }
                         else if (screen.CuePiece>=0 && c.Time>=next) { screen.Play(screen.CuePiece); next=c.Time+.46f; }
                         continue;
                     }
                     bool joined=ClimbStore.Learned(ClimbLesson.Together), best=ClimbStore.Learned(ClimbLesson.BestSize);
-                    Bot(screen,c,ref next,ClimbStore.Learned(ClimbLesson.Defend),(k,n) =>
+                    Bot(screen,c,ref next,(k,n) =>
                         (n==1 || joined) && (best || c.Floor<2 || n<2 || n!=MaskClimb.BestOf[c.Row[k].Kind]));
                 }
                 MaskClimbScreen.DriveSlow=false;
@@ -2722,12 +2720,11 @@ namespace Drakepg.EditorTools
                         {
                             if (step==0 && b.Rushing && b.InReach && b.X<MaskClimb.Front+85)
                             {
-                                string words=c.Unblockable ? "Can't block" : "Defend";
                                 bool gold=c.SmashSize==3;
                                 fight.Play(0);
                                 yield return Frames(30);
                                 File.WriteAllBytes(Path.Combine(folder,"thornheart_turned.jpg"),Grab(rt,buffer));
-                                log.Append($"triple in reach (smash size 3: {gold}, guard '{words}'): reversals {c.Reversals}, open {b.Open:0.0}, stun {b.Stun:0.0}; ");
+                                log.Append($"triple in reach (smash size 3: {gold}): reversals {c.Reversals}, open {b.Open:0.0}, stun {b.Stun:0.0}; ");
                                 step=9;
                             }
                         }
@@ -2811,19 +2808,16 @@ namespace Drakepg.EditorTools
             return "Title";
         }
 
-        static void Bot(MaskClimbScreen s, MaskClimb c, ref float next, bool blocks = true, Func<int,int,bool> allow = null)
+        static void Bot(MaskClimbScreen s, MaskClimb c, ref float next, Func<int,int,bool> allow = null)
         {
             if (c.State==MaskClimb.Phase.Waiting) { s.Play(2); next=c.Time+.46f; return; }
-            // The nearest charger and the swing that lands next (in a stream others fight at the masks meanwhile).
+            // The nearest charger (in a stream others fight at the masks meanwhile).
             var rush=c.Charger;
-            var strike=c.Striker;
             if (rush?.Rushing==true && !rush.Aimed && rush.Winding>0 && rush.InReach && rush.X<MaskClimb.Front+85)
             {
                 int group=Pick(c,allow);
                 if(group>=0) s.Play(group);
-                else if (blocks) s.DefendNow();
             }
-            else if (blocks && strike!=null && !strike.Rushing && c.GuardWindow && c.LandsIn(strike)<.35f) s.DefendNow();
             else if (c.Time>=next && c.Row.Count>0 && c.Attacker?.Visible==true)
             {
                 int pick=Pick(c,allow);

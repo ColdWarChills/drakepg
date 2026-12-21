@@ -21,7 +21,7 @@ namespace Drakepg.Rules
         public int Depth = 1;
         // Per mask id, mastery steps taken (0 to 3): 1 starts it at level 2, 2 gives it more health, 3 its own line.
         public int[] Mastery;
-        // The hero's steps (0 to 3 each), by ClimbGrowth.Slow, Guard, Mending, Picks.
+        // The hero's steps (0 to 3 each), by ClimbGrowth.Slow, Sturdy, Mending, Picks.
         public int[] Hero;
         // A player's first climb (ClimbStore.Lessoned sets it; climb 1, depth 1 only): floor 1 teaches one thing a wave,
         // with a few slow monsters that hit softly and walk in at once; floor 2 has no twist and no chargers. False is
@@ -52,7 +52,7 @@ namespace Drakepg.Rules
               "Explosions set nearby enemies on fire.", "Explosions deal more than twice the damage." },
             { "Each cast curses its foe again, up to 3: its soul shoots 3, 7 or 12 times. Two souls at most.", "Soul shots pass through three enemies.",
               "Soul shots set enemies on fire.", "Each soul you take mends your weakest mask by 7." },
-            { "Hits leave thorns. Smash or block the monster and they burst; kill it and they hit the one behind.", "Monsters with thorns walk slower.",
+            { "Hits leave thorns. Smash or throw back the monster and they burst; kill it and they hit the one behind.", "Monsters with thorns walk slower.",
               "A burst also hits the monster behind.", "A burst leaves two thorns in the monster behind." },
             { "A pair calls a bolt on the farthest monster. It arcs to the leader. A triple is a pair, a little stronger.", "The arc also strikes every monster on the way for half.",
               "Bolts hit half again as hard.", "A pair calls two bolts." },
@@ -60,7 +60,7 @@ namespace Drakepg.Rules
               "Chill lasts longer, and a pair stops the leader's swing.", "A chilled monster that dies hits everything behind it." },
             { "Half again the health; monsters swing at it first. Every cast mends your weakest mask by 6.", "Every cast mends 10.",
               "A cast brings a broken mask back first, with 12.", "A monster that swings at Stone takes 24." },
-            { "A pair wards your weakest mask against its next swing; a triple wards all three.", "A warded swing is thrown back, as if blocked.",
+            { "A pair wards your weakest mask against its next swing; a triple wards all three.", "A warded swing is thrown back.",
               "Wards hold two swings.", "A ward that breaks hits the monsters near it for 30." },
             { "A single shoves the leader into the one behind. Singles in a row hit harder; a pair or triple ends the streak.", "The streak climbs to 5.",
               "Shoves throw and hit half again as hard.", "A shove's crash also hits the monster behind." },

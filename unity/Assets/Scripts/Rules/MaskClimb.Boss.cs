@@ -6,8 +6,8 @@ namespace Drakepg.Rules
     // climb's boss stays a bigger monster. Every move is announced for CueTime seconds before it happens (Effect.Cue), and
     // nothing in it is random: the same seed and the same clicks give the same fight.
     //  - Climb 1, the Thornheart: now and then it pulls back and charges along the lane. Only a triple in reach turns it
-    //    (a single or a pair hits it as usual); turned, it is stunned and takes half again for a moment. Defend halves the
-    //    charge; an unanswered one costs one swing.
+    //    (a single or a pair hits it as usual); turned, it is stunned and takes half again for a moment. An unanswered
+    //    charge costs one swing.
     //  - Climb 2, the Stormcoil: at two thirds and one third of its health it calls a heavy down behind it (a mark where it
     //    lands first); while one stands, its swings wind up faster. Killing the heavy stuns it.
     //  - Climb 3, the Frostbinder: now and then it freezes a block of the row (beside a pair when there is one). A frozen
@@ -51,24 +51,6 @@ namespace Drakepg.Rules
 
         /// <summary>The group size that smashes the leader now: three for the Thornheart's charge, else two.</summary>
         public int SmashSize => Charger is Foe e && e.Boss && e.Rushing && Move == BossMove.Charge ? 3 : 2;
-        /// <summary>Defend is no use now: the next blow is a charge, which breaks through a raised guard (the Thornheart's
-        /// only softened).</summary>
-        public bool Unblockable => Striker is Foe s && s.Rushing && !ThornCharge(s);
-        /// <summary>Defend is shown switched off and a press does nothing (2026-12-21): the next blow is a charge it cannot
-        /// stop, and in the stream no other monster's plain swing lands while a guard raised now would stand (the swings keep
-        /// SwingGap clear of a charge; a lifted one falling onto its swing counts).</summary>
-        public bool DefendOff
-        {
-            get
-            {
-                if (!Unblockable) return false;
-                if (plans == null) return true;
-                foreach (var e in Pack)
-                    if (e.Hp > 0 && !e.Rushing && !e.Aimed && (e.LandingStrike || (Fighting(e) && LandsIn(e) < GuardTime))) return false;
-                return true;
-            }
-        }
-
         /// <summary>The Thornheart's own charge (any other charger, boss or not, keeps the old charge rules).</summary>
         internal bool ThornCharge(Foe e) => e != null && e.Boss && e.Rushing && Move == BossMove.Charge;
         /// <summary>A called heavy stands.</summary>
@@ -103,7 +85,7 @@ namespace Drakepg.Rules
                 ThawAll();
                 return;
             }
-            if (Move == BossMove.Call) b.Haste = HelperUp ? HasteRate : 1;
+            if (Move == BossMove.Call) b.Haste = HelperUp ? HasteRate * BossRate : BossRate;
             if (Cue > 0 && (Cue = Math.Max(0, Cue - dt)) == 0) Land(b);
             if (Cue > 0 || b.Enter > 0 || !b.Visible) return;
             switch (Move)
@@ -187,7 +169,7 @@ namespace Drakepg.Rules
             CallX = Math.Min(Edge - 160, Math.Max(b.X, Front) + 175);
             // It walks up beside the serpent and swings too (the stream: whoever stands at the masks fights).
             return new Foe { Id = Total + 100 + MovesMade, Source = Pools[t][Last - 1][0], Called = true, X = CallX, Full = hp, Hp = hp,
-                Speed = WalkSpeed(1.38f, false, 17), Mass = 1.38f, Side = b.Side };
+                Speed = WalkSpeed(1.38f, false, 17), Mass = 1.38f, Side = b.Side, Haste = WindOf() };
         }
 
         /// <summary>The block the Frostbinder freezes: beside a pair (a triple's end, so a pair stays beside it), else the
@@ -266,8 +248,7 @@ namespace Drakepg.Rules
             {
                 var b = BossFoe;
                 if (b == null) return;
-                b.Haste = 1;
-                KeepGuard(b);
+                b.Haste = BossRate;
                 StunFoe(b, CalledStun);
             }
         }

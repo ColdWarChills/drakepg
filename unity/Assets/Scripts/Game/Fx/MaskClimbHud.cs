@@ -8,7 +8,7 @@ namespace Drakepg
 {
     // The fight's furniture in the paper look (2026-12-20): the row under the fight is a strip of cream paper and each
     // block a cut-paper piece in its mask's own colour and outline with the painted face on a cream window; two or three
-    // of a mask side by side are one piece. NEXT, Defend, the slow meter, pause, the small test buttons, the upgrade cards
+    // of a mask side by side are one piece. NEXT, the slow meter, pause, the small test buttons, the upgrade cards
     // and the end screen in the same hand. F5 (the paper look off) puts back the dark bar, piece for piece. Drawing only.
     public sealed partial class MaskClimbScreen
     {
@@ -45,7 +45,7 @@ namespace Drakepg
             pauseBox = new ClimbBox(pausePaper, 0, 0, 50, 46, 9);
             Fonts.Title(Ui.Text(pausePaper, 25, 23, "II", 20, Tone.Ink, false, .5f, .5f));
             Click(pausePaper, Pause);
-            // The slow meter over the row's tray (made before it), on the strip just above Defend.
+            // The slow meter over the row's tray (made before it), in the strip's bottom right corner.
             slowBox.BringToFront();
         }
 
@@ -94,8 +94,6 @@ namespace Drakepg
             Show(pauseOld, !on);
             Show(pausePaper, on);
             pauseBox.Set(new Color(PaperCream.r, PaperCream.g, PaperCream.b, .92f), tone.Ink, 2);
-            spaceLabel.style.color = on ? tone.Ink : Cream;
-            guardText.style.color = on ? tone.Ink : Cream;
             MarkViewButtons();
             MarkPaperButton();
             MarkZoomButton();
@@ -131,23 +129,6 @@ namespace Drakepg
             pieces[i].Set(kind, first == i, i == first + n - 1, n > 1 && n == BestOf[kind],
                 accent ? 5.5f : banded ? 2.5f : hot ? 3.5f : 2, accent || hot || banded, band);
             faces[i].Kind = kind;
-        }
-
-        /// <summary>Defend in the look, every frame: cream, the climb's accent while a block would land, green when braced;
-        /// switched off (`off` 0 to 1) a flat paper with a faint rim, nothing lit.</summary>
-        void PaperGuard(bool ready, float pulse, float off)
-        {
-            var tone = Tone;
-            var cream = new Color(PaperCream.r, PaperCream.g, PaperCream.b, .94f);
-            Color fill = Run.Guard > 0 ? Design.Hex(0x6f9b52) : ready ? tone.Accent : cream;
-            fill = Color.Lerp(fill, cream, off);
-            float flash = guardFlash * (1 - off);
-            var rim = Color.Lerp(tone.Ink, new Color(tone.Ink.r, tone.Ink.g, tone.Ink.b, .5f), off);
-            guardBox.Set(Color.Lerp(fill, Color.white, flash * .7f), rim, ready ? 2.5f + 1.5f * pulse : 2 - .5f * off);
-            bool dark = (Run.Guard > 0 || ready) && off < .5f;
-            guardText.style.color = dark ? PaperCream : tone.Ink;
-            spaceKey.Set(dark ? PaperCream : new Color(1, 1, 1, 0), rim, 1.5f);
-            spaceLabel.style.color = tone.Ink;
         }
 
         /// <summary>A crumbled block's falling ghost in the look.</summary>

@@ -239,7 +239,6 @@ namespace Drakepg
             foreach (var (key, what) in new[]
             {
                 ("Click a block", "cast it"),
-                ("Space", "Defend"),
                 ("Hold right mouse", "slow time"),
                 ("1  2  3", "pick an upgrade card"),
                 ("Esc", "pause"),

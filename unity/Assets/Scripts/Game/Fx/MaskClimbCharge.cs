@@ -351,54 +351,5 @@ namespace Drakepg
             a.Charge?.RemoveFromHierarchy();
             a.Charge = null;
         }
-
-        // --- Defend against a charge: the button switched off, a struck-out shield, not words ---
-
-        VisualElement noGuard;
-        VisualElement noGuardShield, noGuardSlash;
-        // How far Defend reads as switched off (0 to 1), eased both ways so it neither pops off nor back.
-        float guardOff;
-        const float GuardOffTime = .16f;
-
-        /// <summary>The sign on the Defend button while a charge comes (Defend can't stop it): the shield struck through,
-        /// alone, where the word stands (2026-12-21: chevrons beside it read as "press SPACE to dash").</summary>
-        void MakeNoGuard()
-        {
-            noGuard = Ui.Rect(guard,0,0,236,116,Color.clear);
-            noGuard.pickingMode = PickingMode.Ignore;
-            noGuardShield = Image(noGuard,ClimbGlyphs.Of(ClimbGlyphs.Glyph.Shield),88,8,60);
-            noGuardSlash = Ui.Rect(noGuard,114.5f,2,7,72,Design.Hex(0xb8281c),3.5f);
-            noGuardSlash.pickingMode = PickingMode.Ignore;
-            noGuardSlash.style.rotate = new Rotate(new Angle(42,AngleUnit.Degree));
-            noGuard.style.display = DisplayStyle.None;
-        }
-
-        /// <summary>Every frame: eases Defend towards switched off while a charge comes and back after; the word and the
-        /// struck shield cross-fade. Returns how far off it is now.</summary>
-        float StepNoGuard(bool on,float dt)
-        {
-            if (noGuard == null) return 0;
-            float was = guardOff;
-            guardOff = Mathf.MoveTowards(guardOff,on ? 1 : 0,dt/GuardOffTime);
-            if (guardOff <= 0)
-            {
-                if (was > 0 || noGuard.style.display != DisplayStyle.None)
-                {
-                    noGuard.style.display = DisplayStyle.None;
-                    guardText.style.opacity = 1;
-                    spaceKey.style.opacity = 1;
-                }
-                return 0;
-            }
-            noGuard.style.display = DisplayStyle.Flex;
-            float off = Mathf.SmoothStep(0,1,guardOff);
-            noGuard.style.opacity = off;
-            guardText.style.opacity = 1-off;
-            // The key steps back further than the button: nothing to press now.
-            spaceKey.style.opacity = 1-.6f*off;
-            bool paper = PaperLook;
-            noGuardShield.style.unityBackgroundImageTintColor = paper ? Tone.Ink : Cream;
-            return off;
-        }
     }
 }

@@ -8,8 +8,8 @@ namespace Drakepg
 {
     // The first minutes (2026-12-20): each thing is shown where it happens, one cue at a time, until he has done it once;
     // then it is gone for good (ClimbStore's lesson marks). Click: an arrow on a piece. Joined pieces: an arrow on the
-    // biggest group while the leader stands on the ground. Defend: the Space key on the swing, only while a block would
-    // land. Slow: the mouse with its right button on the swing, once Defend is known or from floor 3. Best size: from
+    // biggest group while the leader stands on the ground. Slow: the mouse with its right button on the swing, once joined
+    // pieces are known or from floor 3 (Defend, taught first until 2026-12-21, left the climb). Best size: from
     // floor 2, an arrow on a piece at its mask's best size (its gold line) and a ring on that mask's chip. Nothing here
     // pauses, slows or waits: the cues come and go with what is on screen.
     public sealed partial class MaskClimbScreen
@@ -17,10 +17,9 @@ namespace Drakepg
         /// <summary>The editor's driver only: hold slow time as the right mouse button would.</summary>
         public static bool DriveSlow;
 
-        ClimbCue cueRow, cueKey, cueMouse;
+        ClimbCue cueRow, cueMouse;
         ClimbBox cueRing, chipRing;
         ClimbLesson? cueOn;
-        int parriesSeen;
         float slowHeld;
         /// <summary>For the driver: each cue's first time fully up and each thing learned, in order, with the floor's time.</summary>
         public readonly List<string> CueLog = new List<string>();
@@ -40,9 +39,7 @@ namespace Drakepg
             chipRing = new ClimbBox(bars, 0, 0, JobChipW + 12, JobChipH + 12, 10);
             chipRing.usageHints = UsageHints.DynamicTransform;
             chipRing.style.display = DisplayStyle.None;
-            cueKey = new ClimbCue(bars, ClimbCue.Sign.Key, "Block!", tone.Accent, tone.Ink);
             cueMouse = new ClimbCue(bars, ClimbCue.Sign.Mouse, "Hold to slow", tone.Accent, tone.Ink);
-            parriesSeen = Run.Parries;
         }
 
         static bool Knows(ClimbLesson l) => ClimbStore.Learned(l);
@@ -65,10 +62,10 @@ namespace Drakepg
         void StepLessons(float dt)
         {
             if (cueRow == null) return;
-            if (Run.Parries > parriesSeen) { parriesSeen = Run.Parries; Learn(ClimbLesson.Defend); }
             if (Run.Slowing && (slowHeld += dt) >= .5f) Learn(ClimbLesson.Slow);
             var tone = Tone;
-            foreach (var c in new[] { cueRow, cueKey, cueMouse }) c.Paint(tone.Accent, tone.Ink);
+            cueRow.Paint(tone.Accent, tone.Ink);
+            cueMouse.Paint(tone.Accent, tone.Ink);
             ClimbLesson? want = null;
             int piece = -1, pieceSize = 0;
             var foe = Run.Attacker;
@@ -78,8 +75,7 @@ namespace Drakepg
             {
                 bool grounded = !foe.Airborne && foe.Height <= 0 && !Rising && !foe.Rushing && foe.Impact <= 0;
                 bool winding = !foe.Aimed && !foe.Rushing && foe.SwingProgress > 0;
-                if (!Knows(ClimbLesson.Defend) && Run.GuardWindow && Run.Striker?.Rushing != true) want = ClimbLesson.Defend;
-                else if (!Knows(ClimbLesson.Click) && Run.Row.Count > 0)
+                if (!Knows(ClimbLesson.Click) && Run.Row.Count > 0)
                 {
                     want = ClimbLesson.Click;
                     // The piece the old opening lifted (tile 2: it joins the two pieces round it), else the first.
@@ -89,7 +85,7 @@ namespace Drakepg
                 }
                 else if (!Knows(ClimbLesson.Together) && grounded && Biggest(out piece, out pieceSize) && pieceSize >= 2)
                     want = ClimbLesson.Together;
-                else if (!Knows(ClimbLesson.Slow) && (Knows(ClimbLesson.Defend) || Run.Floor >= 3) && winding && !Run.Slowing)
+                else if (!Knows(ClimbLesson.Slow) && (Knows(ClimbLesson.Together) || Run.Floor >= 3) && winding && !Run.Slowing)
                     want = ClimbLesson.Slow;
                 else if (!Knows(ClimbLesson.BestSize) && Run.Floor >= 2 && AtBest(out piece)) want = ClimbLesson.BestSize;
             }
@@ -117,17 +113,9 @@ namespace Drakepg
             }
             else cueRing.style.display = DisplayStyle.None;
             cueRow.Step(dt);
-            // The swing's signs hang under the attacker's swing meter.
-            bool swingCue = want == ClimbLesson.Defend || want == ClimbLesson.Slow;
-            cueKey.On = want == ClimbLesson.Defend;
+            // The swing's sign hangs under the attacker's swing meter.
             cueMouse.On = want == ClimbLesson.Slow;
-            if (swingCue && foe != null && actors.TryGetValue(foe, out var a))
-            {
-                float x = a.MeterX + 47, y = a.MeterY + 34;
-                cueKey.Point(x, y);
-                cueMouse.Point(x, y);
-            }
-            cueKey.Step(dt);
+            if (cueMouse.On && foe != null && actors.TryGetValue(foe, out var a)) cueMouse.Point(a.MeterX + 47, a.MeterY + 34);
             cueMouse.Step(dt);
             // Best size: a ring on that mask's chip too.
             int chipKind = want == ClimbLesson.BestSize && piece >= 0 && piece < Run.Row.Count ? Run.Row[piece].Kind : -1;
@@ -142,7 +130,7 @@ namespace Drakepg
             }
             // The driver's log: each cue's first time fully up.
             foreach (var (l, c) in new[] { (ClimbLesson.Click, cueRow), (ClimbLesson.Together, cueRow), (ClimbLesson.BestSize, cueRow),
-                (ClimbLesson.Defend, (ClimbCue)cueKey), (ClimbLesson.Slow, cueMouse) })
+                (ClimbLesson.Slow, cueMouse) })
                 if (want == l && c.Up && logged.Add(l)) CueLog.Add($"cue {l} f{Run.Floor} w{Run.Wave} {Run.Time:0.0}s");
         }
 

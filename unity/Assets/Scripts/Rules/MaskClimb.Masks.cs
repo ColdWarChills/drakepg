@@ -27,23 +27,7 @@ namespace Drakepg.Rules
             if (Has(effects, Frost))
             {
                 e.Chill = Math.Max(e.Chill, ChillTime);
-                KeepGuard(e);
             }
-        }
-
-        // A block raised against a swing that a chill or stun now pushes past it would run out first: give it back.
-        void KeepGuard(Foe e)
-        {
-            if (plans == null)
-            {
-                if (e == Attacker && Guard > 0 && !e.Rushing && e.SwingIn > Guard) { Guard = 0; Rest = 0; GuardUsed(); }
-                return;
-            }
-            // The stream: the guard was raised for the swing that lands next; when nothing now lands before it runs out, it
-            // comes back.
-            if (Guard <= 0) return;
-            var s = Striker;
-            if (s != null && !s.Rushing && LandsIn(s) > Guard) { Guard = 0; Rest = 0; GuardUsed(); }
         }
 
         // How fast a slowed monster walks: chilled, and thorned from Thorn L2.
@@ -127,7 +111,6 @@ namespace Drakepg.Rules
             if (!Stunnable(e)) return;
             e.Stun = Math.Max(e.Stun, seconds);
             Events.Add((Effect.Stun, e, 0));
-            KeepGuard(e);
         }
     }
 }

@@ -93,7 +93,6 @@ namespace Drakepg
         string smashCall;
         VisualElement bars;
         ClimbBox sight;
-        Transform shield;
 
         void MakeStage()
         {
@@ -115,15 +114,6 @@ namespace Drakepg
             foreach (int side in new[] {-1,1})
                 Ui.Rect(sight,75+side*75-12,72,24,6,Brass,3);
             MakeMasks();
-            shield = new GameObject("Guard").transform;
-            shield.SetParent(World,false);
-            // In front of the one mask the swing goes for.
-            Piece(shield,"crescent_rim",0xffedc4,0,0,1.2f,1.9f,0);
-            Piece(shield,"crescent",0x228d88,0,0,1.2f,1.9f,1);
-            Piece(shield,"crescent_core",0x91f9fa,0,0,1.2f,1.9f,2);
-            Piece(shield,"star4",0xffdda1,64,0,.75f,1.2f,3);
-            shield.position = Design.World(view.MaskHome(0).x,view.MaskHome(0).y);
-            shield.gameObject.SetActive(false);
             MakePaper();
             staged = true;
             ApplyView();
@@ -180,16 +170,6 @@ namespace Drakepg
                     if (steered) { number.X = HudX(number.At.x); number.Y = HudY(number.At.y); }
                     number.Step(dt);
                 }
-            shield.gameObject.SetActive(Run.Guard>0);
-            if (Run.Guard>0)
-            {
-                float lift = Mathf.Clamp01((GuardTime-Run.Guard)*12);
-                shield.localScale = new Vector3(.84f+.16f*lift,.35f+.65f*lift,1);
-                var striker = Run.Striker;
-                var (g,turn) = GuardPlace(striker,striker?.Target ?? -1);
-                shield.position = Design.World(g.x,g.y);
-                shield.localRotation = Quaternion.Euler(0,0,28*(lift-1)+turn);
-            }
             var lead = Run.Attacker;
             Show(sight,false);
             if (!(lead?.Airborne==true && !lead.Aimed && lead.Flight<=1-lead.CrestStart)) HideBrush(sightBrush);
@@ -797,17 +777,6 @@ namespace Drakepg
                     if (shot!=null) Payoff(shot,x,y);
                     break;
                 }
-                case Effect.Guarded:
-                    FlashWhite(a,.05f);
-                    // The swing meets the guard in front of the mask it went for.
-                    var guardAt=GuardPlace(e,e.LastHit).at;
-                    hitFloor=view.MaskFloor(Mathf.Max(0,SlotOf(e.LastHit)));
-                    Fx.Deflect(World,guardAt.x,guardAt.y,hitOut.x>=0 ? 1 : -1,0x93f6ec);
-                    Shed(guardAt.x,guardAt.y,5,380,420,Ice,false);
-                    KickAlong(6,-2);
-                    Stamp("COUNTER",Cream,60,null,.42f);
-                    Sfx.Play("block");
-                    break;
                 case Effect.Hurt:
                     // The mask the swing went for takes it.
                     if (a!=null) a.Strike=1;

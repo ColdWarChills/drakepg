@@ -15,16 +15,15 @@ namespace Drakepg.Rules
     //    other: a new wind-up starts a little later when it would (Settle), and a swing that would still land too soon
     //    after another holds at its height until the gap has passed (a charge is never held: the swings yield to it).
     //  - "The leader" is the nearest monster (Attacker): a single lifts it, a group smashes it at its crest, the souls and
-    //    Frost's stun go for it. A group smashes a charger in reach of its gate first (Charger). Defend, the aim mark and
-    //    the swing cue follow the swing that lands next (Striker).
+    //    Frost's stun go for it. A group smashes a charger in reach of its gate first (Charger). The aim mark and the
+    //    swing cue follow the swing that lands next (Striker).
     public sealed partial class MaskClimb
     {
         public const int Places = 3;
         // 2026-12-21: 110 apart (was 44, closer than a body: three piled onto one spot), the waiting line a body behind
         // the third; the views stand each place at its own depth besides (MaskClimbViews.cs, Placed).
         public const float PlaceGap = 110, WaitBack = 110, WaitGap = 118;
-        // The least time between two swings landing: about a second, so each can be read and answered (a parry readies
-        // Defend at once). The bot's sweep (0.3, 0.6, 0.9 s) found 0.9 kept the load nearest the queue's, all-around most.
+        // The least time between two swings landing: about a second, so each can be read and answered. The bot's sweep (0.3, 0.6, 0.9 s) found 0.9 kept the load nearest the queue's, all-around most.
         public static float SwingGap { get; internal set; } = .9f;
         /// <summary>The far end of the places at the masks: a monster standing nearer fights.</summary>
         public const float Reach = Front + (Places - 1) * PlaceGap;

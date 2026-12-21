@@ -33,16 +33,14 @@ namespace Drakepg
         readonly float[] fromX=new float[Slots], offsetX=new float[Slots], liftY=new float[Slots];
         int joinRight=-1, giftKind;
         float giftOrigin, slideDuration, arriving;
-        Label left, guardText, clock, wave, spaceLabel, twistLine, climbTag;
-        VisualElement draw, focus, guard, overlay, sparkles;
+        Label left, clock, wave, twistLine, climbTag;
+        VisualElement draw, focus, overlay, sparkles;
         // A swing meter for each monster winding up (several fight at once in a setup climb), made as needed.
         sealed class Meter { public VisualElement Wind, Zone, Fill; }
         readonly System.Collections.Generic.List<Meter> meters = new System.Collections.Generic.List<Meter>();
-        // Boxes that pulse every frame are drawn as shapes (ClimbBox), never baked.
-        ClimbBox guardBox, spaceKey;
         ClimbCard nextCard;
         bool paused, cleared;
-        float linger, guardFlash, guardNo, rowClock, twinkleAt;
+        float linger, rowClock, twinkleAt;
         int hover = -1;
         int shownKills=-1, shownSecond=-1, shownWave=-1;
         int shownCount=-1, shownHover=-1;
@@ -110,12 +108,12 @@ namespace Drakepg
             });
         }
 
-        // The slow meter's track: as wide as Defend under it (2026-12-21).
+        // The slow meter's track (2026-12-21: as wide as the Defend button that stood under it until Defend left the climb).
         const float FocusWidth = 236;
 
         void Header()
         {
-            // Health is on each mask. The slow-time meter lies on the paper just above Defend, its track Defend's own width,
+            // Health is on each mask. The slow-time meter lies on the paper in the bottom right corner,
             // a mouse with its right button marked beside it (2026-12-21); brought over the row's tray in MakePaperHud.
             var slow = slowBox = Ui.Rect(Root,983,545,264,18,Color.clear,6);
             slow.name = "climb-slow";
@@ -187,18 +185,6 @@ namespace Drakepg
             for (int i=0;i<stars.Length;i++) stars[i]=new ClimbStar(sparkles);
             // The draw line, a little below the pieces so a best-size piece's gold rim never runs over it.
             draw = Ui.Rect(tray,138,151,0,3,Brass,2);
-            guard = Ui.Rect(tray,1009,24,236,116,Color.clear);
-            guardBox = new ClimbBox(guard,0,0,236,116,12);
-            guardBox.Set(Design.Hex(0x2a323c),Brass,2);
-            guardText = Title(guard,118,44,"Defend",30,Cream);
-            guardText.style.width = 224;
-            guardText.style.unityTextAlign = TextAnchor.MiddleCenter;
-            spaceKey = new ClimbBox(guard,76,74,84,28,6);
-            spaceKey.Set(Design.Hex(0x0e1219),Design.Hex(0xbdb39a),2);
-            spaceLabel = Ui.Text(spaceKey,42,14,"SPACE",14,Cream,true,.5f,.5f);
-            Fonts.Heavy(spaceLabel);
-            Click(guard,DefendNow);
-            MakeNoGuard();
             // Slow motion is taught on the swing itself until he has used it (MaskClimbLessons.cs).
         }
 
@@ -249,17 +235,6 @@ namespace Drakepg
             m.Wind.usageHints = UsageHints.DynamicTransform;
             m.Wind.pickingMode = PickingMode.Ignore;
             return m;
-        }
-
-        public void DefendNow()
-        {
-            if (!InputEnabled || paused || overlay != null) return;
-            // Switched off (a charge comes that a guard cannot stop): the press does nothing and costs nothing; the button
-            // shakes its head, no words (2026-12-21).
-            if (Run.DefendOff && Run.State == Phase.Fighting && Run.Rest <= 0 && Run.Break <= 0) { guardNo = 1; return; }
-            if (!Run.Defend()) return;
-            guardFlash = 1;
-            Sfx.Play("swish",1.12f);
         }
 
         static void Show(VisualElement e, bool on) => e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
@@ -403,8 +378,6 @@ namespace Drakepg
             // The Thornheart's charge (and its backing off to charge) turns only for a triple.
             int need = rush != null && rush.Boss && Run.Move == MaskClimb.BossMove.Charge ? 3 : 2;
             bool gold = crest && charge < 2;
-            bool ready = Run.GuardWindow;
-            bool lifting = Run.LiftBeforeStrike;
             // A swing meter under each winding monster's health bar: where the eyes already are. The one whose swing lands
             // next is full strength, the others fainter.
             int used = 0;
@@ -419,17 +392,19 @@ namespace Drakepg
                     if ((!fl && fraction <= 0) || !actors.TryGetValue(e,out var marked)) continue;
                     if (used == meters.Count) meters.Add(NewMeter());
                     var m = meters[used++];
-                    float startZone = fl ? e.CrestStart : 1-GuardTime/Windup;
                     Show(m.Wind,true);
                     m.Wind.style.translate = new Translate(marked.MeterX,marked.MeterY+15);
                     // The next to land full size and strength; the others smaller and faint (their bodies a shade back too).
                     bool lead = fl || e == next;
                     m.Wind.style.opacity = lead ? 1 : .4f;
                     m.Wind.style.scale = new Scale(lead ? Vector3.one : new Vector3(.8f,.8f,1));
-                    Show(m.Zone,!(lifting && e == foe));
-                    m.Zone.style.left = 1+92*startZone;
-                    m.Zone.style.width = 92*(1-startZone*(fl?2:1));
-                    m.Zone.style.backgroundColor = fl ? Brass : Design.Hex(0xf79641);
+                    // The crest a lifted one can be smashed at (2026-12-21: a plain swing has no zone since Defend left).
+                    Show(m.Zone,fl);
+                    if (fl)
+                    {
+                        m.Zone.style.left = 1+92*e.CrestStart;
+                        m.Zone.style.width = 92*(1-2*e.CrestStart);
+                    }
                     m.Fill.style.left = fl ? 92*fraction-1 : 1;
                     m.Fill.style.top = fl ? -3 : 1;
                     m.Fill.style.height = fl ? 13 : 7;
@@ -437,31 +412,6 @@ namespace Drakepg
                 }
             }
             for (int i = used; i < meters.Count; i++) Show(meters[i].Wind,false);
-            // A charge breaks through a raised guard; the Thornheart's is only softened, so Defend stays open for it. Off
-            // exactly when a press does nothing (the rules' DefendOff).
-            bool unblockable = Run.DefendOff;
-            // A charge: the button switched off, no words, the struck-out shield, eased in and out (MaskClimbCharge.cs).
-            float off = StepNoGuard(unblockable,dt);
-            guardText.text = Run.Guard > 0 ? "Braced" : Run.Rest > 0 ? $"Ready in {Run.Rest:0.0}" : "Defend";
-            // A warm pulse while a block would land, a bright flash on the press (neither while it is switched off).
-            guardFlash = Mathf.Max(0,guardFlash-dt*4.5f);
-            float pulse = ready && !unblockable ? .5f+.5f*Mathf.Sin(Run.Time*18) : 0;
-            float flash = guardFlash*(1-off);
-            guard.style.scale = new Scale(Vector3.one*((1+.05f*flash+.025f*pulse)*(1-.035f*off)));
-            guard.style.opacity = Mathf.Lerp(gap ? .5f : 1,.42f,off);
-            // A press while it is off: a quick small shake, side to side.
-            guardNo = Mathf.Max(0,guardNo-dt/.3f);
-            guard.style.translate = new Translate(guardNo > 0 ? 6*guardNo*Mathf.Sin((1-guardNo)*Mathf.PI*5) : 0,0);
-            if (PaperLook) PaperGuard(ready && !unblockable,pulse,off);
-            else
-            {
-                Color baseColor = Run.Guard > 0 ? Design.Hex(0x27776b) : ready ? Design.Hex(0xb5532c) : Design.Hex(0x2a323c);
-                baseColor = Color.Lerp(baseColor,Design.Hex(0x2a323c),off);
-                guardBox.Set(Color.Lerp(baseColor,Design.Hex(0xfff0c8),flash*.85f),ready ? Color.Lerp(Brass,Color.white,pulse) : Color.Lerp(Brass,Design.Hex(0x5a5f66),off),ready ? 3+2*pulse : 2);
-                spaceKey.Set(ready || guardFlash>0 ? Color.Lerp(Design.Hex(0x0e1219),Brass,Mathf.Max(pulse,guardFlash)) : Design.Hex(0x0e1219),Design.Hex(0xbdb39a),2);
-                spaceLabel.style.color = ready || guardFlash>.3f ? Ink : Cream;
-                guardText.style.color = Cream;
-            }
             bool opening = Run.State == Phase.Waiting && Run.Floor == 1;
             if (shownCount>=0 && shownCount<Run.Row.Count)
             {
@@ -566,7 +516,6 @@ namespace Drakepg
 #if UNITY_EDITOR || DRAKEPG_SELFTEST
             ClimbBenchmark.BeginTick();
 #endif
-            if (keys != null && keys.spaceKey.wasPressedThisFrame) DefendNow();
             float before = Run.Time;
             // Time never slows by itself (not on a hit, a kill, a charge or a lesson; he reads any of it as lag): only his
             // own hold on the right mouse button slows it.

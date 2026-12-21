@@ -335,7 +335,7 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void ChillSlowsTheSwingAndMovesTheBlockCue()
+        public void ChillSlowsTheSwing()
         {
             var c = Climb(12, worn: new[] { Frost, Fire, Dead });
             var e = c.Attacker;
@@ -345,27 +345,6 @@ namespace Drakepg.Tests
             e.Winding = 0;
             c.Advance(.5f, false);
             Assert.AreEqual(.5f * ChillRate, e.Winding, .01f);
-            // Unchilled the cue would show from 0.8 wind-up; chilled it waits until the swing is as near in time.
-            e.Winding = .9f;
-            Assert.IsFalse(c.GuardWindow);
-            e.Winding = 1.12f;
-            Assert.IsTrue(c.GuardWindow);
-        }
-
-        [Test]
-        public void AChillThatPushesTheSwingPastARaisedBlockGivesTheBlockBack()
-        {
-            var c = Climb(12, worn: new[] { Frost, Fire, Dead });
-            var e = c.Attacker;
-            e.X = Front;
-            e.Winding = .8f;
-            c.Play(4);
-            Assert.IsTrue(c.Defend());
-            c.Play(0);
-            for (int i = 0; i < 60 && e.Chill <= 0; i++) c.Advance(.005f, false);
-            Assert.Greater(e.Chill, 0);
-            Assert.AreEqual(0, c.Rest);
-            Assert.IsTrue(c.Defend());
         }
 
         [Test]

@@ -5,8 +5,8 @@ using Drakepg.Rules;
 namespace Drakepg.EditorTools
 {
     /// <summary>Seeded headless climbs on the rules alone (no Play), for the stream's load (2026-12-21): the frame log's bot
-    /// taught several attackers. Play/Table: the skilled bot beside two clumsy players (masher, learner). Defend on the window of the swing that lands next, a pair or a triple saved for a charger at
-    /// its gate, singles and groups at the nearest otherwise. Run with execute_code:
+    /// taught several attackers. Play/Table: the skilled bot beside two clumsy players (masher, learner). Nobody defends (2026-12-21:
+    /// Defend left the climb): a pair or a triple saved for a charger at its gate, singles and groups at the nearest otherwise. Run with execute_code:
     /// <c>return Drakepg.EditorTools.ClimbStreamBot.Run(1, new[] { 5, 2, 7 }, false, false, .46f, 160);</c></summary>
     public static class ClimbStreamBot
     {
@@ -40,9 +40,7 @@ namespace Drakepg.EditorTools
                     {
                         var r = c.Charger;
                         bool charging = r != null && r.Rushing && !r.Aimed && r.Winding > 0;
-                        var s = c.Striker;
                         if (charging && r.InReach && r.X < MaskClimb.Front + 85) { int g = Pick(c, true); if (g >= 0) c.Play(g); }
-                        else if (s != null && !s.Rushing && c.GuardWindow && c.LandsIn(s) < .35f) c.Defend();
                         else if (c.Time >= next && c.Row.Count > 0 && c.Attacker != null && c.Attacker.Visible)
                         {
                             int p = Pick(c, !charging);
@@ -113,13 +111,13 @@ namespace Drakepg.EditorTools
 
         sealed class Track { public float X, Wind; public bool Moving, Arrived; public int Stops; }
 
-        // --- Three players for the tuning of 2026-12-21 (he lost every climb; the skilled bot won 160 of 160) ---
-        //  Skilled: the bot above (Defend on every swing's window, every charge turned at its gate), casting every .46 s.
-        //  Masher: clicks the biggest group in the row about every .6 s while a monster is in sight; never defends, never
-        //    times anything (a pair clicked while a charger is in reach turns it by luck).
-        //  Learner: the masher, who also defends about half of the plain swings, late (about .35 s after the window opens,
-        //    so now and then after the swing has landed), and on about one charge in three plays his biggest group once the
-        //    charger is in reach (a short reaction inside the gate), if it is big enough.
+        // --- Three players for the tuning of 2026-12-21 (he lost every climb; the skilled bot won 160 of 160). Nobody
+        //     defends: Defend left the climb the same day. ---
+        //  Skilled: the bot above (every charge turned at its gate, the crest smashed), casting every .46 s.
+        //  Masher: clicks the biggest group in the row about every .6 s while a monster is in sight; never times anything
+        //    (a pair clicked while a charger is in reach turns it by luck).
+        //  Learner: clicks the biggest group a little slower (about every .75 s), and on about one charge in three keeps
+        //    a group big enough back and plays it once the charger is in reach (a short reaction inside the gate).
         // Each climb's own seeded Random makes a run repeatable; cards are taken as the skilled bot takes them.
         public enum Who { Skilled, Masher, Learner }
 
@@ -128,12 +126,12 @@ namespace Drakepg.EditorTools
             public int Wins, Seeds;
             public int[] LostOn;
             public double Health, Length, WonLength, Floor;
-            // Over all its climbs: plain swings blocked and landed, Defend presses wasted, charges turned and taken.
-            public long Blocked, Landed, Wasted, Turned, Taken;
+            // Over all its climbs: plain swings landed and warded, charges turned and taken.
+            public long Landed, Warded, Turned, Taken;
             public override string ToString() =>
                 $"wins {Wins}/{Seeds}, lost on floors 1-4 {LostOn[1]},{LostOn[2]},{LostOn[3]},{LostOn[4]}, health {Health:0.0}, " +
-                $"length {Length:0} s (won {WonLength:0} s), floor reached {Floor:0.00}; blocked {Share(Blocked, Landed)} of swings " +
-                $"({Wasted} presses wasted), turned {Share(Turned, Taken)} of charges";
+                $"length {Length:0} s (won {WonLength:0} s), floor reached {Floor:0.00}; swings landed {Landed / (double)Seeds:0.0} a climb " +
+                $"(warded {Share(Warded, Landed)}), turned {Share(Turned, Taken)} of charges";
             static string Share(long a, long b) => a + b == 0 ? "-" : $"{100.0 * a / (a + b):0}%";
         }
 
@@ -152,7 +150,7 @@ namespace Drakepg.EditorTools
                 foreach (int k in c.Worn) h += c.Masks[k];
                 health += h;
                 length += c.ClimbTime;
-                r.Blocked += c.SwingsBlocked; r.Landed += c.SwingsLanded; r.Wasted += c.GuardsWasted;
+                r.Landed += c.SwingsLanded; r.Warded += c.SwingsWarded;
                 r.Turned += c.ChargesTurned; r.Taken += c.ChargesTaken;
                 floor += c.Floor;
                 if (c.State == MaskClimb.Phase.Won) { r.Wins++; wonLength += c.ClimbTime; }
@@ -177,38 +175,45 @@ namespace Drakepg.EditorTools
                 {
                     var r = c.Charger;
                     bool charging = r != null && r.Rushing && !r.Aimed && r.Winding > 0;
-                    var s = c.Striker;
                     if (charging && r.InReach && r.X < MaskClimb.Front + 85) { int g = Pick(c, true); if (g >= 0) c.Play(g); }
-                    else if (s != null && !s.Rushing && c.GuardWindow && c.LandsIn(s) < .35f) c.Defend();
                     else if (c.Time >= next && c.Row.Count > 0 && c.Attacker != null && c.Attacker.Visible)
                     {
                         int p = Pick(c, !charging);
                         if (p >= 0) { c.Play(p); next = c.Time + castGap; }
                     }
                 }
-                c.Advance(1f / 150, false);
-                c.Events.Clear();
+                Step(c);
             }
+        }
+
+        // One tick, adding what hit the masks to Hurt while it is not null.
+        static void Step(MaskClimb c)
+        {
+            if (Hurt != null)
+            {
+                rushing.Clear();
+                foreach (var e in c.Pack) if (e.Rushing) rushing.Add(e);
+            }
+            c.Advance(1f / 150, false);
+            Watch?.Invoke(c);
+            if (Hurt != null)
+                foreach (var ev in c.Events)
+                    if (ev.effect == MaskClimb.Effect.Hurt)
+                        Hurt[c.Floor, (ev.foe.Boss ? 2 : 0) + (rushing.Contains(ev.foe) ? 1 : 0)] += ev.amount;
+            c.Events.Clear();
         }
 
         static void Clumsy(MaskClimb c, bool learner, System.Random rng)
         {
-            float next = 0, press = -1, turnAt = -1;
-            var decided = new HashSet<MaskClimb.Foe>();
+            float next = 0, turnAt = -1;
             MaskClimb.Foe charge = null;
             bool tryTurn = false, keep = false;
             for (int steps = 0; steps < 150 * 60 * 14; steps++)
             {
                 if (c.State == MaskClimb.Phase.Won || c.State == MaskClimb.Phase.Lost) return;
-                if (c.State == MaskClimb.Phase.Choosing) { c.Choose(c.Worn[c.Floor % 3]); next = 0; press = turnAt = -1; decided.Clear(); charge = null; continue; }
+                if (c.State == MaskClimb.Phase.Choosing) { c.Choose(c.Worn[c.Floor % 3]); next = 0; turnAt = -1; charge = null; continue; }
                 if (learner && c.State == MaskClimb.Phase.Fighting)
                 {
-                    // Half the plain swings: the window opens, he sees it late.
-                    var s = c.Striker;
-                    if (s != null && !s.Rushing && c.GuardWindow && press < 0 && decided.Add(s) && rng.NextDouble() < .5)
-                        press = c.Time + .35f + (float)(rng.NextDouble() - .5) * .24f;
-                    if (press >= 0 && c.Time >= press) { c.Defend(); press = -1; }
-                    foreach (var e in c.Pack) if (e.Winding < .3f && !e.Rushing) decided.Remove(e);
                     // One charge in three: from when it shows, he keeps a group big enough back; once it is in reach, he
                     // plays it after a short reaction.
                     var r = c.Charger;
@@ -222,34 +227,27 @@ namespace Drakepg.EditorTools
                     {
                         tryTurn = false;
                         int g = Biggest(c);
-                        if (g >= 0 && c.Span(g) >= c.SmashSize) { c.Play(g); next = c.Time + Gap(rng); }
+                        if (g >= 0 && c.Span(g) >= c.SmashSize) { c.Play(g); next = c.Time + Gap(rng, learner); }
                     }
                 }
                 bool inSight = false;
                 foreach (var e in c.Pack) if (e.Hp > 0 && e.Visible) { inSight = true; break; }
-                if (c.State == MaskClimb.Phase.Waiting) { c.Play(Biggest(c)); next = c.Time + Gap(rng); }
+                if (c.State == MaskClimb.Phase.Waiting) { c.Play(Biggest(c)); next = c.Time + Gap(rng, learner); }
                 else if (c.Time >= next && inSight && c.Row.Count > 0)
                 {
                     int p = Biggest(c);
                     if (p >= 0 && keep) p = Spare(c, p);
-                    if (p >= 0 && c.Play(p)) next = c.Time + Gap(rng);
+                    if (p >= 0 && c.Play(p)) next = c.Time + Gap(rng, learner);
                 }
-                if (Hurt != null)
-                {
-                    rushing.Clear();
-                    foreach (var e in c.Pack) if (e.Rushing) rushing.Add(e);
-                }
-                c.Advance(1f / 150, false);
-                if (Hurt != null)
-                    foreach (var ev in c.Events)
-                        if (ev.effect == MaskClimb.Effect.Hurt)
-                            Hurt[c.Floor, (ev.foe.Boss ? 2 : 0) + (rushing.Contains(ev.foe) ? 1 : 0)] += ev.amount;
-                c.Events.Clear();
+                Step(c);
             }
         }
 
+        /// <summary>Diagnosis (one thread only): called after every tick with the tick's events, while not null.</summary>
+        public static System.Action<MaskClimb> Watch;
+
         /// <summary>Diagnosis (one thread only): health lost by floor and by what hit, [floor, 0 a swing / 1 a charge /
-        /// 2 the boss's swing / 3 its charge], summed over clumsy climbs while not null.</summary>
+        /// 2 the boss's swing / 3 its charge], summed over every bot's climbs while not null.</summary>
         public static long[,] Hurt;
         static readonly HashSet<MaskClimb.Foe> rushing = new HashSet<MaskClimb.Foe>();
 
@@ -267,7 +265,8 @@ namespace Drakepg.EditorTools
             return p;
         }
 
-        static float Gap(System.Random rng) => .6f + (float)(rng.NextDouble() - .5) * .3f;
+        // The masher's click about every .6 s, the learner's about every .75 s (each give or take .15 s).
+        static float Gap(System.Random rng, bool learner) => (learner ? .75f : .6f) + (float)(rng.NextDouble() - .5) * .3f;
 
         // The biggest group in the row, the leftmost of equals (no frozen block).
         static int Biggest(MaskClimb c)
@@ -363,6 +362,80 @@ namespace Drakepg.EditorTools
                 });
             }) { IsBackground = true };
             thread.Start();
+        }
+
+        /// <summary>Tuning sweeps from execute_code (2026-12-21). Each `configs` entry is "Name=v;Name=a,b,c" (a MaskClimb
+        /// internal static, float or float[]; SwingGap and OpenPlaces too); each cell "S2" (Skilled, Learner, Masher; tier),
+        /// "S1:527" (masks 5/2/7), "S1a" (all-around), "S1d2" (depth 2). After each config the shipped numbers are put back;
+        /// on a background thread, a block of lines per config appended to `path`, then "done".</summary>
+        public static void Grid(string path, string[] configs, string cells, int seeds = 80)
+        {
+            System.IO.File.WriteAllText(path, "");
+            var thread = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    foreach (string config in configs)
+                    {
+                        Apply(config);
+                        var list = cells.Split(' ');
+                        var lines = new string[list.Length];
+                        System.Threading.Tasks.Parallel.For(0, list.Length, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 6 }, i =>
+                        {
+                            string cell = list[i];
+                            var who = cell[0] == 'S' ? Who.Skilled : cell[0] == 'L' ? Who.Learner : Who.Masher;
+                            int tier = cell[1] - '0';
+                            int[] worn = cell.Contains(":527") ? new[] { 5, 2, 7 } : new[] { 0, 1, 2 };
+                            bool two = cell.Contains("a");
+                            int depth = cell.Contains("d2") ? 2 : 1;
+                            lines[i] = $"  {cell,-8}: {Play(who, tier, worn, two, false, seeds, 1, depth)}";
+                        });
+                        System.IO.File.AppendAllText(path, config + "\n" + string.Join("\n", lines) + "\n");
+                        Reset();
+                    }
+                }
+                catch (System.Exception e) { System.IO.File.AppendAllText(path, "error " + e + "\n"); }
+                finally { Reset(); System.IO.File.AppendAllText(path, "done\n"); }
+            }) { IsBackground = true };
+            thread.Start();
+        }
+
+        static readonly System.Collections.Generic.Dictionary<string, object> shipped = new System.Collections.Generic.Dictionary<string, object>();
+
+        static void Apply(string config)
+        {
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static;
+            foreach (string part in config.Split(';'))
+            {
+                if (part.Trim() == "") continue;
+                var kv = part.Split('=');
+                string name = kv[0].Trim();
+                var values = System.Array.ConvertAll(kv[1].Split(','), v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture));
+                var field = typeof(MaskClimb).GetField(name, flags);
+                if (field != null)
+                {
+                    if (!shipped.ContainsKey(name)) shipped[name] = field.FieldType.IsArray ? ((System.Array)field.GetValue(null)).Clone() : field.GetValue(null);
+                    if (field.FieldType == typeof(float[])) field.SetValue(null, values);
+                    else if (field.FieldType == typeof(int)) field.SetValue(null, (int)values[0]);
+                    else field.SetValue(null, values[0]);
+                    continue;
+                }
+                var prop = typeof(MaskClimb).GetProperty(name, flags);
+                if (!shipped.ContainsKey(name)) shipped[name] = prop.GetValue(null);
+                prop.SetValue(null, prop.PropertyType == typeof(int) ? (object)(int)values[0] : values[0]);
+            }
+        }
+
+        static void Reset()
+        {
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static;
+            foreach (var kv in shipped)
+            {
+                var field = typeof(MaskClimb).GetField(kv.Key, flags);
+                if (field != null) field.SetValue(null, kv.Value is System.Array a ? a.Clone() : kv.Value);
+                else typeof(MaskClimb).GetProperty(kv.Key, flags).SetValue(null, kv.Value);
+            }
+            Ship();
         }
 
         /// <summary>Tuning: the least time between two swings landing.</summary>

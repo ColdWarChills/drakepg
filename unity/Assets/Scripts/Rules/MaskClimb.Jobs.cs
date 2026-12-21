@@ -17,7 +17,7 @@ namespace Drakepg.Rules
         public static readonly int[] BestOf = { 3, 3, 1, 3, 2, 2, 1, 3, 1, 2 };
 
         // Stone has half again the health of the others.
-        public const int StoneFull = MaskFull * 3 / 2;
+        public static int StoneFull => MaskFull * 3 / 2;
         public static int FullOf(int kind) => kind == Stone ? StoneFull : MaskFull;
 
         // A group's power as a multiple of the mask's power per block, by best count and group size (1, 2, 3).
