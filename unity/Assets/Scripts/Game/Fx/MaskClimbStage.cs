@@ -552,8 +552,9 @@ namespace Drakepg
             WarmFaces();
             // The status chips' glyphs and the brush rings.
             WarmChips();
-            // Every synth sound still unrendered from boot (one a frame there): a fight entered within a few seconds of boot
-            // rendered its first draw's tap or its first hit's sound mid-fight (a 52 ms frame in the build's frame log).
+            // Every synth sound still unrendered from boot (one a frame there), so a fight entered within a few seconds of
+            // boot never renders one on its first play mid-fight. Kept as a safeguard: it was not the cause of the 52 ms
+            // frame early in the build's frame log (that frame stayed with all 201 clips made here, 2026-12-21).
             WarmSounds = Sfx.WarmUpNow();
         }
 
