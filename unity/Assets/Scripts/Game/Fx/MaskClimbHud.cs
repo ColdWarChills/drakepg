@@ -130,15 +130,20 @@ namespace Drakepg
             faces[i].Kind = kind;
         }
 
-        /// <summary>Defend in the look, every frame: cream, the climb's accent while a block would land, green when braced.</summary>
-        void PaperGuard(bool ready, float pulse, bool rushing)
+        /// <summary>Defend in the look, every frame: cream, the climb's accent while a block would land, green when braced;
+        /// switched off (`off` 0 to 1) a flat paper with a faint rim, nothing lit.</summary>
+        void PaperGuard(bool ready, float pulse, float off)
         {
             var tone = Tone;
-            Color fill = Run.Guard > 0 ? Design.Hex(0x6f9b52) : ready ? tone.Accent : new Color(PaperCream.r, PaperCream.g, PaperCream.b, .94f);
-            guardBox.Set(Color.Lerp(fill, Color.white, guardFlash * .7f), tone.Ink, ready ? 2.5f + 1.5f * pulse : 2);
-            bool dark = Run.Guard > 0 || ready;
+            var cream = new Color(PaperCream.r, PaperCream.g, PaperCream.b, .94f);
+            Color fill = Run.Guard > 0 ? Design.Hex(0x6f9b52) : ready ? tone.Accent : cream;
+            fill = Color.Lerp(fill, cream, off);
+            float flash = guardFlash * (1 - off);
+            var rim = Color.Lerp(tone.Ink, new Color(tone.Ink.r, tone.Ink.g, tone.Ink.b, .5f), off);
+            guardBox.Set(Color.Lerp(fill, Color.white, flash * .7f), rim, ready ? 2.5f + 1.5f * pulse : 2 - .5f * off);
+            bool dark = (Run.Guard > 0 || ready) && off < .5f;
             guardText.style.color = dark ? PaperCream : tone.Ink;
-            spaceKey.Set(dark ? PaperCream : new Color(1, 1, 1, 0), tone.Ink, 1.5f);
+            spaceKey.Set(dark ? PaperCream : new Color(1, 1, 1, 0), rim, 1.5f);
             spaceLabel.style.color = tone.Ink;
         }
 

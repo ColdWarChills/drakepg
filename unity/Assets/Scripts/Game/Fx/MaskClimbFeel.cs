@@ -295,20 +295,30 @@ namespace Drakepg
         // --- The row: joined groups as one glowing chunk, a bounce when a group grows, sparkles when it is ready ---
 
         bool rowBeating;
+        // How far a block that can't turn the charge steps back (still plainly a block to click).
+        const float StepBack = .82f;
 
         void StepRow(float dt,bool gold)
         {
             rowClock += dt;
             var foe = Run.Charger;
-            // Only a pair or triple can turn a charge: singles step back while one comes.
+            // Only a group big enough can turn a charge: the others step back a little while one comes. Only a little: a click
+            // on one still casts (low or early, MaskClimbScreen.Play), so they must not look locked (2026-12-21: at .4 they
+            // were read as locked). With no group big enough in the row nothing steps back. The row's one real "can't" is
+            // the ice over a frozen block, and the Next card of a broken mask keeps the strong fade.
             // A charger still walking in to its mark can be hit with anything: the singles stay lit.
             // While others fight in front of it, a single still hits the nearest: only a charger that is the nearest dims them.
             bool charge = foe?.Rushing == true && !foe.Aimed && Run.Break <= 0 && foe.Enter <= 0 && foe == Run.Attacker;
+            bool dim = false;
+            if (charge)
+                for (int i = 0; i < Run.Row.Count && !dim; i += Run.Span(i))
+                    dim = Run.Span(i) >= Run.SmashSize && Run.Row[i].Ice <= 0;
             int f = 0;
             for (int i = 0; i < Run.Row.Count; i += Run.Span(i))
             {
                 int n = Run.Span(i), kind = Run.Row[i].Kind;
-                for (int j = i; j < i+n; j++) tiles[j].style.opacity = charge && n == 1 ? .4f : 1;
+                bool answers = n >= Run.SmashSize && Run.Row[i].Ice <= 0;
+                for (int j = i; j < i+n; j++) tiles[j].style.opacity = dim && !answers ? StepBack : 1;
                 if (n < 2) continue;
                 var fuse = fuses[f];
                 var halo = halos[f];

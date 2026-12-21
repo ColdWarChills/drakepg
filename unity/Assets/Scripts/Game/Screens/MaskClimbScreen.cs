@@ -424,19 +424,21 @@ namespace Drakepg
             for (int i = used; i < meters.Count; i++) Show(meters[i].Wind,false);
             // A charge breaks through a raised guard; the Thornheart's is only softened, so Defend stays open for it.
             bool unblockable = Run.Unblockable;
-            // A charge: no words, the struck-out shield (MaskClimbCharge.cs).
-            ShowNoGuard(unblockable);
+            // A charge: the button switched off, no words, the struck-out shield, eased in and out (MaskClimbCharge.cs).
+            float off = StepNoGuard(unblockable,dt);
             guardText.text = Run.Guard > 0 ? "Braced" : Run.Rest > 0 ? $"Ready in {Run.Rest:0.0}" : "Defend";
-            // A warm pulse while a block would land, a bright flash on the press.
+            // A warm pulse while a block would land, a bright flash on the press (neither while it is switched off).
             guardFlash = Mathf.Max(0,guardFlash-dt*4.5f);
             float pulse = ready && !unblockable ? .5f+.5f*Mathf.Sin(Run.Time*18) : 0;
-            guard.style.scale = new Scale(Vector3.one*(1+.05f*guardFlash+.025f*pulse));
-            guard.style.opacity = gap || unblockable ? .5f : 1;
-            if (PaperLook) PaperGuard(ready && !unblockable,pulse,unblockable);
+            float flash = guardFlash*(1-off);
+            guard.style.scale = new Scale(Vector3.one*((1+.05f*flash+.025f*pulse)*(1-.035f*off)));
+            guard.style.opacity = Mathf.Lerp(gap ? .5f : 1,.42f,off);
+            if (PaperLook) PaperGuard(ready && !unblockable,pulse,off);
             else
             {
                 Color baseColor = Run.Guard > 0 ? Design.Hex(0x27776b) : ready ? Design.Hex(0xb5532c) : Design.Hex(0x2a323c);
-                guardBox.Set(Color.Lerp(baseColor,Design.Hex(0xfff0c8),guardFlash*.85f),ready ? Color.Lerp(Brass,Color.white,pulse) : Brass,ready ? 3+2*pulse : 2);
+                baseColor = Color.Lerp(baseColor,Design.Hex(0x2a323c),off);
+                guardBox.Set(Color.Lerp(baseColor,Design.Hex(0xfff0c8),flash*.85f),ready ? Color.Lerp(Brass,Color.white,pulse) : Color.Lerp(Brass,Design.Hex(0x5a5f66),off),ready ? 3+2*pulse : 2);
                 spaceKey.Set(ready || guardFlash>0 ? Color.Lerp(Design.Hex(0x0e1219),Brass,Mathf.Max(pulse,guardFlash)) : Design.Hex(0x0e1219),Design.Hex(0xbdb39a),2);
                 spaceLabel.style.color = ready || guardFlash>.3f ? Ink : Cream;
                 guardText.style.color = Cream;

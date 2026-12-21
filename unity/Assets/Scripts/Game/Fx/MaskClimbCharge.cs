@@ -8,10 +8,13 @@ namespace Drakepg
 {
     // The charge mark (2026-12-21, his note: "what are those < < < < bars ... I keep seeing it popping, but unsure what it
     // does"). Each charger carries its own mark from the moment it stands at its mark and winds up, never before:
-    //  - a path grows out of its feet along its own way in to the masks, and ends on a ring round the mask it will hit;
+    //  - a path grows out of its feet along its own way in to the masks, and runs on, one line, into a ring round the mask it
+    //    will hit (whichever mask that is: the line is drawn to that mask's own place, not along the lane);
     //  - chevrons on the path light up from the monster on at one steady pace (the wind-up's clock, not its body), so the
-    //    light reaches the gold end exactly when the charger comes in reach; the ring round the mask fills on the same clock;
-    //  - in reach the gold end, its chevrons and the ring beat bright: the moment to click a big enough group.
+    //    light reaches the gold end exactly when the charger comes in reach;
+    //  - in reach the light runs on along the line into the ring and closes it, and the gold end, its chevrons and the ring
+    //    beat bright: the moment to click a big enough group. The ring never fills on a clock of its own (2026-12-21: a half
+    //    full ring was read as the mask's own meter).
     // The mark is tied to its monster (one per actor), so two chargers never swap one mark between them. Drawing only.
     public sealed partial class MaskClimbScreen
     {
@@ -25,10 +28,15 @@ namespace Drakepg
             public readonly List<(Vector2 at, Vector2 dir, int state)> Chevrons = new List<(Vector2, Vector2, int)>();
             public Vector2 Head, HeadDir;
             public bool HasHead;
+            // The line on from the path's end into the ring (HUD points, the last one on the ring), the ring round the
+            // target mask, where the line meets it (degrees, clockwise from +x), how far the line has grown into it and how
+            // far the light has run along it in reach (0 to 1 each).
+            public readonly List<Vector2> Tail = new List<Vector2>();
+            public float TailLength, Entry, Grow, Flow;
             public Vector2 Ring;
-            public float RingRadius, Fill, Alpha = 1, Beat, Width = 14;
+            public float RingRadius, Alpha = 1, Beat, Width = 14;
             public bool Hot, Perfect, HasRing;
-            public Color InkLine, Lit, GoldDim, GoldHot, RingBack;
+            public Color InkLine, Lit, GoldDim, GoldHot;
 
             public ChargeMark()
             {
@@ -50,6 +58,30 @@ namespace Drakepg
                 p.lineJoin = LineJoin.Round;
                 int gate = GateAt < 0 ? Path.Count-1 : Mathf.Clamp(GateAt,0,Path.Count-1);
                 int best = PerfectAt < 0 ? Path.Count-1 : Mathf.Clamp(PerfectAt,gate,Path.Count-1);
+                // The line on into the ring round the mask it will hit, under the path's own end: the path's ink, thinner;
+                // whole and closed once grown; in reach the light runs along it and round both sides of the ring.
+                if (HasRing && Grow > .005f)
+                {
+                    float thin = Mathf.Max(6,Width*.5f);
+                    p.lineCap = LineCap.Butt;
+                    // Thinner than the path, so a little darker to read as the same ink.
+                    var ink = A(InkLine,Alpha*1.5f);
+                    if (Grow >= 1)
+                    {
+                        p.strokeColor = ink;
+                        p.lineWidth = thin;
+                        p.BeginPath();
+                        if (Tail.Count > 0) { p.MoveTo(Tail[0]); for (int i = 1; i < Tail.Count; i++) p.LineTo(Tail[i]); }
+                        else p.MoveTo(Ring+Dir(Entry)*RingRadius);
+                        // Two halves: one arc from an angle back to itself can come out empty.
+                        p.Arc(Ring,RingRadius,Entry,Entry+180);
+                        p.Arc(Ring,RingRadius,Entry+180,Entry+360);
+                        p.Stroke();
+                    }
+                    else Along(p,Grow,ink,thin);
+                    p.lineCap = LineCap.Round;
+                    if (Flow > .005f) Along(p,Flow,A(Perfect ? GoldHot : Lit,Alpha),thin+(Perfect ? 2+2*Beat : 1+Beat));
+                }
                 // The way in: a soft ink strip from the monster to the gold end.
                 if (gate > 0)
                 {
@@ -90,24 +122,42 @@ namespace Drakepg
                 }
                 // The steady light running ahead of the monster: one bold chevron.
                 if (HasHead) Chevron(p,Head,HeadDir,Width*.75f,A(Lit,Alpha),5);
-                // The ring round the mask it will hit: faint all round, filling on the same clock, whole and gold in reach.
-                if (HasRing)
+            }
+
+            static Vector2 Dir(float degrees) =>
+                new Vector2(Mathf.Cos(degrees*Mathf.Deg2Rad),Mathf.Sin(degrees*Mathf.Deg2Rad));
+
+            /// <summary>The line into the ring and the ring drawn to a share of their run (0 to 1): along the line first,
+            /// then round both sides of the ring at once from where the line meets it, closing on the far side.</summary>
+            void Along(Painter2D p,float share,Color c,float width)
+            {
+                float half = Mathf.PI*RingRadius, run = Mathf.Clamp01(share)*(TailLength+half);
+                var entry = Ring+Dir(Entry)*RingRadius;
+                p.strokeColor = c;
+                p.lineWidth = width;
+                p.BeginPath();
+                if (Tail.Count > 0)
                 {
-                    p.lineWidth = 4;
-                    p.strokeColor = A(RingBack,Alpha*.5f);
-                    p.BeginPath();
-                    p.Arc(Ring,RingRadius,0,360);
-                    p.Stroke();
-                    float fill = Hot ? 1 : Fill;
-                    if (fill > .005f)
+                    p.MoveTo(Tail[0]);
+                    float left = run;
+                    for (int i = 1; i < Tail.Count; i++)
                     {
-                        p.lineWidth = Perfect ? 7+3*Beat : 6;
-                        p.strokeColor = A(Perfect ? GoldHot : Lit,Alpha);
-                        p.BeginPath();
-                        p.Arc(Ring,RingRadius,-90,-90+360*fill);
-                        p.Stroke();
+                        float d = (Tail[i]-Tail[i-1]).magnitude;
+                        if (d >= left) { p.LineTo(Vector2.Lerp(Tail[i-1],Tail[i],d > 0 ? left/d : 1)); break; }
+                        left -= d;
+                        p.LineTo(Tail[i]);
                     }
                 }
+                else p.MoveTo(entry);
+                float round = run-TailLength;
+                if (round <= 0) { p.Stroke(); return; }
+                float sweep = Mathf.Min(180,round/half*180);
+                p.Arc(Ring,RingRadius,Entry,Entry+sweep);
+                p.Stroke();
+                p.BeginPath();
+                p.MoveTo(entry);
+                p.Arc(Ring,RingRadius,Entry,Entry-sweep,ArcDirection.CounterClockwise);
+                p.Stroke();
             }
 
             static void Chevron(Painter2D p,Vector2 at,Vector2 dir,float size,Color c,float width)
@@ -125,7 +175,8 @@ namespace Drakepg
 
         // Chevrons at fixed distances on the way in, from the front mark to the charge's mark (the steady light passes each).
         const int ChevronCount = 9;
-        const float MarkGrowTime = .3f, MarkFadeTime = .18f;
+        const float MarkGrowTime = .3f, MarkFadeTime = .18f, RingGrowTime = .16f, RingFlowTime = .14f;
+        const int TailSteps = 12;
         readonly List<float> lanes = new List<float>();
 
         /// <summary>A charger's mark, every frame from Pose: shown from its wind-up at its mark (or the Thornheart backing
@@ -151,7 +202,7 @@ namespace Drakepg
                 // Under the bars and words, over the floor.
                 m.SendToBack();
             }
-            if (m.style.display == DisplayStyle.None) { m.style.display = DisplayStyle.Flex; a.MarkGrow = 0; }
+            if (m.style.display == DisplayStyle.None) { m.style.display = DisplayStyle.Flex; a.MarkGrow = 0; m.Grow = m.Flow = 0; }
             m.Alpha = 1;
             a.MarkGrow = Mathf.Min(1,a.MarkGrow+dt/MarkGrowTime);
             bool paper = PaperLook;
@@ -159,13 +210,11 @@ namespace Drakepg
             m.Lit = Design.Hex(paper ? 0xd86b14 : 0xff9a3c);
             m.GoldDim = Design.Hex(paper ? 0xe7a93e : 0xc9922e,.9f);
             m.GoldHot = Design.Hex(paper ? 0xffc21a : 0xffd84a);
-            m.RingBack = paper ? new Color(.23f,.14f,.07f,.6f) : Cream;
             m.Hot = e.InReach;
             m.Perfect = e.InReach && e.RushPrecision >= MaskClimb.Perfect;
             m.Beat = Mathf.Abs(Mathf.Sin(maskClock*12));
             // The wind-up's clock: 0 as it sets itself, 1 the moment it comes in reach (a chill slows both alike).
             float clock = e.Pulling ? 0 : Mathf.Clamp01(e.Winding/Windup*e.RushDuration/Mathf.Max(.01f,e.RushDuration-RushWindow));
-            m.Fill = clock;
             var spot = SpotOf(e);
             float from = e.X, to = Front;
             float end = from-(from-to)*Mathf.SmoothStep(0,1,a.MarkGrow);
@@ -216,15 +265,49 @@ namespace Drakepg
                 var d = P(sweep-6)-P(sweep+6);
                 m.HeadDir = d.sqrMagnitude > 1e-4f ? d.normalized : Vector2.left;
             }
-            // The ring round the mask it will hit, once the way has grown to the masks.
+            // The line on into the ring round the mask it will hit, once the way has grown to the front: drawn to that mask's
+            // own place (it need not be the nearest), grown after the path, and lit along its run in reach.
             var mask = e.Target >= 0 && !Run.Broken(e.Target) ? masks[e.Target] : null;
             m.HasRing = mask != null && a.MarkGrow >= 1;
-            if (m.HasRing)
+            if (!m.HasRing) { m.Grow = m.Flow = 0; m.Tail.Clear(); }
+            else
             {
                 m.Ring = Hud(mask.At);
                 m.RingRadius = (Hud(mask.At+new Vector2(MaskSide*.72f,0))-m.Ring).magnitude;
+                m.Grow = Mathf.Min(1,m.Grow+dt/RingGrowTime);
+                m.Flow = m.Hot ? Mathf.Min(1,m.Flow+dt/RingFlowTime) : 0;
+                LineToRing(m);
             }
             m.MarkDirtyRepaint();
+        }
+
+        /// <summary>The line from the path's end (at the front) to the ring: a gentle curve that leaves the path the way it
+        /// was going and meets the ring on the side facing it. None when the path already ends on the ring.</summary>
+        static void LineToRing(ChargeMark m)
+        {
+            m.Tail.Clear();
+            m.TailLength = 0;
+            if (m.Path.Count < 2) return;
+            var from = m.Path[m.Path.Count-1];
+            var back = m.Path[m.Path.Count-2];
+            var way = from-back;
+            way = way.sqrMagnitude > 1e-4f ? way.normalized : Vector2.left;
+            var toward = from-m.Ring;
+            float far = toward.magnitude;
+            var side = far > 1e-3f ? toward/far : -way;
+            m.Entry = Mathf.Atan2(side.y,side.x)*Mathf.Rad2Deg;
+            if (far <= m.RingRadius+2) return;
+            var end = m.Ring+side*m.RingRadius;
+            var bend = from+way*Mathf.Min(40,(far-m.RingRadius)*.3f);
+            var last = from;
+            for (int i = 0; i <= TailSteps; i++)
+            {
+                float t = (float)i/TailSteps, u = 1-t;
+                var at = u*u*from+2*u*t*bend+t*t*end;
+                if (i > 0) m.TailLength += (at-last).magnitude;
+                m.Tail.Add(at);
+                last = at;
+            }
         }
 
         static void DropCharge(Actor a)
@@ -233,34 +316,53 @@ namespace Drakepg
             a.Charge = null;
         }
 
-        // --- Defend against a charge: a struck-out shield, not words ---
+        // --- Defend against a charge: the button switched off, a struck-out shield, not words ---
 
         VisualElement noGuard;
-        VisualElement noGuardShield, noGuardCharge, noGuardSlash;
+        VisualElement noGuardShield, noGuardSlash;
+        // How far Defend reads as switched off (0 to 1), eased both ways so it neither pops off nor back.
+        float guardOff;
+        const float GuardOffTime = .16f;
 
-        /// <summary>The sign on the Defend button while a charge comes (Defend can't stop it): the charge's chevrons
-        /// running into a shield struck through.</summary>
+        /// <summary>The sign on the Defend button while a charge comes (Defend can't stop it): the shield struck through,
+        /// alone, where the word stands (2026-12-21: chevrons beside it read as "press SPACE to dash").</summary>
         void MakeNoGuard()
         {
             noGuard = Ui.Rect(guard,0,0,236,116,Color.clear);
             noGuard.pickingMode = PickingMode.Ignore;
-            noGuardCharge = Image(noGuard,ClimbGlyphs.Of(ClimbGlyphs.Glyph.Charge),44,22,44);
-            noGuardShield = Image(noGuard,ClimbGlyphs.Of(ClimbGlyphs.Glyph.Shield),104,14,60);
-            noGuardSlash = Ui.Rect(noGuard,131,8,7,72,Design.Hex(0xb8281c),3.5f);
+            noGuardShield = Image(noGuard,ClimbGlyphs.Of(ClimbGlyphs.Glyph.Shield),88,8,60);
+            noGuardSlash = Ui.Rect(noGuard,114.5f,2,7,72,Design.Hex(0xb8281c),3.5f);
             noGuardSlash.pickingMode = PickingMode.Ignore;
             noGuardSlash.style.rotate = new Rotate(new Angle(42,AngleUnit.Degree));
             noGuard.style.display = DisplayStyle.None;
         }
 
-        void ShowNoGuard(bool on)
+        /// <summary>Every frame: eases Defend towards switched off while a charge comes and back after; the word and the
+        /// struck shield cross-fade. Returns how far off it is now.</summary>
+        float StepNoGuard(bool on,float dt)
         {
-            if (noGuard == null) return;
-            noGuard.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
-            guardText.style.display = on ? DisplayStyle.None : DisplayStyle.Flex;
-            if (!on) return;
+            if (noGuard == null) return 0;
+            float was = guardOff;
+            guardOff = Mathf.MoveTowards(guardOff,on ? 1 : 0,dt/GuardOffTime);
+            if (guardOff <= 0)
+            {
+                if (was > 0 || noGuard.style.display != DisplayStyle.None)
+                {
+                    noGuard.style.display = DisplayStyle.None;
+                    guardText.style.opacity = 1;
+                    spaceKey.style.opacity = 1;
+                }
+                return 0;
+            }
+            noGuard.style.display = DisplayStyle.Flex;
+            float off = Mathf.SmoothStep(0,1,guardOff);
+            noGuard.style.opacity = off;
+            guardText.style.opacity = 1-off;
+            // The key steps back further than the button: nothing to press now.
+            spaceKey.style.opacity = 1-.6f*off;
             bool paper = PaperLook;
             noGuardShield.style.unityBackgroundImageTintColor = paper ? Tone.Ink : Cream;
-            noGuardCharge.style.unityBackgroundImageTintColor = Design.Hex(paper ? 0xd86b14 : 0xff9a3c);
+            return off;
         }
     }
 }

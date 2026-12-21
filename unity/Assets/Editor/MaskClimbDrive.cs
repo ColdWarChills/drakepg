@@ -1362,7 +1362,8 @@ namespace Drakepg.EditorTools
                 int frame=0, last=0;
                 foreach (int n in at) last=Mathf.Max(last,n);
                 bool crowd=!events, charge=!events, hitTaken=!events, floorTaken=!events, floor3Taken=!events, aimTaken=!events;
-                bool threeTaken=false, windTaken=false, reachTaken=false;
+                bool threeTaken=false, windTaken=false, reachTaken=false, farTaken=false;
+                int reachWait=-1;
                 float next=0, since=0, floorSince=0;
                 int hits=-1, hitWait=-1, lastFloor=1;
                 for (int tick=0;tick<60*300;tick++)
@@ -1396,7 +1397,18 @@ namespace Drakepg.EditorTools
                             if (e.Hp>0 && e.Rushing && !e.Aimed && !e.InReach && e.Winding>MaskClimb.Windup*.55f) { windTaken=true; save="windup"; break; }
                     if (save==null && !reachTaken && fight && c.Break<=0)
                         foreach (var e in c.Pack)
-                            if (e.Hp>0 && e.Rushing && !e.Aimed && e.InReach) { reachTaken=true; save="reach"; break; }
+                            if (e.Hp>0 && e.Rushing && !e.Aimed && e.InReach) { reachTaken=true; reachWait=8; break; }
+                    // A few frames into the reach, so the light has run on into the ring.
+                    if (save==null && reachWait>=0 && reachWait--==0) save="reach";
+                    // A charge winding up at a mask that is not the nearest on its side (its line runs on past the nearer ones).
+                    if (save==null && !farTaken && fight && c.Break<=0)
+                        foreach (var e in c.Pack)
+                        {
+                            if (e.Hp<=0 || !e.Rushing || e.Aimed || e.InReach || e.Winding<=MaskClimb.Windup*.55f || e.Target<0) continue;
+                            int near=c.TwoSided && e.Side<0 ? 2 : 0, slot=-1;
+                            for (int k=0;k<3;k++) if (c.Worn[k]==e.Target) slot=k;
+                            if (slot>=0 && slot!=near) { farTaken=true; save="far"; break; }
+                        }
                     // Three standing at their places on one side, two of them winding up (2026-12-21: told apart).
                     if (save==null && !threeTaken && fight && since>3)
                     {

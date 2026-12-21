@@ -24,8 +24,10 @@ namespace Drakepg
             public VisualElement Row;
             public readonly VisualElement[] Chip = new VisualElement[ChipCap], Rim = new VisualElement[ChipCap], Mark = new VisualElement[ChipCap];
             public readonly Label[] Count = new Label[ChipCap];
-            public int Shown, ChargeAt = -1;
+            public int Shown, ChargeAt = -1, ArrowAt = -1;
             public bool Left;
+            // The charge chip's chevrons turned (degrees) to point the way the charge goes.
+            public float Turn;
         }
 
         /// <summary>A pool of chips under the monster's bar, made with the monster and hidden until a status shows.</summary>
@@ -102,7 +104,7 @@ namespace Drakepg
                 a.StatusKey = key;
                 a.Status.text = key%8 == 1 ? "NOW!" : key%8 == 3 ? "SMASH" : "";
                 int n = 0;
-                c.ChargeAt = -1;
+                c.ChargeAt = c.ArrowAt = -1;
                 void Put(Glyph g,int count,bool hot)
                 {
                     if (n >= ChipCap) return;
@@ -123,11 +125,13 @@ namespace Drakepg
                     c.Count[n].style.unityTextOutlineColor = paper ? PaperCream : Ink;
                     c.Chip[n].style.display = DisplayStyle.Flex;
                     c.Chip[n].style.scale = new Scale(Vector3.one);
+                    // Pooled: a slot that showed a turned charge may show a flame now.
+                    c.Mark[n].style.rotate = new Rotate(0);
                     n++;
                 }
                 // The Thornheart's charge: three joined blocks, beating gold in reach (only a triple turns it).
                 if (boss == 1) { c.ChargeAt = n; Put(Glyph.Triple,0,e.InReach); }
-                else if (charge) { c.ChargeAt = n; Put(Glyph.Charge,0,e.InReach); }
+                else if (charge) { c.ChargeAt = c.ArrowAt = n; c.Turn = 0; Put(Glyph.Charge,0,e.InReach); }
                 if (boss == 2) { c.ChargeAt = n; Put(Glyph.Bolt,0,true); }
                 if (boss == 3) { c.ChargeAt = n; Put(Glyph.Snow,0,false); }
                 // Armour: two blocks joined as one, so "a single will not do" is on screen with no words.
@@ -148,6 +152,21 @@ namespace Drakepg
             {
                 c.Left = left;
                 c.Row.style.left = left ? -4-c.Shown*(ChipSize+ChipGap) : 98;
+            }
+            // The charge chip points the way this charge goes, as its path on the floor does, in every view.
+            if (c.ArrowAt >= 0)
+            {
+                var spot = SpotOf(e);
+                var way = Hud(view.Floor(e.X-6,spot))-Hud(view.Floor(e.X+6,spot));
+                if (way.sqrMagnitude > 1e-4f)
+                {
+                    float turn = Mathf.Atan2(way.y,way.x)*Mathf.Rad2Deg;
+                    if (Mathf.Abs(Mathf.DeltaAngle(turn,c.Turn)) > 1)
+                    {
+                        c.Turn = turn;
+                        c.Mark[c.ArrowAt].style.rotate = new Rotate(turn);
+                    }
+                }
             }
             // A charge in reach: its chip beats in gold.
             if (c.ChargeAt >= 0)
@@ -325,8 +344,15 @@ namespace Drakepg
             float beat = .5f+.5f*Mathf.Sin(maskClock*26);
             var ink = PaperLook ? Design.Hex(0xa8241a) : AimRed;
             int slot = SlotOf(aimed);
+            // A charge's own line ends in its own ring round this mask (MaskClimbCharge.cs): the brush gives way to it as it
+            // grows, so the mask carries one ring, not two (2026-12-21), and comes back as that mark fades.
+            float give = 0;
+            if (e.Rushing && actors.TryGetValue(e,out var charger) && charger.Charge is ChargeMark cm &&
+                cm.style.display != DisplayStyle.None && cm.HasRing)
+                give = cm.Grow*cm.Alpha;
+            if (give >= .99f) { HideBrush(aimBrush); AimStrokeStep(e,m,d,ink,0); return; }
             // Half heavy from the start, so the mark reads seconds ahead; full and dark as the swing comes.
-            PlaceBrush(aimBrush,m.At,d*(1+.04f*late*beat),ink,.85f+.15f*aimU,Mathf.Lerp(.5f,1,Mathf.SmoothStep(.1f,.7f,aimU)),
+            PlaceBrush(aimBrush,m.At,d*(1+.04f*late*beat),ink,(.85f+.15f*aimU)*(1-give),Mathf.Lerp(.5f,1,Mathf.SmoothStep(.1f,.7f,aimU)),
                 view.MaskOrder(Mathf.Max(0,slot))+9,-maskClock*40);
             AimStrokeStep(e,m,d,ink,.55f+.4f*aimU);
         }
