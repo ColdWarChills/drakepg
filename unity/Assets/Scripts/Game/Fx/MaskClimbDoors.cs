@@ -395,31 +395,13 @@ namespace Drakepg
                 15, new Color(ink.r, ink.g, ink.b, .82f), true, .5f, .5f);
         }
 
-        /// <summary>A mask he has and never wore, else the cheapest his ink buys now: a button that puts it on (bought first)
-        /// and climbs again, so the next run is a new one.</summary>
-        void BuyAndClimb(float x, float y)
+        /// <summary>A lost run whose ink pays for the city's next light: that is the way on, and what it lights stands under it.</summary>
+        void LightButton(float x, float y, ClimbBuy next)
         {
-            int mask = -1, price = 0;
-            var p = ClimbStore.Progress;
-            for (int k = 0; k < Kinds && mask < 0; k++) if (p.Untried(k)) mask = k;
-            for (int k = 0; k < Kinds && (mask < 0 || price > 0); k++)
-            {
-                int cost = p.MaskPrice(k);
-                if (cost > 0 && cost <= p.Ink && (mask < 0 || cost < price)) { mask = k; price = cost; }
-            }
-            if (mask < 0 || Run.Setup == null) return;
-            int kind = mask;
-            var b = PaperUi.Button(overlay, x, y, price > 0 ? $"      Try {Names[kind]}, {price} ink" : $"      Try {Names[kind]}", () =>
-            {
-                if (price > 0) { if (!ClimbStore.BuyMask(kind)) return; Sfx.Play("coin"); }
-                // It takes the place of the first mask that broke, else of the last one worn.
-                int at = 2;
-                for (int i = 0; i < 3; i++) if (Run.Broken(Run.Worn[i])) { at = i; break; }
-                Run.Setup.Worn[at] = kind;
-                Restart();
-            }, 220, 48, 17, PaperPiece.Fill(kind), ClimbSkin.Edge(kind));
-            new ClimbMask(b, 32, 24, 46, kind);
-            Tooltip.Attach(b, "New mask: " + Names[kind], $"{ClimbBook.LevelNames[kind, 0]}: {ClimbBook.LevelWords[kind, 0]}");
+            var b = Button(overlay, x, y, "Town", MasksScreen, 320, 68, 30);
+            Ui.Place(b.Q<Label>(), 160, 26, .5f, .5f);
+            var ink = ClimbSkin.On(Tone.Accent);
+            Ui.Text(b, 160, 52, $"Light it: {ClimbStore.Progress.Told(next).Name}", 15, new Color(ink.r, ink.g, ink.b, .82f), true, .5f, .5f);
         }
     }
 }

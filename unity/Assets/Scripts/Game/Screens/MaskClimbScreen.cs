@@ -915,14 +915,16 @@ namespace Drakepg
                 if (reward.Ending) { Button(overlay,640,656,"Next",Ending,230,60,24); MainAction(Ending); return; }
                 if (Run.InRun)
                 {
-                    // One big way on; the others small beside it.
-                    if (won) OnwardButton(640,656); else Button(overlay,640,656,"Climb again",Restart,320,68,30);
-                    MainAction(won ? ClimbOn : Restart);
-                    var small = Button(overlay,352,656,"Town",MasksScreen,150,48,19,false);
+                    // One big way on; the others small beside it. A lost run goes by the town when its ink lights something.
+                    var next = won ? default : ClimbStore.Progress.Goal(true,Run.Setup?.Worn);
+                    bool lights = next.Price > 0;
+                    if (won) OnwardButton(640,656);
+                    else if (lights) LightButton(640,656,next);
+                    else Button(overlay,640,656,"Climb again",Restart,320,68,30);
+                    MainAction(won ? ClimbOn : lights ? MasksScreen : Restart);
+                    if (lights) Button(overlay,352,656,"Climb again",Restart,150,48,19,false);
+                    else Button(overlay,352,656,"Town",MasksScreen,150,48,19,false);
                     Button(overlay,928,656,"Title",TitleScreen,150,48,19,false);
-                    if (won) return;
-                    if (ClimbStore.Progress.Cheapest().Price > 0) BuyMark(small,150);
-                    BuyAndClimb(1130,656);
                     return;
                 }
                 // Three buttons of one size, the way on in colour; a mark on Masks when the ink buys something now.
@@ -1017,10 +1019,9 @@ namespace Drakepg
         /// which fills it from the ink before this climb to the ink now.</summary>
         Action<float> InkBar(int won)
         {
-            // The next place of the town still dark (2026-12-22): one he can light now first, else the next to save for.
+            // The city's next light (2026-12-23), whether his ink reaches it or not yet.
             var p = ClimbStore.Progress;
-            var next = p.Goal(true);
-            if (!p.Lights(next)) next = p.Goal(false) is var later && later.Price > 0 ? later : next;
+            var next = p.NextLight(Run.Setup?.Worn);
             if (next.Price <= 0) return null;
             int now = ClimbStore.Progress.Ink, before = Mathf.Max(0,now-won);
             const float W = 340, H = 12, Y = 584;
@@ -1051,12 +1052,10 @@ namespace Drakepg
             // The thing itself at the bar's end: a mask's face (a mastery step with its diamond), or its place in the town.
             float cx = left+W+42, cy = Y+H*.5f;
             var end = Ui.Rect(overlay,cx-26,cy-26,52,52,Color.clear);
-            string name, what;
+            var (name, what) = p.Told(next);
             if (next.Mask >= 0)
             {
                 new ClimbMask(end,26,26,46,next.Mask);
-                name = next.Mastery ? $"{Names[next.Mask]}: mastery {ClimbStore.Progress.Mastery[next.Mask]+1}" : Names[next.Mask];
-                what = next.Mastery ? ClimbGrowth.MasteryWords(next.Mask,ClimbStore.Progress.Mastery[next.Mask]) : "A new mask.";
                 if (next.Mastery)
                 {
                     var pip = new ClimbBox(end,38,36,13,13,2);
@@ -1064,12 +1063,7 @@ namespace Drakepg
                     pip.Set(Design.Hex(Darks[next.Mask]),PaperCream,1.5f);
                 }
             }
-            else
-            {
-                TownHouse.Picture(end,26,26,58,next.At,p.Lit(next.At));
-                name = ClimbTown.NameOf(next.At);
-                what = next.Thing >= 0 ? ClimbGrowth.HeroWords(next.Thing,p.Hero[next.Thing]+1) : ClimbTown.Words(next.At);
-            }
+            else TownHouse.Picture(end,26,26,58,next.At,p.Lit(next.At));
             // What it is, under the bar's left end: a picture alone says nothing.
             Fonts.Heavy(Ui.Text(overlay,left,Y+H+11,name,15,Word(Cream),true,0,.5f));
             Tooltip.Attach(end,name,now >= next.Price ? $"{what}  ({next.Price} ink: yours to buy in the town)" : $"{what}  ({now} of {next.Price} ink)");
