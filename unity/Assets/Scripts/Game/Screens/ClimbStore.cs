@@ -255,13 +255,14 @@ namespace Drakepg
         /// <summary>The depth last picked for climb `tier` (1 if none).</summary>
         public static int DepthOf(int tier) => Data.Depth[Mathf.Clamp(tier, 1, 3) - 1];
 
-        /// <summary>A way just earned: that mask leads from here on (the ended climb's setup, the kept run, the room).</summary>
-        public static void Crown(ClimbSetup ended, int kind)
+        /// <summary>A way just earned: that mask leads from here on (the ended climb's setup, the room, and the kept run when
+        /// it is this one going on; after a loss the kept run is another, older one and stays as it was).</summary>
+        public static void Crown(ClimbSetup ended, int kind, bool goesOn)
         {
             if (ended == null || !Progress.CanLead(kind)) return;
             ended.Lead = kind;
             Data.Crown = kind + 1;
-            if (Data.Run != null && Data.Run.On) Data.Run.Crown = kind + 1;
+            if (goesOn && RunGoesOn && Array.IndexOf(Data.Run.Worn, kind) >= 0) Data.Run.Crown = kind + 1;
             Save();
         }
 
@@ -294,6 +295,16 @@ namespace Drakepg
             if (reward.Won) KeepRun(run.After()); else EndRun(run);
             PlayLog.ClimbEnd(run, reward.Won ? "won" : "lost", reward.Ink);
             return reward;
+        }
+
+        /// <summary>What the climb did toward its masks' ways so far, kept at once (nothing written when nothing is new).</summary>
+        public static void KeepDeeds(MaskClimb run)
+        {
+            if (run?.Setup == null) return;
+            bool fresh = false;
+            foreach (int k in run.Worn) fresh |= !Progress.CanLead(k) && Progress.DeedsNow(run, k) != Progress.Deeds[k];
+            Progress.KeepDeeds(run);
+            if (fresh) Save();
         }
 
         /// <summary>

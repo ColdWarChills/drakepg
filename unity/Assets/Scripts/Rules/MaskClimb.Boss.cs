@@ -208,22 +208,30 @@ namespace Drakepg.Rules
         {
             for (int i = 0; i < row.Count; i++)
             {
-                if (row[i].Ice <= 0 && !row[i].Marked) continue;
+                // A piece the Frost leader keeps thaws on its own clock.
+                if (row[i].Kept || row[i].Ice <= 0 && !row[i].Marked) continue;
                 var t = row[i];
                 if (t.Ice > 0) Events.Add((Effect.Thaw, null, i));
                 t.Ice = 0;
-                t.Kept = false;
                 t.Marked = false;
                 row[i] = t;
             }
         }
 
         /// <summary>A pair or a triple cast right beside a frozen block thaws it, and the sorcerer stands still a moment.</summary>
-        void ThawBeside(int start, int size)
+        void ThawedBeside()
         {
-            if (size < 2) return;
+            var b = BossFoe;
+            Events.Add((Effect.Thaw, b, -1));
+            StunFoe(b, ThawStun);
+        }
+
+        // The ice itself (the preview breaks it too, on a copy of the row).
+        bool MeltBeside(int start, int size)
+        {
+            if (size < 2) return false;
             bool thawed = false;
-            foreach (int i in new[] { start - 1, start + size })
+            for (int i = start - 1; i <= start + size; i += size + 1)
             {
                 if (i < 0 || i >= row.Count || row[i].Ice <= 0 || row[i].Kept) continue;
                 var t = row[i];
@@ -231,10 +239,7 @@ namespace Drakepg.Rules
                 row[i] = t;
                 thawed = true;
             }
-            if (!thawed) return;
-            var b = BossFoe;
-            Events.Add((Effect.Thaw, b, -1));
-            StunFoe(b, ThawStun);
+            return thawed;
         }
 
         /// <summary>A boss or its heavy left the pack (Reap): the serpent's heavies fall with it; a heavy that falls stuns it.</summary>

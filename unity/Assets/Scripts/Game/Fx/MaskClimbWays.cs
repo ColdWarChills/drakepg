@@ -57,8 +57,10 @@ namespace Drakepg
             var p = ClimbStore.Progress;
             foreach (int k in Run.Worn)
             {
-                if (deedTold[k] || p.CanLead(k) || p.Deeds[k] + Run.Deeds[k] < ClimbLeads.DeedAt[k]) continue;
+                if (deedTold[k] || p.CanLead(k) || p.DeedsNow(Run, k) < ClimbLeads.DeedAt[k]) continue;
                 deedTold[k] = true;
+                // Told is earned: kept at once, however the climb goes on.
+                ClimbStore.KeepDeeds(Run);
                 deedNote?.RemoveFromHierarchy();
                 var note = deedNote = Ui.Rect(Root, 236, 474, 330, 58, Color.clear);
                 note.name = "climb-deed-done";
@@ -117,7 +119,7 @@ namespace Drakepg
             void Close(bool lead)
             {
                 if (page.parent == null) return;
-                if (lead) ClimbStore.Crown(Run.Setup, k);
+                if (lead) ClimbStore.Crown(Run.Setup, k, reward.Won);
                 page.RemoveFromHierarchy();
                 main = after;
                 mainFrom = Time.unscaledTime + .3f;

@@ -41,6 +41,8 @@ PLACES = {
 # The picked places: art key, try, brightest light, gain, colour.
 GRADE = [("thornwood", "thornwood_8101", .52, 1, 1), ("fen", "fen_8101", .50, 1.12, 1), ("storm", "storm_8101", .50, 1.18, .95),
          ("frost", "frost_8101", .52, .78, 1.05), ("yard", "yard_8102", .62, 1.1, 1), ("gate", "yard_8101", .62, 1.1, 1)]
+# Snow under a night sky is blue, not grey.
+COLD = {"frost": (.86, .98, 1.16)}
 
 LOOK = ("rich hand-painted volumes in opaque gouache and digital paint, a strong warm key light from the upper left, deep saturated coloured shadows, "
       "a thin cool blue rim light along the right edge, crisp material detail, and one bold, clean, smooth dark outline of even weight round the whole figure")
@@ -128,7 +130,11 @@ def near(m, steps=1):
     return m
 
 
-def cut_out(rgb, old_alpha=None):
+# Bare ground shut in by a figure's own legs or leaves, found by eye: a point in each.
+POCKETS = {"mon_climb_barkshell_beetle": [(861, 503)], "mon_climb_stormcoil": [(809, 987)], "mon_climb_bog_lurker": [(786, 709)]}
+
+
+def cut_out(rgb, old_alpha=None, pockets=()):
     """The figure off its white ground: white reached from the picture's edge goes (and an enclosed white patch where the
     older picture was empty too), the edge keeps its softness and loses the white mixed into it."""
     from prepare_art import _drop_specks, _grow
@@ -139,6 +145,8 @@ def cut_out(rgb, old_alpha=None):
     if old_alpha is not None:
         gone = ~near(np.asarray(old_alpha) > 8, 9)
         seed |= gone & (a.min(-1) > .97)
+    for x, y in pockets:
+        seed[y, x] = True
     ground = _grow(seed, white)
     # Small gaps of bare ground between leaves and hairs near the edge.
     ground = _grow(ground | near(ground, 40) & (a.min(-1) > .975), white)
@@ -202,7 +210,7 @@ def bring(key, seed):
             old = old.resize(im.size)
         if key in DOORS:
             old = None
-        cut = cut_out(im, old)
+        cut = cut_out(im, old, POCKETS.get(key, ()))
         (redder(cut) if key == "climb_mask_fire" else cut).save(RAW / f"{key}.png")
     print(art)
     return art
@@ -219,6 +227,9 @@ def grade():
         a = a * ((np.minimum(light, knee) + (top - knee) * (1 - np.exp(-over / (top - knee)))) / np.maximum(light, 1e-4))
         light = lum(a)
         a = light + (a - light) * sat
+        if key in COLD:
+            a = a * COLD[key]
+            a = a * light / np.maximum(lum(a), 1e-4)
         Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(RAW / f"bg_climb_{key}.png")
 
 

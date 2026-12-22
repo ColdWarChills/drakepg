@@ -64,6 +64,7 @@ ui_block_frost
 ui_block_stone
 ui_block_shell
 ui_block_ram
+ui_block_fang
 ui_climb_shot_ranger
 ui_climb_shot_thorn
 ui_climb_shot_frost

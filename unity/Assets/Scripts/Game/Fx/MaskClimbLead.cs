@@ -50,7 +50,7 @@ namespace Drakepg
         bool leadShown, marksDrawn;
 
         // Storm's drag: the slot picked up (-1 none), where the pointer went down, and whether it moved far enough to be a drag.
-        int dragFrom = -1, dragTo = -1;
+        int dragFrom = -1, dragTo = -1, dragCount;
         Vector2 dragStart, dragAt;
         bool dragging;
         VisualElement dragGhost;
@@ -61,14 +61,16 @@ namespace Drakepg
         {
             int lead = Run.Setup?.Lead ?? -1;
             if (lead < 0) return;
+            var tagLine = lead == Frost ? Design.Hex(0x8fd4ff) : SparkWarm;
+            var tagInk = lead == Frost ? Design.Hex(0xe6f6ff) : SparkHot;
             leadMarks = new LeadMarks(tray, this);
             for (int i = 0; i < Slots; i++)
             {
                 var tag = leadTags[i] = Ui.Rect(tray, 0, 0, 50, 24, Color.clear);
                 tag.pickingMode = PickingMode.Ignore;
                 tag.usageHints = UsageHints.DynamicTransform;
-                new ClimbBox(tag, 0, 0, 50, 24, 5).Set(Design.Hex(0x1b0f08, .92f), SparkWarm, 1.5f);
-                Fonts.Heavy(leadTagWords[i] = Ui.Text(tag, 25, 11.5f, "", 16, SparkHot, true, .5f, .5f));
+                new ClimbBox(tag, 0, 0, 50, 24, 5).Set(lead == Frost ? Design.Hex(0x0a1822, .92f) : Design.Hex(0x1b0f08, .92f), tagLine, 1.5f);
+                Fonts.Heavy(leadTagWords[i] = Ui.Text(tag, 25, 11.5f, "", 16, tagInk, true, .5f, .5f));
                 Show(tag, false);
             }
             // The plate, over the row's left end.
@@ -121,7 +123,6 @@ namespace Drakepg
             tray.RegisterCallback<PointerUpEvent>(e =>
             {
                 if (e.button != 0 || dragFrom < 0) return;
-                tray.ReleasePointer(e.pointerId);
                 LetGo();
             });
             tray.RegisterCallback<PointerCaptureOutEvent>(_ => EndDrag());
@@ -132,6 +133,7 @@ namespace Drakepg
         {
             if (!TakesBlocks || dragGhost == null || !Run.CanMove(slot)) { Play(slot); return; }
             dragFrom = slot;
+            dragCount = Run.Row.Count;
             dragging = false;
             var p = PointerId.mousePointerId;
             dragStart = dragAt = new Vector2(139 + Pitch * slot + 43, 82);
@@ -146,8 +148,9 @@ namespace Drakepg
 
         void LetGo()
         {
-            int from = dragFrom, to = dragTo;
+            int from = dragFrom;
             bool moved = dragging;
+            int to = SlotUnder();
             EndDrag();
             if (!TakesBlocks) return;
             if (!moved) { Play(from); return; }
@@ -158,7 +161,11 @@ namespace Drakepg
         {
             dragFrom = dragTo = -1;
             dragging = false;
-            if (dragGhost != null) Show(dragGhost, false);
+            if (dragGhost == null) return;
+            Show(dragGhost, false);
+            // A drag ended by the fight (the floor cleared, the block frozen or gone) gives the mouse back too: a mouse kept
+            // by the row would click nothing else.
+            if (tray.HasPointerCapture(PointerId.mousePointerId)) tray.ReleasePointer(PointerId.mousePointerId);
         }
 
         /// <summary>Moves a block (Storm leading) and slides the others over; true when it went.</summary>
@@ -182,15 +189,22 @@ namespace Drakepg
             return true;
         }
 
+        // The slot the held block would take: how many of the others stand left of the pointer.
+        int SlotUnder()
+        {
+            int left = 0;
+            for (int i = 0; i < Run.Row.Count; i++) if (i != dragFrom && 139 + Pitch * i + 43 < dragAt.x) left++;
+            return left;
+        }
+
         void StepDrag()
         {
             if (dragFrom < 0) return;
-            if (!TakesBlocks || !Run.CanMove(dragFrom)) { EndDrag(); return; }
+            // Blocks left the row (a key's cast, a broken mask): the held one may stand elsewhere now, so it is let go.
+            if (!TakesBlocks || Run.Row.Count < dragCount || !Run.CanMove(dragFrom)) { EndDrag(); return; }
+            dragCount = Run.Row.Count;
             if (!dragging) return;
-            // The slot it would take: how many of the others stand left of the pointer.
-            int left = 0;
-            for (int i = 0; i < Run.Row.Count; i++) if (i != dragFrom && 139 + Pitch * i + 43 < dragAt.x) left++;
-            dragTo = left;
+            dragTo = SlotUnder();
             int kind = Run.Row[dragFrom].Kind;
             dragPiece.Kind = kind;
             dragFace.Kind = kind;
@@ -248,7 +262,7 @@ namespace Drakepg
                     for (int i = 0; i < MovesMax; i++)
                         leadPips[i].Set(i < Run.MovesLeft ? Moving : Color.clear, Color.Lerp(Moving, Color.black, .35f), 1.5f);
                     break;
-                case Frost: leadState.text = "pairs stay"; break;
+                case Frost: leadState.text = "pairs stay, stronger"; break;
                 case Stone:
                     leadState.text = "a blow drops";
                     leadGift.style.left = 164;
@@ -282,7 +296,7 @@ namespace Drakepg
                 for (int i = 0, n; i < Run.Row.Count && (burns || from >= 0); i += n)
                 {
                     n = Run.Span(i);
-                    bool on = burns ? Run.Row[i].Lit : i > from && !Run.Row[i].Big && Run.Row[i].Ice <= 0;
+                    bool on = burns ? Run.LitAt(i) : i > from && !Run.Row[i].Big && Run.Row[i].Ice <= 0;
                     if (!on) continue;
                     var (l, r, t) = PieceAt(i, n);
                     var tag = leadTags[used];
@@ -293,6 +307,19 @@ namespace Drakepg
                     tag.style.translate = new Translate((l + r) * .5f - 25, t + 103);
                 }
             }
+            // Frost: what each piece it keeps is worth by now, frozen or not (frozen blocks stand alone, so they are counted here).
+            if (lead == Frost && slideTime <= 0)
+                for (int i = 0, n; i < Run.Row.Count; i += n)
+                {
+                    n = Run.KeptSize(i);
+                    if (n < 2 || Run.ColdAt(i, n) == 0) continue;
+                    var (l, r, t) = PieceAt(i, n);
+                    var tag = leadTags[used];
+                    leadTagWords[used++].text = Times(1 + ColdStep * Run.ColdAt(i, n));
+                    Show(tag, true);
+                    tag.style.opacity = 1;
+                    tag.style.translate = new Translate((l + r) * .5f - 25, t + 103);
+                }
             for (; used < Slots; used++) Show(leadTags[used], false);
         }
 
@@ -348,7 +375,7 @@ namespace Drakepg
                     for (int i = 0, n; i < Run.Row.Count; i += n)
                     {
                         n = Run.Span(i);
-                        bool on = burns ? Run.Row[i].Lit : from >= 0 && i > from && !Run.Row[from].Big && Run.Row[from].Ice <= 0 && !Run.Row[i].Big && Run.Row[i].Ice <= 0;
+                        bool on = burns ? Run.LitAt(i) : from >= 0 && i > from && !Run.Row[from].Big && Run.Row[from].Ice <= 0 && !Run.Row[i].Big && Run.Row[i].Ice <= 0;
                         if (!on) continue;
                         var (l, r, t) = PieceAt(i, n);
                         if (a < 0) { a = l; first = (l + r) * .5f; }
@@ -464,15 +491,17 @@ namespace Drakepg
                 case Frost:
                     for (int i = 0, n; i < Run.Row.Count; i += n)
                     {
-                        n = Run.Span(i);
+                        // Over the whole piece, how long until it thaws: the faces stay free.
+                        n = Run.KeptSize(i);
                         if (!Run.Row[i].Kept) continue;
                         var (l, r, t) = PieceAt(i, n);
-                        var c = new Vector2((l + r) * .5f, t + 57);
-                        p.fillColor = Design.Hex(0x0c2233, .85f);
-                        p.BeginPath(); p.Arc(c, 20, 0, 360); p.Fill();
-                        p.strokeColor = Design.Hex(0xbfe8ff);
+                        float y = t + 11, from0 = l + 12, wide = r - l - 24;
+                        p.strokeColor = Design.Hex(0x081622, .85f);
+                        p.lineWidth = 9;
+                        p.BeginPath(); p.MoveTo(new Vector2(from0, y)); p.LineTo(new Vector2(from0 + wide, y)); p.Stroke();
+                        p.strokeColor = Design.Hex(0xd6f3ff);
                         p.lineWidth = 5;
-                        p.BeginPath(); p.Arc(c, 14, -90, -90 + 360 * Run.KeptShare(i)); p.Stroke();
+                        p.BeginPath(); p.MoveTo(new Vector2(from0, y)); p.LineTo(new Vector2(from0 + Mathf.Max(.5f, wide * Run.KeptShare(i)), y)); p.Stroke();
                     }
                     break;
                 case Storm:

@@ -79,7 +79,9 @@ namespace Drakepg.Rules
             public bool Big;
             // Leaders (MaskClimb.Lead.cs): on Fire's burning fuse; frozen by Frost's own cast, not by the boss or a curse.
             public bool Lit, Kept;
-            public Tile(int kind) { Kind = kind; Gift = 0; Ice = 0; Marked = false; Link = false; Gold = false; Age = 0; Big = false; Lit = false; Kept = false; }
+            // Frost leading: how many casts this block was kept through; its piece hits harder for each.
+            public int Cold;
+            public Tile(int kind) { Kind = kind; Gift = 0; Ice = 0; Marked = false; Link = false; Gold = false; Age = 0; Big = false; Lit = false; Kept = false; Cold = 0; }
         }
 
         public sealed class Foe
@@ -400,30 +402,29 @@ namespace Drakepg.Rules
         public bool Play(int index)
         {
             if (!CanPlay || index < 0 || index >= row.Count) return false;
-            int start = 0;
-            while (start + Span(start) <= index) start += Span(start);
+            int start = StartOf(index);
             // A frozen block cannot be cast.
             if (row[start].Ice > 0) return false;
             if (row[start].Big) return PlayBig(start);
             State = Phase.Fighting;
-            if (Lead == Fang)
-            {
-                int at = Gather(index);
-                for (start = 0; start + Span(start) <= at;) start += Span(start);
-            }
             int size = Span(start);
+            if (Lead == Fang) { start = Gather(index); size = reached.Count; }
             int kind = row[start].Kind;
-            // The helpers go where the click was shown to send them.
-            bool calls = CallsTeam(kind, size) && Preview(start, asked);
-            ThawBeside(start, size);
+            bool freed = MeltBeside(start, size);
             ThawKept(start, size);
+            // The helpers go where the click was shown to send them.
+            bool calls = CallsTeam(kind, size);
+            if (calls) PreviewNow(start, size, asked);
+            if (freed) ThawedBeside();
             int gifts = 0, golds = 0;
             for (int i = start; i < start+size; i++) { gifts |= row[i].Gift; if (row[i].Gold) golds++; }
-            bool lit = row[start].Lit;
+            bool lit = LitAt(start);
             int links = LinksOf(start, size);
             float boost = Boost(start, size);
             // Frost leading: a joined piece stays in the row, frozen, so it closes no gap.
             bool stays = Lead == Frost && size >= 2, joins = !stays && Bridges(start, size);
+            LastJoined = joins;
+            LastLinks = links;
             if (joins)
             {
                 // Both neighbours keep the gift even if a long line splits across two playable groups.

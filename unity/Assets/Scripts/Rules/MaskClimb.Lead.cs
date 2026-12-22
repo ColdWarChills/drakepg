@@ -22,7 +22,9 @@ namespace Drakepg.Rules
         internal static int HarvestDrop = 1, BlowDrop = 2;
         internal static float GrowEvery = 1.7f;
         public const int MovesMax = 3, OwedMax = 6;
-        internal static float KeptPair = 3.2f, KeptThree = 4.5f;
+        internal static float KeptPair = 1.4f, KeptThree = 1.9f;
+        public static float ColdStep = .16f;
+        public static int ColdTop = 5;
         public static float BeatPower = .06f, BeatHold = 2.6f;
         public const int BeatTop = 10;
         internal static float GuardBack = 2;
@@ -42,17 +44,30 @@ namespace Drakepg.Rules
         /// screen last looked: where the piece began, its mask and size, and whom it went for.</summary>
         public float FuseShare => 1 - Math.Max(0, Math.Min(1, fuseLeft / FuseGap));
         public readonly List<(int Start, int Kind, int Size, Foe At)> FuseCasts = new List<(int, int, int, Foe)>();
-        /// <summary>Frost: how much of a frozen piece's time is left (0 to 1).</summary>
-        public float KeptShare(int index) => row[index].Kept ? Math.Min(1, row[index].Ice / (PieceSize(index) >= 3 ? KeptThree : KeptPair)) : 0;
+        /// <summary>Frost: how much of a frozen piece's time is left (0 to 1), its blocks counted by KeptSize.</summary>
+        public float KeptShare(int start) => row[start].Kept ? Math.Min(1, row[start].Ice / (KeptSize(start) >= 3 ? KeptThree : KeptPair)) : 0;
+        /// <summary>Frost: the blocks of the piece that starts here, frozen (where each block stands alone) or not.</summary>
+        public int KeptSize(int start)
+        {
+            int n = Span(start);
+            if (row[start].Kept) while (n < PieceCap && start + n < row.Count && row[start + n].Kept && row[start + n].Kind == row[start].Kind && Math.Abs(row[start + n].Ice - row[start].Ice) < .001f) n++;
+            return n;
+        }
         public bool Fusing { get { for (int i = 0; i < row.Count; i++) if (row[i].Lit) return true; return false; } }
         /// <summary>Blocks earned that wait for room in the row (Necromancer, Stone).</summary>
         public int Owed => owed.Count;
         /// <summary>What was done toward each worn mask's way in this climb (ClimbLeads.DeedWords).</summary>
         public readonly int[] Deeds = new int[Kinds];
-        // Set by ClimbProgress.CountDeeds, so a climb counts once.
+        // Kept by ClimbProgress: what of them is counted already, each mask's share as this climb began, and the ways earned in it.
         internal bool DeedsCounted;
+        internal readonly int[] DeedsKept = new int[Kinds];
+        internal float[] DeedsWere;
+        internal readonly List<int> WaysEarned = new List<int>();
+        /// <summary>The last cast: whether it closed a gap between two pieces, and which link of a chain it was (0: none).</summary>
+        public bool LastJoined { get; private set; }
+        public int LastLinks { get; private set; }
 
-        readonly List<int> owed = new List<int>();
+        readonly List<(int Kind, bool Gold)> owed = new List<(int, bool)>();
         readonly List<int> reached = new List<int>();
         readonly List<Tile> aside = new List<Tile>();
         float fuseLeft, growLeft, owedLeft;
@@ -76,10 +91,26 @@ namespace Drakepg.Rules
             switch (Lead)
             {
                 case Bow: return size == 1 && !row[start].Big ? LongSingle : 1;
-                case Fire: return burning || row[start].Lit ? 1 + FuseStep * (FuseSteps + 1) : 1;
+                case Fire: return burning || LitAt(start) ? 1 + FuseStep * (FuseSteps + 1) : 1;
+                case Frost: return 1 + ColdStep * ColdAt(start, size);
                 case Ram: return row[start].Kind != LastCast && Beat > 0 ? 1 + BeatPower * Beat : 1;
                 default: return 1;
             }
+        }
+
+        /// <summary>The first slot of the piece the block at `index` belongs to.</summary>
+        public int StartOf(int index)
+        {
+            int start = 0;
+            while (start + Span(start) <= index) start += Span(start);
+            return start;
+        }
+
+        /// <summary>Fire: the piece beginning at `start` is on the fuse (one lit block is enough: it goes off whole).</summary>
+        public bool LitAt(int start)
+        {
+            for (int i = start, end = start + Span(start); i < end; i++) if (row[i].Lit) return true;
+            return false;
         }
 
         // --- Fang: a click also takes the blocks of its mask that stand one block away ---
@@ -89,9 +120,7 @@ namespace Drakepg.Rules
         {
             into.Clear();
             if (index < 0 || index >= row.Count) return 0;
-            int start = 0;
-            while (start + Span(start) <= index) start += Span(start);
-            int size = Span(start);
+            int start = StartOf(index), size = Span(start);
             for (int i = start; i < start + size; i++) into.Add(i);
             if (Lead != Fang || row[start].Ice > 0 || row[start].Big) return into.Count;
             bool Joins(int i) => i >= 0 && i < row.Count && row[i].Kind == row[start].Kind && row[i].Ice <= 0 && !row[i].Big;
@@ -110,17 +139,13 @@ namespace Drakepg.Rules
 
         /// <summary>How many blocks a click at `index` would cast.</summary>
         public int SizeAt(int index) => Lead == Fang ? Reached(index, reached) : index >= 0 && index < row.Count ? PieceSize(index) : 0;
-        int PieceSize(int index)
-        {
-            int start = 0;
-            while (start + Span(start) <= index) start += Span(start);
-            return Span(start);
-        }
+        int PieceSize(int index) => Span(StartOf(index));
 
-        // Pulls the blocks a click takes together in the row; the ones between them move behind. Returns a slot of the piece.
+        // Pulls the blocks a click takes together in the row; the ones between them move behind. Returns the first slot of the
+        // piece; `reached` holds as many slots as it has blocks.
         int Gather(int index)
         {
-            if (Reached(index, reached) < 2 || reached[reached.Count - 1] - reached[0] == reached.Count - 1) return index;
+            if (Reached(index, reached) < 2 || reached[reached.Count - 1] - reached[0] == reached.Count - 1) return reached[0];
             aside.Clear();
             int first = reached[0], last = reached[reached.Count - 1];
             foreach (int i in reached) aside.Add(row[i]);
@@ -139,13 +164,16 @@ namespace Drakepg.Rules
             if (!CanMove(from)) return false;
             to = Math.Max(0, Math.Min(row.Count - 1, to));
             if (to == from) return false;
+            // Only past blocks of its own kind: the row would stand as it stood.
+            bool same = true;
+            for (int i = Math.Min(from, to); i <= Math.Max(from, to) && same; i++) same = row[i].Kind == row[from].Kind && row[i].Ice <= 0 && !row[i].Big;
+            if (same && !row[from].Big) return false;
             var t = row[from];
             row.RemoveAt(from);
             row.Insert(to, t);
             MovesLeft--;
             // Put beside its own it joins them, and a piece joined is the chain's next link, as one that closed a gap is.
-            int start = 0;
-            while (start + Span(start) <= to) start += Span(start);
+            int start = StartOf(to);
             if (HasChains && Span(start) > 1 && !t.Big)
             {
                 for (int i = 0; i < row.Count; i++) { var o = row[i]; o.Link = i == to; row[i] = o; }
@@ -158,20 +186,30 @@ namespace Drakepg.Rules
 
         // --- Around a cast ---
 
-        // Frost: a joined piece is not spent; it freezes where it lies and thaws by itself. True when it stays.
+        /// <summary>Frost: how many casts the piece was kept through (its oldest block counts), up to ColdTop.</summary>
+        public int ColdAt(int start, int size)
+        {
+            int cold = 0;
+            for (int i = start; i < start + size && i < row.Count; i++) cold = Math.Max(cold, row[i].Cold);
+            return Math.Min(ColdTop, cold);
+        }
+
+        // Frost: a joined piece is not spent; it freezes where it lies, thaws by itself and hits harder at each cast. True when
+        // it stays.
         bool Keeps(int start, int size)
         {
             if (Lead != Frost || size < 2) return false;
+            int cold = Math.Min(ColdTop, ColdAt(start, size) + 1);
             for (int i = start; i < start + size; i++)
-                row[i] = new Tile(row[i].Kind) { Ice = size >= 3 ? KeptThree : KeptPair, Kept = true };
+                row[i] = new Tile(row[i].Kind) { Ice = size >= 3 ? KeptThree : KeptPair, Kept = true, Cold = cold };
             return true;
         }
 
         // A single cast beside a frozen piece of Frost's breaks all of its ice.
-        void ThawKept(int start, int size)
+        void ThawKept(int start, int size, bool tell = true)
         {
             if (Lead != Frost || size != 1) return;
-            foreach (int step in new[] { -1, 1 })
+            for (int step = -1; step <= 1; step += 2)
             {
                 int i = start + step, kind = i >= 0 && i < row.Count ? row[i].Kind : -1;
                 for (int n = 0; n < PieceCap && i >= 0 && i < row.Count && row[i].Kept && row[i].Ice > 0 && row[i].Kind == kind; i += step, n++)
@@ -180,7 +218,7 @@ namespace Drakepg.Rules
                     t.Ice = 0;
                     t.Kept = false;
                     row[i] = t;
-                    Events.Add((Effect.Thaw, null, i));
+                    if (tell) Events.Add((Effect.Thaw, null, i));
                 }
             }
         }
@@ -218,11 +256,11 @@ namespace Drakepg.Rules
 
         // --- Blocks a leader earns ---
 
-        void Owe(int kind, Foe from)
+        void Owe(int kind, Foe from, bool gold = false)
         {
             if (Broken(kind)) kind = Array.Find(worn, k => !Broken(k));
             if (owed.Count >= OwedMax || Broken(kind)) return;
-            owed.Add(kind);
+            owed.Add((kind, gold));
             if (from != null) Events.Add((Effect.Earned, from, kind));
         }
 
@@ -234,8 +272,9 @@ namespace Drakepg.Rules
         {
             if (Lead != Stone) return;
             int kind = Next;
+            bool gold = NextGold;
             DrawNext();
-            for (int i = 0; i < BlowDrop; i++) Owe(kind, e);
+            for (int i = 0; i < BlowDrop; i++) Owe(kind, e, gold && i == 0);
         }
 
         /// <summary>Shell: the slot of the three that stands guard (-1: none): it takes the next blow for the masks.</summary>
@@ -275,10 +314,10 @@ namespace Drakepg.Rules
             if (BeatLeft > 0 && (BeatLeft = Math.Max(0, BeatLeft - dt)) == 0) Beat = 0;
             if (owed.Count > 0 && (owedLeft -= dt) <= 0 && row.Count < Room)
             {
-                int kind = owed[0];
+                var (kind, gold) = owed[0];
                 owed.RemoveAt(0);
                 owedLeft = .09f;
-                if (!Broken(kind)) { row.Add(new Tile(kind)); Events.Add((Effect.Fell, null, row.Count - 1)); }
+                if (!Broken(kind)) { row.Add(new Tile(kind) { Gold = gold }); Events.Add((Effect.Fell, null, row.Count - 1)); }
             }
             if (lead == Fire) StepFuse(dt);
             if (lead == Thorn) StepGarden(dt);
@@ -304,7 +343,9 @@ namespace Drakepg.Rules
             burning = true;
             Events.Add((Effect.Fuse, null, FuseSteps + 1));
             if (FuseCasts.Count > 8) FuseCasts.Clear();
-            FuseCasts.Add((at, row[at].Kind, PieceSize(at), Attacker));
+            // The lit block may have joined unlit ones on its left: the piece goes off whole.
+            at = StartOf(at);
+            FuseCasts.Add((at, row[at].Kind, Span(at), Attacker));
             Play(at);
             burning = false;
         }

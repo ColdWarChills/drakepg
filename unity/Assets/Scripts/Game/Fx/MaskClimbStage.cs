@@ -507,6 +507,9 @@ namespace Drakepg
             // The cut-paper pieces of the shots and payoffs: from the baked pack, never painted mid-fight (a first Thorn
             // triple painted its pieces for 3 s).
             WarmPieces(SlotOf(Bow) >= 0);
+            // The painted shots of the masks worn, and the places this climb still comes to.
+            foreach (int k in Run.Worn) ShotArt(k);
+            if (!PaperLook) PreloadPlaces(Run.Tier);
             // The row's ten faces and paper pieces, drawn once unseen, so a mask's first block never loads a picture.
             WarmFaces();
             // The status chips' glyphs and the brush rings.

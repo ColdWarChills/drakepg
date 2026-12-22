@@ -131,24 +131,32 @@ namespace Drakepg
         /// <summary>The painted thing a mask throws (the painted places only), over the shot's white core; false = its cut-paper piece.</summary>
         static bool PaintedShot(Transform root,int kind)
         {
-            string key = kind == Bow ? "ui_climb_shot_ranger" : kind == Thorn ? "ui_climb_shot_thorn" : kind == Frost ? "ui_climb_shot_frost"
-                : kind == Stone ? "ui_climb_shot_stone" : kind == Shell ? "ui_climb_shot_shell" : null;
-            if (PaperLook || key == null) return false;
-            if (!shotArt.TryGetValue(key,out var sprite) || sprite == null)
-            {
-                var art = Art.Has(key) ? Art.Get(key) : null;
-                if (art == null) return false;
-                float wide = kind == Stone || kind == Shell ? 58 : 122;
-                sprite = Sprite.Create(art.texture,art.textureRect,new Vector2(.5f,.5f),art.textureRect.width/(wide/Design.PixelsPerUnit),0,SpriteMeshType.FullRect);
-                sprite.hideFlags = HideFlags.DontSave;
-                shotArt[key] = sprite;
-            }
-            var go = new GameObject(key);
+            var sprite = ShotArt(kind);
+            if (sprite == null) return false;
+            var go = new GameObject("painted");
             go.transform.SetParent(root,false);
             var r = go.AddComponent<SpriteRenderer>();
             r.sprite = sprite;
             r.sortingOrder = Fx.OrderFx+7;
             return true;
+        }
+
+        /// <summary>The picture of what this mask throws; null = none, or the paper look. Loaded as the climb opens (Warm).</summary>
+        static Sprite ShotArt(int kind)
+        {
+            string key = kind == Bow ? "ui_climb_shot_ranger" : kind == Thorn ? "ui_climb_shot_thorn" : kind == Frost ? "ui_climb_shot_frost"
+                : kind == Stone ? "ui_climb_shot_stone" : kind == Shell ? "ui_climb_shot_shell" : null;
+            if (PaperLook || key == null) return null;
+            if (!shotArt.TryGetValue(key,out var sprite) || sprite == null)
+            {
+                var art = Art.Has(key) ? Art.Get(key) : null;
+                if (art == null) return null;
+                float wide = kind == Stone || kind == Shell ? 58 : 122;
+                sprite = Sprite.Create(art.texture,art.textureRect,new Vector2(.5f,.5f),art.textureRect.width/(wide/Design.PixelsPerUnit),0,SpriteMeshType.FullRect);
+                sprite.hideFlags = HideFlags.DontSave;
+                shotArt[key] = sprite;
+            }
+            return sprite;
         }
 
         bool BallInFlight()

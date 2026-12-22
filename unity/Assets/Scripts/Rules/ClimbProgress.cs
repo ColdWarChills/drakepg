@@ -53,22 +53,39 @@ namespace Drakepg.Rules
         /// <summary>How far its deed is (0 to 1).</summary>
         public float DeedShare(int kind) => CanLead(kind) ? 1 : Deeds == null || kind >= Deeds.Length ? 0 : Math.Min(1, Deeds[kind] / (float)ClimbLeads.DeedAt[kind]);
 
-        /// <summary>Adds what a climb did toward its masks' ways, once a climb (won, lost or given up). Returns what is new.</summary>
+        /// <summary>A mask's deeds with what this climb did since they were last counted.</summary>
+        public int DeedsNow(MaskClimb climb, int kind) => Deeds[kind] + climb.Deeds[kind] - climb.DeedsKept[kind];
+
+        /// <summary>Counts what a climb did toward its masks' ways since the last time: at the moment a way is earned, after
+        /// each floor and when the climb is left, so nothing done is ever lost.</summary>
+        public void KeepDeeds(MaskClimb climb)
+        {
+            if (climb == null || climb.Setup == null || climb.DeedsCounted) return;
+            if (climb.DeedsWere == null)
+            {
+                climb.DeedsWere = new float[3];
+                for (int i = 0; i < 3; i++) climb.DeedsWere[i] = DeedShare(climb.Worn[i]);
+            }
+            foreach (int k in climb.Worn)
+            {
+                int now = DeedsNow(climb, k);
+                climb.DeedsKept[k] = climb.Deeds[k];
+                if (CanLead(k)) continue;
+                Deeds[k] = Math.Min(ClimbLeads.DeedAt[k], now);
+                if (Deeds[k] < ClimbLeads.DeedAt[k]) continue;
+                Leads.Add(k);
+                climb.WaysEarned.Add(k);
+            }
+        }
+
+        /// <summary>The end of a climb (won, lost or given up), once: what its deeds came to, for the end panel.</summary>
         public void CountDeeds(MaskClimb climb, ClimbReward reward)
         {
             if (climb == null || climb.Setup == null || climb.DeedsCounted) return;
+            KeepDeeds(climb);
             climb.DeedsCounted = true;
-            reward.DeedsWere = new float[3];
-            for (int i = 0; i < 3; i++)
-            {
-                int k = climb.Worn[i];
-                reward.DeedsWere[i] = DeedShare(k);
-                if (CanLead(k)) continue;
-                Deeds[k] = Math.Min(ClimbLeads.DeedAt[k], Deeds[k] + climb.Deeds[k]);
-                if (Deeds[k] < ClimbLeads.DeedAt[k]) continue;
-                Leads.Add(k);
-                (reward.Leads ??= new List<int>()).Add(k);
-            }
+            reward.DeedsWere = climb.DeedsWere;
+            if (climb.WaysEarned.Count > 0) reward.Leads = new List<int>(climb.WaysEarned);
         }
 
         /// <summary>The deepest depth that climb can be started at now.</summary>

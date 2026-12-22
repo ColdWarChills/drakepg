@@ -264,9 +264,10 @@ public static class Bots
                 if (k == 6 || k == 7) w = new[] { k, 0, 1 };
                 string One(ClimbRunBot.Hand h)
                 {
-                    var none = InParts(h, runs, 7, -1, w);
-                    var with = InParts(h, runs, 7, -1, w, k);
-                    return $"{h}: acts {none.Acts / runs:0.00} -> {with.Acts / runs:0.00}, climb 1 {100 * none.Won[0] / runs}% -> {100 * with.Won[0] / runs}%, health {100 * none.Health[0] / Math.Max(1, none.Won[0]):0} -> {100 * with.Health[0] / Math.Max(1, with.Won[0]):0}, {none.Seconds[0] / runs:0} -> {with.Seconds[0] / runs:0} s";
+                    float Idle() { float s = 100f * ClimbRunBot.IdleTicks / Math.Max(1, ClimbRunBot.FightTicks); ClimbRunBot.IdleTicks = ClimbRunBot.FightTicks = 0; return s; }
+                    var none = InParts(h, runs, 7, -1, w); float idle = Idle();
+                    var with = InParts(h, runs, 7, -1, w, k); float idleWith = Idle();
+                    return $"{h}: acts {none.Acts / runs:0.00} -> {with.Acts / runs:0.00}, climb 1 {100 * none.Won[0] / runs}% -> {100 * with.Won[0] / runs}%, health {100 * none.Health[0] / Math.Max(1, none.Won[0]):0} -> {100 * with.Health[0] / Math.Max(1, with.Won[0]):0}, {none.Seconds[0] / runs:0} -> {with.Seconds[0] / runs:0} s, nothing to click {idle:0}% -> {idleWith:0}%";
                 }
                 Console.WriteLine($"{ClimbLeads.Names[k],-12} {One(ClimbRunBot.Hand.Any)}\n{"",13}{One(ClimbRunBot.Hand.Holder)}\n{"",13}{One(ClimbRunBot.Hand.Planner)}");
             }

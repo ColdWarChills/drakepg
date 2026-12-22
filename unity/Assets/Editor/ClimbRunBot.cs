@@ -262,6 +262,7 @@ namespace Drakepg.EditorTools
                     // Nothing worth it: looks again in a moment.
                     else if (p < 0) next = c.Time + .1f;
                 }
+                CountIdle(c);
                 c.Advance(1f / 150, false);
                 c.Events.Clear();
             }
@@ -355,6 +356,16 @@ namespace Drakepg.EditorTools
             return p;
         }
 
+        // How much of a fight there is nothing to click (no block, or every block frozen), over all runs since the last reset.
+        public static long IdleTicks, FightTicks;
+        static void CountIdle(MaskClimb c)
+        {
+            if (!c.CanPlay || c.Break > 0) return;
+            System.Threading.Interlocked.Increment(ref FightTicks);
+            for (int i = 0; i < c.Row.Count; i++) if (c.Row[i].Ice <= 0) return;
+            System.Threading.Interlocked.Increment(ref IdleTicks);
+        }
+
         // How many blocks the careful hands let the row fill to before they light Fire's fuse, and the piece they freeze.
         public static int FuseAt = 3, KeepAt = 2;
 
@@ -369,7 +380,7 @@ namespace Drakepg.EditorTools
                 case MaskClimb.Fire: return c.Fusing ? 0 : c.Row.Count >= FuseAt ? 3 + c.Row.Count - k : 0;
                 // The beat wants quick, different casts, whatever their size.
                 case MaskClimb.Ram: return kind != c.LastCast ? 4 + n + v : 0;
-                case MaskClimb.Frost: return n >= KeepAt || n == 2 && c.Row.Count >= 8 ? 6 + n : n == 2 ? 0 : 1 + Math.Min(3, v * .5f) + (k > 0 && c.Row[k - 1].Kept || k + 1 < c.Row.Count && c.Row[k + 1].Kept ? 2 : 0);
+                case MaskClimb.Frost: return n >= KeepAt || n == 2 && c.Row.Count >= 8 ? 6 + n * c.LeadTimes(k, n) : n == 2 ? 0 : 1 + Math.Min(3, v * .5f) + (k > 0 && c.Row[k - 1].Kept || k + 1 < c.Row.Count && c.Row[k + 1].Kept ? 2 : 0);
                 // The three on guard stays while there is anything else to cast.
                 case MaskClimb.Shell: return k == c.GuardAt && c.Row.Count < 9 ? 0 : v + (c.GuardAt < 0 && n < 3 && Pressed(c) ? .1f : 0);
                 default: return v;

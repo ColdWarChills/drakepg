@@ -154,6 +154,121 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void ThePackCastsTheThreeItShows()
+        {
+            var c = Led(Fang, Bow, Fire);
+            c.LayRow(Bow, Bow, Bow, Bow, Fire);
+            Assert.AreEqual(3, c.SizeAt(3));
+            var shown = new CastPreview();
+            c.Preview(3, shown);
+            int threes = c.Casts[3];
+            c.Play(3);
+            Assert.AreEqual(3, shown.Size);
+            Assert.AreEqual(threes + 1, c.Casts[3], "the fourth of four takes the two beside it, as the row outlined");
+            CollectionAssert.AreEqual(new[] { Bow, Fire }, Row(c));
+        }
+
+        [Test]
+        public void AFuseTakesAPieceWholeFromItsFirstBlock()
+        {
+            var c = Led(Fire);
+            c.LayRow(Dead, Bow, Bow, Fire, Bow);
+            c.Play(3);
+            c.FuseCasts.Clear();
+            for (int i = 0; i < 100 && c.FuseCasts.Count == 0; i++) c.Advance(.01f, false);
+            Assert.AreEqual((1, 3), (c.FuseCasts[0].Start, c.FuseCasts[0].Size), "two unlit ones joined it from the left");
+            Assert.AreEqual(Dead, c.Row[0].Kind);
+        }
+
+        [Test]
+        public void StormGainsNothingFromMovingABlockPastItsOwn()
+        {
+            var c = Led(Storm);
+            c.LayRow(Bow, Bow, Fire, Storm);
+            int moves = c.MovesLeft;
+            Assert.IsFalse(c.MoveBlock(0, 1));
+            Assert.AreEqual(moves, c.MovesLeft);
+            Assert.AreEqual(0, c.LinksOf(0, 2));
+        }
+
+        // The boss floor before its boss is there: once its ice rule thawed Frost's own pieces every tick, a free cast each time.
+        [Test]
+        public void FrostKeepsItsIceOnTheBossFloor()
+        {
+            var c = new MaskClimb(5, new ClimbSetup { Tier = 1, Worn = new[] { Frost, Fire, Bow }, Lead = Frost, Twists = NoTwist });
+            for (int i = 0; i < 400000 && !(c.Floor == Last && c.State == Phase.Fighting && c.Break <= 0 && c.Pack.Count > 0); i++)
+            {
+                foreach (int k in c.Worn) c.Masks[k] = 100;
+                if (c.State == Phase.Choosing) { c.Choose(Fire); continue; }
+                if (i % 60 == 0 && c.Row.Count > 0) c.Play(System.Math.Max(0, c.Row.ToList().FindIndex(t => t.Ice <= 0)));
+                c.Advance(.005f, false);
+            }
+            Assert.AreEqual(Last, c.Floor);
+            Assert.IsNull(c.BossFoe);
+            c.LayRow(Frost, Frost, Fire, Bow);
+            Assert.IsTrue(c.Play(0));
+            c.Advance(.05f, false);
+            Assert.Greater(c.Row[0].Ice, 0);
+            Assert.IsFalse(c.Play(0), "it is frozen, not free");
+        }
+
+        [Test]
+        public void APieceFrostKeepsHitsHarderEachTime()
+        {
+            var c = Led(Frost, Bow, Fire);
+            c.LayRow(Bow, Bow, Fire, Frost);
+            Assert.AreEqual(1, c.LeadTimes(0, 2));
+            for (int cast = 1; cast <= ColdTop + 2; cast++)
+            {
+                Assert.IsTrue(c.Play(0));
+                Assert.AreEqual(1 + ColdStep * System.Math.Min(ColdTop, cast), c.LeadTimes(0, 2), .001f);
+                for (int i = 0; i < 800 && c.Row[0].Ice > 0; i++)
+                {
+                    // No mask breaks meanwhile: its blocks would leave the row.
+                    foreach (int k in c.Worn) c.Masks[k] = 100;
+                    c.Advance(.01f, false);
+                }
+                Assert.AreEqual(2, c.Span(0));
+            }
+        }
+
+        [Test]
+        public void TheShownCastCountsTheIceItBreaks()
+        {
+            var c = Led(Frost, Bow, Fire);
+            c.LayRow(Bow, Bow, Fire, Bow, Bow, Frost);
+            c.Play(0);
+            c.Play(3);
+            var shown = new CastPreview();
+            c.Preview(2, shown);
+            int shots = c.Shots.Count;
+            Assert.Greater(c.Row[0].Ice, 0, "looking breaks no ice");
+            c.Play(2);
+            Assert.AreEqual(shown.Reach, c.Shots[shots].Left);
+            Assert.IsTrue(c.LastJoined);
+            CollectionAssert.AreEqual(new[] { Bow, Bow, Bow, Bow, Frost }, Row(c));
+        }
+
+        [Test]
+        public void AWayToldInTheFightIsKeptWhenTheClimbIsLeft()
+        {
+            var p = new ClimbProgress();
+            var c = new MaskClimb(4, p.Setup(1, new[] { Bow, Fire, Dead }));
+            c.Deeds[Bow] = ClimbLeads.DeedAt[Bow];
+            c.Deeds[Fire] = 4;
+            Assert.AreEqual(ClimbLeads.DeedAt[Bow], p.DeedsNow(c, Bow));
+            p.KeepDeeds(c);
+            Assert.IsTrue(p.CanLead(Bow));
+            c.Deeds[Fire] = 6;
+            Assert.AreEqual(6, p.DeedsNow(c, Fire));
+            var r = new ClimbReward();
+            p.CountDeeds(c, r);
+            Assert.AreEqual(6, p.Deeds[Fire], "nothing counted twice, nothing lost");
+            CollectionAssert.AreEqual(new[] { Bow }, r.Leads, "its page still comes at the end");
+            Assert.AreEqual(0, r.DeedsWere[0], "the bar fills from where the climb began");
+        }
+
+        [Test]
         public void DeedsEarnTheWayOnceAndItMayLead()
         {
             var p = new ClimbProgress();

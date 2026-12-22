@@ -75,6 +75,8 @@ namespace Drakepg
                 if (Run.Row[i].Ice > 0) key |= 1 << i;
                 // The leader's own ice thaws by itself: no pair is asked for.
                 Show(iceChip[i],!Run.Row[i].Kept);
+                // On a painted block the ice is a thin pane: which mask is under it can still be read.
+                if (!PaperLook) iceSheet[i].style.backgroundColor = Design.Hex(0xbfe6ff,Run.Row[i].Kept ? .24f : .42f);
                 if (Run.Row[i].Marked) key |= 1 << (i+Slots);
             }
             if (key == shownIce) return false;
@@ -100,7 +102,7 @@ namespace Drakepg
                     iceAim[i].style.scale = new Scale(new Vector3(beat,beat,1));
                     iceAim[i].style.rotate = new Rotate(maskClock*60);
                 }
-                if (t.Ice > 0) iceSheet[i].style.opacity = Mathf.Clamp01(.35f+t.Ice);
+                if (t.Ice > 0) iceSheet[i].style.opacity = Mathf.Clamp01((t.Kept ? .7f : .35f)+t.Ice);
             }
         }
 

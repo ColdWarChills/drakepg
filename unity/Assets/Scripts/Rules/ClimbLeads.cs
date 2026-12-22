@@ -19,7 +19,7 @@ namespace Drakepg.Rules
                 case MaskClimb.Dead: return "Every monster you fell drops a block of the mask you cast last. Few fall by themselves.";
                 case MaskClimb.Thorn: return "The oldest piece grows by itself, up to three. Few blocks fall.";
                 case MaskClimb.Storm: return "Drag blocks to other places. Every cast gives a move, three at most.";
-                case MaskClimb.Frost: return "Pairs and threes are never spent: they freeze, then thaw. A single beside one breaks the ice.";
+                case MaskClimb.Frost: return "Pairs and threes freeze instead of being spent, and hit harder each time. A single beside one breaks the ice.";
                 case MaskClimb.Stone: return "Every blow you take drops two blocks. Few fall by themselves.";
                 case MaskClimb.Shell: return "A three left in the row takes the next blow and strikes back.";
                 case MaskClimb.Ram: return "Cast a different mask each time: every beat hits harder. Blocks fall faster.";

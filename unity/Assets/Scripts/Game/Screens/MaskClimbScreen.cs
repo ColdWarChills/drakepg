@@ -211,8 +211,6 @@ namespace Drakepg
             bool hunts = Run.Lead == Fang && Run.Reached(slot,reach) > 1;
             if (hunts) start = reach[0];
             int size = hunts ? reach.Count : Run.Span(start), blocks = size;
-            bool linked = !hunts && Run.LinksOf(start,size) > 0;
-            bool joined = !hunts && Run.Bridges(start,size);
             bool early = size>1 && Rising;
             // A triple spent while the Thornheart still backs off to charge is early too.
             // Early only when the charger is the nearest: with others in front, the shot goes to them (the rules' aim).
@@ -225,6 +223,8 @@ namespace Drakepg
             castAt = size>=Run.SmashSize && rush?.InReach==true ? rush : Run.Attacker;
             int stayed = Run.Row.Count-blocks;
             if (!Run.Play(slot)) return;
+            // Read after the cast: ice it broke may have joined the row up.
+            bool linked = Run.LastLinks > 0, joined = Run.LastJoined;
             if (ClimbFrameLog.Running) ClimbFrameLog.Saw(size == 1 ? "cast1" : size == 2 ? "cast2" : "cast3");
             // Four or five blocks (a row card) sound, look and teach as a triple does.
             size = Math.Min(3,size);
@@ -261,7 +261,7 @@ namespace Drakepg
             if (joinRight>=0) JoinMarks(1,0);
             joinRight=joined ? start : -1;
             giftKind=kind;
-            giftOrigin=Pitch*(start+.5f*(count-1))+43+.5f*(offsetX[start]+offsetX[start+count-1]);
+            giftOrigin=Pitch*(start+.5f*(count-1))+43+.5f*(offsetX[start]+offsetX[Mathf.Min(start+count,Slots)-1]);
             arriving=0;
             // Retarget from the current positions, including any previous move still in flight.
             for (int i=0;i<Run.Row.Count;i++)
@@ -512,8 +512,10 @@ namespace Drakepg
             // The upgrade cards also take the keys 1, 2 and 3.
             // Space or Enter: the one big button of a climb's end.
             if (main != null && !paused && keys != null && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame)) PressMain();
+            bool picked = false;
             if ((Cards || spoilsUp) && !paused && keys != null)
             {
+                picked = true;
                 if (keys.digit1Key.wasPressedThisFrame || keys.numpad1Key.wasPressedThisFrame) Pick(0);
                 else if (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame) Pick(1);
                 else if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) Pick(2);
@@ -528,7 +530,8 @@ namespace Drakepg
             if (paused || overlay != null) { if (aim != null) StepAim(dt); return; }
             if (ClimbDev.On) ViewKeys(keys);
             // 1 to 9 cast the block in that place of the row, as a click on it does.
-            if (keys != null)
+            // (Not the same press that just took a card or a door.)
+            if (keys != null && !picked)
                 for (int i = 0; i < Slots; i++)
                     if (keys[(Key)((int)Key.Digit1+i)].wasPressedThisFrame || keys[(Key)((int)Key.Numpad1+i)].wasPressedThisFrame) Play(i);
             CameraStep(dt,false);
@@ -766,6 +769,7 @@ namespace Drakepg
         void Result()
         {
             SaveLessons();
+            if (Run.State == Phase.Choosing) ClimbStore.KeepDeeds(Run);
             // The end of a climb covers the fight almost fully, so its words never sit on the dimmed row.
             overlay = Veil(Design.Hex(0x0c1820,Run.State == Phase.Choosing ? .84f : .94f));
             // The stage clear stamp is still up this early: take it down so it never shows through.
@@ -1065,6 +1069,7 @@ namespace Drakepg
             // Left before its end (a climb that ended was written then).
             PlayLog.ClimbEnd(Run, "left", 0);
             SaveLessons();
+            ClimbStore.KeepDeeds(Run);
             DropPaper();
             ClimbSettings.Changed -= FrameCap;
             Anim.TimeScale = 1;
