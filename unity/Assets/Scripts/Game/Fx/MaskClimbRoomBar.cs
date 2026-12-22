@@ -69,27 +69,28 @@ namespace Drakepg
             bool goesOn = ClimbStore.RunGoesOn;
             var r = RackClimb;
             climbKey = new GateKey(rack, goesOn ? new Rect(r.x, r.y, r.width, 71) : r, "room-climb", goesOn ? "Climb on" : "Climb", goesOn ? 27 : 36, goesOn ? 20 : 31);
-            Click(climbKey, Climb);
+            Click(climbKey, Climb, true);
             seals = new Seals(climbKey, r.width * .5f, goesOn ? 50 : 71, goesOn ? 13.5f : 17, goesOn ? ClimbStore.RunTier : 0);
             if (goesOn)
             {
                 dropKey = new GateKey(rack, new Rect(r.x, r.y + 76, r.width, 24), "room-drop", "New run", 15, 11.5f);
                 dropKey.Set(true, false);
-                Click(dropKey, Drop);
+                Click(dropKey, Drop, true);
                 return;
             }
-            if (P.RunDepth < 2) return;
+            // It comes with the bell's light.
+            if (P.RunDepth < 2 || held[ClimbTown.Bell]) return;
             // How deep it starts, on the rack's upper edge over the key.
             stepper = Ui.Rect(rack, r.center.x - 112, 567, 224, 25, Color.clear);
             stepper.name = "room-depth";
             Ui.Size(new ClimbStrip(stepper) { Slant = 7 }, 224, 25);
             stepWord = Ui.Text(stepper, 112, 12, "", 15, ClimbSkin.Words, true, .5f, .5f);
-            Tooltip.Attach(stepper, () => ("Depth " + depth, depth < 2 ? "The climbs as they are." : ClimbBook.DepthWords(depth) + ". More ink."));
+            Tooltip.Attach(stepper, () => depth < 2 ? ("Depth 1", "The climbs as they are.") : ($"Depth {depth}  ·  {ClimbBook.DepthName(depth)}", ClimbBook.DepthWords(depth) + "."));
             Click(stepper, () => { });
             less = new StepArrow(stepper, 6, false);
             more = new StepArrow(stepper, 188, true);
-            Click(less, () => PickDepth(depth - 1));
-            Click(more, () => PickDepth(depth + 1));
+            Click(less, () => PickDepth(depth - 1), true);
+            Click(more, () => PickDepth(depth + 1), true);
         }
 
         /// <summary>Gives up the run that goes on: the first press asks, the second one within three seconds does it.</summary>
@@ -154,7 +155,7 @@ namespace Drakepg
             {
                 lightKey = new GateKey(p, new Rect(410, 8, 138, 84), "room-light", "Light it", 25, 32);
                 lightKey.Price(next.Price, 60);
-                Click(lightKey, LightNext);
+                Click(lightKey, LightNext, true);
                 return;
             }
             InkRow(p, 479, 38, $"{P.Ink} / {next.Price}", out _);

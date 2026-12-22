@@ -428,6 +428,65 @@ public static class Bots
             Console.WriteLine($"{runs} runs: {all} times out of reach, {long1} of them for a second or more; the longest {most:0.0} s, {worst}");
             return;
         }
+        // row 30 pace=1.1: what there is to choose from at a click (blocks and pieces in the row, the size cast), and where the
+        // crowd's front stands (0: at the masks, 1: at the gate; only while somebody is in the light), how long nobody is in the light.
+        if (args.Length > 0 && args[0] == "row")
+        {
+            foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
+            int runs = args.Length > 1 ? int.Parse(args[1]) : 30;
+            foreach (ClimbRunBot.Hand hand in new[] { ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Masher, ClimbRunBot.Hand.Holder })
+            {
+                var sum = new double[3, 5, 12];
+                System.Threading.Tasks.Parallel.For(1, runs + 1, seed =>
+                {
+                    var rng = new Random(seed * 7919 + 17);
+                    var setup = new ClimbSetup { Tier = 1, Worn = Setup?.Worn ?? new[] { 0, 1, 2 }, Depth = depth, Run = true };
+                    for (int a2 = 0; a2 < 3; a2++)
+                    {
+                        var c = new MaskClimb(seed * 31 + a2, setup);
+                        var mine = new double[5, 12];
+                        int was = 0, rowWas = 0, piecesWas = 0, blocksWas = 0; float last = 0;
+                        ClimbRunBot.Ticked = m =>
+                        {
+                            int f = Math.Min(4, m.Floor);
+                            float dt = m.ClimbTime - last; last = m.ClimbTime;
+                            int made = m.Casts[1] + m.Casts[2] + m.Casts[3], blocks = m.Casts[1] + 2 * m.Casts[2] + 3 * m.Casts[3];
+                            if (made > was) { mine[f, 0] += made - was; mine[f, 1] += rowWas; mine[f, 2] += piecesWas; mine[f, 3] += blocks - blocksWas; }
+                            was = made; blocksWas = blocks;
+                            rowWas = m.Row.Count; piecesWas = 0;
+                            for (int i = 0; i < m.Row.Count; i += Math.Max(1, m.SizeAt(i))) piecesWas++;
+                            if (m.State != Phase.Fighting) return;
+                            mine[f, 4] += dt;
+                            float front = float.MaxValue; int near = 0, light = 0;
+                            foreach (var e in m.Pack)
+                            {
+                                if (e.Hp <= 0 || !e.Visible || e.Delay > 0) continue;
+                                light++;
+                                front = Math.Min(front, e.X);
+                                if (e.X < Front + (Edge - Front) * .25f) near++;
+                            }
+                            if (light == 0) mine[f, 5] += dt; else { mine[f, 6] += dt; mine[f, 7] += dt * (front - Front) / (Edge - Front); mine[f, 8] += dt * light; if (near > 0) mine[f, 9] += dt; }
+                        };
+                        int health = c.Health;
+                        ClimbRunBot.Climb(c, hand, rng, pace, .33);
+                        ClimbRunBot.Ticked = null;
+                        lock (sum) for (int f = 1; f < 5; f++) if (mine[f, 4] > 0) { for (int k = 0; k < 11; k++) sum[a2, f, k] += mine[f, k]; sum[a2, f, 11]++; }
+                        if (c.State != Phase.Won) break;
+                        c.DealSpoils();
+                        while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
+                        setup = c.After();
+                    }
+                });
+                Console.WriteLine($"{hand}, a cast every {pace:0.0#} s: climb.floor (met) | blocks in the row | pieces to choose from | blocks cast | nobody in the light % | the front | in the light | somebody near the masks %");
+                for (int a2 = 0; a2 < 3; a2++) for (int f = 1; f < 5; f++)
+                {
+                    double met = sum[a2, f, 11], casts = Math.Max(1, sum[a2, f, 0]), lit = Math.Max(.01, sum[a2, f, 6]);
+                    if (met == 0) continue;
+                    Console.WriteLine($"  {a2 + 1}.{f} ({met:0}) | {sum[a2, f, 1] / casts:0.0} | {sum[a2, f, 2] / casts:0.0} | {sum[a2, f, 3] / casts:0.00} | {100 * sum[a2, f, 5] / sum[a2, f, 4]:0} | {sum[a2, f, 7] / lit:0.00} | {sum[a2, f, 8] / lit:0.0} | {100 * sum[a2, f, 9] / sum[a2, f, 4]:0}");
+                }
+            }
+            return;
+        }
         // honest 30: how true the hover is. For every cast: who it said falls and did not (within 2.5 s of the click), and hits that
         // landed on somebody it did not show.
         if (args.Length > 0 && args[0] == "honest")

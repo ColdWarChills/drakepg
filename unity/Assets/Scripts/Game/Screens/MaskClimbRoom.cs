@@ -71,6 +71,8 @@ namespace Drakepg
                 held[k] = true;
                 fresh.Add(k);
             }
+            // The first whole run won: the bell lights, and with it deeper runs are open.
+            if (ClimbStore.BellIsNew) { held[ClimbTown.Bell] = true; fresh.Add(ClimbTown.Bell); }
             freshAt = 1.3f;
             MaskClimbScreen.RowOnScreen(out rowFeet, out wornAt, out wornSide);
             // A click on bare ground puts the masks panel away.
@@ -84,7 +86,7 @@ namespace Drakepg
             made = true;
         }
 
-        /// <summary>A click on a thing. With the masks panel open, anything beside it (and the row) only closes it.</summary>
+        /// <summary>A click on a thing. With the masks panel open, anything beside it, the row and the keys below only closes it.</summary>
         void Click(VisualElement e, Action action, bool withPanel = false)
         {
             e.pickingMode = PickingMode.Position;
@@ -121,6 +123,7 @@ namespace Drakepg
         {
             // While the ink is on its way the rack still shows the light it paid for: a double click never buys a second one.
             if (!InputEnabled || lighting || next.Price <= 0) return;
+            ClosePanel();
             var told = P.Told(next);
             int at = next.At;
             bool dark = !LitNow(at);
@@ -180,6 +183,7 @@ namespace Drakepg
             ClimbStore.Remember(ClimbStore.NewRun(slots, depth));
             Sfx.Play("click");
             Refresh();
+            Tooltip.Again(stepper);
         }
 
         void ToTitle()
@@ -214,7 +218,10 @@ namespace Drakepg
         {
             if (!made) return;
             for (int k = 0; k < Kinds; k++) { ClimbStore.MarkSeen(k); held[k] = false; }
+            ClimbStore.MarkSeen(ClimbTown.Bell);
+            held[ClimbTown.Bell] = false;
             fresh.Clear();
+            MakeClimbSide();
             if (Array.Exists(slots, k => !P.Owns(k))) { Array.Copy(ClimbStore.LastSetup.Worn, slots, 3); Retarget(); }
             depth = Mathf.Clamp(depth, 1, P.RunDepth);
             ClosePanel();
@@ -251,6 +258,13 @@ namespace Drakepg
                 held[k] = false;
                 Wake(k);
                 freshAt = clock + .9f;
+                if (k == ClimbTown.Bell)
+                {
+                    ClimbStore.MarkSeen(k);
+                    fresh.RemoveAt(0);
+                    Tell(k, "Deeper runs", "Harder, and more ink");
+                    MakeClimbSide();
+                }
                 Refresh();
                 return;
             }

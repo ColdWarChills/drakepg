@@ -105,7 +105,9 @@ namespace Drakepg
             public Fx.Flow Smoke;
             // Lit: its colour. Next: it is the next light. The rest: under the pointer, its flash and its hop when it wakes.
             public float Lit, Next, Hover, Flash, Pop, PopSpeed;
-            public bool Hot;
+            // Under the pointer, and one that is lit or can be: only those answer it.
+            public bool Over, Live;
+            public bool Hot => Over && Live;
         }
 
         readonly House[] houses = new House[ClimbTown.Places];
@@ -119,7 +121,7 @@ namespace Drakepg
         float toldLeft;
 
         /// <summary>Lit on the screen. The bell sells nothing on the one road: it only stands there and glows.</summary>
-        bool LitNow(int place) => place == ClimbTown.Bell || P.Lit(place) && !held[place];
+        bool LitNow(int place) => (place == ClimbTown.Bell ? P.RunDepth > 1 : P.Lit(place)) && !held[place];
         bool IsNext(int place) => next.Price > 0 && next.At == place;
 
         void MakeHouses()
@@ -152,9 +154,9 @@ namespace Drakepg
                 float high = TownHouse.High(place), wide = spot.Wide * .92f;
                 h.Hit = Ui.Rect(Root, spot.Feet.x - wide * .5f, spot.Feet.y - high * .96f, wide, high * .96f + 4, Color.clear);
                 h.Hit.name = "room-house-" + place;
-                h.Hit.RegisterCallback<PointerEnterEvent>(_ => h.Hot = true);
-                h.Hit.RegisterCallback<PointerLeaveEvent>(_ => h.Hot = false);
-                Tooltip.Attach(h.Hit, () => IsNext(place) ? P.Told(next) : (ClimbTown.NameOf(place), DoesNow(place)));
+                h.Hit.RegisterCallback<PointerEnterEvent>(_ => h.Over = true);
+                h.Hit.RegisterCallback<PointerLeaveEvent>(_ => h.Over = false);
+                Tooltip.Attach(h.Hit, () => IsNext(place) ? P.Told(next) : (ClimbTown.NameOf(place), LitNow(place) ? DoesNow(place) : ComesBy(place) + ".\n" + Does(place)));
                 Click(h.Hit, () =>
                 {
                     if (IsNext(place)) LightNext();
@@ -185,20 +187,17 @@ namespace Drakepg
             MakeFolk();
         }
 
-        /// <summary>What a lit place does now, in one line.</summary>
-        static string DoesNow(int place) => ClimbTown.IsMask(place) ? ClimbBook.LevelWords[place, 0]
-            : ClimbTown.ThingOf(place) is int t && t >= 0 ? ClimbGrowth.HeroWords(t, P.Hero[t]) : ClimbTown.Words(place);
+        /// <summary>What a place does, in one line: a lit one now, a dark one with its first light.</summary>
+        static string DoesNow(int place) => ClimbTown.ThingOf(place) is int t && t >= 0 ? ClimbGrowth.HeroWords(t, P.Hero[t]) : Does(place);
+        static string Does(int place) => ClimbTown.IsMask(place) ? ClimbBook.LevelWords[place, 0]
+            : place == ClimbTown.Bell ? "Deeper runs: harder, and more ink."
+            : ClimbTown.ThingOf(place) is int t && t >= 0 ? ClimbGrowth.HeroWords(t, 1) : ClimbTown.Words(place);
 
         void RefreshHouses()
         {
             if (!town) return;
-            foreach (var h in houses)
-            {
-                // The dark city and the bell are scenery.
-                bool live = IsNext(h.Place) || LitNow(h.Place) && h.Place != ClimbTown.Bell;
-                h.Hit.pickingMode = live ? PickingMode.Position : PickingMode.Ignore;
-                if (!live) h.Hot = false;
-            }
+            // A dark one says what it is and how it comes; it does not answer the pointer as one to press does.
+            foreach (var h in houses) h.Live = IsNext(h.Place) || LitNow(h.Place);
             bool any = next.Price > 0 && !lighting, can = CanPay(next);
             nextStrip.style.display = any ? DisplayStyle.Flex : DisplayStyle.None;
             if (!any) return;

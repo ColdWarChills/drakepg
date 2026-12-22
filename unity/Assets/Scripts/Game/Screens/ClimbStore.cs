@@ -154,10 +154,13 @@ namespace Drakepg
         /// <summary>The room has not shown this owned mask on its stand yet (a first win since the last visit).</summary>
         public static bool IsNew(int kind) => Progress.Owns(kind) && !Data.Seen.Contains(kind);
 
+        /// <summary>A whole run was won and the room has not lit the bell for it yet (kept among the masks shown, by its place).</summary>
+        public static bool BellIsNew => Progress.RunDepth > 1 && !Data.Seen.Contains(ClimbTown.Bell);
+
         /// <summary>The room showed it: saved only when it was new, so opening the room never makes a file.</summary>
         public static void MarkSeen(int kind)
         {
-            if (!IsNew(kind)) return;
+            if (!(kind == ClimbTown.Bell ? BellIsNew : IsNew(kind))) return;
             Data.Seen.Add(kind);
             Save();
         }

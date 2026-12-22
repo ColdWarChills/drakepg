@@ -388,6 +388,9 @@ namespace Drakepg.Tests
                 int ink = p.Ink;
                 if (n < ClimbTown.RoadLong) Assert.IsFalse(next.Mastery, "mastery comes behind the road");
                 if (next.Mask >= 0 && !next.Mastery) masks.Add(next.Mask);
+                // What a dark house says about itself: how many lights from now it comes.
+                Assert.AreEqual(p.Lit(next.At) ? 0 : 1, p.LightsTo(next.At), "the next light is one light away");
+                if (n == 0) Assert.AreEqual(5, p.LightsTo(Shell), "the fifth light of the road");
                 Assert.IsTrue(p.TakeLight(next));
                 Assert.AreEqual(ink - next.Price, p.Ink);
                 Assert.IsTrue(p.Lit(next.At));

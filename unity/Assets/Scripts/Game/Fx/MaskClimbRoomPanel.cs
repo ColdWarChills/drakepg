@@ -44,12 +44,13 @@ namespace Drakepg
         static readonly string[] BestIn = { "", "Best as singles", "Best in pairs", "Best in threes" };
         const string Stays = "These three stay until this run ends.";
 
-        /// <summary>How a mask he does not have comes to him.</summary>
-        string ComesBy(int kind)
+        /// <summary>How a mask, or another dark place of the city, comes to him.</summary>
+        string ComesBy(int place)
         {
-            int boss = Array.IndexOf(ClimbBook.Prize, kind);
+            if (place == ClimbTown.Bell) return "Win a whole run";
+            int boss = ClimbTown.IsMask(place) ? Array.IndexOf(ClimbBook.Prize, place) : -1;
             if (boss >= 0) return "Beat " + ClimbStore.BossName(boss + 1).Replace("The ", "the ");
-            return IsNext(kind) ? $"The next light, {next.Price} ink" : "A later light";
+            return IsNext(place) ? $"The next light, {next.Price} ink" : $"{P.LightsTo(place)} lights away";
         }
 
         static ClimbMask Face(VisualElement parent, float x, float y, float side, int kind, bool his)

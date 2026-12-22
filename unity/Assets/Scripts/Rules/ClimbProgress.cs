@@ -199,6 +199,21 @@ namespace Drakepg.Rules
             return (n, ClimbTown.RoadLong);
         }
 
+        /// <summary>How many lights from now this place gets its first one (1: it is the next); 0: it is no light of the road, or it is on.</summary>
+        public int LightsTo(int place)
+        {
+            int n = 0;
+            for (int i = 0; i < ClimbTown.RoadLong; i++)
+            {
+                var (at, step) = ClimbTown.OnRoad(i);
+                int thing = ClimbTown.ThingOf(at);
+                if (thing >= 0 ? Hero[thing] >= step : Lit(at)) { if (at == place) return 0; continue; }
+                n++;
+                if (at == place) return n;
+            }
+            return 0;
+        }
+
         /// <summary>Pays for the next light and takes it. False when his ink does not reach.</summary>
         public bool TakeLight(ClimbBuy buy)
         {
