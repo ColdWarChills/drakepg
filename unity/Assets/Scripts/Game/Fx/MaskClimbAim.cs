@@ -283,9 +283,9 @@ namespace Drakepg
             }
             for (int i = 0; i < careTags.Length; i++)
             {
-                var t = careTags[i] = new CareTag { At = new ClimbPlate(ghostLayer,0,0,23) };
+                var t = careTags[i] = new CareTag { At = new ClimbPlate(ghostLayer,0,0,29) };
                 t.At.usageHints = UsageHints.DynamicTransform;
-                t.Word = t.At.Word("",14,Color.white);
+                t.Word = t.At.Word("",19,Color.white);
                 Show(t.At,false);
             }
         }
