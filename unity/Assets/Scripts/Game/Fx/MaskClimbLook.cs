@@ -35,7 +35,7 @@ namespace Drakepg
             light = DarkStage(stageRoom, Run.Tier, floor);
             stageRoom.localScale = scale;
             stageRoom.position = at;
-            if (arena != null && view != null) LayArena();
+            if (place != null && view != null) LayPlace();
             ApplyPaper();
         }
 
@@ -44,9 +44,14 @@ namespace Drakepg
         Color DarkStage(Transform room, int tier, int floor)
         {
             stageRoom = room;
-            arena = null;
-            arenaGlow = null;
-            if (ArenaOf(tier, floor) is Arena place) return DrawArena(room, place);
+            place = null;
+            placeAir = null;
+            standing.Clear();
+            motes.Clear();
+            var paper = PlaceOf(tier, floor);
+            // Monsters made from now on: a cut card with its border in the paper places.
+            PaperMonster.CardBorder = paper != null ? CardEdge : 0;
+            if (paper != null) return DrawPlace(room, paper);
             int spire = SpireOf(tier, floor);
             float raise = spire == 1 ? 153 : 83;
             var flight = Tower.FlightOf(spire);

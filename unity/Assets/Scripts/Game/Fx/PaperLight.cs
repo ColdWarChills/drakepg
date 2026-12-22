@@ -1,0 +1,159 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Drakepg
+{
+    /// <summary>
+    /// The light of the climb's paper places (2026-12-22): the lit middle, the lamps spells burn, the waves that run through
+    /// the floor's sheets and the light that runs out under them. One set for everything (Resources/Fx/PaperLight.cginc):
+    /// the floor, the figures, the masks, the standing cut-outs and what spells leave. All places are stage px on the
+    /// floor. It runs on the fight's own time, so the player's slow motion slows it too.
+    /// </summary>
+    public static class PaperLight
+    {
+        const int Lamps = 6, Waves = 5, Runs = 3;
+
+        /// <summary>One lamp: it flares up and dies, or burns as long as something holds it (a shot in flight).</summary>
+        public sealed class Lamp
+        {
+            public Vector2 At;
+            public Color Colour;
+            public float Reach, Power, High, Age, Life, Rise;
+            /// <summary>Held: burns until Drop; its place is set by whoever holds it.</summary>
+            public bool Held;
+            internal float Now;
+            /// <summary>Let go: it dies down in `seconds`.</summary>
+            public void Drop(float seconds = .18f)
+            {
+                if (!Held) return;
+                Held = false;
+                Age = Rise;
+                Life = Rise + seconds;
+            }
+        }
+
+        sealed class Wave { public Vector2 At; public float High, From, To, Wide, Age, Life; public bool Pit; }
+        sealed class Run { public Vector2 At; public Color Colour; public float Power, From, To, Wide, Age, Life; }
+
+        static readonly List<Lamp> lamps = new List<Lamp>();
+        static readonly List<Wave> waves = new List<Wave>();
+        static readonly List<Run> runs = new List<Run>();
+        static readonly Vector4[] lampAt = new Vector4[Lamps], lampCol = new Vector4[Lamps], waveAt = new Vector4[Waves],
+            waveOf = new Vector4[Waves], runAt = new Vector4[Runs], runCol = new Vector4[Runs];
+        static readonly int MidId = Shader.PropertyToID("_PaperMid"), SunId = Shader.PropertyToID("_PaperSun"), DuskId = Shader.PropertyToID("_PaperDusk"),
+            LampAtId = Shader.PropertyToID("_PaperLampAt"), LampColId = Shader.PropertyToID("_PaperLampCol"), WaveAtId = Shader.PropertyToID("_PaperWaveAt"),
+            WaveOfId = Shader.PropertyToID("_PaperWaveOf"), RunAtId = Shader.PropertyToID("_PaperRunAt"), RunColId = Shader.PropertyToID("_PaperRunCol"),
+            CountId = Shader.PropertyToID("_PaperCount");
+
+        /// <summary>The middle of the light on the floor, how far it reaches and how flat the floor lies.</summary>
+        public static Vector2 Mid { get; private set; } = new Vector2(800, 330);
+        public static float Reach { get; private set; } = 520;
+        public static float Squash { get; private set; } = .55f;
+
+        /// <summary>The place's own light; everything spells left in the last place is gone.</summary>
+        public static void Place(Vector2 mid, float reach, float squash, Color sun, float strength, Color dusk)
+        {
+            Mid = mid;
+            Reach = reach;
+            Squash = squash;
+            lamps.Clear();
+            waves.Clear();
+            runs.Clear();
+            Shader.SetGlobalVector(MidId, new Vector4(mid.x, mid.y, reach, squash));
+            Shader.SetGlobalVector(SunId, new Vector4(sun.r, sun.g, sun.b, strength));
+            Shader.SetGlobalVector(DuskId, new Vector4(dusk.r, dusk.g, dusk.b, 1));
+            Send();
+        }
+
+        /// <summary>A flare: up in `rise`, gone after `life`.</summary>
+        public static Lamp Flash(Vector2 at, Color colour, float power, float reach, float life, float high = 50, float rise = .03f)
+        {
+            var l = new Lamp { At = at, Colour = colour, Power = power, Reach = reach, Life = life, High = high, Rise = rise };
+            lamps.Add(l);
+            return l;
+        }
+
+        /// <summary>A lamp that burns until it is dropped (a shot in flight, a mask about to answer).</summary>
+        public static Lamp Hold(Vector2 at, Color colour, float power, float reach, float high = 50)
+        {
+            var l = Flash(at, colour, power, reach, 1, high, .06f);
+            l.Held = true;
+            return l;
+        }
+
+        /// <summary>A ring that runs out through the sheets: `high` sheets at its start, from `from` to `to` px wide.</summary>
+        public static void Ripple(Vector2 at, float high, float to, float wide, float life, float from = 0, float wait = 0) =>
+            waves.Add(new Wave { At = at, High = high, From = from, To = to, Wide = wide, Life = life, Age = -wait });
+
+        /// <summary>The floor pressed in (`high` under 0) or pushed up under a blow, springing back.</summary>
+        public static void Press(Vector2 at, float high, float radius, float life, float wait = 0) =>
+            waves.Add(new Wave { At = at, High = high, To = radius, Life = life, Age = -wait, Pit = true });
+
+        /// <summary>Light that runs out from a spot under the sheets, seen at every edge it passes.</summary>
+        public static void RunOut(Vector2 at, Color colour, float power, float to, float wide, float life, float from = 0, float wait = 0) =>
+            runs.Add(new Run { At = at, Colour = colour, Power = power, From = from, To = to, Wide = wide, Life = life, Age = -wait });
+
+        public static void Step(float dt)
+        {
+            for (int i = lamps.Count - 1; i >= 0; i--)
+            {
+                var l = lamps[i];
+                l.Age += dt;
+                if (!l.Held && l.Age >= l.Life) { lamps.RemoveAt(i); continue; }
+                float up = Mathf.Clamp01(l.Age / Mathf.Max(.001f, l.Rise));
+                float down = l.Held || l.Age <= l.Rise ? 1 : 1 - (l.Age - l.Rise) / Mathf.Max(.001f, l.Life - l.Rise);
+                l.Now = l.Power * up * down * down;
+            }
+            for (int i = waves.Count - 1; i >= 0; i--) if ((waves[i].Age += dt) >= waves[i].Life) waves.RemoveAt(i);
+            for (int i = runs.Count - 1; i >= 0; i--) if ((runs[i].Age += dt) >= runs[i].Life) runs.RemoveAt(i);
+            Send();
+        }
+
+        static void Send()
+        {
+            // The strongest few of each; the rest wait (a late chain keeps its newest).
+            if (lamps.Count > Lamps) lamps.Sort((a, b) => b.Now.CompareTo(a.Now));
+            while (waves.Count > Waves) waves.RemoveAt(0);
+            while (runs.Count > Runs) runs.RemoveAt(0);
+            int n = Mathf.Min(Lamps, lamps.Count);
+            for (int i = 0; i < n; i++)
+            {
+                var l = lamps[i];
+                lampAt[i] = new Vector4(l.At.x, l.At.y, l.Reach, l.Now);
+                lampCol[i] = new Vector4(l.Colour.r, l.Colour.g, l.Colour.b, l.High);
+            }
+            for (int i = 0; i < waves.Count; i++)
+            {
+                var w = waves[i];
+                float u = Mathf.Clamp01(w.Age / w.Life);
+                if (w.Pit)
+                {
+                    // Down in a blink, back up with a little give past level.
+                    float press = w.Age < 0 ? 0 : w.Age < .05f ? w.Age / .05f : Mathf.Cos((u - .05f / w.Life) * 7.5f) * Mathf.Pow(1 - u, 2.2f);
+                    waveAt[i] = new Vector4(w.At.x, w.At.y, w.To * (.7f + .3f * Mathf.Min(1, u * 5)), 0);
+                    waveOf[i] = new Vector4(w.High * press, 1, 0, 0);
+                }
+                else
+                {
+                    float go = 1 - Mathf.Pow(1 - u, 2.1f);
+                    waveAt[i] = new Vector4(w.At.x, w.At.y, Mathf.Lerp(w.From, w.To, go), w.Wide * (.75f + .7f * u));
+                    waveOf[i] = new Vector4(w.Age < 0 ? 0 : w.High * Mathf.Min(1, w.Age / .04f) * Mathf.Pow(1 - u, 1.4f), 0, 0, 0);
+                }
+            }
+            for (int i = 0; i < runs.Count; i++)
+            {
+                var r = runs[i];
+                float u = Mathf.Clamp01(r.Age / r.Life), go = 1 - Mathf.Pow(1 - u, 1.9f);
+                runAt[i] = new Vector4(r.At.x, r.At.y, Mathf.Lerp(r.From, r.To, go), r.Wide * (.8f + .6f * u));
+                runCol[i] = new Vector4(r.Colour.r, r.Colour.g, r.Colour.b, r.Age < 0 ? 0 : r.Power * Mathf.Min(1, r.Age / .05f) * Mathf.Pow(1 - u, 1.2f));
+            }
+            Shader.SetGlobalVectorArray(LampAtId, lampAt);
+            Shader.SetGlobalVectorArray(LampColId, lampCol);
+            Shader.SetGlobalVectorArray(WaveAtId, waveAt);
+            Shader.SetGlobalVectorArray(WaveOfId, waveOf);
+            Shader.SetGlobalVectorArray(RunAtId, runAt);
+            Shader.SetGlobalVectorArray(RunColId, runCol);
+            Shader.SetGlobalVector(CountId, new Vector4(n, waves.Count, runs.Count, 0));
+        }
+    }
+}

@@ -37,6 +37,11 @@ namespace Drakepg
             public float RingRadius, Alpha = 1, Beat, Width = 14;
             public bool Hot, Perfect, HasRing;
             public Color InkLine, Lit, GoldDim, GoldHot;
+            // In the paper places (2026-12-22): the way as arrows cut through the floor, the light coming up through them one after
+            // another. The lane of each point of the path, and the lane the light has come to.
+            public bool Cut;
+            public readonly List<float> Lane = new List<float>();
+            public float Sweep;
 
             public ChargeMark()
             {
@@ -58,6 +63,7 @@ namespace Drakepg
                 p.lineJoin = LineJoin.Round;
                 int gate = GateAt < 0 ? Path.Count-1 : Mathf.Clamp(GateAt,0,Path.Count-1);
                 int best = PerfectAt < 0 ? Path.Count-1 : Mathf.Clamp(PerfectAt,gate,Path.Count-1);
+                if (Cut) { Arrows(p,gate,best); return; }
                 // The line on into the ring round the mask it will hit, under the path's own end: the path's ink, thinner;
                 // whole and closed once grown; in reach the light runs along it and round both sides of the ring.
                 if (HasRing && Grow > .005f)
@@ -122,6 +128,82 @@ namespace Drakepg
                 }
                 // The steady light running ahead of the monster: one bold chevron.
                 if (HasHead) Chevron(p,Head,HeadDir,Width*.75f,A(Lit,Alpha),5);
+            }
+
+            /// <summary>The way in as arrows, one step apart: holes while it winds up, lit one after another up to the gate; from
+            /// there on orange, the last ones gold, bright once the charge is there; then on up to the ring on its mask.</summary>
+            void Arrows(Painter2D p,int gate,int best)
+            {
+                float gap = Width*2.3f, next = gap*.8f, run = 0;
+                for (int i = 1; i < Path.Count; i++)
+                {
+                    Vector2 a = Path[i-1], b = Path[i];
+                    float len = (b-a).magnitude;
+                    if (len < 1e-3f) continue;
+                    for (; run+len >= next; next += gap)
+                    {
+                        float t = (next-run)/len, lane = Lane.Count > i ? Mathf.Lerp(Lane[i-1],Lane[i],t) : 0;
+                        bool gold = i > best, reach = i > gate, on = gold ? Perfect : reach ? Hot : Hot || lane >= Sweep;
+                        // The newest one lit is the largest: the run-up is a light that moves.
+                        float fresh = on && !reach && !Hot ? Mathf.Clamp01(1-(lane-Sweep)/60) : on && reach ? .6f*Beat : 0;
+                        Arrow(p,Vector2.Lerp(a,b,t),(b-a)/len,Width*(1.02f+.30f*fresh),gold ? on ? GoldHot : GoldDim : Lit,on ? 1 : gold ? .5f : reach ? .34f : 0);
+                    }
+                    run += len;
+                }
+                if (Grow <= .01f || Tail.Count < 2) return;
+                float along = 0, far = TailLength*Grow;
+                next -= run;
+                for (int i = 1; i < Tail.Count; i++)
+                {
+                    Vector2 a = Tail[i-1], b = Tail[i];
+                    float len = (b-a).magnitude;
+                    if (len < 1e-3f) continue;
+                    for (; along+len >= next && next < far-gap*.5f; next += gap)
+                    {
+                        bool on = Flow*TailLength >= next;
+                        Arrow(p,Vector2.Lerp(a,b,(next-along)/len),(b-a)/len,Width*(.92f+(on ? .16f*Beat : 0)),Perfect ? GoldHot : Lit,on ? 1 : 0);
+                    }
+                    along += len;
+                }
+            }
+
+            static readonly Color Hole = new Color(.16f,.07f,.13f,.62f), Lip = new Color(1,.95f,.84f,.75f);
+
+            /// <summary>One arrow cut out of the floor, lying on it; `lit` 0 a dark hole, 1 the light coming up through it.</summary>
+            void Arrow(Painter2D p,Vector2 at,Vector2 dir,float size,Color light,float lit)
+            {
+                const float Flat = PaperFloor.Squash;
+                // Its own way on the floor, seen from above; then laid down again.
+                var d = new Vector2(dir.x,dir.y/Flat).normalized;
+                var n = new Vector2(-d.y,d.x);
+                void Path(float s,Vector2 off)
+                {
+                    Vector2 F(float along,float across) { var v = d*(along*s)+n*(across*s); return at+off+new Vector2(v.x,v.y*Flat); }
+                    p.BeginPath();
+                    p.MoveTo(F(1.05f,0));
+                    p.LineTo(F(-.72f,.92f));
+                    p.LineTo(F(-.22f,0));
+                    p.LineTo(F(-.72f,-.92f));
+                    p.ClosePath();
+                }
+                if (lit > .9f)
+                    for (int i = 2; i > 0; i--)
+                    {
+                        p.fillColor = A(light,Alpha*.17f);
+                        Path(size*(1+.42f*i),Vector2.zero);
+                        p.Fill();
+                    }
+                // The far lip lies in its own shade, the near one catches the light.
+                p.fillColor = A(Lip,Alpha);
+                Path(size,new Vector2(0,1.4f));
+                p.Fill();
+                p.fillColor = A(Color.Lerp(Hole,new Color(light.r,light.g,light.b,1),lit),Alpha);
+                Path(size,Vector2.zero);
+                p.Fill();
+                if (lit <= .9f) return;
+                p.fillColor = A(Color.Lerp(light,Color.white,.55f),Alpha);
+                Path(size*.52f,Vector2.zero);
+                p.Fill();
             }
 
             static Vector2 Dir(float degrees) =>
@@ -236,6 +318,7 @@ namespace Drakepg
             m.Alpha = 1;
             a.MarkGrow = Mathf.Min(1,a.MarkGrow+dt/MarkGrowTime);
             ChargeInks(PaperLook,out m.InkLine,out m.Lit,out m.GoldDim,out m.GoldHot);
+            m.Cut = place != null;
             m.Hot = shown >= 2;
             m.Perfect = shown == 3;
             m.Beat = Mathf.Abs(Mathf.Sin(maskClock*12));
@@ -262,15 +345,18 @@ namespace Drakepg
                     lanes.Insert(at,cut);
                 }
             m.Path.Clear();
+            m.Lane.Clear();
             m.GateAt = m.PerfectAt = -1;
             foreach (float lane in lanes)
             {
                 if (m.GateAt < 0 && lane <= Gate) m.GateAt = m.Path.Count;
                 if (m.PerfectAt < 0 && lane <= best) m.PerfectAt = m.Path.Count;
                 m.Path.Add(P(lane));
+                m.Lane.Add(lane);
             }
             // The steady light: from the charge's mark to the gate on the wind-up's clock.
             float sweep = RushFrom-(RushFrom-Gate)*clock;
+            m.Sweep = e.Pulling ? float.MaxValue : sweep;
             m.Chevrons.Clear();
             for (int k = 1; k < ChevronCount; k++)
             {

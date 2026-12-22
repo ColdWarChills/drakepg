@@ -123,13 +123,17 @@ namespace Drakepg
             focus = Ui.Rect(slow,26,6,FocusWidth,6,Design.Hex(0x69dbdf),3);
             // Floor, wave, kills and time stay small at the top right. The top centre is kept for the stamps. The climb and
             // its depth are a small quiet tag above them (2026-12-21); floor and wave lead.
-            climbTag = Ui.Text(Root,1196,14,"",11,Muted,true,1,.5f);
+            // In the paper places they stand on a tag of dark card hung from the top of the screen, so they read over any cut-out.
+            cornerTag = new ClimbStrip(Root) { Slant = 0 };
+            Ui.Place(cornerTag,1046,-12);
+            SizeCorner();
+            climbTag = CornerLine(14,"",11,Muted);
             climbTag.style.letterSpacing = 1.5f;
-            wave = Ui.Text(Root,1196,33,"",15,Brass,true,1,.5f,stroke:true);
-            left = Ui.Text(Root,1196,53,"",15,Cream,true,1,.5f,stroke:true);
-            clock = Ui.Text(Root,1196,71,"",14,Muted,true,1,.5f,stroke:true);
+            wave = CornerLine(33,"",15,Brass,stroke:true);
+            left = CornerLine(53,"",15,Cream,stroke:true);
+            clock = CornerLine(71,"",14,Muted,stroke:true);
             // The floor's twist, small, all floor long.
-            twistLine = Ui.Text(Root,1196,89,ClimbBook.TwistName(Run.CurrentTwist),14,Brass,false,1,.5f,stroke:true);
+            twistLine = CornerLine(89,ClimbBook.TwistName(Run.CurrentTwist),14,Brass,false,true);
             pauseOld = new UiButton(Root,1238,40,"II",Pause,50,46,18);
             // The test switches (the editor and a -dev build only, ClimbDev): four ways to see the fight, F1 to F4; the
             // paper look, F5; the zooming camera, F6. A player always has the all-around view, paper and the zoom.
@@ -144,6 +148,17 @@ namespace Drakepg
             MakeVignette();
             ApplyPaper();
         }
+
+        /// <summary>A line in the corner, flush right in a box of its own width: hung by its middle it drifted as its text grew.</summary>
+        Label CornerLine(float y,string text,float size,Color color,bool bold = true,bool stroke = false)
+        {
+            var l = Ui.Text(Root,1016,y,text,size,color,bold,0,.5f,0,stroke,TextAnchor.MiddleRight);
+            l.style.width = 180;
+            return l;
+        }
+
+        /// <summary>The corner's tag is as long as its lines: a floor with a twist has one more.</summary>
+        void SizeCorner() => Ui.Size(cornerTag,160,Run.CurrentTwist != ClimbTwist.None ? 113 : 95);
 
         void Hand()
         {
@@ -521,6 +536,7 @@ namespace Drakepg
                 PaperStep(dt);
                 // Behind the cards the camera eases out, so the next floor opens wide.
                 if (Run.State == Phase.Choosing) CameraStep(dt,true);
+                StepPlace(dt);
             }
             if (paused || overlay != null) { if (aim != null) StepAim(dt); return; }
             if (ClimbDev.On) ViewKeys(keys);
@@ -547,7 +563,7 @@ namespace Drakepg
             Sync(dt);
             StepRun(dt);
             StepLead(dt);
-            StepArena();
+            StepPlace(dt*(ended ? 1 : rate*(Run.Slowing ? .25f : 1)));
             // What the block under the pointer would do if clicked now (MaskClimbAim.cs).
             StepAim(dt);
             StepLessons(dt);
@@ -656,6 +672,7 @@ namespace Drakepg
             paid.Clear();
             lastPayoff = -9;
             twistLine.text = ClimbBook.TwistName(Run.CurrentTwist);
+            SizeCorner();
             if (joinRight >= 0) { JoinMarks(1,0); joinRight = -1; }
             for (int i = 0; i < Slots; i++) fromX[i] = offsetX[i] = liftY[i] = 0;
             slideTime = arriving = 0;
@@ -1035,6 +1052,7 @@ namespace Drakepg
             SaveLessons();
             ClimbStore.KeepDeeds(Run);
             DropPaper();
+            PaperMonster.CardBorder = 0;
             ClimbSettings.Changed -= FrameCap;
             Anim.TimeScale = 1;
             Application.targetFrameRate=priorRate;

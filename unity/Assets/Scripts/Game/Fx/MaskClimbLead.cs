@@ -578,7 +578,7 @@ namespace Drakepg
                     Cast(c.Kind, Mathf.Min(3, c.Size));
                     Flare(castX, 82, Mathf.Min(3, c.Size));
                     var m = MaskAt(c.Kind);
-                    Fx.Shockwave(World, m.x, m.y, 0xff8a2a, 1 + .25f * amount, .7f);
+                    RingAt(m.x, m.y, 0xff8a2a, 1 + .25f * amount, .7f);
                     // Each step up the row sounds higher.
                     Sfx.Play("glint", Mathf.Pow(2, Mathf.Min(amount, 9) * 2 / 12f));
                     break;
@@ -610,7 +610,7 @@ namespace Drakepg
                     shownCount = -1;
                     int at = Mathf.Min(amount, Slots - 1);
                     Flare(139 + Pitch * at + 43, 82, 2);
-                    if (foe != null) { var f = FloorOf(foe); Fx.Shockwave(World, f.x, f.y - 100, 0x45d1b4, 1.6f, .8f); }
+                    if (foe != null) { var f = FloorOf(foe); RingAt(f.x, f.y - 100, 0x45d1b4, 1.6f, .8f); }
                     for (int i = Mathf.Max(0, at - 2); i < Mathf.Min(at, Run.Row.Count); i++) bounce[i] = 1;
                     Sfx.Play("block");
                     break;

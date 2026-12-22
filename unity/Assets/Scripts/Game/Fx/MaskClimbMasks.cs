@@ -19,7 +19,7 @@ namespace Drakepg
         {
             public int Kind;
             public Transform Root;
-            public SpriteRenderer Glow, Rim, Face, Flash;
+            public SpriteRenderer Glow, Rim, Face, Flash, Shade;
             public Spring Kick, Pop, Tilt;
             // The way its last cast or hit pushed it (toward the monster: a cast hops along it, a hit knocks it back).
             public Vector2 Way = Vector2.right;
@@ -81,6 +81,13 @@ namespace Drakepg
             for (int i = 0; i < soulPips.Length && masks[Dead] != null; i++)
             {
                 var pip = Glow(masks[Dead].Root,Fx.Tex.Soft,0,0,0xe2d6ff,0,22,22,view.MaskOrder(0)+4);
+                if (place != null)
+                {
+                    pip.sprite = SoulSprite();
+                    pip.sharedMaterial = Fx.AlphaMaterial;
+                    Fx.BindTexture(pip);
+                    Size(pip,30,30);
+                }
                 pip.enabled = false;
                 soulPips[i] = pip;
             }
@@ -178,7 +185,7 @@ namespace Drakepg
             m.Kick.Speed -= 1100;
             m.Pop.Speed -= 2.5f;
             m.Tilt.Speed += (Random.value < .5f ? -1 : 1)*720;
-            Fx.ClawMarks(World,m.At.x+m.Way.x*10,m.At.y,m.Way.x >= 0 ? -1 : 1,0xffab7b);
+            ClawAt(m.At.x+m.Way.x*10,m.At.y,m.Way.x >= 0 ? -1 : 1,0xffab7b);
         }
 
         /// <summary>A number on each mask whose health moved: a swing that breaks one shows what carried into the next.</summary>
@@ -210,7 +217,7 @@ namespace Drakepg
             m.Kick.Speed -= 700;
             m.Tilt.Speed -= 900;
             hitFloor = view.MaskFloor(Mathf.Max(0,SlotOf(kind)));
-            Fx.Shockwave(World,m.At.x,m.At.y,0xff6b5a,1.2f,.6f);
+            RingAt(m.At.x,m.At.y,0xff6b5a,1.2f,.6f);
             Shed(m.At.x,m.At.y,12,360,620);
             GameRoot.I.Kick(-11,3);
             Sfx.Play("shatter",.9f);
@@ -263,15 +270,20 @@ namespace Drakepg
                 var face = Color.Lerp(Color.white,new Color(.4f,.38f,.44f),m.Crack);
                 m.Face.color = new Color(face.r,face.g,face.b,m.Shown*(1-.2f*m.Crack));
                 m.Rim.color = Color.Lerp(MaskRim,Design.Hex(0x5f5850),PaperLook ? m.Crack : 0)*new Color(1,1,1,m.Shown);
+                // A cut-paper mask carries its own pale border.
+                m.Rim.enabled = place == null;
+                HangCard(m,side);
                 // On paper a flash is a press of colour, not light: added white turns a pale mask on cream into a
                 // blank, so the strike tints it with a deeper shade of its own colour and a hurt with a deep red.
                 var flashMat = PaperLook ? Fx.FillMaterial : Fx.FillAdditiveMaterial;
                 if (m.Flash.sharedMaterial != flashMat) { m.Flash.sharedMaterial = flashMat; Fx.BindTexture(m.Flash); }
                 var flash = m.Hurt > m.Strike ? (PaperLook ? Design.Hex(0xb8321e) : new Color(1,.32f,.26f))
                     : PaperLook ? Color.Lerp(Design.Hex(Tints[k]),Color.black,.25f) : Color.white;
-                m.Flash.color = new Color(flash.r,flash.g,flash.b,(PaperLook ? .38f : .85f)*Mathf.Max(m.Strike,m.Hurt)*m.Shown);
+                m.Flash.color = new Color(flash.r,flash.g,flash.b,(PaperLook ? .38f : place != null ? .5f : .85f)*(place != null ? m.Hurt : Mathf.Max(m.Strike,m.Hurt))*m.Shown);
                 Color tint = Design.Hex(Tints[k]);
-                m.Glow.color = new Color(tint.r,tint.g,tint.b,(.22f+.06f*Mathf.Sin(maskClock*3+m.Phase)+.55f*m.Strike+.5f*m.Ready)*m.Shown*(1-m.Crack));
+                // Over the lit paper a glow of its own only bleaches it: the light under it flares instead (PaperCast).
+                float still = .22f+.06f*Mathf.Sin(maskClock*3+m.Phase);
+                m.Glow.color = new Color(tint.r,tint.g,tint.b,place != null ? 0 : (still+.55f*m.Strike+.5f*m.Ready)*m.Shown*(1-m.Crack));
                 foreach (var crack in m.Cracks)
                 {
                     var c = crack.color;
@@ -300,7 +312,9 @@ namespace Drakepg
                 if (!pip.enabled) continue;
                 float a = maskClock*2.4f+i*Mathf.PI*2/Mathf.Max(1,souls);
                 pip.transform.localPosition = new Vector3(Mathf.Cos(a)*MaskSide*.62f,Mathf.Sin(a)*MaskSide*.34f,0)/Design.PixelsPerUnit;
-                pip.color = Design.Hex(0xe2d6ff,.75f+.25f*Mathf.Sin(maskClock*6+i));
+                pip.color = place != null ? Color.white : Design.Hex(0xe2d6ff,.75f+.25f*Mathf.Sin(maskClock*6+i));
+                // Little paper souls go round behind the skull and in front of it.
+                if (place != null) pip.sortingOrder = view.MaskOrder(Mathf.Max(0,SlotOf(Dead)))+(Mathf.Sin(a) > 0 ? -1 : 4);
             }
         }
 
@@ -312,6 +326,26 @@ namespace Drakepg
         void SoulToMask(float x,float y)
         {
             var from = new Vector2(x,y);
+            if (place != null && cuts != null)
+            {
+                Sfx.Play("debuff",1.3f);
+                var ghost = Raise(PaperShape.Ghost,x,y,54,Card(GhostCard),.52f,Fx.OrderFx+5,thick:2,up:.08f,down:.08f);
+                ghost.Move = (p,dt) =>
+                {
+                    float u = Mathf.Min(1,p.Age/.48f), e = u*u*(3-2*u);
+                    var at = Vector2.Lerp(from,MaskAt(Dead),e)+new Vector2(0,-Mathf.Sin(u*Mathf.PI)*110);
+                    p.Turn = Mathf.Clamp((p.At.x-at.x)*2.4f,-32,32);
+                    p.At = at+new Vector2(0,24);
+                    p.Size = 54*(1-.35f*u);
+                    if (u < 1 || p.More.w > 0) return;
+                    p.More.w = 1;
+                    var home = masks[Dead];
+                    if (home == null) return;
+                    home.Pop.Speed += 3;
+                    PaperLight.Flash(new Vector2(home.At.x,view.MaskFloor(Mathf.Max(0,SlotOf(Dead)))),Light(Dead),.5f,120,.3f,40);
+                };
+                return;
+            }
             var wisp = new GameObject("Soul to mask").transform;
             wisp.SetParent(World,false);
             Glow(wisp,Fx.Tex.Soft,0,0,0xb89cff,.9f,50,50,Fx.OrderFx+5);
@@ -339,7 +373,7 @@ namespace Drakepg
                 if (m == null) return;
                 m.Strike = Mathf.Max(m.Strike,.7f);
                 m.Pop.Speed += 3;
-                Fx.Shockwave(World,m.At.x,m.At.y,0xb89cff,.7f,.55f);
+                RingAt(m.At.x,m.At.y,0xb89cff,.7f,.55f);
             });
         }
 
@@ -354,6 +388,8 @@ namespace Drakepg
 
         void TraceEdge(Figure fig)
         {
+            // A cut card has its own pale border.
+            if (place != null) return;
             var body = fig != null ? fig.Body : null;
             var sprite = body != null ? body.sprite : null;
             if (!edges.TryGetValue(fig,out var r))

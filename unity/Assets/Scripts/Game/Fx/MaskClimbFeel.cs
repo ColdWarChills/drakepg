@@ -39,7 +39,8 @@ namespace Drakepg
                     a.Kept.Add(r.sharedMaterial);
                     // A paper monster keeps its tears and burn holes through the flash.
                     r.sharedMaterial = Paper.FillFor(r.sharedMaterial) ?? Fx.FillMaterial;
-                    r.color = new Color(1,1,1,r.color.a);
+                    // In the paper places it turns to the card's own pale back, not to a hole of light.
+                    r.color = PaperLook ? new Color(1,1,1,r.color.a) : new Color(1,.95f,.85f,r.color.a);
                 }
             }
             a.Flash = Mathf.Max(a.Flash,seconds);
@@ -76,7 +77,7 @@ namespace Drakepg
         /// `count` pieces thrown from (x, y): `push` px/s along x (the blow's way), `lift` px/s up. Paper flutters as
         /// it falls and lies flat; grit bounces harder and stops sooner.
         /// </summary>
-        void Shed(float x,float y,int count,float push,float lift,long[] colors = null,bool paper = true,float floor = float.NaN)
+        void Shed(float x,float y,int count,float push,float lift,long[] colors = null,bool paper = true,float floor = float.NaN,Sprite cut = null,float size = 0)
         {
             // Pushed out along the blow's way (side: to the right); they settle on the floor under the hit.
             if (float.IsNaN(floor)) floor = hitFloor;
@@ -101,9 +102,9 @@ namespace Drakepg
                 else b = bits[nextBit++ % MaxBits];
                 b.Paper = paper;
                 b.R.sortingOrder = view.BitOrder(floor);
-                b.R.sprite = paper ? Fx.BlockArt(Scraps[Random.Range(0,3)]) : Fx.Get(Fx.Tex.Rock);
+                b.R.sprite = cut != null ? cut : paper || place != null ? Fx.BlockArt(Scraps[Random.Range(0,3)]) : Fx.Get(Fx.Tex.Rock);
                 Fx.BindTexture(b.R);
-                b.R.color = Design.Hex(colors[Random.Range(0,colors.Length)]);
+                b.R.color = InLight(Design.Hex(colors[Random.Range(0,colors.Length)]),new Vector2(x,floor));
                 b.R.enabled = true;
                 b.P = new Vector2(x+Random.Range(-16f,16f),y+Random.Range(-22f,22f));
                 float along = push*Random.Range(.25f,1.15f), jitter = Random.Range(-90f,90f), up = -lift*Random.Range(.45f,1.1f);
@@ -111,7 +112,7 @@ namespace Drakepg
                 b.Spin = Random.Range(-760f,760f);
                 b.Angle = Random.Range(0,360f);
                 b.Floor = floor-Random.Range(0f,30f);
-                b.Size = paper ? Random.Range(.5f,.95f) : Random.Range(.35f,.7f);
+                b.Size = cut != null ? size*Random.Range(.7f,1.2f) : paper ? Random.Range(.5f,.95f) : Random.Range(.35f,.7f);
                 b.Seed = Random.Range(0,10f);
                 b.Squash = b.Rest = 0;
                 b.Live = true;
@@ -169,8 +170,9 @@ namespace Drakepg
 
         // --- Stamps: short bold words that slam into the open top centre and clear fast ---
 
-        VisualElement stampBand;
-        Label stamp, stampShade, stampSub;
+        ClimbStrip stampBand;
+        Label stamp, stampShade, stampSub, stampSizer;
+        float stampPx = 66, stampSubPx = 18, stampMid;
         float stampAge = 9, stampHold;
         // A depth's new rule is up: nothing else takes its place until it has been read.
         bool stampRule;
@@ -179,9 +181,11 @@ namespace Drakepg
 
         void MakeStamps()
         {
-            stampBand = Ui.Rect(Root,0,150,1280,88,Design.Hex(0x04060b,.6f));
-            Ui.Rect(stampBand,0,0,1280,2,Design.Hex(0xf6c776,.5f));
-            Ui.Rect(stampBand,0,86,1280,2,Design.Hex(0xf6c776,.5f));
+            // A strip of dark card, as wide as its words (StampCard).
+            stampBand = new ClimbStrip(Root) { Slant = 16, usageHints = UsageHints.DynamicTransform };
+            stampSizer = Ui.Text(Root,0,0,"",100,Color.clear,true);
+            stampSizer.style.visibility = Visibility.Hidden;
+            Fonts.Heavy(stampSizer);
             stampShade = StampLabel(Design.Hex(0x000000,.62f));
             stamp = StampLabel(Brass);
             stampSub = Ui.Text(Root,0,240,"",18,Cream,true,0,0,0,false,TextAnchor.MiddleCenter);
@@ -191,6 +195,30 @@ namespace Drakepg
             stampSub.style.unityTextOutlineWidth = .25f;
             stampSub.style.unityTextOutlineColor = Ink;
             foreach (var e in new VisualElement[] { stampBand, stamp, stampShade, stampSub }) Show(e,false);
+        }
+
+        /// <summary>How wide words are drawn, by a hidden label that is always 100 px high (a style set now is only read next
+        /// frame, and the strip has to fit at once).</summary>
+        float StampWide(string words,float px,float spacing)
+        {
+            if (string.IsNullOrEmpty(words)) return 0;
+            float w = stampSizer.MeasureTextSize(words,0,VisualElement.MeasureMode.Undefined,0,VisualElement.MeasureMode.Undefined).x;
+            if (!(w > 1)) w = words.Length*58;
+            return w*px*.01f+spacing*words.Length;
+        }
+
+        /// <summary>The strip under the stamp that is up: as wide as its longer line, the second line on the same card.</summary>
+        void StampCard()
+        {
+            bool two = stampSub.text.Length > 0;
+            float line = two ? stampSubPx*1.5f : 0, tall = stampPx*1.16f+6+line, top = stampMid-stampPx*.58f-3;
+            float wide = Mathf.Max(StampWide(stamp.text,stampPx,4),StampWide(stampSub.text,stampSubPx,3))+(stampLow ? 64 : 92);
+            stampBand.Slant = stampLow ? 11 : 16;
+            Ui.Place(stampBand,640-wide*.5f,top);
+            Ui.Size(stampBand,wide,tall);
+            // It slams down with the word, round the word's own middle.
+            stampBand.style.transformOrigin = new TransformOrigin(Length.Percent(50),new Length(stampMid-top));
+            stampSub.style.top = stampMid+stampPx*.58f+line*.5f-14;
         }
 
         Label StampLabel(Color color)
@@ -222,6 +250,15 @@ namespace Drakepg
             PaperStampColour();
             stampLow = low && view is RingView;
             float mainH = stampLow ? 52 : 88, top = 150, subTop = 240, subSize = 18;
+            // In the paper places a mask's own face stands up as high as that: the word goes over it.
+            if (!PaperLook && view is RingView)
+            {
+                // Under the boss's bar, while one is up.
+                bool boss = false;
+                foreach (var e in Run.Pack) if (e.Boss) boss = true;
+                top = boss ? 80 : 58;
+                subTop = top+90;
+            }
             if (stampLow)
             {
                 // Just under his feet: the band from there to the row is open.
@@ -231,13 +268,17 @@ namespace Drakepg
                 subSize = 15;
                 size *= .55f;
             }
-            foreach (var l in new VisualElement[] { stamp,stampShade,stampBand }) { l.style.top = top; l.style.height = mainH; }
+            foreach (var l in new VisualElement[] { stamp,stampShade }) { l.style.top = top; l.style.height = mainH; }
             stampSub.style.top = subTop;
             stampSub.style.fontSize = subSize;
             stamp.style.fontSize = stampShade.style.fontSize = size;
             // The low words are one clean ink word: no offset shade under them, a thin edge (2026-12-21).
             stamp.style.unityTextOutlineWidth = stampLow ? .16f : .34f;
             stampSub.text = sub ?? "";
+            stampPx = size;
+            stampSubPx = subSize;
+            stampMid = top+mainH*.5f;
+            if (!PaperLook) StampCard();
             stampAge = 0;
             stampHold = hold;
         }
@@ -248,6 +289,7 @@ namespace Drakepg
             // A late count never brings back a stamp that has already gone.
             if (stampAge >= stampHold || RuleUp) return;
             stampSub.text = sub;
+            if (!PaperLook) StampCard();
             stampHold = Mathf.Max(stampHold,stampAge+.35f);
         }
 
@@ -256,21 +298,25 @@ namespace Drakepg
             stampAge += dt;
             bool on = stampAge < stampHold+.18f;
             Show(stamp,on);
-            Show(stampShade,on && !stampLow);
-            Show(stampBand,on && !stampLow);
+            Show(stampShade,on && !stampLow && PaperLook);
+            Show(stampBand,on && !PaperLook);
             Show(stampSub,on && stampSub.text.Length > 0);
             if (!on) return;
             float t = stampAge;
             float s = t < .07f ? Mathf.Lerp(1.9f,.93f,t/.07f) : t < .14f ? Mathf.Lerp(.93f,1,(t-.07f)/.07f) : 1;
             float a = t < stampHold ? 1 : 1-(t-stampHold)/.18f;
             float rise = t > stampHold ? -(t-stampHold)*60 : 0;
+            // On its card it lands from closer by: a dark card twice its size would hide the fight for a blink.
+            if (!PaperLook) s = t < .07f ? Mathf.Lerp(1.3f,.96f,t/.07f) : t < .14f ? Mathf.Lerp(.96f,1,(t-.07f)/.07f) : 1;
             var scale = new Scale(new Vector3(s,s,1));
             stamp.style.scale = stampShade.style.scale = scale;
             stamp.style.translate = new Translate(0,rise);
             stampShade.style.translate = new Translate(5,6+rise);
             stamp.style.opacity = stampShade.style.opacity = stampSub.style.opacity = a;
-            stampBand.style.scale = new Scale(new Vector3(Mathf.Min(1,t/.09f),1,1));
+            stampBand.style.scale = scale;
             stampBand.style.opacity = a;
+            stampBand.style.translate = new Translate(0,rise);
+            if (!PaperLook) stampSub.style.translate = new Translate(0,rise);
         }
 
         void WaveStamp()

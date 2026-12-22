@@ -76,6 +76,7 @@ namespace Drakepg
 
         void NewPayoff(int kind,float x,float y,bool big)
         {
+            if (place != null) { PaperBlow(kind,x,y,big ? 3 : 2); return; }
             if (kind == Thorn) BramblePayoff(x,big);
             else if (kind == Storm) ThunderPayoff(x,y,big);
             else if (kind == Frost) FrostPayoff(x,y,big);
@@ -99,7 +100,7 @@ namespace Drakepg
                     if (++n >= 4) break;
                 }
             Bloom(x,floor-8,Fx.Tex.Soft,0x5fd04a,.55f,big ? 560 : 360,big ? 60 : 40,.6f,1.1f,Under-300);
-            Fx.Shockwave(World,x,floor-8,0x8ade5e,big ? 2.6f : 1.8f,.22f);
+            RingAt(x,floor-8,0x8ade5e,big ? 2.6f : 1.8f,.22f);
             Shed(x,floor-60,big ? 10 : 6,0,560,Leaves,true,floor);
             Sfx.Play("rip",big ? .85f : 1);
         }
@@ -130,7 +131,7 @@ namespace Drakepg
                     float grow = u < .16f ? Mathf.SmoothStep(0,1.08f,u/.16f) : u < .7f ? 1 : 1-Mathf.SmoothStep(0,1,(u-.7f)/.3f);
                     root.localScale = new Vector3(1,grow,1);
                 },Ease.Linear).OnComplete(() => { if (root != null) Object.Destroy(root.gameObject); });
-                Fx.Dust(World,x,floor,2);
+                DustAt(x,floor,2);
             });
         }
 
@@ -139,8 +140,8 @@ namespace Drakepg
         {
             if (SideView) Bloom(Mathf.Clamp(x+120,500,1300),20,Fx.Tex.Soft,0xfff1a8,big ? .55f : .38f,1300,big ? 420 : 300,.42f,1.08f,Under-310);
             else Bloom(x,view.Top+145,Fx.Tex.Soft,0xfff1a8,big ? .55f : .38f,1300,big ? 420 : 300,.42f,1.08f,Under-310);
-            Fx.Shockwave(World,x,y,0xffd23c,big ? 2.4f : 1.7f,.9f);
-            Fx.ElementBurst(World,x,y,"energy",big ? .9f : .6f);
+            RingAt(x,y,0xffd23c,big ? 2.4f : 1.7f,.9f);
+            ElementAt(x,y,"energy",big ? .9f : .6f);
             Shed(x,y,big ? 10 : 6,380,620,Sparks,false);
             GameRoot.I.Kick(0,big ? 3 : 2);
             Sfx.Play("quake",big ? 1 : 1.15f);
@@ -165,6 +166,7 @@ namespace Drakepg
 
         void CrystalBurst(float x,float y,float size)
         {
+            if (place != null && cuts != null) { CrystalStar(x,y,86*size); return; }
             var root = new GameObject("crystal burst").transform;
             root.SetParent(World,false);
             root.position = Design.World(x,y);
@@ -230,9 +232,10 @@ namespace Drakepg
                         float ang = (i/7f)*Mathf.PI*2+Random.Range(-.2f,.2f);
                         FlyingThorn(x,y,x+Mathf.Cos(ang)*120,y+Mathf.Sin(ang)*90,0);
                     }
-                    Fx.Shockwave(World,x,y,0x8ade5e,1.5f,.8f);
+                    RingAt(x,y,0x8ade5e,1.5f,.8f);
                     Shed(x,y,7,260,560,Leaves);
                     HitBody(a,e,amount);
+                    if (a != null) a.Struck = Thorn;
                     KickAlong(4,-1);
                     Sfx.Play("rip");
                     Damage(HudX(x),HudY(y),amount,false,false,2,false,Thorn);
@@ -243,9 +246,10 @@ namespace Drakepg
                     SkyBolt(x,head+20,hitFloor);
                     lastBolt = new Vector2(x,y);
                     HitBody(a,e,amount);
-                    Fx.HitSparks(World,x,y,false,true,Sparks);
-                    Fx.Shockwave(World,x,y,0xffd23c,1.4f,.8f);
-                    Fx.ElementBurst(World,x,y,"energy",.55f);
+                    if (a != null) a.Struck = Storm;
+                    SparkAt(x,y,false,true,Sparks);
+                    RingAt(x,y,0xffd23c,1.4f,.8f);
+                    ElementAt(x,y,"energy",.55f);
                     GameRoot.I.Kick(0,3.5f);
                     Sfx.Play("zap");
                     Damage(HudX(x),HudY(y),amount,false,false,2,false,Storm);
@@ -256,7 +260,8 @@ namespace Drakepg
                     ArcBolt(lastBolt,new Vector2(x,y));
                     lastBolt = new Vector2(x,y);
                     HitBody(a,e,amount);
-                    Fx.HitSparks(World,x,y,false,false,Sparks);
+                    if (a != null) a.Struck = Storm;
+                    SparkAt(x,y,false,false,Sparks);
                     Sfx.Play("zap",1.25f);
                     Damage(HudX(x),HudY(y),amount,false,false,2,false,Storm);
                     return true;
@@ -326,7 +331,7 @@ namespace Drakepg
             var root = new GameObject("flying shard").transform;
             root.SetParent(World,false);
             Piece(root,"shard",0xffffff,0,0,1.4f,1.4f,6);
-            Glow(root,Fx.Tex.Streak,-40,0,0xcfeeff,.7f,120,14,Fx.OrderFx+5);
+            if (place == null) Glow(root,Fx.Tex.Streak,-40,0,0xcfeeff,.7f,120,14,Fx.OrderFx+5);
             root.localRotation = Quaternion.Euler(0,0,Mathf.Atan2(-(y1-y0),x1-x0)*Mathf.Rad2Deg);
             root.position = Design.World(x0,y0);
             Anim.Float(0,1,.08f+time,u =>
@@ -337,7 +342,7 @@ namespace Drakepg
             {
                 if (root != null) Object.Destroy(root.gameObject);
                 if (World == null) return;
-                Fx.HitSparks(World,x1,y1,false,false,Ice);
+                SparkAt(x1,y1,false,false,Ice);
             });
         }
 
@@ -345,6 +350,7 @@ namespace Drakepg
         void SkyBolt(float x,float y,float floor)
         {
             float top = SideView ? -220 : view.Top-95;
+            if (place != null && cuts != null) { PaperBolt(new Vector2(x,top),new Vector2(x,y),floor,17); return; }
             var root = new GameObject("sky bolt").transform;
             root.SetParent(World,false);
             root.position = Design.World(x,top);
@@ -370,6 +376,7 @@ namespace Drakepg
         /// <summary>The lightning running on: one jagged leg from where it last struck to (b).</summary>
         void ArcBolt(Vector2 a,Vector2 b)
         {
+            if (place != null && cuts != null) { PaperBolt(a,b,hitFloor,11); return; }
             var root = new GameObject("arc bolt").transform;
             root.SetParent(World,false);
             root.position = Design.World(a.x,a.y);
@@ -408,6 +415,9 @@ namespace Drakepg
             public readonly Transform[] Thorns = new Transform[ThornCap];
             public readonly SpriteRenderer[] Ice = new SpriteRenderer[3];
             public SpriteRenderer Frost, Rime;
+            // On the paper floor: its flames while it burns, the ice it stands in while it is cold (MaskClimbCuts.cs).
+            public readonly CutPiece[] Flames = new CutPiece[2];
+            public CutPiece Cold;
             public int ShownThorns;
         }
 
@@ -423,6 +433,7 @@ namespace Drakepg
         void StepMarks(Foe e,Actor a,float x,float feet)
         {
             var f = a.Fig;
+            if (place != null && cuts != null) PaperMarks(e,a,x,feet);
             int want = Mathf.Min(e.Thorns,ThornCap);
             var m = a.Mark;
             if (m == null)
@@ -474,7 +485,7 @@ namespace Drakepg
             }
             float top = feet-f.TopY-e.Height;
             float width = f.DrawnWidth*Mathf.Abs(f.transform.localScale.x);
-            bool frozen = e.Stun > 0;
+            bool frozen = e.Stun > 0 && place == null;
             for (int i = 0; i < m.Ice.Length; i++)
             {
                 var s = m.Ice[i];
@@ -512,7 +523,7 @@ namespace Drakepg
                 root.localScale = new Vector3(k*(i == 1 ? 1 : .8f),k*(i == 1 ? 1 : .8f),1);
                 s.sortingOrder = f.Order+4;
             }
-            bool chilled = e.Chill > 0 || frozen;
+            bool chilled = place == null && e.Chill > 0 || frozen;
             if (chilled && m.Frost == null)
             {
                 m.Frost = Glow(World,Fx.Tex.Soft,0,0,0xbfe8ff,.5f,64,64,Under-280);
@@ -546,6 +557,8 @@ namespace Drakepg
             foreach (var s in m.Ice) if (s != null) Object.Destroy(s.transform.parent.gameObject);
             if (m.Frost != null) Object.Destroy(m.Frost.gameObject);
             if (m.Rime != null) Object.Destroy(m.Rime.gameObject);
+            foreach (var p in m.Flames) p?.Drop(.15f);
+            m.Cold?.Drop(.15f);
             a.Mark = null;
         }
 

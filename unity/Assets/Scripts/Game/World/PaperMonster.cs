@@ -17,6 +17,7 @@ namespace Drakepg
         readonly int w, h;
         readonly Texture2D live;
         static Material material;
+        static readonly int GrowId = Shader.PropertyToID("_Grow"), BorderId = Shader.PropertyToID("_Border"), SpreadId = Shader.PropertyToID("_Spread");
         public readonly Sprite Picture;
         public readonly Vector2 PrintSize;
         // Extra distance in body heights from the chest to the striking hand at full extension.
@@ -70,12 +71,13 @@ namespace Drakepg
             texture = original.texture;
             PrintSize = original.rect.size / original.pixelsPerUnit;
             // The free margin holds the outstretched hand, raised club, and the back foot in flight.
-            pixels = 3.65f / Mathf.Max(1, aspect);
+            pixels = (card ? 4.8f : 3.65f) / Mathf.Max(1, aspect);
             w = Mathf.CeilToInt((100 * aspect + reach + 32) * pixels);
             h = Mathf.CeilToInt(144 * pixels);
-            live = new Texture2D(w, h, TextureFormat.RGBA32, false, true)
+            // The cut card is drawn finer than it is shown, with smaller copies of itself, so its edge never crawls.
+            live = new Texture2D(w, h, TextureFormat.RGBA32, card, true)
             {
-                name = ArtName, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp,
+                name = ArtName, filterMode = card ? FilterMode.Trilinear : FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp,
                 hideFlags = HideFlags.DontSave
             };
             live.Apply(false, true);
@@ -86,6 +88,14 @@ namespace Drakepg
         }
 
         string ArtName => "paper " + key;
+
+        /// <summary>The climb's cut card (2026-12-22): monsters made while this is over 0 lie on one even pale border this
+        /// many design px wide, without grain. 0: the older paper.</summary>
+        public static float CardBorder;
+        static readonly Color BorderColour = Design.Hex(0xf6ead3);
+        readonly bool card = CardBorder > 0;
+        // How tall it is drawn, in design px, so the border is as wide on a small monster as on a big one.
+        float drawn = 170;
 
         public void Dispose()
         {
@@ -111,6 +121,7 @@ namespace Drakepg
             hit = launch;
             magic = casting;
             recoil = hurt;
+            drawn = Mathf.Max(40, height);
             untilPaint -= dt;
             bool busy = walking > .01f || load > 0 || hit > 0 || hurt > 0;
             if (untilPaint > 0 && !busy) return;
@@ -144,7 +155,9 @@ namespace Drakepg
         {
             var old = RenderTexture.active;
             var pre = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
-            var done = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var done = card
+                ? RenderTexture.GetTemporary(new RenderTextureDescriptor(w, h, RenderTextureFormat.ARGB32, 0) { sRGB = false, useMipMap = true, autoGenerateMips = false })
+                : RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
             try
             {
                 pre.wrapMode = TextureWrapMode.Clamp;
@@ -157,7 +170,19 @@ namespace Drakepg
                 GL.Begin(GL.TRIANGLES);
                 try { Draw(); }
                 finally { GL.End(); GL.PopMatrix(); }
-                Graphics.Blit(pre, done, material, 1);
+                if (card)
+                {
+                    var spread = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+                    spread.wrapMode = TextureWrapMode.Clamp;
+                    material.SetFloat(GrowId, (CardBorder > 0 ? CardBorder : 4) * 100 * pixels / drawn);
+                    material.SetColor(BorderId, BorderColour);
+                    Graphics.Blit(pre, spread, material, 2);
+                    material.SetTexture(SpreadId, spread);
+                    Graphics.Blit(pre, done, material, 3);
+                    RenderTexture.ReleaseTemporary(spread);
+                    done.GenerateMips();
+                }
+                else Graphics.Blit(pre, done, material, 1);
                 Graphics.CopyTexture(done, live);
             }
             finally
