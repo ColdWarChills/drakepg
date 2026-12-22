@@ -33,6 +33,22 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void ANewRoadBeginsSofterTheFirstTimeThrough()
+        {
+            for (int tier = 2; tier <= 3; tier++)
+            {
+                var first = Climb(8, tier);
+                var round = new MaskClimb(8, new ClimbSetup { Tier = tier, Depth = 2, Twists = new[] { ClimbTwist.None, ClimbTwist.None, ClimbTwist.None, ClimbTwist.SlowHands } });
+                Assert.AreEqual(PlainWind[tier - 1] * EntryWind[0], first.Pack[0].Haste, 1e-4, "a longer wind-up on floor 1");
+                Assert.AreEqual(PlainWind[tier - 1], round.Pack[0].Haste, 1e-4, "a deeper round is as it was");
+                Assert.AreEqual(first.Pack[0].Full / EntryHp[0] * ClimbGrowth.DepthHealth(2), round.Pack[0].Full, 3);
+            }
+            // The boss's own floor is not touched: that is where a climb is to be lost.
+            Assert.AreEqual(1f, EntryWind[Last - 1]);
+            Assert.AreEqual(1f, EntryHp[Last - 1]);
+        }
+
+        [Test]
         public void FromAllAroundEveryMaskIsMetByARoadOfItsOwn()
         {
             var c = Climb(5, 3);

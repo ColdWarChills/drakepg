@@ -232,7 +232,7 @@ namespace Drakepg.Rules
             int t = Setup.Tier - 1;
             byte role = p.Role[spawned];
             bool boss = role == Chief, elite = role == Second, heavy = role == Heavy, rear = role == Rear, runner = role == Runner, small = role == Small;
-            float scale = (Eased ? EaseHp[Floor - 1] : 1) * Tougher * HpScale[t] * ClimbGrowth.DepthHealth(Depth) * RunTough * (CurrentTwist == ClimbTwist.Swarm ? 2f / 3 : CurrentTwist == ClimbTwist.RearGuard && !rear ? RearLine : 1);
+            float scale = HealthOf() * Tougher * HpScale[t] * ClimbGrowth.DepthHealth(Depth) * RunTough * (CurrentTwist == ClimbTwist.Swarm ? 2f / 3 : CurrentTwist == ClimbTwist.RearGuard && !rear ? RearLine : 1);
             int hp = boss ? (int)(BossHp[t] * Tougher * ClimbGrowth.DepthHealth(Depth) * RunTough * (Eased ? EaseBossHp : 1)) : (int)((36 + Floor * 21) * (heavy ? 3 : rear ? 4.5f : elite ? 5 : runner ? 1.35f : 1) * scale);
             if (small) hp = SmallHp;
             if (Floor == 2 && spawned == 0 && heavy) hp = (int)(360 * scale);
