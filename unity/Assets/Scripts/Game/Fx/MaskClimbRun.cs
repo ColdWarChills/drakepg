@@ -256,7 +256,7 @@ namespace Drakepg
 
         // --- The row's events (no monster) ---
 
-        void ReactRow(Effect effect, int amount)
+        void ReactRow(Effect effect, int amount, Foe foe = null)
         {
             switch (effect)
             {
@@ -283,11 +283,13 @@ namespace Drakepg
                 }
                 case Effect.Answer:
                 {
-                    // Another mask acts on a gold piece: a full strike of its own, in its own colour, a step higher in sound.
+                    // Another mask acts on a gold piece: it hops at its own monster and throws, a step higher in sound. Only
+                    // the caster has the big face behind it: three of them filled the middle (2026-12-22).
+                    castAt = foe;
                     FireMask(amount, 3, CastTarget());
                     var at = MaskAt(amount);
-                    Fx.Shockwave(World, at.x, at.y, Tints[amount], 1.15f, .8f);
-                    if (++answered <= 2) MaskGhost(amount, .72f);
+                    Fx.Shockwave(World, at.x, at.y, Tints[amount], .8f, .5f);
+                    answered++;
                     Sfx.Play(CastSounds(amount).Item1, 1.06f + .14f * Mathf.Min(answered, 3));
                     break;
                 }

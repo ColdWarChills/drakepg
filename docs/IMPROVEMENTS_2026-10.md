@@ -2274,3 +2274,13 @@ His words: "i played a little did not notice too much. review the game loop, des
 - **Tried and dropped:** a joined piece that fires by itself (climb 3 fell from 86 to 61 wins for the planner, and the player's own click went).
 - **Bots:** `first` (climb 1 at four paces and five mask sets) and `pace=` for whole runs.
 - **Checked:** EditMode 490 tests, 487 passed, 0 failed, 3 skipped (as before); four tests were moved to numbers that still test their rule: two for the calmer climb 1 (a ward's swing comes later, a fast hand is hardly swung at), one whose fight now runs on climb 2, and one on climb 2 whose swings got fewer because the team kills more. The preview test now tells the helpers' own shots from the cast: who a cast hits was as shown every time. Driven climbs on a test progress file, his file unchanged; pictures looked at; Windows build made and started.
+
+## 2026-12-22  •  Mask climb, weak point 1 of 3: whom the helpers will hit is marked, the middle is calm
+His words: "fix the weak points" (the review's three). This one: when all three masks struck, the middle was busy for half a second and nothing showed whom the two helpers would hit.
+- **Marked before the click:** while a gold piece is under the pointer, each helper's small face stands over the monster it will hit with a thin ring in its colour at the feet; Stone and Shell show a plus or a shield on the mask they will help.
+- **The mark is the rule** (`MaskClimb.Team.cs`, `CastPreview.Helper`): the target is chosen at the click, the nearest monster this cast leaves standing (Storm the farthest), and the helper's shot strikes that one and no other. Only when it is gone by then does the nearest one take its place.
+- **Storm's own bolts are in the preview now** (an old gap): a small bolt sign beside each monster they strike, and a monster they fell no longer counts as the shot's.
+- **Calmer:** only the caster has the big face behind it; a helper hops, throws, and has a small ring. Shell's guards are smaller and hug their own mask (three of them overlapped).
+- **Checked:** over ten climbs with five sets of masks, 448 helpers shown: none went elsewhere, 38 found their monster already fallen to something else. Every cast's own hits as shown (122 of 122). Pictures with the starting masks and with Frost, Necromancer and Shell.
+- **The bots** barely moved: whole runs at 0.6 s, climb 3 is a little easier for careful hands (188 of 200, was 167), the same for careless ones.
+- Every editor driver marks its play record as driven now (`Room` did not).

@@ -8,7 +8,7 @@ namespace Drakepg.Rules
     /// </summary>
     public sealed class CastPreview
     {
-        public const int Cap = 8;
+        public const int Cap = 16;
         [Flags] public enum Mark { None = 0, Chill = 1, Bounce = 2, Lift = 4, Smash = 8, Kill = 16 }
         public bool Valid;
         public int Start, Size, Kind, Effects, Reach;
@@ -30,6 +30,15 @@ namespace Drakepg.Rules
         public readonly float[] Lane = new float[Cap];
         /// <summary>The shot has reach left after its last hit and flies on out (with no hit at all: it hits nobody).</summary>
         public bool FliesOn;
+        /// <summary>The monsters the cast's own bolts strike at the click (Storm, or its gift), and whether that fells them.</summary>
+        public int Bolts;
+        public readonly MaskClimb.Foe[] Bolt = new MaskClimb.Foe[Cap];
+        public readonly bool[] BoltKills = new bool[Cap];
+        /// <summary>A gold piece's helpers, in turn: the mask, the monster it strikes (null: none in sight, or it helps a
+        /// mask) and the mask it mends or wards (-1: none).</summary>
+        public int Helpers;
+        public readonly int[] HelperKind = new int[2], HelperMask = new int[2];
+        public readonly MaskClimb.Foe[] Helper = new MaskClimb.Foe[2];
 
         internal void Clear()
         {
@@ -38,6 +47,9 @@ namespace Drakepg.Rules
             Count = 0;
             StunSeconds = ChillSeconds = 0;
             Array.Clear(Hits, 0, Cap);
+            Helpers = Bolts = 0;
+            Array.Clear(Bolt, 0, Cap);
+            Helper[0] = Helper[1] = null;
         }
     }
 
@@ -97,6 +109,9 @@ namespace Drakepg.Rules
             public bool Done;
         }
         Ghost[] ghosts = new Ghost[16];
+        // What each monster of the pack has left as the preview counts on, and whether its armour is gone by then.
+        int[] standing = new int[16];
+        bool[] cracked = new bool[16];
         readonly bool[] placeTaken = new bool[2 * Places];
 
         /// <summary>
@@ -112,7 +127,7 @@ namespace Drakepg.Rules
             if (row[start].Ice > 0) return false;
             int size = Span(start), kind = row[start].Kind, gifts = 0;
             for (int i = start; i < start + size; i++) gifts |= row[i].Gift;
-            Shape(kind, size, gifts, LinksOf(start, size), Boost(start, size), out int effects, out int power, out int pierce, out _);
+            Shape(kind, size, gifts, LinksOf(start, size), Boost(start, size), out int effects, out int power, out int pierce, out int count);
             size = Math.Min(3, size);
             into.Valid = true;
             into.Start = start;
@@ -124,6 +139,9 @@ namespace Drakepg.Rules
             var lead = Attacker;
             if (FrostStuns(kind, size, lead) && Stunnable(lead)) { into.Stunned = lead; into.StunSeconds = FrostStun; }
             var mark = MarkFor(size, lead);
+            if (standing.Length < Pack.Count) { standing = new int[Pack.Count * 2]; cracked = new bool[Pack.Count * 2]; }
+            for (int j = 0; j < Pack.Count; j++) { standing[j] = Pack[j].Hp; cracked[j] = false; }
+            if (Has(effects, Storm)) ShowBolts(into, BoltCalls(size), mark);
             if (mark != null)
             {
                 into.Smash = mark;
@@ -132,14 +150,43 @@ namespace Drakepg.Rules
                 // A smash breaks the armour as it lands, so what it carries sticks.
                 into.Marks[0] = CastPreview.Mark.Smash | (into.ChillSeconds > 0 ? CastPreview.Mark.Chill : 0);
                 into.Count = 1;
+                PlanHelpers(into, power, count);
                 return true;
             }
             into.Launcher = size == 1 && Launches(kind);
             var skip = SkipFor(lead);
             into.Passed = skip;
             Fly(into, kind, size, power, pierce, skip, lead);
+            PlanHelpers(into, power, count);
             return true;
         }
+
+        // The bolts of this cast as Bolts strikes them, on the health the preview counts with.
+        void ShowBolts(CastPreview into, int calls, Foe mark)
+        {
+            int front = Pack.FindIndex(Open), damage = BoltDamage;
+            for (int j = Pack.Count - 1; j >= 0 && calls > 0; j--)
+            {
+                if (!Open(Pack[j]) || Pack[j] == mark || standing[j] <= 0) continue;
+                calls--;
+                ShowBolt(into, j, damage);
+                for (int k = j - 1; k >= front && k >= 0; k--)
+                    if (Open(Pack[k]) && Pack[k] != mark && standing[k] > 0 && (k == front || Levels[Storm] >= 2)) ShowBolt(into, k, k == front ? damage : damage / 2);
+            }
+        }
+
+        void ShowBolt(CastPreview into, int j, int damage)
+        {
+            standing[j] -= Opened(Pack[j], damage);
+            cracked[j] = true;
+            int at = Array.IndexOf(into.Bolt, Pack[j], 0, into.Bolts);
+            if (at < 0) { if (into.Bolts >= CastPreview.Cap) return; into.Bolt[at = into.Bolts++] = Pack[j]; }
+            into.BoltKills[at] = standing[j] <= 0;
+        }
+
+        // A Fang pair bites more than once (Bite): what all its bites do to the one it strikes.
+        int StruckFor(int kind, int size, int power) => kind == Fang && size >= 2 && plans != null ?
+            power + power / 3 * ((Levels[Fang] >= 3 ? 1 : 0) + (Sig(Fang) ? 1 : 0)) : power;
 
         void Fly(CastPreview into, int kind, int size, int power, int pierce, Foe skip, Foe lead)
         {
@@ -157,7 +204,7 @@ namespace Drakepg.Rules
                 g.Air = e.Airborne; g.Rushing = e.Rushing; g.Pulling = e.Pulling; g.Struck = false;
                 // Never struck by this shot (dead, aimed at, flying from a smash, the one passed under), or a walker that
                 // cannot come in sight before the shot is past the edge.
-                g.Done = plans != null && (e.Hp <= 0 || e.Aimed || e.Impact > 0 || e == skip ||
+                g.Done = standing[j] <= 0 || plans != null && (e.Hp <= 0 || e.Aimed || e.Impact > 0 || e == skip ||
                     (!e.Rushing && !e.Pulling && !e.Airborne && e.Velocity <= 0 && e.Height <= 0 &&
                      e.X - e.Speed * ((Edge + 40 - HandX) / ShotSpeed[kind] + .1f) > Edge - 40));
                 // Frost's stun lands at the click, before the shot sets off.
@@ -188,7 +235,7 @@ namespace Drakepg.Rules
                         if (plans != null && g.X < prev - 12 && !g.Air && !g.Pulling && g.Velocity <= 0 && g.Height <= 0) { g.Done = true; continue; }
                         if (!Strikable(e, skip, g.X, g.Air) || g.X > x || g.X < prev - 12) continue;
                         g.Struck = true;
-                        Record(into, e, ref g, size, power, lead);
+                        Record(into, e, j, ref g, size, power, lead);
                         left--;
                     }
                     if (left <= 0 || x > Edge + 40) break;
@@ -205,17 +252,18 @@ namespace Drakepg.Rules
             into.FliesOn = left > 0;
         }
 
-        void Record(CastPreview into, Foe e, ref Ghost g, int size, int power, Foe lead)
+        void Record(CastPreview into, Foe e, int j, ref Ghost g, int size, int power, Foe lead)
         {
             if (into.Count >= CastPreview.Cap) return;
             var mark = CastPreview.Mark.None;
-            bool bounce = e.Armored && size == 1;
+            bool bounce = e.Armored && !cracked[j] && size == 1;
             if (bounce) mark |= CastPreview.Mark.Bounce;
             else
             {
                 if (into.ChillSeconds > 0) mark |= CastPreview.Mark.Chill;
-                int damage = e.Open > 0 ? power * 3 / 2 : power;
-                if (damage >= e.Hp) mark |= CastPreview.Mark.Kill;
+                standing[j] -= Opened(e, StruckFor(into.Kind, size, power));
+                cracked[j] = true;
+                if (standing[j] <= 0) mark |= CastPreview.Mark.Kill;
             }
             // A single lifts the nearest monster it strikes, if that one can be lifted then and lives through the hit.
             if (into.Launcher && e == lead && (mark & CastPreview.Mark.Kill) == 0 && g.X < Edge - 40 && !g.Rushing && !g.Pulling &&

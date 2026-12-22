@@ -17,6 +17,8 @@ namespace Drakepg
     //  - a ring at the feet of each monster it will strike; one it passes under gets a faint broken ring;
     //  - Frost: the ring in ice with one dot per second of chill, and the snowflake chip it will get, faint, where its
     //    chips are; the L3 group's stop the ice chip; a single's lift a small arrow up; a single off armour a grey ring.
+    //  - a gold piece's helpers (2026-12-22): each one's small face over the monster it will strike with a thin ring in its
+    //    colour at the feet, or its sign (a plus, a shield) on the mask it will mend or ward.
     // Quieter than the charge mark (thin, dashed, under it). Drawing only; the query allocates nothing.
     public sealed partial class MaskClimbScreen
     {
@@ -165,6 +167,10 @@ namespace Drakepg
         int calling = -1;
         readonly GhostChip[] ghostChips = new GhostChip[CastPreview.Cap+1];
         VisualElement ghostLayer;
+        // The two helpers' marks: a cream disc with the helper's face, and its sign when it helps a mask.
+        sealed class HelperMark { public VisualElement At; public ClimbMask Face; public VisualElement Shield; public Label Plus; public int Key = -1; }
+        readonly HelperMark[] helperMarks = new HelperMark[2];
+        const float HelperSide = 38;
         float aimShown;
         int aimHash;
         // The hover the preview set itself from the pointer's place (after a cast), and on which slot.
@@ -189,6 +195,72 @@ namespace Drakepg
                 g.Mark = Image(g.Chip,ClimbGlyphs.Of(Glyph.Snow),3,3,ChipSize-6);
                 g.Chip.style.display = DisplayStyle.None;
             }
+            for (int i = 0; i < helperMarks.Length; i++)
+            {
+                var m = helperMarks[i] = new HelperMark { At = Ui.Rect(ghostLayer,0,0,HelperSide,HelperSide,Color.clear) };
+                m.At.pickingMode = PickingMode.Ignore;
+                m.At.usageHints = UsageHints.DynamicTransform;
+                new ClimbBox(m.At,0,0,HelperSide,HelperSide,HelperSide*.5f).Set(new Color(PaperCream.r,PaperCream.g,PaperCream.b,.94f),InkBrown,2);
+                m.Face = new ClimbMask(m.At,HelperSide*.5f,HelperSide*.5f,HelperSide-9,0);
+                m.Shield = Image(m.At,ClimbGlyphs.Of(Glyph.Shield),HelperSide-15,HelperSide-15,19);
+                m.Plus = Ui.Text(m.At,HelperSide-5,HelperSide-7,"+",27,Design.Hex(0x2f7d2a),true,.5f,.5f);
+                Fonts.Heavy(m.Plus);
+                m.Plus.style.unityTextOutlineWidth = .32f;
+                m.Plus.style.unityTextOutlineColor = PaperCream;
+                Show(m.At,false);
+            }
+        }
+
+        // Whom the helpers go for: the same monsters and masks the rules hold them to (MaskClimb.Team.cs).
+        void MarkHelpers(CastPreview pv,bool paper)
+        {
+            for (int h = 0; h < helperMarks.Length; h++)
+            {
+                var m = helperMarks[h];
+                int kind = h < pv.Helpers ? pv.HelperKind[h] : -1;
+                var foe = kind >= 0 ? pv.Helper[h] : null;
+                int helped = kind >= 0 ? pv.HelperMask[h] : -1;
+                Actor a = null;
+                bool on = foe != null ? actors.TryGetValue(foe,out a) : helped >= 0;
+                Show(m.At,on);
+                if (!on) continue;
+                float x, y;
+                if (foe != null)
+                {
+                    // Over its health bar; two on one monster stand side by side.
+                    bool both = pv.Helpers == 2 && pv.Helper[0] == pv.Helper[1];
+                    x = a.MeterX+47-HelperSide*.5f+(both ? (h == 0 ? -1 : 1)*(HelperSide*.5f+2) : 0);
+                    y = a.MeterY-HelperSide-5;
+                    var tint = paper ? Color.Lerp(Design.Hex(Tints[kind]),InkBrown,.3f) : Design.Hex(Tints[kind]);
+                    var ring = RingAt(foe);
+                    float grow = 1.24f+(both && h == 1 ? .2f : 0);
+                    ring.Rx *= grow;
+                    ring.Ry *= grow;
+                    ring.Color = tint;
+                    ring.Width = 2.6f;
+                    aim.Rings.Add(ring);
+                }
+                else
+                {
+                    // At the top right of the mask it helps.
+                    x = HudX(masks[helped].Home.x+MaskSide*.5f)-HelperSide*.55f;
+                    y = HudY(masks[helped].Home.y-MaskSide*.5f)-HelperSide*.35f;
+                }
+                m.At.style.translate = new Translate(x,Mathf.Max(4,y));
+                m.At.style.opacity = aimShown;
+                m.At.style.scale = new Scale(Vector3.one*(.96f+.06f*Mathf.Sin(maskClock*6+h)));
+                if (m.Key == kind) continue;
+                m.Key = kind;
+                m.Face.Kind = kind;
+                Show(m.Shield,kind == Shell);
+                m.Shield.style.unityBackgroundImageTintColor = Design.Hex(0x146f60);
+                Show(m.Plus,kind == Stone);
+            }
+        }
+
+        void HideHelpers()
+        {
+            foreach (var m in helperMarks) if (m != null) Show(m.At,false);
         }
 
         /// <summary>The row slot the pointer is on now (-1 none), from where it is, so a still mouse after a cast still counts.</summary>
@@ -229,6 +301,7 @@ namespace Drakepg
             if (!on)
             {
                 HideGhosts(0);
+                HideHelpers();
                 if (aim.Alpha != aimShown) { aim.Alpha = aimShown; aim.MarkDirtyRepaint(); }
                 if (aimShown <= 0) { aim.Path.Clear(); aim.Rings.Clear(); }
                 return;
@@ -285,7 +358,19 @@ namespace Drakepg
                 aim.Rings.Add(ring);
             }
             if (pv.Stunned != null && pv.Stunned.Stun <= 0) ShowGhost(ghosts++,pv.Stunned,Glyph.Ice,paper);
+            // The bolts the cast calls down at the click: a small one beside each monster they strike.
+            for (int i = 0; i < pv.Bolts; i++)
+            {
+                bool shot = System.Array.IndexOf(pv.Hits,pv.Bolt[i],0,pv.Count) >= 0;
+                if (pv.Bolt[i] != pv.Stunned && !(shot && pv.ChillSeconds > 0)) ShowGhost(ghosts++,pv.Bolt[i],Glyph.Bolt,paper);
+                if (shot) continue;
+                var ring = RingAt(pv.Bolt[i]);
+                ring.Color = paper ? Color.Lerp(Design.Hex(Tints[Storm]),InkBrown,.35f) : Design.Hex(Tints[Storm]);
+                ring.Width = 2.6f;
+                aim.Rings.Add(ring);
+            }
             HideGhosts(ghosts);
+            MarkHelpers(pv,paper);
         }
 
         AimMark.Ring RingAt(Foe e)

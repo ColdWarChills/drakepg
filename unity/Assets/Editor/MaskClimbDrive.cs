@@ -379,6 +379,7 @@ namespace Drakepg.EditorTools
             int paper = -1)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             // The paper look: 1 on, 0 off, -1 as it is.
             if (paper >= 0) MaskClimbScreen.PaperLook = paper == 1;
             if (folder!=null) Directory.CreateDirectory(folder);
@@ -561,6 +562,7 @@ namespace Drakepg.EditorTools
         public static string Others(string folder)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(OthersLoop(folder));
             return Status;
@@ -597,6 +599,7 @@ namespace Drakepg.EditorTools
         public static string Menu(string folder)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(MenuLoop(folder));
             return Status;
@@ -656,6 +659,7 @@ namespace Drakepg.EditorTools
         public static string Room(string folder)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(RoomLoop(folder));
             return Status;
@@ -784,6 +788,7 @@ namespace Drakepg.EditorTools
         public static string Ten(string folder)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(TenLoop(folder));
             return Status;
@@ -866,6 +871,7 @@ namespace Drakepg.EditorTools
         public static string RoomRow(string folder, string from)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(RoomRowLoop(folder, from));
             return Status;
@@ -1012,6 +1018,7 @@ namespace Drakepg.EditorTools
         public static string Hud(string folder)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(HudLoop(folder));
             return Status;
@@ -1092,6 +1099,7 @@ namespace Drakepg.EditorTools
         public static string Growth(string folder)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(GrowthLoop(folder));
             return Status;
@@ -1180,6 +1188,7 @@ namespace Drakepg.EditorTools
         public static string RoomTiming(string folder, float seconds = 20)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             GameRoot.I.StartCoroutine(RoomTimingLoop(folder,seconds));
             return Status;
         }
@@ -1233,6 +1242,7 @@ namespace Drakepg.EditorTools
         public static string Lineup(string folder, int tier)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(LineupLoop(folder,tier));
             return Status;
@@ -1298,6 +1308,7 @@ namespace Drakepg.EditorTools
             int[] switchAt = null, int[] switchTo = null, bool events = true, int paper = -1)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             if (paper >= 0) MaskClimbScreen.PaperLook = paper == 1;
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(StillsLoop(folder,name,view,seed,at ?? new int[0],tier,worn ?? new[] { 0,1,2 },
@@ -1458,6 +1469,7 @@ namespace Drakepg.EditorTools
         public static string ChargeRow(string folder, string name, int view, int seed, int paper = -1)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             if (paper >= 0) MaskClimbScreen.PaperLook = paper == 1;
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(ChargeRowLoop(folder,name,view,seed));
@@ -1559,6 +1571,7 @@ namespace Drakepg.EditorTools
         public static string Settings(string folder)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(SettingsLoop(folder));
             return Status = "Settings: started";
@@ -1679,6 +1692,7 @@ namespace Drakepg.EditorTools
         public static string FirstMinutes(string folder, bool fresh = true, float idle = 0, bool pictures = false, float stopAfter = 0)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(FirstLoop(folder, fresh, idle, pictures, stopAfter));
             return Status;
@@ -1795,18 +1809,19 @@ namespace Drakepg.EditorTools
         /// A whole run as a new player starts it, on a test progress file (never his): climb 1 with its lessons, the cards,
         /// the doors, the bosses' spoils, on through climb 3 and the ending into the next lap, until it is lost or `acts`
         /// climbs are won; then the end panel. `hand` 0 mashes, 1 waits for good pieces, 2 plans. `help` over 1 makes every
-        /// monster that much weaker (a sure way through every screen). Stills by name in `folder`. Leaves on the title.
+        /// monster that much weaker (a sure way through every screen). `worn` "5,2,7": those masks instead, everything opened.
+        /// Stills by name in `folder`. Leaves on the title.
         /// </summary>
-        public static string FullRun(string folder, int hand = 1, int acts = 4, float help = 1, int seed = 77, int tier = 1)
+        public static string FullRun(string folder, int hand = 1, int acts = 4, float help = 1, int seed = 77, int tier = 1, string worn = null)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
-            Directory.CreateDirectory(folder);
             PlayLog.MarkDriven();
-            GameRoot.I.StartCoroutine(FullRunLoop(folder, (ClimbRunBot.Hand)hand, acts, help, seed, tier));
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(FullRunLoop(folder, (ClimbRunBot.Hand)hand, acts, help, seed, tier, worn));
             return Status;
         }
 
-        static IEnumerator FullRunLoop(string folder, ClimbRunBot.Hand hand, int acts, float help, int seed, int tier)
+        static IEnumerator FullRunLoop(string folder, ClimbRunBot.Hand hand, int acts, float help, int seed, int tier, string worn)
         {
             active=true;
             Status="Full run: running";
@@ -1826,8 +1841,10 @@ namespace Drakepg.EditorTools
                 if (File.Exists(file)) File.Delete(file);
                 ClimbStore.Use(file);
                 // `tier` over 1 begins at that climb (every climb opened on the test file), to see the late screens sooner.
-                if (tier>1) ClimbStore.Progress.UnlockAll();
-                GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(seed,ClimbStore.Lessoned(tier>1 ? ClimbStore.Progress.Setup(tier,new[] { 0,1,2 }) : ClimbStore.LastSetup))),0);
+                bool late=tier>1 || worn!=null;
+                if (late) ClimbStore.Progress.UnlockAll();
+                var three=worn!=null ? Array.ConvertAll(worn.Split(','),int.Parse) : new[] { 0,1,2 };
+                GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(seed,ClimbStore.Lessoned(late ? ClimbStore.Progress.Setup(tier,three) : ClimbStore.LastSetup))),0);
                 yield return Frames(20);
                 float next=0;
                 int won=0, wait=0, chainFrames=0;
@@ -1951,6 +1968,7 @@ namespace Drakepg.EditorTools
         public static string Armour(string folder, int seed = 4)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(ArmourLoop(folder,seed));
             return Status;
@@ -2071,6 +2089,7 @@ namespace Drakepg.EditorTools
         public static string Glance(string folder, int seed = 4)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(GlanceLoop(folder,seed));
             return Status;
@@ -2195,6 +2214,7 @@ namespace Drakepg.EditorTools
         public static string Music(string folder)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(MusicLoop(folder));
             return Status = "Music: started";
@@ -2333,6 +2353,7 @@ namespace Drakepg.EditorTools
         public static string Fix3(string folder, int seed = 4)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             Directory.CreateDirectory(Path.Combine(folder,"glance"));
             GameRoot.I.StartCoroutine(Fix3Loop(folder,seed));
@@ -2485,6 +2506,7 @@ namespace Drakepg.EditorTools
         public static string Fix4(string folder, int seed = 4)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(Fix4Loop(folder,seed));
             return Status;
@@ -2629,6 +2651,7 @@ namespace Drakepg.EditorTools
         public static string Aim(string folder, int seed = 4)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(AimLoop(folder,seed));
             return Status;
@@ -2781,6 +2804,7 @@ namespace Drakepg.EditorTools
         public static string Bosses(string folder, int seed = 7, int from = 1, int to = 3)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
             GameRoot.I.StartCoroutine(BossesLoop(folder,seed,from,to));
             return Status;
@@ -2952,6 +2976,7 @@ namespace Drakepg.EditorTools
         public static string ToTitle()
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
             GameRoot.I.Go(new MaskClimbTitle(),0);
             ClimbStore.Use(null);
             return "Title";

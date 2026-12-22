@@ -162,6 +162,8 @@ namespace Drakepg.Rules
             // The chain it was cast on (0: none): the screen draws it bigger. An answer to a gold piece (MaskClimb.Team.cs).
             public int Links;
             public bool Answer;
+            // A helper's shot goes for this one and passes every other.
+            public Foe Only;
             public float X, From, Wait, Speed;
             public bool Launcher;
             // Ram: this shot shoves the leader back, with the streak it was cast on (0: no shove).
@@ -192,7 +194,7 @@ namespace Drakepg.Rules
             // Echo a cast fired again (amount = its mask), FullSet all three masks fire, Domino every monster is struck
             // (amount = links; the hits follow), Gold a gold block was cast (amount = ink), Back a single came back (its mask).
             Link, Echo, FullSet, Domino, Gold, Back, Refill,
-            // A mask answers another mask's three (MaskClimb.Team.cs; amount = its mask).
+            // A mask answers another mask's gold piece (MaskClimb.Team.cs; amount = its mask, foe = the one it goes for).
             Answer }
         public readonly List<(Effect effect, Foe foe, int amount)> Events = new List<(Effect, Foe, int)>();
         public readonly List<Foe> Pack = new List<Foe>();
@@ -387,6 +389,8 @@ namespace Drakepg.Rules
             State = Phase.Fighting;
             int size = Span(start);
             int kind = row[start].Kind;
+            // The helpers go where the click was shown to send them.
+            bool calls = CallsTeam(kind, size) && Preview(start, asked);
             ThawBeside(start, size);
             int gifts = 0, golds = 0;
             for (int i = start; i < start+size; i++) { gifts |= row[i].Gift; if (row[i].Gold) golds++; }
@@ -444,7 +448,7 @@ namespace Drakepg.Rules
             // Frost is best in pairs in a setup climb: from L3 a pair or a triple stops the leader's swing.
             if (FrostStuns(kind, size, lead)) StunFoe(lead, FrostStun);
             Casts[size]++;
-            if (CallsTeam(kind, size)) CallTeam(kind);
+            if (calls) CallTeam();
             CastCards(kind, size, gifts, links, golds, effects, power, pierce, count, skip);
             return true;
         }
@@ -526,9 +530,11 @@ namespace Drakepg.Rules
                     Shots.RemoveAt(i);
                     continue;
                 }
+                if (s.Only != null && !Reachable(s.Only)) s.Only = null;
                 foreach (var e in Pack)
                 {
-                    if (!Strikable(e, s.Skip, e.X, e.Airborne) || e.X > s.X || e.X < prev-12 || !s.Struck.Add(e.Id)) continue;
+                    if (s.Only != null ? e != s.Only || !e.Visible : !Strikable(e, s.Skip, e.X, e.Airborne)) continue;
+                    if (e.X > s.X || e.X < prev-12 || !s.Struck.Add(e.Id)) continue;
                     // A single (a soul's shot too) bounces off armour: no damage, nothing sticks. It still lifts and shoves.
                     bool bounce = e.Armored && s.Size == 1;
                     if (bounce) Events.Add((Effect.Bounce, e, s.Kind + (s.Caster != null ? 16 : 0)));
