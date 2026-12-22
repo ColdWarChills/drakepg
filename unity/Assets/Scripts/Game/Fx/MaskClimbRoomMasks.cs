@@ -37,7 +37,7 @@ namespace Drakepg
         // Each mask's stand (feet in design px). The three starters stand in a loose group left of the row, the three won
         // from the climbs near the tower. Kept free for later: more stands front left (about 120,690 and 470,690), front
         // right (1200,690) and back middle (480,460); the open front middle (560-800, 560-720) for two things not designed yet.
-        static readonly Vector2[] StandFeet =
+        static readonly Vector2[] PaperFeet =
         {
             new Vector2(332, 452), new Vector2(150, 522), new Vector2(286, 642),
             new Vector2(940, 480), new Vector2(1112, 562), new Vector2(962, 662),
@@ -64,18 +64,18 @@ namespace Drakepg
             StartLines();
             for (int k = 0; k < Kinds; k++)
             {
-                var s = stands[k] = new Stand { Kind = k, Feet = StandFeet[k], Scale = ScaleAt(StandFeet[k].y) };
+                var s = stands[k] = new Stand { Kind = k, Feet = StandFeet(k), Scale = ScaleAt(StandFeet(k).y) };
                 int depth = Design.Depth(s.Feet.y);
                 // The plinth and its shadow are part of the place: painted in with it, in the climb's ink.
                 var shade = Fx.Image(stage, Fx.Tex.Soft, s.Feet.x, s.Feet.y - 2, 0x000000, .55f, 1, false, -31500 + depth / 8);
-                shade.sortingLayerID = SortingLayer.NameToID("Stage");
+                shade.sortingLayerID = PlaceLayer;
                 Stretch(shade, 110 * s.Scale, 26 * s.Scale);
                 s.Shade = shade;
                 var go = new GameObject("stand " + Names[k]);
                 go.transform.SetParent(stage, false);
                 var p = go.AddComponent<SpriteRenderer>();
-                p.sprite = Plinth();
-                p.sortingLayerID = SortingLayer.NameToID("Stage");
+                p.sprite = Pedestal ?? Plinth();
+                p.sortingLayerID = PlaceLayer;
                 p.sortingOrder = -31000 + depth / 8;
                 go.transform.position = Design.World(s.Feet.x, s.Feet.y);
                 go.transform.localScale = new Vector3(s.Scale, s.Scale, 1);
@@ -177,7 +177,7 @@ namespace Drakepg
                 s.Hover = Mathf.MoveTowards(s.Hover, hot ? 1 : 0, dt * 7);
                 s.Shade.color = new Color(0, 0, 0, .55f + .3f * s.Hover);
                 float drawing = !owned ? .78f : on ? .42f : m.Arriving ? .78f * (1 - m.Ink) : 0;
-                Color lineInk = !owned || m.Arriving ? Color.Lerp(inkNow.Ink, new Color(.27f, .25f, .24f), .4f) : Design.Hex(Darks[k]);
+                Color lineInk = !owned || m.Arriving ? Color.Lerp(inkNow.Ink, new Color(.27f, .25f, .24f), .4f) : ClimbSkin.Of(k);
                 s.Line.color = new Color(lineInk.r, lineInk.g, lineInk.b, drawing * s.Shown);
                 float ls = s.Side * (1 + .06f * s.Hover) / Design.PixelsPerUnit;
                 s.Line.transform.localScale = new Vector3(ls, ls, 1);
@@ -224,7 +224,8 @@ namespace Drakepg
                 float target = owned ? (on ? RowShown : s.Shown) * m.Ink : 0;
                 m.Shown = Mathf.MoveTowards(m.Shown, target, dt * 4);
                 m.Face.color = new Color(1, 1, 1, m.Shown);
-                m.Rim.color = Design.Hex(0xfff3dc, m.Shown);
+                var rimColour = MaskClimbScreen.MaskRim;
+                m.Rim.color = new Color(rimColour.r, rimColour.g, rimColour.b, m.Shown);
                 int order = flying ? Design.Depth(720) + 200 : on ? Design.Depth(rowFeet.y + 6) + 60 + (2 - SlotOf(k)) * 3 : Design.Depth(s.Feet.y) + 10;
                 m.Rim.sortingOrder = order;
                 m.Face.sortingOrder = order + 1;

@@ -22,7 +22,8 @@ namespace Drakepg
     /// </summary>
     public sealed partial class MaskClimbRoom : GameScreen
     {
-        static readonly Color Cream = Design.Hex(0xfff4dc), Graphite = new Color(.36f, .34f, .33f);
+        static Color Cream => ClimbSkin.Sheet;
+        static Color Graphite => ClimbSkin.Quiet;
         const int Kinds = MaskClimb.Kinds;
         static ClimbProgress P => ClimbStore.Progress;
 
@@ -59,12 +60,14 @@ namespace Drakepg
                 });
                 return;
             }
+            MaskClimbScreen.PreloadPlaces(Mathf.Clamp(ClimbStore.LastSetup.Tier, 1, 3));
             // The climb's payoff pictures are drawn on a worker while the room is up, so the climb opens with them done.
             MaskClimbScreen.PreparePictures();
             ClimbMusic.Prepare();
             var last = ClimbStore.LastSetup;
             tier = Mathf.Clamp(last.Tier, 1, P.Open);
             for (int i = 0; i < 3; i++) slots[i] = last.Worn != null && i < last.Worn.Length ? last.Worn[i] : -1;
+            lead = last.Lead;
             MaskClimbScreen.RingOnScreen(out rowFeet, out wornAt, out wornSide);
             // A click on bare ground puts the card (or the place pick) away.
             var ground = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear, blocksClicks: true);
@@ -73,6 +76,7 @@ namespace Drakepg
             MakeStands();
             StandWords();
             MakeRow();
+            MakeCrowns();
             Tower();
             Corners();
             MakeGrowth();
@@ -120,7 +124,7 @@ namespace Drakepg
                 hit.RegisterCallback<PointerEnterEvent>(_ => hover = kind);
                 hit.RegisterCallback<PointerLeaveEvent>(_ => { if (hover == kind) hover = -1; });
                 Click(hit, () => OpenCard(kind));
-                var name = standNames[k] = Words(Root, s.Top.x, top - 4, Names[k], 18, Design.Hex(Darks[k]), true, .5f, 1);
+                var name = standNames[k] = Words(Root, s.Top.x, top - 4, Names[k], 18, ClimbSkin.Of(k), true, .5f, 1);
                 Fonts.Heavy(name);
             }
             MakeTags();
@@ -148,7 +152,7 @@ namespace Drakepg
                 style.transformOrigin = new TransformOrigin(Length.Percent(60), 0);
                 parent.Add(this);
                 generateVisualContent += Draw;
-                Numeral = Ui.Text(this, 24, 42, Numerals[t - 1], 26, Cream, false, .5f, .5f);
+                Numeral = Ui.Text(this, Yard ? 32 : 24, 42, Numerals[t - 1], 26, Cream, false, .5f, .5f);
                 Fonts.Title(Numeral);
                 Boss = Ui.Text(this, 122, 32, ClimbStore.BossName(t), 18, Cream, false, .5f, .5f);
                 Fonts.Title(Boss);
@@ -165,13 +169,29 @@ namespace Drakepg
             void Draw(MeshGenerationContext ctx)
             {
                 var p = ctx.painter2D;
+                if (Fill.a > 0 && Linen(ctx, new Rect(-22, 0, W + 44, H + 12), Color.Lerp(Fill, Color.white, .12f)))
+                {
+                    // The climb he is on: a gold line round its cloth.
+                    if (LineWidth <= 2) return;
+                    p.strokeColor = Line;
+                    p.lineWidth = 2.5f;
+                    p.lineJoin = LineJoin.Miter;
+                    p.BeginPath();
+                    p.MoveTo(new Vector2(12, 13)); p.LineTo(new Vector2(W - 10, 13)); p.LineTo(new Vector2(W - 10, H + 4));
+                    p.LineTo(new Vector2(W * .5f, H - 10)); p.LineTo(new Vector2(12, H + 4));
+                    p.ClosePath();
+                    p.Stroke();
+                    return;
+                }
+                // A climb not open yet: the same cloth, dark.
+                if (Fill.a <= 0 && Linen(ctx, new Rect(-22, 0, W + 44, H + 12), Design.Hex(0x39404f))) return;
                 // The pole, out to the tower's wall on the right.
                 p.strokeColor = Line.a > 0 ? new Color(Line.r, Line.g, Line.b, Mathf.Max(.5f, Line.a)) : Graphite;
                 p.lineWidth = 3;
                 p.lineCap = LineCap.Round;
                 p.BeginPath();
                 p.MoveTo(new Vector2(-6, 6));
-                p.LineTo(new Vector2(TowerLeft - x + 14, 6));
+                p.LineTo(new Vector2(Yard ? W + 6 : TowerLeft - x + 14, 6));
                 p.Stroke();
                 // The cloth, a swallowtail at the foot.
                 void Cloth()
@@ -198,9 +218,6 @@ namespace Drakepg
 
         static readonly string[] Numerals = { "I", "II", "III" };
 
-        // Climb 1 lowest, climb 3 highest, each a step nearer the tower: its three levels.
-        static readonly float[] BannerTop = { 206, 116, 26 }, BannerX = { 790, 797, 804 };
-
         void Tower()
         {
             for (int i = 0; i < 3; i++)
@@ -214,17 +231,17 @@ namespace Drakepg
             var door = Ui.Rect(Root, Door.x, Door.y, Door.width, Door.height, Color.clear);
             door.name = "room-door";
             Click(door, Climb);
-            plaqueRoot = Ui.Rect(Root, Door.center.x - 82, 297, 164, 54, Color.clear);
+            plaqueRoot = Ui.Rect(Root, Sign.x - 82, Sign.y - 27, 164, 54, Color.clear);
             plaqueRoot.name = "room-climb";
             plaque = new ClimbBox(plaqueRoot, 0, 0, 164, 54, 10);
             bool goesOn = ClimbStore.RunGoesOn;
             plaqueWord = Ui.Text(plaqueRoot, 82, 26, goesOn ? "New climb" : "Climb", goesOn ? 26 : 30, Cream, false, .5f, .5f);
             Fonts.Title(plaqueWord);
-            plaqueNote = Words(Root, Door.center.x, goesOn ? 416 : 360, "", 15, Graphite, true, .5f, 0);
+            plaqueNote = Words(Root, Sign.x, Sign.y + (goesOn ? 92 : 36), "", 15, Graphite, true, .5f, 0);
             if (goesOn)
             {
                 // The run he left at a boss: on from there, with the masks and cards it has.
-                onRoot = PaperUi.Button(Root, Door.center.x, 377, "Climb on", ClimbOn, 164, 40, 22, inkNow.Accent, inkNow.Ink, false);
+                onRoot = PaperUi.Button(Root, Sign.x, Sign.y + 53, "Climb on", ClimbOn, 164, 40, 22, inkNow.Accent, inkNow.Ink, false);
                 onRoot.name = "room-climb-on";
             }
             Click(plaqueRoot, Climb);
@@ -366,7 +383,7 @@ namespace Drakepg
         {
             if (!InputEnabled) return;
             if (WornCount != 3) { Sfx.Play("denied"); plaqueNudge = 1; return; }
-            var setup = ClimbStore.Lessoned(P.Setup(tier, (int[])slots.Clone(), DepthPicked(tier)));
+            var setup = ClimbStore.Lessoned(P.Setup(tier, (int[])slots.Clone(), DepthPicked(tier), lead));
             if (!P.Allowed(setup)) { Sfx.Play("denied"); plaqueNudge = 1; return; }
             ClimbStore.Remember(setup);
             Sfx.Play("swish");
@@ -406,9 +423,9 @@ namespace Drakepg
                     b.Set(inks.Accent, on ? inks.Ink : new Color(inks.Ink.r, inks.Ink.g, inks.Ink.b, .45f), on ? 3.5f : 1.5f, false);
                     b.Note.text = WonNote(i);
                     foreach (var l in new[] { b.Numeral, b.Boss, b.Note }) l.style.color = Cream;
-                    bannerAlpha[i] = on ? 1 : .82f;
+                    bannerAlpha[i] = on || Yard ? 1 : .82f;
                 }
-                b.style.scale = new Scale(Vector3.one * (on ? 1.06f : 1));
+                b.style.scale = new Scale(Vector3.one * (on && !Yard ? 1.06f : 1));
             }
             int missing = 3 - WornCount;
             plaqueNote.text = missing > 0 ? (missing == 1 ? "Wear 1 more mask" : $"Wear {missing} more masks") : "";
@@ -417,6 +434,7 @@ namespace Drakepg
             RefreshSteppers();
             RefreshTags();
             RefreshRow();
+            RefreshCrowns();
             if (card != null) ShowCard(shown);
         }
 
@@ -427,7 +445,7 @@ namespace Drakepg
             var ink = inkNow.Ink;
             var fill = ready ? (plaqueHover ? Color.Lerp(inkNow.Accent, Color.black, .2f) : inkNow.Accent) : new Color(Cream.r, Cream.g, Cream.b, .7f);
             plaque.Set(fill, ready ? ink : Graphite, ready ? 2.5f : 1.5f);
-            plaqueWord.style.color = ready ? Cream : new Color(Graphite.r, Graphite.g, Graphite.b, .6f);
+            plaqueWord.style.color = ready ? ClimbSkin.On(inkNow.Accent) : new Color(Graphite.r, Graphite.g, Graphite.b, .6f);
         }
 
         /// <summary>The climb whose first win gives this mask (the bought ones and the starters: 0).</summary>
@@ -452,6 +470,7 @@ namespace Drakepg
             StepMasks(dt);
             StepWords(dt);
             StepRow(dt);
+            StepCrowns(dt);
             StepCamp(dt);
             StepRoomLesson(dt);
             if (!InputEnabled) return;

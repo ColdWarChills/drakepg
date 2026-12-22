@@ -507,6 +507,9 @@ namespace Drakepg
             // The cut-paper pieces of the shots and payoffs: from the baked pack, never painted mid-fight (a first Thorn
             // triple painted its pieces for 3 s).
             WarmPieces(SlotOf(Bow) >= 0);
+            // The painted shots of the masks worn, and the places this climb still comes to.
+            foreach (int k in Run.Worn) ShotArt(k);
+            if (!PaperLook) PreloadPlaces(Run.Tier);
             // The row's ten faces and paper pieces, drawn once unseen, so a mask's first block never loads a picture.
             WarmFaces();
             // The status chips' glyphs and the brush rings.
@@ -549,7 +552,7 @@ namespace Drakepg
             float height = e.Boss ? 258 : e.Elite ? 222 : Mathf.Min(187,110*e.Mass + f.DrawnHeight*.09f);
             f.SetScale(Mathf.Min(height/f.TopY,(e.Boss?285:e.Elite?240:182)/(f.DrawnWidth*Mathf.Abs(f.transform.localScale.x))));
             // A boss and a mid boss carry a gold-edged bar.
-            var bar = Ui.Rect(bars,0,0,94,12,Ink,5,e.Boss || e.Elite ? 2 : 1,e.Boss || e.Elite ? Brass : Cream);
+            var bar = Ui.Rect(bars,0,0,94,PaperLook ? 12 : 10,PaperLook ? Ink : Design.Hex(0x0a0d13),PaperLook ? 5 : 2,e.Boss || e.Elite ? 2 : 1,e.Boss || e.Elite ? Brass : PaperLook ? Cream : Design.Hex(0x05070b,.9f));
             var shadow = f.ArtRoot.Find("shadow");
             if (shadow != null)
             {
@@ -559,7 +562,7 @@ namespace Drakepg
                 if (shade != null) shade.color = new Color(0,0,0,.72f);
             }
             var made = new Actor { Fig=f, Meter=bar, Shadow=shadow, PreviousX=e.X,
-                Life=Ui.Rect(bar,2,2,88,6,Design.Hex(0xf3795e),3),
+                Life=Ui.Rect(bar,2,2,88,PaperLook ? 6 : 4,Design.Hex(PaperLook ? 0xf3795e : 0xe8593c),PaperLook ? 3 : 1),
                 Status=Ui.Text(bar,46,-19,"",19,Cream,true,.5f,.5f,130,true,TextAnchor.MiddleCenter) };
             made.Chip = MakeChips(bar);
             PaperShadow(made);

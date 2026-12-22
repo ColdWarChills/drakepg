@@ -42,9 +42,9 @@ namespace Drakepg
         /// <summary>RefreshRow: slot i shows the big block in place of a mask's piece (or shows its piece again).</summary>
         void PaintBig(int i, bool big, bool hot)
         {
-            Show(pieces[i], PaperLook && !big);
-            Show(faces[i], PaperLook && !big);
-            Show(cards[i], !PaperLook && !big);
+            Show(pieces[i], !big);
+            Show(faces[i], !big);
+            Show(cards[i], false);
             if (!big) return;
             var tile = tiles[i];
             tile.style.backgroundColor = Color.clear;
@@ -157,7 +157,12 @@ namespace Drakepg
     /// it. The gauge is the same shape, small and pale, with a gold one filling it.</summary>
     internal sealed class BigBlock : VisualElement
     {
-        static readonly Color Paper = Design.Hex(0xf2b51c), Pale = Design.Hex(0xe6d3a4), Ink = Design.Hex(0x4a2d00), Cream = Design.Hex(0xfff4dc);
+        static bool Dark => !ClimbSkin.Paper;
+        // Cut paper; or, in the painted look, a gold plate with dark sockets and a dark gauge with a gold edge.
+        static Color Paper => Design.Hex(Dark ? 0xb8801c : 0xf2b51c);
+        static Color Pale => Design.Hex(Dark ? 0x121723 : 0xe6d3a4);
+        static Color Ink => Design.Hex(Dark ? 0x1d1204 : 0x4a2d00);
+        static Color Cream => Design.Hex(Dark ? 0x191209 : 0xfff4dc);
         readonly bool faces;
         bool gold, hot;
         public bool Gold { set { if (gold != value) { gold = value; MarkDirtyRepaint(); } } }
@@ -202,7 +207,22 @@ namespace Drakepg
             Shape(0);
             p.fillColor = gold ? Paper : Pale;
             p.Fill();
-            p.strokeColor = gold ? Ink : new Color(Ink.r, Ink.g, Ink.b, .55f);
+            if (Dark && gold)
+            {
+                // Two steps of light on the gold, and a bright line inside its edge.
+                Shape(w * .035f);
+                p.fillColor = Design.Hex(0xd99f2b);
+                p.Fill();
+                Shape(w * .075f);
+                p.fillColor = Design.Hex(0xe9b544);
+                p.Fill();
+                Shape(w * .035f);
+                p.strokeColor = Design.Hex(0xffe7a3, .8f);
+                p.lineWidth = Mathf.Max(1, w * .012f);
+                p.Stroke();
+                Shape(0);
+            }
+            p.strokeColor = Dark ? hot ? Design.Hex(0xfff0c0) : gold ? Ink : Design.Hex(0x8a6a2c) : gold ? Ink : new Color(Ink.r, Ink.g, Ink.b, .55f);
             p.lineWidth = faces ? hot ? 5 : 3.4f : 2;
             p.Stroke();
             if (!faces) return;
@@ -213,7 +233,7 @@ namespace Drakepg
                 p.Arc(new Vector2(x, y), d, 0, 360);
                 p.fillColor = Cream;
                 p.Fill();
-                p.strokeColor = new Color(Ink.r, Ink.g, Ink.b, .7f);
+                p.strokeColor = Dark ? Design.Hex(0xffe08a) : new Color(Ink.r, Ink.g, Ink.b, .7f);
                 p.lineWidth = 1.6f;
                 p.Stroke();
             }

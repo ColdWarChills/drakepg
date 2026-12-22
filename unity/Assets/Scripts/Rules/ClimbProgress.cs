@@ -23,6 +23,11 @@ namespace Drakepg.Rules
         public int[] Hero = new int[ClimbGrowth.Things];
         // Per tier, the deepest depth won (0 = never won).
         public int[] Deep = new int[3];
+        // The leaders (ClimbLeads): per mask id, how much of its deed is done over all climbs; the masks whose way is earned;
+        // runs' third bosses beaten with it leading; the deepest depth won so.
+        public int[] Deeds = new int[MaskClimb.Kinds];
+        public List<int> Leads = new List<int>();
+        public int[] LeadWins = new int[MaskClimb.Kinds], LeadDeep = new int[MaskClimb.Kinds];
         // The ending was seen: set when its panel is pressed through (SawEnding), for good (false in a file from before it).
         public bool Ended;
 
@@ -38,7 +43,49 @@ namespace Drakepg.Rules
             if (setup == null || setup.Tier < 1 || setup.Tier > Open || setup.Worn == null || setup.Worn.Length != 3) return false;
             if (setup.Depth < 1 || setup.Depth > MaxDepth(setup.Tier)) return false;
             var w = setup.Worn;
+            if (setup.Lead >= 0 && (!CanLead(setup.Lead) || Array.IndexOf(w, setup.Lead) < 0)) return false;
             return w[0] != w[1] && w[0] != w[2] && w[1] != w[2] && Owns(w[0]) && Owns(w[1]) && Owns(w[2]);
+        }
+
+        // --- Leaders ---
+        /// <summary>The mask's way is earned: it may lead a run.</summary>
+        public bool CanLead(int kind) => Leads != null && Leads.Contains(kind);
+        /// <summary>How far its deed is (0 to 1).</summary>
+        public float DeedShare(int kind) => CanLead(kind) ? 1 : Deeds == null || kind >= Deeds.Length ? 0 : Math.Min(1, Deeds[kind] / (float)ClimbLeads.DeedAt[kind]);
+
+        /// <summary>A mask's deeds with what this climb did since they were last counted.</summary>
+        public int DeedsNow(MaskClimb climb, int kind) => Deeds[kind] + climb.Deeds[kind] - climb.DeedsKept[kind];
+
+        /// <summary>Counts what a climb did toward its masks' ways since the last time: at the moment a way is earned, after
+        /// each floor and when the climb is left, so nothing done is ever lost.</summary>
+        public void KeepDeeds(MaskClimb climb)
+        {
+            if (climb == null || climb.Setup == null || climb.DeedsCounted) return;
+            if (climb.DeedsWere == null)
+            {
+                climb.DeedsWere = new float[3];
+                for (int i = 0; i < 3; i++) climb.DeedsWere[i] = DeedShare(climb.Worn[i]);
+            }
+            foreach (int k in climb.Worn)
+            {
+                int now = DeedsNow(climb, k);
+                climb.DeedsKept[k] = climb.Deeds[k];
+                if (CanLead(k)) continue;
+                Deeds[k] = Math.Min(ClimbLeads.DeedAt[k], now);
+                if (Deeds[k] < ClimbLeads.DeedAt[k]) continue;
+                Leads.Add(k);
+                climb.WaysEarned.Add(k);
+            }
+        }
+
+        /// <summary>The end of a climb (won, lost or given up), once: what its deeds came to, for the end panel.</summary>
+        public void CountDeeds(MaskClimb climb, ClimbReward reward)
+        {
+            if (climb == null || climb.Setup == null || climb.DeedsCounted) return;
+            KeepDeeds(climb);
+            climb.DeedsCounted = true;
+            reward.DeedsWere = climb.DeedsWere;
+            if (climb.WaysEarned.Count > 0) reward.Leads = new List<int>(climb.WaysEarned);
         }
 
         /// <summary>The deepest depth that climb can be started at now.</summary>
@@ -46,11 +93,11 @@ namespace Drakepg.Rules
         int DeepOf(int tier) => Deep != null && Deep.Length >= tier ? Deep[tier - 1] : 0;
 
         /// <summary>The only place a climb's setup is built from what is kept: the masks' mastery and the hero's steps.</summary>
-        public ClimbSetup Setup(int tier, int[] worn, int depth = 1) => new ClimbSetup
+        public ClimbSetup Setup(int tier, int[] worn, int depth = 1, int lead = -1) => new ClimbSetup
         {
             Tier = tier, Worn = worn != null ? (int[])worn.Clone() : null, Depth = Math.Max(1, depth),
             Mastery = Mastery != null ? (int[])Mastery.Clone() : null, Hero = Hero != null ? (int[])Hero.Clone() : null,
-            Locked = LockedCards
+            Locked = LockedCards, Lead = CanLead(lead) && worn != null && Array.IndexOf(worn, lead) >= 0 ? lead : -1
         };
 
         // Masks worn in a climb that ended, one bit a mask: what he owns and never tried is offered after a loss.
@@ -147,8 +194,14 @@ namespace Drakepg.Rules
                         (Cards ??= new List<int>()).Add((int)c);
                         (reward.Cards ??= new List<RowCard>()).Add(c);
                     }
+            CountDeeds(climb, reward);
             if (!won) return reward;
             reward.Won = true;
+            if (climb.Lead >= 0)
+            {
+                if (climb.Tier == 3) LeadWins[climb.Lead]++;
+                LeadDeep[climb.Lead] = Math.Max(LeadDeep[climb.Lead], depth);
+            }
             reward.Time = climb.ClimbTime;
             reward.FirstWin = Wins[t] == 0;
             if (firstAtDepth)
@@ -196,6 +249,7 @@ namespace Drakepg.Rules
         {
             Open = 3;
             for (int k = 0; k < MaskClimb.Kinds; k++) if (!Owns(k)) Owned.Add(k);
+            for (int k = 0; k < MaskClimb.Kinds; k++) if (!CanLead(k)) { Leads.Add(k); Deeds[k] = ClimbLeads.DeedAt[k]; }
             Ink += TestInk;
             Earned += TestInk;
         }
@@ -233,6 +287,9 @@ namespace Drakepg.Rules
         public int Mask = -1, Opened, Ink;
         // Row cards found by this climb (null: none), dealt from the next run on.
         public List<RowCard> Cards;
+        // Masks whose way to lead this climb earned (null: none), and each worn mask's deed share before it.
+        public List<int> Leads;
+        public float[] DeedsWere;
         public bool Any => Mask >= 0 || Opened > 0;
     }
 }

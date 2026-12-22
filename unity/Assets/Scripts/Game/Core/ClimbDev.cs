@@ -17,6 +17,9 @@ namespace Drakepg
             Has("-dev");
 #endif
 
+        /// <summary>The switches' buttons on the fight's screen (F10); the keys work either way.</summary>
+        public static bool Buttons;
+
         /// <summary>The start option is on the command line.</summary>
         public static bool Has(string name) => Array.IndexOf(args, name) >= 0;
 

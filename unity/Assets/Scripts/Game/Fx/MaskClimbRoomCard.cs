@@ -46,7 +46,7 @@ namespace Drakepg
                     {
                         bool mine = 2 - i == at;
                         var pip = new ClimbBox(tag, -21 + i * 14 - 4.5f, -4.5f, 9, 9, 4.5f);
-                        var dark = Design.Hex(Darks[k]);
+                        var dark = ClimbSkin.Of(k);
                         pip.Set(mine ? dark : new Color(Cream.r, Cream.g, Cream.b, .8f), mine ? dark : new Color(dark.r, dark.g, dark.b, .6f), 1.5f);
                     }
                 }
@@ -65,7 +65,7 @@ namespace Drakepg
                     // They all cost the same: with too little ink one price says it for all.
                     if (price <= 0 || priced && P.Ink < price) continue;
                     priced = true;
-                    var b = PriceButton(tag, -40, -13, 80, 26, price, Design.Hex(Darks[k]), null, "room-tag-" + k, () => ClimbStore.BuyMask(kind));
+                    var b = PriceButton(tag, -40, -13, 80, 26, price, ClimbSkin.Of(k), null, "room-tag-" + k, () => ClimbStore.BuyMask(kind));
                     Tooltip.Attach(b, "Buy " + Names[k], P.Ink >= price ? "" : $"{price - P.Ink} more ink");
                 }
             }
@@ -153,12 +153,13 @@ namespace Drakepg
             bool owned = P.Owns(kind), on = Worn(kind);
             int price = P.MaskPrice(kind), prize = PrizeTier(kind);
             var ink = inkNow.Ink;
-            var dark = Design.Hex(Darks[kind]);
+            var dark = ClimbSkin.Of(kind);
             const float W = 340, Pad = 18;
             string effect = FirstClause(ClimbBook.LevelWords[kind, 0]);
             float answerY = 92 + 18 + 8;
             float groupsY = answerY + 18 + 12;
-            float masteryY = groupsY + 64;
+            float wayY = groupsY + 64;
+            float masteryY = wayY + WayRow + 4;
             float actionY = masteryY + (owned ? 62 : 0);
             float h = actionY + (owned || price > 0 || prize > 0 ? 54 : 8);
             Vector2 at = on ? wornAt[SlotOf(kind)] : stands[kind].Top;
@@ -201,6 +202,7 @@ namespace Drakepg
             var answer = Ui.Text(card, Pad + 46, answerY, ClimbBook.AnswerWords(kind), 14, dark, true, 0, 0);
             Tooltip.Attach(answer, "Team strike", "When another mask casts a piece with a gold edge, " + Names[kind] + " " + ClimbBook.AnswerWords(kind) + ".");
             Groups(card, kind, Pad, groupsY, W - 2 * Pad, owned);
+            WayOn(card, kind, Pad, wayY, W - 2 * Pad);
             if (owned) MasteryRow(card, kind, Pad, masteryY, W - 2 * Pad);
             // The one button.
             if (!owned && price > 0)
@@ -234,7 +236,7 @@ namespace Drakepg
         void Groups(VisualElement card, int kind, float x, float y, float w, bool owned)
         {
             int best = MaskClimb.BestOf[kind];
-            var dark = Design.Hex(Darks[kind]);
+            var dark = ClimbSkin.Of(kind);
             var tint = Design.Hex(Tints[kind]);
             var ink = inkNow.Ink;
             float gap = 8, cw = (w - gap * 2) / 3, ch = 52;
@@ -279,7 +281,7 @@ namespace Drakepg
         {
             int steps = P.Mastery[kind];
             var ink = inkNow.Ink;
-            var dark = Design.Hex(Darks[kind]);
+            var dark = ClimbSkin.Of(kind);
             Ui.Rect(card, x, y, w, 1.5f, new Color(ink.r, ink.g, ink.b, .2f));
             for (int s = 0; s < ClimbGrowth.Steps; s++)
             {

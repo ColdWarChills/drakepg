@@ -30,13 +30,11 @@ namespace Drakepg.Rules
         // --- Mastery: three steps per owned mask ---
         public const int Steps = 3;
         public static readonly int[] MasteryPrice = { 60, 140, 280 };
-        // Step 2: more health on that mask (Stone half again).
-        public const int Tougher = 10;
-        public static int ExtraHealth(int kind) => kind == MaskClimb.Stone ? Tougher * 3 / 2 : Tougher;
+        // Step 2 (2026-12-22, was +10 health): a pair of it opens every floor (MaskClimb.OpenPairs).
         public static string MasteryWords(int kind, int step) => step switch
         {
             0 => "Starts every climb at Lv 2.",
-            1 => $"+{ExtraHealth(kind)} health.",
+            1 => "Every floor opens with a pair of it.",
             _ => ClimbBook.Signature[kind]
         };
 

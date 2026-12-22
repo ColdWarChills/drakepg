@@ -16,7 +16,7 @@ namespace Drakepg
         /// <summary>Where an arrow points (its words sit at its tail, upright).</summary>
         public enum Dir { Down, Up, Right }
         public const float W = 240, H = 112;
-        static readonly Color Cream = Design.Hex(0xfff4dc);
+        static Color Cream => ClimbSkin.Paper ? Design.Hex(0xfff4dc) : ClimbSkin.Sheet;
 
         readonly Sign sign;
         readonly Label words;
@@ -48,7 +48,8 @@ namespace Drakepg
             // On a paper tag, so they read on top of a monster too.
             words.style.backgroundColor = new Color(Cream.r, Cream.g, Cream.b, .94f);
             words.style.paddingLeft = words.style.paddingRight = 8;
-            words.style.borderTopLeftRadius = words.style.borderTopRightRadius = words.style.borderBottomLeftRadius = words.style.borderBottomRightRadius = 7;
+            words.style.borderTopLeftRadius = words.style.borderTopRightRadius = words.style.borderBottomLeftRadius = words.style.borderBottomRightRadius = ClimbSkin.Paper ? 7 : 3;
+            if (!ClimbSkin.Paper) Ui.Border(words, 1.2f, new Color(accent.r, accent.g, accent.b, .7f));
             style.display = DisplayStyle.None;
             style.opacity = 0;
         }

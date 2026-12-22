@@ -203,7 +203,7 @@ def _pose_base(key: str) -> Path | None:
 
 def process_scene_part(src: Path, key: str) -> Path:
     """Room layers and parts (`scene_*`, scripts/room_parts.py): made at 2x their game size, kept at that size. A
-    transparent one is trimmed to what's drawn; an opaque one (a sky) is kept whole. A `*_wheel` turns around its
+    transparent one is trimmed to what's drawn; an opaque one (a sky, a block's painting `ui_block_*`) is kept whole. A `*_wheel` turns around its
     middle in the game, so it is put on a square canvas centred on its hub (the centre of its drawn mass)."""
     source = Image.open(src)
     alpha = _real_alpha(source)
@@ -392,7 +392,7 @@ def main() -> None:
         for old in [*OUT.glob(f"{key}.*"), *OUT.glob(f"{key}@*")]:
             old.unlink()
         out = (process_background(src, key, max_res) if key.startswith("bg_") else
-               process_scene_part(src, key) if key.startswith("scene_") else process_sprite(src, key, max_res))
+               process_scene_part(src, key) if key.startswith(("scene_", "ui_block_")) else process_sprite(src, key, max_res))
         with Image.open(out) as done:
             print(f"  -> {out.relative_to(ROOT)} ({done.width}x{done.height}, {out.stat().st_size // 1024} KB)")
 

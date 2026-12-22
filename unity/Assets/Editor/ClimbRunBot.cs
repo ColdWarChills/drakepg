@@ -82,13 +82,13 @@ namespace Drakepg.EditorTools
 
         /// <summary>A run from the first climb for up to `acts` climbs, cards and doors taken at random. `force` is a row card
         /// (or -1) every run starts with, to weigh the cards one by one.</summary>
-        public static Runs PlayRuns(Hand hand, int[] worn, int seeds, int acts = 3, float pace = .6f, double turns = .33, int force = -1, int depth = 1, int from = 1)
+        public static Runs PlayRuns(Hand hand, int[] worn, int seeds, int acts = 3, float pace = .6f, double turns = .33, int force = -1, int depth = 1, int from = 1, int lead = -1)
         {
             var t = new Runs { Count = seeds };
             for (int seed = from; seed < from + seeds; seed++)
             {
                 var rng = new Random(seed * 7919 + 17);
-                var setup = new ClimbSetup { Tier = 1, Worn = (int[])worn.Clone(), Depth = depth, Run = true };
+                var setup = new ClimbSetup { Tier = 1, Worn = (int[])worn.Clone(), Depth = depth, Run = true, Lead = lead };
                 if (force >= 0) { setup.Kept = new ClimbKept(); setup.Kept.Cards[force] = 1; }
                 MaskClimb c = null;
                 int won = 0;
@@ -160,6 +160,47 @@ namespace Drakepg.EditorTools
             return met;
         }
 
+        /// <summary>When each mask's way to lead is earned (2026-12-22): a new progress file played run after run, always
+        /// with the masks whose way is still open (the cheapest mask bought as soon as the ink is there) and the way earned
+        /// last leading. The minute each was earned by mask id (-1: not within `hours`); play time as in FirstMet. `deeds`,
+        /// when given, sums each mask's deeds a climb it was worn in: [k, 0] the deeds, [k, 1] the climbs.</summary>
+        public static double[] Earned(Hand hand, int seed, float hours, float pace, double[,] deeds = null)
+        {
+            var at = new double[MaskClimb.Kinds];
+            for (int i = 0; i < at.Length; i++) at[i] = -1;
+            var rng = new Random(seed * 7919 + 17);
+            var p = new ClimbProgress();
+            double clock = 0;
+            for (int run = 0; clock < hours * 3600 && p.Leads.Count < MaskClimb.Kinds; run++)
+            {
+                foreach (int k in ClimbGrowth.Buyable) if (!p.Owns(k) && p.BuyMask(k)) break;
+                var worn = new List<int>();
+                int lead = p.Leads.Count > 0 ? p.Leads[p.Leads.Count - 1] : -1;
+                foreach (int k in p.Owned) if (worn.Count < 3 && !p.CanLead(k)) worn.Add(k);
+                if (worn.Count > 2 && lead >= 0) worn.RemoveAt(2);
+                if (lead >= 0) worn.Add(lead);
+                foreach (int k in p.Owned) if (worn.Count < 3 && !worn.Contains(k)) worn.Add(k);
+                var setup = p.Setup(1, worn.ToArray(), p.Deep[2] > 0 ? p.MaxDepth(1) : 1, lead);
+                setup.Run = true;
+                for (int act = 0; act < 40 && clock < hours * 3600; act++)
+                {
+                    var c = new MaskClimb(seed * 1009 + run * 41 + act, setup) { TwoSided = true };
+                    Climb(c, hand, rng, pace, .33);
+                    clock += c.ClimbTime + 5 * 8;
+                    if (deeds != null) lock (deeds) foreach (int k in c.Worn) { deeds[k, 0] += c.Deeds[k]; deeds[k, 1]++; }
+                    var reward = p.Finish(c);
+                    if (reward.Leads != null) foreach (int k in reward.Leads) at[k] = clock / 60;
+                    if (c.State != MaskClimb.Phase.Won) break;
+                    c.DealSpoils();
+                    while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
+                    setup = c.After();
+                    setup.Locked = p.LockedCards;
+                }
+                clock += 25;
+            }
+            return at;
+        }
+
         // A card at random, then a door at random.
         static void ChooseAny(MaskClimb c, Random rng)
         {
@@ -215,11 +256,13 @@ namespace Drakepg.EditorTools
                 {
                     int saved = keep ? Biggest(c, c.BigSlot) : -1;
                     if (saved >= 0 && c.Span(saved) < c.SmashSize) saved = -1;
+                    if (c.MovesLeft > 0 && hand != Hand.Masher && Sort(c)) { next = c.Time + pace * .45f; c.Advance(1f / 150, false); continue; }
                     int p = NextCast(c, hand, saved, rng);
                     if (p >= 0 && c.Play(p)) next = c.Time + Gap();
                     // Nothing worth it: looks again in a moment.
                     else if (p < 0) next = c.Time + .1f;
                 }
+                CountIdle(c);
                 c.Advance(1f / 150, false);
                 c.Events.Clear();
             }
@@ -230,12 +273,32 @@ namespace Drakepg.EditorTools
             hand == Hand.Any ? Whatever(c, saved, rng) :
             hand == Hand.Holder ? Hold(c, saved) : hand == Hand.Lights ? Lit(c, saved) : Think(c, saved);
 
+        // Storm leading: a lone block goes to another piece of its mask that has room. False: nothing worth moving.
+        static bool Sort(MaskClimb c) => NextMove(c, out int from, out int to) && c.MoveBlock(from, to);
+
+        public static bool NextMove(MaskClimb c, out int from, out int to)
+        {
+            from = to = -1;
+            for (int i = 0; i < c.Row.Count; i += c.Span(i))
+            {
+                if (c.Row[i].Big || c.Row[i].Ice > 0 || c.Span(i) != 1) continue;
+                for (int k = 0; k < c.Row.Count; k += c.Span(k))
+                {
+                    if (k == i || c.Row[k].Kind != c.Row[i].Kind || c.Row[k].Big || c.Row[k].Ice > 0 || c.Span(k) >= 3) continue;
+                    from = i;
+                    to = k > i ? k - 1 : k + c.Span(k);
+                    return true;
+                }
+            }
+            return false;
+        }
+
         // Any: a piece at random, the bigger the likelier (a careless person, not a machine).
         static int Whatever(MaskClimb c, int saved, Random rng)
         {
             int all = 0;
             // The big block draws the eye like a triple.
-            int Pull(int k) => c.Row[k].Big ? Seen(c) > 0 ? 9 : 0 : c.Span(k) * c.Span(k);
+            int Pull(int k) => c.Row[k].Big ? Seen(c) > 0 ? 9 : 0 : c.SizeAt(k) * c.SizeAt(k);
             for (int k = 0; k < c.Row.Count; k += c.Span(k)) if (c.Row[k].Ice <= 0 && k != saved) all += Pull(k);
             if (all == 0) return -1;
             int at = rng.Next(all);
@@ -256,7 +319,7 @@ namespace Drakepg.EditorTools
             for (int k = 0; k < c.Row.Count; k += c.Span(k))
             {
                 if (c.Row[k].Ice > 0 || k == saved) continue;
-                int n = c.Span(k);
+                int n = c.SizeAt(k);
                 // The big block is the best piece there is, once somebody is near enough to be worth it.
                 if (c.Row[k].Big) n = Seen(c) > 0 ? 9 : 0;
                 if (n > best) { best = n; p = k; }
@@ -284,17 +347,49 @@ namespace Drakepg.EditorTools
             for (int k = 0; k < c.Row.Count; k += c.Span(k))
             {
                 if (c.Row[k].Ice > 0 || k == saved || c.Row[k].Big) continue;
-                int n = c.Span(k), kind = c.Row[k].Kind;
+                int n = c.SizeAt(k), kind = c.Row[k].Kind;
                 float v = n >= MaskClimb.BestOf[kind] ? 3 + n : c.Bridges(k, n) ? 4 : Pressed(c) ? n * .5f : 0;
+                v = Led(c, k, n, v);
                 if (c.LinksOf(k, n) > 0) v += 2;
                 if (v > best) { best = v; p = k; }
             }
             return p;
         }
 
+        // How much of a fight there is nothing to click (no block, or every block frozen), over all runs since the last reset.
+        public static long IdleTicks, FightTicks;
+        static void CountIdle(MaskClimb c)
+        {
+            if (!c.CanPlay || c.Break > 0) return;
+            System.Threading.Interlocked.Increment(ref FightTicks);
+            for (int i = 0; i < c.Row.Count; i++) if (c.Row[i].Ice <= 0) return;
+            System.Threading.Interlocked.Increment(ref IdleTicks);
+        }
+
+        // How many blocks the careful hands let the row fill to before they light Fire's fuse, and the piece they freeze.
+        public static int FuseAt = 3, KeepAt = 2;
+
+        // What a leader makes of a choice, for the two careful hands.
+        static float Led(MaskClimb c, int k, int n, float v)
+        {
+            int kind = c.Row[k].Kind;
+            switch (c.Lead)
+            {
+                case MaskClimb.Bow: return n < 4 && n > 1 && !Pressed(c) && !c.Bridges(k, n) ? v * .3f : v * c.LeadTimes(k, n);
+                // Lights the row where most of it burns, once there is something to burn.
+                case MaskClimb.Fire: return c.Fusing ? 0 : c.Row.Count >= FuseAt ? 3 + c.Row.Count - k : 0;
+                // The beat wants quick, different casts, whatever their size.
+                case MaskClimb.Ram: return kind != c.LastCast ? 4 + n + v : 0;
+                case MaskClimb.Frost: return n >= KeepAt || n == 2 && c.Row.Count >= 8 ? 6 + n * c.LeadTimes(k, n) : n == 2 ? 0 : 1 + Math.Min(3, v * .5f) + (k > 0 && c.Row[k - 1].Kept || k + 1 < c.Row.Count && c.Row[k + 1].Kept ? 2 : 0);
+                // The three on guard stays while there is anything else to cast.
+                case MaskClimb.Shell: return k == c.GuardAt && c.Row.Count < 9 ? 0 : v + (c.GuardAt < 0 && n < 3 && Pressed(c) ? .1f : 0);
+                default: return v;
+            }
+        }
+
         // --- The planner: the row as kinds and marks, three casts deep ---
-        static readonly float[][] Size = { new[] { 1, 1.25f, 1.5f, 1.8f }, new[] { 1, 3.4f, 3.65f, 4 }, new[] { 1, 2, 4.2f, 5.8f } };
-        static float Worth(int kind, int n, int links) => 22 * Size[MaskClimb.BestOf[kind] - 1][Math.Min(4, n) - 1] * MaskClimb.ChainTimes(links) * (1 + .25f * (n + links - 1));
+        static readonly float[][] Size = { new[] { 1, 1.25f, 1.5f, 1.8f, 2.1f }, new[] { 1, 3.4f, 3.65f, 5.6f, 7 }, new[] { 1, 2, 4.2f, 6.4f, 8.8f } };
+        static float Worth(int kind, int n, int links) => 22 * Size[MaskClimb.BestOf[kind] - 1][Math.Min(5, n) - 1] * MaskClimb.ChainTimes(links) * (1 + .25f * (n + links - 1));
 
         static int Think(MaskClimb c, int saved)
         {
@@ -315,6 +410,7 @@ namespace Drakepg.EditorTools
                     // A weak cast now is worth it only when the row must move or when it opens a line.
                     // Otherwise it waits for the piece's best size, as the holder does.
                     if (!Pressed(c) && n < MaskClimb.BestOf[kinds[k]] && !c.Bridges(k, n) && c.LinksOf(k, n) == 0) v = 0;
+                    v = Led(c, k, n, v);
                     if (v > bestValue) { bestValue = v; bestAt = k; }
                 }
                 k += n;

@@ -41,7 +41,7 @@ namespace Drakepg
             times = Ui.Text(this, 0, 0, "", 34, RowCardArt.Chain, true, .5f, .5f);
             Fonts.Heavy(times);
             times.style.unityTextOutlineWidth = .3f;
-            times.style.unityTextOutlineColor = Design.Hex(0xfff4dc);
+            times.style.unityTextOutlineColor = ClimbSkin.Sheet;
         }
 
         void Add(int kind, float x)
@@ -50,7 +50,7 @@ namespace Drakepg
             b.Box.usageHints = UsageHints.DynamicTransform;
             b.Box.pickingMode = PickingMode.Ignore;
             b.Piece = new PaperPiece(b.Box, 0, 0, W, H, kind);
-            new ClimbMask(b.Box, W * .5f, H * .5f, 43, kind);
+            new ClimbMask(b.Box, W * .5f, H * .5f, 43, kind) { OnBlock = !ClimbSkin.Paper };
             row.Add(b);
         }
 

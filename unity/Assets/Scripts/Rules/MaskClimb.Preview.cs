@@ -124,11 +124,28 @@ namespace Drakepg.Rules
         {
             into.Clear();
             if (!CanPlay || index < 0 || index >= row.Count) return false;
-            int start = 0;
-            while (start + Span(start) <= index) start += Span(start);
+            int start = StartOf(index), size = Span(start);
             if (row[start].Ice > 0) return false;
             if (row[start].Big) { ShowBig(into, start); return true; }
-            int size = Span(start), kind = row[start].Kind, gifts = 0;
+            // The row as the click will leave it for the cast (Fang pulls its piece together, ice beside it breaks), then
+            // back as it stands.
+            asIs.Clear();
+            asIs.AddRange(row);
+            if (Lead == Fang) { start = Gather(index); size = reached.Count; }
+            MeltBeside(start, size);
+            ThawKept(start, size, false);
+            PreviewNow(start, size, into);
+            row.Clear();
+            row.AddRange(asIs);
+            return true;
+        }
+        readonly System.Collections.Generic.List<Tile> asIs = new System.Collections.Generic.List<Tile>();
+
+        // The piece of `size` blocks from slot `start`, in the row as it stands.
+        void PreviewNow(int start, int size, CastPreview into)
+        {
+            into.Clear();
+            int kind = row[start].Kind, gifts = 0;
             for (int i = start; i < start + size; i++) gifts |= row[i].Gift;
             Shape(kind, size, gifts, LinksOf(start, size), Boost(start, size), out int effects, out int power, out int pierce, out int count);
             size = Math.Min(3, size);
@@ -154,14 +171,13 @@ namespace Drakepg.Rules
                 into.Marks[0] = CastPreview.Mark.Smash | (into.ChillSeconds > 0 ? CastPreview.Mark.Chill : 0);
                 into.Count = 1;
                 PlanHelpers(into, power, count);
-                return true;
+                return;
             }
             into.Launcher = size == 1 && Launches(kind);
             var skip = SkipFor(lead);
             into.Passed = skip;
             Fly(into, kind, size, power, pierce, skip, lead);
             PlanHelpers(into, power, count);
-            return true;
         }
 
         // The bolts of this cast as Bolts strikes them, on the health the preview counts with.

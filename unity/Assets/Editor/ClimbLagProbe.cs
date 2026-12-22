@@ -31,7 +31,6 @@ namespace Drakepg.EditorTools
 
         static MaskClimbScreen NewClimb(int tier, int seed)
         {
-            MaskClimbScreen.PaperLook = true;
             ClimbSetup setup = null;
             if (tier > 0)
             {
@@ -57,7 +56,7 @@ namespace Drakepg.EditorTools
             var renderCost = new Dictionary<string, float>();
             int slowFrames = 0;
             var wait = new WaitForEndOfFrame();
-            var bot = typeof(MaskClimbDrive).GetMethod("Bot", BindingFlags.NonPublic | BindingFlags.Static);
+            var bot = typeof(MaskClimbDrive).GetMethod("BotStep", BindingFlags.NonPublic | BindingFlags.Static);
             var cast = typeof(MaskClimbScreen).GetMethod("Cast", BindingFlags.NonPublic | BindingFlags.Instance);
             var notes = new Queue<string>();
             int seed = 12;
@@ -110,7 +109,7 @@ namespace Drakepg.EditorTools
                     {
                         args[0] = screen; args[1] = c; args[2] = next;
                         int before = c.Shots.Count;
-                        try { bot.Invoke(null, args); } catch (Exception e) { report.AppendLine("bot: " + e.InnerException?.Message); }
+                        try { bot.Invoke(null, args); } catch (Exception e) { report.AppendLine("bot: " + (e.InnerException ?? e).Message); }
                         next = (float)args[2];
                         string note = null;
                         if (c.Shots.Count > before) note = "bot cast size " + c.Shots[c.Shots.Count - 1].Size + " kind " + c.Shots[c.Shots.Count - 1].Kind;

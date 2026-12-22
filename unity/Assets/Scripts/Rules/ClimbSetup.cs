@@ -19,7 +19,7 @@ namespace Drakepg.Rules
         // What grows between climbs (ClimbProgress.Setup fills them). At their defaults the climb is today's.
         // Depth 1 is the climb as it is; each depth more is tougher, and from 2 floor 1 has a twist too.
         public int Depth = 1;
-        // Per mask id, mastery steps taken (0 to 3): 1 starts it at level 2, 2 gives it more health, 3 its own line.
+        // Per mask id, mastery steps taken (0 to 3): 1 starts it at level 2, 2 opens every floor with a pair of it, 3 its own line.
         public int[] Mastery;
         // The hero's steps (0 to 3 each), by ClimbGrowth.Slow, Sturdy, Mending, Picks.
         public int[] Hero;
@@ -34,6 +34,8 @@ namespace Drakepg.Rules
         public ClimbKept Kept;
         // Row cards not found yet by this player (bit = RowCard): never dealt.
         public int Locked;
+        // The worn mask that leads, in its own way (MaskClimb.Lead.cs); -1 for none.
+        public int Lead = -1;
     }
 
     public static class ClimbBook

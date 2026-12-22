@@ -39,7 +39,7 @@ namespace Drakepg
             if (settled && NeverClimbed && card == null && WornCount == 3)
             {
                 words = "";
-                at = new Vector2(Door.center.x, 297 - 6);
+                at = new Vector2(Sign.x, Sign.y - 33);
             }
             else if (settled && !ClimbStore.Learned(ClimbLesson.Ink) && HasInk && FirstBuy is var buy && buy.Price > 0 && buy.Thing < 0)
             {

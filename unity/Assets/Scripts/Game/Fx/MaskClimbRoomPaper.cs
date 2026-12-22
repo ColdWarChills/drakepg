@@ -24,8 +24,7 @@ namespace Drakepg
         static Sprite placeSprite;
         internal static Task<Color32[]> placeJob;
 
-        /// <summary>The tower's door and the square's back edge, in design px (TownX/TownY applied to the picture).</summary>
-        static readonly Rect Door = new Rect(1086, 163, 80, 132);
+        // The square's back edge and the tower's sides, in design px (TownX/TownY applied to the picture).
         const float WallFoot = 345, TowerLeft = 1010, TowerRight = 1254;
 
         internal static void StartPlace()
@@ -224,6 +223,14 @@ namespace Drakepg
             place.sortingLayerID = SortingLayer.NameToID("Stage");
             place.sortingOrder = -32000;
             place.transform.position = Design.World(640, 360, 5);
+            MaskClimbScreen.PaperBits(out dot, out scrap, out feather);
+            inkNow = inkFrom = inkTo = MaskClimbScreen.InksOf(tier);
+            if (Yard)
+            {
+                MakeYard();
+                MakeFlecks();
+                return;
+            }
             StartPlace();
             if (sheetPaper == null)
             {
@@ -233,7 +240,6 @@ namespace Drakepg
                 sheetBrush = new Material(b) { name = "room brush", hideFlags = HideFlags.DontSave };
                 sheetPaper = new Material(p) { name = "room paper", hideFlags = HideFlags.DontSave };
             }
-            MaskClimbScreen.PaperBits(out dot, out scrap, out feather);
             paint = new RenderTexture(MaskW, MaskH, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear)
             { name = "room paint mask", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, useMipMap = false, hideFlags = HideFlags.DontSave };
             paint.Create();
@@ -259,6 +265,13 @@ namespace Drakepg
             sheetPaper.SetFloat("_Lo", .2f);
             sheetPaper.SetFloat("_Hi", .95f);
             sheetPaper.SetFloat("_EdgeGain", 7f);
+            MakeFlecks();
+            ClearSheet();
+            ApplyInks();
+        }
+
+        void MakeFlecks()
+        {
             for (int i = 0; i < FleckCap; i++)
             {
                 var f = new GameObject("paper fleck");
@@ -268,9 +281,6 @@ namespace Drakepg
                 r.enabled = false;
                 flecks.Add(new Fleck { R = r });
             }
-            inkNow = inkFrom = inkTo = MaskClimbScreen.InksOf(tier);
-            ClearSheet();
-            ApplyInks();
         }
 
         void ApplyInks()
@@ -352,6 +362,15 @@ namespace Drakepg
 
         void StepSheet(float dt)
         {
+            if (Yard)
+            {
+                clock += dt;
+                if (!brushed) { brushed = true; brushAt = clock - .1f; }
+                StepInks(dt);
+                StepYard();
+                StepFlecks(dt);
+                return;
+            }
             if (sheetPaper == null || paint == null) return;
             clock += dt;
             if (place.sprite == null)

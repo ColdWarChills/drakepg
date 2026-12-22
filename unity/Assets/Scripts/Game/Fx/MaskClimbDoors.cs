@@ -38,13 +38,14 @@ namespace Drakepg
             int rank = Run.RankOf(card) + 1;
             var box = Ui.Rect(parent, x, y, 352, 341, Color.clear);
             var paper = new ClimbBox(box, 0, 0, 352, 341, 14);
-            var fill = Design.Hex(0xfff1c9, .985f);
+            var fill = ClimbSkin.CardSheet;
+            fill.a = .985f;
             paper.Set(fill, RowCardArt.Fill, 4);
-            box.RegisterCallback<PointerEnterEvent>(_ => paper.Set(Color.Lerp(fill, RowCardArt.Fill, .2f), RowCardArt.Rim, 4.5f));
+            box.RegisterCallback<PointerEnterEvent>(_ => paper.Set(Color.Lerp(fill, RowCardArt.Fill, .2f), ClimbSkin.CardLine, 4.5f));
             box.RegisterCallback<PointerLeaveEvent>(_ => paper.Set(fill, RowCardArt.Fill, 4));
             box.pickingMode = PickingMode.Position;
             box.name = "row-card-" + card;
-            var ink = Design.Hex(0x2b1a0c);
+            var ink = ClimbSkin.Words;
             var cap = new ClimbBox(box, 14, 14, 34, 32, 6);
             cap.Set(Color.clear, ink, 1.5f);
             Fonts.Heavy(Ui.Text(cap, 17, 16, key.ToString(), 17, ink, true, .5f, .5f));
@@ -54,11 +55,11 @@ namespace Drakepg
             {
                 var pip = new ClimbBox(box, 352 - 26 - 20 * i, 22, 14, 14, 3);
                 pip.style.rotate = new Rotate(45);
-                pip.Set(RowCards.RanksOf(card) - i <= rank ? RowCardArt.Fill : Color.clear, RowCardArt.Rim, 2);
+                pip.Set(RowCards.RanksOf(card) - i <= rank ? RowCardArt.Fill : Color.clear, ClimbSkin.CardLine, 2);
             }
             Fonts.Title(Ui.Text(box, 176, 184, RowCards.Names[(int)card], 31, ink, false, .5f, .5f));
             Ui.Text(box, 176, 236, RowCards.Words(card, rank), 20, ink, false, .5f, .5f, 294, align: TextAnchor.MiddleCenter);
-            PaperUi.Button(box, 176, 299, rank > 1 ? "Make it stronger" : "Take", take, rank > 1 ? 224 : 194, 48, 22, RowCardArt.Fill, RowCardArt.Rim);
+            PaperUi.Button(box, 176, 299, rank > 1 ? "Make it stronger" : "Take", take, rank > 1 ? 224 : 194, 48, 22, RowCardArt.Fill, ClimbSkin.CardLine);
             box.RegisterCallback<ClickEvent>(_ => take());
             Anim.Float(0, 1, .4f, u => art.style.scale = new Scale(Vector3.one * (1 + .18f * Mathf.Sin(u * Mathf.PI))), Ease.Linear, .12f * key);
         }
@@ -147,7 +148,7 @@ namespace Drakepg
                 case DoorPrize.RowCard:
                 {
                     var card = new ClimbBox(box, x - 36, y - 44, 72, 88, 9);
-                    card.Set(Design.Hex(0xfff1c9), RowCardArt.Fill, 4);
+                    card.Set(ClimbSkin.CardSheet, RowCardArt.Fill, 4);
                     new RowCardArt(card, 36, 44, 52, RowCard.LongPieces);
                     break;
                 }
@@ -275,7 +276,7 @@ namespace Drakepg
             {
                 float x = X0 + step * f;
                 bool boss = f % 4 == 0, past = f <= reached && f > start;
-                if (!boss) { new ClimbBox(overlay, x - 7, y - 7, 14, 14, 7).Set(past ? done : PaperLook ? PaperCream : Ink, past ? ink : pale, 2); continue; }
+                if (!boss) { new ClimbBox(overlay, x - 7, y - 7, 14, 14, 7).Set(past ? done : PaperCream, past ? ink : pale, 2); continue; }
                 var disc = new ClimbBox(overlay, x - 37, y - 37, 74, 74, 37);
                 disc.Set(past ? Color.Lerp(PaperCream, done, .35f) : PaperCream, past ? done : pale, 3.5f);
                 var face = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -334,11 +335,11 @@ namespace Drakepg
             }
             var box = Ui.Rect(overlay, 640 - 230, y, 460, 74, Color.clear);
             box.pickingMode = PickingMode.Position;
-            var ink = Design.Hex(0x2b1a0c);
-            new ClimbBox(box, 0, 0, 460, 74, 12).Set(found ? Design.Hex(0xffe39a) : new Color(1, .95f, .8f, .75f), RowCardArt.Fill, found ? 4 : 2);
+            var ink = ClimbSkin.Words;
+            new ClimbBox(box, 0, 0, 460, 74, 12).Set(PaperLook ? found ? Design.Hex(0xffe39a) : new Color(1, .95f, .8f, .75f) : found ? Design.Hex(0x3a2a12) : ClimbSkin.CardSheet, RowCardArt.Fill, found ? 4 : 2);
             var art = new RowCardArt(box, 44, 37, 56, card);
             if (!found) art.style.opacity = .55f;
-            Fonts.Heavy(Ui.Text(box, 84, 24, found ? "NEW ROW CARD" : "NEXT ROW CARD", 14, RowCardArt.Rim, true, 0, .5f));
+            Fonts.Heavy(Ui.Text(box, 84, 24, found ? "NEW ROW CARD" : "NEXT ROW CARD", 14, ClimbSkin.CardLine, true, 0, .5f));
             Ui.Text(box, 84, 49, found ? RowCards.Names[(int)card] : RowCards.FeatWords(card), 22, ink, true, 0, .5f);
             Tooltip.Attach(box, RowCards.Names[(int)card], RowCards.Words(card, 1));
             if (!found) return;
@@ -368,7 +369,7 @@ namespace Drakepg
                 for (int i = 0; i < 3; i++) if (Run.Broken(Run.Worn[i])) { at = i; break; }
                 Run.Setup.Worn[at] = kind;
                 Restart();
-            }, 236, 56, 20, PaperPiece.Fill(kind), PaperPiece.Rim(kind));
+            }, 236, 56, 20, PaperPiece.Fill(kind), ClimbSkin.Edge(kind));
             new ClimbMask(b, 34, 28, 48, kind);
             Tooltip.Attach(b, "New mask: " + Names[kind], $"{ClimbBook.LevelNames[kind, 0]}: {ClimbBook.LevelWords[kind, 0]}");
         }

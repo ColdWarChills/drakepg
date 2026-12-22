@@ -16,7 +16,7 @@ namespace Drakepg
     // Everything is made before the fight (WarmBoss); nothing here slows or holds the fight.
     public sealed partial class MaskClimbScreen
     {
-        readonly VisualElement[] iceSheet = new VisualElement[Slots], iceAim = new VisualElement[Slots];
+        readonly VisualElement[] iceSheet = new VisualElement[Slots], iceChip = new VisualElement[Slots], iceAim = new VisualElement[Slots];
         int shownIce = -1;
         BrushRing callRing;
         Transform callBolt;
@@ -43,7 +43,7 @@ namespace Drakepg
         void MakeBossHud()
         {
             // The Frostbinder's climb, and any climb whose blocks fall frozen (a deeper round's rule).
-            if (Run.Move != BossMove.Freeze && !Run.Under(ClimbCurse.Frozen)) return;
+            if (Run.Move != BossMove.Freeze && !Run.Under(ClimbCurse.Frozen) && Run.Setup?.Lead != Frost) return;
             for (int i = 0; i < Slots; i++)
             {
                 var tile = tiles[i];
@@ -56,6 +56,7 @@ namespace Drakepg
                 chip.style.unityBackgroundImageTintColor = PaperCream;
                 Image(chip,ClimbGlyphs.Rim,0,0,44).style.unityBackgroundImageTintColor = IceInk;
                 Image(chip,ClimbGlyphs.Of(Glyph.Pair),6,6,32).style.unityBackgroundImageTintColor = Design.Hex(0x146f60);
+                iceChip[i] = chip;
                 Show(sheet,false);
                 var aim = iceAim[i] = Image(tile,ClimbGlyphs.Of(Glyph.Snow),20.5f,-84,46);
                 aim.style.unityBackgroundImageTintColor = Design.Hex(0x2f78b8);
@@ -72,6 +73,10 @@ namespace Drakepg
             for (int i = 0; i < Run.Row.Count && i < Slots; i++)
             {
                 if (Run.Row[i].Ice > 0) key |= 1 << i;
+                // The leader's own ice thaws by itself: no pair is asked for.
+                Show(iceChip[i],!Run.Row[i].Kept);
+                // On a painted block the ice is a thin pane: which mask is under it can still be read.
+                if (!PaperLook) iceSheet[i].style.backgroundColor = Design.Hex(0xbfe6ff,Run.Row[i].Kept ? .24f : .42f);
                 if (Run.Row[i].Marked) key |= 1 << (i+Slots);
             }
             if (key == shownIce) return false;
@@ -97,7 +102,7 @@ namespace Drakepg
                     iceAim[i].style.scale = new Scale(new Vector3(beat,beat,1));
                     iceAim[i].style.rotate = new Rotate(maskClock*60);
                 }
-                if (t.Ice > 0) iceSheet[i].style.opacity = Mathf.Clamp01(.35f+t.Ice);
+                if (t.Ice > 0) iceSheet[i].style.opacity = Mathf.Clamp01((t.Kept ? .7f : .35f)+t.Ice);
             }
         }
 

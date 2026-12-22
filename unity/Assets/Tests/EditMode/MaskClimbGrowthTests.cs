@@ -146,7 +146,7 @@ namespace Drakepg.Tests
             var c = new MaskClimb(2, p.Setup(1, Starters));
             Assert.AreEqual(2, c.Levels[Bow]);
             Assert.AreEqual(2, c.Levels[Fire]);
-            Assert.AreEqual(MaskFull + ClimbGrowth.Tougher + 3 * ClimbGrowth.SturdyStep, c.Full(Fire));
+            Assert.AreEqual(MaskFull + 3 * ClimbGrowth.SturdyStep, c.Full(Fire));
             Assert.AreEqual(c.Full(Fire), c.Masks[Fire]);
             Assert.AreEqual(MaskFull + 3 * ClimbGrowth.SturdyStep, c.Full(Bow));
             Assert.AreEqual(MaxFocus + 3 * ClimbGrowth.SlowStep, c.FocusMax, 1e-4);

@@ -391,7 +391,8 @@ namespace Drakepg
             root.SetParent(World,false);
             long tint = soul ? 0xb89cff : ShotTint(kind);
             Glow(root,Fx.Tex.Streak,-40,0,tint,.75f,110,16,Fx.OrderFx+1);
-            if (soul || kind == Dead)
+            if (!soul && PaintedShot(root,kind)) { }
+            else if (soul || kind == Dead)
             {
                 Piece(root,"crescent",0x7d45f0,0,0,.8f,1.1f,3);
                 Piece(root,"crescent_core",0xd8c4ff,0,0,.8f,1.1f,4);

@@ -11,6 +11,8 @@ namespace Drakepg
     {
         Color fill, line;
         float lineWidth, radius;
+        /// <summary>Drawn exactly as told (an aim ring, a pip): no glass, no squarer corner.</summary>
+        public bool Plain;
 
         public float Radius
         {
@@ -42,7 +44,27 @@ namespace Drakepg
             var box = contentRect;
             if (box.width <= 0 || box.height <= 0) return;
             var p = ctx.painter2D;
-            if (fill.a > 0)
+            bool glass = !Plain && !ClimbSkin.Paper;
+            corner = glass ? ClimbSkin.Corner(radius, box.width, box.height) : radius;
+            float lineWidth = glass ? ClimbSkin.Line(this.lineWidth) : this.lineWidth;
+            // A pane of dark glass (2026-12-22): lit from above, a thin light along its top edge.
+            if (glass && fill.a > 0 && line.a > 0 && box.height >= 26 && box.width >= 26)
+            {
+                var pts = ClimbSkin.Round(new Rect(box.x + lineWidth * .4f, box.y + lineWidth * .4f, box.width - lineWidth * .8f, box.height - lineWidth * .8f), corner, out int n);
+                Color top = Color.Lerp(fill, Color.white, .075f), foot = Color.Lerp(fill, Color.black, .3f);
+                top.a = foot.a = fill.a;
+                ClimbSkin.Shade(ctx, pts, n, top, foot, box.yMin, box.yMax);
+                if (corner < Mathf.Min(box.width, box.height) * .4f)
+                {
+                    p.strokeColor = new Color(1, 1, 1, .13f * fill.a);
+                    p.lineWidth = 1;
+                    p.BeginPath();
+                    p.MoveTo(new Vector2(box.xMin + corner + 1, box.yMin + lineWidth + .8f));
+                    p.LineTo(new Vector2(box.xMax - corner - 1, box.yMin + lineWidth + .8f));
+                    p.Stroke();
+                }
+            }
+            else if (fill.a > 0)
             {
                 p.fillColor = fill;
                 Path(p, box, 0);
@@ -58,8 +80,11 @@ namespace Drakepg
             }
         }
 
+        float corner;
+
         void Path(Painter2D p, Rect box, float inset)
         {
+            float radius = corner;
             float x0 = box.xMin + inset, y0 = box.yMin + inset, x1 = box.xMax - inset, y1 = box.yMax - inset;
             float half = Mathf.Min(x1 - x0, y1 - y0) * .5f, r = Mathf.Clamp(radius - inset, 0, half);
             p.BeginPath();
