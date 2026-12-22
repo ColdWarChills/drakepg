@@ -30,7 +30,12 @@ namespace Drakepg.Rules
         /// <summary>Big blocks cast in this climb.</summary>
         public int BigCasts { get; private set; }
 
-        void Build(int blocks, int links) { if (HasBig && BigSlot < 0) built += links > 0 ? 2 * blocks : blocks; }
+        void Build(int blocks, int links) { if (!Jumps && HasBig && BigSlot < 0) built += links > 0 ? 2 * blocks : blocks; }
+        // With the jumping shots every hit fills the gauge (MaskClimb.Jumps.cs, CountHit); each big block of a run takes more.
+        internal static float BigHitsFirst = 200, BigHitsMore = 70;
+        int bigsBefore, bigsMade;
+        /// <summary>The hits the next big block takes.</summary>
+        public float BigHitsNeeded => BigHitsFirst + BigHitsMore * (bigsBefore + bigsMade);
 
         // Into the row as soon as there is room.
         void StepBig(float dt)
@@ -38,6 +43,7 @@ namespace Drakepg.Rules
             if (HasBig && built >= BigAt && row.Count < Room && BigSlot < 0)
             {
                 built = 0;
+                bigsMade++;
                 row.Add(BigTile());
                 Events.Add((Effect.BigBlock, null, 0));
             }

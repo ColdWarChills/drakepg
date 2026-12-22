@@ -20,6 +20,8 @@ namespace Drakepg
     //    chips are; the L3 group's stop the ice chip; a single's lift a small arrow up; a single off armour a grey ring.
     //  - a gold piece's helpers (2026-12-22): each one's small face over the monster it will strike with a thin ring in its
     //    colour at the feet, or its sign (a plus, a shield) on the mask it will mend or ward.
+    //  - a leaping shot (2026-12-23): its first leaps, fading, and a mark at the feet of everybody it will strike: a thin
+    //    ring for one it hurts, a full disc for one it fells.
     // Quieter than the charge mark (thin, dashed, under it). Drawing only; the query allocates nothing.
     public sealed partial class MaskClimbScreen
     {
@@ -34,7 +36,7 @@ namespace Drakepg
                 public float Rx, Ry, Width;
                 public Color Color;
                 public int Dots;
-                public bool Broken, Lift;
+                public bool Broken, Lift, Small, Falls;
             }
             public readonly List<Vector2> Path = new List<Vector2>();
             // From this point of the path on, the shot flies on out: the dashes fade.
@@ -61,6 +63,45 @@ namespace Drakepg
             }
 
             static Color A(Color c,float a) => new Color(c.r,c.g,c.b,c.a*a);
+            const int Steps = 40;
+
+            // One of many: a ring for one that is hurt, a full disc for one that falls. Drawn light, for there may be forty.
+            void Foot(Painter2D p,Ring r)
+            {
+                const int Few = 16;
+                void Oval(float grow,Vector2 off)
+                {
+                    p.BeginPath();
+                    for (int s = 0; s < Few; s++)
+                    {
+                        float ang = s/(float)Few*Mathf.PI*2;
+                        var q = r.At+off+new Vector2(Mathf.Cos(ang)*(r.Rx+grow),Mathf.Sin(ang)*(r.Ry+grow*.6f));
+                        if (s == 0) p.MoveTo(q); else p.LineTo(q);
+                    }
+                    p.ClosePath();
+                }
+                if (r.Falls)
+                {
+                    p.fillColor = A(Shade,Alpha);
+                    Oval(3,Fall);
+                    p.Fill();
+                    p.fillColor = A(Under,Alpha);
+                    Oval(2.6f,Vector2.zero);
+                    p.Fill();
+                    p.fillColor = A(r.Color,Alpha);
+                    Oval(0,Vector2.zero);
+                    p.Fill();
+                    return;
+                }
+                p.lineWidth = r.Width+2.6f;
+                p.strokeColor = A(Shade,Alpha);
+                Oval(0,Fall*.5f);
+                p.Stroke();
+                p.lineWidth = r.Width;
+                p.strokeColor = A(r.Color,Alpha);
+                Oval(0,Vector2.zero);
+                p.Stroke();
+            }
 
             void Draw(MeshGenerationContext ctx)
             {
@@ -101,8 +142,13 @@ namespace Drakepg
                 }
                 foreach (var r in Rings)
                 {
+                    if (r.Small)
+                    {
+                        Foot(p,r);
+                        if (!r.Lift) continue;
+                    }
+                    else
                     // An ellipse round the feet (a ground ring), broken into dashes for the one the shot passes under.
-                    const int Steps = 40;
                     for (int pass = 0; pass < Passes; pass++)
                     {
                         p.lineWidth = pass < Passes-1 ? r.Width+(Card ? 3 : 3.5f) : r.Width;
@@ -359,7 +405,8 @@ namespace Drakepg
             if (pv.Smash == null && !pv.Big)
             {
                 Foe last = pv.Count > 0 ? pv.Hits[pv.Count-1] : null;
-                if (SideView) SidePath(pv,last);
+                if (pv.Ways > 0) LeapPath(pv);
+                else if (SideView) SidePath(pv,last);
                 else ThreadPath(pv);
             }
             int ghosts = 0;
@@ -368,6 +415,19 @@ namespace Drakepg
             {
                 var e = pv.Hits[i];
                 var m = pv.Marks[i];
+                if (pv.Ways > 0)
+                {
+                    // One still far out in the dark has no figure yet, and so no mark.
+                    if (!actors.ContainsKey(e)) continue;
+                    var foot = RingAt(e);
+                    foot.Color = (m & CastPreview.Mark.Bounce) != 0 ? new Color(.50f,.52f,.55f) : tint;
+                    foot.Width = e.Small ? 2.6f : 3.4f;
+                    foot.Small = true;
+                    foot.Falls = (m & CastPreview.Mark.Kill) != 0;
+                    foot.Lift = (m & CastPreview.Mark.Lift) != 0;
+                    aim.Rings.Add(foot);
+                    continue;
+                }
                 if (e.Small) { AimPack(e); continue; }
                 bool chill = (m & CastPreview.Mark.Chill) != 0, bounce = (m & CastPreview.Mark.Bounce) != 0;
                 var ring = RingAt(e);
@@ -508,6 +568,32 @@ namespace Drakepg
             aim.FadeFrom = pv.Count > 0 ? aim.Path.Count-1 : 1;
             var outTo = at+view.Out(Mathf.Max(Front,fromX),way)*500*.75f;
             Bend(at,outTo,pv.Kind);
+        }
+
+        // A leaping shot's way: to the first one as it flies there, then its first leaps from body to body, fading: how it
+        // goes on is seen, not a net over the whole crowd.
+        const int LeapsShown = 7;
+        void LeapPath(CastPreview pv)
+        {
+            var way = pv.Way[0];
+            if (way.Count == 0) return;
+            var first = way[0];
+            var at = SideView ? MuzzleOf(pv.Kind) : MuzzleOf(pv.Kind,first);
+            aim.Path.Add(Hud(at));
+            for (int i = 0; i < way.Count && i <= LeapsShown; i++)
+            {
+                if (!actors.ContainsKey(way[i])) break;
+                if (i == 1) aim.FadeFrom = aim.Path.Count-1;
+                var to = BodyOf(way[i],out _);
+                if (i == 0) Bend(at,to,pv.Kind);
+                else
+                {
+                    float high = Mathf.Clamp(Vector2.Distance(at,to)*.24f,14,90);
+                    var leg = new Leg { From = at, To = to, High = high };
+                    for (int s = 1; s <= 8; s++) aim.Path.Add(Hud(OnLeg(leg,s/8f)));
+                }
+                at = to;
+            }
         }
 
         void Bend(Vector2 from,Vector2 to,int kind)

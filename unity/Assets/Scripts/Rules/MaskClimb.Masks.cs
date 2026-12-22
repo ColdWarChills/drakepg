@@ -32,7 +32,7 @@ namespace Drakepg.Rules
         }
 
         // How fast a slowed monster walks: chilled, and thorned from Thorn L2.
-        float Pace(Foe e) => (e.Chill > 0 ? WalkChill : 1) * (e.Thorns > 0 && Levels[Thorn] >= 2 ? .75f : 1);
+        float Pace(Foe e) => (e.Chill > 0 ? WalkChill : 1) * (e.Thorns > 0 && Levels[Thorn] >= 2 ? .75f : 1) * Stride(e.X);
 
         // New damage skips what shots and blasts skip, so it never breaks a throw in flight.
         static bool Open(Foe e) => e.Hp > 0 && e.Visible && !e.Aimed && e.Impact == 0 && !e.Airborne;

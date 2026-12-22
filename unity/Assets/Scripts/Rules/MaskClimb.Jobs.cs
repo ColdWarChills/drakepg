@@ -199,7 +199,7 @@ namespace Drakepg.Rules
         }
 
         /// <summary>A Fang hit; from L2 a killing bite carries what is left into the next monster.</summary>
-        void FangHit(Foe e, int damage)
+        void FangHit(Foe e, int damage, Effect effect = Effect.Hit)
         {
             if (e.Hp <= 0)
             {
@@ -207,11 +207,11 @@ namespace Drakepg.Rules
                 if (e == null) return;
             }
             int over = damage - e.Hp;
-            Hit(e, damage, Effect.Hit);
+            Hit(e, damage, effect);
             if (e.Hp <= 0) Deed(Fang);
             if (over <= 0 || Levels[Fang] < 2) return;
             var next = NextOpen(e);
-            if (next != null) Hit(next, over, Effect.Hit);
+            if (next != null) Hit(next, over, effect);
         }
 
         Foe NextOpen(Foe e)
@@ -224,7 +224,9 @@ namespace Drakepg.Rules
         /// <summary>A swing landed on Stone: from L4 its spikes hurt the monster that swung.</summary>
         void StoneSpiked(Foe e, int kind)
         {
-            if (plans != null && kind == Stone && Levels[Stone] >= 4 && e.Hp > 0) Hit(e, StoneSpikes, Effect.Hit);
+            if (plans == null || kind != Stone || Levels[Stone] < 4 || e.Hp <= 0) return;
+            e.By = null;
+            Hit(e, StoneSpikes, Effect.Hit);
         }
 
         /// <summary>Tests: play one group of `size` blocks of `kind` now, alone in the row (no gifts). A broken mask has no blocks.</summary>

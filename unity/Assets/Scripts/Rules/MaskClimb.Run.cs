@@ -77,7 +77,7 @@ namespace Drakepg.Rules
             if (golds > 0) { FoundInk += golds; Events.Add((Effect.Gold, null, golds)); }
             if (Has(RowCard.Echo) && size >= (int)Num(RowCard.Echo))
             {
-                for (int i = 0; i < count; i++) Launch(kind, effects, i == 0 ? power : power / 2, pierce, size, .2f + i * .105f).Skip = skip;
+                for (int i = 0; i < count; i++) Launch(kind, effects, i == 0 || Jumps ? power : power / 2, Jumps ? ShareOf(pierce, count, i) : pierce, size, .2f + i * .105f).Skip = skip;
                 if (Has(effects, Storm)) CallBolts(size, road);
                 Events.Add((Effect.Echo, null, kind));
             }
@@ -182,7 +182,7 @@ namespace Drakepg.Rules
         {
             var free = new List<RowCard>();
             for (int i = 0; i < RowCards.Count; i++)
-                if (cards[i] < RowCards.RanksOf((RowCard)i) && (Setup.Locked & (1 << i)) == 0) free.Add((RowCard)i);
+                if (cards[i] < (Merged ? 1 : RowCards.RanksOf((RowCard)i)) && (Setup.Locked & (1 << i)) == 0 && (!Merged || RowCards.InDeck((RowCard)i))) free.Add((RowCard)i);
             return free;
         }
 
@@ -311,8 +311,9 @@ namespace Drakepg.Rules
             spoiled = true;
             SpoilPicks = Door.Prize == DoorPrize.RowCard ? 2 : 1;
             offer.Clear();
+            if (FusionDue) { DealFusions(); return true; }
             Deal();
-            DealRowCards(3);
+            if (!Merged) DealRowCards(3);
             return true;
         }
 
@@ -334,6 +335,8 @@ namespace Drakepg.Rules
                 Ink = (Setup.Kept?.Ink ?? 0) + PaidInk, Cards = (int[])cards.Clone(),
                 StartTier = StartTier, StartDepth = StartDepth, Built = built, Big = BigSlot >= 0 };
             for (int k = 0; k < Kinds; k++) { kept.Levels[k] = Levels[k]; kept.Lines[k] = lineTaken[k]; }
+            kept.FuseA = fuseA; kept.FuseB = fuseB;
+            kept.Bigs = bigsBefore + bigsMade;
             bool lap = Tier >= 3;
             return new ClimbSetup
             {
@@ -358,10 +361,12 @@ namespace Drakepg.Rules
             }
             for (int i = 0; i < cards.Length && i < kept.Cards.Length; i++) cards[i] = kept.Cards[i];
             built = kept.Built;
+            bigsBefore = kept.Bigs;
+            if (kept.FuseA >= 0 && Wears(kept.FuseA) && Wears(kept.FuseB)) Fuse(kept.FuseA, kept.FuseB);
         }
 
         // How much tougher and harder the monsters are for what the run has found, by climbs won in it.
-        internal static float[] RunHp = { 1, 1.45f, 2.1f, 2.35f, 2.8f, 3.4f }, RunHit = { 1, 1.4f, 1.65f, 1.65f, 1.8f, 2.1f };
+        internal static float[] RunHp = { 1, 1.9f, 3, 3.6f, 4.2f, 5 }, RunHit = { 1, 1.5f, 1.9f, 2, 2.2f, 2.5f };
         static float ByActs(float[] table, int acts) => acts < table.Length ? table[acts] : table[table.Length - 1] * (1 + .2f * (acts - table.Length + 1));
         float RunTough => ActsDone == 0 ? 1 : ByActs(RunHp, ActsDone);
         float RunHard => ActsDone == 0 ? 1 : ByActs(RunHit, ActsDone);

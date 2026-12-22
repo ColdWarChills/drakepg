@@ -265,6 +265,7 @@ namespace Drakepg
         Shot Source(Effect effect,Foe e)
         {
             if (effect != Effect.Hit && effect != Effect.Smash && effect != Effect.Reverse) return null;
+            if (Run.Leaps && effect == Effect.Hit) return e.By;
             Shot best = null;
             float gap = 140;
             foreach (var s in bolts.Keys)

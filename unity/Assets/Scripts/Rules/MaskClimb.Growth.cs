@@ -24,6 +24,9 @@ namespace Drakepg.Rules
             // -1 for a row card.
             public int Kind;
             public bool Line, Taken, IsRow;
+            // Two masks to fuse: Kind and Other (MaskClimb.Fuse.cs).
+            public bool IsFuse;
+            public int Other;
             public RowCard Row;
         }
         readonly List<Card> offer = new List<Card>();
@@ -42,6 +45,7 @@ namespace Drakepg.Rules
                 foreach (int k in worn) offer.Add(new Card { Kind = k });
                 return;
             }
+            if (InRun && Merged) { DealOne(); return; }
             var pool = new List<Card>();
             foreach (int k in worn) if (Levels[k] < MaxLevel) pool.Add(new Card { Kind = k });
             foreach (int k in worn) if (!Sig(k)) pool.Add(new Card { Kind = k, Line = true });
@@ -108,8 +112,9 @@ namespace Drakepg.Rules
             var card = offer[index];
             card.Taken = true;
             offer[index] = card;
-            Taken.Add(card.IsRow ? "row " + card.Row : (card.Line ? "line " : "level ") + ClimbBook.MaskNames[card.Kind]);
-            if (card.IsRow) TakeRowCard(card.Row);
+            Taken.Add(card.IsFuse ? $"fuse {ClimbBook.MaskNames[card.Kind]} and {ClimbBook.MaskNames[card.Other]}" : card.IsRow ? "row " + card.Row : (card.Line ? "line " : "level ") + ClimbBook.MaskNames[card.Kind]);
+            if (card.IsFuse) Fuse(card.Kind, card.Other);
+            else if (card.IsRow) TakeRowCard(card.Row);
             else if (card.Line) lineTaken[card.Kind] = true;
             else if (Levels[card.Kind] < MaxLevel) Levels[card.Kind]++;
         }
@@ -119,13 +124,38 @@ namespace Drakepg.Rules
         {
             if (--PicksLeft > 0 && offer.Exists(c => !c.Taken && (c.IsRow || c.Line || Levels[c.Kind] < MaxLevel))) return;
             // Every mask mends between floors; a broken one comes back with the same amount.
-            foreach (int k in worn) Masks[k] = Math.Min(Full(k), Masks[k] + MendAmount);
-            if (InRun) { OpenDoors(); return; }
+            MendAll();
+            if (InRun && !Merged) { OpenDoors(); return; }
             BeginFloor();
+        }
+
+        void MendAll() { foreach (int k in worn) Masks[k] = Math.Min(Full(k), Masks[k] + MendAmount); }
+
+        // One choice of three, not doors and cards and own lines (2026-12-23, his "seems like we are bloating our runs"): a run
+        // stops after a climb's first and third floor and after its boss, nine times in all; the second floor runs straight
+        // into the third. In one pot lie the next step of each worn mask and the row cards that change what a click does.
+        internal static bool Merged = true;
+        bool StopsAfter(int floor) => !InRun || !Merged || floor != 2;
+
+        void DealOne()
+        {
+            var masks = new List<Card>();
+            foreach (int k in worn) if (Levels[k] < MaxLevel) masks.Add(new Card { Kind = k });
+            Shuffle(masks);
+            var finds = RowCardDue ? FreeCards(1) : new List<RowCard>();
+            Shuffle(finds);
+            // Two of one kind and one of the other, turn about by the deal's own draw.
+            int steps = Math.Min(masks.Count, finds.Count == 0 ? 3 : deal.Next(2) + 1);
+            steps = Math.Max(steps, Math.Min(masks.Count, 3 - finds.Count));
+            for (int i = 0; i < steps; i++) offer.Add(masks[i]);
+            offer.Sort((a, b) => Array.IndexOf(worn, a.Kind).CompareTo(Array.IndexOf(worn, b.Kind)));
+            for (int i = 0; i < finds.Count && offer.Count < 3; i++) offer.Add(new Card { Kind = -1, Row = finds[i], IsRow = true });
+            foreach (int k in worn) if (offer.Count < 3 && !offer.Exists(c => c.Kind == k)) offer.Add(new Card { Kind = k });
         }
 
         void OpenCards()
         {
+            if (!StopsAfter(Floor)) { MendAll(); BeginFloor(); return; }
             State = Phase.Choosing;
             PayDoor();
             Deal();

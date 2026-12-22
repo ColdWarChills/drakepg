@@ -73,11 +73,29 @@ namespace Drakepg.Rules
             }
         }
 
+        // --- The marks of its bar (2026-12-23; the first critic: "Bosses die before they do anything") ---
+        // A boss's bar has a mark at two thirds and at one third. No blow takes it past the next one: there its plates shut
+        // for a moment, nothing hurts it (a leaping shot goes on to the crowd), and it makes its big move.
+        internal static float GuardTime = 1.7f;
+        internal static bool BossMarks = true;
+        public const int MostMarks = 2;
+        bool Marked(Foe e) => BossMarks && Jumps && e.Boss;
+        /// <summary>The health a boss cannot be struck below now (0: none).</summary>
+        public int MarkOf(Foe e) => Marked(e) && e.Past < MostMarks ? e.Full * (MostMarks - e.Past) / (MostMarks + 1) : 0;
+        void ShutBoss(Foe e)
+        {
+            e.Past++;
+            e.Guard = GuardTime;
+            e.Due = true;
+            Events.Add((Effect.Shut, e, e.Past));
+        }
+
         void StepBoss(float dt)
         {
             if (plans == null || Floor != Last) return;
             StepIce(dt);
             var b = BossFoe;
+            if (b != null && b.Guard > 0) b.Guard = Math.Max(0, b.Guard - dt);
             if (b == null)
             {
                 Cue = 0;
@@ -88,18 +106,21 @@ namespace Drakepg.Rules
             }
             if (Move == BossMove.Call) b.Haste = HelperUp ? HasteRate * BossRate : BossRate;
             if (Cue > 0 && (Cue = Math.Max(0, Cue - dt)) == 0) Land(b);
-            if (Cue > 0 || b.Enter > 0 || !b.Visible) return;
+            // At a mark it moves at once, on its way in too.
+            if (Cue > 0 || b.Enter > 0 && !b.Due || !b.Visible) return;
             switch (Move)
             {
                 case BossMove.Charge:
-                    // Its clock runs while it stands at the masks (in the stream, at any of the places).
-                    if (b.Pulling || b.Rushing || b.Delay > 0 || b.X > Reach + .5f) return;
+                    // Its clock runs while it stands at the masks (in the stream, at any of the places). At a mark it charges
+                    // from wherever it is.
+                    if (b.Pulling || b.Rushing || b.Delay > 0 || !b.Due && b.X > Reach + .5f) return;
                     bossClock += dt;
-                    if (bossClock < (MovesMade == 0 ? ChargeFirst : ChargeEvery) || b.Winding > .3f * Windup ||
+                    if (!b.Due && (bossClock < (MovesMade == 0 ? ChargeFirst : ChargeEvery) || b.Winding > .3f * Windup) ||
                         b.Airborne || b.Aimed || b.Velocity > 0 || b.Height > 0 || b.Impact > 0 || b.Stun > 0 || b.Recover > 0) return;
                     bossClock = 0;
+                    b.Due = false;
                     MovesMade++;
-                    b.Pulling = true;
+                    if (b.X < RushFrom) b.Pulling = true; else b.Rushing = true;
                     b.Winding = 0;
                     Cue = CueTime;
                     Events.Add((Effect.Cue, b, (int)BossMove.Charge));
@@ -108,6 +129,7 @@ namespace Drakepg.Rules
                 {
                     int due = b.Hp * 3 <= b.Full ? 2 : b.Hp * 3 <= b.Full * 2 ? 1 : 0;
                     if (MovesMade >= due) return;
+                    b.Due = false;
                     MovesMade++;
                     Calling = Helper(b);
                     Cue = CueTime;
@@ -117,7 +139,8 @@ namespace Drakepg.Rules
                 case BossMove.Freeze:
                 {
                     bossClock += dt;
-                    if (bossClock < (MovesMade == 0 ? FreezeFirst : FreezeEvery) || Frozen >= MaxIce) return;
+                    if (!b.Due && bossClock < (MovesMade == 0 ? FreezeFirst : FreezeEvery) || Frozen >= MaxIce) return;
+                    b.Due = false;
                     int at = PickIce();
                     if (at < 0) return;
                     bossClock = 0;

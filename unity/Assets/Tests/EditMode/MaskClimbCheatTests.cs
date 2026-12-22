@@ -16,6 +16,7 @@ namespace Drakepg.Tests
         [SetUp]
         public void OwnFile()
         {
+            NewFight.On();
             folder = Path.Combine(Path.GetTempPath(), "climb-cheats-" + System.Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
             file = Path.Combine(folder, "progress.json");
@@ -25,6 +26,7 @@ namespace Drakepg.Tests
         [TearDown]
         public void RealFileAgain()
         {
+            NewFight.Off();
             ClimbStore.Fight = null;
             ClimbStore.Use(null);
             Directory.Delete(folder, true);
@@ -66,7 +68,8 @@ namespace Drakepg.Tests
         public void ALaterStartHasFoundWhatTheDealsGive()
         {
             var c = At(3, 4);
-            Assert.GreaterOrEqual(c.CardsTaken + c.Worn.Sum(k => c.Levels[k] - 1 + (c.HasLine(k) ? 1 : 0)), 8);
+            Assert.GreaterOrEqual(c.CardsTaken + c.Worn.Sum(k => c.Levels[k] - 1 + (c.HasLine(k) ? 1 : 0)), 6, "seven choices came before it, one of them the fusion");
+            Assert.IsTrue(c.Fused.A >= 0);
         }
 
         [Test]

@@ -267,8 +267,10 @@ namespace Drakepg
         /// <summary>The plates follow the body: one each side, as tall as it, breathing a little; a bounce swells them.</summary>
         void StepArmour(Foe e,Actor a,float x,float feet,float dt)
         {
+            // A boss at a mark of its bar shuts its plates for a moment.
+            if (a.Armour == null && e.Guard > 0) { MakeArmour(a); a.ArmourPulse = 1; }
             if (a.Armour == null) return;
-            if (!e.Armored) { DropArmour(a); return; }
+            if (!e.Armored && e.Guard <= 0) { DropArmour(a); return; }
             var f = a.Fig;
             a.ArmourPulse = Mathf.Max(0,a.ArmourPulse-dt*3);
             if (place != null && cuts != null) { PaperArmour(e,a,x,feet); return; }

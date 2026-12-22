@@ -1339,6 +1339,12 @@ namespace Drakepg.EditorTools
             else SetView(s,to);
         }
 
+        /// <summary>The next `Stills` of a climb begin on this floor of it (0: at its start), as a cheat start does, with everything if `FromAll`.</summary>
+        public static int FromFloor;
+        public static bool FromAll;
+        /// <summary>The pointer rests on this block of the row for the next `Stills` (-1: nowhere).</summary>
+        public static int HoverSlot = -1;
+
         static IEnumerator StillsLoop(string folder, string name, int view, int seed, int[] at, int tier, int[] worn,
             int[] switchAt, int[] switchTo, bool events)
         {
@@ -1361,7 +1367,9 @@ namespace Drakepg.EditorTools
                 foreach (int k in worn) if (!p.Owns(k)) p.Owned.Add(k);
                 Time.captureFramerate=60;
                 UnityEngine.Random.InitState(seed);
-                GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(seed,new ClimbSetup { Tier=tier, Worn=worn })),0);
+                var setup=new ClimbSetup { Tier=tier, Worn=worn };
+                GameRoot.I.Go(new MaskClimbScreen(FromFloor>0 ? MaskClimb.CheatStart(new ClimbSetup { Tier=1, Worn=worn, Run=true },tier,FromFloor,FromAll,seed) :
+                    new MaskClimb(seed,setup)),0);
                 MaskClimbScreen s=null;
                 int frame=0, last=0;
                 foreach (int n in at) last=Mathf.Max(last,n);
@@ -1377,6 +1385,7 @@ namespace Drakepg.EditorTools
                     if (now!=s) { s=now; UnityEngine.Random.InitState(seed); SetView(s,view); frame=0; }
                     frame++;
                     var c=s.Run;
+                    if (HoverSlot>=0) typeof(MaskClimbScreen).GetField("hover",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(s,HoverSlot<c.Row.Count ? HoverSlot : -1);
                     since+=Time.deltaTime;
                     Status=$"{name}: frame {frame} floor {c.Floor} wave {c.Wave} {c.State}, stills {string.Join(",",taken)}";
                     string save=null;

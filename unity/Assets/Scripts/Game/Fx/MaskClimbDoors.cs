@@ -216,19 +216,21 @@ namespace Drakepg
             overlay = Veil(Design.Hex(0x0c1820, .94f));
             overlay.name = "climb-spoils";
             Ui.Text(overlay, 640, 76, (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier) : "The boss").ToUpperInvariant() + " LEFT THESE", 20, Word(Brass), true, .5f, .5f);
-            Title(overlay, 640, 127, Run.SpoilPicks > 1 ? "Take two" : "Take one", 50, Word(Cream));
-            bool rows = false;
+            bool fuse = Run.Offer.Count > 0 && Run.Offer[0].IsFuse;
+            Title(overlay, 640, 127, fuse ? "Fuse two masks" : Run.SpoilPicks > 1 ? "Take two" : "Take one", 50, Word(Cream));
+            bool any = false;
             float x0 = 640 - (Run.Offer.Count * 375 - 23) * .5f;
             for (int i = 0; i < Run.Offer.Count; i++)
             {
                 int index = i;
                 var card = Run.Offer[i];
-                if (!card.IsRow || card.Taken) continue;
-                rows = true;
-                RowCardPanel(overlay, x0 + i * 375, 196, card.Row, i + 1, () => Pick(index));
+                if (card.Taken || !card.IsRow && !Run.Leaps) continue;
+                any = true;
+                if (card.IsRow) RowCardPanel(overlay, x0 + i * 375, 196, card.Row, i + 1, () => Pick(index));
+                else MaskCardPanel(overlay, x0 + i * 375, 196, card, i + 1, () => Pick(index));
             }
             // Every row card at its best: nothing left to choose here.
-            if (!rows) { NextClimb(); return; }
+            if (!any) { NextClimb(); return; }
             Ui.Text(overlay, 640, 604, "Every mask is whole again. Your cards come along.", 21, Word(Muted), false, .5f, .5f);
             AgainButton(overlay, 656);
             Sfx.Once("deal");

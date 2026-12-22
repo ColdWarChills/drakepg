@@ -17,7 +17,7 @@ namespace Drakepg
         static PaperPlace PlaceOf(int tier, int floor)
         {
             if (PaperLook || !PaperFloor.Ready) return null;
-            return tier == 2 ? PaperFloor.Storm : tier == 3 ? PaperFloor.Frost : floor == 3 ? PaperFloor.Fen : PaperFloor.Wood;
+            return tier == 2 ? PaperFloor.Storm : tier == 3 ? PaperFloor.Frost : floor == 2 || floor == 3 ? PaperFloor.Fen : PaperFloor.Wood;
         }
 
         /// <summary>Load the places of the climb about to start (the masks room).</summary>

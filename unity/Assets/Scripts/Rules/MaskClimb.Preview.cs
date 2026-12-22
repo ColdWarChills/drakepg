@@ -42,7 +42,23 @@ namespace Drakepg.Rules
         /// mask) and the mask it mends or wards (-1: none).</summary>
         public int Helpers;
         public readonly int[] HelperKind = new int[2], HelperMask = new int[2];
+        /// <summary>The way of a helper's leaping shot in Way (-1: it has none).</summary>
+        public readonly int[] HelperWay = { -1, -1 };
         public readonly MaskClimb.Foe[] Helper = new MaskClimb.Foe[2];
+        /// <summary>Jumps (MaskClimb.Jumps.cs): the way of each shot, monster by monster; how often each of Hits is struck; all
+        /// hits together.</summary>
+        public const int MostWays = 14;
+        public int Ways, Total;
+        public readonly System.Collections.Generic.List<MaskClimb.Foe>[] Way = MakeWays();
+        public readonly int[] Times = new int[Cap];
+        /// <summary>The way of the shot that splits off from way i (-1: it does not split).</summary>
+        public readonly int[] Fork = new int[MostWays];
+        static System.Collections.Generic.List<MaskClimb.Foe>[] MakeWays()
+        {
+            var ways = new System.Collections.Generic.List<MaskClimb.Foe>[MostWays];
+            for (int i = 0; i < MostWays; i++) ways[i] = new System.Collections.Generic.List<MaskClimb.Foe>();
+            return ways;
+        }
 
         internal void Clear()
         {
@@ -54,6 +70,11 @@ namespace Drakepg.Rules
             Helpers = Bolts = 0;
             Array.Clear(Bolt, 0, Cap);
             Helper[0] = Helper[1] = null;
+            HelperWay[0] = HelperWay[1] = -1;
+            Ways = Total = 0;
+            foreach (var way in Way) way.Clear();
+            for (int i = 0; i < MostWays; i++) Fork[i] = -1;
+            Array.Clear(Times, 0, Cap);
         }
     }
 
@@ -70,10 +91,20 @@ namespace Drakepg.Rules
         void Shape(int kind, int size, int gifts, int links, float boost, out int effects, out int power, out int pierce, out int count)
         {
             effects = gifts | (1 << kind);
+            bool arrows = Has(effects, Bow);
+            if (Jumps)
+            {
+                // One hit's damage never changes with the piece: a stronger piece makes more hits.
+                count = arrows && Levels[Bow] >= 4 ? 5 : arrows && Levels[Bow] >= 3 ? 3 : arrows && Levels[Bow] >= 2 ? 2 : 1;
+                if (kind == Bow && size >= 3 && Sig(Bow)) count++;
+                if (Has(effects, Fang)) count += (Levels[Fang] >= 4 ? 1 : 0) + (Sig(Fang) ? 1 : 0);
+                power = (int)Math.Round(HitPower[kind]);
+                pierce = HitsOf(kind, size, gifts, links, boost, count);
+                return;
+            }
             power = GroupPower(kind, size);
             if (gifts != 0) power += 25;
             if (links > 0 || boost != 1) power = (int)Math.Round(power * ChainTimes(links) * boost);
-            bool arrows = Has(effects, Bow);
             pierce = GroupReach(kind, size) + Math.Min(ChainReach, links);
             if (arrows) pierce += Levels[Bow] == 4 ? 6 : 1;
             count = arrows && Levels[Bow] >= 3 ? 3 : arrows && Levels[Bow] >= 2 ? 2 : 1;
@@ -116,6 +147,8 @@ namespace Drakepg.Rules
         // What each monster of the pack has left as the preview counts on, and whether its armour is gone by then.
         int[] standing = new int[64];
         bool[] cracked = new bool[64];
+        // The same before the flight is played forward (the bolts and the shots in the air counted).
+        int[] whole = new int[64];
         readonly bool[] placeTaken = new bool[MostRoads * Places];
         readonly int[] waitingOn = new int[MostRoads];
 
@@ -148,8 +181,9 @@ namespace Drakepg.Rules
         void PreviewNow(int start, int size, CastPreview into)
         {
             into.Clear();
-            int kind = row[start].Kind, gifts = 0;
+            int kind = KindOf(start, size), gifts = 0;
             for (int i = start; i < start + size; i++) gifts |= row[i].Gift;
+            if (IsFused(kind)) gifts |= 1 << PartnerOf(kind);
             Shape(kind, size, gifts, LinksOf(start, size), Boost(start, size), out int effects, out int power, out int pierce, out int count);
             pierce += LeadReach(LitAt(start));
             size = Math.Min(3, size);
@@ -166,7 +200,8 @@ namespace Drakepg.Rules
             if (FrostStuns(kind, size, lead) && Stunnable(lead)) { into.Stunned = lead; into.StunSeconds = FrostStun; }
             var mark = MarkFor(size, lead);
             if (standing.Length < Pack.Count) { standing = new int[Pack.Count * 2]; cracked = new bool[Pack.Count * 2]; }
-            for (int j = 0; j < Pack.Count; j++) { standing[j] = Pack[j].Hp; cracked[j] = false; }
+            for (int j = 0; j < Pack.Count; j++) { standing[j] = Pack[j].Hp; cracked[j] = false; Pack[j].Slot = j; }
+            if (Jumps) CountShotsUp();
             if (Has(effects, Storm)) ShowBolts(into, BoltCalls(size), mark);
             if (mark != null)
             {
@@ -181,7 +216,10 @@ namespace Drakepg.Rules
             }
             into.Launcher = size == 1 && Launches(kind);
             into.Passed = skip;
-            Fly(into, kind, size, power, pierce, skip, lead);
+            if (whole.Length < standing.Length) whole = new int[standing.Length];
+            Array.Copy(standing, whole, Pack.Count);
+            Fly(into, kind, size, power, Jumps ? 1 : pierce, skip, lead);
+            if (Jumps) PlanWays(into, kind, size, power, pierce, count);
             PlanHelpers(into, power, count);
         }
 
@@ -230,7 +268,7 @@ namespace Drakepg.Rules
                 // cannot come in sight before the shot is past the edge, or one on the other road.
                 g.Done = standing[j] <= 0 || !OnRoad(into.Road, e) || plans != null && (e.Hp <= 0 || e.Aimed || e.Impact > 0 || e == skip ||
                     (!e.Rushing && !e.Pulling && !e.Airborne && e.Velocity <= 0 && e.Height <= 0 &&
-                     e.X - e.Speed * ((Edge + 40 - HandX) / ShotSpeed[kind] + .1f) > Edge - 40));
+                     e.X - e.Speed * (Jumps ? PourPace : 1) * ((Edge + 40 - HandX) / ShotSpeed[kind] + .1f) > Edge - 40));
                 // Frost's stun lands at the click, before the shot sets off.
                 if (e == into.Stunned) g.Stun = Math.Max(g.Stun, into.StunSeconds);
                 // Where a walker stops: its place, or its spot in the waiting line (counted in pack order, as WalkStream).
@@ -316,7 +354,7 @@ namespace Drakepg.Rules
                 if (stunned) g.Stun = Math.Max(0, g.Stun - dt);
                 bool chilled = g.Chill > 0;
                 if (chilled) g.Chill = Math.Max(0, g.Chill - dt);
-                float pace = (g.Chill > 0 ? WalkChill : 1) * (e.Thorns > 0 && Levels[Thorn] >= 2 ? .75f : 1);
+                float pace = (g.Chill > 0 ? WalkChill : 1) * (e.Thorns > 0 && Levels[Thorn] >= 2 ? .75f : 1) * Stride(g.X);
                 if (plans != null && g.Delay > 0) { g.Delay = Math.Max(0, g.Delay - (e.Small ? dt * hurry : dt)); continue; }
                 if (g.Pulling && g.Velocity == 0 && g.Height == 0 && !g.Air)
                 {

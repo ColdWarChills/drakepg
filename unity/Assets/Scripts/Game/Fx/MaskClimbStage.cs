@@ -69,6 +69,10 @@ namespace Drakepg
             public ChargeMark Charge;
             public float MarkGrow;
             public bool Flashing, Burned;
+            // When a leaping shot last whitened it (MaskClimbJumps.cs).
+            public float HopFlash = -1;
+            /// <summary>The way the last blow went on the screen (a small one flies off that way, MaskClimbFling.cs).</summary>
+            public Vector2 Blow;
             // Thorn, Storm and Frost marks (MaskClimbNew.cs), and what the status words last said.
             public Marks Mark;
             public int StatusKey = -1;
@@ -188,7 +192,8 @@ namespace Drakepg
             foreach (var ev in Run.Events)
                 if (logging) ClimbFrameLog.Saw(ev.effect);
             foreach (var ev in Run.Events)
-                if (ev.effect >= Effect.Link) ReactRow(ev.effect,ev.amount,ev.foe);
+                if (ev.effect >= Effect.Split) ReactJump(ev.effect,ev.foe,ev.amount);
+                else if (ev.effect >= Effect.Link) ReactRow(ev.effect,ev.amount,ev.foe);
                 else if (ev.effect >= Effect.Cue) ReactBoss(ev.effect,ev.foe,ev.amount);
                 else if (ev.foe == null) ReactMask(ev.effect,ev.amount);
                 else
@@ -255,6 +260,12 @@ namespace Drakepg
                     else bolt.Muzzle=MuzzleOf(s.Kind);
                     bolts[s]=bolt;
                 }
+                // From its first hit on it leaps from one to the next, in every view (MaskClimbJumps.cs).
+                if (s.Jumping)
+                {
+                    Placed(bolt,FlyJump(s,bolt));
+                    continue;
+                }
                 if (!SideView)
                 {
                     float floor=FlyThreaded(s,ref bolt);
@@ -302,8 +313,9 @@ namespace Drakepg
                 Placed(bolt,Ground);
             }
             foreach (var p in bolts) if (!fighting || !Run.Shots.Contains(p.Key)) expired.Add(p.Key);
-            foreach (var s in expired) { Retire(s,bolts[s]); bolts.Remove(s); }
+            foreach (var s in expired) { RetireHop(s); Retire(s,bolts[s]); bolts.Remove(s); }
             expired.Clear();
+            StepHops(dt);
         }
 
         static void FlySoulShot(Shot s,Bolt bolt)
@@ -913,7 +925,8 @@ namespace Drakepg
                     // A cursed kill gives its soul to the Necromancer mask, which shoots it.
                     if (e.Raised!=null) SoulToMask(x,hitFloor-a.Fig.TopY*.5f);
                     var fell=FeetOf(e);
-                    if (place!=null && cuts!=null) PaperEnd(a,hitOut,fell.y,view.FigureOrder(fell.y,e.Id)-100,a.Struck);
+                    if (place!=null && cuts!=null && e.Small) Fling(a,e.Id,a.Blow==Vector2.zero ? hitOut : a.Blow,fell.y,a.Struck);
+                    else if (place!=null && cuts!=null) PaperEnd(a,hitOut,fell.y,view.FigureOrder(fell.y,e.Id)-100,a.Struck);
                     else Knockout(a,e.Id,hitOut,fell.y,view.FigureOrder(fell.y,e.Id)-100);
                     break;
                 default:
@@ -959,7 +972,8 @@ namespace Drakepg
                         if (first && size==3) Sfx.Play("crit",.95f);
                     }
                     if (shot!=null && !ally && effect==Effect.Hit) Payoff(shot,x,y);
-                    Damage(HudX(x),HudY(y),amount,bump,burn,size,ally,kind);
+                    // The count says a leaping shot's hits; a number over each would be a cloud of them.
+                    if (!Run.Leaps || bump || burn || shot==null) Damage(HudX(x),HudY(y),amount,bump,burn,size,ally,kind);
                     break;
                 }
             }

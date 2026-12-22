@@ -172,6 +172,14 @@ namespace Drakepg
                 Show(halos[i],false);
                 Show(fuses[i],false);
             }
+            // The seams between the blocks take a click too (2026-12-23, the first critic: clicks on the line between two joined
+            // blocks did nothing).
+            var seams = Ui.Rect(tray,133,25,Pitch*Slots+6,114,Color.clear);
+            Click(seams, () => { if (seamAt >= 0) Press(seamAt); });
+            seams.RegisterCallback<PointerDownEvent>(e => seamAt = SeamSlot(e.localPosition.x), TrickleDown.TrickleDown);
+            seams.RegisterCallback<PointerEnterEvent>(e => hover = SeamSlot(e.localPosition.x));
+            seams.RegisterCallback<PointerMoveEvent>(e => hover = SeamSlot(e.localPosition.x));
+            seams.RegisterCallback<PointerLeaveEvent>(_ => hover = -1);
             for (int i = 0; i < Slots; i++)
             {
                 int slot = i;
@@ -197,6 +205,21 @@ namespace Drakepg
             // Slow motion is taught on the swing itself until he has used it (MaskClimbLessons.cs).
         }
 
+        int seamAt = -1;
+        /// <summary>The block a point between two of them belongs to (tray px from the seams' own left end), -1 on an empty place.</summary>
+        int SeamSlot(float x)
+        {
+            x += 133;
+            int best = -1;
+            float near = 9;
+            for (int k = 0; k < Run.Row.Count && k < Slots; k++)
+            {
+                float left = 139+Pitch*k+offsetX[k], off = Mathf.Max(left-x,x-(left+87));
+                if (off < near) { near = off; best = k; }
+            }
+            return best;
+        }
+
         bool Rising => Run.Lifting || (Run.Aloft is MaskClimb.Foe up && up.Flight < up.CrestStart);
 
         /// <summary>Whether a click on the row plays a block now (a setup climb: at every moment of a floor).</summary>
@@ -215,13 +238,7 @@ namespace Drakepg
             bool hunts = Run.Lead == Fang && Run.Reached(slot,reach) > 1;
             if (hunts) start = reach[0];
             int size = hunts ? reach.Count : Run.Span(start), blocks = size;
-            bool early = size>1 && Rising;
-            // A triple spent while the Thornheart still backs off to charge is early too.
-            // Early only when the charger is the nearest: with others in front, the shot goes to them (the rules' aim).
             var rush = Run.Charger;
-            bool nearest = rush != null && rush == Run.Attacker;
-            bool tooFar = nearest && ((size>=Run.SmashSize && rush.Rushing && !rush.InReach && !rush.Aimed && rush.Enter<=0) ||
-                (size>=3 && rush.Pulling && Run.Move==MaskClimb.BossMove.Charge));
             float flareX = 139+Pitch*(start+.5f*(size-1))+43+.5f*(offsetX[start]+offsetX[start+size-1]);
             // Who the shot goes for, read before the rules resolve it (a kill moves the lead on to the next monster).
             castAt = size>=Run.SmashSize && rush?.InReach==true ? rush : Run.Attacker;
@@ -249,7 +266,6 @@ namespace Drakepg
             castKind = kind;
             Cast(kind,size);
             Flare(flareX,82,size);
-            if (early || tooFar) Stamp("EARLY",Cream,46,tooFar ? "OUT OF REACH" : "LOW SHOT",.42f);
             Sync(0);
         }
 
@@ -488,7 +504,8 @@ namespace Drakepg
                 PaperTile(i,first,n,t.Kind,hot,accent,band);
                 PaintBig(i,t.Big,hot);
                 // How many are joined, on the old paper row only: here one sees them, and "×" is how much harder a piece hits.
-                lengths[i].text = PaperLook && first == i && n > 1 ? "×"+n : "";
+                // With leaping shots it is the one number a block has: the hits it makes.
+                lengths[i].text = Run.Leaps ? (i == first+n-1 && !t.Big ? HitsLabel(i,first,n) : "") : PaperLook && first == i && n > 1 ? "×"+n : "";
                 // An empty count shows nothing (on paper its plate would still show).
                 Show(lengths[i],lengths[i].text.Length > 0);
                 int marks = 0;
@@ -554,7 +571,10 @@ namespace Drakepg
             Paint(Run.State == Phase.Fighting ? step : dt);
             PaperStep(dt);
             Feel(dt,ended ? 1 : rate*(Run.Slowing ? .25f : 1));
+            RanOn();
             Sync(dt);
+            StepHits();
+            StepRushCount(dt);
             StepRun(dt);
             StepLead(dt);
             StepPlace(dt*(ended ? 1 : rate*(Run.Slowing ? .25f : 1)));
@@ -615,6 +635,7 @@ namespace Drakepg
                 // A card taken for the first of two picks leaves its place empty; the keys stay where they were.
                 if (offered.Taken) continue;
                 if (offered.IsRow) { int at = i; RowCardPanel(choice,89+i*375,204,offered.Row,i+1,()=>Pick(at)); continue; }
+                if (Run.Leaps) { int at = i; MaskCardPanel(choice,89+i*375,204,offered,i+1,()=>Pick(at)); continue; }
                 int kind = offered.Kind, lv = Run.Levels[kind], index = i;
                 bool line = offered.Line, full = !line && lv >= MaxLevel;
                 // Above the row, so a click meant for a block never picks a card.

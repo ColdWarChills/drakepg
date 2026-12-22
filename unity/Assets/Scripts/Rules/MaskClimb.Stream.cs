@@ -363,11 +363,11 @@ namespace Drakepg.Rules
                 return;
             }
             float to = e.Rushing ? RushFrom : Front;
-            float travel = Math.Max(0, e.X - to) / e.Speed;
+            float travel = Travel(e.X, to, e.Speed);
             // A wave's first goes at once (it may pass a slower one of the wave before).
             if (first) lastArrival = -9;
             double off = first ? now : lastSetOff + WaveGap;
-            off = Math.Max(off, lastArrival + WaitGap / e.Speed - travel);
+            off = Math.Max(off, lastArrival + WaitGap / (e.Speed * Stride(Front)) - travel);
             off = Math.Max(off, now);
             e.Delay = (float)(off - now);
             lastSetOff = off;

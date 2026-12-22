@@ -527,12 +527,14 @@ namespace Drakepg
                 float x0 = side ? 16 : 0, y0 = side ? 34 : 24;
                 new ClimbBox(bossBar, x0, y0, bossWide + 8, 22, PaperLook ? 8 : 3).Set(PaperLook ? new Color(PaperCream.r, PaperCream.g, PaperCream.b, .92f) : Design.Hex(0x261d2f, .95f), PaperLook ? Tone.Ink : new Color(1, .90f, .74f, .62f), PaperLook ? 2.5f : 1.2f);
                 bossFill = Ui.Rect(bossBar, x0 + 4, y0 + 4, bossWide, 14, Design.Hex(0xc8322a), PaperLook ? 5 : 1);
-                // The Stormcoil calls at two thirds and one third.
-                if (Run.Move == BossMove.Call)
+                // The marks no blow takes it past: there its plates shut and it makes its move (MaskClimb.Boss.cs).
+                if (Run.Move == BossMove.Call || Run.Leaps)
                     foreach (float x in new[] { 1 / 3f, 2 / 3f }) Ui.Rect(bossBar, x0 + 4 + bossWide * x - 1, y0 + 2, 3, 18, Tone.Ink);
             }
             // It fills as the boss walks in, then follows its health.
             bossSeen = Mathf.MoveTowards(bossSeen, 1, dt * 1.8f);
+            // While its plates are shut its bar is theirs.
+            bossFill.style.backgroundColor = Design.Hex(boss.Guard > 0 ? 0x43bf99 : 0xc8322a);
             bossFill.style.width = bossWide * Mathf.Clamp01(boss.Hp / (float)Mathf.Max(1, boss.Full)) * Mathf.SmoothStep(0, 1, bossSeen);
         }
     }

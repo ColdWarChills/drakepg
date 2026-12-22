@@ -33,7 +33,7 @@ public static class Bots
         var own = typeof(MaskClimb).GetProperty(kv[0], flags);
         if (own != null) { own.SetValue(null, own.PropertyType == typeof(int) ? (object)(int)v[0] : v[0]); return; }
         var f = typeof(MaskClimb).GetField(kv[0], flags) ?? typeof(ClimbRunBot).GetField(kv[0], flags) ?? throw new ArgumentException("no rule named " + kv[0]);
-        f.SetValue(null, f.FieldType == typeof(float[]) ? v : f.FieldType == typeof(int[]) ? Array.ConvertAll(v, x => (int)x) : f.FieldType == typeof(int) ? (object)(int)v[0] : v[0]);
+        f.SetValue(null, f.FieldType == typeof(float[]) ? v : f.FieldType == typeof(int[]) ? Array.ConvertAll(v, x => (int)x) : f.FieldType == typeof(int) ? (object)(int)v[0] : f.FieldType == typeof(bool) ? (object)(v[0] != 0) : v[0]);
     }
 
     static float Rate(MaskClimb c)
@@ -254,10 +254,10 @@ public static class Bots
                 new[] { ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Masher, ClimbRunBot.Hand.Lights, ClimbRunBot.Hand.Holder, ClimbRunBot.Hand.Planner };
             foreach (var h in hands)
             {
-                ClimbRunBot.FightTicks = ClimbRunBot.CrowdSum = ClimbRunBot.DarkSum = ClimbRunBot.SparseTicks = 0;
+                ClimbRunBot.FightTicks = ClimbRunBot.CrowdSum = ClimbRunBot.MiddleSum = ClimbRunBot.FrontSum = ClimbRunBot.DarkSum = ClimbRunBot.SparseTicks = 0;
                 Console.Write($"{h}\n{InParts(h, runs, acts, -1)}");
                 double ticks = Math.Max(1, ClimbRunBot.FightTicks);
-                Console.WriteLine($"    on the roads {ClimbRunBot.CrowdSum / ticks:0.0} in the light and {ClimbRunBot.DarkSum / ticks:0.0} behind it, fewer than ten in sight {100 * ClimbRunBot.SparseTicks / ticks:0}% of the fight");
+                Console.WriteLine($"    on the roads {ClimbRunBot.CrowdSum / ticks:0.0} in the light and {ClimbRunBot.DarkSum / ticks:0.0} behind it, fewer than ten in sight {100 * ClimbRunBot.SparseTicks / ticks:0}% of the fight; {ClimbRunBot.MiddleSum / ticks:0.0} in the middle, the first at {ClimbRunBot.FrontSum / ticks:0}");
             }
             return;
         }
@@ -265,6 +265,7 @@ public static class Bots
         // cast, hits a second, the most of them in half a second, shots in the air (2026-12-23, "that umpf").
         if (args.Length > 0 && args[0] == "punch")
         {
+            foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
             int runs = args.Length > 1 ? int.Parse(args[1]) : 40;
             foreach (ClimbRunBot.Hand hand in new[] { ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Holder, ClimbRunBot.Hand.Planner })
             {
@@ -289,7 +290,7 @@ public static class Bots
                             {
                                 if (foe == null) continue;
                                 if (effect == Effect.Death && !foe.Routed) mine[f, 3]++;
-                                else if (amount > 0 && (effect == Effect.Hit || effect == Effect.Burn || effect == Effect.Burst || effect == Effect.Bolt || effect == Effect.Arc || effect == Effect.Crash))
+                                else if (amount > 0 && (effect == Effect.Hit || effect == Effect.Jump || effect == Effect.Burn || effect == Effect.Burst || effect == Effect.Bolt || effect == Effect.Arc || effect == Effect.Crash))
                                 { mine[f, 2]++; mine[f, 4] += amount; times.Enqueue(m.ClimbTime); }
                             }
                             while (times.Count > 0 && times.Peek() < m.ClimbTime - .5f) times.Dequeue();
@@ -313,6 +314,96 @@ public static class Bots
                     Console.WriteLine($"  {a2 + 1}.{f} ({met:0}) | {sum[a2, f, 2] / casts:0.0} | {sum[a2, f, 3] / casts:0.0} | {sum[a2, f, 4] / casts:0} | {sum[a2, f, 2] / sum[a2, f, 0]:0.0} | {sum[a2, f, 5] / met:0} | {sum[a2, f, 6] / met:0}");
                 }
             }
+            return;
+        }
+        // boss 24: how long each climb's boss stands once it is in the light, what its moves came to, and the masks' health it cost.
+        if (args.Length > 0 && args[0] == "boss")
+        {
+            foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
+            int runs = args.Length > 1 ? int.Parse(args[1]) : 30;
+            var stood = new List<double>[3]; var moves = new double[3]; var cost = new double[3]; var fast = new double[3];
+            for (int i = 0; i < 3; i++) stood[i] = new List<double>();
+            System.Threading.Tasks.Parallel.For(1, runs + 1, seed =>
+            {
+                var rng = new Random(seed * 7919 + 17);
+                var setup = new ClimbSetup { Tier = 1, Worn = Setup?.Worn ?? new[] { 0, 1, 2 }, Depth = depth, Run = true };
+                for (int a2 = 0; a2 < 3; a2++)
+                {
+                    var c = new MaskClimb(seed * 31 + a2, setup);
+                    float from = -1, to = -1; int health = 0, left = 0;
+                    ClimbRunBot.Ticked = m =>
+                    {
+                        var b = m.BossFoe;
+                        if (from < 0 && b != null && b.Visible && b.Delay <= 0) { from = m.ClimbTime; health = m.Health; }
+                        if (from >= 0 && to < 0 && b == null) { to = m.ClimbTime; left = m.Health; }
+                    };
+                    ClimbRunBot.Climb(c, ClimbRunBot.Hand.Any, rng, pace, .33);
+                    ClimbRunBot.Ticked = null;
+                    lock (stood) if (from >= 0 && to >= 0) { stood[a2].Add(to - from); moves[a2] += c.MovesMade; cost[a2] += 100.0 * (health - left) / MaskClimb.MaxHealth; }
+                    if (c.State != Phase.Won) break;
+                    c.DealSpoils();
+                    while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
+                    setup = c.After();
+                }
+            });
+            for (int i = 0; i < 3; i++)
+            {
+                if (stood[i].Count == 0) continue;
+                stood[i].Sort();
+                int met = stood[i].Count;
+                Console.WriteLine($"  climb {i + 1} ({met}): the boss stands {stood[i][met / 10]:0.0} / {stood[i][met / 2]:0.0} / {stood[i][met * 9 / 10]:0.0} s (a tenth, half, nine tenths), {moves[i] / met:0.0} moves, costs {cost[i] / met:0}% of the health");
+            }
+            return;
+        }
+        // honest 30: how true the hover is. For every cast: who it said falls and did not (within 2.5 s of the click), and hits that
+        // landed on somebody it did not show.
+        if (args.Length > 0 && args[0] == "honest")
+        {
+            foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
+            int runs = args.Length > 1 ? int.Parse(args[1]) : 30;
+            var sum = new double[3, 6];
+            System.Threading.Tasks.Parallel.For(1, runs + 1, seed =>
+            {
+                var rng = new Random(seed * 7919 + 17);
+                var setup = new ClimbSetup { Tier = 1, Worn = Setup?.Worn ?? new[] { 0, 1, 2 }, Depth = depth, Run = true };
+                for (int a2 = 0; a2 < 3; a2++)
+                {
+                    var c = new MaskClimb(seed * 31 + a2, setup);
+                    var waits = new List<(float Until, Foe[] Fall)>();
+                    var mine = new double[6];
+                    var known = new HashSet<Shot>();
+                    int on = c.Floor;
+                    ClimbRunBot.Ticked = m =>
+                    {
+                        if (m.Floor != on) { on = m.Floor; waits.Clear(); }
+                        foreach (var s in m.Shots)
+                            if (s.Way != null && known.Add(s)) { mine[0]++; mine[1] += s.Way.Count; }
+                        if (m.LastPlan != null)
+                        {
+                            var fall = new List<Foe>();
+                            for (int i = 0; i < m.LastPlan.Count; i++) if ((m.LastPlan.Marks[i] & CastPreview.Mark.Kill) != 0) fall.Add(m.LastPlan.Hits[i]);
+                            waits.Add((m.Time + 2.5f, fall.ToArray()));
+                            m.LastPlan = null;
+                        }
+                        for (int i = waits.Count - 1; i >= 0; i--)
+                            if (m.Time >= waits[i].Until || m.State != Phase.Fighting)
+                            {
+                                if (m.State == Phase.Fighting) foreach (var e in waits[i].Fall) { mine[2]++; if (e.Hp > 0) mine[3]++; else if (e.Through) mine[5]++; }
+                                waits.RemoveAt(i);
+                            }
+                    };
+                    ClimbRunBot.Climb(c, ClimbRunBot.Hand.Any, rng, pace, .33);
+                    ClimbRunBot.Ticked = null;
+                    mine[4] = c.OffWay;
+                    lock (sum) for (int k = 0; k < 6; k++) sum[a2, k] += mine[k];
+                    if (c.State != Phase.Won) break;
+                    c.DealSpoils();
+                    while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
+                    setup = c.After();
+                }
+            });
+            for (int a2 = 0; a2 < 3; a2++)
+                Console.WriteLine($"climb {a2 + 1}: {sum[a2, 0]:0} shots, {sum[a2, 1]:0} hits shown; {sum[a2, 4] / sum[a2, 1]:0.0%} of them went to somebody else; of {sum[a2, 2]:0} shown to fall {sum[a2, 3] / sum[a2, 2]:0.0%} still stood 2.5 s later, {sum[a2, 5] / sum[a2, 2]:0.0%} reached the masks first");
             return;
         }
         if (args.Length > 0 && args[0] == "road")

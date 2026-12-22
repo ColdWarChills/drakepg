@@ -16,7 +16,7 @@ namespace Drakepg.Rules
     {
         internal static float AnswerFirst = .2f, AnswerGap = .17f;
         internal const int AnswerMend = 4;
-        struct Reply { public int Kind, Mask; public float Left; public Foe At; }
+        struct Reply { public int Kind, Mask; public float Left; public Foe At; public List<Foe> Way; }
         readonly List<Reply> answers = new List<Reply>();
         // What the click just played would do, asked right before it (Play): the helpers' targets come from it.
         readonly CastPreview asked = new CastPreview();
@@ -26,7 +26,7 @@ namespace Drakepg.Rules
         /// <summary>`kind` casting `size` blocks makes the other masks answer.</summary>
         public bool CallsTeam(int kind, int size) => plans != null && !LessonFloor && GoldPiece(kind, size);
         /// <summary>The mask answers a gold piece cast now by `caster`.</summary>
-        public bool Answers(int kind, int caster) => kind != caster && Wears(kind) && !Broken(kind);
+        public bool Answers(int kind, int caster) => kind != caster && kind != PartnerOf(caster) && Wears(kind) && !Broken(kind);
 
         // A helper's hit: one block's worth, a quarter more for each level of its mask.
         int AnswerPower(int kind) => kind == Storm ? BoltDamage : (int)Math.Round(GroupPower(kind, 1) * (1 + .25f * (Levels[kind] - 1)));
@@ -36,7 +36,7 @@ namespace Drakepg.Rules
         {
             if (!CallsTeam(into.Kind, into.Size)) return;
             // What the cast's other shots (half each) and a biting Fang's rest do, on top of the first shot's hits.
-            for (int i = 0; i < into.Count && into.Smash == null; i++)
+            for (int i = 0; i < into.Count && into.Smash == null && !Jumps; i++)
             {
                 int j = Pack.IndexOf(into.Hits[i]);
                 if ((into.Marks[i] & CastPreview.Mark.Bounce) != 0) continue;
@@ -52,11 +52,18 @@ namespace Drakepg.Rules
                 int k = worn[(at + i) % worn.Length], h = into.Helpers;
                 if (!Answers(k, into.Kind)) continue;
                 into.HelperKind[h] = k;
+                into.HelperWay[h] = -1;
                 into.HelperMask[h] = k == Stone ? Weakest(false) : k == Shell ? Weakest(true) : -1;
                 into.Helpers++;
                 int goes = k == Stone || k == Shell ? -1 : HelperTarget(k, into.Smash);
                 if (goes < 0) continue;
                 into.Helper[h] = Pack[goes];
+                if (Jumps && Leapers(k))
+                {
+                    if (into.Ways >= CastPreview.MostWays) continue;
+                    PlanWay(into, into.HelperWay[h] = into.Ways++, goes, HelpHits(k), k, 1, (int)HitPower[k], true, false);
+                    continue;
+                }
                 standing[goes] -= Opened(Pack[goes], AnswerPower(k));
                 if (k == Storm) cracked[goes] = true;
             }
@@ -87,7 +94,8 @@ namespace Drakepg.Rules
         void CallTeam()
         {
             for (int h = 0; h < asked.Helpers; h++)
-                answers.Add(new Reply { Kind = asked.HelperKind[h], Mask = asked.HelperMask[h], At = asked.Helper[h], Left = AnswerFirst + AnswerGap * h });
+                answers.Add(new Reply { Kind = asked.HelperKind[h], Mask = asked.HelperMask[h], At = asked.Helper[h], Left = AnswerFirst + AnswerGap * h,
+                    Way = asked.HelperWay[h] >= 0 ? new List<Foe>(asked.Way[asked.HelperWay[h]]) : null });
         }
 
         void StepAnswers(float dt)
@@ -137,7 +145,8 @@ namespace Drakepg.Rules
                 return;
             }
             Shape(kind, 1, 0, 0, 1, out int effects, out _, out _, out _);
-            var shot = Launch(kind, effects, AnswerPower(kind), 1, 1, 0);
+            var shot = Launch(kind, effects, Jumps ? (int)HitPower[kind] : AnswerPower(kind), Jumps ? HelpHits(kind) : 1, 1, 0);
+            shot.Way = r.Way;
             shot.Only = at;
             shot.Skip = SkipFor(Leader);
             shot.Answer = true;

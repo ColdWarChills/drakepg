@@ -48,7 +48,7 @@ namespace Drakepg.Rules
         public static readonly string[] MaskNames = { "Ranger", "Fire", "Necromancer", "Thorn", "Storm", "Frost", "Stone", "Shell", "Ram", "Fang" };
         // [mask, level-1]: the name and words of each level, 1 to 4. The offer after a floor shows [k, Levels[k]].
         public static readonly string[,] LevelNames = {
-            { "Pierce the line", "Double shot", "Triple shot", "Through the pack" },
+            { "Leaping arrow", "Double shot", "Triple shot", "Five arrows" },
             { "Set foes alight", "Death burst", "Wildfire", "Inferno" },
             { "Reap souls", "Piercing souls", "Burning souls", "Drain life" },
             { "Thorns", "Snag", "Splinter", "Bramble" },
@@ -57,14 +57,14 @@ namespace Drakepg.Rules
             { "Bulwark", "Mortar", "Rebuild", "Spikes" },
             { "Ward", "Snap back", "Thick shell", "Splinter shell" },
             { "Ram", "Head of steam", "Battering ram", "Trample" },
-            { "Twin bite", "Carry through", "Savage", "Pack hunt" }
+            { "Never lets go", "Carry through", "Hungry", "Pack hunt" }
         };
         public static readonly string[,] LevelWords = {
-            { "Arrows pass through enemies; a triple's through five.", "Fire a second arrow with every bow attack.",
-              "Add a third arrow to each volley.", "Every arrow flies through the entire pack." },
+            { "Its arrow leaps from foe to foe.", "Two arrows, each its own way.",
+              "Three arrows at once.", "Five arrows at once." },
             { "Fire burns enemies over time; a triple's burns hottest.", "Burning enemies explode when they die.",
               "Explosions set nearby enemies on fire.", "Explosions deal more than twice the damage." },
-            { "Each cast curses its foe again, up to 3: its soul shoots 3, 7 or 12 times. Two souls at most.", "Soul shots pass through three enemies.",
+            { "Each cast curses its foe again, up to 3: its soul shoots 3, 7 or 12 times. Two souls at most.", "Each soul shot strikes three times.",
               "Soul shots set enemies on fire.", "Each soul you take mends your weakest mask by 7." },
             { "Hits leave thorns. Smash or throw back the monster and they burst; kill it and they hit the one behind.", "Monsters with thorns walk slower.",
               "A burst also hits the monster behind.", "A burst leaves two thorns in the monster behind." },
@@ -78,8 +78,8 @@ namespace Drakepg.Rules
               "Wards hold two swings.", "A ward that breaks hits the monsters near it for 30." },
             { "A single shoves the leader into the one behind. Singles in a row hit harder; a pair or triple ends the streak.", "The streak climbs to 5.",
               "Shoves throw and hit half again as hard.", "A shove's crash also hits the monster behind." },
-            { "A pair bites the leader twice; the second bite hits double. A triple is a pair, a little stronger.", "A killing bite carries what is left into the next monster.",
-              "The second bite hits triple.", "A pair also bites the monster behind the leader." }
+            { "Bites one foe until it falls, then the next.", "What a killing bite has left goes into the next foe.",
+              "A foe it fells costs it no bite.", "A second wolf hunts along." }
         };
 
         // Each mask's third mastery step: one line of its own, making it more of what it already is.
@@ -93,7 +93,7 @@ namespace Drakepg.Rules
             "Every cast mends 4 more.",
             "A triple's wards hold one more swing.",
             "A new streak starts at 2.",
-            "A pair bites a third time."
+            "One more wolf hunts along."
         };
         // The same lines as an upgrade card between floors (for the rest of that climb): a short name for each.
         public static readonly string[] LineNames = {

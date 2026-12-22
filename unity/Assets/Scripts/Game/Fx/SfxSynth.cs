@@ -674,6 +674,12 @@ namespace Drakepg
                     m.Tone(0, Wave.Sine, 784 * v, 784 * v, 0.09, 0.1);
                     m.Tone(0.07, Wave.Sine, 1175 * v, 1175 * v, 0.16, 0.09);
                     return true;
+                case "pluck":
+                    // One hit of a leaping shot: a short dry pluck; MaskClimbJumps.cs climbs a scale with it.
+                    m.Tone(0, Wave.Triangle, 392 * v, 372 * v, 0.055, 0.15);
+                    m.Tone(0, Wave.Sine, 784 * v, 760 * v, 0.035, 0.06);
+                    m.Hiss(0, 0.018, 0.16, Pass.Bandpass, 2600, 1800, 1.2);
+                    return true;
                 case "tap":
                     // A drawn block landing in the row: the softest paper tap.
                     m.Hiss(0, 0.04, 0.06, Pass.Lowpass, 1400 * v, 300);
