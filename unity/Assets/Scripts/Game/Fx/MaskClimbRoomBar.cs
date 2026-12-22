@@ -77,7 +77,7 @@ namespace Drakepg
                 int t = i + 1, far = P.Far != null && i < P.Far.Length ? P.Far[i] : 0;
                 bool open = t <= P.Open;
                 string note = !open ? "Beat " + ShortName(t - 1) : P.Wins[i] > 0 ? "Best " + ClimbStore.Clock(P.Best[i])
-                    : far > 0 ? $"{far} of {MaskClimb.Last} floors" : "Not climbed yet";
+                    : far > 0 ? $"{far} of {MaskClimb.Last} floors" : ClimbBook.RoadWords(ClimbBook.RoadsOf(t));
                 windows[i].Set(open, t == tier, P.Wins[i] > 0, note);
             }
             int missing = 3 - WornCount;
