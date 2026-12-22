@@ -56,6 +56,7 @@ namespace Drakepg
         public override void Enter()
         {
             priorRate=Application.targetFrameRate;
+            if (Run.ActsDone == 0) runBest = ClimbStore.Progress.Farthest();
             ClimbMusic.Prepare();
             FrameCap();
             ClimbSettings.Changed += FrameCap;
@@ -818,8 +819,10 @@ namespace Drakepg
                 bool won = Run.State == Phase.Won;
                 var reward = ClimbStore.Finish(Run);
                 string depth = Run.Depth > 1 ? $"   ·   DEPTH {Run.Depth}" : "";
-                Ui.Text(overlay,640,108,Run.Tier > 0 ? $"CLIMB {Run.Tier}{depth}   ·   FLOOR {Run.Floor}   /   {Last}" : $"FLOOR {Run.Floor}   /   {Last}",21,Word(Brass),true,.5f,.5f);
-                Title(overlay,640,164,won ? (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier)+" falls" : "The Spire is clear") : "The climb ends here",52,Word(Cream));
+                // A lost run's panel stands a little higher: its line has a mark over it, and what beat him under it.
+                float up = !won && Run.InRun ? 12 : 0;
+                Ui.Text(overlay,640,108-up,Run.Tier > 0 ? $"CLIMB {Run.Tier}{depth}   ·   FLOOR {Run.Floor}   /   {Last}" : $"FLOOR {Run.Floor}   /   {Last}",21,Word(Brass),true,.5f,.5f);
+                Title(overlay,640,164-up,won ? (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier)+" falls" : "The Spire is clear") : SoClose ? "So close" : "The climb ends here",52,Word(Cream));
                 if (reward.Mask >= 0)
                 {
                     // A first win: the new mask big, its name and its best size in words; what it does at level 1 only on hover.
@@ -839,10 +842,12 @@ namespace Drakepg
                 }
                 else if (Run.InRun)
                 {
-                    RunTrack(246);
-                    RunNumbers(330);
-                    DeedStrip(reward,396);
-                    FindLine(reward,458);
+                    RunTrack(won ? 246 : 254);
+                    // A win counts what the run did and names the next card to find; a loss says what beat him, and nothing
+                    // beside it but a card this very climb found (2026-12-22).
+                    bool found = reward.Cards != null && reward.Cards.Count > 0;
+                    if (won) { RunNumbers(330); DeedStrip(reward,396); FindLine(reward,458); }
+                    else { BrokenBy(338,found); if (found) FindLine(reward,452); }
                 }
                 else
                 {
@@ -874,7 +879,7 @@ namespace Drakepg
                     Button(overlay,928,656,"Title",TitleScreen,150,48,19,false);
                     if (won) return;
                     if (ClimbStore.Progress.Cheapest().Price > 0) BuyMark(small,150);
-                    BuyAndClimb(1096,588);
+                    BuyAndClimb(1130,656);
                     return;
                 }
                 // Three buttons of one size, the way on in colour; a mark on Masks when the ink buys something now.
@@ -1000,7 +1005,7 @@ namespace Drakepg
             }
             Fill(won > 0 ? 0 : 1);
             // The thing itself at the bar's end: a mask's face (a mastery step with its diamond), or its place in the town.
-            float cx = left+W+30, cy = Y+H*.5f;
+            float cx = left+W+42, cy = Y+H*.5f;
             var end = Ui.Rect(overlay,cx-26,cy-26,52,52,Color.clear);
             string name, what;
             if (next.Mask >= 0)

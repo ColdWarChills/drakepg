@@ -15,7 +15,9 @@ namespace Drakepg
         public enum Sign { Arrow, Mouse }
         /// <summary>Where an arrow points (its words sit at its tail, upright).</summary>
         public enum Dir { Down, Up, Right }
-        public const float W = 240, H = 112;
+        // As high as the free band over the row: a longer arrow laid its words on the masks' health (2026-12-22).
+        const float Stem = 52;
+        public const float W = 240, H = Stem + 40;
         static Color Cream => ClimbSkin.Paper ? Design.Hex(0xfff4dc) : ClimbSkin.Sheet;
 
         readonly Sign sign;
@@ -71,7 +73,7 @@ namespace Drakepg
             {
                 if (dir == value) return;
                 dir = value;
-                Ui.Place(words, value == Dir.Right ? W - 96 : W * .5f, value == Dir.Down ? 16 : value == Dir.Up ? H - 16 : H * .5f, value == Dir.Right ? 1 : .5f, .5f);
+                Ui.Place(words, value == Dir.Right ? W - Stem - 24 : W * .5f, value == Dir.Down ? 16 : value == Dir.Up ? H - 16 : H * .5f, value == Dir.Right ? 1 : .5f, .5f);
                 MarkDirtyRepaint();
             }
         }
@@ -112,8 +114,8 @@ namespace Drakepg
             }
         }
 
-        static readonly (float, float)[] WholeArrow = { (21, -28), (8, -28), (8, -72), (-8, -72), (-8, -28), (-21, -28) },
-            HalfArrow = { (21, -28), (8, -28), (8, -72), (0, -72) };
+        static readonly (float, float)[] WholeArrow = { (21, -28), (8, -28), (8, -Stem), (-8, -Stem), (-8, -28), (-21, -28) },
+            HalfArrow = { (21, -28), (8, -28), (8, -Stem), (0, -Stem) };
 
         void Draw(MeshGenerationContext ctx)
         {
@@ -149,7 +151,7 @@ namespace Drakepg
                 p.lineWidth = 1.2f;
                 p.BeginPath();
                 p.MoveTo(At(0, -4));
-                p.LineTo(At(0, -70));
+                p.LineTo(At(0, 2 - Stem));
                 p.Stroke();
                 return;
             }

@@ -104,6 +104,23 @@ namespace Drakepg.Tests
             Assert.AreEqual(1, p.Far[0]);
         }
 
+        [Test]
+        public void TheFarthestRunIsCountedInFloorsOfTheTwelve()
+        {
+            var p = new ClimbProgress();
+            Assert.AreEqual(0, p.Farthest(), "no run yet: no mark on the line");
+            p.Far = new[] { 3, 0, 0 };
+            Assert.AreEqual(3, p.Farthest());
+            p.Far = new[] { 4, 0, 0 };
+            Assert.AreEqual(4, p.Farthest(), "the first boss fell, climb 2 not a floor in");
+            p.Far = new[] { 4, 1, 0 };
+            Assert.AreEqual(5, p.Farthest());
+            p.Far = new[] { 4, 4, 4 };
+            Assert.AreEqual(12, p.Farthest());
+            p.Far = null;
+            Assert.AreEqual(0, p.Farthest(), "a file from before it");
+        }
+
         static int[] Rank(RowCard card) { var r = new int[RowCards.Count]; r[(int)card] = 1; return r; }
 
         [Test]

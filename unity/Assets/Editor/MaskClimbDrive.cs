@@ -2280,6 +2280,110 @@ namespace Drakepg.EditorTools
         }
 
         /// <summary>
+        /// The lost panel in its states, on a test progress file: the first run ever lost on floor 2, the Thornheart with a
+        /// sixth left, a run past the best one, and one short of it. The masks stand on their last health, so what reaches
+        /// them first breaks them; nobody casts. `lost_<name>.jpg`, and `pause.jpg`; `only` takes one of them. Leaves on the
+        /// title.
+        /// </summary>
+        public static string Losses(string folder, int seed = 11, string only = null)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(LossesLoop(folder,seed,only));
+            return Status;
+        }
+
+        static IEnumerator LossesLoop(string folder, int seed, string only)
+        {
+            active=true;
+            Status="Losses: running";
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=ProgressFile(folder);
+            var log=new System.Text.StringBuilder();
+            var flags=BindingFlags.NonPublic|BindingFlags.Instance;
+            void Save(string n) => File.WriteAllBytes(Path.Combine(folder,n+".jpg"),Grab(rt,buffer));
+            // Climb, floor, the floors ever cleared in each climb, the boss's health left in % (0: no boss waited for).
+            var cases=new (string name,int tier,int floor,int[] far,int boss)[]
+            {
+                ("first",1,2,new[] { 0,0,0 },0), ("close",1,4,new[] { 3,0,0 },17), ("further",2,3,new[] { 4,1,0 },0), ("short",3,2,new[] { 4,4,2 },0),
+            };
+            try
+            {
+                Time.captureFramerate=60;
+                foreach (var one in cases)
+                {
+                    if (only!=null && one.name!=only) continue;
+                    if (File.Exists(file)) File.Delete(file);
+                    ClimbStore.Use(file);
+                    var p=ClimbStore.Progress;
+                    if (one.tier>1) p.UnlockAll();
+                    p.Far=one.far;
+                    var setup=p.Setup(one.tier,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead },1);
+                    setup.Run=true;
+                    var c=new MaskClimb(seed,setup);
+                    typeof(MaskClimb).GetProperty("Floor").SetValue(c,one.floor-1);
+                    typeof(MaskClimb).GetMethod("BeginFloor",flags).Invoke(c,null);
+                    // The run past the best one finds a row card on the way: a chain of six.
+                    if (one.name=="further") typeof(MaskClimb).GetProperty("BestChain").SetValue(c,6);
+                    var s=new MaskClimbScreen(c);
+                    GameRoot.I.Go(s,0);
+                    for (int i=0;i<60*75 && !s.EndUp && (one.name!="short" || c.State!=MaskClimb.Phase.Lost);i++)
+                    {
+                        yield return new WaitForEndOfFrame();
+                        Status=$"Losses: {one.name} floor {c.Floor} wave {c.Wave} {c.State} health {c.Health}; {log}";
+                        if (one.name=="further" && i==60)
+                        {
+                            s.Pause();
+                            yield return Frames(20);
+                            Save("pause");
+                            s.Resume();
+                        }
+                        if (c.State==MaskClimb.Phase.Waiting) { s.Play(0); continue; }
+                        if (c.State!=MaskClimb.Phase.Fighting) continue;
+                        var b=c.BossFoe;
+                        // The boss breaks them himself, with his charge.
+                        bool ready=one.boss==0 || b!=null && b.InReach;
+                        foreach (int k in c.Worn) if (!c.Broken(k)) c.Masks[k]=ready ? 1 : c.Full(k);
+                        if (one.boss==0) continue;
+                        if (b!=null) b.Hp=Mathf.Max(1,b.Full*one.boss/100);
+                        foreach (var e in c.Pack) if (e!=b && e.Visible && e.Enter<=0) e.Hp=0;
+                    }
+                    // Several breakers side by side: a charger, a pack and a plain swing.
+                    if (one.name=="short")
+                    {
+                        c.Breaks.Clear();
+                        c.Breaks.Add(new MaskClimb.MaskBreak { Floor=one.floor, Wave=1, Mask=2, Source=22, Charge=true });
+                        c.Breaks.Add(new MaskClimb.MaskBreak { Floor=one.floor, Wave=2, Mask=1, Source=106 });
+                        c.Breaks.Add(new MaskClimb.MaskBreak { Floor=one.floor, Wave=2, Mask=0, Source=26 });
+                    }
+                    log.Append($"{one.name}: {c.State} floor {c.Floor}, broken by {string.Join(", ",c.Breaks.ConvertAll(x => $"{x.Source}{(x.Charge ? " charge" : "")}>{x.Mask}"))}; ");
+                    // The panel in the middle of coming up, then whole.
+                    for (int i=0;i<120 && !s.EndUp;i++) yield return new WaitForEndOfFrame();
+                    yield return Frames(48);
+                    if (one.name=="further") Save("lost_further_half");
+                    yield return Frames(90);
+                    Save("lost_"+one.name);
+                }
+                GameRoot.I.Go(new MaskClimbTitle(),0);
+                yield return Frames(20);
+                Status="Losses done: "+log;
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                if (GameRoot.I!=null && !(GameRoot.I.Screen is MaskClimbTitle)) GameRoot.I.Go(new MaskClimbTitle(),0);
+                ClimbStore.Use(null);
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+                if (Status.StartsWith("Losses: ")) Status="Losses stopped: "+log;
+            }
+        }
+
+        /// <summary>
         /// Armour and the card pool, on a test progress file: climb 1 at depth 2. The monsters in front of the first
         /// armoured one are cleared so it leads; `armoured.jpg` with its plates on; a Fire single on it (a bounce: no
         /// damage, no burn), then a Fire pair (a crack: damage and burn); the floor cleared; `cards_pool.jpg` with the

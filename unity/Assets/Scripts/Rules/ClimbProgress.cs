@@ -169,6 +169,13 @@ namespace Drakepg.Rules
             Far[t] = Math.Max(Far[t], climb.FloorsCleared);
         }
 
+        /// <summary>The farthest a run has come: floors cleared of its twelve.</summary>
+        public int Farthest()
+        {
+            for (int t = 2; t >= 0; t--) if (Far != null && t < Far.Length && Far[t] > 0) return t * 4 + Far[t];
+            return 0;
+        }
+
         // Masks worn in a climb that ended, one bit a mask: what he owns and never tried is offered after a loss.
         public int Tried;
         public bool Untried(int kind) => Owns(kind) && (Tried & 1 << kind) == 0;
