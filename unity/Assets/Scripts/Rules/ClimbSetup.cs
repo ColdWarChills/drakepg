@@ -123,6 +123,8 @@ namespace Drakepg.Rules
             _ => "bites the nearest"
         };
 
+        /// <summary>A curse in two words, beside the row.</summary>
+        public static readonly string[] CurseNames = { "Frozen blocks", "Hidden next", "Hard doors", "Short row" };
         /// <summary>What a curse does to the row, in one line (MaskClimb.Finds.cs).</summary>
         public static string CurseWords(ClimbCurse c) => c switch
         {

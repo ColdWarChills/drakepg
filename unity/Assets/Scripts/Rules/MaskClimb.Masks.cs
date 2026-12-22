@@ -44,20 +44,23 @@ namespace Drakepg.Rules
             e.Thorns = 0;
             Deed(Thorn);
             Hit(e, damage, Effect.Burst);
-            if (Levels[Thorn] >= 3) BurstBehind(i + 1, damage);
+            if (Levels[Thorn] >= 3) BurstBehind(e, i + 1, damage);
         }
 
-        bool BurstBehind(int from, int damage)
+        bool BurstBehind(Foe e, int from, int damage)
         {
+            bool any = false;
             for (int j = from; j < Pack.Count; j++)
             {
                 var b = Pack[j];
-                if (!Open(b)) continue;
+                if (!Open(b) || !SameRoad(e, b)) continue;
                 Hit(b, damage, Effect.Burst);
+                // Right through the small ones, to the next monster.
+                if (b.Small) { any = true; continue; }
                 if (Levels[Thorn] >= 4) b.Thorns = Math.Min(ThornCap, b.Thorns + 2);
                 return true;
             }
-            return false;
+            return any;
         }
 
         // Called by Reap for a monster just removed from Pack[i]: Pack[i] is now the one behind it.
@@ -71,14 +74,14 @@ namespace Drakepg.Rules
                 Deed(Thorn);
                 // Amount 0 marks where the thorns came from; the hit on the monster behind follows.
                 Events.Add((Effect.Burst, e, 0));
-                spread |= BurstBehind(i, damage);
+                spread |= BurstBehind(e, i, damage);
             }
             if (e.Chill > 0 && Levels[Frost] >= 4)
             {
                 Events.Add((Effect.Shatter, e, 0));
                 foreach (var other in Pack)
                 {
-                    if (!Open(other) || other.X <= e.X) continue;
+                    if (!Open(other) || other.X <= e.X || !SameRoad(e, other)) continue;
                     Hit(other, ShardHit, Effect.Hit);
                     spread = true;
                 }
@@ -90,9 +93,9 @@ namespace Drakepg.Rules
         // A setup climb (Storm best in pairs): a pair or a triple calls one, from L4 two; a single none.
         // Each bolt then arcs down the line to the leader for its full damage; from L2 it strikes every monster between for half.
         // Far monsters arrive hurt, and the leader feels every storm: front damage is what saves the masks.
-        void CallBolts(int size)
+        void CallBolts(int size, int road)
         {
-            Bolts(BoltCalls(size));
+            Bolts(BoltCalls(size), road);
         }
 
         // Storm's own line: a pair calls one more bolt.
@@ -104,26 +107,28 @@ namespace Drakepg.Rules
         // One bolt on this monster, wherever it is, and its arc to the leader (a helper's: MaskClimb.Team.cs).
         void BoltAt(Foe e)
         {
-            int j = Pack.IndexOf(e), front = Pack.FindIndex(Open);
+            int j = Pack.IndexOf(e), front = BoltEnd(TwoSided ? Group(e) : -1, false);
             Deed(Storm);
             Hit(e, BoltDamage, Effect.Bolt);
             for (int k = j - 1; k >= front && k >= 0; k--)
-                if (Open(Pack[k]) && (k == front || Levels[Storm] >= 2)) Hit(Pack[k], k == front ? BoltDamage : BoltDamage / 2, Effect.Arc);
+                if (Open(Pack[k]) && SameRoad(e, Pack[k]) && (k == front || Levels[Storm] >= 2)) Hit(Pack[k], k == front ? BoltDamage : BoltDamage / 2, Effect.Arc);
         }
 
-        void Bolts(int calls)
+        // `road`: the one the cast goes down.
+        void Bolts(int calls, int road)
         {
             int damage = BoltDamage;
-            int front = Pack.FindIndex(Open);
-            for (int j = Pack.Count - 1; j >= 0 && calls > 0; j--)
+            int front = BoltEnd(road, false);
+            for (int j = BoltEnd(road, true); j >= 0 && calls > 0; j--)
             {
                 var e = Pack[j];
-                if (!Open(e)) continue;
+                // A second bolt takes the next bigger one, and a small one only when nobody bigger is there.
+                if (!Open(e) || !OnRoad(road, e) || e.Small && !Pack[front].Small) continue;
                 calls--;
                 Deed(Storm);
                 Hit(e, damage, Effect.Bolt);
                 for (int k = j - 1; k >= front && k >= 0; k--)
-                    if (Open(Pack[k]) && (k == front || Levels[Storm] >= 2)) Hit(Pack[k], k == front ? damage : damage / 2, Effect.Arc);
+                    if (Open(Pack[k]) && OnRoad(road, Pack[k]) && (k == front || Levels[Storm] >= 2)) Hit(Pack[k], k == front ? damage : damage / 2, Effect.Arc);
             }
         }
 

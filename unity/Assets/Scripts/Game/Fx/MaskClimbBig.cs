@@ -20,7 +20,7 @@ namespace Drakepg
         // The slot drawn as the big block now (-1: none).
         int bigShown = -1;
         float gaugeShown, gaugePop;
-        int bigKind, bigStruck;
+        int bigKind, bigStruck, bigSmall;
 
         void MakeBig()
         {
@@ -28,11 +28,11 @@ namespace Drakepg
             Show(bigFace, false);
             gauge = Ui.Rect(tray, 51, 123, GaugeW, GaugeH, Color.clear);
             gauge.pickingMode = PickingMode.Position;
-            gaugeBack = new BigBlock(gauge, 0, 0, GaugeW, GaugeH, null);
+            gaugeBack = new BigBlock(gauge, 0, 0, GaugeW, GaugeH, Run.Worn) { Gold = false };
             gaugeClip = Ui.Rect(gauge, 0, 0, GaugeW, GaugeH, Color.clear);
             gaugeClip.pickingMode = PickingMode.Ignore;
             gaugeClip.style.overflow = Overflow.Hidden;
-            gaugeFill = new BigBlock(gaugeClip, 0, 0, GaugeW, GaugeH, null) { Gold = true };
+            gaugeFill = new BigBlock(gaugeClip, 0, 0, GaugeW, GaugeH, Run.Worn);
             var words = new System.Text.StringBuilder("Fills with every block you cast, twice as fast in a chain. Full, it drops a block with all three masks:");
             foreach (int k in Run.Worn) words.Append($"\n{Names[k]}: {ClimbBook.BigWords[k]}");
             Tooltip.Attach(gauge, "All out", words.ToString());
@@ -115,7 +115,7 @@ namespace Drakepg
                 case Effect.BigMove:
                 {
                     bigKind = amount;
-                    bigStruck = 0;
+                    bigStruck = bigSmall = 0;
                     castAt = null;
                     FireMask(amount, 3, CastTarget());
                     var at = MaskAt(amount);
@@ -132,10 +132,13 @@ namespace Drakepg
                     var under = FloorOf(foe);
                     hitFloor = under.y;
                     hitOut = view.Out(foe.X, SpotOf(foe));
+                    hitFoe = foe;
                     float x = under.x, y = hitFloor - (a?.Fig.TopY ?? 155) * .52f - foe.Height;
                     PaperHit(Effect.Hit, foe, x, y);
                     if (a != null) { a.Struck = bigKind; a.Hurt = 1; a.Weight.Speed += Mathf.Min(440, 200 + amount * 2) / foe.Mass; }
                     FlashWhite(a, .07f);
+                    // A pack is one thing here as everywhere: one show for the lot, and no numbers over it.
+                    if (foe.Small && bigSmall++ % PackStrike != 0) break;
                     SparkAt(x, y, foe.Cursed, true);
                     // The mask's own triple on the first ones struck; past those the sparks and numbers carry it.
                     if (bigStruck == 0 && bigKind == Bow) SkyVolley(x, true);
@@ -146,15 +149,17 @@ namespace Drakepg
                         else NewPayoff(bigKind, x, y, bigStruck == 0);
                     }
                     if (bigStruck++ == 0) Sfx.Play("hit", .8f);
-                    Damage(HudX(x), HudY(y), amount, false, false, 3, false, bigKind);
+                    // Whoever falls says so by falling: a number stands only over those that are left.
+                    if (!foe.Small && foe.Hp > 0) Damage(HudX(x), HudY(y), amount, false, false, 3, false, bigKind);
                     break;
                 }
             }
         }
     }
 
-    /// <summary>The big block's paper: gold, three round heads side by side, an ink edge; with `worn` the three masks on
-    /// it. The gauge is the same shape, small and pale, with a gold one filling it.</summary>
+    /// <summary>The big block's paper: gold, three round heads side by side, an ink edge, the three worn masks on it. The
+    /// gauge is the same block, small and dark with its masks faint, and a gold one with its masks lit fills it from below:
+    /// so it says by itself what it is filling up to.</summary>
     internal sealed class BigBlock : VisualElement
     {
         static bool Dark => !ClimbSkin.Paper;
@@ -163,9 +168,18 @@ namespace Drakepg
         static Color Pale => Design.Hex(Dark ? 0x121723 : 0xe6d3a4);
         static Color Ink => Design.Hex(Dark ? 0x1d1204 : 0x4a2d00);
         static Color Cream => Design.Hex(Dark ? 0x191209 : 0xfff4dc);
-        readonly bool faces;
-        bool gold, hot;
-        public bool Gold { set { if (gold != value) { gold = value; MarkDirtyRepaint(); } } }
+        readonly ClimbMask[] faces = new ClimbMask[3];
+        bool gold = true, hot;
+        public bool Gold
+        {
+            set
+            {
+                if (gold == value) return;
+                gold = value;
+                foreach (var f in faces) f.style.opacity = value ? 1 : .34f;
+                MarkDirtyRepaint();
+            }
+        }
         public bool Hot { set { if (hot != value) { hot = value; MarkDirtyRepaint(); } } }
 
         public BigBlock(VisualElement parent, float x, float y, float w, float h, IReadOnlyList<int> worn)
@@ -174,13 +188,9 @@ namespace Drakepg
             Ui.Place(this, x, y);
             Ui.Size(this, w, h);
             parent.Add(this);
-            faces = gold = worn != null;
-            if (faces)
-            {
-                new ClimbMask(this, w * .5f, h * .29f, w * .47f, worn[0]);
-                new ClimbMask(this, w * .27f, h * .68f, w * .43f, worn[1]);
-                new ClimbMask(this, w * .73f, h * .68f, w * .43f, worn[2]);
-            }
+            faces[0] = new ClimbMask(this, w * .5f, h * .29f, w * .47f, worn[0]);
+            faces[1] = new ClimbMask(this, w * .27f, h * .68f, w * .43f, worn[1]);
+            faces[2] = new ClimbMask(this, w * .73f, h * .68f, w * .43f, worn[2]);
             generateVisualContent += Draw;
         }
 
@@ -223,9 +233,8 @@ namespace Drakepg
                 Shape(0);
             }
             p.strokeColor = Dark ? hot ? Design.Hex(0xfff0c0) : gold ? Ink : Design.Hex(0x8a6a2c) : gold ? Ink : new Color(Ink.r, Ink.g, Ink.b, .55f);
-            p.lineWidth = faces ? hot ? 5 : 3.4f : 2;
+            p.lineWidth = w > 60 ? hot ? 5 : 3.4f : 2;
             p.Stroke();
-            if (!faces) return;
             // A cream disc behind each face.
             foreach (var (x, y, d) in new[] { (w * .5f, h * .29f, w * .235f), (w * .27f, h * .68f, w * .22f), (w * .73f, h * .68f, w * .22f) })
             {
@@ -233,8 +242,8 @@ namespace Drakepg
                 p.Arc(new Vector2(x, y), d, 0, 360);
                 p.fillColor = Cream;
                 p.Fill();
-                p.strokeColor = Dark ? Design.Hex(0xffe08a) : new Color(Ink.r, Ink.g, Ink.b, .7f);
-                p.lineWidth = 1.6f;
+                p.strokeColor = !gold ? Design.Hex(0x8a6a2c, .55f) : Dark ? Design.Hex(0xffe08a) : new Color(Ink.r, Ink.g, Ink.b, .7f);
+                p.lineWidth = w > 60 ? 1.6f : 1;
                 p.Stroke();
             }
         }

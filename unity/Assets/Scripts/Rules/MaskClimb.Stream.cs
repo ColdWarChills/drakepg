@@ -38,13 +38,14 @@ namespace Drakepg.Rules
             new[] { 1.4f, 1.3f, 1.2f, 1.1f }
         };
         internal static float GapScale = 1, BossWaveGap = 2;
-        // The next wave sets off when the waves in front are down to this many (the walk from the edge takes 3 to 4 s).
-        internal static int NextWaveAt = 1;
+        // The next wave sets off when the waves in front are down to this many (Weight: a small one is a third of another). It
+        // has the dark stretch to walk first (March), so it sets off long before the light is empty.
+        internal static int NextWaveAt = 16;
         // Tuning: how many of the places are open (tests of the load against a one-place queue).
         internal static int OpenPlaces = Places;
-        // A plain walker's speed in px/s on floor 1, and what each floor adds: about 3.8 s from the picture's edge to the
-        // masks on floor 1, 3.3 on floor 4.
-        const float WalkBase = 285, WalkFloor = 15;
+        // A plain walker's speed in px/s on floor 1, and what each floor adds: about 8 s from the gate to the masks (2026-12-22,
+        // his "coming from further away"; 285 and 15, 4 s, before the long roads).
+        internal static float WalkBase = 156, WalkFloor = 6;
 
         // The places at the masks, by side (0 right, 1 left) and place.
         readonly Foe[,] seats = new Foe[2, Places];
@@ -106,7 +107,7 @@ namespace Drakepg.Rules
         }
 
         /// <summary>Standing at the masks, on its feet and free to swing (stunned counts: it only waits).</summary>
-        bool Fighting(Foe e) => e.Hp > 0 && !e.Rushing && !e.Pulling && e.Delay <= 0 && e.X <= StopOf(e) + .01f && e.Recover <= 0 &&
+        bool Fighting(Foe e) => e.Hp > 0 && !e.Small && !e.Rushing && !e.Pulling && e.Delay <= 0 && e.X <= StopOf(e) + .01f && e.Recover <= 0 &&
             !e.Airborne && !e.Aimed && e.Height <= 0 && e.Velocity <= 0 && e.Impact == 0;
 
         // Where a monster fights from: its place, or anywhere at the masks when it has none (one that landed a charge there).
@@ -163,6 +164,16 @@ namespace Drakepg.Rules
             return false;
         }
 
+        // A charger stands on its mark until its charge lands SwingGap clear of every charge under way (two waves' chargers
+        // can be in the light at once since the crowd: the next wave sets off early). It moves nowhere for the first part of
+        // a charge, so the preview need not know.
+        bool OnItsMark(Foe e)
+        {
+            foreach (var o in Pack)
+                if (o != e && o.Hp > 0 && o.Rushing && !o.Aimed && o.Winding > 0 && Math.Abs(o.ChargeLeft - e.ChargeLeft) < SwingGap) return true;
+            return false;
+        }
+
         // A new wind-up's delay: the least that keeps its landing SwingGap clear of every swing already coming.
         float SettleFor(Foe e)
         {
@@ -205,7 +216,7 @@ namespace Drakepg.Rules
                 }
             foreach (var e in Pack)
             {
-                if (e.Place >= 0 || e.Hp <= 0 || e.Delay > 0 || e.Rushing || e.Pulling || e.Airborne || e.Velocity > 0) continue;
+                if (e.Small || e.Place >= 0 || e.Hp <= 0 || e.Delay > 0 || e.Rushing || e.Pulling || e.Airborne || e.Velocity > 0) continue;
                 int g = Group(e);
                 for (int p = 0; p < OpenPlaces; p++)
                     if (seats[g, p] == null) { seats[g, p] = e; e.Place = p; break; }
@@ -215,7 +226,8 @@ namespace Drakepg.Rules
         void ClearSeats()
         {
             Array.Clear(seats, 0, seats.Length);
-            landed = lastArrival = lastSetOff = -9;
+            landed = lastArrival = lastSetOff = lastPack = -9;
+            rout = 0;
         }
 
         readonly int[] waiting = new int[2];
@@ -225,6 +237,9 @@ namespace Drakepg.Rules
             SortPack();
             Seat();
             waiting[0] = waiting[1] = 0;
+            float hurry = Hurry();
+            // The packs that set off sooner leave room for the next wave's.
+            if (hurry > 1 && lastPack > elapsed) lastPack = Math.Max(elapsed, lastPack - dt * (hurry - 1));
             for (int i = 0; i < Pack.Count; i++)
             {
                 var e = Pack[i];
@@ -238,7 +253,7 @@ namespace Drakepg.Rules
                 if (e.Delay > 0)
                 {
                     // Not set off yet: beyond the edge (or standing in floor 1's opening line).
-                    e.Delay = Math.Max(0, e.Delay - dt);
+                    e.Delay = Math.Max(0, e.Delay - (e.Small ? dt * hurry : dt));
                     continue;
                 }
                 if (e.Pulling && e.Velocity == 0 && e.Height == 0 && !e.Airborne)
@@ -260,7 +275,7 @@ namespace Drakepg.Rules
                 }
                 else if (e.Rushing)
                 {
-                    if (!e.Aimed) e.Winding = Math.Min(Windup, chilled ? e.Winding + dt*ChillRate*Windup/e.RushDuration :
+                    if (!e.Aimed && !(e.Winding <= 0 && OnItsMark(e))) e.Winding = Math.Min(Windup, chilled ? e.Winding + dt*ChillRate*Windup/e.RushDuration :
                         e.Winding + dt*Windup/e.RushDuration);
                     e.X = RushX(e.Stride);
                     e.Enter = 0;
@@ -276,6 +291,12 @@ namespace Drakepg.Rules
                     }
                 }
                 else if (e.Velocity > 0 || e.Height > 0) Thrown(e, i, Behind(i), dt);
+                else if (e.Small)
+                {
+                    // One pace all the way, then the leap at the mask.
+                    if (e.Recover <= 0 && !stunned) e.X -= dt * e.Speed * Pace(e);
+                    if (e.X <= Front) { e.X = Front; Bump(e); continue; }
+                }
                 else
                 {
                     // One pace all the way to its place (or the waiting line), easing in over the last stretch. It never
@@ -290,8 +311,8 @@ namespace Drakepg.Rules
                 }
                 e.X = Math.Max(Front, e.X);
                 if (e.Hp <= 0) continue;
-                // Each goes for the nearest standing mask from its side, worked out again every tick.
-                e.Target = Aim(e);
+                // Each goes for the nearest standing mask from its side, worked out again every tick (a leap keeps its mark).
+                if (!e.Small || e.X > LeapFrom || e.Target < 0 || Broken(e.Target)) e.Target = Aim(e);
                 if (e.Rushing)
                 {
                     if (e.Winding >= Windup && !e.Aimed && e.Recover <= 0 && !e.Airborne && e.Height <= 0) Swing(e);
@@ -323,7 +344,7 @@ namespace Drakepg.Rules
         float WalkSpeed(float mass, bool runner, int jitter)
         {
             int t = Setup.Tier - 1;
-            float weight = runner ? 1.12f : mass >= 2.4f ? .6f : mass >= 1.9f ? .7f : mass >= 1.6f ? .75f : mass >= 1.38f ? .82f : 1;
+            float weight = runner ? 1.12f : mass >= 2.4f ? .85f : mass >= 1.9f ? .82f : mass >= 1.6f ? .8f : mass >= 1.38f ? .86f : 1;
             float speed = (WalkBase + WalkFloor * Floor) * SpeedScale[t] * weight + jitter - 17;
             if (CurrentTwist == ClimbTwist.RearGuard) speed *= RearPace;
             if (LessonFloor) speed *= LessonPace;
@@ -335,6 +356,14 @@ namespace Drakepg.Rules
         void PlanSetOff(Foe e, bool first)
         {
             double now = elapsed;
+            if (e.Small)
+            {
+                // The packs march on their own beat, whoever else sets off, and scurry past whoever walks ahead.
+                double go = Math.Max(now + packBeat * .5, lastPack + packBeat);
+                e.Delay = (float)(go - now);
+                lastPack = go;
+                return;
+            }
             float to = e.Rushing ? RushFrom : Front;
             float travel = Math.Max(0, e.X - to) / e.Speed;
             // A wave's first goes at once (it may pass a slower one of the wave before).

@@ -132,7 +132,8 @@ namespace Drakepg
                 }
                 // The Thornheart's charge: three joined blocks, beating gold in reach (only a triple turns it).
                 if (boss == 1) { c.ChargeAt = n; Put(Glyph.Triple,0,e.InReach); }
-                else if (charge) { c.ChargeAt = c.ArrowAt = n; c.Turn = 0; Put(Glyph.Charge,0,e.InReach); }
+                // In the paper places its own way lights up on the floor (MaskClimbCharge.cs): no chip says it again.
+                else if (charge && place == null) { c.ChargeAt = c.ArrowAt = n; c.Turn = 0; Put(Glyph.Charge,0,e.InReach); }
                 if (boss == 2) { c.ChargeAt = n; Put(Glyph.Bolt,0,true); }
                 if (boss == 3) { c.ChargeAt = n; Put(Glyph.Snow,0,false); }
                 // Armour: two blocks joined as one, so "a single will not do" is on screen with no words.
@@ -408,7 +409,7 @@ namespace Drakepg
             {
                 var e = Run.Striker;
                 if (e == null || !e.Visible || view == null) return 0;
-                return view is RingView ? (e.Side < 0 ? -1 : 1) : FloorOf(e).x < view.Hero.x ? -1 : 1;
+                return view.TwoSided ? (e.Side < 0 ? -1 : 1) : FloorOf(e).x < view.Hero.x ? -1 : 1;
             }
         }
 

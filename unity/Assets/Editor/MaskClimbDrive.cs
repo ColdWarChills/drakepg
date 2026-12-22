@@ -1289,7 +1289,7 @@ namespace Drakepg.EditorTools
             }
         }
 
-        /// <summary>Switch a climb screen to view 0-3 (side, all around, upward, road), as F1-F4 do.</summary>
+        /// <summary>Switch a climb screen to view 0-4 (side, all around, upward, road, from above), as F1-F4 and F7 do.</summary>
         static void SetView(MaskClimbScreen s, int view)
         {
             if (view>=0) typeof(MaskClimbScreen).GetMethod("SetView")?.Invoke(s,new object[] { view });
@@ -2104,9 +2104,10 @@ namespace Drakepg.EditorTools
                 GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(seed,begin)),0);
                 yield return Frames(20);
                 float next=0;
-                int won=0, wait=0, chainFrames=0;
+                int won=0, wait=0, chainFrames=0, hadCards=0, flown=0;
                 var strongFrames=new int[RowCards.Count];
-                MaskClimb.Foe turned=null;
+                MaskClimb.Foe turned=null, boss=null;
+                int fell=0;
                 MaskClimb known=null;
                 var helped=new HashSet<MaskClimb.Foe>();
                 for (int tick=0;tick<60*60*14;tick++)
@@ -2114,7 +2115,7 @@ namespace Drakepg.EditorTools
                     yield return new WaitForEndOfFrame();
                     if (!(GameRoot.I.Screen is MaskClimbScreen s)) { log.Append("left the climb; "); break; }
                     var c=s.Run;
-                    if (c!=known) { known=c; next=0; wait=0; log.Append($"climb {c.Tier} depth {c.Depth}, cards {c.CardsTaken}; "); }
+                    if (c!=known) { known=c; boss=null; fell=0; next=0; wait=0; hadCards=c.CardsTaken; flown=0; log.Append($"climb {c.Tier} depth {c.Depth}, cards {c.CardsTaken}; "); }
                     if (tick%600==0) Status=$"Full run: climb {c.Tier} floor {c.Floor} wave {c.Wave} {c.State} health {c.Health}; "+log;
                     if (s.SpoilsShown)
                     {
@@ -2173,6 +2174,13 @@ namespace Drakepg.EditorTools
                     if (c.Floor==1 && c.Tier==1 && s.CueNow=="Click" && c.Time>1.2f) Save("opening");
                     if (c.Chain>0) { if (++chainFrames==20) Save("chain_"+c.Chain); if (chainFrames<24) continue; }
                     else chainFrames=0;
+                    // A card just taken: on its way to its name beside the row, and there.
+                    if (c.CardsTaken>hadCards && c.State==MaskClimb.Phase.Fighting && ++flown>=8)
+                    {
+                        if (flown==8) Save("card_shown_"+c.Tier+"_"+c.Floor);
+                        if (flown==28) Save("card_flies_"+c.Tier+"_"+c.Floor);
+                        if (flown==54) { Save("card_lands_"+c.Tier+"_"+c.Floor); hadCards=c.CardsTaken; flown=0; }
+                    }
                     if (c.BigSlot>=0 && s.CueNow=="Big") Save("big_cue");
                     if (c.Depth>1 && c.Floor==1 && c.Time>1.1f) Save("deep_open");
                     if ((c.Toll>=0 || c.Printed>=0) && c.Floor==1 && c.Wave<=2 && s.StampAge>.7f && s.StampAge<.8f) Save("town_stamp_"+c.Tier+"_"+c.Wave);
@@ -2180,6 +2188,13 @@ namespace Drakepg.EditorTools
                     if (cards!=null && c.State==MaskClimb.Phase.Fighting)
                         for (int i=0;i<c.Row.Count;i+=c.Span(i)) if (c.StrongBy(i,c.Span(i)) is RowCard by) { if (++strongFrames[(int)by]==4) Save("strong_"+by); break; }
                     if (c.BossFoe!=null && c.BossFoe.Visible && c.BossFoe.X<700) Save("boss_"+c.Tier);
+                    // The boss falls, and the crowd with it.
+                    if (c.BossFoe!=null && c.BossFoe.Visible) { boss=c.BossFoe; fell=0; }
+                    else if (boss!=null && boss.Hp<=0 && ++fell<=24)
+                    {
+                        if (fell==3 || fell==12 || fell==24) Save("boss_falls_"+c.Tier+(fell==3 ? "_a" : fell==12 ? "_b" : "_c"));
+                        continue;
+                    }
                     int near=0; foreach (var e in c.Pack) if (e.Visible && e.X<900) near++;
                     if (near>=3) Save($"fight_{c.Tier}_{c.Floor}_{c.Wave}");
                     // A charge at the masks: thrown back with a group most of the time, as a player who watches does.
@@ -2420,7 +2435,7 @@ namespace Drakepg.EditorTools
                 var fight=new MaskClimbScreen(new MaskClimb(seed,p.Setup(1,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead },2)));
                 GameRoot.I.Go(fight,0);
                 yield return Frames(20);
-                SetView(fight,1);
+                SetView(fight,4);
                 var c=fight.Run;
                 start.Invoke(c,null);
                 bool wave=false, status=false, cast=false, bounce=false;
@@ -2686,7 +2701,7 @@ namespace Drakepg.EditorTools
                 var fight=new MaskClimbScreen(new MaskClimb(seed,p.Setup(1,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead })));
                 GameRoot.I.Go(fight,0);
                 yield return Frames(20);
-                SetView(fight,1);
+                SetView(fight,4);
                 var c=fight.Run;
                 start.Invoke(c,null);
                 // Until monsters stand round him.
@@ -2837,7 +2852,7 @@ namespace Drakepg.EditorTools
                 var fight=new MaskClimbScreen(new MaskClimb(seed,p.Setup(1,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead },2)));
                 GameRoot.I.Go(fight,0);
                 yield return Frames(20);
-                SetView(fight,1);
+                SetView(fight,4);
                 var c=fight.Run;
                 start.Invoke(c,null);
                 var spots=(System.Collections.IDictionary)typeof(MaskClimbScreen).GetField("spots",flags).GetValue(fight);
@@ -3032,7 +3047,7 @@ namespace Drakepg.EditorTools
                         yield return Frames(1);
                         Save("aim_lifted");
                         MaskClimbScreen.DriveAim=-1;
-                        SetView(fight,1);
+                        SetView(fight,4);
                         step=2;
                     }
                     else if (step==2 && Standing(lead) && seen>=2)
@@ -3134,7 +3149,7 @@ namespace Drakepg.EditorTools
                     var fight=new MaskClimbScreen(new MaskClimb(seed+tier,p.Setup(tier,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead },1)));
                     GameRoot.I.Go(fight,0);
                     yield return Frames(20);
-                    SetView(fight,1);
+                    SetView(fight,4);
                     var c=fight.Run;
                     start.Invoke(c,null);
                     bool shot=false, hurt=false;

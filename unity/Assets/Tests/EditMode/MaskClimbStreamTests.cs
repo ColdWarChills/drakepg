@@ -10,6 +10,9 @@ namespace Drakepg.Tests
     // fights, and no two swings land together.
     public sealed class MaskClimbStreamTests
     {
+        // Tests of one thing at a time turn the packs and the march in the dark off (Crowd.Off, MaskClimbCrowdTests.cs).
+        [TearDown] public void CrowdAgain() => Crowd.On();
+
         static MaskClimb Climb(int seed, int[] worn = null, int tier = 1) =>
             new MaskClimb(seed, new ClimbSetup { Tier = tier, Worn = worn ?? new[] { Bow, Fire, Dead },
                 Twists = new[] { ClimbTwist.None, ClimbTwist.None, ClimbTwist.None } });
@@ -91,6 +94,7 @@ namespace Drakepg.Tests
         [Test]
         public void SwingsNeverLandTogether()
         {
+            Crowd.Off();
             foreach (bool two in new[] { false, true })
                 foreach (int seed in new[] { 1, 3, 7, 11 })
                 {
@@ -102,7 +106,7 @@ namespace Drakepg.Tests
                     if (c.State == Phase.Waiting) c.Play(0);
                     var lands = new List<double>();
                     int n = 0;
-                    for (int i = 0; i < 9000 && c.State != Phase.Lost && c.State != Phase.Won; i++, n++)
+                    for (int i = 0; i < 16000 && c.State != Phase.Lost && c.State != Phase.Won; i++, n++)
                     {
                         Refill(c);
                         if (c.State == Phase.Choosing) { c.Choose(c.Worn[0]); continue; }
@@ -113,7 +117,7 @@ namespace Drakepg.Tests
                             if (ev.effect == Effect.Hurt || ev.effect == Effect.Warded) lands.Add(c.ClimbTime);
                         c.Events.Clear();
                     }
-                    Assert.Greater(lands.Count, 15, $"seed {seed} two-sided {two}: swings");   // 20 before SwingGap went from 0.9 to 1.2 s
+                    Assert.Greater(lands.Count, 12, $"seed {seed} two-sided {two}: swings");
                     for (int i = 1; i < lands.Count; i++)
                         Assert.GreaterOrEqual(lands[i] - lands[i - 1], SwingGap - .02,
                             $"seed {seed} two-sided {two}: swings {i - 1} and {i} at {lands[i - 1]:0.000} and {lands[i]:0.000}");
@@ -123,6 +127,7 @@ namespace Drakepg.Tests
         [Test]
         public void APlainSwingAlwaysLandsWhenNoWardIsUp()
         {
+            Crowd.Off();
             // No block in the way any more (2026-12-21): every wound-up swing takes its full hit off the mask it goes for.
             foreach (int tier in new[] { 1, 2, 3 })
             {

@@ -237,10 +237,11 @@ namespace Drakepg
         bool stampLow;
         /// <summary>Drivers: seconds the stamp has been up.</summary>
         public float StampAge => stampAge;
-        public bool LowStampUp => stampLow && stampAge < stampHold+.18f;
+        public bool LowStampUp => stampLow && !(view is FieldView) && stampAge < stampHold+.18f;
 
         /// <summary>A stamp. `low` (the wave and twist words): in the all-around view, smaller, in the open band under the
-        /// hero and above the row, never over him and the masks; elsewhere it is a normal stamp.</summary>
+        /// hero and above the row, never over him and the masks; elsewhere it is a normal stamp. From above every stamp
+        /// lies in the lit cut in the middle of the road, where nobody walks.</summary>
         void Stamp(string text,Color color,float size = 66,string sub = null,float hold = .5f,bool low = false)
         {
             if (RuleUp) return;
@@ -248,8 +249,9 @@ namespace Drakepg
             stamp.text = stampShade.text = text;
             stampColour = color;
             PaperStampColour();
-            stampLow = low && view is RingView;
-            float mainH = stampLow ? 52 : 88, top = 150, subTop = 240, subSize = 18;
+            bool field = view is FieldView;
+            stampLow = field || (low && view is RingView);
+            float mainH = field ? 72 : stampLow ? 52 : 88, top = 150, subTop = 240, subSize = 18;
             // In the paper places a mask's own face stands up as high as that: the word goes over it.
             if (!PaperLook && view is RingView)
             {
@@ -262,11 +264,11 @@ namespace Drakepg
             if (stampLow)
             {
                 // Just under his feet: the band from there to the row is open.
-                float cy = Mathf.Clamp(HudY(view.Hero.y)+30,300,470);
+                float cy = field ? HudY(PaperField.Pit.y)-14 : Mathf.Clamp(HudY(view.Hero.y)+30,300,470);
                 top = cy-mainH*.5f;
                 subTop = cy+mainH*.5f-6;
                 subSize = 15;
-                size *= .55f;
+                size *= field && !low ? .66f : .55f;
             }
             foreach (var l in new VisualElement[] { stamp,stampShade }) { l.style.top = top; l.style.height = mainH; }
             stampSub.style.top = subTop;
@@ -347,8 +349,8 @@ namespace Drakepg
                 Stamp(RowCards.Names[Run.Printed].ToUpperInvariant(),Brass,68,RowCards.Words((RowCard)Run.Printed,1),1.9f,true);
                 stampRule = true;
             }
-            // A floor with a twist opens on its name, with what it does underneath, held long enough to read.
-            else if (Run.Wave == 1 && twist != ClimbTwist.None) Stamp(ClimbBook.TwistName(twist).ToUpperInvariant(),Brass,68,ClimbBook.TwistWords(twist),1.9f,true);
+            // A floor with a twist opens on its name, with the door's own few words underneath, held long enough to read.
+            else if (Run.Wave == 1 && twist != ClimbTwist.None) Stamp(ClimbBook.TwistName(twist).ToUpperInvariant(),Brass,68,DoorWords(twist),1.9f,true);
             else Stamp($"WAVE {Run.Wave} / {Waves}",Brass,64,
                 Run.Wave == 1 ? $"FLOOR {Run.Floor}  ·  {Place(Run.Floor).ToUpperInvariant()}" : null,.62f,true);
         }

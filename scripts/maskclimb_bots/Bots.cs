@@ -30,8 +30,10 @@ public static class Bots
         var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static;
         var kv = text.Split(':');
         var v = Array.ConvertAll(kv[1].Split(','), x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture));
+        var own = typeof(MaskClimb).GetProperty(kv[0], flags);
+        if (own != null) { own.SetValue(null, own.PropertyType == typeof(int) ? (object)(int)v[0] : v[0]); return; }
         var f = typeof(MaskClimb).GetField(kv[0], flags) ?? typeof(ClimbRunBot).GetField(kv[0], flags) ?? throw new ArgumentException("no rule named " + kv[0]);
-        f.SetValue(null, f.FieldType == typeof(float[]) ? v : f.FieldType == typeof(int) ? (object)(int)v[0] : v[0]);
+        f.SetValue(null, f.FieldType == typeof(float[]) ? v : f.FieldType == typeof(int[]) ? Array.ConvertAll(v, x => (int)x) : f.FieldType == typeof(int) ? (object)(int)v[0] : v[0]);
     }
 
     static float Rate(MaskClimb c)
@@ -244,12 +246,36 @@ public static class Bots
         }
         if (args.Length > 0 && args[0] == "runs")
         {
-            // Whole runs: `runs [seeds] [acts]` for the three hands, `cards [seeds]` for each row card alone (three acts).
+            // Whole runs: `runs [seeds] [acts]` for the five hands (hand=Any,Masher: only these), `cards [seeds]` for each row card alone (three acts).
             foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
             var nums = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).ToArray();
             int runs = nums.Length > 0 ? nums[0] : 160, acts = nums.Length > 1 ? nums[1] : 6;
-            foreach (var h in new[] { ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Masher, ClimbRunBot.Hand.Lights, ClimbRunBot.Hand.Holder, ClimbRunBot.Hand.Planner })
+            var hands = flags.TryGetValue("hand", out var only) ? only.Split(',').Select(x => (ClimbRunBot.Hand)Enum.Parse(typeof(ClimbRunBot.Hand), x)).ToArray() :
+                new[] { ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Masher, ClimbRunBot.Hand.Lights, ClimbRunBot.Hand.Holder, ClimbRunBot.Hand.Planner };
+            foreach (var h in hands)
+            {
+                ClimbRunBot.FightTicks = ClimbRunBot.CrowdSum = ClimbRunBot.DarkSum = ClimbRunBot.SparseTicks = 0;
                 Console.Write($"{h}\n{InParts(h, runs, acts, -1)}");
+                double ticks = Math.Max(1, ClimbRunBot.FightTicks);
+                Console.WriteLine($"    on the roads {ClimbRunBot.CrowdSum / ticks:0.0} in the light and {ClimbRunBot.DarkSum / ticks:0.0} behind it, fewer than ten in sight {100 * ClimbRunBot.SparseTicks / ticks:0}% of the fight");
+            }
+            return;
+        }
+        if (args.Length > 0 && args[0] == "road")
+        {
+            // `road [climb] [seed]`: one climb second by second: wave, in the light small+bigger, behind it small+bigger, still to set off.
+            foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
+            var nums = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).ToArray();
+            var c = new MaskClimb(nums.Length > 1 ? nums[1] : 1, new ClimbSetup { Tier = nums.Length > 0 ? nums[0] : 1, Worn = new[] { 0, 1, 2 }, Run = true }) { TwoSided = true };
+            var hand = flags.TryGetValue("hand", out var one) ? (ClimbRunBot.Hand)Enum.Parse(typeof(ClimbRunBot.Hand), one) : ClimbRunBot.Hand.Holder;
+            int floor = 0;
+            ClimbRunBot.Climb(c, hand, new Random(7), pace, .33, x =>
+            {
+                if (x.Floor != floor) { floor = x.Floor; Console.Write($"\nfloor {floor}:"); }
+                int Count(bool small, bool lit) => x.Pack.Count(e => e.Small == small && e.Visible == lit && e.Hp > 0 && e.Delay <= 0);
+                Console.Write($" {x.Wave}:{Count(true, true)}+{Count(false, true)}|{Count(true, false)}+{Count(false, false)}/{x.Pack.Count(e => e.Delay > 0)}");
+            });
+            Console.WriteLine($"\n{c.State}, {c.ClimbTime:0} s");
             return;
         }
         if (args.Length > 0 && args[0] == "leads")

@@ -436,12 +436,22 @@ namespace Drakepg.EditorTools
             return p;
         }
 
-        // How much of a fight there is nothing to click (no block, or every block frozen), over all runs since the last reset.
-        public static long IdleTicks, FightTicks;
+        // How much of a fight there is nothing to click (no block, or every block frozen), over all runs since the last reset;
+        // and how full the roads are: the monsters in the light and in the dark behind it, summed over the ticks, and the ticks
+        // with fewer than ten in sight.
+        public static long IdleTicks, FightTicks, CrowdSum, DarkSum, SparseTicks;
         static void CountIdle(MaskClimb c)
         {
             if (!c.CanPlay || c.Break > 0) return;
             System.Threading.Interlocked.Increment(ref FightTicks);
+            int crowd = 0, dark = 0;
+            foreach (var e in c.Pack)
+                if (e.Hp <= 0 || e.Aimed || e.Delay > 0) continue;
+                else if (e.Visible) crowd++;
+                else dark++;
+            System.Threading.Interlocked.Add(ref CrowdSum, crowd);
+            System.Threading.Interlocked.Add(ref DarkSum, dark);
+            if (crowd + dark < 10) System.Threading.Interlocked.Increment(ref SparseTicks);
             for (int i = 0; i < c.Row.Count; i++) if (c.Row[i].Ice <= 0) return;
             System.Threading.Interlocked.Increment(ref IdleTicks);
         }

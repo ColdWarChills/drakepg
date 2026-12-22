@@ -170,12 +170,10 @@ namespace Drakepg
                         break;
                     }
                     int darts = 0;
-                    foreach (var e in Run.Pack)
+                    foreach (var e in OnHitRoad(5))
                     {
-                        if (!e.Visible || e.Hp <= 0) continue;
                         var under = FloorOf(e);
-                        SkyDart(under.x + Random.Range(-12f, 12f), darts * .045f, true, under.y);
-                        if (++darts >= 5) break;
+                        SkyDart(under.x + Random.Range(-12f, 12f), darts++ * .045f, true, under.y);
                     }
                     for (; darts < 3; darts++) SkyDart(x + (darts - 1) * 70, darts * .045f, true, hitFloor + (darts - 1) * 12);
                     var mid = PackMiddle(at);
@@ -211,13 +209,10 @@ namespace Drakepg
                     CutIn(PaperShape.Lace, at, big ? 270 : 128, Dead, big ? 1.5f : 1.05f, up: big ? .34f : .22f, down: .4f, more: new Vector4(big ? 1 : 0, 0), thick: big ? 4 : 3, power: .95f);
                     Raise(PaperShape.Burst, x, y, big ? 150 : 96, Ream(Dead), big ? .44f : .36f, over, big ? 13 : 10, Random.Range(0, 60f), more: new Vector4(1, .40f), thick: big ? 4 : 3);
                     Shafts(at, big ? 270 : 128, big ? 330 : 190, Dead, big ? 1.2f : .8f);
-                    int ghosts = 0;
-                    foreach (var e in Run.Pack)
+                    foreach (var e in OnHitRoad(big ? 5 : 2))
                     {
-                        if (!e.Visible || e.Hp <= 0) continue;
                         var under = FloorOf(e);
                         GhostUp(under.x + Random.Range(-24f, 24f), under.y - 40, Random.Range(.05f, .2f), big ? 62 : 52);
-                        if (++ghosts >= (big ? 5 : 2)) break;
                     }
                     for (int i = 0; i < (big ? 3 : 1); i++) { var p = Round(at, Random.Range(0, 6.28f), big ? 170 : 80); GhostUp(p.x, p.y, Random.Range(.1f, .35f), 50); }
                     if (big) StageLights(at, Dead);
@@ -234,10 +229,10 @@ namespace Drakepg
                     ThornsAt(at + new Vector2(0, 8), big ? 190 : 140, big ? 7 : 5, 0, big ? .95f : .75f);
                     if (!big) break;
                     int clumps = 0;
-                    foreach (var e in Run.Pack)
+                    foreach (var e in OnHitRoad(8))
                     {
                         var under = FloorOf(e);
-                        if (!e.Visible || e.Hp <= 0 || Vector2.Distance(under, at) < 60) continue;
+                        if (Vector2.Distance(under, at) < 60) continue;
                         CutIn(PaperShape.Slit, under, 170, Thorn, .9f, 9, 8, .05f + clumps * .05f, sheets: 2);
                         ThornsAt(under + new Vector2(0, 8), 140, 5, .06f + clumps * .05f, .8f);
                         if (++clumps >= 4) break;
@@ -339,13 +334,31 @@ namespace Drakepg
             if (thick > 14) PaperLight.Ripple(at, .8f, 300, 50, .5f, 14);
         }
 
-        /// <summary>The middle of the pack on the floor (the one struck counts too).</summary>
+        // The monster the blow being drawn fell on (React), and who stands in the light on its road.
+        Foe hitFoe;
+        readonly List<Foe> hitRoad = new List<Foe>();
+        static readonly System.Comparison<Foe> BiggerFirst = (a, b) => a.Small != b.Small ? (a.Small ? 1 : -1) : a.X.CompareTo(b.X);
+        bool OnRoadOf(Foe a, Foe b) => a == null || !view.TwoSided || a.Side == b.Side;
+
+        /// <summary>Those the blow is for: in the light, on the road it fell on, the bigger ones first, at most so many.</summary>
+        List<Foe> OnHitRoad(int most)
+        {
+            hitRoad.Clear();
+            foreach (var e in Run.Pack) if (e.Visible && e.Hp > 0 && OnRoadOf(hitFoe, e)) hitRoad.Add(e);
+            hitRoad.Sort(BiggerFirst);
+            if (hitRoad.Count > most) hitRoad.RemoveRange(most, hitRoad.Count - most);
+            return hitRoad;
+        }
+
+        /// <summary>The middle of those near the one struck, on their road (never beside it).</summary>
         Vector2 PackMiddle(Vector2 struck)
         {
-            var sum = struck;
+            if (hitFoe == null) return struck;
+            float sum = hitFoe.X;
             int n = 1;
-            foreach (var e in Run.Pack) if (e.Visible && e.Hp > 0) { sum += FloorOf(e); n++; }
-            return sum / n;
+            foreach (var e in Run.Pack)
+                if (e != hitFoe && e.Visible && e.Hp > 0 && OnRoadOf(hitFoe, e) && Mathf.Abs(e.X - hitFoe.X) < 420) { sum += e.X; n++; }
+            return view.Floor(sum / n, SpotOf(hitFoe));
         }
 
         void ThornsAt(Vector2 at, float size, int count, float wait, float life) =>

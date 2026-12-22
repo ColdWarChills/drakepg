@@ -250,6 +250,7 @@ namespace Drakepg.Rules
                 Cue = 0;
                 Calling = null;
                 foreach (var o in Pack) if (o.Called) o.Hp = 0;
+                if (plans != null) rout = Math.Max(Front, e.X);
             }
             else if (e.Called && !HelperUp)
             {

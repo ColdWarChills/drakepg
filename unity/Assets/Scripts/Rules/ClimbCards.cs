@@ -35,7 +35,7 @@ namespace Drakepg.Rules
             new[] { 1f, 1 },        // Afterglow: gold blocks of each mask after the big block
             new[] { 2f, 1 },        // Boomerang: every nth piece that closes a gap leaves a block of itself
             new[] { 4f, 2.5f },     // Grudge: seconds between two blocks from struck masks
-            new[] { 7f, 5 },        // Trophies: every nth monster felled drops a gold block
+            new[] { 50f, 36 },      // Trophies: every nth monster felled drops a gold block (7 and 5 before the packs)
             new[] { 2.5f, 3.5f }    // One, two, three: how much harder the triple at its end hits
         };
         public static float Number(RowCard card, int rank) => Numbers[(int)card][Math.Max(1, Math.Min(MaxRank, rank)) - 1];
@@ -52,7 +52,7 @@ namespace Drakepg.Rules
         public static readonly RowCard[] ToFind = { RowCard.Knot, RowCard.Gold, RowCard.Domino, RowCard.FullSet, RowCard.SetTable,
             RowCard.Afterglow, RowCard.Trophies, RowCard.Grudge, RowCard.Ladder };
 
-        const int KnotAt = 5, DominoAt = 8, BigsAt = 3, FelledAt = 150;
+        const int KnotAt = 5, DominoAt = 8, BigsAt = 3, FelledAt = 1000;
 
         public static string FeatWords(RowCard card)
         {

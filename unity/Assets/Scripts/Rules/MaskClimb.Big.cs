@@ -53,9 +53,9 @@ namespace Drakepg.Rules
         // It carries a worn mask's kind only so that everything indexed by kind stays in range; Big is what counts.
         Tile BigTile() => new Tile(worn[1]) { Big = true };
 
-        // Everyone on the field, those still walking in as well: the ring shows them all, so "everyone" is what he sees
-        // (Visible, the line for every other shot, lies further in).
-        public static bool InSight(Foe e) => e.Hp > 0 && !e.Aimed;
+        // Everyone on the road, those still in the dark as well: the ring shows them all, so "everyone" is what he sees
+        // (Visible, the line for every other shot, lies further in). Not those still waiting behind the gate.
+        public static bool InSight(Foe e) => e.Hp > 0 && !e.Aimed && e.Delay <= 0;
         // Everyone it was shown on is struck, one in the air or flying from a smash too; only a smash already on its way
         // to one (cast after the big block) keeps it for itself.
         static bool Struck(Foe e) => e.Hp > 0 && !e.Aimed;

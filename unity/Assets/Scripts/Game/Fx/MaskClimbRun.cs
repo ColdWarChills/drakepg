@@ -10,27 +10,50 @@ namespace Drakepg
 {
     // What a run adds to the fight's screen (2026-12-22, rules in MaskClimb.Chain.cs and MaskClimb.Run.cs). Shown, not
     // told:
-    //  - a chain: the marked piece wears a ring and a tag with how much harder it hits, both in the chain's one colour; the
-    //    pointer on a block that would join two pieces leans them toward each other with the same tag, faint; the corner
-    //    beside the row counts the chain, and each link pops there, on the row and at the mask;
-    //  - row cards: small signs in that corner (the words on hover), a dot on gold and ripe blocks;
+    //  - one number on a piece, and only when it hits harder than usual: how many times harder, for every reason at once.
+    //    Pink goes on with the chain, gold comes from a card (his "I don't know what are these", 2026-12-22: there were three
+    //    kinds of "x" on the row and a small picture on the blocks);
+    //  - a chain: its piece wears a ring; the pointer on a block that would join two pieces leans them toward each other
+    //    under what they will be worth; a plate over the row's right end counts it, across from the leader's;
+    //  - the run's cards: by name beside the row (the words on hover), gold while what a card waits for is there, lit up as
+    //    it acts; a new one flies there from where it was dealt. A coin on gold blocks, a fruit on ripe ones;
     //  - the boss's own wide bar at the top.
     // The doors, the spoils and the end of a run are in MaskClimbDoors.cs.
     public sealed partial class MaskClimbScreen
     {
         ClimbBox chainRing, wouldRing;
-        VisualElement chainTag, wouldTag, corner, cardRow, bossBar, bossFill;
-        Label chainWord, wouldWord, countTimes, countWord, linkWord;
+        VisualElement wouldTag, corner, cardRow, chainPlate, bossBar, bossFill;
+        Label wouldWord, countTimes, countWord, cardsWord;
         readonly VisualElement[] goldDot = new VisualElement[Slots], ripeDot = new VisualElement[Slots];
-        // The card that makes a piece strong now (Run.StrongBy), on the piece's first block.
-        readonly RowCardArt[] strongDot = new RowCardArt[Slots];
+        // How many times harder each piece hits now, at its foot (by its first block), and the hundredths it says.
+        readonly VisualElement[] worthTag = new VisualElement[Slots];
+        readonly ClimbBox[] worthBox = new ClimbBox[Slots];
+        readonly Label[] worthWord = new Label[Slots];
+        readonly int[] worthSaid = new int[Slots];
+        // A piece with the leader's own number on it (MaskClimbLead.cs) has no second one.
+        readonly bool[] leadTagged = new bool[Slots];
         readonly VisualElement[] shut = new VisualElement[Slots - ShortSlots];
         ClimbBox nextHidden;
         readonly float[] lean = new float[Slots];
-        readonly ClimbBox[] keepRing = new ClimbBox[Slots / 2];
-        readonly List<(RowCard card, VisualElement sign, Label count, ClimbBox back)> signs = new List<(RowCard, VisualElement, Label, ClimbBox)>();
-        float chainPop, chainShown, linkAge = 9, linkX;
-        int chainNow, signsFor = -1, bossId = -1;
+        // One of the run's cards beside the row.
+        sealed class Sign
+        {
+            public RowCard Card;
+            public VisualElement Root;
+            public ClimbBox Back;
+            public Label Name;
+            // What it said last, and its light: 1 as it acts, running out.
+            public string Said;
+            public Color Ink;
+            public float Flash, Hop;
+            public void Light(float bright) { Flash = Mathf.Max(Flash, bright); Hop = 1; }
+        }
+        readonly List<Sign> signs = new List<Sign>();
+        // In the order they came; the ranks they had when they were laid out last.
+        readonly List<int> signOrder = new List<int>();
+        readonly int[] signRank = new int[RowCards.Count];
+        float chainPop, chainShown;
+        int chainNow, chainSaid = -1, signsFor = -1, bossId = -1;
 
         static string Times(float t) => "×" + t.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -38,19 +61,13 @@ namespace Drakepg
         {
             for (int i = 0; i < Slots; i++)
             {
-                // Gold: a coin in the top corner; ripe: a red dot with a leaf, in the other.
+                // Gold: a coin in the top corner; ripe: a fruit with a leaf, in the other.
                 var g = goldDot[i] = Ui.Rect(tiles[i], 4, 4, 22, 22, Color.clear);
                 new ClimbBox(g, 0, 0, 22, 22, 11).Set(Design.Hex(0xf2b51c), Design.Hex(0x6b4300), 2);
-                Fonts.Heavy(Ui.Text(g, 11, 11, "2", 13, Design.Hex(0x4a2d00), true, .5f, .5f));
                 g.pickingMode = PickingMode.Ignore;
                 Show(g, false);
                 var r = ripeDot[i] = new RowCardArt(tiles[i], 73, 17, 28, RowCard.Ripen);
                 Show(r, false);
-                var plate = strongDot[i] = new RowCardArt(tiles[i], 17, 98, 32, RowCard.Loner);
-                plate.style.backgroundColor = PaperCream;
-                plate.style.borderTopLeftRadius = plate.style.borderTopRightRadius = plate.style.borderBottomLeftRadius = plate.style.borderBottomRightRadius = 9;
-                Ui.Border(plate, 2, ClimbSkin.CardLine);
-                Show(plate, false);
             }
             // A shorter row (a curse): its last places are shut.
             for (int i = 0; i < shut.Length; i++)
@@ -68,98 +85,182 @@ namespace Drakepg
             nextHidden.Set(PaperLook ? Design.Hex(0x6b5a48) : Design.Hex(0x2a3140), PaperLook ? Design.Hex(0x2b1a0c) : ClimbSkin.Quiet, 2.5f);
             Fonts.Heavy(Ui.Text(nextHidden, 28, 37, "?", 40, PaperLook ? PaperCream : ClimbSkin.Words, true, .5f, .5f));
             Show(nextHidden, false);
-            for (int i = 0; i < keepRing.Length; i++)
-            {
-                keepRing[i] = new ClimbBox(tray, 0, 0, 10, 10, 13);
-                keepRing[i].style.display = DisplayStyle.None;
-            }
             MakeBig();
-            (wouldRing, wouldTag, wouldWord) = ChainMark();
-            (chainRing, chainTag, chainWord) = ChainMark();
-            // The corner beside the row: the chain's count, then the run's row cards.
-            corner = Ui.Rect(tray, 985, 26, 290, 150, Color.clear);
+            wouldRing = ChainRing();
+            chainRing = ChainRing();
+            for (int i = 0; i < Slots; i++)
+            {
+                (worthTag[i], worthBox[i], worthWord[i]) = WorthTag(54, 25, 17);
+                worthSaid[i] = 100;
+            }
+            var would = WorthTag(62, 28, 19);
+            wouldTag = would.Item1;
+            wouldWord = would.Item3;
+            would.Item2.Set(RowCardArt.Chain, Design.Hex(0x4d0a27), 2);
+            // Beside the row: the run's cards by name.
+            corner = Ui.Rect(tray, 985, 26, 290, 154, Color.clear);
             corner.pickingMode = PickingMode.Ignore;
-            countTimes = Ui.Text(corner, 58, 50, "", 54, RowCardArt.ChainInk, true, .5f, .5f);
-            Fonts.Heavy(countTimes);
-            countTimes.usageHints = UsageHints.DynamicTransform;
-            countWord = Ui.Text(corner, 58, 96, "", 15, RowCardArt.ChainInk, true, .5f, .5f);
-            countWord.style.letterSpacing = 1.5f;
-            cardRow = Ui.Rect(corner, 116, 0, 170, 150, Color.clear);
+            cardsWord = Ui.Text(corner, 0, 8, "YOUR CARDS", 13, ClimbSkin.Quiet, true, 0, .5f);
+            cardRow = Ui.Rect(corner, 0, 20, 290, SignsHigh, Color.clear);
             cardRow.pickingMode = PickingMode.Ignore;
-            linkWord = Ui.Text(tray, 0, 0, "", 40, RowCardArt.ChainInk, true, .5f, .5f);
-            Fonts.Heavy(linkWord);
-            linkWord.style.unityTextOutlineWidth = .3f;
-            linkWord.style.unityTextOutlineColor = PaperCream;
-            linkWord.usageHints = UsageHints.DynamicTransform;
-            Show(linkWord, false);
-            // The boss's bar: wide, across the top, only while a boss stands.
+            // The chain's plate, over the row's right end (the leader's is over the left one).
+            chainPlate = Ui.Rect(Root, 1052, 474, 214, 58, Color.clear);
+            chainPlate.name = "climb-chain";
+            chainPlate.pickingMode = PickingMode.Ignore;
+            chainPlate.style.transformOrigin = new TransformOrigin(Length.Percent(100), Length.Percent(100));
+            chainPlate.usageHints = UsageHints.DynamicTransform;
+            new ClimbBox(chainPlate, 0, 0, 214, 58, 6).Set(Design.Hex(0x0d1118, .88f), RowCardArt.Chain, 1.5f);
+            countWord = Ui.Text(chainPlate, 18, 29, "", 18, Design.Hex(0xff6fae), true, 0, .5f);
+            countWord.style.letterSpacing = 1;
+            countTimes = Ui.Text(chainPlate, 158, 28, "", 38, Design.Hex(0xff6fae), true, .5f, .5f);
+            Fonts.Heavy(countTimes);
+            Show(chainPlate, false);
+            // The boss's bar, only while a boss stands (StepBossBar places it).
             bossBar = Ui.Rect(Root, 360, 20, 560, 50, Color.clear);
             bossBar.pickingMode = PickingMode.Ignore;
             Show(bossBar, false);
             RefreshSigns();
         }
 
-        (ClimbBox, VisualElement, Label) ChainMark()
+        ClimbBox ChainRing()
         {
             var ring = new ClimbBox(tray, 0, 0, 10, 10, 15);
             ring.style.display = DisplayStyle.None;
-            var tag = Ui.Rect(tray, 0, 0, 62, 28, Color.clear);
-            tag.pickingMode = PickingMode.Ignore;
-            tag.usageHints = UsageHints.DynamicTransform;
-            new ClimbBox(tag, 0, 0, 62, 28, 9).Set(RowCardArt.Chain, Design.Hex(0x4d0a27), 2);
-            var word = Ui.Text(tag, 31, 13.5f, "", 19, PaperLook ? PaperCream : Color.white, true, .5f, .5f);
-            Fonts.Heavy(word);
-            Show(tag, false);
-            return (ring, tag, word);
+            return ring;
         }
 
-        /// <summary>The run's row cards as small signs, drawn again when one was taken.</summary>
+        (VisualElement, ClimbBox, Label) WorthTag(float w, float h, float size)
+        {
+            var tag = Ui.Rect(tray, 0, 0, w, h, Color.clear);
+            tag.pickingMode = PickingMode.Ignore;
+            tag.usageHints = UsageHints.DynamicTransform;
+            var box = new ClimbBox(tag, 0, 0, w, h, 9);
+            var word = Ui.Text(tag, w * .5f, h * .5f - .5f, "", size, PaperLook ? PaperCream : Color.white, true, .5f, .5f);
+            Fonts.Heavy(word);
+            Show(tag, false);
+            return (tag, box, word);
+        }
+
+        // The cards' own space beside the row, px high.
+        const float SignsHigh = 134;
+
+        /// <summary>The run's cards by name, laid out again when one was taken: one column while they are few, then two.</summary>
         void RefreshSigns()
         {
             if (signsFor == Run.CardsTaken) return;
+            bool first = signsFor < 0;
             signsFor = Run.CardsTaken;
             cardRow.Clear();
             signs.Clear();
-            // Three lines of four fit; more signs go smaller, five or six a line.
-            int all = 0, at = 0;
-            for (int i = 0; i < RowCards.Count; i++) if (Run.RankOf((RowCard)i) > 0) all++;
+            for (int i = 0; i < RowCards.Count; i++) if (Run.RankOf((RowCard)i) > 0 && !signOrder.Contains(i)) signOrder.Add(i);
+            int all = signOrder.Count, at = 0;
             for (int i = 0; i <= (int)ClimbCurse.ShortRow; i++) if (Run.Under((ClimbCurse)i)) all++;
-            int wide = all > 20 ? 6 : all > 12 ? 5 : 4;
-            float step = wide == 6 ? 28 : wide == 5 ? 33 : 41, side = step - 3;
-            // The round's curses first, on a dark plate.
+            Show(cardsWord, all > 0);
+            if (all == 0) return;
+            int per = all <= 5 ? 5 : Mathf.Max(5, (all + 1) / 2);
+            float wide = all <= 5 ? 286 : 144, step = Mathf.Min(26.5f, SignsHigh / per), side = Mathf.Min(24, step - 1), font = all <= 5 ? 16 : step > 24 ? 14 : step > 17 ? 12.5f : 11;
+            (VisualElement, ClimbBox, Label, Vector2) Row(string name, Color ink)
+            {
+                var spot = new Vector2(at / per * wide, at % per * step);
+                var row = Ui.Rect(cardRow, spot.x, spot.y, wide - 4, step - 1, Color.clear);
+                at++;
+                row.style.transformOrigin = new TransformOrigin(0, Length.Percent(50));
+                var back = new ClimbBox(row, -5, 0, wide - 4, step - 1, 4);
+                var word = Ui.Text(row, side + 8, (step - 1) * .5f, name, font, ink, true, 0, .5f);
+                return (row, back, word, spot + new Vector2(side * .5f, (step - 1) * .5f));
+            }
+            // The round's curses first, in red.
             for (int i = 0; i <= (int)ClimbCurse.ShortRow; i++)
             {
                 if (!Run.Under((ClimbCurse)i)) continue;
-                var bad = Ui.Rect(cardRow, at % wide * step, at / wide * step, side, side, Color.clear);
-                at++;
-                bad.pickingMode = PickingMode.Position;
-                new ClimbBox(bad, 0, 0, side, side, 8).Set(Design.Hex(0xd9b9a2), Design.Hex(0x7a1f16), 2.6f);
-                new RowCardArt(bad, side * .5f, side * .5f, side * .76f, (ClimbCurse)i);
-                Tooltip.Attach(bad, Run.Toll == i ? "The bell" : "Depth " + CurseDepth((ClimbCurse)i), ClimbBook.CurseWords((ClimbCurse)i) + ".");
+                var (row, _, _, _) = Row(ClimbBook.CurseNames[i], ClimbSkin.Bad);
+                new RowCardArt(row, side * .5f, (step - 1) * .5f, side, (ClimbCurse)i);
+                Tooltip.Attach(row, Run.Toll == i ? "The bell" : "Depth " + CurseDepth((ClimbCurse)i), ClimbBook.CurseWords((ClimbCurse)i) + ".");
             }
-            for (int i = 0; i < RowCards.Count; i++)
+            foreach (int i in signOrder)
             {
                 var card = (RowCard)i;
                 int rank = Run.RankOf(card);
-                if (rank == 0) continue;
-                var sign = Ui.Rect(cardRow, at % wide * step, at / wide * step, side, side, Color.clear);
-                at++;
-                sign.pickingMode = PickingMode.Position;
-                var back = new ClimbBox(sign, 0, 0, side, side, 8);
-                back.Set(PaperCream, RowCardArt.Rim, rank > 1 ? 2.6f : 1.4f);
-                new RowCardArt(sign, side * .5f, side * .5f, side * .76f, card);
-                Label count = null;
-                if (card == RowCard.FullSet || card == RowCard.Knot || card == RowCard.Ladder)
-                {
-                    count = Ui.Text(sign, side - 5, side - 5, "", 15, Design.Hex(0x4a2d00), true, .5f, .5f);
-                    Fonts.Heavy(count);
-                    count.style.unityTextOutlineWidth = .32f;
-                    count.style.unityTextOutlineColor = PaperCream;
-                }
-                Tooltip.Attach(sign, RowCards.Names[i], RowCards.Words(card, rank));
-                signs.Add((card, sign, count, back));
+                var (row, back, word, spot) = Row(RowCards.Names[i], ClimbSkin.Words);
+                new RowCardArt(row, side * .5f, (step - 1) * .5f, side, card);
+                Tooltip.Attach(row, RowCards.Names[i], RowCards.Words(card, rank));
+                var s = new Sign { Card = card, Root = row, Back = back, Name = word, Said = RowCards.Names[i], Ink = ClimbSkin.Words };
+                signs.Add(s);
+                if (!first && rank > signRank[i]) FlySign(s, spot + new Vector2(985, 540 + 26 + 20), side);
+                signRank[i] = rank;
             }
         }
+
+        /// <summary>A card just taken shows itself over the names beside the row, clear of the road, and drops in among them.</summary>
+        void FlySign(Sign s, Vector2 to, float side)
+        {
+            const float Big = 118;
+            var from = new Vector2(1160, 396);
+            var fly = new RowCardArt(Root, from.x, from.y, Big, s.Card);
+            fly.usageHints = UsageHints.DynamicTransform;
+            s.Root.style.opacity = 0;
+            Anim.Float(0, 1, .75f, u =>
+            {
+                // Held a moment, then over in one sweep.
+                float go = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.22f, 1, u)), k = Mathf.Lerp(1 + .12f * Mathf.Sin(Mathf.Clamp01(u / .22f) * Mathf.PI), side / Big, go);
+                fly.style.translate = new Translate((to.x - from.x) * go, (to.y - from.y) * go - 40 * Mathf.Sin(go * Mathf.PI));
+                fly.style.scale = new Scale(new Vector3(k, k, 1));
+            }, Ease.Linear).OnComplete(() =>
+            {
+                fly.RemoveFromHierarchy();
+                s.Root.style.opacity = 1;
+                s.Light(1.7f);
+                Sfx.Once("join", 1.25f);
+            });
+        }
+
+        /// <summary>The names' light: gold while what the card waits for is there, a gold strip as it acts.</summary>
+        void StepSigns(float dt)
+        {
+            foreach (var s in signs)
+            {
+                string name = RowCards.Names[(int)s.Card];
+                bool lit = false;
+                switch (s.Card)
+                {
+                    case RowCard.FullSet:
+                        if (Run.SetSoFar.Count > 0) name = Run.SetSoFar.Count == 1 ? "Full set 1/3" : "Full set 2/3";
+                        lit = Run.SetSoFar.Count == 2;
+                        break;
+                    // Its own name counts: the casts done so far in gold.
+                    case RowCard.Ladder:
+                        if (Run.LadderAt == 1) name = LadderOne; else if (Run.LadderAt == 2) name = LadderTwo;
+                        break;
+                    case RowCard.Packed: lit = Run.Row.Count >= Run.Room; break;
+                    case RowCard.Loner:
+                        for (int i = 0; i < Run.Row.Count && !lit; i += Run.Span(i)) lit = Run.StrongBy(i, Run.Span(i)) == RowCard.Loner;
+                        break;
+                    case RowCard.Ripen: for (int i = 0; i < Run.Row.Count && !lit; i++) lit = Run.Ripe(i); break;
+                    case RowCard.Gold: for (int i = 0; i < Run.Row.Count && !lit; i++) lit = Run.Row[i].Gold; break;
+                    case RowCard.Knot: lit = Run.Chain > 0 && Run.KnotsLeft > 0; break;
+                    case RowCard.Stitches: case RowCard.Domino: lit = Run.Chain > 0; break;
+                }
+                if (s.Said != name) s.Name.text = s.Said = name;
+                if (s.Hop > 0)
+                {
+                    s.Hop = Mathf.Max(0, s.Hop - dt * 3.2f);
+                    s.Root.style.scale = new Scale(Vector3.one * (1 + .12f * Mathf.Sin(s.Hop * Mathf.PI)));
+                }
+                bool glows = s.Flash > 0;
+                s.Flash = Mathf.Max(0, s.Flash - dt * 1.3f);
+                var ink = lit ? ClimbSkin.Gold : ClimbSkin.Words;
+                if (!lit) ink.a = .78f;
+                if (glows)
+                {
+                    float f = Mathf.Min(1, s.Flash * 2);
+                    var gold = RowCardArt.Shine;
+                    s.Back.Set(new Color(gold.r, gold.g, gold.b, .95f * f), Color.clear, 0);
+                    ink = Color.Lerp(ink, Design.Hex(0x2b1a0c), f);
+                }
+                if (s.Ink != ink) s.Name.style.color = s.Ink = ink;
+            }
+        }
+        static readonly string LadderOne = "<color=#f0bf55>One,</color> two, three", LadderTwo = "<color=#f0bf55>One, two,</color> three";
 
         // Where the piece holding tile `at` stands in the tray now.
         (float left, float right, float top) PieceAt(int first, int n)
@@ -168,17 +269,41 @@ namespace Drakepg
             return (139 + Pitch * first + offsetX[first] + lean[first], 139 + Pitch * last + offsetX[last] + lean[last] + 87, 25 + Mathf.Min(liftY[first], 0));
         }
 
-        static void Mark(ClimbBox ring, VisualElement tag, float left, float right, float top, float alpha, float beat)
+        static void Mark(ClimbBox ring, float left, float right, float top, float alpha, float beat)
         {
             var c = RowCardArt.ChainInk;
             ring.style.display = DisplayStyle.Flex;
             Ui.Place(ring, left - 7, top - 7);
             Ui.Size(ring, right - left + 14, 128);
             ring.Set(Color.clear, new Color(c.r, c.g, c.b, alpha), 4 + 1.6f * beat);
-            Show(tag, true);
-            tag.style.opacity = alpha;
-            tag.style.translate = new Translate((left + right) * .5f - 31, top + 101);
-            tag.style.scale = new Scale(Vector3.one * (1 + .07f * beat));
+        }
+
+        /// <summary>How many times harder the piece at slot `i` hits, at its foot: every reason in one number.</summary>
+        void StepWorth(bool live, int marked, float beat)
+        {
+            for (int i = 0, k; i < Slots; i += k)
+            {
+                k = i < Run.Row.Count ? Mathf.Max(1, Run.Span(i)) : 1;
+                int says = 100, links = 0;
+                if (live && i < Run.Row.Count && !Run.Row[i].Big && Run.Row[i].Ice <= 0 && !leadTagged[i])
+                {
+                    links = Run.LinksOf(i, k);
+                    says = Mathf.RoundToInt(100 * ChainTimes(links) * Run.Boost(i, k));
+                    // The chain's own steps of a quarter as they are; anything else to one place, and whole from ten on.
+                    if (says % 25 != 0 || says >= 1000) says = Mathf.RoundToInt(says * (says >= 1000 ? .01f : .1f)) * (says >= 1000 ? 100 : 10);
+                }
+                for (int j = i; j < i + k && j < Slots; j++) Show(worthTag[j], j == i && says > 100);
+                if (says <= 100) continue;
+                var (l, r, t) = PieceAt(i, k);
+                if (worthSaid[i] != says)
+                {
+                    worthSaid[i] = says;
+                    worthWord[i].text = Times(says * .01f);
+                }
+                worthBox[i].Set(links > 0 ? RowCardArt.Chain : RowCardArt.Fill, links > 0 ? Design.Hex(0x4d0a27) : Design.Hex(0x4a2d00), 2);
+                worthTag[i].style.translate = new Translate((l + r) * .5f - 27, t + 102);
+                worthTag[i].style.scale = new Scale(Vector3.one * (i == marked ? 1.08f + .07f * beat : 1));
+            }
         }
 
         void StepRun(float dt)
@@ -195,24 +320,11 @@ namespace Drakepg
                 while (first + Run.Span(first) <= at) first += Run.Span(first);
                 size = Run.Span(first);
                 var (l, r, t) = PieceAt(first, size);
-                chainWord.text = Times(ChainTimes(Run.Chain));
-                Mark(chainRing, chainTag, l, r, t, 1, beat);
+                Mark(chainRing, l, r, t, 1, beat);
             }
-            else { chainRing.style.display = DisplayStyle.None; Show(chainTag, false); }
-            // While a chain is up, every other block that would keep it (it closes a gap) wears the ring thin and still.
-            int thin = 0;
-            for (int i = 0, k; live && Run.Chain > 0 && slideTime <= 0 && i < Run.Row.Count; i += k)
-            {
-                k = Run.Span(i);
-                if (i == first && size > 0 || Run.Row[i].Ice > 0 || Run.LinksOf(i, k) == 0) continue;
-                var ring = keepRing[thin++];
-                var (l, r, t) = PieceAt(i, k);
-                ring.style.display = DisplayStyle.Flex;
-                Ui.Place(ring, l - 4, t - 4);
-                Ui.Size(ring, r - l + 8, 122);
-                ring.Set(Color.clear, RowCardArt.ChainInk, 3);
-            }
-            for (; thin < keepRing.Length; thin++) keepRing[thin].style.display = DisplayStyle.None;
+            else chainRing.style.display = DisplayStyle.None;
+            // The pieces that would keep it (they close a gap) say so with their number's colour.
+            StepWorth(live, size > 0 ? first : -1, beat);
             // What a click under the pointer would chain.
             int from = -1, n = 0;
             bool would = false;
@@ -245,8 +357,11 @@ namespace Drakepg
             {
                 float l = PieceAt(leftOf, 1).left, r = PieceAt(rightTo, 1).right;
                 wouldWord.text = Times(ChainTimes(Run.LinksOf(from, n) + 1));
-                Mark(wouldRing, wouldTag, l, r, 25, .5f, 0);
-                // Over the block it is about, the tag would hide its face: it sits on the seam's foot, faint.
+                Mark(wouldRing, l, r, 25, .5f, 0);
+                // What the two will be worth together stands over them; what each is worth now stays at its foot.
+                Show(wouldTag, true);
+                wouldTag.style.opacity = .9f;
+                wouldTag.style.translate = new Translate((l + r) * .5f - 31, -9);
             }
             else { wouldRing.style.display = DisplayStyle.None; Show(wouldTag, false); }
             // Gold and ripe blocks.
@@ -257,61 +372,29 @@ namespace Drakepg
                 if (ripe && ripeDot[i].style.display == DisplayStyle.None) { bounce[i] = 1; Sfx.Once("tick", 1.4f, .08f); }
                 Show(ripeDot[i], ripe);
             }
-            // A piece a card makes strong now carries that card's sign on its first block.
-            for (int i = 0; i < Slots; i++) Show(strongDot[i], false);
-            for (int i = 0; live && i < Run.Row.Count; i += Run.Span(i))
-            {
-                var by = Run.StrongBy(i, Run.Span(i));
-                if (by == null) continue;
-                strongDot[i].Card = by.Value;
-                Show(strongDot[i], true);
-            }
             bool blind = Run.Under(ClimbCurse.Blind);
             Show(nextHidden, blind);
             Show(nextPiece, !blind);
             Show(nextFace, !blind);
             Show(nextCard, false);
-            // The corner's count: up while a chain waits, a pop a link, gone soon after it ends.
+            // The chain's plate: up while a chain waits, a pop a link, gone soon after it ends.
             chainPop = Mathf.Max(0, chainPop - dt * 3.2f);
             if (live && Run.Chain > 0) { chainNow = Run.Chain; chainShown = 1; }
             else chainShown = Mathf.Max(0, chainShown - dt * 2.2f);
-            Show(countTimes, chainShown > 0);
-            Show(countWord, chainShown > 0);
+            Show(chainPlate, chainShown > 0);
             if (chainShown > 0)
             {
-                countTimes.text = Times(ChainTimes(chainNow));
-                // Longer numbers smaller, so they stay clear of the signs.
-                countTimes.style.fontSize = countTimes.text.Length > 3 ? 42 : 54;
-                countWord.text = "CHAIN " + chainNow;
-                countTimes.style.opacity = countWord.style.opacity = Mathf.Min(1, chainShown * 1.6f);
-                countTimes.style.scale = new Scale(Vector3.one * (1 + .55f * chainPop * chainPop + .03f * Mathf.Min(chainNow, 7)));
-                countTimes.style.rotate = new Rotate(-9 * chainPop);
-            }
-            // The link's own word, rising off the row.
-            linkAge += dt;
-            Show(linkWord, linkAge < .7f);
-            if (linkAge < .7f)
-            {
-                float u = linkAge / .7f;
-                linkWord.style.translate = new Translate(linkX, 2 - 46 * (1 - (1 - u) * (1 - u)));
-                linkWord.style.opacity = u < .65f ? 1 : 1 - (u - .65f) / .35f;
-                linkWord.style.scale = new Scale(Vector3.one * (u < .12f ? Mathf.Lerp(1.7f, 1, u / .12f) : 1));
+                if (chainSaid != chainNow)
+                {
+                    chainSaid = chainNow;
+                    countTimes.text = Times(ChainTimes(chainNow));
+                    countWord.text = "CHAIN " + chainNow;
+                }
+                chainPlate.style.opacity = Mathf.Min(1, chainShown * 1.6f);
+                chainPlate.style.scale = new Scale(Vector3.one * (1 + .24f * chainPop * chainPop));
             }
             RefreshSigns();
-            foreach (var (card, sign, count, back) in signs)
-            {
-                bool lit = false;
-                int rank = Run.RankOf(card);
-                switch (card)
-                {
-                    case RowCard.FullSet: count.text = Run.SetSoFar.Count > 0 ? Run.SetSoFar.Count + "/3" : ""; lit = Run.SetSoFar.Count == 2; break;
-                    case RowCard.Ladder: count.text = Run.LadderAt > 0 ? Run.LadderAt + "/3" : ""; lit = Run.LadderAt == 2; break;
-                    case RowCard.Packed: lit = Run.Row.Count >= Run.Room; break;
-                    case RowCard.Knot: count.text = Run.Chain > 0 ? Run.KnotsLeft.ToString() : ""; lit = Run.Chain > 0 && Run.KnotsLeft > 0; break;
-                    case RowCard.Stitches: case RowCard.Domino: lit = Run.Chain > 0; break;
-                }
-                back.Set(lit ? Design.Hex(0xffd45e) : PaperCream, RowCardArt.Rim, rank > 1 ? 2.6f : 1.4f);
-            }
+            StepSigns(dt);
             StepBossBar(dt);
             StepBig(dt);
         }
@@ -320,6 +403,7 @@ namespace Drakepg
 
         void ReactRow(Effect effect, int amount, Foe foe = null)
         {
+            if (effect == Effect.Bumped) { SmallBump(foe, amount); return; }
             if (effect >= Effect.Moved) { ReactLead(effect, amount, foe); return; }
             if (effect >= Effect.BigBlock) { ReactBig(effect, amount, foe); return; }
             switch (effect)
@@ -327,10 +411,6 @@ namespace Drakepg
                 case Effect.Link:
                 {
                     chainPop = 1;
-                    linkAge = 0;
-                    linkX = castX;
-                    linkWord.text = amount >= 2 ? $"CHAIN {amount}!" : "CHAIN!";
-                    linkWord.style.fontSize = 34 + 4 * Mathf.Min(amount, 7);
                     // Up a step of the scale a link: a longer chain is heard climbing.
                     Sfx.Play("glint", Mathf.Pow(2, Mathf.Min(amount, 9) * 2 / 12f));
                     Sfx.Once("stamp", 1.3f - .06f * Mathf.Min(amount, 6));
@@ -390,17 +470,20 @@ namespace Drakepg
             }
         }
 
-        // The card's sign beside the row hops, and its mask rings in the card's colour.
+        // The card's name beside the row lights up, and its mask rings in the card's colour.
         void Pulse(RowCard card, long color, int kind)
         {
             var at = MaskAt(kind);
             RingAt(at.x, at.y, color, 1.1f, .7f);
-            foreach (var s in signs)
-                if (s.card == card)
-                {
-                    var sign = s.sign;
-                    Anim.Float(0, 1, .35f, u => sign.style.scale = new Scale(Vector3.one * (1 + .45f * Mathf.Sin(u * Mathf.PI))), Ease.Linear);
-                }
+            foreach (var s in signs) if (s.Card == card) s.Light(1);
+        }
+
+        /// <summary>The cards that made the piece just cast what it was, by name (read before it left the row).</summary>
+        void PulseCast(RowCard? strong, bool ripe, int size, int kind)
+        {
+            if (strong != null) Pulse(strong.Value, 0xffd35a, kind);
+            if (ripe) Pulse(RowCard.Ripen, 0xffd35a, kind);
+            if (size > 3 && Run.RankOf(RowCard.LongPieces) > 0) Pulse(RowCard.LongPieces, 0xffd35a, kind);
         }
 
         // The last cast's place on the row and its mask (Play).
@@ -410,7 +493,7 @@ namespace Drakepg
         // --- The boss's bar ---
 
         Label bossCount;
-        float bossSeen = 1;
+        float bossSeen = 1, bossWide = 552;
 
         void StepBossBar(float dt)
         {
@@ -427,19 +510,31 @@ namespace Drakepg
                 bossId = boss.Id;
                 bossSeen = 0;
                 bossBar.Clear();
-                var name = Ui.Text(bossBar, 280, 10, Monster(boss.Source).Name.ToUpperInvariant(), 19, Word(Cream), true, .5f, .5f);
+                // Seen from above the monsters come out of a gate in the top's middle: the bar hangs in the left corner,
+                // on a card like the floor's across from it. In the other views it goes across the top.
+                bool side = view is FieldView && !PaperLook;
+                bossWide = side ? 384 : 552;
+                Ui.Place(bossBar, side ? 24 : 360, side ? 0 : 20);
+                if (side)
+                {
+                    var card = new ClimbStrip(bossBar) { Slant = 0 };
+                    Ui.Place(card, 0, -12);
+                    Ui.Size(card, 424, 78);
+                }
+                var name = Ui.Text(bossBar, side ? 16 : 280, side ? 20 : 10, Monster(boss.Source).Name.ToUpperInvariant(), 19, Word(Cream), true, side ? 0 : .5f, .5f);
                 Fonts.Title(name);
                 name.style.unityTextOutlineWidth = .28f;
                 name.style.unityTextOutlineColor = PaperLook ? PaperCream : Color.black;
-                new ClimbBox(bossBar, 0, 24, 560, 22, PaperLook ? 8 : 3).Set(PaperLook ? new Color(PaperCream.r, PaperCream.g, PaperCream.b, .92f) : Design.Hex(0x261d2f, .95f), PaperLook ? Tone.Ink : new Color(1, .90f, .74f, .62f), PaperLook ? 2.5f : 1.2f);
-                bossFill = Ui.Rect(bossBar, 4, 28, 552, 14, Design.Hex(0xc8322a), PaperLook ? 5 : 1);
+                float x0 = side ? 16 : 0, y0 = side ? 34 : 24;
+                new ClimbBox(bossBar, x0, y0, bossWide + 8, 22, PaperLook ? 8 : 3).Set(PaperLook ? new Color(PaperCream.r, PaperCream.g, PaperCream.b, .92f) : Design.Hex(0x261d2f, .95f), PaperLook ? Tone.Ink : new Color(1, .90f, .74f, .62f), PaperLook ? 2.5f : 1.2f);
+                bossFill = Ui.Rect(bossBar, x0 + 4, y0 + 4, bossWide, 14, Design.Hex(0xc8322a), PaperLook ? 5 : 1);
                 // The Stormcoil calls at two thirds and one third.
                 if (Run.Move == BossMove.Call)
-                    foreach (float x in new[] { 1 / 3f, 2 / 3f }) Ui.Rect(bossBar, 4 + 552 * x - 1, 26, 3, 18, Tone.Ink);
+                    foreach (float x in new[] { 1 / 3f, 2 / 3f }) Ui.Rect(bossBar, x0 + 4 + bossWide * x - 1, y0 + 2, 3, 18, Tone.Ink);
             }
             // It fills as the boss walks in, then follows its health.
             bossSeen = Mathf.MoveTowards(bossSeen, 1, dt * 1.8f);
-            bossFill.style.width = 552 * Mathf.Clamp01(boss.Hp / (float)Mathf.Max(1, boss.Full)) * Mathf.SmoothStep(0, 1, bossSeen);
+            bossFill.style.width = bossWide * Mathf.Clamp01(boss.Hp / (float)Mathf.Max(1, boss.Full)) * Mathf.SmoothStep(0, 1, bossSeen);
         }
     }
 }

@@ -9,6 +9,9 @@ namespace Drakepg.Tests
     // in at one pace and eases to a stop.
     public sealed class MaskClimbRowTests
     {
+        // Tests of one thing at a time turn the packs and the march in the dark off (Crowd.Off, MaskClimbCrowdTests.cs).
+        [TearDown] public void CrowdAgain() => Crowd.On();
+
         static MaskClimb Climb(int seed, params int[] worn) => ClimbOf(1, seed, worn);
         static MaskClimb ClimbOf(int tier, int seed, params int[] worn) =>
             new MaskClimb(seed, new ClimbSetup { Tier = tier, Worn = worn.Length == 3 ? worn : new[] { Bow, Fire, Dead },
@@ -31,6 +34,7 @@ namespace Drakepg.Tests
         [Test]
         public void TheNearestStandingMaskTakesTheSwing()
         {
+            Crowd.Off();
             var c = Climb(3);
             var e = WindUp(c);
             Assert.AreEqual(c.Worn[0], e.Target);
@@ -82,6 +86,7 @@ namespace Drakepg.Tests
         [Test]
         public void SidesAreGivenInTurnSoBothStayBalanced()
         {
+            Crowd.Off();
             for (int seed = 1; seed <= 4; seed++)
             {
                 var c = Climb(seed);
@@ -140,6 +145,7 @@ namespace Drakepg.Tests
         [Test]
         public void AWaveWalksInAtOnePaceAndEasesToAStop()
         {
+            Crowd.Off();
             var c = Climb(6);
             if (c.State == Phase.Waiting) c.Play(0);
             // Floor 2: its first wave walks in from beyond the edge.

@@ -96,6 +96,9 @@ namespace Drakepg.Rules
             public bool Boss, Cursed, Counter, Airborne, Aimed, Rushing;
             // Elite: a tier's mid boss (Spire floor 15 or 25), a heavier monster that is not the climb's boss.
             public bool Elite;
+            // One of a pack (MaskClimb.Crowd.cs), its place in it (three abreast), and gone at a mask instead of felled.
+            public bool Small, Through, Routed;
+            public int File;
             // Armoured (depth 2 and deeper): a single bounces off it, and nothing of the single sticks; any bigger hit
             // (a pair or a triple, a smash, a crash, a bolt, a burst, a block's throw) breaks the armour and lands.
             public bool Armored;
@@ -121,8 +124,15 @@ namespace Drakepg.Rules
                     return Stun + slow / ChillRate + (left - slow) / Haste;
                 }
             }
-            // A charge's seconds to impact.
-            public float ChargeLeft => (Windup - Winding) / Windup * RushDuration / (Chill > 0 ? ChillRate : 1);
+            // A charge's seconds to impact, slowed for as long as its chill lasts.
+            public float ChargeLeft
+            {
+                get
+                {
+                    float left = (Windup - Winding) / Windup * RushDuration, slow = Math.Min(left, Math.Max(0, Chill) * ChillRate);
+                    return slow / ChillRate + left - slow;
+                }
+            }
             public Ally Raised;
             public int Impact, Chain;
             public float LiftRest;
@@ -134,12 +144,13 @@ namespace Drakepg.Rules
             public float Delay, Settle;
             public bool Planned;
             public int Place = -1;
+            // In the light, so it can be struck (before that it walks the dark stretch from the gate, in sight: March).
             public bool Visible => X < Edge - 40;
             public float LaunchSpeed;
             public float Apex => LaunchSpeed * LaunchSpeed / (2 * Gravity);
             public float Flight => Airborne ? .5f - Lift / (2 * LaunchSpeed) : 0;
             public float CrestStart => Airborne ? .5f - CrestSpeed / (2 * LaunchSpeed) : 0;
-            public bool CanLift => Visible && !Rushing && !Pulling && LiftRest <= 0 && !Airborne && Velocity == 0 && Height == 0;
+            public bool CanLift => Visible && !Small && !Rushing && !Pulling && LiftRest <= 0 && !Airborne && Velocity == 0 && Height == 0;
             public bool AtCrest => Airborne && !Aimed && Math.Abs(Lift) <= CrestSpeed;
             // Flight ends at -LaunchSpeed. Count the remaining descent against the shield
             // duration, so a held swing can be read before the feet hit the ground.
@@ -165,11 +176,15 @@ namespace Drakepg.Rules
         public sealed class Shot
         {
             public int Kind, Power, Effects, Left, Size;
+            // Small ones it went through since its last whole strike (MaskClimb.Crowd.cs).
+            public int Nicks;
             // The chain it was cast on (0: none): the screen draws it bigger. An answer to a gold piece (MaskClimb.Team.cs).
             public int Links;
             public bool Answer;
             // A helper's shot goes for this one and passes every other.
             public Foe Only;
+            // The road it goes down (0 right, 1 left; -1 both), chosen at the click, or as it leaves (MaskClimb.Crowd.cs).
+            public int Road = -1;
             public float X, From, Wait, Speed;
             public bool Launcher;
             // Ram: this shot shoves the leader back, with the streak it was cast on (0: no shove).
@@ -208,7 +223,9 @@ namespace Drakepg.Rules
             // Leaders (MaskClimb.Lead.cs): Moved a block was put elsewhere (from + 16 * to), Fuse a piece goes off on the fuse
             // (its step; 0 when it is lit), Earned foe gives a block (its mask), Fell that block is in the row (its slot),
             // Guard the row's three took foe's blow (the slot it lost), Grown a piece grew (the new slot).
-            Moved, Fuse, Earned, Guard, Fell, Grown }
+            Moved, Fuse, Earned, Guard, Fell, Grown,
+            // A small one leapt at a mask (foe.LastHit; amount = the health it cost, 0 when a ward threw it off).
+            Bumped }
         public readonly List<(Effect effect, Foe foe, int amount)> Events = new List<(Effect, Foe, int)>();
         public readonly List<Foe> Pack = new List<Foe>();
         public readonly List<Shot> Shots = new List<Shot>();
@@ -222,9 +239,9 @@ namespace Drakepg.Rules
         {
             get
             {
-                var target = Attacker;
+                var target = Leader;
                 if (target?.CanLift != true) return false;
-                foreach (var s in Shots) if (s.Launcher && s.X < target.X) return true;
+                foreach (var s in Shots) if (s.Launcher && s.X < target.X && OnRoad(s.Road, target)) return true;
                 return false;
             }
         }
@@ -266,6 +283,7 @@ namespace Drakepg.Rules
                 extra = new Random(unchecked(seed * 1103515245 + 12345));
                 Plan();
                 PlanArmour(new Random(unchecked(seed * 69069 + 1)));
+                for (int f = Lesson ? 2 : 1; f <= Last; f++) AddPacks(plans[f - 1], f, twists[f]);
             }
             bag = new int[Slots];
             for (int i = 0; i < Slots; i++) bag[i] = worn[i % 3];
@@ -378,7 +396,7 @@ namespace Drakepg.Rules
         int NextSide()
         {
             int right = 0, leftSide = 0;
-            foreach (var o in Pack) if (o.Hp > 0) { if (o.Side > 0) right++; else leftSide++; }
+            foreach (var o in Pack) if (o.Hp > 0) { int w = o.Small ? 1 : 3; if (o.Side > 0) right += w; else leftSide += w; }
             int side = right < leftSide ? 1 : leftSide < right ? -1 : -lastSide;
             return lastSide = side;
         }
@@ -441,15 +459,17 @@ namespace Drakepg.Rules
             // A fuse's own casts never end a chain.
             if (plans != null) MoveChain(start, joins, links, burning || size >= SmashSize && Charger?.InReach == true);
             Shape(kind, size, gifts, links, boost, out int effects, out int power, out int pierce, out int count);
+            pierce += LeadReach(lit);
             // Longer than three (a row card) does what a triple does, harder and through more.
             int blocks = size;
             size = Math.Min(3, size);
             if (links > 0) Events.Add((Effect.Link, null, links));
             // Timing belongs to the click. A volley fired on the way up cannot catch the crest in transit.
-            var first = Launch(kind, effects, power, pierce, size, 0);
-            first.Links = links;
-            var lead = Attacker;
+            var lead = Leader;
             var skip = SkipFor(lead);
+            int road = RoadNow(skip);
+            var first = Launch(kind, effects, power, pierce, size, 0, road: road);
+            first.Links = links;
             // A single lifts the leader (the nearest; a Ram single shoves it instead); a group smashes a charger in reach of
             // its gate (any charger in the stream, first), else the leader at its crest.
             Foe mark = MarkFor(size, lead);
@@ -467,7 +487,7 @@ namespace Drakepg.Rules
             if (first.Aim == null) first.Skip = skip;
             for (int i = 1; i < count; i++)
             {
-                var more = Launch(kind, effects, power/2, pierce, size, i * .105f);
+                var more = Launch(kind, effects, power/2, pierce, size, i * .105f, road: road);
                 more.Skip = skip;
                 more.Links = links;
             }
@@ -475,12 +495,12 @@ namespace Drakepg.Rules
             if (first.Aim != null) first.Shove = 0;
             // Any other cast ends a Ram streak.
             if (kind != Ram) { Streak = 0; StreakLeft = 0; }
-            if (Has(effects, Storm)) CallBolts(size);
+            if (Has(effects, Storm)) CallBolts(size, road);
             // Frost is best in pairs in a setup climb: from L3 a pair or a triple stops the leader's swing.
             if (FrostStuns(kind, size, lead)) StunFoe(lead, FrostStun);
             Casts[size]++;
             if (calls) CallTeam();
-            CastCards(kind, size, gifts, links, golds, effects, power, pierce, count, skip);
+            CastCards(kind, size, gifts, links, golds, effects, power, pierce, count, skip, road);
             CastFinds(kind, size, joins);
             Build(blocks, links);
             if (kind == Bow && size >= 3) Deed(Bow);
@@ -489,10 +509,10 @@ namespace Drakepg.Rules
         }
 
         public static bool Has(int effects, int kind) => (effects & (1 << kind)) != 0;
-        Shot Launch(int kind, int effects, int damage, int reach, int size, float wait, float from = HandX)
+        Shot Launch(int kind, int effects, int damage, int reach, int size, float wait, float from = HandX, int road = LateRoad)
         {
             var shot = new Shot { X = from, From = from, Kind = kind, Effects = effects, Power = damage,
-                Left = reach, Size = size, Wait = wait + .085f, Speed = ShotSpeed[kind] };
+                Left = reach, Size = size, Wait = wait + .085f, Speed = ShotSpeed[kind], Road = road };
             Shots.Add(shot);
             return shot;
         }
@@ -559,6 +579,7 @@ namespace Drakepg.Rules
             {
                 var s = Shots[i];
                 if ((s.Wait -= dt) > 0) continue;
+                if (s.Road == LateRoad) s.Road = s.Only != null ? Group(s.Only) : RoadNow(s.Skip);
                 float prev = s.X;
                 s.X += s.Speed*dt;
                 if (s.Aim != null)
@@ -571,7 +592,7 @@ namespace Drakepg.Rules
                 if (s.Only != null && !Reachable(s.Only)) s.Only = null;
                 foreach (var e in Pack)
                 {
-                    if (s.Only != null ? e != s.Only || !e.Visible : !Strikable(e, s.Skip, e.X, e.Airborne)) continue;
+                    if (s.Only != null ? e != s.Only || !e.Visible : !OnRoad(s.Road, e) || !Strikable(e, s.Skip, e.X, e.Airborne)) continue;
                     if (e.X > s.X || e.X < prev-12 || !s.Struck.Add(e.Id)) continue;
                     // A single (a soul's shot too) bounces off armour: no damage, nothing sticks. It still lifts and shoves.
                     bool bounce = e.Armored && s.Size == 1;
@@ -591,7 +612,7 @@ namespace Drakepg.Rules
                         Shove(e, s.Shove, s.Effects, bounce);
                         s.Shove = 0;
                     }
-                    if (s.Launcher && e == Attacker && e.Hp > 0 && e.CanLift)
+                    if (s.Launcher && e.Hp > 0 && e.CanLift && e == Leader)
                     {
                         e.Airborne = true;
                         // The bow flicks low, Fire pops higher, and a soul hangs longest. Weight shortens all three.
@@ -600,7 +621,7 @@ namespace Drakepg.Rules
                         e.LiftRest = 3.8f;
                         Events.Add((Effect.Launch, e, 0));
                     }
-                    if (--s.Left == 0) break;
+                    if (!GoesOn(e, ref s.Left, ref s.Nicks)) break;
                 }
                 if (s.Left <= 0 || s.X > Edge+40) Shots.RemoveAt(i);
             }
@@ -616,6 +637,7 @@ namespace Drakepg.Rules
             }
             Reap();
             StepBoss(dt);
+            StepRout(dt);
             Walk(dt);
             Reap();
             if (Health == 0) State = Phase.Lost;
@@ -707,8 +729,22 @@ namespace Drakepg.Rules
                 Pack.RemoveAt(i);
                 // A called heavy is not one of the floor's count.
                 if (!e.Called) Kills++;
+                // One that got through to a mask was not felled.
+                if (e.Through) continue;
                 Felled++;
+                if (e.Small) SmallFelled++;
+                // It fell with the boss: seen, and no more (one still behind the gate not even that).
+                if (e.Routed)
+                {
+                    if (e.Delay <= 0) Events.Add((Effect.Death, e, 0));
+                    continue;
+                }
                 Trophy();
+                if (e.Small)
+                {
+                    Events.Add((Effect.Death, e, 0));
+                    continue;
+                }
                 Harvest(e);
                 if (e.Burn > 0) Deed(Fire);
                 Events.Add((Effect.Death, e, 0));
@@ -726,7 +762,7 @@ namespace Drakepg.Rules
                 Events.Add((Effect.Blast, e, 0));
                 foreach (var other in Pack)
                 {
-                    if (!other.Visible || other.Aimed || other.Impact > 0 || Math.Abs(other.X - e.X) > 235) continue;
+                    if (!other.Visible || other.Aimed || other.Impact > 0 || Math.Abs(other.X - e.X) > 235 || !SameRoad(e, other)) continue;
                     if (Levels[Fire] >= 3) { other.Burn = 3.1f; other.Tick = .72f; other.Heat = Math.Max(other.Heat, Heat[1]); }
                     Hit(other, Levels[Fire] >= 4 ? 72 : 32, Effect.Hit);
                 }
@@ -809,6 +845,12 @@ namespace Drakepg.Rules
             e.Lift -= 1450*dt;
             e.Height = Math.Max(0, e.Height + e.Lift*dt);
             bool bumped = false;
+            // A big body goes right through a pack.
+            while (other != null && other.Small && !e.Small && e.Velocity > 120)
+            {
+                if (other.X - e.X < 112 && e.Height < 79 && Open(other)) Hit(other, other.Hp, Effect.Bump);
+                other = Behind(Pack.IndexOf(other));
+            }
             if (other != null && e.Velocity > 120)
             {
                 float gap = other.X - e.X;

@@ -3,6 +3,7 @@ using Drakepg.Rules;
 using UnityEngine;
 using UnityEngine.UIElements;
 using static Drakepg.Rules.MaskClimb;
+using Object = UnityEngine.Object;
 
 namespace Drakepg
 {
@@ -24,7 +25,7 @@ namespace Drakepg
         {
             for (int f = 1; f <= Last; f++)
                 if (PlaceOf(tier, f) is PaperPlace p)
-                    foreach (var s in p.Stands) if (Art.Has(s.Key)) Art.Preload(s.Key);
+                    foreach (var s in chosenView == FieldIndex ? PaperField.Of(p).Stands : p.Stands) if (Art.Has(s.Key)) Art.Preload(s.Key);
             // The row's blocks, closed and joined.
             if (!PaperLook)
                 for (int k = 0; k < Kinds; k++)
@@ -73,14 +74,15 @@ namespace Drakepg
         }
 
         /// <summary>Draw this picture as a card that stands on the floor at (x, y). `thick`: its cut side, `edge`: how wide its
-        /// lit edge is, in design px; `dark`: how far it sinks into the dark.</summary>
-        internal static void CardOn(SpriteRenderer r, float x, float y, float thick = 3, float edge = 5, float dark = 0, float light = 1, float low = 0)
+        /// lit edge is, in design px; `dark`: how far it sinks into the dark; `own`: how little it cares where the light ends.</summary>
+        internal static void CardOn(SpriteRenderer r, float x, float y, float thick = 3, float edge = 5, float dark = 0, float light = 1, float low = 0,
+            float own = 0)
         {
             if (r == null || !(CardMaterial is Material m)) return;
             if (r.sharedMaterial != m) r.sharedMaterial = m;
             r.GetPropertyBlock(cardBlock);
             cardBlock.SetVector(CardAtId, new Vector4(x, y, thick, edge));
-            cardBlock.SetVector(CardInId, new Vector4(light, dark, low, 0));
+            cardBlock.SetVector(CardInId, new Vector4(light, dark, low, own));
             r.SetPropertyBlock(cardBlock);
         }
 
@@ -162,13 +164,12 @@ namespace Drakepg
         void HangCard(FrontMask m, float side)
         {
             if (place == null) return;
-            float floor = m.Home.y + MaskHigh;
+            float floor = m.Home.y + view.High;
             CardOn(m.Face, m.At.x, floor, 3.5f, 6, 0, 1, .8f);
             if (m.Shade == null) m.Shade = MakeShade("mask");
             float lift = Mathf.Max(20, floor - m.At.y);
             LayShade(m.Shade, m.Face.sprite, new Vector2(m.At.x, floor), lift, side, side, lift + side * .5f, .42f * m.Shown, 15, new Vector2(0, .34f));
         }
-        const float MaskHigh = 118;
 
         // --- The place ---
 
@@ -182,15 +183,36 @@ namespace Drakepg
             }
             var go = new GameObject("paper floor");
             go.transform.SetParent(room, false);
-            go.AddComponent<MeshFilter>().sharedMesh = PaperFloor.Quad();
-            var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = PaperFloor.Lay(p);
-            r.sortingOrder = -32000;
-            for (int i = 0; i < p.Stands.Length; i++) Stand(room, p.Stands[i], i);
+            placeMesh = go.AddComponent<MeshFilter>();
+            placeFloor = go.AddComponent<MeshRenderer>();
+            placeFloor.sortingOrder = -32000;
+            placeStands = new GameObject("stands").transform;
+            placeStands.SetParent(room, false);
+            LayFloor();
             placeAir = new GameObject("air").transform;
             placeAir.SetParent(room, false);
             MakeAir(placeAir, p);
             return Color.white;
+        }
+
+        MeshFilter placeMesh;
+        MeshRenderer placeFloor;
+        Transform placeStands;
+        // Which floor lies there now: 0 none, 1 the round one, 2 the one seen from above at an angle.
+        int laid;
+
+        /// <summary>The floor this view stands on, and what stands on that floor.</summary>
+        void LayFloor()
+        {
+            bool field = view is FieldView && PaperField.Ready;
+            PaperField.Ends = FieldView.LightEnds;
+            placeMesh.sharedMesh = field ? PaperField.Quad() : PaperFloor.Quad();
+            placeFloor.sharedMaterial = field ? PaperField.Lay(place) : PaperFloor.Lay(place);
+            for (int i = placeStands.childCount - 1; i >= 0; i--) Object.Destroy(placeStands.GetChild(i).gameObject);
+            standing.Clear();
+            var stands = field ? PaperField.Of(place).Stands : place.Stands;
+            for (int i = 0; i < stands.Length; i++) Stand(placeStands, stands[i], i);
+            laid = field ? 2 : 1;
         }
 
         void Stand(Transform room, PaperStand s, int index)
@@ -204,7 +226,7 @@ namespace Drakepg
             r.sprite = sprite;
             // The far ones over the floor and under every figure, nearer the eye over the ones behind; the near ones over all.
             r.sortingOrder = s.Near ? 20600 + index : -16000 + Mathf.RoundToInt(s.Y * 4) + index % 4;
-            CardOn(r, s.X, s.Y, s.Near ? 5 : 4, s.Near ? 9 : 8, s.Dark, 1);
+            CardOn(r, s.X, s.Y, s.Near ? 5 : 4, s.Near ? 9 : 8, s.Dark, 1, 0, .55f);
             standing.Add(new Standing { Of = s, At = go.transform, R = r, Scale = s.High / Mathf.Max(1, size.y) });
         }
 
@@ -213,6 +235,7 @@ namespace Drakepg
         {
             backdrop.localScale = Vector3.one;
             backdrop.position = Vector3.zero;
+            if (laid != (view is FieldView && PaperField.Ready ? 2 : 1)) LayFloor();
             StepPlace(0);
         }
 
@@ -222,7 +245,8 @@ namespace Drakepg
             PaperLight.Step(dt);
             cuts?.Step(dt);
             float zoom = view != null ? view.Live : .6f;
-            PaperFloor.Zoom(zoom * Mathf.Max(.2f, Screen.height / 720f));
+            float px = zoom * Mathf.Max(.2f, Screen.height / 720f);
+            if (laid == 2) PaperField.Zoom(px); else PaperFloor.Zoom(px);
             // The far ones move a little less with the camera than the floor, the near ones more: a box with depth.
             var c = view != null ? view.Centre : new Vector2(800, 300);
             float z = zoom / .6f - 1;

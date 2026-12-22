@@ -50,6 +50,18 @@ mon_climb_frostbinder
 mon_climb_mire_toad_2      # climb 2's own toad and wisp
 mon_climb_spark_wisp_2
 
+# The small ones that come in packs, and the gate they come out of (the view from above, scripts/climb_papercut.py)
+mini_climb_sprout
+mini_climb_toadstool
+mini_climb_tadpole
+mini_climb_puff
+mini_climb_ember
+mini_climb_snowball
+stand_wood_gate
+stand_fen_gate
+stand_storm_gate
+stand_frost_gate
+
 # The doors of the climb's run screen
 ui_block_ranger
 ui_block_fire

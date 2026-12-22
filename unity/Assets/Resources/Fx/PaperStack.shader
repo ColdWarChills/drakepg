@@ -633,7 +633,7 @@ Shader "Drakepg/PaperStack"
                         a = a + cov * (1 - a);
                     }
                     // How much of the place's own light it needs: 1 plain card, 0 burning by itself.
-                    float3 lit = PaperLit(col, i.at, i.at, 0, 0);
+                    float3 lit = PaperLit(col, i.at, i.at, 0, 0, 1);
                     col = lerp(col, lit, _Ink[0].a);
                     col = saturate(col) * a;
                     float out_ = max(0, -d[0]), near_ = saturate(1 - out_ / 36);

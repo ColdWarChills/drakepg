@@ -141,7 +141,7 @@ namespace Drakepg
         /// <summary>The way from a mask to a monster on the screen (none: out along the lane).</summary>
         Vector2 WayTo(Vector2 from,Foe e)
         {
-            var to = e != null ? FloorOf(e)+new Vector2(0,-118) : from+view.Out(Front,default)*100;
+            var to = e != null ? FloorOf(e)+new Vector2(0,-view.High) : from+view.Out(Front,default)*100;
             var d = to-from;
             return d.sqrMagnitude > 1 ? d.normalized : Vector2.right;
         }
@@ -151,7 +151,7 @@ namespace Drakepg
         {
             if (SideView) return MaskAt(kind)+new Vector2(MaskSide*.42f,0);
             var at = MaskAt(kind);
-            var target = toward != null ? FloorOf(toward)+new Vector2(0,-118) : at+view.Out(Front,default)*100;
+            var target = toward != null ? FloorOf(toward)+new Vector2(0,-view.High) : at+view.Out(Front,default)*100;
             var d = target-at;
             return at+(d.sqrMagnitude > 1 ? d.normalized : Vector2.right)*MaskSide*.42f;
         }
@@ -195,12 +195,14 @@ namespace Drakepg
             m.Health = health;
             if (was < 0 || was == health || Run.State == Phase.Waiting || Run.State == Phase.Choosing) return;
             bool lost = health < was;
-            if (lost) m.Hurt = Mathf.Max(m.Hurt,.8f);
+            // A small one's bump: a small number.
+            bool nudge = lost && was-health <= 4;
+            if (lost) m.Hurt = Mathf.Max(m.Hurt,nudge ? .45f : .8f);
             // On paper the same red and green, deepened so they read on cream, with a cream rim.
             long tint = PaperLook ? (lost ? 0xb8321e : 0x2f7d2a) : (lost ? 0xff9a7a : 0x9cf08e);
             // Over the mask itself: its neighbours in the row stand close at either side.
             var text = Ui.FloatText(HudX(m.Home.x),HudY(m.Home.y-MaskSide*.62f),
-                (lost ? "-" : "+")+Mathf.Abs(health-was),Design.Hex(tint),lost ? 40 : 34);
+                (lost ? "-" : "+")+Mathf.Abs(health-was),Design.Hex(tint),nudge ? 25 : lost ? 40 : 34);
             if (text != null)
             {
                 Fonts.Heavy(text);

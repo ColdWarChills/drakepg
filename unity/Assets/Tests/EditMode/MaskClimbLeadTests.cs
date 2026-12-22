@@ -8,6 +8,9 @@ namespace Drakepg.Tests
     // The leaders: each way changes what the row does, the ways are earned by deeds, and what is earned is kept.
     public sealed class MaskClimbLeadTests
     {
+        // Tests of one thing at a time turn the packs and the march in the dark off (Crowd.Off, MaskClimbCrowdTests.cs).
+        [TearDown] public void CrowdAgain() => Crowd.On();
+
         static readonly ClimbTwist[] NoTwist = { ClimbTwist.None, ClimbTwist.None, ClimbTwist.None, ClimbTwist.None };
 
         // Climb 1 with `lead` first in the row, past the waiting start; its monsters are far away and cannot fall by chance.
@@ -68,6 +71,7 @@ namespace Drakepg.Tests
         [Test]
         public void AFallenMonsterDropsTheLastMask()
         {
+            Crowd.Off();
             var c = Led(Dead);
             c.LayRow(Bow, Fire);
             c.Play(0);

@@ -44,6 +44,14 @@ namespace Drakepg
             public Color Tint;
             public Spring Turn, Weight, Crouch;
             public float Hop;
+            // How much of it has come out of the dark (the view from above), and of its own first moment on the road.
+            public float Shown = 1, In;
+            // Its marks show: 0 not set yet, 1 yes, -1 no.
+            public int Told;
+            // Its size in this view, before what the distance takes off.
+            public float Size = 1;
+            // Its bar shows (once it is hurt): 0 not set yet, 1 yes, -1 no.
+            public int BarOn;
             // 0 to 1: how much it rocks while it stands waiting (never a statue in the queue).
             public float Idle;
             public int LastStride;
@@ -180,7 +188,12 @@ namespace Drakepg
                 if (ev.effect >= Effect.Link) ReactRow(ev.effect,ev.amount,ev.foe);
                 else if (ev.effect >= Effect.Cue) ReactBoss(ev.effect,ev.foe,ev.amount);
                 else if (ev.foe == null) ReactMask(ev.effect,ev.amount);
-                else React(ev.effect,ev.foe,ev.amount);
+                else
+                {
+                    hitSmall = ev.foe.Small;
+                    React(ev.effect,ev.foe,ev.amount);
+                    hitSmall = false;
+                }
             Run.Events.Clear();
             bool steered = Steered;
             foreach (var number in numbers)
@@ -189,7 +202,7 @@ namespace Drakepg
                     if (steered) { number.X = HudX(number.At.x); number.Y = HudY(number.At.y); }
                     number.Step(dt);
                 }
-            var lead = Run.Attacker;
+            var lead = Run.Aloft;
             Show(sight,false);
             if (!(lead?.Airborne==true && !lead.Aimed && lead.Flight<=1-lead.CrestStart)) { HideBrush(sightBrush); DropSight(ref crestSight); }
             // Spread construction over the entrance while the back ranks are still offscreen.
@@ -330,7 +343,7 @@ namespace Drakepg
             float toX, toFloor, arc;
             if (s.Aim!=null)
             {
-                var feet=view.Feet(s.Aim.X,SpotOf(s.Aim));
+                var feet=FeetOf(s.Aim);
                 float body=s.Aim.Height+(actors.TryGetValue(s.Aim,out var aa) ? aa.Hop+aa.Fig.TopY*.5f*(1-aa.Crouch.Offset) : 90);
                 to=feet-new Vector2(0,body);
                 toX=s.Aim.X;
@@ -347,15 +360,15 @@ namespace Drakepg
                     {
                         bolt.FromAt=Design.FromWorld(t.position);
                         bolt.FromX=bolt.LastX;
-                        bolt.FromFloor=bolt.FromAt.y+118;
+                        bolt.FromFloor=bolt.FromAt.y+view.High;
                     }
                     if (bolt.Next!=null) bolt.Way=SpotOf(bolt.Next);
                     bolt.Next=next;
                 }
                 if (next!=null)
                 {
-                    var feet=view.Feet(next.X,SpotOf(next));
-                    float body=next.Height+(actors.TryGetValue(next,out var na) ? na.Fig.TopY*.52f : 100);
+                    var feet=FeetOf(next);
+                    float body=LiftOf(next)+(actors.TryGetValue(next,out var na) ? na.Fig.TopY*.52f : 100);
                     to=feet-new Vector2(0,body);
                     toX=next.X;
                     toFloor=feet.y;
@@ -366,7 +379,7 @@ namespace Drakepg
                     toX=bolt.FromX+500;
                     var way=view.Out(Mathf.Max(Front,bolt.FromX),bolt.Way);
                     to=bolt.FromAt+way*500*.75f;
-                    toFloor=to.y+118;
+                    toFloor=to.y+view.High;
                 }
                 arc=(s.Kind==Bow ? 16 : 28)*Mathf.Clamp01(Vector2.Distance(bolt.FromAt,to)/400);
             }
@@ -389,7 +402,7 @@ namespace Drakepg
             Foe best=null;
             foreach (var e in Run.Pack)
             {
-                if (e==s.Skip || e.Hp<=0 || !e.Visible || e.Airborne || e.Aimed || e.X<=s.X || s.Struck.Contains(e.Id)) continue;
+                if (e.X<=s.X || !Run.Meets(s,e) || s.Struck.Contains(e.Id)) continue;
                 if (best==null || e.X<best.X) best=e;
             }
             return best;
@@ -528,6 +541,7 @@ namespace Drakepg
             WarmChips();
             // The boss's move: its marks and its sound.
             WarmBoss();
+            WarmSmall(made);
             // Every synth sound still unrendered from boot (one a frame there), so a fight entered within a few seconds of
             // boot never renders one on its first play mid-fight. Kept as a safeguard: it was not the cause of the 52 ms
             // frame early in the build's frame log (that frame stayed with all 201 clips made here, 2026-12-21).
@@ -558,11 +572,10 @@ namespace Drakepg
 
         Actor SpawnActor(Foe e)
         {
+            if (e.Small) return SpawnSmall(e);
             var f = Figure.Create(World,e.X,Ground,LookOf(Monster(e.Source)),-1);
             if (ClimbFrameLog.Running) ClimbFrameLog.First("spawn:"+e.Source);
             f.SetLight(light);
-            float height = e.Boss ? 258 : e.Elite ? 222 : Mathf.Min(187,110*e.Mass + f.DrawnHeight*.09f);
-            f.SetScale(Mathf.Min(height/f.TopY,(e.Boss?285:e.Elite?240:182)/(f.DrawnWidth*Mathf.Abs(f.transform.localScale.x))));
             // A boss and a mid boss carry a gold-edged bar.
             var bar = Ui.Rect(bars,0,0,94,PaperLook ? 12 : 10,PaperLook ? Ink : Design.Hex(0x0a0d13),PaperLook ? 5 : 2,e.Boss || e.Elite ? 2 : 1,e.Boss || e.Elite ? Brass : PaperLook ? Cream : Design.Hex(0x05070b,.9f));
             var shadow = f.ArtRoot.Find("shadow");
@@ -582,10 +595,22 @@ namespace Drakepg
             made.StatusCard.SendToBack();
             Show(made.StatusCard,false);
             made.Chip = MakeChips(bar);
+            SizeActor(e,made);
             PaperShadow(made);
             // Built with the monster, so its first frame on stage already wears it.
             if (e.Armored) MakeArmour(made);
             return made;
+        }
+
+        /// <summary>How big a monster is drawn in this view.</summary>
+        void SizeActor(Foe e,Actor a)
+        {
+            var f = a.Fig;
+            if (f == null) return;
+            float height = e.Small ? SmallTall(e.Source) : e.Boss ? 258 : e.Elite ? 222 : Mathf.Min(187,110*e.Mass + f.DrawnHeight*.09f);
+            float own = (float)f.Look.Scale;
+            a.Size = view.Body(e)*Mathf.Min(height/(f.DrawnHeight*own),(e.Small ? height*1.3f : e.Boss?285:e.Elite?240:182)/(f.DrawnWidth*own));
+            f.SetScale(a.Size*view.Near(FeetOf(e).y));
         }
 
         void Pose(Foe e,Actor a,float dt,float arrival,float stageX)
@@ -605,7 +630,7 @@ namespace Drakepg
             float travel = Mathf.Max(0,a.PreviousX-stageX);
             float speed = dt>0 ? Mathf.Clamp01(travel/dt/95) : 0;
             // Walking in at a march (or sliding in after a rest) the steps bob higher.
-            float hop = Mathf.Abs(Mathf.Sin(stageX*.032f + e.Id))*speed*(5+(e.Enter>0 ? 1 : arrival)*10);
+            float hop = e.Small ? SmallHop(e,stageX,speed) : Mathf.Abs(Mathf.Sin(stageX*.032f + e.Id))*speed*(5+(e.Enter>0 ? 1 : arrival)*10);
             // Every point of the monster is a lane distance on its own path; heights go straight up the screen.
             var spot = SpotOf(e);
             Vector2 At(float lane) => view.Feet(lane,spot);
@@ -667,9 +692,19 @@ namespace Drakepg
             float reach = 1 + Mathf.Max(0,e.X-Front)/200;
             float x = stageX + gather*19 - (e.Rushing ? 0 : drive*84*reach) - leap*115*reach + give;
             var stand = At(x);
+            float leapt = 0;
+            if (Leaping(e)) { stand = LeapAt(e,out leapt); here = stand; feet = stand.y; hop = 0; }
+            f.SetScale(a.Size*view.Near(stand.y));
             f.SetFeet(stand.x,stand.y);
             f.Order = view.FigureOrder(stand.y,e.Id);
-            StandCard(a,stand);
+            // Over the mask it lands on.
+            if (leapt > 0) f.Order = Mathf.Max(f.Order,view.MaskOrder(0)+8);
+            // From above it comes out of the dark of the gate.
+            // One that is on the road as the floor opens comes up softly, never all at once.
+            a.In = Mathf.Min(1,a.In+dt*3);
+            float shown = view.Shown(x)*a.In;
+            if (shown != a.Shown) { a.Shown = shown; f.SetAlpha(shown); }
+            StandCard(a,stand,shown);
             int face = view.Facing(x,spot);
             if (a.Facing!=face) { a.Facing=face; f.SetFacing(face); }
             TraceEdge(f);
@@ -680,20 +715,23 @@ namespace Drakepg
             // Standing in the queue (not walking, winding, flying or thrown), it rocks a little on its feet.
             bool waiting = !e.Airborne && e.Height <= 0 && !e.Rushing && e.Velocity <= 0 && !e.Pulling && gather < .02f && leap <= 0;
             a.Idle = Mathf.MoveTowards(a.Idle,waiting ? 1-speed : 0,dt*2.5f);
-            float angle = roll + gather*7-leap*14 + a.Idle*2.4f*Mathf.Sin(maskClock*2.1f+e.Id*1.7f);
+            float angle = roll + gather*7-leap*14 + a.Idle*2.4f*Mathf.Sin(maskClock*2.1f+e.Id*1.7f) + (e.Small ? SmallLean(e,stageX,speed) : 0);
             // A thrown body turns around its centre. Plant the feet again for the wind-up.
             float pivot = f.TopY*.48f*Mathf.Clamp01(e.Height/35);
             float rad = angle*Mathf.Deg2Rad;
-            f.ArtRoot.localPosition = new Vector3(pivot*Mathf.Sin(rad),hop+e.Height+leap*12+pivot*(1-Mathf.Cos(rad)),0)
+            f.ArtRoot.localPosition = new Vector3(pivot*Mathf.Sin(rad),hop+e.Height+leapt+leap*12+pivot*(1-Mathf.Cos(rad)),0)
                 /(Design.PixelsPerUnit*f.transform.localScale.y);
             f.ArtRoot.localRotation = Quaternion.Euler(0,0,angle);
             if (a.Shadow!=null) a.Shadow.localScale = new Vector3(
                 f.DrawnWidth*.7f/64 * Mathf.Clamp(1-e.Height/230,.26f,1),26f/64,1);
             f.Monster?.Pose(dt,travel,f.TopY,gather*(1-drive),Mathf.Max(drive,leap),a.Hurt,false);
             a.PreviousX = stageX;
-            StepMarks(e,a,stand.x,stand.y);
-            StepArmour(e,a,stand.x,stand.y,dt);
-            StepCharge(e,a,dt);
+            if (!e.Small)
+            {
+                StepMarks(e,a,stand.x,stand.y);
+                StepArmour(e,a,stand.x,stand.y,dt);
+                StepCharge(e,a,dt);
+            }
             Color tint = a.Hurt>.68f ? new Color(1.7f,1.5f,1.25f) : e.Stun>0 ? new Color(.78f,.92f,1.3f) :
                 e.Chill>0 ? new Color(.86f,.96f,1.2f) : e.Burn>0 ? new Color(1.3f,.78f,.6f) :
                 e.Cursed ? new Color(.86f,.77f,1.25f) : Color.white;
@@ -701,7 +739,7 @@ namespace Drakepg
             if (fightersShown >= 2 && e != strikerShown && e.Place >= 0 && !e.Rushing && a.Hurt <= .68f)
                 tint = new Color(tint.r*.74f,tint.g*.74f,tint.b*.78f);
             if (tint!=a.Tint && !a.Flashing) { a.Tint=tint; f.SetTint(tint); }
-            if (e.Airborne && !e.Aimed && e.Flight <= 1-e.CrestStart && e == Run.Attacker)
+            if (e.Airborne && !e.Aimed && e.Flight <= 1-e.CrestStart && e == Run.Aloft)
             {
                 // The crest sight: a brush ring round the body at the top of its flight, heavy and gold at the crest.
                 float radius = e.Boss ? 106 : 75;
@@ -719,9 +757,21 @@ namespace Drakepg
             a.MeterX = HudX(label.x)-47;
             a.BarY = HudY(label.y-f.TopY-e.Height-(e.Rushing ? hop : 0))-22;
             a.MeterY = a.BarY-a.BarLift;
+            // Any block fells a small one: nothing to read over it. Nor over one still in the dark: nothing reaches it there.
+            if (e.Small) return;
+            int told = e.Visible ? 1 : -1;
+            if (a.Told != told) { a.Told = told; Show(a.Meter,told > 0); }
+            // A bar tells how much is left: none while nothing is gone (2026-12-22: a crowd of full bars hid the crowd).
+            int bar = e.Boss ? -1 : e.Hp < e.Full ? 1 : -1;
+            if (a.BarOn != bar)
+            {
+                a.BarOn = bar;
+                a.Life.style.visibility = bar > 0 ? Visibility.Visible : Visibility.Hidden;
+                a.Meter.style.backgroundColor = bar < 0 ? Color.clear : PaperLook ? Ink : Design.Hex(0x0a0d13);
+                Ui.Border(a.Meter,bar < 0 ? 0 : e.Elite ? 2 : 1,bar < 0 ? Color.clear : e.Elite ? Brass : PaperLook ? Cream : Design.Hex(0x05070b,.9f));
+            }
             a.Life.style.width = 88*e.Hp/(float)e.Full;
             // The boss's health is the wide bar at the top (StepBossBar); over its head only its marks and its wind-up.
-            if (e.Boss) { a.Life.style.visibility = Visibility.Hidden; a.Life.parent.style.backgroundColor = Color.clear; Ui.Border(a.Life.parent,0,Color.clear); }
             // NOW! ends the frame the charge is turned (its group's shot on the way: Aimed) or it dies, with its mark and the row.
             bool charge = e.Rushing && !e.Aimed && Run.Break<=0 && e.Hp>0;
             StatusWords(e,a,charge);
@@ -749,6 +799,7 @@ namespace Drakepg
             barOrder.Clear();
             foreach (var p in actors)
             {
+                if (p.Key.Small) continue;
                 if (p.Key.Hp > 0 && p.Key.Visible) barOrder.Add(p.Value);
                 // Still past the edge: its bar goes with it, off the screen (never left at the corner).
                 else p.Value.Meter.style.translate = new Translate(p.Value.MeterX,p.Value.MeterY = p.Value.BarY);
@@ -781,7 +832,8 @@ namespace Drakepg
             var under=FloorOf(e);
             hitFloor=under.y;
             hitOut=view.Out(e.X,SpotOf(e));
-            float x=under.x, y=hitFloor-(a?.Fig.TopY ?? 155)*.52f-e.Height;
+            hitFoe=e;
+            float x=under.x, y=hitFloor-(a?.Fig.TopY ?? 155)*.52f-LiftOf(e);
             if (effect==Effect.Reverse && a!=null) y+=a.Fig.TopY*.52f*a.Crouch.Offset-a.Hop;
             PaperHit(effect,e,x,y);
             // The shot behind the hit decides how hard it lands: a single taps, a pair thumps, a triple flashes longest and
@@ -844,8 +896,8 @@ namespace Drakepg
                     actors.Remove(e);
                     a.Meter.RemoveFromHierarchy();
                     // A kill lands hard, but a burn that finishes one off on its own does not stop the fight.
-                    Shed(x,hitFloor-a.Fig.TopY*.45f,e.Raised!=null ? 5 : 8,300,640,e.Raised!=null ? Souls : null);
-                    DustAt(x,hitFloor,3);
+                    Shed(x,hitFloor-a.Fig.TopY*.45f,e.Small ? 2 : e.Raised!=null ? 5 : 8,300,640,e.Raised!=null ? Souls : null);
+                    if (!e.Small) DustAt(x,hitFloor,3);
                     DropEdge(a.Fig);
                     // A cursed kill gives its soul to the Necromancer mask, which shoots it.
                     if (e.Raised!=null) SoulToMask(x,hitFloor-a.Fig.TopY*.5f);
@@ -892,7 +944,7 @@ namespace Drakepg
                         if (e.Burn>0 && !bump) ElementAt(x,y,"fire",.38f);
                         if (bump) RingAt(x,y,0xffdf8d,1.15f,.78f);
                         if (first && size==3) Shed(x,y,5,380,520,BitsOf(kind));
-                        Sfx.Play("hit",ally ? 1.15f : 1+.09f*(size-1));
+                        if (e.Small) Sfx.Once("hit",1.25f); else Sfx.Play("hit",ally ? 1.15f : 1+.09f*(size-1));
                         if (first && size==3) Sfx.Play("crit",.95f);
                     }
                     if (shot!=null && !ally && effect==Effect.Hit) Payoff(shot,x,y);
@@ -939,6 +991,8 @@ namespace Drakepg
 
         void Damage(float x,float y,int amount,bool bump,bool burn,int size,bool ally,int kind)
         {
+            // Any block fells a small one: its fall says it.
+            if (hitSmall) return;
             x-=bump ? 53 : 34;
             y=Mathf.Max(view.NumberTop,y-(bump ? 32 : 16));
             DamageNumber free=null;

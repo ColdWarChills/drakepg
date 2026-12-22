@@ -22,7 +22,7 @@ Shader "Drakepg/PaperCard"
         // Where it stands on the floor (x, y); the card's thickness and how wide its lit edge is, in design px.
         [PerRendererData] _CardAt ("Stands at", Vector) = (0,0,3,5)
         // How much of the stage's light it takes (0: only its own colours), how far it sinks into the dark (scenery), and
-        // whether the light reaches it from under it (the masks hang right over it).
+        // whether the light reaches it from under it (the masks hang right over it); how little it cares where the light ends.
         [PerRendererData] _CardIn ("Light, dusk", Vector) = (1,0,0,0)
         // A figure that is going (PaperGone.cginc); 0: it is whole.
         [PerRendererData] _CardGone ("How it goes", Vector) = (0,0,0,0)
@@ -84,7 +84,7 @@ Shader "Drakepg/PaperCard"
                 float2 q = (i.own - _CardMid.xy) * _CardMid.z;
                 float qx = max(.2, length(float2(ddx(q.x), ddy(q.x))));
                 [branch] if (_CardGone.x != 0) a *= PaperLeft(q, qx, ink, glow);
-                float3 col = lerp(ink, PaperLit(ink, i.at, _CardAt.xy, n, _CardIn.z), _CardIn.x);
+                float3 col = lerp(ink, PaperLit(ink, i.at, _CardAt.xy, n, _CardIn.z, _CardIn.w), _CardIn.x);
                 col = col * (1 - _CardIn.y) + glow;
                 a *= i.color.a;
                 return fixed4(saturate(PaperShoulder(col)) * a, a);

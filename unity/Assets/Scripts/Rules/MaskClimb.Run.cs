@@ -71,14 +71,14 @@ namespace Drakepg.Rules
         }
 
         // The row cards' share of a cast, after its own shots are away. `gifts` are the masks that joined the piece.
-        void CastCards(int kind, int size, int gifts, int links, int golds, int effects, int power, int pierce, int count, Foe skip)
+        void CastCards(int kind, int size, int gifts, int links, int golds, int effects, int power, int pierce, int count, Foe skip, int road)
         {
             if (!InRun) return;
             if (golds > 0) { FoundInk += golds; Events.Add((Effect.Gold, null, golds)); }
             if (Has(RowCard.Echo) && size >= (int)Num(RowCard.Echo))
             {
                 for (int i = 0; i < count; i++) Launch(kind, effects, i == 0 ? power : power / 2, pierce, size, .2f + i * .105f).Skip = skip;
-                if (Has(effects, Storm)) CallBolts(size);
+                if (Has(effects, Storm)) CallBolts(size, road);
                 Events.Add((Effect.Echo, null, kind));
             }
             // A piece a join made, whether or not the chain still runs.
@@ -135,8 +135,8 @@ namespace Drakepg.Rules
         void Extra(int kind, int blocks, float wait, float times)
         {
             Shape(kind, blocks, 0, 0, times, out int effects, out int power, out int pierce, out _);
-            Launch(kind, effects, power, pierce, blocks, wait).Skip = SkipFor(Attacker);
-            if (Has(effects, Storm)) CallBolts(blocks);
+            Launch(kind, effects, power, pierce, blocks, wait).Skip = SkipFor(Leader);
+            if (Has(effects, Storm)) CallBolts(blocks, RoadNow(SkipFor(Leader)));
         }
 
         void AgeRow(float dt)

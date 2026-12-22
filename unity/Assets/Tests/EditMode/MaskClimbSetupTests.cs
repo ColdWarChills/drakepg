@@ -8,6 +8,9 @@ namespace Drakepg.Tests
     // Setup climbs: tiers, twists, the three new masks and what carries between climbs.
     public sealed class MaskClimbSetupTests
     {
+        // Tests of one thing at a time turn the packs and the march in the dark off (Crowd.Off, MaskClimbCrowdTests.cs).
+        [TearDown] public void CrowdAgain() => Crowd.On();
+
         static MaskClimb Climb(int seed, int tier = 1, int[] worn = null, ClimbTwist twist = ClimbTwist.None, bool drawn = false) =>
             new MaskClimb(seed, new ClimbSetup { Tier = tier, Worn = worn ?? new[] { Bow, Fire, Dead },
                 Twists = drawn ? null : new[] { twist, twist, twist } });
@@ -55,6 +58,7 @@ namespace Drakepg.Tests
         [Test]
         public void EachTierDrawsItsOwnMonstersFreshAndEndsOnItsBoss()
         {
+            Crowd.Off();
             for (int tier = 1; tier <= 3; tier++)
             {
                 var a = Climb(1, tier, drawn: true);
@@ -120,6 +124,7 @@ namespace Drakepg.Tests
         [Test]
         public void TheNextWaveWalksInWhileTheLastOfTheFrontWaveStands()
         {
+            Crowd.Off();
             var c = Climb(5);
             c.Play(0);
             int lastWave = 1;
@@ -127,8 +132,8 @@ namespace Drakepg.Tests
             for (int i = 0; i < 20000 && c.State == Phase.Fighting; i++)
             {
                 foreach (int k in c.Worn) c.Masks[k] = MaskFull;
-                // Kill from the front, one at a time.
-                if (i % 40 == 0 && c.Pack.Count > 0) c.Pack[0].Hp = 0;
+                // Kill from the front, one at a time, each once it stands at the masks.
+                if (i % 40 == 0 && c.Pack.Count > 0 && c.Pack[0].Enter == 0) c.Pack[0].Hp = 0;
                 c.Advance(.01f, false);
                 if (c.Pack.Count >= 2 && c.Pack[0].Enter == 0 && c.Pack[c.Pack.Count - 1].Enter > 0) overlapped = true;
                 if (c.Wave != lastWave)
@@ -149,6 +154,7 @@ namespace Drakepg.Tests
         [Test]
         public void LaterFloorsStartAtOnceWithTheirWaveWalkingIn()
         {
+            Crowd.Off();
             var c = Climb(6, twist: ClimbTwist.Stampede);
             ClearFloor(c);
             Assert.IsTrue(c.Choose(c.Worn[0]));
@@ -168,6 +174,7 @@ namespace Drakepg.Tests
         [Test]
         public void TheFirstClimbKeepsTheLessonWaveAndRow()
         {
+            Crowd.Off();
             var c = Climb(9);
             CollectionAssert.AreEqual(new[] { 1, 2, 1, 3 }, c.Pack.Select(e => e.Source).ToArray());
             Assert.IsFalse(c.Pack[0].Rushing);
@@ -210,6 +217,7 @@ namespace Drakepg.Tests
         [TestCase(ClimbTwist.FullHand)]
         public void EachTwistDoesWhatItSays(ClimbTwist twist)
         {
+            Crowd.Off();
             var plain = Climb(3);
             var c = Climb(3, twist: twist);
             Assert.AreEqual(ClimbTwist.None, c.CurrentTwist);
@@ -251,6 +259,7 @@ namespace Drakepg.Tests
         [Test]
         public void ThornsStickAndBurstWhenTheMonsterIsSmashed()
         {
+            Crowd.Off();
             var c = Climb(12, worn: new[] { Thorn, Fire, Dead });
             c.Levels[Thorn] = 3;
             var leader = c.Attacker;
@@ -276,8 +285,10 @@ namespace Drakepg.Tests
         [Test]
         public void ADeadMonstersThornsHitTheOneBehindAndThornsSlowTheWalk()
         {
+            Crowd.Off();
             var c = Climb(12, worn: new[] { Thorn, Fire, Dead });
             var still = Climb(12, worn: new[] { Thorn, Fire, Dead });
+            Crowd.Line(c); Crowd.Line(still);
             c.Levels[Thorn] = still.Levels[Thorn] = 2;
             c.Play(3); still.Play(3);
             c.Pack[3].Thorns = 1;
@@ -297,6 +308,7 @@ namespace Drakepg.Tests
         [Test]
         public void StormCallsBoltsOnTheFarthestMonsters()
         {
+            Crowd.Off();
             // A pair: one bolt on the farthest, arcing to the leader for the same; nothing in between at L1.
             var c = Climb(12, worn: new[] { Storm, Fire, Dead });
             c.Play(0);
@@ -350,6 +362,7 @@ namespace Drakepg.Tests
         [Test]
         public void FrostLevelsHitHarderStopTheLeaderAndShatter()
         {
+            Crowd.Off();
             int SmashImpact(int level)
             {
                 var c = Climb(12, worn: new[] { Frost, Fire, Dead });
