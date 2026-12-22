@@ -1,0 +1,27 @@
+{
+  "id": "2026-12-22_0707_one-run-chains-row-cards-doors-three-bos",
+  "at": "2026-12-22T07:07:48",
+  "job": "the full run",
+  "kind": "skills",
+  "title": "One run: chains, row cards, doors, three bosses",
+  "line": "Press Play. One run now goes through all three bosses to the ending, then on, harder each round. Close a gap in the row, then cast the piece it joined: that is a chain, and it hits up to 2.5 times as hard. After a floor you pick a card and a door; a boss leaves cards that change the row itself.\n\nChecked by bots only: clicking anything wins climb 1 and then loses, planning wins the whole story about 17 times in 20. Whether the chain feels good is for your hands.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-22_0707_one-run-chains-row-cards-doors-three-bos/chain.jpg",
+      "label": "A chain"
+    },
+    {
+      "src": "2026-12-22_0707_one-run-chains-row-cards-doors-three-bos/doors.jpg",
+      "label": "The easy and the hard way"
+    },
+    {
+      "src": "2026-12-22_0707_one-run-chains-row-cards-doors-three-bos/fight.jpg",
+      "label": "Climb 2 with its new monsters"
+    },
+    {
+      "src": "2026-12-22_0707_one-run-chains-row-cards-doors-three-bos/spoils.jpg",
+      "label": "What a boss leaves"
+    }
+  ]
+}
