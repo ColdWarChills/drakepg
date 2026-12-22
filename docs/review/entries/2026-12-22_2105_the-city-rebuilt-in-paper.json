@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-22_2105_the-city-rebuilt-in-paper",
+  "at": "2026-12-22T21:05:17",
+  "job": "city",
+  "kind": "visuals",
+  "title": "The city, rebuilt in paper",
+  "line": "One big paper city at night, lit from inside like the fight. Every house you light also lights the streets around it, and your next climb is one bar at the bottom. I think it looks like a real place now; whether you like coming back to it, only you can say.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-22_2105_the-city-rebuilt-in-paper/c_open.jpg",
+      "label": "Before"
+    },
+    {
+      "src": "2026-12-22_2105_the-city-rebuilt-in-paper/his.jpg",
+      "label": "Now, with your progress"
+    },
+    {
+      "src": "2026-12-22_2105_the-city-rebuilt-in-paper/lit.jpg",
+      "label": "Now, everything lit"
+    }
+  ]
+}
