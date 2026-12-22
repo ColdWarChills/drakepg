@@ -917,15 +917,18 @@ namespace Drakepg.Rules
                     // A body thrown into armour breaks it as it strikes.
                     if (other.Armored && damage > 0) Crack(other);
                     Apply(other, e.Chain);
-                    if (e.Chain != 0)
-                    {
-                        if (other.Chill > 0 && Levels[Frost] >= 2) damage = (int)(damage * Brittle);
-                        // No hit stop: the struck body is thrown on the same tick (2026-12-21).
-                        other.Impact = damage;
-                    }
+                    if (e.Chain != 0 && other.Chill > 0 && Levels[Frost] >= 2) damage = (int)(damage * Brittle);
+                    // One that runs in is hurt and runs on. (Thrown while it ran, it never came down: until its blow landed no
+                    // hit could reach it, 2026-12-23.)
+                    bool runs = Jumps && other.Rushing;
+                    // No hit stop: the struck body is thrown on the same tick (2026-12-21).
+                    if (e.Chain != 0 && !runs) other.Impact = damage;
                     else Hit(other, damage, Effect.Bump);
-                    Toss(other, e.Velocity*(e.Chain != 0 ? .92f : .87f));
-                    other.Chain = e.Chain;
+                    if (!runs)
+                    {
+                        Toss(other, e.Velocity*(e.Chain != 0 ? .92f : .87f));
+                        other.Chain = e.Chain;
+                    }
                     e.Chain = 0;
                     e.Velocity = 0;
                     bumped = true;

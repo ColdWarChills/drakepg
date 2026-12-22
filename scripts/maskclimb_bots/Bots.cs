@@ -390,6 +390,44 @@ public static class Bots
             Console.WriteLine($"{runs} runs, {bad} with a bad number");
             return;
         }
+        // out 40: how long a monster in the light can stand there and no hit may land on it (in the air, or a shot on its way).
+        if (args.Length > 0 && args[0] == "out")
+        {
+            int runs = args.Length > 1 ? int.Parse(args[1]) : 40, long1 = 0, all = 0;
+            float most = 0;
+            string worst = "";
+            System.Threading.Tasks.Parallel.For(1, runs + 1, seed =>
+            {
+                var rng = new Random(seed * 7919 + 17);
+                var setup = new ClimbSetup { Tier = 1, Worn = seed % 3 == 0 ? new[] { 8, 3, 9 } : seed % 3 == 1 ? new[] { 0, 1, 2 } : new[] { 4, 5, 6 }, Depth = depth, Run = true };
+                for (int a2 = 0; a2 < 3; a2++)
+                {
+                    var c = new MaskClimb(seed * 31 + a2, setup);
+                    float next = 0;
+                    var since = new Dictionary<int, float>();
+                    for (int i = 0; i < 40000 && c.State != MaskClimb.Phase.Won && c.State != MaskClimb.Phase.Lost; i++)
+                    {
+                        if (c.State == MaskClimb.Phase.Choosing) { c.Pick(rng.Next(c.Offer.Count)); since.Clear(); continue; }
+                        if (c.State == MaskClimb.Phase.Waiting || c.Time >= next && c.Row.Count > 0) { c.Play(rng.Next(Math.Max(1, c.Row.Count))); next = c.Time + 1.1f; }
+                        c.Advance(1 / 60f, false);
+                        foreach (var e in c.Pack)
+                        {
+                            if (e.Hp <= 0 || !e.Visible || !e.Aimed && e.Impact <= 0) { since.Remove(e.Id); continue; }
+                            since[e.Id] = (since.TryGetValue(e.Id, out float t) ? t : 0) + 1 / 60f;
+                            if (t < 1 && since[e.Id] >= 1) System.Threading.Interlocked.Increment(ref long1);
+                            if (t == 0) System.Threading.Interlocked.Increment(ref all);
+                            if (since[e.Id] > most) lock (since) { most = since[e.Id]; worst = $"seed {seed} climb {c.Tier} floor {c.Floor} at {c.Time:0.0} s: monster {e.Source} aimed {e.Aimed} thrown {e.Impact} x {e.X:0} height {e.Height:0} speed {e.Velocity:0}"; }
+                        }
+                        c.Events.Clear();
+                    }
+                    if (c.State != MaskClimb.Phase.Won) return;
+                    if (c.DealSpoils()) c.TakeSpoil(0);
+                    setup = c.After();
+                }
+            });
+            Console.WriteLine($"{runs} runs: {all} times out of reach, {long1} of them for a second or more; the longest {most:0.0} s, {worst}");
+            return;
+        }
         // honest 30: how true the hover is. For every cast: who it said falls and did not (within 2.5 s of the click), and hits that
         // landed on somebody it did not show.
         if (args.Length > 0 && args[0] == "honest")

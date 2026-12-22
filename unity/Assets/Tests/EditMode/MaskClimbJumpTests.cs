@@ -324,6 +324,29 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void NobodyInTheLightStaysOutOfReach([Values(6, 9, 12, 15)] int seed)
+        {
+            // Ram throws bodies into others: one thrown into a charging one once left it out of every hit's reach until it struck.
+            var pick = new System.Random(seed * 7919 + 17);
+            var c = new MaskClimb(seed * 31, new ClimbSetup { Tier = 1, Worn = new[] { Ram, Thorn, Fang }, Run = true });
+            var since = new Dictionary<int, float>();
+            float next = 0;
+            for (int i = 0; i < 12000 && c.State != Phase.Won && c.State != Phase.Lost; i++)
+            {
+                if (c.State == Phase.Choosing) { c.Pick(pick.Next(c.Offer.Count)); since.Clear(); continue; }
+                if (c.State == Phase.Waiting || c.Time >= next && c.Row.Count > 0) { c.Play(pick.Next(System.Math.Max(1, c.Row.Count))); next = c.Time + 1.1f; }
+                c.Advance(1 / 60f, false);
+                foreach (var e in c.Pack)
+                {
+                    if (e.Hp <= 0 || !e.Visible || !e.Aimed && e.Impact <= 0) { since.Remove(e.Id); continue; }
+                    since[e.Id] = (since.TryGetValue(e.Id, out float t) ? t : 0) + 1 / 60f;
+                    Assert.Less(since[e.Id], 1.2f, $"floor {c.Floor} at {c.Time:0.0} s: monster {e.Source}, charging {e.Rushing}, thrown {e.Impact}");
+                }
+                c.Events.Clear();
+            }
+        }
+
+        [Test]
         public void ADeepRoundHasOnlyTheHardestFloors([Values(1, 2, 3, 4)] int seed)
         {
             var c = new MaskClimb(seed, new ClimbSetup { Tier = 2, Worn = new[] { Storm, Fire, Dead }, Run = true, Depth = CurseDepth(ClimbCurse.HardDoors) });
