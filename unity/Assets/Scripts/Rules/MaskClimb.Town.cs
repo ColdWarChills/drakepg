@@ -31,7 +31,8 @@ namespace Drakepg.Rules
 
         /// <summary>The cards up now may be dealt again: none of them taken yet.</summary>
         public bool CanRedeal => Redeals > 0 && (State == Phase.Choosing && doors.Count == 0 || SpoilsUp)
-            && offer.Count > 0 && !offer.Exists(c => c.Taken);
+            // Three masks make three pairs: there is nothing else to deal where two are fused.
+            && offer.Count > 0 && !offer.Exists(c => c.Taken || c.IsFuse);
 
         /// <summary>Deals the cards up now again, as different from them as the pool allows.</summary>
         public bool Redeal()
@@ -45,7 +46,7 @@ namespace Drakepg.Rules
             for (int i = 0; i < 12 && fewest > 0; i++)
             {
                 Deal();
-                if (spoils) DealRowCards(3);
+                if (spoils && !Merged) DealRowCards(3);
                 int same = 0;
                 foreach (var c in offer) if (Array.Exists(was, o => o.Kind == c.Kind && o.Line == c.Line && o.IsRow == c.IsRow && (!c.IsRow || o.Row == c.Row))) same++;
                 if (same >= fewest) continue;

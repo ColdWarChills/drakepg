@@ -171,6 +171,16 @@ namespace Drakepg.Rules
             return best;
         }
 
+        /// <summary>A light's name and what it brings, one short line each.</summary>
+        public (string Name, string Line) Told(ClimbBuy buy) => buy.Price <= 0 ? ("", "")
+            : buy.Mastery ? (ClimbBook.MaskNames[buy.Mask], ClimbGrowth.MasteryWords(buy.Mask, Mastery[buy.Mask]))
+            : buy.Mask >= 0 ? (ClimbBook.MaskNames[buy.Mask], ClimbBook.LevelWords[buy.Mask, 0])
+            : buy.Thing >= 0 ? (ClimbGrowth.HeroNames[buy.Thing], ClimbGrowth.HeroWords(buy.Thing, Hero[buy.Thing] + 1))
+            : (ClimbTown.NameOf(buy.Place), ClimbTown.Words(buy.Place));
+
+        /// <summary>The deepest a new run may start: one more than all three climbs were won at.</summary>
+        public int RunDepth => Math.Min(MaxDepth(1), Math.Min(MaxDepth(2), MaxDepth(3)));
+
         /// <summary>How many lights of the road are his, and how many there are.</summary>
         public (int Lit, int All) Lights()
         {

@@ -29,7 +29,7 @@ namespace Drakepg.Rules
         /// <summary>What lighting one of the three gives, in one line.</summary>
         public static string Words(int place) => place switch
         {
-            Printer => "Start a run with a row card of your choice.",
+            Printer => OneRoad ? "Every run starts with a card." : "Start a run with a row card of your choice.",
             Fortune => "Once a climb, deal the cards again.",
             Bell => "Take a curse along: every climb pays more ink.",
             _ => ""

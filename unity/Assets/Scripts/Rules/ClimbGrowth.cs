@@ -44,7 +44,7 @@ namespace Drakepg.Rules
         public static readonly int[] HeroPrice = { 8, 45, 110 };
         /// <summary>The ink of step `step` (0 to 2) of a hero thing: "Two upgrades" costs what a mastery step costs.</summary>
         public static int HeroPriceOf(int thing, int step) => (thing == Picks ? MasteryPrice : HeroPrice)[Math.Max(0, Math.Min(Steps - 1, step))];
-        public static readonly string[] HeroNames = { "Slow longer", "Tougher masks", "Mend more", "Two upgrades" };
+        public static readonly string[] HeroNames = { "Slow longer", "Tougher masks", "Mend more", "Two cards" };
         public const float SlowStep = .75f;
         public const int MendStep = 5, SturdyStep = 4;
 

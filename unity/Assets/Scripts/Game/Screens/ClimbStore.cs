@@ -276,15 +276,29 @@ namespace Drakepg
         public static ClimbSetup Again(ClimbSetup last) =>
             last == null ? null : Begun(last.Kept?.StartTier ?? last.Tier, last.Worn, last.Kept?.StartDepth ?? last.Depth, last.Lead);
 
-        // A run begins again where it began, not where it was lost.
-        static ClimbSetup Begun(int tier, int[] worn, int depth, int lead) =>
-            Lessoned(Progress.Setup(tier, worn, Mathf.Min(depth, Progress.MaxDepth(tier)), lead));
+        // A run begins again at its beginning, not where it was lost: the first climb (2026-12-23: a run begun at the third had
+        // nothing of what makes it strong).
+        static ClimbSetup Begun(int tier, int[] worn, int depth, int lead) => ClimbTown.OneRoad ? NewRun(worn, depth)
+            : Lessoned(Progress.Setup(tier, worn, Mathf.Min(depth, Progress.MaxDepth(tier)), lead));
+
+        /// <summary>A new run with these masks: from the first climb, as deep as asked and as he may.</summary>
+        public static ClimbSetup NewRun(int[] worn, int depth) => Lessoned(Progress.Setup(1, worn, Mathf.Clamp(depth, 1, Progress.RunDepth)));
+
+        /// <summary>The run that goes on is given up in the town: gone for good.</summary>
+        public static void DropRun()
+        {
+            if (!RunGoesOn) return;
+            Data.Run = new Going();
+            Save();
+        }
 
         // Spending ink, saved at once. False (and nothing saved) without the ink.
         public static bool BuyMask(int kind) => Saved(Progress.BuyMask(kind));
         public static bool Master(int kind) => Saved(Progress.Master(kind));
         public static bool HeroStep(int thing) => Saved(Progress.HeroStep(thing));
         public static bool LightPlace(int place) => Saved(Progress.LightPlace(place));
+        /// <summary>The one thing the town sells now, bought.</summary>
+        public static bool TakeLight(ClimbBuy buy) => Saved(Progress.TakeLight(buy));
 
         /// <summary>The printer's card and the bell's curse for the next run (-1: none), kept like the masks worn.</summary>
         public static bool PickPrint(int card) { bool done = Progress.PickPrint(card); if (done) Save(); return done; }
