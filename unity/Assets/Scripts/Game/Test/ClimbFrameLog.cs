@@ -36,6 +36,8 @@ namespace Drakepg
             var path = ClimbDev.After("-framelog");
             var secs = ClimbDev.After("-framelog", 1);
             if (string.IsNullOrEmpty(path)) return false;
+            // A test start: its play record says so, or a later chat reads it as his.
+            PlayLog.MarkDriven();
             traceFile = ClimbDev.Has("-psotrace") ? ClimbDev.After("-psotrace") : null;
             if (!string.IsNullOrEmpty(traceFile))
             {
