@@ -70,9 +70,9 @@ namespace Drakepg.Tests
         [Test]
         public void ABlockMakesTheHitsItSays([Values(1, 2, 3, 4, 5, 6)] int seed)
         {
-            // Climb 2, where the road is full: a hit with nobody left to strike is lost.
+            // Climb 2, once the road is full: a hit with nobody left to strike is lost.
             var c = Climb(seed, 2);
-            Arrive(c);
+            Arrive(c, 9);
             int says = c.HitsAt(0);
             Assert.Greater(says, 0);
             Assert.IsTrue(c.Play(0));
@@ -300,6 +300,27 @@ namespace Drakepg.Tests
             for (float t = 0; t < .3f; t += .02f) { Whole(c); c.Advance(.02f, false); }
             Assert.IsTrue(c.Worn.All(k => c.Wards[k] == 0), "gone after its time");
             Assert.Greater(announced + held, 0);
+        }
+
+        [Test]
+        public void TheHintSaysWhomAMendAndAShieldHelp([Values(1, 2, 3)] int size, [Values(1, 2, 3)] int level)
+        {
+            var c = Climb(4, 2, worn: new[] { Stone, Shell, Dead });
+            Arrive(c, 2);
+            var pv = new CastPreview();
+            foreach (int kind in new[] { Stone, Shell })
+            {
+                c.Levels[kind] = level;
+                foreach (int k in c.Worn) { c.Masks[k] = k == Dead ? 9 : c.Full(k); c.Wards[k] = 0; }
+                c.LayRow(Enumerable.Repeat(kind, size).Append(Dead).ToArray());
+                Assert.IsTrue(c.Preview(0, pv));
+                int was = c.Masks[Dead];
+                Assert.IsTrue(c.Play(0));
+                Assert.AreEqual(c.Masks[Dead] - was, pv.Mends == Dead ? pv.MendBy : 0, "the mend it showed");
+                Assert.AreEqual(kind == Stone, pv.Mends == Dead);
+                foreach (int k in c.Worn) Assert.AreEqual(c.Wards[k] > 0, (pv.Shields & 1 << k) != 0, "the shields it showed");
+                Assert.AreEqual(kind == Shell && size > 1, pv.Shields != 0);
+            }
         }
 
         [Test]

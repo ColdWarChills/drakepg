@@ -123,9 +123,31 @@ namespace Drakepg.Rules
             int weakest = Weakest(false);
             if (weakest < 0) return;
             int was = Masks[weakest];
-            Masks[weakest] = Math.Min(Full(weakest), was + (int)Math.Ceiling((Levels[Stone] >= 2 ? StoneMendMore : StoneMend) * Care(Stone)) + (Sig(Stone) ? 4 : 0));
+            Masks[weakest] = MendedTo(weakest);
             Deed(Stone, Masks[weakest] - was);
             Events.Add((Effect.Mend, null, weakest + 16 * (Masks[weakest] - was)));
+        }
+
+        // The health of a mask after a Stone cast on it.
+        int MendedTo(int k) => Math.Min(Full(k), Masks[k] + (int)Math.Ceiling((Levels[Stone] >= 2 ? StoneMendMore : StoneMend) * Care(Stone)) + (Sig(Stone) ? 4 : 0));
+
+        /// <summary>What a cast of this mask does for his own (CastRule), for the preview: whom Stone mends, whom Shell shields.</summary>
+        void ShowCare(CastPreview into, int kind, int size)
+        {
+            if (plans == null) return;
+            if (kind == Stone)
+            {
+                int at = -1;
+                if (Levels[Stone] >= 3) foreach (int k in worn) if (at < 0 && Broken(k)) at = k;
+                into.MendBy = at >= 0 ? StoneRebuild : (at = Weakest(false)) >= 0 ? MendedTo(at) - Masks[at] : 0;
+                into.Mends = into.MendBy > 0 ? at : -1;
+            }
+            else if (kind == Shell && size >= 2)
+            {
+                int one = size == 3 ? -1 : Weakest(true);
+                if (size < 3 && one < 0) one = Weakest(false);
+                foreach (int k in worn) if (!Broken(k) && (size == 3 || k == one)) into.Shields |= 1 << k;
+            }
         }
 
         /// <summary>The worn mask with the smallest share of its health (not broken); a tie goes to the leader's aim.

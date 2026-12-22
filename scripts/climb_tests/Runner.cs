@@ -52,6 +52,9 @@ static class Runner
         catch (Exception e) { if (!said) { said = true; Console.WriteLine("no test context: " + Root(e).Message); } }
     }
     static bool said;
+    // The numbers of the rules a test may set: one that leaves them changed spoils the tests after it.
+    static FieldInfo[] numbers = new FieldInfo[0];
+    static string[] Numbers() => numbers.Select(f => { var v = f.GetValue(null); return v is Array l ? string.Join(",", l.Cast<object>()) : v?.ToString(); }).ToArray();
     static Exception Root(Exception e) { while (e is TargetInvocationException || e is TypeInitializationException) { if (e.InnerException == null) break; e = e.InnerException; } return e; }
     static int Main(string[] a)
     {
@@ -67,6 +70,9 @@ static class Runner
         var classes = types.Where(t => t.IsClass && !t.IsAbstract && t.GetMethods(Any).Any(m => Has(m, "TestAttribute") || Has(m, "TestCaseAttribute"))).OrderBy(t => t.Name).ToList();
         if (only.Length > 0) classes = classes.Where(t => only.Any(o => t.Name.Contains(o))).ToList();
         int pass = 0, fail = 0, unity = 0, skip = 0, at = 0; var needs = new SortedSet<string>();
+        foreach (var r in asm.GetReferencedAssemblies()) if (r.Name == "Drakepg.Rules") numbers = Assembly.Load(r).GetTypes().SelectMany(t => t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
+            .Where(f => !f.IsLiteral && !f.IsInitOnly && (f.FieldType.IsPrimitive || f.FieldType.IsArray && f.FieldType.GetElementType().IsPrimitive)).ToArray();
+        var before = Numbers();
         foreach (var t in classes)
         {
             object o = null; var watch = Stopwatch.StartNew();
@@ -81,6 +87,9 @@ static class Runner
                     Exception bad = null; Context(t, m);
                     try { Call(o, t, "SetUpAttribute"); m.Invoke(m.IsStatic ? null : o, args); } catch (Exception e) { bad = Root(e); }
                     try { Call(o, t, "TearDownAttribute"); } catch (Exception e) { bad = bad ?? Root(e); }
+                    var now = Numbers();
+                    for (int i = 0; i < now.Length; i++) if (now[i] != before[i]) Console.WriteLine("LEFT " + t.Name + "." + m.Name + ": " + numbers[i].Name + " " + before[i] + " -> " + now[i]);
+                    before = now;
                     string kind = bad?.GetType().Name ?? "";
                     if (bad == null || kind == "SuccessException") pass++;
                     else if (kind == "IgnoreException" || kind == "InconclusiveException") skip++;

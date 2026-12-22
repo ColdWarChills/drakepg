@@ -42,6 +42,9 @@ namespace Drakepg.Rules
         /// mask) and the mask it mends or wards (-1: none).</summary>
         public int Helpers;
         public readonly int[] HelperKind = new int[2], HelperMask = new int[2];
+        /// <summary>What the cast does for his own masks: the one it mends (-1: none) and by how much, and those it shields (a
+        /// bit each).</summary>
+        public int Mends = -1, MendBy, Shields;
         /// <summary>The way of a helper's leaping shot in Way (-1: it has none).</summary>
         public readonly int[] HelperWay = { -1, -1 };
         public readonly MaskClimb.Foe[] Helper = new MaskClimb.Foe[2];
@@ -67,7 +70,8 @@ namespace Drakepg.Rules
             Count = 0;
             StunSeconds = ChillSeconds = 0;
             Array.Clear(Hits, 0, Cap);
-            Helpers = Bolts = 0;
+            Helpers = Bolts = MendBy = Shields = 0;
+            Mends = -1;
             Array.Clear(Bolt, 0, Cap);
             Helper[0] = Helper[1] = null;
             HelperWay[0] = HelperWay[1] = -1;
@@ -194,6 +198,8 @@ namespace Drakepg.Rules
             into.Effects = effects;
             into.Reach = pierce;
             into.ChillSeconds = Has(effects, Frost) ? ChillTime : 0;
+            ShowCare(into, kind, size);
+            if (IsFused(kind)) ShowCare(into, PartnerOf(kind), size);
             var lead = Leader;
             var skip = SkipFor(lead);
             into.Road = RoadNow(skip);

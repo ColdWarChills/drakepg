@@ -20,6 +20,9 @@ namespace Drakepg.Tests
         static readonly int full = RoadFull, small = SmallHp;
         static readonly float[] hp = RunHp, hit = RunHit, plainWind = PlainWind, bossWind = BossWind, plainHit = PlainHit, bossScale = BossScale;
 
+        // Kept before the first Off(): without this the numbers may only be read at the first On(), when they are gone.
+        static NewFight() { }
+
         public static void Off()
         {
             Jumping = Merged = Fusing2 = BossMarks = false;

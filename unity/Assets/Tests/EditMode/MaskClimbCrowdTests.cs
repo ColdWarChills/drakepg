@@ -14,6 +14,8 @@ namespace Drakepg.Tests
         static readonly int[] packs = PacksPerWave, size = PackSize;
         static readonly float march = March;
         static readonly int next = NextWaveAt;
+        // Kept before the first Off(): without this the numbers may only be read at the first On(), when they are gone.
+        static Crowd() { }
         public static void Off() { PacksPerWave = PackSize = new[] { 0, 0, 0, 0 }; March = 0; NextWaveAt = 1; }
         public static void On() { PacksPerWave = packs; PackSize = size; March = march; NextWaveAt = next; }
         /// <summary>The opening wave standing in the light in a line.</summary>

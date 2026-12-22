@@ -240,6 +240,9 @@ namespace Drakepg
         sealed class HelperMark { public VisualElement At; public ClimbMask Face; public VisualElement Shield; public Label Plus; public int Key = -1; }
         readonly HelperMark[] helperMarks = new HelperMark[2];
         const float HelperSide = 38;
+        // Under a worn mask's bar while a block is under the pointer: what the cast does for it ("+5", "Shield").
+        sealed class CareTag { public ClimbPlate At; public Label Word; public string Said; }
+        readonly CareTag[] careTags = new CareTag[3];
         float aimShown;
         int aimHash;
         // The hover the preview set itself from the pointer's place (after a cast), and on which slot.
@@ -277,6 +280,35 @@ namespace Drakepg
                 m.Plus.style.unityTextOutlineWidth = .32f;
                 m.Plus.style.unityTextOutlineColor = PaperCream;
                 Show(m.At,false);
+            }
+            for (int i = 0; i < careTags.Length; i++)
+            {
+                var t = careTags[i] = new CareTag { At = new ClimbPlate(ghostLayer,0,0,23) };
+                t.At.usageHints = UsageHints.DynamicTransform;
+                t.Word = t.At.Word("",14,Color.white);
+                Show(t.At,false);
+            }
+        }
+
+        // What the cast does for his own masks, said under each one it helps.
+        void MarkCare(CastPreview pv)
+        {
+            for (int i = 0; i < careTags.Length; i++)
+            {
+                int k = Run.Worn[i];
+                bool mends = pv.Mends == k, shields = (pv.Shields & 1 << k) != 0;
+                var t = careTags[i];
+                Show(t.At,mends || shields);
+                if (!mends && !shields) continue;
+                string says = mends && shields ? "+"+pv.MendBy+"  Shield" : mends ? "+"+pv.MendBy : "Shield";
+                if (t.Said != says)
+                {
+                    t.Word.text = t.Said = says;
+                    t.Word.style.color = Design.Hex(mends ? 0x9cf08e : 0x8fe8d2);
+                }
+                t.At.style.left = HudX(masks[k].Home.x);
+                t.At.style.top = HudY(masks[k].Home.y+MaskSide*.5f+4)+16;
+                t.At.style.opacity = aimShown;
             }
         }
 
@@ -330,6 +362,7 @@ namespace Drakepg
         void HideHelpers()
         {
             foreach (var m in helperMarks) if (m != null) Show(m.At,false);
+            foreach (var t in careTags) if (t != null) Show(t.At,false);
         }
 
         /// <summary>The row slot the pointer is on now (-1 none), from where it is, so a still mouse after a cast still counts.</summary>
@@ -474,6 +507,7 @@ namespace Drakepg
             }
             HideGhosts(ghosts);
             MarkHelpers(pv,paper);
+            MarkCare(pv);
         }
 
         // One more of a pack: its box grows round it.
