@@ -76,4 +76,47 @@ namespace Drakepg
             p.Stroke();
         }
     }
+
+    /// <summary>
+    /// Words on such a strip, as wide as what stands on it: put words and small signs in a row with Word and Room. It stands
+    /// with the middle of its upper edge at (x, y).
+    /// </summary>
+    internal sealed class ClimbPlate : VisualElement
+    {
+        public readonly ClimbStrip Card;
+
+        public ClimbPlate(VisualElement parent, float x, float y, float h, float slant = 6)
+        {
+            pickingMode = PickingMode.Ignore;
+            Ui.Place(this, x, y, .5f, 0);
+            style.height = h;
+            style.flexDirection = FlexDirection.Row;
+            style.alignItems = Align.Center;
+            style.paddingLeft = style.paddingRight = slant + 5;
+            Card = new ClimbStrip(this) { Slant = slant };
+            Card.style.left = Card.style.right = Card.style.top = Card.style.bottom = 0;
+            parent.Add(this);
+        }
+
+        /// <summary>The next word in the row, `gap` px after what stands before it.</summary>
+        public Label Word(string text, float size, Color color, float gap = 0, VisualElement into = null)
+        {
+            var l = Ui.Text(into ?? this, 0, 0, text, size, color, true);
+            l.style.position = Position.Relative;
+            l.style.marginLeft = gap;
+            return l;
+        }
+
+        /// <summary>Room for a drawn sign in the row (a pot, a crown, dots), `gap` px after what stands before it.</summary>
+        public VisualElement Room(float w, float h, float gap = 0, VisualElement into = null)
+        {
+            var e = new VisualElement { pickingMode = PickingMode.Ignore };
+            e.style.width = w;
+            e.style.height = h;
+            e.style.marginLeft = gap;
+            e.style.flexShrink = 0;
+            (into ?? this).Add(e);
+            return e;
+        }
+    }
 }

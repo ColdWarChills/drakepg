@@ -53,8 +53,9 @@ namespace Drakepg.EditorTools
             importer.filterMode = background ? FilterMode.Bilinear : FilterMode.Trilinear;
             importer.alphaIsTransparency = true;
             importer.maxTextureSize = key.StartsWith("icon_") ? 256 : key.StartsWith("wpn_") ? 512 : 4096;
-            // A block's soft light steps in crunched DXT, and it is on the screen all the time: BC7, uncrunched.
-            var smooth = key.StartsWith("ui_block_");
+            // A block's soft light steps in crunched DXT, and it is on the screen all the time: BC7, uncrunched. So does the
+            // city's (the ground in two lights, its houses' pale borders).
+            var smooth = key.StartsWith("ui_block_") || key.StartsWith("bg_climb_town") || key.StartsWith("ui_town_");
             importer.textureCompression = smooth ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Compressed;
             importer.crunchedCompression = !smooth;
             importer.compressionQuality = Quality;

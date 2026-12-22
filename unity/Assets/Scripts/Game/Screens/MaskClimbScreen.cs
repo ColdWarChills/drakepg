@@ -1037,6 +1037,8 @@ namespace Drakepg
                 name = ClimbTown.NameOf(next.At);
                 what = next.Thing >= 0 ? ClimbGrowth.HeroWords(next.Thing,p.Hero[next.Thing]+1) : ClimbTown.Words(next.At);
             }
+            // What it is, under the bar's left end: a picture alone says nothing.
+            Fonts.Heavy(Ui.Text(overlay,left,Y+H+11,name,15,Word(Cream),true,0,.5f));
             Tooltip.Attach(end,name,now >= next.Price ? $"{what}  ({next.Price} ink: yours to buy in the town)" : $"{what}  ({now} of {next.Price} ink)");
             return Fill;
         }

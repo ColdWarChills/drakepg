@@ -41,9 +41,10 @@ namespace Drakepg
             inkBox = Ui.Rect(Root, 120, 18, 112, 34, Color.clear);
             inkBox.name = "room-ink";
             inkBox.pickingMode = PickingMode.Ignore;
-            inkFrame = new ClimbBox(inkBox, 0, 0, 112, 34, 8);
-            inkPot = new InkPot(inkBox, 8, 3, 28);
-            inkWord = Ui.Text(inkBox, 44, 17, "0", 19, Graphite, true, 0, .5f);
+            if (Town) Ui.Size(new ClimbStrip(inkBox) { Slant = 9 }, 112, 30);
+            else inkFrame = new ClimbBox(inkBox, 0, 0, 112, 34, 8);
+            inkPot = new InkPot(inkBox, Town ? 16 : 8, Town ? 4 : 3, Town ? 22 : 28);
+            inkWord = Ui.Text(inkBox, Town ? 46 : 44, Town ? 15 : 17, "0", 19, Graphite, true, 0, .5f);
             Fonts.Heavy(inkWord);
             if (!Town) MakeCamp();
             for (int i = 0; i < 3; i++) MakeStepper(i);
@@ -226,6 +227,7 @@ namespace Drakepg
                 }
             }
             var ink = inkNow.Ink;
+            if (Town) { inkWord.style.color = ClimbSkin.Words; inkPot.Paint(PotBody, PotLine); return; }
             inkFrame.Set(new Color(Cream.r, Cream.g, Cream.b, .85f), new Color(ink.r, ink.g, ink.b, .7f), 1.5f);
             inkWord.style.color = ink;
             inkPot.Paint(Color.Lerp(ink, Color.black, .35f), Cream);
@@ -353,16 +355,18 @@ namespace Drakepg
         void MakeStepper(int i)
         {
             int t = i + 1;
-            var s = steppers[i] = Ui.Rect(Root, Town ? BannerX[i] + 49 : BannerX[i] - 116, BannerTop[i] + (Town ? 74 : 24), 112, Town ? 30 : 40, Color.clear);
+            // In the city it stands in its climb's window on the bar, on paper beside the climb's banner.
+            float w = Town ? 100 : 112, h = Town ? 31 : 40, up = Town ? -4.5f : 0;
+            var s = steppers[i] = Town ? Ui.Rect(windows[i], 97, 65, w, h, Color.clear) : Ui.Rect(Root, BannerX[i] - 116, BannerTop[i] + 24, w, h, Color.clear);
             s.name = "room-depth-" + t;
             s.pickingMode = PickingMode.Position;
-            var box = new ClimbBox(s, 0, 0, 112, 40, 10);
+            var box = new ClimbBox(s, 0, 0, w, h, 10);
             box.name = "box";
-            stepWords[i] = Ui.Text(s, 56, 14, "Depth 1", 15, Graphite, true, .5f, .5f);
+            stepWords[i] = Ui.Text(s, w * .5f, Town ? 10 : 14, "Depth 1", Town ? 13.5f : 15, Graphite, true, .5f, .5f);
             Fonts.Heavy(stepWords[i]);
-            stepPay[i] = Ui.Text(s, 56, 30, "", 11, Graphite, true, .5f, .5f);
-            stepLess[i] = new Arrow(s, 0, 0, false);
-            stepMore[i] = new Arrow(s, 86, 0, true);
+            stepPay[i] = Ui.Text(s, w * .5f, Town ? 22.5f : 30, "", 11, Graphite, true, .5f, .5f);
+            stepLess[i] = new Arrow(s, 0, up, false);
+            stepMore[i] = new Arrow(s, w - 26, up, true);
             Click(stepLess[i], () => PickDepth(t, depthPick[i] - 1));
             Click(stepMore[i], () => PickDepth(t, depthPick[i] + 1));
             Click(s, () => PickClimb(t));
@@ -399,6 +403,19 @@ namespace Drakepg
                 depthPick[i] = Mathf.Clamp(depthPick[i], 1, P.MaxDepth(t));
                 var inks = MaskClimbScreen.InksOf(t);
                 bool picked = t == tier;
+                if (Town)
+                {
+                    // Quiet in its window: a thin line, ivory words, the pay in gold.
+                    (steppers[i].Q("box") as ClimbBox)?.Set(new Color(.09f, .07f, .12f, .9f), new Color(1, .90f, .74f, picked ? .34f : .16f), 1);
+                    stepWords[i].text = $"Depth {depthPick[i]}";
+                    stepWords[i].style.color = picked ? ClimbSkin.Words : ClimbSkin.Quiet;
+                    stepPay[i].text = $"ink x{(depthPick[i] > 1 ? ClimbGrowth.DepthPay(depthPick[i]) : 1):0.##}";
+                    stepPay[i].style.color = picked ? ClimbSkin.Gold : ClimbSkin.Quiet;
+                    var off = new Color(1, .90f, .74f, .14f);
+                    stepLess[i].Paint(depthPick[i] > 1 ? ClimbSkin.Words : off);
+                    stepMore[i].Paint(depthPick[i] < P.MaxDepth(t) ? ClimbSkin.Words : off);
+                    continue;
+                }
                 (steppers[i].Q("box") as ClimbBox)?.Set(new Color(Cream.r, Cream.g, Cream.b, .9f), picked ? inks.Ink : new Color(inks.Ink.r, inks.Ink.g, inks.Ink.b, .45f), picked ? 2.5f : 1.5f);
                 stepWords[i].text = $"Depth {depthPick[i]}";
                 stepWords[i].style.color = inks.Ink;

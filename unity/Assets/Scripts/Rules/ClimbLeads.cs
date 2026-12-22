@@ -15,11 +15,11 @@ namespace Drakepg.Rules
             switch (kind)
             {
                 case MaskClimb.Bow: return $"Pieces join up to {(cap > 0 ? cap : MaskClimb.LongCap)} blocks, and blocks fall faster. Singles are weak.";
-                case MaskClimb.Fire: return "A cast lights the row: every piece to its right goes off too. Each burnt block makes the next one hit harder and go further.";
+                case MaskClimb.Fire: return "A cast also sets off every piece to its right, each one stronger than the last.";
                 case MaskClimb.Dead: return "Every big monster you fell drops a block of the mask you cast last. Few fall by themselves.";
                 case MaskClimb.Thorn: return "The oldest piece grows by itself, up to three. Few blocks fall.";
                 case MaskClimb.Storm: return "Drag blocks to other places. Every cast gives a move, three at most.";
-                case MaskClimb.Frost: return "Pairs and threes freeze instead of being spent, and hit harder each time. A single beside one breaks the ice.";
+                case MaskClimb.Frost: return "Pairs and threes stay, frozen, and hit harder each cast. A single beside one breaks the ice.";
                 case MaskClimb.Stone: return "Every blow you take drops two blocks. Few fall by themselves.";
                 case MaskClimb.Shell: return "A three left in the row takes the next blow and strikes back.";
                 case MaskClimb.Ram: return "Cast a different mask each time: every beat hits harder. Blocks fall faster.";

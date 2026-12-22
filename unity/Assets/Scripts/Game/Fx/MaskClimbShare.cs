@@ -38,13 +38,13 @@ namespace Drakepg
         internal static Color FigureLight => StageLight;
 
         /// <summary>
-        /// The all-around view on screen as a climb opens in it (design px at its zoom): the floor under the middle of the
-        /// row, the three masks' centres in worn order and their size, all as the fight draws them, so the masks room's row
-        /// stands exactly where the fight's starts.
+        /// The view a climb opens in, on screen (design px at its zoom): the floor under the middle of the row, the three
+        /// masks' centres in worn order and their size, all as the fight draws them, so the masks room's row stands exactly
+        /// where the fight's starts (the cream look: the all-around view's).
         /// </summary>
-        internal static void RingOnScreen(out Vector2 feet, out Vector2[] masksAt, out float maskSide)
+        internal static void RowOnScreen(out Vector2 feet, out Vector2[] masksAt, out float maskSide)
         {
-            var v = new RingView();
+            StageView v = PaperLook ? new RingView() : new FieldView();
             Vector2 Screen(Vector2 p) => new Vector2(v.HudX(p.x), v.HudY(p.y));
             feet = Screen(v.Hero);
             masksAt = new[] { Screen(v.MaskHome(0)), Screen(v.MaskHome(1)), Screen(v.MaskHome(2)) };

@@ -255,51 +255,13 @@ namespace Drakepg
         static float Edge(float x) => 7 + 2.2f * Mathf.Sin(x * .021f) + 1.3f * Mathf.Sin(x * .067f + 1.3f) + .7f * Mathf.Sin(x * .19f + .4f);
 
         /// <summary>The row's strip (2026-12-22): the ground falls away under the fight, and a strip of dark card lies there with
-        /// nine places cut into it, so the blocks stand in their holes. The light catches every cut from above.</summary>
+        /// nine places cut into it, so the blocks stand in their holes.</summary>
         static void Rack(MeshGenerationContext ctx)
         {
-            Color none = new Color(.02f, .027f, .043f, 0), mid = new Color(.02f, .027f, .043f, .78f), foot = new Color(.02f, .027f, .043f, .95f);
-            ClimbSkin.Quad(ctx, new Rect(-4, -46, 1288, 90), none, none, mid, mid);
-            ClimbSkin.Quad(ctx, new Rect(-4, 44, 1288, 140), mid, mid, foot, foot);
-            var p = ctx.painter2D;
-            void Fill(Rect r, float c, Color top, Color low)
-            {
-                var pts = ClimbSkin.Round(r, c, out int n);
-                ClimbSkin.Shade(ctx, pts, n, top, low, r.yMin, r.yMax);
-            }
-            // The line of light along one side of a cut: its corners a, b and the way between them.
-            void Lip(Rect r, float c, bool upper, Color line, float width)
-            {
-                p.strokeColor = line;
-                p.lineWidth = width;
-                p.lineCap = LineCap.Round;
-                p.BeginPath();
-                float y = upper ? r.yMin : r.yMax, k = upper ? 1 : -1;
-                p.MoveTo(new Vector2(r.xMin, y + k * c * 1.6f));
-                p.ArcTo(new Vector2(r.xMin, y), new Vector2(r.xMin + c, y), c);
-                p.LineTo(new Vector2(r.xMax - c, y));
-                p.ArcTo(new Vector2(r.xMax, y), new Vector2(r.xMax, y + k * c * 1.6f), c);
-                p.Stroke();
-            }
-            Color card = Design.Hex(0x2f2436), foot2 = Design.Hex(0x1d1626), lit = new Color(1, .90f, .74f, .42f), deep = Design.Hex(0x0a0710), low = Design.Hex(0x140e1c);
-            void Sheet(Rect r, float c)
-            {
-                // Its shade on the ground, the thickness of its card, the sheet, the light on its upper cut.
-                for (int i = 3; i > 0; i--) Fill(new Rect(r.x - i * 2, r.y - i + 4, r.width + i * 4, r.height + i * 3), c + i * 2, new Color(0, 0, 0, .16f), new Color(0, 0, 0, .16f));
-                Fill(new Rect(r.x, r.y + 3.5f, r.width, r.height), c, Design.Hex(0x120d18), Design.Hex(0x120d18));
-                Fill(r, c, card, foot2);
-                Lip(r, c, true, lit, 1.3f);
-            }
-            void Hole(Rect r, float c)
-            {
-                Fill(r, c, deep, low);
-                // The sheet's own shade falls into it from above; its lower cut catches the light.
-                ClimbSkin.Quad(ctx, new Rect(r.x + 1, r.y + 1, r.width - 2, 16), new Color(0, 0, 0, .75f), new Color(0, 0, 0, .75f), Color.clear, Color.clear);
-                Lip(r, c, false, new Color(1, .90f, .74f, .24f), 1.2f);
-            }
-            Sheet(new Rect(130, 17, 9 * 93 + 10, 130), 7);
-            for (int i = 0; i < 9; i++) Hole(new Rect(139 + 93 * i, 25, 87, 114), 4);
-            Sheet(new Rect(39, 35, 70, 88), 6);
+            ClimbRack.Fall(ctx, -46, 90, 184);
+            ClimbRack.Sheet(ctx, new Rect(130, 17, 9 * 93 + 10, 130), 7);
+            for (int i = 0; i < 9; i++) ClimbRack.Hole(ctx, new Rect(139 + 93 * i, 25, 87, 114), 4);
+            ClimbRack.Sheet(ctx, new Rect(39, 35, 70, 88), 6);
         }
 
         void Draw(MeshGenerationContext ctx)

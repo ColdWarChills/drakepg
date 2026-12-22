@@ -39,7 +39,7 @@ namespace Drakepg
             if (settled && NeverClimbed && card == null && WornCount == 3)
             {
                 words = "";
-                at = new Vector2(Sign.x, Sign.y - 33);
+                at = Town ? new Vector2(BarButton.center.x, BarButton.y - 6) : new Vector2(Sign.x, Sign.y - 33);
             }
             else if (Town && settled && (!ClimbStore.Learned(ClimbLesson.Ink) || !P.Lit(ClimbTown.Clock)) && HasInk && FirstBuy is var here && here.Price > 0)
             {
@@ -56,7 +56,7 @@ namespace Drakepg
                     if (card == null)
                     {
                         words = "Spend ink";
-                        at = TownHouse.Spots[at0].Feet - new Vector2(0, TownHouse.High(at0) + 6);
+                        at = OnScreen(TownHouse.Spots[at0].Feet) - new Vector2(0, TownHouse.High(at0) + 6);
                     }
                 }
             }
@@ -94,7 +94,9 @@ namespace Drakepg
             roomCue.On = words != null;
             if (words != null)
             {
-                roomCue.Q<Label>().text = words;
+                var label = roomCue.Q<Label>();
+                label.text = words;
+                label.style.display = words.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
                 roomCue.Pointing = dir;
                 roomCue.Point(at.x, at.y);
             }

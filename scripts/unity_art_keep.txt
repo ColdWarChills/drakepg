@@ -65,8 +65,6 @@ stand_frost_gate
 # The doors of the climb's run screen
 ui_block_ranger
 ui_block_fire
-ui_climb_pedestal
-ui_climb_banner
 ui_block_necro
 ui_block_thorn
 ui_block_storm
@@ -165,8 +163,9 @@ bg_climb_storm
 bg_climb_frost
 bg_climb_gate
 
-# The town at the tower's foot (scripts/climb_town.py)
+# The paper city under the tower, lit and with its lights out, its landmarks and its people (scripts/climb_town.py)
 bg_climb_town
+bg_climb_town_night
 ui_town_ranger
 ui_town_fire
 ui_town_necro
@@ -189,7 +188,12 @@ ui_town_folk_baker
 ui_town_folk_guard
 ui_town_folk_child
 ui_town_folk_scholar
-ui_town_folk_porter
+ui_town_folk_lady
+ui_town_folk_piper
+ui_town_plinth
+ui_town_boss_1
+ui_town_boss_2
+ui_town_boss_3
 
 # The cut-outs standing at the rim of the climb's paper places (scripts/climb_papercut.py)
 stand_wood_tree1
