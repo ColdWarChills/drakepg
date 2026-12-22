@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-22_0938_whom-the-other-two-will-hit",
+  "at": "2026-12-22T09:38:06",
+  "job": "the weak points",
+  "kind": "skills",
+  "title": "Whom the other two will hit",
+  "line": "Press Play and point at a gold piece: the other two masks now mark their own targets before you click. When all three strike, the middle of the screen is calmer.\n\nMy look: clear in the pictures. Only bots have played it.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-22_0938_whom-the-other-two-will-hit/team_3a_aim.jpg",
+      "label": "Pointing at a gold piece"
+    },
+    {
+      "src": "2026-12-22_0938_whom-the-other-two-will-hit/team_0c_act.jpg",
+      "label": "All three strike"
+    }
+  ]
+}
