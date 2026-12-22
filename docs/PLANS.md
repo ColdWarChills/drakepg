@@ -28,7 +28,7 @@ What other people do (threads, repos, videos he brings), each idea with a verdic
 ## Next, in this order (one job at a time)
 
 1. **His play** of the build above, then his record in `unity/PlayLogs` (it now says what he used).
-2. **A special block after enough blocks** (the proven part still missing: something that builds up to a big moment). Not designed. It must be earned by casting, shown on the row and seen in the preview.
+2. **The review's weak points** (his "fix the weak points", 2026-12-22), one commit each: (a) the busy middle when three masks strike, and a mark for whom the two helpers will hit; (b) a big moment that casting builds up to, ours and not Crusaders Quest's ("cq doesnt give a special block"), earned per block so singles masks count, a block of the row, shown before the click; (c) more to find in the first hours. In work in the worktree since `1c01a1fe`: the climb's rules, screens, bots and tests.
 3. **The demo** (climb 1 cut out of the run) and **the Steam page** with the art there is. Coming Soon in January or February 2027.
 
 The clean-up's part C is done (`0e26d5ee`); still stale: `.claude/launch.json`, Vite's audit advisory, a few docs named in `docs/design_pack` and `what_others_do.md`.
