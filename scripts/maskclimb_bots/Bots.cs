@@ -261,6 +261,60 @@ public static class Bots
             }
             return;
         }
+        // punch 40 pace=1.3: what one click does, floor by floor through whole runs: hits, monsters felled and damage a
+        // cast, hits a second, the most of them in half a second, shots in the air (2026-12-23, "that umpf").
+        if (args.Length > 0 && args[0] == "punch")
+        {
+            int runs = args.Length > 1 ? int.Parse(args[1]) : 40;
+            foreach (ClimbRunBot.Hand hand in new[] { ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Holder, ClimbRunBot.Hand.Planner })
+            {
+                var sum = new double[3, 5, 8];
+                System.Threading.Tasks.Parallel.For(1, runs + 1, seed =>
+                {
+                    var rng = new Random(seed * 7919 + 17);
+                    var setup = new ClimbSetup { Tier = 1, Worn = Setup?.Worn ?? new[] { 0, 1, 2 }, Depth = depth, Run = true };
+                    for (int a2 = 0; a2 < 3; a2++)
+                    {
+                        var c = new MaskClimb(seed * 31 + a2, setup);
+                        var mine = new double[5, 8];
+                        var times = new Queue<float>();
+                        int was = 0; float last = 0;
+                        ClimbRunBot.Ticked = m =>
+                        {
+                            int f = Math.Min(4, m.Floor);
+                            mine[f, 0] += m.ClimbTime - last; last = m.ClimbTime;
+                            int made = m.Casts[1] + m.Casts[2] + m.Casts[3];
+                            mine[f, 1] += made - was; was = made;
+                            foreach (var (effect, foe, amount) in m.Events)
+                            {
+                                if (foe == null) continue;
+                                if (effect == Effect.Death && !foe.Routed) mine[f, 3]++;
+                                else if (amount > 0 && (effect == Effect.Hit || effect == Effect.Burn || effect == Effect.Burst || effect == Effect.Bolt || effect == Effect.Arc || effect == Effect.Crash))
+                                { mine[f, 2]++; mine[f, 4] += amount; times.Enqueue(m.ClimbTime); }
+                            }
+                            while (times.Count > 0 && times.Peek() < m.ClimbTime - .5f) times.Dequeue();
+                            mine[f, 5] = Math.Max(mine[f, 5], times.Count);
+                            mine[f, 6] = Math.Max(mine[f, 6], m.Shots.Count);
+                        };
+                        ClimbRunBot.Climb(c, hand, rng, pace, .33);
+                        ClimbRunBot.Ticked = null;
+                        lock (sum) for (int f = 1; f < 5; f++) if (mine[f, 0] > 0) { for (int k = 0; k < 7; k++) sum[a2, f, k] += mine[f, k]; sum[a2, f, 7]++; }
+                        if (c.State != Phase.Won) break;
+                        c.DealSpoils();
+                        while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
+                        setup = c.After();
+                    }
+                });
+                Console.WriteLine($"{hand}, a cast every {pace:0.0#} s: climb.floor | hits a cast | felled a cast | damage a cast | hits a second | most in half a second | most shots up");
+                for (int a2 = 0; a2 < 3; a2++) for (int f = 1; f < 5; f++)
+                {
+                    double met = sum[a2, f, 7], casts = Math.Max(1, sum[a2, f, 1]);
+                    if (met == 0) continue;
+                    Console.WriteLine($"  {a2 + 1}.{f} ({met:0}) | {sum[a2, f, 2] / casts:0.0} | {sum[a2, f, 3] / casts:0.0} | {sum[a2, f, 4] / casts:0} | {sum[a2, f, 2] / sum[a2, f, 0]:0.0} | {sum[a2, f, 5] / met:0} | {sum[a2, f, 6] / met:0}");
+                }
+            }
+            return;
+        }
         if (args.Length > 0 && args[0] == "road")
         {
             // `road [climb] [seed]`: one climb second by second: wave, in the light small+bigger, behind it small+bigger, still to set off.

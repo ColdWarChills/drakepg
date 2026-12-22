@@ -301,6 +301,9 @@ namespace Drakepg.EditorTools
             t.Blocks += c.Casts[1] + 2 * c.Casts[2] + 3 * c.Casts[3];
         }
 
+        /// <summary>Called after every tick of Climb on this thread, with the tick's events still in the climb (the `punch` count).</summary>
+        [ThreadStatic] public static Action<MaskClimb> Ticked;
+
         public static void Climb(MaskClimb c, Hand hand, Random rng, float pace, double turns, Action<MaskClimb> look = null)
         {
             float next = 0, turnAt = -1;
@@ -344,6 +347,7 @@ namespace Drakepg.EditorTools
                 }
                 CountIdle(c);
                 c.Advance(1f / 150, false);
+                Ticked?.Invoke(c);
                 c.Events.Clear();
             }
         }
