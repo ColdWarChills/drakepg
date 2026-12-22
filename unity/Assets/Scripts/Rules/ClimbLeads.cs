@@ -10,11 +10,11 @@ namespace Drakepg.Rules
             "Stand fast", "Shield wall", "Drumbeat", "Pack hunt" };
 
         /// <summary>What the row does under that leader, in one line.</summary>
-        public static string Words(int kind)
+        public static string Words(int kind, int cap = 0)
         {
             switch (kind)
             {
-                case MaskClimb.Bow: return $"Pieces join up to {MaskClimb.LongCap} blocks. Singles are weak.";
+                case MaskClimb.Bow: return $"Pieces join up to {(cap > 0 ? cap : MaskClimb.LongCap)} blocks. Singles are weak.";
                 case MaskClimb.Fire: return "A cast lights the row: every piece to its right goes off too. Each burnt block makes the next one hotter.";
                 case MaskClimb.Dead: return "Every monster you fell drops a block of the mask you cast last. Few fall by themselves.";
                 case MaskClimb.Thorn: return "The oldest piece grows by itself, up to three. Few blocks fall.";

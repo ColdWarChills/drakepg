@@ -83,7 +83,7 @@ namespace Drakepg
             new CrownMark(leadPlate, 32, 7, 26);
             Fonts.Title(Ui.Text(leadPlate, 64, 19, ClimbLeads.Names[lead], 19, Design.Hex(0xf6ecd8), false, 0, .5f));
             leadState = Ui.Text(leadPlate, 64, 41, "", 14, Color.Lerp(Design.Hex(Tints[lead]), Color.white, .35f), true, 0, .5f);
-            Tooltip.Attach(leadPlate, ClimbLeads.Names[lead], ClimbLeads.Words(lead));
+            Tooltip.Attach(leadPlate, () => (ClimbLeads.Names[lead], ClimbLeads.Words(lead, Run.PieceCap)));
             if (lead == Storm)
                 for (int i = 0; i < MovesMax; i++) leadPips[i] = new ClimbBox(leadPlate, 64 + i * 20, 35, 14, 14, 7);
             if (lead == Ram)
@@ -98,7 +98,7 @@ namespace Drakepg
             leadIntro = Ui.Rect(Root, 236, 474, 470, 58, Color.clear);
             leadIntro.pickingMode = PickingMode.Ignore;
             new ClimbBox(leadIntro, 0, 0, 470, 58, 6).Set(Design.Hex(0x0d1118, .8f), Color.clear, 0);
-            Ui.Text(leadIntro, 16, 29, ClimbLeads.Words(lead), 16, Design.Hex(0xf6ecd8), false, 0, .5f, 440);
+            Ui.Text(leadIntro, 16, 29, ClimbLeads.Words(lead, Run.PieceCap), 16, Design.Hex(0xf6ecd8), false, 0, .5f, 440);
             if (lead == Storm) MakeDrag();
             Show(leadPlate, false);
             Show(leadIntro, false);
