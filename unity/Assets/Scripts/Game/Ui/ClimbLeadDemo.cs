@@ -14,6 +14,7 @@ namespace Drakepg
         readonly int kind;
         float clock;
         Painter2D p;
+        MeshGenerationContext ctx;
 
         public ClimbLeadDemo(VisualElement parent, float cx, float y, int shown)
         {
@@ -22,7 +23,7 @@ namespace Drakepg
             Ui.Place(this, cx - W * .5f, y);
             Ui.Size(this, W, H);
             parent.Add(this);
-            generateVisualContent += ctx => { p = ctx.painter2D; Play(); };
+            generateVisualContent += c => { ctx = c; p = c.painter2D; Play(); };
             schedule.Execute(t => { clock += Mathf.Min(.05f, t.deltaTime / 1000f); MarkDirtyRepaint(); }).Every(16);
         }
 
@@ -58,7 +59,34 @@ namespace Drakepg
             w *= size;
             float h = B * size;
             if (glow > 0) Rect(cx - w * .5f - 7 * glow, cy - h * .5f - 7 * glow, w + 14 * glow, h + 14 * glow, 10, new Color(c.r, c.g, c.b, .3f * glow * a));
-            Rect(cx - w * .5f, cy - h * .5f, w, h, 5, c, new Color(0, 0, 0, .55f * a), 1.5f);
+            if (a <= 0) return;
+            if (!PaperPiece.Painted(k)) { Rect(cx - w * .5f, cy - h * .5f, w, h, 5, c, new Color(0, 0, 0, .55f * a), 1.5f); return; }
+            // The mask's own painting on every block of it, one frame round the whole piece.
+            float l = cx - w * .5f, t = cy - h * .5f, one = w / n;
+            for (int i = 0; i < n; i++) Picture(k, new UnityEngine.Rect(l + i * one, t, one, h), a);
+            if (glow > 0) Rect(l, t, w, h, 3, new Color(1, 1, 1, .55f * glow * a));
+            for (int i = 1; i < n; i++) Stroke(new Color(0, 0, 0, .55f * a), 1.2f, new Vector2(l + i * one, t + 1), new Vector2(l + i * one, t + h - 1));
+            var edge = Color.Lerp(ClimbSkin.Of(k), Color.white, .25f + .6f * glow);
+            Rect(l, t, w, h, 3, default, new Color(edge.r, edge.g, edge.b, a), 2);
+        }
+
+        // The middle of a block's painting: the face.
+        void Picture(int k, UnityEngine.Rect box, float a)
+        {
+            var art = Art.Get(PaperPiece.Key(k));
+            var tex = art.texture;
+            var from = art.textureRect;
+            float wide = from.width * .92f, high = Mathf.Min(from.height * .92f, wide * box.height / box.width);
+            float x0 = from.center.x - wide * .5f, y0 = from.center.y - high * .5f;
+            var mesh = ctx.Allocate(4, 6, tex);
+            var region = mesh.uvRegion;
+            void Put(float x, float y, float u, float v) => mesh.SetNextVertex(new Vertex { position = new Vector3(x, y, Vertex.nearZ),
+                uv = region.min + Vector2.Scale(new Vector2(u / tex.width, v / tex.height), region.size), tint = new Color(1, 1, 1, a) });
+            Put(box.xMin, box.yMin, x0, y0 + high);
+            Put(box.xMax, box.yMin, x0 + wide, y0 + high);
+            Put(box.xMax, box.yMax, x0 + wide, y0);
+            Put(box.xMin, box.yMax, x0, y0);
+            foreach (ushort i in new ushort[] { 0, 1, 2, 0, 2, 3 }) mesh.SetNextIndex(i);
         }
 
         void Spark(Vector2 at, float r, Color c)
@@ -132,9 +160,8 @@ namespace Drakepg
                     {
                         var to = new Vector2(X(3), Top);
                         var from = foe - new Vector2(B * .5f, B * .5f);
-                        var c = Of(Fire);
                         float x = Mathf.Lerp(from.x, to.x, fly), y = Mathf.Lerp(from.y, to.y, fly) - 26 * Pop(fly);
-                        if (fly < 1) Rect(x, y, B, B, 5, c, new Color(0, 0, 0, .55f), 1.5f);
+                        if (fly < 1) Block((x - X(0)) / Step, Fire, 1, 1, 0, Top - y);
                         else Block(2, Fire, 2, 1, Pop(Seg(t, 1.7f, 2.1f)));
                     }
                     break;

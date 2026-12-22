@@ -30,7 +30,7 @@ public static class Bots
         var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static;
         var kv = text.Split(':');
         var v = Array.ConvertAll(kv[1].Split(','), x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture));
-        var f = typeof(MaskClimb).GetField(kv[0], flags) ?? throw new ArgumentException("no rule named " + kv[0]);
+        var f = typeof(MaskClimb).GetField(kv[0], flags) ?? typeof(ClimbRunBot).GetField(kv[0], flags) ?? throw new ArgumentException("no rule named " + kv[0]);
         f.SetValue(null, f.FieldType == typeof(float[]) ? v : f.FieldType == typeof(int) ? (object)(int)v[0] : v[0]);
     }
 

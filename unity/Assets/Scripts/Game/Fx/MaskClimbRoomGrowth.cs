@@ -79,8 +79,8 @@ namespace Drakepg
             Fonts.Heavy(campName);
         }
 
-        static Vector2 FireAt => CampFeet + (Yard ? new Vector2(4, -18) : new Vector2(12, -16));
-        static Sprite PaintedFire => Yard ? Prop("ui_climb_flame", 100) : null;
+        static Vector2 FireAt => CampFeet + (Yard ? new Vector2(2, -2) : new Vector2(12, -16));
+        static Sprite PaintedFire => Yard ? Prop("ui_climb_flame", 58) : null;
 
         SpriteRenderer FlamePart(int order, Color c)
         {
@@ -200,7 +200,14 @@ namespace Drakepg
             flame.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(clock * 3.1f) * 4);
             var c = flame.color; c.a = .95f * campShown; flame.color = c;
             // The painted fire carries its own light: one picture, no flat core.
-            if (PaintedFire != null) { flame.color = new Color(1, 1, 1, campShown); flame.transform.localScale *= 1.25f; flameCore.enabled = false; }
+            if (PaintedFire != null)
+            {
+                // Its logs lie still, so it breathes upward only and never leans.
+                flame.color = new Color(1, 1, 1, campShown);
+                flame.transform.localScale = new Vector3(1 + .012f * Mathf.Sin(clock * 9.1f), 1 + .045f * Mathf.Sin(clock * 6.3f) + .03f * Mathf.Sin(clock * 14.7f + 1), 1);
+                flame.transform.localRotation = Quaternion.identity;
+                flameCore.enabled = false;
+            }
             c = flameCore.color; c.a = campShown; flameCore.color = c;
             campGlow.color = new Color(1, .63f, .25f, (.28f + .06f * flick) * campShown);
         }

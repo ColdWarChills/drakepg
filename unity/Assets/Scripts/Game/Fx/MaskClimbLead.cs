@@ -278,7 +278,7 @@ namespace Drakepg
                     while (from + Run.Span(from) <= hover) from += Run.Span(from);
                     if (Run.Row[from].Big || Run.Row[from].Ice > 0) from = -1;
                 }
-                int step = burns ? Run.FuseSteps + 1 : 1;
+                int step = burns ? Run.FuseSteps + 1 : from >= 0 ? Run.Span(from) : 1;
                 for (int i = 0, n; i < Run.Row.Count && (burns || from >= 0); i += n)
                 {
                     n = Run.Span(i);
@@ -286,7 +286,8 @@ namespace Drakepg
                     if (!on) continue;
                     var (l, r, t) = PieceAt(i, n);
                     var tag = leadTags[used];
-                    leadTagWords[used++].text = Times(1 + FuseStep * step++);
+                    leadTagWords[used++].text = Times(1 + FuseStep * step);
+                    step += n;
                     Show(tag, true);
                     tag.style.opacity = burns ? 1 : .85f;
                     tag.style.translate = new Translate((l + r) * .5f - 25, t + 103);

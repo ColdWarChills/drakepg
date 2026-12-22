@@ -355,6 +355,9 @@ namespace Drakepg.EditorTools
             return p;
         }
 
+        // How many blocks the careful hands let the row fill to before they light Fire's fuse, and the piece they freeze.
+        public static int FuseAt = 3, KeepAt = 2;
+
         // What a leader makes of a choice, for the two careful hands.
         static float Led(MaskClimb c, int k, int n, float v)
         {
@@ -363,10 +366,10 @@ namespace Drakepg.EditorTools
             {
                 case MaskClimb.Bow: return n < 4 && n > 1 && !Pressed(c) && !c.Bridges(k, n) ? v * .3f : v * c.LeadTimes(k, n);
                 // Lights the row where most of it burns, once there is something to burn.
-                case MaskClimb.Fire: return c.Fusing ? 0 : c.Row.Count >= 4 ? 3 + c.Row.Count - k : 0;
+                case MaskClimb.Fire: return c.Fusing ? 0 : c.Row.Count >= FuseAt ? 3 + c.Row.Count - k : 0;
                 // The beat wants quick, different casts, whatever their size.
                 case MaskClimb.Ram: return kind != c.LastCast ? 4 + n + v : 0;
-                case MaskClimb.Frost: return n >= 2 ? 6 + n : 1 + v * .5f + (k > 0 && c.Row[k - 1].Kept || k + 1 < c.Row.Count && c.Row[k + 1].Kept ? 2 : 0);
+                case MaskClimb.Frost: return n >= KeepAt || n == 2 && c.Row.Count >= 8 ? 6 + n : n == 2 ? 0 : 1 + Math.Min(3, v * .5f) + (k > 0 && c.Row[k - 1].Kept || k + 1 < c.Row.Count && c.Row[k + 1].Kept ? 2 : 0);
                 // The three on guard stays while there is anything else to cast.
                 case MaskClimb.Shell: return k == c.GuardAt && c.Row.Count < 9 ? 0 : v + (c.GuardAt < 0 && n < 3 && Pressed(c) ? .1f : 0);
                 default: return v;

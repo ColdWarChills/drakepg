@@ -56,6 +56,19 @@ ui_block_fire
 ui_climb_pedestal
 ui_climb_camp
 ui_climb_banner
+ui_climb_flame
+ui_block_necro
+ui_block_thorn
+ui_block_storm
+ui_block_frost
+ui_block_stone
+ui_block_shell
+ui_block_ram
+ui_climb_shot_ranger
+ui_climb_shot_thorn
+ui_climb_shot_frost
+ui_climb_shot_stone
+ui_climb_shot_shell
 ui_climb_door
 ui_climb_door_hard
 

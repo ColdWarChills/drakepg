@@ -482,7 +482,7 @@ namespace Drakepg.Rules
             CastFinds(kind, size, joins);
             Build(blocks, links);
             if (kind == Bow && size >= 3) Deed(Bow);
-            LeadCast(kind, start, stays, lit);
+            LeadCast(kind, start, stays, lit, size);
             return true;
         }
 

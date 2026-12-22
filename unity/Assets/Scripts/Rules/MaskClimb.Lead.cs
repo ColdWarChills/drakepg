@@ -18,7 +18,7 @@ namespace Drakepg.Rules
         internal static float[] LeadPace = { 1, 1, 1.45f, 1.2f, 1, 1, 1.35f, 1, .85f, 1 };
         public const int LongCap = 5;
         internal static float LongSingle = .6f;
-        public static float FuseGap = .24f, FuseStep = .5f;
+        public static float FuseGap = .24f, FuseStep = .7f;
         internal static int HarvestDrop = 1, BlowDrop = 2;
         internal static float GrowEvery = 1.7f;
         public const int MovesMax = 3, OwedMax = 6;
@@ -36,7 +36,7 @@ namespace Drakepg.Rules
         public int Beat { get; private set; }
         public float BeatLeft { get; private set; }
         public static float BeatTime => BeatHold;
-        /// <summary>Fire: the pieces the running fuse has set off so far.</summary>
+        /// <summary>Fire: how many blocks the running fuse has burnt (one fewer than all): each makes the next piece hotter.</summary>
         public int FuseSteps { get; private set; }
         /// <summary>How near the next piece on the fuse is to going off (0 to 1), and the casts the fuse made since the
         /// screen last looked: where the piece began, its mask and size, and whom it went for.</summary>
@@ -185,7 +185,7 @@ namespace Drakepg.Rules
             }
         }
 
-        void LeadCast(int kind, int start, bool kept, bool wasLit)
+        void LeadCast(int kind, int start, bool kept, bool wasLit, int size)
         {
             if (Lead == Ram)
             {
@@ -196,7 +196,8 @@ namespace Drakepg.Rules
             if (Lead == Storm) MovesLeft = Math.Min(MovesMax, MovesLeft + 1);
             if (Lead == Fire)
             {
-                if (burning || wasLit) FuseSteps++;
+                // Every block burnt makes the next piece hotter: a row of joined pieces burns best.
+                if (burning || wasLit) FuseSteps += size;
                 else
                 {
                     // The fuse runs right from the cast: every piece there goes off in turn. A big or a frozen block is passed.
@@ -208,7 +209,7 @@ namespace Drakepg.Rules
                         t.Lit = true;
                         row[i] = t;
                     }
-                    if (!runs) { FuseSteps = 0; fuseLeft = FuseGap; }
+                    if (!runs) { FuseSteps = size - 1; fuseLeft = FuseGap; }
                     if (Fusing) Events.Add((Effect.Fuse, null, 0));
                 }
             }

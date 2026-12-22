@@ -95,6 +95,10 @@ namespace Drakepg
                 Glow(root,Fx.Tex.Streak,-110,0,0xff5c9e,.9f,260+34*links,30+6*links,o-1);
             }
             root.localScale = new Vector3(scale,scale,1);
+            // On a lit painting the same light would bleach the masks it passes.
+            if (!PaperLook)
+                foreach (var r in root.GetComponentsInChildren<SpriteRenderer>())
+                    if (r.sharedMaterial == GlowMaterial) { var c = r.color; c.a *= .5f; r.color = c; }
             // The trail and the floor light stay level and unscaled: they live beside the shot, not on it.
             var trail = new GameObject("Mask shot trail").transform;
             trail.SetParent(World,false);
@@ -103,7 +107,7 @@ namespace Drakepg
             for (int i = 0; i < Echoes; i++)
             {
                 float k = 1-i/(float)Echoes;
-                var echo = Glow(trail,Fx.Tex.Soft,0,0,tint,.42f*k,(ally ? 40 : 54+10*s.Size)*(.5f+.5f*k),(ally ? 30 : 40+8*s.Size)*(.5f+.5f*k),o-1);
+                var echo = Glow(trail,Fx.Tex.Soft,0,0,tint,(PaperLook ? .42f : .24f)*k,(ally ? 40 : 54+10*s.Size)*(.5f+.5f*k),(ally ? 30 : 40+8*s.Size)*(.5f+.5f*k),o-1);
                 echo.enabled = false;
                 look.Echo[i] = echo;
             }

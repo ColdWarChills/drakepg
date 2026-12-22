@@ -54,6 +54,7 @@ namespace Drakepg.Tests
             int casts = c.Casts.Sum();
             c.Play(1);
             Assert.IsTrue(c.Fusing);
+            Assert.AreEqual(1 + 2 * FuseStep, c.LeadTimes(1, 1), .001f, "two blocks burnt: the next piece is two steps hotter");
             for (int i = 0; i < 400 && c.Fusing; i++) c.Advance(.01f, false);
             Assert.AreEqual(casts + 3, c.Casts.Sum(), "the pair, then Fire, then the last Ranger");
             Assert.AreEqual(Dead, c.Row[0].Kind, "what stood left of the cast stays");

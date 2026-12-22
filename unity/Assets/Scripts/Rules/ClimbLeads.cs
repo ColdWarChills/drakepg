@@ -15,7 +15,7 @@ namespace Drakepg.Rules
             switch (kind)
             {
                 case MaskClimb.Bow: return $"Pieces join up to {MaskClimb.LongCap} blocks. Singles are weak.";
-                case MaskClimb.Fire: return "A cast lights the row: every piece to its right goes off too, each harder than the last.";
+                case MaskClimb.Fire: return "A cast lights the row: every piece to its right goes off too. Each burnt block makes the next one hotter.";
                 case MaskClimb.Dead: return "Every monster you fell drops a block of the mask you cast last. Few fall by themselves.";
                 case MaskClimb.Thorn: return "The oldest piece grows by itself, up to three. Few blocks fall.";
                 case MaskClimb.Storm: return "Drag blocks to other places. Every cast gives a move, three at most.";

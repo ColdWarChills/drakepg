@@ -17,6 +17,14 @@ What other people do (threads, repos, videos he brings), each idea with a verdic
 - **Never commit in that worktree:** anything under `unity/ProjectSettings/`, `unity/Assets/UniversalRenderPipelineGlobalSettings.asset`, `unity/Assets/Settings/UniversalRP.asset`, `unity/Build`, `unity/PlayLogs`.
 - **Another Unity editor** was open until 2026-12-21 on `C:\Users\Epic\dk` (closed by 2026-12-22 06:13; the `unity-port` worktree, branch `codex/drakepg-design-review`, 48 changed and 44 untracked files). It is not ours: never driven, refreshed or stopped. Its unsaved work and git-ignored tools are not in the backup.
 
+## Leaders and the painted look (built 2026-12-22, for him to judge)
+
+- **His words:** "so add a better general progression. I want to feel like I've earned new playstyles. also this currently feels little like a mobile game try some way to make it more pc like game. better fidelity and assets."
+- **Leaders** (`Rules/MaskClimb.Lead.cs`, `Rules/ClimbLeads.cs`): one of the three worn masks may lead, and then the row itself plays by that mask's rule (Ranger: pieces join up to five; Storm: he drags blocks; Frost: pieces freeze instead of being spent; ten in all). Each way is earned by a deed done with that mask (`ClimbLeads.DeedAt`), counted over all climbs, with its bar on the end panel and its own page when it comes. A crown over the worn masks in the masks room picks who leads. A run without a leader is the game as it was.
+- **The painted look:** full-size painted places (a forest, a swamp island, a storm temple, a frozen pass, the tower's yard and gate), every mask and monster repainted with light and volume, a painting on every block, a dark rack for the row, dark glass panels, a new title and masks room, keys 1 to 9 for the row, full screen on a first start. `scripts/climb_hifi.py` makes the art again.
+- **The paper look is kept whole:** F5 in a fight, the editor and `-dev` only (`MaskClimbScreen.PaperLook`). It was his pick of 2026-12-20 over the flat dark stage; if he wants it back, that one line is the switch.
+- **What only his hands can say:** whether a new way feels earned and different, which ones are dull, whether it still reads as mobile and where.
+
 ## The run and the team strike (built 2026-12-22)
 
 - **What a run is:** climb 1, 2, 3, the ending, then round again a depth deeper until it is lost. Chains (a joined piece cast next hits harder, up to x2.5), row cards that change the row itself, two doors after each floor, three cards to take from after each boss. "Climb on" goes on from the last boss felled.
@@ -64,7 +72,7 @@ The orchestrating chat decided these after three read-only sessions (design, mar
 - **2026-12-21, from his play:** only the masks, no hero figure; the masks stand in a row and the nearest one is hit, marked ahead of time; monsters come as a stream, each at its own steady speed, nobody waits for a turn ("Need normal flow. Monsters can have different speeds, but it should be consistant"); a cast shows what it will hit before the click ("skills should be predictable and I should be able to use them to my advantage"); "this should be flawless" about slow-downs.
 - **2026-12-21, Defend is removed** ("I agree, defend can be removed"). The fight is the block row alone.
 - **2026-12-18, charms are dropped** ("okay, drop charms").
-- **Standing:** the start is easy (a clumsy player wins climb 1 most of the time; climbs 2 and 3 keep their teeth); checks stay short (compile, one short run, up to three pictures); playable work is handed over as "press Play"; he skips text, so things are shown, not explained; the UI is clean flat cut paper.
+- **Standing:** the start is easy (a clumsy player wins climb 1 most of the time; climbs 2 and 3 keep their teeth); checks stay short (compile, one short run, up to three pictures); playable work is handed over as "press Play"; he skips text, so things are shown, not explained; the UI was clean flat cut paper until 2026-12-22 (now painted and dark, for him to judge, above).
 
 ## Proposed, his call (nothing built)
 
@@ -82,11 +90,11 @@ The orchestrating chat decided these after three read-only sessions (design, mar
 - **A rules bug:** a charging body can stay unhittable for seconds.
 - **Signs still misread** (two outside looks at stills, 2026-12-21): the charge colour on the answering groups barely differs from a group's usual outline during the wind-up; the gold of the perfect window against a best-size group's resting gold; the grey ring round a lifted monster (read as a blast radius and as a wind-up); the red ring on the mask hit next (read as alarm or low health); the pills under the masks, the line under the row, the mouse and blue bar, a twist's name as bare words ("Full hand" read as a bug). The other masks' cast previews show only who gets hit.
 - **The masks room:** red rings and chevrons at the row's ends, dots on the stands, three colours of price tag, two different ink icons, the card's cells for 2 and 3 blocks, the row's masks small; the masks jump into a climb in the side, Up and Road views.
-- **The look:** streakier brush ends, lights on the figures, a ripple on big hits, a thick-paint filter (`docs/research/2026-12-20_look_techniques.md`); the title's lettering plain. Left for his eyes, not changed on a reviewer's word: the block tiles' bright flat colours, the white rim round the masks, the Thorn mask's human face beside the animal masks.
+- **The look:** streakier brush ends, lights on the figures, a ripple on big hits, a thick-paint filter (`docs/research/2026-12-20_look_techniques.md`); the title's lettering plain. Left for his eyes: the Thorn mask's human face beside the animal masks.
 - **Frames:** three first-use frames of 11 to 17 ms once a climb, a 19 to 20 ms frame on a fight's first hit, the title's first frame of about 440 ms, a per-frame allocation in `StepCharge` (`new[] { Gate, best }`).
 - **Music and sounds:** heard by nobody yet; his ears decide (the tunes, the 50% start, the tap of each new block).
 - **The design pack** (`docs/design_pack/game/`) still describes the old game: rewrite it for the mask climb before an outside reviewer gets it.
-- **Later, his "not tonight" list:** more monster behaviours (a caster a pair interrupts, a status a single clears); more masks and cards; languages; hand-finishing the capsule, masks and bosses, and the AI note; keys 1 to 9 for the row and a grace for clicks when the row slides; full screen and vertical sync as first-start defaults; timing a real climb and a first hour; other players playing it.
+- **Later, his "not tonight" list:** more monster behaviours (a caster a pair interrupts, a status a single clears); more masks and cards; languages; hand-finishing the capsule, masks and bosses, and the AI note; a grace for clicks when the row slides; vertical sync as a first-start default; timing a real climb and a first hour; other players playing it.
 - **Refused:** an automatic slow-down when a heavy hit comes (his rule: nothing slows by itself); pitching publishers (his decision).
 
 ## Still true from before (search `docs/PLANS_OLD_2026-12-22.md` for the words in quotes)

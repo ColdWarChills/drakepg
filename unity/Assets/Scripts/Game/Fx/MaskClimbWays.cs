@@ -87,7 +87,7 @@ namespace Drakepg
             var after = main;
             main = null;
             var tint = ClimbSkin.Of(k);
-            var page = Ui.Rect(Root, 0, 0, 1280, 720, ClimbSkin.Paper ? PaperCream : Design.Hex(0x090c13, .97f), blocksClicks: true);
+            var page = Ui.Rect(Root, 0, 0, 1280, 720, ClimbSkin.Paper ? PaperCream : Design.Hex(0x090c13), blocksClicks: true);
             page.name = "climb-new-way";
             var glow = new ClimbBox(page, 640 - 110, 92, 220, 220, 110);
             glow.Set(ClimbSkin.Wash(k, .22f), new Color(tint.r, tint.g, tint.b, .8f), 2);
@@ -96,7 +96,7 @@ namespace Drakepg
             var crown = new CrownMark(page, 640, 104, 84);
             Title(page, 640, 352, ClimbLeads.Names[k], 54, tint);
             Ui.Text(page, 640, 402, ClimbLeads.Words(k), 21, Word(Cream), false, .5f, .5f);
-            new ClimbLeadDemo(page, 640, 446, k);
+            new ClimbLeadDemo(page, 640, 448, k).style.scale = new Scale(Vector3.one * 1.3f);
             // The crown comes down onto it.
             crown.style.opacity = 0;
             Anim.Float(0, 1, .45f, u =>
