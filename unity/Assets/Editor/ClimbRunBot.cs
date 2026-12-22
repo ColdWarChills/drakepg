@@ -116,6 +116,50 @@ namespace Drakepg.EditorTools
             return t;
         }
 
+        /// <summary>How long there is something new (2026-12-22): a new progress file played run after run from the first climb
+        /// (from the deepest depth open once all three bosses fell), nothing bought. Returns the minute each thing was first
+        /// met: row card i offered (0 to 20), then the six twists, three bosses, four curses. Play time is the fight, 5 s for
+        /// every choice and 25 s between two runs. -1: not within `hours`.</summary>
+        public static double[] FirstMet(Hand hand, int seed, float hours, float pace)
+        {
+            var met = new double[RowCards.Count + 13];
+            for (int i = 0; i < met.Length; i++) met[i] = -1;
+            var rng = new Random(seed * 7919 + 17);
+            var p = new ClimbProgress();
+            double clock = 0;
+            void Meet(int i) { if (met[i] < 0) met[i] = clock / 60; }
+            void See(MaskClimb c) { foreach (var o in c.Offer) if (o.IsRow) Meet((int)o.Row); }
+            for (int run = 0; clock < hours * 3600; run++)
+            {
+                int depth = p.Open >= 3 && p.Deep[2] > 0 ? p.MaxDepth(1) : 1;
+                var setup = p.Setup(1, new[] { 0, 1, 2 }, depth);
+                setup.Run = true;
+                for (int act = 0; act < 40 && clock < hours * 3600; act++)
+                {
+                    var c = new MaskClimb(seed * 1009 + run * 41 + act, setup) { TwoSided = true };
+                    double began = clock;
+                    for (int i = 0; i < 4; i++) if (c.Under((ClimbCurse)i)) Meet(RowCards.Count + 9 + i);
+                    Climb(c, hand, rng, pace, .33, x =>
+                    {
+                        clock = began + x.ClimbTime + 5 * (x.Floor - 1) * 2;
+                        See(x);
+                        if (x.CurrentTwist != ClimbTwist.None) Meet(RowCards.Count + (int)x.CurrentTwist - 1);
+                        if (x.Floor == 4) Meet(RowCards.Count + 6 + x.Tier - 1);
+                    });
+                    clock = began + c.ClimbTime + 5 * 8;
+                    p.Finish(c);
+                    if (c.State != MaskClimb.Phase.Won) break;
+                    c.DealSpoils();
+                    See(c);
+                    while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
+                    setup = c.After();
+                    setup.Locked = p.LockedCards;
+                }
+                clock += 25;
+            }
+            return met;
+        }
+
         // A card at random, then a door at random.
         static void ChooseAny(MaskClimb c, Random rng)
         {
@@ -136,7 +180,7 @@ namespace Drakepg.EditorTools
             t.Blocks += c.Casts[1] + 2 * c.Casts[2] + 3 * c.Casts[3];
         }
 
-        public static void Climb(MaskClimb c, Hand hand, Random rng, float pace, double turns)
+        public static void Climb(MaskClimb c, Hand hand, Random rng, float pace, double turns, Action<MaskClimb> look = null)
         {
             float next = 0, turnAt = -1;
             MaskClimb.Foe charge = null;
@@ -145,6 +189,7 @@ namespace Drakepg.EditorTools
             for (int steps = 0; steps < 150 * 60 * 14; steps++)
             {
                 if (c.State == MaskClimb.Phase.Won || c.State == MaskClimb.Phase.Lost) return;
+                if (look != null && (steps % 150 == 0 || c.State == MaskClimb.Phase.Choosing)) look(c);
                 if (c.State == MaskClimb.Phase.Choosing) { if (c.InRun) ChooseAny(c, rng); else c.Choose(c.Worn[c.Floor % 3]); next = 0; turnAt = -1; charge = null; continue; }
                 bool keep = false;
                 if (c.State == MaskClimb.Phase.Fighting)

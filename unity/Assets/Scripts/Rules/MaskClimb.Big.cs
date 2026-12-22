@@ -35,7 +35,7 @@ namespace Drakepg.Rules
         // Into the row as soon as there is room.
         void StepBig(float dt)
         {
-            if (HasBig && built >= BigAt && row.Count < Slots && BigSlot < 0)
+            if (HasBig && built >= BigAt && row.Count < Room && BigSlot < 0)
             {
                 built = 0;
                 row.Add(BigTile());
@@ -67,6 +67,7 @@ namespace Drakepg.Rules
             row.RemoveAt(at);
             BigCasts++;
             Events.Add((Effect.Big, null, 0));
+            if (Has(RowCard.Afterglow)) foreach (int k in worn) Drop(k, RowCard.Afterglow, true);
             int n = 0;
             foreach (int k in worn) if (!Broken(k)) blows.Add(new Blow { Kind = k, Left = BigFirst + BigGap * n++, At = seen });
             return true;

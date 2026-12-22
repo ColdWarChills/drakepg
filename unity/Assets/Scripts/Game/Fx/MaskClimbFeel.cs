@@ -172,6 +172,9 @@ namespace Drakepg
         VisualElement stampBand;
         Label stamp, stampShade, stampSub;
         float stampAge = 9, stampHold;
+        // A depth's new rule is up: nothing else takes its place until it has been read.
+        bool stampRule;
+        bool RuleUp => stampRule && stampAge < stampHold;
         Color stampColour;
 
         void MakeStamps()
@@ -210,6 +213,8 @@ namespace Drakepg
         /// hero and above the row, never over him and the masks; elsewhere it is a normal stamp.</summary>
         void Stamp(string text,Color color,float size = 66,string sub = null,float hold = .5f,bool low = false)
         {
+            if (RuleUp) return;
+            stampRule = false;
             stamp.text = stampShade.text = text;
             stampColour = color;
             PaperStampColour();
@@ -239,7 +244,7 @@ namespace Drakepg
         void StampLine(string sub)
         {
             // A late count never brings back a stamp that has already gone.
-            if (stampAge >= stampHold) return;
+            if (stampAge >= stampHold || RuleUp) return;
             stampSub.text = sub;
             stampHold = Mathf.Max(stampHold,stampAge+.35f);
         }
@@ -277,6 +282,12 @@ namespace Drakepg
             // All of them low in the all-around view: under the hero, above the row, never over him and the masks.
             if (boss != null) Stamp("BOSS",Design.Hex(0xff8a5c),88,Run.Tier > 0 ? Monster(boss.Source).Name.ToUpperInvariant() : $"WAVE {Run.Wave} / {Waves}",.8f,true);
             else if (elite != null) Stamp("MID BOSS",Design.Hex(0xff8a5c),80,Monster(elite.Source).Name.ToUpperInvariant(),.8f,true);
+            // A deeper round opens on the rule it brings to the row.
+            else if (Run.Wave == 1 && Run.Floor == 1 && Run.InRun && ClimbBook.CurseOf(Run.Depth) is ClimbCurse curse)
+            {
+                Stamp("DEPTH "+Run.Depth,Brass,68,ClimbBook.CurseWords(curse),2.4f,true);
+                stampRule = true;
+            }
             // A floor with a twist opens on its name, with what it does underneath, held long enough to read.
             else if (Run.Wave == 1 && twist != ClimbTwist.None) Stamp(ClimbBook.TwistName(twist).ToUpperInvariant(),Brass,68,ClimbBook.TwistWords(twist),1.9f,true);
             else Stamp($"WAVE {Run.Wave} / {Waves}",Brass,64,

@@ -306,9 +306,10 @@ namespace Drakepg.Rules
                 // A run's first lesson opens on a chain laid out: the fourth block joins three, those join the next three.
                 foreach (int slot in LessonFloor && Setup.Run ? new[] { 0, 1, 1, 2, 1, 0, 0 } : new[] { 0, 0, 1, 0, 2, 2 }) row.Add(new Tile(worn[slot]));
             }
-            else if (!LaySetTable()) for (int i = 0, n = CurrentTwist == ClimbTwist.FullHand ? Slots : 6; i < n; i++) row.Add(new Tile(Draw()));
-            if (held) { if (row.Count >= Slots) row.RemoveAt(row.Count - 1); row.Add(BigTile()); }
+            else if (!LaySetTable()) for (int i = 0, n = CurrentTwist == ClimbTwist.FullHand ? Room : 6; i < n; i++) row.Add(new Tile(Draw()));
+            if (held) { if (row.Count >= Room) row.RemoveAt(row.Count - 1); row.Add(BigTile()); }
             setCasts.Clear();
+            ladder = 0;
             stitched = 0;
             DrawNext();
             Wave = 1;
@@ -461,6 +462,7 @@ namespace Drakepg.Rules
             Casts[size]++;
             if (calls) CallTeam();
             CastCards(kind, size, gifts, links, golds, effects, power, pierce, count, skip);
+            CastFinds(kind, size, joins);
             Build(blocks, links);
             return true;
         }
@@ -504,14 +506,15 @@ namespace Drakepg.Rules
             AgeRow(dt);
             StepAnswers(dt);
             StepBig(dt);
+            StepFinds(dt);
             if ((draw += plans != null && Refill && row.Count <= 2 ? 2*dt : dt) >= DrawPeriod)
             {
                 draw -= DrawPeriod;
                 // A broken mask's block is drawn and dropped, so the draw order never changes.
-                if (row.Count < Slots)
+                if (row.Count < Room)
                 {
                     bool lands = !Broken(Next);
-                    if (lands) row.Add(new Tile(Next) { Gold = NextGold });
+                    if (lands) { row.Add(new Tile(Next) { Gold = NextGold }); Fell(); }
                     DrawNext();
                 }
             }
@@ -683,6 +686,7 @@ namespace Drakepg.Rules
                 // A called heavy is not one of the floor's count.
                 if (!e.Called) Kills++;
                 Felled++;
+                Trophy();
                 Events.Add((Effect.Death, e, 0));
                 if (e.Boss || e.Called) BossDied(e);
                 if (e.Cursed && Allies.Count < (Sig(Dead) ? 3 : 2) && !Broken(Dead))
@@ -836,6 +840,7 @@ namespace Drakepg.Rules
                 // An unanswered charge lands with its run-up; the Thornheart's costs one swing.
                 if (charged && !(e.Boss && Move == BossMove.Charge)) damage = damage*3/2;
                 Events.Add((Effect.Hurt, e, damage));
+                Struck(e.Target);
                 e.Recover = .66f;
                 // A swing that breaks its mask carries the rest into the next one.
                 for (int left = damage; left > 0 && Health > 0;)

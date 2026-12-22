@@ -5,13 +5,15 @@ namespace Drakepg.Rules
 {
     // The row cards (2026-12-22): finds that change the block row itself, for the rest of the run. Dealt beside the mask
     // cards in a run (ClimbSetup.Run). Each has two ranks; every number is here, by rank, and its words are built from it.
-    public enum RowCard { Sandwich, LongPieces, Ripen, Refill, Echo, Gold, SecondLife, BothBarrels, FullSet, Stitches, Knot, Domino, SetTable }
+    public enum RowCard { Sandwich, LongPieces, Ripen, Refill, Echo, Gold, SecondLife, BothBarrels, FullSet, Stitches, Knot, Domino, SetTable,
+        Twins, Loner, Packed, Afterglow, Boomerang, Grudge, Trophies, Ladder }
 
     public static class RowCards
     {
-        public const int Count = 13, MaxRank = 2;
+        public const int Count = 21, MaxRank = 2;
         public static readonly string[] Names = { "Sandwich", "Long pieces", "Ripe fruit", "Refill", "Echo", "Gold leaf",
-            "Second life", "Both barrels", "Full set", "Stitches", "Safety knot", "Domino", "Set table" };
+            "Second life", "Both barrels", "Full set", "Stitches", "Safety knot", "Domino", "Set table",
+            "Twins", "Odd one out", "Packed house", "Afterglow", "Boomerang", "Grudge", "Trophies", "One, two, three" };
         /// <summary>The card's number at rank 1 and 2.</summary>
         static readonly float[][] Numbers = {
             new[] { 4f, 3 },        // Sandwich: every nth block drawn is the same as the second from the row's end
@@ -26,11 +28,19 @@ namespace Drakepg.Rules
             new[] { 3f, 6 },        // Stitches: health a link mends
             new[] { 1f, 2 },        // Knot: casts elsewhere a chain survives
             new[] { 18f, 30 },      // Domino: damage to every monster at each link, however long the chain
-            new[] { 3f, 3 }         // Set table: pieces of three each floor opens with
+            new[] { 3f, 3 },        // Set table: pieces of three each floor opens with
+            new[] { 7f, 5 },        // Twins: every nth block that falls brings a second one
+            new[] { 2f, 2.75f },    // Odd one out: how much harder the only block of its mask hits
+            new[] { 1.6f, 2 },      // Packed house: how much harder a cast from a full row hits
+            new[] { 1f, 1 },        // Afterglow: gold blocks of each mask after the big block
+            new[] { 2f, 1 },        // Boomerang: every nth piece that closes a gap leaves a block of itself
+            new[] { 4f, 2.5f },     // Grudge: seconds between two blocks from struck masks
+            new[] { 7f, 5 },        // Trophies: every nth monster felled drops a gold block
+            new[] { 2.5f, 3.5f }    // One, two, three: how much harder the triple at its end hits
         };
         public static float Number(RowCard card, int rank) => Numbers[(int)card][Math.Max(1, Math.Min(MaxRank, rank)) - 1];
         /// <summary>Some do all they can at rank 1. Sandwich, Refill and Echo feed each other, so they stay there too.</summary>
-        public static int RanksOf(RowCard card) => card == RowCard.SetTable || card == RowCard.Refill || card == RowCard.Sandwich || card == RowCard.Echo ? 1 : MaxRank;
+        public static int RanksOf(RowCard card) => card == RowCard.SetTable || card == RowCard.Refill || card == RowCard.Sandwich || card == RowCard.Echo || card == RowCard.Afterglow ? 1 : MaxRank;
 
         // Each ripe block adds this to its piece.
         public const float RipePower = .4f;
@@ -38,10 +48,11 @@ namespace Drakepg.Rules
         // The most Stitches mends on one floor, in links.
         public const int StitchLinks = 8;
 
-        // Five cards wait to be found, each for one thing done in a run; found once, they are dealt from then on.
-        public static readonly RowCard[] ToFind = { RowCard.Knot, RowCard.Gold, RowCard.Domino, RowCard.FullSet, RowCard.SetTable };
+        // Nine cards wait to be found, each for one thing done in a run; found once, they are dealt from then on.
+        public static readonly RowCard[] ToFind = { RowCard.Knot, RowCard.Gold, RowCard.Domino, RowCard.FullSet, RowCard.SetTable,
+            RowCard.Afterglow, RowCard.Trophies, RowCard.Grudge, RowCard.Ladder };
 
-        const int KnotAt = 5, DominoAt = 8;
+        const int KnotAt = 5, DominoAt = 8, BigsAt = 3, FelledAt = 150;
 
         public static string FeatWords(RowCard card)
         {
@@ -52,6 +63,10 @@ namespace Drakepg.Rules
                 case RowCard.Gold: return "Beat the first boss";
                 case RowCard.FullSet: return "Beat the second boss";
                 case RowCard.SetTable: return "Beat the third boss";
+                case RowCard.Afterglow: return $"Cast {BigsAt} big blocks in one climb";
+                case RowCard.Trophies: return $"Fell {FelledAt} monsters in one run";
+                case RowCard.Grudge: return "Beat a boss with a broken mask";
+                case RowCard.Ladder: return "Beat a boss at depth 2";
                 default: return "";
             }
         }
@@ -66,6 +81,10 @@ namespace Drakepg.Rules
                 case RowCard.Gold: return won && climb.Tier == 1;
                 case RowCard.FullSet: return won && climb.Tier == 2;
                 case RowCard.SetTable: return won && climb.Tier == 3;
+                case RowCard.Afterglow: return climb.BigCasts >= BigsAt;
+                case RowCard.Trophies: return climb.RunFelled >= FelledAt;
+                case RowCard.Grudge: return won && climb.AnyBroken;
+                case RowCard.Ladder: return won && climb.Depth >= 2;
                 default: return true;
             }
         }
@@ -90,6 +109,14 @@ namespace Drakepg.Rules
                 case RowCard.Stitches: return $"Every link mends your weakest mask by {n:0}, up to {n * StitchLinks:0} a floor.";
                 case RowCard.Knot: return n <= 1 ? "One cast elsewhere does not end a chain." : "Two casts elsewhere do not end a chain.";
                 case RowCard.Domino: return $"Every link strikes all monsters in sight for {n:0}.";
+                case RowCard.Twins: return $"Every {Nth(n)} block that falls brings a twin.";
+                case RowCard.Loner: return $"A single hits x{n:0.##} while it is the only block of its mask in the row.";
+                case RowCard.Packed: return $"With the row full, your cast hits x{n:0.##}.";
+                case RowCard.Afterglow: return "The big block leaves a gold block of each mask behind.";
+                case RowCard.Boomerang: return n <= 1 ? "Every piece that closes a gap leaves a block of itself." : $"Every {Nth(n)} piece that closes a gap leaves a block of itself.";
+                case RowCard.Grudge: return $"A mask that is struck drops a block of its own, once every {n:0.#} s.";
+                case RowCard.Trophies: return $"Every {Nth(n)} monster felled drops a gold block.";
+                case RowCard.Ladder: return $"Cast a single, then a pair, then a triple: the triple hits x{n:0.#}.";
                 default: return "Every floor opens with three pieces of three.";
             }
         }

@@ -19,8 +19,10 @@ public static class Bots
     // The runs of one hand, cut into parts of 25 seeds that play side by side.
     // pace=1.3 on the command line: seconds between two clicks (his own climb of 2026-12-22 had 1.3).
     static float pace = .6f;
+    // depth=3 on the command line: whole runs begin that deep.
+    static int depth = 1;
     static ClimbRunBot.Runs InParts(ClimbRunBot.Hand hand, int runs, int acts, int card) =>
-        Enumerable.Range(0, (runs + 24) / 25).AsParallel().Select(i => ClimbRunBot.PlayRuns(hand, new[] { 0, 1, 2 }, Math.Min(25, runs - 25 * i), acts, pace, force: card, from: 1 + 25 * i))
+        Enumerable.Range(0, (runs + 24) / 25).AsParallel().Select(i => ClimbRunBot.PlayRuns(hand, new[] { 0, 1, 2 }, Math.Min(25, runs - 25 * i), acts, pace, force: card, depth: depth, from: 1 + 25 * i))
             .ToArray().Aggregate((a, b) => a.With(b));
 
     static void SetRule(string text)
@@ -207,6 +209,7 @@ public static class Bots
             }
             Console.Error.WriteLine($"setup: refill {MaskClimb.Refill}, tier {Setup.Tier}, worn {string.Join(",", Setup.Worn)}, twist {(Setup.Twists == null ? "drawn" : Setup.Twists[0].ToString())}");
         }
+        if (flags.ContainsKey("depth")) depth = int.Parse(flags["depth"]);
         if (flags.ContainsKey("pace")) pace = float.Parse(flags["pace"], System.Globalization.CultureInfo.InvariantCulture);
         if (args.Length > 0 && args[0] == "stream")
         {
@@ -247,6 +250,28 @@ public static class Bots
             int runs = nums.Length > 0 ? nums[0] : 160, acts = nums.Length > 1 ? nums[1] : 6;
             foreach (var h in new[] { ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Masher, ClimbRunBot.Hand.Lights, ClimbRunBot.Hand.Holder, ClimbRunBot.Hand.Planner })
                 Console.Write($"{h}\n{InParts(h, runs, acts, -1)}");
+            return;
+        }
+        if (args.Length > 0 && args[0] == "find")
+        {
+            // `find [players] [hours]`: the minutes of play at which half, 9 in 10 and all of the things to meet were met.
+            var nums = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).ToArray();
+            int players = nums.Length > 0 ? nums[0] : 24, hours = nums.Length > 1 ? nums[1] : 6;
+            foreach (var h in new[] { ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Holder })
+            {
+                var all = Enumerable.Range(1, players).AsParallel().Select(i => ClimbRunBot.FirstMet(h, i, hours, pace)).ToArray();
+                // Before 2026-12-22's second hand: the first 13 cards, twists and bosses.
+                foreach (bool old in new[] { true, false })
+                {
+                    double At(double[] m, double share)
+                    {
+                        var t = m.Where((_, i) => !old || i < 13 || i >= RowCards.Count && i < RowCards.Count + 9).Select(x => x < 0 ? hours * 60 : x).OrderBy(x => x).ToArray();
+                        return t[Math.Min(t.Length - 1, (int)Math.Ceiling(share * t.Length) - 1)];
+                    }
+                    string Mid(double share) { var v = all.Select(m => At(m, share)).OrderBy(x => x).ToArray(); double x = v[v.Length / 2]; return x >= hours * 60 ? $"over {hours * 60}" : $"{x:0}"; }
+                    Console.WriteLine($"{h,-7} {(old ? "what there was" : "with the new  ")}: half met at {Mid(.5)} min, 9 in 10 at {Mid(.9)}, all at {Mid(1)}");
+                }
+            }
             return;
         }
         if (args.Length > 0 && args[0] == "cards")

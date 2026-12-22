@@ -82,7 +82,8 @@ namespace Drakepg.Rules
             {
                 Cue = 0;
                 Calling = null;
-                ThawAll();
+                // A curse's ice melts on its own clock.
+                if (!Under(ClimbCurse.Frozen)) ThawAll();
                 return;
             }
             if (Move == BossMove.Call) b.Haste = HelperUp ? HasteRate * BossRate : BossRate;

@@ -1810,18 +1810,18 @@ namespace Drakepg.EditorTools
         /// the doors, the bosses' spoils, on through climb 3 and the ending into the next lap, until it is lost or `acts`
         /// climbs are won; then the end panel. `hand` 0 mashes, 1 waits for good pieces, 2 plans. `help` over 1 makes every
         /// monster that much weaker (a sure way through every screen). `worn` "5,2,7": those masks instead, everything opened.
-        /// Stills by name in `folder`. Leaves on the title.
+        /// `depth` begins that deep, `cards` "13,20" with those row cards in hand. Stills by name in `folder`. Leaves on the title.
         /// </summary>
-        public static string FullRun(string folder, int hand = 1, int acts = 4, float help = 1, int seed = 77, int tier = 1, string worn = null)
+        public static string FullRun(string folder, int hand = 1, int acts = 4, float help = 1, int seed = 77, int tier = 1, string worn = null, int depth = 1, string cards = null)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
             PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
-            GameRoot.I.StartCoroutine(FullRunLoop(folder, (ClimbRunBot.Hand)hand, acts, help, seed, tier, worn));
+            GameRoot.I.StartCoroutine(FullRunLoop(folder, (ClimbRunBot.Hand)hand, acts, help, seed, tier, worn, depth, cards));
             return Status;
         }
 
-        static IEnumerator FullRunLoop(string folder, ClimbRunBot.Hand hand, int acts, float help, int seed, int tier, string worn)
+        static IEnumerator FullRunLoop(string folder, ClimbRunBot.Hand hand, int acts, float help, int seed, int tier, string worn, int depth, string cards)
         {
             active=true;
             Status="Full run: running";
@@ -1841,13 +1841,20 @@ namespace Drakepg.EditorTools
                 if (File.Exists(file)) File.Delete(file);
                 ClimbStore.Use(file);
                 // `tier` over 1 begins at that climb (every climb opened on the test file), to see the late screens sooner.
-                bool late=tier>1 || worn!=null;
+                bool late=tier>1 || worn!=null || depth>1 || cards!=null;
                 if (late) ClimbStore.Progress.UnlockAll();
                 var three=worn!=null ? Array.ConvertAll(worn.Split(','),int.Parse) : new[] { 0,1,2 };
-                GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(seed,ClimbStore.Lessoned(late ? ClimbStore.Progress.Setup(tier,three) : ClimbStore.LastSetup))),0);
+                var begin=ClimbStore.Lessoned(late ? ClimbStore.Progress.Setup(tier,three,depth) : ClimbStore.LastSetup);
+                if (cards!=null)
+                {
+                    begin.Kept=new ClimbKept { StartTier=tier, StartDepth=depth };
+                    foreach (var one in cards.Split(',')) begin.Kept.Cards[int.Parse(one)]=1;
+                }
+                GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(seed,begin)),0);
                 yield return Frames(20);
                 float next=0;
                 int won=0, wait=0, chainFrames=0;
+                var strongFrames=new int[RowCards.Count];
                 MaskClimb.Foe turned=null;
                 MaskClimb known=null;
                 var helped=new HashSet<MaskClimb.Foe>();
@@ -1905,6 +1912,10 @@ namespace Drakepg.EditorTools
                     if (c.Chain>0) { if (++chainFrames==20) Save("chain_"+c.Chain); if (chainFrames<24) continue; }
                     else chainFrames=0;
                     if (c.BigSlot>=0 && s.CueNow=="Big") Save("big_cue");
+                    if (c.Depth>1 && c.Floor==1 && c.Time>1.1f) Save("deep_open");
+                    if (c.Depth>1 && c.Row.Count>=c.Room-1) { bool ice=false; foreach (var t in c.Row) ice|=t.Ice>0 && t.Ice<MaskClimb.IceMelting; if (ice) Save("deep_ice"); }
+                    if (cards!=null && c.State==MaskClimb.Phase.Fighting)
+                        for (int i=0;i<c.Row.Count;i+=c.Span(i)) if (c.StrongBy(i,c.Span(i)) is RowCard by) { if (++strongFrames[(int)by]==4) Save("strong_"+by); break; }
                     if (c.BossFoe!=null && c.BossFoe.Visible && c.BossFoe.X<700) Save("boss_"+c.Tier);
                     int near=0; foreach (var e in c.Pack) if (e.Visible && e.X<900) near++;
                     if (near>=3) Save($"fight_{c.Tier}_{c.Floor}_{c.Wave}");

@@ -919,7 +919,7 @@ namespace Drakepg
         {
             if (Run.Tier <= 0) return;
             string more = reward.Mask >= 0 && reward.Opened > 0 ? $"   ·   Climb {reward.Opened} is open"
-                : reward.Deeper && reward.Depth >= 1 ? $"   ·   Depth {reward.Depth+1} is open" : "";
+                : reward.Deeper && reward.Depth >= 1 ? $"   ·   Depth {reward.Depth+1} is open"+(ClimbBook.CurseOf(reward.Depth+1) is ClimbCurse c ? ": "+ClimbBook.CurseWords(c).ToLowerInvariant() : "") : "";
             var row = Ui.Rect(overlay,0,540,1280,34,Color.clear);
             row.pickingMode = PickingMode.Ignore;
             // Laid out once with the final words, pot and words centred together; then counted up from 0 in place.

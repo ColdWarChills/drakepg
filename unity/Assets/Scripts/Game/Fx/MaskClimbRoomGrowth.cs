@@ -367,6 +367,16 @@ namespace Drakepg
             Click(stepLess[i], () => PickDepth(t, depthPick[i] - 1));
             Click(stepMore[i], () => PickDepth(t, depthPick[i] + 1));
             Click(s, () => PickClimb(t));
+            Tooltip.Attach(s, () => ("Depth " + depthPick[i], DepthWords(depthPick[i])));
+        }
+
+        // What a depth adds, the newest last.
+        static string DepthWords(int depth)
+        {
+            if (depth <= 1) return "The climb as it is.";
+            var words = new System.Text.StringBuilder("Tougher monsters, some in armour.");
+            for (int d = 3; d <= depth; d++) if (ClimbBook.CurseOf(d) is ClimbCurse c) words.Append("\n" + ClimbBook.CurseWords(c) + ".");
+            return words.ToString();
         }
 
         void PickDepth(int t, int d)

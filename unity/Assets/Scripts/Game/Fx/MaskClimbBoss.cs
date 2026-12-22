@@ -42,7 +42,8 @@ namespace Drakepg
         /// <summary>The ice and the aim marks on the row's tiles (made after the paper pieces, so they sit on top).</summary>
         void MakeBossHud()
         {
-            if (Run.Move != BossMove.Freeze) return;
+            // The Frostbinder's climb, and any climb whose blocks fall frozen (a deeper round's rule).
+            if (Run.Move != BossMove.Freeze && !Run.Under(ClimbCurse.Frozen)) return;
             for (int i = 0; i < Slots; i++)
             {
                 var tile = tiles[i];
