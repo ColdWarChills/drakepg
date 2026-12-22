@@ -353,7 +353,10 @@ namespace Drakepg
             else if (Run.Wave == 1 && twist != ClimbTwist.None) Stamp(ClimbBook.TwistName(twist).ToUpperInvariant(),Brass,68,DoorWords(twist),1.9f,true);
             // A climb with a road more than the one before opens on that: the one thing in it that is new.
             else if (Run.Wave == 1 && Run.Floor == 1 && Run.Roads > 1 && Run.Setup != null)
+            {
                 Stamp(ClimbBook.RoadWords(Run.Roads).ToUpperInvariant(),Brass,72,$"CLIMB {Run.Tier}  ·  {Place(Run.Floor).ToUpperInvariant()}",1.3f,true);
+                stampRule = true;
+            }
             else Stamp($"WAVE {Run.Wave} / {Waves}",Brass,64,
                 Run.Wave == 1 ? $"FLOOR {Run.Floor}  ·  {Place(Run.Floor).ToUpperInvariant()}" : null,.62f,true);
         }

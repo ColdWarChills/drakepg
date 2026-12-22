@@ -1366,8 +1366,8 @@ namespace Drakepg.EditorTools
                 int frame=0, last=0;
                 foreach (int n in at) last=Mathf.Max(last,n);
                 bool crowd=!events, charge=!events, hitTaken=!events, floorTaken=!events, floor3Taken=!events, aimTaken=!events;
-                bool threeTaken=false, windTaken=false, reachTaken=false, farTaken=false;
-                int reachWait=-1;
+                bool threeTaken=false, windTaken=false, reachTaken=false, farTaken=false, middleTaken=false;
+                int reachWait=-1, middleWait=-1, middleHad=0;
                 float next=0, since=0, floorSince=0;
                 int hits=-1, hitWait=-1, lastFloor=1;
                 for (int tick=0;tick<60*300;tick++)
@@ -1413,6 +1413,12 @@ namespace Drakepg.EditorTools
                             for (int k=0;k<3;k++) if (c.Worn[k]==e.Target) slot=k;
                             if (slot>=0 && slot!=near) { farTaken=true; save="far"; break; }
                         }
+                    // Climb 3's far road landing a blow on the middle mask, its number still up: the rule of that stage.
+                    if (!middleTaken && middleWait<0 && fight && c.Roads>2)
+                        foreach (var e in c.Pack)
+                            if (e.Hp>0 && !e.Small && !e.Rushing && c.RoadOf(e)==2 && e.Winding>0 && c.LandsIn(e)<.05f)
+                            { middleWait=9; middleHad=c.Masks[c.Worn[1]]; break; }
+                    if (save==null && middleWait>=0 && middleWait--==0 && c.Masks[c.Worn[1]]<middleHad) { middleTaken=true; save="middle"; }
                     // Three standing at their places on one side, two of them winding up (2026-12-21: told apart).
                     if (save==null && !threeTaken && fight && since>3)
                     {
