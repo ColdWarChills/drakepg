@@ -1904,6 +1904,7 @@ namespace Drakepg.EditorTools
                     if (c.Floor==1 && c.Tier==1 && s.CueNow=="Click" && c.Time>1.2f) Save("opening");
                     if (c.Chain>0) { if (++chainFrames==20) Save("chain_"+c.Chain); if (chainFrames<24) continue; }
                     else chainFrames=0;
+                    if (c.BigSlot>=0 && s.CueNow=="Big") Save("big_cue");
                     if (c.BossFoe!=null && c.BossFoe.Visible && c.BossFoe.X<700) Save("boss_"+c.Tier);
                     int near=0; foreach (var e in c.Pack) if (e.Visible && e.X<900) near++;
                     if (near>=3) Save($"fight_{c.Tier}_{c.Floor}_{c.Wave}");
@@ -1918,6 +1919,22 @@ namespace Drakepg.EditorTools
                     if (c.Time<next || !s.TakesBlocks) continue;
                     int slot=ClimbRunBot.NextCast(c,hand);
                     if (slot<0) continue;
+                    if (c.Row[slot].Big)
+                    {
+                        // The big block: pointed at, then its three moves.
+                        string big="big_"+c.Tier+"_"+c.Floor;
+                        hover.SetValue(s,slot);
+                        for (int i=0;i<16;i++) yield return new WaitForEndOfFrame();
+                        Save(big+"_a");
+                        s.Play(s.Run.BigSlot);
+                        for (int i=0;i<60;i++)
+                        {
+                            yield return new WaitForEndOfFrame();
+                            if (i==12 || i==30 || i==48) Save(big+(i==12 ? "_b" : i==30 ? "_c" : "_d"));
+                        }
+                        next=c.Time+.4f;
+                        continue;
+                    }
                     if (c.HasChains && c.Bridges(slot,c.Span(slot)) && !taken.Contains("would"))
                     {
                         hover.SetValue(s,slot);

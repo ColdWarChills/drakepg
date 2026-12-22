@@ -44,7 +44,7 @@ namespace Drakepg.Rules
         /// <summary>Ink found in this climb (gold blocks, a door's prize), paid with the climb.</summary>
         public int FoundInk { get; private set; }
         public float RipeAfter => Has(RowCard.Ripen) ? Num(RowCard.Ripen) : 0;
-        public bool Ripe(int index) => Has(RowCard.Ripen) && row[index].Age >= Num(RowCard.Ripen);
+        public bool Ripe(int index) => Has(RowCard.Ripen) && !row[index].Big && row[index].Age >= Num(RowCard.Ripen);
 
         // The next block of the row, and whether it is gold. Sandwich: every nth is the kind of the second from the
         // row's end, so the last block stands between two of a kind.
@@ -53,7 +53,7 @@ namespace Drakepg.Rules
             Next = Draw();
             if (!InRun) return;
             drawn++;
-            if (Has(RowCard.Sandwich) && drawn % (int)Num(RowCard.Sandwich) == 0 && row.Count > 1 && !Broken(row[row.Count-2].Kind)) Next = row[row.Count-2].Kind;
+            if (Has(RowCard.Sandwich) && drawn % (int)Num(RowCard.Sandwich) == 0 && row.Count > 1 && !row[row.Count-2].Big && !Broken(row[row.Count-2].Kind)) Next = row[row.Count-2].Kind;
             NextGold = Has(RowCard.Gold) && ++goldDrawn % (int)Num(RowCard.Gold) == 0;
         }
 
@@ -310,7 +310,7 @@ namespace Drakepg.Rules
             var kept = new ClimbKept { Acts = ActsDone + 1, Time = (Setup.Kept?.Time ?? 0) + ClimbTime,
                 BestChain = Math.Max(Setup.Kept?.BestChain ?? 0, BestChain), Felled = (Setup.Kept?.Felled ?? 0) + Felled,
                 Ink = (Setup.Kept?.Ink ?? 0) + PaidInk, Cards = (int[])cards.Clone(),
-                StartTier = StartTier, StartDepth = StartDepth };
+                StartTier = StartTier, StartDepth = StartDepth, Built = built, Big = BigSlot >= 0 };
             for (int k = 0; k < Kinds; k++) { kept.Levels[k] = Levels[k]; kept.Lines[k] = lineTaken[k]; }
             bool lap = Tier >= 3;
             return new ClimbSetup
@@ -334,6 +334,7 @@ namespace Drakepg.Rules
                 lineTaken[k] = kept.Lines[k];
             }
             for (int i = 0; i < cards.Length && i < kept.Cards.Length; i++) cards[i] = kept.Cards[i];
+            built = kept.Built;
         }
 
         // How much tougher and harder the monsters are for what the run has found, by climbs won in it.

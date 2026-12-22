@@ -48,6 +48,7 @@ namespace Drakepg
                 keepRing[i] = new ClimbBox(tray, 0, 0, 10, 10, 13);
                 keepRing[i].style.display = DisplayStyle.None;
             }
+            MakeBig();
             (wouldRing, wouldTag, wouldWord) = ChainMark();
             (chainRing, chainTag, chainWord) = ChainMark();
             // The corner beside the row: the chain's count, then the run's row cards.
@@ -252,12 +253,14 @@ namespace Drakepg
                 back.Set(lit ? Design.Hex(0xffd45e) : PaperCream, RowCardArt.Rim, rank > 1 ? 2.6f : 1.4f);
             }
             StepBossBar(dt);
+            StepBig(dt);
         }
 
         // --- The row's events (no monster) ---
 
         void ReactRow(Effect effect, int amount, Foe foe = null)
         {
+            if (effect >= Effect.BigBlock) { ReactBig(effect, amount, foe); return; }
             switch (effect)
             {
                 case Effect.Link:

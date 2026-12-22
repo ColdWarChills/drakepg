@@ -318,7 +318,7 @@ namespace Drakepg
             {
                 int n = Run.Span(i), kind = Run.Row[i].Kind;
                 bool answers = n >= Run.SmashSize && Run.Row[i].Ice <= 0;
-                for (int j = i; j < i+n; j++) tiles[j].style.opacity = dim && !answers ? StepBack : 1;
+                for (int j = i; j < i+n; j++) tiles[j].style.opacity = dim && !answers && !Run.Row[i].Big ? StepBack : 1;
                 if (n < 2) continue;
                 var fuse = fuses[f];
                 var halo = halos[f];

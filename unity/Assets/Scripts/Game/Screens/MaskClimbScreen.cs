@@ -202,6 +202,7 @@ namespace Drakepg
             if (!TakesBlocks || slot < 0 || slot >= Run.Row.Count) return;
             int start = 0;
             while (start+Run.Span(start) <= slot) start += Run.Span(start);
+            if (Run.Row[start].Big) { PlayBigBlock(start); return; }
             int kind = Run.Row[start].Kind;
             int size = Run.Span(start), blocks = size;
             bool linked = Run.LinksOf(start,size) > 0;
@@ -276,7 +277,7 @@ namespace Drakepg
             int kept=0;
             for (int i=0;i<shownCount;i++)
             {
-                if (cards[i].Kind!=kind)
+                if (cards[i].Kind!=kind || i==bigShown)
                 {
                     fromX[kept]=offsetX[i]+Pitch*(i-kept);
                     kept++;
@@ -481,13 +482,14 @@ namespace Drakepg
                     bool atBest = GoldPiece(t.Kind,n);
                     Ui.Border(tile, answers || accent || hot || atBest ? 4 : 2, answers ? band : accent ? Brass : atBest ? Design.Hex(0xffc21a) : hot || t.Gift!=0 ? Cream : n>1 ? Design.Hex(Tints[t.Kind]) : Design.Hex(0x3a4452));
                 }
+                PaintBig(i,t.Big,hot);
                 lengths[i].text = first == i && n > 1 ? "×"+n : "";
                 // An empty count shows nothing (on paper its plate would still show).
                 Show(lengths[i],lengths[i].text.Length > 0);
                 int marks = 0;
                 for(int m = 0; m<Kinds; m++) if (Has(t.Gift,m) && marks < 2) (marks++ == 0 ? badge[i] : extra[i]).Kind = m;
-                Show(badge[i],marks>0);
-                Show(extra[i],marks>1);
+                Show(badge[i],marks>0 && !t.Big);
+                Show(extra[i],marks>1 && !t.Big);
             }
             for (int k=0;k<Kinds;k++) bestGroup[k]=best[k];
             // A group that grew: one soft snap for the whole bounce.

@@ -111,6 +111,9 @@ namespace Drakepg.Rules
         public int BestChain, Felled, Ink;
         // Where the run began: "Climb again" goes back there.
         public int StartTier = 1, StartDepth = 1;
+        // The big block's gauge, and one still held in the row.
+        public float Built;
+        public bool Big;
     }
 
     /// <summary>What a door promises for clearing the floor behind it.</summary>

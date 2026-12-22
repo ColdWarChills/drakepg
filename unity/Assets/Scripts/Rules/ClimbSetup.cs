@@ -118,6 +118,11 @@ namespace Drakepg.Rules
             _ => "bites the nearest"
         };
 
+        /// <summary>What each mask does when the big block is cast, on every monster in sight (MaskClimb.Big.cs).</summary>
+        public static readonly string[] BigWords = { "an arrow into everyone", "sets everyone on fire", "three curses on everyone",
+            "six thorns in everyone", "a bolt on everyone", "chills and stops everyone", "mends every mask by half, a broken one stands up",
+            "two wards on every mask", "throws everyone back", "three bites at the nearest" };
+
         public static string TwistName(ClimbTwist t) => t switch
         {
             ClimbTwist.Stampede => "Stampede",

@@ -296,7 +296,7 @@ namespace Drakepg
                 else if ((slot = PointedSlot()) >= 0) { hover = pointerSlot = slot; pointerHover = true; }
             }
             bool on = slot >= 0 && Run.Preview(slot,preview);
-            calling = on && Run.CallsTeam(preview.Kind,preview.Size) ? preview.Kind : -1;
+            calling = on && preview.Big ? CallAll : on && Run.CallsTeam(preview.Kind,preview.Size) ? preview.Kind : -1;
             aimShown = Mathf.MoveTowards(aimShown,on ? 1 : 0,dt*(on ? 14 : 9));
             if (!on)
             {
@@ -328,7 +328,7 @@ namespace Drakepg
             aim.Rings.Clear();
             aim.FadeFrom = int.MaxValue;
             // The way the shot flies (none for a smash: it goes straight to its mark, and a charge's own mark owns that way).
-            if (pv.Smash == null)
+            if (pv.Smash == null && !pv.Big)
             {
                 Foe last = pv.Count > 0 ? pv.Hits[pv.Count-1] : null;
                 if (SideView) SidePath(pv,last);
@@ -343,6 +343,12 @@ namespace Drakepg
                 var ring = RingAt(e);
                 ring.Color = bounce ? (paper ? new Color(.35f,.3f,.26f) : new Color(.62f,.66f,.68f)) : tint;
                 ring.Width = (m & CastPreview.Mark.Smash) != 0 ? 4.4f : 3.2f;
+                // The big block strikes everyone in sight: gold rings, a thick one where it fells.
+                if (pv.Big)
+                {
+                    ring.Color = Design.Hex(paper ? 0xc98a08 : 0xffd35a);
+                    if ((m & CastPreview.Mark.Kill) != 0) { ring.Width = 7; ring.Rx *= 1.12f; ring.Ry *= 1.12f; }
+                }
                 ring.Dots = chill ? Mathf.RoundToInt(pv.ChillSeconds) : 0;
                 ring.Lift = (m & CastPreview.Mark.Lift) != 0;
                 aim.Rings.Add(ring);

@@ -11,6 +11,8 @@ namespace Drakepg.Rules
         public const int Cap = 16;
         [Flags] public enum Mark { None = 0, Chill = 1, Bounce = 2, Lift = 4, Smash = 8, Kill = 16 }
         public bool Valid;
+        /// <summary>The big block: Hits is everyone it strikes; Hurts is false when only Stone and Shell stand.</summary>
+        public bool Big, Hurts;
         public int Start, Size, Kind, Effects, Reach;
         /// <summary>A single that lifts the nearest monster it strikes (a Ram single shoves instead).</summary>
         public bool Launcher;
@@ -42,7 +44,7 @@ namespace Drakepg.Rules
 
         internal void Clear()
         {
-            Valid = Launcher = FliesOn = false;
+            Valid = Launcher = FliesOn = Big = Hurts = false;
             Smash = Passed = Stunned = null;
             Count = 0;
             StunSeconds = ChillSeconds = 0;
@@ -125,6 +127,7 @@ namespace Drakepg.Rules
             int start = 0;
             while (start + Span(start) <= index) start += Span(start);
             if (row[start].Ice > 0) return false;
+            if (row[start].Big) { ShowBig(into, start); return true; }
             int size = Span(start), kind = row[start].Kind, gifts = 0;
             for (int i = start; i < start + size; i++) gifts |= row[i].Gift;
             Shape(kind, size, gifts, LinksOf(start, size), Boost(start, size), out int effects, out int power, out int pierce, out int count);

@@ -181,13 +181,13 @@ namespace Drakepg.Rules
                 int n = Span(i);
                 if (n < 2) continue;
                 if (n == 3) return i + 2;
-                if (i + 2 < row.Count && row[i + 2].Ice <= 0) return i + 2;
-                if (i > 0 && row[i - 1].Ice <= 0) return i - 1;
+                if (i + 2 < row.Count && row[i + 2].Ice <= 0 && !row[i + 2].Big) return i + 2;
+                if (i > 0 && row[i - 1].Ice <= 0 && !row[i - 1].Big) return i - 1;
             }
             int mid = row.Count / 2;
             for (int d = 0; d < row.Count; d++)
                 foreach (int k in new[] { mid - d, mid + d })
-                    if (k >= 0 && k < row.Count && row[k].Ice <= 0) return k;
+                    if (k >= 0 && k < row.Count && row[k].Ice <= 0 && !row[k].Big) return k;
             return -1;
         }
 

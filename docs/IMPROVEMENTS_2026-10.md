@@ -2284,3 +2284,12 @@ His words: "fix the weak points" (the review's three). This one: when all three 
 - **Checked:** over ten climbs with five sets of masks, 448 helpers shown: none went elsewhere, 38 found their monster already fallen to something else. Every cast's own hits as shown (122 of 122). Pictures with the starting masks and with Frost, Necromancer and Shell.
 - **The bots** barely moved: whole runs at 0.6 s, climb 3 is a little easier for careful hands (188 of 200, was 167), the same for careless ones.
 - Every editor driver marks its play record as driven now (`Room` did not).
+
+## 2026-12-22  •  Mask climb, weak point 2 of 3: the big block, a moment casting builds up to
+The review's weak point: nothing built up to a big moment. This one is ours, not Crusaders Quest's (his "cq doesnt give a special block").
+- **What he sees:** a small gold gauge under NEXT fills with every block cast, twice as fast in a chain. Full (70 blocks, about twice a climb), a gold block with all three masks drops into the row. Pointed at, everyone on the field gets a gold ring (a thick one: it falls). Clicked, the three masks make their big moves one after another, each with its giant face: "ALL OUT!".
+- **The rule** (`Rules/MaskClimb.Big.cs`): earned by the block, so singles masks earn it as fast as threes; it takes a slot, joins nothing, breaks no chain, cannot freeze; held as long as he likes, into the next floor and the next climb. While one waits the gauge rests. No button, no change of time. In a run only; a first climb meets it on floor 3, with an arrow and four words, once.
+- **Each mask's move:** Ranger an arrow into everyone, Fire sets everyone alight, Necromancer three curses, Thorn six thorns, Storm a bolt each, Frost chills and stops, Stone mends every mask by half and stands a broken one up, Shell two wards each, Ram throws all back, Fang three bites at the nearest.
+- **Everyone means everyone on the screen:** the ring shows monsters still walking in, so they are struck too (the first try hit only those past the inner line, 2 of 9 in the picture).
+- **Bots, 100 runs, a cast every 1.3 s** (won climb 2, then 3; before in brackets): careless 85 and 46 (68 and 27), biggest piece at once 20 and 3 (10 and 0), careful 100 and 93 (100 and 92).
+- **Checked:** six new tests (earned per block, joins nothing, strikes exactly whom it showed, held into the next floor and climb, floor 3 in a first climb, Stone's revival); two driven climbs without errors, pictures looked at (starting masks; Frost, Necromancer, Shell).
