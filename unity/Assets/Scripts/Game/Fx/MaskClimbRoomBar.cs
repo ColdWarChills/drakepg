@@ -84,7 +84,7 @@ namespace Drakepg
             stepper.name = "room-depth";
             Ui.Size(new ClimbStrip(stepper) { Slant = 7 }, 224, 25);
             stepWord = Ui.Text(stepper, 112, 12, "", 15, ClimbSkin.Words, true, .5f, .5f);
-            Tooltip.Attach(stepper, () => ("Depth " + depth, "Tougher monsters, more ink."));
+            Tooltip.Attach(stepper, () => ("Depth " + depth, depth < 2 ? "The climbs as they are." : ClimbBook.DepthWords(depth) + ". More ink."));
             Click(stepper, () => { });
             less = new StepArrow(stepper, 6, false);
             more = new StepArrow(stepper, 188, true);

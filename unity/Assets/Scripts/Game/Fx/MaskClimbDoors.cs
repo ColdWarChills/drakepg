@@ -391,7 +391,7 @@ namespace Drakepg
             var b = Button(overlay, x, y, "Climb on", ClimbOn, 320, 68, 30);
             Ui.Place(b.Q<Label>(), 160, 26, .5f, .5f);
             var ink = ClimbSkin.On(Tone.Accent);
-            Ui.Text(b, 160, 52, Run.Tier < 3 ? $"Climb {Run.Tier + 1}  ·  {ClimbBook.RoadWords(ClimbBook.RoadsOf(Run.Tier + 1))}" : $"Depth {Run.Depth + 1}",
+            Ui.Text(b, 160, 52, Run.Tier < 3 ? $"Climb {Run.Tier + 1}  ·  {ClimbBook.RoadWords(ClimbBook.RoadsOf(Run.Tier + 1))}" : $"Depth {Run.Depth + 1}  ·  {ClimbBook.DepthName(Run.Depth + 1)}",
                 15, new Color(ink.r, ink.g, ink.b, .82f), true, .5f, .5f);
         }
 

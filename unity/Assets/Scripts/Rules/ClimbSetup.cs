@@ -149,6 +149,11 @@ namespace Drakepg.Rules
             return i >= 0 && i <= (int)ClimbCurse.ShortRow ? (ClimbCurse?)i : null;
         }
 
+        /// <summary>What a round this deep brings that the one before had not: a name of a word or two ("" for the first).</summary>
+        public static string DepthName(int depth) => depth < 2 ? "" : depth == 2 ? "Armour" : CurseOf(depth) is ClimbCurse c ? CurseNames[(int)c] : "Tougher";
+        /// <summary>The same in one line.</summary>
+        public static string DepthWords(int depth) => depth < 2 ? "" : depth == 2 ? "Some wear armour. Two joined break it" : CurseOf(depth) is ClimbCurse c ? CurseWords(c) : "Tougher monsters";
+
         /// <summary>What each mask does when the big block is cast, on every monster in sight (MaskClimb.Big.cs).</summary>
         public static readonly string[] BigWords = { "an arrow into everyone", "sets everyone on fire", "three curses on everyone",
             "six thorns in everyone", "a bolt on everyone", "chills and stops everyone", "mends every mask by half, a broken one stands up",
