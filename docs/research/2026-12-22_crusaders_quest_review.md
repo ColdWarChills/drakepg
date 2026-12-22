@@ -32,8 +32,8 @@ His words: "review the game loop, design. pretty much were doing crusaders quest
 
 ## Weak spots left, biggest first
 
-1. Nothing builds up to a big moment.
-2. Little to find: three bosses, everything seen in 1 to 1.5 hours (counted 2026-12-21), under Steam's 2-hour refund mark.
+1. Little to find: three bosses, everything seen in 1 to 1.5 hours (counted 2026-12-21), under Steam's 2-hour refund mark. Better since the same evening (eight more row cards, four depths that change the row), not solved: no new boss or monster.
+2. Nothing builds up to a big moment. Fixed the same day: the big block (ours, see the sources).
 3. Nobody but him has played it, and he has played one climb of the new run.
 
 ## What not to copy
