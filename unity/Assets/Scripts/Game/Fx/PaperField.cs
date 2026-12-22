@@ -21,28 +21,27 @@ namespace Drakepg
         public float Reach = 820, Strength = .8f;
         /// <summary>Card thickness, shadow length, shadow depth, lip strength.</summary>
         public Vector4 Look = new Vector4(8, 40, .6f, .9f);
+        /// <summary>What stands on it where two roads run (PaperField.StandsOf has the others).</summary>
         public PaperStand[] Stands = new PaperStand[0];
     }
 
     /// <summary>
     /// The floor of a fight seen from above at an angle (2026-12-22, his "maybe even an isometric view", Resources/Fx/
-    /// PaperField.shader): two roads round a deep cut with the light in it, from the far gate at the top to the landing where
-    /// the masks hang. Baked once a floor into three textures, drawn by one quad. All in stage px; "floor px" are the same
-    /// px measured on the floor itself, which lies `Flat` as deep as it is wide on the screen.
+    /// PaperField.shader): the stage's roads (FieldPlan) round a deep cut with the light in it, from the far gates to the
+    /// landing where the masks hang. Baked once a floor into three textures, drawn by one quad. All in stage px; "floor px"
+    /// are the same px measured on the floor itself, which lies `Flat` as deep as it is wide on the screen.
     /// </summary>
     public static class PaperField
     {
         /// <summary>The part of the stage it covers: the frame and a margin for a kick of the camera.</summary>
         public static readonly Rect Area = new Rect(-340, -380, 2280, 1360);
-        /// <summary>The middle of the landing.</summary>
-        public static Vector2 Landing = new Vector2(800, 490);
-        /// <summary>How brightly the landing is lit of itself, 0 to 1.</summary>
-        public static float Pool = .92f;
-        /// <summary>The square the roads run round (floor px), the roads' width, its corners' radius, the landing's radius.</summary>
-        public static float Side = 1090, Road = 200, Corner = 262, Round = 228, Flat = .385f;
-        /// <summary>How far up both roads the light reaches (floor px from the landing's middle, on their far legs): behind it
-        /// they lie in the dark, and a dashed cut across each road says where it ends. 0: light everywhere.</summary>
-        public static float Ends;
+        /// <summary>The stage whose roads lie there.</summary>
+        public static FieldPlan Plan { get; private set; } = FieldPlan.Pair;
+        /// <summary>Take another stage: the next Lay cuts its floor.</summary>
+        public static void Use(FieldPlan plan) => Plan = plan;
+        /// <summary>How far along the roads the light reaches (floor px from the landing's middle; the road straight ahead has its
+        /// own): behind it they lie in the dark, and a dashed cut across each road says where it ends. 0: light everywhere.</summary>
+        public static float Ends, FarEnds;
         /// <summary>How much of the light is left behind that line, and what a figure's own colours are multiplied by there.</summary>
         public static float Left = .16f;
         public static Color Shaded = new Color(.62f, .58f, .74f);
@@ -55,6 +54,7 @@ namespace Drakepg
         static Mesh quad;
         static int bakedStyle = -1;
         static float bakedSeed, bakedEnds;
+        static FieldPlan bakedPlan;
         static readonly int ZoomId = Shader.PropertyToID("_Zoom"), WhichId = Shader.PropertyToID("_Which");
         static readonly int[] SheetIds = { Shader.PropertyToID("_SheetsA"), Shader.PropertyToID("_SheetsB"), Shader.PropertyToID("_SheetsC") };
 
@@ -129,6 +129,58 @@ namespace Drakepg
             }
         };
 
+        // --- What stands on it, by stage ---
+
+        /// <summary>What a place has to stand up: tall ones and slim ones for the hills, small ones for the ground, big ones for the
+        /// sides, its gate, and the two near the eye. The heights are in stage px.</summary>
+        sealed class Kit
+        {
+            public string Tall, Slim, Low, Side, Gate, Left, Right;
+            public float TallHigh, SlimHigh, LowHigh, SideHigh, LeftHigh, RightHigh;
+        }
+        static readonly Kit[] kits =
+        {
+            new Kit { Tall = "stand_wood_tree2", TallHigh = 330, Slim = "stand_wood_tree1", SlimHigh = 295, Low = "stand_wood_fern", LowHigh = 102,
+                Side = "stand_wood_tree1", SideHigh = 425, Gate = "stand_wood_gate", Left = "stand_wood_fern", LeftHigh = 330, Right = "stand_wood_bramble", RightHigh = 270 },
+            new Kit { Tall = "stand_fen_willow", TallHigh = 355, Slim = "stand_fen_reeds", SlimHigh = 215, Low = "stand_fen_caps", LowHigh = 116,
+                Side = "stand_fen_willow", SideHigh = 435, Gate = "stand_fen_gate", Left = "stand_fen_reeds", LeftHigh = 380, Right = "stand_fen_reeds", RightHigh = 360 },
+            new Kit { Tall = "stand_storm_pillar", TallHigh = 335, Slim = "stand_storm_tree", SlimHigh = 265, Low = "stand_storm_pillar", LowHigh = 140,
+                Side = "stand_storm_snake", SideHigh = 390, Gate = "stand_storm_gate", Left = "stand_storm_tree", LeftHigh = 470, Right = "stand_storm_pillar", RightHigh = 430 },
+            new Kit { Tall = "stand_frost_pine", TallHigh = 355, Slim = "stand_frost_pine", SlimHigh = 275, Low = "stand_frost_ice", LowHigh = 120,
+                Side = "stand_frost_arch", SideHigh = 360, Gate = "stand_frost_gate", Left = "stand_frost_ice", LeftHigh = 320, Right = "stand_frost_pine", RightHigh = 460 }
+        };
+
+        static PaperStand[] LaneStands(Kit k) => new[]
+        {
+            new PaperStand(k.Tall, 214, 150, k.TallHigh * .95f, dark: .30f), new PaperStand(k.Slim, 452, 118, k.SlimHigh * .95f, dark: .22f),
+            new PaperStand(k.Low, 566, 140, k.LowHigh, dark: .06f), new PaperStand(k.Tall, 690, 96, k.TallHigh * .92f, true, dark: .30f),
+            new PaperStand(k.Slim, 930, 104, k.SlimHigh * .9f, true, dark: .22f), new PaperStand(k.Low, 1060, 138, k.LowHigh, true, dark: .06f),
+            new PaperStand(k.Slim, 1190, 132, k.SlimHigh * .85f, dark: .20f),
+            new PaperStand(k.Tall, 1600, 160, k.TallHigh * .9f, dark: .30f), new PaperStand(k.Side, 1650, 330, k.SideHigh, true, dark: .12f),
+            new PaperStand(k.Low, 1566, 420, k.LowHigh, dark: .06f), new PaperStand(k.Side, -50, 360, k.SideHigh, dark: .12f),
+            new PaperStand(k.Low, 62, 470, k.LowHigh, true, dark: .06f), new PaperStand(k.Gate, 1425, 141, 200),
+            new PaperStand(k.Left, -62, 652, k.LeftHigh * .8f, near: true, dark: .5f), new PaperStand(k.Right, 1668, 652, k.RightHigh * .8f, near: true, dark: .5f)
+        };
+
+        static PaperStand[] StarStands(Kit k) => new[]
+        {
+            new PaperStand(k.Tall, 1040, 92, k.TallHigh * .92f, dark: .26f), new PaperStand(k.Tall, 560, 92, k.TallHigh * .92f, true, dark: .26f),
+            new PaperStand(k.Slim, 1178, 78, k.SlimHigh, true, dark: .20f), new PaperStand(k.Slim, 422, 78, k.SlimHigh, dark: .20f),
+            new PaperStand(k.Low, 1276, 112, k.LowHigh, dark: .04f), new PaperStand(k.Low, 324, 112, k.LowHigh, true, dark: .04f),
+            new PaperStand(k.Tall, 1390, 84, k.TallHigh * .92f, true, dark: .26f), new PaperStand(k.Tall, 210, 84, k.TallHigh * .92f, dark: .26f),
+            new PaperStand(k.Slim, 988, -72, k.SlimHigh * .86f, dark: .30f), new PaperStand(k.Slim, 612, -72, k.SlimHigh * .86f, true, dark: .30f),
+            new PaperStand(k.Side, 1806, 330, k.SideHigh, true, dark: .08f), new PaperStand(k.Side, -206, 330, k.SideHigh, dark: .08f),
+            new PaperStand(k.Gate, 1650, 92, 196), new PaperStand(k.Gate, -50, 92, 196), new PaperStand(k.Gate, 800, -46, 238),
+            new PaperStand(k.Left, -206, 680, k.LeftHigh, near: true, dark: .46f), new PaperStand(k.Right, 1836, 706, k.RightHigh, near: true, dark: .5f)
+        };
+
+        /// <summary>What stands on a place's floor on this stage.</summary>
+        public static PaperStand[] StandsOf(PaperPlace p, FieldPlan plan)
+        {
+            var kit = kits[Mathf.Clamp(p.Style, 0, kits.Length - 1)];
+            return plan.Roads == 1 ? LaneStands(kit) : plan.Roads == 3 ? StarStands(kit) : Of(p).Stands;
+        }
+
         /// <summary>The look of a place in this view.</summary>
         public static FieldLook Of(PaperPlace p) => p.Style == 1 ? Fen : p.Style == 2 ? Storm : p.Style == 3 ? Frost : Wood;
 
@@ -147,17 +199,18 @@ namespace Drakepg
 
         static Vector4 Rgb(long hex) => (Vector4)Design.Hex(hex);
 
-        /// <summary>The middle of the cut, where the light is.</summary>
-        public static Vector2 Pit => Landing - new Vector2(0, Side * .7071f * Flat);
-
         /// <summary>Cut this place's sheets (nothing to do when they are the ones already lying there).</summary>
         public static Material Lay(PaperPlace p)
         {
             if (!Ready) return null;
             var look = Of(p);
             material.SetVector("_Rect", new Vector4(Area.x, Area.y, Area.width, Area.height));
-            material.SetVector("_Field", new Vector4(Landing.x, Landing.y, Side, Flat));
-            material.SetVector("_Way", new Vector4(Road, Corner, Round, Pool));
+            var plan = Plan;
+            material.SetVector("_Field", new Vector4(plan.Landing.x, plan.Landing.y, plan.Out, plan.Flat));
+            material.SetVector("_Way", new Vector4(plan.Road, plan.Corner, plan.Round, plan.Pool));
+            material.SetVector("_Plan", new Vector4(plan.Roads, plan.Gate, plan.FarGate, plan.Hot));
+            material.SetVector("_Oval", plan.Oval);
+            material.SetVector("_More", new Vector4(plan.Deep, plan.FarRoad, 0, 0));
             material.SetFloat("_Style", p.Style);
             material.SetFloat("_Seed", p.Seed);
             var deep = new Vector4[7];
@@ -182,10 +235,9 @@ namespace Drakepg
             var under = Rgb(look.Under);
             under.w = 1;
             material.SetVector("_Under", under);
-            PaperLight.Place(Pit, look.Reach, Flat, Design.Hex(look.Sun), look.Strength, look.Dusk);
-            // From the way along the road to the way up its far leg.
-            float up = Ends > 0 ? Ends - Side + Corner * (3 - Mathf.PI * .75f) : 0;
-            PaperLight.Dark(Landing, up, Shaded, Left);
+            PaperLight.Place(plan.Pit, look.Reach, plan.Flat, Design.Hex(look.Sun), look.Strength, look.Dusk);
+            PaperLight.Dark(plan.Landing, Ends > 0 ? plan.Up(Ends, 1) : 0, Shaded, Left,
+                new Vector4(plan.Roads, plan.Out - plan.Road * .5f, plan.Up(FarEnds, 2), plan.FarRoad * .5f));
             Shader.SetGlobalVector("_PaperFigure", new Vector4(look.Figure.r, look.Figure.g, look.Figure.b, 1));
             Bake(p.Style, p.Seed);
             return material;
@@ -196,7 +248,7 @@ namespace Drakepg
 
         static void Bake(int style, float seed)
         {
-            bool ready = bakedStyle == style && bakedSeed == seed && bakedEnds == Ends;
+            bool ready = bakedStyle == style && bakedSeed == seed && bakedEnds == Ends && bakedPlan == Plan;
             for (int i = 0; i < 3; i++)
             {
                 if (sheets[i] == null)
@@ -219,6 +271,7 @@ namespace Drakepg
                 bakedStyle = style;
                 bakedSeed = seed;
                 bakedEnds = Ends;
+                bakedPlan = Plan;
             }
             for (int i = 0; i < 3; i++) material.SetTexture(SheetIds[i], sheets[i]);
         }
@@ -242,41 +295,6 @@ namespace Drakepg
             quad.triangles = new[] { 0, 1, 2, 0, 2, 3 };
             quad.RecalculateBounds();
             return quad;
-        }
-
-        // --- The roads ---
-
-        /// <summary>One road's length from the landing's middle to the gate, in floor px.</summary>
-        public static float Long => 2 * Side - (4 - Mathf.PI) * Corner;
-
-        /// <summary>A spot on a road, in stage px: `s` floor px from the landing along its middle line, `across` floor px out from it
-        /// (under 0: toward the cut); `side` 1 the right road, -1 the left. Past the gate the way goes straight on up.</summary>
-        public static Vector2 At(float s, float across, int side)
-        {
-            float r = Corner, leg = Side - 2 * r, half = r * Mathf.PI / 4, quarter = half * 2;
-            Vector2 p, n;
-            if (s < 0) { p = Turn(new Vector2(r, r), r, -135, out n); p += n * -s; n = new Vector2(.7071f, -.7071f); }
-            else if (s < half) p = Turn(new Vector2(r, r), r, -135 + s / r * Mathf.Rad2Deg, out n);
-            else if (s < half + leg) { p = new Vector2(r + s - half, 0); n = new Vector2(0, -1); }
-            else if (s < half + leg + quarter) p = Turn(new Vector2(Side - r, r), r, -90 + (s - half - leg) / r * Mathf.Rad2Deg, out n);
-            else if (s < half + leg + quarter + leg) { p = new Vector2(Side, r + s - half - leg - quarter); n = new Vector2(1, 0); }
-            else
-            {
-                float on = s - (half + leg + quarter + leg), to = Mathf.Min(on, half);
-                p = Turn(new Vector2(Side - r, Side - r), r, to / r * Mathf.Rad2Deg, out n);
-                if (on > half) { p += n * (on - half); n = new Vector2(.7071f, -.7071f); }
-            }
-            p += n * across;
-            // From the square's own ways to the floor (x right, y toward the eye), then to the stage.
-            float x = (p.x - p.y) * .7071f, y = -(p.x + p.y) * .7071f;
-            return Landing + new Vector2(side < 0 ? -x : x, y * Flat);
-        }
-
-        static Vector2 Turn(Vector2 c, float r, float degrees, out Vector2 n)
-        {
-            float a = degrees * Mathf.Deg2Rad;
-            n = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
-            return c + n * r;
         }
 
         /// <summary>A picture of the floor alone, for the workshop (no game running): `view` is centre x, y and zoom.</summary>

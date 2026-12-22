@@ -25,7 +25,7 @@ namespace Drakepg
         {
             for (int f = 1; f <= Last; f++)
                 if (PlaceOf(tier, f) is PaperPlace p)
-                    foreach (var s in chosenView == FieldIndex ? PaperField.Of(p).Stands : p.Stands) if (Art.Has(s.Key)) Art.Preload(s.Key);
+                    foreach (var s in PlanOf(tier) is FieldPlan plan ? PaperField.StandsOf(p, plan) : p.Stands) if (Art.Has(s.Key)) Art.Preload(s.Key);
             // The row's blocks, closed and joined.
             if (!PaperLook)
                 for (int k = 0; k < Kinds; k++)
@@ -198,21 +198,27 @@ namespace Drakepg
         MeshFilter placeMesh;
         MeshRenderer placeFloor;
         Transform placeStands;
-        // Which floor lies there now: 0 none, 1 the round one, 2 the one seen from above at an angle.
-        int laid;
+        // Whose floor lies there now: the stage's seen from above at an angle, or null for the round one.
+        FieldPlan laid;
 
         /// <summary>The floor this view stands on, and what stands on that floor.</summary>
         void LayFloor()
         {
-            bool field = view is FieldView && PaperField.Ready;
-            PaperField.Ends = FieldView.LightEnds;
+            var on = PaperField.Ready ? view as FieldView : null;
+            bool field = on != null;
+            if (field)
+            {
+                PaperField.Use(on.Plan);
+                PaperField.Ends = on.LightEnds(1);
+                PaperField.FarEnds = on.Roads > 2 ? on.LightEnds(2) : 0;
+            }
             placeMesh.sharedMesh = field ? PaperField.Quad() : PaperFloor.Quad();
             placeFloor.sharedMaterial = field ? PaperField.Lay(place) : PaperFloor.Lay(place);
             for (int i = placeStands.childCount - 1; i >= 0; i--) Object.Destroy(placeStands.GetChild(i).gameObject);
             standing.Clear();
-            var stands = field ? PaperField.Of(place).Stands : place.Stands;
+            var stands = field ? PaperField.StandsOf(place, on.Plan) : place.Stands;
             for (int i = 0; i < stands.Length; i++) Stand(placeStands, stands[i], i);
-            laid = field ? 2 : 1;
+            laid = on?.Plan;
         }
 
         void Stand(Transform room, PaperStand s, int index)
@@ -235,7 +241,7 @@ namespace Drakepg
         {
             backdrop.localScale = Vector3.one;
             backdrop.position = Vector3.zero;
-            if (laid != (view is FieldView && PaperField.Ready ? 2 : 1)) LayFloor();
+            if (laid != (PaperField.Ready ? (view as FieldView)?.Plan : null)) LayFloor();
             StepPlace(0);
         }
 
@@ -246,10 +252,10 @@ namespace Drakepg
             cuts?.Step(dt);
             float zoom = view != null ? view.Live : .6f;
             float px = zoom * Mathf.Max(.2f, Screen.height / 720f);
-            if (laid == 2) PaperField.Zoom(px); else PaperFloor.Zoom(px);
+            if (laid != null) PaperField.Zoom(px); else PaperFloor.Zoom(px);
             // The far ones move a little less with the camera than the floor, the near ones more: a box with depth.
             var c = view != null ? view.Centre : new Vector2(800, 300);
-            float z = zoom / .6f - 1;
+            float z = view is FieldView ? view.Cam - 1 : zoom / .6f - 1;
             foreach (var s in standing)
             {
                 float k = s.Of.Near ? .38f : -.10f - .06f * Mathf.InverseLerp(120, -120, s.Of.Y);

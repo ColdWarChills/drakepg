@@ -44,7 +44,7 @@ namespace Drakepg
         /// </summary>
         internal static void RowOnScreen(out Vector2 feet, out Vector2[] masksAt, out float maskSide)
         {
-            StageView v = PaperLook ? new RingView() : new FieldView();
+            StageView v = PaperLook ? new RingView() : new FieldView(FieldPlan.Pair);
             Vector2 Screen(Vector2 p) => new Vector2(v.HudX(p.x), v.HudY(p.y));
             feet = Screen(v.Hero);
             masksAt = new[] { Screen(v.MaskHome(0)), Screen(v.MaskHome(1)), Screen(v.MaskHome(2)) };

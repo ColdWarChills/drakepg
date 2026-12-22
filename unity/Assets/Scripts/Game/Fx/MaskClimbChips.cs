@@ -402,14 +402,14 @@ namespace Drakepg
             }
         }
 
-        /// <summary>For the driver: which side of the row the monster whose hit lands next stands on (-1 left, 1 right, 0 none).</summary>
+        /// <summary>For the driver: which side of the row the monster whose hit lands next stands on (-1 left, 1 right or straight ahead, 0 none).</summary>
         public int AttackerSide
         {
             get
             {
                 var e = Run.Striker;
                 if (e == null || !e.Visible || view == null) return 0;
-                return view.TwoSided ? (e.Side < 0 ? -1 : 1) : FloorOf(e).x < view.Hero.x ? -1 : 1;
+                return view.TwoSided ? (Run.RoadOf(e) == 1 ? -1 : 1) : FloorOf(e).x < view.Hero.x ? -1 : 1;
             }
         }
 

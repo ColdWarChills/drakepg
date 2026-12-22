@@ -338,7 +338,7 @@ namespace Drakepg
         Foe hitFoe;
         readonly List<Foe> hitRoad = new List<Foe>();
         static readonly System.Comparison<Foe> BiggerFirst = (a, b) => a.Small != b.Small ? (a.Small ? 1 : -1) : a.X.CompareTo(b.X);
-        bool OnRoadOf(Foe a, Foe b) => a == null || !view.TwoSided || a.Side == b.Side;
+        bool OnRoadOf(Foe a, Foe b) => a == null || Run.RoadOf(a) == Run.RoadOf(b);
 
         /// <summary>Those the blow is for: in the light, on the road it fell on, the bigger ones first, at most so many.</summary>
         List<Foe> OnHitRoad(int most)

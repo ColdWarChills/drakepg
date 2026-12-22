@@ -62,6 +62,9 @@ namespace Drakepg
             public float Flash, MeterX, MeterY;
             // The bar's own height over the monster, and how far StackBars lifts it to clear the others (eased, no jump).
             public float BarY, BarLift, Slot;
+            // Whose bar gets the room (2 the next to strike, 1 at the masks or a danger, 0 the crowd), and how much of it shows.
+            public int First;
+            public float BarSeen = 1;
             // A charger's own mark (MaskClimbCharge.cs) and how far it has grown out of its feet.
             public ChargeMark Charge;
             public float MarkGrow;
@@ -702,7 +705,7 @@ namespace Drakepg
             // From above it comes out of the dark of the gate.
             // One that is on the road as the floor opens comes up softly, never all at once.
             a.In = Mathf.Min(1,a.In+dt*3);
-            float shown = view.Shown(x)*a.In;
+            float shown = view.Shown(x,spot)*a.In;
             if (shown != a.Shown) { a.Shown = shown; f.SetAlpha(shown); }
             StandCard(a,stand,shown);
             int face = view.Facing(x,spot);
@@ -791,20 +794,26 @@ namespace Drakepg
         const float BarStep = 28, FoeBarSpan = 98;
 
         /// <summary>
-        /// No two bars cross (2026-12-21): from the lowest on the screen up, a bar that would overlap one already placed
-        /// rises just above it; eased, so a bar never jumps.
+        /// No two bars cross (2026-12-21): a bar that would overlap one already placed rises just above it; eased, so a bar
+        /// never jumps. Those at the masks are placed first, then the crowd from the lowest on the screen up; there a bar that
+        /// finds no room by its own monster stays away (2026-12-22): a ladder of bars up the road said nothing about anyone.
         /// </summary>
         void StackBars(float dt)
         {
             barOrder.Clear();
             foreach (var p in actors)
             {
-                if (p.Key.Small) continue;
-                if (p.Key.Hp > 0 && p.Key.Visible) barOrder.Add(p.Value);
+                var e = p.Key;
+                var a = p.Value;
+                if (e.Small) continue;
+                a.First = e == strikerShown ? 2 : e.Boss || e.Elite || e.Rushing || e.Airborne || e.Place >= 0 ? 1 : 0;
+                // Room is only for what there is to read.
+                if (e.Hp > 0 && e.Visible && (a.BarOn > 0 || a.First > 0 || a.Chip.Shown > 0)) { barOrder.Add(a); continue; }
                 // Still past the edge: its bar goes with it, off the screen (never left at the corner).
-                else p.Value.Meter.style.translate = new Translate(p.Value.MeterX,p.Value.MeterY = p.Value.BarY);
+                a.Meter.style.translate = new Translate(a.MeterX,a.MeterY = a.BarY);
+                a.BarLift = 0;
             }
-            barOrder.Sort((u,v) => v.BarY.CompareTo(u.BarY));
+            barOrder.Sort((u,v) => u.First != v.First ? v.First-u.First : v.BarY.CompareTo(u.BarY));
             stacked.Clear();
             foreach (var a in barOrder)
             {
@@ -816,12 +825,14 @@ namespace Drakepg
                         if (Mathf.Abs(o.MeterX-a.MeterX) < FoeBarSpan && y > o.Slot-BarStep && y < o.Slot+BarStep)
                         { y = o.Slot-BarStep; moved = true; }
                 }
-                a.Slot = y;
-                float lift = a.BarY-y;
+                bool room = a.First > 0 || a.BarY-y < BarStep*1.2f;
+                if (room) { a.Slot = y; stacked.Add(a); }
+                float seen = Mathf.MoveTowards(a.BarSeen,room ? 1 : 0,dt*7);
+                if (seen != a.BarSeen) a.Meter.style.opacity = a.BarSeen = seen;
+                float lift = room ? a.BarY-y : 0;
                 if (dt > 0) a.BarLift += (lift-a.BarLift)*Mathf.Min(1,dt*12);
                 a.MeterY = a.BarY-a.BarLift;
                 a.Meter.style.translate = new Translate(a.MeterX,a.MeterY);
-                stacked.Add(a);
             }
         }
 

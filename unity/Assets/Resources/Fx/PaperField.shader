@@ -1,9 +1,9 @@
 // The climb's paper field (Game/Fx/PaperField.cs, 2026-12-22, his "maybe even an isometric view"): the fight seen from above
-// at an angle. Two roads come down from the far top, round a deep cut with the light in it, and meet at the landing where
-// the masks hang. Everything is cut sheets lying on each other: every sheet is a shape of its own on the floor, lifted
-// by its height, so its cut side shows wherever it faces the eye.
+// at an angle. One road, two or three (Game/Fx/FieldPlan.cs) come from far gates, round a deep cut with the light in it, to
+// the landing where the masks hang. Everything is cut sheets lying on each other: every sheet is a shape of its own on
+// the floor, lifted by its height, so its cut side shows wherever it faces the eye.
 //   Pass 0 (Bake): once a floor, three textures in floor space (stage px): for each of the ten sheets how far the nearest
-//   edge is, in stage px (over 0: card, under 0: none), and the same for the slots cut along the roads.
+//   edge is, in stage px (over 0: card, under 0: none), the same for the slots cut along the roads, and where the cut is.
 //   Pass 1 (Draw): each pixel goes down through the sheets from the highest until one is there: its face, its cut side,
 //   or the dark between it and the next. Light, waves and what spells do come from PaperLight.cginc.
 // No grain; every edge is soft by one pixel's own size.
@@ -26,8 +26,13 @@ Shader "Drakepg/PaperField"
         CGINCLUDE
         #include "UnityCG.cginc"
         float4 _Rect;        // the part of the stage baked: x0, y0, w, h
-        float4 _Field;       // the masks' floor x, y; the side of the square the roads run round; how flat the floor lies
+        float4 _Field;       // the masks' floor x, y; the side of the square the roads run round (one or three roads: how far
+                             // out the road turns away); how flat the floor lies
         float4 _Way;         // road width, corner radius, landing radius, how bright the landing is
+        float4 _Plan;        // how many roads; one or three: how far behind the gates stand, round the bend and straight ahead;
+                             // how wide the light burns at the bottom
+        float4 _Oval;        // one or three: the cut behind the front road, its middle and half its sizes
+        float4 _More;        // how deep that cut goes (1: as the square one); how wide the road straight ahead is
         float _Style, _Seed;
 
         #define SHEETS 10
@@ -69,6 +74,38 @@ Shader "Drakepg/PaperField"
             faces = -(n.x + n.y) * .70710678;
             return l + min(max(q.x, q.y), 0) - r;
         }
+
+        // --- One road or three: along the front, round a bend and straight away to a gate; three: the same on the other side,
+        // and one straight ahead from the landing. ---
+        #define SQUARE (_Plan.x > 1.5 && _Plan.x < 2.5)
+        #define THREE (_Plan.x > 2.5)
+
+        float Fold(float2 f) { return THREE ? abs(f.x) : f.x; }
+
+        // How far out past the middle line of the front road (under 0: behind it, where the cut is).
+        float Bend(float2 f)
+        {
+            float2 p = float2(Fold(f) - _Field.z, f.y) + _Way.y;
+            return length(max(p, 0)) + min(max(p.x, p.y), 0) - _Way.y;
+        }
+
+        // How far from the edge of the nearest road (under 0: on it).
+        float Beside(float2 f)
+        {
+            float r = _Way.y, x = Fold(f);
+            float2 p = float2(x - _Field.z, f.y) + r;
+            float d = min(length(float2(x - clamp(x, 0, _Field.z - r), f.y)), length(float2(x - _Field.z, f.y - clamp(f.y, -_Plan.y, -r))));
+            if (p.x > 0 && p.y > 0) d = min(d, abs(length(p) - r));
+            d -= _Way.x * .5;
+            if (THREE) d = min(d, length(float2(f.x, f.y - clamp(f.y, -_Plan.z, 0))) - _More.y * .5);
+            return d;
+        }
+
+        // How far inside the oval the cut lies in.
+        float Oval(float2 f) { return (1 - length((float2(Fold(f), f.y) - _Oval.xy) / _Oval.zw)) * min(_Oval.z, _Oval.w); }
+
+        // How far into the cut (under 0: not in it): behind the front road, inside the oval, off every road; no sharp corners.
+        float Hollow(float2 f, float beside) { return smin(min(beside, -Bend(f) - _Way.x * .5), Oval(f), 150); }
         ENDCG
 
         Pass
@@ -80,7 +117,8 @@ Shader "Drakepg/PaperField"
             #pragma fragment bake
             #pragma target 4.0
             float _Which;
-            float4 _PaperOut;    // where the light ends (PaperLight.cginc); w: how far up both roads, 0 nowhere
+            float4 _PaperOut;    // where the light ends (PaperLight.cginc); w: how far up the roads, 0 nowhere
+            float4 _PaperWays;   // z: how far up the road straight ahead
 
             float2 rot(float2 p, float a) { float s = sin(a), c = cos(a); return float2(c * p.x - s * p.y, s * p.x + c * p.y); }
             float slow2(float2 p) { return .62 * (vnoise(p) - .5) + .3 * (vnoise(rot(p, .73) * 2.03 + 11.7) - .5); }
@@ -103,7 +141,10 @@ Shader "Drakepg/PaperField"
                 {
                     // Wood: long hand-cut waves; every other sheet with round lobes and a nick between them.
                     float lobes = fmod(k, 2) < .5 ? 1 : 0;
-                    float t = f.x / 118 + f.y / 164 + slow2(f / 240 + s + 5) * 1.5 + k * .37;
+                    float t = f.x / 118 + f.y / 164;
+                    // Round an oval cut the lobes go round it: along an edge they would tear it into long thin slivers.
+                    if (!SQUARE) t = atan2((f.y - _Oval.y) / _Oval.w, (Fold(f) - _Oval.x) / _Oval.z) * 4.7746483;
+                    t += slow2(f / 240 + s + 5) * 1.5 + k * .37;
                     float lobe = sqrt(saturate(1 - pow(abs(frac(t) * 2 - 1), 2.2)));
                     return slow + slow2(f / 110 + s + 17) * 20 + lobes * (lobe - .7) * 26;
                 }
@@ -116,9 +157,40 @@ Shader "Drakepg/PaperField"
             static const float Drop[7] = { 0, 610, 470, 340, 222, 112, 14 };       // how far out in front
             static const float Hill[11] = { 0, 0, 0, 0, 0, 0, 0, 16, 128, 262, 420 }; // where sheets 7 to 10 begin behind
 
+            static const float Rim[11] = { 0, 0, 0, 0, 0, 0, 0, -30, 92, 214, 362 }; // and behind an oval cut
+
+            // The way off the roads points here: 1 toward the eye, 0 to the side, -1 away.
+            float Faces(float2 f)
+            {
+                float r = _Way.y, x = Fold(f);
+                float2 p = float2(x - _Field.z, f.y) + r, l = f - float2(0, 6), n;
+                if (p.y > 0) n = p.x > 0 ? (length(p) < r ? -p : p) : float2(0, f.y);   // along the front, and round the bend
+                else n = float2(x - _Field.z, min(f.y + _Plan.y, 0));                   // beside the road away, and behind its gate
+                // Round the landing: from its middle.
+                return lerp(l.y / max(1, length(l)), n.y / max(1, length(n)), smoothstep(-90, 90, length(l) - _Way.z - Beside(f)));
+            }
+
+            // Sheet k where there is one road, or three.
+            float SheetBent(float2 f, int k)
+            {
+                float land = length(f - float2(0, 6)) - _Way.z, beside = Beside(f), own = Cut(f, k), e = Bend(f);
+                float past = smin(beside, land, 120), faces = Faces(f), round_ = max(past, 0) + _Way.z;
+                if (k > ROAD)
+                {
+                    // Hills stand on the far side of everything: beside and behind the roads, but never in front, and past the cut.
+                    float side = max((.30 - (k - 7) * .13 - faces) * round_ + own * .8, -e - 20);
+                    float back = max(-Oval(f) - Rim[k] + own * .6, e - 20);
+                    return min(past - Hill[k] + own * lerp(.55, 1, saturate((k - 7) / 2.0)), min(side, back));
+                }
+                float inside = Deep[k] * _More.x - Hollow(f, smin(beside, land, 90)) + own * (k == ROAD ? .16 : .62);
+                float outside = max(Drop[k] - past + own * (k == ROAD ? .2 : 1), max((.02 - faces) * round_, -e - 20));
+                return min(inside, outside);
+            }
+
             // Sheet k at a floor spot: over 0 inside the card, in floor px (not yet a true distance).
             float Sheet(float2 f, int k)
             {
+                if (!SQUARE) return SheetBent(f, k);
                 float faces, e = Off(Ways(f), faces);
                 float land = length(f - float2(0, 6)) - _Way.z;
                 float cut = smin(-e - _Way.x * .5, land, 90);           // into the cut
@@ -154,9 +226,38 @@ Shader "Drakepg/PaperField"
                 return (abs(m.x) * (even > 0 ? .42 : 1) + abs(m.y) - 11) * .8;
             }
 
+            // The same slots where there is one road, or three: along the straight parts of each.
+            float SlotBent(float2 f)
+            {
+                float r = _Way.y, x = Fold(f);
+                // How far along this road, across it, where its slots begin and stop, and where its light ends.
+                float along, across, lo, hi, end;
+                float wide = _Way.x;
+                if (THREE && abs(f.x) < _More.y * .5 + 40 && f.y < 0) { along = -f.y; across = f.x; lo = _Way.z + 60; hi = _Plan.z - 70; end = _PaperWays.z; wide = _More.y; }
+                else if (f.y > -_Way.x && x < _Field.z - r + 20) { along = x; across = f.y; lo = _Way.z + 60; hi = _Field.z - r - 6; end = -9999; }
+                else if (x > _Field.z - _Way.x && f.y < -r + 20) { along = -f.y; across = x - _Field.z; lo = r + 6; hi = _Plan.y - 70; end = _PaperOut.w; }
+                else return -26;
+                float period = _Style < .5 ? 92 : _Style < 1.5 ? 74 : _Style < 2.5 ? 86 : 78, cell = floor(along / period), d = 400, in_ = wide * .5 - 25;
+                [unroll] for (int i = -1; i <= 1; i++)
+                {
+                    float c = cell + i, at = (c + .5) * period;
+                    if (at - 30 < lo || at + 30 > hi || (_PaperOut.w > 0 && abs(at - end) < 64)) continue;
+                    d = min(d, OneSlot(float2(along - at, abs(across) - in_), fmod(abs(c), 2) < .5 ? 1 : -1));
+                }
+                if (_PaperOut.w > 0 && end > 0)
+                {
+                    float2 o = float2(across, along - end);
+                    float gap = (wide - 34) / 3;
+                    o.x -= clamp(round(o.x / gap), -1, 1) * gap;
+                    d = min(d, length(max(abs(o) - float2(gap * .5 - 11, 1.5), 0)) - 4);
+                }
+                return max(-d, -26);
+            }
+
             // The slots along both edges of the roads: the light under the floor shows through them. Over 0: in a slot.
             float Slot(float2 f)
             {
+                if (!SQUARE) return SlotBent(f);
                 float2 w = Ways(f), p = w - _Field.z * .5;
                 bool steep = abs(p.x) > abs(p.y);
                 float across = (steep ? abs(p.x) : abs(p.y)) - _Field.z * .5, along = steep ? p.y : p.x, in_ = _Way.x * .5 - 25;
@@ -186,25 +287,47 @@ Shader "Drakepg/PaperField"
                 return max(-d, -26);
             }
 
-            float Any(float2 p, int k) { float2 f = OnFloor(p); return k > SHEETS ? Slot(f) : Sheet(f, k); }
-
-            // A true distance in stage px near the edge: the value over its own slope.
-            float Far(float2 p, int k)
+            // How far over the cut, in floor px (the last channel; under 0: beside it).
+            float Over(float2 f)
             {
-                float v = Any(p, k), e = .75;
-                float2 g = float2(Any(p + float2(e, 0), k) - Any(p - float2(e, 0), k), Any(p + float2(0, e), k) - Any(p - float2(0, e), k)) / (2 * e);
-                float s = length(g), d = v / max(s, .35);
-                // Where a sheet is only pushed out of the way its value climbs like a wall: near its edge that is the way
-                // to the edge, farther off there is no edge at all.
-                d = lerp(d, v / 2.5, smoothstep(2, 10, abs(d)) * smoothstep(3.5, 7, s));
-                return clamp(d, -90, 90);
+                float faces;
+                return SQUARE ? -Off(Ways(f), faces) - _Way.x * .5 : Hollow(f, min(Beside(f), length(f - float2(0, 6)) - _Way.z));
             }
 
+            float Any(float2 p, int k) { float2 f = OnFloor(p); return k > SHEETS ? Slot(f) : Sheet(f, k); }
+
+            // For each of this texture's four a true distance in stage px near the edge: the value over its own slope. Loops, not
+            // twenty copies of all of it: those took the compiler minutes.
             float4 bake(v2f_img i) : SV_Target
             {
                 float2 p = float2(_Rect.x + i.uv.x * _Rect.z, _Rect.y + (1 - i.uv.y) * _Rect.w);
-                int k = (int)_Which * 4 + 1;
-                return float4(Far(p, k), Far(p, k + 1), Far(p, k + 2), k + 3 > SHEETS + 1 ? 0 : Far(p, k + 3));
+                int first = (int)_Which * 4 + 1;
+                float4 far = 0;
+                [loop] for (int c = 0; c < 4; c++)
+                {
+                    int k = first + c;
+                    float d;
+                    if (k > SHEETS + 1) d = Over(OnFloor(p));
+                    else
+                    {
+                        float v = 0;
+                        float2 g = 0;
+                        [loop] for (int n = 0; n < 5; n++)
+                        {
+                            float2 way = n == 0 ? float2(0, 0) : n < 3 ? float2(n == 1 ? 1 : -1, 0) : float2(0, n == 3 ? 1 : -1);
+                            float a = Any(p + way * .75, k);
+                            if (n == 0) v = a;
+                            g += way * a / 1.5;
+                        }
+                        float s = length(g);
+                        d = v / max(s, .35);
+                        // Where a sheet is only pushed out of the way its value climbs like a wall: near its edge that is the way
+                        // to the edge, farther off there is no edge at all.
+                        d = lerp(d, v / 2.5, smoothstep(2, 10, abs(d)) * smoothstep(3.5, 7, s));
+                    }
+                    far += clamp(d, -90, 90) * float4(c == 0, c == 1, c == 2, c == 3);
+                }
+                return far;
             }
         ENDCG
         }
@@ -218,7 +341,7 @@ Shader "Drakepg/PaperField"
             #pragma target 4.0
             #include "PaperLight.cginc"
 
-            sampler2D _SheetsA, _SheetsB, _SheetsC;     // sheets 1 to 4, 5 to 8, 9, 10 and the slots
+            sampler2D _SheetsA, _SheetsB, _SheetsC;     // sheets 1 to 4, 5 to 8, 9, 10, the slots and how far over the cut
             float _Zoom;                                // screen px per stage px
             float4 _Deep[7], _Drop[7], _Hill[11];       // colours: in the cut, out in front, behind; [6] the road
             float _Lift[11];                            // how high each sheet lies over the road, in stage px
@@ -269,9 +392,7 @@ Shader "Drakepg/PaperField"
             Lit LightAt(float2 p)
             {
                 Lit l;
-                float faces;
-                float2 w = Ways(OnFloor(p));
-                l.cut = -Off(w, faces) - _Way.x * .5;              // over 0: over the cut
+                l.cut = tex2Dlod(_SheetsC, Uv(p)).w;               // over 0: over the cut
                 l.fall = PaperFall(p);
                 float2 pool = (p - _Field.xy) / float2(1, _Field.w) / (_Way.z * 1.7);
                 l.sun = _PaperSun.rgb * (_PaperSun.w * max(l.fall, _Way.w * exp(-dot(pool, pool))));
@@ -305,7 +426,7 @@ Shader "Drakepg/PaperField"
             float3 Bottom(float2 p)
             {
                 float2 f = (p - _PaperMid.xy + float2(0, _Lift[0])) / float2(1, _Field.w);
-                float r = saturate(length(f) / 360);
+                float r = saturate(length(f) / _Plan.w);
                 float3 hot = lerp(_Under.rgb, 1, .62), rim = _Under.rgb * lerp(_Deep[1].rgb, 1, .35);
                 return lerp(hot * 1.16, rim * 1.0, smoothstep(.05, 1, r)) * _Under.a;
             }
@@ -400,8 +521,8 @@ Shader "Drakepg/PaperField"
                     col += left * ground;
                 }
                 // The light hangs in the air over the cut.
-                float2 a = (p - _PaperMid.xy - float2(0, 40)) / float2(1, .62);
-                col += _Under.rgb * _PaperSun.rgb * .10 * exp(-dot(a, a) / (330.0 * 330.0));
+                float2 a = (p - _PaperMid.xy - float2(0, 40)) / float2(1, .62) / (_Plan.w * .917);
+                col += _Under.rgb * _PaperSun.rgb * .10 * exp(-dot(a, a));
                 return saturate(Shoulder(col));
             }
 

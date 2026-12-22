@@ -24,6 +24,8 @@ namespace Drakepg.Rules
         // Which mask a road comes at first, then the next ones as they break: places in the row (worn[0] on the right).
         static readonly int[][] RowFrom = { new[] { 0, 1, 2 }, new[] { 2, 1, 0 }, new[] { 1, 0, 2 } };
 
+        /// <summary>The places in the row a road comes at, the first one first.</summary>
+        public static System.Collections.Generic.IReadOnlyList<int> From(int road) => RowFrom[road];
         /// <summary>The place in the row a road comes at while every mask stands.</summary>
         public static int MetFirst(int road) => RowFrom[road][0];
 

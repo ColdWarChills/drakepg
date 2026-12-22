@@ -264,7 +264,7 @@ namespace Drakepg
             if (stampLow)
             {
                 // Just under his feet: the band from there to the row is open.
-                float cy = field ? HudY(PaperField.Pit.y)-14 : Mathf.Clamp(HudY(view.Hero.y)+30,300,470);
+                float cy = field ? HudY(((FieldView)view).Plan.Words)-14 : Mathf.Clamp(HudY(view.Hero.y)+30,300,470);
                 top = cy-mainH*.5f;
                 subTop = cy+mainH*.5f-6;
                 subSize = 15;
