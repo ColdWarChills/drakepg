@@ -224,7 +224,7 @@ namespace Drakepg
             if (goesOn)
             {
                 // The run he left at a boss: on from there, with the masks and cards it has.
-                onRoot = PaperUi.Button(Root, Door.center.x, 384, "Climb on", ClimbOn, 164, 46, 24, inkNow.Accent, inkNow.Ink, false);
+                onRoot = PaperUi.Button(Root, Door.center.x, 377, "Climb on", ClimbOn, 164, 40, 22, inkNow.Accent, inkNow.Ink, false);
                 onRoot.name = "room-climb-on";
             }
             Click(plaqueRoot, Climb);

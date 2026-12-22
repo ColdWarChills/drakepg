@@ -47,6 +47,12 @@ mon_climb_vent_wyrmling
 mon_climb_gust_sprite
 mon_climb_rime_acolyte
 mon_climb_frostbinder
+mon_climb_mire_toad_2      # climb 2's own toad and wisp
+mon_climb_spark_wisp_2
+
+# The doors of the climb's run screen
+ui_climb_door
+ui_climb_door_hard
 
 # The same monsters' own pictures: drawn in a climb with no setup (tier 0, the benchmark and the payoff check) and
 # the fallback when a painted one is missing. The last eleven were never asked in the recorded Plays (floors 17-30 have

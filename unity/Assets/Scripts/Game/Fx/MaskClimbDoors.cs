@@ -90,6 +90,8 @@ namespace Drakepg
                     Ui.Size(picture, W, H);
                     picture.style.backgroundImage = new StyleBackground(Art.Get(key));
                     picture.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
+                    // The two pictures are not equally tall: both stand on the same ground.
+                    picture.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Bottom);
                     box.Add(picture);
                 }
                 else picture = new DoorShape(box, W, H, door.Hard ? Design.Hex(0xc2412f) : Tone.Accent, ink);

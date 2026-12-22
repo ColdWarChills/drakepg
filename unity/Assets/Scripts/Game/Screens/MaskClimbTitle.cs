@@ -48,6 +48,7 @@ namespace Drakepg
             name.style.unityTextOutlineWidth = .08f;
             name.style.opacity = 0;
             row = new ClimbRowDemo(Root, 742, 596);
+            row.style.opacity = 0;
             // A run that has felled a boss waits here: its button first, the masks room under it.
             goesOn = ClimbStore.RunGoesOn;
             float y = 462;
@@ -117,6 +118,8 @@ namespace Drakepg
         {
             clock += dt;
             StepSheet(dt);
+            // Its blocks lie in one heap until its first step: shown from then on.
+            row.style.opacity = Mathf.Clamp01((clock - .95f) / .35f);
             if (clock > .9f) row.Step(dt);
             // The name comes in as the paint does, then the masks one after another.
             float shown = Mathf.Clamp01((clock - .45f) / .6f);

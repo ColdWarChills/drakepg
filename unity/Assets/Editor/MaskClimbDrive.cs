@@ -1887,7 +1887,8 @@ namespace Drakepg.EditorTools
                     if (c.Chain>0) { if (++chainFrames==20) Save("chain_"+c.Chain); if (chainFrames<24) continue; }
                     else chainFrames=0;
                     if (c.BossFoe!=null && c.BossFoe.Visible && c.BossFoe.X<700) Save("boss_"+c.Tier);
-                    if (c.Floor==3 && c.Wave==2) Save($"fight_{c.Tier}_3");
+                    int near=0; foreach (var e in c.Pack) if (e.Visible && e.X<900) near++;
+                    if (near>=3) Save($"fight_{c.Tier}_{c.Floor}_{c.Wave}");
                     // A charge at the masks: thrown back with a group most of the time, as a player who watches does.
                     var rush=c.Charger;
                     if (rush!=null && rush.Rushing && !rush.Aimed && rush.Winding>0 && rush.InReach && s.TakesBlocks && turned!=rush)
