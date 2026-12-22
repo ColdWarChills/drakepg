@@ -1797,15 +1797,15 @@ namespace Drakepg.EditorTools
         /// climbs are won; then the end panel. `hand` 0 mashes, 1 waits for good pieces, 2 plans. `help` over 1 makes every
         /// monster that much weaker (a sure way through every screen). Stills by name in `folder`. Leaves on the title.
         /// </summary>
-        public static string FullRun(string folder, int hand = 1, int acts = 4, float help = 1, int seed = 77)
+        public static string FullRun(string folder, int hand = 1, int acts = 4, float help = 1, int seed = 77, int tier = 1)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
             Directory.CreateDirectory(folder);
-            GameRoot.I.StartCoroutine(FullRunLoop(folder, (ClimbRunBot.Hand)hand, acts, help, seed));
+            GameRoot.I.StartCoroutine(FullRunLoop(folder, (ClimbRunBot.Hand)hand, acts, help, seed, tier));
             return Status;
         }
 
-        static IEnumerator FullRunLoop(string folder, ClimbRunBot.Hand hand, int acts, float help, int seed)
+        static IEnumerator FullRunLoop(string folder, ClimbRunBot.Hand hand, int acts, float help, int seed, int tier)
         {
             active=true;
             Status="Full run: running";
@@ -1824,10 +1824,13 @@ namespace Drakepg.EditorTools
                 Time.captureFramerate=60;
                 if (File.Exists(file)) File.Delete(file);
                 ClimbStore.Use(file);
-                GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(seed,ClimbStore.Lessoned(ClimbStore.LastSetup))),0);
+                // `tier` over 1 begins at that climb (every climb opened on the test file), to see the late screens sooner.
+                if (tier>1) ClimbStore.Progress.UnlockAll();
+                GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(seed,ClimbStore.Lessoned(tier>1 ? ClimbStore.Progress.Setup(tier,new[] { 0,1,2 }) : ClimbStore.LastSetup))),0);
                 yield return Frames(20);
                 float next=0;
                 int won=0, wait=0, chainFrames=0;
+                MaskClimb.Foe turned=null;
                 MaskClimb known=null;
                 var helped=new HashSet<MaskClimb.Foe>();
                 for (int tick=0;tick<60*60*14;tick++)
@@ -1849,7 +1852,7 @@ namespace Drakepg.EditorTools
                     {
                         if (!s.EndUp || ++wait<100) continue;
                         Save((c.State==MaskClimb.Phase.Won ? "won_" : "lost_")+c.Tier+(taken.Contains("won_"+c.Tier) ? "_ending" : ""));
-                        if (c.State==MaskClimb.Phase.Lost || won>=acts) { log.Append($"{c.State} on climb {c.Tier} floor {c.Floor}, chain {c.RunChain}, felled {c.RunFelled}, {c.RunTime:0} s; "); break; }
+                        if (c.State==MaskClimb.Phase.Lost || won>=acts) { log.Append($"{c.State} on climb {c.Tier} floor {c.Floor}, chain {c.RunChain}, felled {c.RunFelled}, {c.RunTime:0} s, casts {string.Join("/",c.Casts)}, broken {string.Join(" ",c.Breaks.ConvertAll(b => $"f{b.Floor}w{b.Wave} mask {b.Mask} by {b.Source}{(b.Charge ? " charge" : "")}"))}; "); break; }
                         wait=0;
                         press.Invoke(s,null);
                         if (!(GameRoot.I.Screen is MaskClimbScreen) || !s.SpoilsShown)
@@ -1864,9 +1867,11 @@ namespace Drakepg.EditorTools
                     }
                     if (c.State==MaskClimb.Phase.Choosing)
                     {
+                        // The climb's clock starts again on every floor.
+                        next=0;
                         if (!s.Cards || ++wait<45) continue;
                         wait=0;
-                        if (s.DoorsUp) { Save("doors_"+c.Tier+"_"+c.Floor); s.Pick(rng.Next(2)); }
+                        if (s.DoorsUp) { log.Append($"[f{c.Floor} health {c.Health} at {c.ClimbTime:0} s] "); Save("doors_"+c.Tier+"_"+c.Floor); s.Pick(rng.Next(2)); }
                         else
                         {
                             Save("cards_"+c.Tier+"_"+c.Floor);
@@ -1883,6 +1888,14 @@ namespace Drakepg.EditorTools
                     else chainFrames=0;
                     if (c.BossFoe!=null && c.BossFoe.Visible && c.BossFoe.X<700) Save("boss_"+c.Tier);
                     if (c.Floor==3 && c.Wave==2) Save($"fight_{c.Tier}_3");
+                    // A charge at the masks: thrown back with a group most of the time, as a player who watches does.
+                    var rush=c.Charger;
+                    if (rush!=null && rush.Rushing && !rush.Aimed && rush.Winding>0 && rush.InReach && s.TakesBlocks && turned!=rush)
+                    {
+                        turned=rush;
+                        int g=ClimbRunBot.NextCast(c,ClimbRunBot.Hand.Masher);
+                        if (rng.Next(3)>0 && g>=0 && c.Span(g)>=c.SmashSize) { s.Play(g); next=c.Time+.6f; continue; }
+                    }
                     if (c.Time<next || !s.TakesBlocks) continue;
                     int slot=ClimbRunBot.NextCast(c,hand);
                     if (slot<0) continue;

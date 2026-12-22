@@ -216,13 +216,14 @@ namespace Drakepg
             float flareX = 139+Pitch*(start+.5f*(size-1))+43+.5f*(offsetX[start]+offsetX[start+size-1]);
             // Who the shot goes for, read before the rules resolve it (a kill moves the lead on to the next monster).
             castAt = size>=Run.SmashSize && rush?.InReach==true ? rush : Run.Attacker;
+            int stayed = Run.Row.Count-blocks;
             if (!Run.Play(slot)) return;
             if (ClimbFrameLog.Running) ClimbFrameLog.Saw(size == 1 ? "cast1" : size == 2 ? "cast2" : "cast3");
             // Four or five blocks (a row card) sound, look and teach as a triple does.
             size = Math.Min(3,size);
             if (linked) Learn(ClimbLesson.Chain);
             LessonCast(kind,size);
-            CloseRow(start,blocks,joined,kind);
+            CloseRow(start,blocks,stayed,joined,kind);
             // The gap closed: the pieces on both sides joined.
             if (joined) Sfx.Once("join");
             shownCount = -1;
@@ -246,7 +247,7 @@ namespace Drakepg
 
         static void Show(VisualElement e, bool on) => e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
 
-        void CloseRow(int start,int count,bool joined,int kind)
+        void CloseRow(int start,int count,int stayed,bool joined,int kind)
         {
             if (joinRight>=0) JoinMarks(1,0);
             joinRight=joined ? start : -1;
@@ -255,7 +256,8 @@ namespace Drakepg
             arriving=0;
             // Retarget from the current positions, including any previous move still in flight.
             for (int i=0;i<Run.Row.Count;i++)
-                fromX[i]=i<start ? offsetX[i] : offsetX[i+count]+Pitch*count;
+                // Past the ones that stayed: a block a row card put back at once comes in from the right.
+                fromX[i]=i<start ? offsetX[i] : i<stayed ? offsetX[i+count]+Pitch*count : Pitch*1.1f;
             for (int i=Run.Row.Count;i<Slots;i++) fromX[i]=offsetX[i]=0;
             slideDuration=.099f+count*.019f;
             // Only a hand reaching the right edge needs to hurry to make room for a draw.
@@ -551,7 +553,7 @@ namespace Drakepg
         }
 
         /// <summary>Drivers: take that mask's next level (its card when it is offered).</summary>
-        public void Choose(int kind) { int broken = BrokenWorn(); Picked(InputEnabled && !paused && overlay != null && Run.Choose(kind),broken); }
+        public void Choose(int kind) { if (Run.Doors.Count > 0) { Pick(0); return; } int broken = BrokenWorn(); Picked(InputEnabled && !paused && overlay != null && Run.Choose(kind),broken); }
 
         /// <summary>A click or key on upgrade card `index` (0 to 2).</summary>
         public void Pick(int index)

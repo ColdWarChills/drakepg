@@ -84,7 +84,14 @@ namespace Drakepg
             while (row.Count < Full)
             {
                 int c = row.Count;
-                int kind = c > 1 && random.Next(3) > 0 ? row[c - 2].Kind : random.Next(3);
+                int kind = random.Next(3);
+                if (c > 1)
+                {
+                    // Behind one that stands alone comes its left neighbour's kind (a gap to close); never four of a kind.
+                    bool alone = row[c - 1].Kind != row[c - 2].Kind;
+                    if (alone && random.Next(4) > 0) kind = row[c - 2].Kind;
+                    else if (!alone && kind == row[c - 1].Kind) kind = (kind + 1 + random.Next(2)) % 3;
+                }
                 Add(kind, Mathf.Max(Pitch * (c + 1.5f), row[c - 1].X + Pitch * 1.2f));
             }
             pop = 1;

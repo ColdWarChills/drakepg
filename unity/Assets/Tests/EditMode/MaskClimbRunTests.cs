@@ -174,5 +174,47 @@ namespace Drakepg.Tests
             Assert.IsTrue(p.Found(RowCard.Gold));
             Assert.AreEqual(0, p.Setup(1, setup.Worn).Locked & 1 << (int)RowCard.Gold);
         }
+
+        [Test]
+        public void TheHardWayToTheBossGivesTwoOfItsSpoils()
+        {
+            int seen = 0;
+            for (int seed = 1; seed <= 30 && seen < 3; seed++)
+            {
+                var c = new MaskClimb(seed, Begin(2));
+                for (int f = 1; f < Last; f++)
+                {
+                    ClearFloor(c);
+                    if (f < Last - 1) { GoUp(c); continue; }
+                    for (int i = 0; i < 9 && c.Doors.Count == 0; i++) Assert.IsTrue(Enumerable.Range(0, c.Offer.Count).Any(k => c.Pick(k)));
+                    bool two = c.Doors[1].Prize == DoorPrize.RowCard;
+                    // Never a second card that nobody would get to pick.
+                    Assert.IsFalse(c.Doors.Any(d => d.Prize == DoorPrize.Card));
+                    Assert.IsTrue(c.PickDoor(1));
+                    ClearFloor(c);
+                    Assert.AreEqual(Phase.Won, c.State);
+                    Assert.IsTrue(c.DealSpoils());
+                    Assert.AreEqual(two ? 2 : 1, c.SpoilPicks);
+                    Assert.IsTrue(c.TakeSpoil(0));
+                    Assert.IsFalse(c.TakeSpoil(0));
+                    Assert.AreEqual(two, c.TakeSpoil(1));
+                    Assert.IsFalse(c.SpoilsUp);
+                    if (two) seen++;
+                }
+            }
+            Assert.AreEqual(3, seen);
+        }
+
+        [Test]
+        public void ARefilledBlockComesBackAtOnceBehindTheOnesThatStayed()
+        {
+            var c = new MaskClimb(5, Begin(1, (RowCard.Refill, 1)));
+            c.Play(2);
+            int before = c.Row.Count, size = c.Span(0);
+            Assert.AreEqual(1, c.LinksOf(0, size));
+            Assert.IsTrue(c.Play(0));
+            // The screen slides the row from what stayed; the drawn block is past that (it once read off the end).
+            Assert.AreEqual(before - size + 1, c.Row.Count);
+        }
     }
 }

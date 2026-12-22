@@ -234,10 +234,11 @@ namespace Drakepg.Rules
             bool hurt = Health <= FullHealth * .85f;
             var easy = hurt && deal.Next(2) == 0 ? DoorPrize.Mend : DoorPrize.Ink;
             var big = new List<DoorPrize>();
-            // The boss's floor pays nothing after it but the spoils: a card there would never be seen.
-            if (next < Last) { big.Add(DoorPrize.Card); if (FreeCards(1).Count > 0) big.Add(DoorPrize.RowCard); }
+            // The hard way to the boss: two of its spoils.
+            if (FreeCards(1).Count > (next == Last ? 1 : 0)) big.Add(DoorPrize.RowCard);
+            if (next < Last) big.Add(DoorPrize.Card);
             if (easy != DoorPrize.Ink) big.Add(DoorPrize.Ink);
-            if (easy != DoorPrize.Mend && (hurt || big.Count == 0)) big.Add(DoorPrize.Mend);
+            if (easy != DoorPrize.Mend && hurt || big.Count == 0) big.Add(DoorPrize.Mend);
             // A first climb's floor 2 keeps one new thing (a piece at its mask's best size): the easy way there has no twist.
             doors.Add(NewDoor(Lesson && next == 2 ? ClimbTwist.None : DoorTwist(EasyTwists, next), easy, false));
             doors.Add(NewDoor(DoorTwist(HardTwists, next), big[deal.Next(big.Count)], true));
@@ -276,13 +277,16 @@ namespace Drakepg.Rules
         // --- After the boss ---
         bool spoiled;
         /// <summary>The boss's spoils are up: three row cards (or mask cards when none are left), one to take.</summary>
-        public bool SpoilsUp => InRun && State == Phase.Won && spoiled && offer.Count > 0 && !offer.Exists(c => c.Taken);
+        public bool SpoilsUp => InRun && State == Phase.Won && spoiled && SpoilPicks > 0 && offer.Exists(c => !c.Taken);
+        /// <summary>Spoils still to take: one, or two when the boss was reached by the hard way that promised it.</summary>
+        public int SpoilPicks { get; private set; }
 
         /// <summary>Deals the spoils of a won climb in a run. Once.</summary>
         public bool DealSpoils()
         {
             if (!InRun || State != Phase.Won || spoiled) return false;
             spoiled = true;
+            SpoilPicks = Door.Prize == DoorPrize.RowCard ? 2 : 1;
             offer.Clear();
             Deal();
             DealRowCards(3);
@@ -291,8 +295,9 @@ namespace Drakepg.Rules
 
         public bool TakeSpoil(int index)
         {
-            if (!SpoilsUp || index < 0 || index >= offer.Count) return false;
+            if (!SpoilsUp || index < 0 || index >= offer.Count || offer[index].Taken) return false;
             Take(index);
+            SpoilPicks--;
             return true;
         }
 
@@ -331,7 +336,7 @@ namespace Drakepg.Rules
         }
 
         // How much tougher and harder the monsters are for what the run has found, by climbs won in it.
-        internal static float[] RunHp = { 1, 1.45f, 2, 2.15f, 2.55f, 3.1f }, RunHit = { 1, 1.4f, 1.65f, 1.65f, 1.8f, 2.1f };
+        internal static float[] RunHp = { 1, 1.45f, 2.1f, 2.35f, 2.8f, 3.4f }, RunHit = { 1, 1.4f, 1.65f, 1.65f, 1.8f, 2.1f };
         static float ByActs(float[] table, int acts) => acts < table.Length ? table[acts] : table[table.Length - 1] * (1 + .2f * (acts - table.Length + 1));
         float RunTough => ActsDone == 0 ? 1 : ByActs(RunHp, ActsDone);
         float RunHard => ActsDone == 0 ? 1 : ByActs(RunHit, ActsDone);

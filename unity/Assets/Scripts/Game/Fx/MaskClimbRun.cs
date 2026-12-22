@@ -28,7 +28,7 @@ namespace Drakepg
         float chainPop, chainShown, linkAge = 9, linkX;
         int chainNow, signsFor = -1, bossId = -1;
 
-        static string Times(float t) => "×" + t.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        static string Times(float t) => "×" + t.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
         void MakeRunHud()
         {
@@ -340,6 +340,9 @@ namespace Drakepg
             foreach (var e in Run.Pack) if (e.Boss && e.Hp > 0 && e.Visible) { boss = e; break; }
             bool on = boss != null && Run.State == Phase.Fighting;
             Show(bossBar, on);
+            // The test switches stand where the bar goes; their keys go on working.
+            foreach (var b in viewButtons) if (b != null) b.style.visibility = on ? Visibility.Hidden : Visibility.Visible;
+            foreach (var b in new[] { paperButton, zoomButton }) if (b != null) b.style.visibility = on ? Visibility.Hidden : Visibility.Visible;
             if (!on) { bossId = -1; return; }
             if (bossId != boss.Id)
             {

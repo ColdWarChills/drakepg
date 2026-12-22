@@ -80,14 +80,15 @@ namespace Drakepg
                 var box = Ui.Rect(choice, DoorX[i] - W * .5f, 158, W, H, Color.clear);
                 box.name = "climb-door-" + i;
                 box.pickingMode = PickingMode.Position;
-                bool painted = Art.Has("ui_climb_door");
+                string key = door.Hard ? "ui_climb_door_hard" : "ui_climb_door";
+                bool painted = Art.Has(key);
                 VisualElement picture;
                 if (painted)
                 {
                     picture = new VisualElement { pickingMode = PickingMode.Ignore };
                     Ui.Place(picture, 0, 0);
                     Ui.Size(picture, W, H);
-                    picture.style.backgroundImage = new StyleBackground(Art.Get("ui_climb_door"));
+                    picture.style.backgroundImage = new StyleBackground(Art.Get(key));
                     picture.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
                     box.Add(picture);
                 }
@@ -105,7 +106,7 @@ namespace Drakepg
                 var name = Ui.Text(box, W * .5f, 138, door.Twist == ClimbTwist.None ? "Quiet floor" : ClimbBook.TwistName(door.Twist), 25, ink, false, .5f, .5f);
                 Fonts.Title(name);
                 if (door.Twist != ClimbTwist.None)
-                    Ui.Text(box, W * .5f, 184, ClimbBook.TwistWords(door.Twist), 16.5f, ink, false, .5f, .5f, 178, align: TextAnchor.MiddleCenter);
+                    Ui.Text(box, W * .5f, 184, DoorWords(door.Twist), 17.5f, ink, false, .5f, .5f, 178, align: TextAnchor.MiddleCenter);
                 Ui.Rect(box, W * .5f - 60, 226, 120, 2, new Color(ink.r, ink.g, ink.b, .35f));
                 // What clearing it pays.
                 PrizeSign(box, W * .5f, 290, door);
@@ -114,8 +115,13 @@ namespace Drakepg
             Sfx.Once("deal", .85f);
         }
 
-        static string PrizeWords(ClimbDoor door) => door.Prize == DoorPrize.Ink ? $"{door.Amount} ink" : door.Prize == DoorPrize.Mend ? $"Every mask mends {door.Amount} now"
-            : door.Prize == DoorPrize.Card ? "One more card" : door.Prize == DoorPrize.RowCard ? "Three row cards, one more pick" : "";
+        // Two short lines at most; the full sentence stays on the pause screen's hover.
+        static string DoorWords(ClimbTwist t) => t == ClimbTwist.Stampede ? "A charger leads every wave." : t == ClimbTwist.Swarm ? "Many more, but weaker."
+            : t == ClimbTwist.FullHand ? "A full row, and blocks come faster." : t == ClimbTwist.SlowHands ? "New blocks come slower."
+            : t == ClimbTwist.TwinLeaders ? "Two heavies lead every wave." : t == ClimbTwist.RearGuard ? "A giant walks at the back." : "";
+
+        string PrizeWords(ClimbDoor door) => door.Prize == DoorPrize.Ink ? $"{door.Amount} ink" : door.Prize == DoorPrize.Mend ? $"Every mask mends {door.Amount} now"
+            : door.Prize == DoorPrize.Card ? "One more card" : door.Prize == DoorPrize.RowCard ? Run.Floor + 1 == Last ? "Take two from the boss" : "Three row cards, one more pick" : "";
 
         void PrizeSign(VisualElement box, float x, float y, ClimbDoor door)
         {
@@ -207,14 +213,14 @@ namespace Drakepg
             overlay = Veil(Design.Hex(0x0c1820, .94f));
             overlay.name = "climb-spoils";
             Ui.Text(overlay, 640, 76, (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier) : "The boss").ToUpperInvariant() + " LEFT THESE", 20, Word(Brass), true, .5f, .5f);
-            Title(overlay, 640, 127, "Take one", 50, Word(Cream));
+            Title(overlay, 640, 127, Run.SpoilPicks > 1 ? "Take two" : "Take one", 50, Word(Cream));
             bool rows = false;
             float x0 = 640 - (Run.Offer.Count * 375 - 23) * .5f;
             for (int i = 0; i < Run.Offer.Count; i++)
             {
                 int index = i;
                 var card = Run.Offer[i];
-                if (!card.IsRow) continue;
+                if (!card.IsRow || card.Taken) continue;
                 rows = true;
                 RowCardPanel(overlay, x0 + i * 375, 196, card.Row, i + 1, () => Pick(index));
             }
@@ -228,7 +234,7 @@ namespace Drakepg
         {
             if (!spoilsUp || !Run.TakeSpoil(index)) return;
             Sfx.Play("levelup");
-            NextClimb();
+            if (Run.SpoilsUp) SpoilsPanel(); else NextClimb();
         }
 
         bool leaving;

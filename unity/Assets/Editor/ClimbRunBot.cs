@@ -90,7 +90,7 @@ namespace Drakepg.EditorTools
                     t.Won[a]++;
                     t.Health[a] += c.Health / (double)c.FullHealth;
                     c.DealSpoils();
-                    if (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
+                    while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
                     setup = c.After();
                 }
                 t.Acts += won;
