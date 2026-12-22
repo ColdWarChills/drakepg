@@ -255,5 +255,31 @@ namespace Drakepg.Tests
                 if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
             }
         }
+
+        [Test]
+        public void AProgressFileFromBeforeRunsHasNoneToGoOnWith()
+        {
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mask-climb-old-" + System.Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                System.IO.File.WriteAllText(path, "{\"Progress\":{\"Open\":3,\"Owned\":[0,1,2,3,4,5,7],\"Wins\":[0,0,0],\"Best\":[0.0,0.0,0.0],\"Ink\":144,\"Earned\":204},"
+                    + "\"Tier\":1,\"Worn\":[7,2,5],\"SeenKept\":true,\"Seen\":[0,1,2],\"Depth\":[1,1,1],\"LearnedKept\":true,\"Learned\":[0]}");
+                ClimbStore.Use(path);
+                Assert.AreEqual(144, ClimbStore.Progress.Ink);
+                Assert.IsFalse(ClimbStore.RunGoesOn);
+                Assert.IsNull(ClimbStore.RunSetup);
+                // Saved and read back by this version: still none.
+                ClimbStore.Learn(ClimbLesson.Slow);
+                ClimbStore.SaveLearned();
+                ClimbStore.Use(path);
+                Assert.IsFalse(ClimbStore.RunGoesOn);
+                Assert.AreEqual(144, ClimbStore.Progress.Ink);
+            }
+            finally
+            {
+                ClimbStore.Use(null);
+                if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+            }
+        }
     }
 }

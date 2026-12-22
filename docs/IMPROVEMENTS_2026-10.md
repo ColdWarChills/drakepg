@@ -2239,5 +2239,5 @@ His words: "complete the game ... full playthrough, the hooks and most important
 - **New pictures** (Qwen, `scripts/climb_art.py`, seeds in its docstring; rigs in `PaperMonster.ClimbRigs.cs`): the raccoon bandit, the snow owl, the diver and the ice golem redrawn; climb 2's own toad and storm cloud (`mon_climb_<id>_<climb>` is used where it exists); two painted doors, ivy for the easy way and thorns for the hard one.
 - **Fixed:** the row crashed when a card drew a block back at the moment of a cast (Refill); the fight stood still after it.
 - **The run is kept** at every boss (`ClimbStore.KeepRun`, a new `Run` part of the progress file; an old file reads as no run): "Climb on" on the title and at the room's door goes on from the start of the next climb with the masks and cards it had. Lost or given up ends it.
-- **Tests:** `MaskClimbRunTests.cs`, 10 cases.
+- **Tests:** `MaskClimbRunTests.cs`, 11 cases (one on a progress file from before runs: nothing to go on with, ink and masks as they were).
 - **Old drivers** pass the new doors by themselves (`MaskClimbScreen.Choose` takes the first door); `MaskClimbDrive.FullRun(folder, hand, acts, help, seed, tier)` plays whole runs and takes the pictures.
