@@ -217,15 +217,34 @@ namespace Drakepg
             plaqueRoot = Ui.Rect(Root, Door.center.x - 82, 297, 164, 54, Color.clear);
             plaqueRoot.name = "room-climb";
             plaque = new ClimbBox(plaqueRoot, 0, 0, 164, 54, 10);
-            plaqueWord = Ui.Text(plaqueRoot, 82, 26, "Climb", 30, Cream, false, .5f, .5f);
+            bool goesOn = ClimbStore.RunGoesOn;
+            plaqueWord = Ui.Text(plaqueRoot, 82, 26, goesOn ? "New climb" : "Climb", goesOn ? 26 : 30, Cream, false, .5f, .5f);
             Fonts.Title(plaqueWord);
-            plaqueNote = Words(Root, Door.center.x, 360, "", 15, Graphite, true, .5f, 0);
+            plaqueNote = Words(Root, Door.center.x, goesOn ? 416 : 360, "", 15, Graphite, true, .5f, 0);
+            if (goesOn)
+            {
+                // The run he left at a boss: on from there, with the masks and cards it has.
+                onRoot = PaperUi.Button(Root, Door.center.x, 384, "Climb on", ClimbOn, 164, 46, 24, inkNow.Accent, inkNow.Ink, false);
+                onRoot.name = "room-climb-on";
+            }
             Click(plaqueRoot, Climb);
             plaqueRoot.RegisterCallback<PointerEnterEvent>(_ => plaqueHover = true);
             plaqueRoot.RegisterCallback<PointerLeaveEvent>(_ => plaqueHover = false);
         }
 
         bool plaqueHover;
+        VisualElement onRoot;
+
+        /// <summary>The kept run's next climb.</summary>
+        public void ClimbOn()
+        {
+            if (!InputEnabled) return;
+            var setup = ClimbStore.RunSetup;
+            if (setup == null) return;
+            Sfx.Play("swish");
+            InputEnabled = false;
+            GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(Environment.TickCount, setup)));
+        }
 
         void Corners()
         {
@@ -467,6 +486,7 @@ namespace Drakepg
             float door = Mathf.Clamp01((clock - TowerDue - .3f) / .4f);
             plaqueRoot.style.opacity = door;
             plaqueNote.style.opacity = door;
+            if (onRoot != null) onRoot.style.opacity = door;
             plaqueNudge = Mathf.MoveTowards(plaqueNudge, 0, dt * 3.5f);
             plaqueRoot.style.translate = new Translate(Mathf.Sin(plaqueNudge * 30) * 6 * plaqueNudge, 0);
             if (plaqueHover != lastPlaqueHover) { lastPlaqueHover = plaqueHover; PaintPlaque(); }

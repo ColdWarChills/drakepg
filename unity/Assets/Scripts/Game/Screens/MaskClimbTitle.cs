@@ -48,11 +48,23 @@ namespace Drakepg
             name.style.unityTextOutlineWidth = .08f;
             name.style.opacity = 0;
             row = new ClimbRowDemo(Root, 742, 596);
-            var play = PaperUi.Button(Root, NameX, 462, "Play", Play, 250, 64, 30, ink.Accent, ink.Ink);
+            // A run that has felled a boss waits here: its button first, the masks room under it.
+            goesOn = ClimbStore.RunGoesOn;
+            float y = 462;
+            if (goesOn)
+            {
+                var on = PaperUi.Button(Root, NameX, y, "Climb on", ClimbOn, 250, 64, 30, ink.Accent, ink.Ink);
+                on.name = "title-climb-on";
+                Ui.Text(Root, NameX, y + 45, "Next: " + ClimbStore.BossName(ClimbStore.RunTier), 17, ink.Ink, true, .5f, .5f).name = "title-next";
+                y += 90;
+            }
+            var play = PaperUi.Button(Root, NameX, y, goesOn ? "Masks" : "Play", Play, goesOn ? 210 : 250, goesOn ? 50 : 64, goesOn ? 22 : 30, ink.Accent, ink.Ink, !goesOn);
             play.name = "title-play";
-            var settings = PaperUi.Button(Root, NameX, 538, "Settings", Settings, 210, 50, 22, ink.Accent, ink.Ink, false);
+            y += goesOn ? 58 : 76;
+            var settings = PaperUi.Button(Root, NameX, y, "Settings", Settings, 210, 50, 22, ink.Accent, ink.Ink, false);
             settings.name = "title-settings";
-            var quit = PaperUi.Button(Root, NameX, 602, "Quit", Application.Quit, 210, 50, 22, ink.Accent, ink.Ink, false);
+            y += goesOn ? 58 : 64;
+            var quit = PaperUi.Button(Root, NameX, y, "Quit", Application.Quit, 210, 50, 22, ink.Accent, ink.Ink, false);
             quit.name = "title-quit";
             // The test link only for the editor and a build started with -dev (ClimbDev).
             if (ClimbDev.On)
@@ -77,6 +89,19 @@ namespace Drakepg
             if (leaving || !InputEnabled) return;
             leaving = true;
             GameRoot.I.Go(new MaskClimbRoom());
+        }
+
+        bool goesOn;
+
+        /// <summary>The kept run's next climb, straight from the title.</summary>
+        public void ClimbOn()
+        {
+            if (leaving || !InputEnabled) return;
+            var setup = ClimbStore.RunSetup;
+            // The ending he closed the game on comes first, in the room.
+            if (setup == null || ClimbStore.Progress.EndingOwed) { Play(); return; }
+            leaving = true;
+            GameRoot.I.Go(new MaskClimbScreen(new Drakepg.Rules.MaskClimb(System.Environment.TickCount, setup)));
         }
 
         /// <summary>The settings sheet over the title (Back or Esc shuts it).</summary>
@@ -120,7 +145,7 @@ namespace Drakepg
                 if (keys != null && keys.escapeKey.wasPressedThisFrame) settingsPanel.Close();
                 return;
             }
-            if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame)) Play();
+            if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame)) { if (goesOn) ClimbOn(); else Play(); }
         }
 
         // --- The sheet: the room's painting, shown only where the brush has been (as in the room and the climb) ---

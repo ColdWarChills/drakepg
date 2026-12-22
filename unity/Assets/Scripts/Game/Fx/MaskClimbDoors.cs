@@ -246,6 +246,8 @@ namespace Drakepg
             if (setup == null) return;
             leaving = true;
             Anim.TimeScale = 1;
+            // The spoils go along too, should he leave before the next boss.
+            ClimbStore.KeepRun(setup);
             GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(Environment.TickCount, setup)));
         }
 

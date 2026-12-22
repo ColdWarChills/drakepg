@@ -33,6 +33,17 @@ namespace Drakepg
             // floor.
             public bool LearnedKept;
             public System.Collections.Generic.List<int> Learned = new System.Collections.Generic.List<int>();
+            // The run that goes on (2026-12-22): the climb after the last boss it felled, and what it has found.
+            public Going Run = new Going();
+        }
+
+        [Serializable]
+        sealed class Going
+        {
+            public bool On;
+            public int Tier = 1, Depth = 1;
+            public int[] Worn;
+            public ClimbKept Kept = new ClimbKept();
         }
 
         static bool learnedDirty;
@@ -96,6 +107,17 @@ namespace Drakepg
             data.Depth = Fit(data.Depth, 3, 1, ClimbGrowth.MaxDepth);
             data.Seen ??= new System.Collections.Generic.List<int>();
             data.Learned ??= new System.Collections.Generic.List<int>();
+            var run = data.Run ??= new Going();
+            // A run that cannot be read whole is dropped rather than guessed at.
+            if (run.On && (run.Worn == null || run.Worn.Length != 3 || run.Kept == null || !Array.TrueForAll(run.Worn, p.Owns))) data.Run = run = new Going();
+            if (run.On)
+            {
+                run.Tier = Mathf.Clamp(run.Tier, 1, 3);
+                run.Depth = Mathf.Clamp(run.Depth, 1, ClimbGrowth.MaxDepth);
+                run.Kept.Levels = Fit(run.Kept.Levels, MaskClimb.Kinds, 0, MaskClimb.MaxLevel);
+                run.Kept.Cards = Fit(run.Kept.Cards, RowCards.Count, 0, 9);
+                Array.Resize(ref run.Kept.Lines, MaskClimb.Kinds);
+            }
             learnedDirty = false;
             if (!data.LearnedKept)
             {
@@ -177,6 +199,43 @@ namespace Drakepg
             }
         }
 
+        // --- The run that goes on: kept at every boss, so leaving the game (or going to the masks) never loses it ---
+
+        /// <summary>A run that felled a boss and has not been lost since: "Climb on" on the title and in the room.</summary>
+        public static bool RunGoesOn => Data.Run != null && Data.Run.On;
+        /// <summary>The climb it goes on with (1 to 3).</summary>
+        public static int RunTier => RunGoesOn ? Data.Run.Tier : 0;
+
+        /// <summary>The next climb of the run that goes on, from its start; null when there is none.</summary>
+        public static ClimbSetup RunSetup
+        {
+            get
+            {
+                if (!RunGoesOn) return null;
+                var run = Data.Run;
+                var setup = Progress.Setup(run.Tier, run.Worn, run.Depth);
+                setup.Run = true;
+                setup.Kept = run.Kept;
+                return setup;
+            }
+        }
+
+        /// <summary>Keeps a run at the start of its next climb (after a boss, and again once its spoils are taken).</summary>
+        public static void KeepRun(ClimbSetup next)
+        {
+            if (next?.Kept == null) return;
+            Data.Run = new Going { On = true, Tier = next.Tier, Depth = next.Depth, Worn = (int[])next.Worn.Clone(), Kept = next.Kept };
+            Save();
+        }
+
+        // Lost or given up past its first boss: that run is over. A run lost before it was ever kept leaves an older one be.
+        static void EndRun(MaskClimb run)
+        {
+            if (!RunGoesOn || run?.Setup?.Kept == null) return;
+            Data.Run = new Going();
+            Save();
+        }
+
         public static void Remember(ClimbSetup setup)
         {
             Data.Tier = setup.Tier;
@@ -214,6 +273,7 @@ namespace Drakepg
         {
             var reward = Progress.Finish(run);
             if (reward.Won || reward.Ink > 0) Save();
+            if (reward.Won) KeepRun(run.After()); else EndRun(run);
             PlayLog.ClimbEnd(run, reward.Won ? "won" : "lost", reward.Ink);
             return reward;
         }
@@ -236,6 +296,7 @@ namespace Drakepg
             var reward = new ClimbReward { Tier = run.Tier, Depth = run.Setup?.Depth ?? 1 };
             reward.Ink = LossInk(run);
             PlayLog.ClimbEnd(run, "gave_up", reward.Ink);
+            EndRun(run);
             if (reward.Ink <= 0) return reward;
             Progress.Ink += reward.Ink;
             Progress.Earned += reward.Ink;

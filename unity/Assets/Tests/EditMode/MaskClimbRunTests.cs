@@ -216,5 +216,44 @@ namespace Drakepg.Tests
             // The screen slides the row from what stayed; the drawn block is past that (it once read off the end).
             Assert.AreEqual(before - size + 1, c.Row.Count);
         }
+
+        [Test]
+        public void ARunIsKeptAtEveryBossAndGoneOnceItIsLost()
+        {
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mask-climb-run-" + System.Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                ClimbStore.Use(path);
+                Assert.IsNull(ClimbStore.RunSetup);
+                var first = Won(new MaskClimb(5, Begin()));
+                ClimbStore.Finish(first);
+                ClimbStore.Use(path);
+                Assert.AreEqual(2, ClimbStore.RunTier);
+                // Its spoils go along once they are taken.
+                Assert.IsTrue(first.DealSpoils());
+                Assert.IsTrue(first.TakeSpoil(0));
+                var next = first.After();
+                ClimbStore.KeepRun(next);
+                ClimbStore.Use(path);
+                var back = ClimbStore.RunSetup;
+                Assert.IsTrue(back.Run);
+                Assert.AreEqual(1, back.Kept.Acts);
+                CollectionAssert.AreEqual(next.Worn, back.Worn);
+                CollectionAssert.AreEqual(next.Kept.Cards, back.Kept.Cards);
+                CollectionAssert.AreEqual(next.Kept.Levels, back.Kept.Levels);
+                CollectionAssert.AreEqual(next.Kept.Lines, back.Kept.Lines);
+                // Another run given up on its first climb leaves it be; giving this one up ends it.
+                ClimbStore.GiveUp(new MaskClimb(6, Begin()));
+                Assert.IsTrue(ClimbStore.RunGoesOn);
+                ClimbStore.GiveUp(new MaskClimb(7, back));
+                ClimbStore.Use(path);
+                Assert.IsFalse(ClimbStore.RunGoesOn);
+            }
+            finally
+            {
+                ClimbStore.Use(null);
+                if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+            }
+        }
     }
 }
