@@ -38,7 +38,7 @@ namespace Drakepg
             foreach (int k in new[] { 2, 0, 0, 1, 0, 2, 2, 1 }) Add(k, Pitch * row.Count + 420);
             ring = new ClimbBox(this, 0, 0, 10, 10, 12);
             ring.style.display = DisplayStyle.None;
-            times = Ui.Text(this, 0, 0, "", 34, RowCardArt.ChainInk, true, .5f, .5f);
+            times = Ui.Text(this, 0, 0, "", 25, RowCardArt.ChainInk, true, .5f, .5f);
             Fonts.Heavy(times);
             times.style.unityTextOutlineWidth = .3f;
             times.style.unityTextOutlineColor = ClimbSkin.Sheet;
@@ -147,7 +147,8 @@ namespace Drakepg
             }
             shown = Mathf.MoveTowards(shown, on ? 1 : 0, dt * 8);
             times.style.opacity = shown;
-            times.text = "×" + MaskClimb.ChainTimes(Mathf.Max(1, chain)).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            // The fight's own word and count (its box at the row's end).
+            times.text = "CHAIN " + Mathf.Max(1, chain);
             times.style.scale = new Scale(Vector3.one * (1 + .5f * pop * pop));
         }
     }

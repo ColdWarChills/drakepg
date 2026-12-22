@@ -284,6 +284,9 @@ namespace Drakepg
         /// <summary>A new run with these masks: from the first climb, as deep as asked and as he may.</summary>
         public static ClimbSetup NewRun(int[] worn, int depth) => Lessoned(Progress.Setup(1, worn, Mathf.Clamp(depth, 1, Progress.RunDepth)));
 
+        /// <summary>No climb of this file has ended yet: its first "Play" is the fight itself, the city comes after it.</summary>
+        public static bool NeverClimbed => !RunGoesOn && Progress.Earned == 0 && Progress.Farthest() == 0;
+
         /// <summary>The run that goes on is given up in the town: gone for good.</summary>
         public static void DropRun()
         {

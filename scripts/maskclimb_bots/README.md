@@ -23,6 +23,16 @@ Whole runs, with the crowd (a cast a second, a person's pace):
     dotnet bots.dll road 2 4 pace=1.0               # climb 2, seed 4, second by second: wave:small+bigger in the light|behind it/still to set off
     dotnet bots.dll runs 30 3 PackGap:1.4           # any number of the rules by its name; a list with commas (PacksPerWave:6,6,7,7)
 
+The fight and the town of 2026-12-23 (hits, bosses, the road of lights):
+
+    dotnet bots.dll punch 40 pace=1.1               # what one click does, floor by floor: hits, monsters felled, hits a second, shots in the air
+    dotnet bots.dll boss 24                         # how long each boss stands in the light and what it costs
+    dotnet bots.dll loss 60 pace=1.3 hand=Any worn=4,2,0  # climbs 1 to 3 won, how low the health went, how the lost ones went down
+    dotnet bots.dll far 40 8 lit=6 pace=1.3         # how far a run goes with so many lights of the road lit
+    dotnet bots.dll lights 8 16 who=steady          # the road of lights run after run: learner, steady, good
+    dotnet bots.dll honest 24                       # how true the hover is: who it said falls and did not
+    dotnet bots.dll nan 60                          # no place or wind-up ever stops being a number
+
 They run on every core and take half a minute to a minute: start one hand a call, not all at once.
 
 - mashA: the largest group every 200 ms, ties to the left, singles when nothing else. No slow time.

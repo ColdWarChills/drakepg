@@ -26,7 +26,7 @@ unity/Build/MaskClimb/MaskClimb.exe -hand C:/somewhere/hand1 -dev
 | `rightdown` / `rightup` | holds / lets go of the right button (slow time) |
 | `key NAME` | taps a key: `Escape`, `Space`, `Enter`, `1` to `9`, `F8`, `A` ...; 0.1 s |
 | `wait S` | S seconds of game time (at most 120) |
-| `play S` | plays by itself for S seconds (at most 40): the biggest piece about once a second, the first card or door. It stops at the end of a climb |
+| `play S` | plays by itself for S seconds (at most 40): the biggest piece about once a second, the first card. It stops at the end of a climb |
 | `quit` | closes the game |
 
 A line it does not understand is skipped and named in the out file. With no command for 30 minutes the game closes. Always end with `quit`.

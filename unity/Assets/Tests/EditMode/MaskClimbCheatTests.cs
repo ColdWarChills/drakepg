@@ -38,6 +38,16 @@ namespace Drakepg.Tests
         static void Step(MaskClimb c, float seconds = .1f) { c.StartNow(); c.Advance(seconds, false); c.Events.Clear(); }
 
         [Test]
+        public void TheFirstPlayIsTheFightUntilAClimbHasEnded()
+        {
+            Assert.IsTrue(ClimbStore.NeverClimbed, "a new file");
+            var c = new MaskClimb(3, ClimbStore.NewRun(ClimbStore.LastSetup.Worn, 1));
+            Assert.IsTrue(c.Lesson, "and it is the gentle one");
+            ClimbStore.Progress.Earned = 1;
+            Assert.IsFalse(ClimbStore.NeverClimbed, "paid once: the city");
+        }
+
+        [Test]
         public void EveryPlaceStartsAtItsFloorWithWholeMasks([Values(1, 2, 3)] int tier, [Values(1, 2, 3, 4)] int floor, [Values] bool everything)
         {
             for (int seed = 0; seed < 12; seed++)

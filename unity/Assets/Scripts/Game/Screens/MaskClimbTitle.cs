@@ -37,6 +37,12 @@ namespace Drakepg
             // The small marks and the town's pictures get ready behind the title, so what opens next does not stall.
             ClimbGlyphs.Prepare();
             if (!ClimbSkin.Paper) TownHouse.Preload();
+            // Where Play or "Climb on" goes straight into a fight, that fight's pictures too.
+            if (ClimbStore.NeverClimbed || ClimbStore.RunGoesOn)
+            {
+                MaskClimbScreen.PreloadPlaces(ClimbStore.RunGoesOn ? ClimbStore.RunTier : 1);
+                MaskClimbScreen.PreparePictures();
+            }
             ink = MaskClimbScreen.InksOf(1);
             MakeSheet();
             if (Painted) { MakePainted(); return; }
@@ -100,6 +106,14 @@ namespace Drakepg
         {
             if (leaving || !InputEnabled) return;
             leaving = true;
+            // The first press ever is the fight: the city means something once there is ink to spend in it.
+            if (ClimbStore.NeverClimbed)
+            {
+                var setup = ClimbStore.NewRun(ClimbStore.LastSetup.Worn, 1);
+                ClimbStore.Remember(setup);
+                GameRoot.I.Go(new MaskClimbScreen(new Drakepg.Rules.MaskClimb(System.Environment.TickCount, setup)));
+                return;
+            }
             GameRoot.I.Go(new MaskClimbRoom());
         }
 
