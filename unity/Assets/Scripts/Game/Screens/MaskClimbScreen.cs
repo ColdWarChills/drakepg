@@ -136,8 +136,8 @@ namespace Drakepg
             floorFill = Ui.Rect(floorTrack,0,0,0,5,Cream,2.5f);
             floorTrack.pickingMode = floorFill.pickingMode = PickingMode.Ignore;
             pauseOld = new UiButton(Root,1238,40,"II",Pause,50,46,18);
-            // The test switches (the editor and a -dev build only, ClimbDev): four ways to see the fight, F1 to F4; the
-            // paper look, F5; the zooming camera, F6. A player always has the all-around view, paper and the zoom.
+            // The test switches (the editor and a -dev build only, ClimbDev): the older ways to see the fight, F1 to F4; the
+            // cream paper look, F5; the zooming camera, F6; the stages, F7. A player always has the climb's own stage.
             if (ClimbDev.On)
             {
                 ViewButtons();
