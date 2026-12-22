@@ -18,7 +18,7 @@ namespace Drakepg.Rules
         public static float IceMelting => FrozenFor - .5f;
         public static int CurseDepth(ClimbCurse curse) => CurseFrom + (int)curse;
         /// <summary>This climb has that curse.</summary>
-        public bool Under(ClimbCurse curse) => InRun && Depth >= CurseDepth(curse);
+        public bool Under(ClimbCurse curse) => InRun && (Depth >= CurseDepth(curse) || Toll == (int)curse);
         /// <summary>The blocks the row holds.</summary>
         public int Room => Under(ClimbCurse.ShortRow) ? ShortSlots : Slots;
         int fallen;

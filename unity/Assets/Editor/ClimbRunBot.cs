@@ -173,6 +173,8 @@ namespace Drakepg.EditorTools
             double clock = 0;
             for (int run = 0; clock < hours * 3600 && p.Leads.Count < MaskClimb.Kinds; run++)
             {
+                // The hourglass first: it brings the masks' houses out of the dark.
+                if (p.Hero[ClimbGrowth.Slow] == 0) p.HeroStep(ClimbGrowth.Slow);
                 foreach (int k in ClimbGrowth.Buyable) if (!p.Owns(k) && p.BuyMask(k)) break;
                 var worn = new List<int>();
                 int lead = p.Leads.Count > 0 ? p.Leads[p.Leads.Count - 1] : -1;
@@ -199,6 +201,84 @@ namespace Drakepg.EditorTools
                 clock += 25;
             }
             return at;
+        }
+
+        /// <summary>The town run after run (2026-12-22): a new progress file, a run from the first climb each time until it is
+        /// lost, `ink` over 0 pays that much a run instead (a player who never wins). After each run he lights the cheapest
+        /// dark place he can pay, else takes the cheapest step (`lights` off: always the cheapest thing). `after[r]` = places
+        /// lit, `bought` = the run the first mask was bought after, `full` = the minute every place was lit (-1: never).</summary>
+        public static (int[] After, int[] New, int Bought, double Full, int Ink) Town(Hand hand, int seed, int runs, float pace, int ink = 0, bool lights = true)
+        {
+            var after = new int[runs];
+            var fresh = new int[runs];
+            int bought = -1;
+            double full = -1, clock = 0;
+            var rng = new Random(seed * 7919 + 17);
+            var p = new ClimbProgress();
+            for (int run = 0; run < runs; run++)
+            {
+                if (ink > 0) p.Ink += ink;
+                else
+                {
+                    var worn = new List<int> { 0, 1, 2 };
+                    var setup = p.Setup(1, worn.ToArray(), p.Deep[2] > 0 ? p.MaxDepth(1) : 1);
+                    setup.Run = true;
+                    for (int act = 0; act < 40; act++)
+                    {
+                        var c = new MaskClimb(seed * 1009 + run * 41 + act, setup) { TwoSided = true };
+                        Climb(c, hand, rng, pace, .33);
+                        clock += c.ClimbTime + 5 * 8;
+                        p.Finish(c);
+                        if (c.State != MaskClimb.Phase.Won) break;
+                        c.DealSpoils();
+                        while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
+                        setup = c.After();
+                        setup.Locked = p.LockedCards;
+                    }
+                    clock += 25;
+                }
+                int was = p.LitCount;
+                for (int i = 0; i < 60; i++)
+                {
+                    var buy = lights ? p.Goal(true) : p.Cheapest();
+                    if (buy.Price <= 0) break;
+                    if (buy.Mastery) p.Master(buy.Mask);
+                    else if (buy.Mask >= 0) { p.BuyMask(buy.Mask); if (bought < 0) bought = run + 1; }
+                    else if (buy.Thing >= 0) p.HeroStep(buy.Thing);
+                    else p.LightPlace(buy.Place);
+                    // One look at the town a run: what is dark is lit first, a step only when nothing dark can be paid.
+                    if (lights && !p.Lights(p.Goal(true))) break;
+                }
+                after[run] = p.LitCount;
+                fresh[run] = p.LitCount - was;
+                if (full < 0 && p.LitCount == ClimbTown.Places) full = clock / 60;
+            }
+            return (after, fresh, bought, full, p.Ink);
+        }
+
+        /// <summary>What a curse from the bell costs and pays: climbs won, minutes and ink of runs from the first climb.</summary>
+        public static (double Acts, double Minutes, double Ink) Tolled(Hand hand, int curse, int seeds, float pace, int from = 1, int print = -1)
+        {
+            double acts = 0, time = 0, ink = 0;
+            for (int seed = from; seed < from + seeds; seed++)
+            {
+                var rng = new Random(seed * 7919 + 17);
+                var setup = new ClimbSetup { Tier = 1, Worn = new[] { 0, 1, 2 }, Run = true, Toll = curse, Print = print };
+                for (int a = 0; a < 6; a++)
+                {
+                    var c = new MaskClimb(seed * 31 + a, setup) { TwoSided = true };
+                    Climb(c, hand, rng, pace, .33);
+                    bool won = c.State == MaskClimb.Phase.Won;
+                    time += c.ClimbTime + 40;
+                    ink += c.Pays(won, false);
+                    if (!won) break;
+                    acts++;
+                    c.DealSpoils();
+                    while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
+                    setup = c.After();
+                }
+            }
+            return (acts / seeds, time / 60 / seeds, ink / seeds);
         }
 
         // A card at random, then a door at random.

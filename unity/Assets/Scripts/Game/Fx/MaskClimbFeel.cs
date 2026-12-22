@@ -207,6 +207,8 @@ namespace Drakepg
 
         /// <summary>Whether the stamp up now sits low, under the hero (the wave and twist words in the all-around view).</summary>
         bool stampLow;
+        /// <summary>Drivers: seconds the stamp has been up.</summary>
+        public float StampAge => stampAge;
         public bool LowStampUp => stampLow && stampAge < stampHold+.18f;
 
         /// <summary>A stamp. `low` (the wave and twist words): in the all-around view, smaller, in the open band under the
@@ -285,7 +287,18 @@ namespace Drakepg
             // A deeper round opens on the rule it brings to the row.
             else if (Run.Wave == 1 && Run.Floor == 1 && Run.InRun && ClimbBook.CurseOf(Run.Depth) is ClimbCurse curse)
             {
-                Stamp("DEPTH "+Run.Depth,Brass,68,ClimbBook.CurseWords(curse),2.4f,true);
+                Stamp("DEPTH "+Run.Depth,Brass,68,ClimbBook.CurseWords(curse)+(Run.Toll < 0 ? "" : "   ·   "+ClimbBook.CurseWords((ClimbCurse)Run.Toll)),2.4f,true);
+                stampRule = true;
+            }
+            // So do the bell's curse and the printer's card, taken along from the town.
+            else if (Run.Wave == 1 && Run.Floor == 1 && Run.Toll >= 0)
+            {
+                Stamp("THE BELL",Design.Hex(0xff8a5c),68,ClimbBook.CurseWords((ClimbCurse)Run.Toll),2.4f,true);
+                stampRule = true;
+            }
+            else if (Run.Floor == 1 && Run.Printed >= 0 && Run.Wave == (Run.Toll >= 0 || ClimbBook.CurseOf(Run.Depth) != null ? 2 : 1))
+            {
+                Stamp(RowCards.Names[Run.Printed].ToUpperInvariant(),Brass,68,RowCards.Words((RowCard)Run.Printed,1),1.9f,true);
                 stampRule = true;
             }
             // A floor with a twist opens on its name, with what it does underneath, held long enough to read.

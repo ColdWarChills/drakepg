@@ -61,7 +61,7 @@ namespace Drakepg
                 Ui.Text(Root, NameX, y + 45, "Next: " + ClimbStore.BossName(ClimbStore.RunTier), 17, ink.Ink, true, .5f, .5f).name = "title-next";
                 y += 90;
             }
-            var play = PaperUi.Button(Root, NameX, y, goesOn ? "Masks" : "Play", Play, goesOn ? 210 : 250, goesOn ? 50 : 64, goesOn ? 22 : 30, ink.Accent, ink.Ink, !goesOn);
+            var play = PaperUi.Button(Root, NameX, y, goesOn ? "Town" : "Play", Play, goesOn ? 210 : 250, goesOn ? 50 : 64, goesOn ? 22 : 30, ink.Accent, ink.Ink, !goesOn);
             play.name = "title-play";
             y += goesOn ? 58 : 76;
             var settings = PaperUi.Button(Root, NameX, y, "Settings", Settings, 210, 50, 22, ink.Accent, ink.Ink, false);

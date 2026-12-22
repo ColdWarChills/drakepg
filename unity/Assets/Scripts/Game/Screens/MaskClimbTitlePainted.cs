@@ -88,7 +88,7 @@ namespace Drakepg
                 Ui.Text(menu, Left + 2, y + 32, "Next: " + ClimbStore.BossName(ClimbStore.RunTier), 17, ClimbSkin.Quiet, true, 0, .5f).name = "title-next";
                 y += 82;
             }
-            Entry(y, goesOn ? "Masks" : "Play", Play, "title-play", goesOn ? 30 : 40);
+            Entry(y, goesOn ? "Town" : "Play", Play, "title-play", goesOn ? 30 : 40);
             Entry(y += goesOn ? 54 : 66, "Settings", Settings, "title-settings", 30);
             Entry(y + 54, "Quit", Application.Quit, "title-quit", 30);
             TestLink();

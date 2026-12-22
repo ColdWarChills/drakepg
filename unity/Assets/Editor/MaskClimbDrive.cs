@@ -1815,6 +1815,93 @@ namespace Drakepg.EditorTools
             }
         }
 
+        /// <summary>The town on a copy of `save` (null: a new file), step by step: "wait 60" (frames), "shot name", "show 12" (a
+        /// card), "hide", "light 13" (buys what a place sells), "press 3" (the printer's card), "toll 1", "pick 1 0 1 2" (a
+        /// climb and its masks), "over 5" (the pointer on a place), "time 8" (real frame times into time.txt).</summary>
+        public static string TownWalk(string folder, string save, string[] steps, int width = 1920, int height = 1080)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(TownWalkLoop(folder,save,steps,width,height));
+            return Status;
+        }
+
+        static IEnumerator TownWalkLoop(string folder, string save, string[] steps, int width, int height)
+        {
+            active=true;
+            Status="Town: running";
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(width,height,0);
+            var buffer=new Texture2D(width,height,TextureFormat.RGB24,false);
+            string file=Path.Combine(folder,"town-progress.json");
+            try
+            {
+                Time.captureFramerate=60;
+                if (File.Exists(file)) File.Delete(file);
+                if (save!=null) File.Copy(save,file);
+                ClimbStore.Use(file);
+                var room=new MaskClimbRoom();
+                GameRoot.I.Go(room,0);
+                for (int i=0;i<900 && room.BrushedFor<0;i++) yield return new WaitForEndOfFrame();
+                foreach (string step in steps)
+                {
+                    var word=step.Split(' ');
+                    int N(int i) => int.Parse(word[i]);
+                    switch (word[0])
+                    {
+                        case "wait": yield return Frames(N(1)); break;
+                        case "settle": for (int i=0;i<900 && !room.Settled;i++) yield return new WaitForEndOfFrame(); break;
+                        case "shot": yield return new WaitForEndOfFrame(); File.WriteAllBytes(Path.Combine(folder,word[1]+".jpg"),Grab(rt,buffer)); break;
+                        case "show": room.Show(N(1)); break;
+                        case "hide": room.Hide(); break;
+                        case "light": if (!room.Light(N(1))) Debug.LogError("Town: could not light "+N(1)); break;
+                        case "press": room.Press(N(1)); break;
+                        case "toll": room.Toll(N(1)); break;
+                        case "over": room.Over(N(1)); break;
+                        case "time":
+                        {
+                            // Real frame times for that many seconds, at a 150 cap.
+                            int target=Application.targetFrameRate, sync=QualitySettings.vSyncCount;
+                            Time.captureFramerate=0; QualitySettings.vSyncCount=0; Application.targetFrameRate=150;
+                            var all=new System.Collections.Generic.List<double>();
+                            for (int i=0;i<20;i++) yield return new WaitForEndOfFrame();
+                            var watch=System.Diagnostics.Stopwatch.StartNew();
+                            float from=Time.realtimeSinceStartup;
+                            string slowOnes="";
+                            while (Time.realtimeSinceStartup-from<N(1)) 
+                            {
+                                int gc=System.GC.CollectionCount(0);
+                                yield return new WaitForEndOfFrame();
+                                double now=watch.Elapsed.TotalMilliseconds;
+                                if (now>16) slowOnes+=$" [{Time.realtimeSinceStartup-from:0.00}s {now:0}ms gc {System.GC.CollectionCount(0)-gc}]";
+                                all.Add(now); watch.Restart();
+                            }
+                            Time.captureFramerate=60; QualitySettings.vSyncCount=sync; Application.targetFrameRate=target;
+                            double sum=0; int over=0; foreach (var ms in all) { sum+=ms; if (ms>16) over++; }
+                            all.Sort();
+                            File.WriteAllText(Path.Combine(folder,"time.txt"),$"{all.Count} frames, mean {sum/all.Count:0.00} ms, 99 of 100 under {all[all.Count*99/100]:0.0}, worst {all[all.Count-1]:0.0}, over 16 ms {over}{slowOnes}, {Screen.width}x{Screen.height}, GC {System.GC.GetTotalMemory(false)/1048576} MB");
+                            break;
+                        }
+                        case "pick": room.Pick(N(1),N(2),N(3),N(4)); break;
+                    }
+                }
+                GameRoot.I.Go(new MaskClimbTitle(),0);
+                yield return Frames(5);
+                Status="Town: done";
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                if (GameRoot.I!=null && !(GameRoot.I.Screen is MaskClimbTitle)) GameRoot.I.Go(new MaskClimbTitle(),0);
+                ClimbStore.Use(null);
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+                if (Status=="Town: running") Status="Town stopped";
+            }
+        }
+
         /// <summary>
         /// One still of every screen, on a test progress file or a copy of `save` (his progress, read only): the title; the
         /// masks room new, then with everything open and a leader, a mask's card, the upgrades; the first seconds of each
@@ -1908,16 +1995,16 @@ namespace Drakepg.EditorTools
         /// `depth` begins that deep, `cards` "13,20" with those row cards in hand, `lead` that mask leading (one of the worn).
         /// Stills by name in `folder`. Leaves on the title.
         /// </summary>
-        public static string FullRun(string folder, int hand = 1, int acts = 4, float help = 1, int seed = 77, int tier = 1, string worn = null, int depth = 1, string cards = null, int lead = -1)
+        public static string FullRun(string folder, int hand = 1, int acts = 4, float help = 1, int seed = 77, int tier = 1, string worn = null, int depth = 1, string cards = null, int lead = -1, int print = -1, int toll = -1)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
             PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
-            GameRoot.I.StartCoroutine(FullRunLoop(folder, (ClimbRunBot.Hand)hand, acts, help, seed, tier, worn, depth, cards, lead));
+            GameRoot.I.StartCoroutine(FullRunLoop(folder, (ClimbRunBot.Hand)hand, acts, help, seed, tier, worn, depth, cards, lead, print, toll));
             return Status;
         }
 
-        static IEnumerator FullRunLoop(string folder, ClimbRunBot.Hand hand, int acts, float help, int seed, int tier, string worn, int depth, string cards, int lead)
+        static IEnumerator FullRunLoop(string folder, ClimbRunBot.Hand hand, int acts, float help, int seed, int tier, string worn, int depth, string cards, int lead, int print, int toll)
         {
             active=true;
             Status="Full run: running";
@@ -1937,8 +2024,11 @@ namespace Drakepg.EditorTools
                 if (File.Exists(file)) File.Delete(file);
                 ClimbStore.Use(file);
                 // `tier` over 1 begins at that climb (every climb opened on the test file), to see the late screens sooner.
-                bool late=tier>1 || worn!=null || depth>1 || cards!=null || lead>=0;
+                bool late=tier>1 || worn!=null || depth>1 || cards!=null || lead>=0 || print>=0 || toll>=0;
                 if (late) ClimbStore.Progress.UnlockAll();
+                // The printer's card and the bell's curse, as picked in the town.
+                if (print>=0) { ClimbStore.Progress.Plates|=1<<print; ClimbStore.PickPrint(print); }
+                if (toll>=0) ClimbStore.PickToll(toll);
                 var three=worn!=null ? Array.ConvertAll(worn.Split(','),int.Parse) : new[] { 0,1,2 };
                 var begin=ClimbStore.Lessoned(late ? ClimbStore.Progress.Setup(tier,three,depth,lead) : ClimbStore.LastSetup);
                 if (cards!=null)
@@ -2006,6 +2096,7 @@ namespace Drakepg.EditorTools
                         else
                         {
                             Save("cards_"+c.Tier+"_"+c.Floor);
+                            if (c.CanRedeal) { s.DealAgain(); yield return Frames(20); Save("cards_again_"+c.Tier); }
                             int at=rng.Next(c.Offer.Count);
                             for (int i=0;i<c.Offer.Count;i++) if (c.Offer[i].IsRow && rng.Next(3)>0) at=i;
                             for (int i=0;i<3 && s.Cards && !s.DoorsUp && c.Offer[at].Taken;i++) at=(at+1)%c.Offer.Count;
@@ -2019,6 +2110,7 @@ namespace Drakepg.EditorTools
                     else chainFrames=0;
                     if (c.BigSlot>=0 && s.CueNow=="Big") Save("big_cue");
                     if (c.Depth>1 && c.Floor==1 && c.Time>1.1f) Save("deep_open");
+                    if ((c.Toll>=0 || c.Printed>=0) && c.Floor==1 && c.Wave<=2 && s.StampAge>.7f && s.StampAge<.8f) Save("town_stamp_"+c.Tier+"_"+c.Wave);
                     if (c.Depth>1 && c.Row.Count>=c.Room-1) { bool ice=false; foreach (var t in c.Row) ice|=t.Ice>0 && t.Ice<MaskClimb.IceMelting; if (ice) Save("deep_ice"); }
                     if (cards!=null && c.State==MaskClimb.Phase.Fighting)
                         for (int i=0;i<c.Row.Count;i+=c.Span(i)) if (c.StrongBy(i,c.Span(i)) is RowCard by) { if (++strongFrames[(int)by]==4) Save("strong_"+by); break; }

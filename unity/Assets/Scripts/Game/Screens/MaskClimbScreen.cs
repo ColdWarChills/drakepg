@@ -519,6 +519,7 @@ namespace Drakepg
                 if (keys.digit1Key.wasPressedThisFrame || keys.numpad1Key.wasPressedThisFrame) Pick(0);
                 else if (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame) Pick(1);
                 else if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) Pick(2);
+                else if (keys.rKey.wasPressedThisFrame) DealAgain();
             }
             // Behind the cards the next floor's sheet paints in.
             if (!paused && overlay != null)
@@ -647,6 +648,7 @@ namespace Drakepg
                 }
                 card.RegisterCallback<ClickEvent>(_=>Pick(index));
             }
+            AgainButton(choice,585);
         }
 
         // The next floor on the same screen: the stage, masks and row carry on, and the floor's first wave is already
@@ -868,7 +870,7 @@ namespace Drakepg
                     // One big way on; the others small beside it.
                     if (won) Button(overlay,640,656,"Climb on",ClimbOn,320,68,30); else Button(overlay,640,656,"Climb again",Restart,320,68,30);
                     MainAction(won ? ClimbOn : Restart);
-                    var small = Button(overlay,352,656,"Masks",MasksScreen,150,48,19,false);
+                    var small = Button(overlay,352,656,"Town",MasksScreen,150,48,19,false);
                     Button(overlay,928,656,"Title",TitleScreen,150,48,19,false);
                     if (won) return;
                     if (ClimbStore.Progress.Cheapest().Price > 0) BuyMark(small,150);
@@ -877,7 +879,7 @@ namespace Drakepg
                 }
                 // Three buttons of one size, the way on in colour; a mark on Masks when the ink buys something now.
                 Button(overlay,390,656,"Climb again",Restart,230,60,24);
-                var masksButton = Button(overlay,640,656,"Masks",MasksScreen,230,60,24,false);
+                var masksButton = Button(overlay,640,656,"Town",MasksScreen,230,60,24,false);
                 Button(overlay,890,656,"Title",TitleScreen,230,60,24,false);
                 if (Run.Tier > 0 && ClimbStore.Progress.Cheapest().Price > 0) BuyMark(masksButton,230);
             }
@@ -887,13 +889,13 @@ namespace Drakepg
         void Ending()
         {
             overlay?.RemoveFromHierarchy();
-            overlay = EndingPanel(Root,Run.InRun ? ClimbOn : MasksScreen,Run.InRun ? "Climb on" : "Masks");
+            overlay = EndingPanel(Root,Run.InRun ? ClimbOn : MasksScreen,Run.InRun ? "Climb on" : "Town");
         }
 
         /// <summary>The ending's panel, for the fight and for the masks room when it is still owed (the game was closed
         /// before it): the three bosses with the fastest win over each, then the whole run's time, ink and masks. Always in
         /// climb 3's inks. Its one button marks the ending seen, then calls `on`.</summary>
-        internal static VisualElement EndingPanel(VisualElement root, Action on, string way = "Masks")
+        internal static VisualElement EndingPanel(VisualElement root, Action on, string way = "Town")
         {
             var tone = ToneOf(3);
             Color Word(Color c) => c == Cream ? tone.Ink : c == Brass ? tone.Accent : ClimbSkin.Quiet;
@@ -962,41 +964,14 @@ namespace Drakepg
             Sfx.Play("glint");
         }
 
-        /// <summary>The next thing he cannot buy yet: the cheapest priced above his ink (a hero step, a mastery step or a
-        /// mask). Price 0: nothing left out of reach.</summary>
-        static (int Price, int Thing, int Mask, bool Mastery) NextOutOfReach()
-        {
-            var p = ClimbStore.Progress;
-            var best = (Price: 0, Thing: -1, Mask: -1, Mastery: false);
-            void Consider(int price, int thing, int mask, bool mastery)
-            {
-                if (price > p.Ink && (best.Price == 0 || price < best.Price)) best = (price, thing, mask, mastery);
-            }
-            for (int i = 0; i < ClimbGrowth.Things; i++) Consider(p.HeroPrice(i),i,-1,false);
-            for (int k = 0; k < Kinds; k++) Consider(p.MasteryPrice(k),-1,k,true);
-            for (int k = 0; k < Kinds; k++) Consider(p.MaskPrice(k),-1,k,false);
-            return best;
-        }
-
-        /// <summary>A thing he can buy now: the cheapest mask for sale, else the cheapest thing (price 0: nothing).</summary>
-        static (int Price, int Thing, int Mask, bool Mastery) InReachGoal()
-        {
-            var p = ClimbStore.Progress;
-            for (int k = 0; k < Kinds; k++)
-            {
-                int price = p.MaskPrice(k);
-                if (price > 0 && price <= p.Ink) return (price,-1,k,false);
-            }
-            return p.Cheapest();
-        }
-
         /// <summary>The bar under the ink line (none when nothing is out of reach); returns the count-up's step (0 to 1),
         /// which fills it from the ink before this climb to the ink now.</summary>
         Action<float> InkBar(int won)
         {
-            var next = NextOutOfReach();
-            // Everything next is in reach: the bar fills up to a thing he can buy now (a mask first), with the mark on Masks.
-            if (next.Price <= 0) next = InReachGoal();
+            // The next place of the town still dark (2026-12-22): one he can light now first, else the next to save for.
+            var p = ClimbStore.Progress;
+            var next = p.Goal(true);
+            if (!p.Lights(next)) next = p.Goal(false) is var later && later.Price > 0 ? later : next;
             if (next.Price <= 0) return null;
             int now = ClimbStore.Progress.Ink, before = Mathf.Max(0,now-won);
             const float W = 340, H = 12, Y = 584;
@@ -1024,7 +999,7 @@ namespace Drakepg
                 count.style.color = shown >= next.Price ? gold : Word(Muted);
             }
             Fill(won > 0 ? 0 : 1);
-            // The thing itself at the bar's end: a mask's face (a mastery step with its diamond), or the camp's fire.
+            // The thing itself at the bar's end: a mask's face (a mastery step with its diamond), or its place in the town.
             float cx = left+W+30, cy = Y+H*.5f;
             var end = Ui.Rect(overlay,cx-26,cy-26,52,52,Color.clear);
             string name, what;
@@ -1042,16 +1017,11 @@ namespace Drakepg
             }
             else
             {
-                var fire = new VisualElement { pickingMode = PickingMode.Ignore };
-                Ui.Place(fire,6,4);
-                Ui.Size(fire,40,40);
-                fire.style.backgroundImage = new StyleBackground(ClimbGlyphs.Of(ClimbGlyphs.Glyph.Flame));
-                fire.style.unityBackgroundImageTintColor = Design.Hex(0xd0561e);
-                end.Add(fire);
-                name = "Camp: "+ClimbGrowth.HeroNames[next.Thing];
-                what = ClimbGrowth.HeroWords(next.Thing,ClimbStore.Progress.Hero[next.Thing]+1);
+                TownHouse.Picture(end,26,26,58,next.At,p.Lit(next.At));
+                name = ClimbTown.NameOf(next.At);
+                what = next.Thing >= 0 ? ClimbGrowth.HeroWords(next.Thing,p.Hero[next.Thing]+1) : ClimbTown.Words(next.At);
             }
-            Tooltip.Attach(end,name,now >= next.Price ? $"{what}  ({next.Price} ink: yours to buy in Masks)" : $"{what}  ({now} of {next.Price} ink)");
+            Tooltip.Attach(end,name,now >= next.Price ? $"{what}  ({next.Price} ink: yours to buy in the town)" : $"{what}  ({now} of {next.Price} ink)");
             return Fill;
         }
 

@@ -33,9 +33,10 @@ namespace Drakepg
                 int slot = i;
                 var at = wornAt[i];
                 // A low drum under each place: the stands' stone, squat, painted in with the place.
-                var feet = new Vector2(at.x, rowFeet.y + (Yard ? 58 : 4));
+                var feet = new Vector2(at.x, rowFeet.y + (Town ? 58 : 4));
                 var shade = Fx.Image(stage, Fx.Tex.Soft, feet.x, feet.y - 2, 0x000000, .5f, 1, false, -31500 + order / 8);
                 shade.sortingLayerID = PlaceLayer;
+                if (Town) shade.sortingOrder = -31800;
                 Stretch(shade, 84, 20);
                 drumShades[i] = shade;
                 var go = new GameObject("row drum " + i);
@@ -43,7 +44,7 @@ namespace Drakepg
                 var d = go.AddComponent<SpriteRenderer>();
                 d.sprite = Pedestal ?? Plinth();
                 d.sortingLayerID = PlaceLayer;
-                d.sortingOrder = -31000 + order / 8;
+                d.sortingOrder = Town ? TownOrder(feet.y) : -31000 + order / 8;
                 go.transform.position = Design.World(feet.x, feet.y);
                 go.transform.localScale = Pedestal != null ? Vector3.one * .98f : new Vector3(.9f, Mathf.Max(.2f, (feet.y - (at.y + side * .5f + 10)) / PlinthH), 1);
                 drums[i] = d;
@@ -270,7 +271,7 @@ namespace Drakepg
                 emptyRings[i].style.opacity = shown;
                 // The aim ring: away while a mask is carried or a place is being picked (the order is changing).
                 aimShown[i] = Mathf.MoveTowards(aimShown[i], hitFirst[i] && dragKind < 0 && placing < 0 ? 1 : 0, dt * 5);
-                aimRings[i].color = new Color(AimRed.r, AimRed.g, AimRed.b, (Yard ? .3f : .9f) * aimShown[i] * shown);
+                aimRings[i].color = new Color(AimRed.r, AimRed.g, AimRed.b, (Town ? .3f : .9f) * aimShown[i] * shown);
                 aimRings[i].transform.localRotation = Quaternion.Euler(0, 0, clock * 8 + i * 120);
                 drumShades[i].color = new Color(0, 0, 0, .45f + .25f * (placing >= 0 ? pulse : 0));
             }

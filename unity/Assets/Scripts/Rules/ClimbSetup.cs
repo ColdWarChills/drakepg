@@ -36,6 +36,9 @@ namespace Drakepg.Rules
         public int Locked;
         // The worn mask that leads, in its own way (MaskClimb.Lead.cs); -1 for none.
         public int Lead = -1;
+        // From the town (ClimbTown): the row card a run begins with (-1 none), how often its cards may be dealt again in this
+        // climb, and a curse taken along for more ink (-1 none). None of them in a first climb's lessons.
+        public int Print = -1, Redeals, Toll = -1;
     }
 
     public static class ClimbBook

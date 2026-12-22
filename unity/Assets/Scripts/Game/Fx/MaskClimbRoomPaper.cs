@@ -225,9 +225,9 @@ namespace Drakepg
             place.transform.position = Design.World(640, 360, 5);
             MaskClimbScreen.PaperBits(out dot, out scrap, out feather);
             inkNow = inkFrom = inkTo = MaskClimbScreen.InksOf(tier);
-            if (Yard)
+            if (Town)
             {
-                MakeYard();
+                MakeTown();
                 MakeFlecks();
                 return;
             }
@@ -362,12 +362,12 @@ namespace Drakepg
 
         void StepSheet(float dt)
         {
-            if (Yard)
+            if (Town)
             {
                 clock += dt;
                 if (!brushed) { brushed = true; brushAt = clock - .1f; }
                 StepInks(dt);
-                StepYard();
+                StepTown(dt);
                 StepFlecks(dt);
                 return;
             }

@@ -31,6 +31,7 @@ namespace Drakepg
 
         void RefreshTags()
         {
+            if (Town) { RefreshTownTags(); return; }
             bool priced = false;
             for (int k = 0; k < Kinds; k++)
             {
@@ -150,6 +151,7 @@ namespace Drakepg
             shown = kind;
             if (kind == CampCard) { ShowCamp(); return; }
             if (kind < 0) return;
+            if (kind >= Kinds) { ShowPlace(kind); return; }
             bool owned = P.Owns(kind), on = Worn(kind);
             int price = P.MaskPrice(kind), prize = PrizeTier(kind);
             var ink = inkNow.Ink;
@@ -162,18 +164,7 @@ namespace Drakepg
             float masteryY = wayY + WayRow + 4;
             float actionY = masteryY + (owned ? 62 : 0);
             float h = actionY + (owned || price > 0 || prize > 0 ? 54 : 8);
-            Vector2 at = on ? wornAt[SlotOf(kind)] : stands[kind].Top;
-            // Never over the row: a card from the right of it goes right of the row, any other left of it.
-            float leftmost = wornAt[2].x - wornSide * .62f - 18, rightmost = wornAt[0].x + wornSide * .62f + 18;
-            float left = at.x > rowFeet.x + 1 ? rightmost + (on ? 30 : 0) : leftmost - W - (on ? 30 : 0);
-            left = Mathf.Clamp(left, 14, 1280 - W - 14);
-            float top = Mathf.Clamp(at.y - 90, 14, 720 - h - 14);
-            card = Ui.Rect(Root, left, top, W, h, Color.clear);
-            card.name = "room-card";
-            card.pickingMode = PickingMode.Position;
-            card.RegisterCallback<PointerDownEvent>(e => e.StopPropagation());
-            new ClimbBox(card, 5, 6, W, h, 14).Set(new Color(ink.r, ink.g, ink.b, .16f), Color.clear, 0);
-            new ClimbBox(card, 0, 0, W, h, 14).Set(Cream, new Color(ink.r, ink.g, ink.b, .8f), 2);
+            if (Town) CardSheet(kind, on, W, h); else PaperSheet(kind, on, W, h);
             // The mask, its name, its job.
             var face = new ClimbMask(card, 52, 48, 72, kind);
             if (!owned) face.style.opacity = .4f;
@@ -230,6 +221,22 @@ namespace Drakepg
                 button.RegisterCallback<PointerEnterEvent>(_ => box.Set(Fill(true), Line(), picking ? 3 : 2));
                 button.RegisterCallback<PointerLeaveEvent>(_ => box.Set(Fill(false), Line(), picking ? 3 : 2));
             }
+        }
+
+        /// <summary>The card beside its stand on paper, never over the row: from the right of it right of the row, any other left.</summary>
+        void PaperSheet(int kind, bool on, float w, float h)
+        {
+            var ink = inkNow.Ink;
+            Vector2 at = on ? wornAt[SlotOf(kind)] : stands[kind].Top;
+            float leftmost = wornAt[2].x - wornSide * .62f - 18, rightmost = wornAt[0].x + wornSide * .62f + 18;
+            float left = at.x > rowFeet.x + 1 ? rightmost + (on ? 30 : 0) : leftmost - w - (on ? 30 : 0);
+            left = Mathf.Clamp(left, 14, 1280 - w - 14);
+            card = Ui.Rect(Root, left, Mathf.Clamp(at.y - 90, 14, 720 - h - 14), w, h, Color.clear);
+            card.name = "room-card";
+            card.pickingMode = PickingMode.Position;
+            card.RegisterCallback<PointerDownEvent>(e => e.StopPropagation());
+            new ClimbBox(card, 5, 6, w, h, 14).Set(new Color(ink.r, ink.g, ink.b, .16f), Color.clear, 0);
+            new ClimbBox(card, 0, 0, w, h, 14).Set(Cream, new Color(ink.r, ink.g, ink.b, .8f), 2);
         }
 
         /// <summary>Its three group sizes: 1, 2 and 3 blocks of its colour joined, the best one in a frame with a star.</summary>

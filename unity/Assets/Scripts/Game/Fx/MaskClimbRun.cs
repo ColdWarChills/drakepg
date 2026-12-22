@@ -135,7 +135,7 @@ namespace Drakepg
                 bad.pickingMode = PickingMode.Position;
                 new ClimbBox(bad, 0, 0, side, side, 8).Set(Design.Hex(0xd9b9a2), Design.Hex(0x7a1f16), 2.6f);
                 new RowCardArt(bad, side * .5f, side * .5f, side * .76f, (ClimbCurse)i);
-                Tooltip.Attach(bad, "Depth " + CurseDepth((ClimbCurse)i), ClimbBook.CurseWords((ClimbCurse)i) + ".");
+                Tooltip.Attach(bad, Run.Toll == i ? "The bell" : "Depth " + CurseDepth((ClimbCurse)i), ClimbBook.CurseWords((ClimbCurse)i) + ".");
             }
             for (int i = 0; i < RowCards.Count; i++)
             {

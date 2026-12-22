@@ -74,7 +74,7 @@ namespace Drakepg
             Click(ground, () => { if (placing >= 0) CancelPlacing(); else CloseCard(); });
             MakeSheet();
             MakeStands();
-            StandWords();
+            if (Town) MakeHouses(); else StandWords();
             MakeRow();
             MakeCrowns();
             Tower();
@@ -135,6 +135,9 @@ namespace Drakepg
         /// <summary>A climb's banner on its pole out from the tower: drawn cloth, its words, a slow sway.</summary>
         sealed class Banner : VisualElement
         {
+            /// <summary>The most floors ever cleared in one climb of it (0 to 4): a small lamp each.</summary>
+            public int Lamps { get => lamps; set { if (lamps != value) { lamps = value; MarkDirtyRepaint(); } } }
+            int lamps;
             public Color Fill, Line;
             public float LineWidth = 2;
             public bool Dashed;
@@ -152,7 +155,7 @@ namespace Drakepg
                 style.transformOrigin = new TransformOrigin(Length.Percent(60), 0);
                 parent.Add(this);
                 generateVisualContent += Draw;
-                Numeral = Ui.Text(this, Yard ? 32 : 24, 42, Numerals[t - 1], 26, Cream, false, .5f, .5f);
+                Numeral = Ui.Text(this, Town ? 32 : 24, 42, Numerals[t - 1], 26, Cream, false, .5f, .5f);
                 Fonts.Title(Numeral);
                 Boss = Ui.Text(this, 122, 32, ClimbStore.BossName(t), 18, Cream, false, .5f, .5f);
                 Fonts.Title(Boss);
@@ -166,11 +169,23 @@ namespace Drakepg
                 MarkDirtyRepaint();
             }
 
+            void LampRow(Painter2D p)
+            {
+                for (int i = 0; i < MaskClimb.Last; i++)
+                {
+                    var at = new Vector2(17 + 10 * i, 63);
+                    void Disc(float r, Color c) { p.fillColor = c; p.BeginPath(); p.Arc(at, r, 0, 360); p.ClosePath(); p.Fill(); }
+                    if (i < lamps) { Disc(4.6f, Design.Hex(0x3a2a10, .75f)); Disc(3.2f, Design.Hex(0xffe08c)); }
+                    else Disc(3, new Color(0, 0, 0, .38f));
+                }
+            }
+
             void Draw(MeshGenerationContext ctx)
             {
                 var p = ctx.painter2D;
                 if (Fill.a > 0 && Linen(ctx, new Rect(-22, 0, W + 44, H + 12), Color.Lerp(Fill, Color.white, .12f)))
                 {
+                    LampRow(p);
                     // The climb he is on: a gold line round its cloth.
                     if (LineWidth <= 2) return;
                     p.strokeColor = Line;
@@ -191,7 +206,7 @@ namespace Drakepg
                 p.lineCap = LineCap.Round;
                 p.BeginPath();
                 p.MoveTo(new Vector2(-6, 6));
-                p.LineTo(new Vector2(Yard ? W + 6 : TowerLeft - x + 14, 6));
+                p.LineTo(new Vector2(Town ? W + 6 : TowerLeft - x + 14, 6));
                 p.Stroke();
                 // The cloth, a swallowtail at the foot.
                 void Cloth()
@@ -403,7 +418,7 @@ namespace Drakepg
             for (int i = 0; i < 3; i++) if (slots[i] >= 0 && !P.Owns(slots[i])) { slots[i] = -1; lost = true; }
             if (lost) Retarget();
             if (placing >= 0 && (!P.Owns(placing) || Worn(placing))) placing = -1;
-            for (int k = 0; k < Kinds; k++) standNames[k].text = Names[k];
+            if (!Town) for (int k = 0; k < Kinds; k++) standNames[k].text = Names[k];
             for (int i = 0; i < 3; i++)
             {
                 int t = i + 1;
@@ -422,10 +437,11 @@ namespace Drakepg
                 {
                     b.Set(inks.Accent, on ? inks.Ink : new Color(inks.Ink.r, inks.Ink.g, inks.Ink.b, .45f), on ? 3.5f : 1.5f, false);
                     b.Note.text = WonNote(i);
+                    b.Lamps = P.Far != null && i < P.Far.Length ? P.Far[i] : 0;
                     foreach (var l in new[] { b.Numeral, b.Boss, b.Note }) l.style.color = Cream;
-                    bannerAlpha[i] = on || Yard ? 1 : .82f;
+                    bannerAlpha[i] = on || Town ? 1 : .82f;
                 }
-                b.style.scale = new Scale(Vector3.one * (on && !Yard ? 1.06f : 1));
+                b.style.scale = new Scale(Vector3.one * (on && !Town ? 1.06f : 1));
             }
             int missing = 3 - WornCount;
             plaqueNote.text = missing > 0 ? (missing == 1 ? "Wear 1 more mask" : $"Wear {missing} more masks") : "";
@@ -435,6 +451,7 @@ namespace Drakepg
             RefreshTags();
             RefreshRow();
             RefreshCrowns();
+            RefreshAlong();
             if (card != null) ShowCard(shown);
         }
 
@@ -487,7 +504,7 @@ namespace Drakepg
 
         void StepWords(float dt)
         {
-            for (int k = 0; k < Kinds; k++)
+            for (int k = 0; k < Kinds && !Town; k++)
             {
                 var s = stands[k];
                 standNames[k].style.opacity = s.Hover * s.Shown;
@@ -506,6 +523,7 @@ namespace Drakepg
             plaqueRoot.style.opacity = door;
             plaqueNote.style.opacity = door;
             if (onRoot != null) onRoot.style.opacity = door;
+            if (along != null) along.style.opacity = door;
             plaqueNudge = Mathf.MoveTowards(plaqueNudge, 0, dt * 3.5f);
             plaqueRoot.style.translate = new Translate(Mathf.Sin(plaqueNudge * 30) * 6 * plaqueNudge, 0);
             if (plaqueHover != lastPlaqueHover) { lastPlaqueHover = plaqueHover; PaintPlaque(); }
@@ -602,7 +620,7 @@ namespace Drakepg
             bool camped = HasInk;
             ClimbStore.UnlockAll();
             // The camp is new on the place: paint it in.
-            if (!camped && brushed) Bloom(CampFeet + new Vector2(0, -30), 92, .5f, 10, 0);
+            if (!Town && !camped && brushed) Bloom(CampFeet + new Vector2(0, -30), 92, .5f, 10, 0);
             Refresh();
         }
 

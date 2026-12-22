@@ -154,7 +154,7 @@ namespace Drakepg.Rules
         // Set table: a floor opens with three pieces of three, in the order the masks are worn.
         bool LaySetTable()
         {
-            if (!Has(RowCard.SetTable) || Floor == 1 && ActsDone == 0) return false;
+            if (!Has(RowCard.SetTable) || RunOpening) return false;
             for (int i = 0; i < Room; i++) if (!Broken(worn[i / 3])) row.Add(new Tile(worn[i / 3]));
             return true;
         }
@@ -162,7 +162,7 @@ namespace Drakepg.Rules
         // Mastery's second step: every floor opens with a pair of that mask in front.
         void OpenPairs()
         {
-            if (plans == null || LessonFloor || Has(RowCard.SetTable) && !(Floor == 1 && ActsDone == 0)) return;
+            if (plans == null || LessonFloor || Has(RowCard.SetTable) && !RunOpening) return;
             for (int i = 2, at = 0; i >= 0; i--)
             {
                 int k = worn[i];
@@ -338,7 +338,8 @@ namespace Drakepg.Rules
             return new ClimbSetup
             {
                 Tier = lap ? 1 : Tier + 1, Depth = lap ? Math.Min(ClimbGrowth.MaxDepth, Depth + 1) : Depth, Worn = (int[])worn.Clone(),
-                Mastery = Setup.Mastery, Hero = Setup.Hero, Run = true, Kept = kept, Locked = Setup.Locked, Lead = Setup.Lead
+                Mastery = Setup.Mastery, Hero = Setup.Hero, Run = true, Kept = kept, Locked = Setup.Locked, Lead = Setup.Lead,
+                Redeals = Setup.Redeals, Toll = Setup.Toll
             };
         }
 

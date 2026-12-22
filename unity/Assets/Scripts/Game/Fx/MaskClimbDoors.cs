@@ -230,7 +230,25 @@ namespace Drakepg
             // Every row card at its best: nothing left to choose here.
             if (!rows) { NextClimb(); return; }
             Ui.Text(overlay, 640, 604, "Every mask is whole again. Your cards come along.", 21, Word(Muted), false, .5f, .5f);
+            AgainButton(overlay, 656);
             Sfx.Once("deal");
+        }
+
+        /// <summary>The fortune teller's button under dealt cards: deals them again, once a climb.</summary>
+        void AgainButton(VisualElement parent, float y)
+        {
+            if (!Run.CanRedeal) return;
+            var b = Button(parent, 640, y, "Deal again", DealAgain, 190, 44, 20, false);
+            b.name = "climb-deal-again";
+            Tooltip.Attach(b, "Fortune teller", "Other cards, once a climb.");
+        }
+
+        /// <summary>The button (or the R key): other cards in place of the ones up now.</summary>
+        public void DealAgain()
+        {
+            if (!InputEnabled || paused || !Run.Redeal()) return;
+            Sfx.Once("deal");
+            if (spoilsUp) SpoilsPanel(); else UpgradeCards();
         }
 
         void TakeSpoil(int index)

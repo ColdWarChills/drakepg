@@ -109,6 +109,11 @@ namespace Drakepg
             p.Deeds = Fit(p.Deeds, MaskClimb.Kinds, 0, 100000);
             p.LeadWins = Fit(p.LeadWins, MaskClimb.Kinds, 0, 100000);
             p.LeadDeep = Fit(p.LeadDeep, MaskClimb.Kinds, 0, ClimbGrowth.MaxDepth);
+            // The town (2026-12-22): an old file has none of it lit on its own; the floors of a won climb count as cleared.
+            p.Town ??= new System.Collections.Generic.List<int>();
+            p.Town.RemoveAll(i => !ClimbTown.IsShop(i));
+            p.Far = Fit(p.Far, 3, 0, MaskClimb.Last);
+            for (int i = 0; i < 3; i++) if (p.Wins[i] > 0) p.Far[i] = MaskClimb.Last;
             // A climb won before depths existed was won at depth 1.
             for (int i = 0; i < 3; i++) if (p.Wins[i] > 0) p.Deep[i] = Mathf.Max(p.Deep[i], 1);
             data.Depth = Fit(data.Depth, 3, 1, ClimbGrowth.MaxDepth);
@@ -278,6 +283,11 @@ namespace Drakepg
         public static bool BuyMask(int kind) => Saved(Progress.BuyMask(kind));
         public static bool Master(int kind) => Saved(Progress.Master(kind));
         public static bool HeroStep(int thing) => Saved(Progress.HeroStep(thing));
+        public static bool LightPlace(int place) => Saved(Progress.LightPlace(place));
+
+        /// <summary>The printer's card and the bell's curse for the next run (-1: none), kept like the masks worn.</summary>
+        public static bool PickPrint(int card) { bool done = Progress.PickPrint(card); if (done) Save(); return done; }
+        public static bool PickToll(int curse) { bool done = Progress.PickToll(curse); if (done) Save(); return done; }
 
         static bool Saved(bool done)
         {
@@ -312,7 +322,7 @@ namespace Drakepg
         /// for the old climb with no setup).
         /// </summary>
         public static int LossInk(MaskClimb run) => run?.Setup == null ? 0
-            : ClimbGrowth.Pay(run.Tier, Math.Max(1, run.Setup.Depth), run.WavesCleared, run.TwistsCleared, false, false) + run.FoundInk;
+            : run.Pays(false, false);
 
         /// <summary>
         /// The pause screen's Give up: the climb ends as lost and pays what a loss pays, saved at once. A climb that has
@@ -325,6 +335,7 @@ namespace Drakepg
             var reward = new ClimbReward { Tier = run.Tier, Depth = run.Setup?.Depth ?? 1 };
             reward.Ink = LossInk(run);
             Progress.CountDeeds(run, reward);
+            Progress.KeepMarks(run);
             PlayLog.ClimbEnd(run, "gave_up", reward.Ink);
             EndRun(run);
             if (reward.Ink <= 0) { Save(); return reward; }
