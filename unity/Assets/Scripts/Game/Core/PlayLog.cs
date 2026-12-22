@@ -1096,7 +1096,7 @@ namespace Drakepg
 
         public static string ClimbStartLine(MaskClimb run, double t, bool driven = false) => new PlayLogText.Line(t, "climb_start")
             .Add("at", DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))
-            .Add("tier", run.Tier).Add("depth", run.Depth).Add("view", run.TwoSided ? "all-around" : "one-sided")
+            .Add("tier", run.Tier).Add("depth", run.Depth).Add("view", run.TwoSided ? "all-around" : "one-sided").Add("roads", run.Roads)
             .Add("worn", run.Worn.Select(MaskName)).Add("seed", run.Seed).Add("lessons", run.Lesson).Add("driven", driven).ToString();
 
         /// <summary>The `climb_break` and `climb_floor` lines not written yet (`breaks` and `floors` count those written).</summary>

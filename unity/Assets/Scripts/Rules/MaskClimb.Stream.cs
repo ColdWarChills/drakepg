@@ -8,7 +8,7 @@ namespace Drakepg.Rules
     //  - Each walks at its own one speed from the moment it sets off until it eases to a stop (chill and thorns slow it).
     //  - A wave's monsters set off one after another, WaveGap seconds apart, the first at once; a quick one sets off late
     //    enough not to catch the one before on the way. Walkers never brake for each other: one slowed by chill is passed.
-    //  - At the masks there are Places places a side (one side, or each side in a two-sided climb), PlaceGap apart. A
+    //  - At the masks there are Places places a road (MaskClimb.Roads.cs), PlaceGap apart. A
     //    walker claims a free place and keeps it until it dies, charges or is thrown back past the waiting line; with all
     //    places taken it stands at the waiting line just behind.
     //  - Every monster standing at the masks winds up and swings on its own. No two swings land within SwingGap of each
@@ -47,8 +47,8 @@ namespace Drakepg.Rules
         // his "coming from further away"; 285 and 15, 4 s, before the long roads).
         internal static float WalkBase = 156, WalkFloor = 6;
 
-        // The places at the masks, by side (0 right, 1 left) and place.
-        readonly Foe[,] seats = new Foe[2, Places];
+        // The places at the masks, by road and place.
+        readonly Foe[,] seats = new Foe[MostRoads, Places];
         // When the last swing landed (Time), and the last planned arrival of a set-off monster (Time) for the stream.
         double landed = -9;
         double lastArrival = -9, lastSetOff = -9;
@@ -67,8 +67,6 @@ namespace Drakepg.Rules
                 return g;
             }
         }
-
-        int Group(Foe e) => TwoSided && e.Side < 0 ? 1 : 0;
 
         /// <summary>The nearest monster charging (or the Thornheart backing off to charge); null when none.</summary>
         public Foe Charger
@@ -202,7 +200,7 @@ namespace Drakepg.Rules
         // nearest the masks take the free ones, nearest place first.
         void Seat()
         {
-            for (int g = 0; g < 2; g++)
+            for (int g = 0; g < MostRoads; g++)
                 for (int p = 0; p < Places; p++)
                 {
                     var o = seats[g, p];
@@ -230,13 +228,13 @@ namespace Drakepg.Rules
             rout = 0;
         }
 
-        readonly int[] waiting = new int[2];
+        readonly int[] waiting = new int[MostRoads];
 
         void WalkStream(float dt)
         {
             SortPack();
             Seat();
-            waiting[0] = waiting[1] = 0;
+            Array.Clear(waiting, 0, waiting.Length);
             float hurry = Hurry();
             // The packs that set off sooner leave room for the next wave's.
             if (hurry > 1 && lastPack > elapsed) lastPack = Math.Max(elapsed, lastPack - dt * (hurry - 1));
@@ -332,7 +330,7 @@ namespace Drakepg.Rules
             }
         }
 
-        // The next monster behind Pack[i] on its side (in a two-sided climb the two sides never meet).
+        // The next monster behind Pack[i] on its road (the roads never meet).
         Foe Behind(int i)
         {
             for (int j = i + 1; j < Pack.Count; j++)

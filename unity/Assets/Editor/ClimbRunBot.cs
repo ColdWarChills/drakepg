@@ -40,7 +40,7 @@ namespace Drakepg.EditorTools
             double t1 = 0, t2 = 0, t3 = 0, links = 0, answers = 0, sec = 0, health = 0; int won = 0;
             for (int seed = 1; seed <= seeds; seed++)
             {
-                var c = new MaskClimb(seed, new ClimbSetup { Tier = 1, Worn = (int[])w.Clone(), Run = true }) { TwoSided = true };
+                var c = new MaskClimb(seed, new ClimbSetup { Tier = 1, Worn = (int[])w.Clone(), Run = true });
                 Climb(c, hand, new Random(seed * 7919 + 17), pace, 0);
                 t1 += c.Casts[1]; t2 += c.Casts[2]; t3 += c.Casts[3]; links += c.LinksCast; answers += c.Answered; sec += c.ClimbTime;
                 if (c.State == MaskClimb.Phase.Won) { won++; health += c.Health / (double)c.FullHealth; }
@@ -94,7 +94,7 @@ namespace Drakepg.EditorTools
                 int won = 0;
                 for (int a = 0; a < acts; a++)
                 {
-                    c = new MaskClimb(seed * 31 + a, setup) { TwoSided = true };
+                    c = new MaskClimb(seed * 31 + a, setup);
                     Climb(c, hand, rng, pace, turns);
                     t.Started[a]++;
                     t.Seconds[a] += c.ClimbTime;
@@ -136,7 +136,7 @@ namespace Drakepg.EditorTools
                 setup.Run = true;
                 for (int act = 0; act < 40 && clock < hours * 3600; act++)
                 {
-                    var c = new MaskClimb(seed * 1009 + run * 41 + act, setup) { TwoSided = true };
+                    var c = new MaskClimb(seed * 1009 + run * 41 + act, setup);
                     double began = clock;
                     for (int i = 0; i < 4; i++) if (c.Under((ClimbCurse)i)) Meet(RowCards.Count + 9 + i);
                     Climb(c, hand, rng, pace, .33, x =>
@@ -186,7 +186,7 @@ namespace Drakepg.EditorTools
                 setup.Run = true;
                 for (int act = 0; act < 40 && clock < hours * 3600; act++)
                 {
-                    var c = new MaskClimb(seed * 1009 + run * 41 + act, setup) { TwoSided = true };
+                    var c = new MaskClimb(seed * 1009 + run * 41 + act, setup);
                     Climb(c, hand, rng, pace, .33);
                     clock += c.ClimbTime + 5 * 8;
                     if (deeds != null) lock (deeds) foreach (int k in c.Worn) { deeds[k, 0] += c.Deeds[k]; deeds[k, 1]++; }
@@ -225,7 +225,7 @@ namespace Drakepg.EditorTools
                     setup.Run = true;
                     for (int act = 0; act < 40; act++)
                     {
-                        var c = new MaskClimb(seed * 1009 + run * 41 + act, setup) { TwoSided = true };
+                        var c = new MaskClimb(seed * 1009 + run * 41 + act, setup);
                         Climb(c, hand, rng, pace, .33);
                         clock += c.ClimbTime + 5 * 8;
                         p.Finish(c);
@@ -266,7 +266,7 @@ namespace Drakepg.EditorTools
                 var setup = new ClimbSetup { Tier = 1, Worn = new[] { 0, 1, 2 }, Run = true, Toll = curse, Print = print };
                 for (int a = 0; a < 6; a++)
                 {
-                    var c = new MaskClimb(seed * 31 + a, setup) { TwoSided = true };
+                    var c = new MaskClimb(seed * 31 + a, setup);
                     Climb(c, hand, rng, pace, .33);
                     bool won = c.State == MaskClimb.Phase.Won;
                     time += c.ClimbTime + 40;

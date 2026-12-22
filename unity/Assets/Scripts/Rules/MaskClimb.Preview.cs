@@ -116,7 +116,8 @@ namespace Drakepg.Rules
         // What each monster of the pack has left as the preview counts on, and whether its armour is gone by then.
         int[] standing = new int[64];
         bool[] cracked = new bool[64];
-        readonly bool[] placeTaken = new bool[2 * Places];
+        readonly bool[] placeTaken = new bool[MostRoads * Places];
+        readonly int[] waitingOn = new int[MostRoads];
 
         /// <summary>
         /// What playing the block at `index` would do now, written into `into` (nothing allocated). False (and into.Valid
@@ -215,9 +216,9 @@ namespace Drakepg.Rules
         {
             int n = Pack.Count;
             if (ghosts.Length < n) ghosts = new Ghost[Math.Max(n, ghosts.Length * 2)];
-            int waitingRight = 0, waitingLeft = 0;
+            Array.Clear(waitingOn, 0, waitingOn.Length);
             // The places taken now; a walker with none takes the nearest free one on the next tick (Seat).
-            for (int s = 0; s < 2 * Places; s++) placeTaken[s] = seats[s / Places, s % Places] != null || s % Places >= OpenPlaces;
+            for (int s = 0; s < MostRoads * Places; s++) placeTaken[s] = seats[s / Places, s % Places] != null || s % Places >= OpenPlaces;
             for (int j = 0; j < n; j++)
             {
                 var e = Pack[j];
@@ -239,7 +240,7 @@ namespace Drakepg.Rules
                 int group = Group(e), free = -1;
                 for (int p = 0; p < Places && free < 0; p++) if (!placeTaken[group * Places + p]) free = p;
                 if (free >= 0) { placeTaken[group * Places + free] = true; g.Stop = Front + free * PlaceGap; }
-                else if (e.Height <= 0) g.Stop = WaitLine + WaitGap * (group == 1 ? waitingLeft++ : waitingRight++);
+                else if (e.Height <= 0) g.Stop = WaitLine + WaitGap * waitingOn[group]++;
             }
             float dt = TickDuration, wait = 0 + .085f, x = HandX, speed = ShotSpeed[kind];
             int left = pierce, nicks = 0;

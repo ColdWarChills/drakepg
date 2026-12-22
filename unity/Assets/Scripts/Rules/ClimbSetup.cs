@@ -169,6 +169,8 @@ namespace Drakepg.Rules
 
         // The Spire floor (Tower.FloorDef) of each tier's last boss and its mid boss (0 = none).
         public static readonly int[] Boss = { 10, 20, 30 };
+        /// <summary>How many roads lead to the masks in a climb (MaskClimb.Roads.cs): one, two, then all around.</summary>
+        public static int RoadsOf(int tier) => MaskClimb.StageRoads[Math.Max(1, Math.Min(3, tier)) - 1];
         public static readonly int[] MidBoss = { 0, 15, 25 };
         // The mask the first win of each tier gives.
         public static readonly int[] Prize = { MaskClimb.Thorn, MaskClimb.Storm, MaskClimb.Frost };
