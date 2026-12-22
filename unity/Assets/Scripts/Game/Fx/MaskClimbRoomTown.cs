@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Drakepg.Rules;
 using UnityEngine;
@@ -5,32 +6,16 @@ using UnityEngine.UIElements;
 
 namespace Drakepg
 {
-    // The masks room in the paper light box: the city under the tower (2026-12-22, rules in Rules/ClimbTown.cs, places and
-    // streets in Fx/MaskClimbTownHouse.cs). One painting of hundreds of small folded houses round a lit square, and on it a
-    // landmark for each mask and each thing ink buys, every one on its own round court. A place nobody knows yet is a dark model
-    // on a dark court; once the one before it on its street is lit it stands there as an uncoloured model with its name and its
-    // price; bought, colour climbs it and the small houses round it light up, so the city fills with light from the square out.
-    // Lamps come on along a street with both its ends lit and people walk as far as the light goes. The worn masks stand on the
-    // square exactly where the fight's row starts; everything else about a climb is on the bar at the bottom
-    // (Fx/MaskClimbRoomBar.cs). The paper look (F5) keeps its own place with the stands and the camp.
+    // The city itself (2026-12-22, one thing at a time since 2026-12-23; rules in Rules/ClimbTown.cs, places and streets in
+    // Fx/MaskClimbTownHouse.cs). One painting of hundreds of small folded houses round a lit square, and on it a landmark for
+    // each mask and each thing ink buys. A house is lit, or it is the next light, or it is part of the dark: scenery, nothing to
+    // point at. The next light stands in a shaft of light on a ring that breathes, with the city's only strip under it: its name
+    // and its price. Lit, colour climbs it and the small houses round it light up, so the city fills with light from the square
+    // out; lamps come on along a street with both its ends lit and people walk as far as the light goes.
     public sealed partial class MaskClimbRoom
     {
-        static bool Town => !ClimbSkin.Paper && TownHouse.Ready;
+        Transform stage;
 
-        static readonly Rect PaperDoor = new Rect(1086, 163, 80, 132), TownDoor = new Rect(610, 156, 54, 52);
-        /// <summary>The tower's door in design px.</summary>
-        static Rect Door => Town ? TownDoor : PaperDoor;
-        /// <summary>The climb sign on the door's foot (paper).</summary>
-        static Vector2 Sign => new Vector2(PaperDoor.center.x, 324);
-
-        // Climb 1 lowest, climb 3 highest: the tower's three levels (paper).
-        static readonly float[] BannerTop = { 206, 116, 26 }, BannerX = { 790, 797, 804 };
-
-        static readonly Vector2 CampFeet = new Vector2(826, 446);
-        static Vector2 StandFeet(int k) => Town ? TownHouse.Spots[k].Feet : PaperFeet[k];
-
-        /// <summary>The layer the place is drawn on: under the paper shader, or as it is.</summary>
-        static int PlaceLayer => SortingLayer.NameToID(Town ? "Default" : "Stage");
         /// <summary>The order of a thing standing in the city with its foot at `y`.</summary>
         static int TownOrder(float y) => -31000 + Mathf.RoundToInt(y * 2);
 
@@ -38,19 +23,33 @@ namespace Drakepg
 
         static Material cityMaterial;
         static readonly int CityPlaceId = Shader.PropertyToID("_TownPlace"), CityCourtId = Shader.PropertyToID("_TownCourt"),
-            CityAllId = Shader.PropertyToID("_TownAll"), CityEyeId = Shader.PropertyToID("_TownEye"),
+            CityAllId = Shader.PropertyToID("_TownAll"), CityEyeId = Shader.PropertyToID("_TownEye"), CityWarmId = Shader.PropertyToID("_TownWarm"),
             HouseId = Shader.PropertyToID("_House"), SheetId = Shader.PropertyToID("_Sheet");
         readonly Vector4[] cityPlace = new Vector4[ClimbTown.Places], cityCourt = new Vector4[ClimbTown.Places];
         static MaterialPropertyBlock houseBlock;
-        float cityUp, cityShare, gate;
+        float cityUp, cityShare, gate, warm;
 
-        void MakeTown()
+        void MakeStage()
         {
+            stage = new GameObject("Room stage").transform;
+            stage.SetParent(World, false);
+            var ground = new GameObject("place").AddComponent<SpriteRenderer>();
+            ground.transform.SetParent(stage, false);
+            ground.sortingOrder = -32000;
+            ground.transform.position = Design.World(640, 360, 5);
+            MaskClimbScreen.PaperBits(out dot, out _, out _);
+            if (!town)
+            {
+                ground.sprite = Art.White;
+                ground.color = Design.Hex(0x17131f);
+                ground.transform.localScale = new Vector3(1280, 720, 1);
+                Stretch(Fx.Image(stage, Fx.Tex.Soft, rowFeet.x, rowFeet.y, 0xffb45e, .22f, 1, true, -31900), 900, 420);
+                return;
+            }
             var art = Art.Get("bg_climb_town");
-            place.sprite = art;
-            place.sortingLayerID = PlaceLayer;
+            ground.sprite = art;
             float s = Design.Width / Art.Size(art).x;
-            place.transform.localScale = new Vector3(s, s, 1);
+            ground.transform.localScale = new Vector3(s, s, 1);
             if (cityMaterial == null)
             {
                 var shader = Resources.Load<Shader>("Fx/TownCity");
@@ -60,8 +59,8 @@ namespace Drakepg
             if (cityMaterial != null)
             {
                 cityMaterial.SetTexture("_Card", Art.Get("bg_climb_town_night").texture);
-                place.sharedMaterial = cityMaterial;
-                Fx.BindTexture(place);
+                ground.sharedMaterial = cityMaterial;
+                Fx.BindTexture(ground);
             }
             new ClimbVignette(Root, .26f).SendToBack();
         }
@@ -82,54 +81,50 @@ namespace Drakepg
             eye = Vector2.Lerp(eye, to, 1 - Mathf.Exp(-dt * 3.2f));
         }
 
-        static void Shift(VisualElement e, Vector2 by) => e.style.translate = new Translate(by.x, by.y);
-
-        // --- The things that stand in it ---
-
-        static readonly Dictionary<string, Sprite> props = new Dictionary<string, Sprite>();
-
-        /// <summary>A picture as a sprite `wide` design px wide, standing on its foot; null without the art.</summary>
-        static Sprite Prop(string key, float wide)
+        static void Stretch(SpriteRenderer r, float w, float h)
         {
-            if (props.TryGetValue(key, out var s) && s != null) return s;
-            var art = Art.Get(key);
-            if (art == null) return null;
-            var r = art.textureRect;
-            s = Sprite.Create(art.texture, r, new Vector2(.5f, 0), r.width / (wide / Design.PixelsPerUnit), 0, SpriteMeshType.FullRect, Vector4.zero, false);
-            s.hideFlags = HideFlags.DontSave;
-            return props[key] = s;
+            if (r == null || r.sprite == null) return;
+            var size = r.sprite.bounds.size * Design.PixelsPerUnit;
+            r.transform.localScale = new Vector3(w / Mathf.Max(1, size.x), h / Mathf.Max(1, size.y), 1);
         }
 
-        // The plinth under each worn mask.
-        static Sprite Pedestal => Town ? Prop("ui_town_plinth", 80) : null;
+        /// <summary>Keeps a strip's middle at `x` when its words change (its own half-width shift lags behind them).</summary>
+        static void Centre(VisualElement e, Func<float> x)
+        {
+            e.style.translate = new Translate(0, 0);
+            e.RegisterCallback<GeometryChangedEvent>(_ => e.style.left = x() - e.layout.width * .5f);
+        }
+
+        // --- The houses ---
 
         sealed class House
         {
             public int Place;
             public SpriteRenderer Body;
-            public VisualElement Hit, Tag;
+            public VisualElement Hit;
             public Fx.Flow Smoke;
-            public float Lit, Seen, Hover, Flash, Pop, PopSpeed;
-            // What it was last told to be, to catch the moment it changes; Up: it has come into the picture.
-            public bool WasLit, WasSeen, Up;
+            // Lit: its colour. Next: it is the next light. The rest: under the pointer, its flash and its hop when it wakes.
+            public float Lit, Next, Hover, Flash, Pop, PopSpeed;
+            public bool Hot;
         }
 
         readonly House[] houses = new House[ClimbTown.Places];
+        // Paid for or won, but its light has not come on before his eyes yet.
+        readonly bool[] held = new bool[ClimbTown.Places];
+        VisualElement nextStrip, toldStrip;
+        Label nextName, nextPrice;
+        InkPot nextPot;
+        SpriteRenderer shaft, pool;
+        int shaftAt = -1;
+        float toldLeft;
 
-        // Chimneys that smoke when lit: the place, and where on its model.
-        static readonly (int place, float x, float y)[] Chimneys = { (MaskClimb.Fire, .72f, .03f) };
-
-        /// <summary>Lit on the screen: a mask new to him waits until the city has shown it.</summary>
-        static bool LitNow(int place) => P.Lit(place) && !(ClimbTown.IsMask(place) && ClimbStore.IsNew(place));
-        static bool SeenNow(int place)
-        {
-            if (LitNow(place)) return true;
-            var near = ClimbTown.NearOf(place);
-            return near == null || System.Array.Exists(near, LitNow);
-        }
+        /// <summary>Lit on the screen. The bell sells nothing on the one road: it only stands there and glows.</summary>
+        bool LitNow(int place) => place == ClimbTown.Bell || P.Lit(place) && !held[place];
+        bool IsNext(int place) => next.Price > 0 && next.At == place;
 
         void MakeHouses()
         {
+            if (!town) return;
             houseBlock ??= new MaterialPropertyBlock();
             for (int i = 0; i < houses.Length; i++)
             {
@@ -156,116 +151,242 @@ namespace Drakepg
                 var spot = TownHouse.Spots[place];
                 float high = TownHouse.High(place), wide = spot.Wide * .92f;
                 h.Hit = Ui.Rect(Root, spot.Feet.x - wide * .5f, spot.Feet.y - high * .96f, wide, high * .96f + 4, Color.clear);
-                h.Hit.name = "room-stand-" + place;
-                Hovers(h.Hit, place);
-                Click(h.Hit, () => { if (SeenNow(place)) OpenCard(place); });
+                h.Hit.name = "room-house-" + place;
+                h.Hit.RegisterCallback<PointerEnterEvent>(_ => h.Hot = true);
+                h.Hit.RegisterCallback<PointerLeaveEvent>(_ => h.Hot = false);
+                Tooltip.Attach(h.Hit, () => IsNext(place) ? P.Told(next) : (ClimbTown.NameOf(place), DoesNow(place)));
+                Click(h.Hit, () =>
+                {
+                    if (IsNext(place)) LightNext();
+                    else if (!ClimbTown.IsMask(place) || !LitNow(place)) return;
+                    else if (SlotOf(place) >= 0) OpenMasks(SlotOf(place));
+                    else ShowMask(place, false);
+                });
             }
-            foreach (var h in back)
-            {
-                h.Tag = new VisualElement { name = "room-tag-box-" + h.Place, pickingMode = PickingMode.Ignore };
-                Ui.Place(h.Tag, TownHouse.Spots[h.Place].Lip.x + (h.Place == MaskClimb.Fang ? 22 : h.Place == ClimbTown.Mender ? -14 : 0), TownHouse.Spots[h.Place].Lip.y);
-                Root.Add(h.Tag);
-            }
+            shaft = new GameObject("shaft").AddComponent<SpriteRenderer>();
+            shaft.transform.SetParent(stage, false);
+            shaft.sprite = ShaftSprite();
+            shaft.sharedMaterial = Fx.AdditiveMaterial;
+            Fx.BindTexture(shaft);
+            shaft.color = Color.clear;
+            pool = Fx.Image(stage, Fx.Tex.Soft, 0, 0, 0xffffff, 0, 1, true, -31800);
+            // The one strip in the city: what the next light is and what it costs.
+            var plate = new ClimbPlate(Root, 0, 0, 23);
+            nextStrip = plate;
+            nextStrip.name = "room-next";
+            nextName = plate.Word("", 15.5f, ClimbSkin.Words);
+            Fonts.Heavy(nextName);
+            nextPot = new InkPot(plate.Room(16, 16, 9), 0, 0, 16);
+            nextPrice = plate.Word("", 15.5f, ClimbSkin.Words, 4);
+            Fonts.Heavy(nextPrice);
+            nextStrip.style.translate = new Translate(0, 0);
+            Click(nextStrip, LightNext);
             MakeLamps();
             MakeFolk();
         }
 
-        void Hovers(VisualElement e, int place)
+        /// <summary>What a lit place does now, in one line.</summary>
+        static string DoesNow(int place) => ClimbTown.IsMask(place) ? ClimbBook.LevelWords[place, 0]
+            : ClimbTown.ThingOf(place) is int t && t >= 0 ? ClimbGrowth.HeroWords(t, P.Hero[t]) : ClimbTown.Words(place);
+
+        void RefreshHouses()
         {
-            e.pickingMode = PickingMode.Position;
-            e.RegisterCallback<PointerEnterEvent>(_ => hover = place);
-            e.RegisterCallback<PointerLeaveEvent>(_ => { if (hover == place) hover = -1; });
+            if (!town) return;
+            foreach (var h in houses)
+            {
+                // The dark city and the bell are scenery.
+                bool live = IsNext(h.Place) || LitNow(h.Place) && h.Place != ClimbTown.Bell;
+                h.Hit.pickingMode = live ? PickingMode.Position : PickingMode.Ignore;
+                if (!live) h.Hot = false;
+            }
+            bool any = next.Price > 0 && !lighting, can = CanPay(next);
+            nextStrip.style.display = any ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!any) return;
+            nextName.text = P.Told(next).Name;
+            nextPrice.text = next.Price.ToString();
+            nextPrice.style.color = can ? ClimbSkin.Words : ClimbSkin.Quiet;
+            nextPot.Paint(PotBody, PotLine);
         }
 
-        float HouseDue(int place) => brushed ? brushAt + .12f + (TownHouse.Spots[place].Court - new Vector2(628, 415)).magnitude / 1500f : 999;
+        static float HouseDue(int place) => .12f + (TownHouse.Spots[place].Court - new Vector2(628, 415)).magnitude / 1500f;
+        static float Ease01(float t) => t * t * (3 - 2 * t);
 
         void StepTown(float dt)
         {
+            if (!town) return;
             StepEye(dt);
-            cityUp = Mathf.MoveTowards(cityUp, brushed ? 1 : 0, dt / .8f);
+            cityUp = Mathf.MoveTowards(cityUp, 1, dt / .8f);
             int alight = 0;
-            foreach (var h in houses) if (h != null && h.WasLit) alight++;
+            foreach (var h in houses) if (clock >= HouseDue(h.Place) && LitNow(h.Place)) alight++;
             cityShare = Mathf.MoveTowards(cityShare, alight / (float)houses.Length, dt * .35f);
-            float reach = 108 + 150 * cityShare;
+            float reach = 108 + 150 * cityShare, breath = .5f + .5f * Mathf.Sin(clock * 2.1f);
+            bool can = CanPay(next) && !Asked || lighting;
+            warm = Mathf.MoveTowards(warm, can ? 1 : 0, dt * 4);
             foreach (var h in houses)
             {
-                if (h == null) continue;
                 int p = h.Place;
                 var spot = TownHouse.Spots[p];
-                bool up = brushed && clock >= HouseDue(p), lit = LitNow(p), seen = SeenNow(p);
-                if (up && !h.Up) { h.Up = true; h.WasLit = lit; h.WasSeen = seen; }
-                if (h.Up && lit != h.WasLit) { h.WasLit = lit; if (lit) Wake(h); RefreshTags(); }
-                if (h.Up && seen != h.WasSeen) { h.WasSeen = seen; if (seen) { h.Flash = .4f; h.PopSpeed = 1.6f; Sfx.Once("glint", .8f); } RefreshTags(); }
-                h.Lit = Mathf.MoveTowards(h.Lit, h.Up && h.WasLit ? 1 : 0, dt / .9f);
-                h.Seen = Mathf.MoveTowards(h.Seen, h.Up && h.WasSeen ? 1 : 0, dt / .7f);
-                bool hot = h.WasSeen && (hover == p || shown == p);
-                float was = h.Hover;
-                h.Hover = Mathf.MoveTowards(h.Hover, hot ? 1 : 0, dt * 7);
-                if (h.Hover != was && plateNames[p] != null)
-                    plateNames[p].style.color = Color.Lerp(LitNow(p) ? ClimbSkin.Words : ClimbSkin.Quiet, ClimbSkin.Gold, h.Hover);
+                bool up = clock >= HouseDue(p), on = IsNext(p);
+                h.Lit = Mathf.MoveTowards(h.Lit, up && LitNow(p) ? 1 : 0, dt / .9f);
+                h.Next = Mathf.MoveTowards(h.Next, up && on && clock > .7f ? 1 : 0, dt / .4f);
+                h.Hover = Mathf.MoveTowards(h.Hover, h.Hot ? 1 : 0, dt * 7);
                 h.Flash = Mathf.MoveTowards(h.Flash, 0, dt * 1.4f);
                 h.PopSpeed += (-h.Pop * 240 - h.PopSpeed * 13) * dt;
                 h.Pop += h.PopSpeed * dt;
-                float light = h.Lit * h.Lit * (3 - 2 * h.Lit);
+                float light = Ease01(h.Lit), known = Mathf.Max(h.Lit, h.Next);
                 cityPlace[p] = new Vector4(spot.Court.x, spot.Court.y, reach * (.25f + .75f * light), light);
-                cityCourt[p] = new Vector4(spot.Round * .5f, h.Seen, h.Hover, h.Flash);
+                cityCourt[p] = new Vector4(spot.Round * .5f, known, h.Next * (can ? .95f + .75f * breath + .4f * h.Hover : .42f + .12f * breath), h.Flash);
                 // It folds up out of the painting, a little too far and back.
                 float t = Mathf.Clamp01((clock - HouseDue(p)) / .46f), fold = t <= 0 ? 0 : 1 + 2.4f * Mathf.Pow(t - 1, 3) + 1.4f * Mathf.Pow(t - 1, 2);
                 var at = OnScreen(spot.Feet);
                 h.Body.transform.position = Design.World(at.x, at.y);
                 h.Body.transform.localScale = new Vector3(1 + .03f * h.Hover - h.Pop * .5f, fold * (1 + .03f * h.Hover + h.Pop), 1);
                 h.Body.GetPropertyBlock(houseBlock);
-                houseBlock.SetVector(HouseId, new Vector4(light, h.Seen, h.Flash, h.Hover));
+                houseBlock.SetVector(HouseId, new Vector4(light, known, h.Flash, h.Hover + h.Next * (1 - .6f * h.Lit) * (can ? .15f + .35f * breath : .1f)));
                 h.Body.SetPropertyBlock(houseBlock);
                 var by = at - spot.Feet;
-                Shift(h.Hit, by);
-                Shift(h.Tag, OnScreen(spot.Lip) - spot.Lip);
-                h.Tag.style.opacity = Mathf.Clamp01((clock - HouseDue(p) - .25f) / .3f) * h.Seen;
-                if (p < Kinds) stands[p].Top = OnScreen(TownHouse.SignAt(p)) - new Vector2(0, 2 * h.Hover);
-                if (h.Smoke == null && h.Lit >= 1) Smoke(h);
+                h.Hit.style.translate = new Translate(by.x, by.y);
+                if (h.Smoke == null && h.Lit >= 1 && p == MaskClimb.Fire) Smoke(h);
             }
-            gate = Mathf.MoveTowards(gate, plaqueHover && WornCount == 3 ? 1 : .25f + .1f * Mathf.Sin(clock * 1.4f), dt * 4);
+            gate = Mathf.MoveTowards(gate, climbKey.Hot ? 1 : .25f + .1f * Mathf.Sin(clock * 1.4f), dt * 4);
             if (cityMaterial != null)
             {
                 cityMaterial.SetVectorArray(CityPlaceId, cityPlace);
                 cityMaterial.SetVectorArray(CityCourtId, cityCourt);
-                cityMaterial.SetVector(CityAllId, new Vector4(cityShare, clock, cityUp * cityUp * (3 - 2 * cityUp), gate));
+                cityMaterial.SetVector(CityAllId, new Vector4(cityShare, clock, Ease01(cityUp), gate));
                 cityMaterial.SetVector(CityEyeId, new Vector4(eye.x, eye.y, EyeZoom, EyeAbout.y));
+                cityMaterial.SetFloat(CityWarmId, warm);
             }
+            StepShaft(can, breath);
+            StepTold(dt);
             StepLamps();
             StepFolk(dt, alight);
         }
 
-        /// <summary>A place comes alive: colour climbs it, its light goes out over the houses round it, sparks and scraps fly.</summary>
-        void Wake(House h)
+        /// <summary>The light from the sky on the next place, warm when he can pay for it, pale when not, and its strip.</summary>
+        void StepShaft(bool can, float breath)
         {
-            var spot = TownHouse.Spots[h.Place];
+            int to = next.Price > 0 ? next.At : -1;
+            if (shaftAt >= 0 && shaftAt != to && houses[shaftAt].Next <= 0) shaftAt = -1;
+            if (shaftAt < 0) shaftAt = to;
+            float k = shaftAt < 0 ? 0 : houses[shaftAt].Next;
+            var c = Color.Lerp(new Color(.72f, .80f, 1), new Color(1, .74f, .36f), warm);
+            // A lit house (a further step of it) and the bright front of the square need less of it.
+            float soft = shaftAt < 0 ? 0 : Mathf.Lerp(1, .5f, houses[shaftAt].Lit) * Mathf.Lerp(1, .62f, Mathf.InverseLerp(250, 520, TownHouse.Spots[shaftAt].Feet.y));
+            shaft.color = new Color(c.r, c.g, c.b, k * Mathf.Sqrt(soft) * (can ? .58f + .14f * breath : .20f));
+            pool.color = new Color(c.r, c.g, c.b, k * soft * (can ? .34f + .12f * breath : .14f));
+            if (shaftAt < 0) return;
+            var spot = TownHouse.Spots[shaftAt];
+            var at = OnScreen(spot.Court);
+            float foot = at.y + spot.Round * .2f;
+            shaft.transform.position = Design.World(at.x, foot);
+            Stretch(shaft, spot.Round * 1.15f, foot + 40);
+            // Just before a model, so it stands in the light; behind every house when this one is in colour already.
+            shaft.sortingOrder = houses[shaftAt].Lit > .5f ? -31500 : TownOrder(spot.Feet.y) + 1;
+            pool.transform.position = Design.World(at.x, at.y);
+            Stretch(pool, spot.Round * 2.1f, spot.Round * 1.05f);
+            if (nextStrip.style.display == DisplayStyle.None) return;
+            var lip = OnScreen(spot.Lip);
+            // Fang's neighbour and the rack's upper edge need a little room.
+            nextStrip.style.left = lip.x - nextStrip.layout.width * .5f + (shaftAt == MaskClimb.Fang ? 22 : shaftAt == ClimbTown.Mender ? -14 : 0);
+            nextStrip.style.top = lip.y - (shaftAt == ClimbTown.Well ? 14 : 0);
+            nextStrip.style.opacity = nextStrip.layout.width > 0 ? houses[shaftAt].Next : 0;
+        }
+
+        static Sprite shaftSprite;
+
+        /// <summary>A shaft of light standing on its foot: narrower toward the sky, soft at its sides, thinner the higher.</summary>
+        static Sprite ShaftSprite()
+        {
+            if (shaftSprite != null) return shaftSprite;
+            const int W = 96, H = 192;
+            var tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { name = "town shaft", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave };
+            var px = new Color[W * H];
+            var noise = new System.Random(7);
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    float v = (y + .5f) / H, across = Mathf.Abs((x + .5f) / W * 2 - 1) / Mathf.Lerp(1, .52f, v);
+                    float a = Ease01(Mathf.Clamp01((1 - across) * 1.7f)) * Mathf.Lerp(1, .30f, v) * Ease01(Mathf.Clamp01(v / .10f)) * Ease01(Mathf.Clamp01((1 - v) / .2f));
+                    px[y * W + x] = new Color(1, 1, 1, Mathf.Clamp01(a + ((float)noise.NextDouble() - .5f) / 200));
+                }
+            tex.SetPixels(px);
+            tex.Apply(false, true);
+            shaftSprite = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(.5f, 0), 100, 0, SpriteMeshType.FullRect);
+            shaftSprite.hideFlags = HideFlags.DontSave;
+            return shaftSprite;
+        }
+
+        // --- Lighting it ---
+
+        /// <summary>A place comes alive: colour climbs it, its light goes out over the houses round it, sparks fly.</summary>
+        void Wake(int place)
+        {
+            Sfx.Once("rare");
+            if (!town) return;
+            var h = houses[place];
             h.Flash = 1;
             h.Pop = -.1f;
             h.PopSpeed = 3.4f;
-            var at = OnScreen(spot.Feet);
-            Fx.Burst(stage, at.x, at.y - TownHouse.High(h.Place) * .4f, Fx.Tex.Spark, 26, new Fx.Emit
+            if (ClimbTown.IsMask(place)) { figs[place].Pop = -.12f; figs[place].PopSpeed = 4; }
+            var at = OnScreen(TownHouse.Spots[place].Feet) - new Vector2(0, TownHouse.High(place) * .4f);
+            Sparks(at, 30, 60, 210, TownHouse.Spots[place].Light);
+            Sparks(at, 14, 40, 150, 0xfff0c8);
+        }
+
+        void Sparks(Vector2 at, int n, float slow, float fast, long tint) => Fx.Burst(stage, at.x, at.y, Fx.Tex.Spark, n, new Fx.Emit
+        {
+            Speed = Fx.Val.Rand(slow, fast), Angle = Fx.Val.Rand(200, 340), GravityY = 120, Scale = Fx.Val.Life(.5f, 0), Alpha = Fx.Val.Life(1, 0),
+            Lifespan = Fx.Val.Rand(600, 1200), Tint = tint, Add = true, Order = -29300
+        });
+
+        /// <summary>What the light just brought, on a strip over its house for a moment.</summary>
+        void Tell(int place, string name, string line)
+        {
+            toldStrip?.RemoveFromHierarchy();
+            toldStrip = null;
+            if (!town) return;
+            var at = OnScreen(TownHouse.Spots[place].Feet) - new Vector2(0, TownHouse.High(place) + 16);
+            var s = toldStrip = new VisualElement { name = "room-told", pickingMode = PickingMode.Ignore };
+            Ui.Place(s, 0, Mathf.Max(108, at.y) - 57);
+            s.style.height = 57;
+            s.style.alignItems = Align.Center;
+            s.style.paddingLeft = s.style.paddingRight = 22;
+            s.style.paddingTop = 4;
+            s.style.opacity = 0;
+            var card = new ClimbStrip(s) { Slant = 9 };
+            card.style.left = card.style.right = card.style.top = card.style.bottom = 0;
+            foreach (var (text, size, title) in new[] { (name, 21f, true), (line, 15f, false) })
             {
-                Speed = Fx.Val.Rand(60, 190), Angle = Fx.Val.Rand(200, 340), GravityY = 120, Scale = Fx.Val.Life(.5f, 0), Alpha = Fx.Val.Life(1, 0),
-                Lifespan = Fx.Val.Rand(600, 1200), Tint = spot.Light, Add = true, Order = -29300
-            });
-            Splash(at - new Vector2(0, TownHouse.High(h.Place) * .5f), ClimbTown.IsMask(h.Place) ? h.Place : MaskClimb.Storm, 8);
-            Sfx.Once("rare");
+                var l = Ui.Text(s, 0, 0, text, size, ClimbSkin.Words, !title);
+                l.style.position = Position.Relative;
+                if (title) Fonts.Title(l);
+            }
+            Root.Add(s);
+            // Kept inside the screen once its width is known.
+            Centre(s, () => Mathf.Clamp(at.x, s.layout.width * .5f + 14, 1266 - s.layout.width * .5f));
+            toldLeft = 2.6f;
+        }
+
+        void StepTold(float dt)
+        {
+            if (toldStrip == null) return;
+            toldLeft -= dt;
+            toldStrip.style.opacity = Mathf.Min(Mathf.Clamp01((2.6f - toldLeft) / .18f), Mathf.Clamp01(toldLeft / .3f));
+            if (toldLeft > 0) return;
+            toldStrip.RemoveFromHierarchy();
+            toldStrip = null;
         }
 
         void Smoke(House h)
         {
-            foreach (var (place, x, y) in Chimneys)
+            var spot = TownHouse.Spots[h.Place];
+            var at = OnScreen(spot.Feet + new Vector2(.22f * spot.Wide, -.97f * TownHouse.High(h.Place)));
+            h.Smoke = Fx.Stream(stage, at.x, at.y, Fx.Tex.Soft, new Fx.Emit
             {
-                if (place != h.Place) continue;
-                var spot = TownHouse.Spots[place];
-                var at = OnScreen(spot.Feet + new Vector2((x - .5f) * spot.Wide, -(1 - y) * TownHouse.High(place)));
-                h.Smoke = Fx.Stream(stage, at.x, at.y, Fx.Tex.Soft, new Fx.Emit
-                {
-                    SpeedY = Fx.Val.Rand(-20, -12), SpeedX = Fx.Val.Rand(3, 8), Scale = Fx.Val.Life(.08f, .34f),
-                    AlphaOverLife = (t, _) => .20f * Mathf.Sin(t * Mathf.PI), Lifespan = 3200, Frequency = 380, Tint = 0xcbb9c6, Order = -29350
-                });
-            }
+                SpeedY = Fx.Val.Rand(-20, -12), SpeedX = Fx.Val.Rand(3, 8), Scale = Fx.Val.Life(.08f, .34f),
+                AlphaOverLife = (t, _) => .20f * Mathf.Sin(t * Mathf.PI), Lifespan = 3200, Frequency = 380, Tint = 0xcbb9c6, Order = -29350
+            });
         }
 
         // --- Lamps along a street with both its ends lit ---
@@ -368,7 +489,7 @@ namespace Drakepg
             for (int i = 0; i < folk.Count; i++)
             {
                 var w = folk[i];
-                w.Shown = Mathf.MoveTowards(w.Shown, i < alight && clock > brushAt + .7f ? 1 : 0, dt / .8f);
+                w.Shown = Mathf.MoveTowards(w.Shown, i < alight && clock > .7f ? 1 : 0, dt / .8f);
                 if (w.Shown <= 0) { w.Body.enabled = w.Shade.enabled = false; continue; }
                 w.Body.enabled = w.Shade.enabled = true;
                 var (from, to) = w.Way.Open(Lights);

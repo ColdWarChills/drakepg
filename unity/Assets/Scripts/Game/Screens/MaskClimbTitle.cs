@@ -204,7 +204,7 @@ namespace Drakepg
             place.sortingOrder = -32000;
             place.transform.position = Design.World(640, 360, 5);
             if (Painted) { MakeGate(stage); return; }
-            MaskClimbRoom.StartPlace();
+            ClimbFootPlace.Start();
             if (paperMat == null)
             {
                 var b = Resources.Load<Shader>("Fx/ClimbBrush");
@@ -303,10 +303,10 @@ namespace Drakepg
             if (paperMat == null || paint == null) return;
             if (place.sprite == null)
             {
-                var s = MaskClimbRoom.Place();
+                var s = ClimbFootPlace.Picture();
                 if (s != null) place.sprite = s;
             }
-            if (!brushed && clock > .15f && (place.sprite != null || MaskClimbRoom.placeJob == null)) { brushed = true; BrushIn(); }
+            if (!brushed && clock > .15f && (place.sprite != null || !ClimbFootPlace.Busy)) { brushed = true; BrushIn(); }
             paperMat.SetFloat("_Boil", Mathf.Floor(Time.unscaledTime * 8));
             for (int i = strokes.Count - 1; i >= 0; i--)
             {
