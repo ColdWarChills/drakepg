@@ -1907,9 +1907,9 @@ namespace Drakepg.EditorTools
                         for (int i=0;i<12;i++) yield return new WaitForEndOfFrame();
                         Save("would");
                     }
-                    // A three: the other masks lean in while it is pointed at, then act one after the other.
+                    // A gold piece: the other masks lean in while it is pointed at, then act one after the other.
                     int size=c.Span(slot), shots=0; foreach (var n in taken) if (n.StartsWith("team_")) shots++;
-                    bool team=c.CallsTeam(size) && near>=1 && shots<12;
+                    bool team=c.CallsTeam(c.Row[slot].Kind,size) && near>=1 && shots<12;
                     if (team)
                     {
                         hover.SetValue(s,slot);

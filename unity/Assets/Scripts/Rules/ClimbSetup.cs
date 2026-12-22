@@ -103,7 +103,7 @@ namespace Drakepg.Rules
             _ => "Best cast as threes"
         };
 
-        /// <summary>What a mask does when another casts a three (MaskClimb.Team.cs).</summary>
+        /// <summary>What a mask does when another casts a gold piece (MaskClimb.Team.cs).</summary>
         public static string AnswerWords(int kind) => kind switch
         {
             MaskClimb.Bow => "fires an arrow",

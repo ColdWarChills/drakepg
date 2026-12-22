@@ -60,8 +60,11 @@ namespace Drakepg.Tests
             var shot = c.Shots[before];
             if (shot.Aim != null) o.Smashed = shot.Aim.Id;
             var all = c.Pack.ToList();
+            // The other masks' own shots, when the cast brought them (MaskClimb.Team.cs): what they do is not this cast's.
+            var helpers = new List<Shot>();
             for (int i = 0; i < 1500 && c.Shots.Contains(shot); i++)
             {
+                foreach (var s in c.Shots) if (s.Answer && !helpers.Contains(s)) helpers.Add(s);
                 foreach (int k in c.Worn) c.Masks[k] = c.Full(k);
                 c.Advance(1f / 600, false);
                 foreach (var ev in c.Events)
@@ -77,7 +80,8 @@ namespace Drakepg.Tests
             o.Lifted.RemoveAll(id => !shot.Struck.Contains(id));
             float passed = c.ClimbTime - started;
             foreach (var e in all)
-                if (e.Chill > 0 && e.Chill > chillBefore[e] - passed + .002f) o.Chilled.Add(e.Id);
+                if (e.Chill > 0 && e.Chill > chillBefore[e] - (e.Hp > 0 ? passed : 0) + .002f &&   // a dead one's chill stands still
+                    (shot.Kind == Frost || !helpers.Any(h => h.Kind == Frost && h.Struck.Contains(e.Id)))) o.Chilled.Add(e.Id);
             return o;
         }
 

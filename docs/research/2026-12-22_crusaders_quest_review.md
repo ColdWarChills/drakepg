@@ -12,8 +12,8 @@ His words: "review the game loop, design. pretty much were doing crusaders quest
 
 | Theirs | Ours |
 | --- | --- |
-| A row of blocks; 1, 2 or 3 joined, a three clearly the best | Yes. Since today a three is also the big one for every mask but the three that are best as singles |
-| Heroes react when another hero casts a three; teams are built from starters and answerers | **Built today:** cast a three and the other two masks act too, each its own way |
+| A row of blocks; 1, 2 or 3 joined, a three clearly the best | Yes, with his twist: some masks are best as threes, some as pairs, some as singles. The gold edge marks the piece worth waiting for |
+| Heroes react when another hero casts a three; teams are built from starters and answerers | **Built today:** cast a piece with the gold edge and the other two masks act too, each its own way. Pair masks call often, threes hit hardest, singles masks only answer |
 | Every few blocks used, a special block drops; a gauge fills toward a big team move | **Missing.** Nothing builds up to a big moment. The next thing to build |
 | Hundreds of heroes to collect | 10 masks. The run's cards and doors have to carry the variety `[mine]` |
 
@@ -38,7 +38,7 @@ His words: "review the game loop, design. pretty much were doing crusaders quest
 
 ## What not to copy
 
-Heroes who were best on single blocks made fast mindless tapping the best way to play, and the older game lost depth to it (project notes, 2026-12). Ours: a bot that clicks anything big at once wins climb 1 and almost never all three; one that plans wins all three about 17 times in 20.
+Heroes who were best on single blocks made fast mindless tapping the best way to play, and the older game lost depth to it (project notes, 2026-12). Ours: a bot that clicks anything big at once wins climb 1 and almost never all three; one that plans wins all three about 16 times in 20.
 
 ## Sources
 

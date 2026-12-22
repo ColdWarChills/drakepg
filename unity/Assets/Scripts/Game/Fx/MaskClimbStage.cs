@@ -133,7 +133,7 @@ namespace Drakepg
             return tr;
         }
 
-        // Answers seen since the last three: each sounds a step higher.
+        // Answers seen since the last gold piece: each sounds a step higher.
         int answered;
 
         void Cast(int kind,int size)
@@ -149,9 +149,12 @@ namespace Drakepg
                 var at = MaskAt(kind);
                 Fx.Shockwave(World,at.x,at.y,Tints[kind],1.3f,.85f);
                 MaskGhost(kind);
+            }
+            if (Run.CallsTeam(kind,size))
+            {
                 // The others lean in at once; each strikes in its turn (Effect.Answer).
                 answered = 0;
-                foreach (int k in Run.Worn) if (masks[k] != null && Run.CallsTeam(size) && Run.Answers(k,kind)) masks[k].Ready = 1;
+                foreach (int k in Run.Worn) if (masks[k] != null && Run.Answers(k,kind)) masks[k].Ready = 1;
             }
         }
 

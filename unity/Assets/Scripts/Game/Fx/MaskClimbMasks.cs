@@ -24,7 +24,7 @@ namespace Drakepg
             // The way its last cast or hit pushed it (toward the monster: a cast hops along it, a hit knocks it back).
             public Vector2 Way = Vector2.right;
             public float Strike, Shown, Phase, Hurt, Crack, Trailing = 1;
-            // Leaning in to answer a three (1 at once on the cast, held while a three is under the pointer).
+            // Leaning in to answer a gold piece (1 at once on the cast, held while one is under the pointer).
             public float Ready;
             public int Health = -1;
             public Vector2 Home, At;

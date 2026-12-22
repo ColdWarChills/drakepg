@@ -3,11 +3,12 @@ using System.Collections.Generic;
 
 namespace Drakepg.Rules
 {
-    // The team answers a three (2026-12-22): cast three joined blocks and the other two masks act too, one after the other,
-    // each with its own small move. So which three are worn together matters: some masks are best at casting threes, others
-    // at answering them. The proven half of the block row we had left out (in Crusaders Quest the heroes' passives go off on
-    // another hero's three). Setup climbs only. An answer is not a cast: it is no link, ends no chain, lifts nothing and
-    // calls no answers of its own.
+    // The team answers a gold piece (2026-12-22): cast a piece of its mask's best size (a pair for some, a three for others)
+    // and the other two masks act too, one after the other, each with its own small move. So which three are worn together
+    // matters: pair masks call the team often, threes hit hardest, masks best as singles never call and answer well. The
+    // proven half of the block row we had left out (in Crusaders Quest the heroes' passives go off on another hero's
+    // three). Setup climbs only, and not on a first climb's lesson floor. An answer is not a cast: it is no link, ends no
+    // chain, lifts nothing and calls no answers of its own.
     public sealed partial class MaskClimb
     {
         internal static float AnswerFirst = .2f, AnswerGap = .17f;
@@ -16,9 +17,9 @@ namespace Drakepg.Rules
         /// <summary>Answers given in this climb (the play record, the bots).</summary>
         public int Answered { get; private set; }
 
-        /// <summary>A cast of `size` blocks makes the other masks answer.</summary>
-        public bool CallsTeam(int size) => plans != null && size >= 3;
-        /// <summary>The mask answers a three cast now by `caster`.</summary>
+        /// <summary>`kind` casting `size` blocks makes the other masks answer.</summary>
+        public bool CallsTeam(int kind, int size) => plans != null && !LessonFloor && GoldPiece(kind, size);
+        /// <summary>The mask answers a gold piece cast now by `caster`.</summary>
         public bool Answers(int kind, int caster) => kind != caster && Wears(kind) && !Broken(kind);
 
         void CallTeam(int caster)

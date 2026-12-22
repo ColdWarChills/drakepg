@@ -159,7 +159,7 @@ namespace Drakepg.Rules
         public sealed class Shot
         {
             public int Kind, Power, Effects, Left, Size;
-            // The chain it was cast on (0: none): the screen draws it bigger. An answer to a three (MaskClimb.Team.cs).
+            // The chain it was cast on (0: none): the screen draws it bigger. An answer to a gold piece (MaskClimb.Team.cs).
             public int Links;
             public bool Answer;
             public float X, From, Wait, Speed;
@@ -444,7 +444,7 @@ namespace Drakepg.Rules
             // Frost is best in pairs in a setup climb: from L3 a pair or a triple stops the leader's swing.
             if (FrostStuns(kind, size, lead)) StunFoe(lead, FrostStun);
             Casts[size]++;
-            if (CallsTeam(size)) CallTeam(kind);
+            if (CallsTeam(kind, size)) CallTeam(kind);
             CastCards(kind, size, gifts, links, golds, effects, power, pierce, count, skip);
             return true;
         }

@@ -161,7 +161,7 @@ namespace Drakepg
 
         AimMark aim;
         readonly CastPreview preview = new CastPreview();
-        // The mask whose three is under the pointer: the others lean in to answer it (-1: none).
+        // The mask whose gold piece is under the pointer: the others lean in to answer it (-1: none).
         int calling = -1;
         readonly GhostChip[] ghostChips = new GhostChip[CastPreview.Cap+1];
         VisualElement ghostLayer;
@@ -224,7 +224,7 @@ namespace Drakepg
                 else if ((slot = PointedSlot()) >= 0) { hover = pointerSlot = slot; pointerHover = true; }
             }
             bool on = slot >= 0 && Run.Preview(slot,preview);
-            calling = on && Run.CallsTeam(preview.Size) ? preview.Kind : -1;
+            calling = on && Run.CallsTeam(preview.Kind,preview.Size) ? preview.Kind : -1;
             aimShown = Mathf.MoveTowards(aimShown,on ? 1 : 0,dt*(on ? 14 : 9));
             if (!on)
             {
