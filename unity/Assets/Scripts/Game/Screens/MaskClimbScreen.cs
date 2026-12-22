@@ -478,7 +478,7 @@ namespace Drakepg
                 {
                     tile.style.backgroundColor = Design.Hex(Darks[t.Kind]);
                     // A group at its mask's best size: a thick gold edge (the paper look's gold rim).
-                    bool atBest = n>1 && n==BestOf[t.Kind];
+                    bool atBest = GoldPiece(t.Kind,n);
                     Ui.Border(tile, answers || accent || hot || atBest ? 4 : 2, answers ? band : accent ? Brass : atBest ? Design.Hex(0xffc21a) : hot || t.Gift!=0 ? Cream : n>1 ? Design.Hex(Tints[t.Kind]) : Design.Hex(0x3a4452));
                 }
                 lengths[i].text = first == i && n > 1 ? "×"+n : "";

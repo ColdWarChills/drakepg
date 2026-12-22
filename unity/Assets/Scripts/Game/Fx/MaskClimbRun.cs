@@ -281,6 +281,16 @@ namespace Drakepg
                     }
                     break;
                 }
+                case Effect.Answer:
+                {
+                    // Another mask acts on a three: a full strike of its own, in its own colour, a step higher in sound.
+                    FireMask(amount, 3, CastTarget());
+                    var at = MaskAt(amount);
+                    Fx.Shockwave(World, at.x, at.y, Tints[amount], 1.15f, .8f);
+                    if (++answered <= 2) MaskGhost(amount, .72f);
+                    Sfx.Play(CastSounds(amount).Item1, 1.06f + .14f * Mathf.Min(answered, 3));
+                    break;
+                }
                 case Effect.Echo:
                     FireMask(amount, 1, CastTarget());
                     Pulse(RowCard.Echo, 0xb99cff, amount);

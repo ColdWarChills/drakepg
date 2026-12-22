@@ -37,6 +37,9 @@ namespace Drakepg.Rules
         /// <summary>Each floor cleared, in order (the last floor's when the climb is won).</summary>
         public readonly List<FloorDone> FloorsDone = new List<FloorDone>();
 
+        /// <summary>The cards and doors taken in this climb, in order, in plain words (the play record).</summary>
+        public readonly List<string> Taken = new List<string>();
+
         // The swing landing now is a charge (set by Swing for BreakMask).
         bool charging;
 

@@ -156,7 +156,8 @@ namespace Drakepg
             var dark = Design.Hex(Darks[kind]);
             const float W = 340, Pad = 18;
             string effect = FirstClause(ClimbBook.LevelWords[kind, 0]);
-            float groupsY = 92 + 18 + 12;
+            float answerY = 92 + 18 + 8;
+            float groupsY = answerY + 18 + 12;
             float masteryY = groupsY + 64;
             float actionY = masteryY + (owned ? 62 : 0);
             float h = actionY + (owned || price > 0 || prize > 0 ? 54 : 8);
@@ -192,6 +193,12 @@ namespace Drakepg
             var words = Ui.Text(card, Pad, 92, effect, 14, Color.Lerp(ink, Graphite, .35f), false, 0, 0);
             Tooltip.Attach(words, Names[kind] + " in a climb",
                 $"{ClimbBook.LevelWords[kind, 0]}\nLv 2 {ClimbBook.LevelNames[kind, 1]}: {ClimbBook.LevelWords[kind, 1]}\nLv 3 {ClimbBook.LevelNames[kind, 2]}: {ClimbBook.LevelWords[kind, 2]}\nLv 4 {ClimbBook.LevelNames[kind, 3]}: {ClimbBook.LevelWords[kind, 3]}");
+            // Its answer when another mask casts a three: three blocks of nobody's colour, and what it does then.
+            var plain = new Color(ink.r, ink.g, ink.b, .5f);
+            new ClimbBox(card, Pad + 4, answerY + 7, 34, 4, 2).Set(plain, Color.clear, 0);
+            for (int i = 0; i < 3; i++) new ClimbBox(card, Pad + i * 14, answerY + 3, 12, 12, 3).Set(Cream, plain, 1.5f);
+            var answer = Ui.Text(card, Pad + 50, answerY, ClimbBook.AnswerWords(kind), 14, dark, true, 0, 0);
+            Tooltip.Attach(answer, "Team three", "When another mask casts three blocks, " + Names[kind] + " " + ClimbBook.AnswerWords(kind) + ".");
             Groups(card, kind, Pad, groupsY, W - 2 * Pad, owned);
             if (owned) MasteryRow(card, kind, Pad, masteryY, W - 2 * Pad);
             // The one button.
@@ -261,7 +268,7 @@ namespace Drakepg
                     cell.Add(star);
                 }
                 string groups = best == 1 ? "singles" : best == 2 ? "pairs" : "threes";
-                Tooltip.Attach(cell, top ? "Best: x" + n : "x" + n, top ? ClimbBook.BestWords(kind) + "." : $"Works, but less per block than {groups}.");
+                Tooltip.Attach(cell, top ? "Best: x" + n : "x" + n, top ? ClimbBook.BestWords(kind) + "." : n == 3 ? "The other two masks act too." : $"Works, but less per block than {groups}.");
                 if (!owned) cell.style.opacity = .75f;
             }
         }

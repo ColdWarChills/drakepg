@@ -17,8 +17,10 @@ public static class Bots
 
     // "Name:1,2,3" or "Name:.5": a static number of the rules, for a sweep.
     // The runs of one hand, cut into parts of 25 seeds that play side by side.
+    // pace=1.3 on the command line: seconds between two clicks (his own climb of 2026-12-22 had 1.3).
+    static float pace = .6f;
     static ClimbRunBot.Runs InParts(ClimbRunBot.Hand hand, int runs, int acts, int card) =>
-        Enumerable.Range(0, (runs + 24) / 25).AsParallel().Select(i => ClimbRunBot.PlayRuns(hand, new[] { 0, 1, 2 }, Math.Min(25, runs - 25 * i), acts, force: card, from: 1 + 25 * i))
+        Enumerable.Range(0, (runs + 24) / 25).AsParallel().Select(i => ClimbRunBot.PlayRuns(hand, new[] { 0, 1, 2 }, Math.Min(25, runs - 25 * i), acts, pace, force: card, from: 1 + 25 * i))
             .ToArray().Aggregate((a, b) => a.With(b));
 
     static void SetRule(string text)
@@ -205,6 +207,7 @@ public static class Bots
             }
             Console.Error.WriteLine($"setup: refill {MaskClimb.Refill}, tier {Setup.Tier}, worn {string.Join(",", Setup.Worn)}, twist {(Setup.Twists == null ? "drawn" : Setup.Twists[0].ToString())}");
         }
+        if (flags.ContainsKey("pace")) pace = float.Parse(flags["pace"], System.Globalization.CultureInfo.InvariantCulture);
         if (args.Length > 0 && args[0] == "stream")
         {
             // The editor's bots (unity/Assets/Editor/ClimbStreamBot.cs, compiled in): the starting three, one-sided.
@@ -226,13 +229,23 @@ public static class Bots
                 $"{x.who,-8} climb {x.t}: {ClimbRunBot.Play(x.who, x.t, new[] { 0, 1, 2 }, false)}")) Console.WriteLine(line);
             return;
         }
+        if (args.Length > 0 && args[0] == "first")
+        {
+            // `first [seeds]`: climb 1 at a person's pace, with five sets of masks.
+            foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
+            int each = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).FirstOrDefault();
+            var cells = from w in new[] { new[] { 0, 1, 2 }, new[] { 5, 2, 7 }, new[] { 5, 4, 3 }, new[] { 6, 0, 1 }, new[] { 8, 9, 1 } }
+                from h in new[] { ClimbRunBot.Hand.Masher, ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Holder } from pc in new[] { .6f, 1f, 1.3f, 1.6f } select (w, h, pc);
+            foreach (var line in cells.AsParallel().AsOrdered().Select(x => ClimbRunBot.First(x.h, x.pc, each == 0 ? 100 : each, x.w))) Console.WriteLine(line);
+            return;
+        }
         if (args.Length > 0 && args[0] == "runs")
         {
             // Whole runs: `runs [seeds] [acts]` for the three hands, `cards [seeds]` for each row card alone (three acts).
             foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
             var nums = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).ToArray();
             int runs = nums.Length > 0 ? nums[0] : 160, acts = nums.Length > 1 ? nums[1] : 6;
-            foreach (var h in new[] { ClimbRunBot.Hand.Masher, ClimbRunBot.Hand.Lights, ClimbRunBot.Hand.Holder, ClimbRunBot.Hand.Planner })
+            foreach (var h in new[] { ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Masher, ClimbRunBot.Hand.Lights, ClimbRunBot.Hand.Holder, ClimbRunBot.Hand.Planner })
                 Console.Write($"{h}\n{InParts(h, runs, acts, -1)}");
             return;
         }

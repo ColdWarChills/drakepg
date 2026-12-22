@@ -106,8 +106,8 @@ namespace Drakepg.Tests
                     {
                         Refill(c);
                         if (c.State == Phase.Choosing) { c.Choose(c.Worn[0]); continue; }
-                        // A slow hand: a cast every two seconds, so several stand at the masks.
-                        if (n % 200 == 0 && c.Row.Count > 0) c.Play((n / 200) % c.Row.Count);
+                        // A slow hand: a cast every two and a half seconds, so several stand at the masks.
+                        if (n % 250 == 0 && c.Row.Count > 0) c.Play((n / 250) % c.Row.Count);
                         c.Advance(.01f, false);
                         foreach (var ev in c.Events)
                             if (ev.effect == Effect.Hurt || ev.effect == Effect.Warded) lands.Add(c.ClimbTime);

@@ -24,12 +24,13 @@ namespace Drakepg.Rules
         /// <summary>The numbers the game ships with (bots put them back after a sweep).</summary>
         internal static void ShipEase()
         {
-            // The kinder of the two measured sets (160 seeds): with the starting three the half-blocker wins 77% one-sided
-            // and 84% all-around (68% with .75 / 1 / .6 / .75), the masher 49% and 56%; the skilled bot wins every climb.
-            EaseWind = new[] { .7f, .7f, .7f, .7f };
-            EaseHp = new[] { .75f, .75f, .75f, .9f };
-            EaseBossHit = .55f;
-            EaseBossHp = .7f;
+            // Measured at a person's pace (2026-12-22, `bots.dll first`): his own climb had a cast every 1.3 s, and the bots
+            // had only been tried at .6 s. At 1.3 s, five sets of masks: a careless hand now wins 90 to 100 of 100 (was 48
+            // to 96), one that clicks the biggest piece at once 63 to 93 (was 18 to 61). Before: .7 / .75 and .9 / .55 / .7.
+            EaseWind = new[] { .55f, .55f, .55f, .55f };
+            EaseHp = new[] { .6f, .6f, .6f, .7f };
+            EaseBossHit = .45f;
+            EaseBossHp = .55f;
         }
 
         /// <summary>This climb is climb 1 at depth 1 (the way in): its eased numbers apply (not on the lesson floor).</summary>

@@ -1801,6 +1801,7 @@ namespace Drakepg.EditorTools
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
             Directory.CreateDirectory(folder);
+            PlayLog.MarkDriven();
             GameRoot.I.StartCoroutine(FullRunLoop(folder, (ClimbRunBot.Hand)hand, acts, help, seed, tier));
             return Status;
         }
@@ -1906,8 +1907,22 @@ namespace Drakepg.EditorTools
                         for (int i=0;i<12;i++) yield return new WaitForEndOfFrame();
                         Save("would");
                     }
+                    // A three: the other masks lean in while it is pointed at, then act one after the other.
+                    int size=c.Span(slot), shots=0; foreach (var n in taken) if (n.StartsWith("team_")) shots++;
+                    bool team=c.CallsTeam(size) && near>=1 && shots<12;
+                    if (team)
+                    {
+                        hover.SetValue(s,slot);
+                        for (int i=0;i<14;i++) yield return new WaitForEndOfFrame();
+                        Save("team_"+shots+"a_aim");
+                    }
                     int before=c.LinksCast;
                     s.Play(slot);
+                    if (team) for (int i=0;i<34;i++)
+                    {
+                        yield return new WaitForEndOfFrame();
+                        if (i==16 || i==26) Save("team_"+shots+(i==16 ? "b" : "c")+"_act");
+                    }
                     if (c.LinksCast>before && !taken.Contains("link")) { for (int i=0;i<9;i++) yield return new WaitForEndOfFrame(); Save("link"); }
                     next=c.Time+.5f+(float)rng.NextDouble()*.2f;
                 }

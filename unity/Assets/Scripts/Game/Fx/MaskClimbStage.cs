@@ -133,6 +133,9 @@ namespace Drakepg
             return tr;
         }
 
+        // Answers seen since the last three: each sounds a step higher.
+        int answered;
+
         void Cast(int kind,int size)
         {
             // The mask of the group throws it: it hops toward the monster the shot goes for.
@@ -146,6 +149,9 @@ namespace Drakepg
                 var at = MaskAt(kind);
                 Fx.Shockwave(World,at.x,at.y,Tints[kind],1.3f,.85f);
                 MaskGhost(kind);
+                // The others lean in at once; each strikes in its turn (Effect.Answer).
+                answered = 0;
+                foreach (int k in Run.Worn) if (masks[k] != null && Run.CallsTeam(size) && Run.Answers(k,kind)) masks[k].Ready = 1;
             }
         }
 

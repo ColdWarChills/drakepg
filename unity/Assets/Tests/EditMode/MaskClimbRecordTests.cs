@@ -10,7 +10,7 @@ namespace Drakepg.Tests
     // The climb's play record (2026-12-21, PlayLog.Climb*).
     public sealed class MaskClimbRecordTests
     {
-        // A clumsy climb: the biggest group about every .6 s; cards as the bots take them.
+        // A clumsy climb: the biggest group about every 1.3 s (his own pace, 2026-12-22); cards as the bots take them.
         static MaskClimb Mash(int seed)
         {
             var c = new MaskClimb(seed, new ClimbSetup { Tier = 1, Worn = new[] { Bow, Fire, Dead } });
@@ -23,7 +23,7 @@ namespace Drakepg.Tests
                 {
                     int p = -1, best = 0;
                     for (int k = 0; k < c.Row.Count; k += c.Span(k)) if (c.Span(k) > best) { best = c.Span(k); p = k; }
-                    if (p >= 0 && c.Play(p)) next = c.Time + .6f;
+                    if (p >= 0 && c.Play(p)) next = c.Time + 1.3f;
                 }
                 c.Advance(1f / 150, false);
                 c.Events.Clear();

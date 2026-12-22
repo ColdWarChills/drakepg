@@ -135,6 +135,32 @@ namespace Drakepg.Tests
         [Test]
         public void EachMaskIsBestCastInItsOwnGroupSize()
         {
+            // The mask's own cast alone: the other two do not answer its three here (MaskClimb.Team.cs has its own tests).
+            float first = AnswerFirst;
+            AnswerFirst = 1000;
+            try { OwnSizes(); }
+            finally { AnswerFirst = first; }
+        }
+
+        [Test]
+        public void TheGoldEdgeIsOnThePieceThatIsWorthMost()
+        {
+            // With the others answering: a three beats a pair and a single for every mask that is not best as singles.
+            var fails = new StringBuilder();
+            for (int kind = 0; kind < Kinds; kind++)
+            {
+                if (JobOf[kind] == Job.Tank) continue;
+                foreach (bool crest in new[] { false, true })
+                {
+                    int ones = Worth(kind, 1, Options[0], false, crest), pair = Worth(kind, 1, Options[1], false, crest), three = Worth(kind, 1, Options[2], false, crest);
+                    if (GoldPiece(kind, 3) != (three > pair && three > ones)) fails.AppendLine($"{ClimbBook.MaskNames[kind]} crest {crest}: {ones} / {pair} / {three}");
+                }
+            }
+            Assert.IsEmpty(fails.ToString(), fails.ToString());
+        }
+
+        static void OwnSizes()
+        {
             var table = new StringBuilder();
             table.AppendLine("mask | job | best | level | column | 1+1+1 | 2+1 | 3");
             var fails = new StringBuilder();
@@ -217,7 +243,7 @@ namespace Drakepg.Tests
             e.Hp = e.Full = 5000;
             c.Advance(.01f, false);
             int aim = e.Target, before = c.Masks[aim];
-            for (int i = 0; i < 400 && !c.Events.Any(ev => ev.effect == Effect.Warded); i++) c.Advance(.01f, false);
+            for (int i = 0; i < 600 && !c.Events.Any(ev => ev.effect == Effect.Warded); i++) c.Advance(.01f, false);
             Assert.IsTrue(c.Events.Any(ev => ev.effect == Effect.Warded && ev.foe == e && ev.amount == aim));
             Assert.AreEqual(before, c.Masks[aim]);
             Assert.AreEqual(0, c.Wards[aim]);

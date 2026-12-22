@@ -85,6 +85,14 @@ namespace Drakepg
                 Glow(root,Fx.Tex.Soft,ally ? 0 : 8,0,0xffffff,.95f,ally ? 26 : 30+6*s.Size,ally ? 20 : 24+4*s.Size,o+6);
             }
             float scale = .8f + s.Size*.18f;
+            // A chained cast is a bigger shot in the chain's own pink, bigger with every link.
+            if (s.Links > 0)
+            {
+                int links = Mathf.Min(s.Links,6);
+                scale *= 1 + .13f*links;
+                Glow(root,Fx.Tex.Soft,-14,0,0xff3d8c,.75f,170+22*links,90+14*links,o-1);
+                Glow(root,Fx.Tex.Streak,-110,0,0xff5c9e,.9f,260+34*links,30+6*links,o-1);
+            }
             root.localScale = new Vector3(scale,scale,1);
             // The trail and the floor light stay level and unscaled: they live beside the shot, not on it.
             var trail = new GameObject("Mask shot trail").transform;
@@ -455,11 +463,11 @@ namespace Drakepg
         }
 
         /// <summary>A triple lifts the mask's own big ghost behind the hero for a moment.</summary>
-        void MaskGhost(int kind)
+        void MaskGhost(int kind, float part = 1)
         {
             FinishArt();
             if (ghostSprites == null || ghostSprites[kind] == null) return;
-            const float side = 330;
+            float side = 330*part;
             var at = MaskAt(kind);
             float x = at.x, y = at.y;
             int order = Under-400;

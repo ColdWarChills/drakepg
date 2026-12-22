@@ -92,6 +92,11 @@ namespace Drakepg.Rules
             // Storm's own line: a pair calls one more bolt.
             int calls = plans != null ? (size >= 2 ? (Levels[Storm] >= 4 ? 2 : 1) + (Sig(Storm) ? 1 : 0) : 0)
                 : size == 3 ? 2 : size == 2 ? 1 : Levels[Storm] >= 4 ? 1 : 0;
+            Bolts(calls);
+        }
+
+        void Bolts(int calls)
+        {
             int damage = Levels[Storm] >= 3 ? BoltHit * 3 / 2 : BoltHit;
             int front = Pack.FindIndex(Open);
             for (int j = Pack.Count - 1; j >= 0 && calls > 0; j--)

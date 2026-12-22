@@ -260,6 +260,7 @@ namespace Drakepg.Rules
             int next = Floor + 1;
             if (door.Twist != twists[next]) Replan(next, door.Twist);
             doors.Clear();
+            Taken.Add($"{(door.Hard ? "hard" : "easy")} door: {door.Twist}, {door.Prize}");
             Door = door;
             // The mend is taken at the door: it is for the floor behind it.
             if (door.Prize == DoorPrize.Mend) foreach (int k in worn) Masks[k] = Math.Min(Full(k), Masks[k] + door.Amount);

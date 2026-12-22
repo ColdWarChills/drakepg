@@ -24,6 +24,8 @@ namespace Drakepg
             // The way its last cast or hit pushed it (toward the monster: a cast hops along it, a hit knocks it back).
             public Vector2 Way = Vector2.right;
             public float Strike, Shown, Phase, Hurt, Crack, Trailing = 1;
+            // Leaning in to answer a three (1 at once on the cast, held while a three is under the pointer).
+            public float Ready;
             public int Health = -1;
             public Vector2 Home, At;
             public VisualElement Bar, Life, Trail;
@@ -235,6 +237,7 @@ namespace Drakepg
                 m.Shown = ready ? Mathf.Min(1,m.Shown+dt*5) : 0;
                 m.Strike = Mathf.Max(0,m.Strike-dt*5.5f);
                 m.Hurt = Mathf.Max(0,m.Hurt-dt*3.5f);
+                m.Ready = Mathf.MoveTowards(m.Ready,calling >= 0 && Run.Answers(k,calling) ? 1 : 0,dt*(calling >= 0 ? 9 : 3.2f));
                 bool broken = Run.Broken(k);
                 m.Crack = Mathf.MoveTowards(m.Crack,broken ? 1 : 0,dt*(broken ? 5 : 1.6f));
                 float push = m.Kick.Step(dt,0,20,.5f);
@@ -245,10 +248,10 @@ namespace Drakepg
                 float dread = aimed == k ? Mathf.Clamp01((aimU-.55f)/.45f) : 0;
                 float shiver = Mathf.Sin(maskClock*71+m.Phase)*7*dread;
                 // A cast hops it toward its monster, a hit knocks it back; a broken mask sags and drops.
-                m.At = m.Home+m.Way*push*.6f+new Vector2(shiver,bob+m.Crack*34);
+                m.At = m.Home+m.Way*push*.6f+new Vector2(shiver,bob+m.Crack*34-16*m.Ready);
                 m.Root.position = Design.World(m.At.x,m.At.y);
                 m.Root.localRotation = Quaternion.Euler(0,0,Mathf.Sin(maskClock*1.7f+m.Phase)*3*(1-m.Crack)+tilt*.25f-m.Crack*17);
-                float side = MaskSide*(1+pop*.03f)*(.85f+.15f*m.Shown);
+                float side = MaskSide*(1+pop*.03f+.09f*m.Ready)*(.85f+.15f*m.Shown);
                 float k0 = side/Design.PixelsPerUnit;
                 m.Face.transform.localScale = new Vector3(k0,k0,1);
                 // A cream sticker edge round the mask, and its own colour glowing behind. A painted mask sits on the paper
@@ -268,7 +271,7 @@ namespace Drakepg
                     : PaperLook ? Color.Lerp(Design.Hex(Tints[k]),Color.black,.25f) : Color.white;
                 m.Flash.color = new Color(flash.r,flash.g,flash.b,(PaperLook ? .38f : .85f)*Mathf.Max(m.Strike,m.Hurt)*m.Shown);
                 Color tint = Design.Hex(Tints[k]);
-                m.Glow.color = new Color(tint.r,tint.g,tint.b,(.22f+.06f*Mathf.Sin(maskClock*3+m.Phase)+.55f*m.Strike)*m.Shown*(1-m.Crack));
+                m.Glow.color = new Color(tint.r,tint.g,tint.b,(.22f+.06f*Mathf.Sin(maskClock*3+m.Phase)+.55f*m.Strike+.5f*m.Ready)*m.Shown*(1-m.Crack));
                 foreach (var crack in m.Cracks)
                 {
                     var c = crack.color;

@@ -159,6 +159,9 @@ namespace Drakepg.Rules
         public sealed class Shot
         {
             public int Kind, Power, Effects, Left, Size;
+            // The chain it was cast on (0: none): the screen draws it bigger. An answer to a three (MaskClimb.Team.cs).
+            public int Links;
+            public bool Answer;
             public float X, From, Wait, Speed;
             public bool Launcher;
             // Ram: this shot shoves the leader back, with the streak it was cast on (0: no shove).
@@ -188,7 +191,9 @@ namespace Drakepg.Rules
             // The row (MaskClimb.Chain.cs, MaskClimb.Run.cs), all with no monster: Link a chained cast (amount = its links),
             // Echo a cast fired again (amount = its mask), FullSet all three masks fire, Domino every monster is struck
             // (amount = links; the hits follow), Gold a gold block was cast (amount = ink), Back a single came back (its mask).
-            Link, Echo, FullSet, Domino, Gold, Back, Refill }
+            Link, Echo, FullSet, Domino, Gold, Back, Refill,
+            // A mask answers another mask's three (MaskClimb.Team.cs; amount = its mask).
+            Answer }
         public readonly List<(Effect effect, Foe foe, int amount)> Events = new List<(Effect, Foe, int)>();
         public readonly List<Foe> Pack = new List<Foe>();
         public readonly List<Shot> Shots = new List<Shot>();
@@ -282,6 +287,7 @@ namespace Drakepg.Rules
             Shots.Clear();
             Allies.Clear();
             Events.Clear();
+            answers.Clear();
             offer.Clear();
             row.Clear();
             Chain = 0;
@@ -406,6 +412,7 @@ namespace Drakepg.Rules
             if (links > 0) Events.Add((Effect.Link, null, links));
             // Timing belongs to the click. A volley fired on the way up cannot catch the crest in transit.
             var first = Launch(kind, effects, power, pierce, size, 0);
+            first.Links = links;
             var lead = Attacker;
             var skip = SkipFor(lead);
             // A single lifts the leader (the nearest; a Ram single shoves it instead); a group smashes a charger in reach of
@@ -423,7 +430,12 @@ namespace Drakepg.Rules
                 mark.Aimed = true;
             }
             if (first.Aim == null) first.Skip = skip;
-            for (int i = 1; i < count; i++) Launch(kind, effects, power/2, pierce, size, i * .105f).Skip = skip;
+            for (int i = 1; i < count; i++)
+            {
+                var more = Launch(kind, effects, power/2, pierce, size, i * .105f);
+                more.Skip = skip;
+                more.Links = links;
+            }
             CastRule(kind, size, first);
             if (first.Aim != null) first.Shove = 0;
             // Any other cast ends a Ram streak.
@@ -432,6 +444,7 @@ namespace Drakepg.Rules
             // Frost is best in pairs in a setup climb: from L3 a pair or a triple stops the leader's swing.
             if (FrostStuns(kind, size, lead)) StunFoe(lead, FrostStun);
             Casts[size]++;
+            if (CallsTeam(size)) CallTeam(kind);
             CastCards(kind, size, gifts, links, golds, effects, power, pierce, count, skip);
             return true;
         }
@@ -473,6 +486,7 @@ namespace Drakepg.Rules
             elapsed += dt;
             StepStreak(dt);
             AgeRow(dt);
+            StepAnswers(dt);
             if ((draw += plans != null && Refill && row.Count <= 2 ? 2*dt : dt) >= DrawPeriod)
             {
                 draw -= DrawPeriod;

@@ -9,8 +9,9 @@ namespace Drakepg.Tests
     // in at one pace and eases to a stop.
     public sealed class MaskClimbRowTests
     {
-        static MaskClimb Climb(int seed, params int[] worn) =>
-            new MaskClimb(seed, new ClimbSetup { Tier = 1, Worn = worn.Length == 3 ? worn : new[] { Bow, Fire, Dead },
+        static MaskClimb Climb(int seed, params int[] worn) => ClimbOf(1, seed, worn);
+        static MaskClimb ClimbOf(int tier, int seed, params int[] worn) =>
+            new MaskClimb(seed, new ClimbSetup { Tier = tier, Worn = worn.Length == 3 ? worn : new[] { Bow, Fire, Dead },
                 Twists = new[] { ClimbTwist.None, ClimbTwist.None, ClimbTwist.None } });
 
         /// <summary>Until the leader winds up at the front, the masks kept whole.</summary>
@@ -111,7 +112,8 @@ namespace Drakepg.Tests
 
         static string Fight(int seed, bool twoSided)
         {
-            var c = Climb(seed);
+            // Climb 2: in climb 1 this fast hand is hardly ever swung at, and the flag only moves the swings.
+            var c = ClimbOf(2, seed);
             c.TwoSided = twoSided;
             var log = new System.Text.StringBuilder();
             for (int i = 0; i < 2500 && c.State != Phase.Lost && c.State != Phase.Won; i++)

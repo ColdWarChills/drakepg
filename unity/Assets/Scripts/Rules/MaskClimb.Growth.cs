@@ -108,6 +108,7 @@ namespace Drakepg.Rules
             var card = offer[index];
             card.Taken = true;
             offer[index] = card;
+            Taken.Add(card.IsRow ? "row " + card.Row : (card.Line ? "line " : "level ") + ClimbBook.MaskNames[card.Kind]);
             if (card.IsRow) TakeRowCard(card.Row);
             else if (card.Line) lineTaken[card.Kind] = true;
             else if (Levels[card.Kind] < MaxLevel) Levels[card.Kind]++;

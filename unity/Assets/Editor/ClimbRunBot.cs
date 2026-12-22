@@ -11,7 +11,7 @@ namespace Drakepg.EditorTools
     ///  the screen marks as keeping the chain, else the biggest piece (a masher who follows the marks).</summary>
     public static class ClimbRunBot
     {
-        public enum Hand { Masher, Holder, Planner, Lights }
+        public enum Hand { Masher, Holder, Planner, Lights, Any }
 
         public struct Tally
         {
@@ -32,6 +32,20 @@ namespace Drakepg.EditorTools
                 Count(ref t, c);
             }
             return t;
+        }
+
+        /// <summary>Climb 1 of a run at a person's pace: how often the row's events happen, and the wins.</summary>
+        public static string First(Hand hand, float pace, int seeds, int[] w)
+        {
+            double t1 = 0, t2 = 0, t3 = 0, links = 0, answers = 0, sec = 0, health = 0; int won = 0;
+            for (int seed = 1; seed <= seeds; seed++)
+            {
+                var c = new MaskClimb(seed, new ClimbSetup { Tier = 1, Worn = (int[])w.Clone(), Run = true }) { TwoSided = true };
+                Climb(c, hand, new Random(seed * 7919 + 17), pace, 0);
+                t1 += c.Casts[1]; t2 += c.Casts[2]; t3 += c.Casts[3]; links += c.LinksCast; answers += c.Answered; sec += c.ClimbTime;
+                if (c.State == MaskClimb.Phase.Won) { won++; health += c.Health / (double)c.FullHealth; }
+            }
+            return $"{string.Join("-", w),-6} {hand,-7} {pace:0.0} s: won {100 * won / seeds,3}%, health {100 * health / Math.Max(1, won),3:0}%, casts {t1 / seeds:0}/{t2 / seeds:0}/{t3 / seeds:0}, links {links / seeds:0.0}, answers {answers / seeds:0}, {sec / seeds:0} s";
         }
 
         // --- Whole runs ---
@@ -154,7 +168,7 @@ namespace Drakepg.EditorTools
                 {
                     int saved = keep ? Biggest(c, -1) : -1;
                     if (saved >= 0 && c.Span(saved) < c.SmashSize) saved = -1;
-                    int p = NextCast(c, hand, saved);
+                    int p = NextCast(c, hand, saved, rng);
                     if (p >= 0 && c.Play(p)) next = c.Time + Gap();
                     // Nothing worth it: looks again in a moment.
                     else if (p < 0) next = c.Time + .1f;
@@ -165,8 +179,20 @@ namespace Drakepg.EditorTools
         }
 
         /// <summary>The slot this player would click now (-1: wait), for the editor's driver.</summary>
-        public static int NextCast(MaskClimb c, Hand hand, int saved = -1) => hand == Hand.Masher ? Biggest(c, saved) :
+        public static int NextCast(MaskClimb c, Hand hand, int saved = -1, Random rng = null) => hand == Hand.Masher ? Biggest(c, saved) :
+            hand == Hand.Any ? Whatever(c, saved, rng) :
             hand == Hand.Holder ? Hold(c, saved) : hand == Hand.Lights ? Lit(c, saved) : Think(c, saved);
+
+        // Any: a piece at random, the bigger the likelier (a careless person, not a machine).
+        static int Whatever(MaskClimb c, int saved, Random rng)
+        {
+            int all = 0;
+            for (int k = 0; k < c.Row.Count; k += c.Span(k)) if (c.Row[k].Ice <= 0 && k != saved) all += c.Span(k) * c.Span(k);
+            if (all == 0) return -1;
+            int at = rng.Next(all);
+            for (int k = 0; k < c.Row.Count; k += c.Span(k)) if (c.Row[k].Ice <= 0 && k != saved && (at -= c.Span(k) * c.Span(k)) < 0) return k;
+            return -1;
+        }
 
         static int Lit(MaskClimb c, int saved)
         {

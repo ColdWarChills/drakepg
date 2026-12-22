@@ -65,7 +65,7 @@ namespace Drakepg
         {
             Learn(ClimbLesson.Click);
             if (size >= 2) Learn(ClimbLesson.Together);
-            if (size >= 2 && size == BestOf[kind] && Run.Floor >= 2) Learn(ClimbLesson.BestSize);
+            if (GoldPiece(kind, size) && Run.Floor >= 2) Learn(ClimbLesson.BestSize);
         }
 
         void StepLessons(float dt)
@@ -164,7 +164,7 @@ namespace Drakepg
             for (int i = 0; i < Run.Row.Count; i += Run.Span(i))
             {
                 int n = Run.Span(i);
-                if (n > 1 && n == BestOf[Run.Row[i].Kind] && !Run.Broken(Run.Row[i].Kind)) { at = i; return true; }
+                if (GoldPiece(Run.Row[i].Kind, n) && !Run.Broken(Run.Row[i].Kind)) { at = i; return true; }
             }
             at = -1;
             return false;

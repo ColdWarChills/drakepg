@@ -16,6 +16,10 @@ namespace Drakepg.Rules
         // The group size each mask is best cast in: 1, 2 or 3.
         public static readonly int[] BestOf = { 3, 3, 1, 3, 2, 2, 1, 3, 1, 2 };
 
+        /// <summary>A piece worth waiting for: its mask's best size, or a three (the others act too, MaskClimb.Team.cs)
+        /// except for a mask that is worth more as singles. The gold edge on the row.</summary>
+        public static bool GoldPiece(int kind, int size) => size > 1 && (size == BestOf[kind] || size >= 3 && BestOf[kind] > 1);
+
         // Stone has half again the health of the others.
         public static int StoneFull => MaskFull * 3 / 2;
         public static int FullOf(int kind) => kind == Stone ? StoneFull : MaskFull;
