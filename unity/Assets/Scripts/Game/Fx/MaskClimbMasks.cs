@@ -30,6 +30,10 @@ namespace Drakepg
             public Vector2 Home, At;
             public VisualElement Bar, Life, Trail;
             public readonly List<SpriteRenderer> Cracks = new List<SpriteRenderer>();
+            // The last number over it, what it says and since when: the next one soon after adds to it.
+            public Label Said;
+            public int SaidSum;
+            public float SaidAt;
         }
 
         const float MaskSide = 112, BarWidth = 82;
@@ -198,11 +202,23 @@ namespace Drakepg
             // A small one's bump: a small number.
             bool nudge = lost && was-health <= 4;
             if (lost) m.Hurt = Mathf.Max(m.Hurt,nudge ? .45f : .8f);
+            // A pack bumps a mask several times in a moment: they add up in the number already there, or none could be read.
+            float SizeOf(int n) => n < 0 && n >= -4 ? 25 : n < 0 ? 40 : 34;
+            if (m.Said?.panel != null && maskClock-m.SaidAt < .5f && m.SaidSum < 0 == lost)
+            {
+                m.SaidSum += health-was;
+                m.Said.text = (lost ? "-" : "+")+Mathf.Abs(m.SaidSum);
+                m.Said.style.fontSize = SizeOf(m.SaidSum);
+                return;
+            }
             // On paper the same red and green, deepened so they read on cream, with a cream rim.
             long tint = PaperLook ? (lost ? 0xb8321e : 0x2f7d2a) : (lost ? 0xff9a7a : 0x9cf08e);
             // Over the mask itself: its neighbours in the row stand close at either side.
             var text = Ui.FloatText(HudX(m.Home.x),HudY(m.Home.y-MaskSide*.62f),
-                (lost ? "-" : "+")+Mathf.Abs(health-was),Design.Hex(tint),nudge ? 25 : lost ? 40 : 34);
+                (lost ? "-" : "+")+Mathf.Abs(health-was),Design.Hex(tint),SizeOf(health-was));
+            m.Said = text;
+            m.SaidSum = health-was;
+            m.SaidAt = maskClock;
             if (text != null)
             {
                 Fonts.Heavy(text);

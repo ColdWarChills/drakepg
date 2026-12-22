@@ -365,11 +365,11 @@ namespace Drakepg
             if (place != null && cuts != null)
             {
                 // Cut out of red card (2026-12-22): its teeth close on the mask as the blow comes, and bite it as it lands. A
-                // charge's own way ends in it: orange in reach, gold at the perfect catch.
+                // charge's own way ends in it: orange in reach, white hot at the perfect catch (gold says best size).
                 HideBrush(aimBrush);
                 int charge = e.Rushing || e.Pulling ? ChargeShown(e) : 0;
                 float round = MaskSide*Mathf.Lerp(.76f,.64f,aimU*aimU), pulse = charge >= 2 ? beat : late*beat;
-                SightAt(ref aimSight,m.At,round*(1+.035f*pulse),charge >= 3 ? 0xffc21a : charge == 2 ? 0xff8a2a : 0xd6331f,12,
+                SightAt(ref aimSight,m.At,round*(1+.035f*pulse),charge >= 3 ? 0xfff3e2 : charge == 2 ? 0xff7d2e : 0xd6331f,12,
                     Mathf.Lerp(9,17,aimU)+3*pulse,Mathf.Lerp(2.7f,3.6f,aimU)+(charge >= 2 ? .8f : 0),view.MaskOrder(Mathf.Max(0,slot))+9,-maskClock*40);
                 AimStrokeStep(e,m,round*2,Design.Hex(0xc92a1c),charge > 0 ? 0 : .7f+.3f*aimU);
                 return;

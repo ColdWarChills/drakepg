@@ -34,6 +34,7 @@ namespace Drakepg
             paperStrip.SendToBack();
             nextPiece = new PaperPiece(tray, 46, 42, 56, 74, 0);
             nextFace = new ClimbMask(tray, 74, 79, 42, 0);
+            draw.BringToFront();
             for (int i = 0; i < Slots; i++)
             {
                 var tile = tiles[i];
@@ -69,7 +70,7 @@ namespace Drakepg
             Show(nextCard, false);
             Show(nextFrame, false);
             nextWord.style.color = on ? tone.Ink : ClimbSkin.Quiet;
-            draw.style.backgroundColor = tone.Accent;
+            draw.style.backgroundColor = on ? new Color(PaperCream.r, PaperCream.g, PaperCream.b, .62f) : new Color(.035f, .025f, .055f, .66f);
             nextFace.OnBlock = !on;
             for (int i = 0; i < Slots; i++)
             {
@@ -97,6 +98,7 @@ namespace Drakepg
             // The corner.
             slowBox.style.backgroundColor = Color.clear;
             slowMouse.style.unityBackgroundImageTintColor = on ? tone.Ink : Muted;
+            slowWord.style.color = on ? tone.Ink : ClimbSkin.Quiet;
             slowTrack.style.backgroundColor = on ? new Color(tone.Ink.r, tone.Ink.g, tone.Ink.b, .2f) : Design.Hex(0x1d3236);
             focus.style.backgroundColor = on ? Design.Hex(0x3f78a8) : Design.Hex(0x69dbdf);
             Show(pauseOld, false);
