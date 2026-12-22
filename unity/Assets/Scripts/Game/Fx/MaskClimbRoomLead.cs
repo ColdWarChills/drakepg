@@ -43,7 +43,7 @@ namespace Drakepg
                 var s = stands[k];
                 standCrowns[k] = new CrownMark(Root, s.Top.x, s.Top.y - s.Side * .62f - 6, 22);
             }
-            wayWord = Words(Root, rowFeet.x, rowFeet.y + (Yard ? 80 : 22), "", 24, Cream, false, .5f, .5f);
+            wayWord = Words(Root, rowFeet.x, rowFeet.y + (Town ? 80 : 22), "", 24, Cream, false, .5f, .5f);
             Fonts.Title(wayWord);
         }
 

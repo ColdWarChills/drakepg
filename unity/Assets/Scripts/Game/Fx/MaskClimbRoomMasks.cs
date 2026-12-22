@@ -18,10 +18,11 @@ namespace Drakepg
             public int Kind;
             public Vector2 Feet;
             public float Scale;
-            public SpriteRenderer Plinth, Shade, Line;
+            public SpriteRenderer Shade, Line;
             public float Hover, Shown;
-            public Vector2 Top => Feet + new Vector2(0, -(PlinthH + 34) * Scale);
-            public float Side => 60 * Scale;
+            // Where its mask rests: over the stand, or on the sign of its house in the town.
+            public Vector2 Top;
+            public float Side;
         }
 
         sealed class Mask
@@ -66,20 +67,9 @@ namespace Drakepg
             {
                 var s = stands[k] = new Stand { Kind = k, Feet = StandFeet(k), Scale = ScaleAt(StandFeet(k).y) };
                 int depth = Design.Depth(s.Feet.y);
-                // The plinth and its shadow are part of the place: painted in with it, in the climb's ink.
-                var shade = Fx.Image(stage, Fx.Tex.Soft, s.Feet.x, s.Feet.y - 2, 0x000000, .55f, 1, false, -31500 + depth / 8);
-                shade.sortingLayerID = PlaceLayer;
-                Stretch(shade, 110 * s.Scale, 26 * s.Scale);
-                s.Shade = shade;
-                var go = new GameObject("stand " + Names[k]);
-                go.transform.SetParent(stage, false);
-                var p = go.AddComponent<SpriteRenderer>();
-                p.sprite = Pedestal ?? Plinth();
-                p.sortingLayerID = PlaceLayer;
-                p.sortingOrder = -31000 + depth / 8;
-                go.transform.position = Design.World(s.Feet.x, s.Feet.y);
-                go.transform.localScale = new Vector3(s.Scale, s.Scale, 1);
-                s.Plinth = p;
+                s.Top = Town ? TownHouse.SignAt(k) : s.Feet + new Vector2(0, -(PlinthH + 34) * s.Scale);
+                s.Side = Town ? HungSide : 60 * s.Scale;
+                if (!Town) MakePlinth(s, depth);
                 // The pencil drawing of the mask on its stand (a mask not won yet, or one being worn).
                 var lg = new GameObject("stand drawing " + Names[k]);
                 lg.transform.SetParent(World, false);
@@ -97,6 +87,26 @@ namespace Drakepg
                 m.At = m.target = Home(k);
                 m.Size = SideOf(k);
             }
+        }
+
+        // A mask on its house's sign, in design px.
+        const float HungSide = 46;
+
+        /// <summary>The plinth and its shadow are part of the paper place: painted in with it, in the climb's ink.</summary>
+        void MakePlinth(Stand s, int depth)
+        {
+            var shade = Fx.Image(stage, Fx.Tex.Soft, s.Feet.x, s.Feet.y - 2, 0x000000, .55f, 1, false, -31500 + depth / 8);
+            shade.sortingLayerID = PlaceLayer;
+            Stretch(shade, 110 * s.Scale, 26 * s.Scale);
+            s.Shade = shade;
+            var go = new GameObject("stand " + Names[s.Kind]);
+            go.transform.SetParent(stage, false);
+            var p = go.AddComponent<SpriteRenderer>();
+            p.sprite = Plinth();
+            p.sortingLayerID = PlaceLayer;
+            p.sortingOrder = -31000 + depth / 8;
+            go.transform.position = Design.World(s.Feet.x, s.Feet.y);
+            go.transform.localScale = new Vector3(s.Scale, s.Scale, 1);
         }
 
         static SpriteRenderer Part(Transform parent, Material material)
@@ -167,6 +177,8 @@ namespace Drakepg
                 float due = on ? RowDue : StandDue(k);
                 s.Shown = Mathf.MoveTowards(s.Shown, brushed && clock >= due ? 1 : 0, dt * 3);
                 if (!on && owned && ClimbStore.IsNew(k) && !m.Arriving && brushed && clock >= due + .35f) Arrive(m);
+                // Bought at the end of a climb and worn at once: its house still wakes.
+                else if (Town && on && ClimbStore.IsNew(k) && brushed && clock >= due + .35f) ClimbStore.MarkSeen(k);
                 if (m.Arriving)
                 {
                     m.Ink = Mathf.MoveTowards(m.Ink, 1, dt / 1.1f);
@@ -175,10 +187,11 @@ namespace Drakepg
                 // The stand: hover lifts its mask and darkens the ground under it.
                 bool hot = hover == k || shown == k;
                 s.Hover = Mathf.MoveTowards(s.Hover, hot ? 1 : 0, dt * 7);
-                s.Shade.color = new Color(0, 0, 0, .55f + .3f * s.Hover);
+                if (s.Shade != null) s.Shade.color = new Color(0, 0, 0, .55f + .3f * s.Hover);
                 float drawing = !owned ? .78f : on ? .42f : m.Arriving ? .78f * (1 - m.Ink) : 0;
                 Color lineInk = !owned || m.Arriving ? Color.Lerp(inkNow.Ink, new Color(.27f, .25f, .24f), .4f) : ClimbSkin.Of(k);
-                s.Line.color = new Color(lineInk.r, lineInk.g, lineInk.b, drawing * s.Shown);
+                // In the town it hangs on the ruin once that is out of the dark.
+                s.Line.color = new Color(lineInk.r, lineInk.g, lineInk.b, drawing * s.Shown * (!Town ? 1 : on ? houses[k].Seen : 0));
                 float ls = s.Side * (1 + .06f * s.Hover) / Design.PixelsPerUnit;
                 s.Line.transform.localScale = new Vector3(ls, ls, 1);
                 s.Line.transform.position = Design.World(s.Top.x, s.Top.y - 5 * s.Hover);
@@ -224,6 +237,12 @@ namespace Drakepg
                 float target = owned ? (on ? RowShown : s.Shown) * m.Ink : 0;
                 m.Shown = Mathf.MoveTowards(m.Shown, target, dt * 4);
                 m.Face.color = new Color(1, 1, 1, m.Shown);
+                // On a ruin its mask hangs grey: what the place will give.
+                if (Town && !owned)
+                {
+                    float grey = houses[k].Seen * s.Shown;
+                    m.Face.color = new Color(.36f, .41f, .52f, .92f * grey);
+                }
                 var rimColour = MaskClimbScreen.MaskRim;
                 m.Rim.color = new Color(rimColour.r, rimColour.g, rimColour.b, m.Shown);
                 int order = flying ? Design.Depth(720) + 200 : on ? Design.Depth(rowFeet.y + 6) + 60 + (2 - SlotOf(k)) * 3 : Design.Depth(s.Feet.y) + 10;
@@ -242,7 +261,7 @@ namespace Drakepg
             m.Ink = 0;
             ClimbStore.MarkSeen(m.Kind);
             var s = stands[m.Kind];
-            Bloom(s.Top + new Vector2(0, 20), 90 * s.Scale, .55f, 9, 0);
+            if (!Town) Bloom(s.Top + new Vector2(0, 20), 90 * s.Scale, .55f, 9, 0);
             Splash(s.Top, m.Kind, 6);
             m.Pop = -.12f;
             m.PopSpeed = 4;

@@ -14,7 +14,7 @@ namespace Drakepg
         ClimbCue roomCue;
         ClimbBox roomRing;
         // What the cue rings: the cheapest thing his ink buys now.
-        (int Price, int Thing, int Mask, bool Mastery) FirstBuy => P.Cheapest();
+        ClimbBuy FirstBuy => P.Cheapest();
 
         void MakeRoomLesson()
         {
@@ -40,6 +40,25 @@ namespace Drakepg
             {
                 words = "";
                 at = new Vector2(Sign.x, Sign.y - 33);
+            }
+            else if (Town && settled && (!ClimbStore.Learned(ClimbLesson.Ink) || !P.Lit(ClimbTown.Clock)) && HasInk && FirstBuy is var here && here.Price > 0)
+            {
+                // In the town: a ring on the price at the place itself, and an arrow over its house; with its card open, on the
+                // card's button.
+                int at0 = here.At;
+                var button = shown == at0 ? card?.Q(here.Mastery ? "room-master" : ClimbTown.IsMask(at0) ? "room-card-buy" : "room-place-buy")
+                    : card == null ? houses[at0].Tag.Q("room-tag-" + at0) : null;
+                if (button != null && button.worldBound.width > 0)
+                {
+                    var b = Root.WorldToLocal(button.worldBound);
+                    ring = new Rect(b.xMin - 5, b.yMin - 5, b.width + 10, b.height + 10);
+                    if (roomRing.parent.IndexOf(roomRing) != roomRing.parent.childCount - 1) roomRing.BringToFront();
+                    if (card == null)
+                    {
+                        words = "Spend ink";
+                        at = TownHouse.Spots[at0].Feet - new Vector2(0, TownHouse.High(at0) + 6);
+                    }
+                }
             }
             else if (settled && !ClimbStore.Learned(ClimbLesson.Ink) && HasInk && FirstBuy is var buy && buy.Price > 0 && buy.Thing < 0)
             {

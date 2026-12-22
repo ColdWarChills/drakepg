@@ -271,6 +271,7 @@ namespace Drakepg.Rules
             for (int i = 0; i < Slots; i++) bag[i] = worn[i % 3];
             StartLevels();
             TakeKept();
+            TakeTown();
             foreach (int k in worn) Masks[k] = Full(k);
             BeginFloor();
         }
@@ -309,7 +310,7 @@ namespace Drakepg.Rules
             bool held = BigSlot >= 0 || Floor == 1 && Setup?.Kept?.Big == true;
             row.Clear();
             Chain = 0;
-            if (Floor == 1 && ActsDone == 0)
+            if (RunOpening)
             {
                 // A run's first lesson opens on a chain laid out: the fourth block joins three, those join the next three.
                 foreach (int slot in LessonFloor && Setup.Run ? new[] { 0, 1, 1, 2, 1, 0, 0 } : new[] { 0, 0, 1, 0, 2, 2 }) row.Add(new Tile(worn[slot]));

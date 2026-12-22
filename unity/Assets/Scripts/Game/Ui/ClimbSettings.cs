@@ -26,6 +26,15 @@ namespace Drakepg
         /// <summary>Something changed (the fight re-checks its frame cap).</summary>
         public static event Action Changed;
 
+        /// <summary>The frame cap of a place that moves (the fight, the town): with vertical sync off, two chances for input per
+        /// refresh on a slower display (bounded GPU work); with it on, `prior`, the game's own cap (vsync paces the frames).</summary>
+        public static int MovingCap(int prior)
+        {
+            if (QualitySettings.vSyncCount != 0) return prior;
+            int refresh = Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
+            return Mathf.Clamp(refresh < 100 ? 2 * refresh : refresh, 120, 240);
+        }
+
         /// <summary>Window sizes offered (only those that fit the display are shown).</summary>
         public static readonly Vector2Int[] Sizes = { new Vector2Int(1280, 720), new Vector2Int(1600, 900), new Vector2Int(1920, 1080), new Vector2Int(2560, 1440) };
 

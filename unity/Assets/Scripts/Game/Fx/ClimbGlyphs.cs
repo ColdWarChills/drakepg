@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace Drakepg
@@ -77,19 +78,55 @@ namespace Drakepg
         public static Sprite RingThin { get { Make(); return ringThin; } }
         public static Sprite RingBold { get { Make(); return ringBold; } }
 
-        /// <summary>Make every picture (about 10 ms once); later calls do nothing.</summary>
+        static Task<Color32[][]> job;
+
+        /// <summary>Start drawing on a worker thread (the title does it): drawing them all takes about 270 ms, which the town
+        /// or a first fight would stand still for.</summary>
+        public static void Prepare() { if (disc == null && job == null) job = Task.Run(DrawAll); }
+
+        /// <summary>Make every picture, once: from what the worker drew, or drawn now; later calls do nothing.</summary>
         public static void Make()
         {
             if (disc != null) return;
-            const int S = 128;
+            var drawn = job != null ? job.Result : DrawAll();
+            job = null;
+            const int R = 256;
+            int marks = glyphs.Length;
+            for (int i = 0; i < marks; i++) glyphs[i] = Picture(S, S, drawn[i], "climb glyph");
+            rim = Picture(S, S, drawn[marks], "climb glyph");
+            ringThin = Sprite.Create(Picture(R, R, drawn[marks + 1], "climb brush ring"), new Rect(0, 0, R, R), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
+            ringBold = Sprite.Create(Picture(R, R, drawn[marks + 2], "climb brush ring"), new Rect(0, 0, R, R), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
+            band = Picture(256, 48, drawn[marks + 3], "climb brush band");
+            ringThin.name = "climb brush ring thin";
+            ringBold.name = "climb brush ring bold";
+            disc = Picture(S, S, drawn[marks + 4], "climb glyph");
+        }
+
+        const int S = 128;
+
+        static Texture2D Picture(int w, int h, Color32[] px, string name)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, true)
+            { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave, name = name };
+            tex.SetPixels32(px);
+            tex.Apply(true, true);
+            return tex;
+        }
+
+        /// <summary>The pixels of every picture (no Unity objects here: it runs on a worker): the glyphs by number, then the
+        /// chip's rim, the two rings, the band, the disc.</summary>
+        static Color32[][] DrawAll()
+        {
+            int marks = glyphs.Length;
+            var all = new Color32[marks + 5][];
             // The chip: a hand-cut paper disc, its edge wandering a little.
-            disc = Bake(S, p =>
+            all[marks + 4] = Bake(S, p =>
             {
                 float a = Mathf.Atan2(p.y, p.x);
                 float r = .9f + .018f * Mathf.Sin(a * 5 + 1.3f) + .01f * Mathf.Sin(a * 11);
                 return p.magnitude - r;
             });
-            rim = Bake(S, p =>
+            all[marks] = Bake(S, p =>
             {
                 float a = Mathf.Atan2(p.y, p.x);
                 float r = .9f + .018f * Mathf.Sin(a * 5 + 1.3f) + .01f * Mathf.Sin(a * 11);
@@ -97,33 +134,30 @@ namespace Drakepg
                 float w = .055f + .025f * Mathf.Max(0, Mathf.Sin(a + 2.4f));
                 return Mathf.Abs(p.magnitude - (r - w)) - w;
             });
-            glyphs[(int)Glyph.Flame] = Bake(S, Flame);
-            glyphs[(int)Glyph.Skull] = Bake(S, Skull);
-            glyphs[(int)Glyph.Snow] = Bake(S, Snow);
-            glyphs[(int)Glyph.Ice] = Bake(S, Ice);
-            glyphs[(int)Glyph.Thorn] = Bake(S, Thorn);
-            glyphs[(int)Glyph.Charge] = Bake(S, Charge);
-            glyphs[(int)Glyph.Shield] = Bake(S, Shield);
-            glyphs[(int)Glyph.Blade] = Bake(S, Blade);
-            glyphs[(int)Glyph.Spark] = Bake(S, Spark);
-            glyphs[(int)Glyph.Pair] = Bake(S, Pair);
-            glyphs[(int)Glyph.Mouse] = Bake(S, Mouse);
-            glyphs[(int)Glyph.Triple] = Bake(S, Triple);
-            glyphs[(int)Glyph.Bolt] = Bake(S, Bolt);
-            ringThin = Sprite.Create(BrushRing(256, .075f, 3), new Rect(0, 0, 256, 256), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
-            ringBold = Sprite.Create(BrushRing(256, .13f, 7), new Rect(0, 0, 256, 256), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
-            band = BrushBand(256, 48, 5);
-            ringThin.name = "climb brush ring thin";
-            ringBold.name = "climb brush ring bold";
+            all[(int)Glyph.Flame] = Bake(S, Flame);
+            all[(int)Glyph.Skull] = Bake(S, Skull);
+            all[(int)Glyph.Snow] = Bake(S, Snow);
+            all[(int)Glyph.Ice] = Bake(S, Ice);
+            all[(int)Glyph.Thorn] = Bake(S, Thorn);
+            all[(int)Glyph.Charge] = Bake(S, Charge);
+            all[(int)Glyph.Shield] = Bake(S, Shield);
+            all[(int)Glyph.Blade] = Bake(S, Blade);
+            all[(int)Glyph.Spark] = Bake(S, Spark);
+            all[(int)Glyph.Pair] = Bake(S, Pair);
+            all[(int)Glyph.Mouse] = Bake(S, Mouse);
+            all[(int)Glyph.Triple] = Bake(S, Triple);
+            all[(int)Glyph.Bolt] = Bake(S, Bolt);
+            all[marks + 1] = BrushRing(256, .075f, 3);
+            all[marks + 2] = BrushRing(256, .13f, 7);
+            all[marks + 3] = BrushBand(256, 48, 5);
+            return all;
         }
 
         // --- Baking ---
 
         /// <summary>A white picture whose alpha is 1 inside the shape, with an edge about 1.4 texels soft.</summary>
-        static Texture2D Bake(int size, Func<Vector2, float> sdf)
+        static Color32[] Bake(int size, Func<Vector2, float> sdf)
         {
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true)
-            { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave, name = "climb glyph" };
             var px = new Color32[size * size];
             float texel = 2f / size;
             for (int y = 0; y < size; y++)
@@ -134,17 +168,13 @@ namespace Drakepg
                     byte a = (byte)Mathf.RoundToInt(255 * Mathf.Clamp01(.5f - d / 1.4f));
                     px[y * size + x] = new Color32(255, 255, 255, a);
                 }
-            tex.SetPixels32(px);
-            tex.Apply(true, true);
-            return tex;
+            return px;
         }
 
         /// <summary>One brush stroke round a circle (an ensō): pressed on thick, thinning as it goes, its dry tail
         /// overlapping the start with the bristles showing; ragged at the edges.</summary>
-        static Texture2D BrushRing(int size, float width, int seed)
+        static Color32[] BrushRing(int size, float width, int seed)
         {
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true)
-            { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave, name = "climb brush ring" };
             var px = new Color32[size * size];
             float texel = 2f / size;
             const float R = .8f, Start = 1.9f, Sweep = 1.09f;
@@ -179,17 +209,13 @@ namespace Drakepg
                     }
                     px[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255 * alpha));
                 }
-            tex.SetPixels32(px);
-            tex.Apply(true, true);
-            return tex;
+            return px;
         }
 
         /// <summary>A straight stroke across the picture: a firm press on the left, ragged sides, dry bristles at the right
         /// end.</summary>
-        static Texture2D BrushBand(int w, int h, int seed)
+        static Color32[] BrushBand(int w, int h, int seed)
         {
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, true)
-            { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave, name = "climb brush band" };
             var px = new Color32[w * h];
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
@@ -204,9 +230,7 @@ namespace Drakepg
                     a *= Mathf.Lerp(1, Mathf.SmoothStep(dry - .12f, dry + .12f, bristle), Mathf.Clamp01(dry * 2));
                     px[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255 * a));
                 }
-            tex.SetPixels32(px);
-            tex.Apply(true, true);
-            return tex;
+            return px;
         }
 
         // --- Shapes ---

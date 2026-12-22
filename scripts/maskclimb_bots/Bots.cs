@@ -288,6 +288,41 @@ public static class Bots
             }
             return;
         }
+        if (args.Length > 0 && args[0] == "town")
+        {
+            // `town [players] [runs]`: how the town fills, run after run; a player who never wins (55 ink a run) first.
+            var nums = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).ToArray();
+            int players = nums.Length > 0 ? nums[0] : 16, runs = nums.Length > 1 ? nums[1] : 20;
+            foreach (int pay in new[] { 40, 55, 70 })
+                foreach (bool lights in new[] { true, false })
+                {
+                    var t = ClimbRunBot.Town(ClimbRunBot.Hand.Any, 1, 40, pace, pay, lights);
+                    Console.WriteLine($"never wins, {pay} ink a run, {(lights ? "lights first" : "cheapest first")}: lit {string.Join(" ", t.After)}, first mask after run {t.Bought}");
+                }
+            foreach (var h in new[] { ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Masher, ClimbRunBot.Hand.Holder })
+            {
+                var all = Enumerable.Range(1, players).AsParallel().Select(i => ClimbRunBot.Town(h, i, runs, pace)).ToArray();
+                double Mid(IEnumerable<double> x) { var v = x.OrderBy(a => a).ToArray(); return v[v.Length / 2]; }
+                Console.WriteLine($"{h}: lit after each run {string.Join(" ", Enumerable.Range(0, runs).Select(r => Mid(all.Select(a => (double)a.After[r]))))}; runs with nothing new of the first ten {all.Average(a => a.New.Take(10).Count(n => n == 0)):0.0}; first mask after run {Mid(all.Select(a => a.Bought < 0 ? 99.0 : a.Bought))}; all lit at {Mid(all.Select(a => a.Full < 0 ? 9999 : a.Full)):0} min");
+            }
+            return;
+        }
+        if (args.Length > 0 && args[0] == "tolls")
+        {
+            // `tolls [runs]`: each curse of the bell against none, for three hands: climbs won, minutes, ink, ink a minute.
+            int runs = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).FirstOrDefault();
+            if (runs == 0) runs = 64;
+            int parts = Math.Min(16, runs), each = runs / parts;
+            foreach (var h in new[] { ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Holder, ClimbRunBot.Hand.Planner })
+                for (int curse = -1; curse < ClimbTown.Tolls; curse++)
+                {
+                    int which = curse;
+                    var t = Enumerable.Range(0, parts).AsParallel().Select(i => ClimbRunBot.Tolled(h, which, each, pace, 1 + i * each)).ToArray();
+                    double acts = t.Average(x => x.Acts), min = t.Average(x => x.Minutes), ink = t.Average(x => x.Ink);
+                    Console.WriteLine($"{h,-8} {(curse < 0 ? "none" : ((ClimbCurse)curse).ToString()),-10} acts {acts:0.00}, {min:0.0} min, ink {ink:0} a run, {ink / min:0.0} a minute");
+                }
+            return;
+        }
         if (args.Length > 0 && args[0] == "find")
         {
             // `find [players] [hours]`: the minutes of play at which half, 9 in 10 and all of the things to meet were met.

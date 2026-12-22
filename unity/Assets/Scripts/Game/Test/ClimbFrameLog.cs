@@ -13,7 +13,7 @@ namespace Drakepg
 {
     /// <summary>
     /// Frame times in a built game: `MaskClimb.exe -framelog &lt;file&gt; &lt;seconds&gt;` starts climb 3 (or -framelogtier, with
-    /// -framelogworn a,b,c, -framelogview n, -framelogpaper 0|1, -framelogseed n) by itself on a
+    /// -framelogworn a,b,c, -framelogtown s (the town first, all lit), -framelogview n, -framelogpaper 0|1, -framelogseed n) by itself on a
     /// test progress file next to `file` (never the player's), plays it with a simple caster (the editor driver's bot,
     /// which also picks the upgrade cards), saves one screenshot at about second 20 next to the file, writes the mean
     /// and worst frame time and the count of frames over 10, 13, 16 and 25 ms, every frame over 25 ms with what was on
@@ -378,6 +378,31 @@ namespace Drakepg
                         if (ms > 25) titleSpikes.Add(string.Format(CultureInfo.InvariantCulture, "  {0:0.00} s after start  {1:0.0} ms", n, ms));
                     }
                     titleNote = string.Format(CultureInfo.InvariantCulture, "the title for {0:0} s before the climb (from {1:0.00} s after start)", onTitle, from);
+                }
+                // -framelogtown <seconds>: then the town with every place lit (its heaviest picture), counted apart.
+                float inTown = float.TryParse(ClimbDev.Has("-framelogtown") ? ClimbDev.After("-framelogtown") : null, NumberStyles.Float, CultureInfo.InvariantCulture, out var wv) ? wv : 0;
+                if (inTown > 0)
+                {
+                    p.UnlockAll();
+                    for (int i = 0; i < p.Hero.Length; i++) p.Hero[i] = 1;
+                    // From before the switch, so what opening the town costs is in the first frame.
+                    double from = Time.realtimeSinceStartupAsDouble, prev = from, sum = 0;
+                    GameRoot.I.Go(new MaskClimbRoom(), 0);
+                    int n = 0, over = 0;
+                    var slow = "";
+                    while (Time.realtimeSinceStartupAsDouble - from < inTown)
+                    {
+                        yield return null;
+                        double at = Time.realtimeSinceStartupAsDouble, ms = (at - prev) * 1000;
+                        prev = at;
+                        n++;
+                        sum += ms;
+                        if (ms > 20) { over++; slow += string.Format(CultureInfo.InvariantCulture, " {0:0.0}s:{1:0}ms", at - from, ms); }
+                    }
+                    var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                    File.WriteAllBytes(Path.ChangeExtension(file, ".town.jpg"), tex.EncodeToJPG(92));
+                    Destroy(tex);
+                    titleNote += string.Format(CultureInfo.InvariantCulture, "; the town for {0:0} s: {1} frames, mean {2:0.00} ms, over 20 ms {3}{4}", inTown, n, sum / Math.Max(1, n), over, slow);
                 }
                 MaskClimbScreen screen = NewClimb();
                 double climbAt = Time.realtimeSinceStartupAsDouble, resumed = climbAt;

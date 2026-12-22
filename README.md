@@ -1,6 +1,6 @@
 # Mask Climb
 
-A Windows game made in Unity 6 (6000.3.30f1). The fight never stops and is played through a row of mask blocks: click a block to cast it, and joined blocks of one mask cast stronger. Three worn masks stand in a row, monsters walk in as a stream and hit the nearest mask. A climb is 4 floors of 3 waves with a boss on floor 4. There are three climbs, each with deeper runs. A climb pays ink, spent in the masks room on more masks, mastery steps and upgrades.
+A Windows game made in Unity 6 (6000.3.30f1). The fight never stops and is played through a row of mask blocks: click a block to cast it, and joined blocks of one mask cast stronger. Three worn masks stand in a row, monsters walk in as a stream and hit the nearest mask. A climb is 4 floors of 3 waves with a boss on floor 4. There are three climbs, each with deeper runs. A climb pays ink, spent in the town at the tower's foot: every house lit is a mask, a step or something new for a run.
 
 The project is still called `drakepg` inside Unity and in the save folder. Original names and art only.
 

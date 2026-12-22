@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-22_1440_the-town-at-the-tower-s-foot",
+  "at": "2026-12-22T14:40:21",
+  "job": "mask-climb",
+  "kind": "visuals",
+  "title": "The town at the tower's foot",
+  "line": "What you earn between runs is now a place: dark ruins that light up one by one. I think it looks right; if you win early it is full within an hour.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-22_1440_the-town-at-the-tower-s-foot/c_open.jpg",
+      "label": "Your save when you open it"
+    },
+    {
+      "src": "2026-12-22_1440_the-town-at-the-tower-s-foot/h_lit.jpg",
+      "label": "After spending its ink"
+    }
+  ]
+}
