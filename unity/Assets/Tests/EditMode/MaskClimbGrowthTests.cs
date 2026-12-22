@@ -237,12 +237,14 @@ namespace Drakepg.Tests
         public void TheDepthNumbersAndThePriceOfTwoUpgrades()
         {
             Assert.AreEqual(1.15f, ClimbGrowth.DepthHealth(2), 1e-4);
-            Assert.AreEqual(2.35f, ClimbGrowth.DepthHealth(10), 1e-4);
+            // Depths 3 to 6 bring a curse each and only a little more of the numbers (MaskClimb.Finds.cs).
+            Assert.AreEqual(1.31f, ClimbGrowth.DepthHealth(6), 1e-4);
+            Assert.AreEqual(1.91f, ClimbGrowth.DepthHealth(10), 1e-4);
             Assert.AreEqual(1.35f, ClimbGrowth.DepthPay(2), 1e-4);
             Assert.AreEqual(1.15f, ClimbGrowth.DepthHit(2), 1e-4);
             Assert.AreEqual(0, ArmouredPerWave(1));
             Assert.AreEqual(1, ArmouredPerWave(2));
-            Assert.AreEqual(3, ArmouredPerWave(4));
+            Assert.AreEqual(2, ArmouredPerWave(4));
             Assert.AreEqual(3, ArmouredPerWave(9));
             var p = new ClimbProgress { Ink = 9999 };
             Assert.AreEqual(60, p.HeroPrice(ClimbGrowth.Picks));
@@ -295,11 +297,13 @@ namespace Drakepg.Tests
                 var shallow = new MaskClimb(seed, Plain(1));
                 var deep2 = new MaskClimb(seed, Plain(2));
                 var deep4 = new MaskClimb(seed, new ClimbSetup { Tier = 2, Worn = Starters, Depth = 4 });
+                var deep7 = new MaskClimb(seed, new ClimbSetup { Tier = 2, Worn = Starters, Depth = 7 });
                 for (int f = 1; f <= Last; f++)
                 {
                     Assert.AreEqual(0, shallow.ArmouredOn(f), "depth 1 has none");
                     Assert.AreEqual(Waves, deep2.ArmouredOn(f), "one a wave at depth 2");
-                    Assert.AreEqual(3 * Waves, deep4.ArmouredOn(f), "three a wave at depth 4");
+                    Assert.AreEqual(2 * Waves, deep4.ArmouredOn(f), "two a wave at depth 4");
+                    Assert.AreEqual(3 * Waves, deep7.ArmouredOn(f), "three a wave at depth 7");
                     Assert.IsFalse(deep4.ArmouredBoss(f), "never the boss or the mid boss");
                 }
                 Assert.IsFalse(shallow.Pack.Any(e => e.Armored));

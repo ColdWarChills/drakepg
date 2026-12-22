@@ -44,7 +44,7 @@ namespace Drakepg.Rules
         /// <summary>Ink found in this climb (gold blocks, a door's prize), paid with the climb.</summary>
         public int FoundInk { get; private set; }
         public float RipeAfter => Has(RowCard.Ripen) ? Num(RowCard.Ripen) : 0;
-        public bool Ripe(int index) => Has(RowCard.Ripen) && row[index].Age >= Num(RowCard.Ripen);
+        public bool Ripe(int index) => Has(RowCard.Ripen) && !row[index].Big && row[index].Age >= Num(RowCard.Ripen);
 
         // The next block of the row, and whether it is gold. Sandwich: every nth is the kind of the second from the
         // row's end, so the last block stands between two of a kind.
@@ -53,7 +53,7 @@ namespace Drakepg.Rules
             Next = Draw();
             if (!InRun) return;
             drawn++;
-            if (Has(RowCard.Sandwich) && drawn % (int)Num(RowCard.Sandwich) == 0 && row.Count > 1 && !Broken(row[row.Count-2].Kind)) Next = row[row.Count-2].Kind;
+            if (Has(RowCard.Sandwich) && drawn % (int)Num(RowCard.Sandwich) == 0 && row.Count > 1 && !row[row.Count-2].Big && !Broken(row[row.Count-2].Kind)) Next = row[row.Count-2].Kind;
             NextGold = Has(RowCard.Gold) && ++goldDrawn % (int)Num(RowCard.Gold) == 0;
         }
 
@@ -67,7 +67,7 @@ namespace Drakepg.Rules
             for (int i = start; i < start + size; i++) { if (Ripe(i)) ripe++; gold |= row[i].Gold; }
             b += RowCards.RipePower * ripe;
             if (gold) b *= RowCards.GoldTimes;
-            return b;
+            return b * FindsBoost(start, size);
         }
 
         // The row cards' share of a cast, after its own shots are away. `gifts` are the masks that joined the piece.
@@ -90,7 +90,7 @@ namespace Drakepg.Rules
                     for (int k = 0; k < Kinds; k++)
                         if (k != kind && Has(gifts, k)) Extra(k, (int)Num(RowCard.BothBarrels), .12f + .08f * n++, 1);
                 }
-                if (Has(RowCard.Refill) && row.Count < Slots && !Broken(Next))
+                if (Has(RowCard.Refill) && row.Count < Room && !Broken(Next))
                 {
                     row.Add(new Tile(Next) { Gold = NextGold });
                     DrawNext();
@@ -128,11 +128,7 @@ namespace Drakepg.Rules
                     for (int i = 0; i < 3; i++) if (!Broken(worn[i])) Extra(worn[i], (int)Num(RowCard.FullSet), .16f + .09f * i, 1);
                 }
             }
-            if (size == 1 && Has(RowCard.SecondLife) && ++singleCount % (int)Num(RowCard.SecondLife) == 0 && row.Count < Slots && !Broken(kind))
-            {
-                row.Add(new Tile(kind));
-                Events.Add((Effect.Back, null, kind));
-            }
+            if (size == 1 && Has(RowCard.SecondLife) && ++singleCount % (int)Num(RowCard.SecondLife) == 0) Drop(kind, RowCard.SecondLife);
         }
 
         // A free shot of a mask, that many blocks strong; it never lifts, shoves or mends.
@@ -159,7 +155,7 @@ namespace Drakepg.Rules
         bool LaySetTable()
         {
             if (!Has(RowCard.SetTable) || Floor == 1 && ActsDone == 0) return false;
-            for (int i = 0; i < Slots; i++) if (!Broken(worn[i / 3])) row.Add(new Tile(worn[i / 3]));
+            for (int i = 0; i < Room; i++) if (!Broken(worn[i / 3])) row.Add(new Tile(worn[i / 3]));
             return true;
         }
 
@@ -240,6 +236,17 @@ namespace Drakepg.Rules
             if (easy != DoorPrize.Ink) big.Add(DoorPrize.Ink);
             if (easy != DoorPrize.Mend && hurt || big.Count == 0) big.Add(DoorPrize.Mend);
             // A first climb's floor 2 keeps one new thing (a piece at its mask's best size): the easy way there has no twist.
+            if (Under(ClimbCurse.HardDoors))
+            {
+                // No easy way any more: two hard ones, with two kinds of prize.
+                var one = DoorTwist(HardTwists, next);
+                var others = Array.FindAll(HardTwists, t => t != one);
+                var prize = big[deal.Next(big.Count)];
+                if (big.Count > 1) big.Remove(prize); else big[0] = DoorPrize.Ink;
+                doors.Add(NewDoor(one, prize, true));
+                doors.Add(NewDoor(DoorTwist(others, next), big[deal.Next(big.Count)], true));
+                return;
+            }
             doors.Add(NewDoor(Lesson && next == 2 ? ClimbTwist.None : DoorTwist(EasyTwists, next), easy, false));
             doors.Add(NewDoor(DoorTwist(HardTwists, next), big[deal.Next(big.Count)], true));
         }
@@ -310,7 +317,7 @@ namespace Drakepg.Rules
             var kept = new ClimbKept { Acts = ActsDone + 1, Time = (Setup.Kept?.Time ?? 0) + ClimbTime,
                 BestChain = Math.Max(Setup.Kept?.BestChain ?? 0, BestChain), Felled = (Setup.Kept?.Felled ?? 0) + Felled,
                 Ink = (Setup.Kept?.Ink ?? 0) + PaidInk, Cards = (int[])cards.Clone(),
-                StartTier = StartTier, StartDepth = StartDepth };
+                StartTier = StartTier, StartDepth = StartDepth, Built = built, Big = BigSlot >= 0 };
             for (int k = 0; k < Kinds; k++) { kept.Levels[k] = Levels[k]; kept.Lines[k] = lineTaken[k]; }
             bool lap = Tier >= 3;
             return new ClimbSetup
@@ -334,6 +341,7 @@ namespace Drakepg.Rules
                 lineTaken[k] = kept.Lines[k];
             }
             for (int i = 0; i < cards.Length && i < kept.Cards.Length; i++) cards[i] = kept.Cards[i];
+            built = kept.Built;
         }
 
         // How much tougher and harder the monsters are for what the run has found, by climbs won in it.

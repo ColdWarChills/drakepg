@@ -100,10 +100,16 @@ namespace Drakepg
                     want = ClimbLesson.Slow;
                 else if (!Knows(ClimbLesson.BestSize) && Run.Floor >= 2 && AtBest(out piece)) want = ClimbLesson.BestSize;
             }
+            // The first big block to land in a row, in any climb: before everything else, once.
+            if (!Knows(ClimbLesson.Big) && Run.BigSlot >= 0 && Run.State == Phase.Fighting && !paused && overlay == null && foe != null && foe.Visible)
+            {
+                want = ClimbLesson.Big;
+                piece = Run.BigSlot;
+            }
             cueOn = want;
             CuePiece = piece;
             // The row's arrow and ring: on the whole piece holding the tile.
-            bool rowCue = want == ClimbLesson.Click || want == ClimbLesson.Together || want == ClimbLesson.BestSize || want == ClimbLesson.Chain;
+            bool rowCue = want == ClimbLesson.Click || want == ClimbLesson.Together || want == ClimbLesson.BestSize || want == ClimbLesson.Chain || want == ClimbLesson.Big;
             // The arrow and its words step aside while the wave's words sit low in the same band (its ring stays).
             cueRow.On = rowCue && !LowStampUp;
             if (rowCue && piece >= 0 && piece < Run.Row.Count)
@@ -114,7 +120,7 @@ namespace Drakepg
                 float left = 139 + Pitch * first + offsetX[first], right = 139 + Pitch * last + offsetX[last] + 87;
                 float top = 25 + Mathf.Min(liftY[first], 0);
                 cueRow.Point((left + right) * .5f, top - 16);
-                var words = want == ClimbLesson.Click ? "Click" : want == ClimbLesson.Chain ? "Joined: chain it" : want == ClimbLesson.Together ? "Joined hits harder" : "Gold edge: best size";
+                var words = want == ClimbLesson.Big ? "All three, on everyone" : want == ClimbLesson.Click ? "Click" : want == ClimbLesson.Chain ? "Joined: chain it" : want == ClimbLesson.Together ? "Joined hits harder" : "Gold edge: best size";
                 cueRow.Q<Label>().text = words;
                 float pulse = .5f + .5f * Mathf.Sin(rowClock * 6);
                 cueRing.style.display = DisplayStyle.Flex;
@@ -140,7 +146,7 @@ namespace Drakepg
                 chipRing.Set(Color.clear, tone.Accent, 2.5f + 1.5f * pulse);
             }
             // The driver's log: each cue's first time fully up.
-            foreach (var (l, c) in new[] { (ClimbLesson.Click, cueRow), (ClimbLesson.Together, cueRow), (ClimbLesson.BestSize, cueRow), (ClimbLesson.Chain, cueRow),
+            foreach (var (l, c) in new[] { (ClimbLesson.Click, cueRow), (ClimbLesson.Together, cueRow), (ClimbLesson.BestSize, cueRow), (ClimbLesson.Chain, cueRow), (ClimbLesson.Big, cueRow),
                 (ClimbLesson.Slow, cueMouse) })
                 if (want == l && c.Up && logged.Add(l)) CueLog.Add($"cue {l} f{Run.Floor} w{Run.Wave} {Run.Time:0.0}s");
         }

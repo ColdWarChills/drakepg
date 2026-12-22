@@ -237,7 +237,7 @@ namespace Drakepg
                 m.Shown = ready ? Mathf.Min(1,m.Shown+dt*5) : 0;
                 m.Strike = Mathf.Max(0,m.Strike-dt*5.5f);
                 m.Hurt = Mathf.Max(0,m.Hurt-dt*3.5f);
-                m.Ready = Mathf.MoveTowards(m.Ready,calling >= 0 && Run.Answers(k,calling) ? 1 : 0,dt*(calling >= 0 ? 9 : 3.2f));
+                m.Ready = Mathf.MoveTowards(m.Ready,calling == CallAll ? Run.Broken(k) ? 0 : 1 : calling >= 0 && Run.Answers(k,calling) ? 1 : 0,dt*(calling >= 0 ? 9 : 3.2f));
                 bool broken = Run.Broken(k);
                 m.Crack = Mathf.MoveTowards(m.Crack,broken ? 1 : 0,dt*(broken ? 5 : 1.6f));
                 float push = m.Kick.Step(dt,0,20,.5f);

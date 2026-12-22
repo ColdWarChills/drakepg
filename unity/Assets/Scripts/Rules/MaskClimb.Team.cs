@@ -9,11 +9,17 @@ namespace Drakepg.Rules
     // proven half of the block row we had left out (in Crusaders Quest the heroes' passives go off on another hero's
     // three). Setup climbs only, and not on a first climb's lesson floor. An answer is not a cast: it is no link, ends no
     // chain, lifts nothing and calls no answers of its own.
+    // Whom each helper goes for is chosen at the click and shown before it (CastPreview.Helper): one monster, the nearest
+    // this cast leaves standing (Storm the farthest), or the mask it mends or wards. Its shot strikes that one and no
+    // other; only when that one is gone by then does it take the nearest instead.
     public sealed partial class MaskClimb
     {
         internal static float AnswerFirst = .2f, AnswerGap = .17f;
         internal const int AnswerMend = 4;
-        readonly List<(int kind, float left)> answers = new List<(int, float)>();
+        struct Reply { public int Kind, Mask; public float Left; public Foe At; }
+        readonly List<Reply> answers = new List<Reply>();
+        // What the click just played would do, asked right before it (Play): the helpers' targets come from it.
+        readonly CastPreview asked = new CastPreview();
         /// <summary>Answers given in this climb (the play record, the bots).</summary>
         public int Answered { get; private set; }
 
@@ -22,56 +28,118 @@ namespace Drakepg.Rules
         /// <summary>The mask answers a gold piece cast now by `caster`.</summary>
         public bool Answers(int kind, int caster) => kind != caster && Wears(kind) && !Broken(kind);
 
-        void CallTeam(int caster)
+        // A helper's hit: one block's worth, a quarter more for each level of its mask.
+        int AnswerPower(int kind) => kind == Storm ? BoltDamage : (int)Math.Round(GroupPower(kind, 1) * (1 + .25f * (Levels[kind] - 1)));
+
+        /// <summary>The helpers of a gold piece and whom each goes for, from the caster's place on round the row.</summary>
+        void PlanHelpers(CastPreview into, int power, int count)
         {
-            // From the caster's place on, round the row.
-            int at = Array.IndexOf(worn, caster), n = 0;
+            if (!CallsTeam(into.Kind, into.Size)) return;
+            // What the cast's other shots (half each) and a biting Fang's rest do, on top of the first shot's hits.
+            for (int i = 0; i < into.Count && into.Smash == null; i++)
+            {
+                int j = Pack.IndexOf(into.Hits[i]);
+                if ((into.Marks[i] & CastPreview.Mark.Bounce) != 0) continue;
+                standing[j] -= (count - 1) * Opened(Pack[j], power / 2);
+                int next = into.Kind == Fang && Levels[Fang] >= 2 ? Pack.IndexOf(NextOpen(Pack[j])) : -1;
+                if (next < 0) continue;
+                standing[next] += Math.Min(0, standing[j]);
+                if (Levels[Fang] >= 4) standing[next] -= power;
+            }
+            int at = Array.IndexOf(worn, into.Kind);
             for (int i = 1; i < worn.Length; i++)
             {
-                int k = worn[(at + i) % worn.Length];
-                if (Answers(k, caster)) answers.Add((k, AnswerFirst + AnswerGap * n++));
+                int k = worn[(at + i) % worn.Length], h = into.Helpers;
+                if (!Answers(k, into.Kind)) continue;
+                into.HelperKind[h] = k;
+                into.HelperMask[h] = k == Stone ? Weakest(false) : k == Shell ? Weakest(true) : -1;
+                into.Helpers++;
+                int goes = k == Stone || k == Shell ? -1 : HelperTarget(k, into.Smash);
+                if (goes < 0) continue;
+                into.Helper[h] = Pack[goes];
+                standing[goes] -= Opened(Pack[goes], AnswerPower(k));
+                if (k == Storm) cracked[goes] = true;
             }
+        }
+
+        // The nearest monster (Storm: the farthest) this cast and the helpers before leave standing; an armoured one a
+        // helper's single would bounce off only when there is no other.
+        int HelperTarget(int kind, Foe smash)
+        {
+            int best = -1;
+            bool bestSoft = false;
+            for (int j = 0; j < Pack.Count; j++)
+            {
+                var e = Pack[j];
+                // Its burn's next tick comes before the helper does.
+                if (!Reachable(e) || e == smash || e.X >= Edge - 40 || standing[j] <= (e.Burn > 0 && e.Tick < .6f ? e.Heat : 0)) continue;
+                bool soft = !e.Armored || cracked[j] || kind == Storm;
+                if (best >= 0 && (bestSoft && !soft || bestSoft == soft && (kind == Storm ? e.X <= Pack[best].X : e.X >= Pack[best].X))) continue;
+                best = j;
+                bestSoft = soft;
+            }
+            return best;
+        }
+
+        // A monster a helper's shot can strike: in the air too, but not one a smash is on or one flying from it.
+        static bool Reachable(Foe e) => e.Hp > 0 && !e.Aimed && e.Impact <= 0;
+        static int Opened(Foe e, int damage) => e.Open > 0 ? damage * 3 / 2 : damage;
+
+        void CallTeam()
+        {
+            for (int h = 0; h < asked.Helpers; h++)
+                answers.Add(new Reply { Kind = asked.HelperKind[h], Mask = asked.HelperMask[h], At = asked.Helper[h], Left = AnswerFirst + AnswerGap * h });
         }
 
         void StepAnswers(float dt)
         {
             for (int i = 0; i < answers.Count; i++)
             {
-                var (kind, left) = answers[i];
-                if ((left -= dt) > 0) { answers[i] = (kind, left); continue; }
+                var r = answers[i];
+                if ((r.Left -= dt) > 0) { answers[i] = r; continue; }
                 answers.RemoveAt(i--);
-                if (!Broken(kind)) Answer(kind);
+                if (!Broken(r.Kind)) Answer(r);
             }
         }
 
-        void Answer(int kind)
+        // The nearest one still there, when a helper's own is gone.
+        Foe NearestReachable()
         {
+            Foe best = null;
+            foreach (var e in Pack) if (Reachable(e) && e.Visible && (best == null || e.X < best.X)) best = e;
+            return best;
+        }
+
+        void Answer(Reply r)
+        {
+            int kind = r.Kind;
+            var at = kind == Stone || kind == Shell ? null : r.At != null && Reachable(r.At) && Pack.Contains(r.At) ? r.At : NearestReachable();
             Answered++;
-            Events.Add((Effect.Answer, null, kind));
-            switch (kind)
+            Events.Add((Effect.Answer, at, kind));
+            if (kind == Stone)
             {
-                case Stone:
-                {
-                    int weakest = Weakest(false);
-                    if (weakest < 0) return;
-                    int was = Masks[weakest];
-                    Masks[weakest] = Math.Min(Full(weakest), was + AnswerMend);
-                    if (Masks[weakest] > was) Events.Add((Effect.Mend, null, weakest + 16 * (Masks[weakest] - was)));
-                    return;
-                }
-                case Shell:
-                {
-                    // One ward, on the weakest mask that has none.
-                    int bare = Weakest(true);
-                    if (bare >= 0) Ward(bare, 1);
-                    return;
-                }
-                case Storm:
-                    Bolts(1);
-                    return;
+                int hurt = r.Mask >= 0 && !Broken(r.Mask) ? r.Mask : Weakest(false);
+                if (hurt < 0) return;
+                int was = Masks[hurt];
+                Masks[hurt] = Math.Min(Full(hurt), was + AnswerMend + Levels[Stone] - 1);
+                if (Masks[hurt] > was) Events.Add((Effect.Mend, null, hurt + 16 * (Masks[hurt] - was)));
+                return;
             }
-            Shape(kind, 1, 0, 0, 1, out int effects, out int power, out int pierce, out _);
-            var shot = Launch(kind, effects, power, pierce, 1, 0);
+            if (kind == Shell)
+            {
+                // One ward, on the weakest mask that has none.
+                int bare = r.Mask >= 0 && !Broken(r.Mask) ? r.Mask : Weakest(true);
+                if (bare >= 0) Ward(bare, 1);
+                return;
+            }
+            if (kind == Storm)
+            {
+                if (at != null) BoltAt(at);
+                return;
+            }
+            Shape(kind, 1, 0, 0, 1, out int effects, out _, out _, out _);
+            var shot = Launch(kind, effects, AnswerPower(kind), 1, 1, 0);
+            shot.Only = at;
             shot.Skip = SkipFor(Attacker);
             shot.Answer = true;
             if (kind == Ram) shot.Shove = 1;

@@ -299,10 +299,10 @@ namespace Drakepg
                     var half = new GameObject("ward half").transform;
                     half.SetParent(shell,false);
                     half.localRotation = Quaternion.Euler(0,0,side > 0 ? 0 : 180);
-                    half.localPosition = new Vector3(side*MaskSide*.44f,0,0)/Design.PixelsPerUnit;
-                    parts.Add(Piece(half,"crescent_rim",0xe8fff4,0,0,.75f,2.1f,0).GetComponent<SpriteRenderer>());
-                    parts.Add(Piece(half,"crescent",0x2fa58a,0,0,.75f,2.1f,0).GetComponent<SpriteRenderer>());
-                    parts.Add(Piece(half,"crescent_core",0xb8f5e0,0,0,.75f,2.1f,0).GetComponent<SpriteRenderer>());
+                    half.localPosition = new Vector3(side*MaskSide*.42f,0,0)/Design.PixelsPerUnit;
+                    parts.Add(Piece(half,"crescent_rim",0xe8fff4,0,0,.55f,1.6f,0).GetComponent<SpriteRenderer>());
+                    parts.Add(Piece(half,"crescent",0x2fa58a,0,0,.55f,1.6f,0).GetComponent<SpriteRenderer>());
+                    parts.Add(Piece(half,"crescent_core",0xb8f5e0,0,0,.55f,1.6f,0).GetComponent<SpriteRenderer>());
                 }
                 int order = view.MaskOrder(slot)+6;
                 for (int i = 0; i < parts.Count; i++) parts[i].sortingOrder = order+i%3;

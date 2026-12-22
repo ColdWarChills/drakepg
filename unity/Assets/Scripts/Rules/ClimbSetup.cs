@@ -118,6 +118,26 @@ namespace Drakepg.Rules
             _ => "bites the nearest"
         };
 
+        /// <summary>What a curse does to the row, in one line (MaskClimb.Finds.cs).</summary>
+        public static string CurseWords(ClimbCurse c) => c switch
+        {
+            ClimbCurse.Frozen => "Every sixth block falls frozen",
+            ClimbCurse.Blind => "The next block is hidden",
+            ClimbCurse.HardDoors => "Only hard doors",
+            _ => $"The row holds {MaskClimb.ShortSlots} blocks"
+        };
+        /// <summary>The curse a depth brings (null: none of its own).</summary>
+        public static ClimbCurse? CurseOf(int depth)
+        {
+            int i = depth - MaskClimb.CurseFrom;
+            return i >= 0 && i <= (int)ClimbCurse.ShortRow ? (ClimbCurse?)i : null;
+        }
+
+        /// <summary>What each mask does when the big block is cast, on every monster in sight (MaskClimb.Big.cs).</summary>
+        public static readonly string[] BigWords = { "an arrow into everyone", "sets everyone on fire", "three curses on everyone",
+            "six thorns in everyone", "a bolt on everyone", "chills and stops everyone", "mends every mask by half, a broken one stands up",
+            "two wards on every mask", "throws everyone back", "three bites at the nearest" };
+
         public static string TwistName(ClimbTwist t) => t switch
         {
             ClimbTwist.Stampede => "Stampede",

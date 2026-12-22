@@ -89,15 +89,27 @@ namespace Drakepg.Rules
         // Far monsters arrive hurt, and the leader feels every storm: front damage is what saves the masks.
         void CallBolts(int size)
         {
-            // Storm's own line: a pair calls one more bolt.
-            int calls = plans != null ? (size >= 2 ? (Levels[Storm] >= 4 ? 2 : 1) + (Sig(Storm) ? 1 : 0) : 0)
-                : size == 3 ? 2 : size == 2 ? 1 : Levels[Storm] >= 4 ? 1 : 0;
-            Bolts(calls);
+            Bolts(BoltCalls(size));
+        }
+
+        // Storm's own line: a pair calls one more bolt.
+        int BoltCalls(int size) => plans != null ? (size >= 2 ? (Levels[Storm] >= 4 ? 2 : 1) + (Sig(Storm) ? 1 : 0) : 0)
+            : size == 3 ? 2 : size == 2 ? 1 : Levels[Storm] >= 4 ? 1 : 0;
+
+        int BoltDamage => Levels[Storm] >= 3 ? BoltHit * 3 / 2 : BoltHit;
+
+        // One bolt on this monster, wherever it is, and its arc to the leader (a helper's: MaskClimb.Team.cs).
+        void BoltAt(Foe e)
+        {
+            int j = Pack.IndexOf(e), front = Pack.FindIndex(Open);
+            Hit(e, BoltDamage, Effect.Bolt);
+            for (int k = j - 1; k >= front && k >= 0; k--)
+                if (Open(Pack[k]) && (k == front || Levels[Storm] >= 2)) Hit(Pack[k], k == front ? BoltDamage : BoltDamage / 2, Effect.Arc);
         }
 
         void Bolts(int calls)
         {
-            int damage = Levels[Storm] >= 3 ? BoltHit * 3 / 2 : BoltHit;
+            int damage = BoltDamage;
             int front = Pack.FindIndex(Open);
             for (int j = Pack.Count - 1; j >= 0 && calls > 0; j--)
             {

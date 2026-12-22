@@ -168,7 +168,7 @@ namespace Drakepg
             foreach (var ev in Run.Events)
                 if (logging) ClimbFrameLog.Saw(ev.effect);
             foreach (var ev in Run.Events)
-                if (ev.effect >= Effect.Link) ReactRow(ev.effect,ev.amount);
+                if (ev.effect >= Effect.Link) ReactRow(ev.effect,ev.amount,ev.foe);
                 else if (ev.effect >= Effect.Cue) ReactBoss(ev.effect,ev.foe,ev.amount);
                 else if (ev.foe == null) ReactMask(ev.effect,ev.amount);
                 else React(ev.effect,ev.foe,ev.amount);
@@ -217,7 +217,7 @@ namespace Drakepg
                     if (!SideView)
                     {
                         if (s.Caster!=null) FireMask(Dead,0);
-                        bolt.Muzzle=MuzzleOf(s.Caster!=null ? Dead : s.Kind,s.Aim ?? Run.Attacker);
+                        bolt.Muzzle=MuzzleOf(s.Caster!=null ? Dead : s.Kind,s.Aim ?? s.Only ?? Run.Attacker);
                     }
                     else if (s.Caster!=null)
                     {
@@ -315,7 +315,7 @@ namespace Drakepg
                 bolt.FromAt=bolt.Muzzle;
                 bolt.FromX=bolt.LastX=s.From;
                 bolt.FromFloor=view.MaskFloor(Mathf.Max(0,SlotOf(s.Caster!=null ? Dead : s.Kind)));
-                bolt.Way=SpotOf(s.Aim ?? Run.Attacker);
+                bolt.Way=SpotOf(s.Aim ?? s.Only ?? Run.Attacker);
             }
             Vector2 to;
             float toX, toFloor, arc;
@@ -375,6 +375,8 @@ namespace Drakepg
         /// <summary>The nearest monster ahead of an unaimed shot that the rules would strike.</summary>
         Foe NextAhead(Shot s)
         {
+            // A helper's shot flies straight to its own.
+            if (s.Only!=null) return s.Only.Hp>0 && !s.Struck.Contains(s.Only.Id) ? s.Only : null;
             Foe best=null;
             foreach (var e in Run.Pack)
             {

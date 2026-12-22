@@ -230,7 +230,7 @@ namespace Drakepg.Rules
         }
 
         /// <summary>Armoured monsters a wave at `depth`: one per depth step past the first, three at most.</summary>
-        public static int ArmouredPerWave(int depth) => Math.Max(0, Math.Min(3, depth - 1));
+        public static int ArmouredPerWave(int depth) => depth < 2 ? 0 : depth < 4 ? 1 : depth < 7 ? 2 : 3;
 
         /// <summary>From depth 2: each wave's armoured monsters, from their own stream (the plan's draws stay as they
         /// were). Never the boss or the mid boss; the wave's leader only when the rest are too few.</summary>

@@ -68,7 +68,13 @@ namespace Drakepg.Rules
         // --- Depth: the same climb, harder and paying more. From depth 2 each wave also brings armoured monsters
         // (MaskClimb.ArmouredPerWave): a single bounces off one, a pair or a triple breaks its armour. ---
         public const int MaxDepth = 10;
-        public static float DepthHealth(int depth) => 1 + .15f * (Math.Max(1, depth) - 1);
-        public static float DepthHit(int depth) => 1 + .15f * (Math.Max(1, depth) - 1);
+        // Depths 3 to 6 each bring a curse on the row (MaskClimb.Finds.cs) and so only a little more of the numbers.
+        internal static float CurseStep = .04f;
+        public static float DepthHealth(int depth)
+        {
+            int d = Math.Max(1, depth), cursed = Math.Max(0, Math.Min(d, 6) - 2);
+            return 1 + .15f * (d - 1 - cursed) + CurseStep * cursed;
+        }
+        public static float DepthHit(int depth) => DepthHealth(depth);
     }
 }

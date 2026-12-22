@@ -18,7 +18,9 @@ namespace Drakepg
         /// <summary>The row cards' colour: a warm gold with a brown rim.</summary>
         public static readonly Color Fill = Design.Hex(0xd9971c), Rim = Design.Hex(0x7a4a08);
 
-        readonly RowCard card;
+        RowCard card;
+        /// <summary>The card drawn (the mark on a strong piece changes it).</summary>
+        public RowCard Card { set { if (card != value) { card = value; MarkDirtyRepaint(); } } }
         float unit = 1;
 
         public RowCardArt(VisualElement parent, float cx, float cy, float side, RowCard shown)
@@ -110,6 +112,46 @@ namespace Drakepg
             Shape(p, fill, line, xy.ToArray());
         }
 
+        // A curse's picture in place of a card's (the signs beside the row, the masks room).
+        readonly ClimbCurse? curse;
+        public RowCardArt(VisualElement parent, float cx, float cy, float side, ClimbCurse shown) : this(parent, cx, cy, side, RowCard.Sandwich) => curse = shown;
+
+        void DrawCurse(Painter2D p)
+        {
+            var ice = Design.Hex(0x9fd3f2);
+            switch (curse)
+            {
+                case ClimbCurse.Frozen:
+                    Block(p, 50, 50, 72, 84, ice, 0, false, 4);
+                    foreach (float a in new[] { 0f, 60f, 120f })
+                    {
+                        float x = Mathf.Cos(a * Mathf.Deg2Rad) * 27, y = Mathf.Sin(a * Mathf.Deg2Rad) * 27;
+                        Line(p, Ink, 5, 50 - x, 50 - y, 50 + x, 50 + y);
+                    }
+                    break;
+                case ClimbCurse.Blind:
+                    // A shut eye.
+                    Line(p, Ink, 7, 12, 40, 30, 57, 50, 63, 70, 57, 88, 40);
+                    foreach (var (x, y, u, v) in new[] { (22f, 52f, 12f, 66f), (40f, 62f, 35f, 80f), (60f, 62f, 65f, 80f), (78f, 52f, 88f, 66f) }) Line(p, Ink, 6, x, y, u, v);
+                    break;
+                case ClimbCurse.HardDoors:
+                    foreach (float x in new[] { 27f, 73f })
+                    {
+                        Shape(p, Design.Hex(0xb3261e), 4, x - 19, 90, x - 19, 30, x - 10, 15, x + 10, 15, x + 19, 30, x + 19, 90);
+                        Disc(p, x + 10, 56, 4.5f, Gold, 2.5f);
+                    }
+                    break;
+                default:
+                    // A row with its end cut off.
+                    Block(p, 20, 50, 28, 46, Blue, 0, false, 3.5f);
+                    Block(p, 50, 50, 28, 46, Red, 0, false, 3.5f);
+                    Block(p, 82, 50, 26, 46, Color.Lerp(Cream, Ink, .25f), 0, false, 2);
+                    Line(p, Chain, 7, 68, 24, 96, 76);
+                    Line(p, Chain, 7, 96, 24, 68, 76);
+                    break;
+            }
+        }
+
         void Draw(MeshGenerationContext ctx)
         {
             unit = contentRect.width / 100;
@@ -117,6 +159,7 @@ namespace Drakepg
             var p = ctx.painter2D;
             p.lineJoin = LineJoin.Round;
             p.lineCap = LineCap.Round;
+            if (curse != null) { DrawCurse(p); return; }
             switch (card)
             {
                 case RowCard.Sandwich:
@@ -193,6 +236,67 @@ namespace Drakepg
                     Block(p, 57, 53, 18, 66, Red, 18, false, 3);
                     Block(p, 29, 62, 18, 66, Blue, 42, false, 3);
                     break;
+                case RowCard.Twins:
+                    // Two alike falling side by side.
+                    foreach (float x in new[] { 29f, 71f })
+                    {
+                        Block(p, x, 60, 36, 54, Blue);
+                        Line(p, Ink, 3.5f, x - 9, 10, x - 9, 22);
+                        Line(p, Ink, 3.5f, x + 9, 10, x + 9, 22);
+                    }
+                    break;
+                case RowCard.Loner:
+                    // One between two of another mask, a star over it.
+                    Block(p, 16, 68, 24, 40, Violet, 0, false, 3);
+                    Block(p, 84, 68, 24, 40, Violet, 0, false, 3);
+                    Block(p, 50, 62, 34, 56, Red, 0, true, 4);
+                    Star(p, 50, 17, 16, Gold);
+                    break;
+                case RowCard.Packed:
+                {
+                    // Nine blocks, no gap, out of a full box.
+                    int n = 0;
+                    foreach (var c in new[] { Blue, Red, Violet, Violet, Blue, Red, Red, Violet, Blue })
+                    {
+                        Block(p, 20 + 30 * (n % 3), 20 + 30 * (n / 3), 27, 27, c, 0, false, 3);
+                        n++;
+                    }
+                    break;
+                }
+                case RowCard.Afterglow:
+                    // Gold blocks out of the big one.
+                    foreach (var (x, y, t) in new[] { (20f, 72f, -16f), (50f, 80f, 0f), (80f, 72f, 16f) }) Block(p, x, y, 26, 34, Gold, t, true, 3);
+                    foreach (var (x, y, c) in new[] { (50f, 22f, Blue), (35f, 42f, Red), (65f, 42f, Violet) }) Disc(p, x, y, 14, c);
+                    break;
+                case RowCard.Boomerang:
+                    Shape(p, Leaf, 4, 14, 84, 22, 30, 50, 8, 84, 16, 88, 28, 58, 30, 42, 44, 32, 84);
+                    Block(p, 72, 70, 32, 42, Leaf);
+                    break;
+                case RowCard.Grudge:
+                    // A cracked mask's block, struck.
+                    Block(p, 44, 58, 50, 62, Red, -6);
+                    Line(p, Ink, 4.5f, 34, 30, 44, 46, 36, 58, 48, 84);
+                    Shape(p, Gold, 3.5f, 68, 6, 74, 22, 92, 20, 80, 33, 92, 46, 75, 42, 66, 56, 63, 40, 46, 36, 62, 27);
+                    break;
+                case RowCard.Trophies:
+                    // A gold cup.
+                    Ring(p, 28, 34, 14, 90, 270, Ink, 8);
+                    Ring(p, 72, 34, 14, -90, 90, Ink, 8);
+                    Shape(p, Gold, 4, 24, 12, 76, 12, 72, 46, 58, 62, 42, 62, 28, 46);
+                    Shape(p, Gold, 4, 44, 62, 56, 62, 58, 78, 42, 78);
+                    Shape(p, Ink, 0, 28, 78, 72, 78, 76, 92, 24, 92);
+                    break;
+                case RowCard.Ladder:
+                {
+                    // One, two, three: steps of blocks.
+                    int step = 0;
+                    foreach (var c in new[] { Blue, Red, Violet })
+                    {
+                        for (int i = 0; i <= step; i++) Block(p, 20 + 30 * step, 80 - 27 * i, 27, 25, step == 2 ? Gold : c, 0, false, 3);
+                        step++;
+                    }
+                    break;
+                }
                 default: // Set table: three pieces of three.
                 {
                     int row = 0;

@@ -22,6 +22,10 @@ namespace Drakepg
         VisualElement chainTag, wouldTag, corner, cardRow, bossBar, bossFill;
         Label chainWord, wouldWord, countTimes, countWord, linkWord;
         readonly VisualElement[] goldDot = new VisualElement[Slots], ripeDot = new VisualElement[Slots];
+        // The card that makes a piece strong now (Run.StrongBy), on the piece's first block.
+        readonly RowCardArt[] strongDot = new RowCardArt[Slots];
+        readonly VisualElement[] shut = new VisualElement[Slots - ShortSlots];
+        ClimbBox nextHidden;
         readonly float[] lean = new float[Slots];
         readonly ClimbBox[] keepRing = new ClimbBox[Slots / 2];
         readonly List<(RowCard card, VisualElement sign, Label count, ClimbBox back)> signs = new List<(RowCard, VisualElement, Label, ClimbBox)>();
@@ -42,12 +46,34 @@ namespace Drakepg
                 Show(g, false);
                 var r = ripeDot[i] = new RowCardArt(tiles[i], 73, 17, 28, RowCard.Ripen);
                 Show(r, false);
+                var plate = strongDot[i] = new RowCardArt(tiles[i], 17, 98, 32, RowCard.Loner);
+                plate.style.backgroundColor = PaperCream;
+                plate.style.borderTopLeftRadius = plate.style.borderTopRightRadius = plate.style.borderBottomLeftRadius = plate.style.borderBottomRightRadius = 9;
+                Ui.Border(plate, 2, RowCardArt.Rim);
+                Show(plate, false);
             }
+            // A shorter row (a curse): its last places are shut.
+            for (int i = 0; i < shut.Length; i++)
+            {
+                shut[i] = Ui.Rect(tray, 139 + Pitch * (ShortSlots + i), 25, 87, 114, Color.clear);
+                shut[i].pickingMode = PickingMode.Ignore;
+                new ClimbBox(shut[i], 0, 0, 87, 114, 12).Set(new Color(.36f, .26f, .16f, .16f), new Color(.36f, .26f, .16f, .45f), 2.5f);
+                Ui.Text(shut[i], 43.5f, 57, "×", 54, new Color(.36f, .26f, .16f, .5f), true, .5f, .5f);
+                shut[i].SendToBack();
+                paperStrip.SendToBack();
+                Show(shut[i], Run.Under(ClimbCurse.ShortRow));
+            }
+            // The next block hidden (a curse).
+            nextHidden = new ClimbBox(tray, 46, 42, 56, 74, 10);
+            nextHidden.Set(Design.Hex(0x6b5a48), Design.Hex(0x2b1a0c), 2.5f);
+            Fonts.Heavy(Ui.Text(nextHidden, 28, 37, "?", 40, PaperCream, true, .5f, .5f));
+            Show(nextHidden, false);
             for (int i = 0; i < keepRing.Length; i++)
             {
                 keepRing[i] = new ClimbBox(tray, 0, 0, 10, 10, 13);
                 keepRing[i].style.display = DisplayStyle.None;
             }
+            MakeBig();
             (wouldRing, wouldTag, wouldWord) = ChainMark();
             (chainRing, chainTag, chainWord) = ChainMark();
             // The corner beside the row: the chain's count, then the run's row cards.
@@ -94,21 +120,38 @@ namespace Drakepg
             signsFor = Run.CardsTaken;
             cardRow.Clear();
             signs.Clear();
+            // Three lines of four fit; more signs go smaller, five or six a line.
+            int all = 0, at = 0;
+            for (int i = 0; i < RowCards.Count; i++) if (Run.RankOf((RowCard)i) > 0) all++;
+            for (int i = 0; i <= (int)ClimbCurse.ShortRow; i++) if (Run.Under((ClimbCurse)i)) all++;
+            int wide = all > 20 ? 6 : all > 12 ? 5 : 4;
+            float step = wide == 6 ? 28 : wide == 5 ? 33 : 41, side = step - 3;
+            // The round's curses first, on a dark plate.
+            for (int i = 0; i <= (int)ClimbCurse.ShortRow; i++)
+            {
+                if (!Run.Under((ClimbCurse)i)) continue;
+                var bad = Ui.Rect(cardRow, at % wide * step, at / wide * step, side, side, Color.clear);
+                at++;
+                bad.pickingMode = PickingMode.Position;
+                new ClimbBox(bad, 0, 0, side, side, 8).Set(Design.Hex(0xd9b9a2), Design.Hex(0x7a1f16), 2.6f);
+                new RowCardArt(bad, side * .5f, side * .5f, side * .76f, (ClimbCurse)i);
+                Tooltip.Attach(bad, "Depth " + CurseDepth((ClimbCurse)i), ClimbBook.CurseWords((ClimbCurse)i) + ".");
+            }
             for (int i = 0; i < RowCards.Count; i++)
             {
                 var card = (RowCard)i;
                 int rank = Run.RankOf(card);
                 if (rank == 0) continue;
-                int at = signs.Count;
-                var sign = Ui.Rect(cardRow, at % 4 * 41, at / 4 * 41 - (at >= 12 ? 0 : 0), 38, 38, Color.clear);
+                var sign = Ui.Rect(cardRow, at % wide * step, at / wide * step, side, side, Color.clear);
+                at++;
                 sign.pickingMode = PickingMode.Position;
-                var back = new ClimbBox(sign, 0, 0, 38, 38, 8);
+                var back = new ClimbBox(sign, 0, 0, side, side, 8);
                 back.Set(PaperCream, RowCardArt.Rim, rank > 1 ? 2.6f : 1.4f);
-                new RowCardArt(sign, 19, 19, 29, card);
+                new RowCardArt(sign, side * .5f, side * .5f, side * .76f, card);
                 Label count = null;
-                if (card == RowCard.FullSet || card == RowCard.Knot)
+                if (card == RowCard.FullSet || card == RowCard.Knot || card == RowCard.Ladder)
                 {
-                    count = Ui.Text(sign, 33, 33, "", 15, Design.Hex(0x4a2d00), true, .5f, .5f);
+                    count = Ui.Text(sign, side - 5, side - 5, "", 15, Design.Hex(0x4a2d00), true, .5f, .5f);
                     Fonts.Heavy(count);
                     count.style.unityTextOutlineWidth = .32f;
                     count.style.unityTextOutlineColor = PaperCream;
@@ -214,6 +257,20 @@ namespace Drakepg
                 if (ripe && ripeDot[i].style.display == DisplayStyle.None) { bounce[i] = 1; Sfx.Once("tick", 1.4f, .08f); }
                 Show(ripeDot[i], ripe);
             }
+            // A piece a card makes strong now carries that card's sign on its first block.
+            for (int i = 0; i < Slots; i++) Show(strongDot[i], false);
+            for (int i = 0; live && i < Run.Row.Count; i += Run.Span(i))
+            {
+                var by = Run.StrongBy(i, Run.Span(i));
+                if (by == null) continue;
+                strongDot[i].Card = by.Value;
+                Show(strongDot[i], true);
+            }
+            bool blind = Run.Under(ClimbCurse.Blind);
+            Show(nextHidden, blind);
+            Show(nextPiece, PaperLook && !blind);
+            Show(nextFace, PaperLook && !blind);
+            Show(nextCard, !PaperLook && !blind);
             // The corner's count: up while a chain waits, a pop a link, gone soon after it ends.
             chainPop = Mathf.Max(0, chainPop - dt * 3.2f);
             if (live && Run.Chain > 0) { chainNow = Run.Chain; chainShown = 1; }
@@ -223,6 +280,8 @@ namespace Drakepg
             if (chainShown > 0)
             {
                 countTimes.text = Times(ChainTimes(chainNow));
+                // Longer numbers smaller, so they stay clear of the signs.
+                countTimes.style.fontSize = countTimes.text.Length > 3 ? 42 : 54;
                 countWord.text = "CHAIN " + chainNow;
                 countTimes.style.opacity = countWord.style.opacity = Mathf.Min(1, chainShown * 1.6f);
                 countTimes.style.scale = new Scale(Vector3.one * (1 + .55f * chainPop * chainPop + .03f * Mathf.Min(chainNow, 7)));
@@ -246,18 +305,22 @@ namespace Drakepg
                 switch (card)
                 {
                     case RowCard.FullSet: count.text = Run.SetSoFar.Count > 0 ? Run.SetSoFar.Count + "/3" : ""; lit = Run.SetSoFar.Count == 2; break;
+                    case RowCard.Ladder: count.text = Run.LadderAt > 0 ? Run.LadderAt + "/3" : ""; lit = Run.LadderAt == 2; break;
+                    case RowCard.Packed: lit = Run.Row.Count >= Run.Room; break;
                     case RowCard.Knot: count.text = Run.Chain > 0 ? Run.KnotsLeft.ToString() : ""; lit = Run.Chain > 0 && Run.KnotsLeft > 0; break;
                     case RowCard.Stitches: case RowCard.Domino: lit = Run.Chain > 0; break;
                 }
                 back.Set(lit ? Design.Hex(0xffd45e) : PaperCream, RowCardArt.Rim, rank > 1 ? 2.6f : 1.4f);
             }
             StepBossBar(dt);
+            StepBig(dt);
         }
 
         // --- The row's events (no monster) ---
 
-        void ReactRow(Effect effect, int amount)
+        void ReactRow(Effect effect, int amount, Foe foe = null)
         {
+            if (effect >= Effect.BigBlock) { ReactBig(effect, amount, foe); return; }
             switch (effect)
             {
                 case Effect.Link:
@@ -283,11 +346,13 @@ namespace Drakepg
                 }
                 case Effect.Answer:
                 {
-                    // Another mask acts on a gold piece: a full strike of its own, in its own colour, a step higher in sound.
+                    // Another mask acts on a gold piece: it hops at its own monster and throws, a step higher in sound. Only
+                    // the caster has the big face behind it: three of them filled the middle (2026-12-22).
+                    castAt = foe;
                     FireMask(amount, 3, CastTarget());
                     var at = MaskAt(amount);
-                    Fx.Shockwave(World, at.x, at.y, Tints[amount], 1.15f, .8f);
-                    if (++answered <= 2) MaskGhost(amount, .72f);
+                    Fx.Shockwave(World, at.x, at.y, Tints[amount], .8f, .5f);
+                    answered++;
                     Sfx.Play(CastSounds(amount).Item1, 1.06f + .14f * Mathf.Min(answered, 3));
                     break;
                 }
@@ -316,7 +381,9 @@ namespace Drakepg
                     Sfx.Once("join", 1.5f);
                     break;
                 case Effect.Back:
-                    Pulse(RowCard.SecondLife, 0x86e07c, amount);
+                    // A block a card dropped at the row's end.
+                    Pulse((RowCard)(amount / 16), 0x86e07c, amount % 16);
+                    if (Run.Row.Count > 0) { bounce[Run.Row.Count - 1] = 1; if (amount / 16 != (int)RowCard.SecondLife) Flare(139 + Pitch * (Run.Row.Count - 1) + 43, 82, 1); }
                     Sfx.Once("join", 1.3f);
                     break;
             }

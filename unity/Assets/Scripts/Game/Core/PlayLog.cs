@@ -1126,7 +1126,7 @@ namespace Drakepg
             .Add("casts", new Dictionary<string, int> { ["1"] = run.Casts[1], ["2"] = run.Casts[2], ["3"] = run.Casts[3] })
             // What the row did (2026-12-22): gaps closed, chained casts, the longest chain, masks answering a three; the
             // cards and doors taken.
-            .Add("joins", run.Joined).Add("links", run.LinksCast).Add("best_chain", run.BestChain).Add("answers", run.Answered)
+            .Add("joins", run.Joined).Add("links", run.LinksCast).Add("best_chain", run.BestChain).Add("answers", run.Answered).Add("big", run.BigCasts)
             .Add("taken", run.Taken).Add("ink", ink).ToString();
     }
 }
