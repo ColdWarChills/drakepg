@@ -873,7 +873,7 @@ namespace Drakepg
                 if (Run.InRun)
                 {
                     // One big way on; the others small beside it.
-                    if (won) Button(overlay,640,656,"Climb on",ClimbOn,320,68,30); else Button(overlay,640,656,"Climb again",Restart,320,68,30);
+                    if (won) OnwardButton(640,656); else Button(overlay,640,656,"Climb again",Restart,320,68,30);
                     MainAction(won ? ClimbOn : Restart);
                     var small = Button(overlay,352,656,"Town",MasksScreen,150,48,19,false);
                     Button(overlay,928,656,"Title",TitleScreen,150,48,19,false);
@@ -933,11 +933,12 @@ namespace Drakepg
         }
 
         /// <summary>One short line above the buttons: the ink this climb paid, counted up beside its pot; and what else
-        /// is new that has no line of its own (the next climb open on a mask's first win, the next depth).</summary>
+        /// is new that has no line of its own (the next climb open on a mask's first win, the next depth). In a run the next
+        /// climb stands on the button that goes there (OnwardButton).</summary>
         void InkLine(ClimbReward reward)
         {
             if (Run.Tier <= 0) return;
-            string more = reward.Mask >= 0 && reward.Opened > 0 ? $"   ·   Climb {reward.Opened} is open"
+            string more = reward.Mask >= 0 && reward.Opened > 0 ? Run.InRun ? "" : $"   ·   Climb {reward.Opened} is open"
                 : reward.Deeper && reward.Depth >= 1 ? $"   ·   Depth {reward.Depth+1} is open"+(ClimbBook.CurseOf(reward.Depth+1) is ClimbCurse c ? ": "+ClimbBook.CurseWords(c).ToLowerInvariant() : "") : "";
             var row = Ui.Rect(overlay,0,540,1280,34,Color.clear);
             row.pickingMode = PickingMode.Ignore;

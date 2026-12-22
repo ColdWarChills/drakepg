@@ -368,6 +368,16 @@ namespace Drakepg
             Anim.After(.5f, () => Sfx.Play("rare"));
         }
 
+        /// <summary>A won run's way on, with what waits there under it: the next climb and its roads, or the next depth.</summary>
+        void OnwardButton(float x, float y)
+        {
+            var b = Button(overlay, x, y, "Climb on", ClimbOn, 320, 68, 30);
+            Ui.Place(b.Q<Label>(), 160, 26, .5f, .5f);
+            var ink = ClimbSkin.On(Tone.Accent);
+            Ui.Text(b, 160, 52, Run.Tier < 3 ? $"Climb {Run.Tier + 1}  ·  {ClimbBook.RoadWords(ClimbBook.RoadsOf(Run.Tier + 1))}" : $"Depth {Run.Depth + 1}",
+                15, new Color(ink.r, ink.g, ink.b, .82f), true, .5f, .5f);
+        }
+
         /// <summary>A mask he has and never wore, else the cheapest his ink buys now: a button that puts it on (bought first)
         /// and climbs again, so the next run is a new one.</summary>
         void BuyAndClimb(float x, float y)
