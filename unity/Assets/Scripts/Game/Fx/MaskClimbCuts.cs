@@ -474,7 +474,7 @@ namespace Drakepg
             root.localScale = new Vector3(k, k, 1);
             look = new ShotLook
             {
-                Paper = true, Kind = kind, Born = Run.Time, Bits = ally ? Souls : BitsOf(s.Kind), ShedEvery = ally ? 0 : s.Size == 3 ? 64 : s.Size == 2 ? 115 : 0,
+                Paper = true, Kind = kind, Born = Run.ClimbTime, Bits = ally ? Souls : BitsOf(s.Kind), ShedEvery = ally ? 0 : s.Size == 3 ? 64 : s.Size == 2 ? 115 : 0,
                 TrackKind = ally ? -1 : kind == Bow || kind == Thorn || kind == Fang ? 0 : kind == Dead || kind == Frost ? 1 : kind == Storm ? 2 : kind == Fire ? 3 : -1,
                 TrackWide = (kind == Dead || kind == Frost ? 2.6f : 2.2f) + 1.3f * s.Size
             };
@@ -520,7 +520,7 @@ namespace Drakepg
             if (look.Dart != null)
             {
                 // A stone and a shell tumble on their way.
-                if (look.Kind == Stone || look.Kind == Shell) look.Dart.transform.localRotation = Quaternion.Euler(0, 0, -(Run.Time - look.Born) * 640);
+                if (look.Kind == Stone || look.Kind == Shell) look.Dart.transform.localRotation = Quaternion.Euler(0, 0, -(Run.ClimbTime - look.Born) * 640);
                 CardOn(look.Dart, at.x, floor, 2.5f, 4);
             }
             look.Lamp.At = ground;

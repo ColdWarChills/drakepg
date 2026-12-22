@@ -32,11 +32,13 @@ namespace Drakepg
             string title, words, button;
             if (card.IsFuse)
             {
-                new ClimbMask(box, 116, 80, 112, kind);
-                new ClimbMask(box, 236, 80, 112, card.Other);
-                var plus = Ui.Text(box, 176, 80, "+", 44, RowCardArt.Shine, true, .5f, .5f);
-                Fonts.Heavy(plus);
-                title = $"{Names[kind]} + {Names[card.Other]}";
+                // Two faces with the plus between them, each with its name; the pair has a name of its own.
+                new ClimbMask(box, 104, 78, 100, kind);
+                new ClimbMask(box, 248, 78, 100, card.Other);
+                Fonts.Heavy(Ui.Text(box, 176, 76, "+", 50, RowCardArt.Shine, true, .5f, .5f));
+                Ui.Text(box, 104, 142, Names[kind], 16, ClimbSkin.Quiet, true, .5f, .5f);
+                Ui.Text(box, 248, 142, Names[card.Other], 16, ClimbSkin.Quiet, true, .5f, .5f);
+                title = ClimbBook.FusedName(kind, card.Other);
                 words = "Their blocks join. Every hit does both.";
                 button = "Fuse";
             }

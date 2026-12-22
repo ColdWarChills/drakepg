@@ -155,6 +155,8 @@ namespace Drakepg
             for (int i = 0; i < RowCards.Count; i++) if (Run.RankOf((RowCard)i) > 0 && !signOrder.Contains(i)) signOrder.Add(i);
             int all = signOrder.Count, at = 0;
             for (int i = 0; i <= (int)ClimbCurse.ShortRow; i++) if (Run.Under((ClimbCurse)i)) all++;
+            var (one, other) = Run.Fused;
+            if (one >= 0) all++;
             Show(cardsWord, all > 0);
             if (all == 0) return;
             int per = all <= 5 ? 5 : Mathf.Max(5, (all + 1) / 2);
@@ -176,6 +178,15 @@ namespace Drakepg
                 var (row, _, _, _) = Row(ClimbBook.CurseNames[i], ClimbSkin.Bad);
                 new RowCardArt(row, side * .5f, (step - 1) * .5f, side, (ClimbCurse)i);
                 Tooltip.Attach(row, Run.Toll == i ? "The bell" : "Depth " + CurseDepth((ClimbCurse)i), ClimbBook.CurseWords((ClimbCurse)i) + ".");
+            }
+            // The two masks fused into one, by the pair's name.
+            if (one >= 0)
+            {
+                string pair = ClimbBook.FusedName(one, other);
+                var (row, _, _, _) = Row(pair, RowCardArt.Shine);
+                new ClimbMask(row, side * .3f, (step - 1) * .5f, side * .84f, one);
+                new ClimbMask(row, side * .86f, (step - 1) * .5f, side * .84f, other);
+                Tooltip.Attach(row, pair, $"{ClimbBook.MaskNames[one]} and {ClimbBook.MaskNames[other]} blocks join. Every hit does both.");
             }
             foreach (int i in signOrder)
             {
@@ -285,7 +296,8 @@ namespace Drakepg
             {
                 k = i < Run.Row.Count ? Mathf.Max(1, Run.Span(i)) : 1;
                 int says = 100, links = 0;
-                if (live && i < Run.Row.Count && !Run.Row[i].Big && Run.Row[i].Ice <= 0 && !leadTagged[i])
+                // Its hits already say it all (2026-12-23, the first critic: "marks everywhere").
+                if (live && !Run.Leaps && i < Run.Row.Count && !Run.Row[i].Big && Run.Row[i].Ice <= 0 && !leadTagged[i])
                 {
                     links = Run.LinksOf(i, k);
                     says = Mathf.RoundToInt(100 * ChainTimes(links) * Run.Boost(i, k));
@@ -359,7 +371,7 @@ namespace Drakepg
                 wouldWord.text = Times(ChainTimes(Run.LinksOf(from, n) + 1));
                 Mark(wouldRing, l, r, 25, .5f, 0);
                 // What the two will be worth together stands over them; what each is worth now stays at its foot.
-                Show(wouldTag, true);
+                Show(wouldTag, !Run.Leaps);
                 wouldTag.style.opacity = .9f;
                 wouldTag.style.translate = new Translate((l + r) * .5f - 31, -9);
             }

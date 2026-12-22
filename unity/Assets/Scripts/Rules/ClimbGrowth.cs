@@ -59,6 +59,8 @@ namespace Drakepg.Rules
             Slow => $"Slow time lasts {FocusOf(steps):0.##} s.",
             Sturdy => $"+{SturdyOf(steps)} health on every mask.",
             Mending => $"Masks mend {MendOf(steps)} between floors.",
+            _ when MaskClimb.Merged => steps == 0 ? "Take one card at every stop." : steps == 1 ? "Take two cards after floor 1." :
+                steps == 2 ? "Take two after floors 1 and 3." : "Take two at every stop.",
             _ => steps == 0 ? "One upgrade after each floor." : steps == 1 ? "Two upgrades after floor 1." :
                 steps == 2 ? "Two upgrades after floors 1 and 2." : "Two upgrades after every floor."
         };

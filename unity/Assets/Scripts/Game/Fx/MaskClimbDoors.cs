@@ -50,8 +50,8 @@ namespace Drakepg
             cap.Set(Color.clear, ink, 1.5f);
             Fonts.Heavy(Ui.Text(cap, 17, 16, key.ToString(), 17, ink, true, .5f, .5f));
             var art = new RowCardArt(box, 176, 82, 124, card);
-            // Its ranks as two pips, the ones it would have filled.
-            for (int i = 0; i < RowCards.RanksOf(card); i++)
+            // Its ranks as two pips, the ones it would have filled (none while every card is taken once).
+            for (int i = 0; i < RowCards.RanksOf(card) && !Run.Leaps; i++)
             {
                 var pip = new ClimbBox(box, 352 - 26 - 20 * i, 22, 14, 14, 3);
                 pip.style.rotate = new Rotate(45);
@@ -335,7 +335,7 @@ namespace Drakepg
         /// <summary>The run in four small numbers.</summary>
         void RunNumbers(float y)
         {
-            var all = new[] { ("FLOORS", Run.RunFloors.ToString()), ("BEST CHAIN", Run.RunChain.ToString()), ("MONSTERS", Run.RunFelled.ToString()), ("TIME", ClimbStore.Clock(Run.RunTime)) };
+            var all = new[] { ("FLOORS", Run.RunFloors.ToString()), ("HITS IN A ROW", Run.RunRush.ToString()), ("MONSTERS", Run.RunFelled.ToString()), ("TIME", ClimbStore.Clock(Run.RunTime)) };
             for (int i = 0; i < all.Length; i++)
             {
                 float x = 640 + (i - 1.5f) * 190;
@@ -352,7 +352,7 @@ namespace Drakepg
             if (found) card = reward.Cards[0];
             else
             {
-                int at = Array.FindIndex(RowCards.ToFind, c => !ClimbStore.Progress.Found(c));
+                int at = Array.FindIndex(RowCards.ToFind, c => Deals(c) && !ClimbStore.Progress.Found(c));
                 if (at < 0) return;
                 card = RowCards.ToFind[at];
             }

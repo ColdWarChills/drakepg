@@ -11,7 +11,7 @@ namespace Drakepg.Rules
     public sealed partial class MaskClimb
     {
         /// <summary>The mask that leads this climb (-1: none, or not yet on the lesson floor).</summary>
-        public int Lead => plans == null || LessonFloor || Setup.Lead < 0 || !Wears(Setup.Lead) ? -1 : Setup.Lead;
+        public int Lead => plans == null || ClimbLeads.Resting || LessonFloor || Setup.Lead < 0 || !Wears(Setup.Lead) ? -1 : Setup.Lead;
 
         // --- Numbers (the bots sweep them) ---
         // How much slower (above 1) or faster the clock drops blocks under each leader.

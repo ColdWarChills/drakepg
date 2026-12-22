@@ -135,6 +135,8 @@ namespace Drakepg.Rules
         // stops after a climb's first and third floor and after its boss, nine times in all; the second floor runs straight
         // into the third. In one pot lie the next step of each worn mask and the row cards that change what a click does.
         internal static bool Merged = true;
+        /// <summary>A row card runs deal now.</summary>
+        public static bool Deals(RowCard card) => !Merged || RowCards.InDeck(card);
         bool StopsAfter(int floor) => !InRun || !Merged || floor != 2;
 
         void DealOne()
@@ -174,7 +176,9 @@ namespace Drakepg.Rules
 
         // Upgrades still to pick on this floor's cards (two on the first floors with the hero's "Two upgrades").
         public int PicksLeft { get; private set; }
-        int PicksFor(int floor) => floor <= HeroOf(ClimbGrowth.Picks) ? 2 : 1;
+        // One choice of three: the stops are floor 1, floor 3 and the boss, a step for each (the boss: DealSpoils).
+        int PicksFor(int floor) => (Merged && InRun ? floor == 1 && HeroOf(ClimbGrowth.Picks) >= 1 || floor == 3 && HeroOf(ClimbGrowth.Picks) >= 2
+            : floor <= HeroOf(ClimbGrowth.Picks)) ? 2 : 1;
 
         /// <summary>Waves cleared over the whole climb (12 for a win).</summary>
         public int WavesCleared => State == Phase.Won ? Last * Waves : (Floor - 1) * Waves + Math.Max(0, Wave - 1);

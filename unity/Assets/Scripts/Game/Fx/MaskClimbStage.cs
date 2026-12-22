@@ -16,6 +16,8 @@ namespace Drakepg
             public float Offset, Speed;
             public float Step(float dt,float target,float frequency,float damping)
             {
+                // Only forward: a step back would blow it up for good.
+                if (!(dt > 0)) return Offset;
                 float delta = Offset-target;
                 float decay = frequency*damping;
                 float omega = frequency*Mathf.Sqrt(1-damping*damping);

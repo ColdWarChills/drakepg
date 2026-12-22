@@ -560,12 +560,13 @@ namespace Drakepg
 #if UNITY_EDITOR || DRAKEPG_SELFTEST
             ClimbBenchmark.BeginTick();
 #endif
-            float before = Run.Time;
+            // The climb's own clock: the floor's starts again at 0 where one floor runs straight into the next.
+            float before = Run.ClimbTime;
             // Time never slows by itself (not on a hit, a kill, a charge or a lesson; he reads any of it as lag): only his
             // own hold on the right mouse button slows it.
             const float rate = 1;
             Run.Advance(Mathf.Min(dt,.12f),Mouse.current?.rightButton.isPressed == true || DriveSlow);
-            float step = Run.Time - before;
+            float step = Run.ClimbTime - before;
             bool ended = Run.State != Phase.Fighting && Run.State != Phase.Waiting;
             Anim.TimeScale = ended ? 1 : rate*(Run.Slowing ? .25f : 1);
             Paint(Run.State == Phase.Fighting ? step : dt);
@@ -627,7 +628,7 @@ namespace Drakepg
             bool two = Run.PicksLeft > 1;
             const bool paper = true;
             Title(choice,640,121,Run.InRun ? two ? "Take two" : "Take one" : two ? "Strengthen two masks" : "Strengthen a mask",49,Word(Cream));
-            Ui.Text(choice,640,164,Run.InRun ? $"Every mask then mends {Run.MendAmount}; a broken one comes back." : two ? $"Choose two upgrades for this climb. Every mask then mends {Run.MendAmount}; a broken one comes back."
+            Ui.Text(choice,640,164,Run.InRun ? "Every mask mends. A broken one comes back." : two ? $"Choose two upgrades for this climb. Every mask then mends {Run.MendAmount}; a broken one comes back."
                 : $"Choose one upgrade for this climb. Every mask mends {Run.MendAmount}; a broken one comes back.",21,Word(Muted),false,.5f,.5f);
             for (int i=0;i<Run.Offer.Count;i++)
             {

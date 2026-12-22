@@ -21,6 +21,8 @@ namespace Drakepg.Rules
         public int RunFloors => ActsDone * Last + (State == Phase.Won ? Last : Floor - (State == Phase.Choosing ? 0 : 1));
         public float RunTime => (Setup?.Kept?.Time ?? 0) + ClimbTime;
         public int RunChain => Math.Max(Setup?.Kept?.BestChain ?? 0, BestChain);
+        /// <summary>The most hits in a row of the whole run (MaskClimb.Jumps.cs).</summary>
+        public int RunRush => Math.Max(Setup?.Kept?.BestRush ?? 0, BestRush);
         public int RunFelled => (Setup?.Kept?.Felled ?? 0) + Felled;
         public int RunInk => (Setup?.Kept?.Ink ?? 0) + PaidInk;
 
@@ -314,6 +316,7 @@ namespace Drakepg.Rules
             if (FusionDue) { DealFusions(); return true; }
             Deal();
             if (!Merged) DealRowCards(3);
+            else if (HeroOf(ClimbGrowth.Picks) >= 3) SpoilPicks = 2;
             return true;
         }
 
@@ -331,7 +334,7 @@ namespace Drakepg.Rules
         {
             if (!InRun || State != Phase.Won) return null;
             var kept = new ClimbKept { Acts = ActsDone + 1, Time = (Setup.Kept?.Time ?? 0) + ClimbTime,
-                BestChain = Math.Max(Setup.Kept?.BestChain ?? 0, BestChain), Felled = (Setup.Kept?.Felled ?? 0) + Felled,
+                BestChain = Math.Max(Setup.Kept?.BestChain ?? 0, BestChain), BestRush = RunRush, Felled = (Setup.Kept?.Felled ?? 0) + Felled,
                 Ink = (Setup.Kept?.Ink ?? 0) + PaidInk, Cards = (int[])cards.Clone(),
                 StartTier = StartTier, StartDepth = StartDepth, Built = built, Big = BigSlot >= 0 };
             for (int k = 0; k < Kinds; k++) { kept.Levels[k] = Levels[k]; kept.Lines[k] = lineTaken[k]; }

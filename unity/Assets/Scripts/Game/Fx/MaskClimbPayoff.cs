@@ -58,7 +58,7 @@ namespace Drakepg
             long tint = ally ? 0xb89cff : ShotTint(s.Kind);
             look = new ShotLook
             {
-                Born = Run.Time,
+                Born = Run.ClimbTime,
                 Bits = ally ? Souls : BitsOf(s.Kind),
                 ShedEvery = ally ? 0 : s.Size == 3 ? 60 : s.Size == 2 ? 105 : 0,
             };
@@ -226,9 +226,9 @@ namespace Drakepg
         {
             var panel = look.Ball;
             if (!panel.Alive) return;
-            float time = look.BallT0+(Run.Time-look.Born);
+            float time = look.BallT0+(Run.ClimbTime-look.Born);
             panel.Time = time;
-            panel.Alpha = Mathf.Clamp01((Run.Time-look.Born)/.08f);
+            panel.Alpha = Mathf.Clamp01((Run.ClimbTime-look.Born)/.08f);
             // The ball's core sits on the shot; the rest of its card hangs round it.
             var core = FxLab.Project(BlockEffects.FireballCore(time));
             var target = new Vector2(at.x-core.x*BallK,at.y+core.y*BallK);
@@ -331,8 +331,8 @@ namespace Drakepg
         {
             if (s.Caster != null || s.Size < 2 || !paid.Add(s)) return;
             // A volley of three arrows is one payoff, not three.
-            if (Run.Time-lastPayoff < .2f) return;
-            lastPayoff = Run.Time;
+            if (Mathf.Abs(Run.ClimbTime-lastPayoff) < .2f) return;
+            lastPayoff = Run.ClimbTime;
             bool big = s.Size == 3;
             if (place != null) { PaperBlow(s.Kind,x,y,s.Size); return; }
             if (s.Kind == Fire) FirePayoff(x,y,big);

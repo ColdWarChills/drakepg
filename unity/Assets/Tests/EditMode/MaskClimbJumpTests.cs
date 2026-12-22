@@ -47,6 +47,13 @@ namespace Drakepg.Tests
             return c.HitsMade - before;
         }
 
+        // The first card of the choice not taken yet.
+        static int Free(MaskClimb c)
+        {
+            for (int i = 0; i < c.Offer.Count; i++) if (!c.Offer[i].Taken) return i;
+            return -1;
+        }
+
         static void ClearFloor(MaskClimb c)
         {
             c.StartNow();
@@ -233,6 +240,109 @@ namespace Drakepg.Tests
                 if (run.Row.Count > 7) run.Play(0);
             }
             Assert.IsTrue(mixed, "a piece of both");
+        }
+
+        // The screen steps by it: a step back blew up every spring of the stage where floor 2 runs straight into floor 3.
+        [Test]
+        public void TheClimbsClockNeverRunsBack()
+        {
+            var c = Climb(3, 1, true);
+            ClearFloor(c);
+            Assert.IsTrue(c.Pick(0));
+            c.StartNow();
+            Assert.AreEqual(2, c.Floor);
+            float last = c.ClimbTime;
+            for (int i = 0; i < 4000 && c.Floor < 3; i++)
+            {
+                foreach (var e in c.Pack) { e.Guard = 0; e.Hp = 0; }
+                Whole(c);
+                c.Advance(.05f, false);
+                c.Events.Clear();
+                Assert.GreaterOrEqual(c.ClimbTime, last);
+                last = c.ClimbTime;
+            }
+            Assert.AreEqual(3, c.Floor);
+            Assert.Less(c.Time, 1, "the floor's own clock starts again");
+        }
+
+        [Test]
+        public void AFusedPairDoesTheOtherMasksJobToo([Values(Fire, Stone)] int cast)
+        {
+            var c = new MaskClimb(5, new ClimbSetup { Tier = 1, Worn = new[] { Stone, Fire, Dead }, Twists = NoTwist, Run = true,
+                Kept = new ClimbKept { Acts = 1, FuseA = Stone, FuseB = Fire } });
+            c.StartNow();
+            Assert.IsTrue(c.IsFused(Stone) && c.IsFused(Fire));
+            Arrive(c, 2);
+            c.Masks[Dead] = 5;
+            Assert.IsTrue(c.CastNow(cast, 1));
+            Assert.AreEqual(5 + StoneMend, c.Masks[Dead], "it mends, whichever of the two is cast");
+        }
+
+        [Test]
+        public void TwoCardsAStopWithEachStepBought([Values(0, 1, 2, 3)] int steps)
+        {
+            var hero = new int[ClimbGrowth.Things];
+            hero[ClimbGrowth.Picks] = steps;
+            var c = new MaskClimb(9, new ClimbSetup { Tier = 1, Worn = new[] { Storm, Fire, Dead }, Twists = NoTwist, Run = true, Hero = hero,
+                Kept = new ClimbKept { Acts = 1, FuseA = Storm, FuseB = Fire } });
+            int[] taken = new int[Last + 1];
+            for (int floor = 1; floor <= Last; floor++)
+            {
+                ClearFloor(c);
+                if (floor == Last) { Assert.IsTrue(c.DealSpoils()); while (c.SpoilsUp) { Assert.IsTrue(c.TakeSpoil(Free(c))); taken[floor]++; } }
+                else while (c.State == Phase.Choosing) { Assert.IsTrue(c.Pick(Free(c))); taken[floor]++; }
+            }
+            Assert.AreEqual(new[] { 0, steps >= 1 ? 2 : 1, 0, steps >= 2 ? 2 : 1, steps >= 3 ? 2 : 1 }, taken);
+        }
+
+        [Test]
+        public void TheCitySellsOneThingAtATimeUntilHeHasItAll()
+        {
+            var p = new ClimbProgress();
+            var worn = new[] { 0, 1, 2 };
+            Assert.AreEqual(ClimbTown.Clock, p.NextLight(worn).At, "the first light is a cheap one");
+            Assert.IsFalse(p.TakeLight(p.NextLight(worn)), "not without ink");
+            p.Ink = 100000;
+            var masks = new List<int>();
+            int n = 0;
+            for (; p.NextLight(worn).Price > 0 && n < 200; n++)
+            {
+                var next = p.NextLight(worn);
+                int ink = p.Ink;
+                if (n < ClimbTown.RoadLong) Assert.IsFalse(next.Mastery, "mastery comes behind the road");
+                if (next.Mask >= 0 && !next.Mastery) masks.Add(next.Mask);
+                Assert.IsTrue(p.TakeLight(next));
+                Assert.AreEqual(ink - next.Price, p.Ink);
+                Assert.IsTrue(p.Lit(next.At));
+                Assert.AreEqual(System.Math.Min(n + 1, ClimbTown.RoadLong), p.Lights().Lit);
+            }
+            Assert.AreEqual(ClimbGrowth.Buyable, masks.ToArray(), "the four masks ink buys, the cheapest first");
+            Assert.AreEqual(ClimbTown.RoadLong + 7 * ClimbGrowth.Steps, n, "the road, then every step of the seven masks he has");
+            Assert.IsTrue(p.PrintNow >= 0 && RowCards.InDeck((RowCard)p.PrintNow), "the printer works by itself");
+        }
+
+        [Test]
+        public void EveryTwoMasksHaveAFusedNameOfTheirOwn()
+        {
+            var names = new HashSet<string>();
+            for (int a = 0; a < Kinds; a++) for (int b = a + 1; b < Kinds; b++)
+            {
+                Assert.AreEqual(ClimbBook.FusedName(a, b), ClimbBook.FusedName(b, a));
+                Assert.IsTrue(names.Add(ClimbBook.FusedName(a, b)), ClimbBook.FusedName(a, b));
+            }
+            Assert.AreEqual(45, names.Count);
+        }
+
+        [Test]
+        public void NobodyLeadsWhileShotsLeap()
+        {
+            var p = new ClimbProgress();
+            p.Leads.Add(Fire);
+            var c = new MaskClimb(4, p.Setup(1, new[] { 0, Fire, Dead }, 1, Fire));
+            ClearFloor(c);
+            Assert.AreEqual(-1, c.Lead);
+            p.KeepDeeds(c);
+            Assert.IsTrue(p.CanLead(Fire), "what was earned stays");
         }
     }
 }

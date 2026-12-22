@@ -55,11 +55,12 @@ namespace Drakepg.Rules
         // The most Stitches mends on one floor, in links.
         public const int StitchLinks = 8;
 
-        // Nine cards wait to be found, each for one thing done in a run; found once, they are dealt from then on.
+        // These cards wait to be found, each for one thing done in a run; found once, they are dealt from then on. Only the
+        // ones in the deck are given and shown as the next to find (MaskClimb.Deals).
         public static readonly RowCard[] ToFind = { RowCard.Knot, RowCard.Gold, RowCard.Domino, RowCard.FullSet, RowCard.SetTable,
-            RowCard.Afterglow, RowCard.Trophies, RowCard.Grudge, RowCard.Ladder };
+            RowCard.Afterglow, RowCard.Trophies, RowCard.Grudge, RowCard.Ladder, RowCard.Split, RowCard.Hungry, RowCard.Finish };
 
-        const int KnotAt = 5, DominoAt = 8, BigsAt = 3, FelledAt = 1000;
+        const int KnotAt = 5, DominoAt = 8, BigsAt = 3, FelledAt = 1000, RushAt = 300;
 
         public static string FeatWords(RowCard card)
         {
@@ -74,6 +75,9 @@ namespace Drakepg.Rules
                 case RowCard.Trophies: return $"Fell {FelledAt} monsters in one run";
                 case RowCard.Grudge: return "Beat a boss with a broken mask";
                 case RowCard.Ladder: return "Beat a boss at depth 2";
+                case RowCard.Split: return "Beat the first boss";
+                case RowCard.Hungry: return $"Strike {RushAt} hits in a row";
+                case RowCard.Finish: return "Beat the third boss";
                 default: return "";
             }
         }
@@ -92,6 +96,9 @@ namespace Drakepg.Rules
                 case RowCard.Trophies: return climb.RunFelled >= FelledAt;
                 case RowCard.Grudge: return won && climb.AnyBroken;
                 case RowCard.Ladder: return won && climb.Depth >= 2;
+                case RowCard.Split: return won && climb.Tier == 1;
+                case RowCard.Hungry: return climb.BestRush >= RushAt;
+                case RowCard.Finish: return won && climb.Tier == 3;
                 default: return true;
             }
         }
@@ -145,7 +152,7 @@ namespace Drakepg.Rules
         public int[] Cards = new int[RowCards.Count];
         // The whole run's seconds, longest chain, monsters felled and ink so far.
         public float Time;
-        public int BestChain, Felled, Ink;
+        public int BestChain, BestRush, Felled, Ink;
         // Where the run began: "Climb again" goes back there.
         public int StartTier = 1, StartDepth = 1;
         // The two masks fused after the first boss (-1: none).

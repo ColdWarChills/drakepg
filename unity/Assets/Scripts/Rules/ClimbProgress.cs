@@ -66,7 +66,7 @@ namespace Drakepg.Rules
         /// each floor and when the climb is left, so nothing done is ever lost.</summary>
         public void KeepDeeds(MaskClimb climb)
         {
-            if (climb == null || climb.Setup == null || climb.DeedsCounted) return;
+            if (climb == null || climb.Setup == null || climb.DeedsCounted || ClimbLeads.Resting) return;
             if (climb.DeedsWere == null)
             {
                 climb.DeedsWere = new float[3];
@@ -87,7 +87,7 @@ namespace Drakepg.Rules
         /// <summary>The end of a climb (won, lost or given up), once: what its deeds came to, for the end panel.</summary>
         public void CountDeeds(MaskClimb climb, ClimbReward reward)
         {
-            if (climb == null || climb.Setup == null || climb.DeedsCounted) return;
+            if (climb == null || climb.Setup == null || climb.DeedsCounted || ClimbLeads.Resting) return;
             KeepDeeds(climb);
             climb.DeedsCounted = true;
             reward.DeedsWere = climb.DeedsWere;
@@ -116,7 +116,7 @@ namespace Drakepg.Rules
         /// <summary>It has come out of the dark: lit, or beside a lit one.</summary>
         public bool Seen(int place)
         {
-            if (Lit(place)) return true;
+            if (Lit(place) || ClimbTown.OneRoad) return true;
             var near = ClimbTown.NearOf(place);
             return near == null || Array.Exists(near, Lit);
         }
@@ -138,10 +138,55 @@ namespace Drakepg.Rules
         public bool HasPlate(RowCard card) => (Plates & 1 << (int)card) != 0;
         public int PlateCount { get { int n = 0; for (int i = 0; i < RowCards.Count; i++) if (HasPlate((RowCard)i)) n++; return n; } }
 
-        /// <summary>The printer's card for the next run (-1: none).</summary>
-        public int PrintNow => Lit(ClimbTown.Printer) && Print > 0 && Print <= RowCards.Count && HasPlate((RowCard)(Print - 1)) ? Print - 1 : -1;
+        /// <summary>The printer's card for the next run (-1: none). On the road it works by itself: every run opens with another
+        /// one of the cards he can find.</summary>
+        public int PrintNow => ClimbTown.OneRoad ? Lit(ClimbTown.Printer) ? PrintTurn() : -1 : Lit(ClimbTown.Printer) && Print > 0 && Print <= RowCards.Count && HasPlate((RowCard)(Print - 1)) ? Print - 1 : -1;
         /// <summary>The bell's curse for the next climb (-1: none).</summary>
-        public int TollNow => Lit(ClimbTown.Bell) && Toll > 0 && Toll <= ClimbTown.Tolls ? Toll - 1 : -1;
+        public int TollNow => !ClimbTown.OneRoad && Lit(ClimbTown.Bell) && Toll > 0 && Toll <= ClimbTown.Tolls ? Toll - 1 : -1;
+
+        int PrintTurn()
+        {
+            var can = new List<int>();
+            for (int i = 0; i < RowCards.Count; i++) if (RowCards.InDeck((RowCard)i) && Found((RowCard)i)) can.Add(i);
+            // Every climb pays some ink, so this moves on with each one; between two climbs it stays.
+            return can.Count == 0 ? -1 : can[(int)((uint)Earned * 2654435761u >> 8) % can.Count];
+        }
+
+        /// <summary>The one thing the city sells now: the first on its road that is not his yet, behind it the cheapest mastery
+        /// step of the masks he wears, then of the others (Price 0: he has it all).</summary>
+        public ClimbBuy NextLight(int[] worn = null)
+        {
+            for (int i = 0; i < ClimbTown.RoadLong; i++)
+            {
+                var (place, step) = ClimbTown.OnRoad(i);
+                int thing = ClimbTown.ThingOf(place);
+                if (thing >= 0 ? Hero[thing] >= step : Lit(place)) continue;
+                return new ClimbBuy(PlacePrice(place), thing, ClimbTown.IsMask(place) ? place : -1, false, ClimbTown.IsShop(place) ? place : -1);
+            }
+            var best = ClimbBuy.None;
+            for (int own = 1; own >= 0 && best.Price == 0; own--)
+                for (int k = 0; k < MaskClimb.Kinds; k++)
+                    if (MasteryPrice(k) > 0 && (worn != null && Array.IndexOf(worn, k) >= 0) == (own == 1) && (best.Price == 0 || MasteryPrice(k) < best.Price))
+                        best = new ClimbBuy(MasteryPrice(k), -1, k, true);
+            return best;
+        }
+
+        /// <summary>How many lights of the road are his, and how many there are.</summary>
+        public (int Lit, int All) Lights()
+        {
+            int n = 0;
+            for (int i = 0; i < ClimbTown.RoadLong; i++)
+            {
+                var (place, step) = ClimbTown.OnRoad(i);
+                int thing = ClimbTown.ThingOf(place);
+                if (thing >= 0 ? Hero[thing] >= step : Lit(place)) n++;
+            }
+            return (n, ClimbTown.RoadLong);
+        }
+
+        /// <summary>Pays for the next light and takes it. False when his ink does not reach.</summary>
+        public bool TakeLight(ClimbBuy buy) => buy.Price > 0 && buy.Price <= Ink &&
+            (buy.Mastery ? Master(buy.Mask) : buy.Mask >= 0 ? BuyMask(buy.Mask) : buy.Thing >= 0 ? HeroStep(buy.Thing) : LightPlace(buy.Place));
 
         /// <summary>Puts a card on the press, or takes it off again (-1). False without the printer or its plate.</summary>
         public bool PickPrint(int card)
@@ -220,6 +265,7 @@ namespace Drakepg.Rules
         /// <summary>The cheapest thing he can buy with his ink now (Price 0: nothing).</summary>
         public ClimbBuy Cheapest()
         {
+            if (ClimbTown.OneRoad) { var next = NextLight(); return next.Price <= Ink ? next : ClimbBuy.None; }
             var best = ClimbBuy.None;
             foreach (var b in ForInk()) if (b.Price <= Ink && (best.Price == 0 || b.Price < best.Price)) best = b;
             return best;
@@ -227,8 +273,9 @@ namespace Drakepg.Rules
 
         /// <summary>What the ink is best shown for after a climb: the cheapest dark place, else the cheapest step; `reach`:
         /// among what he can pay now, else among what he cannot yet.</summary>
-        public ClimbBuy Goal(bool reach)
+        public ClimbBuy Goal(bool reach, int[] worn = null)
         {
+            if (ClimbTown.OneRoad) { var next = NextLight(worn); return next.Price <= Ink == reach ? next : ClimbBuy.None; }
             var best = ClimbBuy.None;
             foreach (var b in ForInk())
             {
@@ -285,7 +332,7 @@ namespace Drakepg.Rules
             Earned += reward.Ink;
             if (climb.InRun)
                 foreach (var c in RowCards.ToFind)
-                    if (!Found(c) && RowCards.FeatDone(c, climb))
+                    if (MaskClimb.Deals(c) && !Found(c) && RowCards.FeatDone(c, climb))
                     {
                         (Cards ??= new List<int>()).Add((int)c);
                         (reward.Cards ??= new List<RowCard>()).Add(c);

@@ -45,6 +45,19 @@ namespace Drakepg.Rules
         };
         public static int[] NearOf(int place) => Near[place];
 
+        // One road of lights (2026-12-23, his "City also is just confusing"): the city sells one thing at a time, the first on
+        // this road he does not have yet. Each is a place and the step it takes there (a mask or a shop has one). New masks
+        // carry the road, the small steps fill the gaps; about one light a run. Behind it: the worn masks' mastery.
+        static readonly (int Place, int Step)[] Road =
+        {
+            (Clock, 1), (MaskClimb.Stone, 1), (Fortune, 1), (Well, 1), (MaskClimb.Shell, 1), (School, 1), (Mender, 1), (Printer, 1), (MaskClimb.Ram, 1),
+            (Clock, 2), (Well, 2), (Mender, 2), (MaskClimb.Fang, 1), (School, 2), (Clock, 3), (Well, 3), (Mender, 3), (School, 3)
+        };
+        public static int RoadLong => Road.Length;
+        public static (int Place, int Step) OnRoad(int i) => Road[i];
+        /// <summary>The city sells one thing at a time, along its road.</summary>
+        public static bool OneRoad => MaskClimb.Merged;
+
         // What a climb pays with each curse taken along, by what it costs a run (`dotnet bots.dll tolls`): frozen blocks lose
         // a tenth of the climbs, a short row a little less, a hidden block nothing to a bot, and hard doors even help.
         static readonly float[] TollPays = { 1.3f, 1.2f, 1.1f, 1.3f };

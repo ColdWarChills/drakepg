@@ -299,6 +299,15 @@ namespace Drakepg.Rules
             return false;
         }
 
+        /// <summary>What this monster's coming blow takes off the mask it goes for, as things stand (0: a ward or the row's
+        /// own guard takes it).</summary>
+        public int BlowOf(Foe e)
+        {
+            if (plans == null || e.Hp <= 0 || e.Small || e.Target < 0 || Wards[e.Target] > 0 || GuardAt >= 0) return 0;
+            int damage = SwingDamage(e);
+            return e.Rushing && !(e.Boss && Move == BossMove.Charge) ? damage * 3 / 2 : damage;
+        }
+
         int SwingDamage(Foe e)
         {
             if (unhurt) return 0;

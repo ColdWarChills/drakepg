@@ -355,6 +355,41 @@ public static class Bots
             }
             return;
         }
+        // nan 40: no place, height or wind-up of a monster ever stops being a number.
+        if (args.Length > 0 && args[0] == "nan")
+        {
+            int runs = args.Length > 1 ? int.Parse(args[1]) : 40, bad = 0;
+            System.Threading.Tasks.Parallel.For(1, runs + 1, seed =>
+            {
+                var rng = new Random(seed * 7919 + 17);
+                var setup = new ClimbSetup { Tier = 1, Worn = Setup?.Worn ?? new[] { 0, 1, 2 }, Depth = depth, Run = true };
+                for (int a2 = 0; a2 < 3; a2++)
+                {
+                    var c = new MaskClimb(seed * 31 + a2, setup);
+                    float next = 0;
+                    for (int i = 0; i < 40000 && c.State != MaskClimb.Phase.Won && c.State != MaskClimb.Phase.Lost; i++)
+                    {
+                        if (c.State == MaskClimb.Phase.Choosing) { c.Pick(rng.Next(c.Offer.Count)); continue; }
+                        if (c.State == MaskClimb.Phase.Waiting || c.Time >= next && c.Row.Count > 0) { c.Play(rng.Next(Math.Max(1, c.Row.Count))); next = c.Time + 1; }
+                        c.Advance(1 / 60f, false);
+                        foreach (var e in c.Pack)
+                            if (float.IsNaN(e.X + e.Height + e.Winding + e.Lift + e.Velocity + e.Recover + e.Stun + e.Chill))
+                            {
+                                Console.WriteLine($"seed {seed} climb {c.Tier} floor {c.Floor} wave {c.Wave} at {c.Time:0.00} s: monster {e.Source} small {e.Small} x {e.X} height {e.Height} winding {e.Winding} lift {e.Lift} velocity {e.Velocity} speed {e.Speed} mass {e.Mass} rushing {e.Rushing}");
+                                System.Threading.Interlocked.Increment(ref bad);
+                                i = 40000;
+                                break;
+                            }
+                        c.Events.Clear();
+                    }
+                    if (c.State != MaskClimb.Phase.Won) return;
+                    if (c.DealSpoils()) c.TakeSpoil(0);
+                    setup = c.After();
+                }
+            });
+            Console.WriteLine($"{runs} runs, {bad} with a bad number");
+            return;
+        }
         // honest 30: how true the hover is. For every cast: who it said falls and did not (within 2.5 s of the click), and hits that
         // landed on somebody it did not show.
         if (args.Length > 0 && args[0] == "honest")

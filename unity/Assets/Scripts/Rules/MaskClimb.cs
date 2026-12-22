@@ -351,6 +351,8 @@ namespace Drakepg.Rules
             Array.Clear(Wards, 0, Wards.Length);
             Streak = 0;
             StreakLeft = 0;
+            Rush = 0;
+            rushLeft = 0;
             Kills = spawned = left = 0;
             Pack.Clear();
             ClearSeats();
@@ -522,9 +524,11 @@ namespace Drakepg.Rules
                 if (Jumps && i < Math.Min(asked.Ways, count) && asked.Way[i].Count > 0) { SetWay(more, i); more.Only = more.Way[0]; }
             }
             CastRule(kind, size, first);
+            // Two masks fused: what the other one does beside its shot happens too.
+            if (IsFused(kind)) CastRule(PartnerOf(kind), size, first);
             if (first.Aim != null) first.Shove = 0;
             // Any other cast ends a Ram streak.
-            if (kind != Ram) { Streak = 0; StreakLeft = 0; }
+            if (kind != Ram && PartnerOf(kind) != Ram) { Streak = 0; StreakLeft = 0; }
             if (Has(effects, Storm)) CallBolts(size, road);
             // Frost is best in pairs in a setup climb: from L3 a pair or a triple stops the leader's swing.
             if (FrostStuns(kind, size, lead)) StunFoe(lead, FrostStun);

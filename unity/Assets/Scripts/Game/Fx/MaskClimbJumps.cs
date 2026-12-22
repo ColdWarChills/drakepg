@@ -338,6 +338,7 @@ namespace Drakepg
             l.style.fontSize = 21;
             bool gold = GoldPiece(Run.Row[first].Kind, n);
             l.style.backgroundColor = gold ? Design.Hex(0xffd257) : new Color(PaperCream.r, PaperCream.g, PaperCream.b, .97f);
+            l.style.color = gold ? Design.Hex(0x2a1506) : ClimbSkin.Words;
             return hitsShown[i] > 0 ? hitsShown[i].ToString() : "";
         }
 
@@ -362,7 +363,7 @@ namespace Drakepg
         void RanOn()
         {
             if (Run.Floor == floorNow) return;
-            bool ran = floorNow > 0 && Run.Floor == floorNow + 1 && overlay == null && Run.State == Phase.Fighting && Run.Time > .2f;
+            bool ran = floorNow > 0 && Run.Floor == floorNow + 1 && overlay == null && Run.State == Phase.Fighting;
             floorNow = Run.Floor;
             if (!ran) return;
             PlayLog.ClimbFloor(Run);
