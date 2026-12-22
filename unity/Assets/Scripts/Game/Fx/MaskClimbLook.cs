@@ -32,9 +32,10 @@ namespace Drakepg
             var at = stageRoom.position;
             stageRoom.localScale = Vector3.one;
             stageRoom.localPosition = Vector3.zero;
-            DarkStage(stageRoom, Run.Tier, floor);
+            light = DarkStage(stageRoom, Run.Tier, floor);
             stageRoom.localScale = scale;
             stageRoom.position = at;
+            if (arena != null && view != null) LayArena();
             ApplyPaper();
         }
 
@@ -43,6 +44,9 @@ namespace Drakepg
         Color DarkStage(Transform room, int tier, int floor)
         {
             stageRoom = room;
+            arena = null;
+            arenaGlow = null;
+            if (ArenaOf(tier, floor) is Arena place) return DrawArena(room, place);
             int spire = SpireOf(tier, floor);
             float raise = spire == 1 ? 153 : 83;
             var flight = Tower.FlightOf(spire);

@@ -59,7 +59,8 @@ namespace Drakepg
             Glow(root,Fx.Tex.Streak,ally ? -30 : -52,0,0xffffff,.8f,ally ? 70 : 120+16*s.Size,ally ? 5 : 7+s.Size,o+2);
             if (!ball)
             {
-                if (ally)
+                if (!ally && PaintedShot(root,s.Kind)) { }
+                else if (ally)
                 {
                     Piece(root,"crescent",0x9a6bff,0,0,.9f,1.3f,3);
                     Piece(root,"crescent_core",0xffffff,0,0,.9f,1.3f,4);
@@ -119,6 +120,31 @@ namespace Drakepg
                 }
             }
             return root;
+        }
+
+        static readonly Dictionary<string,Sprite> shotArt = new Dictionary<string,Sprite>();
+
+        /// <summary>The painted thing a mask throws (the painted places only), over the shot's white core; false = its cut-paper piece.</summary>
+        static bool PaintedShot(Transform root,int kind)
+        {
+            string key = kind == Bow ? "ui_climb_shot_ranger" : kind == Thorn ? "ui_climb_shot_thorn" : kind == Frost ? "ui_climb_shot_frost"
+                : kind == Stone ? "ui_climb_shot_stone" : kind == Shell ? "ui_climb_shot_shell" : null;
+            if (PaperLook || key == null) return false;
+            if (!shotArt.TryGetValue(key,out var sprite) || sprite == null)
+            {
+                var art = Art.Has(key) ? Art.Get(key) : null;
+                if (art == null) return false;
+                float wide = kind == Stone || kind == Shell ? 58 : 122;
+                sprite = Sprite.Create(art.texture,art.textureRect,new Vector2(.5f,.5f),art.textureRect.width/(wide/Design.PixelsPerUnit),0,SpriteMeshType.FullRect);
+                sprite.hideFlags = HideFlags.DontSave;
+                shotArt[key] = sprite;
+            }
+            var go = new GameObject(key);
+            go.transform.SetParent(root,false);
+            var r = go.AddComponent<SpriteRenderer>();
+            r.sprite = sprite;
+            r.sortingOrder = Fx.OrderFx+7;
+            return true;
         }
 
         bool BallInFlight()
@@ -336,7 +362,7 @@ namespace Drakepg
                 Glow(root,Fx.Tex.Streak,-110,0,0x48d2ff,.9f,260,20,Fx.OrderFx+1);
                 Glow(root,Fx.Tex.Streak,-70,0,0xffffff,.9f,150,6,Fx.OrderFx+2);
                 Glow(root,Fx.Tex.Soft,-6,0,0x62dcff,.75f,90,46,Fx.OrderFx);
-                Piece(root,"ranger_arrow",0xffffff,0,0,1.12f,1.12f,4);
+                if (!PaintedShot(root,Bow)) Piece(root,"ranger_arrow",0xffffff,0,0,1.12f,1.12f,4);
                 float land = floor-26;
                 root.position = Design.World(x,top);
                 Anim.Float(0,1,.17f,u =>

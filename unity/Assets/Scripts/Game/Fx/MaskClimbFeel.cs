@@ -349,13 +349,8 @@ namespace Drakepg
                 Color edge = turns ? ChargeColor(shownCharge,false) : gold ? Color.Lerp(Brass,Color.white,pulse) :
                     Color.Lerp(tint,Color.white,.15f);
                 // On paper the group is one cut piece already: no glow behind it.
-                if (!PaperLook)
-                {
-                    fuse.Set(edge,Color.clear,0);
-                    halo.Set(Color.clear,new Color(edge.r,edge.g,edge.b,.28f+.4f*pulse),6);
-                }
-                Show(fuse,!PaperLook);
-                Show(halo,!PaperLook);
+                Show(fuse,false);
+                Show(halo,false);
                 if (gold && rowClock >= twinkleAt)
                 {
                     twinkleAt = rowClock+.06f;

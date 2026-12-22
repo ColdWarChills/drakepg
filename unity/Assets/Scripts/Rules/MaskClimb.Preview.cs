@@ -122,6 +122,19 @@ namespace Drakepg.Rules
         /// </summary>
         public bool Preview(int index, CastPreview into)
         {
+            // Fang leading: the row as the click will pull it together, then back as it stands.
+            if (Lead != Fang || Reached(index, reached) < 2 || row[index].Ice > 0) return PreviewNow(index, into);
+            asIs.Clear();
+            asIs.AddRange(row);
+            bool ok = PreviewNow(Gather(index), into);
+            row.Clear();
+            row.AddRange(asIs);
+            return ok;
+        }
+        readonly System.Collections.Generic.List<Tile> asIs = new System.Collections.Generic.List<Tile>();
+
+        bool PreviewNow(int index, CastPreview into)
+        {
             into.Clear();
             if (!CanPlay || index < 0 || index >= row.Count) return false;
             int start = 0;

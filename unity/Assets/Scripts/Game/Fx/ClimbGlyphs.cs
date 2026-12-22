@@ -43,7 +43,15 @@ namespace Drakepg
             markColour.a = alpha;
             fill.a = alpha;
             rim.a = alpha;
-            var c = Ui.Rect(parent, x, y, w, h, fill, h * .32f, 1.5f, rim);
+            if (!ClimbSkin.Paper)
+            {
+                // The dark look: a small dark plate with the mask's colour in its mark and its edge.
+                markColour = ClimbSkin.Of(kind);
+                markColour.a = alpha;
+                rim = new Color(markColour.r, markColour.g, markColour.b, .55f * alpha);
+                fill = Design.Hex(0x0b0e15, .9f * alpha);
+            }
+            var c = Ui.Rect(parent, x, y, w, h, fill, ClimbSkin.Paper ? h * .32f : 3, ClimbSkin.Paper ? 1.5f : 1.2f, rim);
             c.pickingMode = UnityEngine.UIElements.PickingMode.Ignore;
             var mark = new UnityEngine.UIElements.VisualElement { pickingMode = UnityEngine.UIElements.PickingMode.Ignore };
             mark.style.position = UnityEngine.UIElements.Position.Absolute;

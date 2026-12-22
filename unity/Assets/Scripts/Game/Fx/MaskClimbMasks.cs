@@ -61,11 +61,11 @@ namespace Drakepg
                 m.Face = MaskPart(root,Fx.AlphaMaterial,order+2);
                 m.Flash = MaskPart(root,Fx.FillAdditiveMaterial,order+5);
                 // Its health under it, drawn like the monsters' bars, with a pale trail where a hit just landed.
-                m.Bar = Ui.Rect(bars,0,0,BarWidth,12,Design.Hex(0x10232b),5,1,Design.Hex(0xffefd0));
+                m.Bar = Ui.Rect(bars,0,0,BarWidth,PaperLook ? 12 : 10,Design.Hex(PaperLook ? 0x10232b : 0x0a0d13),PaperLook ? 5 : 2,1,PaperLook ? Design.Hex(0xffefd0) : Design.Hex(0x05070b,.9f));
                 m.Bar.usageHints = UsageHints.DynamicTransform;
-                m.Trail = Ui.Rect(m.Bar,2,2,BarWidth-6,6,Design.Hex(0xfff3dc),3);
+                m.Trail = Ui.Rect(m.Bar,2,2,BarWidth-6,PaperLook ? 6 : 4,Design.Hex(0xfff3dc),PaperLook ? 3 : 1);
                 // Green: the masks' own health, never confused with the monsters' red bars.
-                m.Life = Ui.Rect(m.Bar,2,2,BarWidth-6,6,Design.Hex(0x86e07c),3);
+                m.Life = Ui.Rect(m.Bar,2,2,BarWidth-6,PaperLook ? 6 : 4,Design.Hex(0x86e07c),PaperLook ? 3 : 1);
                 // A torn line down the face, shown only while the mask is broken: a pale tear with a dark crack inside.
                 var zig = new[] { new Vector2(-4,-50), new Vector2(7,-17), new Vector2(-9,11), new Vector2(5,46) };
                 for (int pass = 0; pass < 2; pass++)
@@ -262,7 +262,7 @@ namespace Drakepg
                 // Broken: a dull grey sticker, no glow.
                 var face = Color.Lerp(Color.white,new Color(.4f,.38f,.44f),m.Crack);
                 m.Face.color = new Color(face.r,face.g,face.b,m.Shown*(1-.2f*m.Crack));
-                m.Rim.color = Color.Lerp(Design.Hex(0xfff3dc),Design.Hex(0x5f5850),m.Crack)*new Color(1,1,1,m.Shown);
+                m.Rim.color = Color.Lerp(MaskRim,Design.Hex(0x5f5850),PaperLook ? m.Crack : 0)*new Color(1,1,1,m.Shown);
                 // On paper a flash is a press of colour, not light: added white turns a pale mask on cream into a
                 // blank, so the strike tints it with a deeper shade of its own colour and a hurt with a deep red.
                 var flashMat = PaperLook ? Fx.FillMaterial : Fx.FillAdditiveMaterial;
@@ -349,6 +349,9 @@ namespace Drakepg
         static readonly MaterialPropertyBlock edgeBlock = new MaterialPropertyBlock();
         readonly Dictionary<Figure, SpriteRenderer> edges = new Dictionary<Figure, SpriteRenderer>();
 
+        /// <summary>The edge round a mask: cream on paper; in the painted places a dark one, the picture carries its own light.</summary>
+        internal static Color MaskRim => PaperLook ? Design.Hex(0xfff3dc) : Design.Hex(0x06080d);
+
         void TraceEdge(Figure fig)
         {
             var body = fig != null ? fig.Body : null;
@@ -405,8 +408,8 @@ namespace Drakepg
             edgeBlock.SetFloat("_Width",width);
             edgeBlock.SetFloat("_Reach",0);
             edgeBlock.SetFloat("_Beat",0);
-            edgeBlock.SetColor("_FillColor",PaperLook ? Design.Hex(0xfff3dc) : Design.Hex(0xd9cdb4));
-            edgeBlock.SetColor("_RimColor",PaperLook ? Design.Hex(0x3a2412) : Design.Hex(0xfff3dc));
+            edgeBlock.SetColor("_FillColor",MaskRim);
+            edgeBlock.SetColor("_RimColor",PaperLook ? Design.Hex(0x3a2412) : Design.Hex(0x06080d));
             edgeBlock.SetTexture("_MainTex",tex);
             edgeBlock.SetFloat("_T",0);
             r.SetPropertyBlock(edgeBlock);

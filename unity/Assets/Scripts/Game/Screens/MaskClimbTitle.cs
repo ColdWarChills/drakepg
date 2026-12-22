@@ -12,12 +12,13 @@ namespace Drakepg
     /// and its town) brushed in on cream paper, the game's name large in ink, the ten masks drifting slowly round it, and
     /// Play (the masks room), Settings and Quit. In the editor (or a -dev build) a small test link clears the first minutes' marks.
     /// </summary>
-    public sealed class MaskClimbTitle : GameScreen
+    public sealed partial class MaskClimbTitle : GameScreen
     {
         /// <summary>The game's name, here only (a working title).</summary>
         public const string GameName = "Mask Climb";
 
-        static readonly Color Cream = Design.Hex(0xfff4dc), Graphite = new Color(.36f, .34f, .33f);
+        static Color Cream => ClimbSkin.Sheet;
+        static Color Graphite => ClimbSkin.Quiet;
         const float NameX = 470, NameY = 196;
 
         MaskClimbScreen.Inks ink;
@@ -35,6 +36,7 @@ namespace Drakepg
             ClimbMusic.Prepare();
             ink = MaskClimbScreen.InksOf(1);
             MakeSheet();
+            if (Painted) { MakePainted(); return; }
             // The masks first, so the name and the buttons stay on top of them.
             for (int k = 0; k < Drakepg.Rules.MaskClimb.Kinds; k++)
             {
@@ -67,7 +69,12 @@ namespace Drakepg
             y += goesOn ? 58 : 64;
             var quit = PaperUi.Button(Root, NameX, y, "Quit", Application.Quit, 210, 50, 22, ink.Accent, ink.Ink, false);
             quit.name = "title-quit";
-            // The test link only for the editor and a build started with -dev (ClimbDev).
+            TestLink();
+        }
+
+        /// <summary>The test link only for the editor and a build started with -dev (ClimbDev).</summary>
+        void TestLink()
+        {
             if (ClimbDev.On)
             {
                 // Clears the first minutes' marks, so the next climb 1 opens gentle again with every cue.
@@ -123,6 +130,14 @@ namespace Drakepg
             if (clock > .9f) row.Step(dt);
             // The name comes in as the paint does, then the masks one after another.
             float shown = Mathf.Clamp01((clock - .45f) / .6f);
+            if (Painted) StepPainted(shown);
+            else StepPaper(shown);
+            if (!InputEnabled) return;
+            Keys();
+        }
+
+        void StepPaper(float shown)
+        {
             name.style.opacity = shown;
             // Moved by top and left: the translate is the text's centring.
             name.style.top = NameY + 8 * (1 - shown) + 3 * Mathf.Sin(clock * .7f);
@@ -140,7 +155,10 @@ namespace Drakepg
                 m.style.scale = new Scale(Vector3.one * (.9f + .16f * (Mathf.Sin(a) * .5f + .5f)));
                 m.style.opacity = Mathf.Clamp01((clock - 1.0f - .08f * k) / .5f);
             }
-            if (!InputEnabled) return;
+        }
+
+        void Keys()
+        {
             var keys = Keyboard.current;
             if (settingsPanel != null)
             {
@@ -181,6 +199,7 @@ namespace Drakepg
             place.sortingLayerID = SortingLayer.NameToID("Stage");
             place.sortingOrder = -32000;
             place.transform.position = Design.World(640, 360, 5);
+            if (Painted) { MakeGate(stage); return; }
             MaskClimbRoom.StartPlace();
             if (paperMat == null)
             {
@@ -276,6 +295,7 @@ namespace Drakepg
 
         void StepSheet(float dt)
         {
+            if (Painted) { brushed = true; return; }
             if (paperMat == null || paint == null) return;
             if (place.sprite == null)
             {

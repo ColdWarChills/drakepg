@@ -12,7 +12,10 @@ namespace Drakepg
         public static readonly long[] Darks = { 0x0f4a63, 0x932f32, 0x503472, 0x2c5a22, 0x6e5210, 0x4f5f70, 0x5a4a38, 0x1a5a4a, 0x7a2a14, 0x23385a };
         public static readonly string[] Names = Drakepg.Rules.ClimbBook.MaskNames;
         int kind;
-        bool painted;
+        bool painted, onBlock;
+        /// <summary>The face on a block of the row: where the block carries its own painting there is nothing more to draw.</summary>
+        public bool OnBlock { set { if (onBlock != value) { onBlock = value; Picture(); } } }
+        bool Hidden => onBlock && PaperPiece.Painted(kind);
         public int Kind
         {
             get => kind;
@@ -36,13 +39,13 @@ namespace Drakepg
         {
             var art = MaskClimbScreen.MaskPainted(kind) ? Art.Get(MaskClimbScreen.MaskArtKeys[kind]) : null;
             painted = art != null;
-            style.backgroundImage = painted ? new StyleBackground(art) : new StyleBackground(StyleKeyword.None);
+            style.backgroundImage = painted && !Hidden ? new StyleBackground(art) : new StyleBackground(StyleKeyword.None);
             MarkDirtyRepaint();
         }
 
         void Draw(MeshGenerationContext ctx)
         {
-            if (painted) return;
+            if (painted || Hidden) return;
             var p = ctx.painter2D;
             float k = contentRect.width / 100;
             Shapes(kind, (ink, side, xy) =>

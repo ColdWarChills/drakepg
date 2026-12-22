@@ -21,6 +21,7 @@ namespace Drakepg
         readonly PaperPiece[] pieces = new PaperPiece[Slots];
         readonly ClimbMask[] faces = new ClimbMask[Slots];
         ClimbBox pauseBox;
+        readonly Label[] slotKeys = new Label[Slots];
 
         static readonly Color Graphite = new Color(.36f, .34f, .33f);
 
@@ -39,6 +40,10 @@ namespace Drakepg
                 faces[i] = new ClimbMask(tile, 43.5f, 57, 64, 0);
                 // Under the gift marks and the length.
                 faces[i].PlaceBehind(badge[i]);
+                // Its key, small under its place (1 to 9 cast the block there, as a click does).
+                var key = slotKeys[i] = Ui.Text(tray, 182.5f + Pitch * i, 164, (i + 1).ToString(), 12, ClimbSkin.Quiet, true, .5f, .5f);
+                key.pickingMode = PickingMode.Ignore;
+                key.style.opacity = .75f;
             }
             pausePaper = Ui.Rect(Root, 1213, 17, 50, 46, Color.clear);
             pausePaper.name = "climb-pause";
@@ -53,46 +58,46 @@ namespace Drakepg
         void ApplyHud()
         {
             if (paperStrip == null) return;
+            // Both looks play with the same pieces (2026-12-22): cut paper on a cream strip, or lit blocks in a dark rack.
             bool on = PaperLook;
             var tone = Tone;
-            tray.style.backgroundColor = on ? Color.clear : Design.Hex(0x0a0d14, .98f);
-            Show(paperStrip, on);
-            foreach (var w in wells) Show(w, !on);
-            Show(nextCard, !on);
-            Show(nextFrame, !on);
-            Show(nextPiece, on);
-            Show(nextFace, on);
-            nextWord.style.color = on ? tone.Ink : Muted;
-            draw.style.backgroundColor = on ? tone.Accent : Brass;
+            tray.style.backgroundColor = Color.clear;
+            paperStrip.MarkDirtyRepaint();
+            foreach (var w in wells) Show(w, false);
+            Show(nextCard, false);
+            Show(nextFrame, false);
+            nextWord.style.color = on ? tone.Ink : ClimbSkin.Quiet;
+            draw.style.backgroundColor = tone.Accent;
+            nextFace.OnBlock = !on;
             for (int i = 0; i < Slots; i++)
             {
-                Show(cards[i], !on);
-                Show(pieces[i], on);
-                Show(faces[i], on);
-                tiles[i].style.overflow = on ? Overflow.Visible : Overflow.Hidden;
-                lengths[i].style.color = on ? tone.Ink : Cream;
-                lengths[i].style.unityTextOutlineColor = on ? PaperCream : Color.black;
-                // On paper the count sits on its own small cream plate above its piece, clear of the piece's gold rim
-                // (2026-12-21); in the dark bar, in the corner.
-                lengths[i].style.left = on ? 43.5f : 68;
-                lengths[i].style.top = on ? -13 : 14;
-                lengths[i].style.fontSize = on ? 16 : 19;
-                lengths[i].style.backgroundColor = on ? new Color(PaperCream.r, PaperCream.g, PaperCream.b, .96f) : Color.clear;
-                float pad = on ? 4 : 0;
-                lengths[i].style.paddingLeft = lengths[i].style.paddingRight = pad;
+                Show(cards[i], false);
+                tiles[i].style.overflow = Overflow.Visible;
+                faces[i].OnBlock = !on;
+                Show(slotKeys[i], !on);
+                lengths[i].style.color = tone.Ink;
+                lengths[i].style.unityTextOutlineColor = PaperCream;
+                // The count sits on its own small plate above its piece, clear of the piece's gold rim (2026-12-21).
+                lengths[i].style.left = 43.5f;
+                lengths[i].style.top = -13;
+                lengths[i].style.fontSize = 16;
+                lengths[i].style.backgroundColor = new Color(PaperCream.r, PaperCream.g, PaperCream.b, .96f);
+                lengths[i].style.paddingLeft = lengths[i].style.paddingRight = 4;
                 lengths[i].style.borderTopLeftRadius = lengths[i].style.borderTopRightRadius =
-                    lengths[i].style.borderBottomLeftRadius = lengths[i].style.borderBottomRightRadius = on ? 6 : 0;
-                Ui.Border(lengths[i], on ? 1.2f : 0, on ? new Color(tone.Ink.r, tone.Ink.g, tone.Ink.b, .55f) : Color.clear);
-                if (on) { Show(fuses[i], false); Show(halos[i], false); }
+                    lengths[i].style.borderBottomLeftRadius = lengths[i].style.borderBottomRightRadius = on ? 6 : 3;
+                Ui.Border(lengths[i], 1.2f, new Color(tone.Ink.r, tone.Ink.g, tone.Ink.b, .55f));
+                pieces[i].MarkDirtyRepaint();
+                Show(fuses[i], false);
+                Show(halos[i], false);
             }
+            nextPiece.MarkDirtyRepaint();
             ClimbStar.Paper = on;
             // The corner.
             slowBox.style.backgroundColor = Color.clear;
             slowMouse.style.unityBackgroundImageTintColor = on ? tone.Ink : Muted;
             slowTrack.style.backgroundColor = on ? new Color(tone.Ink.r, tone.Ink.g, tone.Ink.b, .2f) : Design.Hex(0x1d3236);
             focus.style.backgroundColor = on ? Design.Hex(0x3f78a8) : Design.Hex(0x69dbdf);
-            Show(pauseOld, !on);
-            Show(pausePaper, on);
+            Show(pauseOld, false);
             pauseBox.Set(new Color(PaperCream.r, PaperCream.g, PaperCream.b, .92f), tone.Ink, 2);
             MarkViewButtons();
             MarkPaperButton();
@@ -105,16 +110,9 @@ namespace Drakepg
         void MarkSmall(VisualElement b, bool on)
         {
             var label = b.Q<Label>();
-            if (PaperLook)
-            {
-                b.style.backgroundColor = on ? Tone.Accent : new Color(PaperCream.r, PaperCream.g, PaperCream.b, .85f);
-                Ui.Border(b, on ? 1.5f : 1, on ? Tone.Ink : new Color(Tone.Ink.r, Tone.Ink.g, Tone.Ink.b, .45f));
-                if (label != null) label.style.color = on ? PaperCream : Tone.Ink;
-                return;
-            }
-            b.style.backgroundColor = on ? Design.Hex(0x3a2e18, .95f) : Design.Hex(0x080b12, .66f);
-            Ui.Border(b, on ? 2 : 1, on ? Brass : Design.Hex(0x4a5260));
-            if (label != null) label.style.color = Cream;
+            b.style.backgroundColor = on ? Tone.Accent : new Color(PaperCream.r, PaperCream.g, PaperCream.b, .85f);
+            Ui.Border(b, on ? 1.5f : 1, on ? Tone.Ink : new Color(Tone.Ink.r, Tone.Ink.g, Tone.Ink.b, .45f));
+            if (label != null) label.style.color = on ? PaperCream : Tone.Ink;
         }
 
         /// <summary>One block in the look: its group's piece (caps where the group ends), its face, its state.</summary>
@@ -137,30 +135,28 @@ namespace Drakepg
             ghost.style.backgroundColor = Color.clear;
             Ui.Border(ghost, 0, Color.clear);
             new PaperPiece(ghost, 0, 0, 87, 114, kind);
-            new ClimbMask(ghost, 43.5f, 57, 64, kind);
+            new ClimbMask(ghost, 43.5f, 57, 64, kind) { OnBlock = !PaperLook };
         }
 
         // --- Overlays (pause, the upgrade cards, the end) ---
 
         VisualElement Veil(Color dark)
         {
-            var c = PaperLook ? new Color(PaperCream.r, PaperCream.g, PaperCream.b, dark.a) : dark;
+            var c = PaperLook ? new Color(PaperCream.r, PaperCream.g, PaperCream.b, dark.a) : new Color(.028f, .037f, .058f, Mathf.Min(dark.a, .86f));
             return Ui.Rect(Root, 0, 0, 1280, 720, c, blocksClicks: true);
         }
 
-        /// <summary>The dark screens' word colours on paper: cream words in the climb's ink, gold in its accent.</summary>
+        /// <summary>The dark screens' word colours in the look: cream words in the climb's ink, gold in its accent.</summary>
         Color Word(Color c)
         {
-            if (!PaperLook) return c;
             if (c == Cream) return Tone.Ink;
             if (c == Brass) return Tone.Accent;
-            if (c == Muted) return Color.Lerp(Tone.Ink, Graphite, .45f);
+            if (c == Muted) return PaperLook ? Color.Lerp(Tone.Ink, Graphite, .45f) : ClimbSkin.Quiet;
             return c;
         }
 
         VisualElement Button(VisualElement parent, float x, float y, string text, Action action, float w = 200, float h = 56, float size = 22)
         {
-            if (!PaperLook) return new UiButton(parent, x, y, text, action, w, h, size);
             return PaperUi.Button(parent, x, y, text, action, w, h, size, Tone.Accent, Tone.Ink);
         }
 
@@ -170,9 +166,10 @@ namespace Drakepg
             var card = Ui.Rect(parent, x, y, w, h, Color.clear);
             var box = new ClimbBox(card, 0, 0, w, h, 14);
             var fill = new Color(PaperCream.r, PaperCream.g, PaperCream.b, .97f);
-            box.Set(fill, PaperPiece.Fill(kind), 3);
-            card.RegisterCallback<PointerEnterEvent>(_ => box.Set(Color.Lerp(fill, PaperPiece.Fill(kind), .14f), PaperPiece.Rim(kind), 3.5f));
-            card.RegisterCallback<PointerLeaveEvent>(_ => box.Set(fill, PaperPiece.Fill(kind), 3));
+            var line = PaperLook ? PaperPiece.Fill(kind) : Color.Lerp(ClimbSkin.Of(kind), Color.black, .3f);
+            box.Set(fill, line, 3);
+            card.RegisterCallback<PointerEnterEvent>(_ => box.Set(Color.Lerp(fill, PaperPiece.Fill(kind), .14f), ClimbSkin.Edge(kind), 3.5f));
+            card.RegisterCallback<PointerLeaveEvent>(_ => box.Set(fill, line, 3));
             return card;
         }
 
@@ -200,7 +197,7 @@ namespace Drakepg
             {
                 var tile = Ui.Rect(strip, 28 + 104 * k, 23, 87, 114, Color.clear);
                 new PaperPiece(tile, 0, 0, 87, 114, k);
-                new ClimbMask(tile, 43.5f, 57, 64, k);
+                new ClimbMask(tile, 43.5f, 57, 64, k) { OnBlock = !PaperLook };
             }
             return strip;
         }
@@ -209,7 +206,7 @@ namespace Drakepg
     /// <summary>Paper buttons: cream with an ink rim, or filled in an accent; a darker shade under the pointer.</summary>
     internal static class PaperUi
     {
-        public static readonly Color Cream = Design.Hex(0xfff4dc);
+        public static Color Cream => ClimbSkin.Sheet;
 
         public static VisualElement Button(VisualElement parent, float cx, float cy, string text, Action action, float w, float h, float size,
             Color accent, Color ink, bool filled = true)
@@ -218,11 +215,15 @@ namespace Drakepg
             b.pickingMode = PickingMode.Position;
             var box = new ClimbBox(b, 0, 0, w, h, Mathf.Min(12, h * .25f));
             var fill = filled ? accent : new Color(Cream.r, Cream.g, Cream.b, .9f);
-            box.Set(fill, ink, 2);
-            var word = Ui.Text(b, w * .5f, h * .5f, text, size, filled ? Cream : ink, false, .5f, .5f);
+            bool paper = ClimbSkin.Paper;
+            // Glass: a filled one shines a little at its edge, a plain one has a quiet line; under the pointer both light up.
+            Color rest = paper ? ink : filled ? Color.Lerp(accent, Color.white, .35f) : new Color(ink.r, ink.g, ink.b, .34f), lit = paper ? ink : filled ? Color.white : accent;
+            Color over = paper ? Color.Lerp(fill, filled ? Color.black : accent, filled ? .18f : .2f) : Color.Lerp(fill, filled ? Color.white : accent, filled ? .22f : .2f);
+            box.Set(fill, rest, paper ? 2 : 1.4f);
+            var word = Ui.Text(b, w * .5f, h * .5f, text, size, filled ? ClimbSkin.On(accent) : ink, false, .5f, .5f);
             Fonts.Title(word);
-            b.RegisterCallback<PointerEnterEvent>(_ => box.Set(Color.Lerp(fill, filled ? Color.black : accent, filled ? .18f : .2f), ink, 2.5f));
-            b.RegisterCallback<PointerLeaveEvent>(_ => box.Set(fill, ink, 2));
+            b.RegisterCallback<PointerEnterEvent>(_ => box.Set(over, lit, paper ? 2.5f : 2));
+            b.RegisterCallback<PointerLeaveEvent>(_ => box.Set(fill, rest, paper ? 2 : 1.4f));
             b.RegisterCallback<PointerDownEvent>(e =>
             {
                 if (e.button != 0) return;
@@ -248,8 +249,35 @@ namespace Drakepg
 
         static float Edge(float x) => 7 + 2.2f * Mathf.Sin(x * .021f) + 1.3f * Mathf.Sin(x * .067f + 1.3f) + .7f * Mathf.Sin(x * .19f + .4f);
 
+        /// <summary>The dark rack (2026-12-22): the ground falls away under the fight, nine places cut into a glass bar.</summary>
+        static void Rack(MeshGenerationContext ctx)
+        {
+            Color none = new Color(.02f, .027f, .043f, 0), mid = new Color(.02f, .027f, .043f, .78f), foot = new Color(.02f, .027f, .043f, .95f);
+            ClimbSkin.Quad(ctx, new Rect(-4, -46, 1288, 90), none, none, mid, mid);
+            ClimbSkin.Quad(ctx, new Rect(-4, 44, 1288, 140), mid, mid, foot, foot);
+            var p = ctx.painter2D;
+            void Pane(Rect r, float c, Color top, Color low, Color line, float width)
+            {
+                var pts = ClimbSkin.Round(r, c, out int n);
+                ClimbSkin.Shade(ctx, pts, n, top, low, r.yMin, r.yMax);
+                p.strokeColor = line;
+                p.lineWidth = width;
+                p.lineJoin = LineJoin.Round;
+                p.BeginPath();
+                p.MoveTo(pts[0]);
+                for (int i = 1; i < n; i++) p.LineTo(pts[i]);
+                p.ClosePath();
+                p.Stroke();
+            }
+            Color edge = new Color(.96f, .86f, .66f, .3f), well = new Color(.96f, .86f, .66f, .1f);
+            Pane(new Rect(130, 17, 9 * 93 + 10, 130), 5, Design.Hex(0x1a202d, .92f), Design.Hex(0x0b0e16, .96f), edge, 1.4f);
+            for (int i = 0; i < 9; i++) Pane(new Rect(140 + 93 * i, 26, 85, 112), 4, Design.Hex(0x05070b, .9f), Design.Hex(0x0d1119, .9f), well, 1);
+            Pane(new Rect(39, 35, 70, 88), 5, Design.Hex(0x1a202d, .92f), Design.Hex(0x0b0e16, .96f), edge, 1.4f);
+        }
+
         void Draw(MeshGenerationContext ctx)
         {
+            if (!ClimbSkin.Paper) { Rack(ctx); return; }
             var p = ctx.painter2D;
             p.fillColor = Design.Hex(0xf0dfba);
             p.BeginPath();
@@ -419,10 +447,102 @@ namespace Drakepg
             }
         }
 
+        // --- The lit block (2026-12-22): the mask's own painting in a cut steel frame of its colour ---
+
+        /// <summary>Each mask's block painting (scripts/climb_art.py, "blocks").</summary>
+        public static string Key(int k) => "ui_" + MaskClimbScreen.MaskArtKeys[Mathf.Clamp(k, 0, Fills.Length - 1)].Replace("climb_mask_", "block_");
+        public static bool Painted(int k) => !ClimbSkin.Paper && Art.Has(Key(k));
+
+        static readonly Vector2[] cut = new Vector2[8];
+
+        void Lit(MeshGenerationContext ctx)
+        {
+            float w = contentRect.width, h = contentRect.height, u = w / 87f, c = 9 * u, b = 3.2f * u;
+            int n = 0;
+            if (capL) { cut[n++] = new Vector2(0, c); cut[n++] = new Vector2(c, 0); } else cut[n++] = new Vector2(-b, 0);
+            if (capR) { cut[n++] = new Vector2(w - c, 0); cut[n++] = new Vector2(w, c); } else cut[n++] = new Vector2(w + b, 0);
+            if (capR) { cut[n++] = new Vector2(w, h - c); cut[n++] = new Vector2(w - c, h); } else cut[n++] = new Vector2(w + b, h);
+            if (capL) { cut[n++] = new Vector2(c, h); cut[n++] = new Vector2(0, h - c); } else cut[n++] = new Vector2(-b, h);
+            var p = ctx.painter2D;
+            p.lineJoin = LineJoin.Miter;
+            p.lineCap = LineCap.Butt;
+            // Its edge, `i` px in from the outside; an open side has none.
+            void Edge(Color colour, float width, float i)
+            {
+                p.strokeColor = colour;
+                p.lineWidth = width * u;
+                i *= u;
+                float l = capL ? i : -b, r = capR ? w - i : w + b, t = i, f = h - i, d = c - i * .42f;
+                p.BeginPath();
+                if (capL && capR)
+                {
+                    p.MoveTo(new Vector2(l + d, t)); p.LineTo(new Vector2(r - d, t)); p.LineTo(new Vector2(r, t + d)); p.LineTo(new Vector2(r, f - d));
+                    p.LineTo(new Vector2(r - d, f)); p.LineTo(new Vector2(l + d, f)); p.LineTo(new Vector2(l, f - d)); p.LineTo(new Vector2(l, t + d));
+                    p.ClosePath();
+                }
+                else if (capL)
+                {
+                    p.MoveTo(new Vector2(r, t)); p.LineTo(new Vector2(l + d, t)); p.LineTo(new Vector2(l, t + d)); p.LineTo(new Vector2(l, f - d));
+                    p.LineTo(new Vector2(l + d, f)); p.LineTo(new Vector2(r, f));
+                }
+                else if (capR)
+                {
+                    p.MoveTo(new Vector2(l, t)); p.LineTo(new Vector2(r - d, t)); p.LineTo(new Vector2(r, t + d)); p.LineTo(new Vector2(r, f - d));
+                    p.LineTo(new Vector2(r - d, f)); p.LineTo(new Vector2(l, f));
+                }
+                else { p.MoveTo(new Vector2(l, t)); p.LineTo(new Vector2(r, t)); p.MoveTo(new Vector2(l, f)); p.LineTo(new Vector2(r, f)); }
+                p.Stroke();
+            }
+            var own = Color.Lerp(Fill(kind), Color.white, kind == 9 || kind == 8 || kind == 7 ? .3f : .12f);
+            bool lit = ink || rim > 3;
+            var line = band.a > 0 ? band : best ? BestGold : ink && rim > 5 ? BestGold : lit ? Color.Lerp(own, Color.white, .75f) : own;
+            // Light round a piece that is ready: soft steps outward, no hard ring.
+            if (band.a > 0 || best || ink && rim > 5)
+                for (int i = 0; i < 4; i++) Edge(new Color(line.r, line.g, line.b, .13f), 5 + 4 * i, -1);
+            var art = Art.Get(Key(kind));
+            if (art != null)
+            {
+                var tex = art.texture;
+                var from = art.textureRect;
+                float shade = lit || best ? 1 : .9f;
+                var mesh = ctx.Allocate(n + 1, n * 3, tex);
+                var region = mesh.uvRegion;
+                void Put(Vector2 v)
+                {
+                    // Drawn a little inside its edges, so an open side runs on without a line.
+                    float x = .5f + (v.x / w - .5f) * .91f, y = .5f + (.5f - v.y / h) * .95f;
+                    var uv = new Vector2((from.x + x * from.width) / tex.width, (from.y + y * from.height) / tex.height);
+                    float dark = shade * Mathf.Lerp(1, .82f, Mathf.InverseLerp(h * .55f, h, v.y));
+                    mesh.SetNextVertex(new Vertex { position = new Vector3(v.x, v.y, Vertex.nearZ), uv = region.min + Vector2.Scale(uv, region.size),
+                        tint = new Color(dark, dark, dark, 1) });
+                }
+                Put(new Vector2(w * .5f, h * .5f));
+                for (int i = 0; i < n; i++) Put(cut[i]);
+                for (int i = 0; i < n; i++) { mesh.SetNextIndex(0); mesh.SetNextIndex((ushort)(1 + i)); mesh.SetNextIndex((ushort)(1 + (i + 1) % n)); }
+            }
+            else ClimbSkin.Shade(ctx, cut, n, Color.Lerp(Fill(kind), Color.white, lit ? .25f : .12f), Color.Lerp(Fill(kind), Color.black, .55f), 0, h);
+            // A seam where the next block of the same mask joins: one piece, still countable.
+            if (!capR)
+            {
+                p.strokeColor = new Color(0, 0, 0, .5f);
+                p.lineWidth = 1.2f * u;
+                p.BeginPath(); p.MoveTo(new Vector2(w + b, 3 * u)); p.LineTo(new Vector2(w + b, h - 3 * u)); p.Stroke();
+            }
+            Edge(Design.Hex(0x06080c), 4.4f, 1.2f);
+            Edge(line, band.a > 0 ? 4 : best || ink && rim > 5 ? 3 : lit ? 2.6f : 1.8f, 1.6f);
+            // The light catching the frame's upper edge.
+            p.strokeColor = new Color(1, 1, 1, lit || best ? .6f : .34f);
+            p.lineWidth = u;
+            p.BeginPath();
+            p.MoveTo(new Vector2(capL ? c : -b, 3.6f * u)); p.LineTo(new Vector2(capR ? w - c : w + b, 3.6f * u));
+            p.Stroke();
+        }
+
         void Draw(MeshGenerationContext ctx)
         {
             var box = contentRect;
             if (box.width <= 0) return;
+            if (!ClimbSkin.Paper) { Lit(ctx); return; }
             var p = ctx.painter2D;
             float k = box.width / 100, H = box.height / k;
             Vector2 P(Vector2 v) => v * k;

@@ -15,7 +15,7 @@ namespace Drakepg
 
         internal static Inks InksOf(int tier)
         {
-            var t = Tones[Mathf.Clamp(tier, 1, 3) - 1];
+            var t = ToneOf(tier);
             return new Inks { Dark = t.Dark, Low = t.Low, High = t.High, Pale = t.Pale, Ink = t.Ink, Accent = t.Accent };
         }
 

@@ -21,8 +21,8 @@ public static class Bots
     static float pace = .6f;
     // depth=3 on the command line: whole runs begin that deep.
     static int depth = 1;
-    static ClimbRunBot.Runs InParts(ClimbRunBot.Hand hand, int runs, int acts, int card) =>
-        Enumerable.Range(0, (runs + 24) / 25).AsParallel().Select(i => ClimbRunBot.PlayRuns(hand, new[] { 0, 1, 2 }, Math.Min(25, runs - 25 * i), acts, pace, force: card, depth: depth, from: 1 + 25 * i))
+    static ClimbRunBot.Runs InParts(ClimbRunBot.Hand hand, int runs, int acts, int card, int[] worn = null, int lead = -1) =>
+        Enumerable.Range(0, (runs + 24) / 25).AsParallel().Select(i => ClimbRunBot.PlayRuns(hand, worn ?? new[] { 0, 1, 2 }, Math.Min(25, runs - 25 * i), acts, pace, force: card, depth: depth, from: 1 + 25 * i, lead: lead))
             .ToArray().Aggregate((a, b) => a.With(b));
 
     static void SetRule(string text)
@@ -250,6 +250,41 @@ public static class Bots
             int runs = nums.Length > 0 ? nums[0] : 160, acts = nums.Length > 1 ? nums[1] : 6;
             foreach (var h in new[] { ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Masher, ClimbRunBot.Hand.Lights, ClimbRunBot.Hand.Holder, ClimbRunBot.Hand.Planner })
                 Console.Write($"{h}\n{InParts(h, runs, acts, -1)}");
+            return;
+        }
+        if (args.Length > 0 && args[0] == "leads")
+        {
+            // `leads [runs] [from] [to]`: each mask leading against the same three with no leader, for three hands (four acts).
+            foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
+            var nums = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).ToArray();
+            int runs = nums.Length > 0 ? nums[0] : 50, lo = nums.Length > 1 ? nums[1] : 0, hi = nums.Length > 2 ? nums[2] : MaskClimb.Kinds;
+            for (int k = lo; k < hi; k++)
+            {
+                var w = k < 3 ? new[] { 0, 1, 2 } : new[] { k, 0, 1 };
+                if (k == 6 || k == 7) w = new[] { k, 0, 1 };
+                string One(ClimbRunBot.Hand h)
+                {
+                    var none = InParts(h, runs, 7, -1, w);
+                    var with = InParts(h, runs, 7, -1, w, k);
+                    return $"{h}: acts {none.Acts / runs:0.00} -> {with.Acts / runs:0.00}, climb 1 {100 * none.Won[0] / runs}% -> {100 * with.Won[0] / runs}%, health {100 * none.Health[0] / Math.Max(1, none.Won[0]):0} -> {100 * with.Health[0] / Math.Max(1, with.Won[0]):0}, {none.Seconds[0] / runs:0} -> {with.Seconds[0] / runs:0} s";
+                }
+                Console.WriteLine($"{ClimbLeads.Names[k],-12} {One(ClimbRunBot.Hand.Any)}\n{"",13}{One(ClimbRunBot.Hand.Holder)}\n{"",13}{One(ClimbRunBot.Hand.Planner)}");
+            }
+            return;
+        }
+        if (args.Length > 0 && args[0] == "ways")
+        {
+            // `ways [players] [hours]`: the minute each way to lead is earned, by mask and by order (medians), and the deeds a climb.
+            var nums = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).ToArray();
+            int players = nums.Length > 0 ? nums[0] : 24, hours = nums.Length > 1 ? nums[1] : 6;
+            foreach (var h in new[] { ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Holder })
+            {
+                var deeds = new double[MaskClimb.Kinds, 2];
+                var all = Enumerable.Range(1, players).AsParallel().Select(i => ClimbRunBot.Earned(h, i, hours, pace, deeds)).ToArray();
+                string Mid(IEnumerable<double> x) { var v = x.Select(a => a < 0 ? 9999 : a).OrderBy(a => a).ToArray(); double m = v[v.Length / 2]; return m > 9000 ? "-" : $"{m:0}"; }
+                Console.WriteLine($"{h}: in order, minutes {string.Join(" ", Enumerable.Range(0, MaskClimb.Kinds).Select(n => Mid(all.Select(a => a.Select(x => x < 0 ? 9999 : x).OrderBy(x => x).ElementAt(n)))))}");
+                for (int k = 0; k < MaskClimb.Kinds; k++) Console.WriteLine($"   {ClimbBook.MaskNames[k],-12} {Mid(all.Select(a => a[k])),4} min, {deeds[k, 0] / Math.Max(1, deeds[k, 1]):0.0} a climb of {ClimbLeads.DeedAt[k]}");
+            }
             return;
         }
         if (args.Length > 0 && args[0] == "find")

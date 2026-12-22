@@ -40,6 +40,8 @@ namespace Drakepg
             Vsync = PlayerPrefs.GetInt(VsyncKey, 0) == 1;
             AudioListener.volume = Volume / 100f;
             QualitySettings.vSyncCount = Vsync ? 1 : 0;
+            // A first start fills the screen (borderless), unless a start option says otherwise.
+            if (!Application.isEditor && !PlayerPrefs.HasKey(WindowKey) && !Array.Exists(Environment.GetCommandLineArgs(), a => a.StartsWith("-screen-") || a == "-batchmode")) SetFullScreen();
         }
 
         static void Ensure() { if (!loaded) Load(); }
@@ -148,7 +150,8 @@ namespace Drakepg
     /// </summary>
     public sealed class ClimbSettingsPanel : VisualElement
     {
-        static readonly Color Cream = Design.Hex(0xfff4dc), Graphite = new Color(.36f, .34f, .33f);
+        static Color Cream => ClimbSkin.Sheet;
+        static Color Graphite => ClimbSkin.Quiet;
         const float X = 230, Y = 96, W = 820, H = 540;
 
         readonly Color ink, accent;
@@ -238,7 +241,7 @@ namespace Drakepg
             float y = 160;
             foreach (var (key, what) in new[]
             {
-                ("Click a block", "cast it"),
+                ("Click a block, or 1 to 9", "cast it"),
                 ("Hold right mouse", "slow time"),
                 ("1  2  3", "pick an upgrade card"),
                 ("Esc", "pause"),
@@ -266,7 +269,7 @@ namespace Drakepg
             var box = new ClimbBox(b, 0, 0, w, h, 9);
             var fill = on ? accent : new Color(Cream.r, Cream.g, Cream.b, .9f);
             box.Set(fill, on ? ink : new Color(ink.r, ink.g, ink.b, .55f), on ? 2 : 1.5f);
-            var word = Ui.Text(b, w * .5f, h * .5f, text, size, on ? Cream : ink, false, .5f, .5f);
+            var word = Ui.Text(b, w * .5f, h * .5f, text, size, on ? ClimbSkin.On(accent) : ink, false, .5f, .5f);
             Fonts.Title(word);
             if (!on)
             {

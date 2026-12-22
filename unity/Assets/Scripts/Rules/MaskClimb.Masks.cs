@@ -26,6 +26,7 @@ namespace Drakepg.Rules
             if (Has(effects, Thorn)) e.Thorns = Math.Min(ThornCap, e.Thorns + (size == 3 ? (Sig(Thorn) ? 6 : 4) : size));
             if (Has(effects, Frost))
             {
+                if (e.Chill <= 0) Deed(Frost);
                 e.Chill = Math.Max(e.Chill, ChillTime);
             }
         }
@@ -41,6 +42,7 @@ namespace Drakepg.Rules
         {
             int damage = e.Thorns * ThornHit;
             e.Thorns = 0;
+            Deed(Thorn);
             Hit(e, damage, Effect.Burst);
             if (Levels[Thorn] >= 3) BurstBehind(i + 1, damage);
         }
@@ -66,6 +68,7 @@ namespace Drakepg.Rules
             {
                 int damage = e.Thorns * ThornHit;
                 e.Thorns = 0;
+                Deed(Thorn);
                 // Amount 0 marks where the thorns came from; the hit on the monster behind follows.
                 Events.Add((Effect.Burst, e, 0));
                 spread |= BurstBehind(i, damage);
@@ -102,6 +105,7 @@ namespace Drakepg.Rules
         void BoltAt(Foe e)
         {
             int j = Pack.IndexOf(e), front = Pack.FindIndex(Open);
+            Deed(Storm);
             Hit(e, BoltDamage, Effect.Bolt);
             for (int k = j - 1; k >= front && k >= 0; k--)
                 if (Open(Pack[k]) && (k == front || Levels[Storm] >= 2)) Hit(Pack[k], k == front ? BoltDamage : BoltDamage / 2, Effect.Arc);
@@ -116,6 +120,7 @@ namespace Drakepg.Rules
                 var e = Pack[j];
                 if (!Open(e)) continue;
                 calls--;
+                Deed(Storm);
                 Hit(e, damage, Effect.Bolt);
                 for (int k = j - 1; k >= front && k >= 0; k--)
                     if (Open(Pack[k]) && (k == front || Levels[Storm] >= 2)) Hit(Pack[k], k == front ? damage : damage / 2, Effect.Arc);

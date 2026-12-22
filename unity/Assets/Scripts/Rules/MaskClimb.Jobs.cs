@@ -25,12 +25,12 @@ namespace Drakepg.Rules
         public static int FullOf(int kind) => kind == Stone ? StoneFull : MaskFull;
 
         // A group's power as a multiple of the mask's power per block, by best count and group size (1, 2, 3; 4 and
-        // 5 with the Long pieces card).
+        // 5 with the Long pieces card, up to 7 with the Ranger leading as well).
         // Ones: a group is about one cast. Pairs: the pair is worth more than three singles; a third block adds a little.
         // Threes: the triple is worth more than four singles.
-        static readonly float[][] SizePower = { new[] { 1, 1.25f, 1.5f, 1.8f, 2.1f }, new[] { 1, 3.4f, 3.65f, 5.6f, 7 }, new[] { 1, 2, 4.2f, 6.4f, 8.8f } };
+        static readonly float[][] SizePower = { new[] { 1, 1.25f, 1.5f, 1.8f, 2.1f, 2.4f, 2.7f }, new[] { 1, 3.4f, 3.65f, 5.6f, 7, 8.2f, 9.6f }, new[] { 1, 2, 4.2f, 6.4f, 8.8f, 11.4f, 14 } };
         // How many monsters a group's shot goes through.
-        static readonly int[][] SizeReach = { new[] { 1, 1, 1, 2, 2 }, new[] { 1, 2, 2, 3, 4 }, new[] { 1, 2, 5, 7, 9 } };
+        static readonly int[][] SizeReach = { new[] { 1, 1, 1, 2, 2, 2, 3 }, new[] { 1, 2, 2, 3, 4, 5, 6 }, new[] { 1, 2, 5, 7, 9, 11, 13 } };
 
         int GroupPower(int kind, int size) =>
             plans == null ? PowerOf[kind] * size + (size == 3 ? 18 : 0) : (int)Math.Round(PowerOf[kind] * SizePower[BestOf[kind] - 1][size - 1]);
@@ -102,6 +102,7 @@ namespace Drakepg.Rules
             if (weakest < 0) return;
             int was = Masks[weakest];
             Masks[weakest] = Math.Min(Full(weakest), was + (Levels[Stone] >= 2 ? StoneMendMore : StoneMend) + (Sig(Stone) ? 4 : 0));
+            Deed(Stone, Masks[weakest] - was);
             Events.Add((Effect.Mend, null, weakest + 16 * (Masks[weakest] - was)));
         }
 
@@ -149,6 +150,7 @@ namespace Drakepg.Rules
             if (plans == null || kind < 0 || Wards[kind] <= 0) return false;
             Wards[kind]--;
             Events.Add((Effect.Warded, e, kind));
+            Deed(Shell);
             e.Recover = .66f;
             // L2: the warded swing is thrown back.
             if (Levels[Shell] >= 2)
@@ -173,6 +175,7 @@ namespace Drakepg.Rules
             e.Impact = bounced ? 0 : (int)(ShoveHit * streak * push);
             e.Chain = effects;
             Events.Add((Effect.Shove, e, streak));
+            Deed(Ram);
             // L4: the monster behind takes the crash too.
             if (Levels[Ram] >= 4 && e.Impact > 0)
             {
@@ -205,6 +208,7 @@ namespace Drakepg.Rules
             }
             int over = damage - e.Hp;
             Hit(e, damage, Effect.Hit);
+            if (e.Hp <= 0) Deed(Fang);
             if (over <= 0 || Levels[Fang] < 2) return;
             var next = NextOpen(e);
             if (next != null) Hit(next, over, Effect.Hit);

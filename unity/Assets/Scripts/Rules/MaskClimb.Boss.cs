@@ -68,7 +68,7 @@ namespace Drakepg.Rules
             get
             {
                 int n = 0;
-                foreach (var t in row) if (t.Ice > 0) n++;
+                foreach (var t in row) if (t.Ice > 0 && !t.Kept) n++;
                 return n;
             }
         }
@@ -196,7 +196,7 @@ namespace Drakepg.Rules
         {
             for (int i = 0; i < row.Count; i++)
             {
-                if (row[i].Ice <= 0) continue;
+                if (row[i].Ice <= 0 || row[i].Kept) continue;
                 var t = row[i];
                 t.Ice = Math.Max(0, t.Ice - dt);
                 row[i] = t;
@@ -212,6 +212,7 @@ namespace Drakepg.Rules
                 var t = row[i];
                 if (t.Ice > 0) Events.Add((Effect.Thaw, null, i));
                 t.Ice = 0;
+                t.Kept = false;
                 t.Marked = false;
                 row[i] = t;
             }
@@ -224,7 +225,7 @@ namespace Drakepg.Rules
             bool thawed = false;
             foreach (int i in new[] { start - 1, start + size })
             {
-                if (i < 0 || i >= row.Count || row[i].Ice <= 0) continue;
+                if (i < 0 || i >= row.Count || row[i].Ice <= 0 || row[i].Kept) continue;
                 var t = row[i];
                 t.Ice = 0;
                 row[i] = t;

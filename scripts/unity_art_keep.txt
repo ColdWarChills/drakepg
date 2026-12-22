@@ -51,6 +51,11 @@ mon_climb_mire_toad_2      # climb 2's own toad and wisp
 mon_climb_spark_wisp_2
 
 # The doors of the climb's run screen
+ui_block_ranger
+ui_block_fire
+ui_climb_pedestal
+ui_climb_camp
+ui_climb_banner
 ui_climb_door
 ui_climb_door_hard
 
@@ -98,3 +103,11 @@ scene_spire_foot_far
 char_hero_ink_novice_robe
 char_hero_ink_novice_robe_staff_ready
 wpn_ink_heartwood_staff
+
+# The places as painted for the climb (2026-12-22): one a climb (climb 1 has two), the masks room's yard, the title's gate.
+bg_climb_thornwood
+bg_climb_fen
+bg_climb_storm
+bg_climb_frost
+bg_climb_yard
+bg_climb_gate

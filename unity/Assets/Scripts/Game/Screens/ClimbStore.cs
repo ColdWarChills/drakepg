@@ -22,6 +22,8 @@ namespace Drakepg
             public ClimbProgress Progress = new ClimbProgress();
             public int Tier = 1;
             public int[] Worn = { MaskClimb.Bow, MaskClimb.Fire, MaskClimb.Dead };
+            // The mask that led last, its id + 1 (0: none, as in a file from before leaders).
+            public int Crown;
             // Masks the room has shown on their stands; a won mask not in it yet gets its arrival. A file from before
             // this has SeenKept false: every mask it owns counts as seen.
             public bool SeenKept;
@@ -43,6 +45,7 @@ namespace Drakepg
             public bool On;
             public int Tier = 1, Depth = 1;
             public int[] Worn;
+            public int Crown;
             public ClimbKept Kept = new ClimbKept();
         }
 
@@ -102,6 +105,10 @@ namespace Drakepg
             p.Mastery = Fit(p.Mastery, MaskClimb.Kinds, 0, ClimbGrowth.Steps);
             p.Hero = Fit(p.Hero, ClimbGrowth.Things, 0, ClimbGrowth.Steps);
             p.Deep = Fit(p.Deep, 3, 0, ClimbGrowth.MaxDepth);
+            p.Leads ??= new System.Collections.Generic.List<int>();
+            p.Deeds = Fit(p.Deeds, MaskClimb.Kinds, 0, 100000);
+            p.LeadWins = Fit(p.LeadWins, MaskClimb.Kinds, 0, 100000);
+            p.LeadDeep = Fit(p.LeadDeep, MaskClimb.Kinds, 0, ClimbGrowth.MaxDepth);
             // A climb won before depths existed was won at depth 1.
             for (int i = 0; i < 3; i++) if (p.Wins[i] > 0) p.Deep[i] = Mathf.Max(p.Deep[i], 1);
             data.Depth = Fit(data.Depth, 3, 1, ClimbGrowth.MaxDepth);
@@ -194,7 +201,7 @@ namespace Drakepg
             get
             {
                 int t = Mathf.Clamp(Data.Tier, 1, 3);
-                var setup = Progress.Setup(t, Data.Worn, Mathf.Min(DepthOf(t), Progress.MaxDepth(t)));
+                var setup = Progress.Setup(t, Data.Worn, Mathf.Min(DepthOf(t), Progress.MaxDepth(t)), Data.Crown - 1);
                 return Progress.Allowed(setup) ? setup : Progress.Setup(1, new[] { MaskClimb.Bow, MaskClimb.Fire, MaskClimb.Dead });
             }
         }
@@ -213,7 +220,7 @@ namespace Drakepg
             {
                 if (!RunGoesOn) return null;
                 var run = Data.Run;
-                var setup = Progress.Setup(run.Tier, run.Worn, run.Depth);
+                var setup = Progress.Setup(run.Tier, run.Worn, run.Depth, run.Crown - 1);
                 setup.Run = true;
                 setup.Kept = run.Kept;
                 return setup;
@@ -224,7 +231,7 @@ namespace Drakepg
         public static void KeepRun(ClimbSetup next)
         {
             if (next?.Kept == null) return;
-            Data.Run = new Going { On = true, Tier = next.Tier, Depth = next.Depth, Worn = (int[])next.Worn.Clone(), Kept = next.Kept };
+            Data.Run = new Going { On = true, Tier = next.Tier, Depth = next.Depth, Worn = (int[])next.Worn.Clone(), Crown = next.Lead + 1, Kept = next.Kept };
             Save();
         }
 
@@ -240,6 +247,7 @@ namespace Drakepg
         {
             Data.Tier = setup.Tier;
             Data.Worn = (int[])setup.Worn.Clone();
+            Data.Crown = setup.Lead + 1;
             Data.Depth[Mathf.Clamp(setup.Tier, 1, 3) - 1] = Mathf.Max(1, setup.Depth);
             Save();
         }
@@ -247,13 +255,23 @@ namespace Drakepg
         /// <summary>The depth last picked for climb `tier` (1 if none).</summary>
         public static int DepthOf(int tier) => Data.Depth[Mathf.Clamp(tier, 1, 3) - 1];
 
+        /// <summary>A way just earned: that mask leads from here on (the ended climb's setup, the kept run, the room).</summary>
+        public static void Crown(ClimbSetup ended, int kind)
+        {
+            if (ended == null || !Progress.CanLead(kind)) return;
+            ended.Lead = kind;
+            Data.Crown = kind + 1;
+            if (Data.Run != null && Data.Run.On) Data.Run.Crown = kind + 1;
+            Save();
+        }
+
         /// <summary>The same climb and masks again, from what is kept now (a mask bought or a step taken since counts).</summary>
         public static ClimbSetup Again(ClimbSetup last) =>
-            last == null ? null : Begun(last.Kept?.StartTier ?? last.Tier, last.Worn, last.Kept?.StartDepth ?? last.Depth);
+            last == null ? null : Begun(last.Kept?.StartTier ?? last.Tier, last.Worn, last.Kept?.StartDepth ?? last.Depth, last.Lead);
 
         // A run begins again where it began, not where it was lost.
-        static ClimbSetup Begun(int tier, int[] worn, int depth) =>
-            Lessoned(Progress.Setup(tier, worn, Mathf.Min(depth, Progress.MaxDepth(tier))));
+        static ClimbSetup Begun(int tier, int[] worn, int depth, int lead) =>
+            Lessoned(Progress.Setup(tier, worn, Mathf.Min(depth, Progress.MaxDepth(tier)), lead));
 
         // Spending ink, saved at once. False (and nothing saved) without the ink.
         public static bool BuyMask(int kind) => Saved(Progress.BuyMask(kind));
@@ -272,7 +290,7 @@ namespace Drakepg
         public static ClimbReward Finish(MaskClimb run)
         {
             var reward = Progress.Finish(run);
-            if (reward.Won || reward.Ink > 0) Save();
+            Save();
             if (reward.Won) KeepRun(run.After()); else EndRun(run);
             PlayLog.ClimbEnd(run, reward.Won ? "won" : "lost", reward.Ink);
             return reward;
@@ -295,9 +313,10 @@ namespace Drakepg
             if (run.State == MaskClimb.Phase.Won || run.State == MaskClimb.Phase.Lost) return Finish(run);
             var reward = new ClimbReward { Tier = run.Tier, Depth = run.Setup?.Depth ?? 1 };
             reward.Ink = LossInk(run);
+            Progress.CountDeeds(run, reward);
             PlayLog.ClimbEnd(run, "gave_up", reward.Ink);
             EndRun(run);
-            if (reward.Ink <= 0) return reward;
+            if (reward.Ink <= 0) { Save(); return reward; }
             Progress.Ink += reward.Ink;
             Progress.Earned += reward.Ink;
             Save();

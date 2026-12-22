@@ -18,8 +18,9 @@ namespace Drakepg
     // picture. Its own random numbers, so the effects' rolls are untouched either way.
     public sealed partial class MaskClimbScreen
     {
-        /// <summary>The paper look, on for the session until switched off.</summary>
-        public static bool PaperLook = true;
+        /// <summary>The cut-paper look of before 2026-12-22 (F5 in a fight, the editor and -dev only). Off: the painted places,
+        /// dark glass and lit blocks.</summary>
+        public static bool PaperLook = false;
         /// <summary>What the paper look did this frame (a clear, a new object, a big batch of stamps), for the timing log.</summary>
         public static string PaperNote = "";
 
@@ -49,7 +50,17 @@ namespace Drakepg
                 Halo = new Color(.31f,.40f,.53f), Core = new Color(.52f,.67f,.85f) },
         };
 
-        PaperTone Tone => Tones[Mathf.Clamp(Run.Tier,1,3)-1];
+        // The painted look's words and lines, one accent a climb: lantern gold, storm jade, ice (2026-12-22).
+        static readonly PaperTone[] Nights =
+        {
+            Night(0xf0bf55), Night(0x8fdcb0), Night(0x9adcf4),
+        };
+
+        static PaperTone Night(long accent) => new PaperTone { Dark = Design.Hex(0x05070b), Low = Design.Hex(0x2a3140), High = Design.Hex(0x6d7789),
+            Pale = Design.Hex(0xcfd6e2), Ink = Design.Hex(0xf4ead6), Accent = Design.Hex(accent), Halo = Design.Hex(accent), Core = Color.white };
+
+        static PaperTone ToneOf(int tier) => (PaperLook ? Tones : Nights)[Mathf.Clamp(tier,1,3)-1];
+        PaperTone Tone => ToneOf(Run.Tier);
 
         static Material inkGlow;
         bool warmed;
@@ -93,7 +104,9 @@ namespace Drakepg
         VisualElement paperButton;
         Transform paperRoot;
 
-        static readonly Color InkBrown = Design.Hex(0x2b1a0c), PaperCream = Design.Hex(0xfff4dc);
+        /// <summary>The line round and the words on a panel, and the panel itself, in the look that is on.</summary>
+        static Color InkBrown => ClimbSkin.Words;
+        static Color PaperCream => ClimbSkin.Sheet;
 
         float Rand(float a, float b) => a + (float)paperRandom.NextDouble() * (b - a);
         /// <summary>Design px for a length in screen (HUD) px in the current view.</summary>
@@ -233,6 +246,13 @@ namespace Drakepg
         public void SetPaper(bool on)
         {
             PaperLook = on;
+            // The other look's place and ring.
+            if (stageRoom != null)
+            {
+                for (int i = 0; i < grounds.Length; i++) if (grounds[i] != null) { Object.Destroy(grounds[i].gameObject); grounds[i] = null; }
+                NewRoom(Run.Floor);
+                ApplyView();
+            }
             ApplyPaper();
             ApplyHud();
         }
@@ -537,6 +557,7 @@ namespace Drakepg
 
         void PaperWork(float dt)
         {
+            if (!PaperLook) return;
             if (!paperMade || paintMask == null) return;
             if (!paperOpened) return;
             paperMaterial.SetFloat("_Boil",Mathf.Floor(Time.unscaledTime*8));

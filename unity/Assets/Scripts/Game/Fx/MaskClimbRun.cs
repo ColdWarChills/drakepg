@@ -49,7 +49,7 @@ namespace Drakepg
                 var plate = strongDot[i] = new RowCardArt(tiles[i], 17, 98, 32, RowCard.Loner);
                 plate.style.backgroundColor = PaperCream;
                 plate.style.borderTopLeftRadius = plate.style.borderTopRightRadius = plate.style.borderBottomLeftRadius = plate.style.borderBottomRightRadius = 9;
-                Ui.Border(plate, 2, RowCardArt.Rim);
+                Ui.Border(plate, 2, ClimbSkin.CardLine);
                 Show(plate, false);
             }
             // A shorter row (a curse): its last places are shut.
@@ -57,16 +57,16 @@ namespace Drakepg
             {
                 shut[i] = Ui.Rect(tray, 139 + Pitch * (ShortSlots + i), 25, 87, 114, Color.clear);
                 shut[i].pickingMode = PickingMode.Ignore;
-                new ClimbBox(shut[i], 0, 0, 87, 114, 12).Set(new Color(.36f, .26f, .16f, .16f), new Color(.36f, .26f, .16f, .45f), 2.5f);
-                Ui.Text(shut[i], 43.5f, 57, "×", 54, new Color(.36f, .26f, .16f, .5f), true, .5f, .5f);
+                new ClimbBox(shut[i], 0, 0, 87, 114, 12).Set(PaperLook ? new Color(.36f, .26f, .16f, .16f) : new Color(.3f, .05f, .05f, .35f), PaperLook ? new Color(.36f, .26f, .16f, .45f) : new Color(1, .5f, .4f, .4f), 2.5f);
+                Ui.Text(shut[i], 43.5f, 57, "×", 54, PaperLook ? new Color(.36f, .26f, .16f, .5f) : new Color(1, .5f, .4f, .5f), true, .5f, .5f);
                 shut[i].SendToBack();
                 paperStrip.SendToBack();
                 Show(shut[i], Run.Under(ClimbCurse.ShortRow));
             }
             // The next block hidden (a curse).
             nextHidden = new ClimbBox(tray, 46, 42, 56, 74, 10);
-            nextHidden.Set(Design.Hex(0x6b5a48), Design.Hex(0x2b1a0c), 2.5f);
-            Fonts.Heavy(Ui.Text(nextHidden, 28, 37, "?", 40, PaperCream, true, .5f, .5f));
+            nextHidden.Set(PaperLook ? Design.Hex(0x6b5a48) : Design.Hex(0x2a3140), PaperLook ? Design.Hex(0x2b1a0c) : ClimbSkin.Quiet, 2.5f);
+            Fonts.Heavy(Ui.Text(nextHidden, 28, 37, "?", 40, PaperLook ? PaperCream : ClimbSkin.Words, true, .5f, .5f));
             Show(nextHidden, false);
             for (int i = 0; i < keepRing.Length; i++)
             {
@@ -107,7 +107,7 @@ namespace Drakepg
             tag.pickingMode = PickingMode.Ignore;
             tag.usageHints = UsageHints.DynamicTransform;
             new ClimbBox(tag, 0, 0, 62, 28, 9).Set(RowCardArt.Chain, Design.Hex(0x4d0a27), 2);
-            var word = Ui.Text(tag, 31, 13.5f, "", 19, PaperCream, true, .5f, .5f);
+            var word = Ui.Text(tag, 31, 13.5f, "", 19, PaperLook ? PaperCream : Color.white, true, .5f, .5f);
             Fonts.Heavy(word);
             Show(tag, false);
             return (ring, tag, word);
@@ -268,9 +268,9 @@ namespace Drakepg
             }
             bool blind = Run.Under(ClimbCurse.Blind);
             Show(nextHidden, blind);
-            Show(nextPiece, PaperLook && !blind);
-            Show(nextFace, PaperLook && !blind);
-            Show(nextCard, !PaperLook && !blind);
+            Show(nextPiece, !blind);
+            Show(nextFace, !blind);
+            Show(nextCard, false);
             // The corner's count: up while a chain waits, a pop a link, gone soon after it ends.
             chainPop = Mathf.Max(0, chainPop - dt * 3.2f);
             if (live && Run.Chain > 0) { chainNow = Run.Chain; chainShown = 1; }
@@ -320,6 +320,7 @@ namespace Drakepg
 
         void ReactRow(Effect effect, int amount, Foe foe = null)
         {
+            if (effect >= Effect.Moved) { ReactLead(effect, amount, foe); return; }
             if (effect >= Effect.BigBlock) { ReactBig(effect, amount, foe); return; }
             switch (effect)
             {

@@ -15,7 +15,6 @@ namespace Drakepg
     {
         const int CampCard = -2;
         // The camp's feet (its middle, at the ground): in front of the row, right of its right drum.
-        static readonly Vector2 CampFeet = new Vector2(826, 446);
         const float CampW = 120, CampH = 70;
 
         VisualElement inkBox, campHit;
@@ -56,13 +55,13 @@ namespace Drakepg
         {
             int depth = Design.Depth(CampFeet.y);
             campShade = Fx.Image(stage, Fx.Tex.Soft, CampFeet.x + 6, CampFeet.y - 4, 0x000000, .5f, 1, false, -31500 + depth / 8);
-            campShade.sortingLayerID = SortingLayer.NameToID("Stage");
+            campShade.sortingLayerID = PlaceLayer;
             Stretch(campShade, 130, 26);
             var go = new GameObject("hero camp");
             go.transform.SetParent(stage, false);
             camp = go.AddComponent<SpriteRenderer>();
-            camp.sprite = CampSprite();
-            camp.sortingLayerID = SortingLayer.NameToID("Stage");
+            camp.sprite = (Yard ? Prop("ui_climb_camp", CampW) : null) ?? CampSprite();
+            camp.sortingLayerID = PlaceLayer;
             camp.sortingOrder = -31000 + depth / 8;
             go.transform.position = Design.World(CampFeet.x, CampFeet.y);
             // The fire is not paper: it burns in its own colour over the painted camp.
@@ -80,14 +79,15 @@ namespace Drakepg
             Fonts.Heavy(campName);
         }
 
-        static Vector2 FireAt => CampFeet + new Vector2(12, -16);
+        static Vector2 FireAt => CampFeet + (Yard ? new Vector2(4, -18) : new Vector2(12, -16));
+        static Sprite PaintedFire => Yard ? Prop("ui_climb_flame", 100) : null;
 
         SpriteRenderer FlamePart(int order, Color c)
         {
             var go = new GameObject("camp flame");
             go.transform.SetParent(World, false);
             var r = go.AddComponent<SpriteRenderer>();
-            r.sprite = FlameSprite();
+            r.sprite = PaintedFire ?? FlameSprite();
             r.sharedMaterial = Fx.AlphaMaterial;
             r.sortingOrder = order;
             r.color = new Color(c.r, c.g, c.b, 0);
@@ -199,6 +199,8 @@ namespace Drakepg
             flameCore.transform.localScale = new Vector3(.2f * size, .26f * size * (1 + flick * 1.4f), 1);
             flame.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(clock * 3.1f) * 4);
             var c = flame.color; c.a = .95f * campShown; flame.color = c;
+            // The painted fire carries its own light: one picture, no flat core.
+            if (PaintedFire != null) { flame.color = new Color(1, 1, 1, campShown); flame.transform.localScale *= 1.25f; flameCore.enabled = false; }
             c = flameCore.color; c.a = campShown; flameCore.color = c;
             campGlow.color = new Color(1, .63f, .25f, (.28f + .06f * flick) * campShown);
         }
@@ -255,13 +257,13 @@ namespace Drakepg
             string missing = can ? null : $"{price - P.Ink} more";
             bool wide = w >= 150;
             if (wide && missing != null) number += " · " + missing;
-            Color words = can ? Cream : Graphite;
+            Color words = can ? (ClimbSkin.Paper ? Cream : ClimbSkin.On(dark)) : Graphite;
             // The group (verb, pot, number) sits in the middle of the button.
             float numberW = number.Length * size * (wide && missing != null ? .47f : .56f), verbW = verb == null ? 0 : verb.Length * size * .56f + 10;
             float left = (w - (verbW + pot + 6 + numberW)) * .5f;
             if (verb != null) Ui.Text(b, left, h * .5f, verb, size, words, true, 0, .5f);
             var p = new InkPot(b, left + verbW, (h - pot) * .5f, pot);
-            p.Paint(can ? Color.Lerp(dark, Color.black, .4f) : Graphite, Cream);
+            p.Paint(can ? (ClimbSkin.Paper ? Color.Lerp(dark, Color.black, .4f) : words) : Graphite, ClimbSkin.Paper || !can ? Cream : dark);
             var n = Ui.Text(b, left + verbW + pot + 6, h * .5f, number, size, words, true, 0, .5f);
             Fonts.Heavy(n);
             if (!can) b.style.opacity = .8f;
@@ -354,7 +356,7 @@ namespace Drakepg
         void MakeStepper(int i)
         {
             int t = i + 1;
-            var s = steppers[i] = Ui.Rect(Root, BannerX[i] - 116, BannerTop[i] + 24, 112, 40, Color.clear);
+            var s = steppers[i] = Ui.Rect(Root, Yard ? BannerX[i] + 49 : BannerX[i] - 116, BannerTop[i] + (Yard ? 74 : 24), 112, Yard ? 30 : 40, Color.clear);
             s.name = "room-depth-" + t;
             s.pickingMode = PickingMode.Position;
             var box = new ClimbBox(s, 0, 0, 112, 40, 10);

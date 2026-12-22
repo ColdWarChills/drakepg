@@ -1048,7 +1048,6 @@ namespace Drakepg.EditorTools
                 yield return Until(() => title.Settled,1200);
                 yield return Frames(90);
                 File.WriteAllBytes(Path.Combine(folder,"title.jpg"),Grab(rt,buffer));
-                MaskClimbScreen.PaperLook=true;
                 var s=new MaskClimbScreen(new MaskClimb(7,new ClimbSetup { Tier=1, Worn=new[] { 0,1,2 } }));
                 GameRoot.I.Go(s,0);
                 yield return Frames(150);
@@ -1805,29 +1804,126 @@ namespace Drakepg.EditorTools
 
         // --- A whole run (2026-12-22) ---
 
+        /// <summary>A left press on a button, as his mouse would (every button of the climb answers the press).</summary>
+        static void Tap(VisualElement on)
+        {
+            if (on==null) return;
+            using (var e=PointerDownEvent.GetPooled(new Event { type=EventType.MouseDown, button=0, mousePosition=on.worldBound.center }))
+            {
+                e.target=on;
+                on.SendEvent(e);
+            }
+        }
+
+        /// <summary>
+        /// One still of every screen, on a test progress file or a copy of `save` (his progress, read only): the title; the
+        /// masks room new, then with everything open and a leader, a mask's card, the upgrades; the first seconds of each
+        /// climb's fight; the settings. Leaves on the title.
+        /// </summary>
+        public static string Stills(string folder, string save = null, int width = 1920, int height = 1080)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(StillsLoop(folder,save,width,height));
+            return Status;
+        }
+
+        static IEnumerator StillsLoop(string folder, string save, int width, int height)
+        {
+            active=true;
+            Status="Stills: running";
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(width,height,0);
+            var buffer=new Texture2D(width,height,TextureFormat.RGB24,false);
+            string file=Path.Combine(folder,"stills-progress.json");
+            void Save(string n) => File.WriteAllBytes(Path.Combine(folder,n+".jpg"),Grab(rt,buffer));
+            IEnumerator Until(Func<bool> done,int most) { for (int i=0;i<most && !done();i++) yield return new WaitForEndOfFrame(); }
+            try
+            {
+                Time.captureFramerate=60;
+                if (File.Exists(file)) File.Delete(file);
+                if (save!=null) File.Copy(save,file);
+                ClimbStore.Use(file);
+                var title=new MaskClimbTitle();
+                GameRoot.I.Go(title,0);
+                yield return Until(() => title.Settled,900);
+                yield return Frames(30);
+                Save("title");
+                var room=new MaskClimbRoom();
+                GameRoot.I.Go(room,0);
+                yield return Until(() => room.Settled,900);
+                yield return Frames(30);
+                Save("room_new");
+                if (save==null) { room.OpenAll(); yield return Frames(20); }
+                foreach (int k in room.Wearing) if (ClimbStore.Progress.CanLead(k)) { room.Crown(k); break; }
+                yield return Frames(60);
+                Save("room_open");
+                room.Show(MaskClimb.Frost);
+                yield return Frames(20);
+                Save("room_card");
+                room.Show(-2);
+                yield return Frames(20);
+                Save("room_upgrades");
+                room.Hide();
+                for (int tier=1;tier<=3;tier++)
+                {
+                    var worn=tier==1 ? new[] { 0,1,2 } : tier==2 ? new[] { 3,4,5 } : new[] { 6,7,9 };
+                    var c=new MaskClimb(77,ClimbStore.Lessoned(new ClimbSetup { Tier=tier, Worn=worn, Run=true }));
+                    var s=new MaskClimbScreen(c);
+                    GameRoot.I.Go(s,0);
+                    // Nobody plays the first seconds; then a planner, so the casts are in the pictures too.
+                    for (int i=0;i<60*13 && (c.State==MaskClimb.Phase.Fighting || c.State==MaskClimb.Phase.Waiting);i++)
+                    {
+                        yield return new WaitForEndOfFrame();
+                        if (i==200 || i>420 && i%60==20) Save($"fight_{tier}_{i}");
+                        if ((c.State==MaskClimb.Phase.Waiting ? i==90 : i>400 && i%40==0) && s.TakesBlocks)
+                        {
+                            int slot=ClimbRunBot.NextCast(c,ClimbRunBot.Hand.Masher);
+                            s.Play(slot<0 ? 0 : slot);
+                        }
+                    }
+                }
+                GameRoot.I.Go(new MaskClimbTitle(),0);
+                yield return Frames(20);
+                Status="Stills done";
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                if (GameRoot.I!=null && !(GameRoot.I.Screen is MaskClimbTitle)) GameRoot.I.Go(new MaskClimbTitle(),0);
+                ClimbStore.Use(null);
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+                if (Status=="Stills: running") Status="Stills stopped";
+            }
+        }
+
         /// <summary>
         /// A whole run as a new player starts it, on a test progress file (never his): climb 1 with its lessons, the cards,
         /// the doors, the bosses' spoils, on through climb 3 and the ending into the next lap, until it is lost or `acts`
         /// climbs are won; then the end panel. `hand` 0 mashes, 1 waits for good pieces, 2 plans. `help` over 1 makes every
         /// monster that much weaker (a sure way through every screen). `worn` "5,2,7": those masks instead, everything opened.
-        /// `depth` begins that deep, `cards` "13,20" with those row cards in hand. Stills by name in `folder`. Leaves on the title.
+        /// `depth` begins that deep, `cards` "13,20" with those row cards in hand, `lead` that mask leading (one of the worn).
+        /// Stills by name in `folder`. Leaves on the title.
         /// </summary>
-        public static string FullRun(string folder, int hand = 1, int acts = 4, float help = 1, int seed = 77, int tier = 1, string worn = null, int depth = 1, string cards = null)
+        public static string FullRun(string folder, int hand = 1, int acts = 4, float help = 1, int seed = 77, int tier = 1, string worn = null, int depth = 1, string cards = null, int lead = -1)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
             PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
-            GameRoot.I.StartCoroutine(FullRunLoop(folder, (ClimbRunBot.Hand)hand, acts, help, seed, tier, worn, depth, cards));
+            GameRoot.I.StartCoroutine(FullRunLoop(folder, (ClimbRunBot.Hand)hand, acts, help, seed, tier, worn, depth, cards, lead));
             return Status;
         }
 
-        static IEnumerator FullRunLoop(string folder, ClimbRunBot.Hand hand, int acts, float help, int seed, int tier, string worn, int depth, string cards)
+        static IEnumerator FullRunLoop(string folder, ClimbRunBot.Hand hand, int acts, float help, int seed, int tier, string worn, int depth, string cards, int lead)
         {
             active=true;
             Status="Full run: running";
             int oldRate=Time.captureFramerate;
-            var rt=new RenderTexture(1600,900,0);
-            var buffer=new Texture2D(1600,900,TextureFormat.RGB24,false);
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
             string file=Path.Combine(folder,"full-run-progress.json");
             var log=new System.Text.StringBuilder();
             var taken=new HashSet<string>();
@@ -1841,10 +1937,10 @@ namespace Drakepg.EditorTools
                 if (File.Exists(file)) File.Delete(file);
                 ClimbStore.Use(file);
                 // `tier` over 1 begins at that climb (every climb opened on the test file), to see the late screens sooner.
-                bool late=tier>1 || worn!=null || depth>1 || cards!=null;
+                bool late=tier>1 || worn!=null || depth>1 || cards!=null || lead>=0;
                 if (late) ClimbStore.Progress.UnlockAll();
                 var three=worn!=null ? Array.ConvertAll(worn.Split(','),int.Parse) : new[] { 0,1,2 };
-                var begin=ClimbStore.Lessoned(late ? ClimbStore.Progress.Setup(tier,three,depth) : ClimbStore.LastSetup);
+                var begin=ClimbStore.Lessoned(late ? ClimbStore.Progress.Setup(tier,three,depth,lead) : ClimbStore.LastSetup);
                 if (cards!=null)
                 {
                     begin.Kept=new ClimbKept { StartTier=tier, StartDepth=depth };
@@ -1876,6 +1972,16 @@ namespace Drakepg.EditorTools
                     if (c.State==MaskClimb.Phase.Won || c.State==MaskClimb.Phase.Lost)
                     {
                         if (!s.EndUp || ++wait<100) continue;
+                        // A way to play earned: its page first, then let it lead.
+                        var way=s.Root.Q("climb-new-way");
+                        if (way!=null)
+                        {
+                            yield return Frames(90);
+                            Save("new_way_"+c.Tier+"_"+tick);
+                            Tap(way.Q("way-take"));
+                            yield return Frames(30);
+                            continue;
+                        }
                         Save((c.State==MaskClimb.Phase.Won ? "won_" : "lost_")+c.Tier+(taken.Contains("won_"+c.Tier) ? "_ending" : ""));
                         if (c.State==MaskClimb.Phase.Lost || won>=acts) { log.Append($"{c.State} on climb {c.Tier} floor {c.Floor}, chain {c.RunChain}, felled {c.RunFelled}, {c.RunTime:0} s, casts {string.Join("/",c.Casts)}, broken {string.Join(" ",c.Breaks.ConvertAll(b => $"f{b.Floor}w{b.Wave} mask {b.Mask} by {b.Source}{(b.Charge ? " charge" : "")}"))}; "); break; }
                         wait=0;
@@ -1928,6 +2034,18 @@ namespace Drakepg.EditorTools
                         if (rng.Next(3)>0 && g>=0 && c.Span(g)>=c.SmashSize) { s.Play(g); next=c.Time+.6f; continue; }
                     }
                     if (c.Time<next || !s.TakesBlocks) continue;
+                    if (c.Lead>=0)
+                    {
+                        // The leader's own marks, a few moments of each floor.
+                        if (tick%240==0) Save($"lead_{c.Lead}_{c.Floor}_{c.Wave}_{tick/240}");
+                        if (c.MovesLeft>0 && hand!=ClimbRunBot.Hand.Masher && ClimbRunBot.NextMove(c,out int from,out int to) && s.Shift(from,to))
+                        {
+                            for (int i=0;i<4;i++) yield return new WaitForEndOfFrame();
+                            Save("lead_move");
+                            next=c.Time+.45f;
+                            continue;
+                        }
+                    }
                     int slot=ClimbRunBot.NextCast(c,hand);
                     if (slot<0) continue;
                     if (c.Row[slot].Big)
@@ -2140,7 +2258,6 @@ namespace Drakepg.EditorTools
                 if (File.Exists(file)) File.Delete(file);
                 ClimbStore.Use(file);
                 var p=ClimbStore.Progress;
-                MaskClimbScreen.PaperLook=true;
                 MaskClimbScreen.ZoomCam=true;
                 UnityEngine.Random.InitState(seed);
                 var fight=new MaskClimbScreen(new MaskClimb(seed,p.Setup(1,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead },2)));
@@ -2407,7 +2524,6 @@ namespace Drakepg.EditorTools
                 if (File.Exists(file)) File.Delete(file);
                 ClimbStore.Use(file);
                 var p=ClimbStore.Progress;
-                MaskClimbScreen.PaperLook=true;
                 MaskClimbScreen.ZoomCam=true;
                 UnityEngine.Random.InitState(seed);
                 var fight=new MaskClimbScreen(new MaskClimb(seed,p.Setup(1,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead })));
@@ -2559,7 +2675,6 @@ namespace Drakepg.EditorTools
                 if (File.Exists(file)) File.Delete(file);
                 ClimbStore.Use(file);
                 var p=ClimbStore.Progress;
-                MaskClimbScreen.PaperLook=true;
                 MaskClimbScreen.ZoomCam=true;
                 UnityEngine.Random.InitState(seed);
                 var fight=new MaskClimbScreen(new MaskClimb(seed,p.Setup(1,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead },2)));
@@ -2701,7 +2816,6 @@ namespace Drakepg.EditorTools
                 if (File.Exists(file)) File.Delete(file);
                 ClimbStore.Use(file);
                 var p=ClimbStore.Progress;
-                MaskClimbScreen.PaperLook=true;
                 UnityEngine.Random.InitState(seed);
                 var setup=p.Setup(1,new[] { MaskClimb.Frost,MaskClimb.Dead,MaskClimb.Shell },1);
                 // Not the lesson floor: its words would sit on the marks (the test file has learned every cue).
@@ -2853,7 +2967,6 @@ namespace Drakepg.EditorTools
             try
             {
                 Time.captureFramerate=60;
-                MaskClimbScreen.PaperLook=true;
                 MaskClimbScreen.ZoomCam=true;
                 for (int tier=from;tier<=to;tier++)
                 {

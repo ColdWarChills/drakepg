@@ -32,7 +32,7 @@ namespace Drakepg.Rules
         float Num(RowCard card) => RowCards.Number(card, cards[(int)card]);
         public int CardsTaken { get { int n = 0; foreach (int r in cards) n += r; return n; } }
         /// <summary>The most blocks one piece joins.</summary>
-        public int PieceCap => Has(RowCard.LongPieces) ? (int)Num(RowCard.LongPieces) : 3;
+        public int PieceCap => (Has(RowCard.LongPieces) ? (int)Num(RowCard.LongPieces) : 3) + (Lead == Bow ? LongCap - 3 : 0);
 
         int drawn, goldDrawn, singleCount, knots, stitched;
         readonly List<int> setCasts = new List<int>();
@@ -67,7 +67,7 @@ namespace Drakepg.Rules
             for (int i = start; i < start + size; i++) { if (Ripe(i)) ripe++; gold |= row[i].Gold; }
             b += RowCards.RipePower * ripe;
             if (gold) b *= RowCards.GoldTimes;
-            return b * FindsBoost(start, size);
+            return b * FindsBoost(start, size) * LeadTimes(start, size);
         }
 
         // The row cards' share of a cast, after its own shots are away. `gifts` are the masks that joined the piece.
@@ -157,6 +157,21 @@ namespace Drakepg.Rules
             if (!Has(RowCard.SetTable) || Floor == 1 && ActsDone == 0) return false;
             for (int i = 0; i < Room; i++) if (!Broken(worn[i / 3])) row.Add(new Tile(worn[i / 3]));
             return true;
+        }
+
+        // Mastery's second step: every floor opens with a pair of that mask in front.
+        void OpenPairs()
+        {
+            if (plans == null || LessonFloor || Has(RowCard.SetTable) && !(Floor == 1 && ActsDone == 0)) return;
+            for (int i = 2, at = 0; i >= 0; i--)
+            {
+                int k = worn[i];
+                if (MasteryOf(k) < 2 || Broken(k)) continue;
+                if (row.Count > Room - 2 || row.Count >= 6) row.RemoveRange(row.Count - 2, 2);
+                row.Insert(at, new Tile(k));
+                row.Insert(at, new Tile(k));
+                at += 2;
+            }
         }
 
         // --- The deal ---
@@ -323,7 +338,7 @@ namespace Drakepg.Rules
             return new ClimbSetup
             {
                 Tier = lap ? 1 : Tier + 1, Depth = lap ? Math.Min(ClimbGrowth.MaxDepth, Depth + 1) : Depth, Worn = (int[])worn.Clone(),
-                Mastery = Setup.Mastery, Hero = Setup.Hero, Run = true, Kept = kept, Locked = Setup.Locked
+                Mastery = Setup.Mastery, Hero = Setup.Hero, Run = true, Kept = kept, Locked = Setup.Locked, Lead = Setup.Lead
             };
         }
 

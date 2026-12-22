@@ -11,7 +11,10 @@ namespace Drakepg
     /// </summary>
     internal sealed class RowCardArt : VisualElement
     {
-        static readonly Color Ink = Design.Hex(0x2b1a0c), Cream = Design.Hex(0xfff4dc), Gold = Design.Hex(0xf2b51c),
+        // Ink lines and cream windows on paper; ivory lines and dark windows on the dark cards.
+        static Color Ink => ClimbSkin.Paper ? Design.Hex(0x2b1a0c) : Design.Hex(0xf0e6d0);
+        static Color Cream => ClimbSkin.Paper ? Design.Hex(0xfff4dc) : Design.Hex(0x141a26);
+        static readonly Color Gold = Design.Hex(0xf2b51c),
             Blue = PaperPiece.Fill(0), Red = PaperPiece.Fill(1), Violet = PaperPiece.Fill(2), Leaf = PaperPiece.Fill(3);
         /// <summary>The chain's one colour, wherever a chain shows.</summary>
         public static readonly Color Chain = Design.Hex(0xcf2f74);

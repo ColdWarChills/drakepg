@@ -31,7 +31,6 @@ namespace Drakepg.EditorTools
 
         static MaskClimbScreen NewClimb(int tier, int seed)
         {
-            MaskClimbScreen.PaperLook = true;
             ClimbSetup setup = null;
             if (tier > 0)
             {
