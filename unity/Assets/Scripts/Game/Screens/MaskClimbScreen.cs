@@ -78,18 +78,12 @@ namespace Drakepg
         }
 
         /// <summary>
-        /// The fight's frame cap: with vertical sync off, two chances for input per refresh on a slower display (bounded
-        /// GPU work); with it on, the game's own cap (vsync paces the frames). Again when Settings changes vertical sync.
+        /// The fight's frame cap (ClimbSettings.MovingCap). Again when Settings changes vertical sync.
         /// </summary>
         void FrameCap()
         {
             if (priorRate!=60) return;
-            if (QualitySettings.vSyncCount==0)
-            {
-                int refresh=Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
-                Application.targetFrameRate=Mathf.Clamp(refresh<100 ? 2*refresh : refresh,120,240);
-            }
-            else Application.targetFrameRate=priorRate;
+            Application.targetFrameRate=ClimbSettings.MovingCap(priorRate);
         }
 
         static VisualElement Panel(VisualElement parent, float x, float y, float w, float h)

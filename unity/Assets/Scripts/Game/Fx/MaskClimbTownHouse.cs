@@ -10,7 +10,7 @@ namespace Drakepg
     /// tower's foot, how wide it is, where the mask hangs on its front and the colour of its light. A house's sheet has it
     /// alive on the left and as a ruin on the right, cut by one frame.
     /// </summary>
-    internal static class TownHouse
+    public static class TownHouse
     {
         public readonly struct Spot
         {
@@ -41,6 +41,17 @@ namespace Drakepg
         /// <summary>The painted town is there (not after a fresh clone, before scripts/unity_art.py).</summary>
         public static bool Ready => Art.Has("bg_climb_town") && Art.Has("ui_town_fire");
 
+        public static readonly string[] Folk = { "smith", "baker", "guard", "child", "scholar", "porter" };
+
+        /// <summary>Loads the town's pictures in the background (the title does it), so the town opens without a stall.</summary>
+        public static void Preload()
+        {
+            if (!Ready) return;
+            Art.Preload("bg_climb_town");
+            foreach (var s in Spots) Art.Preload("ui_town_" + s.Key);
+            foreach (var f in Folk) Art.Preload("ui_town_folk_" + f);
+        }
+
         const float Gap = 8;
         static readonly Dictionary<int, Sprite> cut = new Dictionary<int, Sprite>();
 
@@ -55,7 +66,8 @@ namespace Drakepg
             // The gap between the two pictures is in the sheet's own pixels.
             float gap = Gap * r.width / art.rect.width, w = (r.width - gap) * .5f;
             var part = new Rect(lit ? r.x : r.x + w + gap, r.y, w, r.height);
-            s = Sprite.Create(art.texture, part, new Vector2(.5f, 0), w / (Spots[place].Wide / Design.PixelsPerUnit), 0, SpriteMeshType.FullRect);
+            // No physics outline (the last false): in the editor Unity traces one for every cut, 350 ms for the town.
+            s = Sprite.Create(art.texture, part, new Vector2(.5f, 0), w / (Spots[place].Wide / Design.PixelsPerUnit), 0, SpriteMeshType.FullRect, Vector4.zero, false);
             s.hideFlags = HideFlags.DontSave;
             return cut[id] = s;
         }

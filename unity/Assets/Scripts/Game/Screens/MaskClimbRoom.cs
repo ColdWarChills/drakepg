@@ -34,6 +34,8 @@ namespace Drakepg
         // A mask on its way into the full row: the three places light up until one is clicked.
         int placing = -1;
         float brushAt = 999;
+        int priorRate = 60;
+        bool capped;
 
         // Words and hit areas on the place.
         readonly Label[] standNames = new Label[Kinds];
@@ -60,9 +62,16 @@ namespace Drakepg
                 });
                 return;
             }
-            MaskClimbScreen.PreloadPlaces(Mathf.Clamp(ClimbStore.LastSetup.Tier, 1, 3));
+            if (Town)
+            {
+                capped = true;
+                priorRate = Application.targetFrameRate;
+                FrameCap();
+                ClimbSettings.Changed += FrameCap;
+            }
+            using (LoadLog.Time("town: places")) MaskClimbScreen.PreloadPlaces(Mathf.Clamp(ClimbStore.LastSetup.Tier, 1, 3));
             // The climb's payoff pictures are drawn on a worker while the room is up, so the climb opens with them done.
-            MaskClimbScreen.PreparePictures();
+            using (LoadLog.Time("town: payoff pictures")) MaskClimbScreen.PreparePictures();
             ClimbMusic.Prepare();
             var last = ClimbStore.LastSetup;
             tier = Mathf.Clamp(last.Tier, 1, P.Open);
@@ -72,16 +81,17 @@ namespace Drakepg
             // A click on bare ground puts the card (or the place pick) away.
             var ground = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear, blocksClicks: true);
             Click(ground, () => { if (placing >= 0) CancelPlacing(); else CloseCard(); });
-            MakeSheet();
-            MakeStands();
-            if (Town) MakeHouses(); else StandWords();
-            MakeRow();
-            MakeCrowns();
-            Tower();
-            Corners();
-            MakeGrowth();
-            MakeRoomLesson();
-            Refresh();
+            using (LoadLog.Time("town: ground")) MakeSheet();
+            using (LoadLog.Time("town: stands")) MakeStands();
+            using (LoadLog.Time("town: houses"))
+                if (Town) MakeHouses(); else StandWords();
+            using (LoadLog.Time("town: row")) MakeRow();
+            using (LoadLog.Time("town: row 2")) MakeCrowns();
+            using (LoadLog.Time("town: tower")) Tower();
+            using (LoadLog.Time("town: tower 2")) Corners();
+            using (LoadLog.Time("town: growth")) MakeGrowth();
+            using (LoadLog.Time("town: growth 2")) MakeRoomLesson();
+            using (LoadLog.Time("town: refresh")) Refresh();
         }
 
         void Click(VisualElement target, Action action)
@@ -629,6 +639,10 @@ namespace Drakepg
         public override void Exit()
         {
             DropSheet();
+            if (capped) { ClimbSettings.Changed -= FrameCap; Application.targetFrameRate = priorRate; }
         }
+
+        // The town moves (lamps, smoke, people), so it gets the fight's frames; a driver's own rate stays.
+        void FrameCap() { if (priorRate == 60) Application.targetFrameRate = ClimbSettings.MovingCap(priorRate); }
     }
 }

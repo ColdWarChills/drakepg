@@ -164,7 +164,7 @@ namespace Drakepg
             float masteryY = wayY + WayRow + 4;
             float actionY = masteryY + (owned ? 62 : 0);
             float h = actionY + (owned || price > 0 || prize > 0 ? 54 : 8);
-            if (Town) CardSheet(kind, on, W, h); else PaperSheet(kind, on, W, h);
+            if (Town) CardSheet(kind, W, h); else PaperSheet(kind, on, W, h);
             // The mask, its name, its job.
             var face = new ClimbMask(card, 52, 48, 72, kind);
             if (!owned) face.style.opacity = .4f;

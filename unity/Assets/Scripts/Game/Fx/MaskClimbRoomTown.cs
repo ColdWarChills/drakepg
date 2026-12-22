@@ -64,7 +64,7 @@ namespace Drakepg
             if (art == null) return null;
             var r = art.textureRect;
             var part = new Rect(r.x, r.y + r.height * (1 - foot), r.width, r.height * (foot - top));
-            s = Sprite.Create(art.texture, part, new Vector2(.5f, 0), part.width / (wide / Design.PixelsPerUnit), 0, SpriteMeshType.FullRect);
+            s = Sprite.Create(art.texture, part, new Vector2(.5f, 0), part.width / (wide / Design.PixelsPerUnit), 0, SpriteMeshType.FullRect, Vector4.zero, false);
             s.hideFlags = HideFlags.DontSave;
             return props[id] = s;
         }
@@ -311,7 +311,6 @@ namespace Drakepg
 
         // --- The people: two at first, one more with every place lit ---
 
-        static readonly string[] FolkKeys = { "smith", "baker", "guard", "child", "scholar", "porter" };
         static readonly Vector2[][] Lanes =
         {
             new[] { new Vector2(238, 262), new Vector2(330, 284), new Vector2(420, 306), new Vector2(520, 346), new Vector2(560, 376) },
@@ -329,9 +328,9 @@ namespace Drakepg
         {
             for (int i = 0; i < 12; i++)
             {
-                var art = Art.Get("ui_town_folk_" + FolkKeys[i % FolkKeys.Length]);
+                var art = Art.Get("ui_town_folk_" + TownHouse.Folk[i % TownHouse.Folk.Length]);
                 if (art == null) return;
-                var w = new Walker { Lane = Lanes[(i + i / FolkKeys.Length * 2) % Lanes.Length], Speed = Rand(13, 21), Size = i % FolkKeys.Length == 3 ? .29f : .37f };
+                var w = new Walker { Lane = Lanes[(i + i / TownHouse.Folk.Length * 2) % Lanes.Length], Speed = Rand(13, 21), Size = i % TownHouse.Folk.Length == 3 ? .29f : .37f };
                 for (int k = 1; k < w.Lane.Length; k++) w.Length += (w.Lane[k] - w.Lane[k - 1]).magnitude;
                 w.Far = Rand(.1f, .9f) * w.Length;
                 w.Way = i % 2 == 0 ? 1 : -1;

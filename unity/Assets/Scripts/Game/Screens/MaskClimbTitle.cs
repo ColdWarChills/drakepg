@@ -34,6 +34,9 @@ namespace Drakepg
             Saves.SelectMage(false);
             // The music starts loading here, in the background; the room loop plays once it has.
             ClimbMusic.Prepare();
+            // The small marks and the town's pictures get ready behind the title, so what opens next does not stall.
+            ClimbGlyphs.Prepare();
+            if (!ClimbSkin.Paper) TownHouse.Preload();
             ink = MaskClimbScreen.InksOf(1);
             MakeSheet();
             if (Painted) { MakePainted(); return; }

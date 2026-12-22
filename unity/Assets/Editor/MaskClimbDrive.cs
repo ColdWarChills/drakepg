@@ -1815,9 +1815,24 @@ namespace Drakepg.EditorTools
             }
         }
 
+        static string NameUnder(VisualElement root, Vector2 at)
+        {
+            var e=root.panel.Pick(root.LocalToWorld(at));
+            while (e!=null && string.IsNullOrEmpty(e.name)) e=e.parent;
+            return e?.name ?? "nothing";
+        }
+
+        /// <summary>A left press and release at a point of the screen's design space; the panel finds what is under it.</summary>
+        static void Press(VisualElement root, Vector2 at)
+        {
+            var where=root.LocalToWorld(at);
+            using (var e=PointerDownEvent.GetPooled(new Event { type=EventType.MouseDown, button=0, mousePosition=where })) root.panel.visualTree.SendEvent(e);
+            using (var e=PointerUpEvent.GetPooled(new Event { type=EventType.MouseUp, button=0, mousePosition=where })) root.panel.visualTree.SendEvent(e);
+        }
+
         /// <summary>The town on a copy of `save` (null: a new file), step by step: "wait 60" (frames), "shot name", "show 12" (a
         /// card), "hide", "light 13" (buys what a place sells), "press 3" (the printer's card), "toll 1", "pick 1 0 1 2" (a
-        /// climb and its masks), "over 5" (the pointer on a place), "time 8" (real frame times into time.txt).</summary>
+        /// climb and its masks), "over 5" (the pointer on a place), "clicks" (real presses on every place and button into clicks.txt), "time 8" (real frame times into time.txt).</summary>
         public static string TownWalk(string folder, string save, string[] steps, int width = 1920, int height = 1080)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
@@ -1884,6 +1899,56 @@ namespace Drakepg.EditorTools
                             break;
                         }
                         case "pick": room.Pick(N(1),N(2),N(3),N(4)); break;
+                        case "clicks":
+                        {
+                            // Real presses through the panel (nothing names their target): at every place's roof, middle and foot,
+                            // what card opens; then what lies under the middle of each button. A miss starts with "!!".
+                            var said=new System.Text.StringBuilder();
+                            var root=room.Root;
+                            int missed=0;
+                            for (int place=0;place<TownHouse.Spots.Length;place++)
+                            {
+                                var spot=TownHouse.Spots[place];
+                                float high=TownHouse.High(place);
+                                var points=new[] { TownHouse.SignAt(place), spot.Feet-new Vector2(0,high*.75f), spot.Feet-new Vector2(0,high*.45f), spot.Feet-new Vector2(0,high*.12f) };
+                                foreach (var at in points)
+                                {
+                                    room.Hide();
+                                    yield return Frames(2);
+                                    // A price tag buys on the spot; anywhere else on the place opens its card.
+                                    string under=NameUnder(root,at);
+                                    bool seen=ClimbStore.Progress.Seen(place), tag=under=="room-tag-"+place;
+                                    int ink=ClimbStore.Progress.Ink;
+                                    Press(root,at);
+                                    yield return Frames(2);
+                                    bool bought=ClimbStore.Progress.Ink<ink;
+                                    bool good=tag ? bought || room.CardShown==place : !bought && room.CardShown==(seen ? place : -1);
+                                    if (!good) missed++;
+                                    said.AppendLine($"{(good ? "ok" : "!!")} {spot.Key} at {at.x:0},{at.y:0} {(seen ? "seen" : "dark")}: under it {under}, card {room.CardShown}{(bought ? $", bought for {ink-ClimbStore.Progress.Ink}" : "")}");
+                                }
+                                int own=0, all=0;
+                                var others=new HashSet<string>();
+                                for (int gx=0;gx<9;gx++) for (int gy=0;gy<9;gy++)
+                                {
+                                    var at=spot.Feet+new Vector2((gx/8f-.5f)*spot.Wide*.6f,-(.08f+gy/8f*.7f)*high);
+                                    string found=NameUnder(root,at);
+                                    all++;
+                                    if (found=="room-stand-"+place) own++; else others.Add(found);
+                                }
+                                said.AppendLine($"   {own} of {all} points of it are its own{(others.Count>0 ? "; else "+string.Join(", ",others) : "")}");
+                            }
+                            room.Hide();
+                            yield return Frames(2);
+                            foreach (var e in root.Query<VisualElement>().Where(v => v.name!=null && v.pickingMode==PickingMode.Position && v.resolvedStyle.display!=DisplayStyle.None && System.Text.RegularExpressions.Regex.IsMatch(v.name,"^room-(title|climb|swap|worn|crown|door|along|depth|ink|open)")).ToList())
+                            {
+                                var under=root.panel.Pick(e.worldBound.center);
+                                bool good=under==e || under!=null && e.Contains(under);
+                                if (!good) missed++;
+                                said.AppendLine($"{(good ? "ok" : "!!")} {e.name} {e.worldBound.width:0}x{e.worldBound.height:0}: {under?.name ?? "nothing"}");
+                            }
+                            File.WriteAllText(Path.Combine(folder,"clicks.txt"),$"missed {missed}\n{said}");
+                            break;
+                        }
                     }
                 }
                 GameRoot.I.Go(new MaskClimbTitle(),0);

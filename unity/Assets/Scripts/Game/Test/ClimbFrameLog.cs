@@ -385,8 +385,9 @@ namespace Drakepg
                 {
                     p.UnlockAll();
                     for (int i = 0; i < p.Hero.Length; i++) p.Hero[i] = 1;
-                    GameRoot.I.Go(new MaskClimbRoom(), 0);
+                    // From before the switch, so what opening the town costs is in the first frame.
                     double from = Time.realtimeSinceStartupAsDouble, prev = from, sum = 0;
+                    GameRoot.I.Go(new MaskClimbRoom(), 0);
                     int n = 0, over = 0;
                     var slow = "";
                     while (Time.realtimeSinceStartupAsDouble - from < inTown)

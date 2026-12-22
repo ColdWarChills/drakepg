@@ -102,10 +102,10 @@ namespace Drakepg
 
         /// <summary>A card's sheet: in the town always at the bottom right, clear of the row, the houses and the Climb sign
         /// (at the left for a house that stands there); on paper beside its stand.</summary>
-        VisualElement CardSheet(int place, bool worn, float w, float h)
+        VisualElement CardSheet(int place, float w, float h)
         {
             var spot = TownHouse.Spots[place];
-            bool under = !worn && spot.Feet.x + spot.Wide * .5f > 1280 - 14 - w;
+            bool under = spot.Feet.x + spot.Wide * .5f > 1280 - 14 - w;
             var sheet = card = Ui.Rect(Root, under ? 14 : 1280 - 14 - w, 720 - 14 - h, w, h, Color.clear);
             sheet.name = "room-card";
             sheet.pickingMode = PickingMode.Position;
@@ -123,7 +123,7 @@ namespace Drakepg
             float body = thing >= 0 ? ClimbGrowth.Steps * Row + 8 : lit && place == ClimbTown.Printer ? 3 * (Cell + Gap) + 30
                 : lit && place == ClimbTown.Bell ? 122 : 46;
             float h = Top + body + (price > 0 ? 56 : 8);
-            CardSheet(place, false, W, h);
+            CardSheet(place, W, h);
             var ink = inkNow.Ink;
             var colour = PlaceColour(place);
             TownHouse.Picture(card, 52, 48, 76, place, lit);
@@ -216,6 +216,7 @@ namespace Drakepg
         /// <summary>How alive a place looks now, 0 (a ruin) to 1; how far out of the dark.</summary>
         public float LitShown(int place) => houses[place]?.Lit ?? 0;
         public float SeenShown(int place) => houses[place]?.Seen ?? 0;
+        public int CardShown => shown;
         public void Over(int place) => hover = place;
         public bool Light(int place) { bool done = BuyPlace(place); Refresh(); return done; }
         public bool Press(int card) { bool done = ClimbStore.PickPrint(card); Refresh(); return done; }
