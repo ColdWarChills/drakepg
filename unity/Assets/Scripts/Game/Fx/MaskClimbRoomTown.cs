@@ -5,34 +5,44 @@ using UnityEngine.UIElements;
 
 namespace Drakepg
 {
-    // The masks room in the painted look: the town at the tower's foot (2026-12-22, rules in Rules/ClimbTown.cs, pictures in
-    // Fx/MaskClimbTownHouse.cs). One big painting of the empty ground, and on it a house for each mask and each thing ink
-    // buys: a dark shape while nothing beside it is lit, a ruin with its price or its boss's pennant once it is, and alive
-    // with light when he owns it. Lamps are strung between lit neighbours and people come back to the lanes. A mask hangs on
-    // its house's front until it is worn. The paper look (F5) keeps its own place with the stands and the camp.
+    // The masks room in the paper light box: the city under the tower (2026-12-22, rules in Rules/ClimbTown.cs, places and
+    // streets in Fx/MaskClimbTownHouse.cs). One painting of hundreds of small folded houses round a lit square, and on it a
+    // landmark for each mask and each thing ink buys, every one on its own round court. A place nobody knows yet is a dark model
+    // on a dark court; once the one before it on its street is lit it stands there as an uncoloured model with its name and its
+    // price; bought, colour climbs it and the small houses round it light up, so the city fills with light from the square out.
+    // Lamps come on along a street with both its ends lit and people walk as far as the light goes. The worn masks stand on the
+    // square exactly where the fight's row starts; everything else about a climb is on the bar at the bottom
+    // (Fx/MaskClimbRoomBar.cs). The paper look (F5) keeps its own place with the stands and the camp.
     public sealed partial class MaskClimbRoom
     {
         static bool Town => !ClimbSkin.Paper && TownHouse.Ready;
 
-        static readonly Rect PaperDoor = new Rect(1086, 163, 80, 132), TownDoor = new Rect(846, 86, 86, 174);
+        static readonly Rect PaperDoor = new Rect(1086, 163, 80, 132), TownDoor = new Rect(610, 156, 54, 52);
         /// <summary>The tower's door in design px.</summary>
         static Rect Door => Town ? TownDoor : PaperDoor;
-        /// <summary>The climb sign: at the foot of the steps (town), on the door's foot (paper).</summary>
-        static Vector2 Sign => Town ? new Vector2(852, 350) : new Vector2(PaperDoor.center.x, 324);
+        /// <summary>The climb sign on the door's foot (paper).</summary>
+        static Vector2 Sign => new Vector2(PaperDoor.center.x, 324);
 
-        static readonly float[] PaperBannerTop = { 206, 116, 26 }, PaperBannerX = { 790, 797, 804 },
-            TownBannerTop = { 250, 140, 30 }, TownBannerX = { 1052, 1052, 1052 };
-        // Climb 1 lowest, climb 3 highest: the tower's three levels.
-        static float[] BannerTop => Town ? TownBannerTop : PaperBannerTop;
-        static float[] BannerX => Town ? TownBannerX : PaperBannerX;
+        // Climb 1 lowest, climb 3 highest: the tower's three levels (paper).
+        static readonly float[] BannerTop = { 206, 116, 26 }, BannerX = { 790, 797, 804 };
 
         static readonly Vector2 CampFeet = new Vector2(826, 446);
         static Vector2 StandFeet(int k) => Town ? TownHouse.Spots[k].Feet : PaperFeet[k];
 
         /// <summary>The layer the place is drawn on: under the paper shader, or as it is.</summary>
         static int PlaceLayer => SortingLayer.NameToID(Town ? "Default" : "Stage");
-        /// <summary>The order of a thing standing in the town with its foot at `y`.</summary>
+        /// <summary>The order of a thing standing in the city with its foot at `y`.</summary>
         static int TownOrder(float y) => -31000 + Mathf.RoundToInt(y * 2);
+
+        // --- The painting and the light on it (Resources/Fx/TownCity.shader) ---
+
+        static Material cityMaterial;
+        static readonly int CityPlaceId = Shader.PropertyToID("_TownPlace"), CityCourtId = Shader.PropertyToID("_TownCourt"),
+            CityAllId = Shader.PropertyToID("_TownAll"), CityEyeId = Shader.PropertyToID("_TownEye"),
+            HouseId = Shader.PropertyToID("_House"), SheetId = Shader.PropertyToID("_Sheet");
+        readonly Vector4[] cityPlace = new Vector4[ClimbTown.Places], cityCourt = new Vector4[ClimbTown.Places];
+        static MaterialPropertyBlock houseBlock;
+        float cityUp, cityShare, gate;
 
         void MakeTown()
         {
@@ -41,67 +51,63 @@ namespace Drakepg
             place.sortingLayerID = PlaceLayer;
             float s = Design.Width / Art.Size(art).x;
             place.transform.localScale = new Vector3(s, s, 1);
-            // The lantern light on the square, breathing; a few embers.
-            glow = Fx.Image(stage, Fx.Tex.Soft, 690, 420, 0xffb56a, .1f, 1, true, -31950);
-            Stretch(glow, 1000, 460);
-            Fx.Ambient(stage, new[] { "embers" }, -29400);
-            new ClimbVignette(Root, .34f).SendToBack();
+            if (cityMaterial == null)
+            {
+                var shader = Resources.Load<Shader>("Fx/TownCity");
+                if (shader != null && shader.isSupported) cityMaterial = new Material(shader) { name = "city", hideFlags = HideFlags.DontSave };
+                else Debug.LogWarning("The city's shader is missing: it shows with every light on.");
+            }
+            if (cityMaterial != null)
+            {
+                cityMaterial.SetTexture("_Card", Art.Get("bg_climb_town_night").texture);
+                place.sharedMaterial = cityMaterial;
+                Fx.BindTexture(place);
+            }
+            new ClimbVignette(Root, .26f).SendToBack();
         }
 
-        SpriteRenderer glow;
+        // He looks round: the city turns a little about the row of masks with the pointer, the far part against the near one.
+        const float EyeZoom = 1.012f;
+        static readonly Vector2 EyeAbout = new Vector2(640, 474), EyeFar = new Vector2(6.5f, 3.4f);
+        Vector2 eye;
 
-        // --- The painted things that stand in it (scripts/climb_hifi.py "props") ---
+        /// <summary>Where a point of the painting is on the screen now.</summary>
+        Vector2 OnScreen(Vector2 p) => EyeAbout + (p - EyeAbout) * EyeZoom + eye * Mathf.Clamp((p.y - EyeAbout.y) / 414, -1, .6f);
 
-        static readonly System.Collections.Generic.Dictionary<string, Sprite> props = new System.Collections.Generic.Dictionary<string, Sprite>();
-
-        /// <summary>A part of a painted picture (`top` to `foot`, 0 to 1 down it) as a sprite `wide` design px wide, standing on
-        /// its foot; null without the art.</summary>
-        static Sprite Prop(string key, float wide, float top = 0, float foot = 1)
+        void StepEye(float dt)
         {
-            string id = key + top + foot;
-            if (props.TryGetValue(id, out var s) && s != null) return s;
+            var to = Vector2.zero;
+            if (GameRoot.I.PointerDesign() is Vector2 at)
+                to = new Vector2(-Mathf.Clamp((at.x - 640) / 640, -1, 1) * EyeFar.x, -Mathf.Clamp((at.y - 360) / 360, -1, 1) * EyeFar.y);
+            eye = Vector2.Lerp(eye, to, 1 - Mathf.Exp(-dt * 3.2f));
+        }
+
+        static void Shift(VisualElement e, Vector2 by) => e.style.translate = new Translate(by.x, by.y);
+
+        // --- The things that stand in it ---
+
+        static readonly Dictionary<string, Sprite> props = new Dictionary<string, Sprite>();
+
+        /// <summary>A picture as a sprite `wide` design px wide, standing on its foot; null without the art.</summary>
+        static Sprite Prop(string key, float wide)
+        {
+            if (props.TryGetValue(key, out var s) && s != null) return s;
             var art = Art.Get(key);
             if (art == null) return null;
             var r = art.textureRect;
-            var part = new Rect(r.x, r.y + r.height * (1 - foot), r.width, r.height * (foot - top));
-            s = Sprite.Create(art.texture, part, new Vector2(.5f, 0), part.width / (wide / Design.PixelsPerUnit), 0, SpriteMeshType.FullRect, Vector4.zero, false);
+            s = Sprite.Create(art.texture, r, new Vector2(.5f, 0), r.width / (wide / Design.PixelsPerUnit), 0, SpriteMeshType.FullRect, Vector4.zero, false);
             s.hideFlags = HideFlags.DontSave;
-            return props[id] = s;
+            return props[key] = s;
         }
 
-        // The pedestal under each mask, the worn row's too: its foot stands lower on the yard than the row's own feet.
-        static Sprite Pedestal => Town ? Prop("ui_climb_pedestal", 66) : null;
-
-        /// <summary>A banner's cloth: the painted linen in the climb's colour, its rod and its swallowtail kept in shape.</summary>
-        static bool Linen(MeshGenerationContext ctx, Rect box, Color dye)
-        {
-            var art = Town ? Art.Get("ui_climb_banner") : null;
-            if (art == null) return false;
-            var tex = art.texture;
-            var from = art.textureRect;
-            float[] at = { 0, .085f, .74f, 1 }, y = { box.yMin, box.yMin + 15, box.yMax - 24, box.yMax };
-            var mesh = ctx.Allocate(8, 18, tex);
-            var region = mesh.uvRegion;
-            for (int i = 0; i < 4; i++)
-                for (int side = 0; side < 2; side++)
-                {
-                    var uv = new Vector2((from.x + side * from.width) / tex.width, (from.y + (1 - at[i]) * from.height) / tex.height);
-                    mesh.SetNextVertex(new Vertex { position = new Vector3(side == 0 ? box.xMin : box.xMax, y[i], Vertex.nearZ),
-                        uv = region.min + Vector2.Scale(uv, region.size), tint = i == 0 ? Color.Lerp(Color.white, dye, .5f) : dye });
-                }
-            for (ushort i = 0; i < 6; i += 2)
-                foreach (ushort k in new ushort[] { 0, 1, 3, 0, 3, 2 }) mesh.SetNextIndex((ushort)(i + k));
-            return true;
-        }
-
-        // --- The houses ---
+        // The plinth under each worn mask.
+        static Sprite Pedestal => Town ? Prop("ui_town_plinth", 80) : null;
 
         sealed class House
         {
             public int Place;
-            public SpriteRenderer Ruin, Live, Shine, Glow, Shade;
+            public SpriteRenderer Body;
             public VisualElement Hit, Tag;
-            public Label Name;
             public Fx.Flow Smoke;
             public float Lit, Seen, Hover, Flash, Pop, PopSpeed;
             // What it was last told to be, to catch the moment it changes; Up: it has come into the picture.
@@ -110,10 +116,10 @@ namespace Drakepg
 
         readonly House[] houses = new House[ClimbTown.Places];
 
-        // Chimneys that smoke when lit: the place, and where on its picture.
-        static readonly (int place, float x, float y)[] Chimneys = { (MaskClimb.Fire, .58f, .02f), (MaskClimb.Ram, .7f, .04f), (ClimbTown.Printer, .62f, .05f) };
+        // Chimneys that smoke when lit: the place, and where on its model.
+        static readonly (int place, float x, float y)[] Chimneys = { (MaskClimb.Fire, .72f, .03f) };
 
-        /// <summary>Lit on the screen: a mask new to him waits until the town has shown it.</summary>
+        /// <summary>Lit on the screen: a mask new to him waits until the city has shown it.</summary>
         static bool LitNow(int place) => P.Lit(place) && !(ClimbTown.IsMask(place) && ClimbStore.IsNew(place));
         static bool SeenNow(int place)
         {
@@ -124,19 +130,22 @@ namespace Drakepg
 
         void MakeHouses()
         {
+            houseBlock ??= new MaterialPropertyBlock();
             for (int i = 0; i < houses.Length; i++)
             {
                 var spot = TownHouse.Spots[i];
                 var h = houses[i] = new House { Place = i };
-                float high = TownHouse.High(i);
-                int order = TownOrder(spot.Feet.y);
-                h.Shade = Fx.Image(stage, Fx.Tex.Soft, spot.Feet.x, spot.Feet.y - spot.Wide * .1f, 0x000000, .6f, 1, false, -31800);
-                Stretch(h.Shade, spot.Wide * 1.35f, spot.Wide * .5f);
-                h.Glow = Fx.Image(stage, Fx.Tex.Soft, spot.Feet.x, spot.Feet.y - spot.Wide * .06f, spot.Light, 0, 1, true, -31700);
-                Stretch(h.Glow, spot.Wide * 2.5f, spot.Wide * 1.15f);
-                h.Ruin = HousePart(spot.Feet, order, i, false, Fx.AlphaMaterial);
-                h.Live = HousePart(spot.Feet, order + 1, i, true, Fx.AlphaMaterial);
-                h.Shine = HousePart(spot.Feet, order + 2, i, true, Fx.AdditiveMaterial);
+                var go = new GameObject("house " + spot.Key);
+                go.transform.SetParent(stage, false);
+                var r = h.Body = go.AddComponent<SpriteRenderer>();
+                r.sprite = TownHouse.Of(i, true);
+                r.sharedMaterial = TownHouse.Material ?? Fx.AlphaMaterial;
+                Fx.BindTexture(r);
+                r.sortingOrder = TownOrder(spot.Feet.y);
+                r.GetPropertyBlock(houseBlock);
+                houseBlock.SetVector(SheetId, TownHouse.SheetOf(i));
+                r.SetPropertyBlock(houseBlock);
+                go.transform.localScale = Vector3.zero;
             }
             // Hit areas from the back to the front, so the nearer of two houses takes the click.
             var back = new List<House>(houses);
@@ -145,100 +154,102 @@ namespace Drakepg
             {
                 int place = h.Place;
                 var spot = TownHouse.Spots[place];
-                float high = TownHouse.High(place), wide = spot.Wide * .84f;
-                h.Hit = Ui.Rect(Root, spot.Feet.x - wide * .5f, spot.Feet.y - high * .94f, wide, high * .94f, Color.clear);
+                float high = TownHouse.High(place), wide = spot.Wide * .92f;
+                h.Hit = Ui.Rect(Root, spot.Feet.x - wide * .5f, spot.Feet.y - high * .96f, wide, high * .96f + 4, Color.clear);
                 h.Hit.name = "room-stand-" + place;
-                h.Hit.RegisterCallback<PointerEnterEvent>(_ => hover = place);
-                h.Hit.RegisterCallback<PointerLeaveEvent>(_ => { if (hover == place) hover = -1; });
+                Hovers(h.Hit, place);
                 Click(h.Hit, () => { if (SeenNow(place)) OpenCard(place); });
             }
             foreach (var h in back)
             {
-                int place = h.Place;
-                var spot = TownHouse.Spots[place];
-                h.Name = Words(Root, spot.Feet.x, spot.Feet.y - TownHouse.High(place) - 2, ClimbTown.NameOf(place), 18,
-                    ClimbTown.IsMask(place) ? ClimbSkin.Of(place) : Color.Lerp(Design.Hex(spot.Light), Color.white, .35f), true, .5f, 1);
-                Fonts.Heavy(h.Name);
-                h.Tag = new VisualElement { name = "room-tag-box-" + place, pickingMode = PickingMode.Ignore };
-                h.Tag.style.position = Position.Absolute;
-                h.Tag.style.left = spot.Feet.x;
-                h.Tag.style.top = spot.Feet.y - 10;
+                h.Tag = new VisualElement { name = "room-tag-box-" + h.Place, pickingMode = PickingMode.Ignore };
+                Ui.Place(h.Tag, TownHouse.Spots[h.Place].Lip.x + (h.Place == MaskClimb.Fang ? 22 : h.Place == ClimbTown.Mender ? -14 : 0), TownHouse.Spots[h.Place].Lip.y);
                 Root.Add(h.Tag);
             }
-            MakeStrings();
+            MakeLamps();
             MakeFolk();
         }
 
-        SpriteRenderer HousePart(Vector2 feet, int order, int place, bool lit, Material material)
+        void Hovers(VisualElement e, int place)
         {
-            var go = new GameObject("house " + TownHouse.Spots[place].Key);
-            go.transform.SetParent(stage, false);
-            var r = go.AddComponent<SpriteRenderer>();
-            r.sprite = TownHouse.Of(place, lit);
-            r.sharedMaterial = material;
-            Fx.BindTexture(r);
-            r.sortingOrder = order;
-            r.color = Color.clear;
-            go.transform.position = Design.World(feet.x, feet.y);
-            return r;
+            e.pickingMode = PickingMode.Position;
+            e.RegisterCallback<PointerEnterEvent>(_ => hover = place);
+            e.RegisterCallback<PointerLeaveEvent>(_ => { if (hover == place) hover = -1; });
         }
 
-        float HouseDue(int place) => brushed ? brushAt + .2f + (TownHouse.Spots[place].Feet - rowFeet).magnitude / 1100f : 999;
+        float HouseDue(int place) => brushed ? brushAt + .12f + (TownHouse.Spots[place].Court - new Vector2(628, 415)).magnitude / 1500f : 999;
 
         void StepTown(float dt)
         {
-            if (glow == null) return;
+            StepEye(dt);
+            cityUp = Mathf.MoveTowards(cityUp, brushed ? 1 : 0, dt / .8f);
             int alight = 0;
+            foreach (var h in houses) if (h != null && h.WasLit) alight++;
+            cityShare = Mathf.MoveTowards(cityShare, alight / (float)houses.Length, dt * .35f);
+            float reach = 108 + 150 * cityShare;
             foreach (var h in houses)
             {
                 if (h == null) continue;
                 int p = h.Place;
+                var spot = TownHouse.Spots[p];
                 bool up = brushed && clock >= HouseDue(p), lit = LitNow(p), seen = SeenNow(p);
                 if (up && !h.Up) { h.Up = true; h.WasLit = lit; h.WasSeen = seen; }
                 if (h.Up && lit != h.WasLit) { h.WasLit = lit; if (lit) Wake(h); RefreshTags(); }
-                if (h.Up && seen != h.WasSeen) { h.WasSeen = seen; if (seen) { h.Flash = .5f; Sfx.Once("glint", .8f); } RefreshTags(); }
-                if (h.WasLit) alight++;
-                h.Lit = Mathf.MoveTowards(h.Lit, h.Up && h.WasLit ? 1 : 0, dt / .7f);
-                h.Seen = Mathf.MoveTowards(h.Seen, h.Up && h.WasSeen ? 1 : 0, dt / (h.Up && h.WasLit ? .3f : 1.1f));
-                h.Hover = Mathf.MoveTowards(h.Hover, h.WasSeen && (hover == p || shown == p) ? 1 : 0, dt * 7);
-                h.Flash = Mathf.MoveTowards(h.Flash, 0, dt * 1.6f);
+                if (h.Up && seen != h.WasSeen) { h.WasSeen = seen; if (seen) { h.Flash = .4f; h.PopSpeed = 1.6f; Sfx.Once("glint", .8f); } RefreshTags(); }
+                h.Lit = Mathf.MoveTowards(h.Lit, h.Up && h.WasLit ? 1 : 0, dt / .9f);
+                h.Seen = Mathf.MoveTowards(h.Seen, h.Up && h.WasSeen ? 1 : 0, dt / .7f);
+                bool hot = h.WasSeen && (hover == p || shown == p);
+                float was = h.Hover;
+                h.Hover = Mathf.MoveTowards(h.Hover, hot ? 1 : 0, dt * 7);
+                if (h.Hover != was && plateNames[p] != null)
+                    plateNames[p].style.color = Color.Lerp(LitNow(p) ? ClimbSkin.Words : ClimbSkin.Quiet, ClimbSkin.Gold, h.Hover);
+                h.Flash = Mathf.MoveTowards(h.Flash, 0, dt * 1.4f);
                 h.PopSpeed += (-h.Pop * 240 - h.PopSpeed * 13) * dt;
                 h.Pop += h.PopSpeed * dt;
-                float up1 = Mathf.Clamp01((clock - HouseDue(p)) / .35f), light = h.Lit * h.Lit * (3 - 2 * h.Lit);
-                float flick = 1 + .07f * Mathf.Sin(clock * 7.3f + p * 2.1f) + .05f * Mathf.Sin(clock * 12.7f + p);
-                // A dark shape until something beside it is lit; the ruin goes once the house stands over it.
-                float dim = Mathf.Lerp(.24f, 1, h.Seen);
-                h.Ruin.color = new Color(dim * .92f, dim * .96f, dim, up1 * Mathf.Clamp01(2 - 2 * light));
-                h.Live.color = new Color(1, 1, 1, light);
-                h.Shine.sprite = h.WasLit ? h.Live.sprite : h.Ruin.sprite;
-                h.Shine.color = new Color(1, .94f, .82f, up1 * Mathf.Clamp01(.2f * h.Hover + .75f * h.Flash));
-                var g = h.Glow.color; g.a = .34f * light * flick + .3f * h.Flash; h.Glow.color = g;
-                h.Shade.color = new Color(0, 0, 0, .62f * up1);
-                var size = new Vector3(1 + .02f * h.Hover - h.Pop * .5f, 1 + .02f * h.Hover + h.Pop, 1);
-                h.Ruin.transform.localScale = h.Live.transform.localScale = h.Shine.transform.localScale = size;
-                h.Name.style.opacity = h.Hover * up1;
-                h.Tag.style.opacity = up1 * h.Seen;
+                float light = h.Lit * h.Lit * (3 - 2 * h.Lit);
+                cityPlace[p] = new Vector4(spot.Court.x, spot.Court.y, reach * (.25f + .75f * light), light);
+                cityCourt[p] = new Vector4(spot.Round * .5f, h.Seen, h.Hover, h.Flash);
+                // It folds up out of the painting, a little too far and back.
+                float t = Mathf.Clamp01((clock - HouseDue(p)) / .46f), fold = t <= 0 ? 0 : 1 + 2.4f * Mathf.Pow(t - 1, 3) + 1.4f * Mathf.Pow(t - 1, 2);
+                var at = OnScreen(spot.Feet);
+                h.Body.transform.position = Design.World(at.x, at.y);
+                h.Body.transform.localScale = new Vector3(1 + .03f * h.Hover - h.Pop * .5f, fold * (1 + .03f * h.Hover + h.Pop), 1);
+                h.Body.GetPropertyBlock(houseBlock);
+                houseBlock.SetVector(HouseId, new Vector4(light, h.Seen, h.Flash, h.Hover));
+                h.Body.SetPropertyBlock(houseBlock);
+                var by = at - spot.Feet;
+                Shift(h.Hit, by);
+                Shift(h.Tag, OnScreen(spot.Lip) - spot.Lip);
+                h.Tag.style.opacity = Mathf.Clamp01((clock - HouseDue(p) - .25f) / .3f) * h.Seen;
+                if (p < Kinds) stands[p].Top = OnScreen(TownHouse.SignAt(p)) - new Vector2(0, 2 * h.Hover);
                 if (h.Smoke == null && h.Lit >= 1) Smoke(h);
             }
-            var c = glow.color;
-            c.a = .07f + .005f * alight + .016f * Mathf.Sin(clock * 1.9f) + .012f * Mathf.Sin(clock * 4.3f + 1.1f);
-            glow.color = c;
-            StepStrings();
+            gate = Mathf.MoveTowards(gate, plaqueHover && WornCount == 3 ? 1 : .25f + .1f * Mathf.Sin(clock * 1.4f), dt * 4);
+            if (cityMaterial != null)
+            {
+                cityMaterial.SetVectorArray(CityPlaceId, cityPlace);
+                cityMaterial.SetVectorArray(CityCourtId, cityCourt);
+                cityMaterial.SetVector(CityAllId, new Vector4(cityShare, clock, cityUp * cityUp * (3 - 2 * cityUp), gate));
+                cityMaterial.SetVector(CityEyeId, new Vector4(eye.x, eye.y, EyeZoom, EyeAbout.y));
+            }
+            StepLamps();
             StepFolk(dt, alight);
         }
 
-        /// <summary>A place comes alive: a flash of its light, sparks, and the house settles on its foot.</summary>
+        /// <summary>A place comes alive: colour climbs it, its light goes out over the houses round it, sparks and scraps fly.</summary>
         void Wake(House h)
         {
             var spot = TownHouse.Spots[h.Place];
             h.Flash = 1;
             h.Pop = -.1f;
             h.PopSpeed = 3.4f;
-            Fx.Burst(stage, spot.Feet.x, spot.Feet.y - TownHouse.High(h.Place) * .4f, Fx.Tex.Spark, 26, new Fx.Emit
+            var at = OnScreen(spot.Feet);
+            Fx.Burst(stage, at.x, at.y - TownHouse.High(h.Place) * .4f, Fx.Tex.Spark, 26, new Fx.Emit
             {
                 Speed = Fx.Val.Rand(60, 190), Angle = Fx.Val.Rand(200, 340), GravityY = 120, Scale = Fx.Val.Life(.5f, 0), Alpha = Fx.Val.Life(1, 0),
                 Lifespan = Fx.Val.Rand(600, 1200), Tint = spot.Light, Add = true, Order = -29300
             });
+            Splash(at - new Vector2(0, TownHouse.High(h.Place) * .5f), ClimbTown.IsMask(h.Place) ? h.Place : MaskClimb.Storm, 8);
             Sfx.Once("rare");
         }
 
@@ -248,139 +259,141 @@ namespace Drakepg
             {
                 if (place != h.Place) continue;
                 var spot = TownHouse.Spots[place];
-                h.Smoke = Fx.Stream(stage, spot.Feet.x + (x - .5f) * spot.Wide, spot.Feet.y - (1 - y) * TownHouse.High(place), Fx.Tex.Soft, new Fx.Emit
+                var at = OnScreen(spot.Feet + new Vector2((x - .5f) * spot.Wide, -(1 - y) * TownHouse.High(place)));
+                h.Smoke = Fx.Stream(stage, at.x, at.y, Fx.Tex.Soft, new Fx.Emit
                 {
-                    SpeedY = Fx.Val.Rand(-24, -14), SpeedX = Fx.Val.Rand(3, 9), Scale = Fx.Val.Life(.12f, .5f),
-                    AlphaOverLife = (t, _) => .2f * Mathf.Sin(t * Mathf.PI), Lifespan = 3400, Frequency = 380, Tint = 0x9aa2b8, Order = -29350
+                    SpeedY = Fx.Val.Rand(-20, -12), SpeedX = Fx.Val.Rand(3, 8), Scale = Fx.Val.Life(.08f, .34f),
+                    AlphaOverLife = (t, _) => .20f * Mathf.Sin(t * Mathf.PI), Lifespan = 3200, Frequency = 380, Tint = 0xcbb9c6, Order = -29350
                 });
             }
         }
 
-        // --- Lamps strung between lit neighbours ---
+        // --- Lamps along a street with both its ends lit ---
 
-        static readonly (int a, int b)[] Pairs =
+        sealed class Lamps { public TownStreet.Street Street; public Transform Root; public Vector2 Mid; public SpriteRenderer[] Halo, Bulb; public float Shown = -1; }
+        readonly List<Lamps> lamps = new List<Lamps>();
+
+        void MakeLamps()
         {
-            (MaskClimb.Storm, MaskClimb.Frost), (MaskClimb.Frost, MaskClimb.Bow), (MaskClimb.Fire, MaskClimb.Thorn),
-            (MaskClimb.Thorn, MaskClimb.Dead), (MaskClimb.Fang, ClimbTown.Printer), (ClimbTown.Printer, ClimbTown.Well), (MaskClimb.Ram, ClimbTown.Mender), (ClimbTown.Mender, ClimbTown.School),
-            (ClimbTown.School, ClimbTown.Clock), (ClimbTown.Clock, ClimbTown.Fortune), (ClimbTown.Fortune, ClimbTown.Bell),
-            (ClimbTown.Bell, MaskClimb.Shell), (MaskClimb.Shell, MaskClimb.Stone)
-        };
-
-        sealed class Lamps { public int A, B; public SpriteRenderer[] Halo, Bulb; public float Shown; }
-        readonly List<Lamps> strings = new List<Lamps>();
-
-        void MakeStrings()
-        {
-            foreach (var (a, b) in Pairs)
+            foreach (var street in TownStreet.All)
             {
-                Vector2 Hook(int p, float side) => TownHouse.Spots[p].Feet + new Vector2(side * TownHouse.Spots[p].Wide * .3f, -TownHouse.High(p) * .66f);
-                float to = Mathf.Sign(TownHouse.Spots[b].Feet.x - TownHouse.Spots[a].Feet.x);
-                Vector2 from = Hook(a, to), end = Hook(b, -to);
-                float far = (end - from).magnitude;
-                int n = Mathf.Clamp(Mathf.RoundToInt(far / 15), 3, 14);
-                var s = new Lamps { A = a, B = b, Halo = new SpriteRenderer[n], Bulb = new SpriteRenderer[n] };
+                var line = street.Line;
+                float far = 0;
+                for (int i = 1; i < line.Length; i++) far += (line[i] - line[i - 1]).magnitude;
+                // A few steps onto the square need none: it is light there.
+                if (far < 45) continue;
+                int n = Mathf.Max(2, Mathf.RoundToInt(far / 13));
+                var s = new Lamps { Street = street, Mid = line[line.Length / 2], Halo = new SpriteRenderer[n], Bulb = new SpriteRenderer[n] };
+                s.Root = new GameObject("lamps").transform;
+                s.Root.SetParent(stage, false);
                 for (int i = 0; i < n; i++)
                 {
-                    float t = (i + .5f) / n;
-                    var at = Vector2.Lerp(from, end, t) + new Vector2(0, (10 + far * .12f) * 4 * t * (1 - t));
-                    s.Halo[i] = Fx.Image(stage, Fx.Tex.Soft, at.x, at.y, 0xffb04a, 0, 1, true, -29600);
-                    Stretch(s.Halo[i], 17, 17);
-                    s.Bulb[i] = Fx.Image(stage, Fx.Tex.Soft, at.x, at.y, 0xffe9b0, 0, 1, true, -29599);
-                    Stretch(s.Bulb[i], 6, 6);
+                    // Left and right in turn, on the street's kerb.
+                    float left = (i + .5f) / n * far;
+                    int k = 1;
+                    while (k < line.Length - 1 && left > (line[k] - line[k - 1]).magnitude) { left -= (line[k] - line[k - 1]).magnitude; k++; }
+                    var step = (line[k] - line[k - 1]).normalized;
+                    var at = line[k - 1] + step * left + new Vector2(-step.y, step.x * .7f) * (i % 2 == 0 ? 6.5f : -6.5f);
+                    at = EyeAbout + (at - EyeAbout) * EyeZoom;
+                    s.Halo[i] = Fx.Image(s.Root, Fx.Tex.Soft, at.x, at.y, 0xffa63e, 0, 1, true, -30900 + (int)at.y);
+                    Stretch(s.Halo[i], 17, 14);
+                    s.Bulb[i] = Fx.Image(s.Root, Fx.Tex.Soft, at.x, at.y - 1, 0xffedc0, 0, 1, true, -30899 + (int)at.y);
+                    Stretch(s.Bulb[i], 5, 5);
                 }
-                strings.Add(s);
+                lamps.Add(s);
             }
         }
 
-        void StepStrings()
+        void StepLamps()
         {
-            foreach (var s in strings)
+            foreach (var s in lamps)
             {
-                float to = Mathf.Min(houses[s.A].Lit, houses[s.B].Lit);
-                if (to <= 0 && s.Shown <= 0) continue;
+                float to = Mathf.Min(s.Street.A == TownStreet.Square ? 1 : houses[s.Street.A].Lit, s.Street.B == TownStreet.Square ? 1 : houses[s.Street.B].Lit);
+                if (to <= 0 && s.Shown <= 0) { if (s.Shown < 0) { s.Shown = 0; s.Root.gameObject.SetActive(false); } continue; }
+                if (!s.Root.gameObject.activeSelf) s.Root.gameObject.SetActive(true);
                 s.Shown = to;
+                var by = eye * Mathf.Clamp((s.Mid.y - EyeAbout.y) / 414, -1, .6f);
+                s.Root.localPosition = new Vector3(by.x, -by.y, 0) / Design.PixelsPerUnit;
                 for (int i = 0; i < s.Halo.Length; i++)
                 {
-                    // They light one after another from the first house to the second.
-                    float on = Mathf.Clamp01(to * 2 - i / (float)s.Halo.Length), twinkle = .82f + .18f * Mathf.Sin(clock * 2.3f + i * 1.9f + s.A);
-                    var c = s.Halo[i].color; c.a = .6f * on * twinkle; s.Halo[i].color = c;
+                    // They light one after another from the first end to the second.
+                    float on = Mathf.Clamp01(to * 2 - i / (float)s.Halo.Length), twinkle = .84f + .16f * Mathf.Sin(clock * 2.1f + i * 1.9f + s.Mid.x);
+                    var c = s.Halo[i].color; c.a = .55f * on * twinkle; s.Halo[i].color = c;
                     c = s.Bulb[i].color; c.a = on; s.Bulb[i].color = c;
                 }
             }
         }
 
-        // --- The people: two at first, one more with every place lit ---
+        // --- The people: two at first, one more with every place lit, each as far as the light goes ---
 
-        static readonly Vector2[][] Lanes =
+        sealed class Walker
         {
-            new[] { new Vector2(238, 262), new Vector2(330, 284), new Vector2(420, 306), new Vector2(520, 346), new Vector2(560, 376) },
-            new[] { new Vector2(10, 402), new Vector2(120, 424), new Vector2(300, 440), new Vector2(430, 452), new Vector2(520, 470) },
-            new[] { new Vector2(210, 716), new Vector2(300, 640), new Vector2(400, 574), new Vector2(480, 520), new Vector2(560, 482) },
-            new[] { new Vector2(1184, 486), new Vector2(1080, 456), new Vector2(960, 432), new Vector2(860, 440), new Vector2(760, 470) },
-            new[] { new Vector2(790, 330), new Vector2(740, 372), new Vector2(800, 420), new Vector2(900, 404) },
-            new[] { new Vector2(560, 500), new Vector2(700, 520), new Vector2(790, 486), new Vector2(900, 446), new Vector2(1010, 440) },
-        };
-
-        sealed class Walker { public SpriteRenderer Body, Lamp, Shade; public Vector2[] Lane; public float Far, Length, Speed, Rest, Shown, Size; public int Way = 1; }
+            public SpriteRenderer Body, Shade;
+            public TownStreet.Way Way;
+            public float Far, Speed, Rest, Shown, High, Side, Face = 1, Beat;
+            public int Step = 1;
+        }
         readonly List<Walker> folk = new List<Walker>();
+        const int FolkCap = 16;
 
         void MakeFolk()
         {
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < FolkCap; i++)
             {
-                var art = Art.Get("ui_town_folk_" + TownHouse.Folk[i % TownHouse.Folk.Length]);
+                string who = TownHouse.Folk[i % TownHouse.Folk.Length];
+                var art = Art.Get("ui_town_folk_" + who);
                 if (art == null) return;
-                var w = new Walker { Lane = Lanes[(i + i / TownHouse.Folk.Length * 2) % Lanes.Length], Speed = Rand(13, 21), Size = i % TownHouse.Folk.Length == 3 ? .29f : .37f };
-                for (int k = 1; k < w.Lane.Length; k++) w.Length += (w.Lane[k] - w.Lane[k - 1]).magnitude;
-                w.Far = Rand(.1f, .9f) * w.Length;
-                w.Way = i % 2 == 0 ? 1 : -1;
-                w.Shade = Fx.Image(stage, Fx.Tex.Soft, 0, 0, 0x000000, 0, 1, false, -31650);
-                Stretch(w.Shade, 26, 9);
-                w.Lamp = Fx.Image(stage, Fx.Tex.Soft, 0, 0, 0xffb45e, 0, 1, true, -31640);
-                Stretch(w.Lamp, 74, 40);
-                var go = new GameObject("folk " + i);
+                var way = TownStreet.Ways[i % TownStreet.Ways.Count];
+                var square = way.Stops.Find(s => s.place == TownStreet.Square);
+                var w = new Walker { Way = way, Speed = Rand(12, 19), High = who == "child" ? .78f : Rand(.95f, 1.06f), Side = Rand(-2.5f, 2.5f), Beat = Rand(0, 6) };
+                w.Far = Mathf.Lerp(square.from, square.to, Rand(.05f, .95f));
+                w.Step = i % 2 == 0 ? 1 : -1;
+                w.Shade = Fx.Image(stage, Fx.Tex.Soft, 0, 0, 0x1a0c18, 0, 1, false, -31650);
+                Stretch(w.Shade, 19, 7);
+                var go = new GameObject("folk " + who);
                 go.transform.SetParent(stage, false);
                 w.Body = go.AddComponent<SpriteRenderer>();
                 w.Body.sprite = art;
                 w.Body.sharedMaterial = Fx.AlphaMaterial;
                 Fx.BindTexture(w.Body);
+                w.Body.enabled = w.Shade.enabled = false;
                 folk.Add(w);
             }
         }
+
+        bool Lights(int place) => houses[place].Lit > .6f;
 
         void StepFolk(float dt, int alight)
         {
             for (int i = 0; i < folk.Count; i++)
             {
                 var w = folk[i];
-                bool here = i < alight - 1;
-                w.Shown = Mathf.MoveTowards(w.Shown, here && clock > brushAt + .8f ? 1 : 0, dt / .9f);
-                if (w.Shown <= 0) { w.Body.enabled = w.Lamp.enabled = w.Shade.enabled = false; continue; }
-                w.Body.enabled = w.Lamp.enabled = w.Shade.enabled = true;
+                w.Shown = Mathf.MoveTowards(w.Shown, i < alight && clock > brushAt + .7f ? 1 : 0, dt / .8f);
+                if (w.Shown <= 0) { w.Body.enabled = w.Shade.enabled = false; continue; }
+                w.Body.enabled = w.Shade.enabled = true;
+                var (from, to) = w.Way.Open(Lights);
                 if (w.Rest > 0) w.Rest -= dt;
                 else
                 {
-                    w.Far += w.Way * w.Speed * dt;
-                    if (w.Far <= 0 || w.Far >= w.Length) { w.Far = Mathf.Clamp(w.Far, 0, w.Length); w.Way = -w.Way; w.Rest = Rand(1.5f, 5); }
+                    w.Far += w.Step * w.Speed * dt;
+                    w.Beat += dt * w.Speed * .55f;
+                    if (w.Step < 0 && w.Far <= from || w.Step > 0 && w.Far >= to) { w.Far = Mathf.Clamp(w.Far, from, to); w.Step = -w.Step; w.Rest = Rand(1.5f, 5); }
                 }
-                float left = w.Far;
-                int k = 1;
-                while (k < w.Lane.Length - 1 && left > (w.Lane[k] - w.Lane[k - 1]).magnitude) { left -= (w.Lane[k] - w.Lane[k - 1]).magnitude; k++; }
-                var step = w.Lane[k] - w.Lane[k - 1];
-                var at = w.Lane[k - 1] + step.normalized * Mathf.Min(left, step.magnitude);
-                // Two people on one lane keep to their own side of it.
-                at.y += i >= Lanes.Length ? 9 : 0;
-                float size = w.Size * Mathf.Lerp(.82f, 1.18f, Mathf.InverseLerp(260, 700, at.y)), beat = w.Rest > 0 ? 0 : w.Far * .32f;
-                int face = (step.x >= 0 ? 1 : -1) * w.Way;
-                w.Body.transform.position = Design.World(at.x, at.y - 96 * size * .5f - 1.6f * Mathf.Abs(Mathf.Sin(beat)));
-                w.Body.transform.localScale = new Vector3(size * face, size, 1);
-                w.Body.transform.localRotation = Quaternion.Euler(0, 0, 2.4f * Mathf.Sin(beat));
+                var at = w.Way.At(w.Far, out var along);
+                at += new Vector2(-along.y, along.x * .5f) * w.Side;
+                if (Mathf.Abs(along.x) > .25f) w.Face = Mathf.MoveTowards(w.Face, Mathf.Sign(along.x) * w.Step, dt * 9);
+                var on = OnScreen(at);
+                float high = w.High * Mathf.Lerp(18, 29, Mathf.InverseLerp(180, 540, at.y)), full = Art.Size(w.Body.sprite).y, scale = high / (full * 164 / 180);
+                float hop = w.Rest > 0 ? 0 : Mathf.Abs(Mathf.Sin(w.Beat));
+                // Its feet are 8 of 180 px above the picture's foot.
+                w.Body.transform.position = Design.World(on.x, on.y - (.5f - 8 / 180f) * full * scale - 1.3f * hop);
+                w.Body.transform.localScale = new Vector3(scale * (Mathf.Abs(w.Face) < .15f ? .15f : w.Face), scale, 1);
+                w.Body.transform.localRotation = Quaternion.Euler(0, 0, w.Rest > 0 ? 0 : 2.6f * Mathf.Sin(w.Beat));
                 w.Body.sortingOrder = TownOrder(at.y);
-                w.Body.color = new Color(1, 1, 1, w.Shown);
-                w.Shade.transform.position = Design.World(at.x, at.y - 1);
-                w.Lamp.transform.position = Design.World(at.x + face * 9, at.y - 2);
-                w.Shade.color = new Color(0, 0, 0, .5f * w.Shown);
-                var c = w.Lamp.color; c.a = .34f * w.Shown; w.Lamp.color = c;
+                w.Body.color = new Color(.96f, .92f, .88f, w.Shown);
+                w.Shade.transform.position = Design.World(on.x + 1.5f, on.y - .5f);
+                w.Shade.sortingOrder = TownOrder(at.y) - 1;
+                w.Shade.color = new Color(.10f, .05f, .09f, .42f * w.Shown);
             }
         }
     }

@@ -16,6 +16,11 @@ namespace Drakepg
         readonly CrownMark[] crowns = new CrownMark[3], standCrowns = new CrownMark[Kinds];
         readonly float[] crownPop = new float[3];
         Label wayWord;
+        // In the city its name stands on a strip under the row, and a mask that could lead asks for it in words, only while the
+        // pointer is on it.
+        ClimbPlate wayPlate;
+        readonly ClimbPlate[] leadAsks = new ClimbPlate[3];
+        readonly float[] askShown = new float[3];
 
         /// <summary>The mask that will lead (-1 none), for the driver.</summary>
         public int Leads => lead;
@@ -27,10 +32,17 @@ namespace Drakepg
             {
                 int slot = i;
                 var at = wornAt[i];
-                var hit = crownHits[i] = Ui.Rect(Root, at.x - 24, at.y - side * .62f - 32, 48, 36, Color.clear);
+                float half = Town ? 54 : 24;
+                var hit = crownHits[i] = Ui.Rect(Root, at.x - half, at.y - side * .62f - 32, half * 2, 36, Color.clear);
                 hit.name = "room-crown-" + i;
                 hit.style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(100));
-                crowns[i] = new CrownMark(hit, 24, 20, 34);
+                crowns[i] = new CrownMark(hit, half, 20, 34);
+                if (Town)
+                {
+                    var ask = leadAsks[i] = new ClimbPlate(hit, half, 8, 22);
+                    new CrownMark(ask.Room(16, 12), 8, 6, 16);
+                    ask.Word("Let it lead", 14, ClimbSkin.Words, 6);
+                }
                 Click(hit, () => { if (slots[slot] >= 0) Crown(slots[slot]); });
                 Tooltip.Attach(hit, () =>
                 {
@@ -38,12 +50,20 @@ namespace Drakepg
                     return k < 0 ? ("", "") : ((k == lead ? Names[k] + " leads: " : $"Let {Names[k]} lead: ") + ClimbLeads.Names[k], ClimbLeads.Words(k));
                 });
             }
+            if (Town)
+            {
+                wayPlate = new ClimbPlate(Root, rowFeet.x, rowFeet.y + 61, 24, 8);
+                new CrownMark(wayPlate.Room(18, 14), 9, 7, 18);
+                wayWord = wayPlate.Word("", 16, ClimbSkin.Words, 7);
+                Fonts.Title(wayWord);
+                return;
+            }
             for (int k = 0; k < Kinds; k++)
             {
                 var s = stands[k];
                 standCrowns[k] = new CrownMark(Root, s.Top.x, s.Top.y - s.Side * .62f - 6, 22);
             }
-            wayWord = Words(Root, rowFeet.x, rowFeet.y + (Town ? 80 : 22), "", 24, Cream, false, .5f, .5f);
+            wayWord = Words(Root, rowFeet.x, rowFeet.y + 22, "", 24, Cream, false, .5f, .5f);
             Fonts.Title(wayWord);
         }
 
@@ -74,9 +94,12 @@ namespace Drakepg
                 crownHits[i].style.display = can ? DisplayStyle.Flex : DisplayStyle.None;
                 if (!can) continue;
                 crowns[i].Hollow(k != lead, new Color(1, .82f, .4f, .8f));
+                if (!Town) continue;
+                crowns[i].style.display = k == lead ? DisplayStyle.Flex : DisplayStyle.None;
+                leadAsks[i].style.display = k == lead ? DisplayStyle.None : DisplayStyle.Flex;
             }
             // On the stands: gold where a run was won with it leading, an outline where the way is earned.
-            for (int k = 0; k < Kinds; k++)
+            for (int k = 0; k < Kinds && !Town; k++)
             {
                 bool shows = P.CanLead(k) && !Worn(k);
                 standCrowns[k].style.display = shows ? DisplayStyle.Flex : DisplayStyle.None;
@@ -84,6 +107,7 @@ namespace Drakepg
             }
             wayWord.text = lead >= 0 ? ClimbLeads.Names[lead] : "";
             wayWord.style.color = lead >= 0 ? ClimbSkin.Of(lead) : Cream;
+            if (Town) wayPlate.style.display = lead >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         void StepCrowns(float dt)
@@ -95,10 +119,17 @@ namespace Drakepg
                 crownPop[i] = Mathf.MoveTowards(crownPop[i], 0, dt * 2.4f);
                 bool leads = slots[i] >= 0 && slots[i] == lead;
                 float beat = leads || slots[i] < 0 || hover != slots[i] ? 0 : .12f;
-                crownHits[i].style.opacity = dragKind >= 0 || placing >= 0 ? 0 : seen * (leads ? 1 : .55f + 3 * beat);
+                if (Town)
+                {
+                    askShown[i] = Mathf.MoveTowards(askShown[i], leads || rowAt == i ? 1 : 0, dt * 8);
+                    crownHits[i].pickingMode = askShown[i] > .3f ? PickingMode.Position : PickingMode.Ignore;
+                    beat *= .3f;
+                }
+                crownHits[i].style.opacity = dragKind >= 0 || placing >= 0 ? 0 : seen * (Town ? askShown[i] : leads ? 1 : .55f + 3 * beat);
                 crownHits[i].style.scale = new Scale(Vector3.one * (1 + beat + .8f * crownPop[i] * crownPop[i]));
                 crownHits[i].style.translate = new Translate(0, slots[i] >= 0 ? 5 * Mathf.Sin(maskClock * 2.3f + figs[slots[i]].Phase) : 0);
             }
+            if (Town) { wayPlate.style.opacity = seen; return; }
             for (int k = 0; k < Kinds; k++) standCrowns[k].style.opacity = stands[k].Shown * (figs[k].Fly < 1 ? 0 : 1);
             wayWord.style.opacity = seen;
         }
@@ -122,10 +153,11 @@ namespace Drakepg
             if (!can)
             {
                 int at = ClimbLeads.DeedAt[kind], now = Mathf.Min(at, P.Deeds[kind]);
-                Ui.Text(row, 0, 78, ClimbLeads.DeedWords(kind), 13.5f, tint, true, 0, .5f);
-                Ui.Text(row, w, 78, $"{now} / {at}", 13.5f, tint, true, 1, .5f);
-                new ClimbBox(row, 0, 88, w, 5, 2.5f).Set(new Color(ink.r, ink.g, ink.b, .14f), Color.clear, 0);
-                if (now > 0) new ClimbBox(row, 0, 88, Mathf.Max(5, w * now / at), 5, 2.5f).Set(tint, Color.clear, 0);
+                float low = Town ? 5 : 0;
+                Ui.Text(row, 0, 78 + low, ClimbLeads.DeedWords(kind), 13.5f, tint, true, 0, .5f);
+                Ui.Text(row, w, 78 + low, $"{now} / {at}", 13.5f, tint, true, 1, .5f);
+                new ClimbBox(row, 0, 88 + low, w, 5, 2.5f).Set(new Color(ink.r, ink.g, ink.b, .14f), Color.clear, 0);
+                if (now > 0) new ClimbBox(row, 0, 88 + low, Mathf.Max(5, w * now / at), 5, 2.5f).Set(tint, Color.clear, 0);
                 return;
             }
             if (P.LeadDeep[kind] > 0)

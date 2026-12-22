@@ -1832,7 +1832,7 @@ namespace Drakepg.EditorTools
 
         /// <summary>The town on a copy of `save` (null: a new file), step by step: "wait 60" (frames), "shot name", "show 12" (a
         /// card), "hide", "light 13" (buys what a place sells), "press 3" (the printer's card), "toll 1", "pick 1 0 1 2" (a
-        /// climb and its masks), "over 5" (the pointer on a place), "clicks" (real presses on every place and button into clicks.txt), "time 8" (real frame times into time.txt).</summary>
+        /// climb and its masks), "over 5" (the pointer on a place), "row 1" (on a place of the row, -1 off), "wear 6" (wears or takes off a mask), "clicks" (real presses on every place and button into clicks.txt), "time 8" (real frame times into time.txt).</summary>
         public static string TownWalk(string folder, string save, string[] steps, int width = 1920, int height = 1080)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
@@ -1874,6 +1874,8 @@ namespace Drakepg.EditorTools
                         case "press": room.Press(N(1)); break;
                         case "toll": room.Toll(N(1)); break;
                         case "over": room.Over(N(1)); break;
+                        case "row": room.RowUnder=N(1); break;
+                        case "wear": room.Toggle(N(1)); break;
                         case "time":
                         {
                             // Real frame times for that many seconds, at a 150 cap.

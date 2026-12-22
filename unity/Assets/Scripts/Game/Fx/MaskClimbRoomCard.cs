@@ -120,10 +120,11 @@ namespace Drakepg
 
         // --- The card ---
 
-        /// <summary>The first clause of a mask's words (to the first full stop, semicolon or colon): the card's one line.</summary>
+        /// <summary>The first clause of a mask's words (to the first full stop, semicolon or colon): the card's one line. A colon
+        /// after a word or two only names what follows ("Hits chill: ..."), so it does not end one.</summary>
         static string FirstClause(string words)
         {
-            int cut = words.IndexOfAny(new[] { '.', ';', ':' });
+            int cut = words.IndexOfAny(new[] { '.', ';', ':' }, Mathf.Min(12, words.Length));
             return cut > 0 ? words.Substring(0, cut) + "." : words;
         }
 
@@ -152,6 +153,7 @@ namespace Drakepg
             if (kind == CampCard) { ShowCamp(); return; }
             if (kind < 0) return;
             if (kind >= Kinds) { ShowPlace(kind); return; }
+            if (Town) { ShowMask(kind); return; }
             bool owned = P.Owns(kind), on = Worn(kind);
             int price = P.MaskPrice(kind), prize = PrizeTier(kind);
             var ink = inkNow.Ink;
@@ -164,7 +166,7 @@ namespace Drakepg
             float masteryY = wayY + WayRow + 4;
             float actionY = masteryY + (owned ? 62 : 0);
             float h = actionY + (owned || price > 0 || prize > 0 ? 54 : 8);
-            if (Town) CardSheet(kind, W, h); else PaperSheet(kind, on, W, h);
+            PaperSheet(kind, on, W, h);
             // The mask, its name, its job.
             var face = new ClimbMask(card, 52, 48, 72, kind);
             if (!owned) face.style.opacity = .4f;

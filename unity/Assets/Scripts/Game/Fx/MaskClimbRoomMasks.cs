@@ -62,7 +62,8 @@ namespace Drakepg
 
         void MakeStands()
         {
-            StartLines();
+            // The pencil drawings are the cream room's: on a house's sign they read as scratches.
+            if (!Town) StartLines();
             for (int k = 0; k < Kinds; k++)
             {
                 var s = stands[k] = new Stand { Kind = k, Feet = StandFeet(k), Scale = ScaleAt(StandFeet(k).y) };
@@ -77,6 +78,7 @@ namespace Drakepg
                 l.sharedMaterial = Fx.AlphaMaterial;
                 l.sortingOrder = depth + 8;
                 l.color = Color.clear;
+                l.enabled = !Town;
                 lg.transform.position = Design.World(s.Top.x, s.Top.y);
                 s.Line = l;
                 var m = figs[k] = new Mask { Kind = k, Phase = k * 1.37f };
@@ -90,7 +92,7 @@ namespace Drakepg
         }
 
         // A mask on its house's sign, in design px.
-        const float HungSide = 46;
+        const float HungSide = 33;
 
         /// <summary>The plinth and its shadow are part of the paper place: painted in with it, in the climb's ink.</summary>
         void MakePlinth(Stand s, int depth)
@@ -160,6 +162,8 @@ namespace Drakepg
                 var m = figs[k];
                 var s = stands[k];
                 if (m == null) continue;
+                // The city turns a little as he looks round, and the signs with it.
+                if (Town) m.target = Home(k);
                 var pic = MaskClimbScreen.MaskPicture(k);
                 if (pic != null && m.Face.sprite != pic)
                 {
@@ -222,7 +226,7 @@ namespace Drakepg
                 m.PopSpeed += (-m.Pop * 260 - m.PopSpeed * 14) * dt;
                 m.Pop += m.PopSpeed * dt;
                 bool flying = m.Fly < 1 || dragKind == k;
-                float bob = flying ? 0 : Mathf.Sin(maskClock * (on ? 2.3f : 1.4f) + m.Phase) * (on ? 5 : 2.5f);
+                float bob = flying || Town && !on ? 0 : Mathf.Sin(maskClock * (on ? 2.3f : 1.4f) + m.Phase) * (on ? 5 : 2.5f);
                 float lift = on || flying ? 0 : -7 * s.Hover;
                 var at = m.At + new Vector2(0, bob + lift);
                 m.Root.position = Design.World(at.x, at.y);
@@ -245,6 +249,13 @@ namespace Drakepg
                 }
                 var rimColour = MaskClimbScreen.MaskRim;
                 m.Rim.color = new Color(rimColour.r, rimColour.g, rimColour.b, m.Shown);
+                if (Town)
+                {
+                    // In the light of the square its card is thick: a dark edge under it, no line all round.
+                    m.Rim.transform.localScale = new Vector3(k0, k0, 1);
+                    m.Rim.transform.localPosition = new Vector3(0, -.024f * k0, 0);
+                    m.Rim.color = new Color(.36f, .26f, .22f, m.Shown);
+                }
                 int order = flying ? Design.Depth(720) + 200 : on ? Design.Depth(rowFeet.y + 6) + 60 + (2 - SlotOf(k)) * 3 : Design.Depth(s.Feet.y) + 10;
                 m.Rim.sortingOrder = order;
                 m.Face.sortingOrder = order + 1;

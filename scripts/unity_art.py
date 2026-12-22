@@ -77,7 +77,7 @@ def main() -> None:
         if force or not out.exists() or out.stat().st_mtime < f.stat().st_mtime:
             im = Image.open(f)
             if ext == ".jpg":
-                im.convert("RGB").save(out, "JPEG", quality=88)
+                im.convert("RGB").save(out, "JPEG", **({"quality": 95, "subsampling": 0} if key.startswith("bg_climb_town") else {"quality": 88}))
             else:
                 im = im.convert("RGBA")
                 canvas = Image.new("RGBA", (pow2(im.width), pow2(im.height)), (0, 0, 0, 0))
