@@ -17,7 +17,7 @@ Headless bots on the climb's rules (`unity/Assets/Scripts/Rules/MaskClimb*.cs` a
 
 Whole runs, with the crowd (a cast a second, a person's pace):
 
-    dotnet bots.dll runs 30 3 pace=1.0 hand=Any     # 30 runs of 3 climbs with one hand: Any (careless), Masher, Lights, Holder, Planner (careful)
+    dotnet bots.dll runs 30 3 pace=1.0 hand=Any     # 30 runs of 3 climbs with one hand: Any (careless), Masher, Lights, Holder, Planner (careful); says on which floor each climb is lost
     dotnet bots.dll leads 16 0 10                   # each leader (from, up to but not with) against the same masks without one
     dotnet bots.dll cards 16 0 21                   # each row card against none, the same kind of range
     dotnet bots.dll road 2 4 pace=1.0               # climb 2, seed 4, second by second: wave:small+bigger in the light|behind it/still to set off

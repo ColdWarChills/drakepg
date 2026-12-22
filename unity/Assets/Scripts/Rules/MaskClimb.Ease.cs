@@ -18,6 +18,9 @@ namespace Drakepg.Rules
         internal static float[] EaseHp;
         // The Thornheart's hit and health.
         internal static float EaseBossHit, EaseBossHp;
+        // Climbs 2 and 3 at depth 1 each open one road more (2026-12-22): the floors before their boss come a little softer, so a
+        // new player learns the road and loses to the boss, if at all, not on floor 2. The same two tables, by floor.
+        internal static float[] EntryWind, EntryHp;
 
         static MaskClimb() => ShipEase();
 
@@ -31,12 +34,23 @@ namespace Drakepg.Rules
             EaseHp = new[] { .6f, .6f, .6f, .7f };
             EaseBossHit = .45f;
             EaseBossHp = .55f;
+            // Climb 2 at 1.3 s, 100 runs: the hand that clicks the biggest piece at once wins 39% of them (was 17%) and loses 46
+            // of its 55 on floor 4 (was 30 of 75); a careless one wins 74% (was 58%); a careful one all but one, as before.
+            EntryWind = new[] { .75f, .75f, .85f, 1f };
+            EntryHp = new[] { .75f, .75f, .85f, 1f };
         }
 
         /// <summary>This climb is climb 1 at depth 1 (the way in): its eased numbers apply (not on the lesson floor).</summary>
         public bool Eased => plans != null && Setup.Tier == 1 && Depth == 1 && !LessonFloor;
 
-        /// <summary>A plain monster's own wind-up rate as it spawns: its climb's (PlainWind), eased on climb 1 at depth 1.</summary>
-        float WindOf() => PlainWind[Setup.Tier - 1] * (Eased ? EaseWind[Floor - 1] : 1);
+        /// <summary>What a table of this floor says at depth 1: climb 1's own, or the entry's of climbs 2 and 3; else 1.</summary>
+        float Soft(float[] first, float[] entry) => Eased ? first[Floor - 1] :
+            plans != null && Setup.Tier > 1 && Depth == 1 ? entry[Floor - 1] : 1;
+
+        /// <summary>A plain monster's own wind-up rate as it spawns: its climb's (PlainWind), eased at depth 1.</summary>
+        float WindOf() => PlainWind[Setup.Tier - 1] * Soft(EaseWind, EntryWind);
+
+        /// <summary>The share of its health a monster (not a boss) comes with on this floor.</summary>
+        float HealthOf() => Soft(EaseHp, EntryHp);
     }
 }

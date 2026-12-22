@@ -244,11 +244,11 @@ namespace Drakepg.Tests
         {
             int asked = 0, wrong = 0;
             var p = new CastPreview();
-            foreach (bool two in new[] { false, true })
+            foreach (int roads in new[] { 1, 2, 3 })
                 foreach (int seed in new[] { 1, 3, 7 })
                 {
                     var c = Climb(seed);
-                    c.TwoSided = two;
+                    c.Roads = roads;
                     if (c.State == Phase.Waiting) c.Play(0);
                     for (int n = 0; n < 6000 && c.State != Phase.Lost && c.State != Phase.Won; n++)
                     {
@@ -271,7 +271,7 @@ namespace Drakepg.Tests
                                 if (!same)
                                 {
                                     wrong++;
-                                    TestContext.WriteLine($"seed {seed} two {two}: mask {p.Kind} x{p.Size} shown [{string.Join(",", hit)}] smash {p.Smash?.Id} passed {p.Passed?.Id}, " +
+                                    TestContext.WriteLine($"seed {seed} roads {roads}: mask {p.Kind} x{p.Size} shown [{string.Join(",", hit)}] smash {p.Smash?.Id} passed {p.Passed?.Id}, " +
                                         $"chill [{string.Join(",", Ids(p, m => (m & CastPreview.Mark.Chill) != 0))}] / did [{string.Join(",", o.Struck)}] smash {o.Smashed} " +
                                         $"chill [{string.Join(",", o.Chilled)}], pack {packBefore}->{c.Pack.Count}:{state}");
                                 }

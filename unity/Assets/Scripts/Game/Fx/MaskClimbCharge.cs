@@ -264,7 +264,7 @@ namespace Drakepg
         /// <summary>A charger's mark, every frame from Pose: shown from its wind-up at its mark (or the Thornheart backing
         /// off) until it lands or is turned, grown out of its feet and faded out, never popped.</summary>
         /// <summary>How a charge shows now, one source for its path, its ring, NOW! and the row (2026-12-21): 0 no mark,
-        /// 1 winding up (ink), 2 in reach (orange), 3 in the perfect catch (gold). A charge turned (its group's shot on the
+        /// 1 winding up (dim orange), 2 in reach (bright orange), 3 in the perfect catch (white hot). A charge turned (its group's shot on the
         /// way), dead or between waves shows nothing.</summary>
         int ChargeShown(Foe e)
         {
@@ -274,13 +274,14 @@ namespace Drakepg
             return e.RushPrecision >= MaskClimb.Perfect ? 3 : 2;
         }
 
-        /// <summary>The charge's inks in the look: the path's ink, the reach's orange, the gold end dim and bright.</summary>
+        /// <summary>The charge's inks in the look: the path's, the reach's, the perfect end dim and bright. All orange to white
+        /// hot (2026-12-22): on a block a gold edge says "best size", and the tan and gold of before looked the same.</summary>
         static void ChargeInks(bool paper,out Color ink,out Color lit,out Color goldDim,out Color goldHot)
         {
-            ink = paper ? new Color(.23f,.14f,.07f,.42f) : new Color(.66f,.53f,.31f,.5f);
-            lit = Design.Hex(paper ? 0xd86b14 : 0xff9a3c);
-            goldDim = Design.Hex(paper ? 0xe7a93e : 0xc9922e,.9f);
-            goldHot = Design.Hex(paper ? 0xffc21a : 0xffd84a);
+            ink = paper ? new Color(.23f,.14f,.07f,.42f) : new Color(.78f,.33f,.13f,.62f);
+            lit = Design.Hex(paper ? 0xd86b14 : 0xff7d2e);
+            goldDim = Design.Hex(paper ? 0xe7a93e : 0xe8b48a,.9f);
+            goldHot = Design.Hex(paper ? 0xffc21a : 0xfff3e2);
         }
 
         /// <summary>The ring's colour at a ChargeShown state, opaque (the path's ink is see-through on the floor; on a block's

@@ -40,7 +40,7 @@ namespace Drakepg.EditorTools
             double t1 = 0, t2 = 0, t3 = 0, links = 0, answers = 0, sec = 0, health = 0; int won = 0;
             for (int seed = 1; seed <= seeds; seed++)
             {
-                var c = new MaskClimb(seed, new ClimbSetup { Tier = 1, Worn = (int[])w.Clone(), Run = true }) { TwoSided = true };
+                var c = new MaskClimb(seed, new ClimbSetup { Tier = 1, Worn = (int[])w.Clone(), Run = true });
                 Climb(c, hand, new Random(seed * 7919 + 17), pace, 0);
                 t1 += c.Casts[1]; t2 += c.Casts[2]; t3 += c.Casts[3]; links += c.LinksCast; answers += c.Answered; sec += c.ClimbTime;
                 if (c.State == MaskClimb.Phase.Won) { won++; health += c.Health / (double)c.FullHealth; }
@@ -55,8 +55,8 @@ namespace Drakepg.EditorTools
             // By act (0 = the first climb): started, won, the health share left at the boss's fall, seconds.
             public int[] Started = new int[12], Won = new int[12];
             public double[] Health = new double[12], Seconds = new double[12];
-            // Lost on floor 1 to 4, over every act.
-            public int[] LostOn = new int[5];
+            // Lost on floor 1 to 4, by act.
+            public int[,] LostOn = new int[12, 5];
             // By row card: runs that held it when act 3 ended or the run was lost, and acts they won in all.
             public int[] Held = new int[RowCards.Count];
             public double[] HeldActs = new double[RowCards.Count];
@@ -66,16 +66,16 @@ namespace Drakepg.EditorTools
             {
                 Count += o.Count; Ink += o.Ink; Taken += o.Taken; Best += o.Best; Acts += o.Acts; Bigs += o.Bigs;
                 for (int i = 0; i < Started.Length; i++) { Started[i] += o.Started[i]; Won[i] += o.Won[i]; Health[i] += o.Health[i]; Seconds[i] += o.Seconds[i]; }
-                for (int i = 0; i < LostOn.Length; i++) LostOn[i] += o.LostOn[i];
+                for (int i = 0; i < 12; i++) for (int f = 0; f < 5; f++) LostOn[i, f] += o.LostOn[i, f];
                 for (int i = 0; i < Held.Length; i++) { Held[i] += o.Held[i]; HeldActs[i] += o.HeldActs[i]; }
                 return this;
             }
             static double Sum(int[] a) { double s = 0; foreach (int x in a) s += x; return s; }
             public override string ToString()
             {
-                var b = new System.Text.StringBuilder($"  acts won {Acts / Count:0.00}, row cards {Taken / Count:0.0}, ink found {Ink / Count:0}, big blocks {Bigs / Math.Max(1, Sum(Started)):0.0} a climb, longest chain {Best / Count:0.0}, lost on floors {string.Join(",", new ArraySegment<int>(LostOn, 1, 4))}\n");
+                var b = new System.Text.StringBuilder($"  acts won {Acts / Count:0.00}, row cards {Taken / Count:0.0}, ink found {Ink / Count:0}, big blocks {Bigs / Math.Max(1, Sum(Started)):0.0} a climb, longest chain {Best / Count:0.0}\n");
                 for (int a = 0; a < Started.Length && Started[a] > 0; a++)
-                    b.Append($"    act {a + 1}: {Won[a]}/{Started[a]} won, health left {100 * Health[a] / Math.Max(1, Won[a]):0}%, {Seconds[a] / Started[a]:0} s\n");
+                    b.Append($"    act {a + 1}: {Won[a]}/{Started[a]} won, health left {100 * Health[a] / Math.Max(1, Won[a]):0}%, {Seconds[a] / Started[a]:0} s, lost on floors 1 to 4: {LostOn[a, 1]},{LostOn[a, 2]},{LostOn[a, 3]},{LostOn[a, 4]}\n");
                 return b.ToString();
             }
         }
@@ -94,14 +94,14 @@ namespace Drakepg.EditorTools
                 int won = 0;
                 for (int a = 0; a < acts; a++)
                 {
-                    c = new MaskClimb(seed * 31 + a, setup) { TwoSided = true };
+                    c = new MaskClimb(seed * 31 + a, setup);
                     Climb(c, hand, rng, pace, turns);
                     t.Started[a]++;
                     t.Seconds[a] += c.ClimbTime;
                     t.Ink += c.FoundInk;
                     t.Bigs += c.BigCasts;
                     t.Best = Math.Max(t.Best, 0) + (a == 0 ? c.BestChain : 0);
-                    if (c.State != MaskClimb.Phase.Won) { t.LostOn[Math.Min(4, c.Floor)]++; break; }
+                    if (c.State != MaskClimb.Phase.Won) { t.LostOn[Math.Min(11, a), Math.Min(4, c.Floor)]++; break; }
                     won++;
                     t.Won[a]++;
                     t.Health[a] += c.Health / (double)c.FullHealth;
@@ -136,7 +136,7 @@ namespace Drakepg.EditorTools
                 setup.Run = true;
                 for (int act = 0; act < 40 && clock < hours * 3600; act++)
                 {
-                    var c = new MaskClimb(seed * 1009 + run * 41 + act, setup) { TwoSided = true };
+                    var c = new MaskClimb(seed * 1009 + run * 41 + act, setup);
                     double began = clock;
                     for (int i = 0; i < 4; i++) if (c.Under((ClimbCurse)i)) Meet(RowCards.Count + 9 + i);
                     Climb(c, hand, rng, pace, .33, x =>
@@ -186,7 +186,7 @@ namespace Drakepg.EditorTools
                 setup.Run = true;
                 for (int act = 0; act < 40 && clock < hours * 3600; act++)
                 {
-                    var c = new MaskClimb(seed * 1009 + run * 41 + act, setup) { TwoSided = true };
+                    var c = new MaskClimb(seed * 1009 + run * 41 + act, setup);
                     Climb(c, hand, rng, pace, .33);
                     clock += c.ClimbTime + 5 * 8;
                     if (deeds != null) lock (deeds) foreach (int k in c.Worn) { deeds[k, 0] += c.Deeds[k]; deeds[k, 1]++; }
@@ -225,7 +225,7 @@ namespace Drakepg.EditorTools
                     setup.Run = true;
                     for (int act = 0; act < 40; act++)
                     {
-                        var c = new MaskClimb(seed * 1009 + run * 41 + act, setup) { TwoSided = true };
+                        var c = new MaskClimb(seed * 1009 + run * 41 + act, setup);
                         Climb(c, hand, rng, pace, .33);
                         clock += c.ClimbTime + 5 * 8;
                         p.Finish(c);
@@ -266,7 +266,7 @@ namespace Drakepg.EditorTools
                 var setup = new ClimbSetup { Tier = 1, Worn = new[] { 0, 1, 2 }, Run = true, Toll = curse, Print = print };
                 for (int a = 0; a < 6; a++)
                 {
-                    var c = new MaskClimb(seed * 31 + a, setup) { TwoSided = true };
+                    var c = new MaskClimb(seed * 31 + a, setup);
                     Climb(c, hand, rng, pace, .33);
                     bool won = c.State == MaskClimb.Phase.Won;
                     time += c.ClimbTime + 40;

@@ -18,7 +18,7 @@ namespace Drakepg
         public static bool DriveSlow;
 
         ClimbCue cueRow, cueMouse;
-        ClimbBox cueRing, chipRing;
+        ClimbBox cueRing;
         ClimbLesson? cueOn;
         float slowHeld;
         /// <summary>For the driver: each cue's first time fully up and each thing learned, in order, with the floor's time.</summary>
@@ -36,9 +36,6 @@ namespace Drakepg
             cueRing = new ClimbBox(tray, 0, 0, 10, 10, 16);
             cueRing.style.display = DisplayStyle.None;
             cueRow = new ClimbCue(tray, ClimbCue.Sign.Arrow, "Click", tone.Accent, tone.Ink);
-            chipRing = new ClimbBox(bars, 0, 0, JobChipW + 12, JobChipH + 12, 10);
-            chipRing.usageHints = UsageHints.DynamicTransform;
-            chipRing.style.display = DisplayStyle.None;
             cueMouse = new ClimbCue(bars, ClimbCue.Sign.Mouse, "Hold to slow", tone.Accent, tone.Ink);
         }
 
@@ -134,17 +131,6 @@ namespace Drakepg
             cueMouse.On = want == ClimbLesson.Slow;
             if (cueMouse.On && foe != null && actors.TryGetValue(foe, out var a)) cueMouse.Point(a.MeterX + 47, a.MeterY + 34);
             cueMouse.Step(dt);
-            // Best size: a ring on that mask's chip too.
-            int chipKind = want == ClimbLesson.BestSize && piece >= 0 && piece < Run.Row.Count ? Run.Row[piece].Kind : -1;
-            var chip = chipKind >= 0 ? jobChips[chipKind] : null;
-            chipRing.style.display = chip != null ? DisplayStyle.Flex : DisplayStyle.None;
-            if (chip != null)
-            {
-                float pulse = .5f + .5f * Mathf.Sin(rowClock * 6);
-                var t = chip.style.translate.value;
-                chipRing.style.translate = new Translate(t.x.value - 6, t.y.value - 6);
-                chipRing.Set(Color.clear, tone.Accent, 2.5f + 1.5f * pulse);
-            }
             // The driver's log: each cue's first time fully up.
             foreach (var (l, c) in new[] { (ClimbLesson.Click, cueRow), (ClimbLesson.Together, cueRow), (ClimbLesson.BestSize, cueRow), (ClimbLesson.Chain, cueRow), (ClimbLesson.Big, cueRow),
                 (ClimbLesson.Slow, cueMouse) })

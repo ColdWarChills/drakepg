@@ -254,18 +254,18 @@ namespace Drakepg
 
         void RefreshRow()
         {
-            // The fight's aim: Stone first while it stands; else the nearest worn mask from each side monsters come from.
-            bool two = MaskClimbScreen.ComesTwoWays;
+            // The fight's aim: Stone first while it stands; else on every road of this climb the first worn mask it comes at.
+            int roads = MaskClimbScreen.RoadsIn(tier);
             for (int i = 0; i < 3; i++) hitFirst[i] = false;
             int stone = SlotOf(Stone);
             if (stone >= 0) hitFirst[stone] = true;
             else
             {
-                for (int i = 0; i < 3; i++) if (slots[i] >= 0) { hitFirst[i] = true; break; }
-                if (two) for (int i = 2; i >= 0; i--) if (slots[i] >= 0) { hitFirst[i] = true; break; }
+                for (int r = 0; r < roads; r++)
+                    foreach (int i in From(r)) if (slots[i] >= 0) { hitFirst[i] = true; break; }
             }
             for (int i = 0; i < 3; i++) emptyRings[i].style.display = slots[i] < 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!Town) comeChips[1].style.display = two ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!Town) comeChips[1].style.display = roads > 1 ? DisplayStyle.Flex : DisplayStyle.None;
             for (int i = 0; i < 3 && Town; i++)
             {
                 rowWords[i].text = slots[i] >= 0 ? Names[slots[i]] : "Empty";

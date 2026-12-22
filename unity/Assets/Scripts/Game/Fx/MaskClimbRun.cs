@@ -23,7 +23,7 @@ namespace Drakepg
     {
         ClimbBox chainRing, wouldRing;
         VisualElement wouldTag, corner, cardRow, chainPlate, bossBar, bossFill;
-        Label wouldWord, countTimes, countWord, cardsWord;
+        Label wouldWord, chainCount, cardsWord;
         readonly VisualElement[] goldDot = new VisualElement[Slots], ripeDot = new VisualElement[Slots];
         // How many times harder each piece hits now, at its foot (by its first block), and the hundredths it says.
         readonly VisualElement[] worthTag = new VisualElement[Slots];
@@ -103,17 +103,17 @@ namespace Drakepg
             cardsWord = Ui.Text(corner, 0, 8, "YOUR CARDS", 13, ClimbSkin.Quiet, true, 0, .5f);
             cardRow = Ui.Rect(corner, 0, 20, 290, SignsHigh, Color.clear);
             cardRow.pickingMode = PickingMode.Ignore;
-            // The chain's plate, over the row's right end (the leader's is over the left one).
-            chainPlate = Ui.Rect(Root, 1052, 474, 214, 58, Color.clear);
+            // How long the chain is by now, off the stage, over the slow bar. How much harder the next link hits is said once, on
+            // its block (2026-12-22).
+            chainPlate = Ui.Rect(Root, 1105, 497, 142, 40, Color.clear);
             chainPlate.name = "climb-chain";
             chainPlate.pickingMode = PickingMode.Ignore;
             chainPlate.style.transformOrigin = new TransformOrigin(Length.Percent(100), Length.Percent(100));
             chainPlate.usageHints = UsageHints.DynamicTransform;
-            new ClimbBox(chainPlate, 0, 0, 214, 58, 6).Set(Design.Hex(0x0d1118, .88f), RowCardArt.Chain, 1.5f);
-            countWord = Ui.Text(chainPlate, 18, 29, "", 18, Design.Hex(0xff6fae), true, 0, .5f);
-            countWord.style.letterSpacing = 1;
-            countTimes = Ui.Text(chainPlate, 158, 28, "", 38, Design.Hex(0xff6fae), true, .5f, .5f);
-            Fonts.Heavy(countTimes);
+            new ClimbBox(chainPlate, 0, 0, 142, 40, 6).Set(Design.Hex(0x0d1118, .88f), RowCardArt.Chain, 1.5f);
+            Ui.Text(chainPlate, 16, 20.5f, "CHAIN", 17, Design.Hex(0xff6fae), true, 0, .5f).style.letterSpacing = 1;
+            chainCount = Ui.Text(chainPlate, 111, 19.5f, "", 29, Design.Hex(0xff6fae), true, .5f, .5f);
+            Fonts.Heavy(chainCount);
             Show(chainPlate, false);
             // The boss's bar, only while a boss stands (StepBossBar places it).
             bossBar = Ui.Rect(Root, 360, 20, 560, 50, Color.clear);
@@ -387,8 +387,7 @@ namespace Drakepg
                 if (chainSaid != chainNow)
                 {
                     chainSaid = chainNow;
-                    countTimes.text = Times(ChainTimes(chainNow));
-                    countWord.text = "CHAIN " + chainNow;
+                    chainCount.text = chainNow.ToString();
                 }
                 chainPlate.style.opacity = Mathf.Min(1, chainShown * 1.6f);
                 chainPlate.style.scale = new Scale(Vector3.one * (1 + .24f * chainPop * chainPop));

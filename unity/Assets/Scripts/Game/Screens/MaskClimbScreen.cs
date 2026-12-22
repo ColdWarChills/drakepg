@@ -33,7 +33,8 @@ namespace Drakepg
         readonly float[] fromX=new float[Slots], offsetX=new float[Slots], liftY=new float[Slots];
         int joinRight=-1, giftKind;
         float giftOrigin, slideDuration, arriving;
-        Label left, clock, wave, twistLine, climbTag;
+        Label wave, slowWord;
+        VisualElement floorTrack, floorFill;
         VisualElement draw, focus, overlay, sparkles;
         // A swing meter for each monster winding up (several fight at once in a setup climb), made as needed.
         sealed class Meter { public VisualElement Wind, Zone, Fill; }
@@ -42,7 +43,7 @@ namespace Drakepg
         bool paused, cleared;
         float linger, rowClock, twinkleAt;
         int hover = -1;
-        int shownKills=-1, shownSecond=-1, shownWave=-1;
+        int shownKills=-1, shownWave=-1;
         int shownCount=-1, shownHover=-1;
         bool shownGold, shownOpening;
         // The charge the row shows (ChargeShown: 0 none, 1 ink, 2 orange, 3 gold) and the group size that turns it.
@@ -55,6 +56,7 @@ namespace Drakepg
         public override void Enter()
         {
             priorRate=Application.targetFrameRate;
+            if (Run.ActsDone == 0) runBest = ClimbStore.Progress.Farthest();
             ClimbMusic.Prepare();
             FrameCap();
             ClimbSettings.Changed += FrameCap;
@@ -105,7 +107,7 @@ namespace Drakepg
         }
 
         // The slow meter's track (2026-12-21: as wide as the Defend button that stood under it until Defend left the climb).
-        const float FocusWidth = 236;
+        const float FocusWidth = 192;
 
         void Header()
         {
@@ -119,24 +121,23 @@ namespace Drakepg
             slowMouse.style.backgroundImage = new StyleBackground(ClimbGlyphs.Of(ClimbGlyphs.Glyph.Mouse));
             slowMouse.style.unityBackgroundImageTintColor = Muted;
             slow.Add(slowMouse);
-            slowTrack = Ui.Rect(slow,26,6,FocusWidth,6,Design.Hex(0x1d3236),3);
-            focus = Ui.Rect(slow,26,6,FocusWidth,6,Design.Hex(0x69dbdf),3);
-            // Floor, wave, kills and time stay small at the top right. The top centre is kept for the stamps. The climb and
-            // its depth are a small quiet tag above them (2026-12-21); floor and wave lead.
-            // In the paper places they stand on a tag of dark card hung from the top of the screen, so they read over any cut-out.
+            slowWord = Ui.Text(slow,26,9,"SLOW",12,Muted,true,0,.5f);
+            slowTrack = Ui.Rect(slow,70,6,FocusWidth,6,Design.Hex(0x1d3236),3);
+            focus = Ui.Rect(slow,70,6,FocusWidth,6,Design.Hex(0x69dbdf),3);
+            // The floor and how much of it is done, small beside the pause button and as high (2026-12-22, his "more clear and
+            // clean"): the count, the clock, the wave's number and the twist's name no longer stand over the fight. The wave
+            // and the twist are said by their stamps as they come, and the pause sheet says the twist again.
             cornerTag = new ClimbStrip(Root) { Slant = 0 };
-            Ui.Place(cornerTag,1046,-12);
-            SizeCorner();
-            climbTag = CornerLine(14,"",11,Muted);
-            climbTag.style.letterSpacing = 1.5f;
-            wave = CornerLine(33,"",15,Brass,stroke:true);
-            left = CornerLine(53,"",15,Cream,stroke:true);
-            clock = CornerLine(71,"",14,Muted,stroke:true);
-            // The floor's twist, small, all floor long.
-            twistLine = CornerLine(89,ClimbBook.TwistName(Run.CurrentTwist),14,Brass,false,true);
+            float wide = CornerWide;
+            Ui.Place(cornerTag,1203-wide,17);
+            Ui.Size(cornerTag,wide,46);
+            wave = Ui.Text(Root,1203-wide*.5f,35,"",15,Brass,true,.5f,.5f,stroke:true);
+            floorTrack = Ui.Rect(Root,1217-wide,49,wide-28,5,new Color(0,0,0,.5f),2.5f);
+            floorFill = Ui.Rect(floorTrack,0,0,0,5,Cream,2.5f);
+            floorTrack.pickingMode = floorFill.pickingMode = PickingMode.Ignore;
             pauseOld = new UiButton(Root,1238,40,"II",Pause,50,46,18);
-            // The test switches (the editor and a -dev build only, ClimbDev): four ways to see the fight, F1 to F4; the
-            // paper look, F5; the zooming camera, F6. A player always has the all-around view, paper and the zoom.
+            // The test switches (the editor and a -dev build only, ClimbDev): the older ways to see the fight, F1 to F4; the
+            // cream paper look, F5; the zooming camera, F6; the stages, F7. A player always has the climb's own stage.
             if (ClimbDev.On)
             {
                 ViewButtons();
@@ -149,16 +150,8 @@ namespace Drakepg
             ApplyPaper();
         }
 
-        /// <summary>A line in the corner, flush right in a box of its own width: hung by its middle it drifted as its text grew.</summary>
-        Label CornerLine(float y,string text,float size,Color color,bool bold = true,bool stroke = false)
-        {
-            var l = Ui.Text(Root,1016,y,text,size,color,bold,0,.5f,0,stroke,TextAnchor.MiddleRight);
-            l.style.width = 180;
-            return l;
-        }
-
-        /// <summary>The corner's tag is as long as its lines: a floor with a twist has one more.</summary>
-        void SizeCorner() => Ui.Size(cornerTag,160,Run.CurrentTwist != ClimbTwist.None ? 113 : 95);
+        /// <summary>The corner's tag, px: a deeper climb says its depth before the floor.</summary>
+        float CornerWide => Run.Depth > 1 ? 206 : 128;
 
         void Hand()
         {
@@ -196,8 +189,10 @@ namespace Drakepg
             }
             sparkles = Ui.Rect(tray,0,0,1280,180,Color.clear);
             for (int i=0;i<stars.Length;i++) stars[i]=new ClimbStar(sparkles);
-            // The draw line, a little below the pieces so a best-size piece's gold rim never runs over it.
-            draw = Ui.Rect(tray,138,151,0,3,Brass,2);
+            // The next block lights up from below as it comes, as a skill does while it cools down (2026-12-22: a thin line under
+            // the whole row said it before, and nobody could tell what the line was).
+            draw = Ui.Rect(tray,45,41,58,76,Ink,9);
+            draw.pickingMode = PickingMode.Ignore;
             // Slow motion is taught on the swing itself until he has used it (MaskClimbLessons.cs).
         }
 
@@ -369,16 +364,11 @@ namespace Drakepg
         void Sync(float dt)
         {
             focus.style.width = FocusWidth*Run.Focus/Run.FocusMax;
-            draw.style.width = (Slots*Pitch-6)*Run.DrawProgress;
+            draw.style.height = 76*(1-Mathf.Clamp01(Run.DrawProgress));
             if (shownKills!=Run.Kills)
             {
                 shownKills=Run.Kills;
-                left.text = $"{shownKills} / {Run.Total} defeated";
-            }
-            if (shownSecond!=(int)Run.Time)
-            {
-                shownSecond=(int)Run.Time;
-                clock.text = $"{shownSecond/60}:{shownSecond%60:00}";
+                floorFill.style.width = (CornerWide-28)*Mathf.Clamp01(shownKills/Mathf.Max(1f,Run.Total));
             }
             nextCard.Kind = Run.Next;
             // A broken mask's block is drawn and dropped: its Next card fades.
@@ -389,9 +379,7 @@ namespace Drakepg
             if(shownWave!=Run.Wave)
             {
                 shownWave=Run.Wave;
-                string deep = Run.Depth > 1 ? "  ·  DEPTH "+Run.Depth : "";
-                climbTag.text = Run.Tier > 0 ? $"CLIMB {Run.Tier}{deep}" : "";
-                wave.text = $"FLOOR {Run.Floor}/{Last}  ·  WAVE {shownWave}/{Waves}";
+                wave.text = (Run.Depth > 1 ? $"DEPTH {Run.Depth}  ·  " : "")+$"FLOOR {Run.Floor}/{Last}";
                 WaveStamp();
             }
             var foe = Run.Aloft ?? Run.Attacker;
@@ -645,8 +633,6 @@ namespace Drakepg
                 }
                 card.pickingMode = PickingMode.Position;
                 new ClimbMask(card,176,68,113,kind);
-                // Its job and best size, as on the chip by its health bar: top right, across from the key.
-                ClimbGlyphs.JobChip(card,352-14-ClimbGlyphs.JobChipWidth("x"+BestOf[kind],26),17,kind,"x"+BestOf[kind],26);
                 // A mask's own line: the same card, "This climb" where the level goes, the line itself as the words.
                 string tag = line ? $"{Names[kind]}    This climb" : full ? $"{Names[kind]}    Lv {MaxLevel}" : $"{Names[kind]}    Lv {lv+1}";
                 Ui.Text(card,176,142,tag,20,ClimbSkin.Edge(kind),true,.5f,.5f);
@@ -676,13 +662,11 @@ namespace Drakepg
             linger = 0;
             paid.Clear();
             lastPayoff = -9;
-            twistLine.text = ClimbBook.TwistName(Run.CurrentTwist);
-            SizeCorner();
             if (joinRight >= 0) { JoinMarks(1,0); joinRight = -1; }
             for (int i = 0; i < Slots; i++) fromX[i] = offsetX[i] = liftY[i] = 0;
             slideTime = arriving = 0;
             hover = -1;
-            shownWave = shownKills = shownSecond = shownCount = -1;
+            shownWave = shownKills = shownCount = -1;
             // The monsters of the floor before are gone; the upward view climbs to the next floor.
             var gone = new System.Collections.Generic.List<Foe>();
             foreach (var e in spots.Keys) if (!Run.Pack.Contains(e)) gone.Add(e);
@@ -735,7 +719,11 @@ namespace Drakepg
             if (overlay == null) return;
             asking = false;
             overlay.Clear();
-            Title(overlay,640,206,"Climb paused",44,Word(Cream));
+            Title(overlay,640,196,"Climb paused",44,Word(Cream));
+            // What the corner no longer says: where he is, and this floor's twist in words.
+            var twist = Run.CurrentTwist;
+            Ui.Text(overlay,640,244,(Run.Tier > 0 ? $"Climb {Run.Tier}  ·  " : "")+$"Floor {Run.Floor}/{Last}"+(twist != ClimbTwist.None ? $"  ·  {ClimbBook.TwistName(twist)}: {DoorWords(twist)}" : ""),
+                18,Word(Muted),false,.5f,.5f);
             Button(overlay,640,309,"Resume",Resume,310).name = "pause-resume";
             Button(overlay,640,383,"Settings",OpenSettings,310,main:false).name = "pause-settings";
             Button(overlay,640,457,"Give up",AskGiveUp,310,main:false).name = "pause-give-up";
@@ -831,12 +819,13 @@ namespace Drakepg
                 bool won = Run.State == Phase.Won;
                 var reward = ClimbStore.Finish(Run);
                 string depth = Run.Depth > 1 ? $"   ·   DEPTH {Run.Depth}" : "";
-                Ui.Text(overlay,640,108,Run.Tier > 0 ? $"CLIMB {Run.Tier}{depth}   ·   FLOOR {Run.Floor}   /   {Last}" : $"FLOOR {Run.Floor}   /   {Last}",21,Word(Brass),true,.5f,.5f);
-                Title(overlay,640,164,won ? (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier)+" falls" : "The Spire is clear") : "The climb ends here",52,Word(Cream));
+                // A lost run's panel stands a little higher: its line has a mark over it, and what beat him under it.
+                float up = !won && Run.InRun ? 12 : 0;
+                Ui.Text(overlay,640,108-up,Run.Tier > 0 ? $"CLIMB {Run.Tier}{depth}   ·   FLOOR {Run.Floor}   /   {Last}" : $"FLOOR {Run.Floor}   /   {Last}",21,Word(Brass),true,.5f,.5f);
+                Title(overlay,640,164-up,won ? (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier)+" falls" : "The Spire is clear") : SoClose ? "So close" : "The climb ends here",52,Word(Cream));
                 if (reward.Mask >= 0)
                 {
-                    // A first win: the new mask big, its name, its job and best size as the fight's one chip; what it does
-                    // at level 1 only on hover.
+                    // A first win: the new mask big, its name and its best size in words; what it does at level 1 only on hover.
                     int k = reward.Mask;
                     main = null;
                     Ui.Text(overlay,640,232,"NEW MASK",18,Word(Brass),true,.5f,.5f);
@@ -844,21 +833,21 @@ namespace Drakepg
                     glow.Set(new Color(PaperPiece.Fill(k).r,PaperPiece.Fill(k).g,PaperPiece.Fill(k).b,.22f),ClimbSkin.Edge(k),2.5f);
                     new ClimbMask(overlay,640,346,160,k);
                     Title(overlay,640,462,Names[k],40,ClimbSkin.Edge(k));
-                    const float ChipH = 30;
-                    float chipW = ClimbGlyphs.JobChipWidth("x"+BestOf[k],ChipH);
-                    ClimbGlyphs.JobChip(overlay,640-chipW*.5f,496,k,"x"+BestOf[k],ChipH);
-                    // Its level 1 in words, on hover over the mask, its name or its chips.
+                    Ui.Text(overlay,640,508,ClimbBook.BestWords(k),20,Word(Cream),false,.5f,.5f);
+                    // Its level 1 in words, on hover over the mask, its name or its best size.
                     var hit = Ui.Rect(overlay,640-150,254,300,276,Color.clear);
-                    Tooltip.Attach(hit,$"{Names[k]}  ·  {ClimbBook.JobName(JobOf[k])}  ·  best x{BestOf[k]}",
+                    Tooltip.Attach(hit,$"{Names[k]}  ·  {ClimbBook.JobName(JobOf[k])}",
                         $"Lv 1  {ClimbBook.LevelNames[k,0]}: {ClimbBook.LevelWords[k,0]}");
                     // Climb N open joins the ink line below.
                 }
                 else if (Run.InRun)
                 {
-                    RunTrack(246);
-                    RunNumbers(330);
-                    DeedStrip(reward,396);
-                    FindLine(reward,458);
+                    RunTrack(won ? 246 : 254);
+                    // A win counts what the run did and names the next card to find; a loss says what beat him, and nothing
+                    // beside it but a card this very climb found (2026-12-22).
+                    bool found = reward.Cards != null && reward.Cards.Count > 0;
+                    if (won) { RunNumbers(330); DeedStrip(reward,396); FindLine(reward,458); }
+                    else { BrokenBy(338,found); if (found) FindLine(reward,452); }
                 }
                 else
                 {
@@ -884,13 +873,13 @@ namespace Drakepg
                 if (Run.InRun)
                 {
                     // One big way on; the others small beside it.
-                    if (won) Button(overlay,640,656,"Climb on",ClimbOn,320,68,30); else Button(overlay,640,656,"Climb again",Restart,320,68,30);
+                    if (won) OnwardButton(640,656); else Button(overlay,640,656,"Climb again",Restart,320,68,30);
                     MainAction(won ? ClimbOn : Restart);
                     var small = Button(overlay,352,656,"Town",MasksScreen,150,48,19,false);
                     Button(overlay,928,656,"Title",TitleScreen,150,48,19,false);
                     if (won) return;
                     if (ClimbStore.Progress.Cheapest().Price > 0) BuyMark(small,150);
-                    BuyAndClimb(1096,588);
+                    BuyAndClimb(1130,656);
                     return;
                 }
                 // Three buttons of one size, the way on in colour; a mark on Masks when the ink buys something now.
@@ -944,11 +933,12 @@ namespace Drakepg
         }
 
         /// <summary>One short line above the buttons: the ink this climb paid, counted up beside its pot; and what else
-        /// is new that has no line of its own (the next climb open on a mask's first win, the next depth).</summary>
+        /// is new that has no line of its own (the next climb open on a mask's first win, the next depth). In a run the next
+        /// climb stands on the button that goes there (OnwardButton).</summary>
         void InkLine(ClimbReward reward)
         {
             if (Run.Tier <= 0) return;
-            string more = reward.Mask >= 0 && reward.Opened > 0 ? $"   ·   Climb {reward.Opened} is open"
+            string more = reward.Mask >= 0 && reward.Opened > 0 ? Run.InRun ? "" : $"   ·   Climb {reward.Opened} is open"
                 : reward.Deeper && reward.Depth >= 1 ? $"   ·   Depth {reward.Depth+1} is open"+(ClimbBook.CurseOf(reward.Depth+1) is ClimbCurse c ? ": "+ClimbBook.CurseWords(c).ToLowerInvariant() : "") : "";
             var row = Ui.Rect(overlay,0,540,1280,34,Color.clear);
             row.pickingMode = PickingMode.Ignore;
@@ -1016,7 +1006,7 @@ namespace Drakepg
             }
             Fill(won > 0 ? 0 : 1);
             // The thing itself at the bar's end: a mask's face (a mastery step with its diamond), or its place in the town.
-            float cx = left+W+30, cy = Y+H*.5f;
+            float cx = left+W+42, cy = Y+H*.5f;
             var end = Ui.Rect(overlay,cx-26,cy-26,52,52,Color.clear);
             string name, what;
             if (next.Mask >= 0)

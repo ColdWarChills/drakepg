@@ -189,11 +189,11 @@ namespace Drakepg.Rules
         }
 
         // --- One road a cast ---
-        // Two sides, two roads (2026-12-22, his "everything is still all over the place"): a cast goes down one of them, the
+        // More than one road (2026-12-22, his "everything is still all over the place"): a cast goes down one of them, the
         // one where the nearest monster stands that it can strike, and meets only the monsters there. So do its bolts, and
         // what a death spreads stays on its own road. The big block and Domino are for everyone, as they say.
 
-        /// <summary>They stand on the same side of the masks (always, in a one-sided view).</summary>
+        /// <summary>They are on the same road (always, where there is only one).</summary>
         bool SameRoad(Foe a, Foe b) => !TwoSided || Group(a) == Group(b);
         bool OnRoad(int road, Foe e) => !TwoSided || road < 0 || Group(e) == road;
 
@@ -202,7 +202,7 @@ namespace Drakepg.Rules
         /// <summary>This shot can meet this monster on its way (the screen draws its path by it).</summary>
         public bool Meets(Shot s, Foe e) => s.Only != null ? e == s.Only : OnRoad(s.Road, e) && Strikable(e, s.Skip, e.X, e.Airborne);
 
-        /// <summary>The road an unaimed cast goes down now: 0 right, 1 left, -1 when nobody is there to choose it.</summary>
+        /// <summary>The road an unaimed cast goes down now (RoadOf), -1 when nobody is there to choose it.</summary>
         public int RoadNow(Foe skip = null)
         {
             if (!TwoSided) return -1;

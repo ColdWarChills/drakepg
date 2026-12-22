@@ -42,10 +42,7 @@ namespace Drakepg.Rules
         public bool Broken(int kind) => Masks[kind] <= 0;
         // The three masks of this climb, in the order of the opening row.
         public IReadOnlyList<int> Worn => worn;
-        // The masks stand in a row, worn[0] nearest the monsters. Two-sided (the all-around view): a monster from the right
-        // meets worn[0] first, one from the left worn[2], so the middle mask is safe while both ends stand. Set by the screen
-        // for the view shown; the same seed, flag and clicks give the same fight.
-        public bool TwoSided { get; set; }
+        // The masks stand in a row, worn[0] on the right. Which of them a monster meets first is its road's (MaskClimb.Roads.cs).
         public bool Wears(int kind) => kind == worn[0] || kind == worn[1] || kind == worn[2];
         // Null and 0 for the old fixed climb (new MaskClimb(seed)).
         public ClimbSetup Setup { get; }
@@ -90,8 +87,8 @@ namespace Drakepg.Rules
             // The mask this monster goes for (the leader's, set every tick: the nearest standing mask). LastHit is the mask
             // its last swing met.
             public int Target = -1, LastHit = -1;
-            // The side it comes from in the all-around view (1 right, -1 left), set at line-up so the sides stay balanced.
-            // Only a two-sided climb (TwoSided) aims by it.
+            // The road it comes down (1 from the right, -1 from the left, 0 the far one), set at line-up so the roads stay
+            // balanced. With one road (MaskClimb.Roads.cs) it says nothing.
             public int Side = 1;
             public bool Boss, Cursed, Counter, Airborne, Aimed, Rushing;
             // Elite: a tier's mid boss (Spire floor 15 or 25), a heavier monster that is not the climb's boss.
@@ -278,6 +275,7 @@ namespace Drakepg.Rules
                     Array.Exists(w, k => k < Bow || k >= Kinds) || w[0] == w[1] || w[0] == w[2] || w[1] == w[2])
                     throw new ArgumentException("A climb needs tier 1 to 3 and three different masks.");
                 Setup = setup;
+                Roads = ClimbBook.RoadsOf(setup.Tier);
                 worn = (int[])w.Clone();
                 // Pools, twists and walking speeds come from their own stream, so they never move the block draw.
                 extra = new Random(unchecked(seed * 1103515245 + 12345));
@@ -388,17 +386,6 @@ namespace Drakepg.Rules
             Pack.Add(new Foe { Id = spawned, Source = roster[spawned], Boss = boss, X = x, Full = hp, Hp = hp,
                 Speed = 126 + 24 * Floor + random.Next(35), Mass = boss ? 2.4f : heavy ? 1.38f : 1f, Side = NextSide() });
             spawned++;
-        }
-
-        int lastSide = -1;
-        // The side with fewer standing gets the next monster; on a tie the other side from the last one. Never the random
-        // stream, so the draws stay as they were.
-        int NextSide()
-        {
-            int right = 0, leftSide = 0;
-            foreach (var o in Pack) if (o.Hp > 0) { int w = o.Small ? 1 : 3; if (o.Side > 0) right += w; else leftSide += w; }
-            int side = right < leftSide ? 1 : leftSide < right ? -1 : -lastSide;
-            return lastSide = side;
         }
 
         public int Span(int start)
@@ -924,16 +911,15 @@ namespace Drakepg.Rules
             }
         }
         /// <summary>The mask a monster's swing lands on, from the climb's state alone (never the random stream): Stone while
-        /// it stands, else the nearest standing mask of the row from the monster's side (worn[0] first; from the left in a
-        /// two-sided climb, worn[2] first).</summary>
+        /// it stands, else the nearest standing mask of the row from the monster's road (MaskClimb.Roads.cs).</summary>
         public int Aim(Foe e)
         {
             // Stone draws the swings while it stands.
             if (plans != null && Wears(Stone) && !Broken(Stone)) return Stone;
-            bool left = TwoSided && e.Side < 0;
+            var from = RowFrom[Group(e)];
             for (int n = 0; n < 3; n++)
             {
-                int k = worn[left ? 2 - n : n];
+                int k = worn[from[n]];
                 if (!Broken(k)) return k;
             }
             return worn[0];

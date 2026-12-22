@@ -1366,8 +1366,8 @@ namespace Drakepg.EditorTools
                 int frame=0, last=0;
                 foreach (int n in at) last=Mathf.Max(last,n);
                 bool crowd=!events, charge=!events, hitTaken=!events, floorTaken=!events, floor3Taken=!events, aimTaken=!events;
-                bool threeTaken=false, windTaken=false, reachTaken=false, farTaken=false;
-                int reachWait=-1;
+                bool threeTaken=false, windTaken=false, reachTaken=false, farTaken=false, middleTaken=false;
+                int reachWait=-1, middleWait=-1, middleHad=0;
                 float next=0, since=0, floorSince=0;
                 int hits=-1, hitWait=-1, lastFloor=1;
                 for (int tick=0;tick<60*300;tick++)
@@ -1409,22 +1409,28 @@ namespace Drakepg.EditorTools
                         foreach (var e in c.Pack)
                         {
                             if (e.Hp<=0 || !e.Rushing || e.Aimed || e.InReach || e.Winding<=MaskClimb.Windup*.55f || e.Target<0) continue;
-                            int near=c.TwoSided && e.Side<0 ? 2 : 0, slot=-1;
+                            int near=MaskClimb.MetFirst(c.RoadOf(e)), slot=-1;
                             for (int k=0;k<3;k++) if (c.Worn[k]==e.Target) slot=k;
                             if (slot>=0 && slot!=near) { farTaken=true; save="far"; break; }
                         }
+                    // Climb 3's far road landing a blow on the middle mask, its number still up: the rule of that stage.
+                    if (!middleTaken && middleWait<0 && fight && c.Roads>2)
+                        foreach (var e in c.Pack)
+                            if (e.Hp>0 && !e.Small && !e.Rushing && c.RoadOf(e)==2 && e.Winding>0 && c.LandsIn(e)<.05f)
+                            { middleWait=9; middleHad=c.Masks[c.Worn[1]]; break; }
+                    if (save==null && middleWait>=0 && middleWait--==0 && c.Masks[c.Worn[1]]<middleHad) { middleTaken=true; save="middle"; }
                     // Three standing at their places on one side, two of them winding up (2026-12-21: told apart).
                     if (save==null && !threeTaken && fight && since>3)
                     {
-                        int[] at3=new int[2], wind=new int[2];
+                        int[] at3=new int[MaskClimb.MostRoads], wind=new int[MaskClimb.MostRoads];
                         foreach (var e in c.Pack)
                         {
                             if (e.Hp<=0 || e.Place<0 || e.Rushing || e.X>MaskClimb.Front+e.Place*MaskClimb.PlaceGap+1) continue;
-                            int g=c.TwoSided && e.Side<0 ? 1 : 0;
+                            int g=c.RoadOf(e);
                             at3[g]++;
                             if (e.Winding>.3f) wind[g]++;
                         }
-                        if ((at3[0]>=3 && wind[0]>=2) || (at3[1]>=3 && wind[1]>=2)) { threeTaken=true; save="three"; }
+                        for (int g=0;g<at3.Length;g++) if (at3[g]>=3 && wind[g]>=2) { threeTaken=true; save="three"; }
                     }
                     // A hit a few frames on (its splash and ink in the air), and the next floor just begun.
                     int nowHits=s.Seen[(int)MaskClimb.Effect.Hit];
@@ -2276,6 +2282,110 @@ namespace Drakepg.EditorTools
                 Object.Destroy(rt);
                 Object.Destroy(buffer);
                 if (Status=="Full run: running") Status="Full run stopped: "+log;
+            }
+        }
+
+        /// <summary>
+        /// The lost panel in its states, on a test progress file: the first run ever lost on floor 2, the Thornheart with a
+        /// sixth left, a run past the best one, and one short of it. The masks stand on their last health, so what reaches
+        /// them first breaks them; nobody casts. `lost_<name>.jpg`, and `pause.jpg`; `only` takes one of them. Leaves on the
+        /// title.
+        /// </summary>
+        public static string Losses(string folder, int seed = 11, string only = null)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(LossesLoop(folder,seed,only));
+            return Status;
+        }
+
+        static IEnumerator LossesLoop(string folder, int seed, string only)
+        {
+            active=true;
+            Status="Losses: running";
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(1920,1080,0);
+            var buffer=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            string file=ProgressFile(folder);
+            var log=new System.Text.StringBuilder();
+            var flags=BindingFlags.NonPublic|BindingFlags.Instance;
+            void Save(string n) => File.WriteAllBytes(Path.Combine(folder,n+".jpg"),Grab(rt,buffer));
+            // Climb, floor, the floors ever cleared in each climb, the boss's health left in % (0: no boss waited for).
+            var cases=new (string name,int tier,int floor,int[] far,int boss)[]
+            {
+                ("first",1,2,new[] { 0,0,0 },0), ("close",1,4,new[] { 3,0,0 },17), ("further",2,3,new[] { 4,1,0 },0), ("short",3,2,new[] { 4,4,2 },0),
+            };
+            try
+            {
+                Time.captureFramerate=60;
+                foreach (var one in cases)
+                {
+                    if (only!=null && one.name!=only) continue;
+                    if (File.Exists(file)) File.Delete(file);
+                    ClimbStore.Use(file);
+                    var p=ClimbStore.Progress;
+                    if (one.tier>1) p.UnlockAll();
+                    p.Far=one.far;
+                    var setup=p.Setup(one.tier,new[] { MaskClimb.Bow,MaskClimb.Fire,MaskClimb.Dead },1);
+                    setup.Run=true;
+                    var c=new MaskClimb(seed,setup);
+                    typeof(MaskClimb).GetProperty("Floor").SetValue(c,one.floor-1);
+                    typeof(MaskClimb).GetMethod("BeginFloor",flags).Invoke(c,null);
+                    // The run past the best one finds a row card on the way: a chain of six.
+                    if (one.name=="further") typeof(MaskClimb).GetProperty("BestChain").SetValue(c,6);
+                    var s=new MaskClimbScreen(c);
+                    GameRoot.I.Go(s,0);
+                    for (int i=0;i<60*75 && !s.EndUp && (one.name!="short" || c.State!=MaskClimb.Phase.Lost);i++)
+                    {
+                        yield return new WaitForEndOfFrame();
+                        Status=$"Losses: {one.name} floor {c.Floor} wave {c.Wave} {c.State} health {c.Health}; {log}";
+                        if (one.name=="further" && i==60)
+                        {
+                            s.Pause();
+                            yield return Frames(20);
+                            Save("pause");
+                            s.Resume();
+                        }
+                        if (c.State==MaskClimb.Phase.Waiting) { s.Play(0); continue; }
+                        if (c.State!=MaskClimb.Phase.Fighting) continue;
+                        var b=c.BossFoe;
+                        // The boss breaks them himself, with his charge.
+                        bool ready=one.boss==0 || b!=null && b.InReach;
+                        foreach (int k in c.Worn) if (!c.Broken(k)) c.Masks[k]=ready ? 1 : c.Full(k);
+                        if (one.boss==0) continue;
+                        if (b!=null) b.Hp=Mathf.Max(1,b.Full*one.boss/100);
+                        foreach (var e in c.Pack) if (e!=b && e.Visible && e.Enter<=0) e.Hp=0;
+                    }
+                    // Several breakers side by side: a charger, a pack and a plain swing.
+                    if (one.name=="short")
+                    {
+                        c.Breaks.Clear();
+                        c.Breaks.Add(new MaskClimb.MaskBreak { Floor=one.floor, Wave=1, Mask=2, Source=22, Charge=true });
+                        c.Breaks.Add(new MaskClimb.MaskBreak { Floor=one.floor, Wave=2, Mask=1, Source=106 });
+                        c.Breaks.Add(new MaskClimb.MaskBreak { Floor=one.floor, Wave=2, Mask=0, Source=26 });
+                    }
+                    log.Append($"{one.name}: {c.State} floor {c.Floor}, broken by {string.Join(", ",c.Breaks.ConvertAll(x => $"{x.Source}{(x.Charge ? " charge" : "")}>{x.Mask}"))}; ");
+                    // The panel in the middle of coming up, then whole.
+                    for (int i=0;i<120 && !s.EndUp;i++) yield return new WaitForEndOfFrame();
+                    yield return Frames(48);
+                    if (one.name=="further") Save("lost_further_half");
+                    yield return Frames(90);
+                    Save("lost_"+one.name);
+                }
+                GameRoot.I.Go(new MaskClimbTitle(),0);
+                yield return Frames(20);
+                Status="Losses done: "+log;
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                if (GameRoot.I!=null && !(GameRoot.I.Screen is MaskClimbTitle)) GameRoot.I.Go(new MaskClimbTitle(),0);
+                ClimbStore.Use(null);
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+                if (Status.StartsWith("Losses: ")) Status="Losses stopped: "+log;
             }
         }
 

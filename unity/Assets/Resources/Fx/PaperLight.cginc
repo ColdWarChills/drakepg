@@ -19,7 +19,8 @@ float4 _PaperWaveOf[PAPER_WAVES];    // height in sheets; 0 a ring running out, 
 float4 _PaperRunAt[PAPER_RUNS];      // light running out under the sheets: x, y, radius, width
 float4 _PaperRunCol[PAPER_RUNS];     // colour, strength
 float4 _PaperCount;                  // lamps, waves, runs
-float4 _PaperOut;                    // where the light ends (PaperField): the landing x, y; how flat; how far up both roads (0: nowhere)
+float4 _PaperOut;                    // where the light ends (PaperField): the landing x, y; how flat; how far up the roads (0: nowhere)
+float4 _PaperWays;                   // how many roads; where their far legs begin on the side; how far up the one straight ahead; half their width
 float4 _PaperShaded;                 // behind that line: what a figure's own colours are multiplied by; the light left on the floor
 
 float PaperStage2World(float v) { return v * .01; }
@@ -36,7 +37,14 @@ float PaperFall(float2 floorAt) { return 1 / (1 + pow(PaperFar(floorAt, _PaperMi
 float PaperBehind(float2 floorAt)
 {
     float2 f = float2(floorAt.x - _PaperOut.x, (floorAt.y - _PaperOut.y) / max(.05, _PaperOut.z));
-    return _PaperOut.w > 0 ? min(f.x - f.y, -f.x - f.y) * .70710678 - _PaperOut.w : -1000;
+    if (_PaperOut.w <= 0) return -1000;
+    // Two roads round a square cut: its far corner.
+    if (_PaperWays.x > 1.5 && _PaperWays.x < 2.5) return min(f.x - f.y, -f.x - f.y) * .70710678 - _PaperOut.w;
+    // Roads that go straight away: behind a line across each, wider the farther off.
+    float up = -f.y - _PaperOut.w, x = _PaperWays.x > 2.5 ? abs(f.x) : f.x;
+    float d = min(up, x - _PaperWays.y + 40 + max(up, 0) * .35);
+    if (_PaperWays.x > 2.5) { float on = -f.y - _PaperWays.z; d = max(d, min(on, _PaperWays.w + 40 + max(on, 0) * .35 - x)); }
+    return d;
 }
 
 float PaperLampPower(int i, float2 floorAt)

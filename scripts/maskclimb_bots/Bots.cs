@@ -266,7 +266,7 @@ public static class Bots
             // `road [climb] [seed]`: one climb second by second: wave, in the light small+bigger, behind it small+bigger, still to set off.
             foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
             var nums = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).ToArray();
-            var c = new MaskClimb(nums.Length > 1 ? nums[1] : 1, new ClimbSetup { Tier = nums.Length > 0 ? nums[0] : 1, Worn = new[] { 0, 1, 2 }, Run = true }) { TwoSided = true };
+            var c = new MaskClimb(nums.Length > 1 ? nums[1] : 1, new ClimbSetup { Tier = nums.Length > 0 ? nums[0] : 1, Worn = new[] { 0, 1, 2 }, Run = true });
             var hand = flags.TryGetValue("hand", out var one) ? (ClimbRunBot.Hand)Enum.Parse(typeof(ClimbRunBot.Hand), one) : ClimbRunBot.Hand.Holder;
             int floor = 0;
             ClimbRunBot.Climb(c, hand, new Random(7), pace, .33, x =>

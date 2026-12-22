@@ -95,13 +95,13 @@ namespace Drakepg.Tests
         public void SwingsNeverLandTogether()
         {
             Crowd.Off();
-            foreach (bool two in new[] { false, true })
+            foreach (int roads in new[] { 1, 2, 3 })
                 foreach (int seed in new[] { 1, 3, 7, 11 })
                 {
                     // Frost chills and (from L3) a pair stuns; Ranger singles lift the nearest; Fire burns.
                     // Climb 2, so climb 1's eased numbers (MaskClimb.Ease.cs) can be tuned without moving this count.
                     var c = Climb(seed, new[] { Frost, Bow, Fire }, 2);
-                    c.TwoSided = two;
+                    c.Roads = roads;
                     c.Levels[Frost] = 3;
                     if (c.State == Phase.Waiting) c.Play(0);
                     var lands = new List<double>();
@@ -117,10 +117,10 @@ namespace Drakepg.Tests
                             if (ev.effect == Effect.Hurt || ev.effect == Effect.Warded) lands.Add(c.ClimbTime);
                         c.Events.Clear();
                     }
-                    Assert.Greater(lands.Count, 12, $"seed {seed} two-sided {two}: swings");
+                    Assert.Greater(lands.Count, 12, $"seed {seed} roads {roads}: swings");
                     for (int i = 1; i < lands.Count; i++)
                         Assert.GreaterOrEqual(lands[i] - lands[i - 1], SwingGap - .02,
-                            $"seed {seed} two-sided {two}: swings {i - 1} and {i} at {lands[i - 1]:0.000} and {lands[i]:0.000}");
+                            $"seed {seed} roads {roads}: swings {i - 1} and {i} at {lands[i - 1]:0.000} and {lands[i]:0.000}");
                 }
         }
 
@@ -154,6 +154,8 @@ namespace Drakepg.Tests
         [Test]
         public void AWoundUpSwingWithNoWardLandsOnce()
         {
+            // One swing alone: a small one may bump a mask in the same moment (climb 2, seed 3).
+            Crowd.Off();
             foreach (int seed in new[] { 3, 6, 9 })
             {
                 var c = Climb(seed, null, 2);

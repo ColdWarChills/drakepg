@@ -20,12 +20,9 @@ namespace Drakepg
 
         /// <summary>The job's colour: Tank steel blue, Physical rust, Magic violet.</summary>
         internal static long JobTint(Job j) => j == Job.Tank ? 0x3f6f96 : j == Job.Physical ? 0xa8502a : 0x6e4cc0;
-        // The job chip by a mask's health bar: its height and width (glyph and "xN").
-        const float JobChipH = 20, JobChipW = JobChipH+4+2*JobChipH*.42f;
 
         readonly Transform[] wardShells = new Transform[Kinds];
         readonly SpriteRenderer[][] wardParts = new SpriteRenderer[Kinds][];
-        readonly VisualElement[] jobChips = new VisualElement[Kinds];
         Label streakLabel;
         int shownStreak = -1;
 
@@ -376,10 +373,6 @@ namespace Drakepg
                 shell.gameObject.SetActive(false);
                 wardShells[k] = shell;
                 wardParts[k] = parts.ToArray();
-                // The job and best size chip, left of the health bar.
-                // Its job's glyph (shield, blade, spark) and its best size.
-                var chip = jobChips[k] = ClimbGlyphs.JobChip(bars,0,0,k,"x"+BestOf[k],JobChipH);
-                chip.usageHints = UsageHints.DynamicTransform;
             }
             if (masks[Ram] != null)
             {
@@ -419,14 +412,6 @@ namespace Drakepg
                             parts[i].color = c;
                         }
                     }
-                }
-                var chip = jobChips[k];
-                if (chip != null)
-                {
-                    // Under its bar: the masks stand close in a row, with no room beside the bars (2026-12-21).
-                    float cx = HudX(m.Home.x)-JobChipW*.5f;
-                    chip.style.translate = new Translate(cx,HudY(m.Home.y+MaskSide*.5f+4)+14);
-                    chip.style.opacity = m.Shown*(1-.45f*m.Crack);
                 }
             }
             if (streakLabel != null)

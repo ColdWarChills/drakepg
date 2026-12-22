@@ -286,7 +286,8 @@ namespace Drakepg
             var pale = new Color(ink.r, ink.g, ink.b, .28f);
             int begun = Mathf.Clamp(Run.Depth > Run.StartDepth ? 1 : Run.StartTier, 1, 3);
             bool won = Run.State == Phase.Won;
-            float reached = (Run.Tier - 1) * 4 + (won ? 4 : Run.Floor - .5f);
+            // On a boss's floor he stops short of its disc, so the picture stays whole.
+            float reached = (Run.Tier - 1) * 4 + (won ? 4 : Run.Floor - (Run.Floor == Last ? .62f : .5f));
             float start = (begun - 1) * 4;
             Ui.Rect(overlay, X0, y - 2, X1 - X0, 4, pale, 2);
             var line = Ui.Rect(overlay, X0 + step * start, y - 4, 0, 8, done, 4);
@@ -320,12 +321,14 @@ namespace Drakepg
             }
             Put(0);
             Anim.Float(0, 1, .8f, Put, Ease.CubicOut, .1f);
-            if (won) return;
+            BestMark(X0, step, y, reached);
             // How close it was: the boss that stood, and what it had left.
-            var foe = Run.BossFoe;
-            if (Run.Floor == Last && foe != null && foe.Hp > 0)
-                Ui.Text(overlay, 640, y + 62, $"{ClimbStore.BossName(Run.Tier)} had {Mathf.Max(1, Mathf.RoundToInt(100f * foe.Hp / Mathf.Max(1, foe.Full)))}% left", 22, Word(Brass), true, .5f, .5f);
+            if (BossLeft > 0) Ui.Text(overlay, 640, y + 62, $"{ClimbStore.BossName(Run.Tier)} had {BossLeft}% left", 22, Word(Brass), true, .5f, .5f);
         }
+
+        /// <summary>What the boss had left of its health, %, when the climb was lost to it (0: it never came, or fell).</summary>
+        int BossLeft => Run.State == Phase.Lost && Run.Floor == Last && Run.BossFoe is Foe b && b.Hp > 0 ? Mathf.Max(1, Mathf.RoundToInt(100f * b.Hp / Mathf.Max(1, b.Full))) : 0;
+        bool SoClose => BossLeft > 0 && BossLeft <= 30;
 
         /// <summary>The run in four small numbers.</summary>
         void RunNumbers(float y)
@@ -365,6 +368,16 @@ namespace Drakepg
             Anim.After(.5f, () => Sfx.Play("rare"));
         }
 
+        /// <summary>A won run's way on, with what waits there under it: the next climb and its roads, or the next depth.</summary>
+        void OnwardButton(float x, float y)
+        {
+            var b = Button(overlay, x, y, "Climb on", ClimbOn, 320, 68, 30);
+            Ui.Place(b.Q<Label>(), 160, 26, .5f, .5f);
+            var ink = ClimbSkin.On(Tone.Accent);
+            Ui.Text(b, 160, 52, Run.Tier < 3 ? $"Climb {Run.Tier + 1}  ·  {ClimbBook.RoadWords(ClimbBook.RoadsOf(Run.Tier + 1))}" : $"Depth {Run.Depth + 1}",
+                15, new Color(ink.r, ink.g, ink.b, .82f), true, .5f, .5f);
+        }
+
         /// <summary>A mask he has and never wore, else the cheapest his ink buys now: a button that puts it on (bought first)
         /// and climbs again, so the next run is a new one.</summary>
         void BuyAndClimb(float x, float y)
@@ -379,7 +392,7 @@ namespace Drakepg
             }
             if (mask < 0 || Run.Setup == null) return;
             int kind = mask;
-            var b = PaperUi.Button(overlay, x, y, price > 0 ? $"     Try it, {price} ink" : "     Try it", () =>
+            var b = PaperUi.Button(overlay, x, y, price > 0 ? $"      Try {Names[kind]}, {price} ink" : $"      Try {Names[kind]}", () =>
             {
                 if (price > 0) { if (!ClimbStore.BuyMask(kind)) return; Sfx.Play("coin"); }
                 // It takes the place of the first mask that broke, else of the last one worn.
@@ -387,8 +400,8 @@ namespace Drakepg
                 for (int i = 0; i < 3; i++) if (Run.Broken(Run.Worn[i])) { at = i; break; }
                 Run.Setup.Worn[at] = kind;
                 Restart();
-            }, 236, 56, 20, PaperPiece.Fill(kind), ClimbSkin.Edge(kind));
-            new ClimbMask(b, 34, 28, 48, kind);
+            }, 220, 48, 17, PaperPiece.Fill(kind), ClimbSkin.Edge(kind));
+            new ClimbMask(b, 32, 24, 46, kind);
             Tooltip.Attach(b, "New mask: " + Names[kind], $"{ClimbBook.LevelNames[kind, 0]}: {ClimbBook.LevelWords[kind, 0]}");
         }
     }

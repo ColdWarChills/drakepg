@@ -46,7 +46,7 @@ namespace Drakepg
             stageRoom = room;
             place = null;
             placeAir = null;
-            laid = 0;
+            laid = null;
             standing.Clear();
             motes.Clear();
             var paper = PlaceOf(tier, floor);
