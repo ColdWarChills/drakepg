@@ -1,0 +1,35 @@
+{
+  "id": "2026-12-22_2312_three-stages-a-cleaner-fight-a-lost-clim",
+  "at": "2026-12-22T23:12:12",
+  "job": "three-stages",
+  "kind": "visuals",
+  "title": "Three stages, a cleaner fight, a lost climb that says why",
+  "line": "Your idea, on trial: one road in climb 1, two in climb 2, three from all around in climb 3. The clock, the counts and the small chips are gone from the fight, and a lost climb says what beat you and what stops it. I think climb 1 is far easier to read; climb 3 is still the busiest. One question: is climb 3 the radial you meant, or the older one with the masks in the middle (F2 in a fight)? My pick: climb 3, because each mask has its own road, so you can tell who gets hit.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-22_2312_three-stages-a-cleaner-fight-a-lost-clim/before.jpg",
+      "label": "Before"
+    },
+    {
+      "src": "2026-12-22_2312_three-stages-a-cleaner-fight-a-lost-clim/climb1.jpg",
+      "label": "Climb 1, one road"
+    },
+    {
+      "src": "2026-12-22_2312_three-stages-a-cleaner-fight-a-lost-clim/climb2.jpg",
+      "label": "Climb 2, two roads"
+    },
+    {
+      "src": "2026-12-22_2312_three-stages-a-cleaner-fight-a-lost-clim/climb3.jpg",
+      "label": "Climb 3, three roads"
+    },
+    {
+      "src": "2026-12-22_2312_three-stages-a-cleaner-fight-a-lost-clim/older_all_around.jpg",
+      "label": "The older all-around (F2)"
+    },
+    {
+      "src": "2026-12-22_2312_three-stages-a-cleaner-fight-a-lost-clim/lost.jpg",
+      "label": "A lost climb"
+    }
+  ]
+}
