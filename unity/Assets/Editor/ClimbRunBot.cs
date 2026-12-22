@@ -1,0 +1,266 @@
+using System;
+using System.Collections.Generic;
+using Drakepg.Rules;
+
+namespace Drakepg.EditorTools
+{
+    /// <summary>Players told apart by how they use the row (2026-12-22), on the rules alone. All click at the same pace and
+    /// turn the same share of charges, so what differs is only the choice of piece:
+    ///  Masher: the biggest piece, at once. Holder: waits for a piece at its mask's best size (or a join), unless the row is
+    ///  nearly full. Planner: looks three casts ahead and plays the best line of joins and chains. Lights: clicks whatever
+    ///  the screen marks as keeping the chain, else the biggest piece (a masher who follows the marks).</summary>
+    public static class ClimbRunBot
+    {
+        public enum Hand { Masher, Holder, Planner, Lights }
+
+        public struct Tally
+        {
+            public int Wins, Climbs;
+            public double Health, Seconds, Links, Best, Pieces, Blocks;
+            public override string ToString() => $"wins {Wins}/{Climbs}, health {Health / Climbs:0.0}, {Seconds / Climbs:0} s, " +
+                $"blocks a cast {Blocks / Math.Max(1, Pieces):0.00}, links a climb {Links / Climbs:0.0}, longest chain {Best / Climbs:0.0}";
+        }
+
+        public static Tally Play(Hand hand, int tier, int[] worn, bool twoSided, int seeds = 160, float pace = .6f, double turns = .33, int depth = 1)
+        {
+            var t = new Tally { Climbs = seeds };
+            for (int seed = 1; seed <= seeds; seed++)
+            {
+                var c = new MaskClimb(seed, new ClimbSetup { Tier = tier, Worn = (int[])worn.Clone(), Depth = depth });
+                c.TwoSided = twoSided;
+                Climb(c, hand, new Random(seed * 7919 + 17), pace, turns);
+                Count(ref t, c);
+            }
+            return t;
+        }
+
+        // --- Whole runs ---
+        public sealed class Runs
+        {
+            public int Count;
+            // By act (0 = the first climb): started, won, the health share left at the boss's fall, seconds.
+            public int[] Started = new int[12], Won = new int[12];
+            public double[] Health = new double[12], Seconds = new double[12];
+            // Lost on floor 1 to 4, over every act.
+            public int[] LostOn = new int[5];
+            // By row card: runs that held it when act 3 ended or the run was lost, and acts they won in all.
+            public int[] Held = new int[RowCards.Count];
+            public double[] HeldActs = new double[RowCards.Count];
+            public double Ink, Taken, Best, Acts;
+
+            public Runs With(Runs o)
+            {
+                Count += o.Count; Ink += o.Ink; Taken += o.Taken; Best += o.Best; Acts += o.Acts;
+                for (int i = 0; i < Started.Length; i++) { Started[i] += o.Started[i]; Won[i] += o.Won[i]; Health[i] += o.Health[i]; Seconds[i] += o.Seconds[i]; }
+                for (int i = 0; i < LostOn.Length; i++) LostOn[i] += o.LostOn[i];
+                for (int i = 0; i < Held.Length; i++) { Held[i] += o.Held[i]; HeldActs[i] += o.HeldActs[i]; }
+                return this;
+            }
+            public override string ToString()
+            {
+                var b = new System.Text.StringBuilder($"  acts won {Acts / Count:0.00}, row cards {Taken / Count:0.0}, ink found {Ink / Count:0}, longest chain {Best / Count:0.0}, lost on floors {string.Join(",", new ArraySegment<int>(LostOn, 1, 4))}\n");
+                for (int a = 0; a < Started.Length && Started[a] > 0; a++)
+                    b.Append($"    act {a + 1}: {Won[a]}/{Started[a]} won, health left {100 * Health[a] / Math.Max(1, Won[a]):0}%, {Seconds[a] / Started[a]:0} s\n");
+                return b.ToString();
+            }
+        }
+
+        /// <summary>A run from the first climb for up to `acts` climbs, cards and doors taken at random. `force` is a row card
+        /// (or -1) every run starts with, to weigh the cards one by one.</summary>
+        public static Runs PlayRuns(Hand hand, int[] worn, int seeds, int acts = 3, float pace = .6f, double turns = .33, int force = -1, int depth = 1, int from = 1)
+        {
+            var t = new Runs { Count = seeds };
+            for (int seed = from; seed < from + seeds; seed++)
+            {
+                var rng = new Random(seed * 7919 + 17);
+                var setup = new ClimbSetup { Tier = 1, Worn = (int[])worn.Clone(), Depth = depth, Run = true };
+                if (force >= 0) { setup.Kept = new ClimbKept(); setup.Kept.Cards[force] = 1; }
+                MaskClimb c = null;
+                int won = 0;
+                for (int a = 0; a < acts; a++)
+                {
+                    c = new MaskClimb(seed * 31 + a, setup) { TwoSided = true };
+                    Climb(c, hand, rng, pace, turns);
+                    t.Started[a]++;
+                    t.Seconds[a] += c.ClimbTime;
+                    t.Ink += c.FoundInk;
+                    t.Best = Math.Max(t.Best, 0) + (a == 0 ? c.BestChain : 0);
+                    if (c.State != MaskClimb.Phase.Won) { t.LostOn[Math.Min(4, c.Floor)]++; break; }
+                    won++;
+                    t.Won[a]++;
+                    t.Health[a] += c.Health / (double)c.FullHealth;
+                    c.DealSpoils();
+                    if (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
+                    setup = c.After();
+                }
+                t.Acts += won;
+                t.Taken += c.CardsTaken;
+                for (int i = 0; i < RowCards.Count; i++) if (c.RankOf((RowCard)i) > 0) { t.Held[i]++; t.HeldActs[i] += won; }
+            }
+            return t;
+        }
+
+        // A card at random, then a door at random.
+        static void ChooseAny(MaskClimb c, Random rng)
+        {
+            if (c.Doors.Count > 0) { c.PickDoor(rng.Next(c.Doors.Count)); return; }
+            int n = c.Offer.Count, at = n > 0 ? rng.Next(n) : 0;
+            for (int i = 0; i < n; i++) if (c.Pick((at + i) % n)) return;
+            c.Choose(c.Worn[c.Floor % 3]);
+        }
+
+        static void Count(ref Tally t, MaskClimb c)
+        {
+            if (c.State == MaskClimb.Phase.Won) t.Wins++;
+            t.Health += c.Health;
+            t.Seconds += c.ClimbTime;
+            t.Links += c.LinksCast;
+            t.Best += c.BestChain;
+            t.Pieces += c.Casts[1] + c.Casts[2] + c.Casts[3];
+            t.Blocks += c.Casts[1] + 2 * c.Casts[2] + 3 * c.Casts[3];
+        }
+
+        public static void Climb(MaskClimb c, Hand hand, Random rng, float pace, double turns)
+        {
+            float next = 0, turnAt = -1;
+            MaskClimb.Foe charge = null;
+            bool tryTurn = false;
+            float Gap() => pace + (float)(rng.NextDouble() - .5) * .3f;
+            for (int steps = 0; steps < 150 * 60 * 14; steps++)
+            {
+                if (c.State == MaskClimb.Phase.Won || c.State == MaskClimb.Phase.Lost) return;
+                if (c.State == MaskClimb.Phase.Choosing) { if (c.InRun) ChooseAny(c, rng); else c.Choose(c.Worn[c.Floor % 3]); next = 0; turnAt = -1; charge = null; continue; }
+                bool keep = false;
+                if (c.State == MaskClimb.Phase.Fighting)
+                {
+                    var r = c.Charger;
+                    bool coming = r != null && r.Rushing && !r.Aimed;
+                    if (coming && r != charge) { charge = r; tryTurn = rng.NextDouble() < turns; turnAt = -1; }
+                    if (!coming) tryTurn = false;
+                    keep = tryTurn;
+                    bool charging = coming && r.Winding > 0;
+                    if (charging && tryTurn && r.InReach && turnAt < 0) turnAt = c.Time + .1f + (float)rng.NextDouble() * .15f;
+                    if (charging && tryTurn && turnAt >= 0 && c.Time >= turnAt)
+                    {
+                        tryTurn = false;
+                        int g = Biggest(c, -1);
+                        if (g >= 0 && c.Span(g) >= c.SmashSize) { c.Play(g); next = c.Time + Gap(); }
+                    }
+                }
+                bool inSight = false;
+                foreach (var e in c.Pack) if (e.Hp > 0 && e.Visible) { inSight = true; break; }
+                if (c.State == MaskClimb.Phase.Waiting) { c.Play(Biggest(c, -1)); next = c.Time + Gap(); }
+                else if (c.Time >= next && inSight && c.Row.Count > 0)
+                {
+                    int saved = keep ? Biggest(c, -1) : -1;
+                    if (saved >= 0 && c.Span(saved) < c.SmashSize) saved = -1;
+                    int p = NextCast(c, hand, saved);
+                    if (p >= 0 && c.Play(p)) next = c.Time + Gap();
+                    // Nothing worth it: looks again in a moment.
+                    else if (p < 0) next = c.Time + .1f;
+                }
+                c.Advance(1f / 150, false);
+                c.Events.Clear();
+            }
+        }
+
+        /// <summary>The slot this player would click now (-1: wait), for the editor's driver.</summary>
+        public static int NextCast(MaskClimb c, Hand hand, int saved = -1) => hand == Hand.Masher ? Biggest(c, saved) :
+            hand == Hand.Holder ? Hold(c, saved) : hand == Hand.Lights ? Lit(c, saved) : Think(c, saved);
+
+        static int Lit(MaskClimb c, int saved)
+        {
+            for (int k = 0; k < c.Row.Count; k += c.Span(k))
+                if (k != saved && c.Row[k].Ice <= 0 && (c.LinksOf(k, c.Span(k)) > 0 || c.Marked(k, c.Span(k)))) return k;
+            return Biggest(c, saved);
+        }
+
+        static int Biggest(MaskClimb c, int saved)
+        {
+            int p = -1, best = 0;
+            for (int k = 0; k < c.Row.Count; k += c.Span(k))
+            {
+                if (c.Row[k].Ice > 0 || k == saved) continue;
+                int n = c.Span(k);
+                if (n > best) { best = n; p = k; }
+            }
+            return p;
+        }
+
+        // How near the row is to wasting a draw, and whether the masks are being hit: both make waiting dear.
+        static bool Pressed(MaskClimb c) => c.Row.Count >= MaskClimb.Slots - 1 || c.Row.Count >= 6 && c.LandsIn(c.Striker) < .8f;
+
+        static int Hold(MaskClimb c, int saved)
+        {
+            int p = -1;
+            float best = 0;
+            for (int k = 0; k < c.Row.Count; k += c.Span(k))
+            {
+                if (c.Row[k].Ice > 0 || k == saved) continue;
+                int n = c.Span(k), kind = c.Row[k].Kind;
+                float v = n >= MaskClimb.BestOf[kind] ? 3 + n : c.Bridges(k, n) ? 4 : Pressed(c) ? n * .5f : 0;
+                if (c.LinksOf(k, n) > 0) v += 2;
+                if (v > best) { best = v; p = k; }
+            }
+            return p;
+        }
+
+        // --- The planner: the row as kinds and marks, three casts deep ---
+        static readonly float[][] Size = { new[] { 1, 1.25f, 1.5f, 1.8f }, new[] { 1, 3.4f, 3.65f, 4 }, new[] { 1, 2, 4.2f, 5.8f } };
+        static float Worth(int kind, int n, int links) => 22 * Size[MaskClimb.BestOf[kind] - 1][Math.Min(4, n) - 1] * MaskClimb.ChainTimes(links) * (1 + .25f * (n + links - 1));
+
+        static int Think(MaskClimb c, int saved)
+        {
+            var kinds = new List<int>();
+            foreach (var t in c.Row) kinds.Add(t.Ice > 0 ? 100 + kinds.Count : t.Kind);
+            int mark = -1;
+            for (int i = 0; i < c.Row.Count && mark < 0; i++) if (c.Row[i].Link) mark = i;
+            int cap = c.PieceCap;
+            float bestValue = 0;
+            int bestAt = -1;
+            for (int k = 0; k < kinds.Count;)
+            {
+                int n = Run(kinds, k, cap);
+                if (kinds[k] < 100 && k != saved)
+                {
+                    float v = Line(kinds, k, n, mark, c.Chain, cap, 3, out float now);
+                    // A weak cast now is worth it only when the row must move or when it opens a line.
+                    // Otherwise it waits for the piece's best size, as the holder does.
+                    if (!Pressed(c) && n < MaskClimb.BestOf[kinds[k]] && !c.Bridges(k, n) && c.LinksOf(k, n) == 0) v = 0;
+                    if (v > bestValue) { bestValue = v; bestAt = k; }
+                }
+                k += n;
+            }
+            return bestAt;
+        }
+
+        static int Run(List<int> r, int at, int cap)
+        {
+            int n = 1;
+            while (n < cap && at + n < r.Count && r[at + n] == r[at] && r[at] < 100) n++;
+            return n;
+        }
+
+        // The worth of casting the piece at `at` now and the best two casts after it.
+        static float Line(List<int> r, int at, int n, int mark, int chain, int cap, int deep, out float now)
+        {
+            bool joins = at > 0 && at + n < r.Count && r[at - 1] == r[at + n] && r[at] != r[at - 1];
+            int links = chain > 0 && (joins || mark >= at && mark < at + n) ? chain : 0;
+            now = Worth(r[at], n, links);
+            // What a chain up after the last cast looked at is still worth, and what one thrown away was.
+            if (deep == 1) return now + (joins || links > 0 ? 14 * Math.Min(MaskClimb.ChainTop, links + 1) : -10 * Math.Min(MaskClimb.ChainTop, chain));
+            var rest = new List<int>(r);
+            rest.RemoveRange(at, n);
+            int nextMark = joins ? at - 1 : -1, nextChain = joins || links > 0 ? links + 1 : 0;
+            float best = 0;
+            for (int k = 0; k < rest.Count;)
+            {
+                int m = Run(rest, k, cap);
+                // The marked piece may start before the mark.
+                if (rest[k] < 100) best = Math.Max(best, Line(rest, k, m, nextMark >= k && nextMark < k + m ? nextMark : nextMark, nextChain, cap, deep - 1, out _));
+                k += m;
+            }
+            return now + .85f * best;
+        }
+    }
+}

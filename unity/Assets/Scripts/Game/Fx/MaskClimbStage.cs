@@ -159,7 +159,8 @@ namespace Drakepg
             foreach (var ev in Run.Events)
                 if (logging) ClimbFrameLog.Saw(ev.effect);
             foreach (var ev in Run.Events)
-                if (ev.effect >= Effect.Cue) ReactBoss(ev.effect,ev.foe,ev.amount);
+                if (ev.effect >= Effect.Link) ReactRow(ev.effect,ev.amount);
+                else if (ev.effect >= Effect.Cue) ReactBoss(ev.effect,ev.foe,ev.amount);
                 else if (ev.foe == null) ReactMask(ev.effect,ev.amount);
                 else React(ev.effect,ev.foe,ev.amount);
             Run.Events.Clear();
@@ -379,7 +380,7 @@ namespace Drakepg
         // The monsters drawn for the paper look (ink and watercolour, `mon_climb_<id>`, scripts/climb_art.py): climbs 1 to
         // PaintedTiers draw them in place of the game's stickers; a later climb, and any monster without one, keeps its own.
         const int PaintedTiers = 3;
-        static readonly Dictionary<MonsterDef, Look> climbLooks = new Dictionary<MonsterDef, Look>();
+        static readonly Dictionary<(MonsterDef, int), Look> climbLooks = new Dictionary<(MonsterDef, int), Look>();
 
         /// <summary>
         /// The climb's hero (the fight and the masks room): today's figure in the pictures painted for the paper look
@@ -418,16 +419,18 @@ namespace Drakepg
         Look LookOf(MonsterDef def)
         {
             if (Run.Tier < 1 || Run.Tier > PaintedTiers || def == null) return def?.Look;
-            if (climbLooks.TryGetValue(def, out var look)) return look;
+            if (climbLooks.TryGetValue((def, Run.Tier), out var look)) return look;
             look = def.Look;
             string key = "mon_climb_" + def.Id;
+            // A climb's own picture of a monster that also walks another (climb 2's toad and wisp).
+            if (Art.Has(key + "_" + Run.Tier)) key += "_" + Run.Tier;
             if (Art.Has(key))
             {
                 look = def.Look.Clone();
                 look.Art ??= new List<string>();
                 look.Art.Insert(0, key);
             }
-            return climbLooks[def] = look;
+            return climbLooks[(def, Run.Tier)] = look;
         }
 
         /// <summary>The lag fixes of 2026-12-20 (warm-up at the start, pooled hit pieces). Off only for a timing probe's

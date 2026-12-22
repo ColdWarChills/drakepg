@@ -40,10 +40,14 @@ namespace Drakepg.Rules
         // The swing landing now is a charge (set by Swing for BreakMask).
         bool charging;
 
-        void FloorCleared() => FloorsDone.Add(new FloorDone
+        void FloorCleared()
+        {
+            if (Floor == Last && Door.Prize == DoorPrize.Ink) FoundInk += Door.Amount;
+            FloorsDone.Add(new FloorDone
         {
             Floor = Floor, Seconds = (float)elapsed,
             Health = new[] { Masks[worn[0]], Masks[worn[1]], Masks[worn[2]] }
         });
+        }
     }
 }

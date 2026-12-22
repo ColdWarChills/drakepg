@@ -15,6 +15,21 @@ public static class Bots
         // click100: clicks refused while the row held blocks, by cause (rest between waves, no leader, leader off screen, other).
         public int Clicks; public readonly int[] Refused = new int[4]; }
 
+    // "Name:1,2,3" or "Name:.5": a static number of the rules, for a sweep.
+    // The runs of one hand, cut into parts of 25 seeds that play side by side.
+    static ClimbRunBot.Runs InParts(ClimbRunBot.Hand hand, int runs, int acts, int card) =>
+        Enumerable.Range(0, (runs + 24) / 25).AsParallel().Select(i => ClimbRunBot.PlayRuns(hand, new[] { 0, 1, 2 }, Math.Min(25, runs - 25 * i), acts, force: card, from: 1 + 25 * i))
+            .ToArray().Aggregate((a, b) => a.With(b));
+
+    static void SetRule(string text)
+    {
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static;
+        var kv = text.Split(':');
+        var v = Array.ConvertAll(kv[1].Split(','), x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture));
+        var f = typeof(MaskClimb).GetField(kv[0], flags) ?? throw new ArgumentException("no rule named " + kv[0]);
+        f.SetValue(null, f.FieldType == typeof(float[]) ? v : f.FieldType == typeof(int) ? (object)(int)v[0] : v[0]);
+    }
+
     static float Rate(MaskClimb c)
     {
         bool teach = c.Floor == 1 && c.Wave == 1 && c.Attacker?.Airborne == true && !c.Attacker.Aimed;
@@ -198,6 +213,43 @@ public static class Bots
                         from t in new[] { 1, 2, 3 } select (who, t);
             foreach (var line in cells.AsParallel().AsOrdered().Select(x =>
                 $"{x.who,-8} climb {x.t}: {ClimbStreamBot.Play(x.who, x.t, new[] { 0, 1, 2 }, false, false, seeds)}")) Console.WriteLine(line);
+            return;
+        }
+        if (args.Length > 0 && args[0] == "hands")
+        {
+            // How the row is used, all else equal (unity/Assets/Editor/ClimbRunBot.cs). Name:value sets a rules number first.
+            foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
+            var tiers = new[] { 1, 2, 3 };
+            var cells = from who in new[] { ClimbRunBot.Hand.Masher, ClimbRunBot.Hand.Holder, ClimbRunBot.Hand.Planner }
+                        from t in tiers select (who, t);
+            foreach (var line in cells.AsParallel().AsOrdered().Select(x =>
+                $"{x.who,-8} climb {x.t}: {ClimbRunBot.Play(x.who, x.t, new[] { 0, 1, 2 }, false)}")) Console.WriteLine(line);
+            return;
+        }
+        if (args.Length > 0 && args[0] == "runs")
+        {
+            // Whole runs: `runs [seeds] [acts]` for the three hands, `cards [seeds]` for each row card alone (three acts).
+            foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
+            var nums = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).ToArray();
+            int runs = nums.Length > 0 ? nums[0] : 160, acts = nums.Length > 1 ? nums[1] : 6;
+            foreach (var h in new[] { ClimbRunBot.Hand.Masher, ClimbRunBot.Hand.Lights, ClimbRunBot.Hand.Holder, ClimbRunBot.Hand.Planner })
+                Console.Write($"{h}\n{InParts(h, runs, acts, -1)}");
+            return;
+        }
+        if (args.Length > 0 && args[0] == "cards")
+        {
+            foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
+            int runs = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).FirstOrDefault();
+            if (runs == 0) runs = 160;
+            // `cards 200 0 6` weighs only the cards 0 to 5 beside none, so the list can run in parts at the same time.
+            var span = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).ToArray();
+            int lo = span.Length > 2 ? span[1] : -1, hi = span.Length > 2 ? span[2] : RowCards.Count;
+            for (int i = lo; i < hi; i++)
+            {
+                var m = InParts(ClimbRunBot.Hand.Masher, runs, 3, i);
+                var p = InParts(ClimbRunBot.Hand.Planner, runs, 7, i);
+                Console.WriteLine($"{(i < 0 ? "(none)" : RowCards.Names[i]),-14} acts won: masher {m.Acts / runs:0.00} (climb 3 {100 * m.Won[2] / runs}%), planner {p.Acts / runs:0.00} (climb 3 {100 * p.Won[2] / runs}%), chain {p.Best / runs:0.0}");
+            }
             return;
         }
         if (args.Length > 0 && args[0] == "dump")

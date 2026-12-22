@@ -24,7 +24,7 @@ namespace Drakepg.Rules
 
         // --- Masks bought with ink: the four not given by a boss, the next one for the next price ---
         public static readonly int[] Buyable = { MaskClimb.Stone, MaskClimb.Shell, MaskClimb.Ram, MaskClimb.Fang };
-        public static readonly int[] MaskPrice = { 60, 120, 180, 260 };
+        public static readonly int[] MaskPrice = { 60, 150, 280, 440 };
         public static bool ForSale(int kind) => Array.IndexOf(Buyable, kind) >= 0;
 
         // --- Mastery: three steps per owned mask ---

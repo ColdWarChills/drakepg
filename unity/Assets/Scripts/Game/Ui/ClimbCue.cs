@@ -45,6 +45,10 @@ namespace Drakepg
             Fonts.Heavy(words);
             words.style.unityTextOutlineWidth = .3f;
             words.style.unityTextOutlineColor = Cream;
+            // On a paper tag, so they read on top of a monster too.
+            words.style.backgroundColor = new Color(Cream.r, Cream.g, Cream.b, .94f);
+            words.style.paddingLeft = words.style.paddingRight = 8;
+            words.style.borderTopLeftRadius = words.style.borderTopRightRadius = words.style.borderBottomLeftRadius = words.style.borderBottomRightRadius = 7;
             style.display = DisplayStyle.None;
             style.opacity = 0;
         }

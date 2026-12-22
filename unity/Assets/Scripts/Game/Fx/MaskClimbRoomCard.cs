@@ -31,6 +31,7 @@ namespace Drakepg
 
         void RefreshTags()
         {
+            bool priced = false;
             for (int k = 0; k < Kinds; k++)
             {
                 int kind = k;
@@ -61,7 +62,9 @@ namespace Drakepg
                 else if (!owned)
                 {
                     int price = P.MaskPrice(k);
-                    if (price <= 0) continue;
+                    // They all cost the same: with too little ink one price says it for all.
+                    if (price <= 0 || priced && P.Ink < price) continue;
+                    priced = true;
                     var b = PriceButton(tag, -40, -13, 80, 26, price, Design.Hex(Darks[k]), null, "room-tag-" + k, () => ClimbStore.BuyMask(kind));
                     Tooltip.Attach(b, "Buy " + Names[k], P.Ink >= price ? "" : $"{price - P.Ink} more ink");
                 }

@@ -27,6 +27,13 @@ namespace Drakepg.Rules
         // with a few slow monsters that hit softly and walk in at once; floor 2 has no twist and no chargers. False is
         // today's climb.
         public bool Lessons;
+        // A run (2026-12-22, MaskClimb.Run.cs): row cards among the cards, two doors after a floor, spoils after the boss
+        // and the next climb after them. False is one climb on its own, as before.
+        public bool Run;
+        // What the climbs before this one in the run found; null for a run's first climb.
+        public ClimbKept Kept;
+        // Row cards not found yet by this player (bit = RowCard): never dealt.
+        public int Locked;
     }
 
     public static class ClimbBook

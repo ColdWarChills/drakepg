@@ -21,8 +21,10 @@ namespace Drakepg.Rules
         /// <summary>One upgrade card: the next level of a worn mask, or (Line) its own line for the rest of the climb.</summary>
         public struct Card
         {
+            // -1 for a row card.
             public int Kind;
-            public bool Line, Taken;
+            public bool Line, Taken, IsRow;
+            public RowCard Row;
         }
         readonly List<Card> offer = new List<Card>();
         /// <summary>The cards up while choosing, in slot order (keys 1 to 3); a taken one stays in its place.</summary>
@@ -75,34 +77,56 @@ namespace Drakepg.Rules
             // Short of three (every level open and every line taken): the masks at their best, as the cards always showed.
             foreach (int k in worn)
                 if (offer.Count < 3 && !offer.Exists(c => c.Kind == k && !c.Line)) offer.Add(new Card { Kind = k });
+            // In a run a row card takes the place of a mask at its best, else of a line, else of the last card.
+            int spare = 0;
+            if (RowCardDue)
+            {
+                foreach (var c in offer) if (!c.Line && Levels[c.Kind] >= MaxLevel) spare++;
+                spare = Math.Min(FreeCards(1).Count, Door.Prize == DoorPrize.RowCard ? 3 : Math.Max(1, spare));
+                for (int i = 0; i < spare && offer.Count > 3 - spare; i++)
+                {
+                    int at = offer.FindIndex(c => !c.Line && Levels[c.Kind] >= MaxLevel);
+                    if (at < 0) at = offer.FindIndex(c => c.Line);
+                    offer.RemoveAt(at < 0 ? offer.Count - 1 : at);
+                }
+            }
             offer.Sort((a, b) => a.Kind == b.Kind ? a.Line.CompareTo(b.Line) : Array.IndexOf(worn, a.Kind).CompareTo(Array.IndexOf(worn, b.Kind)));
+            if (spare > 0) DealRowCards(spare);
         }
 
         /// <summary>Take card `index` of the offer. False when not choosing, out of range or already taken.</summary>
         public bool Pick(int index)
         {
             if (State != Phase.Choosing || index < 0 || index >= offer.Count || offer[index].Taken) return false;
+            Take(index);
+            AfterPick();
+            return true;
+        }
+
+        void Take(int index)
+        {
             var card = offer[index];
             card.Taken = true;
             offer[index] = card;
-            if (card.Line) lineTaken[card.Kind] = true;
+            if (card.IsRow) TakeRowCard(card.Row);
+            else if (card.Line) lineTaken[card.Kind] = true;
             else if (Levels[card.Kind] < MaxLevel) Levels[card.Kind]++;
-            AfterPick();
-            return true;
         }
 
         // "Two upgrades": the cards stay up for a second pick while one left does something.
         void AfterPick()
         {
-            if (--PicksLeft > 0 && offer.Exists(c => !c.Taken && (c.Line || Levels[c.Kind] < MaxLevel))) return;
+            if (--PicksLeft > 0 && offer.Exists(c => !c.Taken && (c.IsRow || c.Line || Levels[c.Kind] < MaxLevel))) return;
             // Every mask mends between floors; a broken one comes back with the same amount.
             foreach (int k in worn) Masks[k] = Math.Min(Full(k), Masks[k] + MendAmount);
+            if (InRun) { OpenDoors(); return; }
             BeginFloor();
         }
 
         void OpenCards()
         {
             State = Phase.Choosing;
+            PayDoor();
             Deal();
         }
 

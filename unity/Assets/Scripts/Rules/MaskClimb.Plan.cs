@@ -17,7 +17,7 @@ namespace Drakepg.Rules
             public bool[] Armor;
         }
         // Rear guard: the line is driven on from behind and walks faster.
-        const float RearPace = 1.25f, RearLine = 1.4f;
+        const float RearPace = 1.25f, RearLine = 1.2f;
         const byte Plain = 0, Heavy = 1, Chief = 2, Second = 3, Rear = 4, Runner = 5, Pupil = 6;
 
         // A first climb (Setup.Lessons). Floor 1 is three small waves, each with one thing to learn: one weak monster
@@ -106,39 +106,11 @@ namespace Drakepg.Rules
             }
             // A first climb's floor 2 keeps one new thing (a piece at its mask's best size), so no twist there.
             if (Lesson) twists[2] = ClimbTwist.None;
+            // Slow hands starves a newcomer of the one thing there is to do: never in a run's first climb.
+            if (Lesson && Setup.Run)
+                for (int f = 3; f <= Last; f++) if (twists[f] == ClimbTwist.SlowHands) twists[f] = deck[0];
             plans = new FloorPlan[Last];
-            for (int f = 1; f <= Last; f++)
-            {
-                var twist = twists[f];
-                int n = twist == ClimbTwist.Swarm ? Counts[f - 1] * 3 / 2 : Counts[f - 1];
-                var p = plans[f - 1] = new FloorPlan { Source = new int[n], Role = new byte[n], Start = new int[Waves + 1], Rush = new bool[Waves] };
-                for (int w = 0; w <= Waves; w++) p.Start[w] = w == Waves ? n : w * (n / Waves);
-                var pool = Pools[t][f - 1];
-                for (int i = 0; i < n; i++) p.Source[i] = pool[extra.Next(pool.Length)];
-                // The first climb opens with the lesson's wave.
-                if (t == 0 && f == 1) Array.Copy(new[] { 1, 2, 1, 3 }, p.Source, 4);
-                for (int w = 0; w < Waves; w++)
-                {
-                    int s = p.Start[w], e = p.Start[w + 1];
-                    bool bossWave = f == Last && w == Waves - 1;
-                    p.Rush[w] = !bossWave && (w > 0 || twist == ClimbTwist.Stampede) && !(Lesson && f <= 2);
-                    int charger = Chargers[t][extra.Next(2)];
-                    if (p.Rush[w]) p.Source[s] = charger;
-                    if (bossWave) { p.Source[s] = ClimbBook.Boss[t]; p.Role[s] = Chief; }
-                    // Rear guard: a bigger heavy at the back. Stampede: lighter chargers lead every wave.
-                    if (twist == ClimbTwist.RearGuard) p.Role[e - 1] = Rear;
-                    else if (twist == ClimbTwist.Stampede && !bossWave) p.Role[s] = Runner;
-                    else if (!bossWave) p.Role[s] = Heavy;
-                    if (twist == ClimbTwist.TwinLeaders && s + 1 < e) p.Role[s + 1] = Heavy;
-                }
-                // The tier's mid boss walks behind the charger of floor 2's last wave.
-                if (f == 2 && ClimbBook.MidBoss[t] != 0)
-                {
-                    int s = p.Start[Waves - 1];
-                    p.Source[s + 1] = ClimbBook.MidBoss[t];
-                    p.Role[s + 1] = Second;
-                }
-            }
+            for (int f = 1; f <= Last; f++) plans[f - 1] = PlanFloor(f, twists[f], extra);
             // Drawn as usual first (so the stream for floors 2 to 4 is the same), then floor 1 is the lesson's.
             if (Lesson)
                 plans[0] = new FloorPlan
@@ -148,6 +120,49 @@ namespace Drakepg.Rules
                     Start = new[] { 0, 1, 3, 5 },
                     Rush = new bool[Waves]
                 };
+        }
+
+        FloorPlan PlanFloor(int f, ClimbTwist twist, Random draw)
+        {
+            int t = Setup.Tier - 1;
+            int n = twist == ClimbTwist.Swarm ? Counts[f - 1] * 3 / 2 : Counts[f - 1];
+            var p = new FloorPlan { Source = new int[n], Role = new byte[n], Start = new int[Waves + 1], Rush = new bool[Waves] };
+            for (int w = 0; w <= Waves; w++) p.Start[w] = w == Waves ? n : w * (n / Waves);
+            var pool = Pools[t][f - 1];
+            for (int i = 0; i < n; i++) p.Source[i] = pool[draw.Next(pool.Length)];
+            // The first climb opens with the lesson's wave.
+            if (t == 0 && f == 1) Array.Copy(new[] { 1, 2, 1, 3 }, p.Source, 4);
+            for (int w = 0; w < Waves; w++)
+            {
+                int s = p.Start[w], e = p.Start[w + 1];
+                bool bossWave = f == Last && w == Waves - 1;
+                p.Rush[w] = !bossWave && (w > 0 || twist == ClimbTwist.Stampede) && !(Lesson && f <= 2);
+                int charger = Chargers[t][draw.Next(2)];
+                if (p.Rush[w]) p.Source[s] = charger;
+                if (bossWave) { p.Source[s] = ClimbBook.Boss[t]; p.Role[s] = Chief; }
+                // Rear guard: a bigger heavy at the back. Stampede: lighter chargers lead every wave.
+                if (twist == ClimbTwist.RearGuard) p.Role[e - 1] = Rear;
+                else if (twist == ClimbTwist.Stampede && !bossWave) p.Role[s] = Runner;
+                else if (!bossWave) p.Role[s] = Heavy;
+                if (twist == ClimbTwist.TwinLeaders && s + 1 < e) p.Role[s + 1] = Heavy;
+            }
+            // The tier's mid boss walks behind the charger of floor 2's last wave.
+            if (f == 2 && ClimbBook.MidBoss[t] != 0)
+            {
+                int s = p.Start[Waves - 1];
+                p.Source[s + 1] = ClimbBook.MidBoss[t];
+                p.Role[s + 1] = Second;
+            }
+            return p;
+        }
+
+        // A door was picked with another twist than the planned one: that floor is planned again, from a stream of its own.
+        void Replan(int f, ClimbTwist twist)
+        {
+            twists[f] = twist;
+            var draw = new Random(unchecked(Seed * 31337 + f * 977 + (int)twist));
+            plans[f - 1] = PlanFloor(f, twist, draw);
+            ArmourFloor(plans[f - 1], draw, ArmouredPerWave(Depth));
         }
 
         void LineUpPlanned(int wave)
@@ -200,8 +215,8 @@ namespace Drakepg.Rules
             int t = Setup.Tier - 1;
             byte role = p.Role[spawned];
             bool boss = role == Chief, elite = role == Second, heavy = role == Heavy, rear = role == Rear, runner = role == Runner;
-            float scale = (Eased ? EaseHp[Floor - 1] : 1) * Tougher * HpScale[t] * ClimbGrowth.DepthHealth(Depth) * (CurrentTwist == ClimbTwist.Swarm ? 2f / 3 : CurrentTwist == ClimbTwist.RearGuard && !rear ? RearLine : 1);
-            int hp = boss ? (int)(BossHp[t] * Tougher * ClimbGrowth.DepthHealth(Depth) * (Eased ? EaseBossHp : 1)) : (int)((36 + Floor * 21) * (heavy ? 3 : rear ? 4.5f : elite ? 5 : runner ? 1.35f : 1) * scale);
+            float scale = (Eased ? EaseHp[Floor - 1] : 1) * Tougher * HpScale[t] * ClimbGrowth.DepthHealth(Depth) * RunTough * (CurrentTwist == ClimbTwist.Swarm ? 2f / 3 : CurrentTwist == ClimbTwist.RearGuard && !rear ? RearLine : 1);
+            int hp = boss ? (int)(BossHp[t] * Tougher * ClimbGrowth.DepthHealth(Depth) * RunTough * (Eased ? EaseBossHp : 1)) : (int)((36 + Floor * 21) * (heavy ? 3 : rear ? 4.5f : elite ? 5 : runner ? 1.35f : 1) * scale);
             if (Floor == 2 && spawned == 0 && heavy) hp = (int)(360 * scale);
             // The lesson's first monster falls to any one block.
             if (role == Pupil) hp = PupilHp;
@@ -223,7 +238,12 @@ namespace Drakepg.Rules
         {
             int n = ArmouredPerWave(Depth);
             if (n == 0) return;
-            foreach (var p in plans)
+            foreach (var p in plans) ArmourFloor(p, pick, n);
+        }
+
+        void ArmourFloor(FloorPlan p, Random pick, int n)
+        {
+            if (n == 0) return;
             {
                 p.Armor = new bool[p.Source.Length];
                 for (int w = 0; w < Waves; w++)
@@ -263,7 +283,7 @@ namespace Drakepg.Rules
         int SwingDamage(Foe e)
         {
             int t = Setup.Tier - 1;
-            float deeper = ClimbGrowth.DepthHit(Depth);
+            float deeper = ClimbGrowth.DepthHit(Depth) * RunHard;
             if (e.Boss) return (int)Math.Round(BossHit[t] * BossScale[t] * deeper * (Eased ? EaseBossHit : 1));
             if (LessonFloor) return LessonHit;
             int damage = 10 + 3 * Floor + HitAdd[t];

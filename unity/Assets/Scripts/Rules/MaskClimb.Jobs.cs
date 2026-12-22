@@ -20,12 +20,13 @@ namespace Drakepg.Rules
         public static int StoneFull => MaskFull * 3 / 2;
         public static int FullOf(int kind) => kind == Stone ? StoneFull : MaskFull;
 
-        // A group's power as a multiple of the mask's power per block, by best count and group size (1, 2, 3).
+        // A group's power as a multiple of the mask's power per block, by best count and group size (1, 2, 3; 4 and
+        // 5 with the Long pieces card).
         // Ones: a group is about one cast. Pairs: the pair is worth more than three singles; a third block adds a little.
         // Threes: the triple is worth more than four singles.
-        static readonly float[][] SizePower = { new[] { 1, 1.25f, 1.5f }, new[] { 1, 3.4f, 3.65f }, new[] { 1, 2, 4.2f } };
+        static readonly float[][] SizePower = { new[] { 1, 1.25f, 1.5f, 1.8f, 2.1f }, new[] { 1, 3.4f, 3.65f, 5.6f, 7 }, new[] { 1, 2, 4.2f, 6.4f, 8.8f } };
         // How many monsters a group's shot goes through.
-        static readonly int[][] SizeReach = { new[] { 1, 1, 1 }, new[] { 1, 2, 2 }, new[] { 1, 2, 5 } };
+        static readonly int[][] SizeReach = { new[] { 1, 1, 1, 2, 2 }, new[] { 1, 2, 2, 3, 4 }, new[] { 1, 2, 5, 7, 9 } };
 
         int GroupPower(int kind, int size) =>
             plans == null ? PowerOf[kind] * size + (size == 3 ? 18 : 0) : (int)Math.Round(PowerOf[kind] * SizePower[BestOf[kind] - 1][size - 1]);

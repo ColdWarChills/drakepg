@@ -23,6 +23,7 @@ namespace Drakepg
         MaskClimbScreen.Inks ink;
         readonly List<ClimbMask> masks = new List<ClimbMask>();
         Label name;
+        ClimbRowDemo row;
         ClimbSettingsPanel settingsPanel;
         float clock;
         bool leaving;
@@ -46,6 +47,7 @@ namespace Drakepg
             name.style.unityTextOutlineColor = Cream;
             name.style.unityTextOutlineWidth = .08f;
             name.style.opacity = 0;
+            row = new ClimbRowDemo(Root, 742, 596);
             var play = PaperUi.Button(Root, NameX, 462, "Play", Play, 250, 64, 30, ink.Accent, ink.Ink);
             play.name = "title-play";
             var settings = PaperUi.Button(Root, NameX, 538, "Settings", Settings, 210, 50, 22, ink.Accent, ink.Ink, false);
@@ -56,7 +58,7 @@ namespace Drakepg
             if (ClimbDev.On)
             {
                 // Clears the first minutes' marks, so the next climb 1 opens gentle again with every cue.
-                var again = Ui.Text(Root, 1262, 680, "First minutes again (test)", 14, Graphite, false, 1, .5f);
+                var again = Ui.Text(Root, 1262, 24, "First minutes again (test)", 14, Graphite, false, 1, .5f);
                 again.name = "title-first-minutes";
                 again.style.opacity = .7f;
                 again.pickingMode = PickingMode.Position;
@@ -90,6 +92,7 @@ namespace Drakepg
         {
             clock += dt;
             StepSheet(dt);
+            if (clock > .9f) row.Step(dt);
             // The name comes in as the paint does, then the masks one after another.
             float shown = Mathf.Clamp01((clock - .45f) / .6f);
             name.style.opacity = shown;
@@ -203,6 +206,8 @@ namespace Drakepg
             Sweep(new Vector2(260, 470), new Vector2(700, 440), 120, .35f, .35f);
             Sweep(new Vector2(300, 560), new Vector2(660, 600), 110, .45f, .3f);
             Sweep(new Vector2(640, 520), new Vector2(1040, 470), 100, .5f, .3f);
+            // The square under the row.
+            Sweep(new Vector2(720, 640), new Vector2(1270, 632), 150, .55f, .35f);
             // The tower: its door, then the wall bottom to top.
             const float TowerLeft = 1010, WallFoot = 345;
             Bloom(new Vector2(1126, 290), 150, .5f, 14, .45f);

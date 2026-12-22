@@ -12,7 +12,7 @@ namespace Drakepg
     /// </summary>
     /// <summary>The first minutes' things, each taught once by a cue on the thing itself. New values only at the end.</summary>
     // Kept as numbers in the progress file: Defend (2026-12-21: gone from the climb) keeps its place, never taught.
-    public enum ClimbLesson { Click, Together, Defend, Slow, BestSize, Card, Ink, FirstFloor }
+    public enum ClimbLesson { Click, Together, Defend, Slow, BestSize, Card, Ink, FirstFloor, Chain }
 
     public static class ClimbStore
     {
@@ -80,6 +80,7 @@ namespace Drakepg
             data ??= new Kept();
             var p = data.Progress ??= new ClimbProgress();
             p.Owned ??= new System.Collections.Generic.List<int>();
+            p.Cards ??= new System.Collections.Generic.List<int>();
             foreach (int k in new[] { MaskClimb.Bow, MaskClimb.Fire, MaskClimb.Dead }) if (!p.Owns(k)) p.Owned.Add(k);
             if (p.Wins == null || p.Wins.Length != 3) p.Wins = new int[3];
             if (p.Best == null || p.Best.Length != 3) p.Best = new float[3];
@@ -159,6 +160,8 @@ namespace Drakepg
         /// </summary>
         public static ClimbSetup Lessoned(ClimbSetup setup)
         {
+            // Every climb he plays is a run (2026-12-22): it carries on into the next one.
+            if (setup != null) setup.Run = true;
             if (setup != null) setup.Lessons = setup.Tier == 1 && setup.Depth <= 1 && !Learned(ClimbLesson.FirstFloor);
             return setup;
         }
@@ -187,7 +190,11 @@ namespace Drakepg
 
         /// <summary>The same climb and masks again, from what is kept now (a mask bought or a step taken since counts).</summary>
         public static ClimbSetup Again(ClimbSetup last) =>
-            last == null ? null : Lessoned(Progress.Setup(last.Tier, last.Worn, Mathf.Min(last.Depth, Progress.MaxDepth(last.Tier))));
+            last == null ? null : Begun(last.Kept?.StartTier ?? last.Tier, last.Worn, last.Kept?.StartDepth ?? last.Depth);
+
+        // A run begins again where it began, not where it was lost.
+        static ClimbSetup Begun(int tier, int[] worn, int depth) =>
+            Lessoned(Progress.Setup(tier, worn, Mathf.Min(depth, Progress.MaxDepth(tier))));
 
         // Spending ink, saved at once. False (and nothing saved) without the ink.
         public static bool BuyMask(int kind) => Saved(Progress.BuyMask(kind));
@@ -216,7 +223,7 @@ namespace Drakepg
         /// for the old climb with no setup).
         /// </summary>
         public static int LossInk(MaskClimb run) => run?.Setup == null ? 0
-            : ClimbGrowth.Pay(run.Tier, Math.Max(1, run.Setup.Depth), run.WavesCleared, run.TwistsCleared, false, false);
+            : ClimbGrowth.Pay(run.Tier, Math.Max(1, run.Setup.Depth), run.WavesCleared, run.TwistsCleared, false, false) + run.FoundInk;
 
         /// <summary>
         /// The pause screen's Give up: the climb ends as lost and pays what a loss pays, saved at once. A climb that has

@@ -49,8 +49,18 @@ namespace Drakepg.Rules
         public ClimbSetup Setup(int tier, int[] worn, int depth = 1) => new ClimbSetup
         {
             Tier = tier, Worn = worn != null ? (int[])worn.Clone() : null, Depth = Math.Max(1, depth),
-            Mastery = Mastery != null ? (int[])Mastery.Clone() : null, Hero = Hero != null ? (int[])Hero.Clone() : null
+            Mastery = Mastery != null ? (int[])Mastery.Clone() : null, Hero = Hero != null ? (int[])Hero.Clone() : null,
+            Locked = LockedCards
         };
+
+        // Masks worn in a climb that ended, one bit a mask: what he owns and never tried is offered after a loss.
+        public int Tried;
+        public bool Untried(int kind) => Owns(kind) && (Tried & 1 << kind) == 0;
+
+        // Row cards found for good (RowCards.ToFind); the others are dealt from the start.
+        public List<int> Cards = new List<int>();
+        public bool Found(RowCard card) => Array.IndexOf(RowCards.ToFind, card) < 0 || Cards != null && Cards.Contains((int)card);
+        public int LockedCards { get { int bits = 0; foreach (var c in RowCards.ToFind) if (!Found(c)) bits |= 1 << (int)c; return bits; } }
 
         // --- Spending ink ---
 
@@ -123,11 +133,20 @@ namespace Drakepg.Rules
             bool won = climb.State == MaskClimb.Phase.Won;
             if (!won && climb.State != MaskClimb.Phase.Lost) return reward;
             climb.Counted = true;
+            foreach (int k in climb.Worn) Tried |= 1 << k;
             int t = climb.Tier - 1, depth = Math.Max(1, climb.Setup.Depth);
             bool firstAtDepth = won && Deep[t] < depth;
-            reward.Ink = ClimbGrowth.Pay(climb.Tier, depth, climb.WavesCleared, climb.TwistsCleared, won, firstAtDepth);
+            reward.Ink = ClimbGrowth.Pay(climb.Tier, depth, climb.WavesCleared, climb.TwistsCleared, won, firstAtDepth) + climb.FoundInk;
+            climb.PaidInk = reward.Ink;
             Ink += reward.Ink;
             Earned += reward.Ink;
+            if (climb.InRun)
+                foreach (var c in RowCards.ToFind)
+                    if (!Found(c) && RowCards.FeatDone(c, climb))
+                    {
+                        (Cards ??= new List<int>()).Add((int)c);
+                        (reward.Cards ??= new List<RowCard>()).Add(c);
+                    }
             if (!won) return reward;
             reward.Won = true;
             reward.Time = climb.ClimbTime;
@@ -212,6 +231,8 @@ namespace Drakepg.Rules
         public bool Ending;
         public float Time;
         public int Mask = -1, Opened, Ink;
+        // Row cards found by this climb (null: none), dealt from the next run on.
+        public List<RowCard> Cards;
         public bool Any => Mask >= 0 || Opened > 0;
     }
 }

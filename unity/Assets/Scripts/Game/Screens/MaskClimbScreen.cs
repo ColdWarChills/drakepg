@@ -68,6 +68,7 @@ namespace Drakepg
             Hand();
             MakePaperHud();
             MakeBossHud();
+            MakeRunHud();
             MakeLessons();
             ApplyHud();
             Sync(0);
@@ -202,7 +203,8 @@ namespace Drakepg
             int start = 0;
             while (start+Run.Span(start) <= slot) start += Run.Span(start);
             int kind = Run.Row[start].Kind;
-            int size = Run.Span(start);
+            int size = Run.Span(start), blocks = size;
+            bool linked = Run.LinksOf(start,size) > 0;
             bool joined = Run.Bridges(start,size);
             bool early = size>1 && Rising;
             // A triple spent while the Thornheart still backs off to charge is early too.
@@ -216,11 +218,16 @@ namespace Drakepg
             castAt = size>=Run.SmashSize && rush?.InReach==true ? rush : Run.Attacker;
             if (!Run.Play(slot)) return;
             if (ClimbFrameLog.Running) ClimbFrameLog.Saw(size == 1 ? "cast1" : size == 2 ? "cast2" : "cast3");
+            // Four or five blocks (a row card) sound, look and teach as a triple does.
+            size = Math.Min(3,size);
+            if (linked) Learn(ClimbLesson.Chain);
             LessonCast(kind,size);
-            CloseRow(start,size,joined,kind);
+            CloseRow(start,blocks,joined,kind);
             // The gap closed: the pieces on both sides joined.
             if (joined) Sfx.Once("join");
             shownCount = -1;
+            castX = flareX;
+            castKind = kind;
             Cast(kind,size);
             Flare(flareX,82,size);
             if (early || tooFar) Stamp("EARLY",Cream,46,tooFar ? "OUT OF REACH" : "LOW SHOT",.42f);
@@ -459,9 +466,9 @@ namespace Drakepg
                 bool hot = hover >= first && hover < first+n;
                 cards[i].Kind=t.Kind;
                 // The lesson's pick: tile 2 in the dark bar; on paper the whole piece holding it, so a pair never steps.
-                bool lesson = opening && (PaperLook ? first <= 2 && 2 < first+n : i==2);
+                bool lesson = opening && (PaperLook ? first <= OpeningPiece && OpeningPiece < first+n : i==OpeningPiece);
                 liftY[i]=smash ? -8 : hot || lesson ? -5 : 0;
-                tile.style.translate=new Translate(offsetX[i],liftY[i]);
+                tile.style.translate=new Translate(offsetX[i]+lean[i],liftY[i]);
                 bool accent = smash || lesson;
                 var band = answers ? ChargeColor(charge,PaperLook) : Color.clear;
                 if (PaperLook) PaperTile(i,first,n,t.Kind,hot,accent,band);
@@ -497,7 +504,9 @@ namespace Drakepg
                 else Pause();
             }
             // The upgrade cards also take the keys 1, 2 and 3.
-            if (Cards && keys != null)
+            // Space or Enter: the one big button of a climb's end.
+            if (main != null && !paused && keys != null && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame)) PressMain();
+            if ((Cards || spoilsUp) && !paused && keys != null)
             {
                 if (keys.digit1Key.wasPressedThisFrame || keys.numpad1Key.wasPressedThisFrame) Pick(0);
                 else if (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame) Pick(1);
@@ -528,6 +537,7 @@ namespace Drakepg
             PaperStep(dt);
             Feel(dt,ended ? 1 : rate*(Run.Slowing ? .25f : 1));
             Sync(dt);
+            StepRun(dt);
             // What the block under the pointer would do if clicked now (MaskClimbAim.cs).
             StepAim(dt);
             StepLessons(dt);
@@ -544,7 +554,11 @@ namespace Drakepg
         public void Choose(int kind) { int broken = BrokenWorn(); Picked(InputEnabled && !paused && overlay != null && Run.Choose(kind),broken); }
 
         /// <summary>A click or key on upgrade card `index` (0 to 2).</summary>
-        public void Pick(int index) { int broken = BrokenWorn(); Picked(InputEnabled && !paused && overlay != null && Run.Pick(index),broken); }
+        public void Pick(int index)
+        {
+            if (spoilsUp) { TakeSpoil(index); return; }
+            int broken = BrokenWorn(); Picked(InputEnabled && !paused && overlay != null && (Run.Doors.Count > 0 ? Run.PickDoor(index) : Run.Pick(index)),broken);
+        }
 
         int BrokenWorn()
         {
@@ -560,7 +574,7 @@ namespace Drakepg
             // A broken mask came back with the mend.
             if (BrokenWorn() < brokenBefore) Sfx.Once("heal",1.25f);
             // "Two upgrades": the cards come back for the second pick.
-            if (Run.State == Phase.Choosing) { UpgradeCards(); return; }
+            if (Run.State == Phase.Choosing) { if (Run.Doors.Count > 0) DoorPanel(); else UpgradeCards(); return; }
             NextFloor();
         }
 
@@ -572,14 +586,15 @@ namespace Drakepg
             choice.Clear();
             bool two = Run.PicksLeft > 1;
             bool paper = PaperLook;
-            Title(choice,640,121,two ? "Strengthen two masks" : "Strengthen a mask",49,Word(Cream));
-            Ui.Text(choice,640,164,two ? $"Choose two upgrades for this climb. Every mask then mends {Run.MendAmount}; a broken one comes back."
+            Title(choice,640,121,Run.InRun ? two ? "Take two" : "Take one" : two ? "Strengthen two masks" : "Strengthen a mask",49,Word(Cream));
+            Ui.Text(choice,640,164,Run.InRun ? $"Every mask then mends {Run.MendAmount}; a broken one comes back." : two ? $"Choose two upgrades for this climb. Every mask then mends {Run.MendAmount}; a broken one comes back."
                 : $"Choose one upgrade for this climb. Every mask mends {Run.MendAmount}; a broken one comes back.",21,Word(Muted),false,.5f,.5f);
             for (int i=0;i<Run.Offer.Count;i++)
             {
                 var offered = Run.Offer[i];
                 // A card taken for the first of two picks leaves its place empty; the keys stay where they were.
                 if (offered.Taken) continue;
+                if (offered.IsRow) { int at = i; RowCardPanel(choice,89+i*375,204,offered.Row,i+1,()=>Pick(at)); continue; }
                 int kind = offered.Kind, lv = Run.Levels[kind], index = i;
                 bool line = offered.Line, full = !line && lv >= MaxLevel;
                 // Above the row, so a click meant for a block never picks a card.
@@ -765,7 +780,8 @@ namespace Drakepg
                 UpgradeCards();
                 if (ClimbFrameLog.Running) ClimbFrameLog.Saw($"result:cards{(System.Diagnostics.Stopwatch.GetTimestamp()-t3)*1000.0/System.Diagnostics.Stopwatch.Frequency:0.0}ms");
                 // Where the next floor is, and its twist with what it does.
-                var twist = Run.NextTwist;
+                // In a run the doors say what comes, after the card.
+                var twist = Run.InRun ? ClimbTwist.None : Run.NextTwist;
                 string next = "Next   ·   "+Place(Run.Floor+1);
                 if (twist != ClimbTwist.None) next += "   ·   "+ClimbBook.TwistName(twist);
                 // A plain paper backing, so the lines never sit straight on the faded row (2026-12-21).
@@ -789,6 +805,7 @@ namespace Drakepg
                     // A first win: the new mask big, its name, its job and best size as the fight's one chip; what it does
                     // at level 1 only on hover.
                     int k = reward.Mask;
+                    main = null;
                     Ui.Text(overlay,640,232,"NEW MASK",18,Word(Brass),true,.5f,.5f);
                     var glow = new ClimbBox(overlay,640-92,254,184,184,92);
                     if (PaperLook) glow.Set(new Color(PaperPiece.Fill(k).r,PaperPiece.Fill(k).g,PaperPiece.Fill(k).b,.22f),PaperPiece.Rim(k),2.5f);
@@ -803,6 +820,12 @@ namespace Drakepg
                     Tooltip.Attach(hit,$"{Names[k]}  ·  {ClimbBook.JobName(JobOf[k])}  ·  best x{BestOf[k]}",
                         $"Lv 1  {ClimbBook.LevelNames[k,0]}: {ClimbBook.LevelWords[k,0]}");
                     // Climb N open joins the ink line below.
+                }
+                else if (Run.InRun)
+                {
+                    RunTrack(268);
+                    RunNumbers(356);
+                    FindLine(reward,434);
                 }
                 else
                 {
@@ -822,7 +845,19 @@ namespace Drakepg
                 }
                 InkLine(reward);
                 // The first win of climb 3: one way on, so no button leaves before the ending is seen.
-                if (reward.Ending) { Button(overlay,640,656,"Next",Ending,230,60,24); return; }
+                if (reward.Ending) { Button(overlay,640,656,"Next",Ending,230,60,24); MainAction(Ending); return; }
+                if (Run.InRun)
+                {
+                    // One big way on; the others small beside it.
+                    if (won) Button(overlay,640,656,"Climb on",ClimbOn,320,68,30); else Button(overlay,640,656,"Climb again",Restart,320,68,30);
+                    MainAction(won ? ClimbOn : Restart);
+                    var small = Button(overlay,352,656,"Masks",MasksScreen,150,48,19);
+                    Button(overlay,928,656,"Title",TitleScreen,150,48,19);
+                    if (won) return;
+                    if (ClimbStore.Progress.Cheapest().Price > 0) BuyMark(small,150);
+                    BuyAndClimb(1096,588);
+                    return;
+                }
                 // Three buttons of one size; a mark on Masks when the ink buys something now.
                 Button(overlay,390,656,"Climb again",Restart,230,60,24);
                 var masksButton = Button(overlay,640,656,"Masks",MasksScreen,230,60,24);
@@ -835,13 +870,13 @@ namespace Drakepg
         void Ending()
         {
             overlay?.RemoveFromHierarchy();
-            overlay = EndingPanel(Root,MasksScreen);
+            overlay = EndingPanel(Root,Run.InRun ? ClimbOn : MasksScreen,Run.InRun ? "Climb on" : "Masks");
         }
 
         /// <summary>The ending's panel, for the fight and for the masks room when it is still owed (the game was closed
         /// before it): the three bosses with the fastest win over each, then the whole run's time, ink and masks. Always in
         /// climb 3's inks. Its one button marks the ending seen, then calls `on`.</summary>
-        internal static VisualElement EndingPanel(VisualElement root, Action on)
+        internal static VisualElement EndingPanel(VisualElement root, Action on, string way = "Masks")
         {
             var tone = Tones[2];
             Color Word(Color c) => !PaperLook ? c : c == Cream ? tone.Ink : c == Brass ? tone.Accent : Color.Lerp(tone.Ink,Graphite,.45f);
@@ -863,13 +898,13 @@ namespace Drakepg
             Total(360,"TIME",ClimbTotals.Clock(totals.Time));
             Total(640,"INK",totals.Ink.ToString());
             Total(920,"MASKS",$"{totals.Masks} / {totals.AllMasks}");
-            Ui.Text(sheet,640,540,"Climb on: deeper depths are open",22,Word(Muted),true,.5f,.5f);
+            Ui.Text(sheet,640,540,way == "Climb on" ? "The climb goes on, a depth deeper" : "Climb on: deeper depths are open",22,Word(Muted),true,.5f,.5f);
             // A beat late, so a double click on Next never skips a panel that comes only once.
             Anim.After(.5f,() =>
             {
                 void Seen() { ClimbStore.SawEnding(); on(); }
-                if (PaperLook) PaperUi.Button(sheet,640,656,"Masks",Seen,230,60,24,tone.Accent,tone.Ink);
-                else new UiButton(sheet,640,656,"Masks",Seen,230,60,24);
+                if (PaperLook) PaperUi.Button(sheet,640,656,way,Seen,230,60,24,tone.Accent,tone.Ink);
+                else new UiButton(sheet,640,656,way,Seen,230,60,24);
             });
             return sheet;
         }

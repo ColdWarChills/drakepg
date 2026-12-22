@@ -70,7 +70,12 @@ namespace Drakepg.Rules
             // The Frostbinder (MaskClimb.Boss.cs): seconds this block stays frozen, and its mark while the freeze is announced.
             public float Ice;
             public bool Marked;
-            public Tile(int kind) { Kind = kind; Gift = 0; Ice = 0; Marked = false; }
+            // Joined by the last cast: the piece it stands in is the chain's next link (MaskClimb.Chain.cs).
+            public bool Link;
+            // Row cards (MaskClimb.Run.cs): a gold block; seconds in the row, for ripening.
+            public bool Gold;
+            public float Age;
+            public Tile(int kind) { Kind = kind; Gift = 0; Ice = 0; Marked = false; Link = false; Gold = false; Age = 0; }
         }
 
         public sealed class Foe
@@ -179,7 +184,11 @@ namespace Drakepg.Rules
             // Summon: the Stormcoil's heavy lands (foe = the heavy). Freeze: a block of the row froze (foe = the boss, amount =
             // its index). Thaw: a frozen block thawed (foe null and amount = its index when time ran out; foe = the boss or
             // null and amount -1 when a cast beside it broke the ice).
-            Cue, Summon, Freeze, Thaw }
+            Cue, Summon, Freeze, Thaw,
+            // The row (MaskClimb.Chain.cs, MaskClimb.Run.cs), all with no monster: Link a chained cast (amount = its links),
+            // Echo a cast fired again (amount = its mask), FullSet all three masks fire, Domino every monster is struck
+            // (amount = links; the hits follow), Gold a gold block was cast (amount = ink), Back a single came back (its mask).
+            Link, Echo, FullSet, Domino, Gold, Back, Refill }
         public readonly List<(Effect effect, Foe foe, int amount)> Events = new List<(Effect, Foe, int)>();
         public readonly List<Foe> Pack = new List<Foe>();
         public readonly List<Shot> Shots = new List<Shot>();
@@ -241,6 +250,7 @@ namespace Drakepg.Rules
             bag = new int[Slots];
             for (int i = 0; i < Slots; i++) bag[i] = worn[i % 3];
             StartLevels();
+            TakeKept();
             foreach (int k in worn) Masks[k] = Full(k);
             BeginFloor();
         }
@@ -274,12 +284,16 @@ namespace Drakepg.Rules
             Events.Clear();
             offer.Clear();
             row.Clear();
-            if (Floor == 1)
+            Chain = 0;
+            if (Floor == 1 && ActsDone == 0)
             {
-                foreach (int slot in new[] { 0, 0, 1, 0, 2, 2 }) row.Add(new Tile(worn[slot]));
+                // A run's first lesson opens on a chain laid out: the fourth block joins three, those join the next three.
+                foreach (int slot in LessonFloor && Setup.Run ? new[] { 0, 1, 1, 2, 1, 0, 0 } : new[] { 0, 0, 1, 0, 2, 2 }) row.Add(new Tile(worn[slot]));
             }
-            else for (int i = 0, n = CurrentTwist == ClimbTwist.FullHand ? Slots : 6; i < n; i++) row.Add(new Tile(Draw()));
-            Next = Draw();
+            else if (!LaySetTable()) for (int i = 0, n = CurrentTwist == ClimbTwist.FullHand ? Slots : 6; i < n; i++) row.Add(new Tile(Draw()));
+            setCasts.Clear();
+            stitched = 0;
+            DrawNext();
             Wave = 1;
             LineUp(Wave);
             // A setup climb's later floors start at once: wave 1 is already walking in. So does a first climb's floor 1:
@@ -310,6 +324,7 @@ namespace Drakepg.Rules
             if (State != Phase.Choosing || kind < Bow || kind >= Kinds || !Wears(kind)) return false;
             int i = offer.FindIndex(c => c.Kind == kind && !c.Line && !c.Taken);
             if (i >= 0) return Pick(i);
+            if (doors.Count > 0) return PickDoor(0);
             // A mask at its last level takes the pick and stays as it is.
             if (Levels[kind] < MaxLevel) Levels[kind]++;
             AfterPick();
@@ -344,7 +359,7 @@ namespace Drakepg.Rules
             int n = 1;
             // A frozen block stands alone: nothing joins across it.
             if (row[start].Ice > 0) return 1;
-            while (n < 3 && start + n < row.Count && row[start+n].Kind == row[start].Kind && row[start+n].Ice <= 0) n++;
+            while (n < PieceCap && start + n < row.Count && row[start+n].Kind == row[start].Kind && row[start+n].Ice <= 0) n++;
             return n;
         }
 
@@ -367,9 +382,12 @@ namespace Drakepg.Rules
             int size = Span(start);
             int kind = row[start].Kind;
             ThawBeside(start, size);
-            int gifts = 0;
-            for (int i = start; i < start+size; i++) gifts |= row[i].Gift;
-            if (Bridges(start, size))
+            int gifts = 0, golds = 0;
+            for (int i = start; i < start+size; i++) { gifts |= row[i].Gift; if (row[i].Gold) golds++; }
+            int links = LinksOf(start, size);
+            float boost = Boost(start, size);
+            bool joins = Bridges(start, size);
+            if (joins)
             {
                 // Both neighbours keep the gift even if a long line splits across two playable groups.
                 foreach (int i in new[] { start-1, start+size })
@@ -381,7 +399,11 @@ namespace Drakepg.Rules
                 Joined++;
             }
             row.RemoveRange(start, size);
-            Shape(kind, size, gifts, out int effects, out int power, out int pierce, out int count);
+            if (plans != null) MoveChain(start, joins, links, size >= SmashSize && Charger?.InReach == true);
+            Shape(kind, size, gifts, links, boost, out int effects, out int power, out int pierce, out int count);
+            // Longer than three (a row card) does what a triple does, harder and through more.
+            size = Math.Min(3, size);
+            if (links > 0) Events.Add((Effect.Link, null, links));
             // Timing belongs to the click. A volley fired on the way up cannot catch the crest in transit.
             var first = Launch(kind, effects, power, pierce, size, 0);
             var lead = Attacker;
@@ -409,7 +431,8 @@ namespace Drakepg.Rules
             if (Has(effects, Storm)) CallBolts(size);
             // Frost is best in pairs in a setup climb: from L3 a pair or a triple stops the leader's swing.
             if (FrostStuns(kind, size, lead)) StunFoe(lead, FrostStun);
-            Casts[Math.Min(3, size)]++;
+            Casts[size]++;
+            CastCards(kind, size, gifts, links, golds, effects, power, pierce, count, skip);
             return true;
         }
 
@@ -449,11 +472,17 @@ namespace Drakepg.Rules
         {
             elapsed += dt;
             StepStreak(dt);
+            AgeRow(dt);
             if ((draw += plans != null && Refill && row.Count <= 2 ? 2*dt : dt) >= DrawPeriod)
             {
                 draw -= DrawPeriod;
                 // A broken mask's block is drawn and dropped, so the draw order never changes.
-                if (row.Count < Slots) { if (!Broken(Next)) row.Add(new Tile(Next)); Next = Draw(); }
+                if (row.Count < Slots)
+                {
+                    bool lands = !Broken(Next);
+                    if (lands) row.Add(new Tile(Next) { Gold = NextGold });
+                    DrawNext();
+                }
             }
             if (Break > 0)
             {
@@ -620,6 +649,7 @@ namespace Drakepg.Rules
                 Pack.RemoveAt(i);
                 // A called heavy is not one of the floor's count.
                 if (!e.Called) Kills++;
+                Felled++;
                 Events.Add((Effect.Death, e, 0));
                 if (e.Boss || e.Called) BossDied(e);
                 if (e.Cursed && Allies.Count < (Sig(Dead) ? 3 : 2) && !Broken(Dead))

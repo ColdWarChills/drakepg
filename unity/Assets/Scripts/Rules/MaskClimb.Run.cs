@@ -1,0 +1,339 @@
+using System;
+using System.Collections.Generic;
+
+namespace Drakepg.Rules
+{
+    // A run (ClimbSetup.Run, 2026-12-22): climb 1, 2 and 3 one after another with everything found kept, then on again a
+    // depth deeper. Each climb is still a MaskClimb of its own (its ink, prize mask and record are paid at its boss as
+    // always); this file is what a run adds to it: row cards, the two doors after a floor, the spoils after a boss, and
+    // the setup of the climb that follows. A climb without Run plays exactly as before.
+    public sealed partial class MaskClimb
+    {
+        public bool InRun => plans != null && Setup.Run;
+        /// <summary>Climbs won in this run before this one.</summary>
+        public int ActsDone => Setup?.Kept?.Acts ?? 0;
+        /// <summary>The climb and depth this run began at.</summary>
+        public int StartTier => Setup?.Kept?.StartTier ?? Tier;
+        public int StartDepth => Setup?.Kept?.StartDepth ?? Depth;
+        /// <summary>The ink this climb paid (ClimbProgress.Finish sets it), carried into the run's sum.</summary>
+        public int PaidInk { get; internal set; }
+        /// <summary>The run so far, this climb with it: floors cleared, seconds, longest chain, monsters, ink.</summary>
+        public int RunFloors => ActsDone * Last + (State == Phase.Won ? Last : Floor - (State == Phase.Choosing ? 0 : 1));
+        public float RunTime => (Setup?.Kept?.Time ?? 0) + ClimbTime;
+        public int RunChain => Math.Max(Setup?.Kept?.BestChain ?? 0, BestChain);
+        public int RunFelled => (Setup?.Kept?.Felled ?? 0) + Felled;
+        public int RunInk => (Setup?.Kept?.Ink ?? 0) + PaidInk;
+
+        // --- Row cards ---
+        readonly int[] cards = new int[RowCards.Count];
+        /// <summary>The rank of a row card in this run (0: not taken).</summary>
+        public int RankOf(RowCard card) => cards[(int)card];
+        bool Has(RowCard card) => cards[(int)card] > 0;
+        float Num(RowCard card) => RowCards.Number(card, cards[(int)card]);
+        public int CardsTaken { get { int n = 0; foreach (int r in cards) n += r; return n; } }
+        /// <summary>The most blocks one piece joins.</summary>
+        public int PieceCap => Has(RowCard.LongPieces) ? (int)Num(RowCard.LongPieces) : 3;
+
+        int drawn, goldDrawn, singleCount, knots, stitched;
+        readonly List<int> setCasts = new List<int>();
+        /// <summary>The different masks cast one after another toward a full set (0 to 2).</summary>
+        public IReadOnlyList<int> SetSoFar => setCasts;
+        /// <summary>Casts elsewhere the chain still survives.</summary>
+        public int KnotsLeft => Has(RowCard.Knot) ? Math.Max(0, (int)Num(RowCard.Knot) - knots) : 0;
+        public bool NextGold { get; private set; }
+        /// <summary>Ink found in this climb (gold blocks, a door's prize), paid with the climb.</summary>
+        public int FoundInk { get; private set; }
+        public float RipeAfter => Has(RowCard.Ripen) ? Num(RowCard.Ripen) : 0;
+        public bool Ripe(int index) => Has(RowCard.Ripen) && row[index].Age >= Num(RowCard.Ripen);
+
+        // The next block of the row, and whether it is gold. Sandwich: every nth is the kind of the second from the
+        // row's end, so the last block stands between two of a kind.
+        void DrawNext()
+        {
+            Next = Draw();
+            if (!InRun) return;
+            drawn++;
+            if (Has(RowCard.Sandwich) && drawn % (int)Num(RowCard.Sandwich) == 0 && row.Count > 1 && !Broken(row[row.Count-2].Kind)) Next = row[row.Count-2].Kind;
+            NextGold = Has(RowCard.Gold) && ++goldDrawn % (int)Num(RowCard.Gold) == 0;
+        }
+
+        /// <summary>How much harder the piece at `start` hits for its ripe and gold blocks.</summary>
+        public float Boost(int start, int size)
+        {
+            if (!InRun) return 1;
+            float b = 1;
+            int ripe = 0;
+            bool gold = false;
+            for (int i = start; i < start + size; i++) { if (Ripe(i)) ripe++; gold |= row[i].Gold; }
+            b += RowCards.RipePower * ripe;
+            if (gold) b *= RowCards.GoldTimes;
+            return b;
+        }
+
+        // The row cards' share of a cast, after its own shots are away. `gifts` are the masks that joined the piece.
+        void CastCards(int kind, int size, int gifts, int links, int golds, int effects, int power, int pierce, int count, Foe skip)
+        {
+            if (!InRun) return;
+            if (golds > 0) { FoundInk += golds; Events.Add((Effect.Gold, null, golds)); }
+            if (Has(RowCard.Echo) && size >= (int)Num(RowCard.Echo))
+            {
+                for (int i = 0; i < count; i++) Launch(kind, effects, i == 0 ? power : power / 2, pierce, size, .2f + i * .105f).Skip = skip;
+                if (Has(effects, Storm)) CallBolts(size);
+                Events.Add((Effect.Echo, null, kind));
+            }
+            // A piece a join made, whether or not the chain still runs.
+            if (gifts != 0)
+            {
+                if (Has(RowCard.BothBarrels))
+                {
+                    int n = 0;
+                    for (int k = 0; k < Kinds; k++)
+                        if (k != kind && Has(gifts, k)) Extra(k, (int)Num(RowCard.BothBarrels), .12f + .08f * n++, 1);
+                }
+                if (Has(RowCard.Refill) && row.Count < Slots && !Broken(Next))
+                {
+                    row.Add(new Tile(Next) { Gold = NextGold });
+                    DrawNext();
+                    Events.Add((Effect.Refill, null, row[row.Count-1].Kind));
+                }
+            }
+            if (links > 0)
+            {
+                if (Has(RowCard.Stitches) && stitched < RowCards.StitchLinks)
+                {
+                    int weakest = Weakest(false);
+                    if (weakest >= 0)
+                    {
+                        int was = Masks[weakest];
+                        stitched++;
+                        Masks[weakest] = Math.Min(Full(weakest), was + (int)Num(RowCard.Stitches));
+                        if (Masks[weakest] > was) Events.Add((Effect.Mend, null, weakest + 16 * (Masks[weakest] - was)));
+                    }
+                }
+                if (Has(RowCard.Domino))
+                {
+                    int hit = (int)Num(RowCard.Domino);
+                    Events.Add((Effect.Domino, null, links));
+                    foreach (var e in Pack) if (Open(e)) Hit(e, hit, Effect.Arc);
+                }
+            }
+            if (Has(RowCard.FullSet))
+            {
+                if (links == 0 || setCasts.Contains(kind)) setCasts.Clear();
+                setCasts.Add(kind);
+                if (setCasts.Count >= 3)
+                {
+                    setCasts.Clear();
+                    Events.Add((Effect.FullSet, null, 0));
+                    for (int i = 0; i < 3; i++) if (!Broken(worn[i])) Extra(worn[i], (int)Num(RowCard.FullSet), .16f + .09f * i, 1);
+                }
+            }
+            if (size == 1 && Has(RowCard.SecondLife) && ++singleCount % (int)Num(RowCard.SecondLife) == 0 && row.Count < Slots && !Broken(kind))
+            {
+                row.Add(new Tile(kind));
+                Events.Add((Effect.Back, null, kind));
+            }
+        }
+
+        // A free shot of a mask, that many blocks strong; it never lifts, shoves or mends.
+        void Extra(int kind, int blocks, float wait, float times)
+        {
+            Shape(kind, blocks, 0, 0, times, out int effects, out int power, out int pierce, out _);
+            Launch(kind, effects, power, pierce, blocks, wait).Skip = SkipFor(Attacker);
+            if (Has(effects, Storm)) CallBolts(blocks);
+        }
+
+        void AgeRow(float dt)
+        {
+            if (!Has(RowCard.Ripen)) return;
+            for (int i = 0; i < row.Count; i++)
+            {
+                if (row[i].Ice > 0) continue;
+                var t = row[i];
+                t.Age += dt;
+                row[i] = t;
+            }
+        }
+
+        // Set table: a floor opens with three pieces of three, in the order the masks are worn.
+        bool LaySetTable()
+        {
+            if (!Has(RowCard.SetTable) || Floor == 1 && ActsDone == 0) return false;
+            for (int i = 0; i < Slots; i++) if (!Broken(worn[i / 3])) row.Add(new Tile(worn[i / 3]));
+            return true;
+        }
+
+        // --- The deal ---
+        // In a run one of the three cards is a row card (from the second deal of a first climb's lesson).
+        bool RowCardDue => InRun && !(Lesson && Floor <= 1) && FreeCards(1).Count > 0;
+
+        List<RowCard> FreeCards(int needed)
+        {
+            var free = new List<RowCard>();
+            for (int i = 0; i < RowCards.Count; i++)
+                if (cards[i] < RowCards.RanksOf((RowCard)i) && (Setup.Locked & (1 << i)) == 0) free.Add((RowCard)i);
+            return free;
+        }
+
+        void Shuffle<T>(List<T> list)
+        {
+            for (int i = list.Count - 1; i > 0; i--)
+            {
+                int j = deal.Next(i + 1);
+                (list[i], list[j]) = (list[j], list[i]);
+            }
+        }
+
+        // Puts `n` row cards into the offer in place of its last cards.
+        void DealRowCards(int n)
+        {
+            var free = FreeCards(n);
+            Shuffle(free);
+            for (int i = 0; i < n && i < free.Count; i++)
+            {
+                var card = new Card { Kind = -1, Row = free[i], IsRow = true };
+                if (offer.Count >= 3) offer[3 - n + i] = card; else offer.Add(card);
+            }
+        }
+
+        void TakeRowCard(RowCard card) => cards[(int)card] = Math.Min(RowCards.RanksOf(card), cards[(int)card] + 1);
+
+        // --- Doors ---
+        readonly List<ClimbDoor> doors = new List<ClimbDoor>();
+        /// <summary>The two ways to the next floor, up after a floor's cards in a run; empty otherwise.</summary>
+        public IReadOnlyList<ClimbDoor> Doors => doors;
+        /// <summary>The door this floor was entered by (Prize None on a climb's first floor).</summary>
+        public ClimbDoor Door { get; private set; }
+
+        // What a twist costs on climb 2, in health of 132 (the outside designer's probe): the first three cost nothing or give
+        // some back, the others 3 (Slow hands), 6 (Twin leaders) and more (Rear guard).
+        static readonly ClimbTwist[] EasyTwists = { ClimbTwist.Stampede, ClimbTwist.Swarm, ClimbTwist.FullHand },
+            HardTwists = { ClimbTwist.SlowHands, ClimbTwist.TwinLeaders, ClimbTwist.RearGuard };
+
+        ClimbTwist DoorTwist(ClimbTwist[] from, int next)
+        {
+            var left = new List<ClimbTwist>();
+            foreach (var t in from)
+            {
+                // Slow hands starves a newcomer of clicks; a rear guard and a boss together are a wall.
+                if (Lesson && t == ClimbTwist.SlowHands || next == Last && t == ClimbTwist.RearGuard) continue;
+                left.Add(t);
+            }
+            // One he has not met in this climb, when there is one.
+            var fresh = left.FindAll(t => { for (int f = 1; f <= Floor; f++) if (twists[f] == t) return false; return true; });
+            if (fresh.Count > 0) left = fresh;
+            return left[deal.Next(left.Count)];
+        }
+
+        // Always an easy way with a small prize on the left and a hard one with a big prize on the right, two kinds of prize.
+        void OpenDoors()
+        {
+            doors.Clear();
+            int next = Floor + 1;
+            // Mending is only tempting to someone hurt.
+            bool hurt = Health <= FullHealth * .85f;
+            var easy = hurt && deal.Next(2) == 0 ? DoorPrize.Mend : DoorPrize.Ink;
+            var big = new List<DoorPrize>();
+            // The boss's floor pays nothing after it but the spoils: a card there would never be seen.
+            if (next < Last) { big.Add(DoorPrize.Card); if (FreeCards(1).Count > 0) big.Add(DoorPrize.RowCard); }
+            if (easy != DoorPrize.Ink) big.Add(DoorPrize.Ink);
+            if (easy != DoorPrize.Mend && (hurt || big.Count == 0)) big.Add(DoorPrize.Mend);
+            // A first climb's floor 2 keeps one new thing (a piece at its mask's best size): the easy way there has no twist.
+            doors.Add(NewDoor(Lesson && next == 2 ? ClimbTwist.None : DoorTwist(EasyTwists, next), easy, false));
+            doors.Add(NewDoor(DoorTwist(HardTwists, next), big[deal.Next(big.Count)], true));
+        }
+
+        ClimbDoor NewDoor(ClimbTwist twist, DoorPrize prize, bool hard) => new ClimbDoor
+        {
+            Twist = twist, Prize = prize, Hard = hard,
+            Amount = prize == DoorPrize.Ink ? (int)Math.Round((hard ? 14 + 4 * Floor : 5 + 2 * Floor) * (1 + .5f * (Tier - 1)) * ClimbGrowth.DepthPay(Depth)) :
+                prize == DoorPrize.Mend ? hard ? HardMend : EasyMend : 0
+        };
+        internal const int EasyMend = 5, HardMend = 12;
+
+        /// <summary>Go through door `index`. False when no doors are up.</summary>
+        public bool PickDoor(int index)
+        {
+            if (State != Phase.Choosing || index < 0 || index >= doors.Count) return false;
+            var door = doors[index];
+            int next = Floor + 1;
+            if (door.Twist != twists[next]) Replan(next, door.Twist);
+            doors.Clear();
+            Door = door;
+            // The mend is taken at the door: it is for the floor behind it.
+            if (door.Prize == DoorPrize.Mend) foreach (int k in worn) Masks[k] = Math.Min(Full(k), Masks[k] + door.Amount);
+            BeginFloor();
+            return true;
+        }
+
+        // The floor behind a door is cleared: ink at once; a second card is counted in when the cards go up.
+        void PayDoor()
+        {
+            if (Door.Prize == DoorPrize.Ink) FoundInk += Door.Amount;
+            else if (Door.Prize == DoorPrize.Card || Door.Prize == DoorPrize.RowCard) PicksLeft++;
+        }
+
+        // --- After the boss ---
+        bool spoiled;
+        /// <summary>The boss's spoils are up: three row cards (or mask cards when none are left), one to take.</summary>
+        public bool SpoilsUp => InRun && State == Phase.Won && spoiled && offer.Count > 0 && !offer.Exists(c => c.Taken);
+
+        /// <summary>Deals the spoils of a won climb in a run. Once.</summary>
+        public bool DealSpoils()
+        {
+            if (!InRun || State != Phase.Won || spoiled) return false;
+            spoiled = true;
+            offer.Clear();
+            Deal();
+            DealRowCards(3);
+            return true;
+        }
+
+        public bool TakeSpoil(int index)
+        {
+            if (!SpoilsUp || index < 0 || index >= offer.Count) return false;
+            Take(index);
+            return true;
+        }
+
+        /// <summary>The setup of the climb that follows a won one: the next boss, or after the third the first again a depth
+        /// deeper; everything found goes along and every mask is whole again.</summary>
+        public ClimbSetup After()
+        {
+            if (!InRun || State != Phase.Won) return null;
+            var kept = new ClimbKept { Acts = ActsDone + 1, Time = (Setup.Kept?.Time ?? 0) + ClimbTime,
+                BestChain = Math.Max(Setup.Kept?.BestChain ?? 0, BestChain), Felled = (Setup.Kept?.Felled ?? 0) + Felled,
+                Ink = (Setup.Kept?.Ink ?? 0) + PaidInk, Cards = (int[])cards.Clone(),
+                StartTier = StartTier, StartDepth = StartDepth };
+            for (int k = 0; k < Kinds; k++) { kept.Levels[k] = Levels[k]; kept.Lines[k] = lineTaken[k]; }
+            bool lap = Tier >= 3;
+            return new ClimbSetup
+            {
+                Tier = lap ? 1 : Tier + 1, Depth = lap ? Math.Min(ClimbGrowth.MaxDepth, Depth + 1) : Depth, Worn = (int[])worn.Clone(),
+                Mastery = Setup.Mastery, Hero = Setup.Hero, Run = true, Kept = kept, Locked = Setup.Locked
+            };
+        }
+
+        /// <summary>Monsters felled in this climb so far.</summary>
+        public int Felled { get; private set; }
+
+        void TakeKept()
+        {
+            var kept = Setup?.Kept;
+            // A bot's or a test's run may begin with cards and no climbs behind it.
+            if (kept == null) return;
+            foreach (int k in worn)
+            {
+                Levels[k] = Math.Max(Levels[k], Math.Min(MaxLevel, Math.Max(1, kept.Levels[k])));
+                lineTaken[k] = kept.Lines[k];
+            }
+            for (int i = 0; i < cards.Length && i < kept.Cards.Length; i++) cards[i] = kept.Cards[i];
+        }
+
+        // How much tougher and harder the monsters are for what the run has found, by climbs won in it.
+        internal static float[] RunHp = { 1, 1.45f, 2, 2.15f, 2.55f, 3.1f }, RunHit = { 1, 1.4f, 1.65f, 1.65f, 1.8f, 2.1f };
+        static float ByActs(float[] table, int acts) => acts < table.Length ? table[acts] : table[table.Length - 1] * (1 + .2f * (acts - table.Length + 1));
+        float RunTough => ActsDone == 0 ? 1 : ByActs(RunHp, ActsDone);
+        float RunHard => ActsDone == 0 ? 1 : ByActs(RunHit, ActsDone);
+    }
+}

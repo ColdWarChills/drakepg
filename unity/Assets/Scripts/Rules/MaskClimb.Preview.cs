@@ -51,17 +51,18 @@ namespace Drakepg.Rules
     {
         /// <summary>A group's effects (its mask and the gifts on its blocks), its first shot's power, its reach and how many
         /// shots it throws.</summary>
-        void Shape(int kind, int size, int gifts, out int effects, out int power, out int pierce, out int count)
+        void Shape(int kind, int size, int gifts, int links, float boost, out int effects, out int power, out int pierce, out int count)
         {
             effects = gifts | (1 << kind);
             power = GroupPower(kind, size);
             if (gifts != 0) power += 25;
+            if (links > 0 || boost != 1) power = (int)Math.Round(power * ChainTimes(links) * boost);
             bool arrows = Has(effects, Bow);
-            pierce = GroupReach(kind, size);
+            pierce = GroupReach(kind, size) + Math.Min(ChainReach, links);
             if (arrows) pierce += Levels[Bow] == 4 ? 6 : 1;
             count = arrows && Levels[Bow] >= 3 ? 3 : arrows && Levels[Bow] >= 2 ? 2 : 1;
             // Ranger's own line: a Ranger triple fires one more arrow.
-            if (kind == Bow && size == 3 && Sig(Bow)) count++;
+            if (kind == Bow && size >= 3 && Sig(Bow)) count++;
         }
 
         /// <summary>The leader an unaimed shot passes under: in the air, or about to be lifted by a single on its way.</summary>
@@ -111,7 +112,8 @@ namespace Drakepg.Rules
             if (row[start].Ice > 0) return false;
             int size = Span(start), kind = row[start].Kind, gifts = 0;
             for (int i = start; i < start + size; i++) gifts |= row[i].Gift;
-            Shape(kind, size, gifts, out int effects, out int power, out int pierce, out _);
+            Shape(kind, size, gifts, LinksOf(start, size), Boost(start, size), out int effects, out int power, out int pierce, out _);
+            size = Math.Min(3, size);
             into.Valid = true;
             into.Start = start;
             into.Size = size;

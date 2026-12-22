@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using System.IO;
 using Drakepg.Rules;
@@ -1785,6 +1786,130 @@ namespace Drakepg.EditorTools
                 Time.captureFramerate=oldRate;
                 Object.Destroy(rt);
                 Object.Destroy(buffer);
+            }
+        }
+
+        // --- A whole run (2026-12-22) ---
+
+        /// <summary>
+        /// A whole run as a new player starts it, on a test progress file (never his): climb 1 with its lessons, the cards,
+        /// the doors, the bosses' spoils, on through climb 3 and the ending into the next lap, until it is lost or `acts`
+        /// climbs are won; then the end panel. `hand` 0 mashes, 1 waits for good pieces, 2 plans. `help` over 1 makes every
+        /// monster that much weaker (a sure way through every screen). Stills by name in `folder`. Leaves on the title.
+        /// </summary>
+        public static string FullRun(string folder, int hand = 1, int acts = 4, float help = 1, int seed = 77)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(FullRunLoop(folder, (ClimbRunBot.Hand)hand, acts, help, seed));
+            return Status;
+        }
+
+        static IEnumerator FullRunLoop(string folder, ClimbRunBot.Hand hand, int acts, float help, int seed)
+        {
+            active=true;
+            Status="Full run: running";
+            int oldRate=Time.captureFramerate;
+            var rt=new RenderTexture(1600,900,0);
+            var buffer=new Texture2D(1600,900,TextureFormat.RGB24,false);
+            string file=Path.Combine(folder,"full-run-progress.json");
+            var log=new System.Text.StringBuilder();
+            var taken=new HashSet<string>();
+            void Save(string n) { if (taken.Add(n)) File.WriteAllBytes(Path.Combine(folder,n+".jpg"),Grab(rt,buffer)); }
+            var hover=typeof(MaskClimbScreen).GetField("hover",BindingFlags.NonPublic|BindingFlags.Instance);
+            var press=typeof(MaskClimbScreen).GetMethod("PressMain",BindingFlags.NonPublic|BindingFlags.Instance);
+            var rng=new System.Random(seed);
+            try
+            {
+                Time.captureFramerate=60;
+                if (File.Exists(file)) File.Delete(file);
+                ClimbStore.Use(file);
+                GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(seed,ClimbStore.Lessoned(ClimbStore.LastSetup))),0);
+                yield return Frames(20);
+                float next=0;
+                int won=0, wait=0, chainFrames=0;
+                MaskClimb known=null;
+                var helped=new HashSet<MaskClimb.Foe>();
+                for (int tick=0;tick<60*60*14;tick++)
+                {
+                    yield return new WaitForEndOfFrame();
+                    if (!(GameRoot.I.Screen is MaskClimbScreen s)) { log.Append("left the climb; "); break; }
+                    var c=s.Run;
+                    if (c!=known) { known=c; next=0; wait=0; log.Append($"climb {c.Tier} depth {c.Depth}, cards {c.CardsTaken}; "); }
+                    if (tick%600==0) Status=$"Full run: climb {c.Tier} floor {c.Floor} wave {c.Wave} {c.State} health {c.Health}; "+log;
+                    if (s.SpoilsShown)
+                    {
+                        if (++wait<40) continue;
+                        Save("spoils_"+c.Tier);
+                        wait=0;
+                        s.Pick(rng.Next(c.Offer.Count));
+                        continue;
+                    }
+                    if (c.State==MaskClimb.Phase.Won || c.State==MaskClimb.Phase.Lost)
+                    {
+                        if (!s.EndUp || ++wait<100) continue;
+                        Save((c.State==MaskClimb.Phase.Won ? "won_" : "lost_")+c.Tier+(taken.Contains("won_"+c.Tier) ? "_ending" : ""));
+                        if (c.State==MaskClimb.Phase.Lost || won>=acts) { log.Append($"{c.State} on climb {c.Tier} floor {c.Floor}, chain {c.RunChain}, felled {c.RunFelled}, {c.RunTime:0} s; "); break; }
+                        wait=0;
+                        press.Invoke(s,null);
+                        if (!(GameRoot.I.Screen is MaskClimbScreen) || !s.SpoilsShown)
+                        {
+                            // The ending's button has no key: press it as he would.
+                            yield return Frames(60);
+                            var ending=s.Root.Q("climb-ending");
+                            if (ending!=null) { Save("ending"); ClimbStore.SawEnding(); s.ClimbOn(); }
+                        }
+                        won++;
+                        continue;
+                    }
+                    if (c.State==MaskClimb.Phase.Choosing)
+                    {
+                        if (!s.Cards || ++wait<45) continue;
+                        wait=0;
+                        if (s.DoorsUp) { Save("doors_"+c.Tier+"_"+c.Floor); s.Pick(rng.Next(2)); }
+                        else
+                        {
+                            Save("cards_"+c.Tier+"_"+c.Floor);
+                            int at=rng.Next(c.Offer.Count);
+                            for (int i=0;i<c.Offer.Count;i++) if (c.Offer[i].IsRow && rng.Next(3)>0) at=i;
+                            for (int i=0;i<3 && s.Cards && !s.DoorsUp && c.Offer[at].Taken;i++) at=(at+1)%c.Offer.Count;
+                            s.Pick(at);
+                        }
+                        continue;
+                    }
+                    if (help>1) foreach (var e in c.Pack) if (helped.Add(e)) e.Hp=e.Full=Mathf.Max(1,Mathf.RoundToInt(e.Full/help));
+                    if (c.Floor==1 && c.Tier==1 && s.CueNow=="Click" && c.Time>1.2f) Save("opening");
+                    if (c.Chain>0) { if (++chainFrames==20) Save("chain_"+c.Chain); if (chainFrames<24) continue; }
+                    else chainFrames=0;
+                    if (c.BossFoe!=null && c.BossFoe.Visible && c.BossFoe.X<700) Save("boss_"+c.Tier);
+                    if (c.Floor==3 && c.Wave==2) Save($"fight_{c.Tier}_3");
+                    if (c.Time<next || !s.TakesBlocks) continue;
+                    int slot=ClimbRunBot.NextCast(c,hand);
+                    if (slot<0) continue;
+                    if (c.HasChains && c.Bridges(slot,c.Span(slot)) && !taken.Contains("would"))
+                    {
+                        hover.SetValue(s,slot);
+                        for (int i=0;i<12;i++) yield return new WaitForEndOfFrame();
+                        Save("would");
+                    }
+                    int before=c.LinksCast;
+                    s.Play(slot);
+                    if (c.LinksCast>before && !taken.Contains("link")) { for (int i=0;i<9;i++) yield return new WaitForEndOfFrame(); Save("link"); }
+                    next=c.Time+.5f+(float)rng.NextDouble()*.2f;
+                }
+                GameRoot.I.Go(new MaskClimbTitle(),0);
+                yield return Frames(20);
+                Status="Full run: "+log+"pictures "+string.Join(",",taken);
+            }
+            finally
+            {
+                active=false;
+                Time.captureFramerate=oldRate;
+                if (GameRoot.I!=null && GameRoot.I.Screen is MaskClimbScreen) GameRoot.I.Go(new MaskClimbTitle(),0);
+                ClimbStore.Use(null);
+                Object.Destroy(rt);
+                Object.Destroy(buffer);
+                if (Status=="Full run: running") Status="Full run stopped: "+log;
             }
         }
 
