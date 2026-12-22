@@ -63,17 +63,16 @@ namespace Drakepg
             if (!PaperPiece.Painted(k)) { Rect(cx - w * .5f, cy - h * .5f, w, h, 5, c, new Color(0, 0, 0, .55f * a), 1.5f); return; }
             // The mask's own painting on every block of it, one frame round the whole piece.
             float l = cx - w * .5f, t = cy - h * .5f, one = w / n;
-            for (int i = 0; i < n; i++) Picture(k, new UnityEngine.Rect(l + i * one, t, one, h), a);
+            for (int i = 0; i < n; i++) Picture(PaperPiece.Key(k, i == 0, i == n - 1), new UnityEngine.Rect(l + i * one, t, one, h), a);
             if (glow > 0) Rect(l, t, w, h, 3, new Color(1, 1, 1, .55f * glow * a));
-            for (int i = 1; i < n; i++) Stroke(new Color(0, 0, 0, .55f * a), 1.2f, new Vector2(l + i * one, t + 1), new Vector2(l + i * one, t + h - 1));
             var edge = Color.Lerp(ClimbSkin.Of(k), Color.white, .25f + .6f * glow);
             Rect(l, t, w, h, 3, default, new Color(edge.r, edge.g, edge.b, a), 2);
         }
 
         // The middle of a block's painting: the face.
-        void Picture(int k, UnityEngine.Rect box, float a)
+        void Picture(string key, UnityEngine.Rect box, float a)
         {
-            var art = Art.Get(PaperPiece.Key(k));
+            var art = Art.Get(key);
             var tex = art.texture;
             var from = art.textureRect;
             float wide = from.width * .92f, high = Mathf.Min(from.height * .92f, wide * box.height / box.width);

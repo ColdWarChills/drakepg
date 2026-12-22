@@ -28,6 +28,15 @@ namespace Drakepg
             public long[] Bits;
             public FxLab.Panel Ball;
             public bool Placed, Stopped;
+            // The paper floor's shot (MaskClimbCuts.cs): its pieces, its lamp, and the cut it leaves in the floor.
+            public bool Paper;
+            public int Kind, TrackKind = -1;
+            public float TrackWide;
+            public readonly List<ShotPart> Parts = new List<ShotPart>();
+            public SpriteRenderer Dart;
+            public PaperLight.Lamp Lamp;
+            public CutPiece Track;
+            public Vector2 TrackFrom, Leg;
         }
 
         const int Echoes = 4;
@@ -42,6 +51,7 @@ namespace Drakepg
 
         Transform Projectile(Shot s,out ShotLook look)
         {
+            if (place != null && cuts != null) return PaperShot(s,out look);
             var root = new GameObject("Mask shot").transform;
             root.SetParent(World,false);
             bool ally = s.Caster != null, fire = Has(s.Effects,Fire), dead = Has(s.Effects,Dead);
@@ -171,6 +181,7 @@ namespace Drakepg
         {
             var look = b.Look;
             if (look == null || b.Art == null) return;
+            if (look.Paper) { PaperPlaced(b,floor); return; }
             var at = Design.FromWorld(b.Art.position);
             if (!look.Placed)
             {
@@ -234,6 +245,7 @@ namespace Drakepg
             if (b.Art != null) Object.Destroy(b.Art.gameObject);
             var look = b.Look;
             if (look == null) return;
+            if (look.Paper) { PaperRetire(look); return; }
             if (look.Trail != null) Object.Destroy(look.Trail.gameObject);
             var ball = look.Ball;
             if (ball == null || !ball.Alive) return;
@@ -297,6 +309,8 @@ namespace Drakepg
         /// <summary>A light that swells by `grow` and fades over `seconds` of fight time (a hit stop holds it).</summary>
         void Bloom(float x,float y,Fx.Tex tex,long color,float alpha,float w,float h,float seconds,float grow,int order)
         {
+            // On the paper floor light falls on the paper instead of lying over it.
+            if (place != null) { PaperLight.Flash(new Vector2(x,y),Design.Hex(color),alpha*.8f,Mathf.Max(60,w*.45f),seconds,40); return; }
             var r = Glow(World,tex,0,0,color,alpha,w,h,order);
             var t = r.transform;
             t.position = Design.World(x,y);
@@ -319,6 +333,7 @@ namespace Drakepg
             if (Run.Time-lastPayoff < .2f) return;
             lastPayoff = Run.Time;
             bool big = s.Size == 3;
+            if (place != null) { PaperBlow(s.Kind,x,y,s.Size); return; }
             if (s.Kind == Fire) FirePayoff(x,y,big);
             else if (s.Kind == Bow) SkyVolley(x,big);
             else if (s.Kind == Dead) SigilPayoff(x,big);
@@ -327,20 +342,22 @@ namespace Drakepg
 
         void FirePayoff(float x,float y,bool big)
         {
-            Fx.Explosion(World,x,y,new long[] { 0xc8141e,0xff5a1e,0xffb347,0xfff0b0 });
-            Fx.Shockwave(World,x,y,0xff3a2a,big ? 2.9f : 2f,.6f);
-            Fx.Shockwave(World,x,hitFloor-8,0xff9a3a,big ? 3.8f : 2.6f,.2f);
+            if (place != null) { PaperBlow(Fire,x,y,big ? 3 : 2); return; }
+            BoomAt(x,y,new long[] { 0xc8141e,0xff5a1e,0xffb347,0xfff0b0 });
+            RingAt(x,y,0xff3a2a,big ? 2.9f : 2f,.6f);
+            RingAt(x,hitFloor-8,0xff9a3a,big ? 3.8f : 2.6f,.2f);
             Bloom(x,y,Fx.Tex.Soft,0xffffff,.9f,big ? 220 : 150,big ? 220 : 150,.2f,1.5f,Fx.OrderFx+8);
             Bloom(x,y,Fx.Tex.Soft,0xff4a1a,.75f,big ? 620 : 400,big ? 420 : 280,.55f,1.2f,Fx.OrderFx-3);
             Bloom(x,hitFloor-6,Fx.Tex.Soft,0xff5a1e,.6f,big ? 700 : 420,big ? 70 : 46,.9f,1.1f,Under-300);
             if (big) Fx.PaperEmbers(World,x,y);
-            Fx.ElementBurst(World,x,y,"fire",big ? 1 : .7f);
+            ElementAt(x,y,"fire",big ? 1 : .7f);
             Shed(x,y,big ? 16 : 8,420,760,Embers);
             Sfx.Play("explode",big ? .9f : 1.05f);
         }
 
         void SkyVolley(float x,bool big)
         {
+            if (place != null) { PaperBlow(Bow,x,hitFloor-90,big ? 3 : 2); return; }
             int n = 0;
             if (big)
             {
@@ -386,9 +403,9 @@ namespace Drakepg
                     if (World == null) return;
                     Bloom(x,floor-170,Fx.Tex.Soft,0x48d2ff,.75f,74,420,.32f,1.15f,Fx.OrderFx-3);
                     Bloom(x,floor-160,Fx.Tex.Soft,0xffffff,.9f,22,360,.2f,1.05f,Fx.OrderFx-2);
-                    Fx.Shockwave(World,x,floor-6,0x9ff0ff,big ? 1.5f : 1.1f,.25f);
-                    Fx.HitSparks(World,x,floor-30,false,false,Ice);
-                    Fx.Dust(World,x,floor,2);
+                    RingAt(x,floor-6,0x9ff0ff,big ? 1.5f : 1.1f,.25f);
+                    SparkAt(x,floor-30,false,false,Ice);
+                    DustAt(x,floor,2);
                     Shed(x,floor-20,3,0,420,Ice,false,floor);
                     GameRoot.I?.Kick(0,big ? 2.5f : 1.5f);
                 });
@@ -397,6 +414,7 @@ namespace Drakepg
 
         void SigilPayoff(float x,bool big)
         {
+            if (place != null) { PaperBlow(Dead,x,hitFloor-90,big ? 3 : 2); return; }
             float sum = x, floor = hitFloor, cx;
             int n = 1;
             if (SideView)
@@ -503,6 +521,7 @@ namespace Drakepg
         /// <summary>A triple lifts the mask's own big ghost behind the hero for a moment.</summary>
         void MaskGhost(int kind, float part = 1)
         {
+            if (place != null) { PopUpFace(kind,part); return; }
             FinishArt();
             if (ghostSprites == null || ghostSprites[kind] == null) return;
             float side = 330*part;

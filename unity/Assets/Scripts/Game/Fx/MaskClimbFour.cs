@@ -67,33 +67,33 @@ namespace Drakepg
             if (kind == Stone)
             {
                 // Rock falls on it: dust off the ledge and a heavy thump.
-                Fx.Dust(World,x,hitFloor,big ? 6 : 4);
-                Fx.Shockwave(World,x,hitFloor-8,0x8a7a66,big ? 2.4f : 1.7f,.22f);
+                DustAt(x,hitFloor,big ? 6 : 4);
+                RingAt(x,hitFloor-8,0x8a7a66,big ? 2.4f : 1.7f,.22f);
                 Shed(x,y-40,big ? 12 : 7,300,520,Rubble,true,hitFloor);
                 GameRoot.I.Kick(0,big ? 4 : 2.5f);
                 Sfx.Play("quake",big ? .95f : 1.1f);
             }
             else if (kind == Shell)
             {
-                Fx.Shockwave(World,x,y,0x4fd8b4,big ? 2.2f : 1.6f,.8f);
+                RingAt(x,y,0x4fd8b4,big ? 2.2f : 1.6f,.8f);
                 Bloom(x,y,Fx.Tex.Soft,0x8fe3c8,.6f,big ? 260 : 180,big ? 260 : 180,.3f,1.3f,Fx.OrderFx-2);
                 Shed(x,y,big ? 9 : 5,320,480,ShellBits);
                 Sfx.Play("block",big ? .9f : 1.05f);
             }
             else if (kind == Ram)
             {
-                Fx.SpeedLines(World,x,y,hitOut.x >= 0 ? 1 : -1,0xffb08a);
-                Fx.Shockwave(World,x,y,0xff7a45,big ? 2.3f : 1.7f,.8f);
-                Fx.Dust(World,x,hitFloor,big ? 5 : 3);
+                RushAt(x,y,hitOut.x >= 0 ? 1 : -1,0xffb08a);
+                RingAt(x,y,0xff7a45,big ? 2.3f : 1.7f,.8f);
+                DustAt(x,hitFloor,big ? 5 : 3);
                 Shed(x,y,big ? 10 : 6,520,420,Rust);
                 Sfx.Play("thud",big ? .85f : 1);
             }
             else
             {
                 // Claw marks across it, twice for a triple.
-                Fx.ClawMarks(World,x,y,1,0xdfe8f5);
-                if (big) Anim.After(.08f,() => { if (World != null) Fx.ClawMarks(World,x+14,y+10,1,0x9cc0ee); });
-                Fx.HitSparks(World,x,y,false,big,Steel);
+                ClawAt(x,y,1,0xdfe8f5);
+                if (big) Anim.After(.08f,() => { if (World != null) ClawAt(x+14,y+10,1,0x9cc0ee); });
+                SparkAt(x,y,false,big,Steel);
                 Shed(x,y,big ? 9 : 5,420,460,Steel);
                 Sfx.Play("slash",big ? .9f : 1.05f);
             }
@@ -110,12 +110,12 @@ namespace Drakepg
                 bool soul = amount >= 16;
                 if (a != null) a.ArmourPulse = soul ? Mathf.Max(a.ArmourPulse,.5f) : 1;
                 var front = new Vector2(x,y)-hitOut*(a != null ? a.Fig.DrawnWidth*Mathf.Abs(a.Fig.transform.localScale.x)*.42f : 50);
-                Fx.Deflect(World,front.x,front.y,hitOut.x >= 0 ? -1 : 1,0x9ff5dc);
+                DeflectAt(front.x,front.y,hitOut.x >= 0 ? -1 : 1,0x9ff5dc);
                 // The shot itself glances off, back and up the way it came (MaskClimbChips.cs).
                 Ricochet(front,amount%16,soul);
                 if (!soul)
                 {
-                    Fx.Shockwave(World,front.x,front.y,0x8fe3c8,.9f,.75f);
+                    RingAt(front.x,front.y,0x8fe3c8,.9f,.75f);
                     Shed(front.x,front.y,3,300,380,ShellBits,false);
                     KickAlong(1.5f,0);
                 }
@@ -127,7 +127,7 @@ namespace Drakepg
             {
                 // The plates burst off: shell pieces, a sea-green ring, a crunch.
                 if (a != null) DropArmour(a);
-                Fx.Shockwave(World,x,y,0x4fd8b4,1.9f,.9f);
+                RingAt(x,y,0x4fd8b4,1.9f,.9f);
                 Shed(x,y,12,460,520,ShellBits);
                 Bloom(x,y,Fx.Tex.Soft,0x8fe3c8,.55f,220,220,.25f,1.3f,Fx.OrderFx-2);
                 KickAlong(4,-1);
@@ -141,8 +141,8 @@ namespace Drakepg
                 // The shell on the mask takes the blow and cracks off.
                 var at = MaskAt(amount);
                 if (a != null) a.Strike = 1;
-                Fx.Deflect(World,at.x,at.y,hitOut.x >= 0 ? 1 : -1,0x7ff0d0);
-                Fx.Shockwave(World,at.x,at.y,0x4fd8b4,1.4f,.9f);
+                DeflectAt(at.x,at.y,hitOut.x >= 0 ? 1 : -1,0x7ff0d0);
+                RingAt(at.x,at.y,0x4fd8b4,1.4f,.9f);
                 Shed(at.x,at.y,8,380,420,ShellBits,false);
                 var m = amount >= 0 && amount < Kinds ? masks[amount] : null;
                 if (m != null) { m.Kick.Speed -= 360; m.Pop.Speed += 2; }
@@ -154,11 +154,12 @@ namespace Drakepg
             if (effect == Effect.Shove)
             {
                 // Ram drives it back: speed lines, a rust ring, and from two in a row the streak's count.
-                Fx.SpeedLines(World,x,y,hitOut.x >= 0 ? 1 : -1,0xffb08a);
-                Fx.Shockwave(World,x,y,0xff7a45,1.2f+.2f*amount,.8f);
-                Fx.Dust(World,x,hitFloor,2+amount);
+                RushAt(x,y,hitOut.x >= 0 ? 1 : -1,0xffb08a);
+                RingAt(x,y,0xff7a45,1.2f+.2f*amount,.8f);
+                DustAt(x,hitFloor,2+amount);
                 Shed(x,y,3+2*amount,520,360,Rust);
                 HitBody(a,e,10*amount);
+                if (a != null) a.Struck = Ram;
                 KickAlong(4+2*amount,-1);
                 if (amount >= 2) StampLine($"RAM x{amount}");
                 Sfx.Play("thud",1.15f-.06f*amount);
@@ -176,7 +177,7 @@ namespace Drakepg
                 var m = kind >= 0 && kind < Kinds ? masks[kind] : null;
                 if (m == null) return;
                 // A green pulse; the bar's own "+N" says how much.
-                Fx.Shockwave(World,m.At.x,m.At.y,0x86e07c,.9f,.7f);
+                RingAt(m.At.x,m.At.y,0x86e07c,.9f,.7f);
                 Bloom(m.At.x,m.At.y,Fx.Tex.Soft,0x9cf08e,.55f,MaskSide*1.6f,MaskSide*1.5f,.45f,1.2f,Fx.OrderFx-2);
                 Shed(m.At.x,m.At.y+30,5,0,380,Rubble,false);
                 m.Pop.Speed += 2.4f;
@@ -186,7 +187,7 @@ namespace Drakepg
             {
                 var m = amount >= 0 && amount < Kinds ? masks[amount] : null;
                 if (m == null) return;
-                Fx.Shockwave(World,m.At.x,m.At.y,0x4fd8b4,1.1f,.8f);
+                RingAt(m.At.x,m.At.y,0x4fd8b4,1.1f,.8f);
                 m.Pop.Speed += 3;
                 Sfx.Play("block",1.3f);
             }
@@ -197,6 +198,9 @@ namespace Drakepg
         {
             var root = new GameObject("armour").transform;
             root.SetParent(World,false);
+            a.Armour = root;
+            // In the paper places it carries two pleated shields of card (PaperArmour).
+            if (place != null && cuts != null) { a.ArmourParts = new SpriteRenderer[0]; return; }
             var parts = new System.Collections.Generic.List<SpriteRenderer>();
             foreach (int side in new[] { 1,-1 })
             {
@@ -207,8 +211,60 @@ namespace Drakepg
                 parts.Add(Piece(half,"crescent",0x2fa58a,0,0,1,1,0).GetComponent<SpriteRenderer>());
                 parts.Add(Piece(half,"crescent_core",0xb8f5e0,0,0,1,1,0).GetComponent<SpriteRenderer>());
             }
-            a.Armour = root;
             a.ArmourParts = parts.ToArray();
+        }
+
+        // A ward's and an armour's card: pale border, dark and light pleats, a band; flashed pale by a blow it turns away.
+        static readonly long[] WardCard = { 0xf4fff8, 0x17705c, 0x43bf99, 0xd6fff0 }, WardOuter = { 0xf4fff8, 0x2b8f78, 0x7fe0c2, 0xf4fff8 },
+            ShieldLit = { 0xffffff, 0x8fe3c8, 0xe2fff4, 0xffffff };
+        readonly CutPiece[] wardFans = new CutPiece[Kinds*2];
+
+        /// <summary>The armour as card: a pleated shield on each side of the body, as tall as it; a bounce slams them outward and
+        /// flashes them pale.</summary>
+        void PaperArmour(Foe e,Actor a,float x,float feet)
+        {
+            var f = a.Fig;
+            float width = f.DrawnWidth*Mathf.Abs(f.transform.localScale.x), tall = f.TopY, slam = a.ArmourPulse*a.ArmourPulse;
+            float half = width*.34f+14*slam+3*Mathf.Sin(a.ArmourPulse*40)*a.ArmourPulse;
+            a.Shields ??= new CutPiece[2];
+            for (int i = 0; i < 2; i++)
+            {
+                int side = i == 0 ? 1 : -1;
+                var p = a.Shields[i];
+                if (p == null || !p.Alive)
+                {
+                    p = a.Shields[i] = Raise(PaperShape.Fan,x,feet,50,Card(WardCard),1,f.Order+5,9,-90*side,thick: 2.4f,more: new Vector4(1.02f,0),up: .16f);
+                    p.Held = true;
+                }
+                p.At = new Vector2(x+side*half,feet-tall*.46f-e.Height);
+                p.Size = tall*.40f*(1+.03f*Mathf.Sin(maskClock*3+e.Id)+.22f*slam);
+                p.Inks = Card(slam > .3f ? ShieldLit : WardCard);
+                p.More.x = 1.02f+.16f*slam;
+                p.Order = f.Order+5;
+            }
+        }
+
+        /// <summary>A mask's wards as card: a pleated collar open behind it, a second one round the first.</summary>
+        void PaperWards(int k,FrontMask m,int slot,int wards)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var p = wardFans[k*2+i];
+                if (wards <= i || Run.Broken(k))
+                {
+                    if (p != null) { p.Drop(.2f); wardFans[k*2+i] = null; }
+                    continue;
+                }
+                if (p == null || !p.Alive)
+                {
+                    p = wardFans[k*2+i] = Raise(PaperShape.Fan,m.At.x,m.At.y,80,Card(i == 0 ? WardCard : WardOuter),1,0,i == 0 ? 17 : 19,thick: 2.6f,more: new Vector4(1.95f,0),up: .2f);
+                    p.Held = true;
+                }
+                p.At = m.At+new Vector2(0,MaskSide*.05f);
+                p.Size = MaskSide*(i == 0 ? .80f : .97f)*(1+.02f*Mathf.Sin(maskClock*3+m.Phase+i))*Mathf.Max(.01f,m.Shown);
+                p.More.x = 1.95f+.05f*Mathf.Sin(maskClock*2.2f+m.Phase);
+                p.Order = view.MaskOrder(slot)-2-i;
+            }
         }
 
         /// <summary>The plates follow the body: one each side, as tall as it, breathing a little; a bounce swells them.</summary>
@@ -218,6 +274,7 @@ namespace Drakepg
             if (!e.Armored) { DropArmour(a); return; }
             var f = a.Fig;
             a.ArmourPulse = Mathf.Max(0,a.ArmourPulse-dt*3);
+            if (place != null && cuts != null) { PaperArmour(e,a,x,feet); return; }
             float width = f.DrawnWidth*Mathf.Abs(f.transform.localScale.x), tall = f.TopY;
             float pulse = a.ArmourPulse, breathe = 1+.03f*Mathf.Sin(maskClock*3+e.Id);
             a.Armour.position = Design.World(x,feet-tall*.5f-e.Height);
@@ -281,6 +338,9 @@ namespace Drakepg
             Object.Destroy(a.Armour.gameObject);
             a.Armour = null;
             a.ArmourParts = null;
+            if (a.Shields == null) return;
+            foreach (var p in a.Shields) p?.Drop(.12f);
+            a.Shields = null;
         }
 
         void MakeFour()
@@ -341,7 +401,8 @@ namespace Drakepg
                 int wards = Run.Wards[k];
                 if (shell != null)
                 {
-                    bool on = wards > 0 && !Run.Broken(k);
+                    if (place != null && cuts != null) PaperWards(k,m,slot,wards);
+                    bool on = wards > 0 && !Run.Broken(k) && (place == null || cuts == null);
                     if (shell.gameObject.activeSelf != on) shell.gameObject.SetActive(on);
                     if (on)
                     {

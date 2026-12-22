@@ -19,6 +19,7 @@ namespace Drakepg
         readonly VisualElement[] iceSheet = new VisualElement[Slots], iceChip = new VisualElement[Slots], iceAim = new VisualElement[Slots];
         int shownIce = -1;
         BrushRing callRing;
+        CutPiece callSight, callZap;
         Transform callBolt;
         SpriteRenderer callBoltArt;
         static Sprite boltSprite;
@@ -113,13 +114,28 @@ namespace Drakepg
             var h = Run.Calling;
             if (h == null || Run.Cue <= 0 || Run.State != Phase.Fighting)
             {
-                HideBrush(callRing);
-                if (callBolt != null && callBolt.gameObject.activeSelf) callBolt.gameObject.SetActive(false);
+                HideCall();
                 return;
             }
             Reserve(h);
             var at = view.Floor(Run.CallX,SpotOf(h));
             float u = 1-Run.Cue/CueTime;
+            if (place != null && cuts != null)
+            {
+                // In the paper places a ring of gold card lies on the floor there and closes, a folded bolt standing in it.
+                float beat = 1+.05f*Mathf.Sin(maskClock*31), high = Mathf.Lerp(86,128,u)*beat;
+                SightAt(ref callSight,at,Mathf.Lerp(118,78,u*u),0xffc21a,10,Mathf.Lerp(12,24,u),Mathf.Lerp(3.4f,5.2f,u),view.Under+30,maskClock*36);
+                callSight.Flat = .42f;
+                if (callZap == null || !callZap.Alive)
+                {
+                    callZap = Raise(PaperShape.Zap,at.x,at.y,high,Ream(Storm),1,0,turn: 90,thick: 2.6f,up: .12f);
+                    callZap.Held = true;
+                }
+                callZap.At = new Vector2(at.x,at.y-high*.62f);
+                callZap.Size = high;
+                callZap.Order = view.FigureOrder(at.y,-3);
+                return;
+            }
             var ink = PaperLook ? Design.Hex(0x6b3f00) : Design.Hex(0xffd84a);
             float d = Mathf.Lerp(250,170,u*u);
             // Laid flat on the floor (squashed, not spun, so it never tilts), heavier as the landing comes.
@@ -133,6 +149,14 @@ namespace Drakepg
             float flick = .75f+.25f*Mathf.Abs(Mathf.Sin(maskClock*23));
             callBoltArt.color = new Color(ink.r,ink.g,ink.b,(.75f+.25f*u)*flick);
             callBoltArt.sortingOrder = view.FigureOrder(at.y,-3);
+        }
+
+        void HideCall()
+        {
+            HideBrush(callRing);
+            DropSight(ref callSight);
+            DropSight(ref callZap);
+            if (callBolt != null && callBolt.gameObject.activeSelf) callBolt.gameObject.SetActive(false);
         }
 
         /// <summary>The called heavy's spot round the hero, given before it lands so the mark is where it comes down: the
@@ -164,19 +188,19 @@ namespace Drakepg
                 case Effect.Cue:
                     if (amount == (int)BossMove.Charge)
                     {
-                        Fx.Shockwave(World,floor.x,body,0xd0452a,1.6f,.8f);
-                        Fx.Dust(World,floor.x,floor.y,4);
+                        RingAt(floor.x,body,0xd0452a,1.6f,.8f);
+                        DustAt(floor.x,floor.y,4);
                         Sfx.Once("boss_charge",1,.4f);
                     }
                     else if (amount == (int)BossMove.Call)
                     {
                         if (Run.Calling != null) Reserve(Run.Calling);
-                        Fx.Shockwave(World,floor.x,body,0xffd23c,1.8f,.8f);
+                        RingAt(floor.x,body,0xffd23c,1.8f,.8f);
                         Sfx.Once("boss_call",1,.4f);
                     }
                     else
                     {
-                        Fx.Shockwave(World,floor.x,body,0x9fe8ff,1.8f,.8f);
+                        RingAt(floor.x,body,0x9fe8ff,1.8f,.8f);
                         Sfx.Once("boss_freeze",1,.4f);
                     }
                     if (a != null) a.Hurt = Mathf.Max(a.Hurt,.75f);
@@ -186,11 +210,11 @@ namespace Drakepg
                     // The heavy comes down on its mark in a bolt from the sky.
                     var at = view.Floor(e.X,SpotOf(e));
                     SkyBolt(at.x,at.y-260,at.y);
-                    Fx.Shockwave(World,at.x,at.y-10,0xffd23c,2f,.45f);
-                    Fx.Dust(World,at.x,at.y,5);
+                    RingAt(at.x,at.y-10,0xffd23c,2f,.45f);
+                    DustAt(at.x,at.y,5);
                     GameRoot.I.Kick(0,4);
                     Sfx.Once("zap",.8f,.2f);
-                    HideBrush(callRing);
+                    HideCall();
                     return;
                 }
                 case Effect.Freeze:
@@ -198,7 +222,7 @@ namespace Drakepg
                     return;
                 case Effect.Thaw:
                     Sfx.Once("shatter",amount < 0 ? 1.15f : 1.45f,.15f);
-                    if (amount < 0 && e != null) Fx.Shockwave(World,floor.x,body,0x9fe8ff,1.4f,.8f);
+                    if (amount < 0 && e != null) RingAt(floor.x,body,0x9fe8ff,1.4f,.8f);
                     return;
             }
         }

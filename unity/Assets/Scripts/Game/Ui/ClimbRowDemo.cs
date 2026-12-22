@@ -38,7 +38,7 @@ namespace Drakepg
             foreach (int k in new[] { 2, 0, 0, 1, 0, 2, 2, 1 }) Add(k, Pitch * row.Count + 420);
             ring = new ClimbBox(this, 0, 0, 10, 10, 12);
             ring.style.display = DisplayStyle.None;
-            times = Ui.Text(this, 0, 0, "", 34, RowCardArt.Chain, true, .5f, .5f);
+            times = Ui.Text(this, 0, 0, "", 34, RowCardArt.ChainInk, true, .5f, .5f);
             Fonts.Heavy(times);
             times.style.unityTextOutlineWidth = .3f;
             times.style.unityTextOutlineColor = ClimbSkin.Sheet;
@@ -142,7 +142,7 @@ namespace Drakepg
                 int last = first + Span(first) - 1;
                 Ui.Place(ring, row[first].X - 5, -5);
                 Ui.Size(ring, row[last].X - row[first].X + W + 10, H + 10);
-                ring.Set(Color.clear, RowCardArt.Chain, 3.4f + 1.2f * Mathf.Sin(clock * 9));
+                ring.Set(Color.clear, RowCardArt.ChainInk, 3.4f + 1.2f * Mathf.Sin(clock * 9));
                 Ui.Place(times, (row[first].X + row[last].X + W) * .5f, -26);
             }
             shown = Mathf.MoveTowards(shown, on ? 1 : 0, dt * 8);

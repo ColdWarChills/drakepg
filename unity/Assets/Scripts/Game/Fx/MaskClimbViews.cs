@@ -180,7 +180,7 @@ namespace Drakepg
             // All around, a monster from the left meets the row's left end first: the rules aim by the view shown.
             Run.TwoSided = view is RingView;
             GameRoot.I.View(view.Centre.x,view.Centre.y,view.Zoom,0);
-            if (backdrop != null && arena != null) LayArena();
+            if (backdrop != null && place != null) LayPlace();
             else if (backdrop != null)
             {
                 // With the zooming camera the room covers its widest frame, so pulling out never shows its edge.
@@ -386,7 +386,8 @@ namespace Drakepg
                 float far = R(1250);
                 if (!PaperLook)
                 {
-                    // On a painted place: the masks' own soft shade, and the front they swing from as a thin worn line.
+                    // The paper floor has the front they swing from cut into it.
+                    if (PaperFloor.Ready) return;
                     Soft(root,C.x,C.y,0x000000,.42f,620,620*Squash,LedgeOrder-6,false);
                     Ring(root,C,R0-3,R0+3,Squash,0xffe2a8,0xffe2a8,.0f,.26f,LedgeOrder-1);
                     Ring(root,C,R(Gate)-2,R(Gate)+2,Squash,0xffe2a8,0xffe2a8,0,.12f,LedgeOrder-2);

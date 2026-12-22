@@ -13,8 +13,10 @@ namespace Drakepg
     public sealed partial class MaskClimbScreen
     {
         VisualElement tray, paperStrip, nextFrame, slowBox, slowTrack, pauseOld, pausePaper;
+        Label pauseWord;
         Label nextWord;
         VisualElement slowMouse;
+        ClimbStrip cornerTag;
         PaperPiece nextPiece;
         ClimbMask nextFace;
         readonly List<VisualElement> wells = new List<VisualElement>();
@@ -48,7 +50,7 @@ namespace Drakepg
             pausePaper = Ui.Rect(Root, 1213, 17, 50, 46, Color.clear);
             pausePaper.name = "climb-pause";
             pauseBox = new ClimbBox(pausePaper, 0, 0, 50, 46, 9);
-            Fonts.Title(Ui.Text(pausePaper, 25, 23, "II", 20, Tone.Ink, false, .5f, .5f));
+            Fonts.Title(pauseWord = Ui.Text(pausePaper, 25, 23, "II", 20, Tone.Ink, false, .5f, .5f));
             Click(pausePaper, Pause);
             // The slow meter over the row's tray (made before it), in the strip's bottom right corner.
             slowBox.BringToFront();
@@ -98,7 +100,10 @@ namespace Drakepg
             slowTrack.style.backgroundColor = on ? new Color(tone.Ink.r, tone.Ink.g, tone.Ink.b, .2f) : Design.Hex(0x1d3236);
             focus.style.backgroundColor = on ? Design.Hex(0x3f78a8) : Design.Hex(0x69dbdf);
             Show(pauseOld, false);
-            pauseBox.Set(new Color(PaperCream.r, PaperCream.g, PaperCream.b, .92f), tone.Ink, 2);
+            pauseBox.Set(on ? new Color(PaperCream.r, PaperCream.g, PaperCream.b, .92f) : Design.Hex(0x261d2f, .95f), on ? tone.Ink : new Color(1, .90f, .74f, .42f), on ? 2 : 1.2f);
+            pauseWord.style.color = on ? tone.Ink : Cream;
+            Show(cornerTag, !on);
+            if (countTimes != null) countTimes.style.color = countWord.style.color = linkWord.style.color = RowCardArt.ChainInk;
             MarkViewButtons();
             MarkPaperButton();
             MarkZoomButton();
@@ -182,7 +187,7 @@ namespace Drakepg
             for (int k = 0; k < Kinds; k++)
             {
                 if (MaskPainted(k)) Art.Get(MaskArtKeys[k]);
-                new PaperPiece(hold, 0, 0, 87, 114, k);
+                for (int end = 0; end < 4; end++) new PaperPiece(hold, 0, 0, 87, 114, k).Set(k, end < 2, end == 0 || end == 3, false, 2);
                 new ClimbMask(hold, 43.5f, 57, 64, k);
             }
             Anim.After(.5f, () => hold.RemoveFromHierarchy());
@@ -249,30 +254,52 @@ namespace Drakepg
 
         static float Edge(float x) => 7 + 2.2f * Mathf.Sin(x * .021f) + 1.3f * Mathf.Sin(x * .067f + 1.3f) + .7f * Mathf.Sin(x * .19f + .4f);
 
-        /// <summary>The dark rack (2026-12-22): the ground falls away under the fight, nine places cut into a glass bar.</summary>
+        /// <summary>The row's strip (2026-12-22): the ground falls away under the fight, and a strip of dark card lies there with
+        /// nine places cut into it, so the blocks stand in their holes. The light catches every cut from above.</summary>
         static void Rack(MeshGenerationContext ctx)
         {
             Color none = new Color(.02f, .027f, .043f, 0), mid = new Color(.02f, .027f, .043f, .78f), foot = new Color(.02f, .027f, .043f, .95f);
             ClimbSkin.Quad(ctx, new Rect(-4, -46, 1288, 90), none, none, mid, mid);
             ClimbSkin.Quad(ctx, new Rect(-4, 44, 1288, 140), mid, mid, foot, foot);
             var p = ctx.painter2D;
-            void Pane(Rect r, float c, Color top, Color low, Color line, float width)
+            void Fill(Rect r, float c, Color top, Color low)
             {
                 var pts = ClimbSkin.Round(r, c, out int n);
                 ClimbSkin.Shade(ctx, pts, n, top, low, r.yMin, r.yMax);
+            }
+            // The line of light along one side of a cut: its corners a, b and the way between them.
+            void Lip(Rect r, float c, bool upper, Color line, float width)
+            {
                 p.strokeColor = line;
                 p.lineWidth = width;
-                p.lineJoin = LineJoin.Round;
+                p.lineCap = LineCap.Round;
                 p.BeginPath();
-                p.MoveTo(pts[0]);
-                for (int i = 1; i < n; i++) p.LineTo(pts[i]);
-                p.ClosePath();
+                float y = upper ? r.yMin : r.yMax, k = upper ? 1 : -1;
+                p.MoveTo(new Vector2(r.xMin, y + k * c * 1.6f));
+                p.ArcTo(new Vector2(r.xMin, y), new Vector2(r.xMin + c, y), c);
+                p.LineTo(new Vector2(r.xMax - c, y));
+                p.ArcTo(new Vector2(r.xMax, y), new Vector2(r.xMax, y + k * c * 1.6f), c);
                 p.Stroke();
             }
-            Color edge = new Color(.96f, .86f, .66f, .3f), well = new Color(.96f, .86f, .66f, .1f);
-            Pane(new Rect(130, 17, 9 * 93 + 10, 130), 5, Design.Hex(0x1a202d, .92f), Design.Hex(0x0b0e16, .96f), edge, 1.4f);
-            for (int i = 0; i < 9; i++) Pane(new Rect(140 + 93 * i, 26, 85, 112), 4, Design.Hex(0x05070b, .9f), Design.Hex(0x0d1119, .9f), well, 1);
-            Pane(new Rect(39, 35, 70, 88), 5, Design.Hex(0x1a202d, .92f), Design.Hex(0x0b0e16, .96f), edge, 1.4f);
+            Color card = Design.Hex(0x2f2436), foot2 = Design.Hex(0x1d1626), lit = new Color(1, .90f, .74f, .42f), deep = Design.Hex(0x0a0710), low = Design.Hex(0x140e1c);
+            void Sheet(Rect r, float c)
+            {
+                // Its shade on the ground, the thickness of its card, the sheet, the light on its upper cut.
+                for (int i = 3; i > 0; i--) Fill(new Rect(r.x - i * 2, r.y - i + 4, r.width + i * 4, r.height + i * 3), c + i * 2, new Color(0, 0, 0, .16f), new Color(0, 0, 0, .16f));
+                Fill(new Rect(r.x, r.y + 3.5f, r.width, r.height), c, Design.Hex(0x120d18), Design.Hex(0x120d18));
+                Fill(r, c, card, foot2);
+                Lip(r, c, true, lit, 1.3f);
+            }
+            void Hole(Rect r, float c)
+            {
+                Fill(r, c, deep, low);
+                // The sheet's own shade falls into it from above; its lower cut catches the light.
+                ClimbSkin.Quad(ctx, new Rect(r.x + 1, r.y + 1, r.width - 2, 16), new Color(0, 0, 0, .75f), new Color(0, 0, 0, .75f), Color.clear, Color.clear);
+                Lip(r, c, false, new Color(1, .90f, .74f, .24f), 1.2f);
+            }
+            Sheet(new Rect(130, 17, 9 * 93 + 10, 130), 7);
+            for (int i = 0; i < 9; i++) Hole(new Rect(139 + 93 * i, 25, 87, 114), 4);
+            Sheet(new Rect(39, 35, 70, 88), 6);
         }
 
         void Draw(MeshGenerationContext ctx)
@@ -447,17 +474,26 @@ namespace Drakepg
             }
         }
 
-        // --- The lit block (2026-12-22): the mask's own painting in a cut steel frame of its colour ---
+        // --- The lit block (2026-12-22): a small paper light box, its mask standing in the light; two or three are one box ---
 
-        /// <summary>Each mask's block painting (scripts/climb_art.py, "blocks").</summary>
+        /// <summary>Each mask's block picture (scripts/climb_paperblocks.py).</summary>
         public static string Key(int k) => "ui_" + MaskClimbScreen.MaskArtKeys[Mathf.Clamp(k, 0, Fills.Length - 1)].Replace("climb_mask_", "block_");
         public static bool Painted(int k) => !ClimbSkin.Paper && Art.Has(Key(k));
+        /// <summary>The picture of a block that is closed on these sides.</summary>
+        public static string Key(int k, bool left, bool right)
+        {
+            string key = Key(k), run = key + (left ? right ? "" : "_l" : right ? "_r" : "_m");
+            return Art.Has(run) ? run : key;
+        }
+        // One closed, and the three it takes to run on into the next one: open to the right, to both sides, to the left.
+        static readonly string[] Ends = { "", "_l", "_m", "_r" };
+        public static IEnumerable<string> Keys(int k) { foreach (var e in Ends) if (Art.Has(Key(k) + e)) yield return Key(k) + e; }
 
         static readonly Vector2[] cut = new Vector2[8];
 
         void Lit(MeshGenerationContext ctx)
         {
-            float w = contentRect.width, h = contentRect.height, u = w / 87f, c = 9 * u, b = 3.2f * u;
+            float w = contentRect.width, h = contentRect.height, u = w / 87f, c = 5 * u, b = 3.2f * u;
             int n = 0;
             if (capL) { cut[n++] = new Vector2(0, c); cut[n++] = new Vector2(c, 0); } else cut[n++] = new Vector2(-b, 0);
             if (capR) { cut[n++] = new Vector2(w - c, 0); cut[n++] = new Vector2(w, c); } else cut[n++] = new Vector2(w + b, 0);
@@ -493,18 +529,24 @@ namespace Drakepg
                 else { p.MoveTo(new Vector2(l, t)); p.LineTo(new Vector2(r, t)); p.MoveTo(new Vector2(l, f)); p.LineTo(new Vector2(r, f)); }
                 p.Stroke();
             }
-            var own = Color.Lerp(Fill(kind), Color.white, kind == 9 || kind == 8 || kind == 7 ? .3f : .12f);
-            bool lit = ink || rim > 3;
-            var line = band.a > 0 ? band : best ? BestGold : ink && rim > 5 ? BestGold : lit ? Color.Lerp(own, Color.white, .75f) : own;
+            var own = Color.Lerp(Fill(kind), Color.white, kind == 9 || kind == 8 || kind == 7 ? .55f : .42f);
+            bool lit = ink || rim > 3, smash = ink && rim > 5;
+            var line = band.a > 0 ? band : best || smash ? BestGold : lit ? Color.white : own;
             // Light round a piece that is ready: soft steps outward, no hard ring.
-            if (band.a > 0 || best || ink && rim > 5)
+            if (band.a > 0 || best || smash)
                 for (int i = 0; i < 4; i++) Edge(new Color(line.r, line.g, line.b, .13f), 5 + 4 * i, -1);
-            var art = Art.Get(Key(kind));
+            // The thickness of the pile under it.
+            p.fillColor = Color.Lerp(Fill(kind), Design.Hex(0x0c0812), .72f);
+            p.BeginPath();
+            for (int i = 0; i < n; i++) { var v = cut[i] + new Vector2(0, 3.2f * u); if (i == 0) p.MoveTo(v); else p.LineTo(v); }
+            p.ClosePath();
+            p.Fill();
+            var art = Art.Get(Key(kind, capL, capR));
             if (art != null)
             {
                 var tex = art.texture;
                 var from = art.textureRect;
-                float shade = lit || best ? 1 : .9f;
+                float shade = lit || best || band.a > 0 ? 1 : .93f;
                 var mesh = ctx.Allocate(n + 1, n * 3, tex);
                 var region = mesh.uvRegion;
                 void Put(Vector2 v)
@@ -512,30 +554,16 @@ namespace Drakepg
                     // Drawn a little inside its edges, so an open side runs on without a line.
                     float x = .5f + (v.x / w - .5f) * .91f, y = .5f + (.5f - v.y / h) * .95f;
                     var uv = new Vector2((from.x + x * from.width) / tex.width, (from.y + y * from.height) / tex.height);
-                    float dark = shade * Mathf.Lerp(1, .82f, Mathf.InverseLerp(h * .55f, h, v.y));
                     mesh.SetNextVertex(new Vertex { position = new Vector3(v.x, v.y, Vertex.nearZ), uv = region.min + Vector2.Scale(uv, region.size),
-                        tint = new Color(dark, dark, dark, 1) });
+                        tint = new Color(shade, shade, shade, 1) });
                 }
                 Put(new Vector2(w * .5f, h * .5f));
                 for (int i = 0; i < n; i++) Put(cut[i]);
                 for (int i = 0; i < n; i++) { mesh.SetNextIndex(0); mesh.SetNextIndex((ushort)(1 + i)); mesh.SetNextIndex((ushort)(1 + (i + 1) % n)); }
             }
             else ClimbSkin.Shade(ctx, cut, n, Color.Lerp(Fill(kind), Color.white, lit ? .25f : .12f), Color.Lerp(Fill(kind), Color.black, .55f), 0, h);
-            // A seam where the next block of the same mask joins: one piece, still countable.
-            if (!capR)
-            {
-                p.strokeColor = new Color(0, 0, 0, .5f);
-                p.lineWidth = 1.2f * u;
-                p.BeginPath(); p.MoveTo(new Vector2(w + b, 3 * u)); p.LineTo(new Vector2(w + b, h - 3 * u)); p.Stroke();
-            }
-            Edge(Design.Hex(0x06080c), 4.4f, 1.2f);
-            Edge(line, band.a > 0 ? 4 : best || ink && rim > 5 ? 3 : lit ? 2.6f : 1.8f, 1.6f);
-            // The light catching the frame's upper edge.
-            p.strokeColor = new Color(1, 1, 1, lit || best ? .6f : .34f);
-            p.lineWidth = u;
-            p.BeginPath();
-            p.MoveTo(new Vector2(capL ? c : -b, 3.6f * u)); p.LineTo(new Vector2(capR ? w - c : w + b, 3.6f * u));
-            p.Stroke();
+            // The cut edge of its top sheet: the mask's own pale one, white under the pointer, gold when it is worth most.
+            Edge(line, band.a > 0 ? 4 : best || smash ? 3 : lit ? 2.6f : 1.4f, .8f);
         }
 
         void Draw(MeshGenerationContext ctx)

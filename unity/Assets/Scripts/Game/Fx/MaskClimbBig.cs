@@ -107,7 +107,7 @@ namespace Drakepg
                 case Effect.Big:
                     foreach (int k in Run.Worn) if (masks[k] != null && !Run.Broken(k)) masks[k].Ready = 1;
                     Stamp("ALL OUT!", Design.Hex(0xffd35a), 84, null, .5f);
-                    Fx.Shockwave(World, view.Centre.x, view.Centre.y, 0xffd35a, 4.2f, .9f);
+                    RingAt(view.Centre.x, view.Centre.y, 0xffd35a, 4.2f, .9f);
                     KickAlong(5, -4);
                     Sfx.Play("crit", .8f);
                     answered = 0;
@@ -120,7 +120,7 @@ namespace Drakepg
                     FireMask(amount, 3, CastTarget());
                     var at = MaskAt(amount);
                     MaskGhost(amount, 1.55f);
-                    Fx.Shockwave(World, at.x, at.y, Tints[amount], 3.4f, 1);
+                    RingAt(at.x, at.y, Tints[amount], 3.4f, 1);
                     answered++;
                     Sfx.Play(CastSounds(amount).Item2, .82f + .1f * answered);
                     KickAlong(6, -3);
@@ -134,9 +134,9 @@ namespace Drakepg
                     hitOut = view.Out(foe.X, SpotOf(foe));
                     float x = under.x, y = hitFloor - (a?.Fig.TopY ?? 155) * .52f - foe.Height;
                     PaperHit(Effect.Hit, foe, x, y);
-                    if (a != null) { a.Hurt = 1; a.Weight.Speed += Mathf.Min(440, 200 + amount * 2) / foe.Mass; }
+                    if (a != null) { a.Struck = bigKind; a.Hurt = 1; a.Weight.Speed += Mathf.Min(440, 200 + amount * 2) / foe.Mass; }
                     FlashWhite(a, .07f);
-                    Fx.HitSparks(World, x, y, foe.Cursed, true);
+                    SparkAt(x, y, foe.Cursed, true);
                     // The mask's own triple on the first ones struck; past those the sparks and numbers carry it.
                     if (bigStruck == 0 && bigKind == Bow) SkyVolley(x, true);
                     else if (bigStruck < 5 && bigKind != Bow)

@@ -71,5 +71,36 @@ Shader "Hidden/Drakepg/MonsterPaper"
             }
             ENDCG
         }
+        // The climb's cut card (2026-12-22): the jointed figure lies on one even pale border, no grain. Spread (pass 2) and
+        // Card (pass 3) each push its outline out by half the border.
+        Pass
+        {
+            Blend Off
+            CGPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment spread
+            #include "MonsterCard.cginc"
+            float4 spread(v2f_img i) : SV_Target { return pushed(_MainTex, i.uv); }
+            ENDCG
+        }
+        Pass
+        {
+            Blend Off
+            CGPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment card
+            #include "MonsterCard.cginc"
+            float4 card(v2f_img i) : SV_Target
+            {
+                float4 c = tex2D(_MainTex, i.uv);
+                float a = pushed(_Spread, i.uv);
+                // The figure lies on its border: a soft line of shade under it.
+                float2 d = _MainTex_TexelSize.xy;
+                float over = max(tex2D(_MainTex, i.uv + d * float2(-.6, 2.4)).a, tex2D(_MainTex, i.uv + d * float2(.6, 1.3)).a);
+                float3 rim = _Border.rgb * (1 - .30 * over);
+                return float4(c.rgb + rim * (1 - c.a), a);
+            }
+            ENDCG
+        }
     }
 }

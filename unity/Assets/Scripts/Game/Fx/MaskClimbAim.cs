@@ -41,6 +41,13 @@ namespace Drakepg
             public readonly List<Ring> Rings = new List<Ring>();
             public Color Line, Under;
             public float Alpha;
+            // In the paper places: strips of card, a pale border round the colour and their shade on the floor.
+            public bool Card;
+            static readonly Color Shade = new Color(.05f,.02f,.06f,.42f);
+            static readonly Vector2 Fall = new Vector2(1.2f,3.2f);
+            int Passes => Card ? 3 : 2;
+            Vector2 Off(int pass) => Card && pass == 0 ? Fall : Vector2.zero;
+            Color Of(int pass,Color own) => Card ? (pass == 0 ? Shade : pass == 1 ? Under : own) : pass == 0 ? Under : own;
 
             public AimMark()
             {
@@ -61,11 +68,12 @@ namespace Drakepg
                 p.lineCap = LineCap.Round;
                 p.lineJoin = LineJoin.Round;
                 // The way: short dashes, a soft underlay first so it reads on any floor.
-                for (int pass = 0; pass < 2 && Path.Count > 1; pass++)
+                for (int pass = 0; pass < Passes && Path.Count > 1; pass++)
                 {
-                    float dash = 11, gap = 8, run = 0;
+                    float dash = 11, gap = Card ? 9 : 8, run = 0;
                     bool on = true;
-                    p.lineWidth = pass == 0 ? 6.5f : 3.2f;
+                    p.lineWidth = Card ? (pass < 2 ? 6.4f : 3.4f) : pass == 0 ? 6.5f : 3.2f;
+                    var off = Off(pass);
                     for (int i = 1; i < Path.Count; i++)
                     {
                         Vector2 a = Path[i-1], b = Path[i];
@@ -78,10 +86,10 @@ namespace Drakepg
                             float step = Mathf.Min(len-t,(on ? dash : gap)-run);
                             if (on && fade > .02f)
                             {
-                                p.strokeColor = A(pass == 0 ? Under : Line,Alpha*fade);
+                                p.strokeColor = A(Of(pass,Line),Alpha*fade);
                                 p.BeginPath();
-                                p.MoveTo(Vector2.Lerp(a,b,t/len));
-                                p.LineTo(Vector2.Lerp(a,b,(t+step)/len));
+                                p.MoveTo(Vector2.Lerp(a,b,t/len)+off);
+                                p.LineTo(Vector2.Lerp(a,b,(t+step)/len)+off);
                                 p.Stroke();
                             }
                             t += step;
@@ -94,10 +102,11 @@ namespace Drakepg
                 {
                     // An ellipse round the feet (a ground ring), broken into dashes for the one the shot passes under.
                     const int Steps = 40;
-                    for (int pass = 0; pass < 2; pass++)
+                    for (int pass = 0; pass < Passes; pass++)
                     {
-                        p.lineWidth = pass == 0 ? r.Width+3.5f : r.Width;
-                        p.strokeColor = A(pass == 0 ? Under : r.Color,Alpha*(r.Broken ? .7f : 1));
+                        p.lineWidth = pass < Passes-1 ? r.Width+(Card ? 3 : 3.5f) : r.Width;
+                        p.strokeColor = A(Of(pass,r.Color),Alpha*(r.Broken ? .7f : 1));
+                        var off = Off(pass);
                         if (r.Broken)
                         {
                             for (int k = 0; k < 12; k++)
@@ -106,7 +115,7 @@ namespace Drakepg
                                 for (int s = 0; s <= 3; s++)
                                 {
                                     float ang = (k+s/3f*.5f)/12f*Mathf.PI*2;
-                                    var q = r.At+new Vector2(Mathf.Cos(ang)*r.Rx,Mathf.Sin(ang)*r.Ry);
+                                    var q = r.At+off+new Vector2(Mathf.Cos(ang)*r.Rx,Mathf.Sin(ang)*r.Ry);
                                     if (s == 0) p.MoveTo(q); else p.LineTo(q);
                                 }
                                 p.Stroke();
@@ -117,7 +126,7 @@ namespace Drakepg
                         for (int s = 0; s <= Steps; s++)
                         {
                             float ang = s/(float)Steps*Mathf.PI*2;
-                            var q = r.At+new Vector2(Mathf.Cos(ang)*r.Rx,Mathf.Sin(ang)*r.Ry);
+                            var q = r.At+off+new Vector2(Mathf.Cos(ang)*r.Rx,Mathf.Sin(ang)*r.Ry);
                             if (s == 0) p.MoveTo(q); else p.LineTo(q);
                         }
                         p.ClosePath();
@@ -128,6 +137,13 @@ namespace Drakepg
                     {
                         float ang = Mathf.PI*(.5f+(d-(r.Dots-1)*.5f)*.17f);
                         var q = r.At+new Vector2(Mathf.Cos(ang)*r.Rx,Mathf.Sin(ang)*r.Ry);
+                        if (Card)
+                        {
+                            p.fillColor = A(Shade,Alpha);
+                            p.BeginPath();
+                            p.Arc(q+Fall,5.8f,0,360);
+                            p.Fill();
+                        }
                         p.fillColor = A(Under,Alpha);
                         p.BeginPath();
                         p.Arc(q,5.8f,0,360);
@@ -141,10 +157,11 @@ namespace Drakepg
                     if (r.Lift)
                     {
                         var tip = r.At+new Vector2(r.Rx+14,-10);
-                        for (int pass = 0; pass < 2; pass++)
+                        for (int pass = 0; pass < Passes; pass++)
                         {
-                            p.lineWidth = pass == 0 ? 7 : 3.4f;
-                            p.strokeColor = A(pass == 0 ? Under : r.Color,Alpha);
+                            p.lineWidth = pass < Passes-1 ? 7 : 3.4f;
+                            p.strokeColor = A(Of(pass,r.Color),Alpha);
+                            tip = r.At+new Vector2(r.Rx+14,-10)+Off(pass);
                             p.BeginPath();
                             p.MoveTo(tip+new Vector2(-7,7));
                             p.LineTo(tip);
@@ -314,16 +331,21 @@ namespace Drakepg
             if (hash != aimHash) { aimHash = hash; aim.MarkDirtyRepaint(); }
         }
 
+        // A mask's colour in its aim: full in the paper places, where it lies between a pale border and the lit floor.
+        static readonly long[] AimCard = { 0x1597d8, 0xee4a24, 0x7f4fd0, 0x4aa526, 0xeaa30c, 0x3aa7e8, 0x8d7c62, 0x14a585, 0xdd5226, 0x4c7fc8 };
+        static Color AimTint(int kind) => !PaperLook ? Design.Hex(AimCard[kind]) :
+            kind == Frost ? Design.Hex(0x2f78b8) : Color.Lerp(Design.Hex(Tints[kind]),InkBrown,.45f);
+
         void BuildAim()
         {
             var pv = preview;
             bool paper = PaperLook;
             int kind = pv.Kind;
-            var tint = kind == Frost ? Design.Hex(paper ? 0x2f78b8 : 0xbfe8ff) :
-                paper ? Color.Lerp(Design.Hex(Tints[kind]),InkBrown,.45f) : Design.Hex(Tints[kind]);
-            aim.Alpha = aimShown*(paper ? .9f : .8f);
+            var tint = AimTint(kind);
+            aim.Alpha = aimShown*(paper ? .9f : .96f);
             aim.Line = tint;
-            aim.Under = paper ? new Color(PaperCream.r,PaperCream.g,PaperCream.b,.85f) : new Color(.04f,.07f,.09f,.6f);
+            aim.Card = !paper;
+            aim.Under = paper ? new Color(PaperCream.r,PaperCream.g,PaperCream.b,.85f) : Design.Hex(0xfff6e6);
             aim.Path.Clear();
             aim.Rings.Clear();
             aim.FadeFrom = int.MaxValue;
@@ -341,12 +363,12 @@ namespace Drakepg
                 var m = pv.Marks[i];
                 bool chill = (m & CastPreview.Mark.Chill) != 0, bounce = (m & CastPreview.Mark.Bounce) != 0;
                 var ring = RingAt(e);
-                ring.Color = bounce ? (paper ? new Color(.35f,.3f,.26f) : new Color(.62f,.66f,.68f)) : tint;
+                ring.Color = bounce ? (paper ? new Color(.35f,.3f,.26f) : new Color(.50f,.52f,.55f)) : tint;
                 ring.Width = (m & CastPreview.Mark.Smash) != 0 ? 4.4f : 3.2f;
                 // The big block strikes everyone in sight: gold rings, a thick one where it fells.
                 if (pv.Big)
                 {
-                    ring.Color = Design.Hex(paper ? 0xc98a08 : 0xffd35a);
+                    ring.Color = Design.Hex(paper ? 0xc98a08 : 0xf5ac12);
                     if ((m & CastPreview.Mark.Kill) != 0) { ring.Width = 7; ring.Rx *= 1.12f; ring.Ry *= 1.12f; }
                 }
                 ring.Dots = chill ? Mathf.RoundToInt(pv.ChillSeconds) : 0;
@@ -371,7 +393,7 @@ namespace Drakepg
                 if (pv.Bolt[i] != pv.Stunned && !(shot && pv.ChillSeconds > 0)) ShowGhost(ghosts++,pv.Bolt[i],Glyph.Bolt,paper);
                 if (shot) continue;
                 var ring = RingAt(pv.Bolt[i]);
-                ring.Color = paper ? Color.Lerp(Design.Hex(Tints[Storm]),InkBrown,.35f) : Design.Hex(Tints[Storm]);
+                ring.Color = paper ? Color.Lerp(Design.Hex(Tints[Storm]),InkBrown,.35f) : AimTint(Storm);
                 ring.Width = 2.6f;
                 aim.Rings.Add(ring);
             }

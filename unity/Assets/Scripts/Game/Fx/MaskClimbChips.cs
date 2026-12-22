@@ -103,6 +103,7 @@ namespace Drakepg
             {
                 a.StatusKey = key;
                 a.Status.text = key%8 == 1 ? "NOW!" : key%8 == 3 ? "SMASH" : "";
+                Show(a.StatusCard,!paper && a.Status.text.Length > 0);
                 int n = 0;
                 c.ChargeAt = c.ArrowAt = -1;
                 void Put(Glyph g,int count,bool hot)
@@ -253,6 +254,22 @@ namespace Drakepg
                 p.lineJoin = LineJoin.Round;
                 const int N = 14;
                 Vector2 At(float t) => (1-t)*(1-t)*A+2*(1-t)*t*C+t*t*B;
+                if (!PaperLook)
+                {
+                    // In the paper places a red thread, pulled from the monster to the ring, with its shade on the floor under it.
+                    const int Fine = 28;
+                    for (int pass = 0; pass < 3; pass++)
+                    {
+                        p.strokeColor = pass == 0 ? new Color(.10f,.03f,.05f,.26f*Ink.a) : pass == 1 ? Ink : new Color(1,.62f,.50f,.75f*Ink.a);
+                        p.lineWidth = pass == 0 ? 3.2f : pass == 1 ? 2.1f : .7f;
+                        var off = pass == 0 ? new Vector2(1.5f,6) : pass == 1 ? Vector2.zero : new Vector2(0,-.5f);
+                        p.BeginPath();
+                        p.MoveTo(At(0)+off);
+                        for (int i = 1; i <= Fine; i++) p.LineTo(At(i/(float)Fine)+off);
+                        p.Stroke();
+                    }
+                    return;
+                }
                 var from = At(0);
                 for (int i = 1; i <= N; i++)
                 {
@@ -336,7 +353,7 @@ namespace Drakepg
             bool on = e != null && e.Visible && Run.State == Phase.Fighting && !e.Aimed && e.Target >= 0 && !Run.Broken(e.Target) &&
                 masks[e.Target] != null;
             aimed = on ? e.Target : -1;
-            if (!on) { aimU = 0; HideBrush(aimBrush); AimStrokeStep(null,null,0,default,0); return; }
+            if (!on) { aimU = 0; HideBrush(aimBrush); DropSight(ref aimSight); AimStrokeStep(null,null,0,default,0); return; }
             aimU = Mathf.Clamp01(e.Rushing ? e.Stride : e.Airborne ? Mathf.Max(0,e.SwingProgress)/Windup : 1-Mathf.Min(Windup,Run.LandsIn(e))/Windup);
             var m = masks[aimed];
             float d = MaskSide*Mathf.Lerp(1.42f,1.2f,aimU*aimU);
@@ -344,6 +361,19 @@ namespace Drakepg
             float beat = .5f+.5f*Mathf.Sin(maskClock*26);
             var ink = PaperLook ? Design.Hex(0xa8241a) : AimRed;
             int slot = SlotOf(aimed);
+            if (place != null && cuts != null)
+            {
+                // Cut out of red card (2026-12-22): its teeth close on the mask as the blow comes, and bite it as it lands. A
+                // charge's own way ends in it: orange in reach, gold at the perfect catch.
+                HideBrush(aimBrush);
+                int charge = e.Rushing || e.Pulling ? ChargeShown(e) : 0;
+                float round = MaskSide*Mathf.Lerp(.76f,.64f,aimU*aimU), pulse = charge >= 2 ? beat : late*beat;
+                SightAt(ref aimSight,m.At,round*(1+.035f*pulse),charge >= 3 ? 0xffc21a : charge == 2 ? 0xff8a2a : 0xd6331f,12,
+                    Mathf.Lerp(9,17,aimU)+3*pulse,Mathf.Lerp(2.7f,3.6f,aimU)+(charge >= 2 ? .8f : 0),view.MaskOrder(Mathf.Max(0,slot))+9,-maskClock*40);
+                AimStrokeStep(e,m,round*2,Design.Hex(0xc92a1c),charge > 0 ? 0 : .7f+.3f*aimU);
+                return;
+            }
+            DropSight(ref aimSight);
             // A charge's own line ends in its own ring round this mask (MaskClimbCharge.cs): the brush gives way to it as it
             // grows, so the mask carries one ring, not two (2026-12-21), and comes back as that mark fades.
             float give = 0;
@@ -387,6 +417,12 @@ namespace Drakepg
         /// <summary>The shot's own body flies off the plate, up and back the way it came, spinning, and fades.</summary>
         void Ricochet(Vector2 at,int kind,bool soul)
         {
+            if (place != null && cuts != null)
+            {
+                Vector2 u1 = Turn2(-hitOut,55), u2 = Turn2(-hitOut,-55);
+                PaperGlance(at,kind,soul,u1.y < u2.y ? u1 : u2);
+                return;
+            }
             var root = new GameObject("glance").transform;
             root.SetParent(World,false);
             long tint = soul ? 0xb89cff : ShotTint(kind);

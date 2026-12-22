@@ -18,6 +18,8 @@ namespace Drakepg
             Blue = PaperPiece.Fill(0), Red = PaperPiece.Fill(1), Violet = PaperPiece.Fill(2), Leaf = PaperPiece.Fill(3);
         /// <summary>The chain's one colour, wherever a chain shows.</summary>
         public static readonly Color Chain = Design.Hex(0xcf2f74);
+        /// <summary>The same for words and thin rings: lighter on the dark row.</summary>
+        public static Color ChainInk => ClimbSkin.Paper ? Chain : Design.Hex(0xff6fae);
         /// <summary>The row cards' colour: a warm gold with a brown rim.</summary>
         public static readonly Color Fill = Design.Hex(0xd9971c), Rim = Design.Hex(0x7a4a08);
 

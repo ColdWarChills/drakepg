@@ -112,6 +112,9 @@ namespace Drakepg
             }
         }
 
+        static readonly (float, float)[] WholeArrow = { (21, -28), (8, -28), (8, -72), (-8, -72), (-8, -28), (-21, -28) },
+            HalfArrow = { (21, -28), (8, -28), (8, -72), (0, -72) };
+
         void Draw(MeshGenerationContext ctx)
         {
             var p = ctx.painter2D;
@@ -122,14 +125,32 @@ namespace Drakepg
                 // The down arrow round its tip, turned to point the way asked.
                 var tip = Tip;
                 Vector2 At(float x, float y) => tip + (dir == Dir.Down ? new Vector2(x, y) : dir == Dir.Up ? new Vector2(x, -y) : new Vector2(y, x));
-                void Arrow()
+                void Path(Vector2 off, bool half = false)
                 {
                     p.BeginPath();
-                    p.MoveTo(At(0, 0));
-                    foreach (var (x, y) in new[] { (21f, -28f), (8f, -28f), (8f, -72f), (-8f, -72f), (-8f, -28f), (-21f, -28f) }) p.LineTo(At(x, y));
+                    p.MoveTo(At(0, 0) + off);
+                    foreach (var (x, y) in half ? HalfArrow : WholeArrow) p.LineTo(At(x, y) + off);
                     p.ClosePath();
                 }
-                Sticker(p, Arrow);
+                if (ClimbSkin.Paper) { Sticker(p, () => Path(default)); return; }
+                // In the paper places: gold card folded down its middle, with a pale border and its shade on what it points at.
+                var shade = new Vector2(3, 6);
+                p.strokeColor = p.fillColor = new Color(.05f, .02f, .06f, .30f);
+                p.lineWidth = 5;
+                Path(shade); p.Fill();
+                Path(shade); p.Stroke();
+                p.strokeColor = Design.Hex(0xfff6e6);
+                Path(default); p.Stroke();
+                p.fillColor = accent;
+                Path(default); p.Fill();
+                p.fillColor = new Color(.28f, .10f, 0, .24f);
+                Path(default, true); p.Fill();
+                p.strokeColor = new Color(1, 1, .9f, .7f);
+                p.lineWidth = 1.2f;
+                p.BeginPath();
+                p.MoveTo(At(0, -4));
+                p.LineTo(At(0, -70));
+                p.Stroke();
                 return;
             }
             // Mouse: a rounded body, the right button filled in the accent.

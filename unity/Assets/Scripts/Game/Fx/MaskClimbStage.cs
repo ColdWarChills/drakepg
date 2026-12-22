@@ -33,7 +33,11 @@ namespace Drakepg
             public Figure Fig;
             public VisualElement Meter, Life;
             public Label Status;
+            /// <summary>The strip of dark card under NOW! and SMASH (the paper places).</summary>
+            public ClimbStrip StatusCard;
             public Transform Shadow;
+            // Its own shape laid on the floor (MaskClimbPlace.cs).
+            public SpriteRenderer Shade;
             public float PreviousX, Hurt, Strike;
             public float LastHeight, LastVelocity;
             public int LastImpact;
@@ -63,7 +67,11 @@ namespace Drakepg
             // Armour (depth 2 and deeper): the Shell ward's two plates round the body while it holds (MaskClimbFour.cs).
             public Transform Armour;
             public SpriteRenderer[] ArmourParts;
+            /// <summary>In the paper places: two pleated shields of card.</summary>
+            public CutPiece[] Shields;
             public float ArmourPulse;
+            // The mask whose blow it took last (Crushed: none's), so it goes that mask's way (MaskClimbFalls.cs).
+            public int Struck = Crushed;
         }
         const float Ground = BlockStage.Ground;
         const float Zoom = 1280 / Edge, HeroX = 112;
@@ -144,10 +152,11 @@ namespace Drakepg
             var (first,group) = CastSounds(kind);
             Sfx.Play(first,1.06f-.07f*size);
             if (size>=2) Sfx.Play(group,1.1f-.08f*size);
-            if (size==3)
+            if (place != null && cuts != null) PaperCast(kind,size);
+            else if (size==3)
             {
                 var at = MaskAt(kind);
-                Fx.Shockwave(World,at.x,at.y,Tints[kind],1.3f,.85f);
+                RingAt(at.x,at.y,Tints[kind],1.3f,.85f);
                 MaskGhost(kind);
             }
             if (Run.CallsTeam(kind,size))
@@ -182,7 +191,7 @@ namespace Drakepg
                 }
             var lead = Run.Attacker;
             Show(sight,false);
-            if (!(lead?.Airborne==true && !lead.Aimed && lead.Flight<=1-lead.CrestStart)) HideBrush(sightBrush);
+            if (!(lead?.Airborne==true && !lead.Aimed && lead.Flight<=1-lead.CrestStart)) { HideBrush(sightBrush); DropSight(ref crestSight); }
             // Spread construction over the entrance while the back ranks are still offscreen.
             bool built=false;
             float arrival=Mathf.Clamp01(Run.Break/Entrance);
@@ -471,6 +480,8 @@ namespace Drakepg
             // which cost a frame of about 17 ms when the cards came up before the fen (2026-12-21).
             for (int floor = 1; floor <= Last; floor++)
             {
+                // A paper place has no room picture.
+                if (PlaceOf(t,floor) != null) continue;
                 var key = Art.Pick(Tower.FlightOf(SpireOf(t,floor)).Background);
                 if (key != null) Darken(Art.Get(key));
             }
@@ -507,6 +518,7 @@ namespace Drakepg
             // The cut-paper pieces of the shots and payoffs: from the baked pack, never painted mid-fight (a first Thorn
             // triple painted its pieces for 3 s).
             WarmPieces(SlotOf(Bow) >= 0);
+            WarmCuts();
             // The painted shots of the masks worn, and the places this climb still comes to.
             foreach (int k in Run.Worn) ShotArt(k);
             if (!PaperLook) PreloadPlaces(Run.Tier);
@@ -564,6 +576,11 @@ namespace Drakepg
             var made = new Actor { Fig=f, Meter=bar, Shadow=shadow, PreviousX=e.X,
                 Life=Ui.Rect(bar,2,2,88,PaperLook ? 6 : 4,Design.Hex(PaperLook ? 0xf3795e : 0xe8593c),PaperLook ? 3 : 1),
                 Status=Ui.Text(bar,46,-19,"",19,Cream,true,.5f,.5f,130,true,TextAnchor.MiddleCenter) };
+            made.StatusCard = new ClimbStrip(bar) { Slant = 5 };
+            Ui.Place(made.StatusCard,4,-32);
+            Ui.Size(made.StatusCard,86,26);
+            made.StatusCard.SendToBack();
+            Show(made.StatusCard,false);
             made.Chip = MakeChips(bar);
             PaperShadow(made);
             // Built with the monster, so its first frame on stage already wears it.
@@ -619,7 +636,7 @@ namespace Drakepg
                             a.LastStride=step;
                             a.Crouch.Speed+=2.1f;
                             var behind=At(e.X+46);
-                            Fx.Dust(World,behind.x,behind.y,2,view.DustOrder(behind.y));
+                            DustAt(behind.x,behind.y,2,view.DustOrder(behind.y));
                         }
                         hop=drive*8*Mathf.Abs(Mathf.Sin(Mathf.PI*phase));
                     }
@@ -634,13 +651,13 @@ namespace Drakepg
             {
                 a.Turn.Speed += Mathf.Clamp(e.Velocity*.58f,175,680);
                 a.Weight.Speed += Mathf.Min(270,e.Velocity*.24f);
-                if (e.Velocity>900) Fx.SpeedLines(World,here.x,feet-e.Height,view.Out(e.X,spot).x>=0 ? 1 : -1,0xffddb4);
+                if (e.Velocity>900) RushAt(here.x,feet-e.Height,view.Out(e.X,spot).x>=0 ? 1 : -1,0xffddb4);
             }
             if (a.LastHeight>0 && e.Height<=0)
             {
                 a.Turn.Speed -= Mathf.Min(420,Mathf.Abs(e.Lift)*.7f+125);
                 a.Weight.Speed -= 180;
-                Fx.Dust(World,here.x,feet,3);
+                DustAt(here.x,feet,3);
             }
             a.LastImpact=e.Impact;
             a.LastHeight=e.Height;
@@ -652,6 +669,7 @@ namespace Drakepg
             var stand = At(x);
             f.SetFeet(stand.x,stand.y);
             f.Order = view.FigureOrder(stand.y,e.Id);
+            StandCard(a,stand);
             int face = view.Facing(x,spot);
             if (a.Facing!=face) { a.Facing=face; f.SetFacing(face); }
             TraceEdge(f);
@@ -689,8 +707,11 @@ namespace Drakepg
                 float radius = e.Boss ? 106 : 75;
                 float scale = radius/75 + Mathf.Abs(e.Flight-.5f)*.65f;
                 var ring = PaperLook ? (e.AtCrest ? Design.Hex(0xc07a08) : Tone.Ink) : e.AtCrest ? Brass : Cream;
-                PlaceBrush(sightBrush,new Vector2(here.x,feet-e.Apex-f.TopY*.5f),150*scale/view.Zoom,ring,e.AtCrest ? 1 : .55f,
-                    e.AtCrest ? 1 : 0,f.Order+12,maskClock*30);
+                var over = new Vector2(here.x,feet-e.Apex-f.TopY*.5f);
+                // In the paper places a sight of card: four long teeth, pale while it rises, gold and heavy at the crest.
+                if (place != null && cuts != null)
+                    SightAt(ref crestSight,over,75*scale/view.Zoom,e.AtCrest ? 0xffc21a : 0x8b93a8,4,e.AtCrest ? 34 : 24,e.AtCrest ? 5 : 3,f.Order+12,45+maskClock*30);
+                else PlaceBrush(sightBrush,over,150*scale/view.Zoom,ring,e.AtCrest ? 1 : .55f,e.AtCrest ? 1 : 0,f.Order+12,maskClock*30);
             }
             // The bar stands over the monster's own spot, not its lunge or its blow, so it never swings over a neighbour's;
             // StackBars lifts it clear of any other (and places the bar).
@@ -774,7 +795,7 @@ namespace Drakepg
             {
                 case Effect.Launch:
                     if(a!=null) a.Turn.Speed+=e.LaunchSpeed*.53f;
-                    Fx.Shockwave(World,x,hitFloor-10,0x8ae5de,1.3f,.33f);
+                    RingAt(x,hitFloor-10,0x8ae5de,1.3f,.33f);
                     Sfx.Play("whoosh");
                     break;
                 case Effect.Reverse:
@@ -783,9 +804,10 @@ namespace Drakepg
                     bool perfect=amount==1;
                     perfectChain=perfect;
                     FlashWhite(a,perfect ? .1f : .085f);
-                    Fx.Shockwave(World,x,y,perfect ? 0xffe08a : 0xffd179,perfect ? 1.9f : 1.55f,1.25f);
-                    Fx.HitSparks(World,x,y,false,true);
-                    Fx.Dust(World,x,hitFloor,4);
+                    if (a!=null) a.Struck=Crushed;
+                    RingAt(x,y,perfect ? 0xffe08a : 0xffd179,perfect ? 1.9f : 1.55f,1.25f);
+                    SparkAt(x,y,false,true);
+                    DustAt(x,hitFloor,4);
                     Shed(x,y,perfect ? 14 : 10,640,760);
                     KickAlong(perfect ? 11 : 9,perfect ? -4 : -3);
                     Sfx.Play("thud",.85f);
@@ -807,8 +829,8 @@ namespace Drakepg
                     BreakFx(amount);
                     break;
                 case Effect.Blast:
-                    Fx.Explosion(World,x,y,new long[] {0xff7538,0xffb345,0xffef99});
-                    Fx.Shockwave(World,x,y,0xffb152,1.3f,.95f);
+                    BoomAt(x,y,new long[] {0xff7538,0xffb345,0xffef99});
+                    RingAt(x,y,0xffb152,1.3f,.95f);
                     Shed(x,y,8,260,620,Embers);
                     KickAlong(4,1);
                     Sfx.Play("explode",1.1f);
@@ -823,12 +845,13 @@ namespace Drakepg
                     a.Meter.RemoveFromHierarchy();
                     // A kill lands hard, but a burn that finishes one off on its own does not stop the fight.
                     Shed(x,hitFloor-a.Fig.TopY*.45f,e.Raised!=null ? 5 : 8,300,640,e.Raised!=null ? Souls : null);
-                    Fx.Dust(World,x,hitFloor,3);
+                    DustAt(x,hitFloor,3);
                     DropEdge(a.Fig);
                     // A cursed kill gives its soul to the Necromancer mask, which shoots it.
                     if (e.Raised!=null) SoulToMask(x,hitFloor-a.Fig.TopY*.5f);
                     var fell=FeetOf(e);
-                    Knockout(a,e.Id,hitOut,fell.y,view.FigureOrder(fell.y,e.Id)-100);
+                    if (place!=null && cuts!=null) PaperEnd(a,hitOut,fell.y,view.FigureOrder(fell.y,e.Id)-100,a.Struck);
+                    else Knockout(a,e.Id,hitOut,fell.y,view.FigureOrder(fell.y,e.Id)-100);
                     break;
                 default:
                 {
@@ -838,6 +861,7 @@ namespace Drakepg
                     if (a!=null)
                     {
                         a.Burned=burn;
+                        a.Struck=burn ? Fire : bump ? Crushed : ally ? Dead : kind;
                         if (!burn)
                         {
                             a.Hurt=1;
@@ -859,10 +883,14 @@ namespace Drakepg
                         // The camera is knocked along the blow, harder for bigger groups.
                         float push=ally ? 1.5f : bump ? 4 : size>=3 ? 9 : size==2 ? 5 : 2.5f;
                         KickAlong(push,ally ? 0 : bump ? 1 : -push/3);
-                        if (bump) Fx.Stab(World,x,y,1,e.Cursed ? 0xb7a6ff : 0xffd69b);
-                        else Fx.HitSparks(World,x,y,e.Cursed,first && size>=2);
-                        if (e.Burn>0 && !bump) Fx.ElementBurst(World,x,y,"fire",.38f);
-                        if (bump) Fx.Shockwave(World,x,y,0xffdf8d,1.15f,.78f);
+                        if (bump) StabAt(x,y,1,e.Cursed ? 0xb7a6ff : 0xffd69b);
+                        else if (place==null || cuts==null) SparkAt(x,y,e.Cursed,first && size>=2);
+                        // On the paper floor the first one struck gets the mask's own mark (a pair's and a triple's is the
+                        // payoff), the ones it passes through a small one.
+                        else if (first && size<=1) PaperBlow(kind,x,y,1);
+                        else if (!first) Raise(PaperShape.Star,x,y,ally ? 40 : 58,Ream(ally ? Dead : kind),.24f,Fx.OrderFx+2,turn:Random.Range(0,45f),thick:2.2f);
+                        if (e.Burn>0 && !bump) ElementAt(x,y,"fire",.38f);
+                        if (bump) RingAt(x,y,0xffdf8d,1.15f,.78f);
                         if (first && size==3) Shed(x,y,5,380,520,BitsOf(kind));
                         Sfx.Play("hit",ally ? 1.15f : 1+.09f*(size-1));
                         if (first && size==3) Sfx.Play("crit",.95f);
@@ -959,7 +987,7 @@ namespace Drakepg
             Show(free.Text,true);
         }
 
-        static void Knockout(Actor a,int id,Vector2 away,float floor,int order)
+        void Knockout(Actor a,int id,Vector2 away,float floor,int order)
         {
             var f=a.Fig;
             if (a.Shadow!=null) a.Shadow.gameObject.SetActive(false);
@@ -995,7 +1023,12 @@ namespace Drakepg
                 f.ArtRoot.localRotation=Quaternion.Euler(0,0,turn);
                 f.transform.localScale=new Vector3(facing*scale*shrink,scale*shrink,1);
                 f.SetAlpha(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.12f,1,u)));
-            }, Ease.Linear).OnComplete(()=> { if (f!=null) Object.Destroy(f.gameObject); });
+                StandCard(a,new Vector2(start.x+away.x*vx*t,floor+drift));
+            }, Ease.Linear).OnComplete(()=>
+            {
+                if (f!=null) Object.Destroy(f.gameObject);
+                if (a.Shade!=null) Object.Destroy(a.Shade.gameObject);
+            });
         }
     }
 }

@@ -53,8 +53,10 @@ namespace Drakepg.EditorTools
             importer.filterMode = background ? FilterMode.Bilinear : FilterMode.Trilinear;
             importer.alphaIsTransparency = true;
             importer.maxTextureSize = key.StartsWith("icon_") ? 256 : key.StartsWith("wpn_") ? 512 : 4096;
-            importer.textureCompression = TextureImporterCompression.Compressed;
-            importer.crunchedCompression = true;
+            // A block's soft light steps in crunched DXT, and it is on the screen all the time: BC7, uncrunched.
+            var smooth = key.StartsWith("ui_block_");
+            importer.textureCompression = smooth ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Compressed;
+            importer.crunchedCompression = !smooth;
             importer.compressionQuality = Quality;
             importer.ClearPlatformTextureSettings("WebGL");
             importer.ClearPlatformTextureSettings("Standalone");

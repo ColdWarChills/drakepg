@@ -333,7 +333,6 @@ namespace Drakepg
             // The floor's title: on paper no stripe, the words in ink on the paper itself.
             if (stampBand != null)
             {
-                stampBand.style.backgroundColor = Design.Hex(0x04060b,.6f);
                 stampBand.style.visibility = on ? Visibility.Hidden : Visibility.Visible;
             }
             if (stampShade != null) stampShade.style.color = on ? new Color(tone.Dark.r,tone.Dark.g,tone.Dark.b,.22f) : Design.Hex(0x000000,.62f);
@@ -374,7 +373,8 @@ namespace Drakepg
         void PaperShadow(Actor a)
         {
             var r = a?.Shadow != null ? a.Shadow.GetComponent<SpriteRenderer>() : null;
-            if (r != null) r.color = PaperLook ? new Color(Tone.Ink.r,Tone.Ink.g,Tone.Ink.b,.45f) : new Color(0,0,0,.72f);
+            // On the paper floor its own shape is its shadow (StandCard): only a thin dark line is left right under its feet.
+            if (r != null) r.color = PaperLook ? new Color(Tone.Ink.r,Tone.Ink.g,Tone.Ink.b,.45f) : new Color(.10f,.04f,.10f,place != null ? .34f : .72f);
         }
 
         // --- A fresh sheet: the start, a switched view, a new floor ---

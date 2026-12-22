@@ -79,14 +79,14 @@ namespace Drakepg
             // The corner beside the row: the chain's count, then the run's row cards.
             corner = Ui.Rect(tray, 985, 26, 290, 150, Color.clear);
             corner.pickingMode = PickingMode.Ignore;
-            countTimes = Ui.Text(corner, 58, 50, "", 54, RowCardArt.Chain, true, .5f, .5f);
+            countTimes = Ui.Text(corner, 58, 50, "", 54, RowCardArt.ChainInk, true, .5f, .5f);
             Fonts.Heavy(countTimes);
             countTimes.usageHints = UsageHints.DynamicTransform;
-            countWord = Ui.Text(corner, 58, 96, "", 15, RowCardArt.Chain, true, .5f, .5f);
+            countWord = Ui.Text(corner, 58, 96, "", 15, RowCardArt.ChainInk, true, .5f, .5f);
             countWord.style.letterSpacing = 1.5f;
             cardRow = Ui.Rect(corner, 116, 0, 170, 150, Color.clear);
             cardRow.pickingMode = PickingMode.Ignore;
-            linkWord = Ui.Text(tray, 0, 0, "", 40, RowCardArt.Chain, true, .5f, .5f);
+            linkWord = Ui.Text(tray, 0, 0, "", 40, RowCardArt.ChainInk, true, .5f, .5f);
             Fonts.Heavy(linkWord);
             linkWord.style.unityTextOutlineWidth = .3f;
             linkWord.style.unityTextOutlineColor = PaperCream;
@@ -170,7 +170,7 @@ namespace Drakepg
 
         static void Mark(ClimbBox ring, VisualElement tag, float left, float right, float top, float alpha, float beat)
         {
-            var c = RowCardArt.Chain;
+            var c = RowCardArt.ChainInk;
             ring.style.display = DisplayStyle.Flex;
             Ui.Place(ring, left - 7, top - 7);
             Ui.Size(ring, right - left + 14, 128);
@@ -210,7 +210,7 @@ namespace Drakepg
                 ring.style.display = DisplayStyle.Flex;
                 Ui.Place(ring, l - 4, t - 4);
                 Ui.Size(ring, r - l + 8, 122);
-                ring.Set(Color.clear, RowCardArt.Chain, 3);
+                ring.Set(Color.clear, RowCardArt.ChainInk, 3);
             }
             for (; thin < keepRing.Length; thin++) keepRing[thin].style.display = DisplayStyle.None;
             // What a click under the pointer would chain.
@@ -336,7 +336,7 @@ namespace Drakepg
                     Sfx.Once("stamp", 1.3f - .06f * Mathf.Min(amount, 6));
                     var c = MaskAt(castKind);
                     int big = Mathf.Min(amount, 6);
-                    Fx.Shockwave(World, c.x, c.y, 0xff5c9e, 1.2f + .3f * big, .8f + .15f * big);
+                    RingAt(c.x, c.y, 0xff5c9e, 1.2f + .3f * big, .8f + .15f * big);
                     KickAlong(2 + 1.5f * big, -big);
                     for (int i = 0; i < 4 + 3 * big; i++)
                     {
@@ -352,7 +352,7 @@ namespace Drakepg
                     castAt = foe;
                     FireMask(amount, 3, CastTarget());
                     var at = MaskAt(amount);
-                    Fx.Shockwave(World, at.x, at.y, Tints[amount], .8f, .5f);
+                    RingAt(at.x, at.y, Tints[amount], .8f, .5f);
                     answered++;
                     Sfx.Play(CastSounds(amount).Item1, 1.06f + .14f * Mathf.Min(answered, 3));
                     break;
@@ -370,7 +370,7 @@ namespace Drakepg
                     break;
                 case Effect.Domino:
                     Pulse(RowCard.Domino, 0xff5c9e, castKind);
-                    Fx.Shockwave(World, view.Centre.x, view.Centre.y, 0xff5c9e, 3.4f, .8f);
+                    RingAt(view.Centre.x, view.Centre.y, 0xff5c9e, 3.4f, .8f);
                     Sfx.Once("quake", 1.3f);
                     break;
                 case Effect.Gold:
@@ -394,7 +394,7 @@ namespace Drakepg
         void Pulse(RowCard card, long color, int kind)
         {
             var at = MaskAt(kind);
-            Fx.Shockwave(World, at.x, at.y, color, 1.1f, .7f);
+            RingAt(at.x, at.y, color, 1.1f, .7f);
             foreach (var s in signs)
                 if (s.card == card)
                 {
@@ -431,8 +431,8 @@ namespace Drakepg
                 Fonts.Title(name);
                 name.style.unityTextOutlineWidth = .28f;
                 name.style.unityTextOutlineColor = PaperLook ? PaperCream : Color.black;
-                new ClimbBox(bossBar, 0, 24, 560, 22, 8).Set(new Color(PaperCream.r, PaperCream.g, PaperCream.b, .92f), Tone.Ink, 2.5f);
-                bossFill = Ui.Rect(bossBar, 4, 28, 552, 14, Design.Hex(0xc8322a), 5);
+                new ClimbBox(bossBar, 0, 24, 560, 22, PaperLook ? 8 : 3).Set(PaperLook ? new Color(PaperCream.r, PaperCream.g, PaperCream.b, .92f) : Design.Hex(0x261d2f, .95f), PaperLook ? Tone.Ink : new Color(1, .90f, .74f, .62f), PaperLook ? 2.5f : 1.2f);
+                bossFill = Ui.Rect(bossBar, 4, 28, 552, 14, Design.Hex(0xc8322a), PaperLook ? 5 : 1);
                 // The Stormcoil calls at two thirds and one third.
                 if (Run.Move == BossMove.Call)
                     foreach (float x in new[] { 1 / 3f, 2 / 3f }) Ui.Rect(bossBar, 4 + 552 * x - 1, 26, 3, 18, Tone.Ink);
