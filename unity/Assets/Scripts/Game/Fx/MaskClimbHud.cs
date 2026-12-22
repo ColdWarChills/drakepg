@@ -155,9 +155,9 @@ namespace Drakepg
             return c;
         }
 
-        VisualElement Button(VisualElement parent, float x, float y, string text, Action action, float w = 200, float h = 56, float size = 22)
+        VisualElement Button(VisualElement parent, float x, float y, string text, Action action, float w = 200, float h = 56, float size = 22, bool main = true)
         {
-            return PaperUi.Button(parent, x, y, text, action, w, h, size, Tone.Accent, Tone.Ink);
+            return PaperUi.Button(parent, x, y, text, action, w, h, size, Tone.Accent, Tone.Ink, main || PaperLook);
         }
 
         /// <summary>An upgrade card in the look: cream, rimmed in the mask's colour.</summary>

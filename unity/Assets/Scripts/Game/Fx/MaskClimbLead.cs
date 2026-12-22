@@ -315,7 +315,7 @@ namespace Drakepg
                     if (n < 2 || Run.ColdAt(i, n) == 0) continue;
                     var (l, r, t) = PieceAt(i, n);
                     var tag = leadTags[used];
-                    leadTagWords[used++].text = Times(1 + ColdStep * Run.ColdAt(i, n));
+                    leadTagWords[used++].text = Times(Mathf.Round(10 * (1 + ColdStep * Run.ColdAt(i, n))) * .1f);
                     Show(tag, true);
                     tag.style.opacity = 1;
                     tag.style.translate = new Translate((l + r) * .5f - 25, t + 103);

@@ -719,9 +719,9 @@ namespace Drakepg
             overlay.Clear();
             Title(overlay,640,206,"Climb paused",44,Word(Cream));
             Button(overlay,640,309,"Resume",Resume,310).name = "pause-resume";
-            Button(overlay,640,383,"Settings",OpenSettings,310).name = "pause-settings";
-            Button(overlay,640,457,"Give up",AskGiveUp,310).name = "pause-give-up";
-            Button(overlay,640,531,"Title",TitleScreen,310).name = "pause-title";
+            Button(overlay,640,383,"Settings",OpenSettings,310,main:false).name = "pause-settings";
+            Button(overlay,640,457,"Give up",AskGiveUp,310,main:false).name = "pause-give-up";
+            Button(overlay,640,531,"Title",TitleScreen,310,main:false).name = "pause-title";
         }
 
         public void OpenSettings()
@@ -740,7 +740,7 @@ namespace Drakepg
             Title(overlay,640,236,"Give up this climb?",44,Word(Cream));
             int ink = ClimbStore.LossInk(Run);
             Ui.Text(overlay,640,296,ink > 0 ? $"It ends as lost and pays what a loss pays: +{ink} ink." : "It ends as lost.",22,Word(Muted),false,.5f,.5f);
-            Button(overlay,640,383,"Give up",GiveUp,310).name = "pause-give-up-yes";
+            Button(overlay,640,383,"Give up",GiveUp,310,main:false).name = "pause-give-up-yes";
             Button(overlay,640,457,"Keep climbing",PauseButtons,310).name = "pause-give-up-no";
         }
 
@@ -868,17 +868,17 @@ namespace Drakepg
                     // One big way on; the others small beside it.
                     if (won) Button(overlay,640,656,"Climb on",ClimbOn,320,68,30); else Button(overlay,640,656,"Climb again",Restart,320,68,30);
                     MainAction(won ? ClimbOn : Restart);
-                    var small = Button(overlay,352,656,"Masks",MasksScreen,150,48,19);
-                    Button(overlay,928,656,"Title",TitleScreen,150,48,19);
+                    var small = Button(overlay,352,656,"Masks",MasksScreen,150,48,19,false);
+                    Button(overlay,928,656,"Title",TitleScreen,150,48,19,false);
                     if (won) return;
                     if (ClimbStore.Progress.Cheapest().Price > 0) BuyMark(small,150);
                     BuyAndClimb(1096,588);
                     return;
                 }
-                // Three buttons of one size; a mark on Masks when the ink buys something now.
+                // Three buttons of one size, the way on in colour; a mark on Masks when the ink buys something now.
                 Button(overlay,390,656,"Climb again",Restart,230,60,24);
-                var masksButton = Button(overlay,640,656,"Masks",MasksScreen,230,60,24);
-                Button(overlay,890,656,"Title",TitleScreen,230,60,24);
+                var masksButton = Button(overlay,640,656,"Masks",MasksScreen,230,60,24,false);
+                Button(overlay,890,656,"Title",TitleScreen,230,60,24,false);
                 if (Run.Tier > 0 && ClimbStore.Progress.Cheapest().Price > 0) BuyMark(masksButton,230);
             }
         }

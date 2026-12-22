@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-22_1341_the-painted-look",
+  "at": "2026-12-22T13:41:20",
+  "job": "progression and the PC look",
+  "kind": "visuals",
+  "title": "The painted look",
+  "line": "Every place, mask, monster and block is painted now, with dark thin panels instead of thick outlines and stickers. Keys 1 to 9 cast the row. F5 in the editor brings the paper look back.\n\nMy look: it reads as a PC game. The flat icons on the row cards are what still leans mobile.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-22_1341_the-painted-look/today.jpg",
+      "label": "Before"
+    },
+    {
+      "src": "2026-12-22_1341_the-painted-look/now.jpg",
+      "label": "Now"
+    },
+    {
+      "src": "2026-12-22_1341_the-painted-look/won.jpg",
+      "label": "A climb won, and its boss"
+    }
+  ]
+}

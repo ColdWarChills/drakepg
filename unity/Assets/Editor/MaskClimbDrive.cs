@@ -293,7 +293,7 @@ namespace Drakepg.EditorTools
             var before=RenderTexture.active;
             Graphics.Blit(tex,rt,scale,(Vector2.one-scale)*.5f);
             RenderTexture.active=rt;
-            buffer.ReadPixels(new Rect(0,0,1920,1080),0,0);
+            buffer.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
             RenderTexture.active=before;
             Object.Destroy(tex);
             return buffer.EncodeToJPG(94);

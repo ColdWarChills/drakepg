@@ -1,0 +1,15 @@
+{
+  "id": "2026-12-22_1338_every-monster-repainted",
+  "at": "2026-12-22T13:38:14",
+  "job": "progression and the PC look",
+  "kind": "visuals",
+  "title": "Every monster repainted",
+  "line": "All 25, from their old pictures, so each is still itself. Old beside new.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-22_1338_every-monster-repainted/mons.jpg",
+      "label": "Old beside new"
+    }
+  ]
+}
