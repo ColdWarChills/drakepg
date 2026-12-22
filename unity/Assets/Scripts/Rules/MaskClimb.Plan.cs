@@ -110,6 +110,12 @@ namespace Drakepg.Rules
                 var forced = Setup.Twists;
                 twists[1] = forced != null && forced.Length > 3 ? forced[3] : drawn;
             }
+            // "Hard floors" (a deep round's rule, "hard doors" while there were doors): floors 2 to 4 have the three hard ones.
+            if (Merged && Setup.Run && Setup.Twists == null && Depth >= CurseDepth(ClimbCurse.HardDoors))
+            {
+                var hard = new List<ClimbTwist>(HardTwists);
+                for (int f = 2; f <= Last; f++) { int at = extra.Next(hard.Count); twists[f] = hard[at]; hard.RemoveAt(at); }
+            }
             // A first climb's floor 2 keeps one new thing (a piece at its mask's best size), so no twist there.
             if (Lesson) twists[2] = ClimbTwist.None;
             // Slow hands starves a newcomer of the one thing there is to do: never in a run's first climb.

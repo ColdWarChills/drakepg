@@ -324,6 +324,13 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void ADeepRoundHasOnlyTheHardestFloors([Values(1, 2, 3, 4)] int seed)
+        {
+            var c = new MaskClimb(seed, new ClimbSetup { Tier = 2, Worn = new[] { Storm, Fire, Dead }, Run = true, Depth = CurseDepth(ClimbCurse.HardDoors) });
+            CollectionAssert.AreEquivalent(new[] { ClimbTwist.SlowHands, ClimbTwist.TwinLeaders, ClimbTwist.RearGuard }, new[] { c.TwistOf(2), c.TwistOf(3), c.TwistOf(4) });
+        }
+
+        [Test]
         public void FourCardsToChooseFromWithEachStepBoughtAndStillOneTaken([Values(0, 1, 2, 3)] int steps)
         {
             var hero = new int[ClimbGrowth.Things];

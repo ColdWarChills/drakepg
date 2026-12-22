@@ -133,13 +133,13 @@ namespace Drakepg.Rules
         public static string FusedName(int a, int b) => FusedRank[a] >= FusedRank[b] ? FusedAs[b] + " " + FusedInto[a] : FusedAs[a] + " " + FusedInto[b];
 
         /// <summary>A curse in two words, beside the row.</summary>
-        public static readonly string[] CurseNames = { "Frozen blocks", "Hidden next", "Hard doors", "Short row" };
+        public static readonly string[] CurseNames = { "Frozen blocks", "Hidden next", "Hard floors", "Short row" };
         /// <summary>What a curse does to the row, in one line (MaskClimb.Finds.cs).</summary>
         public static string CurseWords(ClimbCurse c) => c switch
         {
             ClimbCurse.Frozen => "Every sixth block falls frozen",
             ClimbCurse.Blind => "The next block is hidden",
-            ClimbCurse.HardDoors => "Only hard doors",
+            ClimbCurse.HardDoors => "Only the hardest floors",
             _ => $"The row holds {MaskClimb.ShortSlots} blocks"
         };
         /// <summary>The curse a depth brings (null: none of its own).</summary>
