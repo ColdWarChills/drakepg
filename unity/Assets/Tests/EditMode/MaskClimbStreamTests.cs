@@ -154,6 +154,8 @@ namespace Drakepg.Tests
         [Test]
         public void AWoundUpSwingWithNoWardLandsOnce()
         {
+            // One swing alone: a small one may bump a mask in the same moment (climb 2, seed 3).
+            Crowd.Off();
             foreach (int seed in new[] { 3, 6, 9 })
             {
                 var c = Climb(seed, null, 2);
