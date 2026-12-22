@@ -15,10 +15,12 @@ namespace Drakepg.Rules
             public bool[] Rush;
             // Armoured monsters (depth 2 and deeper).
             public bool[] Armor;
+            // A small one's place in its pack, -1 for the others (MaskClimb.Crowd.cs); null on a floor without packs.
+            public int[] File;
         }
         // Rear guard: the line is driven on from behind and walks faster.
         const float RearPace = 1.25f, RearLine = 1.2f;
-        const byte Plain = 0, Heavy = 1, Chief = 2, Second = 3, Rear = 4, Runner = 5, Pupil = 6;
+        const byte Plain = 0, Heavy = 1, Chief = 2, Second = 3, Rear = 4, Runner = 5, Pupil = 6, Small = 7;
 
         // A first climb (Setup.Lessons). Floor 1 is three small waves, each with one thing to learn: one weak monster
         // that any click kills (click a block), two that a joined piece clears in one go (a piece is stronger), then a
@@ -26,20 +28,22 @@ namespace Drakepg.Rules
         // hit softly; the next wave comes when the one in front is all down. Floor 2 has no twist and no charger.
         public bool Lesson => Setup != null && Setup.Lessons && Setup.Tier == 1 && Depth == 1;
         bool LessonFloor => Lesson && Floor == 1;
-        const float LessonPace = .6f, LessonFront = 1150;
+        const float LessonPace = 1.15f, LessonFront = 1150;
         const int LessonHit = 4, PupilHp = 16;
 
         // Setup climbs never rest between waves. When the wave in front is down to its last monster, the next one's
         // monsters set off one after another from beyond the right edge (MaskClimb.Stream.cs), each at its own one speed all
         // the way to where it stops; over the last EaseIn px it eases to a stop (never slower than EaseFloor of its pace).
         // 2026-12-21: was a march at 3x, then 2.8x to a queue, then a plain walk ("they sprint, then they stop").
-        const float EnterFrom = Edge + 130;
+        // 2026-12-22: everything comes out of a far gate and walks the dark stretch first (March, MaskClimb.Crowd.cs).
+        float EnterFrom => Edge + 130 + (LessonFloor ? LessonMarch : March);
         const float EaseIn = 75, EaseFloor = .22f;
         static float Ease(float gap) => Math.Max(EaseFloor, Math.Min(1, gap / EaseIn));
         // Tests and bots: the quicker draw when the row runs low (2 blocks or fewer).
         internal static bool Refill = true;
-        // Monsters' health in setup climbs, on top of HpScale: the walk-in gives free hits, so they come a little tougher.
-        internal static float Tougher = 1.3f;
+        // Monsters' health in setup climbs, on top of HpScale: the walk-in gives free hits, so they come a little tougher
+        // (1.3 before the crowd, which takes some of the casts).
+        internal static float Tougher = 1.1f;
         int lined;
 
         FloorPlan[] plans;
@@ -163,27 +167,40 @@ namespace Drakepg.Rules
             var draw = new Random(unchecked(Seed * 31337 + f * 977 + (int)twist));
             plans[f - 1] = PlanFloor(f, twist, draw);
             ArmourFloor(plans[f - 1], draw, ArmouredPerWave(Depth));
+            AddPacks(plans[f - 1], f, twist);
         }
 
         void LineUpPlanned(int wave)
         {
             var p = plans[Floor - 1];
             lined = wave;
+            BeatOf(p, wave);
             bool rush = p.Rush[wave - 1];
-            // Only climb 1's opening wave stands waiting (in a line in sight); every other walks in from beyond the edge.
-            bool march = Floor > 1 || wave > 1;
-            float front = rush ? RushFrom : LessonFloor ? LessonFront : 590;
+            // Only a first climb's very first monster stands waiting; everyone else walks in from the gate.
+            bool march = !LessonFloor || wave > 1;
+            float front = LessonFront;
             float gap = CurrentTwist == ClimbTwist.Swarm ? 150 : 174;
             int lead = Pack.Count;
-            for (; spawned < p.Start[wave]; front += gap)
+            Foe first = null;
+            for (; spawned < p.Start[wave];)
             {
-                SpawnPlanned(march ? EnterFrom : front);
+                int file = p.File != null ? p.File[spawned] : -1;
+                // A pack sets off together, its rows one behind the other; the next monster stands clear of its last row.
+                float back = file > 0 ? file / Abreast * RowGap + file % Abreast * FileGap : 0;
+                SpawnPlanned((march ? EnterFrom : front) + back);
                 var e = Pack[Pack.Count - 1];
                 if (march) e.Enter = 1;
                 e.Rushing = rush && Pack.Count - 1 == lead;
-                // One after another, the first at once.
-                PlanSetOff(e, Pack.Count - 1 == lead);
+                if (file > 0) { e.Side = first.Side; e.Speed = first.Speed; e.Delay = first.Delay; }
+                else
+                {
+                    // One after another, the first at once.
+                    PlanSetOff(e, Pack.Count - 1 == lead);
+                    first = e;
+                }
+                if (file < 0 || spawned >= p.Start[wave] || p.File[spawned] <= 0) front += gap;
             }
+            if (march && wave == 1) OpenOnTheMarch(lead);
         }
 
         // The rest of a setup climb's Step: the next wave sets off early, the wave count moves on when the front wave
@@ -192,7 +209,7 @@ namespace Drakepg.Rules
         {
             var p = plans[Floor - 1];
             // A first climb's floor 1: the next wave sets off only when the one in front is all down.
-            if (lined < Waves && Ahead(p.Start[lined]) <= (LessonFloor ? 0 : NextWaveAt)) LineUpPlanned(lined + 1);
+            if (lined < Waves && (LessonFloor ? Ahead(p.Start[lined]) == 0 : Weight(p.Start[lined]) <= NextWaveAt)) LineUpPlanned(lined + 1);
             while (Wave < lined && Ahead(p.Start[Wave]) == 0) Wave++;
             if (Pack.Count > 0) return;
             Shots.Clear();
@@ -214,18 +231,20 @@ namespace Drakepg.Rules
             var p = plans[Floor - 1];
             int t = Setup.Tier - 1;
             byte role = p.Role[spawned];
-            bool boss = role == Chief, elite = role == Second, heavy = role == Heavy, rear = role == Rear, runner = role == Runner;
+            bool boss = role == Chief, elite = role == Second, heavy = role == Heavy, rear = role == Rear, runner = role == Runner, small = role == Small;
             float scale = (Eased ? EaseHp[Floor - 1] : 1) * Tougher * HpScale[t] * ClimbGrowth.DepthHealth(Depth) * RunTough * (CurrentTwist == ClimbTwist.Swarm ? 2f / 3 : CurrentTwist == ClimbTwist.RearGuard && !rear ? RearLine : 1);
             int hp = boss ? (int)(BossHp[t] * Tougher * ClimbGrowth.DepthHealth(Depth) * RunTough * (Eased ? EaseBossHp : 1)) : (int)((36 + Floor * 21) * (heavy ? 3 : rear ? 4.5f : elite ? 5 : runner ? 1.35f : 1) * scale);
+            if (small) hp = SmallHp;
             if (Floor == 2 && spawned == 0 && heavy) hp = (int)(360 * scale);
             // The lesson's first monster falls to any one block.
             if (role == Pupil) hp = PupilHp;
-            float mass = boss ? 2.4f : elite ? 1.9f : rear ? 1.6f : heavy ? 1.38f : runner ? 1.1f : 1f;
+            float mass = boss ? 2.4f : elite ? 1.9f : rear ? 1.6f : heavy ? 1.38f : runner ? 1.1f : small ? .5f : 1f;
             // One speed for its whole walk (MaskClimb.Stream.cs); the same one draw from the plan's stream as before.
-            float speed = WalkSpeed(mass, runner, extra.Next(35));
+            // A pack is one more step quicker and takes no draw: every other monster keeps the speed it had.
+            float speed = small ? WalkSpeed(1, false, 17) * SmallPace : WalkSpeed(mass, runner, extra.Next(35));
             Pack.Add(new Foe { Id = spawned, Source = p.Source[spawned], Boss = boss, Elite = elite, X = x, Full = hp, Hp = hp,
                 Speed = speed, Mass = mass, Haste = boss ? BossRate : WindOf(),
-                Armored = p.Armor != null && p.Armor[spawned], Side = NextSide() });
+                Armored = p.Armor != null && p.Armor[spawned], Side = NextSide(), Small = small, File = small ? p.File[spawned] : 0 });
             spawned++;
         }
 

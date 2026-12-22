@@ -19,6 +19,8 @@ float4 _PaperWaveOf[PAPER_WAVES];    // height in sheets; 0 a ring running out, 
 float4 _PaperRunAt[PAPER_RUNS];      // light running out under the sheets: x, y, radius, width
 float4 _PaperRunCol[PAPER_RUNS];     // colour, strength
 float4 _PaperCount;                  // lamps, waves, runs
+float4 _PaperOut;                    // where the light ends (PaperField): the landing x, y; how flat; how far up both roads (0: nowhere)
+float4 _PaperShaded;                 // behind that line: what a figure's own colours are multiplied by; the light left on the floor
 
 float PaperStage2World(float v) { return v * .01; }
 float2 PaperStage(float3 world) { return float2(world.x * 100 + 640, 360 - world.y * 100); }
@@ -30,6 +32,13 @@ float PaperFar(float2 a, float2 b) { return length((a - b) / float2(1, _PaperMid
 // How much of the middle's light reaches a spot on the floor, 1 to 0.
 float PaperFall(float2 floorAt) { return 1 / (1 + pow(PaperFar(floorAt, _PaperMid.xy) / _PaperMid.z, 2.6)); }
 
+// How far behind the end of the light a spot on the floor lies, in floor px; under 0 it is in the light.
+float PaperBehind(float2 floorAt)
+{
+    float2 f = float2(floorAt.x - _PaperOut.x, (floorAt.y - _PaperOut.y) / max(.05, _PaperOut.z));
+    return _PaperOut.w > 0 ? min(f.x - f.y, -f.x - f.y) * .70710678 - _PaperOut.w : -1000;
+}
+
 float PaperLampPower(int i, float2 floorAt)
 {
     float d = PaperFar(floorAt, _PaperLampAt[i].xy) / _PaperLampAt[i].z;
@@ -38,8 +47,9 @@ float PaperLampPower(int i, float2 floorAt)
 
 // Light on a card that stands on the floor at `feet`, seen at `at`; `n`: the way its edge faces here (0 inside the
 // card, up to 1 long at the edge). `ink` is the picture's colour. Figures never sink into the dark: they are the game.
-// `low`: it hangs right over the light, which reaches it from under it (the masks).
-float3 PaperLit(float3 ink, float2 at, float2 feet, float2 n, float low)
+// `low`: it hangs right over the light, which reaches it from under it (the masks). `own`: how little it cares where the
+// light ends (what stands beside the roads).
+float3 PaperLit(float3 ink, float2 at, float2 feet, float2 n, float low, float own)
 {
     float fall = PaperFall(feet);
     float2 l = _PaperMid.xy - float2(0, 130) - at;
@@ -48,6 +58,7 @@ float3 PaperLit(float3 ink, float2 at, float2 feet, float2 n, float low)
     float turn = dot(n, l);
     // The edge toward the light catches it, the edge away from it goes into its own shade.
     light *= 1 + (turn > 0 ? .34 : .52) * turn * lerp(.55, 1, fall);
+    light *= lerp(1, _PaperShaded.rgb, smoothstep(-22, 22, PaperBehind(feet)) * (1 - own));
     float3 col = ink * light;
     [loop] for (int i = 0; i < (int)_PaperCount.x; i++)
     {

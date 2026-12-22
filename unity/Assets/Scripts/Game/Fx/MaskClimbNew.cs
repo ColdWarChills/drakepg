@@ -273,8 +273,9 @@ namespace Drakepg
                 case Effect.Shatter:
                     // The dead one's chill bursts into shards that fly down the line; the hits on the ones behind follow.
                     CrystalBurst(x,y,1.3f);
+                    int shards = 0;
                     foreach (var other in Run.Pack)
-                        if (other.X > e.X && other.Visible && other.Hp > 0)
+                        if (other.X > e.X && other.Visible && other.Hp > 0 && OnRoadOf(e,other) && shards++ < 10)
                         {
                             var at = FloorOf(other);
                             FlyingShard(x,y,at.x,at.y-(actors.TryGetValue(other,out var oa) ? oa.Fig.TopY*.5f : 80),
@@ -288,11 +289,12 @@ namespace Drakepg
             return false;
         }
 
+        /// <summary>The one a dead monster's thorns end in: the next bigger one behind it on its road, else the next small one.</summary>
         Foe Behind(Foe e)
         {
             Foe best = null;
             foreach (var o in Run.Pack)
-                if (o != e && o.X > e.X && o.Hp > 0 && (best == null || o.X < best.X)) best = o;
+                if (o != e && o.X > e.X && o.Hp > 0 && o.Visible && OnRoadOf(e,o) && (best == null || (o.Small != best.Small ? best.Small : o.X < best.X))) best = o;
             return best;
         }
 

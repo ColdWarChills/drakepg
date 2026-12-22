@@ -201,8 +201,7 @@ namespace Drakepg
             // Slow motion is taught on the swing itself until he has used it (MaskClimbLessons.cs).
         }
 
-        bool Rising => Run.Lifting || (Run.Attacker?.Airborne == true && !Run.Attacker.Aimed &&
-            Run.Attacker.Flight < Run.Attacker.CrestStart);
+        bool Rising => Run.Lifting || (Run.Aloft is MaskClimb.Foe up && up.Flight < up.CrestStart);
 
         /// <summary>Whether a click on the row plays a block now (a setup climb: at every moment of a floor).</summary>
         public bool TakesBlocks => InputEnabled && !paused && overlay == null && Run.CanPlay;
@@ -231,10 +230,15 @@ namespace Drakepg
             // Who the shot goes for, read before the rules resolve it (a kill moves the lead on to the next monster).
             castAt = size>=Run.SmashSize && rush?.InReach==true ? rush : Run.Attacker;
             int stayed = Run.Row.Count-blocks;
+            // The cards that make this piece what it is, read before it leaves the row.
+            var strong = Run.StrongBy(start,Run.Span(start));
+            bool ripe = false;
+            for (int i = start; i < start+Run.Span(start); i++) ripe |= Run.Ripe(i);
             if (!Run.Play(slot)) return;
             // Read after the cast: ice it broke may have joined the row up.
             bool linked = Run.LastLinks > 0, joined = Run.LastJoined;
             if (ClimbFrameLog.Running) ClimbFrameLog.Saw(size == 1 ? "cast1" : size == 2 ? "cast2" : "cast3");
+            PulseCast(strong,ripe,size,kind);
             // Four or five blocks (a row card) sound, look and teach as a triple does.
             size = Math.Min(3,size);
             if (linked) Learn(ClimbLesson.Chain);
@@ -390,7 +394,7 @@ namespace Drakepg
                 wave.text = $"FLOOR {Run.Floor}/{Last}  ·  WAVE {shownWave}/{Waves}";
                 WaveStamp();
             }
-            var foe = Run.Attacker;
+            var foe = Run.Aloft ?? Run.Attacker;
             bool gap = Run.Break > 0;
             bool landing = foe?.LandingStrike == true;
             bool flight = foe?.Airborne == true && !foe.Aimed && !landing;
@@ -415,7 +419,7 @@ namespace Drakepg
                 foreach (var e in Run.Pack)
                 {
                     bool fl = e == foe && flight;
-                    if (e.Hp <= 0 || (!fl && (e.Aimed || e.Rushing))) continue;
+                    if (e.Hp <= 0 || e.Small || (!fl && (e.Aimed || e.Rushing))) continue;
                     float fraction = fl ? e.Flight : e.Airborne ? e.SwingProgress/Windup : 1-Mathf.Min(Windup,Run.LandsIn(e))/Windup;
                     if ((!fl && fraction <= 0) || !actors.TryGetValue(e,out var marked)) continue;
                     if (used == meters.Count) meters.Add(NewMeter());
@@ -494,7 +498,8 @@ namespace Drakepg
                 var band = answers ? ChargeColor(charge,PaperLook) : Color.clear;
                 PaperTile(i,first,n,t.Kind,hot,accent,band);
                 PaintBig(i,t.Big,hot);
-                lengths[i].text = first == i && n > 1 ? "×"+n : "";
+                // How many are joined, on the old paper row only: here one sees them, and "×" is how much harder a piece hits.
+                lengths[i].text = PaperLook && first == i && n > 1 ? "×"+n : "";
                 // An empty count shows nothing (on paper its plate would still show).
                 Show(lengths[i],lengths[i].text.Length > 0);
                 int marks = 0;

@@ -172,7 +172,7 @@ namespace Drakepg
             /// <summary>One arrow cut out of the floor, lying on it; `lit` 0 a dark hole, 1 the light coming up through it.</summary>
             void Arrow(Painter2D p,Vector2 at,Vector2 dir,float size,Color light,float lit)
             {
-                const float Flat = PaperFloor.Squash;
+                float Flat = PaperLight.Squash;
                 // Its own way on the floor, seen from above; then laid down again.
                 var d = new Vector2(dir.x,dir.y/Flat).normalized;
                 var n = new Vector2(-d.y,d.x);

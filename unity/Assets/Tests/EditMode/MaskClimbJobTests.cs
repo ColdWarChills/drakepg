@@ -10,6 +10,9 @@ namespace Drakepg.Tests
     // Each mask's job and best group size (2026-12-20), and the four masks after Frost: Stone, Shell, Ram, Fang.
     public sealed class MaskClimbJobTests
     {
+        // Tests of one thing at a time turn the packs and the march in the dark off (Crowd.Off, MaskClimbCrowdTests.cs).
+        [TearDown] public void CrowdAgain() => Crowd.On();
+
         // --- The best-count table: what three singles, a pair and a single, and one triple are worth ---
 
         // Damage counts every hit, burn, crash, bump, burst, bolt and arc; thorns still stuck count ThornHit each, and each
@@ -226,6 +229,7 @@ namespace Drakepg.Tests
         [Test]
         public void RamSinglesShoveAndBuildAStreakThatAGroupEnds()
         {
+            Crowd.Off();
             var c = Climb(Ram, Bow, Fire);
             var e = c.Attacker;
             e.Hp = e.Full = 5000;
@@ -253,6 +257,7 @@ namespace Drakepg.Tests
         [Test]
         public void FangPairBitesTwiceTheSecondForDouble()
         {
+            Crowd.Off();
             var c = Climb(Fang, Bow, Fire);
             var e = c.Attacker;
             e.Hp = e.Full = 5000;

@@ -14,7 +14,8 @@ border round the jointed figure (MonsterPaper.shader), so it stays whole while t
   python scripts/climb_papercut.py cut mon_climb_mossling:22 stand_wood_fern ...      these, with a seed of your own
   python scripts/climb_papercut.py bring [key[:seed] ...]   cut out, into art/raw, then prepare_art.py and unity_art.py
 
-The snake statue in the game is seed 23 (stand_storm_snake:23): seed 21 gave it arms.
+The snake statue in the game is seed 23 (stand_storm_snake:23): seed 21 gave it arms. The small ones and the gates are seed
+22, the ember seed 21.
 """
 import io
 import subprocess
@@ -91,10 +92,30 @@ STANDS = {
     "stand_frost_ice": ((1280, 1280), "cluster of tall pointed ice crystals, in white, ice blue, azure and cobalt card"),
     "stand_frost_arch": ((1536, 1408), "ruined stone archway with snow on its top and icicles hanging from it, in slate blue, navy, ice blue and white card"),
 }
+# The gate at the far end of the roads, where the monsters come out.
+GATES = {
+    "stand_wood_gate": ((1280, 1152), "wide forest gate: two thick twisted thorn trees whose crowns grow together into one round arch over a big low opening, with a few long thorns, leaves and red berries on the arch, " + BARK),
+    "stand_fen_gate": ((1280, 1152), "wide swamp gate: two huge bent willow trunks that lean together into one round arch over a big low opening, with hanging strips of leaves and two pale mushrooms, in deep teal, blue green and dark petrol card"),
+    "stand_storm_gate": ((1280, 1152), "wide ancient temple gate: two short thick carved pillars and one heavy cracked stone beam on top with a lightning sign in its middle, a big low opening between them, in grey green, slate and dark indigo card"),
+    "stand_frost_gate": ((1280, 1152), "wide ice gate: two thick blocks of blue ice and one heavy snow-covered arch on top with icicles hanging from it, a big low opening between them, in slate blue, navy, ice blue and white card"),
+}
+# The small ones that come in packs (2026-12-22): simple shapes that read at 50 px. They hop, so they need no joints, and
+# their pale border is baked in.
+MINIS = {
+    "mini_climb_sprout": "tiny round leaf-green sprout creature with one pointed leaf standing up on its head, two big angry white eyes with dark pupils, a small open mouth with two teeth and two short stubby dark feet",
+    "mini_climb_toadstool": "tiny toadstool creature with a big round crimson cap with a few cream dots, a short pale body, two big angry white eyes with dark pupils and two short stubby feet",
+    "mini_climb_tadpole": "tiny round violet tadpole creature with a short pointed tail, two big angry yellow eyes with dark pupils, a wide mouth with two teeth and two short stubby front feet",
+    "mini_climb_puff": "tiny round dark violet storm-cloud creature with two big angry yellow eyes with dark pupils, a small jagged yellow lightning bolt on its head and two short stubby feet",
+    "mini_climb_ember": "tiny round crimson red coal creature with a small orange flame on its head, two big angry white eyes with dark pupils, a small open mouth with two teeth and two short stubby dark feet",
+    "mini_climb_snowball": "tiny round white snowball creature with a small pointed violet hood, two big angry eyes with dark pupils, a wide mouth with two teeth and two short stubby violet feet",
+}
+MINI = ("One {what}, made as a layered cut-paper craft figure: it is built from few, big, simple " + CARD + ". " + PLAIN +
+        "It is a cute but grumpy little monster, very simple and bold like a sticker, so that it reads when it is tiny. The whole figure is seen from the side in three-quarter view, "
+        "facing and hopping to the LEFT, its body filling most of the picture with a small empty margin. " + GROUND.format(gaps=""))
 CLIMB1 = ["climb_mask_fire", "climb_mask_ranger", "climb_mask_necro", "mon_climb_mossling", "mon_climb_bramble_bandit", "mon_climb_thornback_boar",
           "mon_climb_ash_imp", "mon_climb_barkshell_beetle", "mon_climb_mire_toad", "mon_climb_spark_wisp", "mon_climb_thornheart",
           "ui_climb_shot_ranger", "stand_wood_tree1", "stand_wood_tree2", "stand_wood_fern", "stand_wood_bramble", "stand_wood_caps"]
-EVERY = CLIMB1 + [k for k in [*FIGURES, *THROWN, *STANDS, *ROOM] if k not in CLIMB1]
+EVERY = CLIMB1 + [k for k in [*FIGURES, *THROWN, *STANDS, *ROOM, *GATES, *MINIS] if k not in CLIMB1]
 
 
 def painted(key):
@@ -106,9 +127,11 @@ def painted(key):
 
 
 def make(c, key, seed):
-    if key in STANDS:
-        size, what = STANDS[key]
-        return c.generate(STAND.format(what=what), [], size, seed, 30)
+    if key in STANDS or key in GATES:
+        size, what = STANDS.get(key) or GATES[key]
+        return c.generate(STAND.format(what=what) + (" " + OPENING if key in GATES else ""), [], size, seed, 30)
+    if key in MINIS:
+        return c.generate(MINI.format(what=MINIS[key]), [], (1024, 1024), seed, 30)
     im = painted(key)
     ground = Image.new("RGBA", im.size, (255, 0, 255, 255))
     ground.alpha_composite(im)
@@ -194,10 +217,31 @@ def cut_out(im, strip):
     return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), share * 255 + .5]).astype(np.uint8), "RGBA")
 
 
+def bordered(im, share=.075, colour=(246, 234, 211)):
+    """A small one with its pale border baked in, `share` of its height wide (the same on every small one)."""
+    box = im.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox()
+    im = im.crop(box)
+    r = im.height * share
+    pad = int(r + 6)
+    big = Image.new("RGBA", (im.width + 2 * pad, im.height + 2 * pad), (0, 0, 0, 0))
+    big.alpha_composite(im, (pad, pad))
+    alpha = np.asarray(big.getchannel("A")).astype(np.float32) / 255
+    d = near(alpha > .5, r + 8)
+    rim = np.zeros((*alpha.shape, 4), np.uint8)
+    rim[..., :3] = colour
+    rim[..., 3] = (np.clip(r - d + .5, 0, 1) * 255 + .5).astype(np.uint8)
+    out = Image.fromarray(rim, "RGBA")
+    out.alpha_composite(big)
+    return out
+
+
 def bring(key, seed):
     im = Image.open(OUT / f"{key}_{seed}.png")
     print(key, flush=True)
-    cut_out(im, key.startswith("mon_")).save(RAW / f"{key}.png")
+    mini = key in MINIS
+    # The snowball is as pale as its border: it keeps the thin one it was drawn with.
+    out = cut_out(im, mini and key != "mini_climb_snowball" or key.startswith("mon_"))
+    (bordered(out) if mini else out).save(RAW / f"{key}.png")
     return key
 
 

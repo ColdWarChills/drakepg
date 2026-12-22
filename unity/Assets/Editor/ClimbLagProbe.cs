@@ -40,7 +40,7 @@ namespace Drakepg.EditorTools
             }
             var screen = new MaskClimbScreen(setup != null ? new MaskClimb(seed, setup) : new MaskClimb(seed));
             GameRoot.I.Go(screen, 0);
-            screen.SetView(1);
+            screen.SetView(4);
             return screen;
         }
 

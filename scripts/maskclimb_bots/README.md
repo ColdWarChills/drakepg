@@ -15,6 +15,16 @@ Headless bots on the climb's rules (`unity/Assets/Scripts/Rules/MaskClimb*.cs` a
     dotnet bots.dll 1024 click100 tier=1   # refused clicks with blocks in the row, by cause (rest, no leader, off screen)
     dotnet bots.dll 1024 tier=1 hp=1.3 refill=1   # setup climbs' health on top, quicker draw at 2 blocks or fewer
 
+Whole runs, with the crowd (a cast a second, a person's pace):
+
+    dotnet bots.dll runs 30 3 pace=1.0 hand=Any     # 30 runs of 3 climbs with one hand: Any (careless), Masher, Lights, Holder, Planner (careful)
+    dotnet bots.dll leads 16 0 10                   # each leader (from, up to but not with) against the same masks without one
+    dotnet bots.dll cards 16 0 21                   # each row card against none, the same kind of range
+    dotnet bots.dll road 2 4 pace=1.0               # climb 2, seed 4, second by second: wave:small+bigger in the light|behind it/still to set off
+    dotnet bots.dll runs 30 3 PackGap:1.4           # any number of the rules by its name; a list with commas (PacksPerWave:6,6,7,7)
+
+They run on every core and take half a minute to a minute: start one hand a call, not all at once.
+
 - mashA: the largest group every 200 ms, ties to the left, singles when nothing else. No slow time.
 - mashB: the leftmost mask every 120 ms.
 - plain: a pair or triple as soon as one exists, no timing; a single only on a full row or to open a floor.

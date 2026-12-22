@@ -10,7 +10,7 @@ namespace Drakepg.Rules
     // three). Setup climbs only, and not on a first climb's lesson floor. An answer is not a cast: it is no link, ends no
     // chain, lifts nothing and calls no answers of its own.
     // Whom each helper goes for is chosen at the click and shown before it (CastPreview.Helper): one monster, the nearest
-    // this cast leaves standing (Storm the farthest), or the mask it mends or wards. Its shot strikes that one and no
+    // this cast leaves standing (Storm the farthest; a small one only when there is no bigger), or the mask it mends or wards. Its shot strikes that one and no
     // other; only when that one is gone by then does it take the nearest instead.
     public sealed partial class MaskClimb
     {
@@ -66,17 +66,16 @@ namespace Drakepg.Rules
         // helper's single would bounce off only when there is no other.
         int HelperTarget(int kind, Foe smash)
         {
-            int best = -1;
-            bool bestSoft = false;
+            int best = -1, bestRank = 0;
             for (int j = 0; j < Pack.Count; j++)
             {
                 var e = Pack[j];
                 // Its burn's next tick comes before the helper does.
                 if (!Reachable(e) || e == smash || e.X >= Edge - 40 || standing[j] <= (e.Burn > 0 && e.Tick < .6f ? e.Heat : 0)) continue;
-                bool soft = !e.Armored || cracked[j] || kind == Storm;
-                if (best >= 0 && (bestSoft && !soft || bestSoft == soft && (kind == Storm ? e.X <= Pack[best].X : e.X >= Pack[best].X))) continue;
+                int rank = (e.Small ? 0 : 2) + (!e.Armored || cracked[j] || kind == Storm ? 1 : 0);
+                if (best >= 0 && (rank < bestRank || rank == bestRank && (kind == Storm ? e.X <= Pack[best].X : e.X >= Pack[best].X))) continue;
                 best = j;
-                bestSoft = soft;
+                bestRank = rank;
             }
             return best;
         }
@@ -106,7 +105,7 @@ namespace Drakepg.Rules
         Foe NearestReachable()
         {
             Foe best = null;
-            foreach (var e in Pack) if (Reachable(e) && e.Visible && (best == null || e.X < best.X)) best = e;
+            foreach (var e in Pack) if (Reachable(e) && e.Visible && (best == null || best.Small && !e.Small)) best = e;
             return best;
         }
 
@@ -140,7 +139,7 @@ namespace Drakepg.Rules
             Shape(kind, 1, 0, 0, 1, out int effects, out _, out _, out _);
             var shot = Launch(kind, effects, AnswerPower(kind), 1, 1, 0);
             shot.Only = at;
-            shot.Skip = SkipFor(Attacker);
+            shot.Skip = SkipFor(Leader);
             shot.Answer = true;
             if (kind == Ram) shot.Shove = 1;
         }

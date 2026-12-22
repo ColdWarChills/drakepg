@@ -9,6 +9,9 @@ namespace Drakepg.Tests
     // What grows between climbs: ink paid, ink spent, and what is bought reaching the next climb.
     public sealed class MaskClimbGrowthTests
     {
+        // Tests of one thing at a time turn the packs and the march in the dark off (Crowd.Off, MaskClimbCrowdTests.cs).
+        [TearDown] public void CrowdAgain() => Crowd.On();
+
         static readonly int[] Starters = { Bow, Fire, Dead };
 
         static ClimbSetup Plain(int depth = 1, params ClimbTwist[] twists) =>
@@ -270,6 +273,7 @@ namespace Drakepg.Tests
         [Test]
         public void ASingleBouncesOffArmourAndAPairBreaksIt()
         {
+            Crowd.Off();
             var c = new MaskClimb(3, Plain(2, ClimbTwist.None, ClimbTwist.None, ClimbTwist.None, ClimbTwist.SlowHands));
             c.StartNow();
             var lead = c.Attacker;

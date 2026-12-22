@@ -231,7 +231,7 @@ namespace Drakepg
         void RefreshRow()
         {
             // The fight's aim: Stone first while it stands; else the nearest worn mask from each side monsters come from.
-            bool two = MaskClimbScreen.ChosenView == 1;
+            bool two = MaskClimbScreen.ComesTwoWays;
             leftCome = two;
             for (int i = 0; i < 3; i++) hitFirst[i] = false;
             int stone = SlotOf(Stone);

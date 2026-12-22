@@ -15,10 +15,12 @@ namespace Drakepg.Rules
 
         // --- Numbers (the bots sweep them) ---
         // How much slower (above 1) or faster the clock drops blocks under each leader.
-        internal static float[] LeadPace = { 1, 1, 1.45f, 1.2f, 1, 1, 1.35f, 1, .85f, 1 };
+        internal static float[] LeadPace = { .88f, 1, 1.45f, 1.2f, 1, 1, 1.35f, 1, .85f, 1 };
         public const int LongCap = 5;
         internal static float LongSingle = .6f;
-        public static float FuseGap = .24f, FuseStep = .7f;
+        // Fire's fuse: seconds from piece to piece, how much harder and through how many more each burnt block makes the next.
+        public static float FuseGap = .4f, FuseStep = 1;
+        internal static float FuseReach = .5f;
         internal static int HarvestDrop = 1, BlowDrop = 2;
         internal static float GrowEvery = 1.7f;
         public const int MovesMax = 3, OwedMax = 6;
@@ -97,6 +99,9 @@ namespace Drakepg.Rules
                 default: return 1;
             }
         }
+
+        /// <summary>How many monsters further a piece on Fire's fuse goes: hotter with every block burnt before it.</summary>
+        int LeadReach(bool lit) => Lead == Fire && (burning || lit) ? (int)Math.Round(FuseReach * (FuseSteps + 1)) : 0;
 
         /// <summary>The first slot of the piece the block at `index` belongs to.</summary>
         public int StartOf(int index)

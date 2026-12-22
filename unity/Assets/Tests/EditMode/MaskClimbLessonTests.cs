@@ -10,6 +10,9 @@ namespace Drakepg.Tests
     // and an old progress file loads with nothing learned (a climb 1 already won skips the gentle floor).
     public sealed class MaskClimbLessonTests
     {
+        // Tests of one thing at a time turn the packs and the march in the dark off (Crowd.Off, MaskClimbCrowdTests.cs).
+        [TearDown] public void CrowdAgain() => Crowd.On();
+
         static readonly int[] Starters = { Bow, Fire, Dead };
 
         static string TempFile() => Path.Combine(Path.GetTempPath(), "mask-climb-lessons-" + System.Guid.NewGuid().ToString("N") + ".json");
@@ -31,6 +34,7 @@ namespace Drakepg.Tests
         [Test]
         public void TheFirstClimbOpensGentleOnlyWhileItsFirstFloorIsUnlearned()
         {
+            Crowd.Off();
             string path = TempFile();
             With(path, () =>
             {

@@ -109,8 +109,10 @@ namespace Drakepg.Tests
             {
                 var c = With(card);
                 int drops = 0, most = 0;
-                Go(c, card == RowCard.Trophies ? 40000 : 9000, x =>
+                Go(c, card == RowCard.Trophies || card == RowCard.Grudge ? 40000 : 9000, x =>
                 {
+                    // Grudge needs somebody to get through: a slow hand, one cast in 2.4 s.
+                    if (card == RowCard.Grudge && (int)(x.ClimbTime / .6) % 4 != 0) return -1;
                     // A gap to close if there is one.
                     for (int i = 0; i < x.Row.Count; i += x.Span(i)) if (!x.Row[i].Big && x.Bridges(i, x.Span(i))) return i;
                     return x.Row.Count > 0 ? 0 : -1;
@@ -128,8 +130,8 @@ namespace Drakepg.Tests
             int drops = 0;
             // One cast starts the climb; then casts only from a full row, so many monsters fall (burning, cursed) while there is no room.
             Go(c, 40000, x => x.Row.Count >= x.Room ? 0 : -1, x => drops += Dropped(x, RowCard.Trophies));
-            Assert.Greater(c.Felled, 30);
-            Assert.AreEqual(c.Felled / 7, drops, 1);
+            Assert.Greater(c.Felled, 200);
+            Assert.AreEqual(c.Felled / 50, drops, 1);
         }
 
         [Test]

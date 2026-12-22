@@ -14,7 +14,8 @@ namespace Drakepg
     // group of the row, the stage shows what that cast would do if clicked now, as the rules answer it (MaskClimb.Preview):
     //  - the shot's way from its mask, dashed, the same line the real shot flies (side view: along the lane, dipping
     //    under a lifted leader; the other views: from monster to monster); with reach left it runs on out and fades;
-    //  - a ring at the feet of each monster it will strike; one it passes under gets a faint broken ring;
+    //  - a ring at the feet of each monster it will strike, one round the small ones of a pack (it takes them in one
+    //    strike); one it passes under gets a faint broken ring;
     //  - Frost: the ring in ice with one dot per second of chill, and the snowflake chip it will get, faint, where its
     //    chips are; the L3 group's stop the ice chip; a single's lift a small arrow up; a single off armour a grey ring.
     //  - a gold piece's helpers (2026-12-22): each one's small face over the monster it will strike with a thin ring in its
@@ -179,10 +180,15 @@ namespace Drakepg
         sealed class GhostChip { public VisualElement Chip, Rim, Mark; public int Key = -1; }
 
         AimMark aim;
+        // The small ones the cast strikes, pack by pack: the box round their feet, and one one's own ring.
+        struct PackBox { public int Pack; public Vector2 Min, Max; public float R; }
+        readonly PackBox[] packBoxes = new PackBox[CastPreview.Cap];
+        int packsAimed;
         readonly CastPreview preview = new CastPreview();
         // The mask whose gold piece is under the pointer: the others lean in to answer it (-1: none).
         int calling = -1;
-        readonly GhostChip[] ghostChips = new GhostChip[CastPreview.Cap+1];
+        // Fewer than a cast can hit: a small one gets none (it falls to any block).
+        readonly GhostChip[] ghostChips = new GhostChip[17];
         VisualElement ghostLayer;
         // The two helpers' marks: a cream disc with the helper's face, and its sign when it helps a mask.
         sealed class HelperMark { public VisualElement At; public ClimbMask Face; public VisualElement Shield; public Label Plus; public int Key = -1; }
@@ -357,10 +363,12 @@ namespace Drakepg
                 else ThreadPath(pv);
             }
             int ghosts = 0;
+            packsAimed = 0;
             for (int i = 0; i < pv.Count; i++)
             {
                 var e = pv.Hits[i];
                 var m = pv.Marks[i];
+                if (e.Small) { AimPack(e); continue; }
                 bool chill = (m & CastPreview.Mark.Chill) != 0, bounce = (m & CastPreview.Mark.Bounce) != 0;
                 var ring = RingAt(e);
                 ring.Color = bounce ? (paper ? new Color(.35f,.3f,.26f) : new Color(.50f,.52f,.55f)) : tint;
@@ -377,6 +385,13 @@ namespace Drakepg
                 // The snowflake it will get (stopped: the ice), unless it is chilled already and stays so.
                 if (chill && e != pv.Stunned && e.Chill <= 0 && e.Stun <= 0) ShowGhost(ghosts++,e,Glyph.Snow,paper);
             }
+            for (int i = 0; i < packsAimed; i++)
+            {
+                var b = packBoxes[i];
+                float rx = (b.Max.x-b.Min.x)*.5f+b.R;
+                aim.Rings.Add(new AimMark.Ring { At = (b.Min+b.Max)*.5f, Rx = rx, Ry = Mathf.Max((b.Max.y-b.Min.y)*.5f+b.R*.42f,rx*.3f),
+                    Color = pv.Big ? Design.Hex(paper ? 0xc98a08 : 0xf5ac12) : tint, Width = 3.2f });
+            }
             if (pv.Passed != null && pv.Passed.Hp > 0)
             {
                 var ring = RingAt(pv.Passed);
@@ -385,12 +400,12 @@ namespace Drakepg
                 ring.Broken = true;
                 aim.Rings.Add(ring);
             }
-            if (pv.Stunned != null && pv.Stunned.Stun <= 0) ShowGhost(ghosts++,pv.Stunned,Glyph.Ice,paper);
+            if (pv.Stunned != null && !pv.Stunned.Small && pv.Stunned.Stun <= 0) ShowGhost(ghosts++,pv.Stunned,Glyph.Ice,paper);
             // The bolts the cast calls down at the click: a small one beside each monster they strike.
             for (int i = 0; i < pv.Bolts; i++)
             {
                 bool shot = System.Array.IndexOf(pv.Hits,pv.Bolt[i],0,pv.Count) >= 0;
-                if (pv.Bolt[i] != pv.Stunned && !(shot && pv.ChillSeconds > 0)) ShowGhost(ghosts++,pv.Bolt[i],Glyph.Bolt,paper);
+                if (!pv.Bolt[i].Small && pv.Bolt[i] != pv.Stunned && !(shot && pv.ChillSeconds > 0)) ShowGhost(ghosts++,pv.Bolt[i],Glyph.Bolt,paper);
                 if (shot) continue;
                 var ring = RingAt(pv.Bolt[i]);
                 ring.Color = paper ? Color.Lerp(Design.Hex(Tints[Storm]),InkBrown,.35f) : AimTint(Storm);
@@ -401,10 +416,26 @@ namespace Drakepg
             MarkHelpers(pv,paper);
         }
 
+        // One more of a pack: its box grows round it.
+        void AimPack(Foe e)
+        {
+            int pack = e.Id-e.File, i = 0;
+            var r = RingAt(e);
+            while (i < packsAimed && packBoxes[i].Pack != pack) i++;
+            if (i == packBoxes.Length) return;
+            if (i == packsAimed) packBoxes[packsAimed++] = new PackBox { Pack = pack, Min = r.At, Max = r.At, R = r.Rx };
+            else
+            {
+                packBoxes[i].Min = Vector2.Min(packBoxes[i].Min,r.At);
+                packBoxes[i].Max = Vector2.Max(packBoxes[i].Max,r.At);
+                packBoxes[i].R = Mathf.Max(packBoxes[i].R,r.Rx);
+            }
+        }
+
         AimMark.Ring RingAt(Foe e)
         {
             var feet = FeetOf(e);
-            float r = e.Boss ? 62 : e.Mass >= 1.6f ? 52 : 44;
+            float r = (e.Boss ? 62 : e.Mass >= 1.6f ? 52 : e.Small ? 25 : 44)*view.Near(feet.y);
             var c = Hud(feet);
             float rx = (Hud(feet+new Vector2(r,0))-c).magnitude;
             return new AimMark.Ring { At = c, Rx = rx, Ry = rx*.3f };
@@ -466,7 +497,7 @@ namespace Drakepg
             {
                 var e = pv.Hits[i];
                 var feet = FeetOf(e);
-                float body = e.Height+(actors.TryGetValue(e,out var a) && a.Fig != null ? a.Fig.TopY*.52f : 100);
+                float body = LiftOf(e)+(actors.TryGetValue(e,out var a) && a.Fig != null ? a.Fig.TopY*.52f : 100);
                 var to = feet-new Vector2(0,body);
                 Bend(at,to,pv.Kind);
                 at = to;

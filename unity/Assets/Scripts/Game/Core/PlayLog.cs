@@ -1090,7 +1090,7 @@ namespace Drakepg
 
         static string MonsterName(int source)
         {
-            try { return source < 0 ? null : Tower.FloorDef(source).MonsterId; }
+            try { return source < 0 ? null : MaskClimb.SmallName(source) ?? Tower.FloorDef(source).MonsterId; }
             catch { return "spire " + source; }
         }
 
@@ -1107,7 +1107,7 @@ namespace Drakepg
             {
                 var b = run.Breaks[breaks];
                 lines.Add(new PlayLogText.Line(t, "climb_break").Add("floor", b.Floor).Add("wave", b.Wave).Add("mask", MaskName(b.Mask))
-                    .Add("by", MonsterName(b.Source)).Add("boss", b.Boss).Add("how", b.Charge ? "charge" : "swing").ToString());
+                    .Add("by", MonsterName(b.Source)).Add("boss", b.Boss).Add("how", b.Charge ? "charge" : MaskClimb.SmallName(b.Source) != null ? "bump" : "swing").ToString());
             }
             for (; floors < run.FloorsDone.Count; floors++)
             {

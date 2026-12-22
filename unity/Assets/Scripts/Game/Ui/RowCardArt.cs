@@ -22,6 +22,8 @@ namespace Drakepg
         public static Color ChainInk => ClimbSkin.Paper ? Chain : Design.Hex(0xff6fae);
         /// <summary>The row cards' colour: a warm gold with a brown rim.</summary>
         public static readonly Color Fill = Design.Hex(0xd9971c), Rim = Design.Hex(0x7a4a08);
+        /// <summary>A card at work, and what it is waiting for once that is there.</summary>
+        public static readonly Color Shine = Design.Hex(0xffcf52);
 
         RowCard card;
         /// <summary>The card drawn (the mark on a strong piece changes it).</summary>

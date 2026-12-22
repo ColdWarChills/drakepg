@@ -161,7 +161,7 @@ namespace Drakepg.Rules
             // L4: the ward that breaks hits the monsters near the leader.
             if (Wards[kind] == 0 && Levels[Shell] >= 4)
                 foreach (var other in Pack)
-                    if (Open(other) && Math.Abs(other.X - e.X) <= 235) Hit(other, SplinterHit, Effect.Hit);
+                    if (Open(other) && Math.Abs(other.X - e.X) <= 235 && SameRoad(e, other)) Hit(other, SplinterHit, Effect.Hit);
             return true;
         }
 
@@ -181,7 +181,7 @@ namespace Drakepg.Rules
             {
                 int i = Pack.IndexOf(e);
                 for (int j = i + 1; j < Pack.Count; j++)
-                    if (Open(Pack[j])) { Hit(Pack[j], e.Impact, Effect.Crash); break; }
+                    if (Open(Pack[j]) && SameRoad(e, Pack[j])) { Hit(Pack[j], e.Impact, Effect.Crash); break; }
             }
         }
 
@@ -217,7 +217,7 @@ namespace Drakepg.Rules
         Foe NextOpen(Foe e)
         {
             int i = Pack.IndexOf(e);
-            for (int j = i + 1; j < Pack.Count; j++) if (Open(Pack[j])) return Pack[j];
+            for (int j = i + 1; j < Pack.Count; j++) if (Open(Pack[j]) && SameRoad(e, Pack[j])) return Pack[j];
             return null;
         }
 

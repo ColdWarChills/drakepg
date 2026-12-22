@@ -8,25 +8,34 @@ using Object = UnityEngine.Object;
 
 namespace Drakepg
 {
-    // Four ways to draw the same fight (2026-12-20): from the side (today's stage), all around the hero, upward through a
-    // shaft, and along a road to a den guarded by the masks on posts. The rules keep one distance per monster (X, along
-    // the lane); a view says where a distance is on the stage for each monster's spot (its angle round the hero, its
-    // place left or right in the shaft). Heights stay straight up the screen in every view. Drawing only: switching never
-    // touches the rules. The choice is kept for the session (F1 to F4, or the four buttons under the slow meter).
+    // Ways to draw the same fight (2026-12-20): from the side, all around the hero, upward through a shaft, along a road to
+    // a den guarded by the masks on posts, and (2026-12-22, his "maybe even an isometric view", the one the game opens in)
+    // from above at an angle: two roads from a far gate round a deep lit cut to the masks. The rules keep one distance per
+    // monster (X, along the lane); a view says where a distance is on the stage for each monster's spot (its angle round the
+    // hero, its place left or right in the shaft, its road). Heights stay straight up the screen in every view. Drawing only:
+    // switching never touches the rules. The choice is kept for the session (F1 to F4 and F7, or the small buttons, F10).
     public sealed partial class MaskClimbScreen
     {
-        public static readonly string[] ViewNames = { "Side", "Ring", "Up", "Road" };
-        static int chosenView = 1;
+        public static readonly string[] ViewNames = { "Side", "Ring", "Up", "Road", "Field" };
+        /// <summary>The view from above at an angle, the one the game opens in.</summary>
+        public const int FieldIndex = 4;
+        static int chosenView = FieldIndex;
         StageView view;
-        readonly StageView[] views = new StageView[4];
-        readonly Transform[] grounds = new Transform[4];
+        readonly StageView[] views = new StageView[5];
+        readonly Transform[] grounds = new Transform[5];
         readonly List<Renderer> sideGround = new List<Renderer>();
-        readonly VisualElement[] viewButtons = new VisualElement[4];
+        readonly VisualElement[] viewButtons = new VisualElement[5];
         Transform backdrop;
 
         /// <summary>Where a monster walks in a view: its angle round the hero (all around), its place left or right (up),
         /// and the small step back that staggers feet (side, road).</summary>
-        struct Spot { public float Angle, Lateral, Offset, Push; }
+        struct Spot
+        {
+            public float Angle, Lateral, Offset, Push;
+            // From above: its road (1 right, -1 left), how far out from the road's middle, and a step ahead or back.
+            public int Road;
+            public float Across, Along;
+        }
         readonly Dictionary<Foe, Spot> spots = new Dictionary<Foe, Spot>();
         int groups, inGroup;
         // Each new group comes from its own side; its followers fan out round its leader.
@@ -67,8 +76,22 @@ namespace Drakepg
                 if (!batch) { batch = true; ringWaves++; }
                 // Its side comes from the rules (Foe.Side, balanced at line-up), which aim its swing from there.
                 s.Angle = FreeAngle(prefer,e.Side < 0 ? -1 : 1);
+                Abreast(e,ref s);
                 spots[e] = s;
             }
+        }
+
+        // Where the last few on each road walk, so the next one takes the free side of it.
+        readonly int[] walked = new int[2];
+        static readonly float[] RoadSide = { 0, 44, -44, 22, -22 };
+
+        /// <summary>From above: its road, and its own line on it, so a wave comes as a crowd and not as a string of beads.</summary>
+        void Abreast(Foe e,ref Spot s)
+        {
+            s.Road = e.Side < 0 ? -1 : 1;
+            if (e.Small) { SmallRank(e,ref s); return; }
+            int n = walked[s.Road < 0 ? 1 : 0]++;
+            s.Across = e.Boss || e.Elite ? 0 : RoadSide[n%RoadSide.Length]*(e.Mass > 1.3f ? .6f : 1);
         }
 
         /// <summary>The place round the hero farthest from every monster standing (the wave's first: its start side).</summary>
@@ -97,7 +120,7 @@ namespace Drakepg
             // on its group's side (farther or nearer along the same line as a neighbour, never on top of one).
             if (angle > 25 && angle < 155) angle = Mathf.Cos(bas*Mathf.Deg2Rad) >= 0 ? 25 : 155;
             float lateral = Mathf.Clamp(UpBases[Mathf.Abs(group)%UpBases.Length]+step*150,-420,420);
-            return new Spot { Angle = angle, Lateral = lateral, Offset = -(e.Id%3)*9 };
+            return new Spot { Angle = angle, Lateral = lateral, Offset = -(e.Id%3)*9, Road = e.Side < 0 ? -1 : 1 };
         }
 
         Spot SpotOf(Foe e)
@@ -114,11 +137,12 @@ namespace Drakepg
         static readonly float[] SideDepth = { -46, -23, 0, -62 };
         static readonly float[] RingTurn = { 0, 21, -19, 8 }, RingPush = { 0, 34, 70, 96 };
         static readonly float[] UpLateral = { 0, -195, 195, 0 };
+        static readonly float[] FieldAcross = { 0, 34, -34, 0 };
         const float PlaceEase = 600;
 
         Spot Placed(Foe e,Spot s)
         {
-            if (Run.Setup == null || view == null || e.Rushing || e.Pulling || e.Delay > 0) return s;
+            if (Run.Setup == null || view == null || e.Small || e.Rushing || e.Pulling || e.Delay > 0) return s;
             int rank = e.Place >= 0 ? e.Place : MaskClimb.Places;
             float stop = e.Place >= 0 ? Front + e.Place * PlaceGap : WaitLine;
             float k = Mathf.SmoothStep(0,1,Mathf.Clamp01(1-(e.X-stop)/PlaceEase));
@@ -131,6 +155,7 @@ namespace Drakepg
                 s.Push = RingPush[rank]*k;
             }
             else if (view is UpView) s.Lateral = Mathf.Lerp(s.Lateral,UpLateral[rank],k);
+            else if (view is FieldView) s.Across = Mathf.Lerp(s.Across,FieldAcross[rank],k);
             return s;
         }
 
@@ -139,26 +164,34 @@ namespace Drakepg
         float HudX(float x) => view.HudX(x);
         float HudY(float y) => view.HudY(y);
         Vector2 Hud(Vector2 p) => new Vector2(view.HudX(p.x),view.HudY(p.y));
-        Vector2 FloorOf(Foe e) => view.Floor(e.X,SpotOf(e));
-        Vector2 FeetOf(Foe e) => view.Feet(e.X,SpotOf(e));
+        Vector2 FloorOf(Foe e) => Leaping(e) ? LeapAt(e,out _) : view.Floor(e.X,SpotOf(e));
+        Vector2 FeetOf(Foe e) => Leaping(e) ? LeapAt(e,out _) : view.Feet(e.X,SpotOf(e));
         int Under => view.Under;
 
         // The floor and the outward way of the hit being drawn, for debris, kicks and payoffs (side: the ledge, to the right).
         float hitFloor = Ground;
         Vector2 hitOut = Vector2.right;
 
-        void KickAlong(float push,float dy) => GameRoot.I.Kick(hitOut.x*push,dy+hitOut.y*push);
+        void KickAlong(float push,float dy)
+        {
+            // A small one is light: a pack going down is no earthquake.
+            float k = hitSmall ? .3f : 1;
+            GameRoot.I.Kick(hitOut.x*push*k,(dy+hitOut.y*push)*k);
+        }
 
         // --- Switching ---
 
         public int ViewIndex => chosenView;
         /// <summary>The view the next fight opens in (the frame log sets it and puts it back).</summary>
-        public static int ChosenView { get => chosenView; set => chosenView = Mathf.Clamp(value,0,3); }
+        public static int ChosenView { get => chosenView; set => chosenView = Mathf.Clamp(value,0,ViewNames.Length-1); }
+
+        /// <summary>In the view the next fight opens in, monsters come from both sides.</summary>
+        public static bool ComesTwoWays => chosenView == 1 || chosenView == FieldIndex;
 
         /// <summary>Show the fight another way at once; the rules and the climb carry on.</summary>
         public void SetView(int index)
         {
-            index = Mathf.Clamp(index,0,3);
+            index = Mathf.Clamp(index,0,ViewNames.Length-1);
             chosenView = index;
             if (World == null || !staged) return;
             ApplyView();
@@ -169,16 +202,17 @@ namespace Drakepg
             1 => new RingView(),
             2 => new UpView(),
             3 => new RoadView(),
+            4 => new FieldView(),
             _ => new SideStage()
         };
 
         void ApplyView()
         {
-            int index = Mathf.Clamp(chosenView,0,3);
+            int index = Mathf.Clamp(chosenView,0,ViewNames.Length-1);
             view = ViewFor(index);
             view.Cam = 1;
             // All around, a monster from the left meets the row's left end first: the rules aim by the view shown.
-            Run.TwoSided = view is RingView;
+            Run.TwoSided = view.TwoSided;
             GameRoot.I.View(view.Centre.x,view.Centre.y,view.Zoom,0);
             if (backdrop != null && place != null) LayPlace();
             else if (backdrop != null)
@@ -188,7 +222,7 @@ namespace Drakepg
                 backdrop.position = Design.World(view.Centre.x,view.Centre.y);
             }
             foreach (var r in sideGround) if (r != null) r.enabled = view.Side;
-            for (int i = 1; i < 4; i++)
+            for (int i = 1; i < views.Length; i++)
             {
                 if (i == index && grounds[i] == null)
                 {
@@ -213,7 +247,7 @@ namespace Drakepg
                 m.Flash.sortingOrder = order+5;
                 for (int i = 0; i < m.Cracks.Count; i++) m.Cracks[i].sortingOrder = order+3+(i < m.Cracks.Count/2 ? 0 : 1);
             }
-            foreach (var a in actors.Values) a.Facing = 0;
+            foreach (var p in actors) { p.Value.Facing = 0; SizeActor(p.Key,p.Value); }
             // Nothing carries the last view's floor or way over: the next blow sets them again.
             hitFloor = view.Floor(Front,default).y;
             hitOut = view.Out(Front,default);
@@ -245,15 +279,16 @@ namespace Drakepg
             if (Steered) CamStart();
         }
 
-        /// <summary>Four small buttons under the slow meter, and F1 to F4.</summary>
+        /// <summary>Small buttons for the views (F10 shows them), and F1 to F4 and F7.</summary>
         void ViewButtons()
         {
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < ViewNames.Length; i++)
             {
                 int index = i;
-                var b = Ui.Rect(Root,20+i*74,54,68,26,Design.Hex(0x080b12,.66f),7,1,Design.Hex(0x4a5260));
+                // The paper and zoom buttons stand between the fourth and the fifth.
+                var b = Ui.Rect(Root,20+(i < 4 ? i : i+2)*74,54,68,26,Design.Hex(0x080b12,.66f),7,1,Design.Hex(0x4a5260));
                 b.name = "climb-view-"+i;
-                var label = Ui.Text(b,34,13,$"F{i+1} {ViewNames[i]}",12,Cream,true,.5f,.5f);
+                var label = Ui.Text(b,34,13,$"F{(i < 4 ? i+1 : 7)} {ViewNames[i]}",12,Cream,true,.5f,.5f);
                 label.pickingMode = PickingMode.Ignore;
                 Click(b,() => SetView(index));
                 viewButtons[i] = b;
@@ -269,7 +304,7 @@ namespace Drakepg
 
         void MarkViewButtons()
         {
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < viewButtons.Length; i++)
             {
                 if (viewButtons[i] == null) continue;
                 MarkSmall(viewButtons[i],i == chosenView);
@@ -286,6 +321,7 @@ namespace Drakepg
             else if (keys.f4Key.wasPressedThisFrame) SetView(3);
             else if (keys.f5Key.wasPressedThisFrame) SetPaper(!PaperLook);
             else if (keys.f6Key.wasPressedThisFrame) SetZoomCam(!ZoomCam);
+            else if (keys.f7Key.wasPressedThisFrame) SetView(FieldIndex);
         }
 
         // --- The views ---
@@ -293,6 +329,16 @@ namespace Drakepg
         abstract class StageView
         {
             public virtual bool Side => false;
+            /// <summary>Monsters come from the right and from the left (the rules aim and cast by it).</summary>
+            public virtual bool TwoSided => false;
+            /// <summary>How high over its floor a mask hangs and a shot flies.</summary>
+            public virtual float High => 118;
+            /// <summary>How big a monster is drawn: 1 on the older stages.</summary>
+            public virtual float Body(Foe e) => 1;
+            /// <summary>How much of that is left where its feet stand: smaller far off.</summary>
+            public virtual float Near(float feetY) => 1;
+            /// <summary>How much of a monster is there at a lane distance: under 1 it is still coming out of the dark.</summary>
+            public virtual float Shown(float a) => 1;
             public abstract float Zoom { get; }
             /// <summary>The camera's centre, in stage px.</summary>
             public abstract Vector2 Centre { get; }
@@ -369,6 +415,7 @@ namespace Drakepg
             static readonly Vector2 C = new Vector2(800,330);
             public override float Zoom => .6f;
             public override Vector2 Centre => new Vector2(800,300);
+            public override bool TwoSided => true;
             // Straight inside the front ring; beyond it farther packs in, so the far edge stays on the screen.
             static float R(float a) => a <= Front ? Mathf.Max(24,R0+(a-Front)*K) : R0+808*(1-Mathf.Exp(-(a-Front)/1500));
             static Vector2 Dir(float degrees) => new Vector2(Mathf.Cos(degrees*Mathf.Deg2Rad),Squash*Mathf.Sin(degrees*Mathf.Deg2Rad));
@@ -572,6 +619,35 @@ namespace Drakepg
                 var r = Backdrop.Rect(root,at.x,at.y,width,Half*2-8,Design.Hex(color,alpha),LedgeOrder-4);
                 r.transform.localScale = new Vector3(width,Half*2-8,1);
             }
+        }
+
+        /// <summary>From above at an angle (PaperField.cs): the monsters come out of a gate far off at the top and walk down two
+        /// roads, round a deep cut with the light in it, to the masks in front.</summary>
+        sealed class FieldView : StageView
+        {
+            // Floor px along the road from the landing's middle to the front place, and to the end of the masks' light.
+            const float First = 424;
+            // How many floor px one of the lane's px is at the front place: what is nearer the eye moves faster. It falls evenly
+            // to the gate, so nobody changes pace on the way (at the gate it is what is left for the road to come out right).
+            const float Close = 1f;
+            static float S(float a)
+            {
+                float all = Edge-40+March-Front, d = Mathf.Max(0,a-Front), far = 2*(PaperField.Long-First)/all-Close;
+                return d <= all ? First+Close*d-(Close-far)*d*d/(2*all) : PaperField.Long+(d-all)*far;
+            }
+            /// <summary>Where on the road the light of the masks ends: nobody can be struck beyond it.</summary>
+            public static float LightEnds => S(Edge-40);
+            public override float Zoom => .6f;
+            public override Vector2 Centre => new Vector2(800,300);
+            public override bool TwoSided => true;
+            public override float High => 84;
+            public override float Body(Foe e) => e.Boss ? .94f : e.Elite ? .90f : .92f;
+            public override float Near(float feetY) => Mathf.Lerp(.74f,1.06f,Mathf.InverseLerp(-60,470,feetY));
+            public override Vector2 Floor(float a,Spot s) => PaperField.At(S(a)+s.Along,s.Across,s.Road < 0 ? -1 : 1);
+            public override float Shown(float a) => Mathf.InverseLerp(PaperField.Long+78,PaperField.Long+18,S(a));
+            public override Vector2 Hero => PaperField.Landing;
+            // The first worn on the right: a monster from the right meets it first, one from the left the last.
+            public override Vector2 MaskHome(int slot) => PaperField.Landing+new Vector2((1-slot)*150,-High);
         }
 
         // --- Ground pieces: soft lights and flat strips with soft (fwidth) edges ---

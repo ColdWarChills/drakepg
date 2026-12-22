@@ -103,7 +103,7 @@ namespace Drakepg
             pauseBox.Set(on ? new Color(PaperCream.r, PaperCream.g, PaperCream.b, .92f) : Design.Hex(0x261d2f, .95f), on ? tone.Ink : new Color(1, .90f, .74f, .42f), on ? 2 : 1.2f);
             pauseWord.style.color = on ? tone.Ink : Cream;
             Show(cornerTag, !on);
-            if (countTimes != null) countTimes.style.color = countWord.style.color = linkWord.style.color = RowCardArt.ChainInk;
+            if (cardsWord != null) { cardsWord.style.color = nextWord.style.color; signsFor = Mathf.Min(signsFor, 0); }
             MarkViewButtons();
             MarkPaperButton();
             MarkZoomButton();

@@ -282,6 +282,7 @@ namespace Drakepg
         void FuseTags(int lead)
         {
             int used = 0;
+            for (int i = 0; i < Slots; i++) leadTagged[i] = false;
             if (lead == Fire && slideTime <= 0)
             {
                 bool burns = Run.Fusing;
@@ -301,18 +302,20 @@ namespace Drakepg
                     var (l, r, t) = PieceAt(i, n);
                     var tag = leadTags[used];
                     leadTagWords[used++].text = Times(1 + FuseStep * step);
+                    leadTagged[i] = true;
                     step += n;
                     Show(tag, true);
                     tag.style.opacity = burns ? 1 : .85f;
                     tag.style.translate = new Translate((l + r) * .5f - 25, t + 103);
                 }
             }
-            // Frost: what each piece it keeps is worth by now, frozen or not (frozen blocks stand alone, so they are counted here).
+            // Frost: what each piece it keeps is worth by now, while it is frozen (blocks in ice stand alone, so they are counted
+            // here; one that has thawed carries its number like any other piece, MaskClimbRun.cs).
             if (lead == Frost && slideTime <= 0)
                 for (int i = 0, n; i < Run.Row.Count; i += n)
                 {
                     n = Run.KeptSize(i);
-                    if (n < 2 || Run.ColdAt(i, n) == 0) continue;
+                    if (n < 2 || Run.Row[i].Ice <= 0 || Run.ColdAt(i, n) == 0) continue;
                     var (l, r, t) = PieceAt(i, n);
                     var tag = leadTags[used];
                     leadTagWords[used++].text = Times(Mathf.Round(10 * (1 + ColdStep * Run.ColdAt(i, n))) * .1f);

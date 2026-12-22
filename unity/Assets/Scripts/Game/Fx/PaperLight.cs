@@ -43,7 +43,7 @@ namespace Drakepg
         static readonly int MidId = Shader.PropertyToID("_PaperMid"), SunId = Shader.PropertyToID("_PaperSun"), DuskId = Shader.PropertyToID("_PaperDusk"),
             LampAtId = Shader.PropertyToID("_PaperLampAt"), LampColId = Shader.PropertyToID("_PaperLampCol"), WaveAtId = Shader.PropertyToID("_PaperWaveAt"),
             WaveOfId = Shader.PropertyToID("_PaperWaveOf"), RunAtId = Shader.PropertyToID("_PaperRunAt"), RunColId = Shader.PropertyToID("_PaperRunCol"),
-            CountId = Shader.PropertyToID("_PaperCount");
+            CountId = Shader.PropertyToID("_PaperCount"), OutId = Shader.PropertyToID("_PaperOut"), ShadedId = Shader.PropertyToID("_PaperShaded");
 
         /// <summary>The middle of the light on the floor, how far it reaches and how flat the floor lies.</summary>
         public static Vector2 Mid { get; private set; } = new Vector2(800, 330);
@@ -62,7 +62,16 @@ namespace Drakepg
             Shader.SetGlobalVector(MidId, new Vector4(mid.x, mid.y, reach, squash));
             Shader.SetGlobalVector(SunId, new Vector4(sun.r, sun.g, sun.b, strength));
             Shader.SetGlobalVector(DuskId, new Vector4(dusk.r, dusk.g, dusk.b, 1));
+            Shader.SetGlobalVector(OutId, Vector4.zero);
             Send();
+        }
+
+        /// <summary>The light ends on the way (PaperField): `up` floor px up both roads from the square's corner under `at`.
+        /// `figure`: what a figure's own colours are multiplied by behind that line; `left`: the light left there on the floor.</summary>
+        public static void Dark(Vector2 at, float up, Color figure, float left)
+        {
+            Shader.SetGlobalVector(OutId, new Vector4(at.x, at.y, Squash, up));
+            Shader.SetGlobalVector(ShadedId, new Vector4(figure.r, figure.g, figure.b, left));
         }
 
         /// <summary>A flare: up in `rise`, gone after `life`.</summary>
