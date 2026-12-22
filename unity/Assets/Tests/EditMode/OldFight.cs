@@ -18,7 +18,7 @@ namespace Drakepg.Tests
         static readonly int[] packs = PacksPerWave, size = PackSize, more = PackMore;
         static readonly float gap = PackGap, open = OpenLater;
         static readonly int full = RoadFull, small = SmallHp;
-        static readonly float[] hp = RunHp, hit = RunHit;
+        static readonly float[] hp = RunHp, hit = RunHit, plainWind = PlainWind, bossWind = BossWind, plainHit = PlainHit, bossScale = BossScale;
 
         public static void Off()
         {
@@ -32,6 +32,11 @@ namespace Drakepg.Tests
             SmallHp = 10;
             RunHp = new[] { 1, 1.45f, 2.1f, 2.35f, 2.8f, 3.4f };
             RunHit = new[] { 1, 1.4f, 1.65f, 1.65f, 1.8f, 2.1f };
+            PlainWind = new[] { .8f, .75f, .6f };
+            BossWind = new[] { .7f, .6f, .5f };
+            PlainHit = new[] { .6f, .2f, .16f };
+            BossScale = new[] { .5f, .3f, .28f };
+            ShipEase();
         }
 
         public static void On()
@@ -46,6 +51,11 @@ namespace Drakepg.Tests
             SmallHp = small;
             RunHp = hp;
             RunHit = hit;
+            PlainWind = plainWind;
+            BossWind = bossWind;
+            PlainHit = plainHit;
+            BossScale = bossScale;
+            ShipEase();
         }
     }
 }

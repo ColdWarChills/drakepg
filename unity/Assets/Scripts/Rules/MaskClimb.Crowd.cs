@@ -46,9 +46,18 @@ namespace Drakepg.Rules
                 else if (p.File[i] < 0) others++;
             if (packs > 0) packBeat = Math.Max(PackGap, WaveGap * others / packs);
         }
+        // In climb 1 the packs wait at the gate while so many small ones are in the light: a slow hand is never buried, a quick
+        // one never sees it.
+        internal static int EaseCrowd = 22;
         /// <summary>How fast the packs still to come run down their wait.</summary>
         float Hurry()
         {
+            if (Jumps && Eased)
+            {
+                int lit = 0;
+                foreach (var e in Pack) if (e.Small && e.Hp > 0 && e.Visible) lit++;
+                if (lit >= EaseCrowd) return 0;
+            }
             if (lined == Waves) return 1;
             int n = 0;
             foreach (var e in Pack) if (e.Small && e.Hp > 0 && e.Delay <= 0) n++;

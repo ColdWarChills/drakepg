@@ -584,6 +584,7 @@ namespace Drakepg.Rules
             StepBig(dt);
             StepFinds(dt);
             StepLead(dt);
+            StepWards(dt);
             if ((draw += plans != null && Refill && row.Count <= 2 ? 2*dt : dt) >= DrawPeriod)
             {
                 draw -= DrawPeriod;

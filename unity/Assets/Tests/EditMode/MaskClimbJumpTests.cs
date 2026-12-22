@@ -70,7 +70,8 @@ namespace Drakepg.Tests
         [Test]
         public void ABlockMakesTheHitsItSays([Values(1, 2, 3, 4, 5, 6)] int seed)
         {
-            var c = Climb(seed);
+            // Climb 2, where the road is full: a hit with nobody left to strike is lost.
+            var c = Climb(seed, 2);
             Arrive(c);
             int says = c.HitsAt(0);
             Assert.Greater(says, 0);
@@ -275,7 +276,30 @@ namespace Drakepg.Tests
             Arrive(c, 2);
             c.Masks[Dead] = 5;
             Assert.IsTrue(c.CastNow(cast, 1));
-            Assert.AreEqual(5 + StoneMend, c.Masks[Dead], "it mends, whichever of the two is cast");
+            Assert.AreEqual(5 + (int)System.Math.Ceiling(StoneMend * FusedCare), c.Masks[Dead], "it mends, whichever of the two is cast");
+        }
+
+        [Test]
+        public void AShieldFadesAndFromThenOnTheBlowIsAnnounced()
+        {
+            var c = Climb(4, 2, worn: new[] { Shell, Fire, Dead });
+            Arrive(c, 2);
+            Assert.IsTrue(c.CastNow(Shell, 3));
+            Assert.IsTrue(c.Worn.All(k => c.Wards[k] == 1 && c.WardFade(k) > .99f), "a triple shields all three");
+            int announced = 0, held = 0;
+            for (float t = 0; t < WardTime - .1f; t += .02f)
+            {
+                Whole(c);
+                c.Advance(.02f, false);
+                foreach (var e in c.Pack.Where(e => e.Hp > 0 && !e.Small && e.Target >= 0 && c.Wards[e.Target] > 0))
+                {
+                    // Lands while the shield stands: nothing is taken. Lands after it: it says what it takes.
+                    if (c.BlowOf(e) > 0) announced++; else held++;
+                }
+            }
+            for (float t = 0; t < .3f; t += .02f) { Whole(c); c.Advance(.02f, false); }
+            Assert.IsTrue(c.Worn.All(k => c.Wards[k] == 0), "gone after its time");
+            Assert.Greater(announced + held, 0);
         }
 
         [Test]

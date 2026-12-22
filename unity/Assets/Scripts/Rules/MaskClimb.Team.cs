@@ -15,7 +15,12 @@ namespace Drakepg.Rules
     public sealed partial class MaskClimb
     {
         internal static float AnswerFirst = .2f, AnswerGap = .17f;
-        internal const int AnswerMend = 4;
+        // Stone's help mends less with the leaping hits (a row is cast twice as often), and Shell's help holds one ward that
+        // moves (2026-12-23: a new ward and a new mend with every cast, and the three together could not be hurt at any depth).
+        internal static int HelpMend = 2;
+        public static int AnswerMend => Jumping ? HelpMend : 4;
+        internal static bool OneLentWard = true;
+        int lent = -1;
         struct Reply { public int Kind, Mask; public float Left; public Foe At; public List<Foe> Way; }
         readonly List<Reply> answers = new List<Reply>();
         // What the click just played would do, asked right before it (Play): the helpers' targets come from it.
@@ -136,7 +141,13 @@ namespace Drakepg.Rules
             {
                 // One ward, on the weakest mask that has none.
                 int bare = r.Mask >= 0 && !Broken(r.Mask) ? r.Mask : Weakest(true);
-                if (bare >= 0) Ward(bare, 1);
+                if (bare < 0) return;
+                if (Jumps && OneLentWard)
+                {
+                    if (lent >= 0 && lent != bare && Wards[lent] == 1) { Wards[lent] = 0; WardLeft[lent] = 0; }
+                    lent = Wards[bare] > 0 && lent != bare ? -1 : bare;
+                }
+                Ward(bare, 1);
                 return;
             }
             if (kind == Storm)

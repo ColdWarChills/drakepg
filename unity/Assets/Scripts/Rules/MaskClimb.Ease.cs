@@ -31,8 +31,10 @@ namespace Drakepg.Rules
             // had only been tried at .6 s. At 1.3 s, five sets of masks: a careless hand now wins 90 to 100 of 100 (was 48
             // to 96), one that clicks the biggest piece at once 63 to 93 (was 18 to 61). Before: .7 / .75 and .9 / .55 / .7.
             EaseWind = new[] { .55f, .55f, .55f, .55f };
-            EaseHp = new[] { .6f, .6f, .6f, .7f };
-            EaseBossHit = .45f;
+            // 2026-12-23, for the leaping hits (with EaseCrowd): a hand that clicks anything, once in 2 s, wins 95% of its
+            // climbs (was 82%), one that mashes at 1.5 s 99% (was 93%); 240 runs each.
+            EaseHp = Jumping ? new[] { .5f, .5f, .5f, .55f } : new[] { .6f, .6f, .6f, .7f };
+            EaseBossHit = Jumping ? .38f : .45f;
             EaseBossHp = .55f;
             // Climb 2 at 1.3 s, 100 runs: the hand that clicks the biggest piece at once wins 39% of them (was 17%) and loses 46
             // of its 55 on floor 4 (was 30 of 75); a careless one wins 74% (was 58%); a careful one all but one, as before.

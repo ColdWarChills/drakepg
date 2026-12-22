@@ -74,7 +74,7 @@ namespace Drakepg.Rules
               "Chilled ones shatter over all behind them." },
             { "Monsters go for it first. Each cast mends a mask.", "Each cast mends more.", "A cast brings back a broken mask.",
               "Whoever hits Stone is hurt." },
-            { "A pair shields one mask, a triple all three.", "A shield throws the attacker back.", "Shields hold two blows.",
+            { "A pair shields one mask for a moment, a triple all three.", "A shield throws the attacker back.", "Shields hold two blows.",
               "A breaking shield hits everyone near." },
             { "Shoves a big one back into the others.", "Shoves in a row grow harder for longer.", "Shoves throw farther and hit harder.",
               "A shove also hits the one behind." },

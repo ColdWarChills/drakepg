@@ -72,8 +72,10 @@ namespace Drakepg.Rules
         // 2026-12-22, climbs 2 and 3 were a wall for the learner: PlainHit there .35 and .33 to .2 and .16, the Stormcoil's
         // health 1150 to 1000. Boss health alone (620 and 720) reached the same wins but left a skilled player a 3 to 5 s
         // boss fight, half of the Frostbinder's without one freeze.
-        internal static float[] PlainWind = { .8f, .75f, .6f }, BossWind = { .7f, .6f, .5f },
-            PlainHit = { .6f, .2f, .16f }, BossScale = { .5f, .3f, .28f };
+        // 2026-12-23: in climbs 2 and 3 they swing half again as often and each blow takes less: danger comes in small bites one
+        // can answer, not in one late blow (as many climbs won, the health goes in more and smaller steps).
+        internal static float[] PlainWind = { .8f, 1.2f, 1 }, BossWind = { .7f, .9f, .8f },
+            PlainHit = { .5f, .16f, .13f }, BossScale = { .5f, .22f, .19f };
         /// <summary>The boss's wind-up rate in this climb.</summary>
         float BossRate => BossWind[Setup.Tier - 1];
 
@@ -303,7 +305,7 @@ namespace Drakepg.Rules
         /// own guard takes it).</summary>
         public int BlowOf(Foe e)
         {
-            if (plans == null || e.Hp <= 0 || e.Small || e.Target < 0 || Wards[e.Target] > 0 || GuardAt >= 0) return 0;
+            if (plans == null || e.Hp <= 0 || e.Small || e.Target < 0 || WardedFrom(e) || GuardAt >= 0) return 0;
             int damage = SwingDamage(e);
             return e.Rushing && !(e.Boss && Move == BossMove.Charge) ? damage * 3 / 2 : damage;
         }

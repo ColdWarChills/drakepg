@@ -241,7 +241,8 @@ namespace Drakepg
             }
         }
 
-        /// <summary>A mask's wards as card: a pleated collar open behind it, a second one round the first.</summary>
+        /// <summary>A mask's wards as card: a pleated collar open behind it, a second one round the first. It folds shut as the
+        /// ward's time runs out.</summary>
         void PaperWards(int k,FrontMask m,int slot,int wards)
         {
             for (int i = 0; i < 2; i++)
@@ -259,7 +260,7 @@ namespace Drakepg
                 }
                 p.At = m.At+new Vector2(0,MaskSide*.05f);
                 p.Size = MaskSide*(i == 0 ? .80f : .97f)*(1+.02f*Mathf.Sin(maskClock*3+m.Phase+i))*Mathf.Max(.01f,m.Shown);
-                p.More.x = 1.95f+.05f*Mathf.Sin(maskClock*2.2f+m.Phase);
+                p.More.x = Mathf.Lerp(.35f,1.95f,Mathf.Sqrt(Run.WardFade(k)))+.05f*Mathf.Sin(maskClock*2.2f+m.Phase);
                 p.Order = view.MaskOrder(slot)-2-i;
             }
         }
