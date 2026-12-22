@@ -539,6 +539,7 @@ namespace Drakepg
                 if (keys.digit1Key.wasPressedThisFrame || keys.numpad1Key.wasPressedThisFrame) Pick(0);
                 else if (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame) Pick(1);
                 else if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) Pick(2);
+                else if (keys.digit4Key.wasPressedThisFrame || keys.numpad4Key.wasPressedThisFrame) Pick(3);
                 else if (keys.rKey.wasPressedThisFrame) DealAgain();
             }
             // Behind the cards the next floor's sheet paints in.
@@ -630,13 +631,14 @@ namespace Drakepg
             Title(choice,640,121,Run.InRun ? two ? "Take two" : "Take one" : two ? "Strengthen two masks" : "Strengthen a mask",49,Word(Cream));
             Ui.Text(choice,640,164,Run.InRun ? "Every mask mends. A broken one comes back." : two ? $"Choose two upgrades for this climb. Every mask then mends {Run.MendAmount}; a broken one comes back."
                 : $"Choose one upgrade for this climb. Every mask mends {Run.MendAmount}; a broken one comes back.",21,Word(Muted),false,.5f,.5f);
+            var fan = CardFan(choice,204,Run.Offer.Count,out float x0);
             for (int i=0;i<Run.Offer.Count;i++)
             {
                 var offered = Run.Offer[i];
                 // A card taken for the first of two picks leaves its place empty; the keys stay where they were.
                 if (offered.Taken) continue;
-                if (offered.IsRow) { int at = i; RowCardPanel(choice,89+i*375,204,offered.Row,i+1,()=>Pick(at)); continue; }
-                if (Run.Leaps) { int at = i; MaskCardPanel(choice,89+i*375,204,offered,i+1,()=>Pick(at)); continue; }
+                if (offered.IsRow) { int at = i; RowCardPanel(fan,x0+i*375,0,offered.Row,i+1,()=>Pick(at)); continue; }
+                if (Run.Leaps) { int at = i; MaskCardPanel(fan,x0+i*375,0,offered,i+1,()=>Pick(at)); continue; }
                 int kind = offered.Kind, lv = Run.Levels[kind], index = i;
                 bool line = offered.Line, full = !line && lv >= MaxLevel;
                 // Above the row, so a click meant for a block never picks a card.

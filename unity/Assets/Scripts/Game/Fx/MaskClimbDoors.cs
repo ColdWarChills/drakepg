@@ -208,6 +208,21 @@ namespace Drakepg
             NextClimb();
         }
 
+        // Where the cards of a choice lie: a row round the middle of the screen, a little smaller when there are four.
+        VisualElement CardFan(VisualElement parent, float top, int n, out float x0)
+        {
+            float wide = n * 375 - 23, size = Mathf.Min(1, 1228 / wide);
+            var fan = new VisualElement { pickingMode = PickingMode.Ignore };
+            fan.style.position = Position.Absolute;
+            fan.style.left = 640;
+            fan.style.top = top + 341 * (1 - size) * .5f;
+            fan.style.transformOrigin = new TransformOrigin(0, 0);
+            fan.style.scale = new Scale(new Vector3(size, size, 1));
+            parent.Add(fan);
+            x0 = -wide * .5f;
+            return fan;
+        }
+
         void SpoilsPanel()
         {
             spoilsUp = true;
@@ -219,15 +234,15 @@ namespace Drakepg
             bool fuse = Run.Offer.Count > 0 && Run.Offer[0].IsFuse;
             Title(overlay, 640, 127, fuse ? "Fuse two masks" : Run.SpoilPicks > 1 ? "Take two" : "Take one", 50, Word(Cream));
             bool any = false;
-            float x0 = 640 - (Run.Offer.Count * 375 - 23) * .5f;
+            var fan = CardFan(overlay, 196, Run.Offer.Count, out float x0);
             for (int i = 0; i < Run.Offer.Count; i++)
             {
                 int index = i;
                 var card = Run.Offer[i];
                 if (card.Taken || !card.IsRow && !Run.Leaps) continue;
                 any = true;
-                if (card.IsRow) RowCardPanel(overlay, x0 + i * 375, 196, card.Row, i + 1, () => Pick(index));
-                else MaskCardPanel(overlay, x0 + i * 375, 196, card, i + 1, () => Pick(index));
+                if (card.IsRow) RowCardPanel(fan, x0 + i * 375, 0, card.Row, i + 1, () => Pick(index));
+                else MaskCardPanel(fan, x0 + i * 375, 0, card, i + 1, () => Pick(index));
             }
             // Every row card at its best: nothing left to choose here.
             if (!any) { NextClimb(); return; }

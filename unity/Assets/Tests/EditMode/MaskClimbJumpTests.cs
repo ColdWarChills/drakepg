@@ -303,20 +303,21 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void TwoCardsAStopWithEachStepBought([Values(0, 1, 2, 3)] int steps)
+        public void FourCardsToChooseFromWithEachStepBoughtAndStillOneTaken([Values(0, 1, 2, 3)] int steps)
         {
             var hero = new int[ClimbGrowth.Things];
             hero[ClimbGrowth.Picks] = steps;
             var c = new MaskClimb(9, new ClimbSetup { Tier = 1, Worn = new[] { Storm, Fire, Dead }, Twists = NoTwist, Run = true, Hero = hero,
                 Kept = new ClimbKept { Acts = 1, FuseA = Storm, FuseB = Fire } });
-            int[] taken = new int[Last + 1];
+            int[] taken = new int[Last + 1], shown = new int[Last + 1];
             for (int floor = 1; floor <= Last; floor++)
             {
                 ClearFloor(c);
-                if (floor == Last) { Assert.IsTrue(c.DealSpoils()); while (c.SpoilsUp) { Assert.IsTrue(c.TakeSpoil(Free(c))); taken[floor]++; } }
-                else while (c.State == Phase.Choosing) { Assert.IsTrue(c.Pick(Free(c))); taken[floor]++; }
+                if (floor == Last) { Assert.IsTrue(c.DealSpoils()); shown[floor] = c.Offer.Count; while (c.SpoilsUp) { Assert.IsTrue(c.TakeSpoil(Free(c))); taken[floor]++; } }
+                else while (c.State == Phase.Choosing) { shown[floor] = c.Offer.Count; Assert.IsTrue(c.Pick(Free(c))); taken[floor]++; }
             }
-            Assert.AreEqual(new[] { 0, steps >= 1 ? 2 : 1, 0, steps >= 2 ? 2 : 1, steps >= 3 ? 2 : 1 }, taken);
+            Assert.AreEqual(new[] { 0, 1, 0, 1, 1 }, taken, "one card a stop, always");
+            Assert.AreEqual(new[] { 0, steps >= 1 ? 4 : 3, 0, steps >= 2 ? 4 : 3, steps >= 3 ? 4 : 3 }, shown);
         }
 
         [Test]
@@ -324,7 +325,8 @@ namespace Drakepg.Tests
         {
             var p = new ClimbProgress();
             var worn = new[] { 0, 1, 2 };
-            Assert.AreEqual(ClimbTown.Clock, p.NextLight(worn).At, "the first light is a cheap one");
+            Assert.AreEqual(Stone, p.NextLight(worn).Mask, "the first light is a new mask");
+            Assert.LessOrEqual(p.NextLight(worn).Price, ClimbGrowth.Pay(1, 1, 5, 0, false, false), "a run lost on its second floor pays for it");
             Assert.IsFalse(p.TakeLight(p.NextLight(worn)), "not without ink");
             p.Ink = 100000;
             var masks = new List<int>();

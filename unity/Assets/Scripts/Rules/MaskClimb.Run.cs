@@ -316,7 +316,6 @@ namespace Drakepg.Rules
             if (FusionDue) { DealFusions(); return true; }
             Deal();
             if (!Merged) DealRowCards(3);
-            else if (HeroOf(ClimbGrowth.Picks) >= 3) SpoilPicks = 2;
             return true;
         }
 
@@ -369,7 +368,9 @@ namespace Drakepg.Rules
         }
 
         // How much tougher and harder the monsters are for what the run has found, by climbs won in it.
-        internal static float[] RunHp = { 1, 1.9f, 3, 3.6f, 4.2f, 5 }, RunHit = { 1, 1.5f, 1.9f, 2, 2.2f, 2.5f };
+        // The fourth to sixth climb go through the first three stages again: from there it climbs on, so each is a little harder
+        // than the last (2026-12-23, the bots' `far`; before, the fourth and fifth were a rest).
+        internal static float[] RunHp = { 1, 1.9f, 3, 4.2f, 5.2f, 6.2f }, RunHit = { 1, 1.5f, 1.9f, 2.6f, 2.9f, 3.2f };
         static float ByActs(float[] table, int acts) => acts < table.Length ? table[acts] : table[table.Length - 1] * (1 + .2f * (acts - table.Length + 1));
         float RunTough => ActsDone == 0 ? 1 : ByActs(RunHp, ActsDone);
         float RunHard => ActsDone == 0 ? 1 : ByActs(RunHit, ActsDone);

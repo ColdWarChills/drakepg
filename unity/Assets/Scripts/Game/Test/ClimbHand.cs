@@ -369,7 +369,7 @@ namespace Drakepg
 
         static int FirstCard(MaskClimb run)
         {
-            for (int i = 0; i < run.Offer.Count && i < 3; i++) if (!run.Offer[i].Taken) return i;
+            for (int i = 0; i < run.Offer.Count && i < 4; i++) if (!run.Offer[i].Taken) return i;
             return 0;
         }
 

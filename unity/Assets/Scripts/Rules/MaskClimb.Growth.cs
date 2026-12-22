@@ -146,14 +146,20 @@ namespace Drakepg.Rules
             Shuffle(masks);
             var finds = RowCardDue ? FreeCards(1) : new List<RowCard>();
             Shuffle(finds);
-            // Two of one kind and one of the other, turn about by the deal's own draw.
-            int steps = Math.Min(masks.Count, finds.Count == 0 ? 3 : deal.Next(2) + 1);
-            steps = Math.Max(steps, Math.Min(masks.Count, 3 - finds.Count));
+            // Two of one kind and one of the other, turn about by the deal's own draw; two of each where four are shown.
+            int show = Shown;
+            int steps = Math.Min(masks.Count, finds.Count == 0 ? 3 : show > 3 ? 2 : deal.Next(2) + 1);
+            steps = Math.Max(steps, Math.Min(masks.Count, show - finds.Count));
             for (int i = 0; i < steps; i++) offer.Add(masks[i]);
             offer.Sort((a, b) => Array.IndexOf(worn, a.Kind).CompareTo(Array.IndexOf(worn, b.Kind)));
-            for (int i = 0; i < finds.Count && offer.Count < 3; i++) offer.Add(new Card { Kind = -1, Row = finds[i], IsRow = true });
+            for (int i = 0; i < finds.Count && offer.Count < show; i++) offer.Add(new Card { Kind = -1, Row = finds[i], IsRow = true });
             foreach (int k in worn) if (offer.Count < 3 && !offer.Exists(c => c.Kind == k)) offer.Add(new Card { Kind = k });
         }
+
+        // "Four cards", the hero's fourth thing: one more card to choose from at this stop (floor 1, floor 3, the boss: a step
+        // each). It was a second card to take until 2026-12-23: that alone doubled how far a run went, and it is one more card
+        // where he wants fewer.
+        int Shown => HeroOf(ClimbGrowth.Picks) >= (State == Phase.Won ? 3 : Floor <= 1 ? 1 : 2) ? 4 : 3;
 
         void OpenCards()
         {
@@ -176,9 +182,7 @@ namespace Drakepg.Rules
 
         // Upgrades still to pick on this floor's cards (two on the first floors with the hero's "Two upgrades").
         public int PicksLeft { get; private set; }
-        // One choice of three: the stops are floor 1, floor 3 and the boss, a step for each (the boss: DealSpoils).
-        int PicksFor(int floor) => (Merged && InRun ? floor == 1 && HeroOf(ClimbGrowth.Picks) >= 1 || floor == 3 && HeroOf(ClimbGrowth.Picks) >= 2
-            : floor <= HeroOf(ClimbGrowth.Picks)) ? 2 : 1;
+        int PicksFor(int floor) => !(Merged && InRun) && floor <= HeroOf(ClimbGrowth.Picks) ? 2 : 1;
 
         /// <summary>Waves cleared over the whole climb (12 for a win).</summary>
         public int WavesCleared => State == Phase.Won ? Last * Waves : (Floor - 1) * Waves + Math.Max(0, Wave - 1);

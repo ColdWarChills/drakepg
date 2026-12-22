@@ -29,7 +29,8 @@ namespace Drakepg.Rules
 
         // --- Mastery: three steps per owned mask ---
         public const int Steps = 3;
-        public static readonly int[] MasteryPrice = { 60, 140, 280 };
+        // Behind the road of lights (ClimbTown), where a run pays 800 ink and more.
+        public static readonly int[] MasteryPrice = { 150, 350, 700 };
         // Step 2 (2026-12-22, was +10 health): a pair of it opens every floor (MaskClimb.OpenPairs).
         public static string MasteryWords(int kind, int step) => step switch
         {
@@ -41,10 +42,10 @@ namespace Drakepg.Rules
         // --- The hero's own things by his camp: three steps each ---
         // Thing 1 was "Defend sooner" until Defend left the climb (2026-12-21); its bought steps now make every mask tougher.
         public const int Slow = 0, Sturdy = 1, Mending = 2, Picks = 3, Things = 4;
-        public static readonly int[] HeroPrice = { 8, 45, 110 };
+        public static readonly int[] HeroPrice = { 8, 45, 110 }, PicksPrice = { 60, 140, 280 };
         /// <summary>The ink of step `step` (0 to 2) of a hero thing: "Two upgrades" costs what a mastery step costs.</summary>
-        public static int HeroPriceOf(int thing, int step) => (thing == Picks ? MasteryPrice : HeroPrice)[Math.Max(0, Math.Min(Steps - 1, step))];
-        public static readonly string[] HeroNames = { "Slow longer", "Tougher masks", "Mend more", "Two cards" };
+        public static int HeroPriceOf(int thing, int step) => (thing == Picks ? PicksPrice : HeroPrice)[Math.Max(0, Math.Min(Steps - 1, step))];
+        public static readonly string[] HeroNames = { "Slow longer", "Tougher masks", "Mend more", "Four cards" };
         public const float SlowStep = .75f;
         public const int MendStep = 5, SturdyStep = 4;
 
@@ -59,8 +60,8 @@ namespace Drakepg.Rules
             Slow => $"Slow time lasts {FocusOf(steps):0.##} s.",
             Sturdy => $"+{SturdyOf(steps)} health on every mask.",
             Mending => $"Masks mend {MendOf(steps)} between floors.",
-            _ when MaskClimb.Merged => steps == 0 ? "Take one card at every stop." : steps == 1 ? "Take two cards after floor 1." :
-                steps == 2 ? "Take two after floors 1 and 3." : "Take two at every stop.",
+            _ when MaskClimb.Merged => steps == 0 ? "Three cards to choose from." : steps == 1 ? "Four cards to choose from after floor 1." :
+                steps == 2 ? "Four cards after floors 1 and 3." : "Four cards at every stop.",
             _ => steps == 0 ? "One upgrade after each floor." : steps == 1 ? "Two upgrades after floor 1." :
                 steps == 2 ? "Two upgrades after floors 1 and 2." : "Two upgrades after every floor."
         };

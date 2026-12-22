@@ -130,9 +130,14 @@ namespace Drakepg.Rules
         public bool LightPlace(int place)
         {
             if (!ClimbTown.IsShop(place) || !Spend(PlacePrice(place))) return false;
+            SetLit(place);
+            return true;
+        }
+
+        void SetLit(int place)
+        {
             (Town ??= new List<int>()).Add(place);
             if (place == ClimbTown.Printer) foreach (var card in ClimbTown.FirstPlates) Plates |= 1 << (int)card;
-            return true;
         }
 
         public bool HasPlate(RowCard card) => (Plates & 1 << (int)card) != 0;
@@ -161,7 +166,7 @@ namespace Drakepg.Rules
                 var (place, step) = ClimbTown.OnRoad(i);
                 int thing = ClimbTown.ThingOf(place);
                 if (thing >= 0 ? Hero[thing] >= step : Lit(place)) continue;
-                return new ClimbBuy(PlacePrice(place), thing, ClimbTown.IsMask(place) ? place : -1, false, ClimbTown.IsShop(place) ? place : -1);
+                return new ClimbBuy(ClimbTown.PriceOn(i), thing, ClimbTown.IsMask(place) ? place : -1, false, ClimbTown.IsShop(place) ? place : -1);
             }
             var best = ClimbBuy.None;
             for (int own = 1; own >= 0 && best.Price == 0; own--)
@@ -195,8 +200,15 @@ namespace Drakepg.Rules
         }
 
         /// <summary>Pays for the next light and takes it. False when his ink does not reach.</summary>
-        public bool TakeLight(ClimbBuy buy) => buy.Price > 0 && buy.Price <= Ink &&
-            (buy.Mastery ? Master(buy.Mask) : buy.Mask >= 0 ? BuyMask(buy.Mask) : buy.Thing >= 0 ? HeroStep(buy.Thing) : LightPlace(buy.Place));
+        public bool TakeLight(ClimbBuy buy)
+        {
+            if (buy.Mastery) return Master(buy.Mask);
+            if (!Spend(buy.Price)) return false;
+            if (buy.Mask >= 0) Owned.Add(buy.Mask);
+            else if (buy.Thing >= 0) Hero[buy.Thing]++;
+            else SetLit(buy.Place);
+            return true;
+        }
 
         /// <summary>Puts a card on the press, or takes it off again (-1). False without the printer or its plate.</summary>
         public bool PickPrint(int card)
