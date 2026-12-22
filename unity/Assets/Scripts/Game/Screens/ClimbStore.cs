@@ -14,7 +14,7 @@ namespace Drakepg
     // Kept as numbers in the progress file: Defend (2026-12-21: gone from the climb) keeps its place, never taught.
     public enum ClimbLesson { Click, Together, Defend, Slow, BestSize, Card, Ink, FirstFloor, Chain, Big }
 
-    public static class ClimbStore
+    public static partial class ClimbStore
     {
         [Serializable]
         sealed class Kept
@@ -165,12 +165,13 @@ namespace Drakepg
         // --- The first minutes: one mark per thing done, kept so its cue never comes back ---
 
         /// <summary>He has done this once (its cue is gone for good).</summary>
-        public static bool Learned(ClimbLesson lesson) => Data.Learned.Contains((int)lesson);
+        public static bool Learned(ClimbLesson lesson) => Data.Learned.Contains((int)lesson) || Cheating && cheatLearned.Contains((int)lesson);
 
         /// <summary>Marked in memory only (a fight never writes the file); SaveLearned, or any other save, keeps it.</summary>
         public static void Learn(ClimbLesson lesson)
         {
             if (Learned(lesson)) return;
+            if (Cheating) { cheatLearned.Add((int)lesson); return; }
             Data.Learned.Add((int)lesson);
             learnedDirty = true;
         }
@@ -178,7 +179,7 @@ namespace Drakepg
         /// <summary>Writes the marks taken since the last save (a floor's end, the result, giving up, leaving the fight).</summary>
         public static void SaveLearned()
         {
-            if (learnedDirty) Save();
+            if (learnedDirty && !Cheating) Save();
         }
 
         /// <summary>The test link: every lesson mark cleared and saved, so the first minutes play again.</summary>
@@ -235,7 +236,7 @@ namespace Drakepg
         /// <summary>Keeps a run at the start of its next climb (after a boss, and again once its spoils are taken).</summary>
         public static void KeepRun(ClimbSetup next)
         {
-            if (next?.Kept == null) return;
+            if (next?.Kept == null || next.Cheat) return;
             Data.Run = new Going { On = true, Tier = next.Tier, Depth = next.Depth, Worn = (int[])next.Worn.Clone(), Crown = next.Lead + 1, Kept = next.Kept };
             Save();
         }
@@ -300,6 +301,7 @@ namespace Drakepg
         /// <summary>Call once when a climb ends: pays a won climb and saves.</summary>
         public static ClimbReward Finish(MaskClimb run)
         {
+            if (run.Cheated) return Uncounted(run, run.State == MaskClimb.Phase.Won ? "won" : "lost");
             var reward = Progress.Finish(run);
             Save();
             if (reward.Won) KeepRun(run.After()); else EndRun(run);
@@ -310,7 +312,7 @@ namespace Drakepg
         /// <summary>What the climb did toward its masks' ways so far, kept at once (nothing written when nothing is new).</summary>
         public static void KeepDeeds(MaskClimb run)
         {
-            if (run?.Setup == null) return;
+            if (run?.Setup == null || run.Cheated) return;
             bool fresh = false;
             foreach (int k in run.Worn) fresh |= !Progress.CanLead(k) && Progress.DeedsNow(run, k) != Progress.Deeds[k];
             Progress.KeepDeeds(run);
@@ -321,7 +323,7 @@ namespace Drakepg
         /// What giving up now pays: the same as a loss at this point (the waves and twisted floors cleared so far; nothing
         /// for the old climb with no setup).
         /// </summary>
-        public static int LossInk(MaskClimb run) => run?.Setup == null ? 0
+        public static int LossInk(MaskClimb run) => run?.Setup == null || run.Cheated ? 0
             : run.Pays(false, false);
 
         /// <summary>
@@ -332,6 +334,7 @@ namespace Drakepg
         {
             if (run == null) return new ClimbReward();
             if (run.State == MaskClimb.Phase.Won || run.State == MaskClimb.Phase.Lost) return Finish(run);
+            if (run.Cheated) return Uncounted(run, "gave_up");
             var reward = new ClimbReward { Tier = run.Tier, Depth = run.Setup?.Depth ?? 1 };
             reward.Ink = LossInk(run);
             Progress.CountDeeds(run, reward);

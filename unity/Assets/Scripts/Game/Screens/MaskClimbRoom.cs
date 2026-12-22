@@ -44,7 +44,7 @@ namespace Drakepg
         readonly Banner[] banners = new Banner[3];
         readonly float[] bannerAlpha = { 1, 1, 1 };
         ClimbBox plaque;
-        Label plaqueWord, plaqueNote, titleWord, testLink;
+        Label plaqueWord, plaqueNote, titleWord;
         VisualElement plaqueRoot, card;
         float plaqueNudge;
 
@@ -275,21 +275,14 @@ namespace Drakepg
             Click(title, ToTitle);
             // A test link: the editor and a build started with -dev only (ClimbDev).
             if (!ClimbDev.On) return;
-            // In the city they lie small in the empty corner below, out of the picture.
-            testLink = Ui.Text(Root, Town ? 14 : 22, Town ? 684 : 72, "Open everything (test)", Town ? 12 : 13, Graphite, false, 0, .5f);
-            testLink.name = "room-open-all";
-            testLink.style.opacity = Town ? .4f : .6f;
-            Click(testLink, () => { Sfx.Play("click"); OpenAll(); });
-            // Climb 1's depths 2 to 4 open on this progress file, so its armoured monsters can be met without winning first.
-            depthLink = Ui.Text(Root, Town ? 14 : 22, Town ? 702 : 92, "Open depths 2-4 (test)", Town ? 12 : 13, Graphite, false, 0, .5f);
-            depthLink.name = "room-open-depths";
-            depthLink.style.opacity = Town ? .4f : .6f;
-            Click(depthLink, () => { Sfx.Play("click"); OpenDepths(); });
+            // In the city it lies small in the empty corner below, out of the picture.
+            ClimbCheats.Word(this, Town ? 14 : 22, Town ? 698 : 74, 0);
         }
 
-        Label depthLink;
+        /// <summary>The save was changed by a cheat: the room shows it as it is now.</summary>
+        internal void Reread() => Refresh();
 
-        /// <summary>The test link: climb 1 can start at depths 1 to 4 (its depth picker shows by its banner).</summary>
+        /// <summary>For the driver: climb 1 can start at depths 1 to 4 (its depth picker shows by its banner).</summary>
         public void OpenDepths()
         {
             ClimbStore.OpenDepths(1, 4);
@@ -302,8 +295,6 @@ namespace Drakepg
             var ink = inkNow.Ink;
             if (!Town) titleWord.style.color = ink;
             (titleWord.parent.Q("box") as ClimbBox)?.Set(new Color(Cream.r, Cream.g, Cream.b, .85f), new Color(ink.r, ink.g, ink.b, .7f), 1.5f);
-            if (testLink != null) testLink.style.color = ink;
-            if (depthLink != null) depthLink.style.color = ink;
             if (plaqueNote != null) plaqueNote.style.color = ink;
             PaintPlaque();
             PaintRow();
@@ -484,7 +475,7 @@ namespace Drakepg
             StepCrowns(dt);
             StepCamp(dt);
             StepRoomLesson(dt);
-            if (!InputEnabled) return;
+            if (!InputEnabled || ClimbCheats.Step(this)) return;
             var keys = Keyboard.current;
             if (keys == null) return;
             if (keys.escapeKey.wasPressedThisFrame)

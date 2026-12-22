@@ -39,6 +39,8 @@ namespace Drakepg.Rules
         // From the town (ClimbTown): the row card a run begins with (-1 none), how often its cards may be dealt again in this
         // climb, and a curse taken along for more ink (-1 none). None of them in a first climb's lessons.
         public int Print = -1, Redeals, Toll = -1;
+        // Started or changed by a cheat (MaskClimb.Cheats.cs): this climb and those after it count for nothing.
+        public bool Cheat;
     }
 
     public static class ClimbBook

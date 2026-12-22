@@ -301,6 +301,7 @@ namespace Drakepg.Rules
 
         int SwingDamage(Foe e)
         {
+            if (unhurt) return 0;
             int t = Setup.Tier - 1;
             float deeper = ClimbGrowth.DepthHit(Depth) * RunHard;
             if (e.Boss) return (int)Math.Round(BossHit[t] * BossScale[t] * deeper * (Eased ? EaseBossHit : 1));

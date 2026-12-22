@@ -339,7 +339,7 @@ namespace Drakepg.Rules
             {
                 Tier = lap ? 1 : Tier + 1, Depth = lap ? Math.Min(ClimbGrowth.MaxDepth, Depth + 1) : Depth, Worn = (int[])worn.Clone(),
                 Mastery = Setup.Mastery, Hero = Setup.Hero, Run = true, Kept = kept, Locked = Setup.Locked, Lead = Setup.Lead,
-                Redeals = Setup.Redeals, Toll = Setup.Toll
+                Redeals = Setup.Redeals, Toll = Setup.Toll, Cheat = Cheated
             };
         }
 

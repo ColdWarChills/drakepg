@@ -84,7 +84,7 @@ namespace Drakepg
         void Start()
         {
 #if !UNITY_EDITOR
-            if (ClimbFrameLog.FromCommandLine()) return;
+            if (ClimbFrameLog.FromCommandLine() || ClimbHand.FromCommandLine()) return;
 #endif
             Go(new MaskClimbTitle(), 0);
         }

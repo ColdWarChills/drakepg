@@ -60,7 +60,7 @@ namespace Drakepg.Rules
         public float DeedShare(int kind) => CanLead(kind) ? 1 : Deeds == null || kind >= Deeds.Length ? 0 : Math.Min(1, Deeds[kind] / (float)ClimbLeads.DeedAt[kind]);
 
         /// <summary>A mask's deeds with what this climb did since they were last counted.</summary>
-        public int DeedsNow(MaskClimb climb, int kind) => Deeds[kind] + climb.Deeds[kind] - climb.DeedsKept[kind];
+        public int DeedsNow(MaskClimb climb, int kind) => climb.Cheated ? Deeds[kind] : Deeds[kind] + climb.Deeds[kind] - climb.DeedsKept[kind];
 
         /// <summary>Counts what a climb did toward its masks' ways since the last time: at the moment a way is earned, after
         /// each floor and when the climb is left, so nothing done is ever lost.</summary>

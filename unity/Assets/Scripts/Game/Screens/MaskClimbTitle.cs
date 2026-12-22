@@ -92,6 +92,7 @@ namespace Drakepg
                     Sfx.Play("click");
                     again.text = "First minutes cleared (test)";
                 });
+                ClimbCheats.Word(this, 1262, 50, 1);
             }
         }
 
@@ -135,7 +136,7 @@ namespace Drakepg
             float shown = Mathf.Clamp01((clock - .45f) / .6f);
             if (Painted) StepPainted(shown);
             else StepPaper(shown);
-            if (!InputEnabled) return;
+            if (!InputEnabled || ClimbCheats.Step(this)) return;
             Keys();
         }
 

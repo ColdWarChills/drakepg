@@ -75,6 +75,7 @@ namespace Drakepg
             MakeLessons();
             ApplyHud();
             Sync(0);
+            ClimbCheats.Enter(this);
             // The climb's own play record (PlayLog.Climb*): written at a floor's end and the climb's end only.
             PlayLog.ClimbStart(Run);
         }
@@ -502,7 +503,7 @@ namespace Drakepg
 
         public override void Tick(float dt)
         {
-            if (!InputEnabled) return;
+            if (!InputEnabled || ClimbCheats.Step(this)) return;
             var keys = Keyboard.current;
             if (keys != null && keys.escapeKey.wasPressedThisFrame)
             {
@@ -728,6 +729,23 @@ namespace Drakepg
             Button(overlay,640,383,"Settings",OpenSettings,310,main:false).name = "pause-settings";
             Button(overlay,640,457,"Give up",AskGiveUp,310,main:false).name = "pause-give-up";
             Button(overlay,640,531,"Title",TitleScreen,310,main:false).name = "pause-title";
+            if (ClimbDev.On) Button(overlay,640,605,"Cheats",() => ClimbCheats.Open(this),310,main:false).name = "pause-cheats";
+        }
+
+        // The cheats' sheet is up over a running fight: it stands still, with no pause sheet under the other one.
+        bool held;
+        internal void HoldForCheats()
+        {
+            if (paused) return;
+            held = paused = true;
+            Anim.TimeScale = 0;
+        }
+
+        /// <summary>The cheats' sheet went: on with the fight, or back to the pause sheet it came from (`play`: on from there too).</summary>
+        internal void AfterCheats(bool play)
+        {
+            if (held) { held = paused = false; Anim.TimeScale = 1; }
+            else if (play && paused) Resume();
         }
 
         public void OpenSettings()
@@ -767,6 +785,7 @@ namespace Drakepg
         void Restart()
         {
             Anim.TimeScale = 1;
+            if (ClimbCheats.Again(Run)) return;
             GameRoot.I.Go(new MaskClimbScreen(Run.Setup != null ? new MaskClimb(Environment.TickCount,ClimbStore.Again(Run.Setup)) : null));
         }
         void MasksScreen() { Anim.TimeScale = 1; GameRoot.I.Go(new MaskClimbRoom()); }
@@ -1048,6 +1067,7 @@ namespace Drakepg
             PlayLog.ClimbEnd(Run, "left", 0);
             SaveLessons();
             ClimbStore.KeepDeeds(Run);
+            ClimbStore.Fight = null;
             DropPaper();
             PaperMonster.CardBorder = 0;
             ClimbSettings.Changed -= FrameCap;

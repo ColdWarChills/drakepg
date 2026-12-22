@@ -164,7 +164,7 @@ namespace Drakepg.Rules
         }
 
         /// <summary>What one small one's bump costs a mask.</summary>
-        int BumpDamage => Math.Max(1, (int)Math.Round(SmallHit[Setup.Tier - 1] * ClimbGrowth.DepthHit(Depth) * RunHard));
+        int BumpDamage => unhurt ? 0 : Math.Max(1, (int)Math.Round(SmallHit[Setup.Tier - 1] * ClimbGrowth.DepthHit(Depth) * RunHard));
 
         // A small one is at the masks: it leaps at the one it goes for and is gone.
         void Bump(Foe e)
