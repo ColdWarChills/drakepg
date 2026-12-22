@@ -15,7 +15,22 @@ What other people do (threads, repos, videos he brings), each idea with a verdic
 - **What he has played:** everything up to the lag hunt (2026-12-21, midday). **Not played by him yet:** monsters as a stream, the fighters told apart, the charge mark and its answer in the row, casts shown before the click, the room without the hero, climb 1 for a newcomer, the fight without Defend, the cleaned-up project.
 - **His progress file** `C:\Users\Epic\AppData\LocalLow\drakepg\drakepg\mask-climb-editor.json` is never written by a chat: a driven Play runs on a copy through `ClimbStore.Use(path)`, leaves the climb for the title before `ClimbStore.Use(null)`, and the file's sha256 is compared before and after. His F11 notes and play records are in the worktree's `unity/PlayLogs` (not in git, read only).
 - **Never commit in that worktree:** anything under `unity/ProjectSettings/`, `unity/Assets/UniversalRenderPipelineGlobalSettings.asset`, `unity/Assets/Settings/UniversalRP.asset`, `unity/Build`, `unity/PlayLogs`.
-- **Another Unity editor** is open on `C:\Users\Epic\dk` (the `unity-port` worktree, branch `codex/drakepg-design-review`, 48 changed and 44 untracked files). It is not ours: never driven, refreshed or stopped. Its unsaved work and git-ignored tools are not in the backup.
+- **Another Unity editor** was open until 2026-12-21 on `C:\Users\Epic\dk` (closed by 2026-12-22 06:13; the `unity-port` worktree, branch `codex/drakepg-design-review`, 48 changed and 44 untracked files). It is not ours: never driven, refreshed or stopped. Its unsaved work and git-ignored tools are not in the backup.
+
+## In work: the run (started 2026-12-22 morning; his words again: "complete the game ... full playthrough, the hooks and most important, addictive gameplay ... add new core loops if you want. main part is the blocks we have")
+
+**Owner:** one chat, in `C:\Users\Epic\.codex\worktrees\mask-climb\dragonfab` on `codex/mask-climb`, from `4892ccdd`. It owns `unity/Assets/Scripts/Rules/MaskClimb*.cs`, `Climb*.cs`, `Screens/MaskClimb*.cs`, `Fx/MaskClimb*.cs`, `Ui/Climb*.cs`, `Editor/MaskClimbDrive.cs`, `Editor/ClimbStreamBot.cs`, `scripts/maskclimb_bots/`. It opened the Unity editor on that project at 06:14 (no other editor was running, `dk` included).
+
+**What is wrong today:** a climb is about 2 minutes with 3 picks, all "a mask goes up a level"; nothing is found inside it; and the bot that only mashes beats the one that sometimes waits (98 against 68 of 160 on climb 2, 87 against 65 on climb 3).
+
+**What is being built, in this order, one commit each:**
+1. **One run.** A won climb goes straight on into the next with everything kept (levels, lines, row cards, the masks' wounds partly mended): climb 1, 2, 3, the ending; after it the run can go on, a depth deeper each lap (the endless mode). Ink and the first-win masks are still paid at each boss, so nothing in his save changes meaning.
+2. **Chains.** Casting the piece a join just made hits harder, and harder again for every join after it; a cast elsewhere ends the chain. The row's answer to mashing. Proof: a bot that holds and chains beats the masher clearly on climbs 2 and 3.
+3. **Row cards.** About a dozen finds that change the row itself (pieces of four, a block that copies the one before, blocks that ripen while held), dealt among the mask cards, at most three a climb, never in the first climb's lesson.
+4. **Doors.** After a floor's card, two next floors to choose from, each with its twist and its prize.
+5. **The screens for all of it**, then one balance pass with the bots, then the looks from the open list (climb 2's toad and wisp, the dark golem and knight, the title), then a full driven playthrough and a Windows build.
+
+**Fixed rules for it:** nothing slows or freezes by itself; no story text; no card that is only a number without something to see; his progress file loads as it is and is never written by a chat (sha256 `29a5d405...cd53`).
 
 ## Next step (decided 2026-12-22, in this order; one job at a time)
 
