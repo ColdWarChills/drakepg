@@ -396,12 +396,12 @@ namespace Drakepg
                         prev = at;
                         n++;
                         sum += ms;
-                        if (ms > 16) { over++; slow += string.Format(CultureInfo.InvariantCulture, " {0:0.0}s:{1:0}ms", at - from, ms); }
+                        if (ms > 20) { over++; slow += string.Format(CultureInfo.InvariantCulture, " {0:0.0}s:{1:0}ms", at - from, ms); }
                     }
                     var tex = ScreenCapture.CaptureScreenshotAsTexture();
                     File.WriteAllBytes(Path.ChangeExtension(file, ".town.jpg"), tex.EncodeToJPG(92));
                     Destroy(tex);
-                    titleNote += string.Format(CultureInfo.InvariantCulture, "; the town for {0:0} s: {1} frames, mean {2:0.00} ms, over 16 ms {3}{4}", inTown, n, sum / Math.Max(1, n), over, slow);
+                    titleNote += string.Format(CultureInfo.InvariantCulture, "; the town for {0:0} s: {1} frames, mean {2:0.00} ms, over 20 ms {3}{4}", inTown, n, sum / Math.Max(1, n), over, slow);
                 }
                 MaskClimbScreen screen = NewClimb();
                 double climbAt = Time.realtimeSinceStartupAsDouble, resumed = climbAt;

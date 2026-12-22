@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-22_1440_three-houses-that-change-a-run",
+  "at": "2026-12-22T14:40:21",
+  "job": "mask-climb",
+  "kind": "skills",
+  "title": "Three houses that change a run",
+  "line": "The printer starts a run with a card, the fortune teller deals again, the bell takes a curse for more ink. The bell may be too kind.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-22_1440_three-houses-that-change-a-run/b_printer.jpg",
+      "label": "The printer"
+    },
+    {
+      "src": "2026-12-22_1440_three-houses-that-change-a-run/d_bell.jpg",
+      "label": "The bell"
+    }
+  ]
+}
