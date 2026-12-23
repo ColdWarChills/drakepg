@@ -120,7 +120,7 @@ namespace Drakepg
 
         // Two short lines at most; the full sentence stays on the pause screen's hover.
         static string DoorWords(ClimbTwist t) => t == ClimbTwist.Stampede ? "A charger leads every wave." : t == ClimbTwist.Swarm ? "Many more, but weaker."
-            : t == ClimbTwist.FullHand ? "A full row, and blocks come faster." : t == ClimbTwist.SlowHands ? "New blocks come slower."
+            : t == ClimbTwist.FullHand ? "The row fills up." : t == ClimbTwist.SlowHands ? "New blocks come slower."
             : t == ClimbTwist.TwinLeaders ? "Two heavies lead every wave." : t == ClimbTwist.RearGuard ? "A giant walks at the back." : "";
 
         string PrizeWords(ClimbDoor door) => door.Prize == DoorPrize.Ink ? $"{door.Amount} ink" : door.Prize == DoorPrize.Mend ? $"Every mask mends {door.Amount} now"

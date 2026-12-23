@@ -296,13 +296,17 @@ namespace Drakepg.Tests
             while (c.BigSlot < 0 && casts++ < 60)
             {
                 foreach (var e in c.Pack) if (e.Hp > 0) e.Hp = 100000;
-                int made = c.HitsMade;
+                // The hits that found nobody fly home and fill it too.
+                int made = c.HitsMade + c.HitsBack;
                 float built = c.Built;
-                if (c.Row.Count > 0) c.Play(0);
+                // Blocks come slowly: a try without one would count nothing.
+                if (c.Row.Count == 0) c.LayRow(Storm, Fire, Dead);
+                c.Play(0);
                 Land(c);
-                if (built < 1 && c.BigSlot < 0) Assert.AreEqual(System.Math.Min(1, built + (c.HitsMade - made) / (float)need), c.Built, .01f);
+                if (built < 1 && c.BigSlot < 0) Assert.AreEqual(System.Math.Min(1, built + (c.HitsMade + c.HitsBack - made) / (float)need), c.Built, .01f);
             }
-            Assert.GreaterOrEqual(c.HitsMade, need);
+            Assert.GreaterOrEqual(c.BigSlot, 0, "it stands in the row");
+            Assert.GreaterOrEqual(c.HitsMade + c.HitsBack, need);
             Assert.Greater(c.BigHitsNeeded, need, "the next one costs more");
         }
 

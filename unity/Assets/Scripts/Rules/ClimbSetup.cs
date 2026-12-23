@@ -194,7 +194,7 @@ namespace Drakepg.Rules
             ClimbTwist.SlowHands => "Blocks come a quarter slower.",
             ClimbTwist.TwinLeaders => "The first two of every wave are heavy.",
             ClimbTwist.RearGuard => "A bigger heavy walks at the back and drives the tougher line in front faster.",
-            ClimbTwist.FullHand => "The row starts full and blocks come faster.",
+            ClimbTwist.FullHand => "The row starts full.",
             _ => ""
         };
 

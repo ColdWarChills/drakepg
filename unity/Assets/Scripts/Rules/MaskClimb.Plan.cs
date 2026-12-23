@@ -94,7 +94,7 @@ namespace Drakepg.Rules
         public ClimbTwist TwistOf(int floor) => plans == null || floor < 1 || floor > Last ? ClimbTwist.None : twists[floor];
         public ClimbTwist CurrentTwist => TwistOf(Floor);
         public ClimbTwist NextTwist => TwistOf(Floor + 1);
-        static float DrawScale(ClimbTwist t) => t == ClimbTwist.SlowHands ? 1.25f : t == ClimbTwist.FullHand ? .8f : 1;
+        static float DrawScale(ClimbTwist t) => t == ClimbTwist.SlowHands ? 1.25f : 1;
 
         void Plan()
         {
