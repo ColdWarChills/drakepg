@@ -50,7 +50,7 @@ namespace Drakepg.Rules
         // The whole climb's time; Time restarts each floor.
         public float ClimbTime => (float)(before + elapsed);
         // Set by ClimbProgress.Finish, so a climb pays once.
-        internal bool Counted;
+        public bool Counted { get; internal set; }
         public int Total => roster.Length;
         public int Kills { get; private set; }
         public int Joined { get; private set; }
@@ -475,6 +475,9 @@ namespace Drakepg.Rules
             if (freed) ThawedBeside();
             int gifts = 0, golds = 0;
             for (int i = start; i < start+size; i++) { gifts |= row[i].Gift; if (row[i].Gold) golds++; }
+            // Before the fused partner's share: the row cards ask whether a join made this piece (Refill and Both barrels fired
+            // on every cast of a fused pair, singles too).
+            int joined = gifts;
             if (IsFused(kind)) gifts |= 1 << PartnerOf(kind);
             bool lit = LitAt(start);
             int links = LinksOf(start, size);
@@ -544,7 +547,7 @@ namespace Drakepg.Rules
             if (FrostStuns(kind, size, lead)) StunFoe(lead, FrostStun);
             Casts[size]++;
             if (calls) CallTeam();
-            CastCards(kind, size, gifts, links, golds, effects, power, pierce, count, skip, road);
+            CastCards(kind, size, joined, links, golds, effects, power, pierce, count, skip, road);
             CastFinds(kind, size, joins);
             Build(blocks, links);
             if (kind == Bow && size >= 3) Deed(Bow);

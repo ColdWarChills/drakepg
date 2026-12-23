@@ -77,14 +77,22 @@ namespace Drakepg.Rules
             return b * FindsBoost(start, size) * LeadTimes(start, size);
         }
 
+        // "Every triple fires twice."
+        bool Echoes(int size) => InRun && Has(RowCard.Echo) && size >= (int)Num(RowCard.Echo);
+
         // The row cards' share of a cast, after its own shots are away. `gifts` are the masks that joined the piece.
         void CastCards(int kind, int size, int gifts, int links, int golds, int effects, int power, int pierce, int count, Foe skip, int road)
         {
             if (!InRun) return;
             if (golds > 0) { FoundInk += golds; Events.Add((Effect.Gold, null, golds)); }
-            if (Has(RowCard.Echo) && size >= (int)Num(RowCard.Echo))
+            if (Echoes(size))
             {
-                for (int i = 0; i < count; i++) Launch(kind, effects, i == 0 || Jumps ? power : power / 2, Jumps ? ShareOf(pierce, count, i) : pierce, size, .2f + i * .105f).Skip = skip;
+                for (int i = 0; i < count; i++)
+                {
+                    var again = Launch(kind, effects, i == 0 || Jumps ? power : power / 2, Jumps ? ShareOf(pierce, count, i) : pierce, size, .2f + i * .105f, road: road);
+                    again.Skip = skip;
+                    if (Jumps && count + i < LastPlan.Own && LastPlan.Way[count + i].Count > 0) { SetWay(again, count + i); again.Only = again.Way[0]; }
+                }
                 if (Has(effects, Storm)) CallBolts(size, road);
                 Events.Add((Effect.Echo, null, kind));
             }

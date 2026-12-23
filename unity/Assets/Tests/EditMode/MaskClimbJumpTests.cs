@@ -596,6 +596,113 @@ namespace Drakepg.Tests
             Assert.IsTrue(p.PrintNow >= 0 && RowCards.InDeck((RowCard)p.PrintNow), "the printer works by itself");
         }
 
+        // A run in climb `tier` with one row card, and two masks fused when named.
+        static MaskClimb With(RowCard card, int[] worn, int a = -1, int b = -1, int tier = 2)
+        {
+            var cards = new int[RowCards.Count];
+            cards[(int)card] = 1;
+            var c = new MaskClimb(5, new ClimbSetup { Tier = tier, Worn = worn, Twists = NoTwist, Run = true,
+                Kept = new ClimbKept { Acts = 1, Cards = cards, FuseA = a, FuseB = b } });
+            c.StartNow();
+            return c;
+        }
+
+        // Refill and Both barrels ask for a piece a join made; every cast of a fused pair counted as one (2026-12-23).
+        [Test]
+        public void ASingleOfAFusedPairIsNoJoinedPiece([Values(RowCard.Refill, RowCard.BothBarrels)] RowCard card)
+        {
+            var c = With(card, new[] { Storm, Fire, Dead }, Fire, Dead);
+            Arrive(c, 9);
+            c.LayRow(Fire, Storm, Dead, Storm);
+            int says = c.HitsAt(0);
+            Assert.IsTrue(c.Play(0));
+            Assert.AreEqual(3, c.Row.Count, "no block comes back");
+            Assert.AreEqual(says, Land(c), "nothing is fired on top");
+        }
+
+        // What a card fires on top is in the number on the block (2026-12-23: an echoing triple said 34 and made 64).
+        [Test]
+        public void TheNumberCountsWhatACardFiresOnTop([Values(1, 2, 3)] int joins)
+        {
+            var c = With(RowCard.Echo, new[] { Storm, Fire, Dead });
+            Arrive(c, 9);
+            c.LayRow(Fire, Fire, Storm, Storm, Dead);
+            int pair = c.HitsAt(0);
+            c.LayRow(Enumerable.Repeat(Fire, 2 + joins).Append(Storm).ToArray());
+            var show = new CastPreview();
+            Assert.IsTrue(c.Preview(0, show));
+            int says = c.HitsAt(0);
+            Assert.Greater(says, pair * 2, "both volleys");
+            Assert.AreEqual(2, show.Own, "the hover has them too");
+            Assert.IsTrue(c.Play(0));
+            Assert.AreEqual(says, Land(c), "and it makes them");
+
+            var both = With(RowCard.BothBarrels, new[] { Storm, Fire, Dead });
+            Arrive(both, 9);
+            // The middle one goes, the two beside it join: that piece was made by the middle one.
+            both.LayRow(Fire, Dead, Fire, Storm);
+            Assert.IsTrue(both.Play(1));
+            Land(both);
+            Assert.AreEqual(2, both.Span(0));
+            says = both.HitsAt(0);
+            Assert.IsTrue(both.Play(0));
+            Assert.AreEqual(says, Land(both), "the pair fired on top as well");
+        }
+
+        // A shove holds its body at the light's edge: one still in the dark crowd was pulled forward by up to a screen's width.
+        [Test]
+        public void ARamPullsNobodyOutOfTheDark([Values(1, 2, 3)] int tier)
+        {
+            var was = new Dictionary<Foe, float>();
+            for (int seed = 1; seed <= 16; seed++)
+            {
+                var c = Climb(seed, tier, false, new[] { Ram, Fire, Dead });
+                for (int i = 0; i < 2500 && c.State == Phase.Fighting; i++)
+                {
+                    Whole(c);
+                    was.Clear();
+                    foreach (var e in c.Pack) if (!e.Small) was[e] = e.X;
+                    if (i % 20 == 0 && c.Row.Count > 0) c.Play(0);
+                    c.Advance(.02f, false);
+                    c.Events.Clear();
+                    foreach (var e in c.Pack)
+                        if (was.TryGetValue(e, out float x)) Assert.Less(x - e.X, 80, $"climb {tier}, seed {seed}, step {i}: {x:0} to {e.X:0} at once");
+                }
+            }
+        }
+
+        [Test]
+        public void TheBigBlocksHoverPromisesNoFallABossDoesNotTake()
+        {
+            var c = MaskClimb.CheatStart(new ClimbSetup { Worn = new[] { Storm, Fire, Dead } }, 1, Last, false, 9);
+            c.StartNow();
+            for (int i = 0; i < 4000 && (c.BossFoe == null || !c.BossFoe.Visible || c.BossFoe.Enter > 0); i++)
+            {
+                foreach (var e in c.Pack) if (!e.Boss) e.Hp = 0;
+                Whole(c);
+                c.Advance(.05f, false);
+                c.Events.Clear();
+            }
+            var boss = c.BossFoe;
+            Assert.IsNotNull(boss);
+            Assert.IsTrue(c.CheatBigBlock());
+            var show = new CastPreview();
+            CastPreview.Mark Says()
+            {
+                Assert.IsTrue(c.Preview(c.BigSlot, show) && show.Big);
+                int at = System.Array.IndexOf(show.Hits, boss);
+                Assert.GreaterOrEqual(at, 0);
+                return show.Marks[at];
+            }
+            boss.Hp = 1;
+            Assert.AreEqual(CastPreview.Mark.None, Says(), "a mark on its bar is still to come");
+            boss.Past = MostMarks;
+            boss.Guard = 1;
+            Assert.AreEqual(CastPreview.Mark.None, Says(), "its plates are shut");
+            boss.Guard = 0;
+            Assert.AreEqual(CastPreview.Mark.Kill, Says());
+        }
+
         [Test]
         public void EveryTwoMasksHaveAFusedNameAndWordsOfTheirOwn()
         {

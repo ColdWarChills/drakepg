@@ -214,6 +214,8 @@ namespace Drakepg
         void LeaveTo(Func<GameScreen> to)
         {
             Anim.TimeScale = 1;
+            // Paused between the boss's fall and its panel: the climb was won, so it is paid (once: a second time would end the run).
+            if (paused && Run.State == Phase.Won && !Run.Counted) ClimbStore.Finish(Run);
             if (Run.State == Phase.Won && Run.InRun && !spoilsUp && Run.DealSpoils() && Run.Offer.Count > 0) { leaveTo = to; SpoilsPanel(); return; }
             GameRoot.I.Go(to());
         }

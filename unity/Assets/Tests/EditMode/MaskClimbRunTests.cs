@@ -256,6 +256,49 @@ namespace Drakepg.Tests
             }
         }
 
+        // Lost by a cheat the run is still there: "Climb again" began a new one, whose first boss wrote over it (2026-12-23).
+        [Test]
+        public void ClimbAgainGoesOnWithTheRunThatIsKept()
+        {
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mask-climb-again-" + System.Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                ClimbStore.Use(path);
+                ClimbStore.Finish(Won(new MaskClimb(5, Begin())));
+                var second = new MaskClimb(6, ClimbStore.RunSetup);
+                second.CheatLose();
+                for (int i = 0; i < 20 && second.State != Phase.Lost; i++) second.Advance(.05f, false);
+                Assert.AreEqual(Phase.Lost, second.State);
+                ClimbStore.Finish(second);
+                Assert.IsTrue(ClimbStore.RunGoesOn);
+                Assert.AreEqual(2, ClimbStore.Again(second.Setup).Tier, "the climb it stands before, not a new run");
+            }
+            finally
+            {
+                ClimbStore.Use(null);
+                if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+            }
+        }
+
+        // A file that cannot be read is kept beside the fresh one.
+        [Test]
+        public void AFileThatCannotBeReadIsNotLost()
+        {
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mask-climb-torn-" + System.Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                System.IO.File.WriteAllText(path, "{ \"Progress\": { \"Ink\": 77, ");
+                ClimbStore.Use(path);
+                Assert.AreEqual(0, ClimbStore.Progress.Ink);
+                StringAssert.Contains("77", System.IO.File.ReadAllText(path + ".unreadable"));
+            }
+            finally
+            {
+                ClimbStore.Use(null);
+                foreach (string f in new[] { path, path + ".unreadable" }) if (System.IO.File.Exists(f)) System.IO.File.Delete(f);
+            }
+        }
+
         [Test]
         public void AProgressFileFromBeforeRunsHasNoneToGoOnWith()
         {
